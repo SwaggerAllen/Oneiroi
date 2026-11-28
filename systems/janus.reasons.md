@@ -131,3 +131,6 @@ The succession's state lived in three views carried between by letters relayed b
 
 ## #50
 Candidates tested against a bundle that can shift under the test are not tested against anything; a mixed bundle would restore that from the side door. Refusing the case outright is the one door that never needs a reset, and the cheap reversals before the start exist so the expensive one is never needed.
+
+## #51
+The house's threads are the whole house's room; a succession's workspace is a passage with its own audience and its own screens. Feeding one into the other put the succession's every event in front of members it was never addressed to, and on screens that were never its home, so the writing stops before any more of it lands there.

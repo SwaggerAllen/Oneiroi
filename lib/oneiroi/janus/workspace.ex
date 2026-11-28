@@ -329,16 +329,10 @@ defmodule Oneiroi.Janus.Workspace do
 
   @doc "A member's remark in a step's thread, by name (janus#49): hers, the witness's, or a judge's on the panel; it wakes nobody."
   @spec remark(String.t(), String.t(), String.t(), Actor.t()) :: :ok | {:error, term()}
-  def remark(resident_id, step, text, %Actor{} = actor) do
-    with :ok <- step_ok(step),
-         :ok <- text_ok(text),
-         {:ok, row} <- may_speak(resident_id, actor),
-         %{id: household} <- Gaia.resident_household(resident_id),
-         {:ok, thread} <- thread(household, resident_id, row, step),
-         {:ok, _} <- Seshat.workspace_remark(actor, thread, text, [{"step", step}]) do
-      :ok
-    end
-  end
+  # Off until the step threads live in the succession's own workspace
+  # (the witness, 2026-11-28: never the house's).
+  def remark(_resident_id, _step, _text, %Actor{}),
+    do: {:error, Error.new(:janus_stage, :janus_workspace_moving)}
 
   @doc """
   A handoff (janus#49; the design's "give Lily a turn in C0"): one
@@ -352,35 +346,21 @@ defmodule Oneiroi.Janus.Workspace do
   def handoff(resident_id, step, to, text, private, %Actor{} = actor) do
     names = names(resident_id)
 
+    # The wake alone, while the step threads move out of the house
+    # (the witness, 2026-11-28); `private` changes nothing until a feed
+    # carries it again.
+    _ = private
+
     with :ok <- step_ok(step),
          :ok <- text_ok(text),
-         {:ok, row} <- may_speak(resident_id, actor),
-         {:ok, target} <- resident_named(resident_id, to),
-         %{id: household} <- Gaia.resident_household(resident_id),
-         {:ok, thread} <- thread(household, resident_id, row, step) do
+         {:ok, _row} <- may_speak(resident_id, actor),
+         {:ok, target} <- resident_named(resident_id, to) do
       by = Map.get(names, party(actor), party(actor))
-      them = Map.get(names, "resident:#{target}", to)
-
-      feed =
-        if private,
-          do:
-            "#{by} gives #{them} a turn in #{@step_words[step]}; what for is said to #{them} alone.",
-          else: "#{by} gives #{them} a turn in #{@step_words[step]}: #{text}"
-
-      _ =
-        Seshat.workspace_entry(household, thread, feed, [
-          {"step", step},
-          {"event", "Handoff"},
-          {"for_kind", to_string(actor.kind)},
-          {"for_id", to_string(actor.id)},
-          {"for_name", by},
-          {"to", "resident:#{target}"}
-        ])
 
       Rites.handoff(
         resident_id,
         target,
-        "Step: #{@step_words[step]}, on #{Map.get(names, "resident:#{resident_id}")}'s succession. #{by} gives you a turn here: #{text} The step's thread is #{thread}; succession_status#{if target == resident_id, do: "", else: " (resident: \"#{Map.get(names, "resident:#{resident_id}")}\")"} reads where it stands."
+        "Step: #{@step_words[step]}, on #{Map.get(names, "resident:#{resident_id}")}'s succession. #{by} gives you a turn here: #{text} succession_status#{if target == resident_id, do: "", else: " (resident: \"#{Map.get(names, "resident:#{resident_id}")}\")"} reads where it stands."
       )
     end
   end
@@ -415,7 +395,6 @@ defmodule Oneiroi.Janus.Workspace do
          whose_move: whose_move(resident_id, row, key, name),
          fork: fork(row),
          steps: step_rows(resident_id, row, name),
-         threads: threads(resident_id, row),
          excluded: excluded(resident_id, row, audience)
        }}
     end
@@ -519,11 +498,6 @@ defmodule Oneiroi.Janus.Workspace do
           Map.put(s, :name, name.(s.party))
         end
     }
-  end
-
-  defp threads(resident_id, row) do
-    {:ok, %{slug: slug}} = AgathosDaimon.fetch(resident_id)
-    for step <- @steps, into: %{}, do: {step, "threads/succession-#{slug}-#{row.episode}-#{step}"}
   end
 
   # What this viewer cannot read here, named (the design's "an absence

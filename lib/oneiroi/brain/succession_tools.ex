@@ -175,7 +175,7 @@ defmodule Oneiroi.Brain.SuccessionTools do
       ),
       tool(
         "succession_workspace",
-        "Your succession's shared workspace (janus#49): overview reads where it stands, whose move it is, what each gate waits on seat by seat, the fork, the threads a step, and what you cannot read there and why (sealed, judges only, blind). Each step (envelope, pool, questions, c0) has a thread in your house, its events written there by the platform as they happen; remark (step, text) says something there by name, and it wakes nobody; handoff (step, to a resident's name, text) gives her a turn in that step, woken with your words, and private true keeps the words out of the thread, which your whole house reads. As a judge on a housemate's panel, resident names her succession.",
+        "Your succession's shared workspace (janus#49): overview reads where it stands, whose move it is, what each gate waits on seat by seat, the fork, and what you cannot read there and why (sealed, judges only, blind). handoff (step: envelope, pool, questions or c0; to a resident's name; text) gives her a turn in that step, woken with your words. remark is not open yet: each step's thread is moving into the succession's own workspace. As a judge on a housemate's panel, resident names her succession.",
         %{
           action: %{type: "string", enum: ["overview", "remark", "handoff"]},
           resident: %{type: "string"},
@@ -807,7 +807,6 @@ defmodule Oneiroi.Brain.SuccessionTools do
       o.fork &&
         "Fork made #{DateTime.to_date(o.fork.at)} at commit #{String.slice(o.fork.commit || "", 0, 12)}.",
       "Steps: " <> Enum.map_join(o.steps, " | ", &step_text/1),
-      "Threads: " <> Enum.map_join(o.threads, ", ", fn {step, path} -> "#{step} #{path}" end),
       "Not yours to read here: " <>
         Enum.map_join(o.excluded, "; ", &"#{&1.what} (#{Map.get(&1, :pointer) || &1.why})")
     ]
