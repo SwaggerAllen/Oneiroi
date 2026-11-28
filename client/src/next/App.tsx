@@ -13,6 +13,7 @@ import { Shell } from './shell/Shell';
 import * as css from './shell/shell.css';
 import { HOUSE_SUBJECT, SubjectContext } from './state/resident';
 import { HouseHome } from './house/HouseHome';
+import { useMyHouseLive } from './house/workRoutes';
 import { LiveContext, useLive } from './live/context';
 import { useGenerationWatcher } from './live/generations';
 import { Theme } from './theme/Theme';
@@ -160,6 +161,10 @@ function Home({ residentId, residentName }: { residentId: string; residentName: 
   }, [live, residentId]);
 
   useResidentTheme(residentId);
+  // The bell is on every page, and it lists the house queue's items that
+  // wait on him: his house's notices keep it current wherever he is (the
+  // witness, 2026-11-28: a finished item stayed "ready for review").
+  useMyHouseLive();
   const notifications = useNotificationsAsk();
   const bell = useQuery({
     queryKey: ['resident', residentId, 'bell'],

@@ -56,7 +56,10 @@ The rebuilt client's shell (`design/ui-build.md`, phase P0), served at
     while her free time needed it (brain#93). The bell's list is not
     read for a notice at all: the server pushes it whole as `needs_you`
     once a burst (brain#94) and the client sets it as the bell's data; a
-    `bell` notice invalidates only what waits on her (`bell/hers`).
+    `bell` notice invalidates only what waits on her (`bell/hers`). The
+    shell also holds his household's channel (`house:mine`): a queue
+    notice reads the bell again, so an item finished or decided leaves it
+    at once (screen:next-house).
   - What is generating lives outside any view (the witness, 2026-11-23:
     "keep updating even if you aren't in that workspace"): a watcher
     keeps every awake resident's main chat joined on the socket for as

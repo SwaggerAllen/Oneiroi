@@ -6,7 +6,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import { Socket, type Channel } from 'phoenix';
 import { api } from '../../api/client';
 import { useShell } from '../state/store';
-import { fresh, houseKeys, keysFor, type Notice } from './notices';
+import { BELLS, fresh, houseKeys, isBell, keysFor, type Notice } from './notices';
 
 const CURSOR_KEY = 'oneiroi.next.cursor';
 
@@ -221,7 +221,11 @@ export class Live {
       flush = null;
       const keys = [...pending.values()];
       pending.clear();
-      for (const queryKey of keys) void this.queries.invalidateQueries({ queryKey }, { cancelRefetch: false });
+      for (const queryKey of keys) {
+        // Every bell (the witness, 2026-11-28): the queue's waiting items are on it.
+        if (JSON.stringify(queryKey) === JSON.stringify(BELLS)) void this.queries.invalidateQueries({ predicate: (q) => isBell(q.queryKey) }, { cancelRefetch: false });
+        else void this.queries.invalidateQueries({ queryKey }, { cancelRefetch: false });
+      }
     };
     const want = (keys: unknown[][]) => {
       for (const k of keys) pending.set(JSON.stringify(k), k);

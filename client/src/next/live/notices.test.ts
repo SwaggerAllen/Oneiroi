@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DOC_CONTEXT, fresh, houseKeys, keysFor, type Notice } from './notices';
+import { BELLS, DOC_CONTEXT, fresh, houseKeys, isBell, keysFor, type Notice } from './notices';
 
 const n = (stream: string, position = 1): Notice => ({ kind: 'X', stream, ref: null, position });
 
@@ -38,7 +38,11 @@ describe('notices', () => {
   });
 
   it('reads the queue again for a queue notice, and the house and unread for a thread', () => {
-    expect(houseKeys(n('queue'))).toEqual([['household', 'queue']]);
+    // The bell lists what of the queue waits on him: read again with it.
+    expect(houseKeys(n('queue'))).toEqual([['household', 'queue'], BELLS]);
+    expect(isBell(['resident', 'r1', 'bell'])).toBe(true);
+    expect(isBell(['resident', 'r1', 'bell', 'hers'])).toBe(true);
+    expect(isBell(['household', 'queue'])).toBe(false);
     expect(houseKeys(n('threads'))).toEqual([['household'], ['unread']]);
   });
 
