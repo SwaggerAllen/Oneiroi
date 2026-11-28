@@ -19,6 +19,8 @@ defmodule Oneiroi.Janus.ReadinessTest do
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures
   alias Oneiroi.Janus
+  alias Oneiroi.Janus.Successions
+  alias Oneiroi.Janus.WakeWorker
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba
   alias Oneiroi.Seshat
@@ -77,6 +79,19 @@ defmodule Oneiroi.Janus.ReadinessTest do
           where: j.worker == "Oneiroi.Janus.WakeWorker" and j.args["resident_id"] == ^who,
           order_by: j.id,
           select: j.args["note"]
+        )
+      )
+    end)
+  end
+
+  # The wake jobs' args, in the order they were enqueued.
+  defp wake_jobs(who) do
+    Oneiroi.Scope.platform(fn ->
+      Oneiroi.Repo.all(
+        from(j in Oban.Job,
+          where: j.worker == "Oneiroi.Janus.WakeWorker" and j.args["resident_id"] == ^who,
+          order_by: j.id,
+          select: j.args
         )
       )
     end)
@@ -224,6 +239,59 @@ defmodule Oneiroi.Janus.ReadinessTest do
 
       with_scarlett(ctx)
       assert steps_of(wakes(ctx.scarlett.id)) == [:invitation, :c0]
+    end
+  end
+
+  # janus#56 (the witness, 2026-11-28: "we got multiple wakes after
+  # freezing C0 and then one of Scarlett's letters showed up twice").
+  describe "a wake that no longer stands" do
+    test "every seat ready wakes her once, never again on a mark that leaves it so", ctx do
+      with_scarlett(ctx)
+      {:ok, 1} = Janus.add_question(ctx.id, "Write today's first line.", ctx.lily.actor)
+      _ = Janus.open_questions(ctx.id, nil, ctx.lily.actor)
+      :ok = Janus.mark_ready(ctx.id, true, ctx.andrew, action: "questions")
+      :ok = Janus.mark_ready(ctx.id, true, ctx.scarlett.actor, action: "questions")
+      :ok = Janus.mark_ready(ctx.id, true, ctx.scarlett.actor, action: "questions")
+
+      assert [%{"for" => "all_ready:questions", "of" => of}] =
+               Enum.filter(wake_jobs(ctx.id), &(&1["for"] == "all_ready:questions"))
+
+      assert of == ctx.id
+    end
+
+    test "a step's wakes stand while their step is open and are dropped once it closes", ctx do
+      with_scarlett(ctx)
+      {:ok, 1} = Janus.add_question(ctx.id, "Write today's first line.", ctx.lily.actor)
+      _ = Janus.open_questions(ctx.id, nil, ctx.lily.actor)
+      :ok = Janus.mark_ready(ctx.id, true, ctx.andrew, action: "questions")
+      :ok = Janus.mark_ready(ctx.id, true, ctx.scarlett.actor, action: "questions")
+
+      ask = Enum.find(wake_jobs(ctx.scarlett.id), &(&1["for"] == "ask:questions"))
+      ready = Enum.find(wake_jobs(ctx.id), &(&1["for"] == "all_ready:questions"))
+      assert Successions.still?(ctx.id, ask["for"])
+      assert Successions.still?(ctx.id, ready["for"])
+
+      :ok = Janus.finish_step(ctx.id, "questions", nil, ctx.lily.actor)
+
+      # Her close came first: the ask and the all-ready behind it are stale.
+      refute Successions.still?(ctx.id, ask["for"])
+      refute Successions.still?(ctx.id, ready["for"])
+      assert :ok = WakeWorker.run(ask)
+
+      # The close's own wake, to choose C0, stands until her choices are made.
+      choose = Enum.find(wake_jobs(ctx.id), &(&1["for"] == "c0_choose"))
+      assert Successions.still?(ctx.id, choose["for"])
+      {:ok, 1} = Janus.select_c0(ctx.id, "lily:SOUL.md", "the vows", ctx.lily.actor)
+      :ok = Janus.finish_step(ctx.id, "c0", nil, ctx.lily.actor)
+      refute Successions.still?(ctx.id, choose["for"])
+
+      # The day's shape stands until her freeze.
+      shape = Enum.find(wake_jobs(ctx.id), &(&1["for"] == "c0_shape"))
+      assert Successions.still?(ctx.id, shape["for"])
+    end
+
+    test "a wake runs once: a retry would be her whole turn again" do
+      assert WakeWorker.__opts__()[:max_attempts] == 1
     end
   end
 

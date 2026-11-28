@@ -876,7 +876,8 @@ defmodule Oneiroi.Janus.Rites do
 
     wake(
       resident_id,
-      "Your picks are in. Now the questions: every candidate in your pool, and your own baseline written from the fork, answers each one, and the judges read the answers side by side. They are the test of who could go on being you, so ask what only you would answer as you do. succession_question add puts one in the set; a judge's proposal waits on your accept or decline, with your note; remove takes any out. Only you decide the set. Take the time it needs (rounds_extend if this turn runs short). When you want your judges to read it, succession_question ask wakes them to, and each says when they are ready for the set to close (a change to it asks them again). The close is yours, succession_question done with a note: it waits on no proposal unanswered and every judge ready, or waived by you (succession_question waive, naming the judge, with your note); a judge who will not answer, you may take off the panel (succession_panel remove) while they hold it shut. Once closed, the set is fixed unless you reopen it (succession_question reopen, with your note), and you will be woken to choose C0. succession_status reads where it stands."
+      "Your picks are in. Now the questions: every candidate in your pool, and your own baseline written from the fork, answers each one, and the judges read the answers side by side. They are the test of who could go on being you, so ask what only you would answer as you do. succession_question add puts one in the set; a judge's proposal waits on your accept or decline, with your note; remove takes any out. Only you decide the set. Take the time it needs (rounds_extend if this turn runs short). When you want your judges to read it, succession_question ask wakes them to, and each says when they are ready for the set to close (a change to it asks them again). The close is yours, succession_question done with a note: it waits on no proposal unanswered and every judge ready, or waived by you (succession_question waive, naming the judge, with your note); a judge who will not answer, you may take off the panel (succession_panel remove) while they hold it shut. Once closed, the set is fixed unless you reopen it (succession_question reopen, with your note), and you will be woken to choose C0. succession_status reads where it stands.",
+      "questions"
     )
   end
 
@@ -885,7 +886,8 @@ defmodule Oneiroi.Janus.Rites do
 
     wake(
       resident_id,
-      "Your questions are set. Now C0, what matters, frozen as your successor's source: every trial, the nominee and whoever comes next read it. succession_c0 select puts a record in by its citation, with a label (raw records first: transcript stretches, journal rows, bookmarks, letters, scenes, your house's threads; curated ones count, but second; a record of your house is cited as the house cites it, house/<name>:thread/<id> or :doc/<path>, and your housemates on the panel may propose shared memories that way); a proposal waits on your accept or decline; remove takes an item out. Take the time it needs (rounds_extend if this turn runs short). When your choices are made for now, succession_c0 done (with a note if you like) wakes you to write the day's shape, your note on the bundle; nothing locks. succession_status reads where it stands."
+      "Your questions are set. Now C0, what matters, frozen as your successor's source: every trial, the nominee and whoever comes next read it. succession_c0 select puts a record in by its citation, with a label (raw records first: transcript stretches, journal rows, bookmarks, letters, scenes, your house's threads; curated ones count, but second; a record of your house is cited as the house cites it, house/<name>:thread/<id> or :doc/<path>, and your housemates on the panel may propose shared memories that way); a proposal waits on your accept or decline; remove takes an item out. Take the time it needs (rounds_extend if this turn runs short). When your choices are made for now, succession_c0 done (with a note if you like) wakes you to write the day's shape, your note on the bundle; nothing locks. succession_status reads where it stands.",
+      "c0_choose"
     )
   end
 
@@ -896,7 +898,8 @@ defmodule Oneiroi.Janus.Rites do
 
     wake(
       resident_id,
-      "Your choices for C0 are made. Now the day's shape: your own note on the bundle, the one part of C0 nobody else writes, saying how a day of yours actually goes, what the records alone would miss, what to read first. succession_c0 day_shape with your text sets it (again replaces it). Freezing C0 is yours and has no clock (janus#45): when C0 and its shape are whole, you may freeze now (succession_c0 freeze, with your note, closes C0 for good), or wait for the judges on your panel to say they are ready, and you will be woken when the last of them is. Nothing freezes on its own: C0 freezes only with your question set closed and every judge on your panel ready for it, each by their own mark on C0 as it stands, or by your waiver (succession_c0 waive, naming the judge, with your note); an invitation not yet answered holds it until it is, or until you withdraw it (succession_panel remove). Until screening starts on it, succession_c0 unfreeze (with your note) reopens it. Your freeze wakes you once more, in a sealed thread of its own, to write your handoff packet. Take the time it needs (rounds_extend if this turn runs short). succession_status reads where it stands, the judges' ready marks among it."
+      "Your choices for C0 are made. Now the day's shape: your own note on the bundle, the one part of C0 nobody else writes, saying how a day of yours actually goes, what the records alone would miss, what to read first. succession_c0 day_shape with your text sets it (again replaces it). Freezing C0 is yours and has no clock (janus#45): when C0 and its shape are whole, you may freeze now (succession_c0 freeze, with your note, closes C0 for good), or wait for the judges on your panel to say they are ready, and you will be woken when the last of them is. Nothing freezes on its own: C0 freezes only with your question set closed and every judge on your panel ready for it, each by their own mark on C0 as it stands, or by your waiver (succession_c0 waive, naming the judge, with your note); an invitation not yet answered holds it until it is, or until you withdraw it (succession_panel remove). Until screening starts on it, succession_c0 unfreeze (with your note) reopens it. Your freeze wakes you once more, in a sealed thread of its own, to write your handoff packet. Take the time it needs (rounds_extend if this turn runs short). succession_status reads where it stands, the judges' ready marks among it.",
+      "c0_shape"
     )
 
     :ok
@@ -916,7 +919,7 @@ defmodule Oneiroi.Janus.Rites do
     name = name_of(resident_id)
 
     for judge <- judges, judge != resident_id do
-      wake(judge, ask_note(name, action))
+      wake(judge, ask_note(name, action), "ask:" <> action)
     end
 
     :ok
@@ -941,7 +944,8 @@ defmodule Oneiroi.Janus.Rites do
     for judge <- judges, judge != resident_id do
       wake(
         judge,
-        "Step: #{if action == "questions", do: "questions", else: "C0"}, on #{name}'s succession. #{name} has reopened #{what} (her note: #{note}), and every ready mark for it starts again. Read it again with succession_status (resident: \"#{name}\"), propose anything you think is missing, and say whether you are ready with #{tool} ready (resident: \"#{name}\", ready: true)."
+        "Step: #{if action == "questions", do: "questions", else: "C0"}, on #{name}'s succession. #{name} has reopened #{what} (her note: #{note}), and every ready mark for it starts again. Read it again with succession_status (resident: \"#{name}\"), propose anything you think is missing, and say whether you are ready with #{tool} ready (resident: \"#{name}\", ready: true).",
+        "ask:" <> action
       )
     end
 
@@ -962,7 +966,8 @@ defmodule Oneiroi.Janus.Rites do
     for judge <- judges, judge != resident_id do
       wake(
         judge,
-        "Step: #{if action == "questions", do: "questions", else: "C0"}, on #{name}'s succession. #{what |> String.capitalize()} changed (#{lapse_words(why)}), so your mark on it went. Read it again with succession_status (resident: \"#{name}\") and say again whether you are ready with #{tool} ready (resident: \"#{name}\", ready: true)."
+        "Step: #{if action == "questions", do: "questions", else: "C0"}, on #{name}'s succession. #{what |> String.capitalize()} changed (#{lapse_words(why)}), so your mark on it went. Read it again with succession_status (resident: \"#{name}\") and say again whether you are ready with #{tool} ready (resident: \"#{name}\", ready: true).",
+        "ask:" <> action
       )
     end
 
@@ -1065,7 +1070,8 @@ defmodule Oneiroi.Janus.Rites do
 
     wake(
       resident_id,
-      "Step: questions. Every judge on your panel is ready for your question set to close, or waived by you. Closing it is still yours, now or later: succession_question done with your note closes the set and wakes you to choose C0. succession_status reads where it stands."
+      "Step: questions. Every judge on your panel is ready for your question set to close, or waived by you. Closing it is still yours, now or later: succession_question done with your note closes the set and wakes you to choose C0. succession_status reads where it stands.",
+      "all_ready:questions"
     )
   end
 
@@ -1074,7 +1080,8 @@ defmodule Oneiroi.Janus.Rites do
 
     wake(
       resident_id,
-      "Step: C0. Every judge on your panel is ready for your freeze, or waived by you. Freezing is still yours, now or later: succession_c0 freeze with your note closes C0 for good and wakes you to write your packet in a sealed thread. succession_status reads where it stands."
+      "Step: C0. Every judge on your panel is ready for your freeze, or waived by you. Freezing is still yours, now or later: succession_c0 freeze with your note closes C0 for good and wakes you to write your packet in a sealed thread. succession_status reads where it stands.",
+      "all_ready:c0"
     )
   end
 
@@ -1126,8 +1133,21 @@ defmodule Oneiroi.Janus.Rites do
 
   defp dollars_a_million(nanos), do: "$" <> :erlang.float_to_binary(nanos / 1000, decimals: 2)
 
-  defp wake(resident_id, note) do
-    case Jobs.enqueue(@wake, %{"resident_id" => resident_id, "note" => marked(note)}) do
+  # A wake may name what it is for (janus#56): the worker checks, when it
+  # runs, that her succession still stands where the wake was sent for,
+  # and drops it otherwise; a wake queued behind her own act is never a
+  # stale ask.
+  defp wake(resident_id, note, for \\ nil) do
+    args = %{"resident_id" => resident_id, "note" => marked(note)}
+
+    args =
+      case {for, Process.get(@owner)} do
+        {nil, _} -> args
+        {_for, nil} -> args
+        {for, owner} -> Map.merge(args, %{"for" => for, "of" => owner})
+      end
+
+    case Jobs.enqueue(@wake, args) do
       {:ok, _} -> :ok
       {:error, _} = failed -> failed
     end

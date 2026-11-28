@@ -15,6 +15,7 @@ defmodule Oneiroi.Janus.Successions do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Apsu.Jobs
   alias Oneiroi.Apsu.Vault
   alias Oneiroi.Config
   alias Oneiroi.Config.Secret
@@ -28,12 +29,14 @@ defmodule Oneiroi.Janus.Successions do
   alias Oneiroi.Janus.Store
   alias Oneiroi.Janus.Succession
   alias Oneiroi.Janus.ToolUse
-  alias Oneiroi.Janus.WakeWorker
   alias Oneiroi.Nisaba
   alias Oneiroi.Scope
   alias Oneiroi.SimaQian
 
   @actor Actor.new(:job, "janus")
+  # The wake worker by its name, as Rites names it: the worker reads this
+  # module (`still?/2`, janus#56), so an alias here would close a cycle.
+  @wake :"Elixir.Oneiroi.Janus.WakeWorker"
 
   @doc """
   Proposes a succession: the witness's, waiting on her yes; or hers,
@@ -447,6 +450,7 @@ defmodule Oneiroi.Janus.Successions do
   @spec mark_ready(String.t(), boolean(), Actor.t(), keyword()) :: :ok | {:error, term()}
   def mark_ready(resident_id, ready, actor, opts \\ []) do
     action = Keyword.get(opts, :action) || "c0"
+    was = all_ready?(resident_id, action)
 
     with :ok <-
            done(%Commands.MarkReady{
@@ -457,7 +461,7 @@ defmodule Oneiroi.Janus.Successions do
              action: action,
              version: Keyword.get(opts, :version)
            }) do
-      _ = if ready == true, do: wake_if_all_ready(resident_id, action)
+      _ = if ready == true, do: wake_if_all_ready(resident_id, action, was)
       :ok
     end
   end
@@ -466,6 +470,8 @@ defmodule Oneiroi.Janus.Successions do
   @spec waive_seat(String.t(), String.t(), String.t(), String.t(), Actor.t()) ::
           :ok | {:error, term()}
   def waive_seat(resident_id, action, name, note, actor) do
+    was = all_ready?(resident_id, action)
+
     with :ok <- noted(note),
          {:ok, party} <- seat_named(resident_id, name),
          {:ok, witness} <- witness_party(resident_id),
@@ -479,7 +485,7 @@ defmodule Oneiroi.Janus.Successions do
              witness: witness,
              note: note
            }) do
-      _ = wake_if_all_ready(resident_id, action)
+      _ = wake_if_all_ready(resident_id, action, was)
       :ok
     end
   end
@@ -491,6 +497,9 @@ defmodule Oneiroi.Janus.Successions do
   """
   @spec remove_judge(String.t(), String.t(), String.t(), Actor.t()) :: :ok | {:error, term()}
   def remove_judge(resident_id, name, note, actor) do
+    gate = gate_open(resident_id)
+    was = all_ready?(resident_id, gate)
+
     with :ok <- noted(note),
          {:ok, party} <- seat_named(resident_id, name),
          {:ok, witness} <- witness_party(resident_id),
@@ -503,7 +512,7 @@ defmodule Oneiroi.Janus.Successions do
              witness: witness,
              note: note
            }) do
-      _ = wake_if_all_ready(resident_id, gate_open(resident_id))
+      _ = wake_if_all_ready(resident_id, gate, was)
       :ok
     end
   end
@@ -636,7 +645,15 @@ defmodule Oneiroi.Janus.Successions do
     end
   end
 
-  defp wake_if_all_ready(resident_id, action) do
+  # The last seat ready wakes her, once (janus#56): only when the gate
+  # turns all ready, never again on a mark that leaves it so.
+  defp wake_if_all_ready(resident_id, action, was) do
+    if not was and all_ready?(resident_id, action),
+      do: Rites.all_ready(resident_id, action),
+      else: :ok
+  end
+
+  defp all_ready?(resident_id, action) do
     seats = seats(resident_id, action)
 
     open? =
@@ -646,10 +663,28 @@ defmodule Oneiroi.Janus.Successions do
         _closed -> false
       end
 
-    if open? and seats != [] and Enum.all?(seats, & &1.ready),
-      do: Rites.all_ready(resident_id, action),
-      else: :ok
+    open? and seats != [] and Enum.all?(seats, & &1.ready)
   end
+
+  @doc """
+  Whether a wake sent for `for` still stands (janus#56), read when the
+  wake runs: her preparation still underway, and the step it was sent
+  for still open. A wake that names nothing always stands.
+  """
+  @spec still?(String.t(), String.t()) :: boolean()
+  def still?(resident_id, for) do
+    case status(resident_id) do
+      %{state: state} = row when state in ["open", "forked"] -> stands?(resident_id, row, for)
+      _gone -> false
+    end
+  end
+
+  defp stands?(_id, row, "questions"), do: is_nil(row.questions_done_at)
+  defp stands?(_id, row, "c0_choose"), do: is_nil(row.c0_done_at) and is_nil(row.c0_frozen_at)
+  defp stands?(_id, row, "c0_shape"), do: is_nil(row.c0_frozen_at)
+  defp stands?(_id, row, "ask:" <> action), do: action in open_windows(row)
+  defp stands?(id, _row, "all_ready:" <> action), do: all_ready?(id, action)
+  defp stands?(_id, _row, _other), do: true
 
   @doc "She freezes C0, with her note."
   @spec freeze_c0(String.t(), String.t(), Actor.t()) :: :ok | {:error, term()}
@@ -1121,7 +1156,7 @@ defmodule Oneiroi.Janus.Successions do
           else:
             "#{name_of(resident_id)}'s succession's screening is done, and you are on its panel. Every run waits for your judgment, beside her baseline. Use succession_judge with resident: \"#{name_of(resident_id)}\"."
 
-      WakeWorker.enqueue(judge, note)
+      Jobs.enqueue(@wake, %{"resident_id" => judge, "note" => note})
     end
 
     :ok

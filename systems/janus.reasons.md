@@ -146,3 +146,6 @@ The house's threads answer to the house; a succession's talk answers to its own 
 
 ## #55
 A window's ask went only to the seats held when it opened, and since her first turn became her panel's (#52) her housemates join after her windows can open, so a judge was asked once, at her invitation, and the briefing crammed every window into that turn. One turn for one thing keeps each answer its own: she accepts, then reads her set, then reads C0, and none is missed by arriving late.
+
+## #56
+A wake is a turn, and a turn acts: run twice, it writes twice. And a wake is queued when it is true and read when its turn comes, by which time she may already have done what it asks; an ask she has answered, read as new, is noise that costs a turn and invites a second answer. Checking at the turn what was true at the queue keeps the ask honest, and waking on the change to all ready, not on every mark, keeps one fact one wake.
