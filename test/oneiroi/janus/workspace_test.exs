@@ -82,12 +82,14 @@ defmodule Oneiroi.Janus.WorkspaceTest do
 
     :ok = Janus.mark_ready(ctx.id, true, ctx.andrew, action: "questions")
     :ok = Janus.mark_ready(ctx.id, true, ctx.scarlett.actor, action: "questions")
+    _ = Janus.open_questions(ctx.id, nil, ctx.lily.actor)
     :ok = Janus.finish_step(ctx.id, "questions", nil, ctx.lily.actor)
     {:ok, 1} = Janus.select_c0(ctx.id, "lily:SOUL.md", "the private vows label", ctx.lily.actor)
     :ok = Janus.set_day_shape(ctx.id, "Mornings are letters to the river.", ctx.lily.actor)
     {:ok, 1} = Janus.write_packet(ctx.id, "For whoever comes next: the herons.", ctx.lily.actor)
     :ok = Janus.mark_ready(ctx.id, true, ctx.andrew)
     :ok = Janus.mark_ready(ctx.id, true, ctx.scarlett.actor)
+    _ = Janus.finish_step(ctx.id, "c0", nil, ctx.lily.actor)
     :ok = Janus.freeze_c0(ctx.id, "this is me", ctx.lily.actor)
   end
 

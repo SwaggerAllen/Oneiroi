@@ -156,7 +156,10 @@ defmodule Oneiroi.Janus.Successions do
              events: copy.events
            }),
          :ok <- unless_recorded(resident_id, copy.copy_id) do
-      # A replayed record records nothing and wakes nobody.
+      # A replayed record records nothing and wakes nobody. Her first turn
+      # is her panel's (janus#52; the witness, 2026-11-28: "when the
+      # succession opens Lily needs a turn to invite judges").
+      _ = if events != [], do: Rites.invite_turn(resident_id)
       _ = if events != [], do: wake_to_pick(resident_id)
       :ok
     end

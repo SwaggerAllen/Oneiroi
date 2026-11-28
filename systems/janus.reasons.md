@@ -134,3 +134,6 @@ Candidates tested against a bundle that can shift under the test are not tested 
 
 ## #51
 The house's threads are the whole house's room; a succession's workspace is a passage with its own audience and its own screens. Feeding one into the other put the succession's every event in front of members it was never addressed to, and on screens that were never its home, so the writing stops before any more of it lands there.
+
+## #52
+A close that may come before the judges were ever asked is a gate its judges can be shut out of without knowing it existed; the same order for both windows keeps one rule where two would drift. A panel invited late arrives to windows already open, which is the late arrival the design is built to avoid.

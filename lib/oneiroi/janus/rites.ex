@@ -981,6 +981,17 @@ defmodule Oneiroi.Janus.Rites do
   defp lapse_words("DayShapeSet"), do: "the day's shape written again"
   defp lapse_words(other), do: other
 
+  @doc "Her turn to invite her judges, once her succession is open and its fork made (janus#52): her panel first, so every judge is aboard for every window."
+  @spec invite_turn(String.t()) :: :ok | {:error, term()}
+  def invite_turn(resident_id) do
+    owner(resident_id)
+
+    wake(
+      resident_id,
+      "Step: the judges. Your succession is open and the copy it runs on is made. First, your panel: the judges who read what each candidate and your own baseline answer, blind, and whose marks your question set's close and your freeze wait on. Your witness is on it unless he leaves it. Invite each housemate you want with succession_panel invite, by the name the house uses; joining is theirs, and each is woken with a briefing. Invite them now, before your windows open, so nobody arrives late. succession_status reads where it stands."
+    )
+  end
+
   @doc "A handoff's wake (janus#49): one resident given a turn in one step of her succession, the note naming it."
   @spec handoff(String.t(), String.t(), String.t()) :: :ok | {:error, term()}
   def handoff(resident_id, target, note) do

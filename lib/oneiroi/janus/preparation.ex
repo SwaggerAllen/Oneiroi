@@ -135,6 +135,9 @@ defmodule Oneiroi.Janus.Preparation do
       waivers: %{"questions" => %{}, "c0" => %{}},
       versions: %{"questions" => 0, "c0" => 0},
       questions_opened: false,
+      # The windows she opened to her judges (janus#52): a gated act
+      # closes only a window opened first.
+      windows: MapSet.new(),
       frozen: false,
       drafts: 0,
       steps: MapSet.new()
@@ -537,6 +540,9 @@ defmodule Oneiroi.Janus.Preparation do
       not closed?(cur, "questions") ->
         {:error, Error.new(:janus_questions_open, :janus_freeze_questions_open)}
 
+      not opened?(cur, "c0") ->
+        {:error, Error.new(:janus_window_unopened, :janus_freeze_unopened)}
+
       # Every seat answered and ready for this freeze, or waived by her
       # (janus#48; replaces janus#46's every invitation answered).
       (blockers = blockers(cur, "c0", c.witness)) != [] ->
@@ -788,7 +794,9 @@ defmodule Oneiroi.Janus.Preparation do
     do: put_in(marks(cur), [:waivers, e.action, e.party], e.version)
 
   defp fold(cur, %Events.MarksLapsed{}), do: cur
-  defp fold(cur, %Events.QuestionsOpened{}), do: Map.put(cur, :questions_opened, true)
+
+  defp fold(cur, %Events.QuestionsOpened{}),
+    do: cur |> Map.put(:questions_opened, true) |> open_window("questions")
 
   defp fold(cur, %Events.QuestionsReopened{}),
     do: %{marks(cur) | steps: MapSet.delete(Map.get(cur, :steps, MapSet.new()), "questions")}
@@ -813,8 +821,12 @@ defmodule Oneiroi.Janus.Preparation do
 
   defp fold(cur, %Events.PacketDrafted{} = e), do: %{cur | drafts: e.draft}
 
-  defp fold(cur, %Events.StepFinished{} = e),
-    do: Map.put(cur, :steps, MapSet.put(Map.get(cur, :steps, MapSet.new()), e.step))
+  # Her C0 choices done asks her judges to read it (janus#45): C0's window
+  # opens there, as her ask opens her set's (janus#52).
+  defp fold(cur, %Events.StepFinished{} = e) do
+    cur = Map.put(cur, :steps, MapSet.put(Map.get(cur, :steps, MapSet.new()), e.step))
+    if e.step == "c0", do: open_window(cur, "c0"), else: cur
+  end
 
   # Her own pick, taken out by her with her note (janus#41).
   defp her_removal(cur, c, rid) do
@@ -932,6 +944,12 @@ defmodule Oneiroi.Janus.Preparation do
 
   # ---- readiness (janus#48) ----
 
+  # A window her judges were asked into, once (janus#52).
+  defp open_window(cur, action),
+    do: Map.put(cur, :windows, MapSet.put(Map.get(cur, :windows, MapSet.new()), action))
+
+  defp opened?(cur, action), do: MapSet.member?(Map.get(cur, :windows, MapSet.new()), action)
+
   # An episode begun before janus#48 carries none of its fields.
   defp marks(cur) do
     cur
@@ -1022,6 +1040,9 @@ defmodule Oneiroi.Janus.Preparation do
     cond do
       Enum.any?(cur.questions, fn {_n, state} -> state == :proposed end) ->
         Error.new(:janus_questions_pending, :janus_step_questions_pending)
+
+      not opened?(cur, "questions") ->
+        Error.new(:janus_window_unopened, :janus_step_questions_unopened)
 
       (blockers = blockers(cur, "questions", c.witness)) != [] ->
         Error.new(:janus_judges_pending, :janus_step_questions_judges, seats: blockers)

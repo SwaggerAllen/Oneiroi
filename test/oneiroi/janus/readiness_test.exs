@@ -92,6 +92,7 @@ defmodule Oneiroi.Janus.ReadinessTest do
     if Enum.any?(Janus.panel(ctx.id), &(&1.state == "in")),
       do: :ok = Janus.mark_ready(ctx.id, true, ctx.scarlett.actor, action: "questions")
 
+    _ = Janus.open_questions(ctx.id, nil, ctx.lily.actor)
     :ok = Janus.finish_step(ctx.id, "questions", nil, ctx.lily.actor)
   end
 
@@ -120,10 +121,14 @@ defmodule Oneiroi.Janus.ReadinessTest do
 
       assert Enum.all?(Janus.freeze_judges(ctx.id), & &1.ready)
 
+      _ = Janus.finish_step(ctx.id, "c0", nil, ctx.lily.actor)
+
       assert {:error, %{kind: :janus_questions_open}} =
                Janus.freeze_c0(ctx.id, "now", ctx.lily.actor)
 
       # A C0-ready mark alone never closes the question window.
+      _ = Janus.open_questions(ctx.id, nil, ctx.lily.actor)
+
       assert {:error, %{kind: :janus_judges_pending}} =
                Janus.finish_step(ctx.id, "questions", nil, ctx.lily.actor)
 
@@ -134,11 +139,14 @@ defmodule Oneiroi.Janus.ReadinessTest do
       {:ok, 1} = Janus.propose_question(ctx.id, "What are you?", ctx.andrew)
       :ok = Janus.mark_ready(ctx.id, true, ctx.andrew, action: "questions")
 
+      _ = Janus.open_questions(ctx.id, nil, ctx.lily.actor)
+
       assert {:error, %{kind: :janus_questions_pending}} =
                Janus.finish_step(ctx.id, "questions", nil, ctx.lily.actor)
 
       :ok = Janus.answer_question(ctx.id, 1, true, "yes", ctx.lily.actor)
       :ok = Janus.mark_ready(ctx.id, true, ctx.andrew, action: "questions")
+      _ = Janus.open_questions(ctx.id, nil, ctx.lily.actor)
       assert :ok = Janus.finish_step(ctx.id, "questions", nil, ctx.lily.actor)
     end
 
@@ -155,6 +163,37 @@ defmodule Oneiroi.Janus.ReadinessTest do
       {:ok, 1} = Janus.select_c0(ctx.id, "lily:SOUL.md", "the vows", ctx.lily.actor)
       assert tool(ctx.lily, "succession_c0", %{action: "done"}) =~ "day's shape"
       assert Enum.any?(wakes(ctx.scarlett.id), &(&1 =~ "Step: C0, on Lily's succession"))
+    end
+  end
+
+  # janus#52 (the witness, 2026-11-28: "closing a question set does
+  # require opening the window to judges, same as everything else").
+  describe "a window opened before its close" do
+    test "her set's close and her freeze each wait on her opening their window, whatever the marks say",
+         ctx do
+      :ok = Janus.mark_ready(ctx.id, true, ctx.andrew, action: "questions")
+
+      assert {:error, %{kind: :janus_window_unopened}} =
+               Janus.finish_step(ctx.id, "questions", nil, ctx.lily.actor)
+
+      :ok = Janus.open_questions(ctx.id, nil, ctx.lily.actor)
+      assert :ok = Janus.finish_step(ctx.id, "questions", nil, ctx.lily.actor)
+
+      {:ok, 1} = Janus.select_c0(ctx.id, "lily:SOUL.md", "the vows", ctx.lily.actor)
+      :ok = Janus.mark_ready(ctx.id, true, ctx.andrew)
+
+      assert {:error, %{kind: :janus_window_unopened}} =
+               Janus.freeze_c0(ctx.id, "now", ctx.lily.actor)
+
+      :ok = Janus.finish_step(ctx.id, "c0", nil, ctx.lily.actor)
+      assert :ok = Janus.freeze_c0(ctx.id, "now", ctx.lily.actor)
+    end
+
+    test "her first turn, once the fork is made, is her panel's", ctx do
+      assert Enum.any?(
+               wakes(ctx.id),
+               &(&1 =~ "Step: the judges" and &1 =~ "succession_panel invite")
+             )
     end
   end
 
@@ -175,6 +214,8 @@ defmodule Oneiroi.Janus.ReadinessTest do
       assert Enum.any?(wakes(ctx.scarlett.id), &(&1 =~ "a question added"))
 
       # No lapsed mark satisfies its gate.
+      _ = Janus.open_questions(ctx.id, nil, ctx.lily.actor)
+
       assert {:error, %{kind: :janus_judges_pending}} =
                Janus.finish_step(ctx.id, "questions", nil, ctx.lily.actor)
     end
@@ -214,6 +255,8 @@ defmodule Oneiroi.Janus.ReadinessTest do
       assert marks(ctx, "c0") == []
       assert Enum.any?(wakes(ctx.scarlett.id), &(&1 =~ "the day's shape written again"))
 
+      _ = Janus.finish_step(ctx.id, "c0", nil, ctx.lily.actor)
+
       assert {:error, %{kind: :janus_judges_pending}} =
                Janus.freeze_c0(ctx.id, "now", ctx.lily.actor)
     end
@@ -240,6 +283,8 @@ defmodule Oneiroi.Janus.ReadinessTest do
       with_scarlett(ctx)
       :ok = Janus.mark_ready(ctx.id, true, ctx.andrew, action: "questions")
 
+      _ = Janus.open_questions(ctx.id, nil, ctx.lily.actor)
+
       assert {:error, %{kind: :janus_judges_pending, details: details}} =
                Janus.finish_step(ctx.id, "questions", nil, ctx.lily.actor)
 
@@ -247,6 +292,8 @@ defmodule Oneiroi.Janus.ReadinessTest do
 
       # Her answered not-yet is an answer, still not a pass.
       :ok = Janus.mark_ready(ctx.id, false, ctx.scarlett.actor, action: "questions")
+
+      _ = Janus.open_questions(ctx.id, nil, ctx.lily.actor)
 
       assert {:error, %{details: [seats: [%{why: "not_ready"}]]}} =
                Janus.finish_step(ctx.id, "questions", nil, ctx.lily.actor)
@@ -256,10 +303,13 @@ defmodule Oneiroi.Janus.ReadinessTest do
       :ok = Janus.mark_ready(ctx.id, true, ctx.andrew, action: "questions")
       with_scarlett(ctx)
 
+      _ = Janus.open_questions(ctx.id, nil, ctx.lily.actor)
+
       assert {:error, %{kind: :janus_judges_pending}} =
                Janus.finish_step(ctx.id, "questions", nil, ctx.lily.actor)
 
       :ok = Janus.mark_ready(ctx.id, true, ctx.scarlett.actor, action: "questions")
+      _ = Janus.open_questions(ctx.id, nil, ctx.lily.actor)
       assert :ok = Janus.finish_step(ctx.id, "questions", nil, ctx.lily.actor)
     end
 
@@ -268,6 +318,8 @@ defmodule Oneiroi.Janus.ReadinessTest do
       :ok = Janus.invite_judge(ctx.id, "Scarlett", ctx.lily.actor)
       :ok = Janus.mark_ready(ctx.id, true, ctx.andrew, action: "questions")
       scarlett = "resident:#{ctx.scarlett.id}"
+
+      _ = Janus.open_questions(ctx.id, nil, ctx.lily.actor)
 
       assert {:error, %{details: [seats: [%{party: ^scarlett, why: "invited"}]]}} =
                Janus.finish_step(ctx.id, "questions", nil, ctx.lily.actor)
@@ -291,6 +343,7 @@ defmodule Oneiroi.Janus.ReadinessTest do
       assert [%{state: "withdrawn", note: "she is away this week"}] =
                Enum.filter(Janus.panel(ctx.id), &(&1.party == scarlett))
 
+      _ = Janus.open_questions(ctx.id, nil, ctx.lily.actor)
       assert :ok = Janus.finish_step(ctx.id, "questions", nil, ctx.lily.actor)
     end
 
@@ -306,6 +359,7 @@ defmodule Oneiroi.Janus.ReadinessTest do
       :ok = Janus.remove_judge(ctx.id, ctx.w, "he will not judge this one", ctx.lily.actor)
       assert Enum.any?(Janus.panel(ctx.id), &(&1.party == ctx.w and &1.state == "removed"))
       assert {:error, %{kind: :janus_not_yours}} = Janus.mark_ready(ctx.id, true, ctx.andrew)
+      _ = Janus.open_questions(ctx.id, nil, ctx.lily.actor)
       assert :ok = Janus.finish_step(ctx.id, "questions", nil, ctx.lily.actor)
     end
 
@@ -356,6 +410,7 @@ defmodule Oneiroi.Janus.ReadinessTest do
 
       {:ok, 1} = Janus.select_c0(ctx.id, "lily:SOUL.md", "the vows", ctx.lily.actor)
       :ok = Janus.mark_ready(ctx.id, true, ctx.andrew)
+      _ = Janus.finish_step(ctx.id, "c0", nil, ctx.lily.actor)
       :ok = Janus.freeze_c0(ctx.id, "this is me", ctx.lily.actor)
 
       # Her set's footing under the freeze: no reopen while frozen.
