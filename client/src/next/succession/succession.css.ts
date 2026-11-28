@@ -184,25 +184,6 @@ export const archiveRun = style({ display: 'flex', flexDirection: 'column', gap:
 export const archiveJudgment = style({ display: 'flex', flexDirection: 'column', gap: 4, paddingLeft: 10, borderLeft: `2px solid ${vars.color.border}` });
 
 // The workspace (janus#49, #54): a step's tabs, its thread, its gate.
-export const tabs = style({
-  display: 'flex',
-  padding: 3,
-  borderRadius: radius.m,
-  background: vars.color.surfaceRaised,
-  border: `1px solid ${vars.color.border}`,
-});
-export const tab = style({
-  flex: 1,
-  minHeight: 38,
-  border: 'none',
-  borderRadius: radius.s,
-  background: 'transparent',
-  color: vars.color.textMuted,
-  font: 'inherit',
-  fontSize: 14,
-  cursor: 'pointer',
-  selectors: { '&[aria-selected="true"]': { background: vars.color.border, color: vars.color.text, fontWeight: 600 } },
-});
 export const entry = style({ display: 'flex', flexDirection: 'column', gap: 2, padding: '8px 0', borderTop: `1px solid ${vars.color.border}` });
 export const entryEvent = style({ fontSize: 13, lineHeight: '19px', color: vars.color.textMuted });
 export const entryWords = style({ fontSize: 14, lineHeight: '20px', color: vars.color.text, whiteSpace: 'pre-wrap' });

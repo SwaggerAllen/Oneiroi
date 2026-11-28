@@ -8,7 +8,8 @@ import { useSubject } from '../state/resident';
 import { Chip, Row } from './common';
 import { isMine, when } from './logic';
 import * as css from './succession.css';
-import { successionKey, usePartyName, useSuccession, useThread } from './hooks';
+import { stepTab, successionKey, usePartyName, useSuccession, useThread } from './hooks';
+import { useShell } from '../state/store';
 
 // The workspace's threads on the succession screens (janus#49, #54,
 // canvas HxVULHoUubBez279kEAnqt "The questions · its thread"): a step's
@@ -16,24 +17,13 @@ import { successionKey, usePartyName, useSuccession, useThread } from './hooks';
 // the step's events and what is said there, and says something by name,
 // or gives one resident a turn.
 
-/** A step's page in two tabs: its own thing, and its thread. */
-export function StepTabs({ step, label, children }: { step: ThreadStep; label: string; children: ReactNode }) {
-  const [tab, setTab] = useState<'own' | 'thread'>('own');
-  const thread = useThread(step);
-  const n = thread.data?.length ?? 0;
-  return (
-    <>
-      <div role="tablist" aria-label={label} className={css.tabs}>
-        <button type="button" role="tab" aria-selected={tab === 'own'} className={css.tab} onClick={() => setTab('own')}>
-          {label}
-        </button>
-        <button type="button" role="tab" aria-selected={tab === 'thread'} className={css.tab} onClick={() => setTab('thread')}>
-          Thread{n ? ` · ${n}` : ''}
-        </button>
-      </div>
-      {tab === 'own' ? children : <StepThread step={step} />}
-    </>
-  );
+/**
+ * A step's page in two tabs, its own thing and its thread, chosen from
+ * the bar at the bottom (SuccessionTabs) by the page's path.
+ */
+export function StepTabs({ step, children }: { step: ThreadStep; children: ReactNode }) {
+  const path = useShell((x) => x.pagePath);
+  return stepTab(path) === 'thread' ? <StepThread step={step} /> : <>{children}</>;
 }
 
 /** A step's thread: its entries, oldest first, then the way to speak in it. */

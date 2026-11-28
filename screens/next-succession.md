@@ -86,8 +86,11 @@ The witness's rulings the screens hold to:
   and opened to go back to one (the witness, 2026-11-28); her set closed
   and C0 frozen count as done while their siblings still run.
 - **A step's thread** (janus#54, canvas HxVULHoUubBez279kEAnqt). The
-  pool, the questions and C0 each open in two tabs: the step's own page
-  and **Thread · n**. The thread is the succession's own, never posted
+  pool, the questions and C0 each have two tabs, the step's own page
+  (`pool`) and **Thread · n** (`pool/thread`), in a fixed bar at the
+  bottom in the shell's place, the way deliberation's are (the witness,
+  2026-11-28: every page with two or more tabs); the tabs are one step,
+  so Back and Next go between steps from either. The thread is the succession's own, never posted
   to the house: read by her, her panel and you (deliberation's, which
   leaves her out, keeps its own page). Oldest first: the step's events
   in a line each (opened, a version, a mark, a close), the remarks by
@@ -220,7 +223,7 @@ The witness's rulings the screens hold to:
   the overview (screen:next-chat).
 - The bell: her succession's entries at the top, each opening its page
   (screen:next-bell-settings).
-- The shell: the deliberation's tab bar (screen:next-shell).
+- The shell: the tab bars of deliberation and the preparation steps, in its bar's place (screen:next-shell).
 
 ## Live
 

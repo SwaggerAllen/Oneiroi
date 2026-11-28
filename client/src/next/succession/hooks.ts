@@ -92,3 +92,19 @@ export const deliberationTab = (path: string): DeliberationTab => {
   const t = path.split('/')[1];
   return (DELIBERATION_TABS as readonly string[]).includes(t) ? (t as DeliberationTab) : 'thread';
 };
+
+/** The preparation steps whose pages carry a thread tab (janus#54). */
+export const THREAD_STEPS = ['pool', 'questions', 'c0'] as const;
+
+/** A step page's tab from its path (`questions/thread`), its own page by default. */
+export const stepTab = (path: string): 'own' | 'thread' => (path.split('/')[1] === 'thread' ? 'thread' : 'own');
+
+/**
+ * Whether a succession page has tabs of its own, which take the shell's
+ * bar at the bottom (the witness, 2026-11-28: every page with two or
+ * more tabs, the way deliberation does).
+ */
+export const tabbed = (path: string): boolean => {
+  const first = path.split('/')[0];
+  return first === 'deliberation' || (THREAD_STEPS as readonly string[]).includes(first);
+};

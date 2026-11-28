@@ -33,7 +33,7 @@ export function Pool({ s, p, back }: PageProps) {
   return (
     <>
       <PageHead title="The pool" lede="Who may be screened. Your envelope, stated first; your picks and hers inside it." back={back} s={s} />
-      <StepTabs step="pool" label="The pool">
+      <StepTabs step="pool">
       <Envelope s={s} p={p} />
       {p && (
         <Card title={`Her pace · last ${p.pace.days} days`}>
@@ -199,7 +199,7 @@ export function Questions({ s, p, back }: PageProps) {
         back={back}
         s={s}
       />
-      <StepTabs step="questions" label="The set">
+      <StepTabs step="questions">
       <Gate action="questions" p={p} />
       <h2 className={settingsCss.heading}>Her set · {set.length}</h2>
       {p?.questions_done_at && <p className={settingsCss.note}>{name} said her questions were set {when(p.questions_done_at)}, and was woken to choose C0.</p>}
@@ -309,7 +309,7 @@ export function C0({ s, p, back }: PageProps) {
         back={back}
         s={s}
       />
-      <StepTabs step="c0" label="C0">
+      <StepTabs step="c0">
       {frozen && (
         <section className={`${settingsCss.card} ${css.now}`} aria-label="Frozen">
           <Row left={<strong>Frozen</strong>} right={<Chip kind="ok">{when(p?.c0_frozen_at)}</Chip>} />
