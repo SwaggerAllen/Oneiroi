@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../../api/client';
 import type { Judging, Preparation, SuccessionView } from '../../api/types';
@@ -242,6 +242,32 @@ describe('the deliberation', () => {
     fireEvent.click(screen.getByRole('button', { name: /Recommendation/ }));
     expect(useShell.getState().pagePath).toBe('deliberation/recommendation');
   });
+
+  // The witness, 2026-11-28: every page with two or more tabs keeps them
+  // in a fixed bar at the bottom, the way deliberation does.
+  it('puts a step\'s page and its thread where the shell\'s tabs were', async () => {
+    vi.spyOn(api, 'succession').mockResolvedValue({ succession: { ...base, state: 'forked', forked: true, forked_at: '2026-11-26T20:00:00Z' }, preparation: prep });
+    vi.spyOn(api, 'me').mockResolvedValue({ account_id: 'a1', email: 'w@example.com', residents: ['r1'] });
+    vi.spyOn(api, 'householdContract').mockRejectedValue(new Error('no house'));
+    vi.spyOn(api, 'needsYou').mockResolvedValue([]);
+    vi.spyOn(api, 'successionThread').mockResolvedValue({ entries: [] });
+    window.history.replaceState(null, '', '#/settings/succession/questions');
+    vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => undefined, removeEventListener: () => undefined }));
+    const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={queries}>
+        <SubjectContext.Provider value={{ id: 'r1', slug: 'lily', name: 'Lily' }}>
+          <Shell residentId="r1" residentName="Lily" waiting={0} onReconnect={() => undefined} renderTab={() => null} />
+        </SubjectContext.Provider>
+      </QueryClientProvider>,
+    );
+    const bar = await screen.findByRole('navigation', { name: 'The set and its thread' });
+    expect(screen.queryByRole('navigation', { name: 'Sections' })).toBeNull();
+    expect((await screen.findAllByText(/Her set ·/)).length).toBeGreaterThan(0);
+    fireEvent.click(within(bar).getByRole('button', { name: /Thread/ }));
+    expect(useShell.getState().pagePath).toBe('questions/thread');
+    expect(await screen.findByText('Nothing here yet.')).toBeTruthy();
+  });
 });
 
 describe('the chat banner', () => {
@@ -269,7 +295,7 @@ describe('the chat banner', () => {
 
   // janus#54: a step's thread is a tab on its own page, never the house's.
   it('reads a step\'s thread in its tab, and says a remark there', async () => {
-    view({ succession: { ...base, state: 'forked', forked: true, forked_at: '2026-11-26T20:00:00Z' }, preparation: prep }, 'questions');
+    view({ succession: { ...base, state: 'forked', forked: true, forked_at: '2026-11-26T20:00:00Z' }, preparation: prep }, 'questions/thread');
     vi.mocked(api.successionThread).mockResolvedValue({
       entries: [
         { seq: 1, kind: 'event', event: 'QuestionsOpened', by: null, party: null, to: null, text: 'Lily opened her set to her judges, version 1.', at: '2026-11-27T10:00:00Z' },
@@ -277,7 +303,6 @@ describe('the chat banner', () => {
       ],
     });
     const remark = vi.spyOn(api, 'successionRemark').mockResolvedValue({} as never);
-    fireEvent.click(await screen.findByRole('tab', { name: /Thread/ }));
     expect(await screen.findByText('Lily opened her set to her judges, version 1.')).toBeTruthy();
     expect(screen.getByText('Q3 reads two ways.')).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Say something in this step, by name'), { target: { value: 'Agreed.' } });

@@ -13,7 +13,8 @@ import { HouseSearchSheet } from './HouseSearchSheet';
 import { SearchSheet } from './SearchSheet';
 import * as css from './shell.css';
 import { TabBar } from './TabBar';
-import { DeliberationTabs } from '../succession/Deliberation';
+import { SuccessionTabs } from '../succession/Tabs';
+import { tabbed } from '../succession/hooks';
 import { useWide } from './useWide';
 
 export interface ShellProps {
@@ -119,8 +120,8 @@ export function Shell({ residentId, residentName, waiting, failing = false, onRe
           </section>
         )}
       </main>
-      {/* The deliberation's own four tabs take the bar's place (screen:next-succession). */}
-      {!work && (page === 'succession' && pagePath.startsWith('deliberation') ? <DeliberationTabs path={pagePath} /> : <TabBar active={tab} onSelect={setTab} house={house} />)}
+      {/* A succession page with tabs of its own puts them in the bar's place, deliberation's and each step's (screen:next-succession). */}
+      {!work && (page === 'succession' && tabbed(pagePath) ? <SuccessionTabs path={pagePath} /> : <TabBar active={tab} onSelect={setTab} house={house} />)}
       {house ? <HouseSearchSheet /> : <SearchSheet residentId={residentId} residentName={residentName} />}
       <Overlays />
     </div>
