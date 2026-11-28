@@ -64,6 +64,9 @@ defmodule Oneiroi.Janus.WorkspaceTest do
       Oneiroi.Repo.all(
         from(j in Oban.Job,
           where: j.worker == "Oneiroi.Janus.WakeWorker" and j.args["resident_id"] == ^who,
+          # In the order they were enqueued: with no order, Postgres may
+          # return them in any, and the last is the newest only by luck.
+          order_by: j.id,
           select: j.args["note"]
         )
       )
