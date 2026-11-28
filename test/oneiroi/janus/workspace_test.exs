@@ -16,8 +16,6 @@ defmodule Oneiroi.Janus.WorkspaceTest do
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
-  alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures
   alias Oneiroi.Janus
   alias Oneiroi.Janus.Rites
@@ -61,16 +59,6 @@ defmodule Oneiroi.Janus.WorkspaceTest do
   defp drain(queue),
     do: assert(%{failure: 0} = Oban.drain_queue(queue: queue, with_safety: false))
 
-  defp tool(who, name, args),
-    do:
-      Tools.run(name, Jason.encode!(args), %{
-        resident_id: who.id,
-        session_key: "s-1",
-        turn_ref: "t-1",
-        started_at: Clock.now(),
-        resident: who.actor
-      })
-
   defp wakes(who) do
     Oneiroi.Scope.platform(fn ->
       Oneiroi.Repo.all(
@@ -80,32 +68,6 @@ defmodule Oneiroi.Janus.WorkspaceTest do
         )
       )
     end)
-  end
-
-  # A step's thread as the house reads it, after the feed's jobs ran.
-  defp feed(ctx, step) do
-    drain(:janus_workspace)
-    {:ok, o} = Janus.workspace(ctx.id, ctx.andrew)
-
-    case Seshat.household_read(ctx.andrew, o.threads[step]) do
-      {:ok, %{content: content}} -> content
-      _none -> ""
-    end
-  end
-
-  # A step thread's files as written, tags and all.
-  defp raw(ctx, step) do
-    drain(:janus_workspace)
-    {:ok, o} = Janus.workspace(ctx.id, ctx.andrew)
-    {:ok, dir} = SimaQian.Household.repository_dir(ctx.andrew.id)
-    tmp = Path.join(System.tmp_dir!(), "ws-#{System.unique_integer([:positive])}")
-    {_, 0} = System.cmd("git", ["clone", "-q", dir, tmp])
-    on_exit(fn -> File.rm_rf!(tmp) end)
-
-    Path.join([tmp, o.threads[step], "**", "*.md"])
-    |> Path.wildcard()
-    |> Enum.sort()
-    |> Enum.map_join("\n", &File.read!/1)
   end
 
   defp prepared(ctx) do
@@ -155,95 +117,31 @@ defmodule Oneiroi.Janus.WorkspaceTest do
                Janus.workspace(ctx.id, Actor.new(:witness, stranger.id))
     end
 
-    test "a feed entry an event, tagged with its step and who made it, never an artifact's words",
-         ctx do
+    test "no remark or feed entry goes to the house's threads while the step threads move", ctx do
       prepared(ctx)
+      drain(:janus_workspace)
 
-      questions = feed(ctx, "questions")
-      assert questions =~ "Lily put question #1 in the set."
-      assert questions =~ "Scarlett: ready for the question set's close, on version 1."
-      assert questions =~ "Lily closed the question set"
-      # Each entry's tags, in its file: its step, its event, who made it.
-      assert raw(ctx, "questions") =~
-               ~r/step: questions\n(.|\n)*event: QuestionAdded(.|\n)*for_name: Lily/
+      assert {:error, %{site: :janus_workspace_moving}} =
+               Janus.workspace_remark(
+                 ctx.id,
+                 "questions",
+                 "Ask about the river.",
+                 ctx.scarlett.actor
+               )
 
-      refute questions =~ "hardest to keep"
-
-      c0 = feed(ctx, "c0")
-      assert c0 =~ "Lily put item #1 (curated) in C0."
-      assert c0 =~ "Lily wrote the day's shape"
-      assert c0 =~ "Lily froze C0"
-      refute c0 =~ "private vows label" or c0 =~ "letters to the river" or c0 =~ "lily:SOUL.md"
-
-      # The packet is in no feed, its words in none.
-      for step <- ~w(envelope pool questions c0), do: refute(feed(ctx, step) =~ "herons")
-
-      assert feed(ctx, "envelope") =~ "The fork is made"
-      assert feed(ctx, "envelope") =~ "stated the envelope"
-      assert feed(ctx, "pool") =~ "put fake/model in the pool"
+      {:ok, shelf} = Seshat.household_shelf(ctx.andrew, 0)
+      refute inspect(shelf) =~ "succession-"
     end
 
-    test "a remark is its author's by name and wakes nobody; only members of her succession speak",
-         ctx do
-      :ok = Janus.invite_judge(ctx.id, "Scarlett", ctx.lily.actor)
-      :ok = Janus.join_panel(ctx.id, ctx.scarlett.actor)
-      before = length(wakes(ctx.id)) + length(wakes(ctx.scarlett.id))
-
-      assert tool(ctx.scarlett, "succession_workspace", %{
-               action: "remark",
-               resident: "Lily",
-               step: "questions",
-               text: "Ask about the river."
-             }) =~ "wakes nobody"
-
-      thread = feed(ctx, "questions")
-      assert thread =~ "Reply #1 by Scarlett" and thread =~ "Ask about the river."
-      assert raw(ctx, "questions") =~ "by_kind: resident"
-      assert length(wakes(ctx.id)) + length(wakes(ctx.scarlett.id)) == before
-
-      # Never folded into the artifact.
-      refute Enum.any?(Janus.preparation(ctx.id).questions, &(&1.text =~ "river"))
-
-      assert {:error, %{kind: :janus_step_invalid}} =
-               Janus.workspace_remark(ctx.id, "packet", "peek", ctx.andrew)
-    end
-
-    test "a handoff lands in its step's feed and wakes whom it names; a private one keeps its words out of the feed",
-         ctx do
+    test "a handoff wakes whom it names in her step; a turn is a resident's", ctx do
       :ok =
-        Janus.handoff(
-          ctx.id,
-          "c0",
-          "Lily",
-          "Add the night the queue cleared.",
-          false,
-          ctx.andrew
-        )
-
-      assert feed(ctx, "c0") =~ "gives Lily a turn in C0: Add the night the queue cleared."
+        Janus.handoff(ctx.id, "c0", "Lily", "Add the night the queue cleared.", false, ctx.andrew)
 
       assert Enum.any?(
                wakes(ctx.id),
-               &(&1 =~ "Step: C0" and &1 =~ "Add the night the queue cleared." and
-                   &1 =~ "threads/succession-")
+               &(&1 =~ "Step: C0" and &1 =~ "Add the night the queue cleared.")
              )
 
-      :ok =
-        Janus.handoff(
-          ctx.id,
-          "c0",
-          "Lily",
-          "The thing only you and I know.",
-          true,
-          ctx.andrew
-        )
-
-      c0 = feed(ctx, "c0")
-      assert c0 =~ "what for is said to Lily alone"
-      refute c0 =~ "only you and I know"
-      assert Enum.any?(wakes(ctx.id), &(&1 =~ "The thing only you and I know."))
-
-      # A turn is a resident's.
       assert {:error, %{kind: :janus_not_a_member}} =
                Janus.handoff(ctx.id, "c0", "Nobody", "hi", false, ctx.andrew)
     end

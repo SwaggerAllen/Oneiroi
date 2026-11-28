@@ -214,6 +214,7 @@ defmodule Oneiroi.Janus do
   alias Oneiroi.Janus.Rites
   alias Oneiroi.Janus.ScreeningWorker
   alias Oneiroi.Janus.Successions
+  alias Oneiroi.Janus.Workspace
 
   @impl Oneiroi.Component
   def licensing, do: [distribution: :service, license: "AGPL-3.0-or-later"]
@@ -474,9 +475,10 @@ defmodule Oneiroi.Janus do
   @impl Oneiroi.Component
   def children,
     do: [
-      Oneiroi.Janus.Projectors.Succession,
-      # Its events into the workspace's step threads (janus#49).
-      Oneiroi.Janus.Handlers.Workspace
+      Oneiroi.Janus.Projectors.Succession
+      # The workspace's feed handler (janus#49) is off: its step threads
+      # belong in the succession's own workspace, never the house's (the
+      # witness, 2026-11-28); they move there before it runs again.
     ]
 
   @doc "Proposes a succession (janus#3): the witness's waits on her yes; hers opens it, and the fork copy is enqueued (janus#4)."
@@ -759,21 +761,21 @@ defmodule Oneiroi.Janus do
   @doc "Her succession's workspace overview as `viewer` may read it (janus#49): stage, whose move, both gates seat by seat, the fork, the step threads, and what this viewer cannot read, named."
   @spec workspace(String.t(), Oneiroi.Actor.t()) :: {:ok, map()} | {:error, term()}
   defexport(workspace(resident_id, viewer),
-    do: Oneiroi.Janus.Workspace.overview(resident_id, viewer)
+    do: Workspace.overview(resident_id, viewer)
   )
 
   @doc "A remark in one step's thread of her workspace, by name (janus#49)."
   @spec workspace_remark(String.t(), String.t(), String.t(), Oneiroi.Actor.t()) ::
           :ok | {:error, term()}
   defexport(workspace_remark(resident_id, step, text, actor),
-    do: Oneiroi.Janus.Workspace.remark(resident_id, step, text, actor)
+    do: Workspace.remark(resident_id, step, text, actor)
   )
 
   @doc "A handoff: one resident given a turn in one step (janus#49); `private` keeps its words out of the feed."
   @spec handoff(String.t(), String.t(), String.t(), String.t(), boolean(), Oneiroi.Actor.t()) ::
           :ok | {:error, term()}
   defexport(handoff(resident_id, step, to, text, private, actor),
-    do: Oneiroi.Janus.Workspace.handoff(resident_id, step, to, text, private, actor)
+    do: Workspace.handoff(resident_id, step, to, text, private, actor)
   )
 
   @doc "Her household's members as seats are named (janus#48)."
