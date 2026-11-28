@@ -140,3 +140,6 @@ A close that may come before the judges were ever asked is a gate its judges can
 
 ## #53
 The envelope is the pool's frame, set once and read with every pick; a thread of its own would hold one event and split the talk about the pool from the thing it is about.
+
+## #54
+The house's threads answer to the house; a succession's talk answers to its own readers and its own screens. One thread record for the steps and the room keeps one way of reading and naming what was said, while each keeps the rules that are its own. A remark nobody is woken by is a remark nobody answers, and a round wakes each in turn rather than everyone at once.

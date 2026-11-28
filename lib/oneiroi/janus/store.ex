@@ -166,6 +166,33 @@ defmodule Oneiroi.Janus.Store do
     @type t :: %__MODULE__{}
   end
 
+  defmodule ThreadEntry do
+    @moduledoc """
+    An entry in a workspace thread (janus#54): `kind` "event" (the
+    platform's line for a step's event, each party a `{{party}}` named
+    when read), "remark", "skip", "turn" (to `to_party`, its words kept
+    out of the thread when `private`) or "room" (a post of the panel's
+    room, the judges-only thread); `seq` the event's place in the store.
+    """
+    use Ecto.Schema
+    @primary_key false
+    schema "janus_thread_entry" do
+      field(:resident_id, :binary_id, primary_key: true)
+      field(:seq, :integer, primary_key: true)
+      field(:episode, :integer)
+      field(:step, :string)
+      field(:kind, :string)
+      field(:event, :string)
+      field(:party, :string)
+      field(:text, :string)
+      field(:to_party, :string)
+      field(:private, :boolean, default: false)
+      field(:at, :utc_datetime_usec)
+    end
+
+    @type t :: %__MODULE__{}
+  end
+
   defmodule Mark do
     @moduledoc """
     A judge's mark or her waiver for one act (janus#48): `action`
@@ -544,6 +571,31 @@ defmodule Oneiroi.Janus.Store do
         from(j in Judgment,
           where: j.episode == ^episode and j.run > ^offset,
           order_by: [j.run, j.party]
+        )
+      )
+
+  @doc "A workspace thread's entries, in the stream's order (janus#54)."
+  @spec thread(pos_integer(), String.t()) :: [ThreadEntry.t()]
+  def thread(episode, step),
+    do:
+      Repo.all(
+        from(t in ThreadEntry,
+          where: t.episode == ^episode and t.step == ^step,
+          order_by: t.seq
+        )
+      )
+
+  @doc "How many entries each of an episode's threads holds (janus#54)."
+  @spec thread_counts(pos_integer()) :: %{String.t() => non_neg_integer()}
+  def thread_counts(episode),
+    do:
+      Map.new(
+        Repo.all(
+          from(t in ThreadEntry,
+            where: t.episode == ^episode,
+            group_by: t.step,
+            select: {t.step, count(t.seq)}
+          )
         )
       )
 end

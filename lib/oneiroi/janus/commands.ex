@@ -150,6 +150,23 @@ defmodule Oneiroi.Janus.Commands do
     use Oneiroi.Command, decision: true, fields: [:id]
   end
 
+  # A remark in one step's thread of her workspace (janus#54), by name;
+  # `witness` her household's witness, a reader of every thread.
+  defmodule RemarkInStep do
+    use Oneiroi.Command, fields: [:id, :step, :text, :witness]
+  end
+
+  # A resident's pass on her turn in a step's round (janus#54).
+  defmodule SkipInStep do
+    use Oneiroi.Command, fields: [:id, :step]
+  end
+
+  # A turn given in one step (janus#49, #54): `to` the resident's party,
+  # `private` keeping its words out of the thread.
+  defmodule GiveTurn do
+    use Oneiroi.Command, fields: [:id, :step, :to, :text, :private, :witness]
+  end
+
   # Her removal door (janus#48): an invitation withdrawn, or a judge taken
   # off her panel, while that seat blocks a gate; with her note.
   defmodule RemoveJudge do

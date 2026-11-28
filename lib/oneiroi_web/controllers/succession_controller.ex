@@ -453,9 +453,23 @@ defmodule OneiroiWeb.SuccessionController do
     end
   end
 
+  operation(:workspace_thread,
+    summary:
+      "One thread of her workspace as you may read it (janus#54): `step` pool, questions, c0, or deliberation (the room, judges only); each entry with its kind, who, when and words, a private turn's words only to its giver and the one it names",
+    parameters: [id: [in: :path, type: :string], step: [in: :path, type: :string]],
+    responses: [ok: {"the thread", "application/json", %Schema{type: :object}}]
+  )
+
+  def workspace_thread(conn, %{"id" => id, "step" => step}) do
+    case Janus.workspace_thread(id, step, actor(conn)) do
+      {:ok, entries} -> json(conn, %{entries: entries})
+      {:error, e} -> error(conn, 422, e)
+    end
+  end
+
   operation(:workspace_remark,
     summary:
-      "Say something in one step's thread of her workspace, by name; it wakes nobody (janus#49)",
+      "Say something in one step's thread of her workspace, by name (janus#54); it starts a round, the thread's residents woken one at a time to answer or pass",
     parameters: [id: [in: :path, type: :string]],
     request_body:
       {"the remark", "application/json",
