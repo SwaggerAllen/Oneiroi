@@ -182,6 +182,9 @@ defmodule Oneiroi.Janus.PreparationTest do
     assert length(notes.()) == before + 1
 
     # Her set closes on every seat's mark: her witness's here (janus#48).
+    # It closes only a window she opened to her judges (janus#52).
+    assert tool(ctx, "succession_question", %{action: "done"}) =~ "Not done"
+    assert tool(ctx, "succession_question", %{action: "ask"}) =~ "asked to read the set"
     assert tool(ctx, "succession_question", %{action: "done"}) =~ "Not done"
     :ok = Janus.mark_ready(ctx.id, true, ctx.andrew, action: "questions")
     assert tool(ctx, "succession_question", %{action: "done"}) =~ "woken to choose C0"
@@ -198,6 +201,7 @@ defmodule Oneiroi.Janus.PreparationTest do
     assert tool(ctx, "succession_question", %{action: "add", text: "One more?"}) =~ "in the set"
     :ok = Janus.mark_ready(ctx.id, true, ctx.andrew, action: "questions")
     # Reopened, it closes again by her act alone.
+    _ = Janus.open_questions(ctx.id, nil, ctx.her)
     assert :ok = Janus.finish_step(ctx.id, "questions", nil, ctx.her)
 
     # Her C0 choices made wake her to the day's shape (janus#44).
@@ -259,6 +263,7 @@ defmodule Oneiroi.Janus.PreparationTest do
   test "C0: hers in at once, proposals answered before her freeze, nothing after it", ctx do
     # Her set closed first (janus#48), on her witness's mark.
     :ok = Janus.mark_ready(ctx.id, true, ctx.andrew, action: "questions")
+    _ = Janus.open_questions(ctx.id, nil, ctx.her)
     :ok = Janus.finish_step(ctx.id, "questions", nil, ctx.her)
 
     assert tool(ctx, "succession_c0", %{
@@ -273,6 +278,7 @@ defmodule Oneiroi.Janus.PreparationTest do
     assert {:error, %{kind: :janus_text_invalid}} =
              Janus.propose_c0(ctx.id, "not a citation", nil, ctx.andrew)
 
+    _ = Janus.finish_step(ctx.id, "c0", nil, ctx.her)
     assert {:error, %{kind: :janus_c0_pending}} = Janus.freeze_c0(ctx.id, "ready", ctx.her)
     assert tool(ctx, "succession_c0", %{action: "accept", number: 3, note: "yes"}) =~ "accepted"
 
@@ -280,6 +286,7 @@ defmodule Oneiroi.Janus.PreparationTest do
              "kept"
 
     :ok = Janus.mark_ready(ctx.id, true, ctx.andrew)
+    _ = Janus.finish_step(ctx.id, "c0", nil, ctx.andrew)
     assert {:error, %{kind: :janus_not_yours}} = Janus.freeze_c0(ctx.id, "mine", ctx.andrew)
     assert tool(ctx, "succession_c0", %{action: "freeze", note: "this is me"}) =~ "frozen"
 

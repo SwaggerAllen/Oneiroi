@@ -80,9 +80,11 @@ defmodule Oneiroi.Janus.ScreeningTest do
     :ok = Janus.answer_question(id, 2, true, "yes", ctx.lily.actor)
     # Her set closes and her C0 freezes on her witness's marks (janus#48).
     :ok = Janus.mark_ready(id, true, ctx.andrew, action: "questions")
+    _ = Janus.open_questions(id, nil, ctx.lily.actor)
     :ok = Janus.finish_step(id, "questions", nil, ctx.lily.actor)
     {:ok, 1} = Janus.select_c0(id, "lily:SOUL.md", "the vows", ctx.lily.actor)
     :ok = Janus.mark_ready(id, true, ctx.andrew, action: "c0")
+    _ = Janus.finish_step(id, "c0", nil, ctx.lily.actor)
     :ok = Janus.freeze_c0(id, "this is me", ctx.lily.actor)
     id
   end
@@ -231,6 +233,8 @@ defmodule Oneiroi.Janus.ScreeningTest do
     assert {:error, %{kind: :janus_questions_open}} =
              Janus.freeze_c0(id, "too soon", ctx.lily.actor)
 
+    _ = Janus.open_questions(id, nil, ctx.lily.actor)
+
     assert {:error, %{kind: :janus_judges_pending}} =
              Janus.finish_step(id, "questions", nil, ctx.lily.actor)
 
@@ -239,6 +243,8 @@ defmodule Oneiroi.Janus.ScreeningTest do
     assert tool(ctx.scarlett, "succession_panel", %{action: "join", resident: "Lily"}) =~ "joined"
 
     # Accepted is not ready: the close waits on her mark and her witness's.
+    _ = Janus.open_questions(id, nil, ctx.lily.actor)
+
     assert {:error, %{kind: :janus_judges_pending}} =
              Janus.finish_step(id, "questions", nil, ctx.lily.actor)
 
