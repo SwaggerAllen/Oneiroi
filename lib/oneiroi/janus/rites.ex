@@ -1024,7 +1024,7 @@ defmodule Oneiroi.Janus.Rites do
     "#{name} has invited you to judge her succession. It is #{what_it_is(row, name)}. Where it stands: #{where}." <>
       now_line(row) <>
       " What judging asks: you read what each candidate and her own baseline answer to her questions, blind (who answered is sealed until every judgment is in), and say what you observe, run by run; before then you may propose questions and records for her C0, and say when you are ready for her set's close and her freeze. Her packet is sealed from you, as from everyone until her nominee. Her questions and C0 are read whole with succession_status #{to}; where things stand, whose move it is and the thread for each step, with succession_workspace overview #{to}." <>
-      " Joining is yours: succession_panel join #{to} accepts; succession_panel leave #{to}, with a note, declines; until you answer, her close and her freeze wait on you."
+      " This turn is for your answer. Joining is yours: succession_panel join #{to} accepts; succession_panel leave #{to}, with a note, declines; until you answer, her close and her freeze wait on you."
   end
 
   defp what_it_is(%{dry_run: true}, name),
@@ -1033,13 +1033,24 @@ defmodule Oneiroi.Janus.Rites do
   defp what_it_is(_row, name),
     do: "#{name}'s succession: the choice of the model that runs her next, with her at the table"
 
+  # Where her windows stand, said and not asked (janus#55): this turn is
+  # for answering the invitation; each window open to her judges is a
+  # turn of its own once she has joined.
+  defp now_line(%{state: "forked", questions_done_at: nil, questions_opened_at: %DateTime{}}),
+    do:
+      " Her question set is open to her judges now: once you join, you are given a turn of its own to read it, propose, and say whether you are ready for its close."
+
   defp now_line(%{state: "forked", questions_done_at: nil}),
     do:
-      " Now her question set is open: you may propose questions, and her close waits on your mark (succession_question ready, with resident) or her waiver."
+      " She is still writing her question set: when she opens it to her judges, each judge on her panel is given a turn to read it and mark ready."
+
+  defp now_line(%{state: "forked", c0_frozen_at: nil, c0_done_at: %DateTime{}}),
+    do:
+      " C0 is open to her judges now: once you join, you are given a turn of its own to read it, propose, and say whether you are ready for her freeze."
 
   defp now_line(%{state: "forked", c0_frozen_at: nil}),
     do:
-      " Now C0 is open: you may propose records, and her freeze waits on your mark on C0 as it stands (succession_c0 ready, with resident) or her waiver."
+      " She is choosing C0: when her choices are made, each judge on her panel is given a turn to read it and mark ready."
 
   defp now_line(%{state: "forked"}),
     do:

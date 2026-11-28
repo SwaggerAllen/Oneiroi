@@ -265,7 +265,9 @@ defmodule Oneiroi.Janus.WorkspaceTest do
       [note] = Enum.filter(wakes(ctx.scarlett.id), &(&1 =~ "invited you"))
       assert note =~ "It is Lily's succession"
       assert note =~ "Where it stands: the questions"
-      assert note =~ "her close waits on your mark"
+      # Said, not asked: each window is a turn of its own once she joins (janus#55).
+      assert note =~ "She is still writing her question set"
+      assert note =~ "This turn is for your answer"
       assert note =~ "What judging asks" and note =~ "blind"
       assert note =~ "Her packet is sealed from you"
       assert note =~ "succession_workspace overview"

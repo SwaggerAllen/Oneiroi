@@ -840,8 +840,29 @@ defmodule Oneiroi.Janus.Successions do
 
   @doc "A party joins the panel: invited, or the witness."
   @spec join_panel(String.t(), Actor.t()) :: :ok | {:error, term()}
-  def join_panel(resident_id, actor),
-    do: done(%Commands.JoinPanel{actor: actor, at: Clock.now(), id: resident_id})
+  def join_panel(resident_id, actor) do
+    with {:ok, events} <-
+           dispatch(%Commands.JoinPanel{actor: actor, at: Clock.now(), id: resident_id}) do
+      for %Events.JudgeJoined{party: "resident:" <> judge} <- events,
+          action <- open_windows(status(resident_id)),
+          do: Rites.ask_ready(resident_id, [judge], action)
+
+      :ok
+    end
+  end
+
+  # The windows standing open to her judges (janus#55): her set from her
+  # ask until its close; C0 from her choices made until her freeze. A
+  # resident judge who joins while one stands open is asked to it then,
+  # a turn of its own: the ask went out to the seats she did not yet hold.
+  defp open_windows(nil), do: []
+
+  defp open_windows(row) do
+    Enum.filter(["questions", "c0"], fn
+      "questions" -> not is_nil(row.questions_opened_at) and is_nil(row.questions_done_at)
+      "c0" -> not is_nil(row.c0_done_at) and is_nil(row.c0_frozen_at)
+    end)
+  end
 
   @doc "A party leaves the panel before screening, with why; the witness's is his decline."
   @spec leave_panel(String.t(), String.t(), Actor.t()) :: :ok | {:error, term()}

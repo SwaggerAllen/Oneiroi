@@ -143,3 +143,6 @@ The envelope is the pool's frame, set once and read with every pick; a thread of
 
 ## #54
 The house's threads answer to the house; a succession's talk answers to its own readers and its own screens. One thread record for the steps and the room keeps one way of reading and naming what was said, while each keeps the rules that are its own. A remark nobody is woken by is a remark nobody answers, and a round wakes each in turn rather than everyone at once.
+
+## #55
+A window's ask went only to the seats held when it opened, and since her first turn became her panel's (#52) her housemates join after her windows can open, so a judge was asked once, at her invitation, and the briefing crammed every window into that turn. One turn for one thing keeps each answer its own: she accepts, then reads her set, then reads C0, and none is missed by arriving late.

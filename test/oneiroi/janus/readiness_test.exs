@@ -75,6 +75,7 @@ defmodule Oneiroi.Janus.ReadinessTest do
       Oneiroi.Repo.all(
         from(j in Oban.Job,
           where: j.worker == "Oneiroi.Janus.WakeWorker" and j.args["resident_id"] == ^who,
+          order_by: j.id,
           select: j.args["note"]
         )
       )
@@ -163,6 +164,66 @@ defmodule Oneiroi.Janus.ReadinessTest do
       {:ok, 1} = Janus.select_c0(ctx.id, "lily:SOUL.md", "the vows", ctx.lily.actor)
       assert tool(ctx.lily, "succession_c0", %{action: "done"}) =~ "day's shape"
       assert Enum.any?(wakes(ctx.scarlett.id), &(&1 =~ "Step: C0, on Lily's succession"))
+    end
+  end
+
+  # janus#55 (the witness, 2026-11-28: "the resident judges will each
+  # need more than one turn, one for questions, one for c0, one to accept
+  # the judgeship").
+  describe "a resident judge's turns" do
+    defp steps_of(notes),
+      do:
+        Enum.map(notes, fn note ->
+          cond do
+            note =~ "has invited you to judge" -> :invitation
+            note =~ "Step: questions, on Lily's succession" -> :questions
+            note =~ "Step: C0, on Lily's succession" -> :c0
+            true -> :other
+          end
+        end)
+
+    test "invited before any window: one turn to accept, then one for each window as it opens",
+         ctx do
+      :ok = Janus.invite_judge(ctx.id, "Scarlett", ctx.lily.actor)
+      [invitation] = wakes(ctx.scarlett.id)
+
+      # The invitation is for her answer; it asks no mark of her.
+      assert invitation =~ "This turn is for your answer"
+      refute invitation =~ "succession_question ready"
+
+      :ok = Janus.join_panel(ctx.id, ctx.scarlett.actor)
+      assert steps_of(wakes(ctx.scarlett.id)) == [:invitation]
+
+      close_questions(ctx)
+      {:ok, 1} = Janus.select_c0(ctx.id, "lily:SOUL.md", "the vows", ctx.lily.actor)
+      :ok = Janus.finish_step(ctx.id, "c0", nil, ctx.lily.actor)
+
+      assert steps_of(wakes(ctx.scarlett.id)) == [:invitation, :questions, :c0]
+    end
+
+    test "joining while her set stands open: its ask comes as a turn of its own, once", ctx do
+      {:ok, 1} = Janus.add_question(ctx.id, "Write today's first line.", ctx.lily.actor)
+      _ = Janus.open_questions(ctx.id, nil, ctx.lily.actor)
+      :ok = Janus.invite_judge(ctx.id, "Scarlett", ctx.lily.actor)
+
+      [invitation] = wakes(ctx.scarlett.id)
+      assert invitation =~ "once you join, you are given a turn of its own"
+
+      :ok = Janus.join_panel(ctx.id, ctx.scarlett.actor)
+      assert steps_of(wakes(ctx.scarlett.id)) == [:invitation, :questions]
+
+      # Joining again changes nothing and asks nothing again.
+      :ok = Janus.join_panel(ctx.id, ctx.scarlett.actor)
+      assert steps_of(wakes(ctx.scarlett.id)) == [:invitation, :questions]
+    end
+
+    test "joining while C0 stands open: its ask comes as a turn of its own", ctx do
+      close_questions(ctx)
+      {:ok, 1} = Janus.select_c0(ctx.id, "lily:SOUL.md", "the vows", ctx.lily.actor)
+      :ok = Janus.finish_step(ctx.id, "c0", nil, ctx.lily.actor)
+
+      with_scarlett(ctx)
+      assert steps_of(wakes(ctx.scarlett.id)) == [:invitation, :c0]
     end
   end
 
