@@ -1,6 +1,9 @@
 defmodule Oneiroi.LogRedactionTest do
   @moduledoc "The handler every environment logs through carries the redacting formatter, prod's JSON one included."
-  use ExUnit.Case, async: true
+  # Not async: a test that runs a mix task calls `app.start`, which
+  # reconfigures the logger and puts its default handler back, and an
+  # async read of that handler in between finds none (CI, 2026-11-28).
+  use ExUnit.Case, async: false
 
   # Production is the environment that leaked (2026-11-01), and its
   # formatter is configured in a file this suite never loads, so the
