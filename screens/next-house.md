@@ -290,7 +290,10 @@ browser's back steps through: `task/<n>`, `task/<n>/act/<id>`,
   status is read again every 30 seconds, the one poll on these pages.
 - **Live:** every page here, the document screen and the house's Chat
   join the household's channel (one channel shared, left when the last
-  page leaves): a queue notice reads the queue's queries again, a
+  page leaves), and so does the app shell, for the bell, which lists the
+  queue's items waiting on him (the witness, 2026-11-28: a finished item
+  stayed "ready for review" there): a queue notice reads the queue's
+  queries and every bell again, a
   threads notice the house's threads and the document screens; her own
   threads arrive on her channel (`ThreadWritten` on `threads`). Nothing
   polls but a running backfill's status (sunna#87).

@@ -69,16 +69,27 @@ export function keysFor(residentId: string, notice: Notice): unknown[][] {
 }
 
 /**
+ * Every bell, whoever's it is (the witness, 2026-11-28: a finished queue
+ * item stayed "ready for review" on the bell): a marker the house
+ * channel reads as "every query whose key names the bell".
+ */
+export const BELLS = ['*', 'bell'];
+
+/** Whether a query is a bell's: `['resident', id, 'bell', …]`. */
+export const isBell = (queryKey: readonly unknown[]) => queryKey[0] === 'resident' && queryKey[2] === 'bell';
+
+/**
  * What a household notice reads again (sunna#80, seshat#109): a queue
  * change, the queue's queries (the document screens' contexts among
- * them); a thread written, the house's reads and the unread counts.
+ * them) and the bell, which lists what of the queue waits on him; a
+ * thread written, the house's reads and the unread counts.
  */
 export function houseKeys(notice: Notice): unknown[][] {
   if (notice.stream.startsWith('threads')) return [['household'], ['unread']];
   // The charter, members and beats; the rounds (2026-11-26).
   if (notice.stream.startsWith('household')) return [['household']];
   if (notice.stream.startsWith('rounds')) return [['household', 'beats'], ['household', 'activity']];
-  return [['household', 'queue']];
+  return [['household', 'queue'], BELLS];
 }
 
 /** Notices arrive once per projector that folded the event: keep the first. */
