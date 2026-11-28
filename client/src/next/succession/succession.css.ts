@@ -182,3 +182,32 @@ export const tabbed = style({ display: 'flex', flexDirection: 'column', gap: 12 
 /** The archive's runs of one model, each judge's judgment under the run. */
 export const archiveRun = style({ display: 'flex', flexDirection: 'column', gap: 6, paddingTop: 10, borderTop: `1px solid ${vars.color.border}` });
 export const archiveJudgment = style({ display: 'flex', flexDirection: 'column', gap: 4, paddingLeft: 10, borderLeft: `2px solid ${vars.color.border}` });
+
+// The workspace (janus#49, #54): a step's tabs, its thread, its gate.
+export const tabs = style({
+  display: 'flex',
+  padding: 3,
+  borderRadius: radius.m,
+  background: vars.color.surfaceRaised,
+  border: `1px solid ${vars.color.border}`,
+});
+export const tab = style({
+  flex: 1,
+  minHeight: 38,
+  border: 'none',
+  borderRadius: radius.s,
+  background: 'transparent',
+  color: vars.color.textMuted,
+  font: 'inherit',
+  fontSize: 14,
+  cursor: 'pointer',
+  selectors: { '&[aria-selected="true"]': { background: vars.color.border, color: vars.color.text, fontWeight: 600 } },
+});
+export const entry = style({ display: 'flex', flexDirection: 'column', gap: 2, padding: '8px 0', borderTop: `1px solid ${vars.color.border}` });
+export const entryEvent = style({ fontSize: 13, lineHeight: '19px', color: vars.color.textMuted });
+export const entryWords = style({ fontSize: 14, lineHeight: '20px', color: vars.color.text, whiteSpace: 'pre-wrap' });
+export const entryTurn = style({ fontSize: 13, lineHeight: '19px', color: vars.color.witness.text });
+export const entryAt = style({ font: `400 11px ${font.mono}`, color: vars.color.textFaint });
+export const seat = style({ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, padding: '8px 0', borderTop: `1px solid ${vars.color.border}` });
+export const folded = style({ borderRadius: radius.m, background: vars.color.surfaceRaised, border: `1px solid ${vars.color.border}`, padding: '0 14px' });
+export const foldedSummary = style({ minHeight: 44, display: 'flex', alignItems: 'center', cursor: 'pointer', fontSize: 14 });

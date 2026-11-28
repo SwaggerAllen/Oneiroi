@@ -64,6 +64,9 @@ import type {
   TestTexts,
   Transcript,
   Turn,
+  ThreadEntry,
+  ThreadStep,
+  WorkspaceOverview,
 } from './types';
 
 // The one door to the server (spec §6.15): every screen's data comes
@@ -1207,7 +1210,16 @@ export const api = {
   proposeQuestion: (residentId: string, text: string) => call<{ number: number }>('POST', `/v1/residents/${residentId}/succession/questions`, { text }),
   // The whole record, by its citation: no label, nothing else (the witness, 11-26).
   proposeC0: (residentId: string, citation: string) => call<{ number: number }>('POST', `/v1/residents/${residentId}/succession/c0`, { citation }),
-  successionReady: (residentId: string, ready: boolean) => call<void>('PUT', `/v1/residents/${residentId}/succession/ready`, { ready }),
+  successionReady: (residentId: string, ready: boolean, action?: 'questions' | 'c0') =>
+    call<void>('PUT', `/v1/residents/${residentId}/succession/ready`, action ? { ready, action } : { ready }),
+  // Her succession's workspace and its threads (janus#49, #54).
+  successionWorkspace: (residentId: string) => call<{ workspace: WorkspaceOverview | null }>('GET', `/v1/residents/${residentId}/succession/workspace`),
+  successionThread: (residentId: string, step: ThreadStep) =>
+    call<{ entries: ThreadEntry[] }>('GET', `/v1/residents/${residentId}/succession/workspace/threads/${step}`),
+  successionRemark: (residentId: string, step: ThreadStep, text: string) =>
+    call<void>('POST', `/v1/residents/${residentId}/succession/workspace/remark`, { step, text }),
+  successionTurn: (residentId: string, step: ThreadStep, to: string, text: string, private_: boolean) =>
+    call<void>('POST', `/v1/residents/${residentId}/succession/workspace/handoff`, { step, to, text, private: private_ }),
   panelJoin: (residentId: string) => call<void>('POST', `/v1/residents/${residentId}/succession/panel/join`),
   panelLeave: (residentId: string, note: string) => call<void>('POST', `/v1/residents/${residentId}/succession/panel/leave`, { note }),
   judging: (residentId: string) => call<{ judging: Judging | null }>('GET', `/v1/residents/${residentId}/succession/judging`),

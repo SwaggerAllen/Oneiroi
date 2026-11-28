@@ -206,13 +206,13 @@ describe('Next (the witness, 2026-11-27)', () => {
   const forked = { ...base, state: 'forked', forked: true, forked_at: '2026-11-26T20:00:00Z' } as never;
 
   it('goes from the overview to the first step reached, and on through preparation', () => {
-    expect(nextOf('', forked)).toEqual({ page: 'pool', name: 'The pool' });
+    expect(nextOf('', forked)).toEqual({ page: 'judges', name: 'The judges' });
+    expect(nextOf('judges', forked)?.page).toBe('pool');
     expect(nextOf('pool', forked)?.page).toBe('questions');
-    expect(nextOf('c0', forked)?.page).toBe('judges');
   });
 
   it('stops at the last step reached, outside the steps, and before the fork', () => {
-    expect(nextOf('judges', forked)).toBeNull();
+    expect(nextOf('c0', forked)).toBeNull();
     expect(nextOf('log', forked)).toBeNull();
     expect(nextOf('pool', { ...base, state: 'open', forked: false, forked_at: null } as never)).toBeNull();
   });
@@ -230,8 +230,8 @@ describe('Back is the previous step (the witness, 2026-11-27)', () => {
 
   it('steps back through the pages, and from the first to the overview', () => {
     expect(backOf('questions', forked)).toBe('pool');
-    expect(backOf('judges', forked)).toBe('c0');
-    expect(backOf('pool', forked)).toBe('');
+    expect(backOf('pool', forked)).toBe('judges');
+    expect(backOf('judges', forked)).toBe('');
     expect(backOf('deliberation/thread', judging)).toBe('results');
   });
 

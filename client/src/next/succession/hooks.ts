@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../api/client';
-import type { Party } from '../../api/types';
+import type { Party, ThreadStep } from '../../api/types';
 import { CONTRACT } from '../house/keys';
 import { useSubject } from '../state/resident';
 import { useShell } from '../state/store';
@@ -55,6 +55,28 @@ export function useJudging() {
 export function useRoom(enabled = true) {
   const { id } = useSubject();
   return useQuery({ queryKey: successionKey(id, 'room'), queryFn: () => api.room(id).then((r) => r.room), refetchInterval: PUSHED_FALLBACK_MS, enabled });
+}
+
+/** Her workspace's overview as you read it (janus#49). */
+export function useWorkspace(enabled = true) {
+  const { id } = useSubject();
+  return useQuery({
+    queryKey: successionKey(id, 'workspace'),
+    queryFn: () => api.successionWorkspace(id).then((r) => r.workspace),
+    refetchInterval: PUSHED_FALLBACK_MS,
+    enabled: enabled && !!id,
+  });
+}
+
+/** One step's thread (janus#54). */
+export function useThread(step: ThreadStep, enabled = true) {
+  const { id } = useSubject();
+  return useQuery({
+    queryKey: successionKey(id, 'thread', step),
+    queryFn: () => api.successionThread(id, step).then((r) => r.entries),
+    refetchInterval: PUSHED_FALLBACK_MS,
+    enabled: enabled && !!id,
+  });
 }
 
 export function useLog() {

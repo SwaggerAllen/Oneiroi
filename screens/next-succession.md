@@ -53,10 +53,11 @@ The witness's rulings the screens hold to:
   Regression.
 - Back is the previous step (the witness, 2026-11-27: Succession home
   is the way to the overview): a step's page goes to the previous step
-  reached that has a page, the first (the pool) to the overview; a
+  reached that has a page, the first (the judges) to the overview; a
   model's runs and Ready go to results; the log and her side to the
   overview; the overview out to the tab underneath.
-- Reads: the succession and its preparation every 30 s, your judging
+- Reads: the succession and its preparation, her workspace's overview
+  and each step's thread (janus#54) every 30 s, your judging
   every 30 s, the room every 10 s, the disclosure log every 60 s; every
   action reads them again when it lands. A refusal shows under its
   control in the server's words (meaning and remedy), as on settings
@@ -70,13 +71,32 @@ The witness's rulings the screens hold to:
   "The fork" says why (its failure, or that a job may have stopped) and
   offers **Make the fork again** (janus#35), the witness's.
   The title "<Name>'s succession" and how it opened;
-  "Now" with the state in words; the rule, said once (to pause, walk
-  away); thirteen steps, 0 to 12, each done, now, waits, or (once it has
+  "Now" with the state in words; **Whose move** in her workspace and
+  the stage it waits on (janus#49), once the fork is made; the rule,
+  said once (to pause, walk away); thirteen steps, 0 to 12, in the order
+  they are taken (janus#52: after the fork her first turn is inviting
+  her judges, so the judges come first, then the pool, the questions and
+  C0), each done, now, waits, or (once it has
   ended) not reached, with a line from the state (pool size, questions
   in her set, C0 in and frozen, the judges, runs answered, the panel's
   recommendation, her nominee, the farewell's times) and "Open ›" on a
-  step that has a page and has been reached. Preparation (pool,
-  questions, C0, judges) is in hand all at once. Under them: her backup
+  step that has a page and has been reached. Preparation (judges, pool,
+  questions, C0) is in hand all at once. Steps done fold behind one
+  expander at the top, "n steps done · their names", closed by default
+  and opened to go back to one (the witness, 2026-11-28); her set closed
+  and C0 frozen count as done while their siblings still run.
+- **A step's thread** (janus#54, canvas HxVULHoUubBez279kEAnqt). The
+  pool, the questions and C0 each open in two tabs: the step's own page
+  and **Thread · n**. The thread is the succession's own, never posted
+  to the house: read by her, her panel and you (deliberation's, which
+  leaves her out, keeps its own page). Oldest first: the step's events
+  in a line each (opened, a version, a mark, a close), the remarks by
+  name, a pass, and a turn given ("you gave Scarlett a turn: …", or only
+  that you gave one when it was private). **Say something in this step,
+  by name** posts a remark, which starts a round: her and her resident
+  judges woken one at a time to answer or pass. **Give a turn…** wakes
+  one of them on purpose: who (her, or a resident judge on her panel),
+  what for, and whether only she reads your words. Under them: her backup
   repository before any cutover (URL and token, set or changed, with
   what its host says), **Withdraw** for a proposal of yours she has not
   answered (with why), and the disclosure log and Her side. With none
@@ -100,7 +120,11 @@ The witness's rulings the screens hold to:
   out before screening,
   and **Take it out…** asks why first. Adding is on Regression's catalog
   (screen:next-settings), linked from here.
-- **The questions** (`questions`). Her set, and when she said it was set
+- **The questions** (`questions`). Over her set, while it is open, its
+  gate (janus#48, #52): the version now, "n of m ready", each judge's
+  seat (ready, not yet, no mark, waived, invited and not answered), and
+  your own **Ready on version n** / **Not yet**; the close is hers once
+  she has opened the set to her judges. Her set, and when she said it was set
   (woken then to choose C0, janus#42); what judges proposed, with
   her answer (accepted, waiting on her, declined with her note); your
   proposal while preparation is open.
@@ -200,8 +224,8 @@ The witness's rulings the screens hold to:
 
 ## Live
 
-Every page of the succession reads again when a notice of it arrives on
-her channel (apsu#34, 2026-11-26: pages are pushed to, not polled); a
+Every page of the succession, each step's thread included, reads again
+when a notice of it arrives on her channel (apsu#34, 2026-11-26: pages are pushed to, not polled); a
 five-minute read is the fallback for a dropped socket or a reader her
 channel does not reach.
 

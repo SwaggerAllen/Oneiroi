@@ -42,6 +42,8 @@ function view(v: SuccessionView, path = '', judging: Judging | null = null) {
   vi.spyOn(api, 'householdContract').mockRejectedValue(new Error('no house'));
   vi.spyOn(api, 'judging').mockResolvedValue({ judging });
   vi.spyOn(api, 'room').mockResolvedValue({ room: null });
+  vi.spyOn(api, 'successionWorkspace').mockRejectedValue(new Error('none'));
+  vi.spyOn(api, 'successionThread').mockResolvedValue({ entries: [] });
   useShell.setState({ page: 'succession', pagePath: path });
   const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
@@ -82,7 +84,7 @@ describe('the succession page', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Next: The questions' }));
     expect(useShell.getState().pagePath).toBe('questions');
     cleanup();
-    view({ succession: { ...base, state: 'forked', forked: true, forked_at: '2026-11-26T20:00:00Z' }, preparation: prep }, 'judges');
+    view({ succession: { ...base, state: 'forked', forked: true, forked_at: '2026-11-26T20:00:00Z' }, preparation: prep }, 'c0');
     expect(await screen.findByRole('button', { name: 'Succession home' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Next/ })).toBeNull();
   });
@@ -263,5 +265,31 @@ describe('the chat banner', () => {
     fireEvent.click(screen.getByText('Back to the succession ›'));
     expect(useShell.getState().page).toBe('succession');
     expect(useShell.getState().pagePath).toBe('');
+  });
+
+  // janus#54: a step's thread is a tab on its own page, never the house's.
+  it('reads a step\'s thread in its tab, and says a remark there', async () => {
+    view({ succession: { ...base, state: 'forked', forked: true, forked_at: '2026-11-26T20:00:00Z' }, preparation: prep }, 'questions');
+    vi.mocked(api.successionThread).mockResolvedValue({
+      entries: [
+        { seq: 1, kind: 'event', event: 'QuestionsOpened', by: null, party: null, to: null, text: 'Lily opened her set to her judges, version 1.', at: '2026-11-27T10:00:00Z' },
+        { seq: 2, kind: 'remark', event: 'WorkspaceRemarked', by: 'Scarlett', party: 'resident:r2', to: null, text: 'Q3 reads two ways.', at: '2026-11-27T11:00:00Z' },
+      ],
+    });
+    const remark = vi.spyOn(api, 'successionRemark').mockResolvedValue({} as never);
+    fireEvent.click(await screen.findByRole('tab', { name: /Thread/ }));
+    expect(await screen.findByText('Lily opened her set to her judges, version 1.')).toBeTruthy();
+    expect(screen.getByText('Q3 reads two ways.')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Say something in this step, by name'), { target: { value: 'Agreed.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Say it' }));
+    await screen.findByText(/Its round goes to her and her judges/);
+    expect(remark).toHaveBeenCalledWith('r1', 'questions', 'Agreed.');
+  });
+
+  // The witness, 2026-11-28: done steps fold away, an expander to go back.
+  it('folds the steps done behind an expander', async () => {
+    view({ succession: { ...base, state: 'forked', forked: true, forked_at: '2026-11-26T20:00:00Z', opened_at: '2026-11-26T19:00:00Z' }, preparation: { ...prep, questions_done_at: '2026-11-27T12:00:00Z' } });
+    const fold = await screen.findByText(/2 steps done · Opened · the fork, The questions/);
+    expect(fold.closest('details')?.open).toBe(false);
   });
 });
