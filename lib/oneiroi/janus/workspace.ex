@@ -36,15 +36,15 @@ defmodule Oneiroi.Janus.Workspace do
   alias Oneiroi.Scope
   alias Oneiroi.Seshat
 
-  @steps ~w(envelope pool questions c0)
+  # The envelope and the pool are one page, one thread (the witness,
+  # 2026-11-28): the envelope is the pool's first event.
+  @steps ~w(pool questions c0)
   @step_words %{
-    "envelope" => "the envelope",
     "pool" => "the pool",
     "questions" => "the questions",
     "c0" => "C0"
   }
   @step_labels %{
-    "envelope" => "envelope",
     "pool" => "pool",
     "questions" => "questions",
     "c0" => "C0"
@@ -64,8 +64,8 @@ defmodule Oneiroi.Janus.Workspace do
 
   @doc "The step a succession event belongs to, or nil for one no feed carries (the packet's above all)."
   @spec step_of(struct(), map() | nil) :: String.t() | nil
-  def step_of(%Events.Forked{}, _row), do: "envelope"
-  def step_of(%Events.EnvelopeSet{}, _row), do: "envelope"
+  def step_of(%Events.Forked{}, _row), do: "pool"
+  def step_of(%Events.EnvelopeSet{}, _row), do: "pool"
   def step_of(%Events.PoolModelAdded{}, _row), do: "pool"
   def step_of(%Events.PoolModelRemoved{}, _row), do: "pool"
   def step_of(%Events.StepFinished{step: step}, _row), do: step
@@ -466,14 +466,9 @@ defmodule Oneiroi.Janus.Workspace do
   defp step_rows(resident_id, row, name) do
     [
       %{
-        step: "envelope",
-        participation: "explicitly unneeded: no judge marks the envelope",
-        done: not is_nil(row.envelope_set_at)
-      },
-      %{
         step: "pool",
         participation:
-          "a prerequisite, not a judgment: the envelope stated and a model in the pool",
+          "explicitly unneeded: no judge marks it; its done waits on the envelope stated and a model in the pool",
         envelope: not is_nil(row.envelope_set_at),
         models:
           Scope.resident(resident_id, fn -> Store.pool(row.episode) end)

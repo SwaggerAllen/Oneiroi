@@ -103,8 +103,13 @@ defmodule Oneiroi.Janus.WorkspaceTest do
       assert o.whose_move =~ "Lily: her picks"
 
       assert [
-               %{step: "envelope", participation: "explicitly unneeded" <> _},
-               %{step: "pool", envelope: true, models: 0, done: false},
+               # The envelope and the pool: one step, one thread (janus#53).
+               %{
+                 step: "pool",
+                 participation: "explicitly unneeded" <> _,
+                 envelope: true,
+                 models: 0
+               },
                %{
                  step: "questions",
                  seats: [%{party: "witness:" <> _, state: "in", ready: false}]
