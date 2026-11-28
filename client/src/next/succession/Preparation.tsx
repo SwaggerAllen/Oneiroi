@@ -8,6 +8,7 @@ import { HOUSE_SUBJECT, useSubject } from '../state/resident';
 import { switchSubject, useSubjectChoice } from '../state/subject';
 import { useShell } from '../state/store';
 import { Chip, PageHead, Row, Wall } from './common';
+import { Gate, StepTabs } from './Thread';
 import { isHers, isMine, placeOf, poolNote, preparing, price, tokens, underway, when } from './logic';
 import * as css from './succession.css';
 import { successionKey, usePartyName } from './hooks';
@@ -32,6 +33,7 @@ export function Pool({ s, p, back }: PageProps) {
   return (
     <>
       <PageHead title="The pool" lede="Who may be screened. Your envelope, stated first; your picks and hers inside it." back={back} s={s} />
+      <StepTabs step="pool" label="The pool">
       <Envelope s={s} p={p} />
       {p && (
         <Card title={`Her pace · last ${p.pace.days} days`}>
@@ -74,6 +76,7 @@ export function Pool({ s, p, back }: PageProps) {
         </button>
       </Card>
       <Wall>Recommendations say their basis; nothing says “residents like you prefer…”. The catalog presents, the envelope constrains, screening judges.</Wall>
+      </StepTabs>
     </>
   );
 }
@@ -196,6 +199,8 @@ export function Questions({ s, p, back }: PageProps) {
         back={back}
         s={s}
       />
+      <StepTabs step="questions" label="The set">
+      <Gate action="questions" p={p} />
       <h2 className={settingsCss.heading}>Her set · {set.length}</h2>
       {p?.questions_done_at && <p className={settingsCss.note}>{name} said her questions were set {when(p.questions_done_at)}, and was woken to choose C0.</p>}
       {set.length === 0 && <p className={settingsCss.note}>{name} has chosen none yet.</p>}
@@ -244,6 +249,7 @@ export function Questions({ s, p, back }: PageProps) {
       )}
       <p className={settingsCss.note}>{name} may remove any question from the set, an accepted proposal included, until screening starts. Nobody else has the final say.</p>
       <Wall>Questions never reach the fork's runs early: her baseline and every candidate answer them for the first time at screening, each in its own thread from the fork.</Wall>
+      </StepTabs>
     </>
   );
 }
@@ -303,6 +309,7 @@ export function C0({ s, p, back }: PageProps) {
         back={back}
         s={s}
       />
+      <StepTabs step="c0" label="C0">
       {frozen && (
         <section className={`${settingsCss.card} ${css.now}`} aria-label="Frozen">
           <Row left={<strong>Frozen</strong>} right={<Chip kind="ok">{when(p?.c0_frozen_at)}</Chip>} />
@@ -394,6 +401,7 @@ export function C0({ s, p, back }: PageProps) {
         <p className={settingsCss.note}>Her own writing for whoever comes next, a new dated draft each time. Nobody else opens it: the nominee reads it, with C0, before the encounter.</p>
       </section>
       <Wall>Sealed items stay sealed here: they show that they exist and when, never their words. Grades and discussion of her words are verdict records, never in C0.</Wall>
+      </StepTabs>
     </>
   );
 }

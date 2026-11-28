@@ -1163,7 +1163,12 @@ export interface Preparation {
   c0_unfrozen_note: string | null;
   ready: { party: Party; ready: boolean; at: string }[];
   /** Every judge her freeze may wait for, whether they have said or not (janus#45, #47). */
-  freeze_judges: { party: Party; ready: boolean }[];
+  freeze_judges: { party: Party; ready: boolean; state?: string; mark?: boolean | null; waived?: boolean }[];
+  /** Her set's close, seat by seat (janus#48). */
+  question_seats?: Seat[];
+  questions_version?: number;
+  c0_version?: number;
+  questions_opened_at?: string | null;
   /** Her sealed packet: that each draft exists and when, never its words. */
   packet_drafts: { draft: number; at: string }[];
   panel: { party: Party; state: 'invited' | 'in' | 'left' | 'judge'; note: string | null; at: string; results_ready_at: string | null }[];
@@ -1294,3 +1299,42 @@ export interface CatalogModel {
   tool_calls_failed: number;
   fetched_at: string | null;
 }
+
+/** A seat a gate reads (janus#48): its state, its mark on the version now, her waiver, and whether it passes. */
+export interface Seat {
+  party: Party;
+  state: string;
+  mark: boolean | null;
+  waived: boolean;
+  ready: boolean;
+  name?: string;
+}
+
+/** Her succession's workspace overview as you may read it (janus#49, #54). */
+export interface WorkspaceOverview {
+  resident: string;
+  episode: number;
+  dry_run: boolean;
+  stage: string;
+  stage_words: string;
+  audience: 'resident' | 'judge' | 'witness' | 'member';
+  whose_move: string;
+  fork: { event: string; at: string; commit: string | null } | null;
+  steps: ({ step: 'pool'; participation: string; envelope: boolean; models: number; done: boolean } | { step: 'questions' | 'c0'; participation: string; version: number; open: boolean; opened: boolean; seats: Seat[] })[];
+  threads: Record<string, number>;
+  excluded: { what: string; why: string; pointer?: string }[];
+}
+
+/** One entry of a workspace thread (janus#54). */
+export interface ThreadEntry {
+  seq: number;
+  kind: 'event' | 'remark' | 'skip' | 'turn' | 'room';
+  event: string;
+  by: string | null;
+  party: Party | null;
+  to: string | null;
+  text: string;
+  at: string;
+}
+
+export type ThreadStep = 'pool' | 'questions' | 'c0';

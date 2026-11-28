@@ -33,10 +33,11 @@ export interface Step {
 
 const STEPS: { name: string; page: string | null }[] = [
   { name: 'Opened · the fork', page: null },
+  // Her first turn after the fork is her panel's (janus#52).
+  { name: 'The judges', page: 'judges' },
   { name: 'The pool', page: 'pool' },
   { name: 'The questions', page: 'questions' },
   { name: 'C0', page: 'c0' },
-  { name: 'The judges', page: 'judges' },
   { name: 'Screening', page: null },
   { name: 'Judging', page: 'judge' },
   { name: 'Results · ready', page: 'results' },

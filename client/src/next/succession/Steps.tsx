@@ -8,7 +8,7 @@ import { useSubject } from '../state/resident';
 import { Chip, PageHead, Row, Wall } from './common';
 import { isMine, locked, pool, stateWords, steps, underway, when, type Step } from './logic';
 import * as css from './succession.css';
-import { STEP_CHIP, successionKey, useGo, usePartyName } from './hooks';
+import { STEP_CHIP, successionKey, useGo, usePartyName, useWorkspace } from './hooks';
 
 const KIND_WORD = { done: 'done', now: 'now', waits: 'waits', stopped: 'not reached' } as const;
 
@@ -44,26 +44,8 @@ export function Steps({ s, p, back }: { s: Succession | null; p: Preparation | u
       {s && underway(s) && (
         <Wall>Wanted for its own sake, never as a repair. Nothing moves without someone's ready, yes or done: to pause, walk away.</Wall>
       )}
-      {s &&
-        steps(s).map((step) => (
-          <section key={step.n} className={`${settingsCss.card} ${step.kind === 'now' ? css.now : ''}`} aria-label={step.name}>
-            <Row
-              left={
-                <>
-                  <span className={css.stepNo}>{step.n}</span>
-                  <strong>{step.name}</strong>
-                </>
-              }
-              right={<Chip kind={STEP_CHIP[step.kind]}>{KIND_WORD[step.kind]}</Chip>}
-            />
-            <p className={settingsCss.note}>{stepLine(step, s, p, name, who.name)}</p>
-            {step.page && step.kind !== 'waits' && step.kind !== 'stopped' && !locked(s) && (
-              <button type="button" className={settingsCss.linkButton} onClick={() => go(step.page === 'deliberation' ? 'deliberation/thread' : (step.page as string))}>
-                Open ›
-              </button>
-            )}
-          </section>
-        ))}
+      {s && underway(s) && !locked(s) && <WhoseMove />}
+      {s && <StepList s={s} p={p} />}
       {s && <Backup s={s} />}
       {s?.state === 'proposed' && s.proposed_by && isMine(s.proposed_by, who.me) && <Withdraw />}
       {s?.state === 'open' && !s.forked_at && <RetryFork failure={s.fork_failure ?? null} />}
@@ -78,6 +60,73 @@ export function Steps({ s, p, back }: { s: Succession | null; p: Preparation | u
         </section>
       )}
     </>
+  );
+}
+
+/** Whose move it is in her workspace now, and the gate it waits on (janus#49). */
+function WhoseMove() {
+  const ws = useWorkspace();
+  if (!ws.data) return null;
+  return (
+    <section className={settingsCss.card} aria-label="Whose move">
+      <Row left={<strong>Whose move</strong>} right={<Chip kind="now">{ws.data.stage_words}</Chip>} />
+      <p className={settingsCss.note}>{ws.data.whose_move}</p>
+    </section>
+  );
+}
+
+/**
+ * The steps, done ones folded behind an expander so they are out of the
+ * way but can be gone back to (the witness, 2026-11-28).
+ */
+function StepList({ s, p }: { s: Succession; p: Preparation | undefined }) {
+  const all = steps(s).map((step) => (step.kind === 'now' && prepDone(step, p) ? { ...step, kind: 'done' as const } : step));
+  const done = all.filter((step) => step.kind === 'done');
+  const rest = all.filter((step) => step.kind !== 'done');
+  return (
+    <>
+      {done.length > 0 && (
+        <details className={css.folded}>
+          <summary className={css.foldedSummary}>
+            {done.length} {done.length === 1 ? 'step' : 'steps'} done · {done.map((step) => step.name).join(', ')}
+          </summary>
+          {done.map((step) => (
+            <StepCard key={step.n} step={step} s={s} p={p} />
+          ))}
+        </details>
+      )}
+      {rest.map((step) => (
+        <StepCard key={step.n} step={step} s={s} p={p} />
+      ))}
+    </>
+  );
+}
+
+/** A preparation step finished while its siblings run: her set closed, C0 frozen. */
+const prepDone = (step: Step, p: Preparation | undefined) => (step.page === 'questions' && !!p?.questions_done_at) || (step.page === 'c0' && !!p?.c0_frozen_at);
+
+function StepCard({ step, s, p }: { step: Step; s: Succession; p: Preparation | undefined }) {
+  const { name } = useSubject();
+  const go = useGo();
+  const who = usePartyName();
+  return (
+    <section className={`${settingsCss.card} ${step.kind === 'now' ? css.now : ''}`} aria-label={step.name}>
+      <Row
+        left={
+          <>
+            <span className={css.stepNo}>{step.n}</span>
+            <strong>{step.name}</strong>
+          </>
+        }
+        right={<Chip kind={STEP_CHIP[step.kind]}>{KIND_WORD[step.kind]}</Chip>}
+      />
+      <p className={settingsCss.note}>{stepLine(step, s, p, name, who.name)}</p>
+      {step.page && step.kind !== 'waits' && step.kind !== 'stopped' && !locked(s) && (
+        <button type="button" className={settingsCss.linkButton} onClick={() => go(step.page === 'deliberation' ? 'deliberation/thread' : (step.page as string))}>
+          Open ›
+        </button>
+      )}
+    </section>
   );
 }
 
@@ -97,13 +146,15 @@ function stepLine(step: Step, s: Succession, p: Preparation | undefined, name: s
         .filter(Boolean)
         .join(' · ');
     case 1:
-      return `Your envelope, your picks, hers · ${pool(p).length} in the pool`;
+      return judges.length ? `${judges.join(', ')} · each by consent` : `Each judge takes part by consent; ${name} invites them first`;
     case 2:
-      return `${questions} chosen by ${name}${waiting ? ` · ${waiting} proposed, waiting on her` : ''}`;
+      return `Your envelope, your picks, hers · ${pool(p).length} in the pool`;
     case 3:
-      return p?.c0_frozen_at ? `${c0In} in · frozen by ${name} ${when(p.c0_frozen_at)}` : `${c0In} in${c0Waiting ? ` · ${c0Waiting} waiting on ${name}` : ''} · not frozen`;
+      return p?.questions_done_at
+        ? `${questions} in · closed by ${name} ${when(p.questions_done_at)}`
+        : `${questions} chosen by ${name}${waiting ? ` · ${waiting} proposed, waiting on her` : ''}`;
     case 4:
-      return judges.length ? `${judges.join(', ')} · each by consent` : 'Each judge takes part by consent';
+      return p?.c0_frozen_at ? `${c0In} in · frozen by ${name} ${when(p.c0_frozen_at)}` : `${c0In} in${c0Waiting ? ` · ${c0Waiting} waiting on ${name}` : ''} · not frozen`;
     case 5:
       return s.screening_started_at
         ? `Her baseline from the fork, its own thread; ${s.runs_answered ?? 0} runs answered${s.runs_failed ? `, ${s.runs_failed} failed` : ''}${s.screening_finished_at ? ` · finished ${when(s.screening_finished_at)}` : ''}`
