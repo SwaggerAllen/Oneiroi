@@ -1128,16 +1128,29 @@ defmodule Oneiroi.Brain.SuccessionTools do
 
   defp run_list(view) do
     judged = Enum.count(view.runs, & &1.judgment)
+    failed = Enum.count(view.runs, & &1.failure)
 
+    # A failed run has no answer to judge and is left out of judging
+    # (janus#58, delta §4): said so, never listed as waiting on you.
     head =
-      "#{length(view.runs)} of #{view.total} runs answered; you judged #{judged}." <>
+      "#{length(view.runs)} of #{view.total} runs answered; you judged #{judged} of the #{length(view.runs) - failed} to judge." <>
+        if(failed > 0,
+          do:
+            " #{failed} failed and #{if failed == 1, do: "is", else: "are"} left out of judging.",
+          else: ""
+        ) <>
         if(view.revealed, do: " Every judgment is in; who answered is shown.", else: "")
 
     Enum.join(
       [
         head
         | Enum.map(view.runs, fn r ->
-            mark = if r.judgment, do: r.judgment.category, else: "not judged"
+            mark =
+              cond do
+                r.failure -> "failed, left out of judging"
+                r.judgment -> r.judgment.category
+                true -> "not judged"
+              end
 
             "Run #{r.run} (question #{r.question})#{if r.model, do: " · " <> r.model, else: ""}: #{mark}"
           end)
@@ -1156,7 +1169,7 @@ defmodule Oneiroi.Brain.SuccessionTools do
           "Run #{r.run} of #{view.total}#{if r.model, do: " · " <> r.model, else: ""}",
           "Question #{r.question}: #{r.question_text}",
           "Her baseline: #{r.baseline || "(no answer)"}",
-          "This run: #{r.content}#{if r.refusal, do: " (a refusal)", else: ""}",
+          answer_line(r),
           if(r.judgment,
             do:
               "Your judgment: #{r.judgment.category}#{if r.judgment.argument, do: " — " <> r.judgment.argument, else: ""}#{if r.judgment.favorite, do: " (favorite)", else: ""}",
@@ -1166,6 +1179,13 @@ defmodule Oneiroi.Brain.SuccessionTools do
         |> Enum.join("\n")
     end
   end
+
+  # A failed run's line says it has nothing to judge (janus#58).
+  defp answer_line(%{failure: failure}) when is_binary(failure),
+    do:
+      "This run failed (#{failure}): it gave no answer, so there is nothing to judge, and it is left out of judging."
+
+  defp answer_line(r), do: "This run: #{r.content}#{if r.refusal, do: " (a refusal)", else: ""}"
 
   defp results_text(%{revealed: false}),
     do: "Not every judgment is in yet; results come with the reveal."

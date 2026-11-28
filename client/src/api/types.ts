@@ -1153,6 +1153,8 @@ export interface Preparation {
   day_shape: string | null;
   /** When she said her picks, then her questions, were done for now (janus#42). */
   pool_done_at: string | null;
+  /** Screening's progress as answers land (janus#58); zeros before it starts. */
+  screening?: ScreeningCounts;
   questions_done_at: string | null;
   /** When she said her C0 choices were made, waking her for the day's shape (janus#44). */
   c0_done_at: string | null;
@@ -1308,6 +1310,15 @@ export interface Seat {
   waived: boolean;
   ready: boolean;
   name?: string;
+}
+
+/** Screening's progress, counted as each answer lands (janus#58). */
+export interface ScreeningCounts {
+  runs: number;
+  runs_answered: number;
+  runs_failed: number;
+  baseline: number;
+  baseline_answered: number;
 }
 
 /** Her succession's workspace overview as you may read it (janus#49, #54). */

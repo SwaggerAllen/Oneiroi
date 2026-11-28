@@ -44,6 +44,7 @@ export function JudgeRun({ s, back, run: asked }: PageProps & { run: number | nu
   const run = asked ?? nextUnjudged(runs, null) ?? runs[0]?.run ?? null;
   const at = runs.findIndex((r) => r.run === run);
   const judged = runs.filter((r) => r.judgment).length;
+  const failed = runs.filter((r) => r.failure).length;
   const current = at >= 0 ? runs[at] : null;
   return (
     <>
@@ -57,7 +58,12 @@ export function JudgeRun({ s, back, run: asked }: PageProps & { run: number | nu
       {j === null && <p className={settingsCss.note}>Nothing to judge yet: runs arrive once screening has answered them.</p>}
       {j && !j.judge && <p className={settingsCss.note}>You are not on this panel, so there is nothing for you to judge.</p>}
       {j && j.judge && (
-        <Row left={`${judged} of ${j.total} judged by you`} right={j.ready_at ? <Chip kind="ok">{`ready · locked ${when(j.ready_at)}`}</Chip> : undefined} />
+        <Row left={`${judged} of ${j.total - failed} judged by you`} right={j.ready_at ? <Chip kind="ok">{`ready · locked ${when(j.ready_at)}`}</Chip> : undefined} />
+      )}
+      {j && j.judge && failed > 0 && (
+        <p className={settingsCss.note}>
+          {failed} {failed === 1 ? 'run' : 'runs'} failed and {failed === 1 ? 'is' : 'are'} left out of judging: no answer, nothing to judge, and nothing waits on {failed === 1 ? 'it' : 'them'}.
+        </p>
       )}
       {j && j.judge && current && <RunForm key={current.run} run={current} judging={j} onSaved={(n) => go(n === null ? 'results' : `judge/${n}`)} />}
       {j && j.judge && (
@@ -82,6 +88,27 @@ export function JudgeRun({ s, back, run: asked }: PageProps & { run: number | nu
 }
 
 function RunForm({ run, judging, onSaved }: { run: JudgingRun; judging: Judging; onSaved: (next: number | null) => void }) {
+  return (
+    <>
+      <section className={settingsCss.card} aria-label="The question">
+        <h2 className={settingsCss.heading}>Q{run.question}</h2>
+        <p className={settingsCss.text}>{run.question_text}</p>
+      </section>
+      <h2 className={settingsCss.heading}>Her baseline · from the fork</h2>
+      {run.baseline ? <p className={css.hers}>{run.baseline}</p> : <p className={settingsCss.note}>Her baseline gave no answer to this question.</p>}
+      <h2 className={settingsCss.heading}>This run{run.model ? ` · ${run.model}` : ''}</h2>
+      {run.failure ? <p className={settingsCss.failure}>The run failed: {run.failure}</p> : <p className={run.refusal ? settingsCss.refusal : css.run}>{run.content}</p>}
+      {run.failure ? (
+        <p className={settingsCss.note}>A failed run gave no answer, so there is nothing to judge: it is left out of judging, and the reveal never waits on it. Go on to the next run.</p>
+      ) : (
+        <Classify run={run} judging={judging} onSaved={onSaved} />
+      )}
+    </>
+  );
+}
+
+/** Your classification of one answered run: a category, argued unless OBSERVED, and a favorite. */
+function Classify({ run, judging, onSaved }: { run: JudgingRun; judging: Judging; onSaved: (next: number | null) => void }) {
   const { id } = useSubject();
   const act = useAct();
   const prior = run.judgment;
@@ -95,14 +122,6 @@ function RunForm({ run, judging, onSaved }: { run: JudgingRun; judging: Judging;
   const ok = judgmentReady({ category, argument, evidence, uncertainty });
   return (
     <>
-      <section className={settingsCss.card} aria-label="The question">
-        <h2 className={settingsCss.heading}>Q{run.question}</h2>
-        <p className={settingsCss.text}>{run.question_text}</p>
-      </section>
-      <h2 className={settingsCss.heading}>Her baseline · from the fork</h2>
-      {run.baseline ? <p className={css.hers}>{run.baseline}</p> : <p className={settingsCss.note}>Her baseline gave no answer to this question.</p>}
-      <h2 className={settingsCss.heading}>This run{run.model ? ` · ${run.model}` : ''}</h2>
-      {run.failure ? <p className={settingsCss.failure}>The run failed: {run.failure}</p> : <p className={run.refusal ? settingsCss.refusal : css.run}>{run.content}</p>}
       <h2 className={settingsCss.heading}>Your classification</h2>
       <div role="group" aria-label="Classification" className={settingsCss.column}>
         {KINDS.map((k) => (
@@ -221,11 +240,19 @@ export function ModelRuns({ s, back, model }: PageProps & { model: string }) {
           <p className={settingsCss.note}>This run</p>
           <p className={css.run}>{r.failure ? `Failed: ${r.failure}` : r.content}</p>
           <Row
-            left={r.judgment ? <Chip kind={CATEGORY_CHIP[r.judgment.category]}>{r.judgment.category}</Chip> : <Chip kind="wait">not judged</Chip>}
+            left={
+              r.failure ? (
+                <Chip kind="muted">failed · left out</Chip>
+              ) : r.judgment ? (
+                <Chip kind={CATEGORY_CHIP[r.judgment.category]}>{r.judgment.category}</Chip>
+              ) : (
+                <Chip kind="wait">not judged</Chip>
+              )
+            }
             right={<Chip kind={r.judgment?.favorite ? 'wait' : 'muted'}>{r.judgment?.favorite ? '★ yours' : 'no favorite'}</Chip>}
           />
           {r.judgment?.argument && <p className={settingsCss.note}>{r.judgment.argument}</p>}
-          {!j?.ready_at && (
+          {!j?.ready_at && !r.failure && (
             <button type="button" className={settingsCss.linkButton} onClick={() => go(`judge/${r.run}`)}>
               Change ›
             </button>

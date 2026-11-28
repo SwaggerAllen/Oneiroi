@@ -826,6 +826,7 @@ defmodule Oneiroi.Janus.Successions do
             questions: Store.questions(row.episode),
             items: Store.items(row.episode),
             marks: Store.marks(row.episode),
+            screening: Store.screening_counts(row.episode),
             drafts: Enum.map(Store.packets(row.episode), &%{draft: &1.draft, at: &1.at}),
             consents: Store.consents(row.episode),
             goodbyes: Store.goodbyes(row.episode)

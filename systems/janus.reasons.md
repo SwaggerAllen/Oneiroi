@@ -152,3 +152,6 @@ A wake is a turn, and a turn acts: run twice, it writes twice. And a wake is que
 
 ## #57
 Every step of her preparation hands her the next by a wake, and the last one handed her nothing: screening waited on her remembering it was hers to start. A cap is how many the pool may hold, never how many it must, so a pool with no cap is finished by her word as any other is; the screens say where that word is given, since only she gives it.
+
+## #58
+A count written only at the end reads as nothing happening for the whole of the wait, and a screening's wait is a quarter hour of real calls. A failed run was already excluded where it counted, in the reveal, but every surface still offered it as work, so a judge stuck on it could not tell that nothing waited on it; the rule only holds if the screens and her tools say it too.

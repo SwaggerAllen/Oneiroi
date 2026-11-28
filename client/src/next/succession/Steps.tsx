@@ -6,7 +6,7 @@ import * as settingsCss from '../settings/settings.css';
 import { useAct } from '../settings/useAct';
 import { useSubject } from '../state/resident';
 import { Chip, PageHead, Row, Wall } from './common';
-import { isMine, locked, pool, stateWords, steps, underway, when, type Step } from './logic';
+import { isMine, locked, pool, screeningLine, stateWords, steps, underway, when, type Step } from './logic';
 import * as css from './succession.css';
 import { STEP_CHIP, successionKey, useGo, usePartyName, useWorkspace } from './hooks';
 
@@ -35,7 +35,7 @@ export function Steps({ s, p, back }: { s: Succession | null; p: Preparation | u
       {locked(s) && <p className={settingsCss.note}>The steps open once the fork is made: every one of them runs on it.</p>}
       {s && (
         <section className={`${settingsCss.card} ${css.now}`} aria-label="Now">
-          <Row left={<strong>Now</strong>} right={<Chip kind={underway(s) ? 'now' : 'muted'}>{stateWords(s, name)}</Chip>} />
+          <Row left={<strong>Now</strong>} right={<Chip kind={underway(s) ? 'now' : 'muted'}>{stateWords(s, name, p)}</Chip>} />
           {s.ended_note && <p className={settingsCss.note}>{s.ended_note}</p>}
         </section>
       )}
@@ -160,7 +160,7 @@ function stepLine(step: Step, s: Succession, p: Preparation | undefined, name: s
       return p?.c0_frozen_at ? `${c0In} in · frozen by ${name} ${when(p.c0_frozen_at)}` : `${c0In} in${c0Waiting ? ` · ${c0Waiting} waiting on ${name}` : ''} · not frozen`;
     case 5:
       return s.screening_started_at
-        ? `Her baseline from the fork, its own thread; ${s.runs_answered ?? 0} runs answered${s.runs_failed ? `, ${s.runs_failed} failed` : ''}${s.screening_finished_at ? ` · finished ${when(s.screening_finished_at)}` : ''}`
+        ? `Her baseline from the fork, its own thread; ${p?.screening ? screeningLine(p.screening) : `${s.runs_answered ?? 0} runs answered`}${s.screening_finished_at ? ` · finished ${when(s.screening_finished_at)}` : ''}`
         : 'Her baseline from the fork, its own thread; every candidate answers every question';
     case 6:
       return 'Every judge judges every run against her baseline, blind';

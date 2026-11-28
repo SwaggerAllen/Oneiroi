@@ -118,6 +118,17 @@ describe('judging', () => {
     expect(nextUnjudged([{ run: 1, judgment: {} }], 1)).toBeNull();
   });
 
+  // janus#58: a failed run has nothing to judge, so it is never next.
+  it('never lands on a failed run', () => {
+    const runs = [
+      { run: 1, judgment: {} },
+      { run: 2, judgment: null, failure: 'nisaba_open_router_status_refused' },
+      { run: 3, judgment: null },
+    ];
+    expect(nextUnjudged(runs, 1)).toBe(3);
+    expect(nextUnjudged(runs.slice(0, 2), 1)).toBeNull();
+  });
+
   it('back from a run goes to results; from the steps, out', () => {
     expect(parentOf('')).toBeNull();
     expect(parentOf('pool')).toBe('');

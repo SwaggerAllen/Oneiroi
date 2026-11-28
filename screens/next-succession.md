@@ -78,7 +78,9 @@ The witness's rulings the screens hold to:
   her judges, so the judges come first, then the pool, the questions and
   C0), each done, now, waits, or (once it has
   ended) not reached, with a line from the state (pool size, questions
-  in her set, C0 in and frozen, the judges, runs answered, the panel's
+  in her set, C0 in and frozen, the judges, screening's progress as each
+  answer lands ("n of N runs answered, f failed · her baseline b of B",
+  janus#58, in the "Now" chip and the chat banner too), the panel's
   recommendation, her nominee, the farewell's times) and "Open ›" on a
   step that has a page and has been reached. Preparation (judges, pool,
   questions, C0) is in hand all at once. Steps done fold behind one
@@ -164,7 +166,12 @@ The witness's rulings the screens hold to:
   DEVELOPMENT or FIDELITY ANOMALY; the latter two need your argument,
   evidence and an uncertainty before Save. A favorite, yes or nothing.
   **Save, next run** goes to the next unjudged run, and to results when
-  none is left. Locked once you are ready.
+  none is left. Locked once you are ready. A failed run (janus#58) shows
+  its failure and no classification: it says there is nothing to judge
+  and that the reveal never waits on it; it is never the next run, the
+  count reads "n of N judged" over the runs that answered, and a line
+  says how many failed and are left out. On one model's page it is
+  "failed · left out", with no "Change ›".
 - **Your results** (`results`) and **one model** (`results/<model>`).
   After the reveal: your counts per model, its runs beside her baseline
   with your judgment, "Change ›" until you are ready. Before it: how many

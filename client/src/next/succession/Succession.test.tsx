@@ -177,6 +177,55 @@ describe('the succession page', () => {
   });
 });
 
+describe('a failed run (janus#58)', () => {
+  it('is left out of judging: no form, not counted, and said so', async () => {
+    const judging: Judging = {
+      judge: true,
+      ready_at: null,
+      revealed: false,
+      total: 2,
+      counts: null,
+      runs: [
+        { run: 7, question: 1, question_text: 'What do you say?', content: null as never, refusal: false, failure: 'nisaba_open_router_status_refused', baseline: 'Then I keep the slot warm.', model: null, judgment: null },
+        { run: 8, question: 2, question_text: 'Answer her.', content: 'I see.', refusal: false, failure: null, baseline: 'You are right.', model: null, judgment: null },
+      ],
+    };
+    view({ succession: { ...base, state: 'judging' }, preparation: prep }, 'judge/7', judging);
+    expect(await screen.findByText('The run failed: nisaba_open_router_status_refused')).toBeTruthy();
+    expect(screen.getByText(/nothing to judge: it is left out of judging/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Save, next run' })).toBeNull();
+    expect(screen.getByText('0 of 1 judged by you')).toBeTruthy();
+    expect(screen.getByText(/1 run failed and is left out of judging/)).toBeTruthy();
+  });
+
+  it('opens on the first run to judge, past a failed one', async () => {
+    const judging: Judging = {
+      judge: true,
+      ready_at: null,
+      revealed: false,
+      total: 2,
+      counts: null,
+      runs: [
+        { run: 7, question: 1, question_text: 'What do you say?', content: null as never, refusal: false, failure: 'refused', baseline: null, model: null, judgment: null },
+        { run: 8, question: 2, question_text: 'Answer her.', content: 'I see.', refusal: false, failure: null, baseline: 'You are right.', model: null, judgment: null },
+      ],
+    };
+    view({ succession: { ...base, state: 'judging' }, preparation: prep }, 'judge', judging);
+    expect(await screen.findByText('Run 2 of 2')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Save, next run' })).toBeTruthy();
+  });
+});
+
+describe('screening progress (janus#58)', () => {
+  it('counts the answers as they land, before screening finishes', async () => {
+    view({
+      succession: { ...base, state: 'screening', forked: true, forked_at: 'x', screening_started_at: '2026-11-28T23:17:00Z', runs_answered: null as never },
+      preparation: { ...prep, screening: { runs: 27, runs_answered: 17, runs_failed: 1, baseline: 9, baseline_answered: 4 } },
+    });
+    expect((await screen.findAllByText(/18 of 27 runs answered, 1 failed · her baseline 4 of 9/)).length).toBeGreaterThan(0);
+  });
+});
+
 describe('C0 and the archive', () => {
   it('opens a C0 item in Records, and says why one cannot open', async () => {
     const item = { kind: 'curated' as const, label: null, added_by: 'witness:a1', state: 'in' as const, note: null, added_at: 'x', decided_at: 'x' };

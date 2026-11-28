@@ -705,6 +705,8 @@ defmodule OneiroiWeb.SuccessionController do
     s = prep.succession
 
     %{
+      # Screening's progress as answers land (janus#58); zeros before it starts.
+      screening: prep.screening,
       envelope:
         s.envelope_input_nanos &&
           %{

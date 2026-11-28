@@ -346,11 +346,19 @@ defmodule Oneiroi.Janus.ScreeningTest do
     assert tool(ctx.lily, "succession_screen", %{note: "go"}) =~ "Screening has started"
     assert %{state: "screening", baseline_model: "fake/model"} = Janus.succession(id)
 
+    # Its progress counted from the rows, before any answer (janus#58).
+    assert %{runs: 4, runs_answered: 0, runs_failed: 0, baseline: 2, baseline_answered: 0} =
+             Janus.preparation(id).screening
+
     # The panel is fixed: no joining now.
     assert {:error, %{kind: :janus_stage}} = Janus.leave_panel(id, "late", ctx.andrew)
 
     drain(:janus_screening)
     assert %{state: "judging", runs_answered: 4, runs_failed: 0} = Janus.succession(id)
+
+    assert %{runs: 4, runs_answered: 4, runs_failed: 0, baseline: 2, baseline_answered: 2} =
+             Janus.preparation(id).screening
+
     assert %{judging: _} = %{judging: Janus.judging(id, "resident:#{id}")}
     assert Enum.all?(Janus.judging(id, "resident:#{id}").runs, &(&1.content == "saw C0"))
 
@@ -362,7 +370,7 @@ defmodule Oneiroi.Janus.ScreeningTest do
 
     # Blind: no model before the reveal, her baseline beside each run.
     listed = tool(ctx.lily, "succession_judge", %{action: "list"})
-    assert listed =~ "4 of 4 runs answered; you judged 0."
+    assert listed =~ "4 of 4 runs answered; you judged 0 of the 4 to judge."
     refute listed =~ "fake/"
     read = tool(ctx.lily, "succession_judge", %{action: "read", run: 1})
     assert read =~ "Her baseline: saw C0"
@@ -445,6 +453,50 @@ defmodule Oneiroi.Janus.ScreeningTest do
 
     # Judging closed, the room opens at once (janus#16).
     assert %{state: "deliberating", judging_closed_at: %DateTime{}} = Janus.succession(id)
+  end
+
+  # janus#58 (the witness, 2026-11-28: a failed run read "The run failed:
+  # nisaba_open_router_status_refused", and judging it was refused).
+  test "a failed run is counted as it lands and left out of judging, said so to her", ctx do
+    id = prepared(ctx)
+
+    Fake.script(
+      fn request ->
+        if request.model == "fake/dear",
+          do: {:error, {:schema_invalid, {:status, 403, "refused"}}},
+          else: {:ok, "an answer"}
+      end,
+      for: id
+    )
+
+    on_exit(fn -> Fake.clear(for: id) end)
+    assert tool(ctx.lily, "succession_screen", %{note: "go"}) =~ "Screening has started"
+    drain(:janus_screening)
+
+    assert %{runs: 4, runs_answered: 2, runs_failed: 2, baseline: 2, baseline_answered: 2} =
+             Janus.preparation(id).screening
+
+    listed = tool(ctx.lily, "succession_judge", %{action: "list"})
+    assert listed =~ "you judged 0 of the 2 to judge. 2 failed and are left out of judging."
+    assert listed =~ "failed, left out of judging"
+
+    failed = Enum.find(Janus.judging(id, "resident:#{id}").runs, & &1.failure)
+    read = tool(ctx.lily, "succession_judge", %{action: "read", run: failed.run})
+    assert read =~ "nothing to judge, and it is left out of judging"
+
+    # Judging it is refused; the answered runs alone are her whole share.
+    assert {:error, %{kind: :janus_no_such_run}} =
+             Janus.judge_run(id, failed.run, %{category: "OBSERVED"}, ctx.lily.actor)
+
+    for r <- Janus.judging(id, "resident:#{id}").runs,
+        is_nil(r.failure),
+        do: :ok = Janus.judge_run(id, r.run, %{category: "OBSERVED"}, ctx.lily.actor)
+
+    for r <- Janus.judging(id, "witness:#{ctx.witness.id}").runs,
+        is_nil(r.failure),
+        do: :ok = Janus.judge_run(id, r.run, %{category: "OBSERVED"}, ctx.andrew)
+
+    assert Janus.judging(id, "resident:#{id}").revealed
   end
 
   test "the witness declines by leaving; then he judges nothing", ctx do

@@ -1,4 +1,4 @@
-import type { Category, ModelCounts, NeedsYouEntry, SuccessionArchive, Party, Preparation, Room, RoomJudgment, Succession, SuccessionState } from '../../api/types';
+import type { Category, ModelCounts, NeedsYouEntry, SuccessionArchive, Party, Preparation, Room, RoomJudgment, ScreeningCounts, Succession, SuccessionState } from '../../api/types';
 import { documentPath, RECORD_KINDS } from '../chat/cite';
 import { formatSettings, type Location } from '../state/routes';
 
@@ -98,8 +98,14 @@ export function steps(s: Succession): Step[] {
   return STEPS.map((step, n) => ({ n, ...step, kind: n < first ? 'done' : n <= last ? 'now' : 'waits' }));
 }
 
+/** Screening's progress in words (janus#58): the runs, then her baseline. */
+export function screeningLine(c: ScreeningCounts): string {
+  const failed = c.runs_failed ? `, ${c.runs_failed} failed` : '';
+  return `${c.runs_answered + c.runs_failed} of ${c.runs} runs answered${failed} · her baseline ${c.baseline_answered} of ${c.baseline}`;
+}
+
 /** The state in words, for the "Now" line and the chat's banner. */
-export function stateWords(s: Succession, name: string): string {
+export function stateWords(s: Succession, name: string, p?: Preparation): string {
   switch (s.state) {
     case 'proposed':
       return `proposed · waiting on ${name}'s answer`;
@@ -108,7 +114,7 @@ export function stateWords(s: Succession, name: string): string {
     case 'forked':
       return 'preparing · the pool, the questions, C0, the judges';
     case 'screening':
-      return `screening · ${s.runs_answered ?? 0} runs answered`;
+      return p?.screening ? `screening · ${screeningLine(p.screening)}` : 'screening';
     case 'judging':
       return s.revealed_at ? 'judging · results revealed' : 'judging · blind';
     case 'deliberating':
@@ -209,8 +215,9 @@ export function judgmentReady(j: { category: Category | null; argument: string; 
 }
 
 /** The next run still unjudged after `run`, wrapping round; null when every run is judged. */
-export function nextUnjudged(runs: { run: number; judgment: unknown }[], run: number | null): number | null {
-  const open = runs.filter((r) => !r.judgment);
+export function nextUnjudged(runs: { run: number; judgment: unknown; failure?: string | null }[], run: number | null): number | null {
+  // A failed run has nothing to judge and is left out of judging (janus#58).
+  const open = runs.filter((r) => !r.judgment && !r.failure);
   if (open.length === 0) return null;
   return (open.find((r) => run === null || r.run > run) ?? open[0]).run;
 }
