@@ -684,6 +684,7 @@ defmodule Oneiroi.Janus.Successions do
   defp stands?(_id, row, "c0_shape"), do: is_nil(row.c0_frozen_at)
   defp stands?(_id, row, "ask:" <> action), do: action in open_windows(row)
   defp stands?(id, _row, "all_ready:" <> action), do: all_ready?(id, action)
+  defp stands?(_id, row, "screen"), do: prepared?(row)
   defp stands?(_id, _row, _other), do: true
 
   @doc "She freezes C0, with her note."
@@ -713,11 +714,27 @@ defmodule Oneiroi.Janus.Successions do
       # Her freeze opens her packet's sealed turn (janus#44), once: a
       # freeze after an unfreeze (janus#46) opens no second thread.
       _ = if not reopened?(resident_id), do: Rites.packet_turn(resident_id)
+      _ = screening_turn(resident_id)
       :ok
     end
   end
 
   defp reopened?(resident_id), do: match?(%{c0_unfrozen_at: %DateTime{}}, status(resident_id))
+
+  # Her preparation finished (janus#57, the witness, 2026-11-28: "once all
+  # of the prep stages are finished she needs an explicit wake to fire to
+  # kick off the screening step"): the pool said done, her set closed and
+  # C0 frozen. Whichever finishes last wakes her to start screening.
+  defp screening_turn(resident_id) do
+    if prepared?(status(resident_id)), do: Rites.screening_turn(resident_id), else: :ok
+  end
+
+  defp prepared?(%{state: "forked"} = row),
+    do:
+      not is_nil(row.pool_done_at) and not is_nil(row.questions_done_at) and
+        not is_nil(row.c0_frozen_at)
+
+  defp prepared?(_row), do: false
 
   @doc """
   She reopens C0 before any screening ran on it (janus#46), with her
@@ -768,6 +785,7 @@ defmodule Oneiroi.Janus.Successions do
 
       {:ok, _events} ->
         _ = Rites.step_finished(resident_id, step)
+        _ = if step == "pool", do: screening_turn(resident_id)
         ask_ready(resident_id, step)
 
       {:error, _} = refused ->

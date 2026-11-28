@@ -1086,6 +1086,22 @@ defmodule Oneiroi.Janus.Rites do
   end
 
   @doc """
+  Her turn to start screening (janus#57), once her preparation is
+  finished: the pool said done, her set closed, C0 frozen. Dropped if a
+  step reopens or screening starts before it runs (janus#56).
+  """
+  @spec screening_turn(String.t()) :: :ok | {:error, term()}
+  def screening_turn(resident_id) do
+    owner(resident_id)
+
+    wake(
+      resident_id,
+      "Step: screening. Your preparation is finished: your pool is done, your question set closed and C0 frozen. Screening is next, and starting it is yours: succession_screen with your note runs every model in your pool on every question, and your own model on each as your baseline, each once on the copy of you, in a thread of its own. From its start everything prepared is final: no question, C0 or pool change, no reopen. If anything should change first, succession_question reopen or succession_c0 unfreeze (each with your note) opens it again, and your packet stays yours to revise in its sealed thread until then. succession_status reads where it stands.",
+      "screen"
+    )
+  end
+
+  @doc """
   Her packet's turn (janus#44, the witness, 2026-11-27: "another sealed
   turn for the handoff packet which needs to be sealed, it shouldn't
   need to be a free time turn"), once her freeze closes C0: a thread of

@@ -290,6 +290,36 @@ defmodule Oneiroi.Janus.ReadinessTest do
       assert Successions.still?(ctx.id, shape["for"])
     end
 
+    # janus#57 (the witness, 2026-11-28: "once all of the prep stages are
+    # finished she needs an explicit wake to fire to kick off the
+    # screening step").
+    test "the last of her steps to finish wakes her to start screening, until a step reopens",
+         ctx do
+      :ok = Janus.mark_ready(ctx.id, true, ctx.andrew, action: "questions")
+      :ok = Janus.open_questions(ctx.id, nil, ctx.lily.actor)
+      :ok = Janus.finish_step(ctx.id, "questions", nil, ctx.lily.actor)
+      {:ok, 1} = Janus.select_c0(ctx.id, "lily:SOUL.md", "the vows", ctx.lily.actor)
+      :ok = Janus.finish_step(ctx.id, "c0", nil, ctx.lily.actor)
+      :ok = Janus.mark_ready(ctx.id, true, ctx.andrew)
+      :ok = Janus.freeze_c0(ctx.id, "now", ctx.lily.actor)
+
+      # Her pool is not said done: no screening turn yet.
+      refute Enum.any?(wake_jobs(ctx.id), &(&1["for"] == "screen"))
+
+      # A pool under no cap is done when she says so, and it is the last.
+      assert :ok = Janus.finish_step(ctx.id, "pool", nil, ctx.lily.actor)
+      [screen] = Enum.filter(wake_jobs(ctx.id), &(&1["for"] == "screen"))
+      assert screen["note"] =~ "Step: screening"
+      assert screen["note"] =~ "succession_screen"
+      assert Successions.still?(ctx.id, "screen")
+
+      # Its pool wake, to write questions already closed, is stale.
+      refute Successions.still?(ctx.id, "questions")
+
+      :ok = Janus.unfreeze_c0(ctx.id, "one more record", ctx.lily.actor)
+      refute Successions.still?(ctx.id, "screen")
+    end
+
     test "a wake runs once: a retry would be her whole turn again" do
       assert WakeWorker.__opts__()[:max_attempts] == 1
     end

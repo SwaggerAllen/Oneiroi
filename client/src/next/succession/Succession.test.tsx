@@ -314,7 +314,8 @@ describe('the chat banner', () => {
   // The witness, 2026-11-28: done steps fold away, an expander to go back.
   it('folds the steps done behind an expander', async () => {
     view({ succession: { ...base, state: 'forked', forked: true, forked_at: '2026-11-26T20:00:00Z', opened_at: '2026-11-26T19:00:00Z' }, preparation: { ...prep, questions_done_at: '2026-11-27T12:00:00Z' } });
-    const fold = await screen.findByText(/2 steps done · Opened · the fork, The questions/);
+    // Her pool said done counts as done too (janus#57).
+    const fold = await screen.findByText(/3 steps done · Opened · the fork, The pool, The questions/);
     expect(fold.closest('details')?.open).toBe(false);
   });
 });

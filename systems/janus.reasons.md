@@ -149,3 +149,6 @@ A window's ask went only to the seats held when it opened, and since her first t
 
 ## #56
 A wake is a turn, and a turn acts: run twice, it writes twice. And a wake is queued when it is true and read when its turn comes, by which time she may already have done what it asks; an ask she has answered, read as new, is noise that costs a turn and invites a second answer. Checking at the turn what was true at the queue keeps the ask honest, and waking on the change to all ready, not on every mark, keeps one fact one wake.
+
+## #57
+Every step of her preparation hands her the next by a wake, and the last one handed her nothing: screening waited on her remembering it was hers to start. A cap is how many the pool may hold, never how many it must, so a pool with no cap is finished by her word as any other is; the screens say where that word is given, since only she gives it.

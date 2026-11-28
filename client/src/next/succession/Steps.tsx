@@ -102,8 +102,9 @@ function StepList({ s, p }: { s: Succession; p: Preparation | undefined }) {
   );
 }
 
-/** A preparation step finished while its siblings run: her set closed, C0 frozen. */
-const prepDone = (step: Step, p: Preparation | undefined) => (step.page === 'questions' && !!p?.questions_done_at) || (step.page === 'c0' && !!p?.c0_frozen_at);
+/** A preparation step finished while its siblings run: her pool said done, her set closed, C0 frozen. */
+const prepDone = (step: Step, p: Preparation | undefined) =>
+  (step.page === 'pool' && !!p?.pool_done_at) || (step.page === 'questions' && !!p?.questions_done_at) || (step.page === 'c0' && !!p?.c0_frozen_at);
 
 function StepCard({ step, s, p }: { step: Step; s: Succession; p: Preparation | undefined }) {
   const { name } = useSubject();
@@ -148,7 +149,9 @@ function stepLine(step: Step, s: Succession, p: Preparation | undefined, name: s
     case 1:
       return judges.length ? `${judges.join(', ')} · each by consent` : `Each judge takes part by consent; ${name} invites them first`;
     case 2:
-      return `Your envelope, your picks, hers · ${pool(p).length} in the pool`;
+      return p?.pool_done_at
+        ? `${pool(p).length} in the pool · done by ${name} ${when(p.pool_done_at)}`
+        : `Your envelope, your picks, hers · ${pool(p).length} in the pool · not done`;
     case 3:
       return p?.questions_done_at
         ? `${questions} in · closed by ${name} ${when(p.questions_done_at)}`

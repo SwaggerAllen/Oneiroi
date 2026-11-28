@@ -84,7 +84,8 @@ The witness's rulings the screens hold to:
   questions, C0) is in hand all at once. Steps done fold behind one
   expander at the top, "n steps done · their names", closed by default
   and opened to go back to one (the witness, 2026-11-28); her set closed
-  and C0 frozen count as done while their siblings still run.
+  and C0 frozen count as done while their siblings still run, and so does
+  her pool once she says it is done (janus#57), its line saying when.
 - **A step's thread** (janus#54, canvas HxVULHoUubBez279kEAnqt). The
   pool, the questions and C0 each have two tabs, the step's own page
   (`pool`) and **Thread · n** (`pool/thread`), in a fixed bar at the
@@ -119,7 +120,8 @@ The witness's rulings the screens hold to:
   cap), and the heading says "n of at most m" (janus#40). Her picks say
   "Hers: only she takes it out" (janus#41); once she says her picks are
   done, a line says when and that she was woken to write her questions
-  (janus#42); yours say you may take them
+  (janus#42), and until then that the pool is done when she says so, with
+  her tool, under any envelope, capped or not (janus#57); yours say you may take them
   out before screening,
   and **Take it out…** asks why first. Adding is on Regression's catalog
   (screen:next-settings), linked from here.
