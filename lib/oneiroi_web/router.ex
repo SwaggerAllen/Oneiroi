@@ -206,6 +206,13 @@ defmodule OneiroiWeb.Router do
       post("/residents/:id/succession/runs/:run/judgment", SuccessionController, :judge)
       post("/residents/:id/succession/results/ready", SuccessionController, :results_ready)
       get("/residents/:id/succession/workspace", SuccessionController, :workspace)
+
+      get(
+        "/residents/:id/succession/workspace/threads/:step",
+        SuccessionController,
+        :workspace_thread
+      )
+
       post("/residents/:id/succession/workspace/remark", SuccessionController, :workspace_remark)
       post("/residents/:id/succession/workspace/handoff", SuccessionController, :handoff)
       get("/residents/:id/succession/room", SuccessionController, :room)

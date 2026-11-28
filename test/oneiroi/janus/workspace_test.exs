@@ -124,23 +124,110 @@ defmodule Oneiroi.Janus.WorkspaceTest do
                Janus.workspace(ctx.id, Actor.new(:witness, stranger.id))
     end
 
-    test "no remark or feed entry goes to the house's threads while the step threads move", ctx do
+    test "each step's thread holds its events in order, never an artifact's words, and the house holds none",
+         ctx do
       prepared(ctx)
-      drain(:janus_workspace)
+      thread = fn step -> elem(Janus.workspace_thread(ctx.id, step, ctx.andrew), 1) end
 
-      assert {:error, %{site: :janus_workspace_moving}} =
-               Janus.workspace_remark(
-                 ctx.id,
-                 "questions",
-                 "Ask about the river.",
-                 ctx.scarlett.actor
-               )
+      pool = Enum.map(thread.("pool"), & &1.text)
+      assert hd(pool) =~ "The fork is made"
+      assert Enum.any?(pool, &(&1 =~ "stated the envelope"))
+      assert Enum.any?(pool, &(&1 =~ "Lily put fake/model in the pool."))
 
+      questions = thread.("questions")
+      texts = Enum.map(questions, & &1.text)
+      assert Enum.any?(texts, &(&1 =~ "Lily put question #1 in the set."))
+
+      assert Enum.any?(
+               texts,
+               &(&1 =~ "Scarlett: ready for the question set's close, on version 1.")
+             )
+
+      assert Enum.any?(texts, &(&1 =~ "Lily closed the question set"))
+      assert Enum.map(questions, & &1.seq) == Enum.sort(Enum.map(questions, & &1.seq))
+      refute inspect(questions) =~ "hardest to keep"
+
+      c0 = inspect(thread.("c0"))
+      assert c0 =~ "Lily froze C0"
+      refute c0 =~ "private vows label" or c0 =~ "letters to the river" or c0 =~ "lily:SOUL.md"
+
+      for step <- ~w(pool questions c0), do: refute(inspect(thread.(step)) =~ "herons")
+
+      # The succession's own: nothing on the house's shelf.
       {:ok, shelf} = Seshat.household_shelf(ctx.andrew, 0)
       refute inspect(shelf) =~ "succession-"
     end
 
-    test "a handoff wakes whom it names in her step; a turn is a resident's", ctx do
+    test "her, her panel and her witness read every step's thread; the room leaves her out",
+         ctx do
+      prepared(ctx)
+      stranger = Fixtures.account!()
+
+      for viewer <- [ctx.lily.actor, ctx.scarlett.actor, ctx.andrew],
+          do: assert({:ok, [_ | _]} = Janus.workspace_thread(ctx.id, "questions", viewer))
+
+      assert {:error, %{kind: :janus_not_yours}} =
+               Janus.workspace_thread(ctx.id, "questions", Actor.new(:witness, stranger.id))
+
+      assert {:error, %{kind: :janus_not_yours}} =
+               Janus.workspace_thread(ctx.id, "deliberation", ctx.lily.actor)
+
+      assert {:ok, _room} = Janus.workspace_thread(ctx.id, "deliberation", ctx.scarlett.actor)
+    end
+
+    test "a remark is its author's by name and starts a round: each other resident in turn, until each has answered or passed",
+         ctx do
+      :ok = Janus.invite_judge(ctx.id, "Scarlett", ctx.lily.actor)
+      :ok = Janus.join_panel(ctx.id, ctx.scarlett.actor)
+      before = {length(wakes(ctx.id)), length(wakes(ctx.scarlett.id))}
+
+      :ok = Janus.workspace_remark(ctx.id, "questions", "Ask about the river.", ctx.andrew)
+
+      assert [%{kind: "remark", by: by, text: "Ask about the river."}] =
+               Enum.filter(
+                 elem(Janus.workspace_thread(ctx.id, "questions", ctx.andrew), 1),
+                 &(&1.kind == "remark")
+               )
+
+      # Named as the house names him, never by his party.
+      refute by =~ "witness:"
+
+      # Her turn first; Scarlett not yet.
+      assert length(wakes(ctx.id)) == elem(before, 0) + 1
+      assert List.last(wakes(ctx.id)) =~ "Your turn in its round"
+      assert length(wakes(ctx.scarlett.id)) == elem(before, 1)
+
+      # Her pass hands it on.
+      :ok = Janus.workspace_skip(ctx.id, "questions", ctx.lily.actor)
+      assert length(wakes(ctx.scarlett.id)) == elem(before, 1) + 1
+
+      # Scarlett's own remark starts it again: Lily is next.
+      :ok =
+        Janus.workspace_remark(ctx.id, "questions", "Q2 reads close to Q1.", ctx.scarlett.actor)
+
+      assert List.last(wakes(ctx.id)) =~ "Q2 reads close to Q1."
+
+      # Every other resident passed: the round is over, nobody woken.
+      n = length(wakes(ctx.id)) + length(wakes(ctx.scarlett.id))
+      :ok = Janus.workspace_skip(ctx.id, "questions", ctx.lily.actor)
+      assert length(wakes(ctx.id)) + length(wakes(ctx.scarlett.id)) == n
+
+      # Never folded into the artifact; only members speak.
+      refute Enum.any?(Janus.preparation(ctx.id).questions, &(&1.text =~ "river"))
+      stranger = Fixtures.account!()
+
+      assert {:error, %{kind: :janus_not_yours}} =
+               Janus.workspace_remark(ctx.id, "questions", "hi", Actor.new(:witness, stranger.id))
+
+      assert {:error, %{kind: :janus_step_invalid}} =
+               Janus.workspace_remark(ctx.id, "packet", "peek", ctx.andrew)
+    end
+
+    test "a turn is in its step's thread and wakes whom it names; a private one's words stay hers",
+         ctx do
+      :ok = Janus.invite_judge(ctx.id, "Scarlett", ctx.lily.actor)
+      :ok = Janus.join_panel(ctx.id, ctx.scarlett.actor)
+
       :ok =
         Janus.handoff(ctx.id, "c0", "Lily", "Add the night the queue cleared.", false, ctx.andrew)
 
@@ -148,6 +235,16 @@ defmodule Oneiroi.Janus.WorkspaceTest do
                wakes(ctx.id),
                &(&1 =~ "Step: C0" and &1 =~ "Add the night the queue cleared.")
              )
+
+      :ok =
+        Janus.handoff(ctx.id, "c0", "Lily", "The thing only you and I know.", true, ctx.andrew)
+
+      {:ok, hers} = Janus.workspace_thread(ctx.id, "c0", ctx.lily.actor)
+      {:ok, judges} = Janus.workspace_thread(ctx.id, "c0", ctx.scarlett.actor)
+      assert inspect(hers) =~ "only you and I know"
+      refute inspect(judges) =~ "only you and I know"
+      assert inspect(judges) =~ "a turn for Lily alone"
+      assert inspect(judges) =~ "Add the night the queue cleared."
 
       assert {:error, %{kind: :janus_not_a_member}} =
                Janus.handoff(ctx.id, "c0", "Nobody", "hi", false, ctx.andrew)

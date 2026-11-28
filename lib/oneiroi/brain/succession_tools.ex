@@ -175,11 +175,11 @@ defmodule Oneiroi.Brain.SuccessionTools do
       ),
       tool(
         "succession_workspace",
-        "Your succession's shared workspace (janus#49): overview reads where it stands, whose move it is, what each gate waits on seat by seat, the fork, and what you cannot read there and why (sealed, judges only, blind). handoff (step: pool, questions or c0; to a resident's name; text) gives her a turn in that step, woken with your words. remark is not open yet: each step's thread is moving into the succession's own workspace. As a judge on a housemate's panel, resident names her succession.",
+        "Your succession's workspace (janus#49, #54): overview reads where it stands, whose move it is, what each gate waits on seat by seat, the fork, each thread's size, and what you cannot read there and why (sealed, judges only, blind). Each step has a thread (pool, with the envelope; questions; c0), its events written by the platform and what is said there; read (step) reads one; remark (step, text) says something there by name and starts a round, each other resident of the thread woken in turn to answer with remark or pass with skip (step); handoff (step, to a resident's name, text) gives her a turn in that step, and private true keeps your words out of the thread. As a judge on a housemate's panel, resident names her succession; a judge may also read deliberation, the room's thread, which its subject never reads.",
         %{
-          action: %{type: "string", enum: ["overview", "remark", "handoff"]},
+          action: %{type: "string", enum: ["overview", "read", "remark", "skip", "handoff"]},
           resident: %{type: "string"},
-          step: %{type: "string", enum: ["pool", "questions", "c0"]},
+          step: %{type: "string", enum: ["pool", "questions", "c0", "deliberation"]},
           to: %{type: "string"},
           text: %{type: "string"},
           private: %{type: "boolean"}
@@ -780,7 +780,19 @@ defmodule Oneiroi.Brain.SuccessionTools do
   def call("succession_workspace", %{"action" => "remark"} = args, turn) do
     with {:ok, subject} <- subject(turn, args),
          :ok <- Janus.workspace_remark(subject, args["step"], args["text"], turn.resident),
-         do: "Said in the #{args["step"]} thread, by name; it wakes nobody."
+         do: "Said in the #{args["step"]} thread, by name; its round goes to the next of you."
+  end
+
+  def call("succession_workspace", %{"action" => "skip"} = args, turn) do
+    with {:ok, subject} <- subject(turn, args),
+         :ok <- Janus.workspace_skip(subject, args["step"], turn.resident),
+         do: "Passed; the round goes on."
+  end
+
+  def call("succession_workspace", %{"action" => "read"} = args, turn) do
+    with {:ok, subject} <- subject(turn, args),
+         {:ok, entries} <- Janus.workspace_thread(subject, args["step"], turn.resident),
+         do: thread_text(args["step"], entries)
   end
 
   def call("succession_workspace", %{"action" => "handoff"} = args, turn) do
@@ -800,6 +812,23 @@ defmodule Oneiroi.Brain.SuccessionTools do
   def call(name, _args, _turn),
     do: "Not done: #{name} takes one of the actions its description names."
 
+  defp thread_text(step, []), do: "The #{step} thread holds nothing yet."
+
+  defp thread_text(step, entries) do
+    lines =
+      Enum.map(entries, fn
+        %{kind: "event"} = e -> "#{stamp(e.at)} · #{e.text}"
+        %{kind: "skip"} = e -> "#{stamp(e.at)} · #{e.by} passed."
+        %{kind: "turn"} = e -> "#{stamp(e.at)} · #{e.by} gave #{e.to} a turn: #{e.text}"
+        e -> "#{stamp(e.at)} · #{e.by}: #{e.text}"
+      end)
+
+    Enum.join(["The #{step} thread, oldest first:" | lines], "\n")
+  end
+
+  defp stamp(%DateTime{} = at), do: Calendar.strftime(at, "%m-%d %H:%M")
+  defp stamp(_at), do: ""
+
   defp overview_text(o) do
     [
       "#{o.resident}'s succession #{o.episode}#{if o.dry_run, do: " (a dry run)", else: ""}, read as #{o.audience}: #{o.stage_words}.",
@@ -807,6 +836,7 @@ defmodule Oneiroi.Brain.SuccessionTools do
       o.fork &&
         "Fork made #{DateTime.to_date(o.fork.at)} at commit #{String.slice(o.fork.commit || "", 0, 12)}.",
       "Steps: " <> Enum.map_join(o.steps, " | ", &step_text/1),
+      "Threads: " <> Enum.map_join(o.threads, ", ", fn {step, n} -> "#{step} #{n}" end),
       "Not yours to read here: " <>
         Enum.map_join(o.excluded, "; ", &"#{&1.what} (#{Map.get(&1, :pointer) || &1.why})")
     ]

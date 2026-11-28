@@ -69,6 +69,9 @@ defmodule Oneiroi.Janus do
       Commands.OpenQuestions,
       Commands.ReopenQuestions,
       Commands.RemoveJudge,
+      Commands.RemarkInStep,
+      Commands.SkipInStep,
+      Commands.GiveTurn,
       Commands.FreezeC0,
       Commands.WritePacket,
       Commands.InviteJudge,
@@ -181,6 +184,9 @@ defmodule Oneiroi.Janus do
       Events.QuestionsOpened,
       Events.QuestionsReopened,
       Events.JudgeRemoved,
+      Events.WorkspaceRemarked,
+      Events.WorkspaceSkipped,
+      Events.TurnGiven,
       Events.C0Frozen,
       Events.PacketDrafted,
       Events.StepFinished,
@@ -257,8 +263,6 @@ defmodule Oneiroi.Janus do
       {:janus_fork, []},
       # A succession's screening runs and the wakes it sends (janus#13).
       {:janus_screening, []},
-      # Its workspace's feed entries (janus#49).
-      {:janus_workspace, []},
       # The day before's tool calls by model (janus#11).
       {:janus_nightly, cron: [{"45 3 * * *", Oneiroi.Janus.ToolUseWorker}]}
     ]
@@ -296,6 +300,9 @@ defmodule Oneiroi.Janus do
       {Oneiroi.Janus.Events.QuestionsOpened, 1},
       {Oneiroi.Janus.Events.QuestionsReopened, 1},
       {Oneiroi.Janus.Events.JudgeRemoved, 1},
+      {Oneiroi.Janus.Events.WorkspaceRemarked, 1},
+      {Oneiroi.Janus.Events.WorkspaceSkipped, 1},
+      {Oneiroi.Janus.Events.TurnGiven, 1},
       {Oneiroi.Janus.Events.C0Frozen, 1},
       {Oneiroi.Janus.Events.PacketDrafted, 1},
       {Oneiroi.Janus.Events.StepFinished, 1},
@@ -478,10 +485,9 @@ defmodule Oneiroi.Janus do
   @impl Oneiroi.Component
   def children,
     do: [
-      Oneiroi.Janus.Projectors.Succession
-      # The workspace's feed handler (janus#49) is off: its step threads
-      # belong in the succession's own workspace, never the house's (the
-      # witness, 2026-11-28); they move there before it runs again.
+      Oneiroi.Janus.Projectors.Succession,
+      # The workspace's threads, the succession's own (janus#54).
+      Oneiroi.Janus.Projectors.Threads
     ]
 
   @doc "Proposes a succession (janus#3): the witness's waits on her yes; hers opens it, and the fork copy is enqueued (janus#4)."
@@ -772,6 +778,19 @@ defmodule Oneiroi.Janus do
           :ok | {:error, term()}
   defexport(workspace_remark(resident_id, step, text, actor),
     do: Workspace.remark(resident_id, step, text, actor)
+  )
+
+  @doc "One thread of her workspace as `viewer` may read it (janus#54): pool, questions, c0, or deliberation (the room, never hers)."
+  @spec workspace_thread(String.t(), String.t(), Oneiroi.Actor.t()) ::
+          {:ok, [map()]} | {:error, term()}
+  defexport(workspace_thread(resident_id, step, viewer),
+    do: Workspace.thread(resident_id, step, viewer)
+  )
+
+  @doc "A resident's pass on her turn in a step's round of remarks (janus#54)."
+  @spec workspace_skip(String.t(), String.t(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
+  defexport(workspace_skip(resident_id, step, actor),
+    do: Workspace.skip(resident_id, step, actor)
   )
 
   @doc "A handoff: one resident given a turn in one step (janus#49); `private` keeps its words out of the feed."

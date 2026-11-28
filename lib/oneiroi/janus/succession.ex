@@ -29,6 +29,7 @@ defmodule Oneiroi.Janus.Succession do
   alias Oneiroi.Janus.Events
   alias Oneiroi.Janus.Preparation
   alias Oneiroi.Janus.Screening
+  alias Oneiroi.Janus.Threads
 
   defstruct [:id, episode: 0, current: nil]
 
@@ -48,6 +49,9 @@ defmodule Oneiroi.Janus.Succession do
     :awaiting_next,
     :rolling
   ]
+  # The workspace threads' (janus#54), named here as the rest are.
+  @threads [Commands.RemarkInStep, Commands.SkipInStep, Commands.GiveTurn]
+  @spoken [Events.WorkspaceRemarked, Events.WorkspaceSkipped, Events.TurnGiven]
   # The preparation's commands and events (janus#6 to #10), named here
   # rather than read from `Preparation` at compile time: a call there
   # would be a compile-time edge, and the ratchet is at 0.
@@ -295,6 +299,13 @@ defmodule Oneiroi.Janus.Succession do
   def execute(%__MODULE__{current: current}, %command{} = c) when command in @preparation,
     do: Preparation.execute(current, c)
 
+  # What members say in the workspace's threads (janus#54).
+  def execute(%__MODULE__{current: nil}, %command{}) when command in @threads,
+    do: {:error, Error.new(:janus_no_succession, :janus_thread_none)}
+
+  def execute(%__MODULE__{current: current}, %command{} = c) when command in @threads,
+    do: Threads.execute(current, c)
+
   # The panel, screening and judging's too (janus#12 to #15).
   def execute(%__MODULE__{current: current}, %command{} = c) when command in @screening,
     do: Screening.execute(current, c)
@@ -389,6 +400,9 @@ defmodule Oneiroi.Janus.Succession do
 
   def apply(%__MODULE__{} = s, %event{} = e) when event in @prepared,
     do: %{s | current: Preparation.apply(s.current, e)}
+
+  def apply(%__MODULE__{} = s, %event{} = e) when event in @spoken,
+    do: %{s | current: Threads.apply(s.current, e)}
 
   def apply(%__MODULE__{} = s, %event{} = e) when event in @screened,
     do: %{s | current: Screening.apply(s.current, e)}

@@ -246,6 +246,25 @@ defmodule Oneiroi.Janus.Events do
     use Oneiroi.Event, version: 1, decision: true, fields: [:id, :episode, :party], export: false
   end
 
+  defmodule WorkspaceRemarked do
+    # A remark in a step's thread of her workspace, by its author (janus#54).
+    use Oneiroi.Event, version: 1, fields: [:id, :episode, :step, :text], export: false
+  end
+
+  defmodule WorkspaceSkipped do
+    # A resident's pass on her turn in a step's round of remarks (janus#54).
+    use Oneiroi.Event, version: 1, fields: [:id, :episode, :step], export: false
+  end
+
+  defmodule TurnGiven do
+    # One resident given a turn in one step (janus#49, #54); `private`
+    # keeps `text` out of the thread, in her wake alone.
+    use Oneiroi.Event,
+      version: 1,
+      fields: [:id, :episode, :step, :to, :text, :private],
+      export: false
+  end
+
   defmodule JudgeRemoved do
     # Her removal door (janus#48): `was` "invited" (the invitation
     # withdrawn) or "in" (the judge taken off), while the seat blocked.
