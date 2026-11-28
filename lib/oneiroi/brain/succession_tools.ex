@@ -175,11 +175,11 @@ defmodule Oneiroi.Brain.SuccessionTools do
       ),
       tool(
         "succession_workspace",
-        "Your succession's shared workspace (janus#49): overview reads where it stands, whose move it is, what each gate waits on seat by seat, the fork, and what you cannot read there and why (sealed, judges only, blind). handoff (step: envelope, pool, questions or c0; to a resident's name; text) gives her a turn in that step, woken with your words. remark is not open yet: each step's thread is moving into the succession's own workspace. As a judge on a housemate's panel, resident names her succession.",
+        "Your succession's shared workspace (janus#49): overview reads where it stands, whose move it is, what each gate waits on seat by seat, the fork, and what you cannot read there and why (sealed, judges only, blind). handoff (step: pool, questions or c0; to a resident's name; text) gives her a turn in that step, woken with your words. remark is not open yet: each step's thread is moving into the succession's own workspace. As a judge on a housemate's panel, resident names her succession.",
         %{
           action: %{type: "string", enum: ["overview", "remark", "handoff"]},
           resident: %{type: "string"},
-          step: %{type: "string", enum: ["envelope", "pool", "questions", "c0"]},
+          step: %{type: "string", enum: ["pool", "questions", "c0"]},
           to: %{type: "string"},
           text: %{type: "string"},
           private: %{type: "boolean"}
@@ -820,9 +820,6 @@ defmodule Oneiroi.Brain.SuccessionTools do
     "#{row.step}: version #{row.version}, #{if row.open, do: "open", else: "closed"}" <>
       if(said == "", do: "", else: "; " <> said)
   end
-
-  defp step_text(%{step: "envelope"} = row),
-    do: "envelope: #{if row.done, do: "stated", else: "not yet"} (#{row.participation})"
 
   defp step_text(%{step: "pool"} = row),
     do: "pool: #{row.models} models#{if row.done, do: ", done", else: ""} (#{row.participation})"

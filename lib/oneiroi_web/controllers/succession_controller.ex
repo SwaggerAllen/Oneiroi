@@ -463,7 +463,7 @@ defmodule OneiroiWeb.SuccessionController do
          type: :object,
          required: [:step, :text],
          properties: %{
-           step: %Schema{type: :string, enum: ["envelope", "pool", "questions", "c0"]},
+           step: %Schema{type: :string, enum: ["pool", "questions", "c0"]},
            text: %Schema{type: :string}
          }
        }},
@@ -483,7 +483,7 @@ defmodule OneiroiWeb.SuccessionController do
          type: :object,
          required: [:step, :to, :text],
          properties: %{
-           step: %Schema{type: :string, enum: ["envelope", "pool", "questions", "c0"]},
+           step: %Schema{type: :string, enum: ["pool", "questions", "c0"]},
            to: %Schema{type: :string, description: "the resident, by the name the house uses"},
            text: %Schema{type: :string},
            private: %Schema{type: :boolean}

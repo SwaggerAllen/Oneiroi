@@ -137,3 +137,6 @@ The house's threads are the whole house's room; a succession's workspace is a pa
 
 ## #52
 A close that may come before the judges were ever asked is a gate its judges can be shut out of without knowing it existed; the same order for both windows keeps one rule where two would drift. A panel invited late arrives to windows already open, which is the late arrival the design is built to avoid.
+
+## #53
+The envelope is the pool's frame, set once and read with every pick; a thread of its own would hold one event and split the talk about the pool from the thing it is about.
