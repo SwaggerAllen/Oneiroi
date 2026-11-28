@@ -4,6 +4,7 @@ import type {
   Category,
   DisclosureEntry,
   Judging,
+  JudgingProgress,
   Room,
   SuccessionArchive,
   SuccessionView,
@@ -66,6 +67,7 @@ import type {
   Turn,
   ThreadEntry,
   ThreadStep,
+  Party,
   WorkspaceOverview,
 } from './types';
 
@@ -1220,6 +1222,12 @@ export const api = {
     call<void>('POST', `/v1/residents/${residentId}/succession/workspace/remark`, { step, text }),
   successionTurn: (residentId: string, step: ThreadStep, to: string, text: string, private_: boolean) =>
     call<void>('POST', `/v1/residents/${residentId}/succession/workspace/handoff`, { step, to, text, private: private_ }),
+  /** Judging's progress, judge by judge, counts only (janus#59). */
+  successionJudgingProgress: (residentId: string) =>
+    call<{ progress: JudgingProgress | null }>('GET', `/v1/residents/${residentId}/succession/judging/progress`),
+  /** Wakes a resident judge, in her sealed judging thread, with her next runs (janus#59). */
+  successionJudgeTurn: (residentId: string, party: Party) =>
+    call<void>('POST', `/v1/residents/${residentId}/succession/judging/turn`, { party }),
   panelJoin: (residentId: string) => call<void>('POST', `/v1/residents/${residentId}/succession/panel/join`),
   panelLeave: (residentId: string, note: string) => call<void>('POST', `/v1/residents/${residentId}/succession/panel/leave`, { note }),
   judging: (residentId: string) => call<{ judging: Judging | null }>('GET', `/v1/residents/${residentId}/succession/judging`),

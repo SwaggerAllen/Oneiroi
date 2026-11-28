@@ -1312,6 +1312,32 @@ export interface Seat {
   name?: string;
 }
 
+/**
+ * Judging's progress, judge by judge (janus#59): counts only, never a
+ * category or a model, so judging stays blind. Read by the witness, her
+ * and her panel alike.
+ */
+export interface JudgingProgress {
+  /** How many runs one judging wake hands a resident judge. */
+  batch: number;
+  judges: JudgeProgress[];
+}
+
+export interface JudgeProgress {
+  party: Party;
+  /** As the house names them. */
+  name: string;
+  /** Whether a judging wake can reach them: a resident judge, not the witness. */
+  resident: boolean;
+  /** The runs theirs to judge: every run that answered (failed runs are left out). */
+  share: number;
+  judged: number;
+  ready_at: string | null;
+  last_woken_at: string | null;
+  /** A judging wake of theirs waiting in the queue or running now, or none. */
+  wake: 'queued' | 'running' | null;
+}
+
 /** Screening's progress, counted as each answer lands (janus#58). */
 export interface ScreeningCounts {
   runs: number;
