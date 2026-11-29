@@ -220,8 +220,12 @@ The witness's rulings the screens hold to:
     room's opening when nobody has posted, a new round wakes everyone;
     worked out from the room's own times and ticking every half minute,
     "everyone is being woken for a new round" once it is past ten);
-    every post (said, skipped as a real pass, rested, left);
-    your turn, with **Say it**, **Skip**, **Rest my case** and
+    every post (said, skipped as a real pass, rested, left) and every
+    draft of the recommendation, in the order they happened (janus#61,
+    the witness, 2026-11-29): a draft's card says who drafted it, what it
+    recommends or that it withholds, its basis, "k of n endorse", that a
+    round started for it, and **Endorse or retract ›** to the
+    Recommendation tab; your turn, with **Say it**, **Skip**, **Rest my case** and
     **Leave** (asked twice); the room closed and why.
   - **Recommendation**: every draft, newest first, its endorsers among
     the judges and "k of n endorse"; **Endorse** or **Retract**, and

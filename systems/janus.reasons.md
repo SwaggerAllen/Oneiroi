@@ -162,3 +162,6 @@ One wake with every run asked a judge to read twenty-seven answers, find her evi
 
 ## #60
 Ready was the one act of judging nothing woke a judge for: the reveal happened while she slept, and her results waited on her remembering to look. Every step a resident is asked to take is handed to her by a wake, and this one is no different.
+
+## #61
+A recommendation is the room's to accept or answer, and a draft nobody was woken to was a draft only its author knew of until the next silence. Endorsing is a response, and a response needs the room to hear the thing first.
