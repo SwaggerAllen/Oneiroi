@@ -165,3 +165,6 @@ Ready was the one act of judging nothing woke a judge for: the reveal happened w
 
 ## #61
 A recommendation is the room's to accept or answer, and a draft nobody was woken to was a draft only its author knew of until the next silence. Endorsing is a response, and a response needs the room to hear the thing first.
+
+## #62
+The room ends on every judge resting, so a rest is the news that moves the room toward its end; a judge who learns it only at the next silence answers ten minutes late, or not at all.

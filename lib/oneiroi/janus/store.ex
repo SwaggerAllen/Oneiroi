@@ -455,7 +455,8 @@ defmodule Oneiroi.Janus.Store do
       Repo.all(
         from(p in Pool,
           where: p.episode == ^episode,
-          order_by: [asc_nulls_first: p.removed_at, asc: p.added_at]
+          # The model last, so rows of one instant keep one order.
+          order_by: [asc_nulls_first: p.removed_at, asc: p.added_at, asc: p.model]
         )
       )
 

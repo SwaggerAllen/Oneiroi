@@ -123,7 +123,9 @@ defmodule Oneiroi.Janus.PreparationTest do
              note: "too many picks"
            }) =~ "out of the pool"
 
-    assert [%{row: %{removed_note: "too many picks"}}, _his] = Janus.preparation(ctx.id).pool
+    # Both out now, at one frozen instant: hers found by its model.
+    assert %{row: %{removed_note: "too many picks"}} =
+             Enum.find(Janus.preparation(ctx.id).pool, &(&1.row.model == "fake/model"))
 
     # The envelope's cap on the pool, everyone's picks counted (janus#40).
     assert {:error, %{kind: :janus_envelope_invalid}} =
