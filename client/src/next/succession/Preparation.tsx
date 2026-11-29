@@ -61,7 +61,13 @@ export function Pool({ s, p, back }: PageProps) {
         The pool · {live.length}
         {p?.envelope?.max_models ? ` of at most ${p.envelope.max_models}` : ''}
       </h2>
-      {p?.pool_done_at && <p className={settingsCss.note}>{name} said her picks were done {when(p.pool_done_at)}, and was woken to write her questions.</p>}
+      {p?.pool_done_at ? (
+        <p className={settingsCss.note}>{name} said her picks were done {when(p.pool_done_at)}, and was woken to write her questions.</p>
+      ) : (
+        <p className={settingsCss.note}>
+          The pool is done when {name} says so, with her tool (succession_pool done): with at least one model in it, under your envelope, whether or not it caps how many.
+        </p>
+      )}
       {entries.length === 0 && <p className={settingsCss.note}>No model in the pool yet.</p>}
       {entries.map((e) => (
         <PoolCard key={e.model} entry={e} mine={isMine(e.added_by, who.me)} hers={isHers(e.added_by, id)} line={poolNote(e, who.me, id, open)} by={who.name(e.added_by)} open={open} />

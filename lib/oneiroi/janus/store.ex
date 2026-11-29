@@ -509,6 +509,42 @@ defmodule Oneiroi.Janus.Store do
   @spec run(pos_integer(), pos_integer()) :: Run.t() | nil
   def run(episode, n), do: Repo.one(from(r in Run, where: r.episode == ^episode and r.run == ^n))
 
+  @doc """
+  Screening's progress in an episode, counted from the rows as each
+  answer lands (janus#58): its runs and her baseline, how many answered
+  and how many of the runs failed. Counts only, never an answer.
+  """
+  @spec screening_counts(pos_integer()) :: map()
+  def screening_counts(episode) do
+    runs =
+      Repo.one(
+        from(r in Run,
+          where: r.episode == ^episode,
+          select: %{
+            total: count(r.run),
+            answered: filter(count(r.run), not is_nil(r.answered_at) and is_nil(r.failure)),
+            failed: filter(count(r.run), not is_nil(r.failure))
+          }
+        )
+      )
+
+    baseline =
+      Repo.one(
+        from(b in Baseline,
+          where: b.episode == ^episode,
+          select: %{total: count(b.question), answered: count(b.answered_at)}
+        )
+      )
+
+    %{
+      runs: runs.total,
+      runs_answered: runs.answered,
+      runs_failed: runs.failed,
+      baseline: baseline.total,
+      baseline_answered: baseline.answered
+    }
+  end
+
   @doc "An episode's baseline, by question."
   @spec baseline(pos_integer()) :: [Baseline.t()]
   def baseline(episode),

@@ -863,3 +863,6 @@ The encounter is hers and the nominee's; her main chat is shared with her witnes
 
 ## #117
 The packet is sealed by design; writing it in her main chat would put its words where the witness reads them, and free time is hers for other things.
+
+## #118
+A judge's reasoning over another resident's candidates is hers until she shares it, and reading it in her main chat let her witness see what the judgment was before it was given.

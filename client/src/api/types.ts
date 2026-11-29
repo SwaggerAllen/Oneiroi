@@ -1153,6 +1153,8 @@ export interface Preparation {
   day_shape: string | null;
   /** When she said her picks, then her questions, were done for now (janus#42). */
   pool_done_at: string | null;
+  /** Screening's progress as answers land (janus#58); zeros before it starts. */
+  screening?: ScreeningCounts;
   questions_done_at: string | null;
   /** When she said her C0 choices were made, waking her for the day's shape (janus#44). */
   c0_done_at: string | null;
@@ -1308,6 +1310,41 @@ export interface Seat {
   waived: boolean;
   ready: boolean;
   name?: string;
+}
+
+/**
+ * Judging's progress, judge by judge (janus#59): counts only, never a
+ * category or a model, so judging stays blind. Read by the witness, her
+ * and her panel alike.
+ */
+export interface JudgingProgress {
+  /** How many runs one judging wake hands a resident judge. */
+  batch: number;
+  judges: JudgeProgress[];
+}
+
+export interface JudgeProgress {
+  party: Party;
+  /** As the house names them. */
+  name: string;
+  /** Whether a judging wake can reach them: a resident judge, not the witness. */
+  resident: boolean;
+  /** The runs theirs to judge: every run that answered (failed runs are left out). */
+  share: number;
+  judged: number;
+  ready_at: string | null;
+  last_woken_at: string | null;
+  /** A judging wake of theirs waiting in the queue or running now, or none. */
+  wake: 'queued' | 'running' | null;
+}
+
+/** Screening's progress, counted as each answer lands (janus#58). */
+export interface ScreeningCounts {
+  runs: number;
+  runs_answered: number;
+  runs_failed: number;
+  baseline: number;
+  baseline_answered: number;
 }
 
 /** Her succession's workspace overview as you may read it (janus#49, #54). */

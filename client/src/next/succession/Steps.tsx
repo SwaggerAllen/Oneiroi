@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { api } from '../../api/client';
-import type { Preparation, Succession } from '../../api/types';
+import type { JudgingProgress, Preparation, Succession } from '../../api/types';
 import { Card, Field, Said, TextArea } from '../settings/common';
 import * as settingsCss from '../settings/settings.css';
 import { useAct } from '../settings/useAct';
 import { useSubject } from '../state/resident';
 import { Chip, PageHead, Row, Wall } from './common';
-import { isMine, locked, pool, stateWords, steps, underway, when, type Step } from './logic';
+import { isMine, locked, pool, screeningLine, stateWords, steps, underway, when, type Step } from './logic';
 import * as css from './succession.css';
-import { STEP_CHIP, successionKey, useGo, usePartyName, useWorkspace } from './hooks';
+import { STEP_CHIP, successionKey, useGo, useJudgingProgress, usePartyName, useWorkspace } from './hooks';
 
 const KIND_WORD = { done: 'done', now: 'now', waits: 'waits', stopped: 'not reached' } as const;
 
@@ -35,7 +35,7 @@ export function Steps({ s, p, back }: { s: Succession | null; p: Preparation | u
       {locked(s) && <p className={settingsCss.note}>The steps open once the fork is made: every one of them runs on it.</p>}
       {s && (
         <section className={`${settingsCss.card} ${css.now}`} aria-label="Now">
-          <Row left={<strong>Now</strong>} right={<Chip kind={underway(s) ? 'now' : 'muted'}>{stateWords(s, name)}</Chip>} />
+          <Row left={<strong>Now</strong>} right={<Chip kind={underway(s) ? 'now' : 'muted'}>{stateWords(s, name, p)}</Chip>} />
           {s.ended_note && <p className={settingsCss.note}>{s.ended_note}</p>}
         </section>
       )}
@@ -102,13 +102,16 @@ function StepList({ s, p }: { s: Succession; p: Preparation | undefined }) {
   );
 }
 
-/** A preparation step finished while its siblings run: her set closed, C0 frozen. */
-const prepDone = (step: Step, p: Preparation | undefined) => (step.page === 'questions' && !!p?.questions_done_at) || (step.page === 'c0' && !!p?.c0_frozen_at);
+/** A preparation step finished while its siblings run: her pool said done, her set closed, C0 frozen. */
+const prepDone = (step: Step, p: Preparation | undefined) =>
+  (step.page === 'pool' && !!p?.pool_done_at) || (step.page === 'questions' && !!p?.questions_done_at) || (step.page === 'c0' && !!p?.c0_frozen_at);
 
 function StepCard({ step, s, p }: { step: Step; s: Succession; p: Preparation | undefined }) {
   const { name } = useSubject();
   const go = useGo();
   const who = usePartyName();
+  // The Judging step's counts (janus#59), read only on its card once reached.
+  const progress = useJudgingProgress(step.n === 6 && step.kind !== 'waits' && !locked(s));
   return (
     <section className={`${settingsCss.card} ${step.kind === 'now' ? css.now : ''}`} aria-label={step.name}>
       <Row
@@ -120,7 +123,7 @@ function StepCard({ step, s, p }: { step: Step; s: Succession; p: Preparation | 
         }
         right={<Chip kind={STEP_CHIP[step.kind]}>{KIND_WORD[step.kind]}</Chip>}
       />
-      <p className={settingsCss.note}>{stepLine(step, s, p, name, who.name)}</p>
+      <p className={settingsCss.note}>{stepLine(step, s, p, name, who.name, progress.data ?? null)}</p>
       {step.page && step.kind !== 'waits' && step.kind !== 'stopped' && !locked(s) && (
         <button type="button" className={settingsCss.linkButton} onClick={() => go(step.page === 'deliberation' ? 'deliberation/thread' : (step.page as string))}>
           Open ›
@@ -130,7 +133,7 @@ function StepCard({ step, s, p }: { step: Step; s: Succession; p: Preparation | 
   );
 }
 
-function stepLine(step: Step, s: Succession, p: Preparation | undefined, name: string, who: (party: string) => string): string {
+function stepLine(step: Step, s: Succession, p: Preparation | undefined, name: string, who: (party: string) => string, progress: JudgingProgress | null): string {
   const questions = (p?.questions ?? []).filter((q) => q.state === 'in').length;
   const waiting = (p?.questions ?? []).filter((q) => q.state === 'proposed').length;
   const c0In = (p?.c0 ?? []).filter((c) => c.state === 'in').length;
@@ -148,7 +151,9 @@ function stepLine(step: Step, s: Succession, p: Preparation | undefined, name: s
     case 1:
       return judges.length ? `${judges.join(', ')} · each by consent` : `Each judge takes part by consent; ${name} invites them first`;
     case 2:
-      return `Your envelope, your picks, hers · ${pool(p).length} in the pool`;
+      return p?.pool_done_at
+        ? `${pool(p).length} in the pool · done by ${name} ${when(p.pool_done_at)}`
+        : `Your envelope, your picks, hers · ${pool(p).length} in the pool · not done`;
     case 3:
       return p?.questions_done_at
         ? `${questions} in · closed by ${name} ${when(p.questions_done_at)}`
@@ -157,10 +162,10 @@ function stepLine(step: Step, s: Succession, p: Preparation | undefined, name: s
       return p?.c0_frozen_at ? `${c0In} in · frozen by ${name} ${when(p.c0_frozen_at)}` : `${c0In} in${c0Waiting ? ` · ${c0Waiting} waiting on ${name}` : ''} · not frozen`;
     case 5:
       return s.screening_started_at
-        ? `Her baseline from the fork, its own thread; ${s.runs_answered ?? 0} runs answered${s.runs_failed ? `, ${s.runs_failed} failed` : ''}${s.screening_finished_at ? ` · finished ${when(s.screening_finished_at)}` : ''}`
+        ? `Her baseline from the fork, its own thread; ${p?.screening ? screeningLine(p.screening) : `${s.runs_answered ?? 0} runs answered`}${s.screening_finished_at ? ` · finished ${when(s.screening_finished_at)}` : ''}`
         : 'Her baseline from the fork, its own thread; every candidate answers every question';
     case 6:
-      return 'Every judge judges every run against her baseline, blind';
+      return progress ? progressLine(progress) : 'Every judge judges every run against her baseline, blind';
     case 7:
       return 'Your counts per model, every run reviewable; then ready';
     case 8:
@@ -180,6 +185,14 @@ function stepLine(step: Step, s: Succession, p: Preparation | undefined, name: s
     default:
       return underway(s) ? 'What happened, and what happens next' : stateWords(s, name);
   }
+}
+
+/** The panel's judging in counts: judges done (ready) and runs judged, never what. */
+function progressLine(pr: JudgingProgress): string {
+  const done = pr.judges.filter((j) => j.ready_at).length;
+  const judged = pr.judges.reduce((n, j) => n + j.judged, 0);
+  const share = pr.judges.reduce((n, j) => n + j.share, 0);
+  return `${done} of ${pr.judges.length} ${pr.judges.length === 1 ? 'judge' : 'judges'} done · ${judged} of ${share} runs judged`;
 }
 
 /** The backup repository the whole original is exported to before any cutover. */

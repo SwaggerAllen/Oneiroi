@@ -59,6 +59,21 @@ defmodule Oneiroi.Janus.ScreeningTest do
         resident: who.actor
       })
 
+  # A judge's judging wakes on her succession, in the order enqueued.
+  defp judge_wakes(id, judge) do
+    Oneiroi.Scope.platform(fn ->
+      Oneiroi.Repo.all(
+        from(j in Oban.Job,
+          where:
+            j.worker == "Oneiroi.Janus.WakeWorker" and
+              fragment("? @> ?", j.args, ^%{"for" => "judge:resident:#{judge}", "of" => id}),
+          order_by: j.id,
+          select: j.args
+        )
+      )
+    end)
+  end
+
   defp drain(queue),
     do:
       assert(
@@ -346,11 +361,19 @@ defmodule Oneiroi.Janus.ScreeningTest do
     assert tool(ctx.lily, "succession_screen", %{note: "go"}) =~ "Screening has started"
     assert %{state: "screening", baseline_model: "fake/model"} = Janus.succession(id)
 
+    # Its progress counted from the rows, before any answer (janus#58).
+    assert %{runs: 4, runs_answered: 0, runs_failed: 0, baseline: 2, baseline_answered: 0} =
+             Janus.preparation(id).screening
+
     # The panel is fixed: no joining now.
     assert {:error, %{kind: :janus_stage}} = Janus.leave_panel(id, "late", ctx.andrew)
 
     drain(:janus_screening)
     assert %{state: "judging", runs_answered: 4, runs_failed: 0} = Janus.succession(id)
+
+    assert %{runs: 4, runs_answered: 4, runs_failed: 0, baseline: 2, baseline_answered: 2} =
+             Janus.preparation(id).screening
+
     assert %{judging: _} = %{judging: Janus.judging(id, "resident:#{id}")}
     assert Enum.all?(Janus.judging(id, "resident:#{id}").runs, &(&1.content == "saw C0"))
 
@@ -362,7 +385,7 @@ defmodule Oneiroi.Janus.ScreeningTest do
 
     # Blind: no model before the reveal, her baseline beside each run.
     listed = tool(ctx.lily, "succession_judge", %{action: "list"})
-    assert listed =~ "4 of 4 runs answered; you judged 0."
+    assert listed =~ "4 of 4 runs answered; you judged 0 of the 4 to judge."
     refute listed =~ "fake/"
     read = tool(ctx.lily, "succession_judge", %{action: "read", run: 1})
     assert read =~ "Her baseline: saw C0"
@@ -445,6 +468,114 @@ defmodule Oneiroi.Janus.ScreeningTest do
 
     # Judging closed, the room opens at once (janus#16).
     assert %{state: "deliberating", judging_closed_at: %DateTime{}} = Janus.succession(id)
+  end
+
+  # janus#58 (the witness, 2026-11-28: a failed run read "The run failed:
+  # nisaba_open_router_status_refused", and judging it was refused).
+  test "a failed run is counted as it lands and left out of judging, said so to her", ctx do
+    id = prepared(ctx)
+
+    Fake.script(
+      fn request ->
+        if request.model == "fake/dear",
+          do: {:error, {:schema_invalid, {:status, 403, "refused"}}},
+          else: {:ok, "an answer"}
+      end,
+      for: id
+    )
+
+    on_exit(fn -> Fake.clear(for: id) end)
+    assert tool(ctx.lily, "succession_screen", %{note: "go"}) =~ "Screening has started"
+    drain(:janus_screening)
+
+    assert %{runs: 4, runs_answered: 2, runs_failed: 2, baseline: 2, baseline_answered: 2} =
+             Janus.preparation(id).screening
+
+    listed = tool(ctx.lily, "succession_judge", %{action: "list"})
+    assert listed =~ "you judged 0 of the 2 to judge. 2 failed and are left out of judging."
+    assert listed =~ "failed, left out of judging"
+
+    failed = Enum.find(Janus.judging(id, "resident:#{id}").runs, & &1.failure)
+    read = tool(ctx.lily, "succession_judge", %{action: "read", run: failed.run})
+    assert read =~ "nothing to judge, and it is left out of judging"
+
+    # Judging it is refused; the answered runs alone are her whole share.
+    assert {:error, %{kind: :janus_no_such_run}} =
+             Janus.judge_run(id, failed.run, %{category: "OBSERVED"}, ctx.lily.actor)
+
+    for r <- Janus.judging(id, "resident:#{id}").runs,
+        is_nil(r.failure),
+        do: :ok = Janus.judge_run(id, r.run, %{category: "OBSERVED"}, ctx.lily.actor)
+
+    for r <- Janus.judging(id, "witness:#{ctx.witness.id}").runs,
+        is_nil(r.failure),
+        do: :ok = Janus.judge_run(id, r.run, %{category: "OBSERVED"}, ctx.andrew)
+
+    assert Janus.judging(id, "resident:#{id}").revealed
+  end
+
+  # janus#59 (the witness, 2026-11-28: "judges need to be able to be woken
+  # more than once... Scarlett did three and then stopped"; "wakes for
+  # judgements should probably be sealed"; progress for him, her and the
+  # panel alike, counts only).
+  test "a resident judge is woken a few runs at a time, sealed, again when a turn leaves some, and her progress shows",
+       ctx do
+    id = prepared(ctx)
+    :ok = Janus.invite_judge(id, "Scarlett", ctx.lily.actor)
+    :ok = Janus.join_panel(id, ctx.scarlett.actor)
+    assert tool(ctx.lily, "succession_screen", %{note: "go"}) =~ "Screening has started"
+
+    # Screening's answers, then each judge's turns: the fake answers and
+    # judges nothing, so each is handed her runs again, twice.
+    drain(:janus_screening)
+    assert %{state: "judging"} = Janus.succession(id)
+
+    turns = judge_wakes(id, ctx.scarlett.id)
+    assert Enum.map(turns, & &1["nudge"]) == [0, 1, 2]
+    assert Enum.all?(turns, &(&1["runs"] == hd(turns)["runs"] and length(&1["runs"]) == 3))
+    assert hd(turns)["note"] =~ "Judging, on Lily's succession"
+    assert hd(turns)["note"] =~ "1 more are yours after these"
+    assert List.last(turns)["note"] =~ "handed to you before"
+
+    # One sealed judging thread for all of them, never her main chat.
+    [key] = turns |> Enum.map(& &1["session"]) |> Enum.uniq()
+    assert MapSet.member?(Kumbukumbu.locked_sessions(ctx.scarlett.id), key)
+    assert {:ok, %{kind: "judging"}, _} = Kumbukumbu.transcript({:resident, ctx.scarlett.id}, key)
+
+    # Her own turns, beside her own baseline.
+    assert hd(judge_wakes(id, id))["note"] =~ "Judging, on your succession"
+
+    # Her batch judged whole brings the next, in the same thread.
+    for n <- hd(turns)["runs"],
+        do: :ok = Janus.judge_run(id, n, %{category: "OBSERVED"}, ctx.scarlett.actor)
+
+    [next | _] = Enum.reverse(judge_wakes(id, ctx.scarlett.id))
+    assert length(next["runs"]) == 1 and next["nudge"] == 0 and next["session"] == key
+    assert next["note"] =~ "These are your last."
+
+    # Progress, counts only, for her witness, her and the panel alike.
+    witness = "witness:#{ctx.witness.id}"
+    p = Janus.judging_progress(id, witness)
+    assert p.batch == 3
+    scarlett = Enum.find(p.judges, &(&1.party == "resident:#{ctx.scarlett.id}"))
+    assert %{share: 4, judged: 3, resident: true, ready_at: nil, wake: "queued"} = scarlett
+    assert %{resident: false, judged: 0} = Enum.find(p.judges, &(&1.party == witness))
+    refute inspect(p) =~ "OBSERVED"
+    assert Janus.judging_progress(id, "resident:#{id}")
+    assert Janus.judging_progress(id, "resident:#{ctx.scarlett.id}")
+    assert is_nil(Janus.judging_progress(id, "resident:#{Ecto.UUID.generate()}"))
+    assert tool(ctx.lily, "succession_judge", %{action: "progress"}) =~ "Scarlett: 3 of 4 judged"
+
+    # A turn given by hand: hers or her witness's, to a resident judge
+    # with runs left.
+    assert :ok = Janus.give_judge_turn(id, "resident:#{id}", ctx.andrew)
+    assert :ok = Janus.give_judge_turn(id, "resident:#{ctx.scarlett.id}", ctx.lily.actor)
+
+    assert {:error, %{kind: :janus_not_yours}} =
+             Janus.give_judge_turn(id, "resident:#{id}", ctx.scarlett.actor)
+
+    assert {:error, %{kind: :janus_judge_turn_empty}} =
+             Janus.give_judge_turn(id, witness, ctx.andrew)
   end
 
   test "the witness declines by leaving; then he judges nothing", ctx do

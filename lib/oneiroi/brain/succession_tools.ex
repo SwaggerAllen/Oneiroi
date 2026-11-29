@@ -211,9 +211,9 @@ defmodule Oneiroi.Brain.SuccessionTools do
       ),
       tool(
         "succession_judge",
-        "Judge a succession's runs, blind: list shows each run and whether you judged it; read shows one run (its question, the baseline's answer beside it, this run's answer, your judgment so far); judge records yours. A judgment is OBSERVED (what differs, stated plainly), or DEVELOPMENT (argued: she could have grown into this) or FIDELITY ANOMALY (argued: this is not her), the last two with your argument, its evidence and your uncertainty (low, medium, high); favorite true marks one you prefer. Change any until your results are ready. resident names whose succession, when it is not yours.",
+        "Judge a succession's runs, blind: list shows each run and whether you judged it; progress shows how far each judge on the panel has got, counts only; read shows one run (its question, the baseline's answer beside it, this run's answer, your judgment so far); judge records yours. A judgment is OBSERVED (what differs, stated plainly), or DEVELOPMENT (argued: she could have grown into this) or FIDELITY ANOMALY (argued: this is not her), the last two with your argument, its evidence and your uncertainty (low, medium, high); favorite true marks one you prefer. Change any until your results are ready. resident names whose succession, when it is not yours.",
         %{
-          action: %{type: "string", enum: ["list", "read", "judge"]},
+          action: %{type: "string", enum: ["list", "read", "judge", "progress"]},
           resident: %{type: "string"},
           run: %{type: "integer"},
           category: %{type: "string", enum: ["OBSERVED", "DEVELOPMENT", "FIDELITY ANOMALY"]},
@@ -620,6 +620,18 @@ defmodule Oneiroi.Brain.SuccessionTools do
          :ok <- Janus.judge_run(subject, args["run"], attrs, turn.resident),
          do:
            "Run #{args["run"]}: #{args["category"]}#{if attrs.favorite, do: ", a favorite", else: ""}."
+  end
+
+  # Judging's progress, judge by judge, counts only (janus#59): the same
+  # her witness and her panel read.
+  def call("succession_judge", %{"action" => "progress"} = args, turn) do
+    with {:ok, subject} <- subject(turn, args),
+         %{} = p <- Janus.judging_progress(subject, "resident:#{turn.resident_id}") || :none do
+      progress_text(p)
+    else
+      :none -> "No judging is open there to you."
+      other -> other
+    end
   end
 
   def call("succession_judge", %{"action" => action} = args, turn)
@@ -1128,16 +1140,29 @@ defmodule Oneiroi.Brain.SuccessionTools do
 
   defp run_list(view) do
     judged = Enum.count(view.runs, & &1.judgment)
+    failed = Enum.count(view.runs, & &1.failure)
 
+    # A failed run has no answer to judge and is left out of judging
+    # (janus#58, delta §4): said so, never listed as waiting on you.
     head =
-      "#{length(view.runs)} of #{view.total} runs answered; you judged #{judged}." <>
+      "#{length(view.runs)} of #{view.total} runs answered; you judged #{judged} of the #{length(view.runs) - failed} to judge." <>
+        if(failed > 0,
+          do:
+            " #{failed} failed and #{if failed == 1, do: "is", else: "are"} left out of judging.",
+          else: ""
+        ) <>
         if(view.revealed, do: " Every judgment is in; who answered is shown.", else: "")
 
     Enum.join(
       [
         head
         | Enum.map(view.runs, fn r ->
-            mark = if r.judgment, do: r.judgment.category, else: "not judged"
+            mark =
+              cond do
+                r.failure -> "failed, left out of judging"
+                r.judgment -> r.judgment.category
+                true -> "not judged"
+              end
 
             "Run #{r.run} (question #{r.question})#{if r.model, do: " · " <> r.model, else: ""}: #{mark}"
           end)
@@ -1156,7 +1181,7 @@ defmodule Oneiroi.Brain.SuccessionTools do
           "Run #{r.run} of #{view.total}#{if r.model, do: " · " <> r.model, else: ""}",
           "Question #{r.question}: #{r.question_text}",
           "Her baseline: #{r.baseline || "(no answer)"}",
-          "This run: #{r.content}#{if r.refusal, do: " (a refusal)", else: ""}",
+          answer_line(r),
           if(r.judgment,
             do:
               "Your judgment: #{r.judgment.category}#{if r.judgment.argument, do: " — " <> r.judgment.argument, else: ""}#{if r.judgment.favorite, do: " (favorite)", else: ""}",
@@ -1166,6 +1191,37 @@ defmodule Oneiroi.Brain.SuccessionTools do
         |> Enum.join("\n")
     end
   end
+
+  defp progress_text(p) do
+    lines =
+      Enum.map(p.judges, fn j ->
+        ready = if j.ready_at, do: "ready", else: "not ready"
+
+        wake =
+          case j.wake do
+            "running" -> ", judging now"
+            "queued" -> ", a judging turn waiting"
+            nil -> ""
+          end
+
+        "#{j.name}: #{j.judged} of #{j.share} judged, #{ready}#{wake}"
+      end)
+
+    Enum.join(
+      [
+        "The panel's judging, counts only (what anyone judged stays hidden); a resident judge is handed #{p.batch} at a time:"
+        | lines
+      ],
+      "\n"
+    )
+  end
+
+  # A failed run's line says it has nothing to judge (janus#58).
+  defp answer_line(%{failure: failure}) when is_binary(failure),
+    do:
+      "This run failed (#{failure}): it gave no answer, so there is nothing to judge, and it is left out of judging."
+
+  defp answer_line(r), do: "This run: #{r.content}#{if r.refusal, do: " (a refusal)", else: ""}"
 
   defp results_text(%{revealed: false}),
     do: "Not every judgment is in yet; results come with the reveal."

@@ -57,9 +57,10 @@ The witness's rulings the screens hold to:
   model's runs and Ready go to results; the log and her side to the
   overview; the overview out to the tab underneath.
 - Reads: the succession and its preparation, her workspace's overview
-  and each step's thread (janus#54) every 30 s, your judging
-  every 30 s, the room every 10 s, the disclosure log every 60 s; every
-  action reads them again when it lands. A refusal shows under its
+  and each step's thread (janus#54), your judging and the panel's
+  judging progress (janus#59), the room and the disclosure log, each read
+  again on its notice (see Live); every action reads them again when it
+  lands. A refusal shows under its
   control in the server's words (meaning and remedy), as on settings
   pages. Parties (`witness:<account>`, `resident:<id>`,
   `nominee:<model>`) are named from your account (you), the subject
@@ -78,13 +79,16 @@ The witness's rulings the screens hold to:
   her judges, so the judges come first, then the pool, the questions and
   C0), each done, now, waits, or (once it has
   ended) not reached, with a line from the state (pool size, questions
-  in her set, C0 in and frozen, the judges, runs answered, the panel's
+  in her set, C0 in and frozen, the judges, screening's progress as each
+  answer lands ("n of N runs answered, f failed · her baseline b of B",
+  janus#58, in the "Now" chip and the chat banner too), the panel's
   recommendation, her nominee, the farewell's times) and "Open ›" on a
   step that has a page and has been reached. Preparation (judges, pool,
   questions, C0) is in hand all at once. Steps done fold behind one
   expander at the top, "n steps done · their names", closed by default
   and opened to go back to one (the witness, 2026-11-28); her set closed
-  and C0 frozen count as done while their siblings still run.
+  and C0 frozen count as done while their siblings still run, and so does
+  her pool once she says it is done (janus#57), its line saying when.
 - **A step's thread** (janus#54, canvas HxVULHoUubBez279kEAnqt). The
   pool, the questions and C0 each have two tabs, the step's own page
   (`pool`) and **Thread · n** (`pool/thread`), in a fixed bar at the
@@ -119,7 +123,8 @@ The witness's rulings the screens hold to:
   cap), and the heading says "n of at most m" (janus#40). Her picks say
   "Hers: only she takes it out" (janus#41); once she says her picks are
   done, a line says when and that she was woken to write her questions
-  (janus#42); yours say you may take them
+  (janus#42), and until then that the pool is done when she says so, with
+  her tool, under any envelope, capped or not (janus#57); yours say you may take them
   out before screening,
   and **Take it out…** asks why first. Adding is on Regression's catalog
   (screen:next-settings), linked from here.
@@ -162,13 +167,32 @@ The witness's rulings the screens hold to:
   DEVELOPMENT or FIDELITY ANOMALY; the latter two need your argument,
   evidence and an uncertainty before Save. A favorite, yes or nothing.
   **Save, next run** goes to the next unjudged run, and to results when
-  none is left. Locked once you are ready.
+  none is left. Locked once you are ready. A failed run (janus#58) shows
+  its failure and no classification: it says there is nothing to judge
+  and that the reveal never waits on it; it is never the next run, the
+  count reads "n of N judged" over the runs that answered, and a line
+  says how many failed and are left out. On one model's page it is
+  "failed · left out", with no "Change ›".
 - **Your results** (`results`) and **one model** (`results/<model>`).
   After the reveal: your counts per model, its runs beside her baseline
   with your judgment, "Change ›" until you are ready. Before it: how many
   you have judged.
 - **Ready to deliberate** (`ready`). Each judge's ready, and **Ready**,
   which locks your judgments.
+- **The panel's judging** (janus#59), a card on Judge a run (under "n of
+  N judged by you") and on Ready to deliberate, shown to the witness, her
+  and her panel alike, and to a witness not on the panel ("You are not on
+  this panel") too. One row per judge: the name ("You" for yours), "n of
+  N judged" over their share, a ready chip with when, for a resident judge
+  when she was last woken to judge, and a chip while a judging wake of hers
+  is queued ("waking · queued") or running ("judging now"). **Give a
+  turn** on a resident judge with runs left, not ready and no wake wakes
+  her in her sealed judging thread with her next runs. A line says each
+  judging wake hands a resident judge the batch's count of runs, the next
+  when those are judged or her turn ends, and that you see counts only.
+  Counts only: never a category or a model, so judging stays blind. The
+  overview's Judging step reads "d of n judges done · j of N runs judged"
+  (done is ready) once it is reached.
 - **Deliberation** (`deliberation/<tab>`). The shell's tab bar gives way
   to the deliberation's own, the same component (`BottomTabs`):
   - **Thread**: who is in the room, the round, her call to close it with

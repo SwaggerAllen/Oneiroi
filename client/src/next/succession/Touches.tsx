@@ -36,7 +36,7 @@ export function SuccessionBanner() {
     <button type="button" className={css.banner} onClick={() => setPage('succession', '')}>
       <span className={css.bannerBody}>
         <span className={css.bannerHead}>
-          <span>Succession · {stateWords(s, name)}</span>
+          <span>Succession · {stateWords(s, name, q.data?.preparation)}</span>
           <DryMark s={s} />
         </span>
         <span className={css.bannerFoot}>

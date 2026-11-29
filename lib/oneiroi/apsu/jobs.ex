@@ -68,4 +68,28 @@ defmodule Oneiroi.Apsu.Jobs do
       )
     )
   end
+
+  @doc """
+  Each of `worker`'s jobs whose args contain `args`, newest first, with
+  its state, its args, when it was enqueued and when last attempted: a
+  succession's judging wakes, read for what each handed a judge and how
+  it stands (janus#59). Called under the caller's scope.
+  """
+  @spec recent(module(), map()) :: [map()]
+  def recent(worker, args) when is_atom(worker) and is_map(args) do
+    name = worker |> Module.split() |> Enum.join(".")
+
+    Oneiroi.Repo.all(
+      from(j in Oban.Job,
+        where: j.worker == ^name and fragment("? @> ?", j.args, ^args),
+        order_by: [desc: j.id],
+        select: %{
+          state: j.state,
+          args: j.args,
+          inserted_at: j.inserted_at,
+          attempted_at: j.attempted_at
+        }
+      )
+    )
+  end
 end

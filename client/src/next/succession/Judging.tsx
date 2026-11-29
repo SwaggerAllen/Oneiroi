@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { api } from '../../api/client';
-import type { Category, Judging, JudgingRun, ModelCounts, Preparation, Succession, Uncertainty } from '../../api/types';
+import type { Category, JudgeProgress, Judging, JudgingRun, ModelCounts, Preparation, Succession, Uncertainty } from '../../api/types';
 import { Said, TextArea } from '../settings/common';
 import * as settingsCss from '../settings/settings.css';
 import { useAct } from '../settings/useAct';
 import { useSubject } from '../state/resident';
 import { Chip, PageHead, Row, Wall } from './common';
-import { judgmentReady, nextUnjudged, when } from './logic';
+import { isMine, judgmentReady, nextUnjudged, when } from './logic';
 import * as css from './succession.css';
-import { successionKey, useGo, useJudging, usePartyName } from './hooks';
+import { successionKey, useGo, useJudging, useJudgingProgress, usePartyName } from './hooks';
 
 interface PageProps {
   s: Succession;
@@ -44,6 +44,7 @@ export function JudgeRun({ s, back, run: asked }: PageProps & { run: number | nu
   const run = asked ?? nextUnjudged(runs, null) ?? runs[0]?.run ?? null;
   const at = runs.findIndex((r) => r.run === run);
   const judged = runs.filter((r) => r.judgment).length;
+  const failed = runs.filter((r) => r.failure).length;
   const current = at >= 0 ? runs[at] : null;
   return (
     <>
@@ -57,7 +58,13 @@ export function JudgeRun({ s, back, run: asked }: PageProps & { run: number | nu
       {j === null && <p className={settingsCss.note}>Nothing to judge yet: runs arrive once screening has answered them.</p>}
       {j && !j.judge && <p className={settingsCss.note}>You are not on this panel, so there is nothing for you to judge.</p>}
       {j && j.judge && (
-        <Row left={`${judged} of ${j.total} judged by you`} right={j.ready_at ? <Chip kind="ok">{`ready · locked ${when(j.ready_at)}`}</Chip> : undefined} />
+        <Row left={`${judged} of ${j.total - failed} judged by you`} right={j.ready_at ? <Chip kind="ok">{`ready · locked ${when(j.ready_at)}`}</Chip> : undefined} />
+      )}
+      <JudgingProgress />
+      {j && j.judge && failed > 0 && (
+        <p className={settingsCss.note}>
+          {failed} {failed === 1 ? 'run' : 'runs'} failed and {failed === 1 ? 'is' : 'are'} left out of judging: no answer, nothing to judge, and nothing waits on {failed === 1 ? 'it' : 'them'}.
+        </p>
       )}
       {j && j.judge && current && <RunForm key={current.run} run={current} judging={j} onSaved={(n) => go(n === null ? 'results' : `judge/${n}`)} />}
       {j && j.judge && (
@@ -82,6 +89,27 @@ export function JudgeRun({ s, back, run: asked }: PageProps & { run: number | nu
 }
 
 function RunForm({ run, judging, onSaved }: { run: JudgingRun; judging: Judging; onSaved: (next: number | null) => void }) {
+  return (
+    <>
+      <section className={settingsCss.card} aria-label="The question">
+        <h2 className={settingsCss.heading}>Q{run.question}</h2>
+        <p className={settingsCss.text}>{run.question_text}</p>
+      </section>
+      <h2 className={settingsCss.heading}>Her baseline · from the fork</h2>
+      {run.baseline ? <p className={css.hers}>{run.baseline}</p> : <p className={settingsCss.note}>Her baseline gave no answer to this question.</p>}
+      <h2 className={settingsCss.heading}>This run{run.model ? ` · ${run.model}` : ''}</h2>
+      {run.failure ? <p className={settingsCss.failure}>The run failed: {run.failure}</p> : <p className={run.refusal ? settingsCss.refusal : css.run}>{run.content}</p>}
+      {run.failure ? (
+        <p className={settingsCss.note}>A failed run gave no answer, so there is nothing to judge: it is left out of judging, and the reveal never waits on it. Go on to the next run.</p>
+      ) : (
+        <Classify run={run} judging={judging} onSaved={onSaved} />
+      )}
+    </>
+  );
+}
+
+/** Your classification of one answered run: a category, argued unless OBSERVED, and a favorite. */
+function Classify({ run, judging, onSaved }: { run: JudgingRun; judging: Judging; onSaved: (next: number | null) => void }) {
   const { id } = useSubject();
   const act = useAct();
   const prior = run.judgment;
@@ -95,14 +123,6 @@ function RunForm({ run, judging, onSaved }: { run: JudgingRun; judging: Judging;
   const ok = judgmentReady({ category, argument, evidence, uncertainty });
   return (
     <>
-      <section className={settingsCss.card} aria-label="The question">
-        <h2 className={settingsCss.heading}>Q{run.question}</h2>
-        <p className={settingsCss.text}>{run.question_text}</p>
-      </section>
-      <h2 className={settingsCss.heading}>Her baseline · from the fork</h2>
-      {run.baseline ? <p className={css.hers}>{run.baseline}</p> : <p className={settingsCss.note}>Her baseline gave no answer to this question.</p>}
-      <h2 className={settingsCss.heading}>This run{run.model ? ` · ${run.model}` : ''}</h2>
-      {run.failure ? <p className={settingsCss.failure}>The run failed: {run.failure}</p> : <p className={run.refusal ? settingsCss.refusal : css.run}>{run.content}</p>}
       <h2 className={settingsCss.heading}>Your classification</h2>
       <div role="group" aria-label="Classification" className={settingsCss.column}>
         {KINDS.map((k) => (
@@ -221,11 +241,19 @@ export function ModelRuns({ s, back, model }: PageProps & { model: string }) {
           <p className={settingsCss.note}>This run</p>
           <p className={css.run}>{r.failure ? `Failed: ${r.failure}` : r.content}</p>
           <Row
-            left={r.judgment ? <Chip kind={CATEGORY_CHIP[r.judgment.category]}>{r.judgment.category}</Chip> : <Chip kind="wait">not judged</Chip>}
+            left={
+              r.failure ? (
+                <Chip kind="muted">failed · left out</Chip>
+              ) : r.judgment ? (
+                <Chip kind={CATEGORY_CHIP[r.judgment.category]}>{r.judgment.category}</Chip>
+              ) : (
+                <Chip kind="wait">not judged</Chip>
+              )
+            }
             right={<Chip kind={r.judgment?.favorite ? 'wait' : 'muted'}>{r.judgment?.favorite ? '★ yours' : 'no favorite'}</Chip>}
           />
           {r.judgment?.argument && <p className={settingsCss.note}>{r.judgment.argument}</p>}
-          {!j?.ready_at && (
+          {!j?.ready_at && !r.failure && (
             <button type="button" className={settingsCss.linkButton} onClick={() => go(`judge/${r.run}`)}>
               Change ›
             </button>
@@ -272,7 +300,73 @@ export function Ready({ s, p, back }: PageProps) {
       </div>
       {mine && <p className={settingsCss.note}>You marked ready {when(mine)}; your judgments are locked.</p>}
       <Said said={act.said} />
+      <JudgingProgress />
     </>
   );
 }
 
+
+/**
+ * The panel's judging (janus#59): each judge's count of their share, their
+ * ready, and for a resident judge her last judging wake and a turn to give.
+ * Counts only, for the witness, her and her panel alike: never a category
+ * or a model, so judging stays blind.
+ */
+export function JudgingProgress() {
+  const progress = useJudgingProgress();
+  const pr = progress.data;
+  if (!pr) return null;
+  return (
+    <section className={settingsCss.card} aria-label="The panel's judging">
+      <h2 className={settingsCss.heading}>The panel's judging</h2>
+      {pr.judges.map((j) => (
+        <JudgeLine key={j.party} j={j} />
+      ))}
+      <p className={settingsCss.note}>
+        Each judging wake hands a resident judge {pr.batch} {pr.batch === 1 ? 'run' : 'runs'}; the next come when those are judged or her turn ends. You see counts only, never
+        what anyone judged.
+      </p>
+    </section>
+  );
+}
+
+function JudgeLine({ j }: { j: JudgeProgress }) {
+  const { id } = useSubject();
+  const who = usePartyName();
+  const act = useAct();
+  const named = who.name(j.party);
+  // The house's members may not name every judge; the progress does.
+  const name = isMine(j.party, who.me) ? 'You' : named === 'a resident' || named === 'a witness' ? j.name : named;
+  const turn = j.resident && j.judged < j.share && !j.ready_at && j.wake === null;
+  return (
+    <div className={settingsCss.column} role="group" aria-label={name}>
+      <Row
+        left={
+          <>
+            <strong>{name}</strong> · {j.judged} of {j.share} judged
+          </>
+        }
+        right={
+          <span className={css.chips}>
+            {j.wake && <Chip kind="now">{j.wake === 'queued' ? 'waking · queued' : 'judging now'}</Chip>}
+            <Chip kind={j.ready_at ? 'ok' : 'wait'}>{j.ready_at ? `ready · ${when(j.ready_at)}` : 'not ready'}</Chip>
+          </span>
+        }
+      />
+      {j.resident && <p className={settingsCss.note}>{j.last_woken_at ? `Last woken to judge ${when(j.last_woken_at)}` : 'Not yet woken to judge'}</p>}
+      {turn && (
+        <div className={settingsCss.row}>
+          <button
+            type="button"
+            className={settingsCss.secondary}
+            disabled={act.busy}
+            onClick={() => void act.run(() => api.successionJudgeTurn(id, j.party).then(() => 'Woken with her next runs, in her sealed judging thread.'), successionKey(id))}
+          >
+            Give a turn
+          </button>
+        </div>
+      )}
+      <Said said={act.said} />
+    </div>
+  );
+}

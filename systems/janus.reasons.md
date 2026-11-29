@@ -143,3 +143,18 @@ The envelope is the pool's frame, set once and read with every pick; a thread of
 
 ## #54
 The house's threads answer to the house; a succession's talk answers to its own readers and its own screens. One thread record for the steps and the room keeps one way of reading and naming what was said, while each keeps the rules that are its own. A remark nobody is woken by is a remark nobody answers, and a round wakes each in turn rather than everyone at once.
+
+## #55
+A window's ask went only to the seats held when it opened, and since her first turn became her panel's (#52) her housemates join after her windows can open, so a judge was asked once, at her invitation, and the briefing crammed every window into that turn. One turn for one thing keeps each answer its own: she accepts, then reads her set, then reads C0, and none is missed by arriving late.
+
+## #56
+A wake is a turn, and a turn acts: run twice, it writes twice. And a wake is queued when it is true and read when its turn comes, by which time she may already have done what it asks; an ask she has answered, read as new, is noise that costs a turn and invites a second answer. Checking at the turn what was true at the queue keeps the ask honest, and waking on the change to all ready, not on every mark, keeps one fact one wake.
+
+## #57
+Every step of her preparation hands her the next by a wake, and the last one handed her nothing: screening waited on her remembering it was hers to start. A cap is how many the pool may hold, never how many it must, so a pool with no cap is finished by her word as any other is; the screens say where that word is given, since only she gives it.
+
+## #58
+A count written only at the end reads as nothing happening for the whole of the wait, and a screening's wait is a quarter hour of real calls. A failed run was already excluded where it counted, in the reveal, but every surface still offered it as work, so a judge stuck on it could not tell that nothing waited on it; the rule only holds if the screens and her tools say it too.
+
+## #59
+One wake with every run asked a judge to read twenty-seven answers, find her evidence and argue each in a single turn; she stopped after three, and nothing woke her again. A few at a time leaves room for the evidence a resident can go and find, a turn that ends short is handed back rather than lost, and a stall that outlasts the nudges is seen and answered by hand. Her judging is her own thinking about other models standing in for her housemate, so its words are sealed as her packet is; what everyone may know is how far each judge has got, since the judgments themselves stay hidden.
