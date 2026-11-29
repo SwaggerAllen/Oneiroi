@@ -866,3 +866,6 @@ The packet is sealed by design; writing it in her main chat would put its words 
 
 ## #118
 A judge's reasoning over another resident's candidates is hers until she shares it, and reading it in her main chat let her witness see what the judgment was before it was given.
+
+## #119
+"Open" was always "spoken in lately" because a runtime that quits says nothing; an open turn was the one exception with no clock on it, so the conversations nobody would ever finish piled up in her context as company that was not there.

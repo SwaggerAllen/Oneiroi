@@ -732,12 +732,19 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
   shown.
   """
   def open_now(resident_id) do
-    since = DateTime.add(Clock.now(), -Config.fetch!(:kumbukumbu, :open_minutes) * 60, :second)
+    now = Clock.now()
+    since = DateTime.add(now, -Config.fetch!(:kumbukumbu, :open_minutes) * 60, :second)
+
+    # A turn in flight keeps its conversation open only so long
+    # (kumbukumbu#119): a runtime killed mid-turn never captures it.
+    flight_since =
+      DateTime.add(now, -Config.fetch!(:kumbukumbu, :in_flight_hours) * 3600, :second)
+
     kinds = ["main", Conversation.adapter()]
 
     Scope.resident(resident_id, fn ->
       kinds
-      |> Store.open_since(since)
+      |> Store.open_since(since, flight_since)
       |> Enum.sort_by(&{DateTime.to_unix(last_at(&1), :microsecond), &1.key}, :desc)
       |> Enum.map(fn s ->
         %{
@@ -747,7 +754,8 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
           runtime: s.runtime,
           label: s.label,
           last_at: last_at(s),
-          in_flight: not is_nil(s.open_turn_ref)
+          in_flight:
+            not is_nil(s.open_turn_ref) and DateTime.compare(s.open_turn_at, flight_since) != :lt
         }
       end)
     end)

@@ -373,13 +373,14 @@ defmodule Oneiroi.Kumbukumbu.Store do
   session the resident ever had, because every turn reads it and the
   sessions only accumulate.
   """
-  @spec open_since([String.t()], DateTime.t()) :: [Session.t()]
-  def open_since(kinds, since) do
+  @spec open_since([String.t()], DateTime.t(), DateTime.t()) :: [Session.t()]
+  def open_since(kinds, since, flight_since) do
     Repo.all(
       from(s in Session,
         where:
           s.kind in ^kinds and
-            (not is_nil(s.open_turn_ref) or s.last_turn_at >= ^since or
+            ((not is_nil(s.open_turn_ref) and s.open_turn_at >= ^flight_since) or
+               s.last_turn_at >= ^since or
                (is_nil(s.last_turn_at) and s.opened_at >= ^since))
       )
     )
