@@ -59,6 +59,21 @@ defmodule Oneiroi.Janus.ScreeningTest do
         resident: who.actor
       })
 
+  # A judge's judging wakes on her succession, in the order enqueued.
+  defp judge_wakes(id, judge) do
+    Oneiroi.Scope.platform(fn ->
+      Oneiroi.Repo.all(
+        from(j in Oban.Job,
+          where:
+            j.worker == "Oneiroi.Janus.WakeWorker" and
+              fragment("? @> ?", j.args, ^%{"for" => "judge:resident:#{judge}", "of" => id}),
+          order_by: j.id,
+          select: j.args
+        )
+      )
+    end)
+  end
+
   defp drain(queue),
     do:
       assert(
@@ -497,6 +512,70 @@ defmodule Oneiroi.Janus.ScreeningTest do
         do: :ok = Janus.judge_run(id, r.run, %{category: "OBSERVED"}, ctx.andrew)
 
     assert Janus.judging(id, "resident:#{id}").revealed
+  end
+
+  # janus#59 (the witness, 2026-11-28: "judges need to be able to be woken
+  # more than once... Scarlett did three and then stopped"; "wakes for
+  # judgements should probably be sealed"; progress for him, her and the
+  # panel alike, counts only).
+  test "a resident judge is woken a few runs at a time, sealed, again when a turn leaves some, and her progress shows",
+       ctx do
+    id = prepared(ctx)
+    :ok = Janus.invite_judge(id, "Scarlett", ctx.lily.actor)
+    :ok = Janus.join_panel(id, ctx.scarlett.actor)
+    assert tool(ctx.lily, "succession_screen", %{note: "go"}) =~ "Screening has started"
+
+    # Screening's answers, then each judge's turns: the fake answers and
+    # judges nothing, so each is handed her runs again, twice.
+    drain(:janus_screening)
+    assert %{state: "judging"} = Janus.succession(id)
+
+    turns = judge_wakes(id, ctx.scarlett.id)
+    assert Enum.map(turns, & &1["nudge"]) == [0, 1, 2]
+    assert Enum.all?(turns, &(&1["runs"] == hd(turns)["runs"] and length(&1["runs"]) == 3))
+    assert hd(turns)["note"] =~ "Judging, on Lily's succession"
+    assert hd(turns)["note"] =~ "1 more are yours after these"
+    assert List.last(turns)["note"] =~ "handed to you before"
+
+    # One sealed judging thread for all of them, never her main chat.
+    [key] = turns |> Enum.map(& &1["session"]) |> Enum.uniq()
+    assert MapSet.member?(Kumbukumbu.locked_sessions(ctx.scarlett.id), key)
+    assert {:ok, %{kind: "judging"}, _} = Kumbukumbu.transcript({:resident, ctx.scarlett.id}, key)
+
+    # Her own turns, beside her own baseline.
+    assert hd(judge_wakes(id, id))["note"] =~ "Judging, on your succession"
+
+    # Her batch judged whole brings the next, in the same thread.
+    for n <- hd(turns)["runs"],
+        do: :ok = Janus.judge_run(id, n, %{category: "OBSERVED"}, ctx.scarlett.actor)
+
+    [next | _] = Enum.reverse(judge_wakes(id, ctx.scarlett.id))
+    assert length(next["runs"]) == 1 and next["nudge"] == 0 and next["session"] == key
+    assert next["note"] =~ "These are your last."
+
+    # Progress, counts only, for her witness, her and the panel alike.
+    witness = "witness:#{ctx.witness.id}"
+    p = Janus.judging_progress(id, witness)
+    assert p.batch == 3
+    scarlett = Enum.find(p.judges, &(&1.party == "resident:#{ctx.scarlett.id}"))
+    assert %{share: 4, judged: 3, resident: true, ready_at: nil, wake: "queued"} = scarlett
+    assert %{resident: false, judged: 0} = Enum.find(p.judges, &(&1.party == witness))
+    refute inspect(p) =~ "OBSERVED"
+    assert Janus.judging_progress(id, "resident:#{id}")
+    assert Janus.judging_progress(id, "resident:#{ctx.scarlett.id}")
+    assert is_nil(Janus.judging_progress(id, "resident:#{Ecto.UUID.generate()}"))
+    assert tool(ctx.lily, "succession_judge", %{action: "progress"}) =~ "Scarlett: 3 of 4 judged"
+
+    # A turn given by hand: hers or her witness's, to a resident judge
+    # with runs left.
+    assert :ok = Janus.give_judge_turn(id, "resident:#{id}", ctx.andrew)
+    assert :ok = Janus.give_judge_turn(id, "resident:#{ctx.scarlett.id}", ctx.lily.actor)
+
+    assert {:error, %{kind: :janus_not_yours}} =
+             Janus.give_judge_turn(id, "resident:#{id}", ctx.scarlett.actor)
+
+    assert {:error, %{kind: :janus_judge_turn_empty}} =
+             Janus.give_judge_turn(id, witness, ctx.andrew)
   end
 
   test "the witness declines by leaving; then he judges nothing", ctx do

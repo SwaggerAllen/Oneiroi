@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { api } from '../../api/client';
-import type { Preparation, Succession } from '../../api/types';
+import type { JudgingProgress, Preparation, Succession } from '../../api/types';
 import { Card, Field, Said, TextArea } from '../settings/common';
 import * as settingsCss from '../settings/settings.css';
 import { useAct } from '../settings/useAct';
@@ -8,7 +8,7 @@ import { useSubject } from '../state/resident';
 import { Chip, PageHead, Row, Wall } from './common';
 import { isMine, locked, pool, screeningLine, stateWords, steps, underway, when, type Step } from './logic';
 import * as css from './succession.css';
-import { STEP_CHIP, successionKey, useGo, usePartyName, useWorkspace } from './hooks';
+import { STEP_CHIP, successionKey, useGo, useJudgingProgress, usePartyName, useWorkspace } from './hooks';
 
 const KIND_WORD = { done: 'done', now: 'now', waits: 'waits', stopped: 'not reached' } as const;
 
@@ -110,6 +110,8 @@ function StepCard({ step, s, p }: { step: Step; s: Succession; p: Preparation | 
   const { name } = useSubject();
   const go = useGo();
   const who = usePartyName();
+  // The Judging step's counts (janus#59), read only on its card once reached.
+  const progress = useJudgingProgress(step.n === 6 && step.kind !== 'waits' && !locked(s));
   return (
     <section className={`${settingsCss.card} ${step.kind === 'now' ? css.now : ''}`} aria-label={step.name}>
       <Row
@@ -121,7 +123,7 @@ function StepCard({ step, s, p }: { step: Step; s: Succession; p: Preparation | 
         }
         right={<Chip kind={STEP_CHIP[step.kind]}>{KIND_WORD[step.kind]}</Chip>}
       />
-      <p className={settingsCss.note}>{stepLine(step, s, p, name, who.name)}</p>
+      <p className={settingsCss.note}>{stepLine(step, s, p, name, who.name, progress.data ?? null)}</p>
       {step.page && step.kind !== 'waits' && step.kind !== 'stopped' && !locked(s) && (
         <button type="button" className={settingsCss.linkButton} onClick={() => go(step.page === 'deliberation' ? 'deliberation/thread' : (step.page as string))}>
           Open ›
@@ -131,7 +133,7 @@ function StepCard({ step, s, p }: { step: Step; s: Succession; p: Preparation | 
   );
 }
 
-function stepLine(step: Step, s: Succession, p: Preparation | undefined, name: string, who: (party: string) => string): string {
+function stepLine(step: Step, s: Succession, p: Preparation | undefined, name: string, who: (party: string) => string, progress: JudgingProgress | null): string {
   const questions = (p?.questions ?? []).filter((q) => q.state === 'in').length;
   const waiting = (p?.questions ?? []).filter((q) => q.state === 'proposed').length;
   const c0In = (p?.c0 ?? []).filter((c) => c.state === 'in').length;
@@ -163,7 +165,7 @@ function stepLine(step: Step, s: Succession, p: Preparation | undefined, name: s
         ? `Her baseline from the fork, its own thread; ${p?.screening ? screeningLine(p.screening) : `${s.runs_answered ?? 0} runs answered`}${s.screening_finished_at ? ` · finished ${when(s.screening_finished_at)}` : ''}`
         : 'Her baseline from the fork, its own thread; every candidate answers every question';
     case 6:
-      return 'Every judge judges every run against her baseline, blind';
+      return progress ? progressLine(progress) : 'Every judge judges every run against her baseline, blind';
     case 7:
       return 'Your counts per model, every run reviewable; then ready';
     case 8:
@@ -183,6 +185,14 @@ function stepLine(step: Step, s: Succession, p: Preparation | undefined, name: s
     default:
       return underway(s) ? 'What happened, and what happens next' : stateWords(s, name);
   }
+}
+
+/** The panel's judging in counts: judges done (ready) and runs judged, never what. */
+function progressLine(pr: JudgingProgress): string {
+  const done = pr.judges.filter((j) => j.ready_at).length;
+  const judged = pr.judges.reduce((n, j) => n + j.judged, 0);
+  const share = pr.judges.reduce((n, j) => n + j.share, 0);
+  return `${done} of ${pr.judges.length} ${pr.judges.length === 1 ? 'judge' : 'judges'} done · ${judged} of ${share} runs judged`;
 }
 
 /** The backup repository the whole original is exported to before any cutover. */

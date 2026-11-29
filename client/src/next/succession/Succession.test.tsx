@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../../api/client';
-import type { Judging, Preparation, SuccessionView } from '../../api/types';
+import type { Judging, JudgingProgress, Preparation, SuccessionView } from '../../api/types';
 import { SettingsPage } from '../settings/SettingsPage';
 import { Shell } from '../shell/Shell';
 import { SubjectContext } from '../state/resident';
@@ -44,6 +44,7 @@ function view(v: SuccessionView, path = '', judging: Judging | null = null) {
   vi.spyOn(api, 'room').mockResolvedValue({ room: null });
   vi.spyOn(api, 'successionWorkspace').mockRejectedValue(new Error('none'));
   vi.spyOn(api, 'successionThread').mockResolvedValue({ entries: [] });
+  vi.spyOn(api, 'successionJudgingProgress').mockResolvedValue({ progress: null });
   useShell.setState({ page: 'succession', pagePath: path });
   const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
@@ -213,6 +214,64 @@ describe('a failed run (janus#58)', () => {
     view({ succession: { ...base, state: 'judging' }, preparation: prep }, 'judge', judging);
     expect(await screen.findByText('Run 2 of 2')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Save, next run' })).toBeTruthy();
+  });
+});
+
+describe('judging progress (janus#59)', () => {
+  const progress: JudgingProgress = {
+    batch: 9,
+    judges: [
+      { party: 'witness:a1', name: 'Andrew', resident: false, share: 27, judged: 27, ready_at: '2026-11-28T10:00:00Z', last_woken_at: null, wake: null },
+      { party: 'resident:r2', name: 'Scarlett', resident: true, share: 27, judged: 3, ready_at: null, last_woken_at: '2026-11-28T09:00:00Z', wake: null },
+      { party: 'resident:r3', name: 'Mara', resident: true, share: 27, judged: 11, ready_at: null, last_woken_at: '2026-11-28T09:30:00Z', wake: 'running' },
+      { party: 'resident:r4', name: 'Iris', resident: true, share: 27, judged: 27, ready_at: null, last_woken_at: '2026-11-28T08:00:00Z', wake: null },
+    ],
+  };
+  const judging: Judging = {
+    judge: true,
+    ready_at: null,
+    revealed: false,
+    total: 1,
+    counts: null,
+    runs: [{ run: 7, question: 1, question_text: 'What do you say?', content: 'Fine by me.', refusal: false, failure: null, baseline: 'Then I keep the slot warm.', model: null, judgment: null }],
+  };
+
+  it('counts each judge, and names no category or model', async () => {
+    view({ succession: { ...base, state: 'judging' }, preparation: prep }, 'judge', judging);
+    vi.mocked(api.successionJudgingProgress).mockResolvedValue({ progress });
+    const card = await screen.findByRole('region', { name: "The panel's judging" });
+    expect(within(card).getByText('You')).toBeTruthy();
+    expect(within(card).getByText('Scarlett')).toBeTruthy();
+    expect(within(card).getByText(/3 of 27 judged/)).toBeTruthy();
+    expect(within(card).getByText('judging now')).toBeTruthy();
+    expect(within(card).getByText(/hands a resident judge 9 runs/)).toBeTruthy();
+    expect(card.textContent).not.toMatch(/OBSERVED|DEVELOPMENT|ANOMALY|OBS |DEV |ANOM /);
+  });
+
+  it('offers a turn only to a resident judge with runs left, no wake and not ready', async () => {
+    view({ succession: { ...base, state: 'judging' }, preparation: prep }, 'judge', judging);
+    vi.mocked(api.successionJudgingProgress).mockResolvedValue({ progress });
+    const turn = vi.spyOn(api, 'successionJudgeTurn').mockResolvedValue(undefined);
+    const card = await screen.findByRole('region', { name: "The panel's judging" });
+    const buttons = within(card).getAllByRole('button', { name: 'Give a turn' });
+    expect(buttons).toHaveLength(1);
+    expect(within(within(card).getByRole('group', { name: 'Scarlett' })).getByRole('button', { name: 'Give a turn' })).toBe(buttons[0]);
+    fireEvent.click(buttons[0]);
+    expect(await screen.findByText(/Woken with her next runs, in her sealed judging thread/)).toBeTruthy();
+    expect(turn).toHaveBeenCalledWith('r1', 'resident:r2');
+  });
+
+  it('shows on the judge page when you are not on the panel', async () => {
+    view({ succession: { ...base, state: 'judging' }, preparation: prep }, 'judge', { ...judging, judge: false, runs: [] });
+    vi.mocked(api.successionJudgingProgress).mockResolvedValue({ progress });
+    expect(await screen.findByText('You are not on this panel, so there is nothing for you to judge.')).toBeTruthy();
+    expect(await screen.findByRole('region', { name: "The panel's judging" })).toBeTruthy();
+  });
+
+  it('counts the judging on the overview', async () => {
+    view({ succession: { ...base, state: 'judging', forked: true, screening_started_at: 'x', screening_finished_at: '2026-11-28T08:00:00Z' }, preparation: prep });
+    vi.mocked(api.successionJudgingProgress).mockResolvedValue({ progress });
+    expect(await screen.findByText('1 of 4 judges done · 68 of 108 runs judged')).toBeTruthy();
   });
 });
 

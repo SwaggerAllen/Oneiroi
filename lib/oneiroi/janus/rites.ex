@@ -1130,6 +1130,81 @@ defmodule Oneiroi.Janus.Rites do
     end
   end
 
+  @doc """
+  A judge's turn to judge (janus#59): `judge` woken in a sealed thread of
+  her own (`judging`, the one `session` names or a new one), with the
+  runs it hands her and how many are left after them. Its words are
+  hers, never her main chat. When these are judged the next come; a turn
+  that ends with some unjudged is given again (`nudge`, up to
+  `judge_nudges`), then waits on a turn given by hand.
+  """
+  @spec judge_turn(String.t(), String.t(), [pos_integer()], non_neg_integer(), map()) ::
+          :ok | {:error, term()}
+  def judge_turn(resident_id, judge, runs, left, opts \\ %{}) do
+    owner(resident_id)
+    nudge = Map.get(opts, :nudge, 0)
+
+    with {:ok, key} <- judging_session(judge, Map.get(opts, :session)) do
+      args = %{
+        "resident_id" => judge,
+        "session" => key,
+        "note" => marked(judge_note(resident_id, judge, runs, left, nudge)),
+        "for" => "judge:resident:#{judge}",
+        "of" => resident_id,
+        "runs" => runs,
+        "nudge" => nudge
+      }
+
+      case Jobs.enqueue(@wake, args) do
+        {:ok, _} -> :ok
+        {:error, _} = failed -> failed
+      end
+    end
+  end
+
+  defp judge_note(resident_id, judge, runs, left, nudge) do
+    name = name_of(resident_id)
+    hers? = judge == resident_id
+    whose = if hers?, do: "your succession", else: "#{name}'s succession"
+    to = if hers?, do: "", else: ~s|, with resident: "#{name}"|
+    listed = Enum.map_join(runs, ", ", &Integer.to_string/1)
+
+    again =
+      if nudge > 0, do: " These were handed to you before and are not all judged yet.", else: ""
+
+    after_these =
+      if left > 0,
+        do: " #{left} more are yours after these; they come when these are judged.",
+        else: " These are your last."
+
+    "Judging, on #{whose}: run#{if length(runs) == 1, do: "", else: "s"} #{listed}." <>
+      again <>
+      " This thread is sealed: your words here are yours, and nobody reads them unless you share them. Read each with succession_judge read (run#{to}), beside " <>
+      if(hers?, do: "your own baseline", else: "her baseline") <>
+      ", and judge it with succession_judge judge: OBSERVED, or DEVELOPMENT or FIDELITY ANOMALY argued with your evidence and your uncertainty. Who answered is hidden until every judgment is in. Look in your own records for evidence where it helps; take the time each needs (rounds_extend if this turn runs short)." <>
+      after_these
+  end
+
+  # Her judging thread: the one her last judging wake opened, or a new one.
+  defp judging_session(_judge, key) when is_binary(key), do: {:ok, key}
+
+  defp judging_session(judge, nil) do
+    case AgathosDaimon.fetch(judge) do
+      {:ok, row} ->
+        Kumbukumbu.open_session(
+          judge,
+          "judging",
+          "brain",
+          List.wrap(row.account_id),
+          @actor,
+          private: true
+        )
+
+      :error ->
+        {:error, Error.new(:janus_stage, :janus_judging_no_resident)}
+    end
+  end
+
   defp packet_session(resident_id) do
     case AgathosDaimon.fetch(resident_id) do
       {:ok, row} ->

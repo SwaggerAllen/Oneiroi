@@ -57,9 +57,10 @@ The witness's rulings the screens hold to:
   model's runs and Ready go to results; the log and her side to the
   overview; the overview out to the tab underneath.
 - Reads: the succession and its preparation, her workspace's overview
-  and each step's thread (janus#54) every 30 s, your judging
-  every 30 s, the room every 10 s, the disclosure log every 60 s; every
-  action reads them again when it lands. A refusal shows under its
+  and each step's thread (janus#54), your judging and the panel's
+  judging progress (janus#59), the room and the disclosure log, each read
+  again on its notice (see Live); every action reads them again when it
+  lands. A refusal shows under its
   control in the server's words (meaning and remedy), as on settings
   pages. Parties (`witness:<account>`, `resident:<id>`,
   `nominee:<model>`) are named from your account (you), the subject
@@ -178,6 +179,20 @@ The witness's rulings the screens hold to:
   you have judged.
 - **Ready to deliberate** (`ready`). Each judge's ready, and **Ready**,
   which locks your judgments.
+- **The panel's judging** (janus#59), a card on Judge a run (under "n of
+  N judged by you") and on Ready to deliberate, shown to the witness, her
+  and her panel alike, and to a witness not on the panel ("You are not on
+  this panel") too. One row per judge: the name ("You" for yours), "n of
+  N judged" over their share, a ready chip with when, for a resident judge
+  when she was last woken to judge, and a chip while a judging wake of hers
+  is queued ("waking · queued") or running ("judging now"). **Give a
+  turn** on a resident judge with runs left, not ready and no wake wakes
+  her in her sealed judging thread with her next runs. A line says each
+  judging wake hands a resident judge the batch's count of runs, the next
+  when those are judged or her turn ends, and that you see counts only.
+  Counts only: never a category or a model, so judging stays blind. The
+  overview's Judging step reads "d of n judges done · j of N runs judged"
+  (done is ready) once it is reached.
 - **Deliberation** (`deliberation/<tab>`). The shell's tab bar gives way
   to the deliberation's own, the same component (`BottomTabs`):
   - **Thread**: who is in the room, the round, her call to close it with

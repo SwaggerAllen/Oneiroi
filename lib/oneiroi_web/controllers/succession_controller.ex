@@ -398,6 +398,29 @@ defmodule OneiroiWeb.SuccessionController do
     end
   end
 
+  operation(:judging_progress,
+    summary:
+      "Judging's progress, judge by judge (janus#59): each judge's share, how many judged, their ready, and for a resident judge when last woken and whether a judging wake waits or runs; counts only, never a category or a model",
+    parameters: [id: [in: :path, type: :string]],
+    responses: [ok: {"the panel's judging", "application/json", %Schema{type: :object}}]
+  )
+
+  def judging_progress(conn, %{"id" => id}),
+    do: json(conn, %{progress: Janus.judging_progress(id, party(conn))})
+
+  operation(:judge_turn,
+    summary:
+      "Give a resident judge a judging turn (janus#59): she is woken in her sealed judging thread with her next runs",
+    parameters: [id: [in: :path, type: :string]],
+    request_body:
+      {"whose turn", "application/json",
+       %Schema{type: :object, required: [:party], properties: %{party: %Schema{type: :string}}}},
+    responses: [no_content: "woken"]
+  )
+
+  def judge_turn(conn, %{"id" => id} = params),
+    do: respond(conn, Janus.give_judge_turn(id, to_string(params["party"]), actor(conn)))
+
   operation(:judge,
     summary: "Your judgment of one run: OBSERVED, or DEVELOPMENT or FIDELITY ANOMALY argued",
     parameters: [id: [in: :path, type: :string], run: [in: :path, type: :integer]],

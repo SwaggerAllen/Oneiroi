@@ -155,3 +155,6 @@ Every step of her preparation hands her the next by a wake, and the last one han
 
 ## #58
 A count written only at the end reads as nothing happening for the whole of the wait, and a screening's wait is a quarter hour of real calls. A failed run was already excluded where it counted, in the reveal, but every surface still offered it as work, so a judge stuck on it could not tell that nothing waited on it; the rule only holds if the screens and her tools say it too.
+
+## #59
+One wake with every run asked a judge to read twenty-seven answers, find her evidence and argue each in a single turn; she stopped after three, and nothing woke her again. A few at a time leaves room for the evidence a resident can go and find, a turn that ends short is handed back rather than lost, and a stall that outlasts the nudges is seen and answered by hand. Her judging is her own thinking about other models standing in for her housemate, so its words are sealed as her packet is; what everyone may know is how far each judge has got, since the judgments themselves stay hidden.

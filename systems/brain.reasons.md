@@ -1019,3 +1019,6 @@ The merge is a fact on GitHub, not a claim anyone makes on Oneiroi; reading it i
 
 ## #128
 A gate the witness holds shut with nothing on his bell is a gate he never hears of; and a door she cannot reach from her turns is a rule wearing a door's name.
+
+## #129
+She and her panel read the same progress her witness does, since the judgments it counts stay hidden; and a failed run listed as waiting on her read as work she could never finish.

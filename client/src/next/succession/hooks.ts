@@ -52,6 +52,20 @@ export function useJudging() {
   return useQuery({ queryKey: successionKey(id, 'judging'), queryFn: () => api.judging(id).then((r) => r.judging), refetchInterval: PUSHED_FALLBACK_MS });
 }
 
+/**
+ * The panel's judging progress, counts only (janus#59): read by the
+ * witness, her and her panel alike, refetched by the live notices.
+ */
+export function useJudgingProgress(enabled = true) {
+  const { id } = useSubject();
+  return useQuery({
+    queryKey: successionKey(id, 'judging-progress'),
+    queryFn: () => api.successionJudgingProgress(id).then((r) => r.progress),
+    refetchInterval: PUSHED_FALLBACK_MS,
+    enabled: enabled && !!id,
+  });
+}
+
 export function useRoom(enabled = true) {
   const { id } = useSubject();
   return useQuery({ queryKey: successionKey(id, 'room'), queryFn: () => api.room(id).then((r) => r.room), refetchInterval: PUSHED_FALLBACK_MS, enabled });

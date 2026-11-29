@@ -203,6 +203,14 @@ defmodule OneiroiWeb.Router do
       post("/residents/:id/succession/panel/join", SuccessionController, :panel_join)
       post("/residents/:id/succession/panel/leave", SuccessionController, :panel_leave)
       get("/residents/:id/succession/judging", SuccessionController, :judging)
+
+      get(
+        "/residents/:id/succession/judging/progress",
+        SuccessionController,
+        :judging_progress
+      )
+
+      post("/residents/:id/succession/judging/turn", SuccessionController, :judge_turn)
       post("/residents/:id/succession/runs/:run/judgment", SuccessionController, :judge)
       post("/residents/:id/succession/results/ready", SuccessionController, :results_ready)
       get("/residents/:id/succession/workspace", SuccessionController, :workspace)

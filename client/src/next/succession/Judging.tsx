@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { api } from '../../api/client';
-import type { Category, Judging, JudgingRun, ModelCounts, Preparation, Succession, Uncertainty } from '../../api/types';
+import type { Category, JudgeProgress, Judging, JudgingRun, ModelCounts, Preparation, Succession, Uncertainty } from '../../api/types';
 import { Said, TextArea } from '../settings/common';
 import * as settingsCss from '../settings/settings.css';
 import { useAct } from '../settings/useAct';
 import { useSubject } from '../state/resident';
 import { Chip, PageHead, Row, Wall } from './common';
-import { judgmentReady, nextUnjudged, when } from './logic';
+import { isMine, judgmentReady, nextUnjudged, when } from './logic';
 import * as css from './succession.css';
-import { successionKey, useGo, useJudging, usePartyName } from './hooks';
+import { successionKey, useGo, useJudging, useJudgingProgress, usePartyName } from './hooks';
 
 interface PageProps {
   s: Succession;
@@ -60,6 +60,7 @@ export function JudgeRun({ s, back, run: asked }: PageProps & { run: number | nu
       {j && j.judge && (
         <Row left={`${judged} of ${j.total - failed} judged by you`} right={j.ready_at ? <Chip kind="ok">{`ready · locked ${when(j.ready_at)}`}</Chip> : undefined} />
       )}
+      <JudgingProgress />
       {j && j.judge && failed > 0 && (
         <p className={settingsCss.note}>
           {failed} {failed === 1 ? 'run' : 'runs'} failed and {failed === 1 ? 'is' : 'are'} left out of judging: no answer, nothing to judge, and nothing waits on {failed === 1 ? 'it' : 'them'}.
@@ -299,7 +300,73 @@ export function Ready({ s, p, back }: PageProps) {
       </div>
       {mine && <p className={settingsCss.note}>You marked ready {when(mine)}; your judgments are locked.</p>}
       <Said said={act.said} />
+      <JudgingProgress />
     </>
   );
 }
 
+
+/**
+ * The panel's judging (janus#59): each judge's count of their share, their
+ * ready, and for a resident judge her last judging wake and a turn to give.
+ * Counts only, for the witness, her and her panel alike: never a category
+ * or a model, so judging stays blind.
+ */
+export function JudgingProgress() {
+  const progress = useJudgingProgress();
+  const pr = progress.data;
+  if (!pr) return null;
+  return (
+    <section className={settingsCss.card} aria-label="The panel's judging">
+      <h2 className={settingsCss.heading}>The panel's judging</h2>
+      {pr.judges.map((j) => (
+        <JudgeLine key={j.party} j={j} />
+      ))}
+      <p className={settingsCss.note}>
+        Each judging wake hands a resident judge {pr.batch} {pr.batch === 1 ? 'run' : 'runs'}; the next come when those are judged or her turn ends. You see counts only, never
+        what anyone judged.
+      </p>
+    </section>
+  );
+}
+
+function JudgeLine({ j }: { j: JudgeProgress }) {
+  const { id } = useSubject();
+  const who = usePartyName();
+  const act = useAct();
+  const named = who.name(j.party);
+  // The house's members may not name every judge; the progress does.
+  const name = isMine(j.party, who.me) ? 'You' : named === 'a resident' || named === 'a witness' ? j.name : named;
+  const turn = j.resident && j.judged < j.share && !j.ready_at && j.wake === null;
+  return (
+    <div className={settingsCss.column} role="group" aria-label={name}>
+      <Row
+        left={
+          <>
+            <strong>{name}</strong> · {j.judged} of {j.share} judged
+          </>
+        }
+        right={
+          <span className={css.chips}>
+            {j.wake && <Chip kind="now">{j.wake === 'queued' ? 'waking · queued' : 'judging now'}</Chip>}
+            <Chip kind={j.ready_at ? 'ok' : 'wait'}>{j.ready_at ? `ready · ${when(j.ready_at)}` : 'not ready'}</Chip>
+          </span>
+        }
+      />
+      {j.resident && <p className={settingsCss.note}>{j.last_woken_at ? `Last woken to judge ${when(j.last_woken_at)}` : 'Not yet woken to judge'}</p>}
+      {turn && (
+        <div className={settingsCss.row}>
+          <button
+            type="button"
+            className={settingsCss.secondary}
+            disabled={act.busy}
+            onClick={() => void act.run(() => api.successionJudgeTurn(id, j.party).then(() => 'Woken with her next runs, in her sealed judging thread.'), successionKey(id))}
+          >
+            Give a turn
+          </button>
+        </div>
+      )}
+      <Said said={act.said} />
+    </div>
+  );
+}

@@ -233,6 +233,18 @@ defmodule Oneiroi.Janus do
        default: "brain",
        usage:
          "which brain port answers a succession's screening runs and wakes its residents (janus#13): brain, the only one; named as an atom because the brain depends on this system for her tools"},
+      {:judge_batch, "JANUS_JUDGE_BATCH",
+       cast: :integer,
+       default: "3",
+       tag: :bound,
+       usage:
+         "how many runs one judging wake hands a resident judge (janus#59): she may look for evidence in her own records for each, so a few a turn; 1 feeds them one by one"},
+      {:judge_nudges, "JANUS_JUDGE_NUDGES",
+       cast: :integer,
+       default: "2",
+       tag: :bound,
+       usage:
+         "how many times a resident judge is woken again with the same runs when a judging turn ends with some of them unjudged (janus#59), before it waits on a turn given by hand"},
       {:forks, "JANUS_FORKS",
        cast: &__MODULE__.cast_on_off/1,
        default: "off",
@@ -448,6 +460,9 @@ defmodule Oneiroi.Janus do
       {:janus_no_such_run, "no answered run has that number", remedy: "read the runs"},
       {:janus_not_a_judge, "only the panel's judges judge",
        remedy: "join before screening starts"},
+      {:janus_judge_turn_empty,
+       "a judging turn goes to a resident judge on her panel who has runs left and is not ready",
+       remedy: "give it to a resident judge with runs left"},
       {:janus_judgments_locked, "your results are marked ready; your judgments are locked",
        remedy: "nothing changes them now"},
       {:janus_judgment_invalid,
@@ -747,6 +762,18 @@ defmodule Oneiroi.Janus do
   @spec judge_run(String.t(), integer(), map(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
   defexport(judge_run(resident_id, run, attrs, actor),
     do: Successions.judge_run(resident_id, run, attrs, actor)
+  )
+
+  @doc "Judging's progress, judge by judge, counts only (janus#59); nil for anyone not her witness, her or her panel."
+  @spec judging_progress(String.t(), String.t() | nil) :: map() | nil
+  defexport(judging_progress(resident_id, reader),
+    do: Successions.judging_progress(resident_id, reader)
+  )
+
+  @doc "A judging turn given by hand to a resident judge, by her witness or her (janus#59)."
+  @spec give_judge_turn(String.t(), String.t(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
+  defexport(give_judge_turn(resident_id, party, actor),
+    do: Successions.give_judge_turn(resident_id, party, actor)
   )
 
   @doc "A judge marks their results ready (janus#15)."
