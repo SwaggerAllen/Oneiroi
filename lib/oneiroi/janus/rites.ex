@@ -1185,6 +1185,46 @@ defmodule Oneiroi.Janus.Rites do
       after_these
   end
 
+  @doc """
+  A judge's turn to review her results and mark ready (janus#60; the
+  witness, 2026-11-29: "once the results come in each resident judge
+  needs a turn to review the results and mark themselves ready"): woken
+  in her sealed judging thread once every judgment is in and who
+  answered is revealed. Dropped once she is ready (janus#56).
+  """
+  @spec results_turn(String.t(), String.t(), String.t() | nil) :: :ok | {:error, term()}
+  def results_turn(resident_id, judge, session \\ nil) do
+    owner(resident_id)
+
+    with {:ok, key} <- judging_session(judge, session) do
+      args = %{
+        "resident_id" => judge,
+        "session" => key,
+        "note" => marked(results_note(resident_id, judge)),
+        "for" => "results:resident:#{judge}",
+        "of" => resident_id
+      }
+
+      case Jobs.enqueue(@wake, args) do
+        {:ok, _} -> :ok
+        {:error, _} = failed -> failed
+      end
+    end
+  end
+
+  defp results_note(resident_id, judge) do
+    name = name_of(resident_id)
+    hers? = judge == resident_id
+    to = if hers?, do: "", else: ~s| (resident: "#{name}")|
+
+    what =
+      if hers?,
+        do: "your own judgments, run by run (on your own succession you never see counts)",
+        else: "your own counts per model and every run, its model named now"
+
+    "Results, on #{if hers?, do: "your succession", else: "#{name}'s succession"}: every judgment is in, and who answered is revealed. succession_results read#{to} shows #{what}. This thread is sealed: your words here are yours. Review what you need; while you are not ready, succession_judge judge#{to} changes any judgment. When your results are yours, succession_results ready#{to} marks you ready and locks your judgments; deliberation opens to the judges other than #{if hers?, do: "you", else: "her"} once every judge is ready."
+  end
+
   # Her judging thread: the one her last judging wake opened, or a new one.
   defp judging_session(_judge, key) when is_binary(key), do: {:ok, key}
 

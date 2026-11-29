@@ -672,6 +672,16 @@ defmodule Oneiroi.Janus.Successions do
   for still open. A wake that names nothing always stands.
   """
   @spec still?(String.t(), String.t()) :: boolean()
+  def still?(resident_id, "results:" <> party) do
+    case status(resident_id) do
+      %{state: "judging", revealed_at: %DateTime{}} = row ->
+        match?(%{state: "judge", results_ready_at: nil}, seat_of(resident_id, row, party))
+
+      _gone ->
+        false
+    end
+  end
+
   def still?(resident_id, "judge:" <> party) do
     case status(resident_id) do
       %{state: "judging"} = row ->
@@ -1002,8 +1012,7 @@ defmodule Oneiroi.Janus.Successions do
              c0: row.c0_bundle
            ),
          {:ok, events} <- dispatch(record(resident_id, kind, n, answered(result))) do
-      if Enum.any?(events, &match?(%Events.ScreeningFinished{}, &1)),
-        do: wake_judges(resident_id, episode)
+      _ = finished(resident_id, episode, events)
 
       :ok
     else
@@ -1037,8 +1046,8 @@ defmodule Oneiroi.Janus.Successions do
   @doc "A judge's judgment of one run (janus#14), changeable until their results are ready."
   @spec judge_run(String.t(), integer(), map(), Actor.t()) :: :ok | {:error, term()}
   def judge_run(resident_id, run, attrs, actor) do
-    with :ok <-
-           done(%Commands.JudgeRun{
+    with {:ok, events} <-
+           dispatch(%Commands.JudgeRun{
              actor: actor,
              at: Clock.now(),
              id: resident_id,
@@ -1050,7 +1059,39 @@ defmodule Oneiroi.Janus.Successions do
              favorite: attrs[:favorite] == true
            }) do
       _ = next_batch(resident_id, actor, run)
+      _ = if revealed?(events), do: results_turns(resident_id)
       :ok
+    end
+  end
+
+  defp revealed?(events), do: Enum.any?(events, &match?(%Events.Revealed{}, &1))
+
+  # Screening's end wakes the judges to judge, or, revealed with it (the
+  # last run failed and every judgment was in), to their results.
+  defp finished(resident_id, episode, events) do
+    cond do
+      not Enum.any?(events, &match?(%Events.ScreeningFinished{}, &1)) -> :ok
+      revealed?(events) -> results_turns(resident_id)
+      true -> wake_judges(resident_id, episode)
+    end
+  end
+
+  # Every judgment in and who answered revealed: each resident judge is
+  # woken to review her results and mark ready (janus#60).
+  defp results_turns(resident_id) do
+    with %{state: "judging"} = row <- status(resident_id) do
+      for %{party: "resident:" <> judge, state: "judge", results_ready_at: nil} <-
+            Scope.resident(resident_id, fn -> Store.panel(row.episode) end),
+          do: Rites.results_turn(resident_id, judge, last_session(resident_id, judge))
+    end
+
+    :ok
+  end
+
+  defp last_session(resident_id, judge) do
+    case judge_jobs(resident_id, judge) do
+      [%{args: %{"session" => key}} | _] when is_binary(key) -> key
+      _none -> nil
     end
   end
 
@@ -1205,14 +1246,14 @@ defmodule Oneiroi.Janus.Successions do
            seat_of(resident_id, row, "resident:" <> judge),
          [_ | _] = open <- unjudged(resident_id, row, "resident:" <> judge) do
       {runs, rest} = Enum.split(open, max(Config.fetch!(:janus, :judge_batch), 1))
-      session = with [%{args: %{"session" => key}} | _] <- judge_jobs(resident_id, judge), do: key
+      session = last_session(resident_id, judge)
 
       Rites.judge_turn(
         resident_id,
         judge,
         Map.get(opts, :runs, runs),
         length(rest),
-        %{nudge: Map.get(opts, :nudge, 0), session: if(is_binary(session), do: session)}
+        %{nudge: Map.get(opts, :nudge, 0), session: session}
       )
     else
       _nothing_to_hand -> :ok
@@ -1230,9 +1271,19 @@ defmodule Oneiroi.Janus.Successions do
     with :ok <- may_give(resident_id, actor),
          %{state: "judging"} = row <- status(resident_id) || {:error, no_succession()},
          "resident:" <> judge <- party,
-         %{state: "judge", results_ready_at: nil} <- seat_of(resident_id, row, party),
-         [_ | _] <- unjudged(resident_id, row, party) do
-      judge_turn(resident_id, judge)
+         %{state: "judge", results_ready_at: nil} <- seat_of(resident_id, row, party) do
+      # Runs left: her next ones. None left and revealed: her results
+      # turn (janus#60). None left before the reveal: nothing to hand.
+      case {unjudged(resident_id, row, party), row.revealed_at} do
+        {[_ | _], _} ->
+          judge_turn(resident_id, judge)
+
+        {[], %DateTime{}} ->
+          Rites.results_turn(resident_id, judge, last_session(resident_id, judge))
+
+        {[], nil} ->
+          {:error, Error.new(:janus_judge_turn_empty, :janus_judge_turn_waiting)}
+      end
     else
       {:error, _} = refused -> refused
       %{state: _} -> {:error, Error.new(:janus_stage, :janus_judge_turn_stage)}
