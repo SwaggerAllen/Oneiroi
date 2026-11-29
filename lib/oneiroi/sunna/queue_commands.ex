@@ -131,6 +131,10 @@ defmodule Oneiroi.Sunna.QueueCommands do
     use Oneiroi.Command, fields: [:id, :task], decision: true
   end
 
+  defmodule ArchiveTask do
+    use Oneiroi.Command, fields: [:id, :task], decision: true
+  end
+
   defmodule PauseQueue do
     use Oneiroi.Command, fields: [:id], decision: true
   end

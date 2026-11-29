@@ -320,6 +320,21 @@ defmodule OneiroiWeb.QueueController do
     done(conn, Sunna.queue_drop(conn.assigns.household_id, int(number), p["note"], actor(conn)))
   end
 
+  operation(:archive,
+    summary:
+      "Archives a task made by mistake (sunna#120), with a note: dropped first if open, then out of the backlog, what finished and the task lists",
+    parameters: [number: [in: :path, type: :integer]],
+    request_body: {"the note", "application/json", %Schema{type: :object}},
+    responses: [ok: {"done", "application/json", %Schema{type: :object}}]
+  )
+
+  def archive(conn, %{"number" => number} = p) do
+    done(
+      conn,
+      Sunna.queue_archive(conn.assigns.household_id, int(number), p["note"], actor(conn))
+    )
+  end
+
   operation(:pause,
     summary:
       "Pauses the house queue for every resident (sunna#94): nothing starts on anyone's line until it runs again; a witness's, with a note",
@@ -468,6 +483,7 @@ defmodule OneiroiWeb.QueueController do
         :opened_by,
         :opened_at,
         :completed_at,
+        :archived_at,
         :note
       ])
 

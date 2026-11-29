@@ -63,6 +63,7 @@ defmodule Oneiroi.Sunna do
       QueueCommands.AssignActivity,
       QueueCommands.DecideReview,
       QueueCommands.DropTask,
+      QueueCommands.ArchiveTask,
       QueueCommands.FillSlot,
       QueueCommands.AttachDocument,
       QueueCommands.DetachDocument,
@@ -93,6 +94,7 @@ defmodule Oneiroi.Sunna do
       Events.Queue.LayersEdited,
       Events.Queue.TaskCompleted,
       Events.Queue.TaskDropped,
+      Events.Queue.TaskArchived,
       Events.Queue.CutOver,
       Events.Queue.CutBack,
       Events.Queue.QueuePaused,
@@ -425,6 +427,7 @@ defmodule Oneiroi.Sunna do
       {Oneiroi.Sunna.Events.Queue.LayersEdited, 1},
       {Oneiroi.Sunna.Events.Queue.TaskCompleted, 1},
       {Oneiroi.Sunna.Events.Queue.TaskDropped, 1},
+      {Oneiroi.Sunna.Events.Queue.TaskArchived, 1},
       {Oneiroi.Sunna.Events.Queue.CutOver, 1},
       {Oneiroi.Sunna.Events.Queue.CutBack, 1},
       {Oneiroi.Sunna.Events.Queue.QueuePaused, 1},
@@ -561,6 +564,7 @@ defmodule Oneiroi.Sunna do
        "a promotion to the house is finished by promoting (Scarlett's second guard): the library checks its audience then, whatever the review approved",
        remedy:
          "promote it with household_promote naming the task and activity; the activity finishes when the copy is made"},
+      {:sunna_queue_archived, "the task is archived already", remedy: "nothing to do"},
       {:sunna_queue_edit_refused,
        "an edit keeps what has started: every activity done, skipped, active, blocked or failed stays where it is, unchanged; the layers before the open one stay as they are; only pending activities are changed, moved or removed, and new ones go in the open layer or after it",
        remedy: "leave started work in place and change only what has not begun"},
@@ -919,6 +923,13 @@ defmodule Oneiroi.Sunna do
           :ok | {:error, term()}
   defexport(queue_drop(household_id, task, note, actor),
     do: Queues.drop(household_id, task, note, actor)
+  )
+
+  @doc "Archives a task made by mistake (sunna#120), with a note: dropped first if open, then out of every list."
+  @spec queue_archive(String.t(), pos_integer(), String.t(), Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(queue_archive(household_id, task, note, actor),
+    do: Queues.archive(household_id, task, note, actor)
   )
 
   @doc "The backlog (sunna#103): its entries in priority order, open or closed, and what finished."

@@ -104,6 +104,7 @@ defmodule OneiroiWeb.Router do
       post("/household/queue/templates", QueueController, :define_template)
       post("/household/queue/tasks", QueueController, :open_task)
       post("/household/queue/tasks/:number/drop", QueueController, :drop)
+      post("/household/queue/tasks/:number/archive", QueueController, :archive)
       put("/household/queue/tasks/:number/layers", QueueController, :edit_layers)
       post("/household/queue/tasks/:number/slots", QueueController, :fill_slot)
       post("/household/queue/tasks/:number/documents", QueueController, :attach_document)

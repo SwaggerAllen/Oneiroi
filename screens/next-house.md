@@ -224,7 +224,11 @@ browser's back steps through: `task/<n>`, `task/<n>/act/<id>`,
   history (open while one of its activities runs, and ending then with a
   line per running activity: how long the run has gone, when its turn
   began, what it is doing and for how long, its rounds and tool calls;
-  receipts, never words, brain#119), and Drop (asks twice). A document's
+  receipts, never words, brain#119), Drop (asks twice, an open task)
+  and Archive (asks twice, any task not archived; sunna#120: a task
+  made by mistake, dropped first if open, then off the backlog, what
+  finished and the task lists, its page still reached by its number and
+  marked "archived"), both the owner's or a witness's, with a note. A document's
   key resolves as its citation does, so `x` and `x.md` are one row
   (sunna#108); a change or an add that is refused says so under its own
   inputs, not at the section's foot.

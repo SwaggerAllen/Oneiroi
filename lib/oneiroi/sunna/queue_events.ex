@@ -138,6 +138,12 @@ defmodule Oneiroi.Sunna.Events.Queue do
     use Oneiroi.Event, version: 1, decision: true, fields: [:id, :task]
   end
 
+  # A task made by mistake, put out of sight (sunna#120): off the
+  # backlog, what finished and the task lists; read still by its number.
+  defmodule TaskArchived do
+    use Oneiroi.Event, version: 1, decision: true, fields: [:id, :task]
+  end
+
   defmodule CutOver do
     use Oneiroi.Event, version: 1, decision: true, fields: [:id, :commit]
   end

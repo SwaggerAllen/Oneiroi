@@ -175,6 +175,23 @@ defmodule Oneiroi.Sunna.Queue do
     end
   end
 
+  # A task made by mistake (sunna#120): an open one dropped first, so
+  # what waits on it is released, then archived; any task not archived
+  # already, the owner's or a witness's.
+  def execute(%__MODULE__{} = s, %C.ArchiveTask{} = c) do
+    with {:ok, task} <- archivable(s, c.task),
+         :ok <- owner_or_witness(task, c.actor) do
+      archived = %E.TaskArchived{actor: c.actor, at: c.at, id: c.id, task: c.task, note: c.note}
+
+      if task.status == "open" do
+        dropped = %E.TaskDropped{actor: c.actor, at: c.at, id: c.id, task: c.task, note: c.note}
+        [dropped | releases(follow(s, [dropped]), c.task, "dropped", c)] ++ [archived]
+      else
+        [archived]
+      end
+    end
+  end
+
   # ---- activities ----
 
   def execute(%__MODULE__{} = s, %C.TakeActivity{} = c) do
@@ -605,6 +622,9 @@ defmodule Oneiroi.Sunna.Queue do
 
   def apply(%__MODULE__{} = s, %E.TaskDropped{} = e),
     do: %{s | tasks: Map.update!(s.tasks, e.task, &%{&1 | status: "dropped"})}
+
+  def apply(%__MODULE__{} = s, %E.TaskArchived{} = e),
+    do: %{s | tasks: Map.update!(s.tasks, e.task, &Map.put(&1, :archived, true))}
 
   # The cutover's history (sunna#80), kept for replay since the old work
   # queue retired (sunna#102); nothing records it any more.
@@ -1249,6 +1269,14 @@ defmodule Oneiroi.Sunna.Queue do
   end
 
   defp put_act(s, id, kv), do: %{s | acts: Map.update!(s.acts, id, &Enum.into(kv, &1))}
+
+  defp archivable(s, n) do
+    case s.tasks[n] do
+      nil -> {:error, Error.new(:sunna_queue_no_such_task, :sunna_queue_archive_absent)}
+      %{archived: true} -> {:error, Error.new(:sunna_queue_archived, :sunna_queue_archive_twice)}
+      task -> {:ok, task}
+    end
+  end
 
   defp open_task(s, n) do
     case s.tasks[n] do

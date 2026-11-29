@@ -1025,3 +1025,6 @@ She and her panel read the same progress her witness does, since the judgments i
 
 ## #130
 One wrong key looked to the resident like the platform ignoring her, because the tool read the call as if the key were absent and answered for that. Checking keys once at the door makes every succession tool answer the same, and says exactly what to fix without guessing what she meant.
+
+## #131
+The resident who opens a task by mistake is usually the first to know it; making her ask her witness to tidy it away is a round trip for a decision that is hers, and the drop she already holds would leave the mistake in what finished.

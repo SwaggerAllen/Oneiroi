@@ -17,7 +17,7 @@ defmodule Oneiroi.Brain.QueueTools do
   @doc "The tool names, all of the house."
   def names,
     do:
-      ~w(queue_list queue_task queue_templates queue_template_define queue_project_open queue_task_open queue_task_edit queue_move queue_decide queue_fill_slot queue_task_document queue_drop)
+      ~w(queue_list queue_task queue_templates queue_template_define queue_project_open queue_task_open queue_task_edit queue_move queue_decide queue_fill_slot queue_task_document queue_drop queue_archive)
 
   @doc "The tools that carry her words to the house."
   def delivering, do: names() -- ~w(queue_list queue_task queue_templates)
@@ -150,6 +150,12 @@ defmodule Oneiroi.Brain.QueueTools do
       tool(
         "queue_drop",
         "Drop a task you own, with a note: it counts as complete, so whatever waits on it is released.",
+        %{task: %{type: "integer"}, note: %{type: "string"}},
+        [:task, :note]
+      ),
+      tool(
+        "queue_archive",
+        "Archive a task you own that was made by mistake, with a note: an open one is dropped first (what waits on it is released), then it leaves the backlog, what finished and the task lists. Its page is still read by its number with queue_task.",
         %{task: %{type: "integer"}, note: %{type: "string"}},
         [:task, :note]
       )
@@ -320,6 +326,12 @@ defmodule Oneiroi.Brain.QueueTools do
            Sunna.queue_edit_layers(h, task, args["layers"], to_string(args["note"] || ""), actor) do
       "Task ##{task}'s layers edited.\n\n" <> page_text(h, task)
     end
+  end
+
+  defp run("queue_archive", args, h, actor, _me) do
+    with :ok <-
+           Sunna.queue_archive(h, integer(args["task"]), to_string(args["note"] || ""), actor),
+         do: "Task ##{args["task"]} archived: out of the backlog and every list."
   end
 
   defp run("queue_drop", args, h, actor, _me) do

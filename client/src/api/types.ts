@@ -901,6 +901,8 @@ export interface QueueTask {
   opened_by: string;
   opened_at: string;
   completed_at: string | null;
+  /** Archived as made by mistake (sunna#120): out of every list, read still by its number. */
+  archived_at?: string | null;
   note: string | null;
 }
 
