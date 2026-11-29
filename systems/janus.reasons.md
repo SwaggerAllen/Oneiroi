@@ -174,3 +174,6 @@ The room's first rounds had every judge acting at once, each held to one act a r
 
 ## #64
 Full endorsement is the moment the room's end is in reach, and the end is every judge resting: a judge who has endorsed has said yes to the draft, not that she is done, and nothing told her the rest of the room had joined her. The wake hands her the one act still between the room and its close, and leaves the act hers.
+
+## #65
+An ended succession stood in front of every screen, tool and wake until the next one was proposed; for a dry run that is a rehearsal's leftovers posing as her current state, and the next proposal was the only way to put them away. Clearing is a view decision, so it deletes nothing: what happened stays in the events and her repository, where the record belongs, and the screens are free to start again.

@@ -53,6 +53,8 @@ defmodule Oneiroi.Janus.Projectors.Succession do
   fold(%Events.Withdrawn{} = e, _metadata, fn multi -> ended(multi, e, "withdrawn") end)
   fold(%Events.Stopped{} = e, _metadata, fn multi -> ended(multi, e, "stopped") end)
 
+  fold(%Events.Cleared{} = e, _metadata, fn multi -> set(multi, e, cleared_at: e.at) end)
+
   fold(%Events.Forked{} = e, _metadata, fn multi ->
     set(multi, e,
       state: "forked",

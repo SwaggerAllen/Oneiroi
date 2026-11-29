@@ -596,7 +596,7 @@ defmodule Oneiroi.Janus.Rites do
   @doc "After a succession ends without a meeting: its fork copy's discard, as a job."
   @spec ended(String.t()) :: :ok | {:error, term()}
   def ended(id) do
-    case current(id) do
+    case latest(id) do
       %{met_at: nil, copy_id: copy, fork_discarded_at: nil, episode: e} when is_binary(copy) ->
         case Jobs.enqueue(@discard, %{"resident_id" => id, "episode" => e}) do
           {:ok, _} -> :ok
@@ -611,7 +611,7 @@ defmodule Oneiroi.Janus.Rites do
   @doc "The discard's unit (`DiscardWorker`): the fork copy gone, and recorded."
   @spec discard(String.t(), pos_integer()) :: :ok | {:error, term()}
   def discard(id, episode) do
-    case current(id) do
+    case latest(id) do
       %{episode: ^episode, met_at: nil, copy_id: copy, fork_discarded_at: nil}
       when is_binary(copy) ->
         discard_copy(id, copy)
@@ -1416,6 +1416,10 @@ defmodule Oneiroi.Janus.Rites do
   end
 
   defp current(id), do: Scope.resident(id, &Store.succession/0)
+
+  # Cleared or not (janus#65): a fork owed its discard is discarded
+  # whether her witness has cleared the screens or not.
+  defp latest(id), do: Scope.resident(id, &Store.latest/0)
 
   # The succession this call is about, for the dry run's mark on every
   # wake it sends, a housemate's included (the witness, 2026-11-25:

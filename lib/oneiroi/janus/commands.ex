@@ -21,6 +21,10 @@ defmodule Oneiroi.Janus.Commands do
     use Oneiroi.Command, decision: true, fields: [:id]
   end
 
+  defmodule ClearSuccession do
+    use Oneiroi.Command, decision: true, fields: [:id]
+  end
+
   defmodule RecordFork do
     use Oneiroi.Command, fields: [:id, :episode, :copy_id, :sequence, :commit, :events]
   end

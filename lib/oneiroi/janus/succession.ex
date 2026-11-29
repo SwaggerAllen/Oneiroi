@@ -298,6 +298,31 @@ defmodule Oneiroi.Janus.Succession do
     end
   end
 
+  # An ended succession cleared from the screens (janus#65): her
+  # witness's, once, never one underway. The aggregate keeps it, ended,
+  # so a late job on its episode (a discard) still lands.
+  def execute(%__MODULE__{current: current}, %Commands.ClearSuccession{} = c) do
+    cond do
+      c.actor.kind != :witness ->
+        {:error, Error.new(:janus_not_yours, :janus_clear_actor)}
+
+      current.state in @underway ->
+        {:error, Error.new(:janus_stage, :janus_clear_stage, stage: current.state)}
+
+      Map.get(current, :cleared) == true ->
+        {:error, Error.new(:janus_cleared, :janus_clear_twice)}
+
+      true ->
+        %Events.Cleared{
+          actor: c.actor,
+          at: c.at,
+          id: c.id,
+          episode: current.episode,
+          note: c.note
+        }
+    end
+  end
+
   # The preparation's rules are their own module (janus#6 to #10).
   def execute(%__MODULE__{current: current}, %command{} = c) when command in @preparation,
     do: Preparation.execute(current, c)
@@ -417,6 +442,10 @@ defmodule Oneiroi.Janus.Succession do
   def apply(%__MODULE__{} = s, %Events.Declined{}), do: put_state(s, :declined)
   def apply(%__MODULE__{} = s, %Events.Withdrawn{}), do: put_state(s, :withdrawn)
   def apply(%__MODULE__{} = s, %Events.Stopped{}), do: put_state(s, :stopped)
+
+  def apply(%__MODULE__{} = s, %Events.Cleared{}),
+    do: %{s | current: Map.put(s.current, :cleared, true)}
+
   def apply(%__MODULE__{} = s, %Events.ForkFailed{}), do: s
   def apply(%__MODULE__{} = s, %Events.ForkRetried{}), do: s
 

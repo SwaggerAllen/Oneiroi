@@ -100,6 +100,17 @@ defmodule Oneiroi.Janus.Successions do
         note: note
       })
 
+  @doc "Her witness clears an ended succession from the screens (janus#65)."
+  @spec clear(String.t(), String.t(), Actor.t()) :: :ok | {:error, term()}
+  def clear(resident_id, note, actor),
+    do:
+      done(%Commands.ClearSuccession{
+        actor: actor,
+        at: Clock.now(),
+        id: resident_id,
+        note: note
+      })
+
   @doc "She stops a succession underway."
   @spec stop(String.t(), String.t(), Actor.t()) :: :ok | {:error, term()}
   def stop(resident_id, note, actor) do

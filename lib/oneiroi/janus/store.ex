@@ -105,6 +105,8 @@ defmodule Oneiroi.Janus.Store do
       field(:cutover_failure, :string)
       field(:met_at, :utc_datetime_usec)
       field(:fork_discarded_at, :utc_datetime_usec)
+      # Cleared from the screens by her witness (janus#65).
+      field(:cleared_at, :utc_datetime_usec)
     end
 
     @type t :: %__MODULE__{}
@@ -446,9 +448,18 @@ defmodule Oneiroi.Janus.Store do
   def successions,
     do: Repo.all(from(x in Succession, order_by: [desc: x.episode]))
 
-  @doc "The resident's latest succession, or nil."
+  @doc "The resident's latest succession, or nil: nil too once her witness cleared it (janus#65)."
   @spec succession() :: Succession.t() | nil
-  def succession,
+  def succession do
+    case latest() do
+      %{cleared_at: nil} = row -> row
+      _cleared_or_none -> nil
+    end
+  end
+
+  @doc "Her latest succession's row, cleared or not (janus#65): for a job still owed on its episode, a fork's discard."
+  @spec latest() :: Succession.t() | nil
+  def latest,
     do: Repo.one(from(x in Succession, order_by: [desc: x.episode], limit: 1))
 
   @doc "An episode's pool, models still in it first, by when added."
