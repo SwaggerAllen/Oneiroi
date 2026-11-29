@@ -181,7 +181,13 @@ The witness's rulings the screens hold to:
   with your judgment, "Change ›" until you are ready. Before it: how many
   you have judged of the runs that answered (failed runs left out,
   janus#58), and the panel's judging below it, so the page says who the
-  reveal waits on.
+  reveal waits on. Once any run is judged, a row of pills narrows both
+  pages (the witness, 2026-11-29): All, OBSERVED, DEVELOPMENT, FIDELITY
+  ANOMALY, ★ Favorites, one pressed at a time. On Your results a filter
+  other than All lists the matching runs across every model, "n runs ·
+  <filter>", each card naming its model once revealed (never before);
+  on one model's page it narrows that model's runs. A run not judged is
+  in All alone.
 - **Ready to deliberate** (`ready`). Each judge's ready, and **Ready**,
   which locks your judgments.
 - **The panel's judging** (janus#59), a card on Judge a run (under "n of

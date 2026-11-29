@@ -197,3 +197,18 @@ export const entryAt = style({ font: `400 11px ${font.mono}`, color: vars.color.
 export const seat = style({ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, padding: '8px 0', borderTop: `1px solid ${vars.color.border}` });
 export const folded = style({ borderRadius: radius.m, background: vars.color.surfaceRaised, border: `1px solid ${vars.color.border}`, padding: '0 14px' });
 export const foldedSummary = style({ minHeight: 44, display: 'flex', alignItems: 'center', cursor: 'pointer', fontSize: 14 });
+
+// The results' filter (the witness, 2026-11-29): the house queue's
+// segmented pills, one pressed at a time.
+export const filters = style({ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' });
+export const filter = style({
+  minHeight: 34,
+  padding: '0 12px',
+  borderRadius: radius.pill,
+  border: `1px solid ${vars.color.borderStrong}`,
+  background: 'none',
+  color: vars.color.textMuted,
+  font: `500 13px ${font.ui}`,
+  cursor: 'pointer',
+  selectors: { '&[aria-pressed="true"]': { background: vars.color.witness.surface, borderColor: vars.color.witness.border, color: vars.color.witness.text } },
+});

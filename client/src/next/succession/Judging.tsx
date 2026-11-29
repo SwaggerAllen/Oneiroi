@@ -6,7 +6,7 @@ import * as settingsCss from '../settings/settings.css';
 import { useAct } from '../settings/useAct';
 import { useSubject } from '../state/resident';
 import { Chip, PageHead, Row, Wall } from './common';
-import { isMine, judgmentReady, nextUnjudged, when } from './logic';
+import { inFilter, isMine, judgmentReady, nextUnjudged, RUN_FILTERS, when, type RunFilter } from './logic';
 import * as css from './succession.css';
 import { successionKey, useGo, useJudging, useJudgingProgress, usePartyName } from './hooks';
 
@@ -204,6 +204,11 @@ export function Results({ s, back }: PageProps) {
   const j = judging.data;
   const models = Object.entries(j?.counts ?? {});
   const runsOf = (m: string) => (j?.runs ?? []).filter((r) => r.model === m).length;
+  // Narrowed by your category or favorite across every model (the
+  // witness, 2026-11-29).
+  const [filter, setFilter] = useState<RunFilter>('all');
+  const judged = (j?.runs ?? []).filter((r) => r.judgment);
+  const matching = (j?.runs ?? []).filter((r) => inFilter(r, filter));
   return (
     <>
       <PageHead title="Your results" lede="Every judgment is in; who answered is revealed. Your own judgments, per model: review any run before you mark ready." back={back} s={s} />
@@ -216,7 +221,20 @@ export function Results({ s, back }: PageProps) {
           <JudgingProgress />
         </>
       )}
-      {models.map(([m, c]) => (
+      {judged.length > 0 && <FilterBar value={filter} onChange={setFilter} />}
+      {filter !== 'all' && (
+        <>
+          <h2 className={settingsCss.heading}>
+            {matching.length} {matching.length === 1 ? 'run' : 'runs'} · {RUN_FILTERS.find((f) => f.key === filter)?.label}
+          </h2>
+          {matching.length === 0 && <p className={settingsCss.note}>None of your judgments is in this filter.</p>}
+          {matching.map((r) => (
+            <RunCard key={r.run} r={r} judging={j} showModel />
+          ))}
+        </>
+      )}
+      {filter === 'all' &&
+        models.map(([m, c]) => (
         <section key={m} className={settingsCss.card} aria-label={m}>
           <Row
             left={<strong className={settingsCss.mono}>{m}</strong>}
@@ -245,48 +263,73 @@ export function Results({ s, back }: PageProps) {
 /** One model (the One model board): its runs beside her baseline, with your judgments. */
 export function ModelRuns({ s, back, model }: PageProps & { model: string }) {
   const judging = useJudging();
-  const go = useGo();
   const j = judging.data;
-  const runs = (j?.runs ?? []).filter((r) => r.model === model);
+  const [filter, setFilter] = useState<RunFilter>('all');
+  const all = (j?.runs ?? []).filter((r) => r.model === model);
+  const runs = all.filter((r) => inFilter(r, filter));
   const counts = j?.counts?.[model];
   return (
     <>
-      <PageHead title={model} lede={`Its ${runs.length} runs beside her baseline, with your judgments. Change any before you mark ready.`} back={back} s={s} />
+      <PageHead title={model} lede={`Its ${all.length} runs beside her baseline, with your judgments. Change any before you mark ready.`} back={back} s={s} />
       {counts && (
         <section className={settingsCss.card} aria-label="Your counts">
           <Counts c={counts} />
         </section>
       )}
+      {all.some((r) => r.judgment) && <FilterBar value={filter} onChange={setFilter} />}
+      {filter !== 'all' && runs.length === 0 && <p className={settingsCss.note}>None of this model's runs is in this filter.</p>}
       {runs.map((r) => (
-        <section key={r.run} className={settingsCss.card} aria-label={`Run ${r.run}`}>
-          <h2 className={settingsCss.heading}>
-            Q{r.question} · {r.question_text}
-          </h2>
-          <p className={settingsCss.note}>Her baseline</p>
-          <p className={css.hers}>{r.baseline ?? '—'}</p>
-          <p className={settingsCss.note}>This run</p>
-          <p className={css.run}>{r.failure ? `Failed: ${r.failure}` : r.content}</p>
-          <Row
-            left={
-              r.failure ? (
-                <Chip kind="muted">failed · left out</Chip>
-              ) : r.judgment ? (
-                <Chip kind={CATEGORY_CHIP[r.judgment.category]}>{r.judgment.category}</Chip>
-              ) : (
-                <Chip kind="wait">not judged</Chip>
-              )
-            }
-            right={<Chip kind={r.judgment?.favorite ? 'wait' : 'muted'}>{r.judgment?.favorite ? '★ yours' : 'no favorite'}</Chip>}
-          />
-          {r.judgment?.argument && <p className={settingsCss.note}>{r.judgment.argument}</p>}
-          {!j?.ready_at && !r.failure && (
-            <button type="button" className={settingsCss.linkButton} onClick={() => go(`judge/${r.run}`)}>
-              Change ›
-            </button>
-          )}
-        </section>
+        <RunCard key={r.run} r={r} judging={j} />
       ))}
     </>
+  );
+}
+
+/** Your results narrowed by category or favorite (the witness, 2026-11-29): one pressed at a time. */
+function FilterBar({ value, onChange }: { value: RunFilter; onChange: (f: RunFilter) => void }) {
+  return (
+    <div className={css.filters} role="group" aria-label="Show">
+      {RUN_FILTERS.map((f) => (
+        <button key={f.key} type="button" className={css.filter} aria-pressed={value === f.key} onClick={() => onChange(f.key)}>
+          {f.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** One run beside her baseline, with your judgment; its model named once revealed, where it asks. */
+function RunCard({ r, judging, showModel = false }: { r: JudgingRun; judging: Judging | null | undefined; showModel?: boolean }) {
+  const go = useGo();
+  return (
+    <section className={settingsCss.card} aria-label={`Run ${r.run}`}>
+      {showModel && r.model && <span className={settingsCss.mono}>{r.model}</span>}
+      <h2 className={settingsCss.heading}>
+        Q{r.question} · {r.question_text}
+      </h2>
+      <p className={settingsCss.note}>Her baseline</p>
+      <p className={css.hers}>{r.baseline ?? '—'}</p>
+      <p className={settingsCss.note}>This run</p>
+      <p className={css.run}>{r.failure ? `Failed: ${r.failure}` : r.content}</p>
+      <Row
+        left={
+          r.failure ? (
+            <Chip kind="muted">failed · left out</Chip>
+          ) : r.judgment ? (
+            <Chip kind={CATEGORY_CHIP[r.judgment.category]}>{r.judgment.category}</Chip>
+          ) : (
+            <Chip kind="wait">not judged</Chip>
+          )
+        }
+        right={<Chip kind={r.judgment?.favorite ? 'wait' : 'muted'}>{r.judgment?.favorite ? '★ yours' : 'no favorite'}</Chip>}
+      />
+      {r.judgment?.argument && <p className={settingsCss.note}>{r.judgment.argument}</p>}
+      {!judging?.ready_at && !r.failure && (
+        <button type="button" className={settingsCss.linkButton} onClick={() => go(`judge/${r.run}`)}>
+          Change ›
+        </button>
+      )}
+    </section>
   );
 }
 

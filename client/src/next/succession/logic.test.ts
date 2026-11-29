@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { RoomJudgment, Succession } from '../../api/types';
 import { base } from './fixtures';
-import { archiveByModel, countsOf, isSuccessionNeed, judgmentReady, backOf, needHref, nextOf, nextUnjudged, panelRows, parentOf, partyName, placeOf, poolNote, quiet, quietWords, steps, underway } from './logic';
+import { inFilter, archiveByModel, countsOf, isSuccessionNeed, judgmentReady, backOf, needHref, nextOf, nextUnjudged, panelRows, parentOf, partyName, placeOf, poolNote, quiet, quietWords, steps, underway } from './logic';
 
 
 const kinds = (s: Succession) => steps(s).map((x) => x.kind[0]).join('');
@@ -259,5 +259,18 @@ describe('a shared memory in C0 (janus#43)', () => {
     expect(placeOf('house/rook:thread/abc@1234567890ab', 'lily')).toEqual({ to: { tab: 'records', path: 'doc/threads/abc' }, house: true });
     expect(placeOf('house/rook:doc/plans/week.md', 'lily')).toEqual({ to: { tab: 'records', path: 'doc/plans/week.md' }, house: true });
     expect(placeOf('house/rook:elsewhere', 'lily')).toEqual({ reason: 'Not a house citation the app can follow.' });
+  });
+});
+
+describe('the results filter (the witness, 2026-11-29)', () => {
+  const obs = { judgment: { category: 'OBSERVED' as const, favorite: false } };
+  const dev = { judgment: { category: 'DEVELOPMENT' as const, favorite: true } };
+  const none = { judgment: null };
+
+  it('narrows by category or favorite; a run not judged is in all alone', () => {
+    expect([obs, dev, none].filter((r) => inFilter(r, 'all'))).toHaveLength(3);
+    expect([obs, dev, none].filter((r) => inFilter(r, 'OBSERVED'))).toEqual([obs]);
+    expect([obs, dev, none].filter((r) => inFilter(r, 'favorite'))).toEqual([dev]);
+    expect([obs, dev, none].filter((r) => inFilter(r, 'FIDELITY ANOMALY'))).toEqual([]);
   });
 });
