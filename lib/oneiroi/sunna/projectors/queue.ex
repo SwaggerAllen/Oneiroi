@@ -416,6 +416,17 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
     |> history(e, nil, "dropped", nil, nil, e.note)
   end)
 
+  fold(%E.TaskArchived{} = e, _metadata, fn multi ->
+    multi
+    |> Multi.update_all(
+      :task,
+      # oneiroi:allow projector_scope: the household's id is unique across the store, and every row is within it
+      from(t in S.Task, where: t.household_id == ^e.id and t.number == ^e.task),
+      set: [archived_at: e.at, note: e.note]
+    )
+    |> history(e, nil, "archived", nil, nil, e.note)
+  end)
+
   fold(%E.CutOver{} = e, _metadata, fn multi ->
     state(multi, e.id, cut_over: true, cut_at: e.at, commit: e.commit, note: e.note)
   end)

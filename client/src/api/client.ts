@@ -821,6 +821,8 @@ export const api = {
   residentThreadPost: (residentId: string, post: { title?: string; content?: string; doc?: string }) => call<{ path: string }>('POST', `/v1/residents/${residentId}/threads`, post),
   residentThreadReply: (residentId: string, thread: string, content: string) => call<unknown>('POST', `/v1/residents/${residentId}/threads/replies`, { thread, content }),
   queueDrop: (task: number, note: string) => call<{ ok: true }>('POST', `/v1/household/queue/tasks/${task}/drop`, { note }),
+  /** Archives a task made by mistake (sunna#120): dropped first if open, then out of every list. */
+  queueArchive: (task: number, note: string) => call<{ ok: true }>('POST', `/v1/household/queue/tasks/${task}/archive`, { note }),
   queuePause: (note: string) => call<{ ok: true }>('POST', '/v1/household/queue/pause', { note }),
   queueResume: (note: string) => call<{ ok: true }>('POST', '/v1/household/queue/resume', { note }),
   householdPost: (post: { title?: string; content: string; kind?: string; path?: string; doc?: string; ballot?: { bundle: BallotItem[]; term_days: number; note: string } }) =>

@@ -49,6 +49,8 @@ defmodule Oneiroi.Sunna.QueueStore do
       field(:batch, :integer)
       field(:rank, :integer)
       field(:open, :boolean, default: false)
+      # Archived as made by mistake (sunna#120): out of every list.
+      field(:archived_at, :utc_datetime_usec)
     end
 
     @type t :: %__MODULE__{}

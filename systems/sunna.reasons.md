@@ -719,3 +719,6 @@ A merge decided on Oneiroi and then done again on GitHub is one decision recorde
 
 ## #119
 A rule that judges the whole task on every edit makes yesterday's arrangement a lock on today's fix; an edit should answer for what it changes. And a conversation kept going for weeks is the clearest sign of an attached runtime there is, so the record's missing field cannot be what decides it.
+
+## #120
+A drop says the work was considered and let go, and it stays in what finished as part of the house's history; a task opened by mistake was never work, and keeping it in sight keeps a false entry in every list the house reads. Archiving hides it without erasing it: the events, the page by number and the index document still say what happened, so the mistake stays accountable. Dropping first keeps the one rule for what waits on a task that will not run.

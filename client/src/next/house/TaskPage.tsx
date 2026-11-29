@@ -85,7 +85,9 @@ export function TaskPage({ number, names, overview }: { number: number; names: N
   const [note, setNote] = useState('');
   if (!page.data) return page.isError ? <p className={css.refused}>Task #{number} was not found.</p> : <p className={css.note}>Reading…</p>;
   const { task, layers, waiting, history }: QueueTaskPage = page.data;
-  const mayEdit = task.status === 'open' && (task.owner === overview.me || overview.me.startsWith('witness:'));
+  const mine = task.owner === overview.me || overview.me.startsWith('witness:');
+  const mayEdit = task.status === 'open' && mine;
+  const mayArchive = mine && !task.archived_at;
   return (
     <>
       <button type="button" className={css.back} onClick={() => nav('')}>
@@ -94,6 +96,7 @@ export function TaskPage({ number, names, overview }: { number: number; names: N
       <span className={w.meta}>
         #{task.number} · {task.project}
         {task.status !== 'open' ? ` · ${task.status}` : ''}
+        {task.archived_at ? ' · archived' : ''}
       </span>
       <h1 className={w.pageTitle}>{task.title}</h1>
       <p className={css.text}>{task.outcome}</p>
@@ -123,10 +126,17 @@ export function TaskPage({ number, names, overview }: { number: number; names: N
             <RunNow key={a.act_id} a={a} names={names} />
           ))}
       </details>
-      {mayEdit && (
+      {mayArchive && (
         <div className={css.row}>
-          <Field label="Why it is dropped" value={note} onChange={(e) => setNote(e.target.value)} />
-          <Confirm label="Drop the task" confirm="Drop it? What waits on it is released." disabled={act.busy || !note.trim()} onConfirm={() => void act.run(() => api.queueDrop(task.number, note).then(() => `Task #${task.number} dropped.`), QUEUE)} />
+          <Field label={mayEdit ? 'Why it is dropped or archived' : 'Why it is archived'} value={note} onChange={(e) => setNote(e.target.value)} />
+          {mayEdit && <Confirm label="Drop the task" confirm="Drop it? What waits on it is released." disabled={act.busy || !note.trim()} onConfirm={() => void act.run(() => api.queueDrop(task.number, note).then(() => `Task #${task.number} dropped.`), QUEUE)} />}
+          {/* Archive (sunna#120): for a task made by mistake; dropped first if open, then out of every list. */}
+          <Confirm
+            label="Archive"
+            confirm={task.status === 'open' ? 'Archive it as made by mistake? It is dropped, what waits on it is released, and it leaves every list.' : 'Archive it as made by mistake? It leaves every list.'}
+            disabled={act.busy || !note.trim()}
+            onConfirm={() => void act.run(() => api.queueArchive(task.number, note).then(() => `Task #${task.number} archived.`), QUEUE)}
+          />
         </div>
       )}
       <Said said={act.said} />

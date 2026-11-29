@@ -317,6 +317,42 @@ defmodule Oneiroi.Sunna.QueueTest do
            )
   end
 
+  # sunna#120 (the witness, 2026-11-29: "I need an archive button for
+  # work items that were made accidentally").
+  test "an archived task is dropped if open, releases what waits, and leaves every list", ctx do
+    {:ok, a} = doc_to_pr(ctx, slug: "oops")
+    {:ok, b} = doc_to_pr(ctx, slug: "waits")
+    {:ok, c} = doc_to_pr(ctx, slug: "done-with")
+    :ok = Queues.block(ctx.h, b, "#{b}.1", "needs the mistake", a, ctx.lily)
+    :ok = Queues.drop(ctx.h, c, "not needed", ctx.lily)
+
+    assert {:error, %{kind: :sunna_queue_not_yours}} =
+             Queues.archive(ctx.h, a, "mine?", ctx.scarlett)
+
+    :ok = Queues.archive(ctx.h, a, "made by mistake", ctx.lily)
+    assert act(ctx, b, "#{b}.1").view == "ready"
+
+    assert %{task: %{status: "dropped", archived_at: %DateTime{}}, history: history} =
+             Queues.task(ctx.h, a)
+
+    assert Enum.map(history, & &1.what) |> Enum.take(-2) == ["dropped", "archived"]
+
+    # A dropped one archives too; neither is listed anywhere.
+    :ok = Queues.archive(ctx.h, c, "a mistake as well", ctx.lily)
+    backlog = Queues.backlog(ctx.h)
+    listed = Enum.flat_map(backlog.entries, &(Map.get(&1, :tasks) || [&1.number]))
+    refute a in listed or c in listed
+    refute Enum.any?(backlog.finished, &(&1[:number] in [a, c] and &1.kind == "task"))
+    refute Enum.any?(Queues.tasks(ctx.h), &(&1.number in [a, c]))
+    assert b in listed
+
+    assert {:error, %{kind: :sunna_queue_archived}} =
+             Queues.archive(ctx.h, a, "again", ctx.lily)
+
+    assert {:error, %{kind: :sunna_queue_no_such_task}} =
+             Queues.edit_layers(ctx.h, a, [], "edit it", ctx.lily)
+  end
+
   # sunna#117 (the witness, 2026-11-27: "implementation tickets should
   # only be assignable to residents with a coding agent attached").
   test "an implement is held only by an attached Claude Code, and only members keep the queue",

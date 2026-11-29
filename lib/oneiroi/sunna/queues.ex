@@ -553,6 +553,22 @@ defmodule Oneiroi.Sunna.Queues do
     end)
   end
 
+  @doc """
+  Archives a task made by mistake (sunna#120), the owner's or a
+  witness's, with a note: an open one is dropped first, releasing what
+  waits on it; then it leaves the backlog, what finished and the task
+  lists, its page still read by its number.
+  """
+  def archive(household_id, task, note, %Actor{} = actor),
+    do:
+      dispatch(household_id, actor, %C.ArchiveTask{
+        actor: actor,
+        at: Clock.now(),
+        id: household_id,
+        task: task,
+        note: note
+      })
+
   @doc "Drops a task, with a note: it counts as complete, releasing what waits on it (§1)."
   def drop(household_id, task, note, %Actor{} = actor),
     do:
@@ -798,7 +814,7 @@ defmodule Oneiroi.Sunna.Queues do
     Scope.platform(fn ->
       query =
         from(t in S.Task,
-          where: t.household_id == ^household_id,
+          where: t.household_id == ^household_id and is_nil(t.archived_at),
           order_by: [desc: t.status == "open", desc: t.number]
         )
 
@@ -822,8 +838,9 @@ defmodule Oneiroi.Sunna.Queues do
   def backlog(household_id) do
     {tasks, batches} =
       Scope.platform(fn ->
-        {Repo.all(from(t in S.Task, where: t.household_id == ^household_id)),
-         Repo.all(from(b in S.Batch, where: b.household_id == ^household_id))}
+        {Repo.all(
+           from(t in S.Task, where: t.household_id == ^household_id and is_nil(t.archived_at))
+         ), Repo.all(from(b in S.Batch, where: b.household_id == ^household_id))}
       end)
 
     live = Enum.filter(tasks, &(&1.status == "open"))
