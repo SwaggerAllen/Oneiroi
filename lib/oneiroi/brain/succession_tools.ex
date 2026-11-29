@@ -1193,9 +1193,22 @@ defmodule Oneiroi.Brain.SuccessionTools do
     end
   end
 
-  defp run_arg(%{"run" => nil}), do: nil
+  defp run_arg(%{"run" => nil} = args), do: missing(args)
   defp run_arg(%{"run" => other}), do: {:bad, other}
-  defp run_arg(_args), do: nil
+  defp run_arg(args), do: missing(args)
+
+  # No run, and the keys it carried that the tool does not read: named
+  # back, never guessed at (the witness, 2026-11-28: Scarlett's model sent
+  # `run4: 4` turn after turn; a model's malformed call is evidence about
+  # the model, so it is refused, plainly, and never repaired).
+  @judge_keys ~w(action resident run category argument evidence uncertainty favorite)
+
+  defp missing(args) do
+    case Enum.reject(Map.keys(args), &(&1 in @judge_keys)) do
+      [] -> nil
+      unknown -> {:missing, Enum.map(Enum.sort(unknown), &{&1, args[&1]})}
+    end
+  end
 
   # What a judge may judge: an answered run of hers here, not a failed one.
   defp judgeable(view, n) do
@@ -1218,6 +1231,13 @@ defmodule Oneiroi.Brain.SuccessionTools do
       {:refused,
        "Not done: name the run with run, its number as succession_judge list shows it (#{numbers(view)})."}
 
+  defp pick(view, {:missing, unknown}) do
+    sent = Enum.map_join(unknown, ", ", fn {k, v} -> "#{k}: #{Jason.encode!(v)}" end)
+
+    {:refused,
+     "Not done: this call has no run. It carried #{sent}, which succession_judge does not read. The run's number goes in the argument named exactly run, as run: #{example(view)}. Runs here: #{numbers(view)}."}
+  end
+
   defp pick(view, {:bad, given}),
     do:
       {:refused,
@@ -1229,6 +1249,9 @@ defmodule Oneiroi.Brain.SuccessionTools do
       r -> {:ok, r}
     end
   end
+
+  defp example(%{runs: [r | _]}), do: r.run
+  defp example(_view), do: 1
 
   defp numbers(%{runs: []}), do: "none yet"
 
