@@ -394,6 +394,24 @@ defmodule Oneiroi.Janus.Rites do
     :ok
   end
 
+  # A judge resting her case wakes the others in the room (the witness,
+  # 2026-11-29): the room closes when every judge rests, and each should
+  # know who has. Not when that rest closed it: the close is its own news.
+  defp follow(id, %Events.RoomPosted{act: "rest", party: rester}) do
+    if match?(%{state: "deliberating"}, current(id)) do
+      who = rester |> name_of_party() |> upcase_first()
+
+      for "resident:" <> judge = party <- room_parties(id), party != rester do
+        wake(
+          judge,
+          "#{who} rested their case in the panel's room on #{name_of(id)}'s succession. The room closes when every judge still in it rests. Read it with succession_room read (resident: \"#{name_of(id)}\"), then answer, endorse a draft, or rest your own case."
+        )
+      end
+    end
+
+    :ok
+  end
+
   defp follow(id, %Events.RoundStarted{episode: e, reason: "draft"}),
     do: schedule(id, e, "silence", 0, @silence_seconds)
 
@@ -1356,6 +1374,8 @@ defmodule Oneiroi.Janus.Rites do
 
   defp name_of_party("resident:" <> id), do: name_of(id)
   defp name_of_party(_witness), do: "her witness"
+
+  defp upcase_first(<<first::utf8, rest::binary>>), do: String.upcase(<<first::utf8>>) <> rest
 
   defp name_of(resident_id) do
     case AgathosDaimon.fetch(resident_id) do

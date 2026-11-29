@@ -139,10 +139,28 @@ defmodule Oneiroi.Janus.RitesTest do
     {:ok, 1} = Janus.draft(id, "fake/model", "Her voice carries.", ctx.andrew)
     :ok = Janus.endorse(id, 1, true, ctx.andrew)
 
+    # A malformed key is named back, never read as another (the witness,
+    # 2026-11-29: Scarlett's model sent draft' for draft).
+    malformed =
+      tool(ctx.scarlett, "succession_room", %{
+        "action" => "endorse",
+        "resident" => "Lily",
+        "draft'" => 1
+      })
+
+    assert malformed =~ "this call carried draft': 1, which succession_room does not read"
+    assert malformed =~ "named exactly:"
+
     assert tool(ctx.scarlett, "succession_room", %{action: "endorse", resident: "Lily", draft: 1}) =~
              "endorsed"
 
+    # A judge resting wakes the others still in the room (the witness,
+    # 2026-11-29).
+    before = wake_notes(ctx.scarlett.id)
     :ok = Janus.room_act(id, "rest", nil, ctx.andrew)
+    assert [note] = wake_notes(ctx.scarlett.id) -- before
+    assert note =~ "Her witness rested their case"
+
     assert tool(ctx.scarlett, "succession_room", %{action: "rest", resident: "Lily"}) =~ "Done"
     id
   end

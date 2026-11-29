@@ -539,8 +539,11 @@ defmodule Oneiroi.Janus.ScreeningTest do
     # A run under another key is named back, never guessed at (the
     # witness, 2026-11-28: Scarlett's model sent `run4: 4` every turn).
     wrong = tool(ctx.lily, "succession_judge", %{:action => "read", "run4" => answered.run})
-    assert wrong =~ "this call has no run. It carried run4: #{answered.run}"
-    assert wrong =~ "the argument named exactly run"
+
+    assert wrong =~
+             "this call carried run4: #{answered.run}, which succession_judge does not read"
+
+    assert wrong =~ "Its arguments are named exactly:"
     refute wrong =~ "Her baseline"
 
     assert tool(ctx.lily, "succession_judge", %{action: "read", run: 999}) =~
