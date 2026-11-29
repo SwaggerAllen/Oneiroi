@@ -41,7 +41,11 @@ export function JudgeRun({ s, back, run: asked }: PageProps & { run: number | nu
   const go = useGo();
   const j = judging.data;
   const runs = j?.runs ?? [];
-  const run = asked ?? nextUnjudged(runs, null) ?? runs[0]?.run ?? null;
+  const next = nextUnjudged(runs, null);
+  // Nothing left to judge and no run asked for: say so, never land on a
+  // run already judged (the witness, 2026-11-28).
+  const allJudged = !!j?.judge && asked === null && runs.length > 0 && next === null;
+  const run = asked ?? next;
   const at = runs.findIndex((r) => r.run === run);
   const judged = runs.filter((r) => r.judgment).length;
   const failed = runs.filter((r) => r.failure).length;
@@ -66,8 +70,26 @@ export function JudgeRun({ s, back, run: asked }: PageProps & { run: number | nu
           {failed} {failed === 1 ? 'run' : 'runs'} failed and {failed === 1 ? 'is' : 'are'} left out of judging: no answer, nothing to judge, and nothing waits on {failed === 1 ? 'it' : 'them'}.
         </p>
       )}
+      {allJudged && (
+        <section className={`${settingsCss.card} ${css.now}`} aria-label="Every run judged">
+          <strong>You have judged every run that answered.</strong>
+          <p className={settingsCss.note}>
+            {j?.revealed
+              ? 'Every judgment is in: your results per model are ready to read.'
+              : 'Who answered is revealed once every judge has judged every run: the panel’s progress above says who the reveal waits on.'}
+          </p>
+          <div className={settingsCss.row}>
+            <button type="button" className={settingsCss.primary} onClick={() => go('results')}>
+              Results
+            </button>
+            <button type="button" className={settingsCss.quiet} onClick={() => go(`judge/${runs[0].run}`)}>
+              Review from the first run
+            </button>
+          </div>
+        </section>
+      )}
       {j && j.judge && current && <RunForm key={current.run} run={current} judging={j} onSaved={(n) => go(n === null ? 'results' : `judge/${n}`)} />}
-      {j && j.judge && (
+      {j && j.judge && !allJudged && (
         <div className={settingsCss.row}>
           {at > 0 && (
             <button type="button" className={settingsCss.quiet} onClick={() => go(`judge/${runs[at - 1].run}`)}>
@@ -186,9 +208,13 @@ export function Results({ s, back }: PageProps) {
     <>
       <PageHead title="Your results" lede="Every judgment is in; who answered is revealed. Your own judgments, per model: review any run before you mark ready." back={back} s={s} />
       {j && !j.revealed && (
-        <p className={settingsCss.note}>
-          Not yet: who answered is revealed when every judge has judged every run. You have judged {(j.runs ?? []).filter((r) => r.judgment).length} of {j.total}.
-        </p>
+        <>
+          <p className={settingsCss.note}>
+            Not yet: who answered is revealed when every judge has judged every run that answered. You have judged {(j.runs ?? []).filter((r) => r.judgment).length} of{' '}
+            {j.total - (j.runs ?? []).filter((r) => r.failure).length}; the panel’s progress below says who the reveal waits on.
+          </p>
+          <JudgingProgress />
+        </>
       )}
       {models.map(([m, c]) => (
         <section key={m} className={settingsCss.card} aria-label={m}>
