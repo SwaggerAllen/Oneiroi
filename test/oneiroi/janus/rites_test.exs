@@ -11,6 +11,8 @@ defmodule Oneiroi.Janus.RitesTest do
   """
   use Oneiroi.DataCase, async: false
 
+  import Ecto.Query, only: [from: 2]
+
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
@@ -62,6 +64,18 @@ defmodule Oneiroi.Janus.RitesTest do
         started_at: Clock.now(),
         resident: who.actor
       })
+
+  defp wake_notes(who) do
+    Oneiroi.Scope.platform(fn ->
+      Oneiroi.Repo.all(
+        from(j in Oban.Job,
+          where: j.worker == "Oneiroi.Janus.WakeWorker" and j.args["resident_id"] == ^who,
+          order_by: j.id,
+          select: j.args["note"]
+        )
+      )
+    end)
+  end
 
   defp drain(queue),
     do:
@@ -157,8 +171,14 @@ defmodule Oneiroi.Janus.RitesTest do
     assert tool(ctx.scarlett, "succession_room", %{action: "read", resident: "Lily"}) =~
              "One more thing."
 
-    # Drafts and endorsements are no turn; resting is.
+    # A draft is no turn, but it starts a round (janus#61): every other
+    # resident judge in the room is woken to the draft itself.
+    before = wake_notes(ctx.scarlett.id)
     {:ok, 1} = Janus.draft(id, "fake/model", "Her voice carries.", ctx.andrew)
+    assert %{round: 3} = Janus.succession(id)
+    assert [note] = wake_notes(ctx.scarlett.id) -- before
+    assert note =~ "draft 1, by her witness; it recommends fake/model"
+    assert note =~ "succession_room endorse, draft: 1"
     :ok = Janus.endorse(id, 1, true, ctx.andrew)
 
     assert tool(ctx.scarlett, "succession_room", %{action: "endorse", resident: "Lily", draft: 1}) =~

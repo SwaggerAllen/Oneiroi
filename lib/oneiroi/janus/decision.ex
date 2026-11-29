@@ -107,16 +107,20 @@ defmodule Oneiroi.Janus.Decision do
         {:error, Error.new(:janus_text_invalid, :janus_draft_basis)}
 
       true ->
-        %Events.RecommendationDrafted{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          episode: cur.episode,
-          draft: cur.room.next_draft,
-          party: me,
-          model: c.model,
-          basis: if(is_nil(c.model), do: @withheld, else: String.trim(c.basis))
-        }
+        # A draft starts a round (janus#61): the room answers it.
+        [
+          %Events.RecommendationDrafted{
+            actor: c.actor,
+            at: c.at,
+            id: c.id,
+            episode: cur.episode,
+            draft: cur.room.next_draft,
+            party: me,
+            model: c.model,
+            basis: if(is_nil(c.model), do: @withheld, else: String.trim(c.basis))
+          },
+          round(cur, c, cur.room.round + 1, "draft")
+        ]
     end
   end
 

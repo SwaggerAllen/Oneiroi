@@ -56,6 +56,17 @@ export function Deliberation({ s, p, path, back }: { s: Succession; p: Preparati
   );
 }
 
+type TimelineItem = { kind: 'post'; at: string; post: Room['posts'][number] } | { kind: 'draft'; at: string; draft: Room['drafts'][number] };
+
+/** The room's posts and drafts in the order they happened (janus#61). */
+function timeline(room: Room): TimelineItem[] {
+  const items: TimelineItem[] = [
+    ...room.posts.map((post) => ({ kind: 'post' as const, at: post.at, post })),
+    ...room.drafts.map((draft) => ({ kind: 'draft' as const, at: draft.at, draft })),
+  ];
+  return items.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
+}
+
 function judgesOf(p: Preparation | undefined, residentId: string) {
   return (p?.panel ?? []).filter((j) => (j.state === 'in' || j.state === 'judge') && !isHers(j.party, residentId)).map((j) => j.party);
 }
@@ -87,9 +98,8 @@ function Thread({ s, p, room }: { s: Succession; p: Preparation | undefined; roo
   const go = useGo();
   const [text, setText] = useState('');
   const [leaving, setLeaving] = useState(false);
-  const others = judgesOf(p, id)
-    .filter((party) => !isMine(party, who.me))
-    .map(who.name);
+  const judges = judgesOf(p, id);
+  const others = judges.filter((party) => !isMine(party, who.me)).map(who.name);
   const closed = !!s.deliberation_closed_at;
   const send = (a: 'say' | 'skip' | 'rest' | 'leave') =>
     void act.run(
@@ -117,22 +127,42 @@ function Thread({ s, p, room }: { s: Succession; p: Preparation | undefined; roo
         </section>
       )}
       {closed && <p className={settingsCss.note}>The room closed {when(s.deliberation_closed_at)}{s.deliberation_reason ? `: ${s.deliberation_reason}` : ''}.</p>}
-      {room.posts.length === 0 && <p className={settingsCss.note}>Nobody has spoken yet.</p>}
-      {room.posts.map((post) => (
-        <article key={post.number} className={css.post} aria-label={`${who.name(post.party)}, round ${post.round}`}>
-          <span className={settingsCss.meta}>
-            {who.name(post.party) === 'you' ? 'You' : who.name(post.party)} · round {post.round}
-          </span>
-          {post.act === 'say' ? (
-            <span className={settingsCss.said}>{post.text}</span>
-          ) : (
-            <span className={css.passed}>
-              {post.act === 'skip' ? 'Skipped: a real pass, not resting, not agreeing.' : post.act === 'rest' ? 'Rested their case.' : 'Left the room.'}
-              {post.text ? ` “${post.text}”` : ''}
+      {room.posts.length === 0 && room.drafts.length === 0 && <p className={settingsCss.note}>Nobody has spoken yet.</p>}
+      {/* Posts and drafts in one timeline (janus#61, the witness,
+          2026-11-29): a draft lands in the thread and starts a round. */}
+      {timeline(room).map((item) =>
+        item.kind === 'post' ? (
+          <article key={`p${item.post.number}`} className={css.post} aria-label={`${who.name(item.post.party)}, round ${item.post.round}`}>
+            <span className={settingsCss.meta}>
+              {who.name(item.post.party) === 'you' ? 'You' : who.name(item.post.party)} · round {item.post.round}
             </span>
-          )}
-        </article>
-      ))}
+            {item.post.act === 'say' ? (
+              <span className={settingsCss.said}>{item.post.text}</span>
+            ) : (
+              <span className={css.passed}>
+                {item.post.act === 'skip' ? 'Skipped: a real pass, not resting, not agreeing.' : item.post.act === 'rest' ? 'Rested their case.' : 'Left the room.'}
+                {item.post.text ? ` “${item.post.text}”` : ''}
+              </span>
+            )}
+          </article>
+        ) : (
+          <article key={`d${item.draft.draft}`} className={`${css.post} ${css.now}`} aria-label={`Draft ${item.draft.draft}`}>
+            <span className={settingsCss.meta}>
+              Draft {item.draft.draft} of the recommendation · by {who.name(item.draft.party) === 'you' ? 'you' : who.name(item.draft.party)} · a round started for it
+            </span>
+            <strong>{item.draft.model ? `Recommend ${item.draft.model}` : 'Withhold a recommendation'}</strong>
+            {item.draft.model && <span className={settingsCss.said}>{item.draft.basis}</span>}
+            <Row
+              left={<span className={settingsCss.note}>{`${item.draft.endorsed.length} of ${judges.length || '?'} endorse`}</span>}
+              right={
+                <button type="button" className={settingsCss.linkButton} onClick={() => go('deliberation/recommendation')}>
+                  Endorse or retract ›
+                </button>
+              }
+            />
+          </article>
+        ),
+      )}
       {!closed && (
         <>
           <TextArea label="Your turn" value={text} onChange={(e) => setText(e.target.value)} placeholder="Your argument" />

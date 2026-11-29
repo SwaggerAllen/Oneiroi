@@ -79,8 +79,10 @@ defmodule Oneiroi.Janus.Rites do
 
     with {:ok, events} <- dispatch(command),
          %Events.RecommendationDrafted{draft: n} <-
-           Enum.find(events, &match?(%Events.RecommendationDrafted{}, &1)),
-         do: {:ok, n}
+           Enum.find(events, &match?(%Events.RecommendationDrafted{}, &1)) do
+      Enum.each(events, &follow(resident_id, &1))
+      {:ok, n}
+    end
   end
 
   @doc "A judge endorses a draft, or takes the endorsement back."
@@ -373,6 +375,27 @@ defmodule Oneiroi.Janus.Rites do
       :ok
     end
   end
+
+  # A draft's round (janus#61): every other resident judge in the room is
+  # woken to the draft itself; its RecommendationDrafted names it.
+  defp follow(id, %Events.RecommendationDrafted{} = d) do
+    what =
+      if d.model,
+        do: "it recommends #{d.model}",
+        else: "it withholds a recommendation"
+
+    for "resident:" <> judge = party <- room_parties(id), party != d.party do
+      wake(
+        judge,
+        "A draft of the recommendation on #{name_of(id)}'s succession: draft #{d.draft}, by #{name_of_party(d.party)}; #{what}. A round has started for it. Read it, and its basis, with succession_room read (resident: \"#{name_of(id)}\"), then endorse it (succession_room endorse, draft: #{d.draft}), answer it in the room (say), draft your own, skip or rest."
+      )
+    end
+
+    :ok
+  end
+
+  defp follow(id, %Events.RoundStarted{episode: e, reason: "draft"}),
+    do: schedule(id, e, "silence", 0, @silence_seconds)
 
   defp follow(id, %Events.RoundStarted{episode: e, round: round}) do
     for party <- room_parties(id), match?("resident:" <> _, party) do
@@ -1330,6 +1353,9 @@ defmodule Oneiroi.Janus.Rites do
 
   defp speaker("original"), do: "She"
   defp speaker("nominee"), do: "The nominee"
+
+  defp name_of_party("resident:" <> id), do: name_of(id)
+  defp name_of_party(_witness), do: "her witness"
 
   defp name_of(resident_id) do
     case AgathosDaimon.fetch(resident_id) do
