@@ -181,20 +181,31 @@ The witness's rulings the screens hold to:
   with your judgment, "Change ›" until you are ready. Before it: how many
   you have judged of the runs that answered (failed runs left out,
   janus#58), and the panel's judging below it, so the page says who the
-  reveal waits on.
+  reveal waits on. Once any run is judged, a row of pills narrows both
+  pages (the witness, 2026-11-29): All, OBSERVED, DEVELOPMENT, FIDELITY
+  ANOMALY, ★ Favorites, one pressed at a time. On Your results a filter
+  other than All lists the matching runs across every model, "n runs ·
+  <filter>", each card naming its model once revealed (never before);
+  on one model's page it narrows that model's runs. A run not judged is
+  in All alone.
 - **Ready to deliberate** (`ready`). Each judge's ready, and **Ready**,
   which locks your judgments.
 - **The panel's judging** (janus#59), a card on Judge a run (under "n of
   N judged by you") and on Ready to deliberate, shown to the witness, her
   and her panel alike, and to a witness not on the panel ("You are not on
   this panel") too. One row per judge: the name ("You" for yours), "n of
-  N judged" over their share, a ready chip with when, for a resident judge
+  N judged" over their share, a state chip ("judging · n left"; with
+  every run judged, "judged all · ready opens at the reveal" before it and
+  "judged all · ready not yet marked" after, never "not ready" for a judge
+  waiting on the others, the witness, 2026-11-28; "ready" with when), for a resident judge
   when she was last woken to judge, and a chip while a judging wake of hers
   is queued ("waking · queued") or running ("judging now"). **Give a
   turn** on a resident judge with runs left, not ready and no wake wakes
   her in her sealed judging thread with her next runs. A line says each
   judging wake hands a resident judge the batch's count of runs, the next
-  when those are judged or her turn ends, and that you see counts only.
+  when those are judged, the same again twice if her turn ends with some
+  left and then a turn given here, that ready opens at the reveal, and
+  that you see counts only.
   Counts only: never a category or a model, so judging stays blind. The
   overview's Judging step reads "d of n judges done · j of N runs judged"
   (done is ready) once it is reached.

@@ -394,3 +394,21 @@ export function archiveByModel(judgments: ArchivedJudgment[]): { model: string; 
     runs: [...runs.entries()].sort((a, b) => a[0] - b[0]).map(([run, by]) => ({ run, question: by[0].question, by })),
   }));
 }
+
+/** What the results may be narrowed to (the witness, 2026-11-29): a category, or your favorites. */
+export type RunFilter = 'all' | Category | 'favorite';
+
+export const RUN_FILTERS: { key: RunFilter; label: string }[] = [
+  { key: 'all', label: 'All' },
+  { key: 'OBSERVED', label: 'OBSERVED' },
+  { key: 'DEVELOPMENT', label: 'DEVELOPMENT' },
+  { key: 'FIDELITY ANOMALY', label: 'FIDELITY ANOMALY' },
+  { key: 'favorite', label: '★ Favorites' },
+];
+
+/** Whether one of your runs is in `filter`: by your judgment's category, or your favorite mark; a run not judged is in "all" alone. */
+export function inFilter(run: { judgment: { category: Category; favorite?: boolean } | null }, filter: RunFilter): boolean {
+  if (filter === 'all') return true;
+  if (!run.judgment) return false;
+  return filter === 'favorite' ? !!run.judgment.favorite : run.judgment.category === filter;
+}

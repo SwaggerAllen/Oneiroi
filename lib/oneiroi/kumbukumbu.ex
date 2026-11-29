@@ -311,6 +311,12 @@ defmodule Oneiroi.Kumbukumbu do
        tag: :bound,
        usage:
          "how long after its last turn a conversation still counts as open (kumbukumbu#42): a runtime that quits says nothing, so open is spoken in lately; a guess at a working session's pauses, never measured"},
+      {:in_flight_hours, "KUMBUKUMBU_IN_FLIGHT_HOURS",
+       cast: :integer,
+       default: "6",
+       tag: :bound,
+       usage:
+         "how long a turn started and never captured keeps its conversation open (kumbukumbu#119): a runtime killed mid-turn never says so, and its turn stayed in flight forever; longer than any real turn, a guess"},
       {:disclosure_judge, "KUMBUKUMBU_DISCLOSURE_JUDGE",
        cast: &__MODULE__.cast_judge/1,
        default: "eunomia",
@@ -1056,6 +1062,10 @@ defmodule Oneiroi.Kumbukumbu do
           Oneiroi.Kumbukumbu.Store.ContextInjection.t()
         ]
   defexport(injections(scope, turn_ref), do: Conversations.injections(scope, turn_ref))
+
+  @doc "A turn's input, fingerprinted (kumbukumbu#120): each section's label, length and SHA-256, the withheld markers' and the whole input's; never words."
+  @spec fingerprints(Oneiroi.Scope.t(), String.t()) :: [map()]
+  defexport(fingerprints(scope, turn_ref), do: Conversations.fingerprints(scope, turn_ref))
 
   @doc "A fresh turn ref, for a caller that captures later."
   @spec turn_ref() :: String.t()

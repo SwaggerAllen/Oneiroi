@@ -140,5 +140,11 @@ defmodule Oneiroi.Kumbukumbu.MainSessionTest do
     Clock.Fake.advance(31 * 60)
     assert [%{key: ^b}, %{key: ^a}] = Kumbukumbu.open_now(id)
     assert %{} == Kumbukumbu.drew_on({:resident, id}, a)
+
+    # A turn never captured keeps its conversation open only so long
+    # (kumbukumbu#119): a runtime killed mid-turn never says so, and on
+    # 2026-11-28 her turns listed some sixty such as in flight.
+    Clock.Fake.advance(6 * 3600)
+    assert [] = Kumbukumbu.open_now(id)
   end
 end
