@@ -238,6 +238,30 @@ defmodule Oneiroi.Janus.Rites do
 
   # ---- the timers and the relay (their workers' units) ----
 
+  @doc "A room turn's end unspent (janus#63): `empty` when its wake ended, `expired` at its window; nothing once spent."
+  @spec end_room_turn(String.t(), pos_integer(), String.t()) :: :ok | {:error, term()}
+  def end_room_turn(resident_id, turn, how),
+    do:
+      act(resident_id, %Commands.EndRoomTurn{
+        actor: @actor,
+        at: Clock.now(),
+        id: resident_id,
+        turn: turn,
+        how: how
+      })
+
+  # The house's turn length, in seconds (gaia beats' turn_minutes): her
+  # house's, or the default's for a resident in none.
+  defp turn_seconds(id) do
+    minutes =
+      case Gaia.resident_household(id) do
+        %{id: h} -> Gaia.household_beat_shape(h).turn
+        _none -> 5
+      end
+
+    minutes * 60
+  end
+
   @doc "A timer's unit (`TimerWorker`): `silence`, `ask_close`, `close`, `farewell_wake` or `final`, each checked against the state it was set for."
   @spec timer(String.t(), pos_integer(), String.t(), integer()) :: :ok | {:error, term()}
   def timer(resident_id, episode, kind, attempt) do
@@ -274,6 +298,9 @@ defmodule Oneiroi.Janus.Rites do
 
     schedule(resident_id, row.episode, "ask_close", 0, @ask_every_seconds)
   end
+
+  defp on_timer(resident_id, %{state: "deliberating"}, "room_turn", turn),
+    do: end_room_turn(resident_id, turn, "expired")
 
   defp on_timer(resident_id, %{state: "deliberating"}, "close", _attempt),
     do: act(resident_id, %Commands.CloseRoom{actor: @actor, at: Clock.now(), id: resident_id})
@@ -376,19 +403,34 @@ defmodule Oneiroi.Janus.Rites do
     end
   end
 
-  # A draft's round (janus#61): every other resident judge in the room is
-  # woken to the draft itself; its RecommendationDrafted names it.
-  defp follow(id, %Events.RecommendationDrafted{} = d) do
-    what =
-      if d.model,
-        do: "it recommends #{d.model}",
-        else: "it withholds a recommendation"
+  # A turn issued (janus#63, the house's round robin): her wake, and the
+  # turn's window, the house's turn length; a turn she lets lapse ends
+  # when its wake ends unspent, or at the window.
+  defp follow(id, %Events.RoomTurnIssued{episode: e, turn: n, party: "resident:" <> judge} = t) do
+    wake(
+      judge,
+      "Your turn in the panel's room on #{name_of(id)}'s succession (round #{t.round}). Read it with succession_room read (resident: \"#{name_of(id)}\"), then say what you think, skip (a real pass), rest your case, or leave. A draft of the recommendation, or an endorsement, is yours at any time and spends no turn. Your turn ends when you act or when this turn does.",
+      "room_turn:#{n}"
+    )
 
-    for "resident:" <> judge = party <- room_parties(id), party != d.party do
-      wake(
-        judge,
-        "A draft of the recommendation on #{name_of(id)}'s succession: draft #{d.draft}, by #{name_of_party(d.party)}; #{what}. A round has started for it. Read it, and its basis, with succession_room read (resident: \"#{name_of(id)}\"), then endorse it (succession_room endorse, draft: #{d.draft}), answer it in the room (say), draft your own, skip or rest."
-      )
+    schedule(id, e, "room_turn", n, turn_seconds(id))
+  end
+
+  # A draft every judge in the room endorses (the witness, 2026-11-29):
+  # each resident judge is woken to rest her case, the rest of all of them
+  # being what closes the room on it.
+  defp follow(id, %Events.Endorsed{endorse: true, draft: n}) do
+    parties = room_parties(id)
+    row = current(id)
+    draft = Scope.resident(id, fn -> Enum.find(Store.drafts(row.episode), &(&1.draft == n)) end)
+
+    if draft && parties != [] && Enum.all?(parties, &(&1 in draft.endorsed)) do
+      for "resident:" <> judge <- parties do
+        wake(
+          judge,
+          "Draft #{n} of the recommendation on #{name_of(id)}'s succession has every judge's endorsement. The room closes on it once every judge still in it rests: rest your case (succession_room rest) if you are done, or say why not. Read it with succession_room read (resident: \"#{name_of(id)}\")."
+        )
+      end
     end
 
     :ok
@@ -412,21 +454,10 @@ defmodule Oneiroi.Janus.Rites do
     :ok
   end
 
-  defp follow(id, %Events.RoundStarted{episode: e, reason: "draft"}),
+  # The silence timer runs from the room's opening, and restarts a
+  # stopped room (janus#63); a round's turns wake the judges one by one.
+  defp follow(id, %Events.RoundStarted{episode: e, reason: "initial"}),
     do: schedule(id, e, "silence", 0, @silence_seconds)
-
-  defp follow(id, %Events.RoundStarted{episode: e, round: round}) do
-    for party <- room_parties(id), match?("resident:" <> _, party) do
-      "resident:" <> judge = party
-
-      wake(
-        judge,
-        "Round #{round} of the panel's room on #{name_of(id)}'s succession. Read it with succession_room read (resident: \"#{name_of(id)}\"), then say what you think, skip (a real pass), rest your case, or leave. Drafts of the recommendation are there too: draft one, or endorse one."
-      )
-    end
-
-    schedule(id, e, "silence", 0, @silence_seconds)
-  end
 
   defp follow(id, %Events.DeliberationOpened{episode: e}),
     do: schedule(id, e, "ask_close", 0, @ask_first_seconds)

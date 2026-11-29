@@ -364,6 +364,24 @@ defmodule Oneiroi.Janus.Events do
       export: false
   end
 
+  defmodule RoomTurnIssued do
+    # A resident judge's turn in the room, the house's round robin
+    # (janus#63): one at a time, in the round's order.
+    use Oneiroi.Event,
+      version: 1,
+      fields: [:id, :episode, :round, :turn, :party],
+      export: false
+  end
+
+  defmodule RoomTurnEnded do
+    # A turn that ended unspent (janus#63): `empty`, her wake over with
+    # nothing done in the room, or `expired`, its window past.
+    use Oneiroi.Event,
+      version: 1,
+      fields: [:id, :episode, :round, :turn, :party, :how],
+      export: false
+  end
+
   defmodule RecommendationDrafted do
     # A draft of the panel's output: a model with its basis, or withheld (model nil).
     use Oneiroi.Event,

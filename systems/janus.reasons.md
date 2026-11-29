@@ -168,3 +168,9 @@ A recommendation is the room's to accept or answer, and a draft nobody was woken
 
 ## #62
 The room ends on every judge resting, so a rest is the news that moves the room toward its end; a judge who learns it only at the next silence answers ten minutes late, or not at all.
+
+## #63
+The room's first rounds had every judge acting at once, each held to one act a round, the witness with them: a word he wanted to add waited on the round, and residents answered a round nobody had finished reading. The house already settled how residents converse, a turn at a time, each reading what came before, a quiet round stopping the thread and a word restarting it, with the witness free of turns because he is never woken for one; a second set of rules for the same people in a second room is a second thing to learn and to get wrong. A turn that ends with its wake, or at its window, keeps one silent judge from holding the round, and a draft is a word in the room like any other, so it costs no turn.
+
+## #64
+Full endorsement is the moment the room's end is in reach, and the end is every judge resting: a judge who has endorsed has said yes to the draft, not that she is done, and nothing told her the rest of the room had joined her. The wake hands her the one act still between the room and its close, and leaves the act hers.

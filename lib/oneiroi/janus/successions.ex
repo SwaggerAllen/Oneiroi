@@ -682,6 +682,13 @@ defmodule Oneiroi.Janus.Successions do
     end
   end
 
+  def still?(resident_id, "room_turn:" <> n) do
+    case status(resident_id) do
+      %{state: "deliberating", room_turn: t} when is_integer(t) -> Integer.to_string(t) == n
+      _gone -> false
+    end
+  end
+
   def still?(resident_id, "judge:" <> party) do
     case status(resident_id) do
       %{state: "judging"} = row ->

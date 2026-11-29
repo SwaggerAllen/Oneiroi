@@ -214,18 +214,22 @@ The witness's rulings the screens hold to:
   (done is ready) once it is reached.
 - **Deliberation** (`deliberation/<tab>`). The shell's tab bar gives way
   to the deliberation's own, the same component (`BottomTabs`):
-  - **Thread**: who is in the room, the round, her call to close it with
-    its time; the room's quiet clock, "quiet N min · at 10 everyone is
-    woken" (ten minutes after the last activity, the latest post or the
-    room's opening when nobody has posted, a new round wakes everyone;
-    worked out from the room's own times and ticking every half minute,
-    "everyone is being woken for a new round" once it is past ten);
+  - **Thread**: who is in the room, that it runs as the house's round
+    robin (a turn each a round for the resident judges, the witness
+    speaking whenever he likes, janus#63), the round, her call to close
+    it with its time; the live turn, "Turn N: <judge>'s, since <time>";
+    while the room is stopped, its quiet clock instead, "stopped · quiet
+    N min · at 10 a new round starts" (ten minutes after the last
+    activity, the latest post or the room's opening when nobody has
+    posted; worked out from the room's own times and ticking every half
+    minute, "a new round is starting" once it is past ten);
     every post (said, skipped as a real pass, rested, left) and every
     draft of the recommendation, in the order they happened (janus#61,
     the witness, 2026-11-29): a draft's card says who drafted it, what it
-    recommends or that it withholds, its basis, "k of n endorse", that a
-    round started for it, and **Endorse or retract ›** to the
-    Recommendation tab; your turn, with **Say it**, **Skip**, **Rest my case** and
+    recommends or that it withholds, its basis, "k of n endorse", and
+    **Endorse or retract ›** to the Recommendation tab (a draft is a
+    post, no turn spent, janus#63); your word, never waiting on a turn,
+    with **Say it**, **Skip**, **Rest my case** and
     **Leave** (asked twice); the room closed and why.
   - **Recommendation**: every draft, newest first, its endorsers among
     the judges and "k of n endorse"; **Endorse** or **Retract**, and

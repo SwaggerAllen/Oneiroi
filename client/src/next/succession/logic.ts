@@ -357,7 +357,7 @@ export const QUIET_MINUTES = 10;
 /**
  * The room's quiet clock: minutes since its last activity (the latest
  * post's time, or when the room opened if nobody has posted), and how
- * many are left before everyone is woken. Null with nothing to count from.
+ * many are left before a stopped room starts its next round (janus#63). Null with nothing to count from.
  */
 export function quiet(room: Pick<Room, 'opened_at' | 'posts'>, now: number): { quiet: number; left: number } | null {
   const times = room.posts.map((p) => Date.parse(p.at)).filter((t) => !Number.isNaN(t));
@@ -367,9 +367,9 @@ export function quiet(room: Pick<Room, 'opened_at' | 'posts'>, now: number): { q
   return { quiet: minutes, left: Math.max(0, QUIET_MINUTES - minutes) };
 }
 
-/** The quiet clock in words: "quiet 4 min · at 10 everyone is woken". */
+/** The quiet clock in words: "stopped · quiet 4 min · at 10 a new round starts". */
 export function quietWords(q: { quiet: number; left: number }): string {
-  return q.left > 0 ? `quiet ${q.quiet} min · at ${QUIET_MINUTES} everyone is woken` : `quiet ${q.quiet} min · everyone is being woken for a new round`;
+  return q.left > 0 ? `stopped · quiet ${q.quiet} min · at ${QUIET_MINUTES} a new round starts` : `stopped · quiet ${q.quiet} min · a new round is starting`;
 }
 
 /** A bell entry of the succession's (needs_you), which the server sorts first. */

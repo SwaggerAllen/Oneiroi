@@ -11,6 +11,7 @@ defmodule Oneiroi.Janus.WakeWorker do
 
   alias Oneiroi.Apsu.Jobs
   alias Oneiroi.Config
+  alias Oneiroi.Janus.Rites
   alias Oneiroi.Janus.Successions
 
   # A wake sent for a step (janus#56): run only while her succession
@@ -43,6 +44,10 @@ defmodule Oneiroi.Janus.WakeWorker do
   defp ended(:ended, "judge:resident:" <> judge, owner, args) do
     Successions.judge_turn_ended(owner, judge, args["runs"] || [], args["nudge"] || 0)
   end
+
+  # A room turn whose wake ended unspent ends with it (janus#63).
+  defp ended(:ended, "room_turn:" <> n, owner, _args),
+    do: Rites.end_room_turn(owner, String.to_integer(n), "empty")
 
   defp ended(result, _for, _owner, _args), do: done(result)
 

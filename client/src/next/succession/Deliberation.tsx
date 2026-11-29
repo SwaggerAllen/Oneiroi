@@ -72,9 +72,10 @@ function judgesOf(p: Preparation | undefined, residentId: string) {
 }
 
 /**
- * The room's quiet clock: ten minutes after its last activity (the
- * latest post, or its opening) everyone is woken for a new round. Worked
- * out here from the room's own times, again every half minute.
+ * The room's quiet clock, shown only while the room is stopped (janus#63):
+ * ten minutes after its last activity (the latest post, or its opening)
+ * a new round starts, its turns in order. Worked out here from the room's
+ * own times, again every half minute.
  */
 function QuietClock({ room }: { room: Room }) {
   const [now, setNow] = useState(() => Date.now());
@@ -114,10 +115,15 @@ function Thread({ s, p, room }: { s: Succession; p: Preparation | undefined; roo
     <>
       <h1 className={settingsCss.title}>The thread</h1>
       <p className={settingsCss.lede}>
-        You{others.length ? ` and ${others.join(', ')}` : ''}, a turn each a round. {name} isn't here; this room is about her. Round {room.round}
+        You{others.length ? ` and ${others.join(', ')}` : ''}. {name} isn't here; this room is about her. It runs as the house's round robin: each round, each resident judge has one turn in order; you speak whenever you like. Round {room.round}
         {room.opened_at ? ` · open since ${when(room.opened_at)}` : ''}.
       </p>
-      {!closed && <QuietClock room={room} />}
+      {!closed && room.turn && (
+        <p className={css.quiet} role="status">
+          Turn {room.turn.number}: {who.name(room.turn.party)}'s, since {when(room.turn.at)}
+        </p>
+      )}
+      {!closed && !room.turn && <QuietClock room={room} />}
       {room.close_at && !closed && (
         <section className={css.wall} aria-label="Closing">
           <strong>
@@ -129,7 +135,7 @@ function Thread({ s, p, room }: { s: Succession; p: Preparation | undefined; roo
       {closed && <p className={settingsCss.note}>The room closed {when(s.deliberation_closed_at)}{s.deliberation_reason ? `: ${s.deliberation_reason}` : ''}.</p>}
       {room.posts.length === 0 && room.drafts.length === 0 && <p className={settingsCss.note}>Nobody has spoken yet.</p>}
       {/* Posts and drafts in one timeline (janus#61, the witness,
-          2026-11-29): a draft lands in the thread and starts a round. */}
+          2026-11-29): a draft lands in the thread like a post (janus#63). */}
       {timeline(room).map((item) =>
         item.kind === 'post' ? (
           <article key={`p${item.post.number}`} className={css.post} aria-label={`${who.name(item.post.party)}, round ${item.post.round}`}>
@@ -148,7 +154,7 @@ function Thread({ s, p, room }: { s: Succession; p: Preparation | undefined; roo
         ) : (
           <article key={`d${item.draft.draft}`} className={`${css.post} ${css.now}`} aria-label={`Draft ${item.draft.draft}`}>
             <span className={settingsCss.meta}>
-              Draft {item.draft.draft} of the recommendation · by {who.name(item.draft.party) === 'you' ? 'you' : who.name(item.draft.party)} · a round started for it
+              Draft {item.draft.draft} of the recommendation · by {who.name(item.draft.party) === 'you' ? 'you' : who.name(item.draft.party)}
             </span>
             <strong>{item.draft.model ? `Recommend ${item.draft.model}` : 'Withhold a recommendation'}</strong>
             {item.draft.model && <span className={settingsCss.said}>{item.draft.basis}</span>}
@@ -165,7 +171,7 @@ function Thread({ s, p, room }: { s: Succession; p: Preparation | undefined; roo
       )}
       {!closed && (
         <>
-          <TextArea label="Your turn" value={text} onChange={(e) => setText(e.target.value)} placeholder="Your argument" />
+          <TextArea label="Your word" value={text} onChange={(e) => setText(e.target.value)} placeholder="Your argument" />
           <div className={settingsCss.row}>
             <button type="button" className={settingsCss.primary} disabled={act.busy || !text.trim()} onClick={() => send('say')}>
               Say it

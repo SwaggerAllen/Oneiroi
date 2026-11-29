@@ -415,11 +415,37 @@ defmodule Oneiroi.Janus.Projectors.Succession do
     set(multi, e, state: "deliberating", deliberation_opened_at: e.at, round: 0)
   end)
 
-  fold(%Events.RoundStarted{} = e, _metadata, fn multi -> set(multi, e, round: e.round) end)
+  fold(%Events.RoundStarted{} = e, _metadata, fn multi ->
+    set(multi, e, round: e.round, room_turn: nil, room_turn_party: nil, room_turn_at: nil)
+  end)
+
+  # The live turn (janus#63): issued, then spent by her act or ended.
+  fold(%Events.RoomTurnIssued{} = e, _metadata, fn multi ->
+    set(multi, e, room_turn: e.turn, room_turn_party: e.party, room_turn_at: e.at)
+  end)
+
+  fold(%Events.RoomTurnEnded{} = e, _metadata, fn multi ->
+    Multi.update_all(
+      multi,
+      :turn_ended,
+      from(s in Succession,
+        where: s.resident_id == ^e.id and s.episode == ^e.episode and s.room_turn == ^e.turn
+      ),
+      set: [room_turn: nil, room_turn_party: nil, room_turn_at: nil]
+    )
+  end)
 
   fold(%Events.RoomPosted{} = e, _metadata, fn multi ->
-    Multi.insert(
-      multi,
+    multi
+    |> Multi.update_all(
+      :turn_spent,
+      from(s in Succession,
+        where:
+          s.resident_id == ^e.id and s.episode == ^e.episode and s.room_turn_party == ^e.party
+      ),
+      set: [room_turn: nil, room_turn_party: nil, room_turn_at: nil]
+    )
+    |> Multi.insert(
       :post,
       %Post{
         resident_id: e.id,
@@ -483,6 +509,9 @@ defmodule Oneiroi.Janus.Projectors.Succession do
     set(multi, e,
       state: "deciding",
       deliberation_closed_at: e.at,
+      room_turn: nil,
+      room_turn_party: nil,
+      room_turn_at: nil,
       deliberation_reason: e.reason,
       recommendation_model: e.model,
       recommendation_basis: e.basis,

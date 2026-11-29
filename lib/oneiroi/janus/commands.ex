@@ -211,6 +211,11 @@ defmodule Oneiroi.Janus.Commands do
     use Oneiroi.Command, fields: [:id, :act, :text]
   end
 
+  defmodule EndRoomTurn do
+    # A live turn ended unspent (janus#63): `empty` or `expired`.
+    use Oneiroi.Command, fields: [:id, :turn, :how]
+  end
+
   defmodule DraftRecommendation do
     use Oneiroi.Command, fields: [:id, :model, :basis]
   end

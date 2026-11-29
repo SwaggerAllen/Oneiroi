@@ -70,19 +70,41 @@ defmodule Oneiroi.Janus.Decision do
 
       if judges == [],
         do: [opened, closed(cur, c, "no panel", nil)],
-        else: [opened, round(cur, c, 1, "initial")]
+        else: [opened | start_round(__MODULE__.apply(cur, opened), c, "initial")]
     else
       []
     end
   end
 
+  # The silence timer restarts a stopped room (janus#63): never one whose
+  # rounds still run, where each turn has its own window.
   def execute(%{state: :deliberating} = cur, %Commands.StartRound{} = c) do
-    if c.reason == "silence" or cur.room.quiet,
-      do: round(cur, c, cur.room.round + 1, c.reason),
-      else: []
+    if stopped?(cur.room), do: start_round(cur, c, c.reason), else: []
   end
 
   def execute(_cur, %Commands.StartRound{}), do: []
+
+  # A live turn ended unspent (janus#63): the next is issued, or the
+  # round ends. A turn already spent or ended is nothing.
+  def execute(
+        %{state: :deliberating, room: %{turn: %{no: no, party: party}}} = cur,
+        %Commands.EndRoomTurn{turn: no} = c
+      ) do
+    ended = %Events.RoomTurnEnded{
+      actor: c.actor,
+      at: c.at,
+      id: c.id,
+      episode: cur.episode,
+      round: cur.room.round,
+      turn: no,
+      party: party,
+      how: c.how
+    }
+
+    [ended | next_turn(__MODULE__.apply(cur, ended), c)]
+  end
+
+  def execute(_cur, %Commands.EndRoomTurn{}), do: []
 
   def execute(cur, %Commands.RoomAct{} = c) do
     me = party(c.actor)
@@ -107,20 +129,7 @@ defmodule Oneiroi.Janus.Decision do
         {:error, Error.new(:janus_text_invalid, :janus_draft_basis)}
 
       true ->
-        # A draft starts a round (janus#61): the room answers it.
-        [
-          %Events.RecommendationDrafted{
-            actor: c.actor,
-            at: c.at,
-            id: c.id,
-            episode: cur.episode,
-            draft: cur.room.next_draft,
-            party: me,
-            model: c.model,
-            basis: if(is_nil(c.model), do: @withheld, else: String.trim(c.basis))
-          },
-          round(cur, c, cur.room.round + 1, "draft")
-        ]
+        drafted(cur, me, c)
     end
   end
 
@@ -598,15 +607,43 @@ defmodule Oneiroi.Janus.Decision do
           next_draft: 1,
           posts: 0,
           opened_at: e.at,
-          close_at: nil
+          close_at: nil,
+          turn: nil,
+          turns: 0,
+          left: []
         }
     }
 
   def apply(cur, %Events.RoundStarted{} = e),
     do: %{
       cur
-      | room: %{cur.room | round: e.round, acted: MapSet.new(), says: false, quiet: false}
+      | room: %{
+          cur.room
+          | round: e.round,
+            acted: MapSet.new(),
+            says: false,
+            quiet: false,
+            turn: nil,
+            left: residents(cur.room)
+        }
     }
+
+  def apply(cur, %Events.RoomTurnIssued{} = e),
+    do: %{
+      cur
+      | room: %{
+          cur.room
+          | turn: %{no: e.turn, party: e.party},
+            turns: e.turn,
+            left: List.delete(cur.room.left, e.party)
+        }
+    }
+
+  def apply(cur, %Events.RoomTurnEnded{} = e) do
+    if match?(%{no: no} when no == e.turn, cur.room.turn),
+      do: put_in(cur.room.turn, nil),
+      else: cur
+  end
 
   def apply(cur, %Events.RoomPosted{} = e) do
     room = cur.room
@@ -630,7 +667,15 @@ defmodule Oneiroi.Janus.Decision do
           end),
         else: room.drafts
 
-    quiet = Enum.all?(active, &MapSet.member?(acted, &1)) and not says
+    # Her act spends her live turn (say, skip, rest; leave too), and a
+    # resident's act counts as her turn this round (janus#63).
+    turn =
+      if match?(%{party: party} when party == e.party, room.turn),
+        do: nil,
+        else: room.turn
+
+    left =
+      if e.act in ["say", "skip", "leave"], do: List.delete(room.left, e.party), else: room.left
 
     %{
       cur
@@ -642,7 +687,9 @@ defmodule Oneiroi.Janus.Decision do
             active: active,
             drafts: drafts,
             posts: e.number,
-            quiet: quiet
+            quiet: false,
+            turn: turn,
+            left: left
         }
     }
   end
@@ -768,8 +815,12 @@ defmodule Oneiroi.Janus.Decision do
       refusal = act_refusal(c) ->
         refusal
 
-      MapSet.member?(cur.room.acted, me) and not (c.act == "say" and cur.room.quiet) ->
-        Error.new(:janus_room_acted, :janus_room_acted_already)
+      # The house's round robin (janus#63): a resident judge says or skips
+      # on her live turn, or says into a stopped room, which starts it;
+      # rest and leave are hers at any time; a witness is never held to a
+      # turn.
+      off_turn?(cur.room, me, c.act) ->
+        Error.new(:janus_room_not_your_turn, :janus_room_turn)
 
       true ->
         nil
@@ -784,14 +835,15 @@ defmodule Oneiroi.Janus.Decision do
     end
   end
 
-  # A post, and what it brings with it: a witness's word into a quiet
-  # room starts a round first; a round every judge acted in starts the
-  # next unless it was all skips; every judge resting closes the room.
+  # A post, and what it brings with it (janus#63, the house's round
+  # robin): a word into a stopped room starts a round first, the poster's
+  # turn counted when she is a resident; a turn spent issues the next;
+  # every judge resting closes the room.
   defp posted(cur, me, c) do
     {starts, cur} =
-      if MapSet.member?(cur.room.acted, me) and cur.room.quiet do
-        next = round(cur, c, cur.room.round + 1, "witness")
-        {[next], __MODULE__.apply(cur, next)}
+      if c.act == "say" and stopped?(cur.room) do
+        started = round(cur, c, cur.room.round + 1, "post")
+        {[started], __MODULE__.apply(cur, started)}
       else
         {[], cur}
       end
@@ -819,14 +871,78 @@ defmodule Oneiroi.Janus.Decision do
         Enum.all?(room.active, &MapSet.member?(room.rested, &1)) ->
           [closed(after_post, c, "rested", adopted(room))]
 
-        Enum.all?(room.active, &MapSet.member?(room.acted, &1)) and room.says ->
-          [round(after_post, c, room.round + 1, "initial")]
+        is_nil(room.turn) and running?(room) ->
+          next_turn(after_post, c)
 
         true ->
           []
       end
 
     starts ++ [post | tail]
+  end
+
+  # A draft is a post, no turn spent (janus#61, #63): it restarts a
+  # stopped room, as any post does.
+  defp drafted(cur, me, c) do
+    [
+      %Events.RecommendationDrafted{
+        actor: c.actor,
+        at: c.at,
+        id: c.id,
+        episode: cur.episode,
+        draft: cur.room.next_draft,
+        party: me,
+        model: c.model,
+        basis: if(is_nil(c.model), do: @withheld, else: String.trim(c.basis))
+      }
+      | if(stopped?(cur.room), do: start_round(cur, c, "draft"), else: [])
+    ]
+  end
+
+  defp resident?(party), do: String.starts_with?(party, "resident:")
+
+  defp off_turn?(room, me, act),
+    do:
+      resident?(me) and act in ["say", "skip"] and not my_turn?(room, me) and
+        not (act == "say" and stopped?(room))
+
+  defp my_turn?(room, me), do: match?(%{party: ^me}, room.turn)
+  defp residents(room), do: Enum.filter(room.active, &resident?/1)
+
+  # A round runs while a turn is live or one is still to be issued; it
+  # stops when every resident has had hers and nothing was said.
+  defp running?(room), do: not is_nil(room.turn) or room.left != [] or room.says
+  defp stopped?(room), do: is_nil(room.turn) and room.left == [] and not room.says
+
+  # A round started, and its first turn issued.
+  defp start_round(cur, c, reason) do
+    started = round(cur, c, cur.room.round + 1, reason)
+    [started | next_turn(__MODULE__.apply(cur, started), c)]
+  end
+
+  # The round's next turn, to the next resident still to have hers; the
+  # round over, the next starts if anything was said, and the room stops
+  # if nothing was.
+  defp next_turn(cur, c) do
+    room = cur.room
+
+    case Enum.filter(room.left, &(&1 in room.active)) do
+      [party | _] ->
+        [
+          %Events.RoomTurnIssued{
+            actor: c.actor,
+            at: c.at,
+            id: c.id,
+            episode: cur.episode,
+            round: room.round,
+            turn: room.turns + 1,
+            party: party
+          }
+        ]
+
+      [] ->
+        if room.says and residents(room) != [], do: start_round(cur, c, "next"), else: []
+    end
   end
 
   defp round(cur, c, n, reason),
