@@ -167,7 +167,10 @@ The witness's rulings the screens hold to:
   DEVELOPMENT or FIDELITY ANOMALY; the latter two need your argument,
   evidence and an uncertainty before Save. A favorite, yes or nothing.
   **Save, next run** goes to the next unjudged run, and to results when
-  none is left. Locked once you are ready. A failed run (janus#58) shows
+  none is left. Locked once you are ready. Opened with every run that
+  answered judged and no run named (the witness, 2026-11-28: it showed
+  one already judged), it says so instead, with **Results** and
+  **Review from the first run**, and whether the reveal waits on others. A failed run (janus#58) shows
   its failure and no classification: it says there is nothing to judge
   and that the reveal never waits on it; it is never the next run, the
   count reads "n of N judged" over the runs that answered, and a line
@@ -176,7 +179,9 @@ The witness's rulings the screens hold to:
 - **Your results** (`results`) and **one model** (`results/<model>`).
   After the reveal: your counts per model, its runs beside her baseline
   with your judgment, "Change ›" until you are ready. Before it: how many
-  you have judged.
+  you have judged of the runs that answered (failed runs left out,
+  janus#58), and the panel's judging below it, so the page says who the
+  reveal waits on.
 - **Ready to deliberate** (`ready`). Each judge's ready, and **Ready**,
   which locks your judgments.
 - **The panel's judging** (janus#59), a card on Judge a run (under "n of

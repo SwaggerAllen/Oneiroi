@@ -497,7 +497,33 @@ defmodule Oneiroi.Janus.ScreeningTest do
 
     failed = Enum.find(Janus.judging(id, "resident:#{id}").runs, & &1.failure)
     read = tool(ctx.lily, "succession_judge", %{action: "read", run: failed.run})
-    assert read =~ "nothing to judge, and it is left out of judging"
+    assert read =~ "nothing to judge; it is left out of judging"
+    assert read =~ "Skip it. Your next run to judge is"
+
+    # Judging it says skip it too, never a malformed call (the witness,
+    # 2026-11-28: Scarlett stopped on "no answered run has that number").
+    judged =
+      tool(ctx.lily, "succession_judge", %{action: "judge", run: failed.run, category: "OBSERVED"})
+
+    assert judged =~ "gave no answer" and judged =~ "skip it"
+
+    # A run named as a string reads; none, or no such run, says which.
+    answered = Enum.find(Janus.judging(id, "resident:#{id}").runs, &is_nil(&1.failure))
+
+    assert tool(ctx.lily, "succession_judge", %{action: "read", run: "#{answered.run}"}) =~
+             "Her baseline"
+
+    assert tool(ctx.lily, "succession_judge", %{action: "read"}) =~ "name the run with run"
+
+    assert tool(ctx.lily, "succession_judge", %{action: "read", run: 999}) =~
+             "no run numbered 999 here"
+
+    assert tool(ctx.lily, "succession_judge", %{
+             action: "judge",
+             run: "#{answered.run}",
+             category: "OBSERVED"
+           }) =~
+             "Your next run to judge is"
 
     # Judging it is refused; the answered runs alone are her whole share.
     assert {:error, %{kind: :janus_no_such_run}} =

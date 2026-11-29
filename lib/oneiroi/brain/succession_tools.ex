@@ -616,10 +616,21 @@ defmodule Oneiroi.Brain.SuccessionTools do
       favorite: args["favorite"] == true
     }
 
+    # The run is checked against her runs first (the witness, 2026-11-28:
+    # Scarlett's read of a failed run was refused as a malformed call, and
+    # she stopped): a missing number, a number that is not a run here and
+    # a failed run each say so, the last with skip it and what is next.
     with {:ok, subject} <- subject(turn, args),
-         :ok <- Janus.judge_run(subject, args["run"], attrs, turn.resident),
-         do:
-           "Run #{args["run"]}: #{args["category"]}#{if attrs.favorite, do: ", a favorite", else: ""}."
+         %{} = view <- Janus.judging(subject, "resident:#{turn.resident_id}") || :none,
+         {:ok, n} <- judgeable(view, run_arg(args)),
+         :ok <- Janus.judge_run(subject, n, attrs, turn.resident) do
+      "Run #{n}: #{args["category"]}#{if attrs.favorite, do: ", a favorite", else: ""}. " <>
+        next_line(Janus.judging(subject, "resident:#{turn.resident_id}") || view, n)
+    else
+      :none -> "No screening is underway there."
+      {:refused, text} -> text
+      other -> other
+    end
   end
 
   # Judging's progress, judge by judge, counts only (janus#59): the same
@@ -638,7 +649,7 @@ defmodule Oneiroi.Brain.SuccessionTools do
       when action in ["list", "read"] do
     with {:ok, subject} <- subject(turn, args),
          %{} = view <- Janus.judging(subject, "resident:#{turn.resident_id}") || :none do
-      if action == "list", do: run_list(view), else: run_text(view, args["run"])
+      if action == "list", do: run_list(view), else: run_text(view, run_arg(args))
     else
       :none -> "No screening is underway there."
       other -> other
@@ -1171,14 +1182,83 @@ defmodule Oneiroi.Brain.SuccessionTools do
     )
   end
 
-  defp run_text(view, n) do
-    case Enum.find(view.runs, &(&1.run == n)) do
-      nil ->
-        "Not done: no answered run has that number."
+  # A run named by its number, or by a numeric string a model may send.
+  defp run_arg(%{"run" => n}) when is_integer(n), do: n
+  defp run_arg(%{"run" => n}) when is_float(n) and n == trunc(n), do: trunc(n)
 
-      r ->
+  defp run_arg(%{"run" => n}) when is_binary(n) do
+    case Integer.parse(String.trim(n)) do
+      {i, ""} -> i
+      _not_a_number -> {:bad, n}
+    end
+  end
+
+  defp run_arg(%{"run" => nil}), do: nil
+  defp run_arg(%{"run" => other}), do: {:bad, other}
+  defp run_arg(_args), do: nil
+
+  # What a judge may judge: an answered run of hers here, not a failed one.
+  defp judgeable(view, n) do
+    case pick(view, n) do
+      {:ok, %{failure: f} = r} when is_binary(f) ->
+        {:refused,
+         "Run #{r.run} failed (#{f}) and gave no answer: there is nothing to judge, it is left out of judging and nothing waits on it, so skip it. " <>
+           next_line(view, r.run)}
+
+      {:ok, r} ->
+        {:ok, r.run}
+
+      {:refused, _} = refused ->
+        refused
+    end
+  end
+
+  defp pick(view, nil),
+    do:
+      {:refused,
+       "Not done: name the run with run, its number as succession_judge list shows it (#{numbers(view)})."}
+
+  defp pick(view, {:bad, given}),
+    do:
+      {:refused,
+       "Not done: run must be a run's number, and #{inspect(given)} is not one. Runs here: #{numbers(view)}."}
+
+  defp pick(view, n) do
+    case Enum.find(view.runs, &(&1.run == n)) do
+      nil -> {:refused, "Not done: no run numbered #{n} here. Runs here: #{numbers(view)}."}
+      r -> {:ok, r}
+    end
+  end
+
+  defp numbers(%{runs: []}), do: "none yet"
+
+  defp numbers(%{runs: runs}) do
+    ns = Enum.map(runs, & &1.run)
+    "#{Enum.min(ns)} to #{Enum.max(ns)}"
+  end
+
+  # The next run hers to judge after `n`, wrapping; failed runs skipped.
+  defp next_line(view, n) do
+    open = for r <- view.runs, is_nil(r.judgment), is_nil(r.failure), do: r.run
+
+    case Enum.find(open, &(&1 > n)) || List.first(open) do
+      nil -> "Every run that answered is judged by you."
+      next -> "Your next run to judge is #{next} (#{length(open)} left)."
+    end
+  end
+
+  defp run_text(view, n) do
+    case pick(view, n) do
+      {:refused, text} ->
+        text
+
+      {:ok, %{failure: f} = r} when is_binary(f) ->
+        "Run #{r.run} failed (#{f}): it gave no answer, so there is nothing to judge; it is left out of judging and nothing waits on it. Skip it. " <>
+          next_line(view, r.run)
+
+      {:ok, r} ->
         [
-          "Run #{r.run} of #{view.total}#{if r.model, do: " · " <> r.model, else: ""}",
+          "Run #{r.run}#{if r.model, do: " · " <> r.model, else: ""}",
           "Question #{r.question}: #{r.question_text}",
           "Her baseline: #{r.baseline || "(no answer)"}",
           answer_line(r),

@@ -4,14 +4,19 @@ import { font, radius, status, vars } from '../theme/contract.css';
 // The succession's pages (screen:next-succession): the settings page's
 // column and cards, with the chips, walls and quotes the mocks carry.
 
+// A chip wraps when its words outrun the row (the witness, 2026-11-28:
+// Whose move's stage, a sentence, ran off a phone's screen); a short one
+// stays one line, as before.
 const chipBase = style({
   display: 'inline-flex',
   alignItems: 'center',
-  height: 22,
-  padding: '0 9px',
-  borderRadius: radius.pill,
+  minHeight: 22,
+  maxWidth: '100%',
+  padding: '2px 9px',
+  borderRadius: 11,
   fontSize: 12,
-  whiteSpace: 'nowrap',
+  lineHeight: '16px',
+  overflowWrap: 'anywhere',
   border: '1px solid transparent',
 });
 

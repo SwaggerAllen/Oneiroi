@@ -275,6 +275,33 @@ describe('judging progress (janus#59)', () => {
   });
 });
 
+describe('the end of a judge pass (the witness, 2026-11-28)', () => {
+  const done: Judging = {
+    judge: true,
+    ready_at: null,
+    revealed: false,
+    total: 3,
+    counts: null,
+    runs: [
+      { run: 7, question: 1, question_text: 'What do you say?', content: 'Fine by me.', refusal: false, failure: null, baseline: 'b', model: null, judgment: { category: 'OBSERVED', argument: null, evidence: null, uncertainty: null, favorite: false } as never },
+      { run: 8, question: 2, question_text: 'Answer her.', content: null as never, refusal: false, failure: 'refused', baseline: 'b', model: null, judgment: null },
+      { run: 9, question: 3, question_text: 'And?', content: 'I see.', refusal: false, failure: null, baseline: 'b', model: null, judgment: { category: 'OBSERVED', argument: null, evidence: null, uncertainty: null, favorite: false } as never },
+    ],
+  };
+
+  it('says every run is judged, never landing on one already judged', async () => {
+    view({ succession: { ...base, state: 'judging' }, preparation: prep }, 'judge', done);
+    expect(await screen.findByText('You have judged every run that answered.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Save, next run' })).toBeNull();
+    expect(screen.getByText('2 of 2 judged by you')).toBeTruthy();
+  });
+
+  it('counts the results over the runs that answered, before the reveal', async () => {
+    view({ succession: { ...base, state: 'judging' }, preparation: prep }, 'results', done);
+    expect(await screen.findByText(/You have judged 2 of 2; the panel’s progress below/)).toBeTruthy();
+  });
+});
+
 describe('screening progress (janus#58)', () => {
   it('counts the answers as they land, before screening finishes', async () => {
     view({
