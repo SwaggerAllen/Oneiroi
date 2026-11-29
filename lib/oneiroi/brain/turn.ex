@@ -368,8 +368,11 @@ defmodule Oneiroi.Brain.Turn do
     %{sections: sections, injections: injections} = build(row, turn, text)
     contents = Map.new(sections, &{&1.label, &1.message && &1.message.content})
 
+    # The input's fingerprints (kumbukumbu#120) are not sections to preview.
     entries =
-      Enum.map(injections, fn i ->
+      injections
+      |> Enum.reject(&(&1.label in @fingerprints))
+      |> Enum.map(fn i ->
         %{
           label: i.label,
           tokens: i.tokens,
