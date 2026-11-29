@@ -341,22 +341,36 @@ export function Ready({ s, p, back }: PageProps) {
 export function JudgingProgress() {
   const progress = useJudgingProgress();
   const pr = progress.data;
+  const revealed = useJudging().data?.revealed;
   if (!pr) return null;
   return (
     <section className={settingsCss.card} aria-label="The panel's judging">
       <h2 className={settingsCss.heading}>The panel's judging</h2>
       {pr.judges.map((j) => (
-        <JudgeLine key={j.party} j={j} />
+        <JudgeLine key={j.party} j={j} revealed={!!revealed} />
       ))}
       <p className={settingsCss.note}>
-        Each judging wake hands a resident judge {pr.batch} {pr.batch === 1 ? 'run' : 'runs'}; the next come when those are judged or her turn ends. You see counts only, never
-        what anyone judged.
+        Each judging wake hands a resident judge {pr.batch} {pr.batch === 1 ? 'run' : 'runs'}; the next come when those are judged, and the same again if her turn ends with some
+        left, twice; after that she waits on a turn given here. Ready is marked after the reveal, which comes when every judge has judged every run. You see counts only,
+        never what anyone judged.
       </p>
     </section>
   );
 }
 
-function JudgeLine({ j }: { j: JudgeProgress }) {
+/**
+ * A judge's state in words (the witness, 2026-11-28: two judges done
+ * with every run still read "not ready"): ready is marked only after
+ * the reveal, which waits on every judge, so a judge with nothing left
+ * is waiting on the others, not behind.
+ */
+function judgeState(j: JudgeProgress, revealed: boolean): { kind: 'ok' | 'wait' | 'muted'; words: string } {
+  if (j.ready_at) return { kind: 'ok', words: `ready · ${when(j.ready_at)}` };
+  if (j.judged < j.share) return { kind: 'wait', words: `judging · ${j.share - j.judged} left` };
+  return revealed ? { kind: 'wait', words: 'judged all · ready not yet marked' } : { kind: 'muted', words: 'judged all · ready opens at the reveal' };
+}
+
+function JudgeLine({ j, revealed }: { j: JudgeProgress; revealed: boolean }) {
   const { id } = useSubject();
   const who = usePartyName();
   const act = useAct();
@@ -375,7 +389,7 @@ function JudgeLine({ j }: { j: JudgeProgress }) {
         right={
           <span className={css.chips}>
             {j.wake && <Chip kind="now">{j.wake === 'queued' ? 'waking · queued' : 'judging now'}</Chip>}
-            <Chip kind={j.ready_at ? 'ok' : 'wait'}>{j.ready_at ? `ready · ${when(j.ready_at)}` : 'not ready'}</Chip>
+            <Chip kind={judgeState(j, revealed).kind}>{judgeState(j, revealed).words}</Chip>
           </span>
         }
       />

@@ -246,6 +246,11 @@ describe('judging progress (janus#59)', () => {
     expect(within(card).getByText('judging now')).toBeTruthy();
     expect(within(card).getByText(/hands a resident judge 9 runs/)).toBeTruthy();
     expect(card.textContent).not.toMatch(/OBSERVED|DEVELOPMENT|ANOMALY|OBS |DEV |ANOM /);
+    // A judge with every run judged waits on the reveal, never "not ready"
+    // (the witness, 2026-11-28); one with runs left says how many.
+    expect(within(card).getByText('judged all · ready opens at the reveal')).toBeTruthy();
+    expect(within(card).getByText('judging · 24 left')).toBeTruthy();
+    expect(card.textContent).not.toMatch(/not ready/);
   });
 
   it('offers a turn only to a resident judge with runs left, no wake and not ready', async () => {

@@ -188,13 +188,18 @@ The witness's rulings the screens hold to:
   N judged by you") and on Ready to deliberate, shown to the witness, her
   and her panel alike, and to a witness not on the panel ("You are not on
   this panel") too. One row per judge: the name ("You" for yours), "n of
-  N judged" over their share, a ready chip with when, for a resident judge
+  N judged" over their share, a state chip ("judging · n left"; with
+  every run judged, "judged all · ready opens at the reveal" before it and
+  "judged all · ready not yet marked" after, never "not ready" for a judge
+  waiting on the others, the witness, 2026-11-28; "ready" with when), for a resident judge
   when she was last woken to judge, and a chip while a judging wake of hers
   is queued ("waking · queued") or running ("judging now"). **Give a
   turn** on a resident judge with runs left, not ready and no wake wakes
   her in her sealed judging thread with her next runs. A line says each
   judging wake hands a resident judge the batch's count of runs, the next
-  when those are judged or her turn ends, and that you see counts only.
+  when those are judged, the same again twice if her turn ends with some
+  left and then a turn given here, that ready opens at the reveal, and
+  that you see counts only.
   Counts only: never a category or a model, so judging stays blind. The
   overview's Judging step reads "d of n judges done · j of N runs judged"
   (done is ready) once it is reached.
