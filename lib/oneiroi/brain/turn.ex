@@ -33,6 +33,10 @@ defmodule Oneiroi.Brain.Turn do
   and every call it makes, embeddings included, bills under `regression`.
   """
 
+  # The rows that fingerprint a turn's input rather than name something
+  # it drew on (kumbukumbu#120): never counted as drawn on.
+  @fingerprints ["withheld", "context"]
+
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon.Local
   alias Oneiroi.Apsu.Clock
@@ -913,7 +917,7 @@ defmodule Oneiroi.Brain.Turn do
       captured = %{
         turn_ref: ref,
         messages: Enum.map(messages, &public_message/1),
-        drew_on: length(turn.injections)
+        drew_on: Enum.count(turn.injections, &(&1[:label] not in @fingerprints))
       }
 
       # First contact (spec §6.2): the first captured turn outside a
@@ -1324,7 +1328,7 @@ defmodule Oneiroi.Brain.Turn do
     }
 
     injections =
-      Enum.map(sections, &Map.put(&1.injection, :label, &1.label)) ++
+      Enum.map(sections, &Map.merge(&1.injection, fingerprint(&1))) ++
         Plugins.Index.near_misses(index) ++ capacity_alarm(sections) ++ [transcript]
 
     # The opening carries its own time, as the history does (brain#58):
@@ -1357,8 +1361,49 @@ defmodule Oneiroi.Brain.Turn do
       (sections |> Enum.map(& &1.message) |> Enum.reject(&is_nil/1)) ++
         history ++ notices ++ withheld ++ batched ++ [opening]
 
+    # What sat between the sections and the history, and the whole of
+    # what the model was sent, fingerprinted as the sections are
+    # (kumbukumbu#120).
+    injections =
+      injections ++
+        [
+          digest_of(
+            "withheld",
+            notices ++ withheld,
+            "the withheld markers and the turn's notices, as sent"
+          ),
+          digest_of("context", messages, "everything the model was sent for this turn, in order")
+        ]
+
     %{sections: sections, injections: injections, messages: messages}
   end
+
+  # A turn's input, fingerprinted (kumbukumbu#120; the witness, 2026-11-29,
+  # after a corrupted wake could be ruled out only by elimination): each
+  # piece's length and the SHA-256 of exactly what the model was sent, so
+  # its input can be shown to be what it should have been without its
+  # words kept where they were not before.
+  defp fingerprint(%{label: label} = section) do
+    text =
+      case section do
+        %{message: %{content: content}} when is_binary(content) -> content
+        _no_message -> ""
+      end
+
+    %{label: label, chars: String.length(text), digest: sha256(text)}
+  end
+
+  defp digest_of(label, messages, reason) do
+    text = Enum.map_join(messages, "\n", &"#{&1.role}: #{plain(&1.content)}")
+    %{label: label, tokens: 0, reason: reason, chars: String.length(text), digest: sha256(text)}
+  end
+
+  defp sha256(text), do: :sha256 |> :crypto.hash(text) |> Base.encode16(case: :lower)
+
+  # A message's content as text: a string as itself, anything richer (an
+  # attachment's parts) as its term, so the digest is stable either way.
+  defp plain(content) when is_binary(content), do: content
+  defp plain(content), do: inspect(content)
 
   # A section of pieces (kumbukumbu#111: the journal by its rows, the
   # timeline and the bookmark lanes by their lines) is decided piece by

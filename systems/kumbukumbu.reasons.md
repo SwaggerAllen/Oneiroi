@@ -869,3 +869,6 @@ A judge's reasoning over another resident's candidates is hers until she shares 
 
 ## #119
 "Open" was always "spoken in lately" because a runtime that quits says nothing; an open turn was the one exception with no clock on it, so the conversations nobody would ever finish piled up in her context as company that was not there.
+
+## #120
+The platform could rule itself out as the author of a corrupted context but could not show the input, because the assembled text is kept nowhere and keeping it would keep words the resident never chose to keep. A digest and a length keep nothing readable and still settle the question: what was sent either matches what should have been, or does not.

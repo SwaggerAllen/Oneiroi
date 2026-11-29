@@ -323,7 +323,11 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
       resident_id: resident_id,
       session_key: key,
       turn_ref: turn_ref,
-      injections: Enum.map(injections, &Map.take(&1, [:label, :tokens, :reason, :text, :refs]))
+      injections:
+        Enum.map(
+          injections,
+          &Map.take(&1, [:label, :tokens, :reason, :text, :refs, :chars, :digest])
+        )
     }
 
     with {:ok, _} <- dispatch(command), do: :ok
@@ -820,6 +824,9 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
   end
 
   def injections(scope, turn_ref), do: Scope.run(scope, fn -> Store.injections(turn_ref) end)
+
+  @doc "A turn's input, fingerprinted (kumbukumbu#120): labels, lengths and SHA-256s, never words."
+  def fingerprints(scope, turn_ref), do: Scope.run(scope, fn -> Store.fingerprints(turn_ref) end)
 
   defp censored?(_scope, [], _turn_ref), do: false
 

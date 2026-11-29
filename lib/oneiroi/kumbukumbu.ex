@@ -1063,6 +1063,10 @@ defmodule Oneiroi.Kumbukumbu do
         ]
   defexport(injections(scope, turn_ref), do: Conversations.injections(scope, turn_ref))
 
+  @doc "A turn's input, fingerprinted (kumbukumbu#120): each section's label, length and SHA-256, the withheld markers' and the whole input's; never words."
+  @spec fingerprints(Oneiroi.Scope.t(), String.t()) :: [map()]
+  defexport(fingerprints(scope, turn_ref), do: Conversations.fingerprints(scope, turn_ref))
+
   @doc "A fresh turn ref, for a caller that captures later."
   @spec turn_ref() :: String.t()
   defexport(turn_ref(), do: Conversations.turn_ref())

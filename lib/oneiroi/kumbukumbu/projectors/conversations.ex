@@ -233,6 +233,8 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
             tokens: field(inj, :tokens) || 0,
             reason: field(inj, :reason),
             text: field(inj, :text),
+            chars: field(inj, :chars),
+            digest: field(inj, :digest),
             at: e.at
           }
         end,

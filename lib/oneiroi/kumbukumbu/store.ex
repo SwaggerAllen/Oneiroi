@@ -9,6 +9,10 @@ defmodule Oneiroi.Kumbukumbu.Store do
   custody transfer the new witness is party to nothing that came before,
   which is the export wall (spec §6.12).
   """
+
+  # The rows that fingerprint a turn's input rather than name something
+  # it drew on (kumbukumbu#120).
+  @fingerprints ["withheld", "context"]
   import Ecto.Query, only: [from: 2, dynamic: 1, dynamic: 2]
   import Pgvector.Ecto.Query, only: [cosine_distance: 2]
 
@@ -140,6 +144,8 @@ defmodule Oneiroi.Kumbukumbu.Store do
       field(:tokens, :integer)
       field(:reason, :string)
       field(:text, :string)
+      field(:chars, :integer)
+      field(:digest, :string)
       field(:at, :utc_datetime_usec)
     end
 
@@ -389,8 +395,9 @@ defmodule Oneiroi.Kumbukumbu.Store do
   @doc "How many injections each turn of a session recorded, by turn ref: the inspector's counts."
   @spec drew_on(String.t()) :: %{String.t() => non_neg_integer()}
   def drew_on(key) do
+    # The input's fingerprints (kumbukumbu#120) are not things it drew on.
     from(i in ContextInjection,
-      where: i.session_key == ^key,
+      where: i.session_key == ^key and i.label not in ^@fingerprints,
       group_by: i.turn_ref,
       select: {i.turn_ref, count(i.position)}
     )
@@ -1245,7 +1252,28 @@ defmodule Oneiroi.Kumbukumbu.Store do
   @spec injections(String.t()) :: [ContextInjection.t()]
   def injections(turn_ref),
     do:
-      Repo.all(from(i in ContextInjection, where: i.turn_ref == ^turn_ref, order_by: i.position))
+      Repo.all(
+        from(i in ContextInjection,
+          where: i.turn_ref == ^turn_ref and i.label not in ^@fingerprints,
+          order_by: i.position
+        )
+      )
+
+  @doc """
+  A turn's input, fingerprinted (kumbukumbu#120): every section's label,
+  length and SHA-256, then the withheld markers' and notices', then the
+  whole of what the model was sent. Never words.
+  """
+  @spec fingerprints(String.t()) :: [%{label: String.t(), chars: integer(), digest: String.t()}]
+  def fingerprints(turn_ref),
+    do:
+      Repo.all(
+        from(i in ContextInjection,
+          where: i.turn_ref == ^turn_ref and not is_nil(i.digest),
+          order_by: i.position,
+          select: %{label: i.label, chars: i.chars, digest: i.digest}
+        )
+      )
 
   @doc "Whether a turn was captured sealed (kumbukumbu#95)."
   @spec turn_sealed?(String.t()) :: boolean()
