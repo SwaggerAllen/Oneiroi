@@ -5032,8 +5032,22 @@ defmodule Oneiroi.Brain.Tools do
   # Meaning and remedy as two sentences: joined by a space they read as
   # one, "a chain cannot fork replace the head of the chain" (fixture run
   # 41240586421, turn 12).
-  defp text({:error, %{meaning: meaning, remedy: remedy}}),
-    do: @not_done <> sentence(meaning) <> " " <> sentence(upcase_first(remedy))
+  # A refusal that can name what failed says it first (sunna#121): the
+  # step, the document, what it lacks, before the rule it broke.
+  defp text({:error, %{meaning: meaning, remedy: remedy} = e}) do
+    named =
+      case e do
+        %{details: details} when is_list(details) -> Keyword.get(details, :named)
+        _none -> nil
+      end
+
+    lead =
+      if is_binary(named),
+        do: sentence(upcase_first(named)) <> " " <> sentence(upcase_first(meaning)),
+        else: sentence(meaning)
+
+    @not_done <> lead <> " " <> sentence(upcase_first(remedy))
+  end
 
   defp text({:error, reason}), do: @not_done <> "that did not work: #{inspect(reason)}"
 

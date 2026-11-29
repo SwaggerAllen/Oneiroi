@@ -565,6 +565,12 @@ defmodule Oneiroi.Sunna do
        remedy:
          "promote it with household_promote naming the task and activity; the activity finishes when the copy is made"},
       {:sunna_queue_archived, "the task is archived already", remedy: "nothing to do"},
+      {:sunna_queue_artifact_required,
+       "an activity that acts on a document (a promote-to-house, a gated send, publish, spend or merge) names the document it acts on",
+       remedy: "give it its artifact: a citation, or slot:<name> for a template's slot"},
+      {:sunna_queue_not_attached, "that document is not attached to the task",
+       remedy:
+         "detach a document by the citation the task's documents show (queue_task reads them)"},
       {:sunna_queue_edit_refused,
        "an edit keeps what has started: every activity done, skipped, active, blocked or failed stays where it is, unchanged; the layers before the open one stay as they are; only pending activities are changed, moved or removed, and new ones go in the open layer or after it",
        remedy: "leave started work in place and change only what has not begun"},

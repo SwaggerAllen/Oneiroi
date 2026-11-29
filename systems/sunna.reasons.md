@@ -722,3 +722,6 @@ A rule that judges the whole task on every edit makes yesterday's arrangement a 
 
 ## #120
 A drop says the work was considered and let go, and it stays in what finished as part of the house's history; a task opened by mistake was never work, and keeping it in sight keeps a false entry in every list the house reads. Archiving hides it without erasing it: the events, the page by number and the index document still say what happened, so the mistake stays accountable. Dropping first keeps the one rule for what waits on a task that will not run.
+
+## #121
+A rule enforced when a task opens but not when its template is written lets the house save a template nothing can ever open, and the refusal comes later, to someone else, about a step she did not write. A refusal that states the whole rule without naming what broke it leaves the reader to guess which clause applied; Lily guessed the first clause three times while the last one was the one she broke. Naming the step, and giving a missing artifact its own remedy, turns the refusal into the fix.

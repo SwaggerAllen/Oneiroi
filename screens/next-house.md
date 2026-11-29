@@ -278,8 +278,10 @@ browser's back steps through: `task/<n>`, `task/<n>/act/<id>`,
   open and close. What the shape rule would refuse is listed before
   **Save the template** (sunna#88): a send, publish, spend or merge with
   no review of its slot in front of it, or any of those or a promotion
-  with no slot (a promotion needs no review, sunna#105); tasks already
-  open keep their layers.
+  with no slot (a promotion needs no review, sunna#105), and an
+  implement held by a member rather than a resident's Claude Code or
+  not known yet (sunna#121; its holder list offers only those); tasks
+  already open keep their layers.
 - **Setting up** (witnesses only): the starter templates to add. The
   cutover from the old work queues and its revert are retired with them
   (sunna#102); the house queue runs unless paused.

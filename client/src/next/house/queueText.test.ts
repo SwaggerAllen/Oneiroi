@@ -79,6 +79,11 @@ describe('a template checked before it is saved (§6.1)', () => {
   it('names a throwback that is not earlier, and an empty layer', () => {
     expect(templateProblems([[{ ...review, throwback: '2.1' }]])).toContain("1.1's throwback 2.1 is not an earlier activity.");
     expect(templateProblems([[draft], []])).toContain('Layer 2 is empty.');
+    // sunna#121: an implement fixed to a member could never open a task.
+    const build = { ...draft, name: 'Build it', type: 'implement' };
+    expect(templateProblems([[{ ...build, assignee: 'resident:r1' }]])).toContain("1.1 (implement) is held by a member; give it to a resident's Claude Code, or not known yet.");
+    expect(templateProblems([[{ ...build, assignee: 'claude-code:r1' }]])).toEqual([]);
+    expect(templateProblems([[{ ...build, assignee: 'unknown' }]])).toEqual([]);
   });
 
   it('asks every activity for a name (sunna#90)', () => {

@@ -1028,3 +1028,6 @@ One wrong key looked to the resident like the platform ignoring her, because the
 
 ## #131
 The resident who opens a task by mistake is usually the first to know it; making her ask her witness to tidy it away is a round trip for a decision that is hers, and the drop she already holds would leave the mistake in what finished.
+
+## #132
+The platform did what her edit said and printed it back, and she still read the opposite, because the answer did not say the one number she cared about. A reply that states the consequence in words (parallel, or in order) is read; a layer listing is skimmed. And a refusal that leads with what failed spares the reader from matching a general rule against her own call.

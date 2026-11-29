@@ -177,7 +177,8 @@ defmodule Oneiroi.Sunna.Queues do
         id: household_id,
         name: name,
         title: attrs[:title] || base[:title],
-        layers: holders(attrs[:layers] || base[:layers], attrs[:roles])
+        layers: holders(attrs[:layers] || base[:layers], attrs[:roles]),
+        builders: builders(household_id)
       })
     end
   end

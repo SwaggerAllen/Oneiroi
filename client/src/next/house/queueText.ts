@@ -120,6 +120,8 @@ export function templateProblems(layers: TemplateSpec[][]): string[] {
       if (!s.name.trim()) problems.push(`${at} needs a name.`);
       if (!s.type.trim()) problems.push(`${at} needs a verb.`);
       if (ARTIFACT_BOUND.includes(s.type) && !s.artifact) problems.push(`${at} (${s.type}) needs an artifact slot.`);
+      // Who builds (sunna#117, #121): an implement is held by a resident's Claude Code or nobody yet, never a member.
+      if (s.type === 'implement' && s.assignee && !s.assignee.startsWith('claude-code:') && s.assignee !== 'unknown') problems.push(`${at} (implement) is held by a member; give it to a resident's Claude Code, or not known yet.`);
       if (GATED.includes(s.type)) {
         const before = i > 0 ? layers[i - 1] : [];
         const reviewed = before.some((r) => r.type === 'review' && (r.artifact ?? null) === (s.artifact ?? null) && (r.destination ?? null) === (s.destination ?? null) && r.action === s.type);
