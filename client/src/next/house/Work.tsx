@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '../../api/client';
-import type { QueueCard, QueueOverview } from '../../api/types';
+import type { QueueOverview } from '../../api/types';
 import { Card, Field, Said, Select, TextArea } from '../settings/common';
 import * as css from '../settings/settings.css';
 import { useAct } from '../settings/useAct';
@@ -10,8 +10,8 @@ import { DocumentScreen } from './DocumentScreen';
 import { HOUSE } from './keys';
 import { BackfillPanel } from './BackfillPanel';
 import { Backlog } from './Backlog';
-import { actName, blockedLine, holdersOf, nameOf, since, slugify, stepStatus, taskSummaries, unpinned, type Names, type TaskSummary } from './queueText';
-import { ActivityPage, NewActivityPage, TaskPage, Who } from './TaskPage';
+import { nameOf, since, slugify, type Names } from './queueText';
+import { ActivityPage, NewActivityPage, TaskPage } from './TaskPage';
 import { TemplateActivity, TemplateEditor } from './TemplateEditor';
 import * as w from './work.css';
 import { parseWorkPath, useHouseLive, useWorkNav, workPath } from './workRoutes';
@@ -60,24 +60,18 @@ export function HouseWork() {
 }
 
 /**
- * The task list (the queue mocks' Work): task cards only, activities
- * live on their task's page. Waiting on me shows Your move (a ready or
- * active activity of the open layer is yours); All open adds Under way
- * elsewhere; Project narrows both.
+ * The task list is the backlog (the witness, 2026-11-29: "the queue view
+ * always be the backlog view defaulted to everyone, with the filters
+ * showing the backlog filtered for the particular person"): the house's
+ * batches in their order, for everyone by default, or narrowed to one
+ * member (a resident's Claude Code counting as hers) and to a project.
+ * Your move and later are said on each row, never sections of their own.
  */
 function TaskList({ overview: q, names }: { overview: QueueOverview; names: Names }) {
   const nav = useWorkNav();
   const cards = useQuery({ queryKey: [...QUEUE, 'activities', 'anyone'], queryFn: () => api.queueActivities({ who: 'anyone' }) });
-  // Whose queue (the witness, 2026-11-23): yours, any member's, or everyone's.
-  const [whose, setWhose] = useState<string>(q.me);
+  const [whose, setWhose] = useState<string>('all');
   const [project, setProject] = useState('');
-  const tasks = q.tasks.filter((t) => !project || t.project === project);
-  const all = whose === 'all';
-  // The backlog (sunna#103): the house's order, open and closed.
-  const backlog = whose === 'backlog';
-  const { mine, others, later } = taskSummaries(tasks, cards.data ?? [], all ? q.me : holdersOf(whose));
-  const you = whose === q.me || all;
-  const who = you ? 'Your' : `${nameOf(names, whose)}'s`;
   const members = q.members.filter((m) => m.assignee !== q.me);
   return (
     <>
@@ -89,7 +83,10 @@ function TaskList({ overview: q, names }: { overview: QueueOverview; names: Name
           </button>
         )}
       </div>
-      <div className={w.segmented} role="group" aria-label="Whose queue">
+      <div className={w.segmented} role="group" aria-label="Whose work">
+        <button type="button" className={w.segment} aria-pressed={whose === 'all'} onClick={() => setWhose('all')}>
+          Everyone
+        </button>
         <button type="button" className={w.segment} aria-pressed={whose === q.me} onClick={() => setWhose(q.me)}>
           Mine
         </button>
@@ -98,12 +95,6 @@ function TaskList({ overview: q, names }: { overview: QueueOverview; names: Name
             {m.name}
           </button>
         ))}
-        <button type="button" className={w.segment} aria-pressed={all} onClick={() => setWhose('all')}>
-          Everyone
-        </button>
-        <button type="button" className={w.segment} aria-pressed={backlog} onClick={() => setWhose('backlog')}>
-          Backlog
-        </button>
       </div>
       <div className={w.segmented} role="group" aria-label="Filters">
         <select className={w.select} aria-label="Project" value={project} onChange={(e) => setProject(e.target.value)}>
@@ -118,33 +109,7 @@ function TaskList({ overview: q, names }: { overview: QueueOverview; names: Name
       <QueueSwitch overview={q} />
       {whose.startsWith('resident:') && <LineStatus residentId={whose.slice('resident:'.length)} name={nameOf(names, whose)} witness={q.me.startsWith('witness:')} />}
       {cards.isPending && <p className={css.note}>Reading…</p>}
-      {backlog && cards.data && <Backlog overview={q} names={names} cards={cards.data} />}
-      {!backlog && cards.data && (
-        <>
-          <h2 className={w.section}>{who} move · {mine.length}</h2>
-          {mine.length === 0 && <p className={css.note}>{you ? 'Nothing waits on you.' : `Nothing waits on ${nameOf(names, whose)}.`}</p>}
-          {mine.map((s) => (
-            <TaskCard key={s.task.number} s={s} names={names} me={q.me} mine />
-          ))}
-          {!all && later.length > 0 && (
-            <>
-              <h2 className={w.section}>{you ? 'Yours' : `${nameOf(names, whose)}'s`} later · {later.length}</h2>
-              {later.map((s) => (
-                <TaskCard key={s.task.number} s={s} names={names} me={q.me} />
-              ))}
-            </>
-          )}
-          {all && (
-            <>
-              <h2 className={w.section}>Under way elsewhere · {others.length}</h2>
-              {others.length === 0 && <p className={css.note}>Nothing else is open.</p>}
-              {others.map((s) => (
-                <TaskCard key={s.task.number} s={s} names={names} me={q.me} />
-              ))}
-            </>
-          )}
-        </>
-      )}
+      {cards.data && <Backlog overview={q} names={names} cards={cards.data} whose={whose} project={project} />}
       <Templates overview={q} />
       <BackfillPanel overview={q} />
       <Setup overview={q} />
@@ -223,66 +188,6 @@ function LineStatus({ residentId, name, witness }: { residentId: string; name: s
         </div>
       )}
       <Said said={act.said} />
-    </div>
-  );
-}
-
-/**
- * A task's card: title and number, project and the layer it is at, its
- * documents as chips (each opens the document screen), what is in
- * progress now with whose it is, and a blocked task's blocker and that
- * task's next action.
- */
-function TaskCard({ s, names, me, mine = false }: { s: TaskSummary; names: Names; me: string; mine?: boolean }) {
-  const nav = useWorkNav();
-  const docs = (s.task.documents ?? []).filter((d) => d.citation);
-  const open = () => nav(workPath.task(s.task.number));
-  return (
-    <div
-      role="link"
-      tabIndex={0}
-      className={mine ? w.cardMine : w.card}
-      aria-label={`Task #${s.task.number}: ${s.task.title}`}
-      onClick={open}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter') open();
-      }}
-    >
-      <div className={w.cardHead}>
-        <span className={w.cardTitle}>{s.task.title}</span>
-        <span className={w.number}>#{s.task.number}</span>
-      </div>
-      <span className={w.meta}>
-        {s.task.project} · layer {s.at} of {s.of}
-      </span>
-      {docs.length > 0 && (
-        <div className={w.chips}>
-          {docs.map((d) => (
-            <button
-              key={d.key}
-              type="button"
-              className={w.docChip}
-              title={`${d.role}: ${d.citation}`}
-              onClick={(e) => {
-                e.stopPropagation();
-                nav(workPath.doc(d.citation as string));
-              }}
-            >
-              {unpinned(d.citation as string)}
-            </button>
-          ))}
-        </div>
-      )}
-      {s.now.map((c: QueueCard) => (
-        <div key={c.act} className={w.nowRow}>
-          <span className={`${w.dot} ${w.viewColor[c.view]}`} aria-hidden />
-          <span>{actName(c)}</span>
-          {c.name && <span className={w.typeWord}>{c.type}</span>}
-          <Who assignee={c.assignee} names={names} me={me} />
-          <span className={w.stepStatus}>{stepStatus(c)}</span>
-        </div>
-      ))}
-      {s.blocked && <span className={w.blocked}>{blockedLine(s.blocked, names)}</span>}
     </div>
   );
 }

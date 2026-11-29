@@ -1,4 +1,4 @@
-import type { QueueActivity, QueueCard, QueueDocument, QueueEditEntry, QueueTask } from '../../api/types';
+import type { BacklogEntry, QueueActivity, QueueCard, QueueDocument, QueueEditEntry, QueueTask } from '../../api/types';
 
 /** Assignee to the house's name for it. */
 export type Names = Record<string, string>;
@@ -227,44 +227,43 @@ export function drawLayers(layers: QueueActivity[][], open: number | null): Draw
   });
 }
 
-export interface TaskSummary {
-  task: QueueTask;
-  /** The layer open now, from 1, and how many there are. */
-  at: number;
-  of: number;
-  /** What is in progress now: the open layer's activities not finished. */
-  now: QueueCard[];
-  /** The first blocked card in the open layer, naming its blocker. */
-  blocked: QueueCard | null;
-}
-
 const FINISHED = new Set(['done', 'skipped']);
 
 /**
- * The task list (lily's queue mocks, "Work · the task list"): each open
- * task with where it stands and what is in progress, in two sections:
- * Your move (a ready or active activity of the open layer is yours) and
- * Under way elsewhere.
+ * A person's place in a task (the witness, 2026-11-29: the backlog is
+ * the queue for everyone, filtered by person): their move when an
+ * activity of theirs in the open layer is ready or active, later when
+ * they hold something unfinished further on (or blocked), none when
+ * nothing of theirs is left.
  */
-export function taskSummaries(tasks: QueueTask[], cards: QueueCard[], me: string | string[]): { mine: TaskSummary[]; others: TaskSummary[]; later: TaskSummary[] } {
-  const holders = new Set(Array.isArray(me) ? me : [me]);
-  const mine: TaskSummary[] = [];
-  const others: TaskSummary[] = [];
-  // Tasks where they hold something not yet theirs to do (a later layer, or blocked).
-  const later: TaskSummary[] = [];
-  for (const task of tasks) {
-    if (task.status !== 'open') continue;
-    const own = cards.filter((c) => c.task === task.number);
-    const of = Math.max(task.open_layer === null ? 0 : task.open_layer + 1, ...own.map((c) => c.layer + 1));
-    const now = task.open_layer === null ? [] : own.filter((c) => c.layer === task.open_layer && !FINISHED.has(c.view));
-    const s: TaskSummary = { task, at: (task.open_layer ?? of - 1) + 1, of, now, blocked: now.find((c) => c.view === 'blocked') ?? null };
-    if (now.some((c) => holders.has(c.assignee) && (c.view === 'ready' || c.view === 'active'))) mine.push(s);
-    else {
-      others.push(s);
-      if (own.some((c) => holders.has(c.assignee) && !FINISHED.has(c.view))) later.push(s);
-    }
-  }
-  return { mine, others, later };
+export type Standing = 'move' | 'later' | null;
+
+export function standingOf(task: QueueTask | undefined, cards: QueueCard[], holders: string[]): Standing {
+  const theirs = cards.filter((c) => c.task === task?.number && holders.includes(c.assignee) && !FINISHED.has(c.view));
+  if (theirs.length === 0) return null;
+  const open = task?.open_layer ?? null;
+  return theirs.some((c) => c.layer === open && (c.view === 'ready' || c.view === 'active')) ? 'move' : 'later';
+}
+
+/** A backlog entry as a filtered view shows it: its rank in the whole backlog, and its tasks shown, each with theirs. */
+export type ShownEntry = { entry: BacklogEntry; i: number; rank: string; tasks: { n: number; rank: string }[] };
+
+/**
+ * The backlog for one view (the witness, 2026-11-29): everyone's, or the
+ * tasks a person holds unfinished work in (a resident's Claude Code
+ * counting as hers), narrowed by project. Ranks stay the whole
+ * backlog's, so 2.3 means the same in every view; a batch with nothing
+ * shown is left out.
+ */
+export function backlogFor(entries: BacklogEntry[], tasks: Map<number, QueueTask>, cards: QueueCard[], whose: string, project: string): ShownEntry[] {
+  const holders = whose === 'all' ? null : holdersOf(whose);
+  const shows = (n: number) => (!project || tasks.get(n)?.project === project) && (holders === null || standingOf(tasks.get(n), cards, holders) !== null);
+  return entries.flatMap((entry, i): ShownEntry[] => {
+    const rank = String(i + 1);
+    if (entry.kind === 'task') return shows(entry.number) ? [{ entry, i, rank, tasks: [{ n: entry.number, rank }] }] : [];
+    const shown = entry.tasks.map((n, j) => ({ n, rank: `${rank}.${j + 1}` })).filter((t) => shows(t.n));
+    return shown.length > 0 || (holders === null && !project) ? [{ entry, i, rank, tasks: shown }] : [];
+  });
 }
 
 /**
