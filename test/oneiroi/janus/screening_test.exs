@@ -17,6 +17,7 @@ defmodule Oneiroi.Janus.ScreeningTest do
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures
   alias Oneiroi.Janus
+  alias Oneiroi.Janus.Successions
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba
   alias Oneiroi.Nisaba.Provider.Fake
@@ -58,6 +59,20 @@ defmodule Oneiroi.Janus.ScreeningTest do
         started_at: Clock.now(),
         resident: who.actor
       })
+
+  defp wakes_for(id, for) do
+    Oneiroi.Scope.platform(fn ->
+      Oneiroi.Repo.all(
+        from(j in Oban.Job,
+          where:
+            j.worker == "Oneiroi.Janus.WakeWorker" and
+              fragment("? @> ?", j.args, ^%{"for" => for, "of" => id}),
+          order_by: j.id,
+          select: j.args
+        )
+      )
+    end)
+  end
 
   # A judge's judging wakes on her succession, in the order enqueued.
   defp judge_wakes(id, judge) do
@@ -234,6 +249,7 @@ defmodule Oneiroi.Janus.ScreeningTest do
         Oneiroi.Repo.all(
           from(j in Oban.Job,
             where: j.worker == "Oneiroi.Janus.WakeWorker" and j.args["resident_id"] == ^who,
+            order_by: j.id,
             select: j.args["note"]
           )
         )
@@ -550,6 +566,23 @@ defmodule Oneiroi.Janus.ScreeningTest do
         do: :ok = Janus.judge_run(id, r.run, %{category: "OBSERVED"}, ctx.andrew)
 
     assert Janus.judging(id, "resident:#{id}").revealed
+
+    # The reveal wakes her, a resident judge, to review her results and
+    # mark ready (janus#60), in her sealed judging thread.
+    results = for args <- wakes_for(id, "results:resident:#{id}"), do: args
+    assert [%{"session" => key, "note" => note}] = results
+    assert is_binary(key)
+    assert note =~ "Results, on your succession"
+    assert note =~ "succession_results ready"
+    assert Successions.still?(id, "results:resident:#{id}")
+
+    # A turn given after it is her results turn again, the same one while
+    # it still waits (a duplicate within the minute is one job); once she
+    # is ready, none stands.
+    assert :ok = Janus.give_judge_turn(id, "resident:#{id}", ctx.andrew)
+    assert length(wakes_for(id, "results:resident:#{id}")) == 1
+    :ok = Janus.mark_results_ready(id, ctx.lily.actor)
+    refute Successions.still?(id, "results:resident:#{id}")
   end
 
   # janus#59 (the witness, 2026-11-28: "judges need to be able to be woken

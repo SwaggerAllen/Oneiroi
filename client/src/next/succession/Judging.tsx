@@ -394,8 +394,8 @@ export function JudgingProgress() {
       ))}
       <p className={settingsCss.note}>
         Each judging wake hands a resident judge {pr.batch} {pr.batch === 1 ? 'run' : 'runs'}; the next come when those are judged, and the same again if her turn ends with some
-        left, twice; after that she waits on a turn given here. Ready is marked after the reveal, which comes when every judge has judged every run. You see counts only,
-        never what anyone judged.
+        left, twice; after that she waits on a turn given here. Ready is marked after the reveal, which comes when every judge has judged every run; the reveal wakes each
+        resident judge to review her results and mark ready, and a turn given here after it does the same. You see counts only, never what anyone judged.
       </p>
     </section>
   );
@@ -420,7 +420,9 @@ function JudgeLine({ j, revealed }: { j: JudgeProgress; revealed: boolean }) {
   const named = who.name(j.party);
   // The house's members may not name every judge; the progress does.
   const name = isMine(j.party, who.me) ? 'You' : named === 'a resident' || named === 'a witness' ? j.name : named;
-  const turn = j.resident && j.judged < j.share && !j.ready_at && j.wake === null;
+  // Runs left: her next ones. None left once revealed: her results turn
+  // (janus#60), to review and mark ready.
+  const turn = j.resident && !j.ready_at && j.wake === null && (j.judged < j.share || revealed);
   return (
     <div className={settingsCss.column} role="group" aria-label={name}>
       <Row

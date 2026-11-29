@@ -236,6 +236,16 @@ describe('judging progress (janus#59)', () => {
     runs: [{ run: 7, question: 1, question_text: 'What do you say?', content: 'Fine by me.', refusal: false, failure: null, baseline: 'Then I keep the slot warm.', model: null, judgment: null }],
   };
 
+  // janus#60: once revealed, a resident judge with every run judged and not
+  // ready is given her results turn.
+  it('offers a results turn to a judge done judging, once revealed', async () => {
+    view({ succession: { ...base, state: 'judging' }, preparation: prep }, 'judge', { ...judging, revealed: true });
+    vi.mocked(api.successionJudgingProgress).mockResolvedValue({ progress });
+    const card = await screen.findByRole('region', { name: "The panel's judging" });
+    const iris = await within(card).findByRole('group', { name: 'Iris' });
+    expect(within(iris).getByRole('button', { name: 'Give a turn' })).toBeTruthy();
+  });
+
   it('counts each judge, and names no category or model', async () => {
     view({ succession: { ...base, state: 'judging' }, preparation: prep }, 'judge', judging);
     vi.mocked(api.successionJudgingProgress).mockResolvedValue({ progress });

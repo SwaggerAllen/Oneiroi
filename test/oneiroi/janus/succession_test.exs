@@ -70,6 +70,7 @@ defmodule Oneiroi.Janus.SuccessionTest do
         Oneiroi.Repo.all(
           from(j in Oban.Job,
             where: j.worker == "Oneiroi.Janus.WakeWorker",
+            order_by: j.id,
             select: j.args["note"]
           )
         )
@@ -237,6 +238,7 @@ defmodule Oneiroi.Janus.SuccessionTest do
             where:
               j.worker == "Oneiroi.Janus.WakeWorker" and
                 fragment("?->>'note' LIKE '%stated your succession''s envelope%'", j.args),
+            order_by: j.id,
             select: j.args["note"]
           )
         )

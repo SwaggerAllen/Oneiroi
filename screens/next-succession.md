@@ -201,7 +201,10 @@ The witness's rulings the screens hold to:
   when she was last woken to judge, and a chip while a judging wake of hers
   is queued ("waking · queued") or running ("judging now"). **Give a
   turn** on a resident judge with runs left, not ready and no wake wakes
-  her in her sealed judging thread with her next runs. A line says each
+  her in her sealed judging thread with her next runs; once revealed, on
+  a resident judge with every run judged and not ready, it wakes her to
+  review her results and mark ready (janus#60), as the reveal itself
+  does. A line says each
   judging wake hands a resident judge the batch's count of runs, the next
   when those are judged, the same again twice if her turn ends with some
   left and then a turn given here, that ready opens at the reveal, and

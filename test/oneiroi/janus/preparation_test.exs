@@ -147,6 +147,7 @@ defmodule Oneiroi.Janus.PreparationTest do
         Oneiroi.Repo.all(
           from(j in Oban.Job,
             where: j.worker == "Oneiroi.Janus.WakeWorker",
+            order_by: j.id,
             select: j.args["note"]
           )
         )
