@@ -1385,9 +1385,16 @@ defmodule Oneiroi.Janus.Successions do
         &(&1.party == party)
       )
 
-  # Her judging wakes, newest first: what each handed her and how it stands.
+  # Her judging wakes, newest first: what each handed her and how it
+  # stands. Under her succession's scope of its own: a tool's process
+  # carries none, and the judgment that read it raised in production
+  # (2026-11-28, Scarlett's two failed saves) while the tests' leaked
+  # scope hid it.
   defp judge_jobs(resident_id, judge),
-    do: Jobs.recent(@wake, %{"for" => "judge:resident:#{judge}", "of" => resident_id})
+    do:
+      Scope.resident(resident_id, fn ->
+        Jobs.recent(@wake, %{"for" => "judge:resident:#{judge}", "of" => resident_id})
+      end)
 
   defp name_of(resident_id) do
     case AgathosDaimon.fetch(resident_id) do

@@ -74,12 +74,17 @@ defmodule Oneiroi.Janus.ScreeningTest do
     end)
   end
 
-  defp drain(queue),
-    do:
-      assert(
-        %{failure: 0, discard: 0} =
-          Oban.drain_queue(queue: queue, with_safety: false, with_recursion: true)
-      )
+  # Draining runs each job in this process, and a worker takes the
+  # platform scope and keeps it: cleared after, so a later call that runs
+  # a query with no scope of its own raises here as it does in production
+  # (2026-11-28: the judgment's job read raised in a tool's process and
+  # passed in this suite under the leaked scope).
+  defp drain(queue) do
+    assert %{failure: 0, discard: 0} =
+             Oban.drain_queue(queue: queue, with_safety: false, with_recursion: true)
+
+    Process.delete(:oneiroi_scope)
+  end
 
   # Opened, forked, a pool of two, two questions, C0 frozen.
   defp prepared(ctx) do
@@ -578,6 +583,26 @@ defmodule Oneiroi.Janus.ScreeningTest do
     [next | _] = Enum.reverse(judge_wakes(id, ctx.scarlett.id))
     assert length(next["runs"]) == 1 and next["nudge"] == 0 and next["session"] == key
     assert next["note"] =~ "These are your last."
+
+    # From a process with no scope, as a tool's call runs in production:
+    # the judgment and the progress read take their own.
+    unscoped = fn f ->
+      Task.await(
+        Task.async(fn ->
+          Process.delete(:oneiroi_scope)
+          f.()
+        end)
+      )
+    end
+
+    [m | _] = hd(judge_wakes(id, id))["runs"]
+
+    assert :ok =
+             unscoped.(fn ->
+               Janus.judge_run(id, m, %{category: "OBSERVED"}, ctx.lily.actor)
+             end)
+
+    assert %{judges: [_ | _]} = unscoped.(fn -> Janus.judging_progress(id, "resident:#{id}") end)
 
     # Progress, counts only, for her witness, her and the panel alike.
     witness = "witness:#{ctx.witness.id}"
