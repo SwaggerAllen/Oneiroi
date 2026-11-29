@@ -1253,6 +1253,8 @@ export interface Room {
   round: number;
   opened_at: string | null;
   close_at: string | null;
+  /** The live turn (janus#63): a resident judge's, issued at `at`; null while the room is stopped. */
+  turn?: { number: number; party: Party; at: string } | null;
   posts: RoomPost[];
   drafts: RoomDraft[];
   channel: { number: number; party: Party; text: string; at: string }[];

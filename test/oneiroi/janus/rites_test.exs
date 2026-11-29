@@ -19,6 +19,9 @@ defmodule Oneiroi.Janus.RitesTest do
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures
   alias Oneiroi.Janus
+  alias Oneiroi.Janus.Rites
+  alias Oneiroi.Janus.Successions
+  alias Oneiroi.Janus.WakeWorker
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba
   alias Oneiroi.Seshat
@@ -178,32 +181,72 @@ defmodule Oneiroi.Janus.RitesTest do
 
     assert {:error, %{kind: :janus_too_early}} = Janus.call_close(id, "enough", ctx.lily.actor)
 
-    # A round of skips is quiet: nothing starts until silence or a witness's word.
-    :ok = Janus.room_act(id, "skip", nil, ctx.andrew)
+    # The house's round robin (janus#63): the first round's first turn is
+    # the one resident judge's, woken for it.
+    assert %{room_turn: 1, room_turn_party: party} = Janus.succession(id)
+    assert party == "resident:#{ctx.scarlett.id}"
+    assert [turn_note] = wake_notes(ctx.scarlett.id) |> Enum.filter(&(&1 =~ "Your turn"))
+    assert turn_note =~ "round 1"
+
+    # A witness is never held to a turn, nor capped in a round.
+    :ok = Janus.room_act(id, "say", "First thought.", ctx.andrew)
+    :ok = Janus.room_act(id, "say", "And a second.", ctx.andrew)
+    assert %{round: 1, room_turn: 1} = Janus.succession(id)
+
+    # Her turn spent, the round over with words in it: the next starts,
+    # its turn hers again.
     assert tool(ctx.scarlett, "succession_room", %{action: "skip", resident: "Lily"}) =~ "Done"
-    assert %{round: 1} = Janus.succession(id)
-    assert {:error, %{kind: :janus_room_acted}} = Janus.room_act(id, "skip", nil, ctx.andrew)
+    assert %{round: 2, room_turn: 2} = Janus.succession(id)
+
+    # Her turn's wake ending unspent ends the turn; nothing said, the
+    # room stops.
+    assert :ok =
+             WakeWorker.run(%{
+               "resident_id" => ctx.scarlett.id,
+               "note" => "Your turn.",
+               "for" => "room_turn:2",
+               "of" => id
+             })
+
+    assert %{round: 2, room_turn: nil, episode: episode} = Janus.succession(id)
+
+    # Its window's timer, firing after, is nothing; a wake for it no
+    # longer stands.
+    :ok = Rites.timer(id, episode, "room_turn", 2)
+    assert %{round: 2, room_turn: nil} = Janus.succession(id)
+    refute Successions.still?(id, "room_turn:2")
+
+    # A pass needs a turn; a word into a stopped room starts the next round.
+    assert {:error, %{kind: :janus_room_not_your_turn}} =
+             Janus.room_act(id, "skip", nil, ctx.scarlett.actor)
+
     :ok = Janus.room_act(id, "say", "One more thing.", ctx.andrew)
-    assert %{round: 2} = Janus.succession(id)
+    assert %{round: 3, room_turn: 3} = Janus.succession(id)
 
     assert tool(ctx.scarlett, "succession_room", %{action: "read", resident: "Lily"}) =~
              "One more thing."
 
-    # A draft is no turn, but it starts a round (janus#61): every other
-    # resident judge in the room is woken to the draft itself.
-    before = wake_notes(ctx.scarlett.id)
+    # A draft is a post, no turn spent (janus#61, #63).
     {:ok, 1} = Janus.draft(id, "fake/model", "Her voice carries.", ctx.andrew)
-    assert %{round: 3} = Janus.succession(id)
-    assert [note] = wake_notes(ctx.scarlett.id) -- before
-    assert note =~ "draft 1, by her witness; it recommends fake/model"
-    assert note =~ "succession_room endorse, draft: 1"
+    assert %{round: 3, room_turn: 3} = Janus.succession(id)
     :ok = Janus.endorse(id, 1, true, ctx.andrew)
+
+    # Every judge's endorsement wakes each resident judge to rest her case.
+    before = wake_notes(ctx.scarlett.id)
 
     assert tool(ctx.scarlett, "succession_room", %{action: "endorse", resident: "Lily", draft: 1}) =~
              "endorsed"
 
+    assert [note] = wake_notes(ctx.scarlett.id) -- before
+
+    assert note =~
+             "Draft 1 of the recommendation on Lily's succession has every judge's endorsement"
+
+    # Rest is hers at any time, her turn or not.
+    # Rested, she stays in the rotation: the round had words, the next is
+    # hers.
     assert tool(ctx.scarlett, "succession_room", %{action: "rest", resident: "Lily"}) =~ "Done"
-    assert %{round: 3} = Janus.succession(id)
+    assert %{round: 4, room_turn: 4} = Janus.succession(id)
     :ok = Janus.room_act(id, "rest", nil, ctx.andrew)
 
     assert %{

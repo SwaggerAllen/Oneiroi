@@ -563,6 +563,13 @@ defmodule OneiroiWeb.SuccessionController do
             round: room.succession.round,
             opened_at: room.succession.deliberation_opened_at,
             close_at: room.succession.close_at,
+            turn:
+              room.succession.room_turn &&
+                %{
+                  number: room.succession.room_turn,
+                  party: room.succession.room_turn_party,
+                  at: room.succession.room_turn_at
+                },
             posts:
               Enum.map(room.posts, &Map.take(&1, [:number, :round, :party, :act, :text, :at])),
             drafts:

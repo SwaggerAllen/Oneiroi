@@ -355,7 +355,7 @@ export function Ready({ s, p, back }: PageProps) {
       ))}
       <p className={settingsCss.note}>
         Once open, the room runs to its end: every judge rests, or {name} calls it closed. She is asked at 50 minutes and every hour after; when she calls it, the panel has 10
-        minutes. Quiet for 10 minutes, everyone is woken.
+        minutes. Its rounds run as the house's round robin, a turn each for the resident judges; a round with nothing said stops it, and 10 quiet minutes start the next.
       </p>
       <div className={settingsCss.row}>
         {!mine && (

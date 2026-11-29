@@ -355,14 +355,15 @@ describe('the results filter (the witness, 2026-11-29)', () => {
   });
 });
 
-describe('a draft in the room (janus#61)', () => {
-  it('lands in the thread, in order with the posts, and says a round started for it', async () => {
+describe('a draft in the room (janus#61, #63)', () => {
+  it('lands in the thread like a post, in order with the posts, and shows whose turn it is', async () => {
     view({ succession: { ...base, state: 'deliberating', forked: true, forked_at: 'x' }, preparation: prep }, 'deliberation/thread');
     vi.mocked(api.room).mockResolvedValue({
       room: {
         round: 3,
         opened_at: '2026-11-29T10:00:00Z',
         close_at: null,
+        turn: { number: 4, party: 'resident:r2', at: '2026-11-29T10:06:00Z' },
         posts: [{ number: 1, round: 2, party: 'resident:r2', act: 'say', text: 'I lean dear.', at: '2026-11-29T10:05:00Z' }],
         drafts: [{ draft: 1, party: 'witness:a1', model: 'a/one', basis: 'Her voice carries.', endorsed: ['witness:a1'], at: '2026-11-29T10:06:00Z' }],
         channel: [],
@@ -372,7 +373,8 @@ describe('a draft in the room (janus#61)', () => {
     const draft = await screen.findByRole('article', { name: 'Draft 1' });
     expect(draft.textContent).toMatch(/Recommend a\/one/);
     expect(draft.textContent).toMatch(/Her voice carries\./);
-    expect(draft.textContent).toMatch(/a round started for it/);
+    expect(draft.textContent).not.toMatch(/a round started/);
+    expect(screen.getByRole('status').textContent).toMatch(/^Turn 4: .+'s, since/);
     const articles = screen.getAllByRole('article');
     expect(articles.indexOf(draft)).toBeGreaterThan(articles.findIndex((a) => a.textContent?.includes('I lean dear.')));
   });

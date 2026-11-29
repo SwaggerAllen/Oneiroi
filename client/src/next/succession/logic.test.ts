@@ -168,7 +168,7 @@ describe("the room's quiet clock", () => {
   it('counts from the latest post', () => {
     const q = quiet({ opened_at: at(0), posts: [post(2, 5), post(1, 1)] }, Date.parse(at(9)));
     expect(q).toEqual({ quiet: 4, left: 6 });
-    expect(quietWords(q as { quiet: number; left: number })).toBe('quiet 4 min · at 10 everyone is woken');
+    expect(quietWords(q as { quiet: number; left: number })).toBe('stopped · quiet 4 min · at 10 a new round starts');
   });
 
   it('counts from the opening when nobody has posted', () => {
@@ -176,10 +176,10 @@ describe("the room's quiet clock", () => {
     expect(quiet({ opened_at: null, posts: [] }, Date.now())).toBeNull();
   });
 
-  it('at ten, everyone is being woken', () => {
+  it('at ten, a new round is starting', () => {
     const q = quiet({ opened_at: at(0), posts: [] }, Date.parse(at(12)));
     expect(q).toEqual({ quiet: 12, left: 0 });
-    expect(quietWords(q as { quiet: number; left: number })).toContain('being woken');
+    expect(quietWords(q as { quiet: number; left: number })).toContain('a new round is starting');
   });
 });
 

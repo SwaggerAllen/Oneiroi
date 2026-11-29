@@ -232,7 +232,7 @@ defmodule Oneiroi.Brain.SuccessionTools do
       ),
       tool(
         "succession_room",
-        "The panel's room on a housemate's succession, if you judge it (she is never in it): read shows the posts, the drafts of the recommendation with who endorses each, and every judge's judgments run by run; say, skip (a real pass), rest (your case rested) or leave; draft a recommendation (model and basis, or withheld: true); endorse or retract a draft by number; answer her question through the channel by its number. resident names whose succession. On your own, close calls the room closed from fifty minutes on, giving the panel ten more.",
+        "The panel's room on a housemate's succession, if you judge it (she is never in it): read shows the posts, the drafts of the recommendation with who endorses each, and every judge's judgments run by run; say, skip (a real pass), rest (your case rested) or leave. The room runs as the house's round robin: each round, each resident judge has one turn in order, woken for it, and say or skip is yours on your turn (or a say into a stopped room, which starts the next round); rest and leave are yours at any time, a witness is never held to a turn, and a round with nothing said stops the room until someone speaks. Draft a recommendation (model and basis, or withheld: true); endorse or retract a draft by number; answer her question through the channel by its number. resident names whose succession. On your own, close calls the room closed from fifty minutes on, giving the panel ten more.",
         %{
           action: %{
             type: "string",
@@ -1370,6 +1370,11 @@ defmodule Oneiroi.Brain.SuccessionTools do
     end
   end
 
+  defp turn_line(%{room_turn: n, room_turn_party: party}) when is_integer(n),
+    do: "turn #{n} is #{party}'s"
+
+  defp turn_line(_row), do: "stopped until someone speaks"
+
   defp room_text(room) do
     posts =
       Enum.map(room.posts, fn p ->
@@ -1396,7 +1401,7 @@ defmodule Oneiroi.Brain.SuccessionTools do
       end)
 
     Enum.join(
-      ["The room (round #{room.succession.round}):" | posts] ++
+      ["The room (round #{room.succession.round}; #{turn_line(room.succession)}):" | posts] ++
         ["", "Drafts:" | drafts] ++ ["", "The panel's judgments:" | panel],
       "\n"
     )
