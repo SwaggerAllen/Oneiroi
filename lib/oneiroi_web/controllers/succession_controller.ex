@@ -22,6 +22,7 @@ defmodule OneiroiWeb.SuccessionController do
   @witness_only [
     :propose,
     :withdraw,
+    :clear,
     :backup,
     :envelope,
     :pool_add,
@@ -281,6 +282,29 @@ defmodule OneiroiWeb.SuccessionController do
         422,
         :fields_required,
         :web_succession_withdraw_note_required,
+        "note is required"
+      )
+
+  operation(:clear,
+    summary:
+      "Clear an ended succession from the screens (janus#65), her witness's, with a note; its records are kept",
+    parameters: [id: [in: :path, type: :string]],
+    request_body:
+      {"why", "application/json",
+       %Schema{type: :object, required: [:note], properties: %{note: %Schema{type: :string}}}},
+    responses: [no_content: "cleared"]
+  )
+
+  def clear(conn, %{"id" => id, "note" => note}) when is_binary(note),
+    do: respond(conn, Janus.clear(id, note, actor(conn)))
+
+  def clear(conn, _params),
+    do:
+      problem(
+        conn,
+        422,
+        :fields_required,
+        :web_succession_clear_note_required,
         "note is required"
       )
 

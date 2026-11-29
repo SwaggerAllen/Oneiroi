@@ -40,6 +40,12 @@ defmodule Oneiroi.Janus.Events do
     use Oneiroi.Event, version: 1, decision: true, fields: [:id, :episode], export: false
   end
 
+  # An ended succession cleared from the screens by her witness
+  # (janus#65): its records kept, the screens back at their start.
+  defmodule Cleared do
+    use Oneiroi.Event, version: 1, decision: true, fields: [:id, :episode], export: false
+  end
+
   defmodule Forked do
     # The fork copy (janus#4, sima-qian#67): its id, the last of her
     # resident events it holds, her repository's commit it copied, and

@@ -1202,6 +1202,8 @@ export const api = {
   proposeSuccession: (residentId: string, note: string, dryRun: boolean) =>
     call<void>('POST', `/v1/residents/${residentId}/succession`, { note, dry_run: dryRun }),
   withdrawSuccession: (residentId: string, note: string) => call<void>('POST', `/v1/residents/${residentId}/succession/withdraw`, { note }),
+  // An ended succession cleared from the screens by her witness (janus#65); its records are kept.
+  clearSuccession: (residentId: string, note: string) => call<void>('POST', `/v1/residents/${residentId}/succession/clear`, { note }),
   // The fork made again for an open succession with none (janus#35).
   retryFork: (residentId: string) => call<void>('POST', `/v1/residents/${residentId}/succession/fork`),
   successionBackup: (residentId: string, url: string, token: string) =>

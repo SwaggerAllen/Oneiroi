@@ -259,6 +259,10 @@ The witness's rulings the screens hold to:
   their category and favorite, argument, evidence and uncertainty; then
   the room's posts with who, round and time; then the drafts, each with
   its model or withheld, who drafted it, its basis and who endorsed it.
+  Once ended, **Clear the succession** (janus#65, the witness,
+  2026-11-29), with a why and asked twice: the screens go back to where
+  a new succession starts, its records kept, this page and its archive
+  no longer showing it.
 - **Disclosure log** (`log`). Every serving, newest first: to whom, the
   stage, what, its reference and digest.
 - **Her side** (`hers`). Her succession tools by name and what each

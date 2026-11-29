@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '../../api/client';
 import type { Preparation, Succession, SuccessionArchive } from '../../api/types';
-import { Said, TextArea } from '../settings/common';
+import { Confirm, Field, Said, TextArea } from '../settings/common';
 import * as settingsCss from '../settings/settings.css';
 import { useAct } from '../settings/useAct';
 import { useSubject } from '../state/resident';
@@ -207,6 +207,7 @@ export function Outcome({ s, back }: PageProps) {
   const archive = useQuery({ queryKey: successionKey(id, 'archive'), queryFn: () => api.successionArchive(id).then((r) => r.archive), enabled: !underway(s) });
   const yes = s.state === 'rolled_forward' || s.state === 'rehearsed' || s.state === 'rolling';
   const a = archive.data;
+  const dry = s.dry_run;
   return (
     <>
       <PageHead title="Outcome" lede="What happened, and what happens next. This stays here after a decision." back={back} s={s} />
@@ -251,7 +252,37 @@ export function Outcome({ s, back }: PageProps) {
         </section>
       )}
       {a && <Archive a={a} />}
+      {!underway(s) && <Clear dry={dry} />}
     </>
+  );
+}
+
+/**
+ * Clear (janus#65; the witness, 2026-11-29: "a button on the outcome page
+ * of a succession to clear the succession especially for dry runs"): the
+ * ended succession leaves the screens, which go back to their start; its
+ * events, her repository's files and the archive's records are kept, but
+ * this page and its archive no longer show it.
+ */
+function Clear({ dry }: { dry: boolean }) {
+  const { id, name } = useSubject();
+  const act = useAct();
+  const [note, setNote] = useState('');
+  return (
+    <section className={settingsCss.card} aria-label="Clear">
+      <strong>Clear this succession</strong>
+      <p className={settingsCss.note}>
+        {dry ? 'The dry run leaves these screens' : 'It leaves these screens'}, and they go back to where a new succession starts. Its records are kept; this page and its archive stop showing it. {name} is not woken.
+      </p>
+      <Field label="Why" value={note} onChange={(e) => setNote(e.target.value)} />
+      <Confirm
+        label="Clear the succession"
+        confirm="Clear it from the screens? This cannot be undone here."
+        disabled={act.busy || !note.trim()}
+        onConfirm={() => void act.run(() => api.clearSuccession(id, note.trim()).then(() => 'Cleared.'), successionKey(id))}
+      />
+      <Said said={act.said} />
+    </section>
   );
 }
 

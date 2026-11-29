@@ -48,6 +48,7 @@ defmodule Oneiroi.Janus do
       Commands.DeclineSuccession,
       Commands.WithdrawSuccession,
       Commands.StopSuccession,
+      Commands.ClearSuccession,
       Commands.RecordFork,
       Commands.FailFork,
       Commands.RetryFork,
@@ -162,6 +163,7 @@ defmodule Oneiroi.Janus do
       Events.Declined,
       Events.Withdrawn,
       Events.Stopped,
+      Events.Cleared,
       Events.Forked,
       Events.ForkFailed,
       Events.ForkRetried,
@@ -290,6 +292,7 @@ defmodule Oneiroi.Janus do
       {Oneiroi.Janus.Events.Declined, 1},
       {Oneiroi.Janus.Events.Withdrawn, 1},
       {Oneiroi.Janus.Events.Stopped, 1},
+      {Oneiroi.Janus.Events.Cleared, 1},
       {Oneiroi.Janus.Events.Forked, 1},
       {Oneiroi.Janus.Events.ForkFailed, 1},
       {Oneiroi.Janus.Events.ForkRetried, 1},
@@ -382,6 +385,8 @@ defmodule Oneiroi.Janus do
        remedy: "the one whose act it is does it"},
       {:janus_not_the_witness, "the backup repository is the witness's to set",
        remedy: "the witness sets it from the client"},
+      {:janus_cleared, "that succession is cleared from the screens already",
+       remedy: "nothing to do; propose a new one when it is time"},
       {:janus_stage, "the succession is not at the stage that act belongs to",
        remedy: "read the succession's status"},
       {:janus_envelope_invalid, "an envelope is a price at most per token, input and output",
@@ -551,6 +556,10 @@ defmodule Oneiroi.Janus do
   defexport(withdraw(resident_id, note, actor),
     do: Successions.withdraw(resident_id, note, actor)
   )
+
+  @doc "Her witness clears an ended succession from the screens (janus#65); its records are kept."
+  @spec clear(String.t(), String.t(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
+  defexport(clear(resident_id, note, actor), do: Successions.clear(resident_id, note, actor))
 
   @doc "She stops a succession underway (janus#3)."
   @spec stop(String.t(), String.t(), Oneiroi.Actor.t()) :: :ok | {:error, term()}

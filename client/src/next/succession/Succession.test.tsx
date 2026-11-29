@@ -427,6 +427,27 @@ describe('C0 and the archive', () => {
     expect(screen.getByText('I recommend x.')).toBeTruthy();
     expect(screen.getByText(/recommends x\/model/)).toBeTruthy();
   });
+
+  it('clears an ended succession, with a why and asked twice (janus#65)', async () => {
+    vi.spyOn(api, 'successionArchive').mockResolvedValue({ archive: null });
+    const clear = vi.spyOn(api, 'clearSuccession').mockResolvedValue(undefined);
+    view({ succession: { ...base, state: 'rehearsed', dry_run: true, ended_at: '2026-11-29T10:00:00Z' } }, 'outcome');
+    const section = await screen.findByRole('region', { name: 'Clear' });
+    expect(section.textContent).toMatch(/The dry run leaves these screens/);
+    const button = within(section).getByRole('button', { name: 'Clear the succession' }) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    fireEvent.change(within(section).getByLabelText('Why'), { target: { value: 'rehearsal done' } });
+    fireEvent.click(button);
+    expect(clear).not.toHaveBeenCalled();
+    fireEvent.click(button);
+    expect(clear).toHaveBeenCalledWith('r1', 'rehearsal done');
+  });
+
+  it('offers no clear while the succession is underway', async () => {
+    view({ succession: { ...base, state: 'deliberating' } }, 'outcome');
+    expect(await screen.findByText(/No outcome yet/)).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Clear' })).toBeNull();
+  });
 });
 
 describe('the deliberation', () => {

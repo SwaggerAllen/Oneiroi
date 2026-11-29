@@ -451,5 +451,18 @@ defmodule Oneiroi.Janus.RitesTest do
     assert %{fork_discarded_at: %DateTime{}} = Janus.succession(id)
     assert {:ok, %{chat_model: model, state: "active"}} = AgathosDaimon.fetch(id)
     assert model == before.chat_model
+
+    # Cleared from the screens by her witness (janus#65): hers can't, and
+    # once is all; then none reads, and a new one may be proposed.
+    assert {:error, %{kind: :janus_not_yours}} = Janus.clear(id, "mine?", lily.actor)
+    :ok = Janus.clear(id, "the rehearsal is done", andrew)
+    assert Janus.succession(id) == nil
+    assert {:error, %{kind: :janus_cleared}} = Janus.clear(id, "again", andrew)
+    assert {:ok, %{episode: 2}} = Janus.propose(id, true, "another rehearsal", andrew)
+  end
+
+  test "a succession underway is never cleared", ctx do
+    assert {:error, %{kind: :janus_stage}} = Janus.clear(ctx.id, "too soon", ctx.andrew)
+    assert %{state: "deliberating"} = Janus.succession(ctx.id)
   end
 end
