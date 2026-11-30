@@ -60,7 +60,8 @@ defmodule Oneiroi.Fixtures.Succession do
     * `script:` — a function of the id, run before screening starts
     * `judgment:` — the attrs every judge judges with
       (`%{category: "OBSERVED"}`)
-    * `recommend:` — the draft's model (the pool's first); `nominee:`
+    * `recommend:` — the draft's model (the pool's first); `ask:` — her
+      question to the panel before she nominates (none); `nominee:`
       (the recommendation)
   """
   import ExUnit.Assertions
@@ -309,6 +310,7 @@ defmodule Oneiroi.Fixtures.Succession do
   end
 
   defp step(:nominated, ctx) do
+    if ask = opt(ctx, :ask, nil), do: :ok = Janus.ask_panel(ctx.id, ask, ctx.lily.actor)
     model = opt(ctx, :nominee, recommendation(ctx))
     :ok = Janus.nominate(ctx.id, model, "Her voice.", ctx.lily.actor)
     copy = Janus.succession(ctx.id).copy_id

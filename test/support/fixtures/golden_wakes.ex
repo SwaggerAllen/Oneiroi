@@ -6,7 +6,8 @@ defmodule Oneiroi.Fixtures.GoldenWakes do
 
   The walk is the stage fixture's dry run from `:house` to `:rolling`,
   her housemate Scarlett on the panel as a resident judge from before
-  the questions (so both gates ask her), her pool finished by her. The fake
+  the questions (so both gates ask her), her pool finished by her, her
+  question to the panel asked before she nominates (janus#82). The fake
   clock answers its fixed epoch throughout, so every instant a note
   carries is the same on every run; the ids the house is built with are
   not, so each is written as its role (`<lily>`, `<scarlett>`,
@@ -26,8 +27,15 @@ defmodule Oneiroi.Fixtures.GoldenWakes do
   @doc "The golden file's path."
   def path, do: @path
 
-  @doc "The walk: a dry run from the house to the cutover queued, Scarlett judging from the start."
-  def walk, do: Succession.at(:rolling, dry_run: true, scarlett: :early, finish_pool: true)
+  @doc "The walk: a dry run from the house to the cutover queued, Scarlett judging from the start, her panel asked."
+  def walk,
+    do:
+      Succession.at(:rolling,
+        dry_run: true,
+        scarlett: :early,
+        finish_pool: true,
+        ask: "Why her voice?"
+      )
 
   @doc "Every job the walk enqueued, in order, its ids written as roles."
   def capture(ctx) do

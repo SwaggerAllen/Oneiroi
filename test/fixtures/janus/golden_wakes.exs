@@ -327,6 +327,17 @@
   ],
   [
     worker: "WakeWorker",
+    resident: "<scarlett>",
+    of: "<lily>",
+    for: "asked:1:resident:<scarlett>",
+    session: nil,
+    kind: nil,
+    note:
+      {"21499cbb4489c0a685c9668ac1e2ab719532fba5dcc7a841ace591ad6ff4aba4",
+       "[dry] Lily asked her panel a question about her succession (questi"}
+  ],
+  [
+    worker: "WakeWorker",
     resident: "<copy>",
     of: "<lily>",
     for: "nominee:1",

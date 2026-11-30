@@ -75,4 +75,47 @@ defmodule Oneiroi.Janus.AfterRoomWakesTest do
     refute Successions.still?(id, "next:1")
     assert Successions.still?(id, "deciding:1")
   end
+
+  test "her question to the panel wakes each resident judge, standing until that judge answers (janus#82)" do
+    ctx = Succession.at(:deciding)
+    id = ctx.id
+    scarlett = ctx.scarlett.id
+
+    :ok = Janus.ask_panel(id, "Why her voice?", ctx.lily.actor)
+    for = "asked:1:resident:#{scarlett}"
+
+    assert [job] =
+             Scope.platform(fn ->
+               Oneiroi.Repo.all(
+                 from(j in Oban.Job,
+                   where:
+                     j.worker == "Oneiroi.Janus.WakeWorker" and j.args["for"] == ^for and
+                       j.args["of"] == ^id,
+                   select: j.args
+                 )
+               )
+             end)
+
+    assert job["resident_id"] == scarlett
+    assert job["note"] =~ ~s|"Why her voice?"|
+    assert job["note"] =~ ~s|succession_room answer (resident: "Lily", number: 1|
+
+    # Never her: only the resident judges on her panel are woken.
+    refute Enum.any?(tagged(id), &(&1 && String.starts_with?(&1, "asked:")))
+    assert Successions.still?(id, for)
+
+    # The witness's answer is his; hers stands until she answers.
+    :ok = Janus.answer_panel(id, 1, "His reading.", ctx.andrew)
+    assert Successions.still?(id, for)
+
+    :ok = Janus.answer_panel(id, 1, "The way she asks.", ctx.scarlett.actor)
+    refute Successions.still?(id, for)
+
+    # Nominated, still unanswered by a judge, it stands; past that, not.
+    :ok = Janus.ask_panel(id, "And her silences?", ctx.lily.actor)
+    ctx = Succession.advance(ctx, :nominated)
+    assert Successions.still?(id, "asked:2:resident:#{scarlett}")
+    _ = Succession.advance(ctx, :consenting)
+    refute Successions.still?(id, "asked:2:resident:#{scarlett}")
+  end
 end

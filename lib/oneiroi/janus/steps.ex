@@ -116,7 +116,6 @@ defmodule Oneiroi.Janus.Steps do
     Events.RoomTurnEnded,
     Events.RecommendationDrafted,
     Events.Served,
-    Events.PanelAsked,
     Events.PanelAnswered,
     Events.NomineeDeclined,
     Events.EncounterSaid,

@@ -5,6 +5,7 @@ defmodule Oneiroi.Janus.Steps.Deciding do
   channel and nominate; her nomination pins its model on the copy of
   her, serves the nominee her C0 and her sealed packet, logged by
   reference and digest, and wakes the nominee to read them and answer.
+  Her question to the panel wakes each resident judge on it (janus#82).
   """
   @behaviour Oneiroi.Janus.Step
 
@@ -14,6 +15,7 @@ defmodule Oneiroi.Janus.Steps.Deciding do
   alias Oneiroi.Janus.Events
   alias Oneiroi.Janus.Step
   alias Oneiroi.Janus.Step.Wake
+  alias Oneiroi.Janus.Steps.Room
   alias Oneiroi.Janus.Store
   alias Oneiroi.Scope
 
@@ -46,6 +48,19 @@ defmodule Oneiroi.Janus.Steps.Deciding do
           for: &"nominee:#{&1.row.attempt || 0}",
           note: & &1.reading,
           stands: fn row, "nominee:" <> a -> attempt?(row, "nominated", a) end
+        },
+        # Her question to the panel wakes each resident judge on it, not
+        # her and never her witness, with her question and how to answer
+        # (janus#82), standing while that judge has not answered it and
+        # she is still deciding.
+        %Wake{
+          name: :asked,
+          on: {:event, Events.PanelAsked},
+          to: &for("resident:" <> judge <- Room.all_parties(&1.id), do: judge),
+          tag: "asked:",
+          for: &"asked:#{&1.event.number}:resident:#{&1.to}",
+          note: &asked/1,
+          stands: &unanswered?/2
         }
       ]
     }
@@ -77,6 +92,18 @@ defmodule Oneiroi.Janus.Steps.Deciding do
 
   def handle({:turn_ended, _for, _args}, _ctx), do: :ok
 
+  defp unanswered?(%{state: state} = row, "asked:" <> rest)
+       when state in ["deciding", "nominated"] do
+    [n, party] = String.split(rest, ":", parts: 2)
+
+    not Enum.any?(
+      Scope.resident(row.resident_id, fn -> Store.channel(row.episode) end),
+      &(&1.party == party and Integer.to_string(&1.number) == n)
+    )
+  end
+
+  defp unanswered?(_row, _for), do: false
+
   defp attempt?(row, state, a), do: row.state == state and to_string(row.attempt || 0) == a
 
   defp reading(id, row) do
@@ -90,6 +117,10 @@ defmodule Oneiroi.Janus.Steps.Deciding do
     ref = "c0/#{row.episode}+packet/#{packet && packet.draft}"
     {note, ref, row.c0_digest || Disclosure.digest(c0 <> packet_text)}
   end
+
+  defp asked(%{name: name, event: %{number: n, text: text}}),
+    do:
+      "#{name} asked her panel a question about her succession (question #{n}): \"#{text}\" Your answer reaches her as yours, through what she reads from the room: interpretations, never numbers, so no counts, orderings or favorites. Read the room first with succession_room read (resident: \"#{name}\"), then answer with succession_room answer (resident: \"#{name}\", number: #{n}, text: your answer)."
 
   defp deciding,
     do:
