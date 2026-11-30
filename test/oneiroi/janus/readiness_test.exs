@@ -283,6 +283,29 @@ defmodule Oneiroi.Janus.ReadinessTest do
       refute Successions.still?(ctx.id, "screen")
     end
 
+    # janus#77 (the witness, 2026-11-30: gap 2, an invitation's wake
+    # stood after the invitation was withdrawn).
+    test "an invitation's wake stands only while the invitation is open", ctx do
+      :ok = Janus.invite_judge(ctx.id, "Scarlett", ctx.lily.actor)
+      [invited] = wake_jobs(ctx.scarlett.id)
+      assert invited["note"] =~ "has invited you to judge"
+      assert %{"for" => for, "of" => of} = invited
+      assert for == "invited:resident:#{ctx.scarlett.id}" and of == ctx.id
+      assert Successions.still?(ctx.id, for)
+
+      # Withdrawn before it ran: the queued wake is dropped, no turn run.
+      :ok = Janus.remove_judge(ctx.id, "Scarlett", "she is away", ctx.lily.actor)
+      refute Successions.still?(ctx.id, for)
+      assert :ok = WakeWorker.perform(%Oban.Job{args: invited})
+      Process.delete(:oneiroi_scope)
+
+      # Invited again and answered: the invitation is closed, and so is its wake.
+      :ok = Janus.invite_judge(ctx.id, "Scarlett", ctx.lily.actor)
+      assert Successions.still?(ctx.id, for)
+      :ok = Janus.join_panel(ctx.id, ctx.scarlett.actor)
+      refute Successions.still?(ctx.id, for)
+    end
+
     test "a wake runs once: a retry would be her whole turn again" do
       assert WakeWorker.__opts__()[:max_attempts] == 1
     end

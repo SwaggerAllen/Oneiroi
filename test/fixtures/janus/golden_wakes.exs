@@ -50,8 +50,8 @@
   [
     worker: "WakeWorker",
     resident: "<scarlett>",
-    of: nil,
-    for: nil,
+    of: "<lily>",
+    for: "invited:resident:<scarlett>",
     session: nil,
     kind: nil,
     note:

@@ -25,16 +25,31 @@ defmodule Oneiroi.Janus.Steps.Panel do
         # panel first, so every judge is aboard for every window.
         %Wake{name: :invite_turn, on: {:after, :forked}, to: &[&1.id], note: &invite_turn/1},
         # A resident invited is woken to answer it (janus#45): joining is
-        # theirs, and an invitation nobody hears is never answered.
+        # theirs, and an invitation nobody hears is never answered. It
+        # stands only while the invitation is open (janus#77): joined,
+        # declined or withdrawn before it runs, it is dropped.
         %Wake{
           name: :invited,
           on: {:after, :invited},
           to: &[&1.judge],
-          note: &briefing(&1.id, &1.name, &1.row)
+          tag: "invited:",
+          for: &"invited:resident:#{&1.judge}",
+          note: &briefing(&1.id, &1.name, &1.row),
+          stands: &invitation_open?/2
         }
       ]
     }
   end
+
+  # The seat the invitation named still "invited", her preparation
+  # underway (janus#77).
+  defp invitation_open?(%{state: state} = row, "invited:" <> party)
+       when state in ["open", "forked"] do
+    Scope.resident(row.resident_id, fn -> Store.panel(row.episode) end)
+    |> Enum.any?(&(&1.party == party and &1.state == "invited"))
+  end
+
+  defp invitation_open?(_row, _for), do: false
 
   defp invite_turn(_ctx),
     do:
