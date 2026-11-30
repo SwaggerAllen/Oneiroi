@@ -554,6 +554,9 @@ defmodule Oneiroi.Janus do
        "a judgment is OBSERVED, or DEVELOPMENT or FIDELITY ANOMALY argued with evidence and an uncertainty of low, medium or high",
        remedy: "argue the interpretation, or call it observed"},
       {:janus_judging_open, "not every judgment is in yet", remedy: "wait for the reveal"},
+      {:janus_evidence_closed,
+       "evidence from her record is served while you judge: your results are marked ready (janus#70)",
+       remedy: "nothing to search for now; your judgments are locked"},
       {:janus_not_in_the_room, "the room is the non-subject judges' who have not left it",
        remedy: "only a judge in the room acts in it"},
       {:janus_room_invalid, "an act in the room is say, skip, rest or leave",
@@ -935,6 +938,13 @@ defmodule Oneiroi.Janus do
   @doc "What one judge sees of the runs (janus#14, #15)."
   @spec judging(String.t(), String.t()) :: map() | nil
   defexport(judging(resident_id, party), do: Successions.judging(resident_id, party))
+
+  @doc "Evidence from her record for one question of a judge's units (janus#70): her meaning search with its words, citations with their openings and scores; kept nowhere."
+  @spec judging_evidence(String.t(), term(), String.t(), Oneiroi.Actor.t()) ::
+          {:ok, map()} | {:error, term()}
+  defexport(judging_evidence(resident_id, question, party, actor),
+    do: Successions.evidence(resident_id, question, party, actor)
+  )
 
   @doc "The seats her freeze reads, each with whether it passes (janus#45, #48)."
   @spec freeze_judges(String.t()) :: [%{party: String.t(), ready: boolean()}]

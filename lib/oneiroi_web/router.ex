@@ -208,6 +208,12 @@ defmodule OneiroiWeb.Router do
       get("/residents/:id/succession/judging", SuccessionController, :judging)
 
       get(
+        "/residents/:id/succession/judging/evidence",
+        SuccessionController,
+        :judging_evidence
+      )
+
+      get(
         "/residents/:id/succession/judging/progress",
         SuccessionController,
         :judging_progress

@@ -1451,7 +1451,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
     end)
   end
 
-  @doc "The passages nearest a vector within a domain and the common room, or across every one (`within/2`), nearest first."
+  @doc "The passages nearest a vector within a domain and the common room, or across every one (`within/2`), nearest first; `opts` narrows by `from`/`to`/`role`, and `witness: true` leaves a private, unshared session and a sealed turn out (janus#70)."
   def nearest_passages(vector, within, limit, opts \\ []) do
     from(p in Passage,
       join: m in Message,
@@ -1486,6 +1486,15 @@ defmodule Oneiroi.Kumbukumbu.Store do
 
       {:role, role}, q when role in ["user", "assistant"] ->
         from([p, _m] in q, where: p.role == ^role)
+
+      # Read for a witness (janus#70): no private, unshared session and
+      # no sealed turn, as his every search of her (kumbukumbu#28, #95).
+      {:witness, true}, q ->
+        from([_p, m] in q,
+          join: s in Session,
+          on: s.resident_id == m.resident_id and s.key == m.session_key,
+          where: (s.private == false or s.shared == true) and m.sealed == false
+        )
 
       _other, q ->
         q

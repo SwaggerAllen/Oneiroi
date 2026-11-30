@@ -3051,8 +3051,11 @@ defmodule Oneiroi.Brain.Tools do
   end
 
   # Plugins (brain#68): contract material.
+  # A trial's read records nothing (janus#70): a copy never read before
+  # reads as carried over without the carry-over's record.
   defp call("plugin_list", _args, turn) do
-    %{plugins: plugins, proposals: proposals} = PluginConsent.list(turn.resident_id)
+    %{plugins: plugins, proposals: proposals} =
+      PluginConsent.list(turn.resident_id, read_only: Map.get(turn, :trial?, false))
 
     lines =
       Enum.map_join(plugins, "\n", fn p ->

@@ -452,6 +452,43 @@ defmodule OneiroiWeb.SuccessionController do
     }
   end
 
+  operation(:judging_evidence,
+    summary:
+      "Evidence from her record for one question of your units (janus#70): her meaning search over her record with the question's words, each hit its citation, its opening and its score; only while you judge, served to you alone, kept nowhere (Cache-Control: no-store)",
+    parameters: [
+      id: [in: :path, type: :string],
+      question: [in: :query, type: :integer, required: true]
+    ],
+    responses: [ok: {"the evidence", "application/json", %Schema{type: :object}}]
+  )
+
+  def judging_evidence(conn, %{"id" => id} = params) do
+    conn = put_resp_header(conn, "cache-control", "no-store")
+
+    case Janus.judging_evidence(id, whole(params["question"]), party(conn), actor(conn)) do
+      {:ok, evidence} ->
+        json(conn, %{evidence: evidence})
+
+      # The refusal names what there is (janus#70): the questions of
+      # your units.
+      {:error, %{kind: :janus_no_such_question, details: details} = e} ->
+        error(conn, 422, %{e | meaning: Keyword.get(details, :named, e.meaning)})
+
+      result ->
+        respond(conn, result)
+    end
+  end
+
+  # A whole number as given, or what was given, to be named back.
+  defp whole(s) when is_binary(s) do
+    case Integer.parse(s) do
+      {n, ""} -> n
+      _other -> s
+    end
+  end
+
+  defp whole(other), do: other
+
   operation(:judging_progress,
     summary:
       "Judging's progress, judge by judge (janus#59): each judge's share, how many judged, their ready, and for a resident judge when last woken and whether a judging wake waits or runs; counts only, never a category or a model",

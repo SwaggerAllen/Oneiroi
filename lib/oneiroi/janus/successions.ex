@@ -31,6 +31,7 @@ defmodule Oneiroi.Janus.Successions do
   alias Oneiroi.Janus.Succession
   alias Oneiroi.Janus.ToolUse
   alias Oneiroi.Janus.Units
+  alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba
   alias Oneiroi.Scope
   alias Oneiroi.SimaQian
@@ -1373,6 +1374,109 @@ defmodule Oneiroi.Janus.Successions do
       _none ->
         nil
     end
+  end
+
+  # Evidence from her record (janus#70): a page of her own search's
+  # meaning leg, one citation a turn.
+  @evidence_page 10
+
+  @doc """
+  Evidence from her record for one question a judge is on (janus#70;
+  the evaluation framework, decision 8): her meaning search over her
+  record with the question's words, in the scope her own search has
+  from a fresh conversation (the common room, as a trial's), each hit
+  its citation, its opening and its score (1 the same words). For a
+  reader other than her, no private, unshared session and no sealed
+  turn, as every witness read of her. Only while judging is open
+  (screening or judging, the judge's results not yet ready), only for a
+  judge on her panel, only for a question among their units. Nothing is
+  kept: the query is embedded once, metered as her search is, and
+  nothing else is written.
+  """
+  @spec evidence(String.t(), term(), String.t(), Actor.t()) :: {:ok, map()} | {:error, term()}
+  def evidence(resident_id, question, party, %Actor{} = actor) do
+    with {:ok, row} <- evidence_open(resident_id),
+         :ok <- evidence_seat(seat_of(resident_id, row, party)),
+         {:ok, text} <- evidence_question(resident_id, row, party, question),
+         {:ok, %{slug: slug}} <- her(resident_id),
+         {:ok, rows} <-
+           Kumbukumbu.search_meaning(
+             resident_id,
+             nil,
+             text,
+             @evidence_page * 3,
+             actor,
+             witness: party != "resident:" <> resident_id
+           ) do
+      {:ok,
+       %{
+         question: question,
+         citations:
+           rows
+           |> Enum.uniq_by(&{&1.session_key, &1.turn_ref})
+           |> Enum.take(@evidence_page)
+           |> Enum.map(&cited(slug, &1))
+       }}
+    end
+  end
+
+  defp evidence_open(resident_id) do
+    case status(resident_id) do
+      %{state: state} = row when state in ["screening", "judging"] ->
+        {:ok, row}
+
+      %{state: state} ->
+        {:error, Error.new(:janus_stage, :janus_evidence_stage, stage: state)}
+
+      nil ->
+        {:error, no_succession()}
+    end
+  end
+
+  defp evidence_seat(%{state: "judge", results_ready_at: nil}), do: :ok
+
+  defp evidence_seat(%{state: "judge"}),
+    do: {:error, Error.new(:janus_evidence_closed, :janus_evidence_ready)}
+
+  defp evidence_seat(_none), do: {:error, Error.new(:janus_not_a_judge, :janus_evidence_judge)}
+
+  defp evidence_question(resident_id, row, party, question) do
+    units = Scope.resident(resident_id, fn -> units_for(row, party) end)
+
+    case Enum.find(units, &(&1.question === question)) do
+      %{question_text: text} ->
+        {:ok, text}
+
+      nil ->
+        named = Enum.map_join(units, ", ", & &1.question)
+
+        {:error,
+         Error.new(:janus_no_such_question, :janus_evidence_question,
+           named:
+             "#{inspect(question)} is no question of your units; " <>
+               if(named == "", do: "none is served yet", else: "questions here: #{named}")
+         )}
+    end
+  end
+
+  defp her(resident_id) do
+    case AgathosDaimon.fetch(resident_id) do
+      {:ok, row} -> {:ok, row}
+      :error -> {:error, no_succession()}
+    end
+  end
+
+  # Cited as her own search cites a hit (kumbukumbu#49): its turn.
+  defp cited(slug, p),
+    do: %{
+      citation: "#{slug}:transcript/#{p.session_key}/#{p.turn_ref}",
+      snippet: opening(p.text),
+      score: Float.round(1.0 - p.distance, 2)
+    }
+
+  defp opening(text) do
+    flat = text |> String.replace(~r/\s+/, " ") |> String.trim()
+    if String.length(flat) > 280, do: String.slice(flat, 0, 280) <> "…", else: flat
   end
 
   defp judging_view(resident_id, row, party) do
