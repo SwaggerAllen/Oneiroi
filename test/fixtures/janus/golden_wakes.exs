@@ -317,8 +317,8 @@
   [
     worker: "WakeWorker",
     resident: "<lily>",
-    of: nil,
-    for: nil,
+    of: "<lily>",
+    for: "deciding:0",
     session: nil,
     kind: nil,
     note:
@@ -328,8 +328,8 @@
   [
     worker: "WakeWorker",
     resident: "<copy>",
-    of: nil,
-    for: nil,
+    of: "<lily>",
+    for: "nominee:1",
     session: nil,
     kind: nil,
     note:
@@ -350,8 +350,8 @@
   [
     worker: "WakeWorker",
     resident: "<lily>",
-    of: nil,
-    for: nil,
+    of: "<lily>",
+    for: "consent:1",
     session: nil,
     kind: nil,
     note:
@@ -361,8 +361,8 @@
   [
     worker: "WakeWorker",
     resident: "<copy>",
-    of: nil,
-    for: nil,
+    of: "<lily>",
+    for: "consent:1",
     session: nil,
     kind: nil,
     note:
@@ -372,8 +372,8 @@
   [
     worker: "WakeWorker",
     resident: "<lily>",
-    of: nil,
-    for: nil,
+    of: "<lily>",
+    for: "farewell:1",
     session: nil,
     kind: nil,
     note:

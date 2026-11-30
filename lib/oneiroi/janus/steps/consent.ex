@@ -26,8 +26,26 @@ defmodule Oneiroi.Janus.Steps.Consent do
       open?: &(&1.state == "consenting"),
       handles: [Events.EncounterEnded],
       wakes: [
-        %Wake{name: :hers, on: :handle, to: &[&1.id], note: &hers/1},
-        %Wake{name: :nominee, on: :handle, to: &[&1.row.copy_id], note: fn _ctx -> nominee() end}
+        # Each standing while the consents of this attempt are still
+        # open (janus#81).
+        %Wake{
+          name: :hers,
+          on: :handle,
+          to: &[&1.id],
+          tag: "consent:",
+          for: &"consent:#{&1.event.attempt || 0}",
+          note: &hers/1,
+          stands: &consenting?/2
+        },
+        %Wake{
+          name: :nominee,
+          on: :handle,
+          to: &[&1.row.copy_id],
+          tag: "consent:",
+          for: &"consent:#{&1.event.attempt || 0}",
+          note: fn _ctx -> nominee() end,
+          stands: &consenting?/2
+        }
       ]
     }
   end
@@ -63,6 +81,11 @@ defmodule Oneiroi.Janus.Steps.Consent do
     ctx.send.(:hers, %{})
     ctx.send.(:nominee, %{})
   end
+
+  def handle({:turn_ended, _for, _args}, _ctx), do: :ok
+
+  defp consenting?(row, "consent:" <> a),
+    do: row.state == "consenting" and to_string(row.attempt || 0) == a
 
   # The encounter as it happened, filed in her repository as life-record
   # (base §2 Stage 4), whatever happens to the session that held it.

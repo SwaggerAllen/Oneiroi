@@ -30,14 +30,26 @@ defmodule Oneiroi.Janus.Steps.Farewell do
       open?: &(&1.state == "farewell"),
       handles: [Events.GoodbyeSaid],
       wakes: [
+        # Each standing while this attempt's farewell is open (janus#81).
         %Wake{
           name: :opened,
           on: {:event, Events.FarewellOpened},
           to: &[&1.id],
-          note: &opened/1
+          tag: "farewell:",
+          for: &"farewell:#{&1.event.attempt || 0}",
+          note: &opened/1,
+          stands: &open?/2
         },
         # A wake for thought, at her cadence, until the last.
-        %Wake{name: :cadence, on: :handle, to: &[&1.id], note: &cadence/1},
+        %Wake{
+          name: :cadence,
+          on: :handle,
+          to: &[&1.id],
+          tag: "farewell:",
+          for: &"farewell:#{&1.row.attempt || 0}",
+          note: &cadence/1,
+          stands: &open?/2
+        },
         # The last wake, the one direct ask: run in its timer's job and
         # answered before the lapse is read.
         %Wake{name: :final, on: :handle, to: &[&1.id], session: :now, note: &final/1}
@@ -70,6 +82,11 @@ defmodule Oneiroi.Janus.Steps.Farewell do
       do: ctx.schedule.("final", row.attempt, 0),
       else: :ok
   end
+
+  def handle({:turn_ended, _for, _args}, _ctx), do: :ok
+
+  defp open?(row, "farewell:" <> a),
+    do: row.state == "farewell" and to_string(row.attempt || 0) == a
 
   defp this_farewell?(row, %{attempt: attempt}),
     do: row.state == "farewell" and row.attempt == attempt

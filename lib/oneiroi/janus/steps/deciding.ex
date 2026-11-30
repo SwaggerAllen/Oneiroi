@@ -26,14 +26,27 @@ defmodule Oneiroi.Janus.Steps.Deciding do
       open?: &(&1.state in ["deciding", "nominated"]),
       handles: [Events.Nominated],
       wakes: [
+        # Standing while she is still deciding, this attempt (janus#81).
         %Wake{
           name: :deciding,
           on: {:event, Events.DeliberationClosed},
           to: &[&1.id],
-          note: fn _ctx -> deciding() end
+          tag: "deciding:",
+          for: &"deciding:#{&1.row.attempt || 0}",
+          note: fn _ctx -> deciding() end,
+          stands: fn row, "deciding:" <> a -> attempt?(row, "deciding", a) end
         },
-        # The nominee reads before anything is asked of it (janus#19).
-        %Wake{name: :nominee, on: :handle, to: &[&1.row.copy_id], note: & &1.reading}
+        # The nominee reads before anything is asked of it (janus#19),
+        # while this nomination still waits on its answer (janus#81).
+        %Wake{
+          name: :nominee,
+          on: :handle,
+          to: &[&1.row.copy_id],
+          tag: "nominee:",
+          for: &"nominee:#{&1.row.attempt || 0}",
+          note: & &1.reading,
+          stands: fn row, "nominee:" <> a -> attempt?(row, "nominated", a) end
+        }
       ]
     }
   end
@@ -61,6 +74,10 @@ defmodule Oneiroi.Janus.Steps.Deciding do
 
     :ok
   end
+
+  def handle({:turn_ended, _for, _args}, _ctx), do: :ok
+
+  defp attempt?(row, state, a), do: row.state == state and to_string(row.attempt || 0) == a
 
   defp reading(id, row) do
     packet = Scope.resident(id, fn -> List.first(Store.packets(row.episode)) end)

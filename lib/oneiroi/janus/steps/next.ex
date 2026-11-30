@@ -25,11 +25,18 @@ defmodule Oneiroi.Janus.Steps.Next do
       open?: &(&1.state == "awaiting_next"),
       handles: [Events.NextChosen],
       wakes: [
+        # Standing while her choice after this stop is still to make
+        # (janus#81).
         %Wake{
           name: :stopped,
           on: {:event, Events.AttemptStopped},
           to: &[&1.id],
-          note: &stopped/1
+          tag: "next:",
+          for: &"next:#{&1.event.attempt || 0}",
+          note: &stopped/1,
+          stands: fn row, "next:" <> a ->
+            row.state == "awaiting_next" and to_string(row.attempt || 0) == a
+          end
         }
       ]
     }
@@ -39,6 +46,7 @@ defmodule Oneiroi.Janus.Steps.Next do
   # A real stop: her fork goes, unless a nominee met her (janus#28).
   def handle(%Events.NextChosen{choice: "stop"}, ctx), do: ended(ctx.id)
   def handle(%Events.NextChosen{}, _ctx), do: :ok
+  def handle({:turn_ended, _for, _args}, _ctx), do: :ok
 
   @doc "After a succession ends without a meeting: its fork copy's discard, as a job (janus#28)."
   @spec ended(String.t()) :: :ok | {:error, term()}

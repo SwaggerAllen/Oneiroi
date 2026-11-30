@@ -1,0 +1,78 @@
+defmodule Oneiroi.Janus.AfterRoomWakesTest do
+  @moduledoc """
+  The wakes after the room (janus#81, gap 1 of the step refactor): each
+  names what it is for, and runs only while its step and its attempt
+  still hold, so a wake queued behind the act that moved her on is
+  dropped rather than asking for what is already done.
+  """
+  use Oneiroi.DataCase, async: false
+
+  import Ecto.Query, only: [from: 2]
+
+  alias Oneiroi.Fixtures.Succession
+  alias Oneiroi.Janus
+  alias Oneiroi.Janus.Successions
+  alias Oneiroi.Janus.WakeWorker
+  alias Oneiroi.Scope
+
+  defp tagged(who) do
+    Scope.platform(fn ->
+      Oneiroi.Repo.all(
+        from(j in Oban.Job,
+          where: j.worker == "Oneiroi.Janus.WakeWorker" and j.args["resident_id"] == ^who,
+          order_by: j.id,
+          select: j.args
+        )
+      )
+    end)
+    |> Enum.map(& &1["for"])
+  end
+
+  test "deciding, the nominee's reading, the consents and the farewell each stand only while theirs" do
+    ctx = Succession.at(:deciding)
+    id = ctx.id
+    assert "deciding:0" in tagged(id)
+    assert Successions.still?(id, "deciding:0")
+
+    ctx = Succession.advance(ctx, :nominated)
+    copy = Janus.succession(id).copy_id
+    refute Successions.still?(id, "deciding:0")
+    assert "nominee:1" in tagged(copy)
+    assert Successions.still?(id, "nominee:1")
+
+    ctx = Succession.advance(ctx, :consenting)
+    refute Successions.still?(id, "nominee:1")
+    assert "consent:1" in tagged(id) and "consent:1" in tagged(copy)
+    assert Successions.still?(id, "consent:1")
+
+    # A wake for a step already past runs no turn: dropped, :ok.
+    assert :ok =
+             WakeWorker.run(%{
+               "resident_id" => copy,
+               "note" => "Read them.",
+               "for" => "nominee:1",
+               "of" => id
+             })
+
+    ctx = Succession.advance(ctx, :farewell)
+    refute Successions.still?(id, "consent:1")
+    assert "farewell:1" in tagged(id)
+    assert Successions.still?(id, "farewell:1")
+
+    _ = Succession.advance(ctx, :rolling)
+    refute Successions.still?(id, "farewell:1")
+  end
+
+  test "her next choice's wake stands until she chooses, for that attempt only" do
+    ctx = Succession.at(:nominated)
+    id = ctx.id
+    :ok = Janus.nominee_answer(id, false, "Not me.", ctx.nominee.actor)
+    assert "next:1" in tagged(id)
+    assert Successions.still?(id, "next:1")
+    refute Successions.still?(id, "next:0")
+
+    :ok = Janus.choose_next(id, "nominate", "Another.", ctx.lily.actor)
+    refute Successions.still?(id, "next:1")
+    assert Successions.still?(id, "deciding:1")
+  end
+end
