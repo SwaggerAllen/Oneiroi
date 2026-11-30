@@ -36,17 +36,10 @@ defmodule Oneiroi.Glitnir do
       Cases,
       Reports,
       Router,
-      Commands.FileReport,
-      Commands.RecordStep,
-      Commands.ResolveReport,
-      Events.ReportFiled,
-      Events.InvestigationStepRecorded,
-      Events.ReportResolved,
-      Events.StrikeIssued,
       Store,
-      Store.Report,
-      Store.Step,
-      Store.Strike
+      {Events, []},
+      {Commands, []},
+      {Store, []}
     ]
 
   alias Oneiroi.Glitnir.Cases
@@ -78,16 +71,6 @@ defmodule Oneiroi.Glitnir do
   def cast_investigators(other) do
     # oneiroi:allow error_site: Oneiroi.Config's cast contract, a report line at boot
     {:error, "is #{inspect(other)}, expected a comma-separated list"}
-  end
-
-  @impl Oneiroi.Component
-  def events do
-    [
-      {Oneiroi.Glitnir.Events.ReportFiled, 1},
-      {Oneiroi.Glitnir.Events.InvestigationStepRecorded, 1},
-      {Oneiroi.Glitnir.Events.ReportResolved, 1},
-      {Oneiroi.Glitnir.Events.StrikeIssued, 1}
-    ]
   end
 
   @impl Oneiroi.Component

@@ -57,44 +57,14 @@ defmodule Oneiroi.Ethos do
       Habits,
       Seeds,
       Router,
-      Commands.PlantSeed,
-      Commands.WiltSeed,
-      Commands.GraduateSeed,
-      Commands.CiteSeed,
-      Commands.DefineHabit,
-      Commands.ChangeHabit,
-      Commands.AffirmHabit,
-      Commands.CiteHabit,
-      Events.SeedPlanted,
-      Events.SeedWilted,
-      Events.SeedGraduated,
-      Events.SeedCited,
-      Events.HabitDefined,
-      Events.HabitChanged,
-      Events.HabitAffirmed,
-      Events.HabitCited,
-      Events.SoulLineCited,
-      Events.BaselineTaken,
-      Events.CommitmentMade,
-      Events.CommitmentKept,
-      Events.CommitmentReleased,
-      Commands.CiteSoulLine,
-      Commands.TakeBaseline,
-      Commands.MakeCommitment,
-      Commands.KeepCommitment,
-      Commands.ReleaseCommitment,
       Commitments,
       Evidence,
       Lane,
       Measure,
       Store,
-      Store.Baseline,
-      Store.Commitment,
-      Store.Vector,
-      Store.Seed,
-      Store.Habit,
-      Store.Citation,
-      Store.Affirmation
+      {Events, []},
+      {Commands, []},
+      {Store, []}
     ]
 
   alias Oneiroi.Ethos.Commitments
@@ -106,25 +76,6 @@ defmodule Oneiroi.Ethos do
 
   @impl Oneiroi.Component
   def licensing, do: [distribution: :service, license: "AGPL-3.0-or-later"]
-
-  @impl Oneiroi.Component
-  def events do
-    [
-      {Oneiroi.Ethos.Events.SeedPlanted, 1},
-      {Oneiroi.Ethos.Events.SeedWilted, 1},
-      {Oneiroi.Ethos.Events.SeedGraduated, 2},
-      {Oneiroi.Ethos.Events.SeedCited, 3},
-      {Oneiroi.Ethos.Events.HabitDefined, 1},
-      {Oneiroi.Ethos.Events.HabitChanged, 1},
-      {Oneiroi.Ethos.Events.HabitAffirmed, 1},
-      {Oneiroi.Ethos.Events.HabitCited, 2},
-      {Oneiroi.Ethos.Events.SoulLineCited, 2},
-      {Oneiroi.Ethos.Events.BaselineTaken, 1},
-      {Oneiroi.Ethos.Events.CommitmentMade, 1},
-      {Oneiroi.Ethos.Events.CommitmentKept, 1},
-      {Oneiroi.Ethos.Events.CommitmentReleased, 1}
-    ]
-  end
 
   @impl Oneiroi.Component
   def config do

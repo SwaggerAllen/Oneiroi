@@ -188,7 +188,10 @@ the sixteen systems of spec §6.
   rebuild-from-repo is.
 - **Event shapes are immutable contracts.** Any change, additive included,
   is a new version with a pure upcaster applied on read; the log is never
-  rewritten. `events/0` registers versions, and the replay suite keeps
+  rewritten. `events/0` registers versions, read off the modules under
+  the system's `Events` namespace (`use Oneiroi.System` derives it, so
+  an event is declared once, in its own module, and its Boundary export
+  is the namespace's), and the replay suite keeps
   fixture logs of every historical shape, so rebuild-from-zero is tested
   against real old events. `records/events/*.jsonl` is that fixture set.
 - **Every event carries its actor and, for model output, the model slug

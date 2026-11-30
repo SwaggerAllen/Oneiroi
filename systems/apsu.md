@@ -122,7 +122,7 @@ schema, `projection_versions`) and the application role.
   `use Oneiroi.Event` and `use Oneiroi.Command` make the fields enforced
   keys, and `Oneiroi.Commanded.Middleware.Actor` refuses a command whose
   actor is invalid, whose instant is missing, or whose note is blank on a
-  decision, or whose bounded name (`bounds:`) is too long. An event's `version:` is listed in its system's `events/0`;
+  decision, or whose bounded name (`bounds:`) is too long. An event's `version:` is read into its system's `events/0` from its module under the system's `Events` namespace;
   a shape change is a new version with an upcaster, and the fixture log
   under `test/fixtures/sima_qian/` is the test that fails without one.
 - **#16 The macro modules are leaves.** `Oneiroi.Event` is the macro and

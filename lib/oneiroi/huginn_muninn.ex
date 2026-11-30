@@ -41,24 +41,11 @@ defmodule Oneiroi.HuginnMuninn do
       Figures,
       Router,
       NightlyWorker,
-      Commands.DefineCounter,
-      Commands.IncrementCounter,
-      Commands.RetireCounter,
-      Commands.DefineUserAudit,
-      Commands.RetireUserAudit,
-      Commands.RecordRun,
-      Events.CounterDefined,
-      Events.CounterIncremented,
-      Events.CounterRetired,
-      Events.UserAuditDefined,
-      Events.UserAuditRetired,
-      Events.AuditRun,
       Store,
-      Store.Counter,
-      Store.Increment,
-      Store.Audit,
-      Store.Run,
-      Quietcheck
+      Quietcheck,
+      {Events, []},
+      {Commands, []},
+      {Store, []}
     ]
 
   alias Oneiroi.HuginnMuninn.Checks
@@ -122,18 +109,6 @@ defmodule Oneiroi.HuginnMuninn do
       # quietcheck hourly, a quarter past so the tick has marked the
       # hour (sunna#20) before the pulse is read (huginn-muninn#20).
       {:huginn_muninn_quiet, cron: [{"15 * * * *", Oneiroi.HuginnMuninn.QuietcheckWorker}]}
-    ]
-  end
-
-  @impl Oneiroi.Component
-  def events do
-    [
-      {Oneiroi.HuginnMuninn.Events.CounterDefined, 1},
-      {Oneiroi.HuginnMuninn.Events.CounterIncremented, 1},
-      {Oneiroi.HuginnMuninn.Events.CounterRetired, 1},
-      {Oneiroi.HuginnMuninn.Events.UserAuditDefined, 1},
-      {Oneiroi.HuginnMuninn.Events.UserAuditRetired, 1},
-      {Oneiroi.HuginnMuninn.Events.AuditRun, 1}
     ]
   end
 

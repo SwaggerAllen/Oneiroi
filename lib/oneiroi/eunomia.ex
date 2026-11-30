@@ -71,17 +71,6 @@ defmodule Oneiroi.Eunomia do
       JudgementCommands.RaiseWashFlag,
       JudgementCommands.ResolveWashFlag,
       Wash,
-      Events.Judgement.AuditRun,
-      Events.Judgement.AuditFailed,
-      Events.Judgement.AuditFlagRaised,
-      Events.Judgement.AuditFlagApproved,
-      Events.Judgement.AuditFlagDeleted,
-      Events.Judgement.WashRun,
-      Events.Judgement.WashFailed,
-      Events.Judgement.WashFlagRaised,
-      Events.Judgement.WashFlagResolved,
-      Store.Audit,
-      Store.AuditFlag,
       JudgementCommands.TakePosition,
       JudgementCommands.ReplacePosition,
       JudgementCommands.CheckDispute,
@@ -91,40 +80,10 @@ defmodule Oneiroi.Eunomia do
       JudgementCommands.LogPrediction,
       JudgementCommands.ResolvePrediction,
       JudgementCommands.SetJudgeModel,
-      Events.Judgement.PositionTaken,
-      Events.Judgement.PositionReplaced,
-      Events.Judgement.DisputeChecked,
-      Events.Judgement.DisputeSettled,
-      Events.Judgement.NightJudged,
-      Events.Judgement.NightFailed,
-      Events.Judgement.PredictionLogged,
-      Events.Judgement.PredictionResolved,
-      Events.Judgement.JudgeModelChanged,
-      Store.Position,
-      Store.Dispute,
-      Store.Prediction,
-      Store.Night,
-      Store.JudgeChange,
-      Commands.WriteTest,
-      Commands.ChangeTest,
-      Commands.StartRun,
-      Commands.RecordAnswer,
-      Commands.FinishRun,
-      Commands.FailRun,
-      Commands.GradeAnswer,
-      Commands.FavouriteAnswer,
-      Events.TestWritten,
-      Events.TestChanged,
-      Events.RunStarted,
-      Events.AnswerRecorded,
-      Events.RunFinished,
-      Events.RunFailed,
-      Events.AnswerGraded,
-      Events.AnswerFavourited,
       Store,
-      Store.Test,
-      Store.Run,
-      Store.Answer
+      {Events, []},
+      {Commands, []},
+      {Store, []}
     ]
 
   alias Oneiroi.Eunomia.Imports
@@ -247,38 +206,6 @@ defmodule Oneiroi.Eunomia do
   # the subscriber as the brain's session topic is.
   @impl Oneiroi.Component
   def pubsub_topics, do: [:regression]
-
-  @impl Oneiroi.Component
-  def events do
-    [
-      {Oneiroi.Eunomia.Events.TestWritten, 1},
-      {Oneiroi.Eunomia.Events.TestChanged, 1},
-      {Oneiroi.Eunomia.Events.RunStarted, 2},
-      {Oneiroi.Eunomia.Events.AnswerRecorded, 3},
-      {Oneiroi.Eunomia.Events.RunFinished, 1},
-      {Oneiroi.Eunomia.Events.RunFailed, 1},
-      {Oneiroi.Eunomia.Events.AnswerGraded, 1},
-      {Oneiroi.Eunomia.Events.AnswerFavourited, 1},
-      {Oneiroi.Eunomia.Events.Judgement.PositionTaken, 1},
-      {Oneiroi.Eunomia.Events.Judgement.PositionReplaced, 1},
-      {Oneiroi.Eunomia.Events.Judgement.DisputeChecked, 2},
-      {Oneiroi.Eunomia.Events.Judgement.DisputeSettled, 1},
-      {Oneiroi.Eunomia.Events.Judgement.NightJudged, 3},
-      {Oneiroi.Eunomia.Events.Judgement.NightFailed, 1},
-      {Oneiroi.Eunomia.Events.Judgement.PredictionLogged, 1},
-      {Oneiroi.Eunomia.Events.Judgement.PredictionResolved, 1},
-      {Oneiroi.Eunomia.Events.Judgement.JudgeModelChanged, 1},
-      {Oneiroi.Eunomia.Events.Judgement.AuditRun, 2},
-      {Oneiroi.Eunomia.Events.Judgement.AuditFailed, 1},
-      {Oneiroi.Eunomia.Events.Judgement.AuditFlagRaised, 1},
-      {Oneiroi.Eunomia.Events.Judgement.AuditFlagApproved, 1},
-      {Oneiroi.Eunomia.Events.Judgement.AuditFlagDeleted, 1},
-      {Oneiroi.Eunomia.Events.Judgement.WashRun, 1},
-      {Oneiroi.Eunomia.Events.Judgement.WashFailed, 1},
-      {Oneiroi.Eunomia.Events.Judgement.WashFlagRaised, 1},
-      {Oneiroi.Eunomia.Events.Judgement.WashFlagResolved, 1}
-    ]
-  end
 
   @impl Oneiroi.Component
   def errors do

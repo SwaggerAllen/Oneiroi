@@ -61,16 +61,6 @@ defmodule Oneiroi.Nisaba do
       SubscriptionCommands.Prepay,
       SubscriptionCommands.RecordLapseTold,
       SubscriptionCommands.LinkBilling,
-      Events.Subscription.Started,
-      Events.Subscription.Renewed,
-      Events.Subscription.PlanChanged,
-      Events.Subscription.Lapsed,
-      Events.Subscription.Cancelled,
-      Events.Subscription.PolicySet,
-      Events.Subscription.Prepaid,
-      Events.Subscription.LapseTold,
-      Events.Subscription.BillingLinked,
-      Store.Subscription,
       Error,
       Ledgers,
       Router,
@@ -85,16 +75,12 @@ defmodule Oneiroi.Nisaba do
       Provider.Fake,
       Provider.OpenRouter,
       Provider.OpenRouter.SSE,
-      Commands.SetBudget,
-      Commands.RecordModelCall,
-      Events.BudgetSet,
-      Events.ModelCallRecorded,
-      Events.BudgetExceeded,
       Store,
-      Store.Budget,
-      Store.Usage,
       Policies.ModelPort,
-      Policies.Prompts
+      Policies.Prompts,
+      {Events, []},
+      {Commands, []},
+      {Store, []}
     ]
 
   alias Oneiroi.Nisaba.Billing
@@ -228,24 +214,6 @@ defmodule Oneiroi.Nisaba do
          {"15 3 * * *", Oneiroi.Nisaba.CatalogWorker},
          {"@reboot", Oneiroi.Nisaba.CatalogWorker}
        ]}
-    ]
-  end
-
-  @impl Oneiroi.Component
-  def events do
-    [
-      {Oneiroi.Nisaba.Events.Subscription.Started, 1},
-      {Oneiroi.Nisaba.Events.Subscription.Renewed, 1},
-      {Oneiroi.Nisaba.Events.Subscription.PlanChanged, 1},
-      {Oneiroi.Nisaba.Events.Subscription.Lapsed, 1},
-      {Oneiroi.Nisaba.Events.Subscription.Cancelled, 1},
-      {Oneiroi.Nisaba.Events.Subscription.PolicySet, 1},
-      {Oneiroi.Nisaba.Events.Subscription.Prepaid, 1},
-      {Oneiroi.Nisaba.Events.Subscription.LapseTold, 1},
-      {Oneiroi.Nisaba.Events.Subscription.BillingLinked, 1},
-      {Oneiroi.Nisaba.Events.BudgetSet, 1},
-      {Oneiroi.Nisaba.Events.ModelCallRecorded, 1},
-      {Oneiroi.Nisaba.Events.BudgetExceeded, 1}
     ]
   end
 

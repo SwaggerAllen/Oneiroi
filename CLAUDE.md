@@ -134,8 +134,9 @@ way before trusting a local green.
   the platform scope: the front door, gaia#16); the
   application role cannot bypass RLS; a query with no `Oneiroi.Scope`
   raises. A cross-tenant read is `Scope.platform/1` by name.
-- Events are immutable contracts: `use Oneiroi.Event, version:` listed in
-  the system's `events/0`; a change is a new version with an upcaster,
+- Events are immutable contracts: `use Oneiroi.Event, version:` under
+  the system's `Events` namespace, which is what its `events/0` reads
+  (`Oneiroi.Event.Codec.declared/1`); a change is a new version with an upcaster,
   and `test/fixtures/sima_qian/` is the test that fails without one. Every
   event carries its actor and instant and, for model output, the model
   slug; every decision event carries `note`; the middleware refuses the
