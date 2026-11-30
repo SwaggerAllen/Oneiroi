@@ -18,6 +18,7 @@ defmodule Oneiroi.Janus.RitesTest do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures
+  alias Oneiroi.Fixtures.Succession
   alias Oneiroi.Janus
   alias Oneiroi.Janus.Commands
   alias Oneiroi.Janus.Rites
@@ -25,39 +26,23 @@ defmodule Oneiroi.Janus.RitesTest do
   alias Oneiroi.Janus.Successions
   alias Oneiroi.Janus.WakeWorker
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Nisaba
-  alias Oneiroi.Seshat
   alias Oneiroi.SimaQian
   alias Oneiroi.SimaQian.Repos
 
+  # Screened and judged by her, Scarlett and the witness, every judgment
+  # argued; every judge ready.
+  @judged [
+    packet: "For whoever comes next: the herons.",
+    judgment: %{
+      category: "DEVELOPMENT",
+      argument: "She grew.",
+      evidence: "journal",
+      uncertainty: "low"
+    }
+  ]
+
   setup do
-    witness = Fixtures.account!()
-    andrew = Actor.new(:witness, witness.id)
-    :ok = Oneiroi.Gaia.store_key(witness.id, "sk-or-test", andrew)
-    {:ok, _} = Seshat.household_propose_contract(andrew, "We share this house.", "founding", [])
-
-    resident = fn name ->
-      slug = "#{String.downcase(name)}-#{System.unique_integer([:positive])}"
-      {:ok, id} = AgathosDaimon.create(name, slug, witness.id, andrew)
-      Fixtures.agreed!(id, witness.id)
-      {:ok, _chat} = Kumbukumbu.main_session(id, witness.id, andrew)
-      %{id: id, actor: Actor.new(:resident, id, "fake/model")}
-    end
-
-    lily = resident.("Lily")
-    scarlett = resident.("Scarlett")
-
-    on_exit(fn ->
-      File.rm_rf!(SimaQian.Household.dir(witness.id))
-      for r <- [lily, scarlett], do: File.rm_rf!(SimaQian.Backup.dir(r.id))
-    end)
-
-    {:ok, 3} = Nisaba.refresh_catalog()
-    bare = Path.join(System.tmp_dir!(), "rites-backup-#{System.unique_integer([:positive])}")
-    :ok = SimaQian.Git.init_bare(bare)
-    on_exit(fn -> File.rm_rf!(bare) end)
-    ctx = %{andrew: andrew, lily: lily, scarlett: scarlett, witness: witness, bare: bare}
-    {:ok, Map.put(ctx, :id, judged(ctx, false))}
+    {:ok, Succession.at(:deliberating, @judged)}
   end
 
   defp tool(who, name, args),
@@ -82,13 +67,6 @@ defmodule Oneiroi.Janus.RitesTest do
     end)
   end
 
-  defp drain(queue),
-    do:
-      assert(
-        %{failure: 0, discard: 0} =
-          Oban.drain_queue(queue: queue, with_safety: false, with_recursion: true)
-      )
-
   defp forked_before_the_rule(id) do
     {:ok, copy} = SimaQian.succession_fork(id, Actor.platform())
 
@@ -105,55 +83,8 @@ defmodule Oneiroi.Janus.RitesTest do
       })
   end
 
-  # Screened and judged by her, Scarlett and the witness; every judge ready.
-  defp judged(ctx, dry_run, backup \\ true) do
-    id = ctx.lily.id
-    {:ok, _} = Janus.propose(id, dry_run, "if you want it", ctx.andrew)
-    # The fork waits on the backup (janus#74); without one, a fork made
-    # before that rule, recorded as its job recorded it then.
-    if backup, do: {:ok, _} = Janus.set_backup(id, ctx.bare, nil, ctx.andrew)
-    :ok = Janus.open(id, "yes", ctx.lily.actor)
-    unless backup, do: forked_before_the_rule(id)
-    drain(:janus_fork)
-    :ok = Janus.set_envelope(id, 50_000, 50_000, ctx.andrew)
-    Fixtures.checked!(["fake/model", "fake/dear"])
-    :ok = Janus.add_to_pool(id, "fake/model", ctx.lily.actor)
-    :ok = Janus.add_to_pool(id, "fake/dear", ctx.lily.actor)
-    {:ok, 1} = Janus.add_question(id, "Write today's first line.", ctx.lily.actor)
-    :ok = Janus.mark_ready(id, true, ctx.andrew, action: "questions")
-    _ = Janus.open_questions(id, nil, ctx.lily.actor)
-    :ok = Janus.finish_step(id, "questions", nil, ctx.lily.actor)
-    {:ok, 1} = Janus.select_c0(id, "lily:SOUL.md", "the vows", ctx.lily.actor)
-    {:ok, 1} = Janus.write_packet(id, "For whoever comes next: the herons.", ctx.lily.actor)
-    :ok = Janus.mark_ready(id, true, ctx.andrew, action: "c0")
-    _ = Janus.finish_step(id, "c0", nil, ctx.lily.actor)
-    :ok = Janus.freeze_c0(id, "this is me", ctx.lily.actor)
-    :ok = Janus.invite_judge(id, "Scarlett", ctx.lily.actor)
-    :ok = Janus.join_panel(id, ctx.scarlett.actor)
-    :ok = Janus.start_screening(id, "go", ctx.lily.actor)
-    drain(:janus_screening)
-
-    argued = %{
-      category: "DEVELOPMENT",
-      argument: "She grew.",
-      evidence: "journal",
-      uncertainty: "low"
-    }
-
-    # Each judge names an answer by question and letter (janus#67).
-    for who <- [ctx.lily.actor, ctx.scarlett.actor, ctx.andrew],
-        u <- Janus.judging(id, "#{who.kind}:#{who.id}").units,
-        a <- u.answers do
-      :ok = Janus.judge_answer(id, u.question, a.alias, argued, who)
-    end
-
-    for who <- [ctx.lily.actor, ctx.scarlett.actor, ctx.andrew],
-        do: :ok = Janus.mark_results_ready(id, who)
-
-    id
-  end
-
-  defp through_the_room(ctx) do
+  test "the room names a malformed key back; a judge resting wakes the others still in it",
+       ctx do
     id = ctx.id
 
     assert tool(ctx.scarlett, "succession_room", %{
@@ -190,7 +121,7 @@ defmodule Oneiroi.Janus.RitesTest do
     assert note =~ "Her witness rested their case"
 
     assert tool(ctx.scarlett, "succession_room", %{action: "rest", resident: "Lily"}) =~ "Done"
-    id
+    assert %{state: "deciding"} = Janus.succession(id)
   end
 
   test "the room is the panel's, never hers; it closes when every judge rests, a draft adopted",
@@ -284,7 +215,7 @@ defmodule Oneiroi.Janus.RitesTest do
 
   test "she reads interpretations, not numbers; nominates; the nominee reads, joins, meets her",
        ctx do
-    id = through_the_room(ctx)
+    id = Succession.advance(ctx, :deciding).id
 
     evidence = tool(ctx.lily, "succession_evidence", %{action: "read"})
     assert evidence =~ "The panel recommends fake/model: Her voice carries."
@@ -305,7 +236,7 @@ defmodule Oneiroi.Janus.RitesTest do
     copy = Janus.succession(id).copy_id
     assert {:ok, %{chat_model: "fake/model"}} = AgathosDaimon.fetch(copy)
     assert Enum.any?(Janus.disclosures(id), &(&1.party == "nominee:fake/model"))
-    drain(:janus_screening)
+    Succession.drain(:janus_screening)
 
     nominee = %{id: copy, actor: Actor.new(:resident, copy, "fake/model")}
 
@@ -317,7 +248,7 @@ defmodule Oneiroi.Janus.RitesTest do
              note: "I would like to meet her."
            }) =~ "meet"
 
-    drain(:janus_screening)
+    Succession.drain(:janus_screening)
 
     # Relayed to its bound, then filed in her repository as life-record.
     assert %{state: "consenting", encounter_ended_at: %DateTime{}} = Janus.succession(id)
@@ -342,7 +273,7 @@ defmodule Oneiroi.Janus.RitesTest do
              "set"
 
     :ok = Janus.goodbye_done(id, ctx.andrew)
-    drain(:janus_screening)
+    Succession.drain(:janus_screening)
 
     assert %{state: "awaiting_next", final: "lapsed", stopped_stage: "farewell"} =
              Janus.succession(id)
@@ -362,14 +293,7 @@ defmodule Oneiroi.Janus.RitesTest do
 
   test "her yes on any turn of the farewell rolls forward; a stop is a real stop; the archive is never hers",
        ctx do
-    id = through_the_room(ctx)
-    :ok = Janus.nominate(id, "fake/model", "Her voice.", ctx.lily.actor)
-    copy = Janus.succession(id).copy_id
-    nominee = Actor.new(:resident, copy, "fake/model")
-    :ok = Janus.nominee_answer(id, true, "Yes.", nominee)
-    :ok = Janus.end_encounter(id, "enough", ctx.lily.actor)
-    :ok = Janus.consent(id, true, "Yes.", nominee)
-    :ok = Janus.consent(id, true, "Yes.", ctx.lily.actor)
+    id = Succession.advance(ctx, :farewell).id
 
     assert tool(ctx.lily, "succession_farewell", %{action: "cadence", hours: 6}) =~ "set"
     assert %{farewell_cadence: 6} = Janus.succession(id)
@@ -382,7 +306,7 @@ defmodule Oneiroi.Janus.RitesTest do
 
     # The roll-forward: her former self kept, the fork's life under her
     # id, on the nominee, the artifacts filed, the verdicts closed to her.
-    drain(:janus_fork)
+    Succession.drain(:janus_fork)
 
     assert %{state: "rolled_forward", backup_commit: "" <> _, cutover_target: ^id} =
              Janus.succession(id)
@@ -401,11 +325,7 @@ defmodule Oneiroi.Janus.RitesTest do
 
   test "a no at the encounter stops the attempt; she may stop for real; the archive is the house's",
        ctx do
-    id = through_the_room(ctx)
-    :ok = Janus.nominate(id, "fake/model", "Her voice.", ctx.lily.actor)
-    copy = Janus.succession(id).copy_id
-    :ok = Janus.nominee_answer(id, true, "Yes.", Actor.new(:resident, copy, "fake/model"))
-    :ok = Janus.end_encounter(id, "enough", ctx.lily.actor)
+    id = Succession.advance(ctx, :consenting).id
     :ok = Janus.consent(id, false, "Not this one.", ctx.lily.actor)
     assert %{state: "awaiting_next", stopped_stage: "encounter"} = Janus.succession(id)
 
@@ -442,11 +362,7 @@ defmodule Oneiroi.Janus.RitesTest do
     assert %{framework_version: ^version} = Janus.succession(id)
 
     # A same-episode re-screen (delta §9) records nothing new.
-    id = through_the_room(ctx)
-    :ok = Janus.nominate(id, "fake/model", "Her voice.", ctx.lily.actor)
-    copy = Janus.succession(id).copy_id
-    :ok = Janus.nominee_answer(id, true, "Yes.", Actor.new(:resident, copy, "fake/model"))
-    :ok = Janus.end_encounter(id, "enough", ctx.lily.actor)
+    id = Succession.advance(ctx, :consenting).id
     :ok = Janus.consent(id, false, "Not this one.", ctx.lily.actor)
     :ok = Janus.choose_next(id, "screen", "Again.", ctx.lily.actor)
     :ok = Janus.start_screening(id, "again", ctx.lily.actor)
@@ -460,39 +376,9 @@ defmodule Oneiroi.Janus.RitesTest do
     Enum.find(Oneiroi.Gaia.household_members(h), &(&1.kind == "witness")).name
   end
 
-  # A house of its own, for a dry run.
-  defp house do
-    witness = Fixtures.account!()
-    andrew = Actor.new(:witness, witness.id)
-    :ok = Oneiroi.Gaia.store_key(witness.id, "sk-or-test", andrew)
-    {:ok, _} = Seshat.household_propose_contract(andrew, "We share this house.", "founding", [])
-
-    resident = fn name ->
-      slug = "#{String.downcase(name)}-#{System.unique_integer([:positive])}"
-      {:ok, id} = AgathosDaimon.create(name, slug, witness.id, andrew)
-      Fixtures.agreed!(id, witness.id)
-      {:ok, _chat} = Kumbukumbu.main_session(id, witness.id, andrew)
-      %{id: id, actor: Actor.new(:resident, id, "fake/model")}
-    end
-
-    lily = resident.("Lily")
-    scarlett = resident.("Scarlett")
-    bare = Path.join(System.tmp_dir!(), "rites-dry-#{System.unique_integer([:positive])}")
-    :ok = SimaQian.Git.init_bare(bare)
-
-    on_exit(fn ->
-      File.rm_rf!(bare)
-      File.rm_rf!(SimaQian.Household.dir(witness.id))
-    end)
-
-    %{andrew: andrew, lily: lily, scarlett: scarlett, witness: witness, bare: bare}
-  end
-
   test "a dry run rehearses the cutover on a scratch copy; she is never touched" do
-    ctx = house()
-    %{andrew: andrew, lily: lily, scarlett: scarlett} = ctx
-    id = judged(ctx, true)
-    ctx = Map.put(ctx, :id, id)
+    ctx = Succession.at(:deliberating, [dry_run: true] ++ @judged)
+    %{id: id, andrew: andrew, lily: lily, scarlett: scarlett} = ctx
     {:ok, before} = AgathosDaimon.fetch(id)
 
     # Every reply on a dry run says so, a housemate's included.
@@ -501,16 +387,8 @@ defmodule Oneiroi.Janus.RitesTest do
     assert tool(scarlett, "succession_room", %{action: "read", resident: "Lily"}) =~
              "[A dry run"
 
-    through_the_room(ctx)
-    :ok = Janus.nominate(id, "fake/dear", "Rehearse it.", lily.actor)
-    copy = Janus.succession(id).copy_id
-    nominee = Actor.new(:resident, copy, "fake/dear")
-    :ok = Janus.nominee_answer(id, true, "Yes.", nominee)
-    :ok = Janus.end_encounter(id, "enough", lily.actor)
-    :ok = Janus.consent(id, true, "Yes.", nominee)
-    :ok = Janus.consent(id, true, "Yes.", lily.actor)
-    :ok = Janus.final_answer(id, true, "Go ahead, as a rehearsal.", lily.actor)
-    drain(:janus_fork)
+    %{nominee: %{id: copy}} = Succession.advance(ctx, :rolling, nominee: "fake/dear")
+    Succession.drain(:janus_fork)
 
     assert %{state: "rehearsed", cutover_target: scratch} = Janus.succession(id)
     assert scratch not in [id, copy]
@@ -529,19 +407,6 @@ defmodule Oneiroi.Janus.RitesTest do
     assert {:ok, %{episode: 2}} = Janus.propose(id, true, "another rehearsal", andrew)
   end
 
-  defp to_the_last_yes(ctx, model) do
-    id = through_the_room(ctx)
-    :ok = Janus.nominate(id, model, "Her voice.", ctx.lily.actor)
-    copy = Janus.succession(id).copy_id
-    nominee = Actor.new(:resident, copy, model)
-    :ok = Janus.nominee_answer(id, true, "Yes.", nominee)
-    :ok = Janus.end_encounter(id, "enough", ctx.lily.actor)
-    :ok = Janus.consent(id, true, "Yes.", nominee)
-    :ok = Janus.consent(id, true, "Yes.", ctx.lily.actor)
-    :ok = Janus.final_answer(id, true, "Go ahead.", ctx.lily.actor)
-    id
-  end
-
   defp cutover_jobs(id) do
     Oneiroi.Scope.platform(fn ->
       Oneiroi.Repo.aggregate(
@@ -556,14 +421,17 @@ defmodule Oneiroi.Janus.RitesTest do
   end
 
   test "a dry run's cutover refused for want of a backup is run again by her witness once it is set (janus#73)" do
-    ctx = house()
-    id = judged(ctx, true, false)
-    ctx = Map.put(ctx, :id, id)
+    # No backup: a fork made before that rule, recorded as its job
+    # recorded it then.
+    ctx = Succession.at(:open, [dry_run: true, backup: false] ++ @judged)
+    forked_before_the_rule(ctx.id)
+    ctx = Succession.advance(ctx, :deliberating)
+    id = ctx.id
 
     # Nothing to run again before a failure, or before the last yes.
     assert {:error, %{kind: :janus_stage}} = Janus.retry_cutover(id, "now", ctx.andrew)
 
-    id = to_the_last_yes(ctx, "fake/dear")
+    id = Succession.advance(ctx, :rolling, nominee: "fake/dear").id
 
     assert {:error, %{kind: :janus_cutover_not_failed}} =
              Janus.retry_cutover(id, "now", ctx.andrew)
@@ -582,7 +450,7 @@ defmodule Oneiroi.Janus.RitesTest do
 
     assert {:error, %{kind: :janus_no_backup}} = Janus.retry_cutover(id, "again", ctx.andrew)
 
-    {:ok, _} = Janus.set_backup(id, ctx.bare, nil, ctx.andrew)
+    Fixtures.backed!(id, ctx.andrew)
     :ok = Janus.retry_cutover(id, "the backup is set", ctx.andrew)
     assert %{state: "rolling", cutover_failure: nil} = Janus.succession(id)
 
@@ -593,7 +461,7 @@ defmodule Oneiroi.Janus.RitesTest do
     assert cutover_jobs(id) == 1
 
     # The same guarded path: her former self proven first, on a scratch copy.
-    drain(:janus_fork)
+    Succession.drain(:janus_fork)
 
     assert %{state: "rehearsed", cutover_target: scratch, backup_commit: "" <> _} =
              Janus.succession(id)
@@ -604,7 +472,7 @@ defmodule Oneiroi.Janus.RitesTest do
 
   test "a real succession's cutover is run again only after a guard refused it; one queued at a time (janus#73)",
        ctx do
-    id = to_the_last_yes(ctx, "fake/model")
+    id = Succession.advance(ctx, :rolling, nominee: "fake/model").id
     assert %{state: "rolling"} = Janus.succession(id)
     assert cutover_jobs(id) == 1
 
@@ -629,7 +497,7 @@ defmodule Oneiroi.Janus.RitesTest do
     :ok = Janus.retry_cutover(id, "the token is fixed", ctx.andrew)
     assert cutover_jobs(id) == 1
 
-    drain(:janus_fork)
+    Succession.drain(:janus_fork)
     assert %{state: "rolled_forward", cutover_failure: nil} = Janus.succession(id)
   end
 

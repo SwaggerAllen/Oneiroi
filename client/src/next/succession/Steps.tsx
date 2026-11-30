@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { api } from '../../api/client';
-import type { JudgingProgress, Preparation, Succession } from '../../api/types';
+import type { JudgingProgress, Preparation, Succession, SuccessionStep as Step } from '../../api/types';
 import { Card, Field, Said, TextArea } from '../settings/common';
 import * as settingsCss from '../settings/settings.css';
 import { useAct } from '../settings/useAct';
 import { useSubject } from '../state/resident';
 import { Chip, PageHead, ProtocolLine, Row, Wall } from './common';
-import { forkWaitsOnBackup, isMine, locked, pool, screeningLine, stateWords, steps, underway, when, type Step } from './logic';
+import { forkWaitsOnBackup, isMine, locked, pool, screeningLine, underway, when } from './logic';
 import * as css from './succession.css';
 import { STEP_CHIP, successionKey, useGo, useJudgingProgress, usePartyName, useWorkspace } from './hooks';
 
@@ -35,7 +35,7 @@ export function Steps({ s, p, back }: { s: Succession | null; p: Preparation | u
       {locked(s) && <p className={settingsCss.note}>The steps open once the fork is made: every one of them runs on it.</p>}
       {s && (
         <section className={`${settingsCss.card} ${css.now}`} aria-label="Now">
-          <Row left={<strong>Now</strong>} right={<Chip kind={underway(s) ? 'now' : 'muted'}>{stateWords(s, name, p)}</Chip>} />
+          <Row left={<strong>Now</strong>} right={<Chip kind={underway(s) ? 'now' : 'muted'}>{s.progress.words}</Chip>} />
           {s.ended_note && <p className={settingsCss.note}>{s.ended_note}</p>}
           {/* A failed cutover, said where the stage is (janus#73). */}
           {s.state === 'rolling' && s.cutover_failure && (
@@ -86,7 +86,7 @@ function WhoseMove() {
  * way but can be gone back to (the witness, 2026-11-28).
  */
 function StepList({ s, p }: { s: Succession; p: Preparation | undefined }) {
-  const all = steps(s).map((step) => (step.kind === 'now' && prepDone(step, p) ? { ...step, kind: 'done' as const } : step));
+  const all = s.progress.steps.map((step) => (step.kind === 'now' && prepDone(step, p) ? { ...step, kind: 'done' as const } : step));
   const done = all.filter((step) => step.kind === 'done');
   const rest = all.filter((step) => step.kind !== 'done');
   return (
@@ -199,8 +199,11 @@ function stepLine(step: Step, s: Succession, p: Preparation | undefined, name: s
       return 'The nominee opts in; the encounter; her consent and its';
     case 11:
       return s.farewell_opened_at ? `Open since ${when(s.farewell_opened_at)}${s.farewell_ends_at ? ` · ends by ${when(s.farewell_ends_at)}` : ''}` : 'Hers; roll forward only on her yes';
-    default:
-      return underway(s) ? 'What happened, and what happens next' : stateWords(s, name);
+    default: {
+      // Once ended, the outcome in the server's words (slice 6).
+      const words = s.progress.words;
+      return underway(s) ? 'What happened, and what happens next' : words;
+    }
   }
 }
 

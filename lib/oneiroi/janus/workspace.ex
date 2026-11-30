@@ -29,6 +29,7 @@ defmodule Oneiroi.Janus.Workspace do
   alias Oneiroi.Janus.Events
   alias Oneiroi.Janus.Rites
   alias Oneiroi.Janus.Router
+  alias Oneiroi.Janus.Steps
   alias Oneiroi.Janus.Store
   alias Oneiroi.Janus.Successions
   alias Oneiroi.Scope
@@ -47,9 +48,9 @@ defmodule Oneiroi.Janus.Workspace do
 
   # ---- the stage ----
 
-  @doc "Where a succession stands, as a key and its words (`Oneiroi.Janus.Stage`)."
+  @doc "Where a succession stands, as a key and its words: the steps' one reading (janus#84)."
   @spec stage(map()) :: {String.t(), String.t()}
-  defdelegate stage(row), to: Oneiroi.Janus.Stage
+  defdelegate stage(row), to: Oneiroi.Janus.Steps
 
   # ---- the feeds ----
 
@@ -121,8 +122,7 @@ defmodule Oneiroi.Janus.Workspace do
   def step_of(_event, _row), do: nil
 
   defp gate(:unread), do: "gate"
-  defp gate(%{questions_done_at: %DateTime{}}), do: "c0"
-  defp gate(_row), do: "questions"
+  defp gate(row), do: Steps.gate(row)
 
   @doc """
   An event's entry in its step's feed (janus#49): what happened, who did
@@ -516,9 +516,9 @@ defmodule Oneiroi.Janus.Workspace do
          stage: key,
          stage_words: words,
          audience: audience,
-         whose_move: whose_move(resident_id, row, key, name),
+         whose_move: Steps.whose_move(row, name),
          fork: fork(row),
-         steps: step_rows(resident_id, row, name),
+         steps: Steps.rows(row, name),
          threads: thread_sizes(resident_id, row, audience),
          excluded: excluded(resident_id, row, audience)
        }}
@@ -555,34 +555,6 @@ defmodule Oneiroi.Janus.Workspace do
     end
   end
 
-  defp whose_move(resident_id, row, key, name) do
-    her = name.("resident:#{resident_id}")
-
-    case key do
-      "envelope" ->
-        "her witness: the envelope"
-
-      "pool" ->
-        "#{her}: her picks"
-
-      gate when gate in ["questions", "c0"] ->
-        waiting = for s <- Successions.seats(resident_id, gate), not s.ready, do: name.(s.party)
-
-        if waiting == [],
-          do: "#{her}: every seat is ready; the #{act(gate)} is hers to make",
-          else:
-            "waits on #{Enum.join(waiting, ", ")} for #{act(gate)}; or #{her}'s waiver or removal"
-
-      "frozen" ->
-        "#{her}: screening"
-
-      _later ->
-        Successions.status(resident_id) && words_for_later(row)
-    end
-  end
-
-  defp words_for_later(row), do: elem(stage(row), 1)
-
   # Each thread's size; the room's only for those who read it.
   defp thread_sizes(resident_id, row, audience) do
     counts = Scope.resident(resident_id, fn -> Store.thread_counts(row.episode) end)
@@ -597,38 +569,6 @@ defmodule Oneiroi.Janus.Workspace do
 
   defp fork(row),
     do: %{event: "Forked", at: row.forked_at, commit: row.fork_commit, copy: row.copy_id}
-
-  defp step_rows(resident_id, row, name) do
-    [
-      %{
-        step: "pool",
-        participation:
-          "explicitly unneeded: no judge marks it; its done waits on the envelope stated and a model in the pool",
-        envelope: not is_nil(row.envelope_set_at),
-        models:
-          Scope.resident(resident_id, fn -> Store.pool(row.episode) end)
-          |> Enum.count(&is_nil(&1.removed_at)),
-        done: not is_nil(row.pool_done_at)
-      },
-      gate_row(resident_id, row, "questions", row.questions_version, row.questions_done_at, name),
-      gate_row(resident_id, row, "c0", row.c0_version, row.c0_frozen_at, name)
-    ]
-  end
-
-  defp gate_row(resident_id, row, step, version, closed_at, name) do
-    %{
-      step: step,
-      participation:
-        "every seat on her panel: an invitation answered, then a ready mark or her waiver",
-      version: version,
-      open: is_nil(closed_at),
-      opened: step == "questions" and not is_nil(row.questions_opened_at),
-      seats:
-        for s <- Successions.seats(resident_id, step) do
-          Map.put(s, :name, name.(s.party))
-        end
-    }
-  end
 
   # What this viewer cannot read here, named (the design's "an absence
   # made legible"): the packet's seal for all but her; the room's pointer

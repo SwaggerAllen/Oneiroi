@@ -200,6 +200,25 @@ defmodule Oneiroi.Seshat.ExternalsTest do
     :ok = Seshat.external_failed(ctx.id, 1, "the page answered 503", ctx.reader)
     assert tool("external_list", %{}, ctx) =~ "the last fetch failed: the page answered 503"
     assert tool("external_read", %{number: 1}, ctx) =~ "A new room."
+
+    # The read contract (brain#135): the header, and an offset that does
+    # not read refused with the offset and the total.
+    read = tool("external_read", %{number: 1}, ctx)
+
+    [_, total] =
+      Regex.run(
+        ~r/\A\[external_read · path: \S+ · from: 0 · next_from: end · total: (\d+) characters\]\n/,
+        read
+      )
+
+    assert tool("external_read", %{number: 1, from: 9_999_999}, ctx) =~
+             "Not done: from 9999999 is past the end of "
+
+    assert tool("external_read", %{number: 1, from: 9_999_999}, ctx) =~
+             "it has #{total} characters"
+
+    assert tool("external_read", %{number: 1, from: -4}, ctx) =~
+             "Not done: from -4 is not an offset"
   end
 
   test "a GitHub document keeps its commit, and its citation names the file", ctx do

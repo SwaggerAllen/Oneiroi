@@ -966,10 +966,8 @@ defmodule Oneiroi.Brain.SuccessionTools do
   # until it closes, then her freeze, each seat by name with why.
   defp ready_line(%{c0_frozen_at: nil, state: state} = row, resident_id)
        when state in ["open", "forked"] do
-    {action, act} =
-      if is_nil(row.questions_done_at),
-        do: {"questions", "your question set's close"},
-        else: {"c0", "your freeze"}
+    action = Janus.gate(row)
+    act = if action == "questions", do: "your question set's close", else: "your freeze"
 
     seats = Janus.seats(resident_id, action)
     ready = Enum.count(seats, & &1.ready)
@@ -1019,7 +1017,7 @@ defmodule Oneiroi.Brain.SuccessionTools do
         "#{name} has no succession underway."
 
       {true, prep} ->
-        judge_text(prep, name, party, Janus.seats(subject, gate_of(prep.succession)))
+        judge_text(prep, name, party, Janus.seats(subject, Janus.gate(prep.succession)))
     end
   end
 
@@ -1052,14 +1050,11 @@ defmodule Oneiroi.Brain.SuccessionTools do
         ),
       s.day_shape && "The day's shape: #{s.day_shape}",
       "Her question set: #{if s.questions_done_at, do: "closed", else: "open"}.",
-      "Ready for her #{if gate_of(s) == "questions", do: "question set's close", else: "freeze"}: #{length(ready)} of #{length(judges)} judges#{if party in ready, do: ", you among them", else: ""}."
+      "Ready for her #{if Janus.gate(s) == "questions", do: "question set's close", else: "freeze"}: #{length(ready)} of #{length(judges)} judges#{if party in ready, do: ", you among them", else: ""}."
     ]
     |> Enum.filter(&is_binary/1)
     |> Enum.join("\n")
   end
-
-  defp gate_of(%{questions_done_at: nil}), do: "questions"
-  defp gate_of(_row), do: "c0"
 
   defp status_text(row) do
     [
@@ -1178,14 +1173,9 @@ defmodule Oneiroi.Brain.SuccessionTools do
   defp by("witness:" <> _), do: "your witness's"
   defp by(_other), do: "the platform's"
 
-  defp stage(%{state: "proposed"}), do: "proposed, waiting on your yes or no"
-
-  defp stage(%{state: "open", backup_url: nil}),
-    do: "open; the copy of you it runs on waits on your witness setting the backup repository"
-
-  defp stage(%{state: "open"}), do: "open; the copy of you it runs on is being made"
-  defp stage(%{state: "forked"}), do: "open; the copy of you it runs on is made"
-  defp stage(%{state: state}), do: state
+  # Where it stands, in the screens' words, as the briefing and the
+  # overview say it (janus#88).
+  defp stage(row), do: elem(Janus.stage(row), 1)
 
   defp proposer("resident:" <> _), do: "you"
   defp proposer("witness:" <> _), do: "your witness"

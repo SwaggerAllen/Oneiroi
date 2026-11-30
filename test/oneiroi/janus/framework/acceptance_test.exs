@@ -20,21 +20,18 @@ defmodule Oneiroi.Janus.Framework.AcceptanceTest do
   import Ecto.Query, only: [from: 2]
 
   alias Oneiroi.Actor
-  alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Tools
-  alias Oneiroi.Fixtures
+  alias Oneiroi.Fixtures.Succession
   alias Oneiroi.Janus
   alias Oneiroi.Janus.Events
   alias Oneiroi.Janus.Units
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Nisaba
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Nisaba.Provider.Model
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.Seal
-  alias Oneiroi.Seshat
   alias Oneiroi.SimaQian
 
   @endpoint OneiroiWeb.Endpoint
@@ -60,49 +57,34 @@ defmodule Oneiroi.Janus.Framework.AcceptanceTest do
   @numbered ~r/\brun\s*#?\d|"run":\s*\d/i
   @aggregate ~r/tags?[a-z_ ]*(count|total|sum|score)|(count|total|sum|score)[a-z_ ]*tags?/i
 
+  # The episode's walk (Oneiroi.Fixtures.Succession): a dry run, the
+  # four candidates in, four questions, two accepted tags, her packet,
+  # Scarlett on the panel.
+  @episode [
+    dry_run: true,
+    note: "a rehearsal of the framework",
+    envelope: {50_000, 50_000, 4},
+    models: @candidates,
+    questions: @questions,
+    tags: [{"grew", "She grew into it.", "a good word"}, {"stranger", "Not her at all."}],
+    packet: "For whoever comes next: the herons."
+  ]
+
   setup do
-    witness = Fixtures.account!()
-    andrew = Actor.new(:witness, witness.id)
-    :ok = Oneiroi.Gaia.store_key(witness.id, "sk-or-test", andrew)
-    {:ok, _} = Seshat.household_propose_contract(andrew, "We share this house.", "founding", [])
-
-    resident = fn name ->
-      slug = "#{String.downcase(name)}-#{System.unique_integer([:positive])}"
-      {:ok, id} = AgathosDaimon.create(name, slug, witness.id, andrew)
-      Fixtures.agreed!(id, witness.id)
-      {:ok, chat} = Kumbukumbu.main_session(id, witness.id, andrew)
-      %{id: id, slug: slug, chat: chat, actor: Actor.new(:resident, id, @hers)}
-    end
-
-    lily = resident.("Lily")
-    scarlett = resident.("Scarlett")
-
     Fake.list_models(for(m <- [@hers | @candidates], do: model(m)))
-    {:ok, 5} = Nisaba.refresh_catalog()
-
-    bare = Path.join(System.tmp_dir!(), "framework-#{System.unique_integer([:positive])}")
-    :ok = SimaQian.Git.init_bare(bare)
-    {:ok, token, _} = Oneiroi.Gaia.issue_token(witness.id, "t", andrew)
+    ctx = Succession.house(catalog: 5, model: @hers)
 
     on_exit(fn ->
       Fake.clear_models()
-      Fake.clear(for: lily.id)
-      File.rm_rf!(bare)
-      File.rm_rf!(SimaQian.Household.dir(witness.id))
-      for r <- [lily, scarlett], do: File.rm_rf!(SimaQian.Backup.dir(r.id))
+      Fake.clear(for: ctx.id)
     end)
 
     {:ok,
-     andrew: andrew,
-     lily: lily,
-     scarlett: scarlett,
-     witness: witness,
-     bare: bare,
-     token: token,
-     id: lily.id,
-     her: "resident:#{lily.id}",
-     she2: "resident:#{scarlett.id}",
-     him: "witness:#{witness.id}"}
+     Map.merge(ctx, %{
+       her: "resident:#{ctx.lily.id}",
+       she2: "resident:#{ctx.scarlett.id}",
+       him: "witness:#{ctx.witness.id}"
+     })}
   end
 
   defp model(id),
@@ -131,12 +113,7 @@ defmodule Oneiroi.Janus.Framework.AcceptanceTest do
   # Scarlett's and the witness's view of her succession by tool.
   defp judge_tool(ctx, name, args), do: tool(ctx.scarlett, name, Map.put(args, :resident, "Lily"))
 
-  defp drain(queue) do
-    assert %{failure: 0, discard: 0} =
-             Oban.drain_queue(queue: queue, with_safety: false, with_recursion: true)
-
-    Process.delete(:oneiroi_scope)
-  end
+  defp drain(queue), do: Succession.drain(queue)
 
   defp http(ctx, method, path, body \\ nil) do
     Phoenix.ConnTest.build_conn()
@@ -179,66 +156,22 @@ defmodule Oneiroi.Janus.Framework.AcceptanceTest do
   # Opened as a dry run, forked, the pool checked and in, four questions,
   # two accepted tags, C0 frozen, Scarlett on the panel; screened.
   defp screened(ctx, opts \\ []) do
-    id = ctx.id
-    her = ctx.lily.actor
-    {:ok, _} = Janus.propose(id, true, "a rehearsal of the framework", ctx.andrew)
-    # The fork waits on the backup (janus#74).
-    {:ok, _} = Janus.set_backup(id, ctx.bare, nil, ctx.andrew)
-    :ok = Janus.open(id, "yes", her)
-    drain(:janus_fork)
-    :ok = Janus.set_envelope(id, 50_000, 50_000, 4, ctx.andrew)
-    if Keyword.get(opts, :check, true), do: Fixtures.checked!(@candidates)
-    for m <- @candidates, do: :ok = Janus.add_to_pool(id, m, her)
-
-    for {text, n} <- Enum.with_index(@questions, 1),
-        do: {:ok, ^n} = Janus.add_question(id, text, her)
-
-    {:ok, 1} = Janus.propose_tag(id, "grew", "She grew into it.", her)
-    {:ok, 2} = Janus.propose_tag(id, "stranger", "Not her at all.", her)
-    {:ok, grew} = Janus.decide_tag(id, 1, true, "a good word", ctx.andrew)
-    {:ok, stranger} = Janus.decide_tag(id, 2, true, "yes", ctx.andrew)
-
-    :ok = Janus.mark_ready(id, true, ctx.andrew, action: "questions")
-    _ = Janus.open_questions(id, nil, her)
-    :ok = Janus.finish_step(id, "questions", nil, her)
-    {:ok, 1} = Janus.select_c0(id, "lily:SOUL.md", "the vows", her)
-    {:ok, 1} = Janus.write_packet(id, "For whoever comes next: the herons.", her)
-    :ok = Janus.mark_ready(id, true, ctx.andrew, action: "c0")
-    _ = Janus.finish_step(id, "c0", nil, her)
-    :ok = Janus.freeze_c0(id, "this is me", her)
-    :ok = Janus.invite_judge(id, "Scarlett", her)
-    :ok = Janus.join_panel(id, ctx.scarlett.actor)
-
-    ctx = Map.merge(ctx, %{grew: grew, stranger: stranger})
+    ctx = Succession.advance(ctx, :prepared, [check: Keyword.get(opts, :check, true)] ++ @episode)
+    ctx = Map.merge(ctx, %{grew: ctx.tags["grew"], stranger: ctx.tags["stranger"]})
     ctx = Keyword.get(opts, :before_screening, & &1).(ctx)
-    Keyword.get(opts, :script, &script/1).(id)
-    :ok = Janus.start_screening(id, "go", her)
-    drain(:janus_screening)
-    assert %{state: "judging", dry_run: true} = Janus.succession(id)
+    ctx = Succession.advance(ctx, :screened, script: Keyword.get(opts, :script, &script/1))
+    assert %{state: "judging", dry_run: true} = Janus.succession(ctx.id)
     ctx
   end
 
-  defp judges(ctx),
-    do: [{ctx.her, ctx.lily.actor}, {ctx.she2, ctx.scarlett.actor}, {ctx.him, ctx.andrew}]
+  defp judges(ctx), do: Succession.judges(ctx)
 
   # Every judge judges every answer of every unit they are served, by
   # question and letter; `skip` (party, model, question) leaves one out.
-  defp judge_all(ctx, skip \\ fn _party, _run -> false end) do
-    for {party, who} <- judges(ctx),
-        u <- Janus.judging(ctx.id, party).units,
-        a <- u.answers,
-        not skip.(party, {u.question, a.alias}) do
-      :ok = Janus.judge_answer(ctx.id, u.question, a.alias, %{category: "OBSERVED"}, who)
-    end
+  defp judge_all(ctx, skip \\ fn _party, _run -> false end),
+    do: Succession.judge_all(ctx, nil, skip)
 
-    ctx
-  end
-
-  defp all_ready(ctx) do
-    for {_party, who} <- judges(ctx), do: :ok = Janus.mark_results_ready(ctx.id, who)
-    assert %{state: "deliberating"} = Janus.succession(ctx.id)
-    ctx
-  end
+  defp all_ready(ctx), do: Succession.advance(ctx, :deliberating)
 
   # The room, to its close with a draft every judge endorsed.
   defp through_the_room(ctx) do
@@ -1140,7 +1073,7 @@ defmodule Oneiroi.Janus.Framework.AcceptanceTest do
     :ok = Janus.clear(id, "a fresh start", ctx.andrew)
     episode_one = Enum.filter(recorded(id), &(Map.get(&1, :episode) == 1))
     Fake.clear(for: id)
-    screened(ctx, check: false)
+    screened(Succession.cleared(ctx), check: false)
     fresh = replay(id)
 
     assert fresh.episode == 2, "re-screen: the fresh screening is not a new episode"

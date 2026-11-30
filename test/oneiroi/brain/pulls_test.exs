@@ -98,8 +98,18 @@ defmodule Oneiroi.Brain.PullsTest do
 
     cut = run("pr_diffs", %{number: 70, files: ["lib/oneiroi/seshat/kinds.ex"]})
 
+    # The read contract (brain#135): the header, and the exact next call.
     assert cut =~
-             "more characters of this file's diff; pr_diffs with this file alone and from: 10 reads on."
+             "[pr_diffs · path: lib/oneiroi/seshat/kinds.ex · from: 0 · next_from: 10 · total: "
+
+    assert cut =~
+             ~s|The next page: pr_diffs with number: 70, files: ["lib/oneiroi/seshat/kinds.ex"], from: 10.)|
+
+    assert run("pr_diffs", %{number: 70, files: ["lib/oneiroi/seshat/kinds.ex"], from: 10_000}) =~
+             "Not done: from 10000 is past the end of lib/oneiroi/seshat/kinds.ex's diff: it has "
+
+    assert run("pr_diffs", %{number: 70, files: ["lib/oneiroi/seshat/kinds.ex"], from: -1}) =~
+             "Not done: from -1 is not an offset"
 
     assert run("pr_diffs", %{number: 70, files: ["lib/oneiroi/seshat/kinds.ex"], from: 10}) =~
              "-old"

@@ -15,6 +15,7 @@ defmodule Oneiroi.Brain.Pulls do
   """
 
   alias Oneiroi.Brain.Error
+  alias Oneiroi.Brain.Page
   alias Oneiroi.Config
 
   # `token` is the witness's GitHub read token (gaia#24), else the
@@ -134,20 +135,28 @@ defmodule Oneiroi.Brain.Pulls do
     do:
       "## #{name}\n\nPull request ##{n} does not change #{name}; pr_meta lists the files it does."
 
-  defp diff_text(_n, name, %{"patch" => patch} = f, from) when is_binary(patch) do
+  defp diff_text(n, name, %{"patch" => patch} = f, from) when is_binary(patch) do
     bound = Config.fetch!(:brain, :pulls_diff_chars)
     total = String.length(patch)
     page = String.slice(patch, from, bound)
-    upto = from + String.length(page)
 
-    more =
-      if upto < total,
-        do:
-          "\n\n(#{total - upto} more characters of this file's diff; pr_diffs with this file alone and from: #{upto} reads on.)",
-        else: ""
+    # The read contract (brain#135): a from past this file's diff is said
+    # with its length; a page carries the header and, cut, the whole call.
+    if Page.past_end?(from, total) do
+      "## #{name}\n\n" <> Page.past_end(from, "#{name}'s diff", total)
+    else
+      paged = %{
+        tool: "pr_diffs",
+        path: name,
+        from: from,
+        next: Page.next_from(from, String.length(page), total),
+        total: total,
+        call: [{"number", n}, {"files", [name]}]
+      }
 
-    "## #{name} (#{f["status"]}, +#{f["additions"]} −#{f["deletions"]})\n\n```diff\n#{page}\n```" <>
-      more
+      "## #{name} (#{f["status"]}, +#{f["additions"]} −#{f["deletions"]})\n" <>
+        Page.header(paged) <> "\n\n```diff\n#{page}\n```" <> Page.cut(paged)
+    end
   end
 
   defp diff_text(_n, name, f, _from),

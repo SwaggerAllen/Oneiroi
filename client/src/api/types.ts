@@ -1057,6 +1057,27 @@ export type SuccessionNeed =
 /** A party to a succession: `witness:<account id>` or `resident:<resident id>`. */
 export type Party = string;
 
+/** A step's kind now: done, in hand, waiting, or (once ended) never reached. */
+export type StepKind = 'done' | 'now' | 'waits' | 'stopped';
+
+/** A step of the overview, in its order (the server's step table, janus slice 6). */
+export interface SuccessionStep {
+  n: number;
+  key: string;
+  name: string;
+  /** The page under `#/settings/succession/`, or null for a step with none. */
+  page: string | null;
+  kind: StepKind;
+}
+
+/** Where the succession stands, the server's reading (slice 6). */
+export interface SuccessionProgress {
+  /** Every step in the overview's order, each with its kind now. */
+  steps: SuccessionStep[];
+  /** Where it stands, in words (the "Now" line and the chat's banner): the same words the tools use (janus#86). */
+  words: string;
+}
+
 export interface Succession {
   episode: number;
   state: SuccessionState;
@@ -1109,6 +1130,8 @@ export interface Succession {
   stopped_stage: string | null;
   next_choice: string | null;
   next_note: string | null;
+  /** The steps and the words, worked out by the server. */
+  progress: SuccessionProgress;
 }
 
 export interface PoolEntry {

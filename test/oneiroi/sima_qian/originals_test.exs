@@ -157,7 +157,8 @@ defmodule Oneiroi.SimaQian.OriginalsTest do
     short = String.slice(ctx.first, 0, 12)
 
     assert Tools.run("library_read", ~s({"path":"memory/2026-01-01.md"}), turn(ctx)) ==
-             "memory/2026-01-01.md (memory, #{byte_size(@day_one)} bytes, imported from #{ctx.source}@#{short}:memory/2026-01-01.md), whole.\n" <>
+             "[library_read · path: memory/2026-01-01.md · from: 0 · next_from: end · total: #{String.length(@day_one)} characters]\n" <>
+               "memory/2026-01-01.md (memory, #{byte_size(@day_one)} bytes, imported from #{ctx.source}@#{short}:memory/2026-01-01.md), whole.\n" <>
                @day_one
 
     assert Tools.run("library_search", ~s({"q":"ferry gulls"}), turn(ctx)) =~

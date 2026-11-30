@@ -16,7 +16,7 @@ The rebuilt client's Chat tab (`design/ui-build.md` P1), at
   marked with the "Dry run" chip beside them (wrapping under them on a
   narrow screen, never hidden), and "Back to the succession ›". When the
   bell holds a succession entry for you (2026-11-26), its few words ("4
-  to judge", "Your turn", "Your goodbye") sit beside the link in an amber
+  to judge", "The room is open", "Your goodbye") sit beside the link in an amber
   chip that gives way first when the line is short. The banner always
   opens the succession's overview (the witness, 2026-11-26: the witness
   goes on from there, the whole process in view). Goodbyes are said here, in her ordinary

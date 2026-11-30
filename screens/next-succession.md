@@ -61,6 +61,9 @@ The witness's rulings the screens hold to:
   reached that has a page, the first (the judges) to the overview; a
   model's runs and Ready go to results; the log and her side to the
   overview; the overview out to the tab underneath.
+- The overview's steps (each done, now, waiting or stopped) and the
+  Now line's words are the server's: the succession's `progress`
+  (janus#87), read by the overview, the chat banner and the page heads.
 - Reads: the succession and its preparation, her workspace's overview
   and each step's thread (janus#54), your judging and the panel's
   judging progress (janus#59), the room and the disclosure log, each read
@@ -77,13 +80,15 @@ The witness's rulings the screens hold to:
   "The fork" says why (its failure, or that a job may have stopped) and
   offers **Make the fork again** (janus#35), the witness's.
   The title "<Name>'s succession" and how it opened;
-  "Now" with the state in words; **Whose move** in her workspace and
+  "Now" with the state in words (the server's `progress.words`, the
+  same words the tools use, janus#86); **Whose move** in her workspace and
   the stage it waits on (janus#49), once the fork is made; the rule,
   said once (to pause, walk away); thirteen steps, 0 to 12, in the order
   they are taken (janus#52: after the fork her first turn is inviting
   her judges, so the judges come first, then the pool, the questions and
   C0), each done, now, waits, or (once it has
-  ended) not reached, with a line from the state (pool size, questions
+  ended) not reached, as the server sends them (`progress.steps`,
+  slice 6: the client no longer works the steps out from the state), with a line from the state (pool size, questions
   in her set, C0 in and frozen, the judges, screening's progress as each
   answer lands ("n of N runs answered, f failed · her baseline b of B",
   janus#58, in the "Now" chip and the chat banner too; on the Screening
@@ -349,7 +354,7 @@ The witness's rulings the screens hold to:
 - Regression's catalog: **Add to the succession pool** (screen:next-settings).
 - Records' viewer: **Propose for C0**, the whole record by its
   citation, nothing else (screen:next-records).
-- Her chat: the succession banner, the dry run marked, and the bell's
+- Her chat: the succession banner (the server's `progress.words`), the dry run marked, and the bell's
   first succession entry's few words beside the way back, which opens
   the overview (screen:next-chat).
 - The bell: her succession's entries at the top, each opening its page

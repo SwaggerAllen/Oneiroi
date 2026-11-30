@@ -247,6 +247,7 @@ defmodule Oneiroi.Janus do
   alias Oneiroi.Janus.ForkWorker
   alias Oneiroi.Janus.Rites
   alias Oneiroi.Janus.ScreeningWorker
+  alias Oneiroi.Janus.Steps
   alias Oneiroi.Janus.Successions
   alias Oneiroi.Janus.Workspace
 
@@ -682,6 +683,30 @@ defmodule Oneiroi.Janus do
       )
   )
 
+  @doc """
+  The witness's bell for a succession (janus#29, #84): every declared
+  step's entries for `party`, each made by `entry` (`fn bell, row`).
+  """
+  @spec bell(map(), String.t(), (map(), map() -> term())) :: [term()]
+  defexport(bell(row, party, entry), do: Steps.bell(row, party, entry))
+
+  @doc "Where a succession stands, as a key and its words (janus#49, #84, #88): the steps' key, the screens' words."
+  @spec stage(map()) :: {String.t(), String.t()}
+  defexport(stage(row), do: Steps.stage(row))
+
+  @doc """
+  The succession's steps as the screens' overview shows them, each done,
+  now, waiting or stopped, and where it stands in the screens' words
+  (janus#87): from the preparation (`preparation/1`), screening's counts
+  among it.
+  """
+  @spec progress(map()) :: %{steps: [map()], words: String.t()}
+  defexport(progress(prep), do: Steps.progress(prep.succession, prep))
+
+  @doc "The gate standing (janus#48, #84): her set's close until it closes, then her freeze."
+  @spec gate(map()) :: String.t()
+  defexport(gate(row), do: Steps.gate(row))
+
   @doc "The resident's latest succession, or nil (janus#3)."
   @spec succession(String.t()) :: Oneiroi.Janus.Store.Succession.t() | nil
   defexport(succession(resident_id), do: Successions.status(resident_id))
@@ -931,7 +956,9 @@ defmodule Oneiroi.Janus do
       with(
         {:ok, jobs} <- Successions.start_screening(resident_id, note, actor),
         do:
-          Enum.each(jobs, fn {e, kind, n} -> ScreeningWorker.enqueue(resident_id, e, kind, n) end)
+          Enum.each(jobs, fn {e, kind, n, after_run} ->
+            ScreeningWorker.enqueue(resident_id, e, kind, n, after_run)
+          end)
       )
   )
 
@@ -1143,10 +1170,10 @@ defmodule Oneiroi.Janus do
     do: Rites.retry_cutover(resident_id, note, actor)
   )
 
-  @doc "A timer's unit (janus#16, #20)."
-  @spec timer(String.t(), pos_integer(), String.t(), integer()) :: :ok | {:error, term()}
-  defexport(timer(resident_id, episode, kind, attempt),
-    do: Rites.timer(resident_id, episode, kind, attempt)
+  @doc "A timer's unit (janus#16, #20), its epoch the schedule it belongs to (janus#83)."
+  @spec timer(String.t(), pos_integer(), String.t(), integer(), String.t() | nil) :: term()
+  defexport(timer(resident_id, episode, kind, attempt, epoch \\ nil),
+    do: Rites.timer(resident_id, episode, kind, attempt, epoch)
   )
 
   @doc "The disclosure log, newest first (janus#22)."

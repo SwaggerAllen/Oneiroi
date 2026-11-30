@@ -10,6 +10,9 @@ defmodule Oneiroi.Janus.TimerWorker do
 
   alias Oneiroi.Janus.Rites
 
-  def run(%{"resident_id" => id, "episode" => episode, "kind" => kind, "attempt" => attempt}),
-    do: Rites.timer(id, episode, kind, attempt)
+  def run(
+        %{"resident_id" => id, "episode" => episode, "kind" => kind, "attempt" => attempt} =
+          args
+      ),
+      do: Rites.timer(id, episode, kind, attempt, args["epoch"])
 end

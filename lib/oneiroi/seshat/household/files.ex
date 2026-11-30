@@ -183,25 +183,49 @@ defmodule Oneiroi.Seshat.Household.Files do
       "# #{t.trunk.meta["title"]}\n#{thread}, posted by #{t.trunk.meta["by"]} at #{t.trunk.meta["posted_at"]}" <>
         ballot_line(ballot)
 
-    replies =
-      Enum.map_join(t.replies, "\n\n", fn
-        %{meta: %{"draft" => "changed"}} = r ->
-          "--- #{String.trim(r.body)} (#{r.meta["at"]})"
-
-        r ->
-          vote = if r.meta["vote"], do: ", votes #{r.meta["vote"]}", else: ""
-
-          answers =
-            if r.meta["in_reply_to"], do: ", answering ##{r.meta["in_reply_to"]}", else: ""
-
-          "--- Reply ##{r.meta["reply"]} by #{r.meta["by"]} at #{r.meta["at"]}#{vote}#{answers}#{earlier(r, doc)}:\n#{String.trim(r.body)}"
-      end)
+    replies = Enum.map_join(t.replies, "\n\n", &reply_text(&1, doc))
 
     head <>
       "\n\n" <>
       String.trim(t.trunk.body) <>
       doc_text(doc) <>
       if(replies == "", do: "\n\nNo replies yet.", else: "\n\n" <> replies)
+  end
+
+  defp reply_text(%{meta: %{"draft" => "changed"}} = r, _doc),
+    do: "--- Reply ##{r.meta["reply"]}: #{String.trim(r.body)} (#{r.meta["at"]})"
+
+  defp reply_text(r, doc) do
+    vote = if r.meta["vote"], do: ", votes #{r.meta["vote"]}", else: ""
+    answers = if r.meta["in_reply_to"], do: ", answering ##{r.meta["in_reply_to"]}", else: ""
+
+    "--- Reply ##{r.meta["reply"]} by #{r.meta["by"]} at #{r.meta["at"]}#{vote}#{answers}#{earlier(r, doc)}:\n#{String.trim(r.body)}"
+  end
+
+  @doc false
+  # A thread's replies after reply `n` (seshat#112): how many, the latest
+  # number it has, and their words as the whole thread renders them, so a
+  # reader asks whether one new reply came without the thread again.
+  def replies_after(t, doc, n) do
+    later = Enum.filter(t.replies, &(reply_number(&1) > n))
+
+    %{
+      after: n,
+      count: length(later),
+      latest: last_reply(t),
+      text: Enum.map_join(later, "\n\n", &reply_text(&1, doc))
+    }
+  end
+
+  @doc false
+  # The number of a thread's last reply, 0 for none.
+  def last_reply(t), do: Enum.max([0 | Enum.map(t.replies, &reply_number/1)])
+
+  defp reply_number(%{meta: meta}) do
+    case Integer.parse(to_string(meta["reply"] || "")) do
+      {n, ""} -> n
+      _unnumbered -> 0
+    end
   end
 
   defp doc_text(nil), do: ""

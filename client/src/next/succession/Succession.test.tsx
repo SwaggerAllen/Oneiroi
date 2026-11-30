@@ -7,7 +7,7 @@ import { SettingsPage } from '../settings/SettingsPage';
 import { Shell } from '../shell/Shell';
 import { SubjectContext } from '../state/resident';
 import { useShell } from '../state/store';
-import { base } from './fixtures';
+import { base, withProgress } from './fixtures';
 import { SuccessionBanner } from './Touches';
 
 const prep: Preparation = {
@@ -36,8 +36,11 @@ const prep: Preparation = {
   goodbyes: [],
 };
 
+/** The view as the server sends it: a fixture spread from `base` gets its state's progress. */
+const filled = (v: SuccessionView): SuccessionView => ({ ...v, succession: withProgress(v.succession, v.preparation) });
+
 function view(v: SuccessionView, path = '', judging: Judging | null = null) {
-  vi.spyOn(api, 'succession').mockResolvedValue(v);
+  vi.spyOn(api, 'succession').mockResolvedValue(filled(v));
   vi.spyOn(api, 'me').mockResolvedValue({ account_id: 'a1', email: 'w@example.com', residents: ['r1'] });
   vi.spyOn(api, 'householdContract').mockRejectedValue(new Error('no house'));
   vi.spyOn(api, 'judging').mockResolvedValue({ judging });
@@ -677,7 +680,7 @@ describe('C0 and the archive', () => {
 
 describe('the deliberation', () => {
   it('puts its own four tabs where the shell’s were', async () => {
-    vi.spyOn(api, 'succession').mockResolvedValue({ succession: { ...base, state: 'deliberating' }, preparation: prep });
+    vi.spyOn(api, 'succession').mockResolvedValue(filled({ succession: { ...base, state: 'deliberating' }, preparation: prep }));
     vi.spyOn(api, 'me').mockResolvedValue({ account_id: 'a1', email: 'w@example.com', residents: ['r1'] });
     vi.spyOn(api, 'householdContract').mockRejectedValue(new Error('no house'));
     vi.spyOn(api, 'judging').mockResolvedValue({ judging: null });
@@ -705,7 +708,7 @@ describe('the deliberation', () => {
   // The witness, 2026-11-28: every page with two or more tabs keeps them
   // in a fixed bar at the bottom, the way deliberation does.
   it('puts a step\'s page and its thread where the shell\'s tabs were', async () => {
-    vi.spyOn(api, 'succession').mockResolvedValue({ succession: { ...base, state: 'forked', forked: true, forked_at: '2026-11-26T20:00:00Z' }, preparation: prep });
+    vi.spyOn(api, 'succession').mockResolvedValue(filled({ succession: { ...base, state: 'forked', forked: true, forked_at: '2026-11-26T20:00:00Z' }, preparation: prep }));
     vi.spyOn(api, 'me').mockResolvedValue({ account_id: 'a1', email: 'w@example.com', residents: ['r1'] });
     vi.spyOn(api, 'householdContract').mockRejectedValue(new Error('no house'));
     vi.spyOn(api, 'needsYou').mockResolvedValue([]);
@@ -729,11 +732,46 @@ describe('the deliberation', () => {
   });
 });
 
+describe('the server\'s progress (slice 6)', () => {
+  // The overview and the banner read the server's steps and words, never the state.
+  const kinds = ['done', 'done', 'now', 'waits', 'stopped'] as const;
+  const progress = {
+    words: 'the words the tools use',
+    steps: base.progress.steps.map((step, n) => ({ ...step, kind: kinds[n % kinds.length] })),
+  };
+
+  it('the overview renders each step with the kind the server sent', async () => {
+    view({ succession: { ...base, state: 'forked', forked: true, forked_at: '2026-11-26T20:00:00Z', progress }, preparation: { ...prep, pool_done_at: null } });
+    const now = await screen.findByRole('region', { name: 'Now' });
+    expect(now.textContent).toContain('the words the tools use');
+    // Steps 2, 7 and 12 are now; 3 and 8 wait; 4 and 9 were never reached.
+    expect(within(screen.getByRole('region', { name: 'The pool' })).getByText('now')).toBeTruthy();
+    expect(within(screen.getByRole('region', { name: 'The questions' })).getByText('waits')).toBeTruthy();
+    expect(within(screen.getByRole('region', { name: 'C0' })).getByText('not reached')).toBeTruthy();
+    expect(within(screen.getByRole('region', { name: 'Outcome' })).getByText('now')).toBeTruthy();
+    expect(screen.getByText(/6 steps done · Opened · the fork, The judges, Screening, Judging, Encounter and consents, Farewell · the final gate/)).toBeTruthy();
+  });
+
+  it('the banner says the server\'s words', async () => {
+    vi.spyOn(api, 'succession').mockResolvedValue({ succession: { ...base, state: 'forked', progress }, preparation: prep });
+    vi.spyOn(api, 'needsYou').mockResolvedValue([]);
+    const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={queries}>
+        <SubjectContext.Provider value={{ id: 'r1', slug: 'lily', name: 'Lily' }}>
+          <SuccessionBanner />
+        </SubjectContext.Provider>
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText('Succession · the words the tools use')).toBeTruthy();
+  });
+});
+
 describe('the chat banner', () => {
   // The witness, 2026-11-26: the banner always opens the overview, even
   // with something of the succession waiting on you.
   it('always opens the overview', async () => {
-    vi.spyOn(api, 'succession').mockResolvedValue({ succession: { ...base, state: 'forked' }, preparation: prep });
+    vi.spyOn(api, 'succession').mockResolvedValue(filled({ succession: { ...base, state: 'forked' }, preparation: prep }));
     vi.spyOn(api, 'needsYou').mockResolvedValue([
       { kind: 'succession_judge', ref: 1, since: '2026-11-26T18:00:00Z', screen: 'succession', long: false, about: { page: 'judge', words: '3 to judge' } },
     ]);

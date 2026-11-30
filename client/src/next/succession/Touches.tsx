@@ -7,7 +7,7 @@ import { useAct } from '../settings/useAct';
 import { useSubject } from '../state/resident';
 import { useShell } from '../state/store';
 import { Chip, DryMark } from './common';
-import { isHers, isSuccessionNeed, preparing, stateWords, underway } from './logic';
+import { isHers, isSuccessionNeed, preparing, underway } from './logic';
 import * as css from './succession.css';
 import { successionKey, usePartyName, useSuccession } from './hooks';
 
@@ -22,7 +22,7 @@ import { successionKey, usePartyName, useSuccession } from './hooks';
  * words show beside the way back, which always opens the overview.
  */
 export function SuccessionBanner() {
-  const { id, name, kind } = useSubject();
+  const { id, kind } = useSubject();
   const setPage = useShell((x) => x.setPage);
   const q = useSuccession(kind !== 'house');
   // The bell's own read, shared: its succession entries come first.
@@ -36,7 +36,7 @@ export function SuccessionBanner() {
     <button type="button" className={css.banner} onClick={() => setPage('succession', '')}>
       <span className={css.bannerBody}>
         <span className={css.bannerHead}>
-          <span>Succession · {stateWords(s, name, q.data?.preparation)}</span>
+          <span>Succession · {s.progress.words}</span>
           <DryMark s={s} />
         </span>
         <span className={css.bannerFoot}>

@@ -38,7 +38,7 @@ defmodule Oneiroi.Brain.IntrospectionTest do
     assert prompts =~ "priv/prompts/judge_dispute.md (sealed: witness-only by the explicit list)"
 
     assert run("source_read", %{path: "priv/prompts/free_time.md"}, ctx) =~
-             "priv/prompts/free_time.md ("
+             "[source_read · path: priv/prompts/free_time.md · from: 0 · next_from: end · total: "
 
     assert run("source_read", %{path: "priv/prompts/judge_dispute.md"}, ctx) =~ "is sealed"
 
@@ -67,18 +67,39 @@ defmodule Oneiroi.Brain.IntrospectionTest do
       assert run("source_read", %{path: bad}, ctx) =~ "Not done", bad
     end
 
-    # A long file pages, and the page says where the next begins.
-    assert run("source_read", %{path: "design/oneiroi-spec.md"}, ctx) =~
-             "read from 12000 for the next"
+    # A long file pages by the read contract (brain#135): the header says
+    # where the next begins, and the cut spells the call that reads it.
+    first = run("source_read", %{path: "design/oneiroi-spec.md"}, ctx)
+
+    assert first =~
+             "[source_read · path: design/oneiroi-spec.md · from: 0 · next_from: 12000 · total: "
+
+    assert first =~
+             ~r/The next page: source_read with path: "design\/oneiroi-spec\.md", from: 12000\.\)\z/
 
     assert run("source_read", %{path: "design/oneiroi-spec.md", from: 12_000}, ctx) =~
-             "design/oneiroi-spec.md ("
+             "[source_read · path: design/oneiroi-spec.md · from: 12000 · next_from: "
+
+    assert run("source_read", %{path: "design/oneiroi-spec.md", from: 99_999_999}, ctx) =~
+             "Not done: from 99999999 is past the end of design/oneiroi-spec.md: it has "
+
+    assert run("source_read", %{path: "design/oneiroi-spec.md", from: -2}, ctx) =~
+             "Not done: from -2 is not an offset"
   end
 
   test "her own repository reads whole, with its history", ctx do
     {:ok, _} = Seshat.write(ctx.id, "design/plan.md", "# Plan\n\nThe house.", ctx.lily)
     assert run("repo_list", %{}, ctx) =~ "design/"
-    assert run("repo_read", %{path: "design/plan.md"}, ctx) =~ "The house."
+
+    assert run("repo_read", %{path: "design/plan.md"}, ctx) ==
+             "[repo_read · path: design/plan.md · from: 0 · next_from: end · total: 18 characters]\n# Plan\n\nThe house."
+
+    assert run("repo_read", %{path: "design/plan.md", from: 18}, ctx) ==
+             "Not done: from 18 is past the end of design/plan.md: it has 18 characters, so from runs from 0 to 17."
+
+    assert run("repo_read", %{path: "design/none.md", from: 3}, ctx) ==
+             "Not done: no file at design/none.md."
+
     # Every write is a commit under its author (sima-qian#57).
     assert run("repo_log", %{path: "design/plan.md"}, ctx) =~
              ~r/^[0-9a-f]{7,} \d{4}-\d\d-\d\dT.* Lily: Write: design\/plan\.md$/

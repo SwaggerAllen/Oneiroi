@@ -8,9 +8,8 @@ defmodule OneiroiWeb.SuccessionRoutesTest do
   use OneiroiWeb.ConnCase, async: false
 
   alias Ecto.Adapters.SQL.Sandbox
-  alias Oneiroi.Actor
   alias Oneiroi.Fixtures
-  alias Oneiroi.Janus
+  alias Oneiroi.Fixtures.Succession
   alias Oneiroi.Nisaba
   alias Oneiroi.Nisaba.Provider.Fake
 
@@ -18,24 +17,15 @@ defmodule OneiroiWeb.SuccessionRoutesTest do
     Sandbox.start_owner!(Oneiroi.Repo, shared: true)
     |> then(&on_exit(fn -> Sandbox.stop_owner(&1) end))
 
-    account = Fixtures.account!()
-    andrew = Actor.new(:witness, account.id)
-    {:ok, token, _} = Oneiroi.Gaia.issue_token(account.id, "t", andrew)
-    resident = Fixtures.resident!(account)
-    {:ok, dir} = Oneiroi.SimaQian.repository_dir(resident.id)
-    on_exit(fn -> File.rm_rf!(dir) end)
-    {:ok, token: token, id: resident.id, account: account, andrew: andrew}
+    ctx = Succession.house(solo: true, catalog: false)
+    {:ok, Map.put(ctx, :account, ctx.witness)}
   end
 
   defp conn_for(ctx),
     do: build_conn() |> put_req_header("authorization", "Bearer " <> ctx.token)
 
   test "the witness is listed for the freeze before he has said, and his ready lands", ctx do
-    her = Actor.new(:resident, ctx.id, "fake/model")
-    {:ok, _} = Janus.propose(ctx.id, false, "if you want it", ctx.andrew)
-    Fixtures.backed!(ctx.id, ctx.andrew)
-    :ok = Janus.open(ctx.id, "yes", her)
-    assert %{failure: 0} = Oban.drain_queue(queue: :janus_fork, with_safety: false)
+    Succession.advance(ctx, :forked)
 
     witness = "witness:" <> ctx.account.id
 
@@ -53,17 +43,15 @@ defmodule OneiroiWeb.SuccessionRoutesTest do
 
   test "pool rows carry their check and whether they are in; a failed one is out, and checks again only by an add (janus#69, #72)",
        ctx do
-    her = Actor.new(:resident, ctx.id, "fake/model")
-    :ok = Oneiroi.Gaia.store_key(ctx.account.id, "sk-or-test", ctx.andrew)
     {:ok, _} = Nisaba.refresh_catalog()
-    {:ok, _} = Janus.propose(ctx.id, false, "if you want it", ctx.andrew)
-    Fixtures.backed!(ctx.id, ctx.andrew)
-    :ok = Janus.open(ctx.id, "yes", her)
-    assert %{failure: 0} = Oban.drain_queue(queue: :janus_fork, with_safety: false)
-    :ok = Janus.set_envelope(ctx.id, 5_000, 20_000, ctx.andrew)
+    # Only fake/dear's check has passed: fake/model's runs on its add.
     Fixtures.checked!(["fake/dear"])
-    :ok = Janus.add_to_pool(ctx.id, "fake/model", her)
-    :ok = Janus.add_to_pool(ctx.id, "fake/dear", ctx.andrew)
+
+    Succession.advance(ctx, :pooled,
+      envelope: {5_000, 20_000},
+      models: ["fake/model", {"fake/dear", :witness}],
+      check: false
+    )
 
     pool = fn ->
       ctx
@@ -134,13 +122,31 @@ defmodule OneiroiWeb.SuccessionRoutesTest do
            |> json_response(422)
   end
 
+  test "the succession carries the overview's steps and words, the server's (janus#87)", ctx do
+    Succession.advance(ctx, :forked, dry_run: true)
+
+    assert %{"succession" => %{"progress" => %{"steps" => steps, "words" => words}}} =
+             ctx |> conn_for() |> get("/v1/residents/#{ctx.id}/succession") |> json_response(200)
+
+    assert words == "preparing · the pool, the questions, C0, the judges"
+    assert length(steps) == 13
+
+    assert %{
+             "n" => 1,
+             "key" => "panel",
+             "name" => "The judges",
+             "page" => "judges",
+             "kind" => "now"
+           } =
+             Enum.at(steps, 1)
+
+    assert Enum.map(steps, & &1["kind"]) ==
+             ["done", "now", "now", "now", "now"] ++ List.duplicate("waits", 8)
+  end
+
   test "run the cutover again is the witness's, and only for a failure standing while rolling (janus#73)",
        ctx do
-    her = Actor.new(:resident, ctx.id, "fake/model")
-    {:ok, _} = Janus.propose(ctx.id, true, "if you want it", ctx.andrew)
-    Fixtures.backed!(ctx.id, ctx.andrew)
-    :ok = Janus.open(ctx.id, "yes", her)
-    assert %{failure: 0} = Oban.drain_queue(queue: :janus_fork, with_safety: false)
+    Succession.advance(ctx, :forked, dry_run: true)
 
     assert %{"succession" => %{"state" => "forked", "cutover_failure" => nil}} =
              ctx |> conn_for() |> get("/v1/residents/#{ctx.id}/succession") |> json_response(200)

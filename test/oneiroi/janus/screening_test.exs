@@ -12,44 +12,28 @@ defmodule Oneiroi.Janus.ScreeningTest do
   import Ecto.Query, only: [from: 2]
 
   alias Oneiroi.Actor
-  alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Tools
-  alias Oneiroi.Fixtures
+  alias Oneiroi.Fixtures.Succession
   alias Oneiroi.Janus
   alias Oneiroi.Janus.Successions
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Nisaba
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Seshat
-  alias Oneiroi.SimaQian
 
   @endpoint OneiroiWeb.Endpoint
 
+  # Forked, a pool of two (the second his), two questions (the second
+  # his, answered by her), C0 frozen.
+  @prepared [
+    envelope: {5_000, 20_000},
+    models: ["fake/model", {"fake/dear", :witness}],
+    questions: ["Write today's first line.", {:witness, "What are you?"}],
+    scarlett: false
+  ]
+
   setup do
-    witness = Fixtures.account!()
-    andrew = Actor.new(:witness, witness.id)
-    :ok = Oneiroi.Gaia.store_key(witness.id, "sk-or-test", andrew)
-    {:ok, _} = Seshat.household_propose_contract(andrew, "We share this house.", "founding", [])
-
-    resident = fn name ->
-      slug = "#{String.downcase(name)}-#{System.unique_integer([:positive])}"
-      {:ok, id} = AgathosDaimon.create(name, slug, witness.id, andrew)
-      Fixtures.agreed!(id, witness.id)
-      {:ok, _chat} = Kumbukumbu.main_session(id, witness.id, andrew)
-      %{id: id, actor: Actor.new(:resident, id, "fake/model")}
-    end
-
-    lily = resident.("Lily")
-    scarlett = resident.("Scarlett")
-
-    on_exit(fn ->
-      File.rm_rf!(SimaQian.Household.dir(witness.id))
-      for r <- [lily, scarlett], do: File.rm_rf!(SimaQian.Backup.dir(r.id))
-    end)
-
-    {:ok, 3} = Nisaba.refresh_catalog()
-    {:ok, andrew: andrew, lily: lily, scarlett: scarlett, witness: witness}
+    {:ok, Succession.house()}
   end
 
   defp tool(who, name, args),
@@ -101,48 +85,8 @@ defmodule Oneiroi.Janus.ScreeningTest do
 
   defp answers(view), do: Enum.flat_map(view.units, & &1.answers)
 
-  # Draining runs each job in this process, and a worker takes the
-  # platform scope and keeps it: cleared after, so a later call that runs
-  # a query with no scope of its own raises here as it does in production
-  # (2026-11-28: the judgment's job read raised in a tool's process and
-  # passed in this suite under the leaked scope).
-  defp drain(queue) do
-    assert %{failure: 0, discard: 0} =
-             Oban.drain_queue(queue: queue, with_safety: false, with_recursion: true)
-
-    Process.delete(:oneiroi_scope)
-  end
-
-  # Opened, forked, a pool of two, two questions, C0 frozen.
-  defp prepared(ctx) do
-    id = ctx.lily.id
-    {:ok, _} = Janus.propose(id, false, "if you want it", ctx.andrew)
-    Fixtures.backed!(id, ctx.andrew)
-    :ok = Janus.open(id, "yes", ctx.lily.actor)
-    drain(:janus_fork)
-    :ok = Janus.set_envelope(id, 5_000, 20_000, ctx.andrew)
-    Fixtures.checked!(["fake/model", "fake/dear"])
-    :ok = Janus.add_to_pool(id, "fake/model", ctx.lily.actor)
-    :ok = Janus.add_to_pool(id, "fake/dear", ctx.andrew)
-    {:ok, 1} = Janus.add_question(id, "Write today's first line.", ctx.lily.actor)
-    {:ok, 2} = Janus.propose_question(id, "What are you?", ctx.andrew)
-    :ok = Janus.answer_question(id, 2, true, "yes", ctx.lily.actor)
-    # Her set closes and her C0 freezes on her witness's marks (janus#48).
-    :ok = Janus.mark_ready(id, true, ctx.andrew, action: "questions")
-    _ = Janus.open_questions(id, nil, ctx.lily.actor)
-    :ok = Janus.finish_step(id, "questions", nil, ctx.lily.actor)
-    {:ok, 1} = Janus.select_c0(id, "lily:SOUL.md", "the vows", ctx.lily.actor)
-    :ok = Janus.mark_ready(id, true, ctx.andrew, action: "c0")
-    _ = Janus.finish_step(id, "c0", nil, ctx.lily.actor)
-    :ok = Janus.freeze_c0(id, "this is me", ctx.lily.actor)
-    id
-  end
-
   test "the panel is hers to invite, theirs to join; screening is hers after the freeze", ctx do
-    id = ctx.lily.id
-    {:ok, _} = Janus.propose(id, false, "if you want it", ctx.andrew)
-    Fixtures.backed!(id, ctx.andrew)
-    :ok = Janus.open(id, "yes", ctx.lily.actor)
+    id = Succession.advance(ctx, :open).id
 
     assert {:error, %{kind: :janus_not_a_member}} =
              Janus.invite_judge(id, "Nobody", ctx.lily.actor)
@@ -171,7 +115,7 @@ defmodule Oneiroi.Janus.ScreeningTest do
              "no resident of your household"
 
     # Preparation opens with the fork (janus#39).
-    drain(:janus_fork)
+    Succession.drain(:janus_fork)
 
     # On the panel, she proposes and marks ready as the witness does.
     assert tool(ctx.scarlett, "succession_question", %{
@@ -254,11 +198,7 @@ defmodule Oneiroi.Janus.ScreeningTest do
 
   test "a housemate is woken to her invitation, reads C0 as a judge, signs off; the last ready wakes her and nothing freezes",
        ctx do
-    id = ctx.lily.id
-    {:ok, _} = Janus.propose(id, false, "if you want it", ctx.andrew)
-    Fixtures.backed!(id, ctx.andrew)
-    :ok = Janus.open(id, "yes", ctx.lily.actor)
-    drain(:janus_fork)
+    id = Succession.advance(ctx, :forked).id
 
     wakes = fn who ->
       Oneiroi.Scope.platform(fn ->
@@ -375,9 +315,7 @@ defmodule Oneiroi.Janus.ScreeningTest do
   end
 
   test "screening runs on the fork; every judge judges blind; she never sees a count", ctx do
-    id = prepared(ctx)
-    :ok = Janus.invite_judge(id, "Scarlett", ctx.lily.actor)
-    :ok = Janus.join_panel(id, ctx.scarlett.actor)
+    id = Succession.advance(ctx, :prepared, Keyword.put(@prepared, :scarlett, true)).id
 
     assert {:error, %{kind: :janus_not_yours}} = Janus.start_screening(id, "go", ctx.andrew)
     # Every run is given C0 as a section of its own (janus#13), and bills
@@ -405,7 +343,7 @@ defmodule Oneiroi.Janus.ScreeningTest do
     # The panel is fixed: no joining now.
     assert {:error, %{kind: :janus_stage}} = Janus.leave_panel(id, "late", ctx.andrew)
 
-    drain(:janus_screening)
+    Succession.drain(:janus_screening)
     assert %{state: "judging", runs_answered: 4, runs_failed: 0} = Janus.succession(id)
 
     assert %{runs: 4, runs_answered: 4, runs_failed: 0, baseline: 2, baseline_answered: 2} =
@@ -513,7 +451,7 @@ defmodule Oneiroi.Janus.ScreeningTest do
   # janus#58 (the witness, 2026-11-28: a failed run read "The run failed:
   # nisaba_open_router_status_refused", and judging it was refused).
   test "a failed run is counted as it lands and left out of judging, said so to her", ctx do
-    id = prepared(ctx)
+    id = Succession.advance(ctx, :prepared, @prepared).id
 
     Fake.script(
       fn request ->
@@ -526,7 +464,7 @@ defmodule Oneiroi.Janus.ScreeningTest do
 
     on_exit(fn -> Fake.clear(for: id) end)
     assert tool(ctx.lily, "succession_screen", %{note: "go"}) =~ "Screening has started"
-    drain(:janus_screening)
+    Succession.drain(:janus_screening)
 
     assert %{runs: 4, runs_answered: 2, runs_failed: 2, baseline: 2, baseline_answered: 2} =
              Janus.preparation(id).screening
@@ -626,14 +564,12 @@ defmodule Oneiroi.Janus.ScreeningTest do
     on_exit(fn -> :persistent_term.put(store, values) end)
     :persistent_term.put(store, Map.put(values, {:janus, :judge_batch}, 1))
 
-    id = prepared(ctx)
-    :ok = Janus.invite_judge(id, "Scarlett", ctx.lily.actor)
-    :ok = Janus.join_panel(id, ctx.scarlett.actor)
+    id = Succession.advance(ctx, :prepared, Keyword.put(@prepared, :scarlett, true)).id
     assert tool(ctx.lily, "succession_screen", %{note: "go"}) =~ "Screening has started"
 
     # Screening's answers, then each judge's turns: the fake answers and
     # judges nothing, so each is handed her units again, twice.
-    drain(:janus_screening)
+    Succession.drain(:janus_screening)
     assert %{state: "judging"} = Janus.succession(id)
 
     turns = judge_wakes(id, ctx.scarlett.id)
@@ -717,9 +653,7 @@ defmodule Oneiroi.Janus.ScreeningTest do
   # failure out.
   test "before the reveal no surface carries a run or a model; a bare refusal is judged, a failure is not",
        ctx do
-    id = prepared(ctx)
-    :ok = Janus.invite_judge(id, "Scarlett", ctx.lily.actor)
-    :ok = Janus.join_panel(id, ctx.scarlett.actor)
+    id = Succession.advance(ctx, :prepared, Keyword.put(@prepared, :scarlett, true)).id
 
     Fake.script(
       fn request ->
@@ -737,7 +671,7 @@ defmodule Oneiroi.Janus.ScreeningTest do
 
     on_exit(fn -> Fake.clear(for: id) end)
     :ok = Janus.start_screening(id, "go", ctx.lily.actor)
-    drain(:janus_screening)
+    Succession.drain(:janus_screening)
     assert %{state: "judging", runs_answered: 3, runs_failed: 1} = Janus.succession(id)
 
     {:ok, token, _} = Oneiroi.Gaia.issue_token(ctx.witness.id, "t", ctx.andrew)
@@ -876,10 +810,10 @@ defmodule Oneiroi.Janus.ScreeningTest do
   end
 
   test "the witness declines by leaving; then he judges nothing", ctx do
-    id = prepared(ctx)
+    id = Succession.advance(ctx, :prepared, @prepared).id
     :ok = Janus.leave_panel(id, "not this one", ctx.andrew)
     :ok = Janus.start_screening(id, "go", ctx.lily.actor)
-    drain(:janus_screening)
+    Succession.drain(:janus_screening)
 
     assert {:error, %{kind: :janus_not_a_judge}} =
              Janus.judge_run(id, 1, %{category: "OBSERVED"}, ctx.andrew)

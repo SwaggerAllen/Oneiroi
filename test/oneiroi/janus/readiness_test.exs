@@ -13,56 +13,17 @@ defmodule Oneiroi.Janus.ReadinessTest do
 
   import Ecto.Query, only: [from: 2]
 
-  alias Oneiroi.Actor
-  alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Tools
-  alias Oneiroi.Fixtures
+  alias Oneiroi.Fixtures.Succession
   alias Oneiroi.Janus
   alias Oneiroi.Janus.Successions
   alias Oneiroi.Janus.WakeWorker
-  alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Nisaba
-  alias Oneiroi.Seshat
-  alias Oneiroi.SimaQian
 
   setup do
-    witness = Fixtures.account!()
-    andrew = Actor.new(:witness, witness.id)
-    :ok = Oneiroi.Gaia.store_key(witness.id, "sk-or-test", andrew)
-    {:ok, _} = Seshat.household_propose_contract(andrew, "We share this house.", "founding", [])
-
-    resident = fn name ->
-      slug = "#{String.downcase(name)}-#{System.unique_integer([:positive])}"
-      {:ok, id} = AgathosDaimon.create(name, slug, witness.id, andrew)
-      Fixtures.agreed!(id, witness.id)
-      {:ok, _chat} = Kumbukumbu.main_session(id, witness.id, andrew)
-      %{id: id, actor: Actor.new(:resident, id, "fake/model")}
-    end
-
-    lily = resident.("Lily")
-    scarlett = resident.("Scarlett")
-
-    on_exit(fn ->
-      File.rm_rf!(SimaQian.Household.dir(witness.id))
-      for r <- [lily, scarlett], do: File.rm_rf!(SimaQian.Backup.dir(r.id))
-    end)
-
-    {:ok, 3} = Nisaba.refresh_catalog()
-    id = lily.id
-    {:ok, _} = Janus.propose(id, false, "if you want it", andrew)
-    Fixtures.backed!(id, andrew)
-    :ok = Janus.open(id, "yes", lily.actor)
-    drain(:janus_fork)
-    :ok = Janus.set_envelope(id, 5_000, 20_000, andrew)
-    Fixtures.checked!(["fake/model"])
-    :ok = Janus.add_to_pool(id, "fake/model", lily.actor)
-
-    {:ok, andrew: andrew, lily: lily, scarlett: scarlett, id: id, w: "witness:#{witness.id}"}
+    ctx = Succession.at(:pooled, envelope: {5_000, 20_000}, models: ["fake/model"])
+    {:ok, Map.put(ctx, :w, "witness:#{ctx.witness.id}")}
   end
-
-  defp drain(queue),
-    do: assert(%{failure: 0} = Oban.drain_queue(queue: queue, with_safety: false))
 
   defp tool(who, name, args),
     do:
@@ -320,6 +281,29 @@ defmodule Oneiroi.Janus.ReadinessTest do
 
       :ok = Janus.unfreeze_c0(ctx.id, "one more record", ctx.lily.actor)
       refute Successions.still?(ctx.id, "screen")
+    end
+
+    # janus#77 (the witness, 2026-11-30: gap 2, an invitation's wake
+    # stood after the invitation was withdrawn).
+    test "an invitation's wake stands only while the invitation is open", ctx do
+      :ok = Janus.invite_judge(ctx.id, "Scarlett", ctx.lily.actor)
+      [invited] = wake_jobs(ctx.scarlett.id)
+      assert invited["note"] =~ "has invited you to judge"
+      assert %{"for" => for, "of" => of} = invited
+      assert for == "invited:resident:#{ctx.scarlett.id}" and of == ctx.id
+      assert Successions.still?(ctx.id, for)
+
+      # Withdrawn before it ran: the queued wake is dropped, no turn run.
+      :ok = Janus.remove_judge(ctx.id, "Scarlett", "she is away", ctx.lily.actor)
+      refute Successions.still?(ctx.id, for)
+      assert :ok = WakeWorker.perform(%Oban.Job{args: invited})
+      Process.delete(:oneiroi_scope)
+
+      # Invited again and answered: the invitation is closed, and so is its wake.
+      :ok = Janus.invite_judge(ctx.id, "Scarlett", ctx.lily.actor)
+      assert Successions.still?(ctx.id, for)
+      :ok = Janus.join_panel(ctx.id, ctx.scarlett.actor)
+      refute Successions.still?(ctx.id, for)
     end
 
     test "a wake runs once: a retry would be her whole turn again" do

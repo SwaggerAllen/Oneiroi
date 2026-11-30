@@ -63,6 +63,21 @@ defmodule Oneiroi.Brain.FreeTimeTest do
 
     read = Tools.run("transcript_read", Jason.encode!(%{session: key}), ctx.turn)
     assert read =~ "Conversation #{key} (free_time), messages 1–"
+
+    # The read contract (brain#135): from counts messages, the header says
+    # so, and a from past the last is refused with the count.
+    [_, total] =
+      Regex.run(
+        ~r/\A\[transcript_read · session: #{key} · from: 0 · next_from: end · total: (\d+) messages\]\n/,
+        read
+      )
+
+    assert Tools.run("transcript_read", Jason.encode!(%{session: key, from: 500}), ctx.turn) ==
+             "Not done: from 500 is past the end of conversation #{key}: it has #{total} messages, so from runs from 0 to #{String.to_integer(total) - 1}."
+
+    assert Tools.run("transcript_read", Jason.encode!(%{session: key, from: -1}), ctx.turn) =~
+             "Not done: from -1 is not an offset"
+
     assert read =~ "Done for tonight."
     assert read =~ "journal_add("
 

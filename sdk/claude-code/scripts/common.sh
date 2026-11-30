@@ -144,8 +144,14 @@ oneiroi_spool() {
   ref="$(cat "$state/turn" 2>/dev/null)"
   spool="$state/spool"
   session="$(basename "$state")"
-  name="$spool/$(date -u +%Y%m%dT%H%M%SZ)-$$-$RANDOM.json"
   mkdir -p "$spool"
+  # Named so the shell's sort is the order spooled: the second, then a
+  # count this session's spool keeps, since two turns spooled in one
+  # second once delivered by their process ids, the second turn first.
+  local seq
+  seq=$(($(cat "$spool/.seq" 2>/dev/null || echo 0) + 1))
+  echo "$seq" > "$spool/.seq"
+  name="$spool/$(date -u +%Y%m%dT%H%M%SZ)-$(printf '%010d' "$seq")-$$.json"
   jq -n \
     --arg session "$session" \
     --arg key "$(cat "$state/key" 2>/dev/null)" \

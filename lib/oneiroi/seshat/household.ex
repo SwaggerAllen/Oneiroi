@@ -176,7 +176,7 @@ defmodule Oneiroi.Seshat.Household do
   reader's says so: one she has left opens from her clone of it at
   leaving, which is not built yet.
   """
-  defdelegate read_cited(actor, cite), to: Reading
+  defdelegate read_cited(actor, cite, opts \\ []), to: Reading
 
   @doc """
   How a citation names what was read (gaia#44, sima-qian#61): the

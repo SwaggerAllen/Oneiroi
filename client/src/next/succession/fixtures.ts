@@ -1,7 +1,7 @@
-import type { Succession } from '../../api/types';
+import type { Preparation, Succession, SuccessionProgress, SuccessionStep } from '../../api/types';
 
-/** A succession just opened, for the tests: every field present, most still null. */
-export const base: Succession = {
+/** A succession just opened, before the server's progress is added. */
+const opened: Omit<Succession, 'progress'> = {
   episode: 1,
   state: 'open',
   dry_run: false,
@@ -52,3 +52,130 @@ export const base: Succession = {
   next_choice: null,
   next_note: null,
 };
+
+// The overview's thirteen rows as the server sends them (slice 6). The
+// server owns the step table; these fixtures only stand in for its
+// answer, so the screens' tests read what it would send for each state.
+const ROWS: Omit<SuccessionStep, 'n' | 'kind'>[] = [
+  { key: 'fork', name: 'Opened · the fork', page: null },
+  { key: 'panel', name: 'The judges', page: 'judges' },
+  { key: 'pool', name: 'The pool', page: 'pool' },
+  { key: 'questions', name: 'The questions', page: 'questions' },
+  { key: 'c0', name: 'C0', page: 'c0' },
+  { key: 'screening', name: 'Screening', page: null },
+  { key: 'judging', name: 'Judging', page: 'judge' },
+  { key: 'results', name: 'Results · ready', page: 'results' },
+  { key: 'room', name: 'Deliberation', page: 'deliberation' },
+  { key: 'deciding', name: 'Her evidence · her nomination', page: 'evidence' },
+  { key: 'encounter', name: 'Encounter and consents', page: 'encounter' },
+  { key: 'farewell', name: 'Farewell · the final gate', page: 'farewell' },
+  { key: 'outcome', name: 'Outcome', page: 'outcome' },
+];
+
+const ENDS = ['rolled_forward', 'rehearsed', 'stopped', 'declined', 'withdrawn'];
+
+/** The steps in hand, as [first, last]: what the server reads off the state. */
+function inHand(s: Omit<Succession, 'progress'>): [number, number] {
+  switch (s.state) {
+    case 'proposed':
+      return [0, 0];
+    case 'open':
+      return s.forked ? [1, 4] : [0, 4];
+    case 'forked':
+      return [1, 4];
+    case 'screening':
+      return [5, 5];
+    case 'judging':
+      return s.revealed_at ? [7, 7] : [6, 6];
+    case 'deliberating':
+      return [8, 8];
+    case 'deciding':
+      return [9, 9];
+    case 'nominated':
+    case 'encounter':
+    case 'consenting':
+      return [10, 10];
+    case 'farewell':
+      return [11, 11];
+    default:
+      return [12, 12];
+  }
+}
+
+/** The last step an ended succession reached, from what it recorded. */
+function reached(s: Omit<Succession, 'progress'>): number {
+  if (s.state === 'rolled_forward' || s.state === 'rehearsed') return 11;
+  if (s.farewell_opened_at) return 11;
+  if (s.nominee_joined_at) return 10;
+  if (s.nominated_at) return 9;
+  if (s.deliberation_opened_at) return 8;
+  if (s.revealed_at) return 7;
+  if (s.screening_finished_at) return 6;
+  if (s.screening_started_at) return 5;
+  if (s.forked_at) return 4;
+  return -1;
+}
+
+function words(s: Omit<Succession, 'progress'>, name: string, p?: Preparation): string {
+  const c = p?.screening;
+  switch (s.state) {
+    case 'proposed':
+      return `proposed · waiting on ${name}'s answer`;
+    case 'open':
+      return s.forked ? 'open · preparing' : !s.forked_at && !s.backup_url ? 'open · the fork waits on the backup repository' : 'open · the fork is being made';
+    case 'forked':
+      return 'preparing · the pool, the questions, C0, the judges';
+    case 'screening':
+      return c
+        ? `screening · ${c.runs_answered + c.runs_failed} of ${c.runs} runs answered${c.runs_failed ? `, ${c.runs_failed} failed` : ''} · her baseline ${c.baseline_answered} of ${c.baseline}`
+        : 'screening';
+    case 'judging':
+      return s.revealed_at ? 'judging · results revealed' : 'judging · blind';
+    case 'deliberating':
+      return `deliberating · round ${s.round ?? 1}`;
+    case 'deciding':
+      return `${name} is reading the evidence`;
+    case 'nominated':
+      return `${name} nominated ${s.nominee ?? 'a candidate'}`;
+    case 'encounter':
+      return 'the encounter';
+    case 'consenting':
+      return 'consents';
+    case 'farewell':
+      return 'her farewell is open';
+    case 'awaiting_next':
+      return `a no · waiting on ${name} to say what next`;
+    case 'rolling':
+      return s.cutover_failure ? 'the cutover did not run' : 'rolling forward';
+    case 'rehearsed':
+      return 'rehearsed · a dry run, nothing replaced';
+    default:
+      return s.state.replace('_', ' ');
+  }
+}
+
+/** What the server sends as `progress` for a succession of Lily's (or `name`'s). */
+export function progressFor(s: Omit<Succession, 'progress'>, p?: Preparation, name = 'Lily'): SuccessionProgress {
+  const ended = ENDS.includes(s.state);
+  const last = ended ? reached(s) : 0;
+  const [first, upTo] = inHand(s);
+  const steps = ROWS.map((row, n): SuccessionStep => ({
+    n,
+    ...row,
+    kind: ended ? (n === 12 || n <= last ? 'done' : 'stopped') : n < first ? 'done' : n <= upTo ? 'now' : 'waits',
+  }));
+  return { steps, words: words(s, name, p) };
+}
+
+/** A succession just opened, for the tests: every field present, most still null. */
+export const base: Succession = { ...opened, progress: progressFor(opened) };
+
+/**
+ * A fixture made by spreading `base` carries base's progress; this gives
+ * it the progress the server would send for its own state. One given its
+ * own `progress` keeps it.
+ */
+export function withProgress<T extends Succession | null | undefined>(s: T, p?: Preparation): T {
+  if (!s || s.progress !== base.progress) return s;
+  return { ...s, progress: progressFor(s, p) };
+}

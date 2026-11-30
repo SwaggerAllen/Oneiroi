@@ -202,7 +202,10 @@ defmodule Oneiroi.Brain.TrialTest do
 
     # library_read ran for real: the trace says read, and the answer is the file.
     assert %{kind: :read} = Enum.find(trace, &(&1.tool == "library_read"))
-    assert read =~ ~r/\Awriting\/weir\.md \(writing, \d+ bytes\), whole\.\n/
+
+    assert read =~
+             ~r/\A\[library_read · path: writing\/weir\.md · from: 0 · next_from: end · total: \d+ characters\]\nwriting\/weir\.md \(writing, \d+ bytes\), whole\.\n/
+
     assert read =~ "The heron fishes below the weir"
 
     assert search =~ "[writing/weir.md] passage "
