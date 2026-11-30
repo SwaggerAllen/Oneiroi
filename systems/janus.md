@@ -7,6 +7,7 @@ paths:
   - priv/repo/migrations/*_janus_*.exs
   - test/oneiroi/janus/**
   - test/rehearsal/**
+  - test/support/fixtures/succession.ex
   - lib/mix/tasks/oneiroi.succession.rehearse.ex
   - .github/workflows/succession-rehearsal.yml
 ---
@@ -61,7 +62,7 @@ and the nightly tool-call count (`ToolUse`, `ToolUseWorker`) on
 (`mix oneiroi.succession.rehearse`, `test/rehearsal/`, the `succession
 rehearsal` workflow); the brain port (`JANUS_BRAIN`); the evaluation framework version a screening records (`JANUS_FRAMEWORK_VERSION`, #66); the operational check's seed, suite version, attempt timeout and retries (`JANUS_CHECK_SEED`, `JANUS_CHECK_SUITE_VERSION`, `JANUS_CHECK_TIMEOUT_MS`, `JANUS_CHECK_RETRIES`, #69); the succession routes under
 `/v1/residents/:id/succession` and `/v1/catalog`
-(`SuccessionController`); the workspace (`Workspace`, `Stage`, `Threads`, `Projectors.Threads` and the `janus_thread_entry` projection, #49, #54). Her tools are the brain's (brain#121),
+(`SuccessionController`); the tests' stage fixture (`Oneiroi.Fixtures.Succession`, `test/support/fixtures/succession.ex`): a succession walked to a named stage, from proposed to the last yes, through the same exports the tools and routes call, never a hand-written event or row, so the walk the tests share is written once; the workspace (`Workspace`, `Stage`, `Threads`, `Projectors.Threads` and the `janus_thread_entry` projection, #49, #54). Her tools are the brain's (brain#121),
 calling this system's exports.
 
 ## #2 Decisions

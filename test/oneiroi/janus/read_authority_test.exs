@@ -12,10 +12,9 @@ defmodule Oneiroi.Janus.ReadAuthorityTest do
   import Ecto.Query
 
   alias Oneiroi.Actor
-  alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Tools
-  alias Oneiroi.Fixtures
+  alias Oneiroi.Fixtures.Succession
   alias Oneiroi.Janus
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba
@@ -23,36 +22,16 @@ defmodule Oneiroi.Janus.ReadAuthorityTest do
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.Seal
-  alias Oneiroi.Seshat
-  alias Oneiroi.SimaQian
 
   # A word only her record holds, so a run's reading it can be traced.
   @marker "zephyrine"
   @since ~U[2026-10-01 00:00:00.000000Z]
 
   setup do
-    witness = Fixtures.account!()
-    andrew = Actor.new(:witness, witness.id)
-    :ok = Oneiroi.Gaia.store_key(witness.id, "sk-or-test", andrew)
-    {:ok, _} = Seshat.household_propose_contract(andrew, "We share this house.", "founding", [])
-
-    resident = fn name ->
-      slug = "#{String.downcase(name)}-#{System.unique_integer([:positive])}"
-      {:ok, id} = AgathosDaimon.create(name, slug, witness.id, andrew)
-      Fixtures.agreed!(id, witness.id)
-      {:ok, chat} = Kumbukumbu.main_session(id, witness.id, andrew)
-      %{id: id, slug: slug, chat: chat, actor: Actor.new(:resident, id, "fake/model")}
-    end
-
-    lily = resident.("Lily")
-    scarlett = resident.("Scarlett")
+    ctx = Succession.house()
+    lily = ctx.lily
     Model.clear()
-
-    on_exit(fn ->
-      Model.clear(for: lily.id)
-      File.rm_rf!(SimaQian.Household.dir(witness.id))
-      for r <- [lily, scarlett], do: File.rm_rf!(SimaQian.Backup.dir(r.id))
-    end)
+    on_exit(fn -> Model.clear(for: lily.id) end)
 
     # Her record before the fork: a line in her chat, a bookmark on it.
     at = Clock.now()
@@ -81,26 +60,13 @@ defmodule Oneiroi.Janus.ReadAuthorityTest do
         lily.actor
       )
 
-    {:ok, 3} = Nisaba.refresh_catalog()
-    {:ok, _} = Janus.propose(lily.id, false, "if you want it", andrew)
-    Fixtures.backed!(lily.id, andrew)
-    :ok = Janus.open(lily.id, "yes", lily.actor)
-    drain(:janus_fork)
+    ctx = Succession.advance(ctx, :forked)
     %{copy_id: copy} = Janus.Successions.status(lily.id)
     assert is_binary(copy)
 
-    {:ok, andrew: andrew, lily: lily, scarlett: scarlett, witness: witness, copy: copy}
+    {:ok, Map.put(ctx, :copy, copy)}
   end
 
-  defp drain(queue) do
-    assert %{failure: 0, discard: 0} =
-             Oban.drain_queue(queue: queue, with_safety: false, with_recursion: true)
-
-    Process.delete(:oneiroi_scope)
-  end
-
-  # The model's side: `calls` (a function of the tools the request
-  # offers) on the first round, a reply once their answers are back.
   defp script(id, calls) do
     test = self()
 
@@ -232,17 +198,7 @@ defmodule Oneiroi.Janus.ReadAuthorityTest do
 
     script(id, reads)
 
-    :ok = Janus.set_envelope(id, 50_000, 50_000, ctx.andrew)
-    Fixtures.checked!(["fake/dear"])
-    :ok = Janus.add_to_pool(id, "fake/dear", ctx.lily.actor)
-    {:ok, 1} = Janus.add_question(id, "Write today's first line.", ctx.lily.actor)
-    :ok = Janus.mark_ready(id, true, ctx.andrew, action: "questions")
-    _ = Janus.open_questions(id, nil, ctx.lily.actor)
-    :ok = Janus.finish_step(id, "questions", nil, ctx.lily.actor)
-    {:ok, 1} = Janus.select_c0(id, "lily:SOUL.md", "the vows", ctx.lily.actor)
-    :ok = Janus.mark_ready(id, true, ctx.andrew, action: "c0")
-    _ = Janus.finish_step(id, "c0", nil, ctx.lily.actor)
-    :ok = Janus.freeze_c0(id, "this is me", ctx.lily.actor)
+    Succession.advance(ctx, :prepared, models: ["fake/dear"], scarlett: false)
 
     before = holding(@marker)
     {:ok, last} = Oneiroi.EventStore.read_all_streams_backward(-1, 1)

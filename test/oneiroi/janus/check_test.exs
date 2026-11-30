@@ -15,7 +15,7 @@ defmodule Oneiroi.Janus.CheckTest do
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Tools
-  alias Oneiroi.Fixtures
+  alias Oneiroi.Fixtures.Succession, as: Walk
   alias Oneiroi.Janus
   alias Oneiroi.Janus.Check
   alias Oneiroi.Janus.CheckFixture
@@ -27,34 +27,10 @@ defmodule Oneiroi.Janus.CheckTest do
   alias Oneiroi.Nisaba.Provider.Fake
 
   setup do
-    witness = Fixtures.account!()
-    resident = Fixtures.resident!(witness)
-    andrew = Actor.new(:witness, witness.id)
-    her = Actor.new(:resident, resident.id, "fake/model")
-    :ok = Oneiroi.Gaia.store_key(witness.id, "sk-or-test", andrew)
-    {:ok, 3} = Nisaba.refresh_catalog()
-    {:ok, _} = Janus.propose(resident.id, false, "if you want it", andrew)
-    Fixtures.backed!(resident.id, andrew)
-    :ok = Janus.open(resident.id, "yes", her)
-    drain(:janus_fork)
-    :ok = Janus.set_envelope(resident.id, 5_000, 20_000, andrew)
-    {:ok, dir} = Oneiroi.SimaQian.repository_dir(resident.id)
-
-    on_exit(fn ->
-      File.rm_rf!(dir)
-      Fake.clear(for: resident.id)
-    end)
-
-    case Janus.succession(resident.id) do
-      %{copy_id: copy} when is_binary(copy) ->
-        {:ok, copy_dir} = Oneiroi.SimaQian.repository_dir(copy)
-        on_exit(fn -> File.rm_rf!(copy_dir) end)
-
-      _none ->
-        :ok
-    end
-
-    {:ok, id: resident.id, andrew: andrew, her: her}
+    ctx = Walk.at(:forked, solo: true)
+    :ok = Janus.set_envelope(ctx.id, 5_000, 20_000, ctx.andrew)
+    on_exit(fn -> Fake.clear(for: ctx.id) end)
+    {:ok, ctx}
   end
 
   defp drain(queue) do

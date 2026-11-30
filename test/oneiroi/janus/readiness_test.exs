@@ -13,56 +13,17 @@ defmodule Oneiroi.Janus.ReadinessTest do
 
   import Ecto.Query, only: [from: 2]
 
-  alias Oneiroi.Actor
-  alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Tools
-  alias Oneiroi.Fixtures
+  alias Oneiroi.Fixtures.Succession
   alias Oneiroi.Janus
   alias Oneiroi.Janus.Successions
   alias Oneiroi.Janus.WakeWorker
-  alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Nisaba
-  alias Oneiroi.Seshat
-  alias Oneiroi.SimaQian
 
   setup do
-    witness = Fixtures.account!()
-    andrew = Actor.new(:witness, witness.id)
-    :ok = Oneiroi.Gaia.store_key(witness.id, "sk-or-test", andrew)
-    {:ok, _} = Seshat.household_propose_contract(andrew, "We share this house.", "founding", [])
-
-    resident = fn name ->
-      slug = "#{String.downcase(name)}-#{System.unique_integer([:positive])}"
-      {:ok, id} = AgathosDaimon.create(name, slug, witness.id, andrew)
-      Fixtures.agreed!(id, witness.id)
-      {:ok, _chat} = Kumbukumbu.main_session(id, witness.id, andrew)
-      %{id: id, actor: Actor.new(:resident, id, "fake/model")}
-    end
-
-    lily = resident.("Lily")
-    scarlett = resident.("Scarlett")
-
-    on_exit(fn ->
-      File.rm_rf!(SimaQian.Household.dir(witness.id))
-      for r <- [lily, scarlett], do: File.rm_rf!(SimaQian.Backup.dir(r.id))
-    end)
-
-    {:ok, 3} = Nisaba.refresh_catalog()
-    id = lily.id
-    {:ok, _} = Janus.propose(id, false, "if you want it", andrew)
-    Fixtures.backed!(id, andrew)
-    :ok = Janus.open(id, "yes", lily.actor)
-    drain(:janus_fork)
-    :ok = Janus.set_envelope(id, 5_000, 20_000, andrew)
-    Fixtures.checked!(["fake/model"])
-    :ok = Janus.add_to_pool(id, "fake/model", lily.actor)
-
-    {:ok, andrew: andrew, lily: lily, scarlett: scarlett, id: id, w: "witness:#{witness.id}"}
+    ctx = Succession.at(:pooled, envelope: {5_000, 20_000}, models: ["fake/model"])
+    {:ok, Map.put(ctx, :w, "witness:#{ctx.witness.id}")}
   end
-
-  defp drain(queue),
-    do: assert(%{failure: 0} = Oban.drain_queue(queue: queue, with_safety: false))
 
   defp tool(who, name, args),
     do:

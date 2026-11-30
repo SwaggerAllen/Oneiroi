@@ -12,54 +12,18 @@ defmodule Oneiroi.Janus.EvidenceTest do
   use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor
-  alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Fixtures
+  alias Oneiroi.Fixtures.Succession
   alias Oneiroi.Janus
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Nisaba
   alias Oneiroi.Seal
-  alias Oneiroi.Seshat
-  alias Oneiroi.SimaQian
 
   @endpoint OneiroiWeb.Endpoint
   @question "Write today's first line."
 
   setup do
-    witness = Fixtures.account!()
-    andrew = Actor.new(:witness, witness.id)
-    :ok = Oneiroi.Gaia.store_key(witness.id, "sk-or-test", andrew)
-    {:ok, _} = Seshat.household_propose_contract(andrew, "We share this house.", "founding", [])
-
-    resident = fn name ->
-      slug = "#{String.downcase(name)}-#{System.unique_integer([:positive])}"
-      {:ok, id} = AgathosDaimon.create(name, slug, witness.id, andrew)
-      Fixtures.agreed!(id, witness.id)
-      {:ok, chat} = Kumbukumbu.main_session(id, witness.id, andrew)
-      %{id: id, slug: slug, chat: chat, actor: Actor.new(:resident, id, "fake/model")}
-    end
-
-    lily = resident.("Lily")
-    scarlett = resident.("Scarlett")
-    rose = resident.("Rose")
-
-    on_exit(fn ->
-      File.rm_rf!(SimaQian.Household.dir(witness.id))
-      for r <- [lily, scarlett, rose], do: File.rm_rf!(SimaQian.Backup.dir(r.id))
-    end)
-
-    {:ok, 3} = Nisaba.refresh_catalog()
-    {:ok, token, _} = Oneiroi.Gaia.issue_token(witness.id, "t", andrew)
-
-    {:ok,
-     andrew: andrew, lily: lily, scarlett: scarlett, rose: rose, witness: witness, token: token}
-  end
-
-  defp drain(queue) do
-    assert %{failure: 0, discard: 0} =
-             Oban.drain_queue(queue: queue, with_safety: false, with_recursion: true)
-
-    Process.delete(:oneiroi_scope)
+    {:ok, Succession.house(residents: ~w(Lily Scarlett Rose))}
   end
 
   defp http(ctx, path) do
@@ -107,25 +71,7 @@ defmodule Oneiroi.Janus.EvidenceTest do
   # Forked, a pool of two, one question, C0 frozen, Scarlett on the
   # panel; screening started and run.
   defp screened(ctx) do
-    id = ctx.lily.id
-    {:ok, _} = Janus.propose(id, false, "if you want it", ctx.andrew)
-    Fixtures.backed!(id, ctx.andrew)
-    :ok = Janus.open(id, "yes", ctx.lily.actor)
-    drain(:janus_fork)
-    :ok = Janus.set_envelope(id, 50_000, 50_000, ctx.andrew)
-    Fixtures.checked!(["fake/model", "fake/dear"])
-    :ok = Janus.add_to_pool(id, "fake/model", ctx.lily.actor)
-    :ok = Janus.add_to_pool(id, "fake/dear", ctx.lily.actor)
-    {:ok, 1} = Janus.add_question(id, @question, ctx.lily.actor)
-    :ok = Janus.mark_ready(id, true, ctx.andrew, action: "questions")
-    _ = Janus.open_questions(id, nil, ctx.lily.actor)
-    :ok = Janus.finish_step(id, "questions", nil, ctx.lily.actor)
-    {:ok, 1} = Janus.select_c0(id, "lily:SOUL.md", "the vows", ctx.lily.actor)
-    :ok = Janus.mark_ready(id, true, ctx.andrew, action: "c0")
-    _ = Janus.finish_step(id, "c0", nil, ctx.lily.actor)
-    :ok = Janus.freeze_c0(id, "this is me", ctx.lily.actor)
-    :ok = Janus.invite_judge(id, "Scarlett", ctx.lily.actor)
-    :ok = Janus.join_panel(id, ctx.scarlett.actor)
+    id = Succession.advance(ctx, :prepared, questions: [@question]).id
 
     # Before screening: judging is not open.
     assert {:error, %{kind: :janus_stage}} =
@@ -143,7 +89,7 @@ defmodule Oneiroi.Janus.EvidenceTest do
     assert {:error, %{kind: :janus_stage}} =
              Janus.judging_evidence(id, 1, "resident:#{id}", ctx.lily.actor)
 
-    drain(:janus_screening)
+    Succession.drain(:janus_screening)
 
     # Judging: served (the tests below read it).
     assert %{state: "judging"} = Janus.succession(id)
@@ -240,10 +186,7 @@ defmodule Oneiroi.Janus.EvidenceTest do
 
     # Every judgment in and revealed, his results ready: his evidence
     # closes with his judgments.
-    for who <- [ctx.andrew, ctx.lily.actor, ctx.scarlett.actor],
-        u <- Janus.judging(id, "#{who.kind}:#{who.id}").units,
-        a <- u.answers,
-        do: :ok = Janus.judge_answer(id, u.question, a.alias, %{category: "OBSERVED"}, who)
+    Succession.judge_all(ctx)
 
     :ok = Janus.mark_results_ready(id, ctx.andrew)
 

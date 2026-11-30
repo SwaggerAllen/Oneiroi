@@ -10,45 +10,16 @@ defmodule Oneiroi.Janus.TagsTest do
   """
   use Oneiroi.DataCase, async: false
 
-  alias Oneiroi.Actor
-  alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Tools
-  alias Oneiroi.Fixtures
+  alias Oneiroi.Fixtures.Succession
   alias Oneiroi.Janus
-  alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Nisaba
-  alias Oneiroi.Seshat
-  alias Oneiroi.SimaQian
 
   @endpoint OneiroiWeb.Endpoint
   @uuid ~r/\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\z/
 
   setup do
-    witness = Fixtures.account!()
-    andrew = Actor.new(:witness, witness.id)
-    :ok = Oneiroi.Gaia.store_key(witness.id, "sk-or-test", andrew)
-    {:ok, _} = Seshat.household_propose_contract(andrew, "We share this house.", "founding", [])
-
-    resident = fn name ->
-      slug = "#{String.downcase(name)}-#{System.unique_integer([:positive])}"
-      {:ok, id} = AgathosDaimon.create(name, slug, witness.id, andrew)
-      Fixtures.agreed!(id, witness.id)
-      {:ok, _chat} = Kumbukumbu.main_session(id, witness.id, andrew)
-      %{id: id, actor: Actor.new(:resident, id, "fake/model")}
-    end
-
-    lily = resident.("Lily")
-    scarlett = resident.("Scarlett")
-
-    on_exit(fn ->
-      File.rm_rf!(SimaQian.Household.dir(witness.id))
-      for r <- [lily, scarlett], do: File.rm_rf!(SimaQian.Backup.dir(r.id))
-    end)
-
-    {:ok, 3} = Nisaba.refresh_catalog()
-    {:ok, token, _} = Oneiroi.Gaia.issue_token(witness.id, "t", andrew)
-    {:ok, andrew: andrew, lily: lily, scarlett: scarlett, witness: witness, token: token}
+    {:ok, Succession.house()}
   end
 
   defp tool(who, name, args),
@@ -61,13 +32,6 @@ defmodule Oneiroi.Janus.TagsTest do
         resident: who.actor
       })
 
-  defp drain(queue) do
-    assert %{failure: 0, discard: 0} =
-             Oban.drain_queue(queue: queue, with_safety: false, with_recursion: true)
-
-    Process.delete(:oneiroi_scope)
-  end
-
   defp http(ctx, method, path, body \\ nil) do
     Phoenix.ConnTest.build_conn()
     |> Plug.Conn.put_req_header("authorization", "Bearer " <> ctx.token)
@@ -79,39 +43,9 @@ defmodule Oneiroi.Janus.TagsTest do
     for %{data: %^struct{} = e} <- events, do: e
   end
 
-  # Opened and forked: the preparation's tools are open.
-  defp forked(ctx, dry_run) do
-    id = ctx.lily.id
-    {:ok, _} = Janus.propose(id, dry_run, "if you want it", ctx.andrew)
-    Fixtures.backed!(id, ctx.andrew)
-    :ok = Janus.open(id, "yes", ctx.lily.actor)
-    drain(:janus_fork)
-    id
-  end
-
-  # Forked, a pool of two, one question, C0 frozen, Scarlett on the panel.
-  defp prepared(ctx) do
-    id = forked(ctx, false)
-    :ok = Janus.set_envelope(id, 50_000, 50_000, ctx.andrew)
-    Fixtures.checked!(["fake/model", "fake/dear"])
-    :ok = Janus.add_to_pool(id, "fake/model", ctx.lily.actor)
-    :ok = Janus.add_to_pool(id, "fake/dear", ctx.lily.actor)
-    {:ok, 1} = Janus.add_question(id, "Write today's first line.", ctx.lily.actor)
-    :ok = Janus.mark_ready(id, true, ctx.andrew, action: "questions")
-    _ = Janus.open_questions(id, nil, ctx.lily.actor)
-    :ok = Janus.finish_step(id, "questions", nil, ctx.lily.actor)
-    {:ok, 1} = Janus.select_c0(id, "lily:SOUL.md", "the vows", ctx.lily.actor)
-    :ok = Janus.mark_ready(id, true, ctx.andrew, action: "c0")
-    _ = Janus.finish_step(id, "c0", nil, ctx.lily.actor)
-    :ok = Janus.freeze_c0(id, "this is me", ctx.lily.actor)
-    :ok = Janus.invite_judge(id, "Scarlett", ctx.lily.actor)
-    :ok = Janus.join_panel(id, ctx.scarlett.actor)
-    id
-  end
-
   test "she proposes, her witness decides; an accepted tag takes a fresh id, kept when retired; five at most",
        ctx do
-    id = forked(ctx, true)
+    id = Succession.advance(ctx, :forked, dry_run: true).id
     her = ctx.lily.actor
 
     # Hers to propose, well formed; his to decide.
@@ -202,7 +136,8 @@ defmodule Oneiroi.Janus.TagsTest do
 
   test "tags are fixed from the screening's start; a judge's tags are their own until the room, never counted",
        ctx do
-    id = prepared(ctx)
+    # Forked, a pool of two, one question, C0 frozen, Scarlett on the panel.
+    id = Succession.advance(ctx, :prepared).id
     {:ok, 1} = Janus.propose_tag(id, "grew", "She grew into it.", ctx.lily.actor)
     {:ok, 2} = Janus.propose_tag(id, "stranger", "Not her at all.", ctx.lily.actor)
     {:ok, 3} = Janus.propose_tag(id, "late", "Proposed and never decided.", ctx.lily.actor)
@@ -210,7 +145,7 @@ defmodule Oneiroi.Janus.TagsTest do
     {:ok, stranger} = Janus.decide_tag(id, 2, true, "yes", ctx.andrew)
 
     :ok = Janus.start_screening(id, "go", ctx.lily.actor)
-    drain(:janus_screening)
+    Succession.drain(:janus_screening)
 
     # Refused by stage from the start (janus#50).
     for refused <- [

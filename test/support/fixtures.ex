@@ -11,7 +11,10 @@ defmodule Oneiroi.Fixtures do
       Oneiroi.SimaQian,
       Oneiroi.AgathosDaimon,
       Oneiroi.Kumbukumbu,
-      Oneiroi.Janus
+      Oneiroi.Janus,
+      Oneiroi.Seshat,
+      Oneiroi.Nisaba,
+      Oban
     ]
 
   alias Oneiroi.Actor

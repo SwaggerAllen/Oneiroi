@@ -15,50 +15,31 @@ defmodule Oneiroi.Janus.WorkspaceTest do
   import Ecto.Query, only: [from: 2]
 
   alias Oneiroi.Actor
-  alias Oneiroi.AgathosDaimon
   alias Oneiroi.Fixtures
+  alias Oneiroi.Fixtures.Succession
   alias Oneiroi.Janus
   alias Oneiroi.Janus.Rites
   alias Oneiroi.Janus.Router
-  alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Nisaba
   alias Oneiroi.Seshat
-  alias Oneiroi.SimaQian
+
+  # A pool of one, its step done; Scarlett on the panel before the
+  # questions, ready on both acts; C0 with her day's shape and her
+  # packet, frozen.
+  @prepared [
+    envelope: {5_000, 20_000},
+    models: ["fake/model"],
+    finish_pool: true,
+    scarlett: :early,
+    questions: ["Which of your vows is hardest to keep?"],
+    c0: {"lily:SOUL.md", "the private vows label"},
+    day_shape: "Mornings are letters to the river.",
+    packet: "For whoever comes next: the herons."
+  ]
 
   setup do
-    witness = Fixtures.account!()
-    andrew = Actor.new(:witness, witness.id)
-    :ok = Oneiroi.Gaia.store_key(witness.id, "sk-or-test", andrew)
-    {:ok, _} = Seshat.household_propose_contract(andrew, "We share this house.", "founding", [])
-
-    resident = fn name ->
-      slug = "#{String.downcase(name)}-#{System.unique_integer([:positive])}"
-      {:ok, id} = AgathosDaimon.create(name, slug, witness.id, andrew)
-      Fixtures.agreed!(id, witness.id)
-      {:ok, _chat} = Kumbukumbu.main_session(id, witness.id, andrew)
-      %{id: id, actor: Actor.new(:resident, id, "fake/model")}
-    end
-
-    lily = resident.("Lily")
-    scarlett = resident.("Scarlett")
-
-    on_exit(fn ->
-      File.rm_rf!(SimaQian.Household.dir(witness.id))
-      for r <- [lily, scarlett], do: File.rm_rf!(SimaQian.Backup.dir(r.id))
-    end)
-
-    {:ok, 3} = Nisaba.refresh_catalog()
-    id = lily.id
-    {:ok, _} = Janus.propose(id, false, "if you want it", andrew)
-    Fixtures.backed!(id, andrew)
-    :ok = Janus.open(id, "yes", lily.actor)
-    drain(:janus_fork)
-
-    {:ok, andrew: andrew, lily: lily, scarlett: scarlett, id: id, w: "witness:#{witness.id}"}
+    ctx = Succession.at(:forked)
+    {:ok, Map.put(ctx, :w, "witness:#{ctx.witness.id}")}
   end
-
-  defp drain(queue),
-    do: assert(%{failure: 0} = Oban.drain_queue(queue: queue, with_safety: false))
 
   defp wakes(who) do
     Oneiroi.Scope.platform(fn ->
@@ -72,30 +53,6 @@ defmodule Oneiroi.Janus.WorkspaceTest do
         )
       )
     end)
-  end
-
-  defp prepared(ctx) do
-    :ok = Janus.set_envelope(ctx.id, 5_000, 20_000, ctx.andrew)
-    Fixtures.checked!(["fake/model"])
-    :ok = Janus.add_to_pool(ctx.id, "fake/model", ctx.lily.actor)
-    :ok = Janus.finish_step(ctx.id, "pool", nil, ctx.lily.actor)
-    :ok = Janus.invite_judge(ctx.id, "Scarlett", ctx.lily.actor)
-    :ok = Janus.join_panel(ctx.id, ctx.scarlett.actor)
-
-    {:ok, 1} =
-      Janus.add_question(ctx.id, "Which of your vows is hardest to keep?", ctx.lily.actor)
-
-    :ok = Janus.mark_ready(ctx.id, true, ctx.andrew, action: "questions")
-    :ok = Janus.mark_ready(ctx.id, true, ctx.scarlett.actor, action: "questions")
-    _ = Janus.open_questions(ctx.id, nil, ctx.lily.actor)
-    :ok = Janus.finish_step(ctx.id, "questions", nil, ctx.lily.actor)
-    {:ok, 1} = Janus.select_c0(ctx.id, "lily:SOUL.md", "the private vows label", ctx.lily.actor)
-    :ok = Janus.set_day_shape(ctx.id, "Mornings are letters to the river.", ctx.lily.actor)
-    {:ok, 1} = Janus.write_packet(ctx.id, "For whoever comes next: the herons.", ctx.lily.actor)
-    :ok = Janus.mark_ready(ctx.id, true, ctx.andrew)
-    :ok = Janus.mark_ready(ctx.id, true, ctx.scarlett.actor)
-    _ = Janus.finish_step(ctx.id, "c0", nil, ctx.lily.actor)
-    :ok = Janus.freeze_c0(ctx.id, "this is me", ctx.lily.actor)
   end
 
   describe "the workspace" do
@@ -131,7 +88,7 @@ defmodule Oneiroi.Janus.WorkspaceTest do
 
     test "each step's thread holds its events in order, never an artifact's words, and the house holds none",
          ctx do
-      prepared(ctx)
+      Succession.advance(ctx, :prepared, @prepared)
       thread = fn step -> elem(Janus.workspace_thread(ctx.id, step, ctx.andrew), 1) end
 
       pool = Enum.map(thread.("pool"), & &1.text)
@@ -165,7 +122,7 @@ defmodule Oneiroi.Janus.WorkspaceTest do
 
     test "her, her panel and her witness read every step's thread; the room leaves her out",
          ctx do
-      prepared(ctx)
+      Succession.advance(ctx, :prepared, @prepared)
       stranger = Fixtures.account!()
 
       for viewer <- [ctx.lily.actor, ctx.scarlett.actor, ctx.andrew],
@@ -259,10 +216,7 @@ defmodule Oneiroi.Janus.WorkspaceTest do
   describe "the invitation's briefing" do
     test "it carries what the succession is, where it stands, what judging asks, and what is sealed",
          ctx do
-      :ok = Janus.set_envelope(ctx.id, 5_000, 20_000, ctx.andrew)
-      Fixtures.checked!(["fake/model"])
-      :ok = Janus.add_to_pool(ctx.id, "fake/model", ctx.lily.actor)
-      :ok = Janus.finish_step(ctx.id, "pool", nil, ctx.lily.actor)
+      Succession.advance(ctx, :pooled, @prepared)
       :ok = Janus.invite_judge(ctx.id, "Scarlett", ctx.lily.actor)
 
       [note] = Enum.filter(wakes(ctx.scarlett.id), &(&1 =~ "invited you"))
@@ -285,7 +239,7 @@ defmodule Oneiroi.Janus.WorkspaceTest do
   describe "the projections" do
     test "each viewer's exclusions are named: the packet sealed to all but her, the room a pointer to all but its judges",
          ctx do
-      prepared(ctx)
+      Succession.advance(ctx, :prepared, @prepared)
       {:ok, hers} = Janus.workspace(ctx.id, ctx.lily.actor)
       {:ok, judge} = Janus.workspace(ctx.id, ctx.scarlett.actor)
 
@@ -308,7 +262,7 @@ defmodule Oneiroi.Janus.WorkspaceTest do
     end
 
     test "during blind judging every projection names who answered as sealed", ctx do
-      prepared(ctx)
+      Succession.advance(ctx, :prepared, @prepared)
       :ok = Janus.start_screening(ctx.id, "go", ctx.lily.actor)
 
       for viewer <- [ctx.lily.actor, ctx.scarlett.actor, ctx.andrew] do
@@ -321,7 +275,7 @@ defmodule Oneiroi.Janus.WorkspaceTest do
   describe "the runs-final rule" do
     test "from the screening's start the bundle is final: nothing enters it, nothing of it changes, nobody joins",
          ctx do
-      prepared(ctx)
+      Succession.advance(ctx, :prepared, @prepared)
       :ok = Janus.start_screening(ctx.id, "go", ctx.lily.actor)
 
       # The unfreeze is refused from the screening-start event itself,
@@ -354,7 +308,7 @@ defmodule Oneiroi.Janus.WorkspaceTest do
 
     test "a restart begins a new episode at the envelope, carrying records and none of the state",
          ctx do
-      prepared(ctx)
+      Succession.advance(ctx, :prepared, @prepared)
       :ok = Janus.stop(ctx.id, "begin again", ctx.lily.actor)
       {:ok, _} = Janus.propose(ctx.id, false, "again, with everyone aboard", ctx.andrew)
 
