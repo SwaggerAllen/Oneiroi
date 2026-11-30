@@ -10,6 +10,12 @@ import preview from '../../.storybook/preview';
 // mock shows loading rather than failing here; that is a review matter.
 setProjectAnnotations(preview);
 
+// jsdom has neither matchMedia (useWide) nor Element.animate (the tab
+// dissolve); a browser always has both.
+window.matchMedia ??= (query: string) =>
+  ({ matches: false, media: query, onchange: null, addEventListener: () => undefined, removeEventListener: () => undefined, addListener: () => undefined, removeListener: () => undefined, dispatchEvent: () => false }) as MediaQueryList;
+Element.prototype.animate ??= () => ({ finished: Promise.resolve(), cancel: () => undefined, onfinish: null }) as unknown as Animation;
+
 type StoryModule = Parameters<typeof composeStories>[0];
 const modules = import.meta.glob<StoryModule>('../**/*.stories.tsx', { eager: true });
 

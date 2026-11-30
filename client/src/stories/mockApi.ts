@@ -29,11 +29,14 @@ const pending = () => new Promise<never>(() => undefined);
 
 const originals = { ...api } as Record<string, unknown>;
 
+/** Not calls but links built from their arguments: kept as they are. */
+const LINKS = new Set(['downloadUrl']);
+
 /** Swaps every method on `api` for the story's stand-ins; unnamed ones never settle. */
 export function installApi(mocks: ApiMocks = {}): void {
   const target = api as unknown as Record<string, unknown>;
   for (const key of Object.keys(originals)) {
-    if (typeof originals[key] !== 'function') continue;
+    if (typeof originals[key] !== 'function' || LINKS.has(key)) continue;
     const mock = (mocks as Record<string, unknown>)[key];
     target[key] = (...args: unknown[]) => {
       if (mock === undefined || mock === PENDING) return pending();

@@ -1,35 +1,44 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { fn } from 'storybook/test';
+import { me } from '../../stories/data';
 import { env } from '../../stories/env';
-import { Header } from './Header';
-import { OfflineBar } from './OfflineBar';
-import { TabBar } from './TabBar';
+import type { Tab } from '../state/routes';
+import { Shell } from './Shell';
+import { residents, unread } from './storyData';
 
-// The shell's pieces in each state the canvas drew (ChatLive, ChatOffline):
-// one story per state, the state's name as the variation's.
-const meta: Meta = { title: 'Shell/Pieces' };
+// The whole shell around placeholder tabs: each tab's own screens have
+// their own stories (Chat/…, Records/…, Time/…, Soul/…).
+const placeholder = (tab: Tab, path: string) => (
+  <div style={{ padding: 24, opacity: 0.6 }}>
+    The {tab} tab{path ? ` at ${path}` : ''}.
+  </div>
+);
+
+const connected = { connection: 'connected' as const, presence: { state: 'idle' as const, lastReply: '2026-11-30T09:40:00Z' } };
+const api = { me, residents, unread };
+
+const meta = {
+  title: 'Shell/Shell',
+  component: Shell,
+  args: { residentId: 'r1', residentName: 'Lily', waiting: 2, onReconnect: fn(), renderTab: placeholder },
+  parameters: env({ api, shell: connected }),
+} satisfies Meta<typeof Shell>;
 export default meta;
+type Story = StoryObj<typeof meta>;
 
-export const Idle: StoryObj = {
-  parameters: env({ shell: { presence: { state: 'idle', lastReply: '2026-11-10T09:02:00' }, connection: 'connected' } }),
-  render: () => <Header name="Lily" waiting={3} />,
-};
+export const Chat: Story = {};
 
-export const UsingATool: StoryObj = {
-  parameters: env({ shell: { presence: { state: 'tool', detail: 'document_write', since: Date.now() - 14_000 }, connection: 'connected' } }),
-  render: () => <Header name="Lily" waiting={3} />,
-};
+export const Records: Story = { parameters: env({ api, shell: { ...connected, tab: 'records' } }) };
 
-export const Offline: StoryObj = {
-  parameters: env({ shell: { presence: { state: 'writing', since: Date.now() - 9_000 }, connection: 'offline', offlineSince: Date.now() - 5000 } }),
-  render: () => (
-    <>
-      <Header name="Lily" waiting={0} />
-      <OfflineBar onReconnect={() => undefined} />
-    </>
-  ),
-};
+export const Failing: Story = { args: { waiting: 5, failing: true } };
 
-export const Tabs: StoryObj = {
-  parameters: env({ shell: { connection: 'connected' } }),
-  render: () => <TabBar active="records" onSelect={() => undefined} />,
-};
+export const Offline: Story = { parameters: env({ api, shell: { connection: 'offline', offlineSince: Date.now() - 5000, presence: { state: 'idle' } } }) };
+
+export const NewBuild: Story = { parameters: env({ api, shell: { ...connected, newBuild: true } }) };
+
+/** The house's shell: the charter in the soul's place, the house's search. */
+export const House: Story = { args: { residentId: 'house', residentName: 'The house', house: true } };
+
+export const Narrow: Story = { parameters: env({ width: 'narrow', api, shell: connected }) };
+
+export const Wide: Story = { parameters: env({ width: 'wide', api, shell: connected }) };
