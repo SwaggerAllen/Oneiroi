@@ -1213,6 +1213,8 @@ export const api = {
     call<void>('PUT', `/v1/residents/${residentId}/succession/envelope`, { input_per_million: input, output_per_million: output, max_models: maxModels }),
   poolAdd: (residentId: string, model: string) => call<void>('POST', `/v1/residents/${residentId}/succession/pool`, { model }),
   poolRemove: (residentId: string, model: string, note: string) => call<void>('POST', `/v1/residents/${residentId}/succession/pool/remove`, { model, note }),
+  // Check again: a new operational check record for a pool model, asked by her witness (janus#69).
+  checkPoolModel: (residentId: string, model: string) => call<void>('POST', `/v1/residents/${residentId}/succession/pool/check`, { model }),
   proposeQuestion: (residentId: string, text: string) => call<{ number: number }>('POST', `/v1/residents/${residentId}/succession/questions`, { text }),
   // The whole record, by its citation: no label, nothing else (the witness, 11-26).
   proposeC0: (residentId: string, citation: string) => call<{ number: number }>('POST', `/v1/residents/${residentId}/succession/c0`, { citation }),

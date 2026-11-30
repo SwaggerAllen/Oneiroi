@@ -15,8 +15,8 @@ const prep: Preparation = {
   pace: { input_per_day: 1_900_000, output_per_day: 140_000, days: 90, monthly_spent: 182.4 },
   current: { model: 'c/now', input_per_million: 3, output_per_million: 15, monthly_estimate: 234 },
   pool: [
-    { model: 'a/mine', added_by: 'witness:a1', input_per_million: 5, output_per_million: 20, monthly_estimate: 370, tool_calls: 0, tool_calls_failed: 0, added_at: 'x', removed_at: null, removed_note: null },
-    { model: 'b/hers', added_by: 'resident:r1', input_per_million: 3, output_per_million: 15, monthly_estimate: 235, tool_calls: 0, tool_calls_failed: 0, added_at: 'x', removed_at: null, removed_note: null },
+    { model: 'a/mine', added_by: 'witness:a1', input_per_million: 5, output_per_million: 20, monthly_estimate: 370, tool_calls: 0, tool_calls_failed: 0, added_at: 'x', removed_at: null, removed_note: null, check: null, in_pool: true },
+    { model: 'b/hers', added_by: 'resident:r1', input_per_million: 3, output_per_million: 15, monthly_estimate: 235, tool_calls: 0, tool_calls_failed: 0, added_at: 'x', removed_at: null, removed_note: null, check: null, in_pool: true },
   ],
   questions: [],
   c0: [],
@@ -152,6 +152,57 @@ describe('the succession page', () => {
     expect(screen.getByText('~ $182.40 / mo')).toBeTruthy();
     expect(screen.getByText('c/now')).toBeTruthy();
     expect(screen.getByText('~ $234 / mo')).toBeTruthy();
+  });
+
+  // The operational check (janus#69): a model enters the pool once its check passes.
+  describe('the pool check', () => {
+    const at = '2026-11-29T09:12:00Z';
+    const entry = prep.pool[0];
+    const checked: Preparation = {
+      ...prep,
+      pool: [
+        { ...entry, model: 'p/passed', check: { state: 'passed', failure_class: null, suite_version: 'check-1', at }, in_pool: true },
+        { ...entry, model: 'c/checking', check: { state: 'checking', failure_class: null, suite_version: 'check-1', at }, in_pool: false },
+        { ...entry, model: 'f/failed', added_by: 'resident:r1', check: { state: 'failed', failure_class: 'billing', suite_version: 'check-1', at }, in_pool: false },
+        { ...entry, model: 'g/grandfathered', check: null, in_pool: true },
+      ],
+    };
+    const open = { ...base, state: 'forked' as const, forked: true };
+
+    it('shows each state, and nothing for an entry added before the check', async () => {
+      view({ succession: open, preparation: checked }, 'pool');
+      const passed = await screen.findByRole('region', { name: 'p/passed' });
+      expect(within(passed).getByText('Passed · check-1')).toBeTruthy();
+      expect(within(screen.getByRole('region', { name: 'c/checking' })).getByText('Checking…')).toBeTruthy();
+      expect(within(screen.getByRole('region', { name: 'f/failed' })).getByText('Failed · billing')).toBeTruthy();
+      const old = screen.getByRole('region', { name: 'g/grandfathered' });
+      expect(within(old).queryByText('Check')).toBeNull();
+      expect(within(old).queryByText(/not in the pool until/)).toBeNull();
+      expect(within(screen.getByRole('region', { name: 'c/checking' })).getByText(/not in the pool until its check passes/)).toBeTruthy();
+      expect(screen.getByText(/A model enters the pool only once its check passes/)).toBeTruthy();
+    });
+
+    it('offers Check again on a failed check only, and asks for a new record', async () => {
+      const ask = vi.spyOn(api, 'checkPoolModel').mockResolvedValue(undefined);
+      view({ succession: open, preparation: checked }, 'pool');
+      await screen.findByRole('region', { name: 'f/failed' });
+      const again = screen.getAllByRole('button', { name: 'Check again' });
+      expect(again).toHaveLength(1);
+      expect(within(screen.getByRole('region', { name: 'f/failed' })).getByRole('button', { name: 'Check again' })).toBe(again[0]);
+      fireEvent.click(again[0]);
+      expect(ask).toHaveBeenCalledWith('r1', 'f/failed');
+    });
+
+    it('offers no Check again once preparation has closed', async () => {
+      view({ succession: { ...base, state: 'screening', forked: true }, preparation: checked }, 'pool');
+      await screen.findByRole('region', { name: 'f/failed' });
+      expect(screen.queryByRole('button', { name: 'Check again' })).toBeNull();
+    });
+
+    it('counts only models in the pool toward the envelope', async () => {
+      view({ succession: open, preparation: checked }, 'pool');
+      expect(await screen.findByText('The pool · 2 of at most 3')).toBeTruthy();
+    });
   });
 
   it('judging is blind: letters, no model, and OBSERVED saves without an argument', async () => {
