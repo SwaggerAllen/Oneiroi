@@ -461,6 +461,10 @@ defmodule Oneiroi.Janus do
       {:janus_pool_irremovable,
        "a model she chose stays in the pool unless she takes it out; the witness takes out only his own picks",
        remedy: "only she removes her picks"},
+      {:janus_check_out,
+       "the model is not in the pool, so there is nothing to check again: a failed check takes its model out (janus#72)",
+       remedy:
+         "add it again (her succession_pool add for her pick, the catalog for yours): an add runs a fresh check"},
       {:janus_check_witness,
        "checking a pool model again is her witness's (janus#69); a model's first check runs when it is added",
        remedy: "her witness asks it from the pool page"},

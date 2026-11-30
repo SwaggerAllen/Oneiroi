@@ -185,11 +185,17 @@ defmodule Oneiroi.Janus.Preparation do
 
   # A check's record lands on the entry that asked whatever the stage
   # (janus#69): the job may finish after screening began, and the bundle
-  # bound there holds its runs already, so the entry only shows it.
+  # bound there holds its runs already, so the entry only shows it. A
+  # failed one takes the model out of the pool with it (janus#72, the
+  # witness, 2026-11-30: "should be removed if it fails"), the platform's
+  # removal by the job, its note naming the class: its place is free, and
+  # the export wakes her to fill it if she likes. #41's rule is a hand's
+  # (`RemoveFromPool`, hers alone for her picks); this is no command
+  # anyone sends.
   defp decide(cur, %Commands.RecordCheck{} = c) do
     case Map.get(cur.pool, c.model) do
       %{check: :checking} when cur.episode == c.episode ->
-        %Events.CheckRecorded{
+        recorded = %Events.CheckRecorded{
           actor: c.actor,
           at: c.at,
           id: c.id,
@@ -202,6 +208,20 @@ defmodule Oneiroi.Janus.Preparation do
           attempts: c.attempts,
           checked_at: c.checked_at
         }
+
+        if c.result == "passed",
+          do: recorded,
+          else: [
+            recorded,
+            %Events.PoolModelRemoved{
+              actor: c.actor,
+              at: c.at,
+              id: c.id,
+              episode: cur.episode,
+              model: c.model,
+              note: "check failed: #{c.failure_class}"
+            }
+          ]
 
       _gone_or_answered ->
         []
@@ -268,8 +288,10 @@ defmodule Oneiroi.Janus.Preparation do
 
   # Her witness's "check again" (janus#69): a passed record under the key
   # now is reused, never run again; one checking already is left to land;
-  # anything else (a failed check, a check under an older key, an entry
-  # from before the check) is checked afresh, a new record.
+  # a check under an older key, or an entry from before the check, is
+  # checked afresh, a new record. A failed check took its model out of
+  # the pool (janus#72): nothing is there to check again, and the
+  # refusal says to add it again, which checks it fresh.
   defp decide(cur, %Commands.RequestCheck{} = c) do
     entry = Map.get(cur.pool, c.model)
 
@@ -278,16 +300,13 @@ defmodule Oneiroi.Janus.Preparation do
         {:error, Error.new(:janus_check_witness, :janus_check_actor)}
 
       is_nil(entry) ->
-        {:error, Error.new(:janus_pool_absent, :janus_check_absent, model: c.model)}
+        {:error, Error.new(:janus_check_out, :janus_check_absent, model: c.model)}
 
       entry.check == :checking ->
         []
 
       entry.check == :passed and entry.key == c.check_key ->
         []
-
-      entry.check == :failed and full?(cur) ->
-        {:error, Error.new(:janus_pool_full, :janus_check_full, at_most: cur.envelope.max_models)}
 
       true ->
         check(cur, c)
@@ -1222,7 +1241,8 @@ defmodule Oneiroi.Janus.Preparation do
   # Whoever adds, the envelope's cap holds (janus#40); a cap stated
   # below the pool keeps what is in and lets nothing more in. A model
   # whose check is running holds its seat, so checks landing together
-  # never pass the cap; a failed one holds none (janus#69).
+  # never pass the cap (janus#69); a failed one is out of the pool and
+  # holds none (janus#72).
   defp full?(%{envelope: %{max_models: max}, pool: pool}) when is_integer(max),
     do: Enum.count(pool, fn {_model, entry} -> entry.check != :failed end) >= max
 

@@ -369,12 +369,14 @@ defmodule Oneiroi.Janus.Successions do
   it on the pool entry that asked. A passed record under the key is
   reused and calls no model. An entry no longer checking (removed, or
   answered by a job before), or a succession gone on, records nothing
-  on the stream; the cache keeps the check.
+  on the stream; the cache keeps the check. A failed check takes the
+  model out of the pool (janus#72) and wakes her, once, to say which
+  and why, and that she may add another in its place.
   """
   @spec run_check(String.t(), pos_integer(), String.t()) :: :ok | {:error, term()}
   def run_check(resident_id, episode, model) do
     with {:ok, record} <- Check.run(resident_id, model),
-         {:ok, _events} <-
+         {:ok, events} <-
            dispatch(%Commands.RecordCheck{
              actor: @actor,
              at: Clock.now(),
@@ -388,7 +390,14 @@ defmodule Oneiroi.Janus.Successions do
              attempts: record.attempts,
              checked_at: record.at
            }),
-         do: :ok
+         do: failed_out(resident_id, events)
+  end
+
+  defp failed_out(resident_id, events) do
+    case for(%Events.CheckRecorded{result: "failed"} = e <- events, do: e) do
+      [e | _] -> Rites.check_failed(resident_id, e.model, e.failure_class)
+      [] -> :ok
+    end
   end
 
   # The key under the conditions now, its suite, and a passed record's
@@ -1422,7 +1431,9 @@ defmodule Oneiroi.Janus.Successions do
 
   defp evidence_open(resident_id) do
     case status(resident_id) do
-      %{state: state} = row when state in ["screening", "judging"] ->
+      # Only once judging is open (janus#72, the witness, 2026-11-30:
+      # "close evidence during screening").
+      %{state: "judging"} = row ->
         {:ok, row}
 
       %{state: state} ->

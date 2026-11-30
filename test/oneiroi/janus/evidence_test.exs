@@ -131,7 +131,21 @@ defmodule Oneiroi.Janus.EvidenceTest do
              Janus.judging_evidence(id, 1, "witness:#{ctx.witness.id}", ctx.andrew)
 
     :ok = Janus.start_screening(id, "go", ctx.lily.actor)
+
+    # Screening: evidence is closed until judging opens (janus#72, the
+    # witness, 2026-11-30: "close evidence during screening").
+    assert %{state: "screening"} = Janus.succession(id)
+
+    assert {:error, %{kind: :janus_stage}} =
+             Janus.judging_evidence(id, 1, "witness:#{ctx.witness.id}", ctx.andrew)
+
+    assert {:error, %{kind: :janus_stage}} =
+             Janus.judging_evidence(id, 1, "resident:#{id}", ctx.lily.actor)
+
     drain(:janus_screening)
+
+    # Judging: served (the tests below read it).
+    assert %{state: "judging"} = Janus.succession(id)
     id
   end
 

@@ -969,6 +969,35 @@ defmodule Oneiroi.Janus.Rites do
   end
 
   @doc """
+  Wakes her when a model's operational check fails (janus#72, the
+  witness, 2026-11-30: "The original resident should get a wake to
+  replace it if they like"): which model, its failure class in words,
+  that it is out of the pool with its place free, and that she may add
+  another with succession_pool add if she likes. Sent only while her
+  preparation is open; a dry run's wake opens with its mark.
+  """
+  @spec check_failed(String.t(), String.t(), String.t() | nil) :: :ok | {:error, term()}
+  def check_failed(resident_id, model, class) do
+    owner(resident_id)
+
+    wake(
+      resident_id,
+      "#{model} failed its operational check (#{class}: #{failure_words(class)}), so it is out of your pool and its place there is free. It says nothing about its voice. If you like, you may add another in its place with succession_pool add; nothing asks you to. succession_status reads where it stands.",
+      "pool_check"
+    )
+  end
+
+  defp failure_words("invalid-model"), do: "the provider refused the request"
+
+  defp failure_words("refused-model"),
+    do: "it refused, or did not make a well-formed call to the tool"
+
+  defp failure_words("billing"), do: "the provider would not bill for it"
+  defp failure_words("timeout-exhausted"), do: "every attempt ran out of time"
+  defp failure_words("transient-exhausted"), do: "every attempt failed on the way"
+  defp failure_words(_other), do: "the check could not pass"
+
+  @doc """
   Wakes her to the next part of her preparation once she says a step is
   done (janus#42, the witness, 2026-11-27: a turn after she picks her
   models to write her questions, and one after for C0).

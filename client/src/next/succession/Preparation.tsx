@@ -32,8 +32,8 @@ export function Pool({ s, p, back }: PageProps) {
   const live = entries.filter((e) => !e.removed_at);
   // A model takes a place under the envelope's cap once in the pool, and
   // while its check still runs (janus#69, as the server counts: checks
-  // passing together never push the pool past its cap); a failed one
-  // does not.
+  // passing together never push the pool past its cap); a failed one is
+  // out of the pool, its place free (janus#72).
   const counted = live.filter((e) => e.in_pool || e.check?.state === 'checking');
   return (
     <>
@@ -75,10 +75,10 @@ export function Pool({ s, p, back }: PageProps) {
       )}
       <Card title="The operational check">
         <p className={settingsCss.note}>
-          A model enters the pool only once its check passes: one call with a made-up context and one tool, to see that it can use the house's tools at all. Until it passes it is not screened and does not take a place under the envelope. It says nothing about voice.
+          A model enters the pool only once its check passes: one call with a made-up context and one tool, to see that it can use the house's tools at all. While it runs the model takes a place under the envelope but is not screened. It says nothing about voice.
         </p>
         <p className={settingsCss.note}>
-          A failure is a record, not a ban: when the suite, the model's settings or the house's tools change, it is checked fresh beside the old record, and Check again asks now. Failures name one of: invalid-model, refused-model, billing, timeout-exhausted, transient-exhausted.
+          A failed check takes the model out of the pool and frees its place; {name} is woken to say which and why, and may add another in its place if she likes. A failure is a record, not a ban: adding the model again checks it fresh, beside the old record. Failures name one of: invalid-model, refused-model, billing, timeout-exhausted, transient-exhausted.
         </p>
       </Card>
       {entries.length === 0 && <p className={settingsCss.note}>No model in the pool yet.</p>}
@@ -146,11 +146,12 @@ function Envelope({ s, p }: { s: Succession; p: Preparation | undefined }) {
 
 const CHECK_CHIP = { checking: 'muted', passed: 'ok', failed: 'stop' } as const;
 
-/** A model's check, as its chip says it (janus#69). */
-function checkWord(check: PoolCheck): string {
+/** A model's check, as its chip says it (janus#69); a failed one is out of the pool (janus#72). */
+function checkWord(check: PoolCheck, removed: boolean): string {
   if (check.state === 'checking') return 'Checking…';
   if (check.state === 'passed') return `Passed · ${check.suite_version}`;
-  return check.failure_class ? `Failed · ${check.failure_class}` : 'Failed';
+  const failed = removed ? 'Removed · check failed' : 'Failed';
+  return check.failure_class ? `${failed} · ${check.failure_class}` : failed;
 }
 
 function PoolCard({
@@ -174,24 +175,19 @@ function PoolCard({
   const [note, setNote] = useState('');
   const removed = !!entry.removed_at;
   const check = entry.check;
+  // Out on a failed check (janus#72): the platform's removal, not a hand's.
+  const failedOut = removed && check?.state === 'failed';
   return (
     <section className={settingsCss.card} aria-label={entry.model}>
       <Row left={<strong className={settingsCss.mono}>{entry.model}</strong>} right={<Chip kind={removed ? 'muted' : hers ? 'hers' : 'now'}>{hers ? `${by}'s pick` : mine ? 'your pick' : `${by}'s pick`}</Chip>} />
       <Row left={`In / out per M: ${price(entry.input_per_million)} / ${price(entry.output_per_million)}`} right={<Chip kind="muted">{`~ $${Math.round(entry.monthly_estimate)} / mo`}</Chip>} />
-      {check && <Row left="Check" right={<Chip kind={CHECK_CHIP[check.state]}>{checkWord(check)}</Chip>} />}
+      {check && <Row left="Check" right={<Chip kind={CHECK_CHIP[check.state]}>{checkWord(check, removed)}</Chip>} />}
       <p className={settingsCss.note}>
-        {line}
-        {removed && entry.removed_note ? `: ${entry.removed_note}` : ''}
+        {failedOut ? 'Out of the pool, its place free; adding it again checks it fresh' : line}
+        {removed && !failedOut && entry.removed_note ? `: ${entry.removed_note}` : ''}
         {!removed && !entry.in_pool ? ' · not in the pool until its check passes' : ''}
         {entry.tool_calls ? ` · tool calls on Oneiroi ${Math.round((100 * (entry.tool_calls - entry.tool_calls_failed)) / entry.tool_calls)}% well-formed of ${entry.tool_calls}` : ''}
       </p>
-      {open && !removed && check?.state === 'failed' && (
-        <div className={settingsCss.row}>
-          <button type="button" className={settingsCss.secondary} disabled={act.busy} onClick={() => void act.run(() => api.checkPoolModel(id, entry.model).then(() => 'Checking again: a new record beside the old.'), successionKey(id))}>
-            Check again
-          </button>
-        </div>
-      )}
       {!mine && <Said said={act.said} />}
       {mine && open && !removed && (
         <>

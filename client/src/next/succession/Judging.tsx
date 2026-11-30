@@ -110,7 +110,7 @@ export function JudgeUnit({ s, back, question: asked }: PageProps & { question: 
               ›
             </button>
           </nav>
-          <UnitForm key={current.question} unit={current} at={at} judging={j} onDone={(n) => go(n === null ? 'results' : `judge/${n}`)} />
+          <UnitForm key={current.question} unit={current} at={at} judging={j} judgingOpen={s.state === 'judging'} onDone={(n) => go(n === null ? 'results' : `judge/${n}`)} />
           <div className={settingsCss.row}>
             <button type="button" className={settingsCss.quiet} onClick={() => go('results')}>
               Results
@@ -122,7 +122,7 @@ export function JudgeUnit({ s, back, question: asked }: PageProps & { question: 
   );
 }
 
-function UnitForm({ unit, at, judging, onDone }: { unit: JudgingUnit; at: number; judging: Judging; onDone: (next: number | null) => void }) {
+function UnitForm({ unit, at, judging, judgingOpen, onDone }: { unit: JudgingUnit; at: number; judging: Judging; judgingOpen: boolean; onDone: (next: number | null) => void }) {
   // Saved here this visit: the last answer saved moves on to the next
   // question not judged whole.
   const [saved, setSaved] = useState<string[]>([]);
@@ -172,14 +172,15 @@ function UnitForm({ unit, at, judging, onDone }: { unit: JudgingUnit; at: number
           />
         </section>
       ))}
-      {!judging.ready_at && <Evidence question={unit.question} words={unit.question_text} />}
+      {/* Only once judging is open, never during screening (janus#72), and until the judge marks ready. */}
+      {judgingOpen && !judging.ready_at && <Evidence question={unit.question} words={unit.question_text} />}
       <Wall>Letters are fresh each question and for each judge: Answer A here is not Answer A on the next question, nor Answer A for another judge.</Wall>
     </>
   );
 }
 
 /**
- * Evidence from her record (janus#70, spec decision 8): her meaning search
+ * Evidence from her record (janus#70, #72; spec decision 8): her meaning search
  * over her record with this question's words, run when the question shows,
  * for this question only and shown to this judge only. Kept nowhere: the
  * query is dropped as the question leaves the screen, and coming back

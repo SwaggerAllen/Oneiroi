@@ -130,17 +130,21 @@ The witness's rulings the screens hold to:
   out before screening,
   and **Take it out…** asks why first. Adding is on Regression's catalog
   (screen:next-settings), linked from here.
-  The operational check (janus#69): a card says a model enters the pool
-  only once its check passes (one call with a made-up context and one
-  tool; not screened until then; nothing about
-  voice), that a failure is a record beside which a changed condition is
-  checked fresh, and the five failure classes. Each entry with a check
-  shows it: "Checking…", "Passed · <suite version>", or "Failed ·
-  <failure class>" with **Check again** (a new record, asked by you)
-  while preparation is open; an entry added before the check shows
-  nothing extra. An entry not yet in the pool says so, and the heading's
-  "n of at most m" counts the models in the pool and those whose check
-  still runs, as the server's cap does, never a failed one.
+  The operational check (janus#69, #72): a card says a model enters the
+  pool only once its check passes (one call with a made-up context and
+  one tool; while it runs the model takes a place under the envelope but
+  is not screened; nothing about voice), that a failed check takes the
+  model out and frees its place, she is woken and may add another, that
+  a failure is a record, not a ban (adding it again checks it fresh),
+  and the five failure classes. Each entry with a check shows it:
+  "Checking…", "Passed · <suite version>", or, for a model a failed
+  check took out, "Removed · check failed · <failure class>" with "Out
+  of the pool, its place free; adding it again checks it fresh" and no
+  **Check again** (the server refuses one, `janus_check_out`; an add is
+  the way back); an entry added before the check shows nothing extra.
+  An entry not yet in the pool says so, and the heading's "n of at most
+  m" counts the models in the pool and those whose check still runs, as
+  the server's cap does, never a failed one.
 - **The questions** (`questions`). Over her set, while it is open, its
   gate (janus#48, #52): the version now, "n of m ready", each judge's
   seat (ready, not yet, no mark, waived, invited and not answered), and
@@ -213,8 +217,9 @@ The witness's rulings the screens hold to:
   .../judging/tag`), and reads again after; a refusal takes the tap
   back and says why. Your own only, never anyone else's and never a
   count; locked once you are ready. **Evidence from her record**
-  (janus#70, spec decision 8), a card under the answers while your
-  judging is open (gone once you are ready): her meaning search over her
+  (janus#70, #72, spec decision 8), a card under the answers only while
+  the succession is in judging (never during screening) and your judging
+  is open (gone once you are ready): her meaning search over her
   record with the shown question's words (`GET
   .../judging/evidence?question=N`, `Cache-Control: no-store`), run when
   that question shows and for it alone, "Searched for “…” over her

@@ -50,7 +50,7 @@ defmodule OneiroiWeb.SuccessionRoutesTest do
              ctx |> conn_for() |> get("/v1/residents/#{ctx.id}/succession") |> json_response(200)
   end
 
-  test "pool rows carry their check and whether they are in; her witness checks one again (janus#69)",
+  test "pool rows carry their check and whether they are in; a failed one is out, and checks again only by an add (janus#69, #72)",
        ctx do
     her = Actor.new(:resident, ctx.id, "fake/model")
     :ok = Oneiroi.Gaia.store_key(ctx.account.id, "sk-or-test", ctx.andrew)
@@ -95,20 +95,36 @@ defmodule OneiroiWeb.SuccessionRoutesTest do
     assert %{success: 1} = Oban.drain_queue(queue: :janus_check, with_safety: false)
     Process.delete(:oneiroi_scope)
 
+    # A failed check takes it out (janus#72): the row kept, removed, its
+    # note naming the class.
     assert %{
              "fake/model" => %{
                "in_pool" => false,
+               "removed_at" => removed_at,
+               "removed_note" => "check failed: refused-model",
                "check" => %{"state" => "failed", "failure_class" => "refused-model"}
              }
            } =
              pool.()
 
+    assert is_binary(removed_at)
+
+    # Nothing to check again: the refusal says to add it again.
+    assert %{"error" => %{"kind" => "janus_check_out", "remedy" => remedy}} =
+             ctx
+             |> conn_for()
+             |> post("/v1/residents/#{ctx.id}/succession/pool/check", %{model: "fake/model"})
+             |> json_response(422)
+
+    assert remedy =~ "add it again"
+
+    # A passed key standing is left as it is.
     ctx
     |> conn_for()
-    |> post("/v1/residents/#{ctx.id}/succession/pool/check", %{model: "fake/model"})
+    |> post("/v1/residents/#{ctx.id}/succession/pool/check", %{model: "fake/dear"})
     |> response(204)
 
-    assert %{"fake/model" => %{"check" => %{"state" => "checking"}}} = pool.()
+    assert %{"fake/dear" => %{"check" => %{"state" => "passed"}}} = pool.()
 
     assert ctx
            |> conn_for()

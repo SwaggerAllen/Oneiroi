@@ -165,7 +165,7 @@ describe('the succession page', () => {
       pool: [
         { ...entry, model: 'p/passed', check: { state: 'passed', failure_class: null, suite_version: 'check-1', at }, in_pool: true },
         { ...entry, model: 'c/checking', check: { state: 'checking', failure_class: null, suite_version: 'check-1', at }, in_pool: false },
-        { ...entry, model: 'f/failed', added_by: 'resident:r1', check: { state: 'failed', failure_class: 'billing', suite_version: 'check-1', at }, in_pool: false },
+        { ...entry, model: 'f/failed', added_by: 'resident:r1', removed_at: at, removed_note: 'check failed: billing', check: { state: 'failed', failure_class: 'billing', suite_version: 'check-1', at }, in_pool: false },
         { ...entry, model: 'g/grandfathered', check: null, in_pool: true },
       ],
     };
@@ -176,7 +176,7 @@ describe('the succession page', () => {
       const passed = await screen.findByRole('region', { name: 'p/passed' });
       expect(within(passed).getByText('Passed · check-1')).toBeTruthy();
       expect(within(screen.getByRole('region', { name: 'c/checking' })).getByText('Checking…')).toBeTruthy();
-      expect(within(screen.getByRole('region', { name: 'f/failed' })).getByText('Failed · billing')).toBeTruthy();
+      expect(within(screen.getByRole('region', { name: 'f/failed' })).getByText('Removed · check failed · billing')).toBeTruthy();
       const old = screen.getByRole('region', { name: 'g/grandfathered' });
       expect(within(old).queryByText('Check')).toBeNull();
       expect(within(old).queryByText(/not in the pool until/)).toBeNull();
@@ -184,24 +184,19 @@ describe('the succession page', () => {
       expect(screen.getByText(/A model enters the pool only once its check passes/)).toBeTruthy();
     });
 
-    it('offers Check again on a failed check only, and asks for a new record', async () => {
+    it('shows a failed check out of the pool, its place free, with no Check again (janus#72)', async () => {
       const ask = vi.spyOn(api, 'checkPoolModel').mockResolvedValue(undefined);
       view({ succession: open, preparation: checked }, 'pool');
-      await screen.findByRole('region', { name: 'f/failed' });
-      const again = screen.getAllByRole('button', { name: 'Check again' });
-      expect(again).toHaveLength(1);
-      expect(within(screen.getByRole('region', { name: 'f/failed' })).getByRole('button', { name: 'Check again' })).toBe(again[0]);
-      fireEvent.click(again[0]);
-      expect(ask).toHaveBeenCalledWith('r1', 'f/failed');
-    });
-
-    it('offers no Check again once preparation has closed', async () => {
-      view({ succession: { ...base, state: 'screening', forked: true }, preparation: checked }, 'pool');
-      await screen.findByRole('region', { name: 'f/failed' });
+      const failed = await screen.findByRole('region', { name: 'f/failed' });
+      expect(within(failed).getByText(/Out of the pool, its place free; adding it again checks it fresh/)).toBeTruthy();
+      expect(within(failed).queryByText(/check failed: billing/)).toBeNull();
+      expect(within(failed).queryByRole('button', { name: /Take it out/ })).toBeNull();
       expect(screen.queryByRole('button', { name: 'Check again' })).toBeNull();
+      expect(screen.getByText(/A failed check takes the model out of the pool and frees its place/)).toBeTruthy();
+      expect(ask).not.toHaveBeenCalled();
     });
 
-    it('counts the pool and the checks still running toward the envelope, never a failed one', async () => {
+    it('counts the pool and the checks still running toward the envelope, never a failed one (out of the pool)', async () => {
       view({ succession: open, preparation: checked }, 'pool');
       expect(await screen.findByText('The pool · 3 of at most 3')).toBeTruthy();
     });
@@ -372,6 +367,14 @@ describe('evidence from her record (janus#70)', () => {
     cleanup();
     search.mockClear();
     view({ succession: { ...base, state: 'judging' }, preparation: prep }, 'judge/1', { ...blind, revealed: true, ready_at: '2026-11-30T10:05:00Z' });
+    await screen.findByText('Question 1 of 2');
+    expect(screen.queryByRole('region', { name: 'Evidence from her record' })).toBeNull();
+    expect(search).not.toHaveBeenCalled();
+  });
+
+  it('searches nothing during screening: evidence opens with judging (janus#72)', async () => {
+    const search = vi.spyOn(api, 'judgingEvidence').mockImplementation((_id, q) => Promise.resolve(found(q)));
+    view({ succession: { ...base, state: 'screening' }, preparation: prep }, 'judge', blind);
     await screen.findByText('Question 1 of 2');
     expect(screen.queryByRole('region', { name: 'Evidence from her record' })).toBeNull();
     expect(search).not.toHaveBeenCalled();

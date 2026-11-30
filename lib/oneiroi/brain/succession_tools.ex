@@ -1161,7 +1161,7 @@ defmodule Oneiroi.Brain.SuccessionTools do
     do: "check passed · #{row.check_suite_version}"
 
   defp check_words(%{check_state: "failed"} = row),
-    do: "check failed · #{row.check_failure_class}; not screened until a check passes"
+    do: "check failed · #{row.check_failure_class}; out of the pool"
 
   defp by("resident:" <> _), do: "yours"
   defp by("witness:" <> _), do: "your witness's"

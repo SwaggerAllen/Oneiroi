@@ -10,6 +10,8 @@ defmodule Oneiroi.Janus.CheckTest do
   """
   use Oneiroi.DataCase, async: false
 
+  import Ecto.Query, only: [from: 2]
+
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Tools
@@ -69,6 +71,28 @@ defmodule Oneiroi.Janus.CheckTest do
         started_at: Clock.now(),
         resident: ctx.her
       })
+
+  # The model's row, in the pool or out of it.
+  defp row(ctx, model) do
+    Janus.preparation(ctx.id).pool
+    |> Enum.find(&(&1.row.model == model))
+    |> Map.fetch!(:row)
+  end
+
+  # Her wakes' notes for a failed check (janus#72).
+  defp check_wakes(ctx) do
+    Oneiroi.Scope.platform(fn ->
+      Oneiroi.Repo.all(
+        from(j in Oban.Job,
+          where:
+            j.worker == "Oneiroi.Janus.WakeWorker" and j.args["resident_id"] == ^ctx.id and
+              j.args["for"] == "pool_check",
+          order_by: j.id,
+          select: j.args["note"]
+        )
+      )
+    end)
+  end
 
   defp entry(ctx, model) do
     Janus.preparation(ctx.id).pool
@@ -139,6 +163,10 @@ defmodule Oneiroi.Janus.CheckTest do
     assert Pool.in_pool?(row)
     assert tool(ctx, "succession_status", %{}) =~ "fake/model (yours; check passed · check-1)"
 
+    # A pass takes nothing out and wakes no one (janus#72).
+    assert %{removed_at: nil} = row
+    assert check_wakes(ctx) == []
+
     # The platform's cache holds the record under the key.
     assert [%{result: "passed", attempts: 1, model: "fake/model", tool_contract: "dev"}] =
              Check.records(key_now("fake/model"))
@@ -150,24 +178,56 @@ defmodule Oneiroi.Janus.CheckTest do
            )
   end
 
-  test "a running check holds its seat under the cap; a failed one holds none", ctx do
+  test "a running check holds its seat under the cap; a failed one leaves the pool, frees its seat and wakes her once",
+       ctx do
     :ok = Janus.set_envelope(ctx.id, 5_000, 20_000, 1, ctx.andrew)
     :ok = Janus.add_to_pool(ctx.id, "fake/model", ctx.her)
 
+    # Checking, it counts toward the cap.
     assert {:error, %{kind: :janus_pool_full}} =
              Janus.add_to_pool(ctx.id, "fake/dear", ctx.andrew)
 
     answers(ctx, {:ok, "I would rather not call anything."})
     assert %{success: 1} = drain(:janus_check)
 
-    assert %{check_state: "failed", check_failure_class: "refused-model"} =
-             entry(ctx, "fake/model")
+    # Out of the pool (janus#72): the row kept, removed by the platform's
+    # job with the class in its note.
+    assert %{
+             check_state: "failed",
+             check_failure_class: "refused-model",
+             removed_at: %DateTime{},
+             removed_note: "check failed: refused-model"
+           } = row(ctx, "fake/model")
 
+    assert [
+             %Events.PoolModelRemoved{
+               actor: %{kind: kind},
+               model: "fake/model",
+               note: "check failed: refused-model"
+             }
+           ] =
+             for(
+               %{data: %Events.PoolModelRemoved{} = e} <-
+                 Oneiroi.EventStore.stream_all_forward(),
+               e.id == ctx.id,
+               do: e
+             )
+
+    assert kind in [:job, "job"]
+
+    # Exactly one wake to her, naming the model and the class, saying it
+    # is out and that she may add another.
+    assert [note] = check_wakes(ctx)
+    assert note =~ "fake/model failed its operational check (refused-model"
+    assert note =~ "out of your pool"
+    assert note =~ "succession_pool add"
+
+    # Its seat is free.
     answers_well(ctx)
     assert :ok = Janus.add_to_pool(ctx.id, "fake/dear", ctx.andrew)
   end
 
-  test "each failure class from its provider error, each a new record; the witness checks again",
+  test "each failure class from its provider error, each a new record; out of the pool, back by an add",
        ctx do
     :ok = Janus.add_to_pool(ctx.id, "fake/model", ctx.her)
     key = key_now("fake/model")
@@ -177,10 +237,16 @@ defmodule Oneiroi.Janus.CheckTest do
       Clock.Fake.advance(1)
       answers(ctx, answer)
       assert %{success: 1} = drain(:janus_check)
-      row = entry(ctx, "fake/model")
+      row = row(ctx, "fake/model")
       assert row.check_state == "failed"
+      assert %DateTime{} = row.removed_at
       refute Pool.in_pool?(row)
-      :ok = Janus.check_again(ctx.id, "fake/model", ctx.andrew)
+
+      # Nothing to check again (janus#72): an add checks it fresh.
+      assert {:error, %{kind: :janus_check_out}} =
+               Janus.check_again(ctx.id, "fake/model", ctx.andrew)
+
+      :ok = Janus.add_to_pool(ctx.id, "fake/model", ctx.her)
       assert %{check_state: "checking"} = entry(ctx, "fake/model")
       row.check_failure_class
     end
@@ -237,7 +303,7 @@ defmodule Oneiroi.Janus.CheckTest do
     assert %{success: 1} = drain(:janus_check)
 
     assert %{check_state: "failed", check_failure_class: "timeout-exhausted"} =
-             entry(ctx, "fake/model")
+             row(ctx, "fake/model")
 
     assert [%{attempts: 2, failure_class: "timeout-exhausted"}] =
              Check.records(key_now("fake/model"))
