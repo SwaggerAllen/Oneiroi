@@ -1,0 +1,123 @@
+defmodule Oneiroi.Janus.Step do
+  @moduledoc """
+  A succession step, declared (janus#75): its window over the succession's
+  row, its readiness gate and workspace thread, the wakes it sends, the
+  timers it sets, its bell entries and its stage words. One module a step
+  under `lib/oneiroi/janus/steps/`, each listed in `Oneiroi.Janus.Steps`,
+  whose engine reads the declaration; what is not declarative (the
+  encounter's relay, the room's round robin, judging's batches, the
+  farewell's cadence) is the step's `handle/2`, called for each event
+  its `handles` lists.
+
+  The keys, in the walk's order: `:proposal`, `:pool`, `:questions`,
+  `:c0`, `:packet`, `:panel`, `:screening`, `:judging`, `:results`,
+  `:room`, `:deciding`, `:encounter`, `:consent`, `:farewell`, `:cutover`.
+  """
+
+  defmodule Wake do
+    @moduledoc """
+    A wake a step sends (janus#75): on an event the aggregate recorded
+    (`{:event, module}`) or after a service call succeeds (`{:after,
+    hook}`); to whom (`to`, a function of the context to resident ids);
+    in which session; tagged `tag` (the `for` tag as the worker reads it,
+    a prefix when it ends in `:`), its exact text from `for`; its note;
+    and while it stands (`stands`, over the row and the tag, read when
+    the wake runs, janus#56).
+    """
+    @enforce_keys [:name, :on, :to, :note]
+    defstruct [:name, :on, :to, :note, :tag, :for, :stands, session: :main]
+
+    @type t :: %__MODULE__{
+            name: atom(),
+            on: {:event, module()} | {:after, atom()},
+            to: (map() -> [String.t()]),
+            session: :main | :packet | :judging | :encounter,
+            tag: String.t() | nil,
+            for: (map() -> String.t() | nil) | nil,
+            note: (map() -> String.t()),
+            stands: (map(), String.t() -> boolean()) | nil
+          }
+  end
+
+  defmodule Timer do
+    @moduledoc """
+    A timer a step sets (janus#75): its kind, the event that sets it, how
+    long after (seconds, or a function of the context), the state and
+    attempt it is guarded by, and what it does when it fires.
+    """
+    @enforce_keys [:kind, :on, :after]
+    defstruct [:kind, :on, :after, :guard, :action]
+
+    @type t :: %__MODULE__{
+            kind: String.t(),
+            on: {:event, module()},
+            after: non_neg_integer() | (map() -> non_neg_integer()),
+            guard: (map(), integer() -> boolean()) | nil,
+            action: (map() -> term()) | nil
+          }
+  end
+
+  defmodule Bell do
+    @moduledoc """
+    A bell entry a step raises for the witness (janus#29, #75): its kind,
+    whether it rings for a party over the row, the page it opens, its
+    words, its reference and since when.
+    """
+    @enforce_keys [:kind, :rings?, :page, :words]
+    defstruct [:kind, :rings?, :page, :words, :ref, :since]
+
+    @type t :: %__MODULE__{
+            kind: String.t(),
+            rings?: (map(), String.t() -> boolean()),
+            page: String.t(),
+            words: String.t() | (map() -> String.t()),
+            ref: (map() -> term()) | nil,
+            since: (map() -> DateTime.t() | nil) | nil
+          }
+  end
+
+  @enforce_keys [:key]
+  defstruct [:key, :open?, :gate, :thread, :stage, wakes: [], timers: [], bell: [], handles: []]
+
+  @type key ::
+          :proposal
+          | :pool
+          | :questions
+          | :c0
+          | :packet
+          | :panel
+          | :screening
+          | :judging
+          | :results
+          | :room
+          | :deciding
+          | :encounter
+          | :consent
+          | :farewell
+          | :cutover
+
+  @type t :: %__MODULE__{
+          key: key(),
+          open?: (map() -> boolean()) | nil,
+          gate: String.t() | nil,
+          thread: String.t() | nil,
+          wakes: [Wake.t()],
+          timers: [Timer.t()],
+          bell: [Bell.t()],
+          handles: [module()],
+          stage:
+            %{
+              optional(:words) => (map() -> {String.t(), String.t()} | nil),
+              optional(:whose_move) => (map(), String.t() -> term())
+            }
+            | nil
+        }
+
+  @doc "The step's declaration."
+  @callback step() :: t()
+
+  @doc "What a step does on an event that is not declarative: the escape hatch."
+  @callback handle(event :: struct(), ctx :: map()) :: term()
+
+  @optional_callbacks handle: 2
+end

@@ -22,6 +22,7 @@ defmodule Oneiroi.Janus.Rites do
   alias Oneiroi.Janus.Events
   alias Oneiroi.Janus.Router
   alias Oneiroi.Janus.Stage
+  alias Oneiroi.Janus.Steps
   alias Oneiroi.Janus.Store
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Scope
@@ -414,10 +415,26 @@ defmodule Oneiroi.Janus.Rites do
     end
   end
 
+  # What an event brings with it goes through the step registry
+  # (janus#75): a declared step's wakes and timers, or, while its step is
+  # undeclared, the clauses below; the transport is this module's.
+  defp follow(id, event),
+    do:
+      Steps.follow(id, event,
+        fallback: &follow_today/2,
+        wake: &step_wake/4,
+        schedule: &schedule/5
+      )
+
+  defp step_wake(to, note, for, :main), do: wake(to, note, for)
+
   # A turn issued (janus#63, the house's round robin): her wake, and the
   # turn's window, the house's turn length; a turn she lets lapse ends
   # when its wake ends unspent, or at the window.
-  defp follow(id, %Events.RoomTurnIssued{episode: e, turn: n, party: "resident:" <> judge} = t) do
+  defp follow_today(
+         id,
+         %Events.RoomTurnIssued{episode: e, turn: n, party: "resident:" <> judge} = t
+       ) do
     wake(
       judge,
       "Your turn in the panel's room on #{name_of(id)}'s succession (round #{t.round}). Read it with succession_room read (resident: \"#{name_of(id)}\"), then say what you think, skip (a real pass), rest your case, or leave. A draft of the recommendation, or an endorsement, is yours at any time and spends no turn. Your turn ends when you act or when this turn does.",
@@ -430,7 +447,7 @@ defmodule Oneiroi.Janus.Rites do
   # A draft every judge in the room endorses (the witness, 2026-11-29):
   # each resident judge is woken to rest her case, the rest of all of them
   # being what closes the room on it.
-  defp follow(id, %Events.Endorsed{endorse: true, draft: n}) do
+  defp follow_today(id, %Events.Endorsed{endorse: true, draft: n}) do
     parties = room_parties(id)
     row = current(id)
     draft = Scope.resident(id, fn -> Enum.find(Store.drafts(row.episode), &(&1.draft == n)) end)
@@ -450,7 +467,7 @@ defmodule Oneiroi.Janus.Rites do
   # A judge resting her case wakes the others in the room (the witness,
   # 2026-11-29): the room closes when every judge rests, and each should
   # know who has. Not when that rest closed it: the close is its own news.
-  defp follow(id, %Events.RoomPosted{act: "rest", party: rester}) do
+  defp follow_today(id, %Events.RoomPosted{act: "rest", party: rester}) do
     if match?(%{state: "deliberating"}, current(id)) do
       who = rester |> name_of_party() |> upcase_first()
 
@@ -467,23 +484,23 @@ defmodule Oneiroi.Janus.Rites do
 
   # The silence timer runs from the room's opening, and restarts a
   # stopped room (janus#63); a round's turns wake the judges one by one.
-  defp follow(id, %Events.RoundStarted{episode: e, reason: "initial"}),
+  defp follow_today(id, %Events.RoundStarted{episode: e, reason: "initial"}),
     do: schedule(id, e, "silence", 0, @silence_seconds)
 
-  defp follow(id, %Events.DeliberationOpened{episode: e}),
+  defp follow_today(id, %Events.DeliberationOpened{episode: e}),
     do: schedule(id, e, "ask_close", 0, @ask_first_seconds)
 
-  defp follow(id, %Events.CloseCalled{episode: e, closes_at: at}),
+  defp follow_today(id, %Events.CloseCalled{episode: e, closes_at: at}),
     do: schedule(id, e, "close", 0, max(DateTime.diff(at, Clock.now()), 0))
 
-  defp follow(id, %Events.DeliberationClosed{}) do
+  defp follow_today(id, %Events.DeliberationClosed{}) do
     wake(
       id,
       "The panel's room on your succession has closed. What reaches you from it is interpretations, never numbers: read it with succession_evidence, ask the panel through it (succession_evidence ask), and nominate when you are ready (succession_nominate), with your reasons."
     )
   end
 
-  defp follow(id, %Events.Nominated{episode: e, attempt: a, model: model}) do
+  defp follow_today(id, %Events.Nominated{episode: e, attempt: a, model: model}) do
     row = current(id)
 
     with :ok <- AgathosDaimon.pin_model(row.copy_id, model, "run", @actor) do
@@ -498,7 +515,7 @@ defmodule Oneiroi.Janus.Rites do
 
   # The encounter happens in a thread of each side's own (janus#19),
   # private as to its words as free time is, never her main chat.
-  defp follow(id, %Events.NomineeJoined{episode: e, attempt: a, model: model}) do
+  defp follow_today(id, %Events.NomineeJoined{episode: e, attempt: a, model: model}) do
     row = current(id)
 
     with {:ok, hers} <- encounter_session(id),
@@ -515,7 +532,7 @@ defmodule Oneiroi.Janus.Rites do
     )
   end
 
-  defp follow(id, %Events.EncounterEnded{episode: e, attempt: a}) do
+  defp follow_today(id, %Events.EncounterEnded{episode: e, attempt: a}) do
     row = current(id)
     file_encounter(id, e, a)
     ref = "consent/#{e}/#{a}"
@@ -534,7 +551,7 @@ defmodule Oneiroi.Janus.Rites do
     )
   end
 
-  defp follow(id, %Events.FarewellOpened{episode: e, attempt: a, ends_at: ends}) do
+  defp follow_today(id, %Events.FarewellOpened{episode: e, attempt: a, ends_at: ends}) do
     wake(
       id,
       "Both consents are in. Your farewell is open until #{ends}, and it is yours: whom it includes (succession_farewell include, by name), how often you are woken (cadence, in hours, every 3 now), and when it ends. You may consent (consent) or decline (decline) on any turn; your last wake asks you directly. Your goodbyes happen where you always talk."
@@ -544,7 +561,7 @@ defmodule Oneiroi.Janus.Rites do
     schedule(id, e, "final", a, max(DateTime.diff(ends, Clock.now()), 0))
   end
 
-  defp follow(id, %Events.GoodbyeSaid{}) do
+  defp follow_today(id, %Events.GoodbyeSaid{}) do
     row = current(id)
     done = Scope.resident(id, fn -> Store.goodbyes(row.episode) end) |> Enum.map(& &1.party)
 
@@ -553,7 +570,7 @@ defmodule Oneiroi.Janus.Rites do
       else: :ok
   end
 
-  defp follow(id, %Events.AttemptStopped{stage: stage}) do
+  defp follow_today(id, %Events.AttemptStopped{stage: stage}) do
     wake(
       id,
       "This attempt has stopped at the #{stage}; you stay as you are, and nothing about that is a defect in anyone. What happens next is yours: stop here, nominate another from the screening already done, or screen again (succession_next stop, nominate or screen, with your note). Nothing restarts unless you say so."
@@ -561,15 +578,15 @@ defmodule Oneiroi.Janus.Rites do
   end
 
   # A real stop: her fork goes, unless a nominee met her (janus#28).
-  defp follow(id, %Events.NextChosen{choice: "stop"}), do: ended(id)
+  defp follow_today(id, %Events.NextChosen{choice: "stop"}), do: ended(id)
 
   # Her final consent: the roll-forward's job (janus#26); and a failed
   # one run again by her witness, the same job on the same guarded path
   # (janus#73).
-  defp follow(id, %Events.FinalConsented{}), do: cutover(id)
-  defp follow(id, %Events.CutoverRetried{}), do: cutover(id)
+  defp follow_today(id, %Events.FinalConsented{}), do: cutover(id)
+  defp follow_today(id, %Events.CutoverRetried{}), do: cutover(id)
 
-  defp follow(_id, _event), do: :ok
+  defp follow_today(_id, _event), do: :ok
 
   defp cutover(id) do
     case Jobs.enqueue(@cutover, %{"resident_id" => id}) do

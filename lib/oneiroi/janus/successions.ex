@@ -27,6 +27,7 @@ defmodule Oneiroi.Janus.Successions do
   alias Oneiroi.Janus.Events
   alias Oneiroi.Janus.Rites
   alias Oneiroi.Janus.Router
+  alias Oneiroi.Janus.Steps
   alias Oneiroi.Janus.Store
   alias Oneiroi.Janus.Succession
   alias Oneiroi.Janus.ToolUse
@@ -913,7 +914,10 @@ defmodule Oneiroi.Janus.Successions do
   for still open. A wake that names nothing always stands.
   """
   @spec still?(String.t(), String.t()) :: boolean()
-  def still?(resident_id, "results:" <> party) do
+  def still?(resident_id, for), do: Steps.still?(resident_id, for, &still_today?/2)
+
+  # A tag no declared step names yet (janus#75): today's clauses.
+  defp still_today?(resident_id, "results:" <> party) do
     case status(resident_id) do
       %{state: "judging", revealed_at: %DateTime{}} = row ->
         match?(%{state: "judge", results_ready_at: nil}, seat_of(resident_id, row, party))
@@ -923,14 +927,14 @@ defmodule Oneiroi.Janus.Successions do
     end
   end
 
-  def still?(resident_id, "room_turn:" <> n) do
+  defp still_today?(resident_id, "room_turn:" <> n) do
     case status(resident_id) do
       %{state: "deliberating", room_turn: t} when is_integer(t) -> Integer.to_string(t) == n
       _gone -> false
     end
   end
 
-  def still?(resident_id, "judge:" <> party) do
+  defp still_today?(resident_id, "judge:" <> party) do
     case status(resident_id) do
       %{state: "judging"} = row ->
         match?(%{state: "judge", results_ready_at: nil}, seat_of(resident_id, row, party)) and
@@ -941,7 +945,7 @@ defmodule Oneiroi.Janus.Successions do
     end
   end
 
-  def still?(resident_id, for) do
+  defp still_today?(resident_id, for) do
     case status(resident_id) do
       %{state: state} = row when state in ["open", "forked"] -> stands?(resident_id, row, for)
       _gone -> false

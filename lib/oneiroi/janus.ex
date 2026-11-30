@@ -247,6 +247,7 @@ defmodule Oneiroi.Janus do
   alias Oneiroi.Janus.ForkWorker
   alias Oneiroi.Janus.Rites
   alias Oneiroi.Janus.ScreeningWorker
+  alias Oneiroi.Janus.Steps
   alias Oneiroi.Janus.Successions
   alias Oneiroi.Janus.Workspace
 
@@ -681,6 +682,15 @@ defmodule Oneiroi.Janus do
         do: ok
       )
   )
+
+  @doc """
+  The witness's bell for a succession (janus#29, #75): `today`, the
+  entries the bell read its own way, less the kinds a declared step
+  rings, and the declared steps' own, each made by `entry` (`fn bell,
+  row`).
+  """
+  @spec bell(map(), String.t(), [%{kind: String.t()}], (map(), map() -> term())) :: [term()]
+  defexport(bell(row, party, today, entry), do: Steps.bell(row, party, today, entry))
 
   @doc "The resident's latest succession, or nil (janus#3)."
   @spec succession(String.t()) :: Oneiroi.Janus.Store.Succession.t() | nil

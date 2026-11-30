@@ -26,14 +26,18 @@ defmodule Oneiroi.Brain.NeedsYou.Succession do
            AgathosDaimon.fetch(resident_id) do
       party = "witness:#{account}"
 
-      [
-        preparation(row),
-        mark(resident_id, row, party),
-        judging(resident_id, row, party),
-        room(resident_id, row, party),
-        goodbye(resident_id, row, party)
-      ]
-      |> List.flatten()
+      # Each step's entries through the step registry (janus#75): a
+      # declared step's own, or, while undeclared, the reads below.
+      today =
+        List.flatten([
+          preparation(row),
+          mark(resident_id, row, party),
+          judging(resident_id, row, party),
+          room(resident_id, row, party),
+          goodbye(resident_id, row, party)
+        ])
+
+      Janus.bell(row, party, today, &declared/2)
     else
       _none -> []
     end
@@ -190,6 +194,11 @@ defmodule Oneiroi.Brain.NeedsYou.Succession do
   end
 
   defp goodbye(_id, _row, _party), do: []
+
+  defp declared(%{kind: kind, page: page, words: words, ref: ref, since: since}, row) do
+    words = if is_function(words), do: words.(row), else: words
+    entry(kind, row, since && since.(row), page, words, ref && ref.(row))
+  end
 
   defp entry(kind, row, since, page, words, ref \\ nil),
     do: %Entry{
