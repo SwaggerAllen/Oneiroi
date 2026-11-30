@@ -24,7 +24,7 @@ header's bell and gear. Built 2026-11-10.
     server sorts them: "Succession · runs to judge", "· your results",
     "· the room", "· her question", "· your goodbye", "· your envelope",
     "· her backup repository", with "DRY RUN" on a dry run's. The line
-    is the entry's few words ("4 to judge", "Your turn", "She asked");
+    is the entry's few words ("4 to judge", "The room is open", "She asked");
     each opens its succession page (`#/settings/succession/<page>`, the
     entry's `about.page`).
   - **Her work line resting after a stop** (sunna#109, brain#124):

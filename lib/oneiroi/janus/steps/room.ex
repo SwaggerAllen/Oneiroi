@@ -116,7 +116,7 @@ defmodule Oneiroi.Janus.Steps.Room do
           kind: "succession_room",
           rings?: &room_bell?/2,
           page: "deliberation/thread",
-          words: "Your turn",
+          words: "The room is open",
           since: & &1.deliberation_opened_at
         }
       ],
@@ -129,19 +129,30 @@ defmodule Oneiroi.Janus.Steps.Room do
     }
   end
 
-  # His bell in the room (janus#29): a judge of it who has not acted in
-  # its round.
+  # His bell in the room (janus#29, #85): never a turn, since the witness
+  # is never held to one (#63), but the room open to him while he is
+  # still in it, has not rested his case (a rest stands until he says
+  # more), and has said nothing in the round now running.
   defp room_bell?(%{state: "deliberating"} = row, party) do
     id = row.resident_id
 
+    mine =
+      for p <- Scope.resident(id, fn -> Store.posts(row.episode) end), p.party == party, do: p
+
     party in all_parties(id) and
-      not Enum.any?(
-        Scope.resident(id, fn -> Store.posts(row.episode) end),
-        &(&1.party == party and &1.round == row.round)
-      )
+      not Enum.any?(mine, &(&1.act == "leave")) and
+      not rested?(mine) and
+      not Enum.any?(mine, &(&1.round == row.round))
   end
 
   defp room_bell?(_row, _party), do: false
+
+  defp rested?(posts) do
+    case for(p <- posts, p.act in ["say", "rest"], do: p.act) |> List.last() do
+      "rest" -> true
+      _other -> false
+    end
+  end
 
   @impl true
   # A room turn whose wake ended unspent ends with it (janus#63).
