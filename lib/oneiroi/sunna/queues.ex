@@ -245,7 +245,7 @@ defmodule Oneiroi.Sunna.Queues do
         builders: builders(household_id)
       }
 
-      with {:ok, events} <- send_command(command) do
+      with {:ok, events} <- QueueRouter.dispatch_sited(command) do
         {:ok, Enum.find_value(events, &(match?(%E.TaskOpened{}, &1) && &1.number))}
       end
     end
@@ -586,7 +586,7 @@ defmodule Oneiroi.Sunna.Queues do
     command = %C.MakeBatch{actor: actor, at: Clock.now(), id: household_id, name: name}
 
     with :ok <- member(household_id, actor),
-         {:ok, events} <- send_command(command) do
+         {:ok, events} <- QueueRouter.dispatch_sited(command) do
       case Enum.find_value(events, &(match?(%E.BatchMade{}, &1) && &1.number)) do
         n when is_integer(n) -> {:ok, n}
         _none -> {:error, Error.new(:sunna_queue_invalid, :sunna_queue_batch_not_made)}
@@ -643,7 +643,7 @@ defmodule Oneiroi.Sunna.Queues do
 
   defp dispatch(household_id, actor, command) do
     with :ok <- member(household_id, actor),
-         {:ok, events} <- send_command(command),
+         {:ok, events} <- QueueRouter.dispatch_sited(command),
          do: outcome(events)
   end
 
@@ -660,19 +660,6 @@ defmodule Oneiroi.Sunna.Queues do
            detail:
              "the artifact moved from #{lapse.approved_pin} to #{lapse.head} after its review approved it; review #{lapse.act} is open again"
          )}
-    end
-  end
-
-  defp send_command(command) do
-    case QueueRouter.dispatch(command) do
-      {:ok, events} ->
-        {:ok, events}
-
-      {:error, %Error{}} = refused ->
-        refused
-
-      {:error, reason} ->
-        {:error, Error.caught(:sunna_queue_dispatch_failed, :sunna_queue_dispatch_failed, reason)}
     end
   end
 

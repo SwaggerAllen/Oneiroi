@@ -5,4 +5,14 @@ defmodule Oneiroi.Kumbukumbu.ReactsRouter do
     prefix: "reacts-",
     commands: "Oneiroi.Kumbukumbu.Commands",
     dispatching: ~w(React TellReacts)
+
+  alias Oneiroi.Kumbukumbu.Error
+
+  # What the command bus answers besides events or a sited refusal,
+  # built once for every caller (`Oneiroi.Router`, "The sited dispatch").
+  defp failed(reason, command),
+    do:
+      Error.caught(:kumbukumbu_dispatch_failed, :kumbukumbu_reacts_router_dispatch, reason,
+        command: command.__struct__
+      )
 end

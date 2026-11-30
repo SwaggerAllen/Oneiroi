@@ -11,7 +11,6 @@ defmodule Oneiroi.AgathosDaimon.PluginService do
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon.Commands
-  alias Oneiroi.AgathosDaimon.Error
   alias Oneiroi.AgathosDaimon.PluginsRouter
   alias Oneiroi.AgathosDaimon.Store
   alias Oneiroi.Apsu.Clock
@@ -30,7 +29,7 @@ defmodule Oneiroi.AgathosDaimon.PluginService do
       note: note
     }
 
-    with {:ok, [event]} <- dispatch(command), do: {:ok, event.number}
+    with {:ok, [event]} <- PluginsRouter.dispatch_sited(command), do: {:ok, event.number}
   end
 
   @doc "The other party answers a proposal, agreed or declined, with a note."
@@ -44,7 +43,7 @@ defmodule Oneiroi.AgathosDaimon.PluginService do
       note: note
     }
 
-    with {:ok, _} <- dispatch(command), do: :ok
+    with {:ok, _} <- PluginsRouter.dispatch_sited(command), do: :ok
   end
 
   @doc "Either party switches an installable plugin off at once, with a note."
@@ -58,7 +57,7 @@ defmodule Oneiroi.AgathosDaimon.PluginService do
       note: note
     }
 
-    with {:ok, _} <- dispatch(command), do: :ok
+    with {:ok, _} <- PluginsRouter.dispatch_sited(command), do: :ok
   end
 
   @doc """
@@ -73,7 +72,7 @@ defmodule Oneiroi.AgathosDaimon.PluginService do
     rows =
       if rows == [] and carried != [] do
         _ =
-          dispatch(%Commands.CarryOverPlugins{
+          PluginsRouter.dispatch_sited(%Commands.CarryOverPlugins{
             actor: Actor.platform(),
             at: Clock.now(),
             id: resident_id,
@@ -106,22 +105,4 @@ defmodule Oneiroi.AgathosDaimon.PluginService do
       Scope.resident(resident_id, fn ->
         Repo.all(from(p in Store.PluginProposal, order_by: [desc: p.number]))
       end)
-
-  defp dispatch(command) do
-    case PluginsRouter.dispatch(command) do
-      {:ok, events} ->
-        {:ok, events}
-
-      {:error, %Error{}} = refused ->
-        refused
-
-      {:error, reason} ->
-        {:error,
-         Error.caught(
-           :agathos_daimon_dispatch_failed,
-           :agathos_daimon_plugins_dispatch_failed,
-           reason
-         )}
-    end
-  end
 end

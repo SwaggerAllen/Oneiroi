@@ -43,7 +43,7 @@ defmodule Oneiroi.Xenia.Inbox do
       sent_at: attrs[:sent_at]
     }
 
-    case dispatch(command) do
+    case Router.dispatch_sited(command) do
       {:ok, [%Events.CorrespondenceReceived{number: n}]} -> {:ok, n}
       {:ok, []} -> {:ok, :duplicate}
       other -> other
@@ -67,7 +67,7 @@ defmodule Oneiroi.Xenia.Inbox do
       name: name,
       note: note
     }
-    |> dispatch()
+    |> Router.dispatch_sited()
     |> ok()
   end
 
@@ -80,13 +80,13 @@ defmodule Oneiroi.Xenia.Inbox do
       identity: identity,
       note: note
     }
-    |> dispatch()
+    |> Router.dispatch_sited()
     |> ok()
   end
 
   def mark(resident_id, numbers, %Actor{} = actor) do
     %Commands.MarkMessages{actor: actor, at: Clock.now(), id: resident_id, numbers: numbers}
-    |> dispatch()
+    |> Router.dispatch_sited()
     |> ok()
   end
 
@@ -104,7 +104,7 @@ defmodule Oneiroi.Xenia.Inbox do
       supersedes: attrs[:supersedes]
     }
 
-    case dispatch(command) do
+    case Router.dispatch_sited(command) do
       {:ok, [%Events.ReplyDrafted{number: n} | _superseded]} -> {:ok, n}
       other -> other
     end
@@ -119,7 +119,7 @@ defmodule Oneiroi.Xenia.Inbox do
       approve: approve?,
       note: note
     }
-    |> dispatch()
+    |> Router.dispatch_sited()
     |> ok()
   end
 
@@ -131,7 +131,7 @@ defmodule Oneiroi.Xenia.Inbox do
       number: number,
       url: url
     }
-    |> dispatch()
+    |> Router.dispatch_sited()
     |> ok()
   end
 
@@ -166,7 +166,7 @@ defmodule Oneiroi.Xenia.Inbox do
       scrape: scrape,
       research: research
     }
-    |> dispatch()
+    |> Router.dispatch_sited()
     |> ok()
   end
 
@@ -178,17 +178,4 @@ defmodule Oneiroi.Xenia.Inbox do
 
   defp ok({:ok, _events}), do: :ok
   defp ok(other), do: other
-
-  defp dispatch(command) do
-    case Router.dispatch(command) do
-      {:ok, events} ->
-        {:ok, events}
-
-      {:error, %{site: _}} = refused ->
-        refused
-
-      {:error, reason} ->
-        {:error, Error.caught(:xenia_dispatch_failed, :xenia_command_dispatch, reason)}
-    end
-  end
 end

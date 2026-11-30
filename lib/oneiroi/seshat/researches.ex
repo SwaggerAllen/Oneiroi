@@ -41,7 +41,7 @@ defmodule Oneiroi.Seshat.Researches do
       session_key: session_key
     }
 
-    with {:ok, [event]} <- dispatch(command), do: {:ok, event.number}
+    with {:ok, [event]} <- Router.dispatch_sited(command), do: {:ok, event.number}
   end
 
   @doc """
@@ -63,7 +63,7 @@ defmodule Oneiroi.Seshat.Researches do
              provenance: provenance
            ),
          {:ok, _events} <-
-           dispatch(%Commands.AnswerResearch{
+           Router.dispatch_sited(%Commands.AnswerResearch{
              actor: actor,
              at: Clock.now(),
              id: resident_id,
@@ -89,7 +89,7 @@ defmodule Oneiroi.Seshat.Researches do
       reason: to_string(reason || "")
     }
 
-    with {:ok, events} <- dispatch(command) do
+    with {:ok, events} <- Router.dispatch_sited(command) do
       if events != [],
         do:
           resident_id
@@ -186,20 +186,6 @@ defmodule Oneiroi.Seshat.Researches do
     |> case do
       "" -> "research"
       slug -> slug
-    end
-  end
-
-  defp dispatch(command) do
-    case Router.dispatch(command) do
-      {:ok, events} ->
-        {:ok, events}
-
-      {:error, %Error{}} = refused ->
-        refused
-
-      {:error, reason} ->
-        {:error,
-         Error.caught(:seshat_dispatch_failed, :seshat_researches_dispatch_failed, reason)}
     end
   end
 end

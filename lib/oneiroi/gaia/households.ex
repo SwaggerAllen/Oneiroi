@@ -128,18 +128,8 @@ defmodule Oneiroi.Gaia.Households do
   defp may_grant(%Actor{}),
     do: {:error, Error.new(:gaia_not_an_operator, :gaia_household_terms_not_a_witness)}
 
-  defp dispatch(command) do
-    case HouseholdRouter.dispatch(command) do
-      {:ok, _events} ->
-        :ok
-
-      {:error, %Error{}} = refused ->
-        refused
-
-      {:error, reason} ->
-        {:error, Error.caught(:gaia_dispatch_failed, :gaia_household_dispatch_failed, reason)}
-    end
-  end
+  defp dispatch(command),
+    do: with({:ok, _events} <- HouseholdRouter.dispatch_sited(command), do: :ok)
 
   # ---- membership, by member (gaia#27 to #32) ----
 

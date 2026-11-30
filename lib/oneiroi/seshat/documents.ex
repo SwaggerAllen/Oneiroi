@@ -49,7 +49,7 @@ defmodule Oneiroi.Seshat.Documents do
          :ok <- name_folder(kind, path, current, actor, Keyword.get(opts, :kept_draft, false)),
          :ok <- not_kept(kind, path, current, content, resident_id),
          {:ok, events} <-
-           dispatch(%Commands.WriteDocument{
+           Router.dispatch_sited(%Commands.WriteDocument{
              actor: actor,
              at: Clock.now(),
              id: resident_id,
@@ -109,7 +109,7 @@ defmodule Oneiroi.Seshat.Documents do
 
   defp record_all(resident_id, checked, actor) do
     Enum.reduce_while(checked, :ok, fn {path, kind, content}, :ok ->
-      case dispatch(%Commands.WriteDocument{
+      case Router.dispatch_sited(%Commands.WriteDocument{
              actor: actor,
              at: Clock.now(),
              id: resident_id,
@@ -145,7 +145,7 @@ defmodule Oneiroi.Seshat.Documents do
          {:ok, content} <- read_file(resident_id, path),
          kind = Kinds.kind_of(resident_id, path),
          {:ok, events} <-
-           dispatch(%Commands.AdoptDocument{
+           Router.dispatch_sited(%Commands.AdoptDocument{
              actor: actor,
              at: Clock.now(),
              id: resident_id,
@@ -211,7 +211,7 @@ defmodule Oneiroi.Seshat.Documents do
            true <- Kinds.originals?(path) || refused_original(path),
            {:ok, content} <- read_file(resident_id, path),
            {:ok, events} <-
-             dispatch(%Commands.AdoptDocument{
+             Router.dispatch_sited(%Commands.AdoptDocument{
                actor: actor,
                at: Clock.now(),
                id: resident_id,
@@ -246,7 +246,7 @@ defmodule Oneiroi.Seshat.Documents do
     with {:ok, path} <- normalize(resident_id, path),
          {:ok, content} <- read_file(resident_id, path),
          {:ok, _events} <-
-           dispatch(%Commands.AdoptDocument{
+           Router.dispatch_sited(%Commands.AdoptDocument{
              actor: actor,
              at: Clock.now(),
              id: resident_id,
@@ -373,7 +373,7 @@ defmodule Oneiroi.Seshat.Documents do
   def record_published(resident_id, path, url, %Actor{} = actor) do
     with {:ok, path} <- normalize(resident_id, path),
          {:ok, _} <-
-           dispatch(%Commands.PublishPiece{
+           Router.dispatch_sited(%Commands.PublishPiece{
              actor: actor,
              at: Clock.now(),
              id: resident_id,
@@ -430,7 +430,7 @@ defmodule Oneiroi.Seshat.Documents do
         tombstone_bytes: byte_size(tombstone)
       }
 
-      with {:ok, _} <- dispatch(command),
+      with {:ok, _} <- Router.dispatch_sited(command),
            {:ok, _} <-
              Repos.write(
                repo(resident_id),
@@ -449,7 +449,7 @@ defmodule Oneiroi.Seshat.Documents do
     with {:ok, path} <- normalize(resident_id, path),
          :ok <- not_theme(path, false),
          {:ok, _} <-
-           dispatch(%Commands.RegisterKeepsake{
+           Router.dispatch_sited(%Commands.RegisterKeepsake{
              actor: actor,
              at: Clock.now(),
              id: resident_id,
@@ -463,7 +463,7 @@ defmodule Oneiroi.Seshat.Documents do
   def note_keepsake(resident_id, path, note, %Actor{} = actor) do
     with {:ok, path} <- normalize(resident_id, path),
          {:ok, _} <-
-           dispatch(%Commands.NoteKeepsake{
+           Router.dispatch_sited(%Commands.NoteKeepsake{
              actor: actor,
              at: Clock.now(),
              id: resident_id,
@@ -478,7 +478,7 @@ defmodule Oneiroi.Seshat.Documents do
   def discuss(resident_id, path, session_key, %Actor{} = actor) when is_binary(session_key) do
     with {:ok, path} <- normalize(resident_id, path),
          {:ok, _} <-
-           dispatch(%Commands.OpenDiscussion{
+           Router.dispatch_sited(%Commands.OpenDiscussion{
              actor: actor,
              at: Clock.now(),
              id: resident_id,
@@ -502,7 +502,7 @@ defmodule Oneiroi.Seshat.Documents do
     with {:ok, path} <- normalize(resident_id, path),
          :ok <- declared(resident_id, person, domain),
          {:ok, _events} <-
-           dispatch(%Commands.ClassifyDocument{
+           Router.dispatch_sited(%Commands.ClassifyDocument{
              actor: actor,
              at: Clock.now(),
              id: resident_id,
@@ -526,7 +526,7 @@ defmodule Oneiroi.Seshat.Documents do
     with {:ok, path} <- normalize(resident_id, path),
          :ok <- declared(resident_id, person, domain),
          {:ok, _events} <-
-           dispatch(%Commands.ProposeClassification{
+           Router.dispatch_sited(%Commands.ProposeClassification{
              actor: actor,
              at: Clock.now(),
              id: resident_id,
@@ -544,7 +544,7 @@ defmodule Oneiroi.Seshat.Documents do
     with {:ok, path} <- normalize(resident_id, path),
          waiting = Enum.find(classification_proposals(resident_id), &(&1.path == path)),
          {:ok, _events} <-
-           dispatch(%Commands.AnswerClassification{
+           Router.dispatch_sited(%Commands.AnswerClassification{
              actor: actor,
              at: Clock.now(),
              id: resident_id,
@@ -595,7 +595,7 @@ defmodule Oneiroi.Seshat.Documents do
          :ok <- target_free(to, Repos.exists?(repo(resident_id), to)),
          {:ok, content, sha} <- source(resident_id, from),
          {:ok, _events} <-
-           dispatch(%Commands.MoveDocument{
+           Router.dispatch_sited(%Commands.MoveDocument{
              actor: actor,
              at: Clock.now(),
              id: resident_id,
@@ -671,7 +671,7 @@ defmodule Oneiroi.Seshat.Documents do
          :ok <- removable(kind, actor),
          {:ok, _} <- unwrite(resident_id, path, actor),
          {:ok, _events} <-
-           dispatch(%Commands.RemoveDocument{
+           Router.dispatch_sited(%Commands.RemoveDocument{
              actor: actor,
              at: Clock.now(),
              id: resident_id,
@@ -931,20 +931,5 @@ defmodule Oneiroi.Seshat.Documents do
           Repos.author(actor)
         ),
       else: {:ok, :nothing}
-  end
-
-  # The aggregate's refusals are sited already and pass; anything else
-  # (the command middleware, the event store) is wrapped here, once.
-  defp dispatch(command) do
-    case Router.dispatch(command) do
-      {:ok, events} ->
-        {:ok, events}
-
-      {:error, %Error{}} = refused ->
-        refused
-
-      {:error, reason} ->
-        {:error, Error.caught(:seshat_dispatch_failed, :seshat_documents_dispatch_failed, reason)}
-    end
   end
 end

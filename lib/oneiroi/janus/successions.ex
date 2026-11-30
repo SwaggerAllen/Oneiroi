@@ -1707,16 +1707,9 @@ defmodule Oneiroi.Janus.Successions do
   end
 
   defp dispatch(command) do
-    case Router.dispatch(command) do
-      {:ok, events} ->
-        _ = lapsed(command.id, events)
-        {:ok, events}
-
-      {:error, %{site: _}} = refused ->
-        refused
-
-      {:error, reason} ->
-        {:error, Error.caught(:janus_dispatch_failed, :janus_dispatch, reason)}
+    with {:ok, events} <- Router.dispatch_sited(command) do
+      _ = lapsed(command.id, events)
+      {:ok, events}
     end
   end
 end

@@ -58,7 +58,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
   def reset_runs_by(resident_id, note, %Actor{} = actor) do
     command = %Commands.ResetWorkRuns{actor: actor, at: Clock.now(), id: resident_id, note: note}
 
-    with {:ok, _} <- dispatch(command) do
+    with {:ok, _} <- WorkRouter.dispatch_sited(command) do
       worker().enqueue_check(resident_id)
       :ok
     end
@@ -73,7 +73,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
     with {:ok, a} <- queue_activity(household_id, task, act),
          {:ok, resident_id} <- resident_holder(a),
          {:ok, _} <-
-           dispatch(%Commands.ResetActivityRuns{
+           WorkRouter.dispatch_sited(%Commands.ResetActivityRuns{
              actor: actor,
              at: Clock.now(),
              id: resident_id,
@@ -122,7 +122,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
   def skip_care_by(resident_id, note, %Actor{} = actor) do
     command = %Commands.SkipCareWait{actor: actor, at: Clock.now(), id: resident_id, note: note}
 
-    with {:ok, _} <- dispatch(command) do
+    with {:ok, _} <- WorkRouter.dispatch_sited(command) do
       worker().enqueue_check(resident_id)
       :ok
     end
@@ -132,7 +132,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
   def resume_by(resident_id, note, %Actor{} = actor) do
     command = %Commands.ResumeWork{actor: actor, at: Clock.now(), id: resident_id, note: note}
 
-    with {:ok, _} <- dispatch(command) do
+    with {:ok, _} <- WorkRouter.dispatch_sited(command) do
       worker().enqueue_check(resident_id)
       :ok
     end
@@ -331,7 +331,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
   # Checks again only when the end was recorded: a record that ends
   # nothing must not be asked about forever.
   defp end_stalled(resident_id, %{running_act: act}) do
-    case dispatch(%Commands.EndActivityRun{
+    case WorkRouter.dispatch_sited(%Commands.EndActivityRun{
            actor: @actor,
            at: Clock.now(),
            id: resident_id,
@@ -595,7 +595,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
              label: run_label(card)
            ),
          {:ok, [_started]} <-
-           dispatch(%Commands.StartActivityRun{
+           WorkRouter.dispatch_sited(%Commands.StartActivityRun{
              actor: @actor,
              at: Clock.now(),
              id: resident_id,
@@ -659,7 +659,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
   # on the witness's bell); the line rests until one of them resumes it.
   defp activity_carry_on(resident_id, _key, {h, task, act}, _n, %{stopped: by}) do
     with {:ok, _} <-
-           dispatch(%Commands.EndActivityRun{
+           WorkRouter.dispatch_sited(%Commands.EndActivityRun{
              actor: @actor,
              at: Clock.now(),
              id: resident_id,
@@ -753,7 +753,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
 
   defp activity_close(resident_id, act, result) do
     ended =
-      dispatch(%Commands.EndActivityRun{
+      WorkRouter.dispatch_sited(%Commands.EndActivityRun{
         actor: @actor,
         at: Clock.now(),
         id: resident_id,
@@ -917,7 +917,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
 
   defp rest(resident_id, reason) do
     with {:ok, _} <-
-           dispatch(%Commands.RestWork{
+           WorkRouter.dispatch_sited(%Commands.RestWork{
              actor: @actor,
              at: Clock.now(),
              id: resident_id,
@@ -958,22 +958,4 @@ defmodule Oneiroi.Sunna.WorkLoop do
   # Named at the call: the worker runs this module, so an alias here
   # would be a cycle `mix xref graph --format cycles` counts.
   defp worker, do: Module.concat([Oneiroi, Sunna, WorkWorker])
-
-  defp dispatch(command) do
-    case WorkRouter.dispatch(command) do
-      {:ok, events} ->
-        {:ok, events}
-
-      {:error, %Error{}} = refused ->
-        refused
-
-      # A bounded field over its bound (the command's own check), named,
-      # never read as a stream fault (sunna#36, platform report #7).
-      {:error, {:refused, problems}} when is_list(problems) ->
-        {:error, Error.new(:sunna_work_invalid, :sunna_work_field_bound)}
-
-      {:error, reason} ->
-        {:error, Error.caught(:sunna_dispatch_failed, :sunna_work_dispatch_failed, reason)}
-    end
-  end
 end

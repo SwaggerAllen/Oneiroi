@@ -32,7 +32,7 @@ defmodule Oneiroi.Kumbukumbu.Reacts do
         target: target,
         emoji: emoji
       }
-      |> dispatch()
+      |> ReactsRouter.dispatch_sited()
       |> case do
         {:ok, [%{number: n}]} -> {:ok, n}
         other -> other
@@ -149,24 +149,10 @@ defmodule Oneiroi.Kumbukumbu.Reacts do
       through: through,
       session_key: session_key
     }
-    |> dispatch()
+    |> ReactsRouter.dispatch_sited()
     |> case do
       {:ok, _} -> :ok
       other -> other
-    end
-  end
-
-  defp dispatch(command) do
-    case ReactsRouter.dispatch(command) do
-      {:ok, events} ->
-        {:ok, events}
-
-      {:error, %Error{}} = refused ->
-        refused
-
-      {:error, reason} ->
-        {:error,
-         Error.caught(:kumbukumbu_dispatch_failed, :kumbukumbu_reacts_dispatch_failed, reason)}
     end
   end
 end

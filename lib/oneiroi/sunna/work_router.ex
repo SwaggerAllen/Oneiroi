@@ -7,4 +7,19 @@ defmodule Oneiroi.Sunna.WorkRouter do
     commands: "Oneiroi.Sunna.Commands",
     dispatching:
       ~w(RestWork ResetWorkRuns ResetActivityRuns SkipCareWait ResumeWork StartActivityRun EndActivityRun)
+
+  alias Oneiroi.Sunna.Error
+
+  # What the command bus answers besides events or a sited refusal,
+  # built once for every caller (`Oneiroi.Router`, "The sited dispatch").
+  # A bounded field over its bound (the command's own check), named,
+  # never read as a stream fault (sunna#36, platform report #7).
+  defp failed({:refused, problems}, _command) when is_list(problems),
+    do: Error.new(:sunna_work_invalid, :sunna_work_router_refused)
+
+  defp failed(reason, command),
+    do:
+      Error.caught(:sunna_dispatch_failed, :sunna_work_router_dispatch, reason,
+        command: command.__struct__
+      )
 end

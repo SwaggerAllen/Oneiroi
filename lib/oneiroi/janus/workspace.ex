@@ -432,18 +432,7 @@ defmodule Oneiroi.Janus.Workspace do
     )
   end
 
-  defp say(command) do
-    case Router.dispatch(command) do
-      {:ok, _events} ->
-        :ok
-
-      {:error, %{site: _}} = refused ->
-        refused
-
-      {:error, reason} ->
-        {:error, Error.caught(:janus_dispatch_failed, :janus_thread_dispatch, reason)}
-    end
-  end
+  defp say(command), do: with({:ok, _events} <- Router.dispatch_sited(command), do: :ok)
 
   defp witness_party(resident_id) do
     case AgathosDaimon.fetch(resident_id) do

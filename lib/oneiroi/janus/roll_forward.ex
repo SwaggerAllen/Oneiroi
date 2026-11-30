@@ -195,16 +195,5 @@ defmodule Oneiroi.Janus.RollForward do
       :ok
   end
 
-  defp record(command) do
-    case Router.dispatch(command) do
-      {:ok, _} ->
-        :ok
-
-      {:error, %{site: _}} = refused ->
-        refused
-
-      {:error, reason} ->
-        {:error, Error.caught(:janus_dispatch_failed, :janus_cutover_dispatch, reason)}
-    end
-  end
+  defp record(command), do: with({:ok, _events} <- Router.dispatch_sited(command), do: :ok)
 end

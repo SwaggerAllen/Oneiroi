@@ -258,6 +258,14 @@ the sixteen systems of spec §6.
   On 2026-11-01 the first real import answered a bare 500. It was found
   by reading the log by timestamp, and even a well-formed error could
   not have said which of a kind's 25 constructions it came from.
+- **A command's dispatch is sited once, in its router.** A router that
+  defines `failed/2` gets `dispatch_sited/1` from `use Oneiroi.Router`:
+  the aggregate's sited refusal passes through, and the command bus's
+  own failure is built by `failed/2`, whose kind and site are literals
+  in the router file, so both audits above still read them. Service
+  modules call `dispatch_sited/1`; they do not wrap `dispatch/1`
+  themselves: a hand copy of that wrapper in each service module, each
+  with its own site, is what it replaced.
 - **Model-call failures follow the three-way taxonomy:** refusal (a fact
   about the work, shown as the resident's words, never styled as an error),
   transport (retryable), schema-invalid (cancelled). A refusal is captured

@@ -29,6 +29,28 @@ defmodule Oneiroi.Router do
   (`mix xref graph --label compile-connected --fail-above 0`) is armed
   at 0 and this is what keeps every router off that graph; the first
   version wrote the aliases and put both routers on it.
+
+  ## The sited dispatch
+
+  A router that defines `failed/2` gets `dispatch_sited/1`, the one
+  wrapper its service modules call: the events on success; the
+  aggregate's refusal, sited already at the clause that decided it,
+  passed through; and anything else the command bus answers (the actor
+  middleware's refusal, a timeout, a store failure) handed to
+  `failed(reason, command)`, which builds the system's error once:
+
+      defp failed(reason, command),
+        do: Error.caught(:seshat_dispatch_failed, :seshat_router_dispatch, reason,
+              command: command.__struct__)
+
+  The kind and the site are written in the router, as literals, rather
+  than generated here: the `error_site` audit holds every site to one
+  literal line with the system's prefix, and the `declarations` audit
+  finds a kind constructed only where a call names it. A router whose
+  middleware refusal means something of its own adds a clause for
+  `{:refused, problems}` above the catch-all. A router with no
+  `failed/2` gets no `dispatch_sited/1`, and its callers dispatch and
+  match for themselves.
   """
 
   defmacro __using__(opts) do
@@ -60,6 +82,29 @@ defmodule Oneiroi.Router do
       # replaced stream's process holds, stopped so it reloads.
       @doc false
       def __aggregate__, do: unquote(aggregate)
+
+      @before_compile Oneiroi.Router
+    end
+  end
+
+  @doc false
+  defmacro __before_compile__(env) do
+    if Module.defines?(env.module, {:failed, 2}) do
+      quote do
+        @doc """
+        Dispatches `command` and returns its events, or an error that
+        names its site: the aggregate's refusal as it decided it, or the
+        command bus's own failure as `failed/2` builds it (`Oneiroi.Router`).
+        """
+        @spec dispatch_sited(struct()) :: {:ok, [struct()]} | {:error, struct()}
+        def dispatch_sited(command) do
+          case __MODULE__.dispatch(command) do
+            {:ok, events} -> {:ok, events}
+            {:error, %{__struct__: _, site: _}} = refused -> refused
+            {:error, reason} -> {:error, failed(reason, command)}
+          end
+        end
+      end
     end
   end
 end

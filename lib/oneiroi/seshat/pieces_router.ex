@@ -6,4 +6,14 @@ defmodule Oneiroi.Seshat.PiecesRouter do
     prefix: "pieces-",
     commands: "Oneiroi.Seshat.Commands",
     dispatching: ~w(ReviewPiece DraftPiece)
+
+  alias Oneiroi.Seshat.Error
+
+  # What the command bus answers besides events or a sited refusal,
+  # built once for every caller (`Oneiroi.Router`, "The sited dispatch").
+  defp failed(reason, command),
+    do:
+      Error.caught(:seshat_dispatch_failed, :seshat_pieces_router_dispatch, reason,
+        command: command.__struct__
+      )
 end

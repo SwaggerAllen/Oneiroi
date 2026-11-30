@@ -40,7 +40,7 @@ defmodule Oneiroi.Eunomia.Judgements do
         turn_ref: ctx[:turn_ref]
       }
 
-      with {:ok, _} <- dispatch(command), do: {:ok, number}
+      with {:ok, _} <- Router.dispatch_sited(command), do: {:ok, number}
     end
   end
 
@@ -59,7 +59,7 @@ defmodule Oneiroi.Eunomia.Judgements do
         turn_ref: ctx[:turn_ref]
       }
 
-      with {:ok, _} <- dispatch(command), do: {:ok, number}
+      with {:ok, _} <- Router.dispatch_sited(command), do: {:ok, number}
     end
   end
 
@@ -108,7 +108,7 @@ defmodule Oneiroi.Eunomia.Judgements do
         criteria: Prompt.hash("judge_dispute")
       }
 
-      with {:ok, _} <- dispatch(command),
+      with {:ok, _} <- Router.dispatch_sited(command),
            do: {:ok, %{ref: ref, outcome: outcome, advice: advice, text: text}}
     end
   end
@@ -125,7 +125,7 @@ defmodule Oneiroi.Eunomia.Judgements do
         outcome: outcome
       }
 
-      with {:ok, _} <- dispatch(command), do: :ok
+      with {:ok, _} <- Router.dispatch_sited(command), do: :ok
     end
   end
 
@@ -202,7 +202,7 @@ defmodule Oneiroi.Eunomia.Judgements do
         model: model
       }
 
-      with {:ok, _} <- dispatch(command), do: :ok
+      with {:ok, _} <- Router.dispatch_sited(command), do: :ok
     end
   end
 
@@ -230,7 +230,7 @@ defmodule Oneiroi.Eunomia.Judgements do
         turn_ref: ctx[:turn_ref]
       }
 
-      with {:ok, _} <- dispatch(command), do: {:ok, number}
+      with {:ok, _} <- Router.dispatch_sited(command), do: {:ok, number}
     end
   end
 
@@ -246,7 +246,7 @@ defmodule Oneiroi.Eunomia.Judgements do
         outcome: outcome
       }
 
-      with {:ok, _} <- dispatch(command), do: :ok
+      with {:ok, _} <- Router.dispatch_sited(command), do: :ok
     end
   end
 
@@ -335,7 +335,7 @@ defmodule Oneiroi.Eunomia.Judgements do
       reason: reason_text(failure)
     }
 
-    with {:ok, _} <- dispatch(command), do: {:error, failure}
+    with {:ok, _} <- Router.dispatch_sited(command), do: {:error, failure}
   end
 
   def nights(resident_id), do: Scope.resident(resident_id, fn -> Store.nights() end)
@@ -428,7 +428,7 @@ defmodule Oneiroi.Eunomia.Judgements do
       movements: reading.movements
     }
 
-    case dispatch(command) do
+    case Router.dispatch_sited(command) do
       {:ok, []} -> :already
       {:ok, _} -> :ok
       other -> other
@@ -465,7 +465,9 @@ defmodule Oneiroi.Eunomia.Judgements do
       outcome: found.outcome
     }
 
-    with {:ok, _} <- dispatch(check), {:ok, _} <- dispatch(settle), do: :ok
+    with {:ok, _} <- Router.dispatch_sited(check),
+         {:ok, _} <- Router.dispatch_sited(settle),
+         do: :ok
   end
 
   # The day's bounds as instants, in the resident's zone.
@@ -579,20 +581,4 @@ defmodule Oneiroi.Eunomia.Judgements do
   def reason_text(other), do: other |> Oneiroi.Error.describe() |> class()
 
   defp class(atom), do: atom |> inspect() |> String.trim_leading(":")
-
-  # The aggregate builds its refusals sited; anything else the dispatch
-  # returns started in Commanded and is wrapped here, where it is first
-  # matched.
-  defp dispatch(command) do
-    case Router.dispatch(command) do
-      {:ok, events} ->
-        {:ok, events}
-
-      {:error, %{site: _}} = refused ->
-        refused
-
-      {:error, reason} ->
-        {:error, Error.caught(:eunomia_dispatch_failed, :eunomia_judgement_dispatch, reason)}
-    end
-  end
 end

@@ -6,4 +6,20 @@ defmodule Oneiroi.Kumbukumbu.MemoryRouter do
     commands: "Oneiroi.Kumbukumbu.MemoryCommands",
     dispatching:
       ~w(AddBookmark ExtendBookmark PinBookmark WeighBookmark RecordCitations UnpinBookmark ProposeBookmark DeclineBookmarkProposal ProposeTag ApproveTag RejectTag CreateTag RetireTag ApplyTag RemoveTagging Revise AcceptRevision DeclineRevision SendHouseLetter ReadHouseLetters DeriveLabels ClearUndeclaredDomains RecategorizeDomain ClassifyRecord)
+
+  alias Oneiroi.Kumbukumbu.Error
+
+  # What the command bus answers besides events or a sited refusal,
+  # built once for every caller (`Oneiroi.Router`, "The sited dispatch").
+  defp failed({:refused, problems} = refusal, _command),
+    do:
+      Error.caught(:kumbukumbu_command_refused, :kumbukumbu_memory_router_refused, refusal,
+        problems: problems
+      )
+
+  defp failed(reason, command),
+    do:
+      Error.caught(:kumbukumbu_dispatch_failed, :kumbukumbu_memory_router_dispatch, reason,
+        command: command.__struct__
+      )
 end

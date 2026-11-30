@@ -6,4 +6,14 @@ defmodule Oneiroi.AgathosDaimon.AsksRouter do
     prefix: "asks-",
     commands: "Oneiroi.AgathosDaimon.Commands",
     dispatching: ~w(MakeAsk AnswerAsk)
+
+  alias Oneiroi.AgathosDaimon.Error
+
+  # What the command bus answers besides events or a sited refusal,
+  # built once for every caller (`Oneiroi.Router`, "The sited dispatch").
+  defp failed(reason, command),
+    do:
+      Error.caught(:agathos_daimon_dispatch_failed, :agathos_daimon_asks_router_dispatch, reason,
+        command: command.__struct__
+      )
 end

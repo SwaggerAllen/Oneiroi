@@ -58,7 +58,7 @@ defmodule Oneiroi.Seshat.Books do
          slug = slug_for(resident_id, epub.title),
          units = units(epub.chapters),
          {:ok, _events} <-
-           dispatch(%Commands.ImportBook{
+           Router.dispatch_sited(%Commands.ImportBook{
              actor: actor,
              at: Clock.now(),
              id: resident_id,
@@ -303,7 +303,7 @@ defmodule Oneiroi.Seshat.Books do
   # whose write runs the index.
   defp record(resident_id, book, unit, mode, advance, via, before, actor) do
     with {:ok, _events} <-
-           dispatch(%Commands.ReadBookUnit{
+           Router.dispatch_sited(%Commands.ReadBookUnit{
              actor: actor,
              at: Clock.now(),
              id: resident_id,
@@ -445,17 +445,4 @@ defmodule Oneiroi.Seshat.Books do
 
   defp blank(text),
     do: if(String.trim(to_string(text)) == "", do: nil, else: String.trim(to_string(text)))
-
-  defp dispatch(command) do
-    case Router.dispatch(command) do
-      {:ok, events} ->
-        {:ok, events}
-
-      {:error, %Error{}} = refused ->
-        refused
-
-      {:error, reason} ->
-        {:error, Error.caught(:seshat_dispatch_failed, :seshat_books_dispatch, reason)}
-    end
-  end
 end

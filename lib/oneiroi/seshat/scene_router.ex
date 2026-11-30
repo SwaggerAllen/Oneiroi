@@ -5,4 +5,14 @@ defmodule Oneiroi.Seshat.SceneRouter do
     prefix: "scenes-",
     commands: "Oneiroi.Seshat.SceneCommands",
     dispatching: ~w(WriteScene CorrectScene CorrectSceneSummary CloseScenes)
+
+  alias Oneiroi.Seshat.Error
+
+  # What the command bus answers besides events or a sited refusal,
+  # built once for every caller (`Oneiroi.Router`, "The sited dispatch").
+  defp failed(reason, command),
+    do:
+      Error.caught(:seshat_dispatch_failed, :seshat_scene_router_dispatch, reason,
+        command: command.__struct__
+      )
 end

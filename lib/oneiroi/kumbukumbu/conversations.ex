@@ -109,7 +109,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
       runtime: opts |> Keyword.get(:runtime) |> runtime()
     }
 
-    with {:ok, _} <- dispatch(command), do: {:ok, key}
+    with {:ok, _} <- Router.dispatch_sited(command), do: {:ok, key}
   end
 
   @doc "Whether a resident has a session another runtime opened as `runtime` (sunna#117)."
@@ -216,7 +216,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
     # Only a domain the agreement declares is named (agathos-daimon#57,
     # kumbukumbu#90): none exists without its rule.
     with :ok <- check_domain(resident_id, key, person, domain) do
-      dispatch(%Commands.TagDomain{
+      Router.dispatch_sited(%Commands.TagDomain{
         actor: actor,
         at: Clock.now(),
         id: stream(resident_id, key),
@@ -269,7 +269,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
       turn_ref: turn_ref
     }
 
-    with {:ok, _} <- dispatch(command), do: :ok
+    with {:ok, _} <- Router.dispatch_sited(command), do: :ok
   end
 
   @doc """
@@ -310,7 +310,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
       sealed: Keyword.get(opts, :sealed)
     }
 
-    with {:ok, _events} <- dispatch(command),
+    with {:ok, _events} <- Router.dispatch_sited(command),
          do: Reacts.record_lifted(resident_id, lifted)
   end
 
@@ -330,7 +330,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
         )
     }
 
-    with {:ok, _} <- dispatch(command), do: :ok
+    with {:ok, _} <- Router.dispatch_sited(command), do: :ok
   end
 
   @doc "Records the disclosure judge's verdict on a held-back delivery (kumbukumbu#82): a decision on the turn's stream, never the restricted words."
@@ -349,7 +349,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
         })
       )
 
-    with {:ok, _} <- dispatch(command), do: :ok
+    with {:ok, _} <- Router.dispatch_sited(command), do: :ok
   end
 
   @doc """
@@ -370,7 +370,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
       embedding_model: ranked_with(uses)
     }
 
-    with {:ok, _} <- dispatch(command), do: :ok
+    with {:ok, _} <- Router.dispatch_sited(command), do: :ok
   end
 
   # A recording whose index was ranked carries its seed; it is stamped
@@ -394,7 +394,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
       stale_before: stale_before
     }
 
-    case dispatch(command) do
+    case Router.dispatch_sited(command) do
       {:ok, [_claimed]} -> :claimed
       {:ok, []} -> :duplicate
       other -> other
@@ -417,7 +417,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
       summary: summary
     }
 
-    with {:ok, _} <- dispatch(command), do: :ok
+    with {:ok, _} <- Router.dispatch_sited(command), do: :ok
   end
 
   def fail_capture(resident_id, key, turn_ref, reason, %Actor{} = actor) when is_binary(reason) do
@@ -431,7 +431,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
       reason: reason
     }
 
-    with {:ok, _} <- dispatch(command), do: :ok
+    with {:ok, _} <- Router.dispatch_sited(command), do: :ok
   end
 
   def resolve_failure(resident_id, key, turn_ref, how, note, %Actor{} = actor) do
@@ -446,7 +446,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
       how: how
     }
 
-    with {:ok, _} <- dispatch(command), do: :ok
+    with {:ok, _} <- Router.dispatch_sited(command), do: :ok
   end
 
   def share_session(resident_id, key, note, %Actor{} = actor) do
@@ -459,7 +459,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
       session_key: key
     }
 
-    with {:ok, _} <- dispatch(command), do: :ok
+    with {:ok, _} <- Router.dispatch_sited(command), do: :ok
   end
 
   # ---- reads ----
@@ -872,38 +872,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
       label: label
     }
 
-    with {:ok, _} <- dispatch(command), do: :ok
-  end
-
-  # The aggregate's refusals arrive sited (`Conversation`); what else a
-  # dispatch answers, the actor middleware's refusal or the store's own
-  # failure, is wrapped here, once, where it is first matched.
-  defp dispatch(command) do
-    case Router.dispatch(command) do
-      {:ok, events} ->
-        {:ok, events}
-
-      {:error, %Error{}} = refused ->
-        refused
-
-      {:error, {:refused, problems} = refusal} ->
-        {:error,
-         Error.caught(
-           :kumbukumbu_command_refused,
-           :kumbukumbu_conversations_command_refused,
-           refusal,
-           problems: problems
-         )}
-
-      {:error, reason} ->
-        {:error,
-         Error.caught(
-           :kumbukumbu_dispatch_failed,
-           :kumbukumbu_conversations_dispatch_failed,
-           reason,
-           command: command.__struct__
-         )}
-    end
+    with {:ok, _} <- Router.dispatch_sited(command), do: :ok
   end
 
   defp wire_message(%{role: role, content: content} = m) when is_binary(content) do

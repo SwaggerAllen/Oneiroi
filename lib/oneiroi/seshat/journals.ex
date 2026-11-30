@@ -38,7 +38,7 @@ defmodule Oneiroi.Seshat.Journals do
 
     with :ok <- open_day(resident_id, day, actor),
          {:ok, [event]} <-
-           dispatch(%Commands.AddJournalEntry{
+           Router.dispatch_sited(%Commands.AddJournalEntry{
              actor: actor,
              at: Clock.now(),
              id: resident_id,
@@ -85,7 +85,7 @@ defmodule Oneiroi.Seshat.Journals do
       imported: true
     }
 
-    with {:ok, _} <- dispatch(command), do: :ok
+    with {:ok, _} <- Router.dispatch_sited(command), do: :ok
   end
 
   defp each(items, fun) do
@@ -104,7 +104,7 @@ defmodule Oneiroi.Seshat.Journals do
   @doc "Marks a todo done; renders the day's file."
   def done(resident_id, day, number, %Actor{} = actor) do
     with {:ok, _} <-
-           dispatch(%Commands.MarkTodoDone{
+           Router.dispatch_sited(%Commands.MarkTodoDone{
              actor: actor,
              at: Clock.now(),
              id: resident_id,
@@ -462,21 +462,6 @@ defmodule Oneiroi.Seshat.Journals do
 
       other ->
         other
-    end
-  end
-
-  # The aggregate's refusals are sited already and pass; anything else
-  # (the command middleware, the event store) is wrapped here, once.
-  defp dispatch(command) do
-    case Router.dispatch(command) do
-      {:ok, events} ->
-        {:ok, events}
-
-      {:error, %Error{}} = refused ->
-        refused
-
-      {:error, reason} ->
-        {:error, Error.caught(:seshat_dispatch_failed, :seshat_journals_dispatch_failed, reason)}
     end
   end
 end

@@ -5,4 +5,14 @@ defmodule Oneiroi.Xenia.RoutesRouter do
     prefix: "routes-",
     commands: "Oneiroi.Xenia.Commands",
     dispatching: ~w(DefineRoute AskRoute LandRoute FailRoute)
+
+  alias Oneiroi.Xenia.Error
+
+  # What the command bus answers besides events or a sited refusal,
+  # built once for every caller (`Oneiroi.Router`, "The sited dispatch").
+  defp failed(reason, command),
+    do:
+      Error.caught(:xenia_dispatch_failed, :xenia_routes_router_dispatch, reason,
+        command: command.__struct__
+      )
 end

@@ -10,28 +10,13 @@ defmodule Oneiroi.AgathosDaimon.Router do
 
   alias Oneiroi.AgathosDaimon.Error
 
-  @doc """
-  Dispatches `command` and returns its events, or an error that names
-  its site. The aggregate's refusals arrive sited already, at the clause
-  that decided them (`Oneiroi.AgathosDaimon.Resident`); what is wrapped
-  here is the command bus's own failure (a command the actor middleware
-  refused, a timeout), once, with the command it was carrying, since
-  every caller of this router shares the line.
-  """
-  @spec dispatch_sited(struct()) :: {:ok, [struct()]} | {:error, Error.t()}
-  def dispatch_sited(command) do
-    case __MODULE__.dispatch(command) do
-      {:ok, events} ->
-        {:ok, events}
-
-      {:error, %Error{}} = refused ->
-        refused
-
-      {:error, reason} ->
-        {:error,
-         Error.caught(:agathos_daimon_dispatch_failed, :agathos_daimon_router_dispatch, reason,
-           command: command.__struct__
-         )}
-    end
-  end
+  # The aggregate's refusals arrive sited already, at the clause that
+  # decided them (`Oneiroi.AgathosDaimon.Resident`); what is built here
+  # is the command bus's own failure, once, for every caller
+  # (`Oneiroi.Router`, "The sited dispatch").
+  defp failed(reason, command),
+    do:
+      Error.caught(:agathos_daimon_dispatch_failed, :agathos_daimon_router_dispatch, reason,
+        command: command.__struct__
+      )
 end

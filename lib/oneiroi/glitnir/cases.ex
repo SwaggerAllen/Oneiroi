@@ -25,7 +25,7 @@ defmodule Oneiroi.Glitnir.Cases do
     with {:ok, row} <- resident(resident_id),
          :ok <- party(row, actor),
          {:ok, [event]} <-
-           dispatch(%Commands.FileReport{
+           Router.dispatch_sited(%Commands.FileReport{
              actor: actor,
              at: Clock.now(),
              id: resident_id,
@@ -46,7 +46,7 @@ defmodule Oneiroi.Glitnir.Cases do
     with {:ok, row} <- resident(resident_id),
          :ok <- investigator(actor),
          {:ok, [event]} <-
-           dispatch(%Commands.RecordStep{
+           Router.dispatch_sited(%Commands.RecordStep{
              actor: actor,
              at: Clock.now(),
              note: reason,
@@ -68,7 +68,7 @@ defmodule Oneiroi.Glitnir.Cases do
     with {:ok, row} <- resident(resident_id),
          :ok <- investigator(actor),
          {:ok, events} <-
-           dispatch(%Commands.ResolveReport{
+           Router.dispatch_sited(%Commands.ResolveReport{
              actor: actor,
              at: Clock.now(),
              note: note,
@@ -185,24 +185,5 @@ defmodule Oneiroi.Glitnir.Cases do
       resolution_note: r.resolution_note,
       steps: Enum.map(steps, &%{at: &1.at, reason: &1.reason})
     }
-  end
-
-  # The aggregate's refusals arrive sited at the clause that decided
-  # them (`Oneiroi.Glitnir.Reports`); what is wrapped here is the
-  # command bus's own failure, once, naming the command it was carrying.
-  defp dispatch(command) do
-    case Router.dispatch(command) do
-      {:ok, events} ->
-        {:ok, events}
-
-      {:error, %Error{}} = refused ->
-        refused
-
-      {:error, reason} ->
-        {:error,
-         Error.caught(:glitnir_dispatch_failed, :glitnir_cases_dispatch, reason,
-           command: command.__struct__
-         )}
-    end
   end
 end

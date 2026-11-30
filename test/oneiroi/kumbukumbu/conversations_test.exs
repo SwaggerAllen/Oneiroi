@@ -80,7 +80,7 @@ defmodule Oneiroi.Kumbukumbu.ConversationsTest do
     assert {:error,
             %Kumbukumbu.Error{
               kind: :kumbukumbu_command_refused,
-              site: :kumbukumbu_conversations_command_refused,
+              site: :kumbukumbu_router_refused,
               cause: :refused,
               details: [problems: [:note_required]]
             }} =

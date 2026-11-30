@@ -50,7 +50,7 @@ defmodule Oneiroi.Sunna.Schedules do
       prompt: blank_nil(Keyword.get_lazy(opts, :prompt, fn -> was && was.prompt end))
     }
 
-    with {:ok, _} <- dispatch(command), do: {:ok, key}
+    with {:ok, _} <- Router.dispatch_sited(command), do: {:ok, key}
   end
 
   @doc "A resident's words for a house check-in (sunna#65), or nil."
@@ -93,12 +93,12 @@ defmodule Oneiroi.Sunna.Schedules do
         end)
     }
 
-    with {:ok, _} <- dispatch(command), do: :ok
+    with {:ok, _} <- Router.dispatch_sited(command), do: :ok
   end
 
   def delete_checkin(resident_id, key, %Actor{} = actor) do
     command = %Commands.DeleteCheckin{actor: actor, at: Clock.now(), id: resident_id, key: key}
-    with {:ok, _} <- dispatch(command), do: :ok
+    with {:ok, _} <- Router.dispatch_sited(command), do: :ok
   end
 
   def set_free_time(resident_id, times, %Actor{} = actor) do
@@ -109,7 +109,7 @@ defmodule Oneiroi.Sunna.Schedules do
       times: if(is_binary(times), do: [times], else: times)
     }
 
-    with {:ok, _} <- dispatch(command), do: :ok
+    with {:ok, _} <- Router.dispatch_sited(command), do: :ok
   end
 
   @doc """
@@ -137,7 +137,7 @@ defmodule Oneiroi.Sunna.Schedules do
       time: time
     }
 
-    with {:ok, _} <- dispatch(command), do: :ok
+    with {:ok, _} <- Router.dispatch_sited(command), do: :ok
   end
 
   defp now_hhmm(local), do: local |> DateTime.to_time() |> Time.to_string() |> String.slice(0, 5)
@@ -162,7 +162,7 @@ defmodule Oneiroi.Sunna.Schedules do
   @doc "Records her plan for the next free-time slot (sunna#31)."
   def record_plan(resident_id, text, %Actor{} = actor) do
     command = %Commands.PlanFreeTime{actor: actor, at: Clock.now(), id: resident_id, text: text}
-    with {:ok, _} <- dispatch(command), do: :ok
+    with {:ok, _} <- Router.dispatch_sited(command), do: :ok
   end
 
   @doc "Her latest plan for free time, or nil."
@@ -213,7 +213,7 @@ defmodule Oneiroi.Sunna.Schedules do
         cost_nanos: cost
       }
 
-      with {:ok, _} <- dispatch(command), do: :ok
+      with {:ok, _} <- Router.dispatch_sited(command), do: :ok
     end
   end
 
@@ -227,7 +227,7 @@ defmodule Oneiroi.Sunna.Schedules do
       waking: waking
     }
 
-    with {:ok, _} <- dispatch(command), do: :ok
+    with {:ok, _} <- Router.dispatch_sited(command), do: :ok
   end
 
   @doc "The resident's rounds as they stand: the cadence and window in effect, whether each is her own or the default, how many today, and when the last one started; never their times or what they did."
@@ -256,7 +256,7 @@ defmodule Oneiroi.Sunna.Schedules do
       to: to
     }
 
-    with {:ok, _} <- dispatch(command), do: :ok
+    with {:ok, _} <- Router.dispatch_sited(command), do: :ok
   end
 
   # ---- dates ----
@@ -274,7 +274,7 @@ defmodule Oneiroi.Sunna.Schedules do
         kind: kind
       }
 
-      with {:ok, _} <- dispatch(command), do: {:ok, number}
+      with {:ok, _} <- Router.dispatch_sited(command), do: {:ok, number}
     end
   end
 
@@ -283,7 +283,7 @@ defmodule Oneiroi.Sunna.Schedules do
 
   def remove_date(resident_id, number, %Actor{} = actor) do
     command = %Commands.RemoveDate{actor: actor, at: Clock.now(), id: resident_id, number: number}
-    with {:ok, _} <- dispatch(command), do: :ok
+    with {:ok, _} <- Router.dispatch_sited(command), do: :ok
   end
 
   # ---- the day row ----
@@ -291,7 +291,7 @@ defmodule Oneiroi.Sunna.Schedules do
   @doc "Opens the journal's day row when the journal gets to a day before the schedule does (seshat#21); no event when it is open."
   def open_day(resident_id, day, %Actor{} = actor) do
     command = %Commands.OpenDay{actor: actor, at: Clock.now(), id: resident_id, day: day}
-    with {:ok, _} <- dispatch(command), do: :ok
+    with {:ok, _} <- Router.dispatch_sited(command), do: :ok
   end
 
   # ---- the hour marker (spec §6.7, P20 as amended) ----
@@ -313,7 +313,7 @@ defmodule Oneiroi.Sunna.Schedules do
     else
       command = %Commands.MarkHour{actor: actor, at: Clock.now(), id: resident_id, hour: key}
 
-      case dispatch(command) do
+      case Router.dispatch_sited(command) do
         {:ok, []} -> :already
         {:ok, _} -> :ok
         other -> other
@@ -591,7 +591,7 @@ defmodule Oneiroi.Sunna.Schedules do
       day: day
     }
 
-    case dispatch(command) do
+    case Router.dispatch_sited(command) do
       {:ok, []} ->
         :already
 
@@ -664,7 +664,7 @@ defmodule Oneiroi.Sunna.Schedules do
       day: day
     }
 
-    with {:ok, _} <- dispatch(command), do: :ok
+    with {:ok, _} <- Router.dispatch_sited(command), do: :ok
   end
 
   def defer_wake(resident_id, key, day, until, %Actor{} = actor) do
@@ -677,7 +677,7 @@ defmodule Oneiroi.Sunna.Schedules do
       until: until
     }
 
-    with {:ok, _} <- dispatch(command), do: :ok
+    with {:ok, _} <- Router.dispatch_sited(command), do: :ok
   end
 
   @doc "Runs one free-time slot for the day: a solo session of its own kind, the brain woken on the free-time line; the outcome recorded once. A slot the line cannot pay for meaningfully rests (sunna#34)."
@@ -732,7 +732,7 @@ defmodule Oneiroi.Sunna.Schedules do
       reason: reason
     }
 
-    with {:ok, _} <- dispatch(command), do: :ok
+    with {:ok, _} <- Router.dispatch_sited(command), do: :ok
   end
 
   @doc """
@@ -974,7 +974,7 @@ defmodule Oneiroi.Sunna.Schedules do
       slot: slot
     }
 
-    with {:ok, [_started]} <- dispatch(claim),
+    with {:ok, [_started]} <- Router.dispatch_sited(claim),
          {:ok, row} <- resident(resident_id),
          {:ok, key} <-
            Kumbukumbu.open_session(
@@ -1021,7 +1021,7 @@ defmodule Oneiroi.Sunna.Schedules do
       reason: reason
     }
 
-    with {:ok, _} <- dispatch(command),
+    with {:ok, _} <- Router.dispatch_sited(command),
          do: if(reason, do: result, else: :ok)
   end
 
@@ -1139,7 +1139,7 @@ defmodule Oneiroi.Sunna.Schedules do
       reason: failure && Atom.to_string(failure.kind)
     }
 
-    with {:ok, _} <- dispatch(command), do: if(key, do: :ok, else: {:error, failure})
+    with {:ok, _} <- Router.dispatch_sited(command), do: if(key, do: :ok, else: {:error, failure})
   end
 
   @doc """
@@ -1204,7 +1204,7 @@ defmodule Oneiroi.Sunna.Schedules do
            numbers: Enum.map(owed, & &1.number),
            limit: Config.fetch!(:sunna, :letter_wakes_per_hour)
          },
-         {:ok, [%Events.LettersWoke{numbers: numbers} | _]} <- dispatch(command) do
+         {:ok, [%Events.LettersWoke{numbers: numbers} | _]} <- Router.dispatch_sited(command) do
       woken = Enum.filter(owed, &(&1.number in numbers))
       label = "woken " <> now_hhmm(local)
       resume_free_time(resident_id, local_day(local), label, key, woken, actor)
@@ -1284,12 +1284,12 @@ defmodule Oneiroi.Sunna.Schedules do
   defp letters_woke(resident_id, letters, actor) do
     {conversations, others} = Enum.split_with(letters, &is_binary(&1.from_session))
 
-    case dispatch(letters_command(resident_id, letters, conversations != [], actor)) do
+    case Router.dispatch_sited(letters_command(resident_id, letters, conversations != [], actor)) do
       {:ok, [%Events.LettersWoke{} | _]} = woke ->
         woke
 
       _held when others != [] ->
-        dispatch(letters_command(resident_id, others, false, actor))
+        Router.dispatch_sited(letters_command(resident_id, others, false, actor))
 
       held ->
         held
@@ -1732,20 +1732,4 @@ defmodule Oneiroi.Sunna.Schedules do
   defp quiet_of(_), do: nil
 
   defp fresh_key, do: 6 |> :crypto.strong_rand_bytes() |> Base.url_encode64(padding: false)
-
-  # The aggregate builds its refusals sited; anything else the dispatch
-  # returns (the middleware's refusal, a timeout) started in Commanded and
-  # is wrapped here, where it is first matched.
-  defp dispatch(command) do
-    case Router.dispatch(command) do
-      {:ok, events} ->
-        {:ok, events}
-
-      {:error, %{site: _}} = refused ->
-        refused
-
-      {:error, reason} ->
-        {:error, Error.caught(:sunna_dispatch_failed, :sunna_command_dispatch, reason)}
-    end
-  end
 end

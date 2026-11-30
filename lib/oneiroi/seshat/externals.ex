@@ -126,7 +126,7 @@ defmodule Oneiroi.Seshat.Externals do
   def commission(resident_id, session_key, url, %Actor{} = actor) do
     with {:ok, x} <- locate(url) |> located(),
          {:ok, events} <-
-           dispatch(%Commands.CommissionExternal{
+           Router.dispatch_sited(%Commands.CommissionExternal{
              actor: actor,
              at: Clock.now(),
              id: resident_id,
@@ -144,7 +144,7 @@ defmodule Oneiroi.Seshat.Externals do
   @doc "Asks the reader for a fresh copy of source `number`; `:ok`, or `:waiting` when one is already asked."
   def ask_fetch(resident_id, session_key, number, %Actor{} = actor) do
     with {:ok, events} <-
-           dispatch(%Commands.AskExternalFetch{
+           Router.dispatch_sited(%Commands.AskExternalFetch{
              actor: actor,
              at: Clock.now(),
              id: resident_id,
@@ -181,7 +181,7 @@ defmodule Oneiroi.Seshat.Externals do
              core: true
            ),
          {:ok, _} <-
-           dispatch(%Commands.RecordExternalFetch{
+           Router.dispatch_sited(%Commands.RecordExternalFetch{
              actor: actor,
              at: now,
              id: resident_id,
@@ -244,7 +244,7 @@ defmodule Oneiroi.Seshat.Externals do
     reason = reason |> to_string() |> String.slice(0, 2_000)
 
     with {:ok, events} <-
-           dispatch(%Commands.FailExternalFetch{
+           Router.dispatch_sited(%Commands.FailExternalFetch{
              actor: actor,
              at: Clock.now(),
              id: resident_id,
@@ -348,17 +348,4 @@ defmodule Oneiroi.Seshat.Externals do
     do:
       {:error,
        Error.new(:seshat_no_such_external, :seshat_externals_absent, what: to_string(what))}
-
-  defp dispatch(command) do
-    case Router.dispatch(command) do
-      {:ok, events} ->
-        {:ok, events}
-
-      {:error, %Error{}} = refused ->
-        refused
-
-      {:error, reason} ->
-        {:error, Error.caught(:seshat_dispatch_failed, :seshat_externals_dispatch_failed, reason)}
-    end
-  end
 end

@@ -70,7 +70,7 @@ defmodule Oneiroi.Janus.Rites do
       basis: basis
     }
 
-    with {:ok, events} <- dispatch(command),
+    with {:ok, events} <- Router.dispatch_sited(command),
          %Events.RecommendationDrafted{draft: n} <-
            Enum.find(events, &match?(%Events.RecommendationDrafted{}, &1)) do
       Enum.each(events, &follow(resident_id, &1))
@@ -278,7 +278,7 @@ defmodule Oneiroi.Janus.Rites do
   defp act(resident_id, command) do
     owner(resident_id)
 
-    with {:ok, events} <- dispatch(command) do
+    with {:ok, events} <- Router.dispatch_sited(command) do
       Enum.each(events, &follow(resident_id, &1))
       :ok
     end
@@ -293,7 +293,12 @@ defmodule Oneiroi.Janus.Rites do
   defp follow(id, event), do: Steps.follow(id, event, transport())
 
   defp transport,
-    do: [wake: &step_wake/1, schedule: &schedule/6, act: &act/2, dispatch: &dispatch/1]
+    do: [
+      wake: &step_wake/1,
+      schedule: &schedule/6,
+      act: &act/2,
+      dispatch: &Router.dispatch_sited/1
+    ]
 
   # ---- the fork, discarded (janus#28) ----
 
@@ -685,17 +690,4 @@ defmodule Oneiroi.Janus.Rites do
   end
 
   defp brain, do: Oneiroi.Config.fetch!(:janus, :brain)
-
-  defp dispatch(command) do
-    case Router.dispatch(command) do
-      {:ok, events} ->
-        {:ok, events}
-
-      {:error, %{site: _}} = refused ->
-        refused
-
-      {:error, reason} ->
-        {:error, Error.caught(:janus_dispatch_failed, :janus_rites_dispatch, reason)}
-    end
-  end
 end
