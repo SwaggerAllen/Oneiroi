@@ -1218,6 +1218,16 @@ defmodule Oneiroi.Janus.Framework.AcceptanceTest do
     ctx = screened(ctx, before_screening: pool)
     id = ctx.id
 
+    # A bound judge still reads her housemate's status once screening has
+    # started (her panel state is "judge" from then), dry-run marked.
+    after_start = judge_tool(ctx, "succession_status", %{})
+
+    refute after_start =~ "not on Lily's panel",
+           "judge status: a bound judge read as off the panel"
+
+    assert after_start =~ "[A dry run",
+           "dry-run labeling: a judge's status after screening lacks the banner"
+
     tag_list = tool(ctx.lily, "succession_tag", %{action: "list"})
     [u | _] = Janus.judging(id, ctx.she2).units
 

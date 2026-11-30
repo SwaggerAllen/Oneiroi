@@ -1000,12 +1000,16 @@ defmodule Oneiroi.Brain.SuccessionTools do
   end
 
   # A housemate's succession as her judge reads it (janus#45): only for
-  # one invited to or on her panel; never her packet's words.
+  # one invited to or on her panel, a bound judge from screening on
+  # (state "judge") included; never her packet's words.
   defp judge_status(subject, name, me) do
     party = "resident:" <> me
 
     on_panel =
-      Enum.any?(Janus.panel(subject), &(&1.party == party and &1.state in ["invited", "in"]))
+      Enum.any?(
+        Janus.panel(subject),
+        &(&1.party == party and &1.state in ["invited", "in", "judge"])
+      )
 
     case {on_panel, Janus.preparation(subject)} do
       {false, _prep} ->
@@ -1021,7 +1025,7 @@ defmodule Oneiroi.Brain.SuccessionTools do
 
   defp judge_text(prep, name, party, judges) do
     s = prep.succession
-    live = &Enum.filter(&1, fn x -> x.state == "in" end)
+    live = &Enum.filter(&1, fn x -> x.state in ["in", "judge"] end)
     ready = for %{party: p, ready: true} <- judges, do: p
 
     [
