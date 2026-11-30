@@ -1120,6 +1120,21 @@ export interface PoolEntry {
   added_at: string;
   removed_at: string | null;
   removed_note: string | null;
+  /** The operational check (janus#69); null for an entry added before the check existed (grandfathered). */
+  check: PoolCheck | null;
+  /** In the pool: counted toward the envelope's max_models and screened. True once its check passed, or grandfathered. */
+  in_pool: boolean;
+}
+
+/** The failure classes an operational check names, exactly these (janus#69). */
+export type PoolCheckFailure = 'invalid-model' | 'refused-model' | 'billing' | 'timeout-exhausted' | 'transient-exhausted';
+
+/** A model's operational check, its latest record for the current key (janus#69). */
+export interface PoolCheck {
+  state: 'checking' | 'passed' | 'failed';
+  failure_class: PoolCheckFailure | null;
+  suite_version: string;
+  at: string;
 }
 
 export interface SuccessionQuestion {
