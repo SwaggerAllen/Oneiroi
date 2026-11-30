@@ -29,8 +29,8 @@ defmodule Oneiroi.Janus.Steps.Packet do
       ],
       # Her C0 frozen, screening hers to start (janus#49, #84).
       stage: %{
-        words: fn
-          %{state: "forked"} -> {"frozen", "C0 frozen; screening is hers to start"}
+        key: fn
+          %{state: "forked"} -> "frozen"
           _row -> nil
         end,
         whose_move: &"#{&2.("resident:#{&1.resident_id}")}: screening"

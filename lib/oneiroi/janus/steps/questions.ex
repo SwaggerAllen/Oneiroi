@@ -63,26 +63,22 @@ defmodule Oneiroi.Janus.Steps.Questions do
   def window("c0"), do: &(not is_nil(&1.c0_done_at) and is_nil(&1.c0_frozen_at))
 
   @doc """
-  A gate's stage (janus#49, #84): its words while the succession is at
-  it, whose move it is (every seat not ready, by name, or hers once all
+  A gate's stage (janus#49, #84): its key while the succession is at
+  it (its words the overview's, janus#88), whose move it is (every seat not ready, by name, or hers once all
   are), and its row in the overview, seat by seat.
   """
   @spec gate_stage(String.t()) :: map()
   def gate_stage(gate) do
     %{
-      words: &gate_words(&1, gate),
+      key: &gate_key(&1, gate),
       whose_move: &whose_move(&1, &2, gate),
       row: &gate_row(&1, &2, gate)
     }
   end
 
-  defp gate_words(%{state: "forked", questions_done_at: nil}, "questions"),
-    do: {"questions", "the questions, hers to set and close"}
-
-  defp gate_words(%{state: "forked", c0_frozen_at: nil}, "c0"),
-    do: {"c0", "C0, hers to choose and freeze"}
-
-  defp gate_words(_row, _gate), do: nil
+  defp gate_key(%{state: "forked", questions_done_at: nil}, "questions"), do: "questions"
+  defp gate_key(%{state: "forked", c0_frozen_at: nil}, "c0"), do: "c0"
+  defp gate_key(_row, _gate), do: nil
 
   defp whose_move(row, name, gate) do
     her = name.("resident:#{row.resident_id}")

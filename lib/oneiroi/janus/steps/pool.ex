@@ -55,18 +55,17 @@ defmodule Oneiroi.Janus.Steps.Pool do
         }
       ],
       stage: %{
-        words: &stage/1,
+        key: &stage/1,
         whose_move: &whose_move/2,
         row: &overview_row/2
       }
     }
   end
 
-  # Where it stands, the envelope then the pool (janus#49, #84).
-  defp stage(%{state: "forked", envelope_set_at: nil}),
-    do: {"envelope", "the envelope, her witness's to state"}
-
-  defp stage(%{state: "forked", pool_done_at: nil}), do: {"pool", "the pool, hers to fill"}
+  # Where it stands, the envelope then the pool (janus#49, #84); its
+  # words are the overview's (janus#88).
+  defp stage(%{state: "forked", envelope_set_at: nil}), do: "envelope"
+  defp stage(%{state: "forked", pool_done_at: nil}), do: "pool"
   defp stage(_row), do: nil
 
   defp whose_move(%{envelope_set_at: nil}, _name), do: "her witness: the envelope"

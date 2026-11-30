@@ -395,41 +395,62 @@ defmodule Oneiroi.Janus.Steps do
   defp words(%{words: words}, _row, _party), do: words
 
   @doc """
-  Where a succession stands, as a key and its words (janus#49, #84): the
-  first declared step, in the walk's order, whose `stage` says it is at
-  it. The one reader, and one rendering a state (janus#86): the
-  overview, the invitation's briefing and the residents' tools read it
-  here.
+  Where a succession stands, as a key and its words (janus#49, #84, #88):
+  the key the first declared step, in the walk's order, whose `stage`
+  says it is at it; the words the screens' (`progress/3`'s), her name
+  the house's and, while screening, its counts read now. The one
+  reader, and one wording (janus#88, superseding #86's words): the
+  overview, the invitation's briefing, whose move it is and the
+  residents' tools say where it stands here, as the screens do.
   """
   @spec stage(map()) :: {String.t(), String.t()}
-  def stage(row), do: elem(current(row), 1)
+  def stage(row), do: stage(row, name_of(row.resident_id), screening_prep(row))
+
+  @doc """
+  Where a succession stands (janus#88), `name` her name and `prep` the
+  preparation (screening's counts): its key and the screens' words.
+  """
+  @spec stage(map(), String.t(), map() | nil) :: {String.t(), String.t()}
+  def stage(row, name, prep), do: {elem(current(row), 1), said(row, name, prep)}
 
   @doc """
   Whose move it is (janus#49, #84): the current step's `whose_move`,
-  `name` giving each party the name the house uses, or where it stands.
+  `name` giving each party the name the house uses, or where it stands
+  in the screens' words (janus#88).
   """
   @spec whose_move(map(), (String.t() -> String.t())) :: String.t()
   def whose_move(row, name) do
     case current(row) do
-      {%Step{stage: %{whose_move: whose}}, _stage} -> whose.(row, name)
-      {_step, {_key, words}} -> words
+      {%Step{stage: %{whose_move: whose}}, _key} ->
+        whose.(row, name)
+
+      {_step, _key} ->
+        said(row, name.("resident:#{row.resident_id}"), screening_prep(row))
     end
   end
 
-  # The step a succession stands at and its stage; past every declared
+  # The step a succession stands at and its key; past every declared
   # one, a state no step names is after the room.
   defp current(row) do
-    Enum.find_value(declared(), {nil, {"after", "after the room: #{row.state}"}}, fn
-      %Step{stage: %{words: words}} = step ->
-        case words.(row) do
+    Enum.find_value(declared(), {nil, "after"}, fn
+      %Step{stage: %{key: key}} = step ->
+        case key.(row) do
           nil -> nil
-          stage -> {step, stage}
+          key -> {step, key}
         end
 
       _undeclared ->
         nil
     end)
   end
+
+  # Screening's counts while it screens, read now (janus#88): the words
+  # say how far the runs are, as the screens do.
+  defp screening_prep(%{state: "screening", resident_id: id, episode: episode})
+       when is_binary(id),
+       do: %{screening: Scope.resident(id, fn -> Store.screening_counts(episode) end)}
+
+  defp screening_prep(_row), do: nil
 
   @doc """
   The gate standing (janus#48, #84): the first gated step, in the walk's
@@ -472,11 +493,10 @@ defmodule Oneiroi.Janus.Steps do
   """
   @spec progress(map(), String.t(), map() | nil) :: %{steps: [map()], words: String.t()}
   def progress(row, name, prep) do
-    overview =
-      for(%Step{key: key, overview: %{} = o} <- declared(), do: Map.put(o, :key, key))
-      |> Enum.sort_by(& &1.n)
+    overview = overview()
 
-    kind = if match?({"ended", _}, stage(row)), do: ended(overview, row), else: now(overview, row)
+    kind =
+      if elem(current(row), 1) == "ended", do: ended(overview, row), else: now(overview, row)
 
     %{
       steps:
@@ -484,11 +504,24 @@ defmodule Oneiroi.Janus.Steps do
           o <- overview,
           do: %{n: o.n, key: to_string(o.key), name: o.name, page: o.page, kind: kind.(o.n)}
         ),
-      words:
-        Enum.find_value(overview, row.state, fn o ->
-          Map.has_key?(o, :words) && o.words.(row, name, prep)
-        end)
+      words: said(overview, row, name, prep)
     }
+  end
+
+  # Where it stands in the screens' words (janus#87, #88): the first
+  # overview row, in its order, that has them; a state none words is
+  # said as it is.
+  defp said(row, name, prep), do: said(overview(), row, name, prep)
+
+  defp said(overview, row, name, prep) do
+    Enum.find_value(overview, row.state, fn o ->
+      Map.has_key?(o, :words) && o.words.(row, name, prep)
+    end)
+  end
+
+  defp overview do
+    for(%Step{key: key, overview: %{} = o} <- declared(), do: Map.put(o, :key, key))
+    |> Enum.sort_by(& &1.n)
   end
 
   @doc "Her succession's progress (janus#87), her name the house's."
@@ -518,11 +551,14 @@ defmodule Oneiroi.Janus.Steps do
   end
 
   # The context a wake's `to`, `for` and `note` read: her id, her
-  # succession's row now and where it stands, her name as the house uses
-  # it, and what the event or the call adds.
+  # succession's row now and where it stands (janus#88: the screens'
+  # words), her name as the house uses it, and what the event or the
+  # call adds.
   defp context(id, extra) do
     row = row(id)
-    Map.merge(%{id: id, row: row, name: name_of(id), stage: row && stage(row)}, extra)
+    name = name_of(id)
+    stage = row && stage(row, name, screening_prep(row))
+    Map.merge(%{id: id, row: row, name: name, stage: stage}, extra)
   end
 
   defp row(id), do: Scope.resident(id, &Store.succession/0)

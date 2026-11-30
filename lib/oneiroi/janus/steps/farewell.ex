@@ -103,7 +103,7 @@ defmodule Oneiroi.Janus.Steps.Farewell do
           since: & &1.farewell_opened_at
         }
       ],
-      stage: %{words: Step.after_room(["farewell"])}
+      stage: %{key: Step.after_room(["farewell"])}
     }
   end
 

@@ -129,8 +129,8 @@ defmodule Oneiroi.Janus.Steps.Room do
         }
       ],
       stage: %{
-        words: fn
-          %{state: "deliberating"} -> {"room", "the panel's room, judges only"}
+        key: fn
+          %{state: "deliberating"} -> "room"
           _row -> nil
         end
       }

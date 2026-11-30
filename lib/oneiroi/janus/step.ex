@@ -2,8 +2,8 @@ defmodule Oneiroi.Janus.Step do
   @moduledoc """
   A succession step, declared (janus#75): its window over the succession's
   row, its readiness gate and workspace thread, the wakes it sends, the
-  timers it sets, its bell entries, its stage words and its row in the
-  overview (janus#87). One module a step under `lib/oneiroi/janus/steps/`,
+  timers it sets, its bell entries, its stage key and its row in the
+  overview, whose words say where it stands (janus#87, #88). One module a step under `lib/oneiroi/janus/steps/`,
   each listed in `Oneiroi.Janus.Steps`, whose engine reads the
   declaration; what is not declarative (the encounter's relay, the
   room's round robin, judging's batches, the farewell's cadence) is the
@@ -165,7 +165,7 @@ defmodule Oneiroi.Janus.Step do
           handles: [module()],
           stage:
             %{
-              optional(:words) => (map() -> {String.t(), String.t()} | nil),
+              optional(:key) => (map() -> String.t() | nil),
               optional(:whose_move) => (map(), (String.t() -> String.t()) -> String.t()),
               optional(:row) => (map(), (String.t() -> String.t()) -> map())
             }
@@ -192,20 +192,20 @@ defmodule Oneiroi.Janus.Step do
         }
 
   @doc """
-  A stage after the room (janus#49, #84): `{"after", ...}` while the
+  A stage after the room (janus#49, #84): `"after"` while the
   succession's state is one of `states`, else nil.
   """
-  @spec after_room([String.t()]) :: (map() -> {String.t(), String.t()} | nil)
+  @spec after_room([String.t()]) :: (map() -> String.t() | nil)
   def after_room(states),
-    do: fn row -> if row.state in states, do: {"after", "after the room: #{row.state}"} end
+    do: fn row -> if row.state in states, do: "after" end
 
   @doc """
-  A stage ended (janus#49, #84): `{"ended", ...}` while the succession's
+  A stage ended (janus#49, #84): `"ended"` while the succession's
   state is one of `states`, else nil.
   """
-  @spec ended([String.t()]) :: (map() -> {String.t(), String.t()} | nil)
+  @spec ended([String.t()]) :: (map() -> String.t() | nil)
   def ended(states),
-    do: fn row -> if row.state in states, do: {"ended", "ended (#{row.state})"} end
+    do: fn row -> if row.state in states, do: "ended" end
 
   @doc "The step's declaration."
   @callback step() :: t()

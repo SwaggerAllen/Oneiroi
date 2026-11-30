@@ -690,7 +690,7 @@ defmodule Oneiroi.Janus do
   @spec bell(map(), String.t(), (map(), map() -> term())) :: [term()]
   defexport(bell(row, party, entry), do: Steps.bell(row, party, entry))
 
-  @doc "Where a succession stands, as a key and its words (janus#49, #84): the steps' one reading."
+  @doc "Where a succession stands, as a key and its words (janus#49, #84, #88): the steps' key, the screens' words."
   @spec stage(map()) :: {String.t(), String.t()}
   defexport(stage(row), do: Steps.stage(row))
 

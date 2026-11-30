@@ -47,7 +47,7 @@ defmodule Oneiroi.Janus.Steps.Consent do
           stands: &consenting?/2
         }
       ],
-      stage: %{words: Step.after_room(["consenting"])}
+      stage: %{key: Step.after_room(["consenting"])}
     }
   end
 

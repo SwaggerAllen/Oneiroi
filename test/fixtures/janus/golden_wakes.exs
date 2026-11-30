@@ -55,7 +55,7 @@
     session: nil,
     kind: nil,
     note:
-      {"7e2cf9d4110fcb268ea8273251c68e954c6402cf5d822d4d65070235c5c8deed",
+      {"a384ee9693ff724c816596315ff274f1e5c073f5ea174f91e21d7604ecdd25c7",
        "[dry] Lily has invited you to judge her succession. It is a dry ru"}
   ],
   [

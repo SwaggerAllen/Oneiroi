@@ -21,7 +21,7 @@ defmodule Oneiroi.Janus.Steps.Cutover do
       open?: &(&1.state == "rolling"),
       handles: [Events.FinalConsented, Events.CutoverRetried],
       stage: %{
-        words: fn row ->
+        key: fn row ->
           Step.after_room(["rolling"]).(row) || Step.ended(["rolled_forward", "rehearsed"]).(row)
         end
       }

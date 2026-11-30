@@ -81,7 +81,7 @@ defmodule Oneiroi.Janus.Steps.Deciding do
           words: "She asked"
         }
       ],
-      stage: %{words: Step.after_room(["deciding", "nominated"])}
+      stage: %{key: Step.after_room(["deciding", "nominated"])}
     }
   end
 

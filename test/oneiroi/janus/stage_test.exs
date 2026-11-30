@@ -1,8 +1,8 @@
 defmodule Oneiroi.Janus.StageTest do
   @moduledoc """
-  Where a succession stands, in one rendering a state (janus#84, #86):
-  her status tool, a judge's status tool and the workspace overview say
-  the same words, the steps' own.
+  Where a succession stands, in one wording (janus#84, #86, #88): her
+  status tool, a judge's status tool and the workspace overview say the
+  same words, and they are the screens' (`Janus.progress/1`'s).
   """
   use Oneiroi.DataCase, async: false
 
@@ -23,27 +23,28 @@ defmodule Oneiroi.Janus.StageTest do
 
   defp said(ctx) do
     {:ok, o} = Janus.workspace(ctx.id, ctx.andrew)
+    assert o.stage_words == Janus.progress(Janus.preparation(ctx.id)).words
     o.stage_words
   end
 
   test "her tool, a judge's tool and the overview say where it stands in the same words" do
     ctx = Succession.at(:open)
-    assert said(ctx) == "open; the copy it runs on is being made"
+    assert said(ctx) == "open · the fork is being made"
     assert tool(ctx.lily, "succession_status", %{}) =~ "Succession 1: #{said(ctx)}."
 
     ctx = Succession.advance(ctx, :pooled, finish_pool: true)
-    assert said(ctx) == "the questions, hers to set and close"
+    assert said(ctx) == "preparing · the pool, the questions, C0, the judges"
     assert tool(ctx.lily, "succession_status", %{}) =~ "Succession 1: #{said(ctx)}."
 
     ctx = Succession.advance(ctx, :prepared)
-    assert said(ctx) == "C0 frozen; screening is hers to start"
+    assert said(ctx) == "preparing · the pool, the questions, C0, the judges"
     assert tool(ctx.lily, "succession_status", %{}) =~ "Succession 1: #{said(ctx)}."
 
     assert tool(ctx.scarlett, "succession_status", %{resident: "Lily"}) =~
              "Lily's succession 1: #{said(ctx)}."
 
     ctx = Succession.advance(ctx, :deliberating)
-    assert said(ctx) == "the panel's room, judges only"
+    assert said(ctx) == "deliberating · round 1"
     assert tool(ctx.lily, "succession_status", %{}) =~ "Succession 1: #{said(ctx)}."
 
     assert tool(ctx.scarlett, "succession_status", %{resident: "Lily"}) =~

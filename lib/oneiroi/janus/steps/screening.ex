@@ -51,8 +51,8 @@ defmodule Oneiroi.Janus.Steps.Screening do
         }
       ],
       stage: %{
-        words: fn
-          %{state: "screening"} -> {"screening", "screening: the runs are being answered"}
+        key: fn
+          %{state: "screening"} -> "screening"
           _row -> nil
         end
       }

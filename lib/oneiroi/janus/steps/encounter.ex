@@ -52,7 +52,7 @@ defmodule Oneiroi.Janus.Steps.Encounter do
           note: & &1.note
         }
       ],
-      stage: %{words: Step.after_room(["encounter"])}
+      stage: %{key: Step.after_room(["encounter"])}
     }
   end
 

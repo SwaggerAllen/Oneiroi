@@ -1173,8 +1173,8 @@ defmodule Oneiroi.Brain.SuccessionTools do
   defp by("witness:" <> _), do: "your witness's"
   defp by(_other), do: "the platform's"
 
-  # Where it stands, in the words every screen and the briefing say it
-  # (janus#86).
+  # Where it stands, in the screens' words, as the briefing and the
+  # overview say it (janus#88).
   defp stage(row), do: elem(Janus.stage(row), 1)
 
   defp proposer("resident:" <> _), do: "you"

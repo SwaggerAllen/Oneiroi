@@ -43,20 +43,15 @@ defmodule Oneiroi.Janus.Steps.Proposal do
           since: &(&1.opened_at || &1.proposed_at)
         }
       ],
-      stage: %{words: &stage/1}
+      stage: %{key: &stage/1}
     }
   end
 
-  # Where it stands, proposed or open (janus#49, #84), or ended there.
-  defp stage(%{state: "proposed"}), do: {"proposed", "proposed, waiting on her yes or no"}
-
-  defp stage(%{state: "open", backup_url: nil}),
-    do: {"forking", "open; the copy it runs on waits on the backup repository"}
-
-  defp stage(%{state: "open"}), do: {"forking", "open; the copy it runs on is being made"}
-
-  defp stage(%{state: state}) when state in ["declined", "withdrawn"],
-    do: {"ended", "ended (#{state})"}
+  # Where it stands, proposed or open (janus#49, #84), or ended there;
+  # its words are the overview's (janus#88).
+  defp stage(%{state: "proposed"}), do: "proposed"
+  defp stage(%{state: "open"}), do: "forking"
+  defp stage(%{state: state}) when state in ["declined", "withdrawn"], do: "ended"
 
   defp stage(_row), do: nil
 

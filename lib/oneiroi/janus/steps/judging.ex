@@ -93,12 +93,9 @@ defmodule Oneiroi.Janus.Steps.Judging do
         }
       ],
       stage: %{
-        words: fn
-          %{state: "judging", revealed_at: nil} ->
-            {"judging", "judging, blind: who answered each run is sealed from everyone"}
-
-          _row ->
-            nil
+        key: fn
+          %{state: "judging", revealed_at: nil} -> "judging"
+          _row -> nil
         end
       }
     }

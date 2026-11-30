@@ -35,12 +35,9 @@ defmodule Oneiroi.Janus.Steps.Results do
         }
       ],
       stage: %{
-        words: fn
-          %{state: state} when state in ["judging", "judged"] ->
-            {"revealed", "revealed: who answered is open to the judges; the judgments are not"}
-
-          _row ->
-            nil
+        key: fn
+          %{state: state} when state in ["judging", "judged"] -> "revealed"
+          _row -> nil
         end
       }
     }
