@@ -9,7 +9,7 @@ import { BottomTabs } from '../shell/TabBar';
 import { useSubject } from '../state/resident';
 import { Chip, DryMark, PageNav, Row, Wall } from './common';
 import { Counts } from './Judging';
-import { isHers, isMine, panelRows, pool, quiet, quietWords, when } from './logic';
+import { answersOf, isHers, isMine, panelRows, pool, quiet, quietWords, when } from './logic';
 import * as css from './succession.css';
 import { deliberationTab, successionKey, useGo, useJudging, usePartyName, useRoom } from './hooks';
 
@@ -330,7 +330,8 @@ function Panel({ room }: { room: Room }) {
   const models = [...new Set(room.judgments.map((j) => j.model).filter((m): m is string => !!m))].sort();
   const [model, setModel] = useState('');
   const chosen = model || models[0] || '';
-  const question = new Map((judging.data?.runs ?? []).map((r) => [r.run, `Q${r.question} · ${r.question_text}`]));
+  // Run numbers are the judging's only after the reveal (janus#67).
+  const question = new Map(answersOf(judging.data?.units).flatMap((r) => (r.run === null ? [] : [[r.run, `Q${r.question} · ${r.question_text}`] as const])));
   return (
     <>
       <h1 className={settingsCss.title}>The panel</h1>

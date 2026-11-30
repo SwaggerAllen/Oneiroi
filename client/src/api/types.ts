@@ -1077,7 +1077,8 @@ export interface Succession {
   ended_at: string | null;
   baseline_model: string | null;
   screening_started_at: string | null;
-  framework_version?: string | null;
+  /** The evaluation framework a screening recorded at its start (janus#66); null before. */
+  framework_version: string | null;
   screening_finished_at: string | null;
   runs_answered: number | null;
   runs_failed: number | null;
@@ -1205,26 +1206,35 @@ export interface ModelCounts {
   favorites: number;
 }
 
-export interface JudgingRun {
-  run: number;
-  question: number;
-  question_text: string;
+export interface JudgingAnswer {
+  /** "A", "B", … — this judge's order for this question; never a run number before the reveal. */
+  alias: string;
   content: string | null;
   refusal: boolean | null;
-  failure: string | null;
-  baseline: string | null;
-  /** Null until the reveal: judging is blind. */
+  /** Null until the reveal. After it, the model and the run number. */
   model: string | null;
+  run: number | null;
   judgment: Judgment | null;
+}
+
+/** One question in a judge's share (janus#67): her baseline, then the answers in this judge's order. */
+export interface JudgingUnit {
+  question: number;
+  question_text: string;
+  /** Her model's answer, identified as the baseline; never aliased or shuffled. */
+  baseline: string | null;
+  answers: JudgingAnswer[];
 }
 
 export interface Judging {
   judge: boolean;
   ready_at: string | null;
   revealed: boolean;
-  total: number;
+  /** Units (questions) in this judge's share, and how many they have judged whole. */
+  total_units: number;
+  judged_units: number;
   counts: Record<string, ModelCounts> | null;
-  runs: JudgingRun[];
+  units: JudgingUnit[];
 }
 
 export interface RoomPost {

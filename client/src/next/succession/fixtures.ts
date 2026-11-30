@@ -21,6 +21,7 @@ export const base: Succession = {
   ended_at: null,
   baseline_model: null,
   screening_started_at: null,
+  framework_version: null,
   screening_finished_at: null,
   runs_answered: null,
   runs_failed: null,

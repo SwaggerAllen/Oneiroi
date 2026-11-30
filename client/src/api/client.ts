@@ -1235,11 +1235,13 @@ export const api = {
   panelJoin: (residentId: string) => call<void>('POST', `/v1/residents/${residentId}/succession/panel/join`),
   panelLeave: (residentId: string, note: string) => call<void>('POST', `/v1/residents/${residentId}/succession/panel/leave`, { note }),
   judging: (residentId: string) => call<{ judging: Judging | null }>('GET', `/v1/residents/${residentId}/succession/judging`),
-  judgeRun: (
+  /** Judges one answer, addressed by question and this judge's letter for it (janus#67). */
+  judgeAnswer: (
     residentId: string,
-    run: number,
+    question: number,
+    answer: string,
     j: { category: Category; argument: string; evidence: string; uncertainty: Uncertainty | null; favorite: boolean },
-  ) => call<void>('POST', `/v1/residents/${residentId}/succession/runs/${run}/judgment`, j),
+  ) => call<void>('POST', `/v1/residents/${residentId}/succession/judging/judge`, { question, answer, ...j }),
   resultsReady: (residentId: string) => call<void>('POST', `/v1/residents/${residentId}/succession/results/ready`),
   room: (residentId: string) => call<{ room: Room | null }>('GET', `/v1/residents/${residentId}/succession/room`),
   roomAct: (residentId: string, act: 'say' | 'skip' | 'rest' | 'leave', text: string) =>

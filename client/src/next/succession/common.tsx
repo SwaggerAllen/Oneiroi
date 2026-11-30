@@ -29,6 +29,12 @@ export function DryMark({ s }: { s: Succession | null | undefined }) {
   );
 }
 
+/** The evaluation framework a screening recorded at its start (janus#66); nothing before. */
+export function ProtocolLine({ s }: { s: Succession | null | undefined }) {
+  if (!s?.framework_version) return null;
+  return <p className={css.protocol}>Screening under {s.framework_version}</p>;
+}
+
 /**
  * Back, the overview from any page (the witness, 2026-11-26: keep the
  * process in view) in the middle, and Next to the next step reached
