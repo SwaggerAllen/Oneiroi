@@ -9,6 +9,7 @@ import { BottomTabs } from '../shell/TabBar';
 import { useSubject } from '../state/resident';
 import { Chip, DryMark, PageNav, Row, Wall } from './common';
 import { Counts } from './Judging';
+import { TagNames } from './Tags';
 import { answersOf, isHers, isMine, panelRows, pool, quiet, quietWords, when } from './logic';
 import * as css from './succession.css';
 import { deliberationTab, successionKey, useGo, useJudging, usePartyName, useRoom } from './hooks';
@@ -349,7 +350,13 @@ function Panel({ room }: { room: Room }) {
       {panelRows(room.judgments, chosen).map((row) => (
         <section key={row.run} className={settingsCss.card} aria-label={`Run ${row.run}`}>
           <strong>{question.get(row.run) ?? `Run ${row.run}`}</strong>
-          <span className={settingsCss.meta}>{row.by.map((b) => `${isHers(b.party, id) ? name : who.name(b.party) === 'you' ? 'You' : who.name(b.party)} ${b.text}`).join(' · ')}</span>
+          {row.by.map((b) => (
+            <Row
+              key={b.party}
+              left={<span className={settingsCss.meta}>{`${isHers(b.party, id) ? name : who.name(b.party) === 'you' ? 'You' : who.name(b.party)} ${b.text}`}</span>}
+              right={<TagNames ids={b.tags} tagSet={room.tag_set} />}
+            />
+          ))}
         </section>
       ))}
       <p className={settingsCss.note}>{name}'s judgments are here because she judged; the room is closed to her.</p>

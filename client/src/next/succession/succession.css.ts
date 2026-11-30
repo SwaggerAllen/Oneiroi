@@ -248,3 +248,29 @@ export const baselineWords = style({ margin: 0, fontFamily: font.voice, fontSize
 /** An answer's title row: "Answer A", and after the reveal its model. */
 export const answerTitle = style({ fontSize: 15, fontWeight: 600 });
 export const answerModel = style({ font: `500 13px ${font.mono}`, color: vars.color.witness.text });
+
+// Tags (janus#68): her slugs in mono; a judge's toggle chips, the
+// resident's colour when on; declined and retired greyed.
+export const tagSlug = style({ font: `500 14px ${font.mono}`, color: vars.color.resident.text, overflowWrap: 'anywhere' });
+export const tagId = style({ font: `400 12px ${font.mono}`, color: vars.color.textMuted });
+export const tagGone = style({ opacity: 0.6 });
+export const tagSlugGone = style({ font: `500 14px ${font.mono}`, color: vars.color.textMuted, textDecoration: 'line-through', overflowWrap: 'anywhere' });
+export const tagToggles = style({ display: 'flex', flexWrap: 'wrap', gap: 6 });
+export const tagToggle = style({
+  minHeight: 32,
+  padding: '0 10px',
+  borderRadius: 16,
+  border: `1px solid ${vars.color.borderStrong}`,
+  background: 'none',
+  color: vars.color.textMuted,
+  font: `500 12px ${font.mono}`,
+  cursor: 'pointer',
+  selectors: {
+    '&[aria-pressed="true"]': { background: vars.color.resident.surface, borderColor: vars.color.resident.border, color: vars.color.resident.text },
+    '&:disabled': { cursor: 'default', opacity: 0.6 },
+  },
+});
+export const tagName = style([
+  chipBase,
+  { font: `500 11px ${font.mono}`, color: vars.color.resident.text, background: vars.color.resident.surface, borderColor: vars.color.resident.border },
+]);

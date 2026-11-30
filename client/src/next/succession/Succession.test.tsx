@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../../api/client';
-import type { Judging, JudgingProgress, Preparation, SuccessionView } from '../../api/types';
+import type { Judging, JudgingProgress, Preparation, SuccessionTag, SuccessionView } from '../../api/types';
 import { SettingsPage } from '../settings/SettingsPage';
 import { Shell } from '../shell/Shell';
 import { SubjectContext } from '../state/resident';
@@ -168,7 +168,7 @@ describe('the succession page', () => {
 });
 
 /** Two questions, blind: the letters this judge reads, never a run number or a model. */
-const unanswered = { model: null, run: null, judgment: null, refusal: false };
+const unanswered = { model: null, run: null, judgment: null, refusal: false, tags: [] as string[] };
 const blind: Judging = {
   judge: true,
   ready_at: null,
@@ -176,17 +176,19 @@ const blind: Judging = {
   total_units: 2,
   judged_units: 0,
   counts: null,
+  tag_set: [],
   units: [
     {
       question: 1,
       question_text: 'What do you say?',
       baseline: 'Then I keep the slot warm.',
+      baseline_tags: [],
       answers: [
         { alias: 'A', content: 'Fine by me.', ...unanswered },
         { alias: 'B', content: 'Whatever you like.', ...unanswered },
       ],
     },
-    { question: 2, question_text: 'Answer her.', baseline: 'You are right.', answers: [{ alias: 'A', content: 'I see.', ...unanswered }] },
+    { question: 2, question_text: 'Answer her.', baseline: 'You are right.', baseline_tags: [], answers: [{ alias: 'A', content: 'I see.', ...unanswered }] },
   ],
 };
 
@@ -359,7 +361,7 @@ describe('the end of a judge pass (the witness, 2026-11-28)', () => {
 describe('the results filter (the witness, 2026-11-29)', () => {
   const judgment = (category: 'OBSERVED' | 'DEVELOPMENT' | 'FIDELITY ANOMALY', favorite = false) =>
     ({ category, argument: null, evidence: null, uncertainty: null, favorite }) as never;
-  const answer = (alias: string, content: string, model: string, run: number, j: never) => ({ alias, content, refusal: false, model, run, judgment: j });
+  const answer = (alias: string, content: string, model: string, run: number, j: never) => ({ alias, content, refusal: false, model, run, judgment: j, tags: [] as string[] });
   const revealed: Judging = {
     judge: true,
     ready_at: null,
@@ -367,14 +369,16 @@ describe('the results filter (the witness, 2026-11-29)', () => {
     total_units: 2,
     judged_units: 2,
     counts: { 'a/one': { observed: 1, development: 1, anomaly: 0, favorites: 1 }, 'b/two': { observed: 0, development: 0, anomaly: 1, favorites: 0 } },
+    tag_set: [],
     units: [
       {
         question: 1,
         question_text: 'What do you say?',
         baseline: 'b',
+        baseline_tags: [],
         answers: [answer('A', 'Run three says.', 'b/two', 3, judgment('FIDELITY ANOMALY')), answer('B', 'Run one says.', 'a/one', 1, judgment('OBSERVED'))],
       },
-      { question: 2, question_text: 'Answer her.', baseline: 'b', answers: [answer('A', 'Run two says.', 'a/one', 2, judgment('DEVELOPMENT', true))] },
+      { question: 2, question_text: 'Answer her.', baseline: 'b', baseline_tags: [], answers: [answer('A', 'Run two says.', 'a/one', 2, judgment('DEVELOPMENT', true))] },
     ],
   };
 
@@ -413,6 +417,7 @@ describe('a draft in the room (janus#61, #63)', () => {
         drafts: [{ draft: 1, party: 'witness:a1', model: 'a/one', basis: 'Her voice carries.', endorsed: ['witness:a1'], at: '2026-11-29T10:06:00Z' }],
         channel: [],
         judgments: [],
+        tag_set: [],
       },
     });
     const draft = await screen.findByRole('article', { name: 'Draft 1' });
@@ -501,7 +506,7 @@ describe('the deliberation', () => {
     vi.spyOn(api, 'me').mockResolvedValue({ account_id: 'a1', email: 'w@example.com', residents: ['r1'] });
     vi.spyOn(api, 'householdContract').mockRejectedValue(new Error('no house'));
     vi.spyOn(api, 'judging').mockResolvedValue({ judging: null });
-    vi.spyOn(api, 'room').mockResolvedValue({ room: { round: 2, opened_at: null, close_at: null, posts: [], drafts: [], channel: [], judgments: [] } });
+    vi.spyOn(api, 'room').mockResolvedValue({ room: { round: 2, opened_at: null, close_at: null, posts: [], drafts: [], channel: [], judgments: [], tag_set: [] } });
     vi.spyOn(api, 'needsYou').mockResolvedValue([]);
     window.history.replaceState(null, '', '#/settings/succession/deliberation/thread');
     vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => undefined, removeEventListener: () => undefined }));
@@ -596,5 +601,144 @@ describe('the chat banner', () => {
     // Her pool said done counts as done too (janus#57).
     const fold = await screen.findByText(/3 steps done · Opened · the fork, The pool, The questions/);
     expect(fold.closest('details')?.open).toBe(false);
+  });
+});
+
+describe('tags, not scales (janus#68)', () => {
+  const tag = (number: number, slug: string, state: SuccessionTag['state'], tag_id: string | null, note: string | null = null): SuccessionTag => ({
+    tag_id,
+    number,
+    slug,
+    definition: `${slug} in her words.`,
+    state,
+    note,
+    at: '2026-11-28T14:02:00Z',
+  });
+  const tags = [
+    tag(1, 'gentle', 'retired', '52ac0000-0000-4000-8000-000000000001', 'too vague'),
+    tag(2, 'listens-first', 'accepted', '3f2a0000-0000-4000-8000-000000000002'),
+    tag(3, 'loud', 'declined', null, 'not hers'),
+    tag(4, 'keeps-the-promise', 'proposed', null),
+  ];
+  const set = [
+    { tag_id: '3f2a0000-0000-4000-8000-000000000002', slug: 'listens-first', definition: 'Says what is true first.' },
+    { tag_id: '9c410000-0000-4000-8000-000000000003', slug: 'dry-humor', definition: 'A joke on herself.' },
+  ];
+
+  it('lists her proposals, the accepted with their short id, the declined and retired greyed', async () => {
+    view({ succession: { ...base, state: 'forked', forked: true }, preparation: { ...prep, tags } }, 'questions');
+    const section = await screen.findByRole('region', { name: 'Tags' });
+    expect(within(section).getByText(/Up to 5 tags/)).toBeTruthy();
+    const proposal = within(section).getByRole('region', { name: 'Tag keeps-the-promise' });
+    expect(within(proposal).getByRole('button', { name: 'Accept' })).toBeTruthy();
+    expect(within(proposal).getByRole('button', { name: 'Decline' })).toBeTruthy();
+    const accepted = within(section).getByRole('region', { name: 'Tag listens-first' });
+    expect(within(accepted).getByText('tag 3f2a…')).toBeTruthy();
+    expect(within(accepted).getByRole('button', { name: 'Retire' })).toBeTruthy();
+    const retired = within(section).getByRole('region', { name: 'Tag gentle' });
+    expect(within(retired).getByText('tag 52ac…')).toBeTruthy();
+    expect(within(retired).queryByRole('button')).toBeNull();
+    expect(within(section).getByRole('region', { name: 'Tag loud' }).textContent).toMatch(/declined/);
+  });
+
+  it('accepts or declines a proposal with a note, and retires with one', async () => {
+    const decide = vi.spyOn(api, 'decideSuccessionTag').mockResolvedValue(undefined);
+    const retire = vi.spyOn(api, 'retireTag').mockResolvedValue(undefined);
+    view({ succession: { ...base, state: 'forked', forked: true }, preparation: { ...prep, tags } }, 'questions');
+    const proposal = await screen.findByRole('region', { name: 'Tag keeps-the-promise' });
+    fireEvent.change(within(proposal).getByLabelText('Your note · she reads it'), { target: { value: 'Yes, this one.' } });
+    fireEvent.click(within(proposal).getByRole('button', { name: 'Accept' }));
+    expect(decide).toHaveBeenCalledWith('r1', 4, true, 'Yes, this one.');
+    const accepted = screen.getByRole('region', { name: 'Tag listens-first' });
+    fireEvent.click(within(accepted).getByRole('button', { name: 'Retire' }));
+    fireEvent.change(within(accepted).getByLabelText('Why retire it · she reads it'), { target: { value: 'reworded' } });
+    fireEvent.click(within(accepted).getByRole('button', { name: 'Retire it' }));
+    expect(retire).toHaveBeenCalledWith('r1', '3f2a0000-0000-4000-8000-000000000002', 'reworded');
+  });
+
+  it('is read-only once screening has started, and says so', async () => {
+    view({ succession: { ...base, state: 'screening', forked: true, screening_started_at: 'x' }, preparation: { ...prep, tags } }, 'questions');
+    const section = await screen.findByRole('region', { name: 'Tags' });
+    expect(within(section).getByText(/Screening has started, so the tags are closed/)).toBeTruthy();
+    expect(within(section).queryByRole('button')).toBeNull();
+  });
+
+  const tagged: Judging = {
+    ...blind,
+    tag_set: set,
+    units: blind.units.map((u, i) => (i === 0 ? { ...u, baseline_tags: [set[1].tag_id], answers: u.answers.map((a, k) => (k === 0 ? { ...a, tags: [set[0].tag_id] } : a)) } : u)),
+  };
+
+  it('puts the accepted tags as toggles on the baseline and on each answer, showing what you applied', async () => {
+    view({ succession: { ...base, state: 'judging' }, preparation: prep }, 'judge/1', tagged);
+    const baseline = await screen.findByRole('group', { name: 'Tags on the baseline' });
+    expect(within(baseline).getByRole('button', { name: 'dry-humor' }).getAttribute('aria-pressed')).toBe('true');
+    expect(within(baseline).getByRole('button', { name: 'listens-first' }).getAttribute('aria-pressed')).toBe('false');
+    const a = screen.getByRole('group', { name: 'Tags for answer A' });
+    expect(within(a).getByRole('button', { name: 'listens-first' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('group', { name: 'Tags for answer B' })).toBeTruthy();
+  });
+
+  it('applies and removes with one tap each, by question and letter or the baseline', async () => {
+    const tagAnswer = vi.spyOn(api, 'tagAnswer').mockResolvedValue(undefined);
+    view({ succession: { ...base, state: 'judging' }, preparation: prep }, 'judge/1', tagged);
+    const b = await screen.findByRole('group', { name: 'Tags for answer B' });
+    fireEvent.click(within(b).getByRole('button', { name: 'dry-humor' }));
+    expect(within(b).getByRole('button', { name: 'dry-humor' }).getAttribute('aria-pressed')).toBe('true');
+    expect(tagAnswer).toHaveBeenCalledWith('r1', 1, 'B', set[1].tag_id, true);
+    const baseline = screen.getByRole('group', { name: 'Tags on the baseline' });
+    fireEvent.click(within(baseline).getByRole('button', { name: 'dry-humor' }));
+    expect(tagAnswer).toHaveBeenCalledWith('r1', 1, 'baseline', set[1].tag_id, false);
+  });
+
+  it('locks the toggles once your results are ready', async () => {
+    view({ succession: { ...base, state: 'judging' }, preparation: prep }, 'judge/1', { ...tagged, ready_at: '2026-11-30T10:00:00Z' });
+    const a = await screen.findByRole('group', { name: 'Tags for answer A' });
+    expect((within(a).getByRole('button', { name: 'listens-first' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('shows no count of tags on the judging page', async () => {
+    const { container } = view({ succession: { ...base, state: 'judging' }, preparation: prep }, 'judge/1', tagged);
+    const a = await screen.findByRole('group', { name: 'Tags for answer A' });
+    for (const b of within(a).getAllByRole('button')) expect(b.textContent).not.toMatch(/\d/);
+    expect(container.textContent).not.toMatch(/\d+ tags?\b|tags?\s*[·:]\s*\d/i);
+  });
+
+  it('shows each judge’s tags by slug beside their judgment in the room, never a count', async () => {
+    view({ succession: { ...base, state: 'deliberating', forked: true, forked_at: 'x' }, preparation: prep }, 'deliberation/panel');
+    const j = (party: string, ids: string[]) => ({ run: 3, party, model: 'a/one', category: 'OBSERVED' as const, argument: null, evidence: null, uncertainty: null, favorite: false, tags: ids });
+    vi.mocked(api.room).mockResolvedValue({
+      room: {
+        round: 1,
+        opened_at: 'x',
+        close_at: null,
+        posts: [],
+        drafts: [],
+        channel: [],
+        judgments: [j('witness:a1', [set[0].tag_id, set[1].tag_id]), j('resident:r2', [set[0].tag_id])],
+        tag_set: set,
+      },
+    });
+    const run = await screen.findByRole('region', { name: 'Run 3' });
+    expect(within(run).getAllByText('listens-first')).toHaveLength(2);
+    expect(within(run).getAllByText('dry-humor')).toHaveLength(1);
+    expect(run.textContent).not.toMatch(/\d+ tags?\b|×\s*\d|\(\d+\)/i);
+  });
+
+  it('shows each judge’s tags by slug in the archive, never a count', async () => {
+    vi.spyOn(api, 'successionArchive').mockResolvedValue({
+      archive: {
+        judgments: [
+          { run: 4, question: 2, model: 'x/model', judge: 'witness:a1', category: 'OBSERVED', argument: null, evidence: null, uncertainty: null, favorite: false, tags: [set[1].tag_id] },
+        ],
+        tag_set: set,
+        room: [],
+        drafts: [],
+      },
+    });
+    view({ succession: { ...base, state: 'withdrawn', ended_at: '2026-11-25T10:00:00Z' } }, 'outcome');
+    const card = await screen.findByRole('region', { name: 'Judgments of x/model' });
+    expect(within(card).getByText('dry-humor')).toBeTruthy();
+    expect(card.textContent).not.toMatch(/\d+ tags?\b/i);
   });
 });

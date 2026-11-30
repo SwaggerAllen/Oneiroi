@@ -196,12 +196,12 @@ export const short = (j: { category: Category; favorite: boolean }) =>
   ({ OBSERVED: 'OBS', DEVELOPMENT: 'DEV', 'FIDELITY ANOMALY': 'ANOM' })[j.category] + (j.favorite ? ' ★' : '');
 
 /** The panel's judgments of one model, run by run, each judge's beside the others'. */
-export function panelRows(judgments: RoomJudgment[], model: string): { run: number; by: { party: Party; text: string }[] }[] {
-  const runs = new Map<number, { party: Party; text: string }[]>();
+export function panelRows(judgments: RoomJudgment[], model: string): { run: number; by: { party: Party; text: string; tags: string[] }[] }[] {
+  const runs = new Map<number, { party: Party; text: string; tags: string[] }[]>();
   for (const j of judgments) {
     if (j.model !== model) continue;
     const row = runs.get(j.run) ?? [];
-    row.push({ party: j.party, text: short(j) });
+    row.push({ party: j.party, text: short(j), tags: j.tags ?? [] });
     runs.set(j.run, row);
   }
   return [...runs.entries()].sort((a, b) => a[0] - b[0]).map(([run, by]) => ({ run, by }));
@@ -422,4 +422,18 @@ export function inFilter(run: { judgment: { category: Category; favorite?: boole
   if (filter === 'all') return true;
   if (!run.judgment) return false;
   return filter === 'favorite' ? !!run.judgment.favorite : run.judgment.category === filter;
+}
+
+/** A tag's id, short (janus#68): "tag 3f2a…". */
+export const shortTag = (tagId: string) => `tag ${tagId.slice(0, 4)}…`;
+
+/**
+ * A judge's tags by slug, in the tag set's order (janus#68): never a
+ * count. An id the set does not hold is named by its short id.
+ */
+export function tagSlugs(ids: string[] | undefined, set: { tag_id: string; slug: string }[] | undefined): string[] {
+  const mine = new Set(ids ?? []);
+  const known = (set ?? []).filter((t) => mine.has(t.tag_id));
+  const unknown = [...mine].filter((id) => !known.some((t) => t.tag_id === id));
+  return [...known.map((t) => t.slug), ...unknown.map(shortTag)];
 }
