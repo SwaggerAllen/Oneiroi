@@ -1,0 +1,77 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { cleanup, render, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { api } from '../../api/client';
+import type { QueueCard, QueueOverview, QueueTask } from '../../api/types';
+import { Backlog } from './Backlog';
+
+// The witness, 2026-11-29: "everyone should get their view batched and
+// ordered with the backlog ui" — the backlog narrowed by person, never
+// Your move and later sections of their own.
+
+const task = (number: number, title: string): QueueTask => ({ number, project: 'p', slug: `t${number}`, title, outcome: '', owner: 'resident:l', index_doc: '', template: null, links: [], status: 'open', open_layer: 0, opened_by: '', opened_at: '', completed_at: null, note: null });
+
+const card = (taskN: number, assignee: string, view: string, layer = 0) => ({ act: `${taskN}.${layer + 1}`, task: taskN, layer, name: `Step of ${taskN}`, type: 'draft', assignee, status: 'pending', view, gated: false, artifact: null, destination: null, action: null, optional: false, throwback: null, waits_on: null, blocker: null, reason: null, pin: null, approved_pin: null }) as unknown as QueueCard;
+
+const overview = (me: string): QueueOverview => ({
+  household_id: 'h',
+  me,
+  members: [
+    { assignee: 'witness:a', kind: 'witness', name: 'Andrew' },
+    { assignee: 'resident:l', kind: 'resident', name: 'Lily' },
+  ] as QueueOverview['members'],
+  projects: [],
+  templates: [],
+  starters: [],
+  tasks: [task(1, 'Spec'), task(2, 'Build'), task(3, 'Essay')],
+});
+
+const cards = [card(1, 'witness:a', 'ready'), card(2, 'claude-code:l', 'waiting', 1), card(2, 'witness:a', 'ready'), card(3, 'witness:a', 'ready')];
+
+function show(me: string, whose: string) {
+  vi.spyOn(api, 'queueBacklog').mockResolvedValue({
+    entries: [
+      { kind: 'batch', number: 1, name: 'Evaluation', open: true, top: true, tasks: [1, 2] },
+      { kind: 'task', number: 3, open: false, top: false },
+    ],
+    finished: [],
+  });
+  const names = { 'witness:a': 'Andrew', 'resident:l': 'Lily', [me]: 'you' };
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <Backlog overview={overview(me)} names={names} cards={cards} whose={whose} />
+    </QueryClientProvider>,
+  );
+}
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+describe('the backlog for everyone', () => {
+  it("narrows to a person's tasks, keeps the house's ranks, and says their move or later on each row", async () => {
+    show('witness:a', 'resident:l');
+    const batch = await screen.findByRole('region', { name: 'Batch 1' });
+    expect(within(batch).queryByText('Spec')).toBeNull();
+    expect(within(batch).getByText('Build')).toBeTruthy();
+    expect(within(batch).getByText('1.2')).toBeTruthy();
+    expect(within(batch).getByText("Lily's later")).toBeTruthy();
+    expect(screen.queryByText('Essay')).toBeNull();
+    // Narrowed, it is read: no handles, no menus, no new batch.
+    expect(screen.queryByRole('button', { name: /Drag task/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'New batch' })).toBeNull();
+    expect(screen.getByText(/narrowed to Lily's tasks/)).toBeTruthy();
+  });
+
+  it('shows everything to everyone, with the witness arranging, and your move on your own view', async () => {
+    show('witness:a', 'all');
+    expect(await screen.findByText('Essay')).toBeTruthy();
+    expect(screen.getByText('Spec')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'New batch' })).toBeTruthy();
+    cleanup();
+    show('witness:a', 'witness:a');
+    expect(await screen.findByText('Essay')).toBeTruthy();
+    expect(screen.getAllByText('Your move')).toHaveLength(3);
+  });
+});

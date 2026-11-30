@@ -618,6 +618,13 @@ defmodule Oneiroi.Sunna.QueueTest do
 
     :ok = Queues.detach_document(ctx.h, n, "house/strut:thread/domain-gate", ctx.andrew)
     assert Queues.tasks_for_document(ctx.h, "house/strut:thread/domain-gate") == []
+
+    # A detach of what is not on the task says so and lists what is
+    # (sunna#121), never the general "well formed" rule.
+    assert {:error, %{kind: :sunna_queue_not_attached, details: [named: named]}} =
+             Queues.detach_document(ctx.h, n, "lily:notes/never.md", ctx.andrew)
+
+    assert named == "lily:notes/never.md is not on task ##{n}; its documents are: none"
   end
 
   test "a template written whole is checked: the shape rule and its throwbacks", ctx do
@@ -642,6 +649,69 @@ defmodule Oneiroi.Sunna.QueueTest do
              )
 
     assert [%{name: "t"}] = Queues.templates(ctx.h)
+  end
+
+  # sunna#121 (the witness, 2026-11-29: the house's doc-to-pr held its
+  # implement by Lily herself, so no task could open from it, and the
+  # refusals named the rule, never the step).
+  test "a template is held to who builds, and every refusal names its step", ctx do
+    draft = %{name: "Draft", type: "draft", assignee: ctx.a_lily}
+    build = %{name: "Build it", type: "implement", assignee: ctx.a_lily}
+
+    assert {:error, %{kind: :sunna_queue_builder_required, details: [named: named]}} =
+             Queues.define_template(
+               ctx.h,
+               "b",
+               %{title: "B", layers: [[draft], [build]]},
+               ctx.lily
+             )
+
+    assert named == ~s(step 2.1 "Build it" (implement\) is held by #{ctx.a_lily})
+
+    :ok =
+      Queues.define_template(
+        ctx.h,
+        "b",
+        %{title: "B", layers: [[draft], [%{build | assignee: "claude-code:#{ctx.lily.id}"}]]},
+        ctx.lily
+      )
+
+    # A task's step held against #117 is named, and one from a template
+    # says the template is where it changes.
+    :ok = Queues.open_project(ctx.h, %{slug: "named", name: "Named"}, ctx.lily)
+
+    open = fn slug, layers ->
+      Queues.open_task(
+        ctx.h,
+        %{project: "named", slug: slug, title: "T", outcome: "done", layers: layers},
+        ctx.lily
+      )
+    end
+
+    assert {:error, %{details: [named: named]}} = open.("x", [[draft], [build]])
+    assert named =~ ~s("Build it" (implement\) is held by #{ctx.a_lily})
+    refute named =~ "template"
+
+    # A promote that lacks only its artifact is named for that, never for
+    # the review rule.
+    promote = %{
+      name: "Deliver",
+      type: "promote-to-house",
+      assignee: ctx.a_lily,
+      destination: "house"
+    }
+
+    assert {:error, %{kind: :sunna_queue_artifact_required, details: [named: named]}} =
+             open.("y", [[draft], [promote]])
+
+    assert named =~ ~s("Deliver" (promote-to-house\) names no artifact)
+
+    merge = %{name: "Merge", type: "merge", assignee: ctx.a_andrew, artifact: "github:pr/1"}
+
+    assert {:error, %{kind: :sunna_queue_shape, details: [named: named]}} =
+             open.("z", [[draft], [merge]])
+
+    assert named =~ ~s("Merge" (merge\) has no review of the same artifact)
   end
 
   # sunna#115 (the witness, 2026-11-27: "I can't skip it even after

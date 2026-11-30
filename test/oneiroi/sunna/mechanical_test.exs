@@ -224,8 +224,9 @@ defmodule Oneiroi.Sunna.MechanicalTest do
 
     assert copy =~ "No review needed."
 
-    # A promotion still names what it promotes.
-    assert {:error, %{kind: :sunna_queue_shape}} =
+    # A promotion still names what it promotes, and the refusal says so
+    # (sunna#121).
+    assert {:error, %{kind: :sunna_queue_artifact_required}} =
              Sunna.queue_open_task(
                ctx.h,
                %{

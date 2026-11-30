@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { QueueActivity, QueueCard, QueueDocument } from '../../api/types';
-import { actName, blockedLine, blockerLine, holderChoices, holdersOf, holderWords, outOfRuns, runNowLine, replacedDocument, stepStatus, documentRows, drawLayers, forkNote, fromLine, nameOf, placeOf, pinOf, postKind, rearranged, roleChoices, sentence, since, slugify, taskSummaries, templateProblems, unpinned, withMd } from './queueText';
+import { actName, blockedLine, blockerLine, holderChoices, holdersOf, holderWords, outOfRuns, runNowLine, replacedDocument, stepStatus, documentRows, drawLayers, forkNote, fromLine, nameOf, placeOf, pinOf, postKind, rearranged, roleChoices, sentence, since, slugify, backlogFor, standingOf, templateProblems, unpinned, withMd } from './queueText';
 
 const names = { 'resident:l': 'Lily', 'witness:a': 'Andrew' };
 
@@ -79,6 +79,11 @@ describe('a template checked before it is saved (§6.1)', () => {
   it('names a throwback that is not earlier, and an empty layer', () => {
     expect(templateProblems([[{ ...review, throwback: '2.1' }]])).toContain("1.1's throwback 2.1 is not an earlier activity.");
     expect(templateProblems([[draft], []])).toContain('Layer 2 is empty.');
+    // sunna#121: an implement fixed to a member could never open a task.
+    const build = { ...draft, name: 'Build it', type: 'implement' };
+    expect(templateProblems([[{ ...build, assignee: 'resident:r1' }]])).toContain("1.1 (implement) is held by a member; give it to a resident's Claude Code, or not known yet.");
+    expect(templateProblems([[{ ...build, assignee: 'claude-code:r1' }]])).toEqual([]);
+    expect(templateProblems([[{ ...build, assignee: 'unknown' }]])).toEqual([]);
   });
 
   it('asks every activity for a name (sunna#90)', () => {
@@ -125,23 +130,37 @@ describe('a task drawn (the queue mocks)', () => {
 describe('the task list', () => {
   const task = (number: number, open_layer: number | null) => ({ number, project: 'privacy', slug: 's', title: `T${number}`, outcome: '', owner: 'resident:l', index_doc: '', template: 'doc-to-pr', links: [], status: 'open' as const, open_layer, opened_by: '', opened_at: '', completed_at: null, note: null });
 
-  it('puts a task in Your move when its open layer has a ready activity of yours, with where it stands', () => {
-    const cards = [card({ task: 1, layer: 1, assignee: 'witness:a', view: 'ready' }), card({ task: 1, layer: 0, view: 'done' }), card({ task: 1, layer: 4, view: 'waiting' }), card({ task: 2, layer: 0, assignee: 'resident:l', view: 'active' })];
-    const { mine, others } = taskSummaries([task(1, 1), task(2, 0)], cards, 'witness:a');
-    expect(mine.map((s) => [s.task.number, s.at, s.of, s.now.length])).toEqual([[1, 2, 5, 1]]);
-    expect(others.map((s) => s.task.number)).toEqual([2]);
-  });
-
-  it("shows a member's queue: her move, her Claude Code's, and what she holds later", () => {
+  it("knows a person's place in a task: their move, later, or none; her Claude Code's counts as hers", () => {
     const cards = [
       card({ task: 1, layer: 0, assignee: 'claude-code:l', view: 'ready' }),
       card({ task: 2, layer: 0, assignee: 'witness:a', view: 'ready' }),
       card({ task: 2, layer: 3, assignee: 'resident:l', view: 'waiting' }),
+      card({ task: 3, layer: 0, assignee: 'resident:l', view: 'done' }),
     ];
-    const { mine, later } = taskSummaries([task(1, 0), task(2, 0)], cards, holdersOf('resident:l'));
-    expect(mine.map((s) => s.task.number)).toEqual([1]);
-    expect(later.map((s) => s.task.number)).toEqual([2]);
+    const l = holdersOf('resident:l');
+    expect([1, 2, 3].map((n) => standingOf(task(n, 0), cards, l))).toEqual(['move', 'later', null]);
+    expect(standingOf(task(2, 0), cards, holdersOf('witness:a'))).toBe('move');
     expect(holdersOf('witness:a')).toEqual(['witness:a']);
+  });
+
+  it("filters the backlog to a person and a project, keeping the whole backlog's ranks (the witness, 2026-11-29)", () => {
+    const tasks = new Map([
+      [1, task(1, 0)],
+      [2, { ...task(2, 0), project: 'house' }],
+      [3, task(3, 0)],
+      [4, task(4, 0)],
+    ]);
+    const entries = [
+      { kind: 'batch' as const, number: 1, name: null, open: true, top: true, tasks: [1, 2] },
+      { kind: 'task' as const, number: 3, open: false, top: false },
+      { kind: 'batch' as const, number: 2, name: 'later', open: false, top: false, tasks: [4] },
+    ];
+    const cards = [card({ task: 2, layer: 0, assignee: 'resident:l', view: 'ready' }), card({ task: 4, layer: 1, assignee: 'claude-code:l', view: 'waiting' }), card({ task: 1, layer: 0, assignee: 'witness:a', view: 'ready' })];
+    const ranks = (shown: ReturnType<typeof backlogFor>) => shown.map((s) => [s.rank, s.tasks.map((t) => t.rank)]);
+    expect(ranks(backlogFor(entries, tasks, cards, 'all', ''))).toEqual([['1', ['1.1', '1.2']], ['2', ['2']], ['3', ['3.1']]]);
+    expect(ranks(backlogFor(entries, tasks, cards, 'resident:l', ''))).toEqual([['1', ['1.2']], ['3', ['3.1']]]);
+    expect(ranks(backlogFor(entries, tasks, cards, 'resident:l', 'privacy'))).toEqual([['3', ['3.1']]]);
+    expect(ranks(backlogFor(entries, tasks, cards, 'witness:a', ''))).toEqual([['1', ['1.1']]]);
   });
 
   it("names a blocked task's blocker and its next action by name", () => {

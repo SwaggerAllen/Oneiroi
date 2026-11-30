@@ -94,7 +94,7 @@ defmodule Oneiroi.Brain.QueueTools do
       ),
       tool(
         "queue_task_edit",
-        "Edit an open task's layers (sunna#85): layers is the whole new arrangement, an array of layers, each an array of entries: an existing activity as {\"id\": \"12.3\"} (with any of type, assignee, artifact, destination, action, optional, throwback to change it while it is pending) or a new activity's spec, with its name (the task then runs its own copy of its template). What has started (done, skipped, active, blocked, failed) stays in its layer unchanged; the layers before the open one stay as they are; a pending activity left out is removed. Yours when you own the task; note says why.",
+        "Edit an open task's layers (sunna#85): layers is the whole new arrangement, an array of layers, each an array of entries. Each inner array is ONE layer, and the activities inside one layer run in parallel: four steps that must run in order are four inner arrays, [[a], [b], [c], [d]], never [[a, b, c, d]]. An entry is an existing activity as {\"id\": \"12.3\"} (keep its id, or it is removed and a new activity made in its place) (with any of type, assignee, artifact, destination, action, optional, throwback to change it while it is pending) or a new activity's spec, with its name (the task then runs its own copy of its template). What has started (done, skipped, active, blocked, failed) stays in its layer unchanged; the layers before the open one stay as they are; a pending activity left out is removed. Yours when you own the task; note says why.",
         %{
           task: %{type: "integer"},
           layers: %{type: "array", items: %{type: "array", items: %{type: "object"}}},
@@ -324,7 +324,7 @@ defmodule Oneiroi.Brain.QueueTools do
     with :ok <- checked(h, QueueDocs.of_opening(%{layers: args["layers"]})),
          :ok <-
            Sunna.queue_edit_layers(h, task, args["layers"], to_string(args["note"] || ""), actor) do
-      "Task ##{task}'s layers edited.\n\n" <> page_text(h, task)
+      "Task ##{task}'s layers edited: #{layer_count(args["layers"])}.\n\n" <> page_text(h, task)
     end
   end
 
@@ -338,6 +338,17 @@ defmodule Oneiroi.Brain.QueueTools do
     with :ok <- Sunna.queue_drop(h, integer(args["task"]), to_string(args["note"] || ""), actor),
          do: "Task ##{args["task"]} dropped; what waited on it is released."
   end
+
+  # How many layers the edit gave, said in words (sunna#121): an edit of
+  # one inner array is one layer, however many activities it holds.
+  defp layer_count(layers) when is_list(layers) do
+    case length(layers) do
+      1 -> "1 layer, every activity in it running in parallel"
+      n -> "#{n} layers, each opening when the one before it is done"
+    end
+  end
+
+  defp layer_count(_layers), do: "its layers"
 
   # ---- text ----
 

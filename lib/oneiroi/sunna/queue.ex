@@ -96,16 +96,26 @@ defmodule Oneiroi.Sunna.Queue do
   def execute(%__MODULE__{}, %C.DefineTemplate{} = c) do
     case template_layers(c.layers) do
       {:ok, layers} ->
-        if slug?(c.name) and words?(c.title, 120),
-          do: %E.TemplateDefined{
-            actor: c.actor,
-            at: c.at,
-            id: c.id,
-            name: c.name,
-            title: String.trim(c.title),
-            layers: layers
-          },
-          else: {:error, Error.new(:sunna_queue_invalid, :sunna_queue_template_invalid)}
+        cond do
+          not (slug?(c.name) and words?(c.title, 120)) ->
+            {:error, Error.new(:sunna_queue_invalid, :sunna_queue_template_invalid)}
+
+          # A template is held to who builds as a task is (sunna#121, after
+          # #117): an implement fixed to a member could never open.
+          named = builder_fault(template_holders(layers), c.builders, nil) ->
+            {:error,
+             Error.new(:sunna_queue_builder_required, :sunna_queue_template_builder, named: named)}
+
+          true ->
+            %E.TemplateDefined{
+              actor: c.actor,
+              at: c.at,
+              id: c.id,
+              name: c.name,
+              title: String.trim(c.title),
+              layers: layers
+            }
+        end
 
       :shape ->
         {:error, Error.new(:sunna_queue_shape, :sunna_queue_template_shape)}
@@ -123,9 +133,7 @@ defmodule Oneiroi.Sunna.Queue do
     with :ok <- task_head_ok(s, c),
          {:ok, layers} <- task_layers(n, c.layers),
          :ok <- task_shape_ok(layers, c.start_layer),
-         true <-
-           builders_ok?(List.flatten(layers), c.builders) ||
-             {:error, Error.new(:sunna_queue_builder_required, :sunna_queue_task_builder)} do
+         :ok <- task_builders(List.flatten(layers), c.builders, c.template) do
       %E.TaskOpened{
         actor: c.actor,
         at: c.at,
@@ -150,9 +158,7 @@ defmodule Oneiroi.Sunna.Queue do
          :ok <- may_edit(task, c.actor),
          {:ok, layers, removed} <- edited_layers(s, task, c.layers),
          :ok <- edited_shape_ok(layers),
-         true <-
-           builders_ok?(changed_holders(s, layers), c.builders) ||
-             {:error, Error.new(:sunna_queue_builder_required, :sunna_queue_edit_builder)} do
+         :ok <- edit_builders(changed_holders(s, layers), c.builders) do
       edited = %E.LayersEdited{
         actor: c.actor,
         at: c.at,
@@ -403,7 +409,13 @@ defmodule Oneiroi.Sunna.Queue do
           task: c.task,
           citation: c.citation
         },
-        else: {:error, Error.new(:sunna_queue_invalid, :sunna_queue_detach_absent)}
+        else:
+          {:error,
+           Error.new(:sunna_queue_not_attached, :sunna_queue_detach_absent,
+             named:
+               "#{c.citation} is not on task ##{c.task}; its documents are: " <>
+                 attached_list(task)
+           )}
     end
   end
 
@@ -1023,8 +1035,8 @@ defmodule Oneiroi.Sunna.Queue do
       not start_ok?(start, layers) ->
         {:error, Error.new(:sunna_queue_invalid, :sunna_queue_task_start)}
 
-      shape_bad?(layers) ->
-        {:error, Error.new(:sunna_queue_shape, :sunna_queue_task_shape)}
+      fault = shape_fault(layers) ->
+        task_shape_refusal(fault)
 
       import_gated?(layers, start) ->
         {:error, Error.new(:sunna_queue_import_gated, :sunna_queue_task_import_gated)}
@@ -1037,12 +1049,57 @@ defmodule Oneiroi.Sunna.Queue do
   defp start_ok?(start, layers),
     do: is_integer(start) and start >= 0 and start < length(layers)
 
-  defp shape_bad?(layers) do
+  # The first activity that breaks the shape, named (sunna#121; the
+  # witness, 2026-11-29: a refusal that led with the review rule sent
+  # Lily reordering layers when her promote only lacked its artifact):
+  # nil when the shape holds.
+  defp shape_fault(layers) do
     specs = for layer <- layers, a <- layer, into: %{}, do: {a.id, a}
     ids = Enum.map(layers, fn layer -> Enum.map(layer, & &1.id) end)
+    flat = List.flatten(layers)
 
-    G.shape_errors(ids, specs) != [] or
-      Enum.any?(specs, fn {_id, a} -> a.type in G.artifact_types() and is_nil(a.artifact) end)
+    case Enum.find(flat, &(&1.type in G.artifact_types() and is_nil(&1.artifact))) do
+      %{} = a ->
+        {:artifact, "#{step(a)} names no artifact"}
+
+      nil ->
+        case G.shape_errors(ids, specs) do
+          [id | _] ->
+            {:review,
+             "#{step(specs[id])} has no review of the same artifact, destination and action in the layer directly before it"}
+
+          [] ->
+            nil
+        end
+    end
+  end
+
+  defp task_shape_refusal({:artifact, named}),
+    do:
+      {:error,
+       Error.new(:sunna_queue_artifact_required, :sunna_queue_task_artifact, named: named)}
+
+  defp task_shape_refusal({:review, named}),
+    do: {:error, Error.new(:sunna_queue_shape, :sunna_queue_task_shape, named: named)}
+
+  defp edit_shape_refusal({:artifact, named}),
+    do:
+      {:error,
+       Error.new(:sunna_queue_artifact_required, :sunna_queue_edit_artifact, named: named)}
+
+  defp edit_shape_refusal({:review, named}),
+    do: {:error, Error.new(:sunna_queue_shape, :sunna_queue_edit_shape, named: named)}
+
+  defp attached_list(task) do
+    case Map.keys(Map.get(task, :documents, %{})) do
+      [] -> "none"
+      keys -> Enum.join(Enum.sort(keys), ", ")
+    end
+  end
+
+  defp step(a) do
+    name = get(a, :name)
+    "#{get(a, :id) || "a step"}#{if name, do: " \"#{name}\"", else: ""} (#{get(a, :type)})"
   end
 
   # Scarlett's third guard: an import carries no approvals, so a task
@@ -1057,8 +1114,54 @@ defmodule Oneiroi.Sunna.Queue do
   # (`builders`, the residents with a Claude Code conversation, read by
   # the caller). The deliver step that once stood before it is gone: her
   # handoff is the activity's own first turn.
-  defp builders_ok?(specs, builders),
-    do: Enum.all?(specs, &builder_ok?(get(&1, :type), get(&1, :assignee), builders))
+  # The first step held against #117, named (sunna#121): which step,
+  # who holds it, and, for a task opened from a template, that the
+  # template is where it is changed. Nil when every step is fine.
+  defp builder_fault(specs, builders, template) do
+    case Enum.find(specs, &(not builder_ok?(get(&1, :type), get(&1, :assignee), builders))) do
+      nil ->
+        nil
+
+      bad ->
+        from =
+          if template,
+            do:
+              "; it comes from the template #{template}, so change that step's holder in the template (to a resident's Claude Code, claude-code:<her id>, or unknown) and open again",
+            else: ""
+
+        "#{step(bad)} is held by #{get(bad, :assignee)}#{from}"
+    end
+  end
+
+  defp task_builders(specs, builders, template) do
+    case builder_fault(specs, builders, template) do
+      nil ->
+        :ok
+
+      named ->
+        {:error,
+         Error.new(:sunna_queue_builder_required, :sunna_queue_task_builder, named: named)}
+    end
+  end
+
+  defp edit_builders(specs, builders) do
+    case builder_fault(specs, builders, nil) do
+      nil ->
+        :ok
+
+      named ->
+        {:error,
+         Error.new(:sunna_queue_builder_required, :sunna_queue_edit_builder, named: named)}
+    end
+  end
+
+  # A template's steps as their holders stand: a role is no holder yet
+  # (it resolves when a task opens), so only a fixed assignee is checked.
+  defp template_holders(layers) do
+    for {layer, i} <- Enum.with_index(layers, 1), {t, j} <- Enum.with_index(layer, 1) do
+      t |> Map.put(:id, "step #{i}.#{j}")
+    end
+  end
 
   defp builder_ok?(type, assignee, builders) do
     case claude_code_of(assignee) do
@@ -1629,9 +1732,10 @@ defmodule Oneiroi.Sunna.Queue do
   end
 
   defp edited_shape_ok(layers) do
-    if shape_bad?(layers),
-      do: {:error, Error.new(:sunna_queue_shape, :sunna_queue_edit_shape)},
-      else: :ok
+    case shape_fault(layers) do
+      nil -> :ok
+      fault -> edit_shape_refusal(fault)
+    end
   end
 
   defp owner_or_witness(task, actor) do

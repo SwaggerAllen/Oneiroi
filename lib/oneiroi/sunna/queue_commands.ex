@@ -19,7 +19,9 @@ defmodule Oneiroi.Sunna.QueueCommands do
   # array of activity specs (type, role, artifact slot, destination,
   # action, optional, throwback).
   defmodule DefineTemplate do
-    use Oneiroi.Command, fields: [:id, :name, :title, :layers], bounds: [name: 64, title: 120]
+    use Oneiroi.Command,
+      fields: [:id, :name, :title, :layers, :builders],
+      bounds: [name: 64, title: 120]
   end
 
   # A task opened from layers already resolved (a template's roles made

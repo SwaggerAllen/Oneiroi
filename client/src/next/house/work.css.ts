@@ -284,3 +284,8 @@ export const finishedWhen = style({ flex: 'none', font: `500 12px ${font.mono}`,
 
 // Where a running activity is now (brain#119): the foot of its task's history.
 export const runNow = style({ margin: '8px 0 0', paddingTop: 8, borderTop: `1px solid ${vars.color.border}`, fontSize: 13, lineHeight: 1.45 });
+
+// A person's place in a backlog row (the witness, 2026-11-29): their move, or theirs later.
+const standing = style({ alignSelf: 'flex-start', padding: '2px 8px', borderRadius: 999, font: `500 11px ${font.mono}`, letterSpacing: '0.04em' });
+export const standingMove = style([standing, { background: vars.color.witness.surface, border: `1px solid ${vars.color.witness.border}`, color: vars.color.witness.text }]);
+export const standingLater = style([standing, { border: `1px solid ${vars.color.border}`, color: vars.color.textMuted }]);

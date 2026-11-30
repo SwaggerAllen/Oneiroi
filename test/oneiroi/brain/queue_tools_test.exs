@@ -163,4 +163,74 @@ defmodule Oneiroi.Brain.QueueToolsTest do
 
     refute run("queue_list", %{}, turn) =~ "Waiting on you"
   end
+
+  # sunna#121: the refusal names its step first; an edit says how many
+  # layers it gave.
+  test "a refusal names its step, and an edit counts its layers", ctx do
+    run("queue_project_open", %{slug: "q", name: "Q"}, ctx.turn)
+    me = "resident:#{ctx.lily.id}"
+
+    refused =
+      run(
+        "queue_task_open",
+        %{
+          project: "q",
+          slug: "p",
+          title: "T",
+          outcome: "done",
+          layers: [
+            [%{name: "Draft", type: "draft", assignee: me}],
+            [%{name: "Deliver", type: "promote-to-house", assignee: me, destination: "house"}]
+          ]
+        },
+        ctx.turn
+      )
+
+    assert refused =~
+             ~s(Not done: 1.2 "Deliver" (promote-to-house\) names no artifact. An activity)
+
+    refute refused =~ "Put the review"
+
+    opened =
+      run(
+        "queue_task_open",
+        %{
+          project: "q",
+          slug: "e",
+          title: "T",
+          outcome: "done",
+          layers: [[%{name: "Draft", type: "draft", assignee: me}]]
+        },
+        ctx.turn
+      )
+
+    assert opened =~ "Opened task #"
+    [_, n] = Regex.run(~r/Opened task #(\d+)/, opened)
+
+    flat =
+      run(
+        "queue_task_edit",
+        %{
+          task: String.to_integer(n),
+          note: "two at once",
+          layers: [[%{id: "#{n}.1"}, %{name: "Notes", type: "notes", assignee: me}]]
+        },
+        ctx.turn
+      )
+
+    assert flat =~ "layers edited: 1 layer, every activity in it running in parallel"
+
+    ordered =
+      run(
+        "queue_task_edit",
+        %{
+          task: String.to_integer(n),
+          note: "in order",
+          layers: [[%{id: "#{n}.1"}], [%{id: "#{n}.2"}]]
+        },
+        ctx.turn
+      )
+
+    assert ordered =~ "layers edited: 2 layers, each opening when the one before it is done"
+  end
 end

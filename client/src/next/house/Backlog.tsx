@@ -7,7 +7,7 @@ import * as css from '../settings/settings.css';
 import { useAct } from '../settings/useAct';
 import { HOUSE } from './keys';
 import { dropBefore, flip, moveEntry, moveTask, toArranged, toBatch, type Entries, type Move } from './backlogMoves';
-import { actName, nameOf, type Names } from './queueText';
+import { actName, backlogFor, holdersOf, nameOf, standingOf, type Names, type ShownEntry } from './queueText';
 import * as w from './work.css';
 import { useWorkNav, workPath } from './workRoutes';
 
@@ -22,12 +22,20 @@ const KEY = [...QUEUE, 'backlog'];
  * row's handle (touch too) or from its ⋯ menu, moves a task between
  * batches, opens and closes entries and makes batches; a resident reads
  * it. What finished lists below, newest first.
+ *
+ * It is the queue for everyone (the witness, 2026-11-29: "everyone
+ * should get their view batched and ordered with the backlog ui"):
+ * `whose` narrows it to the tasks a person holds unfinished work in,
+ * each row saying whether it is their move or theirs later, and
+ * `project` to one project; a narrowed view keeps the whole backlog's
+ * ranks and is read-only, the arranging done from everyone's.
  */
-export function Backlog({ overview: q, names, cards }: { overview: QueueOverview; names: Names; cards: QueueCard[] }) {
+export function Backlog({ overview: q, names, cards, whose = 'all', project = '' }: { overview: QueueOverview; names: Names; cards: QueueCard[]; whose?: string; project?: string }) {
   const queries = useQueryClient();
   const backlog = useQuery({ queryKey: KEY, queryFn: api.queueBacklog });
   const [entries, setEntries] = useState<Entries | null>(null);
-  const witness = q.me.startsWith('witness:');
+  const narrowed = whose !== 'all' || project !== '';
+  const witness = q.me.startsWith('witness:') && !narrowed;
   const act = useAct();
 
   useEffect(() => {
@@ -49,15 +57,27 @@ export function Backlog({ overview: q, names, cards }: { overview: QueueOverview
 
   const byNumber = new Map(q.tasks.map((t) => [t.number, t]));
   const batches = entries.filter((e): e is Extract<BacklogEntry, { kind: 'batch' }> => e.kind === 'batch');
+  const shown = backlogFor(entries, byNumber, cards, whose, project);
+  const person = whose === 'all' ? null : whose === q.me ? 'you' : nameOf(names, whose);
+  // What finished, narrowed alike: by project, and to a person's own tasks.
+  const finished = (backlog.data?.finished ?? []).filter((f) => {
+    if (f.kind === 'batch') return !narrowed;
+    const t = byNumber.get(f.number);
+    return (!project || t?.project === project) && (whose === 'all' || holdersOf(whose).includes(t?.owner ?? ''));
+  });
 
   return (
     <div className={css.column}>
-      <p className={css.note}>The house's work in priority order. Lines work only what is open; the top is always open.{witness ? ' Drag a row by its handle, or use its ⋯ menu.' : ''}</p>
+      <p className={css.note}>
+        {narrowed
+          ? `The house's order${person ? `, narrowed to ${person === 'you' ? 'your' : `${person}'s`} tasks` : ''}${project ? ' in one project' : ''}. Ranks are the whole backlog's; it is arranged from Everyone.`
+          : `The house's work in priority order. Lines work only what is open; the top is always open.${witness ? ' Drag a row by its handle, or use its ⋯ menu.' : ''}`}
+      </p>
       {witness && <NewBatch entries={entries} tasks={byNumber} onMade={change} act={act} />}
       <Said said={act.said} />
-      {entries.length === 0 && <p className={css.note}>Nothing is open in the house queue.</p>}
-      <Rows entries={entries} tasks={byNumber} batches={batches} cards={cards} names={names} witness={witness} onChange={change} />
-      <Finished finished={backlog.data?.finished ?? []} tasks={byNumber} />
+      {shown.length === 0 && <p className={css.note}>{person ? `Nothing in the backlog waits on ${person === 'you' ? 'you' : person}.` : 'Nothing is open in the house queue.'}</p>}
+      <Rows entries={entries} shown={shown} tasks={byNumber} batches={batches} cards={cards} names={names} witness={witness} whose={whose} person={person} onChange={change} />
+      <Finished finished={finished} tasks={byNumber} />
     </div>
   );
 }
@@ -74,19 +94,25 @@ const MOVES: [Move, string][] = [
 
 function Rows({
   entries,
+  shown,
   tasks,
   batches,
   cards,
   names,
   witness,
+  whose,
+  person,
   onChange,
 }: {
   entries: Entries;
+  shown: ShownEntry[];
   tasks: Map<number, QueueTask>;
   batches: Batch[];
   cards: QueueCard[];
   names: Names;
   witness: boolean;
+  whose: string;
+  person: string | null;
   onChange: (next: Entries) => void;
 }) {
   const [menu, setMenu] = useState<number | null>(null);
@@ -133,6 +159,9 @@ function Rows({
     const now = cards.filter((c) => c.task === n && t && c.layer === t.open_layer && (c.view === 'ready' || c.view === 'active' || c.view === 'blocked'));
     const step = now[0];
     const status = step ? `${actName(step)} · ${nameOf(names, step.assignee)} · ${step.view}` : 'between steps';
+    // A person's view says where they stand in it.
+    const standing = person ? standingOf(t, cards, holdersOf(whose)) : null;
+    const theirs = person === 'you' ? 'Your' : `${person}'s`;
     return (
       <div key={n} data-task={n} className={`${w.backlogRow} ${drag?.over === n ? w.backlogTarget : ''}`}>
         {handle(n)}
@@ -143,6 +172,7 @@ function Rows({
             #{n} · {t?.project ?? ''}
           </span>
           <span className={css.note}>{status}</span>
+          {standing && <span className={standing === 'move' ? w.standingMove : w.standingLater}>{standing === 'move' ? `${theirs} move` : `${theirs} later`}</span>}
           {menu === n && witness && <Menu n={n} entries={entries} batches={batches} inBatch={loose === null} onChange={onChange} />}
         </div>
         <div className={css.column} style={{ alignItems: 'flex-end', gap: 6 }}>
@@ -159,8 +189,7 @@ function Rows({
 
   return (
     <div ref={root} className={css.column} style={{ gap: 12 }}>
-      {entries.map((e, i) => {
-        const rank = String(i + 1);
+      {shown.map(({ entry: e, i, rank, tasks: rows }) => {
         const closed = !(e.open || e.top);
         if (e.kind === 'task') {
           return (
@@ -187,7 +216,7 @@ function Rows({
                 ))}
               </div>
             )}
-            {e.tasks.map((n, j) => row(n, `${rank}.${j + 1}`, null))}
+            {rows.map((t) => row(t.n, t.rank, null))}
           </section>
         );
       })}
