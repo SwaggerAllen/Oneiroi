@@ -339,11 +339,8 @@ defmodule Oneiroi.AgathosDaimon.Events do
     # never words; nil on a version 1 letter, read as unclassified.
     use Oneiroi.Event,
       version: 2,
-      fields: [:id, :number, :text, :model, :session_key, :turn_ref, :labels]
-  end
-
-  defimpl Commanded.Event.Upcaster, for: SelfLetterWritten do
-    def upcast(event, _metadata), do: event
+      fields: [:id, :number, :text, :model, :session_key, :turn_ref, :labels],
+      added: [:session_key, :turn_ref, :labels]
   end
 
   defmodule StateLineSet do

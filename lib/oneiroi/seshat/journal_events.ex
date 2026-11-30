@@ -31,11 +31,8 @@ defmodule Oneiroi.Seshat.Events.JournalEntryAdded do
       :session_key,
       :turn_ref,
       :labels
-    ]
-end
-
-defimpl Commanded.Event.Upcaster, for: Oneiroi.Seshat.Events.JournalEntryAdded do
-  def upcast(event, _metadata), do: event
+    ],
+    added: [:register, :summary, :session_key, :turn_ref, :labels]
 end
 
 defmodule Oneiroi.Seshat.Events.JournalTodoDone do

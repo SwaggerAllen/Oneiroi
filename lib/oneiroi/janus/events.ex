@@ -87,11 +87,8 @@ defmodule Oneiroi.Janus.Events do
     use Oneiroi.Event,
       version: 2,
       fields: [:id, :episode, :input_nanos, :output_nanos, :max_models],
-      export: false
-  end
-
-  defimpl Commanded.Event.Upcaster, for: EnvelopeSet do
-    def upcast(event, _metadata), do: event
+      export: false,
+      added: [:max_models]
   end
 
   defmodule PoolModelAdded do

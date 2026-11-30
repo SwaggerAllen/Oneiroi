@@ -188,7 +188,10 @@ the sixteen systems of spec §6.
   rebuild-from-repo is.
 - **Event shapes are immutable contracts.** Any change, additive included,
   is a new version with a pure upcaster applied on read; the log is never
-  rewritten. `events/0` registers versions, read off the modules under
+  rewritten. A version that only adds fields, an older line reading them
+  as nil, names them in `use Oneiroi.Event, added: [...]`, which
+  generates the identity upcaster; an upcast that fills a value is
+  written by hand. `events/0` registers versions, read off the modules under
   the system's `Events` namespace (`use Oneiroi.System` derives it, so
   an event is declared once, in its own module, and its Boundary export
   is the namespace's), and the replay suite keeps

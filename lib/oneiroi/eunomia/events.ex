@@ -35,11 +35,8 @@ defmodule Oneiroi.Eunomia.Events do
     use Oneiroi.Event,
       version: 2,
       fields: [:id, :run_ref, :models, :tests, :behaviours, :commitments],
-      export: false
-  end
-
-  defimpl Commanded.Event.Upcaster, for: RunStarted do
-    def upcast(event, _metadata), do: event
+      export: false,
+      added: [:commitments]
   end
 
   defmodule AnswerRecorded do

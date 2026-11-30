@@ -25,11 +25,7 @@ defmodule Oneiroi.Gaia.Events do
   # Version 2 adds `scope` (gaia#40): nil, the account's whole reach, as
   # every version 1 token was; or "ops", the operator's reads alone.
   defmodule TokenIssued do
-    use Oneiroi.Event, version: 2, fields: [:id, :token_hash, :label, :scope]
-  end
-
-  defimpl Commanded.Event.Upcaster, for: TokenIssued do
-    def upcast(event, _metadata), do: event
+    use Oneiroi.Event, version: 2, fields: [:id, :token_hash, :label, :scope], added: [:scope]
   end
 
   defmodule TokenRevoked do
@@ -145,19 +141,17 @@ defmodule Oneiroi.Gaia.Events do
   # version in force when the member joined, which joining signs; nil on
   # a version 1 membership and wherever no contract had been proposed.
   defmodule HouseholdWitnessJoined do
-    use Oneiroi.Event, version: 2, fields: [:id, :account_id, :signed_version]
-  end
-
-  defimpl Commanded.Event.Upcaster, for: HouseholdWitnessJoined do
-    def upcast(event, _metadata), do: event
+    use Oneiroi.Event,
+      version: 2,
+      fields: [:id, :account_id, :signed_version],
+      added: [:signed_version]
   end
 
   defmodule HouseholdResidentJoined do
-    use Oneiroi.Event, version: 2, fields: [:id, :resident_id, :signed_version]
-  end
-
-  defimpl Commanded.Event.Upcaster, for: HouseholdResidentJoined do
-    def upcast(event, _metadata), do: event
+    use Oneiroi.Event,
+      version: 2,
+      fields: [:id, :resident_id, :signed_version],
+      added: [:signed_version]
   end
 
   defmodule HouseholdResidentLeft do
@@ -186,11 +180,8 @@ defmodule Oneiroi.Gaia.Events do
     use Oneiroi.Event,
       version: 2,
       fields: [:id, :version, :prose, :rules, :settings],
-      decision: true
-  end
-
-  defimpl Commanded.Event.Upcaster, for: Oneiroi.Gaia.Events.HouseholdContractProposed do
-    def upcast(event, _metadata), do: event
+      decision: true,
+      added: [:rules, :settings]
   end
 
   # A member's signature of the version in force, for a member who joined

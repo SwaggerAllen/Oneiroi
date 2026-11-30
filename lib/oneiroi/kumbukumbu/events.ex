@@ -129,11 +129,8 @@ defmodule Oneiroi.Kumbukumbu.Events do
     # event, which predates the ranking.
     use Oneiroi.Event,
       version: 2,
-      fields: [:id, :resident_id, :session_key, :turn_ref, :ref, :uses, :embedding_model]
-  end
-
-  defimpl Commanded.Event.Upcaster, for: RetrievalRecorded do
-    def upcast(event, _metadata), do: event
+      fields: [:id, :resident_id, :session_key, :turn_ref, :ref, :uses, :embedding_model],
+      added: [:embedding_model]
   end
 
   defmodule Compacted do

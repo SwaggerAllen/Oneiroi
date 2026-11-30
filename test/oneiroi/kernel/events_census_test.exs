@@ -12,6 +12,7 @@ defmodule Oneiroi.EventsCensusTest do
   """
   use ExUnit.Case, async: true
 
+  alias Commanded.Event.Upcaster
   alias Oneiroi.Event.Codec
 
   @systems Application.compile_env!(:oneiroi, :components)
@@ -39,6 +40,28 @@ defmodule Oneiroi.EventsCensusTest do
       assert [_one] = Map.get(by_module, module, []),
              "#{inspect(module)} is an event declared by #{inspect(Map.get(by_module, module, []))}: " <>
                "an event lives under its system's Events namespace, which is what declares it"
+    end
+  end
+
+  test "an event naming added: fields reads an older line as it decodes, through its own upcaster" do
+    added =
+      for system <- @systems,
+          Code.ensure_loaded?(system),
+          function_exported?(system, :events, 0),
+          {module, _version} <- system.events(),
+          module.__added__() != [],
+          do: module
+
+    assert added != []
+
+    for module <- added do
+      older = struct(module, actor: nil, at: nil)
+
+      assert Upcaster.impl_for(older) != Upcaster.Any,
+             "#{inspect(module)} names added: fields and has no upcaster"
+
+      assert Upcaster.upcast(older, %{}) == older
+      assert Enum.all?(module.__added__(), &Map.has_key?(older, &1))
     end
   end
 

@@ -21,6 +21,12 @@ defmodule Oneiroi.Event do
   next run, and exporting it meant every nightly backup changed the
   export it had just made, so an unchanged resident never converged on
   a commit-free night.
+  `added:` names the fields a later version added and nothing else
+  changed: an older event decodes with them `nil`, the struct's default,
+  and that is the upcast, so the option generates the identity
+  `Commanded.Event.Upcaster` (and `__added__/0`) in place of a hand-written
+  one. It needs a version past 1 and fields the event has; an upcast
+  that fills a value is written by hand, as before.
   `instants:` names fields besides `at` that hold a `DateTime`, so the
   decoder restores them from the log's ISO-8601 strings; an instant field
   left off the list comes back as a string and fails the projection's
@@ -53,7 +59,34 @@ defmodule Oneiroi.Event do
     redact = Keyword.get(opts, :redact, [])
     instants = [:at | Keyword.get(opts, :instants, [])]
     export? = Keyword.get(opts, :export, true)
+    added = Keyword.get(opts, :added, [])
     extra = if decision?, do: [:note], else: []
+
+    case {added, version, added -- fields} do
+      {[], _version, _unknown} ->
+        :ok
+
+      {_added, 1, _unknown} ->
+        raise ArgumentError, "added: names fields a later version added; version 1 has none"
+
+      {_added, _version, []} ->
+        :ok
+
+      {_added, _version, unknown} ->
+        raise ArgumentError, "added: #{inspect(unknown)} not among the event's fields"
+    end
+
+    # A version that only added fields reads an older event as it decodes,
+    # the new fields nil: the identity upcaster, generated rather than
+    # written out beside every such event.
+    upcaster =
+      if added != [] do
+        quote do
+          defimpl Commanded.Event.Upcaster do
+            def upcast(event, _metadata), do: event
+          end
+        end
+      end
 
     quote do
       @derive Jason.Encoder
@@ -71,6 +104,11 @@ defmodule Oneiroi.Event do
 
       @doc "The fields holding an instant, restored from the log as `DateTime`."
       def __instants__, do: unquote(instants)
+
+      @doc "The fields a later version added, which an older event reads as nil."
+      def __added__, do: unquote(added)
+
+      unquote(upcaster)
 
       @doc "Whether this event carries a note the resident reads first."
       def __decision__?, do: unquote(decision?)
