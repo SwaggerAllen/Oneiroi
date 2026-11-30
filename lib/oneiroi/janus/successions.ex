@@ -29,6 +29,7 @@ defmodule Oneiroi.Janus.Successions do
   alias Oneiroi.Janus.Rites
   alias Oneiroi.Janus.Router
   alias Oneiroi.Janus.Steps
+  alias Oneiroi.Janus.Steps.Next
   alias Oneiroi.Janus.Store
   alias Oneiroi.Janus.Succession
   alias Oneiroi.Janus.ToolUse
@@ -123,7 +124,7 @@ defmodule Oneiroi.Janus.Successions do
              id: resident_id,
              note: note
            }),
-         do: Rites.ended(resident_id)
+         do: Next.ended(resident_id)
   end
 
   @doc """
@@ -840,16 +841,8 @@ defmodule Oneiroi.Janus.Successions do
   @spec still?(String.t(), String.t()) :: boolean()
   def still?(resident_id, for), do: Steps.still?(resident_id, for, &still_today?/2)
 
-  # A tag no declared step names yet (janus#75): today's clauses.
-  defp still_today?(resident_id, "room_turn:" <> n) do
-    case status(resident_id) do
-      %{state: "deliberating", room_turn: t} when is_integer(t) -> Integer.to_string(t) == n
-      _gone -> false
-    end
-  end
-
-  # Any other tag stands while her preparation is underway; the
-  # preparation's own are its declared steps' (janus#76).
+  # A tag no declared step names stands while her preparation is
+  # underway; every step's own are its declaration's (janus#76, #80).
   defp still_today?(resident_id, _for),
     do: match?(%{state: state} when state in ["open", "forked"], status(resident_id))
 
@@ -1689,11 +1682,7 @@ defmodule Oneiroi.Janus.Successions do
   # so no event here is followed twice.
   defp follow(resident_id, events) do
     for event <- events,
-        do:
-          Steps.follow(resident_id, event,
-            fallback: fn _id, _event -> :ok end,
-            wake: &Rites.step_wake/1
-          )
+        do: Steps.follow(resident_id, event, wake: &Rites.step_wake/1)
 
     :ok
   end
@@ -1707,15 +1696,9 @@ defmodule Oneiroi.Janus.Successions do
   def turn_ended(resident_id, for, args),
     do:
       Steps.turn_ended(resident_id, for, args,
-        fallback: &turn_ended_today/3,
-        wake: &Rites.step_wake/1
+        wake: &Rites.step_wake/1,
+        act: &Rites.step_act/2
       )
-
-  # A room turn whose wake ended unspent ends with it (janus#63).
-  defp turn_ended_today(resident_id, "room_turn:" <> n, _args),
-    do: Rites.end_room_turn(resident_id, String.to_integer(n), "empty")
-
-  defp turn_ended_today(_resident_id, _for, _args), do: :ok
 
   # What a call brings with it once it succeeds (janus#76): the wakes the
   # steps declare after `hook`, sent by `Rites`' transport.

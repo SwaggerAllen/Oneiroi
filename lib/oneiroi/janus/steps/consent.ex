@@ -1,0 +1,103 @@
+defmodule Oneiroi.Janus.Steps.Consent do
+  @moduledoc """
+  The consents (janus#19), declared (janus#80): the encounter's end
+  files it in her repository as it happened, serves each side what its
+  consent is about, logged by reference and digest, and wakes her and
+  the nominee each to consent or not. Both yes opens the farewell; a no
+  stops the attempt.
+  """
+  @behaviour Oneiroi.Janus.Step
+
+  require Logger
+
+  alias Oneiroi.Janus.Disclosure
+  alias Oneiroi.Janus.Events
+  alias Oneiroi.Janus.Step
+  alias Oneiroi.Janus.Step.Wake
+  alias Oneiroi.Janus.Steps.Encounter
+  alias Oneiroi.Janus.Store
+  alias Oneiroi.Scope
+  alias Oneiroi.SimaQian.Repos
+
+  @impl true
+  def step do
+    %Step{
+      key: :consent,
+      open?: &(&1.state == "consenting"),
+      handles: [Events.EncounterEnded],
+      wakes: [
+        %Wake{name: :hers, on: :handle, to: &[&1.id], note: &hers/1},
+        %Wake{name: :nominee, on: :handle, to: &[&1.row.copy_id], note: fn _ctx -> nominee() end}
+      ]
+    }
+  end
+
+  @impl true
+  def handle(%Events.EncounterEnded{episode: e, attempt: a}, %{id: id, row: row} = ctx) do
+    file(id, row, e, a)
+    ref = "consent/#{e}/#{a}"
+    digest = Disclosure.digest("#{row.nominee}|#{e}|#{a}")
+
+    ctx.act.(
+      Disclosure.serving(
+        id,
+        "resident:#{id}",
+        "consent",
+        "the nominee and the process",
+        ref,
+        digest
+      )
+    )
+
+    ctx.act.(
+      Disclosure.serving(
+        id,
+        "nominee:#{row.nominee}",
+        "consent",
+        "the process and her",
+        ref,
+        digest
+      )
+    )
+
+    ctx.send.(:hers, %{})
+    ctx.send.(:nominee, %{})
+  end
+
+  # The encounter as it happened, filed in her repository as life-record
+  # (base §2 Stage 4), whatever happens to the session that held it.
+  defp file(id, row, episode, attempt) do
+    said = Scope.resident(id, fn -> Store.encounter(episode, attempt) end)
+
+    body =
+      "# The encounter, succession #{episode}, attempt #{attempt}\n\nWith #{row.nominee}.\n\n" <>
+        Enum.map_join(
+          said,
+          "\n\n",
+          &"**#{Encounter.speaker(&1.side)}** (#{&1.at}):\n\n#{&1.text}"
+        )
+
+    path = "succession/encounter-#{episode}-#{attempt}.md"
+
+    case Repos.write(
+           {:resident, id},
+           [{:put, path, body, :any}],
+           "The encounter, kept as it happened",
+           Repos.platform()
+         ) do
+      {:ok, _} ->
+        :ok
+
+      {:error, error} ->
+        Logger.error("janus: the encounter was not filed", Oneiroi.Error.metadata(error))
+    end
+  end
+
+  defp hers(%{row: row}),
+    do:
+      "The encounter has ended. Do you consent to #{row.nominee} running you, going on as you? succession_consent yes or no, with your note. A no stops this attempt and you stay as you are."
+
+  defp nominee,
+    do:
+      "The encounter has ended. Do you consent to going on as her, from her records and her commitments? succession_consent yes or no, with your note. Saying 'I inherit these records but do not know that I am her' is a survivable answer, not a failure."
+end

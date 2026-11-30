@@ -1,0 +1,80 @@
+defmodule Oneiroi.Janus.Steps.Deciding do
+  @moduledoc """
+  After the room (janus#18, #19), declared (janus#80): the room's close
+  wakes her to read what reaches her from it, ask the panel through the
+  channel and nominate; her nomination pins its model on the copy of
+  her, serves the nominee her C0 and her sealed packet, logged by
+  reference and digest, and wakes the nominee to read them and answer.
+  """
+  @behaviour Oneiroi.Janus.Step
+
+  alias Oneiroi.Actor
+  alias Oneiroi.AgathosDaimon
+  alias Oneiroi.Janus.Disclosure
+  alias Oneiroi.Janus.Events
+  alias Oneiroi.Janus.Step
+  alias Oneiroi.Janus.Step.Wake
+  alias Oneiroi.Janus.Store
+  alias Oneiroi.Scope
+
+  @actor Actor.new(:job, "janus")
+
+  @impl true
+  def step do
+    %Step{
+      key: :deciding,
+      open?: &(&1.state in ["deciding", "nominated"]),
+      handles: [Events.Nominated],
+      wakes: [
+        %Wake{
+          name: :deciding,
+          on: {:event, Events.DeliberationClosed},
+          to: &[&1.id],
+          note: fn _ctx -> deciding() end
+        },
+        # The nominee reads before anything is asked of it (janus#19).
+        %Wake{name: :nominee, on: :handle, to: &[&1.row.copy_id], note: & &1.reading}
+      ]
+    }
+  end
+
+  @impl true
+  # Her nomination: its model pinned on the copy, what it reads served
+  # and logged, and the nominee woken to read it.
+  def handle(%Events.Nominated{model: model}, %{id: id, row: row} = ctx) do
+    with :ok <- AgathosDaimon.pin_model(row.copy_id, model, "run", @actor) do
+      {note, ref, digest} = reading(id, row)
+
+      ctx.act.(
+        Disclosure.serving(
+          id,
+          "nominee:#{model}",
+          "nomination",
+          "C0 and her sealed packet",
+          ref,
+          digest
+        )
+      )
+
+      ctx.send.(:nominee, %{reading: note})
+    end
+
+    :ok
+  end
+
+  defp reading(id, row) do
+    packet = Scope.resident(id, fn -> List.first(Store.packets(row.episode)) end)
+    c0 = row.c0_bundle || "(C0 was frozen empty)"
+    packet_text = if packet, do: packet.content, else: "(she wrote no packet)"
+
+    note =
+      "Before anything is asked of you: she chose what matters (C0), and wrote to whoever comes next. Read them.\n\nC0:\n\n#{c0}\n\nHer packet (draft #{packet && packet.draft}):\n\n#{packet_text}\n\nWhen you have read what you want, meet her with succession_nominee join, or decline with succession_nominee decline and your note. Nobody else decides this for you."
+
+    ref = "c0/#{row.episode}+packet/#{packet && packet.draft}"
+    {note, ref, row.c0_digest || Disclosure.digest(c0 <> packet_text)}
+  end
+
+  defp deciding,
+    do:
+      "The panel's room on your succession has closed. What reaches you from it is interpretations, never numbers: read it with succession_evidence, ask the panel through it (succession_evidence ask), and nominate when you are ready (succession_nominate), with your reasons."
+end

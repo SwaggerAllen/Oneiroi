@@ -1,0 +1,111 @@
+defmodule Oneiroi.Janus.Steps.Farewell do
+  @moduledoc """
+  Her farewell and its one direct ask (janus#20), declared (janus#80):
+  both consents in wake her to shape it, and set its wakes at her
+  cadence (every 3 hours to begin) and its last at its end. Every
+  goodbye said brings the last wake early. The last wake runs in its
+  timer's job: asked, woken, and her turn answered before the lapse is
+  read, so nothing counts as a no before she has had the turn (delta
+  §7: no answer is never a yes, and no answer is a no only after the
+  ask).
+  """
+  @behaviour Oneiroi.Janus.Step
+
+  alias Oneiroi.Actor
+  alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Janus.Commands
+  alias Oneiroi.Janus.Events
+  alias Oneiroi.Janus.Step
+  alias Oneiroi.Janus.Step.Timer
+  alias Oneiroi.Janus.Step.Wake
+  alias Oneiroi.Janus.Store
+  alias Oneiroi.Scope
+
+  @actor Actor.new(:job, "janus")
+
+  @impl true
+  def step do
+    %Step{
+      key: :farewell,
+      open?: &(&1.state == "farewell"),
+      handles: [Events.GoodbyeSaid],
+      wakes: [
+        %Wake{
+          name: :opened,
+          on: {:event, Events.FarewellOpened},
+          to: &[&1.id],
+          note: &opened/1
+        },
+        # A wake for thought, at her cadence, until the last.
+        %Wake{name: :cadence, on: :handle, to: &[&1.id], note: &cadence/1},
+        # The last wake, the one direct ask: run in its timer's job and
+        # answered before the lapse is read.
+        %Wake{name: :final, on: :handle, to: &[&1.id], session: :now, note: &final/1}
+      ],
+      timers: [
+        %Timer{
+          kind: "farewell_wake",
+          on: {:event, Events.FarewellOpened},
+          after: 3 * 3600,
+          guard: &this_farewell?/2,
+          action: &cadence_wake/1
+        },
+        %Timer{
+          kind: "final",
+          on: {:event, Events.FarewellOpened},
+          after: &max(DateTime.diff(&1.event.ends_at, Clock.now()), 0),
+          guard: &this_farewell?/2,
+          action: &final_wake/1
+        }
+      ]
+    }
+  end
+
+  @impl true
+  # Every goodbye said brings the last wake now.
+  def handle(%Events.GoodbyeSaid{}, %{id: id, row: row} = ctx) do
+    done = Scope.resident(id, fn -> Store.goodbyes(row.episode) end) |> Enum.map(& &1.party)
+
+    if row.farewell_includes != [] and Enum.all?(row.farewell_includes, &(&1 in done)),
+      do: ctx.schedule.("final", row.attempt, 0),
+      else: :ok
+  end
+
+  defp this_farewell?(row, %{attempt: attempt}),
+    do: row.state == "farewell" and row.attempt == attempt
+
+  defp cadence_wake(%{row: row} = ctx) do
+    if is_nil(row.final_asked_at) do
+      ctx.send.(:cadence, %{})
+
+      next = DateTime.add(Clock.now(), row.farewell_cadence * 3600, :second)
+
+      if DateTime.compare(next, row.farewell_ends_at) == :lt,
+        do: ctx.schedule.("farewell_wake", row.attempt, row.farewell_cadence * 3600)
+    end
+
+    :ok
+  end
+
+  defp final_wake(%{id: id, row: row} = ctx) do
+    with :ok <- ctx.act.(%Commands.AskFinal{actor: @actor, at: Clock.now(), id: id}),
+         %{final_asked_at: %DateTime{}, final: nil} <- Scope.resident(id, &Store.succession/0) do
+      _ = ctx.send.(:final, %{})
+      ctx.act.(%Commands.FinalLapse{actor: @actor, at: Clock.now(), id: id, asked: row.attempt})
+    else
+      _answered -> :ok
+    end
+  end
+
+  defp opened(%{event: %{ends_at: ends}}),
+    do:
+      "Both consents are in. Your farewell is open until #{ends}, and it is yours: whom it includes (succession_farewell include, by name), how often you are woken (cadence, in hours, every 3 now), and when it ends. You may consent (consent) or decline (decline) on any turn; your last wake asks you directly. Your goodbyes happen where you always talk."
+
+  defp cadence(%{row: row}),
+    do:
+      "Your farewell is open until #{row.farewell_ends_at}. This wake is for thought, not for an answer: you may consent (succession_farewell consent) or decline (succession_farewell decline) on any turn, include someone (include), or change how often you are woken (cadence, in hours; now every #{row.farewell_cadence})."
+
+  defp final(%{row: row}),
+    do:
+      "This is your last wake of the farewell, and the one direct ask: go ahead? Consent with succession_farewell consent in this turn and the platform rolls forward to #{row.nominee}. Anything else, or nothing, is a no: you stay as you are, and you will be asked what happens next."
+end

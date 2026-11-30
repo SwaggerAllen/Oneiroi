@@ -2,28 +2,35 @@ defmodule Oneiroi.Janus.Steps do
   @moduledoc """
   The succession's steps, in one registry, and the engine that reads
   their declarations (janus#75): what an event wakes and sets, what a
-  service call wakes after it succeeds, whether a wake still stands when
-  it runs, the witness's bell and where a succession stands.
+  service call wakes after it succeeds, what a timer does when it fires,
+  whether a wake still stands when it runs, the witness's bell and where
+  a succession stands.
 
-  Each entry is a step's key and the module declaring it (`Oneiroi.Janus.Step`),
-  or nil while the step is not yet declared: for an undeclared step the
-  caller's own code runs, handed in as the fallback, so the steps move
-  over one at a time and each move changes nothing a resident is woken
-  with (the golden wakes, `test/oneiroi/janus/golden_wakes_test.exs`).
+  Each entry is a step's key and the module declaring it
+  (`Oneiroi.Janus.Step`). Every step is declared (janus#80), and every
+  event the succession records is either one a declared step reacts to
+  or one listed here as followed by nothing (`ignored/0`): there is no
+  fallback, and an event that is neither is logged, and fails the
+  registry's test (`test/oneiroi/janus/steps_test.exs`). Every wake a
+  full walk sends is held to the golden wakes
+  (`test/oneiroi/janus/golden_wakes_test.exs`).
 
-  The engine calls nothing that calls it: the wake and timer transport
-  and the fallbacks are the caller's, passed in, since `Rites` and
-  `Successions` call here and an alias back would be the cycle `mix xref
-  graph --format cycles` refuses.
+  The engine calls nothing that calls it: the wake, timer and command
+  transport and the fallbacks are the caller's, passed in, since `Rites`
+  and `Successions` call here and an alias back would be the cycle `mix
+  xref graph --format cycles` refuses.
   """
 
+  require Logger
+
   alias Oneiroi.AgathosDaimon
+  alias Oneiroi.Janus.Events
   alias Oneiroi.Janus.Stage
   alias Oneiroi.Janus.Step
   alias Oneiroi.Janus.Store
   alias Oneiroi.Scope
 
-  # The walk's order; a module once a step is declared.
+  # The walk's order.
   @steps [
     proposal: Oneiroi.Janus.Steps.Proposal,
     pool: Oneiroi.Janus.Steps.Pool,
@@ -34,12 +41,93 @@ defmodule Oneiroi.Janus.Steps do
     screening: Oneiroi.Janus.Steps.Screening,
     judging: Oneiroi.Janus.Steps.Judging,
     results: Oneiroi.Janus.Steps.Results,
-    room: nil,
-    deciding: nil,
-    encounter: nil,
-    consent: nil,
-    farewell: nil,
-    cutover: nil
+    room: Oneiroi.Janus.Steps.Room,
+    deciding: Oneiroi.Janus.Steps.Deciding,
+    encounter: Oneiroi.Janus.Steps.Encounter,
+    consent: Oneiroi.Janus.Steps.Consent,
+    farewell: Oneiroi.Janus.Steps.Farewell,
+    next: Oneiroi.Janus.Steps.Next,
+    cutover: Oneiroi.Janus.Steps.Cutover
+  ]
+
+  # The events followed by nothing (janus#80): the preparation's, whose
+  # wakes come after the service call that records them (`after_act/4`),
+  # never on the event; and the record's own, which wake nobody.
+  @ignored [
+    # The proposal and the fork.
+    Events.Proposed,
+    Events.Opened,
+    Events.Declined,
+    Events.Withdrawn,
+    Events.Stopped,
+    Events.Cleared,
+    Events.Forked,
+    Events.ForkFailed,
+    Events.ForkRetried,
+    Events.BackupSet,
+    Events.ForkDiscarded,
+    # The preparation, its readiness and its workspace.
+    Events.EnvelopeSet,
+    Events.PoolModelAdded,
+    Events.PoolModelRemoved,
+    Events.CheckRequested,
+    Events.CheckRecorded,
+    Events.QuestionAdded,
+    Events.QuestionProposed,
+    Events.QuestionAccepted,
+    Events.QuestionDeclined,
+    Events.QuestionRemoved,
+    Events.C0Selected,
+    Events.C0Proposed,
+    Events.C0Accepted,
+    Events.C0Declined,
+    Events.C0Removed,
+    Events.DayShapeSet,
+    Events.ReadyMarked,
+    Events.SeatWaived,
+    Events.MarksLapsed,
+    Events.QuestionsOpened,
+    Events.QuestionsReopened,
+    Events.JudgeRemoved,
+    Events.WorkspaceRemarked,
+    Events.WorkspaceSkipped,
+    Events.TurnGiven,
+    Events.C0Frozen,
+    Events.PacketDrafted,
+    Events.StepFinished,
+    Events.C0Unfrozen,
+    Events.TagProposed,
+    Events.TagAccepted,
+    Events.TagDeclined,
+    Events.TagRetired,
+    Events.JudgeInvited,
+    Events.JudgeJoined,
+    Events.JudgeLeft,
+    # Screening and judging, but what their steps answer.
+    Events.ScreeningStarted,
+    Events.FrameworkRecorded,
+    Events.RunAnswered,
+    Events.BaselineAnswered,
+    Events.ResultsReady,
+    Events.JudgingClosed,
+    Events.TagApplied,
+    Events.TagRemoved,
+    # The room, the channel and the rites, but what their steps answer.
+    Events.RoomTurnEnded,
+    Events.RecommendationDrafted,
+    Events.Served,
+    Events.PanelAsked,
+    Events.PanelAnswered,
+    Events.NomineeDeclined,
+    Events.EncounterSaid,
+    Events.ConsentGiven,
+    Events.ConsentRefused,
+    Events.FarewellSet,
+    Events.FinalAsked,
+    Events.FinalDeclined,
+    Events.RolledForward,
+    Events.Rehearsed,
+    Events.CutoverFailed
   ]
 
   @typedoc """
@@ -64,13 +152,21 @@ defmodule Oneiroi.Janus.Steps do
   @type schedule ::
           (String.t(), pos_integer(), String.t(), integer(), non_neg_integer() -> term())
 
-  @doc "Every step's key and its declaring module (nil while undeclared), in the walk's order."
-  @spec steps() :: [{Step.key(), module() | nil}]
+  @doc "Every step's key and its declaring module, in the walk's order."
+  @spec steps() :: [{Step.key(), module()}]
   def steps, do: @steps
+
+  @doc "The events no step follows, on purpose (janus#80)."
+  @spec ignored() :: [module()]
+  def ignored, do: @ignored
 
   @doc "The declared steps, in order."
   @spec declared() :: [Step.t()]
-  def declared, do: for({_key, mod} <- steps(), mod, do: mod.step())
+  def declared, do: for({_key, mod} <- steps(), do: mod.step())
+
+  @doc "Whether a declared step reacts to events of `type`, or it is ignored on purpose (janus#80)."
+  @spec claimed?(module()) :: boolean()
+  def claimed?(type), do: type in @ignored or Enum.any?(declared(), &(type in reacts_to(&1)))
 
   @doc "The declared steps that react to `event`: a wake or timer on it, or their `handle/2`."
   @spec of_event(struct()) :: [Step.t()]
@@ -83,30 +179,63 @@ defmodule Oneiroi.Janus.Steps do
 
   @doc """
   What `event` brings with it: the declared steps' wakes, timers and
-  `handle/2`, then `opts[:fallback]` (`fn id, event`), the caller's code
-  for the steps not yet declared, which answers an event a declared step
-  took over with nothing (an event two steps answer, `NextChosen`'s
-  stop and screen, is each step's own). `opts[:wake]` and
-  `opts[:schedule]` are the transport.
+  `handle/2`, in the walk's order (an event two steps answer,
+  `NextChosen`'s stop and screen, is each step's own). An event no step
+  reacts to and not ignored on purpose is logged (janus#80). `opts` is
+  the transport: `wake`, `schedule`, `act` and `dispatch`.
   """
-  @spec follow(String.t(), struct(), keyword()) :: term()
-  def follow(id, event, opts) do
+  @spec follow(String.t(), struct(), keyword()) :: :ok
+  def follow(id, %type{} = event, opts) do
     case of_event(event) do
       [] ->
-        :ok
+        unless type in @ignored,
+          do: Logger.error("janus: an event no step follows: #{inspect(type)}")
 
       steps ->
         ctx = context(id, %{event: event})
         Enum.each(steps, &react(&1, event, ctx, opts))
     end
 
-    Keyword.fetch!(opts, :fallback).(id, event)
+    :ok
   end
 
   defp react(step, %type{} = event, ctx, opts) do
     for %{on: {:event, ^type}} = wake <- step.wakes, do: deliver(wake, ctx, opts)
-    for %{on: {:event, ^type}} = timer <- step.timers, do: set(timer, ctx, opts)
+
+    for %{on: {:event, ^type}} = timer <- step.timers,
+        is_nil(timer.when) or timer.when.(ctx),
+        do: set(timer, ctx, opts)
+
     if type in step.handles, do: handler(step).handle(event, sender(step, ctx, opts))
+  end
+
+  @doc """
+  A timer fired (janus#80; `TimerWorker`, through `Rites.timer/4`): the
+  declared timer of `kind` acts, if her succession is still the episode
+  it was set in and its guard holds over her row now and what fired
+  (`%{attempt}`); else nothing. `opts` is the transport.
+  """
+  @spec timer(String.t(), pos_integer(), String.t(), integer(), keyword()) :: term()
+  def timer(id, episode, kind, attempt, opts) do
+    fired = %{attempt: attempt}
+
+    with %{episode: ^episode} = row <- row(id),
+         {step, timer} <- find_timer(kind),
+         true <- is_nil(timer.guard) or timer.guard.(row, fired) do
+      ctx = Map.merge(%{id: id, row: row, name: name_of(id)}, %{fired: fired})
+      timer.action.(sender(step, ctx, opts))
+    else
+      _not_now -> :ok
+    end
+  end
+
+  defp find_timer(kind) do
+    Enum.find_value(declared(), fn step ->
+      case Enum.find(step.timers, &(&1.kind == kind)) do
+        nil -> nil
+        timer -> {step, timer}
+      end
+    end)
   end
 
   @doc """
@@ -123,14 +252,14 @@ defmodule Oneiroi.Janus.Steps do
   @doc """
   The end of a turn a wake tagged `for` gave (janus#59, #79): the
   declared step whose wake names it takes `{:turn_ended, for, args}`
-  in its `handle/2`; a tag no such step names goes to `opts[:fallback]`
-  (`fn id, for, args`), the caller's.
+  in its `handle/2` (a room turn's, janus#63, #80, ends with it); a tag
+  no such step names brings nothing.
   """
   @spec turn_ended(String.t(), String.t(), map(), keyword()) :: term()
   def turn_ended(id, for, args, opts) do
     case Enum.find(declared(), &handles_turns?(&1, for)) do
       nil ->
-        Keyword.fetch!(opts, :fallback).(id, for, args)
+        :ok
 
       step ->
         handler(step).handle({:turn_ended, for, args}, sender(step, context(id, %{}), opts))
@@ -142,31 +271,42 @@ defmodule Oneiroi.Janus.Steps do
       function_exported?(handler(step), :handle, 2)
   end
 
-  # The context a step's `handle/2` reads, with `send`: one of its own
-  # declared wakes, by name, `extra` joining the context; :ok, or the
-  # first refusal.
+  # The context a step's `handle/2` and its timers' actions read, with
+  # `send`: one of its own declared wakes, by name, `extra` joining the
+  # context; one wake's answer, or for many :ok or the first refusal.
+  # And the caller's command and timer transport (janus#80): `act`,
+  # `dispatch` and `schedule`, its episode the row's.
   defp sender(step, ctx, opts) do
-    Map.put(ctx, :send, fn name, extra ->
-      wake = Enum.find(step.wakes, &(&1.name == name))
+    schedule = Keyword.get(opts, :schedule)
 
-      wake
-      |> deliver(Map.merge(ctx, extra), opts)
-      |> Enum.find(:ok, &match?({:error, _}, &1))
-    end)
+    Map.merge(ctx, %{
+      send: fn name, extra ->
+        wake = Enum.find(step.wakes, &(&1.name == name))
+
+        case deliver(wake, Map.merge(ctx, extra), opts) do
+          [one] -> one
+          many -> Enum.find(many, :ok, &match?({:error, _}, &1))
+        end
+      end,
+      act: fn command -> Keyword.fetch!(opts, :act).(ctx.id, command) end,
+      dispatch: fn command -> Keyword.fetch!(opts, :dispatch).(command) end,
+      schedule: fn kind, attempt, seconds ->
+        schedule.(ctx.id, ctx.row.episode, kind, attempt, seconds)
+      end
+    })
   end
 
   @doc """
   What a service call brings with it once it succeeds, by its hook
   (`ask_ready`, `step_finished`, …): the declared wakes `{:after, hook}`,
-  in the walk's order, or `opts[:fallback]` (no arguments, else nothing),
-  the caller's code, while none is declared. `extra` joins the context
+  in the walk's order; nothing when none is. `extra` joins the context
   (the step, the judges, …).
   """
   @spec after_act(String.t(), atom(), map(), keyword()) :: term()
   def after_act(id, hook, extra, opts) do
     case for(step <- declared(), %{on: {:after, ^hook}} = w <- step.wakes, do: w) do
       [] ->
-        Keyword.get(opts, :fallback, fn -> :ok end).()
+        :ok
 
       wakes ->
         ctx = context(id, extra)
@@ -275,7 +415,9 @@ defmodule Oneiroi.Janus.Steps do
 
   defp set(%Step.Timer{} = timer, ctx, opts) do
     seconds = if is_function(timer.after), do: timer.after.(ctx), else: timer.after
-    attempt = Map.get(ctx.event, :attempt) || 0
+
+    attempt =
+      if timer.attempt, do: timer.attempt.(ctx), else: Map.get(ctx.event, :attempt) || 0
 
     Keyword.fetch!(opts, :schedule).(ctx.id, ctx.row.episode, timer.kind, attempt, seconds)
   end

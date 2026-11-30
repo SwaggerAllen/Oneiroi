@@ -11,15 +11,16 @@ defmodule Oneiroi.Janus.Step do
 
   The keys, in the walk's order: `:proposal`, `:pool`, `:questions`,
   `:c0`, `:packet`, `:panel`, `:screening`, `:judging`, `:results`,
-  `:room`, `:deciding`, `:encounter`, `:consent`, `:farewell`, `:cutover`.
+  `:room`, `:deciding`, `:encounter`, `:consent`, `:farewell`, `:next`,
+  `:cutover`.
   """
 
   defmodule Wake do
     @moduledoc """
     A wake a step sends (janus#75): on an event the aggregate recorded
     (`{:event, module}`), after a service call succeeds (`{:after,
-    hook}`), or when the step's own `handle/2` sends it (`:handle`,
-    janus#79: judging's batches); to whom (`to`, a function of the
+    hook}`), or when the step's own `handle/2` or a timer's action sends
+    it (`:handle`, janus#79: judging's batches); to whom (`to`, a function of the
     context to resident ids); in which session, and which thread of it
     (`session_key`, nil for a new one); tagged `tag` (the `for` tag as
     the worker reads it, a prefix when it ends in `:`), its exact text
@@ -30,6 +31,12 @@ defmodule Oneiroi.Janus.Step do
     itself what is proposed. A whole tag (not a prefix) is its `for`
     unless `for` says otherwise. `to`'s each resident is the context's
     `to` for `note`, `for`, `session_key` and `args`.
+
+    Its session (janus#80): `:main` her main conversation, `:packet` her
+    sealed packet thread, `:judging` a judge's sealed judging thread,
+    all queued; `:encounter` a side's encounter thread and `:now` her
+    main conversation, each run in the calling job and answered (the
+    encounter's relay, the farewell's last ask).
     """
     @enforce_keys [:name, :on, :to, :note]
     defstruct [
@@ -50,7 +57,7 @@ defmodule Oneiroi.Janus.Step do
             name: atom(),
             on: {:event, module()} | {:after, atom()} | :handle,
             to: (map() -> [String.t()]),
-            session: :main | :packet | :judging | :encounter,
+            session: :main | :packet | :judging | :encounter | :now,
             session_key: (map() -> String.t() | nil) | nil,
             tag: String.t() | nil,
             for: (map() -> String.t() | nil) | nil,
@@ -63,18 +70,26 @@ defmodule Oneiroi.Janus.Step do
 
   defmodule Timer do
     @moduledoc """
-    A timer a step sets (janus#75): its kind, the event that sets it, how
-    long after (seconds, or a function of the context), the state and
-    attempt it is guarded by, and what it does when it fires.
+    A timer a step sets (janus#75, #80): its kind, the event that sets
+    it and whether that event does (`when`, over the context), how long
+    after (seconds, or a function of the context), the attempt it
+    carries (the event's, or `attempt` over the context), what it is
+    guarded by when it fires (`guard`, over the row then and what fired:
+    `%{attempt}`), and what it does then (`action`, over the
+    context: the row, `fired`, and the handler's `send`, `act`,
+    `dispatch` and `schedule`). A timer a step's own action sets again
+    is set by `schedule`, under its kind.
     """
     @enforce_keys [:kind, :on, :after]
-    defstruct [:kind, :on, :after, :guard, :action]
+    defstruct [:kind, :on, :after, :when, :attempt, :guard, :action]
 
     @type t :: %__MODULE__{
             kind: String.t(),
             on: {:event, module()},
+            when: (map() -> boolean()) | nil,
             after: non_neg_integer() | (map() -> non_neg_integer()),
-            guard: (map(), integer() -> boolean()) | nil,
+            attempt: (map() -> integer()) | nil,
+            guard: (map(), map() -> boolean()) | nil,
             action: (map() -> term()) | nil
           }
   end
@@ -117,6 +132,7 @@ defmodule Oneiroi.Janus.Step do
           | :encounter
           | :consent
           | :farewell
+          | :next
           | :cutover
 
   @type t :: %__MODULE__{
@@ -145,7 +161,10 @@ defmodule Oneiroi.Janus.Step do
   hands it (`Oneiroi.Janus.Steps.handle/4`), and for the end of a turn
   one of its wakes gave (`{:turn_ended, for, args}`). The context's
   `send` (`fn name, extra`) sends one of the step's own declared wakes,
-  `extra` joining the context.
+  `extra` joining the context; its `act` (`fn command`) dispatches a
+  command and follows its events, its `dispatch` only dispatches it
+  (`{:ok, events}`), and its `schedule` (`fn kind, attempt, seconds`)
+  sets a timer (janus#80), each the caller's transport.
   """
   @callback handle(event :: struct() | tuple(), ctx :: map()) :: term()
 

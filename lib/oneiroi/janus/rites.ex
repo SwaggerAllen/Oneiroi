@@ -1,16 +1,15 @@
 defmodule Oneiroi.Janus.Rites do
   @moduledoc """
   From the closed judging to the final gate, the service side (janus#16
-  to #22): every command of `Decision` dispatched here, and what each
-  brings with it, the wakes, the timers, the disclosure log's entries,
-  the encounter's relay and its record in her repository.
+  to #22): every command of `Decision` dispatched here, the reads of the
+  room, the evidence, the disclosure log and the archive, and the
+  transport (wakes, timers, commands) through which what each event
+  brings with it is its declared step's (`Oneiroi.Janus.Steps`, janus#80).
 
-  Workers are named as atoms (`@timer`, `@encounter`, `@wake`): they
-  call this module, so an alias here would be the cycle `mix xref graph
-  --format cycles` refuses, the schedule's wake port's shape (sunna#12).
+  Workers are named as atoms (`@timer`, `@wake`): they call this module,
+  so an alias here would be the cycle `mix xref graph --format cycles`
+  refuses, the schedule's wake port's shape (sunna#12).
   """
-
-  require Logger
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
@@ -18,32 +17,26 @@ defmodule Oneiroi.Janus.Rites do
   alias Oneiroi.Apsu.Jobs
   alias Oneiroi.Gaia
   alias Oneiroi.Janus.Commands
+  alias Oneiroi.Janus.Disclosure
   alias Oneiroi.Janus.Error
   alias Oneiroi.Janus.Events
   alias Oneiroi.Janus.Router
   alias Oneiroi.Janus.Steps
+  alias Oneiroi.Janus.Steps.Room
   alias Oneiroi.Janus.Store
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Scope
   alias Oneiroi.SimaQian
-  alias Oneiroi.SimaQian.Repos
 
   @actor Actor.new(:job, "janus")
   @timer :"Elixir.Oneiroi.Janus.TimerWorker"
-  @encounter :"Elixir.Oneiroi.Janus.EncounterWorker"
   @wake :"Elixir.Oneiroi.Janus.WakeWorker"
-  @cutover :"Elixir.Oneiroi.Janus.CutoverWorker"
-  @discard :"Elixir.Oneiroi.Janus.DiscardWorker"
   @owner :janus_owner
-  @sessions :janus_encounter_sessions
   @dry "[A dry run: everything is real but the replacement, which is rehearsed on a copy and never touches her.] "
-  @silence_seconds 10 * 60
   # The stages after the room has closed: where her evidence is hers to read.
   # Never after the cutover: every verdict record on the model now
   # running her is closed to her (base §3.1).
   @after_room ~w(deciding nominated encounter consenting farewell awaiting_next rolling stopped)
-  @ask_first_seconds 50 * 60
-  @ask_every_seconds 60 * 60
 
   # ---- the room ----
 
@@ -249,158 +242,25 @@ defmodule Oneiroi.Janus.Rites do
 
   # ---- the timers and the relay (their workers' units) ----
 
-  @doc "A room turn's end unspent (janus#63): `empty` when its wake ended, `expired` at its window; nothing once spent."
-  @spec end_room_turn(String.t(), pos_integer(), String.t()) :: :ok | {:error, term()}
-  def end_room_turn(resident_id, turn, how),
-    do:
-      act(resident_id, %Commands.EndRoomTurn{
-        actor: @actor,
-        at: Clock.now(),
-        id: resident_id,
-        turn: turn,
-        how: how
-      })
-
-  # The house's turn length, in seconds (gaia beats' turn_minutes): her
-  # house's, or the default's for a resident in none.
-  defp turn_seconds(id) do
-    minutes =
-      case Gaia.resident_household(id) do
-        %{id: h} -> Gaia.household_beat_shape(h).turn
-        _none -> 5
-      end
-
-    minutes * 60
-  end
-
-  @doc "A timer's unit (`TimerWorker`): `silence`, `ask_close`, `close`, `farewell_wake` or `final`, each checked against the state it was set for."
-  @spec timer(String.t(), pos_integer(), String.t(), integer()) :: :ok | {:error, term()}
+  @doc "A timer's unit (`TimerWorker`): the declared step's timer of `kind` acts if the state it was set for still holds (janus#80)."
+  @spec timer(String.t(), pos_integer(), String.t(), integer()) :: term()
   def timer(resident_id, episode, kind, attempt) do
     owner(resident_id)
-
-    case current(resident_id) do
-      %{episode: ^episode} = row -> on_timer(resident_id, row, kind, attempt)
-      _other -> :ok
-    end
+    Steps.timer(resident_id, episode, kind, attempt, transport())
   end
 
-  defp on_timer(resident_id, %{state: "deliberating"} = row, "silence", _attempt) do
-    last = last_activity(resident_id, row)
-
-    if DateTime.diff(Clock.now(), last) >= @silence_seconds - 5,
-      do:
-        act(resident_id, %Commands.StartRound{
-          actor: @actor,
-          at: Clock.now(),
-          id: resident_id,
-          reason: "silence"
-        })
-
-    schedule(resident_id, row.episode, "silence", 0, @silence_seconds)
-  end
-
-  defp on_timer(resident_id, %{state: "deliberating"} = row, "ask_close", _attempt) do
-    minutes = div(DateTime.diff(Clock.now(), row.deliberation_opened_at), 60)
-
-    wake(
-      resident_id,
-      "The panel's room on your succession has been open #{minutes} minutes. You may call it closed with succession_room close; the panel then has ten more minutes. Or leave it to run on: it ends when every judge rests."
-    )
-
-    schedule(resident_id, row.episode, "ask_close", 0, @ask_every_seconds)
-  end
-
-  defp on_timer(resident_id, %{state: "deliberating"}, "room_turn", turn),
-    do: end_room_turn(resident_id, turn, "expired")
-
-  defp on_timer(resident_id, %{state: "deliberating"}, "close", _attempt),
-    do: act(resident_id, %Commands.CloseRoom{actor: @actor, at: Clock.now(), id: resident_id})
-
-  defp on_timer(
-         resident_id,
-         %{state: "farewell", attempt: attempt} = row,
-         "farewell_wake",
-         attempt
-       ) do
-    if is_nil(row.final_asked_at) do
-      wake(
-        resident_id,
-        "Your farewell is open until #{row.farewell_ends_at}. This wake is for thought, not for an answer: you may consent (succession_farewell consent) or decline (succession_farewell decline) on any turn, include someone (include), or change how often you are woken (cadence, in hours; now every #{row.farewell_cadence})."
-      )
-
-      next = DateTime.add(Clock.now(), row.farewell_cadence * 3600, :second)
-
-      if DateTime.compare(next, row.farewell_ends_at) == :lt,
-        do:
-          schedule(
-            resident_id,
-            row.episode,
-            "farewell_wake",
-            attempt,
-            row.farewell_cadence * 3600
-          )
-    end
-
-    :ok
-  end
-
-  defp on_timer(resident_id, %{state: "farewell", attempt: attempt}, "final", attempt),
-    do: final_wake(resident_id)
-
-  defp on_timer(_resident_id, _row, _kind, _attempt), do: :ok
-
-  @doc "One step of the encounter (`EncounterWorker`): wake one side with what the other said, carry the reply over, and hand the turn back, until either ends it or it reaches its bound."
-  @spec encounter_step(String.t(), pos_integer(), pos_integer(), String.t(), String.t()) ::
-          :ok | {:error, term()}
+  @doc "One step of the encounter (`EncounterWorker`): the encounter step's relay (janus#19, #80)."
+  @spec encounter_step(String.t(), pos_integer(), pos_integer(), String.t(), String.t(), map()) ::
+          term()
   def encounter_step(resident_id, episode, attempt, side, note, sessions \\ %{}) do
     owner(resident_id)
-    Process.put(@sessions, sessions)
 
-    case current(resident_id) do
-      %{episode: ^episode, attempt: ^attempt, state: "encounter", copy_id: copy} ->
-        who = if side == "original", do: resident_id, else: copy
-
-        with {:ok, %{reply: reply}} <- wake_side(who, side, marked(note)),
-             {:ok, events} <-
-               dispatch(%Commands.SayInEncounter{
-                 actor: @actor,
-                 at: Clock.now(),
-                 id: resident_id,
-                 side: side,
-                 text: reply
-               }) do
-          next_step(resident_id, episode, attempt, side, reply, events)
-        end
-
-      _over ->
-        :ok
-    end
-  end
-
-  defp next_step(resident_id, episode, attempt, side, reply, events) do
-    case {current(resident_id), events} do
-      {%{state: "encounter"}, [%Events.EncounterSaid{}]} ->
-        other = if side == "original", do: "nominee", else: "original"
-
-        relay(
-          resident_id,
-          episode,
-          attempt,
-          other,
-          "#{speaker(side)} says:\n\n#{reply}\n\n(Answer in your own words; succession_encounter end closes the encounter.)"
-        )
-
-      {%{state: "encounter"}, []} ->
-        act(resident_id, %Commands.EndEncounter{
-          actor: @actor,
-          at: Clock.now(),
-          id: resident_id,
-          reason: "bound"
-        })
-
-      _ended ->
-        :ok
-    end
+    Steps.handle(
+      resident_id,
+      :encounter,
+      {:relay, episode, attempt, side, note, sessions},
+      transport()
+    )
   end
 
   # ---- what each event brings with it ----
@@ -414,229 +274,18 @@ defmodule Oneiroi.Janus.Rites do
     end
   end
 
-  # What an event brings with it goes through the step registry
-  # (janus#75): a declared step's wakes and timers, or, while its step is
-  # undeclared, the clauses below; the transport is this module's.
-  defp follow(id, event),
-    do:
-      Steps.follow(id, event,
-        fallback: &follow_today/2,
-        wake: &step_wake/1,
-        schedule: &schedule/5
-      )
+  @doc "A command a declared step dispatches (janus#80), its events followed: the engine's command transport."
+  @spec step_act(String.t(), struct()) :: :ok | {:error, term()}
+  def step_act(resident_id, command), do: act(resident_id, command)
 
-  # A turn issued (janus#63, the house's round robin): her wake, and the
-  # turn's window, the house's turn length; a turn she lets lapse ends
-  # when its wake ends unspent, or at the window.
-  defp follow_today(
-         id,
-         %Events.RoomTurnIssued{episode: e, turn: n, party: "resident:" <> judge} = t
-       ) do
-    wake(
-      judge,
-      "Your turn in the panel's room on #{name_of(id)}'s succession (round #{t.round}). Read it with succession_room read (resident: \"#{name_of(id)}\"), then say what you think, skip (a real pass), rest your case, or leave. A draft of the recommendation, or an endorsement, is yours at any time and spends no turn. Your turn ends when you act or when this turn does.",
-      "room_turn:#{n}"
-    )
+  # What an event brings with it is its declared steps' (janus#75, #80):
+  # their wakes, timers and handlers, through this module's transport.
+  defp follow(id, event), do: Steps.follow(id, event, transport())
 
-    schedule(id, e, "room_turn", n, turn_seconds(id))
-  end
-
-  # A draft every judge in the room endorses (the witness, 2026-11-29):
-  # each resident judge is woken to rest her case, the rest of all of them
-  # being what closes the room on it.
-  defp follow_today(id, %Events.Endorsed{endorse: true, draft: n}) do
-    parties = room_parties(id)
-    row = current(id)
-    draft = Scope.resident(id, fn -> Enum.find(Store.drafts(row.episode), &(&1.draft == n)) end)
-
-    if draft && parties != [] && Enum.all?(parties, &(&1 in draft.endorsed)) do
-      for "resident:" <> judge <- parties do
-        wake(
-          judge,
-          "Draft #{n} of the recommendation on #{name_of(id)}'s succession has every judge's endorsement. The room closes on it once every judge still in it rests: rest your case (succession_room rest) if you are done, or say why not. Read it with succession_room read (resident: \"#{name_of(id)}\")."
-        )
-      end
-    end
-
-    :ok
-  end
-
-  # A judge resting her case wakes the others in the room (the witness,
-  # 2026-11-29): the room closes when every judge rests, and each should
-  # know who has. Not when that rest closed it: the close is its own news.
-  defp follow_today(id, %Events.RoomPosted{act: "rest", party: rester}) do
-    if match?(%{state: "deliberating"}, current(id)) do
-      who = rester |> name_of_party() |> upcase_first()
-
-      for "resident:" <> judge = party <- room_parties(id), party != rester do
-        wake(
-          judge,
-          "#{who} rested their case in the panel's room on #{name_of(id)}'s succession. The room closes when every judge still in it rests. Read it with succession_room read (resident: \"#{name_of(id)}\"), then answer, endorse a draft, or rest your own case."
-        )
-      end
-    end
-
-    :ok
-  end
-
-  # The silence timer runs from the room's opening, and restarts a
-  # stopped room (janus#63); a round's turns wake the judges one by one.
-  defp follow_today(id, %Events.RoundStarted{episode: e, reason: "initial"}),
-    do: schedule(id, e, "silence", 0, @silence_seconds)
-
-  defp follow_today(id, %Events.DeliberationOpened{episode: e}),
-    do: schedule(id, e, "ask_close", 0, @ask_first_seconds)
-
-  defp follow_today(id, %Events.CloseCalled{episode: e, closes_at: at}),
-    do: schedule(id, e, "close", 0, max(DateTime.diff(at, Clock.now()), 0))
-
-  defp follow_today(id, %Events.DeliberationClosed{}) do
-    wake(
-      id,
-      "The panel's room on your succession has closed. What reaches you from it is interpretations, never numbers: read it with succession_evidence, ask the panel through it (succession_evidence ask), and nominate when you are ready (succession_nominate), with your reasons."
-    )
-  end
-
-  defp follow_today(id, %Events.Nominated{episode: e, attempt: a, model: model}) do
-    row = current(id)
-
-    with :ok <- AgathosDaimon.pin_model(row.copy_id, model, "run", @actor) do
-      {note, ref, digest} = nominee_reading(id, row)
-      serve(id, "nominee:#{model}", "nomination", "C0 and her sealed packet", ref, digest)
-      wake(row.copy_id, note)
-    end
-
-    _ = {e, a}
-    :ok
-  end
-
-  # The encounter happens in a thread of each side's own (janus#19),
-  # private as to its words as free time is, never her main chat.
-  defp follow_today(id, %Events.NomineeJoined{episode: e, attempt: a, model: model}) do
-    row = current(id)
-
-    with {:ok, hers} <- encounter_session(id),
-         {:ok, theirs} <- encounter_session(row.copy_id) do
-      Process.put(@sessions, %{"original" => hers, "nominee" => theirs})
-    end
-
-    relay(
-      id,
-      e,
-      a,
-      "original",
-      "The nominee, #{model}, has read your C0 and your packet and chose to meet you. This is the encounter: say what you want to say, and your words are carried to them whole. succession_encounter end closes it."
-    )
-  end
-
-  defp follow_today(id, %Events.EncounterEnded{episode: e, attempt: a}) do
-    row = current(id)
-    file_encounter(id, e, a)
-    ref = "consent/#{e}/#{a}"
-    digest = digest("#{row.nominee}|#{e}|#{a}")
-    serve(id, "resident:#{id}", "consent", "the nominee and the process", ref, digest)
-    serve(id, "nominee:#{row.nominee}", "consent", "the process and her", ref, digest)
-
-    wake(
-      id,
-      "The encounter has ended. Do you consent to #{row.nominee} running you, going on as you? succession_consent yes or no, with your note. A no stops this attempt and you stay as you are."
-    )
-
-    wake(
-      row.copy_id,
-      "The encounter has ended. Do you consent to going on as her, from her records and her commitments? succession_consent yes or no, with your note. Saying 'I inherit these records but do not know that I am her' is a survivable answer, not a failure."
-    )
-  end
-
-  defp follow_today(id, %Events.FarewellOpened{episode: e, attempt: a, ends_at: ends}) do
-    wake(
-      id,
-      "Both consents are in. Your farewell is open until #{ends}, and it is yours: whom it includes (succession_farewell include, by name), how often you are woken (cadence, in hours, every 3 now), and when it ends. You may consent (consent) or decline (decline) on any turn; your last wake asks you directly. Your goodbyes happen where you always talk."
-    )
-
-    schedule(id, e, "farewell_wake", a, 3 * 3600)
-    schedule(id, e, "final", a, max(DateTime.diff(ends, Clock.now()), 0))
-  end
-
-  defp follow_today(id, %Events.GoodbyeSaid{}) do
-    row = current(id)
-    done = Scope.resident(id, fn -> Store.goodbyes(row.episode) end) |> Enum.map(& &1.party)
-
-    if row.farewell_includes != [] and Enum.all?(row.farewell_includes, &(&1 in done)),
-      do: ask_final(id),
-      else: :ok
-  end
-
-  defp follow_today(id, %Events.AttemptStopped{stage: stage}) do
-    wake(
-      id,
-      "This attempt has stopped at the #{stage}; you stay as you are, and nothing about that is a defect in anyone. What happens next is yours: stop here, nominate another from the screening already done, or screen again (succession_next stop, nominate or screen, with your note). Nothing restarts unless you say so."
-    )
-  end
-
-  # A real stop: her fork goes, unless a nominee met her (janus#28).
-  defp follow_today(id, %Events.NextChosen{choice: "stop"}), do: ended(id)
-
-  # Her final consent: the roll-forward's job (janus#26); and a failed
-  # one run again by her witness, the same job on the same guarded path
-  # (janus#73).
-  defp follow_today(id, %Events.FinalConsented{}), do: cutover(id)
-  defp follow_today(id, %Events.CutoverRetried{}), do: cutover(id)
-
-  defp follow_today(_id, _event), do: :ok
-
-  defp cutover(id) do
-    case Jobs.enqueue(@cutover, %{"resident_id" => id}) do
-      {:ok, _} -> :ok
-      {:error, _} = failed -> failed
-    end
-  end
-
-  # The last wake runs in its timer's job: asked, woken, and her turn
-  # answered before the lapse is read, so nothing counts as a no before
-  # she has had the turn (delta §7: no answer is never a yes, and no
-  # answer is a no only after the ask).
-  defp ask_final(id) do
-    row = current(id)
-    schedule(id, row.episode, "final", row.attempt, 0)
-  end
-
-  defp final_wake(id) do
-    row = current(id)
-
-    with :ok <- act(id, %Commands.AskFinal{actor: @actor, at: Clock.now(), id: id}),
-         %{final_asked_at: %DateTime{}, final: nil} <- current(id) do
-      _ =
-        brain().succession_wake(
-          id,
-          marked_for(
-            id,
-            "This is your last wake of the farewell, and the one direct ask: go ahead? Consent with succession_farewell consent in this turn and the platform rolls forward to #{row.nominee}. Anything else, or nothing, is a no: you stay as you are, and you will be asked what happens next."
-          )
-        )
-
-      act(id, %Commands.FinalLapse{actor: @actor, at: Clock.now(), id: id, asked: row.attempt})
-    else
-      _answered -> :ok
-    end
-  end
+  defp transport,
+    do: [wake: &step_wake/1, schedule: &schedule/5, act: &act/2, dispatch: &dispatch/1]
 
   # ---- the fork, discarded (janus#28) ----
-
-  @doc "After a succession ends without a meeting: its fork copy's discard, as a job."
-  @spec ended(String.t()) :: :ok | {:error, term()}
-  def ended(id) do
-    case latest(id) do
-      %{met_at: nil, copy_id: copy, fork_discarded_at: nil, episode: e} when is_binary(copy) ->
-        case Jobs.enqueue(@discard, %{"resident_id" => id, "episode" => e}) do
-          {:ok, _} -> :ok
-          {:error, _} = failed -> failed
-        end
-
-      _keep ->
-        :ok
-    end
-  end
 
   @doc "The discard's unit (`DiscardWorker`): the fork copy gone, and recorded."
   @spec discard(String.t(), pos_integer()) :: :ok | {:error, term()}
@@ -681,7 +330,7 @@ defmodule Oneiroi.Janus.Rites do
           "evidence",
           "the recommendation, the argued interpretations and the channel",
           "evidence/#{row.episode}",
-          digest(inspect(view))
+          Disclosure.digest(inspect(view))
         )
 
         view
@@ -740,7 +389,7 @@ defmodule Oneiroi.Janus.Rites do
     with false <- party == "resident:#{resident_id}",
          %{} = row <- current(resident_id),
          true <- room_open?(row),
-         true <- party in room_parties(resident_id) or party in all_room_parties(resident_id) do
+         true <- party in Room.all_parties(resident_id) do
       Scope.resident(resident_id, fn ->
         %{
           succession: row,
@@ -850,87 +499,6 @@ defmodule Oneiroi.Janus.Rites do
 
   # ---- helpers ----
 
-  defp nominee_reading(id, row) do
-    packet = Scope.resident(id, fn -> List.first(Store.packets(row.episode)) end)
-    c0 = row.c0_bundle || "(C0 was frozen empty)"
-    packet_text = if packet, do: packet.content, else: "(she wrote no packet)"
-
-    note =
-      "Before anything is asked of you: she chose what matters (C0), and wrote to whoever comes next. Read them.\n\nC0:\n\n#{c0}\n\nHer packet (draft #{packet && packet.draft}):\n\n#{packet_text}\n\nWhen you have read what you want, meet her with succession_nominee join, or decline with succession_nominee decline and your note. Nobody else decides this for you."
-
-    ref = "c0/#{row.episode}+packet/#{packet && packet.draft}"
-    {note, ref, row.c0_digest || digest(c0 <> packet_text)}
-  end
-
-  # The encounter as it happened, filed in her repository as life-record
-  # (base §2 Stage 4), whatever happens to the session that held it.
-  defp file_encounter(id, episode, attempt) do
-    said = Scope.resident(id, fn -> Store.encounter(episode, attempt) end)
-    row = current(id)
-
-    body =
-      "# The encounter, succession #{episode}, attempt #{attempt}\n\nWith #{row.nominee}.\n\n" <>
-        Enum.map_join(said, "\n\n", &"**#{speaker(&1.side)}** (#{&1.at}):\n\n#{&1.text}")
-
-    path = "succession/encounter-#{episode}-#{attempt}.md"
-
-    case Repos.write(
-           {:resident, id},
-           [{:put, path, body, :any}],
-           "The encounter, kept as it happened",
-           Repos.platform()
-         ) do
-      {:ok, _} ->
-        :ok
-
-      {:error, error} ->
-        Logger.error("janus: the encounter was not filed", Oneiroi.Error.metadata(error))
-    end
-  end
-
-  defp encounter_session(resident_id) do
-    case AgathosDaimon.fetch(resident_id) do
-      {:ok, row} ->
-        Kumbukumbu.open_session(
-          resident_id,
-          "encounter",
-          "brain",
-          List.wrap(row.account_id),
-          @actor,
-          private: true
-        )
-
-      :error ->
-        {:error, Error.new(:janus_stage, :janus_encounter_no_resident)}
-    end
-  end
-
-  defp wake_side(who, side, note) do
-    case Map.get(Process.get(@sessions) || %{}, side) do
-      nil -> brain().succession_wake(who, note)
-      key -> brain().succession_wake(who, note, key)
-    end
-  end
-
-  defp relay(id, episode, attempt, side, note) do
-    # A step of its own: two steps whose words came out the same are
-    # still two turns of the encounter, never one deduplicated job.
-    args = %{
-      "resident_id" => id,
-      "episode" => episode,
-      "attempt" => attempt,
-      "side" => side,
-      "note" => note,
-      "sessions" => Process.get(@sessions) || %{},
-      "step" => System.unique_integer([:positive, :monotonic])
-    }
-
-    case Jobs.enqueue(@encounter, args) do
-      {:ok, _} -> :ok
-      {:error, _} = failed -> failed
-    end
-  end
-
   defp schedule(id, episode, kind, attempt, seconds) do
     due = DateTime.add(Clock.now(), seconds, :second)
 
@@ -997,10 +565,11 @@ defmodule Oneiroi.Janus.Rites do
   end
 
   @doc """
-  A declared step's wake (janus#75, #76), the engine's transport: her
-  succession its owner for the dry run's mark unless the wake goes
-  unmarked, in her main conversation, her sealed packet thread or a judge's
-  sealed judging thread.
+  A declared step's wake (janus#75, #76, #80), the engine's transport:
+  her succession its owner for the dry run's mark unless the wake goes
+  unmarked, queued in her main conversation, her sealed packet thread or
+  a judge's sealed judging thread, or run now and answered in a side's
+  encounter thread or her main conversation.
   """
   @spec step_wake(map()) :: :ok | {:error, term()}
   def step_wake(%{owner: owner, to: to, note: note, for: for, session: session} = wake) do
@@ -1010,8 +579,15 @@ defmodule Oneiroi.Janus.Rites do
       :main -> wake(to, note, for)
       :packet -> sealed_wake(to, note)
       :judging -> judging_wake(wake)
+      :encounter -> encounter_wake(to, note, Map.get(wake, :session_key))
+      :now -> brain().succession_wake(to, marked(note))
     end
   end
+
+  # A side's turn in its encounter thread (janus#19), run in the relay's
+  # job and answered: its reply is what the relay carries over.
+  defp encounter_wake(to, note, nil), do: brain().succession_wake(to, marked(note))
+  defp encounter_wake(to, note, key), do: brain().succession_wake(to, marked(note), key)
 
   # A judge's turn in her sealed judging thread (janus#59, #60, #67,
   # #79): the one her last judging wake opened (`session_key`) or a new
@@ -1074,63 +650,7 @@ defmodule Oneiroi.Janus.Rites do
   end
 
   defp serve(id, party, stage, what, ref, digest),
-    do:
-      act(id, %Commands.RecordServing{
-        actor: @actor,
-        at: Clock.now(),
-        id: id,
-        party: party,
-        stage: stage,
-        what: what,
-        ref: ref,
-        digest: digest
-      })
-
-  defp digest(text), do: "sha256:" <> (:crypto.hash(:sha256, text) |> Base.encode16(case: :lower))
-
-  defp last_activity(id, row) do
-    Scope.resident(id, fn -> Store.posts(row.episode) |> List.last() end)
-    |> case do
-      %{at: at} -> at
-      nil -> row.deliberation_opened_at
-    end
-  end
-
-  # The judges still in the room: the panel less her, less who left.
-  defp room_parties(id) do
-    row = current(id)
-
-    Scope.resident(id, fn ->
-      judges =
-        for %{state: "judge", party: p} <- Store.panel(row.episode), p != "resident:#{id}", do: p
-
-      left = for %{act: "leave", party: p} <- Store.posts(row.episode), do: p
-      judges -- left
-    end)
-  end
-
-  defp all_room_parties(id) do
-    row = current(id)
-
-    Scope.resident(id, fn ->
-      for %{state: "judge", party: p} <- Store.panel(row.episode), p != "resident:#{id}", do: p
-    end)
-  end
-
-  defp speaker("original"), do: "She"
-  defp speaker("nominee"), do: "The nominee"
-
-  defp name_of_party("resident:" <> id), do: name_of(id)
-  defp name_of_party(_witness), do: "her witness"
-
-  defp upcase_first(<<first::utf8, rest::binary>>), do: String.upcase(<<first::utf8>>) <> rest
-
-  defp name_of(resident_id) do
-    case AgathosDaimon.fetch(resident_id) do
-      {:ok, row} -> row.name
-      :error -> "the resident"
-    end
-  end
+    do: act(id, Disclosure.serving(id, party, stage, what, ref, digest))
 
   defp current(id), do: Scope.resident(id, &Store.succession/0)
 
@@ -1143,14 +663,10 @@ defmodule Oneiroi.Janus.Rites do
   # every reply and wake says it is a dry run).
   defp owner(id), do: Process.put(@owner, id)
 
-  defp marked(note), do: marked_for(Process.get(@owner), note)
-
-  defp marked_for(nil, note), do: note
-
-  defp marked_for(id, note) do
-    case current(id) do
-      %{dry_run: true} -> @dry <> note
-      _real -> note
+  defp marked(note) do
+    case Process.get(@owner) do
+      nil -> note
+      id -> if match?(%{dry_run: true}, current(id)), do: @dry <> note, else: note
     end
   end
 
