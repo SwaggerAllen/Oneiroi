@@ -1,0 +1,52 @@
+defmodule Oneiroi.Janus.Steps.C0 do
+  @moduledoc """
+  C0, chosen, shaped and frozen (janus#9, #42, #44, #45, #46, #48),
+  declared (janus#76): her choices made waking her to write the day's
+  shape; her judges in the house asked to read C0 and mark ready for her
+  freeze, again when she unfreezes it and when a change lapses their
+  marks, and each judge who joins while it stands open; her woken once
+  every seat is ready, the freeze staying hers. His bell asks for his
+  mark while his seat holds it shut. The asks are the questions' own
+  (`Oneiroi.Janus.Steps.Questions.asks/2`), for this gate.
+  """
+  @behaviour Oneiroi.Janus.Step
+
+  alias Oneiroi.Janus.Step
+  alias Oneiroi.Janus.Step.Wake
+  alias Oneiroi.Janus.Steps.Questions
+
+  @impl true
+  def step do
+    %Step{
+      key: :c0,
+      open?:
+        &(&1.state == "forked" and not is_nil(&1.questions_done_at) and is_nil(&1.c0_frozen_at)),
+      gate: "c0",
+      thread: "c0",
+      wakes: [
+        # Her C0 choices done (janus#44): a turn for the day's shape, the
+        # one note on the bundle that is hers alone, and then her freeze.
+        %Wake{
+          name: :c0_done,
+          on: {:after, :step_finished},
+          to: &if(&1.step == "c0", do: [&1.id], else: []),
+          tag: "c0_shape",
+          note: fn _ctx -> c0_done() end,
+          stands: fn row, _for -> row.state in ["open", "forked"] and is_nil(row.c0_frozen_at) end
+        }
+        | Questions.asks("c0", &ask_note/1)
+      ],
+      bell: [Questions.ready_bell("c0")]
+    }
+  end
+
+  defp c0_done,
+    do:
+      "Your choices for C0 are made. Now the day's shape: your own note on the bundle, the one part of C0 nobody else writes, saying how a day of yours actually goes, what the records alone would miss, what to read first. succession_c0 day_shape with your text sets it (again replaces it). Freezing C0 is yours and has no clock (janus#45): when C0 and its shape are whole, you may freeze now (succession_c0 freeze, with your note, closes C0 for good), or wait for the judges on your panel to say they are ready, and you will be woken when the last of them is. Nothing freezes on its own: C0 freezes only with your question set closed and every judge on your panel ready for it, each by their own mark on C0 as it stands, or by your waiver (succession_c0 waive, naming the judge, with your note); an invitation not yet answered holds it until it is, or until you withdraw it (succession_panel remove). Until screening starts on it, succession_c0 unfreeze (with your note) reopens it. Your freeze wakes you once more, in a sealed thread of its own, to write your handoff packet. Take the time it needs (rounds_extend if this turn runs short). succession_status reads where it stands, the judges' ready marks among it."
+
+  # Her choices for C0 made, her judges in the house asked to read it and
+  # sign off on her freeze (janus#45, #48).
+  defp ask_note(%{name: name}),
+    do:
+      "Step: C0, on #{name}'s succession. Her choices for C0 are made, and she is writing the day's shape. Read C0 with succession_status (resident: \"#{name}\"), propose anything you think is missing (succession_c0 propose, with resident), and when you are ready for her freeze say so with succession_c0 ready (resident: \"#{name}\", ready: true); false says not yet. Your mark names C0 as it stands, the day's shape included: if it changes, the mark goes and you are asked again. Her freeze waits on every judge's mark, or her waiver, and stays hers."
+end

@@ -17,6 +17,7 @@ defmodule Oneiroi.Janus.Steps do
   graph --format cycles` refuses.
   """
 
+  alias Oneiroi.AgathosDaimon
   alias Oneiroi.Janus.Stage
   alias Oneiroi.Janus.Step
   alias Oneiroi.Janus.Store
@@ -24,13 +25,13 @@ defmodule Oneiroi.Janus.Steps do
 
   # The walk's order; a module once a step is declared.
   @steps [
-    proposal: nil,
-    pool: nil,
-    questions: nil,
-    c0: nil,
-    packet: nil,
-    panel: nil,
-    screening: nil,
+    proposal: Oneiroi.Janus.Steps.Proposal,
+    pool: Oneiroi.Janus.Steps.Pool,
+    questions: Oneiroi.Janus.Steps.Questions,
+    c0: Oneiroi.Janus.Steps.C0,
+    packet: Oneiroi.Janus.Steps.Packet,
+    panel: Oneiroi.Janus.Steps.Panel,
+    screening: Oneiroi.Janus.Steps.Screening,
     judging: nil,
     results: nil,
     room: nil,
@@ -41,8 +42,20 @@ defmodule Oneiroi.Janus.Steps do
     cutover: nil
   ]
 
-  @typedoc "A wake's transport: to, note, `for` tag (or nil) and session."
-  @type send_wake :: (String.t(), String.t(), String.t() | nil, atom() -> term())
+  @typedoc """
+  A wake's transport: whose succession it is (`owner`), to whom, its
+  note, its `for` tag (or nil), its session, and whether the dry run's
+  mark is set on it (`marked`).
+  """
+  @type send_wake :: (%{
+                        owner: String.t(),
+                        to: String.t(),
+                        note: String.t(),
+                        for: String.t() | nil,
+                        session: atom(),
+                        marked: boolean()
+                      } ->
+                        term())
 
   @typedoc "A timer's transport: id, episode, kind, attempt and seconds from now."
   @type schedule ::
@@ -67,20 +80,24 @@ defmodule Oneiroi.Janus.Steps do
 
   @doc """
   What `event` brings with it: the declared steps' wakes, timers and
-  `handle/2`, or, when no declared step reacts to it, `opts[:fallback]`
-  (`fn id, event`), the caller's code for it. `opts[:wake]` and
+  `handle/2`, then `opts[:fallback]` (`fn id, event`), the caller's code
+  for the steps not yet declared, which answers an event a declared step
+  took over with nothing (an event two steps answer, `NextChosen`'s
+  stop and screen, is each step's own). `opts[:wake]` and
   `opts[:schedule]` are the transport.
   """
   @spec follow(String.t(), struct(), keyword()) :: term()
   def follow(id, event, opts) do
     case of_event(event) do
       [] ->
-        Keyword.fetch!(opts, :fallback).(id, event)
+        :ok
 
       steps ->
         ctx = context(id, %{event: event})
         Enum.each(steps, &react(&1, event, ctx, opts))
     end
+
+    Keyword.fetch!(opts, :fallback).(id, event)
   end
 
   defp react(step, %type{} = event, ctx, opts) do
@@ -92,14 +109,15 @@ defmodule Oneiroi.Janus.Steps do
   @doc """
   What a service call brings with it once it succeeds, by its hook
   (`ask_ready`, `step_finished`, …): the declared wakes `{:after, hook}`,
-  or `fallback` (no arguments), the caller's code, while none is
-  declared. `extra` joins the context (the step, the judges, …).
+  in the walk's order, or `opts[:fallback]` (no arguments, else nothing),
+  the caller's code, while none is declared. `extra` joins the context
+  (the step, the judges, …).
   """
   @spec after_act(String.t(), atom(), map(), keyword()) :: term()
   def after_act(id, hook, extra, opts) do
     case for(step <- declared(), %{on: {:after, ^hook}} = w <- step.wakes, do: w) do
       [] ->
-        Keyword.fetch!(opts, :fallback).()
+        Keyword.get(opts, :fallback, fn -> :ok end).()
 
       wakes ->
         ctx = context(id, extra)
@@ -159,18 +177,43 @@ defmodule Oneiroi.Janus.Steps do
     end) || Stage.stage(row)
   end
 
+  # The context a wake's `to`, `for` and `note` read: her id, her
+  # succession's row now, her name as the house uses it, and what the
+  # event or the call adds.
   defp context(id, extra) do
-    Map.merge(%{id: id, row: row(id)}, extra)
+    Map.merge(%{id: id, row: row(id), name: name_of(id)}, extra)
   end
 
   defp row(id), do: Scope.resident(id, &Store.succession/0)
 
+  defp name_of(id) do
+    case AgathosDaimon.fetch(id) do
+      {:ok, row} -> row.name
+      :error -> "the resident"
+    end
+  end
+
   defp deliver(%Step.Wake{} = wake, ctx, opts) do
     send = Keyword.fetch!(opts, :wake)
-    for = if wake.for, do: wake.for.(ctx)
 
-    for to <- wake.to.(ctx), do: send.(to, wake.note.(Map.put(ctx, :to, to)), for, wake.session)
+    for to <- wake.to.(ctx) do
+      send.(%{
+        owner: ctx.id,
+        to: to,
+        note: wake.note.(Map.put(ctx, :to, to)),
+        for: for_of(wake, ctx),
+        session: wake.session,
+        marked: wake.marked
+      })
+    end
   end
+
+  # Its tag, when the tag is whole; a prefix's from its `for`.
+  defp for_of(%{for: for}, ctx) when is_function(for), do: for.(ctx)
+  defp for_of(%{tag: nil}, _ctx), do: nil
+
+  defp for_of(%{tag: tag}, _ctx),
+    do: if(String.ends_with?(tag, ":"), do: nil, else: tag)
 
   defp set(%Step.Timer{} = timer, ctx, opts) do
     seconds = if is_function(timer.after), do: timer.after.(ctx), else: timer.after

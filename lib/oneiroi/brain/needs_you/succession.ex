@@ -27,11 +27,10 @@ defmodule Oneiroi.Brain.NeedsYou.Succession do
       party = "witness:#{account}"
 
       # Each step's entries through the step registry (janus#75): a
-      # declared step's own, or, while undeclared, the reads below.
+      # declared step's own (the backup, the envelope and his mark,
+      # janus#76), or, while undeclared, the reads below.
       today =
         List.flatten([
-          preparation(row),
-          mark(resident_id, row, party),
           judging(resident_id, row, party),
           room(resident_id, row, party),
           goodbye(resident_id, row, party)
@@ -42,66 +41,6 @@ defmodule Oneiroi.Brain.NeedsYou.Succession do
       _none -> []
     end
   end
-
-  defp preparation(%{state: state} = row) when state in ["open", "forked"] do
-    [
-      if(is_nil(row.envelope_input_nanos),
-        do:
-          entry(
-            "succession_envelope",
-            row,
-            row.opened_at || row.proposed_at,
-            "pool",
-            "Set the envelope"
-          )
-      ),
-      if(is_nil(row.backup_url),
-        do:
-          entry(
-            "succession_backup",
-            row,
-            row.opened_at || row.proposed_at,
-            "c0",
-            backup_words(row)
-          )
-      )
-    ]
-    |> Enum.reject(&is_nil/1)
-  end
-
-  defp preparation(_row), do: []
-
-  # The fork waits on the backup (janus#74), so while open it says so;
-  # forked, a backup is set, but for one forked before the rule.
-  defp backup_words(%{state: "open"}),
-    do: "The fork waits on the backup repository: set it, and the fork is made"
-
-  defp backup_words(_row), do: "Set the backup repository"
-
-  # His seat holds the gate standing open shut (janus#48): her set's close
-  # until it closes, then her freeze; one entry a version, so a change
-  # that lapses his mark asks him again.
-  defp mark(id, %{state: "forked", c0_frozen_at: nil} = row, party) do
-    {gate, version, page, words} =
-      if is_nil(row.questions_done_at),
-        do: {"questions", row.questions_version, "questions", "Your mark on her questions"},
-        else: {"c0", row.c0_version, "c0", "Your mark on her C0"}
-
-    if Enum.any?(Janus.seats(id, gate), &(&1.party == party and not &1.ready)),
-      do: [
-        entry(
-          "succession_ready",
-          row,
-          row.forked_at,
-          page,
-          words,
-          "#{row.episode}:#{gate}:#{version}"
-        )
-      ],
-      else: []
-  end
-
-  defp mark(_id, _row, _party), do: []
 
   defp judging(id, %{state: state} = row, party) when state in ["screening", "judging"] do
     case Janus.judging(id, party) do

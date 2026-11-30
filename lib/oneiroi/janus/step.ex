@@ -22,10 +22,13 @@ defmodule Oneiroi.Janus.Step do
     in which session; tagged `tag` (the `for` tag as the worker reads it,
     a prefix when it ends in `:`), its exact text from `for`; its note;
     and while it stands (`stands`, over the row and the tag, read when
-    the wake runs, janus#56).
+    the wake runs, janus#56). `marked` sets the dry run's mark on its
+    note (janus#27): every wake's but her witness's proposal, which says
+    itself what is proposed. A whole tag (not a prefix) is its `for`
+    unless `for` says otherwise.
     """
     @enforce_keys [:name, :on, :to, :note]
-    defstruct [:name, :on, :to, :note, :tag, :for, :stands, session: :main]
+    defstruct [:name, :on, :to, :note, :tag, :for, :stands, session: :main, marked: true]
 
     @type t :: %__MODULE__{
             name: atom(),
@@ -35,7 +38,8 @@ defmodule Oneiroi.Janus.Step do
             tag: String.t() | nil,
             for: (map() -> String.t() | nil) | nil,
             note: (map() -> String.t()),
-            stands: (map(), String.t() -> boolean()) | nil
+            stands: (map(), String.t() -> boolean()) | nil,
+            marked: boolean()
           }
   end
 

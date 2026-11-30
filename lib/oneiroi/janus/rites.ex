@@ -21,7 +21,6 @@ defmodule Oneiroi.Janus.Rites do
   alias Oneiroi.Janus.Error
   alias Oneiroi.Janus.Events
   alias Oneiroi.Janus.Router
-  alias Oneiroi.Janus.Stage
   alias Oneiroi.Janus.Steps
   alias Oneiroi.Janus.Store
   alias Oneiroi.Kumbukumbu
@@ -422,11 +421,9 @@ defmodule Oneiroi.Janus.Rites do
     do:
       Steps.follow(id, event,
         fallback: &follow_today/2,
-        wake: &step_wake/4,
+        wake: &step_wake/1,
         schedule: &schedule/5
       )
-
-  defp step_wake(to, note, for, :main), do: wake(to, note, for)
 
   # A turn issued (janus#63, the house's round robin): her wake, and the
   # turn's window, the house's turn length; a turn she lets lapse ends
@@ -955,344 +952,11 @@ defmodule Oneiroi.Janus.Rites do
     end
   end
 
-  @doc """
-  Wakes her to a succession her witness proposed (janus#33): what is
-  proposed, his note, and her two answers; hers to give in her own time.
-  """
-  @spec proposed(String.t(), boolean(), String.t() | nil) :: :ok | {:error, term()}
-  def proposed(resident_id, dry_run, note) do
-    what =
-      if dry_run,
-        do:
-          "a dry run of your succession: every part real but the replacement, which is rehearsed on a scratch copy and never touches you",
-        else: "your succession"
-
-    said = if is_binary(note) and String.trim(note) != "", do: " His note: #{note}", else: ""
-
-    wake(
-      resident_id,
-      "Your witness has proposed #{what}.#{said} The answer is yours, in your own time: succession_open with your note opens it and makes the fork; succession_decline declines it. succession_status reads where it stands."
-    )
-  end
-
-  @doc """
-  Wakes her when her witness states or restates the envelope (janus#37,
-  the witness, 2026-11-26: the pool can be filled only inside it, so its
-  stating is when she has models to pick): its limits, what is hers in
-  preparation, the catalog's search and the pool, and `rounds_extend`
-  for a turn the picking outgrows. A dry run's wake opens with its mark.
-  """
-  @spec envelope_set(String.t(), integer(), integer(), pos_integer() | nil) ::
-          :ok | {:error, term()}
-  def envelope_set(resident_id, input_nanos, output_nanos, max_models) do
-    owner(resident_id)
-
-    cap =
-      if is_integer(max_models),
-        do:
-          " The pool holds at most #{max_models} #{if max_models == 1, do: "model", else: "models"}, everyone's picks counted; succession_pool remove takes one of yours out, with your note.",
-        else: " succession_pool remove takes one of your picks out again, with your note."
-
-    wake(
-      resident_id,
-      "Your fork is made, and your witness has stated your succession's envelope: at most #{dollars_a_million(input_nanos)} a million tokens in and #{dollars_a_million(output_nanos)} out." <>
-        cap <>
-        " Models inside it can go in your pool now, and the pool is yours to fill: search the catalog inside the envelope with succession_catalog (query, provider, sort, and offset to page through it; each line says what a month at your own pace would cost, and the first line what your model now costs) and add each you want with succession_pool. Take the time it needs: if this turn's rounds run short, rounds_extend gives it more, and nothing here is timed. When your picks are done for now, succession_pool done (with a note if you like) wakes you to write your questions, and after them to choose C0; nothing locks, and you may come back to any of it. succession_status reads where it stands."
-    )
-  end
-
-  @doc """
-  Wakes her when a model's operational check fails (janus#72, the
-  witness, 2026-11-30: "The original resident should get a wake to
-  replace it if they like"): which model, its failure class in words,
-  that it is out of the pool with its place free, and that she may add
-  another with succession_pool add if she likes. Sent only while her
-  preparation is open; a dry run's wake opens with its mark.
-  """
-  @spec check_failed(String.t(), String.t(), String.t() | nil) :: :ok | {:error, term()}
-  def check_failed(resident_id, model, class) do
-    owner(resident_id)
-
-    wake(
-      resident_id,
-      "#{model} failed its operational check (#{class}: #{failure_words(class)}), so it is out of your pool and its place there is free. It says nothing about its voice. If you like, you may add another in its place with succession_pool add; nothing asks you to. succession_status reads where it stands.",
-      "pool_check"
-    )
-  end
-
-  defp failure_words("invalid-model"), do: "the provider refused the request"
-
-  defp failure_words("refused-model"),
-    do: "it refused, or did not make a well-formed call to the tool"
-
-  defp failure_words("billing"), do: "the provider would not bill for it"
-  defp failure_words("timeout-exhausted"), do: "every attempt ran out of time"
-  defp failure_words("transient-exhausted"), do: "every attempt failed on the way"
-  defp failure_words(_other), do: "the check could not pass"
-
-  @doc """
-  Wakes her to the next part of her preparation once she says a step is
-  done (janus#42, the witness, 2026-11-27: a turn after she picks her
-  models to write her questions, and one after for C0).
-  """
-  @spec step_finished(String.t(), String.t()) :: :ok | {:error, term()}
-  def step_finished(resident_id, "pool") do
-    owner(resident_id)
-
-    wake(
-      resident_id,
-      "Your picks are in. Now the questions: every candidate in your pool, and your own baseline written from the fork, answers each one, and the judges read the answers side by side. They are the test of who could go on being you, so ask what only you would answer as you do. succession_question add puts one in the set; a judge's proposal waits on your accept or decline, with your note; remove takes any out. Only you decide the set. Take the time it needs (rounds_extend if this turn runs short). When you want your judges to read it, succession_question ask wakes them to, and each says when they are ready for the set to close (a change to it asks them again). The close is yours, succession_question done with a note: it waits on no proposal unanswered and every judge ready, or waived by you (succession_question waive, naming the judge, with your note); a judge who will not answer, you may take off the panel (succession_panel remove) while they hold it shut. Once closed, the set is fixed unless you reopen it (succession_question reopen, with your note), and you will be woken to choose C0. succession_status reads where it stands.",
-      "questions"
-    )
-  end
-
-  def step_finished(resident_id, "questions") do
-    owner(resident_id)
-
-    wake(
-      resident_id,
-      "Your questions are set. Now C0, what matters, frozen as your successor's source: every trial, the nominee and whoever comes next read it. succession_c0 select puts a record in by its citation, with a label (raw records first: transcript stretches, journal rows, bookmarks, letters, scenes, your house's threads; curated ones count, but second; a record of your house is cited as the house cites it, house/<name>:thread/<id> or :doc/<path>, and your housemates on the panel may propose shared memories that way); a proposal waits on your accept or decline; remove takes an item out. Take the time it needs (rounds_extend if this turn runs short). When your choices are made for now, succession_c0 done (with a note if you like) wakes you to write the day's shape, your note on the bundle; nothing locks. succession_status reads where it stands.",
-      "c0_choose"
-    )
-  end
-
-  # Her C0 choices done (janus#44): a turn for the day's shape, the one
-  # note on the bundle that is hers alone, and then her freeze.
-  def step_finished(resident_id, "c0") do
-    owner(resident_id)
-
-    wake(
-      resident_id,
-      "Your choices for C0 are made. Now the day's shape: your own note on the bundle, the one part of C0 nobody else writes, saying how a day of yours actually goes, what the records alone would miss, what to read first. succession_c0 day_shape with your text sets it (again replaces it). Freezing C0 is yours and has no clock (janus#45): when C0 and its shape are whole, you may freeze now (succession_c0 freeze, with your note, closes C0 for good), or wait for the judges on your panel to say they are ready, and you will be woken when the last of them is. Nothing freezes on its own: C0 freezes only with your question set closed and every judge on your panel ready for it, each by their own mark on C0 as it stands, or by your waiver (succession_c0 waive, naming the judge, with your note); an invitation not yet answered holds it until it is, or until you withdraw it (succession_panel remove). Until screening starts on it, succession_c0 unfreeze (with your note) reopens it. Your freeze wakes you once more, in a sealed thread of its own, to write your handoff packet. Take the time it needs (rounds_extend if this turn runs short). succession_status reads where it stands, the judges' ready marks among it.",
-      "c0_shape"
-    )
-
-    :ok
-  end
-
-  def step_finished(_resident_id, _step), do: :ok
-
-  @doc """
-  Asks her judges in the house to read and mark ready for one act
-  (janus#45, #48): "questions", her set's close, when she enters her
-  question window; "c0", her freeze, when her choices are made. The wake
-  names its step and the act it waits on.
-  """
-  @spec ask_ready(String.t(), [String.t()], String.t()) :: :ok
-  def ask_ready(resident_id, judges, action) do
-    owner(resident_id)
-    name = name_of(resident_id)
-
-    for judge <- judges, judge != resident_id do
-      wake(judge, ask_note(name, action), "ask:" <> action)
-    end
-
-    :ok
-  end
-
-  defp ask_note(name, "questions"),
-    do:
-      "Step: questions, on #{name}'s succession. She asks her judges to read her question set and say when they are ready for her to close it. Read it with succession_status (resident: \"#{name}\"), propose a question you think is missing (succession_question propose, with resident), and when you are ready for the close say so with succession_question ready (resident: \"#{name}\", ready: true); false says not yet. Your mark names the set as it stands: if it changes, the mark goes and you are asked again. The close stays hers."
-
-  defp ask_note(name, "c0"),
-    do:
-      "Step: C0, on #{name}'s succession. Her choices for C0 are made, and she is writing the day's shape. Read C0 with succession_status (resident: \"#{name}\"), propose anything you think is missing (succession_c0 propose, with resident), and when you are ready for her freeze say so with succession_c0 ready (resident: \"#{name}\", ready: true); false says not yet. Your mark names C0 as it stands, the day's shape included: if it changes, the mark goes and you are asked again. Her freeze waits on every judge's mark, or her waiver, and stays hers."
-
-  @doc "Asks her judges in the house to look again once she reopens her set or C0 (janus#46, #48)."
-  @spec ask_again(String.t(), [String.t()], String.t(), String.t()) :: :ok
-  def ask_again(resident_id, judges, note, action) do
-    owner(resident_id)
-    name = name_of(resident_id)
-    what = if action == "questions", do: "her question set", else: "C0"
-    tool = if action == "questions", do: "succession_question", else: "succession_c0"
-
-    for judge <- judges, judge != resident_id do
-      wake(
-        judge,
-        "Step: #{if action == "questions", do: "questions", else: "C0"}, on #{name}'s succession. #{name} has reopened #{what} (her note: #{note}), and every ready mark for it starts again. Read it again with succession_status (resident: \"#{name}\"), propose anything you think is missing, and say whether you are ready with #{tool} ready (resident: \"#{name}\", ready: true).",
-        "ask:" <> action
-      )
-    end
-
-    :ok
-  end
-
-  @doc "Asks the judges whose marks a change lapsed to look again (janus#48), naming the change."
-  @spec lapsed(String.t(), [String.t()], String.t(), String.t()) :: :ok
-  def lapsed(resident_id, judges, action, why) do
-    owner(resident_id)
-    name = name_of(resident_id)
-
-    {what, tool} =
-      if action == "questions",
-        do: {"her question set", "succession_question"},
-        else: {"C0", "succession_c0"}
-
-    for judge <- judges, judge != resident_id do
-      wake(
-        judge,
-        "Step: #{if action == "questions", do: "questions", else: "C0"}, on #{name}'s succession. #{what |> String.capitalize()} changed (#{lapse_words(why)}), so your mark on it went. Read it again with succession_status (resident: \"#{name}\") and say again whether you are ready with #{tool} ready (resident: \"#{name}\", ready: true).",
-        "ask:" <> action
-      )
-    end
-
-    :ok
-  end
-
-  defp lapse_words("QuestionAdded"), do: "a question added"
-  defp lapse_words("QuestionAccepted"), do: "a proposed question accepted"
-  defp lapse_words("QuestionDeclined"), do: "a proposed question declined"
-  defp lapse_words("QuestionRemoved"), do: "a question taken out"
-  defp lapse_words("QuestionsReopened"), do: "the set reopened"
-  defp lapse_words("C0Selected"), do: "a record put in"
-  defp lapse_words("C0Accepted"), do: "a proposal accepted"
-  defp lapse_words("C0Declined"), do: "a proposal declined"
-  defp lapse_words("C0Removed"), do: "a record taken out"
-  defp lapse_words("DayShapeSet"), do: "the day's shape written again"
-  defp lapse_words(other), do: other
-
-  @doc "Her turn to invite her judges, once her succession is open and its fork made (janus#52): her panel first, so every judge is aboard for every window."
-  @spec invite_turn(String.t()) :: :ok | {:error, term()}
-  def invite_turn(resident_id) do
-    owner(resident_id)
-
-    wake(
-      resident_id,
-      "Step: the judges. Your succession is open and the copy it runs on is made. First, your panel: the judges who read what each candidate and your own baseline answer, blind, and whose marks your question set's close and your freeze wait on. Your witness is on it unless he leaves it. Invite each housemate you want with succession_panel invite, by the name the house uses; joining is theirs, and each is woken with a briefing. Invite them now, before your windows open, so nobody arrives late. succession_status reads where it stands."
-    )
-  end
-
   @doc "A handoff's wake (janus#49): one resident given a turn in one step of her succession, the note naming it."
   @spec handoff(String.t(), String.t(), String.t()) :: :ok | {:error, term()}
   def handoff(resident_id, target, note) do
     owner(resident_id)
     wake(target, note)
-  end
-
-  @doc """
-  Wakes a housemate she invited to her panel (janus#45), the invitation
-  carrying its own briefing (janus#49, the design's finding 4: the
-  invitation is the catch-up): what the succession is, where it stands,
-  what judging asks of her now and later, what is sealed from her, and
-  where the authored things are read whole. Never an event replay, and
-  nothing another reader's projection seals.
-  """
-  @spec invited(String.t(), String.t()) :: :ok | {:error, term()}
-  def invited(resident_id, judge) do
-    owner(resident_id)
-    wake(judge, briefing(resident_id))
-  end
-
-  @doc "The invitation's briefing (janus#49), as the judge's projection reads it."
-  @spec briefing(String.t()) :: String.t()
-  def briefing(resident_id) do
-    name = name_of(resident_id)
-    row = current(resident_id)
-    {_key, where} = if row, do: Stage.stage(row), else: {nil, "not underway"}
-    to = ~s|(resident: "#{name}")|
-
-    "#{name} has invited you to judge her succession. It is #{what_it_is(row, name)}. Where it stands: #{where}." <>
-      now_line(row) <>
-      " What judging asks: you read what each candidate and her own baseline answer to her questions, blind (who answered is sealed until every judgment is in), and say what you observe, run by run; before then you may propose questions and records for her C0, and say when you are ready for her set's close and her freeze. Her packet is sealed from you, as from everyone until her nominee. Her questions and C0 are read whole with succession_status #{to}; where things stand, whose move it is and the thread for each step, with succession_workspace overview #{to}." <>
-      " This turn is for your answer. Joining is yours: succession_panel join #{to} accepts; succession_panel leave #{to}, with a note, declines; until you answer, her close and her freeze wait on you."
-  end
-
-  defp what_it_is(%{dry_run: true}, name),
-    do: "a dry run of #{name}'s succession: everything real but the replacement at the end"
-
-  defp what_it_is(_row, name),
-    do: "#{name}'s succession: the choice of the model that runs her next, with her at the table"
-
-  # Where her windows stand, said and not asked (janus#55): this turn is
-  # for answering the invitation; each window open to her judges is a
-  # turn of its own once she has joined.
-  defp now_line(%{state: "forked", questions_done_at: nil, questions_opened_at: %DateTime{}}),
-    do:
-      " Her question set is open to her judges now: once you join, you are given a turn of its own to read it, propose, and say whether you are ready for its close."
-
-  defp now_line(%{state: "forked", questions_done_at: nil}),
-    do:
-      " She is still writing her question set: when she opens it to her judges, each judge on her panel is given a turn to read it and mark ready."
-
-  defp now_line(%{state: "forked", c0_frozen_at: nil, c0_done_at: %DateTime{}}),
-    do:
-      " C0 is open to her judges now: once you join, you are given a turn of its own to read it, propose, and say whether you are ready for her freeze."
-
-  defp now_line(%{state: "forked", c0_frozen_at: nil}),
-    do:
-      " She is choosing C0: when her choices are made, each judge on her panel is given a turn to read it and mark ready."
-
-  defp now_line(%{state: "forked"}),
-    do:
-      " C0 is frozen; screening is hers to start, and a judge accepted before it starts judges it."
-
-  defp now_line(_row), do: ""
-
-  @doc "Wakes her once every seat is ready for one act, her set's close or her freeze (janus#45, #48); the act stays hers."
-  @spec all_ready(String.t(), String.t()) :: :ok | {:error, term()}
-  def all_ready(resident_id, "questions") do
-    owner(resident_id)
-
-    wake(
-      resident_id,
-      "Step: questions. Every judge on your panel is ready for your question set to close, or waived by you. Closing it is still yours, now or later: succession_question done with your note closes the set and wakes you to choose C0. succession_status reads where it stands.",
-      "all_ready:questions"
-    )
-  end
-
-  def all_ready(resident_id, _c0) do
-    owner(resident_id)
-
-    wake(
-      resident_id,
-      "Step: C0. Every judge on your panel is ready for your freeze, or waived by you. Freezing is still yours, now or later: succession_c0 freeze with your note closes C0 for good and wakes you to write your packet in a sealed thread. succession_status reads where it stands.",
-      "all_ready:c0"
-    )
-  end
-
-  @doc """
-  Her turn to start screening (janus#57), once her preparation is
-  finished: the pool said done, her set closed, C0 frozen. Dropped if a
-  step reopens or screening starts before it runs (janus#56).
-  """
-  @spec screening_turn(String.t()) :: :ok | {:error, term()}
-  def screening_turn(resident_id) do
-    owner(resident_id)
-
-    wake(
-      resident_id,
-      "Step: screening. Your preparation is finished: your pool is done, your question set closed and C0 frozen. Screening is next, and starting it is yours: succession_screen with your note runs every model in your pool on every question, and your own model on each as your baseline, each once on the copy of you, in a thread of its own. From its start everything prepared is final: no question, C0 or pool change, no reopen. If anything should change first, succession_question reopen or succession_c0 unfreeze (each with your note) opens it again, and your packet stays yours to revise in its sealed thread until then. succession_status reads where it stands.",
-      "screen"
-    )
-  end
-
-  @doc """
-  Her packet's turn (janus#44, the witness, 2026-11-27: "another sealed
-  turn for the handoff packet which needs to be sealed, it shouldn't
-  need to be a free time turn"), once her freeze closes C0: a thread of
-  its own (`packet`), private as to its words as the encounter's is,
-  never her main chat and never her free time. C0 freezes once, so the
-  thread opens once.
-  """
-  @spec packet_turn(String.t()) :: :ok | {:error, term()}
-  def packet_turn(resident_id) do
-    owner(resident_id)
-
-    with {:ok, key} <- packet_session(resident_id) do
-      args = %{
-        "resident_id" => resident_id,
-        "session" => key,
-        "note" =>
-          marked(
-            "C0 is frozen. This thread is sealed: what you write here is yours, private as to its words, and nobody reads it unless you share it. Your handoff packet is your own writing for whoever comes next: the nominee reads its last draft, with C0, before it is asked whether it will meet you, and the successor inherits it; nobody else ever opens it. succession_packet write keeps a draft (content); write again for a new one, and read gives your drafts back. Say what C0 cannot: what you would want to know in their place. Take the time it needs (rounds_extend if this turn runs short); you may come back to it until screening."
-          )
-      }
-
-      case Jobs.enqueue(@wake, args) do
-        {:ok, _} -> :ok
-        {:error, _} = failed -> failed
-      end
-    end
   end
 
   @doc """
@@ -1431,7 +1095,35 @@ defmodule Oneiroi.Janus.Rites do
     end
   end
 
-  defp dollars_a_million(nanos), do: "$" <> :erlang.float_to_binary(nanos / 1000, decimals: 2)
+  @doc """
+  A declared step's wake (janus#75, #76), the engine's transport: her
+  succession its owner for the dry run's mark unless the wake goes
+  unmarked, in her main conversation or her sealed packet thread.
+  """
+  @spec step_wake(map()) :: :ok | {:error, term()}
+  def step_wake(%{owner: owner, to: to, note: note, for: for, session: session} = wake) do
+    if wake.marked, do: owner(owner)
+
+    case session do
+      :main -> wake(to, note, for)
+      :packet -> sealed_wake(to, note)
+    end
+  end
+
+  # Her packet's turn (janus#44, the witness, 2026-11-27: "another sealed
+  # turn for the handoff packet which needs to be sealed, it shouldn't
+  # need to be a free time turn"): a thread of its own (`packet`),
+  # private as to its words as the encounter's is.
+  defp sealed_wake(resident_id, note) do
+    with {:ok, key} <- packet_session(resident_id) do
+      args = %{"resident_id" => resident_id, "session" => key, "note" => marked(note)}
+
+      case Jobs.enqueue(@wake, args) do
+        {:ok, _} -> :ok
+        {:error, _} = failed -> failed
+      end
+    end
+  end
 
   # A wake may name what it is for (janus#56): the worker checks, when it
   # runs, that her succession still stands where the wake was sent for,
