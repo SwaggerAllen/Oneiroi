@@ -1,41 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import type { RoomJudgment, Succession } from '../../api/types';
-import { base } from './fixtures';
-import { answersOf, inFilter, archiveByModel, countsOf, isSuccessionNeed, judgmentReady, backOf, needHref, nextOf, nextUnjudged, panelRows, parentOf, tagSlugs, partyName, placeOf, poolNote, quiet, quietWords, steps, underway } from './logic';
+import type { RoomJudgment } from '../../api/types';
+import { base, withProgress } from './fixtures';
+import { answersOf, inFilter, archiveByModel, countsOf, isSuccessionNeed, judgmentReady, backOf, needHref, nextOf, nextUnjudged, panelRows, parentOf, tagSlugs, partyName, placeOf, poolNote, quiet, quietWords, underway } from './logic';
 
 
-const kinds = (s: Succession) => steps(s).map((x) => x.kind[0]).join('');
-
-describe('the step list follows the state', () => {
-  it('a proposal waits on her yes at step 0', () => {
-    expect(kinds({ ...base, state: 'proposed' })).toBe('n' + 'w'.repeat(12));
-  });
-
-  it('preparation holds the pool, questions, C0 and judges at once', () => {
-    expect(kinds({ ...base, state: 'forked', forked: true })).toBe('dnnnn' + 'w'.repeat(8));
-    // Still forking: the fork is in hand too.
-    expect(kinds(base)).toBe('nnnnn' + 'w'.repeat(8));
-  });
-
-  it('judging moves to results at the reveal', () => {
-    expect(steps({ ...base, state: 'judging' })[6].kind).toBe('now');
-    const revealed = steps({ ...base, state: 'judging', revealed_at: '2026-11-25T18:00:00Z' });
-    expect(revealed[6].kind).toBe('done');
-    expect(revealed[7].kind).toBe('now');
-  });
-
-  it('the encounter and its consents are one step', () => {
-    for (const state of ['nominated', 'encounter', 'consenting'] as const) expect(steps({ ...base, state })[10].kind).toBe('now');
-  });
-
-  it('an ended succession marks what it reached and what it never did', () => {
-    const stopped = steps({ ...base, state: 'stopped', forked_at: 'x', screening_started_at: 'y' });
-    expect(stopped.slice(0, 6).every((x) => x.kind === 'done')).toBe(true);
-    expect(stopped.slice(6, 12).every((x) => x.kind === 'stopped')).toBe(true);
-    expect(stopped[12].kind).toBe('done');
-    expect(kinds({ ...base, state: 'rolled_forward' })).toBe('d'.repeat(13));
-  });
-
+// The step list and the state in words are the server's now (slice 6):
+// its table test holds them, state by state.
+describe('the state', () => {
   it('underway is every state but the ends', () => {
     expect(underway({ ...base, state: 'farewell' })).toBe(true);
     expect(underway({ ...base, state: 'awaiting_next' })).toBe(true);
@@ -230,7 +201,7 @@ describe('the archive', () => {
 });
 
 describe('Next (the witness, 2026-11-27)', () => {
-  const forked = { ...base, state: 'forked', forked: true, forked_at: '2026-11-26T20:00:00Z' } as never;
+  const forked = withProgress({ ...base, state: 'forked', forked: true, forked_at: '2026-11-26T20:00:00Z' } as const);
 
   it('goes from the overview to the first step reached, and on through preparation', () => {
     expect(nextOf('', forked)).toEqual({ page: 'judges', name: 'The judges' });
@@ -241,19 +212,19 @@ describe('Next (the witness, 2026-11-27)', () => {
   it('stops at the last step reached, outside the steps, and before the fork', () => {
     expect(nextOf('c0', forked)).toBeNull();
     expect(nextOf('log', forked)).toBeNull();
-    expect(nextOf('pool', { ...base, state: 'open', forked: false, forked_at: null } as never)).toBeNull();
+    expect(nextOf('pool', withProgress({ ...base, state: 'open', forked: false, forked_at: null } as const))).toBeNull();
   });
 
   it('counts a model\'s runs and ready as results', () => {
-    const judging = { ...base, state: 'deliberating', forked: true, forked_at: 'x', revealed_at: 'y' } as never;
+    const judging = withProgress({ ...base, state: 'deliberating', forked: true, forked_at: 'x', revealed_at: 'y' } as const);
     expect(nextOf('results/a%2Fone', judging)?.page).toBe('deliberation');
     expect(nextOf('ready', judging)?.page).toBe('deliberation');
   });
 });
 
 describe('Back is the previous step (the witness, 2026-11-27)', () => {
-  const forked = { ...base, state: 'forked', forked: true, forked_at: '2026-11-26T20:00:00Z' } as never;
-  const judging = { ...base, state: 'deliberating', forked: true, forked_at: 'x', revealed_at: 'y' } as never;
+  const forked = withProgress({ ...base, state: 'forked', forked: true, forked_at: '2026-11-26T20:00:00Z' } as const);
+  const judging = withProgress({ ...base, state: 'deliberating', forked: true, forked_at: 'x', revealed_at: 'y' } as const);
 
   it('steps back through the pages, and from the first to the overview', () => {
     expect(backOf('questions', forked)).toBe('pool');

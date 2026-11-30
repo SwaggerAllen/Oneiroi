@@ -2,9 +2,10 @@ import type { Category, JudgingAnswer, JudgingUnit, ModelCounts, NeedsYouEntry, 
 import { documentPath, RECORD_KINDS } from '../chat/cite';
 import { formatSettings, type Location } from '../state/routes';
 
-// What the succession's screens work out (screen:next-succession): the
-// step list from its state, whose a party is, counts for a witness. The
-// screens track the state; they never ask the resident anything.
+// What the succession's screens work out (screen:next-succession): whose
+// a party is, counts for a witness. The step list and the state in words
+// are the server's (`Succession.progress`, slice 6). The screens track
+// the state; they never ask the resident anything.
 
 /** The states a succession ends in: nothing more happens in it. */
 export const ENDED: readonly SuccessionState[] = ['rolled_forward', 'rehearsed', 'stopped', 'declined', 'withdrawn'];
@@ -27,129 +28,12 @@ export const forkWaitsOnBackup = (s: Succession | null | undefined): boolean => 
 /** Preparation (pool, questions, C0, the judges) is open in these two. */
 export const preparing = (s: Succession | null | undefined) => !!s && (s.state === 'open' || s.state === 'forked');
 
-export type StepKind = 'done' | 'now' | 'waits' | 'stopped';
-
-export interface Step {
-  n: number;
-  name: string;
-  /** The page under `#/settings/succession/`, or null for a step with none. */
-  page: string | null;
-  kind: StepKind;
-}
-
-const STEPS: { name: string; page: string | null }[] = [
-  { name: 'Opened · the fork', page: null },
-  // Her first turn after the fork is her panel's (janus#52).
-  { name: 'The judges', page: 'judges' },
-  { name: 'The pool', page: 'pool' },
-  { name: 'The questions', page: 'questions' },
-  { name: 'C0', page: 'c0' },
-  { name: 'Screening', page: null },
-  { name: 'Judging', page: 'judge' },
-  { name: 'Results · ready', page: 'results' },
-  { name: 'Deliberation', page: 'deliberation' },
-  { name: 'Her evidence · her nomination', page: 'evidence' },
-  { name: 'Encounter and consents', page: 'encounter' },
-  { name: 'Farewell · the final gate', page: 'farewell' },
-  { name: 'Outcome', page: 'outcome' },
-];
-
-/** The steps in hand now, as [first, last] indices: preparation is four at once. */
-export function current(s: Succession): [number, number] {
-  switch (s.state) {
-    case 'proposed':
-      return [0, 0];
-    case 'open':
-      return s.forked ? [1, 4] : [0, 4];
-    case 'forked':
-      return [1, 4];
-    case 'screening':
-      return [5, 5];
-    case 'judging':
-      return s.revealed_at ? [7, 7] : [6, 6];
-    case 'deliberating':
-      return [8, 8];
-    case 'deciding':
-      return [9, 9];
-    case 'nominated':
-    case 'encounter':
-    case 'consenting':
-      return [10, 10];
-    case 'farewell':
-      return [11, 11];
-    default:
-      return [12, 12];
-  }
-}
-
-/** The last step an ended succession reached, from what it recorded. */
-export function reached(s: Succession): number {
-  if (s.farewell_opened_at) return 11;
-  if (s.nominee_joined_at || s.nominated_at) return s.nominee_joined_at ? 10 : 9;
-  if (s.deliberation_opened_at) return 8;
-  if (s.revealed_at) return 7;
-  if (s.screening_finished_at) return 6;
-  if (s.screening_started_at) return 5;
-  if (s.forked_at) return 4;
-  return -1;
-}
-
-/** Each step with whether it is done, in hand, waiting, or never reached. */
-export function steps(s: Succession): Step[] {
-  if (ENDED.includes(s.state)) {
-    const last = s.state === 'rolled_forward' || s.state === 'rehearsed' ? 11 : reached(s);
-    return STEPS.map((step, n) => ({ n, ...step, kind: n === 12 || n <= last ? 'done' : 'stopped' }));
-  }
-  const [first, last] = current(s);
-  return STEPS.map((step, n) => ({ n, ...step, kind: n < first ? 'done' : n <= last ? 'now' : 'waits' }));
-}
+export type { StepKind } from '../../api/types';
 
 /** Screening's progress in words (janus#58): the runs, then her baseline. */
 export function screeningLine(c: ScreeningCounts): string {
   const failed = c.runs_failed ? `, ${c.runs_failed} failed` : '';
   return `${c.runs_answered + c.runs_failed} of ${c.runs} runs answered${failed} · her baseline ${c.baseline_answered} of ${c.baseline}`;
-}
-
-/** The state in words, for the "Now" line and the chat's banner. */
-export function stateWords(s: Succession, name: string, p?: Preparation): string {
-  switch (s.state) {
-    case 'proposed':
-      return `proposed · waiting on ${name}'s answer`;
-    case 'open':
-      return s.forked ? 'open · preparing' : forkWaitsOnBackup(s) ? 'open · the fork waits on the backup repository' : 'open · the fork is being made';
-    case 'forked':
-      return 'preparing · the pool, the questions, C0, the judges';
-    case 'screening':
-      return p?.screening ? `screening · ${screeningLine(p.screening)}` : 'screening';
-    case 'judging':
-      return s.revealed_at ? 'judging · results revealed' : 'judging · blind';
-    case 'deliberating':
-      return `deliberating · round ${s.round ?? 1}`;
-    case 'deciding':
-      return `${name} is reading the evidence`;
-    case 'nominated':
-      return `${name} nominated ${s.nominee ?? 'a candidate'}`;
-    case 'encounter':
-      return 'the encounter';
-    case 'consenting':
-      return 'consents';
-    case 'farewell':
-      return 'her farewell is open';
-    case 'awaiting_next':
-      return `a no · waiting on ${name} to say what next`;
-    case 'rolling':
-      return s.cutover_failure ? 'the cutover did not run' : 'rolling forward';
-    case 'rolled_forward':
-      return 'rolled forward';
-    case 'rehearsed':
-      return 'rehearsed · a dry run, nothing replaced';
-    case 'stopped':
-      return 'stopped';
-    case 'declined':
-      return 'declined';
-    case 'withdrawn':
-      return 'withdrawn';
-  }
 }
 
 /** Whose a party is, in words: you, her, or a house member by name. */
@@ -288,7 +172,7 @@ export function nextOf(path: string, s: Succession | null | undefined): { page: 
   if (!s || locked(s)) return null;
   const [first] = path.split('/');
   const own = STEP_OF[first] ?? first;
-  const list = steps(s);
+  const list = s.progress.steps;
   const at = path === '' ? -1 : list.findIndex((step) => step.page === own);
   if (path !== '' && at < 0) return null;
   const next = list.slice(at + 1).find((step) => step.page && (step.kind === 'done' || step.kind === 'now'));
@@ -308,7 +192,7 @@ export function backOf(path: string, s: Succession | null | undefined): string |
   const up = parentOf(path);
   if (up !== '' || !s) return up;
   const [first] = path.split('/');
-  const list = steps(s);
+  const list = s.progress.steps;
   const at = list.findIndex((step) => step.page === first);
   if (at < 0) return '';
   const prev = list
