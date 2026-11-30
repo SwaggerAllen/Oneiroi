@@ -371,6 +371,10 @@ defmodule Oneiroi.Janus.Commands do
     use Oneiroi.Command, fields: [:id, :reason]
   end
 
+  defmodule RetryCutover do
+    use Oneiroi.Command, decision: true, fields: [:id]
+  end
+
   defmodule RecordDiscard do
     use Oneiroi.Command, fields: [:id, :copy_id]
   end

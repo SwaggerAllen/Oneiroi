@@ -14,6 +14,7 @@ export const base: Succession = {
   fork_sequence: null,
   forked_at: '2026-11-23T09:01:00Z',
   fork_failure: null,
+  cutover_failure: null,
   backup_url: null,
   backup_visibility: null,
   backup_push: null,

@@ -131,4 +131,21 @@ defmodule OneiroiWeb.SuccessionRoutesTest do
            |> post("/v1/residents/#{ctx.id}/succession/pool/check", %{})
            |> json_response(422)
   end
+
+  test "run the cutover again is the witness's, and only for a failure standing while rolling (janus#73)",
+       ctx do
+    her = Actor.new(:resident, ctx.id, "fake/model")
+    {:ok, _} = Janus.propose(ctx.id, true, "if you want it", ctx.andrew)
+    :ok = Janus.open(ctx.id, "yes", her)
+    assert %{failure: 0} = Oban.drain_queue(queue: :janus_fork, with_safety: false)
+
+    assert %{"succession" => %{"state" => "forked", "cutover_failure" => nil}} =
+             ctx |> conn_for() |> get("/v1/residents/#{ctx.id}/succession") |> json_response(200)
+
+    assert %{"error" => %{"kind" => "janus_stage"}} =
+             ctx
+             |> conn_for()
+             |> post("/v1/residents/#{ctx.id}/succession/cutover/retry", %{})
+             |> json_response(422)
+  end
 end

@@ -1070,6 +1070,8 @@ export interface Succession {
   fork_sequence: number | null;
   forked_at: string | null;
   fork_failure: string | null;
+  /** Why the cutover did not run, as recorded (janus#73): the refusal's site; null when none stands. */
+  cutover_failure: string | null;
   backup_url: string | null;
   backup_visibility: string | null;
   backup_push: string | null;

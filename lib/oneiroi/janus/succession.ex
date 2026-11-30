@@ -119,6 +119,7 @@ defmodule Oneiroi.Janus.Succession do
     Commands.ChooseNext,
     Commands.RecordCutover,
     Commands.FailCutover,
+    Commands.RetryCutover,
     Commands.RecordDiscard
   ]
   @decided [
@@ -152,6 +153,7 @@ defmodule Oneiroi.Janus.Succession do
     Events.RolledForward,
     Events.Rehearsed,
     Events.CutoverFailed,
+    Events.CutoverRetried,
     Events.ForkDiscarded
   ]
   @screened [

@@ -132,7 +132,7 @@ export function stateWords(s: Succession, name: string, p?: Preparation): string
     case 'awaiting_next':
       return `a no · waiting on ${name} to say what next`;
     case 'rolling':
-      return 'rolling forward';
+      return s.cutover_failure ? 'the cutover did not run' : 'rolling forward';
     case 'rolled_forward':
       return 'rolled forward';
     case 'rehearsed':
@@ -436,4 +436,24 @@ export function tagSlugs(ids: string[] | undefined, set: { tag_id: string; slug:
   const known = (set ?? []).filter((t) => mine.has(t.tag_id));
   const unknown = [...mine].filter((id) => !known.some((t) => t.tag_id === id));
   return [...known.map((t) => t.slug), ...unknown.map(shortTag)];
+}
+
+/**
+ * A failed cutover's record in words (janus#73): the roll-forward's own
+ * refusals named, with what fixes them (the error vocabulary's remedy,
+ * janus.ex); anything else said as recorded. `backup` when setting the
+ * backup repository is the fix.
+ */
+export function cutoverFailure(recorded: string): { words: string; remedy: string; backup: boolean } {
+  switch (recorded) {
+    case 'janus_cutover_no_backup':
+    case 'janus_no_backup':
+      return { words: 'no backup repository is set, so her former self could not be kept and nothing was replaced', remedy: 'Set the backup repository, then run it again.', backup: true };
+    case 'janus_cutover_token':
+      return { words: "the backup repository's token does not open, so her former self could not be kept and nothing was replaced", remedy: 'Set the backup repository again with a token that opens, then run it again.', backup: true };
+    case 'janus_cutover_unnamed':
+      return { words: 'the fork or the nominee is not named', remedy: 'This is a fault to report; running it again will refuse the same way.', backup: false };
+    default:
+      return { words: `it stopped at ${recorded}`, remedy: 'Read what it left before running it again.', backup: false };
+  }
 }

@@ -37,6 +37,12 @@ export function Steps({ s, p, back }: { s: Succession | null; p: Preparation | u
         <section className={`${settingsCss.card} ${css.now}`} aria-label="Now">
           <Row left={<strong>Now</strong>} right={<Chip kind={underway(s) ? 'now' : 'muted'}>{stateWords(s, name, p)}</Chip>} />
           {s.ended_note && <p className={settingsCss.note}>{s.ended_note}</p>}
+          {/* A failed cutover, said where the stage is (janus#73). */}
+          {s.state === 'rolling' && s.cutover_failure && (
+            <button type="button" className={settingsCss.linkButton} onClick={() => go('outcome')}>
+              Why, and run it again ›
+            </button>
+          )}
         </section>
       )}
       {/* Next to where it says it ended, not under thirteen steps (the witness, 2026-11-27: no button anywhere). */}

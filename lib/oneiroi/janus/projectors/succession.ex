@@ -809,6 +809,11 @@ defmodule Oneiroi.Janus.Projectors.Succession do
     set(multi, e, cutover_failure: e.reason)
   end)
 
+  # Run again by her witness (janus#73): the failure no longer stands.
+  fold(%Events.CutoverRetried{} = e, _metadata, fn multi ->
+    set(multi, e, cutover_failure: nil)
+  end)
+
   fold(%Events.ForkDiscarded{} = e, _metadata, fn multi ->
     if e.copy_id,
       do: set(multi, e, fork_discarded_at: e.at),

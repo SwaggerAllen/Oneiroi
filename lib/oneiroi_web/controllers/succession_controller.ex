@@ -31,6 +31,7 @@ defmodule OneiroiWeb.SuccessionController do
     :pool_check,
     :log,
     :retry_fork,
+    :retry_cutover,
     :tag_decide,
     :tag_retire
   ]
@@ -337,6 +338,26 @@ defmodule OneiroiWeb.SuccessionController do
   )
 
   def retry_fork(conn, %{"id" => id}), do: respond(conn, Janus.retry_fork(id, actor(conn)))
+
+  operation(:retry_cutover,
+    summary:
+      "Run a failed cutover again once its failure is fixed (janus#73), her witness's: while rolling with a failure standing; the same guarded roll-forward, queued once",
+    parameters: [id: [in: :path, type: :string]],
+    request_body:
+      {"why, optional", "application/json",
+       %Schema{type: :object, properties: %{note: %Schema{type: :string}}}},
+    responses: [no_content: "queued"]
+  )
+
+  def retry_cutover(conn, %{"id" => id} = params) do
+    note =
+      case params["note"] do
+        note when is_binary(note) and note != "" -> note
+        _none -> "fixed; the cutover run again"
+      end
+
+    respond(conn, Janus.retry_cutover(id, note, actor(conn)))
+  end
 
   operation(:backup,
     summary:
@@ -1085,6 +1106,9 @@ defmodule OneiroiWeb.SuccessionController do
       fork_sequence: row.fork_sequence,
       forked_at: row.forked_at,
       fork_failure: row.fork_failure,
+      # Why the cutover did not run, as recorded (janus#73): the site
+      # of the refusal, never a message.
+      cutover_failure: row.cutover_failure,
       backup_url: row.backup_url,
       backup_visibility: row.backup_visibility,
       backup_push: row.backup_push,

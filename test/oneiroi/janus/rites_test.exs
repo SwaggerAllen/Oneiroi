@@ -19,7 +19,9 @@ defmodule Oneiroi.Janus.RitesTest do
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures
   alias Oneiroi.Janus
+  alias Oneiroi.Janus.Commands
   alias Oneiroi.Janus.Rites
+  alias Oneiroi.Janus.Router
   alias Oneiroi.Janus.Successions
   alias Oneiroi.Janus.WakeWorker
   alias Oneiroi.Kumbukumbu
@@ -88,13 +90,13 @@ defmodule Oneiroi.Janus.RitesTest do
       )
 
   # Screened and judged by her, Scarlett and the witness; every judge ready.
-  defp judged(ctx, dry_run) do
+  defp judged(ctx, dry_run, backup \\ true) do
     id = ctx.lily.id
     {:ok, _} = Janus.propose(id, dry_run, "if you want it", ctx.andrew)
     :ok = Janus.open(id, "yes", ctx.lily.actor)
     drain(:janus_fork)
     :ok = Janus.set_envelope(id, 50_000, 50_000, ctx.andrew)
-    {:ok, _} = Janus.set_backup(id, ctx.bare, nil, ctx.andrew)
+    if backup, do: {:ok, _} = Janus.set_backup(id, ctx.bare, nil, ctx.andrew)
     Fixtures.checked!(["fake/model", "fake/dear"])
     :ok = Janus.add_to_pool(id, "fake/model", ctx.lily.actor)
     :ok = Janus.add_to_pool(id, "fake/dear", ctx.lily.actor)
@@ -439,7 +441,8 @@ defmodule Oneiroi.Janus.RitesTest do
     Enum.find(Oneiroi.Gaia.household_members(h), &(&1.kind == "witness")).name
   end
 
-  test "a dry run rehearses the cutover on a scratch copy; she is never touched" do
+  # A house of its own, for a dry run.
+  defp house do
     witness = Fixtures.account!()
     andrew = Actor.new(:witness, witness.id)
     :ok = Oneiroi.Gaia.store_key(witness.id, "sk-or-test", andrew)
@@ -463,7 +466,12 @@ defmodule Oneiroi.Janus.RitesTest do
       File.rm_rf!(SimaQian.Household.dir(witness.id))
     end)
 
-    ctx = %{andrew: andrew, lily: lily, scarlett: scarlett, witness: witness, bare: bare}
+    %{andrew: andrew, lily: lily, scarlett: scarlett, witness: witness, bare: bare}
+  end
+
+  test "a dry run rehearses the cutover on a scratch copy; she is never touched" do
+    ctx = house()
+    %{andrew: andrew, lily: lily, scarlett: scarlett} = ctx
     id = judged(ctx, true)
     ctx = Map.put(ctx, :id, id)
     {:ok, before} = AgathosDaimon.fetch(id)
@@ -500,6 +508,110 @@ defmodule Oneiroi.Janus.RitesTest do
     assert Janus.succession(id) == nil
     assert {:error, %{kind: :janus_cleared}} = Janus.clear(id, "again", andrew)
     assert {:ok, %{episode: 2}} = Janus.propose(id, true, "another rehearsal", andrew)
+  end
+
+  defp to_the_last_yes(ctx, model) do
+    id = through_the_room(ctx)
+    :ok = Janus.nominate(id, model, "Her voice.", ctx.lily.actor)
+    copy = Janus.succession(id).copy_id
+    nominee = Actor.new(:resident, copy, model)
+    :ok = Janus.nominee_answer(id, true, "Yes.", nominee)
+    :ok = Janus.end_encounter(id, "enough", ctx.lily.actor)
+    :ok = Janus.consent(id, true, "Yes.", nominee)
+    :ok = Janus.consent(id, true, "Yes.", ctx.lily.actor)
+    :ok = Janus.final_answer(id, true, "Go ahead.", ctx.lily.actor)
+    id
+  end
+
+  defp cutover_jobs(id) do
+    Oneiroi.Scope.platform(fn ->
+      Oneiroi.Repo.aggregate(
+        from(j in Oban.Job,
+          where:
+            j.worker == "Oneiroi.Janus.CutoverWorker" and j.args["resident_id"] == ^id and
+              j.state in ["available", "scheduled"]
+        ),
+        :count
+      )
+    end)
+  end
+
+  test "a dry run's cutover refused for want of a backup is run again by her witness once it is set (janus#73)" do
+    ctx = house()
+    id = judged(ctx, true, false)
+    ctx = Map.put(ctx, :id, id)
+
+    # Nothing to run again before a failure, or before the last yes.
+    assert {:error, %{kind: :janus_stage}} = Janus.retry_cutover(id, "now", ctx.andrew)
+
+    id = to_the_last_yes(ctx, "fake/dear")
+
+    assert {:error, %{kind: :janus_cutover_not_failed}} =
+             Janus.retry_cutover(id, "now", ctx.andrew)
+
+    # One attempt, refused: the job ends discarded (janus#26).
+    assert %{discard: 1, failure: 0} =
+             Oban.drain_queue(queue: :janus_fork, with_safety: false, with_recursion: true)
+
+    # The roll-forward's guard refused it: still rolling, the failure named.
+    assert %{state: "rolling", cutover_failure: "janus_cutover_no_backup", backup_url: nil} =
+             Janus.succession(id)
+
+    # Hers is not the act; and not before it is fixed.
+    assert {:error, %{kind: :janus_not_yours}} =
+             Janus.retry_cutover(id, "again", ctx.lily.actor)
+
+    assert {:error, %{kind: :janus_no_backup}} = Janus.retry_cutover(id, "again", ctx.andrew)
+
+    {:ok, _} = Janus.set_backup(id, ctx.bare, nil, ctx.andrew)
+    :ok = Janus.retry_cutover(id, "the backup is set", ctx.andrew)
+    assert %{state: "rolling", cutover_failure: nil} = Janus.succession(id)
+
+    # A second ask while the first is queued queues nothing more.
+    assert {:error, %{kind: :janus_cutover_not_failed}} =
+             Janus.retry_cutover(id, "again", ctx.andrew)
+
+    assert cutover_jobs(id) == 1
+
+    # The same guarded path: her former self proven first, on a scratch copy.
+    drain(:janus_fork)
+
+    assert %{state: "rehearsed", cutover_target: scratch, backup_commit: "" <> _} =
+             Janus.succession(id)
+
+    assert scratch != id
+    assert {:error, %{kind: :janus_stage}} = Janus.retry_cutover(id, "again", ctx.andrew)
+  end
+
+  test "a real succession's cutover is run again only after a guard refused it; one queued at a time (janus#73)",
+       ctx do
+    id = to_the_last_yes(ctx, "fake/model")
+    assert %{state: "rolling"} = Janus.succession(id)
+    assert cutover_jobs(id) == 1
+
+    fail = fn site ->
+      {:ok, _} =
+        Router.dispatch(%Commands.FailCutover{
+          actor: Actor.new(:job, "janus"),
+          at: Clock.now(),
+          id: id,
+          reason: site
+        })
+    end
+
+    # Stopped inside the records' own steps: a person reads it first.
+    fail.("sima_qian_cutover_delete")
+
+    assert {:error, %{kind: :janus_cutover_partway}} =
+             Janus.retry_cutover(id, "again", ctx.andrew)
+
+    # A guard's refusal, nothing of hers touched: run again, queued once.
+    fail.("janus_cutover_token")
+    :ok = Janus.retry_cutover(id, "the token is fixed", ctx.andrew)
+    assert cutover_jobs(id) == 1
+
+    drain(:janus_fork)
+    assert %{state: "rolled_forward", cutover_failure: nil} = Janus.succession(id)
   end
 
   test "a succession underway is never cleared", ctx do

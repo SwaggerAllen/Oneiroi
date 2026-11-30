@@ -325,6 +325,15 @@ The witness's rulings the screens hold to:
   2026-11-29), with a why and asked twice: the screens go back to where
   a new succession starts, its records kept, this page and its archive
   no longer showing it.
+  While rolling, **Rolling forward**; or, when the cutover did not run
+  (janus#73, the witness, 2026-11-30), **The cutover did not run** in
+  its place: the failure in words (no backup repository set, its token
+  not opening, the fork or nominee unnamed, or the recorded site said as
+  it is) with what fixes it, **Set the backup repository ›** back to the
+  steps page's backup card when that is the fix, and **Run it again**,
+  held until a backup is set when its want was the failure. The steps
+  page's Now line says "the cutover did not run", with **Why, and run it
+  again ›** to here. Clearing a stuck dry run is not built.
 - **Disclosure log** (`log`). Every serving, newest first: to whom, the
   stage, what, its reference and digest.
 - **Her side** (`hers`). Her succession tools by name and what each

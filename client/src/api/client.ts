@@ -1207,6 +1207,8 @@ export const api = {
   clearSuccession: (residentId: string, note: string) => call<void>('POST', `/v1/residents/${residentId}/succession/clear`, { note }),
   // The fork made again for an open succession with none (janus#35).
   retryFork: (residentId: string) => call<void>('POST', `/v1/residents/${residentId}/succession/fork`),
+  // A failed cutover run again once fixed (janus#73), the witness's.
+  retryCutover: (residentId: string, note?: string) => call<void>('POST', `/v1/residents/${residentId}/succession/cutover/retry`, note ? { note } : {}),
   successionBackup: (residentId: string, url: string, token: string) =>
     call<{ visibility: string; push: string }>('PUT', `/v1/residents/${residentId}/succession/backup`, { url, token }),
   /** The envelope, with its cap on the pool's models: null for none (janus#40). */

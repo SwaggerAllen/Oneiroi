@@ -94,12 +94,14 @@ defmodule Oneiroi.Janus do
       CutoverWorker,
       Commands.RecordCutover,
       Commands.FailCutover,
+      Commands.RetryCutover,
       Commands.RecordDiscard,
       Events.ForkDiscarded,
       DiscardWorker,
       Events.RolledForward,
       Events.Rehearsed,
       Events.CutoverFailed,
+      Events.CutoverRetried,
       Rites,
       TimerWorker,
       EncounterWorker,
@@ -422,6 +424,7 @@ defmodule Oneiroi.Janus do
       {Oneiroi.Janus.Events.RolledForward, 1},
       {Oneiroi.Janus.Events.Rehearsed, 1},
       {Oneiroi.Janus.Events.CutoverFailed, 1},
+      {Oneiroi.Janus.Events.CutoverRetried, 1},
       {Oneiroi.Janus.Events.ForkDiscarded, 1}
     ]
   end
@@ -583,7 +586,13 @@ defmodule Oneiroi.Janus do
        remedy: "choose one"},
       {:janus_no_backup,
        "no backup repository is set, or its token does not open, so her former self cannot be kept and nothing is replaced",
-       remedy: "the witness sets the backup repository; the cutover then runs again"},
+       remedy:
+         "the witness sets the backup repository, then runs the cutover again from the Outcome page"},
+      {:janus_cutover_not_failed, "the cutover has not failed: it is queued or running",
+       remedy: "wait for it; a failure shows on the Outcome page"},
+      {:janus_cutover_partway,
+       "the cutover stopped inside the records' own steps; a person reads what it left before anything runs again",
+       remedy: "report it with the failure the Outcome page shows; it is not run again from here"},
       {:janus_dispatch_failed, "a succession command was not recorded on its stream",
        remedy: "try again; a repeat is a fault to report"}
     ]
@@ -1108,6 +1117,12 @@ defmodule Oneiroi.Janus do
           :ok | {:error, term()}
   defexport(choose_next(resident_id, choice, note, actor),
     do: Rites.choose_next(resident_id, choice, note, actor)
+  )
+
+  @doc "Her witness runs a failed cutover again once its failure is fixed (janus#73)."
+  @spec retry_cutover(String.t(), String.t(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
+  defexport(retry_cutover(resident_id, note, actor),
+    do: Rites.retry_cutover(resident_id, note, actor)
   )
 
   @doc "A timer's unit (janus#16, #20)."

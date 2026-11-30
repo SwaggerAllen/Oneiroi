@@ -224,6 +224,17 @@ defmodule Oneiroi.Janus.Rites do
         note: note
       })
 
+  @doc "Her witness runs a failed cutover again, once fixed (janus#73)."
+  @spec retry_cutover(String.t(), String.t(), Actor.t()) :: :ok | {:error, term()}
+  def retry_cutover(resident_id, note, actor),
+    do:
+      act(resident_id, %Commands.RetryCutover{
+        actor: actor,
+        at: Clock.now(),
+        id: resident_id,
+        note: note
+      })
+
   @doc "Her choice after a no: stop, nominate another, or screen again."
   @spec choose_next(String.t(), String.t(), String.t(), Actor.t()) :: :ok | {:error, term()}
   def choose_next(resident_id, choice, note, actor),
@@ -552,15 +563,20 @@ defmodule Oneiroi.Janus.Rites do
   # A real stop: her fork goes, unless a nominee met her (janus#28).
   defp follow(id, %Events.NextChosen{choice: "stop"}), do: ended(id)
 
-  # Her final consent: the roll-forward's job (janus#26).
-  defp follow(id, %Events.FinalConsented{}) do
+  # Her final consent: the roll-forward's job (janus#26); and a failed
+  # one run again by her witness, the same job on the same guarded path
+  # (janus#73).
+  defp follow(id, %Events.FinalConsented{}), do: cutover(id)
+  defp follow(id, %Events.CutoverRetried{}), do: cutover(id)
+
+  defp follow(_id, _event), do: :ok
+
+  defp cutover(id) do
     case Jobs.enqueue(@cutover, %{"resident_id" => id}) do
       {:ok, _} -> :ok
       {:error, _} = failed -> failed
     end
   end
-
-  defp follow(_id, _event), do: :ok
 
   # The last wake runs in its timer's job: asked, woken, and her turn
   # answered before the lapse is read, so nothing counts as a no before

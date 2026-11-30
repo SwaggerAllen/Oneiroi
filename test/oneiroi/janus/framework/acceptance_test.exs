@@ -1316,6 +1316,7 @@ defmodule Oneiroi.Janus.Framework.AcceptanceTest do
         # recording nothing.
         {"results ready", Janus.mark_results_ready(id, ctx.andrew)},
         {"a final answer", Janus.final_answer(id, true, "again", her)},
+        {"the cutover run again", Janus.retry_cutover(id, "again", ctx.andrew)},
         {"evidence", Janus.judging_evidence(id, 1, ctx.him, ctx.andrew)}
       ]
     end

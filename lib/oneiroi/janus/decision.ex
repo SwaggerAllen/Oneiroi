@@ -36,6 +36,9 @@ defmodule Oneiroi.Janus.Decision do
   @farewell_seconds 24 * 3600
   @encounter_messages 24
   @choices ["stop", "nominate", "screen"]
+  # The roll-forward's own guards (`RollForward`), refused before Sima
+  # Qian's cutover is called: nothing of hers touched (janus#73).
+  @before_her ~w(janus_cutover_no_backup janus_cutover_token janus_cutover_unnamed)
 
   @doc "The withheld recommendation's sentence (delta §1)."
   def withheld, do: @withheld
@@ -51,7 +54,8 @@ defmodule Oneiroi.Janus.Decision do
       out: MapSet.new(),
       encounter: 0,
       consents: %{},
-      farewell: nil
+      farewell: nil,
+      cutover_failure: nil
     }
 
   # ---- the room ----
@@ -555,6 +559,45 @@ defmodule Oneiroi.Janus.Decision do
 
   def execute(_cur, %Commands.FailCutover{}), do: []
 
+  # A failed cutover run again by her witness (janus#73), once fixed:
+  # only while rolling with a failure standing, so a second ask while
+  # the first is queued is refused, never queued twice. A real
+  # succession's is run again only after a guard of the roll-forward's
+  # refused it, before anything of hers was touched; a dry run's touches
+  # a scratch copy, so any failure of it may be.
+  def execute(cur, %Commands.RetryCutover{} = c) do
+    failure = Map.get(cur, :cutover_failure)
+
+    cond do
+      c.actor.kind != :witness ->
+        {:error, Error.new(:janus_not_yours, :janus_cutover_retry_actor)}
+
+      cur.state != :rolling ->
+        {:error, Error.new(:janus_stage, :janus_cutover_retry_stage, stage: cur.state)}
+
+      is_nil(failure) ->
+        {:error, Error.new(:janus_cutover_not_failed, :janus_cutover_retry_none)}
+
+      cur.dry_run != true and failure not in @before_her ->
+        {:error, Error.new(:janus_cutover_partway, :janus_cutover_retry_partway)}
+
+      # Not fixed yet: it would refuse the same way.
+      failure == "janus_cutover_no_backup" and is_nil(Map.get(cur, :backup)) ->
+        {:error, Error.new(:janus_no_backup, :janus_cutover_retry_no_backup)}
+
+      true ->
+        %Events.CutoverRetried{
+          actor: c.actor,
+          at: c.at,
+          id: c.id,
+          episode: cur.episode,
+          attempt: cur.attempt,
+          failure: failure,
+          note: c.note
+        }
+    end
+  end
+
   def execute(cur, %Commands.RecordDiscard{} = c),
     do: %Events.ForkDiscarded{
       actor: c.actor,
@@ -778,7 +821,8 @@ defmodule Oneiroi.Janus.Decision do
 
   def apply(cur, %Events.RolledForward{}), do: %{cur | state: :rolled_forward}
   def apply(cur, %Events.Rehearsed{}), do: %{cur | state: :rehearsed}
-  def apply(cur, %Events.CutoverFailed{}), do: cur
+  def apply(cur, %Events.CutoverFailed{} = e), do: Map.put(cur, :cutover_failure, e.reason)
+  def apply(cur, %Events.CutoverRetried{}), do: Map.put(cur, :cutover_failure, nil)
   def apply(cur, %Events.ForkDiscarded{}), do: cur
   def apply(cur, %Events.NextChosen{choice: "stop"}), do: %{cur | state: :stopped}
   def apply(cur, %Events.NextChosen{choice: "nominate"}), do: %{cur | state: :deciding}

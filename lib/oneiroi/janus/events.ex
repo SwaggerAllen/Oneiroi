@@ -689,6 +689,16 @@ defmodule Oneiroi.Janus.Events do
     use Oneiroi.Event, version: 1, fields: [:id, :episode, :attempt, :reason], export: false
   end
 
+  defmodule CutoverRetried do
+    # The witness runs a failed cutover again (janus#73): the failure no
+    # longer stands, and the roll-forward's job is queued once more.
+    use Oneiroi.Event,
+      version: 1,
+      decision: true,
+      fields: [:id, :episode, :attempt, :failure],
+      export: false
+  end
+
   defmodule ForkDiscarded do
     # A fork copy gone (janus#28): one whose nominee never met her, or a
     # rehearsal's scratch copy.

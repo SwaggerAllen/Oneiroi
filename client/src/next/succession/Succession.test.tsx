@@ -625,6 +625,33 @@ describe('C0 and the archive', () => {
     expect(clear).toHaveBeenCalledWith('r1', 'rehearsal done');
   });
 
+  it('says a failed cutover in words, with the backup and Run it again (janus#73)', async () => {
+    const retry = vi.spyOn(api, 'retryCutover').mockResolvedValue(undefined);
+    const { queries } = view({ succession: { ...base, state: 'rolling', dry_run: true, final: 'consented', cutover_failure: 'janus_cutover_no_backup' } }, 'outcome');
+    const card = await screen.findByRole('region', { name: 'The cutover did not run' });
+    expect(card.textContent).toMatch(/no backup repository is set/);
+    expect(card.textContent).toMatch(/Set the backup repository, then run it again/);
+    expect(screen.queryByRole('region', { name: 'Rolled forward' })).toBeNull();
+    // Not before the backup is set: it would refuse the same way.
+    expect((within(card).getByRole('button', { name: 'Run it again' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(within(card).getByRole('button', { name: /Set the backup repository/ }));
+    expect(useShell.getState().pagePath).toBe('');
+    cleanup();
+    queries.clear();
+
+    view({ succession: { ...base, state: 'rolling', dry_run: true, backup_url: 'https://github.com/a/b', cutover_failure: 'janus_cutover_no_backup' } }, 'outcome');
+    const again = await screen.findByRole('region', { name: 'The cutover did not run' });
+    fireEvent.click(within(again).getByRole('button', { name: 'Run it again' }));
+    expect(retry).toHaveBeenCalledWith('r1');
+    expect(await within(again).findByText(/Queued: the cutover runs again/)).toBeTruthy();
+  });
+
+  it('says rolling forward while the cutover runs, with no failure', async () => {
+    view({ succession: { ...base, state: 'rolling', final_at: '2026-11-30T10:00:00Z' } }, 'outcome');
+    expect(await screen.findByText(/Rolling forward/)).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'The cutover did not run' })).toBeNull();
+  });
+
   it('offers no clear while the succession is underway', async () => {
     view({ succession: { ...base, state: 'deliberating' } }, 'outcome');
     expect(await screen.findByText(/No outcome yet/)).toBeTruthy();
