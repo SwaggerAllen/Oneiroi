@@ -213,7 +213,7 @@ defmodule OneiroiWeb.Router do
       )
 
       post("/residents/:id/succession/judging/turn", SuccessionController, :judge_turn)
-      post("/residents/:id/succession/runs/:run/judgment", SuccessionController, :judge)
+      post("/residents/:id/succession/judging/judge", SuccessionController, :judge)
       post("/residents/:id/succession/results/ready", SuccessionController, :results_ready)
       get("/residents/:id/succession/workspace", SuccessionController, :workspace)
 

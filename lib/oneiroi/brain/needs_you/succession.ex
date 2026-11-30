@@ -94,8 +94,8 @@ defmodule Oneiroi.Brain.NeedsYou.Succession do
 
   defp judging(id, %{state: state} = row, party) when state in ["screening", "judging"] do
     case Janus.judging(id, party) do
-      %{judge?: true, revealed: false, runs: runs} ->
-        waiting = Enum.count(runs, &(is_nil(&1.judgment) and is_nil(&1.failure)))
+      %{judge?: true, revealed: false, total_units: total, judged_units: judged} ->
+        waiting = total - judged
 
         if waiting > 0,
           do: [
@@ -104,7 +104,7 @@ defmodule Oneiroi.Brain.NeedsYou.Succession do
               row,
               row.screening_started_at,
               "judge",
-              "#{waiting} to judge"
+              questions_to_judge(waiting)
             )
           ],
           else: []
@@ -118,6 +118,9 @@ defmodule Oneiroi.Brain.NeedsYou.Succession do
   end
 
   defp judging(_id, _row, _party), do: []
+
+  defp questions_to_judge(1), do: "1 question to judge"
+  defp questions_to_judge(n), do: "#{n} questions to judge"
 
   defp room(id, %{state: "deliberating"} = row, party) do
     case Janus.room(id, party) do

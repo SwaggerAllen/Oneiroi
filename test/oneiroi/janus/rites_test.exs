@@ -118,8 +118,11 @@ defmodule Oneiroi.Janus.RitesTest do
       uncertainty: "low"
     }
 
-    for n <- 1..2, who <- [ctx.lily.actor, ctx.scarlett.actor, ctx.andrew] do
-      :ok = Janus.judge_run(id, n, argued, who)
+    # Each judge names an answer by question and letter (janus#67).
+    for who <- [ctx.lily.actor, ctx.scarlett.actor, ctx.andrew],
+        u <- Janus.judging(id, "#{who.kind}:#{who.id}").units,
+        a <- u.answers do
+      :ok = Janus.judge_answer(id, u.question, a.alias, argued, who)
     end
 
     for who <- [ctx.lily.actor, ctx.scarlett.actor, ctx.andrew],

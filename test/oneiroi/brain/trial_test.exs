@@ -321,7 +321,7 @@ defmodule Oneiroi.Brain.TrialTest do
     {"succession_packet", %{action: "write", content: "herons"}},
     {"succession_panel", %{action: "invite", name: "Scarlett"}},
     {"succession_screen", %{note: "go"}},
-    {"succession_judge", %{action: "judge", run: 1, category: "OBSERVED"}},
+    {"succession_judge", %{action: "judge", question: 1, answer: "A", category: "OBSERVED"}},
     {"succession_results", %{action: "ready"}},
     {"succession_room", %{action: "say", text: "herons"}},
     {"succession_evidence", %{action: "ask", text: "why?"}},

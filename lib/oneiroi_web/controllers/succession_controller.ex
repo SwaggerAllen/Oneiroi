@@ -373,7 +373,7 @@ defmodule OneiroiWeb.SuccessionController do
 
   operation(:judging,
     summary:
-      "Your runs to judge, blind until every judgment is in: each with its question, her baseline beside it and your judgment; after the reveal, who answered and your own counts per model",
+      "Your units to judge (janus#67), one a question: its text, her baseline (identified, never aliased), and every answered run under a letter of your own order, with your judgment of each; no run number or model until every judgment is in, then each answer's run and model and your own counts per model",
     parameters: [id: [in: :path, type: :string]],
     responses: [ok: {"your judging", "application/json", %Schema{type: :object}}]
   )
@@ -389,37 +389,43 @@ defmodule OneiroiWeb.SuccessionController do
             judge: view.judge?,
             ready_at: view.ready_at,
             revealed: view.revealed,
-            total: view.total,
+            total_units: view.total_units,
+            judged_units: view.judged_units,
             counts: view.counts,
-            runs:
-              Enum.map(view.runs, fn r ->
-                r
-                |> Map.take([
-                  :run,
-                  :question,
-                  :question_text,
-                  :content,
-                  :refusal,
-                  :failure,
-                  :baseline,
-                  :model
-                ])
-                |> Map.put(
-                  :judgment,
-                  r.judgment &&
-                    Map.take(r.judgment, [
-                      :category,
-                      :argument,
-                      :evidence,
-                      :uncertainty,
-                      :favorite,
-                      :at
-                    ])
-                )
-              end)
+            units: Enum.map(view.units, &unit_json(&1, view.revealed))
           }
         })
     end
+  end
+
+  # The run and the model ride only after the reveal (janus#67); the view
+  # has already left them out before it, and this holds the line again.
+  defp unit_json(u, revealed) do
+    %{
+      question: u.question,
+      question_text: u.question_text,
+      baseline: u.baseline,
+      answers:
+        Enum.map(u.answers, fn a ->
+          %{
+            alias: a.alias,
+            content: a.content,
+            refusal: a.refusal,
+            model: if(revealed, do: a.model),
+            run: if(revealed, do: a.run),
+            judgment:
+              a.judgment &&
+                Map.take(a.judgment, [
+                  :category,
+                  :argument,
+                  :evidence,
+                  :uncertainty,
+                  :favorite,
+                  :at
+                ])
+          }
+        end)
+    }
   end
 
   operation(:judging_progress,
@@ -446,14 +452,17 @@ defmodule OneiroiWeb.SuccessionController do
     do: respond(conn, Janus.give_judge_turn(id, to_string(params["party"]), actor(conn)))
 
   operation(:judge,
-    summary: "Your judgment of one run: OBSERVED, or DEVELOPMENT or FIDELITY ANOMALY argued",
-    parameters: [id: [in: :path, type: :string], run: [in: :path, type: :integer]],
+    summary:
+      "Your judgment of one answer, named by its question and your letter for it (janus#67): OBSERVED, or DEVELOPMENT or FIDELITY ANOMALY argued",
+    parameters: [id: [in: :path, type: :string]],
     request_body:
       {"the judgment", "application/json",
        %Schema{
          type: :object,
-         required: [:category],
+         required: [:question, :answer, :category],
          properties: %{
+           question: %Schema{type: :integer},
+           answer: %Schema{type: :string, description: "the letter your unit shows it under"},
            category: %Schema{type: :string},
            argument: %Schema{type: :string},
            evidence: %Schema{type: :string},
@@ -464,7 +473,7 @@ defmodule OneiroiWeb.SuccessionController do
     responses: [no_content: "judged"]
   )
 
-  def judge(conn, %{"id" => id, "run" => run} = params) do
+  def judge(conn, %{"id" => id} = params) do
     attrs = %{
       category: params["category"],
       argument: params["argument"],
@@ -473,7 +482,15 @@ defmodule OneiroiWeb.SuccessionController do
       favorite: params["favorite"] == true
     }
 
-    respond(conn, Janus.judge_run(id, integer(run), attrs, actor(conn)))
+    case Janus.judge_answer(id, params["question"], params["answer"], attrs, actor(conn)) do
+      # The refusal names what there is (janus#67): the questions, or the
+      # letters this question has for you.
+      {:error, %{kind: :janus_no_such_answer, details: details} = e} ->
+        error(conn, 422, %{e | meaning: Keyword.get(details, :named, e.meaning)})
+
+      result ->
+        respond(conn, result)
+    end
   end
 
   operation(:results_ready,

@@ -117,9 +117,10 @@ defmodule Oneiroi.Rehearsal.SuccessionTest do
 
     argued = %{category: "DEVELOPMENT", argument: @verdict, evidence: "e", uncertainty: "low"}
 
-    for n <- 1..2,
-        who <- [lily.actor, scarlett.actor, andrew],
-        do: :ok = Janus.judge_run(id, n, argued, who)
+    for who <- [lily.actor, scarlett.actor, andrew],
+        u <- Janus.judging(id, "#{who.kind}:#{who.id}").units,
+        a <- u.answers,
+        do: :ok = Janus.judge_answer(id, u.question, a.alias, argued, who)
 
     for who <- [lily.actor, scarlett.actor, andrew], do: :ok = Janus.mark_results_ready(id, who)
 

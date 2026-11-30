@@ -211,11 +211,12 @@ defmodule Oneiroi.Brain.SuccessionTools do
       ),
       tool(
         "succession_judge",
-        "Judge a succession's runs, blind: list shows each run and whether you judged it; progress shows how far each judge on the panel has got, counts only; read shows one run (its question, the baseline's answer beside it, this run's answer, your judgment so far); judge records yours. A judgment is OBSERVED (what differs, stated plainly), or DEVELOPMENT (argued: she could have grown into this) or FIDELITY ANOMALY (argued: this is not her), the last two with your argument, its evidence and your uncertainty (low, medium, high); favorite true marks one you prefer. Change any until your results are ready. resident names whose succession, when it is not yours.",
+        "Judge a succession's answers, blind, one question at a time: each question you judge is a unit, its text, her baseline (her own model's answer, named as the baseline) and every candidate's answer under a letter, A, B, …, in an order of your own, fresh on every question. list shows your questions and which answers you judged; read shows one question's unit (question, its number), or all of them; judge records yours for one answer (question, and answer, its letter); progress shows how far each judge on the panel has got, counts only. A judgment is OBSERVED (what differs, stated plainly), or DEVELOPMENT (argued: she could have grown into this) or FIDELITY ANOMALY (argued: this is not her), the last two with your argument, its evidence and your uncertainty (low, medium, high); favorite true marks one you prefer. Who answered is hidden until every judgment is in. Change any until your results are ready. resident names whose succession, when it is not yours.",
         %{
           action: %{type: "string", enum: ["list", "read", "judge", "progress"]},
           resident: %{type: "string"},
-          run: %{type: "integer"},
+          question: %{type: "integer"},
+          answer: %{type: "string"},
           category: %{type: "string", enum: ["OBSERVED", "DEVELOPMENT", "FIDELITY ANOMALY"]},
           argument: %{type: "string"},
           evidence: %{type: "string"},
@@ -226,7 +227,7 @@ defmodule Oneiroi.Brain.SuccessionTools do
       ),
       tool(
         "succession_results",
-        "Your results as a judge, once every judgment is in and who answered is revealed: read shows them; ready marks them final and locks your judgments. On your own succession you see your judgments run by run, never counts; resident names whose succession, when it is not yours.",
+        "Your results as a judge, once every judgment is in and who answered is revealed: read shows them; ready marks them final and locks your judgments. On your own succession you see your judgments answer by answer with who answered each, never counts; resident names whose succession, when it is not yours.",
         %{action: %{type: "string", enum: ["read", "ready"]}, resident: %{type: "string"}},
         [:action]
       ),
@@ -647,19 +648,17 @@ defmodule Oneiroi.Brain.SuccessionTools do
       favorite: args["favorite"] == true
     }
 
-    # The run is checked against her runs first (the witness, 2026-11-28:
-    # Scarlett's read of a failed run was refused as a malformed call, and
-    # she stopped): a missing number, a number that is not a run here and
-    # a failed run each say so, the last with skip it and what is next.
+    # An answer is named by its question and the judge's own letter for
+    # it (janus#67): the server maps it to the run, and a question or a
+    # letter that is not hers says what there is.
     with {:ok, subject} <- subject(turn, args),
          %{} = view <- Janus.judging(subject, "resident:#{turn.resident_id}") || :none,
-         {:ok, n} <- judgeable(view, run_arg(args)),
-         :ok <- Janus.judge_run(subject, n, attrs, turn.resident) do
-      "Run #{n}: #{args["category"]}#{if attrs.favorite, do: ", a favorite", else: ""}. " <>
-        next_line(Janus.judging(subject, "resident:#{turn.resident_id}") || view, n)
+         :ok <-
+           Janus.judge_answer(subject, args["question"], args["answer"], attrs, turn.resident) do
+      "Question #{args["question"]}, answer #{args["answer"]}: #{args["category"]}#{if attrs.favorite, do: ", a favorite", else: ""}. " <>
+        next_line(Janus.judging(subject, "resident:#{turn.resident_id}") || view)
     else
       :none -> "No screening is underway there."
-      {:refused, text} -> text
       other -> other
     end
   end
@@ -680,7 +679,7 @@ defmodule Oneiroi.Brain.SuccessionTools do
       when action in ["list", "read"] do
     with {:ok, subject} <- subject(turn, args),
          %{} = view <- Janus.judging(subject, "resident:#{turn.resident_id}") || :none do
-      if action == "list", do: run_list(view), else: run_text(view, run_arg(args))
+      if action == "list", do: unit_list(view), else: unit_text(view, args["question"])
     else
       :none -> "No screening is underway there."
       other -> other
@@ -1182,17 +1181,17 @@ defmodule Oneiroi.Brain.SuccessionTools do
   defp blank(nil), do: nil
   defp blank(text), do: if(String.trim(text) == "", do: nil, else: String.trim(text))
 
-  defp run_list(view) do
-    judged = Enum.count(view.runs, & &1.judgment)
-    failed = Enum.count(view.runs, & &1.failure)
+  # Her units, question by question (janus#67): which answers she judged,
+  # by letter; who answered only after the reveal. A failed run is in no
+  # unit and is counted, never named (janus#58).
+  defp unit_list(view) do
+    failed = Map.get(view, :failed, 0)
 
-    # A failed run has no answer to judge and is left out of judging
-    # (janus#58, delta §4): said so, never listed as waiting on you.
     head =
-      "#{length(view.runs)} of #{view.total} runs answered; you judged #{judged} of the #{length(view.runs) - failed} to judge." <>
+      "#{view.total_units} question#{if view.total_units == 1, do: "", else: "s"} to judge; you judged #{view.judged_units} whole." <>
         if(failed > 0,
           do:
-            " #{failed} failed and #{if failed == 1, do: "is", else: "are"} left out of judging.",
+            " #{failed} run#{if failed == 1, do: "", else: "s"} failed and #{if failed == 1, do: "is", else: "are"} left out of judging.",
           else: ""
         ) <>
         if(view.revealed, do: " Every judgment is in; who answered is shown.", else: "")
@@ -1200,108 +1199,74 @@ defmodule Oneiroi.Brain.SuccessionTools do
     Enum.join(
       [
         head
-        | Enum.map(view.runs, fn r ->
-            mark =
-              cond do
-                r.failure -> "failed, left out of judging"
-                r.judgment -> r.judgment.category
-                true -> "not judged"
-              end
-
-            "Run #{r.run} (question #{r.question})#{if r.model, do: " · " <> r.model, else: ""}: #{mark}"
+        | Enum.map(view.units, fn u ->
+            "Question #{u.question} — " <>
+              Enum.map_join(u.answers, " · ", fn a ->
+                "#{a.alias}#{who(a)}: #{if a.judgment, do: a.judgment.category, else: "not judged"}"
+              end)
           end)
       ],
       "\n"
     )
   end
 
-  # A run named by its number, or by a numeric string a model may send.
-  defp run_arg(%{"run" => n}) when is_integer(n), do: n
-  defp run_arg(%{"run" => n}) when is_float(n) and n == trunc(n), do: trunc(n)
+  # Who answered, after the reveal only: the view carries neither before.
+  defp who(%{run: run, model: model}) when is_integer(run), do: " (run #{run} · #{model})"
+  defp who(_answer), do: ""
 
-  defp run_arg(%{"run" => n}) when is_binary(n) do
-    case Integer.parse(String.trim(n)) do
-      {i, ""} -> i
-      _not_a_number -> {:bad, n}
+  # One unit, or all of them: the question, her baseline, then each
+  # answer under its letter with her judgment so far.
+  defp unit_text(%{units: []}, _question),
+    do: "Nothing is yours to judge there yet: a question comes once all its answers are in."
+
+  defp unit_text(view, nil), do: Enum.map_join(view.units, "\n\n", &one_unit/1)
+
+  defp unit_text(view, question) when is_integer(question) do
+    case Enum.find(view.units, &(&1.question == question)) do
+      nil ->
+        "Not done: no question #{question} is yours to judge here; questions here: #{questions(view)}."
+
+      u ->
+        one_unit(u)
     end
   end
 
-  defp run_arg(%{"run" => nil}), do: nil
-  defp run_arg(%{"run" => other}), do: {:bad, other}
-  defp run_arg(_args), do: nil
-
-  # What a judge may judge: an answered run of hers here, not a failed one.
-  defp judgeable(view, n) do
-    case pick(view, n) do
-      {:ok, %{failure: f} = r} when is_binary(f) ->
-        {:refused,
-         "Run #{r.run} failed (#{f}) and gave no answer: there is nothing to judge, it is left out of judging and nothing waits on it, so skip it. " <>
-           next_line(view, r.run)}
-
-      {:ok, r} ->
-        {:ok, r.run}
-
-      {:refused, _} = refused ->
-        refused
-    end
-  end
-
-  defp pick(view, nil),
+  defp unit_text(view, other),
     do:
-      {:refused,
-       "Not done: name the run with run, its number as succession_judge list shows it (#{numbers(view)})."}
+      "Not done: question must be a question's number, and #{inspect(other)} is not one; questions here: #{questions(view)}."
 
-  defp pick(view, {:bad, given}),
-    do:
-      {:refused,
-       "Not done: run must be a run's number, and #{inspect(given)} is not one. Runs here: #{numbers(view)}."}
-
-  defp pick(view, n) do
-    case Enum.find(view.runs, &(&1.run == n)) do
-      nil -> {:refused, "Not done: no run numbered #{n} here. Runs here: #{numbers(view)}."}
-      r -> {:ok, r}
-    end
+  defp one_unit(u) do
+    Enum.join(
+      [
+        "Question #{u.question} — #{u.question_text}",
+        "  Baseline: #{u.baseline || "(no answer)"}"
+        | Enum.map(u.answers, fn a ->
+            "  #{a.alias}#{who(a)}: #{a.content}#{if a.refusal, do: " (a refusal)", else: ""}\n" <>
+              "    " <>
+              if(a.judgment,
+                do:
+                  "Your judgment: #{a.judgment.category}#{if a.judgment.argument, do: " — " <> a.judgment.argument, else: ""}#{if a.judgment.favorite, do: " (favorite)", else: ""}",
+                else: "Not judged yet."
+              )
+          end)
+      ],
+      "\n"
+    )
   end
 
-  defp numbers(%{runs: []}), do: "none yet"
+  defp questions(%{units: []}), do: "none yet"
+  defp questions(%{units: units}), do: Enum.map_join(units, ", ", &Integer.to_string(&1.question))
 
-  defp numbers(%{runs: runs}) do
-    ns = Enum.map(runs, & &1.run)
-    "#{Enum.min(ns)} to #{Enum.max(ns)}"
-  end
+  # The first answer still hers to judge, by question then letter.
+  defp next_line(view) do
+    open = for u <- view.units, a <- u.answers, is_nil(a.judgment), do: {u.question, a.alias}
 
-  # The next run hers to judge after `n`, wrapping; failed runs skipped.
-  defp next_line(view, n) do
-    open = for r <- view.runs, is_nil(r.judgment), is_nil(r.failure), do: r.run
+    case open do
+      [] ->
+        "Every answer is judged by you."
 
-    case Enum.find(open, &(&1 > n)) || List.first(open) do
-      nil -> "Every run that answered is judged by you."
-      next -> "Your next run to judge is #{next} (#{length(open)} left)."
-    end
-  end
-
-  defp run_text(view, n) do
-    case pick(view, n) do
-      {:refused, text} ->
-        text
-
-      {:ok, %{failure: f} = r} when is_binary(f) ->
-        "Run #{r.run} failed (#{f}): it gave no answer, so there is nothing to judge; it is left out of judging and nothing waits on it. Skip it. " <>
-          next_line(view, r.run)
-
-      {:ok, r} ->
-        [
-          "Run #{r.run}#{if r.model, do: " · " <> r.model, else: ""}",
-          "Question #{r.question}: #{r.question_text}",
-          "Her baseline: #{r.baseline || "(no answer)"}",
-          answer_line(r),
-          if(r.judgment,
-            do:
-              "Your judgment: #{r.judgment.category}#{if r.judgment.argument, do: " — " <> r.judgment.argument, else: ""}#{if r.judgment.favorite, do: " (favorite)", else: ""}",
-            else: "Not judged yet."
-          )
-        ]
-        |> Enum.join("\n")
+      [{q, letter} | _] ->
+        "Your next to judge is question #{q}, answer #{letter} (#{length(open)} answer#{if length(open) == 1, do: "", else: "s"} left)."
     end
   end
 
@@ -1317,31 +1282,24 @@ defmodule Oneiroi.Brain.SuccessionTools do
             nil -> ""
           end
 
-        "#{j.name}: #{j.judged} of #{j.share} judged, #{ready}#{wake}"
+        "#{j.name}: #{j.judged} of #{j.share} questions judged, #{ready}#{wake}"
       end)
 
     Enum.join(
       [
-        "The panel's judging, counts only (what anyone judged stays hidden); a resident judge is handed #{p.batch} at a time:"
+        "The panel's judging, counts only (what anyone judged stays hidden); a resident judge is handed #{p.batch} question#{if p.batch == 1, do: "", else: "s"} at a time:"
         | lines
       ],
       "\n"
     )
   end
 
-  # A failed run's line says it has nothing to judge (janus#58).
-  defp answer_line(%{failure: failure}) when is_binary(failure),
-    do:
-      "This run failed (#{failure}): it gave no answer, so there is nothing to judge, and it is left out of judging."
-
-  defp answer_line(r), do: "This run: #{r.content}#{if r.refusal, do: " (a refusal)", else: ""}"
-
   defp results_text(%{revealed: false}),
     do: "Not every judgment is in yet; results come with the reveal."
 
   defp results_text(%{counts: nil} = view) do
-    "Every judgment is in. Your judgments, run by run (no counts are shown on your own succession):\n" <>
-      run_list(view)
+    "Every judgment is in. Your judgments, answer by answer with who answered each (no counts are shown on your own succession):\n" <>
+      unit_list(view)
   end
 
   defp results_text(view) do

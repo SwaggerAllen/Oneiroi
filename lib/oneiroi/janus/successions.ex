@@ -29,6 +29,7 @@ defmodule Oneiroi.Janus.Successions do
   alias Oneiroi.Janus.Store
   alias Oneiroi.Janus.Succession
   alias Oneiroi.Janus.ToolUse
+  alias Oneiroi.Janus.Units
   alias Oneiroi.Nisaba
   alias Oneiroi.Scope
   alias Oneiroi.SimaQian
@@ -1062,7 +1063,12 @@ defmodule Oneiroi.Janus.Successions do
       failure: failure
     }
 
-  @doc "A judge's judgment of one run (janus#14), changeable until their results are ready."
+  @doc """
+  A judge's judgment of one run (janus#14), changeable until their
+  results are ready. The run is the aggregate's own address: a judge
+  names an answer by question and alias (`judge_answer/5`, janus#67),
+  and the run number never reaches them before the reveal.
+  """
   @spec judge_run(String.t(), integer(), map(), Actor.t()) :: :ok | {:error, term()}
   def judge_run(resident_id, run, attrs, actor) do
     with {:ok, events} <-
@@ -1082,6 +1088,44 @@ defmodule Oneiroi.Janus.Successions do
       :ok
     end
   end
+
+  @doc """
+  A judge's judgment of one answer (janus#67): `answer` is the alias this
+  judge's unit for `question` shows ("A", "B", …), mapped here to its
+  run. An alias or question that is not one of theirs is refused in
+  words naming what there is.
+  """
+  @spec judge_answer(String.t(), term(), term(), map(), Actor.t()) :: :ok | {:error, term()}
+  def judge_answer(resident_id, question, answer, attrs, %Actor{} = actor) do
+    with {:ok, run} <- answer_run(resident_id, question, answer, actor),
+         do: judge_run(resident_id, run, attrs, actor)
+  end
+
+  defp answer_run(resident_id, question, answer, actor) do
+    case status(resident_id) do
+      %{state: state} = row when state in ["screening", "judging"] ->
+        units = Scope.resident(resident_id, fn -> units_for(row, party_of(actor)) end)
+
+        case Units.resolve(units, question, answer) do
+          {:ok, run} ->
+            {:ok, run}
+
+          {:refused, words} ->
+            {:error, Error.new(:janus_no_such_answer, :janus_judge_answer, named: words)}
+        end
+
+      %{state: state} ->
+        {:error, Error.new(:janus_stage, :janus_judge_answer_stage, stage: state)}
+
+      nil ->
+        {:error, no_succession()}
+    end
+  end
+
+  defp party_of(%Actor{kind: kind, id: id}) when kind in [:resident, :witness],
+    do: "#{kind}:#{id}"
+
+  defp party_of(_actor), do: nil
 
   defp revealed?(events), do: Enum.any?(events, &match?(%Events.Revealed{}, &1))
 
@@ -1126,11 +1170,15 @@ defmodule Oneiroi.Janus.Successions do
   end
 
   @doc """
-  What one judge sees (janus#14, #15): every answered run with its
-  question, her baseline's answer beside it and this judge's own
-  judgment; who answered only once revealed; for a judge other than
-  her, after the reveal, their own counts per model. Never another
-  judge's judgment, and never a count of any kind for her (delta §2).
+  What one judge sees (janus#14, #15, #67): their units, one a question,
+  each with its text, her baseline's answer and the question's answered
+  runs under this judge's aliases, with this judge's own judgment of
+  each; how many units are theirs and how many they judged whole. No run
+  number and no model before the reveal; after it, each answer's run and
+  model, and for a judge other than her their own counts per model.
+  Never another judge's judgment, and never a count of any kind for her
+  (delta §2). `failed` counts the runs left out of judging (janus#58),
+  a number only.
   """
   @spec judging(String.t(), String.t()) :: map() | nil
   def judging(resident_id, party) do
@@ -1144,37 +1192,50 @@ defmodule Oneiroi.Janus.Successions do
   end
 
   defp judging_view(resident_id, row, party) do
-    questions = Map.new(Store.questions(row.episode), &{&1.number, &1.text})
-    baseline = Map.new(Store.baseline(row.episode), &{&1.question, &1.content})
-    mine = Map.new(Store.judgments(row.episode, party), &{&1.run, &1})
     panel = Store.panel(row.episode)
     revealed = not is_nil(row.revealed_at)
-    all = Store.runs(row.episode) |> Enum.filter(&(&1.run > (row.run_offset || 0)))
-
-    runs =
-      for r <- all, r.answered_at do
-        %{
-          run: r.run,
-          question: r.question,
-          question_text: questions[r.question],
-          content: r.content,
-          refusal: r.refusal,
-          failure: r.failure,
-          baseline: baseline[r.question],
-          model: if(revealed, do: r.model),
-          judgment: mine[r.run]
-        }
-      end
+    units = units_for(row, party)
 
     %{
       succession: row,
       judge?: Enum.any?(panel, &(&1.party == party and &1.state == "judge")),
       ready_at: Enum.find_value(panel, &(&1.party == party && &1.results_ready_at)),
       revealed: revealed,
-      total: length(all),
-      runs: runs,
-      counts: if(revealed and party != "resident:#{resident_id}", do: counts(runs))
+      total_units: length(units),
+      judged_units: Enum.count(units, &Units.judged?/1),
+      failed: Enum.count(screened(row), &(&1.answered_at && &1.failure)),
+      units: Units.serve(units, revealed),
+      counts: if(revealed and party != "resident:#{resident_id}", do: counts(units))
     }
+  end
+
+  # This screening's runs: a same-episode re-screen's numbers follow the
+  # first's (delta §9), and only its own are judged.
+  defp screened(row),
+    do: Store.runs(row.episode) |> Enum.filter(&(&1.run > (row.run_offset || 0)))
+
+  # The questions with runs to judge, each with its answered runs: the
+  # platform's rule unchanged (janus#58), every run answered with no
+  # failure, a bare refusal included. A question is served once all its
+  # runs have landed, so a judge's aliases never shift under them while
+  # screening still runs (janus#67).
+  defp unit_runs(row) do
+    row
+    |> screened()
+    |> Enum.group_by(& &1.question)
+    |> Enum.filter(fn {_q, rs} -> Enum.all?(rs, & &1.answered_at) end)
+    |> Enum.flat_map(fn {_q, rs} -> Enum.filter(rs, &is_nil(&1.failure)) end)
+  end
+
+  # One judge's units, run numbers inside (never served before the
+  # reveal: `Units.serve/2`).
+  defp units_for(row, party) do
+    Units.units(%{episode: row.episode, party: party || ""}, unit_runs(row), %{
+      questions: Map.new(Store.questions(row.episode), &{&1.number, &1.text}),
+      baseline: Map.new(Store.baseline(row.episode), &{&1.question, &1.content}),
+      judgments:
+        if(party, do: Map.new(Store.judgments(row.episode, party), &{&1.run, &1}), else: %{})
+    })
   end
 
   @doc "The panel as recorded, with each judge's ready mark."
@@ -1200,8 +1261,9 @@ defmodule Oneiroi.Janus.Successions do
 
   def subject(_actor, _name), do: nil
 
-  defp counts(runs) do
-    runs
+  defp counts(units) do
+    units
+    |> Enum.flat_map(& &1.answers)
     |> Enum.filter(& &1.judgment)
     |> Enum.group_by(& &1.model)
     |> Map.new(fn {model, rs} ->
@@ -1238,9 +1300,9 @@ defmodule Oneiroi.Janus.Successions do
   defp answered({:error, error}),
     do: {nil, false, error |> Oneiroi.Error.describe() |> to_string()}
 
-  # Every resident on the panel is woken to judge, a few runs at a time,
-  # in a sealed thread of her own (janus#59); the witness judges on his
-  # screens.
+  # Every resident on the panel is woken to judge, a few units at a
+  # time, in a sealed thread of her own (janus#59, #67); the witness
+  # judges on his screens.
   defp wake_judges(resident_id, episode) do
     for %{party: "resident:" <> judge, state: "judge"} <-
           Scope.resident(resident_id, fn -> Store.panel(episode) end),
@@ -1249,14 +1311,15 @@ defmodule Oneiroi.Janus.Successions do
     :ok
   end
 
-  # ---- judging, judge by judge (janus#59) ----
+  # ---- judging, judge by judge (janus#59, #67) ----
 
   @doc """
-  Wakes resident judge `judge` with her next runs, in her sealed judging
-  thread: the first `judge_batch` of hers still unjudged. Nothing when
-  judging is not open, she is not a resident judge, she is ready, or
-  none is left. `opts` may carry `nudge`, how many times these runs were
-  handed her before.
+  Wakes resident judge `judge` with her next units, in her sealed judging
+  thread: the first `judge_batch` questions of hers not yet judged whole
+  (janus#67). Nothing when judging is not open, she is not a resident
+  judge, she is ready, or none is left. `opts` may carry `questions`, the
+  units to hand her again, and `nudge`, how many times they were handed
+  her before.
   """
   @spec judge_turn(String.t(), String.t(), map()) :: :ok | {:error, term()}
   def judge_turn(resident_id, judge, opts \\ %{}) do
@@ -1264,15 +1327,19 @@ defmodule Oneiroi.Janus.Successions do
          %{state: "judge", results_ready_at: nil} <-
            seat_of(resident_id, row, "resident:" <> judge),
          [_ | _] = open <- unjudged(resident_id, row, "resident:" <> judge) do
-      {runs, rest} = Enum.split(open, max(Config.fetch!(:janus, :judge_batch), 1))
-      session = last_session(resident_id, judge)
+      {questions, rest} = Enum.split(open, max(Config.fetch!(:janus, :judge_batch), 1))
+      texts = Scope.resident(resident_id, fn -> Store.questions(row.episode) end)
+
+      handed =
+        for n <- Map.get(opts, :questions, questions),
+            do: %{number: n, text: Enum.find_value(texts, &(&1.number == n && &1.text))}
 
       Rites.judge_turn(
         resident_id,
         judge,
-        Map.get(opts, :runs, runs),
+        handed,
         length(rest),
-        %{nudge: Map.get(opts, :nudge, 0), session: session}
+        %{nudge: Map.get(opts, :nudge, 0), session: last_session(resident_id, judge)}
       )
     else
       _nothing_to_hand -> :ok
@@ -1281,7 +1348,7 @@ defmodule Oneiroi.Janus.Successions do
 
   @doc """
   A turn given by hand (janus#59): her witness, or she herself, wakes a
-  resident judge on her panel with her next runs. Refused for anyone
+  resident judge on her panel with her next units. Refused for anyone
   else, for a seat that is not a resident judge's, and when nothing is
   left to hand her.
   """
@@ -1291,7 +1358,7 @@ defmodule Oneiroi.Janus.Successions do
          %{state: "judging"} = row <- status(resident_id) || {:error, no_succession()},
          "resident:" <> judge <- party,
          %{state: "judge", results_ready_at: nil} <- seat_of(resident_id, row, party) do
-      # Runs left: her next ones. None left and revealed: her results
+      # Units left: her next ones. None left and revealed: her results
       # turn (janus#60). None left before the reveal: nothing to hand.
       case {unjudged(resident_id, row, party), row.revealed_at} do
         {[_ | _], _} ->
@@ -1323,30 +1390,34 @@ defmodule Oneiroi.Janus.Successions do
     do: {:error, Error.new(:janus_not_yours, :janus_judge_turn_party)}
 
   @doc """
-  After a judging turn ends (janus#59): her runs from it still unjudged
-  are handed her again, up to `judge_nudges` times; then they wait on a
-  turn given by hand. A batch judged whole already brought the next.
+  After a judging turn ends (janus#59, #67): her units from it not yet
+  judged whole are handed her again, up to `judge_nudges` times; then
+  they wait on a turn given by hand. A batch judged whole already
+  brought the next.
   """
   @spec judge_turn_ended(String.t(), String.t(), [pos_integer()], non_neg_integer()) :: :ok
-  def judge_turn_ended(resident_id, judge, runs, nudge) do
+  def judge_turn_ended(resident_id, judge, questions, nudge) do
     with %{state: "judging"} = row <- status(resident_id),
          open = unjudged(resident_id, row, "resident:" <> judge),
-         [_ | _] = left <- Enum.filter(runs, &(&1 in open)),
+         [_ | _] = left <- Enum.filter(questions, &(&1 in open)),
          true <- nudge < Config.fetch!(:janus, :judge_nudges) do
-      judge_turn(resident_id, judge, %{runs: left, nudge: nudge + 1})
+      judge_turn(resident_id, judge, %{questions: left, nudge: nudge + 1})
     else
       _done_or_given_up -> :ok
     end
   end
 
-  # Her last judgment of a batch brings the next (janus#59), while her
-  # turn still runs: the session takes it after.
+  # Her judgment that leaves every unit of her batch judged whole brings
+  # the next (janus#59, #67), while her turn still runs: the session
+  # takes it after.
   defp next_batch(resident_id, %Actor{kind: :resident, id: judge}, run) do
     with %{state: "judging"} = row <- status(resident_id),
-         [%{args: %{"runs" => runs}} | _] <- judge_jobs(resident_id, judge),
-         true <- run in runs,
+         [%{args: %{"questions" => questions}} | _] <- judge_jobs(resident_id, judge),
+         %{question: question} <-
+           Scope.resident(resident_id, fn -> Store.run(row.episode, run) end),
+         true <- question in questions,
          open = unjudged(resident_id, row, "resident:" <> judge),
-         false <- Enum.any?(runs, &(&1 in open)),
+         false <- Enum.any?(questions, &(&1 in open)),
          [_ | _] <- open do
       judge_turn(resident_id, judge)
     else
@@ -1357,12 +1428,12 @@ defmodule Oneiroi.Janus.Successions do
   defp next_batch(_resident_id, _actor, _run), do: :ok
 
   @doc """
-  Judging's progress, judge by judge (janus#59), for her witness, her and
-  her panel alike: each judge's share (every run that answered), how many
-  they judged, their ready, and for a resident judge when last woken to
-  judge and whether a judging wake of theirs waits or runs now. Counts
-  only, never a category or a model. Nil before judging, or for anyone
-  else.
+  Judging's progress, judge by judge (janus#59, #67), for her witness,
+  her and her panel alike: each judge's share (every unit, a question
+  with runs that answered), how many they judged whole, their ready, and
+  for a resident judge when last woken to judge and whether a judging
+  wake of theirs waits or runs now. Counts only, never a category, a run
+  or a model. Nil before judging, or for anyone else.
   """
   @spec judging_progress(String.t(), String.t() | nil) :: map() | nil
   def judging_progress(resident_id, reader) do
@@ -1372,7 +1443,7 @@ defmodule Oneiroi.Janus.Successions do
       # another system's read sets its own (CLAUDE.md, the sandbox note).
       names = Map.new(panel_names(resident_id), &{&1.party, &1.name})
 
-      {share, seats} = Scope.resident(resident_id, fn -> seats_judged(row.episode) end)
+      {share, seats} = Scope.resident(resident_id, fn -> seats_judged(row) end)
 
       judges =
         for {seat, judged} <- seats do
@@ -1381,7 +1452,7 @@ defmodule Oneiroi.Janus.Successions do
               party: seat.party,
               name: Map.get(names, seat.party) || name_of_party(seat.party),
               resident: String.starts_with?(seat.party, "resident:"),
-              share: length(share),
+              share: share,
               judged: judged,
               ready_at: seat.results_ready_at
             },
@@ -1395,15 +1466,17 @@ defmodule Oneiroi.Janus.Successions do
     end
   end
 
-  # Each judge's seat and how many of the share they judged.
-  defp seats_judged(episode) do
-    share = share(episode)
+  # Each judge's seat and how many units of the share they judged whole.
+  defp seats_judged(row) do
+    by_question = Enum.group_by(unit_runs(row), & &1.question, & &1.run)
 
     seats =
-      for %{state: "judge"} = seat <- Store.panel(episode),
-          do: {seat, episode |> Store.judgments(seat.party) |> Enum.count(&(&1.run in share))}
+      for %{state: "judge"} = seat <- Store.panel(row.episode) do
+        judged = MapSet.new(Store.judgments(row.episode, seat.party), & &1.run)
+        {seat, Enum.count(by_question, fn {_q, runs} -> Enum.all?(runs, &(&1 in judged)) end)}
+      end
 
-    {share, seats}
+    {map_size(by_question), seats}
   end
 
   defp progress_reader?(_resident_id, _row, nil), do: false
@@ -1436,15 +1509,10 @@ defmodule Oneiroi.Janus.Successions do
   defp name_of_party("resident:" <> id), do: name_of(id)
   defp name_of_party(_witness), do: "her witness"
 
-  # A judge's share: every run that answered (failed runs are left out,
-  # janus#58).
-  defp share(episode),
-    do: for(r <- Store.runs(episode), r.answered_at, is_nil(r.failure), do: r.run)
-
+  # A judge's units not yet judged whole, by question number.
   defp unjudged(resident_id, row, party) do
     Scope.resident(resident_id, fn ->
-      judged = MapSet.new(Store.judgments(row.episode, party), & &1.run)
-      Enum.reject(share(row.episode), &MapSet.member?(judged, &1))
+      for u <- units_for(row, party), not Units.judged?(u), do: u.question
     end)
   end
 

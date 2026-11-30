@@ -243,13 +243,13 @@ defmodule Oneiroi.Janus do
        default: "3",
        tag: :bound,
        usage:
-         "how many runs one judging wake hands a resident judge (janus#59): she may look for evidence in her own records for each, so a few a turn; 1 feeds them one by one"},
+         "how many units (questions, each with every candidate's answer) one judging wake hands a resident judge (janus#59, #67): she may look for evidence in her own records for each, so a few a turn; 1 feeds them one by one"},
       {:judge_nudges, "JANUS_JUDGE_NUDGES",
        cast: :integer,
        default: "2",
        tag: :bound,
        usage:
-         "how many times a resident judge is woken again with the same runs when a judging turn ends with some of them unjudged (janus#59), before it waits on a turn given by hand"},
+         "how many times a resident judge is woken again with the same units when a judging turn ends with some of them not judged whole (janus#59, #67), before it waits on a turn given by hand"},
       {:framework_version, "JANUS_FRAMEWORK_VERSION",
        default: "protocol-2026-11-29.11",
        usage:
@@ -473,6 +473,9 @@ defmodule Oneiroi.Janus do
        "screening needs C0 frozen, the fork made, a model in the pool and a question in the set",
        remedy: "finish the preparation first"},
       {:janus_no_such_run, "no answered run has that number", remedy: "read the runs"},
+      {:janus_no_such_answer,
+       "an answer is named by its question and the letter your units show it under (janus#67)",
+       remedy: "read your units (succession_judge read) and name the question and its letter"},
       {:janus_not_a_judge, "only the panel's judges judge",
        remedy: "join before screening starts"},
       {:janus_judge_turn_empty,
@@ -777,10 +780,17 @@ defmodule Oneiroi.Janus do
       )
   )
 
-  @doc "A judge's judgment of one run (janus#14)."
+  @doc "A judge's judgment of one run (janus#14), by the run's own number: the aggregate's address, never a judge's (they name an answer, `judge_answer/5`)."
   @spec judge_run(String.t(), integer(), map(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
   defexport(judge_run(resident_id, run, attrs, actor),
     do: Successions.judge_run(resident_id, run, attrs, actor)
+  )
+
+  @doc "A judge's judgment of one answer, named by its question and their alias for it (janus#67)."
+  @spec judge_answer(String.t(), term(), term(), map(), Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(judge_answer(resident_id, question, answer, attrs, actor),
+    do: Successions.judge_answer(resident_id, question, answer, attrs, actor)
   )
 
   @doc "Judging's progress, judge by judge, counts only (janus#59); nil for anyone not her witness, her or her panel."

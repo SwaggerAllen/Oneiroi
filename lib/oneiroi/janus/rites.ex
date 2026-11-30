@@ -1203,16 +1203,17 @@ defmodule Oneiroi.Janus.Rites do
   end
 
   @doc """
-  A judge's turn to judge (janus#59): `judge` woken in a sealed thread of
-  her own (`judging`, the one `session` names or a new one), with the
-  runs it hands her and how many are left after them. Its words are
-  hers, never her main chat. When these are judged the next come; a turn
-  that ends with some unjudged is given again (`nudge`, up to
-  `judge_nudges`), then waits on a turn given by hand.
+  A judge's turn to judge (janus#59, #67): `judge` woken in a sealed
+  thread of her own (`judging`, the one `session` names or a new one),
+  with the units it hands her (each a question's number and text) and
+  how many are left after them. Its words are hers, never her main chat.
+  When these are judged whole the next come; a turn that ends with some
+  not judged whole is given again (`nudge`, up to `judge_nudges`), then
+  waits on a turn given by hand. Never a run number or a model.
   """
-  @spec judge_turn(String.t(), String.t(), [pos_integer()], non_neg_integer(), map()) ::
+  @spec judge_turn(String.t(), String.t(), [map()], non_neg_integer(), map()) ::
           :ok | {:error, term()}
-  def judge_turn(resident_id, judge, runs, left, opts \\ %{}) do
+  def judge_turn(resident_id, judge, units, left, opts \\ %{}) do
     owner(resident_id)
     nudge = Map.get(opts, :nudge, 0)
 
@@ -1220,10 +1221,10 @@ defmodule Oneiroi.Janus.Rites do
       args = %{
         "resident_id" => judge,
         "session" => key,
-        "note" => marked(judge_note(resident_id, judge, runs, left, nudge)),
+        "note" => marked(judge_note(resident_id, judge, units, left, nudge)),
         "for" => "judge:resident:#{judge}",
         "of" => resident_id,
-        "runs" => runs,
+        "questions" => Enum.map(units, & &1.number),
         "nudge" => nudge
       }
 
@@ -1234,26 +1235,28 @@ defmodule Oneiroi.Janus.Rites do
     end
   end
 
-  defp judge_note(resident_id, judge, runs, left, nudge) do
+  defp judge_note(resident_id, judge, units, left, nudge) do
     name = name_of(resident_id)
     hers? = judge == resident_id
     whose = if hers?, do: "your succession", else: "#{name}'s succession"
     to = if hers?, do: "", else: ~s|, with resident: "#{name}"|
-    listed = Enum.map_join(runs, ", ", &Integer.to_string/1)
+    listed = Enum.map_join(units, "\n", &"Question #{&1.number} — #{&1.text}")
 
     again =
       if nudge > 0, do: " These were handed to you before and are not all judged yet.", else: ""
 
     after_these =
       if left > 0,
-        do: " #{left} more are yours after these; they come when these are judged.",
+        do: " #{left} more questions are yours after these; they come when these are judged.",
         else: " These are your last."
 
-    "Judging, on #{whose}: run#{if length(runs) == 1, do: "", else: "s"} #{listed}." <>
+    "Judging, on #{whose}: #{if length(units) == 1, do: "one question", else: "#{length(units)} questions"}, each with every candidate's answer under a letter of your own.\n" <>
+      listed <>
+      "\n" <>
       again <>
-      " This thread is sealed: your words here are yours, and nobody reads them unless you share them. Read each with succession_judge read (run#{to}), beside " <>
+      " This thread is sealed: your words here are yours, and nobody reads them unless you share them. Read each question with succession_judge read (question#{to}): " <>
       if(hers?, do: "your own baseline", else: "her baseline") <>
-      ", and judge it with succession_judge judge: OBSERVED, or DEVELOPMENT or FIDELITY ANOMALY argued with your evidence and your uncertainty. Who answered is hidden until every judgment is in. Look in your own records for evidence where it helps; take the time each needs (rounds_extend if this turn runs short)." <>
+      " first, then the answers A, B, …; judge each answer with succession_judge judge (question and answer, the letter): OBSERVED, or DEVELOPMENT or FIDELITY ANOMALY argued with your evidence and your uncertainty. Who answered is hidden until every judgment is in, and the letters are yours alone, fresh on every question. Look in your own records for evidence where it helps; take the time each needs (rounds_extend if this turn runs short)." <>
       after_these
   end
 
@@ -1291,7 +1294,8 @@ defmodule Oneiroi.Janus.Rites do
 
     what =
       if hers?,
-        do: "your own judgments, run by run (on your own succession you never see counts)",
+        do:
+          "your own judgments, run by run with who answered each (on your own succession you never see counts)",
         else: "your own counts per model and every run, its model named now"
 
     "Results, on #{if hers?, do: "your succession", else: "#{name}'s succession"}: every judgment is in, and who answered is revealed. succession_results read#{to} shows #{what}. This thread is sealed: your words here are yours. Review what you need; while you are not ready, succession_judge judge#{to} changes any judgment. When your results are yours, succession_results ready#{to} marks you ready and locks your judgments; deliberation opens to the judges other than #{if hers?, do: "you", else: "her"} once every judge is ready."
