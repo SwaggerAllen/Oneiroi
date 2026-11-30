@@ -245,7 +245,10 @@ the sixteen systems of spec §6.
   documented and tested at the boundary.
 - **Deliberate error kinds are registered** (`errors/0`), spine-prefixed,
   each with a meaning and a remedy; declared and constructed are checked
-  both ways.
+  both ways. The list lives in the system's `errors.ex`
+  (`Oneiroi.<System>.Errors.all/0`), which the export module's
+  `errors/0` delegates to, so the export module reads as the boundary's
+  surface and not its vocabulary.
 - **Every error names its site.** `Error.new(kind, site, details)` builds
   one this code decided on; `Error.caught(kind, site, cause, details)`
   wraps a failure that started elsewhere (an exception, an exit, a

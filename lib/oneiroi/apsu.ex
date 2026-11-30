@@ -233,33 +233,7 @@ defmodule Oneiroi.Apsu do
   def cast_clock(other), do: {:error, "is #{inspect(other)}, expected \"system\" or \"fake\""}
 
   @impl Oneiroi.Component
-  def errors do
-    [
-      {:apsu_not_ready,
-       "the readiness probe's query raised: the database is unreachable or the pool has not started",
-       remedy:
-         "check the database's status and DATABASE_URL; the log line carrying this error's site names the exception's class"},
-      {:apsu_notice_failed,
-       "a change notice was not sent after a projection committed; the row stands and the client refetches on its next notice or reconnect",
-       remedy:
-         "the log line carrying this error's site names the exception's class; the notice is a convenience and nothing is lost (apsu#24)"},
-      {:apsu_queue_item_invalid,
-       "an operator item is what is needed (at most 300 characters), why (at most 4,000), up to ten links as text, an optional key; closing one is done or dropped with a note",
-       remedy: "send what, and why and links if any; close with status done or dropped and a note"},
-      {:apsu_queue_no_such_item, "no open operator item has that number",
-       remedy: "read the queue; a closed item stays closed"},
-      {:apsu_span_policy_invalid,
-       "a span policy is a mode (all or sample), a slow floor in milliseconds, a sample percent from 0 to 100, and a note",
-       remedy: "send mode, slow_ms, sample_percent and a note saying why"},
-      {:apsu_spans_unwritten,
-       "a span (apsu#26) was not measured or its rows were not written; the work it measured went on",
-       remedy:
-         "the log line carrying this error's site names the cause's class; measurements are lost, nothing else"},
-      {:apsu_enqueue_failed, "a job was not enqueued: Oban refused the insert",
-       remedy:
-         "the job's args or options were invalid, or the database refused the row; the log line carrying this error's site names the cause's class"}
-    ]
-  end
+  defdelegate errors, to: Oneiroi.Apsu.Errors, as: :all
 
   @impl Oneiroi.Component
   def processes do
