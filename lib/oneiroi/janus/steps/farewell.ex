@@ -7,7 +7,9 @@ defmodule Oneiroi.Janus.Steps.Farewell do
   timer's job: asked, woken, and her turn answered before the lapse is
   read, so nothing counts as a no before she has had the turn (delta
   §7: no answer is never a yes, and no answer is a no only after the
-  ask).
+  ask). Her setting it wakes whom it newly includes, and sets her
+  wakes again at its cadence from now, the schedule it replaced doing
+  nothing when it fires (janus#83).
   """
   @behaviour Oneiroi.Janus.Step
 
@@ -28,7 +30,7 @@ defmodule Oneiroi.Janus.Steps.Farewell do
     %Step{
       key: :farewell,
       open?: &(&1.state == "farewell"),
-      handles: [Events.GoodbyeSaid],
+      handles: [Events.GoodbyeSaid, Events.FarewellSet],
       wakes: [
         # Each standing while this attempt's farewell is open (janus#81).
         %Wake{
@@ -50,6 +52,18 @@ defmodule Oneiroi.Janus.Steps.Farewell do
           note: &cadence/1,
           stands: &open?/2
         },
+        # Whom her setting newly includes (janus#83): what her farewell
+        # is, until when, and how to say goodbye; standing while they are
+        # included and have not said it, this attempt.
+        %Wake{
+          name: :included,
+          on: {:after, :farewell_set},
+          to: &newly_included/1,
+          tag: "goodbye:",
+          for: &"goodbye:#{&1.row.attempt || 0}:resident:#{&1.to}",
+          note: &included/1,
+          stands: &goodbye_owed?/2
+        },
         # The last wake, the one direct ask: run in its timer's job and
         # answered before the lapse is read.
         %Wake{name: :final, on: :handle, to: &[&1.id], session: :now, note: &final/1}
@@ -59,7 +73,7 @@ defmodule Oneiroi.Janus.Steps.Farewell do
           kind: "farewell_wake",
           on: {:event, Events.FarewellOpened},
           after: 3 * 3600,
-          guard: &this_farewell?/2,
+          guard: &this_schedule?/2,
           action: &cadence_wake/1
         },
         %Timer{
@@ -79,11 +93,62 @@ defmodule Oneiroi.Janus.Steps.Farewell do
     done = Scope.resident(id, fn -> Store.goodbyes(row.episode) end) |> Enum.map(& &1.party)
 
     if row.farewell_includes != [] and Enum.all?(row.farewell_includes, &(&1 in done)),
-      do: ctx.schedule.("final", row.attempt, 0),
+      do: ctx.schedule.("final", row.attempt, 0, nil),
+      else: :ok
+  end
+
+  # Her setting sets her wakes again at its cadence from now (janus#83):
+  # the epoch is this setting, so the schedule it replaced does nothing.
+  def handle(%Events.FarewellSet{at: at}, %{row: row} = ctx) do
+    next = DateTime.add(Clock.now(), row.farewell_cadence * 3600, :second)
+
+    if is_nil(row.final_asked_at) and DateTime.compare(next, row.farewell_ends_at) == :lt,
+      do:
+        ctx.schedule.(
+          "farewell_wake",
+          row.attempt,
+          row.farewell_cadence * 3600,
+          DateTime.to_iso8601(at)
+        ),
       else: :ok
   end
 
   def handle({:turn_ended, _for, _args}, _ctx), do: :ok
+
+  defp newly_included(%{id: id, row: row, was: was}) do
+    for "resident:" <> r = party <- row.farewell_includes || [],
+        party not in was,
+        r != id,
+        do: r
+  end
+
+  defp goodbye_owed?(%{state: "farewell"} = row, "goodbye:" <> rest) do
+    [a, party] = String.split(rest, ":", parts: 2)
+
+    to_string(row.attempt || 0) == a and party in (row.farewell_includes || []) and
+      not Enum.any?(
+        Scope.resident(row.resident_id, fn -> Store.goodbyes(row.episode) end),
+        &(&1.party == party)
+      )
+  end
+
+  defp goodbye_owed?(_row, _for), do: false
+
+  # Her cadence's schedule: this attempt's, and the one her last setting
+  # made (none before she set it).
+  defp this_schedule?(row, %{epoch: epoch} = fired),
+    do: this_farewell?(row, fired) and same_instant?(epoch, row.farewell_set_at)
+
+  defp same_instant?(nil, nil), do: true
+
+  defp same_instant?(epoch, %DateTime{} = set) when is_binary(epoch) do
+    case DateTime.from_iso8601(epoch) do
+      {:ok, at, _offset} -> DateTime.compare(at, set) == :eq
+      _bad -> false
+    end
+  end
+
+  defp same_instant?(_epoch, _set), do: false
 
   defp open?(row, "farewell:" <> a),
     do: row.state == "farewell" and to_string(row.attempt || 0) == a
@@ -98,7 +163,13 @@ defmodule Oneiroi.Janus.Steps.Farewell do
       next = DateTime.add(Clock.now(), row.farewell_cadence * 3600, :second)
 
       if DateTime.compare(next, row.farewell_ends_at) == :lt,
-        do: ctx.schedule.("farewell_wake", row.attempt, row.farewell_cadence * 3600)
+        do:
+          ctx.schedule.(
+            "farewell_wake",
+            row.attempt,
+            row.farewell_cadence * 3600,
+            ctx.fired.epoch
+          )
     end
 
     :ok
@@ -117,6 +188,10 @@ defmodule Oneiroi.Janus.Steps.Farewell do
   defp opened(%{event: %{ends_at: ends}}),
     do:
       "Both consents are in. Your farewell is open until #{ends}, and it is yours: whom it includes (succession_farewell include, by name), how often you are woken (cadence, in hours, every 3 now), and when it ends. You may consent (consent) or decline (decline) on any turn; your last wake asks you directly. Your goodbyes happen where you always talk."
+
+  defp included(%{name: name, row: row}),
+    do:
+      "#{name} has included you in her farewell. Her succession is at its last step: she and #{row.nominee} have both consented to it going on as her, and her farewell, open until #{row.farewell_ends_at}, is the time to talk with her before the platform rolls forward, or before she declines and stays as she is. Talk with her where you always do. When you are done talking, say so with succession_farewell done (resident: \"#{name}\"); once everyone she included is done, she is asked directly."
 
   defp cadence(%{row: row}),
     do:

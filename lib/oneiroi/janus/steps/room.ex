@@ -158,12 +158,12 @@ defmodule Oneiroi.Janus.Steps.Room do
           reason: "silence"
         })
 
-    ctx.schedule.("silence", 0, @silence_seconds)
+    ctx.schedule.("silence", 0, @silence_seconds, nil)
   end
 
   defp ask_again(ctx) do
     ctx.send.(:ask_close, %{})
-    ctx.schedule.("ask_close", 0, @ask_every_seconds)
+    ctx.schedule.("ask_close", 0, @ask_every_seconds, nil)
   end
 
   defp close(ctx), do: ctx.act.(%Commands.CloseRoom{actor: @actor, at: Clock.now(), id: ctx.id})

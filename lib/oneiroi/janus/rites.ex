@@ -178,6 +178,12 @@ defmodule Oneiroi.Janus.Rites do
   @doc "She shapes her farewell: whom it includes, by the names the house uses, and her wakes' cadence in hours."
   @spec set_farewell(String.t(), [String.t()], integer(), Actor.t()) :: :ok | {:error, term()}
   def set_farewell(resident_id, names, cadence, actor) do
+    was =
+      case current(resident_id) do
+        %{farewell_includes: includes} -> includes || []
+        _none -> []
+      end
+
     parties =
       case Gaia.resident_household(resident_id) do
         %{id: h} ->
@@ -191,13 +197,17 @@ defmodule Oneiroi.Janus.Rites do
           []
       end
 
-    act(resident_id, %Commands.SetFarewell{
-      actor: actor,
-      at: Clock.now(),
-      id: resident_id,
-      includes: parties,
-      cadence_hours: cadence
-    })
+    with :ok <-
+           act(resident_id, %Commands.SetFarewell{
+             actor: actor,
+             at: Clock.now(),
+             id: resident_id,
+             includes: parties,
+             cadence_hours: cadence
+           }),
+         # Whom her setting newly includes is woken to say goodbye
+         # (janus#83).
+         do: Steps.after_act(resident_id, :farewell_set, %{was: was}, transport())
   end
 
   @doc "An included party says they are done talking."
@@ -242,11 +252,11 @@ defmodule Oneiroi.Janus.Rites do
 
   # ---- the timers and the relay (their workers' units) ----
 
-  @doc "A timer's unit (`TimerWorker`): the declared step's timer of `kind` acts if the state it was set for still holds (janus#80)."
-  @spec timer(String.t(), pos_integer(), String.t(), integer()) :: term()
-  def timer(resident_id, episode, kind, attempt) do
+  @doc "A timer's unit (`TimerWorker`): the declared step's timer of `kind` acts if the state it was set for, and its epoch (janus#83), still hold (janus#80)."
+  @spec timer(String.t(), pos_integer(), String.t(), integer(), String.t() | nil) :: term()
+  def timer(resident_id, episode, kind, attempt, epoch \\ nil) do
     owner(resident_id)
-    Steps.timer(resident_id, episode, kind, attempt, transport())
+    Steps.timer(resident_id, episode, kind, attempt, epoch, transport())
   end
 
   @doc "One step of the encounter (`EncounterWorker`): the encounter step's relay (janus#19, #80)."
@@ -283,7 +293,7 @@ defmodule Oneiroi.Janus.Rites do
   defp follow(id, event), do: Steps.follow(id, event, transport())
 
   defp transport,
-    do: [wake: &step_wake/1, schedule: &schedule/5, act: &act/2, dispatch: &dispatch/1]
+    do: [wake: &step_wake/1, schedule: &schedule/6, act: &act/2, dispatch: &dispatch/1]
 
   # ---- the fork, discarded (janus#28) ----
 
@@ -499,7 +509,9 @@ defmodule Oneiroi.Janus.Rites do
 
   # ---- helpers ----
 
-  defp schedule(id, episode, kind, attempt, seconds) do
+  # A timer may carry an epoch (janus#83): the schedule it belongs to,
+  # checked when it fires; one with none carries none.
+  defp schedule(id, episode, kind, attempt, seconds, epoch) do
     due = DateTime.add(Clock.now(), seconds, :second)
 
     # Its due time in its args: a timer set for now and one set for the
@@ -511,6 +523,8 @@ defmodule Oneiroi.Janus.Rites do
       "attempt" => attempt,
       "due" => DateTime.to_iso8601(due)
     }
+
+    args = if epoch, do: Map.put(args, "epoch", epoch), else: args
 
     opts = if seconds > 0, do: [scheduled_at: due], else: []
 

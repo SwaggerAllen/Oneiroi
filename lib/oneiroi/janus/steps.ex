@@ -121,7 +121,6 @@ defmodule Oneiroi.Janus.Steps do
     Events.EncounterSaid,
     Events.ConsentGiven,
     Events.ConsentRefused,
-    Events.FarewellSet,
     Events.FinalAsked,
     Events.FinalDeclined,
     Events.RolledForward,
@@ -147,9 +146,19 @@ defmodule Oneiroi.Janus.Steps do
                       } ->
                         term())
 
-  @typedoc "A timer's transport: id, episode, kind, attempt and seconds from now."
+  @typedoc """
+  A timer's transport: id, episode, kind, attempt, seconds from now and
+  its epoch, the schedule it belongs to (nil for none; janus#83).
+  """
   @type schedule ::
-          (String.t(), pos_integer(), String.t(), integer(), non_neg_integer() -> term())
+          (String.t(),
+           pos_integer(),
+           String.t(),
+           integer(),
+           non_neg_integer(),
+           String.t()
+           | nil ->
+             term())
 
   @doc "Every step's key and its declaring module, in the walk's order."
   @spec steps() :: [{Step.key(), module()}]
@@ -209,14 +218,15 @@ defmodule Oneiroi.Janus.Steps do
   end
 
   @doc """
-  A timer fired (janus#80; `TimerWorker`, through `Rites.timer/4`): the
+  A timer fired (janus#80; `TimerWorker`, through `Rites.timer/5`): the
   declared timer of `kind` acts, if her succession is still the episode
   it was set in and its guard holds over her row now and what fired
-  (`%{attempt}`); else nothing. `opts` is the transport.
+  (`%{attempt, epoch}`, janus#83); else nothing. `opts` is the transport.
   """
-  @spec timer(String.t(), pos_integer(), String.t(), integer(), keyword()) :: term()
-  def timer(id, episode, kind, attempt, opts) do
-    fired = %{attempt: attempt}
+  @spec timer(String.t(), pos_integer(), String.t(), integer(), String.t() | nil, keyword()) ::
+          term()
+  def timer(id, episode, kind, attempt, epoch, opts) do
+    fired = %{attempt: attempt, epoch: epoch}
 
     with %{episode: ^episode} = row <- row(id),
          {step, timer} <- find_timer(kind),
@@ -289,8 +299,8 @@ defmodule Oneiroi.Janus.Steps do
       end,
       act: fn command -> Keyword.fetch!(opts, :act).(ctx.id, command) end,
       dispatch: fn command -> Keyword.fetch!(opts, :dispatch).(command) end,
-      schedule: fn kind, attempt, seconds ->
-        schedule.(ctx.id, ctx.row.episode, kind, attempt, seconds)
+      schedule: fn kind, attempt, seconds, epoch ->
+        schedule.(ctx.id, ctx.row.episode, kind, attempt, seconds, epoch)
       end
     })
   end
@@ -418,7 +428,7 @@ defmodule Oneiroi.Janus.Steps do
     attempt =
       if timer.attempt, do: timer.attempt.(ctx), else: Map.get(ctx.event, :attempt) || 0
 
-    Keyword.fetch!(opts, :schedule).(ctx.id, ctx.row.episode, timer.kind, attempt, seconds)
+    Keyword.fetch!(opts, :schedule).(ctx.id, ctx.row.episode, timer.kind, attempt, seconds, nil)
   end
 
   defp handler(%Step{key: key}), do: Keyword.fetch!(steps(), key)

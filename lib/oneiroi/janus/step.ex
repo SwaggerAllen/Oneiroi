@@ -75,7 +75,7 @@ defmodule Oneiroi.Janus.Step do
     after (seconds, or a function of the context), the attempt it
     carries (the event's, or `attempt` over the context), what it is
     guarded by when it fires (`guard`, over the row then and what fired:
-    `%{attempt}`), and what it does then (`action`, over the
+    `%{attempt, epoch}`, its epoch the schedule it belongs to, janus#83), and what it does then (`action`, over the
     context: the row, `fired`, and the handler's `send`, `act`,
     `dispatch` and `schedule`). A timer a step's own action sets again
     is set by `schedule`, under its kind.
@@ -163,8 +163,9 @@ defmodule Oneiroi.Janus.Step do
   `send` (`fn name, extra`) sends one of the step's own declared wakes,
   `extra` joining the context; its `act` (`fn command`) dispatches a
   command and follows its events, its `dispatch` only dispatches it
-  (`{:ok, events}`), and its `schedule` (`fn kind, attempt, seconds`)
-  sets a timer (janus#80), each the caller's transport.
+  (`{:ok, events}`), and its `schedule` (`fn kind, attempt, seconds,
+  epoch`, the epoch nil for none, janus#83) sets a timer (janus#80),
+  each the caller's transport.
   """
   @callback handle(event :: struct() | tuple(), ctx :: map()) :: term()
 

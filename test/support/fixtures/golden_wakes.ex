@@ -7,7 +7,8 @@ defmodule Oneiroi.Fixtures.GoldenWakes do
   The walk is the stage fixture's dry run from `:house` to `:rolling`,
   her housemate Scarlett on the panel as a resident judge from before
   the questions (so both gates ask her), her pool finished by her, her
-  question to the panel asked before she nominates (janus#82). The fake
+  question to the panel asked before she nominates (janus#82), her
+  farewell set to include Scarlett at a cadence of 6 hours (janus#83). The fake
   clock answers its fixed epoch throughout, so every instant a note
   carries is the same on every run; the ids the house is built with are
   not, so each is written as its role (`<lily>`, `<scarlett>`,
@@ -15,7 +16,8 @@ defmodule Oneiroi.Fixtures.GoldenWakes do
   order it first appeared in (`<session 1>`).
 
   A job is `[worker, resident, of, for, session, kind, note]`: `kind`
-  is a timer's kind and attempt or a relay's side, and `note` is the
+  is a timer's kind and attempt (`+epoch` when it carries one) or a
+  relay's side, and `note` is the
   sha256 of the whole note and its first 60 characters past the dry
   run's mark.
   """
@@ -27,14 +29,15 @@ defmodule Oneiroi.Fixtures.GoldenWakes do
   @doc "The golden file's path."
   def path, do: @path
 
-  @doc "The walk: a dry run from the house to the cutover queued, Scarlett judging from the start, her panel asked."
+  @doc "The walk: a dry run from the house to the cutover queued, Scarlett judging from the start, her panel asked, her farewell set."
   def walk,
     do:
       Succession.at(:rolling,
         dry_run: true,
         scarlett: :early,
         finish_pool: true,
-        ask: "Why her voice?"
+        ask: "Why her voice?",
+        farewell: {["Scarlett"], 6}
       )
 
   @doc "Every job the walk enqueued, in order, its ids written as roles."
@@ -93,7 +96,10 @@ defmodule Oneiroi.Fixtures.GoldenWakes do
     end
   end
 
-  defp kind("Oneiroi.Janus.TimerWorker", args), do: "#{args["kind"]}/#{args["attempt"]}"
+  # A timer's kind and attempt, and `+epoch` when it carries one (janus#83).
+  defp kind("Oneiroi.Janus.TimerWorker", args),
+    do: "#{args["kind"]}/#{args["attempt"]}#{if args["epoch"], do: "+epoch"}"
+
   defp kind("Oneiroi.Janus.EncounterWorker", args), do: args["side"]
   defp kind(_wake, _args), do: nil
 

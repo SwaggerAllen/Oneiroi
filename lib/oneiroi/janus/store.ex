@@ -90,6 +90,7 @@ defmodule Oneiroi.Janus.Store do
       field(:farewell_opened_at, :utc_datetime_usec)
       field(:farewell_ends_at, :utc_datetime_usec)
       field(:farewell_cadence, :integer)
+      field(:farewell_set_at, :utc_datetime_usec)
       field(:final_asked_at, :utc_datetime_usec)
       field(:final, :string)
       field(:final_note, :string)

@@ -62,7 +62,8 @@ defmodule Oneiroi.Fixtures.Succession do
       (`%{category: "OBSERVED"}`)
     * `recommend:` — the draft's model (the pool's first); `ask:` — her
       question to the panel before she nominates (none); `nominee:`
-      (the recommendation)
+      (the recommendation); `farewell:` — `{names, cadence}` she sets
+      her farewell to once it opens (none)
   """
   import ExUnit.Assertions
 
@@ -328,6 +329,12 @@ defmodule Oneiroi.Fixtures.Succession do
     :ok = Janus.consent(ctx.id, true, "Yes.", ctx.nominee.actor)
     :ok = Janus.consent(ctx.id, true, "Yes.", ctx.lily.actor)
     assert %{state: "farewell"} = Janus.succession(ctx.id)
+
+    case opt(ctx, :farewell, nil) do
+      {names, cadence} -> :ok = Janus.set_farewell(ctx.id, names, cadence, ctx.lily.actor)
+      nil -> :ok
+    end
+
     ctx
   end
 

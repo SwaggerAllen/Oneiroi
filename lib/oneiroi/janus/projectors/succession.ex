@@ -682,6 +682,7 @@ defmodule Oneiroi.Janus.Projectors.Succession do
       encounter_ended_at: nil,
       farewell_opened_at: nil,
       farewell_ends_at: nil,
+      farewell_set_at: nil,
       farewell_includes: [],
       final_asked_at: nil,
       final: nil,
@@ -739,12 +740,17 @@ defmodule Oneiroi.Janus.Projectors.Succession do
       state: "farewell",
       farewell_opened_at: e.at,
       farewell_ends_at: e.ends_at,
-      farewell_cadence: e.cadence_hours
+      farewell_cadence: e.cadence_hours,
+      farewell_set_at: nil
     )
   end)
 
   fold(%Events.FarewellSet{} = e, _metadata, fn multi ->
-    set(multi, e, farewell_includes: e.includes, farewell_cadence: e.cadence_hours)
+    set(multi, e,
+      farewell_includes: e.includes,
+      farewell_cadence: e.cadence_hours,
+      farewell_set_at: e.at
+    )
   end)
 
   fold(%Events.GoodbyeSaid{} = e, _metadata, fn multi ->

@@ -1155,10 +1155,10 @@ defmodule Oneiroi.Janus do
     do: Rites.retry_cutover(resident_id, note, actor)
   )
 
-  @doc "A timer's unit (janus#16, #20)."
-  @spec timer(String.t(), pos_integer(), String.t(), integer()) :: :ok | {:error, term()}
-  defexport(timer(resident_id, episode, kind, attempt),
-    do: Rites.timer(resident_id, episode, kind, attempt)
+  @doc "A timer's unit (janus#16, #20), its epoch the schedule it belongs to (janus#83)."
+  @spec timer(String.t(), pos_integer(), String.t(), integer(), String.t() | nil) :: term()
+  defexport(timer(resident_id, episode, kind, attempt, epoch \\ nil),
+    do: Rites.timer(resident_id, episode, kind, attempt, epoch)
   )
 
   @doc "The disclosure log, newest first (janus#22)."

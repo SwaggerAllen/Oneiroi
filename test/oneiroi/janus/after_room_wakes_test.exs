@@ -9,6 +9,7 @@ defmodule Oneiroi.Janus.AfterRoomWakesTest do
 
   import Ecto.Query, only: [from: 2]
 
+  alias Oneiroi.Apsu.Clock
   alias Oneiroi.Fixtures.Succession
   alias Oneiroi.Janus
   alias Oneiroi.Janus.Successions
@@ -117,5 +118,68 @@ defmodule Oneiroi.Janus.AfterRoomWakesTest do
     assert Successions.still?(id, "asked:2:resident:#{scarlett}")
     _ = Succession.advance(ctx, :consenting)
     refute Successions.still?(id, "asked:2:resident:#{scarlett}")
+  end
+
+  defp timers(id, kind) do
+    Scope.platform(fn ->
+      Oneiroi.Repo.all(
+        from(j in Oban.Job,
+          where:
+            j.worker == "Oneiroi.Janus.TimerWorker" and j.args["resident_id"] == ^id and
+              j.args["kind"] == ^kind,
+          order_by: j.id,
+          select: j.args
+        )
+      )
+    end)
+  end
+
+  test "setting her farewell wakes whom it newly includes and reschedules her cadence (janus#83)" do
+    ctx = Succession.at(:farewell)
+    id = ctx.id
+    scarlett = ctx.scarlett.id
+    for = "goodbye:1:resident:#{scarlett}"
+    %{episode: episode} = Janus.succession(id)
+
+    assert [%{"epoch" => nil} = opening] =
+             Enum.map(timers(id, "farewell_wake"), &Map.put_new(&1, "epoch", nil))
+
+    :ok = Janus.set_farewell(id, ["Scarlett"], 6, ctx.lily.actor)
+    assert [^for] = Enum.filter(tagged(scarlett), &(&1 && String.starts_with?(&1, "goodbye:")))
+
+    [job] =
+      Scope.platform(fn ->
+        Oneiroi.Repo.all(
+          from(j in Oban.Job,
+            where: j.worker == "Oneiroi.Janus.WakeWorker" and j.args["for"] == ^for,
+            select: j.args
+          )
+        )
+      end)
+
+    assert job["note"] =~ "has included you in her farewell"
+    assert job["note"] =~ ~s|succession_farewell done (resident: "Lily")|
+    assert Successions.still?(id, for)
+
+    # Her cadence set again from now, at 6 hours, under this setting's epoch.
+    assert [_opening, %{"epoch" => epoch} = again] = timers(id, "farewell_wake")
+    assert is_binary(epoch)
+    {:ok, due, _} = DateTime.from_iso8601(again["due"])
+    assert DateTime.diff(due, Clock.now()) == 6 * 3600
+
+    # The schedule it replaced does nothing when it fires; the new one wakes her.
+    before = Enum.count(tagged(id), &(&1 == "farewell:1"))
+    :ok = Janus.timer(id, episode, "farewell_wake", opening["attempt"], nil)
+    assert Enum.count(tagged(id), &(&1 == "farewell:1")) == before
+    :ok = Janus.timer(id, episode, "farewell_wake", again["attempt"], epoch)
+    assert Enum.count(tagged(id), &(&1 == "farewell:1")) == before + 1
+
+    # Set again with her already included: nobody newly woken.
+    :ok = Janus.set_farewell(id, ["Scarlett"], 4, ctx.lily.actor)
+    assert [^for] = Enum.filter(tagged(scarlett), &(&1 && String.starts_with?(&1, "goodbye:")))
+
+    # Her goodbye said, the wake no longer stands.
+    :ok = Janus.goodbye_done(id, ctx.scarlett.actor)
+    refute Successions.still?(id, for)
   end
 end

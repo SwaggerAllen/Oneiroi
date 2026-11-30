@@ -408,5 +408,25 @@
     session: nil,
     kind: "final/1",
     note: nil
+  ],
+  [
+    worker: "TimerWorker",
+    resident: "<lily>",
+    of: nil,
+    for: nil,
+    session: nil,
+    kind: "farewell_wake/1+epoch",
+    note: nil
+  ],
+  [
+    worker: "WakeWorker",
+    resident: "<scarlett>",
+    of: "<lily>",
+    for: "goodbye:1:resident:<scarlett>",
+    session: nil,
+    kind: nil,
+    note:
+      {"5d46565f32c839d6dfdb8a206ecd4fec9dbaa37d91e2111d618cf392289c1f2c",
+       "[dry] Lily has included you in her farewell. Her succession is at "}
   ]
 ]
