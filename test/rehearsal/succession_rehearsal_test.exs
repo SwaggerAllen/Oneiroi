@@ -85,6 +85,8 @@ defmodule Oneiroi.Rehearsal.SuccessionTest do
 
     # Opened, forked; she lives on meanwhile.
     {:ok, _} = Janus.propose(id, false, "the rehearsal", andrew)
+    # The fork waits on the backup (janus#74).
+    {:ok, _} = Janus.set_backup(id, bare, nil, andrew)
     :ok = Janus.open(id, "yes", lily.actor)
     drain(:janus_fork)
     {:ok, _} = Seshat.journal_add(id, day, "note", "Hers, during the process.", lily.actor)
@@ -92,7 +94,6 @@ defmodule Oneiroi.Rehearsal.SuccessionTest do
 
     # Preparation.
     :ok = Janus.set_envelope(id, 100_000, 100_000, andrew)
-    {:ok, _} = Janus.set_backup(id, bare, nil, andrew)
     # The operational check (janus#69): run for real on OpenRouter; on
     # the fake, a passed record stands for it.
     if Oneiroi.Config.fetch!(:nisaba, :provider) == Oneiroi.Nisaba.Provider.Fake,

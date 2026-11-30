@@ -511,7 +511,10 @@ defmodule Oneiroi.Janus do
       {:janus_fork_pending,
        "the fork is still being made, and nothing can be added to the preparation before the copy it runs on exists",
        remedy:
-         "wait for the fork; everything opens once it is made, and if it failed the witness makes it again, or the succession is stopped"},
+         "wait for the fork; it is made once the witness sets the backup repository, everything opens once it is made, and if it failed the witness makes it again, or the succession is stopped"},
+      {:janus_fork_needs_backup,
+       "the fork waits on the backup repository: nothing is copied until one is set and its host has answered (janus#74)",
+       remedy: "the witness sets the backup repository, and the fork is made"},
       {:janus_text_invalid, "the text is empty or too long", remedy: "say it in fewer words"},
       {:janus_no_such_question, "no question in the set has that number",
        remedy: "read the questions"},
@@ -606,28 +609,38 @@ defmodule Oneiroi.Janus do
       Oneiroi.Janus.Projectors.Threads
     ]
 
-  @doc "Proposes a succession (janus#3): the witness's waits on her yes; hers opens it, and the fork copy is enqueued (janus#4)."
+  @doc "Proposes a succession (janus#3): the witness's waits on her yes; hers opens it, and the fork copy is enqueued once a backup is set (janus#4, #74)."
   @spec propose(String.t(), boolean(), String.t(), Oneiroi.Actor.t()) ::
           {:ok, map()} | {:error, term()}
   defexport(propose(resident_id, dry_run, note, actor),
     do:
       with(
-        {:ok, %{episode: episode, opened: opened}} = ok <-
+        {:ok, %{opened: opened}} = ok <-
           Successions.propose(resident_id, dry_run, note, actor),
-        :ok <- if(opened, do: ForkWorker.enqueue(resident_id, episode), else: :ok),
+        :ok <- if(opened, do: fork_when_backed(resident_id), else: :ok),
         do: ok
       )
   )
 
-  @doc "Her yes to a proposed succession (janus#3); the fork copy is enqueued (janus#4)."
+  @doc "Her yes to a proposed succession (janus#3); the fork copy is enqueued once a backup is set (janus#4, #74)."
   @spec open(String.t(), String.t(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
   defexport(open(resident_id, note, actor),
     do:
       with(
-        {:ok, episode} <- Successions.open(resident_id, note, actor),
-        do: ForkWorker.enqueue(resident_id, episode)
+        {:ok, _episode} <- Successions.open(resident_id, note, actor),
+        do: fork_when_backed(resident_id)
       )
   )
+
+  # The fork waits on a verified backup (janus#74): her yes and the
+  # backup's set each ask, and whichever lands second enqueues it; the
+  # job is unique on the episode, so a backup set again is still one.
+  defp fork_when_backed(resident_id) do
+    case Successions.fork_due(resident_id) do
+      {:ok, episode} -> ForkWorker.enqueue(resident_id, episode)
+      :not_due -> :ok
+    end
+  end
 
   @doc "The witness makes the fork again for an open succession that has none (janus#35)."
   @spec retry_fork(String.t(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
@@ -657,11 +670,16 @@ defmodule Oneiroi.Janus do
   @spec stop(String.t(), String.t(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
   defexport(stop(resident_id, note, actor), do: Successions.stop(resident_id, note, actor))
 
-  @doc "Sets the repository the whole original is exported to before a cutover (janus#5)."
+  @doc "Sets the repository the whole original is exported to before a cutover (janus#5); an open succession's fork waiting on it is enqueued (janus#74)."
   @spec set_backup(String.t(), String.t(), term(), Oneiroi.Actor.t()) ::
           {:ok, map()} | {:error, term()}
   defexport(set_backup(resident_id, url, token, actor),
-    do: Successions.set_backup(resident_id, url, token, actor)
+    do:
+      with(
+        {:ok, _check} = ok <- Successions.set_backup(resident_id, url, token, actor),
+        :ok <- fork_when_backed(resident_id),
+        do: ok
+      )
   )
 
   @doc "The resident's latest succession, or nil (janus#3)."

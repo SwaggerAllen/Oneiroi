@@ -33,6 +33,7 @@ defmodule OneiroiWeb.SuccessionRoutesTest do
   test "the witness is listed for the freeze before he has said, and his ready lands", ctx do
     her = Actor.new(:resident, ctx.id, "fake/model")
     {:ok, _} = Janus.propose(ctx.id, false, "if you want it", ctx.andrew)
+    Fixtures.backed!(ctx.id, ctx.andrew)
     :ok = Janus.open(ctx.id, "yes", her)
     assert %{failure: 0} = Oban.drain_queue(queue: :janus_fork, with_safety: false)
 
@@ -56,6 +57,7 @@ defmodule OneiroiWeb.SuccessionRoutesTest do
     :ok = Oneiroi.Gaia.store_key(ctx.account.id, "sk-or-test", ctx.andrew)
     {:ok, _} = Nisaba.refresh_catalog()
     {:ok, _} = Janus.propose(ctx.id, false, "if you want it", ctx.andrew)
+    Fixtures.backed!(ctx.id, ctx.andrew)
     :ok = Janus.open(ctx.id, "yes", her)
     assert %{failure: 0} = Oban.drain_queue(queue: :janus_fork, with_safety: false)
     :ok = Janus.set_envelope(ctx.id, 5_000, 20_000, ctx.andrew)
@@ -136,6 +138,7 @@ defmodule OneiroiWeb.SuccessionRoutesTest do
        ctx do
     her = Actor.new(:resident, ctx.id, "fake/model")
     {:ok, _} = Janus.propose(ctx.id, true, "if you want it", ctx.andrew)
+    Fixtures.backed!(ctx.id, ctx.andrew)
     :ok = Janus.open(ctx.id, "yes", her)
     assert %{failure: 0} = Oban.drain_queue(queue: :janus_fork, with_safety: false)
 

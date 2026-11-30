@@ -131,32 +131,65 @@ defmodule Oneiroi.Janus.Successions do
   Makes the fork copy for `episode` and records it (janus#4), or
   records the failure and returns it; `ForkWorker`'s unit. A fork for an
   episode no longer open is not made: she may have stopped meanwhile.
+  Nor is one without a verified backup (janus#74): refused as
+  `janus_fork_needs_backup`, nothing copied and nothing recorded.
   """
   @spec fork(String.t(), pos_integer(), Actor.t()) :: :ok | {:error, term()}
   def fork(resident_id, episode, %Actor{} = actor) do
     case status(resident_id) do
-      %{episode: ^episode, state: "open"} ->
-        case fork_copy(resident_id, actor) do
-          {:ok, copy} ->
-            record_fork(resident_id, episode, copy, actor)
-
-          {:error, error} ->
-            Logger.error("janus: a succession's fork failed", Oneiroi.Error.metadata(error))
-
-            _ =
-              done(%Commands.FailFork{
-                actor: actor,
-                at: Clock.now(),
-                id: resident_id,
-                episode: episode,
-                reason: error |> Oneiroi.Error.describe() |> to_string()
-              })
-
-            {:error, error}
-        end
+      %{episode: ^episode, state: "open"} = row ->
+        with :ok <- backed(row), do: make_fork(resident_id, episode, actor)
 
       _other ->
         :ok
+    end
+  end
+
+  @doc """
+  Whether the fork is due now (janus#74): her yes recorded, a verified
+  backup set, no fork made, none failed. `{:ok, episode}` to enqueue it,
+  or `:not_due`. Her yes and the backup's set each ask; whichever lands
+  second enqueues it, once (`ForkWorker.enqueue/2` is unique on the
+  episode).
+  """
+  @spec fork_due(String.t()) :: {:ok, pos_integer()} | :not_due
+  def fork_due(resident_id) do
+    case status(resident_id) do
+      %{state: "open", copy_id: nil, fork_failure: nil, episode: episode} = row ->
+        if backed(row) == :ok, do: {:ok, episode}, else: :not_due
+
+      _other ->
+        :not_due
+    end
+  end
+
+  # The fork waits on the backup (janus#74; the witness, 2026-11-30: "we
+  # should probably require the backup check, I don't know maybe as part
+  # of the fork?"). Set means verified: `set_backup/4` records nothing
+  # its host refused, an unpushable remote included.
+  defp backed(%{backup_url: url, backup_push: push}) when is_binary(url) and push != "no",
+    do: :ok
+
+  defp backed(_row), do: {:error, Error.new(:janus_fork_needs_backup, :janus_fork_no_backup)}
+
+  defp make_fork(resident_id, episode, actor) do
+    case fork_copy(resident_id, actor) do
+      {:ok, copy} ->
+        record_fork(resident_id, episode, copy, actor)
+
+      {:error, error} ->
+        Logger.error("janus: a succession's fork failed", Oneiroi.Error.metadata(error))
+
+        _ =
+          done(%Commands.FailFork{
+            actor: actor,
+            at: Clock.now(),
+            id: resident_id,
+            episode: episode,
+            reason: error |> Oneiroi.Error.describe() |> to_string()
+          })
+
+        {:error, error}
     end
   end
 
@@ -212,14 +245,18 @@ defmodule Oneiroi.Janus.Successions do
   @spec sweep_and_fork(String.t(), pos_integer(), Actor.t()) :: :ok | {:error, term()}
   def sweep_and_fork(resident_id, episode, %Actor{} = actor) do
     case status(resident_id) do
-      %{episode: ^episode, state: "open", copy_id: nil} ->
-        keep = for s <- history(resident_id), is_binary(s.copy_id), do: s.copy_id
-        {:ok, _swept} = SimaQian.succession_sweep(resident_id, keep)
-        fork(resident_id, episode, actor)
+      %{episode: ^episode, state: "open", copy_id: nil} = row ->
+        with :ok <- backed(row), do: sweep(resident_id, episode, actor)
 
       _other ->
         :ok
     end
+  end
+
+  defp sweep(resident_id, episode, actor) do
+    keep = for s <- history(resident_id), is_binary(s.copy_id), do: s.copy_id
+    {:ok, _swept} = SimaQian.succession_sweep(resident_id, keep)
+    fork(resident_id, episode, actor)
   end
 
   @doc """
@@ -229,8 +266,9 @@ defmodule Oneiroi.Janus.Successions do
   @spec retry_fork(String.t(), Actor.t()) :: {:ok, pos_integer()} | {:error, term()}
   def retry_fork(resident_id, %Actor{kind: :witness} = actor) do
     case status(resident_id) do
-      %{state: "open", copy_id: nil, episode: episode} ->
-        with :ok <-
+      %{state: "open", copy_id: nil, episode: episode} = row ->
+        with :ok <- backed(row),
+             :ok <-
                done(%Commands.RetryFork{
                  actor: actor,
                  at: Clock.now(),

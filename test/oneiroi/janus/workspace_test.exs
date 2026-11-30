@@ -50,6 +50,7 @@ defmodule Oneiroi.Janus.WorkspaceTest do
     {:ok, 3} = Nisaba.refresh_catalog()
     id = lily.id
     {:ok, _} = Janus.propose(id, false, "if you want it", andrew)
+    Fixtures.backed!(id, andrew)
     :ok = Janus.open(id, "yes", lily.actor)
     drain(:janus_fork)
 

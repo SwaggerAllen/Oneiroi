@@ -34,6 +34,7 @@ defmodule Oneiroi.Janus.CheckTest do
     :ok = Oneiroi.Gaia.store_key(witness.id, "sk-or-test", andrew)
     {:ok, 3} = Nisaba.refresh_catalog()
     {:ok, _} = Janus.propose(resident.id, false, "if you want it", andrew)
+    Fixtures.backed!(resident.id, andrew)
     :ok = Janus.open(resident.id, "yes", her)
     drain(:janus_fork)
     :ok = Janus.set_envelope(resident.id, 5_000, 20_000, andrew)

@@ -182,10 +182,11 @@ defmodule Oneiroi.Janus.Framework.AcceptanceTest do
     id = ctx.id
     her = ctx.lily.actor
     {:ok, _} = Janus.propose(id, true, "a rehearsal of the framework", ctx.andrew)
+    # The fork waits on the backup (janus#74).
+    {:ok, _} = Janus.set_backup(id, ctx.bare, nil, ctx.andrew)
     :ok = Janus.open(id, "yes", her)
     drain(:janus_fork)
     :ok = Janus.set_envelope(id, 50_000, 50_000, 4, ctx.andrew)
-    {:ok, _} = Janus.set_backup(id, ctx.bare, nil, ctx.andrew)
     if Keyword.get(opts, :check, true), do: Fixtures.checked!(@candidates)
     for m <- @candidates, do: :ok = Janus.add_to_pool(id, m, her)
 

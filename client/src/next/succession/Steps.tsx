@@ -6,7 +6,7 @@ import * as settingsCss from '../settings/settings.css';
 import { useAct } from '../settings/useAct';
 import { useSubject } from '../state/resident';
 import { Chip, PageHead, ProtocolLine, Row, Wall } from './common';
-import { isMine, locked, pool, screeningLine, stateWords, steps, underway, when, type Step } from './logic';
+import { forkWaitsOnBackup, isMine, locked, pool, screeningLine, stateWords, steps, underway, when, type Step } from './logic';
 import * as css from './succession.css';
 import { STEP_CHIP, successionKey, useGo, useJudgingProgress, usePartyName, useWorkspace } from './hooks';
 
@@ -54,7 +54,7 @@ export function Steps({ s, p, back }: { s: Succession | null; p: Preparation | u
       {s && <StepList s={s} p={p} />}
       {s && <Backup s={s} />}
       {s?.state === 'proposed' && s.proposed_by && isMine(s.proposed_by, who.me) && <Withdraw />}
-      {s?.state === 'open' && !s.forked_at && <RetryFork failure={s.fork_failure ?? null} />}
+      {s?.state === 'open' && !s.forked_at && !forkWaitsOnBackup(s) && <RetryFork failure={s.fork_failure ?? null} />}
       {s && !locked(s) && (
         <section className={settingsCss.card} aria-label="More">
           <button type="button" className={settingsCss.linkButton} onClick={() => go('log')}>
@@ -130,6 +130,7 @@ function StepCard({ step, s, p }: { step: Step; s: Succession; p: Preparation | 
         right={<Chip kind={STEP_CHIP[step.kind]}>{KIND_WORD[step.kind]}</Chip>}
       />
       <p className={settingsCss.note}>{stepLine(step, s, p, name, who.name, progress.data ?? null)}</p>
+      {step.n === 0 && forkWaitsOnBackup(s) && <ToBackup />}
       {/* The protocol the screening runs under (janus#66). */}
       {step.n === 5 && <ProtocolLine s={s} />}
       {step.page && step.kind !== 'waits' && step.kind !== 'stopped' && !locked(s) && (
@@ -152,7 +153,15 @@ function stepLine(step: Step, s: Succession, p: Preparation | undefined, name: s
       if (s.state === 'proposed') return `Waiting on ${name}'s yes or no.`;
       return [
         s.opened_at ? `${name} said yes · ${when(s.opened_at)}` : `${name} has not said yes`,
-        s.forked_at ? `the fork recorded ${when(s.forked_at)}` : s.fork_failure ? `the fork failed: ${s.fork_failure}` : s.opened_at ? 'the fork is being made' : null,
+        s.forked_at
+          ? `the fork recorded ${when(s.forked_at)}`
+          : s.fork_failure
+            ? `the fork failed: ${s.fork_failure}`
+            : forkWaitsOnBackup(s)
+              ? 'Waiting on the backup repository'
+              : s.opened_at
+                ? 'the fork is being made'
+                : null,
       ]
         .filter(Boolean)
         .join(' · ');
@@ -203,43 +212,60 @@ function progressLine(pr: JudgingProgress): string {
   return `${done} of ${pr.judges.length} ${pr.judges.length === 1 ? 'judge' : 'judges'} done · ${judged} of ${share} runs judged`;
 }
 
-/** The backup repository the whole original is exported to before any cutover. */
+const BACKUP_ID = 'succession-backup';
+
+/** Waiting on the backup repository (janus#74): a way to its form, below on this page. */
+function ToBackup() {
+  return (
+    <button type="button" className={settingsCss.linkButton} onClick={() => document.getElementById(BACKUP_ID)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })}>
+      Set the backup repository ›
+    </button>
+  );
+}
+
+/** The backup repository the whole original is exported to before any cutover; the fork waits on it (janus#74). */
 function Backup({ s }: { s: Succession }) {
   const { id } = useSubject();
   const act = useAct();
   const [url, setUrl] = useState('');
   const [token, setToken] = useState('');
   if (!underway(s)) return null;
+  const waits = forkWaitsOnBackup(s);
   return (
-    <Card title="Her backup before any cutover">
-      <p className={settingsCss.note}>
-        {s.backup_url
-          ? `Exported to ${s.backup_url} · ${s.backup_visibility ?? 'visibility unknown'} · push ${s.backup_push ?? 'unknown'}`
-          : 'Where the whole original is exported before anything is replaced. None set yet.'}
-      </p>
-      <div className={settingsCss.row}>
-        <Field label="Repository URL" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" />
-        <Field label="Token (kept, never shown)" type="password" value={token} onChange={(e) => setToken(e.target.value)} />
-        <button
-          type="button"
-          className={settingsCss.secondary}
-          disabled={act.busy || !url.trim()}
-          onClick={() =>
-            void act.run(
-              () =>
-                api.successionBackup(id, url.trim(), token).then((r) => {
-                  setToken('');
-                  return r.visibility === 'public' ? 'Set, but this repository is public: anyone could read her backup.' : `Set · ${r.visibility} · push ${r.push}.`;
-                }),
-              successionKey(id),
-            )
-          }
-        >
-          {s.backup_url ? 'Change' : 'Set'}
-        </button>
-      </div>
-      <Said said={act.said} />
-    </Card>
+    <div id={BACKUP_ID}>
+      <Card title="Her backup before any cutover">
+        <p className={settingsCss.note}>
+          {s.backup_url
+            ? `Exported to ${s.backup_url} · ${s.backup_visibility ?? 'visibility unknown'} · push ${s.backup_push ?? 'unknown'}`
+            : waits
+              ? 'Where the whole original is exported before anything is replaced. The fork waits on it: set it, and the fork is made.'
+              : 'Where the whole original is exported before anything is replaced. None set yet.'}
+        </p>
+        <div className={settingsCss.row}>
+          <Field label="Repository URL" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" />
+          <Field label="Token (kept, never shown)" type="password" value={token} onChange={(e) => setToken(e.target.value)} />
+          <button
+            type="button"
+            className={settingsCss.secondary}
+            disabled={act.busy || !url.trim()}
+            onClick={() =>
+              void act.run(
+                () =>
+                  api.successionBackup(id, url.trim(), token).then((r) => {
+                    setToken('');
+                    const said = r.visibility === 'public' ? 'Set, but this repository is public: anyone could read her backup.' : `Set · ${r.visibility} · push ${r.push}.`;
+                    return waits ? `${said} The fork is being made.` : said;
+                  }),
+                successionKey(id),
+              )
+            }
+          >
+            {s.backup_url ? 'Change' : 'Set'}
+          </button>
+        </div>
+        <Said said={act.said} />
+      </Card>
+    </div>
   );
 }
 

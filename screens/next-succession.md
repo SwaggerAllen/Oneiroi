@@ -46,6 +46,11 @@ The witness's rulings the screens hold to:
   witness, 2026-11-26): its steps show no way in and say "The steps open
   once the fork is made", and a page reached by link or hash goes to the
   overview. The backup and "Make the fork again" stay on the overview.
+  The fork waits on the backup repository (janus#74): while she has said
+  yes and none is set, the first step says "Waiting on the backup
+  repository" with **Set the backup repository ›** down to the backup
+  card, whose line says the fork waits on it; "Make the fork again" is
+  not offered then, and setting it says the fork is being made.
 - Reached from the Settings sheet's **Succession** row (a resident's
   rows only), from the chat banner while one is underway (always the
   overview), from the

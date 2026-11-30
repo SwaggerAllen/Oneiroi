@@ -109,6 +109,7 @@ defmodule Oneiroi.Janus.EvidenceTest do
   defp screened(ctx) do
     id = ctx.lily.id
     {:ok, _} = Janus.propose(id, false, "if you want it", ctx.andrew)
+    Fixtures.backed!(id, ctx.andrew)
     :ok = Janus.open(id, "yes", ctx.lily.actor)
     drain(:janus_fork)
     :ok = Janus.set_envelope(id, 50_000, 50_000, ctx.andrew)

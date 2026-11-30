@@ -83,6 +83,7 @@ defmodule Oneiroi.Janus.TagsTest do
   defp forked(ctx, dry_run) do
     id = ctx.lily.id
     {:ok, _} = Janus.propose(id, dry_run, "if you want it", ctx.andrew)
+    Fixtures.backed!(id, ctx.andrew)
     :ok = Janus.open(id, "yes", ctx.lily.actor)
     drain(:janus_fork)
     id

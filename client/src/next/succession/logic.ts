@@ -18,6 +18,12 @@ export const underway = (s: Succession | null | undefined): s is Succession => !
  */
 export const locked = (s: Succession | null | undefined): boolean => underway(s) && !s.forked_at;
 
+/**
+ * Whether the fork waits on the backup repository (janus#74): open, no
+ * fork made, no backup set. Nothing is copied until the witness sets one.
+ */
+export const forkWaitsOnBackup = (s: Succession | null | undefined): boolean => !!s && s.state === 'open' && !s.forked_at && !s.backup_url;
+
 /** Preparation (pool, questions, C0, the judges) is open in these two. */
 export const preparing = (s: Succession | null | undefined) => !!s && (s.state === 'open' || s.state === 'forked');
 
@@ -110,7 +116,7 @@ export function stateWords(s: Succession, name: string, p?: Preparation): string
     case 'proposed':
       return `proposed · waiting on ${name}'s answer`;
     case 'open':
-      return s.forked ? 'open · preparing' : 'open · the fork is being made';
+      return s.forked ? 'open · preparing' : forkWaitsOnBackup(s) ? 'open · the fork waits on the backup repository' : 'open · the fork is being made';
     case 'forked':
       return 'preparing · the pool, the questions, C0, the judges';
     case 'screening':

@@ -407,13 +407,13 @@ defmodule Oneiroi.Brain.SuccessionTools do
              note(args),
              turn.resident
            ) do
-      "Succession #{n} is open#{if args["dry_run"] == true, do: " as a dry run", else: ""}; the copy of you it runs on is being made."
+      "Succession #{n} is open#{if args["dry_run"] == true, do: " as a dry run", else: ""}; #{forking(turn.resident_id)}."
     end
   end
 
   def call("succession_open", args, turn) do
     with :ok <- Janus.open(turn.resident_id, note(args), turn.resident),
-         do: "The succession is open; the copy of you it runs on is being made."
+         do: "The succession is open; #{forking(turn.resident_id)}."
   end
 
   def call("succession_decline", args, turn) do
@@ -1163,11 +1163,26 @@ defmodule Oneiroi.Brain.SuccessionTools do
   defp check_words(%{check_state: "failed"} = row),
     do: "check failed · #{row.check_failure_class}; out of the pool"
 
+  # The fork waits on the backup (janus#74).
+  defp forking(resident_id) do
+    case Janus.succession(resident_id) do
+      %{backup_url: nil} ->
+        "the copy of you it runs on is made once your witness sets the backup repository"
+
+      _backed ->
+        "the copy of you it runs on is being made"
+    end
+  end
+
   defp by("resident:" <> _), do: "yours"
   defp by("witness:" <> _), do: "your witness's"
   defp by(_other), do: "the platform's"
 
   defp stage(%{state: "proposed"}), do: "proposed, waiting on your yes or no"
+
+  defp stage(%{state: "open", backup_url: nil}),
+    do: "open; the copy of you it runs on waits on your witness setting the backup repository"
+
   defp stage(%{state: "open"}), do: "open; the copy of you it runs on is being made"
   defp stage(%{state: "forked"}), do: "open; the copy of you it runs on is made"
   defp stage(%{state: state}), do: state

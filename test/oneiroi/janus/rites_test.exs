@@ -89,14 +89,33 @@ defmodule Oneiroi.Janus.RitesTest do
           Oban.drain_queue(queue: queue, with_safety: false, with_recursion: true)
       )
 
+  defp forked_before_the_rule(id) do
+    {:ok, copy} = SimaQian.succession_fork(id, Actor.platform())
+
+    {:ok, _} =
+      Router.dispatch(%Commands.RecordFork{
+        actor: Actor.platform(),
+        at: Clock.now(),
+        id: id,
+        episode: Janus.succession(id).episode,
+        copy_id: copy.copy_id,
+        sequence: copy.sequence,
+        commit: copy.commit,
+        events: copy.events
+      })
+  end
+
   # Screened and judged by her, Scarlett and the witness; every judge ready.
   defp judged(ctx, dry_run, backup \\ true) do
     id = ctx.lily.id
     {:ok, _} = Janus.propose(id, dry_run, "if you want it", ctx.andrew)
+    # The fork waits on the backup (janus#74); without one, a fork made
+    # before that rule, recorded as its job recorded it then.
+    if backup, do: {:ok, _} = Janus.set_backup(id, ctx.bare, nil, ctx.andrew)
     :ok = Janus.open(id, "yes", ctx.lily.actor)
+    unless backup, do: forked_before_the_rule(id)
     drain(:janus_fork)
     :ok = Janus.set_envelope(id, 50_000, 50_000, ctx.andrew)
-    if backup, do: {:ok, _} = Janus.set_backup(id, ctx.bare, nil, ctx.andrew)
     Fixtures.checked!(["fake/model", "fake/dear"])
     :ok = Janus.add_to_pool(id, "fake/model", ctx.lily.actor)
     :ok = Janus.add_to_pool(id, "fake/dear", ctx.lily.actor)

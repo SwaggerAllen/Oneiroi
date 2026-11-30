@@ -51,6 +51,7 @@ defmodule Oneiroi.Janus.ReadinessTest do
     {:ok, 3} = Nisaba.refresh_catalog()
     id = lily.id
     {:ok, _} = Janus.propose(id, false, "if you want it", andrew)
+    Fixtures.backed!(id, andrew)
     :ok = Janus.open(id, "yes", lily.actor)
     drain(:janus_fork)
     :ok = Janus.set_envelope(id, 5_000, 20_000, andrew)

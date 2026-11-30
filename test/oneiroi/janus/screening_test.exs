@@ -117,6 +117,7 @@ defmodule Oneiroi.Janus.ScreeningTest do
   defp prepared(ctx) do
     id = ctx.lily.id
     {:ok, _} = Janus.propose(id, false, "if you want it", ctx.andrew)
+    Fixtures.backed!(id, ctx.andrew)
     :ok = Janus.open(id, "yes", ctx.lily.actor)
     drain(:janus_fork)
     :ok = Janus.set_envelope(id, 5_000, 20_000, ctx.andrew)
@@ -140,6 +141,7 @@ defmodule Oneiroi.Janus.ScreeningTest do
   test "the panel is hers to invite, theirs to join; screening is hers after the freeze", ctx do
     id = ctx.lily.id
     {:ok, _} = Janus.propose(id, false, "if you want it", ctx.andrew)
+    Fixtures.backed!(id, ctx.andrew)
     :ok = Janus.open(id, "yes", ctx.lily.actor)
 
     assert {:error, %{kind: :janus_not_a_member}} =
@@ -254,6 +256,7 @@ defmodule Oneiroi.Janus.ScreeningTest do
        ctx do
     id = ctx.lily.id
     {:ok, _} = Janus.propose(id, false, "if you want it", ctx.andrew)
+    Fixtures.backed!(id, ctx.andrew)
     :ok = Janus.open(id, "yes", ctx.lily.actor)
     drain(:janus_fork)
 

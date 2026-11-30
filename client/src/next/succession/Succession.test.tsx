@@ -75,6 +75,22 @@ describe('the succession page', () => {
     expect(screen.queryByText('Open ›')).toBeNull();
   });
 
+  // janus#74: the fork waits on the backup repository, said where the fork is shown.
+  it('says the fork waits on the backup repository, with a way to its form', async () => {
+    view({ succession: { ...base, state: 'open', forked_at: null }, preparation: prep }, '');
+    expect(await screen.findByText(/Waiting on the backup repository/)).toBeTruthy();
+    expect(screen.getByText(/The fork waits on it: set it, and the fork is made/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Make the fork again' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Set the backup repository/ }));
+  });
+
+  it('says the fork is being made once the backup is set', async () => {
+    view({ succession: { ...base, state: 'open', forked_at: null, backup_url: 'https://github.com/a/b' }, preparation: prep }, '');
+    expect((await screen.findAllByText(/the fork is being made/)).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/Waiting on the backup repository/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Make the fork again' })).toBeTruthy();
+  });
+
   it('offers the overview from any page, opposite Back', async () => {
     view({ succession: { ...base, state: 'forked' }, preparation: prep }, 'pool');
     fireEvent.click(await screen.findByRole('button', { name: 'Succession home' }));

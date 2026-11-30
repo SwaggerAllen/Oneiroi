@@ -83,6 +83,7 @@ defmodule Oneiroi.Janus.ReadAuthorityTest do
 
     {:ok, 3} = Nisaba.refresh_catalog()
     {:ok, _} = Janus.propose(lily.id, false, "if you want it", andrew)
+    Fixtures.backed!(lily.id, andrew)
     :ok = Janus.open(lily.id, "yes", lily.actor)
     drain(:janus_fork)
     %{copy_id: copy} = Janus.Successions.status(lily.id)

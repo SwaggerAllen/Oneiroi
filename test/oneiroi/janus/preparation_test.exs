@@ -30,6 +30,7 @@ defmodule Oneiroi.Janus.PreparationTest do
     # Their operational checks passed already (janus#69); check_test runs them.
     Fixtures.checked!(["fake/model", "fake/dear"])
     {:ok, _} = Janus.propose(resident.id, false, "if you want it", andrew)
+    Fixtures.backed!(resident.id, andrew)
     :ok = Janus.open(resident.id, "yes", her)
     # Preparation opens once the fork is made (janus#39).
     assert %{failure: 0} = Oban.drain_queue(queue: :janus_fork, with_safety: false)

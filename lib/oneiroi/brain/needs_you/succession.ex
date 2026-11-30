@@ -58,7 +58,7 @@ defmodule Oneiroi.Brain.NeedsYou.Succession do
             row,
             row.opened_at || row.proposed_at,
             "c0",
-            "Set the backup repository"
+            backup_words(row)
           )
       )
     ]
@@ -66,6 +66,13 @@ defmodule Oneiroi.Brain.NeedsYou.Succession do
   end
 
   defp preparation(_row), do: []
+
+  # The fork waits on the backup (janus#74), so while open it says so;
+  # forked, a backup is set, but for one forked before the rule.
+  defp backup_words(%{state: "open"}),
+    do: "The fork waits on the backup repository: set it, and the fork is made"
+
+  defp backup_words(_row), do: "Set the backup repository"
 
   # His seat holds the gate standing open shut (janus#48): her set's close
   # until it closes, then her freeze; one entry a version, so a change
