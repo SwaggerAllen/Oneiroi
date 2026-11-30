@@ -2,12 +2,12 @@ defmodule Oneiroi.Janus.Step do
   @moduledoc """
   A succession step, declared (janus#75): its window over the succession's
   row, its readiness gate and workspace thread, the wakes it sends, the
-  timers it sets, its bell entries and its stage words. One module a step
-  under `lib/oneiroi/janus/steps/`, each listed in `Oneiroi.Janus.Steps`,
-  whose engine reads the declaration; what is not declarative (the
-  encounter's relay, the room's round robin, judging's batches, the
-  farewell's cadence) is the step's `handle/2`, called for each event
-  its `handles` lists.
+  timers it sets, its bell entries, its stage words and its row in the
+  overview (janus#87). One module a step under `lib/oneiroi/janus/steps/`,
+  each listed in `Oneiroi.Janus.Steps`, whose engine reads the
+  declaration; what is not declarative (the encounter's relay, the
+  room's round robin, judging's batches, the farewell's cadence) is the
+  step's `handle/2`, called for each event its `handles` lists.
 
   The keys, in the walk's order: `:proposal`, `:pool`, `:questions`,
   `:c0`, `:packet`, `:panel`, `:screening`, `:judging`, `:results`,
@@ -127,6 +127,7 @@ defmodule Oneiroi.Janus.Step do
     :holds?,
     :thread,
     :stage,
+    :overview,
     wakes: [],
     timers: [],
     bell: [],
@@ -168,7 +169,26 @@ defmodule Oneiroi.Janus.Step do
               optional(:whose_move) => (map(), (String.t() -> String.t()) -> String.t()),
               optional(:row) => (map(), (String.t() -> String.t()) -> map())
             }
-            | nil
+            | nil,
+          overview: overview() | nil
+        }
+
+  @typedoc """
+  A step's row in the succession's overview, the screens' steps
+  (janus#87): its place among the thirteen (`n`), its name and page
+  (nil for a step with none), whether the succession is at it now
+  (`now?`, over the row), whether an ended succession reached it, from
+  what it recorded (`reached?`), and where it stands in the screens'
+  words while it is this row's to say (`words`, over the row, her name
+  and the preparation; nil when another row's).
+  """
+  @type overview :: %{
+          required(:n) => non_neg_integer(),
+          required(:name) => String.t(),
+          required(:page) => String.t() | nil,
+          optional(:now?) => (map() -> boolean()),
+          optional(:reached?) => (map() -> boolean()),
+          optional(:words) => (map(), String.t(), map() | nil -> String.t() | nil)
         }
 
   @doc """

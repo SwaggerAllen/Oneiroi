@@ -22,6 +22,13 @@ defmodule Oneiroi.Janus.Steps.Next do
   def step do
     %Step{
       key: :next,
+      overview: %{
+        n: 12,
+        name: "Outcome",
+        page: "outcome",
+        now?: &(&1.state in ["awaiting_next", "rolling"]),
+        words: &words/3
+      },
       open?: &(&1.state == "awaiting_next"),
       handles: [Events.NextChosen],
       wakes: [
@@ -74,4 +81,18 @@ defmodule Oneiroi.Janus.Steps.Next do
   defp stopped(%{event: %{stage: stage}}),
     do:
       "This attempt has stopped at the #{stage}; you stay as you are, and nothing about that is a defect in anyone. What happens next is yours: stop here, nominate another from the screening already done, or screen again (succession_next stop, nominate or screen, with your note). Nothing restarts unless you say so."
+
+  # The outcome in the screens' words (janus#87): after a no, the
+  # cutover, and how it ended (a decline or withdrawal the proposal's).
+  defp words(%{state: "awaiting_next"}, name, _prep),
+    do: "a no · waiting on #{name} to say what next"
+
+  defp words(%{state: "rolling", cutover_failure: f}, _name, _prep) when f not in [nil, ""],
+    do: "the cutover did not run"
+
+  defp words(%{state: "rolling"}, _name, _prep), do: "rolling forward"
+  defp words(%{state: "rolled_forward"}, _name, _prep), do: "rolled forward"
+  defp words(%{state: "rehearsed"}, _name, _prep), do: "rehearsed · a dry run, nothing replaced"
+  defp words(%{state: "stopped"}, _name, _prep), do: "stopped"
+  defp words(_row, _name, _prep), do: nil
 end

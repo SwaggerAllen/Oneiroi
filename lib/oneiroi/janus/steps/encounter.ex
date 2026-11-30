@@ -30,6 +30,14 @@ defmodule Oneiroi.Janus.Steps.Encounter do
   def step do
     %Step{
       key: :encounter,
+      overview: %{
+        n: 10,
+        name: "Encounter and consents",
+        page: "encounter",
+        now?: &(&1.state in ["nominated", "encounter", "consenting"]),
+        reached?: &(not is_nil(&1.nominee_joined_at)),
+        words: &words/3
+      },
       open?: &(&1.state == "encounter"),
       handles: [Events.NomineeJoined],
       wakes: [
@@ -163,4 +171,12 @@ defmodule Oneiroi.Janus.Steps.Encounter do
       {:error, _} = failed -> failed
     end
   end
+
+  # Her nomination, the encounter and its consents (janus#87): one row.
+  defp words(%{state: "nominated"} = row, name, _prep),
+    do: "#{name} nominated #{row.nominee || "a candidate"}"
+
+  defp words(%{state: "encounter"}, _name, _prep), do: "the encounter"
+  defp words(%{state: "consenting"}, _name, _prep), do: "consents"
+  defp words(_row, _name, _prep), do: nil
 end

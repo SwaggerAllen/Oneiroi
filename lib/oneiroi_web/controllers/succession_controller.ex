@@ -46,8 +46,13 @@ defmodule OneiroiWeb.SuccessionController do
 
   def show(conn, %{"id" => id}) do
     case Janus.preparation(id) do
-      nil -> json(conn, %{succession: nil})
-      prep -> json(conn, %{succession: view(prep.succession), preparation: preparation(prep)})
+      nil ->
+        json(conn, %{succession: nil})
+
+      # The overview's steps and its words are the server's (janus#87).
+      prep ->
+        succession = Map.put(view(prep.succession), :progress, Janus.progress(prep))
+        json(conn, %{succession: succession, preparation: preparation(prep)})
     end
   end
 

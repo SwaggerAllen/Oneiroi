@@ -122,6 +122,28 @@ defmodule OneiroiWeb.SuccessionRoutesTest do
            |> json_response(422)
   end
 
+  test "the succession carries the overview's steps and words, the server's (janus#87)", ctx do
+    Succession.advance(ctx, :forked, dry_run: true)
+
+    assert %{"succession" => %{"progress" => %{"steps" => steps, "words" => words}}} =
+             ctx |> conn_for() |> get("/v1/residents/#{ctx.id}/succession") |> json_response(200)
+
+    assert words == "preparing · the pool, the questions, C0, the judges"
+    assert length(steps) == 13
+
+    assert %{
+             "n" => 1,
+             "key" => "panel",
+             "name" => "The judges",
+             "page" => "judges",
+             "kind" => "now"
+           } =
+             Enum.at(steps, 1)
+
+    assert Enum.map(steps, & &1["kind"]) ==
+             ["done", "now", "now", "now", "now"] ++ List.duplicate("waits", 8)
+  end
+
   test "run the cutover again is the witness's, and only for a failure standing while rolling (janus#73)",
        ctx do
     Succession.advance(ctx, :forked, dry_run: true)

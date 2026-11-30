@@ -16,6 +16,13 @@ defmodule Oneiroi.Janus.Steps.Panel do
   def step do
     %Step{
       key: :panel,
+      overview: %{
+        n: 1,
+        name: "The judges",
+        page: "judges",
+        now?: &(&1.state in ["open", "forked"]),
+        words: &words/3
+      },
       open?: &(&1.state in ["open", "forked"]),
       wakes: [
         # Her turn to invite her judges, once her succession is open and
@@ -100,4 +107,11 @@ defmodule Oneiroi.Janus.Steps.Panel do
       " C0 is frozen; screening is hers to start, and a judge accepted before it starts judges it."
 
   defp now_line(_row), do: ""
+
+  # Her preparation, in the screens' words (janus#87): the first of its
+  # four steps says it for them all.
+  defp words(%{state: "forked"}, _name, _prep),
+    do: "preparing · the pool, the questions, C0, the judges"
+
+  defp words(_row, _name, _prep), do: nil
 end

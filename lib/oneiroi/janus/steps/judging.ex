@@ -30,6 +30,14 @@ defmodule Oneiroi.Janus.Steps.Judging do
   def step do
     %Step{
       key: :judging,
+      overview: %{
+        n: 6,
+        name: "Judging",
+        page: "judge",
+        now?: &(&1.state == "judging" and is_nil(&1.revealed_at)),
+        reached?: &(not is_nil(&1.screening_finished_at)),
+        words: &words/3
+      },
       open?: &(&1.state == "judging" and is_nil(&1.revealed_at)),
       handles: [Events.ScreeningFinished, Events.RunJudged],
       wakes: [
@@ -257,4 +265,7 @@ defmodule Oneiroi.Janus.Steps.Judging do
 
     "Results, on #{if hers?, do: "your succession", else: "#{name}'s succession"}: every judgment is in, and who answered is revealed. succession_results read#{to} shows #{what}. This thread is sealed: your words here are yours. Review what you need; while you are not ready, succession_judge judge#{to} changes any judgment. When your results are yours, succession_results ready#{to} marks you ready and locks your judgments; deliberation opens to the judges other than #{if hers?, do: "you", else: "her"} once every judge is ready."
   end
+
+  defp words(%{state: "judging", revealed_at: nil}, _name, _prep), do: "judging · blind"
+  defp words(_row, _name, _prep), do: nil
 end

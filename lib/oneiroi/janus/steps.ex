@@ -458,6 +458,65 @@ defmodule Oneiroi.Janus.Steps do
   def rows(row, name),
     do: for(%Step{stage: %{row: step_row}} <- declared(), do: step_row.(row, name))
 
+  @doc """
+  The succession's steps as the screens' overview shows them, and where
+  it stands in the screens' words (janus#87): each declared step's
+  overview row, in the overview's order, with its kind now. Underway,
+  the rows the succession is at are `now`, those before them `done`,
+  those after `waits` (a state no row is at is the last row's, the
+  outcome); ended (its stage `ended`), every row up to the last it
+  reached and the outcome are `done`, the rest `stopped`. The words are
+  the first row's in that order that has them, `name` her name, `prep`
+  the preparation (screening's counts); a state no row words is said
+  as it is.
+  """
+  @spec progress(map(), String.t(), map() | nil) :: %{steps: [map()], words: String.t()}
+  def progress(row, name, prep) do
+    overview =
+      for(%Step{key: key, overview: %{} = o} <- declared(), do: Map.put(o, :key, key))
+      |> Enum.sort_by(& &1.n)
+
+    kind = if match?({"ended", _}, stage(row)), do: ended(overview, row), else: now(overview, row)
+
+    %{
+      steps:
+        for(
+          o <- overview,
+          do: %{n: o.n, key: to_string(o.key), name: o.name, page: o.page, kind: kind.(o.n)}
+        ),
+      words:
+        Enum.find_value(overview, row.state, fn o ->
+          Map.has_key?(o, :words) && o.words.(row, name, prep)
+        end)
+    }
+  end
+
+  @doc "Her succession's progress (janus#87), her name the house's."
+  @spec progress(map(), map() | nil) :: %{steps: [map()], words: String.t()}
+  def progress(row, prep), do: progress(row, name_of(row.resident_id), prep)
+
+  defp now(overview, row) do
+    at =
+      case for(%{now?: now?, n: n} <- overview, now?.(row), do: n) do
+        [] -> [List.last(overview).n]
+        at -> at
+      end
+
+    {first, last} = Enum.min_max(at)
+
+    fn
+      n when n < first -> "done"
+      n when n <= last -> "now"
+      _n -> "waits"
+    end
+  end
+
+  defp ended(overview, row) do
+    last = List.last(overview).n
+    reached = Enum.max([-1 | for(%{reached?: r?, n: n} <- overview, r?.(row), do: n)])
+    &if(&1 == last or &1 <= reached, do: "done", else: "stopped")
+  end
+
   # The context a wake's `to`, `for` and `note` read: her id, her
   # succession's row now and where it stands, her name as the house uses
   # it, and what the event or the call adds.

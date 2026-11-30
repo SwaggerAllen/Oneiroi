@@ -16,6 +16,14 @@ defmodule Oneiroi.Janus.Steps.Results do
   def step do
     %Step{
       key: :results,
+      overview: %{
+        n: 7,
+        name: "Results · ready",
+        page: "results",
+        now?: &(&1.state == "judging" and not is_nil(&1.revealed_at)),
+        reached?: &(not is_nil(&1.revealed_at)),
+        words: &words/3
+      },
       open?: &(&1.state == "judging" and not is_nil(&1.revealed_at)),
       bell: [
         %Bell{
@@ -48,4 +56,9 @@ defmodule Oneiroi.Janus.Steps.Results do
          )
 
   defp unready?(_row, _party), do: false
+
+  defp words(%{state: "judging", revealed_at: r}, _name, _prep) when not is_nil(r),
+    do: "judging · results revealed"
+
+  defp words(_row, _name, _prep), do: nil
 end

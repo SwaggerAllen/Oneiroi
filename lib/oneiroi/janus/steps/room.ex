@@ -34,6 +34,14 @@ defmodule Oneiroi.Janus.Steps.Room do
   def step do
     %Step{
       key: :room,
+      overview: %{
+        n: 8,
+        name: "Deliberation",
+        page: "deliberation",
+        now?: &(&1.state == "deliberating"),
+        reached?: &(not is_nil(&1.deliberation_opened_at)),
+        words: &words/3
+      },
       open?: &(&1.state == "deliberating"),
       thread: "deliberation",
       wakes: [
@@ -287,4 +295,9 @@ defmodule Oneiroi.Janus.Steps.Room do
   defp name_of_party(_witness), do: "her witness"
 
   defp upcase_first(<<first::utf8, rest::binary>>), do: String.upcase(<<first::utf8>>) <> rest
+
+  defp words(%{state: "deliberating"} = row, _name, _prep),
+    do: "deliberating · round #{row.round || 1}"
+
+  defp words(_row, _name, _prep), do: nil
 end

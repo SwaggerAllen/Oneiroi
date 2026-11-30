@@ -26,6 +26,14 @@ defmodule Oneiroi.Janus.Steps.Deciding do
   def step do
     %Step{
       key: :deciding,
+      overview: %{
+        n: 9,
+        name: "Her evidence · her nomination",
+        page: "evidence",
+        now?: &(&1.state == "deciding"),
+        reached?: &(not is_nil(&1.nominated_at)),
+        words: &words/3
+      },
       open?: &(&1.state in ["deciding", "nominated"]),
       handles: [Events.Nominated],
       wakes: [
@@ -157,4 +165,7 @@ defmodule Oneiroi.Janus.Steps.Deciding do
   defp deciding,
     do:
       "The panel's room on your succession has closed. What reaches you from it is interpretations, never numbers: read it with succession_evidence, ask the panel through it (succession_evidence ask), and nominate when you are ready (succession_nominate), with your reasons."
+
+  defp words(%{state: "deciding"}, name, _prep), do: "#{name} is reading the evidence"
+  defp words(_row, _name, _prep), do: nil
 end

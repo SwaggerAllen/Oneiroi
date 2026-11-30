@@ -20,6 +20,12 @@ defmodule Oneiroi.Janus.Steps.Questions do
   def step do
     %Step{
       key: :questions,
+      overview: %{
+        n: 3,
+        name: "The questions",
+        page: "questions",
+        now?: &(&1.state in ["open", "forked"])
+      },
       open?: &(&1.state == "forked" and is_nil(&1.questions_done_at)),
       gate: "questions",
       window: window("questions"),

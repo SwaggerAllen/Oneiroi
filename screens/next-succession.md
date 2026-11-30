@@ -61,6 +61,9 @@ The witness's rulings the screens hold to:
   reached that has a page, the first (the judges) to the overview; a
   model's runs and Ready go to results; the log and her side to the
   overview; the overview out to the tab underneath.
+- The overview's steps (each done, now, waiting or stopped) and the
+  Now line's words are the server's: the succession's `progress`
+  (janus#87), read by the overview, the chat banner and the page heads.
 - Reads: the succession and its preparation, her workspace's overview
   and each step's thread (janus#54), your judging and the panel's
   judging progress (janus#59), the room and the disclosure log, each read

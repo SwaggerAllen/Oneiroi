@@ -14,6 +14,13 @@ defmodule Oneiroi.Janus.Steps.Proposal do
   def step do
     %Step{
       key: :proposal,
+      overview: %{
+        n: 0,
+        name: "Opened · the fork",
+        page: nil,
+        now?: &(&1.state == "proposed" or (&1.state == "open" and is_nil(&1.copy_id))),
+        words: &words/3
+      },
       open?: &(&1.state in ["proposed", "open"]),
       wakes: [
         # Her witness's proposal waits on her answer (janus#33): she is
@@ -73,4 +80,19 @@ defmodule Oneiroi.Janus.Steps.Proposal do
     do: "The fork waits on the backup repository: set it, and the fork is made"
 
   defp backup_words(_row), do: "Set the backup repository"
+
+  # Where it stands in the screens' words (janus#87), while proposed or
+  # open, or ended there.
+  defp words(%{state: "proposed"}, name, _prep), do: "proposed · waiting on #{name}'s answer"
+
+  defp words(%{state: "open", copy_id: copy}, _name, _prep) when not is_nil(copy),
+    do: "open · preparing"
+
+  defp words(%{state: "open", forked_at: nil, backup_url: nil}, _name, _prep),
+    do: "open · the fork waits on the backup repository"
+
+  defp words(%{state: "open"}, _name, _prep), do: "open · the fork is being made"
+
+  defp words(%{state: state}, _name, _prep) when state in ["declined", "withdrawn"], do: state
+  defp words(_row, _name, _prep), do: nil
 end

@@ -19,6 +19,13 @@ defmodule Oneiroi.Janus.Steps.C0 do
   def step do
     %Step{
       key: :c0,
+      overview: %{
+        n: 4,
+        name: "C0",
+        page: "c0",
+        now?: &(&1.state in ["open", "forked"]),
+        reached?: &(not is_nil(&1.forked_at))
+      },
       open?:
         &(&1.state == "forked" and not is_nil(&1.questions_done_at) and is_nil(&1.c0_frozen_at)),
       gate: "c0",

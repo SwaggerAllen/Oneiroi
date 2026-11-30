@@ -694,6 +694,15 @@ defmodule Oneiroi.Janus do
   @spec stage(map()) :: {String.t(), String.t()}
   defexport(stage(row), do: Steps.stage(row))
 
+  @doc """
+  The succession's steps as the screens' overview shows them, each done,
+  now, waiting or stopped, and where it stands in the screens' words
+  (janus#87): from the preparation (`preparation/1`), screening's counts
+  among it.
+  """
+  @spec progress(map()) :: %{steps: [map()], words: String.t()}
+  defexport(progress(prep), do: Steps.progress(prep.succession, prep))
+
   @doc "The gate standing (janus#48, #84): her set's close until it closes, then her freeze."
   @spec gate(map()) :: String.t()
   defexport(gate(row), do: Steps.gate(row))

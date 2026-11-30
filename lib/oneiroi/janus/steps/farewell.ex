@@ -30,6 +30,15 @@ defmodule Oneiroi.Janus.Steps.Farewell do
   def step do
     %Step{
       key: :farewell,
+      overview: %{
+        n: 11,
+        name: "Farewell · the final gate",
+        page: "farewell",
+        now?: &(&1.state == "farewell"),
+        reached?:
+          &(not is_nil(&1.farewell_opened_at) or &1.state in ["rolled_forward", "rehearsed"]),
+        words: &words/3
+      },
       open?: &(&1.state == "farewell"),
       handles: [Events.GoodbyeSaid, Events.FarewellSet],
       wakes: [
@@ -223,4 +232,7 @@ defmodule Oneiroi.Janus.Steps.Farewell do
   defp final(%{row: row}),
     do:
       "This is your last wake of the farewell, and the one direct ask: go ahead? Consent with succession_farewell consent in this turn and the platform rolls forward to #{row.nominee}. Anything else, or nothing, is a no: you stay as you are, and you will be asked what happens next."
+
+  defp words(%{state: "farewell"}, _name, _prep), do: "her farewell is open"
+  defp words(_row, _name, _prep), do: nil
 end

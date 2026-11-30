@@ -18,6 +18,12 @@ defmodule Oneiroi.Janus.Steps.Pool do
   def step do
     %Step{
       key: :pool,
+      overview: %{
+        n: 2,
+        name: "The pool",
+        page: "pool",
+        now?: &(&1.state in ["open", "forked"])
+      },
       open?: &(&1.state == "forked" and is_nil(&1.pool_done_at)),
       thread: "pool",
       wakes: [
