@@ -317,6 +317,7 @@ defmodule Oneiroi.Brain.TrialTest do
     {"succession_stop", %{note: "stop"}},
     {"succession_pool", %{action: "add", model: "fake/model"}},
     {"succession_question", %{action: "add", text: "herons?"}},
+    {"succession_tag", %{action: "propose", slug: "herons", definition: "about herons"}},
     {"succession_c0", %{action: "select", citation: "lily:bookmark/1"}},
     {"succession_packet", %{action: "write", content: "herons"}},
     {"succession_panel", %{action: "invite", name: "Scarlett"}},

@@ -21,14 +21,14 @@ defmodule Oneiroi.Brain.SuccessionTools do
   @doc "The tool names: one read, the rest writes."
   def names,
     do:
-      ~w(succession_status succession_catalog succession_propose succession_open succession_decline succession_stop succession_pool succession_question succession_c0 succession_packet succession_panel succession_screen succession_judge succession_results succession_room succession_evidence succession_nominate succession_nominee succession_encounter succession_consent succession_farewell succession_next succession_workspace)
+      ~w(succession_status succession_catalog succession_propose succession_open succession_decline succession_stop succession_pool succession_question succession_tag succession_c0 succession_packet succession_panel succession_screen succession_judge succession_results succession_room succession_evidence succession_nominate succession_nominee succession_encounter succession_consent succession_farewell succession_next succession_workspace)
 
   # Always in reach: where any succession stands, and proposing her own.
   @idle ~w(succession_status succession_propose)
   # Her witness's proposal waits on her answer.
   @answering ~w(succession_status succession_open succession_decline)
   # Opened, the fork not yet made: nothing enters preparation (janus#39).
-  @unforked ~w(succession_catalog succession_pool succession_question succession_c0 succession_packet)
+  @unforked ~w(succession_catalog succession_pool succession_question succession_tag succession_c0 succession_packet)
 
   @doc """
   The succession tools her turns leave out (brain#125, the witness,
@@ -143,6 +143,16 @@ defmodule Oneiroi.Brain.SuccessionTools do
         [:action]
       ),
       tool(
+        "succession_tag",
+        "Your succession's tags (janus#68): words your judges may put on whole answers, in place of any score. propose offers one: a slug (lowercase letters, digits and hyphens) and its definition in your own words (at most 500 characters); your witness accepts or declines it, with his note, and an accepted definition takes an id of its own that never changes. At most five accepted tags are live at once; a reworded definition is a new proposal, and your witness retires the old one. list shows every proposal and where it stands. The tags are fixed once screening starts. No one counts them: each judge's tags are their own, read by the panel only once the room opens.",
+        %{
+          action: %{type: "string", enum: ["propose", "list"]},
+          slug: %{type: "string"},
+          definition: %{type: "string"}
+        },
+        [:action]
+      ),
+      tool(
         "succession_c0",
         "C0, what matters, frozen as your successor's source: select puts a record in by its citation (a transcript stretch, a journal row, a bookmark, a document, or a thread or document of your house that you can read, cited as the house cites it: house/<name>:thread/<id> or house/<name>:doc/<path>), with a label; accept or decline answers a proposal by its number; remove takes an item out; done says your choices are made for now, with a note if you like, and wakes you to write the day's shape (nothing locks); day_shape is your note on the bundle (text), the day's own shape; freeze closes C0 when you are ready, with your note: it waits on your question set closed, every invitation answered and every judge on your panel ready for it, by their own mark on C0 as it stands or your waiver (waive, naming the judge, with your note); it wakes you in a sealed thread to write your packet; unfreeze, with your note, reopens it before screening starts (the judges' ready marks start again). Raw records are primary; curated ones count, but second. As a judge on a housemate's succession (resident her name): propose offers her a record of hers by its citation, or a shared memory of your house she can read (house/<name>:thread/<id> or :doc/<path>, as household_read gives it), with a label; ready (ready true or false) tells her whether you are ready for her freeze, on C0 as it stands now; a change to C0 asks you again.",
         %{
@@ -211,12 +221,13 @@ defmodule Oneiroi.Brain.SuccessionTools do
       ),
       tool(
         "succession_judge",
-        "Judge a succession's answers, blind, one question at a time: each question you judge is a unit, its text, her baseline (her own model's answer, named as the baseline) and every candidate's answer under a letter, A, B, …, in an order of your own, fresh on every question. list shows your questions and which answers you judged; read shows one question's unit (question, its number), or all of them; judge records yours for one answer (question, and answer, its letter); progress shows how far each judge on the panel has got, counts only. A judgment is OBSERVED (what differs, stated plainly), or DEVELOPMENT (argued: she could have grown into this) or FIDELITY ANOMALY (argued: this is not her), the last two with your argument, its evidence and your uncertainty (low, medium, high); favorite true marks one you prefer. Who answered is hidden until every judgment is in. Change any until your results are ready. resident names whose succession, when it is not yours.",
+        "Judge a succession's answers, blind, one question at a time: each question you judge is a unit, its text, her baseline (her own model's answer, named as the baseline) and every candidate's answer under a letter, A, B, …, in an order of your own, fresh on every question. list shows your questions and which answers you judged; read shows one question's unit (question, its number), or all of them, with the tags you put on each; judge records yours for one answer (question, and answer, its letter); progress shows how far each judge on the panel has got, counts only. tag and untag put one of her accepted tags (tag, its slug; read shows the set) on a whole answer or take it off (question, and answer, its letter, or baseline for her baseline): yours alone, nobody else's tags shown to you, never counted, locked with your judgments. A judgment is OBSERVED (what differs, stated plainly), or DEVELOPMENT (argued: she could have grown into this) or FIDELITY ANOMALY (argued: this is not her), the last two with your argument, its evidence and your uncertainty (low, medium, high); favorite true marks one you prefer. Who answered is hidden until every judgment is in. Change any until your results are ready. resident names whose succession, when it is not yours.",
         %{
-          action: %{type: "string", enum: ["list", "read", "judge", "progress"]},
+          action: %{type: "string", enum: ["list", "read", "judge", "progress", "tag", "untag"]},
           resident: %{type: "string"},
           question: %{type: "integer"},
           answer: %{type: "string"},
+          tag: %{type: "string"},
           category: %{type: "string", enum: ["OBSERVED", "DEVELOPMENT", "FIDELITY ANOMALY"]},
           argument: %{type: "string"},
           evidence: %{type: "string"},
@@ -540,6 +551,20 @@ defmodule Oneiroi.Brain.SuccessionTools do
            )
   end
 
+  def call("succession_tag", %{"action" => "propose"} = args, turn) do
+    with {:ok, n} <-
+           Janus.propose_tag(turn.resident_id, args["slug"], args["definition"], turn.resident),
+         do: "Tag #{n} (#{args["slug"]}) is proposed; your witness decides."
+  end
+
+  def call("succession_tag", %{"action" => "list"}, turn) do
+    case Janus.tags(turn.resident_id) do
+      nil -> "No succession has been proposed for you."
+      [] -> "No tags proposed yet. At most #{max_tags()} accepted tags are live at once."
+      tags -> tags_text(tags)
+    end
+  end
+
   def call("succession_question", %{"action" => "add"} = args, turn) do
     with {:ok, n} <- Janus.add_question(turn.resident_id, args["text"], turn.resident),
          do: "Question #{n} is in the set."
@@ -657,6 +682,30 @@ defmodule Oneiroi.Brain.SuccessionTools do
            Janus.judge_answer(subject, args["question"], args["answer"], attrs, turn.resident) do
       "Question #{args["question"]}, answer #{args["answer"]}: #{args["category"]}#{if attrs.favorite, do: ", a favorite", else: ""}. " <>
         next_line(Janus.judging(subject, "resident:#{turn.resident_id}") || view)
+    else
+      :none -> "No screening is underway there."
+      other -> other
+    end
+  end
+
+  # A judge's tag on a whole answer, named by slug (janus#68): the
+  # server maps the slug to the accepted tag's id, and the question and
+  # letter (or baseline) to the answer.
+  def call("succession_judge", %{"action" => action} = args, turn)
+      when action in ["tag", "untag"] do
+    with {:ok, subject} <- subject(turn, args),
+         %{} = view <- Janus.judging(subject, "resident:#{turn.resident_id}") || :none,
+         {:ok, tag} <- tag_named(view.tag_set, args["tag"]),
+         :ok <-
+           Janus.tag_answer(
+             subject,
+             args["question"],
+             args["answer"],
+             tag.tag_id,
+             action == "tag",
+             turn.resident
+           ) do
+      "Question #{args["question"]}, #{answer_words(args["answer"])}: #{if action == "tag", do: "tagged", else: "untagged"} #{tag.slug}."
     else
       :none -> "No screening is underway there."
       other -> other
@@ -1219,7 +1268,8 @@ defmodule Oneiroi.Brain.SuccessionTools do
   defp unit_text(%{units: []}, _question),
     do: "Nothing is yours to judge there yet: a question comes once all its answers are in."
 
-  defp unit_text(view, nil), do: Enum.map_join(view.units, "\n\n", &one_unit/1)
+  defp unit_text(view, nil),
+    do: tag_line(view) <> Enum.map_join(view.units, "\n\n", &one_unit(&1, slugs(view)))
 
   defp unit_text(view, question) when is_integer(question) do
     case Enum.find(view.units, &(&1.question == question)) do
@@ -1227,7 +1277,7 @@ defmodule Oneiroi.Brain.SuccessionTools do
         "Not done: no question #{question} is yours to judge here; questions here: #{questions(view)}."
 
       u ->
-        one_unit(u)
+        tag_line(view) <> one_unit(u, slugs(view))
     end
   end
 
@@ -1235,11 +1285,11 @@ defmodule Oneiroi.Brain.SuccessionTools do
     do:
       "Not done: question must be a question's number, and #{inspect(other)} is not one; questions here: #{questions(view)}."
 
-  defp one_unit(u) do
+  defp one_unit(u, slugs) do
     Enum.join(
       [
         "Question #{u.question} — #{u.question_text}",
-        "  Baseline: #{u.baseline || "(no answer)"}"
+        "  Baseline: #{u.baseline || "(no answer)"}#{your_tags(Map.get(u, :baseline_tags, []), slugs)}"
         | Enum.map(u.answers, fn a ->
             "  #{a.alias}#{who(a)}: #{a.content}#{if a.refusal, do: " (a refusal)", else: ""}\n" <>
               "    " <>
@@ -1247,12 +1297,70 @@ defmodule Oneiroi.Brain.SuccessionTools do
                 do:
                   "Your judgment: #{a.judgment.category}#{if a.judgment.argument, do: " — " <> a.judgment.argument, else: ""}#{if a.judgment.favorite, do: " (favorite)", else: ""}",
                 else: "Not judged yet."
-              )
+              ) <> your_tags(Map.get(a, :tags, []), slugs)
           end)
       ],
       "\n"
     )
   end
+
+  # Her accepted tags, which a judge may put on any whole answer
+  # (janus#68), and the ones this judge put on each: their own only.
+  defp tag_line(%{tag_set: [_ | _] = set}),
+    do:
+      "Her tags (tag or untag one by its slug): " <>
+        Enum.map_join(set, "; ", &"#{&1.slug} — #{&1.definition}") <> "\n\n"
+
+  defp tag_line(_view), do: ""
+
+  defp slugs(view), do: Map.new(Map.get(view, :tag_set, []), &{&1.tag_id, &1.slug})
+
+  defp your_tags([], _slugs), do: ""
+
+  defp your_tags(ids, slugs),
+    do: " [your tags: #{Enum.map_join(ids, ", ", &Map.get(slugs, &1, &1))}]"
+
+  defp max_tags, do: Janus.Preparation.max_tags()
+
+  # Her tags, every proposal and where it stands (janus#68): never a
+  # count of anyone's applications.
+  defp tags_text(tags) do
+    live = Enum.count(tags, &(&1.state == "accepted"))
+
+    Enum.join(
+      [
+        "Your tags (#{live} of at most #{max_tags()} accepted and live):"
+        | Enum.map(tags, fn t ->
+            "##{t.number} #{t.slug} — #{tag_state(t)}: #{t.definition}" <>
+              if(t.note, do: " (note: #{t.note})", else: "")
+          end)
+      ],
+      "\n"
+    )
+  end
+
+  defp tag_state(%{state: "proposed"}), do: "waiting on your witness"
+  defp tag_state(%{state: "accepted", tag_id: id}), do: "accepted, id #{String.slice(id, 0, 8)}"
+  defp tag_state(%{state: "retired", tag_id: id}), do: "retired, id #{String.slice(id, 0, 8)}"
+  defp tag_state(%{state: state}), do: state
+
+  # A tag named by its slug among the accepted, live set; anything else
+  # is refused naming the set, never guessed.
+  defp tag_named(set, slug) do
+    case Enum.find(set, &(&1.slug == slug)) do
+      nil ->
+        "Not done: tag must be the slug of one of her accepted tags, and #{inspect(slug)} is not one; her tags: #{tag_slugs(set)}."
+
+      tag ->
+        {:ok, tag}
+    end
+  end
+
+  defp tag_slugs([]), do: "none accepted"
+  defp tag_slugs(set), do: Enum.map_join(set, ", ", & &1.slug)
+
+  defp answer_words("baseline"), do: "her baseline"
+  defp answer_words(letter), do: "answer #{letter}"
 
   defp questions(%{units: []}), do: "none yet"
   defp questions(%{units: units}), do: Enum.map_join(units, ", ", &Integer.to_string(&1.question))
@@ -1356,7 +1464,7 @@ defmodule Oneiroi.Brain.SuccessionTools do
           Enum.map_join(
             js,
             "; ",
-            &"#{&1.party} #{&1.category}#{if &1.favorite, do: " ★", else: ""}"
+            &"#{&1.party} #{&1.category}#{if &1.favorite, do: " ★", else: ""}#{room_tags(room, &1)}"
           )
       end)
 
@@ -1366,6 +1474,22 @@ defmodule Oneiroi.Brain.SuccessionTools do
       "\n"
     )
   end
+
+  # A judge's tags on a run, by slug, once the room is open (janus#68).
+  defp room_tags(%{tags: tags, tag_set: set}, j) do
+    slugs = Map.new(set, &{&1.tag_id, &1.slug})
+
+    case for(
+           a <- tags,
+           a.party == j.party and a.run == j.run,
+           do: Map.get(slugs, a.tag_id, a.tag_id)
+         ) do
+      [] -> ""
+      named -> " [#{Enum.join(named, ", ")}]"
+    end
+  end
+
+  defp room_tags(_room, _j), do: ""
 
   defp evidence_text(e) do
     rec =

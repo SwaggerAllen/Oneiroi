@@ -138,6 +138,26 @@ defmodule Oneiroi.Janus.Commands do
     use Oneiroi.Command, fields: [:id, :step, :note, :witness]
   end
 
+  # ---- tags, not scales (janus#68) ----
+
+  # Hers: a slug and a definition in her own words.
+  defmodule ProposeTag do
+    use Oneiroi.Command, fields: [:id, :slug, :definition]
+  end
+
+  # Her witness's yes or no, with his note; `tag_id`, the fresh id an
+  # accepted definition carries, is made at the edge so the aggregate
+  # stays pure.
+  defmodule DecideTag do
+    use Oneiroi.Command, decision: true, fields: [:id, :number, :accept, :tag_id]
+  end
+
+  # Her witness retires an accepted definition, with his note; it keeps
+  # its id.
+  defmodule RetireTag do
+    use Oneiroi.Command, decision: true, fields: [:id, :tag_id]
+  end
+
   # ---- the panel, screening and judging (janus#12 to #15) ----
 
   # `party` is `resident:<id>` or `witness:<id>`; `member` whether the
@@ -202,6 +222,13 @@ defmodule Oneiroi.Janus.Commands do
 
   defmodule MarkResultsReady do
     use Oneiroi.Command, fields: [:id]
+  end
+
+  # A judge's tag on one answer, or off it (janus#68): `run` is the
+  # aggregate's address, mapped at the edge from the judge's question and
+  # letter; nil names her baseline on `question`.
+  defmodule ApplyTag do
+    use Oneiroi.Command, fields: [:id, :question, :run, :tag_id, :apply]
   end
 
   # ---- deliberation, evidence, nomination, encounter, consents, farewell (janus#16 to #23) ----

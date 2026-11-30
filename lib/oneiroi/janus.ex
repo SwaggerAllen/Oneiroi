@@ -83,6 +83,10 @@ defmodule Oneiroi.Janus do
       Commands.RecordBaseline,
       Commands.JudgeRun,
       Commands.MarkResultsReady,
+      Commands.ProposeTag,
+      Commands.DecideTag,
+      Commands.RetireTag,
+      Commands.ApplyTag,
       Decision,
       RollForward,
       CutoverWorker,
@@ -207,6 +211,12 @@ defmodule Oneiroi.Janus do
       Events.Revealed,
       Events.ResultsReady,
       Events.JudgingClosed,
+      Events.TagProposed,
+      Events.TagAccepted,
+      Events.TagDeclined,
+      Events.TagRetired,
+      Events.TagApplied,
+      Events.TagRemoved,
       Store,
       Store.Panel,
       Store.Run,
@@ -217,6 +227,8 @@ defmodule Oneiroi.Janus do
       Store.Item,
       Store.Mark,
       Store.Packet,
+      Store.Tag,
+      Store.TagApplication,
       Store.ToolUse,
       Store.Succession
     ]
@@ -329,6 +341,10 @@ defmodule Oneiroi.Janus do
       {Oneiroi.Janus.Events.PacketDrafted, 1},
       {Oneiroi.Janus.Events.StepFinished, 1},
       {Oneiroi.Janus.Events.C0Unfrozen, 1},
+      {Oneiroi.Janus.Events.TagProposed, 1},
+      {Oneiroi.Janus.Events.TagAccepted, 1},
+      {Oneiroi.Janus.Events.TagDeclined, 1},
+      {Oneiroi.Janus.Events.TagRetired, 1},
       {Oneiroi.Janus.Events.JudgeInvited, 1},
       {Oneiroi.Janus.Events.JudgeJoined, 1},
       {Oneiroi.Janus.Events.JudgeLeft, 1},
@@ -341,6 +357,8 @@ defmodule Oneiroi.Janus do
       {Oneiroi.Janus.Events.Revealed, 1},
       {Oneiroi.Janus.Events.ResultsReady, 1},
       {Oneiroi.Janus.Events.JudgingClosed, 1},
+      {Oneiroi.Janus.Events.TagApplied, 1},
+      {Oneiroi.Janus.Events.TagRemoved, 1},
       {Oneiroi.Janus.Events.DeliberationOpened, 1},
       {Oneiroi.Janus.Events.RoundStarted, 1},
       {Oneiroi.Janus.Events.RoomPosted, 1},
@@ -481,8 +499,21 @@ defmodule Oneiroi.Janus do
       {:janus_judge_turn_empty,
        "a judging turn goes to a resident judge on her panel who has runs left and is not ready",
        remedy: "give it to a resident judge with runs left"},
-      {:janus_judgments_locked, "your results are marked ready; your judgments are locked",
+      {:janus_judgments_locked,
+       "your results are marked ready; your judgments and your tags are locked",
        remedy: "nothing changes them now"},
+      {:janus_tag_invalid,
+       "a tag is a slug (lowercase letters, digits and hyphens, at most 64, starting with a letter or digit) and a definition of 1 to 500 characters in her own words (janus#68)",
+       remedy: "give both as asked"},
+      {:janus_tags_full,
+       "five accepted tags are live in this succession already, the most there may be (janus#68)",
+       remedy: "retire one first, with a note, or decline the proposal"},
+      {:janus_tag_slug_taken,
+       "a live accepted tag has that slug already (janus#68): a reworded definition is a new acceptance with a new id",
+       remedy: "retire the live one first, with a note, then accept the new one"},
+      {:janus_no_such_tag,
+       "no tag here has that number or id, or it is not an accepted, live tag (janus#68)",
+       remedy: "read the tags (succession_tag list, or the tag set your judging shows)"},
       {:janus_judgment_invalid,
        "a judgment is OBSERVED, or DEVELOPMENT or FIDELITY ANOMALY argued with evidence and an uncertainty of low, medium or high",
        remedy: "argue the interpretation, or call it observed"},
@@ -640,6 +671,37 @@ defmodule Oneiroi.Janus do
           :ok | {:error, term()}
   defexport(remove_question(resident_id, number, note, actor),
     do: Successions.remove_question(resident_id, number, note, actor)
+  )
+
+  @doc "Her tag definition, a slug and her words, waiting on her witness (janus#68); returns its number."
+  @spec propose_tag(String.t(), term(), term(), Oneiroi.Actor.t()) ::
+          {:ok, pos_integer()} | {:error, term()}
+  defexport(propose_tag(resident_id, slug, definition, actor),
+    do: Successions.propose_tag(resident_id, slug, definition, actor)
+  )
+
+  @doc "Her witness's yes or no to a proposed tag, with his note (janus#68); a yes returns the definition's fresh id."
+  @spec decide_tag(String.t(), term(), boolean(), String.t(), Oneiroi.Actor.t()) ::
+          {:ok, String.t() | nil} | {:error, term()}
+  defexport(decide_tag(resident_id, number, accept, note, actor),
+    do: Successions.decide_tag(resident_id, number, accept, note, actor)
+  )
+
+  @doc "Her witness retires an accepted tag by its id, with his note (janus#68); it keeps its id."
+  @spec retire_tag(String.t(), term(), String.t(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
+  defexport(retire_tag(resident_id, tag_id, note, actor),
+    do: Successions.retire_tag(resident_id, tag_id, note, actor)
+  )
+
+  @doc "Her succession's tag definitions, every state, by number (janus#68); nil with none."
+  @spec tags(String.t()) :: [Oneiroi.Janus.Store.Tag.t()] | nil
+  defexport(tags(resident_id), do: Successions.tags(resident_id))
+
+  @doc "A judge's tag on one whole answer or off it, by question and letter or \"baseline\" (janus#68)."
+  @spec tag_answer(String.t(), term(), term(), term(), term(), Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(tag_answer(resident_id, question, answer, tag_id, apply, actor),
+    do: Successions.tag_answer(resident_id, question, answer, tag_id, apply, actor)
   )
 
   @doc "Her choice for C0 (janus#9)."

@@ -709,6 +709,7 @@ defmodule Oneiroi.Janus.Rites do
   def room(resident_id, party) do
     with false <- party == "resident:#{resident_id}",
          %{} = row <- current(resident_id),
+         true <- room_open?(row),
          true <- party in room_parties(resident_id) or party in all_room_parties(resident_id) do
       Scope.resident(resident_id, fn ->
         %{
@@ -717,13 +718,26 @@ defmodule Oneiroi.Janus.Rites do
           drafts: Store.drafts(row.episode),
           runs: Store.runs(row.episode) |> Enum.filter(&(&1.run > (row.run_offset || 0))),
           judgments: Store.all_judgments(row.episode, row.run_offset || 0),
-          channel: Store.channel(row.episode)
+          channel: Store.channel(row.episode),
+          # Each judge's tags, once the room is open (janus#68): applications
+          # only, never a count.
+          tags: Store.all_tag_applications(row.episode, row.run_offset || 0),
+          tag_set: Store.tag_set(row.episode)
         }
       end)
     else
       _no -> nil
     end
   end
+
+  # No judge reads another's material until deliberation has started
+  # (evaluation framework, decision 9; janus#68): the room's judgments and
+  # tags wait for the room to open, and a screen-again closes it again
+  # until its own judging closes.
+  defp room_open?(%{deliberation_opened_at: %DateTime{}, state: state}),
+    do: state not in ["screening", "judging", "judged"]
+
+  defp room_open?(_row), do: false
 
   @doc "The disclosure log of her latest succession, newest first (janus#22): references and digests, never content."
   @spec disclosures(String.t()) :: list()
@@ -758,11 +772,28 @@ defmodule Oneiroi.Janus.Rites do
     runs = Store.runs(row.episode) |> Enum.filter(&(&1.run > offset))
     models = Map.new(runs, &{&1.run, &1.model})
     questions = Map.new(runs, &{&1.run, &1.question})
+    tags = Store.all_tag_applications(row.episode, offset)
+    on_runs = Enum.group_by(Enum.filter(tags, & &1.run), &{&1.party, &1.run}, & &1.tag_id)
 
     %{
+      # Every accepted definition, retired ones too, so an old id still
+      # reads (janus#68).
+      tag_set:
+        for(
+          t <- Store.tags(row.episode),
+          t.state in ["accepted", "retired"],
+          do: %{tag_id: t.tag_id, slug: t.slug, definition: t.definition}
+        ),
+      baseline_tags:
+        for(
+          a <- tags,
+          is_nil(a.run),
+          do: %{judge: a.party, question: a.question, tag_id: a.tag_id}
+        ),
       judgments:
         for j <- Store.all_judgments(row.episode, offset) do
           %{
+            tags: Map.get(on_runs, {j.party, j.run}, []),
             run: j.run,
             question: questions[j.run],
             model: models[j.run],

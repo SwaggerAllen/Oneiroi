@@ -28,7 +28,9 @@ defmodule OneiroiWeb.SuccessionController do
     :pool_add,
     :pool_remove,
     :log,
-    :retry_fork
+    :retry_fork,
+    :tag_decide,
+    :tag_retire
   ]
   plug(:witnessed when action in @witness_only)
   plug(:member when action not in @witness_only and action != :catalog)
@@ -392,6 +394,7 @@ defmodule OneiroiWeb.SuccessionController do
             total_units: view.total_units,
             judged_units: view.judged_units,
             counts: view.counts,
+            tag_set: view.tag_set,
             units: Enum.map(view.units, &unit_json(&1, view.revealed))
           }
         })
@@ -405,6 +408,7 @@ defmodule OneiroiWeb.SuccessionController do
       question: u.question,
       question_text: u.question_text,
       baseline: u.baseline,
+      baseline_tags: u.baseline_tags,
       answers:
         Enum.map(u.answers, fn a ->
           %{
@@ -413,6 +417,7 @@ defmodule OneiroiWeb.SuccessionController do
             refusal: a.refusal,
             model: if(revealed, do: a.model),
             run: if(revealed, do: a.run),
+            tags: a.tags,
             judgment:
               a.judgment &&
                 Map.take(a.judgment, [
@@ -492,6 +497,93 @@ defmodule OneiroiWeb.SuccessionController do
         respond(conn, result)
     end
   end
+
+  operation(:tag,
+    summary:
+      "Your tag on one whole answer, or off it (janus#68): the answer named by its question and your letter for it, or \"baseline\" for her baseline; an accepted tag of the set by its id. Yours alone until the room opens; never counted",
+    parameters: [id: [in: :path, type: :string]],
+    request_body:
+      {"the tag", "application/json",
+       %Schema{
+         type: :object,
+         required: [:question, :answer, :tag_id, :apply],
+         properties: %{
+           question: %Schema{type: :integer},
+           answer: %Schema{
+             type: :string,
+             description: "the letter your unit shows it under, or baseline"
+           },
+           tag_id: %Schema{type: :string},
+           apply: %Schema{type: :boolean}
+         }
+       }},
+    responses: [no_content: "applied or removed"]
+  )
+
+  def tag(conn, %{"id" => id} = params) do
+    case Janus.tag_answer(
+           id,
+           params["question"],
+           params["answer"],
+           params["tag_id"],
+           params["apply"],
+           actor(conn)
+         ) do
+      {:error, %{kind: :janus_no_such_answer, details: details} = e} ->
+        error(conn, 422, %{e | meaning: Keyword.get(details, :named, e.meaning)})
+
+      result ->
+        respond(conn, result)
+    end
+  end
+
+  operation(:tag_decide,
+    summary:
+      "Accept or decline her proposed tag by its number, with your note (janus#68): an accepted definition takes a fresh, durable id; at most five accepted tags live",
+    parameters: [id: [in: :path, type: :string], number: [in: :path, type: :integer]],
+    request_body:
+      {"the decision", "application/json",
+       %Schema{
+         type: :object,
+         required: [:accept, :note],
+         properties: %{accept: %Schema{type: :boolean}, note: %Schema{type: :string}}
+       }},
+    responses: [no_content: "decided"]
+  )
+
+  def tag_decide(conn, %{"id" => id, "number" => n, "accept" => accept, "note" => note})
+      when is_boolean(accept) and is_binary(note) do
+    case Janus.decide_tag(id, integer(n), accept, note, actor(conn)) do
+      {:ok, _tag_id} -> send_resp(conn, 204, "")
+      other -> respond(conn, other)
+    end
+  end
+
+  def tag_decide(conn, _params),
+    do:
+      problem(
+        conn,
+        422,
+        :fields_required,
+        :web_succession_tag_decide_fields,
+        "accept (true or false) and note are required"
+      )
+
+  operation(:tag_retire,
+    summary:
+      "Retire an accepted tag by its id, with your note (janus#68): it keeps its id, readable as what was accepted",
+    parameters: [id: [in: :path, type: :string], tag_id: [in: :path, type: :string]],
+    request_body:
+      {"why", "application/json",
+       %Schema{type: :object, required: [:note], properties: %{note: %Schema{type: :string}}}},
+    responses: [no_content: "retired"]
+  )
+
+  def tag_retire(conn, %{"id" => id, "tag_id" => tag_id, "note" => note}) when is_binary(note),
+    do: respond(conn, Janus.retire_tag(id, tag_id, note, actor(conn)))
+
+  def tag_retire(conn, _params),
+    do: problem(conn, 422, :fields_required, :web_succession_tag_retire_note, "note is required")
 
   operation(:results_ready,
     summary: "Mark your results ready: your judgments lock",
@@ -599,6 +691,11 @@ defmodule OneiroiWeb.SuccessionController do
       room ->
         models = Map.new(room.runs, &{&1.run, &1.model})
 
+        tags =
+          room.tags
+          |> Enum.filter(& &1.run)
+          |> Enum.group_by(&{&1.party, &1.run}, & &1.tag_id)
+
         json(conn, %{
           room: %{
             round: room.succession.round,
@@ -632,7 +729,9 @@ defmodule OneiroiWeb.SuccessionController do
                   :favorite
                 ])
                 |> Map.put(:model, models[j.run])
-              end)
+                |> Map.put(:tags, Map.get(tags, {j.party, j.run}, []))
+              end),
+            tag_set: room.tag_set
           }
         })
     end
@@ -854,6 +953,8 @@ defmodule OneiroiWeb.SuccessionController do
           prep.marks,
           &Map.take(&1, [:action, :party, :kind, :ready, :version, :note, :at])
         ),
+      # Her tag definitions, every state, by number (janus#68).
+      tags: Enum.map(prep.tags, &tag_json/1),
       packet_drafts: prep.drafts,
       consents: Enum.map(prep.consents, &Map.take(&1, [:attempt, :party, :yes, :note, :at])),
       goodbyes: Enum.map(prep.goodbyes, &Map.take(&1, [:party, :at])),
@@ -864,6 +965,19 @@ defmodule OneiroiWeb.SuccessionController do
         )
     }
   end
+
+  # One tag definition as the screens read it (janus#68): its id once
+  # accepted, and when it last changed.
+  defp tag_json(t),
+    do: %{
+      tag_id: t.tag_id,
+      number: t.number,
+      slug: t.slug,
+      definition: t.definition,
+      state: t.state,
+      note: t.note,
+      at: t.retired_at || t.decided_at || t.proposed_at
+    }
 
   # Dollars a million tokens from nano-dollars a token, and back.
   defp per_million(nanos), do: nanos / 1000

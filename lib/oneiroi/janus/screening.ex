@@ -25,6 +25,7 @@ defmodule Oneiroi.Janus.Screening do
   alias Oneiroi.Janus.Commands
   alias Oneiroi.Janus.Error
   alias Oneiroi.Janus.Events
+  alias Oneiroi.Janus.Preparation
 
   @categories ["OBSERVED", "DEVELOPMENT", "FIDELITY ANOMALY"]
   @uncertainties ["low", "medium", "high"]
@@ -43,7 +44,10 @@ defmodule Oneiroi.Janus.Screening do
       baseline: %{},
       judgments: %{},
       results_ready: MapSet.new(),
-      revealed: false
+      revealed: false,
+      # janus#68: each judge's live applications, `{party, question, run,
+      # tag_id}`, run nil for her baseline.
+      tag_applications: MapSet.new()
     }
 
   @doc "An actor's party: `resident:<id>` or `witness:<id>`."
@@ -261,6 +265,38 @@ defmodule Oneiroi.Janus.Screening do
     end
   end
 
+  # A judge's tag on one whole answer, or off it (janus#68): their own,
+  # locked with their judgments, an accepted and live tag only. The key is
+  # (party, run, tag), the baseline's (party, question, tag): an exact
+  # duplicate, or a removal of what is not there, records nothing.
+  def execute(cur, %Commands.ApplyTag{} = c) do
+    me = party(c.actor)
+    key = {me, c.question, c.run, c.tag_id}
+    applied? = MapSet.member?(Map.get(cur, :tag_applications, MapSet.new()), key)
+
+    case tag_refusal(cur, me, c) do
+      nil when c.apply == applied? ->
+        []
+
+      nil ->
+        fields = [
+          actor: c.actor,
+          at: c.at,
+          id: c.id,
+          episode: cur.episode,
+          question: c.question,
+          run: c.run,
+          party: me,
+          tag_id: c.tag_id
+        ]
+
+        if c.apply, do: struct(Events.TagApplied, fields), else: struct(Events.TagRemoved, fields)
+
+      refusal ->
+        {:error, refusal}
+    end
+  end
+
   # ---- apply ----
 
   def apply(cur, %Events.JudgeInvited{} = e),
@@ -285,6 +321,7 @@ defmodule Oneiroi.Janus.Screening do
         results_ready: MapSet.new(),
         revealed: false
     }
+    |> Map.put(:tag_applications, MapSet.new())
   end
 
   def apply(cur, %Events.FrameworkRecorded{}), do: cur
@@ -307,6 +344,12 @@ defmodule Oneiroi.Janus.Screening do
 
   def apply(cur, %Events.JudgingClosed{}), do: %{cur | state: :judged}
 
+  def apply(cur, %Events.TagApplied{} = e),
+    do: Map.update(cur, :tag_applications, MapSet.new([tag_key(e)]), &MapSet.put(&1, tag_key(e)))
+
+  def apply(cur, %Events.TagRemoved{} = e),
+    do: Map.update(cur, :tag_applications, MapSet.new(), &MapSet.delete(&1, tag_key(e)))
+
   # ---- helpers ----
 
   defp judge_refusal(cur, me, c) do
@@ -327,6 +370,39 @@ defmodule Oneiroi.Janus.Screening do
         nil
     end
   end
+
+  defp tag_key(e), do: {e.party, e.question, e.run, e.tag_id}
+
+  defp tag_refusal(cur, me, c) do
+    cond do
+      cur.state not in [:screening, :judging] ->
+        Error.new(:janus_stage, :janus_tag_apply_stage, stage: cur.state)
+
+      me not in cur.judges ->
+        Error.new(:janus_not_a_judge, :janus_tag_apply_party)
+
+      MapSet.member?(cur.results_ready, me) ->
+        Error.new(:janus_judgments_locked, :janus_tag_apply_locked)
+
+      not is_boolean(c.apply) ->
+        Error.new(:janus_tag_invalid, :janus_tag_apply_flag)
+
+      not Map.has_key?(Preparation.live_tags(cur), c.tag_id) ->
+        Error.new(:janus_no_such_tag, :janus_tag_apply_tag, tag_id: c.tag_id)
+
+      not tag_target?(cur, c) ->
+        Error.new(:janus_no_such_answer, :janus_tag_apply_answer, question: c.question)
+
+      true ->
+        nil
+    end
+  end
+
+  # An answered run of that question, or her baseline's answer to it.
+  defp tag_target?(cur, %{run: nil, question: q}), do: Map.get(cur.baseline, q) == :ok
+
+  defp tag_target?(cur, %{run: run, question: q}),
+    do: match?(%{answered: :ok, question: ^q}, Map.get(cur.runs, run))
 
   # The last answer finishes screening; a judge cannot have judged every
   # run before it, so the reveal comes with a judgment, never here,

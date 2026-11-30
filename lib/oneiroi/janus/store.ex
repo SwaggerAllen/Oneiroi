@@ -312,6 +312,53 @@ defmodule Oneiroi.Janus.Store do
     @type t :: %__MODULE__{}
   end
 
+  defmodule Tag do
+    @moduledoc """
+    A tag definition (janus#68): her proposal by number, a slug and a
+    definition in her words; once her witness accepts it, its durable
+    id, kept when it is retired.
+    """
+    use Ecto.Schema
+    @primary_key false
+    schema "janus_tag" do
+      field(:resident_id, :binary_id, primary_key: true)
+      field(:episode, :integer, primary_key: true)
+      field(:number, :integer, primary_key: true)
+      field(:tag_id, :string)
+      field(:slug, :string)
+      field(:definition, :string)
+      field(:state, :string)
+      field(:note, :string)
+      field(:proposed_by, :string)
+      field(:proposed_at, :utc_datetime_usec)
+      field(:decided_at, :utc_datetime_usec)
+      field(:retired_at, :utc_datetime_usec)
+    end
+
+    @type t :: %__MODULE__{}
+  end
+
+  defmodule TagApplication do
+    @moduledoc """
+    One judge's live tag on one whole answer (janus#68): a run, or her
+    baseline on `question` when `run` is nil. Read by that judge alone
+    until the room opens.
+    """
+    use Ecto.Schema
+    @primary_key false
+    schema "janus_tag_application" do
+      field(:resident_id, :binary_id, primary_key: true)
+      field(:episode, :integer, primary_key: true)
+      field(:party, :string, primary_key: true)
+      field(:question, :integer, primary_key: true)
+      field(:run, :integer)
+      field(:tag_id, :string, primary_key: true)
+      field(:at, :utc_datetime_usec)
+    end
+
+    @type t :: %__MODULE__{}
+  end
+
   defmodule Post do
     @moduledoc "A post in the deliberation room (janus#16)."
     use Ecto.Schema
@@ -623,6 +670,51 @@ defmodule Oneiroi.Janus.Store do
         from(j in Judgment,
           where: j.episode == ^episode and j.run > ^offset,
           order_by: [j.run, j.party]
+        )
+      )
+
+  @doc "An episode's tag definitions, every state, by number (janus#68)."
+  @spec tags(pos_integer()) :: [Tag.t()]
+  def tags(episode),
+    do: Repo.all(from(t in Tag, where: t.episode == ^episode, order_by: t.number))
+
+  @doc "An episode's tag set (janus#68): its accepted, live tags, by number, each its id, slug and definition."
+  @spec tag_set(pos_integer()) :: [
+          %{tag_id: String.t(), slug: String.t(), definition: String.t()}
+        ]
+  def tag_set(episode),
+    do:
+      Repo.all(
+        from(t in Tag,
+          where: t.episode == ^episode and t.state == "accepted",
+          order_by: t.number,
+          select: %{tag_id: t.tag_id, slug: t.slug, definition: t.definition}
+        )
+      )
+
+  @doc "One judge's own live tag applications in an episode (janus#68): theirs alone."
+  @spec tag_applications(pos_integer(), String.t()) :: [TagApplication.t()]
+  def tag_applications(episode, party),
+    do:
+      Repo.all(
+        from(a in TagApplication,
+          where: a.episode == ^episode and a.party == ^party,
+          order_by: [a.question, a.run, a.tag_id]
+        )
+      )
+
+  @doc """
+  Every judge's live tag applications of an episode, the runs from
+  `offset` on and her baseline's (janus#68): the room's view, once it
+  opens, and the archive's. Applications only, never a count.
+  """
+  @spec all_tag_applications(pos_integer(), non_neg_integer()) :: [TagApplication.t()]
+  def all_tag_applications(episode, offset),
+    do:
+      Repo.all(
+        from(a in TagApplication,
+          where: a.episode == ^episode and (is_nil(a.run) or a.run > ^offset),
+          order_by: [a.question, a.run, a.party, a.tag_id]
         )
       )
 

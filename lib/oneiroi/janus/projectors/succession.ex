@@ -24,7 +24,9 @@ defmodule Oneiroi.Janus.Projectors.Succession do
     Post,
     Question,
     Run,
-    Succession
+    Succession,
+    Tag,
+    TagApplication
   }
 
   fold(%Events.Proposed{} = e, _metadata, fn multi ->
@@ -312,6 +314,14 @@ defmodule Oneiroi.Janus.Projectors.Succession do
       on_conflict: {:replace, [:model, :content, :refusal, :failure, :answered_at]},
       conflict_target: [:resident_id, :episode, :question]
     )
+    # Her baseline is answered again on a re-screen: the tags on the
+    # answer it replaces go with it, as the aggregate's do (janus#68).
+    |> Multi.delete_all(
+      :baseline_tags,
+      from(a in TagApplication,
+        where: a.resident_id == ^e.id and a.episode == ^e.episode and is_nil(a.run)
+      )
+    )
     |> set(e,
       state: "screening",
       baseline_model: e.baseline_model,
@@ -399,6 +409,88 @@ defmodule Oneiroi.Janus.Projectors.Succession do
   fold(%Events.JudgingClosed{} = e, _metadata, fn multi ->
     set(multi, e, state: "judged", judging_closed_at: e.at)
   end)
+
+  # ---- tags, not scales (janus#68) ----
+
+  fold(%Events.TagProposed{} = e, _metadata, fn multi ->
+    Multi.insert(
+      multi,
+      :tag,
+      %Tag{
+        resident_id: e.id,
+        episode: e.episode,
+        number: e.number,
+        slug: e.slug,
+        definition: e.definition,
+        state: "proposed",
+        proposed_by: by(e.actor),
+        proposed_at: e.at
+      },
+      on_conflict: :nothing,
+      conflict_target: [:resident_id, :episode, :number]
+    )
+  end)
+
+  fold(%Events.TagAccepted{} = e, _metadata, fn multi ->
+    tag(multi, e, state: "accepted", tag_id: e.tag_id, note: e.note, decided_at: e.at)
+  end)
+
+  fold(%Events.TagDeclined{} = e, _metadata, fn multi ->
+    tag(multi, e, state: "declined", note: e.note, decided_at: e.at)
+  end)
+
+  fold(%Events.TagRetired{} = e, _metadata, fn multi ->
+    tag(multi, e, state: "retired", note: e.note, retired_at: e.at)
+  end)
+
+  fold(%Events.TagApplied{} = e, _metadata, fn multi ->
+    Multi.insert(
+      multi,
+      :tag_application,
+      %TagApplication{
+        resident_id: e.id,
+        episode: e.episode,
+        party: e.party,
+        question: e.question,
+        run: e.run,
+        tag_id: e.tag_id,
+        at: e.at
+      },
+      on_conflict: :nothing,
+      conflict_target: [:resident_id, :episode, :party, :question, :run, :tag_id]
+    )
+  end)
+
+  fold(%Events.TagRemoved{} = e, _metadata, fn multi ->
+    Multi.delete_all(multi, :tag_application, application(e))
+  end)
+
+  defp tag(multi, e, fields),
+    do:
+      Multi.update_all(
+        multi,
+        :tag,
+        from(t in Tag,
+          where: t.resident_id == ^e.id and t.episode == ^e.episode and t.number == ^e.number
+        ),
+        set: fields
+      )
+
+  defp application(%{run: nil} = e),
+    do:
+      from(a in TagApplication,
+        where:
+          a.resident_id == ^e.id and a.episode == ^e.episode and a.party == ^e.party and
+            a.question == ^e.question and is_nil(a.run) and a.tag_id == ^e.tag_id
+      )
+
+  defp application(e),
+    do:
+      from(a in TagApplication,
+        where:
+          a.resident_id == ^e.id and a.episode == ^e.episode and a.party == ^e.party and
+            a.question == ^e.question and a.run == ^e.run and a.tag_id == ^e.tag_id
+      )
 
   defp panel(multi, e, state, note, name \\ :panel),
     do:

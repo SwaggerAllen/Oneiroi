@@ -127,6 +127,41 @@ defmodule Oneiroi.Janus.Events do
     use Oneiroi.Event, version: 1, decision: true, fields: [:id, :episode, :number], export: false
   end
 
+  # ---- tags, not scales (janus#68) ----
+
+  defmodule TagProposed do
+    # Hers: a slug and a definition in her own words, waiting on her
+    # witness. Numbered by the episode's own counter.
+    use Oneiroi.Event,
+      version: 1,
+      fields: [:id, :episode, :number, :slug, :definition],
+      export: false
+  end
+
+  defmodule TagAccepted do
+    # Her witness's yes: the definition takes its durable id, fresh here,
+    # never changed and never reused.
+    use Oneiroi.Event,
+      version: 1,
+      decision: true,
+      fields: [:id, :episode, :number, :tag_id, :slug, :definition],
+      export: false
+  end
+
+  defmodule TagDeclined do
+    use Oneiroi.Event, version: 1, decision: true, fields: [:id, :episode, :number], export: false
+  end
+
+  defmodule TagRetired do
+    # Retired by her witness, keeping its id, readable as what was
+    # accepted.
+    use Oneiroi.Event,
+      version: 1,
+      decision: true,
+      fields: [:id, :episode, :number, :tag_id],
+      export: false
+  end
+
   defmodule C0Selected do
     # Hers, in C0 at once. `kind` is raw (a contemporaneous record) or
     # curated (base §2 Stage 1: raw samples primary, curated secondary).
@@ -355,6 +390,23 @@ defmodule Oneiroi.Janus.Events do
     # Every judge is ready: their judgments are locked and the room may
     # open (delta §6).
     use Oneiroi.Event, version: 1, fields: [:id, :episode], export: false
+  end
+
+  defmodule TagApplied do
+    # One judge's tag on one whole answer (janus#68), their own: the run,
+    # or her baseline on `question` when `run` is nil. The key is (party,
+    # run, tag); an exact duplicate records nothing.
+    use Oneiroi.Event,
+      version: 1,
+      fields: [:id, :episode, :question, :run, :party, :tag_id],
+      export: false
+  end
+
+  defmodule TagRemoved do
+    use Oneiroi.Event,
+      version: 1,
+      fields: [:id, :episode, :question, :run, :party, :tag_id],
+      export: false
   end
 
   # ---- deliberation, evidence, nomination, encounter, consents, farewell (janus#16 to #23) ----

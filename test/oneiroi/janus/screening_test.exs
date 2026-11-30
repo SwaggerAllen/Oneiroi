@@ -759,7 +759,7 @@ defmodule Oneiroi.Janus.ScreeningTest do
     %{"judging" => judging} = get_json.("/v1/residents/#{id}/succession/judging")
 
     assert Map.keys(judging) |> Enum.sort() ==
-             ~w(counts judge judged_units ready_at revealed total_units units)
+             ~w(counts judge judged_units ready_at revealed tag_set total_units units)
 
     assert %{"total_units" => 2, "judged_units" => 0, "revealed" => false, "counts" => nil} =
              judging
@@ -771,7 +771,7 @@ defmodule Oneiroi.Janus.ScreeningTest do
     assert [%{"alias" => "A", "content" => "an answer"}] = q2["answers"]
 
     for u <- judging["units"], a <- u["answers"] do
-      assert Map.keys(a) |> Enum.sort() == ~w(alias content judgment model refusal run)
+      assert Map.keys(a) |> Enum.sort() == ~w(alias content judgment model refusal run tags)
       assert is_nil(a["run"]) and is_nil(a["model"])
     end
 

@@ -379,6 +379,108 @@ defmodule Oneiroi.Janus.Successions do
         note: note
       })
 
+  # ---- tags, not scales (janus#68) ----
+
+  @doc "Her tag definition (a slug and her words), waiting on her witness; returns its number."
+  @spec propose_tag(String.t(), term(), term(), Actor.t()) ::
+          {:ok, pos_integer()} | {:error, term()}
+  def propose_tag(resident_id, slug, definition, actor),
+    do:
+      numbered(%Commands.ProposeTag{
+        actor: actor,
+        at: Clock.now(),
+        id: resident_id,
+        slug: slug,
+        definition: definition
+      })
+
+  @doc """
+  Her witness's yes or no to a proposed tag, with his note; a yes gives
+  the definition its durable id, fresh here (the aggregate stays pure),
+  and returns it.
+  """
+  @spec decide_tag(String.t(), term(), boolean(), String.t(), Actor.t()) ::
+          {:ok, String.t() | nil} | {:error, term()}
+  def decide_tag(resident_id, number, accept, note, actor) do
+    tag_id = if accept == true, do: Ecto.UUID.generate()
+
+    with {:ok, _events} <-
+           dispatch(%Commands.DecideTag{
+             actor: actor,
+             at: Clock.now(),
+             id: resident_id,
+             number: number,
+             accept: accept == true,
+             tag_id: tag_id,
+             note: note
+           }),
+         do: {:ok, tag_id}
+  end
+
+  @doc "Her witness retires an accepted tag by its id, with his note; it keeps its id."
+  @spec retire_tag(String.t(), term(), String.t(), Actor.t()) :: :ok | {:error, term()}
+  def retire_tag(resident_id, tag_id, note, actor),
+    do:
+      done(%Commands.RetireTag{
+        actor: actor,
+        at: Clock.now(),
+        id: resident_id,
+        tag_id: tag_id,
+        note: note
+      })
+
+  @doc "An episode's tag definitions, every state, by number (janus#68); nil with no succession."
+  @spec tags(String.t()) :: [Store.Tag.t()] | nil
+  def tags(resident_id) do
+    case status(resident_id) do
+      nil -> nil
+      row -> Scope.resident(resident_id, fn -> Store.tags(row.episode) end)
+    end
+  end
+
+  @doc """
+  A judge's tag on one whole answer, or off it (janus#68): `answer` is
+  the letter their unit for `question` shows, or "baseline" for her
+  baseline; `tag_id` an accepted, live tag's. An exact duplicate records
+  nothing. Locked with their judgments.
+  """
+  @spec tag_answer(String.t(), term(), term(), term(), term(), Actor.t()) ::
+          :ok | {:error, term()}
+  def tag_answer(resident_id, question, answer, tag_id, apply, %Actor{} = actor) do
+    with {:ok, target} <- tag_target(resident_id, question, answer, actor) do
+      done(%Commands.ApplyTag{
+        actor: actor,
+        at: Clock.now(),
+        id: resident_id,
+        question: question,
+        run: if(target == :baseline, do: nil, else: target),
+        tag_id: tag_id,
+        apply: apply
+      })
+    end
+  end
+
+  defp tag_target(resident_id, question, answer, actor) do
+    case status(resident_id) do
+      %{state: state} = row when state in ["screening", "judging"] ->
+        units = Scope.resident(resident_id, fn -> units_for(row, party_of(actor)) end)
+
+        case Units.resolve_tag(units, question, answer) do
+          {:ok, target} ->
+            {:ok, target}
+
+          {:refused, words} ->
+            {:error, Error.new(:janus_no_such_answer, :janus_tag_answer, named: words)}
+        end
+
+      %{state: state} ->
+        {:error, Error.new(:janus_stage, :janus_tag_answer_stage, stage: state)}
+
+      nil ->
+        {:error, no_succession()}
+    end
+  end
+
   @doc "Her choice for C0, in it at once; returns its number."
   @spec select_c0(String.t(), String.t(), String.t() | nil, Actor.t()) ::
           {:ok, pos_integer()} | {:error, term()}
@@ -868,6 +970,7 @@ defmodule Oneiroi.Janus.Successions do
             marks: Store.marks(row.episode),
             screening: Store.screening_counts(row.episode),
             drafts: Enum.map(Store.packets(row.episode), &%{draft: &1.draft, at: &1.at}),
+            tags: Store.tags(row.episode),
             consents: Store.consents(row.episode),
             goodbyes: Store.goodbyes(row.episode)
           }
@@ -1205,7 +1308,10 @@ defmodule Oneiroi.Janus.Successions do
       judged_units: Enum.count(units, &Units.judged?/1),
       failed: Enum.count(screened(row), &(&1.answered_at && &1.failure)),
       units: Units.serve(units, revealed),
-      counts: if(revealed and party != "resident:#{resident_id}", do: counts(units))
+      counts: if(revealed and party != "resident:#{resident_id}", do: counts(units)),
+      # The accepted, live tags (janus#68); this judge's own applications
+      # ride on their units, never anyone else's, never a count.
+      tag_set: Store.tag_set(row.episode)
     }
   end
 
@@ -1230,12 +1336,40 @@ defmodule Oneiroi.Janus.Successions do
   # One judge's units, run numbers inside (never served before the
   # reveal: `Units.serve/2`).
   defp units_for(row, party) do
-    Units.units(%{episode: row.episode, party: party || ""}, unit_runs(row), %{
-      questions: Map.new(Store.questions(row.episode), &{&1.number, &1.text}),
-      baseline: Map.new(Store.baseline(row.episode), &{&1.question, &1.content}),
-      judgments:
-        if(party, do: Map.new(Store.judgments(row.episode, party), &{&1.run, &1}), else: %{})
-    })
+    Units.units(
+      %{episode: row.episode, party: party || ""},
+      unit_runs(row),
+      %{
+        questions: Map.new(Store.questions(row.episode), &{&1.number, &1.text}),
+        baseline: Map.new(Store.baseline(row.episode), &{&1.question, &1.content}),
+        judgments:
+          if(party, do: Map.new(Store.judgments(row.episode, party), &{&1.run, &1}), else: %{})
+      }
+      |> Map.merge(own_tags(row, party))
+    )
+  end
+
+  # This judge's own tag ids, on runs and on her baseline (janus#68), in
+  # the order of the tag set's numbers: never another judge's.
+  defp own_tags(_row, nil), do: %{tags: %{}, baseline_tags: %{}}
+
+  defp own_tags(row, party) do
+    order =
+      row.episode
+      |> Store.tags()
+      |> Enum.with_index()
+      |> Map.new(&{elem(&1, 0).tag_id, elem(&1, 1)})
+
+    {baseline, runs} =
+      row.episode
+      |> Store.tag_applications(party)
+      |> Enum.sort_by(&Map.get(order, &1.tag_id))
+      |> Enum.split_with(&is_nil(&1.run))
+
+    %{
+      tags: runs |> Enum.group_by(& &1.run, & &1.tag_id),
+      baseline_tags: baseline |> Enum.group_by(& &1.question, & &1.tag_id)
+    }
   end
 
   @doc "The panel as recorded, with each judge's ready mark."

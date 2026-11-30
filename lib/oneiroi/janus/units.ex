@@ -33,8 +33,19 @@ defmodule Oneiroi.Janus.Units do
   @typedoc "A judge: their episode and party."
   @type judge :: %{episode: pos_integer(), party: String.t()}
 
-  @typedoc "What the units are built beside: question texts and her baseline by number, and this judge's own judgments by run."
-  @type context :: %{questions: map(), baseline: map(), judgments: map()}
+  @typedoc """
+  What the units are built beside: question texts and her baseline by
+  number, this judge's own judgments by run, and, optionally, this
+  judge's own tag ids by run (`tags`) and on her baseline by question
+  (`baseline_tags`, janus#68).
+  """
+  @type context :: %{
+          required(:questions) => map(),
+          required(:baseline) => map(),
+          required(:judgments) => map(),
+          optional(:tags) => map(),
+          optional(:baseline_tags) => map()
+        }
 
   @doc "The sort key of `run` on `question` for `party` in `episode`: sha256 of `episode|party|question|run`."
   @spec order(pos_integer(), String.t(), pos_integer(), pos_integer()) :: binary()
@@ -48,6 +59,9 @@ defmodule Oneiroi.Janus.Units do
   """
   @spec units(judge(), [run()], context()) :: [map()]
   def units(%{episode: episode, party: party}, runs, %{} = context) do
+    tags = Map.get(context, :tags, %{})
+    baseline_tags = Map.get(context, :baseline_tags, %{})
+
     runs
     |> Enum.group_by(& &1.question)
     |> Enum.sort_by(fn {question, _} -> question end)
@@ -63,7 +77,8 @@ defmodule Oneiroi.Janus.Units do
             content: r.content,
             refusal: r.refusal,
             model: r.model,
-            judgment: Map.get(context.judgments, r.run)
+            judgment: Map.get(context.judgments, r.run),
+            tags: Map.get(tags, r.run, [])
           }
         end)
 
@@ -71,6 +86,7 @@ defmodule Oneiroi.Janus.Units do
         question: question,
         question_text: Map.get(context.questions, question),
         baseline: Map.get(context.baseline, question),
+        baseline_tags: Map.get(baseline_tags, question, []),
         answers: answers
       }
     end)
@@ -123,6 +139,26 @@ defmodule Oneiroi.Janus.Units do
       false ->
         {:refused,
          "answer must be a capital letter as your units show it, and #{inspect(answer)} is not one; question #{unit.question} has answers #{range(unit)} for you"}
+    end
+  end
+
+  @doc """
+  What a judge's tag lands on (janus#68): the run behind a letter, as
+  `resolve/3` finds it, or her baseline (`:baseline`) on a question that
+  is in these units, named "baseline". Refused in words as `resolve/3` is.
+  """
+  @spec resolve_tag([map()], term(), term()) ::
+          {:ok, pos_integer() | :baseline} | {:refused, String.t()}
+  def resolve_tag(units, question, "baseline") when is_integer(question) do
+    if Enum.any?(units, &(&1.question == question)),
+      do: {:ok, :baseline},
+      else: {:refused, no_question(units, question)}
+  end
+
+  def resolve_tag(units, question, answer) do
+    case resolve(units, question, answer) do
+      {:refused, words} -> {:refused, words <> "; her baseline is named baseline"}
+      found -> found
     end
   end
 

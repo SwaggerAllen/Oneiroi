@@ -76,7 +76,10 @@ defmodule Oneiroi.Janus.Succession do
     Commands.FreezeC0,
     Commands.UnfreezeC0,
     Commands.WritePacket,
-    Commands.FinishStep
+    Commands.FinishStep,
+    Commands.ProposeTag,
+    Commands.DecideTag,
+    Commands.RetireTag
   ]
   @screening [
     Commands.InviteJudge,
@@ -86,7 +89,8 @@ defmodule Oneiroi.Janus.Succession do
     Commands.RecordRun,
     Commands.RecordBaseline,
     Commands.JudgeRun,
-    Commands.MarkResultsReady
+    Commands.MarkResultsReady,
+    Commands.ApplyTag
   ]
   @deciding [
     Commands.OpenDeliberation,
@@ -160,7 +164,9 @@ defmodule Oneiroi.Janus.Succession do
     Events.RunJudged,
     Events.Revealed,
     Events.ResultsReady,
-    Events.JudgingClosed
+    Events.JudgingClosed,
+    Events.TagApplied,
+    Events.TagRemoved
   ]
   @prepared [
     Events.EnvelopeSet,
@@ -186,7 +192,11 @@ defmodule Oneiroi.Janus.Succession do
     Events.C0Frozen,
     Events.PacketDrafted,
     Events.StepFinished,
-    Events.C0Unfrozen
+    Events.C0Unfrozen,
+    Events.TagProposed,
+    Events.TagAccepted,
+    Events.TagDeclined,
+    Events.TagRetired
   ]
 
   @doc "The stages a succession is underway in."
