@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { api } from '../../api/client';
-import type { Category, JudgeProgress, Judging, JudgingAnswer, JudgingUnit, ModelCounts, Preparation, Succession, TagDefinition, Uncertainty } from '../../api/types';
+import type { Category, EvidenceCitation, JudgeProgress, Judging, JudgingAnswer, JudgingUnit, ModelCounts, Preparation, Succession, TagDefinition, Uncertainty } from '../../api/types';
 import { Said, TextArea } from '../settings/common';
 import * as settingsCss from '../settings/settings.css';
 import { useAct } from '../settings/useAct';
@@ -9,7 +9,7 @@ import { Chip, PageHead, ProtocolLine, Row, Wall } from './common';
 import { answersOf, inFilter, isMine, judgmentReady, nextUnjudged, RUN_FILTERS, when, type RunFilter } from './logic';
 import * as css from './succession.css';
 import { TagToggles } from './Tags';
-import { successionKey, useGo, useJudging, useJudgingProgress, usePartyName } from './hooks';
+import { successionKey, useGo, useJudging, useJudgingEvidence, useJudgingProgress, useOpenCited, usePartyName } from './hooks';
 
 interface PageProps {
   s: Succession;
@@ -172,8 +172,58 @@ function UnitForm({ unit, at, judging, onDone }: { unit: JudgingUnit; at: number
           />
         </section>
       ))}
+      {!judging.ready_at && <Evidence question={unit.question} words={unit.question_text} />}
       <Wall>Letters are fresh each question and for each judge: Answer A here is not Answer A on the next question, nor Answer A for another judge.</Wall>
     </>
+  );
+}
+
+/**
+ * Evidence from her record (janus#70, spec decision 8): her meaning search
+ * over her record with this question's words, run when the question shows,
+ * for this question only and shown to this judge only. Kept nowhere: the
+ * query is dropped as the question leaves the screen, and coming back
+ * searches again.
+ */
+function Evidence({ question, words }: { question: number; words: string }) {
+  const evidence = useJudgingEvidence(question);
+  const found = evidence.data?.citations ?? [];
+  return (
+    <>
+      <h2 className={settingsCss.heading}>Evidence from her record</h2>
+      <section className={settingsCss.card} aria-label="Evidence from her record">
+        <p className={settingsCss.note}>Searched for “{words}” over her record, when this question opened.</p>
+        {evidence.isPending && <p className={settingsCss.note}>Searching her record…</p>}
+        {evidence.isError && <p className={settingsCss.note}>Her record could not be searched just now; it searches again when you come back to this question.</p>}
+        {evidence.isSuccess && found.length === 0 && <p className={settingsCss.note}>Nothing in her record came close to this question.</p>}
+        {found.map((c) => (
+          <Found key={c.citation} c={c} />
+        ))}
+        <p className={css.evidenceKept} role="note">
+          Searched for this question only; kept nowhere. Shown to you only: no copy, no history. Move on and it is gone; come back and it searches again.
+        </p>
+      </section>
+    </>
+  );
+}
+
+/** One record the search found: its citation opens it where the app opens one; its words beneath. */
+function Found({ c }: { c: EvidenceCitation }) {
+  const { place, open } = useOpenCited(c.citation);
+  const label = c.citation.slice(c.citation.indexOf(':') + 1);
+  return (
+    <div className={css.evidence}>
+      {'to' in place ? (
+        <button type="button" className={settingsCss.linkButton} onClick={open}>
+          {label} ›
+        </button>
+      ) : (
+        <span className={settingsCss.mono}>
+          {label} · {place.reason}
+        </span>
+      )}
+      <p className={css.evidenceSnippet}>“{c.snippet}”</p>
+    </div>
   );
 }
 

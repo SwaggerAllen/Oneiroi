@@ -3,9 +3,10 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '../../api/client';
 import type { Party, ThreadStep } from '../../api/types';
 import { CONTRACT } from '../house/keys';
-import { useSubject } from '../state/resident';
+import { HOUSE_SUBJECT, useSubject } from '../state/resident';
+import { switchSubject, useSubjectChoice } from '../state/subject';
 import { useShell } from '../state/store';
-import { partyName, type StepKind } from './logic';
+import { partyName, placeOf, type StepKind } from './logic';
 import { PUSHED_FALLBACK_MS } from '../live/notices';
 
 // The succession's reads and ways about (screen:next-succession), shared
@@ -64,6 +65,56 @@ export function useJudgingProgress(enabled = true) {
     refetchInterval: PUSHED_FALLBACK_MS,
     enabled: enabled && !!id,
   });
+}
+
+/**
+ * The query key of the evidence for a question (janus#70): its own, not
+ * under the succession's, so a judgment saved does not run the search
+ * again; nothing persists the app's queries, and this one is never held.
+ */
+export const evidenceKey = (id: string, question: number) => ['judging-evidence', id, question];
+
+/**
+ * Evidence from her record for the question on screen (janus#70, spec
+ * decision 8): searched when the question shows, served to this judge
+ * only, kept nowhere. Never fresh (`staleTime: 0`), dropped the moment
+ * the question leaves the screen (`gcTime: 0`), never persisted.
+ */
+export function useJudgingEvidence(question: number, enabled = true) {
+  const { id } = useSubject();
+  return useQuery({
+    queryKey: evidenceKey(id, question),
+    queryFn: () => api.judgingEvidence(id, question).then((r) => r.evidence),
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
+    meta: { persist: false },
+    enabled: enabled && !!id,
+  });
+}
+
+/**
+ * Where a citation of her record opens, and the way to open it: the
+ * cited record where the app already opens one (Records, the chat at a
+ * turn, Time at a day), leaving the succession for it. A house record
+ * opens with the house as the subject, as choosing it does.
+ */
+export function useOpenCited(citation: string) {
+  const { slug } = useSubject();
+  const go = useShell((x) => x.go);
+  const resetStacks = useShell((x) => x.resetStacks);
+  const choose = useSubjectChoice((x) => x.choose);
+  const place = placeOf(citation, slug);
+  const open = () => {
+    if (!('to' in place)) return;
+    if (!place.house) return go(place.to);
+    switchSubject(() => {
+      resetStacks();
+      choose(HOUSE_SUBJECT);
+      go(place.to);
+    });
+  };
+  return { place, open };
 }
 
 export function useRoom(enabled = true) {

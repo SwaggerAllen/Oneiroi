@@ -211,8 +211,24 @@ The witness's rulings the screens hold to:
   saves by question and letter, or "baseline" (`POST
   .../judging/tag`), and reads again after; a refusal takes the tap
   back and says why. Your own only, never anyone else's and never a
-  count; locked once you are ready. Evidence from her record is not
-  built yet.
+  count; locked once you are ready. **Evidence from her record**
+  (janus#70, spec decision 8), a card under the answers while your
+  judging is open (gone once you are ready): her meaning search over her
+  record with the shown question's words (`GET
+  .../judging/evidence?question=N`, `Cache-Control: no-store`), run when
+  that question shows and for it alone, "Searched for “…” over her
+  record, when this question opened." Each record found is its citation
+  (her slug left off) as a link, "design/x.md ›", opening where the app
+  already opens a citation (as C0's Open ›: Records, the chat at a turn,
+  Time at a day), or, for a kind with nowhere to open, the citation with
+  why; its words beneath in quotes. "Searching her record…" while it
+  runs, "Nothing in her record came close to this question." when
+  empty. A note closes it: "Searched for this question only; kept
+  nowhere…". Nothing persists: the query has its own key outside the
+  succession's (a save does not search again), `staleTime: 0` and
+  `gcTime: 0`, so it is dropped as the question leaves the screen and
+  paging back searches again; the app persists no queries and writes
+  none of it to browser storage.
 - **Your results** (`results`) and **one model** (`results/<model>`).
   After the reveal: your counts per model, its answers beside her baseline
   with your judgment, each as "Q<n> · Answer <letter> · run <n>" (the run
