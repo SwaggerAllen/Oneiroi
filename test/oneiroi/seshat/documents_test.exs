@@ -432,7 +432,8 @@ defmodule Oneiroi.Seshat.DocumentsTest do
     [_whole, named] = Regex.run(~r/^\[([^\]]+)\]/, hits)
 
     assert read(turn, %{path: named}) ==
-             "#{path} (correspondence, #{byte_size(letter)} bytes), whole.\n" <> letter
+             "[library_read · path: #{path} · from: 0 · next_from: end · total: #{String.length(letter)} characters]\n" <>
+               "#{path} (correspondence, #{byte_size(letter)} bytes), whole.\n" <> letter
 
     # The old hit form, with its passage anchor, reads the same.
     assert read(turn, %{path: path <> "#1"}) == read(turn, %{path: path})
@@ -502,19 +503,28 @@ defmodule Oneiroi.Seshat.DocumentsTest do
 
         from ->
           answer = read(turn, %{path: path, from: from})
-          [header, text] = String.split(answer, "\n", parts: 2)
+          [page_line, header, text] = String.split(answer, "\n", parts: 3)
+
+          # The read contract's header (brain#135): path, from, the exact
+          # next_from (or end) and the total.
+          [_, said_from, said_next] =
+            Regex.run(
+              ~r/\A\[library_read · path: #{Regex.escape(path)} · from: (\d+) · next_from: (\d+|end) · total: #{String.length(letter)} characters\]\z/,
+              page_line
+            )
+
+          assert said_from == "#{from}"
 
           assert header =~
                    "#{path} (correspondence, #{byte_size(letter)} bytes), characters #{from} to "
 
-          next =
-            case Regex.run(~r/from: (\d+) reads the next page\.$/, header) do
-              [_, n] -> String.to_integer(n)
-              nil -> nil
-            end
+          next = if said_next == "end", do: nil, else: String.to_integer(said_next)
 
-          # A page that is not the last says so again where it ends (brain#57).
-          footer = ~r/\n\n\(Not the end: \d+ characters remain; read on with from: (\d+)\.\)\z/
+          # A page that is not the last says so again where it ends, with
+          # the whole next call (brain#57, #135).
+          footer =
+            ~r/\n\n\(Not the end: \d+ characters remain\. The next page: library_read with path: "#{Regex.escape(path)}", from: (\d+)\.\)\z/
+
           if next, do: assert([_, said] = Regex.run(footer, text)) && assert(said == "#{next}")
           text = Regex.replace(footer, text, "")
           assert String.length(text) <= bound
@@ -531,10 +541,10 @@ defmodule Oneiroi.Seshat.DocumentsTest do
     assert {last, _} = List.last(pages)
     assert last =~ "the last page."
 
-    assert read(turn, %{path: path, from: 10_000_000}) =~
-             "Not done: from 10000000 is past the end"
+    assert read(turn, %{path: path, from: 10_000_000}) ==
+             "Not done: from 10000000 is past the end of #{path}: it has #{String.length(letter)} characters, so from runs from 0 to #{String.length(letter) - 1}."
 
-    assert read(turn, %{path: path, from: -1}) =~ "Not done: from is a character offset"
+    assert read(turn, %{path: path, from: -1}) =~ "Not done: from -1 is not an offset"
   end
 
   test "a path the registry lacks says whether the file can be adopted, and a registered document whose file is gone says so",

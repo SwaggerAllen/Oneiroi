@@ -65,6 +65,27 @@ defmodule Oneiroi.Brain.ArchiveTest do
     assert head < jack and jack < lily
     assert read =~ "Red passed your note to me."
 
+    # The read contract (brain#135): the header, and offsets refused by name.
+    [_, total] =
+      Regex.run(
+        ~r/\A\[correspondence_read · thread: substack-dm-jack · from: 0 · next_from: end · total: (\d+) characters\]\n/,
+        read
+      )
+
+    assert Tools.run(
+             "correspondence_read",
+             ~s({"thread": "substack-dm-jack", "from": 99999}),
+             ctx.turn
+           ) ==
+             "Not done: from 99999 is past the end of the archived thread substack-dm-jack: it has #{total} characters, so from runs from 0 to #{String.to_integer(total) - 1}."
+
+    assert Tools.run(
+             "correspondence_read",
+             ~s({"thread": "substack-dm-jack", "from": -1}),
+             ctx.turn
+           ) =~
+             "Not done: from -1 is not an offset"
+
     assert Tools.run("correspondence_read", ~s({"thread": "nobody"}), ctx.turn) =~
              "Not done: no archived thread"
   end

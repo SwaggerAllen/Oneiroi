@@ -43,22 +43,27 @@ defmodule Oneiroi.Seshat.Threads do
   end
 
   @doc "One thread whole: its trunk, its replies, its document as it stands, and the text a turn reads."
-  def read(%Actor{} = actor, resident_id, name) do
+  def read(%Actor{} = actor, resident_id, name, opts \\ []) do
     with :ok <- party(actor, resident_id),
          {:ok, view} <- view(resident_id),
          thread when is_binary(thread) <- Files.thread_path(name) || Files.no_thread(name),
          {:ok, t} <- Files.load_thread(view, thread) do
       doc = Files.posted_doc(view, t)
 
-      {:ok,
-       %{
-         path: thread,
-         title: t.trunk.meta["title"],
-         trunk: %{meta: t.trunk.meta, body: t.trunk.body},
-         replies: Enum.map(t.replies, &%{meta: &1.meta, body: &1.body}),
-         doc: doc && Map.take(doc, [:path, :commit, :present]),
-         text: Files.thread_text(thread, t, nil, doc)
-       }}
+      read = %{
+        path: thread,
+        title: t.trunk.meta["title"],
+        trunk: %{meta: t.trunk.meta, body: t.trunk.body},
+        replies: Enum.map(t.replies, &%{meta: &1.meta, body: &1.body}),
+        doc: doc && Map.take(doc, [:path, :commit, :present]),
+        text: Files.thread_text(thread, t, nil, doc)
+      }
+
+      # Its replies after a number (seshat#112), as the house's threads.
+      case Keyword.get(opts, :since) do
+        {:reply, n} -> {:ok, Map.put(read, :new, Files.replies_after(t, doc, n))}
+        _none -> {:ok, read}
+      end
     end
   end
 

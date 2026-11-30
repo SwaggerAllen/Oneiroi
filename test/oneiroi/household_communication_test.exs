@@ -401,7 +401,8 @@ defmodule Oneiroi.HouseholdCommunicationTest do
   end
 
   # Lily's letters #1329 and #1346: a long thread pages, and its footer
-  # spells the whole next call, path and from together.
+  # spells the whole next call, path, the commit and from together
+  # (brain#135).
   test "a long thread pages by path and from, as its footer says", ctx do
     %{household: household, lily: lily} = ctx
     _ = run("household_read", %{}, lily)
@@ -419,11 +420,16 @@ defmodule Oneiroi.HouseholdCommunicationTest do
 
     first = run("household_read", %{path: long}, lily)
 
-    [_, next] =
-      Regex.run(~r/both path: "#{Regex.escape(long)}" and from: (\d+) \(from alone/, first)
+    [_, at, next] =
+      Regex.run(
+        ~r/The next page: household_read with path: "#{Regex.escape(long)}", at: "([0-9a-f]+)", from: (\d+)\.\)\z/,
+        first
+      )
 
-    second = run("household_read", %{path: long, from: String.to_integer(next)}, lily)
-    assert second =~ "#{long} (thread), characters #{next} to"
+    second =
+      run("household_read", %{path: long, at: at, from: String.to_integer(next)}, lily)
+
+    assert second =~ "[household_read · path: #{long} · at: #{at} · from: #{next} · next_from: "
   end
 
   test "a ballot's bundle is fixed once it opens: every change is refused, and the amendment is exactly the bundle voted on",

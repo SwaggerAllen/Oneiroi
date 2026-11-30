@@ -28,7 +28,8 @@ defmodule Oneiroi.Seshat.Household.Reading do
          {:ok, now} <- Core.provision(household_id),
          {:ok, head} <- Repos.head(now.repo),
          {:ok, view, commit} <- pinned(now, Keyword.get(opts, :at), head),
-         {:ok, doc} <- read_in(actor, household_id, view, name) do
+         {:ok, doc} <- read_in(actor, household_id, view, name),
+         {:ok, doc} <- after_point(now, doc, Keyword.get(opts, :since)) do
       # Reading a thread in a house wake is answering it (seshat#90).
       if actor.kind == :resident and is_binary(name) and Files.thread_path(name),
         do: HouseWorking.reading(household_id, actor.id, Files.thread_path(name))
@@ -42,11 +43,11 @@ defmodule Oneiroi.Seshat.Household.Reading do
   end
 
   @doc false
-  def read_cited(%Actor{} = actor, %{house: house, path: path, at: at}) do
+  def read_cited(%Actor{} = actor, %{house: house, path: path, at: at}, opts \\ []) do
     with {:ok, mine} <- Core.household(actor) do
       case Gaia.household_by_slug(house) do
         ^mine ->
-          read(actor, path, at: at)
+          read(actor, path, Keyword.put(opts, :at, at))
 
         nil ->
           {:error,
@@ -62,6 +63,29 @@ defmodule Oneiroi.Seshat.Household.Reading do
       end
     end
   end
+
+  # A thread's replies after a point (seshat#112): a reply number, or a
+  # commit, whose last reply then is the point; `new` on the thread read.
+  # A thread absent at that commit had no replies then. Anything but a
+  # thread is read as it is, and the caller says since is a thread's.
+  defp after_point(_now, doc, nil), do: {:ok, doc}
+
+  defp after_point(_now, %{kind: "thread"} = doc, {:reply, n}),
+    do: {:ok, Map.put(doc, :new, Files.replies_after(doc, doc.doc, n))}
+
+  defp after_point(now, %{kind: "thread"} = doc, {:commit, at}) do
+    with {:ok, files} <- Repos.snapshot_at(now.repo, at) do
+      n =
+        case Files.load_thread(%{now | files: files}, doc.path) do
+          {:ok, then} -> Files.last_reply(then)
+          _absent -> 0
+        end
+
+      {:ok, Map.put(doc, :new, Map.put(Files.replies_after(doc, doc.doc, n), :commit, at))}
+    end
+  end
+
+  defp after_point(_now, doc, _since), do: {:ok, doc}
 
   defp read_in(actor, household_id, view, name) do
     cond do

@@ -694,7 +694,12 @@ defmodule Oneiroi.Seshat do
   @spec household_files(Oneiroi.Actor.t()) :: {:ok, map()} | {:error, term()}
   defexport(household_files(actor), do: Household.files(actor))
 
-  @doc "One thread with every reply, a document, or the contract, whole (seshat#61)."
+  @doc """
+  One thread with every reply, a document, or the contract, whole
+  (seshat#61); `at:` a commit reads it as it stood then, `since:`
+  (`{:reply, n}` or `{:commit, sha}`) adds a thread's replies after that
+  point as `new` (seshat#112).
+  """
   @spec household_read(Oneiroi.Actor.t(), String.t(), keyword()) ::
           {:ok, map()} | {:error, term()}
   defexport(household_read(actor, path, opts \\ []), do: Household.read(actor, path, opts))
@@ -713,8 +718,11 @@ defmodule Oneiroi.Seshat do
   defexport(house_citation(text), do: Citations.house(text))
 
   @doc "What a house citation names, as it stood at its commit, for a member of that house."
-  @spec household_read_cited(Oneiroi.Actor.t(), map()) :: {:ok, map()} | {:error, term()}
-  defexport(household_read_cited(actor, cite), do: Household.read_cited(actor, cite))
+  @spec household_read_cited(Oneiroi.Actor.t(), map(), keyword()) ::
+          {:ok, map()} | {:error, term()}
+  defexport(household_read_cited(actor, cite, opts \\ []),
+    do: Household.read_cited(actor, cite, opts)
+  )
 
   @doc "A household document's one thread (seshat#109), or nil."
   @spec household_doc_thread(Oneiroi.Actor.t(), String.t()) ::
@@ -726,9 +734,10 @@ defmodule Oneiroi.Seshat do
   defexport(threads(actor, resident_id), do: Threads.list(actor, resident_id))
 
   @doc "One of a resident's own threads whole (seshat#106)."
-  @spec thread_read(Oneiroi.Actor.t(), String.t(), String.t()) :: {:ok, map()} | {:error, term()}
-  defexport(thread_read(actor, resident_id, path),
-    do: Threads.read(actor, resident_id, path)
+  @spec thread_read(Oneiroi.Actor.t(), String.t(), String.t(), keyword()) ::
+          {:ok, map()} | {:error, term()}
+  defexport(thread_read(actor, resident_id, path, opts \\ []),
+    do: Threads.read(actor, resident_id, path, opts)
   )
 
   @doc "The one thread on a document of hers in her own threads, or nil (seshat#107)."

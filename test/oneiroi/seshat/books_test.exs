@@ -124,6 +124,15 @@ defmodule Oneiroi.Seshat.BooksTest do
     # book_read with no unit: the next unread, marked read, her place there.
     first = run(ctx, "book_read", %{slug: "the-long-field"})
     assert first =~ "Chapter 001, I. The Gate"
+
+    # The read contract's header (brain#135), first, and a from past the
+    # chapter's end refused with the offset and its length.
+    assert first =~
+             ~r/\A\[book_read · path: books\/the-long-field\/chapters\/001\.md · from: 0 · next_from: end · total: \d+ characters\]\n/
+
+    assert run(ctx, "book_read", %{slug: "the-long-field", unit: "001", from: 9_999_999}) =~
+             "Not done: from 9999999 is past the end of chapter 001 (books/the-long-field/chapters/001.md): it has "
+
     assert first =~ "Marked read; your place is here."
     assert first =~ "The heron stood at the weir"
 
