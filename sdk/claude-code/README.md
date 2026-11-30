@@ -264,7 +264,9 @@ the platform conversation's key, the folder's base name, the turn in
 flight and your words until they are captured, the digest of the prefix
 the session holds, and `spool/`, the turns not yet delivered. A Stop
 delivers its own session's spool first, then any other session's whose
-conversation is already open, under a lock so two never send one turn.
+conversation is already open, under a lock so two never send one turn,
+oldest first: a spooled turn's name is its second and then a count the
+spool keeps, so two turns spooled in one second still go in order.
 A `spool/` at the data directory's root, from a build before per-session
 spools, is moved to the sessions its turns name. Uninstalling the plugin deletes it
 unless you pass `--keep-data`.
