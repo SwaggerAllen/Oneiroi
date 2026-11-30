@@ -19,7 +19,6 @@ defmodule Oneiroi.Janus.WorkspaceTest do
   alias Oneiroi.Fixtures.Succession
   alias Oneiroi.Janus
   alias Oneiroi.Janus.Router
-  alias Oneiroi.Janus.Steps.Panel
   alias Oneiroi.Seshat
 
   # A pool of one, its step done; Scarlett on the panel before the
@@ -233,8 +232,9 @@ defmodule Oneiroi.Janus.WorkspaceTest do
       # replay of what happened.
       refute note =~ "put fake/model in the pool"
 
-      assert Panel.briefing(ctx.id) =~
-               "succession_status (resident: \"Lily\")"
+      # The briefing is the wake's note alone (janus#84: its stage the
+      # steps' one reading, no reader of its own).
+      assert note =~ "succession_status (resident: \"Lily\")"
     end
   end
 

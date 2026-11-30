@@ -725,7 +725,7 @@ defmodule Oneiroi.Janus.Successions do
   """
   @spec remove_judge(String.t(), String.t(), String.t(), Actor.t()) :: :ok | {:error, term()}
   def remove_judge(resident_id, name, note, actor) do
-    gate = gate_open(resident_id)
+    gate = Steps.gate(status(resident_id))
     was = Readiness.all_ready?(resident_id, gate)
 
     with :ok <- noted(note),
@@ -806,14 +806,6 @@ defmodule Oneiroi.Janus.Successions do
     if is_binary(note) and String.trim(note) != "",
       do: :ok,
       else: {:error, Error.new(:janus_text_invalid, :janus_door_note)}
-  end
-
-  # The gate standing open: her set's close until it closes, then her freeze.
-  defp gate_open(resident_id) do
-    case status(resident_id) do
-      %{questions_done_at: nil} -> "questions"
-      _closed -> "c0"
-    end
   end
 
   # A seat by the name the house uses, or its party as given.
@@ -1044,7 +1036,7 @@ defmodule Oneiroi.Janus.Successions do
     with {:ok, events} <-
            dispatch(%Commands.JoinPanel{actor: actor, at: Clock.now(), id: resident_id}) do
       for %Events.JudgeJoined{party: "resident:" <> judge} <- events,
-          action <- Readiness.open_windows(status(resident_id)),
+          action <- Steps.open_windows(status(resident_id)),
           do: wake(resident_id, :ask_ready, %{judges: [judge], action: action})
 
       :ok

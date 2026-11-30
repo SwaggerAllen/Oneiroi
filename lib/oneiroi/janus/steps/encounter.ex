@@ -43,7 +43,8 @@ defmodule Oneiroi.Janus.Steps.Encounter do
           session_key: & &1.session_key,
           note: & &1.note
         }
-      ]
+      ],
+      stage: %{words: Step.after_room(["encounter"])}
     }
   end
 

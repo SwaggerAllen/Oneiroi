@@ -2,8 +2,8 @@ defmodule Oneiroi.Janus.Readiness do
   @moduledoc """
   The readiness gate her set's close and her freeze share (janus#45,
   #48), as the service reads it: the seats a gate reads, whether every
-  one passes, the windows standing open to her judges (janus#55) and the
-  residents among the seats. Read by `Successions` around its commands
+  one passes and the residents among the seats (the windows standing
+  open to her judges are the gated steps', janus#84). Read by `Successions` around its commands
   and by the questions' and C0's declared steps (janus#76), whose wakes
   stand only while what they ask of stands; pure reads over the store,
   calling nothing that calls them.
@@ -81,22 +81,6 @@ defmodule Oneiroi.Janus.Readiness do
       end
 
     open? and seats != [] and Enum.all?(seats, & &1.ready)
-  end
-
-  @doc """
-  The windows standing open to her judges (janus#55): her set from her
-  ask until its close; C0 from her choices made until her freeze. A
-  resident judge who joins while one stands open is asked to it then,
-  a turn of its own: the ask went out to the seats she did not yet hold.
-  """
-  @spec open_windows(map() | nil) :: [String.t()]
-  def open_windows(nil), do: []
-
-  def open_windows(row) do
-    Enum.filter(["questions", "c0"], fn
-      "questions" -> not is_nil(row.questions_opened_at) and is_nil(row.questions_done_at)
-      "c0" -> not is_nil(row.c0_done_at) and is_nil(row.c0_frozen_at)
-    end)
   end
 
   @doc "The residents among a gate's seats, woken in the house."

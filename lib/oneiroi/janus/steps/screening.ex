@@ -41,7 +41,13 @@ defmodule Oneiroi.Janus.Steps.Screening do
           note: fn _ctx -> screening_turn() end,
           stands: fn row, _for -> prepared?(row) end
         }
-      ]
+      ],
+      stage: %{
+        words: fn
+          %{state: "screening"} -> {"screening", "screening: the runs are being answered"}
+          _row -> nil
+        end
+      }
     }
   end
 

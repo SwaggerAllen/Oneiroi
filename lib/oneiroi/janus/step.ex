@@ -99,10 +99,13 @@ defmodule Oneiroi.Janus.Step do
     A bell entry a step raises for the witness (janus#29, #75): its kind,
     whether it rings for a party over the row, the page it opens, its
     words (fixed, over the row, or over the row and the party: his count
-    of questions to judge, janus#79), its reference and since when.
+    of questions to judge, janus#79), its reference and since when. A
+    bell that rings once for each of several things (her questions to
+    the panel, janus#84) says so in `each`, over the row and the party:
+    one entry for each item, its `since` and `ref` the item's.
     """
     @enforce_keys [:kind, :rings?, :page, :words]
-    defstruct [:kind, :rings?, :page, :words, :ref, :since]
+    defstruct [:kind, :rings?, :page, :words, :ref, :since, :each]
 
     @type t :: %__MODULE__{
             kind: String.t(),
@@ -110,12 +113,25 @@ defmodule Oneiroi.Janus.Step do
             page: String.t(),
             words: String.t() | (map() -> String.t()) | (map(), String.t() -> String.t()),
             ref: (map() -> term()) | nil,
-            since: (map() -> DateTime.t() | nil) | nil
+            since: (map() -> DateTime.t() | nil) | nil,
+            each: (map(), String.t() -> [%{since: DateTime.t() | nil, ref: term()}]) | nil
           }
   end
 
   @enforce_keys [:key]
-  defstruct [:key, :open?, :gate, :thread, :stage, wakes: [], timers: [], bell: [], handles: []]
+  defstruct [
+    :key,
+    :open?,
+    :gate,
+    :window,
+    :holds?,
+    :thread,
+    :stage,
+    wakes: [],
+    timers: [],
+    bell: [],
+    handles: []
+  ]
 
   @type key ::
           :proposal
@@ -139,6 +155,8 @@ defmodule Oneiroi.Janus.Step do
           key: key(),
           open?: (map() -> boolean()) | nil,
           gate: String.t() | nil,
+          window: (map() -> boolean()) | nil,
+          holds?: (map() -> boolean()) | nil,
           thread: String.t() | nil,
           wakes: [Wake.t()],
           timers: [Timer.t()],
@@ -147,10 +165,28 @@ defmodule Oneiroi.Janus.Step do
           stage:
             %{
               optional(:words) => (map() -> {String.t(), String.t()} | nil),
-              optional(:whose_move) => (map(), String.t() -> term())
+              optional(:tool) => (map() -> String.t()),
+              optional(:whose_move) => (map(), (String.t() -> String.t()) -> String.t()),
+              optional(:row) => (map(), (String.t() -> String.t()) -> map())
             }
             | nil
         }
+
+  @doc """
+  A stage after the room (janus#49, #84): `{"after", ...}` while the
+  succession's state is one of `states`, else nil.
+  """
+  @spec after_room([String.t()]) :: (map() -> {String.t(), String.t()} | nil)
+  def after_room(states),
+    do: fn row -> if row.state in states, do: {"after", "after the room: #{row.state}"} end
+
+  @doc """
+  A stage ended (janus#49, #84): `{"ended", ...}` while the succession's
+  state is one of `states`, else nil.
+  """
+  @spec ended([String.t()]) :: (map() -> {String.t(), String.t()} | nil)
+  def ended(states),
+    do: fn row -> if row.state in states, do: {"ended", "ended (#{row.state})"} end
 
   @doc "The step's declaration."
   @callback step() :: t()

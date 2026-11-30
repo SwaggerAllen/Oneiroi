@@ -22,6 +22,7 @@ defmodule Oneiroi.Janus.Steps.C0 do
       open?:
         &(&1.state == "forked" and not is_nil(&1.questions_done_at) and is_nil(&1.c0_frozen_at)),
       gate: "c0",
+      window: Questions.window("c0"),
       thread: "c0",
       wakes: [
         # Her C0 choices done (janus#44): a turn for the day's shape, the
@@ -36,7 +37,8 @@ defmodule Oneiroi.Janus.Steps.C0 do
         }
         | Questions.asks("c0", &ask_note/1)
       ],
-      bell: [Questions.ready_bell("c0")]
+      bell: [Questions.ready_bell("c0")],
+      stage: Questions.gate_stage("c0")
     }
   end
 

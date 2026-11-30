@@ -19,6 +19,7 @@ defmodule Oneiroi.Janus.Steps.Room do
   alias Oneiroi.Janus.Commands
   alias Oneiroi.Janus.Events
   alias Oneiroi.Janus.Step
+  alias Oneiroi.Janus.Step.Bell
   alias Oneiroi.Janus.Step.Timer
   alias Oneiroi.Janus.Step.Wake
   alias Oneiroi.Janus.Store
@@ -109,9 +110,38 @@ defmodule Oneiroi.Janus.Steps.Room do
           guard: &deliberating?/2,
           action: &close/1
         }
-      ]
+      ],
+      bell: [
+        %Bell{
+          kind: "succession_room",
+          rings?: &room_bell?/2,
+          page: "deliberation/thread",
+          words: "Your turn",
+          since: & &1.deliberation_opened_at
+        }
+      ],
+      stage: %{
+        words: fn
+          %{state: "deliberating"} -> {"room", "the panel's room, judges only"}
+          _row -> nil
+        end
+      }
     }
   end
+
+  # His bell in the room (janus#29): a judge of it who has not acted in
+  # its round.
+  defp room_bell?(%{state: "deliberating"} = row, party) do
+    id = row.resident_id
+
+    party in all_parties(id) and
+      not Enum.any?(
+        Scope.resident(id, fn -> Store.posts(row.episode) end),
+        &(&1.party == party and &1.round == row.round)
+      )
+  end
+
+  defp room_bell?(_row, _party), do: false
 
   @impl true
   # A room turn whose wake ended unspent ends with it (janus#63).

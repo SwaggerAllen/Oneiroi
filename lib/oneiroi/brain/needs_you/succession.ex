@@ -3,10 +3,11 @@ defmodule Oneiroi.Brain.NeedsYou.Succession do
   A succession's parts that wait on the witness (janus#29; the witness,
   2026-11-26: succession alerts go to the top of the bell): his envelope
   and the backup repository before anything can rest on them; runs to
-  judge; his results to mark ready; his turn in the room; her question
-  to the panel; his goodbye; and his mark, when his seat holds shut her
-  question set's close or her freeze (janus#48), once a version. Each opens the succession on its page.
-  Read through Janus's own reads, as he would read them on its screens.
+  judge; his results to mark ready; the room; her question to the panel;
+  his goodbye; and his mark, when his seat holds shut her question set's
+  close or her freeze (janus#48), once a version. Each opens the
+  succession on its page. Every entry is a declared step's (janus#84),
+  read through `Oneiroi.Janus.bell/3`; this only makes them entries.
   """
   @behaviour Oneiroi.Brain.NeedsYou.Source
 
@@ -24,97 +25,18 @@ defmodule Oneiroi.Brain.NeedsYou.Succession do
     with %{} = row <- Janus.succession(resident_id),
          {:ok, %{account_id: account}} when is_binary(account) <-
            AgathosDaimon.fetch(resident_id) do
-      party = "witness:#{account}"
-
-      # Each step's entries through the step registry (janus#75): a
-      # declared step's own (the backup, the envelope and his mark,
-      # janus#76; judging's and the results', janus#79), or, while
-      # undeclared, the reads below.
-      today =
-        List.flatten([
-          room(resident_id, row, party),
-          goodbye(resident_id, row, party)
-        ])
-
-      Janus.bell(row, party, today, &declared/2)
+      Janus.bell(row, "witness:#{account}", &entry/2)
     else
       _none -> []
     end
   end
 
-  defp room(id, %{state: "deliberating"} = row, party) do
-    case Janus.room(id, party) do
-      %{posts: posts} ->
-        acted = Enum.any?(posts, &(&1.party == party and &1.round == row.round))
-
-        if acted,
-          do: [],
-          else: [
-            entry(
-              "succession_room",
-              row,
-              row.deliberation_opened_at,
-              "deliberation/thread",
-              "Your turn"
-            )
-          ]
-
-      nil ->
-        []
-    end
-  end
-
-  defp room(id, %{state: state} = row, party) when state in ["deciding", "nominated"] do
-    case Janus.room(id, party) do
-      %{channel: channel} ->
-        her = "resident:#{id}"
-        asked = for c <- channel, c.party == her, do: c
-        answered = MapSet.new(for c <- channel, c.party == party, do: c.number)
-
-        for q <- asked,
-            not MapSet.member?(answered, q.number),
-            do:
-              entry(
-                "succession_question",
-                row,
-                q.at,
-                "deliberation/thread",
-                "She asked",
-                q.number
-              )
-
-      nil ->
-        []
-    end
-  end
-
-  defp room(_id, _row, _party), do: []
-
-  defp goodbye(id, %{state: "farewell"} = row, party) do
-    done =
-      case Janus.preparation(id) do
-        %{goodbyes: goodbyes} -> Enum.any?(goodbyes, &(&1.party == party))
-        _none -> true
-      end
-
-    if party in (row.farewell_includes || []) and not done,
-      do: [entry("succession_goodbye", row, row.farewell_opened_at, "farewell", "Your goodbye")],
-      else: []
-  end
-
-  defp goodbye(_id, _row, _party), do: []
-
-  defp declared(%{kind: kind, page: page, words: words, ref: ref, since: since}, row) do
-    words = if is_function(words), do: words.(row), else: words
-    entry(kind, row, since && since.(row), page, words, ref && ref.(row))
-  end
-
-  defp entry(kind, row, since, page, words, ref \\ nil),
+  defp entry(bell, row),
     do: %Entry{
-      kind: kind,
-      ref: ref || row.episode,
-      since: since || row.proposed_at,
+      kind: bell.kind,
+      ref: bell.ref || row.episode,
+      since: bell.since || row.proposed_at,
       screen: "succession",
-      about: %{page: page, words: words, dry_run: row.dry_run == true}
+      about: %{page: bell.page, words: bell.words, dry_run: row.dry_run == true}
     }
 end

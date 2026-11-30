@@ -14,6 +14,7 @@ defmodule Oneiroi.Janus.Steps.Deciding do
   alias Oneiroi.Janus.Disclosure
   alias Oneiroi.Janus.Events
   alias Oneiroi.Janus.Step
+  alias Oneiroi.Janus.Step.Bell
   alias Oneiroi.Janus.Step.Wake
   alias Oneiroi.Janus.Steps.Room
   alias Oneiroi.Janus.Store
@@ -62,9 +63,40 @@ defmodule Oneiroi.Janus.Steps.Deciding do
           note: &asked/1,
           stands: &unanswered?/2
         }
-      ]
+      ],
+      bell: [
+        %Bell{
+          kind: "succession_question",
+          rings?: fn _row, _party -> false end,
+          each: &unanswered_by/2,
+          page: "deliberation/thread",
+          words: "She asked"
+        }
+      ],
+      stage: %{words: Step.after_room(["deciding", "nominated"])}
     }
   end
+
+  # His bell (janus#29): each of her questions to the panel he, a judge
+  # of the room, has not answered, while she decides.
+  defp unanswered_by(%{state: state, deliberation_opened_at: %DateTime{}} = row, party)
+       when state in ["deciding", "nominated"] do
+    id = row.resident_id
+
+    if party in Room.all_parties(id) do
+      channel = Scope.resident(id, fn -> Store.channel(row.episode) end)
+      answered = MapSet.new(for c <- channel, c.party == party, do: c.number)
+
+      for c <- channel,
+          c.party == "resident:#{id}",
+          not MapSet.member?(answered, c.number),
+          do: %{since: c.at, ref: c.number}
+    else
+      []
+    end
+  end
+
+  defp unanswered_by(_row, _party), do: []
 
   @impl true
   # Her nomination: its model pinned on the copy, what it reads served

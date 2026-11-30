@@ -46,7 +46,8 @@ defmodule Oneiroi.Janus.Steps.Consent do
           note: fn _ctx -> nominee() end,
           stands: &consenting?/2
         }
-      ]
+      ],
+      stage: %{words: Step.after_room(["consenting"])}
     }
   end
 

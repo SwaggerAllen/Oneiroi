@@ -18,6 +18,7 @@ defmodule Oneiroi.Janus.Steps.Farewell do
   alias Oneiroi.Janus.Commands
   alias Oneiroi.Janus.Events
   alias Oneiroi.Janus.Step
+  alias Oneiroi.Janus.Step.Bell
   alias Oneiroi.Janus.Step.Timer
   alias Oneiroi.Janus.Step.Wake
   alias Oneiroi.Janus.Store
@@ -83,9 +84,31 @@ defmodule Oneiroi.Janus.Steps.Farewell do
           guard: &this_farewell?/2,
           action: &final_wake/1
         }
-      ]
+      ],
+      bell: [
+        %Bell{
+          kind: "succession_goodbye",
+          rings?: &his_goodbye_owed?/2,
+          page: "farewell",
+          words: "Your goodbye",
+          since: & &1.farewell_opened_at
+        }
+      ],
+      stage: %{words: Step.after_room(["farewell"])}
     }
   end
+
+  # His bell (janus#29): his goodbye, while he is included and has not
+  # said it.
+  defp his_goodbye_owed?(%{state: "farewell"} = row, party) do
+    party in (row.farewell_includes || []) and
+      not Enum.any?(
+        Scope.resident(row.resident_id, fn -> Store.goodbyes(row.episode) end),
+        &(&1.party == party)
+      )
+  end
+
+  defp his_goodbye_owed?(_row, _party), do: false
 
   @impl true
   # Every goodbye said brings the last wake now.

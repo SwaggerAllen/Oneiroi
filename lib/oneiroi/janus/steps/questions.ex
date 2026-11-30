@@ -22,6 +22,8 @@ defmodule Oneiroi.Janus.Steps.Questions do
       key: :questions,
       open?: &(&1.state == "forked" and is_nil(&1.questions_done_at)),
       gate: "questions",
+      window: window("questions"),
+      holds?: &is_nil(&1.questions_done_at),
       thread: "questions",
       wakes: [
         %Wake{
@@ -36,7 +38,76 @@ defmodule Oneiroi.Janus.Steps.Questions do
         }
         | asks("questions", &ask_note/1)
       ],
-      bell: [ready_bell("questions")]
+      bell: [ready_bell("questions")],
+      stage: gate_stage("questions")
+    }
+  end
+
+  @doc """
+  When `gate`'s window stands open to her judges (janus#55): her set
+  from her ask until its close; C0 from her choices made until her
+  freeze. A resident judge who joins while one stands open is asked to
+  it then, a turn of its own: the ask went out to the seats she did not
+  yet hold.
+  """
+  @spec window(String.t()) :: (map() -> boolean())
+  def window("questions"),
+    do: &(not is_nil(&1.questions_opened_at) and is_nil(&1.questions_done_at))
+
+  def window("c0"), do: &(not is_nil(&1.c0_done_at) and is_nil(&1.c0_frozen_at))
+
+  @doc """
+  A gate's stage (janus#49, #84): its words while the succession is at
+  it, whose move it is (every seat not ready, by name, or hers once all
+  are), and its row in the overview, seat by seat.
+  """
+  @spec gate_stage(String.t()) :: map()
+  def gate_stage(gate) do
+    %{
+      words: &gate_words(&1, gate),
+      tool: fn _row -> "open; the copy of you it runs on is made" end,
+      whose_move: &whose_move(&1, &2, gate),
+      row: &gate_row(&1, &2, gate)
+    }
+  end
+
+  defp gate_words(%{state: "forked", questions_done_at: nil}, "questions"),
+    do: {"questions", "the questions, hers to set and close"}
+
+  defp gate_words(%{state: "forked", c0_frozen_at: nil}, "c0"),
+    do: {"c0", "C0, hers to choose and freeze"}
+
+  defp gate_words(_row, _gate), do: nil
+
+  defp whose_move(row, name, gate) do
+    her = name.("resident:#{row.resident_id}")
+    waiting = for s <- Readiness.seats(row.resident_id, gate), not s.ready, do: name.(s.party)
+
+    if waiting == [],
+      do: "#{her}: every seat is ready; the #{act(gate)} is hers to make",
+      else: "waits on #{Enum.join(waiting, ", ")} for #{act(gate)}; or #{her}'s waiver or removal"
+  end
+
+  defp act("questions"), do: "the question set's close"
+  defp act("c0"), do: "the freeze"
+
+  defp gate_row(row, name, gate) do
+    {version, closed_at} =
+      if gate == "questions",
+        do: {row.questions_version, row.questions_done_at},
+        else: {row.c0_version, row.c0_frozen_at}
+
+    %{
+      step: gate,
+      participation:
+        "every seat on her panel: an invitation answered, then a ready mark or her waiver",
+      version: version,
+      open: is_nil(closed_at),
+      opened: gate == "questions" and not is_nil(row.questions_opened_at),
+      seats:
+        for s <- Readiness.seats(row.resident_id, gate) do
+          Map.put(s, :name, name.(s.party))
+        end
     }
   end
 
@@ -50,7 +121,8 @@ defmodule Oneiroi.Janus.Steps.Questions do
   @spec asks(String.t(), (map() -> String.t())) :: [Wake.t()]
   def asks(action, note) do
     ask = "ask:" <> action
-    window = fn row, _for -> preparing?(row) and action in Readiness.open_windows(row) end
+    open = window(action)
+    window = fn row, _for -> preparing?(row) and open.(row) end
 
     [
       %Wake{

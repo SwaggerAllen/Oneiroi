@@ -11,6 +11,8 @@ defmodule Oneiroi.Janus.Steps.Pool do
   alias Oneiroi.Janus.Step
   alias Oneiroi.Janus.Step.Bell
   alias Oneiroi.Janus.Step.Wake
+  alias Oneiroi.Janus.Store
+  alias Oneiroi.Scope
 
   @impl true
   def step do
@@ -45,7 +47,37 @@ defmodule Oneiroi.Janus.Steps.Pool do
           words: "Set the envelope",
           since: &(&1.opened_at || &1.proposed_at)
         }
-      ]
+      ],
+      stage: %{
+        words: &stage/1,
+        tool: fn _row -> "open; the copy of you it runs on is made" end,
+        whose_move: &whose_move/2,
+        row: &overview_row/2
+      }
+    }
+  end
+
+  # Where it stands, the envelope then the pool (janus#49, #84).
+  defp stage(%{state: "forked", envelope_set_at: nil}),
+    do: {"envelope", "the envelope, her witness's to state"}
+
+  defp stage(%{state: "forked", pool_done_at: nil}), do: {"pool", "the pool, hers to fill"}
+  defp stage(_row), do: nil
+
+  defp whose_move(%{envelope_set_at: nil}, _name), do: "her witness: the envelope"
+  defp whose_move(row, name), do: "#{name.("resident:#{row.resident_id}")}: her picks"
+
+  # The pool's row in the overview (janus#49): no judge marks it.
+  defp overview_row(row, _name) do
+    %{
+      step: "pool",
+      participation:
+        "explicitly unneeded: no judge marks it; its done waits on the envelope stated and a model in the pool",
+      envelope: not is_nil(row.envelope_set_at),
+      models:
+        Scope.resident(row.resident_id, fn -> Store.pool(row.episode) end)
+        |> Enum.count(&is_nil(&1.removed_at)),
+      done: not is_nil(row.pool_done_at)
     }
   end
 

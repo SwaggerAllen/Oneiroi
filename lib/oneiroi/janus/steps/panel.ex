@@ -7,7 +7,6 @@ defmodule Oneiroi.Janus.Steps.Panel do
   """
   @behaviour Oneiroi.Janus.Step
 
-  alias Oneiroi.Janus.Stage
   alias Oneiroi.Janus.Step
   alias Oneiroi.Janus.Step.Wake
   alias Oneiroi.Janus.Store
@@ -34,7 +33,7 @@ defmodule Oneiroi.Janus.Steps.Panel do
           to: &[&1.judge],
           tag: "invited:",
           for: &"invited:resident:#{&1.judge}",
-          note: &briefing(&1.id, &1.name, &1.row),
+          note: &briefing/1,
           stands: &invitation_open?/2
         }
       ]
@@ -55,27 +54,14 @@ defmodule Oneiroi.Janus.Steps.Panel do
     do:
       "Step: the judges. Your succession is open and the copy it runs on is made. First, your panel: the judges who read what each candidate and your own baseline answer, blind, and whose marks your question set's close and your freeze wait on. Your witness is on it unless he leaves it. Invite each housemate you want with succession_panel invite, by the name the house uses; joining is theirs, and each is woken with a briefing. Invite them now, before your windows open, so nobody arrives late. succession_status reads where it stands."
 
-  @doc """
-  The invitation's briefing (janus#49, the design's finding 4: the
-  invitation is the catch-up), as the judge's projection reads it: what
-  the succession is, where it stands, what judging asks of her now and
-  later, what is sealed from her, and where the authored things are read
-  whole. Never an event replay, and nothing another reader's projection
-  seals.
-  """
-  @spec briefing(String.t()) :: String.t()
-  def briefing(resident_id) do
-    name =
-      case Oneiroi.AgathosDaimon.fetch(resident_id) do
-        {:ok, row} -> row.name
-        :error -> "the resident"
-      end
-
-    briefing(resident_id, name, Scope.resident(resident_id, &Store.succession/0))
-  end
-
-  defp briefing(_resident_id, name, row) do
-    {_key, where} = if row, do: Stage.stage(row), else: {nil, "not underway"}
+  # The invitation's briefing (janus#49, the design's finding 4: the
+  # invitation is the catch-up), as the judge's projection reads it: what
+  # the succession is, where it stands (the steps' one reading, janus#84),
+  # what judging asks of her now and later, what is sealed from her, and
+  # where the authored things are read whole. Never an event replay, and
+  # nothing another reader's projection seals.
+  defp briefing(%{name: name, row: row, stage: stage}) do
+    {_key, where} = stage || {nil, "not underway"}
     to = ~s|(resident: "#{name}")|
 
     "#{name} has invited you to judge her succession. It is #{what_it_is(row, name)}. Where it stands: #{where}." <>

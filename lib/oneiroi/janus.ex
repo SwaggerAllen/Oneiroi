@@ -684,13 +684,23 @@ defmodule Oneiroi.Janus do
   )
 
   @doc """
-  The witness's bell for a succession (janus#29, #75): `today`, the
-  entries the bell read its own way, less the kinds a declared step
-  rings, and the declared steps' own, each made by `entry` (`fn bell,
-  row`).
+  The witness's bell for a succession (janus#29, #84): every declared
+  step's entries for `party`, each made by `entry` (`fn bell, row`).
   """
-  @spec bell(map(), String.t(), [%{kind: String.t()}], (map(), map() -> term())) :: [term()]
-  defexport(bell(row, party, today, entry), do: Steps.bell(row, party, today, entry))
+  @spec bell(map(), String.t(), (map(), map() -> term())) :: [term()]
+  defexport(bell(row, party, entry), do: Steps.bell(row, party, entry))
+
+  @doc "Where a succession stands, as a key and its words (janus#49, #84): the steps' one reading."
+  @spec stage(map()) :: {String.t(), String.t()}
+  defexport(stage(row), do: Steps.stage(row))
+
+  @doc "Where a succession stands as the residents' tools say it (janus#84)."
+  @spec tool_stage(map()) :: String.t()
+  defexport(tool_stage(row), do: Steps.tool_stage(row))
+
+  @doc "The gate standing (janus#48, #84): her set's close until it closes, then her freeze."
+  @spec gate(map()) :: String.t()
+  defexport(gate(row), do: Steps.gate(row))
 
   @doc "The resident's latest succession, or nil (janus#3)."
   @spec succession(String.t()) :: Oneiroi.Janus.Store.Succession.t() | nil

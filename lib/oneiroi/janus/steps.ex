@@ -25,7 +25,6 @@ defmodule Oneiroi.Janus.Steps do
 
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Janus.Events
-  alias Oneiroi.Janus.Stage
   alias Oneiroi.Janus.Step
   alias Oneiroi.Janus.Store
   alias Oneiroi.Scope
@@ -352,18 +351,42 @@ defmodule Oneiroi.Janus.Steps do
   end
 
   @doc """
-  The witness's bell (janus#29): `today`, the entries the caller read
-  its own way, less the kinds a declared step rings, and the declared
-  steps' entries for `party`, each made by `entry` (`fn bell, row`).
+  The witness's bell (janus#29, #84): every declared step's entries for
+  `party`, in the walk's order, each made by `entry` (`fn bell, row`),
+  its words read, and its `since` and `ref` an item's for a bell that
+  rings once for each.
   """
-  @spec bell(map(), String.t(), [%{kind: String.t()}], (Step.Bell.t(), map() -> term())) ::
-          [term()]
-  def bell(row, party, today, entry) do
-    bells = for step <- declared(), b <- step.bell, do: b
-    owned = MapSet.new(bells, & &1.kind)
+  @spec bell(map(), String.t(), (map(), map() -> term())) :: [term()]
+  def bell(row, party, entry) do
+    for step <- declared(), b <- step.bell, one <- ringing(b, row, party) do
+      entry.(one, row)
+    end
+  end
 
-    Enum.reject(today, &MapSet.member?(owned, &1.kind)) ++
-      for b <- bells, b.rings?.(row, party), do: entry.(%{b | words: words(b, row, party)}, row)
+  defp ringing(%{each: each} = b, row, party) when is_function(each) do
+    for item <- each.(row, party) do
+      %{
+        kind: b.kind,
+        page: b.page,
+        words: words(b, row, party),
+        since: Map.get(item, :since),
+        ref: Map.get(item, :ref)
+      }
+    end
+  end
+
+  defp ringing(b, row, party) do
+    if b.rings?.(row, party),
+      do: [
+        %{
+          kind: b.kind,
+          page: b.page,
+          words: words(b, row, party),
+          since: b.since && b.since.(row),
+          ref: b.ref && b.ref.(row)
+        }
+      ],
+      else: []
   end
 
   # Its words: fixed, over the row, or over the row and the party (janus#79).
@@ -371,20 +394,87 @@ defmodule Oneiroi.Janus.Steps do
   defp words(%{words: words}, row, _party) when is_function(words, 1), do: words.(row)
   defp words(%{words: words}, _row, _party), do: words
 
-  @doc "Where a succession stands, as a key and its words (janus#49): a declared step's, or `Stage`'s."
+  @doc """
+  Where a succession stands, as a key and its words (janus#49, #84): the
+  first declared step, in the walk's order, whose `stage` says it is at
+  it. The one reader: the overview, the invitation's briefing and the
+  tools read it here.
+  """
   @spec stage(map()) :: {String.t(), String.t()}
-  def stage(row) do
-    Enum.find_value(declared(), fn
-      %Step{stage: %{words: words}} -> words.(row)
-      _undeclared -> nil
-    end) || Stage.stage(row)
+  def stage(row), do: elem(current(row), 1)
+
+  @doc """
+  Where a succession stands as the residents' tools have said it
+  (janus#84): the step's `tool` words, or the state's own name.
+  """
+  @spec tool_stage(map()) :: String.t()
+  def tool_stage(row) do
+    case current(row) do
+      {%Step{stage: %{tool: tool}}, _stage} -> tool.(row)
+      _other -> row.state
+    end
   end
 
+  @doc """
+  Whose move it is (janus#49, #84): the current step's `whose_move`,
+  `name` giving each party the name the house uses, or where it stands.
+  """
+  @spec whose_move(map(), (String.t() -> String.t())) :: String.t()
+  def whose_move(row, name) do
+    case current(row) do
+      {%Step{stage: %{whose_move: whose}}, _stage} -> whose.(row, name)
+      {_step, {_key, words}} -> words
+    end
+  end
+
+  # The step a succession stands at and its stage; past every declared
+  # one, a state no step names is after the room.
+  defp current(row) do
+    Enum.find_value(declared(), {nil, {"after", "after the room: #{row.state}"}}, fn
+      %Step{stage: %{words: words}} = step ->
+        case words.(row) do
+          nil -> nil
+          stage -> {step, stage}
+        end
+
+      _undeclared ->
+        nil
+    end)
+  end
+
+  @doc """
+  The gate standing (janus#48, #84): the first gated step, in the walk's
+  order, that still `holds?`: her set's close until it closes, then her
+  freeze. With no succession, none holds: the last.
+  """
+  @spec gate(map() | nil) :: String.t()
+  def gate(row) do
+    gated = for %Step{gate: gate} = step <- declared(), is_binary(gate), do: step
+    holds? = &(row != nil and (is_nil(&1.holds?) or &1.holds?.(row)))
+    Enum.find(gated, List.last(gated), holds?).gate
+  end
+
+  @doc """
+  The windows standing open to her judges (janus#55, #84): each gated
+  step's gate whose `window` holds over the row.
+  """
+  @spec open_windows(map() | nil) :: [String.t()]
+  def open_windows(nil), do: []
+
+  def open_windows(row),
+    do: for(%Step{gate: gate, window: w} <- declared(), is_function(w), w.(row), do: gate)
+
+  @doc "Each declared step's row in the workspace overview (janus#49, #84), in the walk's order."
+  @spec rows(map(), (String.t() -> String.t())) :: [map()]
+  def rows(row, name),
+    do: for(%Step{stage: %{row: step_row}} <- declared(), do: step_row.(row, name))
+
   # The context a wake's `to`, `for` and `note` read: her id, her
-  # succession's row now, her name as the house uses it, and what the
-  # event or the call adds.
+  # succession's row now and where it stands, her name as the house uses
+  # it, and what the event or the call adds.
   defp context(id, extra) do
-    Map.merge(%{id: id, row: row(id), name: name_of(id)}, extra)
+    row = row(id)
+    Map.merge(%{id: id, row: row, name: name_of(id), stage: row && stage(row)}, extra)
   end
 
   defp row(id), do: Scope.resident(id, &Store.succession/0)

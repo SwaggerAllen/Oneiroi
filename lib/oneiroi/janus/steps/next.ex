@@ -38,7 +38,13 @@ defmodule Oneiroi.Janus.Steps.Next do
             row.state == "awaiting_next" and to_string(row.attempt || 0) == a
           end
         }
-      ]
+      ],
+      # Her stop ends it, from here or from any step before (janus#84).
+      stage: %{
+        words: fn row ->
+          Step.after_room(["awaiting_next"]).(row) || Step.ended(["stopped"]).(row)
+        end
+      }
     }
   end
 
