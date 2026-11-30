@@ -941,7 +941,9 @@ defmodule Oneiroi.Janus do
       with(
         {:ok, jobs} <- Successions.start_screening(resident_id, note, actor),
         do:
-          Enum.each(jobs, fn {e, kind, n} -> ScreeningWorker.enqueue(resident_id, e, kind, n) end)
+          Enum.each(jobs, fn {e, kind, n, after_run} ->
+            ScreeningWorker.enqueue(resident_id, e, kind, n, after_run)
+          end)
       )
   )
 

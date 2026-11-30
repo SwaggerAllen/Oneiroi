@@ -504,8 +504,14 @@ defmodule Oneiroi.Janus.Screening do
 
   defp runs_match?(cur, runs) when is_list(runs) and runs != [] do
     # Screened only once its check passed, or added before the check
-    # (janus#69).
-    pool = for({model, %{check: c}} <- cur.pool, c in [nil, :passed], do: model)
+    # (janus#69); never once a no put it out of the episode (janus#21,
+    # #78), so a screening again runs the candidates still standing.
+    pool =
+      for {model, %{check: c}} <- cur.pool,
+          c in [nil, :passed],
+          not MapSet.member?(cur.out, model),
+          do: model
+
     questions = in_questions(cur)
     numbers = Enum.map(runs, &field(&1, :run))
     pairs = MapSet.new(runs, &{field(&1, :model), field(&1, :question)})

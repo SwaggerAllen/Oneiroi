@@ -1090,12 +1090,15 @@ defmodule Oneiroi.Janus.Successions do
   @doc """
   She starts screening (janus#13): every model in the pool × every
   question in the set, shuffled and numbered, and her baseline on her
-  own model. Returns what to answer, `{episode, kind, n}` each, for the
-  export to enqueue (`ScreeningWorker` calls this module, so enqueuing
-  here would be a cycle). The witness is on the panel unless he left.
+  own model. Returns what to answer, `{episode, kind, n, after}` each,
+  `after` the last run number before this screening's (0 on the first;
+  a screening again numbers after it, janus#78), for the export to
+  enqueue (`ScreeningWorker` calls this module, so enqueuing here would
+  be a cycle). The witness is on the panel unless he left.
   """
   @spec start_screening(String.t(), String.t(), Actor.t()) ::
-          {:ok, [{pos_integer(), String.t(), pos_integer()}]} | {:error, term()}
+          {:ok, [{pos_integer(), String.t(), pos_integer(), non_neg_integer()}]}
+          | {:error, term()}
   def start_screening(resident_id, note, actor) do
     with %{} = row <- status(resident_id) || {:error, no_succession()},
          {:ok, witness} <- witness_party(resident_id),
@@ -1113,8 +1116,10 @@ defmodule Oneiroi.Janus.Successions do
       {:ok,
        for(
          %Events.ScreeningStarted{episode: e, runs: runs, questions: qs} <- events,
+         after_run = (runs |> Enum.map(& &1["run"]) |> Enum.min()) - 1,
          job <-
-           Enum.map(runs, &{e, "run", &1["run"]}) ++ Enum.map(qs, &{e, "baseline", &1}),
+           Enum.map(runs, &{e, "run", &1["run"], after_run}) ++
+             Enum.map(qs, &{e, "baseline", &1, after_run}),
          do: job
        )}
     end
@@ -1130,8 +1135,9 @@ defmodule Oneiroi.Janus.Successions do
     for(
       p <- pool,
       # Screened only once its check passed, or added before the check
-      # (janus#69).
+      # (janus#69); never once a no put it out of the episode (janus#78).
       Store.Pool.in_pool?(p),
+      is_nil(p.out_at),
       q <- questions,
       q.state == "in",
       do: {p.model, q.number}

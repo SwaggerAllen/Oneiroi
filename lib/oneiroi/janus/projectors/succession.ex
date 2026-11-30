@@ -698,7 +698,15 @@ defmodule Oneiroi.Janus.Projectors.Succession do
   end)
 
   fold(%Events.NomineeDeclined{} = e, _metadata, fn multi ->
-    consent(multi, e, "nominee", false)
+    multi
+    |> consent(e, "nominee", false)
+    |> Multi.update_all(
+      :pool_out,
+      from(p in Pool,
+        where: p.resident_id == ^e.id and p.episode == ^e.episode and p.model == ^e.model
+      ),
+      set: [out_at: e.at]
+    )
   end)
 
   fold(%Events.EncounterSaid{} = e, _metadata, fn multi ->
@@ -763,7 +771,27 @@ defmodule Oneiroi.Janus.Projectors.Succession do
     )
   end)
 
+  # A refusal at the encounter or the farewell puts the nominee out of
+  # the episode as the aggregate does (janus#21); a decline did on its
+  # own event. Out, it is screened no more (janus#78).
   fold(%Events.AttemptStopped{} = e, _metadata, fn multi ->
+    multi =
+      if e.stage in ["encounter", "farewell"],
+        do:
+          Multi.update_all(
+            multi,
+            :pool_out,
+            from(p in Pool,
+              where:
+                p.resident_id == ^e.id and p.episode == ^e.episode and
+                  p.model in subquery(
+                    from(s in Succession, where: s.resident_id == ^e.id, select: s.nominee)
+                  )
+            ),
+            set: [out_at: e.at]
+          ),
+        else: multi
+
     set(multi, e, state: "awaiting_next", stopped_stage: e.stage)
   end)
 

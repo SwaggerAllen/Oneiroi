@@ -134,6 +134,8 @@ defmodule Oneiroi.Janus.Store do
       field(:check_suite_version, :string)
       field(:check_key, :string)
       field(:check_at, :utc_datetime_usec)
+      # Put out of the episode by a no (janus#21, #78): screened no more.
+      field(:out_at, :utc_datetime_usec)
     end
 
     @type t :: %__MODULE__{}
