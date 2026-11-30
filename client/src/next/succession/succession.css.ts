@@ -212,3 +212,39 @@ export const filter = style({
   cursor: 'pointer',
   selectors: { '&[aria-pressed="true"]': { background: vars.color.witness.surface, borderColor: vars.color.witness.border, color: vars.color.witness.text } },
 });
+
+/** The protocol a screening ran under (janus#66): a quiet mono line. */
+export const protocol = style({ margin: 0, font: `400 12px ${font.mono}`, color: vars.color.textMuted });
+
+/** The pager by question (janus#67): previous, where you are, next. */
+export const pager = style({ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 });
+export const pagerAt = style({ fontFamily: font.voice, fontSize: 24, lineHeight: '30px', textAlign: 'center' });
+export const pagerButton = style({
+  width: 44,
+  height: 44,
+  flex: 'none',
+  borderRadius: radius.m,
+  border: `1px solid ${vars.color.borderStrong}`,
+  background: 'none',
+  color: vars.color.textMuted,
+  fontSize: 18,
+  cursor: 'pointer',
+  selectors: { '&:disabled': { opacity: 0.4, cursor: 'default' } },
+});
+
+/** Her baseline's card: the resident's colour, always first, never judged. */
+export const baseline = style({
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 10,
+  padding: 14,
+  borderRadius: radius.m,
+  background: vars.color.resident.surface,
+  border: `1px solid ${vars.color.resident.border}`,
+  color: vars.color.resident.text,
+});
+export const baselineWords = style({ margin: 0, fontFamily: font.voice, fontSize: 16, lineHeight: '24px', whiteSpace: 'pre-wrap' });
+
+/** An answer's title row: "Answer A", and after the reveal its model. */
+export const answerTitle = style({ fontSize: 15, fontWeight: 600 });
+export const answerModel = style({ font: `500 13px ${font.mono}`, color: vars.color.witness.text });

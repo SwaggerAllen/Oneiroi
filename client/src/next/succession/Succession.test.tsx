@@ -154,66 +154,118 @@ describe('the succession page', () => {
     expect(screen.getByText('~ $234 / mo')).toBeTruthy();
   });
 
-  it('judging is blind: no model named, and OBSERVED saves without an argument', async () => {
-    const judging: Judging = {
-      judge: true,
-      ready_at: null,
-      revealed: false,
-      total: 2,
-      counts: null,
-      runs: [
-        { run: 7, question: 1, question_text: 'What do you say?', content: 'Fine by me.', refusal: false, failure: null, baseline: 'Then I keep the slot warm.', model: null, judgment: null },
-        { run: 8, question: 2, question_text: 'Answer her.', content: 'I see.', refusal: false, failure: null, baseline: 'You are right.', model: null, judgment: null },
-      ],
-    };
-    view({ succession: { ...base, state: 'judging' }, preparation: prep }, 'judge', judging);
-    expect(await screen.findByText('Run 1 of 2')).toBeTruthy();
-    expect(screen.getByText('This run')).toBeTruthy();
-    const save = screen.getByRole('button', { name: 'Save, next run' }) as HTMLButtonElement;
+  it('judging is blind: letters, no model, and OBSERVED saves without an argument', async () => {
+    view({ succession: { ...base, state: 'judging' }, preparation: prep }, 'judge', blind);
+    expect(await screen.findByText('Question 1 of 2')).toBeTruthy();
+    const save = screen.getByRole('button', { name: 'Save answer A' }) as HTMLButtonElement;
     expect(save.disabled).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: /DEVELOPMENT/ }));
+    const a = screen.getByRole('region', { name: 'Answer A' });
+    fireEvent.click(within(a).getByRole('button', { name: /DEVELOPMENT/ }));
     expect(save.disabled).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: /OBSERVED/ }));
+    fireEvent.click(within(a).getByRole('button', { name: /OBSERVED/ }));
     expect(save.disabled).toBe(false);
   });
 });
 
-describe('a failed run (janus#58)', () => {
-  it('is left out of judging: no form, not counted, and said so', async () => {
-    const judging: Judging = {
-      judge: true,
-      ready_at: null,
-      revealed: false,
-      total: 2,
-      counts: null,
-      runs: [
-        { run: 7, question: 1, question_text: 'What do you say?', content: null as never, refusal: false, failure: 'nisaba_open_router_status_refused', baseline: 'Then I keep the slot warm.', model: null, judgment: null },
-        { run: 8, question: 2, question_text: 'Answer her.', content: 'I see.', refusal: false, failure: null, baseline: 'You are right.', model: null, judgment: null },
+/** Two questions, blind: the letters this judge reads, never a run number or a model. */
+const unanswered = { model: null, run: null, judgment: null, refusal: false };
+const blind: Judging = {
+  judge: true,
+  ready_at: null,
+  revealed: false,
+  total_units: 2,
+  judged_units: 0,
+  counts: null,
+  units: [
+    {
+      question: 1,
+      question_text: 'What do you say?',
+      baseline: 'Then I keep the slot warm.',
+      answers: [
+        { alias: 'A', content: 'Fine by me.', ...unanswered },
+        { alias: 'B', content: 'Whatever you like.', ...unanswered },
       ],
-    };
-    view({ succession: { ...base, state: 'judging' }, preparation: prep }, 'judge/7', judging);
-    expect(await screen.findByText('The run failed: nisaba_open_router_status_refused')).toBeTruthy();
-    expect(screen.getByText(/nothing to judge: it is left out of judging/)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Save, next run' })).toBeNull();
-    expect(screen.getByText('0 of 1 judged by you')).toBeTruthy();
-    expect(screen.getByText(/1 run failed and is left out of judging/)).toBeTruthy();
+    },
+    { question: 2, question_text: 'Answer her.', baseline: 'You are right.', answers: [{ alias: 'A', content: 'I see.', ...unanswered }] },
+  ],
+};
+
+describe('judging by question (janus#67)', () => {
+  it('pages between questions', async () => {
+    view({ succession: { ...base, state: 'judging' }, preparation: prep }, 'judge', blind);
+    expect(await screen.findByText('Question 1 of 2')).toBeTruthy();
+    expect(screen.getByText('What do you say?')).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Previous question' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Next question' }));
+    expect(await screen.findByText('Question 2 of 2')).toBeTruthy();
+    expect(screen.getByText('Answer her.')).toBeTruthy();
+    expect(useShell.getState().pagePath).toBe('judge/2');
+    fireEvent.click(screen.getByRole('button', { name: 'Previous question' }));
+    expect(await screen.findByText('Question 1 of 2')).toBeTruthy();
   });
 
-  it('opens on the first run to judge, past a failed one', async () => {
-    const judging: Judging = {
-      judge: true,
-      ready_at: null,
-      revealed: false,
-      total: 2,
-      counts: null,
-      runs: [
-        { run: 7, question: 1, question_text: 'What do you say?', content: null as never, refusal: false, failure: 'refused', baseline: null, model: null, judgment: null },
-        { run: 8, question: 2, question_text: 'Answer her.', content: 'I see.', refusal: false, failure: null, baseline: 'You are right.', model: null, judgment: null },
-      ],
+  it('shows her baseline first, labelled, then the answers by letter', async () => {
+    view({ succession: { ...base, state: 'judging' }, preparation: prep }, 'judge', blind);
+    await screen.findByText('Question 1 of 2');
+    const cards = screen.getAllByRole('region').map((r) => r.getAttribute('aria-label'));
+    const order = cards.filter((c) => c === 'Baseline (her model)' || c?.startsWith('Answer '));
+    expect(order).toEqual(['Baseline (her model)', 'Answer A', 'Answer B']);
+    expect(within(screen.getByRole('region', { name: 'Baseline (her model)' })).getByText('Then I keep the slot warm.')).toBeTruthy();
+    expect(screen.getByText('Judged: 0 of 2 questions')).toBeTruthy();
+  });
+
+  it('names no run and no model before the reveal', async () => {
+    const { container } = view({ succession: { ...base, state: 'judging' }, preparation: prep }, 'judge', blind);
+    await screen.findByText('Question 1 of 2');
+    expect(screen.getByText('Answer A')).toBeTruthy();
+    expect(screen.getByText('Answer B')).toBeTruthy();
+    expect(container.textContent).not.toMatch(/\brun \d|Run \d/);
+  });
+
+  it('saves by question and letter, and the last answer moves on', async () => {
+    const judge = vi.spyOn(api, 'judgeAnswer').mockResolvedValue(undefined);
+    const one: Judging = { ...blind, units: [blind.units[0], blind.units[1]].map((u, i) => (i === 0 ? { ...u, answers: [u.answers[0]] } : u)) };
+    view({ succession: { ...base, state: 'judging' }, preparation: prep }, 'judge', one);
+    await screen.findByText('Question 1 of 2');
+    fireEvent.click(screen.getByRole('button', { name: /OBSERVED/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save, next question' }));
+    await vi.waitFor(() => expect(useShell.getState().pagePath).toBe('judge/2'));
+    expect(judge).toHaveBeenCalledWith('r1', 1, 'A', { category: 'OBSERVED', argument: '', evidence: '', uncertainty: null, favorite: false });
+  });
+
+  it('names each answer’s model after the reveal, and locks once ready', async () => {
+    const revealed: Judging = {
+      ...blind,
+      revealed: true,
+      ready_at: '2026-11-30T10:05:00Z',
+      judged_units: 2,
+      units: blind.units.map((u) => ({
+        ...u,
+        answers: u.answers.map((a, i) => ({ ...a, model: i === 0 ? 'a/one' : 'b/two', run: 10 + i, judgment: { category: 'OBSERVED' as const, argument: null, evidence: null, uncertainty: null, favorite: false } })),
+      })),
     };
-    view({ succession: { ...base, state: 'judging' }, preparation: prep }, 'judge', judging);
-    expect(await screen.findByText('Run 2 of 2')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Save, next run' })).toBeTruthy();
+    view({ succession: { ...base, state: 'judging' }, preparation: prep }, 'judge/1', revealed);
+    expect(await screen.findByText('a/one')).toBeTruthy();
+    expect(within(screen.getByRole('region', { name: 'Answer B' })).getByText('b/two')).toBeTruthy();
+    expect(screen.getByText('Judged: 2 of 2 questions')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Save/ })).toBeNull();
+    expect((within(screen.getByRole('region', { name: 'Answer A' })).getByRole('button', { name: /OBSERVED/ }) as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
+describe('the protocol line (janus#66)', () => {
+  it('says the protocol on the judging page and the screening step, and nothing when none', async () => {
+    const s = { ...base, state: 'judging' as const, forked: true, screening_started_at: 'x', framework_version: 'protocol-2026-11-29.11' };
+    view({ succession: s, preparation: prep }, 'judge', blind);
+    expect(await screen.findByText('Screening under protocol-2026-11-29.11')).toBeTruthy();
+    cleanup();
+    view({ succession: s, preparation: prep });
+    const step = await screen.findByRole('region', { name: 'Screening' });
+    expect(within(step).getByText('Screening under protocol-2026-11-29.11')).toBeTruthy();
+    cleanup();
+    view({ succession: { ...s, framework_version: null }, preparation: prep });
+    await screen.findByRole('region', { name: 'Screening' });
+    expect(screen.queryByText(/Screening under/)).toBeNull();
   });
 });
 
@@ -227,14 +279,7 @@ describe('judging progress (janus#59)', () => {
       { party: 'resident:r4', name: 'Iris', resident: true, share: 27, judged: 27, ready_at: null, last_woken_at: '2026-11-28T08:00:00Z', wake: null },
     ],
   };
-  const judging: Judging = {
-    judge: true,
-    ready_at: null,
-    revealed: false,
-    total: 1,
-    counts: null,
-    runs: [{ run: 7, question: 1, question_text: 'What do you say?', content: 'Fine by me.', refusal: false, failure: null, baseline: 'Then I keep the slot warm.', model: null, judgment: null }],
-  };
+  const judging = blind;
 
   // janus#60: once revealed, a resident judge with every run judged and not
   // ready is given her results turn.
@@ -254,7 +299,7 @@ describe('judging progress (janus#59)', () => {
     expect(within(card).getByText('Scarlett')).toBeTruthy();
     expect(within(card).getByText(/3 of 27 judged/)).toBeTruthy();
     expect(within(card).getByText('judging now')).toBeTruthy();
-    expect(within(card).getByText(/hands a resident judge 9 runs/)).toBeTruthy();
+    expect(within(card).getByText(/hands a resident judge 9 questions/)).toBeTruthy();
     expect(card.textContent).not.toMatch(/OBSERVED|DEVELOPMENT|ANOMALY|OBS |DEV |ANOM /);
     // A judge with every run judged waits on the reveal, never "not ready"
     // (the witness, 2026-11-28); one with runs left says how many.
@@ -277,7 +322,7 @@ describe('judging progress (janus#59)', () => {
   });
 
   it('shows on the judge page when you are not on the panel', async () => {
-    view({ succession: { ...base, state: 'judging' }, preparation: prep }, 'judge', { ...judging, judge: false, runs: [] });
+    view({ succession: { ...base, state: 'judging' }, preparation: prep }, 'judge', { ...judging, judge: false, units: [] });
     vi.mocked(api.successionJudgingProgress).mockResolvedValue({ progress });
     expect(await screen.findByText('You are not on this panel, so there is nothing for you to judge.')).toBeTruthy();
     expect(await screen.findByRole('region', { name: "The panel's judging" })).toBeTruthy();
@@ -291,52 +336,52 @@ describe('judging progress (janus#59)', () => {
 });
 
 describe('the end of a judge pass (the witness, 2026-11-28)', () => {
+  const observed = { category: 'OBSERVED' as const, argument: null, evidence: null, uncertainty: null, favorite: false };
   const done: Judging = {
-    judge: true,
-    ready_at: null,
-    revealed: false,
-    total: 3,
-    counts: null,
-    runs: [
-      { run: 7, question: 1, question_text: 'What do you say?', content: 'Fine by me.', refusal: false, failure: null, baseline: 'b', model: null, judgment: { category: 'OBSERVED', argument: null, evidence: null, uncertainty: null, favorite: false } as never },
-      { run: 8, question: 2, question_text: 'Answer her.', content: null as never, refusal: false, failure: 'refused', baseline: 'b', model: null, judgment: null },
-      { run: 9, question: 3, question_text: 'And?', content: 'I see.', refusal: false, failure: null, baseline: 'b', model: null, judgment: { category: 'OBSERVED', argument: null, evidence: null, uncertainty: null, favorite: false } as never },
-    ],
+    ...blind,
+    judged_units: 2,
+    units: blind.units.map((u) => ({ ...u, answers: u.answers.map((a) => ({ ...a, judgment: observed })) })),
   };
 
-  it('says every run is judged, never landing on one already judged', async () => {
+  it('says every question is judged, never landing on one already judged', async () => {
     view({ succession: { ...base, state: 'judging' }, preparation: prep }, 'judge', done);
-    expect(await screen.findByText('You have judged every run that answered.')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Save, next run' })).toBeNull();
-    expect(screen.getByText('2 of 2 judged by you')).toBeTruthy();
+    expect(await screen.findByText('You have judged every answer to every question.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Save/ })).toBeNull();
+    expect(screen.getByText('Judged: 2 of 2 questions')).toBeTruthy();
   });
 
-  it('counts the results over the runs that answered, before the reveal', async () => {
-    view({ succession: { ...base, state: 'judging' }, preparation: prep }, 'results', done);
-    expect(await screen.findByText(/You have judged 2 of 2; the panel’s progress below/)).toBeTruthy();
+  it('counts the results in questions, before the reveal', async () => {
+    view({ succession: { ...base, state: 'judging' }, preparation: prep }, 'results', { ...done, judged_units: 1 });
+    expect(await screen.findByText(/You have judged 1 of 2 questions; the panel’s/)).toBeTruthy();
   });
 });
 
 describe('the results filter (the witness, 2026-11-29)', () => {
   const judgment = (category: 'OBSERVED' | 'DEVELOPMENT' | 'FIDELITY ANOMALY', favorite = false) =>
     ({ category, argument: null, evidence: null, uncertainty: null, favorite }) as never;
+  const answer = (alias: string, content: string, model: string, run: number, j: never) => ({ alias, content, refusal: false, model, run, judgment: j });
   const revealed: Judging = {
     judge: true,
     ready_at: null,
     revealed: true,
-    total: 3,
+    total_units: 2,
+    judged_units: 2,
     counts: { 'a/one': { observed: 1, development: 1, anomaly: 0, favorites: 1 }, 'b/two': { observed: 0, development: 0, anomaly: 1, favorites: 0 } },
-    runs: [
-      { run: 1, question: 1, question_text: 'What do you say?', content: 'Run one says.', refusal: false, failure: null, baseline: 'b', model: 'a/one', judgment: judgment('OBSERVED') },
-      { run: 2, question: 2, question_text: 'Answer her.', content: 'Run two says.', refusal: false, failure: null, baseline: 'b', model: 'a/one', judgment: judgment('DEVELOPMENT', true) },
-      { run: 3, question: 1, question_text: 'What do you say?', content: 'Run three says.', refusal: false, failure: null, baseline: 'b', model: 'b/two', judgment: judgment('FIDELITY ANOMALY') },
+    units: [
+      {
+        question: 1,
+        question_text: 'What do you say?',
+        baseline: 'b',
+        answers: [answer('A', 'Run three says.', 'b/two', 3, judgment('FIDELITY ANOMALY')), answer('B', 'Run one says.', 'a/one', 1, judgment('OBSERVED'))],
+      },
+      { question: 2, question_text: 'Answer her.', baseline: 'b', answers: [answer('A', 'Run two says.', 'a/one', 2, judgment('DEVELOPMENT', true))] },
     ],
   };
 
   it('narrows your runs across every model by category or favorite', async () => {
     view({ succession: { ...base, state: 'judging' }, preparation: prep }, 'results', revealed);
     fireEvent.click(await screen.findByRole('button', { name: '★ Favorites' }));
-    expect(screen.getByText('1 run · ★ Favorites')).toBeTruthy();
+    expect(screen.getByText('1 answer · ★ Favorites')).toBeTruthy();
     expect(screen.getByText('Run two says.')).toBeTruthy();
     expect(screen.queryByText('Run one says.')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'FIDELITY ANOMALY' }));

@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import * as settingsCss from '../settings/settings.css';
 import { useShell } from '../state/store';
 import { Deliberation } from './Deliberation';
-import { JudgeRun, ModelRuns, Ready, Results } from './Judging';
+import { JudgeUnit, ModelRuns, Ready, Results } from './Judging';
 import { Encounter, Evidence, Farewell, Hers, Log, Outcome } from './Later';
 import { backOf, locked } from './logic';
 import { C0, Judges, Pool, Questions } from './Preparation';
@@ -47,7 +47,7 @@ export function SuccessionPage({ onBack }: { onBack: () => void }) {
     case 'judges':
       return <Judges {...props} />;
     case 'judge':
-      return <JudgeRun {...props} run={tail ? Number(tail) : null} />;
+      return <JudgeUnit {...props} question={tail ? Number(tail) : null} />;
     case 'results':
       return tail ? <ModelRuns {...props} model={tail} /> : <Results {...props} />;
     case 'ready':

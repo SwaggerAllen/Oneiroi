@@ -1,4 +1,4 @@
-import type { Category, ModelCounts, NeedsYouEntry, SuccessionArchive, Party, Preparation, Room, RoomJudgment, ScreeningCounts, Succession, SuccessionState } from '../../api/types';
+import type { Category, JudgingAnswer, JudgingUnit, ModelCounts, NeedsYouEntry, SuccessionArchive, Party, Preparation, Room, RoomJudgment, ScreeningCounts, Succession, SuccessionState } from '../../api/types';
 import { documentPath, RECORD_KINDS } from '../chat/cite';
 import { formatSettings, type Location } from '../state/routes';
 
@@ -214,12 +214,23 @@ export function judgmentReady(j: { category: Category | null; argument: string; 
   return j.argument.trim() !== '' && j.evidence.trim() !== '' && !!j.uncertainty;
 }
 
-/** The next run still unjudged after `run`, wrapping round; null when every run is judged. */
-export function nextUnjudged(runs: { run: number; judgment: unknown; failure?: string | null }[], run: number | null): number | null {
-  // A failed run has nothing to judge and is left out of judging (janus#58).
-  const open = runs.filter((r) => !r.judgment && !r.failure);
+/** A unit is judged whole when every answer in it has your judgment (janus#67). */
+export const unitJudged = (u: { answers: { judgment: unknown }[] }) => u.answers.every((a) => !!a.judgment);
+
+/**
+ * The next question still not judged whole after the one at `at` (an
+ * index into the units, in order), wrapping round; null when every
+ * question is judged. A failed run is in no unit (janus#58).
+ */
+export function nextUnjudged(units: { question: number; answers: { judgment: unknown }[] }[], at: number | null): number | null {
+  const open = units.map((u, i) => ({ u, i })).filter(({ u }) => !unitJudged(u));
   if (open.length === 0) return null;
-  return (open.find((r) => run === null || r.run > run) ?? open[0]).run;
+  return (open.find(({ i }) => at === null || i > at) ?? open[0]).u.question;
+}
+
+/** Every answer in your share, flat, each with its question and her baseline: for results, after the reveal. */
+export function answersOf(units: JudgingUnit[] | undefined): (JudgingAnswer & { question: number; question_text: string; baseline: string | null })[] {
+  return (units ?? []).flatMap((u) => u.answers.map((a) => ({ ...a, question: u.question, question_text: u.question_text, baseline: u.baseline })));
 }
 
 /** Dollars a million tokens, as a price reads. */

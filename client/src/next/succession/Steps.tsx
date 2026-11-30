@@ -5,7 +5,7 @@ import { Card, Field, Said, TextArea } from '../settings/common';
 import * as settingsCss from '../settings/settings.css';
 import { useAct } from '../settings/useAct';
 import { useSubject } from '../state/resident';
-import { Chip, PageHead, Row, Wall } from './common';
+import { Chip, PageHead, ProtocolLine, Row, Wall } from './common';
 import { isMine, locked, pool, screeningLine, stateWords, steps, underway, when, type Step } from './logic';
 import * as css from './succession.css';
 import { STEP_CHIP, successionKey, useGo, useJudgingProgress, usePartyName, useWorkspace } from './hooks';
@@ -124,6 +124,8 @@ function StepCard({ step, s, p }: { step: Step; s: Succession; p: Preparation | 
         right={<Chip kind={STEP_CHIP[step.kind]}>{KIND_WORD[step.kind]}</Chip>}
       />
       <p className={settingsCss.note}>{stepLine(step, s, p, name, who.name, progress.data ?? null)}</p>
+      {/* The protocol the screening runs under (janus#66). */}
+      {step.n === 5 && <ProtocolLine s={s} />}
       {step.page && step.kind !== 'waits' && step.kind !== 'stopped' && !locked(s) && (
         <button type="button" className={settingsCss.linkButton} onClick={() => go(step.page === 'deliberation' ? 'deliberation/thread' : (step.page as string))}>
           Open ›

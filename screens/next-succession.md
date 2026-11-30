@@ -9,7 +9,7 @@ A resident's succession, as the witness watches it (janus#3 to #5, on
 `/v1/residents/:id/succession` and `/v1/catalog`). Built 2026-11-25 from
 the mocks the witness approved (canvas HxVULHoUubBez279kEAnqt: the
 Succession steps, Pool, Catalog on Regression, Questions, C0, Propose
-from Records, Judges, Judge a run, Results, One model, Ready,
+from Records, Judges, Judge a run (now Judging unit and Revealed unit), Results, One model, Ready,
 Deliberation, Evidence, Encounter and consents, Farewell, Chat banner,
 Outcome, Disclosure log and Her side boards).
 
@@ -81,7 +81,9 @@ The witness's rulings the screens hold to:
   ended) not reached, with a line from the state (pool size, questions
   in her set, C0 in and frozen, the judges, screening's progress as each
   answer lands ("n of N runs answered, f failed · her baseline b of B",
-  janus#58, in the "Now" chip and the chat banner too), the panel's
+  janus#58, in the "Now" chip and the chat banner too; on the Screening
+  step, "Screening under protocol-…" once screening recorded its
+  framework, janus#66), the panel's
   recommendation, her nominee, the farewell's times) and "Open ›" on a
   step that has a page and has been reached. Preparation (judges, pool,
   questions, C0) is in hand all at once. Steps done fold behind one
@@ -161,37 +163,46 @@ The witness's rulings the screens hold to:
   judges and never deliberates), invited, in, or left with why. **Join
   as a judge**, or **Leave as a judge…** with why, while preparation is
   open.
-- **Judge a run** (`judge`, `judge/<run>`). "Run n of N", the question,
-  her baseline from the fork, this run (a refusal in its own words, a
-  failure said plainly), and no model until the reveal. OBSERVED,
-  DEVELOPMENT or FIDELITY ANOMALY; the latter two need your argument,
-  evidence and an uncertainty before Save. A favorite, yes or nothing.
-  **Save, next run** goes to the next unjudged run, and to results when
-  none is left. Locked once you are ready. Opened with every run that
-  answered judged and no run named (the witness, 2026-11-28: it showed
-  one already judged), it says so instead, with **Results** and
-  **Review from the first run**, and whether the reveal waits on others. A failed run (janus#58) shows
-  its failure and no classification: it says there is nothing to judge
-  and that the reveal never waits on it; it is never the next run, the
-  count reads "n of N judged" over the runs that answered, and a line
-  says how many failed and are left out. On one model's page it is
-  "failed · left out", with no "Change ›".
+- **Judging** (`judge`, `judge/<question>`; canvas HxVULHoUubBez279kEAnqt,
+  Judging unit and Revealed unit). One question at a time (janus#67): a
+  pager, "‹ Question k of n ›", over your share's questions; the
+  question; then **Baseline (her model)**, always first, in her colour,
+  "always first · not judged"; then **Answer A**, **Answer B**… in your
+  own order for this question, fresh per question and per judge (a line
+  says so), each with its words (a refusal in its own words) and its own
+  classification: OBSERVED, DEVELOPMENT or FIDELITY ANOMALY, the latter
+  two needing your argument, evidence and an uncertainty before Save, and
+  a favorite, yes or nothing. Saved by question and letter (`POST
+  .../judging/judge`); **Save answer A** saves one, and the last unsaved
+  answer's button, **Save, next question**, goes on to the next question
+  not judged whole, and to results when none is left. Never a run number
+  or a model before the reveal; after it, "Answer A · <model>". "Judged:
+  k of n questions" (your share, judged whole). Locked once you are
+  ready. Opened with every question judged and none named (the witness,
+  2026-11-28: it showed one already judged), it says so instead, with
+  **Results** and **Review from the first question**, and whether the
+  reveal waits on others. A failed run (janus#58) is in no question: it
+  has no answer, so nothing shows it here. Over the pager, "Screening
+  under protocol-…", the framework the screening recorded at its start
+  (janus#66), nothing when none was. Tags on an answer and evidence from
+  her record are not built yet.
 - **Your results** (`results`) and **one model** (`results/<model>`).
-  After the reveal: your counts per model, its runs beside her baseline
-  with your judgment, "Change ›" until you are ready. Before it: how many
-  you have judged of the runs that answered (failed runs left out,
-  janus#58), and the panel's judging below it, so the page says who the
+  After the reveal: your counts per model, its answers beside her baseline
+  with your judgment, each as "Q<n> · Answer <letter> · run <n>" (the run
+  only after the reveal, janus#67), "Change ›" (to that question) until
+  you are ready. Before it: "k of n questions" you have judged whole, and
+  the panel's judging below it, so the page says who the
   reveal waits on. Once any run is judged, a row of pills narrows both
   pages (the witness, 2026-11-29): All, OBSERVED, DEVELOPMENT, FIDELITY
   ANOMALY, ★ Favorites, one pressed at a time. On Your results a filter
-  other than All lists the matching runs across every model, "n runs ·
+  other than All lists the matching answers across every model, "n answers ·
   <filter>", each card naming its model once revealed (never before);
   on one model's page it narrows that model's runs. A run not judged is
   in All alone.
 - **Ready to deliberate** (`ready`). Each judge's ready, and **Ready**,
   which locks your judgments.
-- **The panel's judging** (janus#59), a card on Judge a run (under "n of
-  N judged by you") and on Ready to deliberate, shown to the witness, her
+- **The panel's judging** (janus#59), a card on Judging (under "Judged:
+  k of n questions") and on Ready to deliberate, shown to the witness, her
   and her panel alike, and to a witness not on the panel ("You are not on
   this panel") too. One row per judge: the name ("You" for yours), "n of
   N judged" over their share, a state chip ("judging · n left"; with
@@ -205,7 +216,7 @@ The witness's rulings the screens hold to:
   a resident judge with every run judged and not ready, it wakes her to
   review her results and mark ready (janus#60), as the reveal itself
   does. A line says each
-  judging wake hands a resident judge the batch's count of runs, the next
+  judging wake hands a resident judge the batch's count of questions (janus#67), the next
   when those are judged, the same again twice if her turn ends with some
   left and then a turn given here, that ready opens at the reveal, and
   that you see counts only.
