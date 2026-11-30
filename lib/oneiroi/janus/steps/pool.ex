@@ -50,7 +50,6 @@ defmodule Oneiroi.Janus.Steps.Pool do
       ],
       stage: %{
         words: &stage/1,
-        tool: fn _row -> "open; the copy of you it runs on is made" end,
         whose_move: &whose_move/2,
         row: &overview_row/2
       }

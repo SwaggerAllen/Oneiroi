@@ -36,7 +36,7 @@ defmodule Oneiroi.Janus.Steps.Proposal do
           since: &(&1.opened_at || &1.proposed_at)
         }
       ],
-      stage: %{words: &stage/1, tool: &tool_stage/1}
+      stage: %{words: &stage/1}
     }
   end
 
@@ -52,15 +52,6 @@ defmodule Oneiroi.Janus.Steps.Proposal do
     do: {"ended", "ended (#{state})"}
 
   defp stage(_row), do: nil
-
-  # As her tools have said it to her.
-  defp tool_stage(%{state: "proposed"}), do: "proposed, waiting on your yes or no"
-
-  defp tool_stage(%{state: "open", backup_url: nil}),
-    do: "open; the copy of you it runs on waits on your witness setting the backup repository"
-
-  defp tool_stage(%{state: "open"}), do: "open; the copy of you it runs on is being made"
-  defp tool_stage(%{state: state}), do: state
 
   # What is proposed, his note, and her two answers; hers to give in her
   # own time.

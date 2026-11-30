@@ -33,7 +33,6 @@ defmodule Oneiroi.Janus.Steps.Packet do
           %{state: "forked"} -> {"frozen", "C0 frozen; screening is hers to start"}
           _row -> nil
         end,
-        tool: fn _row -> "open; the copy of you it runs on is made" end,
         whose_move: &"#{&2.("resident:#{&1.resident_id}")}: screening"
       }
     }

@@ -397,23 +397,12 @@ defmodule Oneiroi.Janus.Steps do
   @doc """
   Where a succession stands, as a key and its words (janus#49, #84): the
   first declared step, in the walk's order, whose `stage` says it is at
-  it. The one reader: the overview, the invitation's briefing and the
-  tools read it here.
+  it. The one reader, and one rendering a state (janus#86): the
+  overview, the invitation's briefing and the residents' tools read it
+  here.
   """
   @spec stage(map()) :: {String.t(), String.t()}
   def stage(row), do: elem(current(row), 1)
-
-  @doc """
-  Where a succession stands as the residents' tools have said it
-  (janus#84): the step's `tool` words, or the state's own name.
-  """
-  @spec tool_stage(map()) :: String.t()
-  def tool_stage(row) do
-    case current(row) do
-      {%Step{stage: %{tool: tool}}, _stage} -> tool.(row)
-      _other -> row.state
-    end
-  end
 
   @doc """
   Whose move it is (janus#49, #84): the current step's `whose_move`,

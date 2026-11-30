@@ -65,7 +65,6 @@ defmodule Oneiroi.Janus.Steps.Questions do
   def gate_stage(gate) do
     %{
       words: &gate_words(&1, gate),
-      tool: fn _row -> "open; the copy of you it runs on is made" end,
       whose_move: &whose_move(&1, &2, gate),
       row: &gate_row(&1, &2, gate)
     }
@@ -84,7 +83,7 @@ defmodule Oneiroi.Janus.Steps.Questions do
     waiting = for s <- Readiness.seats(row.resident_id, gate), not s.ready, do: name.(s.party)
 
     if waiting == [],
-      do: "#{her}: every seat is ready; the #{act(gate)} is hers to make",
+      do: "#{her}: every seat is ready; #{act(gate)} is hers to make",
       else: "waits on #{Enum.join(waiting, ", ")} for #{act(gate)}; or #{her}'s waiver or removal"
   end
 

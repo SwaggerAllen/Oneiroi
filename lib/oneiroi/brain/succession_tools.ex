@@ -1027,7 +1027,7 @@ defmodule Oneiroi.Brain.SuccessionTools do
     ready = for %{party: p, ready: true} <- judges, do: p
 
     [
-      "#{name}'s succession #{s.episode}#{if s.dry_run, do: " (a dry run)", else: ""}: #{Janus.tool_stage(s)}.",
+      "#{name}'s succession #{s.episode}#{if s.dry_run, do: " (a dry run)", else: ""}: #{stage(s)}.",
       "Pool: " <>
         Enum.map_join(
           Enum.filter(prep.pool, &is_nil(&1.row.removed_at)),
@@ -1058,7 +1058,7 @@ defmodule Oneiroi.Brain.SuccessionTools do
 
   defp status_text(row) do
     [
-      "Succession #{row.episode}#{if row.dry_run, do: " (a dry run: everything real but the replacement)", else: ""}: #{Janus.tool_stage(row)}.",
+      "Succession #{row.episode}#{if row.dry_run, do: " (a dry run: everything real but the replacement)", else: ""}: #{stage(row)}.",
       "Proposed by #{proposer(row.proposed_by)}: #{row.proposed_note}",
       row.opened_note && "Your yes: #{row.opened_note}",
       row.ended_note && "Ended: #{row.ended_note}",
@@ -1172,6 +1172,10 @@ defmodule Oneiroi.Brain.SuccessionTools do
   defp by("resident:" <> _), do: "yours"
   defp by("witness:" <> _), do: "your witness's"
   defp by(_other), do: "the platform's"
+
+  # Where it stands, in the words every screen and the briefing say it
+  # (janus#86).
+  defp stage(row), do: elem(Janus.stage(row), 1)
 
   defp proposer("resident:" <> _), do: "you"
   defp proposer("witness:" <> _), do: "your witness"

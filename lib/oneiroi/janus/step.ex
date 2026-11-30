@@ -165,7 +165,6 @@ defmodule Oneiroi.Janus.Step do
           stage:
             %{
               optional(:words) => (map() -> {String.t(), String.t()} | nil),
-              optional(:tool) => (map() -> String.t()),
               optional(:whose_move) => (map(), (String.t() -> String.t()) -> String.t()),
               optional(:row) => (map(), (String.t() -> String.t()) -> map())
             }

@@ -694,10 +694,6 @@ defmodule Oneiroi.Janus do
   @spec stage(map()) :: {String.t(), String.t()}
   defexport(stage(row), do: Steps.stage(row))
 
-  @doc "Where a succession stands as the residents' tools say it (janus#84)."
-  @spec tool_stage(map()) :: String.t()
-  defexport(tool_stage(row), do: Steps.tool_stage(row))
-
   @doc "The gate standing (janus#48, #84): her set's close until it closes, then her freeze."
   @spec gate(map()) :: String.t()
   defexport(gate(row), do: Steps.gate(row))
