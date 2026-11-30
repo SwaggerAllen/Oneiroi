@@ -8,6 +8,7 @@ import { useAct } from '../settings/useAct';
 import { useSubject } from '../state/resident';
 import { useShell } from '../state/store';
 import { Chip, PageHead, Row, Wall } from './common';
+import { TagNames } from './Tags';
 import { archiveByModel, isHers, isMine, short, underway, when } from './logic';
 import * as css from './succession.css';
 import { successionKey, useGo, useLog, usePartyName, useRoom } from './hooks';
@@ -315,6 +316,7 @@ function Archive({ a }: { a: SuccessionArchive }) {
               {r.by.map((j, i) => (
                 <div key={`${j.judge}-${i}`} className={css.archiveJudgment}>
                   <Row left={<span>{named(j.judge)}</span>} right={<Chip kind={j.category === 'OBSERVED' ? 'muted' : j.category === 'DEVELOPMENT' ? 'ok' : 'stop'}>{short(j)}</Chip>} />
+                  <TagNames ids={j.tags} tagSet={a.tag_set} />
                   {j.argument && <p className={settingsCss.text}>{j.argument}</p>}
                   {j.evidence && <p className={settingsCss.note}>Evidence: {j.evidence}</p>}
                   {j.uncertainty && <span className={settingsCss.meta}>uncertainty {j.uncertainty}</span>}

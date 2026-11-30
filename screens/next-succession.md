@@ -137,7 +137,17 @@ The witness's rulings the screens hold to:
   she has opened the set to her judges. Her set, and when she said it was set
   (woken then to choose C0, janus#42); what judges proposed, with
   her answer (accepted, waiting on her, declined with her note); your
-  proposal while preparation is open.
+  proposal while preparation is open. Under them, **Tags** (janus#68;
+  canvas HxVULHoUubBez279kEAnqt, Tags): "Up to 5 tags", her proposals
+  (a slug and its definition in her words) waiting on you with a note
+  field she reads, **Accept** and **Decline** (`POST .../tags/<number>/decide`);
+  the accepted tags, each with its slug, definition, short id ("tag
+  3f2a…") and **Retire**, which asks why before **Retire it** (`POST
+  .../tags/<tag_id>/retire`); then the declined and retired, greyed, a
+  retired tag keeping its id and the note. Read-only once screening has
+  started, and it says so. A line says ids are kept for good and a
+  reworded meaning is a new proposal; a wall that tags are not scales:
+  no totals, rankings or scores over them, anywhere.
 - **C0** (`c0`). What is in, raw first, each with who proposed or
   selected it and when she accepted; what waits on her; declined or
   removed with her note; the freeze when she has frozen it, and when she reopened it with her note (janus#46). Each item
@@ -184,8 +194,15 @@ The witness's rulings the screens hold to:
   reveal waits on others. A failed run (janus#58) is in no question: it
   has no answer, so nothing shows it here. Over the pager, "Screening
   under protocol-…", the framework the screening recorded at its start
-  (janus#66), nothing when none was. Tags on an answer and evidence from
-  her record are not built yet.
+  (janus#66), nothing when none was. Tag toggles (janus#68): the
+  accepted, live tags as chips on the baseline ("Your tags on the
+  baseline · yours alone") and on each answer ("Tags · one tap applies
+  or removes"), pressed where you applied one; a tap shows at once,
+  saves by question and letter, or "baseline" (`POST
+  .../judging/tag`), and reads again after; a refusal takes the tap
+  back and says why. Your own only, never anyone else's and never a
+  count; locked once you are ready. Evidence from her record is not
+  built yet.
 - **Your results** (`results`) and **one model** (`results/<model>`).
   After the reveal: your counts per model, its answers beside her baseline
   with your judgment, each as "Q<n> · Answer <letter> · run <n>" (the run
@@ -249,7 +266,8 @@ The witness's rulings the screens hold to:
   - **Yours**: your own counts, locked, read-only.
   - **Panel**: one model at a time (a select), each run's question and
     every judge's category and favorite, hers among them because she
-    judged.
+    judged, a judge to a line with their tags by slug beside it
+    (janus#68), never a count.
 - **Her evidence, her nomination** (`evidence`). When it was served to
   her (from the log); the channel: her questions and the judges'
   answers, with **Answer** under a question of hers still unanswered;
@@ -267,7 +285,8 @@ The witness's rulings the screens hold to:
   archive, models and judges named, never served to her (2026-11-26):
   every judgment as a list, one card per model, its runs in order with
   the question's number, and under each run every judge by name with
-  their category and favorite, argument, evidence and uncertainty; then
+  their category and favorite, their tags by slug (janus#68, never a
+  count), argument, evidence and uncertainty; then
   the room's posts with who, round and time; then the drafts, each with
   its model or withheld, who drafted it, its basis and who endorsed it.
   Once ended, **Clear the succession** (janus#65, the witness,

@@ -1144,6 +1144,31 @@ export interface C0Item {
   decided_at: string | null;
 }
 
+/**
+ * A tag (janus#68): her proposal, a short name and what it means in her
+ * words; her witness accepts or declines it. An accepted tag keeps its id
+ * for good; a reworded meaning is a new proposal. Nothing counts them.
+ */
+export interface SuccessionTag {
+  /** Durable id of the accepted definition (UUID); null while proposed or declined. */
+  tag_id: string | null;
+  /** The proposal's number in this episode. */
+  number: number;
+  slug: string;
+  definition: string;
+  state: 'proposed' | 'accepted' | 'declined' | 'retired';
+  /** The witness's decision or retirement note. */
+  note: string | null;
+  at: string;
+}
+
+/** An accepted, live tag as judging and the room read it (janus#68). */
+export interface TagDefinition {
+  tag_id: string;
+  slug: string;
+  definition: string;
+}
+
 export interface Preparation {
   /** `max_models`: how many models the pool may hold, everyone's picks counted; null for no cap (janus#40). */
   envelope: { input_per_million: number; output_per_million: number; max_models: number | null } | null;
@@ -1154,6 +1179,8 @@ export interface Preparation {
   pool: PoolEntry[];
   questions: SuccessionQuestion[];
   c0: C0Item[];
+  /** Her tags in every state, by number (janus#68). */
+  tags?: SuccessionTag[];
   day_shape: string | null;
   /** When she said her picks, then her questions, were done for now (janus#42). */
   pool_done_at: string | null;
@@ -1215,6 +1242,8 @@ export interface JudgingAnswer {
   model: string | null;
   run: number | null;
   judgment: Judgment | null;
+  /** The tag_ids this judge applied to this answer (janus#68); never anyone else's. */
+  tags: string[];
 }
 
 /** One question in a judge's share (janus#67): her baseline, then the answers in this judge's order. */
@@ -1223,6 +1252,8 @@ export interface JudgingUnit {
   question_text: string;
   /** Her model's answer, identified as the baseline; never aliased or shuffled. */
   baseline: string | null;
+  /** The tag_ids this judge applied to the baseline (janus#68). */
+  baseline_tags: string[];
   answers: JudgingAnswer[];
 }
 
@@ -1235,6 +1266,8 @@ export interface Judging {
   judged_units: number;
   counts: Record<string, ModelCounts> | null;
   units: JudgingUnit[];
+  /** The accepted, live tags (janus#68). */
+  tag_set: TagDefinition[];
 }
 
 export interface RoomPost {
@@ -1260,6 +1293,8 @@ export interface RoomJudgment extends Judgment {
   run: number;
   party: Party;
   model: string | null;
+  /** The tag_ids this judge applied to this run (janus#68). */
+  tags: string[];
 }
 
 export interface Room {
@@ -1272,6 +1307,8 @@ export interface Room {
   drafts: RoomDraft[];
   channel: { number: number; party: Party; text: string; at: string }[];
   judgments: RoomJudgment[];
+  /** The accepted, live tags, to name the judgments' tags by (janus#68). */
+  tag_set: TagDefinition[];
 }
 
 export interface DisclosureEntry {
@@ -1299,7 +1336,11 @@ export interface SuccessionArchive {
     evidence: string | null;
     uncertainty: Uncertainty | null;
     favorite: boolean;
+    /** The tag_ids this judge applied to this run (janus#68). */
+    tags?: string[];
   }[];
+  /** The tags the archive's judgments name, retired ones included (janus#68). */
+  tag_set?: TagDefinition[];
   room: { number: number; round: number; party: Party; act: RoomPost['act']; text: string | null; at: string }[];
   drafts: { draft: number; party: Party; model: string | null; basis: string | null; endorsed: Party[] }[];
 }

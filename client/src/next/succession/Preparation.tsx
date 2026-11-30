@@ -8,6 +8,7 @@ import { HOUSE_SUBJECT, useSubject } from '../state/resident';
 import { switchSubject, useSubjectChoice } from '../state/subject';
 import { useShell } from '../state/store';
 import { Chip, PageHead, Row, Wall } from './common';
+import { TagsSection } from './Tags';
 import { Gate, StepTabs } from './Thread';
 import { isHers, isMine, placeOf, poolNote, preparing, price, tokens, underway, when } from './logic';
 import * as css from './succession.css';
@@ -254,6 +255,7 @@ export function Questions({ s, p, back }: PageProps) {
         </Card>
       )}
       <p className={settingsCss.note}>{name} may remove any question from the set, an accepted proposal included, until screening starts. Nobody else has the final say.</p>
+      <TagsSection s={s} tags={p?.tags ?? []} />
       <Wall>Questions never reach the fork's runs early: her baseline and every candidate answer them for the first time at screening, each in its own thread from the fork.</Wall>
       </StepTabs>
     </>

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { api } from '../../api/client';
-import type { Category, JudgeProgress, Judging, JudgingAnswer, JudgingUnit, ModelCounts, Preparation, Succession, Uncertainty } from '../../api/types';
+import type { Category, JudgeProgress, Judging, JudgingAnswer, JudgingUnit, ModelCounts, Preparation, Succession, TagDefinition, Uncertainty } from '../../api/types';
 import { Said, TextArea } from '../settings/common';
 import * as settingsCss from '../settings/settings.css';
 import { useAct } from '../settings/useAct';
@@ -8,6 +8,7 @@ import { useSubject } from '../state/resident';
 import { Chip, PageHead, ProtocolLine, Row, Wall } from './common';
 import { answersOf, inFilter, isMine, judgmentReady, nextUnjudged, RUN_FILTERS, when, type RunFilter } from './logic';
 import * as css from './succession.css';
+import { TagToggles } from './Tags';
 import { successionKey, useGo, useJudging, useJudgingProgress, usePartyName } from './hooks';
 
 interface PageProps {
@@ -142,7 +143,7 @@ function UnitForm({ unit, at, judging, onDone }: { unit: JudgingUnit; at: number
       <section className={css.baseline} aria-label="Baseline (her model)">
         <Row left={<strong>Baseline (her model)</strong>} right={<Chip kind="muted">always first · not judged</Chip>} />
         {unit.baseline ? <p className={css.baselineWords}>{unit.baseline}</p> : <p className={settingsCss.note}>Her model gave no answer to this question.</p>}
-        {/* Your tags on the baseline go here (janus tags, a later slice). */}
+        <TagToggles question={unit.question} answer="baseline" on={unit.baseline_tags ?? []} tagSet={judging.tag_set ?? []} locked={!!judging.ready_at} label="Tags on the baseline" />
       </section>
       {unit.answers.map((a) => (
         <section key={a.alias} className={settingsCss.card} aria-label={`Answer ${a.alias}`}>
@@ -164,6 +165,7 @@ function UnitForm({ unit, at, judging, onDone }: { unit: JudgingUnit; at: number
           <Classify
             question={unit.question}
             answer={a}
+            tagSet={judging.tag_set ?? []}
             locked={!!judging.ready_at}
             last={left.length === 1 && left[0].alias === a.alias}
             onSaved={() => onSaved(a.alias)}
@@ -176,7 +178,21 @@ function UnitForm({ unit, at, judging, onDone }: { unit: JudgingUnit; at: number
 }
 
 /** Your classification of one answer: a category, argued unless OBSERVED, and a favorite. */
-function Classify({ question, answer, locked, last, onSaved }: { question: number; answer: JudgingAnswer; locked: boolean; last: boolean; onSaved: () => void }) {
+function Classify({
+  question,
+  answer,
+  tagSet,
+  locked,
+  last,
+  onSaved,
+}: {
+  question: number;
+  answer: JudgingAnswer;
+  tagSet: TagDefinition[];
+  locked: boolean;
+  last: boolean;
+  onSaved: () => void;
+}) {
   const { id } = useSubject();
   const act = useAct();
   const prior = answer.judgment;
@@ -210,7 +226,7 @@ function Classify({ question, answer, locked, last, onSaved }: { question: numbe
           </div>
         </>
       )}
-      {/* Tag toggles go here (janus tags, a later slice). */}
+      <TagToggles question={question} answer={answer.alias} on={answer.tags ?? []} tagSet={tagSet} locked={locked} label={`Tags for answer ${answer.alias}`} />
       <button type="button" className={settingsCss.secondary} aria-pressed={favorite} disabled={locked} onClick={() => setFavorite(!favorite)}>
         {favorite ? '★ Favorite' : '☆ Mark as a favorite'}
       </button>

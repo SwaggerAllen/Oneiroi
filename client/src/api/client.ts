@@ -1242,6 +1242,13 @@ export const api = {
     answer: string,
     j: { category: Category; argument: string; evidence: string; uncertainty: Uncertainty | null; favorite: boolean },
   ) => call<void>('POST', `/v1/residents/${residentId}/succession/judging/judge`, { question, answer, ...j }),
+  // Tags (janus#68): her witness decides her proposals and retires accepted ones; a judge puts one on an answer, or the baseline.
+  decideSuccessionTag: (residentId: string, number: number, accept: boolean, note: string) =>
+    call<void>('POST', `/v1/residents/${residentId}/succession/tags/${number}/decide`, { accept, note }),
+  retireTag: (residentId: string, tagId: string, note: string) =>
+    call<void>('POST', `/v1/residents/${residentId}/succession/tags/${encodeURIComponent(tagId)}/retire`, { note }),
+  tagAnswer: (residentId: string, question: number, answer: string, tagId: string, apply: boolean) =>
+    call<void>('POST', `/v1/residents/${residentId}/succession/judging/tag`, { question, answer, tag_id: tagId, apply }),
   resultsReady: (residentId: string) => call<void>('POST', `/v1/residents/${residentId}/succession/results/ready`),
   room: (residentId: string) => call<{ room: Room | null }>('GET', `/v1/residents/${residentId}/succession/room`),
   roomAct: (residentId: string, act: 'say' | 'skip' | 'rest' | 'leave', text: string) =>
