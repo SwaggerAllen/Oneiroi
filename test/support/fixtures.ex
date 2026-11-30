@@ -5,9 +5,22 @@ defmodule Oneiroi.Fixtures do
   # the core never depends on it.
   use Boundary,
     top_level?: true,
-    deps: [Oneiroi, Oneiroi.Gaia, Oneiroi.SimaQian, Oneiroi.AgathosDaimon, Oneiroi.Kumbukumbu]
+    deps: [
+      Oneiroi,
+      Oneiroi.Gaia,
+      Oneiroi.SimaQian,
+      Oneiroi.AgathosDaimon,
+      Oneiroi.Kumbukumbu,
+      Oneiroi.Janus
+    ]
 
   alias Oneiroi.Actor
+  alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Janus
+  alias Oneiroi.Janus.Check
+  alias Oneiroi.Janus.Store
+  alias Oneiroi.Scope
+  alias Oneiroi.SimaQian.Git
 
   @password "correct horse battery staple"
 
@@ -84,5 +97,50 @@ defmodule Oneiroi.Fixtures do
       )
 
     resident_id
+  end
+
+  @doc """
+  Records a passed operational check (janus#69) for each model under
+  the key now, as a real check would: a test of the succession past
+  its pool adds them and they are in at once, with no model called.
+  The check's own tests run it through the fake instead.
+  """
+  def checked!(models) when is_list(models) do
+    conditions = Check.conditions()
+
+    Scope.platform(fn ->
+      for model <- models do
+        key = Check.key(model, conditions)
+
+        Store.insert_check(%{
+          key: key.text,
+          key_sha256: key.sha256,
+          model: model,
+          suite_version: conditions.suite_version,
+          fixture_digest: conditions.fixture_digest,
+          tool_contract: conditions.tool_contract,
+          result: "passed",
+          failure_class: nil,
+          attempts: 1,
+          at: Clock.now()
+        })
+      end
+    end)
+
+    :ok
+  end
+
+  @doc """
+  Sets the succession's backup to a fresh bare repository, removed when
+  the test exits: the fork waits on a verified backup (janus#74), so a
+  test that wants the fork sets one first, through the same export and
+  host check the witness's form uses. Returns the repository's path.
+  """
+  def backed!(resident_id, %Actor{} = witness) do
+    bare = Path.join(System.tmp_dir!(), "backup-#{System.unique_integer([:positive])}")
+    :ok = Git.init_bare(bare)
+    ExUnit.Callbacks.on_exit(fn -> File.rm_rf!(bare) end)
+    {:ok, _} = Janus.set_backup(resident_id, bare, nil, witness)
+    bare
   end
 end

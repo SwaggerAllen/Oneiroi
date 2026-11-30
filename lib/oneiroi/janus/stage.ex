@@ -13,6 +13,10 @@ defmodule Oneiroi.Janus.Stage do
   """
   @spec stage(map()) :: {String.t(), String.t()}
   def stage(%{state: "proposed"}), do: {"proposed", "proposed, waiting on her yes or no"}
+
+  def stage(%{state: "open", backup_url: nil}),
+    do: {"forking", "open; the copy it runs on waits on the backup repository"}
+
   def stage(%{state: "open"}), do: {"forking", "open; the copy it runs on is being made"}
 
   def stage(%{state: "forked"} = row) do

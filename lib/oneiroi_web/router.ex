@@ -195,10 +195,12 @@ defmodule OneiroiWeb.Router do
       post("/residents/:id/succession/withdraw", SuccessionController, :withdraw)
       post("/residents/:id/succession/clear", SuccessionController, :clear)
       post("/residents/:id/succession/fork", SuccessionController, :retry_fork)
+      post("/residents/:id/succession/cutover/retry", SuccessionController, :retry_cutover)
       put("/residents/:id/succession/backup", SuccessionController, :backup)
       put("/residents/:id/succession/envelope", SuccessionController, :envelope)
       post("/residents/:id/succession/pool", SuccessionController, :pool_add)
       post("/residents/:id/succession/pool/remove", SuccessionController, :pool_remove)
+      post("/residents/:id/succession/pool/check", SuccessionController, :pool_check)
       post("/residents/:id/succession/questions", SuccessionController, :propose_question)
       post("/residents/:id/succession/c0", SuccessionController, :propose_c0)
       put("/residents/:id/succession/ready", SuccessionController, :ready)
@@ -207,13 +209,22 @@ defmodule OneiroiWeb.Router do
       get("/residents/:id/succession/judging", SuccessionController, :judging)
 
       get(
+        "/residents/:id/succession/judging/evidence",
+        SuccessionController,
+        :judging_evidence
+      )
+
+      get(
         "/residents/:id/succession/judging/progress",
         SuccessionController,
         :judging_progress
       )
 
       post("/residents/:id/succession/judging/turn", SuccessionController, :judge_turn)
-      post("/residents/:id/succession/runs/:run/judgment", SuccessionController, :judge)
+      post("/residents/:id/succession/judging/judge", SuccessionController, :judge)
+      post("/residents/:id/succession/judging/tag", SuccessionController, :tag)
+      post("/residents/:id/succession/tags/:number/decide", SuccessionController, :tag_decide)
+      post("/residents/:id/succession/tags/:tag_id/retire", SuccessionController, :tag_retire)
       post("/residents/:id/succession/results/ready", SuccessionController, :results_ready)
       get("/residents/:id/succession/workspace", SuccessionController, :workspace)
 

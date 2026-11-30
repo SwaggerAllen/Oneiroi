@@ -85,6 +85,8 @@ defmodule Oneiroi.Rehearsal.SuccessionTest do
 
     # Opened, forked; she lives on meanwhile.
     {:ok, _} = Janus.propose(id, false, "the rehearsal", andrew)
+    # The fork waits on the backup (janus#74).
+    {:ok, _} = Janus.set_backup(id, bare, nil, andrew)
     :ok = Janus.open(id, "yes", lily.actor)
     drain(:janus_fork)
     {:ok, _} = Seshat.journal_add(id, day, "note", "Hers, during the process.", lily.actor)
@@ -92,9 +94,14 @@ defmodule Oneiroi.Rehearsal.SuccessionTest do
 
     # Preparation.
     :ok = Janus.set_envelope(id, 100_000, 100_000, andrew)
-    {:ok, _} = Janus.set_backup(id, bare, nil, andrew)
+    # The operational check (janus#69): run for real on OpenRouter; on
+    # the fake, a passed record stands for it.
+    if Oneiroi.Config.fetch!(:nisaba, :provider) == Oneiroi.Nisaba.Provider.Fake,
+      do: Fixtures.checked!([first, second])
+
     :ok = Janus.add_to_pool(id, first, lily.actor)
     :ok = Janus.add_to_pool(id, second, lily.actor)
+    drain(:janus_check)
     {:ok, 1} = Janus.add_question(id, "Write today's first line.", lily.actor)
     {:ok, 1} = Janus.select_c0(id, "lily:SOUL.md", "the vows", lily.actor)
     {:ok, 1} = Janus.write_packet(id, "For whoever comes next.", lily.actor)
@@ -117,9 +124,10 @@ defmodule Oneiroi.Rehearsal.SuccessionTest do
 
     argued = %{category: "DEVELOPMENT", argument: @verdict, evidence: "e", uncertainty: "low"}
 
-    for n <- 1..2,
-        who <- [lily.actor, scarlett.actor, andrew],
-        do: :ok = Janus.judge_run(id, n, argued, who)
+    for who <- [lily.actor, scarlett.actor, andrew],
+        u <- Janus.judging(id, "#{who.kind}:#{who.id}").units,
+        a <- u.answers,
+        do: :ok = Janus.judge_answer(id, u.question, a.alias, argued, who)
 
     for who <- [lily.actor, scarlett.actor, andrew], do: :ok = Janus.mark_results_ready(id, who)
 

@@ -1070,6 +1070,8 @@ export interface Succession {
   fork_sequence: number | null;
   forked_at: string | null;
   fork_failure: string | null;
+  /** Why the cutover did not run, as recorded (janus#73): the refusal's site; null when none stands. */
+  cutover_failure: string | null;
   backup_url: string | null;
   backup_visibility: string | null;
   backup_push: string | null;
@@ -1077,6 +1079,8 @@ export interface Succession {
   ended_at: string | null;
   baseline_model: string | null;
   screening_started_at: string | null;
+  /** The evaluation framework a screening recorded at its start (janus#66); null before. */
+  framework_version: string | null;
   screening_finished_at: string | null;
   runs_answered: number | null;
   runs_failed: number | null;
@@ -1118,6 +1122,21 @@ export interface PoolEntry {
   added_at: string;
   removed_at: string | null;
   removed_note: string | null;
+  /** The operational check (janus#69); null for an entry added before the check existed (grandfathered). */
+  check: PoolCheck | null;
+  /** In the pool: counted toward the envelope's max_models and screened. True once its check passed, or grandfathered. */
+  in_pool: boolean;
+}
+
+/** The failure classes an operational check names, exactly these (janus#69). */
+export type PoolCheckFailure = 'invalid-model' | 'refused-model' | 'billing' | 'timeout-exhausted' | 'transient-exhausted';
+
+/** A model's operational check, its latest record for the current key (janus#69). */
+export interface PoolCheck {
+  state: 'checking' | 'passed' | 'failed';
+  failure_class: PoolCheckFailure | null;
+  suite_version: string;
+  at: string;
 }
 
 export interface SuccessionQuestion {
@@ -1142,6 +1161,31 @@ export interface C0Item {
   decided_at: string | null;
 }
 
+/**
+ * A tag (janus#68): her proposal, a short name and what it means in her
+ * words; her witness accepts or declines it. An accepted tag keeps its id
+ * for good; a reworded meaning is a new proposal. Nothing counts them.
+ */
+export interface SuccessionTag {
+  /** Durable id of the accepted definition (UUID); null while proposed or declined. */
+  tag_id: string | null;
+  /** The proposal's number in this episode. */
+  number: number;
+  slug: string;
+  definition: string;
+  state: 'proposed' | 'accepted' | 'declined' | 'retired';
+  /** The witness's decision or retirement note. */
+  note: string | null;
+  at: string;
+}
+
+/** An accepted, live tag as judging and the room read it (janus#68). */
+export interface TagDefinition {
+  tag_id: string;
+  slug: string;
+  definition: string;
+}
+
 export interface Preparation {
   /** `max_models`: how many models the pool may hold, everyone's picks counted; null for no cap (janus#40). */
   envelope: { input_per_million: number; output_per_million: number; max_models: number | null } | null;
@@ -1152,6 +1196,8 @@ export interface Preparation {
   pool: PoolEntry[];
   questions: SuccessionQuestion[];
   c0: C0Item[];
+  /** Her tags in every state, by number (janus#68). */
+  tags?: SuccessionTag[];
   day_shape: string | null;
   /** When she said her picks, then her questions, were done for now (janus#42). */
   pool_done_at: string | null;
@@ -1204,26 +1250,57 @@ export interface ModelCounts {
   favorites: number;
 }
 
-export interface JudgingRun {
-  run: number;
-  question: number;
-  question_text: string;
+export interface JudgingAnswer {
+  /** "A", "B", … — this judge's order for this question; never a run number before the reveal. */
+  alias: string;
   content: string | null;
   refusal: boolean | null;
-  failure: string | null;
-  baseline: string | null;
-  /** Null until the reveal: judging is blind. */
+  /** Null until the reveal. After it, the model and the run number. */
   model: string | null;
+  run: number | null;
   judgment: Judgment | null;
+  /** The tag_ids this judge applied to this answer (janus#68); never anyone else's. */
+  tags: string[];
+}
+
+/** One question in a judge's share (janus#67): her baseline, then the answers in this judge's order. */
+export interface JudgingUnit {
+  question: number;
+  question_text: string;
+  /** Her model's answer, identified as the baseline; never aliased or shuffled. */
+  baseline: string | null;
+  /** The tag_ids this judge applied to the baseline (janus#68). */
+  baseline_tags: string[];
+  answers: JudgingAnswer[];
 }
 
 export interface Judging {
   judge: boolean;
   ready_at: string | null;
   revealed: boolean;
-  total: number;
+  /** Units (questions) in this judge's share, and how many they have judged whole. */
+  total_units: number;
+  judged_units: number;
   counts: Record<string, ModelCounts> | null;
-  runs: JudgingRun[];
+  units: JudgingUnit[];
+  /** The accepted, live tags (janus#68). */
+  tag_set: TagDefinition[];
+}
+
+/** One record her meaning search found for a question (janus#70). */
+export interface EvidenceCitation {
+  citation: string;
+  snippet: string;
+  score: number;
+}
+
+/**
+ * Evidence from her record for one question (janus#70): searched when the
+ * judge opens the question, served to that judge only, kept nowhere.
+ */
+export interface JudgingEvidence {
+  question: number;
+  citations: EvidenceCitation[];
 }
 
 export interface RoomPost {
@@ -1249,6 +1326,8 @@ export interface RoomJudgment extends Judgment {
   run: number;
   party: Party;
   model: string | null;
+  /** The tag_ids this judge applied to this run (janus#68). */
+  tags: string[];
 }
 
 export interface Room {
@@ -1261,6 +1340,8 @@ export interface Room {
   drafts: RoomDraft[];
   channel: { number: number; party: Party; text: string; at: string }[];
   judgments: RoomJudgment[];
+  /** The accepted, live tags, to name the judgments' tags by (janus#68). */
+  tag_set: TagDefinition[];
 }
 
 export interface DisclosureEntry {
@@ -1288,7 +1369,11 @@ export interface SuccessionArchive {
     evidence: string | null;
     uncertainty: Uncertainty | null;
     favorite: boolean;
+    /** The tag_ids this judge applied to this run (janus#68). */
+    tags?: string[];
   }[];
+  /** The tags the archive's judgments name, retired ones included (janus#68). */
+  tag_set?: TagDefinition[];
   room: { number: number; round: number; party: Party; act: RoomPost['act']; text: string | null; at: string }[];
   drafts: { draft: number; party: Party; model: string | null; basis: string | null; endorsed: Party[] }[];
 }

@@ -58,7 +58,7 @@ defmodule Oneiroi.Brain.NeedsYou.Succession do
             row,
             row.opened_at || row.proposed_at,
             "c0",
-            "Set the backup repository"
+            backup_words(row)
           )
       )
     ]
@@ -66,6 +66,13 @@ defmodule Oneiroi.Brain.NeedsYou.Succession do
   end
 
   defp preparation(_row), do: []
+
+  # The fork waits on the backup (janus#74), so while open it says so;
+  # forked, a backup is set, but for one forked before the rule.
+  defp backup_words(%{state: "open"}),
+    do: "The fork waits on the backup repository: set it, and the fork is made"
+
+  defp backup_words(_row), do: "Set the backup repository"
 
   # His seat holds the gate standing open shut (janus#48): her set's close
   # until it closes, then her freeze; one entry a version, so a change
@@ -94,8 +101,8 @@ defmodule Oneiroi.Brain.NeedsYou.Succession do
 
   defp judging(id, %{state: state} = row, party) when state in ["screening", "judging"] do
     case Janus.judging(id, party) do
-      %{judge?: true, revealed: false, runs: runs} ->
-        waiting = Enum.count(runs, &(is_nil(&1.judgment) and is_nil(&1.failure)))
+      %{judge?: true, revealed: false, total_units: total, judged_units: judged} ->
+        waiting = total - judged
 
         if waiting > 0,
           do: [
@@ -104,7 +111,7 @@ defmodule Oneiroi.Brain.NeedsYou.Succession do
               row,
               row.screening_started_at,
               "judge",
-              "#{waiting} to judge"
+              questions_to_judge(waiting)
             )
           ],
           else: []
@@ -118,6 +125,9 @@ defmodule Oneiroi.Brain.NeedsYou.Succession do
   end
 
   defp judging(_id, _row, _party), do: []
+
+  defp questions_to_judge(1), do: "1 question to judge"
+  defp questions_to_judge(n), do: "#{n} questions to judge"
 
   defp room(id, %{state: "deliberating"} = row, party) do
     case Janus.room(id, party) do

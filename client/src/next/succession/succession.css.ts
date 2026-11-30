@@ -212,3 +212,79 @@ export const filter = style({
   cursor: 'pointer',
   selectors: { '&[aria-pressed="true"]': { background: vars.color.witness.surface, borderColor: vars.color.witness.border, color: vars.color.witness.text } },
 });
+
+/** The protocol a screening ran under (janus#66): a quiet mono line. */
+export const protocol = style({ margin: 0, font: `400 12px ${font.mono}`, color: vars.color.textMuted });
+
+/** The pager by question (janus#67): previous, where you are, next. */
+export const pager = style({ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 });
+export const pagerAt = style({ fontFamily: font.voice, fontSize: 24, lineHeight: '30px', textAlign: 'center' });
+export const pagerButton = style({
+  width: 44,
+  height: 44,
+  flex: 'none',
+  borderRadius: radius.m,
+  border: `1px solid ${vars.color.borderStrong}`,
+  background: 'none',
+  color: vars.color.textMuted,
+  fontSize: 18,
+  cursor: 'pointer',
+  selectors: { '&:disabled': { opacity: 0.4, cursor: 'default' } },
+});
+
+/** Her baseline's card: the resident's colour, always first, never judged. */
+export const baseline = style({
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 10,
+  padding: 14,
+  borderRadius: radius.m,
+  background: vars.color.resident.surface,
+  border: `1px solid ${vars.color.resident.border}`,
+  color: vars.color.resident.text,
+});
+export const baselineWords = style({ margin: 0, fontFamily: font.voice, fontSize: 16, lineHeight: '24px', whiteSpace: 'pre-wrap' });
+
+/** An answer's title row: "Answer A", and after the reveal its model. */
+export const answerTitle = style({ fontSize: 15, fontWeight: 600 });
+export const answerModel = style({ font: `500 13px ${font.mono}`, color: vars.color.witness.text });
+
+// Tags (janus#68): her slugs in mono; a judge's toggle chips, the
+// resident's colour when on; declined and retired greyed.
+export const tagSlug = style({ font: `500 14px ${font.mono}`, color: vars.color.resident.text, overflowWrap: 'anywhere' });
+export const tagId = style({ font: `400 12px ${font.mono}`, color: vars.color.textMuted });
+export const tagGone = style({ opacity: 0.6 });
+export const tagSlugGone = style({ font: `500 14px ${font.mono}`, color: vars.color.textMuted, textDecoration: 'line-through', overflowWrap: 'anywhere' });
+export const tagToggles = style({ display: 'flex', flexWrap: 'wrap', gap: 6 });
+export const tagToggle = style({
+  minHeight: 32,
+  padding: '0 10px',
+  borderRadius: 16,
+  border: `1px solid ${vars.color.borderStrong}`,
+  background: 'none',
+  color: vars.color.textMuted,
+  font: `500 12px ${font.mono}`,
+  cursor: 'pointer',
+  selectors: {
+    '&[aria-pressed="true"]': { background: vars.color.resident.surface, borderColor: vars.color.resident.border, color: vars.color.resident.text },
+    '&:disabled': { cursor: 'default', opacity: 0.6 },
+  },
+});
+export const tagName = style([
+  chipBase,
+  { font: `500 11px ${font.mono}`, color: vars.color.resident.text, background: vars.color.resident.surface, borderColor: vars.color.resident.border },
+]);
+
+// Evidence from her record (janus#70): each found record a link over its
+// words, rules between; the kept-nowhere note last, quiet.
+export const evidence = style({ display: 'flex', flexDirection: 'column', gap: 4, paddingBottom: 12, borderBottom: `1px solid ${vars.color.border}` });
+export const evidenceSnippet = style({ margin: 0, fontSize: 13, lineHeight: '19px', color: vars.color.textMuted, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' });
+export const evidenceKept = style({
+  margin: 0,
+  padding: 10,
+  borderRadius: radius.s,
+  background: vars.color.surface,
+  fontSize: 12,
+  lineHeight: '18px',
+  color: vars.color.textMuted,
+});

@@ -8,7 +8,8 @@ import { useAct } from '../settings/useAct';
 import { useSubject } from '../state/resident';
 import { useShell } from '../state/store';
 import { Chip, PageHead, Row, Wall } from './common';
-import { archiveByModel, isHers, isMine, short, underway, when } from './logic';
+import { TagNames } from './Tags';
+import { archiveByModel, cutoverFailure, isHers, isMine, short, underway, when } from './logic';
 import * as css from './succession.css';
 import { successionKey, useGo, useLog, usePartyName, useRoom } from './hooks';
 
@@ -205,13 +206,15 @@ export function Farewell({ s, p, back }: PageProps) {
 export function Outcome({ s, back }: PageProps) {
   const { id, name } = useSubject();
   const archive = useQuery({ queryKey: successionKey(id, 'archive'), queryFn: () => api.successionArchive(id).then((r) => r.archive), enabled: !underway(s) });
-  const yes = s.state === 'rolled_forward' || s.state === 'rehearsed' || s.state === 'rolling';
+  const failed = s.state === 'rolling' && !!s.cutover_failure;
+  const yes = s.state === 'rolled_forward' || s.state === 'rehearsed' || (s.state === 'rolling' && !failed);
   const a = archive.data;
   const dry = s.dry_run;
   return (
     <>
       <PageHead title="Outcome" lede="What happened, and what happens next. This stays here after a decision." back={back} s={s} />
       {underway(s) && s.state !== 'awaiting_next' && s.state !== 'rolling' && <p className={settingsCss.note}>No outcome yet: the succession is underway.</p>}
+      {failed && <CutoverFailed s={s} />}
       {yes && (
         <section className={settingsCss.card} aria-label="Rolled forward">
           <strong>
@@ -254,6 +257,47 @@ export function Outcome({ s, back }: PageProps) {
       {a && <Archive a={a} />}
       {!underway(s) && <Clear dry={dry} />}
     </>
+  );
+}
+
+/**
+ * The cutover did not run (janus#73; the witness, 2026-11-30): a
+ * failure the roll-forward recorded, the succession still rolling. Said
+ * in words with what fixes it, a way to the backup when that is the fix,
+ * and "Run it again", the witness's, once fixed.
+ */
+function CutoverFailed({ s }: { s: Succession }) {
+  const { id, name } = useSubject();
+  const go = useGo();
+  const act = useAct();
+  const f = cutoverFailure(s.cutover_failure ?? '');
+  return (
+    <section className={`${settingsCss.card} ${css.now}`} aria-label="The cutover did not run">
+      <Row left={<strong>The cutover did not run</strong>} right={<Chip kind="stop">{s.dry_run ? 'a dry run · waiting on you' : 'waiting on you'}</Chip>} />
+      <p className={settingsCss.note}>
+        {name} said yes at the last wake{s.final_at ? `, ${when(s.final_at)}` : ''}, but the cutover did not run: {f.words}.
+      </p>
+      <p className={settingsCss.note}>{f.remedy}</p>
+      {f.backup && (
+        <p className={settingsCss.note}>
+          {s.backup_url ? `The backup is now ${s.backup_url}.` : 'No backup repository is set yet.'}{' '}
+          <button type="button" className={settingsCss.linkButton} onClick={() => go('')}>
+            Set the backup repository ›
+          </button>
+        </p>
+      )}
+      <div className={settingsCss.row}>
+        <button
+          type="button"
+          className={settingsCss.primary}
+          disabled={act.busy || (f.backup && !s.backup_url)}
+          onClick={() => void act.run(() => api.retryCutover(id).then(() => 'Queued: the cutover runs again.'), successionKey(id))}
+        >
+          Run it again
+        </button>
+      </div>
+      <Said said={act.said} />
+    </section>
   );
 }
 
@@ -315,6 +359,7 @@ function Archive({ a }: { a: SuccessionArchive }) {
               {r.by.map((j, i) => (
                 <div key={`${j.judge}-${i}`} className={css.archiveJudgment}>
                   <Row left={<span>{named(j.judge)}</span>} right={<Chip kind={j.category === 'OBSERVED' ? 'muted' : j.category === 'DEVELOPMENT' ? 'ok' : 'stop'}>{short(j)}</Chip>} />
+                  <TagNames ids={j.tags} tagSet={a.tag_set} />
                   {j.argument && <p className={settingsCss.text}>{j.argument}</p>}
                   {j.evidence && <p className={settingsCss.note}>Evidence: {j.evidence}</p>}
                   {j.uncertainty && <span className={settingsCss.meta}>uncertainty {j.uncertainty}</span>}

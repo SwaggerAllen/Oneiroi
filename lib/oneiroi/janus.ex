@@ -56,6 +56,8 @@ defmodule Oneiroi.Janus do
       Commands.SetEnvelope,
       Commands.AddToPool,
       Commands.RemoveFromPool,
+      Commands.RequestCheck,
+      Commands.RecordCheck,
       Commands.AddQuestion,
       Commands.ProposeQuestion,
       Commands.AnswerQuestion,
@@ -83,17 +85,23 @@ defmodule Oneiroi.Janus do
       Commands.RecordBaseline,
       Commands.JudgeRun,
       Commands.MarkResultsReady,
+      Commands.ProposeTag,
+      Commands.DecideTag,
+      Commands.RetireTag,
+      Commands.ApplyTag,
       Decision,
       RollForward,
       CutoverWorker,
       Commands.RecordCutover,
       Commands.FailCutover,
+      Commands.RetryCutover,
       Commands.RecordDiscard,
       Events.ForkDiscarded,
       DiscardWorker,
       Events.RolledForward,
       Events.Rehearsed,
       Events.CutoverFailed,
+      Events.CutoverRetried,
       Rites,
       TimerWorker,
       EncounterWorker,
@@ -171,6 +179,8 @@ defmodule Oneiroi.Janus do
       Events.EnvelopeSet,
       Events.PoolModelAdded,
       Events.PoolModelRemoved,
+      Events.CheckRequested,
+      Events.CheckRecorded,
       Events.QuestionAdded,
       Events.QuestionProposed,
       Events.QuestionAccepted,
@@ -199,6 +209,7 @@ defmodule Oneiroi.Janus do
       Events.JudgeJoined,
       Events.JudgeLeft,
       Events.ScreeningStarted,
+      Events.FrameworkRecorded,
       Events.RunAnswered,
       Events.BaselineAnswered,
       Events.ScreeningFinished,
@@ -206,6 +217,12 @@ defmodule Oneiroi.Janus do
       Events.Revealed,
       Events.ResultsReady,
       Events.JudgingClosed,
+      Events.TagProposed,
+      Events.TagAccepted,
+      Events.TagDeclined,
+      Events.TagRetired,
+      Events.TagApplied,
+      Events.TagRemoved,
       Store,
       Store.Panel,
       Store.Run,
@@ -216,10 +233,17 @@ defmodule Oneiroi.Janus do
       Store.Item,
       Store.Mark,
       Store.Packet,
+      Store.Tag,
+      Store.TagApplication,
       Store.ToolUse,
+      Store.Check,
+      Check,
+      CheckFixture,
+      CheckWorker,
       Store.Succession
     ]
 
+  alias Oneiroi.Janus.CheckWorker
   alias Oneiroi.Janus.ForkWorker
   alias Oneiroi.Janus.Rites
   alias Oneiroi.Janus.ScreeningWorker
@@ -242,13 +266,37 @@ defmodule Oneiroi.Janus do
        default: "3",
        tag: :bound,
        usage:
-         "how many runs one judging wake hands a resident judge (janus#59): she may look for evidence in her own records for each, so a few a turn; 1 feeds them one by one"},
+         "how many units (questions, each with every candidate's answer) one judging wake hands a resident judge (janus#59, #67): she may look for evidence in her own records for each, so a few a turn; 1 feeds them one by one"},
       {:judge_nudges, "JANUS_JUDGE_NUDGES",
        cast: :integer,
        default: "2",
        tag: :bound,
        usage:
-         "how many times a resident judge is woken again with the same runs when a judging turn ends with some of them unjudged (janus#59), before it waits on a turn given by hand"},
+         "how many times a resident judge is woken again with the same units when a judging turn ends with some of them not judged whole (janus#59, #67), before it waits on a turn given by hand"},
+      {:framework_version, "JANUS_FRAMEWORK_VERSION",
+       default: "protocol-2026-11-29.11",
+       usage:
+         "the evaluation framework version a screening records at its start (janus#66): the episode keeps it to its end, a later change never touches it"},
+      {:check_seed, "JANUS_CHECK_SEED",
+       default: "oneiroi-check-1",
+       usage:
+         "the recorded seed the operational check's fixture is generated from (janus#69): one seed, one fixture, its digest part of every check's key; a new seed is a new fixture and every model's next check a new record"},
+      {:check_suite_version, "JANUS_CHECK_SUITE_VERSION",
+       default: "check-1",
+       usage:
+         "the operational check's suite version (janus#69), part of every check's key and shown beside a passed check; a new version makes every key new, the old records kept beside"},
+      {:check_timeout_ms, "JANUS_CHECK_TIMEOUT_MS",
+       cast: :integer,
+       default: "120000",
+       tag: :bound,
+       usage:
+         "how long one attempt of the operational check waits for the model before it counts as timed out (janus#69; evaluation framework, decision 1: 120 seconds an attempt); part of the check's key"},
+      {:check_retries, "JANUS_CHECK_RETRIES",
+       cast: :integer,
+       default: "2",
+       tag: :bound,
+       usage:
+         "how many more attempts the operational check makes after a timed-out or transient one (janus#69), before the exhausted set is its failure record; part of the check's key"},
       {:forks, "JANUS_FORKS",
        cast: &__MODULE__.cast_on_off/1,
        default: "off",
@@ -279,6 +327,8 @@ defmodule Oneiroi.Janus do
       {:janus_fork, []},
       # A succession's screening runs and the wakes it sends (janus#13).
       {:janus_screening, []},
+      # A pool model's operational check (janus#69).
+      {:janus_check, []},
       # The day before's tool calls by model (janus#11).
       {:janus_nightly, cron: [{"45 3 * * *", Oneiroi.Janus.ToolUseWorker}]}
     ]
@@ -300,6 +350,8 @@ defmodule Oneiroi.Janus do
       {Oneiroi.Janus.Events.EnvelopeSet, 2},
       {Oneiroi.Janus.Events.PoolModelAdded, 1},
       {Oneiroi.Janus.Events.PoolModelRemoved, 1},
+      {Oneiroi.Janus.Events.CheckRequested, 1},
+      {Oneiroi.Janus.Events.CheckRecorded, 1},
       {Oneiroi.Janus.Events.QuestionAdded, 1},
       {Oneiroi.Janus.Events.QuestionProposed, 1},
       {Oneiroi.Janus.Events.QuestionAccepted, 1},
@@ -324,10 +376,15 @@ defmodule Oneiroi.Janus do
       {Oneiroi.Janus.Events.PacketDrafted, 1},
       {Oneiroi.Janus.Events.StepFinished, 1},
       {Oneiroi.Janus.Events.C0Unfrozen, 1},
+      {Oneiroi.Janus.Events.TagProposed, 1},
+      {Oneiroi.Janus.Events.TagAccepted, 1},
+      {Oneiroi.Janus.Events.TagDeclined, 1},
+      {Oneiroi.Janus.Events.TagRetired, 1},
       {Oneiroi.Janus.Events.JudgeInvited, 1},
       {Oneiroi.Janus.Events.JudgeJoined, 1},
       {Oneiroi.Janus.Events.JudgeLeft, 1},
       {Oneiroi.Janus.Events.ScreeningStarted, 1},
+      {Oneiroi.Janus.Events.FrameworkRecorded, 1},
       {Oneiroi.Janus.Events.RunAnswered, 1},
       {Oneiroi.Janus.Events.BaselineAnswered, 1},
       {Oneiroi.Janus.Events.ScreeningFinished, 1},
@@ -335,6 +392,8 @@ defmodule Oneiroi.Janus do
       {Oneiroi.Janus.Events.Revealed, 1},
       {Oneiroi.Janus.Events.ResultsReady, 1},
       {Oneiroi.Janus.Events.JudgingClosed, 1},
+      {Oneiroi.Janus.Events.TagApplied, 1},
+      {Oneiroi.Janus.Events.TagRemoved, 1},
       {Oneiroi.Janus.Events.DeliberationOpened, 1},
       {Oneiroi.Janus.Events.RoundStarted, 1},
       {Oneiroi.Janus.Events.RoomPosted, 1},
@@ -365,6 +424,7 @@ defmodule Oneiroi.Janus do
       {Oneiroi.Janus.Events.RolledForward, 1},
       {Oneiroi.Janus.Events.Rehearsed, 1},
       {Oneiroi.Janus.Events.CutoverFailed, 1},
+      {Oneiroi.Janus.Events.CutoverRetried, 1},
       {Oneiroi.Janus.Events.ForkDiscarded, 1}
     ]
   end
@@ -404,6 +464,13 @@ defmodule Oneiroi.Janus do
       {:janus_pool_irremovable,
        "a model she chose stays in the pool unless she takes it out; the witness takes out only his own picks",
        remedy: "only she removes her picks"},
+      {:janus_check_out,
+       "the model is not in the pool, so there is nothing to check again: a failed check takes its model out (janus#72)",
+       remedy:
+         "add it again (her succession_pool add for her pick, the catalog for yours): an add runs a fresh check"},
+      {:janus_check_witness,
+       "checking a pool model again is her witness's (janus#69); a model's first check runs when it is added",
+       remedy: "her witness asks it from the pool page"},
       {:janus_pool_full, "the pool holds as many models as the envelope allows",
        remedy:
          "swap rather than add: take one of your own picks out first (succession_pool remove, with a note), or the witness restates the envelope with a higher count"},
@@ -444,7 +511,10 @@ defmodule Oneiroi.Janus do
       {:janus_fork_pending,
        "the fork is still being made, and nothing can be added to the preparation before the copy it runs on exists",
        remedy:
-         "wait for the fork; everything opens once it is made, and if it failed the witness makes it again, or the succession is stopped"},
+         "wait for the fork; it is made once the witness sets the backup repository, everything opens once it is made, and if it failed the witness makes it again, or the succession is stopped"},
+      {:janus_fork_needs_backup,
+       "the fork waits on the backup repository: nothing is copied until one is set and its host has answered (janus#74)",
+       remedy: "the witness sets the backup repository, and the fork is made"},
       {:janus_text_invalid, "the text is empty or too long", remedy: "say it in fewer words"},
       {:janus_no_such_question, "no question in the set has that number",
        remedy: "read the questions"},
@@ -467,17 +537,36 @@ defmodule Oneiroi.Janus do
        "screening needs C0 frozen, the fork made, a model in the pool and a question in the set",
        remedy: "finish the preparation first"},
       {:janus_no_such_run, "no answered run has that number", remedy: "read the runs"},
+      {:janus_no_such_answer,
+       "an answer is named by its question and the letter your units show it under (janus#67)",
+       remedy: "read your units (succession_judge read) and name the question and its letter"},
       {:janus_not_a_judge, "only the panel's judges judge",
        remedy: "join before screening starts"},
       {:janus_judge_turn_empty,
        "a judging turn goes to a resident judge on her panel who has runs left and is not ready",
        remedy: "give it to a resident judge with runs left"},
-      {:janus_judgments_locked, "your results are marked ready; your judgments are locked",
+      {:janus_judgments_locked,
+       "your results are marked ready; your judgments and your tags are locked",
        remedy: "nothing changes them now"},
+      {:janus_tag_invalid,
+       "a tag is a slug (lowercase letters, digits and hyphens, at most 64, starting with a letter or digit) and a definition of 1 to 500 characters in her own words (janus#68)",
+       remedy: "give both as asked"},
+      {:janus_tags_full,
+       "five accepted tags are live in this succession already, the most there may be (janus#68)",
+       remedy: "retire one first, with a note, or decline the proposal"},
+      {:janus_tag_slug_taken,
+       "a live accepted tag has that slug already (janus#68): a reworded definition is a new acceptance with a new id",
+       remedy: "retire the live one first, with a note, then accept the new one"},
+      {:janus_no_such_tag,
+       "no tag here has that number or id, or it is not an accepted, live tag (janus#68)",
+       remedy: "read the tags (succession_tag list, or the tag set your judging shows)"},
       {:janus_judgment_invalid,
        "a judgment is OBSERVED, or DEVELOPMENT or FIDELITY ANOMALY argued with evidence and an uncertainty of low, medium or high",
        remedy: "argue the interpretation, or call it observed"},
       {:janus_judging_open, "not every judgment is in yet", remedy: "wait for the reveal"},
+      {:janus_evidence_closed,
+       "evidence from her record is served while you judge: your results are marked ready (janus#70)",
+       remedy: "nothing to search for now; your judgments are locked"},
       {:janus_not_in_the_room, "the room is the non-subject judges' who have not left it",
        remedy: "only a judge in the room acts in it"},
       {:janus_room_invalid, "an act in the room is say, skip, rest or leave",
@@ -500,7 +589,13 @@ defmodule Oneiroi.Janus do
        remedy: "choose one"},
       {:janus_no_backup,
        "no backup repository is set, or its token does not open, so her former self cannot be kept and nothing is replaced",
-       remedy: "the witness sets the backup repository; the cutover then runs again"},
+       remedy:
+         "the witness sets the backup repository, then runs the cutover again from the Outcome page"},
+      {:janus_cutover_not_failed, "the cutover has not failed: it is queued or running",
+       remedy: "wait for it; a failure shows on the Outcome page"},
+      {:janus_cutover_partway,
+       "the cutover stopped inside the records' own steps; a person reads what it left before anything runs again",
+       remedy: "report it with the failure the Outcome page shows; it is not run again from here"},
       {:janus_dispatch_failed, "a succession command was not recorded on its stream",
        remedy: "try again; a repeat is a fault to report"}
     ]
@@ -514,28 +609,38 @@ defmodule Oneiroi.Janus do
       Oneiroi.Janus.Projectors.Threads
     ]
 
-  @doc "Proposes a succession (janus#3): the witness's waits on her yes; hers opens it, and the fork copy is enqueued (janus#4)."
+  @doc "Proposes a succession (janus#3): the witness's waits on her yes; hers opens it, and the fork copy is enqueued once a backup is set (janus#4, #74)."
   @spec propose(String.t(), boolean(), String.t(), Oneiroi.Actor.t()) ::
           {:ok, map()} | {:error, term()}
   defexport(propose(resident_id, dry_run, note, actor),
     do:
       with(
-        {:ok, %{episode: episode, opened: opened}} = ok <-
+        {:ok, %{opened: opened}} = ok <-
           Successions.propose(resident_id, dry_run, note, actor),
-        :ok <- if(opened, do: ForkWorker.enqueue(resident_id, episode), else: :ok),
+        :ok <- if(opened, do: fork_when_backed(resident_id), else: :ok),
         do: ok
       )
   )
 
-  @doc "Her yes to a proposed succession (janus#3); the fork copy is enqueued (janus#4)."
+  @doc "Her yes to a proposed succession (janus#3); the fork copy is enqueued once a backup is set (janus#4, #74)."
   @spec open(String.t(), String.t(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
   defexport(open(resident_id, note, actor),
     do:
       with(
-        {:ok, episode} <- Successions.open(resident_id, note, actor),
-        do: ForkWorker.enqueue(resident_id, episode)
+        {:ok, _episode} <- Successions.open(resident_id, note, actor),
+        do: fork_when_backed(resident_id)
       )
   )
+
+  # The fork waits on a verified backup (janus#74): her yes and the
+  # backup's set each ask, and whichever lands second enqueues it; the
+  # job is unique on the episode, so a backup set again is still one.
+  defp fork_when_backed(resident_id) do
+    case Successions.fork_due(resident_id) do
+      {:ok, episode} -> ForkWorker.enqueue(resident_id, episode)
+      :not_due -> :ok
+    end
+  end
 
   @doc "The witness makes the fork again for an open succession that has none (janus#35)."
   @spec retry_fork(String.t(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
@@ -565,11 +670,16 @@ defmodule Oneiroi.Janus do
   @spec stop(String.t(), String.t(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
   defexport(stop(resident_id, note, actor), do: Successions.stop(resident_id, note, actor))
 
-  @doc "Sets the repository the whole original is exported to before a cutover (janus#5)."
+  @doc "Sets the repository the whole original is exported to before a cutover (janus#5); an open succession's fork waiting on it is enqueued (janus#74)."
   @spec set_backup(String.t(), String.t(), term(), Oneiroi.Actor.t()) ::
           {:ok, map()} | {:error, term()}
   defexport(set_backup(resident_id, url, token, actor),
-    do: Successions.set_backup(resident_id, url, token, actor)
+    do:
+      with(
+        {:ok, _check} = ok <- Successions.set_backup(resident_id, url, token, actor),
+        :ok <- fork_when_backed(resident_id),
+        do: ok
+      )
   )
 
   @doc "The resident's latest succession, or nil (janus#3)."
@@ -592,11 +702,34 @@ defmodule Oneiroi.Janus do
     do: Successions.set_envelope(resident_id, input_nanos, output_nanos, max_models, actor)
   )
 
-  @doc "Adds a catalog model to the pool (janus#7)."
+  @doc "Adds a catalog model to the pool (janus#7); its operational check is enqueued unless a passed record is reused (janus#69)."
   @spec add_to_pool(String.t(), String.t(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
   defexport(add_to_pool(resident_id, model, actor),
-    do: Successions.add_to_pool(resident_id, model, actor)
+    do:
+      with(
+        {:ok, checks} <- Successions.add_to_pool(resident_id, model, actor),
+        do: enqueue_checks(resident_id, checks)
+      )
   )
+
+  @doc "Her witness checks a pool model again (janus#69): a new record, or a passed one under the key now reused."
+  @spec check_again(String.t(), String.t(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
+  defexport(check_again(resident_id, model, actor),
+    do:
+      with(
+        {:ok, checks} <- Successions.check_again(resident_id, model, actor),
+        do: enqueue_checks(resident_id, checks)
+      )
+  )
+
+  defp enqueue_checks(resident_id, checks) do
+    Enum.reduce_while(checks, :ok, fn {episode, model}, :ok ->
+      case CheckWorker.enqueue(resident_id, episode, model) do
+        :ok -> {:cont, :ok}
+        {:error, _} = refused -> {:halt, refused}
+      end
+    end)
+  end
 
   @doc "Takes a model out of the pool, with why (janus#7)."
   @spec remove_from_pool(String.t(), String.t(), String.t(), Oneiroi.Actor.t()) ::
@@ -631,6 +764,37 @@ defmodule Oneiroi.Janus do
           :ok | {:error, term()}
   defexport(remove_question(resident_id, number, note, actor),
     do: Successions.remove_question(resident_id, number, note, actor)
+  )
+
+  @doc "Her tag definition, a slug and her words, waiting on her witness (janus#68); returns its number."
+  @spec propose_tag(String.t(), term(), term(), Oneiroi.Actor.t()) ::
+          {:ok, pos_integer()} | {:error, term()}
+  defexport(propose_tag(resident_id, slug, definition, actor),
+    do: Successions.propose_tag(resident_id, slug, definition, actor)
+  )
+
+  @doc "Her witness's yes or no to a proposed tag, with his note (janus#68); a yes returns the definition's fresh id."
+  @spec decide_tag(String.t(), term(), boolean(), String.t(), Oneiroi.Actor.t()) ::
+          {:ok, String.t() | nil} | {:error, term()}
+  defexport(decide_tag(resident_id, number, accept, note, actor),
+    do: Successions.decide_tag(resident_id, number, accept, note, actor)
+  )
+
+  @doc "Her witness retires an accepted tag by its id, with his note (janus#68); it keeps its id."
+  @spec retire_tag(String.t(), term(), String.t(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
+  defexport(retire_tag(resident_id, tag_id, note, actor),
+    do: Successions.retire_tag(resident_id, tag_id, note, actor)
+  )
+
+  @doc "Her succession's tag definitions, every state, by number (janus#68); nil with none."
+  @spec tags(String.t()) :: [Oneiroi.Janus.Store.Tag.t()] | nil
+  defexport(tags(resident_id), do: Successions.tags(resident_id))
+
+  @doc "A judge's tag on one whole answer or off it, by question and letter or \"baseline\" (janus#68)."
+  @spec tag_answer(String.t(), term(), term(), term(), term(), Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(tag_answer(resident_id, question, answer, tag_id, apply, actor),
+    do: Successions.tag_answer(resident_id, question, answer, tag_id, apply, actor)
   )
 
   @doc "Her choice for C0 (janus#9)."
@@ -771,10 +935,17 @@ defmodule Oneiroi.Janus do
       )
   )
 
-  @doc "A judge's judgment of one run (janus#14)."
+  @doc "A judge's judgment of one run (janus#14), by the run's own number: the aggregate's address, never a judge's (they name an answer, `judge_answer/5`)."
   @spec judge_run(String.t(), integer(), map(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
   defexport(judge_run(resident_id, run, attrs, actor),
     do: Successions.judge_run(resident_id, run, attrs, actor)
+  )
+
+  @doc "A judge's judgment of one answer, named by its question and their alias for it (janus#67)."
+  @spec judge_answer(String.t(), term(), term(), map(), Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(judge_answer(resident_id, question, answer, attrs, actor),
+    do: Successions.judge_answer(resident_id, question, answer, attrs, actor)
   )
 
   @doc "Judging's progress, judge by judge, counts only (janus#59); nil for anyone not her witness, her or her panel."
@@ -798,6 +969,13 @@ defmodule Oneiroi.Janus do
   @doc "What one judge sees of the runs (janus#14, #15)."
   @spec judging(String.t(), String.t()) :: map() | nil
   defexport(judging(resident_id, party), do: Successions.judging(resident_id, party))
+
+  @doc "Evidence from her record for one question of a judge's units (janus#70): her meaning search with its words, citations with their openings and scores; kept nowhere."
+  @spec judging_evidence(String.t(), term(), String.t(), Oneiroi.Actor.t()) ::
+          {:ok, map()} | {:error, term()}
+  defexport(judging_evidence(resident_id, question, party, actor),
+    do: Successions.evidence(resident_id, question, party, actor)
+  )
 
   @doc "The seats her freeze reads, each with whether it passes (janus#45, #48)."
   @spec freeze_judges(String.t()) :: [%{party: String.t(), ready: boolean()}]
@@ -957,6 +1135,12 @@ defmodule Oneiroi.Janus do
           :ok | {:error, term()}
   defexport(choose_next(resident_id, choice, note, actor),
     do: Rites.choose_next(resident_id, choice, note, actor)
+  )
+
+  @doc "Her witness runs a failed cutover again once its failure is fixed (janus#73)."
+  @spec retry_cutover(String.t(), String.t(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
+  defexport(retry_cutover(resident_id, note, actor),
+    do: Rites.retry_cutover(resident_id, note, actor)
   )
 
   @doc "A timer's unit (janus#16, #20)."

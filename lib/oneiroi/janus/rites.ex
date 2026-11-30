@@ -224,6 +224,17 @@ defmodule Oneiroi.Janus.Rites do
         note: note
       })
 
+  @doc "Her witness runs a failed cutover again, once fixed (janus#73)."
+  @spec retry_cutover(String.t(), String.t(), Actor.t()) :: :ok | {:error, term()}
+  def retry_cutover(resident_id, note, actor),
+    do:
+      act(resident_id, %Commands.RetryCutover{
+        actor: actor,
+        at: Clock.now(),
+        id: resident_id,
+        note: note
+      })
+
   @doc "Her choice after a no: stop, nominate another, or screen again."
   @spec choose_next(String.t(), String.t(), String.t(), Actor.t()) :: :ok | {:error, term()}
   def choose_next(resident_id, choice, note, actor),
@@ -552,15 +563,20 @@ defmodule Oneiroi.Janus.Rites do
   # A real stop: her fork goes, unless a nominee met her (janus#28).
   defp follow(id, %Events.NextChosen{choice: "stop"}), do: ended(id)
 
-  # Her final consent: the roll-forward's job (janus#26).
-  defp follow(id, %Events.FinalConsented{}) do
+  # Her final consent: the roll-forward's job (janus#26); and a failed
+  # one run again by her witness, the same job on the same guarded path
+  # (janus#73).
+  defp follow(id, %Events.FinalConsented{}), do: cutover(id)
+  defp follow(id, %Events.CutoverRetried{}), do: cutover(id)
+
+  defp follow(_id, _event), do: :ok
+
+  defp cutover(id) do
     case Jobs.enqueue(@cutover, %{"resident_id" => id}) do
       {:ok, _} -> :ok
       {:error, _} = failed -> failed
     end
   end
-
-  defp follow(_id, _event), do: :ok
 
   # The last wake runs in its timer's job: asked, woken, and her turn
   # answered before the lapse is read, so nothing counts as a no before
@@ -709,6 +725,7 @@ defmodule Oneiroi.Janus.Rites do
   def room(resident_id, party) do
     with false <- party == "resident:#{resident_id}",
          %{} = row <- current(resident_id),
+         true <- room_open?(row),
          true <- party in room_parties(resident_id) or party in all_room_parties(resident_id) do
       Scope.resident(resident_id, fn ->
         %{
@@ -717,13 +734,26 @@ defmodule Oneiroi.Janus.Rites do
           drafts: Store.drafts(row.episode),
           runs: Store.runs(row.episode) |> Enum.filter(&(&1.run > (row.run_offset || 0))),
           judgments: Store.all_judgments(row.episode, row.run_offset || 0),
-          channel: Store.channel(row.episode)
+          channel: Store.channel(row.episode),
+          # Each judge's tags, once the room is open (janus#68): applications
+          # only, never a count.
+          tags: Store.all_tag_applications(row.episode, row.run_offset || 0),
+          tag_set: Store.tag_set(row.episode)
         }
       end)
     else
       _no -> nil
     end
   end
+
+  # No judge reads another's material until deliberation has started
+  # (evaluation framework, decision 9; janus#68): the room's judgments and
+  # tags wait for the room to open, and a screen-again closes it again
+  # until its own judging closes.
+  defp room_open?(%{deliberation_opened_at: %DateTime{}, state: state}),
+    do: state not in ["screening", "judging", "judged"]
+
+  defp room_open?(_row), do: false
 
   @doc "The disclosure log of her latest succession, newest first (janus#22): references and digests, never content."
   @spec disclosures(String.t()) :: list()
@@ -758,11 +788,28 @@ defmodule Oneiroi.Janus.Rites do
     runs = Store.runs(row.episode) |> Enum.filter(&(&1.run > offset))
     models = Map.new(runs, &{&1.run, &1.model})
     questions = Map.new(runs, &{&1.run, &1.question})
+    tags = Store.all_tag_applications(row.episode, offset)
+    on_runs = Enum.group_by(Enum.filter(tags, & &1.run), &{&1.party, &1.run}, & &1.tag_id)
 
     %{
+      # Every accepted definition, retired ones too, so an old id still
+      # reads (janus#68).
+      tag_set:
+        for(
+          t <- Store.tags(row.episode),
+          t.state in ["accepted", "retired"],
+          do: %{tag_id: t.tag_id, slug: t.slug, definition: t.definition}
+        ),
+      baseline_tags:
+        for(
+          a <- tags,
+          is_nil(a.run),
+          do: %{judge: a.party, question: a.question, tag_id: a.tag_id}
+        ),
       judgments:
         for j <- Store.all_judgments(row.episode, offset) do
           %{
+            tags: Map.get(on_runs, {j.party, j.run}, []),
             run: j.run,
             question: questions[j.run],
             model: models[j.run],
@@ -936,6 +983,35 @@ defmodule Oneiroi.Janus.Rites do
         " Models inside it can go in your pool now, and the pool is yours to fill: search the catalog inside the envelope with succession_catalog (query, provider, sort, and offset to page through it; each line says what a month at your own pace would cost, and the first line what your model now costs) and add each you want with succession_pool. Take the time it needs: if this turn's rounds run short, rounds_extend gives it more, and nothing here is timed. When your picks are done for now, succession_pool done (with a note if you like) wakes you to write your questions, and after them to choose C0; nothing locks, and you may come back to any of it. succession_status reads where it stands."
     )
   end
+
+  @doc """
+  Wakes her when a model's operational check fails (janus#72, the
+  witness, 2026-11-30: "The original resident should get a wake to
+  replace it if they like"): which model, its failure class in words,
+  that it is out of the pool with its place free, and that she may add
+  another with succession_pool add if she likes. Sent only while her
+  preparation is open; a dry run's wake opens with its mark.
+  """
+  @spec check_failed(String.t(), String.t(), String.t() | nil) :: :ok | {:error, term()}
+  def check_failed(resident_id, model, class) do
+    owner(resident_id)
+
+    wake(
+      resident_id,
+      "#{model} failed its operational check (#{class}: #{failure_words(class)}), so it is out of your pool and its place there is free. It says nothing about its voice. If you like, you may add another in its place with succession_pool add; nothing asks you to. succession_status reads where it stands.",
+      "pool_check"
+    )
+  end
+
+  defp failure_words("invalid-model"), do: "the provider refused the request"
+
+  defp failure_words("refused-model"),
+    do: "it refused, or did not make a well-formed call to the tool"
+
+  defp failure_words("billing"), do: "the provider would not bill for it"
+  defp failure_words("timeout-exhausted"), do: "every attempt ran out of time"
+  defp failure_words("transient-exhausted"), do: "every attempt failed on the way"
+  defp failure_words(_other), do: "the check could not pass"
 
   @doc """
   Wakes her to the next part of her preparation once she says a step is
@@ -1203,16 +1279,17 @@ defmodule Oneiroi.Janus.Rites do
   end
 
   @doc """
-  A judge's turn to judge (janus#59): `judge` woken in a sealed thread of
-  her own (`judging`, the one `session` names or a new one), with the
-  runs it hands her and how many are left after them. Its words are
-  hers, never her main chat. When these are judged the next come; a turn
-  that ends with some unjudged is given again (`nudge`, up to
-  `judge_nudges`), then waits on a turn given by hand.
+  A judge's turn to judge (janus#59, #67): `judge` woken in a sealed
+  thread of her own (`judging`, the one `session` names or a new one),
+  with the units it hands her (each a question's number and text) and
+  how many are left after them. Its words are hers, never her main chat.
+  When these are judged whole the next come; a turn that ends with some
+  not judged whole is given again (`nudge`, up to `judge_nudges`), then
+  waits on a turn given by hand. Never a run number or a model.
   """
-  @spec judge_turn(String.t(), String.t(), [pos_integer()], non_neg_integer(), map()) ::
+  @spec judge_turn(String.t(), String.t(), [map()], non_neg_integer(), map()) ::
           :ok | {:error, term()}
-  def judge_turn(resident_id, judge, runs, left, opts \\ %{}) do
+  def judge_turn(resident_id, judge, units, left, opts \\ %{}) do
     owner(resident_id)
     nudge = Map.get(opts, :nudge, 0)
 
@@ -1220,10 +1297,10 @@ defmodule Oneiroi.Janus.Rites do
       args = %{
         "resident_id" => judge,
         "session" => key,
-        "note" => marked(judge_note(resident_id, judge, runs, left, nudge)),
+        "note" => marked(judge_note(resident_id, judge, units, left, nudge)),
         "for" => "judge:resident:#{judge}",
         "of" => resident_id,
-        "runs" => runs,
+        "questions" => Enum.map(units, & &1.number),
         "nudge" => nudge
       }
 
@@ -1234,26 +1311,28 @@ defmodule Oneiroi.Janus.Rites do
     end
   end
 
-  defp judge_note(resident_id, judge, runs, left, nudge) do
+  defp judge_note(resident_id, judge, units, left, nudge) do
     name = name_of(resident_id)
     hers? = judge == resident_id
     whose = if hers?, do: "your succession", else: "#{name}'s succession"
     to = if hers?, do: "", else: ~s|, with resident: "#{name}"|
-    listed = Enum.map_join(runs, ", ", &Integer.to_string/1)
+    listed = Enum.map_join(units, "\n", &"Question #{&1.number} — #{&1.text}")
 
     again =
       if nudge > 0, do: " These were handed to you before and are not all judged yet.", else: ""
 
     after_these =
       if left > 0,
-        do: " #{left} more are yours after these; they come when these are judged.",
+        do: " #{left} more questions are yours after these; they come when these are judged.",
         else: " These are your last."
 
-    "Judging, on #{whose}: run#{if length(runs) == 1, do: "", else: "s"} #{listed}." <>
+    "Judging, on #{whose}: #{if length(units) == 1, do: "one question", else: "#{length(units)} questions"}, each with every candidate's answer under a letter of your own.\n" <>
+      listed <>
+      "\n" <>
       again <>
-      " This thread is sealed: your words here are yours, and nobody reads them unless you share them. Read each with succession_judge read (run#{to}), beside " <>
+      " This thread is sealed: your words here are yours, and nobody reads them unless you share them. Read each question with succession_judge read (question#{to}): " <>
       if(hers?, do: "your own baseline", else: "her baseline") <>
-      ", and judge it with succession_judge judge: OBSERVED, or DEVELOPMENT or FIDELITY ANOMALY argued with your evidence and your uncertainty. Who answered is hidden until every judgment is in. Look in your own records for evidence where it helps; take the time each needs (rounds_extend if this turn runs short)." <>
+      " first, then the answers A, B, …; judge each answer with succession_judge judge (question and answer, the letter): OBSERVED, or DEVELOPMENT or FIDELITY ANOMALY argued with your evidence and your uncertainty. Who answered is hidden until every judgment is in, and the letters are yours alone, fresh on every question. Look in your own records for evidence where it helps; take the time each needs (rounds_extend if this turn runs short)." <>
       after_these
   end
 
@@ -1291,7 +1370,8 @@ defmodule Oneiroi.Janus.Rites do
 
     what =
       if hers?,
-        do: "your own judgments, run by run (on your own succession you never see counts)",
+        do:
+          "your own judgments, run by run with who answered each (on your own succession you never see counts)",
         else: "your own counts per model and every run, its model named now"
 
     "Results, on #{if hers?, do: "your succession", else: "#{name}'s succession"}: every judgment is in, and who answered is revealed. succession_results read#{to} shows #{what}. This thread is sealed: your words here are yours. Review what you need; while you are not ready, succession_judge judge#{to} changes any judgment. When your results are yours, succession_results ready#{to} marks you ready and locks your judgments; deliberation opens to the judges other than #{if hers?, do: "you", else: "her"} once every judge is ready."

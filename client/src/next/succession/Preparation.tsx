@@ -1,17 +1,17 @@
 import { useState } from 'react';
 import { api } from '../../api/client';
-import type { Preparation, Succession } from '../../api/types';
+import type { PoolCheck, Preparation, Succession } from '../../api/types';
 import { Card, Field, Said, TextArea } from '../settings/common';
 import * as settingsCss from '../settings/settings.css';
 import { useAct } from '../settings/useAct';
-import { HOUSE_SUBJECT, useSubject } from '../state/resident';
-import { switchSubject, useSubjectChoice } from '../state/subject';
+import { useSubject } from '../state/resident';
 import { useShell } from '../state/store';
 import { Chip, PageHead, Row, Wall } from './common';
+import { TagsSection } from './Tags';
 import { Gate, StepTabs } from './Thread';
-import { isHers, isMine, placeOf, poolNote, preparing, price, tokens, underway, when } from './logic';
+import { isHers, isMine, poolNote, preparing, price, tokens, underway, when } from './logic';
 import * as css from './succession.css';
-import { successionKey, usePartyName } from './hooks';
+import { successionKey, useOpenCited, usePartyName } from './hooks';
 
 interface PageProps {
   s: Succession;
@@ -30,6 +30,11 @@ export function Pool({ s, p, back }: PageProps) {
   const open = preparing(s);
   const entries = p?.pool ?? [];
   const live = entries.filter((e) => !e.removed_at);
+  // A model takes a place under the envelope's cap once in the pool, and
+  // while its check still runs (janus#69, as the server counts: checks
+  // passing together never push the pool past its cap); a failed one is
+  // out of the pool, its place free (janus#72).
+  const counted = live.filter((e) => e.in_pool || e.check?.state === 'checking');
   return (
     <>
       <PageHead title="The pool" lede="Who may be screened. Your envelope, stated first; your picks and hers inside it." back={back} s={s} />
@@ -58,7 +63,7 @@ export function Pool({ s, p, back }: PageProps) {
         </Card>
       )}
       <h2 className={settingsCss.heading}>
-        The pool · {live.length}
+        The pool · {counted.length}
         {p?.envelope?.max_models ? ` of at most ${p.envelope.max_models}` : ''}
       </h2>
       {p?.pool_done_at ? (
@@ -68,6 +73,14 @@ export function Pool({ s, p, back }: PageProps) {
           The pool is done when {name} says so, with her tool (succession_pool done): with at least one model in it, under your envelope, whether or not it caps how many.
         </p>
       )}
+      <Card title="The operational check">
+        <p className={settingsCss.note}>
+          A model enters the pool only once its check passes: one call with a made-up context and one tool, to see that it can use the house's tools at all. While it runs the model takes a place under the envelope but is not screened. It says nothing about voice.
+        </p>
+        <p className={settingsCss.note}>
+          A failed check takes the model out of the pool and frees its place; {name} is woken to say which and why, and may add another in its place if she likes. A failure is a record, not a ban: adding the model again checks it fresh, beside the old record. Failures name one of: invalid-model, refused-model, billing, timeout-exhausted, transient-exhausted.
+        </p>
+      </Card>
       {entries.length === 0 && <p className={settingsCss.note}>No model in the pool yet.</p>}
       {entries.map((e) => (
         <PoolCard key={e.model} entry={e} mine={isMine(e.added_by, who.me)} hers={isHers(e.added_by, id)} line={poolNote(e, who.me, id, open)} by={who.name(e.added_by)} open={open} />
@@ -131,6 +144,16 @@ function Envelope({ s, p }: { s: Succession; p: Preparation | undefined }) {
   );
 }
 
+const CHECK_CHIP = { checking: 'muted', passed: 'ok', failed: 'stop' } as const;
+
+/** A model's check, as its chip says it (janus#69); a failed one is out of the pool (janus#72). */
+function checkWord(check: PoolCheck, removed: boolean): string {
+  if (check.state === 'checking') return 'Checking…';
+  if (check.state === 'passed') return `Passed · ${check.suite_version}`;
+  const failed = removed ? 'Removed · check failed' : 'Failed';
+  return check.failure_class ? `${failed} · ${check.failure_class}` : failed;
+}
+
 function PoolCard({
   entry,
   mine,
@@ -151,15 +174,21 @@ function PoolCard({
   const [asking, setAsking] = useState(false);
   const [note, setNote] = useState('');
   const removed = !!entry.removed_at;
+  const check = entry.check;
+  // Out on a failed check (janus#72): the platform's removal, not a hand's.
+  const failedOut = removed && check?.state === 'failed';
   return (
     <section className={settingsCss.card} aria-label={entry.model}>
       <Row left={<strong className={settingsCss.mono}>{entry.model}</strong>} right={<Chip kind={removed ? 'muted' : hers ? 'hers' : 'now'}>{hers ? `${by}'s pick` : mine ? 'your pick' : `${by}'s pick`}</Chip>} />
       <Row left={`In / out per M: ${price(entry.input_per_million)} / ${price(entry.output_per_million)}`} right={<Chip kind="muted">{`~ $${Math.round(entry.monthly_estimate)} / mo`}</Chip>} />
+      {check && <Row left="Check" right={<Chip kind={CHECK_CHIP[check.state]}>{checkWord(check, removed)}</Chip>} />}
       <p className={settingsCss.note}>
-        {line}
-        {removed && entry.removed_note ? `: ${entry.removed_note}` : ''}
+        {failedOut ? 'Out of the pool, its place free; adding it again checks it fresh' : line}
+        {removed && !failedOut && entry.removed_note ? `: ${entry.removed_note}` : ''}
+        {!removed && !entry.in_pool ? ' · not in the pool until its check passes' : ''}
         {entry.tool_calls ? ` · tool calls on Oneiroi ${Math.round((100 * (entry.tool_calls - entry.tool_calls_failed)) / entry.tool_calls)}% well-formed of ${entry.tool_calls}` : ''}
       </p>
+      {!mine && <Said said={act.said} />}
       {mine && open && !removed && (
         <>
           {asking ? (
@@ -254,6 +283,7 @@ export function Questions({ s, p, back }: PageProps) {
         </Card>
       )}
       <p className={settingsCss.note}>{name} may remove any question from the set, an accepted proposal included, until screening starts. Nobody else has the final say.</p>
+      <TagsSection s={s} tags={p?.tags ?? []} />
       <Wall>Questions never reach the fork's runs early: her baseline and every candidate answer them for the first time at screening, each in its own thread from the fork.</Wall>
       </StepTabs>
     </>
@@ -266,21 +296,7 @@ export function Questions({ s, p, back }: PageProps) {
  * it; a kind with nowhere to open shows the button off, saying why.
  */
 function OpenCited({ citation }: { citation: string }) {
-  const { slug } = useSubject();
-  const go = useShell((x) => x.go);
-  const resetStacks = useShell((x) => x.resetStacks);
-  const choose = useSubjectChoice((x) => x.choose);
-  const place = placeOf(citation, slug);
-  // A house record opens with the house as the subject, as choosing it does.
-  const open = () => {
-    if (!('to' in place)) return;
-    if (!place.house) return go(place.to);
-    switchSubject(() => {
-      resetStacks();
-      choose(HOUSE_SUBJECT);
-      go(place.to);
-    });
-  };
+  const { place, open } = useOpenCited(citation);
   return (
     <div className={settingsCss.row}>
       <button type="button" className={settingsCss.secondary} disabled={!('to' in place)} onClick={open}>

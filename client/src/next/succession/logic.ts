@@ -1,4 +1,4 @@
-import type { Category, ModelCounts, NeedsYouEntry, SuccessionArchive, Party, Preparation, Room, RoomJudgment, ScreeningCounts, Succession, SuccessionState } from '../../api/types';
+import type { Category, JudgingAnswer, JudgingUnit, ModelCounts, NeedsYouEntry, SuccessionArchive, Party, Preparation, Room, RoomJudgment, ScreeningCounts, Succession, SuccessionState } from '../../api/types';
 import { documentPath, RECORD_KINDS } from '../chat/cite';
 import { formatSettings, type Location } from '../state/routes';
 
@@ -17,6 +17,12 @@ export const underway = (s: Succession | null | undefined): s is Succession => !
  * to run on, so the overview is the only page.
  */
 export const locked = (s: Succession | null | undefined): boolean => underway(s) && !s.forked_at;
+
+/**
+ * Whether the fork waits on the backup repository (janus#74): open, no
+ * fork made, no backup set. Nothing is copied until the witness sets one.
+ */
+export const forkWaitsOnBackup = (s: Succession | null | undefined): boolean => !!s && s.state === 'open' && !s.forked_at && !s.backup_url;
 
 /** Preparation (pool, questions, C0, the judges) is open in these two. */
 export const preparing = (s: Succession | null | undefined) => !!s && (s.state === 'open' || s.state === 'forked');
@@ -110,7 +116,7 @@ export function stateWords(s: Succession, name: string, p?: Preparation): string
     case 'proposed':
       return `proposed · waiting on ${name}'s answer`;
     case 'open':
-      return s.forked ? 'open · preparing' : 'open · the fork is being made';
+      return s.forked ? 'open · preparing' : forkWaitsOnBackup(s) ? 'open · the fork waits on the backup repository' : 'open · the fork is being made';
     case 'forked':
       return 'preparing · the pool, the questions, C0, the judges';
     case 'screening':
@@ -132,7 +138,7 @@ export function stateWords(s: Succession, name: string, p?: Preparation): string
     case 'awaiting_next':
       return `a no · waiting on ${name} to say what next`;
     case 'rolling':
-      return 'rolling forward';
+      return s.cutover_failure ? 'the cutover did not run' : 'rolling forward';
     case 'rolled_forward':
       return 'rolled forward';
     case 'rehearsed':
@@ -196,12 +202,12 @@ export const short = (j: { category: Category; favorite: boolean }) =>
   ({ OBSERVED: 'OBS', DEVELOPMENT: 'DEV', 'FIDELITY ANOMALY': 'ANOM' })[j.category] + (j.favorite ? ' ★' : '');
 
 /** The panel's judgments of one model, run by run, each judge's beside the others'. */
-export function panelRows(judgments: RoomJudgment[], model: string): { run: number; by: { party: Party; text: string }[] }[] {
-  const runs = new Map<number, { party: Party; text: string }[]>();
+export function panelRows(judgments: RoomJudgment[], model: string): { run: number; by: { party: Party; text: string; tags: string[] }[] }[] {
+  const runs = new Map<number, { party: Party; text: string; tags: string[] }[]>();
   for (const j of judgments) {
     if (j.model !== model) continue;
     const row = runs.get(j.run) ?? [];
-    row.push({ party: j.party, text: short(j) });
+    row.push({ party: j.party, text: short(j), tags: j.tags ?? [] });
     runs.set(j.run, row);
   }
   return [...runs.entries()].sort((a, b) => a[0] - b[0]).map(([run, by]) => ({ run, by }));
@@ -214,12 +220,23 @@ export function judgmentReady(j: { category: Category | null; argument: string; 
   return j.argument.trim() !== '' && j.evidence.trim() !== '' && !!j.uncertainty;
 }
 
-/** The next run still unjudged after `run`, wrapping round; null when every run is judged. */
-export function nextUnjudged(runs: { run: number; judgment: unknown; failure?: string | null }[], run: number | null): number | null {
-  // A failed run has nothing to judge and is left out of judging (janus#58).
-  const open = runs.filter((r) => !r.judgment && !r.failure);
+/** A unit is judged whole when every answer in it has your judgment (janus#67). */
+export const unitJudged = (u: { answers: { judgment: unknown }[] }) => u.answers.every((a) => !!a.judgment);
+
+/**
+ * The next question still not judged whole after the one at `at` (an
+ * index into the units, in order), wrapping round; null when every
+ * question is judged. A failed run is in no unit (janus#58).
+ */
+export function nextUnjudged(units: { question: number; answers: { judgment: unknown }[] }[], at: number | null): number | null {
+  const open = units.map((u, i) => ({ u, i })).filter(({ u }) => !unitJudged(u));
   if (open.length === 0) return null;
-  return (open.find((r) => run === null || r.run > run) ?? open[0]).run;
+  return (open.find(({ i }) => at === null || i > at) ?? open[0]).u.question;
+}
+
+/** Every answer in your share, flat, each with its question and her baseline: for results, after the reveal. */
+export function answersOf(units: JudgingUnit[] | undefined): (JudgingAnswer & { question: number; question_text: string; baseline: string | null })[] {
+  return (units ?? []).flatMap((u) => u.answers.map((a) => ({ ...a, question: u.question, question_text: u.question_text, baseline: u.baseline })));
 }
 
 /** Dollars a million tokens, as a price reads. */
@@ -411,4 +428,38 @@ export function inFilter(run: { judgment: { category: Category; favorite?: boole
   if (filter === 'all') return true;
   if (!run.judgment) return false;
   return filter === 'favorite' ? !!run.judgment.favorite : run.judgment.category === filter;
+}
+
+/** A tag's id, short (janus#68): "tag 3f2a…". */
+export const shortTag = (tagId: string) => `tag ${tagId.slice(0, 4)}…`;
+
+/**
+ * A judge's tags by slug, in the tag set's order (janus#68): never a
+ * count. An id the set does not hold is named by its short id.
+ */
+export function tagSlugs(ids: string[] | undefined, set: { tag_id: string; slug: string }[] | undefined): string[] {
+  const mine = new Set(ids ?? []);
+  const known = (set ?? []).filter((t) => mine.has(t.tag_id));
+  const unknown = [...mine].filter((id) => !known.some((t) => t.tag_id === id));
+  return [...known.map((t) => t.slug), ...unknown.map(shortTag)];
+}
+
+/**
+ * A failed cutover's record in words (janus#73): the roll-forward's own
+ * refusals named, with what fixes them (the error vocabulary's remedy,
+ * janus.ex); anything else said as recorded. `backup` when setting the
+ * backup repository is the fix.
+ */
+export function cutoverFailure(recorded: string): { words: string; remedy: string; backup: boolean } {
+  switch (recorded) {
+    case 'janus_cutover_no_backup':
+    case 'janus_no_backup':
+      return { words: 'no backup repository is set, so her former self could not be kept and nothing was replaced', remedy: 'Set the backup repository, then run it again.', backup: true };
+    case 'janus_cutover_token':
+      return { words: "the backup repository's token does not open, so her former self could not be kept and nothing was replaced", remedy: 'Set the backup repository again with a token that opens, then run it again.', backup: true };
+    case 'janus_cutover_unnamed':
+      return { words: 'the fork or the nominee is not named', remedy: 'This is a fault to report; running it again will refuse the same way.', backup: false };
+    default:
+      return { words: `it stopped at ${recorded}`, remedy: 'Read what it left before running it again.', backup: false };
+  }
 }

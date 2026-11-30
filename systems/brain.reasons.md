@@ -1031,3 +1031,9 @@ The resident who opens a task by mistake is usually the first to know it; making
 
 ## #132
 The platform did what her edit said and printed it back, and she still read the opposite, because the answer did not say the one number she cared about. A reply that states the consequence in words (parallel, or in order) is read; a layer listing is skimmed. And a refusal that leads with what failed spares the reader from matching a general rule against her own call.
+
+## #133
+The tool is the surface a resident judge reads, so it has to hold the blinding the screens hold: a run number in a tool's answer would carry an identity across questions that the units withhold. Naming the answer the way it is shown, by its question and its letter, leaves her nothing to translate, and refusing a lower-case letter or a quoted number keeps a malformed call visible as what it is.
+
+## #134
+A resident judge acts through her tools, so the tags she applies have to be reachable there, and a slug is the name she reads in the set; an id would be a string to copy, and a slug she misspells is refused rather than matched to a near one, because a malformed call is evidence about the model. Her own definitions are hers to propose from her turns, like her questions.

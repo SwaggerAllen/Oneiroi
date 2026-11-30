@@ -18,11 +18,15 @@ defmodule Oneiroi.Brain.PluginConsent do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat
 
-  @doc "The catalog with the resident's state and the open proposals, for both parties' reads."
-  @spec list(String.t()) :: %{plugins: [map()], proposals: [map()]}
-  def list(resident_id) do
-    _ = AgathosDaimon.plugins_on(resident_id, Plugins.carried())
-    states = Map.new(AgathosDaimon.plugin_states(resident_id), &{&1.key, &1})
+  @doc """
+  The catalog with the resident's state and the open proposals, for
+  both parties' reads. A resident never read before has her memory
+  slots carried over first; with `read_only: true` (a trial's read,
+  janus#70) nothing is recorded, and they read as carried over.
+  """
+  @spec list(String.t(), keyword()) :: %{plugins: [map()], proposals: [map()]}
+  def list(resident_id, opts \\ []) do
+    states = Map.new(states(resident_id, Keyword.get(opts, :read_only, false)), &{&1.key, &1})
 
     plugins =
       for entry <- Plugins.catalog(),
@@ -82,6 +86,30 @@ defmodule Oneiroi.Brain.PluginConsent do
         entry,
         Map.take(state, [:installed, :on, :carried_over, :changed_by, :changed_at])
       )
+
+  defp states(resident_id, false) do
+    _ = AgathosDaimon.plugins_on(resident_id, Plugins.carried())
+    AgathosDaimon.plugin_states(resident_id)
+  end
+
+  # As the carry-over would record them, recording nothing.
+  defp states(resident_id, true) do
+    case AgathosDaimon.plugin_states(resident_id) do
+      [] ->
+        for key <- Plugins.carried(),
+            do: %{
+              key: key,
+              installed: true,
+              on: true,
+              carried_over: true,
+              changed_by: "platform",
+              changed_at: nil
+            }
+
+      rows ->
+        rows
+    end
+  end
 
   # What an agreed change does past the record (seshat#47): an
   # installable plugin's files written into her library on install, its

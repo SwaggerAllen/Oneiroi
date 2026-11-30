@@ -4,6 +4,7 @@ import type {
   Category,
   DisclosureEntry,
   Judging,
+  JudgingEvidence,
   JudgingProgress,
   Room,
   SuccessionArchive,
@@ -1206,6 +1207,8 @@ export const api = {
   clearSuccession: (residentId: string, note: string) => call<void>('POST', `/v1/residents/${residentId}/succession/clear`, { note }),
   // The fork made again for an open succession with none (janus#35).
   retryFork: (residentId: string) => call<void>('POST', `/v1/residents/${residentId}/succession/fork`),
+  // A failed cutover run again once fixed (janus#73), the witness's.
+  retryCutover: (residentId: string, note?: string) => call<void>('POST', `/v1/residents/${residentId}/succession/cutover/retry`, note ? { note } : {}),
   successionBackup: (residentId: string, url: string, token: string) =>
     call<{ visibility: string; push: string }>('PUT', `/v1/residents/${residentId}/succession/backup`, { url, token }),
   /** The envelope, with its cap on the pool's models: null for none (janus#40). */
@@ -1213,6 +1216,8 @@ export const api = {
     call<void>('PUT', `/v1/residents/${residentId}/succession/envelope`, { input_per_million: input, output_per_million: output, max_models: maxModels }),
   poolAdd: (residentId: string, model: string) => call<void>('POST', `/v1/residents/${residentId}/succession/pool`, { model }),
   poolRemove: (residentId: string, model: string, note: string) => call<void>('POST', `/v1/residents/${residentId}/succession/pool/remove`, { model, note }),
+  // Check again: a new operational check record for a pool model, asked by her witness (janus#69).
+  checkPoolModel: (residentId: string, model: string) => call<void>('POST', `/v1/residents/${residentId}/succession/pool/check`, { model }),
   proposeQuestion: (residentId: string, text: string) => call<{ number: number }>('POST', `/v1/residents/${residentId}/succession/questions`, { text }),
   // The whole record, by its citation: no label, nothing else (the witness, 11-26).
   proposeC0: (residentId: string, citation: string) => call<{ number: number }>('POST', `/v1/residents/${residentId}/succession/c0`, { citation }),
@@ -1235,11 +1240,23 @@ export const api = {
   panelJoin: (residentId: string) => call<void>('POST', `/v1/residents/${residentId}/succession/panel/join`),
   panelLeave: (residentId: string, note: string) => call<void>('POST', `/v1/residents/${residentId}/succession/panel/leave`, { note }),
   judging: (residentId: string) => call<{ judging: Judging | null }>('GET', `/v1/residents/${residentId}/succession/judging`),
-  judgeRun: (
+  /** Evidence from her record for the question on screen (janus#70): searched now, kept nowhere, never cached. */
+  judgingEvidence: (residentId: string, question: number) =>
+    call<{ evidence: JudgingEvidence | null }>('GET', `/v1/residents/${residentId}/succession/judging/evidence?question=${question}`),
+  /** Judges one answer, addressed by question and this judge's letter for it (janus#67). */
+  judgeAnswer: (
     residentId: string,
-    run: number,
+    question: number,
+    answer: string,
     j: { category: Category; argument: string; evidence: string; uncertainty: Uncertainty | null; favorite: boolean },
-  ) => call<void>('POST', `/v1/residents/${residentId}/succession/runs/${run}/judgment`, j),
+  ) => call<void>('POST', `/v1/residents/${residentId}/succession/judging/judge`, { question, answer, ...j }),
+  // Tags (janus#68): her witness decides her proposals and retires accepted ones; a judge puts one on an answer, or the baseline.
+  decideSuccessionTag: (residentId: string, number: number, accept: boolean, note: string) =>
+    call<void>('POST', `/v1/residents/${residentId}/succession/tags/${number}/decide`, { accept, note }),
+  retireTag: (residentId: string, tagId: string, note: string) =>
+    call<void>('POST', `/v1/residents/${residentId}/succession/tags/${encodeURIComponent(tagId)}/retire`, { note }),
+  tagAnswer: (residentId: string, question: number, answer: string, tagId: string, apply: boolean) =>
+    call<void>('POST', `/v1/residents/${residentId}/succession/judging/tag`, { question, answer, tag_id: tagId, apply }),
   resultsReady: (residentId: string) => call<void>('POST', `/v1/residents/${residentId}/succession/results/ready`),
   room: (residentId: string) => call<{ room: Room | null }>('GET', `/v1/residents/${residentId}/succession/room`),
   roomAct: (residentId: string, act: 'say' | 'skip' | 'rest' | 'leave', text: string) =>

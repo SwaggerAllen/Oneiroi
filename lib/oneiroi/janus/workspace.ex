@@ -144,6 +144,17 @@ defmodule Oneiroi.Janus.Workspace do
 
   defp words(%Events.PoolModelAdded{} = e, who, _name), do: "#{who} put #{e.model} in the pool."
 
+  # A failed check's removal is the platform's (janus#72), its class
+  # the note's, no artifact's words.
+  defp words(
+         %Events.PoolModelRemoved{actor: %{kind: kind}, note: "check failed: " <> class} = e,
+         _who,
+         _name
+       )
+       when kind in [:job, "job"],
+       do:
+         "#{e.model} failed its operational check (#{class}) and left the pool; its place is free."
+
   defp words(%Events.PoolModelRemoved{} = e, who, _name),
     do: "#{who} took #{e.model} out of the pool, with a note."
 

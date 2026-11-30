@@ -9,7 +9,7 @@ A resident's succession, as the witness watches it (janus#3 to #5, on
 `/v1/residents/:id/succession` and `/v1/catalog`). Built 2026-11-25 from
 the mocks the witness approved (canvas HxVULHoUubBez279kEAnqt: the
 Succession steps, Pool, Catalog on Regression, Questions, C0, Propose
-from Records, Judges, Judge a run, Results, One model, Ready,
+from Records, Judges, Judge a run (now Judging unit and Revealed unit), Results, One model, Ready,
 Deliberation, Evidence, Encounter and consents, Farewell, Chat banner,
 Outcome, Disclosure log and Her side boards).
 
@@ -46,6 +46,11 @@ The witness's rulings the screens hold to:
   witness, 2026-11-26): its steps show no way in and say "The steps open
   once the fork is made", and a page reached by link or hash goes to the
   overview. The backup and "Make the fork again" stay on the overview.
+  The fork waits on the backup repository (janus#74): while she has said
+  yes and none is set, the first step says "Waiting on the backup
+  repository" with **Set the backup repository ›** down to the backup
+  card, whose line says the fork waits on it; "Make the fork again" is
+  not offered then, and setting it says the fork is being made.
 - Reached from the Settings sheet's **Succession** row (a resident's
   rows only), from the chat banner while one is underway (always the
   overview), from the
@@ -81,7 +86,9 @@ The witness's rulings the screens hold to:
   ended) not reached, with a line from the state (pool size, questions
   in her set, C0 in and frozen, the judges, screening's progress as each
   answer lands ("n of N runs answered, f failed · her baseline b of B",
-  janus#58, in the "Now" chip and the chat banner too), the panel's
+  janus#58, in the "Now" chip and the chat banner too; on the Screening
+  step, "Screening under protocol-…" once screening recorded its
+  framework, janus#66), the panel's
   recommendation, her nominee, the farewell's times) and "Open ›" on a
   step that has a page and has been reached. Preparation (judges, pool,
   questions, C0) is in hand all at once. Steps done fold behind one
@@ -128,6 +135,21 @@ The witness's rulings the screens hold to:
   out before screening,
   and **Take it out…** asks why first. Adding is on Regression's catalog
   (screen:next-settings), linked from here.
+  The operational check (janus#69, #72): a card says a model enters the
+  pool only once its check passes (one call with a made-up context and
+  one tool; while it runs the model takes a place under the envelope but
+  is not screened; nothing about voice), that a failed check takes the
+  model out and frees its place, she is woken and may add another, that
+  a failure is a record, not a ban (adding it again checks it fresh),
+  and the five failure classes. Each entry with a check shows it:
+  "Checking…", "Passed · <suite version>", or, for a model a failed
+  check took out, "Removed · check failed · <failure class>" with "Out
+  of the pool, its place free; adding it again checks it fresh" and no
+  **Check again** (the server refuses one, `janus_check_out`; an add is
+  the way back); an entry added before the check shows nothing extra.
+  An entry not yet in the pool says so, and the heading's "n of at most
+  m" counts the models in the pool and those whose check still runs, as
+  the server's cap does, never a failed one.
 - **The questions** (`questions`). Over her set, while it is open, its
   gate (janus#48, #52): the version now, "n of m ready", each judge's
   seat (ready, not yet, no mark, waived, invited and not answered), and
@@ -135,7 +157,17 @@ The witness's rulings the screens hold to:
   she has opened the set to her judges. Her set, and when she said it was set
   (woken then to choose C0, janus#42); what judges proposed, with
   her answer (accepted, waiting on her, declined with her note); your
-  proposal while preparation is open.
+  proposal while preparation is open. Under them, **Tags** (janus#68;
+  canvas HxVULHoUubBez279kEAnqt, Tags): "Up to 5 tags", her proposals
+  (a slug and its definition in her words) waiting on you with a note
+  field she reads, **Accept** and **Decline** (`POST .../tags/<number>/decide`);
+  the accepted tags, each with its slug, definition, short id ("tag
+  3f2a…") and **Retire**, which asks why before **Retire it** (`POST
+  .../tags/<tag_id>/retire`); then the declined and retired, greyed, a
+  retired tag keeping its id and the note. Read-only once screening has
+  started, and it says so. A line says ids are kept for good and a
+  reworded meaning is a new proposal; a wall that tags are not scales:
+  no totals, rankings or scores over them, anywhere.
 - **C0** (`c0`). What is in, raw first, each with who proposed or
   selected it and when she accepted; what waits on her; declined or
   removed with her note; the freeze when she has frozen it, and when she reopened it with her note (janus#46). Each item
@@ -161,37 +193,70 @@ The witness's rulings the screens hold to:
   judges and never deliberates), invited, in, or left with why. **Join
   as a judge**, or **Leave as a judge…** with why, while preparation is
   open.
-- **Judge a run** (`judge`, `judge/<run>`). "Run n of N", the question,
-  her baseline from the fork, this run (a refusal in its own words, a
-  failure said plainly), and no model until the reveal. OBSERVED,
-  DEVELOPMENT or FIDELITY ANOMALY; the latter two need your argument,
-  evidence and an uncertainty before Save. A favorite, yes or nothing.
-  **Save, next run** goes to the next unjudged run, and to results when
-  none is left. Locked once you are ready. Opened with every run that
-  answered judged and no run named (the witness, 2026-11-28: it showed
-  one already judged), it says so instead, with **Results** and
-  **Review from the first run**, and whether the reveal waits on others. A failed run (janus#58) shows
-  its failure and no classification: it says there is nothing to judge
-  and that the reveal never waits on it; it is never the next run, the
-  count reads "n of N judged" over the runs that answered, and a line
-  says how many failed and are left out. On one model's page it is
-  "failed · left out", with no "Change ›".
+- **Judging** (`judge`, `judge/<question>`; canvas HxVULHoUubBez279kEAnqt,
+  Judging unit and Revealed unit). One question at a time (janus#67): a
+  pager, "‹ Question k of n ›", over your share's questions; the
+  question; then **Baseline (her model)**, always first, in her colour,
+  "always first · not judged"; then **Answer A**, **Answer B**… in your
+  own order for this question, fresh per question and per judge (a line
+  says so), each with its words (a refusal in its own words) and its own
+  classification: OBSERVED, DEVELOPMENT or FIDELITY ANOMALY, the latter
+  two needing your argument, evidence and an uncertainty before Save, and
+  a favorite, yes or nothing. Saved by question and letter (`POST
+  .../judging/judge`); **Save answer A** saves one, and the last unsaved
+  answer's button, **Save, next question**, goes on to the next question
+  not judged whole, and to results when none is left. Never a run number
+  or a model before the reveal; after it, "Answer A · <model>". "Judged:
+  k of n questions" (your share, judged whole). Locked once you are
+  ready. Opened with every question judged and none named (the witness,
+  2026-11-28: it showed one already judged), it says so instead, with
+  **Results** and **Review from the first question**, and whether the
+  reveal waits on others. A failed run (janus#58) is in no question: it
+  has no answer, so nothing shows it here. Over the pager, "Screening
+  under protocol-…", the framework the screening recorded at its start
+  (janus#66), nothing when none was. Tag toggles (janus#68): the
+  accepted, live tags as chips on the baseline ("Your tags on the
+  baseline · yours alone") and on each answer ("Tags · one tap applies
+  or removes"), pressed where you applied one; a tap shows at once,
+  saves by question and letter, or "baseline" (`POST
+  .../judging/tag`), and reads again after; a refusal takes the tap
+  back and says why. Your own only, never anyone else's and never a
+  count; locked once you are ready. **Evidence from her record**
+  (janus#70, #72, spec decision 8), a card under the answers only while
+  the succession is in judging (never during screening) and your judging
+  is open (gone once you are ready): her meaning search over her
+  record with the shown question's words (`GET
+  .../judging/evidence?question=N`, `Cache-Control: no-store`), run when
+  that question shows and for it alone, "Searched for “…” over her
+  record, when this question opened." Each record found is its citation
+  (her slug left off) as a link, "design/x.md ›", opening where the app
+  already opens a citation (as C0's Open ›: Records, the chat at a turn,
+  Time at a day), or, for a kind with nowhere to open, the citation with
+  why; its words beneath in quotes. "Searching her record…" while it
+  runs, "Nothing in her record came close to this question." when
+  empty. A note closes it: "Searched for this question only; kept
+  nowhere…". Nothing persists: the query has its own key outside the
+  succession's (a save does not search again), `staleTime: 0` and
+  `gcTime: 0`, so it is dropped as the question leaves the screen and
+  paging back searches again; the app persists no queries and writes
+  none of it to browser storage.
 - **Your results** (`results`) and **one model** (`results/<model>`).
-  After the reveal: your counts per model, its runs beside her baseline
-  with your judgment, "Change ›" until you are ready. Before it: how many
-  you have judged of the runs that answered (failed runs left out,
-  janus#58), and the panel's judging below it, so the page says who the
+  After the reveal: your counts per model, its answers beside her baseline
+  with your judgment, each as "Q<n> · Answer <letter> · run <n>" (the run
+  only after the reveal, janus#67), "Change ›" (to that question) until
+  you are ready. Before it: "k of n questions" you have judged whole, and
+  the panel's judging below it, so the page says who the
   reveal waits on. Once any run is judged, a row of pills narrows both
   pages (the witness, 2026-11-29): All, OBSERVED, DEVELOPMENT, FIDELITY
   ANOMALY, ★ Favorites, one pressed at a time. On Your results a filter
-  other than All lists the matching runs across every model, "n runs ·
+  other than All lists the matching answers across every model, "n answers ·
   <filter>", each card naming its model once revealed (never before);
   on one model's page it narrows that model's runs. A run not judged is
   in All alone.
 - **Ready to deliberate** (`ready`). Each judge's ready, and **Ready**,
   which locks your judgments.
-- **The panel's judging** (janus#59), a card on Judge a run (under "n of
-  N judged by you") and on Ready to deliberate, shown to the witness, her
+- **The panel's judging** (janus#59), a card on Judging (under "Judged:
+  k of n questions") and on Ready to deliberate, shown to the witness, her
   and her panel alike, and to a witness not on the panel ("You are not on
   this panel") too. One row per judge: the name ("You" for yours), "n of
   N judged" over their share, a state chip ("judging · n left"; with
@@ -205,7 +270,7 @@ The witness's rulings the screens hold to:
   a resident judge with every run judged and not ready, it wakes her to
   review her results and mark ready (janus#60), as the reveal itself
   does. A line says each
-  judging wake hands a resident judge the batch's count of runs, the next
+  judging wake hands a resident judge the batch's count of questions (janus#67), the next
   when those are judged, the same again twice if her turn ends with some
   left and then a turn given here, that ready opens at the reveal, and
   that you see counts only.
@@ -238,7 +303,8 @@ The witness's rulings the screens hold to:
   - **Yours**: your own counts, locked, read-only.
   - **Panel**: one model at a time (a select), each run's question and
     every judge's category and favorite, hers among them because she
-    judged.
+    judged, a judge to a line with their tags by slug beside it
+    (janus#68), never a count.
 - **Her evidence, her nomination** (`evidence`). When it was served to
   her (from the log); the channel: her questions and the judges'
   answers, with **Answer** under a question of hers still unanswered;
@@ -256,13 +322,23 @@ The witness's rulings the screens hold to:
   archive, models and judges named, never served to her (2026-11-26):
   every judgment as a list, one card per model, its runs in order with
   the question's number, and under each run every judge by name with
-  their category and favorite, argument, evidence and uncertainty; then
+  their category and favorite, their tags by slug (janus#68, never a
+  count), argument, evidence and uncertainty; then
   the room's posts with who, round and time; then the drafts, each with
   its model or withheld, who drafted it, its basis and who endorsed it.
   Once ended, **Clear the succession** (janus#65, the witness,
   2026-11-29), with a why and asked twice: the screens go back to where
   a new succession starts, its records kept, this page and its archive
   no longer showing it.
+  While rolling, **Rolling forward**; or, when the cutover did not run
+  (janus#73, the witness, 2026-11-30), **The cutover did not run** in
+  its place: the failure in words (no backup repository set, its token
+  not opening, the fork or nominee unnamed, or the recorded site said as
+  it is) with what fixes it, **Set the backup repository ›** back to the
+  steps page's backup card when that is the fix, and **Run it again**,
+  held until a backup is set when its want was the failure. The steps
+  page's Now line says "the cutover did not run", with **Why, and run it
+  again ›** to here. Clearing a stuck dry run is not built.
 - **Disclosure log** (`log`). Every serving, newest first: to whom, the
   stage, what, its reference and digest.
 - **Her side** (`hers`). Her succession tools by name and what each

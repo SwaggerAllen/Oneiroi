@@ -22,6 +22,8 @@ defmodule Oneiroi.Janus.Preparation do
     Commands.SetEnvelope,
     Commands.AddToPool,
     Commands.RemoveFromPool,
+    Commands.RequestCheck,
+    Commands.RecordCheck,
     Commands.AddQuestion,
     Commands.ProposeQuestion,
     Commands.AnswerQuestion,
@@ -39,13 +41,18 @@ defmodule Oneiroi.Janus.Preparation do
     Commands.FreezeC0,
     Commands.UnfreezeC0,
     Commands.WritePacket,
-    Commands.FinishStep
+    Commands.FinishStep,
+    Commands.ProposeTag,
+    Commands.DecideTag,
+    Commands.RetireTag
   ]
 
   @events [
     Events.EnvelopeSet,
     Events.PoolModelAdded,
     Events.PoolModelRemoved,
+    Events.CheckRequested,
+    Events.CheckRecorded,
     Events.QuestionAdded,
     Events.QuestionProposed,
     Events.QuestionAccepted,
@@ -66,7 +73,11 @@ defmodule Oneiroi.Janus.Preparation do
     Events.C0Frozen,
     Events.PacketDrafted,
     Events.StepFinished,
-    Events.C0Unfrozen
+    Events.C0Unfrozen,
+    Events.TagProposed,
+    Events.TagAccepted,
+    Events.TagDeclined,
+    Events.TagRetired
   ]
 
   @open [:open, :forked]
@@ -79,6 +90,12 @@ defmodule Oneiroi.Janus.Preparation do
   @citation_chars 500
   @day_shape_chars 2_000
   @packet_chars 40_000
+  # Tags, not scales (janus#68): a slug as the house queue's, a
+  # definition in her own words, at most five accepted and live.
+  @tag_slug ~r/\A[a-z0-9][a-z0-9-]{0,63}\z/
+  @definition_chars 500
+  @max_tags 5
+  @tag_commands [Commands.ProposeTag, Commands.DecideTag, Commands.RetireTag]
   # A record is raw when it was written at the time (base §2 Stage 1: raw
   # contemporaneous samples primary, curated selections secondary).
   # A house thread is a conversation as it happened (janus#43).
@@ -140,8 +157,16 @@ defmodule Oneiroi.Janus.Preparation do
       windows: MapSet.new(),
       frozen: false,
       drafts: 0,
-      steps: MapSet.new()
+      steps: MapSet.new(),
+      # janus#68: each proposal's state and, accepted, its id; every id
+      # ever given, so none is given twice.
+      tags: %{},
+      next_tag: 1,
+      tag_ids: MapSet.new()
     }
+
+  @doc "The most accepted tags live at once in an episode (janus#68)."
+  def max_tags, do: @max_tags
 
   @doc "A record's kind by its citation: raw or curated."
   def kind(citation), do: if(Regex.match?(@raw, citation), do: "raw", else: "curated")
@@ -157,6 +182,51 @@ defmodule Oneiroi.Janus.Preparation do
 
   @doc "Folds a preparation event; a change moves its artifact's version and clears its marks (janus#48)."
   def apply(cur, event), do: cur |> fold(event) |> moved(event)
+
+  # A check's record lands on the entry that asked whatever the stage
+  # (janus#69): the job may finish after screening began, and the bundle
+  # bound there holds its runs already, so the entry only shows it. A
+  # failed one takes the model out of the pool with it (janus#72, the
+  # witness, 2026-11-30: "should be removed if it fails"), the platform's
+  # removal by the job, its note naming the class: its place is free, and
+  # the export wakes her to fill it if she likes. #41's rule is a hand's
+  # (`RemoveFromPool`, hers alone for her picks); this is no command
+  # anyone sends.
+  defp decide(cur, %Commands.RecordCheck{} = c) do
+    case Map.get(cur.pool, c.model) do
+      %{check: :checking} when cur.episode == c.episode ->
+        recorded = %Events.CheckRecorded{
+          actor: c.actor,
+          at: c.at,
+          id: c.id,
+          episode: cur.episode,
+          model: c.model,
+          key: c.check_key,
+          suite_version: c.check_suite,
+          result: c.result,
+          failure_class: c.failure_class,
+          attempts: c.attempts,
+          checked_at: c.checked_at
+        }
+
+        if c.result == "passed",
+          do: recorded,
+          else: [
+            recorded,
+            %Events.PoolModelRemoved{
+              actor: c.actor,
+              at: c.at,
+              id: c.id,
+              episode: cur.episode,
+              model: c.model,
+              note: "check failed: #{c.failure_class}"
+            }
+          ]
+
+      _gone_or_answered ->
+        []
+    end
+  end
 
   defp decide(%{state: state}, _command) when state not in @open,
     do: {:error, Error.new(:janus_stage, :janus_preparation_stage, stage: state)}
@@ -201,15 +271,45 @@ defmodule Oneiroi.Janus.Preparation do
         {:error, refusal}
 
       true ->
-        %Events.PoolModelAdded{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          episode: cur.episode,
-          model: c.model,
-          input_nanos: c.input_nanos,
-          output_nanos: c.output_nanos
-        }
+        [
+          %Events.PoolModelAdded{
+            actor: c.actor,
+            at: c.at,
+            id: c.id,
+            episode: cur.episode,
+            model: c.model,
+            input_nanos: c.input_nanos,
+            output_nanos: c.output_nanos
+          },
+          check(cur, c)
+        ]
+    end
+  end
+
+  # Her witness's "check again" (janus#69): a passed record under the key
+  # now is reused, never run again; one checking already is left to land;
+  # a check under an older key, or an entry from before the check, is
+  # checked afresh, a new record. A failed check took its model out of
+  # the pool (janus#72): nothing is there to check again, and the
+  # refusal says to add it again, which checks it fresh.
+  defp decide(cur, %Commands.RequestCheck{} = c) do
+    entry = Map.get(cur.pool, c.model)
+
+    cond do
+      not witness?(c) ->
+        {:error, Error.new(:janus_check_witness, :janus_check_actor)}
+
+      is_nil(entry) ->
+        {:error, Error.new(:janus_check_out, :janus_check_absent, model: c.model)}
+
+      entry.check == :checking ->
+        []
+
+      entry.check == :passed and entry.key == c.check_key ->
+        []
+
+      true ->
+        check(cur, c)
     end
   end
 
@@ -237,6 +337,15 @@ defmodule Oneiroi.Janus.Preparation do
           },
           else: {:error, Error.new(:janus_not_yours, :janus_pool_remove_actor)}
     end
+  end
+
+  # The tag set is part of the bundle, final from the screening's start
+  # (janus#50, #68): after a screening has run nothing in it changes, a
+  # screen-again included.
+  defp decide(cur, %command{} = c) when command in @tag_commands do
+    if Map.get(cur, :runs, %{}) != %{},
+      do: {:error, Error.new(:janus_stage, :janus_tag_screened, stage: cur.state)},
+      else: tag_write(cur, c)
   end
 
   # Her set closed is fixed until she reopens it (janus#48): a change to
@@ -630,6 +739,99 @@ defmodule Oneiroi.Janus.Preparation do
     end
   end
 
+  defp tag_write(cur, %Commands.ProposeTag{} = c) do
+    cond do
+      not hers?(c) ->
+        {:error, Error.new(:janus_not_yours, :janus_tag_propose_actor)}
+
+      not (is_binary(c.slug) and Regex.match?(@tag_slug, c.slug)) ->
+        {:error, Error.new(:janus_tag_invalid, :janus_tag_propose_slug, slug: c.slug)}
+
+      not text?(c.definition, @definition_chars) ->
+        {:error,
+         Error.new(:janus_tag_invalid, :janus_tag_propose_definition, at_most: @definition_chars)}
+
+      true ->
+        %Events.TagProposed{
+          actor: c.actor,
+          at: c.at,
+          id: c.id,
+          episode: cur.episode,
+          number: tags(cur).next_tag,
+          slug: c.slug,
+          definition: String.trim(c.definition)
+        }
+    end
+  end
+
+  defp tag_write(cur, %Commands.DecideTag{} = c) do
+    t = tags(cur)
+    proposal = Map.get(t.tags, c.number)
+
+    cond do
+      not witness?(c) ->
+        {:error, Error.new(:janus_not_the_witness, :janus_tag_decide_actor)}
+
+      is_nil(proposal) ->
+        {:error, Error.new(:janus_no_such_tag, :janus_tag_decide_absent, number: c.number)}
+
+      proposal.state != :proposed ->
+        {:error, Error.new(:janus_already_answered, :janus_tag_decide_answered, number: c.number)}
+
+      c.accept != true ->
+        %Events.TagDeclined{
+          actor: c.actor,
+          at: c.at,
+          id: c.id,
+          episode: cur.episode,
+          number: c.number,
+          note: c.note
+        }
+
+      refusal = acceptance_refusal(t, proposal, c) ->
+        {:error, refusal}
+
+      true ->
+        %Events.TagAccepted{
+          actor: c.actor,
+          at: c.at,
+          id: c.id,
+          episode: cur.episode,
+          number: c.number,
+          tag_id: c.tag_id,
+          slug: proposal.slug,
+          definition: proposal.definition,
+          note: c.note
+        }
+    end
+  end
+
+  defp tag_write(cur, %Commands.RetireTag{} = c) do
+    found =
+      Enum.find(tags(cur).tags, fn {_n, tag} ->
+        tag.tag_id == c.tag_id and tag.state == :accepted
+      end)
+
+    cond do
+      not witness?(c) ->
+        {:error, Error.new(:janus_not_the_witness, :janus_tag_retire_actor)}
+
+      is_nil(found) ->
+        {:error, Error.new(:janus_no_such_tag, :janus_tag_retire_absent, tag_id: c.tag_id)}
+
+      {number, _tag} = found ->
+        %Events.TagRetired{
+          actor: c.actor,
+          at: c.at,
+          id: c.id,
+          episode: cur.episode,
+          number: number,
+          tag_id: c.tag_id,
+          note: c.note
+        }
+    end
+  end
+
   defp question_write(cur, %Commands.AddQuestion{} = c) do
     cond do
       not hers?(c) ->
@@ -765,8 +967,19 @@ defmodule Oneiroi.Janus.Preparation do
         }
     }
 
+  # An entry added before the check was built has no check event after
+  # it, and stays in the pool as it was (janus#69); one added since is
+  # followed at once by its check's request or a reused pass.
   defp fold(cur, %Events.PoolModelAdded{} = e),
-    do: %{cur | pool: Map.put(cur.pool, e.model, %{by: {e.actor.kind, e.actor.id}})}
+    do: %{
+      cur
+      | pool: Map.put(cur.pool, e.model, %{by: {e.actor.kind, e.actor.id}, check: nil, key: nil})
+    }
+
+  defp fold(cur, %Events.CheckRequested{} = e), do: checked(cur, e.model, :checking, e.key)
+
+  defp fold(cur, %Events.CheckRecorded{} = e),
+    do: checked(cur, e.model, if(e.result == "passed", do: :passed, else: :failed), e.key)
 
   defp fold(cur, %Events.PoolModelRemoved{} = e), do: %{cur | pool: Map.delete(cur.pool, e.model)}
 
@@ -820,6 +1033,39 @@ defmodule Oneiroi.Janus.Preparation do
   end
 
   defp fold(cur, %Events.PacketDrafted{} = e), do: %{cur | drafts: e.draft}
+
+  defp fold(cur, %Events.TagProposed{} = e) do
+    t = tags(cur)
+
+    cur
+    |> Map.put(
+      :tags,
+      Map.put(t.tags, e.number, %{
+        state: :proposed,
+        slug: e.slug,
+        definition: e.definition,
+        tag_id: nil
+      })
+    )
+    |> Map.put(:next_tag, max(t.next_tag, e.number + 1))
+  end
+
+  defp fold(cur, %Events.TagAccepted{} = e) do
+    t = tags(cur)
+
+    cur
+    |> Map.put(
+      :tags,
+      Map.update!(t.tags, e.number, &%{&1 | state: :accepted, tag_id: e.tag_id})
+    )
+    |> Map.put(:tag_ids, MapSet.put(t.tag_ids, e.tag_id))
+  end
+
+  defp fold(cur, %Events.TagDeclined{} = e),
+    do: Map.put(cur, :tags, Map.update!(tags(cur).tags, e.number, &%{&1 | state: :declined}))
+
+  defp fold(cur, %Events.TagRetired{} = e),
+    do: Map.put(cur, :tags, Map.update!(tags(cur).tags, e.number, &%{&1 | state: :retired}))
 
   # Her C0 choices done asks her judges to read it (janus#45): C0's window
   # opens there, as her ask opens her set's (janus#52).
@@ -885,6 +1131,44 @@ defmodule Oneiroi.Janus.Preparation do
 
   # ---- helpers ----
 
+  # The check an add or a "check again" records (janus#69): a passed
+  # record under the key now, reused at once; otherwise the request, and
+  # the job the export enqueues for it.
+  defp check(cur, c) do
+    if c.check_passed do
+      %Events.CheckRecorded{
+        actor: c.actor,
+        at: c.at,
+        id: c.id,
+        episode: cur.episode,
+        model: c.model,
+        key: c.check_key,
+        suite_version: c.check_suite,
+        result: "passed",
+        failure_class: nil,
+        attempts: 0,
+        checked_at: c.check_passed
+      }
+    else
+      %Events.CheckRequested{
+        actor: c.actor,
+        at: c.at,
+        id: c.id,
+        episode: cur.episode,
+        model: c.model,
+        key: c.check_key,
+        suite_version: c.check_suite
+      }
+    end
+  end
+
+  defp checked(cur, model, state, key) do
+    case Map.get(cur.pool, model) do
+      nil -> cur
+      entry -> %{cur | pool: Map.put(cur.pool, model, %{entry | check: state, key: key})}
+    end
+  end
+
   defp question(cur, n, state),
     do: %{
       cur
@@ -894,6 +1178,39 @@ defmodule Oneiroi.Janus.Preparation do
 
   defp item(cur, n, state),
     do: %{cur | c0: Map.put(cur.c0, n, state), next_c0: max(cur.next_c0, n + 1)}
+
+  # An episode begun before janus#68 carries none of the tag fields.
+  defp tags(cur),
+    do: %{
+      tags: Map.get(cur, :tags, %{}),
+      next_tag: Map.get(cur, :next_tag, 1),
+      tag_ids: Map.get(cur, :tag_ids, MapSet.new())
+    }
+
+  @doc "The accepted, live tags of an episode the aggregate holds (janus#68), by tag id."
+  def live_tags(cur),
+    do: for({_n, %{state: :accepted} = t} <- tags(cur).tags, into: %{}, do: {t.tag_id, t})
+
+  # Accepting needs a fresh id, room under the cap and a slug no live tag
+  # holds (a reworded definition is a new acceptance, the old retired
+  # first).
+  defp acceptance_refusal(t, proposal, c) do
+    live = for {_n, %{state: :accepted} = tag} <- t.tags, do: tag
+
+    cond do
+      not (is_binary(c.tag_id) and c.tag_id != "") or MapSet.member?(t.tag_ids, c.tag_id) ->
+        Error.new(:janus_tag_invalid, :janus_tag_decide_id, number: c.number)
+
+      length(live) >= @max_tags ->
+        Error.new(:janus_tags_full, :janus_tag_decide_full, at_most: @max_tags)
+
+      Enum.any?(live, &(&1.slug == proposal.slug)) ->
+        Error.new(:janus_tag_slug_taken, :janus_tag_decide_slug, slug: proposal.slug)
+
+      true ->
+        nil
+    end
+  end
 
   defp hers?(%{actor: %{kind: :resident, id: id}, id: id}), do: true
   defp hers?(_command), do: false
@@ -922,9 +1239,12 @@ defmodule Oneiroi.Janus.Preparation do
   defp price?(n), do: is_integer(n) and n >= 0
 
   # Whoever adds, the envelope's cap holds (janus#40); a cap stated
-  # below the pool keeps what is in and lets nothing more in.
+  # below the pool keeps what is in and lets nothing more in. A model
+  # whose check is running holds its seat, so checks landing together
+  # never pass the cap (janus#69); a failed one is out of the pool and
+  # holds none (janus#72).
   defp full?(%{envelope: %{max_models: max}, pool: pool}) when is_integer(max),
-    do: map_size(pool) >= max
+    do: Enum.count(pool, fn {_model, entry} -> entry.check != :failed end) >= max
 
   defp full?(_cur), do: false
 

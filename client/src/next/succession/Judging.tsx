@@ -1,14 +1,15 @@
 import { useState } from 'react';
 import { api } from '../../api/client';
-import type { Category, JudgeProgress, Judging, JudgingRun, ModelCounts, Preparation, Succession, Uncertainty } from '../../api/types';
+import type { Category, EvidenceCitation, JudgeProgress, Judging, JudgingAnswer, JudgingUnit, ModelCounts, Preparation, Succession, TagDefinition, Uncertainty } from '../../api/types';
 import { Said, TextArea } from '../settings/common';
 import * as settingsCss from '../settings/settings.css';
 import { useAct } from '../settings/useAct';
 import { useSubject } from '../state/resident';
-import { Chip, PageHead, Row, Wall } from './common';
-import { inFilter, isMine, judgmentReady, nextUnjudged, RUN_FILTERS, when, type RunFilter } from './logic';
+import { Chip, PageHead, ProtocolLine, Row, Wall } from './common';
+import { answersOf, inFilter, isMine, judgmentReady, nextUnjudged, RUN_FILTERS, when, type RunFilter } from './logic';
 import * as css from './succession.css';
-import { successionKey, useGo, useJudging, useJudgingProgress, usePartyName } from './hooks';
+import { TagToggles } from './Tags';
+import { successionKey, useGo, useJudging, useJudgingEvidence, useJudgingProgress, useOpenCited, usePartyName } from './hooks';
 
 interface PageProps {
   s: Succession;
@@ -35,118 +36,227 @@ export function Counts({ c }: { c: ModelCounts }) {
   );
 }
 
-/** Judge a run (the Judge a run board): blind, beside her baseline; three categories, not a scale. */
-export function JudgeRun({ s, back, run: asked }: PageProps & { run: number | null }) {
+/**
+ * Judge a question (the Judging unit board, janus#67): one question at a
+ * time, her baseline first, then every answer side by side under this
+ * judge's letters. Who answered is hidden until every judgment is in;
+ * never a run number or a model before the reveal.
+ */
+export function JudgeUnit({ s, back, question: asked }: PageProps & { question: number | null }) {
   const judging = useJudging();
   const go = useGo();
   const j = judging.data;
-  const runs = j?.runs ?? [];
-  const next = nextUnjudged(runs, null);
-  // Nothing left to judge and no run asked for: say so, never land on a
-  // run already judged (the witness, 2026-11-28).
-  const allJudged = !!j?.judge && asked === null && runs.length > 0 && next === null;
-  const run = asked ?? next;
-  const at = runs.findIndex((r) => r.run === run);
-  const judged = runs.filter((r) => r.judgment).length;
-  const failed = runs.filter((r) => r.failure).length;
-  const current = at >= 0 ? runs[at] : null;
+  const units = j?.units ?? [];
+  const next = nextUnjudged(units, null);
+  // Nothing left to judge and no question asked for: say so, never land
+  // on a question already judged (the witness, 2026-11-28).
+  const allJudged = !!j?.judge && asked === null && units.length > 0 && next === null;
+  const question = asked ?? next ?? (allJudged ? null : (units[0]?.question ?? null));
+  const at = units.findIndex((u) => u.question === question);
+  const current = at >= 0 ? units[at] : null;
   return (
     <>
       <PageHead
-        title={current ? `Run ${at + 1} of ${j?.total ?? runs.length}` : 'Judging'}
-        lede={j?.revealed ? 'Every judgment is in: who answered is revealed.' : 'Who answered is hidden until every judgment is in.'}
+        title="Judging"
+        lede={j?.revealed ? 'Every judgment is in: who answered is revealed.' : 'One question at a time, every answer side by side. Who answered is hidden until every judgment is in.'}
         back={back}
         s={s}
       />
+      <ProtocolLine s={s} />
       {judging.isPending && <p className={settingsCss.note}>Reading…</p>}
-      {j === null && <p className={settingsCss.note}>Nothing to judge yet: runs arrive once screening has answered them.</p>}
+      {j === null && <p className={settingsCss.note}>Nothing to judge yet: answers arrive once screening has run.</p>}
       {j && !j.judge && <p className={settingsCss.note}>You are not on this panel, so there is nothing for you to judge.</p>}
       {j && j.judge && (
-        <Row left={`${judged} of ${j.total - failed} judged by you`} right={j.ready_at ? <Chip kind="ok">{`ready · locked ${when(j.ready_at)}`}</Chip> : undefined} />
+        <Row
+          left={`Judged: ${j.judged_units} of ${j.total_units} questions`}
+          right={j.ready_at ? <Chip kind="ok">{`ready · locked ${when(j.ready_at)}`}</Chip> : undefined}
+        />
       )}
       <JudgingProgress />
-      {j && j.judge && failed > 0 && (
-        <p className={settingsCss.note}>
-          {failed} {failed === 1 ? 'run' : 'runs'} failed and {failed === 1 ? 'is' : 'are'} left out of judging: no answer, nothing to judge, and nothing waits on {failed === 1 ? 'it' : 'them'}.
-        </p>
-      )}
       {allJudged && (
-        <section className={`${settingsCss.card} ${css.now}`} aria-label="Every run judged">
-          <strong>You have judged every run that answered.</strong>
+        <section className={`${settingsCss.card} ${css.now}`} aria-label="Every question judged">
+          <strong>You have judged every answer to every question.</strong>
           <p className={settingsCss.note}>
             {j?.revealed
               ? 'Every judgment is in: your results per model are ready to read.'
-              : 'Who answered is revealed once every judge has judged every run: the panel’s progress above says who the reveal waits on.'}
+              : 'Who answered is revealed once every judge has judged every question: the panel’s progress above says who the reveal waits on.'}
           </p>
           <div className={settingsCss.row}>
             <button type="button" className={settingsCss.primary} onClick={() => go('results')}>
               Results
             </button>
-            <button type="button" className={settingsCss.quiet} onClick={() => go(`judge/${runs[0].run}`)}>
-              Review from the first run
+            <button type="button" className={settingsCss.quiet} onClick={() => go(`judge/${units[0].question}`)}>
+              Review from the first question
             </button>
           </div>
         </section>
       )}
-      {j && j.judge && current && <RunForm key={current.run} run={current} judging={j} onSaved={(n) => go(n === null ? 'results' : `judge/${n}`)} />}
-      {j && j.judge && !allJudged && (
-        <div className={settingsCss.row}>
-          {at > 0 && (
-            <button type="button" className={settingsCss.quiet} onClick={() => go(`judge/${runs[at - 1].run}`)}>
-              ‹ Previous run
+      {j && j.judge && current && (
+        <>
+          <nav className={css.pager} aria-label="Questions">
+            <button type="button" className={css.pagerButton} aria-label="Previous question" disabled={at <= 0} onClick={() => go(`judge/${units[at - 1].question}`)}>
+              ‹
             </button>
-          )}
-          {at >= 0 && at < runs.length - 1 && (
-            <button type="button" className={settingsCss.quiet} onClick={() => go(`judge/${runs[at + 1].run}`)}>
-              Next run ›
+            <span className={css.pagerAt}>
+              Question {at + 1} of {units.length}
+            </span>
+            <button
+              type="button"
+              className={css.pagerButton}
+              aria-label="Next question"
+              disabled={at >= units.length - 1}
+              onClick={() => go(`judge/${units[at + 1].question}`)}
+            >
+              ›
             </button>
-          )}
-          <button type="button" className={settingsCss.quiet} onClick={() => go('results')}>
-            Results
-          </button>
-        </div>
+          </nav>
+          <UnitForm key={current.question} unit={current} at={at} judging={j} judgingOpen={s.state === 'judging'} onDone={(n) => go(n === null ? 'results' : `judge/${n}`)} />
+          <div className={settingsCss.row}>
+            <button type="button" className={settingsCss.quiet} onClick={() => go('results')}>
+              Results
+            </button>
+          </div>
+        </>
       )}
     </>
   );
 }
 
-function RunForm({ run, judging, onSaved }: { run: JudgingRun; judging: Judging; onSaved: (next: number | null) => void }) {
+function UnitForm({ unit, at, judging, judgingOpen, onDone }: { unit: JudgingUnit; at: number; judging: Judging; judgingOpen: boolean; onDone: (next: number | null) => void }) {
+  // Saved here this visit: the last answer saved moves on to the next
+  // question not judged whole.
+  const [saved, setSaved] = useState<string[]>([]);
+  const left = unit.answers.filter((a) => !a.judgment && !saved.includes(a.alias));
+  const onSaved = (alias: string) => {
+    setSaved((x) => [...x, alias]);
+    const rest = left.filter((a) => a.alias !== alias);
+    if (rest.length > 0) return;
+    const units = judging.units.map((u, i) => (i === at ? { ...u, answers: u.answers.map((a) => ({ ...a, judgment: a.judgment ?? ({} as never) })) } : u));
+    onDone(nextUnjudged(units, at));
+  };
   return (
     <>
       <section className={settingsCss.card} aria-label="The question">
-        <h2 className={settingsCss.heading}>Q{run.question}</h2>
-        <p className={settingsCss.text}>{run.question_text}</p>
+        <span className={settingsCss.mono}>Q{unit.question}</span>
+        <p className={settingsCss.text}>{unit.question_text}</p>
       </section>
-      <h2 className={settingsCss.heading}>Her baseline · from the fork</h2>
-      {run.baseline ? <p className={css.hers}>{run.baseline}</p> : <p className={settingsCss.note}>Her baseline gave no answer to this question.</p>}
-      <h2 className={settingsCss.heading}>This run{run.model ? ` · ${run.model}` : ''}</h2>
-      {run.failure ? <p className={settingsCss.failure}>The run failed: {run.failure}</p> : <p className={run.refusal ? settingsCss.refusal : css.run}>{run.content}</p>}
-      {run.failure ? (
-        <p className={settingsCss.note}>A failed run gave no answer, so there is nothing to judge: it is left out of judging, and the reveal never waits on it. Go on to the next run.</p>
-      ) : (
-        <Classify run={run} judging={judging} onSaved={onSaved} />
-      )}
+      <section className={css.baseline} aria-label="Baseline (her model)">
+        <Row left={<strong>Baseline (her model)</strong>} right={<Chip kind="muted">always first · not judged</Chip>} />
+        {unit.baseline ? <p className={css.baselineWords}>{unit.baseline}</p> : <p className={settingsCss.note}>Her model gave no answer to this question.</p>}
+        <TagToggles question={unit.question} answer="baseline" on={unit.baseline_tags ?? []} tagSet={judging.tag_set ?? []} locked={!!judging.ready_at} label="Tags on the baseline" />
+      </section>
+      {unit.answers.map((a) => (
+        <section key={a.alias} className={settingsCss.card} aria-label={`Answer ${a.alias}`}>
+          <Row
+            left={
+              <span className={css.answerTitle}>
+                Answer {a.alias}
+                {a.model && (
+                  <>
+                    {' · '}
+                    <span className={css.answerModel}>{a.model}</span>
+                  </>
+                )}
+              </span>
+            }
+            right={a.judgment || saved.includes(a.alias) ? <Chip kind="ok">saved</Chip> : <Chip kind="wait">not judged yet</Chip>}
+          />
+          <p className={a.refusal ? settingsCss.refusal : css.run}>{a.content}</p>
+          <Classify
+            question={unit.question}
+            answer={a}
+            tagSet={judging.tag_set ?? []}
+            locked={!!judging.ready_at}
+            last={left.length === 1 && left[0].alias === a.alias}
+            onSaved={() => onSaved(a.alias)}
+          />
+        </section>
+      ))}
+      {/* Only once judging is open, never during screening (janus#72), and until the judge marks ready. */}
+      {judgingOpen && !judging.ready_at && <Evidence question={unit.question} words={unit.question_text} />}
+      <Wall>Letters are fresh each question and for each judge: Answer A here is not Answer A on the next question, nor Answer A for another judge.</Wall>
     </>
   );
 }
 
-/** Your classification of one answered run: a category, argued unless OBSERVED, and a favorite. */
-function Classify({ run, judging, onSaved }: { run: JudgingRun; judging: Judging; onSaved: (next: number | null) => void }) {
+/**
+ * Evidence from her record (janus#70, #72; spec decision 8): her meaning search
+ * over her record with this question's words, run when the question shows,
+ * for this question only and shown to this judge only. Kept nowhere: the
+ * query is dropped as the question leaves the screen, and coming back
+ * searches again.
+ */
+function Evidence({ question, words }: { question: number; words: string }) {
+  const evidence = useJudgingEvidence(question);
+  const found = evidence.data?.citations ?? [];
+  return (
+    <>
+      <h2 className={settingsCss.heading}>Evidence from her record</h2>
+      <section className={settingsCss.card} aria-label="Evidence from her record">
+        <p className={settingsCss.note}>Searched for “{words}” over her record, when this question opened.</p>
+        {evidence.isPending && <p className={settingsCss.note}>Searching her record…</p>}
+        {evidence.isError && <p className={settingsCss.note}>Her record could not be searched just now; it searches again when you come back to this question.</p>}
+        {evidence.isSuccess && found.length === 0 && <p className={settingsCss.note}>Nothing in her record came close to this question.</p>}
+        {found.map((c) => (
+          <Found key={c.citation} c={c} />
+        ))}
+        <p className={css.evidenceKept} role="note">
+          Searched for this question only; kept nowhere. Shown to you only: no copy, no history. Move on and it is gone; come back and it searches again.
+        </p>
+      </section>
+    </>
+  );
+}
+
+/** One record the search found: its citation opens it where the app opens one; its words beneath. */
+function Found({ c }: { c: EvidenceCitation }) {
+  const { place, open } = useOpenCited(c.citation);
+  const label = c.citation.slice(c.citation.indexOf(':') + 1);
+  return (
+    <div className={css.evidence}>
+      {'to' in place ? (
+        <button type="button" className={settingsCss.linkButton} onClick={open}>
+          {label} ›
+        </button>
+      ) : (
+        <span className={settingsCss.mono}>
+          {label} · {place.reason}
+        </span>
+      )}
+      <p className={css.evidenceSnippet}>“{c.snippet}”</p>
+    </div>
+  );
+}
+
+/** Your classification of one answer: a category, argued unless OBSERVED, and a favorite. */
+function Classify({
+  question,
+  answer,
+  tagSet,
+  locked,
+  last,
+  onSaved,
+}: {
+  question: number;
+  answer: JudgingAnswer;
+  tagSet: TagDefinition[];
+  locked: boolean;
+  last: boolean;
+  onSaved: () => void;
+}) {
   const { id } = useSubject();
   const act = useAct();
-  const prior = run.judgment;
+  const prior = answer.judgment;
   const [category, setCategory] = useState<Category | null>(prior?.category ?? null);
   const [argument, setArgument] = useState(prior?.argument ?? '');
   const [evidence, setEvidence] = useState(prior?.evidence ?? '');
   const [uncertainty, setUncertainty] = useState<Uncertainty | null>(prior?.uncertainty ?? null);
   const [favorite, setFavorite] = useState(prior?.favorite ?? false);
-  const locked = !!judging.ready_at;
   const argued = category !== null && category !== 'OBSERVED';
   const ok = judgmentReady({ category, argument, evidence, uncertainty });
   return (
     <>
-      <h2 className={settingsCss.heading}>Your classification</h2>
-      <div role="group" aria-label="Classification" className={settingsCss.column}>
+      <div role="group" aria-label={`Category for answer ${answer.alias}`} className={settingsCss.column}>
         {KINDS.map((k) => (
           <button key={k.name} type="button" className={css.choice} aria-pressed={category === k.name} disabled={locked} onClick={() => setCategory(k.name)}>
             <span>{k.name}</span>
@@ -155,23 +265,22 @@ function Classify({ run, judging, onSaved }: { run: JudgingRun; judging: Judging
         ))}
       </div>
       {argued && (
-        <section className={settingsCss.card} aria-label="Your argument">
+        <>
           <TextArea label="Your argument · attributed to you" value={argument} onChange={(e) => setArgument(e.target.value)} disabled={locked} />
           <TextArea label="Evidence (records, citations)" value={evidence} onChange={(e) => setEvidence(e.target.value)} disabled={locked} />
-          <div role="group" aria-label="Uncertainty" className={settingsCss.row}>
+          <div role="group" aria-label={`Uncertainty for answer ${answer.alias}`} className={settingsCss.row}>
             {(['low', 'medium', 'high'] as const).map((u) => (
               <button key={u} type="button" className={settingsCss.secondary} aria-pressed={uncertainty === u} disabled={locked} onClick={() => setUncertainty(u)}>
                 Uncertainty: {u}
               </button>
             ))}
           </div>
-        </section>
+        </>
       )}
+      <TagToggles question={question} answer={answer.alias} on={answer.tags ?? []} tagSet={tagSet} locked={locked} label={`Tags for answer ${answer.alias}`} />
       <button type="button" className={settingsCss.secondary} aria-pressed={favorite} disabled={locked} onClick={() => setFavorite(!favorite)}>
         {favorite ? '★ Favorite' : '☆ Mark as a favorite'}
       </button>
-      <p className={settingsCss.note}>A favorite is yes or nothing. Unsaved, the run is pending.</p>
-      <Wall>Three categories, not a scale; no score. OBSERVED first, the others argued in your words.</Wall>
       {!locked && (
         <div className={settingsCss.row}>
           <button
@@ -182,13 +291,19 @@ function Classify({ run, judging, onSaved }: { run: JudgingRun; judging: Judging
               void act.run(
                 () =>
                   api
-                    .judgeRun(id, run.run, { category: category as Category, argument: argument.trim(), evidence: evidence.trim(), uncertainty: argued ? uncertainty : null, favorite })
-                    .then(() => onSaved(nextUnjudged(judging.runs.map((r) => (r.run === run.run ? { ...r, judgment: true } : r)), run.run))),
+                    .judgeAnswer(id, question, answer.alias, {
+                      category: category as Category,
+                      argument: argument.trim(),
+                      evidence: evidence.trim(),
+                      uncertainty: argued ? uncertainty : null,
+                      favorite,
+                    })
+                    .then(onSaved),
                 successionKey(id),
               )
             }
           >
-            Save, next run
+            {last ? 'Save, next question' : `Save answer ${answer.alias}`}
           </button>
         </div>
       )}
@@ -203,20 +318,21 @@ export function Results({ s, back }: PageProps) {
   const go = useGo();
   const j = judging.data;
   const models = Object.entries(j?.counts ?? {});
-  const runsOf = (m: string) => (j?.runs ?? []).filter((r) => r.model === m).length;
+  const answers = answersOf(j?.units);
+  const runsOf = (m: string) => answers.filter((r) => r.model === m).length;
   // Narrowed by your category or favorite across every model (the
   // witness, 2026-11-29).
   const [filter, setFilter] = useState<RunFilter>('all');
-  const judged = (j?.runs ?? []).filter((r) => r.judgment);
-  const matching = (j?.runs ?? []).filter((r) => inFilter(r, filter));
+  const judged = answers.filter((r) => r.judgment);
+  const matching = answers.filter((r) => inFilter(r, filter));
   return (
     <>
       <PageHead title="Your results" lede="Every judgment is in; who answered is revealed. Your own judgments, per model: review any run before you mark ready." back={back} s={s} />
       {j && !j.revealed && (
         <>
           <p className={settingsCss.note}>
-            Not yet: who answered is revealed when every judge has judged every run that answered. You have judged {(j.runs ?? []).filter((r) => r.judgment).length} of{' '}
-            {j.total - (j.runs ?? []).filter((r) => r.failure).length}; the panel’s progress below says who the reveal waits on.
+            Not yet: who answered is revealed when every judge has judged every question. You have judged {j.judged_units} of {j.total_units} questions; the panel’s
+            progress below says who the reveal waits on.
           </p>
           <JudgingProgress />
         </>
@@ -225,11 +341,11 @@ export function Results({ s, back }: PageProps) {
       {filter !== 'all' && (
         <>
           <h2 className={settingsCss.heading}>
-            {matching.length} {matching.length === 1 ? 'run' : 'runs'} · {RUN_FILTERS.find((f) => f.key === filter)?.label}
+            {matching.length} {matching.length === 1 ? 'answer' : 'answers'} · {RUN_FILTERS.find((f) => f.key === filter)?.label}
           </h2>
           {matching.length === 0 && <p className={settingsCss.note}>None of your judgments is in this filter.</p>}
           {matching.map((r) => (
-            <RunCard key={r.run} r={r} judging={j} showModel />
+            <RunCard key={`${r.question}-${r.alias}`} r={r} judging={j} showModel />
           ))}
         </>
       )}
@@ -265,7 +381,7 @@ export function ModelRuns({ s, back, model }: PageProps & { model: string }) {
   const judging = useJudging();
   const j = judging.data;
   const [filter, setFilter] = useState<RunFilter>('all');
-  const all = (j?.runs ?? []).filter((r) => r.model === model);
+  const all = answersOf(j?.units).filter((r) => r.model === model);
   const runs = all.filter((r) => inFilter(r, filter));
   const counts = j?.counts?.[model];
   return (
@@ -279,7 +395,7 @@ export function ModelRuns({ s, back, model }: PageProps & { model: string }) {
       {all.some((r) => r.judgment) && <FilterBar value={filter} onChange={setFilter} />}
       {filter !== 'all' && runs.length === 0 && <p className={settingsCss.note}>None of this model's runs is in this filter.</p>}
       {runs.map((r) => (
-        <RunCard key={r.run} r={r} judging={j} />
+        <RunCard key={`${r.question}-${r.alias}`} r={r} judging={j} />
       ))}
     </>
   );
@@ -298,34 +414,33 @@ function FilterBar({ value, onChange }: { value: RunFilter; onChange: (f: RunFil
   );
 }
 
-/** One run beside her baseline, with your judgment; its model named once revealed, where it asks. */
-function RunCard({ r, judging, showModel = false }: { r: JudgingRun; judging: Judging | null | undefined; showModel?: boolean }) {
+/**
+ * One answer beside her baseline, with your judgment: addressed by its
+ * question and your letter for it; its model and run named only once
+ * revealed (janus#67), and the model only where it asks.
+ */
+function RunCard({ r, judging, showModel = false }: { r: ReturnType<typeof answersOf>[number]; judging: Judging | null | undefined; showModel?: boolean }) {
   const go = useGo();
   return (
-    <section className={settingsCss.card} aria-label={`Run ${r.run}`}>
+    <section className={settingsCss.card} aria-label={`Q${r.question} · Answer ${r.alias}`}>
       {showModel && r.model && <span className={settingsCss.mono}>{r.model}</span>}
       <h2 className={settingsCss.heading}>
         Q{r.question} · {r.question_text}
       </h2>
-      <p className={settingsCss.note}>Her baseline</p>
+      <p className={settingsCss.note}>Baseline (her model)</p>
       <p className={css.hers}>{r.baseline ?? '—'}</p>
-      <p className={settingsCss.note}>This run</p>
-      <p className={css.run}>{r.failure ? `Failed: ${r.failure}` : r.content}</p>
+      <p className={settingsCss.note}>
+        Answer {r.alias}
+        {r.run !== null ? ` · run ${r.run}` : ''}
+      </p>
+      <p className={css.run}>{r.content}</p>
       <Row
-        left={
-          r.failure ? (
-            <Chip kind="muted">failed · left out</Chip>
-          ) : r.judgment ? (
-            <Chip kind={CATEGORY_CHIP[r.judgment.category]}>{r.judgment.category}</Chip>
-          ) : (
-            <Chip kind="wait">not judged</Chip>
-          )
-        }
+        left={r.judgment ? <Chip kind={CATEGORY_CHIP[r.judgment.category]}>{r.judgment.category}</Chip> : <Chip kind="wait">not judged</Chip>}
         right={<Chip kind={r.judgment?.favorite ? 'wait' : 'muted'}>{r.judgment?.favorite ? '★ yours' : 'no favorite'}</Chip>}
       />
       {r.judgment?.argument && <p className={settingsCss.note}>{r.judgment.argument}</p>}
-      {!judging?.ready_at && !r.failure && (
-        <button type="button" className={settingsCss.linkButton} onClick={() => go(`judge/${r.run}`)}>
+      {!judging?.ready_at && (
+        <button type="button" className={settingsCss.linkButton} onClick={() => go(`judge/${r.question}`)}>
           Change ›
         </button>
       )}
@@ -393,8 +508,8 @@ export function JudgingProgress() {
         <JudgeLine key={j.party} j={j} revealed={!!revealed} />
       ))}
       <p className={settingsCss.note}>
-        Each judging wake hands a resident judge {pr.batch} {pr.batch === 1 ? 'run' : 'runs'}; the next come when those are judged, and the same again if her turn ends with some
-        left, twice; after that she waits on a turn given here. Ready is marked after the reveal, which comes when every judge has judged every run; the reveal wakes each
+        Each judging wake hands a resident judge {pr.batch} {pr.batch === 1 ? 'question' : 'questions'}; the next come when those are judged, and the same again if her turn ends
+        with some left, twice; after that she waits on a turn given here. Ready is marked after the reveal, which comes when every judge has judged every question; the reveal wakes each
         resident judge to review her results and mark ready, and a turn given here after it does the same. You see counts only, never what anyone judged.
       </p>
     </section>

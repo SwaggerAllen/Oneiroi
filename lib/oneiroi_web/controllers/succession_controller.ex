@@ -11,6 +11,7 @@ defmodule OneiroiWeb.SuccessionController do
   alias Oneiroi.Config.Secret
   alias Oneiroi.Gaia
   alias Oneiroi.Janus
+  alias Oneiroi.Janus.Store.Pool
   alias OpenApiSpex.Schema
 
   tags(["succession"])
@@ -27,8 +28,12 @@ defmodule OneiroiWeb.SuccessionController do
     :envelope,
     :pool_add,
     :pool_remove,
+    :pool_check,
     :log,
-    :retry_fork
+    :retry_fork,
+    :retry_cutover,
+    :tag_decide,
+    :tag_retire
   ]
   plug(:witnessed when action in @witness_only)
   plug(:member when action not in @witness_only and action != :catalog)
@@ -129,6 +134,23 @@ defmodule OneiroiWeb.SuccessionController do
 
   def pool_add(conn, _params),
     do: problem(conn, 422, :fields_required, :web_succession_pool_add_model, "model is required")
+
+  operation(:pool_check,
+    summary:
+      "Check a pool model again (janus#69): a fresh operational check, a new record; a passed record under the key now is reused",
+    parameters: [id: [in: :path, type: :string]],
+    request_body:
+      {"the model", "application/json",
+       %Schema{type: :object, required: [:model], properties: %{model: %Schema{type: :string}}}},
+    responses: [no_content: "asked"]
+  )
+
+  def pool_check(conn, %{"id" => id, "model" => model}) when is_binary(model),
+    do: respond(conn, Janus.check_again(id, model, actor(conn)))
+
+  def pool_check(conn, _params),
+    do:
+      problem(conn, 422, :fields_required, :web_succession_pool_check_model, "model is required")
 
   operation(:pool_remove,
     summary: "Take one of your picks out of the pool, with why",
@@ -317,6 +339,26 @@ defmodule OneiroiWeb.SuccessionController do
 
   def retry_fork(conn, %{"id" => id}), do: respond(conn, Janus.retry_fork(id, actor(conn)))
 
+  operation(:retry_cutover,
+    summary:
+      "Run a failed cutover again once its failure is fixed (janus#73), her witness's: while rolling with a failure standing; the same guarded roll-forward, queued once",
+    parameters: [id: [in: :path, type: :string]],
+    request_body:
+      {"why, optional", "application/json",
+       %Schema{type: :object, properties: %{note: %Schema{type: :string}}}},
+    responses: [no_content: "queued"]
+  )
+
+  def retry_cutover(conn, %{"id" => id} = params) do
+    note =
+      case params["note"] do
+        note when is_binary(note) and note != "" -> note
+        _none -> "fixed; the cutover run again"
+      end
+
+    respond(conn, Janus.retry_cutover(id, note, actor(conn)))
+  end
+
   operation(:backup,
     summary:
       "Set the repository the whole original is exported to before a cutover, with a token shown to nobody again",
@@ -373,7 +415,7 @@ defmodule OneiroiWeb.SuccessionController do
 
   operation(:judging,
     summary:
-      "Your runs to judge, blind until every judgment is in: each with its question, her baseline beside it and your judgment; after the reveal, who answered and your own counts per model",
+      "Your units to judge (janus#67), one a question: its text, her baseline (identified, never aliased), and every answered run under a letter of your own order, with your judgment of each; no run number or model until every judgment is in, then each answer's run and model and your own counts per model",
     parameters: [id: [in: :path, type: :string]],
     responses: [ok: {"your judging", "application/json", %Schema{type: :object}}]
   )
@@ -389,38 +431,84 @@ defmodule OneiroiWeb.SuccessionController do
             judge: view.judge?,
             ready_at: view.ready_at,
             revealed: view.revealed,
-            total: view.total,
+            total_units: view.total_units,
+            judged_units: view.judged_units,
             counts: view.counts,
-            runs:
-              Enum.map(view.runs, fn r ->
-                r
-                |> Map.take([
-                  :run,
-                  :question,
-                  :question_text,
-                  :content,
-                  :refusal,
-                  :failure,
-                  :baseline,
-                  :model
-                ])
-                |> Map.put(
-                  :judgment,
-                  r.judgment &&
-                    Map.take(r.judgment, [
-                      :category,
-                      :argument,
-                      :evidence,
-                      :uncertainty,
-                      :favorite,
-                      :at
-                    ])
-                )
-              end)
+            tag_set: view.tag_set,
+            units: Enum.map(view.units, &unit_json(&1, view.revealed))
           }
         })
     end
   end
+
+  # The run and the model ride only after the reveal (janus#67); the view
+  # has already left them out before it, and this holds the line again.
+  defp unit_json(u, revealed) do
+    %{
+      question: u.question,
+      question_text: u.question_text,
+      baseline: u.baseline,
+      baseline_tags: u.baseline_tags,
+      answers:
+        Enum.map(u.answers, fn a ->
+          %{
+            alias: a.alias,
+            content: a.content,
+            refusal: a.refusal,
+            model: if(revealed, do: a.model),
+            run: if(revealed, do: a.run),
+            tags: a.tags,
+            judgment:
+              a.judgment &&
+                Map.take(a.judgment, [
+                  :category,
+                  :argument,
+                  :evidence,
+                  :uncertainty,
+                  :favorite,
+                  :at
+                ])
+          }
+        end)
+    }
+  end
+
+  operation(:judging_evidence,
+    summary:
+      "Evidence from her record for one question of your units (janus#70): her meaning search over her record with the question's words, each hit its citation, its opening and its score; only while you judge, served to you alone, kept nowhere (Cache-Control: no-store)",
+    parameters: [
+      id: [in: :path, type: :string],
+      question: [in: :query, type: :integer, required: true]
+    ],
+    responses: [ok: {"the evidence", "application/json", %Schema{type: :object}}]
+  )
+
+  def judging_evidence(conn, %{"id" => id} = params) do
+    conn = put_resp_header(conn, "cache-control", "no-store")
+
+    case Janus.judging_evidence(id, whole(params["question"]), party(conn), actor(conn)) do
+      {:ok, evidence} ->
+        json(conn, %{evidence: evidence})
+
+      # The refusal names what there is (janus#70): the questions of
+      # your units.
+      {:error, %{kind: :janus_no_such_question, details: details} = e} ->
+        error(conn, 422, %{e | meaning: Keyword.get(details, :named, e.meaning)})
+
+      result ->
+        respond(conn, result)
+    end
+  end
+
+  # A whole number as given, or what was given, to be named back.
+  defp whole(s) when is_binary(s) do
+    case Integer.parse(s) do
+      {n, ""} -> n
+      _other -> s
+    end
+  end
+
+  defp whole(other), do: other
 
   operation(:judging_progress,
     summary:
@@ -446,14 +534,17 @@ defmodule OneiroiWeb.SuccessionController do
     do: respond(conn, Janus.give_judge_turn(id, to_string(params["party"]), actor(conn)))
 
   operation(:judge,
-    summary: "Your judgment of one run: OBSERVED, or DEVELOPMENT or FIDELITY ANOMALY argued",
-    parameters: [id: [in: :path, type: :string], run: [in: :path, type: :integer]],
+    summary:
+      "Your judgment of one answer, named by its question and your letter for it (janus#67): OBSERVED, or DEVELOPMENT or FIDELITY ANOMALY argued",
+    parameters: [id: [in: :path, type: :string]],
     request_body:
       {"the judgment", "application/json",
        %Schema{
          type: :object,
-         required: [:category],
+         required: [:question, :answer, :category],
          properties: %{
+           question: %Schema{type: :integer},
+           answer: %Schema{type: :string, description: "the letter your unit shows it under"},
            category: %Schema{type: :string},
            argument: %Schema{type: :string},
            evidence: %Schema{type: :string},
@@ -464,7 +555,7 @@ defmodule OneiroiWeb.SuccessionController do
     responses: [no_content: "judged"]
   )
 
-  def judge(conn, %{"id" => id, "run" => run} = params) do
+  def judge(conn, %{"id" => id} = params) do
     attrs = %{
       category: params["category"],
       argument: params["argument"],
@@ -473,8 +564,103 @@ defmodule OneiroiWeb.SuccessionController do
       favorite: params["favorite"] == true
     }
 
-    respond(conn, Janus.judge_run(id, integer(run), attrs, actor(conn)))
+    case Janus.judge_answer(id, params["question"], params["answer"], attrs, actor(conn)) do
+      # The refusal names what there is (janus#67): the questions, or the
+      # letters this question has for you.
+      {:error, %{kind: :janus_no_such_answer, details: details} = e} ->
+        error(conn, 422, %{e | meaning: Keyword.get(details, :named, e.meaning)})
+
+      result ->
+        respond(conn, result)
+    end
   end
+
+  operation(:tag,
+    summary:
+      "Your tag on one whole answer, or off it (janus#68): the answer named by its question and your letter for it, or \"baseline\" for her baseline; an accepted tag of the set by its id. Yours alone until the room opens; never counted",
+    parameters: [id: [in: :path, type: :string]],
+    request_body:
+      {"the tag", "application/json",
+       %Schema{
+         type: :object,
+         required: [:question, :answer, :tag_id, :apply],
+         properties: %{
+           question: %Schema{type: :integer},
+           answer: %Schema{
+             type: :string,
+             description: "the letter your unit shows it under, or baseline"
+           },
+           tag_id: %Schema{type: :string},
+           apply: %Schema{type: :boolean}
+         }
+       }},
+    responses: [no_content: "applied or removed"]
+  )
+
+  def tag(conn, %{"id" => id} = params) do
+    case Janus.tag_answer(
+           id,
+           params["question"],
+           params["answer"],
+           params["tag_id"],
+           params["apply"],
+           actor(conn)
+         ) do
+      {:error, %{kind: :janus_no_such_answer, details: details} = e} ->
+        error(conn, 422, %{e | meaning: Keyword.get(details, :named, e.meaning)})
+
+      result ->
+        respond(conn, result)
+    end
+  end
+
+  operation(:tag_decide,
+    summary:
+      "Accept or decline her proposed tag by its number, with your note (janus#68): an accepted definition takes a fresh, durable id; at most five accepted tags live",
+    parameters: [id: [in: :path, type: :string], number: [in: :path, type: :integer]],
+    request_body:
+      {"the decision", "application/json",
+       %Schema{
+         type: :object,
+         required: [:accept, :note],
+         properties: %{accept: %Schema{type: :boolean}, note: %Schema{type: :string}}
+       }},
+    responses: [no_content: "decided"]
+  )
+
+  def tag_decide(conn, %{"id" => id, "number" => n, "accept" => accept, "note" => note})
+      when is_boolean(accept) and is_binary(note) do
+    case Janus.decide_tag(id, integer(n), accept, note, actor(conn)) do
+      {:ok, _tag_id} -> send_resp(conn, 204, "")
+      other -> respond(conn, other)
+    end
+  end
+
+  def tag_decide(conn, _params),
+    do:
+      problem(
+        conn,
+        422,
+        :fields_required,
+        :web_succession_tag_decide_fields,
+        "accept (true or false) and note are required"
+      )
+
+  operation(:tag_retire,
+    summary:
+      "Retire an accepted tag by its id, with your note (janus#68): it keeps its id, readable as what was accepted",
+    parameters: [id: [in: :path, type: :string], tag_id: [in: :path, type: :string]],
+    request_body:
+      {"why", "application/json",
+       %Schema{type: :object, required: [:note], properties: %{note: %Schema{type: :string}}}},
+    responses: [no_content: "retired"]
+  )
+
+  def tag_retire(conn, %{"id" => id, "tag_id" => tag_id, "note" => note}) when is_binary(note),
+    do: respond(conn, Janus.retire_tag(id, tag_id, note, actor(conn)))
+
+  def tag_retire(conn, _params),
+    do: problem(conn, 422, :fields_required, :web_succession_tag_retire_note, "note is required")
 
   operation(:results_ready,
     summary: "Mark your results ready: your judgments lock",
@@ -582,6 +768,11 @@ defmodule OneiroiWeb.SuccessionController do
       room ->
         models = Map.new(room.runs, &{&1.run, &1.model})
 
+        tags =
+          room.tags
+          |> Enum.filter(& &1.run)
+          |> Enum.group_by(&{&1.party, &1.run}, & &1.tag_id)
+
         json(conn, %{
           room: %{
             round: room.succession.round,
@@ -615,7 +806,9 @@ defmodule OneiroiWeb.SuccessionController do
                   :favorite
                 ])
                 |> Map.put(:model, models[j.run])
-              end)
+                |> Map.put(:tags, Map.get(tags, {j.party, j.run}, []))
+              end),
+            tag_set: room.tag_set
           }
         })
     end
@@ -787,7 +980,11 @@ defmodule OneiroiWeb.SuccessionController do
             tool_calls_failed: failed,
             added_at: p.added_at,
             removed_at: p.removed_at,
-            removed_note: p.removed_note
+            removed_note: p.removed_note,
+            # Its operational check (janus#69): null on an entry from
+            # before the check, which is in the pool as it was.
+            check: pool_check(p),
+            in_pool: Pool.in_pool?(p)
           }
         end),
       questions:
@@ -837,6 +1034,8 @@ defmodule OneiroiWeb.SuccessionController do
           prep.marks,
           &Map.take(&1, [:action, :party, :kind, :ready, :version, :note, :at])
         ),
+      # Her tag definitions, every state, by number (janus#68).
+      tags: Enum.map(prep.tags, &tag_json/1),
       packet_drafts: prep.drafts,
       consents: Enum.map(prep.consents, &Map.take(&1, [:attempt, :party, :yes, :note, :at])),
       goodbyes: Enum.map(prep.goodbyes, &Map.take(&1, [:party, :at])),
@@ -847,6 +1046,19 @@ defmodule OneiroiWeb.SuccessionController do
         )
     }
   end
+
+  # One tag definition as the screens read it (janus#68): its id once
+  # accepted, and when it last changed.
+  defp tag_json(t),
+    do: %{
+      tag_id: t.tag_id,
+      number: t.number,
+      slug: t.slug,
+      definition: t.definition,
+      state: t.state,
+      note: t.note,
+      at: t.retired_at || t.decided_at || t.proposed_at
+    }
 
   # Dollars a million tokens from nano-dollars a token, and back.
   defp per_million(nanos), do: nanos / 1000
@@ -894,6 +1106,9 @@ defmodule OneiroiWeb.SuccessionController do
       fork_sequence: row.fork_sequence,
       forked_at: row.forked_at,
       fork_failure: row.fork_failure,
+      # Why the cutover did not run, as recorded (janus#73): the site
+      # of the refusal, never a message.
+      cutover_failure: row.cutover_failure,
       backup_url: row.backup_url,
       backup_visibility: row.backup_visibility,
       backup_push: row.backup_push,
@@ -901,6 +1116,7 @@ defmodule OneiroiWeb.SuccessionController do
       ended_at: row.ended_at,
       baseline_model: row.baseline_model,
       screening_started_at: row.screening_started_at,
+      framework_version: row.framework_version,
       screening_finished_at: row.screening_finished_at,
       runs_answered: row.runs_answered,
       runs_failed: row.runs_failed,
@@ -959,6 +1175,16 @@ defmodule OneiroiWeb.SuccessionController do
         )
         |> halt()
   end
+
+  defp pool_check(%{check_state: nil}), do: nil
+
+  defp pool_check(p),
+    do: %{
+      state: p.check_state,
+      failure_class: p.check_failure_class,
+      suite_version: p.check_suite_version,
+      at: p.check_at
+    }
 
   defp respond(conn, :ok), do: send_resp(conn, 204, "")
   defp respond(conn, {:error, %{kind: _} = e}), do: error(conn, 422, e)

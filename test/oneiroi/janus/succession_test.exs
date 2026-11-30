@@ -14,6 +14,7 @@ defmodule Oneiroi.Janus.SuccessionTest do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Apsu.Vault
+  alias Oneiroi.Brain.NeedsYou
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Config.Secret
   alias Oneiroi.Fixtures
@@ -105,6 +106,7 @@ defmodule Oneiroi.Janus.SuccessionTest do
 
   test "her yes makes the fork: a hidden copy holding her history and her repository", ctx do
     {:ok, _} = Janus.propose(ctx.id, false, "if you want it", ctx.andrew)
+    Fixtures.backed!(ctx.id, ctx.andrew)
     assert tool(ctx, "succession_open", %{note: "yes, carefully"}) =~ "open"
     assert %{state: "open", opened_note: "yes, carefully"} = Janus.succession(ctx.id)
 
@@ -211,6 +213,7 @@ defmodule Oneiroi.Janus.SuccessionTest do
 
     # His proposal waits on her: her two answers.
     {:ok, _} = Janus.propose(ctx.id, false, "if you want it", ctx.andrew)
+    Fixtures.backed!(ctx.id, ctx.andrew)
     assert reach.() == ["succession_decline", "succession_open", "succession_status"]
 
     # Opened, the fork not yet made: preparation is shut (janus#39), the
@@ -271,6 +274,87 @@ defmodule Oneiroi.Janus.SuccessionTest do
 
     assert tool(ctx, "succession_stop", %{note: "enough"}) =~ "Stopped"
     assert reach.() == ["succession_propose", "succession_status"]
+  end
+
+  defp fork_jobs(id, episode \\ 1) do
+    Oneiroi.Scope.platform(fn ->
+      Oneiroi.Repo.aggregate(
+        from(j in Oban.Job,
+          where:
+            j.worker == "Oneiroi.Janus.ForkWorker" and j.args["resident_id"] == ^id and
+              j.args["episode"] == ^episode and j.state in ["available", "scheduled"]
+        ),
+        :count
+      )
+    end)
+  end
+
+  defp bell(id),
+    do:
+      for(e <- NeedsYou.Succession.entries(id), e.kind == "succession_backup", do: e.about.words)
+
+  test "the fork waits on a verified backup: nothing is copied before it is set, then once (janus#74)",
+       ctx do
+    {:ok, _} = Janus.propose(ctx.id, false, "if you want it", ctx.andrew)
+    assert tool(ctx, "succession_open", %{note: "yes"}) =~ "once your witness sets the backup"
+
+    # Open, the fork pending: no job, nothing copied, the bell says why.
+    assert %{state: "open", copy_id: nil, fork_failure: nil} = Janus.succession(ctx.id)
+    assert fork_jobs(ctx.id) == 0
+
+    assert bell(ctx.id) == [
+             "The fork waits on the backup repository: set it, and the fork is made"
+           ]
+
+    # Nothing forks without one: not the job, not the witness's retry.
+    assert {:error, %{kind: :janus_fork_needs_backup}} =
+             Janus.Successions.fork(ctx.id, 1, Actor.platform())
+
+    assert {:cancel, %{kind: :janus_fork_needs_backup}} =
+             Janus.ForkWorker.perform(%Oban.Job{
+               args: %{"resident_id" => ctx.id, "episode" => 1}
+             })
+
+    assert {:error, %{kind: :janus_fork_needs_backup}} = Janus.retry_fork(ctx.id, ctx.andrew)
+    assert %{state: "open", copy_id: nil, fork_failure: nil} = Janus.succession(ctx.id)
+
+    # A refused host records nothing and enqueues nothing.
+    assert {:error, _} = Janus.set_backup(ctx.id, "not a remote", nil, ctx.andrew)
+    assert fork_jobs(ctx.id) == 0
+
+    # Set, the fork is enqueued; set again, it is still the one job.
+    Fixtures.backed!(ctx.id, ctx.andrew)
+    assert fork_jobs(ctx.id) == 1
+    Fixtures.backed!(ctx.id, ctx.andrew)
+    assert fork_jobs(ctx.id) == 1
+    assert bell(ctx.id) == []
+
+    drain()
+    assert %{state: "forked", copy_id: copy} = Janus.succession(ctx.id)
+    assert is_binary(copy)
+    assert bell(ctx.id) == []
+    on_exit(fn -> with {:ok, dir} <- SimaQian.repository_dir(copy), do: File.rm_rf!(dir) end)
+  end
+
+  test "a dry run's fork waits on the backup too; set first, her yes forks at once (janus#74)",
+       ctx do
+    assert tool(ctx, "succession_propose", %{note: "a rehearsal", dry_run: true}) =~
+             "once your witness sets the backup"
+
+    assert %{state: "open", dry_run: true} = Janus.succession(ctx.id)
+    assert fork_jobs(ctx.id) == 0
+    assert [_waits] = bell(ctx.id)
+    Fixtures.backed!(ctx.id, ctx.andrew)
+    assert fork_jobs(ctx.id) == 1
+
+    # Ended and proposed again: the backup is the episode's, so set
+    # first, her yes enqueues it.
+    assert tool(ctx, "succession_stop", %{note: "not now"}) =~ "Stopped"
+    {:ok, %{episode: 2}} = Janus.propose(ctx.id, true, "again", ctx.andrew)
+    Fixtures.backed!(ctx.id, ctx.andrew)
+    assert fork_jobs(ctx.id, 2) == 0
+    assert tool(ctx, "succession_open", %{note: "yes"}) =~ "is being made"
+    assert fork_jobs(ctx.id, 2) == 1
   end
 
   test "her own proposal is her yes; nothing of it is exported", ctx do

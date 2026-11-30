@@ -1,6 +1,6 @@
 defmodule Oneiroi.Janus.WakeWorker do
   @moduledoc """
-  A succession's wake of one resident (janus#13): her runs to judge, the
+  A succession's wake of one resident (janus#13): her units to judge, the
   deliberation's rounds, the farewell's wakes, each a turn in her main
   conversation through the brain port (`succession_wake/2`).
   """
@@ -42,7 +42,7 @@ defmodule Oneiroi.Janus.WakeWorker do
   defp ran({:error, _} = failed), do: failed
 
   defp ended(:ended, "judge:resident:" <> judge, owner, args) do
-    Successions.judge_turn_ended(owner, judge, args["runs"] || [], args["nudge"] || 0)
+    Successions.judge_turn_ended(owner, judge, args["questions"] || [], args["nudge"] || 0)
   end
 
   # A room turn whose wake ended unspent ends with it (janus#63).

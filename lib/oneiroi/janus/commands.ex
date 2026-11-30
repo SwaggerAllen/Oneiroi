@@ -49,8 +49,47 @@ defmodule Oneiroi.Janus.Commands do
 
   # `input_nanos`, `output_nanos` and `tools` are the catalog's for the
   # model, read at the edge so the aggregate stays pure.
+  #
+  # `check_key` and `check_suite` are the operational check's key (its
+  # SHA-256) and suite version now, and `check_passed` the instant of a
+  # passed record under that key, or nil (janus#69): read from the
+  # platform's cache at the edge.
   defmodule AddToPool do
-    use Oneiroi.Command, fields: [:id, :model, :input_nanos, :output_nanos, :tools]
+    use Oneiroi.Command,
+      fields: [
+        :id,
+        :model,
+        :input_nanos,
+        :output_nanos,
+        :tools,
+        :check_key,
+        :check_suite,
+        :check_passed
+      ]
+  end
+
+  # Her witness asks a pool model's check again (janus#69): a fresh
+  # record, unless a passed one stands under the key now.
+  defmodule RequestCheck do
+    use Oneiroi.Command, fields: [:id, :model, :check_key, :check_suite, :check_passed]
+  end
+
+  # A check's record lands on the pool entry that asked (janus#69):
+  # `result` passed or failed, `failure_class` one of the five, and
+  # `checked_at` the record's own instant.
+  defmodule RecordCheck do
+    use Oneiroi.Command,
+      fields: [
+        :id,
+        :episode,
+        :model,
+        :check_key,
+        :check_suite,
+        :result,
+        :failure_class,
+        :attempts,
+        :checked_at
+      ]
   end
 
   defmodule RemoveFromPool do
@@ -138,6 +177,26 @@ defmodule Oneiroi.Janus.Commands do
     use Oneiroi.Command, fields: [:id, :step, :note, :witness]
   end
 
+  # ---- tags, not scales (janus#68) ----
+
+  # Hers: a slug and a definition in her own words.
+  defmodule ProposeTag do
+    use Oneiroi.Command, fields: [:id, :slug, :definition]
+  end
+
+  # Her witness's yes or no, with his note; `tag_id`, the fresh id an
+  # accepted definition carries, is made at the edge so the aggregate
+  # stays pure.
+  defmodule DecideTag do
+    use Oneiroi.Command, decision: true, fields: [:id, :number, :accept, :tag_id]
+  end
+
+  # Her witness retires an accepted definition, with his note; it keeps
+  # its id.
+  defmodule RetireTag do
+    use Oneiroi.Command, decision: true, fields: [:id, :tag_id]
+  end
+
   # ---- the panel, screening and judging (janus#12 to #15) ----
 
   # `party` is `resident:<id>` or `witness:<id>`; `member` whether the
@@ -179,9 +238,12 @@ defmodule Oneiroi.Janus.Commands do
 
   # The runs shuffled at the edge, numbered in that order, each
   # `%{"run" => n, "model" => m, "question" => q}`; the witness's party,
-  # in the panel unless he left it.
+  # in the panel unless he left it; `framework`, the evaluation framework
+  # version the episode screens under (janus#66), from the setting.
   defmodule StartScreening do
-    use Oneiroi.Command, decision: true, fields: [:id, :runs, :baseline_model, :witness]
+    use Oneiroi.Command,
+      decision: true,
+      fields: [:id, :runs, :baseline_model, :witness, :framework]
   end
 
   defmodule RecordRun do
@@ -199,6 +261,13 @@ defmodule Oneiroi.Janus.Commands do
 
   defmodule MarkResultsReady do
     use Oneiroi.Command, fields: [:id]
+  end
+
+  # A judge's tag on one answer, or off it (janus#68): `run` is the
+  # aggregate's address, mapped at the edge from the judge's question and
+  # letter; nil names her baseline on `question`.
+  defmodule ApplyTag do
+    use Oneiroi.Command, fields: [:id, :question, :run, :tag_id, :apply]
   end
 
   # ---- deliberation, evidence, nomination, encounter, consents, farewell (janus#16 to #23) ----
@@ -300,6 +369,10 @@ defmodule Oneiroi.Janus.Commands do
 
   defmodule FailCutover do
     use Oneiroi.Command, fields: [:id, :reason]
+  end
+
+  defmodule RetryCutover do
+    use Oneiroi.Command, decision: true, fields: [:id]
   end
 
   defmodule RecordDiscard do

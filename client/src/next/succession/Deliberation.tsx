@@ -9,7 +9,8 @@ import { BottomTabs } from '../shell/TabBar';
 import { useSubject } from '../state/resident';
 import { Chip, DryMark, PageNav, Row, Wall } from './common';
 import { Counts } from './Judging';
-import { isHers, isMine, panelRows, pool, quiet, quietWords, when } from './logic';
+import { TagNames } from './Tags';
+import { answersOf, isHers, isMine, panelRows, pool, quiet, quietWords, when } from './logic';
 import * as css from './succession.css';
 import { deliberationTab, successionKey, useGo, useJudging, usePartyName, useRoom } from './hooks';
 
@@ -330,7 +331,8 @@ function Panel({ room }: { room: Room }) {
   const models = [...new Set(room.judgments.map((j) => j.model).filter((m): m is string => !!m))].sort();
   const [model, setModel] = useState('');
   const chosen = model || models[0] || '';
-  const question = new Map((judging.data?.runs ?? []).map((r) => [r.run, `Q${r.question} · ${r.question_text}`]));
+  // Run numbers are the judging's only after the reveal (janus#67).
+  const question = new Map(answersOf(judging.data?.units).flatMap((r) => (r.run === null ? [] : [[r.run, `Q${r.question} · ${r.question_text}`] as const])));
   return (
     <>
       <h1 className={settingsCss.title}>The panel</h1>
@@ -348,7 +350,13 @@ function Panel({ room }: { room: Room }) {
       {panelRows(room.judgments, chosen).map((row) => (
         <section key={row.run} className={settingsCss.card} aria-label={`Run ${row.run}`}>
           <strong>{question.get(row.run) ?? `Run ${row.run}`}</strong>
-          <span className={settingsCss.meta}>{row.by.map((b) => `${isHers(b.party, id) ? name : who.name(b.party) === 'you' ? 'You' : who.name(b.party)} ${b.text}`).join(' · ')}</span>
+          {row.by.map((b) => (
+            <Row
+              key={b.party}
+              left={<span className={settingsCss.meta}>{`${isHers(b.party, id) ? name : who.name(b.party) === 'you' ? 'You' : who.name(b.party)} ${b.text}`}</span>}
+              right={<TagNames ids={b.tags} tagSet={room.tag_set} />}
+            />
+          ))}
         </section>
       ))}
       <p className={settingsCss.note}>{name}'s judgments are here because she judged; the room is closed to her.</p>

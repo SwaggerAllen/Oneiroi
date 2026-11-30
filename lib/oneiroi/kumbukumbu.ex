@@ -1390,7 +1390,7 @@ defmodule Oneiroi.Kumbukumbu do
     do: Passages.refresh(resident_id, actor)
   )
 
-  @doc "The transcript passages nearest `text` in meaning, within the current domain of `session_key` and the common room, or every domain with `across_domains: true` (kumbukumbu#49, #72)."
+  @doc "The transcript passages nearest `text` in meaning, within the current domain of `session_key` and the common room, or every domain with `across_domains: true` (kumbukumbu#49, #72); `witness: true` leaves a private, unshared session and a sealed turn out, for a witness reading the results (janus#70). Embeds `text` once, metered; writes nothing else."
   @spec search_meaning(
           String.t(),
           String.t() | nil,

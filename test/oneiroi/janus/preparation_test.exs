@@ -27,7 +27,10 @@ defmodule Oneiroi.Janus.PreparationTest do
     her = Actor.new(:resident, resident.id, "fake/model")
     :ok = Oneiroi.Gaia.store_key(witness.id, "sk-or-test", andrew)
     {:ok, 3} = Nisaba.refresh_catalog()
+    # Their operational checks passed already (janus#69); check_test runs them.
+    Fixtures.checked!(["fake/model", "fake/dear"])
     {:ok, _} = Janus.propose(resident.id, false, "if you want it", andrew)
+    Fixtures.backed!(resident.id, andrew)
     :ok = Janus.open(resident.id, "yes", her)
     # Preparation opens once the fork is made (janus#39).
     assert %{failure: 0} = Oban.drain_queue(queue: :janus_fork, with_safety: false)
@@ -112,7 +115,8 @@ defmodule Oneiroi.Janus.PreparationTest do
     assert [%{row: %{model: "fake/model", removed_at: nil}}, %{row: %{removed_note: "too dear"}}] =
              prep.pool
 
-    assert tool(ctx, "succession_status", %{}) =~ "Pool (1): fake/model (yours)"
+    assert tool(ctx, "succession_status", %{}) =~
+             "Pool (1): fake/model (yours; check passed · check-1)"
 
     # She takes hers out, with her note (janus#41).
     assert tool(ctx, "succession_pool", %{action: "remove", model: "fake/model"}) =~ "Not done"

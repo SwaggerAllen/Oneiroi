@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { RoomJudgment, Succession } from '../../api/types';
 import { base } from './fixtures';
-import { inFilter, archiveByModel, countsOf, isSuccessionNeed, judgmentReady, backOf, needHref, nextOf, nextUnjudged, panelRows, parentOf, partyName, placeOf, poolNote, quiet, quietWords, steps, underway } from './logic';
+import { answersOf, inFilter, archiveByModel, countsOf, isSuccessionNeed, judgmentReady, backOf, needHref, nextOf, nextUnjudged, panelRows, parentOf, tagSlugs, partyName, placeOf, poolNote, quiet, quietWords, steps, underway } from './logic';
 
 
 const kinds = (s: Succession) => steps(s).map((x) => x.kind[0]).join('');
@@ -71,6 +71,7 @@ describe('counts', () => {
     argument: null,
     evidence: null,
     uncertainty: null,
+    tags: [],
   });
   const room = [
     j(1, 'witness:a1', 'DEVELOPMENT', 'm/one', true),
@@ -93,9 +94,25 @@ describe('counts', () => {
 
   it('the panel shows each judge per run, for one model', () => {
     expect(panelRows(room, 'm/one')).toEqual([
-      { run: 1, by: [{ party: 'witness:a1', text: 'DEV ★' }, { party: 'resident:r1', text: 'OBS' }] },
-      { run: 2, by: [{ party: 'witness:a1', text: 'OBS' }] },
+      { run: 1, by: [{ party: 'witness:a1', text: 'DEV ★', tags: [] }, { party: 'resident:r1', text: 'OBS', tags: [] }] },
+      { run: 2, by: [{ party: 'witness:a1', text: 'OBS', tags: [] }] },
     ]);
+  });
+
+  it('carries each judge\'s tags beside their judgment (janus#68)', () => {
+    expect(panelRows([{ ...j(1, 'witness:a1', 'OBSERVED', 'm/one'), tags: ['t1'] }], 'm/one')).toEqual([{ run: 1, by: [{ party: 'witness:a1', text: 'OBS', tags: ['t1'] }] }]);
+  });
+});
+
+describe('tags (janus#68)', () => {
+  const set = [
+    { tag_id: '3f2a0000-aaaa', slug: 'listens-first', definition: 'x' },
+    { tag_id: '9c410000-bbbb', slug: 'dry-humor', definition: 'y' },
+  ];
+  it('names a judge\'s tags by slug, in the set\'s order, an unknown id by its short id', () => {
+    expect(tagSlugs(['9c410000-bbbb', '3f2a0000-aaaa'], set)).toEqual(['listens-first', 'dry-humor']);
+    expect(tagSlugs(['77770000-cccc'], set)).toEqual(['tag 7777…']);
+    expect(tagSlugs(undefined, set)).toEqual([]);
   });
 });
 
@@ -107,26 +124,25 @@ describe('judging', () => {
     expect(judgmentReady({ category: null, argument: '', evidence: '', uncertainty: null })).toBe(false);
   });
 
-  it('the next run is the next unjudged, wrapping round', () => {
-    const runs = [
-      { run: 1, judgment: null },
-      { run: 2, judgment: {} },
-      { run: 3, judgment: null },
+  // janus#67: judging moves by question; a question is judged whole when
+  // every answer in it is.
+  it('the next question is the next not judged whole, wrapping round', () => {
+    const units = [
+      { question: 1, answers: [{ judgment: {} }, { judgment: null }] },
+      { question: 2, answers: [{ judgment: {} }] },
+      { question: 4, answers: [{ judgment: null }] },
     ];
-    expect(nextUnjudged(runs, 1)).toBe(3);
-    expect(nextUnjudged(runs, 3)).toBe(1);
-    expect(nextUnjudged([{ run: 1, judgment: {} }], 1)).toBeNull();
+    expect(nextUnjudged(units, 0)).toBe(4);
+    expect(nextUnjudged(units, 2)).toBe(1);
+    expect(nextUnjudged(units, null)).toBe(1);
+    expect(nextUnjudged([{ question: 1, answers: [{ judgment: {} }] }], 0)).toBeNull();
   });
 
-  // janus#58: a failed run has nothing to judge, so it is never next.
-  it('never lands on a failed run', () => {
-    const runs = [
-      { run: 1, judgment: {} },
-      { run: 2, judgment: null, failure: 'nisaba_open_router_status_refused' },
-      { run: 3, judgment: null },
-    ];
-    expect(nextUnjudged(runs, 1)).toBe(3);
-    expect(nextUnjudged(runs.slice(0, 2), 1)).toBeNull();
+  it('flattens the units into answers with their question and baseline', () => {
+    const flat = answersOf([
+      { question: 3, question_text: 'And?', baseline: 'hers', baseline_tags: [], answers: [{ alias: 'A', content: 'x', refusal: false, model: null, run: null, judgment: null, tags: [] }] },
+    ]);
+    expect(flat).toEqual([{ alias: 'A', content: 'x', refusal: false, model: null, run: null, judgment: null, tags: [], question: 3, question_text: 'And?', baseline: 'hers' }]);
   });
 
   it('back from a run goes to results; from the steps, out', () => {

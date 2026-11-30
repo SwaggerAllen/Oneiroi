@@ -59,6 +59,8 @@ defmodule Oneiroi.Janus.Succession do
     Commands.SetEnvelope,
     Commands.AddToPool,
     Commands.RemoveFromPool,
+    Commands.RequestCheck,
+    Commands.RecordCheck,
     Commands.AddQuestion,
     Commands.ProposeQuestion,
     Commands.AnswerQuestion,
@@ -76,7 +78,10 @@ defmodule Oneiroi.Janus.Succession do
     Commands.FreezeC0,
     Commands.UnfreezeC0,
     Commands.WritePacket,
-    Commands.FinishStep
+    Commands.FinishStep,
+    Commands.ProposeTag,
+    Commands.DecideTag,
+    Commands.RetireTag
   ]
   @screening [
     Commands.InviteJudge,
@@ -86,7 +91,8 @@ defmodule Oneiroi.Janus.Succession do
     Commands.RecordRun,
     Commands.RecordBaseline,
     Commands.JudgeRun,
-    Commands.MarkResultsReady
+    Commands.MarkResultsReady,
+    Commands.ApplyTag
   ]
   @deciding [
     Commands.OpenDeliberation,
@@ -113,6 +119,7 @@ defmodule Oneiroi.Janus.Succession do
     Commands.ChooseNext,
     Commands.RecordCutover,
     Commands.FailCutover,
+    Commands.RetryCutover,
     Commands.RecordDiscard
   ]
   @decided [
@@ -146,6 +153,7 @@ defmodule Oneiroi.Janus.Succession do
     Events.RolledForward,
     Events.Rehearsed,
     Events.CutoverFailed,
+    Events.CutoverRetried,
     Events.ForkDiscarded
   ]
   @screened [
@@ -153,18 +161,23 @@ defmodule Oneiroi.Janus.Succession do
     Events.JudgeJoined,
     Events.JudgeLeft,
     Events.ScreeningStarted,
+    Events.FrameworkRecorded,
     Events.RunAnswered,
     Events.BaselineAnswered,
     Events.ScreeningFinished,
     Events.RunJudged,
     Events.Revealed,
     Events.ResultsReady,
-    Events.JudgingClosed
+    Events.JudgingClosed,
+    Events.TagApplied,
+    Events.TagRemoved
   ]
   @prepared [
     Events.EnvelopeSet,
     Events.PoolModelAdded,
     Events.PoolModelRemoved,
+    Events.CheckRequested,
+    Events.CheckRecorded,
     Events.QuestionAdded,
     Events.QuestionProposed,
     Events.QuestionAccepted,
@@ -185,7 +198,11 @@ defmodule Oneiroi.Janus.Succession do
     Events.C0Frozen,
     Events.PacketDrafted,
     Events.StepFinished,
-    Events.C0Unfrozen
+    Events.C0Unfrozen,
+    Events.TagProposed,
+    Events.TagAccepted,
+    Events.TagDeclined,
+    Events.TagRetired
   ]
 
   @doc "The stages a succession is underway in."

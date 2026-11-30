@@ -69,6 +69,7 @@ defmodule Oneiroi.Janus.Store do
       field(:revealed_at, :utc_datetime_usec)
       field(:judging_closed_at, :utc_datetime_usec)
       field(:run_offset, :integer)
+      field(:framework_version, :string)
       field(:round, :integer)
       field(:deliberation_opened_at, :utc_datetime_usec)
       field(:close_at, :utc_datetime_usec)
@@ -126,6 +127,43 @@ defmodule Oneiroi.Janus.Store do
       field(:added_at, :utc_datetime_usec)
       field(:removed_note, :string)
       field(:removed_at, :utc_datetime_usec)
+      # Its operational check (janus#69): nil on an entry added before
+      # the check was built, which stays in the pool as it was.
+      field(:check_state, :string)
+      field(:check_failure_class, :string)
+      field(:check_suite_version, :string)
+      field(:check_key, :string)
+      field(:check_at, :utc_datetime_usec)
+    end
+
+    @type t :: %__MODULE__{}
+
+    @doc "Whether the entry is in the pool proper (janus#69): not removed, and its check passed or it predates the check."
+    @spec in_pool?(t()) :: boolean()
+    def in_pool?(%__MODULE__{removed_at: nil, check_state: state}), do: state in [nil, "passed"]
+    def in_pool?(%__MODULE__{}), do: false
+  end
+
+  defmodule Check do
+    @moduledoc """
+    One operational check of a model (janus#69), the platform's own:
+    its key (the five-tuple's canonical JSON) and the key's SHA-256,
+    the result and its failure class, the attempts made and when.
+    Inserted, never updated or deleted.
+    """
+    use Ecto.Schema
+    @primary_key {:id, :binary_id, autogenerate: true}
+    schema "janus_operational_check" do
+      field(:key, :string)
+      field(:key_sha256, :string)
+      field(:model, :string)
+      field(:suite_version, :string)
+      field(:fixture_digest, :string)
+      field(:tool_contract, :string)
+      field(:result, :string)
+      field(:failure_class, :string)
+      field(:attempts, :integer)
+      field(:at, :utc_datetime_usec)
     end
 
     @type t :: %__MODULE__{}
@@ -311,6 +349,53 @@ defmodule Oneiroi.Janus.Store do
     @type t :: %__MODULE__{}
   end
 
+  defmodule Tag do
+    @moduledoc """
+    A tag definition (janus#68): her proposal by number, a slug and a
+    definition in her words; once her witness accepts it, its durable
+    id, kept when it is retired.
+    """
+    use Ecto.Schema
+    @primary_key false
+    schema "janus_tag" do
+      field(:resident_id, :binary_id, primary_key: true)
+      field(:episode, :integer, primary_key: true)
+      field(:number, :integer, primary_key: true)
+      field(:tag_id, :string)
+      field(:slug, :string)
+      field(:definition, :string)
+      field(:state, :string)
+      field(:note, :string)
+      field(:proposed_by, :string)
+      field(:proposed_at, :utc_datetime_usec)
+      field(:decided_at, :utc_datetime_usec)
+      field(:retired_at, :utc_datetime_usec)
+    end
+
+    @type t :: %__MODULE__{}
+  end
+
+  defmodule TagApplication do
+    @moduledoc """
+    One judge's live tag on one whole answer (janus#68): a run, or her
+    baseline on `question` when `run` is nil. Read by that judge alone
+    until the room opens.
+    """
+    use Ecto.Schema
+    @primary_key false
+    schema "janus_tag_application" do
+      field(:resident_id, :binary_id, primary_key: true)
+      field(:episode, :integer, primary_key: true)
+      field(:party, :string, primary_key: true)
+      field(:question, :integer, primary_key: true)
+      field(:run, :integer)
+      field(:tag_id, :string, primary_key: true)
+      field(:at, :utc_datetime_usec)
+    end
+
+    @type t :: %__MODULE__{}
+  end
+
   defmodule Post do
     @moduledoc "A post in the deliberation room (janus#16)."
     use Ecto.Schema
@@ -474,6 +559,39 @@ defmodule Oneiroi.Janus.Store do
         )
       )
 
+  @doc "The latest check recorded under a key (janus#69), or nil; under the platform scope."
+  @spec latest_check(String.t()) :: Check.t() | nil
+  def latest_check(key_sha256),
+    do:
+      Repo.one(
+        from(c in Check,
+          where: c.key_sha256 == ^key_sha256,
+          order_by: [desc: c.at],
+          limit: 1
+        )
+      )
+
+  @doc "A passed check under a key (janus#69), the first, or nil: a passed key is reused, never run again."
+  @spec passed_check(String.t()) :: Check.t() | nil
+  def passed_check(key_sha256),
+    do:
+      Repo.one(
+        from(c in Check,
+          where: c.key_sha256 == ^key_sha256 and c.result == "passed",
+          order_by: [asc: c.at],
+          limit: 1
+        )
+      )
+
+  @doc "Every check recorded under a key, oldest first (janus#69)."
+  @spec checks(String.t()) :: [Check.t()]
+  def checks(key_sha256),
+    do: Repo.all(from(c in Check, where: c.key_sha256 == ^key_sha256, order_by: [asc: c.at]))
+
+  @doc "Records a check (janus#69): a new row, never an update."
+  @spec insert_check(map()) :: Check.t()
+  def insert_check(attrs), do: Repo.insert!(struct(Check, attrs))
+
   @doc "An episode's questions, by number."
   @spec questions(pos_integer()) :: [Question.t()]
   def questions(episode),
@@ -622,6 +740,51 @@ defmodule Oneiroi.Janus.Store do
         from(j in Judgment,
           where: j.episode == ^episode and j.run > ^offset,
           order_by: [j.run, j.party]
+        )
+      )
+
+  @doc "An episode's tag definitions, every state, by number (janus#68)."
+  @spec tags(pos_integer()) :: [Tag.t()]
+  def tags(episode),
+    do: Repo.all(from(t in Tag, where: t.episode == ^episode, order_by: t.number))
+
+  @doc "An episode's tag set (janus#68): its accepted, live tags, by number, each its id, slug and definition."
+  @spec tag_set(pos_integer()) :: [
+          %{tag_id: String.t(), slug: String.t(), definition: String.t()}
+        ]
+  def tag_set(episode),
+    do:
+      Repo.all(
+        from(t in Tag,
+          where: t.episode == ^episode and t.state == "accepted",
+          order_by: t.number,
+          select: %{tag_id: t.tag_id, slug: t.slug, definition: t.definition}
+        )
+      )
+
+  @doc "One judge's own live tag applications in an episode (janus#68): theirs alone."
+  @spec tag_applications(pos_integer(), String.t()) :: [TagApplication.t()]
+  def tag_applications(episode, party),
+    do:
+      Repo.all(
+        from(a in TagApplication,
+          where: a.episode == ^episode and a.party == ^party,
+          order_by: [a.question, a.run, a.tag_id]
+        )
+      )
+
+  @doc """
+  Every judge's live tag applications of an episode, the runs from
+  `offset` on and her baseline's (janus#68): the room's view, once it
+  opens, and the archive's. Applications only, never a count.
+  """
+  @spec all_tag_applications(pos_integer(), non_neg_integer()) :: [TagApplication.t()]
+  def all_tag_applications(episode, offset),
+    do:
+      Repo.all(
+        from(a in TagApplication,
+          where: a.episode == ^episode and (is_nil(a.run) or a.run > ^offset),
+          order_by: [a.question, a.run, a.party, a.tag_id]
         )
       )
 
