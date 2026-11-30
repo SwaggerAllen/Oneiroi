@@ -30,9 +30,11 @@ export function Pool({ s, p, back }: PageProps) {
   const open = preparing(s);
   const entries = p?.pool ?? [];
   const live = entries.filter((e) => !e.removed_at);
-  // Only a model in the pool takes a place under the envelope's cap: one
-  // still checking, or failed, does not (janus#69).
-  const counted = live.filter((e) => e.in_pool);
+  // A model takes a place under the envelope's cap once in the pool, and
+  // while its check still runs (janus#69, as the server counts: checks
+  // passing together never push the pool past its cap); a failed one
+  // does not.
+  const counted = live.filter((e) => e.in_pool || e.check?.state === 'checking');
   return (
     <>
       <PageHead title="The pool" lede="Who may be screened. Your envelope, stated first; your picks and hers inside it." back={back} s={s} />

@@ -201,9 +201,9 @@ describe('the succession page', () => {
       expect(screen.queryByRole('button', { name: 'Check again' })).toBeNull();
     });
 
-    it('counts only models in the pool toward the envelope', async () => {
+    it('counts the pool and the checks still running toward the envelope, never a failed one', async () => {
       view({ succession: open, preparation: checked }, 'pool');
-      expect(await screen.findByText('The pool · 2 of at most 3')).toBeTruthy();
+      expect(await screen.findByText('The pool · 3 of at most 3')).toBeTruthy();
     });
   });
 

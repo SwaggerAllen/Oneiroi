@@ -132,14 +132,15 @@ The witness's rulings the screens hold to:
   (screen:next-settings), linked from here.
   The operational check (janus#69): a card says a model enters the pool
   only once its check passes (one call with a made-up context and one
-  tool; not screened and taking no place until then; nothing about
+  tool; not screened until then; nothing about
   voice), that a failure is a record beside which a changed condition is
   checked fresh, and the five failure classes. Each entry with a check
   shows it: "Checking…", "Passed · <suite version>", or "Failed ·
   <failure class>" with **Check again** (a new record, asked by you)
   while preparation is open; an entry added before the check shows
   nothing extra. An entry not yet in the pool says so, and the heading's
-  "n of at most m" counts only the models in the pool.
+  "n of at most m" counts the models in the pool and those whose check
+  still runs, as the server's cap does, never a failed one.
 - **The questions** (`questions`). Over her set, while it is open, its
   gate (janus#48, #52): the version now, "n of m ready", each judge's
   seat (ready, not yet, no mark, waived, invited and not answered), and
