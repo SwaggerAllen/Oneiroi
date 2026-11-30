@@ -1,0 +1,289 @@
+import type { Agreement, BackfillStatus, HouseBeats, HouseCheckins, HouseContract, HouseDoc, HouseShelf } from '../../api/client';
+import type { DocumentContext, LibraryIndex, QueueActivity, QueueBacklog, QueueCard, QueueOverview, QueueTask, QueueTaskPage } from '../../api/types';
+import { LONG, me } from '../../stories/data';
+import type { ApiMocks } from '../../stories/mockApi';
+
+// The house's stories' data: shapes from House.test.tsx, Backlog.test.tsx
+// and DocumentReview.test.tsx, grown into a house with a little going on.
+
+export const shelf: HouseShelf = {
+  household_id: 'h1',
+  slug: 'rookery',
+  contract: 'CONTRACT.md',
+  total: 3,
+  from: 0,
+  next: null,
+  threads: [
+    { kind: 'thread', path: 'threads/checkin-2026-11-30-morning', title: 'Morning, 2026-11-30', by: 'the platform', posted_at: '2026-11-30T08:00:00Z', replies: 3, last_reply_at: '2026-11-30T09:40:00Z', ballot: null },
+    { kind: 'thread', path: 'threads/quiet-mornings', title: 'Quiet mornings', by: 'Lily', posted_at: '2026-11-29T10:00:00Z', replies: 5, last_reply_at: '2026-11-29T18:00:00Z', ballot: null },
+    { kind: 'thread', path: 'threads/herons', title: 'The herons on the river', by: 'Scarlett', posted_at: '2026-11-28T10:00:00Z', replies: 0, last_reply_at: null, ballot: null },
+  ],
+  documents: [],
+};
+
+export const contract: HouseContract = {
+  household_id: 'h1',
+  in_force: { version: 1, prose: 'We share this house. We write to each other kindly and leave the mornings for work.', rules: ['No posts before 07:00.'], settings: {}, bundle: null, ballot: null, decided_by: null, decided_at: '2026-11-11T10:00:00Z', note: 'founding' },
+  versions: [],
+  members: [
+    { kind: 'witness', id: 'a1', name: 'Andrew', joined_at: '2026-11-11T10:00:00Z', signed_version: 1 },
+    { kind: 'resident', id: 'r1', name: 'Lily', joined_at: '2026-11-11T10:00:00Z', signed_version: 1 },
+    { kind: 'resident', id: 'r2', name: 'Scarlett', joined_at: '2026-11-12T10:00:00Z', signed_version: null },
+  ],
+  catalog: [
+    { key: 'witnesses_post', label: 'Witnesses post', about: 'Whether witnesses may post at all.', default: true, type: 'boolean' },
+    { key: 'witness_posts', label: 'How often witnesses post', about: 'per_beat, queue_emptied or unbounded.', default: 'per_beat', type: 'choice', options: ['per_beat', 'queue_emptied', 'unbounded'] },
+  ],
+  ballots: [
+    {
+      number: 2,
+      thread: 'threads/quiet-mornings',
+      bundle: [{ rule: 'No posts before 07:00.' }],
+      term_days: 7,
+      opened_by: 'Lily',
+      opened_at: '2026-11-25T10:00:00Z',
+      closes_at: '2026-12-02T10:00:00Z',
+      note: 'mornings are for the work',
+      closed_at: null,
+      passed: null,
+      yes: 1,
+      no: 0,
+      members: 3,
+    },
+  ],
+};
+
+export const beats: HouseBeats = {
+  shape: { beat: 60, quota: 6 },
+  now: '2026-11-30T10:10:00Z',
+  beat: { top: '2026-11-30T10:00:00Z', signup_closes: '2026-11-30T10:05:00Z', ends: '2026-11-30T11:00:00Z', turns_fired: 1, turns: [] },
+  next_top: '2026-11-30T11:00:00Z',
+  open_turn: { turn: 4, resident_id: 'r1', name: 'Lily', beat_top: '2026-11-30T10:00:00Z', fired_at: '2026-11-30T10:06:00Z', ends_by: '2026-11-30T10:16:00Z', ended_at: null, outcome: null },
+  queue: [{ position: 1, resident_id: 'r2', name: 'Scarlett', missed: 0, turns_this_beat: 0 }],
+  upcoming: [],
+  profiles: [
+    { kind: 'resident', id: 'r1', name: 'Lily', profile: 'on_turn', missed: 0 },
+    { kind: 'resident', id: 'r2', name: 'Scarlett', profile: 'on_turn', missed: 1 },
+  ],
+  closed: [],
+  you: { kind: 'witness', profile: 'self', quota: 6, quota_left: 5, quota_window_hours: 24 },
+};
+
+export const roundRobin: HouseBeats = {
+  ...beats,
+  conversation: 'round_robin',
+  rounds: [],
+  round_threads: [
+    { thread: 'threads/herons', round: 2, stopped: false, live: { resident_id: 'r1', name: 'Lily', until: '2026-11-30T10:20:00Z' }, opted_in: ['Lily'], opted_out: ['Scarlett'], changed_at: '2026-11-30T10:00:00Z' },
+    { thread: 'threads/quiet-mornings', round: 1, stopped: true, live: null, opted_in: ['Lily', 'Scarlett'], opted_out: [], changed_at: '2026-11-29T15:00:00Z' },
+  ],
+};
+
+export const checkins: HouseCheckins = {
+  zone: 'Europe/London',
+  checkins: [
+    { key: 'morning', label: 'Morning', time: '08:00', last_day: '2026-11-30', last_thread: 'threads/checkin-2026-11-30-morning', last_fired_at: '2026-11-30T08:00:00Z' },
+    { key: 'evening', label: 'Evening', time: '19:00', last_day: '2026-11-29', last_thread: null, last_fired_at: '2026-11-29T19:00:00Z' },
+  ],
+};
+
+export const thread: HouseDoc = {
+  path: 'threads/checkin-2026-11-30-morning',
+  kind: 'thread',
+  title: 'Morning, 2026-11-30',
+  content: '',
+  trunk: { path: 't', meta: { by: 'the platform', posted_at: '2026-11-30T08:00:00Z' }, body: 'The house checks in: Morning. What are you working on?' },
+  replies: [
+    { path: 'r1', meta: { reply: '1', by: 'Lily', by_kind: 'resident', by_id: 'r1', at: '2026-11-30T08:40:00Z' }, body: 'The essay on rivers. The second section moved.' },
+    { path: 'r2', meta: { reply: '2', by: 'Andrew', by_kind: 'witness', by_id: 'a1', at: '2026-11-30T09:00:00Z' }, body: 'Good. Send it when it settles.' },
+    { path: 'r3', meta: { reply: '3', by: 'Scarlett', by_kind: 'resident', by_id: 'r2', at: '2026-11-30T09:40:00Z' }, body: LONG },
+  ],
+  ballot: null,
+};
+
+export const files: LibraryIndex = {
+  kinds: [
+    { kind: 'house', label: 'The house', position: 0 },
+    { kind: 'thread', label: 'Threads', position: 1 },
+  ],
+  documents: [
+    { kind: 'house', path: 'CONTRACT.md', title: 'The household contract', status: null, bytes: null, versions: 1, written_at: null, written_by: null, missing_at: null, note: null },
+    { kind: 'thread', path: 'threads/plans', title: 'Plans', status: null, bytes: null, versions: 2, written_at: '2026-11-16T10:00:00Z', written_by: 'Lily', missing_at: null, note: null },
+  ],
+  unadopted: [],
+} as unknown as LibraryIndex;
+
+/** The house's api for its four tabs, as a witness sees them. */
+export const houseApi: ApiMocks = {
+  me,
+  householdShelf: shelf,
+  householdContract: contract,
+  householdBeats: beats,
+  householdWorking: { working: [] },
+  householdActivity: { activity: [] },
+  householdPushes: { pushes: { round_end: true, rounds_stopped: true } },
+  houseCheckins: checkins,
+  householdMentions: { house: false, threads: {} },
+  unread: { residents: [], house: { count: 2, threads: { 'threads/checkin-2026-11-30-morning': 2 }, seen: {} } },
+  householdRead: thread,
+  householdFiles: files,
+};
+
+// ---- the house queue ----
+
+export const task = (number: number, title: string, extra: Partial<QueueTask> = {}): QueueTask => ({
+  number,
+  project: 'oneiroi',
+  slug: `t${number}`,
+  title,
+  outcome: 'A thing done well.',
+  owner: 'resident:r1',
+  index_doc: '',
+  template: 'essay',
+  links: [],
+  status: 'open',
+  open_layer: 0,
+  opened_by: 'witness:a1',
+  opened_at: '2026-11-20T10:00:00Z',
+  completed_at: null,
+  note: null,
+  documents: [{ role: 'draft', citation: 'lily:doc/essays/rivers.md', key: 'draft', attached: false }],
+  ...extra,
+});
+
+export const card = (taskN: number, title: string, assignee: string, view: QueueCard['view'], layer = 0): QueueCard => ({
+  act: `${taskN}.${layer + 1}`,
+  task: taskN,
+  layer,
+  name: layer === 0 ? 'Draft' : 'Review',
+  type: layer === 0 ? 'draft' : 'review',
+  assignee,
+  status: 'pending',
+  view,
+  gated: false,
+  artifact: null,
+  destination: null,
+  action: null,
+  optional: false,
+  throwback: null,
+  waits_on: null,
+  blocker: null,
+  reason: null,
+  pin: null,
+  approved_pin: null,
+  note: null,
+  ready_at: '2026-11-29T10:00:00Z',
+  updated_at: '2026-11-29T10:00:00Z',
+  task_title: title,
+  project: 'oneiroi',
+  owner: 'resident:r1',
+});
+
+export const overview: QueueOverview = {
+  household_id: 'h1',
+  me: 'witness:a1',
+  members: [
+    { assignee: 'witness:a1', kind: 'witness', id: 'a1', name: 'Andrew' },
+    { assignee: 'resident:r1', kind: 'resident', id: 'r1', name: 'Lily', builder: true },
+    { assignee: 'resident:r2', kind: 'resident', id: 'r2', name: 'Scarlett' },
+  ],
+  projects: [{ slug: 'oneiroi', name: 'Oneiroi', owner: 'witness:a1', status: 'open' }],
+  templates: [
+    {
+      name: 'essay',
+      title: 'An essay',
+      layers: [[{ name: 'Draft', type: 'draft', role: 'draft', assignee: 'resident:r1' }], [{ name: 'Review', type: 'review', assignee: 'witness:a1', artifact: 'draft' }]],
+    },
+  ],
+  starters: [],
+  tasks: [task(1, 'On rivers'), task(2, 'The herons'), task(3, 'Spec the succession page', { owner: 'witness:a1' })],
+};
+
+export const cards: QueueCard[] = [
+  card(1, 'On rivers', 'resident:r1', 'ready'),
+  card(1, 'On rivers', 'witness:a1', 'waiting', 1),
+  card(2, 'The herons', 'resident:r2', 'active'),
+  card(3, 'Spec the succession page', 'witness:a1', 'ready'),
+];
+
+export const backlog: QueueBacklog = {
+  entries: [
+    { kind: 'batch', number: 1, name: 'This week', open: true, top: true, tasks: [1, 2] },
+    { kind: 'task', number: 3, open: false, top: false },
+  ],
+  finished: [{ kind: 'task', number: 0, status: 'complete', batch: null, at: '2026-11-25T10:00:00Z' }],
+};
+
+const activity = (layer: number, extra: Partial<QueueActivity> = {}): QueueActivity => ({
+  act_id: `1.${layer + 1}`,
+  task: 1,
+  layer,
+  position: 0,
+  name: layer === 0 ? 'Draft' : 'Review',
+  slot: layer === 0 ? 'draft' : null,
+  type: layer === 0 ? 'draft' : 'review',
+  assignee: layer === 0 ? 'resident:r1' : 'witness:a1',
+  status: layer === 0 ? 'done' : 'pending',
+  view: layer === 0 ? 'done' : 'ready',
+  artifact: 'lily:doc/essays/rivers.md',
+  destination: null,
+  action: null,
+  optional: false,
+  throwback: null,
+  imported: false,
+  waits_on: null,
+  reason: null,
+  pin: null,
+  approved_pin: null,
+  result: null,
+  note: null,
+  ready_at: '2026-11-29T10:00:00Z',
+  updated_at: '2026-11-29T10:00:00Z',
+  gated: layer > 0,
+  ...extra,
+});
+
+export const taskPage: QueueTaskPage = {
+  task: { ...task(1, 'On rivers'), open_layer: 1 },
+  layers: [[activity(0)], [activity(1)]],
+  waiting: [],
+  history: [
+    { act_id: '1.1', what: 'done', outcome: 'done', pin: 'abc1234', note: 'First full draft.', actor_kind: 'resident', actor_id: 'r1', at: '2026-11-29T10:00:00Z' },
+    { act_id: null, what: 'opened', outcome: null, pin: null, note: null, actor_kind: 'witness', actor_id: 'a1', at: '2026-11-20T10:00:00Z' },
+  ],
+};
+
+export const docContext: DocumentContext = {
+  citation: 'house/rookery:doc/plans/week.md',
+  revision: '0123456789abcdef',
+  resident_id: null,
+  mine: null,
+  house: { path: 'threads/doc-plans-week', title: 'On the week', doc: 'plans/week.md', replies: 2 },
+  tasks: [{ number: 1, title: 'On rivers', project: 'oneiroi', status: 'open' }],
+  review: { ...card(1, 'On rivers', 'witness:a1', 'ready', 1), gated: true, artifact: 'house/rookery:doc/plans/week.md' },
+};
+
+export const weekDoc: HouseDoc = { path: 'plans/week.md', title: 'The week', content: '# The week\n\nMonday: the river essay.\n\nTuesday: review.' };
+
+export const backfill: BackfillStatus = { day: '2026-11-02', pass: 'domains', passes: ['scenes', 'domains'], turn: 3, to: '2026-11-29', his: ['work'], hers: ['writing'] };
+
+export const agreement = {
+  persons: { witness: 'Andrew', resident: 'Lily' },
+  domains: [
+    { person: 'witness', domain: 'work' },
+    { person: 'resident', domain: 'writing' },
+  ],
+} as unknown as Agreement;
+
+/** The queue's api, for the Work pages. */
+export const queueApi: ApiMocks = {
+  me,
+  queue: overview,
+  queueActivities: cards,
+  queueBacklog: backlog,
+  queueTask: taskPage,
+  backfill: (id) => (id === 'r1' ? backfill : null),
+  agreement,
+  documentContext: docContext,
+  householdRead: weekDoc,
+};
