@@ -199,6 +199,7 @@ defmodule Oneiroi.Janus do
       Events.JudgeJoined,
       Events.JudgeLeft,
       Events.ScreeningStarted,
+      Events.FrameworkRecorded,
       Events.RunAnswered,
       Events.BaselineAnswered,
       Events.ScreeningFinished,
@@ -249,6 +250,10 @@ defmodule Oneiroi.Janus do
        tag: :bound,
        usage:
          "how many times a resident judge is woken again with the same runs when a judging turn ends with some of them unjudged (janus#59), before it waits on a turn given by hand"},
+      {:framework_version, "JANUS_FRAMEWORK_VERSION",
+       default: "protocol-2026-11-29.11",
+       usage:
+         "the evaluation framework version a screening records at its start (janus#66): the episode keeps it to its end, a later change never touches it"},
       {:forks, "JANUS_FORKS",
        cast: &__MODULE__.cast_on_off/1,
        default: "off",
@@ -328,6 +333,7 @@ defmodule Oneiroi.Janus do
       {Oneiroi.Janus.Events.JudgeJoined, 1},
       {Oneiroi.Janus.Events.JudgeLeft, 1},
       {Oneiroi.Janus.Events.ScreeningStarted, 1},
+      {Oneiroi.Janus.Events.FrameworkRecorded, 1},
       {Oneiroi.Janus.Events.RunAnswered, 1},
       {Oneiroi.Janus.Events.BaselineAnswered, 1},
       {Oneiroi.Janus.Events.ScreeningFinished, 1},

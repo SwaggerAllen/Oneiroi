@@ -1077,6 +1077,7 @@ export interface Succession {
   ended_at: string | null;
   baseline_model: string | null;
   screening_started_at: string | null;
+  framework_version?: string | null;
   screening_finished_at: string | null;
   runs_answered: number | null;
   runs_failed: number | null;

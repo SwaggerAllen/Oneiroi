@@ -982,6 +982,7 @@ defmodule Oneiroi.Janus.Successions do
              runs: shuffled_runs(resident_id, row.episode),
              baseline_model: brain().succession_model(resident_id),
              witness: witness,
+             framework: Config.fetch!(:janus, :framework_version),
              note: note
            }) do
       {:ok,

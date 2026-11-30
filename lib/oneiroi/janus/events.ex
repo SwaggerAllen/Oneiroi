@@ -291,6 +291,18 @@ defmodule Oneiroi.Janus.Events do
       export: false
   end
 
+  defmodule FrameworkRecorded do
+    # The evaluation framework version the episode screens under
+    # (janus#66), recorded once at its first start-screening: a same-
+    # episode re-screen records nothing new, and the episode completes
+    # under the version it started with.
+    use Oneiroi.Event,
+      version: 1,
+      decision: true,
+      fields: [:id, :episode, :version],
+      export: false
+  end
+
   defmodule RunAnswered do
     use Oneiroi.Event,
       version: 1,

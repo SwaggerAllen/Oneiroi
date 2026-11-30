@@ -393,6 +393,43 @@ defmodule Oneiroi.Janus.RitesTest do
     assert [%{model: "fake/" <> _, judge: _} | _] = archive.judgments
   end
 
+  test "the framework version is the episode's: recorded at its start, kept on a re-screen and a later setting change",
+       ctx do
+    id = ctx.id
+    version = "protocol-2026-11-29.11"
+    stream = "succession-" <> id
+
+    recorded = fn ->
+      {:ok, events} = Oneiroi.EventStore.read_stream_forward(stream, 0, 10_000)
+      for %{data: %Oneiroi.Janus.Events.FrameworkRecorded{} = e} <- events, do: e
+    end
+
+    # Recorded at start-screening (janus#66), right after it started.
+    assert %{framework_version: ^version} = Janus.succession(id)
+    assert [%{version: ^version, episode: 1, note: "go"}] = recorded.()
+    assert tool(ctx.lily, "succession_status", %{}) =~ "Screening under #{version}."
+
+    # The setting moves on; the episode keeps what it started with.
+    store = {Oneiroi.Config, :values}
+    values = :persistent_term.get(store)
+    on_exit(fn -> :persistent_term.put(store, values) end)
+    :persistent_term.put(store, Map.put(values, {:janus, :framework_version}, "protocol-later"))
+    assert %{framework_version: ^version} = Janus.succession(id)
+
+    # A same-episode re-screen (delta §9) records nothing new.
+    id = through_the_room(ctx)
+    :ok = Janus.nominate(id, "fake/model", "Her voice.", ctx.lily.actor)
+    copy = Janus.succession(id).copy_id
+    :ok = Janus.nominee_answer(id, true, "Yes.", Actor.new(:resident, copy, "fake/model"))
+    :ok = Janus.end_encounter(id, "enough", ctx.lily.actor)
+    :ok = Janus.consent(id, false, "Not this one.", ctx.lily.actor)
+    :ok = Janus.choose_next(id, "screen", "Again.", ctx.lily.actor)
+    :ok = Janus.start_screening(id, "again", ctx.lily.actor)
+
+    assert %{state: "screening", episode: 1, framework_version: ^version} = Janus.succession(id)
+    assert [%{version: ^version}] = recorded.()
+  end
+
   defp witness_name(ctx) do
     %{id: h} = Oneiroi.Gaia.resident_household(ctx.id)
     Enum.find(Oneiroi.Gaia.household_members(h), &(&1.kind == "witness")).name

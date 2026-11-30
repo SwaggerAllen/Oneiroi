@@ -901,6 +901,7 @@ defmodule OneiroiWeb.SuccessionController do
       ended_at: row.ended_at,
       baseline_model: row.baseline_model,
       screening_started_at: row.screening_started_at,
+      framework_version: row.framework_version,
       screening_finished_at: row.screening_finished_at,
       runs_answered: row.runs_answered,
       runs_failed: row.runs_failed,

@@ -324,6 +324,12 @@ defmodule Oneiroi.Janus.Projectors.Succession do
     )
   end)
 
+  # The episode's framework version (janus#66): recorded once, at its
+  # first start-screening, and never written again.
+  fold(%Events.FrameworkRecorded{} = e, _metadata, fn multi ->
+    set(multi, e, framework_version: e.version)
+  end)
+
   fold(%Events.RunAnswered{} = e, _metadata, fn multi ->
     Multi.update_all(
       multi,

@@ -153,6 +153,7 @@ defmodule Oneiroi.Janus.Succession do
     Events.JudgeJoined,
     Events.JudgeLeft,
     Events.ScreeningStarted,
+    Events.FrameworkRecorded,
     Events.RunAnswered,
     Events.BaselineAnswered,
     Events.ScreeningFinished,

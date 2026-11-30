@@ -69,6 +69,7 @@ defmodule Oneiroi.Janus.Store do
       field(:revealed_at, :utc_datetime_usec)
       field(:judging_closed_at, :utc_datetime_usec)
       field(:run_offset, :integer)
+      field(:framework_version, :string)
       field(:round, :integer)
       field(:deliberation_opened_at, :utc_datetime_usec)
       field(:close_at, :utc_datetime_usec)

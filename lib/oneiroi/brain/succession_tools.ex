@@ -1011,6 +1011,8 @@ defmodule Oneiroi.Brain.SuccessionTools do
       "Proposed by #{proposer(row.proposed_by)}: #{row.proposed_note}",
       row.opened_note && "Your yes: #{row.opened_note}",
       row.ended_note && "Ended: #{row.ended_note}",
+      # The episode's framework version (janus#66), once screening began.
+      row.framework_version && "Screening under #{row.framework_version}.",
       row.fork_failure && is_nil(row.copy_id) &&
         "Making the copy failed (#{row.fork_failure}); it is tried again."
     ]

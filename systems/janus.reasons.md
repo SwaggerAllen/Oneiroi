@@ -177,3 +177,6 @@ Full endorsement is the moment the room's end is in reach, and the end is every 
 
 ## #65
 An ended succession stood in front of every screen, tool and wake until the next one was proposed; for a dry run that is a rehearsal's leftovers posing as her current state, and the next proposal was the only way to put them away. Clearing is a view decision, so it deletes nothing: what happened stays in the events and her repository, where the record belongs, and the screens are free to start again.
+
+## #66
+A judgment is only comparable with others made under the same rules, and the rules will be revised: without the version beside it, a reader of an old episode cannot tell which protocol its screening, judging and room were held to, nor whether a later revision has been applied to it after the fact. Recording it once, at the start, and never again ties the episode to the rules it actually began under; a re-screen inside the episode continues that episode, so it continues its version, and a setting moved afterwards describes the next episode, never this one.

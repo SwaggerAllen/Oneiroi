@@ -134,8 +134,11 @@ defmodule Oneiroi.Janus.Screening do
       not is_binary(c.baseline_model) ->
         {:error, Error.new(:janus_not_ready_to_screen, :janus_screening_baseline)}
 
+      first_screening?(cur) and not present?(c.framework) ->
+        {:error, Error.new(:janus_not_ready_to_screen, :janus_screening_framework)}
+
       true ->
-        %Events.ScreeningStarted{
+        with_framework(cur, c, %Events.ScreeningStarted{
           actor: c.actor,
           at: c.at,
           id: c.id,
@@ -145,7 +148,7 @@ defmodule Oneiroi.Janus.Screening do
           baseline_model: c.baseline_model,
           judges: panel_of(cur, c),
           note: c.note
-        }
+        })
     end
   end
 
@@ -284,6 +287,8 @@ defmodule Oneiroi.Janus.Screening do
     }
   end
 
+  def apply(cur, %Events.FrameworkRecorded{}), do: cur
+
   def apply(cur, %Events.RunAnswered{} = e),
     do: put_in(cur.runs[e.run].answered, if(e.failure, do: :failed, else: :ok))
 
@@ -393,6 +398,27 @@ defmodule Oneiroi.Janus.Screening do
     do:
       present?(c.argument) and present?(c.evidence) and
         c.uncertainty in @uncertainties
+
+  # The framework version is the episode's, recorded at its first start
+  # (janus#66): a same-episode re-screen (delta §9) has runs already, and
+  # records nothing new.
+  defp first_screening?(cur), do: cur.runs == %{}
+
+  defp with_framework(cur, c, started) do
+    if first_screening?(cur),
+      do: [
+        started,
+        %Events.FrameworkRecorded{
+          actor: c.actor,
+          at: c.at,
+          id: c.id,
+          episode: cur.episode,
+          version: c.framework,
+          note: c.note
+        }
+      ],
+      else: started
+  end
 
   defp present?(t), do: is_binary(t) and String.trim(t) != ""
   defp short?(nil), do: true

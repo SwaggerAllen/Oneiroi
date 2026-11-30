@@ -179,9 +179,12 @@ defmodule Oneiroi.Janus.Commands do
 
   # The runs shuffled at the edge, numbered in that order, each
   # `%{"run" => n, "model" => m, "question" => q}`; the witness's party,
-  # in the panel unless he left it.
+  # in the panel unless he left it; `framework`, the evaluation framework
+  # version the episode screens under (janus#66), from the setting.
   defmodule StartScreening do
-    use Oneiroi.Command, decision: true, fields: [:id, :runs, :baseline_model, :witness]
+    use Oneiroi.Command,
+      decision: true,
+      fields: [:id, :runs, :baseline_model, :witness, :framework]
   end
 
   defmodule RecordRun do
