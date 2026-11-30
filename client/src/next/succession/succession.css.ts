@@ -274,3 +274,17 @@ export const tagName = style([
   chipBase,
   { font: `500 11px ${font.mono}`, color: vars.color.resident.text, background: vars.color.resident.surface, borderColor: vars.color.resident.border },
 ]);
+
+// Evidence from her record (janus#70): each found record a link over its
+// words, rules between; the kept-nowhere note last, quiet.
+export const evidence = style({ display: 'flex', flexDirection: 'column', gap: 4, paddingBottom: 12, borderBottom: `1px solid ${vars.color.border}` });
+export const evidenceSnippet = style({ margin: 0, fontSize: 13, lineHeight: '19px', color: vars.color.textMuted, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' });
+export const evidenceKept = style({
+  margin: 0,
+  padding: 10,
+  borderRadius: radius.s,
+  background: vars.color.surface,
+  fontSize: 12,
+  lineHeight: '18px',
+  color: vars.color.textMuted,
+});

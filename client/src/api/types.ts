@@ -1270,6 +1270,22 @@ export interface Judging {
   tag_set: TagDefinition[];
 }
 
+/** One record her meaning search found for a question (janus#70). */
+export interface EvidenceCitation {
+  citation: string;
+  snippet: string;
+  score: number;
+}
+
+/**
+ * Evidence from her record for one question (janus#70): searched when the
+ * judge opens the question, served to that judge only, kept nowhere.
+ */
+export interface JudgingEvidence {
+  question: number;
+  citations: EvidenceCitation[];
+}
+
 export interface RoomPost {
   number: number;
   round: number;

@@ -4,6 +4,7 @@ import type {
   Category,
   DisclosureEntry,
   Judging,
+  JudgingEvidence,
   JudgingProgress,
   Room,
   SuccessionArchive,
@@ -1235,6 +1236,9 @@ export const api = {
   panelJoin: (residentId: string) => call<void>('POST', `/v1/residents/${residentId}/succession/panel/join`),
   panelLeave: (residentId: string, note: string) => call<void>('POST', `/v1/residents/${residentId}/succession/panel/leave`, { note }),
   judging: (residentId: string) => call<{ judging: Judging | null }>('GET', `/v1/residents/${residentId}/succession/judging`),
+  /** Evidence from her record for the question on screen (janus#70): searched now, kept nowhere, never cached. */
+  judgingEvidence: (residentId: string, question: number) =>
+    call<{ evidence: JudgingEvidence | null }>('GET', `/v1/residents/${residentId}/succession/judging/evidence?question=${question}`),
   /** Judges one answer, addressed by question and this judge's letter for it (janus#67). */
   judgeAnswer: (
     residentId: string,

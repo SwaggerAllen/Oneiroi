@@ -4,15 +4,14 @@ import type { Preparation, Succession } from '../../api/types';
 import { Card, Field, Said, TextArea } from '../settings/common';
 import * as settingsCss from '../settings/settings.css';
 import { useAct } from '../settings/useAct';
-import { HOUSE_SUBJECT, useSubject } from '../state/resident';
-import { switchSubject, useSubjectChoice } from '../state/subject';
+import { useSubject } from '../state/resident';
 import { useShell } from '../state/store';
 import { Chip, PageHead, Row, Wall } from './common';
 import { TagsSection } from './Tags';
 import { Gate, StepTabs } from './Thread';
-import { isHers, isMine, placeOf, poolNote, preparing, price, tokens, underway, when } from './logic';
+import { isHers, isMine, poolNote, preparing, price, tokens, underway, when } from './logic';
 import * as css from './succession.css';
-import { successionKey, usePartyName } from './hooks';
+import { successionKey, useOpenCited, usePartyName } from './hooks';
 
 interface PageProps {
   s: Succession;
@@ -268,21 +267,7 @@ export function Questions({ s, p, back }: PageProps) {
  * it; a kind with nowhere to open shows the button off, saying why.
  */
 function OpenCited({ citation }: { citation: string }) {
-  const { slug } = useSubject();
-  const go = useShell((x) => x.go);
-  const resetStacks = useShell((x) => x.resetStacks);
-  const choose = useSubjectChoice((x) => x.choose);
-  const place = placeOf(citation, slug);
-  // A house record opens with the house as the subject, as choosing it does.
-  const open = () => {
-    if (!('to' in place)) return;
-    if (!place.house) return go(place.to);
-    switchSubject(() => {
-      resetStacks();
-      choose(HOUSE_SUBJECT);
-      go(place.to);
-    });
-  };
+  const { place, open } = useOpenCited(citation);
   return (
     <div className={settingsCss.row}>
       <button type="button" className={settingsCss.secondary} disabled={!('to' in place)} onClick={open}>

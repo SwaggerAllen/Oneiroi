@@ -45,15 +45,17 @@ function view(v: SuccessionView, path = '', judging: Judging | null = null) {
   vi.spyOn(api, 'successionWorkspace').mockRejectedValue(new Error('none'));
   vi.spyOn(api, 'successionThread').mockResolvedValue({ entries: [] });
   vi.spyOn(api, 'successionJudgingProgress').mockResolvedValue({ progress: null });
+  if (!vi.isMockFunction(api.judgingEvidence)) vi.spyOn(api, 'judgingEvidence').mockResolvedValue({ evidence: null });
   useShell.setState({ page: 'succession', pagePath: path });
   const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
+  const rendered = render(
     <QueryClientProvider client={queries}>
       <SubjectContext.Provider value={{ id: 'r1', slug: 'lily', name: 'Lily' }}>
         <SettingsPage section="succession" onBack={() => undefined} />
       </SubjectContext.Provider>
     </QueryClientProvider>,
   );
+  return { ...rendered, queries };
 }
 
 beforeEach(() => useShell.setState({ page: null, pagePath: '' }));
@@ -252,6 +254,82 @@ describe('judging by question (janus#67)', () => {
     expect(screen.getByText('Judged: 2 of 2 questions')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Save/ })).toBeNull();
     expect((within(screen.getByRole('region', { name: 'Answer A' })).getByRole('button', { name: /OBSERVED/ }) as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
+describe('evidence from her record (janus#70)', () => {
+  const found = (question: number) => ({
+    evidence: {
+      question,
+      citations: [
+        { citation: 'lily:design/x.md', snippet: `Said for question ${question}.`, score: 0.82 },
+        { citation: 'lily:position/3', snippet: 'A position held.', score: 0.61 },
+      ],
+    },
+  });
+
+  it('searches for the shown question only, and again as the pager moves', async () => {
+    const search = vi.spyOn(api, 'judgingEvidence').mockImplementation((_id, q) => Promise.resolve(found(q)));
+    view({ succession: { ...base, state: 'judging' }, preparation: prep }, 'judge', blind);
+    const panel = await screen.findByRole('region', { name: 'Evidence from her record' });
+    expect(await within(panel).findByText('“Said for question 1.”')).toBeTruthy();
+    expect(search.mock.calls).toEqual([['r1', 1]]);
+    expect(within(panel).getByText(/Searched for this question only; kept nowhere/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Next question' }));
+    expect(await screen.findByText('“Said for question 2.”')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Previous question' }));
+    await screen.findByText('Question 1 of 2');
+    // Back on question 1: searched again, never served from a cache.
+    await vi.waitFor(() => expect(search.mock.calls).toEqual([['r1', 1], ['r1', 2], ['r1', 1]]));
+  });
+
+  it('holds nothing once the question leaves the screen (gcTime 0)', async () => {
+    vi.spyOn(api, 'judgingEvidence').mockImplementation((_id, q) => Promise.resolve(found(q)));
+    const { queries, unmount } = view({ succession: { ...base, state: 'judging' }, preparation: prep }, 'judge', blind);
+    await screen.findByText('“Said for question 1.”');
+    const key = ['judging-evidence', 'r1', 1];
+    expect(queries.getQueryState(key)?.status).toBe('success');
+    unmount();
+    await vi.waitFor(() => expect(queries.getQueryCache().find({ queryKey: key })).toBeUndefined());
+    expect(queries.getQueryData(key)).toBeUndefined();
+  });
+
+  it('never persists it: nothing written to the browser', async () => {
+    const writes = vi.spyOn(Storage.prototype, 'setItem');
+    vi.spyOn(api, 'judgingEvidence').mockImplementation((_id, q) => Promise.resolve(found(q)));
+    view({ succession: { ...base, state: 'judging' }, preparation: prep }, 'judge', blind);
+    await screen.findByText('“Said for question 1.”');
+    const written = writes.mock.calls.map((c) => c.join(' ')).join('\n');
+    expect(written).not.toMatch(/Said for question|judging-evidence|lily:design\/x\.md/);
+  });
+
+  it('opens a citation in Records, and says why one cannot open', async () => {
+    vi.spyOn(api, 'judgingEvidence').mockImplementation((_id, q) => Promise.resolve(found(q)));
+    view({ succession: { ...base, state: 'judging' }, preparation: prep }, 'judge', blind);
+    const panel = await screen.findByRole('region', { name: 'Evidence from her record' });
+    expect(await within(panel).findByText(/position\/3 · A position has no page of its own/)).toBeTruthy();
+    fireEvent.click(within(panel).getByRole('button', { name: 'design/x.md ›' }));
+    expect(useShell.getState().page).toBeNull();
+    expect(useShell.getState().tab).toBe('records');
+    expect(useShell.getState().stacks.records.at(-1)).toBe('doc/design/x.md');
+  });
+
+  it('says so when nothing came close, and searches nothing once judging is locked', async () => {
+    const search = vi.spyOn(api, 'judgingEvidence').mockResolvedValue({ evidence: { question: 1, citations: [] } });
+    view({ succession: { ...base, state: 'judging' }, preparation: prep }, 'judge', blind);
+    expect(await screen.findByText('Nothing in her record came close to this question.')).toBeTruthy();
+    cleanup();
+    search.mockClear();
+    view({ succession: { ...base, state: 'judging' }, preparation: prep }, 'judge/1', { ...blind, revealed: true, ready_at: '2026-11-30T10:05:00Z' });
+    await screen.findByText('Question 1 of 2');
+    expect(screen.queryByRole('region', { name: 'Evidence from her record' })).toBeNull();
+    expect(search).not.toHaveBeenCalled();
+  });
+
+  it('shows it is searching while the search runs', async () => {
+    vi.spyOn(api, 'judgingEvidence').mockReturnValue(new Promise(() => undefined));
+    view({ succession: { ...base, state: 'judging' }, preparation: prep }, 'judge', blind);
+    expect(await screen.findByText('Searching her record…')).toBeTruthy();
   });
 });
 
