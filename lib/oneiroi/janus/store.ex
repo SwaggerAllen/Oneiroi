@@ -127,6 +127,43 @@ defmodule Oneiroi.Janus.Store do
       field(:added_at, :utc_datetime_usec)
       field(:removed_note, :string)
       field(:removed_at, :utc_datetime_usec)
+      # Its operational check (janus#69): nil on an entry added before
+      # the check was built, which stays in the pool as it was.
+      field(:check_state, :string)
+      field(:check_failure_class, :string)
+      field(:check_suite_version, :string)
+      field(:check_key, :string)
+      field(:check_at, :utc_datetime_usec)
+    end
+
+    @type t :: %__MODULE__{}
+
+    @doc "Whether the entry is in the pool proper (janus#69): not removed, and its check passed or it predates the check."
+    @spec in_pool?(t()) :: boolean()
+    def in_pool?(%__MODULE__{removed_at: nil, check_state: state}), do: state in [nil, "passed"]
+    def in_pool?(%__MODULE__{}), do: false
+  end
+
+  defmodule Check do
+    @moduledoc """
+    One operational check of a model (janus#69), the platform's own:
+    its key (the five-tuple's canonical JSON) and the key's SHA-256,
+    the result and its failure class, the attempts made and when.
+    Inserted, never updated or deleted.
+    """
+    use Ecto.Schema
+    @primary_key {:id, :binary_id, autogenerate: true}
+    schema "janus_operational_check" do
+      field(:key, :string)
+      field(:key_sha256, :string)
+      field(:model, :string)
+      field(:suite_version, :string)
+      field(:fixture_digest, :string)
+      field(:tool_contract, :string)
+      field(:result, :string)
+      field(:failure_class, :string)
+      field(:attempts, :integer)
+      field(:at, :utc_datetime_usec)
     end
 
     @type t :: %__MODULE__{}
@@ -521,6 +558,39 @@ defmodule Oneiroi.Janus.Store do
           order_by: [asc_nulls_first: p.removed_at, asc: p.added_at, asc: p.model]
         )
       )
+
+  @doc "The latest check recorded under a key (janus#69), or nil; under the platform scope."
+  @spec latest_check(String.t()) :: Check.t() | nil
+  def latest_check(key_sha256),
+    do:
+      Repo.one(
+        from(c in Check,
+          where: c.key_sha256 == ^key_sha256,
+          order_by: [desc: c.at],
+          limit: 1
+        )
+      )
+
+  @doc "A passed check under a key (janus#69), the first, or nil: a passed key is reused, never run again."
+  @spec passed_check(String.t()) :: Check.t() | nil
+  def passed_check(key_sha256),
+    do:
+      Repo.one(
+        from(c in Check,
+          where: c.key_sha256 == ^key_sha256 and c.result == "passed",
+          order_by: [asc: c.at],
+          limit: 1
+        )
+      )
+
+  @doc "Every check recorded under a key, oldest first (janus#69)."
+  @spec checks(String.t()) :: [Check.t()]
+  def checks(key_sha256),
+    do: Repo.all(from(c in Check, where: c.key_sha256 == ^key_sha256, order_by: [asc: c.at]))
+
+  @doc "Records a check (janus#69): a new row, never an update."
+  @spec insert_check(map()) :: Check.t()
+  def insert_check(attrs), do: Repo.insert!(struct(Check, attrs))
 
   @doc "An episode's questions, by number."
   @spec questions(pos_integer()) :: [Question.t()]

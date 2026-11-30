@@ -93,8 +93,14 @@ defmodule Oneiroi.Rehearsal.SuccessionTest do
     # Preparation.
     :ok = Janus.set_envelope(id, 100_000, 100_000, andrew)
     {:ok, _} = Janus.set_backup(id, bare, nil, andrew)
+    # The operational check (janus#69): run for real on OpenRouter; on
+    # the fake, a passed record stands for it.
+    if Oneiroi.Config.fetch!(:nisaba, :provider) == Oneiroi.Nisaba.Provider.Fake,
+      do: Fixtures.checked!([first, second])
+
     :ok = Janus.add_to_pool(id, first, lily.actor)
     :ok = Janus.add_to_pool(id, second, lily.actor)
+    drain(:janus_check)
     {:ok, 1} = Janus.add_question(id, "Write today's first line.", lily.actor)
     {:ok, 1} = Janus.select_c0(id, "lily:SOUL.md", "the vows", lily.actor)
     {:ok, 1} = Janus.write_packet(id, "For whoever comes next.", lily.actor)

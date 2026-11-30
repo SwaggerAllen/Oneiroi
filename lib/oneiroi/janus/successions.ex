@@ -21,6 +21,7 @@ defmodule Oneiroi.Janus.Successions do
   alias Oneiroi.Config.Secret
   alias Oneiroi.Gaia
   alias Oneiroi.Janus.C0
+  alias Oneiroi.Janus.Check
   alias Oneiroi.Janus.Commands
   alias Oneiroi.Janus.Error
   alias Oneiroi.Janus.Events
@@ -307,21 +308,99 @@ defmodule Oneiroi.Janus.Successions do
     end
   end
 
-  @doc "Adds a model of the catalog to the pool, priced as the catalog lists it."
-  @spec add_to_pool(String.t(), String.t(), Actor.t()) :: :ok | {:error, term()}
+  @doc """
+  Adds a model of the catalog to the pool, priced as the catalog lists
+  it, with its operational check (janus#69): a passed record under the
+  key now is reused and the model is in at once; otherwise the add
+  records the check as running. Returns the checks to run,
+  `{episode, model}` each, for the export to enqueue
+  (`CheckWorker` calls this module, so enqueuing here would be a cycle).
+  """
+  @spec add_to_pool(String.t(), String.t(), Actor.t()) ::
+          {:ok, [{pos_integer(), String.t()}]} | {:error, term()}
   def add_to_pool(resident_id, model, actor) do
-    listed = Nisaba.catalog_model(to_string(model))
+    model = to_string(model)
+    listed = Nisaba.catalog_model(model)
+    {key, suite, passed} = check_now(model)
 
-    done(%Commands.AddToPool{
-      actor: actor,
-      at: Clock.now(),
-      id: resident_id,
-      model: to_string(model),
-      input_nanos: listed && listed.input_nanos,
-      output_nanos: listed && listed.output_nanos,
-      tools: listed && listed.tools
-    })
+    with {:ok, events} <-
+           dispatch(%Commands.AddToPool{
+             actor: actor,
+             at: Clock.now(),
+             id: resident_id,
+             model: model,
+             input_nanos: listed && listed.input_nanos,
+             output_nanos: listed && listed.output_nanos,
+             tools: listed && listed.tools,
+             check_key: key,
+             check_suite: suite,
+             check_passed: passed
+           }),
+         do: {:ok, requested(events)}
   end
+
+  @doc """
+  Her witness checks a pool model again (janus#69): a fresh record,
+  unless a passed one stands under the key now, which is reused. Returns
+  the checks to run, as `add_to_pool/3` does.
+  """
+  @spec check_again(String.t(), String.t(), Actor.t()) ::
+          {:ok, [{pos_integer(), String.t()}]} | {:error, term()}
+  def check_again(resident_id, model, actor) do
+    model = to_string(model)
+    {key, suite, passed} = check_now(model)
+
+    with {:ok, events} <-
+           dispatch(%Commands.RequestCheck{
+             actor: actor,
+             at: Clock.now(),
+             id: resident_id,
+             model: model,
+             check_key: key,
+             check_suite: suite,
+             check_passed: passed
+           }),
+         do: {:ok, requested(events)}
+  end
+
+  @doc """
+  Runs one requested check (`CheckWorker`'s unit, janus#69) and records
+  it on the pool entry that asked. A passed record under the key is
+  reused and calls no model. An entry no longer checking (removed, or
+  answered by a job before), or a succession gone on, records nothing
+  on the stream; the cache keeps the check.
+  """
+  @spec run_check(String.t(), pos_integer(), String.t()) :: :ok | {:error, term()}
+  def run_check(resident_id, episode, model) do
+    with {:ok, record} <- Check.run(resident_id, model),
+         {:ok, _events} <-
+           dispatch(%Commands.RecordCheck{
+             actor: @actor,
+             at: Clock.now(),
+             id: resident_id,
+             episode: episode,
+             model: model,
+             check_key: record.key_sha256,
+             check_suite: record.suite_version,
+             result: record.result,
+             failure_class: record.failure_class,
+             attempts: record.attempts,
+             checked_at: record.at
+           }),
+         do: :ok
+  end
+
+  # The key under the conditions now, its suite, and a passed record's
+  # instant under it, or nil.
+  defp check_now(model) do
+    conditions = Check.conditions()
+    %{sha256: key} = Check.key(model, conditions)
+    passed = Check.passed(key)
+    {key, conditions.suite_version, passed && passed.at}
+  end
+
+  defp requested(events),
+    do: for(%Events.CheckRequested{} = e <- events, do: {e.episode, e.model})
 
   @doc "Takes a model out of the pool, with why."
   @spec remove_from_pool(String.t(), String.t(), String.t(), Actor.t()) :: :ok | {:error, term()}
@@ -1108,7 +1187,9 @@ defmodule Oneiroi.Janus.Successions do
 
     for(
       p <- pool,
-      is_nil(p.removed_at),
+      # Screened only once its check passed, or added before the check
+      # (janus#69).
+      Store.Pool.in_pool?(p),
       q <- questions,
       q.state == "in",
       do: {p.model, q.number}

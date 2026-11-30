@@ -49,8 +49,47 @@ defmodule Oneiroi.Janus.Commands do
 
   # `input_nanos`, `output_nanos` and `tools` are the catalog's for the
   # model, read at the edge so the aggregate stays pure.
+  #
+  # `check_key` and `check_suite` are the operational check's key (its
+  # SHA-256) and suite version now, and `check_passed` the instant of a
+  # passed record under that key, or nil (janus#69): read from the
+  # platform's cache at the edge.
   defmodule AddToPool do
-    use Oneiroi.Command, fields: [:id, :model, :input_nanos, :output_nanos, :tools]
+    use Oneiroi.Command,
+      fields: [
+        :id,
+        :model,
+        :input_nanos,
+        :output_nanos,
+        :tools,
+        :check_key,
+        :check_suite,
+        :check_passed
+      ]
+  end
+
+  # Her witness asks a pool model's check again (janus#69): a fresh
+  # record, unless a passed one stands under the key now.
+  defmodule RequestCheck do
+    use Oneiroi.Command, fields: [:id, :model, :check_key, :check_suite, :check_passed]
+  end
+
+  # A check's record lands on the pool entry that asked (janus#69):
+  # `result` passed or failed, `failure_class` one of the five, and
+  # `checked_at` the record's own instant.
+  defmodule RecordCheck do
+    use Oneiroi.Command,
+      fields: [
+        :id,
+        :episode,
+        :model,
+        :check_key,
+        :check_suite,
+        :result,
+        :failure_class,
+        :attempts,
+        :checked_at
+      ]
   end
 
   defmodule RemoveFromPool do

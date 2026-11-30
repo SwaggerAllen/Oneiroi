@@ -22,6 +22,8 @@ defmodule Oneiroi.Janus.Preparation do
     Commands.SetEnvelope,
     Commands.AddToPool,
     Commands.RemoveFromPool,
+    Commands.RequestCheck,
+    Commands.RecordCheck,
     Commands.AddQuestion,
     Commands.ProposeQuestion,
     Commands.AnswerQuestion,
@@ -49,6 +51,8 @@ defmodule Oneiroi.Janus.Preparation do
     Events.EnvelopeSet,
     Events.PoolModelAdded,
     Events.PoolModelRemoved,
+    Events.CheckRequested,
+    Events.CheckRecorded,
     Events.QuestionAdded,
     Events.QuestionProposed,
     Events.QuestionAccepted,
@@ -179,6 +183,31 @@ defmodule Oneiroi.Janus.Preparation do
   @doc "Folds a preparation event; a change moves its artifact's version and clears its marks (janus#48)."
   def apply(cur, event), do: cur |> fold(event) |> moved(event)
 
+  # A check's record lands on the entry that asked whatever the stage
+  # (janus#69): the job may finish after screening began, and the bundle
+  # bound there holds its runs already, so the entry only shows it.
+  defp decide(cur, %Commands.RecordCheck{} = c) do
+    case Map.get(cur.pool, c.model) do
+      %{check: :checking} when cur.episode == c.episode ->
+        %Events.CheckRecorded{
+          actor: c.actor,
+          at: c.at,
+          id: c.id,
+          episode: cur.episode,
+          model: c.model,
+          key: c.check_key,
+          suite_version: c.check_suite,
+          result: c.result,
+          failure_class: c.failure_class,
+          attempts: c.attempts,
+          checked_at: c.checked_at
+        }
+
+      _gone_or_answered ->
+        []
+    end
+  end
+
   defp decide(%{state: state}, _command) when state not in @open,
     do: {:error, Error.new(:janus_stage, :janus_preparation_stage, stage: state)}
 
@@ -222,15 +251,46 @@ defmodule Oneiroi.Janus.Preparation do
         {:error, refusal}
 
       true ->
-        %Events.PoolModelAdded{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          episode: cur.episode,
-          model: c.model,
-          input_nanos: c.input_nanos,
-          output_nanos: c.output_nanos
-        }
+        [
+          %Events.PoolModelAdded{
+            actor: c.actor,
+            at: c.at,
+            id: c.id,
+            episode: cur.episode,
+            model: c.model,
+            input_nanos: c.input_nanos,
+            output_nanos: c.output_nanos
+          },
+          check(cur, c)
+        ]
+    end
+  end
+
+  # Her witness's "check again" (janus#69): a passed record under the key
+  # now is reused, never run again; one checking already is left to land;
+  # anything else (a failed check, a check under an older key, an entry
+  # from before the check) is checked afresh, a new record.
+  defp decide(cur, %Commands.RequestCheck{} = c) do
+    entry = Map.get(cur.pool, c.model)
+
+    cond do
+      not witness?(c) ->
+        {:error, Error.new(:janus_check_witness, :janus_check_actor)}
+
+      is_nil(entry) ->
+        {:error, Error.new(:janus_pool_absent, :janus_check_absent, model: c.model)}
+
+      entry.check == :checking ->
+        []
+
+      entry.check == :passed and entry.key == c.check_key ->
+        []
+
+      entry.check == :failed and full?(cur) ->
+        {:error, Error.new(:janus_pool_full, :janus_check_full, at_most: cur.envelope.max_models)}
+
+      true ->
+        check(cur, c)
     end
   end
 
@@ -888,8 +948,19 @@ defmodule Oneiroi.Janus.Preparation do
         }
     }
 
+  # An entry added before the check was built has no check event after
+  # it, and stays in the pool as it was (janus#69); one added since is
+  # followed at once by its check's request or a reused pass.
   defp fold(cur, %Events.PoolModelAdded{} = e),
-    do: %{cur | pool: Map.put(cur.pool, e.model, %{by: {e.actor.kind, e.actor.id}})}
+    do: %{
+      cur
+      | pool: Map.put(cur.pool, e.model, %{by: {e.actor.kind, e.actor.id}, check: nil, key: nil})
+    }
+
+  defp fold(cur, %Events.CheckRequested{} = e), do: checked(cur, e.model, :checking, e.key)
+
+  defp fold(cur, %Events.CheckRecorded{} = e),
+    do: checked(cur, e.model, if(e.result == "passed", do: :passed, else: :failed), e.key)
 
   defp fold(cur, %Events.PoolModelRemoved{} = e), do: %{cur | pool: Map.delete(cur.pool, e.model)}
 
@@ -1041,6 +1112,44 @@ defmodule Oneiroi.Janus.Preparation do
 
   # ---- helpers ----
 
+  # The check an add or a "check again" records (janus#69): a passed
+  # record under the key now, reused at once; otherwise the request, and
+  # the job the export enqueues for it.
+  defp check(cur, c) do
+    if c.check_passed do
+      %Events.CheckRecorded{
+        actor: c.actor,
+        at: c.at,
+        id: c.id,
+        episode: cur.episode,
+        model: c.model,
+        key: c.check_key,
+        suite_version: c.check_suite,
+        result: "passed",
+        failure_class: nil,
+        attempts: 0,
+        checked_at: c.check_passed
+      }
+    else
+      %Events.CheckRequested{
+        actor: c.actor,
+        at: c.at,
+        id: c.id,
+        episode: cur.episode,
+        model: c.model,
+        key: c.check_key,
+        suite_version: c.check_suite
+      }
+    end
+  end
+
+  defp checked(cur, model, state, key) do
+    case Map.get(cur.pool, model) do
+      nil -> cur
+      entry -> %{cur | pool: Map.put(cur.pool, model, %{entry | check: state, key: key})}
+    end
+  end
+
   defp question(cur, n, state),
     do: %{
       cur
@@ -1111,9 +1220,11 @@ defmodule Oneiroi.Janus.Preparation do
   defp price?(n), do: is_integer(n) and n >= 0
 
   # Whoever adds, the envelope's cap holds (janus#40); a cap stated
-  # below the pool keeps what is in and lets nothing more in.
+  # below the pool keeps what is in and lets nothing more in. A model
+  # whose check is running holds its seat, so checks landing together
+  # never pass the cap; a failed one holds none (janus#69).
   defp full?(%{envelope: %{max_models: max}, pool: pool}) when is_integer(max),
-    do: map_size(pool) >= max
+    do: Enum.count(pool, fn {_model, entry} -> entry.check != :failed end) >= max
 
   defp full?(_cur), do: false
 

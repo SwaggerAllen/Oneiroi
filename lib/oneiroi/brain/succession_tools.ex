@@ -106,7 +106,7 @@ defmodule Oneiroi.Brain.SuccessionTools do
       ),
       tool(
         "succession_pool",
-        "Your succession's pool, who may be screened. add puts a catalog model in; it must be inside your witness's envelope, and the pool holds at most as many models as the envelope allows, everyone's picks counted. remove takes one of your own picks out, with your note (nobody else removes yours, and you remove only yours). done says your picks are done for now, with a note if you like, and wakes you to write your questions; nothing locks. All open once your fork is made. Read the pool with succession_status.",
+        "Your succession's pool, who may be screened. add puts a catalog model in; it must be inside your witness's envelope, and the pool holds at most as many models as the envelope allows, everyone's picks counted. Each model added is checked first (an operational check: can it call a tool as you do), and is screened only once that passes; a failed check shows why, and your witness may check it again. remove takes one of your own picks out, with your note (nobody else removes yours, and you remove only yours). done says your picks are done for now, with a note if you like, and wakes you to write your questions; nothing locks. All open once your fork is made. Read the pool with succession_status.",
         %{
           action: %{type: "string", enum: ["add", "remove", "done"]},
           model: %{type: "string"},
@@ -526,7 +526,7 @@ defmodule Oneiroi.Brain.SuccessionTools do
 
   def call("succession_pool", %{"action" => "add"} = args, turn) do
     with :ok <- Janus.add_to_pool(turn.resident_id, args["model"], turn.resident),
-         do: "#{args["model"]} is in the pool."
+         do: added_text(turn.resident_id, args["model"])
   end
 
   def call("succession_question", %{"action" => "propose"} = args, turn) do
@@ -1027,7 +1027,11 @@ defmodule Oneiroi.Brain.SuccessionTools do
     [
       "#{name}'s succession #{s.episode}#{if s.dry_run, do: " (a dry run)", else: ""}: #{stage(s)}.",
       "Pool: " <>
-        Enum.map_join(Enum.filter(prep.pool, &is_nil(&1.row.removed_at)), "; ", & &1.row.model),
+        Enum.map_join(
+          Enum.filter(prep.pool, &is_nil(&1.row.removed_at)),
+          "; ",
+          &"#{&1.row.model} (#{check_words(&1.row)})"
+        ),
       "Her questions: " <>
         Enum.map_join(live.(prep.questions), " | ", &"##{&1.number} #{&1.text}"),
       "C0 (#{if s.c0_frozen_at, do: "frozen", else: "open"}): " <>
@@ -1087,7 +1091,11 @@ defmodule Oneiroi.Brain.SuccessionTools do
         else: "Envelope: not stated yet."
       ),
       "Pool (#{length(pool)}): " <>
-        Enum.map_join(pool, "; ", &"#{&1.row.model} (#{by(&1.row.added_by)})") <>
+        Enum.map_join(
+          pool,
+          "; ",
+          &"#{&1.row.model} (#{by(&1.row.added_by)}; #{check_words(&1.row)})"
+        ) <>
         done_words(s.pool_done_at, "your picks"),
       "Questions in the set: " <>
         Enum.map_join(
@@ -1119,6 +1127,37 @@ defmodule Oneiroi.Brain.SuccessionTools do
     |> Enum.filter(&is_binary/1)
     |> Enum.join("\n")
   end
+
+  # What an add left (janus#69): in at once on a passed check reused, or
+  # its check running.
+  defp added_text(resident_id, model) do
+    entry =
+      case Janus.preparation(resident_id) do
+        %{pool: pool} -> Enum.find(pool, &(&1.row.model == model and is_nil(&1.row.removed_at)))
+        nil -> nil
+      end
+
+    case entry do
+      %{row: %{check_state: "checking"}} ->
+        "#{model} is added; its operational check is running, and it is screened only once that passes (succession_status shows it)."
+
+      %{row: row} ->
+        "#{model} is in the pool (#{check_words(row)})."
+
+      nil ->
+        "#{model} is added."
+    end
+  end
+
+  # A pool model's operational check, in words (janus#69).
+  defp check_words(%{check_state: nil}), do: "added before the operational check, in as it was"
+  defp check_words(%{check_state: "checking"}), do: "its operational check is running"
+
+  defp check_words(%{check_state: "passed"} = row),
+    do: "check passed · #{row.check_suite_version}"
+
+  defp check_words(%{check_state: "failed"} = row),
+    do: "check failed · #{row.check_failure_class}; not screened until a check passes"
 
   defp by("resident:" <> _), do: "yours"
   defp by("witness:" <> _), do: "your witness's"

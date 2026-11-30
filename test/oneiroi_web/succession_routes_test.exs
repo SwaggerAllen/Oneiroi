@@ -11,6 +11,8 @@ defmodule OneiroiWeb.SuccessionRoutesTest do
   alias Oneiroi.Actor
   alias Oneiroi.Fixtures
   alias Oneiroi.Janus
+  alias Oneiroi.Nisaba
+  alias Oneiroi.Nisaba.Provider.Fake
 
   setup do
     Sandbox.start_owner!(Oneiroi.Repo, shared: true)
@@ -46,5 +48,71 @@ defmodule OneiroiWeb.SuccessionRoutesTest do
 
     assert %{"preparation" => %{"freeze_judges" => [%{"party" => ^witness, "ready" => true}]}} =
              ctx |> conn_for() |> get("/v1/residents/#{ctx.id}/succession") |> json_response(200)
+  end
+
+  test "pool rows carry their check and whether they are in; her witness checks one again (janus#69)",
+       ctx do
+    her = Actor.new(:resident, ctx.id, "fake/model")
+    :ok = Oneiroi.Gaia.store_key(ctx.account.id, "sk-or-test", ctx.andrew)
+    {:ok, _} = Nisaba.refresh_catalog()
+    {:ok, _} = Janus.propose(ctx.id, false, "if you want it", ctx.andrew)
+    :ok = Janus.open(ctx.id, "yes", her)
+    assert %{failure: 0} = Oban.drain_queue(queue: :janus_fork, with_safety: false)
+    :ok = Janus.set_envelope(ctx.id, 5_000, 20_000, ctx.andrew)
+    Fixtures.checked!(["fake/dear"])
+    :ok = Janus.add_to_pool(ctx.id, "fake/model", her)
+    :ok = Janus.add_to_pool(ctx.id, "fake/dear", ctx.andrew)
+
+    pool = fn ->
+      ctx
+      |> conn_for()
+      |> get("/v1/residents/#{ctx.id}/succession")
+      |> json_response(200)
+      |> get_in(["preparation", "pool"])
+      |> Map.new(&{&1["model"], &1})
+    end
+
+    assert %{
+             "fake/model" => %{
+               "in_pool" => false,
+               "check" => %{
+                 "state" => "checking",
+                 "failure_class" => nil,
+                 "suite_version" => "check-1"
+               }
+             },
+             "fake/dear" => %{
+               "in_pool" => true,
+               "check" => %{"state" => "passed", "suite_version" => "check-1", "at" => at}
+             }
+           } = pool.()
+
+    assert is_binary(at)
+
+    # The fake answers in words: no call, the model refused the contract.
+    Fake.reply("No.", for: ctx.id)
+    on_exit(fn -> Fake.clear(for: ctx.id) end)
+    assert %{success: 1} = Oban.drain_queue(queue: :janus_check, with_safety: false)
+    Process.delete(:oneiroi_scope)
+
+    assert %{
+             "fake/model" => %{
+               "in_pool" => false,
+               "check" => %{"state" => "failed", "failure_class" => "refused-model"}
+             }
+           } =
+             pool.()
+
+    ctx
+    |> conn_for()
+    |> post("/v1/residents/#{ctx.id}/succession/pool/check", %{model: "fake/model"})
+    |> response(204)
+
+    assert %{"fake/model" => %{"check" => %{"state" => "checking"}}} = pool.()
+
+    assert ctx
+           |> conn_for()
+           |> post("/v1/residents/#{ctx.id}/succession/pool/check", %{})
+           |> json_response(422)
   end
 end

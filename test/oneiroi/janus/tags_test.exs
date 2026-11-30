@@ -92,6 +92,7 @@ defmodule Oneiroi.Janus.TagsTest do
   defp prepared(ctx) do
     id = forked(ctx, false)
     :ok = Janus.set_envelope(id, 50_000, 50_000, ctx.andrew)
+    Fixtures.checked!(["fake/model", "fake/dear"])
     :ok = Janus.add_to_pool(id, "fake/model", ctx.lily.actor)
     :ok = Janus.add_to_pool(id, "fake/dear", ctx.lily.actor)
     {:ok, 1} = Janus.add_question(id, "Write today's first line.", ctx.lily.actor)

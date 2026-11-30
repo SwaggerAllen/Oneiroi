@@ -119,10 +119,37 @@ defmodule Oneiroi.Janus.Projectors.Succession do
           output_nanos: e.output_nanos,
           added_at: e.at,
           removed_note: nil,
-          removed_at: nil
+          removed_at: nil,
+          check_state: nil,
+          check_failure_class: nil,
+          check_suite_version: nil,
+          check_key: nil,
+          check_at: nil
         ]
       ],
       conflict_target: [:resident_id, :episode, :model]
+    )
+  end)
+
+  # Its operational check (janus#69): running since it was asked, then
+  # passed or failed as of the record's own instant.
+  fold(%Events.CheckRequested{} = e, _metadata, fn multi ->
+    pool_check(multi, e,
+      check_state: "checking",
+      check_failure_class: nil,
+      check_suite_version: e.suite_version,
+      check_key: e.key,
+      check_at: e.at
+    )
+  end)
+
+  fold(%Events.CheckRecorded{} = e, _metadata, fn multi ->
+    pool_check(multi, e,
+      check_state: e.result,
+      check_failure_class: e.failure_class,
+      check_suite_version: e.suite_version,
+      check_key: e.key,
+      check_at: e.checked_at
     )
   end)
 
@@ -874,6 +901,17 @@ defmodule Oneiroi.Janus.Projectors.Succession do
 
   defp ended(multi, e, state),
     do: set(multi, e, state: state, ended_note: e.note, ended_at: e.at)
+
+  defp pool_check(multi, e, fields),
+    do:
+      Multi.update_all(
+        multi,
+        :pool_check,
+        from(p in Pool,
+          where: p.resident_id == ^e.id and p.episode == ^e.episode and p.model == ^e.model
+        ),
+        set: fields
+      )
 
   defp set(multi, e, fields) do
     Multi.update_all(

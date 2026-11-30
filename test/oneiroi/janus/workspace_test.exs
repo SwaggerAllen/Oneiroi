@@ -75,6 +75,7 @@ defmodule Oneiroi.Janus.WorkspaceTest do
 
   defp prepared(ctx) do
     :ok = Janus.set_envelope(ctx.id, 5_000, 20_000, ctx.andrew)
+    Fixtures.checked!(["fake/model"])
     :ok = Janus.add_to_pool(ctx.id, "fake/model", ctx.lily.actor)
     :ok = Janus.finish_step(ctx.id, "pool", nil, ctx.lily.actor)
     :ok = Janus.invite_judge(ctx.id, "Scarlett", ctx.lily.actor)
@@ -258,6 +259,7 @@ defmodule Oneiroi.Janus.WorkspaceTest do
     test "it carries what the succession is, where it stands, what judging asks, and what is sealed",
          ctx do
       :ok = Janus.set_envelope(ctx.id, 5_000, 20_000, ctx.andrew)
+      Fixtures.checked!(["fake/model"])
       :ok = Janus.add_to_pool(ctx.id, "fake/model", ctx.lily.actor)
       :ok = Janus.finish_step(ctx.id, "pool", nil, ctx.lily.actor)
       :ok = Janus.invite_judge(ctx.id, "Scarlett", ctx.lily.actor)

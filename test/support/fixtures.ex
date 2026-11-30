@@ -5,9 +5,20 @@ defmodule Oneiroi.Fixtures do
   # the core never depends on it.
   use Boundary,
     top_level?: true,
-    deps: [Oneiroi, Oneiroi.Gaia, Oneiroi.SimaQian, Oneiroi.AgathosDaimon, Oneiroi.Kumbukumbu]
+    deps: [
+      Oneiroi,
+      Oneiroi.Gaia,
+      Oneiroi.SimaQian,
+      Oneiroi.AgathosDaimon,
+      Oneiroi.Kumbukumbu,
+      Oneiroi.Janus
+    ]
 
   alias Oneiroi.Actor
+  alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Janus.Check
+  alias Oneiroi.Janus.Store
+  alias Oneiroi.Scope
 
   @password "correct horse battery staple"
 
@@ -84,5 +95,36 @@ defmodule Oneiroi.Fixtures do
       )
 
     resident_id
+  end
+
+  @doc """
+  Records a passed operational check (janus#69) for each model under
+  the key now, as a real check would: a test of the succession past
+  its pool adds them and they are in at once, with no model called.
+  The check's own tests run it through the fake instead.
+  """
+  def checked!(models) when is_list(models) do
+    conditions = Check.conditions()
+
+    Scope.platform(fn ->
+      for model <- models do
+        key = Check.key(model, conditions)
+
+        Store.insert_check(%{
+          key: key.text,
+          key_sha256: key.sha256,
+          model: model,
+          suite_version: conditions.suite_version,
+          fixture_digest: conditions.fixture_digest,
+          tool_contract: conditions.tool_contract,
+          result: "passed",
+          failure_class: nil,
+          attempts: 1,
+          at: Clock.now()
+        })
+      end
+    end)
+
+    :ok
   end
 end

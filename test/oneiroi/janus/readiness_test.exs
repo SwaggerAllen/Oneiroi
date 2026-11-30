@@ -54,6 +54,7 @@ defmodule Oneiroi.Janus.ReadinessTest do
     :ok = Janus.open(id, "yes", lily.actor)
     drain(:janus_fork)
     :ok = Janus.set_envelope(id, 5_000, 20_000, andrew)
+    Fixtures.checked!(["fake/model"])
     :ok = Janus.add_to_pool(id, "fake/model", lily.actor)
 
     {:ok, andrew: andrew, lily: lily, scarlett: scarlett, id: id, w: "witness:#{witness.id}"}

@@ -199,6 +199,7 @@ defmodule OneiroiWeb.Router do
       put("/residents/:id/succession/envelope", SuccessionController, :envelope)
       post("/residents/:id/succession/pool", SuccessionController, :pool_add)
       post("/residents/:id/succession/pool/remove", SuccessionController, :pool_remove)
+      post("/residents/:id/succession/pool/check", SuccessionController, :pool_check)
       post("/residents/:id/succession/questions", SuccessionController, :propose_question)
       post("/residents/:id/succession/c0", SuccessionController, :propose_c0)
       put("/residents/:id/succession/ready", SuccessionController, :ready)

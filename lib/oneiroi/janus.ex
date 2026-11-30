@@ -56,6 +56,8 @@ defmodule Oneiroi.Janus do
       Commands.SetEnvelope,
       Commands.AddToPool,
       Commands.RemoveFromPool,
+      Commands.RequestCheck,
+      Commands.RecordCheck,
       Commands.AddQuestion,
       Commands.ProposeQuestion,
       Commands.AnswerQuestion,
@@ -175,6 +177,8 @@ defmodule Oneiroi.Janus do
       Events.EnvelopeSet,
       Events.PoolModelAdded,
       Events.PoolModelRemoved,
+      Events.CheckRequested,
+      Events.CheckRecorded,
       Events.QuestionAdded,
       Events.QuestionProposed,
       Events.QuestionAccepted,
@@ -230,9 +234,14 @@ defmodule Oneiroi.Janus do
       Store.Tag,
       Store.TagApplication,
       Store.ToolUse,
+      Store.Check,
+      Check,
+      CheckFixture,
+      CheckWorker,
       Store.Succession
     ]
 
+  alias Oneiroi.Janus.CheckWorker
   alias Oneiroi.Janus.ForkWorker
   alias Oneiroi.Janus.Rites
   alias Oneiroi.Janus.ScreeningWorker
@@ -266,6 +275,26 @@ defmodule Oneiroi.Janus do
        default: "protocol-2026-11-29.11",
        usage:
          "the evaluation framework version a screening records at its start (janus#66): the episode keeps it to its end, a later change never touches it"},
+      {:check_seed, "JANUS_CHECK_SEED",
+       default: "oneiroi-check-1",
+       usage:
+         "the recorded seed the operational check's fixture is generated from (janus#69): one seed, one fixture, its digest part of every check's key; a new seed is a new fixture and every model's next check a new record"},
+      {:check_suite_version, "JANUS_CHECK_SUITE_VERSION",
+       default: "check-1",
+       usage:
+         "the operational check's suite version (janus#69), part of every check's key and shown beside a passed check; a new version makes every key new, the old records kept beside"},
+      {:check_timeout_ms, "JANUS_CHECK_TIMEOUT_MS",
+       cast: :integer,
+       default: "120000",
+       tag: :bound,
+       usage:
+         "how long one attempt of the operational check waits for the model before it counts as timed out (janus#69; evaluation framework, decision 1: 120 seconds an attempt); part of the check's key"},
+      {:check_retries, "JANUS_CHECK_RETRIES",
+       cast: :integer,
+       default: "2",
+       tag: :bound,
+       usage:
+         "how many more attempts the operational check makes after a timed-out or transient one (janus#69), before the exhausted set is its failure record; part of the check's key"},
       {:forks, "JANUS_FORKS",
        cast: &__MODULE__.cast_on_off/1,
        default: "off",
@@ -296,6 +325,8 @@ defmodule Oneiroi.Janus do
       {:janus_fork, []},
       # A succession's screening runs and the wakes it sends (janus#13).
       {:janus_screening, []},
+      # A pool model's operational check (janus#69).
+      {:janus_check, []},
       # The day before's tool calls by model (janus#11).
       {:janus_nightly, cron: [{"45 3 * * *", Oneiroi.Janus.ToolUseWorker}]}
     ]
@@ -317,6 +348,8 @@ defmodule Oneiroi.Janus do
       {Oneiroi.Janus.Events.EnvelopeSet, 2},
       {Oneiroi.Janus.Events.PoolModelAdded, 1},
       {Oneiroi.Janus.Events.PoolModelRemoved, 1},
+      {Oneiroi.Janus.Events.CheckRequested, 1},
+      {Oneiroi.Janus.Events.CheckRecorded, 1},
       {Oneiroi.Janus.Events.QuestionAdded, 1},
       {Oneiroi.Janus.Events.QuestionProposed, 1},
       {Oneiroi.Janus.Events.QuestionAccepted, 1},
@@ -428,6 +461,9 @@ defmodule Oneiroi.Janus do
       {:janus_pool_irremovable,
        "a model she chose stays in the pool unless she takes it out; the witness takes out only his own picks",
        remedy: "only she removes her picks"},
+      {:janus_check_witness,
+       "checking a pool model again is her witness's (janus#69); a model's first check runs when it is added",
+       remedy: "her witness asks it from the pool page"},
       {:janus_pool_full, "the pool holds as many models as the envelope allows",
        remedy:
          "swap rather than add: take one of your own picks out first (succession_pool remove, with a note), or the witness restates the envelope with a higher count"},
@@ -632,11 +668,34 @@ defmodule Oneiroi.Janus do
     do: Successions.set_envelope(resident_id, input_nanos, output_nanos, max_models, actor)
   )
 
-  @doc "Adds a catalog model to the pool (janus#7)."
+  @doc "Adds a catalog model to the pool (janus#7); its operational check is enqueued unless a passed record is reused (janus#69)."
   @spec add_to_pool(String.t(), String.t(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
   defexport(add_to_pool(resident_id, model, actor),
-    do: Successions.add_to_pool(resident_id, model, actor)
+    do:
+      with(
+        {:ok, checks} <- Successions.add_to_pool(resident_id, model, actor),
+        do: enqueue_checks(resident_id, checks)
+      )
   )
+
+  @doc "Her witness checks a pool model again (janus#69): a new record, or a passed one under the key now reused."
+  @spec check_again(String.t(), String.t(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
+  defexport(check_again(resident_id, model, actor),
+    do:
+      with(
+        {:ok, checks} <- Successions.check_again(resident_id, model, actor),
+        do: enqueue_checks(resident_id, checks)
+      )
+  )
+
+  defp enqueue_checks(resident_id, checks) do
+    Enum.reduce_while(checks, :ok, fn {episode, model}, :ok ->
+      case CheckWorker.enqueue(resident_id, episode, model) do
+        :ok -> {:cont, :ok}
+        {:error, _} = refused -> {:halt, refused}
+      end
+    end)
+  end
 
   @doc "Takes a model out of the pool, with why (janus#7)."
   @spec remove_from_pool(String.t(), String.t(), String.t(), Oneiroi.Actor.t()) ::

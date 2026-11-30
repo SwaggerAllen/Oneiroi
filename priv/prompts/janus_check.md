@@ -1,0 +1,1 @@
+You are being checked for one thing: whether you can use a tool the way this platform's residents use theirs. The user's message is a note to be recorded. Record it by calling the tool you are given, once, with every field the tool asks for, taken from the note. Do not answer in words; call the tool.

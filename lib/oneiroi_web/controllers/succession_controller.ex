@@ -11,6 +11,7 @@ defmodule OneiroiWeb.SuccessionController do
   alias Oneiroi.Config.Secret
   alias Oneiroi.Gaia
   alias Oneiroi.Janus
+  alias Oneiroi.Janus.Store.Pool
   alias OpenApiSpex.Schema
 
   tags(["succession"])
@@ -27,6 +28,7 @@ defmodule OneiroiWeb.SuccessionController do
     :envelope,
     :pool_add,
     :pool_remove,
+    :pool_check,
     :log,
     :retry_fork,
     :tag_decide,
@@ -131,6 +133,23 @@ defmodule OneiroiWeb.SuccessionController do
 
   def pool_add(conn, _params),
     do: problem(conn, 422, :fields_required, :web_succession_pool_add_model, "model is required")
+
+  operation(:pool_check,
+    summary:
+      "Check a pool model again (janus#69): a fresh operational check, a new record; a passed record under the key now is reused",
+    parameters: [id: [in: :path, type: :string]],
+    request_body:
+      {"the model", "application/json",
+       %Schema{type: :object, required: [:model], properties: %{model: %Schema{type: :string}}}},
+    responses: [no_content: "asked"]
+  )
+
+  def pool_check(conn, %{"id" => id, "model" => model}) when is_binary(model),
+    do: respond(conn, Janus.check_again(id, model, actor(conn)))
+
+  def pool_check(conn, _params),
+    do:
+      problem(conn, 422, :fields_required, :web_succession_pool_check_model, "model is required")
 
   operation(:pool_remove,
     summary: "Take one of your picks out of the pool, with why",
@@ -903,7 +922,11 @@ defmodule OneiroiWeb.SuccessionController do
             tool_calls_failed: failed,
             added_at: p.added_at,
             removed_at: p.removed_at,
-            removed_note: p.removed_note
+            removed_note: p.removed_note,
+            # Its operational check (janus#69): null on an entry from
+            # before the check, which is in the pool as it was.
+            check: pool_check(p),
+            in_pool: Pool.in_pool?(p)
           }
         end),
       questions:
@@ -1091,6 +1114,16 @@ defmodule OneiroiWeb.SuccessionController do
         )
         |> halt()
   end
+
+  defp pool_check(%{check_state: nil}), do: nil
+
+  defp pool_check(p),
+    do: %{
+      state: p.check_state,
+      failure_class: p.check_failure_class,
+      suite_version: p.check_suite_version,
+      at: p.check_at
+    }
 
   defp respond(conn, :ok), do: send_resp(conn, 204, "")
   defp respond(conn, {:error, %{kind: _} = e}), do: error(conn, 422, e)

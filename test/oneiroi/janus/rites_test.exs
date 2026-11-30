@@ -95,6 +95,7 @@ defmodule Oneiroi.Janus.RitesTest do
     drain(:janus_fork)
     :ok = Janus.set_envelope(id, 50_000, 50_000, ctx.andrew)
     {:ok, _} = Janus.set_backup(id, ctx.bare, nil, ctx.andrew)
+    Fixtures.checked!(["fake/model", "fake/dear"])
     :ok = Janus.add_to_pool(id, "fake/model", ctx.lily.actor)
     :ok = Janus.add_to_pool(id, "fake/dear", ctx.lily.actor)
     {:ok, 1} = Janus.add_question(id, "Write today's first line.", ctx.lily.actor)

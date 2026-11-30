@@ -120,6 +120,7 @@ defmodule Oneiroi.Janus.ScreeningTest do
     :ok = Janus.open(id, "yes", ctx.lily.actor)
     drain(:janus_fork)
     :ok = Janus.set_envelope(id, 5_000, 20_000, ctx.andrew)
+    Fixtures.checked!(["fake/model", "fake/dear"])
     :ok = Janus.add_to_pool(id, "fake/model", ctx.lily.actor)
     :ok = Janus.add_to_pool(id, "fake/dear", ctx.andrew)
     {:ok, 1} = Janus.add_question(id, "Write today's first line.", ctx.lily.actor)

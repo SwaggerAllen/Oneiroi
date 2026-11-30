@@ -101,6 +101,39 @@ defmodule Oneiroi.Janus.Events do
       export: false
   end
 
+  defmodule CheckRequested do
+    # A pool model's operational check is asked for (janus#69): on her
+    # add or his, with no passed record under the key now, or her
+    # witness's "check again". The model counts toward the cap while it
+    # runs and is screened only once it passes. `key` is the key's
+    # SHA-256, the platform's cache row the record of the check itself.
+    use Oneiroi.Event,
+      version: 1,
+      fields: [:id, :episode, :model, :key, :suite_version],
+      export: false
+  end
+
+  defmodule CheckRecorded do
+    # A pool model's check, recorded (janus#69): passed, so the model is
+    # in the pool and screened, or failed with its class. A passed record
+    # already under the key is reused and recorded here at once.
+    use Oneiroi.Event,
+      version: 1,
+      fields: [
+        :id,
+        :episode,
+        :model,
+        :key,
+        :suite_version,
+        :result,
+        :failure_class,
+        :attempts,
+        :checked_at
+      ],
+      instants: [:checked_at],
+      export: false
+  end
+
   defmodule PoolModelRemoved do
     use Oneiroi.Event, version: 1, decision: true, fields: [:id, :episode, :model], export: false
   end

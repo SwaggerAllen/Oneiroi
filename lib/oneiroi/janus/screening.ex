@@ -503,7 +503,9 @@ defmodule Oneiroi.Janus.Screening do
   defp blank(_other), do: nil
 
   defp runs_match?(cur, runs) when is_list(runs) and runs != [] do
-    pool = Map.keys(cur.pool)
+    # Screened only once its check passed, or added before the check
+    # (janus#69).
+    pool = for({model, %{check: c}} <- cur.pool, c in [nil, :passed], do: model)
     questions = in_questions(cur)
     numbers = Enum.map(runs, &field(&1, :run))
     pairs = MapSet.new(runs, &{field(&1, :model), field(&1, :question)})
