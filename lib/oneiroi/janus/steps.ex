@@ -32,8 +32,8 @@ defmodule Oneiroi.Janus.Steps do
     packet: Oneiroi.Janus.Steps.Packet,
     panel: Oneiroi.Janus.Steps.Panel,
     screening: Oneiroi.Janus.Steps.Screening,
-    judging: nil,
-    results: nil,
+    judging: Oneiroi.Janus.Steps.Judging,
+    results: Oneiroi.Janus.Steps.Results,
     room: nil,
     deciding: nil,
     encounter: nil,
@@ -44,8 +44,9 @@ defmodule Oneiroi.Janus.Steps do
 
   @typedoc """
   A wake's transport: whose succession it is (`owner`), to whom, its
-  note, its `for` tag (or nil), its session, and whether the dry run's
-  mark is set on it (`marked`).
+  note, its `for` tag (or nil), its session and the thread of it
+  (`session_key`, nil for a new one), what else its job carries
+  (`args`), and whether the dry run's mark is set on it (`marked`).
   """
   @type send_wake :: (%{
                         owner: String.t(),
@@ -53,6 +54,8 @@ defmodule Oneiroi.Janus.Steps do
                         note: String.t(),
                         for: String.t() | nil,
                         session: atom(),
+                        session_key: String.t() | nil,
+                        args: map(),
                         marked: boolean()
                       } ->
                         term())
@@ -103,7 +106,53 @@ defmodule Oneiroi.Janus.Steps do
   defp react(step, %type{} = event, ctx, opts) do
     for %{on: {:event, ^type}} = wake <- step.wakes, do: deliver(wake, ctx, opts)
     for %{on: {:event, ^type}} = timer <- step.timers, do: set(timer, ctx, opts)
-    if type in step.handles, do: handler(step).handle(event, ctx)
+    if type in step.handles, do: handler(step).handle(event, sender(step, ctx, opts))
+  end
+
+  @doc """
+  A message a service call hands a declared step's `handle/2` (janus#79:
+  a judge's turn given by hand), with `opts[:wake]` its transport; its
+  answer is the step's.
+  """
+  @spec handle(String.t(), Step.key(), term(), keyword()) :: term()
+  def handle(id, key, message, opts) do
+    step = Keyword.fetch!(steps(), key).step()
+    handler(step).handle(message, sender(step, context(id, %{}), opts))
+  end
+
+  @doc """
+  The end of a turn a wake tagged `for` gave (janus#59, #79): the
+  declared step whose wake names it takes `{:turn_ended, for, args}`
+  in its `handle/2`; a tag no such step names goes to `opts[:fallback]`
+  (`fn id, for, args`), the caller's.
+  """
+  @spec turn_ended(String.t(), String.t(), map(), keyword()) :: term()
+  def turn_ended(id, for, args, opts) do
+    case Enum.find(declared(), &handles_turns?(&1, for)) do
+      nil ->
+        Keyword.fetch!(opts, :fallback).(id, for, args)
+
+      step ->
+        handler(step).handle({:turn_ended, for, args}, sender(step, context(id, %{}), opts))
+    end
+  end
+
+  defp handles_turns?(step, for) do
+    Enum.any?(step.wakes, &names?(&1, for)) and
+      function_exported?(handler(step), :handle, 2)
+  end
+
+  # The context a step's `handle/2` reads, with `send`: one of its own
+  # declared wakes, by name, `extra` joining the context; :ok, or the
+  # first refusal.
+  defp sender(step, ctx, opts) do
+    Map.put(ctx, :send, fn name, extra ->
+      wake = Enum.find(step.wakes, &(&1.name == name))
+
+      wake
+      |> deliver(Map.merge(ctx, extra), opts)
+      |> Enum.find(:ok, &match?({:error, _}, &1))
+    end)
   end
 
   @doc """
@@ -165,8 +214,13 @@ defmodule Oneiroi.Janus.Steps do
     owned = MapSet.new(bells, & &1.kind)
 
     Enum.reject(today, &MapSet.member?(owned, &1.kind)) ++
-      for b <- bells, b.rings?.(row, party), do: entry.(b, row)
+      for b <- bells, b.rings?.(row, party), do: entry.(%{b | words: words(b, row, party)}, row)
   end
+
+  # Its words: fixed, over the row, or over the row and the party (janus#79).
+  defp words(%{words: words}, row, party) when is_function(words, 2), do: words.(row, party)
+  defp words(%{words: words}, row, _party) when is_function(words, 1), do: words.(row)
+  defp words(%{words: words}, _row, _party), do: words
 
   @doc "Where a succession stands, as a key and its words (janus#49): a declared step's, or `Stage`'s."
   @spec stage(map()) :: {String.t(), String.t()}
@@ -197,12 +251,16 @@ defmodule Oneiroi.Janus.Steps do
     send = Keyword.fetch!(opts, :wake)
 
     for to <- wake.to.(ctx) do
+      ctx = Map.put(ctx, :to, to)
+
       send.(%{
         owner: ctx.id,
         to: to,
-        note: wake.note.(Map.put(ctx, :to, to)),
+        note: wake.note.(ctx),
         for: for_of(wake, ctx),
         session: wake.session,
+        session_key: wake.session_key && wake.session_key.(ctx),
+        args: if(wake.args, do: wake.args.(ctx), else: %{}),
         marked: wake.marked
       })
     end

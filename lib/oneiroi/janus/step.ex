@@ -17,27 +17,45 @@ defmodule Oneiroi.Janus.Step do
   defmodule Wake do
     @moduledoc """
     A wake a step sends (janus#75): on an event the aggregate recorded
-    (`{:event, module}`) or after a service call succeeds (`{:after,
-    hook}`); to whom (`to`, a function of the context to resident ids);
-    in which session; tagged `tag` (the `for` tag as the worker reads it,
-    a prefix when it ends in `:`), its exact text from `for`; its note;
-    and while it stands (`stands`, over the row and the tag, read when
-    the wake runs, janus#56). `marked` sets the dry run's mark on its
-    note (janus#27): every wake's but her witness's proposal, which says
+    (`{:event, module}`), after a service call succeeds (`{:after,
+    hook}`), or when the step's own `handle/2` sends it (`:handle`,
+    janus#79: judging's batches); to whom (`to`, a function of the
+    context to resident ids); in which session, and which thread of it
+    (`session_key`, nil for a new one); tagged `tag` (the `for` tag as
+    the worker reads it, a prefix when it ends in `:`), its exact text
+    from `for`; its note; what else its job carries (`args`); and while
+    it stands (`stands`, over the row and the tag, read when the wake
+    runs, janus#56). `marked` sets the dry run's mark on its note
+    (janus#27): every wake's but her witness's proposal, which says
     itself what is proposed. A whole tag (not a prefix) is its `for`
-    unless `for` says otherwise.
+    unless `for` says otherwise. `to`'s each resident is the context's
+    `to` for `note`, `for`, `session_key` and `args`.
     """
     @enforce_keys [:name, :on, :to, :note]
-    defstruct [:name, :on, :to, :note, :tag, :for, :stands, session: :main, marked: true]
+    defstruct [
+      :name,
+      :on,
+      :to,
+      :note,
+      :tag,
+      :for,
+      :stands,
+      :session_key,
+      :args,
+      session: :main,
+      marked: true
+    ]
 
     @type t :: %__MODULE__{
             name: atom(),
-            on: {:event, module()} | {:after, atom()},
+            on: {:event, module()} | {:after, atom()} | :handle,
             to: (map() -> [String.t()]),
             session: :main | :packet | :judging | :encounter,
+            session_key: (map() -> String.t() | nil) | nil,
             tag: String.t() | nil,
             for: (map() -> String.t() | nil) | nil,
             note: (map() -> String.t()),
+            args: (map() -> map()) | nil,
             stands: (map(), String.t() -> boolean()) | nil,
             marked: boolean()
           }
@@ -65,7 +83,8 @@ defmodule Oneiroi.Janus.Step do
     @moduledoc """
     A bell entry a step raises for the witness (janus#29, #75): its kind,
     whether it rings for a party over the row, the page it opens, its
-    words, its reference and since when.
+    words (fixed, over the row, or over the row and the party: his count
+    of questions to judge, janus#79), its reference and since when.
     """
     @enforce_keys [:kind, :rings?, :page, :words]
     defstruct [:kind, :rings?, :page, :words, :ref, :since]
@@ -74,7 +93,7 @@ defmodule Oneiroi.Janus.Step do
             kind: String.t(),
             rings?: (map(), String.t() -> boolean()),
             page: String.t(),
-            words: String.t() | (map() -> String.t()),
+            words: String.t() | (map() -> String.t()) | (map(), String.t() -> String.t()),
             ref: (map() -> term()) | nil,
             since: (map() -> DateTime.t() | nil) | nil
           }
@@ -120,8 +139,15 @@ defmodule Oneiroi.Janus.Step do
   @doc "The step's declaration."
   @callback step() :: t()
 
-  @doc "What a step does on an event that is not declarative: the escape hatch."
-  @callback handle(event :: struct(), ctx :: map()) :: term()
+  @doc """
+  What a step does that is not declarative: the escape hatch. Called
+  for each event its `handles` lists, for a message a service call
+  hands it (`Oneiroi.Janus.Steps.handle/4`), and for the end of a turn
+  one of its wakes gave (`{:turn_ended, for, args}`). The context's
+  `send` (`fn name, extra`) sends one of the step's own declared wakes,
+  `extra` joining the context.
+  """
+  @callback handle(event :: struct() | tuple(), ctx :: map()) :: term()
 
   @optional_callbacks handle: 2
 end

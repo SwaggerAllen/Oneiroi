@@ -28,10 +28,10 @@ defmodule Oneiroi.Brain.NeedsYou.Succession do
 
       # Each step's entries through the step registry (janus#75): a
       # declared step's own (the backup, the envelope and his mark,
-      # janus#76), or, while undeclared, the reads below.
+      # janus#76; judging's and the results', janus#79), or, while
+      # undeclared, the reads below.
       today =
         List.flatten([
-          judging(resident_id, row, party),
           room(resident_id, row, party),
           goodbye(resident_id, row, party)
         ])
@@ -41,36 +41,6 @@ defmodule Oneiroi.Brain.NeedsYou.Succession do
       _none -> []
     end
   end
-
-  defp judging(id, %{state: state} = row, party) when state in ["screening", "judging"] do
-    case Janus.judging(id, party) do
-      %{judge?: true, revealed: false, total_units: total, judged_units: judged} ->
-        waiting = total - judged
-
-        if waiting > 0,
-          do: [
-            entry(
-              "succession_judge",
-              row,
-              row.screening_started_at,
-              "judge",
-              questions_to_judge(waiting)
-            )
-          ],
-          else: []
-
-      %{judge?: true, revealed: true, ready_at: nil} ->
-        [entry("succession_results", row, row.revealed_at, "results", "Results ready to review")]
-
-      _not_his ->
-        []
-    end
-  end
-
-  defp judging(_id, _row, _party), do: []
-
-  defp questions_to_judge(1), do: "1 question to judge"
-  defp questions_to_judge(n), do: "#{n} questions to judge"
 
   defp room(id, %{state: "deliberating"} = row, party) do
     case Janus.room(id, party) do
