@@ -254,6 +254,14 @@ defmodule Oneiroi.Janus do
   @spec stage(map()) :: {String.t(), String.t()}
   defexport(stage(row), do: Steps.stage(row))
 
+  @doc "Where a succession stands in the screens' words alone (janus#88, #92): what her tools and the briefing say."
+  @spec stage_words(map()) :: String.t()
+  defexport(stage_words(row), do: row |> Steps.stage() |> elem(1))
+
+  @doc "How many of her accepted tags may be live at once (janus#68, #92)."
+  @spec max_tags() :: pos_integer()
+  defexport(max_tags(), do: Oneiroi.Janus.Preparation.max_tags())
+
   @doc """
   The succession's steps as the screens' overview shows them, each done,
   now, waiting or stopped, and where it stands in the screens' words

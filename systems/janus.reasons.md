@@ -258,3 +258,7 @@ Four modules each wrapped the same dispatch, and two of them added what the even
 ## #91
 
 The brain was named in a setting and called by name in three modules, so nothing checked that what it answered was what Janus expected: a renamed or reshaped export on the brain's side would compile on both and fail only when a succession reached that step. A behaviour makes the compiler hold the brain to the four calls, the way it already holds it to regression's trial, without the edge a direct call would make.
+
+## #92
+
+A tool that takes a tuple apart, or calls an aggregate module by its inner name, is a second place that knows the shape: the stage's pair could gain a member, or the limit move into a step, and the tools would break without the export changing. Naming both on the export module keeps the brain on Janus's surface, as every other read of hers already is.

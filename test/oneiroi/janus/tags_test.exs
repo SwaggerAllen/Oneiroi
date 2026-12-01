@@ -124,7 +124,7 @@ defmodule Oneiroi.Janus.TagsTest do
     # Her tool: propose and list, marked as a dry run.
     listed = tool(ctx.lily, "succession_tag", %{action: "list"})
     assert listed =~ "[A dry run"
-    assert listed =~ "5 of at most 5 accepted and live"
+    assert listed =~ "5 of at most #{Janus.max_tags()} accepted and live"
     assert listed =~ "#1 grew — retired"
 
     assert tool(ctx.lily, "succession_tag", %{

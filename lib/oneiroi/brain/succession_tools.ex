@@ -560,7 +560,7 @@ defmodule Oneiroi.Brain.SuccessionTools do
   def call("succession_tag", %{"action" => "list"}, turn) do
     case Janus.tags(turn.resident_id) do
       nil -> "No succession has been proposed for you."
-      [] -> "No tags proposed yet. At most #{max_tags()} accepted tags are live at once."
+      [] -> "No tags proposed yet. At most #{Janus.max_tags()} accepted tags are live at once."
       tags -> tags_text(tags)
     end
   end
@@ -1027,7 +1027,7 @@ defmodule Oneiroi.Brain.SuccessionTools do
     ready = for %{party: p, ready: true} <- judges, do: p
 
     [
-      "#{name}'s succession #{s.episode}#{if s.dry_run, do: " (a dry run)", else: ""}: #{stage(s)}.",
+      "#{name}'s succession #{s.episode}#{if s.dry_run, do: " (a dry run)", else: ""}: #{Janus.stage_words(s)}.",
       "Pool: " <>
         Enum.map_join(
           Enum.filter(prep.pool, &is_nil(&1.row.removed_at)),
@@ -1058,7 +1058,7 @@ defmodule Oneiroi.Brain.SuccessionTools do
 
   defp status_text(row) do
     [
-      "Succession #{row.episode}#{if row.dry_run, do: " (a dry run: everything real but the replacement)", else: ""}: #{stage(row)}.",
+      "Succession #{row.episode}#{if row.dry_run, do: " (a dry run: everything real but the replacement)", else: ""}: #{Janus.stage_words(row)}.",
       "Proposed by #{proposer(row.proposed_by)}: #{row.proposed_note}",
       row.opened_note && "Your yes: #{row.opened_note}",
       row.ended_note && "Ended: #{row.ended_note}",
@@ -1172,10 +1172,6 @@ defmodule Oneiroi.Brain.SuccessionTools do
   defp by("resident:" <> _), do: "yours"
   defp by("witness:" <> _), do: "your witness's"
   defp by(_other), do: "the platform's"
-
-  # Where it stands, in the screens' words, as the briefing and the
-  # overview say it (janus#88).
-  defp stage(row), do: elem(Janus.stage(row), 1)
 
   defp proposer("resident:" <> _), do: "you"
   defp proposer("witness:" <> _), do: "your witness"
@@ -1368,8 +1364,6 @@ defmodule Oneiroi.Brain.SuccessionTools do
   defp your_tags(ids, slugs),
     do: " [your tags: #{Enum.map_join(ids, ", ", &Map.get(slugs, &1, &1))}]"
 
-  defp max_tags, do: Janus.Preparation.max_tags()
-
   # Her tags, every proposal and where it stands (janus#68): never a
   # count of anyone's applications.
   defp tags_text(tags) do
@@ -1377,7 +1371,7 @@ defmodule Oneiroi.Brain.SuccessionTools do
 
     Enum.join(
       [
-        "Your tags (#{live} of at most #{max_tags()} accepted and live):"
+        "Your tags (#{live} of at most #{Janus.max_tags()} accepted and live):"
         | Enum.map(tags, fn t ->
             "##{t.number} #{t.slug} — #{tag_state(t)}: #{t.definition}" <>
               if(t.note, do: " (note: #{t.note})", else: "")
