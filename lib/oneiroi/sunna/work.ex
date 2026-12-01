@@ -14,6 +14,7 @@ defmodule Oneiroi.Sunna.Work do
   alias Oneiroi.Sunna.Commands
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events
+  alias Oneiroi.Sunna.WorkRest
 
   defstruct rested: nil, running_act: nil
 
@@ -71,12 +72,12 @@ defmodule Oneiroi.Sunna.Work do
     do: {:error, Error.new(:sunna_work_not_a_party, :sunna_work_skip_care_witness_only)}
 
   # A stopped line taken up again (sunna#109): either party's, with a
-  # note, and only while a stop rests it. By the rest's prefix, as the
-  # loop reads it (sunna#111): a line a stop rested under earlier words
-  # was refused nothing and resumed nothing.
+  # note, and only while a stop rests it, read as the loop reads it
+  # (`WorkRest.stopped?/1`, sunna#111): a line a stop rested under
+  # earlier words was refused nothing and resumed nothing.
   def execute(%__MODULE__{rested: rested}, %Commands.ResumeWork{actor: %{kind: kind}} = c)
       when kind in [:witness, :resident] do
-    if is_binary(rested) and String.starts_with?(rested, "stopped:"),
+    if WorkRest.stopped?(rested),
       do: %Events.WorkResumed{actor: c.actor, at: c.at, id: c.id, note: c.note},
       else: []
   end
@@ -116,17 +117,17 @@ defmodule Oneiroi.Sunna.Work do
     do: %{s | running_act: act, rested: nil}
 
   def apply(%__MODULE__{} = s, %Events.ActivityRunEnded{} = e),
-    do: %{s | running_act: nil, rested: if(e.stopped, do: stopped_rest(), else: s.rested)}
+    do: %{
+      s
+      | running_act: nil,
+        rested: if(e.stopped, do: WorkRest.text(:stopped), else: s.rested)
+    }
 
   # The count lives in the projection; the stream keeps the act and its note.
   def apply(%__MODULE__{} = s, %Events.WorkRunsReset{}), do: s
   def apply(%__MODULE__{} = s, %Events.ActivityRunsReset{}), do: s
   def apply(%__MODULE__{} = s, %Events.WorkCareSkipped{}), do: %{s | rested: nil}
   def apply(%__MODULE__{} = s, %Events.WorkResumed{}), do: %{s | rested: nil}
-
-  @doc "The rest a stopped run leaves the loop in, until either party resumes it (sunna#109)."
-  def stopped_rest,
-    do: "stopped: the last run was stopped; the line waits to be resumed"
 
   defp words?(text, max),
     do: is_binary(text) and String.trim(text) != "" and String.length(text) <= max

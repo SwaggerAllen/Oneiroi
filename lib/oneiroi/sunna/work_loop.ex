@@ -38,6 +38,8 @@ defmodule Oneiroi.Sunna.WorkLoop do
   alias Oneiroi.Sunna.Store
   alias Oneiroi.Sunna.Ticks
   alias Oneiroi.Sunna.Wakes
+  alias Oneiroi.Sunna.WorkDecision
+  alias Oneiroi.Sunna.WorkRest
   alias Oneiroi.Sunna.WorkRouter
 
   @actor Actor.new(:job, "sunna_work")
@@ -51,8 +53,6 @@ defmodule Oneiroi.Sunna.WorkLoop do
   @care_wait 600
   # What an activity blocked for its runs says (sunna#106).
   @out_of_runs "out of runs"
-  # What a line waiting on her free time says (sunna#75).
-  @care_reason "waiting: a free-time pass is underway, and care comes first; work resumes when it closes"
 
   # ---- the witness's levers ----
 
@@ -158,20 +158,17 @@ defmodule Oneiroi.Sunna.WorkLoop do
 
   @doc "The run a stop ended, while it rests her line (sunna#109); nil otherwise."
   def stopped(resident_id) do
-    case Scope.resident(resident_id, fn -> Store.work_queue() end) do
-      %{rested_reason: "stopped:" <> _} = s ->
-        %{
-          act: s.stopped_act,
-          task: s.stopped_task,
-          household: s.stopped_household,
-          session_key: s.stopped_key,
-          by: s.stopped_by,
-          at: s.rested_at
-        }
+    s = Scope.resident(resident_id, fn -> Store.work_queue() end)
 
-      _other ->
-        nil
-    end
+    if stopped?(s),
+      do: %{
+        act: s.stopped_act,
+        task: s.stopped_task,
+        household: s.stopped_household,
+        session_key: s.stopped_key,
+        by: s.stopped_by,
+        at: s.rested_at
+      }
   end
 
   @doc "The line as both parties read it: what runs, why it rests, and its runs."
@@ -228,29 +225,60 @@ defmodule Oneiroi.Sunna.WorkLoop do
     # What needs no agent is done first, whatever her line is doing (sunna#104).
     _ = mechanical(resident_id)
 
-    cond do
-      left_behind?(state) ->
+    case WorkDecision.decide(facts(resident_id, state)) do
+      :end_stalled ->
         end_stalled(resident_id, state)
 
-      state && state.running_act ->
+      :running ->
         :running
 
-      stopped?(state) ->
+      :stopped ->
         :stopped
 
-      care_first?(resident_id) ->
-        # Said, not silent (sunna#75): a line waiting on care shows why.
-        _ = rest(resident_id, @care_reason)
+      # Said, not silent (sunna#75): a line waiting on care shows why.
+      {:rest, :care} ->
+        _ = rest(resident_id, :care)
         :care
 
-      true ->
-        next_activity(
-          resident_id,
-          state,
-          budget(resident_id),
-          Config.fetch!(:sunna, :work_runs_a_day)
-        )
+      {:rest, reason} ->
+        rest(resident_id, reason)
+
+      # Out of runs is blocked (sunna#106; the witness, 2026-11-25: "A
+      # task that's out of runs should be blocked"): on the queue, said
+      # why, given back on its task; the line goes on to the next.
+      {:block_spent, spent} ->
+        Enum.each(spent, &block_spent(resident_id, &1))
+        worker().enqueue_check(resident_id)
+        :blocked_spent
+
+      {:start, card} ->
+        start_or_pass(resident_id, card)
     end
+  end
+
+  # What the check reads for its decision (`WorkDecision`). After the
+  # cutover the line runs her house queue: the first of her ready or
+  # active activities in Waiting-on-me order (blocking-most, then oldest
+  # ready), taken at the run's start and run a turn at a time in a `work`
+  # conversation, under the same line, care, budget and cap. One switch
+  # for the house (sunna#94): her line runs while the house queue does.
+  # Nothing ready is no reason to stop (sunna#92, #94): the house's work
+  # arrives any time, and the tick starts it once it is ready.
+  defp facts(resident_id, state) do
+    {card, spent} = activities(resident_id)
+
+    %{
+      left_behind?: left_behind?(state),
+      running?: busy?(state),
+      stopped?: stopped?(state),
+      care?: care_first?(resident_id),
+      house_running?: house_running?(resident_id),
+      card: card,
+      spent: spent,
+      line: budget(resident_id),
+      runs_today: runs_today(resident_id, state),
+      cap: Config.fetch!(:sunna, :work_runs_a_day)
+    }
   end
 
   defp waits?({:error, _}), do: true
@@ -270,9 +298,9 @@ defmodule Oneiroi.Sunna.WorkLoop do
     end)
   end
 
-  # By its prefix: a row kept under the rest's earlier words reads as
-  # stopped too (sunna#109).
-  defp stopped?(%{rested_reason: "stopped:" <> _}), do: true
+  # A row kept under the rest's earlier words reads as stopped too
+  # (sunna#109, #111): `WorkRest.stopped?/1`.
+  defp stopped?(%{rested_reason: reason}), do: WorkRest.stopped?(reason)
   defp stopped?(_state), do: false
 
   defp busy?(nil), do: false
@@ -350,43 +378,6 @@ defmodule Oneiroi.Sunna.WorkLoop do
   end
 
   # ---- the house queue's activities (sunna#86) ----
-
-  # After the cutover the line runs her house queue: the first of her
-  # ready or active activities in Waiting-on-me order (blocking-most,
-  # then oldest ready), taken at the run's start and run a turn at a time
-  # in a `work` conversation, under the same line, care, budget and cap.
-  defp next_activity(resident_id, state, line, cap) do
-    {card, spent} = activities(resident_id)
-
-    cond do
-      # One switch for the house (sunna#94): her line runs while the
-      # house queue does, whatever her old arm said.
-      not house_running?(resident_id) ->
-        rest(resident_id, "paused: the house queue is paused")
-
-      # Out of runs is blocked (sunna#106; the witness, 2026-11-25: "A
-      # task that's out of runs should be blocked"): on the queue, said
-      # why, given back on its task; the line goes on to the next.
-      spent != [] ->
-        Enum.each(spent, &block_spent(resident_id, &1))
-        worker().enqueue_check(resident_id)
-        :blocked_spent
-
-      # Nothing ready is no reason to stop (sunna#92, #94): the house's
-      # work arrives any time, and the tick starts it once it is ready.
-      is_nil(card) ->
-        rest(resident_id, "running, holding: nothing of yours is ready in what is open")
-
-      line && line.left <= 0 ->
-        rest(resident_id, spent(line))
-
-      runs_today(resident_id, state) >= cap ->
-        rest(resident_id, "holding: today's #{cap} runs are spent")
-
-      true ->
-        start_or_pass(resident_id, card)
-    end
-  end
 
   # A document already in the house needs no sharing (the witness,
   # 2026-11-23: a doc that starts in the house): her optional share step
@@ -893,10 +884,6 @@ defmodule Oneiroi.Sunna.WorkLoop do
     end
   end
 
-  defp spent(line),
-    do:
-      "holding: the work line is spent, #{dollars(line.spent)} of #{dollars(line.cap)} this #{line.period}; resuming when the period turns or the witness raises it"
-
   # The work line this period: nil when the witness set no cap (unlimited
   # while armed, sunna#35), with what is left otherwise.
   defp budget(resident_id) do
@@ -918,14 +905,16 @@ defmodule Oneiroi.Sunna.WorkLoop do
   end
 
   defp rest(resident_id, reason) do
+    words = WorkRest.text(reason)
+
     with {:ok, _} <-
            WorkRouter.dispatch_sited(%Commands.RestWork{
              actor: @actor,
              at: Clock.now(),
              id: resident_id,
-             reason: reason
+             reason: words
            }),
-         do: {:rested, reason}
+         do: {:rested, words}
   end
 
   defp name(resident_id) do

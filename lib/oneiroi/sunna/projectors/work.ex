@@ -11,7 +11,7 @@ defmodule Oneiroi.Sunna.Projectors.Work do
   alias Ecto.Multi
   alias Oneiroi.Sunna.Events
   alias Oneiroi.Sunna.Store.{WorkActivityRuns, WorkQueue}
-  alias Oneiroi.Sunna.Work
+  alias Oneiroi.Sunna.WorkRest
 
   # A house queue activity's run on her line (sunna#86): counted in the
   # day's runs, the loop's record naming the activity.
@@ -71,7 +71,7 @@ defmodule Oneiroi.Sunna.Projectors.Work do
           cut ++
           if(e.stopped,
             do:
-              [rested_reason: Work.stopped_rest(), rested_at: e.at] ++
+              [rested_reason: WorkRest.text(:stopped), rested_at: e.at] ++
                 stopped(e, row_of(repo, e.id)),
             else: []
           )
