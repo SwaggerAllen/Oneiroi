@@ -35,13 +35,15 @@ config :oneiroi, Oneiroi.Commanded,
   # Aggregates that load from a snapshot and the events after it rather
   # than from their first event (sunna#123): the house queue's household,
   # whose stream holds every task's events from before the split
-  # (sunna#124), and each task.
+  # (sunna#124), and each task; and a resident's ledger, which grows by
+  # every model call she makes (nisaba#28).
   # `snapshot_version` is the state's shape: a change to it is a bump,
   # and a snapshot of another shape is ignored and the stream read whole.
   # The cadence is a guess, not measured.
   snapshotting: %{
     Oneiroi.Sunna.Queue => [snapshot_every: 50, snapshot_version: 3],
-    Oneiroi.Sunna.QueueTask => [snapshot_every: 50, snapshot_version: 1]
+    Oneiroi.Sunna.QueueTask => [snapshot_every: 50, snapshot_version: 1],
+    Oneiroi.Nisaba.Ledger => [snapshot_every: 200, snapshot_version: 1]
   }
 
 # The migrator is what `mix ecto.*` acts on; the application's Repo
@@ -74,7 +76,16 @@ config :oneiroi, OneiroiWeb.Endpoint,
 # was never told about. Prod swaps the formatter for JSON (config/prod.exs).
 config :logger, :default_formatter,
   format: "$time $metadata[$level] $message\n",
-  metadata: [:component, :trace_id, :request_id, :error_kind, :error_site, :error_cause]
+  metadata: [
+    :component,
+    :trace_id,
+    :request_id,
+    :error_kind,
+    :error_site,
+    :error_cause,
+    :turn_ref,
+    :session_key
+  ]
 
 # Every line the handler writes passes `Oneiroi.Apsu.LogRedacting`, the
 # credential backstop, around the real formatter. `Logger.Formatter` is
@@ -85,7 +96,16 @@ config :logger, :default_handler,
     {Oneiroi.Apsu.LogRedacting,
      Logger.Formatter.new(
        format: "$time $metadata[$level] $message\n",
-       metadata: [:component, :trace_id, :request_id, :error_kind, :error_site, :error_cause]
+       metadata: [
+         :component,
+         :trace_id,
+         :request_id,
+         :error_kind,
+         :error_site,
+         :error_cause,
+         :turn_ref,
+         :session_key
+       ]
      )}
 
 config :phoenix, :json_library, Jason

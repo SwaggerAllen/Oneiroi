@@ -45,7 +45,16 @@ config :logger, :default_handler,
     {Oneiroi.Apsu.LogRedacting,
      Logger.Formatter.new(
        format: "[$level] $metadata$message\n",
-       metadata: [:component, :trace_id, :request_id, :error_kind, :error_site, :error_cause]
+       metadata: [
+         :component,
+         :trace_id,
+         :request_id,
+         :error_kind,
+         :error_site,
+         :error_cause,
+         :turn_ref,
+         :session_key
+       ]
      )}
 
 config :phoenix, :stacktrace_depth, 20

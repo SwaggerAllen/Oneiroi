@@ -29,7 +29,7 @@ defmodule Oneiroi.Nisaba.LedgerTest do
           actor: @actor,
           at: at,
           id: "r1",
-          ref: "ref-#{cost}",
+          ref: "ref-#{System.unique_integer([:positive])}",
           purpose: purpose,
           model: "fake/model",
           prompt_tokens: 1,
@@ -108,5 +108,42 @@ defmodule Oneiroi.Nisaba.LedgerTest do
 
     assert {~U[2026-10-29 00:00:00.000000Z], ~U[2026-10-30 00:00:00.000000Z]} =
              Period.range(:day, @at)
+  end
+
+  defp call(ref) do
+    %Commands.RecordModelCall{
+      actor: @actor,
+      at: @at,
+      id: "r1",
+      ref: ref,
+      purpose: :chat,
+      model: "fake/model",
+      prompt_tokens: 1,
+      completion_tokens: 1,
+      cost_nanos: 40,
+      estimated: false
+    }
+  end
+
+  # nisaba#29: a record sent again after an answer that never came.
+  test "a call sent again under its ref is recorded once and counted once" do
+    ledger = budget(%Ledger{}, "chat", 100, "month")
+    [recorded] = Ledger.execute(ledger, call("once"))
+    ledger = Ledger.apply(ledger, recorded)
+
+    assert [] = Ledger.execute(ledger, call("once"))
+    assert %{"chat" => {"2026-10", 40}} = ledger.spent
+    assert [%Events.ModelCallRecorded{ref: "twice"}] = Ledger.execute(ledger, call("twice"))
+  end
+
+  # nisaba#28: the snapshot through the serializer the store uses.
+  test "a ledger's snapshot reads back as the ledger it was" do
+    ledger = budget(%Ledger{}, "chat", 100, "week")
+    {ledger, _} = record(ledger, :chat, 60)
+    {ledger, [_, %Events.BudgetExceeded{}]} = record(ledger, :chat, 60)
+
+    serializer = Commanded.Serialization.JsonSerializer
+    data = serializer.serialize(ledger)
+    assert serializer.deserialize(data, type: Atom.to_string(Ledger)) == ledger
   end
 end

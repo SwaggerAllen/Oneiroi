@@ -1059,3 +1059,6 @@ Five flags allowed thirty-two kinds of turn where five exist, and a key that was
 ## #141
 The guard is there so an approval covers the words the reviewer read; a house commit moves whenever anything in the house is written, and a resident's document and its house copy carry different commits for the same words. Refusing a reader whose words were the head's traps her in a loop no re-read can break, and she had no way to see which commit the guard wanted. Settling on the words, or on the copy's own record of the revision it came from, keeps the guard on what changed and off what merely moved; showing the head where she reads gives her the pin without guessing.
 
+## #142
+A failure that cannot say which turn it came from leaves the reader matching timestamps against the span feed. The turn's process is where the turn is known; putting the ref there once is cheaper and surer than passing it through every call that might log.
+

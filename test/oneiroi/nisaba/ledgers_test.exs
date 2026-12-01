@@ -259,4 +259,35 @@ defmodule Oneiroi.Nisaba.LedgersTest do
     assert read_after == read_before
     assert calls_before <= 20
   end
+
+  # nisaba#29, the 2026-12-01 failures: the record's wait for its
+  # projection timed out, and the call was reported unrecorded although
+  # its event was in the log. A zero consistency timeout is that wait,
+  # timed out on purpose.
+  test "a record whose projection is slow to fold it is recorded, and the call answers", ctx do
+    restore = fn -> Application.delete_env(:commanded, :dispatch_consistency_timeout) end
+    on_exit(restore)
+    Application.put_env(:commanded, :dispatch_consistency_timeout, 0)
+    Logger.metadata(turn_ref: "turn-under-test", session_key: "main")
+
+    log =
+      ExUnit.CaptureLog.capture_log(fn ->
+        assert {:ok, %Result{}} = Nisaba.call(ctx.resident.id, :chat, request(), ctx.actor)
+      end)
+
+    Logger.reset_metadata()
+
+    refute log =~ "not recorded"
+    assert log =~ "a model call was recorded"
+    assert log =~ "resident #{ctx.resident.id}, chat, model fake/model"
+    assert log =~ "turn_ref turn-under-test, session_key main"
+    assert log =~ "waited on the nisaba_ledger projection"
+
+    # The next record waits on the projection again, which folds both.
+    restore.()
+    assert {:ok, _} = Nisaba.call(ctx.resident.id, :chat, request(), ctx.actor)
+
+    assert [%{key: "chat", calls: 2}] =
+             Nisaba.spend(ctx.resident.id, :witness, :purpose, ~U[2026-10-01 00:00:00.000000Z])
+  end
 end
