@@ -6,7 +6,7 @@ defmodule Oneiroi.Apsu do
   Commanded application, Oban with the queues every system declares, the
   vault, the injected clock, and the audit checks that are Oneiroi's own
   (`gates`, `skips`, `tables`, `free_text`,
-  `error_site`, `projector_scope`).
+  `error_site`, `projector_scope`, `docs`).
   """
   use Oneiroi.System, slug: :apsu
 
@@ -279,7 +279,10 @@ defmodule Oneiroi.Apsu do
          "conventions §8: every error built or caught names a site, prefixed and written at one line"},
       {Oneiroi.Apsu.Policies.ProjectorScope, "lib/oneiroi/*/projectors/*.ex",
        policy:
-         "conventions §12: a projector's query names its tenant, because it runs under the platform scope"}
+         "conventions §12: a projector's query names its tenant, because it runs under the platform scope"},
+      {Oneiroi.Apsu.Policies.Docs, "systems/*.md",
+       policy:
+         "CLAUDE.md, docs move with the code: file maps, decision ids, citations, settings, tables and Boundary deps agree with the tree (apsu#37)"}
     ]
   end
 

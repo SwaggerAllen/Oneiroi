@@ -9,7 +9,9 @@ is the narrower claim: `priv/prompts/brain.md` in the brain's map is the
 brain's although Nisaba's `priv/prompts/**` covers it too. Two globs, or
 two exact names, claiming one path is a collision. A path a system's map
 claims is that system's even under an entry here (`sdk/reader/**` is
-Xenia's), so the list below covers what no map claims.
+Xenia's), so the list below covers what no map claims. `mix
+oneiroi.audit`'s `docs` check holds all of this (apsu#37) against every
+file git tracks, reading the list from the block at the end.
 
 - **Repo-root prose and build files**: `README.md`, `SETUP.md`,
   `LICENSING.md`, `LICENSE`, `CLAUDE.md`, `mix.exs`, `mix.lock`,
@@ -43,3 +45,51 @@ Xenia's), so the list below covers what no map claims.
 Everything else in the tree belongs to a file map. A new unowned path is
 a decision: it gets an entry and a reason here, in the same change that
 creates it.
+
+The list as the `docs` check reads it, one path or glob a line:
+
+```oneiroi:unowned
+README.md
+SETUP.md
+LICENSING.md
+LICENSE
+CLAUDE.md
+mix.exs
+mix.lock
+.formatter.exs
+.credo.exs
+.tool-versions
+.gitignore
+pipeline.config.json
+.github/workflows/**
+design/**
+systems/*.md
+screens/**
+CHANGE.md
+non-asks.md
+tests/manual/**
+sdk/**
+.claude-plugin/**
+.mcp.json
+```
+
+## Settings retired
+
+A setting a standing decision still names after the code stopped
+declaring it, with the decision that retired it. The `docs` check takes
+a setting named in `systems/`, `screens/`, the spec, `CLAUDE.md` or
+`SETUP.md` as drift unless some `config/0` declares it or it is here,
+and reports a name here that is declared again.
+
+```oneiroi:retired-settings
+EUNOMIA_AUDIT_CONCLUSIONS eunomia#32
+KUMBUKUMBU_EDGE_HALF_LIFE_DAYS kumbukumbu#53
+KUMBUKUMBU_INDEX_EXPLORE_PERCENT kumbukumbu#54
+PROTEUS_CLIENT proteus#20
+PROTEUS_CONTEXT_TOKENS proteus#20
+PROTEUS_HONCHO_ADMIN_KEY proteus#20
+PROTEUS_HONCHO_JWT_SECRET proteus#20
+PROTEUS_HONCHO_URL proteus#20
+SUNNA_LETTER_SETTLE_SECONDS sunna#73
+SUNNA_LETTER_SETTLE_MAX_SECONDS sunna#73
+```

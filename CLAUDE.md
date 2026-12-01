@@ -44,7 +44,10 @@ resolves (orchestration DESIGN §4); `kumbukumbu #48`, with the space, is
 read as prose and checked by nothing.
 
 Before calling work done, read the diff against these three and fix
-what drifted, including drift the change only exposed.
+what drifted, including drift the change only exposed. `mix
+oneiroi.audit`'s `docs` check fails on the drift it can read off the
+tree (file maps, decision numbers, citations, settings, tables, Boundary
+deps; apsu#37); the rest is the reading.
 
 ## Toolchain
 

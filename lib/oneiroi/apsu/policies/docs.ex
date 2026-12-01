@@ -1,0 +1,477 @@
+defmodule Oneiroi.Apsu.Policies.Docs do
+  @moduledoc """
+  The `docs` check (apsu#37; CLAUDE.md's "Docs move with the code";
+  conventions §13): the documents say what the tree has, where that can
+  be read off the tree with certainty. The pipeline's doc lint runs only
+  on ticket branches, so this one runs in every `mix oneiroi.audit`.
+
+  What it holds, each against the code rather than the reverse:
+
+    * **File maps.** Every `paths:` glob of `systems/*.md` and
+      `screens/*.md` matches a file git tracks; every tracked file is
+      claimed by exactly one system's map or listed unowned in
+      `systems/README.md`'s `oneiroi:unowned` block, an exact path being
+      a narrower claim than a glob; and every unowned entry matches a
+      file.
+    * **Decision ids.** No doc numbers two rules alike.
+    * **Citations.** Every `name#17` (`system:` or `screen:` in front
+      when a name is both) names a decision its doc defines, in every
+      tracked text file; every `spec §6.3` names a section of the spec.
+    * **Settings.** A spine-prefixed setting named in the system or
+      screen docs, the spec, `CLAUDE.md` or `SETUP.md` is declared by
+      some `config/0`, or listed retired in `systems/README.md`'s
+      `oneiroi:retired-settings` block (and a retired one is not
+      declared again); every declared setting is named in its own
+      system's doc.
+    * **Tables.** Every projection a migration makes and none drops is
+      named in its system's doc.
+    * **Dependencies.** A system doc's "Depends on" carries the line
+      `Boundary deps, as ... declares them: a, b.`, and it lists exactly
+      the systems its export module's `use Boundary, deps:` names.
+
+  What it leaves alone, because no rule reads it with certainty: prose
+  claims, Owns lists beyond their tables, screens' words against the
+  client, and a feature row's status.
+
+  No `oneiroi:allow` escape: a doc is fixed by editing the doc, and a
+  retired setting has its own list with the decision that retired it.
+  """
+
+  @behaviour Oneiroi.Audit.Check
+
+  alias Oneiroi.Apsu.Docs.Glob
+  alias Oneiroi.Apsu.Docs.Tree
+
+  @readme "systems/README.md"
+  @spec_path "design/oneiroi-spec.md"
+  @text ~w(.md .ex .exs .ts .tsx .js .cjs .sh .py .yml .yaml .heex .eex)
+  @setting_docs ["CLAUDE.md", "SETUP.md", @spec_path]
+  @citation ~r/(?<![\w\/.:-])(?:(system|screen):)?([a-z][a-z0-9-]*[a-z0-9])#(\d+)\b/
+  @spec_citation ~r/\bspec\s+§\s?(\d+(?:\.\d+)*)/
+  @setting ~r/(?<![A-Za-z0-9_])[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+(?![A-Za-z0-9_])/
+  @deps_line ~r/^Boundary deps, as `[^`]+` declares them: (.*)\.$/m
+
+  @typedoc "A system as the check knows it: its doc's name, its slug, its export module and its settings."
+  @type system :: %{doc: String.t(), slug: String.t(), module: module(), settings: [String.t()]}
+
+  @impl Oneiroi.Audit.Check
+  def run(scope) do
+    # The scope is `systems/*.md`; the tree's root is two levels up, so a
+    # test runs the check on a tree of its own without changing the cwd.
+    root = scope |> Path.dirname() |> Path.dirname()
+
+    case tracked(root) do
+      {:ok, files} -> check(root, %{tracked: files, systems: systems()})
+      {:problem, problem} -> [problem]
+    end
+  end
+
+  @doc "The roster's systems, with the settings each `config/0` declares."
+  @spec systems() :: [system()]
+  def systems do
+    for component <- Oneiroi.Boot.components() do
+      slug = Atom.to_string(component.slug())
+
+      %{
+        doc: String.replace(slug, "_", "-"),
+        slug: slug,
+        module: component,
+        settings: Enum.map(component.config(), &elem(&1, 1))
+      }
+    end
+  end
+
+  @doc """
+  The regular files git tracks under `root`, relative to it.
+
+  Tracked rather than present: an ignored build output, a dependency or
+  an editor's copy is no file map's business, and a file not yet added
+  is checked once it is.
+  """
+  # sobelow_skip ["CI.System"]
+  @spec tracked(String.t()) :: {:ok, [String.t()]} | {:problem, String.t()}
+  def tracked(root) do
+    case System.cmd("git", ["-C", root, "ls-files", "-z"], stderr_to_stdout: true) do
+      {out, 0} ->
+        {:ok,
+         out
+         |> String.split(<<0>>, trim: true)
+         |> Enum.filter(&File.regular?(Path.join(root, &1)))}
+
+      {out, status} ->
+        {:problem, "docs: git ls-files failed under #{root} (#{status}): #{String.trim(out)}"}
+    end
+  end
+
+  @doc "Every problem in the tree at `root`, given the files git tracks and the roster."
+  @spec check(String.t(), %{tracked: [String.t()], systems: [system()]}) :: [String.t()]
+  def check(root, %{tracked: tracked, systems: systems}) do
+    docs = %{
+      systems: docs_in(root, tracked, "systems"),
+      screens: docs_in(root, tracked, "screens"),
+      readme: read(root, @readme),
+      spec: read(root, @spec_path)
+    }
+
+    file_maps(docs, tracked) ++
+      duplicate_ids(docs) ++
+      citations(root, docs, tracked) ++
+      settings(root, docs, tracked, systems) ++
+      tables(root, docs, systems) ++
+      dependencies(root, docs, systems)
+  end
+
+  ## Reading
+
+  defp docs_in(root, tracked, dir) do
+    for path <- tracked,
+        Path.dirname(path) == dir,
+        Path.extname(path) == ".md",
+        not String.ends_with?(path, ".reasons.md"),
+        path != @readme,
+        into: %{} do
+      {Path.basename(path, ".md"), %{path: path, text: read(root, path) || ""}}
+    end
+  end
+
+  # Sobelow reads `File.read(path)` as a traversal; `path` is a file git
+  # tracks under the audited tree, or one of this module's attributes.
+  # sobelow_skip ["Traversal.FileModule"]
+  defp read(root, path) do
+    case File.read(Path.join(root, path)) do
+      {:ok, text} -> text
+      {:error, _reason} -> nil
+    end
+  end
+
+  defp problem(path, line, message), do: "#{path}:#{line}: docs: #{message}"
+  defp problem(path, message), do: "#{path}: docs: #{message}"
+
+  ## File maps
+
+  defp file_maps(docs, tracked) do
+    {system_claims, system_problems} = claims(docs.systems, :required)
+    {screen_claims, screen_problems} = claims(docs.screens, :optional)
+    {unowned, unowned_problems} = unowned(docs.readme)
+
+    system_problems ++
+      screen_problems ++
+      unowned_problems ++
+      unmatched(system_claims ++ screen_claims ++ unowned, tracked) ++
+      ownership(system_claims, unowned, tracked)
+  end
+
+  defp claims(docs, required) do
+    docs
+    |> Enum.sort()
+    |> Enum.reduce({[], []}, fn {name, %{path: path, text: text}}, {claims, problems} ->
+      case {Tree.paths(text), required} do
+        {{:ok, globs}, _required} ->
+          {claims ++ Enum.map(globs, fn {glob, line} -> claim(name, path, glob, line) end),
+           problems}
+
+        {:none, :optional} ->
+          {claims, problems}
+
+        {:none, :required} ->
+          {claims,
+           problems ++
+             [problem(path, 1, "a system doc carries its file map as paths: front matter")]}
+
+        {{:error, line, why}, _required} ->
+          {claims, problems ++ [problem(path, line, why)]}
+      end
+    end)
+  end
+
+  defp claim(owner, path, glob, line) do
+    %{
+      owner: owner,
+      path: path,
+      line: line,
+      glob: glob,
+      literal: Glob.literal?(glob),
+      regex: Glob.compile(glob)
+    }
+  end
+
+  defp unowned(nil),
+    do: {[], [problem(@readme, "cannot be read, and it lists the unowned paths")]}
+
+  defp unowned(text) do
+    case Tree.fenced(text, "oneiroi:unowned") do
+      nil ->
+        {[], [problem(@readme, "has no ```oneiroi:unowned block")]}
+
+      entries ->
+        {Enum.map(entries, fn {glob, line} -> claim(:unowned, @readme, glob, line) end), []}
+    end
+  end
+
+  defp unmatched(claims, tracked) do
+    for claim <- claims, not Enum.any?(tracked, &Regex.match?(claim.regex, &1)) do
+      problem(claim.path, claim.line, "#{claim.glob} matches no file git tracks")
+    end
+  end
+
+  defp ownership(system_claims, unowned, tracked) do
+    Enum.flat_map(tracked, fn file ->
+      matching = Enum.filter(system_claims, &Regex.match?(&1.regex, file))
+      exact = Enum.filter(matching, & &1.literal)
+      owners = if(exact == [], do: matching, else: exact) |> Enum.map(& &1.owner) |> Enum.uniq()
+
+      cond do
+        length(owners) == 1 -> []
+        owners != [] -> [problem(file, "claimed by #{Enum.join(owners, " and ")} alike")]
+        Enum.any?(unowned, &Regex.match?(&1.regex, file)) -> []
+        true -> [problem(file, "in no system's file map and not listed unowned in #{@readme}")]
+      end
+    end)
+  end
+
+  ## Decision ids
+
+  defp duplicate_ids(docs) do
+    for {_name, %{path: path, text: text}} <-
+          Enum.sort(Map.merge(docs.systems, prefixed(docs.screens))),
+        {id, [first, second | _rest]} <- Enum.sort(Tree.decision_ids(text)) do
+      problem(
+        path,
+        second,
+        "##{id} is numbered twice (lines #{first} and #{second}); numbers are never reused"
+      )
+    end
+  end
+
+  defp prefixed(screens), do: Map.new(screens, fn {name, doc} -> {"screen:" <> name, doc} end)
+
+  ## Citations
+
+  defp citations(root, docs, tracked) do
+    ids = %{
+      "system" =>
+        Map.new(docs.systems, fn {name, doc} -> {name, Tree.decision_ids(doc.text)} end),
+      "screen" => Map.new(docs.screens, fn {name, doc} -> {name, Tree.decision_ids(doc.text)} end)
+    }
+
+    sections = Tree.sections(docs.spec || "")
+
+    for path <- tracked,
+        Path.extname(path) in @text,
+        text = read(root, path),
+        is_binary(text),
+        {line, n} <- Tree.lines(text),
+        message <- line_citations(line, ids) ++ spec_citations(line, sections) do
+      problem(path, n, message)
+    end
+  end
+
+  defp line_citations(line, ids) do
+    for [cited, kind, name, number] <- Regex.scan(@citation, line),
+        kinds = cited_kinds(kind, name, ids),
+        kinds != [],
+        not Enum.any?(kinds, &Map.has_key?(ids[&1][name], String.to_integer(number))) do
+      "#{cited} names no decision of #{Enum.map_join(kinds, " or ", &"#{&1}s/#{name}.md")}"
+    end
+  end
+
+  defp cited_kinds("", name, ids),
+    do: Enum.filter(["system", "screen"], &Map.has_key?(ids[&1], name))
+
+  defp cited_kinds(kind, name, ids), do: if(Map.has_key?(ids[kind], name), do: [kind], else: [])
+
+  defp spec_citations(line, sections) do
+    for [cited, number] <- Regex.scan(@spec_citation, line),
+        not MapSet.member?(sections, number) do
+      "#{cited} names no section of #{@spec_path}"
+    end
+  end
+
+  ## Settings
+
+  defp settings(root, docs, tracked, systems) do
+    declared = Map.new(for s <- systems, name <- s.settings, do: {name, s.doc})
+    spines = Enum.map(systems, &(String.upcase(&1.slug) <> "_"))
+    {retired, retired_problems} = retired(docs.readme, declared)
+
+    named =
+      for path <- setting_docs(tracked),
+          text = read(root, path),
+          is_binary(text),
+          {line, n} <- Tree.lines(text),
+          [token] <- Regex.scan(@setting, line),
+          String.starts_with?(token, spines),
+          do: {token, path, n}
+
+    undeclared =
+      for {token, path, n} <- named,
+          not Map.has_key?(declared, token),
+          not Map.has_key?(retired, token) do
+        problem(
+          path,
+          n,
+          "#{token} is declared by no config/0 (named retired in #{@readme} if a decision retired it)"
+        )
+      end
+
+    unnamed =
+      for {name, doc} <- Enum.sort(declared),
+          own = docs.systems[doc],
+          own != nil,
+          not Regex.match?(~r/(?<![A-Za-z0-9_])#{name}(?![A-Za-z0-9_])/, own.text) do
+        problem(own.path, "names no #{name}, which #{doc}'s config/0 declares")
+      end
+
+    retired_problems ++ undeclared ++ unnamed
+  end
+
+  defp setting_docs(tracked) do
+    Enum.filter(tracked, fn path ->
+      path in @setting_docs or
+        (Path.dirname(path) in ["systems", "screens"] and Path.extname(path) == ".md")
+    end)
+  end
+
+  defp retired(nil, _declared), do: {%{}, []}
+
+  defp retired(text, declared) do
+    entries = Tree.fenced(text, "oneiroi:retired-settings") || []
+
+    {Map.new(entries, fn {entry, _n} -> {entry |> String.split() |> List.first(), entry} end),
+     for {entry, n} <- entries,
+         name = entry |> String.split() |> List.first(),
+         Map.has_key?(declared, name) do
+       problem(@readme, n, "#{name} is listed retired and declared again")
+     end}
+  end
+
+  ## Tables
+
+  defp tables(root, docs, systems) do
+    slugs = systems |> Enum.map(& &1.slug) |> Enum.sort_by(&String.length/1, :desc)
+    {made, dropped} = migrations(root)
+
+    for table <- made |> MapSet.difference(dropped) |> Enum.sort(),
+        slug = Enum.find(slugs, &String.starts_with?(table, &1 <> "_")),
+        slug != nil,
+        doc = docs.systems[String.replace(slug, "_", "-")],
+        doc != nil,
+        not Regex.match?(~r/(?<![a-z0-9_])#{table}(?![a-z0-9_])/, doc.text) do
+      problem(doc.path, "names no #{table}, a table its migrations make")
+    end
+  end
+
+  # Sobelow reads `File.read!(path)` as a traversal; `path` is a
+  # migration under the audited tree.
+  # sobelow_skip ["Traversal.FileModule"]
+  defp migrations(root) do
+    root
+    |> Path.join("priv/repo/migrations/*.exs")
+    |> Path.wildcard()
+    |> Enum.reduce({MapSet.new(), MapSet.new()}, fn path, acc ->
+      case Code.string_to_quoted(File.read!(path)) do
+        {:ok, ast} -> migration(ast, acc)
+        {:error, _reason} -> acc
+      end
+    end)
+  end
+
+  defp migration(ast, acc) do
+    {_ast, acc} =
+      Macro.prewalk(ast, acc, fn
+        {:projection, _meta, [name | _rest]} = node, {made, dropped} when is_atom(name) ->
+          {node, {MapSet.put(made, Atom.to_string(name)), dropped}}
+
+        {drop, _meta, [{:table, _tmeta, [name | _rest]} | _more]} = node, {made, dropped}
+        when drop in [:drop, :drop_if_exists] and is_atom(name) ->
+          {node, {made, MapSet.put(dropped, Atom.to_string(name))}}
+
+        node, acc ->
+          {node, acc}
+      end)
+
+    acc
+  end
+
+  ## Dependencies
+
+  defp dependencies(root, docs, systems) do
+    by_module = Map.new(systems, &{&1.module, &1.doc})
+
+    for system <- Enum.sort_by(systems, & &1.doc),
+        doc = docs.systems[system.doc],
+        doc != nil,
+        message <- deps_line(doc, boundary_deps(root, system, by_module)) do
+      problem(doc.path, message)
+    end
+  end
+
+  defp deps_line(doc, {:problem, why}), do: [why <> " (#{doc.path})"]
+
+  defp deps_line(doc, {:ok, deps}) do
+    case Regex.run(@deps_line, doc.text) do
+      nil ->
+        ["its Depends on carries no `Boundary deps, as ... declares them: ...` line"]
+
+      [_all, "none"] ->
+        differ([], deps)
+
+      [_all, listed] ->
+        listed |> String.split(",", trim: true) |> Enum.map(&String.trim/1) |> differ(deps)
+    end
+  end
+
+  defp differ(listed, deps) do
+    case {Enum.sort(listed), Enum.sort(deps)} do
+      {same, same} ->
+        []
+
+      {listed, deps} ->
+        [
+          "its Boundary deps line lists #{inspect(listed)}; the export module's deps are #{inspect(deps)}"
+        ]
+    end
+  end
+
+  # The same: `path` is a system's export module under the audited tree.
+  # sobelow_skip ["Traversal.FileModule"]
+  defp boundary_deps(root, system, by_module) do
+    path = Path.join(root, "lib/oneiroi/#{system.slug}.ex")
+
+    with {:ok, text} <- File.read(path),
+         {:ok, ast} <- Code.string_to_quoted(text) do
+      {:ok,
+       ast
+       |> boundary_opts()
+       |> Keyword.get(:deps, [])
+       |> Enum.flat_map(&dep_doc(&1, by_module))
+       |> Enum.uniq()}
+    else
+      _unreadable ->
+        {:problem, "lib/oneiroi/#{system.slug}.ex cannot be read for its Boundary deps"}
+    end
+  end
+
+  defp boundary_opts(ast) do
+    {_ast, opts} =
+      Macro.prewalk(ast, [], fn
+        {:use, _meta, [{:__aliases__, _amenta, [:Boundary]}, opts]} = node, _acc
+        when is_list(opts) ->
+          {node, opts}
+
+        node, acc ->
+          {node, acc}
+      end)
+
+    opts
+  end
+
+  defp dep_doc({:__aliases__, _meta, parts}, by_module) do
+    case Map.fetch(by_module, Module.concat(parts)) do
+      {:ok, doc} -> [doc]
+      :error -> []
+    end
+  end
+
+  defp dep_doc(_other, _by_module), do: []
+end
