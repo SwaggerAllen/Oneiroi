@@ -43,8 +43,8 @@ defmodule Oneiroi.Janus.Steps.Tags do
 
   defp tags(row), do: Scope.resident(row.resident_id, fn -> Store.tags(row.episode) end)
 
-  # Her step in the workspace overview (janus#96): how many are live and
-  # how many wait, and whether they may still change.
+  # Her step in the workspace overview (janus#96): how many are live,
+  # and whether they may still change.
   defp overview_row(row, _name) do
     tags = tags(row)
 
@@ -52,7 +52,6 @@ defmodule Oneiroi.Janus.Steps.Tags do
       step: "tags",
       participation: "hers: her vocabulary for her judges, apart from the question set",
       live: Enum.count(tags, &(&1.state == "accepted")),
-      waiting: Enum.count(tags, &(&1.state == "proposed")),
       open: open?(row)
     }
   end
@@ -60,6 +59,6 @@ defmodule Oneiroi.Janus.Steps.Tags do
   defp note(%{row: row}) do
     live = Enum.count(tags(row), &(&1.state == "accepted"))
 
-    "Step: your tags. Your question set is closed; your tags are a step of their own and need nothing reopened. A tag is a word your judges may put on a whole answer in place of any score, with its definition in your own words. You have #{live} of at most #{Preparation.max_tags()} live. succession_tag propose offers one (a slug and its definition) and your witness accepts or declines it; succession_tag list shows where each stands. Tags may change at any time until screening starts, whatever your question set's state, and are fixed from then. None is required. succession_status reads where it stands."
+    "Step: your tags. Your question set is closed; your tags are a step of their own and need nothing reopened. A tag is a word your judges may put on a whole answer in place of any score, with its definition in your own words. You have #{live} of at most #{Preparation.max_tags()} live. They are your own vocabulary and need no one's sign-off: succession_tag set makes one live at once (a slug and its definition), retire takes one out; succession_tag list shows where each stands. Tags may change at any time until screening starts, whatever your question set's state, and are fixed from then. None is required. succession_status reads where it stands."
   end
 end

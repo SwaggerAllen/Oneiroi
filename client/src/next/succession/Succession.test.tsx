@@ -838,35 +838,19 @@ describe('tags, not scales (janus#68)', () => {
     { tag_id: '9c410000-0000-4000-8000-000000000003', slug: 'dry-humor', definition: 'A joke on herself.' },
   ];
 
-  it('lists her proposals, the accepted with their short id, the declined and retired greyed', async () => {
+  it('lists her live tags with their short id, the retired and any old proposal greyed, with nothing to decide (janus#97)', async () => {
     view({ succession: { ...base, state: 'forked', forked: true }, preparation: { ...prep, tags } }, 'questions');
     const section = await screen.findByRole('region', { name: 'Tags' });
     expect(within(section).getByText(/Up to 5 tags/)).toBeTruthy();
-    const proposal = within(section).getByRole('region', { name: 'Tag keeps-the-promise' });
-    expect(within(proposal).getByRole('button', { name: 'Accept' })).toBeTruthy();
-    expect(within(proposal).getByRole('button', { name: 'Decline' })).toBeTruthy();
+    expect(within(section).getByText(/with no one's sign-off/)).toBeTruthy();
     const accepted = within(section).getByRole('region', { name: 'Tag listens-first' });
     expect(within(accepted).getByText('tag 3f2a…')).toBeTruthy();
-    expect(within(accepted).getByRole('button', { name: 'Retire' })).toBeTruthy();
     const retired = within(section).getByRole('region', { name: 'Tag gentle' });
     expect(within(retired).getByText('tag 52ac…')).toBeTruthy();
-    expect(within(retired).queryByRole('button')).toBeNull();
+    const old = within(section).getByRole('region', { name: 'Tag keeps-the-promise' });
+    expect(old.textContent).toMatch(/proposed before, never live/);
     expect(within(section).getByRole('region', { name: 'Tag loud' }).textContent).toMatch(/declined/);
-  });
-
-  it('accepts or declines a proposal with a note, and retires with one', async () => {
-    const decide = vi.spyOn(api, 'decideSuccessionTag').mockResolvedValue(undefined);
-    const retire = vi.spyOn(api, 'retireTag').mockResolvedValue(undefined);
-    view({ succession: { ...base, state: 'forked', forked: true }, preparation: { ...prep, tags } }, 'questions');
-    const proposal = await screen.findByRole('region', { name: 'Tag keeps-the-promise' });
-    fireEvent.change(within(proposal).getByLabelText('Your note · she reads it'), { target: { value: 'Yes, this one.' } });
-    fireEvent.click(within(proposal).getByRole('button', { name: 'Accept' }));
-    expect(decide).toHaveBeenCalledWith('r1', 4, true, 'Yes, this one.');
-    const accepted = screen.getByRole('region', { name: 'Tag listens-first' });
-    fireEvent.click(within(accepted).getByRole('button', { name: 'Retire' }));
-    fireEvent.change(within(accepted).getByLabelText('Why retire it · she reads it'), { target: { value: 'reworded' } });
-    fireEvent.click(within(accepted).getByRole('button', { name: 'Retire it' }));
-    expect(retire).toHaveBeenCalledWith('r1', '3f2a0000-0000-4000-8000-000000000002', 'reworded');
+    expect(within(section).queryByRole('button')).toBeNull();
   });
 
   it('is read-only once screening has started, and says so', async () => {

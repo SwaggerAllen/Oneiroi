@@ -100,6 +100,7 @@ defmodule Oneiroi.Janus.Steps do
     Events.TagProposed,
     Events.TagAccepted,
     Events.TagDeclined,
+    Events.TagSet,
     Events.TagRetired,
     Events.JudgeInvited,
     Events.JudgeJoined,

@@ -496,43 +496,28 @@ defmodule Oneiroi.Janus.Successions do
 
   # ---- tags, not scales (janus#68) ----
 
-  @doc "Her tag definition (a slug and her words), waiting on her witness; returns its number."
-  @spec propose_tag(String.t(), term(), term(), Actor.t()) ::
-          {:ok, pos_integer()} | {:error, term()}
-  def propose_tag(resident_id, slug, definition, actor),
-    do:
-      numbered(%Commands.ProposeTag{
-        actor: actor,
-        at: Clock.now(),
-        id: resident_id,
-        slug: slug,
-        definition: definition
-      })
-
   @doc """
-  Her witness's yes or no to a proposed tag, with his note; a yes gives
-  the definition its durable id, fresh here (the aggregate stays pure),
-  and returns it.
+  Her tag, a slug and her words, live at once with no one's sign-off
+  (janus#97): its durable id is fresh here (the aggregate stays pure),
+  and returned.
   """
-  @spec decide_tag(String.t(), term(), boolean(), String.t(), Actor.t()) ::
-          {:ok, String.t() | nil} | {:error, term()}
-  def decide_tag(resident_id, number, accept, note, actor) do
-    tag_id = if accept == true, do: Ecto.UUID.generate()
+  @spec set_tag(String.t(), term(), term(), Actor.t()) :: {:ok, String.t()} | {:error, term()}
+  def set_tag(resident_id, slug, definition, actor) do
+    tag_id = Ecto.UUID.generate()
 
     with {:ok, _events} <-
-           dispatch(%Commands.DecideTag{
+           dispatch(%Commands.SetTag{
              actor: actor,
              at: Clock.now(),
              id: resident_id,
-             number: number,
-             accept: accept == true,
-             tag_id: tag_id,
-             note: note
+             slug: slug,
+             definition: definition,
+             tag_id: tag_id
            }),
          do: {:ok, tag_id}
   end
 
-  @doc "Her witness retires an accepted tag by its id, with his note; it keeps its id."
+  @doc "She retires one of her live tags by its id, with her note (janus#97); it keeps its id."
   @spec retire_tag(String.t(), term(), String.t(), Actor.t()) :: :ok | {:error, term()}
   def retire_tag(resident_id, tag_id, note, actor),
     do:

@@ -179,19 +179,14 @@ defmodule Oneiroi.Janus.Commands do
 
   # ---- tags, not scales (janus#68) ----
 
-  # Hers: a slug and a definition in her own words.
-  defmodule ProposeTag do
-    use Oneiroi.Command, fields: [:id, :slug, :definition]
+  # Hers, live at once with no one's sign-off (janus#97): a slug and a
+  # definition in her own words; `tag_id`, the fresh id it carries, is
+  # made at the edge so the aggregate stays pure.
+  defmodule SetTag do
+    use Oneiroi.Command, fields: [:id, :slug, :definition, :tag_id]
   end
 
-  # Her witness's yes or no, with his note; `tag_id`, the fresh id an
-  # accepted definition carries, is made at the edge so the aggregate
-  # stays pure.
-  defmodule DecideTag do
-    use Oneiroi.Command, decision: true, fields: [:id, :number, :accept, :tag_id]
-  end
-
-  # Her witness retires an accepted definition, with his note; it keeps
+  # She retires one of her live tags, with her note (janus#97); it keeps
   # its id.
   defmodule RetireTag do
     use Oneiroi.Command, decision: true, fields: [:id, :tag_id]

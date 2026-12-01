@@ -182,6 +182,17 @@ defmodule Oneiroi.Janus.Events do
     use Oneiroi.Event, version: 1, decision: true, fields: [:id, :episode, :number], export: false
   end
 
+  defmodule TagSet do
+    # Hers, live at once (janus#97): her own vocabulary needs no one's
+    # sign-off, so a tag she sets is accepted as it lands, under a fresh
+    # id. A `TagProposed` and `TagAccepted` from before keep their
+    # meaning and replay as they were.
+    use Oneiroi.Event,
+      version: 1,
+      fields: [:id, :episode, :number, :slug, :definition, :tag_id],
+      export: false
+  end
+
   defmodule TagRetired do
     # Retired by her witness, keeping its id, readable as what was
     # accepted.

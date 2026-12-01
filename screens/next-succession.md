@@ -162,17 +162,19 @@ The witness's rulings the screens hold to:
   she has opened the set to her judges. Her set, and when she said it was set
   (woken then to choose C0, janus#42); what judges proposed, with
   her answer (accepted, waiting on her, declined with her note); your
-  proposal while preparation is open. Under them, **Tags** (janus#68;
-  canvas HxVULHoUubBez279kEAnqt, Tags): "Up to 5 tags", her proposals
-  (a slug and its definition in her words) waiting on you with a note
-  field she reads, **Accept** and **Decline** (`POST .../tags/<number>/decide`);
-  the accepted tags, each with its slug, definition, short id ("tag
-  3f2a…") and **Retire**, which asks why before **Retire it** (`POST
-  .../tags/<tag_id>/retire`); then the declined and retired, greyed, a
-  retired tag keeping its id and the note. Read-only once screening has
-  started, and it says so. A line says ids are kept for good and a
-  reworded meaning is a new proposal; a wall that tags are not scales:
-  no totals, rankings or scores over them, anywhere.
+  proposal while preparation is open. Under them, **Tags** (janus#68,
+  #96, #97; canvas HxVULHoUubBez279kEAnqt, Tags): "Up to 5 tags", hers
+  to set and retire with her tool, with no one's sign-off, a step of
+  their own apart from her question set, so the section is read-only
+  for you: her live tags, each with its slug, definition, short id
+  ("tag 3f2a…") and when she set it; then the retired, greyed, keeping
+  its id and her note, and any proposal or decline from before tags
+  were hers alone ("proposed before, never live"). It says when
+  screening has started that they are fixed. A line says ids are kept
+  for good and a reworded meaning is a new tag; a wall that tags are
+  not scales: no totals, rankings or scores over them, anywhere. Not
+  built: Accept, Decline and Retire, gone with the witness's sign-off
+  (janus#97).
 - **C0** (`c0`). What is in, raw first, each with who proposed or
   selected it and when she accepted; what waits on her; declined or
   removed with her note; the freeze when she has frozen it, and when she reopened it with her note (janus#46). Each item

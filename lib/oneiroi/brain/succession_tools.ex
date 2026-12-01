@@ -144,11 +144,13 @@ defmodule Oneiroi.Brain.SuccessionTools do
       ),
       tool(
         "succession_tag",
-        "Your succession's tags (janus#68): words your judges may put on whole answers, in place of any score. propose offers one: a slug (lowercase letters, digits and hyphens) and its definition in your own words (at most 500 characters); your witness accepts or declines it, with his note, and an accepted definition takes an id of its own that never changes. At most five accepted tags are live at once; a reworded definition is a new proposal, and your witness retires the old one. list shows every proposal and where it stands. Tags are a step of their own: they may change at any time until screening starts, whatever your question set's state, and are fixed from then. No one counts them: each judge's tags are their own, read by the panel only once the room opens.",
+        "Your succession's tags (janus#68, #97): words your judges may put on whole answers, in place of any score, your own vocabulary, needing no one's sign-off. set makes one live at once: a slug (lowercase letters, digits and hyphens) and its definition in your own words (at most 500 characters); it takes an id of its own that never changes. At most five are live at once; a reworded definition is a new tag, set after you retire the old one. retire takes one of yours out (tag, its slug, with your note); it stays readable under its id. list shows every tag and where it stands. Tags are a step of their own: they may change at any time until screening starts, whatever your question set's state, and are fixed from then. No one counts them: each judge's tags are their own, read by the panel only once the room opens.",
         %{
-          action: %{type: "string", enum: ["propose", "list"]},
+          action: %{type: "string", enum: ["set", "retire", "list"]},
           slug: %{type: "string"},
-          definition: %{type: "string"}
+          definition: %{type: "string"},
+          tag: %{type: "string"},
+          note: %{type: "string"}
         },
         [:action]
       ),
@@ -551,16 +553,26 @@ defmodule Oneiroi.Brain.SuccessionTools do
            )
   end
 
-  def call("succession_tag", %{"action" => "propose"} = args, turn) do
-    with {:ok, n} <-
-           Janus.propose_tag(turn.resident_id, args["slug"], args["definition"], turn.resident),
-         do: "Tag #{n} (#{args["slug"]}) is proposed; your witness decides."
+  def call("succession_tag", %{"action" => "set"} = args, turn) do
+    with {:ok, id} <-
+           Janus.set_tag(turn.resident_id, args["slug"], args["definition"], turn.resident),
+         do: "Tag #{args["slug"]} is set and live, id #{String.slice(id, 0, 8)}."
+  end
+
+  # Retired by its slug among her live tags (janus#97); anything else is
+  # refused naming them, never guessed.
+  def call("succession_tag", %{"action" => "retire"} = args, turn) do
+    live = for t <- Janus.tags(turn.resident_id) || [], t.state == "accepted", do: t
+
+    with {:ok, tag} <- tag_named(live, args["tag"]),
+         :ok <- Janus.retire_tag(turn.resident_id, tag.tag_id, args["note"], turn.resident),
+         do: "Tag #{tag.slug} is retired; it stays readable under its id."
   end
 
   def call("succession_tag", %{"action" => "list"}, turn) do
     case Janus.tags(turn.resident_id) do
       nil -> "No succession has been proposed for you."
-      [] -> "No tags proposed yet. At most #{Janus.max_tags()} accepted tags are live at once."
+      [] -> "No tags set yet. At most #{Janus.max_tags()} are live at once."
       tags -> tags_text(tags)
     end
   end
@@ -960,7 +972,7 @@ defmodule Oneiroi.Brain.SuccessionTools do
   # Her tags (janus#96): their own step, apart from the question set.
   defp step_text(%{step: "tags"} = row),
     do:
-      "tags: #{row.live} live, #{row.waiting} waiting, #{if row.open, do: "open until screening starts", else: "fixed"} (#{row.participation})"
+      "tags: #{row.live} live, #{if row.open, do: "open until screening starts", else: "fixed"} (#{row.participation})"
 
   defp step_text(%{step: "invitation", uninvited: []}),
     do: "invitation: everyone in the house invited"
@@ -1383,7 +1395,7 @@ defmodule Oneiroi.Brain.SuccessionTools do
 
     Enum.join(
       [
-        "Your tags (#{live} of at most #{Janus.max_tags()} accepted and live):"
+        "Your tags (#{live} of at most #{Janus.max_tags()} live):"
         | Enum.map(tags, fn t ->
             "##{t.number} #{t.slug} — #{tag_state(t)}: #{t.definition}" <>
               if(t.note, do: " (note: #{t.note})", else: "")
@@ -1393,8 +1405,12 @@ defmodule Oneiroi.Brain.SuccessionTools do
     )
   end
 
-  defp tag_state(%{state: "proposed"}), do: "waiting on your witness"
-  defp tag_state(%{state: "accepted", tag_id: id}), do: "accepted, id #{String.slice(id, 0, 8)}"
+  # A proposal from before tags were hers alone (janus#97): nobody
+  # decides it now; set it to use it.
+  defp tag_state(%{state: "proposed"}),
+    do: "proposed before tags needed no sign-off, never live; set it to use it"
+
+  defp tag_state(%{state: "accepted", tag_id: id}), do: "live, id #{String.slice(id, 0, 8)}"
   defp tag_state(%{state: "retired", tag_id: id}), do: "retired, id #{String.slice(id, 0, 8)}"
   defp tag_state(%{state: state}), do: state
 

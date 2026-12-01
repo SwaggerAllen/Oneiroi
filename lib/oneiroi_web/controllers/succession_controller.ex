@@ -31,9 +31,7 @@ defmodule OneiroiWeb.SuccessionController do
     :pool_check,
     :log,
     :retry_fork,
-    :retry_cutover,
-    :tag_decide,
-    :tag_retire
+    :retry_cutover
   ]
   plug(:witnessed when action in @witness_only)
   plug(:member when action not in @witness_only and action != :catalog)
@@ -618,54 +616,6 @@ defmodule OneiroiWeb.SuccessionController do
         respond(conn, result)
     end
   end
-
-  operation(:tag_decide,
-    summary:
-      "Accept or decline her proposed tag by its number, with your note (janus#68): an accepted definition takes a fresh, durable id; at most five accepted tags live",
-    parameters: [id: [in: :path, type: :string], number: [in: :path, type: :integer]],
-    request_body:
-      {"the decision", "application/json",
-       %Schema{
-         type: :object,
-         required: [:accept, :note],
-         properties: %{accept: %Schema{type: :boolean}, note: %Schema{type: :string}}
-       }},
-    responses: [no_content: "decided"]
-  )
-
-  def tag_decide(conn, %{"id" => id, "number" => n, "accept" => accept, "note" => note})
-      when is_boolean(accept) and is_binary(note) do
-    case Janus.decide_tag(id, integer(n), accept, note, actor(conn)) do
-      {:ok, _tag_id} -> send_resp(conn, 204, "")
-      other -> respond(conn, other)
-    end
-  end
-
-  def tag_decide(conn, _params),
-    do:
-      problem(
-        conn,
-        422,
-        :fields_required,
-        :web_succession_tag_decide_fields,
-        "accept (true or false) and note are required"
-      )
-
-  operation(:tag_retire,
-    summary:
-      "Retire an accepted tag by its id, with your note (janus#68): it keeps its id, readable as what was accepted",
-    parameters: [id: [in: :path, type: :string], tag_id: [in: :path, type: :string]],
-    request_body:
-      {"why", "application/json",
-       %Schema{type: :object, required: [:note], properties: %{note: %Schema{type: :string}}}},
-    responses: [no_content: "retired"]
-  )
-
-  def tag_retire(conn, %{"id" => id, "tag_id" => tag_id, "note" => note}) when is_binary(note),
-    do: respond(conn, Janus.retire_tag(id, tag_id, note, actor(conn)))
-
-  def tag_retire(conn, _params),
-    do: problem(conn, 422, :fields_required, :web_succession_tag_retire_note, "note is required")
 
   operation(:results_ready,
     summary: "Mark your results ready: your judgments lock",

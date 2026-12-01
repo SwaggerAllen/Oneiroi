@@ -36,7 +36,7 @@ defmodule Oneiroi.Janus.Preparation do
   @tag_slug ~r/\A[a-z0-9][a-z0-9-]{0,63}\z/
   @definition_chars 500
   @max_tags 5
-  @tag_commands [Commands.ProposeTag, Commands.DecideTag, Commands.RetireTag]
+  @tag_commands [Commands.SetTag, Commands.RetireTag]
   # A record is raw when it was written at the time (base §2 Stage 1: raw
   # contemporaneous samples primary, curated selections secondary).
   # A house thread is a conversation as it happened (janus#43).
@@ -588,20 +588,19 @@ defmodule Oneiroi.Janus.Preparation do
     end
   end
 
-  defp tag_write(cur, %Commands.ProposeTag{} = c) do
-    fields = fn -> [number: tags(cur).next_tag, slug: c.slug, definition: trim(c.definition)] end
-    HerList.offer(tag_list(cur), :propose, c, cur.episode, hers?(c), fields)
-  end
+  # Hers, live at once (janus#97): an entry added, never proposed, so
+  # nobody answers it.
+  defp tag_write(cur, %Commands.SetTag{} = c) do
+    fields = fn ->
+      [
+        number: tags(cur).next_tag,
+        slug: c.slug,
+        definition: trim(c.definition),
+        tag_id: c.tag_id
+      ]
+    end
 
-  defp tag_write(cur, %Commands.DecideTag{} = c) do
-    t = tags(cur)
-
-    HerList.answer(tag_list(cur), c, cur.episode, fn proposal ->
-      case acceptance_refusal(t, proposal, c) do
-        nil -> {:ok, tag_id: c.tag_id, slug: proposal.slug, definition: proposal.definition}
-        refusal -> {:error, refusal}
-      end
-    end)
+    HerList.offer(tag_list(cur), :add, c, cur.episode, hers?(c), fields)
   end
 
   defp tag_write(cur, %Commands.RetireTag{} = c) do
@@ -611,8 +610,8 @@ defmodule Oneiroi.Janus.Preparation do
       end)
 
     cond do
-      not witness?(c) ->
-        {:error, Error.new(:janus_not_the_witness, :janus_tag_retire_actor)}
+      not hers?(c) ->
+        {:error, Error.new(:janus_not_yours, :janus_tag_retire_actor)}
 
       is_nil(found) ->
         {:error, Error.new(:janus_no_such_tag, :janus_tag_retire_absent, tag_id: c.tag_id)}
@@ -744,45 +743,51 @@ defmodule Oneiroi.Janus.Preparation do
   defp c0_refusal({:remove, :absent}, c),
     do: Error.new(:janus_no_such_item, :janus_c0_remove_absent, number: c.number)
 
-  # Her tags (janus#68): she proposes, her witness decides; retiring one
-  # is by its id, not this rule.
+  # Her tags (janus#68, #97): hers alone, set live at once with no
+  # one's sign-off, so the list takes no proposals; retiring one is by
+  # its id, not this rule.
   defp tag_list(cur),
     do: %HerList{
       items: tags(cur).tags,
       state: & &1.state,
-      answers?: &witness?/1,
-      check: &tag_failure/1,
-      proposed: Events.TagProposed,
-      accepted: Events.TagAccepted,
-      declined: Events.TagDeclined,
+      check: &tag_failure(tags(cur), &1),
+      added: Events.TagSet,
       refuse: &tag_refusal/2
     }
 
-  defp tag_failure(c) do
+  # A tag set needs a slug and her words, a fresh id, room under the cap
+  # and a slug no live tag holds (a reworded definition is a new tag,
+  # the old retired first).
+  defp tag_failure(t, c) do
+    live = for {_n, %{state: :accepted} = tag} <- t.tags, do: tag
+
     cond do
       not (is_binary(c.slug) and Regex.match?(@tag_slug, c.slug)) -> :slug
       not text?(c.definition, @definition_chars) -> :definition
+      not (is_binary(c.tag_id) and c.tag_id != "") or MapSet.member?(t.tag_ids, c.tag_id) -> :id
+      length(live) >= @max_tags -> :full
+      Enum.any?(live, &(&1.slug == c.slug)) -> :taken
       true -> nil
     end
   end
 
-  defp tag_refusal({:propose, :actor}, _c),
-    do: Error.new(:janus_not_yours, :janus_tag_propose_actor)
+  defp tag_refusal({:add, :actor}, _c),
+    do: Error.new(:janus_not_yours, :janus_tag_set_actor)
 
-  defp tag_refusal({:propose, :slug}, c),
-    do: Error.new(:janus_tag_invalid, :janus_tag_propose_slug, slug: c.slug)
+  defp tag_refusal({:add, :slug}, c),
+    do: Error.new(:janus_tag_invalid, :janus_tag_set_slug, slug: c.slug)
 
-  defp tag_refusal({:propose, :definition}, _c),
-    do: Error.new(:janus_tag_invalid, :janus_tag_propose_definition, at_most: @definition_chars)
+  defp tag_refusal({:add, :definition}, _c),
+    do: Error.new(:janus_tag_invalid, :janus_tag_set_definition, at_most: @definition_chars)
 
-  defp tag_refusal({:answer, :actor}, _c),
-    do: Error.new(:janus_not_the_witness, :janus_tag_decide_actor)
+  defp tag_refusal({:add, :id}, _c),
+    do: Error.new(:janus_tag_invalid, :janus_tag_set_id)
 
-  defp tag_refusal({:answer, :absent}, c),
-    do: Error.new(:janus_no_such_tag, :janus_tag_decide_absent, number: c.number)
+  defp tag_refusal({:add, :full}, _c),
+    do: Error.new(:janus_tags_full, :janus_tag_set_full, at_most: @max_tags)
 
-  defp tag_refusal({:answer, :answered}, c),
-    do: Error.new(:janus_already_answered, :janus_tag_decide_answered, number: c.number)
+  defp tag_refusal({:add, :taken}, c),
+    do: Error.new(:janus_tag_slug_taken, :janus_tag_set_slug_taken, slug: c.slug)
 
   # A text offered is trimmed once its check has passed.
   defp trim(text), do: String.trim(text)
@@ -916,6 +921,24 @@ defmodule Oneiroi.Janus.Preparation do
     |> Map.put(:tag_ids, MapSet.put(t.tag_ids, e.tag_id))
   end
 
+  # Hers, live at once (janus#97): proposed and accepted in one.
+  defp fold(cur, %Events.TagSet{} = e) do
+    t = tags(cur)
+
+    cur
+    |> Map.put(
+      :tags,
+      Map.put(t.tags, e.number, %{
+        slug: e.slug,
+        definition: e.definition,
+        state: :accepted,
+        tag_id: e.tag_id
+      })
+    )
+    |> Map.put(:next_tag, max(t.next_tag, e.number + 1))
+    |> Map.put(:tag_ids, MapSet.put(t.tag_ids, e.tag_id))
+  end
+
   defp fold(cur, %Events.TagDeclined{} = e),
     do: Map.put(cur, :tags, Map.update!(tags(cur).tags, e.number, &%{&1 | state: :declined}))
 
@@ -1045,27 +1068,6 @@ defmodule Oneiroi.Janus.Preparation do
   @doc "The accepted, live tags of an episode the aggregate holds (janus#68), by tag id."
   def live_tags(cur),
     do: for({_n, %{state: :accepted} = t} <- tags(cur).tags, into: %{}, do: {t.tag_id, t})
-
-  # Accepting needs a fresh id, room under the cap and a slug no live tag
-  # holds (a reworded definition is a new acceptance, the old retired
-  # first).
-  defp acceptance_refusal(t, proposal, c) do
-    live = for {_n, %{state: :accepted} = tag} <- t.tags, do: tag
-
-    cond do
-      not (is_binary(c.tag_id) and c.tag_id != "") or MapSet.member?(t.tag_ids, c.tag_id) ->
-        Error.new(:janus_tag_invalid, :janus_tag_decide_id, number: c.number)
-
-      length(live) >= @max_tags ->
-        Error.new(:janus_tags_full, :janus_tag_decide_full, at_most: @max_tags)
-
-      Enum.any?(live, &(&1.slug == proposal.slug)) ->
-        Error.new(:janus_tag_slug_taken, :janus_tag_decide_slug, slug: proposal.slug)
-
-      true ->
-        nil
-    end
-  end
 
   defp hers?(%{actor: %{kind: :resident, id: id}, id: id}), do: true
   defp hers?(_command), do: false

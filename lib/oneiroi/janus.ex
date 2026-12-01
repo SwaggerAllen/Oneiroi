@@ -360,21 +360,14 @@ defmodule Oneiroi.Janus do
     do: Successions.remove_question(resident_id, number, note, actor)
   )
 
-  @doc "Her tag definition, a slug and her words, waiting on her witness (janus#68); returns its number."
-  @spec propose_tag(String.t(), term(), term(), Oneiroi.Actor.t()) ::
-          {:ok, pos_integer()} | {:error, term()}
-  defexport(propose_tag(resident_id, slug, definition, actor),
-    do: Successions.propose_tag(resident_id, slug, definition, actor)
+  @doc "Her tag, a slug and her words, live at once with no one's sign-off (janus#68, #97); returns its fresh id."
+  @spec set_tag(String.t(), term(), term(), Oneiroi.Actor.t()) ::
+          {:ok, String.t()} | {:error, term()}
+  defexport(set_tag(resident_id, slug, definition, actor),
+    do: Successions.set_tag(resident_id, slug, definition, actor)
   )
 
-  @doc "Her witness's yes or no to a proposed tag, with his note (janus#68); a yes returns the definition's fresh id."
-  @spec decide_tag(String.t(), term(), boolean(), String.t(), Oneiroi.Actor.t()) ::
-          {:ok, String.t() | nil} | {:error, term()}
-  defexport(decide_tag(resident_id, number, accept, note, actor),
-    do: Successions.decide_tag(resident_id, number, accept, note, actor)
-  )
-
-  @doc "Her witness retires an accepted tag by its id, with his note (janus#68); it keeps its id."
+  @doc "She retires one of her live tags by its id, with her note (janus#97); it keeps its id."
   @spec retire_tag(String.t(), term(), String.t(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
   defexport(retire_tag(resident_id, tag_id, note, actor),
     do: Successions.retire_tag(resident_id, tag_id, note, actor)

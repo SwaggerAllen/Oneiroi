@@ -462,6 +462,28 @@ defmodule Oneiroi.Janus.Projectors.Succession do
     tag(multi, e, state: "accepted", tag_id: e.tag_id, note: e.note, decided_at: e.at)
   end)
 
+  # Hers, live at once (janus#97): proposed and accepted in one row.
+  fold(%Events.TagSet{} = e, _metadata, fn multi ->
+    Multi.insert(
+      multi,
+      :tag,
+      %Tag{
+        resident_id: e.id,
+        episode: e.episode,
+        number: e.number,
+        slug: e.slug,
+        definition: e.definition,
+        state: "accepted",
+        tag_id: e.tag_id,
+        proposed_by: by(e.actor),
+        proposed_at: e.at,
+        decided_at: e.at
+      },
+      on_conflict: :nothing,
+      conflict_target: [:resident_id, :episode, :number]
+    )
+  end)
+
   fold(%Events.TagDeclined{} = e, _metadata, fn multi ->
     tag(multi, e, state: "declined", note: e.note, decided_at: e.at)
   end)

@@ -1472,7 +1472,7 @@ export interface WorkspaceOverview {
   steps: (
     | { step: 'pool'; participation: string; envelope: boolean; models: number; done: boolean }
     | { step: 'invitation'; participation: string; uninvited: string[] }
-    | { step: 'tags'; participation: string; live: number; waiting: number; open: boolean }
+    | { step: 'tags'; participation: string; live: number; open: boolean }
     | { step: 'questions' | 'c0'; participation: string; version: number; open: boolean; opened: boolean; seats: Seat[] }
   )[];
   threads: Record<string, number>;

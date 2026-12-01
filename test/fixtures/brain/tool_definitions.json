@@ -4739,13 +4739,14 @@
     },
     {
       "function": {
-        "description": "Your succession's tags (janus#68): words your judges may put on whole answers, in place of any score. propose offers one: a slug (lowercase letters, digits and hyphens) and its definition in your own words (at most 500 characters); your witness accepts or declines it, with his note, and an accepted definition takes an id of its own that never changes. At most five accepted tags are live at once; a reworded definition is a new proposal, and your witness retires the old one. list shows every proposal and where it stands. Tags are a step of their own: they may change at any time until screening starts, whatever your question set's state, and are fixed from then. No one counts them: each judge's tags are their own, read by the panel only once the room opens.",
+        "description": "Your succession's tags (janus#68, #97): words your judges may put on whole answers, in place of any score, your own vocabulary, needing no one's sign-off. set makes one live at once: a slug (lowercase letters, digits and hyphens) and its definition in your own words (at most 500 characters); it takes an id of its own that never changes. At most five are live at once; a reworded definition is a new tag, set after you retire the old one. retire takes one of yours out (tag, its slug, with your note); it stays readable under its id. list shows every tag and where it stands. Tags are a step of their own: they may change at any time until screening starts, whatever your question set's state, and are fixed from then. No one counts them: each judge's tags are their own, read by the panel only once the room opens.",
         "name": "succession_tag",
         "parameters": {
           "properties": {
             "action": {
               "enum": [
-                "propose",
+                "set",
+                "retire",
                 "list"
               ],
               "type": "string"
@@ -4753,7 +4754,13 @@
             "definition": {
               "type": "string"
             },
+            "note": {
+              "type": "string"
+            },
             "slug": {
+              "type": "string"
+            },
+            "tag": {
               "type": "string"
             }
           },
