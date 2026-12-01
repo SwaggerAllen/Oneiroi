@@ -1,57 +1,44 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useEffect } from 'react';
-import { useShell, type Connection, type Presence } from '../state/store';
-import { Theme } from '../theme/Theme';
-import '../theme/contract.css';
-import { Header } from './Header';
-import { OfflineBar } from './OfflineBar';
-import { TabBar } from './TabBar';
+import { fn } from 'storybook/test';
+import { me } from '../../stories/data';
+import { env } from '../../stories/env';
+import type { Tab } from '../state/routes';
+import { Shell } from './Shell';
+import { residents, unread } from './storyData';
 
-// The shell's pieces in each state the canvas drew (ChatLive, ChatOffline):
-// one story per state, the state's name as the variation's.
-function Frame({ presence, connection, children }: { presence: Presence; connection: Connection; children: React.ReactNode }) {
-  useEffect(() => {
-    useShell.setState({ presence, connection, offlineSince: connection === 'connected' ? null : Date.now() - 5000 });
-  }, [presence, connection]);
-  return (
-    <Theme>
-      <div style={{ width: 390, background: 'var(--ground, #0a0a10)' }}>{children}</div>
-    </Theme>
-  );
-}
+// The whole shell around placeholder tabs: each tab's own screens have
+// their own stories (Chat/…, Records/…, Time/…, Soul/…).
+const placeholder = (tab: Tab, path: string) => (
+  <div style={{ padding: 24, opacity: 0.6 }}>
+    The {tab} tab{path ? ` at ${path}` : ''}.
+  </div>
+);
 
-const meta: Meta = { title: 'Next/Shell' };
+const connected = { connection: 'connected' as const, presence: { state: 'idle' as const, lastReply: '2026-11-30T09:40:00Z' } };
+const api = { me, residents, unread };
+
+const meta = {
+  title: 'Shell/Shell',
+  component: Shell,
+  args: { residentId: 'r1', residentName: 'Lily', waiting: 2, onReconnect: fn(), renderTab: placeholder },
+  parameters: env({ api, shell: connected }),
+} satisfies Meta<typeof Shell>;
 export default meta;
+type Story = StoryObj<typeof meta>;
 
-export const Idle: StoryObj = {
-  render: () => (
-    <Frame presence={{ state: 'idle', lastReply: '2026-11-10T09:02:00' }} connection="connected">
-      <Header name="Lily" waiting={3} />
-    </Frame>
-  ),
-};
+export const Chat: Story = {};
 
-export const UsingATool: StoryObj = {
-  render: () => (
-    <Frame presence={{ state: 'tool', detail: 'document_write', since: Date.now() - 14_000 }} connection="connected">
-      <Header name="Lily" waiting={3} />
-    </Frame>
-  ),
-};
+export const Records: Story = { parameters: env({ api, shell: { ...connected, tab: 'records' } }) };
 
-export const Offline: StoryObj = {
-  render: () => (
-    <Frame presence={{ state: 'writing', since: Date.now() - 9_000 }} connection="offline">
-      <Header name="Lily" waiting={0} />
-      <OfflineBar onReconnect={() => undefined} />
-    </Frame>
-  ),
-};
+export const Failing: Story = { args: { waiting: 5, failing: true } };
 
-export const Tabs: StoryObj = {
-  render: () => (
-    <Frame presence={{ state: 'idle' }} connection="connected">
-      <TabBar active="records" onSelect={() => undefined} />
-    </Frame>
-  ),
-};
+export const Offline: Story = { parameters: env({ api, shell: { connection: 'offline', offlineSince: Date.now() - 5000, presence: { state: 'idle' } } }) };
+
+export const NewBuild: Story = { parameters: env({ api, shell: { ...connected, newBuild: true } }) };
+
+/** The house's shell: the charter in the soul's place, the house's search. */
+export const House: Story = { args: { residentId: 'house', residentName: 'The house', house: true } };
+
+export const Narrow: Story = { parameters: env({ width: 'narrow', api, shell: connected }) };
+
+export const Wide: Story = { parameters: env({ width: 'wide', api, shell: connected }) };
