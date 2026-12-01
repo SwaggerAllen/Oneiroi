@@ -33,12 +33,6 @@ defmodule Oneiroi.Janus.CheckTest do
     {:ok, ctx}
   end
 
-  defp drain(queue) do
-    result = Oban.drain_queue(queue: queue, with_safety: false, with_recursion: true)
-    Process.delete(:oneiroi_scope)
-    result
-  end
-
   defp tool(ctx, name, args),
     do:
       Tools.run(name, Jason.encode!(args), %{
@@ -132,7 +126,7 @@ defmodule Oneiroi.Janus.CheckTest do
 
     # The check's job; the model answers with a well-formed call.
     answers_well(ctx)
-    assert %{success: 1} = drain(:janus_check)
+    assert %{success: 1} = drain(:janus_check, with_recursion: true)
 
     assert %{check_state: "passed", check_failure_class: nil, check_at: %DateTime{}} =
              row = entry(ctx, "fake/model")
@@ -165,7 +159,7 @@ defmodule Oneiroi.Janus.CheckTest do
              Janus.add_to_pool(ctx.id, "fake/dear", ctx.andrew)
 
     answers(ctx, {:ok, "I would rather not call anything."})
-    assert %{success: 1} = drain(:janus_check)
+    assert %{success: 1} = drain(:janus_check, with_recursion: true)
 
     # Out of the pool (janus#72): the row kept, removed by the platform's
     # job with the class in its note.
@@ -213,7 +207,7 @@ defmodule Oneiroi.Janus.CheckTest do
       # Each record at its own instant, so they read back in order.
       Clock.Fake.advance(1)
       answers(ctx, answer)
-      assert %{success: 1} = drain(:janus_check)
+      assert %{success: 1} = drain(:janus_check, with_recursion: true)
       row = row(ctx, "fake/model")
       assert row.check_state == "failed"
       assert %DateTime{} = row.removed_at
@@ -251,7 +245,7 @@ defmodule Oneiroi.Janus.CheckTest do
 
     # Only her witness checks again.
     answers_well(ctx)
-    assert %{success: 1} = drain(:janus_check)
+    assert %{success: 1} = drain(:janus_check, with_recursion: true)
 
     assert {:error, %{kind: :janus_check_witness}} =
              Janus.check_again(ctx.id, "fake/model", ctx.her)
@@ -277,7 +271,7 @@ defmodule Oneiroi.Janus.CheckTest do
       for: ctx.id
     )
 
-    assert %{success: 1} = drain(:janus_check)
+    assert %{success: 1} = drain(:janus_check, with_recursion: true)
 
     assert %{check_state: "failed", check_failure_class: "timeout-exhausted"} =
              row(ctx, "fake/model")
@@ -291,7 +285,7 @@ defmodule Oneiroi.Janus.CheckTest do
     {:ok, calls} = Agent.start_link(fn -> 0 end)
     answers_well(ctx, calls)
     :ok = Janus.add_to_pool(ctx.id, "fake/model", ctx.her)
-    assert %{success: 1} = drain(:janus_check)
+    assert %{success: 1} = drain(:janus_check, with_recursion: true)
     assert Agent.get(calls, & &1) == 1
     old = key_now("fake/model")
 
@@ -299,11 +293,11 @@ defmodule Oneiroi.Janus.CheckTest do
     :ok = Janus.remove_from_pool(ctx.id, "fake/model", "a second look", ctx.her)
     :ok = Janus.add_to_pool(ctx.id, "fake/model", ctx.her)
     assert %{check_state: "passed"} = entry(ctx, "fake/model")
-    assert %{success: 0} = drain(:janus_check)
+    assert %{success: 0} = drain(:janus_check, with_recursion: true)
 
     # Checking again on a passed key runs nothing.
     :ok = Janus.check_again(ctx.id, "fake/model", ctx.andrew)
-    assert %{success: 0} = drain(:janus_check)
+    assert %{success: 0} = drain(:janus_check, with_recursion: true)
     assert Agent.get(calls, & &1) == 1
     assert [_one] = Check.records(old)
 
@@ -317,7 +311,7 @@ defmodule Oneiroi.Janus.CheckTest do
     refute new == old
     :ok = Janus.check_again(ctx.id, "fake/model", ctx.andrew)
     assert %{check_state: "checking", check_suite_version: "check-2"} = entry(ctx, "fake/model")
-    assert %{success: 1} = drain(:janus_check)
+    assert %{success: 1} = drain(:janus_check, with_recursion: true)
     assert Agent.get(calls, & &1) == 2
     assert %{check_state: "passed", check_suite_version: "check-2"} = entry(ctx, "fake/model")
     assert [%{suite_version: "check-1", result: "passed"}] = Check.records(old)

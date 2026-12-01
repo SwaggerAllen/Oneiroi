@@ -115,15 +115,4 @@ defmodule Oneiroi.Gaia.PushTest do
 
     assert eventually(fn -> Fake.sent() end) == [@apple]
   end
-
-  defp eventually(read, tries \\ 50) do
-    case read.() do
-      [] when tries > 0 ->
-        Process.sleep(20)
-        eventually(read, tries - 1)
-
-      value ->
-        value
-    end
-  end
 end

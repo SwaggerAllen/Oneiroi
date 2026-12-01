@@ -14,6 +14,7 @@ defmodule Oneiroi.Fixtures do
       Oneiroi.Janus,
       Oneiroi.Seshat,
       Oneiroi.Nisaba,
+      Oneiroi.DataCase,
       Oban
     ]
 
@@ -28,6 +29,17 @@ defmodule Oneiroi.Fixtures do
   @password "correct horse battery staple"
 
   def password, do: @password
+
+  @git_identity ["-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+
+  @doc """
+  Runs git in `dir` under a fixed test identity, asserts it exited 0 and
+  returns its output trimmed.
+  """
+  def git!(dir, args) do
+    {out, 0} = System.cmd("git", @git_identity ++ args, cd: dir, stderr_to_stdout: true)
+    String.trim(out)
+  end
 
   def account!(email \\ "witness-#{System.unique_integer([:positive])}@example.org") do
     {:ok, id} = Oneiroi.Gaia.create_account(email, @password, Actor.platform())

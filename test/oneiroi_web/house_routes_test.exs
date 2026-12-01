@@ -17,11 +17,7 @@ defmodule OneiroiWeb.HouseRoutesTest do
     {:ok, key} = Kumbukumbu.main_session(resident.id, account.id, actor)
 
     conn =
-      build_conn()
-      |> put_req_header("origin", OneiroiWeb.Endpoint.url())
-      |> post("/v1/session", %{email: account.email, password: Fixtures.password()})
-      |> recycle()
-      |> put_req_header("origin", OneiroiWeb.Endpoint.url())
+      login(account)
 
     {:ok, conn: conn, id: resident.id, key: key, lily: lily}
   end
@@ -57,11 +53,7 @@ defmodule OneiroiWeb.HouseRoutesTest do
     stranger = Fixtures.account!()
 
     other =
-      build_conn()
-      |> put_req_header("origin", OneiroiWeb.Endpoint.url())
-      |> post("/v1/session", %{email: stranger.email, password: Fixtures.password()})
-      |> recycle()
-      |> put_req_header("origin", OneiroiWeb.Endpoint.url())
+      login(stranger)
 
     assert other |> get("/v1/residents/#{ctx.id}/letters") |> json_response(404)
     assert other |> get("/v1/residents/#{ctx.id}/retrieval") |> json_response(404)

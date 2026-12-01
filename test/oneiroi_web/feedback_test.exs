@@ -152,12 +152,4 @@ defmodule OneiroiWeb.FeedbackTest do
 
     assert Tools.run("platform_report_list", "{}", other) =~ "resolved (built)"
   end
-
-  defp eventually(check, tries \\ 50) do
-    cond do
-      check.() -> true
-      tries == 0 -> false
-      true -> Process.sleep(20) && eventually(check, tries - 1)
-    end
-  end
 end

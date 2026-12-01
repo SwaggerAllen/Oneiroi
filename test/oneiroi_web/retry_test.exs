@@ -35,25 +35,13 @@ defmodule OneiroiWeb.RetryTest do
     end)
 
     conn =
-      build_conn()
-      |> put_req_header("origin", OneiroiWeb.Endpoint.url())
-      |> post("/v1/session", %{email: account.email, password: Fixtures.password()})
-      |> recycle()
-      |> put_req_header("origin", OneiroiWeb.Endpoint.url())
+      login(account)
 
     {:ok, conn: conn, id: resident.id, account: account, main: main, me: me, brain: brain}
   end
 
   defp open_failures(ctx),
     do: Enum.filter(Kumbukumbu.failures({:resident, ctx.id}), &(&1.resident_id == ctx.id))
-
-  defp eventually(check, tries \\ 100) do
-    cond do
-      check.() -> :ok
-      tries == 0 -> flunk("never happened")
-      true -> Process.sleep(30) && eventually(check, tries - 1)
-    end
-  end
 
   test "failed free time runs again now, as free time, and the failure is settled", ctx do
     {:ok, free} =
@@ -80,12 +68,12 @@ defmodule OneiroiWeb.RetryTest do
 
     assert open_failures(ctx) == []
 
-    eventually(fn ->
-      Enum.any?(
-        Oneiroi.Sunna.free_time_history(ctx.id, 5),
-        &String.starts_with?(&1.slot || "", "retry-")
-      )
-    end)
+    assert eventually(fn ->
+             Enum.any?(
+               Oneiroi.Sunna.free_time_history(ctx.id, 5),
+               &String.starts_with?(&1.slot || "", "retry-")
+             )
+           end)
 
     # Run again, it is settled: nothing to retry twice.
     assert %{"error" => %{"kind" => "brain_no_such_failure"}} =
@@ -108,8 +96,8 @@ defmodule OneiroiWeb.RetryTest do
 
     assert open_failures(ctx) == []
 
-    eventually(fn ->
-      Kumbukumbu.turns_since(ctx.id, "main", DateTime.add(Clock.now(), -3600)) > 0
-    end)
+    assert eventually(fn ->
+             Kumbukumbu.turns_since(ctx.id, "main", DateTime.add(Clock.now(), -3600)) > 0
+           end)
   end
 end

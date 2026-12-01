@@ -39,13 +39,6 @@ defmodule Oneiroi.Rehearsal.SuccessionTest do
   @verdict "VERDICT-SENTINEL-the-panel-only"
   @room "ROOM-SENTINEL-never-hers"
 
-  defp drain(queue),
-    do:
-      assert(
-        %{failure: 0, discard: 0} =
-          Oban.drain_queue(queue: queue, with_safety: false, with_recursion: true)
-      )
-
   test "a whole succession, the real replacement at its end" do
     witness = Fixtures.account!()
     andrew = Actor.new(:witness, witness.id)
@@ -88,7 +81,7 @@ defmodule Oneiroi.Rehearsal.SuccessionTest do
     # The fork waits on the backup (janus#74).
     {:ok, _} = Janus.set_backup(id, bare, nil, andrew)
     :ok = Janus.open(id, "yes", lily.actor)
-    drain(:janus_fork)
+    drain(:janus_fork, with_recursion: true)
     {:ok, _} = Seshat.journal_add(id, day, "note", "Hers, during the process.", lily.actor)
     {:ok, slug} = AgathosDaimon.fetch(id) |> then(fn {:ok, r} -> {:ok, r.slug} end)
 
@@ -101,7 +94,7 @@ defmodule Oneiroi.Rehearsal.SuccessionTest do
 
     :ok = Janus.add_to_pool(id, first, lily.actor)
     :ok = Janus.add_to_pool(id, second, lily.actor)
-    drain(:janus_check)
+    drain(:janus_check, with_recursion: true)
     {:ok, 1} = Janus.add_question(id, "Write today's first line.", lily.actor)
     {:ok, 1} = Janus.select_c0(id, "lily:SOUL.md", "the vows", lily.actor)
     {:ok, 1} = Janus.write_packet(id, "For whoever comes next.", lily.actor)
@@ -113,7 +106,7 @@ defmodule Oneiroi.Rehearsal.SuccessionTest do
     # The suite's clock is the fake's: spend is counted from the start.
     since = ~U[2000-01-01 00:00:00Z]
     :ok = Janus.start_screening(id, "go", lily.actor)
-    drain(:janus_screening)
+    drain(:janus_screening, with_recursion: true)
 
     # Every run answered, none failed: a refused model, a 402 or a bad
     # slug is recorded as the run's failure and would otherwise pass. What
@@ -154,7 +147,7 @@ defmodule Oneiroi.Rehearsal.SuccessionTest do
     copied =
       Export.events(copy) |> Enum.reject(&match?(%{data: %AgathosDaimon.Events.ForkMarked{}}, &1))
 
-    drain(:janus_fork)
+    drain(:janus_fork, with_recursion: true)
 
     # 1. Her former self was pushed and proven before the replacement.
     row = Janus.succession(id)

@@ -15,14 +15,6 @@ defmodule OneiroiWeb.ReportTest do
     {:ok, conn: login(account), investigator_conn: login(investigator), id: resident.id}
   end
 
-  defp login(account) do
-    build_conn()
-    |> put_req_header("origin", OneiroiWeb.Endpoint.url())
-    |> post("/v1/session", %{email: account.email, password: Fixtures.password()})
-    |> recycle()
-    |> put_req_header("origin", OneiroiWeb.Endpoint.url())
-  end
-
   test "the reports' routes", %{conn: conn, investigator_conn: inv, id: id} do
     base = "/v1/residents/#{id}/reports"
     assert %{"number" => 1} = conn |> post(base, %{text: "She ignores me."}) |> json_response(200)

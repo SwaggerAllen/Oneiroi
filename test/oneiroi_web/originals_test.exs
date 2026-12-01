@@ -8,7 +8,6 @@ defmodule OneiroiWeb.OriginalsTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.SimaQian
 
-  @identity ["-c", "user.name=t", "-c", "user.email=t@example.invalid"]
   @token "github_pat_ORIGINALS_TESTONLY_7f3a"
 
   setup do
@@ -24,10 +23,10 @@ defmodule OneiroiWeb.OriginalsTest do
     work = Path.join(System.tmp_dir!(), "oneiroi-source-#{System.unique_integer([:positive])}")
     File.mkdir_p!(Path.join(work, "memory"))
     File.write!(Path.join(work, "memory/2026-01-01.md"), "# Day one\n")
-    git!(work, ["init", "-q", "-b", "main"])
-    git!(work, ["add", "-A"])
-    git!(work, ["commit", "-q", "-m", "the fork"])
-    commit = git!(work, ["rev-parse", "HEAD"])
+    Fixtures.git!(work, ["init", "-q", "-b", "main"])
+    Fixtures.git!(work, ["add", "-A"])
+    Fixtures.git!(work, ["commit", "-q", "-m", "the fork"])
+    commit = Fixtures.git!(work, ["rev-parse", "HEAD"])
 
     on_exit(fn ->
       File.rm_rf!(work)
@@ -35,18 +34,9 @@ defmodule OneiroiWeb.OriginalsTest do
     end)
 
     conn =
-      build_conn()
-      |> put_req_header("origin", OneiroiWeb.Endpoint.url())
-      |> post("/v1/session", %{email: account.email, password: Fixtures.password()})
-      |> recycle()
-      |> put_req_header("origin", OneiroiWeb.Endpoint.url())
+      login(account)
 
     {:ok, conn: conn, resident: resident, source: "file://" <> work, commit: commit}
-  end
-
-  defp git!(dir, args) do
-    {out, 0} = System.cmd("git", @identity ++ args, cd: dir, stderr_to_stdout: true)
-    String.trim(out)
   end
 
   test "the witness imports at a commit with a token; the token is in no response and no log line",

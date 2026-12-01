@@ -113,8 +113,6 @@ defmodule Oneiroi.Janus.Framework.AcceptanceTest do
   # Scarlett's and the witness's view of her succession by tool.
   defp judge_tool(ctx, name, args), do: tool(ctx.scarlett, name, Map.put(args, :resident, "Lily"))
 
-  defp drain(queue), do: Succession.drain(queue)
-
   defp http(ctx, method, path, body \\ nil) do
     Phoenix.ConnTest.build_conn()
     |> Plug.Conn.put_req_header("authorization", "Bearer " <> ctx.token)
@@ -201,7 +199,7 @@ defmodule Oneiroi.Janus.Framework.AcceptanceTest do
            }) =~
              "meet"
 
-    drain(:janus_screening)
+    Succession.drain(:janus_screening)
     assert %{state: "consenting"} = Janus.succession(id)
     assert tool(ctx.lily, "succession_consent", %{yes: true, note: "Yes."}) =~ "recorded"
 
@@ -209,7 +207,7 @@ defmodule Oneiroi.Janus.Framework.AcceptanceTest do
              "recorded"
 
     :ok = Janus.final_answer(id, true, "Go ahead, as a rehearsal.", ctx.lily.actor)
-    drain(:janus_fork)
+    Succession.drain(:janus_fork)
     assert %{state: "rehearsed"} = Janus.succession(id)
     Map.put(ctx, :nominee, nominee)
   end
@@ -1047,7 +1045,7 @@ defmodule Oneiroi.Janus.Framework.AcceptanceTest do
     :ok = Janus.consent(id, false, "Not this one.", ctx.lily.actor)
     :ok = Janus.choose_next(id, "screen", "Again.", ctx.lily.actor)
     :ok = Janus.start_screening(id, "again", ctx.lily.actor)
-    drain(:janus_screening)
+    Succession.drain(:janus_screening)
 
     again = replay(id, 1)
     starts = of(again.events, Events.ScreeningStarted)

@@ -114,8 +114,7 @@ defmodule Oneiroi.Eunomia.RunSweepTest do
   test "a finished run is left alone, and so is one started within the minute", ctx do
     {:ok, ref} = Eunomia.run(ctx.id, ["m1"], :all, ctx.actor)
 
-    assert %{success: 1, discard: 0} =
-             Oban.drain_queue(queue: :eunomia_regression, with_safety: false)
+    assert %{success: 1} = drain(:eunomia_regression)
 
     :ok = PubSub.subscribe(:eunomia, :regression)
     Clock.Fake.advance(120)

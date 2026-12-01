@@ -31,11 +31,6 @@ defmodule Oneiroi.SimaQian.BackupTest do
     {:ok, r: r, a: a, actor: actor, bare: bare, working: working}
   end
 
-  defp git!(dir, args) do
-    {out, 0} = System.cmd("git", args, cd: dir, stderr_to_stdout: true)
-    String.trim(out)
-  end
-
   defp row(id), do: Scope.platform(fn -> Store.get(id) end)
 
   test "a backup exports, commits the machine class with the trailers, pushes and records it", %{
@@ -48,13 +43,13 @@ defmodule Oneiroi.SimaQian.BackupTest do
              Oneiroi.SimaQian.backup(r.id, actor)
 
     assert root == Merkle.root(Path.join(working, "records"))
-    assert git!(bare, ["rev-parse", "main"]) == sha
-    message = git!(bare, ["log", "-1", "--format=%B", "main"])
+    assert Fixtures.git!(bare, ["rev-parse", "main"]) == sha
+    message = Fixtures.git!(bare, ["log", "-1", "--format=%B", "main"])
     assert message =~ "Records: machine through sequence 3"
     assert message =~ "Oneiroi-Sequence: 3"
     assert message =~ "Oneiroi-Root: #{root}"
 
-    assert git!(bare, ["ls-tree", "--name-only", "-r", "main"]) =~
+    assert Fixtures.git!(bare, ["ls-tree", "--name-only", "-r", "main"]) =~
              "records/events/2026-10-26.jsonl"
 
     assert %{
@@ -74,9 +69,9 @@ defmodule Oneiroi.SimaQian.BackupTest do
     :ok = Git.ensure_repo(working)
     File.mkdir_p!(Path.join(working, "honcho/resident"))
     File.write!(Path.join(working, "honcho/resident/card.md"), "- steady\n")
-    git!(working, ["add", "honcho"])
+    Fixtures.git!(working, ["add", "honcho"])
 
-    git!(working, [
+    Fixtures.git!(working, [
       "-c",
       "user.name=t",
       "-c",
@@ -89,7 +84,7 @@ defmodule Oneiroi.SimaQian.BackupTest do
     :ok = Oneiroi.AgathosDaimon.write_file(r.id, "SOUL.md", "# Soul\n\nSteady.", %{}, actor)
     assert {:ok, %{commits: [{"soul", _}, {"machine", _}]}} = Oneiroi.SimaQian.backup(r.id, actor)
 
-    held = git!(bare, ["ls-tree", "-r", "--name-only", "main"]) |> String.split("\n")
+    held = Fixtures.git!(bare, ["ls-tree", "-r", "--name-only", "main"]) |> String.split("\n")
     assert "SOUL.md" in held
     assert "honcho/resident/card.md" in held
     refute "honcho/custom-instructions.md" in held
@@ -119,7 +114,7 @@ defmodule Oneiroi.SimaQian.BackupTest do
     File.write!(Path.join(working, "notes.bin"), "by hand\n")
 
     assert {:ok, %{commits: [{"machine", _}]}} = Oneiroi.SimaQian.backup(r.id, actor)
-    assert git!(bare, ["log", "--format=%s", "main", "--", "notes.bin"]) == ""
+    assert Fixtures.git!(bare, ["log", "--format=%s", "main", "--", "notes.bin"]) == ""
     assert %{last_backup_sequence: 3} = row(r.id)
   end
 
@@ -144,13 +139,13 @@ defmodule Oneiroi.SimaQian.BackupTest do
     assert {:ok, %{commits: commits}} = Oneiroi.SimaQian.backup(r.id, actor)
     assert Enum.map(commits, &elem(&1, 0)) == ["machine"]
 
-    held = git!(bare, ["ls-tree", "-r", "--name-only", "main"]) |> String.split("\n")
+    held = Fixtures.git!(bare, ["ls-tree", "-r", "--name-only", "main"]) |> String.split("\n")
 
     for path <-
           ~w(scratch/a.md human/andrew/a.md field-notes/a.md field-notes/kind.json pocket-andrew.md),
         do: assert(path in held, path)
 
-    assert git!(bare, ["log", "-1", "--format=%s", "main", "--", "pocket-andrew.md"]) ==
+    assert Fixtures.git!(bare, ["log", "-1", "--format=%s", "main", "--", "pocket-andrew.md"]) ==
              "Write: pocket-andrew.md"
   end
 

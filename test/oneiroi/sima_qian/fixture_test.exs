@@ -77,12 +77,6 @@ defmodule Oneiroi.SimaQian.FixtureTest do
     |> Enum.flat_map(fn path -> path |> File.read!() |> String.split("\n", trim: true) end)
   end
 
-  defp git!(dir, args) do
-    identity = ["-c", "user.name=fixture", "-c", "user.email=fixture@example.invalid"]
-    {out, 0} = System.cmd("git", identity ++ args, cd: dir, stderr_to_stdout: true)
-    String.trim(out)
-  end
-
   test "every line names a declared event at a version the store still reads" do
     declared = declared()
     lines = fixture_lines()
@@ -121,9 +115,9 @@ defmodule Oneiroi.SimaQian.FixtureTest do
 
     File.mkdir_p!(repo)
     File.cp_r!(Path.join(@fixture, "records"), Path.join(repo, "records"))
-    git!(repo, ["init", "-q", "-b", "main"])
-    git!(repo, ["add", "-A"])
-    git!(repo, ["commit", "-q", "-m", "the fixture, with no trailers"])
+    Fixtures.git!(repo, ["init", "-q", "-b", "main"])
+    Fixtures.git!(repo, ["add", "-A"])
+    Fixtures.git!(repo, ["commit", "-q", "-m", "the fixture, with no trailers"])
 
     # The fixture's own instants run into 2026-10-27; the clock must be past
     # them before the import, or the watermark holds the lines back and the

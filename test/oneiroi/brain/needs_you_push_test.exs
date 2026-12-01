@@ -33,17 +33,6 @@ defmodule Oneiroi.Brain.NeedsYouPushTest do
      lily: Actor.new(:resident, resident.id, "fake/model")}
   end
 
-  defp eventually(read, tries \\ 50) do
-    case read.() do
-      [] when tries > 0 ->
-        Process.sleep(20)
-        eventually(read, tries - 1)
-
-      value ->
-        value
-    end
-  end
-
   defp hhmm(%DateTime{} = t),
     do: t |> DateTime.to_time() |> Time.to_string() |> String.slice(0, 5)
 

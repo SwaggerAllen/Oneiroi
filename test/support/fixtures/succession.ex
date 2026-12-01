@@ -415,10 +415,7 @@ defmodule Oneiroi.Fixtures.Succession do
   its own raises here as it does in production.
   """
   def drain(queue) do
-    assert %{failure: 0, discard: 0} =
-             Oban.drain_queue(queue: queue, with_safety: false, with_recursion: true)
-
-    Process.delete(:oneiroi_scope)
+    Oneiroi.DataCase.drain(queue, with_recursion: true)
     :ok
   end
 end

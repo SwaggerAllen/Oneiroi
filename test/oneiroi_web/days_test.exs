@@ -30,11 +30,7 @@ defmodule OneiroiWeb.DaysTest do
     :ok = AgathosDaimon.set_timezone(resident.id, "America/Los_Angeles", actor)
 
     conn =
-      build_conn()
-      |> put_req_header("origin", OneiroiWeb.Endpoint.url())
-      |> post("/v1/session", %{email: account.email, password: Fixtures.password()})
-      |> recycle()
-      |> put_req_header("origin", OneiroiWeb.Endpoint.url())
+      login(account)
 
     {:ok, conn: conn, id: resident.id, account: account, actor: actor, brain: brain}
   end

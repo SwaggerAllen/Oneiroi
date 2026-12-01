@@ -107,8 +107,7 @@ defmodule Oneiroi.SimaQian.WholeTest do
 
     {:ok, run} = Eunomia.run(id, ["m1"], :all, ctx.actor)
 
-    assert %{failure: 0, discard: 0} =
-             Oban.drain_queue(queue: :eunomia_regression, with_safety: false)
+    drain(:eunomia_regression)
 
     assert {:ok, _, [%{trace: [%{"kind" => "read"}, %{"kind" => "mocked"} = write]}], _} =
              Eunomia.run_detail(id, run)

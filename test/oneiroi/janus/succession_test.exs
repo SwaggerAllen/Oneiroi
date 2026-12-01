@@ -36,13 +36,6 @@ defmodule Oneiroi.Janus.SuccessionTest do
     {:ok, witness: witness, id: resident.id, andrew: andrew, her: her}
   end
 
-  defp drain,
-    do:
-      assert(
-        %{failure: 0, discard: 0} =
-          Oban.drain_queue(queue: :janus_fork, with_safety: false)
-      )
-
   defp tool(ctx, name, args),
     do:
       Tools.run(name, Jason.encode!(args), %{
@@ -147,7 +140,7 @@ defmodule Oneiroi.Janus.SuccessionTest do
 
     assert length(sweeps) == 1
 
-    drain()
+    drain(:janus_fork)
 
     assert {:error, %{kind: :janus_stage}} = Janus.retry_fork(ctx.id, ctx.andrew)
 
@@ -188,7 +181,7 @@ defmodule Oneiroi.Janus.SuccessionTest do
     assert tool(ctx, "succession_stop", %{note: "enough"}) =~ "Stopped"
 
     # Stopped before any nominee met her: the fork goes (janus#28).
-    assert %{failure: 0} = Oban.drain_queue(queue: :janus_fork, with_safety: false)
+    drain(:janus_fork)
     assert %{fork_discarded_at: %DateTime{}} = Janus.succession(ctx.id)
     assert AgathosDaimon.fetch(copy) == :error
     assert Repos.tree({:resident, copy}) == {:ok, []}
@@ -253,7 +246,7 @@ defmodule Oneiroi.Janus.SuccessionTest do
 
     # The fork recorded, with the envelope already stated, wakes her to
     # pick, once (janus#37); preparation is open and her tools with it.
-    drain()
+    drain(:janus_fork)
     assert %{state: "forked"} = Janus.succession(ctx.id)
     assert "succession_catalog" in reach.() and "succession_pool" in reach.()
     refute "succession_open" in reach.() or "succession_propose" in reach.()
@@ -329,7 +322,7 @@ defmodule Oneiroi.Janus.SuccessionTest do
     assert fork_jobs(ctx.id) == 1
     assert bell(ctx.id) == []
 
-    drain()
+    drain(:janus_fork)
     assert %{state: "forked", copy_id: copy} = Janus.succession(ctx.id)
     assert is_binary(copy)
     assert bell(ctx.id) == []

@@ -21,11 +21,7 @@ defmodule OneiroiWeb.EdgeSecretsTest do
     account = Fixtures.account!()
 
     conn =
-      build_conn()
-      |> put_req_header("origin", OneiroiWeb.Endpoint.url())
-      |> post("/v1/session", %{email: account.email, password: Fixtures.password()})
-      |> recycle()
-      |> put_req_header("origin", OneiroiWeb.Endpoint.url())
+      login(account)
 
     {:ok, conn: conn, account: account}
   end

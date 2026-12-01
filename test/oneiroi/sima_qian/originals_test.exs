@@ -15,8 +15,6 @@ defmodule Oneiroi.SimaQian.OriginalsTest do
   alias Oneiroi.SimaQian
   alias Oneiroi.SimaQian.Originals
 
-  @identity ["-c", "user.name=t", "-c", "user.email=t@example.invalid"]
-
   # Commit 1 is the fork; commit 2 is the source carrying on after it.
   @day_one "# Day one\n\nThe ferry crossed at seven. Ünd the gulls — loud.\n"
   @day_one_later "# Day one\n\nRewritten after the fork.\n"
@@ -53,11 +51,6 @@ defmodule Oneiroi.SimaQian.OriginalsTest do
   defp tmp(name),
     do: Path.join(System.tmp_dir!(), "oneiroi-#{name}-#{System.unique_integer([:positive])}")
 
-  defp git!(dir, args) do
-    {out, 0} = System.cmd("git", @identity ++ args, cd: dir, stderr_to_stdout: true)
-    String.trim(out)
-  end
-
   defp put!(work, path, content) do
     File.mkdir_p!(Path.dirname(Path.join(work, path)))
     File.write!(Path.join(work, path), content)
@@ -65,7 +58,7 @@ defmodule Oneiroi.SimaQian.OriginalsTest do
 
   defp source!(work) do
     File.mkdir_p!(work)
-    git!(work, ["init", "-q", "-b", "main"])
+    Fixtures.git!(work, ["init", "-q", "-b", "main"])
     put!(work, "memory/2026-01-01.md", @day_one)
     put!(work, "memory/2026-01-02.md", "# Day two\n\nQuiet.\n")
     put!(work, "memory/dreaming/weekly/2026-W01.md", "# Week one\n\nA dream of rivers.\n")
@@ -76,15 +69,15 @@ defmodule Oneiroi.SimaQian.OriginalsTest do
     put!(work, "MEMORY.md", "# Memory\n\nThe long-term file.\n")
     put!(work, "DREAMS.md", "# Dreams\n\nThe diary.\n")
     put!(work, "writing/essay.md", "# Essay\n")
-    git!(work, ["add", "-A"])
-    git!(work, ["commit", "-q", "-m", "the fork"])
-    first = git!(work, ["rev-parse", "HEAD"])
+    Fixtures.git!(work, ["add", "-A"])
+    Fixtures.git!(work, ["commit", "-q", "-m", "the fork"])
+    first = Fixtures.git!(work, ["rev-parse", "HEAD"])
 
     put!(work, "memory/2026-01-01.md", @day_one_later)
     put!(work, "memory/2026-01-03.md", "# Day three\n\nAfter the fork.\n")
-    git!(work, ["add", "-A"])
-    git!(work, ["commit", "-q", "-m", "after the fork"])
-    {first, git!(work, ["rev-parse", "HEAD"])}
+    Fixtures.git!(work, ["add", "-A"])
+    Fixtures.git!(work, ["commit", "-q", "-m", "after the fork"])
+    {first, Fixtures.git!(work, ["rev-parse", "HEAD"])}
   end
 
   defp import!(ctx, extra \\ %{}),
@@ -150,7 +143,7 @@ defmodule Oneiroi.SimaQian.OriginalsTest do
       assert doc.source_repo == ctx.source
       assert doc.source_commit == ctx.first
       assert doc.source_path == original
-      assert doc.source_blob == git!(ctx.work, ["rev-parse", "#{ctx.first}:#{original}"])
+      assert doc.source_blob == Fixtures.git!(ctx.work, ["rev-parse", "#{ctx.first}:#{original}"])
     end
 
     # The resident reads the exact bytes, with the provenance on the header.

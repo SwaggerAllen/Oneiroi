@@ -21,8 +21,6 @@ defmodule Oneiroi.SimaQian.DavidTest do
   alias Oneiroi.SimaQian.Backup
   alias Oneiroi.SimaQian.Git
 
-  @identity ["-c", "user.name=t", "-c", "user.email=t@example.invalid"]
-
   setup do
     witness = Fixtures.account!()
     actor = Actor.new(:witness, witness.id)
@@ -36,11 +34,6 @@ defmodule Oneiroi.SimaQian.DavidTest do
 
   defp tmp(name),
     do: Path.join(System.tmp_dir!(), "oneiroi-#{name}-#{System.unique_integer([:positive])}")
-
-  defp git!(dir, args) do
-    {out, 0} = System.cmd("git", @identity ++ args, cd: dir, stderr_to_stdout: true)
-    String.trim(out)
-  end
 
   defp jsonl(rows), do: Enum.map_join(rows, "", &(Jason.encode!(&1) <> "\n"))
 
@@ -86,7 +79,7 @@ defmodule Oneiroi.SimaQian.DavidTest do
   defp repo!(bare, records, root \\ %{}) do
     work = tmp("david")
     File.mkdir_p!(work)
-    git!(work, ["init", "-q", "-b", "main"])
+    Fixtures.git!(work, ["init", "-q", "-b", "main"])
     File.write!(Path.join(work, "SOUL.md"), "# Lily\n\nI am Lily.")
     for {name, content} <- root, do: File.write!(Path.join(work, name), content)
 
@@ -96,8 +89,8 @@ defmodule Oneiroi.SimaQian.DavidTest do
       File.write!(full, content)
     end
 
-    git!(work, ["add", "-A"])
-    git!(work, ["commit", "-q", "-m", "Lily's repository"])
+    Fixtures.git!(work, ["add", "-A"])
+    Fixtures.git!(work, ["commit", "-q", "-m", "Lily's repository"])
     :ok = Git.push(work, bare)
     File.rm_rf!(work)
     "file://" <> bare
