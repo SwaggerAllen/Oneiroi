@@ -183,7 +183,17 @@ defmodule Oneiroi.Janus.Errors do
        "the cutover stopped inside the records' own steps; a person reads what it left before anything runs again",
        remedy: "report it with the failure the Outcome page shows; it is not run again from here"},
       {:janus_dispatch_failed, "a succession command was not recorded on its stream",
-       remedy: "try again; a repeat is a fault to report"}
+       remedy: "try again; a repeat is a fault to report"},
+      {:janus_screening_failed,
+       "a screening answer ended in a way the platform did not expect, and was recorded as that answer's failure (janus#100)",
+       remedy:
+         "ask it again (succession_screen retry, with its question), or tell the witness with the failure as it reads"},
+      {:janus_nothing_to_retry, "no answer to that question waits to be asked again (janus#100)",
+       remedy:
+         "read where screening stands; only a failed answer, or one stopped by the safe word, is asked again"},
+      {:janus_stops_retried,
+       "that question's stopped answers were asked again once already, and a second stop stands (janus#100)",
+       remedy: "nothing asks them again; the judges read both outcomes"}
     ]
   end
 end

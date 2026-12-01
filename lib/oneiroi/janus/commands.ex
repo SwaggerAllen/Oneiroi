@@ -242,11 +242,23 @@ defmodule Oneiroi.Janus.Commands do
   end
 
   defmodule RecordRun do
-    use Oneiroi.Command, fields: [:id, :run, :content, :refusal, :failure]
+    use Oneiroi.Command, fields: [:id, :run, :content, :refusal, :failure, :stopped]
   end
 
   defmodule RecordBaseline do
-    use Oneiroi.Command, fields: [:id, :question, :content, :refusal, :failure]
+    use Oneiroi.Command, fields: [:id, :question, :content, :refusal, :failure, :stopped]
+  end
+
+  # Every failed answer to `question` asked again (janus#100): hers or
+  # her witness's, until the reveal.
+  defmodule RetryAnswers do
+    use Oneiroi.Command, fields: [:id, :question]
+  end
+
+  # Her one choice for `question` (janus#100): every answer to it stopped
+  # by the safe word asked again once, with her note.
+  defmodule RetryStops do
+    use Oneiroi.Command, decision: true, fields: [:id, :question]
   end
 
   defmodule JudgeRun do

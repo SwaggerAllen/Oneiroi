@@ -983,6 +983,7 @@ defmodule Oneiroi.Janus.Successions do
             items: Store.items(row.episode),
             marks: Store.marks(row.episode),
             screening: Store.screening_counts(row.episode),
+            screening_failures: Steps.Screening.failures(row),
             drafts: Enum.map(Store.packets(row.episode), &%{draft: &1.draft, at: &1.at}),
             tags: Store.tags(row.episode),
             consents: Store.consents(row.episode),
@@ -1134,50 +1135,186 @@ defmodule Oneiroi.Janus.Successions do
 
   @doc """
   Answers one run or one baseline question (`ScreeningWorker`'s unit):
-  the trial on the fork copy through the brain port, recorded, a failure
-  recorded as one. When the last answer lands, every resident judge is
-  woken to judge.
+  the trial on the fork copy through the brain port, recorded. Every way
+  it can end is recorded as that answer's outcome (janus#100), so
+  screening always completes: an answer; a stop by her safe word, an
+  answer that says so; a failure (the port's refusal, a raise, a shape
+  nobody expected, or the record itself refused), logged with its kind
+  and site. Her baseline is asked again on a failure up to
+  `JANUS_BASELINE_ATTEMPTS` times before its failure is recorded; a
+  candidate is asked once, since a candidate failing is evidence about
+  it. A stop is an answer, never retried here. An answer already
+  recorded records nothing again. When the last answer lands, every
+  resident judge is woken to judge.
   """
   @spec answer(String.t(), pos_integer(), String.t(), pos_integer()) :: :ok | {:error, term()}
   def answer(resident_id, episode, kind, n) do
-    with %{episode: ^episode, state: "screening", copy_id: copy} = row <- status(resident_id),
-         {:ok, model, question} <- what_to_answer(resident_id, row, kind, n),
-         result =
-           brain().succession_trial(copy, model, question.text, @actor,
-             ledger: resident_id,
-             c0: row.c0_bundle
-           ),
-         {:ok, events} <- dispatch(record(resident_id, kind, n, answered(result))) do
-      _ = follow(resident_id, events)
-
-      :ok
+    with %{episode: ^episode, state: state, copy_id: copy} = row
+         when state in ["screening", "judging"] <- status(resident_id),
+         {:ok, model, question} <- what_to_answer(resident_id, row, kind, n) do
+      attempts = if kind == "baseline", do: Config.fetch!(:janus, :baseline_attempts), else: 1
+      outcome = attempt(fn -> trial(copy, model, question.text, resident_id, row) end, attempts)
+      recorded(resident_id, kind, n, model, outcome)
     else
-      {:error, _} = failed -> failed
-      _not_screening -> :ok
+      _not_now -> :ok
     end
   end
 
-  defp record(resident_id, "run", n, {content, refusal, failure}),
-    do: %Commands.RecordRun{
+  # The trial, its every ending an outcome: a raise is caught here, so a
+  # job never ends with nothing recorded (janus#100).
+  defp trial(copy, model, text, resident_id, row) do
+    brain().succession_trial(copy, model, text, @actor, ledger: resident_id, c0: row.c0_bundle)
+    |> answered()
+  rescue
+    raised -> {:failed, Error.caught(:janus_screening_failed, :janus_screening_raised, raised)}
+  end
+
+  # Up to `left` attempts while each fails (janus#100): her baseline's
+  # budget; an answer or a stop ends it at once.
+  defp attempt(run, left) do
+    case run.() do
+      {:failed, _} when left > 1 -> attempt(run, left - 1)
+      outcome -> outcome
+    end
+  end
+
+  defp recorded(resident_id, kind, n, model, outcome) do
+    case dispatch(record(resident_id, kind, n, outcome)) do
+      {:ok, events} ->
+        _ = log_failure(kind, n, outcome)
+        _ = follow(resident_id, events)
+        :ok
+
+      # The record itself refused (janus#100): recorded as a failure of
+      # its own, saying so, so the answer never waits for good.
+      {:error, refused} when not is_tuple(outcome) or elem(outcome, 0) != :refused ->
+        Logger.error(
+          "janus: a screening answer could not be recorded: #{kind} #{n}",
+          Oneiroi.Error.metadata(refused)
+        )
+
+        recorded(resident_id, kind, n, model, {:refused, refused})
+
+      {:error, refused} = failed ->
+        Logger.error(
+          "janus: a screening answer's failure could not be recorded either: #{kind} #{n} (#{model})",
+          Oneiroi.Error.metadata(refused)
+        )
+
+        failed
+    end
+  end
+
+  defp log_failure(kind, n, {:failed, error}),
+    do:
+      Logger.error(
+        "janus: a screening answer failed: #{kind} #{n}",
+        Oneiroi.Error.metadata(error)
+      )
+
+  defp log_failure(_kind, _n, _outcome), do: :ok
+
+  defp record(resident_id, "run", n, outcome) do
+    {content, refusal, failure, stopped} = fields(outcome)
+
+    %Commands.RecordRun{
       actor: @actor,
       at: Clock.now(),
       id: resident_id,
       run: n,
       content: content,
       refusal: refusal,
-      failure: failure
+      failure: failure,
+      stopped: stopped
     }
+  end
 
-  defp record(resident_id, "baseline", n, {content, refusal, failure}),
-    do: %Commands.RecordBaseline{
+  defp record(resident_id, "baseline", n, outcome) do
+    {content, refusal, failure, stopped} = fields(outcome)
+
+    %Commands.RecordBaseline{
       actor: @actor,
       at: Clock.now(),
       id: resident_id,
       question: n,
       content: content,
       refusal: refusal,
-      failure: failure
+      failure: failure,
+      stopped: stopped
     }
+  end
+
+  # An outcome's fields: an answer's words; a stop's reason, its words
+  # not kept (janus#100); a failure in words.
+  defp fields({:answered, content, refusal}), do: {content, refusal, nil, nil}
+  defp fields({:stopped, by}), do: {nil, false, nil, by}
+  defp fields({:failed, error}), do: {nil, false, failure_words(error), nil}
+
+  defp fields({:refused, error}),
+    do: {nil, false, "the answer could not be recorded: " <> failure_words(error), nil}
+
+  # In words (janus#100): what the port did, then its cause or site.
+  defp failure_words(%{site: :janus_screening_raised, cause: cause}),
+    do: "the trial raised #{cause}"
+
+  defp failure_words(%{site: :janus_screening_refused, cause: cause}),
+    do: "the brain port answered with an error, #{cause}"
+
+  defp failure_words(%{site: :janus_screening_shape, details: details}),
+    do: "the brain port answered in a shape nobody expected, #{details[:named]}"
+
+  defp failure_words(%{meaning: meaning} = error) when is_binary(meaning),
+    do: "#{meaning} (#{Oneiroi.Error.describe(error)})"
+
+  defp failure_words(error), do: error |> Oneiroi.Error.describe() |> to_string()
+
+  @doc """
+  Every failed answer to `question` asked again (janus#100), by her or
+  her witness until the reveal: the jobs to enqueue, each answer's
+  failure replaced by what it answers now. Refused in words when none
+  has failed.
+  """
+  @spec retry_answers(String.t(), term(), Actor.t()) ::
+          {:ok, [{pos_integer(), String.t(), pos_integer(), String.t()}]} | {:error, term()}
+  def retry_answers(resident_id, question, actor),
+    do:
+      retried(%Commands.RetryAnswers{
+        actor: actor,
+        at: Clock.now(),
+        id: resident_id,
+        question: question
+      })
+
+  @doc """
+  Her one choice for `question` (janus#100): every answer to it stopped
+  by her safe word, her baseline and each candidate alike, asked again
+  once, beside the stop. A second stop stands; asked twice, refused.
+  """
+  @spec retry_stops(String.t(), term(), String.t() | nil, Actor.t()) ::
+          {:ok, [{pos_integer(), String.t(), pos_integer(), String.t()}]} | {:error, term()}
+  def retry_stops(resident_id, question, note, actor),
+    do:
+      retried(%Commands.RetryStops{
+        actor: actor,
+        at: Clock.now(),
+        id: resident_id,
+        question: question,
+        note: note
+      })
+
+  # The jobs a retry's events ask for: each keyed apart from the job it
+  # follows, by why and when, so a unique key never swallows it.
+  defp retried(command) do
+    with {:ok, events} <- dispatch(command) do
+      _ = follow(command.id, events)
+
+      {:ok,
+       for(
+         %Events.AnswerRetried{} = e <- events,
+         do: {e.episode, e.kind, e.n, "#{e.why}@#{DateTime.to_iso8601(e.at)}"}
+       )}
+    end
+  end
 
   @doc """
   A judge's judgment of one run (janus#14), changeable until their
@@ -1457,11 +1594,25 @@ defmodule Oneiroi.Janus.Successions do
     end)
   end
 
+  # The port's every return as an outcome (janus#100): an answer; a stop
+  # (her safe word, `{:stopped, by, text}`: the brake doing its job, an
+  # answer that says so, its partial words not kept); a failure; and any
+  # other shape a failure that names it, never a crash.
   defp answered({:ok, %{content: content, refusal?: refusal}, _trace}),
-    do: {content || "", refusal == true, nil}
+    do: {:answered, content || "", refusal == true}
 
-  defp answered({:error, error}),
-    do: {nil, false, error |> Oneiroi.Error.describe() |> to_string()}
+  defp answered({:stopped, by, _text}) when is_atom(by) or is_binary(by),
+    do: {:stopped, to_string(by)}
+
+  defp answered({:error, %{kind: _, site: _} = error}), do: {:failed, error}
+
+  defp answered({:error, reason}),
+    do: {:failed, Error.caught(:janus_screening_failed, :janus_screening_refused, reason)}
+
+  defp answered(other),
+    do:
+      {:failed,
+       Error.new(:janus_screening_failed, :janus_screening_shape, named: inspect(other, limit: 5))}
 
   @doc """
   A turn given by hand (janus#59): her witness, or she herself, wakes a

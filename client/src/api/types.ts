@@ -1052,7 +1052,8 @@ export type SuccessionNeed =
   | 'succession_results'
   | 'succession_room'
   | 'succession_question'
-  | 'succession_goodbye';
+  | 'succession_goodbye'
+  | 'succession_screening_failed';
 
 /** A party to a succession: `witness:<account id>` or `resident:<resident id>`. */
 export type Party = string;
@@ -1226,6 +1227,8 @@ export interface Preparation {
   pool_done_at: string | null;
   /** Screening's progress as answers land (janus#58); zeros before it starts. */
   screening?: ScreeningCounts;
+  /** The screening answers whose failure stands (janus#100): each its question, whose (her baseline, or a candidate's, run withheld) and why. */
+  screening_failures?: { question: number; whose: string; why: string }[];
   questions_done_at: string | null;
   /** When she said her C0 choices were made, waking her for the day's shape (janus#44). */
   c0_done_at: string | null;

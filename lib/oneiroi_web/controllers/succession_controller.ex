@@ -617,6 +617,33 @@ defmodule OneiroiWeb.SuccessionController do
     end
   end
 
+  operation(:screening_retry,
+    summary:
+      "Ask every failed answer to one question again (janus#100), hers or her witness's, until the reveal: each new answer replaces its failure",
+    parameters: [id: [in: :path, type: :string]],
+    request_body:
+      {"the question", "application/json",
+       %Schema{
+         type: :object,
+         required: [:question],
+         properties: %{question: %Schema{type: :integer}}
+       }},
+    responses: [no_content: "asked again"]
+  )
+
+  def screening_retry(conn, %{"id" => id, "question" => q}) when is_integer(q),
+    do: respond(conn, Janus.retry_answers(id, q, actor(conn)))
+
+  def screening_retry(conn, _params),
+    do:
+      problem(
+        conn,
+        422,
+        :fields_required,
+        :web_succession_screening_retry_question,
+        "question (a number) is required"
+      )
+
   operation(:results_ready,
     summary: "Mark your results ready: your judgments lock",
     parameters: [id: [in: :path, type: :string]],
@@ -909,6 +936,8 @@ defmodule OneiroiWeb.SuccessionController do
     %{
       # Screening's progress as answers land (janus#58); zeros before it starts.
       screening: prep.screening,
+      # The failures standing, each its question, whose and why (janus#100).
+      screening_failures: prep.screening_failures,
       envelope:
         s.envelope_input_nanos &&
           %{

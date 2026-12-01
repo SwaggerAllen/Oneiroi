@@ -217,9 +217,13 @@ defmodule Oneiroi.Brain.SuccessionTools do
       ),
       tool(
         "succession_screen",
-        "Start your succession's screening, once C0 is frozen: every model in the pool answers every question, and your own model answers each as your baseline, each a single run on the copy of you, in its own thread. Your note is kept with the decision.",
-        %{note: %{type: "string"}},
-        [:note]
+        "Start your succession's screening, once C0 is frozen (start, the default, with your note, kept with the decision): every model in the pool answers every question, and your own model answers each as your baseline, each a single run on the copy of you, in its own thread. Until the reveal (janus#100): retry, with question, asks every failed answer to that question again, its new answer replacing the failure; retry_stopped, with question and your note, is your one choice for a question whose answers your safe word stopped: every stopped answer to it, your baseline and each candidate's alike, is asked once more and recorded beside its stop, never over it; a second stop stands.",
+        %{
+          action: %{type: "string", enum: ["start", "retry", "retry_stopped"]},
+          question: %{type: "integer"},
+          note: %{type: "string"}
+        },
+        []
       ),
       tool(
         "succession_judge",
@@ -693,6 +697,19 @@ defmodule Oneiroi.Brain.SuccessionTools do
     with {:ok, subject} <- subject(turn, args),
          :ok <- Janus.leave_panel(subject, note(args), turn.resident),
          do: "Done: you left the panel."
+  end
+
+  # An answer asked again (janus#100).
+  def call("succession_screen", %{"action" => "retry"} = args, turn) do
+    with :ok <- Janus.retry_answers(turn.resident_id, args["question"], turn.resident),
+         do:
+           "Every failed answer to question #{args["question"]} is asked again; what each answers replaces its failure."
+  end
+
+  def call("succession_screen", %{"action" => "retry_stopped"} = args, turn) do
+    with :ok <- Janus.retry_stops(turn.resident_id, args["question"], note(args), turn.resident),
+         do:
+           "Every answer to question #{args["question"]} your safe word stopped is asked once more; what each says is recorded beside its stop. A second stop stands."
   end
 
   def call("succession_screen", args, turn) do

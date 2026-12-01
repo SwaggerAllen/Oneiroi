@@ -739,9 +739,11 @@ defmodule Oneiroi.Janus.Preparation do
     waiting = if Map.get(cur.c0, n) == :proposed, do: ", waiting on her answer", else: ""
     label = if item.label, do: " (#{item.label})", else: ""
     named = "C0 item #{n}#{label} holds #{item.citation} already#{waiting}"
-    site = if op == :add, do: :janus_c0_select_held, else: :janus_c0_propose_held
-    Error.new(:janus_c0_held, site, number: n, named: named)
+    held(op, number: n, named: named)
   end
+
+  defp held(:add, details), do: Error.new(:janus_c0_held, :janus_c0_select_held, details)
+  defp held(:propose, details), do: Error.new(:janus_c0_held, :janus_c0_propose_held, details)
 
   defp c0_fields(cur, c),
     do: [
@@ -794,12 +796,14 @@ defmodule Oneiroi.Janus.Preparation do
     cond do
       not (is_binary(c.slug) and Regex.match?(@tag_slug, c.slug)) -> :slug
       not text?(c.definition, @definition_chars) -> :definition
-      not (is_binary(c.tag_id) and c.tag_id != "") or MapSet.member?(t.tag_ids, c.tag_id) -> :id
+      not fresh_id?(t, c.tag_id) -> :id
       length(live) >= @max_tags -> :full
       Enum.any?(live, &(&1.slug == c.slug)) -> :taken
       true -> nil
     end
   end
+
+  defp fresh_id?(t, id), do: is_binary(id) and id != "" and not MapSet.member?(t.tag_ids, id)
 
   defp tag_refusal({:add, :actor}, _c),
     do: Error.new(:janus_not_yours, :janus_tag_set_actor)

@@ -108,8 +108,8 @@ defmodule Oneiroi.Janus.Steps do
     # Screening and judging, but what their steps answer.
     Events.ScreeningStarted,
     Events.FrameworkRecorded,
-    Events.RunAnswered,
-    Events.BaselineAnswered,
+    Events.AnswerRetried,
+    Events.StopsRetried,
     Events.ResultsReady,
     Events.JudgingClosed,
     Events.TagApplied,

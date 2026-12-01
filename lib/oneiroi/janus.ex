@@ -87,6 +87,12 @@ defmodule Oneiroi.Janus do
        default: "brain",
        usage:
          "which brain port answers a succession's screening runs and wakes its residents (janus#13): brain, the only one; named as an atom because the brain depends on this system for her tools"},
+      {:baseline_attempts, "JANUS_BASELINE_ATTEMPTS",
+       cast: :integer,
+       default: "3",
+       tag: :bound,
+       usage:
+         "how many times her baseline's answer to one question is asked before its failure is recorded (janus#100): a failure of the platform's, not of her model, is tried again; a stop by her safe word is an answer and never retried here; a candidate is asked once, since its failing is evidence about it"},
       {:judge_batch, "JANUS_JUDGE_BATCH",
        cast: :integer,
        default: "3",
@@ -523,6 +529,35 @@ defmodule Oneiroi.Janus do
           end)
       )
   )
+
+  @doc "Every failed answer to a question asked again (janus#100): hers or her witness's, until the reveal."
+  @spec retry_answers(String.t(), term(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
+  defexport(retry_answers(resident_id, question, actor),
+    do:
+      with(
+        {:ok, jobs} <- Successions.retry_answers(resident_id, question, actor),
+        do: enqueue_retries(resident_id, jobs)
+      )
+  )
+
+  @doc "Her one choice for a question (janus#100): every answer to it stopped by the safe word asked again once, beside the stop."
+  @spec retry_stops(String.t(), term(), String.t() | nil, Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(retry_stops(resident_id, question, note, actor),
+    do:
+      with(
+        {:ok, jobs} <- Successions.retry_stops(resident_id, question, note, actor),
+        do: enqueue_retries(resident_id, jobs)
+      )
+  )
+
+  defp enqueue_retries(resident_id, jobs) do
+    row = Successions.status(resident_id)
+
+    Enum.each(jobs, fn {e, kind, n, retry} ->
+      ScreeningWorker.enqueue(resident_id, e, kind, n, row.run_offset || 0, retry)
+    end)
+  end
 
   @doc "A judge's judgment of one run (janus#14), by the run's own number: the aggregate's address, never a judge's (they name an answer, `judge_answer/5`)."
   @spec judge_run(String.t(), integer(), map(), Oneiroi.Actor.t()) :: :ok | {:error, term()}

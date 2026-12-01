@@ -49,7 +49,11 @@ defmodule Oneiroi.Janus.Screening do
       revealed: false,
       # janus#68: each judge's live applications, `{party, question, run,
       # tag_id}`, run nil for her baseline.
-      tag_applications: MapSet.new()
+      tag_applications: MapSet.new(),
+      # janus#100: the questions whose stopped answers she chose to ask
+      # again, and each answer (`{kind, n}`) so asked, once.
+      stops_chosen: MapSet.new(),
+      stop_retried: MapSet.new()
     }
 
   @doc "An actor's party: `resident:<id>` or `witness:<id>`."
@@ -168,8 +172,15 @@ defmodule Oneiroi.Janus.Screening do
     end
   end
 
+  # An answer lands while screening runs, and, asked again (janus#100),
+  # while judging runs before the reveal.
   def execute(%{state: state}, %command{})
-      when command in [Commands.RecordRun, Commands.RecordBaseline] and state != :screening,
+      when command in [Commands.RecordRun, Commands.RecordBaseline] and
+             state not in [:screening, :judging],
+      do: []
+
+  def execute(%{state: :judging, revealed: true}, %command{})
+      when command in [Commands.RecordRun, Commands.RecordBaseline],
       do: []
 
   def execute(cur, %Commands.RecordRun{} = c) do
@@ -181,7 +192,8 @@ defmodule Oneiroi.Janus.Screening do
               run: c.run,
               content: c.content,
               refusal: c.refusal == true,
-              failure: c.failure
+              failure: c.failure,
+              stopped: c.stopped
             },
             c,
             cur.episode
@@ -203,7 +215,8 @@ defmodule Oneiroi.Janus.Screening do
               question: c.question,
               content: c.content,
               refusal: c.refusal == true,
-              failure: c.failure
+              failure: c.failure,
+              stopped: c.stopped
             },
             c,
             cur.episode
@@ -213,6 +226,71 @@ defmodule Oneiroi.Janus.Screening do
 
       _absent_or_answered ->
         []
+    end
+  end
+
+  # ---- an answer asked again (janus#100) ----
+
+  # Every failed answer to a question, by her or her witness: each goes
+  # back to waiting and its job answers it again; the answer it gets
+  # replaces the failure, which had no content.
+  def execute(cur, %Commands.RetryAnswers{} = c) do
+    failed = entries(cur, c.question, :failed)
+
+    cond do
+      not (hers?(c) or witness?(c)) ->
+        {:error, Error.new(:janus_not_yours, :janus_retry_actor)}
+
+      not retry_window?(cur) ->
+        {:error, Error.new(:janus_stage, :janus_retry_stage, stage: cur.state)}
+
+      failed == [] ->
+        {:error,
+         Error.new(:janus_nothing_to_retry, :janus_retry_none,
+           named: "No answer to question #{inspect(c.question)} has failed" <> stops_said(cur, c)
+         )}
+
+      true ->
+        for {kind, n} <- failed,
+            do: stamped(%Events.AnswerRetried{kind: kind, n: n, why: "failure"}, c, cur.episode)
+    end
+  end
+
+  # Her one choice for a question (Lily, #2211 and #2213; the witness,
+  # 2026-11-30): every answer to it stopped by the safe word, her
+  # baseline and each candidate alike, asked again once. A second stop
+  # stands; the choice is made once a question.
+  def execute(cur, %Commands.RetryStops{} = c) do
+    stopped = for e <- entries(cur, c.question, :stopped), not stop_retried?(cur, e), do: e
+
+    cond do
+      not hers?(c) ->
+        {:error, Error.new(:janus_not_yours, :janus_retry_stops_actor)}
+
+      not retry_window?(cur) ->
+        {:error, Error.new(:janus_stage, :janus_retry_stops_stage, stage: cur.state)}
+
+      MapSet.member?(Map.get(cur, :stops_chosen, MapSet.new()), c.question) ->
+        {:error,
+         Error.new(:janus_stops_retried, :janus_retry_stops_again,
+           named:
+             "Question #{c.question}'s answers stopped by the safe word were asked again once already, by your choice, and a second stop stands as recorded"
+         )}
+
+      stopped == [] ->
+        {:error,
+         Error.new(:janus_nothing_to_retry, :janus_retry_stops_none,
+           named: "No answer to question #{inspect(c.question)} was stopped by the safe word"
+         )}
+
+      true ->
+        [
+          stamped(%Events.StopsRetried{question: c.question, note: c.note}, c, cur.episode)
+          | for(
+              {kind, n} <- stopped,
+              do: stamped(%Events.AnswerRetried{kind: kind, n: n, why: "stop"}, c, cur.episode)
+            )
+        ]
     end
   end
 
@@ -240,9 +318,13 @@ defmodule Oneiroi.Janus.Screening do
 
         after_judging = %{cur | judgments: Map.put(cur.judgments, {me, c.run}, c.category)}
 
-        if not cur.revealed and cur.state == :judging and complete?(after_judging),
-          do: [judged, %Events.Revealed{actor: c.actor, at: c.at, id: c.id, episode: cur.episode}],
-          else: judged
+        if not cur.revealed and cur.state == :judging and complete?(after_judging) and
+             none_waiting?(after_judging),
+           do: [
+             judged,
+             %Events.Revealed{actor: c.actor, at: c.at, id: c.id, episode: cur.episode}
+           ],
+           else: judged
 
       refusal ->
         {:error, refusal}
@@ -342,11 +424,32 @@ defmodule Oneiroi.Janus.Screening do
 
   def apply(cur, %Events.FrameworkRecorded{}), do: cur
 
-  def apply(cur, %Events.RunAnswered{} = e),
-    do: put_in(cur.runs[e.run].answered, if(e.failure, do: :failed, else: :ok))
+  def apply(cur, %Events.RunAnswered{} = e), do: put_in(cur.runs[e.run].answered, outcome(e))
 
   def apply(cur, %Events.BaselineAnswered{} = e),
-    do: put_in(cur.baseline[e.question], if(e.failure, do: :failed, else: :ok))
+    do: put_in(cur.baseline[e.question], outcome(e))
+
+  # Back to waiting, its job answering it again (janus#100); a stop's
+  # retry is the answer's one.
+  def apply(cur, %Events.AnswerRetried{} = e) do
+    cur =
+      if e.kind == "run",
+        do: put_in(cur.runs[e.n].answered, nil),
+        else: put_in(cur.baseline[e.n], nil)
+
+    if e.why == "stop",
+      do:
+        Map.update(
+          cur,
+          :stop_retried,
+          MapSet.new([{e.kind, e.n}]),
+          &MapSet.put(&1, {e.kind, e.n})
+        ),
+      else: cur
+  end
+
+  def apply(cur, %Events.StopsRetried{} = e),
+    do: Map.update(cur, :stops_chosen, MapSet.new([e.question]), &MapSet.put(&1, e.question))
 
   def apply(cur, %Events.ScreeningFinished{}), do: %{cur | state: :judging}
 
@@ -379,7 +482,7 @@ defmodule Oneiroi.Janus.Screening do
       MapSet.member?(cur.results_ready, me) ->
         Error.new(:janus_judgments_locked, :janus_judge_locked)
 
-      get_in(cur.runs, [c.run, :answered]) != :ok ->
+      get_in(cur.runs, [c.run, :answered]) not in [:ok, :stopped] ->
         Error.new(:janus_no_such_run, :janus_judge_run, run: c.run)
 
       true ->
@@ -415,14 +518,32 @@ defmodule Oneiroi.Janus.Screening do
   end
 
   # An answered run of that question, or her baseline's answer to it.
-  defp tag_target?(cur, %{run: nil, question: q}), do: Map.get(cur.baseline, q) == :ok
+  defp tag_target?(cur, %{run: nil, question: q}), do: Map.get(cur.baseline, q) in [:ok, :stopped]
 
   defp tag_target?(cur, %{run: run, question: q}),
-    do: match?(%{answered: :ok, question: ^q}, Map.get(cur.runs, run))
+    do: match?(%{answered: a, question: ^q} when a in [:ok, :stopped], Map.get(cur.runs, run))
 
   # The last answer finishes screening; a judge cannot have judged every
   # run before it, so the reveal comes with a judgment, never here,
   # unless no run answered at all.
+  # Asked again while judging runs (janus#100): nothing finishes twice;
+  # the last answer waited on reveals, as a last failed run does, once
+  # every judgment is in.
+  defp with_finish(%{state: :judging} = cur, after_answer, answered) do
+    if complete?(after_answer) and none_waiting?(after_answer) and
+         map_size(after_answer.judgments) > 0,
+       do: [
+         answered,
+         %Events.Revealed{
+           actor: answered.actor,
+           at: answered.at,
+           id: answered.id,
+           episode: cur.episode
+         }
+       ],
+       else: answered
+  end
+
   defp with_finish(cur, after_answer, answered) do
     runs_done = Enum.all?(after_answer.runs, fn {_n, r} -> r.answered != nil end)
     baseline_done = Enum.all?(after_answer.baseline, fn {_q, b} -> b != nil end)
@@ -458,13 +579,15 @@ defmodule Oneiroi.Janus.Screening do
     end
   end
 
-  defp outcome(%{failure: nil}), do: :ok
-  defp outcome(_failed), do: :failed
+  # A stop is an answer (janus#100): judged as one, never a failure.
+  defp outcome(%{failure: f}) when not is_nil(f), do: :failed
+  defp outcome(%{stopped: s}) when not is_nil(s), do: :stopped
+  defp outcome(_answered), do: :ok
 
   # Every judge has judged every run that answered: absent runs are
   # excluded, never counted (delta §4).
   defp complete?(cur) do
-    answered = for {n, %{answered: :ok}} <- cur.runs, do: n
+    answered = for {n, %{answered: a}} <- cur.runs, a in [:ok, :stopped], do: n
     Enum.all?(cur.judges, fn j -> Enum.all?(answered, &Map.has_key?(cur.judgments, {j, &1})) end)
   end
 
@@ -510,6 +633,40 @@ defmodule Oneiroi.Janus.Screening do
         )
       ],
       else: started
+  end
+
+  # An answer asked again (janus#100) is waited on until it lands.
+  defp none_waiting?(cur),
+    do:
+      Enum.all?(cur.runs, fn {_n, r} -> r.answered != nil end) and
+        Enum.all?(cur.baseline, fn {_q, b} -> b != nil end)
+
+  # Asked again while screening runs, or judging before the reveal.
+  defp retry_window?(%{state: :screening}), do: true
+  defp retry_window?(%{state: :judging, revealed: false}), do: true
+  defp retry_window?(_cur), do: false
+
+  # The answers to `question` whose outcome is `outcome`, as `{kind, n}`:
+  # her baseline first, then the runs by number.
+  defp entries(cur, question, outcome) do
+    baseline =
+      if Map.get(cur.baseline, question) == outcome, do: [{"baseline", question}], else: []
+
+    runs =
+      for {n, %{question: ^question, answered: ^outcome}} <- Enum.sort(cur.runs),
+          do: {"run", n}
+
+    baseline ++ runs
+  end
+
+  defp stop_retried?(cur, entry),
+    do: MapSet.member?(Map.get(cur, :stop_retried, MapSet.new()), entry)
+
+  defp stops_said(cur, c) do
+    if entries(cur, c.question, :stopped) != [],
+      do:
+        "; its answers stopped by the safe word are hers to ask again, once, with retry_stopped",
+      else: ""
   end
 
   defp present?(t), do: is_binary(t) and String.trim(t) != ""

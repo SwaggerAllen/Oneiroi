@@ -224,6 +224,7 @@ defmodule OneiroiWeb.Router do
       post("/residents/:id/succession/judging/judge", SuccessionController, :judge)
       post("/residents/:id/succession/judging/tag", SuccessionController, :tag)
       post("/residents/:id/succession/results/ready", SuccessionController, :results_ready)
+      post("/residents/:id/succession/screening/retry", SuccessionController, :screening_retry)
       get("/residents/:id/succession/workspace", SuccessionController, :workspace)
 
       get(

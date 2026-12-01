@@ -118,6 +118,8 @@ defmodule Oneiroi.Janus.Succession do
     Commands.StartScreening,
     Commands.RecordRun,
     Commands.RecordBaseline,
+    Commands.RetryAnswers,
+    Commands.RetryStops,
     Commands.JudgeRun,
     Commands.MarkResultsReady,
     Commands.ApplyTag
@@ -192,6 +194,8 @@ defmodule Oneiroi.Janus.Succession do
     Events.FrameworkRecorded,
     Events.RunAnswered,
     Events.BaselineAnswered,
+    Events.AnswerRetried,
+    Events.StopsRetried,
     Events.ScreeningFinished,
     Events.RunJudged,
     Events.Revealed,

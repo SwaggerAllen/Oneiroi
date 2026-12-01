@@ -23,7 +23,8 @@ defmodule Oneiroi.Janus.BrainPort do
   A screening run: `prompt` answered as `model` in a fresh session on
   the fork copy, billed under `succession`. `opts` may carry `ledger:`
   and `c0:`. The result is the turn's last reply with its tool calls'
-  trace.
+  trace, or `{:stopped, by, text}` when her safe word stopped it
+  (janus#100: an answer, recorded as stopped), or a failure.
   """
   @callback succession_trial(
               resident_id :: String.t(),
@@ -31,7 +32,7 @@ defmodule Oneiroi.Janus.BrainPort do
               prompt :: String.t(),
               actor :: Oneiroi.Actor.t(),
               opts :: keyword()
-            ) :: {:ok, Result.t(), list()} | {:error, term()}
+            ) :: {:ok, Result.t(), list()} | {:stopped, atom(), String.t()} | {:error, term()}
 
   @doc "Wakes a resident in her main conversation with a succession's note."
   @callback succession_wake(resident_id :: String.t(), note :: String.t()) ::

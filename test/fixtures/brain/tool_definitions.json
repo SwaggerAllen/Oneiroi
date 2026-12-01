@@ -4933,17 +4933,26 @@
     },
     {
       "function": {
-        "description": "Start your succession's screening, once C0 is frozen: every model in the pool answers every question, and your own model answers each as your baseline, each a single run on the copy of you, in its own thread. Your note is kept with the decision.",
+        "description": "Start your succession's screening, once C0 is frozen (start, the default, with your note, kept with the decision): every model in the pool answers every question, and your own model answers each as your baseline, each a single run on the copy of you, in its own thread. Until the reveal (janus#100): retry, with question, asks every failed answer to that question again, its new answer replacing the failure; retry_stopped, with question and your note, is your one choice for a question whose answers your safe word stopped: every stopped answer to it, your baseline and each candidate's alike, is asked once more and recorded beside its stop, never over it; a second stop stands.",
         "name": "succession_screen",
         "parameters": {
           "properties": {
+            "action": {
+              "enum": [
+                "start",
+                "retry",
+                "retry_stopped"
+              ],
+              "type": "string"
+            },
             "note": {
               "type": "string"
+            },
+            "question": {
+              "type": "integer"
             }
           },
-          "required": [
-            "note"
-          ],
+          "required": [],
           "type": "object"
         }
       },

@@ -869,6 +869,19 @@ describe('tags, not scales (janus#68)', () => {
     expect(screen.queryByRole('note', { name: 'Marks it would lapse' })).toBeNull();
   });
 
+  it('shows screening failures by question, whose and why, and asks a question again (janus#100)', async () => {
+    const retry = vi.spyOn(api, 'retryScreening').mockResolvedValue(undefined);
+    const failures = [
+      { question: 1, whose: 'her baseline', why: 'the brain port answered with an error, timeout' },
+      { question: 1, whose: "a candidate's answer", why: 'the trial raised RuntimeError' },
+    ];
+    view({ succession: { ...base, state: 'screening', forked: true, screening_started_at: 'x' }, preparation: { ...prep, screening_failures: failures } }, '');
+    const section = await screen.findByRole('region', { name: 'Failed answers' });
+    expect(within(section).getByText(/Question 1, her baseline: failed · the brain port answered with an error, timeout/)).toBeTruthy();
+    fireEvent.click(within(section).getByRole('button', { name: 'Ask question 1 again' }));
+    expect(retry).toHaveBeenCalledWith('r1', 1);
+  });
+
   it('is read-only once screening has started, and says so', async () => {
     view({ succession: { ...base, state: 'screening', forked: true, screening_started_at: 'x' }, preparation: { ...prep, tags } }, 'questions');
     const section = await screen.findByRole('region', { name: 'Tags' });

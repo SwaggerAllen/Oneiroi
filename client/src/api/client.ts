@@ -1253,6 +1253,8 @@ export const api = {
   // Tags (janus#68, #97): hers to set and retire with her tool; a judge puts one on an answer, or the baseline.
   tagAnswer: (residentId: string, question: number, answer: string, tagId: string, apply: boolean) =>
     call<void>('POST', `/v1/residents/${residentId}/succession/judging/tag`, { question, answer, tag_id: tagId, apply }),
+  // An answer asked again (janus#100): every failed answer to one question.
+  retryScreening: (residentId: string, question: number) => call<void>('POST', `/v1/residents/${residentId}/succession/screening/retry`, { question }),
   resultsReady: (residentId: string) => call<void>('POST', `/v1/residents/${residentId}/succession/results/ready`),
   room: (residentId: string) => call<{ room: Room | null }>('GET', `/v1/residents/${residentId}/succession/room`),
   roomAct: (residentId: string, act: 'say' | 'skip' | 'rest' | 'leave', text: string) =>

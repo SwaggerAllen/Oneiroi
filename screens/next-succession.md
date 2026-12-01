@@ -93,7 +93,11 @@ The witness's rulings the screens hold to:
   answer lands ("n of N runs answered, f failed · her baseline b of B",
   janus#58, in the "Now" chip and the chat banner too; on the Screening
   step, "Screening under protocol-…" once screening recorded its
-  framework, janus#66), the panel's
+  framework, janus#66; and under it, until the reveal, each answer
+  whose failure stands, "Question n, her baseline: failed · why" or "a
+  candidate's answer" (its run withheld), with **Ask question n again**
+  per question, `POST .../screening/retry`, its new answer replacing
+  the failure, janus#100), the panel's
   recommendation, her nominee, the farewell's times) and "Open ›" on a
   step that has a page and has been reached. Preparation (judges, pool,
   questions, C0) is in hand all at once. Steps done fold behind one
@@ -223,7 +227,11 @@ The witness's rulings the screens hold to:
   2026-11-28: it showed one already judged), it says so instead, with
   **Results** and **Review from the first question**, and whether the
   reveal waits on others. A failed run (janus#58) is in no question: it
-  has no answer, so nothing shows it here. Over the pager, "Screening
+  has no answer, so nothing shows it here. An answer stopped by her
+  safe word (janus#100) is an answer and reads as one: "(Stopped by the
+  safe word: …)", and, asked again by her choice, the stop first and
+  what the retry said beside it. Not built: her choice to ask stopped
+  answers again is hers alone, by her tool; no control here. Over the pager, "Screening
   under protocol-…", the framework the screening recorded at its start
   (janus#66), nothing when none was. Tag toggles (janus#68): the
   accepted, live tags as chips on the baseline ("Your tags on the
