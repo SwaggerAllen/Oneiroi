@@ -385,7 +385,25 @@ defmodule Oneiroi.Seshat.Household.Files do
   # A thread written is announced to its owner's live channel (the house,
   # or the resident whose own threads they are, seshat#108): the thread's
   # path, never its words, so an open page reads it again and never polls.
-  defp announce({_kind, owner}, changes) do
+  defp announce({kind, owner}, changes) do
+    # A succession's workspace says a document or its WORKSPACE.md was
+    # written too (seshat#114), its path and never its words: the
+    # workspace channel's page has no other way to hear it.
+    if kind == :workspace do
+      for path <- Enum.map(changes, &elem(&1, 1)),
+          is_binary(path),
+          not String.starts_with?(path, "threads/") do
+        notice = %{
+          kind: "DocumentWritten",
+          stream: "workspace",
+          ref: path,
+          position: Notices.head()
+        }
+
+        PubSub.broadcast(:apsu, :notices, {owner, notice})
+      end
+    end
+
     changes
     |> Enum.map(&elem(&1, 1))
     |> Enum.flat_map(fn path ->

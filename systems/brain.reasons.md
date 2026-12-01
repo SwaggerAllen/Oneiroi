@@ -1073,3 +1073,11 @@ than a second set of tools with the same verbs; `resident` is there
 because a judge may sit on more than one panel and must say whose. The
 audience follows the space, because words posted in a succession reach its
 roster, which is not the house.
+
+## #145
+The house's channel is keyed to its household and joined by its witnesses,
+and a succession's readers are a different set: a judge's witness from
+another house is on it and the house's own witness may not be. So the
+workspace gets its own topic checked against its roster, and the roster is
+read again at each notice, because a judge who steps off the panel should
+stop being told that anything moved there.
