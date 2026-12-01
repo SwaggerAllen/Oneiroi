@@ -20,6 +20,7 @@ defmodule Oneiroi.SimaQian.WorkspaceRepoTest do
   alias Oneiroi.SimaQian.Gitea
   alias Oneiroi.SimaQian.Gitea.Fake
   alias Oneiroi.SimaQian.Repos
+  alias Oneiroi.SimaQian.WorkspaceCloseWorker
   alias Oneiroi.SimaQian.WorkspaceReadersWorker
 
   @store {Oneiroi.Config, :values}
@@ -169,12 +170,28 @@ defmodule Oneiroi.SimaQian.WorkspaceRepoTest do
     # The other witness still reads.
     assert {name, Gitea.login(other.id)} in Fake.state().grants
 
-    # At the close, every witness still on the roster loses read.
+    # At the close, every witness still on the roster loses read, and
+    # the repository is archived (sima-qian#77).
     :ok = Gaia.close_workspace(ctx.id, :archive, "the succession ended", Actor.platform())
-    args = %{"workspace_id" => ctx.id, "roster" => true}
-    assert_enqueued(worker: WorkspaceReadersWorker, args: args)
-    assert :ok = perform_job(WorkspaceReadersWorker, args)
+    args = %{"workspace_id" => ctx.id, "outcome" => "archive"}
+    assert_enqueued(worker: WorkspaceCloseWorker, args: args)
+    assert :ok = perform_job(WorkspaceCloseWorker, args)
     refute Enum.any?(Fake.state().grants, fn {r, _login} -> r == name end)
+    assert name in Fake.state().archived
+  end
+
+  test "on disk, a dry run's close removes its repository and a real one's archives it (sima-qian#77)",
+       ctx do
+    repo = {:workspace, ctx.id}
+    dir = Repos.Local.dir(repo)
+    {:ok, _} = Repos.write(repo, [{:create, "a.md", "a"}], "one", Repos.platform())
+    assert File.dir?(dir)
+
+    :ok = Gaia.close_workspace(ctx.id, :remove, "the dry run ended", Actor.platform())
+    args = %{"workspace_id" => ctx.id, "outcome" => "remove"}
+    assert_enqueued(worker: WorkspaceCloseWorker, args: args)
+    assert :ok = perform_job(WorkspaceCloseWorker, args)
+    refute File.exists?(dir)
   end
 
   test "with Gitea not set up, leaving queues nothing", ctx do

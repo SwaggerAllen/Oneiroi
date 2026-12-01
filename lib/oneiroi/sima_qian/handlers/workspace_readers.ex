@@ -2,7 +2,8 @@ defmodule Oneiroi.SimaQian.Handlers.WorkspaceReaders do
   @moduledoc """
   A workspace's readers on Gitea follow its roster (sima-qian#76): a
   witness who leaves loses read on the workspace's repository, and at
-  the workspace's close every witness still on it does. Read is granted
+  the workspace's close every witness still on it does, and the
+  repository is archived or removed (sima-qian#77). Read is granted
   when the repository is made (sima-qian#75); this takes it back.
 
   The handler only asks: each revoke is a job
@@ -18,6 +19,7 @@ defmodule Oneiroi.SimaQian.Handlers.WorkspaceReaders do
   alias Oneiroi.Apsu.Jobs
   alias Oneiroi.Gaia.Events.{MemberLeft, WorkspaceClosed}
   alias Oneiroi.SimaQian.GiteaQueue
+  alias Oneiroi.SimaQian.WorkspaceCloseWorker
   alias Oneiroi.SimaQian.WorkspaceReadersWorker
 
   @impl Commanded.Event.Handler
@@ -30,8 +32,14 @@ defmodule Oneiroi.SimaQian.Handlers.WorkspaceReaders do
   def handle(%MemberLeft{role: "witness"} = e, _metadata),
     do: revoke(%{"workspace_id" => e.id, "account_id" => e.member_id})
 
-  def handle(%WorkspaceClosed{} = e, _metadata),
-    do: revoke(%{"workspace_id" => e.id, "roster" => true})
+  # Its close archives or removes the repository, the archive taking
+  # every roster witness's read back first (sima-qian#77): one job, so
+  # no revoke is left asking a repository already removed.
+  def handle(%WorkspaceClosed{} = e, _metadata) do
+    with {:ok, _job} <-
+           Jobs.enqueue(WorkspaceCloseWorker, %{"workspace_id" => e.id, "outcome" => e.outcome}),
+         do: :ok
+  end
 
   def handle(_event, _metadata), do: :ok
 

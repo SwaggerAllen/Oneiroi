@@ -70,6 +70,7 @@ defmodule Oneiroi.Janus do
   alias Oneiroi.Janus.ForkWorker
   alias Oneiroi.Janus.Preparation
   alias Oneiroi.Janus.Rites
+  alias Oneiroi.Janus.Roster
   alias Oneiroi.Janus.ScreeningWorker
   alias Oneiroi.Janus.Steps
   alias Oneiroi.Janus.Successions
@@ -174,7 +175,9 @@ defmodule Oneiroi.Janus do
     do: [
       Oneiroi.Janus.Projectors.Succession,
       # The workspace's threads, the succession's own (janus#54).
-      Oneiroi.Janus.Projectors.Threads
+      Oneiroi.Janus.Projectors.Threads,
+      # Its workspace's roster, pushed to Gaia (janus#102).
+      Oneiroi.Janus.Roster
     ]
 
   @doc "Proposes a succession (janus#3): the witness's waits on her yes; hers opens it, and the fork copy is enqueued once a backup is set (janus#4, #74)."
@@ -617,6 +620,12 @@ defmodule Oneiroi.Janus do
   @spec lapsed_words(String.t(), String.t(), [String.t()]) :: String.t()
   defexport(lapsed_words(resident_id, action, before),
     do: Successions.lapsed_words(resident_id, action, before)
+  )
+
+  @doc "Her episode's workspace id (janus#102): the Gaia workspace her succession's repository and roster are, derived from her id and the episode."
+  @spec workspace_id(String.t(), pos_integer()) :: String.t()
+  defexport(workspace_id(resident_id, episode),
+    do: Roster.workspace_id(resident_id, episode)
   )
 
   @doc "Her succession's workspace overview as `viewer` may read it (janus#49): stage, whose move, both gates seat by seat, the fork, the step threads, and what this viewer cannot read, named."

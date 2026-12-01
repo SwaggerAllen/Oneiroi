@@ -29,6 +29,7 @@ defmodule Oneiroi.Janus.Workspace do
   alias Oneiroi.Janus.Error
   alias Oneiroi.Janus.Events
   alias Oneiroi.Janus.Rites
+  alias Oneiroi.Janus.Roster
   alias Oneiroi.Janus.Steps
   alias Oneiroi.Janus.Store
   alias Oneiroi.Janus.Successions
@@ -527,21 +528,36 @@ defmodule Oneiroi.Janus.Workspace do
     end
   end
 
+  # Who reads the overview follows the workspace's roster (janus#102):
+  # her, her witness, and the judges on her panel as Gaia keeps them,
+  # never a housemate as such. Before the workspace is opened (a
+  # proposal waiting on her yes) her witness reads it beside her.
   defp readable(resident_id, %Actor{} = viewer) do
     row = Successions.status(resident_id)
-
-    member? =
-      case Gaia.resident_household(resident_id) do
-        %{id: household} -> Gaia.household_member?(household, viewer)
-        _none -> false
-      end
 
     cond do
       is_nil(row) -> {:error, Error.new(:janus_no_succession, :janus_workspace_none)}
       viewer.kind == :resident and viewer.id == resident_id -> {:ok, row}
-      member? -> {:ok, row}
+      on_roster?(resident_id, row.episode, viewer) -> {:ok, row}
       true -> {:error, Error.new(:janus_not_a_member, :janus_workspace_reader)}
     end
+  end
+
+  defp on_roster?(resident_id, episode, %Actor{kind: kind, id: id})
+       when kind in [:resident, :witness] do
+    ws = Roster.workspace_id(resident_id, episode)
+    k = Atom.to_string(kind)
+
+    case Gaia.workspace(ws) do
+      nil -> kind == :witness and her_witness?(resident_id, id)
+      _opened -> Enum.any?(Gaia.workspace_members(ws), &(&1.kind == k and &1.id == id))
+    end
+  end
+
+  defp on_roster?(_resident_id, _episode, _viewer), do: false
+
+  defp her_witness?(resident_id, account_id) do
+    match?({:ok, %{account_id: ^account_id}}, AgathosDaimon.fetch(resident_id))
   end
 
   # Each thread's size; the room's only for those who read it.

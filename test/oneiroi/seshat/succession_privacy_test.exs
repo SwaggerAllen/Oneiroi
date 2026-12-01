@@ -135,7 +135,8 @@ defmodule Oneiroi.Seshat.SuccessionPrivacyTest do
         "oneiroi/sima_qian/repos/local.ex",
         "oneiroi/sima_qian/repos/gitea.ex",
         "oneiroi/sima_qian/gitea.ex",
-        "oneiroi/sima_qian/workspace_readers_worker.ex"
+        "oneiroi/sima_qian/workspace_readers_worker.ex",
+        "oneiroi/sima_qian/workspace_close_worker.ex"
       ])
 
     assert MapSet.subset?(MapSet.new(naming), allowed),

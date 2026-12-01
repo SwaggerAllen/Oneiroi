@@ -503,3 +503,6 @@ Gitea that does not answer should be retried, never hold up the roster's
 command. At the close every witness loses direct read too: an archived
 workspace is read through Oneiroi, which checks the roster; a removed one
 is gone.
+
+## #77
+Nothing called the archive and delete the port had gained, so a dry run's repository would have outlived it on disk and on Gitea. The two steps at an archive (take the reads back, then archive) run in one job in that order, because a separate revoke racing a removal retries forever against a repository that is gone.
