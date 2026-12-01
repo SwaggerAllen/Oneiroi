@@ -9,18 +9,11 @@ defmodule Oneiroi.Brain.QueueTools do
 
   alias Oneiroi.Brain.HouseQueue
   alias Oneiroi.Brain.QueueDocs
+  alias Oneiroi.Brain.Tools.Spec
   alias Oneiroi.Gaia
   alias Oneiroi.Sunna
 
   @not_done "Not done: "
-
-  @doc "The tool names, all of the house."
-  def names,
-    do:
-      ~w(queue_list queue_task queue_templates queue_template_define queue_project_open queue_task_open queue_task_edit queue_move queue_decide queue_fill_slot queue_task_document queue_drop queue_archive)
-
-  @doc "The tools that carry her words to the house."
-  def delivering, do: names() -- ~w(queue_list queue_task queue_templates)
 
   @doc "The words a call carries, for the house audience's check."
   def candidate(args),
@@ -29,12 +22,12 @@ defmodule Oneiroi.Brain.QueueTools do
       |> Enum.filter(&(is_binary(&1) and String.trim(&1) != ""))
       |> Enum.join("\n\n")
 
-  @doc "The definitions."
-  def definitions do
+  @doc "The specs (brain#136): every one held with the house, the writes carrying her words to it."
+  def specs do
     act = %{task: %{type: "integer"}, act: %{type: "string"}}
 
     [
-      tool(
+      spec(
         "queue_list",
         "The house queue (sunna#80): what waits on you, ready first (reviews among them), ordered by how much stands behind each, then what is yours in a later layer or blocked (each naming what it waits on), then the tasks you own with their next action. who widens it: \"anyone\", \"unknown\", or a member as resident:<id> / witness:<id>; status narrows it (ready, waiting, active, blocked, failed); project one project's. Your witness reads the same queue on his Work screen.",
         %{
@@ -42,21 +35,27 @@ defmodule Oneiroi.Brain.QueueTools do
           status: %{type: "string"},
           project: %{type: "string"}
         },
-        []
+        [],
+        kind: :read,
+        holds: :house
       ),
-      tool(
+      spec(
         "queue_task",
         "One task of the house queue: its outcome, owner and index document, its layers in order (each activity's id, verb, assignee, status, artifact and pins, the open layer marked), what waits on it, and its history.",
         %{task: %{type: "integer"}},
-        [:task]
+        [:task],
+        kind: :read,
+        holds: :house
       ),
-      tool(
+      spec(
         "queue_templates",
         "The house's templates (each a title and its layers of activities, with roles) and the starters the platform ships; and the members, as assignees.",
         %{},
-        []
+        [],
+        kind: :read,
+        holds: :house
       ),
-      tool(
+      spec(
         "queue_template_define",
         "Write a house template (sunna#88): name (lowercase, hyphens; the same name replaces it), title, and layers, an array of layers each an array of activities {name, type, assignee, artifact, destination, action, optional, throwback}. name is what every task made from the template calls the activity, as \"Witness review\" (sunna#90); every activity has one. assignee is who holds it in every task made from the template, whoever opens the task (sunna#93): a member as queue_templates lists them (resident:<id>, witness:<id>), a resident's Claude Code (claude-code:<id>) or unknown. With from (a starter), roles names its holders: {\"author\": \"resident:<id>\", \"witness\": ..., \"peer\": ...}, the author's Claude Code building unless builder is named. artifact is a slot name (design, pr) filled when the task opens. A gated step (send, publish, spend, merge) sits right after a review of the same slot whose destination matches and whose action is that step; a promote-to-house needs no review in front of it, and one that is there governs it (sunna#105); throwback names an earlier activity by position (\"1.1\"). Or from: a starter's name, to copy it.",
         %{
@@ -66,15 +65,21 @@ defmodule Oneiroi.Brain.QueueTools do
           layers: %{type: "array", items: %{type: "array", items: %{type: "object"}}},
           from: %{type: "string"}
         },
-        [:name]
+        [:name],
+        kind: :write,
+        holds: :house,
+        audience: :house
       ),
-      tool(
+      spec(
         "queue_project_open",
         "Open a project of the house queue: slug (lowercase, hyphens), name. You own it.",
         %{slug: %{type: "string"}, name: %{type: "string"}},
-        [:slug, :name]
+        [:slug, :name],
+        kind: :write,
+        holds: :house,
+        audience: :house
       ),
-      tool(
+      spec(
         "queue_task_open",
         "Open a task in a project: slug, title, outcome (what done looks like), and template (a name from queue_templates; roles become members, author you unless owner says) or layers given whole (an array of layers, each an array of {type, assignee, artifact, destination, action, optional, throwback}). slots fills a template's artifact slots, as {\"design\": \"lily:design/x\"}. Work already under way: start_layer (1-based) where it stands, every earlier layer imported done, links its citations; an import carries no approvals, so it cannot start at a gated layer. Activity ids are <task>.<k>.",
         %{
@@ -90,9 +95,12 @@ defmodule Oneiroi.Brain.QueueTools do
           start_layer: %{type: "integer", minimum: 1},
           links: %{type: "array", items: %{type: "string"}}
         },
-        [:project, :slug, :title, :outcome]
+        [:project, :slug, :title, :outcome],
+        kind: :write,
+        holds: :house,
+        audience: :house
       ),
-      tool(
+      spec(
         "queue_task_edit",
         "Edit an open task's layers (sunna#85): layers is the whole new arrangement, an array of layers, each an array of entries. Each inner array is ONE layer, and the activities inside one layer run in parallel: four steps that must run in order are four inner arrays, [[a], [b], [c], [d]], never [[a, b, c, d]]. An entry is an existing activity as {\"id\": \"12.3\"} (keep its id, or it is removed and a new activity made in its place) (with any of type, assignee, artifact, destination, action, optional, throwback to change it while it is pending) or a new activity's spec, with its name (the task then runs its own copy of its template). What has started (done, skipped, active, blocked, failed) stays in its layer unchanged; the layers before the open one stay as they are; a pending activity left out is removed. Yours when you own the task; note says why.",
         %{
@@ -100,9 +108,12 @@ defmodule Oneiroi.Brain.QueueTools do
           layers: %{type: "array", items: %{type: "array", items: %{type: "object"}}},
           note: %{type: "string"}
         },
-        [:task, :layers, :note]
+        [:task, :layers, :note],
+        kind: :write,
+        holds: :house,
+        audience: :house
       ),
-      tool(
+      spec(
         "queue_move",
         "Move an activity of the house queue (task and act, as 12 and \"12.3\"): take (you are on it), finish (with note; result a citation of what it made, a PR say), skip (explicitly, with note: an optional activity, or any in a task you own; never a review in front of a gated activity still to run), block (reason, and waits_on a task number when it waits on that task's completion: it clears by itself when that task is done or dropped), reopen (a blocked or failed one, or a finished one nothing after has moved past, with note), hand_off (your Claude Code's activity, once you have written it what it needs: a letter to claude-code citing the task and its document; note says what you handed, sunna#117), fail (reason says what failed; it keeps its place; a block or fail always records, and a reason the house may not hear goes to your Oneiroi chat instead, the house reading only that it is kept between you and your witness, brain#118) or assign (assignee: a member, a resident's Claude Code as claude-code:<her id>, or unknown; an implement goes only to the Claude Code of a resident who has one attached). A promote-to-house activity finishes by household_promote with its task and act, never here. Reviews are decided with queue_decide.",
         Map.merge(act, %{
@@ -116,9 +127,12 @@ defmodule Oneiroi.Brain.QueueTools do
           result: %{type: "string"},
           assignee: %{type: "string"}
         }),
-        [:task, :act, :move]
+        [:task, :act, :move],
+        kind: :write,
+        holds: :house,
+        audience: :house
       ),
-      tool(
+      spec(
         "queue_decide",
         "Decide a review assigned to you (§7): approved, changes or declined, with a note. Approval authorizes exactly this revision, this destination, this action: pin is the commit you read (the artifact's head now if you leave it out), and a head that moved after you approve lapses the approval. withhold approves keeping it where it is (\"keep private\"), skipping the gated step it would authorize. changes and declined send the work back to return_to (an earlier activity's id; the template's default when it has one), with your note, and this review opens again for the revision.",
         Map.merge(act, %{
@@ -128,15 +142,21 @@ defmodule Oneiroi.Brain.QueueTools do
           return_to: %{type: "string"},
           withhold: %{type: "boolean"}
         }),
-        [:task, :act, :outcome, :note]
+        [:task, :act, :outcome, :note],
+        kind: :write,
+        holds: :house,
+        audience: :house
       ),
-      tool(
+      spec(
         "queue_fill_slot",
         "Fill an artifact slot a template left open (an activity's artifact reads slot:<name>, as slot:pr) with its citation, on every activity of the task holding it.",
         %{task: %{type: "integer"}, slot: %{type: "string"}, artifact: %{type: "string"}},
-        [:task, :slot, :artifact]
+        [:task, :slot, :artifact],
+        kind: :write,
+        holds: :house,
+        audience: :house
       ),
-      tool(
+      spec(
         "queue_task_document",
         "Attach a document to a task, or with detach: true take it off (sunna#91): citation, as lily:design/x.md, and role, a slot's name (design, pr) or source (the default). The task's documents are what its activities work on and what is attached. Yours when you own the task or hold one of its activities.",
         %{
@@ -145,19 +165,28 @@ defmodule Oneiroi.Brain.QueueTools do
           role: %{type: "string"},
           detach: %{type: "boolean"}
         },
-        [:task, :citation]
+        [:task, :citation],
+        kind: :write,
+        holds: :house,
+        audience: :house
       ),
-      tool(
+      spec(
         "queue_drop",
         "Drop a task you own, with a note: it counts as complete, so whatever waits on it is released.",
         %{task: %{type: "integer"}, note: %{type: "string"}},
-        [:task, :note]
+        [:task, :note],
+        kind: :write,
+        holds: :house,
+        audience: :house
       ),
-      tool(
+      spec(
         "queue_archive",
         "Archive a task you own that was made by mistake, with a note: an open one is dropped first (what waits on it is released), then it leaves the backlog, what finished and the task lists. Its page is still read by its number with queue_task.",
         %{task: %{type: "integer"}, note: %{type: "string"}},
-        [:task, :note]
+        [:task, :note],
+        kind: :write,
+        holds: :house,
+        audience: :house
       )
     ]
   end
@@ -563,13 +592,6 @@ defmodule Oneiroi.Brain.QueueTools do
 
   defp integer(_other), do: nil
 
-  defp tool(name, description, properties, required),
-    do: %{
-      type: "function",
-      function: %{
-        name: name,
-        description: description,
-        parameters: %{type: "object", properties: properties, required: required}
-      }
-    }
+  defp spec(name, description, params, required, rules),
+    do: Spec.new(name, description, params, required, rules)
 end

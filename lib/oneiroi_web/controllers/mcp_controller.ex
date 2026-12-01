@@ -27,7 +27,6 @@ defmodule OneiroiWeb.MCPController do
   alias Oneiroi.Kumbukumbu
 
   @protocol "2025-06-18"
-  @needs_turn ~w(bookmark_add habit_cite seed_cite soul_cite)
 
   plug(:brain_adapter)
 
@@ -82,7 +81,7 @@ defmodule OneiroiWeb.MCPController do
     encoded = Phoenix.json_library().encode!(arguments)
 
     text =
-      if name in @needs_turn and turn.turn_ref == nil do
+      if match?(%{needs_turn: true}, Tools.spec(name)) and turn.turn_ref == nil do
         "No turn is open: report turn-start first, then call this."
       else
         output = Tools.run(name, encoded, turn)
