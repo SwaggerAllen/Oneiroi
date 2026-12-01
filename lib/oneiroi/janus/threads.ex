@@ -14,6 +14,8 @@ defmodule Oneiroi.Janus.Threads do
   alias Oneiroi.Janus.Error
   alias Oneiroi.Janus.Events
 
+  import Oneiroi.Janus.Stamp, only: [stamped: 3]
+
   @steps ~w(pool questions c0)
   @text_chars 4_000
   @live [
@@ -49,14 +51,14 @@ defmodule Oneiroi.Janus.Threads do
         {:error, Error.new(:janus_text_invalid, :janus_remark_text, at_most: @text_chars)}
 
       true ->
-        %Events.WorkspaceRemarked{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          episode: cur.episode,
-          step: c.step,
-          text: String.trim(c.text)
-        }
+        stamped(
+          %Events.WorkspaceRemarked{
+            step: c.step,
+            text: String.trim(c.text)
+          },
+          c,
+          cur.episode
+        )
     end
   end
 
@@ -69,13 +71,13 @@ defmodule Oneiroi.Janus.Threads do
         {:error, Error.new(:janus_not_yours, :janus_skip_actor)}
 
       true ->
-        %Events.WorkspaceSkipped{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          episode: cur.episode,
-          step: c.step
-        }
+        stamped(
+          %Events.WorkspaceSkipped{
+            step: c.step
+          },
+          c,
+          cur.episode
+        )
     end
   end
 
@@ -94,16 +96,16 @@ defmodule Oneiroi.Janus.Threads do
         {:error, Error.new(:janus_text_invalid, :janus_turn_text, at_most: @text_chars)}
 
       true ->
-        %Events.TurnGiven{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          episode: cur.episode,
-          step: c.step,
-          to: c.to,
-          text: String.trim(c.text),
-          private: c.private == true
-        }
+        stamped(
+          %Events.TurnGiven{
+            step: c.step,
+            to: c.to,
+            text: String.trim(c.text),
+            private: c.private == true
+          },
+          c,
+          cur.episode
+        )
     end
   end
 

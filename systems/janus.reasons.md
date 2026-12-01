@@ -266,3 +266,7 @@ A tool that takes a tuple apart, or calls an aggregate module by its inner name,
 ## #93
 
 The same names were written in four places, and the copies that nothing read were the likeliest to be wrong: a command added to the aggregate and its router but not to `Preparation`'s list would have gone unnoticed until someone trusted that list. One list a phase, beside the guards that use it, and a test that fails when the router or the namespace disagrees, keeps the names in one place without a compile-time read the ratchet forbids. The witness asked for the lists per step rather than one, since a phase's list is what a reader of that phase looks for.
+
+## #94
+
+Three lists that work the same way were written three times, and a fourth list, or a change to how a proposal is answered, would have meant three edits that had to agree; the copies already differed only where the lists do (who answers, what an entry must be, what accepting a tag needs). Naming those differences as the list's parameters leaves one place where the order of the checks lives. The stamp is the same reasoning at a smaller scale: seventy-eight events opened with the same four lines, and a fifth common field would have been seventy-eight edits.

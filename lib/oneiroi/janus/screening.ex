@@ -27,6 +27,8 @@ defmodule Oneiroi.Janus.Screening do
   alias Oneiroi.Janus.Events
   alias Oneiroi.Janus.Preparation
 
+  import Oneiroi.Janus.Stamp, only: [stamped: 3]
+
   @categories ["OBSERVED", "DEVELOPMENT", "FIDELITY ANOMALY"]
   @uncertainties ["low", "medium", "high"]
   @argument_chars 4_000
@@ -81,13 +83,13 @@ defmodule Oneiroi.Janus.Screening do
         []
 
       true ->
-        %Events.JudgeInvited{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          episode: cur.episode,
-          party: c.party
-        }
+        stamped(
+          %Events.JudgeInvited{
+            party: c.party
+          },
+          c,
+          cur.episode
+        )
     end
   end
 
@@ -113,14 +115,15 @@ defmodule Oneiroi.Janus.Screening do
     me = party(c.actor)
 
     if Map.get(cur.panel, me) in [:invited, :in] or (witness?(c) and is_nil(cur.panel[me])),
-      do: %Events.JudgeLeft{
-        actor: c.actor,
-        at: c.at,
-        id: c.id,
-        episode: cur.episode,
-        party: me,
-        note: c.note
-      },
+      do:
+        stamped(
+          %Events.JudgeLeft{
+            party: me,
+            note: c.note
+          },
+          c,
+          cur.episode
+        ),
       else: {:error, Error.new(:janus_not_invited, :janus_leave_absent)}
   end
 
@@ -147,17 +150,21 @@ defmodule Oneiroi.Janus.Screening do
         {:error, Error.new(:janus_not_ready_to_screen, :janus_screening_framework)}
 
       true ->
-        with_framework(cur, c, %Events.ScreeningStarted{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          episode: cur.episode,
-          runs: c.runs,
-          questions: in_questions(cur),
-          baseline_model: c.baseline_model,
-          judges: panel_of(cur, c),
-          note: c.note
-        })
+        with_framework(
+          cur,
+          c,
+          stamped(
+            %Events.ScreeningStarted{
+              runs: c.runs,
+              questions: in_questions(cur),
+              baseline_model: c.baseline_model,
+              judges: panel_of(cur, c),
+              note: c.note
+            },
+            c,
+            cur.episode
+          )
+        )
     end
   end
 
@@ -168,16 +175,17 @@ defmodule Oneiroi.Janus.Screening do
   def execute(cur, %Commands.RecordRun{} = c) do
     case Map.get(cur.runs, c.run) do
       %{answered: nil} ->
-        answered = %Events.RunAnswered{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          episode: cur.episode,
-          run: c.run,
-          content: c.content,
-          refusal: c.refusal == true,
-          failure: c.failure
-        }
+        answered =
+          stamped(
+            %Events.RunAnswered{
+              run: c.run,
+              content: c.content,
+              refusal: c.refusal == true,
+              failure: c.failure
+            },
+            c,
+            cur.episode
+          )
 
         with_finish(cur, put_in(cur.runs[c.run].answered, outcome(c)), answered)
 
@@ -189,16 +197,17 @@ defmodule Oneiroi.Janus.Screening do
   def execute(cur, %Commands.RecordBaseline{} = c) do
     case Map.fetch(cur.baseline, c.question) do
       {:ok, nil} ->
-        answered = %Events.BaselineAnswered{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          episode: cur.episode,
-          question: c.question,
-          content: c.content,
-          refusal: c.refusal == true,
-          failure: c.failure
-        }
+        answered =
+          stamped(
+            %Events.BaselineAnswered{
+              question: c.question,
+              content: c.content,
+              refusal: c.refusal == true,
+              failure: c.failure
+            },
+            c,
+            cur.episode
+          )
 
         with_finish(cur, put_in(cur.baseline[c.question], outcome(c)), answered)
 
@@ -214,19 +223,20 @@ defmodule Oneiroi.Janus.Screening do
 
     case judge_refusal(cur, me, c) || judgment_refusal(c) do
       nil ->
-        judged = %Events.RunJudged{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          episode: cur.episode,
-          party: me,
-          run: c.run,
-          category: c.category,
-          argument: blank(c.argument),
-          evidence: blank(c.evidence),
-          uncertainty: blank(c.uncertainty),
-          favorite: c.favorite == true
-        }
+        judged =
+          stamped(
+            %Events.RunJudged{
+              party: me,
+              run: c.run,
+              category: c.category,
+              argument: blank(c.argument),
+              evidence: blank(c.evidence),
+              uncertainty: blank(c.uncertainty),
+              favorite: c.favorite == true
+            },
+            c,
+            cur.episode
+          )
 
         after_judging = %{cur | judgments: Map.put(cur.judgments, {me, c.run}, c.category)}
 
@@ -253,13 +263,14 @@ defmodule Oneiroi.Janus.Screening do
         []
 
       true ->
-        ready = %Events.ResultsReady{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          episode: cur.episode,
-          party: me
-        }
+        ready =
+          stamped(
+            %Events.ResultsReady{
+              party: me
+            },
+            c,
+            cur.episode
+          )
 
         if MapSet.size(MapSet.put(cur.results_ready, me)) == length(cur.judges),
           do: [
@@ -489,14 +500,14 @@ defmodule Oneiroi.Janus.Screening do
     if first_screening?(cur),
       do: [
         started,
-        %Events.FrameworkRecorded{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          episode: cur.episode,
-          version: c.framework,
-          note: c.note
-        }
+        stamped(
+          %Events.FrameworkRecorded{
+            version: c.framework,
+            note: c.note
+          },
+          c,
+          cur.episode
+        )
       ],
       else: started
   end

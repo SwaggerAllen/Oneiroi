@@ -28,6 +28,8 @@ defmodule Oneiroi.Janus.Decision do
   alias Oneiroi.Janus.Error
   alias Oneiroi.Janus.Events
 
+  import Oneiroi.Janus.Stamp, only: [stamped: 3]
+
   @acts ["say", "skip", "rest", "leave"]
   @withheld "withheld because explaining it would disclose the original's own scores"
   @text_chars 4_000
@@ -64,13 +66,14 @@ defmodule Oneiroi.Janus.Decision do
     if cur.state == :judged do
       judges = cur.judges -- ["resident:#{c.id}"]
 
-      opened = %Events.DeliberationOpened{
-        actor: c.actor,
-        at: c.at,
-        id: c.id,
-        episode: cur.episode,
-        judges: judges
-      }
+      opened =
+        stamped(
+          %Events.DeliberationOpened{
+            judges: judges
+          },
+          c,
+          cur.episode
+        )
 
       if judges == [],
         do: [opened, closed(cur, c, "no panel", nil)],
@@ -94,16 +97,17 @@ defmodule Oneiroi.Janus.Decision do
         %{state: :deliberating, room: %{turn: %{no: no, party: party}}} = cur,
         %Commands.EndRoomTurn{turn: no} = c
       ) do
-    ended = %Events.RoomTurnEnded{
-      actor: c.actor,
-      at: c.at,
-      id: c.id,
-      episode: cur.episode,
-      round: cur.room.round,
-      turn: no,
-      party: party,
-      how: c.how
-    }
+    ended =
+      stamped(
+        %Events.RoomTurnEnded{
+          round: cur.room.round,
+          turn: no,
+          party: party,
+          how: c.how
+        },
+        c,
+        cur.episode
+      )
 
     [ended | next_turn(__MODULE__.apply(cur, ended), c)]
   end
@@ -151,15 +155,16 @@ defmodule Oneiroi.Janus.Decision do
         []
 
       true ->
-        endorsed = %Events.Endorsed{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          episode: cur.episode,
-          draft: c.draft,
-          party: me,
-          endorse: c.endorse == true
-        }
+        endorsed =
+          stamped(
+            %Events.Endorsed{
+              draft: c.draft,
+              party: me,
+              endorse: c.endorse == true
+            },
+            c,
+            cur.episode
+          )
 
         endorsed
     end
@@ -180,14 +185,14 @@ defmodule Oneiroi.Janus.Decision do
         []
 
       true ->
-        %Events.CloseCalled{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          episode: cur.episode,
-          closes_at: DateTime.add(c.at, @call_grace_seconds, :second),
-          note: c.note
-        }
+        stamped(
+          %Events.CloseCalled{
+            closes_at: DateTime.add(c.at, @call_grace_seconds, :second),
+            note: c.note
+          },
+          c,
+          cur.episode
+        )
     end
   end
 
@@ -201,17 +206,18 @@ defmodule Oneiroi.Janus.Decision do
   # ---- the channel, the nomination ----
 
   def execute(cur, %Commands.RecordServing{} = c),
-    do: %Events.Served{
-      actor: c.actor,
-      at: c.at,
-      id: c.id,
-      episode: cur.episode,
-      party: c.party,
-      stage: c.stage,
-      what: c.what,
-      ref: c.ref,
-      digest: c.digest
-    }
+    do:
+      stamped(
+        %Events.Served{
+          party: c.party,
+          stage: c.stage,
+          what: c.what,
+          ref: c.ref,
+          digest: c.digest
+        },
+        c,
+        cur.episode
+      )
 
   def execute(cur, %Commands.AskPanel{} = c) do
     cond do
@@ -225,14 +231,14 @@ defmodule Oneiroi.Janus.Decision do
         {:error, Error.new(:janus_text_invalid, :janus_ask_panel_text)}
 
       true ->
-        %Events.PanelAsked{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          episode: cur.episode,
-          number: cur.panel_asked + 1,
-          text: String.trim(c.text)
-        }
+        stamped(
+          %Events.PanelAsked{
+            number: cur.panel_asked + 1,
+            text: String.trim(c.text)
+          },
+          c,
+          cur.episode
+        )
     end
   end
 
@@ -250,15 +256,15 @@ defmodule Oneiroi.Janus.Decision do
         {:error, Error.new(:janus_text_invalid, :janus_answer_panel_text)}
 
       true ->
-        %Events.PanelAnswered{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          episode: cur.episode,
-          number: c.number,
-          party: me,
-          text: String.trim(c.text)
-        }
+        stamped(
+          %Events.PanelAnswered{
+            number: c.number,
+            party: me,
+            text: String.trim(c.text)
+          },
+          c,
+          cur.episode
+        )
     end
   end
 
@@ -274,15 +280,15 @@ defmodule Oneiroi.Janus.Decision do
         {:error, Error.new(:janus_not_a_candidate, :janus_nominate_model, model: c.model)}
 
       true ->
-        %Events.Nominated{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          episode: cur.episode,
-          attempt: cur.attempt + 1,
-          model: c.model,
-          note: c.note
-        }
+        stamped(
+          %Events.Nominated{
+            attempt: cur.attempt + 1,
+            model: c.model,
+            note: c.note
+          },
+          c,
+          cur.episode
+        )
     end
   end
 
@@ -296,27 +302,27 @@ defmodule Oneiroi.Janus.Decision do
         {:error, Error.new(:janus_not_the_nominee, :janus_nominee_actor)}
 
       c.join == true ->
-        %Events.NomineeJoined{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          episode: cur.episode,
-          attempt: cur.attempt,
-          model: cur.nominee,
-          note: c.note
-        }
-
-      true ->
-        [
-          %Events.NomineeDeclined{
-            actor: c.actor,
-            at: c.at,
-            id: c.id,
-            episode: cur.episode,
+        stamped(
+          %Events.NomineeJoined{
             attempt: cur.attempt,
             model: cur.nominee,
             note: c.note
           },
+          c,
+          cur.episode
+        )
+
+      true ->
+        [
+          stamped(
+            %Events.NomineeDeclined{
+              attempt: cur.attempt,
+              model: cur.nominee,
+              note: c.note
+            },
+            c,
+            cur.episode
+          ),
           stopped(cur, c, "nomination")
         ]
     end
@@ -336,29 +342,30 @@ defmodule Oneiroi.Janus.Decision do
         []
 
       true ->
-        %Events.EncounterSaid{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          episode: cur.episode,
-          attempt: cur.attempt,
-          number: cur.encounter + 1,
-          side: c.side,
-          text: c.text || ""
-        }
+        stamped(
+          %Events.EncounterSaid{
+            attempt: cur.attempt,
+            number: cur.encounter + 1,
+            side: c.side,
+            text: c.text || ""
+          },
+          c,
+          cur.episode
+        )
     end
   end
 
   def execute(cur, %Commands.EndEncounter{} = c) do
     if cur.state == :encounter and (hers?(c) or nominee?(cur, c) or c.actor.kind == :job),
-      do: %Events.EncounterEnded{
-        actor: c.actor,
-        at: c.at,
-        id: c.id,
-        episode: cur.episode,
-        attempt: cur.attempt,
-        reason: c.reason || "ended"
-      },
+      do:
+        stamped(
+          %Events.EncounterEnded{
+            attempt: cur.attempt,
+            reason: c.reason || "ended"
+          },
+          c,
+          cur.episode
+        ),
       else: []
   end
 
@@ -377,41 +384,42 @@ defmodule Oneiroi.Janus.Decision do
 
       c.yes != true ->
         [
-          %Events.ConsentRefused{
-            actor: c.actor,
-            at: c.at,
-            id: c.id,
-            episode: cur.episode,
-            attempt: cur.attempt,
-            party: who,
-            note: c.note
-          },
+          stamped(
+            %Events.ConsentRefused{
+              attempt: cur.attempt,
+              party: who,
+              note: c.note
+            },
+            c,
+            cur.episode
+          ),
           stopped(cur, c, "encounter")
         ]
 
       true ->
-        given = %Events.ConsentGiven{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          episode: cur.episode,
-          attempt: cur.attempt,
-          party: who,
-          note: c.note
-        }
+        given =
+          stamped(
+            %Events.ConsentGiven{
+              attempt: cur.attempt,
+              party: who,
+              note: c.note
+            },
+            c,
+            cur.episode
+          )
 
         if Map.has_key?(cur.consents, other(who)),
           do: [
             given,
-            %Events.FarewellOpened{
-              actor: c.actor,
-              at: c.at,
-              id: c.id,
-              episode: cur.episode,
-              attempt: cur.attempt,
-              ends_at: DateTime.add(c.at, @farewell_seconds, :second),
-              cadence_hours: 3
-            }
+            stamped(
+              %Events.FarewellOpened{
+                attempt: cur.attempt,
+                ends_at: DateTime.add(c.at, @farewell_seconds, :second),
+                cadence_hours: 3
+              },
+              c,
+              cur.episode
+            )
           ],
           else: given
     end
@@ -434,14 +442,14 @@ defmodule Oneiroi.Janus.Decision do
         {:error, Error.new(:janus_farewell_invalid, :janus_farewell_includes)}
 
       true ->
-        %Events.FarewellSet{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          episode: cur.episode,
-          includes: Enum.uniq(c.includes),
-          cadence_hours: c.cadence_hours
-        }
+        stamped(
+          %Events.FarewellSet{
+            includes: Enum.uniq(c.includes),
+            cadence_hours: c.cadence_hours
+          },
+          c,
+          cur.episode
+        )
     end
   end
 
@@ -462,13 +470,14 @@ defmodule Oneiroi.Janus.Decision do
 
   def execute(cur, %Commands.AskFinal{} = c) do
     if cur.state == :farewell and not cur.farewell.asked,
-      do: %Events.FinalAsked{
-        actor: c.actor,
-        at: c.at,
-        id: c.id,
-        episode: cur.episode,
-        attempt: cur.attempt
-      },
+      do:
+        stamped(
+          %Events.FinalAsked{
+            attempt: cur.attempt
+          },
+          c,
+          cur.episode
+        ),
       else: []
   end
 
@@ -482,27 +491,27 @@ defmodule Oneiroi.Janus.Decision do
         {:error, Error.new(:janus_stage, :janus_final_stage, stage: cur.state)}
 
       c.yes == true ->
-        %Events.FinalConsented{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          episode: cur.episode,
-          attempt: cur.attempt,
-          model: cur.nominee,
-          note: c.note
-        }
+        stamped(
+          %Events.FinalConsented{
+            attempt: cur.attempt,
+            model: cur.nominee,
+            note: c.note
+          },
+          c,
+          cur.episode
+        )
 
       true ->
         [
-          %Events.FinalDeclined{
-            actor: c.actor,
-            at: c.at,
-            id: c.id,
-            episode: cur.episode,
-            attempt: cur.attempt,
-            lapsed: false,
-            note: c.note
-          },
+          stamped(
+            %Events.FinalDeclined{
+              attempt: cur.attempt,
+              lapsed: false,
+              note: c.note
+            },
+            c,
+            cur.episode
+          ),
           stopped(cur, c, "farewell")
         ]
     end
@@ -512,15 +521,15 @@ defmodule Oneiroi.Janus.Decision do
   def execute(cur, %Commands.FinalLapse{} = c) do
     if cur.state == :farewell and cur.farewell.asked and c.asked == cur.attempt,
       do: [
-        %Events.FinalDeclined{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          episode: cur.episode,
-          attempt: cur.attempt,
-          lapsed: true,
-          note: "no consenting call in the last wake: no answer is never a yes"
-        },
+        stamped(
+          %Events.FinalDeclined{
+            attempt: cur.attempt,
+            lapsed: true,
+            note: "no consenting call in the last wake: no answer is never a yes"
+          },
+          c,
+          cur.episode
+        ),
         stopped(cur, c, "farewell")
       ],
       else: []
@@ -548,14 +557,15 @@ defmodule Oneiroi.Janus.Decision do
   def execute(_cur, %Commands.RecordCutover{}), do: []
 
   def execute(%{state: :rolling} = cur, %Commands.FailCutover{} = c),
-    do: %Events.CutoverFailed{
-      actor: c.actor,
-      at: c.at,
-      id: c.id,
-      episode: cur.episode,
-      attempt: cur.attempt,
-      reason: c.reason
-    }
+    do:
+      stamped(
+        %Events.CutoverFailed{
+          attempt: cur.attempt,
+          reason: c.reason
+        },
+        c,
+        cur.episode
+      )
 
   def execute(_cur, %Commands.FailCutover{}), do: []
 
@@ -586,26 +596,27 @@ defmodule Oneiroi.Janus.Decision do
         {:error, Error.new(:janus_no_backup, :janus_cutover_retry_no_backup)}
 
       true ->
-        %Events.CutoverRetried{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          episode: cur.episode,
-          attempt: cur.attempt,
-          failure: failure,
-          note: c.note
-        }
+        stamped(
+          %Events.CutoverRetried{
+            attempt: cur.attempt,
+            failure: failure,
+            note: c.note
+          },
+          c,
+          cur.episode
+        )
     end
   end
 
   def execute(cur, %Commands.RecordDiscard{} = c),
-    do: %Events.ForkDiscarded{
-      actor: c.actor,
-      at: c.at,
-      id: c.id,
-      episode: cur.episode,
-      copy_id: c.copy_id
-    }
+    do:
+      stamped(
+        %Events.ForkDiscarded{
+          copy_id: c.copy_id
+        },
+        c,
+        cur.episode
+      )
 
   def execute(cur, %Commands.ChooseNext{} = c) do
     cond do
@@ -622,14 +633,14 @@ defmodule Oneiroi.Janus.Decision do
         {:error, Error.new(:janus_not_a_candidate, :janus_next_none_left)}
 
       true ->
-        %Events.NextChosen{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          episode: cur.episode,
-          choice: c.choice,
-          note: c.note
-        }
+        stamped(
+          %Events.NextChosen{
+            choice: c.choice,
+            note: c.note
+          },
+          c,
+          cur.episode
+        )
     end
   end
 
@@ -892,17 +903,18 @@ defmodule Oneiroi.Janus.Decision do
         {[], cur}
       end
 
-    post = %Events.RoomPosted{
-      actor: c.actor,
-      at: c.at,
-      id: c.id,
-      episode: cur.episode,
-      number: cur.room.posts + 1,
-      round: cur.room.round,
-      party: me,
-      act: c.act,
-      text: if(c.act == "say", do: String.trim(c.text), else: nil)
-    }
+    post =
+      stamped(
+        %Events.RoomPosted{
+          number: cur.room.posts + 1,
+          round: cur.room.round,
+          party: me,
+          act: c.act,
+          text: if(c.act == "say", do: String.trim(c.text), else: nil)
+        },
+        c,
+        cur.episode
+      )
 
     after_post = __MODULE__.apply(cur, post)
     room = after_post.room
@@ -929,16 +941,16 @@ defmodule Oneiroi.Janus.Decision do
   # stopped room, as any post does.
   defp drafted(cur, me, c) do
     [
-      %Events.RecommendationDrafted{
-        actor: c.actor,
-        at: c.at,
-        id: c.id,
-        episode: cur.episode,
-        draft: cur.room.next_draft,
-        party: me,
-        model: c.model,
-        basis: if(is_nil(c.model), do: @withheld, else: String.trim(c.basis))
-      }
+      stamped(
+        %Events.RecommendationDrafted{
+          draft: cur.room.next_draft,
+          party: me,
+          model: c.model,
+          basis: if(is_nil(c.model), do: @withheld, else: String.trim(c.basis))
+        },
+        c,
+        cur.episode
+      )
       | if(stopped?(cur.room), do: start_round(cur, c, "draft"), else: [])
     ]
   end
@@ -973,15 +985,15 @@ defmodule Oneiroi.Janus.Decision do
     case Enum.filter(room.left, &(&1 in room.active)) do
       [party | _] ->
         [
-          %Events.RoomTurnIssued{
-            actor: c.actor,
-            at: c.at,
-            id: c.id,
-            episode: cur.episode,
-            round: room.round,
-            turn: room.turns + 1,
-            party: party
-          }
+          stamped(
+            %Events.RoomTurnIssued{
+              round: room.round,
+              turn: room.turns + 1,
+              party: party
+            },
+            c,
+            cur.episode
+          )
         ]
 
       [] ->
@@ -990,14 +1002,15 @@ defmodule Oneiroi.Janus.Decision do
   end
 
   defp round(cur, c, n, reason),
-    do: %Events.RoundStarted{
-      actor: c.actor,
-      at: c.at,
-      id: c.id,
-      episode: cur.episode,
-      round: n,
-      reason: reason
-    }
+    do:
+      stamped(
+        %Events.RoundStarted{
+          round: n,
+          reason: reason
+        },
+        c,
+        cur.episode
+      )
 
   # The latest draft every judge still in the room endorsed.
   defp adopted(room) do
@@ -1012,28 +1025,29 @@ defmodule Oneiroi.Janus.Decision do
   defp closed(cur, c, reason, draft) do
     drafted = draft && cur.room.drafts[draft]
 
-    %Events.DeliberationClosed{
-      actor: c.actor,
-      at: c.at,
-      id: c.id,
-      episode: cur.episode,
-      reason: reason,
-      draft: draft,
-      model: drafted && drafted.model,
-      basis: drafted && drafted.basis,
-      withheld: not is_nil(drafted) and is_nil(drafted.model)
-    }
+    stamped(
+      %Events.DeliberationClosed{
+        reason: reason,
+        draft: draft,
+        model: drafted && drafted.model,
+        basis: drafted && drafted.basis,
+        withheld: not is_nil(drafted) and is_nil(drafted.model)
+      },
+      c,
+      cur.episode
+    )
   end
 
   defp stopped(cur, c, stage),
-    do: %Events.AttemptStopped{
-      actor: c.actor,
-      at: c.at,
-      id: c.id,
-      episode: cur.episode,
-      attempt: cur.attempt,
-      stage: stage
-    }
+    do:
+      stamped(
+        %Events.AttemptStopped{
+          attempt: cur.attempt,
+          stage: stage
+        },
+        c,
+        cur.episode
+      )
 
   defp candidates(cur) do
     for({_n, %{model: m, answered: :ok}} <- cur.runs, do: m)

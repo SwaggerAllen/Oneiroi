@@ -31,6 +31,8 @@ defmodule Oneiroi.Janus.Succession do
   alias Oneiroi.Janus.Screening
   alias Oneiroi.Janus.Threads
 
+  import Oneiroi.Janus.Stamp, only: [stamped: 3]
+
   defstruct [:id, episode: 0, current: nil]
 
   @underway [
@@ -309,13 +311,13 @@ defmodule Oneiroi.Janus.Succession do
         {:error, Error.new(:janus_stage, :janus_decline_stage, stage: current.state)}
 
       true ->
-        %Events.Declined{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          episode: current.episode,
-          note: c.note
-        }
+        stamped(
+          %Events.Declined{
+            note: c.note
+          },
+          c,
+          current.episode
+        )
     end
   end
 
@@ -328,13 +330,13 @@ defmodule Oneiroi.Janus.Succession do
         {:error, Error.new(:janus_not_yours, :janus_withdraw_actor)}
 
       true ->
-        %Events.Withdrawn{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          episode: current.episode,
-          note: c.note
-        }
+        stamped(
+          %Events.Withdrawn{
+            note: c.note
+          },
+          c,
+          current.episode
+        )
     end
   end
 
@@ -347,13 +349,13 @@ defmodule Oneiroi.Janus.Succession do
         {:error, Error.new(:janus_stage, :janus_stop_stage, stage: current.state)}
 
       true ->
-        %Events.Stopped{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          episode: current.episode,
-          note: c.note
-        }
+        stamped(
+          %Events.Stopped{
+            note: c.note
+          },
+          c,
+          current.episode
+        )
     end
   end
 
@@ -372,13 +374,13 @@ defmodule Oneiroi.Janus.Succession do
         {:error, Error.new(:janus_cleared, :janus_clear_twice)}
 
       true ->
-        %Events.Cleared{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          episode: current.episode,
-          note: c.note
-        }
+        stamped(
+          %Events.Cleared{
+            note: c.note
+          },
+          c,
+          current.episode
+        )
     end
   end
 
@@ -405,16 +407,16 @@ defmodule Oneiroi.Janus.Succession do
   # a stopped episode, or replayed after its copy landed, records nothing.
   def execute(%__MODULE__{current: current}, %Commands.RecordFork{} = c) do
     if current.episode == c.episode and current.state == :open do
-      %Events.Forked{
-        actor: c.actor,
-        at: c.at,
-        id: c.id,
-        episode: c.episode,
-        copy_id: c.copy_id,
-        sequence: c.sequence,
-        commit: c.commit,
-        events: c.events
-      }
+      stamped(
+        %Events.Forked{
+          copy_id: c.copy_id,
+          sequence: c.sequence,
+          commit: c.commit,
+          events: c.events
+        },
+        c,
+        c.episode
+      )
     else
       []
     end
@@ -422,13 +424,14 @@ defmodule Oneiroi.Janus.Succession do
 
   def execute(%__MODULE__{current: current}, %Commands.FailFork{} = c) do
     if current.episode == c.episode and current.state == :open,
-      do: %Events.ForkFailed{
-        actor: c.actor,
-        at: c.at,
-        id: c.id,
-        episode: c.episode,
-        reason: c.reason
-      },
+      do:
+        stamped(
+          %Events.ForkFailed{
+            reason: c.reason
+          },
+          c,
+          c.episode
+        ),
       else: []
   end
 
