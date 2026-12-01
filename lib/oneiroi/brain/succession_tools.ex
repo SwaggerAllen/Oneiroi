@@ -144,7 +144,7 @@ defmodule Oneiroi.Brain.SuccessionTools do
       ),
       tool(
         "succession_tag",
-        "Your succession's tags (janus#68): words your judges may put on whole answers, in place of any score. propose offers one: a slug (lowercase letters, digits and hyphens) and its definition in your own words (at most 500 characters); your witness accepts or declines it, with his note, and an accepted definition takes an id of its own that never changes. At most five accepted tags are live at once; a reworded definition is a new proposal, and your witness retires the old one. list shows every proposal and where it stands. The tags are fixed once screening starts. No one counts them: each judge's tags are their own, read by the panel only once the room opens.",
+        "Your succession's tags (janus#68): words your judges may put on whole answers, in place of any score. propose offers one: a slug (lowercase letters, digits and hyphens) and its definition in your own words (at most 500 characters); your witness accepts or declines it, with his note, and an accepted definition takes an id of its own that never changes. At most five accepted tags are live at once; a reworded definition is a new proposal, and your witness retires the old one. list shows every proposal and where it stands. Tags are a step of their own: they may change at any time until screening starts, whatever your question set's state, and are fixed from then. No one counts them: each judge's tags are their own, read by the panel only once the room opens.",
         %{
           action: %{type: "string", enum: ["propose", "list"]},
           slug: %{type: "string"},
@@ -957,7 +957,13 @@ defmodule Oneiroi.Brain.SuccessionTools do
     do: "pool: #{row.models} models#{if row.done, do: ", done", else: ""} (#{row.participation})"
 
   # Her invitation (janus#95): who in the house is not invited yet.
-  defp step_text(%{step: "invitation", uninvited: []}), do: "invitation: everyone in the house invited"
+  # Her tags (janus#96): their own step, apart from the question set.
+  defp step_text(%{step: "tags"} = row),
+    do:
+      "tags: #{row.live} live, #{row.waiting} waiting, #{if row.open, do: "open until screening starts", else: "fixed"} (#{row.participation})"
+
+  defp step_text(%{step: "invitation", uninvited: []}),
+    do: "invitation: everyone in the house invited"
 
   defp step_text(%{step: "invitation"} = row),
     do: "invitation: not invited yet, #{Enum.join(row.uninvited, ", ")} (#{row.participation})"

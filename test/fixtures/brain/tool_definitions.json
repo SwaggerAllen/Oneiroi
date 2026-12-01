@@ -4739,7 +4739,7 @@
     },
     {
       "function": {
-        "description": "Your succession's tags (janus#68): words your judges may put on whole answers, in place of any score. propose offers one: a slug (lowercase letters, digits and hyphens) and its definition in your own words (at most 500 characters); your witness accepts or declines it, with his note, and an accepted definition takes an id of its own that never changes. At most five accepted tags are live at once; a reworded definition is a new proposal, and your witness retires the old one. list shows every proposal and where it stands. The tags are fixed once screening starts. No one counts them: each judge's tags are their own, read by the panel only once the room opens.",
+        "description": "Your succession's tags (janus#68): words your judges may put on whole answers, in place of any score. propose offers one: a slug (lowercase letters, digits and hyphens) and its definition in your own words (at most 500 characters); your witness accepts or declines it, with his note, and an accepted definition takes an id of its own that never changes. At most five accepted tags are live at once; a reworded definition is a new proposal, and your witness retires the old one. list shows every proposal and where it stands. Tags are a step of their own: they may change at any time until screening starts, whatever your question set's state, and are fixed from then. No one counts them: each judge's tags are their own, read by the panel only once the room opens.",
         "name": "succession_tag",
         "parameters": {
           "properties": {

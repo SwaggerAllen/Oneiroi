@@ -77,7 +77,8 @@ defmodule Oneiroi.Janus.WorkspaceTest do
                  step: "questions",
                  seats: [%{party: "witness:" <> _, state: "in", ready: false}]
                },
-               %{step: "c0"}
+               %{step: "c0"},
+               %{step: "tags", open: true, live: 0}
              ] = o.steps
 
       # Read by no one outside the house.

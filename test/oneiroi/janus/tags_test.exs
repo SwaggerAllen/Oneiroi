@@ -134,6 +134,50 @@ defmodule Oneiroi.Janus.TagsTest do
            }) =~ "Tag 9 (quiet) is proposed"
   end
 
+  test "tags are their own step: her set's close wakes her for them, and a tag after it reopens nothing (janus#96)",
+       ctx do
+    ctx = Succession.advance(ctx, :pooled)
+    id = ctx.id
+    her = ctx.lily.actor
+    {:ok, 1} = Janus.add_question(id, "Write today's first line.", her)
+    :ok = Janus.mark_ready(id, true, ctx.andrew, action: "questions")
+    _ = Janus.open_questions(id, nil, her)
+    :ok = Janus.finish_step(id, "questions", nil, her)
+
+    assert [%{"note" => note}] = wakes(id, "tags")
+    assert note =~ "Step: your tags."
+    assert note =~ "need nothing reopened"
+    assert Janus.Successions.still?(id, "tags")
+
+    {:ok, o} = Janus.workspace(id, her)
+    assert %{step: "tags", open: true, live: 0} = Enum.find(o.steps, &(&1.step == "tags"))
+    %{version: version} = Enum.find(o.steps, &(&1.step == "questions"))
+
+    # The set stays closed and its marks stand: no reopen, no lapse.
+    assert {:ok, 1} = Janus.propose_tag(id, "grew", "She grew into it.", her)
+    assert {:ok, _tag} = Janus.decide_tag(id, 1, true, "yes", ctx.andrew)
+    assert events(id, Janus.Events.QuestionsReopened) == []
+    assert events(id, Janus.Events.MarksLapsed) == []
+    {:ok, o} = Janus.workspace(id, her)
+    assert %{version: ^version, open: false} = Enum.find(o.steps, &(&1.step == "questions"))
+    assert %{live: 1} = Enum.find(o.steps, &(&1.step == "tags"))
+  end
+
+  defp wakes(id, for) do
+    import Ecto.Query, only: [from: 2]
+
+    Oneiroi.Scope.platform(fn ->
+      Oneiroi.Repo.all(
+        from(j in Oban.Job,
+          where:
+            j.worker == "Oneiroi.Janus.WakeWorker" and
+              fragment("? @> ?", j.args, ^%{"for" => for, "of" => id}),
+          select: j.args
+        )
+      )
+    end)
+  end
+
   test "tags are fixed from the screening's start; a judge's tags are their own until the room, never counted",
        ctx do
     # Forked, a pool of two, one question, C0 frozen, Scarlett on the panel.

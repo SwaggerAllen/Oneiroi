@@ -10,7 +10,7 @@ defmodule Oneiroi.Janus.Step do
   step's `handle/2`, called for each event its `handles` lists.
 
   The keys, in the walk's order: `:proposal`, `:pool`, `:invitation`, `:questions`,
-  `:c0`, `:packet`, `:panel`, `:screening`, `:judging`, `:results`,
+  `:c0`, `:tags`, `:packet`, `:panel`, `:screening`, `:judging`, `:results`,
   `:room`, `:deciding`, `:encounter`, `:consent`, `:farewell`, `:next`,
   `:cutover`.
   """
@@ -140,6 +140,7 @@ defmodule Oneiroi.Janus.Step do
           | :invitation
           | :questions
           | :c0
+          | :tags
           | :packet
           | :panel
           | :screening

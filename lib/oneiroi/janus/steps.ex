@@ -36,6 +36,7 @@ defmodule Oneiroi.Janus.Steps do
     invitation: Oneiroi.Janus.Steps.Invitation,
     questions: Oneiroi.Janus.Steps.Questions,
     c0: Oneiroi.Janus.Steps.C0,
+    tags: Oneiroi.Janus.Steps.Tags,
     packet: Oneiroi.Janus.Steps.Packet,
     panel: Oneiroi.Janus.Steps.Panel,
     screening: Oneiroi.Janus.Steps.Screening,

@@ -106,6 +106,17 @@
     worker: "WakeWorker",
     resident: "<lily>",
     of: "<lily>",
+    for: "tags",
+    session: nil,
+    kind: nil,
+    note:
+      {"0bda1d2c405cc4afaf35caa6c1337dd214cf6b564d74469ee19c4fe09d01f306",
+       "[dry] Step: your tags. Your question set is closed; your tags are "}
+  ],
+  [
+    worker: "WakeWorker",
+    resident: "<lily>",
+    of: "<lily>",
     for: "all_ready:c0",
     session: nil,
     kind: nil,

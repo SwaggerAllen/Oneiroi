@@ -273,3 +273,6 @@ Three lists that work the same way were written three times, and a fourth list, 
 
 ## #95
 The panel's turn at the fork came before she had anything a judge could read, in the same breath as her wake to pick models, and a wake that is one of two in a turn is easily the one forgotten: the dry run's invitation was missed. Her picks being done is the first moment a judge has something to come to, so the ask is tied to that act, and it is said once, because inviting is her choice and a nudge repeated would make it the platform's. Naming who is still uninvited is what makes the wake answerable in one turn, and dropping it once nobody is left keeps an ask she has answered from reading as new.
+
+## #96
+A tag is her vocabulary for reading answers, not a part of the question set the answers are to, and nothing in the rules joined them; but the tool described them together and the screens showed them on one page, so the dry run reopened a closed set to add one, and every judge's mark went with it for a change that touched no question. A step of their own, said in their own wake and their own row, is what makes the separation something she can see and act on, and the wake at her set's close comes at the moment she last believed the two were one. The only time that bounds a tag is the screening's start, where the bundle becomes final.
