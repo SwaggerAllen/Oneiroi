@@ -28,6 +28,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
   alias Oneiroi.Nisaba
   alias Oneiroi.Nisaba.Prompt
   alias Oneiroi.Scope
+  alias Oneiroi.Sunna.Assignee
   alias Oneiroi.Sunna.Commands
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.FreeTimeRuns
@@ -100,10 +101,12 @@ defmodule Oneiroi.Sunna.WorkLoop do
       else: {:error, Error.new(:sunna_queue_no_such_activity, :sunna_work_runs_back_absent)}
   end
 
-  defp resident_holder(%{assignee: "resident:" <> id}), do: {:ok, id}
-
-  defp resident_holder(_other),
-    do: {:error, Error.new(:sunna_queue_invalid, :sunna_work_runs_back_not_a_resident)}
+  defp resident_holder(%{assignee: assignee}) do
+    case Assignee.parse(assignee) do
+      {:ok, %Assignee{kind: :resident, id: id}} -> {:ok, id}
+      _other -> {:error, Error.new(:sunna_queue_invalid, :sunna_work_runs_back_not_a_resident)}
+    end
+  end
 
   # Opened again only when running out is what blocked it: another block
   # is a person's, and theirs to clear.
@@ -410,7 +413,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
         order = QueueReads.open_order(h)
 
         h
-        |> QueueReads.waiting_on("resident:#{resident_id}")
+        |> QueueReads.waiting_on(her(resident_id))
         |> Map.fetch!(:ready)
         # Active too: one taken for her line before this (a refusal then
         # handed it to her run) is the platform's again, unless her line
@@ -535,13 +538,13 @@ defmodule Oneiroi.Sunna.WorkLoop do
         # Hers, and her Claude Code's waiting on her handoff (sunna#117).
         handoffs =
           h
-          |> QueueReads.waiting_on("claude-code:#{resident_id}")
+          |> QueueReads.waiting_on(Assignee.print(Assignee.claude_code(resident_id)))
           |> Map.fetch!(:ready)
           |> Enum.filter(&handoff?(resident_id, &1))
 
         {spent, left} =
           h
-          |> QueueReads.waiting_on("resident:#{resident_id}")
+          |> QueueReads.waiting_on(her(resident_id))
           |> Map.fetch!(:ready)
           |> Enum.filter(&(&1.view in ["ready", "active"]))
           |> Kernel.++(handoffs)
@@ -609,8 +612,13 @@ defmodule Oneiroi.Sunna.WorkLoop do
   # A ready activity is hers once her run starts; an active one already is.
   # Her Claude Code's is handed off, never taken (sunna#117).
   defp taken(%{view: "active"}, _her), do: :ok
-  defp taken(%{assignee: "claude-code:" <> _}, _her), do: :ok
-  defp taken(card, her), do: Queues.take(card.household, card.task, card.act, her)
+
+  defp taken(card, her) do
+    case Assignee.parse(card.assignee) do
+      {:ok, %Assignee{kind: :claude_code}} -> :ok
+      _other -> Queues.take(card.household, card.task, card.act, her)
+    end
+  end
 
   @doc """
   Turn `n` of an activity's run (sunna#86): the first opens on the
@@ -701,7 +709,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
   defp still_hers?(resident_id, h, task, act) do
     with %{layers: layers} <- QueueReads.task(h, task),
          %{} = a <- Enum.find(List.flatten(layers), &(&1.act_id == act)) do
-      (a.assignee == "resident:#{resident_id}" and a.view in ["ready", "active"]) or
+      (a.assignee == her(resident_id) and a.view in ["ready", "active"]) or
         handoff?(resident_id, a)
     else
       _gone -> false
@@ -712,9 +720,12 @@ defmodule Oneiroi.Sunna.WorkLoop do
   # witness, 2026-11-27: "the hand off should automatically go through the
   # Oneiroi resident"): hers to hand off, in a run of her line, never
   # taken, since the taking is her Claude Code's.
+  # Her own assignee string, as the queue stores it.
+  defp her(resident_id), do: Assignee.print(Assignee.resident(resident_id))
+
   defp handoff?(resident_id, a),
     do:
-      a.assignee == "claude-code:#{resident_id}" and a.view == "ready" and
+      a.assignee == Assignee.print(Assignee.claude_code(resident_id)) and a.view == "ready" and
         Map.get(a, :handed_off) != true
 
   @doc "An activity run's closing turn (sunna#86): she records where it stands with her queue tools; then the run ends and the next check comes."

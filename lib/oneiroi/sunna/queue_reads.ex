@@ -16,6 +16,7 @@ defmodule Oneiroi.Sunna.QueueReads do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Repo
   alias Oneiroi.Scope
+  alias Oneiroi.Sunna.Assignee
   alias Oneiroi.Sunna.Queue
   alias Oneiroi.Sunna.QueueGraph
   alias Oneiroi.Sunna.QueueState
@@ -546,9 +547,7 @@ defmodule Oneiroi.Sunna.QueueReads do
         |> Map.new(&{&1.resident_id, &1})
   end
 
-  defp resident_of("resident:" <> id), do: id
-  defp resident_of("claude-code:" <> id), do: id
-  defp resident_of(_other), do: nil
+  defp resident_of(assignee), do: Assignee.resident_id(assignee)
 
   # A card's line: running this step (and since when), running another,
   # or resting with its reason; nil for a witness's step.

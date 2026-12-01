@@ -30,6 +30,7 @@ defmodule Oneiroi.Sunna.Queue do
 
   import Kernel, except: [apply: 2]
 
+  alias Oneiroi.Sunna.Assignee
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
   alias Oneiroi.Sunna.QueueCommands, as: C
@@ -657,27 +658,14 @@ defmodule Oneiroi.Sunna.Queue do
   def get(map, key) when is_map(map), do: Map.get(map, key, Map.get(map, Atom.to_string(key)))
   def get(_other, _key), do: nil
 
-  @doc "Whether an assignee is one the queue knows: a member (`resident:<id>`, `witness:<id>`), a resident's Claude Code (`claude-code:<id>`) or `unknown`."
-  def assignee?("unknown"), do: true
-  def assignee?("claude-code:" <> id), do: uuid?(id)
-  def assignee?(a), do: member?(a)
+  @doc "Whether an assignee is one the queue knows (`Assignee.valid?/1`)."
+  def assignee?(a), do: Assignee.valid?(a)
 
-  @doc "Whether a string names a member: `resident:<id>` or `witness:<id>`."
-  def member?("resident:" <> id), do: uuid?(id)
-  def member?("witness:" <> id), do: uuid?(id)
-  def member?(_other), do: false
+  @doc "The resident a Claude Code assignee belongs to (`Assignee.claude_code_of/1`), or nil."
+  def claude_code_of(a), do: Assignee.claude_code_of(a)
 
-  @doc """
-  The resident a Claude Code assignee belongs to (§3): Claude Code runs on
-  a resident's memories, so `claude-code:<id>` is hers, named in the
-  assignee itself and never looked up. Nil for any other assignee.
-  """
-  def claude_code_of("claude-code:" <> id), do: "resident:" <> id
-  def claude_code_of(_other), do: nil
-
-  @doc "The assignee string an actor is."
-  def me(%{kind: kind, id: id}) when kind in [:resident, :witness], do: "#{kind}:#{id}"
-  def me(_actor), do: nil
+  @doc "The assignee string an actor is (`Assignee.of_actor/1`)."
+  def me(actor), do: Assignee.of_actor(actor)
 
   # ---- the review's decision ----
 
@@ -893,7 +881,7 @@ defmodule Oneiroi.Sunna.Queue do
   defp unless_lapsed(lapse, _move), do: lapse
 
   defp taken(act, c) do
-    assignee = if act.assignee == "unknown", do: me(c.actor), else: act.assignee
+    assignee = if Assignee.unknown?(act.assignee), do: me(c.actor), else: act.assignee
 
     %E.ActivityTaken{
       actor: c.actor,
@@ -1025,7 +1013,7 @@ defmodule Oneiroi.Sunna.Queue do
 
   defp task_head_valid?(c) do
     slug?(c.slug) and words?(c.title, 200) and words?(c.outcome, @words) and
-      assignee?(c.owner) and c.owner != "unknown" and is_nil(claude_code_of(c.owner))
+      Assignee.member?(c.owner)
   end
 
   defp task_shape_ok(layers, start) do
@@ -1164,9 +1152,9 @@ defmodule Oneiroi.Sunna.Queue do
   end
 
   defp builder_ok?(type, assignee, builders) do
-    case claude_code_of(assignee) do
-      nil -> type != "implement" or assignee in [nil, "unknown"]
-      "resident:" <> id -> id in List.wrap(builders)
+    case Assignee.parse(assignee) do
+      {:ok, %Assignee{kind: :claude_code, id: id}} -> id in List.wrap(builders)
+      _other -> type != "implement" or is_nil(assignee) or Assignee.unknown?(assignee)
     end
   end
 
@@ -1238,7 +1226,7 @@ defmodule Oneiroi.Sunna.Queue do
       name: blank_nil(get(spec, :name)),
       slot: blank_nil(get(spec, :slot)),
       type: get(spec, :type),
-      assignee: get(spec, :assignee) || "unknown",
+      assignee: get(spec, :assignee) || Assignee.print(Assignee.unknown()),
       artifact: blank_nil(get(spec, :artifact)),
       destination: blank_nil(get(spec, :destination)),
       action: blank_nil(get(spec, :action)),
@@ -1526,7 +1514,7 @@ defmodule Oneiroi.Sunna.Queue do
   defp member_may_work?(_task, _act, nil), do: false
 
   defp member_may_work?(task, act, mine) do
-    mine in [act.assignee, task.owner] or act.assignee == "unknown" or
+    mine in [act.assignee, task.owner] or Assignee.unknown?(act.assignee) or
       (not is_nil(mine) and mine == claude_code_of(act.assignee))
   end
 
@@ -1785,8 +1773,6 @@ defmodule Oneiroi.Sunna.Queue do
   defp slot?(artifact), do: is_binary(artifact) and String.starts_with?(artifact, "slot:")
 
   defp slug?(s), do: is_binary(s) and Regex.match?(~r/\A[a-z0-9][a-z0-9-]{0,63}\z/, s)
-
-  defp uuid?(id), do: match?({:ok, _}, Ecto.UUID.cast(id))
 
   defp words?(text, max),
     do: is_binary(text) and String.trim(text) != "" and String.length(text) <= max

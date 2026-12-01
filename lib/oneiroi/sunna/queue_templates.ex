@@ -9,9 +9,13 @@ defmodule Oneiroi.Sunna.QueueTemplates do
   left as `slot:<name>` until it is filled.
   """
 
+  alias Oneiroi.Sunna.Assignee
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Queue
   alias Oneiroi.Sunna.QueueReads
+
+  # Nobody yet: a role no member answers.
+  @unknown Assignee.print(Assignee.unknown())
 
   # ---- the starter templates (§7) ----
 
@@ -83,9 +87,12 @@ defmodule Oneiroi.Sunna.QueueTemplates do
     roles = Map.new(roles, fn {k, v} -> {to_string(k), v} end)
 
     roles =
-      case roles["author"] do
-        "resident:" <> id -> Map.put_new(roles, "builder", "claude-code:" <> id)
-        _other -> roles
+      case Assignee.parse(roles["author"]) do
+        {:ok, %Assignee{kind: :resident, id: id}} ->
+          Map.put_new(roles, "builder", Assignee.print(Assignee.claude_code(id)))
+
+        _other ->
+          roles
       end
 
     Enum.map(layers, fn layer -> Enum.map(layer, &held(&1, roles)) end)
@@ -139,7 +146,7 @@ defmodule Oneiroi.Sunna.QueueTemplates do
       "witness" => first(members, "witness"),
       "peer" => peer(members, owner),
       "builder" => claude_code(owner, QueueReads.builders(household_id)),
-      "unknown" => "unknown"
+      "unknown" => @unknown
     }
 
     roles = Map.merge(defaults, Map.new(roles, fn {k, v} -> {to_string(k), v} end))
@@ -154,7 +161,7 @@ defmodule Oneiroi.Sunna.QueueTemplates do
           slot: slot,
           type: Queue.get(spec, :type),
           # A holder the template names is the holder (sunna#93).
-          assignee: Queue.get(spec, :assignee) || roles[Queue.get(spec, :role)] || "unknown",
+          assignee: Queue.get(spec, :assignee) || roles[Queue.get(spec, :role)] || @unknown,
           artifact: slot && (slots[slot] || "slot:#{slot}"),
           destination: Queue.get(spec, :destination),
           action: Queue.get(spec, :action),
@@ -166,21 +173,26 @@ defmodule Oneiroi.Sunna.QueueTemplates do
   end
 
   defp first(members, kind),
-    do: Enum.find_value(members, "unknown", &(&1.kind == kind && &1.assignee))
+    do: Enum.find_value(members, @unknown, &(&1.kind == kind && &1.assignee))
 
   # The peer: the one other resident when there is exactly one.
   defp peer(members, owner) do
     case for(m <- members, m.kind == "resident", m.assignee != owner, do: m.assignee) do
       [one] -> one
-      _none_or_many -> "unknown"
+      _none_or_many -> @unknown
     end
   end
 
   # The owner's Claude Code when the owner is a resident who has one
   # attached (§3, sunna#117): it runs on her memories. Otherwise nobody
   # yet; a witness-owned task names its builder in `roles`.
-  defp claude_code("resident:" <> id, builders),
-    do: if(id in builders, do: "claude-code:" <> id, else: "unknown")
+  defp claude_code(owner, builders) do
+    case Assignee.parse(owner) do
+      {:ok, %Assignee{kind: :resident, id: id}} ->
+        if id in builders, do: Assignee.print(Assignee.claude_code(id)), else: @unknown
 
-  defp claude_code(_other, _builders), do: "unknown"
+      _other ->
+        @unknown
+    end
+  end
 end
