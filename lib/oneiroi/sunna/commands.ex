@@ -136,6 +136,12 @@ defmodule Oneiroi.Sunna.Commands do
     use Oneiroi.Command, fields: [:id, :act], decision: true
   end
 
+  # A new round of an activity starts its count over (sunna#134): the
+  # platform's, after the queue move that began it.
+  defmodule RenewActivityRuns do
+    use Oneiroi.Command, fields: [:id, :act, :household, :task, :moved]
+  end
+
   # A line rested by a stopped run taken up again (sunna#109), with a note.
   defmodule ResumeWork do
     use Oneiroi.Command, fields: [:id], decision: true

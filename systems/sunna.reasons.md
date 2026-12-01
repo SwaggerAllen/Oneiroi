@@ -762,3 +762,6 @@ A skip is a decision as a finish is, and a mistaken one needs the same way back.
 ## #133
 What follows a promotion in a task works on what the house holds; a review of her own draft after it is a review of the wrong thing, and a review naming a word shows no document at all. The finish is where the copy's place is known, so the repoint is written there, as its own event, so that no promotion finished before it is read differently on replay. A skip records only words, so it cannot repoint, and the reopen or the move is the way to get the finish that does.
 
+## #134
+The count is of runs with nothing moving; a reopen, a throwback, a block or a skip is something moving, wherever it is made. Resetting only at a run's end tied the count to where the move happened rather than to whether it did, so a review's changes handed the rework round the last round's spent runs and blocked it within a minute, and a resident who blocked her own step from her chat paid for it in runs. Her own spent block is the one exception, because there the count is the reason. The reset is its own event on her line, not the witness's give-back, so it lifts no rest the line is under.
+

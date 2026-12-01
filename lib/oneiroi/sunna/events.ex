@@ -287,6 +287,14 @@ defmodule Oneiroi.Sunna.Events do
     use Oneiroi.Event, version: 1, decision: true, fields: [:id, :act]
   end
 
+  defmodule ActivityRunsRenewed do
+    # A new round of an activity (sunna#134): reopened, thrown back by a
+    # review, moved to its own layer, blocked, failed or skipped, in a run
+    # or out of one; its holder's count for it starts over. The
+    # platform's, after the queue's move (`moved`, which).
+    use Oneiroi.Event, version: 1, fields: [:id, :act, :household, :task, :moved]
+  end
+
   defmodule WorkResumed do
     # The line rested by a stopped run taken up again (sunna#109): the
     # witness's or hers, with a note. Before it, only her retired item

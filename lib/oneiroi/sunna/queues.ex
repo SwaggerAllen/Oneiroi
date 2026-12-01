@@ -13,6 +13,8 @@ defmodule Oneiroi.Sunna.Queues do
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Gaia
+  alias Oneiroi.Sunna.Assignee
+  alias Oneiroi.Sunna.Commands
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
   alias Oneiroi.Sunna.Queue
@@ -22,6 +24,7 @@ defmodule Oneiroi.Sunna.Queues do
   alias Oneiroi.Sunna.QueueRouter
   alias Oneiroi.Sunna.QueueTemplates
   alias Oneiroi.Sunna.TaskRouter
+  alias Oneiroi.Sunna.WorkRouter
 
   # ---- membership ----
 
@@ -476,8 +479,73 @@ defmodule Oneiroi.Sunna.Queues do
   defp on_task(household_id, actor, command) do
     with :ok <- member(household_id, actor),
          :ok <- QueueRestream.ensure(household_id),
-         {:ok, events} <- TaskRouter.dispatch_sited(command),
-         do: outcome(events)
+         {:ok, events} <- TaskRouter.dispatch_sited(command) do
+      renew_runs(household_id, events)
+      outcome(events)
+    end
+  end
+
+  # A new round of an activity starts its holder's count over (sunna#134;
+  # task #21, 2026-12-01: 21.1, thrown back by a review, blocked out of
+  # runs a minute after it was taken, its old count carried into the
+  # rework). Reopened (a throwback, a release, a move to its own layer
+  # included), blocked, failed or skipped, in a run or out of one: each
+  # is a move, and the count is of runs with nothing moving. The block
+  # the line itself sets for spent runs is not a new round: the count is
+  # what it reports, until the witness gives it back.
+  defp renew_runs(household_id, events) do
+    renewed = Enum.flat_map(events, &renewed/1) |> Enum.uniq_by(&elem(&1, 1))
+
+    if renewed != [] do
+      holders = holders(household_id, events)
+
+      for {task, act, moved} <- renewed, resident_id = holders[act], is_binary(resident_id) do
+        WorkRouter.dispatch_sited(%Commands.RenewActivityRuns{
+          actor: Actor.platform(),
+          at: Clock.now(),
+          id: resident_id,
+          act: act,
+          household: household_id,
+          task: task,
+          moved: moved
+        })
+      end
+    end
+
+    :ok
+  end
+
+  defp renewed(%E.ActivityReopened{task: t, act: a}), do: [{t, a, "reopened"}]
+
+  defp renewed(%E.ActivityBlocked{reason: "out of runs" <> _}), do: []
+  defp renewed(%E.ActivityBlocked{task: t, act: a}), do: [{t, a, "blocked"}]
+  defp renewed(%E.ActivityFailed{task: t, act: a}), do: [{t, a, "failed"}]
+  defp renewed(%E.ActivitySkipped{task: t, act: a}), do: [{t, a, "skipped"}]
+
+  defp renewed(%E.ReviewDecided{task: t} = e),
+    do:
+      Enum.map(List.wrap(e.returned), &{t, &1, "thrown back"}) ++
+        Enum.map(List.wrap(e.skipped), &{t, &1, "skipped"})
+
+  defp renewed(_event), do: []
+
+  # Each activity's resident whose line runs it: hers, or her Claude
+  # Code's handoff, which her line runs.
+  defp holders(household_id, events) do
+    tasks = events |> Enum.map(&Map.get(&1, :task)) |> Enum.uniq()
+
+    for n <- tasks,
+        %{layers: layers} <- [QueueReads.task(household_id, n)],
+        a <- List.flatten(layers),
+        into: %{},
+        do: {a.act_id, resident_of(a.assignee)}
+  end
+
+  defp resident_of(assignee) do
+    case Assignee.parse(assignee) do
+      {:ok, %Assignee{kind: kind, id: id}} when kind in [:resident, :claude_code] -> id
+      _other -> nil
+    end
   end
 
   # An approval that lapsed is recorded, and the move it stopped is

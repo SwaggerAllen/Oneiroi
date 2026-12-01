@@ -63,6 +63,22 @@ defmodule Oneiroi.Sunna.Work do
   def execute(%__MODULE__{}, %Commands.ResetActivityRuns{}),
     do: {:error, Error.new(:sunna_work_not_a_party, :sunna_work_runs_back_witness_only)}
 
+  # A new round of an activity (sunna#134): the platform's alone, after the
+  # queue's move; nothing else on her line changes.
+  def execute(%__MODULE__{}, %Commands.RenewActivityRuns{actor: %{kind: :platform}} = c),
+    do: %Events.ActivityRunsRenewed{
+      actor: c.actor,
+      at: c.at,
+      id: c.id,
+      act: c.act,
+      household: c.household,
+      task: c.task,
+      moved: c.moved
+    }
+
+  def execute(%__MODULE__{}, %Commands.RenewActivityRuns{}),
+    do: {:error, Error.new(:sunna_work_not_a_party, :sunna_work_renew_platform_only)}
+
   # The free-time wait skipped (sunna#76): the witness's alone, never hers,
   # since care outranking work is what keeps her hour from her queue.
   def execute(%__MODULE__{}, %Commands.SkipCareWait{actor: %{kind: :witness}} = c),
@@ -126,6 +142,7 @@ defmodule Oneiroi.Sunna.Work do
   # The count lives in the projection; the stream keeps the act and its note.
   def apply(%__MODULE__{} = s, %Events.WorkRunsReset{}), do: s
   def apply(%__MODULE__{} = s, %Events.ActivityRunsReset{}), do: s
+  def apply(%__MODULE__{} = s, %Events.ActivityRunsRenewed{}), do: s
   def apply(%__MODULE__{} = s, %Events.WorkCareSkipped{}), do: %{s | rested: nil}
   def apply(%__MODULE__{} = s, %Events.WorkResumed{}), do: %{s | rested: nil}
 

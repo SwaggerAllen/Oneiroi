@@ -38,6 +38,33 @@ defmodule Oneiroi.Brain.QueueToolsTest do
 
   defp run(name, args, turn), do: Tools.run(name, Jason.encode!(args), turn)
 
+  # sunna#134 (the witness, 2026-12-01): blocking her own activity is
+  # always hers, ready or taken, with a reason.
+  test "she blocks her own activity, ready or taken, with a reason", ctx do
+    run("queue_project_open", %{slug: "b", name: "B"}, ctx.turn)
+
+    run(
+      "queue_task_open",
+      %{
+        project: "b",
+        slug: "t",
+        title: "T",
+        outcome: "done",
+        layers: [[%{name: "Draft", type: "draft", assignee: "resident:#{ctx.lily.id}"}]]
+      },
+      ctx.turn
+    )
+
+    block = %{task: 1, act: "1.1", move: "block", reason: "waiting on a source"}
+    assert run("queue_move", block, ctx.turn) =~ "block recorded"
+
+    assert run("queue_move", %{task: 1, act: "1.1", move: "reopen", note: "came"}, ctx.turn) =~
+             "reopen recorded"
+
+    assert run("queue_move", %{task: 1, act: "1.1", move: "take"}, ctx.turn) =~ "take recorded"
+    assert run("queue_move", block, ctx.turn) =~ "block recorded"
+  end
+
   # sunna#131: own_layer takes a note, and its refusal names the check.
   test "she moves an activity of a task she owns to its own layer, with a note", ctx do
     run("queue_project_open", %{slug: "p", name: "P"}, ctx.turn)
