@@ -162,7 +162,10 @@ The witness's rulings the screens hold to:
   she has opened the set to her judges. Her set, and when she said it was set
   (woken then to choose C0, janus#42); what judges proposed, with
   her answer (accepted, waiting on her, declined with her note); your
-  proposal while preparation is open. Under them, **Tags** (janus#68,
+  proposal while preparation is open, and above it, when any judge's
+  own ready mark stands on her set, a note saying who has marked it
+  ready and that the mark lapses if she takes your proposal in
+  (janus#99). Under them, **Tags** (janus#68,
   #96, #97; canvas HxVULHoUubBez279kEAnqt, Tags): "Up to 5 tags", hers
   to set and retire with her tool, with no one's sign-off, a step of
   their own apart from her question set, so the section is read-only
@@ -175,7 +178,8 @@ The witness's rulings the screens hold to:
   not scales: no totals, rankings or scores over them, anywhere. Not
   built: Accept, Decline and Retire, gone with the witness's sign-off
   (janus#97).
-- **C0** (`c0`). What is in, raw first, each with who proposed or
+- **C0** (`c0`). Its "Propose from Records" card carries the same
+  note when a judge's ready mark stands on C0 (janus#99). What is in, raw first, each with who proposed or
   selected it and when she accepted; what waits on her; declined or
   removed with her note; the freeze when she has frozen it, and when she reopened it with her note (janus#46). Each item
   has **Open ›**, which leaves the succession for the cited record where

@@ -282,3 +282,6 @@ A tag is a word she will read answers with; a witness's yes added a gate to her 
 
 ## #98
 Two items citing one record are one record read twice: the judges and every candidate would be handed it as if it were two, and her C0, which is meant to be a choice, would carry an accident. Refusing at the offer is where the mistake can still be seen and named; saying which item holds the record turns the refusal into the answer she was looking for, since the most likely reason she offered it again is not remembering it was there. An item she took out holds nothing, because taking it out is her saying it no longer stands for the record.
+
+## #99
+A mark that lapses is a judge asked to read again: a change made without knowing that costs the panel a round it did not expect, and the dry run's tag reopened a set and re-asked everyone for a word. Saying the cost when it is paid lets her see what her act did, and saying it before an act whose cost lands on someone else's yes lets the proposer weigh it while it is still a choice. The words name people rather than counting seats, because a count tells her nothing about whom she has asked to come back.

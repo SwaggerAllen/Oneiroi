@@ -778,6 +778,42 @@ defmodule Oneiroi.Janus.Successions do
   @spec seats(String.t(), String.t()) :: [map()]
   def seats(resident_id, action), do: Readiness.seats(resident_id, action)
 
+  @doc """
+  The parties whose seat passes `action`'s gate now, by their own ready
+  mark (janus#99): what a change to her set or C0 would lapse.
+  """
+  @spec ready_marks(String.t(), String.t()) :: [String.t()]
+  def ready_marks(resident_id, action),
+    do: for(%{mark: true, party: p} <- seats(resident_id, action), do: p)
+
+  @doc """
+  What a change lapsed (janus#99), said after it: of `before`, the
+  parties ready on `action` before the change, those whose mark went,
+  counted and named, and that each now needs to mark ready again; empty
+  when none went.
+  """
+  @spec lapsed_words(String.t(), String.t(), [String.t()]) :: String.t()
+  def lapsed_words(resident_id, action, before) do
+    case before -- ready_marks(resident_id, action) do
+      [] ->
+        ""
+
+      gone ->
+        names = Map.new(panel_names(resident_id), &{&1.party, &1.name})
+        who = Enum.map(gone, &(Map.get(names, &1) || party_word(&1)))
+        what = if action == "questions", do: "your question set", else: "C0"
+        n = length(gone)
+
+        " It changed #{what}, so it lapsed #{n} ready #{if n == 1, do: "mark", else: "marks"}: #{listed(who)} now #{if n == 1, do: "needs", else: "need"} to mark ready again, and #{if n == 1, do: "is", else: "are"} asked to."
+    end
+  end
+
+  defp party_word("witness:" <> _), do: "your witness"
+  defp party_word(party), do: party
+
+  defp listed([one]), do: one
+  defp listed(names), do: Enum.join(Enum.drop(names, -1), ", ") <> " and " <> List.last(names)
+
   @doc "The seats her freeze reads (janus#45, #48): each with whether it passes, by its own mark or her waiver."
   @spec freeze_judges(String.t()) :: [%{party: String.t(), ready: boolean()}]
   def freeze_judges(resident_id),

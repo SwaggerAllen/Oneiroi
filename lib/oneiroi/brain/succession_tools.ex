@@ -334,7 +334,7 @@ defmodule Oneiroi.Brain.SuccessionTools do
   def run(name, args, turn) do
     result =
       case unknown_keys(name, args) do
-        [] -> call(name, args, turn)
+        [] -> lapsing(name, args, turn, fn -> call(name, args, turn) end)
         unknown -> unread(name, args, unknown)
       end
 
@@ -342,6 +342,30 @@ defmodule Oneiroi.Brain.SuccessionTools do
       do: @dry <> result,
       else: result
   end
+
+  # A change to her set or C0 that lapses ready marks says so, counted
+  # and named (janus#99): correct, but a surprise when unsaid.
+  @lapsing %{
+    "succession_question" => ~w(add accept decline remove),
+    "succession_c0" => ~w(select accept decline remove day_shape)
+  }
+
+  defp lapsing(name, %{"action" => action}, turn, run) when is_map_key(@lapsing, name) do
+    gate = if name == "succession_question", do: "questions", else: "c0"
+
+    if action in @lapsing[name] do
+      before = Janus.ready_marks(turn.resident_id, gate)
+      result = run.()
+
+      if is_binary(result) and not String.starts_with?(result, "Not done"),
+        do: result <> Janus.lapsed_words(turn.resident_id, gate, before),
+        else: result
+    else
+      run.()
+    end
+  end
+
+  defp lapsing(_name, _args, _turn, run), do: run.()
 
   # Keys a call carried that its tool does not define (the witness,
   # 2026-11-29: Scarlett's model sent `text'` and `draft'`, and her

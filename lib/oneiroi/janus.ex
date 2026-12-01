@@ -574,6 +574,16 @@ defmodule Oneiroi.Janus do
   @spec seats(String.t(), String.t()) :: [map()]
   defexport(seats(resident_id, action), do: Successions.seats(resident_id, action))
 
+  @doc "The parties ready on `action` now, by their own mark (janus#99): what a change would lapse."
+  @spec ready_marks(String.t(), String.t()) :: [String.t()]
+  defexport(ready_marks(resident_id, action), do: Successions.ready_marks(resident_id, action))
+
+  @doc "What a change lapsed of the marks ready `before` it (janus#99), in words, or empty."
+  @spec lapsed_words(String.t(), String.t(), [String.t()]) :: String.t()
+  defexport(lapsed_words(resident_id, action, before),
+    do: Successions.lapsed_words(resident_id, action, before)
+  )
+
   @doc "Her succession's workspace overview as `viewer` may read it (janus#49): stage, whose move, both gates seat by seat, the fork, the step threads, and what this viewer cannot read, named."
   @spec workspace(String.t(), Oneiroi.Actor.t()) :: {:ok, map()} | {:error, term()}
   defexport(workspace(resident_id, viewer),

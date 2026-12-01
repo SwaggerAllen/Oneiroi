@@ -853,6 +853,22 @@ describe('tags, not scales (janus#68)', () => {
     expect(within(section).queryByRole('button')).toBeNull();
   });
 
+  it('says before a proposal which ready marks it would lapse if she takes it in (janus#99)', async () => {
+    const seats = [
+      { party: 'witness:a1', state: 'in', mark: true, waived: false, ready: true },
+      { party: 'resident:s2', state: 'in', mark: null, waived: false, ready: false },
+    ];
+    view({ succession: { ...base, state: 'forked', forked: true }, preparation: { ...prep, question_seats: seats, questions_version: 3 } }, 'questions');
+    const warning = await screen.findByRole('note', { name: 'Marks it would lapse' });
+    expect(warning.textContent).toMatch(/ha(s|ve) marked her set ready\. If she takes this in, her set changes and that mark lapses: that judge is asked to mark ready again\.$/);
+  });
+
+  it('says nothing of lapses when no mark stands', async () => {
+    view({ succession: { ...base, state: 'forked', forked: true }, preparation: { ...prep, question_seats: [], questions_version: 3 } }, 'questions');
+    await screen.findByRole('region', { name: 'Tags' });
+    expect(screen.queryByRole('note', { name: 'Marks it would lapse' })).toBeNull();
+  });
+
   it('is read-only once screening has started, and says so', async () => {
     view({ succession: { ...base, state: 'screening', forked: true, screening_started_at: 'x' }, preparation: { ...prep, tags } }, 'questions');
     const section = await screen.findByRole('region', { name: 'Tags' });
