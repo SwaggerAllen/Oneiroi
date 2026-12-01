@@ -75,7 +75,8 @@ pinned toolchain is the only supported one.
 - `client/` — the React client on the Oneiroi design system
   (`client/src/tokens.json`), with Storybook. `vite build` writes to
   `priv/static/client`; the storybook export is served on previews.
-- `design/` — spec, conventions, plan, decisions log.
+- `design/` — spec, conventions, plan, and the decisions log, archived
+  at round 49 (2026-11-02): decisions since are numbered in `systems/*.md`.
 
 ## Verification (run all before claiming done)
 

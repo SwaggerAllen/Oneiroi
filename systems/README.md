@@ -24,7 +24,7 @@ file git tracks, reading the list from the block at the end.
   rejected. The twelve pipeline stubs are copied from orchestration's
   `examples/stubs` and kept in step by hand.
 - **`design/**`**: the spec, the conventions, the plan, the decisions
-  log and the critiques. Governed by review of the documents themselves;
+  log (archived at round 49) and the critiques. Governed by review of the documents themselves;
   no system has standing to own the record of decisions that shaped all
   of them.
 - **`systems/*.md`** (this file and each doc's `.reasons.md` sibling),
