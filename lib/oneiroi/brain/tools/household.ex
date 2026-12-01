@@ -681,7 +681,7 @@ defmodule Oneiroi.Brain.Tools.Household do
           "household_read with path: #{inspect(doc.path)}, since: #{new.after} asks again."
 
       {:ok, doc} ->
-        household_text(doc, from, since)
+        household_text(doc, from, since, turn)
 
       {:error, e} ->
         household_refused(e, path, at, since)
@@ -692,7 +692,7 @@ defmodule Oneiroi.Brain.Tools.Household do
 
   defp since_commit(_new), do: ""
 
-  defp household_text(doc, from, since) do
+  defp household_text(doc, from, since, turn) do
     {content, extra} =
       case doc do
         %{new: new} ->
@@ -731,9 +731,28 @@ defmodule Oneiroi.Brain.Tools.Household do
       Page.header(page) <>
         "\n#{doc.path} (#{doc.kind})#{what}." <>
         cite_line(doc) <>
+        review_line(doc, turn) <>
         discussed_line(doc) <> "\n" <> String.slice(chunk, 0, size) <> Page.cut(page)
     end
   end
+
+  # A document under her review says the head the review is checked
+  # against (brain#141): the pin to give is that, not the house commit
+  # this page was read at, which moves with every write to the house.
+  defp review_line(%{kind: kind, path: path}, turn) when kind != "thread" do
+    case HouseQueue.reviews_reading(turn.resident, path) do
+      [] ->
+        ""
+
+      reviews ->
+        "\nUnder your review: " <>
+          Enum.map_join(reviews, "; ", fn r ->
+            "#{r.act} on task ##{r.task}, on #{r.artifact}, its head #{String.slice(r.head || "unread", 0, 12)}"
+          end) <> ". Decide it with that pin (queue_decide pin)."
+    end
+  end
+
+  defp review_line(_doc, _turn), do: ""
 
   # The next page's call: pinned to the commit this page read (a
   # housemate's draft by its pinned citation), since kept.

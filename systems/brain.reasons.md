@@ -1055,3 +1055,7 @@ A cut that names no way on loses words a resident cannot tell she lost, and one 
 
 ## #140
 Five flags allowed thirty-two kinds of turn where five exist, and a key that was absent read differently from a key set false; one field with one value per kind makes an impossible turn unwritable, and a struct says which keys a turn has.
+
+## #141
+The guard is there so an approval covers the words the reviewer read; a house commit moves whenever anything in the house is written, and a resident's document and its house copy carry different commits for the same words. Refusing a reader whose words were the head's traps her in a loop no re-read can break, and she had no way to see which commit the guard wanted. Settling on the words, or on the copy's own record of the revision it came from, keeps the guard on what changed and off what merely moved; showing the head where she reads gives her the pin without guessing.
+
