@@ -202,8 +202,15 @@ defmodule Oneiroi.Sunna.Store do
     @type t :: %__MODULE__{}
   end
 
-  defmodule WorkQueue do
-    @moduledoc "The work loop's state (sunna#33): the item running and since when, the rest and its reason, and the day's runs."
+  defmodule WorkLine do
+    @moduledoc """
+    Her work line's state (sunna#33, #86), in `sunna_work_queue`: the
+    activity running, its task, household and conversation, and since
+    when; the rest and its reason; the day's runs; the last run the check
+    cut off (#100) and the run a stop ended (#109). `running` and the
+    `armed` columns are the retired items' and arm's (sunna#102, #122),
+    kept as written and set by nothing.
+    """
     use Ecto.Schema
     @primary_key false
     schema "sunna_work_queue" do
@@ -334,9 +341,9 @@ defmodule Oneiroi.Sunna.Store do
   def free_time_session?(key),
     do: Repo.exists?(from(r in FreeTimeRun, where: r.session_key == ^key))
 
-  @doc "The work loop's state, or nil before anything was queued."
-  @spec work_queue() :: WorkQueue.t() | nil
-  def work_queue, do: Repo.one(from(q in WorkQueue, limit: 1))
+  @doc "Her work line's state, or nil before it ever ran or rested."
+  @spec work_line() :: WorkLine.t() | nil
+  def work_line, do: Repo.one(from(q in WorkLine, limit: 1))
 
   @doc "Her runs of each activity since it last moved (sunna#101), by activity id."
   @spec work_activity_runs() :: %{String.t() => non_neg_integer()}

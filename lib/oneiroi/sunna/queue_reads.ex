@@ -543,7 +543,7 @@ defmodule Oneiroi.Sunna.QueueReads do
     if ids == [],
       do: %{},
       else:
-        Repo.all(from(q in Oneiroi.Sunna.Store.WorkQueue, where: q.resident_id in ^ids))
+        Repo.all(from(q in Oneiroi.Sunna.Store.WorkLine, where: q.resident_id in ^ids))
         |> Map.new(&{&1.resident_id, &1})
   end
 

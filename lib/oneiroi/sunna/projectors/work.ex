@@ -10,7 +10,7 @@ defmodule Oneiroi.Sunna.Projectors.Work do
 
   alias Ecto.Multi
   alias Oneiroi.Sunna.Events
-  alias Oneiroi.Sunna.Store.{WorkActivityRuns, WorkQueue}
+  alias Oneiroi.Sunna.Store.{WorkActivityRuns, WorkLine}
   alias Oneiroi.Sunna.WorkRest
 
   # A house queue activity's run on her line (sunna#86): counted in the
@@ -18,7 +18,7 @@ defmodule Oneiroi.Sunna.Projectors.Work do
   fold(%Events.ActivityRunStarted{} = e, _metadata, fn multi ->
     multi
     |> Multi.run(:day_runs, fn repo, _ ->
-      row = repo.one(from(q in WorkQueue, where: q.resident_id == ^e.id))
+      row = repo.one(from(q in WorkLine, where: q.resident_id == ^e.id))
       {:ok, if(row && row.run_day == e.day, do: row.runs_on_day + 1, else: 1)}
     end)
     |> Multi.run(:act_runs, fn repo, _ ->
@@ -45,7 +45,7 @@ defmodule Oneiroi.Sunna.Projectors.Work do
   fold(%Events.ActivityRunEnded{} = e, _metadata, fn multi ->
     multi
     |> Multi.run(:cut, fn repo, _ ->
-      row = repo.one(from(q in WorkQueue, where: q.resident_id == ^e.id))
+      row = repo.one(from(q in WorkLine, where: q.resident_id == ^e.id))
       {:ok, cut(e, row)}
     end)
     |> Multi.run(:act_runs, fn repo, _ ->
@@ -112,14 +112,14 @@ defmodule Oneiroi.Sunna.Projectors.Work do
   # The run the check ended, kept until a run of hers ends on its own
   # (sunna#100): its activity, its conversation and since when it ran,
   # for the next run of that activity to be told.
-  defp cut(%{cut: true} = e, %WorkQueue{} = row),
+  defp cut(%{cut: true} = e, %WorkLine{} = row),
     do: [cut_act: e.act, cut_key: row.running_key, cut_since: row.running_since, cut_at: e.at]
 
   defp cut(_ended, _row), do: [cut_act: nil, cut_key: nil, cut_since: nil, cut_at: nil]
 
   # The run a stop ended (sunna#109), read off the line before the end
   # clears it: its activity, task, household and conversation, and who.
-  defp stopped(e, %WorkQueue{} = row),
+  defp stopped(e, %WorkLine{} = row),
     do: [
       stopped_act: e.act,
       stopped_task: row.running_task,
@@ -130,13 +130,13 @@ defmodule Oneiroi.Sunna.Projectors.Work do
 
   defp stopped(e, nil), do: [stopped_act: e.act, stopped_by: e.stopped_by]
 
-  defp row_of(repo, id), do: repo.one(from(q in WorkQueue, where: q.resident_id == ^id))
+  defp row_of(repo, id), do: repo.one(from(q in WorkLine, where: q.resident_id == ^id))
 
   defp queue(multi, resident_id, set),
     do: Multi.run(multi, :queue, fn repo, _ -> upsert(repo, resident_id, set) end)
 
   defp upsert(repo, resident_id, set) do
-    repo.insert(struct(WorkQueue, [resident_id: resident_id] ++ set),
+    repo.insert(struct(WorkLine, [resident_id: resident_id] ++ set),
       on_conflict: [set: set],
       conflict_target: [:resident_id]
     )

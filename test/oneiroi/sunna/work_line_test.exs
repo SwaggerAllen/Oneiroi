@@ -127,7 +127,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     assert {:error, %{kind: :brain_budget_stopped}} =
              WorkLoop.activity_turn(ctx.id, key, ctx.h, ctx.n, ctx.act, 1)
 
-    assert %{running_act: nil} = Sunna.work_queue(ctx.id)
+    assert %{running_act: nil} = Sunna.work_line(ctx.id)
     assert {:rested, "holding: the work line is spent" <> _} = WorkLoop.check(ctx.id)
   end
 
@@ -144,7 +144,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
   test "care first: the line says why it waits, and goes once the pass is quiet", ctx do
     free_time_now(ctx)
     assert :care = WorkLoop.check(ctx.id)
-    assert %{rested: "waiting: a free-time pass is underway" <> _} = Sunna.work_queue(ctx.id)
+    assert %{rested: "waiting: a free-time pass is underway" <> _} = Sunna.work_line(ctx.id)
 
     Clock.Fake.advance(16 * 60)
     act = ctx.act
@@ -162,7 +162,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
 
     Clock.Fake.advance(1)
     assert :ok = Sunna.work_skip_care(ctx.id, "the doc is due", ctx.andrew)
-    assert %{rested: nil} = Sunna.work_queue(ctx.id)
+    assert %{rested: nil} = Sunna.work_line(ctx.id)
     act = ctx.act
     assert {:started, ^act} = WorkLoop.check(ctx.id)
   end
@@ -194,7 +194,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     assert :ok = WorkLoop.activity_turn(ctx.id, key, ctx.h, ctx.n, ctx.act, 1)
 
     assert [] = jobs(ctx.id)
-    assert %{running_act: nil, rested: "stopped: " <> _} = Sunna.work_queue(ctx.id)
+    assert %{running_act: nil, rested: "stopped: " <> _} = Sunna.work_line(ctx.id)
     assert :stopped = WorkLoop.check(ctx.id)
     refute WorkLoop.due?(ctx.id)
 
@@ -264,14 +264,14 @@ defmodule Oneiroi.Sunna.WorkLineTest do
   # sunna#53: the witness's, with a note; the loop checks at once.
   test "the witness gives the runs back with a note; she cannot", ctx do
     _key = started(ctx)
-    assert %{runs_today: 1} = Sunna.work_queue(ctx.id)
+    assert %{runs_today: 1} = Sunna.work_line(ctx.id)
 
     assert {:error, %{kind: :sunna_work_not_a_party}} =
              Sunna.work_reset_runs(ctx.id, "mine back", ctx.me)
 
     clear_jobs()
     assert :ok = Sunna.work_reset_runs(ctx.id, "the broken runs are fixed", ctx.andrew)
-    assert %{runs_today: 0} = Sunna.work_queue(ctx.id)
+    assert %{runs_today: 0} = Sunna.work_line(ctx.id)
     assert Enum.any?(jobs(ctx.id), &(&1.args["turn"] == "check"))
   end
 
@@ -287,7 +287,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
 
     assert :ok = WorkLoop.activity_turn(ctx.id, key, ctx.h, ctx.n, ctx.act, 1)
     act = ctx.act
-    assert %{running_act: ^act} = Sunna.work_queue(ctx.id)
+    assert %{running_act: ^act} = Sunna.work_line(ctx.id)
     assert [%{args: %{"session_key" => ^key, "turn" => 2}}] = jobs(ctx.id)
 
     assert :running = WorkLoop.check(ctx.id)
@@ -296,7 +296,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     # A closing turn past the wait ends the run, and the next check waits.
     clear_jobs()
     assert :ok = WorkLoop.activity_wrap(ctx.id, key, ctx.h, ctx.n, ctx.act)
-    assert %{running_act: nil} = Sunna.work_queue(ctx.id)
+    assert %{running_act: nil} = Sunna.work_line(ctx.id)
     assert [%{args: %{"turn" => "check"}, at: at}] = jobs(ctx.id)
     wait = Oneiroi.Config.fetch!(:sunna, :work_retry_seconds)
     assert DateTime.diff(at, DateTime.utc_now()) > wait - 60
@@ -315,7 +315,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     assert :ok = WorkLoop.activity_turn(ctx.id, old, ctx.h, ctx.n, ctx.act, 2)
     refute_received {:asked, _}
     assert :ok = WorkLoop.activity_wrap(ctx.id, old, ctx.h, ctx.n, ctx.act)
-    assert %{running_act: ^act} = Sunna.work_queue(ctx.id)
+    assert %{running_act: ^act} = Sunna.work_line(ctx.id)
   end
 
   # sunna#117 (the witness, 2026-11-27: "the hand off should
@@ -359,7 +359,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     # Handed off, it leaves her line: the next turn closes the run.
     :ok = Sunna.queue_hand_off(ctx.h, m, act, "letter #1", ctx.me)
     assert :ok = WorkLoop.activity_turn(ctx.id, key, ctx.h, m, act, 2)
-    assert %{running_act: nil} = Sunna.work_queue(ctx.id)
+    assert %{running_act: nil} = Sunna.work_line(ctx.id)
   end
 
   test "work_list reads her line: what runs or why it rests, and its runs", ctx do

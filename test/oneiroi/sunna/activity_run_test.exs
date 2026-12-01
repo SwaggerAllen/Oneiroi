@@ -253,7 +253,7 @@ defmodule Oneiroi.Sunna.ActivityRunTest do
     executing(first, DateTime.add(Clock.now(), -20 * 60, :second))
     assert WorkLoop.due?(ctx.id)
     assert :stalled = WorkLoop.check(ctx.id)
-    assert %{cut: %{act: ^act, key: ^first}} = Sunna.work_queue(ctx.id)
+    assert %{cut: %{act: ^act, key: ^first}} = Sunna.work_line(ctx.id)
 
     # Still hers and active: the next check runs it again, in a new
     # conversation, whose first turn names the cut-off one.
@@ -271,7 +271,7 @@ defmodule Oneiroi.Sunna.ActivityRunTest do
     assert note.content =~ first
 
     # She finished it this time: a run that ends on its own clears the cut.
-    assert %{cut: nil} = Sunna.work_queue(ctx.id)
+    assert %{cut: nil} = Sunna.work_line(ctx.id)
   end
 
   # sunna#101 (the witness, 2026-11-24: "20 per work item to stop
@@ -291,7 +291,7 @@ defmodule Oneiroi.Sunna.ActivityRunTest do
     end
 
     assert %{activity_runs: [%{act: ^act, runs: 20}], runs_an_activity: 20, runs_a_day: 1000} =
-             Sunna.work_queue(ctx.id)
+             Sunna.work_line(ctx.id)
 
     assert :blocked_spent = WorkLoop.check(ctx.id)
     %{layers: layers} = Sunna.queue_task(ctx.h, n)
@@ -307,12 +307,12 @@ defmodule Oneiroi.Sunna.ActivityRunTest do
              Sunna.queue_runs_back(ctx.h, n, act, "mine", Actor.new(:resident, ctx.id))
 
     :ok = Sunna.queue_runs_back(ctx.h, n, act, "go again", ctx.andrew)
-    assert %{activity_runs: []} = Sunna.work_queue(ctx.id)
+    assert %{activity_runs: []} = Sunna.work_line(ctx.id)
     assert {:started, ^act} = WorkLoop.check(ctx.id)
 
     # A run that ends with the activity moved starts its count over.
     end_run(ctx.id, act, true)
-    assert %{activity_runs: []} = Sunna.work_queue(ctx.id)
+    assert %{activity_runs: []} = Sunna.work_line(ctx.id)
   end
 
   defp end_run(id, act, moved) do

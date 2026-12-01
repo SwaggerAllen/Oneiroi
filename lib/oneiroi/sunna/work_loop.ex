@@ -161,7 +161,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
 
   @doc "The run a stop ended, while it rests her line (sunna#109); nil otherwise."
   def stopped(resident_id) do
-    s = Scope.resident(resident_id, fn -> Store.work_queue() end)
+    s = Scope.resident(resident_id, fn -> Store.work_line() end)
 
     if stopped?(s),
       do: %{
@@ -175,8 +175,8 @@ defmodule Oneiroi.Sunna.WorkLoop do
   end
 
   @doc "The line as both parties read it: what runs, why it rests, and its runs."
-  def queue(resident_id) do
-    state = Scope.resident(resident_id, fn -> Store.work_queue() end)
+  def line(resident_id) do
+    state = Scope.resident(resident_id, fn -> Store.work_line() end)
 
     %{
       # The last run the check ended rather than she (sunna#100).
@@ -224,7 +224,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
   the run's end ask again).
   """
   def check(resident_id) do
-    state = Scope.resident(resident_id, fn -> Store.work_queue() end)
+    state = Scope.resident(resident_id, fn -> Store.work_line() end)
     # What needs no agent is done first, whatever her line is doing (sunna#104).
     _ = mechanical(resident_id)
 
@@ -259,9 +259,8 @@ defmodule Oneiroi.Sunna.WorkLoop do
     end
   end
 
-  # What the check reads for its decision (`WorkDecision`). After the
-  # cutover the line runs her house queue: the first of her ready or
-  # active activities in Waiting-on-me order (blocking-most, then oldest
+  # What the check reads for its decision (`WorkDecision`). The line
+  # runs her house queue: the first of her ready or active activities in Waiting-on-me order (blocking-most, then oldest
   # ready), taken at the run's start and run a turn at a time in a `work`
   # conversation, under the same line, care, budget and cap. One switch
   # for the house (sunna#94): her line runs while the house queue does.
@@ -291,7 +290,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
   @doc "Whether the tick should ask for a check: the house queue running, work of hers ready, nothing running."
   def due?(resident_id) do
     Scope.resident(resident_id, fn ->
-      state = Store.work_queue()
+      state = Store.work_line()
 
       # A run left behind is asked about whatever else holds (sunna#41):
       # the check is the only place that ends it.
@@ -471,7 +470,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
   end
 
   defp running_act(resident_id) do
-    case Scope.resident(resident_id, fn -> Store.work_queue() end) do
+    case Scope.resident(resident_id, fn -> Store.work_line() end) do
       %{running_act: act} -> act
       nil -> nil
     end
@@ -695,7 +694,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
   # decided, blocked, failed, skipped or reassigned. Read off the run
   # itself, which names its task and household.
   defp moved?(resident_id, act) do
-    case Scope.resident(resident_id, fn -> Store.work_queue() end) do
+    case Scope.resident(resident_id, fn -> Store.work_line() end) do
       %{running_act: ^act, running_household: h, running_task: task}
       when is_binary(h) and is_integer(task) ->
         not still_hers?(resident_id, h, task, act)
@@ -779,7 +778,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
   defp running_act?(resident_id, act, key) do
     match?(
       %{running_act: ^act, running_key: ^key},
-      Scope.resident(resident_id, fn -> Store.work_queue() end)
+      Scope.resident(resident_id, fn -> Store.work_line() end)
     )
   end
 
@@ -826,7 +825,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
   # (sunna#100): a restart or a crash cut it off mid-work, and this run
   # starts in a new conversation that would not otherwise know.
   defp cut_line(resident_id, act) do
-    case Scope.resident(resident_id, fn -> Store.work_queue() end) do
+    case Scope.resident(resident_id, fn -> Store.work_line() end) do
       %{cut_act: ^act, cut_key: key, cut_since: since, cut_at: at} when is_binary(key) ->
         "\n\n**Your last run of this activity was cut off.** It ran from #{stamp(since)} until the platform ended it at #{stamp(at)} (a restart or a crash took its turn; nothing you did). What it did is in its conversation, `#{key}`: read it with transcript_read before redoing anything, and carry on from where it got to."
 
@@ -865,7 +864,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
   defp free_time_since(resident_id) do
     window = DateTime.add(Clock.now(), -@free_time_window, :second)
 
-    case Scope.resident(resident_id, fn -> Store.work_queue() end) do
+    case Scope.resident(resident_id, fn -> Store.work_line() end) do
       %{care_skipped_at: %DateTime{} = skipped} ->
         if DateTime.compare(skipped, window) == :gt, do: skipped, else: window
 

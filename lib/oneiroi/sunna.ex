@@ -442,8 +442,8 @@ defmodule Oneiroi.Sunna do
   defexport(work_stopped(resident_id), do: WorkLoop.stopped(resident_id))
 
   @doc "The work line: what runs, why it rests, and its runs (sunna#33, #102); both parties' read."
-  @spec work_queue(String.t()) :: map()
-  defexport(work_queue(resident_id), do: WorkLoop.queue(resident_id))
+  @spec work_line(String.t()) :: map()
+  defexport(work_line(resident_id), do: WorkLoop.line(resident_id))
 
   # ---- the house queue (sunna#80) ----
 

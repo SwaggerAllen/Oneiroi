@@ -3296,7 +3296,7 @@ defmodule Oneiroi.Brain.Tools do
       lines
   end
 
-  defp call("work_list", _args, turn), do: work_text(Oneiroi.Sunna.work_queue(turn.resident_id))
+  defp call("work_list", _args, turn), do: work_text(Oneiroi.Sunna.work_line(turn.resident_id))
 
   defp call("tool_request", args, turn),
     do: ask(turn, "tool", args["tool"], args["why"], @asked["tool"])

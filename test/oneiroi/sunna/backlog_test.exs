@@ -164,7 +164,7 @@ defmodule Oneiroi.Sunna.BacklogTest do
   end
 
   defp end_run(ctx) do
-    %{running_act: act} = Sunna.work_queue(ctx.id)
+    %{running_act: act} = Sunna.work_line(ctx.id)
 
     if act do
       {:ok, _} =
