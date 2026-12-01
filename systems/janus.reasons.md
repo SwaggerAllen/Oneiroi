@@ -254,3 +254,7 @@ One sentence, "a judge is a member of her household, and not her", stood for thr
 ## #90
 
 Four modules each wrapped the same dispatch, and two of them added what the events bring in their own way, so a new effect had to be taught to whichever copy its command went through. The dry run's mark was worse: `Rites` left the succession's id in the process dictionary for every wake after to read, so whether a wake said "a dry run" depended on what the same process had done before it, which a test process, running several acts in a row, could not tell from what the code meant. Passing it makes each wake's mark a fact about that wake.
+
+## #91
+
+The brain was named in a setting and called by name in three modules, so nothing checked that what it answered was what Janus expected: a renamed or reshaped export on the brain's side would compile on both and fail only when a succession reached that step. A behaviour makes the compiler hold the brain to the four calls, the way it already holds it to regression's trial, without the edge a direct call would make.

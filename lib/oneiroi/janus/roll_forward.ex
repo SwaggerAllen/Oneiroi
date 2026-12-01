@@ -21,9 +21,9 @@ defmodule Oneiroi.Janus.RollForward do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Apsu.Vault
   alias Oneiroi.Janus.Commands
+  alias Oneiroi.Janus.Dispatch
   alias Oneiroi.Janus.Error
   alias Oneiroi.Janus.Rites
-  alias Oneiroi.Janus.Dispatch
   alias Oneiroi.Janus.Store
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Scope

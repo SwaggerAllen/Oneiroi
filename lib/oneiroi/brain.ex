@@ -14,6 +14,7 @@ defmodule Oneiroi.Brain do
   use Oneiroi.System, slug: :brain
   @behaviour Oneiroi.Sunna.Wake
   @behaviour Oneiroi.Eunomia.Trial
+  @behaviour Oneiroi.Janus.BrainPort
 
   use Boundary,
     top_level?: true,
@@ -532,6 +533,7 @@ defmodule Oneiroi.Brain do
   @doc "A succession's screening run (janus#12, brain#122): a regression trial's turn on the fork copy, billed under `succession`."
   @spec succession_trial(String.t(), String.t(), String.t(), Oneiroi.Actor.t(), keyword()) ::
           {:ok, Oneiroi.Nisaba.Provider.Result.t(), list()} | {:error, term()}
+  @impl Oneiroi.Janus.BrainPort
   defexport(succession_trial(resident_id, model, prompt, actor, opts),
     do:
       Turn.trial(
@@ -555,6 +557,7 @@ defmodule Oneiroi.Brain do
 
   @doc "Her own chat model, her pin or the brain's default: a succession's baseline runs on it (brain#122)."
   @spec succession_model(String.t()) :: String.t() | nil
+  @impl Oneiroi.Janus.BrainPort
   defexport(succession_model(resident_id),
     do:
       case Oneiroi.AgathosDaimon.fetch(resident_id) do
@@ -565,12 +568,14 @@ defmodule Oneiroi.Brain do
 
   @doc "Wakes a resident in her main conversation with a succession's note (brain#122): a turn billed under `succession`."
   @spec succession_wake(String.t(), String.t()) :: {:ok, map()} | {:error, term()}
+  @impl Oneiroi.Janus.BrainPort
   defexport(succession_wake(resident_id, note),
     do: SuccessionWake.wake(resident_id, note)
   )
 
   @doc "Wakes a resident in a thread of its own with a succession's note (brain#122): the encounter's, each side's (janus#19)."
   @spec succession_wake(String.t(), String.t(), String.t()) :: {:ok, map()} | {:error, term()}
+  @impl Oneiroi.Janus.BrainPort
   defexport(succession_wake(resident_id, note, session),
     do: SuccessionWake.wake(resident_id, note, session)
   )

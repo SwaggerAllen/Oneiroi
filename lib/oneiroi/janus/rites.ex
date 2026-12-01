@@ -16,11 +16,12 @@ defmodule Oneiroi.Janus.Rites do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Apsu.Jobs
   alias Oneiroi.Gaia
+  alias Oneiroi.Janus.BrainPort
   alias Oneiroi.Janus.Commands
   alias Oneiroi.Janus.Disclosure
+  alias Oneiroi.Janus.Dispatch
   alias Oneiroi.Janus.Error
   alias Oneiroi.Janus.Events
-  alias Oneiroi.Janus.Dispatch
   alias Oneiroi.Janus.Steps
   alias Oneiroi.Janus.Steps.Room
   alias Oneiroi.Janus.Store
@@ -677,5 +678,5 @@ defmodule Oneiroi.Janus.Rites do
   defp marked(note, of),
     do: if(match?(%{dry_run: true}, current(of)), do: @dry <> note, else: note)
 
-  defp brain, do: Oneiroi.Config.fetch!(:janus, :brain)
+  defp brain, do: BrainPort.impl()
 end

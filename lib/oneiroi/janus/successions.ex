@@ -19,15 +19,16 @@ defmodule Oneiroi.Janus.Successions do
   alias Oneiroi.Config
   alias Oneiroi.Config.Secret
   alias Oneiroi.Gaia
+  alias Oneiroi.Janus.BrainPort
   alias Oneiroi.Janus.C0
   alias Oneiroi.Janus.Check
   alias Oneiroi.Janus.Commands
+  alias Oneiroi.Janus.Dispatch
   alias Oneiroi.Janus.Error
   alias Oneiroi.Janus.Events
   alias Oneiroi.Janus.Judges
   alias Oneiroi.Janus.Readiness
   alias Oneiroi.Janus.Rites
-  alias Oneiroi.Janus.Dispatch
   alias Oneiroi.Janus.Steps
   alias Oneiroi.Janus.Steps.Next
   alias Oneiroi.Janus.Store
@@ -1612,7 +1613,7 @@ defmodule Oneiroi.Janus.Successions do
 
   defp no_succession, do: Error.new(:janus_no_succession, :janus_screening_none)
 
-  defp brain, do: Config.fetch!(:janus, :brain)
+  defp brain, do: BrainPort.impl()
 
   @doc "The resident's latest succession as recorded, or nil."
   @spec status(String.t()) :: Store.Succession.t() | nil

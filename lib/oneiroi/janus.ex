@@ -60,6 +60,7 @@ defmodule Oneiroi.Janus do
       Check,
       CheckFixture,
       CheckWorker,
+      BrainPort,
       {Events, []},
       {Commands, []},
       {Store, []}
