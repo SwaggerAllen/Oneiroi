@@ -191,6 +191,9 @@ defmodule Oneiroi.Brain.QueueTools do
     ]
   end
 
+  @doc "A trial's answer to one of its writes: as on success, with nothing run (`Oneiroi.Brain.Tools.trial/3`)."
+  def answered(_name, _args, turn), do: {"Done.", turn}
+
   @doc "Runs a queue tool for the turn's resident."
   def call(name, args, turn) do
     case Gaia.resident_household(turn.resident_id) do

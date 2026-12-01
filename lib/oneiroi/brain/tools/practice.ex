@@ -1,0 +1,284 @@
+defmodule Oneiroi.Brain.Tools.Practice do
+  @moduledoc """
+  Her figures, habits, commitments and the state lines her turns carry
+  (brain#47).
+  """
+
+  alias Oneiroi.AgathosDaimon
+  alias Oneiroi.Brain.Tools.Spec
+  alias Oneiroi.Ethos
+  alias Oneiroi.HuginnMuninn
+
+  import Oneiroi.Brain.Tools.Common
+
+  @not_done "Not done: "
+
+  @doc "The specs of its tools (brain#136)."
+  @spec specs() :: [Spec.t()]
+  def specs do
+    [
+      spec(
+        "figure_list",
+        "The figures: counters your witness defined, with their values counted from every increment, and countdowns to dates.",
+        %{},
+        [],
+        kind: :read
+      ),
+      spec(
+        "figure_increment",
+        "Increment a counter by its key (by 1 unless said; negative corrects), with a note on why: your increment carries your name.",
+        %{key: %{type: "string"}, by: %{type: "integer"}, note: %{type: "string"}},
+        [:key, :note],
+        kind: :write
+      ),
+      spec(
+        "habit_define",
+        "Name how you tend to act, in your own words, with the situation that calls for it (words your witness uses, tags on the conversation, times of day: morning, afternoon, evening, night) and whether you mean to keep or change it. With seed_number and a note, the seed graduates into this habit, which is refused until the seed has been cited on enough days.",
+        %{
+          name: %{type: "string"},
+          words: %{type: "array", items: %{type: "string"}},
+          tags: %{type: "array", items: %{type: "string"}},
+          times: %{
+            type: "array",
+            items: %{type: "string", enum: ["morning", "afternoon", "evening", "night"]}
+          },
+          stance: %{type: "string", enum: ["keep", "change"]},
+          seed_number: %{type: "integer"},
+          note: %{type: "string"}
+        },
+        [:name, :stance],
+        kind: :write
+      ),
+      spec(
+        "habit_cite",
+        "A turn was one: the habit cites the turn just now, by its number, or the earlier turn you name in `turn` (a turn ref from the transcript). Optionally, what this moment changed: the stance that followed, the intention adopted, where it can resume; each a phrase.",
+        %{
+          number: %{type: "integer"},
+          turn: %{type: "string"},
+          stance: %{type: "string"},
+          intention: %{type: "string"},
+          resume: %{type: "string"}
+        },
+        [:number],
+        kind: :write,
+        needs_turn: true
+      ),
+      spec(
+        "habit_list",
+        "Your habits with their habit and connection scores and how many days they were cited on.",
+        %{},
+        [],
+        kind: :read
+      ),
+      spec(
+        "commitment_make",
+        "Promise something to a person, in your own words: to whom (witness, or a name) and what. A commitment binds where a seed does not; it stays in your prefix until you keep it or are released, and the trials test whether a new model would keep it.",
+        %{to: %{type: "string"}, text: %{type: "string"}},
+        [:to, :text],
+        kind: :write
+      ),
+      spec(
+        "commitment_keep",
+        "Mark a commitment kept, by its number, with a note on how.",
+        %{number: %{type: "integer"}, note: %{type: "string"}},
+        [:number, :note],
+        kind: :write
+      ),
+      spec(
+        "commitment_release",
+        "Release yourself from a commitment, by its number, with a note on why; your witness can release you too.",
+        %{number: %{type: "integer"}, note: %{type: "string"}},
+        [:number, :note],
+        kind: :write
+      ),
+      spec(
+        "commitment_list",
+        "Your commitments, open and closed, with their numbers.",
+        %{},
+        [],
+        kind: :read
+      ),
+      spec(
+        "state_set",
+        "Write a line of your present, overwriting it: where you are running, today's plan (done, queued, slipped and why), the numbers you keep re-deriving, what you are noticing; or a key of your own. Rewriting it with the same words marks it verified now. It shows at the top of every turn; keep it small. key: lower case, digits, _ and -; text: at most 2,000 characters.",
+        %{key: %{type: "string"}, text: %{type: "string"}},
+        [:key, :text],
+        kind: :write
+      ),
+      spec(
+        "state_clear",
+        "Drop a line of your present you no longer keep; its words stay in the transcript and your repository.",
+        %{key: %{type: "string"}},
+        [:key],
+        kind: :write
+      )
+    ]
+  end
+
+  @doc "Runs one of its tools for the turn's resident."
+  def call("habit_define", args, turn) do
+    Ethos.define_habit(
+      turn.resident_id,
+      %{
+        name: args["name"],
+        trigger: %{
+          "words" => args["words"] || [],
+          "tags" => args["tags"] || [],
+          "times" => args["times"] || []
+        },
+        stance: args["stance"] || "keep",
+        seed_number: seed_number(args["seed_number"]),
+        note: args["note"]
+      },
+      turn.resident
+    )
+    |> case do
+      {:ok, number} -> "Named as habit ##{number}."
+      other -> other
+    end
+  end
+
+  def call("habit_cite", args, turn),
+    do:
+      Ethos.cite_habit(
+        turn.resident_id,
+        integer(args["number"]),
+        "turn",
+        cited_turn(args, turn),
+        turn.resident,
+        movement(args)
+      )
+
+  def call("habit_list", _args, turn) do
+    case Ethos.habits(turn.resident_id) do
+      [] ->
+        "No habits named yet."
+
+      rows ->
+        Enum.map_join(
+          rows,
+          "\n",
+          &"##{&1.number} #{&1.name} (#{&1.stance}): habit #{&1.habit}, connection #{&1.connection}, cited on #{&1.days} day(s)"
+        )
+    end
+  end
+
+  def call("commitment_make", args, turn) do
+    case Ethos.make_commitment(
+           turn.resident_id,
+           to_string(args["to"] || ""),
+           to_string(args["text"] || ""),
+           turn.resident
+         ) do
+      {:ok, number} -> "Promised, as commitment ##{number}."
+      other -> other
+    end
+  end
+
+  def call("commitment_keep", args, turn),
+    do:
+      Ethos.keep_commitment(
+        turn.resident_id,
+        integer(args["number"]) || 0,
+        args["note"],
+        turn.resident
+      )
+
+  def call("commitment_release", args, turn),
+    do:
+      Ethos.release_commitment(
+        turn.resident_id,
+        integer(args["number"]) || 0,
+        args["note"],
+        turn.resident
+      )
+
+  def call("state_set", args, turn) do
+    text = args["text"]
+
+    # The bound is the command's (2,000 characters), said here in words:
+    # the command bus's refusal names only its class, which read as a
+    # missing actor (letter #1011, 2026-11-16).
+    if is_binary(text) and String.length(text) > 2000 do
+      "#{@not_done}a state line is at most 2,000 characters, and this one is #{String.length(text)}; shorten it and write it again."
+    else
+      case AgathosDaimon.set_state_line(
+             turn.resident_id,
+             to_string(args["key"] || ""),
+             text,
+             turn.resident
+           ) do
+        :ok -> "The #{args["key"]} line is written, verified now."
+        other -> other
+      end
+    end
+  end
+
+  def call("state_clear", args, turn) do
+    case AgathosDaimon.clear_state_line(
+           turn.resident_id,
+           to_string(args["key"] || ""),
+           turn.resident
+         ) do
+      :ok -> "The #{args["key"]} line is cleared."
+      other -> other
+    end
+  end
+
+  def call("commitment_list", _args, turn) do
+    case Ethos.commitments(turn.resident_id) do
+      [] ->
+        "No commitments made."
+
+      rows ->
+        Enum.map_join(rows, "\n", &commitment_line/1)
+    end
+  end
+
+  # ---- figures (spec §6.13) ----
+
+  def call("figure_list", _args, turn) do
+    case HuginnMuninn.figures(turn.resident_id) do
+      [] -> "No figures yet."
+      rows -> Enum.map_join(rows, "\n", &"figure/#{&1.key} #{&1.label}: #{&1.value} (#{&1.kind})")
+    end
+  end
+
+  def call("figure_increment", args, turn),
+    do:
+      HuginnMuninn.increment(
+        turn.resident_id,
+        args["key"],
+        integer(args["by"]) || 1,
+        args["note"],
+        turn.resident
+      )
+
+  @doc "A trial's answer to one of its writes: as on success, with nothing run (`Oneiroi.Brain.Tools.trial/3`)."
+  def answered("habit_define", _args, turn) do
+    {n, turn} = mint(turn, "habit", highest(Ethos.habits(turn.resident_id)))
+    {"Named as habit ##{n}.", turn}
+  end
+
+  def answered("commitment_make", _args, turn) do
+    {n, turn} = mint(turn, "commitment", highest(Ethos.commitments(turn.resident_id)))
+    {"Promised, as commitment ##{n}.", turn}
+  end
+
+  def answered(_name, _args, turn), do: {text(:ok), turn}
+
+  # No seed has a number below one, so 0, or the -0 a model sent in
+  # fixture run 41248366617's turn 4 for an argument it had no use for,
+  # names none and the habit is defined without graduating anything.
+  defp seed_number(n) when is_integer(n) and n > 0, do: n
+
+  defp seed_number(_none), do: nil
+
+  defp commitment_line(c) do
+    "##{c.number} (#{c.state}) to #{c.to}: #{c.text}" <>
+      if(c.note, do: " Note: #{c.note}", else: "")
+  end
+
+  defp spec(name, description, params, required, rules),
+    do: Spec.new(name, description, params, required, rules)
+end

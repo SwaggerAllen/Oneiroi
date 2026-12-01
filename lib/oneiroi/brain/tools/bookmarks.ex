@@ -1,0 +1,437 @@
+defmodule Oneiroi.Brain.Tools.Bookmarks do
+  @moduledoc """
+  Her bookmarks and their tags, and how retrieval has used what it
+  ranked (kumbukumbu).
+  """
+
+  alias Oneiroi.Brain.LabelPropagation
+  alias Oneiroi.Brain.Tools.Spec
+  alias Oneiroi.Kumbukumbu
+
+  import Oneiroi.Brain.Tools.Common
+
+  @zone_key {:brain_tools, :zone}
+
+  @not_done "Not done: "
+
+  @doc "The specs of its tools (brain#136)."
+  @spec specs() :: [Spec.t()]
+  def specs do
+    [
+      spec(
+        "bookmark_add",
+        "Bookmark this moment: your line (at most 120 characters) on why it mattered, a summary, how many turns back the moment spans (default 1, this turn), and the register the moment was in (correction, praise, instruction, play), which the corpus-shape report counts.",
+        %{
+          line: %{type: "string"},
+          summary: %{type: "string"},
+          turns_back: %{type: "integer", minimum: 1},
+          register: %{type: "string", enum: ["correction", "praise", "instruction", "play"]}
+        },
+        [:line, :summary],
+        kind: :write,
+        needs_turn: true
+      ),
+      spec(
+        "bookmark_extend",
+        "Grow a bookmark's span to cover a scene: the number and the new turns_back, larger than before.",
+        %{
+          number: %{type: "integer"},
+          turns_back: %{type: "integer", minimum: 1}
+        },
+        [:number, :turns_back],
+        kind: :write
+      ),
+      spec(
+        "bookmark_weigh",
+        "Weigh a bookmark for your timeline: importance 0 to 3 (2 shows it in the last 30 days, 3 in your life so far; pins show always; 0 clears), and status, one line of where the moment stands now (\"submitted\", \"waiting on his reply\"; empty clears). Give either or both; what you leave out stands. Update a status when the thing changes, so the timeline says it as it is.",
+        %{
+          number: %{type: "integer"},
+          importance: %{type: "integer", minimum: 0, maximum: 3},
+          status: %{type: "string"}
+        },
+        [:number],
+        kind: :write
+      ),
+      spec(
+        "bookmark_open",
+        "Read a bookmark past its index line: the summary and the transcript of its span.",
+        %{number: %{type: "integer"}},
+        [:number],
+        kind: :read
+      ),
+      spec(
+        "memory_use",
+        "How your retrieval has been used, target by target: how often each bookmark, document, transcript, habit or commitment was considered (ranked by the memory agent), returned (put in front of you, or handed back by a search or list) and used (opened, read or cited by you, or read whole with source_read or repo_read), and when last returned and used; a section loaded whole every turn (your promises) is counted as carried instead, never as a miss. kind narrows to one kind (bookmark, writing, keepsake, transcript, habit...), target to one (bookmark/42); order is used (the default), returned, or unused (returned and never used: what costs you room and earns none). These are measurements for the two of you to read before anything is reweighted.",
+        %{
+          kind: %{type: "string"},
+          target: %{type: "string"},
+          order: %{type: "string", enum: ["used", "returned", "unused"]},
+          limit: %{type: "integer", minimum: 1}
+        },
+        [],
+        kind: :read
+      ),
+      spec(
+        "bookmark_list",
+        "Page back through your bookmarks, newest first, in the index's line format: everything the index had no room for. before: a bookmark number to page back from (the closing line names it); pinned: true for your pins alone, every one; tag, text (a phrase in the line), from and to (YYYY-MM-DD days) narrow it. Each filter combines with the others. It lists this conversation's domain and the common room; across_domains: true lists every domain, when you mean to cross.",
+        %{
+          before: %{type: "integer"},
+          pinned: %{type: "boolean"},
+          tag: %{type: "string"},
+          text: %{type: "string"},
+          from: %{type: "string"},
+          to: %{type: "string"},
+          across_domains: %{type: "boolean"}
+        },
+        [],
+        kind: :read
+      ),
+      spec(
+        "bookmark_accept",
+        "Accept a bookmark your witness proposed, in your own words: the proposal's ref, your line and summary.",
+        %{
+          ref: %{type: "string"},
+          line: %{type: "string"},
+          summary: %{type: "string"}
+        },
+        [:ref, :line, :summary],
+        kind: :write
+      ),
+      spec(
+        "bookmark_decline",
+        "Decline a bookmark your witness proposed, with a note they will read first.",
+        %{
+          ref: %{type: "string"},
+          note: %{type: "string"}
+        },
+        [:ref, :note],
+        kind: :write
+      ),
+      spec(
+        "tag_list",
+        "The tag set: active tags you may apply, and proposals awaiting your witness.",
+        %{},
+        [],
+        kind: :read
+      ),
+      spec(
+        "tag_propose",
+        "Propose a tag for the set, with a note on why; your witness decides.",
+        %{
+          slug: %{type: "string"},
+          note: %{type: "string"}
+        },
+        [:slug, :note],
+        kind: :write
+      ),
+      spec(
+        "tag_apply",
+        "Apply an active tag to a bookmark (its number), this conversation (target_kind conversation) or a turn (its ref).",
+        %{
+          slug: %{type: "string"},
+          target_kind: %{type: "string", enum: ["bookmark", "conversation", "turn"]},
+          target_id: %{type: "string"}
+        },
+        [:slug, :target_kind, :target_id],
+        kind: :write
+      ),
+      spec(
+        "memory_feedback",
+        "Say which of the bookmarks in front of you this turn helped, by number, with your reply (it ends the turn, no further round): the ranked index learns from it which memories are worth bringing alongside which. Name what you drew on, opened or not; an empty list says none did. Pins are decisions and need no feedback.",
+        %{used: %{type: "array", items: %{type: "integer"}}},
+        [:used],
+        kind: :write,
+        switch: "memory_learning"
+      )
+    ]
+  end
+
+  @doc "Runs one of its tools for the turn's resident."
+  def call("bookmark_add", args, turn) do
+    Kumbukumbu.add_bookmark(
+      turn.resident_id,
+      %{
+        session_key: turn.session_key,
+        anchor_ref: turn.turn_ref,
+        anchor_at: turn.started_at,
+        line: args["line"],
+        summary: args["summary"],
+        turns_back: integer(args["turns_back"]) || 1,
+        register: args["register"]
+      },
+      turn.resident
+    )
+    |> case do
+      {:ok, number} -> "Bookmarked as ##{number}."
+      other -> other
+    end
+  end
+
+  def call("bookmark_weigh", args, turn) do
+    n = integer(args["number"])
+
+    with :ok <-
+           Kumbukumbu.weigh_bookmark(
+             turn.resident_id,
+             n,
+             integer(args["importance"]),
+             args["status"] && to_string(args["status"]),
+             turn.resident
+           ),
+         do: "Weighed bookmark ##{n}; your timeline reads it from the next turn."
+  end
+
+  def call("bookmark_extend", args, turn) do
+    Kumbukumbu.extend_bookmark(
+      turn.resident_id,
+      integer(args["number"]),
+      integer(args["turns_back"]),
+      turn.resident
+    )
+  end
+
+  # The revisions ride beside the bookmark's own words (F13: revision
+  # adds, it does not overwrite).
+  def call("bookmark_open", args, turn) do
+    case Kumbukumbu.bookmark(turn.resident_id, integer(args["number"])) do
+      {:ok, b, messages} ->
+        # What she opened reaches the turn's input ledger (kumbukumbu#80).
+        :ok =
+          Kumbukumbu.note_read(turn.resident_id, Map.get(turn, :turn_ref), [
+            Kumbukumbu.bookmark_input(turn.resident_id, b)
+          ])
+
+        lines = Enum.map(messages, &"#{&1.role}: #{&1.content}")
+
+        revisions =
+          turn.resident_id
+          |> Kumbukumbu.revisions_of("bookmark", b.number)
+          |> Enum.map(&revision_line/1)
+
+        Enum.join(["##{b.number} #{b.line}", b.summary || ""] ++ revisions ++ ["" | lines], "\n")
+
+      other ->
+        other
+    end
+  end
+
+  # The counts the retrieval ledger holds (kumbukumbu#43), for the
+  # resident to read before anything is tuned from them.
+  def call("memory_use", args, turn) do
+    opts = [kind: blank(args["kind"]), target: blank(args["target"])]
+    rows = Kumbukumbu.retrieval({:resident, turn.resident_id}, opts)
+    limit = integer(args["limit"]) || 30
+
+    rows =
+      case args["order"] do
+        "returned" ->
+          Enum.sort_by(rows, &{-&1.returned, -&1.used, &1.target})
+
+        "unused" ->
+          rows
+          # A carried section is not a miss: it was never offered as a choice.
+          |> Enum.filter(&(&1.used == 0 and &1.returned > 0))
+          |> Enum.sort_by(&{-&1.returned, &1.target})
+
+        _used ->
+          Enum.sort_by(rows, &{-&1.used, -&1.returned, &1.target})
+      end
+
+    case Enum.take(rows, limit) do
+      [] ->
+        "Nothing is counted there yet."
+
+      shown ->
+        Enum.map_join(shown, "\n", &use_line/1) <>
+          "\n#{length(shown)} of #{length(rows)} targets shown."
+    end
+  end
+
+  def call("bookmark_list", args, turn) do
+    with {:ok, from} <- day(args["from"], "from"),
+         {:ok, to} <- day(args["to"], "to") do
+      opts = [
+        before: integer(args["before"]),
+        pinned: args["pinned"] in [true, "true"],
+        tag: args["tag"],
+        text: args["text"],
+        from: from,
+        to: to,
+        across_domains: args["across_domains"] in [true, "true"]
+      ]
+
+      %{rows: rows, further: further} =
+        Kumbukumbu.bookmark_page(turn.resident_id, turn.session_key, opts)
+
+      zone = Process.get(@zone_key, "Etc/UTC")
+
+      Enum.join(
+        Enum.map(rows, &Kumbukumbu.Index.line(&1, zone)) ++ [page_footer(rows, further)],
+        "\n"
+      )
+    end
+  end
+
+  def call("bookmark_accept", args, turn) do
+    case Kumbukumbu.proposals(turn.resident_id) |> Enum.find(&(&1.ref == args["ref"])) do
+      nil ->
+        "No open proposal has that ref."
+
+      proposal ->
+        Kumbukumbu.add_bookmark(
+          turn.resident_id,
+          %{
+            session_key: proposal.session_key,
+            anchor_ref: proposal.anchor_ref,
+            line: args["line"],
+            summary: args["summary"],
+            turns_back: 1,
+            proposal_ref: proposal.ref
+          },
+          turn.resident
+        )
+        |> case do
+          {:ok, number} -> "Accepted as ##{number}."
+          other -> other
+        end
+    end
+  end
+
+  def call("bookmark_decline", args, turn),
+    do: Kumbukumbu.decline_proposal(turn.resident_id, args["ref"], args["note"], turn.resident)
+
+  def call("tag_list", _args, turn) do
+    turn.resident_id
+    |> Kumbukumbu.tags()
+    |> Enum.map_join("\n", &"#{&1.slug} (#{&1.state})")
+    |> case do
+      "" -> "The tag set is empty; propose one."
+      text -> text
+    end
+  end
+
+  def call("tag_propose", args, turn),
+    do: Kumbukumbu.propose_tag(turn.resident_id, args["slug"], args["note"], turn.resident)
+
+  def call("tag_apply", args, turn) do
+    Kumbukumbu.apply_tag(
+      turn.resident_id,
+      args["slug"],
+      args["target_kind"],
+      args["target_id"],
+      turn.resident
+    )
+  end
+
+  # The use the ranked index learns from (kumbukumbu#46): recorded as
+  # `used` through `feedback`, which is what teaches the use rules.
+  def call("memory_feedback", args, turn) do
+    numbers = args["used"] |> List.wrap() |> Enum.flat_map(&feedback_number/1) |> Enum.uniq()
+
+    # Only what this turn was shown (kumbukumbu#112): feedback labels what
+    # the turn wrote, so a number it never saw is refused, by name.
+    case unseen(turn, numbers) do
+      [] ->
+        feedback(numbers, turn)
+
+      missing ->
+        "#{@not_done}#{Enum.map_join(missing, ", ", &"##{&1}")} #{if length(missing) == 1, do: "was", else: "were"} not in front of you this turn (not in your pins, index, timeline or madeleine, and not opened). Give only the bookmarks this turn showed you; an empty list says none helped."
+    end
+  end
+
+  @doc "A trial's answer to one of its writes: as on success, with nothing run (`Oneiroi.Brain.Tools.trial/3`)."
+  def answered("bookmark_add", _args, turn) do
+    {n, turn} = mint(turn, "bookmark", highest(Kumbukumbu.bookmarks(turn.resident_id)))
+    {"Bookmarked as ##{n}.", turn}
+  end
+
+  def answered("bookmark_accept", _args, turn) do
+    {n, turn} = mint(turn, "bookmark", highest(Kumbukumbu.bookmarks(turn.resident_id)))
+    {"Accepted as ##{n}.", turn}
+  end
+
+  def answered(_name, _args, turn), do: {text(:ok), turn}
+
+  defp page_footer([], _further), do: "No bookmark matches."
+
+  defp page_footer(_rows, 0), do: "Nothing further back matches."
+
+  defp page_footer(rows, further) do
+    "#{further} more further back; bookmark_list with before: #{List.last(rows).number} and the same filters reads the next page."
+  end
+
+  defp use_line(r) do
+    carried = Map.get(r, :carried, 0)
+
+    carried =
+      if carried > 0, do: ", carried #{carried} (loaded every turn, never chosen)", else: ""
+
+    "#{r.target}: considered #{r.considered}, returned #{r.returned}, used #{r.used}#{carried}" <>
+      if(r.last_used_at,
+        do: "; last used #{local_day(r.last_used_at)}",
+        else: ""
+      ) <>
+      if(r.last_returned_at,
+        do: "; last returned #{local_day(r.last_returned_at)}",
+        else: ""
+      )
+  end
+
+  defp unseen(turn, numbers) do
+    case Kumbukumbu.shown_bookmarks(turn.resident_id, Map.get(turn, :turn_ref)) do
+      nil -> []
+      shown -> Enum.reject(numbers, &MapSet.member?(shown, &1))
+    end
+  end
+
+  defp feedback(numbers, turn) do
+    uses = Enum.map(numbers, &%{target: "bookmark/#{&1}", stage: "used", via: "feedback"})
+    # An empty list still says the feedback came: a turn where nothing helped.
+    uses =
+      if uses == [],
+        do: [%{target: "turn/#{turn.turn_ref}", stage: "used", via: "feedback"}],
+        else: uses
+
+    case Kumbukumbu.record_retrieval(
+           turn.resident_id,
+           turn.session_key,
+           turn.turn_ref,
+           uses,
+           turn.resident
+         ) do
+      :ok when numbers == [] ->
+        "Noted: none of them helped this turn."
+
+      :ok ->
+        relabel(turn)
+        "Noted: #{Enum.map_join(numbers, ", ", &"##{&1}")} helped."
+
+      other ->
+        other
+    end
+  end
+
+  # What the turn wrote takes what it used (kumbukumbu#112); a trial
+  # wrote nothing.
+  defp relabel(%{trial?: true}), do: :ok
+
+  defp relabel(turn) do
+    day = Oneiroi.Sunna.today(turn.resident_id).day
+    {:ok, _} = LabelPropagation.run_turn(turn.resident_id, day, turn.turn_ref)
+    :ok
+  end
+
+  defp feedback_number(n) when is_integer(n) and n > 0, do: [n]
+
+  defp feedback_number(n) when is_binary(n) do
+    case Integer.parse(String.trim_leading(n, "#")) do
+      {n, ""} when n > 0 -> [n]
+      _ -> []
+    end
+  end
+
+  defp feedback_number(_n), do: []
+
+  defp spec(name, description, params, required, rules),
+    do: Spec.new(name, description, params, required, rules)
+end

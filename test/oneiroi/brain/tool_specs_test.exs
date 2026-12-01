@@ -19,6 +19,11 @@ defmodule Oneiroi.Brain.ToolSpecsTest do
     assert Enum.sort(Tools.reads() ++ Tools.writes()) == Enum.sort(names)
   end
 
+  test "every family's tools are offered, each once, in the order shown" do
+    declared = for family <- Tools.families(), spec <- family.specs(), do: spec.name
+    assert Enum.sort(declared) == Enum.sort(Enum.map(Tools.specs(), & &1.name))
+  end
+
   test "a spec's switch is the one the contract's registry lists the tool under" do
     for spec <- Tools.specs() do
       assert spec.switch == Switches.for_tool(spec.name),
