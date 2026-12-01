@@ -14,6 +14,7 @@ defmodule Oneiroi.Fixtures do
       Oneiroi.Janus,
       Oneiroi.Seshat,
       Oneiroi.Nisaba,
+      Oneiroi.Sunna,
       Oneiroi.DataCase,
       Oban
     ]
