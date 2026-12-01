@@ -872,3 +872,7 @@ A judge's reasoning over another resident's candidates is hers until she shares 
 
 ## #120
 The platform could rule itself out as the author of a corrupted context but could not show the input, because the assembled text is kept nowhere and keeping it would keep words the resident never chose to keep. A digest and a length keep nothing readable and still settle the question: what was sent either matches what should have been, or does not.
+
+## #121
+"No such failure" for one he settled a moment ago in the other view is true of the open list and false of what he is looking at; naming how it was settled lets either view say so instead of showing an error. A timed-out wait reported as a failure invited a second settle that the aggregate would refuse, for an act that had worked.
+

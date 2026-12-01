@@ -35,6 +35,9 @@ export interface Outgoing {
   // The domain it was sent in (kumbukumbu#72), sent again with it: a
   // slug, null for the common room, absent for the conversation's own.
   domain?: string | null;
+  // Its failure was read back from the server's record (brain#143), so
+  // that record's settling, from the chat or the bell, settles it here.
+  recorded?: boolean;
 }
 
 // The states a turn is under way in: taken and not yet answered.
@@ -67,8 +70,22 @@ export function failedFrom(items: Outgoing[], failures: { turn_ref: string; reas
   const by = new Map(failures.map((f) => [f.turn_ref, f.reason]));
   return items.reduce<Outgoing[]>((out, i) => {
     const reason = by.get(i.ref) ?? (i.into !== undefined ? by.get(i.into) : undefined);
-    return reason !== undefined && i.state !== 'failed' ? update(out, i.ref, { state: 'failed', error: reason }, now) : out;
+    if (reason === undefined) return out;
+    if (i.state !== 'failed') return update(out, i.ref, { state: 'failed', error: reason, recorded: true }, now);
+    return i.recorded ? out : out.map((o) => (o.ref === i.ref ? { ...o, recorded: true } : o));
   }, items);
+}
+
+// The ref a message's failure is recorded under: the turn it joined, or its own.
+export const failureRef = (item: Outgoing): string => item.into ?? item.ref;
+
+// A failed message whose record is no longer open was settled, here or
+// in the bell (brain#143): one record, two views, so it leaves this one
+// too. Only one read back from the record: a failure just broadcast may
+// not be in the list yet.
+export function settledAway(items: Outgoing[], failures: { turn_ref: string }[]): Outgoing[] {
+  const open = new Set(failures.map((f) => f.turn_ref));
+  return items.filter((i) => !(i.state === 'failed' && i.recorded && !open.has(i.ref) && !(i.into !== undefined && open.has(i.into))));
 }
 
 // A failure the provider refused for credit (brain#88): it needs him to

@@ -51,16 +51,25 @@ The rebuilt client's Chat tab (`design/ui-build.md` P1), at
     its words.
 - **Sending** uses the current client's outbox (brain#45): each message
   is held under its own ref until its turn lands. A message sent while
-  she works is queued. "Not sent" and "No reply came" offer Send again
-  under the same ref, the failure's reason after "No reply" (and
-  "No reply: OpenRouter is out of credits" when the provider refused
-  for credit, brain#88). A turn of this conversation that failed with no
-  message of his waiting on it (a check-in, a wake) shows as a line in
-  the conversation with when and the provider's words, "Add credits"
-  when it was refused for credit, "Run it again" (or "Topped up? Run it
-  again", brain#89) and Dismiss; the failures are read on
-  arrival and every minute, so one that happened while he was away is
-  there when he comes back. A message taken and then never heard of again (a
+  she works is queued. "Not sent" offers Send again under the same ref
+  and Remove. "No reply" (with the failure's reason, or "No reply:
+  OpenRouter is out of credits" when the provider refused for credit,
+  brain#88) is the server's failure record, the bell's entry too
+  (brain#143), so it offers "Run it again" and Dismiss on that record,
+  never Send again. A turn of this conversation that failed with no
+  message of his waiting on it (a check-in, a wake), or whose message
+  has landed in the transcript, shows as a line in the conversation
+  with when and the provider's words, "Add credits" when it was refused
+  for credit, "Run it again" (or "Topped up? Run it again", brain#89)
+  and Dismiss. Either act settles the one record, so the line and the
+  bell's entry go together, and what the server answered is said under
+  the line: "Started: …", or a refusal in its words when it was run
+  again or dismissed already (a second run is refused, never run). The
+  failures are read on arrival and again on the conversation's change
+  notice (settling one, here or in the bell, is a conversation event),
+  with the slow fallback for a dropped socket, so one that happened
+  while he was away is there when he comes back and one settled in the
+  bell leaves here. A message taken and then never heard of again (a
   queue lost to a restart, or a send answered as a duplicate of a claim
   that died with it) is sent again under its ref every half minute once
   it has sat past the server's turn timeout, so the dead claim is taken

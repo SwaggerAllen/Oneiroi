@@ -1238,6 +1238,10 @@ defmodule Oneiroi.Kumbukumbu.Store do
   def open_failures,
     do: Repo.all(from(f in CaptureFailure, where: is_nil(f.resolved_at), order_by: f.failed_at))
 
+  @doc "A resident's capture failure by its turn's ref, open or settled; nil when there is none."
+  def failure(resident_id, turn_ref),
+    do: Repo.get_by(CaptureFailure, resident_id: resident_id, turn_ref: turn_ref)
+
   @doc "How many turns carried a section by this label, and the last time (brain#68's audit)."
   def shown(label) do
     Repo.one(

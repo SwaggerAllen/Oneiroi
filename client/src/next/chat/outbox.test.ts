@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { batched, creditRefusal, elapsed, failedFrom, failureWords, itemLine, newRef, type Outgoing, remove, settle, statusLine, STUCK_MS, stuck, update } from './outbox';
+import { batched, creditRefusal, elapsed, failedFrom, failureRef, failureWords, itemLine, newRef, type Outgoing, remove, settle, settledAway, statusLine, STUCK_MS, stuck, update } from './outbox';
 
 const item = (ref: string, state: Outgoing['state'], more: Partial<Outgoing> = {}): Outgoing => ({ ref, text: ref, state, attempts: 0, ...more });
 
@@ -59,6 +59,18 @@ describe('outbox', () => {
       ['running', undefined],
       ['failed', 'earlier'],
     ]);
+  });
+
+  // brain#143: one record, two views; settled in the bell, gone here too.
+  it('lets a failed message go once its record is settled, but not one only broadcast', () => {
+    const items = failedFrom([item('a', 'running'), item('b', 'failed'), item('c', 'running', { into: 'x' })], [
+      { turn_ref: 'a', reason: 'crashed' },
+      { turn_ref: 'x', reason: 'crashed' },
+    ]);
+    expect(items.map((i) => i.recorded)).toEqual([true, undefined, true]);
+    expect(failureRef(items[2])).toBe('x');
+    expect(settledAway(items, [{ turn_ref: 'x' }]).map((i) => i.ref)).toEqual(['b', 'c']);
+    expect(settledAway(items, []).map((i) => i.ref)).toEqual(['b']);
   });
 
   it('says why a message did not go or was not answered', () => {

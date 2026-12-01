@@ -484,7 +484,12 @@ defmodule OneiroiWeb.ConversationController do
            note: %Schema{type: :string}
          }
        }},
-    responses: [no_content: "resolved"]
+    responses: [
+      no_content: "resolved",
+      ok:
+        {"already settled, from the chat or the bell (brain#143): nothing done, and how it was settled",
+         "application/json", %Schema{type: :object}}
+    ]
   )
 
   def resolve(conn, %{
@@ -497,6 +502,11 @@ defmodule OneiroiWeb.ConversationController do
     case Kumbukumbu.resolve_failure(id, key, turn_ref, how, note, actor(conn)) do
       :ok ->
         send_resp(conn, 204, "")
+
+      # One failure, two views (brain#143): settled in the other already,
+      # so there is nothing to do, and the answer says so.
+      {:error, %{kind: :kumbukumbu_failure_settled, details: details}} ->
+        json(conn, %{already: Keyword.get(details, :how)})
 
       {:error, %{kind: :kumbukumbu_no_such_failure} = e} ->
         error(conn, 404, e)
@@ -518,18 +528,24 @@ defmodule OneiroiWeb.ConversationController do
 
   operation(:retry,
     summary:
-      "Run a failed turn again (brain#89): free time and a round run now under a one-off slot, a check-in's wake again with its note, any other failure in the main chat a wake saying so; settled as retried at once, the turn started in the background. 202 with what it does",
+      "Run a failed turn again (brain#89): free time and a round run now under a one-off slot, a check-in's wake again with its note, any other failure in the main chat a wake saying so; settled as retried at once, with every other open failure the same turn answers (brain#143), the turn started once in the background. 202 with what it does",
     parameters: [id: [in: :path, type: :string], turn_ref: [in: :path, type: :string]],
     responses: [
       accepted: {"what it does", "application/json", %Schema{type: :object}},
-      not_found: "no unsettled failed turn has that ref"
+      not_found: "no failed turn has that ref",
+      conflict:
+        "already run again or dismissed, from the chat or the bell (brain#143): refused, nothing runs"
     ]
   )
+
+  # A failure settled already, from either view: refused in words (brain#143).
+  @settled [:brain_failure_retried, :brain_failure_dismissed]
 
   def retry(conn, %{"id" => id, "turn_ref" => turn_ref}) do
     case Oneiroi.Brain.retry_failure(id, turn_ref, actor(conn)) do
       {:ok, what} -> conn |> put_status(202) |> json(%{started: what})
       {:error, %{kind: :brain_no_such_failure} = e} -> error(conn, 404, e)
+      {:error, %{kind: kind} = e} when kind in @settled -> error(conn, 409, e)
       {:error, e} -> error(conn, 422, e)
     end
   end

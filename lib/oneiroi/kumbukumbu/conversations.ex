@@ -446,8 +446,37 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
       how: how
     }
 
-    with {:ok, _} <- Router.dispatch_sited(command), do: :ok
+    # One failure, settled once wherever it is shown (brain#143): one
+    # already settled is named so, with how; a wait that timed out was
+    # written (Commanded appends before it waits, nisaba#29).
+    case Router.dispatch_sited(command) do
+      {:ok, _} ->
+        :ok
+
+      {:error, %{cause: :consistency_timeout}} ->
+        :ok
+
+      {:error, %{kind: :kumbukumbu_no_such_failure} = absent} ->
+        case failure(resident_id, turn_ref) do
+          %{resolved_at: %DateTime{}, how: settled} ->
+            {:error,
+             Error.new(:kumbukumbu_failure_settled, :kumbukumbu_conversations_failure_settled,
+               turn_ref: turn_ref,
+               how: settled
+             )}
+
+          _absent_or_open ->
+            {:error, absent}
+        end
+
+      {:error, _} = failed ->
+        failed
+    end
   end
+
+  @doc "A resident's capture failure by its turn's ref, open or settled; nil when there is none."
+  def failure(resident_id, turn_ref),
+    do: Scope.resident(resident_id, fn -> Store.failure(resident_id, turn_ref) end)
 
   def share_session(resident_id, key, note, %Actor{} = actor) do
     command = %Commands.ShareSession{

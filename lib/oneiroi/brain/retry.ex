@@ -9,11 +9,21 @@ defmodule Oneiroi.Brain.Retry do
   before it in the main chat; anything else in the main chat (a letter's
   wake, or a message of his) is a wake of the chat with a note saying so.
 
-  Running again settles the failure as `retried` first, so a second
-  click finds nothing, then runs the turn on the brain's turn
-  supervisor: a turn takes minutes and the click answers at once. A
-  credit refusal's entry runs every refused turn again, each purpose
-  once.
+  Running again settles the failure as `retried` first, then runs the
+  turn on the brain's turn supervisor: a turn takes minutes and the
+  click answers at once. A credit refusal's entry runs every refused
+  turn again, each purpose once.
+
+  One failure is one record with two views, the chat's line and the
+  bell's entry (brain#143; the witness, 2026-12-01: acting on the chat's
+  did not clear the bell's, and clearing them ran duplicate turns). So
+  a retry settles, with its failure, every other open failure the same
+  turn would answer (the same purpose: the main chat's wake, one
+  check-in, free time, a round), and runs that turn once; and a second
+  retry of a failure already settled, from either view, is refused in
+  words (`brain_failure_retried`, `brain_failure_dismissed`), never run.
+  The settling is the aggregate's, one stream at a time, so two clicks
+  at once cannot both pass it.
   """
 
   alias Oneiroi.Actor
@@ -49,8 +59,16 @@ defmodule Oneiroi.Brain.Retry do
   @spec one(String.t(), String.t(), Actor.t()) :: {:ok, String.t()} | {:error, term()}
   def one(resident_id, turn_ref, %Actor{} = actor) do
     with {:ok, failure} <- open_failure(resident_id, turn_ref),
-         {:ok, _settled} <- settle([failure], actor) do
-      what = action(resident_id, failure, kinds(resident_id))
+         kinds = kinds(resident_id),
+         what = action(resident_id, failure, kinds),
+         :ok <- settle_one(failure, actor, "run again") do
+      # The others the same turn answers, settled with it (brain#143).
+      # One another click settled first is passed over: it is settled.
+      for other <- open_failures(resident_id),
+          other.turn_ref != turn_ref,
+          purpose(action(resident_id, other, kinds)) == purpose(what),
+          do: settle_one(other, actor, "answered by the run again of #{turn_ref}")
+
       start(resident_id, what, failure.reason, actor)
       {:ok, label(what)}
     end
@@ -101,17 +119,7 @@ defmodule Oneiroi.Brain.Retry do
       )
 
   defp settle(failures, actor) do
-    results =
-      for f <- failures,
-          do:
-            Kumbukumbu.resolve_failure(
-              f.resident_id,
-              f.session_key,
-              f.turn_ref,
-              "retried",
-              "run again from the bell",
-              actor
-            )
+    results = for f <- failures, do: settle_one(f, actor, "run again")
 
     case Enum.find(results, &(&1 != :ok)) do
       nil -> {:ok, length(failures)}
@@ -119,14 +127,44 @@ defmodule Oneiroi.Brain.Retry do
     end
   end
 
+  # Settled as retried, or refused in words when it already was.
+  defp settle_one(f, actor, note) do
+    case Kumbukumbu.resolve_failure(
+           f.resident_id,
+           f.session_key,
+           f.turn_ref,
+           "retried",
+           note,
+           actor
+         ) do
+      :ok -> :ok
+      {:error, %{kind: :kumbukumbu_failure_settled}} -> settled(f.resident_id, f.turn_ref)
+      {:error, _} = failed -> failed
+    end
+  end
+
   defp open_failure(resident_id, turn_ref) do
     case Enum.find(open_failures(resident_id), &(&1.turn_ref == turn_ref)) do
-      nil ->
+      nil -> settled(resident_id, turn_ref)
+      f -> {:ok, f}
+    end
+  end
+
+  # Why a failure is not open: run again or dismissed already, said so;
+  # or never one.
+  defp settled(resident_id, turn_ref) do
+    case Kumbukumbu.failure(resident_id, turn_ref) do
+      %{resolved_at: %DateTime{}, how: "retried"} ->
+        {:error,
+         Error.new(:brain_failure_retried, :brain_retry_failure_retried, turn_ref: turn_ref)}
+
+      %{resolved_at: %DateTime{}} ->
+        {:error,
+         Error.new(:brain_failure_dismissed, :brain_retry_failure_dismissed, turn_ref: turn_ref)}
+
+      _none ->
         {:error,
          Error.new(:brain_no_such_failure, :brain_retry_failure_absent, turn_ref: turn_ref)}
-
-      f ->
-        {:ok, f}
     end
   end
 

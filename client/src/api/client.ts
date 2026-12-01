@@ -878,9 +878,10 @@ export const api = {
       'GET',
       `/v1/residents/${residentId}/capture-failures`,
     ),
-  // Settle a failed turn (brain#88's Dismiss): marked lost, with a note.
+  // Settle a failed turn (brain#88's Dismiss): marked lost, with a note;
+  // one settled already, in the chat or the bell, answers how (brain#143).
   resolveFailure: (residentId: string, key: string, turnRef: string, note: string) =>
-    call<void>('POST', `/v1/residents/${residentId}/capture-failures/${encodeURIComponent(turnRef)}`, { key, how: 'marked_lost', note }),
+    call<{ already?: string } | undefined>('POST', `/v1/residents/${residentId}/capture-failures/${encodeURIComponent(turnRef)}`, { key, how: 'marked_lost', note }),
   // Run a failed turn again as what it was (brain#89): 202 with what it started.
   retryFailure: (residentId: string, turnRef: string) =>
     call<{ started: string }>('POST', `/v1/residents/${residentId}/capture-failures/${encodeURIComponent(turnRef)}/retry`),

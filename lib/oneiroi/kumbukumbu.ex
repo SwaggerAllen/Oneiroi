@@ -827,6 +827,10 @@ defmodule Oneiroi.Kumbukumbu do
   @spec failures(Oneiroi.Scope.t()) :: [Oneiroi.Kumbukumbu.Store.CaptureFailure.t()]
   defexport(failures(scope), do: Conversations.failures(scope))
 
+  @doc "A resident's capture failure by its turn's ref, open or settled (`resolved_at`, `how`); nil when there is none (brain#143)."
+  @spec failure(String.t(), String.t()) :: Oneiroi.Kumbukumbu.Store.CaptureFailure.t() | nil
+  defexport(failure(resident_id, turn_ref), do: Conversations.failure(resident_id, turn_ref))
+
   @doc "What a turn drew on, in order: the 'drew on N things' inspector (spec §5)."
   @spec injections(Oneiroi.Scope.t(), String.t()) :: [
           Oneiroi.Kumbukumbu.Store.ContextInjection.t()

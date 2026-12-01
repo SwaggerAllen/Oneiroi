@@ -7,9 +7,9 @@
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { api } from '../../api/client';
+import { api, RequestFailed } from '../../api/client';
 import type { Message } from '../../api/types';
-import { failedFrom, loadOutbox, newRef, remove, settle, stuck, update, underWay, type Outgoing } from './outbox';
+import { failedFrom, loadOutbox, newRef, remove, settle, settledAway, stuck, update, underWay, type Outgoing } from './outbox';
 import { compareCursor, mergeNewest, newestCursor } from './page';
 import { useGeneration, useGenerations, type Stream } from '../state/generations';
 import { PUSHED_FALLBACK_MS } from '../live/notices';
@@ -125,34 +125,60 @@ export function useChat(residentId: string) {
   );
 
   // The turns that failed and are not yet settled (brain#54, #88), read on
-  // arrival and every minute: a failure broadcast while the page was away
-  // still marks its message, and a scheduled turn's failure (a check-in,
-  // with no message of his waiting) shows as a line of its own.
+  // arrival and again on the conversation's change notice (a failure
+  // recorded or settled, here or in the bell, is a conversation event),
+  // with the slow fallback for a dropped socket: a failure broadcast
+  // while the page was away still marks its message, one settled in the
+  // bell leaves the chat (brain#143), and a scheduled turn's failure (a
+  // check-in, with no message of his waiting) shows as a line of its own.
   const failuresKey = useMemo(() => ['resident', residentId, 'capture-failures'], [residentId]);
   const failures = useQuery({ queryKey: failuresKey, queryFn: () => api.captureFailures(residentId), enabled: !!key, refetchInterval: PUSHED_FALLBACK_MS });
   useEffect(() => {
-    if (failures.data) setOutbox((o) => failedFrom(o, failures.data));
+    if (failures.data) setOutbox((o) => settledAway(failedFrom(o, failures.data), failures.data));
   }, [failures.data, setOutbox]);
   const unanswered = (failures.data ?? []).filter(
     (f) => f.session_key === key && !outbox.some((i) => i.ref === f.turn_ref || i.into === f.turn_ref) && !messages.some((m) => m.turn_ref === f.turn_ref && m.role === 'assistant'),
   );
+  // One failure, two views (brain#143): the chat's line and the bell's
+  // entry act on the one record, so either act settles both. What the
+  // server answered is said beside the line, a refusal in its words (run
+  // again already, or dismissed); the list reads again on the notice
+  // that settling it sends, and the bell is pushed its own. An answer
+  // that it was settled already means this list missed that notice (a
+  // dropped socket), so it is read again then, once.
+  const [failureSaid, setFailureSaid] = useState<Record<string, string>>({});
+  const say = useCallback((turnRef: string, words: string) => setFailureSaid((s) => ({ ...s, [turnRef]: words })), []);
+  const stale = useCallback(() => void queries.invalidateQueries({ queryKey: failuresKey }), [queries, failuresKey]);
   const dismissFailure = useCallback(
     async (turnRef: string) => {
       if (!key) return;
-      await api.resolveFailure(residentId, key, turnRef, 'dismissed from the chat').catch(() => undefined);
-      void queries.invalidateQueries({ queryKey: failuresKey });
-      void queries.invalidateQueries({ queryKey: ['resident', residentId, 'bell'] });
+      try {
+        const answer = await api.resolveFailure(residentId, key, turnRef, 'dismissed from the chat');
+        if (answer?.already) {
+          say(turnRef, answer.already === 'retried' ? 'Already run again.' : 'Already dismissed.');
+          stale();
+        }
+        setOutbox((o) => o.filter((i) => i.ref !== turnRef && i.into !== turnRef));
+      } catch (e) {
+        say(turnRef, (e as Error).message);
+      }
     },
-    [residentId, key, queries, failuresKey],
+    [residentId, key, say, stale, setOutbox],
   );
-  // Run it again, as what it was (brain#89); the turn arrives on the channel.
+  // Run it again, as what it was (brain#89); once, whichever view asks:
+  // the turn arrives on the channel.
   const retryFailure = useCallback(
     async (turnRef: string) => {
-      await api.retryFailure(residentId, turnRef).catch(() => undefined);
-      void queries.invalidateQueries({ queryKey: failuresKey });
-      void queries.invalidateQueries({ queryKey: ['resident', residentId, 'bell'] });
+      try {
+        const { started } = await api.retryFailure(residentId, turnRef);
+        say(turnRef, `Started: ${started}.`);
+        setOutbox((o) => o.filter((i) => i.ref !== turnRef && i.into !== turnRef));
+      } catch (e) {
+        say(turnRef, (e as Error).message);
+        if (e instanceof RequestFailed && e.status === 409) stale();
+      }
     },
-    [residentId, queries, failuresKey],
+    [residentId, say, stale, setOutbox],
   );
 
   const stop = useCallback(async () => {
@@ -245,6 +271,7 @@ export function useChat(residentId: string) {
     unanswered,
     dismissFailure,
     retryFailure,
+    failureSaid,
     stop,
     jumpTo,
     toNewest,
