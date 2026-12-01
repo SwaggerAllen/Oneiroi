@@ -1046,3 +1046,6 @@ A tool was described in up to ten places, the definition in one and the rules ab
 
 ## #137
 Execution was written three times, and the three had already drifted: the bound on an answer was kept by the turn loop alone, so an adapter's resident and compaction got answers the turn would have cut. One path means a rule added to how a tool runs reaches every caller, and a caller's difference is a named option rather than a copy that forgot something.
+
+## #138
+A resident who has learned one way to read on should find it on every tool that has more to give; four dialects of "there is more" each had to be learned, and two of them named no call at all. The arguments' readers had been copied into four modules and had begun to differ, so the same number could read one way in one tool and another in the next.

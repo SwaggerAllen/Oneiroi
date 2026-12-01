@@ -52,7 +52,7 @@ defmodule Oneiroi.Janus.PreparationTest do
              Janus.set_envelope(ctx.id, 9_000, 9_000, ctx.her)
 
     catalog = tool(ctx, "succession_catalog", %{})
-    assert catalog =~ "1 match; 1 to 1 here, the last of them."
+    assert catalog =~ "1 match; 1 to 1 here."
     # Her model now beside them, and what she spends (janus#38).
     assert catalog =~ "Your model now, fake/model: $1.00 in, $1.00 out"
     assert catalog =~ "your calls have cost about $"

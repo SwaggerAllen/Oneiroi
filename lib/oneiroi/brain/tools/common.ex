@@ -8,13 +8,12 @@ defmodule Oneiroi.Brain.Tools.Common do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.AgathosDaimon.Local
   alias Oneiroi.Brain.LabelPropagation
-  alias Oneiroi.Brain.Page
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat
 
-  @zone_key {:brain_tools, :zone}
+  import Oneiroi.Brain.Tools.Args
 
-  @not_done "Not done: "
+  @zone_key {:brain_tools, :zone}
 
   # The audiences a policy can filter for (kumbukumbu#92): the dyad and
   # her own conversations are hers, so nothing is filtered for them.
@@ -85,10 +84,10 @@ defmodule Oneiroi.Brain.Tools.Common do
         do: sentence(upcase_first(named)) <> " " <> sentence(upcase_first(meaning)),
         else: sentence(meaning)
 
-    @not_done <> lead <> " " <> sentence(upcase_first(remedy))
+    not_done() <> lead <> " " <> sentence(upcase_first(remedy))
   end
 
-  def text({:error, reason}), do: @not_done <> "that did not work: #{inspect(reason)}"
+  def text({:error, reason}), do: not_done() <> "that did not work: #{inspect(reason)}"
 
   def sentence(text),
     do: if(String.ends_with?(text, [".", "?", "!"]), do: text, else: text <> ".")
@@ -113,41 +112,6 @@ defmodule Oneiroi.Brain.Tools.Common do
     end
   end
 
-  def offset(nil), do: {:ok, 0}
-
-  def offset(""), do: {:ok, 0}
-
-  # An offset that is not one is refused with what was given (brain#135).
-  def offset(from) do
-    case integer(from) do
-      n when is_integer(n) and n >= 0 -> {:ok, n}
-      _other -> Page.bad_from(from)
-    end
-  end
-
-  # A day the model names, or none; a day it misspells answers in words.
-  def day(nil, _name), do: {:ok, nil}
-
-  def day("", _name), do: {:ok, nil}
-
-  def day(text, name) do
-    case Date.from_iso8601(to_string(text)) do
-      {:ok, date} -> {:ok, date}
-      {:error, _reason} -> @not_done <> "#{name} is a day written YYYY-MM-DD."
-    end
-  end
-
-  def integer(n) when is_integer(n), do: n
-
-  def integer(s) when is_binary(s) do
-    case Integer.parse(s) do
-      {n, ""} -> n
-      _other -> nil
-    end
-  end
-
-  def integer(_other), do: nil
-
   # Whose words (kumbukumbu#96): hers, the other party's, or both.
   def whose_words(nil), do: {:ok, nil}
 
@@ -163,14 +127,6 @@ defmodule Oneiroi.Brain.Tools.Common do
       :error -> "resident"
     end
   end
-
-  def integer_or(n, _default) when is_integer(n), do: n
-
-  def integer_or(_other, default), do: default
-
-  def blank(nil), do: nil
-
-  def blank(text), do: if(String.trim(to_string(text)) == "", do: nil, else: to_string(text))
 
   def revision_line(r) do
     "Revision #{r.number} (#{r.kind}, #{r.state}, by the #{r.by_kind}) on #{r.target_kind}/#{r.target_id}: #{r.text} (#{r.note})"
@@ -213,7 +169,7 @@ defmodule Oneiroi.Brain.Tools.Common do
   def oracle_audience(kind, to, turn) do
     case named_audience(kind, to, turn) do
       {kind, id} -> {:ok, %{"kind" => kind, "id" => id}}
-      nil -> @not_done <> "no such audience: #{kind} #{to}. Nothing was dispatched."
+      nil -> not_done() <> "no such audience: #{kind} #{to}. Nothing was dispatched."
     end
   end
 

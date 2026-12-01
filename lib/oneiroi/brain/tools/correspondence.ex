@@ -8,9 +8,8 @@ defmodule Oneiroi.Brain.Tools.Correspondence do
   alias Oneiroi.Brain.Page
   alias Oneiroi.Brain.Tools.Spec
 
+  import Oneiroi.Brain.Tools.Args
   import Oneiroi.Brain.Tools.Common
-
-  @not_done "Not done: "
 
   @doc "The specs of its tools (brain#136)."
   @spec specs() :: [Spec.t()]
@@ -135,7 +134,7 @@ defmodule Oneiroi.Brain.Tools.Correspondence do
             "\nThe archived thread #{thread}, from before Oneiroi:\n\n" <> text <> Page.cut(page)
 
         :none ->
-          @not_done <>
+          not_done() <>
             "no archived thread is named #{inspect(thread)}; correspondence_list names them."
       end
     end
@@ -150,7 +149,8 @@ defmodule Oneiroi.Brain.Tools.Correspondence do
         correspondence_whole(m)
 
       _other ->
-        @not_done <> "no message you can read has that number; a blocked sender's was never kept."
+        not_done() <>
+          "no message you can read has that number; a blocked sender's was never kept."
     end
   end
 

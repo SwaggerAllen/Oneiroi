@@ -9,9 +9,8 @@ defmodule Oneiroi.Brain.Tools.Practice do
   alias Oneiroi.Ethos
   alias Oneiroi.HuginnMuninn
 
+  import Oneiroi.Brain.Tools.Args
   import Oneiroi.Brain.Tools.Common
-
-  @not_done "Not done: "
 
   @doc "The specs of its tools (brain#136)."
   @spec specs() :: [Spec.t()]
@@ -200,7 +199,7 @@ defmodule Oneiroi.Brain.Tools.Practice do
     # the command bus's refusal names only its class, which read as a
     # missing actor (letter #1011, 2026-11-16).
     if is_binary(text) and String.length(text) > 2000 do
-      "#{@not_done}a state line is at most 2,000 characters, and this one is #{String.length(text)}; shorten it and write it again."
+      "#{not_done()}a state line is at most 2,000 characters, and this one is #{String.length(text)}; shorten it and write it again."
     else
       case AgathosDaimon.set_state_line(
              turn.resident_id,

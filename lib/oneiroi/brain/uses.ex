@@ -23,6 +23,7 @@ defmodule Oneiroi.Brain.Uses do
   resident's to read before any weighting is tuned from them.
   """
 
+  alias Oneiroi.Brain.Tools.Args
   alias Oneiroi.Seshat
   alias Oneiroi.Seshat.Citations
 
@@ -82,7 +83,7 @@ defmodule Oneiroi.Brain.Uses do
   def from_call(_name, _args, "Not done" <> _, _slug), do: []
 
   def from_call("bookmark_open", args, _output, _slug) do
-    case integer(args["number"]) do
+    case Args.integer(args["number"]) do
       nil -> []
       n -> [use("bookmark/#{n}", "used", "bookmark_open")]
     end
@@ -212,15 +213,4 @@ defmodule Oneiroi.Brain.Uses do
   defp use(target, stage, via), do: %{target: target, stage: stage, via: via}
 
   defp field(map, key), do: Map.get(map, key) || Map.get(map, to_string(key))
-
-  defp integer(n) when is_integer(n), do: n
-
-  defp integer(s) when is_binary(s) do
-    case Integer.parse(s) do
-      {n, ""} -> n
-      _other -> nil
-    end
-  end
-
-  defp integer(_other), do: nil
 end

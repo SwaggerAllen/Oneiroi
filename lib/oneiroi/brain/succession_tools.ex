@@ -14,10 +14,13 @@ defmodule Oneiroi.Brain.SuccessionTools do
   """
 
   alias Oneiroi.AgathosDaimon
+  alias Oneiroi.Brain.Page
   alias Oneiroi.Brain.Tools.Spec
   alias Oneiroi.Gaia
   alias Oneiroi.Janus
   alias Oneiroi.Nisaba
+
+  import Oneiroi.Brain.Tools.Args, except: [blank: 1]
 
   @doc "The tool names."
   def names, do: Enum.map(specs(), & &1.name)
@@ -418,7 +421,8 @@ defmodule Oneiroi.Brain.SuccessionTools do
 
     sent = Enum.map_join(unknown, ", ", &"#{&1}: #{Jason.encode!(args[&1])}")
 
-    "Not done: this call carried #{sent}, which #{name} does not read, so nothing was done. Its arguments are named exactly: #{Enum.join(named, ", ")}. Send the call again with each value under its exact name."
+    not_done() <>
+      "this call carried #{sent}, which #{name} does not read, so nothing was done. Its arguments are named exactly: #{Enum.join(named, ", ")}. Send the call again with each value under its exact name."
   end
 
   defp dry_run?(turn, args) do
@@ -498,19 +502,23 @@ defmodule Oneiroi.Brain.SuccessionTools do
           )
           |> catalog_sort(args["sort"], tools)
 
-        offset = max(int(args["offset"], 0), 0)
-        limit = int(args["limit"], 40) |> max(1) |> min(100)
+        offset = max(integer_or(args["offset"], 0), 0)
+        limit = integer_or(args["limit"], 40) |> max(1) |> min(100)
         page = found |> Enum.drop(offset) |> Enum.take(limit)
 
-        Enum.join(
-          [
-            "Inside the envelope (#{per_million(s.envelope_input_nanos)} in, #{per_million(s.envelope_output_nanos)} out, a million tokens): " <>
-              catalog_count(length(found), offset, length(page)),
-            now_line(prep[:current], pace)
-            | Enum.map(page, &catalog_line(&1, pace, tools))
-          ],
-          "\n"
-        )
+        paged = catalog_paged(args, offset, length(page), length(found))
+
+        Page.header(paged) <>
+          "\n" <>
+          Enum.join(
+            [
+              "Inside the envelope (#{per_million(s.envelope_input_nanos)} in, #{per_million(s.envelope_output_nanos)} out, a million tokens): " <>
+                catalog_count(length(found), offset, length(page)),
+              now_line(prep[:current], pace)
+              | Enum.map(page, &catalog_line(&1, pace, tools))
+            ],
+            "\n"
+          ) <> Page.cut(paged)
     end
   end
 
@@ -812,7 +820,7 @@ defmodule Oneiroi.Brain.SuccessionTools do
   defp act("succession_room", %{"action" => "read"} = args, turn) do
     with {:ok, subject} <- subject(turn, args) do
       case Janus.room(subject, "resident:#{turn.resident_id}") do
-        nil -> "Not done: you are not in that room."
+        nil -> not_done() <> "you are not in that room."
         room -> room_text(room)
       end
     end
@@ -965,7 +973,7 @@ defmodule Oneiroi.Brain.SuccessionTools do
   end
 
   defp act(name, _args, _turn),
-    do: "Not done: #{name} takes one of the actions its description names."
+    do: not_done() <> "#{name} takes one of the actions its description names."
 
   defp thread_text(step, []), do: "The #{step} thread holds nothing yet."
 
@@ -1064,7 +1072,7 @@ defmodule Oneiroi.Brain.SuccessionTools do
 
     case {on_panel, Janus.preparation(subject)} do
       {false, _prep} ->
-        "Not done: you are not on #{name}'s panel; she invites, and joining is yours."
+        not_done() <> "you are not on #{name}'s panel; she invites, and joining is yours."
 
       {true, nil} ->
         "#{name} has no succession underway."
@@ -1261,17 +1269,31 @@ defmodule Oneiroi.Brain.SuccessionTools do
   defp catalog_sort(models, _cheapest, _tools),
     do: Enum.sort_by(models, &{&1.input_nanos + &1.output_nanos, &1.model_id})
 
+  # One read contract (brain#135, #138), paged by `offset`.
+  defp catalog_paged(args, offset, shown, total) do
+    %{
+      tool: "succession_catalog",
+      key: "offset",
+      from: offset,
+      next: if(shown > 0 and offset + shown < total, do: offset + shown),
+      total: total,
+      unit: "models",
+      call:
+        for(
+          key <- ~w(query provider sort limit),
+          args[key] not in [nil, ""],
+          do: {key, args[key]}
+        )
+    }
+  end
+
   defp catalog_count(0, _offset, _shown), do: "none match."
 
   defp catalog_count(total, offset, 0),
     do: "#{total} match, and the page from #{offset} is past the end."
 
-  defp catalog_count(total, offset, shown) when offset + shown < total,
-    do:
-      "#{total} match; #{offset + 1} to #{offset + shown} here, offset #{offset + shown} for more."
-
   defp catalog_count(total, offset, shown),
-    do: "#{total} match; #{offset + 1} to #{offset + shown} here, the last of them."
+    do: "#{total} match; #{offset + 1} to #{offset + shown} here."
 
   # Her model now beside the candidates (janus#38): what she spends,
   # and what her pace costs at its list prices.
@@ -1293,9 +1315,6 @@ defmodule Oneiroi.Brain.SuccessionTools do
         String.capitalize(spent) <> "."
     end
   end
-
-  defp int(n, _default) when is_integer(n), do: n
-  defp int(_other, default), do: default
 
   defp catalog_line(m, pace, tools) do
     {calls, failed} = Map.get(tools, m.model_id, {0, 0})
@@ -1319,7 +1338,7 @@ defmodule Oneiroi.Brain.SuccessionTools do
 
   defp subject(turn, args) do
     case Janus.subject(turn.resident, blank(args["resident"])) do
-      nil -> "Not done: no resident of your household has that name."
+      nil -> not_done() <> "no resident of your household has that name."
       id -> {:ok, id}
     end
   end
@@ -1371,7 +1390,8 @@ defmodule Oneiroi.Brain.SuccessionTools do
   defp unit_text(view, question) when is_integer(question) do
     case Enum.find(view.units, &(&1.question == question)) do
       nil ->
-        "Not done: no question #{question} is yours to judge here; questions here: #{questions(view)}."
+        not_done() <>
+          "no question #{question} is yours to judge here; questions here: #{questions(view)}."
 
       u ->
         tag_line(view) <> one_unit(u, slugs(view))
@@ -1380,7 +1400,8 @@ defmodule Oneiroi.Brain.SuccessionTools do
 
   defp unit_text(view, other),
     do:
-      "Not done: question must be a question's number, and #{inspect(other)} is not one; questions here: #{questions(view)}."
+      not_done() <>
+        "question must be a question's number, and #{inspect(other)} is not one; questions here: #{questions(view)}."
 
   defp one_unit(u, slugs) do
     Enum.join(
@@ -1444,7 +1465,8 @@ defmodule Oneiroi.Brain.SuccessionTools do
   defp tag_named(set, slug) do
     case Enum.find(set, &(&1.slug == slug)) do
       nil ->
-        "Not done: tag must be the slug of one of her accepted tags, and #{inspect(slug)} is not one; her tags: #{tag_slugs(set)}."
+        not_done() <>
+          "tag must be the slug of one of her accepted tags, and #{inspect(slug)} is not one; her tags: #{tag_slugs(set)}."
 
       tag ->
         {:ok, tag}

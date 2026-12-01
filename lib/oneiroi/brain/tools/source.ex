@@ -10,9 +10,8 @@ defmodule Oneiroi.Brain.Tools.Source do
   alias Oneiroi.Brain.Pulls
   alias Oneiroi.Brain.Tools.Spec
 
+  import Oneiroi.Brain.Tools.Args
   import Oneiroi.Brain.Tools.Common
-
-  @not_done "Not done: "
 
   @doc "The specs of its tools (brain#136)."
   @spec specs() :: [Spec.t()]
@@ -109,7 +108,7 @@ defmodule Oneiroi.Brain.Tools.Source do
     case Introspection.search(:source, to_string(args["q"] || "")) do
       {:ok, []} -> "Nothing in the source matches."
       {:ok, hits} -> Enum.map_join(hits, "\n", &"#{&1.path}:#{&1.line}: #{&1.text}")
-      {:error, _} -> @not_done <> "say what to search for."
+      {:error, _} -> not_done() <> "say what to search for."
     end
   end
 
@@ -124,10 +123,10 @@ defmodule Oneiroi.Brain.Tools.Source do
         Enum.map_join(commits, "\n", &"#{&1.sha} #{&1.at} #{&1.author}: #{&1.subject}")
 
       {:error, %{kind: :brain_path_invalid}} ->
-        @not_done <> "a path is relative and plain, with no .. in it."
+        not_done() <> "a path is relative and plain, with no .. in it."
 
       {:error, _e} ->
-        @not_done <> "the history could not be read."
+        not_done() <> "the history could not be read."
     end
   end
 
@@ -155,10 +154,10 @@ defmodule Oneiroi.Brain.Tools.Source do
         Enum.map_join(entries, "\n", &entry_line/1)
 
       {:error, %{kind: :brain_path_absent}} ->
-        @not_done <> "no folder there."
+        not_done() <> "no folder there."
 
       {:error, _} ->
-        @not_done <> "a path is relative and plain, with no .. in it."
+        not_done() <> "a path is relative and plain, with no .. in it."
     end
   end
 
@@ -201,17 +200,17 @@ defmodule Oneiroi.Brain.Tools.Source do
   defp reading_refused(result, path) do
     case result do
       {:error, %{kind: :brain_path_sealed}} ->
-        @not_done <>
+        not_done() <>
           "#{path} is sealed: the judge's prompts are witness-only, by an explicit list."
 
       {:error, %{kind: :brain_path_binary}} ->
-        @not_done <> "#{path} is not text."
+        not_done() <> "#{path} is not text."
 
       {:error, %{kind: :brain_path_absent}} ->
-        @not_done <> "no file at #{path}."
+        not_done() <> "no file at #{path}."
 
       {:error, _} ->
-        @not_done <>
+        not_done() <>
           "#{inspect(path)} is not a path here: a path is relative and plain, with no .. in it."
     end
   end

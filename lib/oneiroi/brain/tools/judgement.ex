@@ -9,6 +9,7 @@ defmodule Oneiroi.Brain.Tools.Judgement do
   alias Oneiroi.Eunomia
   alias Oneiroi.Kumbukumbu
 
+  import Oneiroi.Brain.Tools.Args
   import Oneiroi.Brain.Tools.Common
 
   @doc "The specs of its tools (brain#136)."

@@ -10,9 +10,8 @@ defmodule Oneiroi.Brain.Tools.Household do
   alias Oneiroi.Config
   alias Oneiroi.Seshat
 
+  import Oneiroi.Brain.Tools.Args
   import Oneiroi.Brain.Tools.Common
-
-  @not_done "Not done: "
 
   @doc "The specs of its tools (brain#136)."
   @spec specs() :: [Spec.t()]
@@ -385,7 +384,7 @@ defmodule Oneiroi.Brain.Tools.Household do
 
       "#{how} #{p.path} from #{p.source} (terms: #{p.terms}).#{finished}"
     else
-      nil -> @not_done <> "you are in no household."
+      nil -> not_done() <> "you are in no household."
       other -> other
     end
   end
@@ -616,7 +615,7 @@ defmodule Oneiroi.Brain.Tools.Household do
   # its path read as "Nothing posted yet" on a full shelf).
   defp shelf_past_end(from, total),
     do:
-      @not_done <>
+      not_done() <>
         "from #{from} is past the shelf's end; it has #{total} items, and with no path, from counts items. " <>
         "To read on in a thread or a document, give its path with from, as its page's last line spells the call."
 
@@ -674,7 +673,7 @@ defmodule Oneiroi.Brain.Tools.Household do
 
     case read do
       {:ok, %{kind: kind} = doc} when since != nil and kind != "thread" ->
-        @not_done <>
+        not_done() <>
           "since reads a thread's replies after a point; #{doc.path} is a #{kind}, not a thread. household_read with path: #{inspect(path)} and no since reads it whole."
 
       {:ok, %{new: %{count: 0} = new} = doc} ->
@@ -756,7 +755,7 @@ defmodule Oneiroi.Brain.Tools.Household do
   defp household_refused(%{kind: kind}, path, at, _since)
        when kind in [:seshat_household_no_such_document, :seshat_household_no_such_thread],
        do:
-         @not_done <>
+         not_done() <>
            "nothing on the household shelf is at path #{inspect(path)}#{if at, do: " as it stood at #{at}"}. household_read with no path lists the shelf, each thing by its path."
 
   defp household_refused(%{kind: :sima_qian_repos_absent}, path, at, since) do
@@ -767,7 +766,7 @@ defmodule Oneiroi.Brain.Tools.Household do
         _other -> at
       end
 
-    @not_done <>
+    not_done() <>
       "#{commit} is not a commit of the household's repository, so #{path} cannot be read there. A page's header names the commit it read at (at: …); household_read with path alone reads it as it stands."
   end
 
@@ -783,11 +782,11 @@ defmodule Oneiroi.Brain.Tools.Household do
 
     cond do
       given and (from > 0 or asked != []) ->
-        @not_done <>
+        not_done() <>
           "path is empty. With from#{Enum.map_join(asked, "", &", #{&1}")}, give the path the page named; with no path at all, household_read lists the shelf."
 
       is_nil(blank(args["path"])) and asked != [] ->
-        @not_done <>
+        not_done() <>
           "#{Enum.join(asked, " and ")} read within one path: give the path too (household_read with path: \"threads/<id>\", …)."
 
       true ->
@@ -823,7 +822,7 @@ defmodule Oneiroi.Brain.Tools.Household do
 
   defp since_refused(given),
     do:
-      @not_done <>
+      not_done() <>
         "since #{inspect(given)} is neither a reply number (5, or \"#5\") nor a commit (seven to forty hex characters, as a page's at: names one)."
 
   defp own_read(turn, nil, _from, _since) do
@@ -833,7 +832,7 @@ defmodule Oneiroi.Brain.Tools.Household do
 
   defp own_read(_turn, _path, _from, {:commit, _}),
     do:
-      @not_done <>
+      not_done() <>
         "since takes a reply number in your own threads (since: 5 reads the replies after #5); a commit names a point only on the household's shelf."
 
   defp own_read(turn, path, from, since) do
@@ -842,7 +841,7 @@ defmodule Oneiroi.Brain.Tools.Household do
         own_thread_page(t, from, since)
 
       {:error, %{kind: :seshat_household_no_such_thread}} ->
-        @not_done <>
+        not_done() <>
           "none of your own threads is at path #{inspect(path)}. household_read with space: mine and no path lists them, each by its path."
 
       other ->

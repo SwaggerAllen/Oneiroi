@@ -7,14 +7,14 @@ defmodule Oneiroi.Brain.Tools.Domains do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Jobs
   alias Oneiroi.Brain.DomainReview
+  alias Oneiroi.Brain.Page
   alias Oneiroi.Brain.Tools.Spec
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba.Prompt
   alias Oneiroi.Seshat
 
+  import Oneiroi.Brain.Tools.Args
   import Oneiroi.Brain.Tools.Common
-
-  @not_done "Not done: "
 
   # The forward's worker (kumbukumbu#98), named as an atom: see forward_wake/4.
   @forward_worker :"Elixir.Oneiroi.Brain.ForwardWorker"
@@ -64,10 +64,11 @@ defmodule Oneiroi.Brain.Tools.Domains do
       ),
       spec(
         "domain_review",
-        "What is left to recategorize (kumbukumbu#110): the domains your messages are in that the agreement does not declare (whose life, how many messages and conversations, when, the first turns that named each), and the records whose labels are unclassified or name an undeclared domain (journal rows as <day>/<n>, letters and letters to your next self by number, files you wrote by path). Ids and dates only, never the words; open any to read it. which: domains, records or both (default); limit: how many records (default 30).",
+        "What is left to recategorize (kumbukumbu#110): the domains your messages are in that the agreement does not declare (whose life, how many messages and conversations, when, the first turns that named each), and the records whose labels are unclassified or name an undeclared domain (journal rows as <day>/<n>, letters and letters to your next self by number, files you wrote by path). Ids and dates only, never the words; open any to read it. which: domains, records or both (default); limit: how many records a page (default 30); from: the record to start at, from 0, as a page's next_from says.",
         %{
           which: %{type: "string", enum: ["domains", "records", "both"]},
-          limit: %{type: "integer", minimum: 1}
+          limit: %{type: "integer", minimum: 1},
+          from: %{type: "integer", minimum: 0}
         },
         [],
         kind: :read
@@ -123,7 +124,7 @@ defmodule Oneiroi.Brain.Tools.Domains do
   # party, and with text, the unsealed wake of the conversation named.
   @doc "Runs one of its tools for the turn's resident."
   def call("mail_forward", _args, %{sealed: nil}),
-    do: @not_done <> "mail_forward ends a sealed mail wake, and this turn is not one."
+    do: not_done() <> "mail_forward ends a sealed mail wake, and this turn is not one."
 
   def call("mail_forward", args, %{sealed: [_ | _] = parties} = turn) do
     text = blank(args["text"])
@@ -141,14 +142,14 @@ defmodule Oneiroi.Brain.Tools.Domains do
   end
 
   def call("mail_forward", _args, _turn),
-    do: @not_done <> "mail_forward ends a sealed mail wake, and this turn is not one."
+    do: not_done() <> "mail_forward ends a sealed mail wake, and this turn is not one."
 
   # Her own request for a judge's read (kumbukumbu#91): the only way a
   # soul line reaches the judge.
   def call("disclosure_review", args, turn) do
     case named_audience(args["audience"], args["to"], turn) do
       nil ->
-        @not_done <> "no such audience: #{args["audience"]} #{args["to"]}."
+        not_done() <> "no such audience: #{args["audience"]} #{args["to"]}."
 
       {kind, id} ->
         Kumbukumbu.review_soul(
@@ -206,11 +207,13 @@ defmodule Oneiroi.Brain.Tools.Domains do
     which = args["which"] || "both"
     limit = if is_integer(args["limit"]) and args["limit"] > 0, do: args["limit"], else: 30
 
-    parts =
-      if(which in ["domains", "both"], do: [review_domains(turn.resident_id)], else: []) ++
-        if which in ["records", "both"], do: [review_records(turn.resident_id, limit)], else: []
+    with {:ok, from} <- offset(args["from"]) do
+      domains = if which in ["domains", "both"], do: [review_domains(turn.resident_id)], else: []
 
-    Enum.join(parts, "\n\n")
+      if which in ["records", "both"],
+        do: review_page(turn.resident_id, args, domains, from, limit),
+        else: Enum.join(domains, "\n\n")
+    end
   end
 
   def call("domain_recategorize", args, turn) do
@@ -280,19 +283,19 @@ defmodule Oneiroi.Brain.Tools.Domains do
     do: "The judge read your words against what #{who} may not hear: they carry it. #{r}"
 
   defp reviewed({:ok, %{verdict: :failed, reasons: r}}, _who),
-    do: @not_done <> "the review failed (#{r}); nothing is known either way."
+    do: not_done() <> "the review failed (#{r}); nothing is known either way."
 
   defp reviewed({:error, %{site: :kumbukumbu_disclosure_no_judge}}, _who),
-    do: @not_done <> "no disclosure judge is named on this platform."
+    do: not_done() <> "no disclosure judge is named on this platform."
 
   defp reviewed(other, _who), do: other
 
   defp redo_audience(none, _to, _turn) when none in [nil, "", "none"],
-    do: @not_done <> "name the audience the delivery was withheld from."
+    do: not_done() <> "name the audience the delivery was withheld from."
 
   defp redo_audience(kind, to, turn), do: oracle_audience(kind, to, turn)
 
-  defp redo_ask(""), do: @not_done <> "say in ask what the fresh turn should do."
+  defp redo_ask(""), do: not_done() <> "say in ask what the fresh turn should do."
 
   defp redo_ask(_ask), do: :ok
 
@@ -326,7 +329,7 @@ defmodule Oneiroi.Brain.Tools.Domains do
          %{} = other <- Enum.find(members, &(&1.id == other_id)) do
       {:ok, other}
     else
-      _ -> @not_done <> "the sealed exchange's other party is not in your house now."
+      _ -> not_done() <> "the sealed exchange's other party is not in your house now."
     end
   end
 
@@ -344,7 +347,7 @@ defmodule Oneiroi.Brain.Tools.Domains do
                &(Kumbukumbu.conversation_name(turn.resident_id, &1.key) == name)
              ) do
           %{key: key} -> {:ok, key, name}
-          nil -> @not_done <> "no conversation of yours is named #{name}."
+          nil -> not_done() <> "no conversation of yours is named #{name}."
         end
     end
   end
@@ -382,7 +385,7 @@ defmodule Oneiroi.Brain.Tools.Domains do
            "note" => note
          }) do
       {:ok, _job} -> :ok
-      _ -> @not_done <> "the forward could not be queued."
+      _ -> not_done() <> "the forward could not be queued."
     end
   end
 
@@ -409,18 +412,34 @@ defmodule Oneiroi.Brain.Tools.Domains do
       if(points == "", do: ", carried, never tagged", else: "; first named at #{points}")
   end
 
-  defp review_records(resident_id, limit) do
-    case DomainReview.records(resident_id) do
-      [] ->
-        "Records: none unclassified, and none in an undeclared domain."
+  # The records page by `from` (brain#135, #138): one header over the
+  # whole answer, and the next page's call where the records stop short.
+  defp review_page(resident_id, args, domains, from, limit) do
+    rows = DomainReview.records(resident_id)
+    total = length(rows)
 
-      rows ->
-        shown = Enum.take(rows, limit)
-        more = length(rows) - length(shown)
+    if Page.past_end?(from, total) do
+      Page.past_end(from, "the records to review", total, "records")
+    else
+      shown = rows |> Enum.drop(from) |> Enum.take(limit)
 
-        "Records unclassified or in an undeclared domain, oldest first (record_classify; a file with document_classify):\n" <>
-          Enum.map_join(shown, "\n", &record_line/1) <>
-          if(more > 0, do: "\n#{more} more; a larger limit lists them.", else: "")
+      page = %{
+        tool: "domain_review",
+        from: from,
+        next: Page.next_from(from, length(shown), total),
+        total: total,
+        unit: "records",
+        call: for(key <- ~w(which limit), args[key] != nil, do: {key, args[key]})
+      }
+
+      records =
+        if rows == [],
+          do: "Records: none unclassified, and none in an undeclared domain.",
+          else:
+            "Records unclassified or in an undeclared domain, oldest first (record_classify; a file with document_classify):\n" <>
+              Enum.map_join(shown, "\n", &record_line/1)
+
+      Page.header(page) <> "\n" <> Enum.join(domains ++ [records], "\n\n") <> Page.cut(page)
     end
   end
 

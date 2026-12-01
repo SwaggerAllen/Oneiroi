@@ -9,6 +9,7 @@ defmodule Oneiroi.Brain.Tools.Schedule do
   alias Oneiroi.Brain.Tools.Spec
   alias Oneiroi.Nisaba
 
+  import Oneiroi.Brain.Tools.Args
   import Oneiroi.Brain.Tools.Common
 
   @doc "The specs of its tools (brain#136)."

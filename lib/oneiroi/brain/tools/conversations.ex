@@ -11,11 +11,10 @@ defmodule Oneiroi.Brain.Tools.Conversations do
   alias Oneiroi.Brain.Tools.Spec
   alias Oneiroi.Kumbukumbu
 
+  import Oneiroi.Brain.Tools.Args
   import Oneiroi.Brain.Tools.Common
 
   @zone_key {:brain_tools, :zone}
-
-  @not_done "Not done: "
 
   # A soul line's cites name seeds that exist, open or closed (a line
   # cites the seed it grew from, which has usually graduated into it);
@@ -98,15 +97,18 @@ defmodule Oneiroi.Brain.Tools.Conversations do
             else: phrase_page(turn, q, opts, page)
 
         across? = Keyword.get(opts, :across_domains, false)
-        text = phrase_text(turn, phrase, q, page, more)
+        text = phrase_text(turn, phrase, q, page)
 
-        turn
-        |> Map.put(:across_domains?, across?)
-        |> Map.put(:meaning, meaning_opts(args, opts, page))
-        |> transcript_search_text(q, by, phrase, text)
+        {body, nearer?} =
+          turn
+          |> Map.put(:across_domains?, across?)
+          |> Map.put(:meaning, meaning_opts(args, opts, page))
+          |> transcript_search_text(q, by, phrase, text)
+
+        searched(args, q, page, body, more or nearer?)
 
       {:refused, why} ->
-        @not_done <> why
+        not_done() <> why
     end
   end
 
@@ -134,7 +136,7 @@ defmodule Oneiroi.Brain.Tools.Conversations do
   # The turn itself answers rounds_extend (brain#99); reached here, the
   # call came from a runtime whose rounds are its own, never the platform's.
   def call("rounds_extend", _args, _turn),
-    do: @not_done <> "rounds belong to a platform turn; this runtime counts its own."
+    do: not_done() <> "rounds belong to a platform turn; this runtime counts its own."
 
   @doc "A trial's answer to one of its writes: as on success, with nothing run (`Oneiroi.Brain.Tools.trial/3`)."
   def answered(_name, _args, turn), do: {text(:ok), turn}
@@ -196,20 +198,45 @@ defmodule Oneiroi.Brain.Tools.Conversations do
   defp transcript_answer(session, messages, offset, total, nil),
     do: transcript_page(session, messages, offset, total)
 
+  # Each leg's text, and whether either has a page after this one.
   defp transcript_search_text(turn, q, by, phrase, phrase_text) do
     case by do
       "phrase" ->
-        phrase_text
+        {phrase_text, false}
 
       "meaning" ->
         meaning_text(turn, q, [])
 
-      "both" when turn.meaning.page > 1 ->
-        "By phrase:\n" <> phrase_text <> "\n\nBy meaning:\n" <> meaning_text(turn, q, [])
-
       "both" ->
-        "By phrase:\n" <> phrase_text <> "\n\nBy meaning:\n" <> meaning_text(turn, q, phrase)
+        seen = if turn.meaning.page > 1, do: [], else: phrase
+        {near, more} = meaning_text(turn, q, seen)
+        {"By phrase:\n" <> phrase_text <> "\n\nBy meaning:\n" <> near, more}
     end
+  end
+
+  # One read contract (brain#135, #138): her `from` is a day, so the
+  # search pages by `page`, and the next page's call carries every
+  # narrowing she gave. Neither leg counts its matches, so the header
+  # has no total.
+  defp searched(args, q, page, body, more?) do
+    paged = %{
+      tool: "transcript_search",
+      key: "page",
+      from: page,
+      next: if(more?, do: page + 1),
+      total: nil,
+      unit: "matches",
+      call: [
+        {"q", q}
+        | for(
+            key <- ~w(by sort from to whose across_domains),
+            args[key] not in [nil, "", false],
+            do: {key, args[key]}
+          )
+      ]
+    }
+
+    Page.header(paged) <> "\n" <> body <> Page.cut(paged)
   end
 
   # Her room's messages, the page asked for (kumbukumbu#67). Her own
@@ -298,11 +325,11 @@ defmodule Oneiroi.Brain.Tools.Conversations do
     end
   end
 
-  defp phrase_text(_turn, [], _q, 1, _more), do: "No message holds that phrase."
+  defp phrase_text(_turn, [], _q, 1), do: "No message holds that phrase."
 
-  defp phrase_text(_turn, [], _q, page, _more), do: "Page #{page} is past the last match."
+  defp phrase_text(_turn, [], _q, page), do: "Page #{page} is past the last match."
 
-  defp phrase_text(turn, rows, q, page, more) do
+  defp phrase_text(turn, rows, q, page) do
     lines =
       Enum.map_join(
         rows,
@@ -311,22 +338,20 @@ defmodule Oneiroi.Brain.Tools.Conversations do
             Cut.around(&1.content || "", q, 160))
       )
 
-    tail = if more, do: "\n(More: page #{page + 1}.)", else: ""
-    "Page #{page}:\n" <> lines <> tail
+    "Page #{page}:\n" <> lines
   end
 
-  defp near_text([], _turn, 1, _more), do: "Nothing embedded comes near that yet."
+  defp near_text([], _turn, 1), do: "Nothing embedded comes near that yet."
 
-  defp near_text([], _turn, page, _more), do: "Page #{page} by meaning is past the last."
+  defp near_text([], _turn, page), do: "Page #{page} by meaning is past the last."
 
-  defp near_text(near, turn, page, more) do
+  defp near_text(near, turn, page) do
     lines =
       Enum.map_join(near, "\n", fn p ->
         "[#{p.session_key}/#{p.turn_ref}] #{p.role}, #{local_day(p.sent_at)}, score #{score(p.distance)}#{opens_at(turn, p.session_key, p.turn_ref)}: #{opening(p.text, 280)}"
       end)
 
-    tail = if more, do: "\n(More by meaning: page #{page + 1}.)", else: ""
-    "Page #{page}, nearest first unless sorted:\n" <> lines <> tail
+    "Page #{page}, nearest first unless sorted:\n" <> lines
   end
 
   # How near, from the cosine distance: 1 the same direction, 0 unrelated.
@@ -473,13 +498,16 @@ defmodule Oneiroi.Brain.Tools.Conversations do
           |> Enum.reject(&MapSet.member?(seen, &1.turn_ref))
           |> Enum.uniq_by(&{&1.session_key, &1.turn_ref, &1.role})
 
-        near
-        |> Enum.slice((m.page - 1) * @meaning_page, @meaning_page)
-        |> meaning_sorted(m.sort)
-        |> near_text(turn, m.page, length(near) > want)
+        text =
+          near
+          |> Enum.slice((m.page - 1) * @meaning_page, @meaning_page)
+          |> meaning_sorted(m.sort)
+          |> near_text(turn, m.page)
+
+        {text, length(near) > want}
 
       {:error, _reason} ->
-        "Not searched by meaning: the embedding did not answer."
+        {"Not searched by meaning: the embedding did not answer.", false}
     end
   end
 

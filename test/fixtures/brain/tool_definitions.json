@@ -674,10 +674,14 @@
     },
     {
       "function": {
-        "description": "What is left to recategorize (kumbukumbu#110): the domains your messages are in that the agreement does not declare (whose life, how many messages and conversations, when, the first turns that named each), and the records whose labels are unclassified or name an undeclared domain (journal rows as <day>/<n>, letters and letters to your next self by number, files you wrote by path). Ids and dates only, never the words; open any to read it. which: domains, records or both (default); limit: how many records (default 30).",
+        "description": "What is left to recategorize (kumbukumbu#110): the domains your messages are in that the agreement does not declare (whose life, how many messages and conversations, when, the first turns that named each), and the records whose labels are unclassified or name an undeclared domain (journal rows as <day>/<n>, letters and letters to your next self by number, files you wrote by path). Ids and dates only, never the words; open any to read it. which: domains, records or both (default); limit: how many records a page (default 30); from: the record to start at, from 0, as a page's next_from says.",
         "name": "domain_review",
         "parameters": {
           "properties": {
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            },
             "limit": {
               "minimum": 1,
               "type": "integer"

@@ -111,7 +111,13 @@ defmodule Oneiroi.Kumbukumbu.PassagesTest do
     Tools.run("transcript_search", Jason.encode!(Map.merge(%{by: "meaning"}, args)), turn)
   end
 
-  defp hits(out), do: out |> String.split("\n") |> Enum.filter(&String.starts_with?(&1, "["))
+  defp hits(out),
+    do:
+      out
+      |> String.split("\n")
+      |> Enum.filter(
+        &(String.starts_with?(&1, "[") and not String.starts_with?(&1, "[transcript_search ·"))
+      )
 
   # kumbukumbu#96 (the witness, 2026-11-21): a meaning search answers ten
   # a page while any are embedded, each with its score and where its turn
@@ -128,11 +134,12 @@ defmodule Oneiroi.Kumbukumbu.PassagesTest do
              &(&1 =~ ~r/score -?\d\.\d\d; transcript_read from: \d+ reads on/)
            )
 
-    assert first =~ "(More by meaning: page 2.)"
+    assert first =~ "next_page: 2]"
+    assert first =~ "page: 2.)"
 
     second = meaning(ctx, %{q: "a heron at the weir", page: 2})
     assert length(hits(second)) == 2
-    refute second =~ "More by meaning"
+    refute second =~ "Not the end"
   end
 
   test "the meaning leg narrows by whose words and by days, as the phrase leg does", ctx do

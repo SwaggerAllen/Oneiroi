@@ -9,9 +9,8 @@ defmodule Oneiroi.Brain.Tools.Documents do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat
 
+  import Oneiroi.Brain.Tools.Args
   import Oneiroi.Brain.Tools.Common
-
-  @not_done "Not done: "
 
   @doc "The specs of its tools (brain#136)."
   @spec specs() :: [Spec.t()]
@@ -501,7 +500,7 @@ defmodule Oneiroi.Brain.Tools.Documents do
     "#{r.path}#{r.title && " (#{r.title})"}: #{how} #{who} on #{day}. Why: #{why}"
   end
 
-  defp edited(_content, []), do: @not_done <> "give at least one edit: {old, new}."
+  defp edited(_content, []), do: not_done() <> "give at least one edit: {old, new}."
 
   defp edited(content, edits) do
     edits
@@ -519,12 +518,12 @@ defmodule Oneiroi.Brain.Tools.Documents do
 
       0 ->
         {:halt,
-         @not_done <>
+         not_done() <>
            "edit #{i}'s old is not in the file as it stands (copy it exactly from a fresh read); nothing was changed."}
 
       n ->
         {:halt,
-         @not_done <>
+         not_done() <>
            "edit #{i}'s old occurs #{n} times; give more of the words around it so it is one. Nothing was changed."}
     end
   end
@@ -588,7 +587,7 @@ defmodule Oneiroi.Brain.Tools.Documents do
         :ok
 
       true ->
-        @not_done <>
+        not_done() <>
           "#{path} is not earned yet: a portrait is written once its person-seed has been cited on enough distinct days and graduated toward it (seed_graduate, to_kind portrait, to_id #{path})."
     end
   end

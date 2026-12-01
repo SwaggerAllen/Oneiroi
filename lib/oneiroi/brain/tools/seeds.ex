@@ -7,9 +7,8 @@ defmodule Oneiroi.Brain.Tools.Seeds do
   alias Oneiroi.Brain.Tools.Spec
   alias Oneiroi.Ethos
 
+  import Oneiroi.Brain.Tools.Args
   import Oneiroi.Brain.Tools.Common
-
-  @not_done "Not done: "
 
   # The night passes' tools (brain#91; the witness, 2026-11-13): planting
   # is housekeeping's, never the day's (`night: true` on its spec).
@@ -84,7 +83,7 @@ defmodule Oneiroi.Brain.Tools.Seeds do
         other -> other
       end
     else
-      @not_done <> @plant_by_night
+      not_done() <> @plant_by_night
     end
   end
 
@@ -144,7 +143,7 @@ defmodule Oneiroi.Brain.Tools.Seeds do
       {n, turn} = mint(turn, "seed", highest(Ethos.seeds(turn.resident_id)))
       {"Planted seed ##{n}.", turn}
     else
-      {@not_done <> @plant_by_night, turn}
+      {not_done() <> @plant_by_night, turn}
     end
   end
 

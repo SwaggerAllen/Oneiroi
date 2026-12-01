@@ -14,14 +14,24 @@ defmodule Oneiroi.Brain.Page do
   `next_from` is `end` on the last page. The cut line:
 
       (Not the end: 44211 characters remain. The next page: household_read with path: "threads/x", at: "<commit>", from: 4000.)
+
+  A tool whose `from` already means something else (a day) pages by
+  another argument, named as `key` (brain#138): `bookmark_list` by
+  `before`, `transcript_search` by `page`; the header names it in
+  place of `from` (`before: 90 · next_before: 60`) and the next call
+  carries it. Where the total is not counted, the header leaves it out
+  and the cut line says more remain; where what remains is not the
+  total less the next offset (a cursor), the page says so as `remain`.
   """
 
   @type t :: %{
           required(:tool) => String.t(),
-          required(:from) => non_neg_integer(),
+          required(:from) => non_neg_integer() | nil,
           required(:next) => non_neg_integer() | nil,
-          required(:total) => non_neg_integer(),
+          required(:total) => non_neg_integer() | nil,
           required(:call) => [{String.t(), term()}],
+          optional(:key) => String.t(),
+          optional(:remain) => non_neg_integer(),
           optional(:path) => String.t() | nil,
           optional(:at) => String.t() | nil,
           optional(:extra) => [{String.t(), String.t()}],
@@ -35,13 +45,15 @@ defmodule Oneiroi.Brain.Page do
   """
   @spec header(t()) :: String.t()
   def header(page) do
+    key = key(page)
+
     fields =
       [{"path", page[:path]}, {"at", page[:at]}] ++
         Map.get(page, :extra, []) ++
         [
-          {"from", page.from},
-          {"next_from", page.next || "end"},
-          {"total", "#{page.total} #{unit(page)}"}
+          {key, page.from},
+          {"next_" <> key, page.next || "end"},
+          {"total", page.total && "#{page.total} #{unit(page)}"}
         ]
 
     shown = for {k, v} <- fields, v not in [nil, ""], do: "#{k}: #{v}"
@@ -55,14 +67,13 @@ defmodule Oneiroi.Brain.Page do
   @spec cut(t()) :: String.t()
   def cut(%{next: nil}), do: ""
 
-  def cut(%{next: next, total: total} = page),
-    do:
-      "\n\n(Not the end: #{total - next} #{unit(page)} remain. The next page: #{next_call(page)}.)"
+  def cut(page),
+    do: "\n\n(Not the end: #{remain(page)} remain. The next page: #{next_call(page)}.)"
 
   @doc "The call that reads the next page, every argument it needs spelled."
   @spec next_call(t()) :: String.t()
-  def next_call(%{tool: tool, call: args, next: next}) do
-    args = args ++ [{"from", next}]
+  def next_call(%{tool: tool, call: args, next: next} = page) do
+    args = args ++ [{key(page), next}]
     "#{tool} with " <> Enum.map_join(args, ", ", fn {k, v} -> "#{k}: #{value(v)}" end)
   end
 
@@ -92,7 +103,14 @@ defmodule Oneiroi.Brain.Page do
 
   defp unit(page), do: Map.get(page, :unit, "characters")
 
+  defp key(page), do: Map.get(page, :key, "from")
+
+  defp remain(%{remain: n} = page), do: "#{n} #{unit(page)}"
+  defp remain(%{total: nil} = page), do: "more #{unit(page)}"
+  defp remain(%{total: total, next: next} = page), do: "#{total - next} #{unit(page)}"
+
   defp value(v) when is_binary(v), do: inspect(v)
   defp value(v) when is_list(v), do: "[" <> Enum.map_join(v, ", ", &value/1) <> "]"
+  defp value(v) when is_map(v), do: Jason.encode!(v)
   defp value(v), do: to_string(v)
 end

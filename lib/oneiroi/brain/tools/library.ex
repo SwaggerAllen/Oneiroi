@@ -11,9 +11,8 @@ defmodule Oneiroi.Brain.Tools.Library do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat
 
+  import Oneiroi.Brain.Tools.Args
   import Oneiroi.Brain.Tools.Common
-
-  @not_done "Not done: "
 
   @turn_ref ~r/(?<![A-Za-z0-9_-])[A-Za-z0-9_-]{16}(?![A-Za-z0-9_-])/
 
@@ -267,9 +266,14 @@ defmodule Oneiroi.Brain.Tools.Library do
 
     with {:ok, from} <- offset(args["from"]) do
       cond do
-        is_nil(slug) -> shelf_of_books(turn)
-        from > 0 and is_nil(unit) -> @not_done <> "from reads on in a chapter: name its unit too."
-        true -> read_book(turn, slug, unit, args["advance"], from)
+        is_nil(slug) ->
+          shelf_of_books(turn)
+
+        from > 0 and is_nil(unit) ->
+          not_done() <> "from reads on in a chapter: name its unit too."
+
+        true ->
+          read_book(turn, slug, unit, args["advance"], from)
       end
     end
   end
@@ -290,7 +294,7 @@ defmodule Oneiroi.Brain.Tools.Library do
 
     case Seshat.Kinds.kind_of(slug) do
       %{kind: kind} when kind != "writing" ->
-        @not_done <>
+        not_done() <>
           "#{slug} is #{kind}, not a writing piece; library_read with that path reads it whole."
 
       _writing ->
@@ -638,7 +642,7 @@ defmodule Oneiroi.Brain.Tools.Library do
 
     cond do
       not (Seshat.Kinds.text?(row.path) and String.valid?(content)) ->
-        @not_done <>
+        not_done() <>
           "#{row.path} is not a text file (the library reads .md, .markdown and .txt as text)."
 
       Page.past_end?(from, total) ->
@@ -688,12 +692,12 @@ defmodule Oneiroi.Brain.Tools.Library do
   # file gone (the index's `missing_at`).
   defp unreadable(%{kind: :seshat_not_adopted} = e),
     do:
-      @not_done <>
+      not_done() <>
         "no registered document has the path #{e.details[:path]}. The file is in your repository and not adopted yet; document_adopt with that path adopts it, and then it reads."
 
   defp unreadable(%{kind: :seshat_no_such_document} = e),
     do:
-      @not_done <>
+      not_done() <>
         "no registered document has the path #{e.details[:path]}, and no file is there. library_search finds a document by what it says, with its path."
 
   defp unreadable(%{kind: :seshat_document_missing} = e) do
@@ -706,7 +710,7 @@ defmodule Oneiroi.Brain.Tools.Library do
           ""
       end
 
-    @not_done <>
+    not_done() <>
       "#{e.details[:path]} is a registered document, and its file is missing from the repository#{since}. The library still holds its row; restoring the file, or writing it again, brings it back."
   end
 

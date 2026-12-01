@@ -13,7 +13,7 @@ defmodule Oneiroi.Brain.QueueTools do
   alias Oneiroi.Gaia
   alias Oneiroi.Sunna
 
-  @not_done "Not done: "
+  import Oneiroi.Brain.Tools.Args
 
   @doc "The words a call carries, for the house audience's check."
   def candidate(args),
@@ -198,20 +198,20 @@ defmodule Oneiroi.Brain.QueueTools do
   def call(name, args, turn) do
     case Gaia.resident_household(turn.resident_id) do
       %{id: h} -> run(name, args, h, turn.resident, "resident:#{turn.resident_id}")
-      nil -> @not_done <> "you are in no household, so there is no house queue."
+      nil -> not_done() <> "you are in no household, so there is no house queue."
     end
   end
 
   defp run("queue_list", args, h, _actor, me) do
-    who = blank(args["who"]) || me
+    who = trimmed(args["who"]) || me
 
-    if who == me and is_nil(blank(args["status"])) and is_nil(blank(args["project"])) do
+    if who == me and is_nil(trimmed(args["status"])) and is_nil(trimmed(args["project"])) do
       waiting_text(Sunna.queue_waiting_on(h, me), h)
     else
       filter = %{
         who: who,
-        views: List.wrap(blank(args["status"])),
-        project: blank(args["project"])
+        views: List.wrap(trimmed(args["status"])),
+        project: trimmed(args["project"])
       }
 
       case Sunna.queue_activities(h, filter) do
@@ -222,9 +222,9 @@ defmodule Oneiroi.Brain.QueueTools do
   end
 
   defp run("queue_task", args, h, _actor, _me) do
-    case Sunna.queue_task(h, integer(args["task"])) do
+    case Sunna.queue_task(h, numbered(args["task"])) do
       nil ->
-        @not_done <> "no task ##{args["task"]}."
+        not_done() <> "no task ##{args["task"]}."
 
       page ->
         task_text(
@@ -256,7 +256,7 @@ defmodule Oneiroi.Brain.QueueTools do
 
   defp run("queue_template_define", args, h, actor, _me) do
     attrs = %{
-      from: blank(args["from"]),
+      from: trimmed(args["from"]),
       title: args["title"],
       layers: args["layers"],
       roles: args["roles"]
@@ -277,12 +277,12 @@ defmodule Oneiroi.Brain.QueueTools do
       slug: args["slug"],
       title: args["title"],
       outcome: args["outcome"],
-      owner: blank(args["owner"]),
-      template: blank(args["template"]),
+      owner: trimmed(args["owner"]),
+      template: trimmed(args["template"]),
       layers: args["layers"],
       roles: args["roles"],
       slots: args["slots"],
-      start_layer: integer(args["start_layer"]),
+      start_layer: numbered(args["start_layer"]),
       links: args["links"]
     }
 
@@ -294,7 +294,7 @@ defmodule Oneiroi.Brain.QueueTools do
   end
 
   defp run("queue_move", args, h, actor, _me) do
-    task = integer(args["task"])
+    task = numbered(args["task"])
     act = to_string(args["act"] || "")
 
     result = move(args["move"], args, {h, task, act}, actor)
@@ -302,14 +302,14 @@ defmodule Oneiroi.Brain.QueueTools do
   end
 
   defp run("queue_decide", args, h, actor, _me) do
-    task = integer(args["task"])
+    task = numbered(args["task"])
     act = to_string(args["act"] || "")
 
     attrs = %{
       outcome: args["outcome"],
       note: args["note"],
-      pin: blank(args["pin"]),
-      return_to: blank(args["return_to"]),
+      pin: trimmed(args["pin"]),
+      return_to: trimmed(args["return_to"]),
       withhold: args["withhold"] == true
     }
 
@@ -321,7 +321,7 @@ defmodule Oneiroi.Brain.QueueTools do
     with :ok <-
            Sunna.queue_detach_document(
              h,
-             integer(args["task"]),
+             numbered(args["task"]),
              to_string(args["citation"] || ""),
              actor
            ),
@@ -329,13 +329,13 @@ defmodule Oneiroi.Brain.QueueTools do
   end
 
   defp run("queue_task_document", args, h, actor, _me) do
-    role = blank(args["role"]) || "source"
+    role = trimmed(args["role"]) || "source"
 
     with :ok <- checked(h, [args["citation"]]),
          :ok <-
            Sunna.queue_attach_document(
              h,
-             integer(args["task"]),
+             numbered(args["task"]),
              to_string(args["citation"] || ""),
              role,
              actor
@@ -346,12 +346,12 @@ defmodule Oneiroi.Brain.QueueTools do
   defp run("queue_fill_slot", args, h, actor, _me) do
     with :ok <- checked(h, [args["artifact"]]),
          :ok <-
-           Sunna.queue_fill_slot(h, integer(args["task"]), args["slot"], args["artifact"], actor),
+           Sunna.queue_fill_slot(h, numbered(args["task"]), args["slot"], args["artifact"], actor),
          do: "slot:#{args["slot"]} is #{args["artifact"]} now."
   end
 
   defp run("queue_task_edit", args, h, actor, _me) do
-    task = integer(args["task"])
+    task = numbered(args["task"])
 
     with :ok <- checked(h, QueueDocs.of_opening(%{layers: args["layers"]})),
          :ok <-
@@ -362,12 +362,12 @@ defmodule Oneiroi.Brain.QueueTools do
 
   defp run("queue_archive", args, h, actor, _me) do
     with :ok <-
-           Sunna.queue_archive(h, integer(args["task"]), to_string(args["note"] || ""), actor),
+           Sunna.queue_archive(h, numbered(args["task"]), to_string(args["note"] || ""), actor),
          do: "Task ##{args["task"]} archived: out of the backlog and every list."
   end
 
   defp run("queue_drop", args, h, actor, _me) do
-    with :ok <- Sunna.queue_drop(h, integer(args["task"]), to_string(args["note"] || ""), actor),
+    with :ok <- Sunna.queue_drop(h, numbered(args["task"]), to_string(args["note"] || ""), actor),
          do: "Task ##{args["task"]} dropped; what waited on it is released."
   end
 
@@ -428,7 +428,7 @@ defmodule Oneiroi.Brain.QueueTools do
       h,
       task,
       act,
-      %{note: blank(args["note"]), result: blank(args["result"])},
+      %{note: trimmed(args["note"]), result: trimmed(args["result"])},
       actor
     )
   end
@@ -437,22 +437,22 @@ defmodule Oneiroi.Brain.QueueTools do
     do: Sunna.queue_skip(h, task, act, to_string(args["note"] || ""), actor)
 
   defp move("block", args, {h, task, act}, actor),
-    do: Sunna.queue_block(h, task, act, args["reason"], integer(args["waits_on"]), actor)
+    do: Sunna.queue_block(h, task, act, args["reason"], numbered(args["waits_on"]), actor)
 
   defp move("reopen", args, {h, task, act}, actor),
     do: Sunna.queue_reopen(h, task, act, to_string(args["note"] || ""), actor)
 
   defp move("hand_off", args, {h, task, act}, actor),
-    do: Sunna.queue_hand_off(h, task, act, blank(args["note"]), actor)
+    do: Sunna.queue_hand_off(h, task, act, trimmed(args["note"]), actor)
 
   defp move("fail", args, {h, task, act}, actor),
     do: Sunna.queue_fail(h, task, act, args["reason"] || args["note"], actor)
 
   defp move("assign", args, {h, task, act}, actor),
-    do: Sunna.queue_assign(h, task, act, args["assignee"], blank(args["note"]), actor)
+    do: Sunna.queue_assign(h, task, act, args["assignee"], trimmed(args["note"]), actor)
 
   defp move(other, _args, _where, _actor) do
-    @not_done <>
+    not_done() <>
       "#{inspect(other)} is not a move: take, finish, skip, block, reopen, hand_off, fail or assign."
   end
 
@@ -580,20 +580,6 @@ defmodule Oneiroi.Brain.QueueTools do
 
   defp pin(nil), do: ""
   defp pin(p), do: "@" <> String.slice(p, 0, 7)
-
-  defp blank(v) when is_binary(v), do: if(String.trim(v) == "", do: nil, else: String.trim(v))
-  defp blank(_v), do: nil
-
-  defp integer(n) when is_integer(n), do: n
-
-  defp integer(s) when is_binary(s) do
-    case Integer.parse(String.trim_leading(s, "#")) do
-      {n, ""} -> n
-      _other -> nil
-    end
-  end
-
-  defp integer(_other), do: nil
 
   defp spec(name, description, params, required, rules),
     do: Spec.new(name, description, params, required, rules)

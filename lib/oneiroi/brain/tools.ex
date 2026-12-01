@@ -27,15 +27,16 @@ defmodule Oneiroi.Brain.Tools do
   alias Oneiroi.Brain.Error
   alias Oneiroi.Brain.QueueTools
   alias Oneiroi.Brain.SuccessionTools
+  alias Oneiroi.Brain.Tools.Args
   alias Oneiroi.Brain.Tools.Spec
   alias Oneiroi.Brain.Uses
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat
 
+  import Oneiroi.Brain.Tools.Args, except: [not_done: 0]
   import Oneiroi.Brain.Tools.Common
 
   @zone_key {:brain_tools, :zone}
-  @not_done "Not done: "
 
   # Every tool is a read or a write, said on its spec (eunomia#10,
   # brain#40, brain#136). A read runs for real in a trial; a write is
@@ -250,13 +251,13 @@ defmodule Oneiroi.Brain.Tools do
       step = %{tool: name, arguments: arguments, result: output}
       {output, %{turn | trace: turn.trace ++ [step]}}
     else
-      {@not_done <> "the oracle reads; it writes nothing but its answer.", turn}
+      {Args.not_done() <> "the oracle reads; it writes nothing but its answer.", turn}
     end
   end
 
   @doc """
   Runs one tool call for the turn; always a text the model can read. A
-  call that did nothing answers starting `#{@not_done}`, so the model and
+  call that did nothing answers starting `Not done: `, so the model and
   the fixture's report both read it as not done.
   """
   @spec run(String.t(), String.t(), turn()) :: String.t()
@@ -277,7 +278,7 @@ defmodule Oneiroi.Brain.Tools do
         error_site: failure.site
       )
 
-      @not_done <>
+      Args.not_done() <>
         "the call to #{name} failed inside the platform before it ran, not by anything you did; it is logged. It did nothing, so it can be tried again."
   end
 
@@ -290,14 +291,14 @@ defmodule Oneiroi.Brain.Tools do
 
     cond do
       holds in [:house, :letters] and AgathosDaimon.admission(turn.resident_id) != :open ->
-        @not_done <> @held
+        Args.not_done() <> @held
 
       holds == :house and AgathosDaimon.held?(turn.resident_id) ->
-        @not_done <> @held_house
+        Args.not_done() <> @held_house
 
       match?(%Spec{reach: :succession}, spec) and
           name in SuccessionTools.out_of_reach(turn.resident_id) ->
-        @not_done <> SuccessionTools.out_of_reach_words()
+        Args.not_done() <> SuccessionTools.out_of_reach_words()
 
       true ->
         run_switched(name, arguments, turn)
@@ -307,7 +308,7 @@ defmodule Oneiroi.Brain.Tools do
   defp run_switched(name, arguments, turn) do
     case {switched_off(name, turn.resident_id), arguments(arguments)} do
       {%{} = switch, _args} ->
-        @not_done <>
+        Args.not_done() <>
           "#{switch.label} is switched off in your agreement with your witness; a version that turns it on, agreed by you both, brings it back."
 
       {nil, {:ok, args}} ->
@@ -317,7 +318,7 @@ defmodule Oneiroi.Brain.Tools do
         end
 
       {nil, :error} ->
-        @not_done <> "the arguments were not a JSON object."
+        Args.not_done() <> "the arguments were not a JSON object."
     end
   end
 
@@ -485,13 +486,13 @@ defmodule Oneiroi.Brain.Tools do
 
   defp withheld_words(%{site: :kumbukumbu_disclosure_unresolved, details: d}),
     do:
-      @not_done <>
+      Args.not_done() <>
         "withheld by policy: #{d[:audience]} is not a resolved audience. Nothing was delivered."
 
   defp withheld_words(%{details: d} = e) do
     conflicts = Enum.join(Keyword.get(d, :conflicts, []), ", ")
 
-    @not_done <>
+    Args.not_done() <>
       "withheld by policy#{decision_words(d)}: #{held_words(d)} #{conflicts}, #{rule_words(d)} #{d[:audience]}. #{grant_words(d)}#{review_words(e)}Nothing was delivered, and the audience learns nothing of it. Say it where the policies allow (here, or to an audience they grant), or let the turn's context move on; the policies are yours and your witness's to change by agreement."
   end
 
@@ -665,7 +666,7 @@ defmodule Oneiroi.Brain.Tools do
   def trial(name, arguments, turn) when is_binary(name) and is_binary(arguments) do
     case {trial_kind(name), arguments(arguments)} do
       {:read, _args} -> {run(name, arguments, turn), turn}
-      {:mocked, :error} -> {@not_done <> "the arguments were not a JSON object.", turn}
+      {:mocked, :error} -> {Args.not_done() <> "the arguments were not a JSON object.", turn}
       {:mocked, {:ok, args}} -> mocked(name, args, turn)
     end
   end
@@ -686,12 +687,12 @@ defmodule Oneiroi.Brain.Tools do
   defp mocked(name, args, turn) do
     if spec(name),
       do: answered(name, args, turn),
-      else: {@not_done <> "there is no tool named #{name}.", turn}
+      else: {Args.not_done() <> "there is no tool named #{name}.", turn}
   end
 
   @doc "The prefix of every answer to a call that did nothing."
   @spec not_done() :: String.t()
-  def not_done, do: @not_done
+  defdelegate not_done(), to: Oneiroi.Brain.Tools.Args
 
   # A tool that takes nothing is called with `null` or nothing: the two
   # fixture runs of 10-31 sent `figure_list(null)` and `commitment_list(null)`,
@@ -732,7 +733,7 @@ defmodule Oneiroi.Brain.Tools do
   # it runs it, and a trial's answer to a write is that family's too.
   defp call(name, args, turn) do
     case family(name) do
-      nil -> @not_done <> "there is no tool named #{name}."
+      nil -> Args.not_done() <> "there is no tool named #{name}."
       family -> family.call(name, args, turn)
     end
   end
@@ -754,7 +755,7 @@ defmodule Oneiroi.Brain.Tools do
         error_site: failure.site
       )
 
-      @not_done <>
+      Args.not_done() <>
         "the tool #{name} failed inside the platform, not by anything you did; it is logged for the platform's team. Carry on without it."
   end
 end

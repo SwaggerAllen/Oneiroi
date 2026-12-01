@@ -6,9 +6,8 @@ defmodule Oneiroi.Brain.Tools.Platform do
 
   alias Oneiroi.Brain.Tools.Spec
 
+  import Oneiroi.Brain.Tools.Args
   import Oneiroi.Brain.Tools.Common
-
-  @not_done "Not done: "
 
   # The triage station's tools (gaia#20), shown only to the triage
   # resident (`triage: :only`). Not the triage resident's (brain#70, the
@@ -73,7 +72,7 @@ defmodule Oneiroi.Brain.Tools.Platform do
   @doc "Runs one of its tools for the turn's resident."
   def call("platform_report", args, turn) do
     if Oneiroi.Gaia.triage?(turn.resident_id),
-      do: @not_done <> @triage_problems,
+      do: not_done() <> @triage_problems,
       else: file_platform_report(args, turn)
   end
 
@@ -91,7 +90,7 @@ defmodule Oneiroi.Brain.Tools.Platform do
         rows -> Enum.map_join(rows, "\n\n", &triage_entry/1)
       end
     else
-      @not_done <> "the triage list is the triage resident's."
+      not_done() <> "the triage list is the triage resident's."
     end
   end
 

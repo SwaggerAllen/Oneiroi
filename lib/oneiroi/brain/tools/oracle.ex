@@ -8,9 +8,8 @@ defmodule Oneiroi.Brain.Tools.Oracle do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat
 
+  import Oneiroi.Brain.Tools.Args
   import Oneiroi.Brain.Tools.Common
-
-  @not_done "Not done: "
 
   # The audiences a policy can filter for (kumbukumbu#92): the dyad and
   # her own conversations are hers, so nothing is filtered for them.
@@ -118,7 +117,7 @@ defmodule Oneiroi.Brain.Tools.Oracle do
   defp within_batch(questions, bound) when length(questions) <= bound, do: :ok
 
   defp within_batch(_questions, bound),
-    do: @not_done <> "at most #{bound} questions a dispatch (a bound); send the rest in another."
+    do: not_done() <> "at most #{bound} questions a dispatch (a bound); send the rest in another."
 
   defp dispatched(numbers) do
     "Dispatched as question#{if length(numbers) == 1, do: "", else: "s"} #{Enum.map_join(numbers, ", ", &"##{&1}")}. " <>

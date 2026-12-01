@@ -5,14 +5,14 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
   """
 
   alias Oneiroi.Brain.LabelPropagation
+  alias Oneiroi.Brain.Page
   alias Oneiroi.Brain.Tools.Spec
   alias Oneiroi.Kumbukumbu
 
+  import Oneiroi.Brain.Tools.Args
   import Oneiroi.Brain.Tools.Common
 
   @zone_key {:brain_tools, :zone}
-
-  @not_done "Not done: "
 
   @doc "The specs of its tools (brain#136)."
   @spec specs() :: [Spec.t()]
@@ -263,12 +263,34 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
       %{rows: rows, further: further} =
         Kumbukumbu.bookmark_page(turn.resident_id, turn.session_key, opts)
 
+      %{rows: first, further: beyond} =
+        Kumbukumbu.bookmark_page(
+          turn.resident_id,
+          turn.session_key,
+          Keyword.delete(opts, :before)
+        )
+
       zone = Process.get(@zone_key, "Etc/UTC")
 
-      Enum.join(
-        Enum.map(rows, &Kumbukumbu.Index.line(&1, zone)) ++ [page_footer(rows, further)],
-        "\n"
-      )
+      # One read contract (brain#135, #138): her `from` is a day, so the
+      # page is by `before`, the number the next page reads back from.
+      page = %{
+        tool: "bookmark_list",
+        key: "before",
+        from: opts[:before],
+        next: if(further > 0, do: List.last(rows).number),
+        total: length(first) + beyond,
+        remain: further,
+        unit: "bookmarks",
+        call: list_call(args)
+      }
+
+      lines =
+        if rows == [],
+          do: "No bookmark matches.",
+          else: Enum.map_join(rows, "\n", &Kumbukumbu.Index.line(&1, zone))
+
+      Page.header(page) <> "\n" <> lines <> Page.cut(page)
     end
   end
 
@@ -335,7 +357,7 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
         feedback(numbers, turn)
 
       missing ->
-        "#{@not_done}#{Enum.map_join(missing, ", ", &"##{&1}")} #{if length(missing) == 1, do: "was", else: "were"} not in front of you this turn (not in your pins, index, timeline or madeleine, and not opened). Give only the bookmarks this turn showed you; an empty list says none helped."
+        "#{not_done()}#{Enum.map_join(missing, ", ", &"##{&1}")} #{if length(missing) == 1, do: "was", else: "were"} not in front of you this turn (not in your pins, index, timeline or madeleine, and not opened). Give only the bookmarks this turn showed you; an empty list says none helped."
     end
   end
 
@@ -352,12 +374,11 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
 
   def answered(_name, _args, turn), do: {text(:ok), turn}
 
-  defp page_footer([], _further), do: "No bookmark matches."
-
-  defp page_footer(_rows, 0), do: "Nothing further back matches."
-
-  defp page_footer(rows, further) do
-    "#{further} more further back; bookmark_list with before: #{List.last(rows).number} and the same filters reads the next page."
+  # The filters she gave, for the next page's call: the same list.
+  defp list_call(args) do
+    for key <- ~w(pinned tag text from to across_domains),
+        args[key] not in [nil, "", false],
+        do: {key, args[key]}
   end
 
   defp use_line(r) do

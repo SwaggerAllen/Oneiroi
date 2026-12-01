@@ -8,9 +8,8 @@ defmodule Oneiroi.Brain.Tools.Plugins do
   alias Oneiroi.Brain.Tools.Spec
   alias Oneiroi.Seshat
 
+  import Oneiroi.Brain.Tools.Args
   import Oneiroi.Brain.Tools.Common
-
-  @not_done "Not done: "
 
   @doc "The specs of its tools (brain#136)."
   @spec specs() :: [Spec.t()]
@@ -159,7 +158,7 @@ defmodule Oneiroi.Brain.Tools.Plugins do
         "Proposed as theme proposal ##{n}; your witness accepts or declines it, and nothing changes until then. The checks: #{Seshat.Palette.report(checks)}."
 
       {:error, %{kind: :seshat_theme_unreadable, details: details}} ->
-        @not_done <>
+        not_done() <>
           "those seeds would be hard to read, so nothing was filed. The checks: #{Seshat.Palette.report(Keyword.get(details, :checks, []))}."
 
       other ->

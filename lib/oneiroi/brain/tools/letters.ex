@@ -9,9 +9,8 @@ defmodule Oneiroi.Brain.Tools.Letters do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat
 
+  import Oneiroi.Brain.Tools.Args
   import Oneiroi.Brain.Tools.Common
-
-  @not_done "Not done: "
 
   @doc "The specs of its tools (brain#136)."
   @spec specs() :: [Spec.t()]
@@ -112,7 +111,7 @@ defmodule Oneiroi.Brain.Tools.Letters do
          %{} = l <- Enum.find(Kumbukumbu.letters(turn.resident_id), &(&1.number == n)) do
       "Rested on letter ##{n} (from #{l.from_name || "your witness"}): if this is its letter wake, nothing is sent in its thread from this wake, and what you say stays here. Outside one, nothing is sent anyway."
     else
-      _none -> @not_done <> "no letter has that number; letter_inbox and letter_list show yours."
+      _none -> not_done() <> "no letter has that number; letter_inbox and letter_list show yours."
     end
   end
 
@@ -146,7 +145,7 @@ defmodule Oneiroi.Brain.Tools.Letters do
   def call("letter_list", %{"number" => n} = _args, turn) when not is_nil(n) do
     case Enum.find(Kumbukumbu.letters(turn.resident_id), &(&1.number == integer(n))) do
       nil ->
-        @not_done <> "no house letter has that number."
+        not_done() <> "no house letter has that number."
 
       letter ->
         unless Map.get(turn, :trial?),
@@ -290,7 +289,7 @@ defmodule Oneiroi.Brain.Tools.Letters do
   defp given_keepsake(resident_id, path) do
     if Enum.any?(Seshat.keepsakes(resident_id), &(&1.path == path)),
       do: :ok,
-      else: @not_done <> "#{path} is not a keepsake at your root; keepsake_list names them."
+      else: not_done() <> "#{path} is not a keepsake at your root; keepsake_list names them."
   end
 
   defp own_letter(args, turn) do
@@ -335,7 +334,7 @@ defmodule Oneiroi.Brain.Tools.Letters do
   # in_reply_to in her own numbers threads on both sides.
   defp sibling_letter(sibling, me, args, turn) do
     if blank(args["keepsake"]) != nil do
-      @not_done <>
+      not_done() <>
         "a keepsake is given to your own conversations, not to #{sibling.name}. Send the letter without it."
     else
       attrs =

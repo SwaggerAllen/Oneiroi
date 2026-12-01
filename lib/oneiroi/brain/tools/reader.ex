@@ -12,9 +12,8 @@ defmodule Oneiroi.Brain.Tools.Reader do
   alias Oneiroi.Seshat.Citations
   alias Oneiroi.Xenia
 
+  import Oneiroi.Brain.Tools.Args
   import Oneiroi.Brain.Tools.Common
-
-  @not_done "Not done: "
 
   @doc "The specs of its tools (brain#136)."
   @spec specs() :: [Spec.t()]
@@ -378,14 +377,14 @@ defmodule Oneiroi.Brain.Tools.Reader do
       is_binary(args["citation"]) and args["citation"] != "" ->
         case Citations.extract(args["citation"]) do
           [%{slug: ^slug, kind: kind, ref: ref}] when kind in ["web", "doc"] -> {:ok, kind, ref}
-          _other -> @not_done <> "that is not one of your web or doc citations."
+          _other -> not_done() <> "that is not one of your web or doc citations."
         end
 
       x = Seshat.external(turn.resident_id, integer(args["number"])) ->
         {:ok, x.kind, x.key}
 
       true ->
-        @not_done <> "name a citation or a number; external_list has them."
+        not_done() <> "name a citation or a number; external_list has them."
     end
   end
 
