@@ -376,11 +376,49 @@ defmodule Oneiroi.Seshat.Household.Files do
   # where it was absent (seshat#59: written once, so two writers never
   # land on one file) or put where it was as read (sima-qian#57).
   def commit(view, changes, message, by) do
-    with {:ok, _} = written <- Repos.write(view.repo, changes, message, by) do
+    with :ok <- unsealed(view.repo, changes),
+         {:ok, _} = written <- Repos.write(view.repo, changes, message, by) do
       announce(view.repo, changes)
       written
     end
   end
+
+  # A succession's sealed records never enter its workspace's repository
+  # (seshat#115): every member reads it whole, she among them, so the
+  # packet, the room, runs, baselines, judgments, blind letters, applied
+  # tags and the archive stay in the succession's own tables. A write to a
+  # workspace takes only what the house's code writes there: its threads,
+  # shared copies, household documents, kind descriptors and WORKSPACE.md.
+  @sealed ~w(succession packet packets room rooms run runs baseline baselines judgment judgments
+             judging blind letters tags archive screening)
+
+  @doc false
+  def unsealed({:workspace, _id}, changes) do
+    case Enum.reject(changes, &open_path?(elem(&1, 1))) do
+      [] ->
+        :ok
+
+      [change | _] ->
+        {:error,
+         Error.new(:seshat_workspace_sealed, :seshat_workspace_sealed_path, path: elem(change, 1))}
+    end
+  end
+
+  def unsealed(_repo, _changes), do: :ok
+
+  defp open_path?(path) when is_binary(path) do
+    segments = String.split(path, "/", trim: true)
+
+    cond do
+      Enum.any?(segments, &(&1 in @sealed)) -> false
+      path == "WORKSPACE.md" -> true
+      hd(segments) in ["threads", "shared"] -> true
+      List.last(segments) == Kinds.descriptor_name() -> true
+      true -> match?({:ok, _}, household_path(path))
+    end
+  end
+
+  defp open_path?(_path), do: false
 
   # A thread written is announced to its owner's live channel (the house,
   # or the resident whose own threads they are, seshat#108): the thread's

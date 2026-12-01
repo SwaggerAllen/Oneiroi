@@ -924,3 +924,10 @@ keeps a succession's words from ever resolving against a house of the same
 name. The roster is checked at the read, not at the writing, so a citation
 outlives a judge's place on the panel without outliving her right to open
 it, and a dry run's removal leaves nothing any citation can reach.
+
+## #115
+The workspace's whole point is that its members read all of it, and she is
+a member; the protocol's blinding and her sealed packet only hold if none
+of it ever reaches a file there. A rule in the one module every write goes
+through refuses it whatever calls, and the test reads the source so that a
+later step that would write a sealed record there fails before it ships.

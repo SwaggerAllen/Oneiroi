@@ -185,17 +185,16 @@ defmodule Oneiroi.Seshat.Household.Core do
         changes ->
           # Two first readers may both write the descriptor; the second
           # finds it there, and reads the house again.
-          _ =
-            Repos.write(
-              view.repo,
-              changes,
-              commit_message(w),
-              @platform
-            )
-
+          _ = provide(view.repo, changes, w)
           Files.view(w)
       end
     end
+  end
+
+  # Held to the workspace's seal like every write to it (seshat#115).
+  defp provide(repo, changes, w) do
+    with :ok <- Files.unsealed(repo, changes),
+         do: Repos.write(repo, changes, commit_message(w), @platform)
   end
 
   defp provisions(_view, %Workspace{kind: :succession, state: state}) when state != "open",
