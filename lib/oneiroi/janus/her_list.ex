@@ -26,23 +26,25 @@ defmodule Oneiroi.Janus.HerList do
     * `check` — an offered entry's failure (`nil` when it passes), named
       for `refuse`;
     * `added`, `proposed`, `accepted`, `declined`, `removed` — the
-      event modules;
+      event modules; a list with no `proposed` takes no proposals and
+      has nothing to answer (her tags, janus#97: her own vocabulary
+      needs no one's sign-off), so `answers?` is unset there too;
     * `refuse` — the refusal for `{op, failure}` and the command.
   """
   @type t :: %__MODULE__{
           items: %{pos_integer() => term()},
           state: (term() -> atom()),
-          answers?: (struct() -> boolean()),
+          answers?: (struct() -> boolean()) | nil,
           check: (struct() -> atom() | nil),
           added: module() | nil,
-          proposed: module(),
-          accepted: module(),
-          declined: module(),
+          proposed: module() | nil,
+          accepted: module() | nil,
+          declined: module() | nil,
           removed: module() | nil,
           refuse: ({atom(), atom()}, struct() -> Error.t())
         }
 
-  @enforce_keys [:items, :answers?, :check, :proposed, :accepted, :declined, :refuse]
+  @enforce_keys [:items, :check, :refuse]
   defstruct [
     :items,
     :answers?,

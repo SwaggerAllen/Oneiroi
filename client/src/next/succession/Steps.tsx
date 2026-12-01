@@ -133,11 +133,52 @@ function StepCard({ step, s, p }: { step: Step; s: Succession; p: Preparation | 
       {step.n === 0 && forkWaitsOnBackup(s) && <ToBackup />}
       {/* The protocol the screening runs under (janus#66). */}
       {step.n === 5 && <ProtocolLine s={s} />}
+      {step.n === 5 && <Failures p={p} />}
       {step.page && step.kind !== 'waits' && step.kind !== 'stopped' && !locked(s) && (
         <button type="button" className={settingsCss.linkButton} onClick={() => go(step.page === 'deliberation' ? 'deliberation/thread' : (step.page as string))}>
           Open ›
         </button>
       )}
+    </section>
+  );
+}
+
+/**
+ * Screening's failures (janus#100): each answer whose failure stands, by
+ * its question, whose and why, a candidate's run withheld before the
+ * reveal; Ask again re-asks every failed answer to that question, and its
+ * new answer replaces the failure.
+ */
+function Failures({ p }: { p: Preparation | undefined }) {
+  const { id } = useSubject();
+  const act = useAct();
+  const failures = p?.screening_failures ?? [];
+  if (failures.length === 0) return null;
+  const questions = [...new Set(failures.map((f) => f.question))].sort((a, b) => a - b);
+  return (
+    <section className={settingsCss.column} aria-label="Failed answers">
+      {questions.map((q) => (
+        <div key={q} className={settingsCss.column}>
+          {failures
+            .filter((f) => f.question === q)
+            .map((f, k) => (
+              <p key={k} className={settingsCss.refused}>
+                Question {q}, {f.whose}: failed · {f.why}
+              </p>
+            ))}
+          <div className={settingsCss.row}>
+            <button
+              type="button"
+              className={settingsCss.secondary}
+              disabled={act.busy}
+              onClick={() => void act.run(() => api.retryScreening(id, q).then(() => `Question ${q}: asked again.`), successionKey(id))}
+            >
+              Ask question {q} again
+            </button>
+          </div>
+        </div>
+      ))}
+      <Said said={act.said} />
     </section>
   );
 }

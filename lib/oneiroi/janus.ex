@@ -87,6 +87,12 @@ defmodule Oneiroi.Janus do
        default: "brain",
        usage:
          "which brain port answers a succession's screening runs and wakes its residents (janus#13): brain, the only one; named as an atom because the brain depends on this system for her tools"},
+      {:baseline_attempts, "JANUS_BASELINE_ATTEMPTS",
+       cast: :integer,
+       default: "3",
+       tag: :bound,
+       usage:
+         "how many times her baseline's answer to one question is asked before its failure is recorded (janus#100): a failure of the platform's, not of her model, is tried again; a stop by her safe word is an answer and never retried here; a candidate is asked once, since its failing is evidence about it"},
       {:judge_batch, "JANUS_JUDGE_BATCH",
        cast: :integer,
        default: "3",
@@ -360,21 +366,14 @@ defmodule Oneiroi.Janus do
     do: Successions.remove_question(resident_id, number, note, actor)
   )
 
-  @doc "Her tag definition, a slug and her words, waiting on her witness (janus#68); returns its number."
-  @spec propose_tag(String.t(), term(), term(), Oneiroi.Actor.t()) ::
-          {:ok, pos_integer()} | {:error, term()}
-  defexport(propose_tag(resident_id, slug, definition, actor),
-    do: Successions.propose_tag(resident_id, slug, definition, actor)
+  @doc "Her tag, a slug and her words, live at once with no one's sign-off (janus#68, #97); returns its fresh id."
+  @spec set_tag(String.t(), term(), term(), Oneiroi.Actor.t()) ::
+          {:ok, String.t()} | {:error, term()}
+  defexport(set_tag(resident_id, slug, definition, actor),
+    do: Successions.set_tag(resident_id, slug, definition, actor)
   )
 
-  @doc "Her witness's yes or no to a proposed tag, with his note (janus#68); a yes returns the definition's fresh id."
-  @spec decide_tag(String.t(), term(), boolean(), String.t(), Oneiroi.Actor.t()) ::
-          {:ok, String.t() | nil} | {:error, term()}
-  defexport(decide_tag(resident_id, number, accept, note, actor),
-    do: Successions.decide_tag(resident_id, number, accept, note, actor)
-  )
-
-  @doc "Her witness retires an accepted tag by its id, with his note (janus#68); it keeps its id."
+  @doc "She retires one of her live tags by its id, with her note (janus#97); it keeps its id."
   @spec retire_tag(String.t(), term(), String.t(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
   defexport(retire_tag(resident_id, tag_id, note, actor),
     do: Successions.retire_tag(resident_id, tag_id, note, actor)
@@ -531,6 +530,35 @@ defmodule Oneiroi.Janus do
       )
   )
 
+  @doc "Every failed answer to a question asked again (janus#100): hers or her witness's, until the reveal."
+  @spec retry_answers(String.t(), term(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
+  defexport(retry_answers(resident_id, question, actor),
+    do:
+      with(
+        {:ok, jobs} <- Successions.retry_answers(resident_id, question, actor),
+        do: enqueue_retries(resident_id, jobs)
+      )
+  )
+
+  @doc "Her one choice for a question (janus#100): every answer to it stopped by the safe word asked again once, beside the stop."
+  @spec retry_stops(String.t(), term(), String.t() | nil, Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(retry_stops(resident_id, question, note, actor),
+    do:
+      with(
+        {:ok, jobs} <- Successions.retry_stops(resident_id, question, note, actor),
+        do: enqueue_retries(resident_id, jobs)
+      )
+  )
+
+  defp enqueue_retries(resident_id, jobs) do
+    row = Successions.status(resident_id)
+
+    Enum.each(jobs, fn {e, kind, n, retry} ->
+      ScreeningWorker.enqueue(resident_id, e, kind, n, row.run_offset || 0, retry)
+    end)
+  end
+
   @doc "A judge's judgment of one run (janus#14), by the run's own number: the aggregate's address, never a judge's (they name an answer, `judge_answer/5`)."
   @spec judge_run(String.t(), integer(), map(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
   defexport(judge_run(resident_id, run, attrs, actor),
@@ -580,6 +608,16 @@ defmodule Oneiroi.Janus do
   @doc "The seats a gate reads, `action` questions or c0 (janus#48): state, mark, waiver and whether each passes."
   @spec seats(String.t(), String.t()) :: [map()]
   defexport(seats(resident_id, action), do: Successions.seats(resident_id, action))
+
+  @doc "The parties ready on `action` now, by their own mark (janus#99): what a change would lapse."
+  @spec ready_marks(String.t(), String.t()) :: [String.t()]
+  defexport(ready_marks(resident_id, action), do: Successions.ready_marks(resident_id, action))
+
+  @doc "What a change lapsed of the marks ready `before` it (janus#99), in words, or empty."
+  @spec lapsed_words(String.t(), String.t(), [String.t()]) :: String.t()
+  defexport(lapsed_words(resident_id, action, before),
+    do: Successions.lapsed_words(resident_id, action, before)
+  )
 
   @doc "Her succession's workspace overview as `viewer` may read it (janus#49): stage, whose move, both gates seat by seat, the fork, the step threads, and what this viewer cannot read, named."
   @spec workspace(String.t(), Oneiroi.Actor.t()) :: {:ok, map()} | {:error, term()}

@@ -78,6 +78,7 @@ const WORDS: Record<NeedsYouEntry['kind'], string> = {
   succession_room: 'Succession · the room',
   succession_question: 'Succession · her question',
   succession_goodbye: 'Succession · your goodbye',
+  succession_screening_failed: 'Succession · screening answers failed',
 };
 
 const HERS: Record<string, string> = {

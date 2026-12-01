@@ -108,8 +108,7 @@ defmodule Oneiroi.Janus.Succession do
     Commands.UnfreezeC0,
     Commands.WritePacket,
     Commands.FinishStep,
-    Commands.ProposeTag,
-    Commands.DecideTag,
+    Commands.SetTag,
     Commands.RetireTag
   ]
   @screening [
@@ -119,6 +118,8 @@ defmodule Oneiroi.Janus.Succession do
     Commands.StartScreening,
     Commands.RecordRun,
     Commands.RecordBaseline,
+    Commands.RetryAnswers,
+    Commands.RetryStops,
     Commands.JudgeRun,
     Commands.MarkResultsReady,
     Commands.ApplyTag
@@ -193,6 +194,8 @@ defmodule Oneiroi.Janus.Succession do
     Events.FrameworkRecorded,
     Events.RunAnswered,
     Events.BaselineAnswered,
+    Events.AnswerRetried,
+    Events.StopsRetried,
     Events.ScreeningFinished,
     Events.RunJudged,
     Events.Revealed,
@@ -230,6 +233,7 @@ defmodule Oneiroi.Janus.Succession do
     Events.C0Unfrozen,
     Events.TagProposed,
     Events.TagAccepted,
+    Events.TagSet,
     Events.TagDeclined,
     Events.TagRetired
   ]

@@ -9,7 +9,7 @@ import { useShell } from '../state/store';
 import { Chip, PageHead, Row, Wall } from './common';
 import { TagsSection } from './Tags';
 import { Gate, StepTabs } from './Thread';
-import { isHers, isMine, poolNote, preparing, price, tokens, underway, when } from './logic';
+import { isHers, isMine, lapseWarning, poolNote, preparing, price, tokens, underway, when } from './logic';
 import * as css from './succession.css';
 import { successionKey, useOpenCited, usePartyName } from './hooks';
 
@@ -259,6 +259,7 @@ export function Questions({ s, p, back }: PageProps) {
       ))}
       {preparing(s) && (
         <Card title="Your proposal (she reads it, and decides)">
+          <Lapses seats={p?.question_seats} what="her set" />
           <TextArea label="A question" value={text} onChange={(e) => setText(e.target.value)} />
           <div className={settingsCss.row}>
             <button
@@ -288,6 +289,17 @@ export function Questions({ s, p, back }: PageProps) {
       </StepTabs>
     </>
   );
+}
+
+/** Said before a proposal (janus#99): which ready marks it would lapse if she takes it in. */
+function Lapses({ seats, what }: { seats: { party: string; mark?: boolean | null }[] | undefined; what: string }) {
+  const who = usePartyName();
+  const warning = lapseWarning(seats, what, (party) => (who.name(party) === 'you' ? 'You' : who.name(party)));
+  return warning ? (
+    <p role="note" aria-label="Marks it would lapse" className={settingsCss.note}>
+      {warning}
+    </p>
+  ) : null;
 }
 
 /**
@@ -377,6 +389,7 @@ export function C0({ s, p, back }: PageProps) {
             While preparation is open, every record you read in Records has “Propose for C0”: the whole record, by its citation. It reaches {name} with your name and
             the date; she accepts it or not.
           </p>
+          <Lapses seats={p?.freeze_judges} what="C0" />
           <button type="button" className={settingsCss.linkButton} onClick={() => setTab('records')}>
             Go to Records ›
           </button>
