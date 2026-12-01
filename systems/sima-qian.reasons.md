@@ -493,3 +493,13 @@ with none of its readers. The name comes from the registry row so it can
 be found again without a table of its own, and the end is the witness's
 ruling: a dry run leaves nothing behind, a real succession's record is
 kept and never written again.
+
+## #76
+A grant made when the repository is made is only half of a roster: a judge
+who steps off a panel would go on reading every word of a succession that
+is no longer hers to read. The revoke follows the roster's own events, so
+whatever moves the roster moves the readers, and it runs as a job because a
+Gitea that does not answer should be retried, never hold up the roster's
+command. At the close every witness loses direct read too: an archived
+workspace is read through Oneiroi, which checks the roster; a removed one
+is gone.

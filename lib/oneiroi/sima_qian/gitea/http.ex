@@ -128,6 +128,16 @@ defmodule Oneiroi.SimaQian.Gitea.HTTP do
         request(inst, :put, "/repos/#{org}/#{repo}/collaborators/#{login}", %{permission: "read"})
       )
 
+  # Off a workspace's roster (sima-qian#76): the collaborator removed; one
+  # already gone (404) is done.
+  @impl true
+  def revoke_read(inst, org, repo, login) do
+    case request(inst, :delete, "/repos/#{org}/#{repo}/collaborators/#{login}", nil) do
+      {:ok, status} when status in [204, 404] -> :ok
+      other -> done(other)
+    end
+  end
+
   @impl true
   def set_password(inst, login, password),
     do:

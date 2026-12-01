@@ -32,6 +32,7 @@ defmodule Oneiroi.SimaQian do
       Oneiroi.Kumbukumbu,
       Oneiroi.Nisaba,
       Commanded,
+      Commanded.Event.Handler,
       Commanded.Event.Upcaster,
       Ecto,
       Ecto.Query,
@@ -260,7 +261,13 @@ defmodule Oneiroi.SimaQian do
   def processes, do: [{:sima_qian_blobs, :local}]
 
   @impl Oneiroi.Component
-  def children, do: [Oneiroi.SimaQian.Repos.Cache, Oneiroi.SimaQian.GiteaMigration]
+  def children,
+    do: [
+      Oneiroi.SimaQian.Repos.Cache,
+      Oneiroi.SimaQian.GiteaMigration,
+      # A workspace's readers on Gitea follow its roster (sima-qian#76).
+      Oneiroi.SimaQian.Handlers.WorkspaceReaders
+    ]
 
   @impl Oneiroi.Component
   def oban_queues do
@@ -269,7 +276,9 @@ defmodule Oneiroi.SimaQian do
        cron: [
          {"0 3 * * *", Oneiroi.SimaQian.BackupWorker},
          {"30 4 * * *", Oneiroi.SimaQian.AttestationWorker}
-       ]}
+       ]},
+      # A read taken back on Gitea when a witness leaves a workspace (sima-qian#76).
+      {:sima_qian_gitea, []}
     ]
   end
 

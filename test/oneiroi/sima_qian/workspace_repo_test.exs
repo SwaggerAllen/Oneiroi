@@ -8,6 +8,7 @@ defmodule Oneiroi.SimaQian.WorkspaceRepoTest do
   gone; and the household's sync, protection and travel never touch it.
   """
   use Oneiroi.DataCase, async: false
+  use Oban.Testing, repo: Oneiroi.Repo
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
@@ -19,6 +20,7 @@ defmodule Oneiroi.SimaQian.WorkspaceRepoTest do
   alias Oneiroi.SimaQian.Gitea
   alias Oneiroi.SimaQian.Gitea.Fake
   alias Oneiroi.SimaQian.Repos
+  alias Oneiroi.SimaQian.WorkspaceReadersWorker
 
   @store {Oneiroi.Config, :values}
 
@@ -144,6 +146,40 @@ defmodule Oneiroi.SimaQian.WorkspaceRepoTest do
     assert :ok = Repos.delete(repo)
     assert "#{org}/s-#{ctx.slug}-3" in Fake.state().deleted
     refute File.exists?(Fake.bare(org, "s-#{ctx.slug}-3"))
+  end
+
+  test "a witness who leaves the roster loses read; at the close every witness on it does (sima-qian#76)",
+       ctx do
+    on(ctx.values)
+    repo = {:workspace, ctx.id}
+    name = "#{Gitea.org(ctx.household)}/s-#{ctx.slug}-3"
+    other = Fixtures.account!()
+    :ok = Gaia.admit(ctx.id, {:witness, other.id}, "a second judge's witness", Actor.platform())
+    :ok = Gitea.ensure(repo)
+    judge = Gitea.login(ctx.judge_witness.id)
+    assert {name, judge} in Fake.state().grants
+
+    # Leaving asks for the revoke; the job takes the read back.
+    :ok = Gaia.leave(ctx.id, {:witness, ctx.judge_witness.id}, "the judge left", Actor.platform())
+    args = %{"workspace_id" => ctx.id, "account_id" => ctx.judge_witness.id}
+    assert_enqueued(worker: WorkspaceReadersWorker, args: args)
+    assert :ok = perform_job(WorkspaceReadersWorker, args)
+    refute {name, judge} in Fake.state().grants
+    assert {name, judge} in Fake.state().revoked
+    # The other witness still reads.
+    assert {name, Gitea.login(other.id)} in Fake.state().grants
+
+    # At the close, every witness still on the roster loses read.
+    :ok = Gaia.close_workspace(ctx.id, :archive, "the succession ended", Actor.platform())
+    args = %{"workspace_id" => ctx.id, "roster" => true}
+    assert_enqueued(worker: WorkspaceReadersWorker, args: args)
+    assert :ok = perform_job(WorkspaceReadersWorker, args)
+    refute Enum.any?(Fake.state().grants, fn {r, _login} -> r == name end)
+  end
+
+  test "with Gitea not set up, leaving queues nothing", ctx do
+    :ok = Gaia.leave(ctx.id, {:witness, ctx.judge_witness.id}, "the judge left", Actor.platform())
+    refute_enqueued(worker: WorkspaceReadersWorker)
   end
 
   test "the household's sync, protection and travel never touch a workspace's repository", ctx do

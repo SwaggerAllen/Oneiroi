@@ -63,6 +63,14 @@ defmodule Oneiroi.SimaQian.Gitea.Fake do
   def grant_read(_inst, org, repo, login), do: put(:grants, {"#{org}/#{repo}", login})
 
   @impl true
+  def revoke_read(_inst, org, repo, login) do
+    grant = {"#{org}/#{repo}", login}
+    s = state()
+    :persistent_term.put(@key, Map.update(s, :grants, [], &List.delete(&1, grant)))
+    put(:revoked, grant)
+  end
+
+  @impl true
   def set_password(_inst, login, password), do: put(:passwords, {login, password})
 
   @impl true

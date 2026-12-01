@@ -40,6 +40,14 @@ defmodule Oneiroi.SimaQian.Gitea do
               repo :: String.t(),
               login :: String.t()
             ) :: :ok | {:error, term()}
+  # A witness off a workspace's roster loses read on its repository
+  # (sima-qian#76): done when the grant is already gone.
+  @callback revoke_read(
+              inst :: String.t(),
+              org :: String.t(),
+              repo :: String.t(),
+              login :: String.t()
+            ) :: :ok | {:error, term()}
   @callback set_password(inst :: String.t(), login :: String.t(), password :: String.t()) ::
               :ok | {:error, term()}
   @callback remote(inst :: String.t(), org :: String.t(), repo :: String.t()) ::
@@ -193,6 +201,33 @@ defmodule Oneiroi.SimaQian.Gitea do
   @doc "Deletes a workspace's repository on Gitea (sima-qian#75); its organization, the household's, stays."
   def delete_repo({:workspace, _id} = repo) do
     with {:ok, {inst, org, name}} <- locate(repo), do: client().delete_repo(inst, org, name)
+  end
+
+  @doc """
+  A witness's read on a workspace's repository taken back (sima-qian#76):
+  when the witness leaves its roster, and for every witness on it at its
+  close. Nothing is sent while Gitea is not set up here.
+  """
+  def revoke({:workspace, _id} = repo, account_id) when is_binary(account_id) do
+    if configured?() do
+      with {:ok, {inst, org, name}} <- locate(repo),
+           do: client().revoke_read(inst, org, name, login(account_id))
+    else
+      :ok
+    end
+  end
+
+  @doc "Every roster witness's read on a workspace's repository taken back, at its close (sima-qian#76)."
+  def revoke_roster({:workspace, workspace_id} = repo) do
+    workspace_id
+    |> Gaia.workspace_members()
+    |> Enum.filter(&(&1.kind == "witness"))
+    |> Enum.reduce_while(:ok, fn m, :ok ->
+      case revoke(repo, m.id) do
+        :ok -> {:cont, :ok}
+        failed -> {:halt, failed}
+      end
+    end)
   end
 
   @doc "A fork copy's own organization (sima-qian#74)."
