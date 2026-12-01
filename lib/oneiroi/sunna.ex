@@ -90,11 +90,16 @@ defmodule Oneiroi.Sunna do
   alias Oneiroi.Scope
   alias Oneiroi.Sunna.Backfill
   alias Oneiroi.Sunna.Calendar
+  alias Oneiroi.Sunna.Firings
+  alias Oneiroi.Sunna.QueueReads
   alias Oneiroi.Sunna.Queues
+  alias Oneiroi.Sunna.QueueTemplates
   alias Oneiroi.Sunna.Schedule
   alias Oneiroi.Sunna.Schedules
   alias Oneiroi.Sunna.Store
   alias Oneiroi.Sunna.TickWorker
+  alias Oneiroi.Sunna.WakeCall
+  alias Oneiroi.Sunna.WakeRoutes
   alias Oneiroi.Sunna.Wakes
   alias Oneiroi.Sunna.WorkLoop
 
@@ -365,29 +370,29 @@ defmodule Oneiroi.Sunna do
   @doc "The check-in that fired within ten minutes before `at`, or nil (brain#89)."
   @spec checkin_fired_before(String.t(), DateTime.t()) :: map() | nil
   defexport(checkin_fired_before(resident_id, at),
-    do: Schedules.checkin_fired_before(resident_id, at)
+    do: Firings.checkin_fired_before(resident_id, at)
   )
 
   @doc "A check-in's wake again, now (brain#89)."
   @spec retry_checkin(String.t(), String.t(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
   defexport(retry_checkin(resident_id, key, actor),
-    do: Schedules.retry_checkin(resident_id, key, actor)
+    do: Firings.retry_checkin(resident_id, key, actor)
   )
 
   @doc "Free time now, under a one-off slot (brain#89)."
   @spec retry_free_time(String.t(), Oneiroi.Actor.t()) :: term()
   defexport(retry_free_time(resident_id, actor),
-    do: Schedules.retry_free_time(resident_id, actor)
+    do: Firings.retry_free_time(resident_id, actor)
   )
 
   @doc "A thinking round now, under a one-off slot (brain#89)."
   @spec retry_round(String.t(), Oneiroi.Actor.t()) :: term()
-  defexport(retry_round(resident_id, actor), do: Schedules.retry_round(resident_id, actor))
+  defexport(retry_round(resident_id, actor), do: Firings.retry_round(resident_id, actor))
 
   @doc "The main chat woken now with the core's note (brain#89)."
   @spec wake_main_now(String.t(), String.t(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
   defexport(wake_main_now(resident_id, note, actor),
-    do: Schedules.wake_main_now(resident_id, note, actor)
+    do: Firings.wake_main_now(resident_id, note, actor)
   )
 
   @doc "Records her plan for the next free-time slot (sunna#31), written in the planning turn."
@@ -444,11 +449,11 @@ defmodule Oneiroi.Sunna do
 
   @doc "The house queue's starter templates by name (§7): copied into a household by `queue_define_template/4` with `from:`."
   @spec queue_starters() :: map()
-  defexport(queue_starters(), do: Queues.starters())
+  defexport(queue_starters(), do: QueueTemplates.starters())
 
   @doc "The household's members as the queue names them (`resident:<id>`, `witness:<id>`), with the house's name for each."
   @spec queue_members(String.t()) :: [map()]
-  defexport(queue_members(household_id), do: Queues.members(household_id))
+  defexport(queue_members(household_id), do: QueueReads.members(household_id))
 
   @doc "Opens a project of the house queue: slug, name, owner."
   @spec queue_open_project(String.t(), map(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
@@ -534,7 +539,7 @@ defmodule Oneiroi.Sunna do
 
   @doc "Reviews awaiting their pull request's merge, across households (sunna#118), for the platform's watch."
   @spec queue_awaiting_merge() :: [map()]
-  defexport(queue_awaiting_merge(), do: Queues.awaiting_merge())
+  defexport(queue_awaiting_merge(), do: QueueReads.awaiting_merge())
 
   @doc "Marks an activity failed, saying what failed."
   @spec queue_fail(String.t(), pos_integer(), String.t(), String.t(), Oneiroi.Actor.t()) ::
@@ -592,12 +597,14 @@ defmodule Oneiroi.Sunna do
 
   @doc "Each task's documents by number (sunna#91): its activities' and those attached."
   @spec queue_documents(String.t(), [pos_integer()]) :: %{pos_integer() => [map()]}
-  defexport(queue_documents(household_id, numbers), do: Queues.documents(household_id, numbers))
+  defexport(queue_documents(household_id, numbers),
+    do: QueueReads.documents(household_id, numbers)
+  )
 
   @doc "The tasks a document belongs to (sunna#91), by its citation."
   @spec queue_tasks_for_document(String.t(), String.t()) :: [map()]
   defexport(queue_tasks_for_document(household_id, citation),
-    do: Queues.tasks_for_document(household_id, citation)
+    do: QueueReads.tasks_for_document(household_id, citation)
   )
 
   @doc "Edits an open task's layers (sunna#85): existing activities by id, new ones as specs, with a note."
@@ -623,7 +630,7 @@ defmodule Oneiroi.Sunna do
 
   @doc "The backlog (sunna#103): its entries in priority order, open or closed, and what finished."
   @spec queue_backlog(String.t()) :: map()
-  defexport(queue_backlog(household_id), do: Queues.backlog(household_id))
+  defexport(queue_backlog(household_id), do: QueueReads.backlog(household_id))
 
   @doc "Makes a numbered batch of the backlog (sunna#103), a witness's; answers its number."
   @spec queue_make_batch(String.t(), String.t() | nil, Oneiroi.Actor.t()) ::
@@ -648,43 +655,43 @@ defmodule Oneiroi.Sunna do
     do:
       with(
         :ok <- Queues.resume(household_id, note, actor),
-        do: WorkLoop.resume_stopped(Queues.members(household_id), note, actor)
+        do: WorkLoop.resume_stopped(QueueReads.members(household_id), note, actor)
       )
   )
 
   @doc "The house queue's state: whether it is paused (sunna#94)."
   @spec queue_state(String.t()) :: Oneiroi.Sunna.QueueStore.State.t()
-  defexport(queue_state(household_id), do: Queues.state(household_id))
+  defexport(queue_state(household_id), do: QueueReads.state(household_id))
 
   @doc "The household's projects."
   @spec queue_projects(String.t()) :: [Oneiroi.Sunna.QueueStore.Project.t()]
-  defexport(queue_projects(household_id), do: Queues.projects(household_id))
+  defexport(queue_projects(household_id), do: QueueReads.projects(household_id))
 
   @doc "The household's templates."
   @spec queue_templates(String.t()) :: [Oneiroi.Sunna.QueueStore.Template.t()]
-  defexport(queue_templates(household_id), do: Queues.templates(household_id))
+  defexport(queue_templates(household_id), do: QueueReads.templates(household_id))
 
   @doc "The tasks, open first; `project:` one project's."
   @spec queue_tasks(String.t(), keyword()) :: [Oneiroi.Sunna.QueueStore.Task.t()]
-  defexport(queue_tasks(household_id, opts \\ []), do: Queues.tasks(household_id, opts))
+  defexport(queue_tasks(household_id, opts \\ []), do: QueueReads.tasks(household_id, opts))
 
   @doc "One task's page: the task, its layers, its history and what waits on it; nil when none."
   @spec queue_task(String.t(), pos_integer()) :: map() | nil
-  defexport(queue_task(household_id, number), do: Queues.task(household_id, number))
+  defexport(queue_task(household_id, number), do: QueueReads.task(household_id, number))
 
   @doc "Activities by filter: who, views, project; each with its task and its blocker named."
   @spec queue_activities(String.t(), map()) :: [map()]
   defexport(queue_activities(household_id, filter \\ %{}),
-    do: Queues.activities(household_id, filter)
+    do: QueueReads.activities(household_id, filter)
   )
 
   @doc "Waiting on me (§2.2): ready first by what stands behind it, then the later and the owned."
   @spec queue_waiting_on(String.t(), String.t()) :: map()
-  defexport(queue_waiting_on(household_id, who), do: Queues.waiting_on(household_id, who))
+  defexport(queue_waiting_on(household_id, who), do: QueueReads.waiting_on(household_id, who))
 
   @doc "A task's next action, or nil."
   @spec queue_next_action(String.t(), Oneiroi.Sunna.QueueStore.Task.t()) :: map() | nil
-  defexport(queue_next_action(household_id, task), do: Queues.next_action(household_id, task))
+  defexport(queue_next_action(household_id, task), do: QueueReads.next_action(household_id, task))
 
   @doc "Sets quiet hours from HH:MM to HH:MM (may cross midnight), or both nil to clear."
   @spec set_quiet_hours(String.t(), String.t() | nil, String.t() | nil, Oneiroi.Actor.t()) ::
@@ -739,7 +746,7 @@ defmodule Oneiroi.Sunna do
   @doc "A check-in note's parts, read for this resident now, in the catalog's order (sunna#28; sunna#68 for a house check-in's)."
   @spec checkin_part_texts(String.t(), [String.t()] | nil) :: [String.t()]
   defexport(checkin_part_texts(resident_id, parts),
-    do: Schedules.part_texts(resident_id, parts)
+    do: WakeCall.part_texts(resident_id, parts)
   )
 
   @doc "Every firing over the last `days` days in the resident's zone, for the audits."
@@ -774,14 +781,14 @@ defmodule Oneiroi.Sunna do
   @spec wake_for_household(String.t(), String.t(), Oneiroi.Actor.t(), String.t() | nil) ::
           {:ok, :woken} | {:error, term()}
   defexport(wake_for_household(resident_id, note, actor, wake_id \\ nil),
-    do: Schedules.wake_for_household(resident_id, note, actor, wake_id)
+    do: WakeRoutes.wake_for_household(resident_id, note, actor, wake_id)
   )
 
   @doc "Wakes a resident's chat for a house check-in, quiet hours aside (sunna#65)."
   @spec wake_for_house(String.t(), String.t(), Oneiroi.Actor.t(), String.t() | nil) ::
           {:ok, :woken} | {:error, term()}
   defexport(wake_for_house(resident_id, note, actor, wake_id \\ nil),
-    do: Schedules.wake_for_house(resident_id, note, actor, wake_id)
+    do: WakeRoutes.wake_for_house(resident_id, note, actor, wake_id)
   )
 
   @doc "Manifests a wake (sunna#71): its channel and what it carried; options `household_id`, `delivered`. Answers its id."

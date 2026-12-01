@@ -19,7 +19,7 @@ defmodule Oneiroi.Sunna.FreeTimeContinueTest do
   alias Oneiroi.Nisaba
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Sunna
-  alias Oneiroi.Sunna.Schedules
+  alias Oneiroi.Sunna.FreeTimes
 
   setup do
     witness = Fixtures.account!()
@@ -99,7 +99,7 @@ defmodule Oneiroi.Sunna.FreeTimeContinueTest do
 
     # The worker's turn 2: woken in the same conversation, told what is left.
     flush()
-    assert :ok = Schedules.continue_free_time(ctx.id, key, 2)
+    assert :ok = FreeTimes.continue_free_time(ctx.id, key, 2)
     assert_received {:asked, second}
 
     note =
@@ -111,7 +111,7 @@ defmodule Oneiroi.Sunna.FreeTimeContinueTest do
 
     # Past the slot's turns, nothing more.
     flush()
-    assert :ok = Schedules.continue_free_time(ctx.id, key, 21)
+    assert :ok = FreeTimes.continue_free_time(ctx.id, key, 21)
     refute_received {:asked, _}
   end
 
@@ -149,7 +149,7 @@ defmodule Oneiroi.Sunna.FreeTimeContinueTest do
     key = free_time_key(ctx.id)
 
     :persistent_term.put({__MODULE__, :done, ctx.id}, true)
-    assert :ok = Schedules.continue_free_time(ctx.id, key, 2)
+    assert :ok = FreeTimes.continue_free_time(ctx.id, key, 2)
     refute Enum.any?(continuations(ctx.id), &(&1["turn"] == 3))
     assert Enum.any?(continuations(ctx.id), &(&1["turn"] == "plan"))
   end
@@ -167,7 +167,7 @@ defmodule Oneiroi.Sunna.FreeTimeContinueTest do
     # A spent free-time line does not refuse it (sunna#32): the closing
     # turn bills its own line, and its receipt says so.
     :ok = Nisaba.set_budget(ctx.id, :free_time, 1, :day, ctx.actor)
-    assert :ok = Schedules.plan_free_time(ctx.id, key)
+    assert :ok = FreeTimes.plan_free_time(ctx.id, key)
     assert_received {:asked, planning}
     assert List.last(planning).content =~ "Your free time has ended"
 
@@ -227,7 +227,7 @@ defmodule Oneiroi.Sunna.FreeTimeContinueTest do
     key = free_time_key(ctx.id)
     flush()
 
-    assert :ok = Schedules.continue_free_time(ctx.id, key, 2)
+    assert :ok = FreeTimes.continue_free_time(ctx.id, key, 2)
     refute_received {:asked, _}
   end
 

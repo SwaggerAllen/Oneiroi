@@ -13,9 +13,13 @@ defmodule Oneiroi.Sunna.TickWorker do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Scope
+  alias Oneiroi.Sunna.Firings
+  alias Oneiroi.Sunna.FreeTimes
   alias Oneiroi.Sunna.FreeTimeWorker
   alias Oneiroi.Sunna.Schedules
   alias Oneiroi.Sunna.Store
+  alias Oneiroi.Sunna.Ticks
+  alias Oneiroi.Sunna.WakeRoutes
   alias Oneiroi.Sunna.WorkLoop
   alias Oneiroi.Sunna.WorkWorker
 
@@ -54,7 +58,7 @@ defmodule Oneiroi.Sunna.TickWorker do
 
   defp tick_active(resident_id) do
     local = Schedules.local_now(resident_id)
-    day = Schedules.local_day(local)
+    day = Ticks.local_day(local)
     _ = Schedules.mark_hour(resident_id, local, @actor)
 
     {checkins, settings} =
@@ -64,7 +68,7 @@ defmodule Oneiroi.Sunna.TickWorker do
     outcomes = outcomes(resident_id, day)
 
     for checkin <- checkins do
-      Schedules.checkin_step(
+      Firings.checkin_step(
         resident_id,
         checkin,
         day,
@@ -78,8 +82,8 @@ defmodule Oneiroi.Sunna.TickWorker do
     free_time(resident_id, settings, local, day)
     rounds(resident_id, settings, quiet, local, day)
     work(resident_id)
-    _ = Schedules.wake_for_letters(resident_id, local, quiet, @actor)
-    _ = Schedules.wake_free_time(resident_id, local, quiet, @actor)
+    _ = WakeRoutes.wake_for_letters(resident_id, local, quiet, @actor)
+    _ = WakeRoutes.wake_free_time(resident_id, local, quiet, @actor)
     :ok
   end
 
@@ -97,13 +101,13 @@ defmodule Oneiroi.Sunna.TickWorker do
     recent =
       resident_id
       |> Scope.resident(fn -> Store.free_time_history(8) end)
-      |> Enum.filter(&Schedules.standing?(&1.slot))
+      |> Enum.filter(&Ticks.standing?(&1.slot))
 
     late = Oneiroi.Config.fetch!(:sunna, :late_minutes) * 60
 
     for time <- Schedules.free_times_of(settings),
         not Map.has_key?(ran, nil),
-        slot = Schedules.at_time(local, time),
+        slot = Ticks.at_time(local, time),
         not Enum.any?(recent, &(DateTime.compare(&1.at, slot) != :lt)),
         since = DateTime.diff(local, slot, :second),
         since >= 0 and since <= late do
@@ -123,9 +127,9 @@ defmodule Oneiroi.Sunna.TickWorker do
   defp once(resident_id, ran, local, day, late) do
     for o <- Scope.resident(resident_id, fn -> Store.free_time_once_from(day) end),
         o.day == day,
-        label = Schedules.once_label(o.time),
+        label = Ticks.once_label(o.time),
         not Map.has_key?(ran, label),
-        since = DateTime.diff(local, Schedules.at_time(local, o.time), :second),
+        since = DateTime.diff(local, Ticks.at_time(local, o.time), :second),
         since >= 0 and since <= late do
       once_held(resident_id, day, label, &once_ran?(resident_id, day, &1))
     end
@@ -149,7 +153,7 @@ defmodule Oneiroi.Sunna.TickWorker do
 
     if :global.set_lock(lock, [node()], 0) do
       try do
-        if ran?.(slot), do: :ran, else: Schedules.run_free_time(resident_id, day, slot, @actor)
+        if ran?.(slot), do: :ran, else: FreeTimes.run_free_time(resident_id, day, slot, @actor)
       after
         :global.del_lock(lock, [node()])
       end
@@ -161,7 +165,7 @@ defmodule Oneiroi.Sunna.TickWorker do
   defp standing_ran?(resident_id, instant, _slot) do
     resident_id
     |> Scope.resident(fn -> Store.free_time_history(8) end)
-    |> Enum.any?(&(Schedules.standing?(&1.slot) and DateTime.compare(&1.at, instant) != :lt))
+    |> Enum.any?(&(Ticks.standing?(&1.slot) and DateTime.compare(&1.at, instant) != :lt))
   end
 
   # The day's thinking rounds (sunna#29), each run once when its drawn
@@ -174,10 +178,10 @@ defmodule Oneiroi.Sunna.TickWorker do
     late = Oneiroi.Config.fetch!(:sunna, :late_minutes) * 60
 
     for time <- Schedules.round_times(resident_id, day, quiet, every, own_waking),
-        since = DateTime.diff(local, Schedules.at_time(local, time), :second),
+        since = DateTime.diff(local, Ticks.at_time(local, time), :second),
         since >= 0 and since <= late,
-        not Schedules.quiet?(local, quiet) do
-      Schedules.run_round(resident_id, day, time, @actor)
+        not Ticks.quiet?(local, quiet) do
+      Firings.run_round(resident_id, day, time, @actor)
     end
 
     :ok

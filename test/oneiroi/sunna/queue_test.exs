@@ -10,6 +10,7 @@ defmodule Oneiroi.Sunna.QueueTest do
 
   alias Oneiroi.Actor
   alias Oneiroi.Fixtures
+  alias Oneiroi.Sunna.QueueReads
   alias Oneiroi.Sunna.Queues
 
   setup do
@@ -65,13 +66,13 @@ defmodule Oneiroi.Sunna.QueueTest do
     )
   end
 
-  defp acts(ctx, n), do: Queues.task(ctx.h, n).layers |> List.flatten()
+  defp acts(ctx, n), do: QueueReads.task(ctx.h, n).layers |> List.flatten()
   defp act(ctx, n, id), do: Enum.find(acts(ctx, n), &(&1.act_id == id))
 
   test "doc-to-pr resolves its roles: the owner's Claude Code builds, and the PR review ends it",
        ctx do
     {:ok, n} = doc_to_pr(ctx)
-    %{layers: layers} = Queues.task(ctx.h, n)
+    %{layers: layers} = QueueReads.task(ctx.h, n)
 
     # No deliver in front of the build and no merge after the review
     # (sunna#117, #118).
@@ -93,14 +94,14 @@ defmodule Oneiroi.Sunna.QueueTest do
 
   test "Waiting on me lists the viewer's ready work, and moves on as layers open", ctx do
     {:ok, n} = doc_to_pr(ctx)
-    assert [%{act: id}] = Queues.waiting_on(ctx.h, ctx.a_lily).ready
+    assert [%{act: id}] = QueueReads.waiting_on(ctx.h, ctx.a_lily).ready
     assert id == "#{n}.1"
-    assert Queues.waiting_on(ctx.h, ctx.a_andrew).ready == []
+    assert QueueReads.waiting_on(ctx.h, ctx.a_andrew).ready == []
 
     :ok = Queues.take(ctx.h, n, "#{n}.1", ctx.lily)
     :ok = Queues.finish(ctx.h, n, "#{n}.1", %{note: "drafted"}, ctx.lily)
 
-    assert [%{act: review, type: "review"}] = Queues.waiting_on(ctx.h, ctx.a_andrew).ready
+    assert [%{act: review, type: "review"}] = QueueReads.waiting_on(ctx.h, ctx.a_andrew).ready
     assert review == "#{n}.2"
   end
 
@@ -167,7 +168,7 @@ defmodule Oneiroi.Sunna.QueueTest do
     assert act(ctx, n, "#{n}.2").view == "ready"
     assert act(ctx, n, "#{n}.2").approved_pin == nil
     assert act(ctx, n, "#{n}.3").view == "waiting"
-    assert Enum.any?(Queues.task(ctx.h, n).history, &(&1.what == "lapsed"))
+    assert Enum.any?(QueueReads.task(ctx.h, n).history, &(&1.what == "lapsed"))
 
     # Approved again on the new head, it runs on that.
     :ok =
@@ -244,7 +245,7 @@ defmodule Oneiroi.Sunna.QueueTest do
     assert act(ctx, n, "#{n}.2").view == "waiting"
 
     assert [%{outcome: "changes"}] =
-             Enum.filter(Queues.task(ctx.h, n).history, &(&1.what == "decided"))
+             Enum.filter(QueueReads.task(ctx.h, n).history, &(&1.what == "decided"))
   end
 
   test "an import carries no approvals: it cannot start at a gated layer", ctx do
@@ -301,7 +302,7 @@ defmodule Oneiroi.Sunna.QueueTest do
 
     # Shown plainly: the blocker's title and its next action.
     [card] =
-      Queues.activities(ctx.h, %{who: ctx.a_lily, views: ["blocked"], project: "queue"})
+      QueueReads.activities(ctx.h, %{who: ctx.a_lily, views: ["blocked"], project: "queue"})
       |> Enum.filter(&(&1.task == b))
 
     assert card.blocker.number == a
@@ -312,7 +313,7 @@ defmodule Oneiroi.Sunna.QueueTest do
     assert act(ctx, c, "#{c}.1").view == "blocked"
 
     assert Enum.any?(
-             Queues.task(ctx.h, b).history,
+             QueueReads.task(ctx.h, b).history,
              &(&1.what == "released" and &1.note =~ "Task ##{a} is complete (dropped)")
            )
   end
@@ -333,17 +334,17 @@ defmodule Oneiroi.Sunna.QueueTest do
     assert act(ctx, b, "#{b}.1").view == "ready"
 
     assert %{task: %{status: "dropped", archived_at: %DateTime{}}, history: history} =
-             Queues.task(ctx.h, a)
+             QueueReads.task(ctx.h, a)
 
     assert Enum.map(history, & &1.what) |> Enum.take(-2) == ["dropped", "archived"]
 
     # A dropped one archives too; neither is listed anywhere.
     :ok = Queues.archive(ctx.h, c, "a mistake as well", ctx.lily)
-    backlog = Queues.backlog(ctx.h)
+    backlog = QueueReads.backlog(ctx.h)
     listed = Enum.flat_map(backlog.entries, &(Map.get(&1, :tasks) || [&1.number]))
     refute a in listed or c in listed
     refute Enum.any?(backlog.finished, &(&1[:number] in [a, c] and &1.kind == "task"))
-    refute Enum.any?(Queues.tasks(ctx.h), &(&1.number in [a, c]))
+    refute Enum.any?(QueueReads.tasks(ctx.h), &(&1.number in [a, c]))
     assert b in listed
 
     assert {:error, %{kind: :sunna_queue_archived}} =
@@ -391,7 +392,7 @@ defmodule Oneiroi.Sunna.QueueTest do
     {:ok, n} = task.("t", "claude-code:#{ctx.lily.id}")
 
     assert [["#{n}.1"], ["#{n}.2"]] ==
-             Enum.map(Queues.task(ctx.h, n).layers, fn l -> Enum.map(l, & &1.act_id) end)
+             Enum.map(QueueReads.task(ctx.h, n).layers, fn l -> Enum.map(l, & &1.act_id) end)
 
     assert {:error, %{kind: :sunna_queue_builder_required}} =
              Queues.assign(ctx.h, n, "#{n}.2", ctx.a_andrew, nil, ctx.andrew)
@@ -436,11 +437,11 @@ defmodule Oneiroi.Sunna.QueueTest do
     {:ok, _old} =
       Oneiroi.Kumbukumbu.open_adapter(ctx.scarlett.id, "laptop", [ctx.h], ctx.scarlett, [])
 
-    assert ctx.scarlett.id in Queues.builders(ctx.h)
+    assert ctx.scarlett.id in QueueReads.builders(ctx.h)
 
     # A Claude Code may hold other work too, once attached.
     assert :ok = Queues.assign(ctx.h, n, "#{n}.1", "claude-code:#{ctx.lily.id}", nil, ctx.lily)
-    assert Enum.map(Queues.members(ctx.h), & &1.builder) |> Enum.count(& &1) == 2
+    assert Enum.map(QueueReads.members(ctx.h), & &1.builder) |> Enum.count(& &1) == 2
   end
 
   test "a resident's Claude Code is hers: handed off by her, then worked as hers, never another's",
@@ -509,7 +510,7 @@ defmodule Oneiroi.Sunna.QueueTest do
   # layers are edited, and a task holds any number of documents.
   test "a task carries its template's names and version, and forks when edited", ctx do
     {:ok, n} = doc_to_pr(ctx)
-    %{task: task, layers: layers} = Queues.task(ctx.h, n)
+    %{task: task, layers: layers} = QueueReads.task(ctx.h, n)
 
     assert Enum.map(List.flatten(layers), & &1.name) == [
              "Draft the design",
@@ -555,11 +556,11 @@ defmodule Oneiroi.Sunna.QueueTest do
         ctx.lily
       )
 
-    assert %{forked: true} = Queues.task(ctx.h, n).task
+    assert %{forked: true} = QueueReads.task(ctx.h, n).task
     # Redefining the template moves its version, never the open task.
     :ok = Queues.define_template(ctx.h, "doc-to-pr", %{from: "doc-to-pr"}, ctx.andrew)
-    assert %{template_version: 1} = Queues.task(ctx.h, n).task
-    assert %{version: 2} = Queues.template(ctx.h, "doc-to-pr")
+    assert %{template_version: 1} = QueueReads.task(ctx.h, n).task
+    assert %{version: 2} = QueueReads.template(ctx.h, "doc-to-pr")
   end
 
   # sunna#93 (the witness, 2026-11-23: "nothing should change about
@@ -585,7 +586,7 @@ defmodule Oneiroi.Sunna.QueueTest do
     assert {"Build it", "claude-code:#{ctx.lily.id}"} in holders
     assert {"Witness review", ctx.a_andrew} in holders
 
-    %{layers: %{"layers" => layers}} = Queues.template(ctx.h, "doc-to-pr")
+    %{layers: %{"layers" => layers}} = QueueReads.template(ctx.h, "doc-to-pr")
     assert Enum.all?(List.flatten(layers), &(&1["assignee"] && is_nil(&1["role"])))
   end
 
@@ -596,12 +597,12 @@ defmodule Oneiroi.Sunna.QueueTest do
              %{role: "design", citation: "lily:design/queue-ia"},
              %{role: "pr", citation: nil, key: "slot:pr"},
              %{role: "source", citation: "scarlett:design/emergency-access.md", attached: true}
-           ] = Queues.documents(ctx.h, [n])[n]
+           ] = QueueReads.documents(ctx.h, [n])[n]
 
     :ok = Queues.attach_document(ctx.h, n, "house/strut:thread/domain-gate@abc", nil, ctx.lily)
     # Once only, by the path without its pin.
     :ok = Queues.attach_document(ctx.h, n, "house/strut:thread/domain-gate", nil, ctx.lily)
-    assert length(Queues.documents(ctx.h, [n])[n]) == 4
+    assert length(QueueReads.documents(ctx.h, [n])[n]) == 4
 
     # Not a member, not hers to change.
     assert {:error, _} =
@@ -613,11 +614,13 @@ defmodule Oneiroi.Sunna.QueueTest do
                Actor.new(:resident, Ecto.UUID.generate())
              )
 
-    assert [%{number: ^n}] = Queues.tasks_for_document(ctx.h, "lily:design/queue-ia@4e1c9a2")
-    assert [%{number: ^n}] = Queues.tasks_for_document(ctx.h, "house/strut:thread/domain-gate")
+    assert [%{number: ^n}] = QueueReads.tasks_for_document(ctx.h, "lily:design/queue-ia@4e1c9a2")
+
+    assert [%{number: ^n}] =
+             QueueReads.tasks_for_document(ctx.h, "house/strut:thread/domain-gate")
 
     :ok = Queues.detach_document(ctx.h, n, "house/strut:thread/domain-gate", ctx.andrew)
-    assert Queues.tasks_for_document(ctx.h, "house/strut:thread/domain-gate") == []
+    assert QueueReads.tasks_for_document(ctx.h, "house/strut:thread/domain-gate") == []
 
     # A detach of what is not on the task says so and lists what is
     # (sunna#121), never the general "well formed" rule.
@@ -648,7 +651,7 @@ defmodule Oneiroi.Sunna.QueueTest do
                ctx.lily
              )
 
-    assert [%{name: "t"}] = Queues.templates(ctx.h)
+    assert [%{name: "t"}] = QueueReads.templates(ctx.h)
   end
 
   # sunna#121 (the witness, 2026-11-29: the house's doc-to-pr held its
@@ -794,10 +797,10 @@ defmodule Oneiroi.Sunna.QueueTest do
     {:ok, n} = two_steps(ctx)
     :ok = Queues.finish(ctx.h, n, "#{n}.1", %{}, ctx.lily)
     :ok = Queues.finish(ctx.h, n, "#{n}.2", %{}, ctx.lily)
-    assert %{task: %{status: "complete"}} = Queues.task(ctx.h, n)
+    assert %{task: %{status: "complete"}} = QueueReads.task(ctx.h, n)
 
     assert :ok = Queues.reopen(ctx.h, n, "#{n}.2", "not done after all", ctx.lily)
-    assert %{task: %{status: "open", completed_at: nil}} = Queues.task(ctx.h, n)
+    assert %{task: %{status: "open", completed_at: nil}} = QueueReads.task(ctx.h, n)
     assert %{view: "ready"} = act(ctx, n, "#{n}.2")
   end
 
@@ -882,7 +885,7 @@ defmodule Oneiroi.Sunna.QueueTest do
     end
 
     defp ids(ctx),
-      do: Enum.map(Queues.task(ctx.h, ctx.n).layers, fn l -> Enum.map(l, & &1.act_id) end)
+      do: Enum.map(QueueReads.task(ctx.h, ctx.n).layers, fn l -> Enum.map(l, & &1.act_id) end)
 
     test "pending work is changed, moved, removed and added to; new ids continue", ctx do
       n = ctx.n
@@ -910,7 +913,7 @@ defmodule Oneiroi.Sunna.QueueTest do
                act(ctx, n, "#{n}.2")
 
       assert act(ctx, n, "#{n}.6").view == "waiting"
-      assert Enum.any?(Queues.task(ctx.h, n).history, &(&1.what == "layers edited"))
+      assert Enum.any?(QueueReads.task(ctx.h, n).history, &(&1.what == "layers edited"))
 
       # A removed id is never given again.
       :ok =
@@ -1059,7 +1062,7 @@ defmodule Oneiroi.Sunna.QueueTest do
           ctx.lily
         )
 
-      assert %{task: %{status: "complete"}} = Queues.task(ctx.h, n)
+      assert %{task: %{status: "complete"}} = QueueReads.task(ctx.h, n)
     end
   end
 
@@ -1112,7 +1115,7 @@ defmodule Oneiroi.Sunna.QueueTest do
     # Approved, the review waits on the merge (sunna#118): the task is
     # open until it lands, and only the platform settles it.
     assert %{status: "active", awaiting_merge: true, approved_pin: "b2"} = act(ctx, n, "#{n}.6")
-    assert %{task: %{status: "open"}} = Queues.task(ctx.h, n)
+    assert %{task: %{status: "open"}} = QueueReads.task(ctx.h, n)
 
     assert {:error, %{kind: :sunna_queue_not_yours}} =
              Queues.settle_merge(ctx.h, n, "#{n}.6", "b2", ctx.andrew)
@@ -1120,7 +1123,7 @@ defmodule Oneiroi.Sunna.QueueTest do
     watch = Actor.new(:job, "brain_merge_watch")
     :ok = Queues.settle_merge(ctx.h, n, "#{n}.6", "b2", watch)
 
-    assert %{task: %{status: "complete", open_layer: nil}} = Queues.task(ctx.h, n)
+    assert %{task: %{status: "complete", open_layer: nil}} = QueueReads.task(ctx.h, n)
 
     # A second settle finds the task done.
     assert {:error, %{kind: :sunna_queue_no_such_task}} =

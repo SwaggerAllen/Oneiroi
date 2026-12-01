@@ -14,7 +14,9 @@ defmodule Oneiroi.Sunna.ScenePassTest do
   alias Oneiroi.Nisaba
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Sunna
+  alias Oneiroi.Sunna.FreeTimes
   alias Oneiroi.Sunna.Schedules
+  alias Oneiroi.Sunna.Ticks
 
   setup do
     witness = Fixtures.account!()
@@ -67,8 +69,8 @@ defmodule Oneiroi.Sunna.ScenePassTest do
     {:ok, _main} =
       Kumbukumbu.main_session(ctx.id, ctx.actor.id, ctx.actor)
 
-    day = Schedules.local_day(Schedules.local_now(ctx.id))
-    assert :ok = Schedules.scene_pass(ctx.id, day, "22:30", nil, 1)
+    day = Ticks.local_day(Schedules.local_now(ctx.id))
+    assert :ok = FreeTimes.scene_pass(ctx.id, day, "22:30", nil, 1)
 
     assert_received {:asked, first}
     note = List.last(first).content
@@ -81,8 +83,8 @@ defmodule Oneiroi.Sunna.ScenePassTest do
 
   test "a slot the free-time line cannot pay for rests and says so", ctx do
     :ok = Nisaba.set_budget(ctx.id, :free_time, 5_000_000_000, :day, ctx.actor)
-    day = Schedules.local_day(Schedules.local_now(ctx.id))
-    :ok = Schedules.run_free_time(ctx.id, day, "12:00", ctx.actor)
+    day = Ticks.local_day(Schedules.local_now(ctx.id))
+    :ok = FreeTimes.run_free_time(ctx.id, day, "12:00", ctx.actor)
 
     # The line now has next to nothing left.
     [%{spent_nanos: spent}] =
@@ -91,7 +93,7 @@ defmodule Oneiroi.Sunna.ScenePassTest do
     :ok = Nisaba.set_budget(ctx.id, :free_time, spent + 1, :day, ctx.actor)
     flush()
 
-    assert :ok = Schedules.run_free_time(ctx.id, day, "13:00", ctx.actor)
+    assert :ok = FreeTimes.run_free_time(ctx.id, day, "13:00", ctx.actor)
     refute_received {:asked, _}
 
     assert %{outcome: "rested: not enough left tonight" <> _} =

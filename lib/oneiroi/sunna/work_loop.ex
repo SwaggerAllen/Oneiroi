@@ -31,10 +31,12 @@ defmodule Oneiroi.Sunna.WorkLoop do
   alias Oneiroi.Sunna.Commands
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.FreeTimeRuns
+  alias Oneiroi.Sunna.QueueReads
   alias Oneiroi.Sunna.Queues
   alias Oneiroi.Sunna.QueueState
   alias Oneiroi.Sunna.Schedules
   alias Oneiroi.Sunna.Store
+  alias Oneiroi.Sunna.Ticks
   alias Oneiroi.Sunna.Wakes
   alias Oneiroi.Sunna.WorkRouter
 
@@ -88,7 +90,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
 
   defp queue_activity(household_id, task, act) do
     found =
-      case Queues.task(household_id, task) do
+      case QueueReads.task(household_id, task) do
         %{layers: layers} -> layers |> List.flatten() |> Enum.find(&(&1.act_id == act))
         nil -> nil
       end
@@ -414,10 +416,10 @@ defmodule Oneiroi.Sunna.WorkLoop do
   defp mechanical_cards(resident_id) do
     case Oneiroi.Gaia.resident_household(resident_id) do
       %{id: h} ->
-        order = Queues.open_order(h)
+        order = QueueReads.open_order(h)
 
         h
-        |> Queues.waiting_on("resident:#{resident_id}")
+        |> QueueReads.waiting_on("resident:#{resident_id}")
         |> Map.fetch!(:ready)
         # Active too: one taken for her line before this (a refusal then
         # handed it to her run) is the platform's again, unless her line
@@ -537,18 +539,18 @@ defmodule Oneiroi.Sunna.WorkLoop do
         bound = Config.fetch!(:sunna, :work_runs_an_activity)
         runs = Scope.resident(resident_id, fn -> Store.work_activity_runs() end)
 
-        order = Queues.open_order(h)
+        order = QueueReads.open_order(h)
 
         # Hers, and her Claude Code's waiting on her handoff (sunna#117).
         handoffs =
           h
-          |> Queues.waiting_on("claude-code:#{resident_id}")
+          |> QueueReads.waiting_on("claude-code:#{resident_id}")
           |> Map.fetch!(:ready)
           |> Enum.filter(&handoff?(resident_id, &1))
 
         {spent, left} =
           h
-          |> Queues.waiting_on("resident:#{resident_id}")
+          |> QueueReads.waiting_on("resident:#{resident_id}")
           |> Map.fetch!(:ready)
           |> Enum.filter(&(&1.view in ["ready", "active"]))
           |> Kernel.++(handoffs)
@@ -603,7 +605,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
              task: card.task,
              act: card.act,
              session_key: key,
-             day: Schedules.local_day(Schedules.local_now(resident_id))
+             day: Ticks.local_day(Schedules.local_now(resident_id))
            }) do
       worker().enqueue_activity(resident_id, key, card, 1)
       {:started, card.act}
@@ -706,7 +708,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
 
   # Whether the activity is still hers to work: assigned to her and live.
   defp still_hers?(resident_id, h, task, act) do
-    with %{layers: layers} <- Queues.task(h, task),
+    with %{layers: layers} <- QueueReads.task(h, task),
          %{} = a <- Enum.find(List.flatten(layers), &(&1.act_id == act)) do
       (a.assignee == "resident:#{resident_id}" and a.view in ["ready", "active"]) or
         handoff?(resident_id, a)
@@ -780,7 +782,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
   end
 
   defp activity_note(resident_id, h, task, act, 1, left) do
-    page = Queues.task(h, task)
+    page = QueueReads.task(h, task)
     a = Enum.find(List.flatten(page.layers), &(&1.act_id == act))
 
     # Her Claude Code's activity opens on her handoff (sunna#117).
@@ -910,7 +912,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
   defp runs_today(_resident_id, nil), do: 0
 
   defp runs_today(resident_id, state) do
-    if state.run_day == Schedules.local_day(Schedules.local_now(resident_id)),
+    if state.run_day == Ticks.local_day(Schedules.local_now(resident_id)),
       do: state.runs_on_day,
       else: 0
   end

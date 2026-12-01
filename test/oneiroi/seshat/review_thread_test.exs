@@ -16,6 +16,7 @@ defmodule Oneiroi.Seshat.ReviewThreadTest do
   alias Oneiroi.Seshat
   alias Oneiroi.Seshat.ReviewThreadWorker
   alias Oneiroi.SimaQian
+  alias Oneiroi.Sunna.QueueReads
   alias Oneiroi.Sunna.Queues
 
   setup do
@@ -157,7 +158,7 @@ defmodule Oneiroi.Seshat.ReviewThreadTest do
                ctx.andrew
              )
 
-    assert [[%{approved_pin: pin}]] = Queues.task(ctx.h, m).layers
+    assert [[%{approved_pin: pin}]] = QueueReads.task(ctx.h, m).layers
     assert pin == String.slice(read_at, 0, 12)
   end
 
