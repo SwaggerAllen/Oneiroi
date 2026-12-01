@@ -743,3 +743,6 @@ Events are immutable contracts, so the old stream cannot be cut into pieces: it 
 
 ## #127
 Two tasks each waiting on the other never run, and nothing tells anyone why; the one stream made that impossible by deciding every block in turn. Taking the turn back for the one case that can close a loop costs a lock held for one dispatch, and keeps the refusal's words and site.
+
+## #128
+A flag the operator turns on after a deploy is one more thing to forget, and the store already refuses, by failing the read, to hand an old instance an event it cannot decode; the question was only whether anything moves its position past one, and nothing does. Starting the release manager where the log stood at its first start was the one place a gap could open, because a subscription made a moment late starts after events it should have read; starting it at the log's start costs one pass over the old log and closes the gap whatever the timing.

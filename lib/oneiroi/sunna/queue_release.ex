@@ -25,8 +25,11 @@ defmodule Oneiroi.Sunna.QueueRelease do
   projection alone, never on this process, which is busy handling the
   event that caused them.
 
-  It reads the task streams alone, from the moment it is first started
-  (`start_from: :current`): a household's waits from before the split,
+  It reads the task streams alone, from the log's start (`start_from:
+  :origin`, as every projection does: whenever its subscription is first
+  made, no task event can fall before it and be missed; before the split
+  there were no task streams, so the first read passes over the old log
+  and writes nothing). A household's waits from before the split,
   on its household stream, are given to it as its starting state when
   that household's queue is moved to task streams (`QueueRestream`,
   sunna#126). Its state is written after every event, as Commanded
@@ -35,7 +38,7 @@ defmodule Oneiroi.Sunna.QueueRelease do
   use Commanded.ProcessManagers.ProcessManager,
     application: Module.concat([Oneiroi, Commanded]),
     name: "sunna_queue_release",
-    start_from: :current,
+    start_from: :origin,
     consistency: :strong
 
   require Logger

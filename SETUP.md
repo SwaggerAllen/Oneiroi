@@ -112,6 +112,18 @@ the task whose stream is `:absent` or `:differs`. A run is safe to
 repeat: a household moved already writes nothing. Nothing on a
 household's `queue-` stream is changed or removed.
 
+During the deploy's overlap the instance from before it logs its event
+subscriptions failing to decode `TaskNumbered`, `QueueRestreamed` or
+`Copied` and restarting, until it stops; that is expected and loses
+nothing (sunna#128): none of them moves past an event it cannot read,
+and the new instance takes each over from where it stopped. On its
+first start the new instance's release manager (`sunna_queue_release`)
+reads the whole log once, as a new projection does. It is strong, as
+the projections are, so until it has caught up every command waits on
+it and may answer a consistency timeout (its events are written all the
+same); deploy when the house is quiet, and watch its subscription reach
+the log's head before calling the deploy done.
+
 ### Metrics and Grafana (apsu#25)
 
 1. On grafana.com, a free Grafana Cloud stack. Under Connections, add
