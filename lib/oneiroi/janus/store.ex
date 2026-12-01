@@ -632,10 +632,26 @@ defmodule Oneiroi.Janus.Store do
   defp to_int(%Decimal{} = d), do: Decimal.to_integer(d)
   defp to_int(n) when is_integer(n), do: n
 
-  @doc "An episode's panel."
+  @doc """
+  An episode's panel, in seating order (janus#89). Seats taken at one
+  instant read in one order every time: her own seat after her judges',
+  then by party, residents before the witness. Party alone was no order,
+  its ids random from run to run.
+  """
   @spec panel(pos_integer()) :: [Panel.t()]
   def panel(episode),
-    do: Repo.all(from(p in Panel, where: p.episode == ^episode, order_by: [p.at, p.party]))
+    do:
+      Repo.all(
+        from(p in Panel,
+          where: p.episode == ^episode,
+          order_by: [
+            asc: p.at,
+            asc: fragment("? = 'resident:' || ?::text", p.party, p.resident_id),
+            asc: fragment("split_part(?, ':', 1) = 'witness'", p.party),
+            asc: p.party
+          ]
+        )
+      )
 
   @doc "An episode's runs, by number."
   @spec runs(pos_integer()) :: [Run.t()]
