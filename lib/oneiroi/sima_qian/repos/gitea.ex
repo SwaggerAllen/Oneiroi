@@ -72,6 +72,8 @@ defmodule Oneiroi.SimaQian.Repos.Gitea do
        Error.new(:sima_qian_repos_absent, :sima_qian_repos_gitea_commit_absent, commit: commit)}
 
   @impl true
+  def delete({:workspace, _id} = repo), do: Gitea.delete_repo(repo)
+
   def delete(repo) do
     with {:ok, {inst, org, name}} <- Gitea.locate(repo) do
       case request(inst, :delete, "/repos/#{org}/#{name}", nil, []) do
@@ -81,6 +83,9 @@ defmodule Oneiroi.SimaQian.Repos.Gitea do
       end
     end
   end
+
+  @impl true
+  def archive({:workspace, _id} = repo), do: Gitea.archive_repo(repo)
 
   @impl true
   def head(repo) do

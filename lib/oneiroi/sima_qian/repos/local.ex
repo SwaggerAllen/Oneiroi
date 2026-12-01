@@ -16,6 +16,8 @@ defmodule Oneiroi.SimaQian.Repos.Local do
   alias Oneiroi.SimaQian.Error
   alias Oneiroi.SimaQian.Git
 
+  @archived "oneiroi-archived"
+
   @impl true
   # Every path is under the records root, in a repository named by an id
   # the platform minted; the paths come from the library's own layout.
@@ -73,6 +75,13 @@ defmodule Oneiroi.SimaQian.Repos.Local do
   # sobelow_skip ["Traversal.FileModule"]
   def write(repo, changes, message, author) do
     dir = dir(repo)
+
+    if archived?(dir),
+      do: {:error, Error.new(:sima_qian_repos_archived, :sima_qian_repos_local_archived)},
+      else: write_in(repo, dir, changes, message, author)
+  end
+
+  defp write_in(repo, dir, changes, message, author) do
     :ok = Git.ensure_repo(dir)
 
     :global.trans({{__MODULE__, dir}, self()}, fn -> held(repo, dir, changes, message, author) end)
@@ -129,6 +138,21 @@ defmodule Oneiroi.SimaQian.Repos.Local do
     :ok
   end
 
+  # Archived on disk as Gitea archives (sima-qian#75): a mark inside its
+  # git directory, which no tree lists, and every write refused after.
+  @impl true
+  # The directory is the records root (a setting) under a minted id.
+  # sobelow_skip ["Traversal.FileModule"]
+  def archive(repo) do
+    dir = dir(repo)
+    :ok = Git.ensure_repo(dir)
+    File.write!(Path.join([dir, ".git", @archived]), "")
+    :ok
+  end
+
+  # sobelow_skip ["Traversal.FileModule"]
+  defp archived?(dir), do: File.exists?(Path.join([dir, ".git", @archived]))
+
   @impl true
   # A clone of her working repository, its origin forgotten.
   # sobelow_skip ["Traversal.FileModule"]
@@ -178,6 +202,7 @@ defmodule Oneiroi.SimaQian.Repos.Local do
 
   def dir({:resident, id}), do: Path.join(root(), id)
   def dir({:household, id}), do: Path.join([root(), "households", id])
+  def dir({:workspace, id}), do: Path.join([root(), "workspaces", id])
 
   defp root, do: Config.fetch!(:sima_qian, :root)
 

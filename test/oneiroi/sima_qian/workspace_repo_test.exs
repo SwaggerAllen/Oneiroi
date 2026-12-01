@@ -1,0 +1,183 @@
+defmodule Oneiroi.SimaQian.WorkspaceRepoTest do
+  @moduledoc """
+  sima-qian#75 (the witness, 2026-12-01: one repository per succession;
+  a dry run's removed at its end, a real one's archived): a succession's
+  workspace is a repository of its own, `workspaces/<id>` on disk and
+  `s-<slug>-<episode>` in its household's organization on Gitea, read by
+  the roster's witnesses alone; archived it takes no write, removed it is
+  gone; and the household's sync, protection and travel never touch it.
+  """
+  use Oneiroi.DataCase, async: false
+
+  alias Oneiroi.Actor
+  alias Oneiroi.AgathosDaimon
+  alias Oneiroi.Config.Secret
+  alias Oneiroi.Fixtures
+  alias Oneiroi.Gaia
+  alias Oneiroi.Seshat
+  alias Oneiroi.SimaQian
+  alias Oneiroi.SimaQian.Gitea
+  alias Oneiroi.SimaQian.Gitea.Fake
+  alias Oneiroi.SimaQian.Repos
+
+  @store {Oneiroi.Config, :values}
+
+  setup do
+    values = :persistent_term.get(@store)
+    on_exit(fn -> :persistent_term.put(@store, values) end)
+    Fake.clear()
+    on_exit(&Fake.clear/0)
+
+    witness = Fixtures.account!()
+    andrew = Actor.new(:witness, witness.id)
+    {:ok, _} = Seshat.household_propose_contract(andrew, "We share this house.", "founding")
+    slug = "wren-#{System.unique_integer([:positive])}"
+    {:ok, wren} = AgathosDaimon.create("Wren", slug, witness.id, andrew)
+    household = Gaia.household_id(witness.id)
+    judge_witness = Fixtures.account!()
+
+    {:ok, id} =
+      Gaia.open_workspace(
+        %{
+          kind: "succession",
+          household_id: household,
+          resident_id: wren,
+          episode: 3,
+          dry_run: false
+        },
+        "the succession opened",
+        Actor.platform()
+      )
+
+    :ok = Gaia.admit(id, {:resident, wren}, "her own", Actor.platform())
+    :ok = Gaia.admit(id, {:witness, judge_witness.id}, "a judge's witness", Actor.platform())
+
+    on_exit(fn ->
+      File.rm_rf!(SimaQian.Household.dir(household))
+      File.rm_rf!(Repos.Local.dir({:workspace, id}))
+      {:ok, dir} = SimaQian.repository_dir(wren)
+      File.rm_rf!(dir)
+    end)
+
+    {:ok,
+     values: values,
+     witness: witness,
+     andrew: andrew,
+     wren: wren,
+     slug: slug,
+     household: household,
+     judge_witness: judge_witness,
+     id: id}
+  end
+
+  defp on(values),
+    do:
+      :persistent_term.put(
+        @store,
+        Map.merge(values, %{
+          {:sima_qian, :gitea_token} => Secret.wrap("token"),
+          {:sima_qian, :gitea_url} => "https://git.example.test",
+          {:sima_qian, :repos_client} => Repos.Gitea
+        })
+      )
+
+  test "on disk: workspaces/<id>, written and read as any repository; archived it takes no write; removed it is gone",
+       ctx do
+    repo = {:workspace, ctx.id}
+    assert Repos.Local.dir(repo) =~ ~r"/workspaces/#{ctx.id}$"
+
+    assert {:ok, sha} =
+             Repos.write(
+               repo,
+               [{:create, "WORKSPACE.md", "# Roster\n"}],
+               "Open",
+               Repos.platform()
+             )
+
+    assert is_binary(sha)
+    assert Repos.text(repo, "WORKSPACE.md") == "# Roster\n"
+    assert {:ok, [%{path: "WORKSPACE.md"}]} = Repos.tree(repo)
+
+    assert :ok = Repos.archive(repo)
+    assert Repos.text(repo, "WORKSPACE.md") == "# Roster\n"
+
+    assert {:error, %{kind: :sima_qian_repos_archived}} =
+             Repos.write(repo, [{:create, "late.md", "x"}], "Late", Repos.platform())
+
+    assert :ok = Repos.delete(repo)
+    refute File.exists?(Repos.Local.dir(repo))
+    assert Repos.text(repo, "WORKSPACE.md") == nil
+  end
+
+  test "on Gitea: s-<slug>-<episode> in the household's organization, read by the roster's witnesses alone",
+       ctx do
+    on(ctx.values)
+    repo = {:workspace, ctx.id}
+    org = Gitea.org(ctx.household)
+    name = "s-#{ctx.slug}-3"
+
+    assert {:ok, {_instance, ^org, ^name}} = Gitea.locate(repo)
+    assert :ok = Gitea.ensure(repo)
+
+    state = Fake.state()
+    assert "#{org}/#{name}" in state.repos
+    assert "#{org}/#{name}" in state.protected
+    # The roster's witness reads it, though no member of the household...
+    assert {"#{org}/#{name}", Gitea.login(ctx.judge_witness.id)} in state.grants
+    # ...and the household's own witness, not on the roster, does not.
+    refute {"#{org}/#{name}", Gitea.login(ctx.witness.id)} in state.grants
+
+    # An unknown workspace is located nowhere.
+    assert {:error, %{kind: :sima_qian_gitea_failed}} =
+             Gitea.locate({:workspace, Ecto.UUID.generate()})
+  end
+
+  test "on Gitea: archived at a real succession's end, deleted at a dry run's", ctx do
+    on(ctx.values)
+    repo = {:workspace, ctx.id}
+    org = Gitea.org(ctx.household)
+    :ok = Gitea.ensure(repo)
+
+    assert :ok = Repos.archive(repo)
+    assert "#{org}/s-#{ctx.slug}-3" in Fake.state().archived
+
+    assert :ok = Repos.delete(repo)
+    assert "#{org}/s-#{ctx.slug}-3" in Fake.state().deleted
+    refute File.exists?(Fake.bare(org, "s-#{ctx.slug}-3"))
+  end
+
+  test "the household's sync, protection and travel never touch a workspace's repository", ctx do
+    # The workspace's repository on disk, with a file in it.
+    {:ok, _} =
+      Repos.write(
+        {:workspace, ctx.id},
+        [{:create, "WORKSPACE.md", "the roster"}],
+        "Open",
+        Repos.platform()
+      )
+
+    {:ok, _} =
+      Seshat.household_post(ctx.andrew, %{"title" => "Plans", "content" => "For the week."})
+
+    # Travel: her backup carries the house's files, none of the workspace's.
+    staging = Path.join(System.tmp_dir!(), "ws-travel-#{System.unique_integer([:positive])}")
+    on_exit(fn -> File.rm_rf!(staging) end)
+    :ok = SimaQian.Household.travel(ctx.wren, staging)
+    travelled = Path.wildcard(Path.join([staging, "household", "**"]))
+    assert travelled != []
+    refute Enum.any?(travelled, &String.ends_with?(&1, "WORKSPACE.md"))
+
+    on(ctx.values)
+    org = Gitea.org(ctx.household)
+    workspace = "#{org}/s-#{ctx.slug}-3"
+
+    assert {:ok, _} = Gitea.sync_household(ctx.household)
+    assert Gitea.protect_all() == []
+
+    state = Fake.state()
+    assert "#{org}/house" in state.repos
+    refute workspace in Map.get(state, :repos, [])
+    refute workspace in Map.get(state, :protected, [])
+    refute Enum.any?(Map.get(state, :grants, []), fn {r, _login} -> r == workspace end)
+  end
+end

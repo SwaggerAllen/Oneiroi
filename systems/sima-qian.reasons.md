@@ -483,3 +483,13 @@ A fork is hidden from the house by design; its repository has to be hidden the s
 
 ## #74
 A repository is Gitea's to copy when it is on Gitea: its fork copies on its own disk, so neither the app nor the network carries a byte. The cutover's commit needs only two tips, never a history. And each fork its own organization, because the server's rule of one fork per owner is a fact of the server, not of ours.
+
+## #75
+The household's repository is read by everyone in the house, and a
+succession's must be read only by those in it, so it cannot be the house's
+folder; but the house's code reads and writes repositories through one
+key, so a third kind of key gives the succession everything the house has
+with none of its readers. The name comes from the registry row so it can
+be found again without a table of its own, and the end is the witness's
+ruling: a dry run leaves nothing behind, a real succession's record is
+kept and never written again.

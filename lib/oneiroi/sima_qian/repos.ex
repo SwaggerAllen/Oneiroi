@@ -2,8 +2,9 @@ defmodule Oneiroi.SimaQian.Repos do
   @moduledoc """
   Every repository, read and written through one port (sima-qian#57; the
   witness, 2026-11-16: Gitea the source of truth, its API the only way
-  in). A repository is a resident's (`{:resident, id}`) or a household's
-  (`{:household, id}`).
+  in). A repository is a resident's (`{:resident, id}`), a household's
+  (`{:household, id}`) or a succession's workspace's (`{:workspace, id}`,
+  sima-qian#75), the workspace's id its Gaia registry row's (gaia#61).
 
   A write is one commit of several file changes under its author, each
   change carrying the condition it holds under, the compare-and-swap
@@ -22,7 +23,8 @@ defmodule Oneiroi.SimaQian.Repos do
   for a self-hoster without Gitea.
   """
 
-  @type repo :: {:resident, String.t()} | {:household, String.t()}
+  @type repo ::
+          {:resident, String.t()} | {:household, String.t()} | {:workspace, String.t()}
   @type change ::
           {:create, String.t(), iodata()}
           | {:put, String.t(), iodata(), String.t() | nil | :any}
@@ -85,8 +87,19 @@ defmodule Oneiroi.SimaQian.Repos do
   def write(_repo, [], _message, _author), do: {:ok, :nothing}
   def write(repo, changes, message, author), do: client().write(repo, changes, message, author)
 
-  @doc "Deletes a resident's repository; only a succession's fork copy's, which the caller has checked (sima-qian#70)."
+  @doc """
+  Deletes a repository: a succession's fork copy's, which the caller has
+  checked (sima-qian#70), or a dry run's workspace at its end
+  (sima-qian#75). Never a household's.
+  """
   def delete({:resident, _id} = repo), do: client().delete(repo)
+  def delete({:workspace, _id} = repo), do: client().delete(repo)
+
+  @doc """
+  Archives a real succession's workspace at its end (sima-qian#75): kept
+  whole and read as it was, written no more.
+  """
+  def archive({:workspace, _id} = repo), do: client().archive(repo)
 
   @doc "Copies `from`'s history whole into `to`, a new repository (sima-qian#74): `{:ok, head}` or `{:ok, nil}` when `from` is empty."
   def copy({:resident, _} = from, {:resident, _} = to), do: client().copy(from, to)
