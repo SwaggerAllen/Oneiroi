@@ -11,10 +11,15 @@ defmodule Oneiroi.Sunna.QueueReleaseTest do
   use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor
+  alias Oneiroi.Apsu
+  alias Oneiroi.Apsu.Clock
   alias Oneiroi.Fixtures
   alias Oneiroi.Fixtures.QueueScenario
+  alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
+  alias Oneiroi.Sunna.QueueCommands.ReleaseActivity
   alias Oneiroi.Sunna.QueueReads
+  alias Oneiroi.Sunna.QueueRelease
   alias Oneiroi.Sunna.Queues
 
   @fixture Path.expand("../../fixtures/sima_qian/queue/events.jsonl", __DIR__)
@@ -84,6 +89,32 @@ defmodule Oneiroi.Sunna.QueueReleaseTest do
 
     assert releases == Enum.filter(old, &released?/1)
     assert length(releases) == 4
+  end
+
+  # sunna#129: a release the manager could not write is the operator's
+  # to see, once, not only the log's.
+  test "a release not written is raised on the operator's queue, once while open" do
+    h = Ecto.UUID.generate()
+
+    command = %ReleaseActivity{
+      actor: Actor.platform(),
+      at: Clock.now(),
+      id: h,
+      task: 4,
+      act: "4.1",
+      of: 2,
+      how: "done"
+    }
+
+    e = Error.new(:sunna_queue_dispatch_failed, :sunna_task_router_dispatch)
+    :ok = QueueRelease.failed(command, e)
+    :ok = QueueRelease.failed(command, e)
+
+    raised =
+      Enum.filter(Apsu.operator_queue().open, &(&1.key == "sunna-release-#{h}-4.1-2"))
+
+    assert [%{what: what, raised_by: "platform"}] = raised
+    assert what =~ "activity 4.1 still waits on task #2"
   end
 
   describe "across tasks" do

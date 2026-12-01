@@ -746,3 +746,6 @@ Two tasks each waiting on the other never run, and nothing tells anyone why; the
 
 ## #128
 A flag the operator turns on after a deploy is one more thing to forget, and the store already refuses, by failing the read, to hand an old instance an event it cannot decode; the question was only whether anything moves its position past one, and nothing does. Starting the release manager where the log stood at its first start was the one place a gap could open, because a subscription made a moment late starts after events it should have read; starting it at the log's start costs one pass over the old log and closes the gap whatever the timing.
+
+## #129
+A release that fails leaves an activity blocked on a task that is done, which reads to everyone as work still waiting for a reason; no one reads the log to learn otherwise. The operator's queue is where the platform already puts what needs a person, and a key keeps a retried failure from becoming a pile.

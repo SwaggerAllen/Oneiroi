@@ -100,21 +100,44 @@ defmodule Oneiroi.Sunna.QueueRelease do
 
   # Through the task's router itself: the application has no router to
   # dispatch a returned command through (`Oneiroi.Commanded`). A release
-  # refused, or a dispatch that failed, is logged and passed over: the
-  # activity stays blocked for a person to reopen, and the releases after
-  # it still go.
+  # refused, or a dispatch that failed, is passed over so the releases
+  # after it still go, and raised (`failed/2`).
   defp dispatch(command) do
     case TaskRouter.dispatch_sited(command) do
-      {:ok, _events} ->
-        :ok
-
-      {:error, e} ->
-        Logger.warning(
-          "sunna: a release was not written for #{command.act}",
-          Oneiroi.Error.metadata(e)
-        )
+      {:ok, _events} -> :ok
+      {:error, e} -> failed(command, e)
     end
   end
+
+  @doc """
+  A release that was not written (sunna#129): logged, and raised on the
+  operator's queue (apsu#31), once while it is open, keyed by the
+  activity and the task it waited on, saying what still waits and how to
+  free it. Ids only, never content.
+  """
+  @spec failed(struct(), struct()) :: :ok
+  def failed(command, e) do
+    Logger.warning(
+      "sunna: a release was not written for #{command.act}",
+      Oneiroi.Error.metadata(e)
+    )
+
+    Oneiroi.Apsu.raise_operator_item(
+      %{
+        what:
+          "A house queue release was not written: activity #{command.act} still waits on task ##{command.of}",
+        why:
+          "Task ##{command.of} is complete (#{command.how}) in household #{command.id}, and the release manager could not release activity #{command.act} of task ##{command.task} (#{error_kind(e)}). It stays blocked until a person reopens it on its task (sunna#125, #129).",
+        key: "sunna-release-#{command.id}-#{command.act}-#{command.of}"
+      },
+      "platform"
+    )
+
+    :ok
+  end
+
+  defp error_kind(%{kind: kind}), do: kind
+  defp error_kind(_e), do: "an error"
 
   @impl Commanded.ProcessManagers.ProcessManager
   def apply(%__MODULE__{} = s, %E.ActivityBlocked{act: act, task: task, waits_on: on})
