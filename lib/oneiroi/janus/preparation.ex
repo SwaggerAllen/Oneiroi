@@ -704,14 +704,44 @@ defmodule Oneiroi.Janus.Preparation do
     do: %HerList{
       items: cur.c0,
       answers?: &hers?/1,
-      check: &if(item?(&1), do: nil, else: :text),
+      check: &c0_failure(cur, &1),
       added: Events.C0Selected,
       proposed: Events.C0Proposed,
       accepted: Events.C0Accepted,
       declined: Events.C0Declined,
       removed: Events.C0Removed,
-      refuse: &c0_refusal/2
+      refuse: fn
+        {op, :held}, c -> held_refusal(cur, op, c)
+        key, c -> c0_refusal(key, c)
+      end
     }
+
+  # The citation is the item's identity (janus#98): one already in C0, or
+  # waiting on her answer, is not offered twice.
+  defp c0_failure(cur, c) do
+    cond do
+      not item?(c) -> :text
+      holder(cur, c.citation) -> :held
+      true -> nil
+    end
+  end
+
+  defp holder(cur, citation) do
+    cited = String.trim(citation)
+
+    Enum.find_value(Map.get(cur, :c0_cites, %{}), fn {n, item} ->
+      if item.citation == cited and Map.get(cur.c0, n) in [:in, :proposed], do: {n, item}
+    end)
+  end
+
+  defp held_refusal(cur, op, c) do
+    {n, item} = holder(cur, c.citation)
+    waiting = if Map.get(cur.c0, n) == :proposed, do: ", waiting on her answer", else: ""
+    label = if item.label, do: " (#{item.label})", else: ""
+    named = "C0 item #{n}#{label} holds #{item.citation} already#{waiting}"
+    site = if op == :add, do: :janus_c0_select_held, else: :janus_c0_propose_held
+    Error.new(:janus_c0_held, site, number: n, named: named)
+  end
 
   defp c0_fields(cur, c),
     do: [
@@ -849,8 +879,8 @@ defmodule Oneiroi.Janus.Preparation do
   defp fold(cur, %Events.QuestionDeclined{} = e), do: question(cur, e.number, :declined)
   defp fold(cur, %Events.QuestionRemoved{} = e), do: question(cur, e.number, :removed)
 
-  defp fold(cur, %Events.C0Selected{} = e), do: item(cur, e.number, :in)
-  defp fold(cur, %Events.C0Proposed{} = e), do: item(cur, e.number, :proposed)
+  defp fold(cur, %Events.C0Selected{} = e), do: cur |> cite(e) |> item(e.number, :in)
+  defp fold(cur, %Events.C0Proposed{} = e), do: cur |> cite(e) |> item(e.number, :proposed)
   defp fold(cur, %Events.C0Accepted{} = e), do: item(cur, e.number, :in)
   defp fold(cur, %Events.C0Declined{} = e), do: item(cur, e.number, :declined)
   defp fold(cur, %Events.C0Removed{} = e), do: item(cur, e.number, :removed)
@@ -1053,6 +1083,16 @@ defmodule Oneiroi.Janus.Preparation do
       | questions: Map.put(cur.questions, n, state),
         next_question: max(cur.next_question, n + 1)
     }
+
+  # Each item's citation and label, by number (janus#98): the citation is
+  # what a second offer of the same record is refused on.
+  defp cite(cur, e),
+    do:
+      Map.put(
+        cur,
+        :c0_cites,
+        Map.put(Map.get(cur, :c0_cites, %{}), e.number, %{citation: e.citation, label: e.label})
+      )
 
   defp item(cur, n, state),
     do: %{cur | c0: Map.put(cur.c0, n, state), next_c0: max(cur.next_c0, n + 1)}

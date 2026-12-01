@@ -264,6 +264,19 @@ defmodule Oneiroi.Janus.PreparationTest do
     assert {:error, %{kind: :janus_text_invalid}} =
              Janus.propose_c0(ctx.id, "not a citation", nil, ctx.andrew)
 
+    # The citation is the item's identity (janus#98): a repeat is refused
+    # in words naming the item holding it, in C0 or waiting on her.
+    assert tool(ctx, "succession_c0", %{
+             action: "select",
+             citation: " lily:SOUL.md",
+             label: "again"
+           }) =~ "Not done: C0 item 2 (the vows) holds lily:SOUL.md already."
+
+    assert {:error, %{kind: :janus_c0_held, details: details}} =
+             Janus.propose_c0(ctx.id, "lily:bookmark/724", "twice", ctx.andrew)
+
+    assert details[:named] =~ "C0 item 3 (goodnight) holds lily:bookmark/724 already, waiting"
+
     _ = Janus.finish_step(ctx.id, "c0", nil, ctx.her)
     assert {:error, %{kind: :janus_c0_pending}} = Janus.freeze_c0(ctx.id, "ready", ctx.her)
     assert tool(ctx, "succession_c0", %{action: "accept", number: 3, note: "yes"}) =~ "accepted"
