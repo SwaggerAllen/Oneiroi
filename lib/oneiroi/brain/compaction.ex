@@ -94,11 +94,8 @@ defmodule Oneiroi.Brain.Compaction do
       {:ok, %Result{tool_calls: [_ | _] = calls}} when round < rounds ->
         results =
           Enum.map(calls, fn call ->
-            %{
-              role: :tool,
-              tool_call_id: call.id,
-              content: Tools.run(call.name, call.arguments, turn)
-            }
+            {output, _turn} = Tools.execute(call.name, call.arguments, turn)
+            %{role: :tool, tool_call_id: call.id, content: output}
           end)
 
         assistant = %{

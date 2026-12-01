@@ -84,11 +84,10 @@ defmodule OneiroiWeb.MCPController do
       if match?(%{needs_turn: true}, Tools.spec(name)) and turn.turn_ref == nil do
         "No turn is open: report turn-start first, then call this."
       else
-        output = Tools.run(name, encoded, turn)
-        # What the call did with retrieval's targets, counted against the
-        # turn it landed on (`Oneiroi.Brain.Uses`), read off the tool's own
-        # answer before the note on where it landed is added.
-        :ok = Tools.record_uses(name, encoded, output, turn)
+        # What the call did with retrieval's targets is recorded against
+        # the turn it landed on (`Oneiroi.Brain.Uses`), read off the tool's
+        # own answer before the note on where it landed is added.
+        {output, _turn} = Tools.execute(name, encoded, turn, uses: :record)
         output <> fallback_note(name, named, attribution)
       end
 

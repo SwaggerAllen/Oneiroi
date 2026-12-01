@@ -697,22 +697,15 @@ defmodule Oneiroi.Brain.Turn do
 
   defp traced(turn, _call, _output), do: turn
 
-  # A trial's writes are answered and never run (`Tools.trial/3`); the
-  # turn carries the numbers its answers have minted so far.
-  defp use_tool(%{trial?: true} = turn, call), do: Tools.trial(call.name, call.arguments, turn)
+  # Every call runs through `Tools.execute/4` (brain#137): a trial's
+  # writes are answered and never run, the turn carrying the numbers its
+  # answers have minted so far; the oracle reads everything she can read
+  # and writes nothing but its answer (brain#49).
+  defp use_tool(%{trial?: true} = turn, call),
+    do: Tools.execute(call.name, call.arguments, turn, mode: :trial)
 
-  # The oracle reads everything she can read and writes nothing but its
-  # answer (brain#49): a write is refused in words, never pretended.
-  defp use_tool(%{oracle?: true} = turn, call) do
-    if Tools.trial_kind(call.name) == :read do
-      output = Tools.run(call.name, call.arguments, turn)
-      # What it read, for the oracle's read set (brain#49).
-      step = %{tool: call.name, arguments: call.arguments, result: output}
-      {output, %{turn | trace: turn.trace ++ [step]}}
-    else
-      {Tools.not_done() <> "the oracle reads; it writes nothing but its answer.", turn}
-    end
-  end
+  defp use_tool(%{oracle?: true} = turn, call),
+    do: Tools.execute(call.name, call.arguments, turn, mode: :oracle)
 
   # Her own turn's rounds (brain#99; Lily's design/adaptive-rounds.md,
   # the witness's word 2026-11-14): once a turn, any time in it, `to` the
@@ -746,10 +739,7 @@ defmodule Oneiroi.Brain.Turn do
 
   defp use_tool(turn, call) do
     status(turn, "tool", %{name: call.name})
-    output = Tools.run(call.name, call.arguments, turn)
-
-    {output,
-     %{turn | uses: turn.uses ++ Tools.uses(call.name, call.arguments, output, turn.slug)}}
+    Tools.execute(call.name, call.arguments, turn, uses: :collect)
   end
 
   defp extension(%{extended_to: to}, _args),

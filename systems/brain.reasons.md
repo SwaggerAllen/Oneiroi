@@ -1043,3 +1043,6 @@ A page is a promise that the rest is reachable, and every way it was broken cost
 
 ## #136
 A tool was described in up to ten places, the definition in one and the rules about it in lists elsewhere, so a tool could be added to one list and missed in the next with nothing to say so: a write missing from the writes list would have run for real in a trial. Said once, a new tool cannot be offered without being a read or a write, and the lists cannot disagree with the definitions because there are no lists.
+
+## #137
+Execution was written three times, and the three had already drifted: the bound on an answer was kept by the turn loop alone, so an adapter's resident and compaction got answers the turn would have cut. One path means a rule added to how a tool runs reaches every caller, and a caller's difference is a named option rather than a copy that forgot something.

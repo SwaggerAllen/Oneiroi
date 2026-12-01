@@ -1837,6 +1837,61 @@ defmodule Oneiroi.Brain.Tools do
   end
 
   @doc """
+  Runs one call wherever a tool runs (brain#137): the turn loop,
+  compaction's flush and the MCP server all come here, so decoding the
+  arguments, the holds, the contract's switch, the audience check, the
+  call or a trial's answer, the text and what the call did with
+  retrieval's targets are one path. Returns the answer and the turn.
+
+  - `mode: :run` (the default) runs it; `mode: :trial` answers a write
+    as on success and runs only a read (`trial/3`); `mode: :oracle`
+    runs a read, keeping it on the turn's trace, and refuses a write in
+    words (brain#49).
+  - `uses: :collect` adds what the call did with retrieval's targets to
+    the turn's `uses`, for the turn to record with its capture;
+    `uses: :record` records it now, for a call that is its own
+    recording (a runtime's, over MCP); `uses: :none` (the default)
+    keeps nothing, as compaction's flush does.
+  """
+  @spec execute(String.t(), String.t(), map(), keyword()) :: {String.t(), map()}
+  def execute(name, arguments, turn, opts \\ []) when is_binary(name) and is_binary(arguments) do
+    case Keyword.get(opts, :mode, :run) do
+      :trial -> trial(name, arguments, turn)
+      :oracle -> oracle(name, arguments, turn)
+      :run -> ran(name, arguments, turn, Keyword.get(opts, :uses, :none))
+    end
+  end
+
+  defp ran(name, arguments, turn, uses) do
+    output = run(name, arguments, turn)
+
+    case uses do
+      :none ->
+        {output, turn}
+
+      :collect ->
+        {output, %{turn | uses: turn.uses ++ uses(name, arguments, output, turn.slug)}}
+
+      :record ->
+        :ok = record_uses(name, arguments, output, turn)
+        {output, turn}
+    end
+  end
+
+  # The oracle reads everything she can read and writes nothing but its
+  # answer (brain#49): a write is refused in words, never pretended.
+  defp oracle(name, arguments, turn) do
+    if trial_kind(name) == :read do
+      output = run(name, arguments, turn)
+      # What it read, for the oracle's read set (brain#49).
+      step = %{tool: name, arguments: arguments, result: output}
+      {output, %{turn | trace: turn.trace ++ [step]}}
+    else
+      {@not_done <> "the oracle reads; it writes nothing but its answer.", turn}
+    end
+  end
+
+  @doc """
   Runs one tool call for the turn; always a text the model can read. A
   call that did nothing answers starting `#{@not_done}`, so the model and
   the fixture's report both read it as not done.
