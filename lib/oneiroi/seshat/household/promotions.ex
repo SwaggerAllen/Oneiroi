@@ -43,24 +43,25 @@ defmodule Oneiroi.Seshat.Household.Promotions do
   def promote(%Actor{kind: :resident, id: id} = actor, from, attrs) when is_map(attrs) do
     terms = attrs["terms"] || "workspace_only"
 
-    with {:ok, household_id} <- Core.household(actor),
-         :ok <- Core.may_post(actor, household_id),
+    with {:ok, w} <- Core.workspace(actor),
+         :ok <- Core.may_post(actor, w),
          :ok <- terms_ok(terms),
          {:ok, %{slug: slug}} <- AgathosDaimon.fetch(id) |> found(),
          {:ok, path, sha} <- published(id, from, attrs["commit"], attrs["note"], actor),
          {:ok, title, words} <- words_at(id, path, sha),
          copy = "shared/#{slug}/#{path}",
-         {:ok, _view} <- Core.provision(household_id) do
+         {:ok, _view} <- Core.provision(w) do
       snapshot = %{
         copy: copy,
         title: title,
         words: words,
         source: "#{slug}:#{path}@#{Files.short(sha)}",
-        audience: "household:#{household_id}",
+        # Who it was promoted to, as the workspace names its audience.
+        audience: "#{w.audience.kind}:#{w.audience.id}",
         terms: terms
       }
 
-      Files.locked(household_id, fn view -> mirror(actor, household_id, view, snapshot) end)
+      Files.locked(w, fn view -> mirror(actor, w, view, snapshot) end)
       |> thread(actor, copy, title)
     end
   end
@@ -70,11 +71,11 @@ defmodule Oneiroi.Seshat.Household.Promotions do
 
   @doc false
   def unpromote(%Actor{kind: :resident, id: id} = actor, name) do
-    with {:ok, household_id} <- Core.household(actor),
+    with {:ok, w} <- Core.workspace(actor),
          {:ok, %{slug: slug}} <- AgathosDaimon.fetch(id) |> found(),
          copy = copy_path(slug, name),
-         {:ok, _view} <- Core.provision(household_id) do
-      Files.locked(household_id, fn view -> mark_unpromoted(actor, household_id, view, copy) end)
+         {:ok, _view} <- Core.provision(w) do
+      Files.locked(w, fn view -> mark_unpromoted(actor, w, view, copy) end)
     end
   end
 
@@ -132,8 +133,8 @@ defmodule Oneiroi.Seshat.Household.Promotions do
     end
   end
 
-  defp mirror(actor, household_id, view, s) do
-    by = Core.author(household_id, actor)
+  defp mirror(actor, w, view, s) do
+    by = Core.author(w, actor)
     now = Files.iso(Clock.now())
     current = Files.file(view, s.copy)
 
@@ -164,7 +165,7 @@ defmodule Oneiroi.Seshat.Household.Promotions do
 
     with {:ok, commit} <- Files.commit(view, [change], "Promote: #{s.copy} (#{s.source})", by) do
       if before && commit != :nothing,
-        do: Documents.draft_changed(household_id, s.copy, before, commit)
+        do: Documents.draft_changed(w, s.copy, before, commit)
 
       {:ok, %{path: s.copy, source: s.source, terms: s.terms, new: is_nil(current)}}
     end
@@ -181,11 +182,11 @@ defmodule Oneiroi.Seshat.Household.Promotions do
 
   defp thread(result, _actor, _copy, _title), do: result
 
-  defp mark_unpromoted(actor, household_id, view, copy) do
+  defp mark_unpromoted(actor, w, view, copy) do
     with text when is_binary(text) <- Files.file(view, copy) || not_promoted(copy) do
       {meta, body} = Files.frontmatter(text)
       meta = Map.put(meta, "unpromoted_at", Files.iso(Clock.now()))
-      by = Core.author(household_id, actor)
+      by = Core.author(w, actor)
       change = {:put, copy, Files.render(Enum.sort(meta), body), Map.get(view.files, copy)}
 
       with {:ok, _} <- Files.commit(view, [change], "Unpromote: #{copy}", by),

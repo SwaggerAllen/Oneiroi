@@ -24,8 +24,9 @@ defmodule Oneiroi.Seshat.Household.Shelf do
 
   @doc false
   def shelf(%Actor{} = actor, from \\ 0) do
-    with {:ok, household_id} <- Core.household(actor),
-         {:ok, view} <- Core.provision(household_id) do
+    with {:ok, w} <- Core.workspace(actor),
+         household_id = w.id,
+         {:ok, view} <- Core.provision(w) do
       ballots = Map.new(Gaia.household_contract(household_id).ballots, &{&1.thread, &1})
 
       threads =
@@ -49,7 +50,7 @@ defmodule Oneiroi.Seshat.Household.Shelf do
        %{
          household_id: household_id,
          # Its name for citations (gaia#44), nil until a witness names it.
-         slug: Gaia.household_slug(household_id),
+         slug: w.slug,
          contract: @contract,
          total: length(items),
          from: from,
@@ -62,8 +63,9 @@ defmodule Oneiroi.Seshat.Household.Shelf do
 
   @doc false
   def files(%Actor{} = actor) do
-    with {:ok, household_id} <- Core.household(actor),
-         {:ok, view} <- Core.provision(household_id) do
+    with {:ok, w} <- Core.workspace(actor),
+         household_id = w.id,
+         {:ok, view} <- Core.provision(w) do
       ballots = Map.new(Gaia.household_contract(household_id).ballots, &{&1.thread, &1})
 
       own =
@@ -141,8 +143,8 @@ defmodule Oneiroi.Seshat.Household.Shelf do
 
   @doc false
   def working(%Actor{} = actor) do
-    with {:ok, household_id} <- Core.household(actor) do
-      names = Map.new(Gaia.household_members(household_id), &{&1.id, &1.name})
+    with {:ok, %{id: household_id, members: members}} <- Core.workspace(actor) do
+      names = Map.new(members, &{&1.id, &1.name})
 
       {:ok,
        for(
@@ -154,8 +156,7 @@ defmodule Oneiroi.Seshat.Household.Shelf do
 
   @doc false
   def activity(%Actor{} = actor, resident_id \\ nil) do
-    with {:ok, household_id} <- Core.household(actor) do
-      members = Gaia.household_members(household_id)
+    with {:ok, %{id: household_id, members: members}} <- Core.workspace(actor) do
       names = Map.new(members, &{&1.id, &1.name})
       residents = for %{kind: "resident", id: id} <- members, do: id
       ids = filtered(members, residents, resident_id)
@@ -257,7 +258,7 @@ defmodule Oneiroi.Seshat.Household.Shelf do
 
   @doc false
   def name(%Actor{} = actor, slug) do
-    with {:ok, household_id} <- Core.household(actor),
+    with {:ok, %{household_id: household_id}} <- Core.workspace(actor),
          :ok <- Gaia.name_household(household_id, to_string(slug || ""), actor),
          do: shelf(actor)
   end

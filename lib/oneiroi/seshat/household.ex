@@ -144,8 +144,8 @@ defmodule Oneiroi.Seshat.Household do
 
   @doc "A household document's one thread (seshat#109), or nil, for a member."
   def doc_thread(%{} = actor, path) do
-    with {:ok, household_id} <- Core.household(actor),
-         {:ok, view} <- Files.view(household_id),
+    with {:ok, w} <- Core.workspace(actor),
+         {:ok, view} <- Files.view(w),
          do: {:ok, Documents.doc_thread(view, path)}
   end
 
@@ -184,7 +184,7 @@ defmodule Oneiroi.Seshat.Household do
   at, `house/<slug>:thread/<id>@<commit>`; nil while the house is unnamed
   or before its first commit.
   """
-  defdelegate cited_as(household_id, doc, commit), to: Reading
+  defdelegate cited_as(workspace, doc, commit), to: Reading
 
   @doc """
   A resident posts: a thread (`kind` `thread`, the default) with a

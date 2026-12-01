@@ -15,6 +15,7 @@ defmodule Oneiroi.Seshat.Household.Files do
   alias Oneiroi.Apsu.PubSub
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Kinds
+  alias Oneiroi.Seshat.Workspace
   alias Oneiroi.SimaQian.Repos
 
   @contract "CONTRACT.md"
@@ -27,8 +28,8 @@ defmodule Oneiroi.Seshat.Household.Files do
   @doc false
   # The household's repository at its head (sima-qian#57): one tree call,
   # the files read from it through the blob cache.
-  def view(household_id) do
-    repo = {:household, household_id}
+  # Its workspace's (seshat#113): the struct names the repository.
+  def view(%Workspace{repo: repo}) do
     with {:ok, files} <- Repos.snapshot(repo), do: {:ok, %{repo: repo, files: files}}
   end
 
@@ -408,9 +409,9 @@ defmodule Oneiroi.Seshat.Household.Files do
   # lock keeps the front's name it had before the split, as an atom: an
   # alias here would be a runtime edge up to the front, the cycle the
   # gate refuses.
-  def locked(household_id, fun) do
-    :global.trans({{:"Elixir.Oneiroi.Seshat.Household", household_id}, self()}, fn ->
-      with {:ok, view} <- view(household_id), do: fun.(view)
+  def locked(%Workspace{} = w, fun) do
+    :global.trans({{:"Elixir.Oneiroi.Seshat.Household", w.id}, self()}, fn ->
+      with {:ok, view} <- view(w), do: fun.(view)
     end)
   end
 

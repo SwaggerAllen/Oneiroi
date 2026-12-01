@@ -14,6 +14,7 @@ defmodule Oneiroi.Seshat.Household.Gate do
   alias Oneiroi.Gaia.Beats
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Household.Files
+  alias Oneiroi.Seshat.Workspace
 
   @platform %{name: "Oneiroi", email: "oneiroi@records.invalid"}
   @beats "BEATS.md"
@@ -307,7 +308,7 @@ defmodule Oneiroi.Seshat.Household.Gate do
   # `BEATS.md` rendered at the root (seshat#71), committed by the platform
   # when it changed.
   def write_beats(household_id, body, message) do
-    Files.locked(household_id, fn view ->
+    Files.locked(Workspace.house(household_id), fn view ->
       if Files.file(view, @beats) == body,
         do: {:ok, :unchanged},
         else:

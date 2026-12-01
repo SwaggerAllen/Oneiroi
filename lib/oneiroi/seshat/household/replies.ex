@@ -31,18 +31,19 @@ defmodule Oneiroi.Seshat.Household.Replies do
     text = to_string(attrs["content"] || "")
     vote = attrs["vote"] |> Files.blank() |> downcase()
 
-    with {:ok, household_id} <- Core.household(actor),
+    with {:ok, w} <- Core.workspace(actor),
+         household_id = w.id,
          :ok <- may_reply(actor, vote, household_id),
          :ok <- Files.worded(text, vote != nil),
-         {:ok, view} <- Core.provision(household_id),
+         {:ok, view} <- Core.provision(w),
          thread when is_binary(thread) <-
            Files.thread_path(thread_name) || Files.no_thread(thread_name),
          {:ok, t} <- Files.load_thread(view, thread),
          :ok <- cast(household_id, thread, vote, actor),
-         by = Core.author(household_id, actor),
+         by = Core.author(w, actor),
          reply = {text, vote, Files.integer(attrs["in_reply_to"])},
          {:ok, written} <-
-           Files.locked(household_id, fn view ->
+           Files.locked(w, fn view ->
              write_reply(actor, household_id, view, {thread, t}, by, reply)
            end) do
       {rounds, written} = Map.pop(written, :rounds, :none)
@@ -65,7 +66,7 @@ defmodule Oneiroi.Seshat.Household.Replies do
       _ =
         Mentions.mentioned(
           {:ok, %{path: thread, title: t.trunk.meta["title"]}},
-          household_id,
+          w,
           actor,
           attrs,
           written.number

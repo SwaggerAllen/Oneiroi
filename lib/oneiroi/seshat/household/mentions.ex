@@ -29,9 +29,11 @@ defmodule Oneiroi.Seshat.Household.Mentions do
   # devices pushed, content-free. A member who muted the house or the
   # thread is not woken; the mention waits in her next turn's or digest's
   # note. A wake is a request, never an obligation.
-  def mentioned({:ok, posted} = ok, household_id, %Actor{} = actor, attrs, reply) do
+  def mentioned({:ok, posted} = ok, workspace, %Actor{} = actor, attrs, reply) do
+    w = Core.house(workspace)
+    household_id = w.id
     text = "#{attrs["title"]}\n#{attrs["content"]}"
-    by = Core.author(household_id, actor)
+    by = Core.author(w, actor)
 
     turns = taking_turns(household_id, posted.path)
 
@@ -202,7 +204,7 @@ defmodule Oneiroi.Seshat.Household.Mentions do
 
   @doc false
   def mentions_of(household_id, member_id, since) do
-    with {:ok, view} <- Files.view(household_id),
+    with {:ok, view} <- Files.view(Core.house(household_id)),
          %{} = member <- Enum.find(Gaia.household_members(household_id), &(&1.id == member_id)) do
       for id <- Files.thread_ids(view),
           thread = "threads/" <> id,
@@ -233,8 +235,9 @@ defmodule Oneiroi.Seshat.Household.Mentions do
 
   @doc false
   def watch(%Actor{} = actor, thread_name, hours) do
-    with {:ok, household_id} <- Core.household(actor),
-         {:ok, view} <- Core.provision(household_id),
+    with {:ok, w} <- Core.workspace(actor),
+         household_id = w.id,
+         {:ok, view} <- Core.provision(w),
          thread when is_binary(thread) <-
            Files.thread_path(thread_name) || Files.no_thread(thread_name),
          {:ok, _t} <- Files.load_thread(view, thread),

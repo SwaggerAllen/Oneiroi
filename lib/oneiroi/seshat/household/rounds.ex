@@ -65,8 +65,9 @@ defmodule Oneiroi.Seshat.Household.Rounds do
 
   @doc false
   def unread(%Actor{kind: :witness} = actor) do
-    with {:ok, household_id} <- Core.household(actor),
-         {:ok, view} <- Core.provision(household_id) do
+    with {:ok, ws} <- Core.workspace(actor),
+         household_id = ws.id,
+         {:ok, view} <- Core.provision(ws) do
       subject = "house:" <> household_id
       marks = Gaia.seen(actor.id, subject)
       baseline = Map.get(marks, "*") || set_baseline(actor, subject)

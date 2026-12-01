@@ -16,6 +16,7 @@ defmodule Oneiroi.Seshat.Household.Reading do
   alias Oneiroi.Seshat.Household.Files
   alias Oneiroi.Seshat.HouseWorking
   alias Oneiroi.Seshat.Kinds
+  alias Oneiroi.Seshat.Workspace
   alias Oneiroi.SimaQian.Repos
 
   @contract "CONTRACT.md"
@@ -24,8 +25,9 @@ defmodule Oneiroi.Seshat.Household.Reading do
 
   @doc false
   def read(%Actor{} = actor, name, opts \\ []) do
-    with {:ok, household_id} <- Core.household(actor),
-         {:ok, now} <- Core.provision(household_id),
+    with {:ok, w} <- Core.workspace(actor),
+         household_id = w.id,
+         {:ok, now} <- Core.provision(w),
          {:ok, head} <- Repos.head(now.repo),
          {:ok, view, commit} <- pinned(now, Keyword.get(opts, :at), head),
          {:ok, doc} <- read_in(actor, household_id, view, name),
@@ -37,14 +39,14 @@ defmodule Oneiroi.Seshat.Household.Reading do
       {:ok,
        doc
        |> Map.put(:commit, commit)
-       |> Map.put(:cited_as, cited_as(household_id, doc, commit))
+       |> Map.put(:cited_as, cited_as(w, doc, commit))
        |> Map.put(:since, since(actor, household_id, now, doc, commit, head))}
     end
   end
 
   @doc false
   def read_cited(%Actor{} = actor, %{house: house, path: path, at: at}, opts \\ []) do
-    with {:ok, mine} <- Core.household(actor) do
+    with {:ok, %Workspace{id: mine}} <- Core.workspace(actor) do
       case Gaia.household_by_slug(house) do
         ^mine ->
           read(actor, path, Keyword.put(opts, :at, at))
@@ -106,8 +108,10 @@ defmodule Oneiroi.Seshat.Household.Reading do
   end
 
   @doc false
-  def cited_as(household_id, doc, commit) do
-    with slug when is_binary(slug) <- Gaia.household_slug(household_id),
+  # The workspace's citation prefix (seshat#113), the house's
+  # `house/<slug>:`, nil while it is unnamed.
+  def cited_as(workspace, doc, commit) do
+    with prefix when is_binary(prefix) <- Workspace.house(workspace).cite_prefix,
          sha when is_binary(sha) <- commit do
       ref =
         case doc.kind do
@@ -115,7 +119,7 @@ defmodule Oneiroi.Seshat.Household.Reading do
           _document -> "doc/" <> doc.path
         end
 
-      "house/#{slug}:#{ref}@#{String.slice(sha, 0, 12)}"
+      "#{prefix}#{ref}@#{String.slice(sha, 0, 12)}"
     else
       _unnamed -> nil
     end

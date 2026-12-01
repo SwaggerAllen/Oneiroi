@@ -14,6 +14,7 @@ defmodule Oneiroi.Seshat.HouseholdTurnWorker do
   alias Oneiroi.Seshat.HouseholdBeats
   alias Oneiroi.Seshat.HouseholdRounds
   alias Oneiroi.Seshat.HouseWorking
+  alias Oneiroi.Seshat.Workspace
 
   # A house check-in's wake, the witness's reply in one (seshat#75), or a
   # mention (seshat#86).
@@ -91,7 +92,8 @@ defmodule Oneiroi.Seshat.HouseholdTurnWorker do
         turn.resident_id,
         key,
         ref,
-        Oneiroi.Kumbukumbu.audience("household", household_id),
+        # The house's audience, as its workspace names it (seshat#113).
+        Workspace.house(household_id).audience,
         # Held back, her words are reviewed (kumbukumbu#82).
         text
       )

@@ -19,8 +19,9 @@ defmodule Oneiroi.Seshat.Household.Search do
   def search(%Actor{} = actor, q, scope \\ "everything") do
     terms = q |> to_string() |> String.downcase() |> String.split(~r/\s+/, trim: true)
 
-    with {:ok, household_id} <- Core.household(actor),
-         {:ok, view} <- Core.provision(household_id) do
+    with {:ok, w} <- Core.workspace(actor),
+         household_id = w.id,
+         {:ok, view} <- Core.provision(w) do
       hits =
         actor
         |> searchable(household_id, view, scope)

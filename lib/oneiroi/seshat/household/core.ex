@@ -16,6 +16,7 @@ defmodule Oneiroi.Seshat.Household.Core do
   alias Oneiroi.Seshat.Household.Files
   alias Oneiroi.Seshat.HouseholdRounds
   alias Oneiroi.Seshat.Kinds
+  alias Oneiroi.Seshat.Workspace
   alias Oneiroi.SimaQian.Repos
 
   @platform %{name: "Oneiroi", email: "oneiroi@records.invalid"}
@@ -24,16 +25,35 @@ defmodule Oneiroi.Seshat.Household.Core do
   # ---- the member and the household ----
 
   @doc false
-  def household(%Actor{} = actor) do
+  # The workspace the actor works in (seshat#113): the house, built from
+  # Gaia as the house always was; a succession's is not open yet.
+  def workspace(actor, space \\ :house)
+
+  def workspace(%Actor{} = actor, :house) do
     with id when is_binary(id) <- Gaia.household_of(actor),
-         true <- Gaia.household_member?(id, actor),
+         w = house(id),
+         true <- Workspace.member?(w, actor),
          # A resident with no agreement in force is not in the house yet
          # (agathos-daimon#51): no read, no write.
          false <- actor.kind == :resident and AgathosDaimon.held?(actor.id) do
-      {:ok, id}
+      {:ok, w}
     else
       _none -> {:error, Error.new(:seshat_household_not_member, :seshat_household_no_membership)}
     end
+  end
+
+  def workspace(%Actor{}, _space),
+    do: {:error, Error.new(:seshat_household_not_member, :seshat_workspace_space_unknown)}
+
+  @doc false
+  # The house's workspace by its household's id, for the platform's own
+  # calls (a wake, a turn, a sweep) that act for no member.
+  defdelegate house(workspace), to: Workspace
+
+  @doc false
+  # The house's id for the member (a thin wrapper over `workspace/2`).
+  def household(%Actor{} = actor) do
+    with {:ok, w} <- workspace(actor), do: {:ok, w.id}
   end
 
   @doc false
@@ -47,22 +67,23 @@ defmodule Oneiroi.Seshat.Household.Core do
   # Every member posts: a witness takes part alongside the residents in
   # every way (the witness, 2026-11-11), unless a ballot has carried
   # `witnesses_post` false to bar the household's witnesses (seshat#69).
-  def may_post(%Actor{kind: :resident}, _household_id), do: :ok
+  def may_post(%Actor{kind: :resident}, %Workspace{}), do: :ok
 
-  def may_post(%Actor{kind: :witness}, household_id) do
-    if Gaia.household_beat_shape(household_id).witnesses_post,
-      do: :ok,
-      else:
-        {:error, Error.new(:seshat_household_residents_write, :seshat_household_witness_writes)}
+  def may_post(%Actor{kind: :witness}, %Workspace{} = w) do
+    if not Workspace.runs?(w, :ballots) or
+         Gaia.household_beat_shape(w.household_id).witnesses_post,
+       do: :ok,
+       else:
+         {:error, Error.new(:seshat_household_residents_write, :seshat_household_witness_writes)}
   end
 
-  def may_post(%Actor{}, _household_id),
+  def may_post(%Actor{}, %Workspace{}),
     do: {:error, Error.new(:seshat_household_residents_write, :seshat_household_actor_writes)}
 
   @doc false
   # The commit's author: a resident by its name, a witness by whose
   # witness it is (gaia#27), never an email.
-  def author(household_id, %Actor{kind: :resident, id: id} = actor) do
+  def author(%Workspace{} = w, %Actor{kind: :resident, id: id} = actor) do
     slug =
       case AgathosDaimon.fetch(id) do
         {:ok, r} -> r.slug
@@ -70,25 +91,28 @@ defmodule Oneiroi.Seshat.Household.Core do
       end
 
     %{
-      name: Gaia.household_member_name(household_id, actor) || slug,
+      name: Workspace.member_name(w, actor) || slug,
       email: "#{slug}@residents.oneiroi.invalid"
     }
   end
 
-  def author(household_id, %Actor{kind: :witness, id: id} = actor),
+  def author(%Workspace{} = w, %Actor{kind: :witness, id: id} = actor),
     do: %{
-      name: Gaia.household_member_name(household_id, actor) || "a witness",
+      name: Workspace.member_name(w, actor) || "a witness",
       email: "#{id}@witnesses.oneiroi.invalid"
     }
 
-  def author(_household_id, %Actor{}), do: @platform
+  def author(%Workspace{}, %Actor{}), do: @platform
 
   # ---- provisioning (sima-qian#51, seshat#59) ----
 
   @doc false
-  def provision(household_id) do
-    with {:ok, view} <- Files.view(household_id) do
-      case descriptor(view, Kinds.named("thread")) ++ render_contract(view, household_id) do
+  # The house's by its workspace, or by its household's id (the beats').
+  def provision(workspace) do
+    w = house(workspace)
+
+    with {:ok, view} <- Files.view(w) do
+      case descriptor(view, Kinds.named("thread")) ++ render_contract(view, w) do
         [] ->
           {:ok, view}
 
@@ -103,7 +127,7 @@ defmodule Oneiroi.Seshat.Household.Core do
               @platform
             )
 
-          Files.view(household_id)
+          Files.view(w)
       end
     end
   end
@@ -133,8 +157,8 @@ defmodule Oneiroi.Seshat.Household.Core do
   end
 
   @doc false
-  def render_contract(view, household_id) do
-    body = contract_text(Gaia.household_contract(household_id))
+  def render_contract(view, %Workspace{} = w) do
+    body = contract_text(Gaia.household_contract(w.household_id))
 
     if Files.file(view, @contract) == body,
       do: [],

@@ -893,3 +893,15 @@ A feed that started the house's rounds on every event would turn each step into 
 
 ## #112
 The shelf is written by everyone in the house while anyone reads it, so a read that continues at the head reads a different document on every page: a reply landing between two pages moves every offset after it, and the pages join into a text that never existed. Reading every page at the first page's commit is the only way a long read is one read; the commit was already how a citation pins (#79), so a continuation is a citation's pin carried forward rather than a second mechanism. A path given is the reader's intent, and falling back to the shelf because something about the path or the offset was wrong answers a question she did not ask, in a shape that looks like an answer (an empty shelf, or the first fifty items); naming what was wrong costs her one call. Asking for replies since a point exists because a forty-eight-thousand-character thread was being re-read whole to learn whether one reply had arrived: the reply numbers are already the thread's own sequence and replies are create-only, so "after #N" is exact, and a commit maps to a number by reading the thread as it stood then.
+
+## #113
+A succession's workspace should get every thread, document, promotion and
+search the house has without a second copy of the code, so the code has to
+stop assuming the house. The assumption lived in one place, the
+household's id read off a membership; replacing it with a struct that
+carries what the code actually used (the repository, the lock, the names,
+the citation form, the audience) moves the assumption into how the struct
+is built, where a second kind can be built differently. Plain data rather
+than a behaviour keeps the library from naming whoever opens a workspace,
+and doing it with no change in behaviour first means the household's own
+tests, unchanged, prove the move before anything new rides on it.
