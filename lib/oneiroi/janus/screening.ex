@@ -66,11 +66,16 @@ defmodule Oneiroi.Janus.Screening do
       not hers?(c) ->
         {:error, Error.new(:janus_not_yours, :janus_invite_actor)}
 
-      not (is_binary(c.party) and Regex.match?(@party, c.party)) or c.party == "resident:#{c.id}" ->
-        {:error, Error.new(:janus_not_a_member, :janus_invite_party)}
-
+      # Each check refuses in its own words (janus#89): one sentence for
+      # three failures left her unable to tell a misspelling from a bug.
       c.member != true ->
-        {:error, Error.new(:janus_not_a_member, :janus_invite_member)}
+        {:error, Error.new(:janus_no_member_named, :janus_invite_member)}
+
+      c.party == "resident:#{c.id}" ->
+        {:error, Error.new(:janus_not_a_member, :janus_invite_self)}
+
+      not (is_binary(c.party) and Regex.match?(@party, c.party)) ->
+        {:error, Error.new(:janus_party_malformed, :janus_invite_party, named: inspect(c.party))}
 
       Map.get(cur.panel, c.party) in [:invited, :in] ->
         []

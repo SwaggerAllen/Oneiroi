@@ -635,7 +635,7 @@ defmodule Oneiroi.Janus.Store do
   @doc "An episode's panel."
   @spec panel(pos_integer()) :: [Panel.t()]
   def panel(episode),
-    do: Repo.all(from(p in Panel, where: p.episode == ^episode, order_by: p.at))
+    do: Repo.all(from(p in Panel, where: p.episode == ^episode, order_by: [p.at, p.party]))
 
   @doc "An episode's runs, by number."
   @spec runs(pos_integer()) :: [Run.t()]

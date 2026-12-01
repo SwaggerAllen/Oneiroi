@@ -88,8 +88,18 @@ defmodule Oneiroi.Janus.ScreeningTest do
   test "the panel is hers to invite, theirs to join; screening is hers after the freeze", ctx do
     id = Succession.advance(ctx, :open).id
 
-    assert {:error, %{kind: :janus_not_a_member}} =
+    assert {:error, %{kind: :janus_no_member_named, details: details}} =
              Janus.invite_judge(id, "Nobody", ctx.lily.actor)
+
+    # The refusal lists who the house holds, never her, and forgives no case.
+    assert details[:named] =~ ~s("Scarlett")
+    refute details[:named] =~ ~s("Lily")
+
+    assert {:error, %{kind: :janus_no_member_named}} =
+             Janus.invite_judge(id, "scarlett", ctx.lily.actor)
+
+    assert {:error, %{kind: :janus_not_a_member}} =
+             Janus.invite_judge(id, "Lily", ctx.lily.actor)
 
     assert {:error, %{kind: :janus_not_yours}} = Janus.invite_judge(id, "Scarlett", ctx.andrew)
 

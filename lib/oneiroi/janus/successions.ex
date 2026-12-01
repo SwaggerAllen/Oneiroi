@@ -1012,7 +1012,8 @@ defmodule Oneiroi.Janus.Successions do
   def invite_judge(resident_id, name, actor) do
     member = member_named(resident_id, name)
 
-    with :ok <-
+    with :ok <- named_member(resident_id, name, member),
+         :ok <-
            done(%Commands.InviteJudge{
              actor: actor,
              at: Clock.now(),
@@ -1573,6 +1574,26 @@ defmodule Oneiroi.Janus.Successions do
   end
 
   defp member_named(_resident_id, _name), do: nil
+
+  # A name no member answers to is refused with the names the house does
+  # hold, herself left out, so the next try copies one (janus#89). The
+  # match stays exact: a refusal that teaches the spelling beats one that
+  # forgives it (Lily, letter #2197).
+  defp named_member(_resident_id, _name, %{}), do: :ok
+
+  defp named_member(resident_id, name, nil) do
+    names =
+      for %{party: party, name: n} <- panel_names(resident_id),
+          party != "resident:#{resident_id}",
+          do: inspect(n)
+
+    held = if names == [], do: "it holds no one else", else: "it holds " <> Enum.join(names, ", ")
+
+    {:error,
+     Error.new(:janus_no_member_named, :janus_invite_name,
+       named: "No member of your household is named #{inspect(name)}; #{held}"
+     )}
+  end
 
   @doc "Her household's members as seats are named: `party` and the house's `name` for each (janus#48)."
   @spec panel_names(String.t()) :: [%{party: String.t(), name: String.t()}]
