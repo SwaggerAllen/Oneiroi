@@ -819,6 +819,33 @@ defmodule Oneiroi.Brain.Tools.Household do
   # In a succession's workspace (seshat#114): read there, its next page's
   # call naming it.
   defp household_page(turn, path, at, from, since, {space, call}) do
+    if Seshat.succession_citation(path) == :error,
+      do: workspace_page(turn, {path, at, from, since}, space, call),
+      else: household_page(turn, path, at, from, since, nil)
+  end
+
+  defp household_page(turn, path, at, from, since, nil) do
+    read =
+      case {Seshat.succession_citation(path), Seshat.house_citation(path)} do
+        # A succession workspace's citation (seshat#116) opens there, for
+        # a reader on its roster alone, whatever space was asked.
+        {{:ok, cite}, _house} ->
+          Seshat.household_read_cited(turn.resident, cite, since: since)
+
+        {:error, {:ok, cite}} ->
+          Seshat.household_read_cited(turn.resident, cite, since: since)
+
+        {:error, :error} ->
+          # A housemate's published draft, by its citation (seshat#85).
+          if Seshat.housemate_cite?(path),
+            do: Seshat.household_read_published(turn.resident, path),
+            else: Seshat.household_read(turn.resident, path, at: at, since: since)
+      end
+
+    household_read_page(read, turn, path, at, from, since)
+  end
+
+  defp workspace_page(turn, {path, at, from, since}, space, call) do
     case Seshat.household_read(turn.resident, path, at: at, since: since, space: space) do
       {:ok, %{kind: kind} = doc} when since != nil and kind != "thread" ->
         not_done() <>
@@ -832,19 +859,7 @@ defmodule Oneiroi.Brain.Tools.Household do
     end
   end
 
-  defp household_page(turn, path, at, from, since, nil) do
-    read =
-      case Seshat.house_citation(path) do
-        {:ok, cite} ->
-          Seshat.household_read_cited(turn.resident, cite, since: since)
-
-        :error ->
-          # A housemate's published draft, by its citation (seshat#85).
-          if Seshat.housemate_cite?(path),
-            do: Seshat.household_read_published(turn.resident, path),
-            else: Seshat.household_read(turn.resident, path, at: at, since: since)
-      end
-
+  defp household_read_page(read, turn, path, at, from, since) do
     case read do
       {:ok, %{kind: kind} = doc} when since != nil and kind != "thread" ->
         not_done() <>

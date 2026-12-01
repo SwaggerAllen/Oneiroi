@@ -110,6 +110,10 @@ defmodule OneiroiWeb.SuccessionWorkspaceRoutesTest do
     assert read =~ "Keep the herons."
     assert read =~ "succession/#{ctx.lily.slug}-1:thread/"
 
+    # Its citation opens it from any space, for a member of its roster (seshat#116).
+    [cited] = Regex.run(~r/succession\/[a-z0-9-]+:thread\/[^\s@]+@[0-9a-f]{12}/, read)
+    assert run("household_read", %{path: cited}, ctx.iris) =~ "Keep the herons."
+
     listing = run("household_read", %{space: "succession"}, ctx.lily)
     assert listing =~ "WORKSPACE.md"
     assert listing =~ thread

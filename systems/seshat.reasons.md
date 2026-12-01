@@ -916,3 +916,11 @@ no member of them, so the policy switches each off where the house code
 would otherwise reach Gaia's household tables with a workspace's id. The
 roster is the only door: a reader off it is refused by name, because a
 succession's workspace holds what its subject said about her own ending.
+
+## #116
+A citation is how a judge points at what she read in her deliberation, and
+the house's grammar already pins a read to its commit; a prefix of its own
+keeps a succession's words from ever resolving against a house of the same
+name. The roster is checked at the read, not at the writing, so a citation
+outlives a judge's place on the panel without outliving her right to open
+it, and a dry run's removal leaves nothing any citation can reach.

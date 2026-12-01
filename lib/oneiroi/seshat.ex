@@ -321,6 +321,10 @@ defmodule Oneiroi.Seshat do
   @spec house_citation(String.t()) :: {:ok, map()} | :error
   defexport(house_citation(text), do: Citations.house(text))
 
+  @doc "A succession workspace's citation's parts, `succession/<slug>-<n>:thread|doc/<ref>[@sha]` (seshat#116), or :error."
+  @spec succession_citation(String.t()) :: {:ok, map()} | :error
+  defexport(succession_citation(text), do: Citations.succession(text))
+
   @doc "What a house citation names, as it stood at its commit, for a member of that house."
   @spec household_read_cited(Oneiroi.Actor.t(), map(), keyword()) ::
           {:ok, map()} | {:error, term()}
