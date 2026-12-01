@@ -1,0 +1,88 @@
+defmodule Oneiroi.Sunna.QueueSnapshot do
+  @moduledoc """
+  The house queue's aggregate state as a snapshot (sunna#123): written
+  through Commanded's JSON serializer every `snapshot_every` events and
+  read back when the aggregate starts, so a household's queue loads from
+  its last snapshot and the events after it rather than from its first
+  event.
+
+  JSON keeps no integer and no atom keys, and the serializer decodes
+  every key it meets as an atom. So each keyed map in the state is
+  written as a list of its entries (`[key, value]`, or the value alone
+  where it carries its own key), never as a JSON object keyed by a slug,
+  a task's number or a document's citation: no key a person wrote ever
+  becomes an atom, and every key comes back as the type it was. Only the
+  field names of the state's own maps are decoded as atoms, which they
+  were.
+  """
+
+  @doc "A keyed map as a list of `[key, value]` entries, in key order."
+  @spec pairs(map()) :: [list()]
+  def pairs(map) when is_map(map), do: map |> Enum.sort() |> Enum.map(fn {k, v} -> [k, v] end)
+
+  @doc "A list of `[key, value]` entries back as a map, each key read by `key`."
+  @spec unpairs([list()] | nil, (term() -> term())) :: map()
+  def unpairs(nil, _key), do: %{}
+  def unpairs(entries, key), do: Map.new(entries, fn [k, v] -> {key.(k), v} end)
+
+  @doc "A map whose values carry their own key, as the list of its values in key order."
+  @spec values(map()) :: [map()]
+  def values(map) when is_map(map), do: map |> Enum.sort() |> Enum.map(&elem(&1, 1))
+
+  @doc "The list `values/1` wrote, keyed again by the field `field` of each value."
+  @spec keyed([map()] | nil, atom()) :: map()
+  def keyed(nil, _field), do: %{}
+  def keyed(list, field), do: Map.new(list, &{Map.fetch!(&1, field), &1})
+
+  @doc "A key as written: a string stays one, an integer one."
+  @spec same(term()) :: term()
+  def same(k), do: k
+
+  @doc "A task's state as written: its documents, citation → role, as entries."
+  @spec dump_task(map()) :: map()
+  def dump_task(%{documents: docs} = task), do: %{task | documents: pairs(docs)}
+  def dump_task(task), do: task
+
+  @doc "A task's state read back: its documents a map again."
+  @spec load_task(map()) :: map()
+  def load_task(%{documents: docs} = task), do: %{task | documents: unpairs(docs, &same/1)}
+  def load_task(task), do: task
+end
+
+defimpl Jason.Encoder, for: Oneiroi.Sunna.Queue do
+  alias Oneiroi.Sunna.QueueSnapshot, as: S
+
+  def encode(s, opts) do
+    Jason.Encode.map(
+      %{
+        projects: S.pairs(s.projects),
+        templates: S.pairs(s.templates),
+        next_task: s.next_task,
+        tasks: s.tasks |> S.values() |> Enum.map(&S.dump_task/1),
+        acts: S.values(s.acts),
+        cut_over: s.cut_over,
+        paused: s.paused,
+        batches: S.pairs(s.batches),
+        next_batch: s.next_batch
+      },
+      opts
+    )
+  end
+end
+
+defimpl Commanded.Serialization.JsonDecoder, for: Oneiroi.Sunna.Queue do
+  alias Oneiroi.Sunna.QueueSnapshot, as: S
+
+  # Arrives as `struct(Queue, decoded)`: each keyed map still the list
+  # the encoder wrote.
+  def decode(s) do
+    %{
+      s
+      | projects: S.unpairs(s.projects, &S.same/1),
+        templates: S.unpairs(s.templates, &S.same/1),
+        tasks: s.tasks |> Enum.map(&S.load_task/1) |> S.keyed(:number),
+        acts: S.keyed(s.acts, :id),
+        batches: S.unpairs(s.batches, &S.same/1)
+    }
+  end
+end

@@ -1,0 +1,84 @@
+defmodule Oneiroi.Sunna.QueueSnapshotTest do
+  @moduledoc """
+  The house queue loads from a snapshot (sunna#123): the state written
+  through the store's JSON serializer reads back the same, integer keys
+  and all, and an aggregate stopped mid-life starts again from its
+  snapshot and the events after it, in the state it had.
+  """
+  use Oneiroi.DataCase, async: false
+
+  alias Commanded.Aggregates.Aggregate
+  alias Commanded.EventStore.SnapshotData
+  alias Commanded.Serialization.JsonSerializer
+  alias Oneiroi.Actor
+  alias Oneiroi.Fixtures
+  alias Oneiroi.Sunna.Queue
+  alias Oneiroi.Sunna.Queues
+
+  setup do
+    witness = Fixtures.account!()
+    lily = Fixtures.resident!(witness)
+    h = witness.id
+    andrew = Actor.new(:witness, witness.id)
+    l = Actor.new(:resident, lily.id)
+    a_lily = "resident:#{lily.id}"
+
+    :ok = Queues.open_project(h, %{slug: "queue", name: "The house queue"}, l)
+
+    open = fn slug ->
+      Queues.open_task(
+        h,
+        %{
+          project: "queue",
+          slug: slug,
+          title: slug,
+          outcome: "done",
+          layers: [
+            [%{name: "Draft", type: "draft", assignee: a_lily}],
+            [%{name: "Look", type: "review", assignee: "witness:#{witness.id}"}]
+          ]
+        },
+        l
+      )
+    end
+
+    {:ok, a} = open.("a")
+    {:ok, b} = open.("b")
+    :ok = Queues.block(h, b, "#{b}.1", "after a", a, l)
+    :ok = Queues.attach_document(h, a, "lily:design/x", nil, l)
+    {:ok, batch} = Queues.make_batch(h, "First", andrew)
+    :ok = Queues.arrange(h, [%{"batch" => batch, "tasks" => [a, b], "open" => true}], andrew)
+
+    %{h: h, a: a, b: b, l: l, andrew: andrew}
+  end
+
+  defp state(h), do: Aggregate.aggregate_state(Oneiroi.Commanded, Queue, "queue-" <> h)
+
+  test "the state round-trips the serializer, integer keys and all", ctx do
+    state = state(ctx.h)
+    assert Enum.sort(Map.keys(state.tasks)) == [ctx.a, ctx.b]
+    assert state.tasks[ctx.a].documents == %{"lily:design/x.md" => "source"}
+
+    json = JsonSerializer.serialize(state)
+    refute json =~ ~s("lily:design/x.md":)
+    assert JsonSerializer.deserialize(json, type: Atom.to_string(Queue)) == state
+  end
+
+  test "a stopped aggregate starts again from its snapshot, in the state it had", ctx do
+    before = state(ctx.h)
+
+    assert {:ok, %SnapshotData{source_version: version, data: %Queue{} = snapped}} =
+             Commanded.EventStore.read_snapshot(Oneiroi.Commanded, "queue-" <> ctx.h)
+
+    assert version > 0
+    assert map_size(snapped.tasks) > 0
+
+    :ok = Aggregate.shutdown(Oneiroi.Commanded, Queue, "queue-" <> ctx.h)
+    assert state(ctx.h) == before
+
+    # And it goes on from there.
+    :ok = Queues.drop(ctx.h, ctx.a, "not needed", ctx.l)
+    assert state(ctx.h).tasks[ctx.a].status == "dropped"
+    assert state(ctx.h).acts["#{ctx.b}.1"].status == "pending"
+  end
+end

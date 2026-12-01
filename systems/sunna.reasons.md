@@ -728,3 +728,6 @@ A rule enforced when a task opens but not when its template is written lets the 
 
 ## #122
 A fold kept for events nothing reads is code that has to be kept right for nobody: every change to the work projection had to step around item rows no screen shows. Passing the events through keeps the log whole, which is what history needs; the item rows already written say what the queue was, and replaying a stream that no longer fills them loses nothing a reader has. The fixture was recorded first so the removal could be proven against real old lines rather than argued.
+
+## #123
+A household's queue is one stream that every task the house ever opens writes to, and an aggregate reads its whole stream each time it starts: the cost grows with the house's history, not with what is open. A snapshot bounds that read at the events since the last one. The keyed maps go through as lists because the serializer turns every key into an atom: a slug or a citation a person typed would otherwise become an atom, which the VM never frees, and a task's number would come back as an atom no lookup by number finds.
