@@ -52,8 +52,8 @@ defmodule Oneiroi.Fixtures.Succession do
       record their checks passed first (true); `finish_pool:` (false)
     * `questions:` — each a text she adds or `{:witness, text}` he
       proposes and she accepts; `tags:` — `{slug, definition}` she
-      proposes and he accepts (`{slug, definition, note}` names his
-      note); `c0:` — `{citation, label}`; `packet:`,
+      sets, live at once (janus#97; a third element, once his note, is
+      ignored); `c0:` — `{citation, label}`; `packet:`,
       `day_shape:` (nil)
     * `scarlett:` — true joins her after the freeze, `:early` before the
       questions (marking ready on both acts), false leaves her off
@@ -251,11 +251,11 @@ defmodule Oneiroi.Fixtures.Succession do
       end
     end
 
+    # Hers, live at once (janus#97).
     tags =
-      for {t, n} <- Enum.with_index(opt(ctx, :tags, []), 1), into: %{} do
-        {slug, definition, note} = with({s, d} <- t, do: {s, d, "yes"})
-        {:ok, ^n} = Janus.propose_tag(id, slug, definition, her)
-        {:ok, tag} = Janus.decide_tag(id, n, true, note, ctx.andrew)
+      for t <- opt(ctx, :tags, []), into: %{} do
+        {slug, definition} = with({s, d, _note} <- t, do: {s, d})
+        {:ok, tag} = Janus.set_tag(id, slug, definition, her)
         {slug, tag}
       end
 

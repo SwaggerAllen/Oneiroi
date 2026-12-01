@@ -71,11 +71,14 @@ defmodule Oneiroi.Janus.WorkspaceTest do
                  envelope: true,
                  models: 0
                },
+               # Her invitation (janus#95): who in the house is not invited.
+               %{step: "invitation", uninvited: ["Scarlett"]},
                %{
                  step: "questions",
                  seats: [%{party: "witness:" <> _, state: "in", ready: false}]
                },
-               %{step: "c0"}
+               %{step: "c0"},
+               %{step: "tags", open: true, live: 0}
              ] = o.steps
 
       # Read by no one outside the house.

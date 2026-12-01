@@ -684,7 +684,12 @@ defmodule Oneiroi.Janus.Framework.AcceptanceTest do
     :ok = Janus.tag_answer(id, 2, "baseline", ctx.stranger, true, ctx.andrew)
 
     events = recorded(id)
-    accepted = for %Events.TagAccepted{tag_id: t} <- events, into: MapSet.new(), do: t
+    # An accepted durable id: set by her (janus#97), or accepted before.
+    accepted =
+      for %mod{tag_id: t} <- events,
+          mod in [Events.TagSet, Events.TagAccepted],
+          into: MapSet.new(),
+          do: t
 
     applications =
       for %mod{} = e <- events, mod in [Events.TagApplied, Events.TagRemoved], do: e
@@ -1241,7 +1246,7 @@ defmodule Oneiroi.Janus.Framework.AcceptanceTest do
         {"a judgment", Janus.judge_answer(id, 1, "A", %{category: "OBSERVED"}, her)},
         {"a judgment by run", Janus.judge_run(id, 1, %{category: "OBSERVED"}, ctx.andrew)},
         {"a tag", Janus.tag_answer(id, 1, "A", ctx.grew, true, her)},
-        {"a tag proposal", Janus.propose_tag(id, "late", "Too late.", her)},
+        {"a tag set", Janus.set_tag(id, "late", "Too late.", her)},
         {"a check again", Janus.check_again(id, "fake/dear", ctx.andrew)},
         {"a pool add", Janus.add_to_pool(id, "fake/dear", her)},
         # Already ready: an idempotent no-op at most, held below to

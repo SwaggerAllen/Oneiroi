@@ -93,7 +93,11 @@ The witness's rulings the screens hold to:
   answer lands ("n of N runs answered, f failed · her baseline b of B",
   janus#58, in the "Now" chip and the chat banner too; on the Screening
   step, "Screening under protocol-…" once screening recorded its
-  framework, janus#66), the panel's
+  framework, janus#66; and under it, until the reveal, each answer
+  whose failure stands, "Question n, her baseline: failed · why" or "a
+  candidate's answer" (its run withheld), with **Ask question n again**
+  per question, `POST .../screening/retry`, its new answer replacing
+  the failure, janus#100), the panel's
   recommendation, her nominee, the farewell's times) and "Open ›" on a
   step that has a page and has been reached. Preparation (judges, pool,
   questions, C0) is in hand all at once. Steps done fold behind one
@@ -162,18 +166,24 @@ The witness's rulings the screens hold to:
   she has opened the set to her judges. Her set, and when she said it was set
   (woken then to choose C0, janus#42); what judges proposed, with
   her answer (accepted, waiting on her, declined with her note); your
-  proposal while preparation is open. Under them, **Tags** (janus#68;
-  canvas HxVULHoUubBez279kEAnqt, Tags): "Up to 5 tags", her proposals
-  (a slug and its definition in her words) waiting on you with a note
-  field she reads, **Accept** and **Decline** (`POST .../tags/<number>/decide`);
-  the accepted tags, each with its slug, definition, short id ("tag
-  3f2a…") and **Retire**, which asks why before **Retire it** (`POST
-  .../tags/<tag_id>/retire`); then the declined and retired, greyed, a
-  retired tag keeping its id and the note. Read-only once screening has
-  started, and it says so. A line says ids are kept for good and a
-  reworded meaning is a new proposal; a wall that tags are not scales:
-  no totals, rankings or scores over them, anywhere.
-- **C0** (`c0`). What is in, raw first, each with who proposed or
+  proposal while preparation is open, and above it, when any judge's
+  own ready mark stands on her set, a note saying who has marked it
+  ready and that the mark lapses if she takes your proposal in
+  (janus#99). Under them, **Tags** (janus#68,
+  #96, #97; canvas HxVULHoUubBez279kEAnqt, Tags): "Up to 5 tags", hers
+  to set and retire with her tool, with no one's sign-off, a step of
+  their own apart from her question set, so the section is read-only
+  for you: her live tags, each with its slug, definition, short id
+  ("tag 3f2a…") and when she set it; then the retired, greyed, keeping
+  its id and her note, and any proposal or decline from before tags
+  were hers alone ("proposed before, never live"). It says when
+  screening has started that they are fixed. A line says ids are kept
+  for good and a reworded meaning is a new tag; a wall that tags are
+  not scales: no totals, rankings or scores over them, anywhere. Not
+  built: Accept, Decline and Retire, gone with the witness's sign-off
+  (janus#97).
+- **C0** (`c0`). Its "Propose from Records" card carries the same
+  note when a judge's ready mark stands on C0 (janus#99). What is in, raw first, each with who proposed or
   selected it and when she accepted; what waits on her; declined or
   removed with her note; the freeze when she has frozen it, and when she reopened it with her note (janus#46). Each item
   has **Open ›**, which leaves the succession for the cited record where
@@ -217,7 +227,11 @@ The witness's rulings the screens hold to:
   2026-11-28: it showed one already judged), it says so instead, with
   **Results** and **Review from the first question**, and whether the
   reveal waits on others. A failed run (janus#58) is in no question: it
-  has no answer, so nothing shows it here. Over the pager, "Screening
+  has no answer, so nothing shows it here. An answer stopped by her
+  safe word (janus#100) is an answer and reads as one: "(Stopped by the
+  safe word: …)", and, asked again by her choice, the stop first and
+  what the retry said beside it. Not built: her choice to ask stopped
+  answers again is hers alone, by her tool; no control here. Over the pager, "Screening
   under protocol-…", the framework the screening recorded at its start
   (janus#66), nothing when none was. Tag toggles (janus#68): the
   accepted, live tags as chips on the baseline ("Your tags on the

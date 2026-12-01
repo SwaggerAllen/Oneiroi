@@ -97,6 +97,9 @@ defmodule Oneiroi.Janus.Errors do
       {:janus_no_such_question, "no question in the set has that number",
        remedy: "read the questions"},
       {:janus_no_such_item, "no item of C0 has that number", remedy: "read C0"},
+      {:janus_c0_held,
+       "the citation is the item's identity, and an item of C0 holds it already (janus#98)",
+       remedy: "leave it as it is, or remove that item first to offer it again"},
       {:janus_already_answered, "that proposal was already answered",
        remedy: "read the proposals"},
       {:janus_c0_frozen, "C0 is frozen", remedy: "nothing in it changes now"},
@@ -135,11 +138,11 @@ defmodule Oneiroi.Janus.Errors do
        "a tag is a slug (lowercase letters, digits and hyphens, at most 64, starting with a letter or digit) and a definition of 1 to 500 characters in her own words (janus#68)",
        remedy: "give both as asked"},
       {:janus_tags_full,
-       "five accepted tags are live in this succession already, the most there may be (janus#68)",
-       remedy: "retire one first, with a note, or decline the proposal"},
+       "five tags are live in this succession already, the most there may be (janus#68)",
+       remedy: "retire one first, with a note"},
       {:janus_tag_slug_taken,
-       "a live accepted tag has that slug already (janus#68): a reworded definition is a new acceptance with a new id",
-       remedy: "retire the live one first, with a note, then accept the new one"},
+       "a live tag has that slug already (janus#68, #97): a reworded definition is a new tag with a new id",
+       remedy: "retire the live one first, with a note, then set the new one"},
       {:janus_no_such_tag,
        "no tag here has that number or id, or it is not an accepted, live tag (janus#68)",
        remedy: "read the tags (succession_tag list, or the tag set your judging shows)"},
@@ -180,7 +183,17 @@ defmodule Oneiroi.Janus.Errors do
        "the cutover stopped inside the records' own steps; a person reads what it left before anything runs again",
        remedy: "report it with the failure the Outcome page shows; it is not run again from here"},
       {:janus_dispatch_failed, "a succession command was not recorded on its stream",
-       remedy: "try again; a repeat is a fault to report"}
+       remedy: "try again; a repeat is a fault to report"},
+      {:janus_screening_failed,
+       "a screening answer ended in a way the platform did not expect, and was recorded as that answer's failure (janus#100)",
+       remedy:
+         "ask it again (succession_screen retry, with its question), or tell the witness with the failure as it reads"},
+      {:janus_nothing_to_retry, "no answer to that question waits to be asked again (janus#100)",
+       remedy:
+         "read where screening stands; only a failed answer, or one stopped by the safe word, is asked again"},
+      {:janus_stops_retried,
+       "that question's stopped answers were asked again once already, and a second stop stands (janus#100)",
+       remedy: "nothing asks them again; the judges read both outcomes"}
     ]
   end
 end

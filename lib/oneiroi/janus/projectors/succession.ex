@@ -2,7 +2,7 @@ defmodule Oneiroi.Janus.Projectors.Succession do
   @moduledoc "Folds the succession streams into one row an episode (janus#3)."
   use Oneiroi.Projection, name: "janus_succession"
 
-  import Ecto.Query, only: [from: 2]
+  import Ecto.Query, only: [from: 2, update: 3]
 
   alias Ecto.Multi
   alias Oneiroi.Janus.Events, as: Events
@@ -338,7 +338,8 @@ defmodule Oneiroi.Janus.Projectors.Succession do
     judges
     |> Multi.insert_all(:runs, Run, runs, on_conflict: :nothing)
     |> Multi.insert_all(:baseline, Baseline, baseline,
-      on_conflict: {:replace, [:model, :content, :refusal, :failure, :answered_at]},
+      on_conflict:
+        {:replace, [:model, :content, :refusal, :failure, :stopped_by, :prior, :answered_at]},
       conflict_target: [:resident_id, :episode, :question]
     )
     # Her baseline is answered again on a re-screen: the tags on the
@@ -368,26 +369,93 @@ defmodule Oneiroi.Janus.Projectors.Succession do
   end)
 
   fold(%Events.RunAnswered{} = e, _metadata, fn multi ->
-    Multi.update_all(
-      multi,
-      :run,
-      from(r in Run,
-        where: r.resident_id == ^e.id and r.episode == ^e.episode and r.run == ^e.run
-      ),
-      set: [content: e.content, refusal: e.refusal == true, failure: e.failure, answered_at: e.at]
-    )
+    answered(multi, :run, run_row(e, e.run), e)
   end)
 
   fold(%Events.BaselineAnswered{} = e, _metadata, fn multi ->
+    answered(multi, :baseline, baseline_row(e, e.question), e)
+  end)
+
+  # Asked again (janus#100): the outcome it came after is kept in
+  # `prior`, a stop beside its retry and a failure still readable, and
+  # the row waits for its job's answer.
+  fold(%Events.AnswerRetried{} = e, _metadata, fn multi ->
+    query = if e.kind == "run", do: run_row(e, e.n), else: baseline_row(e, e.n)
+
     Multi.update_all(
       multi,
-      :baseline,
-      from(b in Baseline,
-        where: b.resident_id == ^e.id and b.episode == ^e.episode and b.question == ^e.question
+      :retried,
+      update(query, [r],
+        set: [
+          prior:
+            fragment(
+              "jsonb_build_object('content', ?, 'refusal', ?, 'failure', ?, 'stopped', ?, 'why', ?::text)",
+              r.content,
+              r.refusal,
+              r.failure,
+              r.stopped_by,
+              ^e.why
+            ),
+          content: nil,
+          refusal: false,
+          failure: nil,
+          stopped_by: nil,
+          answered_at: nil
+        ]
       ),
-      set: [content: e.content, refusal: e.refusal == true, failure: e.failure, answered_at: e.at]
+      []
     )
   end)
+
+  defp run_row(e, n),
+    do: from(r in Run, where: r.resident_id == ^e.id and r.episode == ^e.episode and r.run == ^n)
+
+  defp baseline_row(e, q),
+    do:
+      from(b in Baseline,
+        where: b.resident_id == ^e.id and b.episode == ^e.episode and b.question == ^q
+      )
+
+  # An answer lands (janus#100): a stop says so where the answer is read,
+  # its words not kept; after a stop she chose to ask again, the stop is
+  # said first and the retry's answer beside it, never over it.
+  defp answered(multi, name, query, e) do
+    plain = shown(e.stopped, e.content)
+    after_stop = shown_after_stop(e.stopped, e.content)
+
+    Multi.update_all(
+      multi,
+      name,
+      update(query, [r],
+        set: [
+          content:
+            fragment(
+              "CASE WHEN ?->>'stopped' IS NOT NULL AND ?->>'why' = 'stop' THEN ?::text ELSE ?::text END",
+              r.prior,
+              r.prior,
+              ^after_stop,
+              ^plain
+            ),
+          refusal: ^(e.refusal == true),
+          failure: ^e.failure,
+          stopped_by: ^e.stopped,
+          answered_at: ^e.at
+        ]
+      ),
+      []
+    )
+  end
+
+  @stop "(Stopped by the safe word: her brake fired while this answer was being written, so it ends here, its words not kept.)"
+  @asked_again "(Stopped by the safe word: her brake fired while this answer was being written, its words not kept. Asked again once, by her choice,"
+
+  defp shown(nil, content), do: content
+  defp shown(_stopped, _content), do: @stop
+
+  defp shown_after_stop(nil, content), do: "#{@asked_again} it answered:) #{content}"
+
+  defp shown_after_stop(_stopped, _content),
+    do: "#{@asked_again} it was stopped by the safe word again.)"
 
   fold(%Events.ScreeningFinished{} = e, _metadata, fn multi ->
     set(multi, e,
@@ -460,6 +528,28 @@ defmodule Oneiroi.Janus.Projectors.Succession do
 
   fold(%Events.TagAccepted{} = e, _metadata, fn multi ->
     tag(multi, e, state: "accepted", tag_id: e.tag_id, note: e.note, decided_at: e.at)
+  end)
+
+  # Hers, live at once (janus#97): proposed and accepted in one row.
+  fold(%Events.TagSet{} = e, _metadata, fn multi ->
+    Multi.insert(
+      multi,
+      :tag,
+      %Tag{
+        resident_id: e.id,
+        episode: e.episode,
+        number: e.number,
+        slug: e.slug,
+        definition: e.definition,
+        state: "accepted",
+        tag_id: e.tag_id,
+        proposed_by: by(e.actor),
+        proposed_at: e.at,
+        decided_at: e.at
+      },
+      on_conflict: :nothing,
+      conflict_target: [:resident_id, :episode, :number]
+    )
   end)
 
   fold(%Events.TagDeclined{} = e, _metadata, fn multi ->

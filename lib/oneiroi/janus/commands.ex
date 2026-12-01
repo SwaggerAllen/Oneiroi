@@ -179,19 +179,14 @@ defmodule Oneiroi.Janus.Commands do
 
   # ---- tags, not scales (janus#68) ----
 
-  # Hers: a slug and a definition in her own words.
-  defmodule ProposeTag do
-    use Oneiroi.Command, fields: [:id, :slug, :definition]
+  # Hers, live at once with no one's sign-off (janus#97): a slug and a
+  # definition in her own words; `tag_id`, the fresh id it carries, is
+  # made at the edge so the aggregate stays pure.
+  defmodule SetTag do
+    use Oneiroi.Command, fields: [:id, :slug, :definition, :tag_id]
   end
 
-  # Her witness's yes or no, with his note; `tag_id`, the fresh id an
-  # accepted definition carries, is made at the edge so the aggregate
-  # stays pure.
-  defmodule DecideTag do
-    use Oneiroi.Command, decision: true, fields: [:id, :number, :accept, :tag_id]
-  end
-
-  # Her witness retires an accepted definition, with his note; it keeps
+  # She retires one of her live tags, with her note (janus#97); it keeps
   # its id.
   defmodule RetireTag do
     use Oneiroi.Command, decision: true, fields: [:id, :tag_id]
@@ -247,11 +242,23 @@ defmodule Oneiroi.Janus.Commands do
   end
 
   defmodule RecordRun do
-    use Oneiroi.Command, fields: [:id, :run, :content, :refusal, :failure]
+    use Oneiroi.Command, fields: [:id, :run, :content, :refusal, :failure, :stopped]
   end
 
   defmodule RecordBaseline do
-    use Oneiroi.Command, fields: [:id, :question, :content, :refusal, :failure]
+    use Oneiroi.Command, fields: [:id, :question, :content, :refusal, :failure, :stopped]
+  end
+
+  # Every failed answer to `question` asked again (janus#100): hers or
+  # her witness's, until the reveal.
+  defmodule RetryAnswers do
+    use Oneiroi.Command, fields: [:id, :question]
+  end
+
+  # Her one choice for `question` (janus#100): every answer to it stopped
+  # by the safe word asked again once, with her note.
+  defmodule RetryStops do
+    use Oneiroi.Command, decision: true, fields: [:id, :question]
   end
 
   defmodule JudgeRun do

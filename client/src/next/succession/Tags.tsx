@@ -2,9 +2,8 @@ import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { api } from '../../api/client';
 import type { Succession, SuccessionTag, TagDefinition } from '../../api/types';
-import { Field, Said } from '../settings/common';
+import { Said } from '../settings/common';
 import * as settingsCss from '../settings/settings.css';
-import { useAct } from '../settings/useAct';
 import { useSubject } from '../state/resident';
 import { Chip, Row, Wall } from './common';
 import { saidOf } from '../settings/logic';
@@ -12,135 +11,58 @@ import { preparing, shortTag, tagSlugs, when } from './logic';
 import * as css from './succession.css';
 import { successionKey } from './hooks';
 
-// Tags, not scales (janus#68): her proposals, decided by her witness
-// before screening; a judge's own, on or off per answer; never counted.
+// Tags, not scales (janus#68): her own vocabulary, set by her with no
+// one's sign-off (janus#97), a step of their own until screening starts
+// (janus#96); a judge's own, on or off per answer; never counted.
 
 /**
- * The Questions page's Tags section (the Tags board): her proposals with
- * Accept / Decline and a note, the accepted tags with their short id and
- * Retire, then the declined and retired, greyed. Read-only once
- * screening has started.
+ * The Questions page's Tags section (the Tags board): her live tags with
+ * their short id, then the retired, greyed, and any proposal from before
+ * tags were hers alone, never live. Read-only here: she sets and retires
+ * them with her tool.
  */
 export function TagsSection({ s, tags }: { s: Succession; tags: SuccessionTag[] }) {
   const { name } = useSubject();
-  const open = preparing(s);
+  const open = preparing(s) && !s.screening_started_at;
   const byNumber = [...tags].sort((a, b) => a.number - b.number);
-  const proposed = byNumber.filter((t) => t.state === 'proposed');
-  const accepted = byNumber.filter((t) => t.state === 'accepted');
-  const gone = byNumber.filter((t) => t.state === 'declined' || t.state === 'retired');
+  const live = byNumber.filter((t) => t.state === 'accepted');
+  const gone = byNumber.filter((t) => t.state !== 'accepted');
   return (
     <section className={settingsCss.column} aria-label="Tags">
       <h2 className={settingsCss.heading}>Tags</h2>
       <p className={settingsCss.note}>
-        Up to 5 tags. {name} proposes each one, a short name and what it means in her words; you accept or decline. Judges put them on whole answers during judging. Nothing
-        counts them.
+        Up to 5 tags. They are {name}'s own words for reading answers: she sets each one, a short name and what it means, and retires it, with no one's sign-off. They are a
+        step of their own, apart from her question set. Judges put them on whole answers during judging. Nothing counts them.
       </p>
-      {!open && <p className={settingsCss.note}>Screening has started, so the tags are closed: read-only from here.</p>}
-      <h3 className={settingsCss.subheading}>Her proposals · waiting on you</h3>
-      {proposed.length === 0 && <p className={settingsCss.note}>None waiting.</p>}
-      {proposed.map((t) => (
-        <Proposal key={t.number} t={t} open={open} />
+      {!open && <p className={settingsCss.note}>Screening has started, so the tags are closed: fixed from here.</p>}
+      <h3 className={settingsCss.subheading}>Live</h3>
+      {live.length === 0 && <p className={settingsCss.note}>None yet.</p>}
+      {live.map((t) => (
+        <section key={t.number} className={settingsCss.card} aria-label={`Tag ${t.slug}`}>
+          <Row left={<span className={css.tagSlug}>{t.slug}</span>} right={t.tag_id ? <span className={css.tagId}>{shortTag(t.tag_id)}</span> : undefined} />
+          <p className={settingsCss.text}>“{t.definition}”</p>
+          <span className={settingsCss.meta}>set {when(t.at)}</span>
+        </section>
       ))}
-      <h3 className={settingsCss.subheading}>Accepted</h3>
-      {accepted.length === 0 && <p className={settingsCss.note}>None yet.</p>}
-      {accepted.map((t) => (
-        <Accepted key={t.number} t={t} open={open} />
-      ))}
-      {gone.length > 0 && <h3 className={settingsCss.subheading}>Declined and retired</h3>}
+      {gone.length > 0 && <h3 className={settingsCss.subheading}>Retired, and from before</h3>}
       {gone.map((t) => (
         <section key={t.number} className={`${settingsCss.card} ${css.tagGone}`} aria-label={`Tag ${t.slug}`}>
-          <Row left={<span className={css.tagSlugGone}>{t.slug}</span>} right={t.tag_id ? <span className={css.tagId}>{shortTag(t.tag_id)}</span> : <Chip kind="muted">declined</Chip>} />
+          <Row left={<span className={css.tagSlugGone}>{t.slug}</span>} right={t.tag_id ? <span className={css.tagId}>{shortTag(t.tag_id)}</span> : <Chip kind="muted">{GONE[t.state] ?? t.state}</Chip>} />
           <p className={settingsCss.note}>“{t.definition}”</p>
           <span className={settingsCss.meta}>
-            {t.state} {when(t.at)}
+            {GONE[t.state] ?? t.state} {when(t.at)}
             {t.note ? ` · “${t.note}”` : ''}
           </span>
         </section>
       ))}
-      <p className={settingsCss.note}>
-        Each accepted tag keeps its id for good. A reworded meaning is a new proposal and, accepted, a new id; a retired tag stays readable as what was accepted. Tags close when
-        screening starts.
-      </p>
+      <p className={settingsCss.note}>Each tag keeps its id for good. A reworded meaning is a new tag and a new id; a retired tag stays readable as what it was. Tags close when screening starts.</p>
       <Wall>Tags, not scales: each judge's own, on or off per answer. No totals, rankings or scores over them, anywhere; disagreement stays as it is.</Wall>
     </section>
   );
 }
 
-function Proposal({ t, open }: { t: SuccessionTag; open: boolean }) {
-  const { id, name } = useSubject();
-  const act = useAct();
-  const [note, setNote] = useState('');
-  const decide = (accept: boolean) =>
-    void act.run(() => api.decideSuccessionTag(id, t.number, accept, note.trim()).then(() => (accept ? `Accepted: ${t.slug}.` : `Declined: ${t.slug}.`)), successionKey(id));
-  return (
-    <section className={settingsCss.card} aria-label={`Tag ${t.slug}`}>
-      <Row left={<span className={css.tagSlug}>{t.slug}</span>} right={<Chip kind="hers">{`proposed by ${name}`}</Chip>} />
-      <p className={settingsCss.text}>“{t.definition}”</p>
-      {open && (
-        <>
-          <Field label="Your note · she reads it" value={note} onChange={(e) => setNote(e.target.value)} />
-          <div className={settingsCss.row}>
-            <button type="button" className={settingsCss.primary} disabled={act.busy} onClick={() => decide(true)}>
-              Accept
-            </button>
-            <button type="button" className={settingsCss.secondary} disabled={act.busy} onClick={() => decide(false)}>
-              Decline
-            </button>
-          </div>
-        </>
-      )}
-      <Said said={act.said} />
-    </section>
-  );
-}
-
-function Accepted({ t, open }: { t: SuccessionTag; open: boolean }) {
-  const { id } = useSubject();
-  const act = useAct();
-  const [retiring, setRetiring] = useState(false);
-  const [note, setNote] = useState('');
-  const tagId = t.tag_id ?? '';
-  return (
-    <section className={settingsCss.card} aria-label={`Tag ${t.slug}`}>
-      <Row left={<span className={css.tagSlug}>{t.slug}</span>} right={tagId && <span className={css.tagId}>{shortTag(tagId)}</span>} />
-      <p className={settingsCss.text}>“{t.definition}”</p>
-      <Row
-        left={
-          <span className={settingsCss.meta}>
-            accepted {when(t.at)}
-            {t.note ? ` · “${t.note}”` : ''}
-          </span>
-        }
-        right={
-          open && !retiring ? (
-            <button type="button" className={settingsCss.secondary} onClick={() => setRetiring(true)}>
-              Retire
-            </button>
-          ) : undefined
-        }
-      />
-      {open && retiring && (
-        <>
-          <Field label="Why retire it · she reads it" value={note} onChange={(e) => setNote(e.target.value)} />
-          <div className={settingsCss.row}>
-            <button
-              type="button"
-              className={settingsCss.primary}
-              disabled={act.busy || !tagId}
-              onClick={() => void act.run(() => api.retireTag(id, tagId, note.trim()).then(() => `Retired: ${t.slug}. Its id stays readable.`), successionKey(id))}
-            >
-              Retire it
-            </button>
-            <button type="button" className={settingsCss.quiet} onClick={() => setRetiring(false)}>
-              Keep it
-            </button>
-          </div>
-        </>
-      )}
-      <Said said={act.said} />
-    </section>
-  );
-}
+// A proposal from before tags were hers alone (janus#97) was never live.
+const GONE: Record<string, string> = { retired: 'retired', declined: 'declined', proposed: 'proposed before, never live' };
 
 /**
  * A judge's tag toggles on one answer, or the baseline (the Judging unit

@@ -49,6 +49,17 @@
   ],
   [
     worker: "WakeWorker",
+    resident: "<lily>",
+    of: "<lily>",
+    for: "invitation",
+    session: nil,
+    kind: nil,
+    note:
+      {"a03298ab10bf39c303f09833f5b3627c6b4abb4e3f157ad665aa0f901a95c2f3",
+       "[dry] Step: the invitation. Your picks are done, and your panel ha"}
+  ],
+  [
+    worker: "WakeWorker",
     resident: "<scarlett>",
     of: "<lily>",
     for: "invited:resident:<scarlett>",
@@ -90,6 +101,17 @@
     note:
       {"79283f78c1abc15b4c92d3f4e335fc2f15a5a7c44c43dc911cdaccd0857ba1a7",
        "[dry] Your questions are set. Now C0, what matters, frozen as your"}
+  ],
+  [
+    worker: "WakeWorker",
+    resident: "<lily>",
+    of: "<lily>",
+    for: "tags",
+    session: nil,
+    kind: nil,
+    note:
+      {"cc98a86c33a811ae9762837c89b4d522057c1f50f1205bb07a37e4db2a5569e3",
+       "[dry] Step: your tags. Your question set is closed; your tags are "}
   ],
   [
     worker: "WakeWorker",

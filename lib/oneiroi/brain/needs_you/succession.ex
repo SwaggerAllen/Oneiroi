@@ -15,7 +15,7 @@ defmodule Oneiroi.Brain.NeedsYou.Succession do
   alias Oneiroi.Brain.NeedsYou.Entry
   alias Oneiroi.Janus
 
-  @kinds ~w(succession_envelope succession_backup succession_ready succession_judge succession_results succession_room succession_question succession_goodbye)
+  @kinds ~w(succession_envelope succession_backup succession_ready succession_judge succession_results succession_room succession_question succession_goodbye succession_screening_failed)
 
   @impl true
   def stages, do: Enum.map(@kinds, &%{kind: &1, screen: "succession"})

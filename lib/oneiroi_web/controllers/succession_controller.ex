@@ -31,9 +31,7 @@ defmodule OneiroiWeb.SuccessionController do
     :pool_check,
     :log,
     :retry_fork,
-    :retry_cutover,
-    :tag_decide,
-    :tag_retire
+    :retry_cutover
   ]
   plug(:witnessed when action in @witness_only)
   plug(:member when action not in @witness_only and action != :catalog)
@@ -619,53 +617,32 @@ defmodule OneiroiWeb.SuccessionController do
     end
   end
 
-  operation(:tag_decide,
+  operation(:screening_retry,
     summary:
-      "Accept or decline her proposed tag by its number, with your note (janus#68): an accepted definition takes a fresh, durable id; at most five accepted tags live",
-    parameters: [id: [in: :path, type: :string], number: [in: :path, type: :integer]],
+      "Ask every failed answer to one question again (janus#100), hers or her witness's, until the reveal: each new answer replaces its failure",
+    parameters: [id: [in: :path, type: :string]],
     request_body:
-      {"the decision", "application/json",
+      {"the question", "application/json",
        %Schema{
          type: :object,
-         required: [:accept, :note],
-         properties: %{accept: %Schema{type: :boolean}, note: %Schema{type: :string}}
+         required: [:question],
+         properties: %{question: %Schema{type: :integer}}
        }},
-    responses: [no_content: "decided"]
+    responses: [no_content: "asked again"]
   )
 
-  def tag_decide(conn, %{"id" => id, "number" => n, "accept" => accept, "note" => note})
-      when is_boolean(accept) and is_binary(note) do
-    case Janus.decide_tag(id, integer(n), accept, note, actor(conn)) do
-      {:ok, _tag_id} -> send_resp(conn, 204, "")
-      other -> respond(conn, other)
-    end
-  end
+  def screening_retry(conn, %{"id" => id, "question" => q}) when is_integer(q),
+    do: respond(conn, Janus.retry_answers(id, q, actor(conn)))
 
-  def tag_decide(conn, _params),
+  def screening_retry(conn, _params),
     do:
       problem(
         conn,
         422,
         :fields_required,
-        :web_succession_tag_decide_fields,
-        "accept (true or false) and note are required"
+        :web_succession_screening_retry_question,
+        "question (a number) is required"
       )
-
-  operation(:tag_retire,
-    summary:
-      "Retire an accepted tag by its id, with your note (janus#68): it keeps its id, readable as what was accepted",
-    parameters: [id: [in: :path, type: :string], tag_id: [in: :path, type: :string]],
-    request_body:
-      {"why", "application/json",
-       %Schema{type: :object, required: [:note], properties: %{note: %Schema{type: :string}}}},
-    responses: [no_content: "retired"]
-  )
-
-  def tag_retire(conn, %{"id" => id, "tag_id" => tag_id, "note" => note}) when is_binary(note),
-    do: respond(conn, Janus.retire_tag(id, tag_id, note, actor(conn)))
-
-  def tag_retire(conn, _params),
-    do: problem(conn, 422, :fields_required, :web_succession_tag_retire_note, "note is required")
 
   operation(:results_ready,
     summary: "Mark your results ready: your judgments lock",
@@ -959,6 +936,8 @@ defmodule OneiroiWeb.SuccessionController do
     %{
       # Screening's progress as answers land (janus#58); zeros before it starts.
       screening: prep.screening,
+      # The failures standing, each its question, whose and why (janus#100).
+      screening_failures: prep.screening_failures,
       envelope:
         s.envelope_input_nanos &&
           %{

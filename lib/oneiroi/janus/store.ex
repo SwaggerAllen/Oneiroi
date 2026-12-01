@@ -308,6 +308,10 @@ defmodule Oneiroi.Janus.Store do
       field(:content, :string)
       field(:refusal, :boolean, default: false)
       field(:failure, :string)
+      # janus#100: why it ends where it does, and the outcome a retry
+      # came after.
+      field(:stopped_by, :string)
+      field(:prior, :map)
       field(:answered_at, :utc_datetime_usec)
     end
 
@@ -326,6 +330,9 @@ defmodule Oneiroi.Janus.Store do
       field(:content, :string)
       field(:refusal, :boolean, default: false)
       field(:failure, :string)
+      # janus#100: as a run's.
+      field(:stopped_by, :string)
+      field(:prior, :map)
       field(:answered_at, :utc_datetime_usec)
     end
 
