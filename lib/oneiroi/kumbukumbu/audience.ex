@@ -78,10 +78,21 @@ defmodule Oneiroi.Kumbukumbu.Audience do
     do: %{
       kind: kind,
       id: id,
-      participants: Keyword.get(opts, :participants, []),
+      participants: Keyword.get_lazy(opts, :participants, fn -> participants(kind, id) end),
       visibility: Keyword.get(opts, :visibility, default_visibility(kind)),
       route: Keyword.get(opts, :route, default_route(kind))
     }
+
+  # A succession's workspace is its roster (kumbukumbu#124, seshat#114):
+  # who is on it at decision time, `resident:<id>` and `witness:<id>`.
+  defp participants("workspace", id) when is_binary(id) do
+    case Ecto.UUID.cast(id) do
+      {:ok, _uuid} -> Enum.map(Oneiroi.Gaia.workspace_members(id), &"#{&1.kind}:#{&1.id}")
+      :error -> []
+    end
+  end
+
+  defp participants(_kind, _id), do: []
 
   defp default_visibility(kind) when kind in ["dyad", "conversation"], do: "private"
   defp default_visibility("publication"), do: "public"

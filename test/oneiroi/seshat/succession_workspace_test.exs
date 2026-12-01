@@ -91,6 +91,25 @@ defmodule Oneiroi.Seshat.SuccessionWorkspaceTest do
     assert Workspace.space(w) == ctx.space
   end
 
+  test "the workspace's audience is its roster, resolved at decision time (kumbukumbu#124)",
+       ctx do
+    audience = Oneiroi.Kumbukumbu.audience("workspace", ctx.id)
+
+    assert %{kind: "workspace", visibility: "shared", route: "household"} = audience
+
+    assert audience.participants == ["resident:#{ctx.wren.id}", "witness:#{ctx.judge.id}"]
+
+    :ok = Gaia.leave(ctx.id, {:witness, ctx.judge.id}, "left the panel", Actor.platform())
+
+    assert Oneiroi.Kumbukumbu.audience("workspace", ctx.id).participants == [
+             "resident:#{ctx.wren.id}"
+           ]
+
+    # A household's is unchanged: no participants resolved here.
+    assert Oneiroi.Kumbukumbu.audience("household", ctx.household).participants == []
+    assert Oneiroi.Kumbukumbu.audience("workspace", "not-a-uuid").participants == []
+  end
+
   test "provisioned with WORKSPACE.md (the roster, the succession, a dry run) in CONTRACT.md's place",
        ctx do
     assert {:ok, files} = Seshat.household_files(ctx.wren, space: ctx.space)

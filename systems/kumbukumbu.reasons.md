@@ -881,3 +881,9 @@ On 2026-12-01 production's database (0.5 CPU, 1 GB, 256 MB of shared buffers, 5.
 
 ## #123
 The counts grew a row a use, some 26 a turn, and every read of them summed all 1.82 million rows: 15,725 sequential scans and 5.19 billion tuples by 2026-12-01, on a database whose cache held under half the table. The answer never needed the rows, only their sums, and a sum can be kept where the rows are written for the price of one upsert a turn. Adding only what was inserted keeps the fold safe to replay; summing at the read keeps the scopes reading what they read; and keying by the party rather than the policy column keeps a fork from colliding with itself.
+
+## #124
+A delivery is decided against who is in its audience at that moment; for a
+house that is its members, read elsewhere, but a succession's roster moves
+as judges join and leave, and the decision must name the people who will
+read the words, not the ones who were there when the workspace opened.
