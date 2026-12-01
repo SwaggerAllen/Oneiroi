@@ -172,6 +172,26 @@ defmodule Oneiroi.Kumbukumbu.Store do
     @type t :: %__MODULE__{}
   end
 
+  defmodule RetrievalCount do
+    @moduledoc "Retrieval's counts for one target of a resident and the party to the sessions it was used in, kept as each use is recorded (kumbukumbu#123): the sum of those `RetrievalUse` rows."
+    use Ecto.Schema
+    @primary_key false
+    schema "kumbukumbu_retrieval_count" do
+      field(:resident_id, :binary_id, primary_key: true)
+      field(:party, :binary_id, primary_key: true)
+      field(:target, :string, primary_key: true)
+      field(:account_id, :binary_id)
+      field(:considered, :integer)
+      field(:returned, :integer)
+      field(:carried, :integer)
+      field(:used, :integer)
+      field(:last_returned_at, :utc_datetime_usec)
+      field(:last_used_at, :utc_datetime_usec)
+    end
+
+    @type t :: %__MODULE__{}
+  end
+
   defmodule Bookmark do
     @moduledoc "A moment with a span (spec §6.3): the resident's line and summary, the anchor turn, the pin and the weight."
     use Ecto.Schema
@@ -492,44 +512,73 @@ defmodule Oneiroi.Kumbukumbu.Store do
   considered, returned and used, and when it was last returned and last
   used; `kind` narrows to targets of one kind (`bookmark`), `target` to
   one. Counted across sessions under the scope, so the resident's read is
-  everything and a witness's is the sessions they are party to.
+  everything and a witness's is the sessions they are party to. Read
+  from the running counts (kumbukumbu#123), a row per resident, party
+  and target, summed by target as the uses were counted.
   """
   @carried ~w(promised)
 
   @spec retrieval_counts(keyword()) :: [map()]
   def retrieval_counts(opts \\ []) do
     query =
-      from(u in RetrievalUse,
-        group_by: u.target,
+      from(c in RetrievalCount,
+        group_by: c.target,
         select: %{
-          target: u.target,
-          # A section loaded whole on every turn (`promised`, every open
-          # commitment) was never chosen, so it is carried, not considered
-          # or returned (kumbukumbu#52): counted apart, at the read, so
-          # the turns recorded before the split read the same way.
-          considered:
-            filter(count(u.position), u.stage == "considered" and u.via not in @carried),
-          returned: filter(count(u.position), u.stage == "returned" and u.via not in @carried),
-          carried: filter(count(u.position), u.stage == "returned" and u.via in @carried),
-          used: filter(count(u.position), u.stage == "used"),
-          last_returned_at: filter(max(u.at), u.stage == "returned"),
-          last_used_at: filter(max(u.at), u.stage == "used")
+          target: c.target,
+          considered: type(sum(c.considered), :integer),
+          returned: type(sum(c.returned), :integer),
+          carried: type(sum(c.carried), :integer),
+          used: type(sum(c.used), :integer),
+          last_returned_at: max(c.last_returned_at),
+          last_used_at: max(c.last_used_at)
         }
       )
 
     query =
       case opts[:kind] do
         nil -> query
-        kind -> from(u in query, where: like(u.target, ^"#{kind}/%"))
+        kind -> from(c in query, where: like(c.target, ^"#{kind}/%"))
       end
 
     query =
       case opts[:target] do
         nil -> query
-        target -> from(u in query, where: u.target == ^target)
+        target -> from(c in query, where: c.target == ^target)
       end
 
     Repo.all(query)
+  end
+
+  @doc """
+  The counts a set of new uses adds, one entry per target (kumbukumbu#123):
+  what the fold adds to `kumbukumbu_retrieval_count`. A section loaded
+  whole on every turn (`promised`, every open commitment) was never
+  chosen, so it is carried, not considered or returned (kumbukumbu#52).
+  The backfill migration (`20261201000300`) is this in SQL.
+  """
+  @spec count_uses([%{target: String.t(), stage: String.t(), via: String.t(), at: DateTime.t()}]) ::
+          [map()]
+  def count_uses(uses) do
+    uses
+    |> Enum.group_by(& &1.target)
+    |> Enum.map(fn {target, rows} ->
+      %{
+        target: target,
+        considered: Enum.count(rows, &(&1.stage == "considered" and &1.via not in @carried)),
+        returned: Enum.count(rows, &(&1.stage == "returned" and &1.via not in @carried)),
+        carried: Enum.count(rows, &(&1.stage == "returned" and &1.via in @carried)),
+        used: Enum.count(rows, &(&1.stage == "used")),
+        last_returned_at: latest(rows, "returned"),
+        last_used_at: latest(rows, "used")
+      }
+    end)
+  end
+
+  defp latest(rows, stage) do
+    case for(r <- rows, r.stage == stage, do: r.at) do
+      [] -> nil
+      ats -> Enum.max(ats, DateTime)
+    end
   end
 
   @doc "How many messages the resident wrote in a session after an instant (kumbukumbu#75): the witness's unread count."

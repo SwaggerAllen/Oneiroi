@@ -7,12 +7,14 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
   alias Ecto.Multi
   alias Oneiroi.Kumbukumbu.Domains
   alias Oneiroi.Kumbukumbu.Events
+  alias Oneiroi.Kumbukumbu.Store
 
   alias Oneiroi.Kumbukumbu.Store.{
     Bookmark,
     CaptureFailure,
     ContextInjection,
     Message,
+    RetrievalCount,
     RetrievalUse,
     Session
   }
@@ -257,14 +259,17 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
          )}
       end)
 
-    e.uses
-    |> Enum.with_index()
-    |> Enum.reduce(multi, fn {use, i}, multi ->
-      Multi.insert(
-        multi,
-        {:use, i},
-        fn %{party: party} ->
-          %RetrievalUse{
+    # The uses in one statement, and the running counts (kumbukumbu#123)
+    # from the rows it inserted, so an event folded twice adds nothing.
+    multi
+    |> Multi.insert_all(
+      :uses,
+      RetrievalUse,
+      fn %{party: party} ->
+        e.uses
+        |> Enum.with_index()
+        |> Enum.map(fn {use, i} ->
+          %{
             resident_id: e.resident_id,
             ref: e.ref,
             position: i,
@@ -276,12 +281,46 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
             via: field(use, :via),
             at: e.at
           }
-        end,
-        on_conflict: :nothing,
-        conflict_target: [:resident_id, :ref, :position]
-      )
+        end)
+      end,
+      on_conflict: :nothing,
+      conflict_target: [:resident_id, :ref, :position],
+      returning: [:target, :stage, :via, :at]
+    )
+    |> Multi.run(:counts, fn repo, %{party: party, uses: {_n, inserted}} ->
+      {:ok, add_counts(repo, e.resident_id, party, inserted)}
     end)
   end)
+
+  defp add_counts(_repo, _resident_id, _party, []), do: 0
+
+  defp add_counts(repo, resident_id, party, inserted) do
+    rows =
+      for c <- Store.count_uses(inserted),
+          do: Map.merge(c, %{resident_id: resident_id, party: party, account_id: party})
+
+    {n, _} =
+      repo.insert_all(RetrievalCount, rows,
+        conflict_target: [:resident_id, :party, :target],
+        on_conflict:
+          from(c in RetrievalCount,
+            where: c.resident_id == ^resident_id,
+            update: [
+              set: [
+                considered: fragment("? + EXCLUDED.considered", c.considered),
+                returned: fragment("? + EXCLUDED.returned", c.returned),
+                carried: fragment("? + EXCLUDED.carried", c.carried),
+                used: fragment("? + EXCLUDED.used", c.used),
+                last_returned_at:
+                  fragment("GREATEST(?, EXCLUDED.last_returned_at)", c.last_returned_at),
+                last_used_at: fragment("GREATEST(?, EXCLUDED.last_used_at)", c.last_used_at)
+              ]
+            ]
+          )
+      )
+
+    n
+  end
 
   fold(%Events.Compacted{} = e, _metadata, fn multi ->
     Multi.update_all(

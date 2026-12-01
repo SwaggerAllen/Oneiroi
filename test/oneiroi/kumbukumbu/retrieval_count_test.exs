@@ -1,0 +1,234 @@
+defmodule Oneiroi.Kumbukumbu.RetrievalCountTest do
+  @moduledoc """
+  Retrieval's counts are kept as the uses are recorded (kumbukumbu#123),
+  and read the same as the aggregate over every use they replaced: from
+  the fold, from the backfill, and for an event folded twice.
+  """
+  use Oneiroi.DataCase, async: false
+
+  import Ecto.Query, only: [from: 2]
+
+  alias Oneiroi.Actor
+  alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Fixtures
+  alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Kumbukumbu.Store.{RetrievalCount, RetrievalUse}
+  alias Oneiroi.Repo
+  alias Oneiroi.Scope
+  alias Oneiroi.SimaQian.LogCopy
+
+  @carried ~w(promised)
+
+  setup do
+    witness = Fixtures.account!()
+    resident = Fixtures.resident!(witness)
+    other_witness = Fixtures.account!()
+    other = Fixtures.resident!(other_witness)
+
+    {:ok, key} =
+      Kumbukumbu.main_session(resident.id, witness.id, Actor.new(:witness, witness.id))
+
+    {:ok, other_key} =
+      Kumbukumbu.main_session(other.id, other_witness.id, Actor.new(:witness, other_witness.id))
+
+    {:ok, id: resident.id, key: key, other: other.id, other_key: other_key, witness: witness.id}
+  end
+
+  # What `retrieval_counts/1` read before kumbukumbu#123, every use
+  # aggregated on the read.
+  defp from_uses(opts) do
+    query =
+      from(u in RetrievalUse,
+        group_by: u.target,
+        select: %{
+          target: u.target,
+          considered:
+            filter(count(u.position), u.stage == "considered" and u.via not in @carried),
+          returned: filter(count(u.position), u.stage == "returned" and u.via not in @carried),
+          carried: filter(count(u.position), u.stage == "returned" and u.via in @carried),
+          used: filter(count(u.position), u.stage == "used"),
+          last_returned_at: filter(max(u.at), u.stage == "returned"),
+          last_used_at: filter(max(u.at), u.stage == "used")
+        }
+      )
+
+    query =
+      case opts[:kind] do
+        nil -> query
+        kind -> from(u in query, where: like(u.target, ^"#{kind}/%"))
+      end
+
+    query =
+      case opts[:target] do
+        nil -> query
+        target -> from(u in query, where: u.target == ^target)
+      end
+
+    Repo.all(query)
+  end
+
+  defp record(id, key, turn, uses) do
+    :ok = Kumbukumbu.record_retrieval(id, key, turn, uses, Actor.new(:resident, id))
+    Clock.Fake.advance(7)
+  end
+
+  defp seed(ctx) do
+    record(ctx.id, ctx.key, "t1", [
+      %{target: "bookmark/1", stage: "considered", via: "index"},
+      %{target: "bookmark/1", stage: "returned", via: "index"},
+      %{target: "commitment/1", stage: "returned", via: "promised"},
+      %{target: "writing/a", stage: "returned", via: "library_search"}
+    ])
+
+    record(ctx.id, ctx.key, "t2", [
+      %{target: "bookmark/1", stage: "used", via: "bookmark_open"},
+      %{target: "bookmark/2", stage: "considered", via: "index"},
+      %{target: "commitment/1", stage: "returned", via: "promised"},
+      %{target: "bookmark/3", stage: "seed", via: "index"}
+    ])
+
+    record(ctx.id, ctx.key, "t3", [
+      %{target: "bookmark/1", stage: "returned", via: "index"},
+      %{target: "writing/a", stage: "used", via: "feedback"},
+      %{target: "writing/a", stage: "used", via: "writing_get"}
+    ])
+
+    record(ctx.other, ctx.other_key, "o1", [
+      %{target: "bookmark/1", stage: "used", via: "bookmark_open"}
+    ])
+  end
+
+  defp same(id, opts), do: same_under({:resident, id}, opts)
+
+  defp same_under(scope, opts) do
+    expected = Scope.run(scope, fn -> from_uses(opts) end) |> Enum.sort_by(& &1.target)
+    got = Kumbukumbu.retrieval(scope, opts) |> Enum.sort_by(& &1.target)
+    assert got == expected
+    got
+  end
+
+  test "the running counts read as the aggregate over the uses did", ctx do
+    seed(ctx)
+
+    rows = same(ctx.id, [])
+    assert length(rows) == 5
+
+    assert %{considered: 1, returned: 2, carried: 0, used: 1} =
+             Enum.find(rows, &(&1.target == "bookmark/1"))
+
+    assert %{returned: 0, carried: 2} = Enum.find(rows, &(&1.target == "commitment/1"))
+    # A stage that is none of the four still names its target, with nothing counted.
+    assert %{considered: 0, returned: 0, used: 0, last_used_at: nil} =
+             Enum.find(rows, &(&1.target == "bookmark/3"))
+
+    assert [_, _, _] = same(ctx.id, kind: "bookmark")
+    assert [%{used: 2}] = same(ctx.id, target: "writing/a")
+    assert [] == same(ctx.id, target: "absent")
+    assert [%{target: "bookmark/1", used: 1, returned: 0}] = same(ctx.other, [])
+
+    # The witness reads the sessions he is party to, as before.
+    assert [_, _, _, _, _] = same_under({:account, ctx.witness}, [])
+
+    # Across residents, under the platform scope, they add up as the uses do.
+    expected = Scope.platform(fn -> from_uses([]) end) |> Enum.sort_by(& &1.target)
+    assert expected == Kumbukumbu.retrieval(:platform, []) |> Enum.sort_by(& &1.target)
+  end
+
+  test "the backfill sums the uses recorded before the counts were kept", ctx do
+    seed(ctx)
+    before = same(ctx.id, [])
+
+    # As production stood before the migration: uses, and no counts.
+    Scope.platform(fn ->
+      Repo.delete_all(RetrievalCount)
+      Repo.query!(migration().backfill(), [])
+    end)
+
+    assert before == same(ctx.id, [])
+    assert [_] = same(ctx.other, [])
+  end
+
+  test "an event folded twice adds nothing", ctx do
+    seed(ctx)
+    before = same(ctx.id, [])
+
+    # The fold's own statement again, as a replay would make it: every
+    # use is already there, so no row is inserted and nothing is added.
+    uses =
+      Scope.resident(ctx.id, fn ->
+        Repo.all(from(u in RetrievalUse, where: u.turn_ref == "t1"))
+      end)
+
+    rows =
+      Enum.map(
+        uses,
+        &Map.take(&1, [
+          :resident_id,
+          :ref,
+          :position,
+          :account_id,
+          :session_key,
+          :turn_ref,
+          :target,
+          :stage,
+          :via,
+          :at
+        ])
+      )
+
+    assert {0, []} =
+             Scope.resident(ctx.id, fn ->
+               Repo.insert_all(RetrievalUse, rows,
+                 on_conflict: :nothing,
+                 conflict_target: [:resident_id, :ref, :position],
+                 returning: [:target]
+               )
+             end)
+
+    assert before == same(ctx.id, [])
+  end
+
+  # A fork's row copy writes the copy's one id over every `account_id`
+  # of hers (`LogCopy.rows/6`); keyed by `party`, two parties' counts for
+  # one target stay two rows rather than refusing the copy.
+  test "a fork copies the counts of two parties for one target", ctx do
+    copy = Ecto.UUID.generate()
+
+    Scope.platform(fn ->
+      for party <- [ctx.witness, ctx.id] do
+        Repo.insert_all(RetrievalCount, [
+          %{
+            resident_id: ctx.id,
+            party: party,
+            account_id: party,
+            target: "bookmark/9",
+            considered: 0,
+            returned: 1,
+            carried: 0,
+            used: 0
+          }
+        ])
+      end
+    end)
+
+    :ok =
+      LogCopy.rows(
+        ctx.id,
+        copy,
+        ["kumbukumbu_retrieval_count"],
+        %{},
+        {:all, copy}
+      )
+
+    assert [%{target: "bookmark/9", returned: 2}] = Kumbukumbu.retrieval({:account, copy}, [])
+  end
+
+  defp migration do
+    module = Oneiroi.Repo.Migrations.KumbukumbuRetrievalCount
+
+    unless Code.ensure_loaded?(module),
+      do: Code.require_file("priv/repo/migrations/20261201000300_kumbukumbu_retrieval_count.exs")
+
+    module
+  end
+end
