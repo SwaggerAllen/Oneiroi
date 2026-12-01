@@ -17,7 +17,9 @@ defmodule Oneiroi.Sunna.Queue do
 
   The stream was the whole queue until the split: every task's events
   before it stay on it, as written, and fold here into the same index
-  (a task's `TaskOpened`) or pass through (sunna#124).
+  (a task's `TaskOpened`) or pass through (sunna#124). The tasks opened
+  here are copied to their own streams once (`RestreamQueue`,
+  `QueueRestreamed`, sunna#126).
   """
 
   import Kernel, except: [apply: 2]
@@ -35,7 +37,9 @@ defmodule Oneiroi.Sunna.Queue do
             cut_over: false,
             paused: false,
             batches: %{},
-            next_batch: 1
+            next_batch: 1,
+            opened_here: [],
+            restreamed: false
 
   # A task's events, on this stream from before the split (sunna#124):
   # folded by the task's own aggregate now, passed through here.
@@ -145,6 +149,19 @@ defmodule Oneiroi.Sunna.Queue do
     end
   end
 
+  # ---- the move to a stream per task (sunna#126) ----
+
+  # Once, the platform's: the tasks opened on this stream before the
+  # split, whose events `QueueRestream` copies to their own streams.
+  def execute(%__MODULE__{restreamed: false} = s, %C.RestreamQueue{actor: %{kind: kind}} = c)
+      when kind in [:platform, :job],
+      do: %E.QueueRestreamed{actor: c.actor, at: c.at, id: c.id, tasks: Enum.sort(s.opened_here)}
+
+  def execute(%__MODULE__{restreamed: true}, %C.RestreamQueue{}), do: []
+
+  def execute(%__MODULE__{}, %C.RestreamQueue{}),
+    do: {:error, Error.new(:sunna_queue_not_yours, :sunna_queue_restream_platform_only)}
+
   # ---- the backlog (sunna#103) ----
 
   # Batches are numbered in the order they are made; a witness's.
@@ -204,7 +221,10 @@ defmodule Oneiroi.Sunna.Queue do
   def apply(%__MODULE__{} = s, %E.TaskNumbered{} = e),
     do: numbered(s, e.number, e.project, e.slug)
 
-  def apply(%__MODULE__{} = s, %E.TaskOpened{} = e), do: numbered(s, e.number, e.project, e.slug)
+  def apply(%__MODULE__{} = s, %E.TaskOpened{} = e),
+    do: %{numbered(s, e.number, e.project, e.slug) | opened_here: [e.number | s.opened_here]}
+
+  def apply(%__MODULE__{} = s, %E.QueueRestreamed{}), do: %{s | restreamed: true}
 
   def apply(%__MODULE__{} = s, %mod{}) when mod in @task_events, do: s
 
@@ -229,6 +249,9 @@ defmodule Oneiroi.Sunna.Queue do
     }
 
   # ---- shared readers ----
+
+  @doc "The events that are a task's, on this stream only from before the split (sunna#124, #126)."
+  def task_events, do: [E.TaskOpened | @task_events]
 
   @doc "A nested field read with an atom or a string key, as a fresh event and a decoded one differ."
   def get(map, key), do: R.get(map, key)

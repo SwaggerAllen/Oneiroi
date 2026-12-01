@@ -50,7 +50,10 @@ defmodule Oneiroi.Sunna.QueueReleaseTest do
     old = Enum.map(fixture(), &Map.take(&1, ["type", "data"]))
 
     house =
-      for r <- read("queue-" <> h), not match?(%E.TaskNumbered{}, r.data), do: plain(r.data, ids)
+      for r <- read("queue-" <> h),
+          not match?(%E.TaskNumbered{}, r.data),
+          not match?(%E.QueueRestreamed{}, r.data),
+          do: plain(r.data, ids)
 
     numbers = old |> Enum.map(&key/1) |> Enum.filter(&is_integer/1) |> Enum.uniq()
 

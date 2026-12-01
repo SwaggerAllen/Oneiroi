@@ -6,7 +6,7 @@ defmodule Oneiroi.Sunna.QueueRouter do
     prefix: "queue-",
     commands: "Oneiroi.Sunna.QueueCommands",
     dispatching:
-      ~w(OpenProject CloseProject DefineTemplate OpenTask PauseQueue MakeBatch ArrangeBacklog ResumeQueue)
+      ~w(OpenProject CloseProject DefineTemplate OpenTask PauseQueue MakeBatch ArrangeBacklog ResumeQueue RestreamQueue)
 
   alias Oneiroi.Sunna.Error
 

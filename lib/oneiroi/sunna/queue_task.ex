@@ -42,6 +42,7 @@ defmodule Oneiroi.Sunna.QueueTask do
   alias Oneiroi.Sunna.Assignee
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
+  alias Oneiroi.Sunna.Events.Restream
   alias Oneiroi.Sunna.Queue
   alias Oneiroi.Sunna.QueueCommands, as: C
   alias Oneiroi.Sunna.QueueGraph, as: G
@@ -409,6 +410,11 @@ defmodule Oneiroi.Sunna.QueueTask do
       end
     end
   end
+
+  # A task's event from before the split, copied to its stream
+  # (sunna#126): folded as the original.
+  def apply(%__MODULE__{} = s, %Restream.Copied{} = copied),
+    do: apply(s, Restream.original(copied))
 
   def apply(%__MODULE__{} = s, %E.TaskOpened{} = e) do
     start = e.start_layer || 0

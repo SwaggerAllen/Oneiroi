@@ -18,6 +18,7 @@ defmodule Oneiroi.Sunna.Queues do
   alias Oneiroi.Sunna.Queue
   alias Oneiroi.Sunna.QueueCommands, as: C
   alias Oneiroi.Sunna.QueueReads
+  alias Oneiroi.Sunna.QueueRestream
   alias Oneiroi.Sunna.QueueRouter
   alias Oneiroi.Sunna.QueueTemplates
   alias Oneiroi.Sunna.TaskRouter
@@ -100,6 +101,7 @@ defmodule Oneiroi.Sunna.Queues do
     owner = attrs[:owner] || Queue.me(actor)
 
     with :ok <- member(household_id, actor),
+         :ok <- QueueRestream.ensure(household_id),
          {:ok, layers} <- QueueTemplates.layers_for(household_id, attrs, owner) do
       command = %C.OpenTask{
         actor: actor,
@@ -438,9 +440,11 @@ defmodule Oneiroi.Sunna.Queues do
   end
 
   # A task's, on its own stream (sunna#124); what it releases in other
-  # tasks, `QueueRelease` releases (sunna#125).
+  # tasks, `QueueRelease` releases (sunna#125). The household's queue is
+  # moved to its task streams first, the first time (sunna#126).
   defp on_task(household_id, actor, command) do
     with :ok <- member(household_id, actor),
+         :ok <- QueueRestream.ensure(household_id),
          {:ok, events} <- TaskRouter.dispatch_sited(command),
          do: outcome(events)
   end

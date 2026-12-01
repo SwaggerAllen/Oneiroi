@@ -21,6 +21,7 @@ defmodule Oneiroi.Sunna do
       Commanded,
       Commanded.Commands.Router,
       Commanded.Event.Handler,
+      Commanded.Event.Upcaster,
       Commanded.Middleware,
       Commanded.ProcessManagers.ProcessManager,
       Commanded.Projections.Ecto,
@@ -30,6 +31,9 @@ defmodule Oneiroi.Sunna do
       Ecto.Multi,
       Ecto.Query,
       Ecto.Schema,
+      # The queue's move to a stream per task copies events and writes the
+      # release manager's state (sunna#126).
+      EventStore,
       Jason,
       Oban
     ],

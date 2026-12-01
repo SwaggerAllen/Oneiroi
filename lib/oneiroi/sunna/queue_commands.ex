@@ -166,4 +166,10 @@ defmodule Oneiroi.Sunna.QueueCommands do
   defmodule ArrangeBacklog do
     use Oneiroi.Command, fields: [:id, :entries]
   end
+
+  # The household's queue moved to a stream per task (sunna#126): the
+  # platform's, once.
+  defmodule RestreamQueue do
+    use Oneiroi.Command, fields: [:id]
+  end
 end
