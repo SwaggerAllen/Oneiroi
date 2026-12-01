@@ -170,6 +170,7 @@
     "classification_list",
     "classification_answer",
     "household_read",
+    "household_search",
     "household_mute",
     "household_edit",
     "household_post",

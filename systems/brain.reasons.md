@@ -1065,3 +1065,11 @@ A failure that cannot say which turn it came from leaves the reader matching tim
 ## #143
 Two views of one fact that can be acted on separately become two facts: whichever was acted on second either ran a turn the first had already run, or told him nothing had happened. Settling the record from both, and refusing a second run in words rather than running it, makes the click he uses to clear a notice safe to use for that. Settling the failures one turn answers with it follows #89's credits rule, each purpose once; a wake per failed line of the same chat was a duplicate turn for each line he cleared.
 
+
+## #144
+A judge on her panel works in her succession's workspace with the same
+hands she uses in the house, so the house's tools take the space rather
+than a second set of tools with the same verbs; `resident` is there
+because a judge may sit on more than one panel and must say whose. The
+audience follows the space, because words posted in a succession reach its
+roster, which is not the house.

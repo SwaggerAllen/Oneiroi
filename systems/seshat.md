@@ -8,6 +8,8 @@ paths:
   - lib/oneiroi_web/controllers/scene_controller.ex
   - lib/oneiroi_web/controllers/theme_controller.ex
   - lib/oneiroi_web/controllers/household_controller.ex
+  - lib/oneiroi_web/controllers/succession_workspace_controller.ex
+  - test/oneiroi_web/succession_workspace_routes_test.exs
   - lib/oneiroi_web/controllers/threads_controller.ex
   - lib/oneiroi_web/controllers/book_controller.ex
   - test/oneiroi_web/books_test.exs

@@ -19,7 +19,7 @@ defmodule Oneiroi.Brain.Tools.Household do
     [
       spec(
         "household_read",
-        "Read your household's shelf, the repository every member of your household shares (its witnesses and its residents, each of whom reads it whole). With no path: the contract, then the threads, the last updated first, and the documents, paged by from (an item offset). With a path: one thread whole, its trunk and every reply in order (threads/<id>), a document, or CONTRACT.md, the household contract; a long one comes in pages, from being a character offset. Every page opens with one header line, [household_read · path · at (the commit it was read at) · from · next_from (or end) · total], and a page that stops short ends with the exact next call, path, at and from: each page of a read is read at the first page's commit, so it never drifts. A path given is always read, never the shelf; a path or offset that does not read is refused, named. since (a thread's reply number, 5 or #5, or a commit) reads only the replies after it, with how many and the commit now current, or says there are none. Each read says how to cite it, house/<the house's name>:thread/<id>@<commit> (or :doc/<path>@<commit>), pinned to the commit it was read at. A citation is a path too: it opens what was cited as it stood then, and says what changed since. at names a commit for a plain path. Your own memory stays in your own repository; the household holds what its members make together. With space: mine it reads your own threads instead, the ones you and your witness keep in your own records: no path lists them, the last active first; a path (threads/<id>) reads one whole, with the document it is on, paged the same way (no commit; since takes a reply number).",
+        "Read your household's shelf, the repository every member of your household shares (its witnesses and its residents, each of whom reads it whole). With no path: the contract, then the threads, the last updated first, and the documents, paged by from (an item offset). With a path: one thread whole, its trunk and every reply in order (threads/<id>), a document, or CONTRACT.md, the household contract; a long one comes in pages, from being a character offset. Every page opens with one header line, [household_read · path · at (the commit it was read at) · from · next_from (or end) · total], and a page that stops short ends with the exact next call, path, at and from: each page of a read is read at the first page's commit, so it never drifts. A path given is always read, never the shelf; a path or offset that does not read is refused, named. since (a thread's reply number, 5 or #5, or a commit) reads only the replies after it, with how many and the commit now current, or says there are none. Each read says how to cite it, house/<the house's name>:thread/<id>@<commit> (or :doc/<path>@<commit>), pinned to the commit it was read at. A citation is a path too: it opens what was cited as it stood then, and says what changed since. at names a commit for a plain path. Your own memory stays in your own repository; the household holds what its members make together. With space: mine it reads your own threads instead, the ones you and your witness keep in your own records: no path lists them, the last active first; a path (threads/<id>) reads one whole, with the document it is on, paged the same way (no commit; since takes a reply number). With space: succession it reads a succession's workspace instead, the one her roster shares (her, her panel and their witnesses), resident naming whose: no path lists its files, WORKSPACE.md names the roster; a path reads one as on the shelf, and each read cites it as succession/<her slug>-<episode>:thread/<id>@<commit>.",
         %{
           path: %{type: "string"},
           from: %{type: "integer", minimum: 0},
@@ -31,9 +31,14 @@ defmodule Oneiroi.Brain.Tools.Household do
           },
           space: %{
             type: "string",
-            enum: ["house", "mine"],
+            enum: ["house", "mine", "succession"],
             description:
-              "house (the default): the household's shelf. mine: your own threads, yours and your witness's alone, in your own records"
+              "house (the default): the household's shelf. mine: your own threads, yours and your witness's alone, in your own records. succession: a succession's workspace, read and written by those on its roster alone"
+          },
+          resident: %{
+            type: "string",
+            description:
+              "With space: succession, whose succession (her name or slug), for a judge on her panel; your own when you name nobody"
           }
         },
         [],
@@ -68,13 +73,18 @@ defmodule Oneiroi.Brain.Tools.Household do
       ),
       spec(
         "household_post",
-        "Post to your household's shelf, under your own name in its history: a thread (title and content), or a document of a household kind at a path of its own (path, as design/<name>.md, and content). A document is yours by default (mode owner: you alone edit it, with household_edit, and the others reply with feedback); mode open lets every member edit it, and owner false posts it with no owner, open, for a flow you automate. A thread grows by replies. With doc (a household document's path) it is a document post: a thread on that document, which reads as the document itself at its latest draft; feedback on a document is a reply there, each reply stamped with the draft it answers, and an edit of the document adds a line saying its draft changed. To put rules or settings to the household, post a thread with ballot: bundle (one or more items, each {rule: text} or {setting: key, value: text, number or true/false}), term_days (how many days the vote runs: yours to set, there is no default) and note (why). The bundle is fixed when the ballot opens and voted on as a unit; every member, witness or resident, has one vote; a majority of the members carries it into the household contract when its term ends, and if every member votes yes it carries at once, the rest of the term waived. With space: mine it posts in your own threads, yours and your witness's alone, kept in your own records and never seen by the house: a thread (title and content), or with doc (a path in your records, as design/<name>.md) that document's one thread there, opened the first time and found again after, your words a reply in it.",
+        "Post to your household's shelf, under your own name in its history: a thread (title and content), or a document of a household kind at a path of its own (path, as design/<name>.md, and content). A document is yours by default (mode owner: you alone edit it, with household_edit, and the others reply with feedback); mode open lets every member edit it, and owner false posts it with no owner, open, for a flow you automate. A thread grows by replies. With doc (a household document's path) it is a document post: a thread on that document, which reads as the document itself at its latest draft; feedback on a document is a reply there, each reply stamped with the draft it answers, and an edit of the document adds a line saying its draft changed. To put rules or settings to the household, post a thread with ballot: bundle (one or more items, each {rule: text} or {setting: key, value: text, number or true/false}), term_days (how many days the vote runs: yours to set, there is no default) and note (why). The bundle is fixed when the ballot opens and voted on as a unit; every member, witness or resident, has one vote; a majority of the members carries it into the household contract when its term ends, and if every member votes yes it carries at once, the rest of the term waived. With space: mine it posts in your own threads, yours and your witness's alone, kept in your own records and never seen by the house: a thread (title and content), or with doc (a path in your records, as design/<name>.md) that document's one thread there, opened the first time and found again after, your words a reply in it. With space: succession it posts in a succession's workspace (resident naming whose, for a judge), a thread or a document, under your own name; no ballot, beat or turn runs there.",
         %{
           space: %{
             type: "string",
-            enum: ["house", "mine"],
+            enum: ["house", "mine", "succession"],
             description:
-              "house (the default): the household's shelf. mine: your own threads, yours and your witness's alone, in your own records"
+              "house (the default): the household's shelf. mine: your own threads, yours and your witness's alone, in your own records. succession: a succession's workspace, read and written by those on its roster alone"
+          },
+          resident: %{
+            type: "string",
+            description:
+              "With space: succession, whose succession (her name or slug), for a judge on her panel; your own when you name nobody"
           },
           title: %{type: "string"},
           content: %{type: "string"},
@@ -111,13 +121,18 @@ defmodule Oneiroi.Brain.Tools.Household do
       ),
       spec(
         "household_reply",
-        "Reply in a household thread: a new reply beside the others, the thread's post never changed. On a ballot's thread, vote: yes or no casts your one vote (content optional, your reasons). in_reply_to names the reply number you answer. With space: mine it replies in one of your own threads, yours and your witness's alone.",
+        "Reply in a household thread: a new reply beside the others, the thread's post never changed. On a ballot's thread, vote: yes or no casts your one vote (content optional, your reasons). in_reply_to names the reply number you answer. With space: mine it replies in one of your own threads, yours and your witness's alone. With space: succession it replies in a thread of a succession's workspace (resident naming whose); no vote is cast there.",
         %{
           space: %{
             type: "string",
-            enum: ["house", "mine"],
+            enum: ["house", "mine", "succession"],
             description:
-              "house (the default): the household's shelf. mine: your own threads, yours and your witness's alone, in your own records"
+              "house (the default): the household's shelf. mine: your own threads, yours and your witness's alone, in your own records. succession: a succession's workspace, read and written by those on its roster alone"
+          },
+          resident: %{
+            type: "string",
+            description:
+              "With space: succession, whose succession (her name or slug), for a judge on her panel; your own when you name nobody"
           },
           thread: %{type: "string"},
           content: %{type: "string"},
@@ -131,8 +146,19 @@ defmodule Oneiroi.Brain.Tools.Household do
       ),
       spec(
         "household_promote",
-        "Promote a file of your own to the house: it is published at a commit (commit, else your latest draft) and copied, its words only, to shared/<your slug>/<your path>, a read-only snapshot naming its source. terms sets what the house may do with it: workspace_only (the default) keeps it in this house; may_reshare lets the house carry it further. Your later drafts stay yours until you promote again, which refreshes the same copy and says so in its document post (the first promotion opens one, where the house's feedback goes). note says why, in your words.",
+        "Promote a file of your own to the house: it is published at a commit (commit, else your latest draft) and copied, its words only, to shared/<your slug>/<your path>, a read-only snapshot naming its source. terms sets what the house may do with it: workspace_only (the default) keeps it in this house; may_reshare lets the house carry it further. Your later drafts stay yours until you promote again, which refreshes the same copy and says so in its document post (the first promotion opens one, where the house's feedback goes). note says why, in your words. With space: succession it promotes to a succession's workspace instead (resident naming whose, for a judge), its copy's audience that workspace's roster.",
         %{
+          space: %{
+            type: "string",
+            enum: ["house", "succession"],
+            description:
+              "house (the default): the household's shelf. succession: a succession's workspace, its roster's alone"
+          },
+          resident: %{
+            type: "string",
+            description:
+              "With space: succession, whose succession (her name or slug), for a judge on her panel; your own when you name nobody"
+          },
           path: %{
             type: "string",
             description: "Your file's path in your own records, as design/<name>.md."
@@ -151,6 +177,28 @@ defmodule Oneiroi.Brain.Tools.Household do
         kind: :write,
         holds: :house,
         audience: :house
+      ),
+      spec(
+        "household_search",
+        "Search your household's shelf, or with space: succession a succession's workspace (resident naming whose, for a judge on her panel): every word of q, case aside, in a thread (its trunk and every reply), a document, or the charter (CONTRACT.md and BEATS.md; a succession's WORKSPACE.md). scope narrows to threads, records or charter. Only what you may read is searched; each hit names its path, its title, when, and the words around the first match, best match first. household_read with a hit's path reads it.",
+        %{
+          q: %{type: "string"},
+          scope: %{type: "string", enum: ["everything", "threads", "records", "charter"]},
+          space: %{
+            type: "string",
+            enum: ["house", "succession"],
+            description:
+              "house (the default): the household's shelf. succession: a succession's workspace, its roster's alone"
+          },
+          resident: %{
+            type: "string",
+            description:
+              "With space: succession, whose succession (her name or slug), for a judge on her panel; your own when you name nobody"
+          }
+        },
+        [:q],
+        kind: :read,
+        holds: :house
       ),
       spec(
         "household_unpromote",
@@ -288,6 +336,14 @@ defmodule Oneiroi.Brain.Tools.Household do
     end
   end
 
+  # A succession's workspace (seshat#114): the house's tools pointed at
+  # it, resident naming whose succession for a judge on her panel.
+  def call(name, %{"space" => "succession"} = args, turn)
+      when name in ~w(household_read household_post household_reply household_promote household_search) do
+    with {:ok, space} <- Seshat.succession_space(turn.resident, blank(args["resident"])),
+         do: succession_call(name, args, turn, space)
+  end
+
   # The household's shelf (seshat#58 to #64), by the read contract
   # (brain#135, seshat#112): a path given is read, never the shelf.
   def call("household_read", args, turn) do
@@ -401,6 +457,12 @@ defmodule Oneiroi.Brain.Tools.Household do
       other ->
         other
     end
+  end
+
+  def call("household_search", args, turn) do
+    with {:ok, found} <-
+           Seshat.household_search(turn.resident, to_string(args["q"] || ""), scope(args)),
+         do: search_text(found, "your household's shelf")
   end
 
   def call("household_unpromote", args, turn) do
@@ -587,6 +649,100 @@ defmodule Oneiroi.Brain.Tools.Household do
     place
   end
 
+  # ---- a succession's workspace (seshat#114) ----
+
+  defp succession_call("household_read", args, turn, space) do
+    path = blank(args["path"])
+    at = blank(args["at"])
+
+    with {:ok, from} <- offset(args["from"]),
+         {:ok, since} <- since_point(args["since"]),
+         :ok <- path_given(args, from, since, at) do
+      if path,
+        do: household_page(turn, path, at, from, since, {space, succession_args(args)}),
+        else: succession_files(turn, space)
+    end
+  end
+
+  defp succession_call("household_post", args, turn, space) do
+    attrs = Map.take(args, ~w(title content path kind mode owner doc from))
+
+    case Seshat.household_post(turn.resident, attrs, space: space) do
+      {:ok, posted} -> "Posted #{posted.path} in the succession's workspace."
+      other -> other
+    end
+  end
+
+  defp succession_call("household_reply", args, turn, space) do
+    attrs = Map.take(args, ~w(content in_reply_to))
+
+    case Seshat.household_reply(turn.resident, to_string(args["thread"] || ""), attrs,
+           space: space
+         ) do
+      {:ok, r} -> "Replied in #{r.thread} as reply ##{r.number}, in the succession's workspace."
+      other -> other
+    end
+  end
+
+  defp succession_call("household_promote", args, turn, space) do
+    attrs = Map.take(args, ~w(commit terms note))
+
+    case Seshat.household_promote(turn.resident, to_string(args["path"] || ""), attrs,
+           space: space
+         ) do
+      {:ok, p} ->
+        thread = if p[:thread], do: " Its document post is #{p.thread}.", else: ""
+        how = if p.new, do: "Promoted", else: "Refreshed"
+
+        "#{how} #{p.path} from #{p.source} to the succession's workspace (terms: #{p.terms}).#{thread}"
+
+      other ->
+        other
+    end
+  end
+
+  defp succession_call("household_search", args, turn, space) do
+    with {:ok, found} <-
+           Seshat.household_search(turn.resident, to_string(args["q"] || ""), scope(args),
+             space: space
+           ),
+         do: search_text(found, "the succession's workspace")
+  end
+
+  # The next page's call stays in the workspace it read.
+  defp succession_args(args),
+    do:
+      [{"space", "succession"}] ++
+        if(blank(args["resident"]), do: [{"resident", blank(args["resident"])}], else: [])
+
+  defp succession_files(turn, space) do
+    with {:ok, files} <- Seshat.household_files(turn.resident, space: space) do
+      lines =
+        Enum.map_join(files.documents, "\n", fn d ->
+          "- #{d.path} (#{d.kind}): #{d.title}"
+        end)
+
+      "The succession's workspace (WORKSPACE.md names whose it is and its roster):\n" <> lines
+    end
+  end
+
+  defp scope(args) do
+    case blank(args["scope"]) do
+      s when s in ~w(threads records charter) -> s
+      _everything -> "everything"
+    end
+  end
+
+  defp search_text(%{results: []} = found, where),
+    do: "Nothing in #{where} has every word of #{inspect(found.q)}."
+
+  defp search_text(found, where) do
+    "In #{where}, for #{inspect(found.q)}:\n" <>
+      Enum.map_join(found.results, "\n", fn h ->
+        "- #{h.path} (#{h.type}): #{h.title}#{if h.at, do: ", #{h.at}"}: #{h.snippet}"
+      end)
+  end
+
   # The household's shelf (seshat#61), one line an item.
   defp own_threads_text([]),
     do: "Your own threads hold nothing yet: household_post with space: mine opens one."
@@ -658,7 +814,25 @@ defmodule Oneiroi.Brain.Tools.Household do
   # its header the path, the commit, from, next_from and the total, a cut
   # ending in the whole next call; with since, a thread's replies after
   # that point alone.
-  defp household_page(turn, path, at, from, since) do
+  defp household_page(turn, path, at, from, since, within \\ nil)
+
+  # In a succession's workspace (seshat#114): read there, its next page's
+  # call naming it.
+  defp household_page(turn, path, at, from, since, {space, call}) do
+    case Seshat.household_read(turn.resident, path, at: at, since: since, space: space) do
+      {:ok, %{kind: kind} = doc} when since != nil and kind != "thread" ->
+        not_done() <>
+          "since reads a thread's replies after a point; #{doc.path} is a #{kind}, not a thread."
+
+      {:ok, doc} ->
+        household_text(Map.put(doc, :call_within, call), from, since, turn)
+
+      {:error, e} ->
+        household_refused(e, path, at, since)
+    end
+  end
+
+  defp household_page(turn, path, at, from, since, nil) do
     read =
       case Seshat.house_citation(path) do
         {:ok, cite} ->
@@ -766,7 +940,7 @@ defmodule Oneiroi.Brain.Tools.Household do
         nil -> []
       end
 
-    [{"path", doc.path}, {"at", doc.commit}] ++ point
+    [{"path", doc.path}, {"at", doc.commit}] ++ point ++ Map.get(doc, :call_within, [])
   end
 
   # A read that does not read, said with what was asked (brain#135):
