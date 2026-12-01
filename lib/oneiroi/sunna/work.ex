@@ -8,25 +8,18 @@ defmodule Oneiroi.Sunna.Work do
 
   The old work queue's items lived here too, until it retired (sunna#102):
   nothing records an item, an arm or an item run any more, and their
-  events are kept and applied so the stream replays as it was written.
+  events stay on old streams, passed through on replay (sunna#122).
   """
 
   alias Oneiroi.Sunna.Commands
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events
 
-  defstruct next: 1,
-            items: %{},
-            order: [],
-            running: nil,
-            wrapped: false,
-            rested: nil,
-            armed: false,
-            running_act: nil
+  defstruct rested: nil, running_act: nil
 
   # A house queue activity's run (sunna#86): a claim, only when nothing
   # else runs on her line.
-  def execute(%__MODULE__{running: nil, running_act: nil}, %Commands.StartActivityRun{} = c),
+  def execute(%__MODULE__{running_act: nil}, %Commands.StartActivityRun{} = c),
     do: %Events.ActivityRunStarted{
       actor: c.actor,
       at: c.at,
@@ -91,7 +84,7 @@ defmodule Oneiroi.Sunna.Work do
   def execute(%__MODULE__{}, %Commands.ResumeWork{}),
     do: {:error, Error.new(:sunna_work_not_a_party, :sunna_work_resume_not_a_party)}
 
-  def execute(%__MODULE__{running: nil, rested: rested}, %Commands.RestWork{} = c) do
+  def execute(%__MODULE__{rested: rested}, %Commands.RestWork{} = c) do
     if c.reason == rested or not words?(c.reason, 300),
       do: [],
       else: %Events.WorkRested{actor: c.actor, at: c.at, id: c.id, reason: c.reason}
@@ -101,44 +94,21 @@ defmodule Oneiroi.Sunna.Work do
 
   # ---- the history, applied ----
 
-  def apply(%__MODULE__{} = s, %Events.WorkAdded{number: n}),
-    do: %{
-      s
-      | next: n + 1,
-        items: Map.put(s.items, n, %{status: "open"}),
-        order: s.order ++ [n],
-        rested: nil
-    }
+  # The retired items (sunna#102, #122): kept on old streams and passed
+  # through, since nothing reads what they once set.
+  @retired [
+    Events.WorkAdded,
+    Events.WorkMoved,
+    Events.WorkHeld,
+    Events.WorkOrdered,
+    Events.WorkWrapped,
+    Events.WorkStarted,
+    Events.WorkRunEnded,
+    Events.WorkArmed,
+    Events.WorkDisarmed
+  ]
 
-  def apply(%__MODULE__{} = s, %Events.WorkMoved{number: n, status: status} = e),
-    do: %{s | items: Map.put(s.items, n, item(status, e.blocked_on)), rested: nil}
-
-  def apply(%__MODULE__{} = s, %Events.WorkHeld{number: n}),
-    do: %{s | items: Map.put(s.items, n, item("held", nil)), rested: nil}
-
-  def apply(%__MODULE__{} = s, %Events.WorkOrdered{order: order}),
-    do: %{s | order: order, rested: nil}
-
-  def apply(%__MODULE__{} = s, %Events.WorkWrapped{number: n, status: status} = e),
-    do: %{s | items: Map.put(s.items, n, item(status, e.blocked_on)), wrapped: true}
-
-  def apply(%__MODULE__{} = s, %Events.WorkStarted{number: n}),
-    do: %{
-      s
-      | items: Map.put(s.items, n, %{status: "in_work"}),
-        running: n,
-        wrapped: false,
-        rested: nil
-    }
-
-  def apply(%__MODULE__{} = s, %Events.WorkRunEnded{number: n, status: status} = e),
-    do: %{
-      s
-      | items: Map.put(s.items, n, %{status: status}),
-        running: nil,
-        wrapped: false,
-        rested: if(e.stopped, do: stopped_rest(), else: s.rested)
-    }
+  def apply(%__MODULE__{} = s, %event{}) when event in @retired, do: s
 
   def apply(%__MODULE__{} = s, %Events.WorkRested{reason: reason}), do: %{s | rested: reason}
 
@@ -148,8 +118,6 @@ defmodule Oneiroi.Sunna.Work do
   def apply(%__MODULE__{} = s, %Events.ActivityRunEnded{} = e),
     do: %{s | running_act: nil, rested: if(e.stopped, do: stopped_rest(), else: s.rested)}
 
-  def apply(%__MODULE__{} = s, %Events.WorkArmed{}), do: %{s | armed: true, rested: nil}
-  def apply(%__MODULE__{} = s, %Events.WorkDisarmed{}), do: %{s | armed: false}
   # The count lives in the projection; the stream keeps the act and its note.
   def apply(%__MODULE__{} = s, %Events.WorkRunsReset{}), do: s
   def apply(%__MODULE__{} = s, %Events.ActivityRunsReset{}), do: s
@@ -159,8 +127,6 @@ defmodule Oneiroi.Sunna.Work do
   @doc "The rest a stopped run leaves the loop in, until either party resumes it (sunna#109)."
   def stopped_rest,
     do: "stopped: the last run was stopped; the line waits to be resumed"
-
-  defp item(status, blocked_on), do: %{status: status, blocked_on: blocked_on}
 
   defp words?(text, max),
     do: is_binary(text) and String.trim(text) != "" and String.length(text) <= max

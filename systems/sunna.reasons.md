@@ -725,3 +725,6 @@ A drop says the work was considered and let go, and it stays in what finished as
 
 ## #121
 A rule enforced when a task opens but not when its template is written lets the house save a template nothing can ever open, and the refusal comes later, to someone else, about a step she did not write. A refusal that states the whole rule without naming what broke it leaves the reader to guess which clause applied; Lily guessed the first clause three times while the last one was the one she broke. Naming the step, and giving a missing artifact its own remedy, turns the refusal into the fix.
+
+## #122
+A fold kept for events nothing reads is code that has to be kept right for nobody: every change to the work projection had to step around item rows no screen shows. Passing the events through keeps the log whole, which is what history needs; the item rows already written say what the queue was, and replaying a stream that no longer fills them loses nothing a reader has. The fixture was recorded first so the removal could be proven against real old lines rather than argued.

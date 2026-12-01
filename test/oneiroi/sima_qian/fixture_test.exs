@@ -26,16 +26,19 @@ defmodule Oneiroi.SimaQian.FixtureTest do
   stream: an item added by each party, ordered, moved, held, the line
   armed, a run started, wrapped and ended, the loop rested and the line
   disarmed. Nothing records them any more; old streams still hold them,
-  and they still replay and re-export as written.
+  and they still replay and re-export as written, nothing parked, and the
+  work aggregate passes them through (sunna#122).
   """
   use Oneiroi.DataCase, async: false
 
+  alias Commanded.Aggregates.Aggregate
   alias Commanded.Event.Upcaster
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Fixtures
   alias Oneiroi.SimaQian.Backup
   alias Oneiroi.SimaQian.Export
+  alias Oneiroi.Sunna.Work
 
   @fixture Path.expand("../../fixtures/sima_qian", __DIR__)
 
@@ -171,6 +174,12 @@ defmodule Oneiroi.SimaQian.FixtureTest do
              exported |> Enum.drop(length(fixture)) |> Enum.map(&Jason.decode!/1)
 
     refute_received {:parked, _facts}
+
+    # Her work stream folds too: the retired items pass through (sunna#122),
+    # and the rest after them is what the line holds.
+    assert %Work{rested: "holding: item 2 waits on the witness", running_act: nil} =
+             Aggregate.aggregate_state(Oneiroi.Commanded, Work, "work-" <> id)
+
     assert imported["data"]["attestation"] == "none"
     assert imported["data"]["source"] == repo
   end
