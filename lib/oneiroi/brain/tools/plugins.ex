@@ -72,7 +72,7 @@ defmodule Oneiroi.Brain.Tools.Plugins do
   @doc "Runs one of its tools for the turn's resident."
   def call("plugin_list", _args, turn) do
     %{plugins: plugins, proposals: proposals} =
-      PluginConsent.list(turn.resident_id, read_only: Map.get(turn, :trial?, false))
+      PluginConsent.list(turn.resident_id, read_only: Map.get(turn, :mode) == :trial)
 
     lines =
       Enum.map_join(plugins, "\n", fn p ->

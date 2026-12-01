@@ -143,7 +143,7 @@ defmodule Oneiroi.Brain.Tools.Correspondence do
   def call("correspondence_read", args, turn) do
     case Oneiroi.Xenia.message(turn.resident_id, integer(args["number"])) do
       %{state: "received"} = m ->
-        unless Map.get(turn, :trial?),
+        unless Map.get(turn, :mode) == :trial,
           do: Oneiroi.Xenia.mark(turn.resident_id, [m.number], turn.resident)
 
         correspondence_whole(m)

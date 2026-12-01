@@ -86,7 +86,7 @@ defmodule Oneiroi.Brain.Compaction do
       Request.new(turn.model, messages,
         tools:
           Tools.definitions_for(turn.resident_id,
-            housekeeping: Map.get(turn, :housekeeping?, false)
+            housekeeping: Map.get(turn, :mode) == :housekeeping
           )
       )
 

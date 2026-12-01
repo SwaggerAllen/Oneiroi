@@ -91,7 +91,7 @@ defmodule Oneiroi.Brain.Plugins do
   """
   @spec active([module() | atom()], map()) :: [module() | atom()]
   def active(plugins, turn) do
-    read_only? = Map.get(turn, :trial?, false) or Map.get(turn, :preview?, false)
+    read_only? = Map.get(turn, :mode) in [:trial, :preview]
 
     on =
       if read_only?,

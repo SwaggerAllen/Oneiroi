@@ -64,7 +64,7 @@ defmodule Oneiroi.Brain.NightPassesTest do
       turn_ref: "t-now",
       started_at: Clock.now(),
       resident: ctx.brain,
-      housekeeping?: housekeeping?
+      mode: if(housekeeping?, do: :housekeeping, else: :chat)
     }
   end
 

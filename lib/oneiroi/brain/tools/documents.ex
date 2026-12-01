@@ -543,7 +543,7 @@ defmodule Oneiroi.Brain.Tools.Documents do
   # kumbukumbu#112): the words take their writing turn's domain and what
   # they cite, never the whole context that wrote them. A trial writes
   # nothing.
-  defp provenance(%{trial?: true}, _content), do: nil
+  defp provenance(%{mode: :trial}, _content), do: nil
 
   defp provenance(turn, content) do
     case labelled(turn, content) do

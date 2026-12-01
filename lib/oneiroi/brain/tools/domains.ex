@@ -304,7 +304,7 @@ defmodule Oneiroi.Brain.Tools.Domains do
   # session is named at the call, not aliased: it reaches the turn, which
   # reaches these tools (the compile-connected rule's reason). A trial
   # queues nothing.
-  defp redo_wake(%{trial?: true}, _note, _audience), do: :ok
+  defp redo_wake(%{mode: :trial}, _note, _audience), do: :ok
 
   defp redo_wake(turn, note, audience) do
     session = Module.concat([Oneiroi, Brain, Session])

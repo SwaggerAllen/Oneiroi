@@ -64,6 +64,62 @@ defmodule Oneiroi.Brain.Turn do
   # The summary is machine-state (spec §5, P1 and P24): the header marks
   # it as the machinery's in the context itself, so the resident reads it
   # as a record and never as its own words.
+  # The turn as it runs (brain#140): one struct where it was a map of
+  # optional keys, and one `mode` where five flags said what kind of
+  # turn it was. `:chat` is a conversation's turn; `:housekeeping` a
+  # night pass's (brain#91), with its own tools; `:trial` a regression
+  # trial's (eunomia#10), its writes answered and never run; `:oracle`
+  # the oracle's (brain#49), reading and never writing; `:preview` the
+  # witness's dry run (brain#41), assembled and never sent. `guarded?`
+  # is apart from the mode: a resident not yet agreed (agathos-daimon#46)
+  # has chat and housekeeping turns both.
+  defstruct [
+    :resident_id,
+    :session_key,
+    :turn_ref,
+    :started_at,
+    :model,
+    :resident,
+    :purpose,
+    :audience,
+    :sealed,
+    :opening,
+    :slug,
+    :payer,
+    :ledger,
+    :c0,
+    :extended_to,
+    :dropped_call,
+    mode: :chat,
+    guarded?: false,
+    as: :user,
+    earlier: [],
+    batch: 1,
+    # What the turn marks told once it is captured: the letters to her
+    # next self it delivers, the reacts and proposals through which, a
+    # lapse and an import.
+    told: %{letters: [], reacts: nil, proposals: nil, lapse: false, import: false},
+    minted: %{},
+    rounds_spent: false,
+    notices: [],
+    notice_kinds: [],
+    injections: [],
+    tools: [],
+    uses: [],
+    trace: []
+  ]
+
+  @type t :: %__MODULE__{
+          resident_id: String.t(),
+          session_key: String.t() | nil,
+          turn_ref: String.t() | nil,
+          started_at: DateTime.t(),
+          model: String.t(),
+          resident: Actor.t(),
+          mode: :chat | :housekeeping | :trial | :oracle | :preview,
+          guarded?: boolean()
+        }
+
   @said {__MODULE__, :said}
   @stopped {__MODULE__, :stopped}
   @summary_header "# Compaction summary: machine-state in the machinery's register, not your words\n\n"
@@ -147,7 +203,7 @@ defmodule Oneiroi.Brain.Turn do
   @spec oracle(map(), String.t(), String.t(), String.t()) ::
           {:ok, Result.t(), [map()]} | {:error, term()}
   def oracle(row, resident_id, model, text, turn_ref \\ nil, audience \\ nil) do
-    turn = %{
+    turn = %__MODULE__{
       resident_id: resident_id,
       # A conversation nobody opened, as a trial's: the common room's
       # memory, no history.
@@ -161,7 +217,7 @@ defmodule Oneiroi.Brain.Turn do
       started_at: Clock.now(),
       model: model,
       resident: Actor.new(:resident, resident_id, model),
-      oracle?: true,
+      mode: :oracle,
       as: :user,
       purpose: :oracle,
       notices: [],
@@ -189,7 +245,7 @@ defmodule Oneiroi.Brain.Turn do
   end
 
   defp trial_for(row, resident_id, model, prompt, payer, opts) do
-    turn = %{
+    turn = %__MODULE__{
       resident_id: resident_id,
       # A session key nobody opened, the shape a real one has: no
       # history, no summary, no tags, and the common room's memory, as a
@@ -200,7 +256,7 @@ defmodule Oneiroi.Brain.Turn do
       model: model,
       resident: Actor.new(:resident, resident_id, model),
       payer: payer,
-      trial?: true,
+      mode: :trial,
       minted: %{},
       as: :user,
       purpose: Keyword.get(opts, :purpose, :regression),
@@ -291,7 +347,7 @@ defmodule Oneiroi.Brain.Turn do
     # that wrote them into its ledger (kumbukumbu#84).
     read_self_letters(resident_id, turn_ref, notices[:letters])
 
-    %{
+    %__MODULE__{
       resident_id: resident_id,
       session_key: session_key,
       turn_ref: turn_ref,
@@ -310,9 +366,7 @@ defmodule Oneiroi.Brain.Turn do
       opening: %{role: opening_role(as), content: text, sent_at: started_at, actor: actor},
       earlier: earlier,
       batch: length(earlier) + 1,
-      lapse_to_tell: match?(%{told: false}, lapse) and not guarded?,
       guarded?: guarded?,
-      import_to_tell: row.import_told == false,
       injections: [],
       tools: [],
       # What retrieval did this turn, and the slug a citation of the
@@ -320,11 +374,19 @@ defmodule Oneiroi.Brain.Turn do
       uses: [],
       slug: row.slug,
       # A night pass's turn (brain#91): its own tools, seed_plant among them.
-      housekeeping?: Kumbukumbu.session_kind(resident_id, session_key) == "housekeeping",
-      letters_to_deliver: letters_to_deliver(row, resident_id),
-      reacts_through: through(reacts, false),
-      # A guarded resident is not told them yet, so nothing is marked told.
-      proposals_through: through(proposals, guarded?),
+      mode:
+        if(Kumbukumbu.session_kind(resident_id, session_key) == "housekeeping",
+          do: :housekeeping,
+          else: :chat
+        ),
+      told: %{
+        letters: letters_to_deliver(row, resident_id),
+        reacts: through(reacts, false),
+        # A guarded resident is not told them yet, so nothing is marked told.
+        proposals: through(proposals, guarded?),
+        lapse: match?(%{told: false}, lapse) and not guarded?,
+        import: row.import_told == false
+      },
       notices: Enum.flat_map(notices, &elem(&1, 1)),
       notice_kinds: for({kind, [_ | _]} <- notices, do: kind)
     }
@@ -362,7 +424,7 @@ defmodule Oneiroi.Brain.Turn do
     turn =
       row
       |> prepare(resident_id, session_key, text, actor, [])
-      |> Map.put(:preview?, true)
+      |> Map.put(:mode, :preview)
 
     %{sections: sections, injections: injections} = build(row, turn, text)
     contents = Map.new(sections, &{&1.label, &1.message && &1.message.content})
@@ -428,7 +490,7 @@ defmodule Oneiroi.Brain.Turn do
       Request.new(turn.model, messages,
         tools:
           Tools.definitions_for(turn.resident_id,
-            housekeeping: Map.get(turn, :housekeeping?, false)
+            housekeeping: Map.get(turn, :mode) == :housekeeping
           )
       )
 
@@ -516,7 +578,7 @@ defmodule Oneiroi.Brain.Turn do
       Request.new(turn.model, messages ++ [nudge],
         tools:
           Tools.definitions_for(turn.resident_id,
-            housekeeping: Map.get(turn, :housekeeping?, false)
+            housekeeping: Map.get(turn, :mode) == :housekeeping
           ),
         tool_choice: "none"
       )
@@ -542,7 +604,7 @@ defmodule Oneiroi.Brain.Turn do
   # The oracle reads for a long question and has rounds of its own. A
   # batch has a turn's rounds for each message it carries (brain#66), so
   # answering them together never leaves less than separate turns would.
-  defp rounds(%{oracle?: true}), do: Config.fetch!(:brain, :oracle_tool_rounds)
+  defp rounds(%{mode: :oracle}), do: Config.fetch!(:brain, :oracle_tool_rounds)
   defp rounds(%{extended_to: to}) when is_integer(to), do: to
   defp rounds(turn), do: rounds_each() * Map.get(turn, :batch, 1)
 
@@ -589,10 +651,10 @@ defmodule Oneiroi.Brain.Turn do
   # the witness's, and a trial is neither's conversation (eunomia#12).
   # The oracle (brain#49) bills her ledger under `oracle` and streams to
   # nobody: it has no conversation of its own.
-  defp ask(%{oracle?: true} = turn, request),
+  defp ask(%{mode: :oracle} = turn, request),
     do: Nisaba.call(turn.resident_id, :oracle, request, turn.resident)
 
-  defp ask(%{trial?: true} = turn, request),
+  defp ask(%{mode: :trial} = turn, request),
     do: Nisaba.call(turn.ledger, turn.purpose, request, turn.payer)
 
   defp ask(turn, request) do
@@ -678,7 +740,7 @@ defmodule Oneiroi.Brain.Turn do
   # kind read from the decision `Tools.trial/3` acts on, so the trace
   # says a call ran only when it did. A real turn keeps none: its calls
   # are captured as `tool` messages already.
-  defp traced(%{trial?: true} = turn, call, output) do
+  defp traced(%{mode: :trial} = turn, call, output) do
     step = %{
       tool: call.name,
       arguments: call.arguments,
@@ -695,10 +757,10 @@ defmodule Oneiroi.Brain.Turn do
   # writes are answered and never run, the turn carrying the numbers its
   # answers have minted so far; the oracle reads everything she can read
   # and writes nothing but its answer (brain#49).
-  defp use_tool(%{trial?: true} = turn, call),
+  defp use_tool(%{mode: :trial} = turn, call),
     do: Tools.execute(call.name, call.arguments, turn, mode: :trial)
 
-  defp use_tool(%{oracle?: true} = turn, call),
+  defp use_tool(%{mode: :oracle} = turn, call),
     do: Tools.execute(call.name, call.arguments, turn, mode: :oracle)
 
   # Her own turn's rounds (brain#99; Lily's design/adaptive-rounds.md,
@@ -736,7 +798,7 @@ defmodule Oneiroi.Brain.Turn do
     Tools.execute(call.name, call.arguments, turn, uses: :collect)
   end
 
-  defp extension(%{extended_to: to}, _args),
+  defp extension(%{extended_to: to}, _args) when is_integer(to),
     do: {:refused, "this turn's rounds were extended already, to #{to}; it is once a turn."}
 
   defp extension(turn, %{"to" => to, "note" => note})
@@ -913,26 +975,26 @@ defmodule Oneiroi.Brain.Turn do
       :ok = Oneiroi.AgathosDaimon.first_contact(resident_id, key, ref, resident)
       if turn.notices != [], do: :ok = Oneiroi.AgathosDaimon.model_told(resident_id, resident)
 
-      if turn.letters_to_deliver != [],
+      if turn.told.letters != [],
         do:
           :ok =
             Oneiroi.AgathosDaimon.deliver_self_letters(
               resident_id,
-              turn.letters_to_deliver,
+              turn.told.letters,
               turn.model,
               resident
             )
 
-      if turn.reacts_through,
-        do: :ok = Kumbukumbu.tell_reacts(resident_id, turn.reacts_through, key)
+      if turn.told.reacts,
+        do: :ok = Kumbukumbu.tell_reacts(resident_id, turn.told.reacts, key)
 
-      if turn.proposals_through,
+      if turn.told.proposals,
         do:
           :ok =
-            Oneiroi.AgathosDaimon.proposals_told(resident_id, turn.proposals_through, resident)
+            Oneiroi.AgathosDaimon.proposals_told(resident_id, turn.told.proposals, resident)
 
-      if turn.lapse_to_tell, do: :ok = Oneiroi.Nisaba.lapse_told(resident_id, resident)
-      if turn.import_to_tell, do: :ok = Oneiroi.AgathosDaimon.import_told(resident_id, resident)
+      if turn.told.lapse, do: :ok = Oneiroi.Nisaba.lapse_told(resident_id, resident)
+      if turn.told.import, do: :ok = Oneiroi.AgathosDaimon.import_told(resident_id, resident)
       broadcast(resident_id, key, {:turn, ref, witnessed(captured, turn)})
       {:ok, captured}
     end
@@ -1323,7 +1385,7 @@ defmodule Oneiroi.Brain.Turn do
     # prompt is no message said at a time, and goes bare, the same for
     # every model it is put to.
     said =
-      if Map.get(turn, :trial?),
+      if Map.get(turn, :mode) == :trial,
         do: %{},
         else: %{sent_at: Map.get(turn, :started_at) || Clock.now()}
 
@@ -1407,7 +1469,7 @@ defmodule Oneiroi.Brain.Turn do
 
   # Such a section, once in her context, is in the turn's ledger by its
   # labels (kumbukumbu#84). A trial keeps nothing.
-  defp note_labelled(%{trial?: true}, _sections), do: :ok
+  defp note_labelled(%{mode: :trial}, _sections), do: :ok
 
   defp note_labelled(turn, sections) do
     for %{pieces: pieces, label: label} <- sections,
@@ -1432,7 +1494,7 @@ defmodule Oneiroi.Brain.Turn do
   # the turn's disclosure review (kumbukumbu#82): a delivery its ledger
   # holds back is judged against what the turn was actually given. A
   # trial delivers nothing and keeps nothing.
-  defp keep_sections(%{trial?: true}, _sections), do: :ok
+  defp keep_sections(%{mode: :trial}, _sections), do: :ok
 
   defp keep_sections(turn, sections) do
     names = Kumbukumbu.restricted_sections()
@@ -1628,8 +1690,8 @@ defmodule Oneiroi.Brain.Turn do
   # The domain this conversation is in now (P23-R1, kumbukumbu#72), so
   # she never answers inside a line she cannot see: named while it is
   # one, silent in the common room.
-  defp domain_section(%{trial?: true}, _session), do: []
-  defp domain_section(%{oracle?: true}, _session), do: []
+  defp domain_section(%{mode: :trial}, _session), do: []
+  defp domain_section(%{mode: :oracle}, _session), do: []
   defp domain_section(_turn, nil), do: []
 
   defp domain_section(turn, session) do
@@ -1671,7 +1733,7 @@ defmodule Oneiroi.Brain.Turn do
 
   # C0, rendered at her freeze, for a succession's trial (janus#13): the
   # fork's memory holds her life, never her choosing.
-  defp c0_section(%{trial?: true, c0: bundle}) when is_binary(bundle) and bundle != "",
+  defp c0_section(%{mode: :trial, c0: bundle}) when is_binary(bundle) and bundle != "",
     do:
       section(
         "c0",
@@ -1681,8 +1743,8 @@ defmodule Oneiroi.Brain.Turn do
 
   defp c0_section(_turn), do: []
 
-  defp where_section(%{trial?: true}, _session), do: []
-  defp where_section(%{oracle?: true}, _session), do: []
+  defp where_section(%{mode: :trial}, _session), do: []
+  defp where_section(%{mode: :oracle}, _session), do: []
 
   defp where_section(turn, %{kind: "adapter"} = session) do
     others = Enum.reject(Kumbukumbu.open_now(turn.resident_id), &(&1.key == session.key))
@@ -1799,9 +1861,9 @@ defmodule Oneiroi.Brain.Turn do
   # turn without one (the assembly read in a test) asks nothing.
   # The turn's words as a vector (kumbukumbu#46): none in a preview,
   # which calls no model; a trial's bills as the trial's reads do.
-  defp memory_query(%{preview?: true}, _text), do: nil
+  defp memory_query(%{mode: :preview}, _text), do: nil
 
-  defp memory_query(%{trial?: true} = turn, text) do
+  defp memory_query(%{mode: :trial} = turn, text) do
     {actor, opts} = Map.pop!(trial_reads(turn), :actor)
     Kumbukumbu.memory_query(turn.resident_id, text, actor, Map.to_list(opts))
   end
@@ -1881,7 +1943,7 @@ defmodule Oneiroi.Brain.Turn do
   defp status(turn, what, detail) do
     # Kept for a view that tells working from hung (brain#119); a trial
     # is no conversation's.
-    unless Map.get(turn, :trial?),
+    unless Map.get(turn, :mode) == :trial,
       do: Progress.note(turn.resident_id, turn.session_key, turn.turn_ref, what, detail)
 
     broadcast(turn.resident_id, turn.session_key, {:status, turn.turn_ref, what, detail})

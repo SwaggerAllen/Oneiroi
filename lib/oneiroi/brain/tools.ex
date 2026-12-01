@@ -374,7 +374,7 @@ defmodule Oneiroi.Brain.Tools do
   # nothing is delivered; she is told which domains are in conflict, in
   # her own context, and the audience learns nothing. A trial delivers
   # nothing and asks nothing.
-  defp withheld(_name, _args, %{trial?: true}), do: nil
+  defp withheld(_name, _args, %{mode: :trial}), do: nil
 
   defp withheld(name, args, turn) do
     with %{} = audience <- delivery_audience(name, args, turn),

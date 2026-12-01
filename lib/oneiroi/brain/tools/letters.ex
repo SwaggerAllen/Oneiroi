@@ -128,7 +128,7 @@ defmodule Oneiroi.Brain.Tools.Letters do
         "No letters wait for this conversation."
 
       letters ->
-        unless Map.get(turn, :trial?),
+        unless Map.get(turn, :mode) == :trial,
           do:
             Kumbukumbu.read_letters(
               turn.resident_id,
@@ -148,7 +148,7 @@ defmodule Oneiroi.Brain.Tools.Letters do
         not_done() <> "no house letter has that number."
 
       letter ->
-        unless Map.get(turn, :trial?),
+        unless Map.get(turn, :mode) == :trial,
           do:
             Kumbukumbu.read_letters(
               turn.resident_id,

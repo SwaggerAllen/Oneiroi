@@ -468,14 +468,14 @@ defmodule Oneiroi.Brain.Tools.Library do
   # A trial's query embeddings bill as the trial's calls do, under
   # regression to the run's actor, which the resident's ledger view
   # omits (eunomia#12); a turn's bill to the dyad as embeddings.
-  defp embedding(%{trial?: true, payer: payer} = turn),
+  defp embedding(%{mode: :trial, payer: payer} = turn),
     do: {payer, Map.get(turn, :purpose, :regression)}
 
   defp embedding(turn), do: {turn.resident, :embeddings}
 
   # Resolution is the read's and marks each reference it resolved
   # (seshat#14); a trial's read resolves the same and marks nothing.
-  defp marks(%{trial?: true}), do: [mark: false]
+  defp marks(%{mode: :trial}), do: [mark: false]
 
   defp marks(_turn), do: []
 
@@ -536,7 +536,7 @@ defmodule Oneiroi.Brain.Tools.Library do
 
   # A peek: her library_read of a chapter she has not read is recorded,
   # and said; a trial records nothing.
-  defp peeked(%{trial?: true}, _row), do: ""
+  defp peeked(%{mode: :trial}, _row), do: ""
 
   defp peeked(turn, %{kind: "books", path: path}) do
     case Seshat.book_peek(turn.resident_id, path, turn.resident) do
@@ -569,7 +569,7 @@ defmodule Oneiroi.Brain.Tools.Library do
 
   defp read_book(turn, slug, unit, advance, from) do
     advance = if is_boolean(advance), do: advance
-    stamp = from == 0 and not Map.get(turn, :trial?, false)
+    stamp = from == 0 and Map.get(turn, :mode) != :trial
 
     case Seshat.book_read(turn.resident_id, slug, unit, advance, turn.resident, stamp: stamp) do
       {:ok, %{done: true} = r} ->

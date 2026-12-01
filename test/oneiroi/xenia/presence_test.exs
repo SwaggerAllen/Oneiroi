@@ -280,7 +280,7 @@ defmodule Oneiroi.Xenia.PresenceTest do
       turn_ref: "t",
       started_at: Clock.now(),
       resident: ctx.her,
-      housekeeping?: true
+      mode: :housekeeping
     }
 
     assert Tools.run("presence_read", ~s({"item":"p-1"}), turn) =~ "The whole post, every word."

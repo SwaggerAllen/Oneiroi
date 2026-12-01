@@ -77,7 +77,7 @@ defmodule Oneiroi.Brain.Tools.Seeds do
   # whatever offered the tool.
   @doc "Runs one of its tools for the turn's resident."
   def call("seed_plant", args, turn) do
-    if Map.get(turn, :housekeeping?, false) do
+    if Map.get(turn, :mode) == :housekeeping do
       case Ethos.plant_seed(turn.resident_id, to_string(args["text"] || ""), turn.resident) do
         {:ok, number} -> "Planted seed ##{number}."
         other -> other
@@ -139,7 +139,7 @@ defmodule Oneiroi.Brain.Tools.Seeds do
   # housekeeping turn is refused there too.
   @doc "A trial's answer to one of its writes: as on success, with nothing run (`Oneiroi.Brain.Tools.trial/3`)."
   def answered("seed_plant", _args, turn) do
-    if Map.get(turn, :housekeeping?, false) do
+    if Map.get(turn, :mode) == :housekeeping do
       {n, turn} = mint(turn, "seed", highest(Ethos.seeds(turn.resident_id)))
       {"Planted seed ##{n}.", turn}
     else

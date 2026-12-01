@@ -63,7 +63,7 @@ defmodule Oneiroi.Brain.Plugins.Character do
 
   # The vector lane runs only for a query somebody is billed for; a
   # preview bills nobody, so its lane is the trigger lane alone (brain#41).
-  defp lane_actor(%{preview?: true}), do: nil
+  defp lane_actor(%{mode: :preview}), do: nil
 
   defp lane_actor(turn), do: Map.get(turn, :resident)
 end

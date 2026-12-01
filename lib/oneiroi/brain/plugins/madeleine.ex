@@ -29,7 +29,7 @@ defmodule Oneiroi.Brain.Plugins.Madeleine do
   # and the choice is an embedding billed to the dyad; a preview records
   # nothing and bills nothing, so it shows the section's place and why it
   # was not run, and sends nothing for it (brain#41).
-  defp madeleine_section(%{preview?: true}, _recall) do
+  defp madeleine_section(%{mode: :preview}, _recall) do
     [
       %{
         label: "madeleine",
@@ -68,7 +68,7 @@ defmodule Oneiroi.Brain.Plugins.Madeleine do
   defp recalled(resident_id, %{bookmark: b}, zone),
     do: Pieces.bookmarks(resident_id, [{b.number, recall_body(b, zone)}])
 
-  defp madeleine(%{preview?: true}, _vector, _indexed), do: nil
+  defp madeleine(%{mode: :preview}, _vector, _indexed), do: nil
 
   defp madeleine(turn, vector, indexed),
     do: Kumbukumbu.madeleine_near(turn.resident_id, vector, turn.session_key, indexed)

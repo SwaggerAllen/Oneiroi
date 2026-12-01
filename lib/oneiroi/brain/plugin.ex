@@ -70,7 +70,7 @@ defmodule Oneiroi.Brain.Plugin do
   # the reads' embeddings as its calls are billed, under regression to
   # the run's actor, which the resident's ledger view omits (eunomia
   # #10, #12).
-  def trial_reads(%{trial?: true, payer: payer} = turn),
+  def trial_reads(%{mode: :trial, payer: payer} = turn),
     do: %{
       purpose: Map.get(turn, :purpose, :regression),
       refresh: false,

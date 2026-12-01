@@ -198,7 +198,7 @@ defmodule Oneiroi.Brain.GranularLabelsTest do
                session_key: ctx.key,
                turn_ref: "t-1",
                resident: ctx.brain,
-               trial?: true
+               mode: :trial
              }
            ) =~ "Queued"
   end

@@ -1052,3 +1052,6 @@ A resident who has learned one way to read on should find it on every tool that 
 
 ## #139
 A cut that names no way on loses words a resident cannot tell she lost, and one kept only by the turn loop left an adapter's resident and compaction with the 2.4M-character answer the bound was set for. Paging the answer at the bound keeps both promises at once: nothing past the bound enters a turn, and nothing is out of reach, since the same call with `from` reads exactly the words the page stopped before.
+
+## #140
+Five flags allowed thirty-two kinds of turn where five exist, and a key that was absent read differently from a key set false; one field with one value per kind makes an impossible turn unwritable, and a struct says which keys a turn has.

@@ -290,7 +290,7 @@ defmodule Oneiroi.Sunna.BackfillTest do
       turn_ref: "t-now",
       started_at: Clock.now(),
       resident: ctx.brain,
-      housekeeping?: true
+      mode: :housekeeping
     }
 
     said =

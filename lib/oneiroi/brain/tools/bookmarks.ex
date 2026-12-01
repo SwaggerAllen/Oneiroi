@@ -434,7 +434,7 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
 
   # What the turn wrote takes what it used (kumbukumbu#112); a trial
   # wrote nothing.
-  defp relabel(%{trial?: true}), do: :ok
+  defp relabel(%{mode: :trial}), do: :ok
 
   defp relabel(turn) do
     day = Oneiroi.Sunna.today(turn.resident_id).day

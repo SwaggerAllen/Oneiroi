@@ -29,7 +29,7 @@ defmodule Oneiroi.Brain.Tools.Common do
   # domain, what its words cite, and what the turn's feedback says it
   # used, never what merely sat in the turn's context; nil for a trial
   # or a call with no turn.
-  def labelled(%{trial?: true}, _text), do: nil
+  def labelled(%{mode: :trial}, _text), do: nil
 
   def labelled(turn, text) do
     key = Map.get(turn, :session_key)
