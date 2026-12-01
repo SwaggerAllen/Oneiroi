@@ -437,50 +437,12 @@ defmodule Oneiroi.Sunna.Queues do
          do: outcome(events)
   end
 
-  # A task's, on its own stream (sunna#124).
+  # A task's, on its own stream (sunna#124); what it releases in other
+  # tasks, `QueueRelease` releases (sunna#125).
   defp on_task(household_id, actor, command) do
     with :ok <- member(household_id, actor),
-         {:ok, events} <- TaskRouter.dispatch_sited(command) do
-      release(household_id, events)
-      outcome(events)
-    end
-  end
-
-  # What the events release in other tasks: a task complete or dropped
-  # releases what waits on it, in act order; a block on a task already
-  # complete is released at once (section 1).
-  defp release(household_id, events), do: Enum.each(events, &release_for(household_id, &1))
-
-  defp release_for(household_id, %E.TaskCompleted{task: n} = e),
-    do: release_waiting(household_id, n, "done", e)
-
-  defp release_for(household_id, %E.TaskDropped{task: n} = e),
-    do: release_waiting(household_id, n, "dropped", e)
-
-  defp release_for(household_id, %E.ActivityBlocked{waits_on: t} = e) when is_integer(t) do
-    case QueueReads.completion(household_id, t) do
-      nil -> :ok
-      how -> release_one(household_id, e.task, e.act, t, how, e)
-    end
-  end
-
-  defp release_for(_household_id, _event), do: :ok
-
-  defp release_waiting(household_id, n, how, e) do
-    for {task, act} <- QueueReads.waiting_on_task(household_id, n),
-        do: release_one(household_id, task, act, n, how, e)
-  end
-
-  defp release_one(household_id, task, act, n, how, e) do
-    TaskRouter.dispatch_sited(%C.ReleaseActivity{
-      actor: e.actor,
-      at: e.at,
-      id: household_id,
-      task: task,
-      act: act,
-      of: n,
-      how: how
-    })
+         {:ok, events} <- TaskRouter.dispatch_sited(command),
+         do: outcome(events)
   end
 
   # An approval that lapsed is recorded, and the move it stopped is

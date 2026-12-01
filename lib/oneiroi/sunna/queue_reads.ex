@@ -78,36 +78,6 @@ defmodule Oneiroi.Sunna.QueueReads do
     end)
   end
 
-  @doc "The activities blocked waiting on task `n`, as `{task, act}`, in act order."
-  def waiting_on_task(household_id, n) do
-    Scope.platform(fn ->
-      Repo.all(
-        from(a in S.Activity,
-          where: a.household_id == ^household_id and a.status == "blocked" and a.waits_on == ^n,
-          select: {a.task, a.act_id}
-        )
-      )
-    end)
-    |> Enum.sort_by(&elem(&1, 1))
-  end
-
-  @doc "How a task is complete, done or dropped, or nil while it is not."
-  def completion(household_id, n) do
-    Scope.platform(fn ->
-      Repo.one(
-        from(t in S.Task,
-          where: t.household_id == ^household_id and t.number == ^n,
-          select: t.status
-        )
-      )
-    end)
-    |> case do
-      "dropped" -> "dropped"
-      "complete" -> "done"
-      _other -> nil
-    end
-  end
-
   # ---- documents ----
 
   @doc """

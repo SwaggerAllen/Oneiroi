@@ -22,6 +22,7 @@ defmodule Oneiroi.Sunna do
       Commanded.Commands.Router,
       Commanded.Event.Handler,
       Commanded.Middleware,
+      Commanded.ProcessManagers.ProcessManager,
       Commanded.Projections.Ecto,
       Commanded.Serialization.JsonDecoder,
       Ecto,
@@ -289,7 +290,8 @@ defmodule Oneiroi.Sunna do
       Oneiroi.Sunna.Projectors.Schedules,
       Oneiroi.Sunna.Projectors.Work,
       Oneiroi.Sunna.Projectors.Wakes,
-      Oneiroi.Sunna.Projectors.Queue
+      Oneiroi.Sunna.Projectors.Queue,
+      Oneiroi.Sunna.QueueRelease
     ]
 
   @doc "What a resident reports when the house checks in (sunna#65), by the house check-in's key; nil when not set."

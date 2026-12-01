@@ -17,6 +17,11 @@ defmodule Oneiroi.Router do
   assert on a projection without sleeping. Dispatch returns the events it
   wrote, which is what a caller that needs an allocated id reads.
 
+  A command listed in `consistency_of: [{"Name", ["handler"]}]` waits
+  on those handlers alone rather than on every strong one: a process
+  manager's command, which must not wait on the process manager that is
+  dispatching it (`Oneiroi.Sunna.QueueRelease`, sunna#125).
+
   A stream is named by the command's `id`; `by: :identity` names it by
   the router's own `identity/1` instead (a house queue task's
   `<household_id>-<number>`, sunna#124).
@@ -67,6 +72,19 @@ defmodule Oneiroi.Router do
     namespace = Keyword.fetch!(opts, :commands)
     commands = Enum.map(Keyword.fetch!(opts, :dispatching), &Module.concat([namespace, &1]))
 
+    waiting =
+      for {name, handlers} <- Keyword.get(opts, :consistency_of, []),
+          do: {Module.concat([namespace, name]), handlers}
+
+    plain = commands -- Enum.map(waiting, &elem(&1, 0))
+
+    waited =
+      for {command, handlers} <- waiting do
+        quote do
+          dispatch(unquote(command), to: unquote(aggregate), consistency: unquote(handlers))
+        end
+      end
+
     quote do
       use Commanded.Commands.Router,
         application: Module.concat([Oneiroi, Commanded]),
@@ -75,7 +93,8 @@ defmodule Oneiroi.Router do
 
       middleware(Module.concat([Oneiroi, Commanded, Middleware, Actor]))
       identify(unquote(aggregate), by: unquote(by), prefix: unquote(prefix))
-      dispatch(unquote(commands), to: unquote(aggregate))
+      dispatch(unquote(plain), to: unquote(aggregate))
+      unquote_splicing(waited)
 
       # Read by the records export's test (sima-qian#20): every stream a
       # router writes is either exported or excluded by name, so a new
