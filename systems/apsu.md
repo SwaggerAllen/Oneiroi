@@ -25,12 +25,27 @@ paths:
   - test/support/**
   - test/oneiroi/kernel/**
   - test/oneiroi/apsu/**
-  - test/oneiroi/platform_test.exs
   - test/oneiroi_web/health_test.exs
   - test/oneiroi_web/channels/resident_channel_test.exs
   - Dockerfile
   - render.yaml
-  - deploy/**
+  - lib/oneiroi_web/client_build.ex
+  - lib/oneiroi_web/controllers/hour_controller.ex
+  - priv/static/favicon.ico
+  - priv/static/robots.txt
+  - priv/repo/migrations/20261103000010_free_text_unbounded.exs
+  - bin/**
+  - .dockerignore
+  - test/test_helper.exs
+  - test/oneiroi/apsu_test.exs
+  - test/oneiroi/fake_tables_test.exs
+  - test/oneiroi/log_redaction_test.exs
+  - test/oneiroi/runtime_image_test.exs
+  - test/oneiroi/tenancy_projection_test.exs
+  - test/oneiroi_web/error_json_test.exs
+  - test/oneiroi_web/hour_routes_test.exs
+  - test/oneiroi_web/metrics_grafana_test.exs
+  - test/oneiroi_web/ops_routes_test.exs
 ---
 
 # apsu
@@ -62,6 +77,10 @@ and command macros with the actor middleware, the projection and router
 macros, the Commanded application and the event store, the worker, the
 clock, the vault. The projections' kernel tables (Oban, the event store
 schema, `projection_versions`) and the application role.
+
+The public hour's controller (`HourController`, #29), the served client's build digest (`OneiroiWeb.ClientBuild`, #35), the endpoint's static files (`priv/static/favicon.ico`, `priv/static/robots.txt`), `bin/dev` and `.dockerignore`, the migration that made free text `text` (the `free_text` check reads from it), and `test/test_helper.exs`.
+
+Its settings besides those its decisions name: `DATABASE_URL` (the Repo's, the migrator's and the event store's connection), `RENDER_EXTERNAL_URL` (the origin the endpoint answers as), `APSU_SECRET_KEY_BASE` (signs the session cookie and the endpoint's tokens), `APSU_POOL_SIZE` and `APSU_EVENT_STORE_POOL_SIZE` (the Repo's and the event store's pools), `APSU_QUEUE_CONCURRENCY` (Oban's per queue) and `APSU_CLOCK` (the injected clock, system or fake).
 
 ## #2 Standing decisions
 
@@ -197,6 +216,8 @@ blueprint. Target: PromEx, the status page, the fleet pins checked
 against the catalogue (spec §6.16).
 
 ## #11 Depends on
+
+Boundary deps, as `lib/oneiroi/apsu.ex` declares them: none.
 
 The substrate (`systems/daedalus.md`). Nothing else in this repo: it is
 the bottom.

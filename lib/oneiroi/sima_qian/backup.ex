@@ -11,7 +11,7 @@ defmodule Oneiroi.SimaQian.Backup do
   when it was written.
 
   Honcho's memory of the resident was written under `honcho/` before
-  the commit (sima-qian#42) until Honcho was retired (sima-qian#65,
+  the commit (sima-qian#42) until Honcho was retired (sima-qian#76,
   2026-11-18): nothing writes there now, and what the last run wrote
   stays where it is, in the repository and its history, the backup
   neither rewriting nor removing it.
@@ -40,7 +40,7 @@ defmodule Oneiroi.SimaQian.Backup do
     # The soul alone (David's rule), and the identity files with it: they
     # are one self, given and proposed together (spec §6.2).
     # `honcho/` stays in it, as last written, since Honcho's retirement
-    # (sima-qian#65): a resident's tree is kept, never swept.
+    # (sima-qian#76): a resident's tree is kept, never swept.
     {"soul", ["SOUL.md", "IDENTITY.md", "GOALS.md", "LINKS.md", "honcho/"]},
     # The state store (agathos-daimon#32): the resident's present, which
     # can change every turn. A class of its own, so a changed line never
@@ -229,7 +229,7 @@ defmodule Oneiroi.SimaQian.Backup do
 
   # What a run's export rewrites whole, so a file it no longer writes is
   # removed: the records, the identity files and the state. Nothing under
-  # `honcho/` since Honcho's retirement (sima-qian#65): it stays as it was.
+  # `honcho/` since Honcho's retirement (sima-qian#76): it stays as it was.
   defp owned,
     do: [
       ~r{\Arecords/},

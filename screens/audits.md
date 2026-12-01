@@ -1,13 +1,13 @@
 ---
-paths:
-  - client/src/screens/audits/**
+paths: []
 ---
 
 # audits
 
-Audits (spec §10). Not built: this doc is the screen's file map and
-what the UI pass left for it, so a design pass finds a record rather
-than a gap. The state list lives in the stories alone once they exist
+Audits (spec §10). Not built: no screen in the rebuilt client shows the figures, the
+checklist or the light. This doc is what the UI pass left for it, so a
+design pass finds a record rather than a gap; it has no file map until
+it is built. The state list lives in the stories alone once they exist
 (DESIGN §4); nothing here names a state.
 
 ## #1 Shows

@@ -1,13 +1,13 @@
 ---
-paths:
-  - client/src/screens/subscriptions/**
+paths: []
 ---
 
 # subscriptions
 
-Subscriptions (spec §10). Not built: this doc is the screen's file map and
-what the UI pass left for it, so a design pass finds a record rather
-than a gap. The state list lives in the stories alone once they exist
+Subscriptions (spec §10). Partly built: the subscription is a section of Settings, Keeping
+<name> (nisaba#23, screen:next-settings, whose file map holds it). This
+doc is what the first UI pass left for it; it has no file map of its
+own. The state list lives in the stories alone once they exist
 (DESIGN §4); nothing here names a state.
 
 ## #1 Shows

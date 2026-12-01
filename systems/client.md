@@ -1,7 +1,6 @@
 ---
 paths:
   - client/**
-  - storybook/**
 ---
 
 # client

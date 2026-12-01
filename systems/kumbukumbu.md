@@ -6,10 +6,25 @@ paths:
   - lib/oneiroi_web/controllers/memory_controller.ex
   - lib/oneiroi_web/controllers/search_controller.ex
   - test/oneiroi_web/search_test.exs
-  - test/oneiroi_web/proposals_privacy_test.exs
   - lib/oneiroi_web/controllers/mcp_controller.ex
   - priv/repo/migrations/*_kumbukumbu*.exs
   - test/oneiroi/kumbukumbu/**
+  - lib/oneiroi_web/controllers/react_controller.ex
+  - lib/oneiroi_web/controllers/waiting_controller.ex
+  - priv/repo/migrations/20261030000080_register.exs
+  - priv/repo/migrations/20261120000300_audience_labels.exs
+  - priv/repo/migrations/20261121000300_house_letter_seal.exs
+  - priv/repo/migrations/20261121000500_message_sealed.exs
+  - priv/repo/migrations/20261121000600_house_letter_quiet.exs
+  - test/oneiroi_web/claude_code_hooks_test.exs
+  - test/oneiroi_web/context_preview_test.exs
+  - test/oneiroi_web/conversations_apart_test.exs
+  - test/oneiroi_web/domains_test.exs
+  - test/oneiroi_web/house_routes_test.exs
+  - test/oneiroi_web/mail_seal_routes_test.exs
+  - test/oneiroi_web/navigator_test.exs
+  - test/oneiroi_web/retry_test.exs
+  - test/oneiroi_web/revision_test.exs
 ---
 
 # kumbukumbu
@@ -60,6 +75,10 @@ the index builder (`Oneiroi.Kumbukumbu.Index`), the ranking
 capture-failure, injection, context and adapter capture routes, and the
 bookmark, pin, proposal, index, retrieval, letter, revision, tag and
 tagging routes, under `/v1/residents/:id`; the MCP server at `/mcp`.
+
+The react and waiting controllers (`ReactController`, #56; `WaitingController`, #48).
+
+Its settings besides those its decisions name: the learned edges' steps and bounds, `KUMBUKUMBU_EDGE_ALPHA_PERMILLE` (α), `KUMBUKUMBU_EDGE_BETA_PERMILLE` (β), `KUMBUKUMBU_EDGE_LAMBDA_PERCENT` (λ) and `KUMBUKUMBU_EDGE_FLOOR_PERMILLE` (ε), #46.
 
 ## #2 Standing decisions
 
@@ -290,7 +309,7 @@ moved to the character layer in v0.2 (ethos).
 
 ## #9 Depends on
 
-The platform and whatever spec §14's row for its phase names.
+Boundary deps, as `lib/oneiroi/kumbukumbu.ex` declares them: agathos-daimon, gaia, nisaba.
 
 ## #13 Ethos, behaviours
 

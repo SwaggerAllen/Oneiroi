@@ -1,8 +1,5 @@
 ---
-paths:
-  - client/src/screens/more/**
-  - client/src/screens/waiting/**
-  - client/src/screens/correspondence/**
+paths: []
 ---
 
 # more

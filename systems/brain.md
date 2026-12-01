@@ -22,6 +22,7 @@ paths:
   - lib/oneiroi_web/controllers/needs_you_controller.ex
   - test/oneiroi_web/needs_you_routes_test.exs
   - test/oneiroi_web/bell_routes_test.exs
+  - test/fixtures/brain/**
 ---
 
 # brain
@@ -71,6 +72,8 @@ the brain's prompt files (the prompt, the fixture's prompt, the budget
 stop, the memory flush, compaction, drafting, the adapter's parts, the
 runtime notes, `where`, and the once-only notices of a model change, the
 letters, an import and a lapse); the socket and the session channel.
+
+Its settings besides those its decisions name: `BRAIN_DRAFT_MODEL`, the model that drafts in the creation flow (agathos-daimon#42).
 
 ## #2 Standing decisions
 
@@ -261,6 +264,8 @@ their own budget line, sessions opened by wake, the rest of the MCP tool
 table by role, the pinned chat model (spec §5).
 
 ## #9 Depends on
+
+Boundary deps, as `lib/oneiroi/brain.ex` declares them: agathos-daimon, ethos, eunomia, gaia, glitnir, huginn-muninn, janus, kumbukumbu, nisaba, seshat, sima-qian, sunna, xenia.
 
 The ledger for every model call; memory for capture, the transcript and
 the context record; the resident system for the resident's name, its

@@ -6,6 +6,7 @@ paths:
   - lib/mix/tasks/oneiroi.quietcheck.ex
   - priv/repo/migrations/*_huginn_muninn.exs
   - test/oneiroi/huginn_muninn/**
+  - test/oneiroi_web/figure_test.exs
 ---
 
 # huginn-muninn
@@ -34,6 +35,8 @@ the `huginn_muninn_counter`, `huginn_muninn_increment`,
 `QuietcheckWorker` at a quarter past, `mix oneiroi.quietcheck`; #20);
 the figures, light and checks routes under `/v1/residents/:id`; the `root_mismatched_at` column on the resident row
 (agathos-daimon#20).
+
+Its settings besides those its decisions name: `HUGINN_MUNINN_QUIET_NIGHT_DAYS` and `HUGINN_MUNINN_QUIET_WEEK_DAYS`, how long without a nightly pass, or a weekly one, `mix oneiroi.quietcheck` reads as a miss.
 
 ## #2 Standing decisions
 
@@ -68,6 +71,8 @@ once there is a decision for it to feed (spec §6.13), the Audits screen
 and the light in Chat's top bar.
 
 ## #7 Depends on
+
+Boundary deps, as `lib/oneiroi/huginn_muninn.ex` declares them: agathos-daimon, ethos, eunomia, kumbukumbu, seshat, sunna.
 
 The resident system for the row and the roster; the schedule for the
 dates and the firings; memory for the open capture failures; the bridge

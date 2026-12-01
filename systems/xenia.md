@@ -9,6 +9,11 @@ paths:
   - sdk/reader/**
   - priv/repo/migrations/*_xenia_*.exs
   - test/oneiroi/xenia/**
+  - test/fixtures/reader/**
+  - test/oneiroi_web/correspondence_routes_test.exs
+  - test/oneiroi_web/digest_routes_test.exs
+  - test/oneiroi_web/presence_routes_test.exs
+  - test/oneiroi_web/reader_kit_test.exs
 ---
 
 # xenia
@@ -83,6 +88,8 @@ machine, `design/correspondence-pipeline.md`). Target: the whole of spec
 §6.6, built in P5 (spec §14), with the reader on the hands runtime.
 
 ## #8 Depends on
+
+Boundary deps, as `lib/oneiroi/xenia.ex` declares them: seshat, sima-qian.
 
 The platform: the event store, the scope, the actor and the error
 catalog. The brain depends on it for the resident's tools; the web

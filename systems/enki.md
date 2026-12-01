@@ -1,7 +1,5 @@
 ---
-paths:
-  - lib/oneiroi/provisioner/**
-  - runtime/**
+paths: []
 ---
 
 # enki
@@ -20,7 +18,7 @@ it, so a design pass reaching for it finds a record rather than a gap.
 
 ## #1 Owns
 
-`lib/oneiroi/provisioner/**`, `runtime/**`, none of it in the tree yet.
+`lib/oneiroi/provisioner/**` and `runtime/**` once built; none of it is in the tree yet, so the file map is empty.
 
 ## #2 Standing decisions
 

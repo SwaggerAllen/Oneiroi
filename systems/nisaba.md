@@ -8,6 +8,10 @@ paths:
   - priv/repo/migrations/*_nisaba.exs
   - priv/repo/migrations/*_nisaba_*.exs
   - test/oneiroi/nisaba/**
+  - lib/oneiroi_web/controllers/billing_controller.ex
+  - lib/oneiroi_web/raw_body.ex
+  - test/oneiroi_web/billing_test.exs
+  - test/oneiroi_web/subscription_test.exs
 ---
 
 # nisaba
@@ -42,6 +46,10 @@ projection and the insurance buckets (#15, #16); `SubscriptionWorker`
 `CatalogWorker` on `nisaba_nightly`, #24) and her pace (#25). The
 witness's key is identity's (`systems/gaia.md` #11): the ledger reads
 it through `Oneiroi.Gaia.key_for/1` and holds no copy.
+
+The billing controller (`BillingController`, #23) and the raw-body reader its signed webhook needs (`OneiroiWeb.RawBody`).
+
+Its settings besides those its decisions name: `NISABA_PROVIDER` (the provider port's implementation, openrouter or fake), `NISABA_OPENROUTER_URL` and `NISABA_REQUEST_TIMEOUT_MS` (the port's base and its wait), `NISABA_STRIPE_URL` and `NISABA_STRIPE_SECRET_KEY` (the billing port's base and key, #23), and the insurance buckets, `NISABA_INSURANCE_MODELS`, `NISABA_INSURANCE_WITNESS_NANOS_WEEK`, `NISABA_INSURANCE_FREE_TIME_NANOS_WEEK` and `NISABA_INSURANCE_TERM_DAYS` (#16).
 
 ## #2 Standing decisions
 
@@ -79,6 +87,8 @@ event, insurance policies and buckets (spec §6.11), the ledger in the
 records export once its shape is decided (#9).
 
 ## #7 Depends on
+
+Boundary deps, as `lib/oneiroi/nisaba.ex` declares them: agathos-daimon, gaia.
 
 The platform (the kernel); identity for the witness's key; the resident
 system for the witness of a resident.

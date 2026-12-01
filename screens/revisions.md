@@ -1,13 +1,13 @@
 ---
-paths:
-  - client/src/screens/revisions/**
+paths: []
 ---
 
 # revisions
 
-Revisions (spec §10). Not built: this doc is the screen's file map and
-what the UI pass left for it, so a design pass finds a record rather
-than a gap. The state list lives in the stories alone once they exist
+Revisions (spec §10). Built inside the Soul tab, not as a screen of its own: Between you,
+Revisions, every revision with its reason, state and answer, and Propose
+a revision (screen:next-soul, whose file map holds it). This doc is what
+the first UI pass left for it; it has no file map of its own. The state list lives in the stories alone once they exist
 (DESIGN §4); nothing here names a state.
 
 ## #1 Shows

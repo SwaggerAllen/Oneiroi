@@ -61,7 +61,7 @@ defmodule Oneiroi.SimaQian.BackupTest do
              row(r.id)
   end
 
-  # sima-qian#65: Honcho retired, `honcho/` is left as the last run wrote
+  # sima-qian#76: Honcho retired, `honcho/` is left as the last run wrote
   # it, neither rewritten nor removed, and the soul commit is the identity
   # files' alone.
   test "a soul commit carries the identity files, and honcho/ stays as it was",
