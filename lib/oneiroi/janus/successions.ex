@@ -1143,11 +1143,16 @@ defmodule Oneiroi.Janus.Successions do
   and site. Her baseline is asked again on a failure up to
   `JANUS_BASELINE_ATTEMPTS` times before its failure is recorded; a
   candidate is asked once, since a candidate failing is evidence about
-  it. A stop is an answer, never retried here. An answer already
-  recorded records nothing again. When the last answer lands, every
+  it. A stop is an answer, never retried here, unless she already
+  chose to ask that question's stops again: then it is asked again
+  once, and `{:retry, jobs}` names the jobs for the worker to enqueue.
+  An answer already recorded records nothing again. When the last answer lands, every
   resident judge is woken to judge.
   """
-  @spec answer(String.t(), pos_integer(), String.t(), pos_integer()) :: :ok | {:error, term()}
+  @spec answer(String.t(), pos_integer(), String.t(), pos_integer()) ::
+          :ok
+          | {:retry, [{pos_integer(), String.t(), pos_integer(), String.t()}]}
+          | {:error, term()}
   def answer(resident_id, episode, kind, n) do
     with %{episode: ^episode, state: state, copy_id: copy} = row
          when state in ["screening", "judging"] <- status(resident_id),
@@ -1183,7 +1188,7 @@ defmodule Oneiroi.Janus.Successions do
       {:ok, events} ->
         _ = log_failure(kind, n, outcome)
         _ = follow(resident_id, events)
-        :ok
+        retries(events)
 
       # The record itself refused (janus#100): recorded as a failure of
       # its own, saying so, so the answer never waits for good.
@@ -1204,6 +1209,22 @@ defmodule Oneiroi.Janus.Successions do
         failed
     end
   end
+
+  # A stop landing on a question whose stops she chose to ask again is
+  # asked again at once (janus#100): its job, for the worker to enqueue.
+  defp retries(events) do
+    case jobs(events) do
+      [] -> :ok
+      jobs -> {:retry, jobs}
+    end
+  end
+
+  defp jobs(events),
+    do:
+      for(
+        %Events.AnswerRetried{} = e <- events,
+        do: {e.episode, e.kind, e.n, "#{e.why}@#{DateTime.to_iso8601(e.at)}"}
+      )
 
   defp log_failure(kind, n, {:failed, error}),
     do:
@@ -1307,12 +1328,7 @@ defmodule Oneiroi.Janus.Successions do
   defp retried(command) do
     with {:ok, events} <- dispatch(command) do
       _ = follow(command.id, events)
-
-      {:ok,
-       for(
-         %Events.AnswerRetried{} = e <- events,
-         do: {e.episode, e.kind, e.n, "#{e.why}@#{DateTime.to_iso8601(e.at)}"}
-       )}
+      {:ok, jobs(events)}
     end
   end
 

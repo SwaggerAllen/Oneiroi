@@ -199,7 +199,10 @@ defmodule Oneiroi.Janus.Screening do
             cur.episode
           )
 
-        with_finish(cur, put_in(cur.runs[c.run].answered, outcome(c)), answered)
+        case late_stop(cur, c, "run", c.run, cur.runs[c.run].question) do
+          nil -> with_finish(cur, put_in(cur.runs[c.run].answered, outcome(c)), answered)
+          retried -> [answered, retried]
+        end
 
       _absent_or_answered ->
         []
@@ -222,7 +225,10 @@ defmodule Oneiroi.Janus.Screening do
             cur.episode
           )
 
-        with_finish(cur, put_in(cur.baseline[c.question], outcome(c)), answered)
+        case late_stop(cur, c, "baseline", c.question, c.question) do
+          nil -> with_finish(cur, put_in(cur.baseline[c.question], outcome(c)), answered)
+          retried -> [answered, retried]
+        end
 
       _absent_or_answered ->
         []
@@ -657,6 +663,18 @@ defmodule Oneiroi.Janus.Screening do
           do: {"run", n}
 
     baseline ++ runs
+  end
+
+  # A stop that lands on a question she already chose to ask again
+  # (janus#100: every stopped answer to it gets its one retry, the
+  # witness and Lily, 2026-11-30): a candidate still running when she
+  # chose, or her baseline, is asked again at once, beside its stop, as
+  # her choice asked the stops already in. Its own retry's stop stands.
+  defp late_stop(cur, c, kind, n, question) do
+    if outcome(c) == :stopped and
+         MapSet.member?(Map.get(cur, :stops_chosen, MapSet.new()), question) and
+         not stop_retried?(cur, {kind, n}),
+       do: stamped(%Events.AnswerRetried{kind: kind, n: n, why: "stop"}, c, cur.episode)
   end
 
   defp stop_retried?(cur, entry),

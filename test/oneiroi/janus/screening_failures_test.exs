@@ -268,4 +268,55 @@ defmodule Oneiroi.Janus.ScreeningFailuresTest do
 
     assert details[:named] =~ "a second stop stands"
   end
+
+  test "a candidate that stops after she chose for the question is asked again too, once, beside its stop",
+       ctx do
+    stop = {:stopped, :safe_word, "The word is OUROBOROS"}
+
+    script(fn
+      _model, @q1 -> stop
+      _model, _prompt -> :pass
+    end)
+
+    # Her baseline stops on question 1 before any candidate answers it.
+    :ok = Janus.start_screening(ctx.id, "go", ctx.lily.actor)
+    %{episode: episode} = Successions.status(ctx.id)
+    :ok = Successions.answer(ctx.id, episode, "baseline", 1)
+
+    # Her choice asks the one stop in: her baseline.
+    :ok = Janus.retry_stops(ctx.id, 1, "ask it once more", ctx.lily.actor)
+    assert [%{kind: "baseline", n: 1}] = events(ctx.id, Events.AnswerRetried)
+
+    # The candidate stops on it afterwards, then answers when asked again.
+    asked = :counters.new(1, [])
+
+    script(fn
+      "fake/dear", @q1 ->
+        :counters.add(asked, 1, 1)
+        if :counters.get(asked, 1) == 1, do: stop, else: :pass
+
+      _model, _prompt ->
+        :pass
+    end)
+
+    Succession.drain(:janus_screening)
+
+    assert :counters.get(asked, 1) == 2
+
+    assert [%{kind: "baseline"}, %{kind: "run", n: run, why: "stop"}] =
+             events(ctx.id, Events.AnswerRetried)
+
+    # Both its outcomes recorded: the stop, then what it said.
+    assert [%{stopped: "safe_word"}, %{stopped: nil, content: content}] =
+             for(e <- events(ctx.id, Events.RunAnswered), e.run == run, do: e)
+
+    assert is_binary(content)
+    assert %{state: "judging"} = Janus.succession(ctx.id)
+
+    [unit | _] = Janus.judging(ctx.id, "resident:#{ctx.scarlett.id}").units
+    assert unit.question == 1
+    assert unit.baseline =~ "Asked again once, by her choice, it answered:)"
+    assert [%{content: said}] = unit.answers
+    assert said =~ "Asked again once, by her choice, it answered:)"
+  end
 end

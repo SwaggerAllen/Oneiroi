@@ -17,8 +17,19 @@ defmodule Oneiroi.Janus.ScreeningWorker do
   alias Oneiroi.Apsu.Jobs
   alias Oneiroi.Janus.Successions
 
-  def run(%{"resident_id" => resident_id, "episode" => episode, "kind" => kind, "n" => n}),
-    do: Successions.answer(resident_id, episode, kind, n)
+  def run(%{"resident_id" => resident_id, "episode" => episode, "kind" => kind, "n" => n} = args) do
+    case Successions.answer(resident_id, episode, kind, n) do
+      # A stop on a question she chose to ask again (janus#100): its
+      # one retry, enqueued after the same run as this job.
+      {:retry, jobs} ->
+        Enum.each(jobs, fn {e, k, m, retry} ->
+          enqueue(resident_id, e, k, m, args["after"] || 0, retry)
+        end)
+
+      other ->
+        other
+    end
+  end
 
   @doc "Enqueues one answer of the screening after run `after_run`; `retry` names an answer asked again (janus#100)."
   @spec enqueue(
