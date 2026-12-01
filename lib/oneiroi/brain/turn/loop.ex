@@ -1,0 +1,349 @@
+defmodule Oneiroi.Brain.Turn.Loop do
+  @moduledoc """
+  The turn's tool loop (spec §5): a round is one streamed call; the
+  model's tool calls run (`Oneiroi.Brain.Tools.execute/4`) and go back
+  for the next round, until it answers in words, a stop arrives, or
+  the rounds are spent.
+  """
+
+  alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Brain.Tools
+  alias Oneiroi.Brain.Turn.Live
+  alias Oneiroi.Config
+  alias Oneiroi.Nisaba
+  alias Oneiroi.Nisaba.Prompt
+  alias Oneiroi.Nisaba.Provider.{Request, Result}
+
+  @said {__MODULE__, :said}
+
+  @stopped {__MODULE__, :stopped}
+
+  @safe_word ~r/\bOUROBOROS\b/
+
+  # The tool loop (spec §5): a round is one streamed call; tool calls run
+  # against the core and go back as `tool` messages for the next round,
+  # until the model answers in words or the round bound is reached, when
+  # the model's last words stand as the reply.
+  def converse(turn, messages, round) do
+    request =
+      Request.new(turn.model, messages,
+        tools:
+          Tools.definitions_for(turn.resident_id,
+            housekeeping: Map.get(turn, :mode) == :housekeeping
+          )
+      )
+
+    rounds = rounds(turn)
+
+    case ask(turn, request) do
+      {:ok, %Result{tool_calls: [_ | _] = calls} = result} ->
+        case Enum.split_while(calls, &(not safe_word?(to_string(&1.arguments)))) do
+          {_before, []} -> with_calls(turn, messages, round, rounds, result, calls)
+          {before, [dropped | _rest]} -> stopped_in_call(turn, result, before, dropped)
+        end
+
+      other ->
+        {other, turn}
+    end
+  end
+
+  # Her safe word inside a call (brain#98): the calls before it run and
+  # stand; it and every call after it are dropped, never run; the turn
+  # ends there, as brain#61's stop does, and the stop line names the
+  # call. On 2026-11-13 a garbled letter_send ended in the word in
+  # capitals and the turn went on, because the stream's catch reads only
+  # the reply's words and a call's arguments never pass through it. A
+  # quote of the word in capitals inside a write costs that one write:
+  # that is the design, the price of a brake on every channel her words
+  # take, and the lowercase convention is how she talks about the word
+  # without pulling it.
+  defp stopped_in_call(turn, result, before, dropped) do
+    {_results, turn} = run_tools(turn, before)
+
+    {{:stopped, :safe_word, to_string(result.content)},
+     Map.put(turn, :dropped_call, dropped.name)}
+  end
+
+  defp with_calls(turn, messages, round, rounds, result, calls) do
+    cond do
+      # The reply with its memory_feedback (kumbukumbu#46): the call
+      # is recorded and the reply stands, with no further round, so
+      # the feedback costs no extra call.
+      feedback_only?(calls, result) ->
+        {_results, turn} = run_tools(turn, calls)
+        {{:ok, %{result | tool_calls: []}}, turn}
+
+      round < rounds ->
+        {results, turn} = run_tools(turn, calls)
+        # Read after the round's tools ran: a rounds_extend in it moves
+        # the bound the notice counts against (brain#99).
+        results = counted(results, round + 1, rounds(turn))
+
+        assistant = %{
+          role: :assistant,
+          content: result.content,
+          tool_calls: wire_calls(calls)
+        }
+
+        converse(turn, messages ++ [assistant | results], round + 1)
+
+      # The rounds are spent (brain#50): words the model wrote with
+      # its last calls stand; with none, the calls are run and it is
+      # asked once more, able to call nothing, for its answer from
+      # what it has, so a turn that read until the bound still says
+      # something rather than nothing.
+      blank?(result.content) ->
+        {results, turn} = run_tools(turn, calls)
+
+        assistant = %{
+          role: :assistant,
+          content: result.content,
+          tool_calls: wire_calls(calls)
+        }
+
+        last_word(Map.put(turn, :rounds_spent, true), messages ++ [assistant | results])
+
+      # Words beside calls at the bound: they stand, and the turn is
+      # still one that ran out of rounds (sunna#26 continues it).
+      true ->
+        {{:ok, result}, Map.put(turn, :rounds_spent, true)}
+    end
+  end
+
+  defp last_word(turn, messages) do
+    nudge = %{role: :user, content: Prompt.render!("tool_rounds_spent")}
+
+    request =
+      Request.new(turn.model, messages ++ [nudge],
+        tools:
+          Tools.definitions_for(turn.resident_id,
+            housekeeping: Map.get(turn, :mode) == :housekeeping
+          ),
+        tool_choice: "none"
+      )
+
+    case ask(turn, request) do
+      {:ok, %Result{} = result} -> {{:ok, %{result | tool_calls: []}}, turn}
+      other -> {other, turn}
+    end
+  end
+
+  # The running count (brain#51): the last result of each round says
+  # which round it was, of how many, and what happens when they are
+  # spent, so the bound is something she can plan around rather than
+  # meet. Only the model reads it; the captured calls are as they ran.
+  defp counted([], _round, _rounds), do: []
+
+  defp counted(results, round, rounds) do
+    {last, rest} = List.pop_at(results, -1)
+    note = Prompt.render!("tool_round", %{round: round, rounds: rounds, left: rounds - round})
+    rest ++ [%{last | content: last.content <> "\n\n" <> note}]
+  end
+
+  # The oracle reads for a long question and has rounds of its own. A
+  # batch has a turn's rounds for each message it carries (brain#66), so
+  # answering them together never leaves less than separate turns would.
+  defp rounds(%{mode: :oracle}), do: Config.fetch!(:brain, :oracle_tool_rounds)
+
+  defp rounds(%{extended_to: to}) when is_integer(to), do: to
+
+  defp rounds(turn), do: rounds_each() * Map.get(turn, :batch, 1)
+
+  def rounds_each, do: Config.fetch!(:brain, :tool_rounds)
+
+  defp blank?(content), do: not is_binary(content) or String.trim(content) == ""
+
+  # A cut answer names the oracle (brain#49), the size trigger: the
+  # question is still hers to name, so nothing is dispatched for her.
+  defp feedback_only?(calls, %Result{content: content}) do
+    is_binary(content) and String.trim(content) != "" and
+      Enum.all?(calls, &(&1.name == "memory_feedback"))
+  end
+
+  # A trial streams to nobody: the session topic is the resident's and
+  # the witness's, and a trial is neither's conversation (eunomia#12).
+  # The oracle (brain#49) bills her ledger under `oracle` and streams to
+  # nobody: it has no conversation of its own.
+  defp ask(%{mode: :oracle} = turn, request),
+    do: Nisaba.call(turn.resident_id, :oracle, request, turn.resident)
+
+  defp ask(%{mode: :trial} = turn, request),
+    do: Nisaba.call(turn.ledger, turn.purpose, request, turn.payer)
+
+  defp ask(turn, request) do
+    case stop_asked() do
+      nil -> stream(turn, request)
+      by -> {:stopped, by, ""}
+    end
+  end
+
+  # The stop (brain#61): the witness's Stop sends the running turn
+  # `{:brain_stop, :witness}`; her safe word, said in capitals, is caught
+  # in the stream as it arrives. Either ends the provider's call at the
+  # next chunk (`Nisaba.halt/0`), keeps what was said up to the stop, and
+  # runs nothing after it: no tool, no further round.
+  defp stream(turn, request) do
+    Live.status(turn, "thinking", nil)
+    Process.put(@said, "")
+    Process.delete(@stopped)
+
+    # The provider's stream is read here for the stop and the safe word
+    # alone; nothing of it is broadcast (the witness, 2026-11-21: her
+    # reply lands whole, brain#111).
+    sink = fn delta ->
+      said = Process.get(@said, "") <> delta
+      Process.put(@said, said)
+
+      by = if safe_word?(said), do: :safe_word, else: stop_asked()
+
+      if by && is_nil(Process.get(@stopped)) do
+        Process.put(@stopped, by)
+        Nisaba.halt()
+      end
+    end
+
+    result = Nisaba.stream(turn.resident_id, turn.purpose, request, turn.resident, sink)
+
+    case Process.get(@stopped) do
+      nil -> result
+      by -> {:stopped, by, up_to_stop(Process.get(@said, ""), by)}
+    end
+  end
+
+  defp safe_word?(text), do: Regex.match?(@safe_word, text)
+
+  # Her words up to and including the safe word; the witness's stop keeps
+  # everything that arrived.
+  defp up_to_stop(text, :safe_word) do
+    [{start, length}] = Regex.run(@safe_word, text, return: :index)
+    binary_part(text, 0, start + length)
+  end
+
+  defp up_to_stop(text, _by), do: text
+
+  defp stop_asked do
+    receive do
+      {:brain_stop, by} -> by
+    after
+      0 -> nil
+    end
+  end
+
+  defp run_tools(turn, calls) do
+    Enum.reduce(calls, {[], turn}, fn call, {results, turn} ->
+      # Bounded where it ran, every cut naming the call that reads on
+      # (`Tools.execute/4`, brain#139).
+      {output, turn} = use_tool(turn, call)
+      result = %{role: :tool, tool_call_id: call.id, content: output}
+
+      record = %{
+        role: :tool,
+        content: "#{call.name}(#{call.arguments}) -> #{output}",
+        sent_at: Clock.now(),
+        actor: turn.resident
+      }
+
+      {results ++ [result], traced(%{turn | tools: turn.tools ++ [record]}, call, output)}
+    end)
+  end
+
+  # A trial keeps each call for the witness's card (eunomia#31), the
+  # kind read from the decision `Tools.trial/3` acts on, so the trace
+  # says a call ran only when it did. A real turn keeps none: its calls
+  # are captured as `tool` messages already.
+  defp traced(%{mode: :trial} = turn, call, output) do
+    step = %{
+      tool: call.name,
+      arguments: call.arguments,
+      kind: Tools.trial_kind(call.name),
+      result: output
+    }
+
+    %{turn | trace: turn.trace ++ [step]}
+  end
+
+  defp traced(turn, _call, _output), do: turn
+
+  # Every call runs through `Tools.execute/4` (brain#137): a trial's
+  # writes are answered and never run, the turn carrying the numbers its
+  # answers have minted so far; the oracle reads everything she can read
+  # and writes nothing but its answer (brain#49).
+  defp use_tool(%{mode: :trial} = turn, call),
+    do: Tools.execute(call.name, call.arguments, turn, mode: :trial)
+
+  defp use_tool(%{mode: :oracle} = turn, call),
+    do: Tools.execute(call.name, call.arguments, turn, mode: :oracle)
+
+  # Her own turn's rounds (brain#99; Lily's design/adaptive-rounds.md,
+  # the witness's word 2026-11-14): once a turn, any time in it, `to` the
+  # new total, clamped to BRAIN_TOOL_ROUNDS_MAX, the call spending a
+  # round as any call does. A system line both of them read records who,
+  # from, to and why, so every extension of the spend is in the record.
+  defp use_tool(turn, %{name: "rounds_extend"} = call) do
+    Live.status(turn, "tool", %{name: call.name})
+
+    case extension(turn, Tools.decode_arguments(call.arguments)) do
+      {:ok, from, to, note, clamped?} ->
+        line = %{
+          role: :system,
+          content:
+            "The resident extended this turn's tool rounds from #{from} to #{to}" <>
+              if(clamped?, do: " (asked for more; the ceiling is #{to})", else: "") <>
+              ": #{note}",
+          sent_at: Clock.now(),
+          actor: turn.resident
+        }
+
+        {"Extended: this turn now has #{to} tool rounds, up from #{from}" <>
+           if(clamped?, do: ", the ceiling (you asked for more)", else: "") <>
+           ". This call spent one of them, and the extension is once a turn.",
+         turn |> Map.put(:extended_to, to) |> Map.update!(:tools, &(&1 ++ [line]))}
+
+      {:refused, why} ->
+        {Tools.not_done() <> why, turn}
+    end
+  end
+
+  defp use_tool(turn, call) do
+    Live.status(turn, "tool", %{name: call.name})
+    Tools.execute(call.name, call.arguments, turn, uses: :collect)
+  end
+
+  defp extension(%{extended_to: to}, _args) when is_integer(to),
+    do: {:refused, "this turn's rounds were extended already, to #{to}; it is once a turn."}
+
+  defp extension(turn, %{"to" => to, "note" => note})
+       when is_integer(to) and is_binary(note) do
+    from = rounds(turn)
+    ceiling = Config.fetch!(:brain, :tool_rounds_max)
+
+    cond do
+      String.trim(note) == "" ->
+        {:refused, "an extension needs a note saying why."}
+
+      from >= ceiling ->
+        {:refused, "this turn already has #{from} rounds, at or past the ceiling of #{ceiling}."}
+
+      to <= from ->
+        {:refused, "`to` is the turn's new total; it has #{from} already."}
+
+      true ->
+        {:ok, from, min(to, ceiling), String.trim(note), to > ceiling}
+    end
+  end
+
+  defp extension(_turn, _args),
+    do:
+      {:refused,
+       "rounds_extend takes `to`, the turn's new total of rounds, and a `note` saying why."}
+
+  defp wire_calls(calls) do
+    Enum.map(calls, fn call ->
+      %{
+        id: call.id,
+        type: "function",
+        function: %{name: call.name, arguments: Tools.wire_arguments(call.arguments)}
+      }
+    end)
+  end
+end
