@@ -31,6 +31,32 @@ defmodule OneiroiWeb.HouseChannelTest do
     assert_push "notice", %{stream: "queue", kind: "ProjectOpened"}, 5_000
   end
 
+  # A task has its own stream since sunna#124; its moves are still the
+  # queue's notices, which the Work page and the bell follow.
+  test "a move on a task is heard as the queue's, as before tasks had streams", ctx do
+    lily = Actor.new(:resident, ctx.resident.id)
+    h = ctx.witness.id
+    :ok = Oneiroi.Sunna.queue_open_project(h, %{slug: "p", name: "P"}, lily)
+
+    {:ok, n} =
+      Oneiroi.Sunna.queue_open_task(
+        h,
+        %{
+          project: "p",
+          slug: "t",
+          title: "T",
+          outcome: "done",
+          layers: [[%{name: "Draft", type: "draft", assignee: "resident:#{ctx.resident.id}"}]]
+        },
+        lily
+      )
+
+    {:ok, _reply, _socket} = join_as(ctx.witness.id, h)
+    :ok = Oneiroi.Sunna.queue_take(h, n, "#{n}.1", lily)
+
+    assert_push "notice", %{stream: "queue", kind: "ActivityTaken"}, 5_000
+  end
+
   # The witness, 2026-11-26: pages are pushed to, not polled; the
   # charter's page hears its household's own stream.
   test "`house:mine` is the caller's household, and its charter's changes arrive", ctx do

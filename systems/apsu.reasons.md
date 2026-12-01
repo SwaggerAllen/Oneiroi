@@ -204,3 +204,6 @@ A timer is wrong twice: late when something changed, and a read for nothing when
 
 ## #35
 A page that runs old code against a new server fails in ways that look like new bugs, and the witness spent a day of them on one restart; the rejoin after a deploy is the moment the page can know, so it is told then.
+
+## #36
+Where the queue keeps its events is the queue's business; what a page follows is the queue. Renaming the notice would have made every page that follows `queue` deaf to its own tasks the day the streams split, for no change it could see.
