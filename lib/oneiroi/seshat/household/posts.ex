@@ -9,6 +9,7 @@ defmodule Oneiroi.Seshat.Household.Posts do
   """
 
   alias Oneiroi.Actor
+  alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Household.Core
   alias Oneiroi.Seshat.Household.Documents
   alias Oneiroi.Seshat.Household.Files
@@ -16,18 +17,20 @@ defmodule Oneiroi.Seshat.Household.Posts do
   alias Oneiroi.Seshat.Household.Mentions
   alias Oneiroi.Seshat.Household.Replies
   alias Oneiroi.Seshat.Kinds
+  alias Oneiroi.Seshat.Workspace
 
   @trunk "trunk.md"
 
   @doc false
-  def post(%Actor{} = actor, attrs) when is_map(attrs) do
+  # `space:` names the workspace (seshat#114): the house, the default, or
+  # `{:succession, id}`.
+  def post(%Actor{} = actor, attrs, opts \\ []) when is_map(attrs) do
     attrs = Map.new(attrs, fn {k, v} -> {to_string(k), v} end)
 
-    with {:ok, w} <- Core.workspace(actor),
+    with {:ok, w} <- Core.workspace(actor, Keyword.get(opts, :space, :house)),
          :ok <- Core.may_post(actor, w),
+         :ok <- no_ballot(w, attrs["ballot"]),
          {:ok, view} <- Core.provision(w) do
-      household_id = w.id
-
       case {attrs["kind"] || "thread", attrs["doc"]} do
         # A document has one thread in the house (seshat#109): a post on
         # one that has it is a reply there, or, with no words, the thread.
@@ -36,7 +39,7 @@ defmodule Oneiroi.Seshat.Household.Posts do
 
         {"thread", _none} ->
           post_thread(actor, w, view, attrs)
-          |> Replies.rounds_after(household_id, actor, attrs)
+          |> Replies.rounds_after(w, actor, attrs)
           |> Mentions.mentioned(w, actor, attrs, nil)
 
         _document ->
@@ -47,19 +50,30 @@ defmodule Oneiroi.Seshat.Household.Posts do
 
   defp doc_post(actor, w, view, attrs, nil) do
     Documents.post_doc_thread(actor, w, view, attrs)
-    |> Replies.rounds_after(w.id, actor, attrs)
+    |> Replies.rounds_after(w, actor, attrs)
     |> Mentions.mentioned(w, actor, attrs, nil)
   end
 
-  defp doc_post(actor, _w, _view, attrs, t), do: on_existing(actor, t, attrs)
+  defp doc_post(actor, w, _view, attrs, t), do: on_existing(actor, w, t, attrs)
 
-  defp on_existing(actor, t, attrs) do
+  # A ballot is the house's (seshat#63); a succession's workspace runs
+  # none (seshat#114).
+  defp no_ballot(_w, nil), do: :ok
+
+  defp no_ballot(w, _ballot) do
+    if Workspace.runs?(w, :ballots),
+      do: :ok,
+      else: {:error, Error.new(:seshat_workspace_off, :seshat_workspace_no_ballots)}
+  end
+
+  defp on_existing(actor, w, t, attrs) do
     text = to_string(attrs["content"] || "")
 
     if String.trim(text) == "" do
       {:ok, Map.merge(t, %{existing: true, ballot: nil})}
     else
-      with {:ok, r} <- Replies.reply(actor, t.path, %{"content" => text}),
+      with {:ok, r} <-
+             Replies.reply(actor, t.path, %{"content" => text}, space: Workspace.space(w)),
            do: {:ok, Map.merge(t, %{existing: true, reply: r.number, ballot: nil})}
     end
   end
@@ -81,7 +95,7 @@ defmodule Oneiroi.Seshat.Household.Posts do
     thread = "threads/" <> Files.fresh_id(view, title)
     by = Core.author(w, actor)
 
-    with :ok <- Gate.gate(actor, w.id, view, thread, :post),
+    with :ok <- Gate.gate(actor, w, view, thread, :post),
          {:ok, opened} <- Documents.open_ballot(w.id, thread, ballot, actor),
          meta = Documents.thread_meta(title, by, actor) ++ Documents.ballot_meta(opened),
          path = Path.join(thread, @trunk),

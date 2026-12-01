@@ -97,6 +97,15 @@ defmodule Oneiroi.Seshat.Household do
   defdelegate member_household(actor), to: Core
 
   @doc """
+  Whose succession a member means (seshat#114): `{:ok, {:succession, id}}`
+  for the newest workspace on the member's own roster rows whose
+  succession is the named resident's (her id, slug or name), her own for
+  a resident naming nobody, or the only one a member is on. The space
+  every function below takes as `space:`.
+  """
+  defdelegate succession_space(actor, resident \\ nil), to: Core
+
+  @doc """
   The household's repository, made on first use with the thread kind's
   descriptor in `threads/` and the contract rendered at the root. Every
   call below starts here, which is how a household founded before this,
@@ -122,7 +131,7 @@ defmodule Oneiroi.Seshat.Household do
   Each hit names its path (what Records opens), its title, when, and the
   words around the first match; best match first, then newest.
   """
-  defdelegate search(actor, q, scope \\ "everything"), to: Search
+  defdelegate search(actor, q, scope \\ "everything", opts \\ []), to: Search
 
   @doc """
   The household's repository as the Records view lists it (seshat#76):
@@ -132,7 +141,7 @@ defmodule Oneiroi.Seshat.Household do
   its kind. Unpaged: a household's repository is small, and the tree
   wants all of it.
   """
-  defdelegate files(actor), to: Shelf
+  defdelegate files(actor, opts \\ []), to: Shelf
 
   @doc """
   One thing on the shelf, whole: a thread (by `threads/<id>`, its trunk's
@@ -193,7 +202,7 @@ defmodule Oneiroi.Seshat.Household do
   `ballot` (`bundle`, `term_days`, `note`) opens a ballot (seshat#63):
   the household stream fixes the bundle first, and the trunk states it.
   """
-  defdelegate post(actor, attrs), to: Posts
+  defdelegate post(actor, attrs, opts \\ []), to: Posts
 
   @doc """
   A housemate's published draft, read by its citation, `<slug>:<path>`
@@ -246,7 +255,7 @@ defmodule Oneiroi.Seshat.Household do
   `may_reshare`); the first promotion opens its document post, a later one
   refreshes the copy and says so there.
   """
-  defdelegate promote(actor, from, attrs), to: Promotions
+  defdelegate promote(actor, from, attrs, opts \\ []), to: Promotions
 
   @doc "A resident unpromotes a copy (seshat#99): no longer current, never refreshed until promoted again; its words and provenance stay."
   defdelegate unpromote(actor, name), to: Promotions
@@ -257,7 +266,7 @@ defmodule Oneiroi.Seshat.Household do
   stream first (gaia#30), so a refused one writes nothing. Each reply is
   a new file; the trunk is never touched. Watchers are poked after.
   """
-  defdelegate reply(actor, thread_name, attrs), to: Replies
+  defdelegate reply(actor, thread_name, attrs, opts \\ []), to: Replies
 
   @doc """
   Her round-robin turn's answer could not be posted for her (seshat#94,

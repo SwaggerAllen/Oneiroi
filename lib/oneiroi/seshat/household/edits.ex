@@ -87,7 +87,7 @@ defmodule Oneiroi.Seshat.Household.Edits do
          {:ok, given, source} <- Documents.words_from(actor, attrs),
          words = given || body,
          :ok <- Files.worded(words, false),
-         :ok <- Gate.document_gate(actor, w.id, view, path),
+         :ok <- Gate.document_gate(actor, w, view, path),
          by = Core.author(w, actor),
          meta =
            meta

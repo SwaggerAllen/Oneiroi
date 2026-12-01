@@ -35,15 +35,20 @@ defmodule Oneiroi.Seshat.Household.Promotions do
   alias Oneiroi.Seshat.Household.Files
   alias Oneiroi.Seshat.Household.Posts
   alias Oneiroi.Seshat.Published
+  alias Oneiroi.Seshat.Workspace
   alias Oneiroi.SimaQian.Repos
 
   @terms ~w(workspace_only may_reshare)
 
   @doc false
-  def promote(%Actor{kind: :resident, id: id} = actor, from, attrs) when is_map(attrs) do
+  # `space:` names the workspace (seshat#114): the house, the default, or
+  # `{:succession, id}`, its copy's audience the workspace's.
+  def promote(actor, from, attrs, opts \\ [])
+
+  def promote(%Actor{kind: :resident, id: id} = actor, from, attrs, opts) when is_map(attrs) do
     terms = attrs["terms"] || "workspace_only"
 
-    with {:ok, w} <- Core.workspace(actor),
+    with {:ok, w} <- Core.workspace(actor, Keyword.get(opts, :space, :house)),
          :ok <- Core.may_post(actor, w),
          :ok <- terms_ok(terms),
          {:ok, %{slug: slug}} <- AgathosDaimon.fetch(id) |> found(),
@@ -62,11 +67,11 @@ defmodule Oneiroi.Seshat.Household.Promotions do
       }
 
       Files.locked(w, fn view -> mirror(actor, w, view, snapshot) end)
-      |> thread(actor, copy, title)
+      |> thread(actor, w, copy, title)
     end
   end
 
-  def promote(%Actor{}, _from, _attrs),
+  def promote(%Actor{}, _from, _attrs, _opts),
     do: {:error, Error.new(:seshat_household_invalid, :seshat_household_promote_witness)}
 
   @doc false
@@ -173,14 +178,14 @@ defmodule Oneiroi.Seshat.Household.Promotions do
 
   # The copy's one document post, opened at its first promotion; a later
   # promotion is told in it by the draft-changed line instead.
-  defp thread({:ok, %{new: true} = p}, actor, copy, title) do
-    case Posts.post(actor, %{"doc" => copy, "title" => "On #{title}"}) do
+  defp thread({:ok, %{new: true} = p}, actor, w, copy, title) do
+    case Posts.post(actor, %{"doc" => copy, "title" => "On #{title}"}, space: Workspace.space(w)) do
       {:ok, %{path: thread}} -> {:ok, Map.put(p, :thread, thread)}
       _refused -> {:ok, Map.put(p, :thread, nil)}
     end
   end
 
-  defp thread(result, _actor, _copy, _title), do: result
+  defp thread(result, _actor, _w, _copy, _title), do: result
 
   defp mark_unpromoted(actor, w, view, copy) do
     with text when is_binary(text) <- Files.file(view, copy) || not_promoted(copy) do

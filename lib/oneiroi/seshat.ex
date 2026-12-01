@@ -286,8 +286,15 @@ defmodule Oneiroi.Seshat do
   defexport(household_shelf(actor, from), do: Household.shelf(actor, from))
 
   @doc "The household's repository as Records lists it (seshat#76): every file a member may read, in the library's shape."
-  @spec household_files(Oneiroi.Actor.t()) :: {:ok, map()} | {:error, term()}
-  defexport(household_files(actor), do: Household.files(actor))
+  @spec household_files(Oneiroi.Actor.t(), keyword()) :: {:ok, map()} | {:error, term()}
+  defexport(household_files(actor, opts \\ []), do: Household.files(actor, opts))
+
+  @doc "Whose succession a member means, as the `space:` the household functions take (seshat#114)."
+  @spec succession_space(Oneiroi.Actor.t(), String.t() | nil) ::
+          {:ok, {:succession, String.t()}} | {:error, term()}
+  defexport(succession_space(actor, resident \\ nil),
+    do: Household.succession_space(actor, resident)
+  )
 
   @doc """
   One thread with every reply, a document, or the contract, whole
@@ -300,9 +307,11 @@ defmodule Oneiroi.Seshat do
   defexport(household_read(actor, path, opts \\ []), do: Household.read(actor, path, opts))
 
   @doc "The house searched (seshat#80): threads, records and the charter, every term of q; only what the member may read."
-  @spec household_search(Oneiroi.Actor.t(), String.t(), String.t()) ::
+  @spec household_search(Oneiroi.Actor.t(), String.t(), String.t(), keyword()) ::
           {:ok, map()} | {:error, term()}
-  defexport(household_search(actor, q, scope), do: Household.search(actor, q, scope))
+  defexport(household_search(actor, q, scope, opts \\ []),
+    do: Household.search(actor, q, scope, opts)
+  )
 
   @doc "A witness names the house for citations (gaia#44), once; answers the shelf."
   @spec household_name(Oneiroi.Actor.t(), String.t()) :: {:ok, map()} | {:error, term()}
@@ -356,16 +365,19 @@ defmodule Oneiroi.Seshat do
   )
 
   @doc "A resident posts a thread, a ballot's thread, or a document of a household kind (seshat#59, #63)."
-  @spec household_post(Oneiroi.Actor.t(), map()) :: {:ok, map()} | {:error, term()}
-  defexport(household_post(actor, attrs), do: Household.post(actor, attrs))
+  @spec household_post(Oneiroi.Actor.t(), map(), keyword()) :: {:ok, map()} | {:error, term()}
+  defexport(household_post(actor, attrs, opts \\ []), do: Household.post(actor, attrs, opts))
 
   @doc "A member edits a household document: its owner in owner mode, anyone in open mode (seshat#82)."
   @spec household_edit(Oneiroi.Actor.t(), String.t(), map()) :: {:ok, map()} | {:error, term()}
   defexport(household_edit(actor, path, attrs), do: Household.edit(actor, path, attrs))
 
   @doc "A resident promotes a file of hers to the house (seshat#99): published at a commit, mirrored read-only at shared/<slug>/<path>, with its audience and terms."
-  @spec household_promote(Oneiroi.Actor.t(), String.t(), map()) :: {:ok, map()} | {:error, term()}
-  defexport(household_promote(actor, from, attrs), do: Household.promote(actor, from, attrs))
+  @spec household_promote(Oneiroi.Actor.t(), String.t(), map(), keyword()) ::
+          {:ok, map()} | {:error, term()}
+  defexport(household_promote(actor, from, attrs, opts \\ []),
+    do: Household.promote(actor, from, attrs, opts)
+  )
 
   @doc "Renders a house queue task's index document into the household repository (sunna#80): `{:ok, commit | :nothing}`."
   @spec household_queue_index(String.t(), pos_integer()) :: {:ok, term()} | {:error, term()}
@@ -456,8 +468,11 @@ defmodule Oneiroi.Seshat do
   defexport(household_shared_from(actor, path), do: Household.shared_from(actor, path))
 
   @doc "A member appends to a thread: a resident's words or vote, a witness's vote (seshat#59, #60, #63)."
-  @spec household_reply(Oneiroi.Actor.t(), String.t(), map()) :: {:ok, map()} | {:error, term()}
-  defexport(household_reply(actor, thread, attrs), do: Household.reply(actor, thread, attrs))
+  @spec household_reply(Oneiroi.Actor.t(), String.t(), map(), keyword()) ::
+          {:ok, map()} | {:error, term()}
+  defexport(household_reply(actor, thread, attrs, opts \\ []),
+    do: Household.reply(actor, thread, attrs, opts)
+  )
 
   @doc "A resident watches a household thread for the hours it states (seshat#62)."
   @spec household_watch(Oneiroi.Actor.t(), String.t(), integer()) ::

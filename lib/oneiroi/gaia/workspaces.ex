@@ -20,6 +20,7 @@ defmodule Oneiroi.Gaia.Workspaces do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Gaia.Commands
   alias Oneiroi.Gaia.Error
+  alias Oneiroi.Gaia.Households
   alias Oneiroi.Gaia.Store
   alias Oneiroi.Gaia.WorkspaceRouter
   alias Oneiroi.Repo
@@ -121,8 +122,28 @@ defmodule Oneiroi.Gaia.Workspaces do
          )}
       end)
 
-    Enum.map(residents, &%{kind: "resident", id: &1.resident_id, joined_at: &1.joined_at}) ++
-      Enum.map(witnesses, &%{kind: "witness", id: &1.account_id, joined_at: &1.joined_at})
+    # Named as the house names its members (seshat#114): a resident by her
+    # name, a witness by the name they gave, else whose witness they are.
+    named = Map.new(residents, &{&1.resident_id, Households.resident_name(&1.resident_id)})
+
+    Enum.map(
+      residents,
+      &%{
+        kind: "resident",
+        id: &1.resident_id,
+        name: named[&1.resident_id],
+        joined_at: &1.joined_at
+      }
+    ) ++
+      Enum.map(
+        witnesses,
+        &%{
+          kind: "witness",
+          id: &1.account_id,
+          name: Households.witness_name(&1.account_id, named),
+          joined_at: &1.joined_at
+        }
+      )
   end
 
   @doc """

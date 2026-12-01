@@ -16,6 +16,7 @@ defmodule Oneiroi.Seshat.Household.Mentions do
   alias Oneiroi.Seshat.Household.Core
   alias Oneiroi.Seshat.Household.Files
   alias Oneiroi.Seshat.Household.Wakes
+  alias Oneiroi.Seshat.Workspace
 
   @house_wake_worker :"Elixir.Oneiroi.Seshat.HouseholdTurnWorker"
 
@@ -31,6 +32,14 @@ defmodule Oneiroi.Seshat.Household.Mentions do
   # note. A wake is a request, never an obligation.
   def mentioned({:ok, posted} = ok, workspace, %Actor{} = actor, attrs, reply) do
     w = Core.house(workspace)
+
+    # A succession's workspace mentions nobody (seshat#114).
+    if Workspace.runs?(w, :mentions), do: mention(ok, posted, w, actor, attrs, reply), else: ok
+  end
+
+  def mentioned(other, _household_id, _actor, _attrs, _reply), do: other
+
+  defp mention(ok, posted, w, actor, attrs, reply) do
     household_id = w.id
     text = "#{attrs["title"]}\n#{attrs["content"]}"
     by = Core.author(w, actor)
@@ -52,8 +61,6 @@ defmodule Oneiroi.Seshat.Household.Mentions do
 
     ok
   end
-
-  def mentioned(other, _household_id, _actor, _attrs, _reply), do: other
 
   # Where the thread's rounds run, a resident in them is woken by her turn,
   # which the mention moved first (gaia#59), never by the mention as well;

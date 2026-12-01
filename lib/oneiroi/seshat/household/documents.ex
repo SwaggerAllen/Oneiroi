@@ -56,7 +56,7 @@ defmodule Oneiroi.Seshat.Household.Documents do
     by = Core.author(w, actor)
     commit = Files.doc_commit(view, path)
 
-    with :ok <- Gate.gate(actor, w.id, view, thread, :post),
+    with :ok <- Gate.gate(actor, w, view, thread, :post),
          meta =
            thread_meta(title, by, actor) ++
              [{"doc", path}] ++ Files.optional("doc_commit", commit),
@@ -294,7 +294,7 @@ defmodule Oneiroi.Seshat.Household.Documents do
     by = Core.author(w, actor)
     meta = thread_meta(title || Path.basename(path, ".md"), by, actor) ++ sharing
 
-    with :ok <- Gate.document_gate(actor, w.id, view, path),
+    with :ok <- Gate.document_gate(actor, w, view, path),
          false <- Files.has?(view, path),
          changes = [
            {:create, path, Files.render(meta, text)} | Core.descriptor(view, Kinds.kind_of(path))

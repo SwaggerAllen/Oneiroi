@@ -16,15 +16,16 @@ defmodule Oneiroi.Seshat.Household.Search do
   @beats "BEATS.md"
 
   @doc false
-  def search(%Actor{} = actor, q, scope \\ "everything") do
+  # `space:` names the workspace (seshat#114): the house, the default, or
+  # `{:succession, id}`, whose charter is WORKSPACE.md.
+  def search(%Actor{} = actor, q, scope \\ "everything", opts \\ []) do
     terms = q |> to_string() |> String.downcase() |> String.split(~r/\s+/, trim: true)
 
-    with {:ok, w} <- Core.workspace(actor),
-         household_id = w.id,
+    with {:ok, w} <- Core.workspace(actor, Keyword.get(opts, :space, :house)),
          {:ok, view} <- Core.provision(w) do
       hits =
         actor
-        |> searchable(household_id, view, scope)
+        |> searchable(w, view, scope)
         |> Enum.map(&hit(&1, terms))
         |> Enum.reject(&is_nil/1)
         |> Enum.sort_by(&{&1.score, &1.at || ""}, :desc)
@@ -35,12 +36,12 @@ defmodule Oneiroi.Seshat.Household.Search do
     end
   end
 
-  defp searchable(actor, household_id, view, scope) do
+  defp searchable(actor, w, view, scope) do
     threads =
       if scope in ["everything", "threads"] do
         for id <- Files.thread_ids(view),
             {:ok, t} = Files.load_thread(view, "threads/" <> id),
-            Reading.visible?(actor, household_id, Files.ids(t)) do
+            Reading.visible?(actor, w, Files.ids(t)) do
           %{
             type: "thread",
             path: "threads/" <> id,
@@ -55,7 +56,7 @@ defmodule Oneiroi.Seshat.Household.Search do
 
     documents =
       if scope in ["everything", "records"] do
-        for d <- Files.documents(view), Reading.visible?(actor, household_id, [d.by_id]) do
+        for d <- Files.documents(view), Reading.visible?(actor, w, [d.by_id]) do
           {_meta, body} = view |> Files.file(d.path) |> to_string() |> Files.frontmatter()
           %{type: "document", path: d.path, title: d.title, at: d.posted_at, text: body}
         end
@@ -65,10 +66,7 @@ defmodule Oneiroi.Seshat.Household.Search do
 
     charter =
       if scope in ["everything", "charter"] do
-        for {path, title} <- [
-              {@contract, "The household contract"},
-              {@beats, "The household's beats"}
-            ],
+        for {path, title} <- charter(w),
             text = Files.file(view, path),
             is_binary(text),
             do: %{type: "charter", path: path, title: title, at: nil, text: text}
@@ -78,6 +76,11 @@ defmodule Oneiroi.Seshat.Household.Search do
 
     threads ++ documents ++ charter
   end
+
+  defp charter(%{kind: :succession}), do: [{"WORKSPACE.md", "The succession's workspace"}]
+
+  defp charter(_house),
+    do: [{@contract, "The household contract"}, {@beats, "The household's beats"}]
 
   # Every term somewhere in its title or words; the score counts them.
   defp hit(_item, []), do: nil

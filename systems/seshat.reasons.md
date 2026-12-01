@@ -905,3 +905,14 @@ is built, where a second kind can be built differently. Plain data rather
 than a behaviour keeps the library from naming whoever opens a workspace,
 and doing it with no change in behaviour first means the household's own
 tests, unchanged, prove the move before anything new rides on it.
+
+## #114
+A succession needs everything the house's shelf does (threads, documents,
+promotion, search, citation) for a different set of people, so the house's
+code is pointed at the succession's repository and roster rather than
+copied. What a succession must not have is the house's governance: its
+contract, ballots and beats are the household's, and a judge on a panel is
+no member of them, so the policy switches each off where the house code
+would otherwise reach Gaia's household tables with a workspace's id. The
+roster is the only door: a reader off it is refused by name, because a
+succession's workspace holds what its subject said about her own ending.
