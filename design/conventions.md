@@ -133,9 +133,18 @@ the sixteen systems of spec §6.
   list complete. No cross-boundary schema access, no
   cross-boundary Repo queries; a read model spanning systems is its own
   system with declared dependencies.
-- **Standard skeleton:** the export module, `Config` (declarations and
-  casts), `Supervisor`, `Store`, `Events`, `TestSupport` (boundary-exported,
-  test env only), and the system doc with its file map.
+- **Standard skeleton:** the export module (`lib/oneiroi/<system>.ex`,
+  which carries the registries below, its settings as `config/0` and its
+  supervised children as `children/0`; there is no separate `Config`,
+  `Supervisor` or `TestSupport` module), and under
+  `lib/oneiroi/<system>/`: `error.ex` (the failure builder) and
+  `errors.ex` (the kinds `errors/0` delegates to), `commands.ex`,
+  `events.ex` (the `Events` namespace `events/0` reads), `router.ex`,
+  the aggregate, `store.ex` (schemas and reads), `projectors/`, and
+  plural service modules (`successions.ex`, `queues.ex`) that the export
+  module delegates to. A system with more than one aggregate repeats
+  the commands, events and router per aggregate (`queue_commands.ex`,
+  `queue_router.ex`). And the system doc with its file map.
 - **The component behaviour** (`use Oneiroi.System`, Daedalus's
   `Oneiroi.Component` under the spec's own word) declares the
   registries: `config/0` (the settings, each with `usage:`, a `tag:`
