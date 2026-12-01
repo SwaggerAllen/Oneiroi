@@ -479,9 +479,19 @@ defmodule Oneiroi.Sunna.WorkLoop do
   defp slot?("slot:" <> _), do: true
   defp slot?(_artifact), do: false
 
-  defp refused_words({:error, %{meaning: meaning}}) when is_binary(meaning), do: meaning
+  # What failed named first (sunna#130), then the rule.
+  defp refused_words({:error, %{meaning: meaning} = e}) when is_binary(meaning) do
+    case named(e) do
+      named when is_binary(named) -> "#{named} (#{meaning})"
+      _unnamed -> meaning
+    end
+  end
+
   defp refused_words(:no_port), do: "this deployment has no promotion port"
   defp refused_words(other), do: inspect(other)
+
+  defp named(%{details: details}) when is_list(details), do: Keyword.get(details, :named)
+  defp named(_e), do: nil
 
   defp start_or_pass(resident_id, %{type: "promote-to-house", artifact: "house/" <> _} = card) do
     her = Actor.new(:resident, resident_id)

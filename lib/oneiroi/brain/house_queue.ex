@@ -96,17 +96,61 @@ defmodule Oneiroi.Brain.HouseQueue do
   def promote(%Actor{kind: :resident} = actor, path, household_id, task, act, attrs) do
     with {:ok, p} <- Seshat.household_promote(actor, path, attrs) do
       pin = p.source |> String.split("@") |> List.last()
+      finish = fn -> finish_promoted(household_id, task, act, pin, p.path, actor) end
 
-      case Sunna.queue_finish(
-             household_id,
-             task,
-             act,
-             %{pin: pin, head: head(household_id, task, act), promoted: p.path},
-             actor
-           ) do
+      case unblocked(household_id, task, act, actor, finish) do
         :ok -> {:ok, Map.put(p, :finished, true)}
         {:error, refused} -> {:ok, p |> Map.put(:finished, false) |> Map.put(:refused, refused)}
       end
+    end
+  end
+
+  defp finish_promoted(household_id, task, act, pin, copy, actor),
+    do:
+      Sunna.queue_finish(
+        household_id,
+        task,
+        act,
+        %{pin: pin, head: head(household_id, task, act), promoted: copy},
+        actor
+      )
+
+  # A promotion made by hand finishes its activity even when the
+  # platform's own promotion blocked it in the meantime (sunna#130; Lily,
+  # 2026-11-30: she reopened 21.2, the minute's check blocked it again,
+  # and her promote made the copy but could not finish): that block is the
+  # platform's saying it could not do what she has just done, so it is
+  # lifted, saying so, and the finish tried again. Any other block stays.
+  @mechanical "the platform could not promote it"
+
+  defp unblocked(household_id, task, act, actor, finish) do
+    case finish.() do
+      :ok ->
+        :ok
+
+      {:error, _refused} = refused ->
+        if mechanically_blocked?(household_id, task, act),
+          do: reopen_and(household_id, task, act, actor, finish, refused),
+          else: refused
+    end
+  end
+
+  defp reopen_and(household_id, task, act, actor, finish, refused) do
+    note = "promoted by hand, so the platform's own attempt no longer holds it"
+
+    case Sunna.queue_reopen(household_id, task, act, note, actor) do
+      :ok -> finish.()
+      _not_reopened -> refused
+    end
+  end
+
+  defp mechanically_blocked?(household_id, task, act) do
+    with %{layers: layers} <- Sunna.queue_task(household_id, task),
+         %{status: "blocked", reason: reason} when is_binary(reason) <-
+           Enum.find(List.flatten(layers), &(&1.act_id == act)) do
+      String.starts_with?(reason, @mechanical)
+    else
+      _other -> false
     end
   end
 
@@ -123,21 +167,121 @@ defmodule Oneiroi.Brain.HouseQueue do
   def promote_activity(resident_id, household_id, task, act) do
     her = Actor.new(:resident, resident_id)
 
-    with %{layers: layers} <- Sunna.queue_task(household_id, task),
-         acts = List.flatten(layers),
-         %{artifact: artifact} = a when is_binary(artifact) <-
-           Enum.find(acts, &(&1.act_id == act)),
-         {:ok, path} <- own_path(artifact),
+    with {:ok, a, acts} <- activity(household_id, task, act),
+         {:ok, citation} <- document(resident_id, household_id, task, a),
+         {:ok, path} <- promotable(a, citation),
          {:ok, %{finished: true}} <-
            promote(her, path, household_id, task, act, %{
-             "commit" => approved_at(artifact, a, acts),
+             "commit" => approved_at(citation, a, acts),
              "note" => "Promoted by the house queue: #{act}, at the revision its review approved."
            }) do
       :ok
     else
       {:ok, %{refused: refused}} -> {:error, refused}
       {:error, _} = refused -> refused
-      _other -> {:error, Sunna.Error.new(:sunna_queue_invalid, :sunna_queue_promote_unnamed)}
+    end
+  end
+
+  # Every refusal names what failed (sunna#130): the task, the activity,
+  # the word and the documents, never the queue's whole rulebook.
+  defp activity(household_id, task, act) do
+    case Sunna.queue_task(household_id, task) do
+      %{layers: layers} ->
+        acts = List.flatten(layers)
+
+        case Enum.find(acts, &(&1.act_id == act)) do
+          nil ->
+            {:error,
+             Sunna.Error.new(:sunna_queue_no_such_activity, :sunna_queue_promote_no_activity,
+               named: "task ##{task} has no activity #{act}"
+             )}
+
+          a ->
+            {:ok, a, acts}
+        end
+
+      _none ->
+        {:error,
+         Sunna.Error.new(:sunna_queue_no_such_task, :sunna_queue_promote_no_task,
+           named: "there is no task ##{task}"
+         )}
+    end
+  end
+
+  # The document the activity shares (sunna#130): its citation; or, for a
+  # word that is no citation (a task opened without a template names its
+  # document so), the document attached to the task with that word as its
+  # role, else the one document of hers attached to it.
+  defp document(_resident_id, _h, _task, %{act_id: act, artifact: nil}),
+    do:
+      {:error,
+       Sunna.Error.new(:sunna_queue_artifact_required, :sunna_queue_promote_no_artifact,
+         named: "#{act} names no document to share"
+       )}
+
+  defp document(_resident_id, _h, _task, %{act_id: act, artifact: "slot:" <> slot}),
+    do:
+      {:error,
+       Sunna.Error.new(:sunna_queue_slot_open, :sunna_queue_promote_slot_open,
+         named: "#{act}'s document is the template's slot #{slot}, still unfilled"
+       )}
+
+  defp document(resident_id, household_id, task, %{act_id: act, artifact: artifact}) do
+    if citation?(artifact),
+      do: {:ok, artifact},
+      else: attached(resident_id, household_id, task, act, artifact)
+  end
+
+  defp citation?(artifact),
+    do: String.contains?(artifact, ":") or String.starts_with?(artifact, "house/")
+
+  defp attached(resident_id, household_id, task, act, word) do
+    docs =
+      for %{attached: true} = d <- Map.get(Sunna.queue_documents(household_id, [task]), task, []),
+          do: d
+
+    hers = Enum.filter(docs, &own?(&1.citation, resident_id))
+
+    case {Enum.filter(docs, &(&1.role == word)), hers} do
+      {[%{citation: citation}], _hers} ->
+        {:ok, citation}
+
+      {[], [%{citation: citation}]} ->
+        {:ok, citation}
+
+      _none_or_many ->
+        listed =
+          case docs do
+            [] -> "none"
+            docs -> Enum.map_join(docs, ", ", &"#{&1.citation} (role #{&1.role})")
+          end
+
+        {:error,
+         Sunna.Error.new(:sunna_queue_promote_unresolved, :sunna_queue_promote_unresolved,
+           named:
+             "#{act} names its document \"#{word}\", which is no citation, and task ##{task}'s attached documents do not settle it (#{listed}); attach the document with role \"#{word}\" (queue_task_document), or give #{act} its citation"
+         )}
+    end
+  end
+
+  defp own?(citation, resident_id) do
+    case Oneiroi.AgathosDaimon.fetch(resident_id) do
+      {:ok, %{slug: slug}} -> String.starts_with?(to_string(citation), slug <> ":")
+      _unknown -> false
+    end
+  end
+
+  defp promotable(%{act_id: act}, citation) do
+    case own_path(citation) do
+      {:ok, path} ->
+        {:ok, path}
+
+      :error ->
+        {:error,
+         Sunna.Error.new(:sunna_queue_promote_unresolved, :sunna_queue_promote_not_hers,
+           named:
+             "#{act}'s document #{citation} is not a document of a resident's own to promote (a house document is in the house already)"
+         )}
     end
   end
 
@@ -158,10 +302,13 @@ defmodule Oneiroi.Brain.HouseQueue do
     end
   end
 
-  defp approved_at(artifact, a, acts) do
-    bare = artifact |> String.split("@", parts: 2) |> hd()
+  # The revision approved: the citation's pin, else the latest approval
+  # in an earlier layer of what the activity names (its citation, or the
+  # word an earlier review named it by too, sunna#130), else none.
+  defp approved_at(citation, a, acts) do
+    bare = a.artifact |> String.split("@", parts: 2) |> hd()
 
-    case String.split(artifact, "@", parts: 2) do
+    case String.split(citation, "@", parts: 2) do
       [_cite, pin] when pin != "" ->
         String.trim(pin)
 

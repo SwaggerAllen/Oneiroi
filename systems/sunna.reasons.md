@@ -749,3 +749,6 @@ A flag the operator turns on after a deploy is one more thing to forget, and the
 
 ## #129
 A release that fails leaves an activity blocked on a task that is done, which reads to everyone as work still waiting for a reason; no one reads the log to learn otherwise. The operator's queue is where the platform already puts what needs a person, and a key keeps a retried failure from becoming a pile.
+
+## #130
+A task opened by hand names its document in words because nothing asked for more, and the house had already said where the document was by attaching it; reading the word through the attachments uses what she gave rather than asking her to say it again in a form she was never shown. A refusal that recites every rule of the queue tells the reader that something somewhere is wrong, which she knew; naming the step, the word and the documents tells her what to do. And a block the platform set because it could not do a thing cannot stand against the person who has just done it.

@@ -240,6 +240,88 @@ defmodule Oneiroi.Sunna.MechanicalTest do
              )
   end
 
+  # sunna#130 (tasks #21 and #22, 2026-11-30: opened without a template,
+  # their promote steps named the document "design", and the platform's
+  # promote failed with the queue's whole rulebook).
+  describe "a promote naming its document by a word" do
+    setup ctx do
+      {:ok, _} =
+        Seshat.write(ctx.id, "design/note.md", "---\ntitle: A note\n---\n\nWords.\n", ctx.wren)
+
+      {:ok, n} =
+        Sunna.queue_open_task(
+          ctx.h,
+          %{
+            project: "p",
+            slug: "w#{System.unique_integer([:positive])}",
+            title: "Share it",
+            outcome: "in the house",
+            layers: [
+              [%{type: "promote-to-house", assignee: "resident:#{ctx.id}", artifact: "design"}]
+            ]
+          },
+          ctx.wren
+        )
+
+      %{n: n, doc: "#{ctx.slug}:design/note.md"}
+    end
+
+    test "is promoted from the document attached with that word as its role", ctx do
+      :ok = Sunna.queue_attach_document(ctx.h, ctx.n, ctx.doc, "design", ctx.wren)
+      _ = WorkLoop.check(ctx.id)
+      assert %{status: "done", result: result} = act(ctx, ctx.n, "#{ctx.n}.1")
+      assert result == "shared/#{ctx.slug}/design/note.md"
+    end
+
+    test "or from the one document of hers attached, whatever its role", ctx do
+      :ok = Sunna.queue_attach_document(ctx.h, ctx.n, ctx.doc, "source", ctx.wren)
+      _ = WorkLoop.check(ctx.id)
+      assert %{status: "done"} = act(ctx, ctx.n, "#{ctx.n}.1")
+    end
+
+    test "is filled by fill_slot as a template's slot is", ctx do
+      :ok = Sunna.queue_fill_slot(ctx.h, ctx.n, "design", ctx.doc, ctx.wren)
+      assert %{artifact: artifact} = act(ctx, ctx.n, "#{ctx.n}.1")
+      assert artifact == ctx.doc
+      _ = WorkLoop.check(ctx.id)
+      assert %{status: "done"} = act(ctx, ctx.n, "#{ctx.n}.1")
+    end
+
+    test "unsettled, is blocked naming the activity, the word and the documents, not the rulebook",
+         ctx do
+      :ok = Sunna.queue_attach_document(ctx.h, ctx.n, ctx.doc, "source", ctx.wren)
+
+      :ok =
+        Sunna.queue_attach_document(
+          ctx.h,
+          ctx.n,
+          "#{ctx.slug}:design/other.md",
+          "notes",
+          ctx.wren
+        )
+
+      _ = WorkLoop.check(ctx.id)
+
+      assert %{status: "blocked", reason: reason} = act(ctx, ctx.n, "#{ctx.n}.1")
+      assert reason =~ ~s(#{ctx.n}.1 names its document "design")
+      assert reason =~ "#{ctx.doc} (role source)"
+      assert reason =~ ~s(attach the document with role "design")
+      refute reason =~ "a queue entry is well formed"
+    end
+
+    # The race of 2026-11-30: her reopen, the minute's check blocking it
+    # again, then her promote, whose copy was made and finish refused.
+    test "promoted by hand after the platform blocked it, it finishes", ctx do
+      _ = WorkLoop.check(ctx.id)
+      assert %{status: "blocked"} = act(ctx, ctx.n, "#{ctx.n}.1")
+
+      assert {:ok, %{finished: true}} =
+               HouseQueue.promote(ctx.wren, "design/note.md", ctx.h, ctx.n, "#{ctx.n}.1", %{})
+
+      assert %{status: "done"} = act(ctx, ctx.n, "#{ctx.n}.1")
+    end
+  end
+
   defp act(ctx, n, id),
     do: Enum.find(List.flatten(Sunna.queue_task(ctx.h, n).layers), &(&1.act_id == id))
 end

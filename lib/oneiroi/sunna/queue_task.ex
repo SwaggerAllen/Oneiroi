@@ -383,7 +383,15 @@ defmodule Oneiroi.Sunna.QueueTask do
     slot = "slot:#{c.slot}"
 
     with {:ok, task} <- open_task(s, c.task) do
-      held = for layer <- task.layers, id <- layer, s.acts[id].artifact == slot, do: id
+      # A slot a template left open (`slot:<name>`), or a word that names
+      # no citation (a task opened without a template names its document
+      # so, sunna#130): either is the place the citation goes.
+      held =
+        for layer <- task.layers,
+            id <- layer,
+            s.acts[id].artifact in [slot, bare_word(c.slot)],
+            do: id
+
       mine = me(c.actor)
 
       cond do
@@ -1334,6 +1342,14 @@ defmodule Oneiroi.Sunna.QueueTask do
   defp slot?(artifact), do: is_binary(artifact) and String.starts_with?(artifact, "slot:")
 
   defp get(map, key), do: R.get(map, key)
+
+  # A slot's name as the bare word an untemplated activity carries; nil
+  # for anything that could be a citation.
+  defp bare_word(word) when is_binary(word) do
+    if String.contains?(word, [":", "/", "@"]), do: nil, else: word
+  end
+
+  defp bare_word(_word), do: nil
   defp me(actor), do: Assignee.of_actor(actor)
   defp claude_code_of(a), do: Assignee.claude_code_of(a)
   defp assignee?(a), do: Assignee.valid?(a)

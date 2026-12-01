@@ -122,6 +122,10 @@ defmodule Oneiroi.Sunna.Errors do
       {:sunna_queue_artifact_required,
        "an activity that acts on a document (a promote-to-house, a gated send, publish, spend or merge) names the document it acts on",
        remedy: "give it its artifact: a citation, or slot:<name> for a template's slot"},
+      {:sunna_queue_promote_unresolved,
+       "a promote-to-house names the document it shares by a word, and no document attached to its task answers to that word",
+       remedy:
+         "attach the document to the task with that word as its role (queue_task_document), or give the activity the document's citation"},
       {:sunna_queue_not_attached, "that document is not attached to the task",
        remedy:
          "detach a document by the citation the task's documents show (queue_task reads them)"},
