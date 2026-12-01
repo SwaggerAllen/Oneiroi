@@ -23,7 +23,7 @@ defmodule Oneiroi.Janus.RollForward do
   alias Oneiroi.Janus.Commands
   alias Oneiroi.Janus.Error
   alias Oneiroi.Janus.Rites
-  alias Oneiroi.Janus.Router
+  alias Oneiroi.Janus.Dispatch
   alias Oneiroi.Janus.Store
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Scope
@@ -195,5 +195,5 @@ defmodule Oneiroi.Janus.RollForward do
       :ok
   end
 
-  defp record(command), do: with({:ok, _events} <- Router.dispatch_sited(command), do: :ok)
+  defp record(command), do: with({:ok, _events} <- Dispatch.run(command), do: :ok)
 end

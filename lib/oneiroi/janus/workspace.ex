@@ -28,7 +28,7 @@ defmodule Oneiroi.Janus.Workspace do
   alias Oneiroi.Janus.Error
   alias Oneiroi.Janus.Events
   alias Oneiroi.Janus.Rites
-  alias Oneiroi.Janus.Router
+  alias Oneiroi.Janus.Dispatch
   alias Oneiroi.Janus.Steps
   alias Oneiroi.Janus.Store
   alias Oneiroi.Janus.Successions
@@ -432,7 +432,7 @@ defmodule Oneiroi.Janus.Workspace do
     )
   end
 
-  defp say(command), do: with({:ok, _events} <- Router.dispatch_sited(command), do: :ok)
+  defp say(command), do: with({:ok, _events} <- Dispatch.run(command), do: :ok)
 
   defp witness_party(resident_id) do
     case AgathosDaimon.fetch(resident_id) do

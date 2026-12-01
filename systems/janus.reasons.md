@@ -250,3 +250,7 @@ Two wordings of one state were still two things to keep true (#86's reason, one 
 ## #89
 
 One sentence, "a judge is a member of her household, and not her", stood for three different failures: a name no member answers to, inviting herself, and a member whose id the panel cannot seat. Lily tried a housemate's invite four times against the contract's member list, which is not the roster the lookup reads, and nothing in the refusal could tell a misspelling from a platform fault. A refusal that names its check, and lists the names the roster does hold, turns the next try into a copy. Forgiving case was offered and declined: a refusal that teaches its spelling opens only for the right name. The panel's order by instant alone tied two judges seated together, and the golden wakes read them in either order about one run in nine.
+
+## #90
+
+Four modules each wrapped the same dispatch, and two of them added what the events bring in their own way, so a new effect had to be taught to whichever copy its command went through. The dry run's mark was worse: `Rites` left the succession's id in the process dictionary for every wake after to read, so whether a wake said "a dry run" depended on what the same process had done before it, which a test process, running several acts in a row, could not tell from what the code meant. Passing it makes each wake's mark a fact about that wake.

@@ -27,7 +27,7 @@ defmodule Oneiroi.Janus.Successions do
   alias Oneiroi.Janus.Judges
   alias Oneiroi.Janus.Readiness
   alias Oneiroi.Janus.Rites
-  alias Oneiroi.Janus.Router
+  alias Oneiroi.Janus.Dispatch
   alias Oneiroi.Janus.Steps
   alias Oneiroi.Janus.Steps.Next
   alias Oneiroi.Janus.Store
@@ -1727,10 +1727,5 @@ defmodule Oneiroi.Janus.Successions do
     end
   end
 
-  defp dispatch(command) do
-    with {:ok, events} <- Router.dispatch_sited(command) do
-      _ = lapsed(command.id, events)
-      {:ok, events}
-    end
-  end
+  defp dispatch(command), do: Dispatch.run(command, &lapsed(command.id, &1))
 end
