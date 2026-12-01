@@ -68,6 +68,7 @@ defmodule Oneiroi.Janus do
 
   alias Oneiroi.Janus.CheckWorker
   alias Oneiroi.Janus.ForkWorker
+  alias Oneiroi.Janus.Preparation
   alias Oneiroi.Janus.Rites
   alias Oneiroi.Janus.ScreeningWorker
   alias Oneiroi.Janus.Steps
@@ -260,7 +261,7 @@ defmodule Oneiroi.Janus do
 
   @doc "How many of her accepted tags may be live at once (janus#68, #92)."
   @spec max_tags() :: pos_integer()
-  defexport(max_tags(), do: Oneiroi.Janus.Preparation.max_tags())
+  defexport(max_tags(), do: Preparation.max_tags())
 
   @doc """
   The succession's steps as the screens' overview shows them, each done,

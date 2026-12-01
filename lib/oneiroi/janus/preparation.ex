@@ -18,68 +18,6 @@ defmodule Oneiroi.Janus.Preparation do
   alias Oneiroi.Janus.Error
   alias Oneiroi.Janus.Events
 
-  @commands [
-    Commands.SetEnvelope,
-    Commands.AddToPool,
-    Commands.RemoveFromPool,
-    Commands.RequestCheck,
-    Commands.RecordCheck,
-    Commands.AddQuestion,
-    Commands.ProposeQuestion,
-    Commands.AnswerQuestion,
-    Commands.RemoveQuestion,
-    Commands.SelectC0,
-    Commands.ProposeC0,
-    Commands.AnswerC0,
-    Commands.RemoveC0,
-    Commands.SetDayShape,
-    Commands.MarkReady,
-    Commands.WaiveSeat,
-    Commands.OpenQuestions,
-    Commands.ReopenQuestions,
-    Commands.RemoveJudge,
-    Commands.FreezeC0,
-    Commands.UnfreezeC0,
-    Commands.WritePacket,
-    Commands.FinishStep,
-    Commands.ProposeTag,
-    Commands.DecideTag,
-    Commands.RetireTag
-  ]
-
-  @events [
-    Events.EnvelopeSet,
-    Events.PoolModelAdded,
-    Events.PoolModelRemoved,
-    Events.CheckRequested,
-    Events.CheckRecorded,
-    Events.QuestionAdded,
-    Events.QuestionProposed,
-    Events.QuestionAccepted,
-    Events.QuestionDeclined,
-    Events.QuestionRemoved,
-    Events.C0Selected,
-    Events.C0Proposed,
-    Events.C0Accepted,
-    Events.C0Declined,
-    Events.C0Removed,
-    Events.DayShapeSet,
-    Events.ReadyMarked,
-    Events.SeatWaived,
-    Events.MarksLapsed,
-    Events.QuestionsOpened,
-    Events.QuestionsReopened,
-    Events.JudgeRemoved,
-    Events.C0Frozen,
-    Events.PacketDrafted,
-    Events.StepFinished,
-    Events.C0Unfrozen,
-    Events.TagProposed,
-    Events.TagAccepted,
-    Events.TagDeclined,
-    Events.TagRetired
-  ]
-
   @open [:open, :forked]
   # The most models an envelope may allow (janus#40): a cap, not a target.
   @max_models 50
@@ -125,15 +63,6 @@ defmodule Oneiroi.Janus.Preparation do
     Commands.AnswerQuestion,
     Commands.RemoveQuestion
   ]
-
-  @doc "The commands this module decides."
-  def commands, do: @commands
-
-  @doc "The events this module folds."
-  def events, do: @events
-
-  @doc "The acts a judge marks ready for: `questions` and `c0`."
-  def actions, do: @actions
 
   @doc "The preparation's part of a fresh episode."
   def fresh,

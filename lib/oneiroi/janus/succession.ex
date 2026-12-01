@@ -49,12 +49,39 @@ defmodule Oneiroi.Janus.Succession do
     :awaiting_next,
     :rolling
   ]
-  # The workspace threads' (janus#54), named here as the rest are.
+  # Every command and event the aggregate takes, one list a phase
+  # (janus#93), each phase's rules in its own module and its lists here
+  # alone: read from `Preparation` or `Threads` at compile time they
+  # would be a compile-time edge, and the ratchet is at 0. `phases/0`
+  # answers them, and a test holds the router's dispatch to them.
+  @lifecycle [
+    Commands.ProposeSuccession,
+    Commands.OpenSuccession,
+    Commands.DeclineSuccession,
+    Commands.WithdrawSuccession,
+    Commands.StopSuccession,
+    Commands.ClearSuccession,
+    Commands.RecordFork,
+    Commands.FailFork,
+    Commands.RetryFork,
+    Commands.SetBackup
+  ]
+  @lived [
+    Events.Proposed,
+    Events.Opened,
+    Events.Declined,
+    Events.Withdrawn,
+    Events.Stopped,
+    Events.Cleared,
+    Events.ForkFailed,
+    Events.ForkRetried,
+    Events.Forked,
+    Events.BackupSet
+  ]
+  # The workspace threads' (janus#54).
   @threads [Commands.RemarkInStep, Commands.SkipInStep, Commands.GiveTurn]
   @spoken [Events.WorkspaceRemarked, Events.WorkspaceSkipped, Events.TurnGiven]
-  # The preparation's commands and events (janus#6 to #10), named here
-  # rather than read from `Preparation` at compile time: a call there
-  # would be a compile-time edge, and the ratchet is at 0.
+  # The preparation's (janus#6 to #10).
   @preparation [
     Commands.SetEnvelope,
     Commands.AddToPool,
@@ -208,6 +235,21 @@ defmodule Oneiroi.Janus.Succession do
   @doc "The stages a succession is underway in."
   @spec underway() :: [atom()]
   def underway, do: @underway
+
+  @doc """
+  Every command the aggregate decides and every event it folds, by
+  phase (janus#93): the succession's own life, the preparation's, the
+  workspace threads', screening's and judging's, and the rest's.
+  """
+  @spec phases() :: %{atom() => %{commands: [module()], events: [module()]}}
+  def phases,
+    do: %{
+      lifecycle: %{commands: @lifecycle, events: @lived},
+      preparation: %{commands: @preparation, events: @prepared},
+      threads: %{commands: @threads, events: @spoken},
+      screening: %{commands: @screening, events: @screened},
+      deciding: %{commands: @deciding, events: @decided}
+    }
 
   # ---- execute ----
 

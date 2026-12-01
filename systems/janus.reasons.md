@@ -262,3 +262,7 @@ The brain was named in a setting and called by name in three modules, so nothing
 ## #92
 
 A tool that takes a tuple apart, or calls an aggregate module by its inner name, is a second place that knows the shape: the stage's pair could gain a member, or the limit move into a step, and the tools would break without the export changing. Naming both on the export module keeps the brain on Janus's surface, as every other read of hers already is.
+
+## #93
+
+The same names were written in four places, and the copies that nothing read were the likeliest to be wrong: a command added to the aggregate and its router but not to `Preparation`'s list would have gone unnoticed until someone trusted that list. One list a phase, beside the guards that use it, and a test that fails when the router or the namespace disagrees, keeps the names in one place without a compile-time read the ratchet forbids. The witness asked for the lists per step rather than one, since a phase's list is what a reader of that phase looks for.

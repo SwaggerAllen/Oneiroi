@@ -31,12 +31,6 @@ defmodule Oneiroi.Janus.Threads do
     :awaiting_next
   ]
 
-  @doc "The commands this module decides."
-  def commands, do: [Commands.RemarkInStep, Commands.SkipInStep, Commands.GiveTurn]
-
-  @doc "The events this module folds."
-  def events, do: [Events.WorkspaceRemarked, Events.WorkspaceSkipped, Events.TurnGiven]
-
   @doc "The steps with a thread members speak in."
   def steps, do: @steps
 
