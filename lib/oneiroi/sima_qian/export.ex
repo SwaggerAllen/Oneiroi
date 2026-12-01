@@ -80,6 +80,9 @@ defmodule Oneiroi.SimaQian.Export do
     "queue" =>
       {:stream,
        "the house queue, every member's and no one resident's (sunna#80); each task is in the house repository as its index document"},
+    "task" =>
+      {:stream,
+       "a house queue task, every member's and no one resident's (sunna#80, #124); each is in the house repository as its index document"},
     "rounds" =>
       {:stream,
        "the household's round-robin turns, every member's and no one resident's (gaia#53); the threads they gate are on the household's shelf"},

@@ -50,6 +50,64 @@ defmodule Oneiroi.Sunna.QueueReads do
     for %{builder: true, id: id} <- members(household_id), do: id
   end
 
+  # ---- waiting across tasks (sunna#124) ----
+
+  @doc """
+  The house's tasks and what each waits on, for a block's cycle check:
+  `%{known: [number], waits: %{number => [number]}}`, every task's live
+  blocks naming another task, dropped and archived tasks' included, as
+  the household's queue read them before the split.
+  """
+  def waits(household_id) do
+    Scope.platform(fn ->
+      known =
+        Repo.all(from(t in S.Task, where: t.household_id == ^household_id, select: t.number))
+
+      blocks =
+        Repo.all(
+          from(a in S.Activity,
+            where:
+              a.household_id == ^household_id and a.status == "blocked" and
+                not is_nil(a.waits_on),
+            distinct: true,
+            select: {a.task, a.waits_on}
+          )
+        )
+
+      %{known: known, waits: Enum.group_by(blocks, &elem(&1, 0), &elem(&1, 1))}
+    end)
+  end
+
+  @doc "The activities blocked waiting on task `n`, as `{task, act}`, in act order."
+  def waiting_on_task(household_id, n) do
+    Scope.platform(fn ->
+      Repo.all(
+        from(a in S.Activity,
+          where: a.household_id == ^household_id and a.status == "blocked" and a.waits_on == ^n,
+          select: {a.task, a.act_id}
+        )
+      )
+    end)
+    |> Enum.sort_by(&elem(&1, 1))
+  end
+
+  @doc "How a task is complete, done or dropped, or nil while it is not."
+  def completion(household_id, n) do
+    Scope.platform(fn ->
+      Repo.one(
+        from(t in S.Task,
+          where: t.household_id == ^household_id and t.number == ^n,
+          select: t.status
+        )
+      )
+    end)
+    |> case do
+      "dropped" -> "dropped"
+      "complete" -> "done"
+      _other -> nil
+    end
+  end
+
   # ---- documents ----
 
   @doc """

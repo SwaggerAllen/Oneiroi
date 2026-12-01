@@ -1,6 +1,8 @@
 defmodule Oneiroi.Sunna.Events.Queue do
   @moduledoc """
-  The house queue's events (sunna#80), on `queue-<household_id>`. Nested
+  The house queue's events (sunna#80): the household's on
+  `queue-<household_id>`, a task's on `task-<household_id>-<number>`
+  (sunna#124; before the split, every one on the household's). Nested
   shapes (layers, activities) are maps with atom keys as written; the
   log's decoder hands them back with atom keys too, and the aggregate and
   the projector read either (`Oneiroi.Sunna.Queue.get/2`).
@@ -17,6 +19,12 @@ defmodule Oneiroi.Sunna.Events.Queue do
   defmodule TemplateDefined do
     # A template's whole definition; a later one of the same name replaces it.
     use Oneiroi.Event, version: 1, fields: [:id, :name, :title, :layers]
+  end
+
+  # A task's number given by the household (sunna#124), with the project
+  # and slug it keeps unique there; the task's own stream opens it.
+  defmodule TaskNumbered do
+    use Oneiroi.Event, version: 1, fields: [:id, :number, :project, :slug]
   end
 
   defmodule TaskOpened do

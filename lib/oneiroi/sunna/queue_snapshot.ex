@@ -1,6 +1,7 @@
 defmodule Oneiroi.Sunna.QueueSnapshot do
   @moduledoc """
-  The house queue's aggregate state as a snapshot (sunna#123): written
+  The house queue's aggregates' state as a snapshot (sunna#123): the
+  household's (`Queue`) and each task's (`QueueTask`, sunna#124), written
   through Commanded's JSON serializer every `snapshot_every` events and
   read back when the aggregate starts, so a household's queue loads from
   its last snapshot and the events after it rather than from its first
@@ -58,8 +59,7 @@ defimpl Jason.Encoder, for: Oneiroi.Sunna.Queue do
         projects: S.pairs(s.projects),
         templates: S.pairs(s.templates),
         next_task: s.next_task,
-        tasks: s.tasks |> S.values() |> Enum.map(&S.dump_task/1),
-        acts: S.values(s.acts),
+        tasks: S.values(s.tasks),
         cut_over: s.cut_over,
         paused: s.paused,
         batches: S.pairs(s.batches),
@@ -80,9 +80,31 @@ defimpl Commanded.Serialization.JsonDecoder, for: Oneiroi.Sunna.Queue do
       s
       | projects: S.unpairs(s.projects, &S.same/1),
         templates: S.unpairs(s.templates, &S.same/1),
-        tasks: s.tasks |> Enum.map(&S.load_task/1) |> S.keyed(:number),
-        acts: S.keyed(s.acts, :id),
+        tasks: S.keyed(s.tasks, :number),
         batches: S.unpairs(s.batches, &S.same/1)
+    }
+  end
+end
+
+defimpl Jason.Encoder, for: Oneiroi.Sunna.QueueTask do
+  alias Oneiroi.Sunna.QueueSnapshot, as: S
+
+  def encode(s, opts) do
+    Jason.Encode.map(
+      %{tasks: s.tasks |> S.values() |> Enum.map(&S.dump_task/1), acts: S.values(s.acts)},
+      opts
+    )
+  end
+end
+
+defimpl Commanded.Serialization.JsonDecoder, for: Oneiroi.Sunna.QueueTask do
+  alias Oneiroi.Sunna.QueueSnapshot, as: S
+
+  def decode(s) do
+    %{
+      s
+      | tasks: s.tasks |> Enum.map(&S.load_task/1) |> S.keyed(:number),
+        acts: S.keyed(s.acts, :id)
     }
   end
 end

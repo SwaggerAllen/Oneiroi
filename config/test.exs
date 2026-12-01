@@ -127,5 +127,6 @@ config :phoenix, :plug_init_mode, :runtime
 # test writes them and an aggregate restarted mid-test loads through one.
 config :oneiroi, Oneiroi.Commanded,
   snapshotting: %{
-    Oneiroi.Sunna.Queue => [snapshot_every: 3, snapshot_version: 1]
+    Oneiroi.Sunna.Queue => [snapshot_every: 3, snapshot_version: 2],
+    Oneiroi.Sunna.QueueTask => [snapshot_every: 3, snapshot_version: 1]
   }

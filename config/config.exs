@@ -33,13 +33,15 @@ config :oneiroi, Oneiroi.Commanded,
     event_store: Oneiroi.EventStore
   ],
   # Aggregates that load from a snapshot and the events after it rather
-  # than from their first event (sunna#123): the house queue, whose
-  # household stream otherwise grows with every task the house opens.
+  # than from their first event (sunna#123): the house queue's household,
+  # whose stream holds every task's events from before the split
+  # (sunna#124), and each task.
   # `snapshot_version` is the state's shape: a change to it is a bump,
   # and a snapshot of another shape is ignored and the stream read whole.
   # The cadence is a guess, not measured.
   snapshotting: %{
-    Oneiroi.Sunna.Queue => [snapshot_every: 50, snapshot_version: 1]
+    Oneiroi.Sunna.Queue => [snapshot_every: 50, snapshot_version: 2],
+    Oneiroi.Sunna.QueueTask => [snapshot_every: 50, snapshot_version: 1]
   }
 
 # The migrator is what `mix ecto.*` acts on; the application's Repo

@@ -1445,6 +1445,9 @@ Owns `lib/oneiroi/sima_qian/**`.
   - `queue`: the house queue (sunna#80), every member's and no one
     resident's; each task is in the house repository as its index
     document (seshat#104).
+  - `task`: a house queue task's own stream (sunna#124), every
+    member's and no one resident's, as the queue is; each is in the
+    house repository as its index document.
   - `rounds`: the household's round-robin turns (gaia#53), every
     member's and no one resident's; the threads they gate are on the
     household's shelf.

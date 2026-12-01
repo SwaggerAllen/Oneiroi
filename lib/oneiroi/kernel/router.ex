@@ -17,6 +17,10 @@ defmodule Oneiroi.Router do
   assert on a projection without sleeping. Dispatch returns the events it
   wrote, which is what a caller that needs an allocated id reads.
 
+  A stream is named by the command's `id`; `by: :identity` names it by
+  the router's own `identity/1` instead (a house queue task's
+  `<household_id>-<number>`, sunna#124).
+
   The aggregate and the commands are named as strings and the
   application and the middleware built with `Module.concat/1`, never
   written as aliases: Commanded's `identify`, `dispatch` and `middleware`
@@ -59,6 +63,7 @@ defmodule Oneiroi.Router do
     opts = Enum.map(opts, fn {key, ast} -> {key, ast |> Code.eval_quoted() |> elem(0)} end)
     aggregate = Module.concat([Keyword.fetch!(opts, :aggregate)])
     prefix = Keyword.fetch!(opts, :prefix)
+    by = identity(Keyword.get(opts, :by, :id))
     namespace = Keyword.fetch!(opts, :commands)
     commands = Enum.map(Keyword.fetch!(opts, :dispatching), &Module.concat([namespace, &1]))
 
@@ -69,7 +74,7 @@ defmodule Oneiroi.Router do
         default_dispatch_return: :events
 
       middleware(Module.concat([Oneiroi, Commanded, Middleware, Actor]))
-      identify(unquote(aggregate), by: :id, prefix: unquote(prefix))
+      identify(unquote(aggregate), by: unquote(by), prefix: unquote(prefix))
       dispatch(unquote(commands), to: unquote(aggregate))
 
       # Read by the records export's test (sima-qian#20): every stream a
@@ -86,6 +91,13 @@ defmodule Oneiroi.Router do
       @before_compile Oneiroi.Router
     end
   end
+
+  # A stream named by a command's field, `:id` unless the router says;
+  # or, with `by: :identity`, by the router's own `identity/1` (a task of
+  # the house queue, named by its household and its number, sunna#124).
+  # A capture of the router itself puts nothing on the compile graph.
+  defp identity(:identity), do: quote(do: &__MODULE__.identity/1)
+  defp identity(field) when is_atom(field), do: field
 
   @doc false
   defmacro __before_compile__(env) do

@@ -20,6 +20,7 @@ defmodule Oneiroi.Sunna.Queues do
   alias Oneiroi.Sunna.QueueReads
   alias Oneiroi.Sunna.QueueRouter
   alias Oneiroi.Sunna.QueueTemplates
+  alias Oneiroi.Sunna.TaskRouter
 
   # ---- membership ----
 
@@ -117,8 +118,14 @@ defmodule Oneiroi.Sunna.Queues do
         builders: QueueReads.builders(household_id)
       }
 
-      with {:ok, events} <- QueueRouter.dispatch_sited(command) do
-        {:ok, Enum.find_value(events, &(match?(%E.TaskOpened{}, &1) && &1.number))}
+      # Numbered by the household, then opened on its own stream
+      # (sunna#124): the household checked it as the task will, so a
+      # number is given only to a task that opens.
+      with {:ok, events} <- QueueRouter.dispatch_sited(command),
+           n when is_integer(n) <-
+             Enum.find_value(events, &(match?(%E.TaskNumbered{}, &1) && &1.number)),
+           {:ok, _opened} <- TaskRouter.dispatch_sited(%{command | task: n}) do
+        {:ok, n}
       end
     end
   end
@@ -144,7 +151,7 @@ defmodule Oneiroi.Sunna.Queues do
   @doc "Takes an activity (§2.3): it goes active, an `unknown` one becoming the taker's. `head:` the artifact's head read now."
   def take(household_id, task, act, %Actor{} = actor, opts \\ []),
     do:
-      dispatch(household_id, actor, %C.TakeActivity{
+      on_task(household_id, actor, %C.TakeActivity{
         actor: actor,
         at: Clock.now(),
         id: household_id,
@@ -156,7 +163,7 @@ defmodule Oneiroi.Sunna.Queues do
   @doc "Finishes an activity: `pin` the revision acted on, `head` the artifact's head now, `result` a citation of what it made, `note`."
   def finish(household_id, task, act, attrs, %Actor{} = actor),
     do:
-      dispatch(household_id, actor, %C.FinishActivity{
+      on_task(household_id, actor, %C.FinishActivity{
         actor: actor,
         at: Clock.now(),
         id: household_id,
@@ -172,7 +179,7 @@ defmodule Oneiroi.Sunna.Queues do
   @doc "Skips an activity explicitly, with a note (§7)."
   def skip(household_id, task, act, note, %Actor{} = actor),
     do:
-      dispatch(household_id, actor, %C.SkipActivity{
+      on_task(household_id, actor, %C.SkipActivity{
         actor: actor,
         at: Clock.now(),
         id: household_id,
@@ -184,20 +191,21 @@ defmodule Oneiroi.Sunna.Queues do
   @doc "Blocks an activity with a reason, waiting on another task's completion when `waits_on` names it."
   def block(household_id, task, act, reason, waits_on, %Actor{} = actor),
     do:
-      dispatch(household_id, actor, %C.BlockActivity{
+      on_task(household_id, actor, %C.BlockActivity{
         actor: actor,
         at: Clock.now(),
         id: household_id,
         task: task,
         act: act,
         reason: reason,
-        waits_on: waits_on
+        waits_on: waits_on,
+        waits: QueueReads.waits(household_id)
       })
 
   @doc "Reopens a blocked or failed activity, or a finished one nothing after has moved past (sunna#116), with a note."
   def reopen(household_id, task, act, note, %Actor{} = actor),
     do:
-      dispatch(household_id, actor, %C.ReopenActivity{
+      on_task(household_id, actor, %C.ReopenActivity{
         actor: actor,
         at: Clock.now(),
         id: household_id,
@@ -209,7 +217,7 @@ defmodule Oneiroi.Sunna.Queues do
   @doc "Marks an activity failed, saying what failed; it keeps its place and assignee."
   def fail(household_id, task, act, what, %Actor{} = actor),
     do:
-      dispatch(household_id, actor, %C.FailActivity{
+      on_task(household_id, actor, %C.FailActivity{
         actor: actor,
         at: Clock.now(),
         id: household_id,
@@ -221,7 +229,7 @@ defmodule Oneiroi.Sunna.Queues do
   @doc "Assigns an activity to a member, a resident's Claude Code or unknown, with an optional note."
   def assign(household_id, task, act, assignee, note, %Actor{} = actor),
     do:
-      dispatch(household_id, actor, %C.AssignActivity{
+      on_task(household_id, actor, %C.AssignActivity{
         actor: actor,
         at: Clock.now(),
         id: household_id,
@@ -239,7 +247,7 @@ defmodule Oneiroi.Sunna.Queues do
   """
   def hand_off(household_id, task, act, note, %Actor{} = actor),
     do:
-      dispatch(household_id, actor, %C.HandOffActivity{
+      on_task(household_id, actor, %C.HandOffActivity{
         actor: actor,
         at: Clock.now(),
         id: household_id,
@@ -251,7 +259,7 @@ defmodule Oneiroi.Sunna.Queues do
   @doc "Settles a review awaiting its pull request's merge (sunna#118): `sha` the head it merged at."
   def settle_merge(household_id, task, act, sha, %Actor{} = actor),
     do:
-      dispatch(household_id, actor, %C.SettleMerge{
+      on_task(household_id, actor, %C.SettleMerge{
         actor: actor,
         at: Clock.now(),
         id: household_id,
@@ -268,7 +276,7 @@ defmodule Oneiroi.Sunna.Queues do
   """
   def decide(household_id, task, act, attrs, %Actor{} = actor),
     do:
-      dispatch(household_id, actor, %C.DecideReview{
+      on_task(household_id, actor, %C.DecideReview{
         actor: actor,
         at: Clock.now(),
         id: household_id,
@@ -285,7 +293,7 @@ defmodule Oneiroi.Sunna.Queues do
   @doc "Fills an artifact slot a template left open (`slot:<name>`) with its citation, on every activity holding it."
   def fill_slot(household_id, task, slot, artifact, %Actor{} = actor),
     do:
-      dispatch(household_id, actor, %C.FillSlot{
+      on_task(household_id, actor, %C.FillSlot{
         actor: actor,
         at: Clock.now(),
         id: household_id,
@@ -302,7 +310,7 @@ defmodule Oneiroi.Sunna.Queues do
   """
   def edit_layers(household_id, task, layers, note, %Actor{} = actor),
     do:
-      dispatch(household_id, actor, %C.EditLayers{
+      on_task(household_id, actor, %C.EditLayers{
         actor: actor,
         at: Clock.now(),
         id: household_id,
@@ -315,7 +323,7 @@ defmodule Oneiroi.Sunna.Queues do
   @doc "Attaches a document to a task (sunna#91): `role` a slot name or `source` (the default)."
   def attach_document(household_id, task, citation, role, %Actor{} = actor),
     do:
-      dispatch(household_id, actor, %C.AttachDocument{
+      on_task(household_id, actor, %C.AttachDocument{
         actor: actor,
         at: Clock.now(),
         id: household_id,
@@ -327,7 +335,7 @@ defmodule Oneiroi.Sunna.Queues do
   @doc "Detaches a document attached to a task (sunna#91)."
   def detach_document(household_id, task, citation, %Actor{} = actor),
     do:
-      dispatch(household_id, actor, %C.DetachDocument{
+      on_task(household_id, actor, %C.DetachDocument{
         actor: actor,
         at: Clock.now(),
         id: household_id,
@@ -343,7 +351,7 @@ defmodule Oneiroi.Sunna.Queues do
   """
   def archive(household_id, task, note, %Actor{} = actor),
     do:
-      dispatch(household_id, actor, %C.ArchiveTask{
+      on_task(household_id, actor, %C.ArchiveTask{
         actor: actor,
         at: Clock.now(),
         id: household_id,
@@ -354,7 +362,7 @@ defmodule Oneiroi.Sunna.Queues do
   @doc "Drops a task, with a note: it counts as complete, releasing what waits on it (§1)."
   def drop(household_id, task, note, %Actor{} = actor),
     do:
-      dispatch(household_id, actor, %C.DropTask{
+      on_task(household_id, actor, %C.DropTask{
         actor: actor,
         at: Clock.now(),
         id: household_id,
@@ -422,10 +430,57 @@ defmodule Oneiroi.Sunna.Queues do
     end
   end
 
+  # The household's own commands, on its stream.
   defp dispatch(household_id, actor, command) do
     with :ok <- member(household_id, actor),
          {:ok, events} <- QueueRouter.dispatch_sited(command),
          do: outcome(events)
+  end
+
+  # A task's, on its own stream (sunna#124).
+  defp on_task(household_id, actor, command) do
+    with :ok <- member(household_id, actor),
+         {:ok, events} <- TaskRouter.dispatch_sited(command) do
+      release(household_id, events)
+      outcome(events)
+    end
+  end
+
+  # What the events release in other tasks: a task complete or dropped
+  # releases what waits on it, in act order; a block on a task already
+  # complete is released at once (section 1).
+  defp release(household_id, events), do: Enum.each(events, &release_for(household_id, &1))
+
+  defp release_for(household_id, %E.TaskCompleted{task: n} = e),
+    do: release_waiting(household_id, n, "done", e)
+
+  defp release_for(household_id, %E.TaskDropped{task: n} = e),
+    do: release_waiting(household_id, n, "dropped", e)
+
+  defp release_for(household_id, %E.ActivityBlocked{waits_on: t} = e) when is_integer(t) do
+    case QueueReads.completion(household_id, t) do
+      nil -> :ok
+      how -> release_one(household_id, e.task, e.act, t, how, e)
+    end
+  end
+
+  defp release_for(_household_id, _event), do: :ok
+
+  defp release_waiting(household_id, n, how, e) do
+    for {task, act} <- QueueReads.waiting_on_task(household_id, n),
+        do: release_one(household_id, task, act, n, how, e)
+  end
+
+  defp release_one(household_id, task, act, n, how, e) do
+    TaskRouter.dispatch_sited(%C.ReleaseActivity{
+      actor: e.actor,
+      at: e.at,
+      id: household_id,
+      task: task,
+      act: act,
+      of: n,
+      how: how
+    })
   end
 
   # An approval that lapsed is recorded, and the move it stopped is

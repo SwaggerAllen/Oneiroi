@@ -1,10 +1,13 @@
 defmodule Oneiroi.Sunna.QueueCommands do
   @moduledoc """
-  The house queue's commands (sunna#80, lily:design/queue-ia rev 5), all
-  on `queue-<household_id>`: `id` is the household's. A task is named by
-  its number, an activity by its id (`"<task>.<k>"`), a project by its
-  slug. Membership is checked before dispatch (`Oneiroi.Sunna.Queues`);
-  the aggregate checks the queue's own rules.
+  The house queue's commands (sunna#80, lily:design/queue-ia rev 5):
+  `id` is the household's. The household's own go to `queue-<household_id>`
+  (`QueueRouter`); a task's to `task-<household_id>-<task>` (`TaskRouter`,
+  sunna#124), and `OpenTask` to both, numbered by the first and opened by
+  the second. A task is named by its number, an activity by its id
+  (`"<task>.<k>"`), a project by its slug. Membership is checked before
+  dispatch (`Oneiroi.Sunna.Queues`); the aggregates check the queue's own
+  rules.
   """
 
   defmodule OpenProject do
@@ -27,11 +30,13 @@ defmodule Oneiroi.Sunna.QueueCommands do
   # A task opened from layers already resolved (a template's roles made
   # members, its slots made citations): `start_layer` is where the work
   # stands, every layer before it imported as done (§6.2), `links` what
-  # already exists, by citation.
+  # already exists, by citation. `task` is nil to the household, which
+  # numbers it, and the number to the task's own stream (sunna#124).
   defmodule OpenTask do
     use Oneiroi.Command,
       fields: [
         :id,
+        :task,
         :project,
         :slug,
         :title,
@@ -64,8 +69,17 @@ defmodule Oneiroi.Sunna.QueueCommands do
     use Oneiroi.Command, fields: [:id, :task, :act], decision: true
   end
 
+  # `waits`: the house's tasks and what each waits on, as the caller read
+  # them (`%{known: [n], waits: %{n => [m]}}`, sunna#124), against which a
+  # block naming another task is checked for cycles.
   defmodule BlockActivity do
-    use Oneiroi.Command, fields: [:id, :task, :act, :reason, :waits_on]
+    use Oneiroi.Command, fields: [:id, :task, :act, :reason, :waits_on, :waits]
+  end
+
+  # What waited on task `of`, released by its completion (`how`, done or
+  # dropped): `QueueRelease`'s alone (sunna#125).
+  defmodule ReleaseActivity do
+    use Oneiroi.Command, fields: [:id, :task, :act, :of, :how]
   end
 
   defmodule ReopenActivity do
