@@ -380,6 +380,52 @@ defmodule Oneiroi.Sunna.ActivityRunTest do
     end
   end
 
+  # Task #22's shape (sunna#131, #134): her review blocked out of runs
+  # behind a skipped step; the step moved to its own layer, the review
+  # waits with its count started over, and runs when its layer opens.
+  test "later work a move returns to waiting starts its count over", ctx do
+    her = "resident:#{ctx.id}"
+    his = "witness:#{ctx.andrew.id}"
+
+    # The setup's own draft out of the way.
+    :ok = Sunna.queue_block(ctx.h, ctx.n, "#{ctx.n}.1", "not this one", nil, ctx.me)
+
+    {:ok, m} =
+      Sunna.queue_open_task(
+        ctx.h,
+        %{
+          project: "p",
+          slug: "shape-22",
+          title: "Task 22",
+          outcome: "reviewed",
+          layers: [
+            [%{type: "draft", assignee: his}, %{type: "notes", assignee: his}],
+            [%{type: "notes", assignee: her}]
+          ]
+        },
+        ctx.me
+      )
+
+    act = "#{m}.3"
+    :ok = Sunna.queue_arrange(ctx.h, [%{"task" => m, "open" => true}], ctx.andrew)
+    :ok = Sunna.queue_finish(ctx.h, m, "#{m}.1", %{}, ctx.andrew)
+    :ok = Sunna.queue_skip(ctx.h, m, "#{m}.2", "done by hand", ctx.andrew)
+
+    for _ <- 1..20 do
+      assert {:started, ^act} = WorkLoop.check(ctx.id)
+      end_run(ctx.id, act, false)
+    end
+
+    assert :blocked_spent = WorkLoop.check(ctx.id)
+    assert %{activity_runs: [%{act: ^act, runs: 20}]} = Sunna.work_line(ctx.id)
+
+    :ok = Sunna.queue_own_layer(ctx.h, m, "#{m}.2", "after the draft", ctx.andrew)
+    assert %{activity_runs: []} = Sunna.work_line(ctx.id)
+
+    :ok = Sunna.queue_finish(ctx.h, m, "#{m}.2", %{}, ctx.andrew)
+    assert {:started, ^act} = WorkLoop.check(ctx.id)
+  end
+
   defp spend(ctx, act) do
     for _ <- 1..20 do
       assert {:started, ^act} = WorkLoop.check(ctx.id)

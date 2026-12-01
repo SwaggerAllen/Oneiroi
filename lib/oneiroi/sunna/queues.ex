@@ -237,7 +237,7 @@ defmodule Oneiroi.Sunna.Queues do
   directly after it, the later layers shifting down (sunna#131): the
   task's owner's or a witness's, with a note, while nothing after it has
   finished or been decided. What was taken after it goes back to waiting,
-  its runs kept; the activity itself, unless pending, opens again.
+  its runs starting over (sunna#134); the activity itself, unless pending, opens again.
   """
   def own_layer(household_id, task, act, note, %Actor{} = actor),
     do:
@@ -489,10 +489,11 @@ defmodule Oneiroi.Sunna.Queues do
   # task #21, 2026-12-01: 21.1, thrown back by a review, blocked out of
   # runs a minute after it was taken, its old count carried into the
   # rework). Reopened (a throwback, a release, a move to its own layer
-  # included), blocked, failed or skipped, in a run or out of one: each
-  # is a move, and the count is of runs with nothing moving. The block
-  # the line itself sets for spent runs is not a new round: the count is
-  # what it reports, until the witness gives it back.
+  # included), returned to waiting behind one, blocked, failed or
+  # skipped, in a run or out of one: each is a move, and the count is of
+  # runs with nothing moving. The block the line itself sets for spent
+  # runs is not a new round: the count is what it reports, until the
+  # witness gives it back.
   defp renew_runs(household_id, events) do
     renewed = Enum.flat_map(events, &renewed/1) |> Enum.uniq_by(&elem(&1, 1))
 
@@ -521,6 +522,11 @@ defmodule Oneiroi.Sunna.Queues do
   defp renewed(%E.ActivityBlocked{task: t, act: a}), do: [{t, a, "blocked"}]
   defp renewed(%E.ActivityFailed{task: t, act: a}), do: [{t, a, "failed"}]
   defp renewed(%E.ActivitySkipped{task: t, act: a}), do: [{t, a, "skipped"}]
+
+  # Later work a reopen or a move sent back to waiting (sunna#131, #132):
+  # its next round is a new one.
+  defp renewed(%E.ActivitiesReturned{task: t} = e),
+    do: Enum.map(List.wrap(e.acts), &{t, &1, "returned to waiting"})
 
   defp renewed(%E.ReviewDecided{task: t} = e),
     do:

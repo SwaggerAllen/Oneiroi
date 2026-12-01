@@ -1142,8 +1142,8 @@ defmodule Oneiroi.Sunna.QueueTask do
   defp finished_words([_one]), do: "has finished or been decided"
   defp finished_words(_many), do: "have finished or been decided"
 
-  # Later work taken, blocked or failed, back to waiting with its runs
-  # kept (sunna#131, #132), or nothing.
+  # Later work taken, blocked or failed, back to waiting, its runs
+  # starting over (sunna#131, #132, #134), or nothing.
   defp returned_after(s, task, act, c) do
     acts =
       for later <- Enum.drop(task.layers, G.layer_of(task, act.id) + 1),

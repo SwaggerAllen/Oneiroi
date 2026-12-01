@@ -148,7 +148,7 @@ defmodule Oneiroi.Sunna.Events.Queue do
   defmodule ActivitiesReturned do
     # Later work sent back to waiting because an earlier activity reopened
     # or moved (sunna#131, #132): `acts`, those taken, blocked or failed,
-    # each pending again with its runs kept; `by`, the activity whose move
+    # each pending again, its runs starting over (sunna#134); `by`, the activity whose move
     # returned them.
     use Oneiroi.Event, version: 1, decision: true, fields: [:id, :task, :acts, :by]
   end
