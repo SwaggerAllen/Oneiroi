@@ -392,18 +392,31 @@ defmodule Oneiroi.Kumbukumbu.Store do
     )
   end
 
-  @doc "How many injections each turn of a session recorded, by turn ref: the inspector's counts."
-  @spec drew_on(String.t()) :: %{String.t() => non_neg_integer()}
-  def drew_on(key) do
+  @doc """
+  How many injections each turn of a session recorded, by turn ref: the
+  inspector's counts. Given `turn_refs`, only those turns' (the turns on
+  the page read): kumbukumbu#122, every page once counted the whole
+  session's injections, a scan of the table.
+  """
+  @spec drew_on(String.t(), [String.t()] | :all) :: %{String.t() => non_neg_integer()}
+  def drew_on(key, turn_refs \\ :all)
+
+  def drew_on(_key, []), do: %{}
+
+  def drew_on(key, turn_refs) do
     # The input's fingerprints (kumbukumbu#120) are not things it drew on.
     from(i in ContextInjection,
       where: i.session_key == ^key and i.label not in ^@fingerprints,
       group_by: i.turn_ref,
       select: {i.turn_ref, count(i.position)}
     )
+    |> of_turns(turn_refs)
     |> Repo.all()
     |> Map.new()
   end
+
+  defp of_turns(query, :all), do: query
+  defp of_turns(query, refs), do: from(i in query, where: i.turn_ref in ^refs)
 
   @doc "The sessions the scope sees, newest first."
   @spec sessions() :: [Session.t()]

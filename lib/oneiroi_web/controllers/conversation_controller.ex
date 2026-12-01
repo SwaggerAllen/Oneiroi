@@ -150,7 +150,7 @@ defmodule OneiroiWeb.ConversationController do
           # Each turn's count for "drew on N things", so a reply read
           # later, or in a conversation the witness did not send in,
           # opens the same inspector a reply just sent does.
-          drew_on: Kumbukumbu.drew_on({:account, p.account_id}, key)
+          drew_on: drew_on(p, key, messages)
         })
 
       {:error, %Kumbukumbu.Error{} = e} ->
@@ -167,7 +167,7 @@ defmodule OneiroiWeb.ConversationController do
           session: session(s),
           messages: Enum.map(messages, &message/1),
           more: more,
-          drew_on: Kumbukumbu.drew_on({:account, p.account_id}, key)
+          drew_on: drew_on(p, key, messages)
         })
 
       {:error, %Kumbukumbu.Error{} = e} ->
@@ -193,7 +193,7 @@ defmodule OneiroiWeb.ConversationController do
           anchor: "#{window.anchor.sequence}:#{window.anchor.position}",
           more_before: window.more_before,
           more_after: window.more_after,
-          drew_on: Kumbukumbu.drew_on({:account, p.account_id}, key)
+          drew_on: drew_on(p, key, window.messages)
         })
 
       {:error, %Kumbukumbu.Error{} = e} ->
@@ -213,7 +213,7 @@ defmodule OneiroiWeb.ConversationController do
           session: session(s),
           messages: Enum.map(messages, &message/1),
           more: more,
-          drew_on: Kumbukumbu.drew_on({:account, p.account_id}, key)
+          drew_on: drew_on(p, key, messages)
         })
 
       {:error, %Kumbukumbu.Error{} = e} ->
@@ -956,6 +956,16 @@ defmodule OneiroiWeb.ConversationController do
   # #40): `title` names it and is what the client groups by, `place` is
   # the folder an adapter's ran in, `writable` says whether it takes a
   # message.
+  # The "drew on N things" counts of the turns this answer shows
+  # (kumbukumbu#122): every page once counted the whole session's.
+  defp drew_on(p, key, messages),
+    do:
+      Kumbukumbu.drew_on(
+        {:account, p.account_id},
+        key,
+        messages |> Enum.map(& &1.turn_ref) |> Enum.uniq()
+      )
+
   defp session(s) do
     %{
       key: s.key,

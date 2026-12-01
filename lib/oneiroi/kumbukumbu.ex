@@ -888,6 +888,14 @@ defmodule Oneiroi.Kumbukumbu do
   @spec drew_on(Oneiroi.Scope.t(), String.t()) :: %{String.t() => non_neg_integer()}
   defexport(drew_on(scope, key), do: Conversations.drew_on(scope, key))
 
+  @doc "The same, of the turns in `turn_refs` alone: the turns a transcript page shows (kumbukumbu#122)."
+  @spec drew_on(Oneiroi.Scope.t(), String.t(), [String.t()]) :: %{
+          String.t() => non_neg_integer()
+        }
+  defexport(drew_on(scope, key, turn_refs),
+    do: Conversations.drew_on(scope, key, turn_refs)
+  )
+
   @doc "Every message of a session after its compaction, in order."
   @spec since_compaction(String.t(), String.t()) :: [Oneiroi.Kumbukumbu.Store.Message.t()]
   defexport(since_compaction(resident_id, key),

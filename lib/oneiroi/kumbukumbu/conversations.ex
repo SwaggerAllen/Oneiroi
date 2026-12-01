@@ -798,8 +798,9 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
   @spec last_at(Store.Session.t()) :: DateTime.t()
   def last_at(s), do: s.open_turn_at || s.last_turn_at || s.opened_at
 
-  @doc "How many things each turn of a session drew on, by turn ref, under a scope: the inspector's counts."
-  def drew_on(scope, key), do: Scope.run(scope, fn -> Store.drew_on(key) end)
+  @doc "How many things each turn of a session drew on, by turn ref, under a scope: the inspector's counts; of the turns in `turn_refs` when given (kumbukumbu#122)."
+  def drew_on(scope, key, turn_refs \\ :all),
+    do: Scope.run(scope, fn -> Store.drew_on(key, turn_refs) end)
 
   @doc "Every message after the compaction, in order."
   def since_compaction(resident_id, key) do
