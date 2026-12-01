@@ -345,7 +345,11 @@ at leaving (designed, not yet built).
 
 Every feature, with where it stands today and which system owns it. Tier
 (core, opt-in, opt-out) is deferred until the product is specced whole.
+The rows are data, `design/features.yaml`, and the table below is
+rendered from them by `mix oneiroi.spec` (apsu#38): a row is edited
+there, and the audit fails while the two differ.
 
+<!-- oneiroi:features: the rows are design/features.yaml; edit them there, then run mix oneiroi.spec -->
 | # | Feature | Today | System |
 | --- | --- | --- | --- |
 | F1 | Chat with the resident, streamed, in our client | built (brain#3, #45; the Chat screen) | brain, client |
@@ -442,6 +446,7 @@ Every feature, with where it stands today and which system owns it. Tier
 | F50 | Constitutional convention, BBS deliberation, federation, transferable credentials | prose; federation and the social layer now specified apart as F76 to F81 (§6.18, §6.19, in review 2026-11-12); the convention and BBS deliberation stay prose | out of scope for the spec's data model beyond custody and standing, and F76 to F81 |
 | F51 | Status and ops page for self-hosters | partly built: `/health` over the roster (apsu#5); the status page not yet | platform |
 | F52 | Lily in the Claude Code UI | built (agathos-daimon#16, brain#42, kumbukumbu#26, #40, #48: letters wake the open session; `sdk/claude-code/`); a resident's writing room, the same plugin set up for writing and research under a configuration of her own, so two residents share a machine (dioscuri#7); both it and the reader set up from Connections by the same token and one command for every resident (dioscuri#8) | adapters |
+<!-- oneiroi:features end -->
 
 ---
 

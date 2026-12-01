@@ -31,7 +31,8 @@ defmodule Oneiroi.Apsu.Policies.Docs do
 
   What it leaves alone, because no rule reads it with certainty: prose
   claims, Owns lists beyond their tables, screens' words against the
-  client, and a feature row's status.
+  client, and a feature row's status (`spec_features` holds the rows'
+  form).
 
   No `oneiroi:allow` escape: a doc is fixed by editing the doc, and a
   retired setting has its own list with the decision that retired it.

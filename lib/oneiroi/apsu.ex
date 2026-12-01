@@ -6,7 +6,7 @@ defmodule Oneiroi.Apsu do
   Commanded application, Oban with the queues every system declares, the
   vault, the injected clock, and the audit checks that are Oneiroi's own
   (`gates`, `skips`, `tables`, `free_text`,
-  `error_site`, `projector_scope`, `docs`).
+  `error_site`, `projector_scope`, `docs`, `spec_features`).
   """
   use Oneiroi.System, slug: :apsu
 
@@ -282,7 +282,10 @@ defmodule Oneiroi.Apsu do
          "conventions §12: a projector's query names its tenant, because it runs under the platform scope"},
       {Oneiroi.Apsu.Policies.Docs, "systems/*.md",
        policy:
-         "CLAUDE.md, docs move with the code: file maps, decision ids, citations, settings, tables and Boundary deps agree with the tree (apsu#37)"}
+         "CLAUDE.md, docs move with the code: file maps, decision ids, citations, settings, tables and Boundary deps agree with the tree (apsu#37)"},
+      {Oneiroi.Apsu.Policies.SpecFeatures, "design/features.yaml",
+       policy:
+         "the spec's feature table is the one design/features.yaml renders, and its rows are well formed (apsu#38)"}
     ]
   end
 

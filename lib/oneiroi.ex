@@ -77,6 +77,8 @@ defmodule Oneiroi do
       Apsu,
       Apsu.Clock,
       Apsu.Clock.Fake,
+      # The feature table's converter, for `mix oneiroi.spec` (apsu#38).
+      Apsu.Docs.Features,
       Apsu.HealthPlug,
       Apsu.Jobs,
       Apsu.Notices,
