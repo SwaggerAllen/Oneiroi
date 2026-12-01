@@ -49,6 +49,17 @@
   ],
   [
     worker: "WakeWorker",
+    resident: "<lily>",
+    of: "<lily>",
+    for: "invitation",
+    session: nil,
+    kind: nil,
+    note:
+      {"a03298ab10bf39c303f09833f5b3627c6b4abb4e3f157ad665aa0f901a95c2f3",
+       "[dry] Step: the invitation. Your picks are done, and your panel ha"}
+  ],
+  [
+    worker: "WakeWorker",
     resident: "<scarlett>",
     of: "<lily>",
     for: "invited:resident:<scarlett>",

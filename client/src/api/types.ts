@@ -1469,7 +1469,11 @@ export interface WorkspaceOverview {
   audience: 'resident' | 'judge' | 'witness' | 'member';
   whose_move: string;
   fork: { event: string; at: string; commit: string | null } | null;
-  steps: ({ step: 'pool'; participation: string; envelope: boolean; models: number; done: boolean } | { step: 'questions' | 'c0'; participation: string; version: number; open: boolean; opened: boolean; seats: Seat[] })[];
+  steps: (
+    | { step: 'pool'; participation: string; envelope: boolean; models: number; done: boolean }
+    | { step: 'invitation'; participation: string; uninvited: string[] }
+    | { step: 'questions' | 'c0'; participation: string; version: number; open: boolean; opened: boolean; seats: Seat[] }
+  )[];
   threads: Record<string, number>;
   excluded: { what: string; why: string; pointer?: string }[];
 }

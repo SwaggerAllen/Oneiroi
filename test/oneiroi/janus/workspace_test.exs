@@ -71,6 +71,8 @@ defmodule Oneiroi.Janus.WorkspaceTest do
                  envelope: true,
                  models: 0
                },
+               # Her invitation (janus#95): who in the house is not invited.
+               %{step: "invitation", uninvited: ["Scarlett"]},
                %{
                  step: "questions",
                  seats: [%{party: "witness:" <> _, state: "in", ready: false}]

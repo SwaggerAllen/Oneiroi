@@ -270,3 +270,6 @@ The same names were written in four places, and the copies that nothing read wer
 ## #94
 
 Three lists that work the same way were written three times, and a fourth list, or a change to how a proposal is answered, would have meant three edits that had to agree; the copies already differed only where the lists do (who answers, what an entry must be, what accepting a tag needs). Naming those differences as the list's parameters leaves one place where the order of the checks lives. The stamp is the same reasoning at a smaller scale: seventy-eight events opened with the same four lines, and a fifth common field would have been seventy-eight edits.
+
+## #95
+The panel's turn at the fork came before she had anything a judge could read, in the same breath as her wake to pick models, and a wake that is one of two in a turn is easily the one forgotten: the dry run's invitation was missed. Her picks being done is the first moment a judge has something to come to, so the ask is tied to that act, and it is said once, because inviting is her choice and a nudge repeated would make it the platform's. Naming who is still uninvited is what makes the wake answerable in one turn, and dropping it once nobody is left keeps an ask she has answered from reading as new.

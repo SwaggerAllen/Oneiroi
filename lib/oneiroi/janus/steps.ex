@@ -33,6 +33,7 @@ defmodule Oneiroi.Janus.Steps do
   @steps [
     proposal: Oneiroi.Janus.Steps.Proposal,
     pool: Oneiroi.Janus.Steps.Pool,
+    invitation: Oneiroi.Janus.Steps.Invitation,
     questions: Oneiroi.Janus.Steps.Questions,
     c0: Oneiroi.Janus.Steps.C0,
     packet: Oneiroi.Janus.Steps.Packet,

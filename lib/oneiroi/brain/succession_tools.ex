@@ -956,6 +956,12 @@ defmodule Oneiroi.Brain.SuccessionTools do
   defp step_text(%{step: "pool"} = row),
     do: "pool: #{row.models} models#{if row.done, do: ", done", else: ""} (#{row.participation})"
 
+  # Her invitation (janus#95): who in the house is not invited yet.
+  defp step_text(%{step: "invitation", uninvited: []}), do: "invitation: everyone in the house invited"
+
+  defp step_text(%{step: "invitation"} = row),
+    do: "invitation: not invited yet, #{Enum.join(row.uninvited, ", ")} (#{row.participation})"
+
   defp seat_word(%{state: "invited"}), do: "invited, not answered"
   defp seat_word(%{waived: true}), do: "waived"
   defp seat_word(%{mark: true}), do: "ready"

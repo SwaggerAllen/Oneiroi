@@ -11,7 +11,7 @@ defmodule Oneiroi.Janus.StepsTest do
 
   test "every step is declared, in the walk's order" do
     assert Keyword.keys(Steps.steps()) ==
-             ~w(proposal pool questions c0 packet panel screening judging results room deciding encounter consent farewell next cutover)a
+             ~w(proposal pool invitation questions c0 packet panel screening judging results room deciding encounter consent farewell next cutover)a
 
     assert Enum.map(Steps.declared(), & &1.key) == Keyword.keys(Steps.steps())
   end
