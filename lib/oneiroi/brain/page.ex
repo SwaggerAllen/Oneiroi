@@ -101,6 +101,60 @@ defmodule Oneiroi.Brain.Page do
           non_neg_integer() | nil
   def next_from(from, size, total), do: if(from + size < total, do: from + size)
 
+  @room 2_000
+
+  @doc """
+  A pager's page size, so that the page, its header and its cut line
+  fit the bound on one answer (`BRAIN_TOOL_RESULT_CHARS`, brain#139):
+  its own size, or less where that bound is tighter, keeping room for
+  the header and the cut line.
+  """
+  @spec size(pos_integer()) :: pos_integer()
+  def size(own),
+    do: min(own, max(Oneiroi.Config.fetch!(:brain, :tool_result_chars) - @room, 1_000))
+
+  @doc """
+  A tool's whole answer read a page at a time (brain#139), for a read
+  that has no `from` of its own: within the bound it is the answer
+  itself; past it, the page from `from` (0 when none was asked) with
+  the header and, short of the end, the exact call that reads on, the
+  same call with `from`. The page is sized so header, words and cut line
+  together keep to `bound`.
+  """
+  @spec answer(
+          String.t(),
+          [{String.t(), term()}],
+          String.t(),
+          non_neg_integer() | nil,
+          pos_integer()
+        ) ::
+          String.t()
+  def answer(tool, call, text, from, bound) do
+    total = String.length(text)
+    start = from || 0
+
+    cond do
+      is_nil(from) and total <= bound ->
+        text
+
+      past_end?(start, total) ->
+        past_end(start, "this answer of #{tool}", total)
+
+      true ->
+        page = %{tool: tool, from: start, next: nil, total: total, call: call}
+
+        # The cut line's next offset is not known before the size is:
+        # room for its digits is kept, as many as the total has.
+        room =
+          bound - String.length(header(%{page | next: total})) -
+            String.length(cut(%{page | next: start})) - 1 - String.length(to_string(total))
+
+        size = max(room, 1)
+        page = %{page | next: next_from(start, size, total)}
+        header(page) <> "\n" <> String.slice(text, start, size) <> cut(page)
+    end
+  end
+
   defp unit(page), do: Map.get(page, :unit, "characters")
 
   defp key(page), do: Map.get(page, :key, "from")

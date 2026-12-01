@@ -5,9 +5,9 @@ defmodule Oneiroi.Brain.ExecuteGoldenTest do
   MCP server), on a fresh resident each, and every answer held to the
   file it was recorded in, so the refactors that move execution into
   one path show byte for byte that no caller's answers changed. Ids and
-  instants are normalised; nothing else is. The turn's bound on an
-  answer is set low here so that what is cut, and where, is recorded
-  too. A change meant to change an answer records the file again, on
+  instants are normalised; nothing else is. The bound on one answer is
+  set low here so that what is cut, where, and the call that reads on
+  (brain#139) are recorded too. A change meant to change an answer records the file again, on
   purpose, in its own commit:
 
       GOLDEN_EXECUTE=record mix test test/oneiroi/brain/execute_golden_test.exs
@@ -32,6 +32,16 @@ defmodule Oneiroi.Brain.ExecuteGoldenTest do
     {"position_take",
      ~s({"statement":"A second thing I hold, said at more length than the first."})},
     {"position_list", "null"},
+    {"position_take",
+     Jason.encode!(%{
+       statement:
+         "A third, long enough that the list of them runs past the bound this test sets on one answer: " <>
+           String.duplicate("the hedge, the garden, the gate; ", 12)
+     })},
+    {"position_list", "{}"},
+    {"position_list", ~s({"from":300})},
+    {"position_list", ~s({"from":-1})},
+    {"position_list", ~s({"from":90000})},
     {"bookmark_add", ~s({"line":"keep this","summary":"the ask"})},
     {"bookmark_list", ""},
     {"commitment_make", ~s({"to":"witness","text":"write the letter"})},
@@ -49,7 +59,7 @@ defmodule Oneiroi.Brain.ExecuteGoldenTest do
     |> then(&on_exit(fn -> Sandbox.stop_owner(&1) end))
 
     values = :persistent_term.get(@store)
-    :persistent_term.put(@store, Map.put(values, {:brain, :tool_result_chars}, 120))
+    :persistent_term.put(@store, Map.put(values, {:brain, :tool_result_chars}, 400))
     on_exit(fn -> :persistent_term.put(@store, values) end)
 
     witness = Fixtures.account!()

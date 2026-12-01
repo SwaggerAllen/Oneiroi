@@ -258,7 +258,7 @@ defmodule Oneiroi.Brain.Tools.Reader do
          {:ok, kind, ref} <- external_target(turn, args, slug),
          {:ok, %{external: x, text: text, found: found}} <-
            Seshat.read_external(turn.resident_id, kind, ref) do
-      size = Config.fetch!(:brain, :library_read_chars)
+      size = Page.size(Config.fetch!(:brain, :library_read_chars))
       total = String.length(text)
       cite = Seshat.external_citation(slug, x)
 

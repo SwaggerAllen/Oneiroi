@@ -42,7 +42,6 @@ defmodule Oneiroi.Brain.Turn do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Apsu.PubSub
   alias Oneiroi.Brain.Compaction
-  alias Oneiroi.Brain.Cut
   alias Oneiroi.Brain.Error
   alias Oneiroi.Brain.History
   alias Oneiroi.Brain.Plugins
@@ -581,12 +580,6 @@ defmodule Oneiroi.Brain.Turn do
 
   # A cut answer names the oracle (brain#49), the size trigger: the
   # question is still hers to name, so nothing is dispatched for her.
-  defp oracle_hint(output) do
-    if output =~ "\n[cut: ",
-      do: output <> " To read it whole, ask the oracle a named question about it (oracle_ask).",
-      else: output
-  end
-
   defp feedback_only?(calls, %Result{content: content}) do
     is_binary(content) and String.trim(content) != "" and
       Enum.all?(calls, &(&1.name == "memory_feedback"))
@@ -665,8 +658,9 @@ defmodule Oneiroi.Brain.Turn do
 
   defp run_tools(turn, calls) do
     Enum.reduce(calls, {[], turn}, fn call, {results, turn} ->
+      # Bounded where it ran, every cut naming the call that reads on
+      # (`Tools.execute/4`, brain#139).
       {output, turn} = use_tool(turn, call)
-      output = output |> Cut.cut(Config.fetch!(:brain, :tool_result_chars)) |> oracle_hint()
       result = %{role: :tool, tool_call_id: call.id, content: output}
 
       record = %{

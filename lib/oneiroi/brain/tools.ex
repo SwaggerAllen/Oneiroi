@@ -25,6 +25,7 @@ defmodule Oneiroi.Brain.Tools do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.AgathosDaimon.Local
   alias Oneiroi.Brain.Error
+  alias Oneiroi.Brain.Page
   alias Oneiroi.Brain.QueueTools
   alias Oneiroi.Brain.SuccessionTools
   alias Oneiroi.Brain.Tools.Args
@@ -227,26 +228,69 @@ defmodule Oneiroi.Brain.Tools do
   end
 
   defp ran(name, arguments, turn, uses) do
-    output = run(name, arguments, turn)
+    {output, whole} = bounded(name, arguments, &run(name, &1, turn))
 
     case uses do
       :none ->
         {output, turn}
 
       :collect ->
-        {output, %{turn | uses: turn.uses ++ uses(name, arguments, output, turn.slug)}}
+        {output, %{turn | uses: turn.uses ++ uses(name, arguments, whole, turn.slug)}}
 
       :record ->
-        :ok = record_uses(name, arguments, output, turn)
+        :ok = record_uses(name, arguments, whole, turn)
         {output, turn}
     end
   end
+
+  # The bound on one answer (brain#139; the witness, 2026-11-30: "make
+  # sure that its obvious how to get the withheld data"). A read with no
+  # `from` of its own answers a page at a time past the bound, every page
+  # naming the exact call that reads on: the same call with `from`, a
+  # character offset into its answer, which is taken off the arguments
+  # before the tool runs. A read that pages by its own `from` keeps its
+  # pages within the bound itself (`Oneiroi.Brain.Page.size/1`), and a
+  # write's answer says what it did, short. Returns the text the caller
+  # gets and the whole answer, which what retrieval did is read off.
+  defp bounded(name, arguments, run) do
+    with %Spec{kind: :read, params: params} <- spec(name),
+         false <- Map.has_key?(params, :from),
+         {:ok, args} <- arguments(arguments) do
+      {from, args} = Map.pop(args, "from")
+      paged(name, args, from, arguments, run)
+    else
+      _whole -> run.(arguments) |> then(&{&1, &1})
+    end
+  end
+
+  defp paged(name, args, nil, arguments, run) do
+    whole = run.(arguments)
+    {Page.answer(name, call_args(args), whole, nil, bound()), whole}
+  end
+
+  defp paged(name, args, from, _arguments, run) do
+    case offset(from) do
+      {:ok, at} ->
+        whole = run.(Jason.encode!(args))
+        {Page.answer(name, call_args(args), whole, at, bound()), whole}
+
+      refused ->
+        {refused, refused}
+    end
+  end
+
+  defp bound, do: Oneiroi.Config.fetch!(:brain, :tool_result_chars)
+
+  # The call's own arguments, for the next page's call: as sent, in
+  # order, the runtime's `turn` left out.
+  defp call_args(args),
+    do: for({k, v} <- Enum.sort(args), k != "turn", v != nil, do: {k, v})
 
   # The oracle reads everything she can read and writes nothing but its
   # answer (brain#49): a write is refused in words, never pretended.
   defp oracle(name, arguments, turn) do
     if trial_kind(name) == :read do
-      output = run(name, arguments, turn)
+      {output, _whole} = bounded(name, arguments, &run(name, &1, turn))
       # What it read, for the oracle's read set (brain#49).
       step = %{tool: name, arguments: arguments, result: output}
       {output, %{turn | trace: turn.trace ++ [step]}}
@@ -665,7 +709,7 @@ defmodule Oneiroi.Brain.Tools do
   @spec trial(String.t(), String.t(), map()) :: {String.t(), map()}
   def trial(name, arguments, turn) when is_binary(name) and is_binary(arguments) do
     case {trial_kind(name), arguments(arguments)} do
-      {:read, _args} -> {run(name, arguments, turn), turn}
+      {:read, _args} -> {elem(bounded(name, arguments, &run(name, &1, turn)), 0), turn}
       {:mocked, :error} -> {Args.not_done() <> "the arguments were not a JSON object.", turn}
       {:mocked, {:ok, args}} -> mocked(name, args, turn)
     end

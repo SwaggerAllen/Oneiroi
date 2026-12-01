@@ -1049,3 +1049,6 @@ Execution was written three times, and the three had already drifted: the bound 
 
 ## #138
 A resident who has learned one way to read on should find it on every tool that has more to give; four dialects of "there is more" each had to be learned, and two of them named no call at all. The arguments' readers had been copied into four modules and had begun to differ, so the same number could read one way in one tool and another in the next.
+
+## #139
+A cut that names no way on loses words a resident cannot tell she lost, and one kept only by the turn loop left an adapter's resident and compaction with the 2.4M-character answer the bound was set for. Paging the answer at the bound keeps both promises at once: nothing past the bound enters a turn, and nothing is out of reach, since the same call with `from` reads exactly the words the page stopped before.

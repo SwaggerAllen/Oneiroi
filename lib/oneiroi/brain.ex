@@ -168,7 +168,7 @@ defmodule Oneiroi.Brain do
        default: "16000",
        tag: :bound,
        usage:
-         "the most characters any one tool call answers into a turn, the rest cut with a note saying how much: about 4,000 tokens, room for a library page; a bound, not measured. Unbounded, one search answered 2.4M characters and a turn asked a model for 1.9M tokens (2026-11-03)"},
+         "the most characters any one tool call answers, wherever it runs (a turn, compaction, MCP): past it a read answers a page at a time, each page naming the call that reads on (brain#139), and a pager keeps its pages within it; about 4,000 tokens, room for a library page; a bound, not measured. Unbounded, one search answered 2.4M characters and a turn asked a model for 1.9M tokens (2026-11-03)"},
       {:history_tool_chars, "BRAIN_HISTORY_TOOL_CHARS",
        cast: :integer,
        default: "2000",

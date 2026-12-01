@@ -711,7 +711,7 @@ defmodule Oneiroi.Brain.Tools.Household do
     if Page.past_end?(from, total) do
       Page.past_end(from, "#{doc.path} at #{doc.commit}", total)
     else
-      chunk = String.slice(content, from, Config.fetch!(:brain, :library_read_chars))
+      chunk = String.slice(content, from, Page.size(Config.fetch!(:brain, :library_read_chars)))
       size = String.length(chunk)
       size = if from + size >= total, do: size, else: line_end(chunk, size)
 
@@ -874,7 +874,7 @@ defmodule Oneiroi.Brain.Tools.Household do
         Page.past_end(from, t.path, total)
 
       true ->
-        chunk = String.slice(content, from, Config.fetch!(:brain, :library_read_chars))
+        chunk = String.slice(content, from, Page.size(Config.fetch!(:brain, :library_read_chars)))
         size = String.length(chunk)
         size = if from + size >= total, do: size, else: line_end(chunk, size)
         point = if since, do: [{"since", elem(since, 1)}], else: []

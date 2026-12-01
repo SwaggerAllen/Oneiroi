@@ -590,7 +590,7 @@ defmodule Oneiroi.Brain.Tools.Library do
     if Page.past_end?(from, total) do
       Page.past_end(from, "chapter #{r.unit} (#{r.path})", total)
     else
-      chunk = String.slice(r.content, from, Config.fetch!(:brain, :library_read_chars))
+      chunk = String.slice(r.content, from, Page.size(Config.fetch!(:brain, :library_read_chars)))
       size = String.length(chunk)
       size = if from + size >= total, do: size, else: line_end(chunk, size)
       title = Enum.find_value(r.chapters, &(&1.unit == r.unit and &1.title))
@@ -649,7 +649,7 @@ defmodule Oneiroi.Brain.Tools.Library do
         Page.past_end(from, row.path, total)
 
       true ->
-        chunk = String.slice(content, from, Config.fetch!(:brain, :library_read_chars))
+        chunk = String.slice(content, from, Page.size(Config.fetch!(:brain, :library_read_chars)))
         size = String.length(chunk)
         size = if from + size >= total, do: size, else: line_end(chunk, size)
 

@@ -9,6 +9,7 @@ defmodule Oneiroi.Brain.Tools.Conversations do
   alias Oneiroi.Brain.Cut
   alias Oneiroi.Brain.Page
   alias Oneiroi.Brain.Tools.Spec
+  alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
 
   import Oneiroi.Brain.Tools.Args
@@ -25,9 +26,6 @@ defmodule Oneiroi.Brain.Tools.Conversations do
   @transcript_page 30
 
   @transcript_message_chars 2_000
-
-  # A message read whole: past this it is a paste, and says how much more.
-  @transcript_whole_chars 60_000
 
   # The transcripts by meaning (kumbukumbu#49, #96): the nearest
   # messages not already a phrase hit, ten a page and never fewer while
@@ -72,7 +70,7 @@ defmodule Oneiroi.Brain.Tools.Conversations do
       ),
       spec(
         "transcript_read",
-        "Read one of your conversations by its key (a free-time run's, a search hit's [session/turn], a citation's transcript/<session>), oldest first, a page at a time; `from` is where the next page starts, as the page says. With `message` (the turn part of a search hit's [session/turn], or of a citation's transcript/<session>/<turn>), that turn's messages whole, uncut, with the message before and after them for context. Any of yours, in any domain: a deliberate read is never scoped.",
+        "Read one of your conversations by its key (a free-time run's, a search hit's [session/turn], a citation's transcript/<session>), oldest first, a page at a time; `from` is where the next page starts, as the page says. With `message` (the turn part of a search hit's [session/turn], or of a citation's transcript/<session>/<turn>), that turn's messages whole, with the message before and after them for context; past the bound on one answer they come in pages, `from` then a character offset into them, as the page says. Any of yours, in any domain: a deliberate read is never scoped.",
         %{
           session: %{type: "string"},
           from: %{type: "integer", minimum: 0},
@@ -192,11 +190,30 @@ defmodule Oneiroi.Brain.Tools.Conversations do
          do: {:ok, session, messages, from, total, nil}
   end
 
-  defp transcript_answer(session, messages, offset, total, ref) when is_binary(ref),
-    do: transcript_message(session, messages, offset, total, ref)
+  defp transcript_answer(session, messages, offset, total, ref, from) when is_binary(ref),
+    do: transcript_message(session, messages, offset, total, ref, from)
 
-  defp transcript_answer(session, messages, offset, total, nil),
+  defp transcript_answer(session, messages, offset, total, nil, _from),
     do: transcript_page(session, messages, offset, total)
+
+  # The messages of a page that fit the bound on one answer, at least one.
+  defp fitted(session, messages) do
+    budget = Page.size(Config.fetch!(:brain, :tool_result_chars))
+
+    {kept, _used} =
+      Enum.reduce_while(messages, {[], 0}, fn m, {kept, used} ->
+        size = String.length(page_line(session, m)) + 2
+
+        if kept != [] and used + size > budget,
+          do: {:halt, {kept, used}},
+          else: {:cont, {[m | kept], used + size}}
+      end)
+
+    Enum.reverse(kept)
+  end
+
+  defp page_line(session, m),
+    do: "[#{m.turn_ref}] #{m.role}, #{when_said(m)}: " <> message_cut(session, m)
 
   # Each leg's text, and whether either has a page after this one.
   defp transcript_search_text(turn, q, by, phrase, phrase_text) do
@@ -373,7 +390,7 @@ defmodule Oneiroi.Brain.Tools.Conversations do
   # turn's ref names, uncut, and the one either side cut as a page cuts
   # them, so the question it answered is in view.
   # The window holds the turn's messages with one either side (kumbukumbu#94).
-  defp transcript_message(session, messages, offset, total, ref) do
+  defp transcript_message(session, messages, offset, total, ref, from) do
     case for({m, i} <- Enum.with_index(messages), m.turn_ref == ref, do: i) do
       [] ->
         "Not done: conversation #{session.key} has no message #{ref}; a search hit's [session/turn] names one."
@@ -394,12 +411,21 @@ defmodule Oneiroi.Brain.Tools.Conversations do
             m = Enum.at(messages, i)
 
             "[#{m.turn_ref}] #{m.role}, #{when_said(m)}, message #{offset + i + 1} of #{total}, whole:\n" <>
-              Cut.cut(m.content || "", @transcript_whole_chars)
+              (m.content || "")
           end
 
-        Enum.join(
-          ["Conversation #{session.key} (#{session.kind})"] ++ before ++ whole ++ after_,
-          "\n\n"
+        # Past the bound on one answer, the turn's words a page at a time,
+        # `from` a character offset into them (brain#139), where a message
+        # past 60,000 characters was cut with only its count.
+        Page.answer(
+          "transcript_read",
+          [{"session", session.key}, {"message", ref}],
+          Enum.join(
+            ["Conversation #{session.key} (#{session.kind})"] ++ before ++ whole ++ after_,
+            "\n\n"
+          ),
+          if(from > 0, do: from),
+          Config.fetch!(:brain, :tool_result_chars)
         )
     end
   end
@@ -416,6 +442,10 @@ defmodule Oneiroi.Brain.Tools.Conversations do
     # time, and only what the page shows joins the turn's ledger.
     case transcript_window(turn.resident_id, key, args["message"], from) do
       {:ok, session, messages, offset, total, ref} ->
+        # A page holds what fits the bound on one answer (brain#139), and
+        # only what it shows joins the ledger.
+        messages = if ref, do: messages, else: fitted(session, messages)
+
         :ok =
           Kumbukumbu.note_read(
             turn.resident_id,
@@ -423,7 +453,7 @@ defmodule Oneiroi.Brain.Tools.Conversations do
             transcript_inputs(key, messages)
           )
 
-        transcript_answer(session, messages, offset, total, ref)
+        transcript_answer(session, messages, offset, total, ref, from)
 
       :no_turn ->
         "Not done: conversation #{key} has no message #{args["message"]}; a search hit's [session/turn] names one."
@@ -440,9 +470,7 @@ defmodule Oneiroi.Brain.Tools.Conversations do
     upto = from + length(page)
 
     lines =
-      Enum.map_join(page, "\n\n", fn m ->
-        "[#{m.turn_ref}] #{m.role}, #{when_said(m)}: " <> message_cut(session, m)
-      end)
+      Enum.map_join(page, "\n\n", &page_line(session, &1))
 
     paged = %{
       tool: "transcript_read",

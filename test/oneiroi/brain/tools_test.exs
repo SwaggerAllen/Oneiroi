@@ -200,6 +200,58 @@ defmodule Oneiroi.Brain.ToolsTest do
     assert length(String.split(second, "the plover")) == 2
   end
 
+  # brain#139: past the bound on one answer, a turn read whole comes a
+  # page at a time, and a page of a conversation holds what fits.
+  test "transcript_read pages a long turn by character and fits a page of messages to the bound",
+       ctx do
+    store = {Oneiroi.Config, :values}
+    values = :persistent_term.get(store)
+    :persistent_term.put(store, Map.put(values, {:brain, :tool_result_chars}, 3_000))
+    on_exit(fn -> :persistent_term.put(store, values) end)
+
+    at = Clock.now()
+    brain = Actor.new(:resident, ctx.resident.id, "fake/model")
+    long = String.duplicate("a long passage of hers. ", 250)
+
+    messages =
+      for n <- 1..3,
+          do: %{role: :assistant, content: "#{n}: " <> long, sent_at: at, actor: brain}
+
+    :ok = Kumbukumbu.capture(ctx.resident.id, ctx.key, "t-long", at, messages, brain)
+
+    turn = %{
+      resident_id: ctx.resident.id,
+      session_key: ctx.key,
+      turn_ref: "t-live",
+      started_at: Clock.now(),
+      resident: brain
+    }
+
+    args = Jason.encode!(%{session: ctx.key, message: "t-long"})
+    {first, _} = Tools.execute("transcript_read", args, turn)
+    assert first =~ ~r/^\[transcript_read · from: 0 · next_from: (\d+) · total: \d+ characters\]/
+    [_, next] = Regex.run(~r/next_from: (\d+)/, first)
+    assert String.length(first) <= 3_000
+
+    assert first =~
+             "The next page: transcript_read with session: #{inspect(ctx.key)}, message: \"t-long\", from: #{next}.)"
+
+    {second, _} =
+      Tools.execute(
+        "transcript_read",
+        Jason.encode!(%{session: ctx.key, message: "t-long", from: String.to_integer(next)}),
+        turn
+      )
+
+    assert second =~ "[transcript_read · from: #{next} · "
+
+    # A page of the conversation: as many messages as fit, the next page
+    # starting where it stopped.
+    {page, _} = Tools.execute("transcript_read", Jason.encode!(%{session: ctx.key}), turn)
+    assert page =~ "next_from: 1 · total: 3 messages]"
+    assert page =~ "The next page: transcript_read with session: #{inspect(ctx.key)}, from: 1.)"
+  end
+
   test "the tools answer in words, misuse included", ctx do
     turn = %{
       resident_id: ctx.resident.id,
