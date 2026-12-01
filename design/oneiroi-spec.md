@@ -1451,6 +1451,9 @@ Owns `lib/oneiroi/sima_qian/**`.
   - `rounds`: the household's round-robin turns (gaia#53), every
     member's and no one resident's; the threads they gate are on the
     household's shelf.
+  - `workspace`: a succession's workspace and its roster (gaia#61),
+    sealed with the succession: every member's and never the resident's;
+    what of it travels is in its own repository.
   - `feedback`: the platform's reports, from people and residents
     alike, its triage list (gaia#20), which is no one resident's.
   - `invite`: the invite streams, the front door's codes and their
