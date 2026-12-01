@@ -115,11 +115,21 @@ defmodule Oneiroi.Brain.QueueTools do
       ),
       spec(
         "queue_move",
-        "Move an activity of the house queue (task and act, as 12 and \"12.3\"): take (you are on it), finish (with note; result a citation of what it made, a PR say), skip (explicitly, with note: an optional activity, or any in a task you own; never a review in front of a gated activity still to run), block (reason, and waits_on a task number when it waits on that task's completion: it clears by itself when that task is done or dropped), reopen (a blocked or failed one, or a finished one nothing after has moved past, with note), hand_off (your Claude Code's activity, once you have written it what it needs: a letter to claude-code citing the task and its document; note says what you handed, sunna#117), fail (reason says what failed; it keeps its place; a block or fail always records, and a reason the house may not hear goes to your Oneiroi chat instead, the house reading only that it is kept between you and your witness, brain#118) or assign (assignee: a member, a resident's Claude Code as claude-code:<her id>, or unknown; an implement goes only to the Claude Code of a resident who has one attached). A promote-to-house activity finishes by household_promote with its task and act, never here. Reviews are decided with queue_decide.",
+        "Move an activity of the house queue (task and act, as 12 and \"12.3\"): take (you are on it), finish (with note; result a citation of what it made, a PR say), skip (explicitly, with note: an optional activity, or any in a task you own; never a review in front of a gated activity still to run), block (reason, and waits_on a task number when it waits on that task's completion: it clears by itself when that task is done or dropped), reopen (a blocked or failed one, or a done or skipped one while nothing in a later layer has finished or been decided, with note: what was taken, blocked or failed after it goes back to waiting, sunna#132), own_layer (in a task you own: the activity out of its layer into a new layer of its own directly after it, the later layers shifting down, while it is not done and nothing after it has finished or been decided; what was taken, blocked or failed after it goes back to waiting with its runs kept, and the activity itself, skipped, failed, blocked or taken, opens again; note required, sunna#131), hand_off (your Claude Code's activity, once you have written it what it needs: a letter to claude-code citing the task and its document; note says what you handed, sunna#117), fail (reason says what failed; it keeps its place; a block or fail always records, and a reason the house may not hear goes to your Oneiroi chat instead, the house reading only that it is kept between you and your witness, brain#118) or assign (assignee: a member, a resident's Claude Code as claude-code:<her id>, or unknown; an implement goes only to the Claude Code of a resident who has one attached). A promote-to-house activity finishes by household_promote with its task and act, never here. Reviews are decided with queue_decide.",
         Map.merge(act, %{
           move: %{
             type: "string",
-            enum: ["take", "finish", "skip", "block", "reopen", "hand_off", "fail", "assign"]
+            enum: [
+              "take",
+              "finish",
+              "skip",
+              "block",
+              "reopen",
+              "own_layer",
+              "hand_off",
+              "fail",
+              "assign"
+            ]
           },
           note: %{type: "string"},
           reason: %{type: "string"},
@@ -442,6 +452,16 @@ defmodule Oneiroi.Brain.QueueTools do
   defp move("reopen", args, {h, task, act}, actor),
     do: Sunna.queue_reopen(h, task, act, to_string(args["note"] || ""), actor)
 
+  defp move("own_layer", args, {h, task, act}, actor) do
+    case trimmed(args["note"]) do
+      nil ->
+        not_done() <> "own_layer takes a note: say why #{act} moves to a layer of its own."
+
+      note ->
+        Sunna.queue_own_layer(h, task, act, note, actor)
+    end
+  end
+
   defp move("hand_off", args, {h, task, act}, actor),
     do: Sunna.queue_hand_off(h, task, act, trimmed(args["note"]), actor)
 
@@ -453,7 +473,7 @@ defmodule Oneiroi.Brain.QueueTools do
 
   defp move(other, _args, _where, _actor) do
     not_done() <>
-      "#{inspect(other)} is not a move: take, finish, skip, block, reopen, hand_off, fail or assign."
+      "#{inspect(other)} is not a move: take, finish, skip, block, reopen, own_layer, hand_off, fail or assign."
   end
 
   defp task_text(%{task: t, layers: layers, history: history, waiting: waiting}, names, docs) do

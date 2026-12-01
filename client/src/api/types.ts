@@ -1020,7 +1020,7 @@ export interface ResidentThread {
   doc: { path: string; commit: string | null; present: boolean } | null;
 }
 
-export type QueueMove = 'take' | 'finish' | 'skip' | 'block' | 'reopen' | 'hand_off' | 'fail' | 'assign' | 'decide' | 'runs_back';
+export type QueueMove = 'take' | 'finish' | 'skip' | 'block' | 'reopen' | 'own_layer' | 'hand_off' | 'fail' | 'assign' | 'decide' | 'runs_back';
 
 // ---- Succession (janus#3 to #5, screen:next-succession) ----
 

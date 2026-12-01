@@ -60,9 +60,12 @@ defmodule Oneiroi.Sunna.QueueCommands do
   # platform resolved it at execution (Scarlett's first guard), nil when
   # the artifact has no head the platform can read. `promoted`: the house
   # copy a promotion made, set only by the promotion itself (her second
-  # guard: the library's audience check runs there, never skipped here).
+  # guard: the library's audience check runs there, never skipped here);
+  # `cited`, that copy's house citation, to which the later activities on
+  # the same document are repointed (sunna#133).
   defmodule FinishActivity do
-    use Oneiroi.Command, fields: [:id, :task, :act, :pin, :head, :result, :note, :promoted]
+    use Oneiroi.Command,
+      fields: [:id, :task, :act, :pin, :head, :result, :note, :promoted, :cited]
   end
 
   defmodule SkipActivity do
@@ -83,6 +86,12 @@ defmodule Oneiroi.Sunna.QueueCommands do
   end
 
   defmodule ReopenActivity do
+    use Oneiroi.Command, fields: [:id, :task, :act], decision: true
+  end
+
+  # An activity moved out of its layer into a new layer of its own,
+  # directly after it (sunna#131): the owner's or a witness's, with a note.
+  defmodule MoveToOwnLayer do
     use Oneiroi.Command, fields: [:id, :task, :act], decision: true
   end
 

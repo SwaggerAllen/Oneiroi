@@ -752,3 +752,13 @@ A release that fails leaves an activity blocked on a task that is done, which re
 
 ## #130
 A task opened by hand names its document in words because nothing asked for more, and the house had already said where the document was by attaching it; reading the word through the attachments uses what she gave rather than asking her to say it again in a form she was never shown. A refusal that recites every rule of the queue tells the reader that something somewhere is wrong, which she knew; naming the step, the word and the documents tells her what to do. And a block the platform set because it could not do a thing cannot stand against the person who has just done it.
+
+## #131
+A layer is where work runs in parallel, and a promote beside its draft shares a document that does not exist yet. The edit rule keeps the layers before the open one as they were because rearranging finished history would lie about it; moving one unfinished step to just after its own layer rewrites no finished step's place, and it is the one fix #22 needed. It waits on nothing after it having finished, because that work rests on the order it ran in; work only taken or blocked has nothing resting on it yet, so it goes back to waiting rather than refusing the move. Naming the refusing check, rather than the rule whole, tells the person which of five conditions to change (sunna#121, #130).
+
+## #132
+A skip is a decision as a finish is, and a mistaken one needs the same way back. The old rule counted any start after it as moving on, so a review that had only run out of runs held a skipped promote shut for good. What later work has finished or decided rests on the step; what it has only taken or been blocked on does not, and it can wait again without loss.
+
+## #133
+What follows a promotion in a task works on what the house holds; a review of her own draft after it is a review of the wrong thing, and a review naming a word shows no document at all. The finish is where the copy's place is known, so the repoint is written there, as its own event, so that no promotion finished before it is read differently on replay. A skip records only words, so it cannot repoint, and the reopen or the move is the way to get the finish that does.
+

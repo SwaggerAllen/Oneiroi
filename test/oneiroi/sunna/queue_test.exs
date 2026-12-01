@@ -787,10 +787,179 @@ defmodule Oneiroi.Sunna.QueueTest do
     assert %{view: "waiting"} = act(ctx, n, "#{n}.2")
 
     :ok = Queues.finish(ctx.h, n, "#{n}.1", %{}, ctx.lily)
-    :ok = Queues.take(ctx.h, n, "#{n}.2", ctx.lily)
+    :ok = Queues.finish(ctx.h, n, "#{n}.2", %{}, ctx.lily)
 
     assert {:error, %{kind: :sunna_queue_not_ready, site: :sunna_queue_reopen_moved_on}} =
              Queues.reopen(ctx.h, n, "#{n}.1", "too late", ctx.andrew)
+  end
+
+  # sunna#132 (the witness, 2026-12-01, task #22: a skipped step could not
+  # reopen while a review after it was blocked out of runs).
+  test "a finished or skipped step reopens past later work taken or blocked, which waits again",
+       ctx do
+    {:ok, n} = layered(ctx, [[step(ctx, "Draft"), step(ctx, "Share")], [step(ctx, "Read")]])
+    :ok = Queues.finish(ctx.h, n, "#{n}.1", %{}, ctx.lily)
+    :ok = Queues.skip(ctx.h, n, "#{n}.2", "shared by hand", ctx.andrew)
+    :ok = Queues.block(ctx.h, n, "#{n}.3", "out of runs: 20 runs", nil, ctx.lily)
+
+    assert :ok = Queues.reopen(ctx.h, n, "#{n}.2", "share it properly", ctx.andrew)
+    assert %{view: "ready"} = act(ctx, n, "#{n}.2")
+    assert %{status: "pending", view: "waiting", reason: nil} = act(ctx, n, "#{n}.3")
+
+    assert Enum.any?(
+             QueueReads.task(ctx.h, n).history,
+             &(&1.act_id == "#{n}.3" and &1.what == "returned to waiting")
+           )
+
+    # Finished after it, it has moved past: the reopen is refused, naming it.
+    :ok = Queues.skip(ctx.h, n, "#{n}.2", "again", ctx.andrew)
+    :ok = Queues.finish(ctx.h, n, "#{n}.3", %{}, ctx.lily)
+
+    assert {:error, %{site: :sunna_queue_reopen_moved_on, details: details}} =
+             Queues.reopen(ctx.h, n, "#{n}.2", "too late", ctx.andrew)
+
+    assert details[:named] =~ "#{n}.3 after #{n}.2 has finished or been decided"
+  end
+
+  defp step(ctx, name, extra \\ %{}),
+    do: Map.merge(%{name: name, type: "notes", assignee: ctx.a_lily}, extra)
+
+  defp layered(ctx, layers) do
+    :ok =
+      case Queues.open_project(ctx.h, %{slug: "r", name: "R"}, ctx.lily) do
+        :ok -> :ok
+        {:error, %{kind: :sunna_queue_project_exists}} -> :ok
+      end
+
+    Queues.open_task(
+      ctx.h,
+      %{
+        project: "r",
+        slug: "l#{System.unique_integer([:positive])}",
+        title: "L",
+        outcome: "done",
+        layers: layers
+      },
+      ctx.lily
+    )
+  end
+
+  defp ids(ctx, n),
+    do: Enum.map(QueueReads.task(ctx.h, n).layers, fn l -> Enum.map(l, & &1.act_id) end)
+
+  # sunna#131 (the witness, 2026-12-01, task #22: the promote ran beside
+  # the draft it shared).
+  describe "an activity moved to its own layer" do
+    test "goes into a new layer directly after its own, the later layers shifting down", ctx do
+      {:ok, n} =
+        layered(ctx, [
+          [step(ctx, "Draft"), step(ctx, "Share")],
+          [step(ctx, "Read"), step(ctx, "Check")],
+          [step(ctx, "Last")]
+        ])
+
+      :ok = Queues.finish(ctx.h, n, "#{n}.1", %{}, ctx.lily)
+      :ok = Queues.skip(ctx.h, n, "#{n}.2", "done by hand", ctx.andrew)
+      :ok = Queues.take(ctx.h, n, "#{n}.3", ctx.lily)
+      :ok = Queues.block(ctx.h, n, "#{n}.4", "stuck", nil, ctx.lily)
+
+      assert :ok = Queues.own_layer(ctx.h, n, "#{n}.2", "share after the draft", ctx.lily)
+
+      assert ids(ctx, n) == [
+               ["#{n}.1"],
+               ["#{n}.2"],
+               ["#{n}.3", "#{n}.4"],
+               ["#{n}.5"]
+             ]
+
+      # The skipped step opens again; what was taken or blocked after it waits.
+      assert %{status: "pending", view: "ready"} = act(ctx, n, "#{n}.2")
+      assert %{status: "pending", view: "waiting"} = act(ctx, n, "#{n}.3")
+      assert %{status: "pending", view: "waiting", reason: nil} = act(ctx, n, "#{n}.4")
+      assert %{task: %{open_layer: 1}, history: history} = QueueReads.task(ctx.h, n)
+
+      assert Enum.any?(
+               history,
+               &(&1.act_id == "#{n}.2" and &1.what == "moved to its own layer" and
+                   &1.note == "share after the draft")
+             )
+
+      :ok = Queues.finish(ctx.h, n, "#{n}.2", %{}, ctx.lily)
+      assert %{view: "ready"} = act(ctx, n, "#{n}.3")
+    end
+
+    test "a pending one moves and stays pending; a witness may move it", ctx do
+      {:ok, n} = layered(ctx, [[step(ctx, "Draft"), step(ctx, "Share")]])
+      assert :ok = Queues.own_layer(ctx.h, n, "#{n}.2", "after", ctx.andrew)
+      assert ids(ctx, n) == [["#{n}.1"], ["#{n}.2"]]
+      assert %{view: "waiting"} = act(ctx, n, "#{n}.2")
+    end
+
+    test "is refused, each time naming the check", ctx do
+      {:ok, n} =
+        layered(ctx, [[step(ctx, "Draft"), step(ctx, "Share")], [step(ctx, "Read")]])
+
+      assert {:error, %{kind: :sunna_queue_not_yours, details: d}} =
+               Queues.own_layer(ctx.h, n, "#{n}.2", "mine", ctx.scarlett)
+
+      assert d[:named] =~ "owner or a witness"
+
+      assert {:error, %{site: :sunna_queue_own_layer_alone, details: d}} =
+               Queues.own_layer(ctx.h, n, "#{n}.3", "alone", ctx.lily)
+
+      assert d[:named] =~ "alone in its layer"
+
+      :ok = Queues.finish(ctx.h, n, "#{n}.1", %{}, ctx.lily)
+
+      assert {:error, %{site: :sunna_queue_own_layer_done, details: d}} =
+               Queues.own_layer(ctx.h, n, "#{n}.1", "again", ctx.lily)
+
+      assert d[:named] =~ "is a reopen first"
+
+      :ok = Queues.skip(ctx.h, n, "#{n}.2", "skip", ctx.lily)
+      :ok = Queues.take(ctx.h, n, "#{n}.3", ctx.lily)
+      :ok = Queues.finish(ctx.h, n, "#{n}.3", %{}, ctx.lily)
+
+      # The task is complete: no move on it.
+      assert {:error, %{kind: :sunna_queue_no_such_task}} =
+               Queues.own_layer(ctx.h, n, "#{n}.2", "late", ctx.lily)
+    end
+
+    test "is refused while work after it has finished or been decided", ctx do
+      {:ok, n} =
+        layered(ctx, [
+          [step(ctx, "Draft"), step(ctx, "Share")],
+          [step(ctx, "Read"), step(ctx, "Check")]
+        ])
+
+      :ok = Queues.finish(ctx.h, n, "#{n}.1", %{}, ctx.lily)
+      :ok = Queues.skip(ctx.h, n, "#{n}.2", "skip", ctx.lily)
+      :ok = Queues.finish(ctx.h, n, "#{n}.3", %{}, ctx.lily)
+
+      assert {:error, %{site: :sunna_queue_own_layer_moved_on, details: d}} =
+               Queues.own_layer(ctx.h, n, "#{n}.2", "late", ctx.lily)
+
+      assert d[:named] == "#{n}.3 after #{n}.2 has finished or been decided"
+      assert ids(ctx, n) == [["#{n}.1", "#{n}.2"], ["#{n}.3", "#{n}.4"]]
+    end
+
+    test "is refused where the move would part a gated step from its review", ctx do
+      review =
+        step(ctx, "Approve", %{
+          type: "review",
+          assignee: ctx.a_andrew,
+          artifact: "lily:design/x",
+          destination: "email",
+          action: "send"
+        })
+
+      send = step(ctx, "Send", %{type: "send", artifact: "lily:design/x", destination: "email"})
+
+      {:ok, n} = layered(ctx, [[review], [send, step(ctx, "Note")]])
+
+      assert {:error, %{kind: :sunna_queue_shape, site: :sunna_queue_own_layer_shape}} =
+               Queues.own_layer(ctx.h, n, "#{n}.2", "later", ctx.lily)
+    end
   end
 
   test "reopening the last step of a completed task opens the task again", ctx do

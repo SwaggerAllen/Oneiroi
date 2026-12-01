@@ -223,7 +223,7 @@ defmodule Oneiroi.Sunna.QueueTask do
   def execute(%__MODULE__{} = s, %C.ReopenActivity{} = c) do
     with {:ok, task, act} <- any_activity(s, c.task, c.act),
          :ok <- may_reopen(s, task, act, c.actor) do
-      %E.ActivityReopened{
+      reopened = %E.ActivityReopened{
         actor: c.actor,
         at: c.at,
         id: c.id,
@@ -232,6 +232,55 @@ defmodule Oneiroi.Sunna.QueueTask do
         released: false,
         note: c.note
       }
+
+      # Finished work reopened sends what was taken after it back to
+      # waiting (sunna#132).
+      if act.status in ~w(done skipped),
+        do: [reopened | returned_after(s, task, act, c)],
+        else: reopened
+    end
+  end
+
+  # An activity out of its layer into a new one of its own, directly
+  # after it (sunna#131; the witness, 2026-12-01, task #22: a promote
+  # that ran beside its draft). The owner's or a witness's, on an open
+  # task, while nothing after it has finished or been decided; what was
+  # taken after it goes back to waiting, and the activity itself, skipped,
+  # failed, blocked or taken, opens again.
+  def execute(%__MODULE__{} = s, %C.MoveToOwnLayer{} = c) do
+    with {:ok, task, act} <- activity(s, c.task, c.act),
+         :ok <- own_layer_mover(task, act, c.actor),
+         :ok <- own_layer_unfinished(act),
+         :ok <- own_layer_shared(task, act),
+         :ok <- own_layer_nothing_past(s, task, act),
+         {:ok, layers} <- own_layers(s, task, act) do
+      moved = %E.ActivityLayerMoved{
+        actor: c.actor,
+        at: c.at,
+        id: c.id,
+        task: c.task,
+        act: c.act,
+        from: G.layer_of(task, act.id),
+        layers: layers,
+        note: c.note
+      }
+
+      reopened =
+        if act.status == "pending",
+          do: [],
+          else: [
+            %E.ActivityReopened{
+              actor: c.actor,
+              at: c.at,
+              id: c.id,
+              task: c.task,
+              act: c.act,
+              released: false,
+              note: c.note
+            }
+          ]
+
+      [moved | reopened] ++ returned_after(s, task, act, c)
     end
   end
 
@@ -499,6 +548,20 @@ defmodule Oneiroi.Sunna.QueueTask do
         handed_off: false,
         awaiting_merge: false
       )
+
+  def apply(%__MODULE__{} = s, %E.ActivityLayerMoved{} = e),
+    do: %{s | tasks: Map.update!(s.tasks, e.task, &%{&1 | layers: e.layers})}
+
+  def apply(%__MODULE__{} = s, %E.ActivitiesReturned{} = e),
+    do:
+      Enum.reduce(
+        List.wrap(e.acts),
+        s,
+        &put_act(&2, &1, status: "pending", waits_on: nil, awaiting_merge: false)
+      )
+
+  def apply(%__MODULE__{} = s, %E.ArtifactRepointed{} = e),
+    do: Enum.reduce(List.wrap(e.acts), s, &put_act(&2, &1, artifact: e.to))
 
   def apply(%__MODULE__{} = s, %E.ActivityHandedOff{} = e),
     do: put_act(s, e.act, handed_off: true)
@@ -796,9 +859,53 @@ defmodule Oneiroi.Sunna.QueueTask do
         note: c.note && String.trim(c.note)
       }
 
-      completing(s, [done], c)
+      completing(s, [done | repointed(s, task, act, c)], c)
     end
   end
+
+  # A promotion finished repoints the later activities on the document it
+  # shared to the house copy (sunna#133): what follows a promotion works
+  # on what the house holds. Finished work keeps what it worked on.
+  defp repointed(s, task, %{type: "promote-to-house"} = act, %{cited: cited} = c)
+       when is_binary(cited) and cited != "" do
+    i = G.layer_of(task, act.id)
+    shared = same_document(act.artifact)
+
+    acts =
+      for later <- Enum.drop(task.layers, i + 1),
+          id <- later,
+          a = s.acts[id],
+          a.status not in ~w(done skipped),
+          is_binary(a.artifact),
+          a.artifact != cited,
+          same_document(a.artifact) == shared,
+          do: id
+
+    if acts == [] or is_nil(shared),
+      do: [],
+      else: [
+        %E.ArtifactRepointed{
+          actor: c.actor,
+          at: c.at,
+          id: c.id,
+          task: c.task,
+          act: act.id,
+          from: act.artifact,
+          to: cited,
+          acts: acts
+        }
+      ]
+  end
+
+  defp repointed(_s, _task, _act, _c), do: []
+
+  # The document an artifact names, its pin aside: a citation or a word
+  # alike (`design` and `design.md` are one, as citations resolve).
+  defp same_document(artifact) when is_binary(artifact) do
+    if String.starts_with?(artifact, "slot:"), do: nil, else: doc_key(artifact)
+  end
+
+  defp same_document(_none), do: nil
 
   # A gated activity is done on the revision its review approved, named.
   defp pin_ok(s, task, act, pin) do
@@ -996,26 +1103,136 @@ defmodule Oneiroi.Sunna.QueueTask do
         may_work(task, act, actor)
 
       act.status in ~w(done skipped) ->
-        with :ok <- may_edit(task, actor), do: nothing_after(s, task, act)
+        with :ok <- may_edit(task, actor), do: nothing_past(s, task, act)
 
       true ->
         {:error, Error.new(:sunna_queue_not_ready, :sunna_queue_reopen_not_stuck)}
     end
   end
 
-  defp nothing_after(s, task, act) do
-    i = G.layer_of(task, act.id)
+  # Nothing after it has moved past it (sunna#116, #132), or the refusal
+  # naming what has.
+  defp nothing_past(s, task, act) do
+    case moved_past(s, task, act) do
+      [] ->
+        :ok
 
-    moved =
-      for later <- Enum.drop(task.layers, i + 1),
+      moved ->
+        {:error,
+         Error.new(:sunna_queue_not_ready, :sunna_queue_reopen_moved_on,
+           moved: moved,
+           named: "#{Enum.join(moved, ", ")} after #{act.id} #{finished_words(moved)}"
+         )}
+    end
+  end
+
+  # What has moved past an activity (sunna#132): an activity in a later
+  # layer that finished (done) or was decided (skipped, or a review
+  # approved and awaiting its merge). One taken, blocked or failed has
+  # not: it goes back to waiting.
+  defp moved_past(s, task, act) do
+    for later <- Enum.drop(task.layers, G.layer_of(task, act.id) + 1),
+        id <- later,
+        past?(s.acts[id]),
+        do: id
+  end
+
+  defp past?(a), do: a.status in ~w(done skipped) or Map.get(a, :awaiting_merge) == true
+
+  defp finished_words([_one]), do: "has finished or been decided"
+  defp finished_words(_many), do: "have finished or been decided"
+
+  # Later work taken, blocked or failed, back to waiting with its runs
+  # kept (sunna#131, #132), or nothing.
+  defp returned_after(s, task, act, c) do
+    acts =
+      for later <- Enum.drop(task.layers, G.layer_of(task, act.id) + 1),
           id <- later,
-          s.acts[id].status != "pending",
+          s.acts[id].status in ~w(active blocked failed),
           do: id
 
-    if moved == [],
+    if acts == [],
+      do: [],
+      else: [
+        %E.ActivitiesReturned{
+          actor: c.actor,
+          at: c.at,
+          id: c.id,
+          task: c.task,
+          acts: acts,
+          by: act.id,
+          note: c.note
+        }
+      ]
+  end
+
+  # ---- its own layer (sunna#131) ----
+
+  defp own_layer_mover(task, act, actor) do
+    if actor.kind == :witness or me(actor) == task.owner,
       do: :ok,
       else:
-        {:error, Error.new(:sunna_queue_not_ready, :sunna_queue_reopen_moved_on, moved: moved)}
+        {:error,
+         Error.new(:sunna_queue_not_yours, :sunna_queue_own_layer_not_yours,
+           named:
+             "only task ##{task.number}'s owner or a witness moves #{act.id} to a layer of its own"
+         )}
+  end
+
+  defp own_layer_unfinished(%{status: "done"} = act),
+    do:
+      {:error,
+       Error.new(:sunna_queue_own_layer_refused, :sunna_queue_own_layer_done,
+         named: "#{act.id} is done; running finished work again is a reopen first"
+       )}
+
+  defp own_layer_unfinished(_act), do: :ok
+
+  defp own_layer_shared(task, act) do
+    if Enum.at(task.layers, G.layer_of(task, act.id)) == [act.id],
+      do:
+        {:error,
+         Error.new(:sunna_queue_own_layer_refused, :sunna_queue_own_layer_alone,
+           named: "#{act.id} is alone in its layer already"
+         )},
+      else: :ok
+  end
+
+  defp own_layer_nothing_past(s, task, act) do
+    case moved_past(s, task, act) do
+      [] ->
+        :ok
+
+      moved ->
+        {:error,
+         Error.new(:sunna_queue_own_layer_refused, :sunna_queue_own_layer_moved_on,
+           named: "#{Enum.join(moved, ", ")} after #{act.id} #{finished_words(moved)}"
+         )}
+    end
+  end
+
+  # The task's layers with the activity out of its own and in a new layer
+  # directly after it, held to the shape rule (sunna#82) as an edit is.
+  defp own_layers(s, task, act) do
+    i = G.layer_of(task, act.id)
+
+    layers =
+      task.layers
+      |> List.update_at(i, &List.delete(&1, act.id))
+      |> List.insert_at(i + 1, [act.id])
+
+    specs =
+      Enum.map(layers, fn layer ->
+        Enum.map(layer, &(s.acts[&1] |> Map.take(@spec_fields) |> Map.put(:id, &1)))
+      end)
+
+    case R.shape_fault(specs) do
+      nil ->
+        {:ok, layers}
+
+      {_kind, named} ->
+        {:error, Error.new(:sunna_queue_shape, :sunna_queue_own_layer_shape, named: named)}
+    end
   end
 
   # Ready: pending in the open layer.

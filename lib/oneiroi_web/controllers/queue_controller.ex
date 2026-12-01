@@ -204,7 +204,7 @@ defmodule OneiroiWeb.QueueController do
 
   operation(:move,
     summary:
-      "Moves an activity: take, finish (note, result), skip (note), block (reason, waits_on), reopen (note), hand_off (note: a resident's Claude Code activity handed to it, by her or a witness, sunna#117), fail (reason), runs_back (note: the witness gives a resident's activity its runs back, sunna#106), assign (assignee, note), or decide a review (outcome approved, changes or declined; pin, return_to, withhold, note)",
+      "Moves an activity: take, finish (note, result), skip (note), block (reason, waits_on), reopen (note), own_layer (note: the activity into a new layer of its own directly after it, sunna#131), hand_off (note: a resident's Claude Code activity handed to it, by her or a witness, sunna#117), fail (reason), runs_back (note: the witness gives a resident's activity its runs back, sunna#106), assign (assignee, note), or decide a review (outcome approved, changes or declined; pin, return_to, withhold, note)",
     parameters: [
       number: [in: :path, type: :integer],
       act: [in: :path, type: :string],
@@ -418,6 +418,9 @@ defmodule OneiroiWeb.QueueController do
 
   defp apply_move("reopen", p, {h, n, act}, a), do: Sunna.queue_reopen(h, n, act, p["note"], a)
 
+  defp apply_move("own_layer", p, {h, n, act}, a),
+    do: Sunna.queue_own_layer(h, n, act, p["note"], a)
+
   defp apply_move("hand_off", p, {h, n, act}, a),
     do: Sunna.queue_hand_off(h, n, act, blank(p["note"]), a)
 
@@ -455,6 +458,14 @@ defmodule OneiroiWeb.QueueController do
   # meant, when the house holds it.
   defp done(conn, {:error, %{kind: :brain_queue_document_absent} = e}),
     do: error(conn, 422, %{e | remedy: Brain.queue_document_said(e)})
+
+  # A refusal that names what failed says it first (sunna#121, #131).
+  defp done(conn, {:error, %{details: details, meaning: meaning} = e}) when is_list(details) do
+    case Keyword.get(details, :named) do
+      named when is_binary(named) -> error(conn, 422, %{e | meaning: "#{named}: #{meaning}"})
+      _none -> error(conn, 422, e)
+    end
+  end
 
   defp done(conn, {:error, e}), do: error(conn, 422, e)
 

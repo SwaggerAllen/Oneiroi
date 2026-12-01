@@ -175,7 +175,8 @@ defmodule Oneiroi.Sunna.Queues do
         head: attrs[:head],
         result: attrs[:result],
         note: attrs[:note],
-        promoted: attrs[:promoted]
+        promoted: attrs[:promoted],
+        cited: attrs[:cited]
       })
 
   @doc "Skips an activity explicitly, with a note (§7)."
@@ -220,6 +221,24 @@ defmodule Oneiroi.Sunna.Queues do
   def reopen(household_id, task, act, note, %Actor{} = actor),
     do:
       on_task(household_id, actor, %C.ReopenActivity{
+        actor: actor,
+        at: Clock.now(),
+        id: household_id,
+        task: task,
+        act: act,
+        note: note
+      })
+
+  @doc """
+  Moves an activity out of its layer into a new layer of its own,
+  directly after it, the later layers shifting down (sunna#131): the
+  task's owner's or a witness's, with a note, while nothing after it has
+  finished or been decided. What was taken after it goes back to waiting,
+  its runs kept; the activity itself, unless pending, opens again.
+  """
+  def own_layer(household_id, task, act, note, %Actor{} = actor),
+    do:
+      on_task(household_id, actor, %C.MoveToOwnLayer{
         actor: actor,
         at: Clock.now(),
         id: household_id,

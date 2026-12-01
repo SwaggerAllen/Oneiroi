@@ -38,6 +38,43 @@ defmodule Oneiroi.Brain.QueueToolsTest do
 
   defp run(name, args, turn), do: Tools.run(name, Jason.encode!(args), turn)
 
+  # sunna#131: own_layer takes a note, and its refusal names the check.
+  test "she moves an activity of a task she owns to its own layer, with a note", ctx do
+    run("queue_project_open", %{slug: "p", name: "P"}, ctx.turn)
+
+    run(
+      "queue_task_open",
+      %{
+        project: "p",
+        slug: "t",
+        title: "T",
+        outcome: "done",
+        layers: [
+          [
+            %{name: "Draft", type: "draft", assignee: "resident:#{ctx.lily.id}"},
+            %{name: "Notes", type: "notes", assignee: "resident:#{ctx.lily.id}"}
+          ]
+        ]
+      },
+      ctx.turn
+    )
+
+    assert run("queue_move", %{task: 1, act: "1.2", move: "own_layer"}, ctx.turn) =~
+             "own_layer takes a note"
+
+    assert run(
+             "queue_move",
+             %{task: 1, act: "1.2", move: "own_layer", note: "after the draft"},
+             ctx.turn
+           ) =~ "own_layer recorded"
+
+    assert run(
+             "queue_move",
+             %{task: 1, act: "1.2", move: "own_layer", note: "again"},
+             ctx.turn
+           ) =~ "1.2 is alone in its layer already"
+  end
+
   test "she opens a task, reads what waits on her, and moves it", ctx do
     assert run("queue_project_open", %{slug: "queue", name: "The queue"}, ctx.turn) =~
              "Opened project queue"

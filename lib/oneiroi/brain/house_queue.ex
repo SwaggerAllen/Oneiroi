@@ -11,6 +11,7 @@ defmodule Oneiroi.Brain.HouseQueue do
   alias Oneiroi.Actor
   alias Oneiroi.Brain.MergeWatchWorker
   alias Oneiroi.Brain.QueueHeads
+  alias Oneiroi.Gaia
   alias Oneiroi.Seshat
   alias Oneiroi.Sunna
 
@@ -22,7 +23,7 @@ defmodule Oneiroi.Brain.HouseQueue do
   def finish(household_id, task, act, attrs, %Actor{} = actor) do
     head = head(household_id, task, act)
     attrs = attrs |> Map.put(:head, head) |> Map.put_new(:pin, head)
-    Sunna.queue_finish(household_id, task, act, Map.delete(attrs, :promoted), actor)
+    Sunna.queue_finish(household_id, task, act, Map.drop(attrs, [:promoted, :cited]), actor)
   end
 
   @doc "Decides a review on what the reviewer read: `pin` (the head now when not named), the head read now beside it."
@@ -111,9 +112,23 @@ defmodule Oneiroi.Brain.HouseQueue do
         household_id,
         task,
         act,
-        %{pin: pin, head: head(household_id, task, act), promoted: copy},
+        %{
+          pin: pin,
+          head: head(household_id, task, act),
+          promoted: copy,
+          cited: house_cited(household_id, copy)
+        },
         actor
       )
+
+  # The copy as the house cites it (sunna#133), for the later activities
+  # on the same document; nil when the house has no name to cite it by.
+  defp house_cited(household_id, copy) do
+    case Gaia.household_slug(household_id) do
+      slug when is_binary(slug) -> "house/#{slug}:doc/#{copy}"
+      _unnamed -> nil
+    end
+  end
 
   # A promotion made by hand finishes its activity even when the
   # platform's own promotion blocked it in the meantime (sunna#130; Lily,

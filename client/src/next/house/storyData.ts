@@ -214,7 +214,7 @@ export const backlog: QueueBacklog = {
   finished: [{ kind: 'task', number: 0, status: 'complete', batch: null, at: '2026-11-25T10:00:00Z' }],
 };
 
-const activity = (layer: number, extra: Partial<QueueActivity> = {}): QueueActivity => ({
+export const activity = (layer: number, extra: Partial<QueueActivity> = {}): QueueActivity => ({
   act_id: `1.${layer + 1}`,
   task: 1,
   layer,
