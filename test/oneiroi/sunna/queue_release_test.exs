@@ -192,6 +192,26 @@ defmodule Oneiroi.Sunna.QueueReleaseTest do
       assert act(ctx.h, b, "#{b}.1").view == "ready"
     end
 
+    # sunna#127: one stream refused the second of two blocks closing a
+    # loop, whenever they came; across streams they are checked in turn.
+    test "two blocks made at once that close a loop: one stands, the other is refused", ctx do
+      for round <- 1..5 do
+        [a, b] = Enum.map(~w(a#{round} b#{round}), ctx.open)
+
+        results =
+          [{a, b}, {b, a}]
+          |> Enum.map(fn {from, on} ->
+            Task.async(fn -> Queues.block(ctx.h, from, "#{from}.1", "loop", on, ctx.l) end)
+          end)
+          |> Task.await_many(30_000)
+
+        assert Enum.count(results, &(&1 == :ok)) == 1
+
+        assert [{:error, %{kind: :sunna_queue_block_refused, site: :sunna_queue_block_cycle}}] =
+                 Enum.reject(results, &(&1 == :ok))
+      end
+    end
+
     test "a loop across three tasks is still refused, read across their streams", ctx do
       [a, b, c] = Enum.map(~w(a b c), ctx.open)
       :ok = Queues.block(ctx.h, b, "#{b}.1", "after a", a, ctx.l)

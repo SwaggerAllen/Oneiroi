@@ -83,7 +83,7 @@ defmodule Oneiroi.Sunna.QueueRestream do
   # moves on its tasks at once would otherwise both write its manager's
   # state, the second over what the manager had already written.
   defp move(household_id),
-    do: :global.trans({__MODULE__, household_id}, fn -> moved(household_id) end)
+    do: :global.trans({{__MODULE__, household_id}, self()}, fn -> moved(household_id) end)
 
   defp moved(household_id) do
     with :ok <- mark(household_id),

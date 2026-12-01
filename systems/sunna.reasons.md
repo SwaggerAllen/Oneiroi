@@ -740,3 +740,6 @@ A release crosses tasks, and an aggregate writes only to its own stream; somethi
 
 ## #126
 Events are immutable contracts, so the old stream cannot be cut into pieces: it stays whole and the task streams are built beside it. Copying the events as themselves would put each move in the log twice, and every projection, notice and handler would act on it again, a second history row for every move the house ever made; a copy wrapped as its own event type is read by the one thing that needs it and passed over by everything else. The mark comes first because during a deploy the old code still runs for a while and would otherwise keep writing to the stream the copy has already been taken from; an event it cannot read stops it there. The manager's state is written last so that a move cut short is never taken for a whole one. Moving on the first touch rather than by an operator means a resident never meets a task that is not there yet, whatever time the deploy lands.
+
+## #127
+Two tasks each waiting on the other never run, and nothing tells anyone why; the one stream made that impossible by deciding every block in turn. Taking the turn back for the one case that can close a loop costs a lock held for one dispatch, and keeps the refusal's words and site.

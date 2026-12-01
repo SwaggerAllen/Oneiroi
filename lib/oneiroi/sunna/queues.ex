@@ -191,8 +191,8 @@ defmodule Oneiroi.Sunna.Queues do
       })
 
   @doc "Blocks an activity with a reason, waiting on another task's completion when `waits_on` names it."
-  def block(household_id, task, act, reason, waits_on, %Actor{} = actor),
-    do:
+  def block(household_id, task, act, reason, waits_on, %Actor{} = actor) do
+    command = fn ->
       on_task(household_id, actor, %C.BlockActivity{
         actor: actor,
         at: Clock.now(),
@@ -203,6 +203,18 @@ defmodule Oneiroi.Sunna.Queues do
         waits_on: waits_on,
         waits: QueueReads.waits(household_id)
       })
+    end
+
+    # A block naming another task reads the house's waits and writes its
+    # own as one step, one household's at a time across the cluster
+    # (sunna#127): two blocks made at once that would close a loop are
+    # checked one after the other, and the second is refused, as the one
+    # stream refused it. The read sees the first: a dispatch returns once
+    # the projection has folded it.
+    if is_integer(waits_on),
+      do: :global.trans({{__MODULE__, :waits, household_id}, self()}, command),
+      else: command.()
+  end
 
   @doc "Reopens a blocked or failed activity, or a finished one nothing after has moved past (sunna#116), with a note."
   def reopen(household_id, task, act, note, %Actor{} = actor),
