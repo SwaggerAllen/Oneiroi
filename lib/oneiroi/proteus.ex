@@ -17,30 +17,9 @@ defmodule Oneiroi.Proteus do
     top_level?: true,
     deps: [Oneiroi, Jason],
     exports: [
-      Events.WorkspaceProvisioned,
-      Events.PeerAdded,
-      Events.CardSet,
-      Events.CardAudited,
-      Events.CardAuditFailed,
-      Events.TurnSynced,
-      Events.SyncFailed,
-      Events.KeyMinted
+      {Events, []}
     ]
 
   @impl Oneiroi.Component
   def licensing, do: [distribution: :service, license: "AGPL-3.0-or-later"]
-
-  @impl Oneiroi.Component
-  def events do
-    [
-      {Oneiroi.Proteus.Events.WorkspaceProvisioned, 1},
-      {Oneiroi.Proteus.Events.PeerAdded, 1},
-      {Oneiroi.Proteus.Events.CardSet, 1},
-      {Oneiroi.Proteus.Events.CardAudited, 1},
-      {Oneiroi.Proteus.Events.CardAuditFailed, 1},
-      {Oneiroi.Proteus.Events.TurnSynced, 1},
-      {Oneiroi.Proteus.Events.SyncFailed, 1},
-      {Oneiroi.Proteus.Events.KeyMinted, 1}
-    ]
-  end
 end

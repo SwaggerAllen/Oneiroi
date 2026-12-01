@@ -19,14 +19,6 @@ defmodule OneiroiWeb.SelfLettersTest do
     {:ok, conn: login(account), other_conn: login(other), id: resident.id}
   end
 
-  defp login(account) do
-    build_conn()
-    |> put_req_header("origin", OneiroiWeb.Endpoint.url())
-    |> post("/v1/session", %{email: account.email, password: Fixtures.password()})
-    |> recycle()
-    |> put_req_header("origin", OneiroiWeb.Endpoint.url())
-  end
-
   test "the route reads and is receipted", %{conn: conn, other_conn: other_conn, id: id} do
     assert %{
              "letters" => [%{"number" => 1, "text" => "Dear next me.", "delivered_at" => nil}],

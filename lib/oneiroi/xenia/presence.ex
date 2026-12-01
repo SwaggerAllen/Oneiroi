@@ -66,7 +66,7 @@ defmodule Oneiroi.Xenia.Presence do
           enabled: enabled == true,
           handle: handle
         }
-        |> dispatch()
+        |> PresenceRouter.dispatch_sited()
         |> ok(),
       else: {:error, Error.new(:xenia_presence_invalid, :xenia_presence_handle_invalid)}
   end
@@ -93,7 +93,7 @@ defmodule Oneiroi.Xenia.Presence do
           ),
         visible: profile.visible
       }
-      |> dispatch()
+      |> PresenceRouter.dispatch_sited()
       |> case do
         {:ok, _} -> {:ok, length(profile.accounts)}
         refused -> refused
@@ -144,7 +144,7 @@ defmodule Oneiroi.Xenia.Presence do
         note: note
       })
 
-  defp mask(command), do: command |> dispatch() |> ok()
+  defp mask(command), do: command |> PresenceRouter.dispatch_sited() |> ok()
 
   # ---- the day's pass ----
 
@@ -265,7 +265,7 @@ defmodule Oneiroi.Xenia.Presence do
       reads: Enum.map(reads, &read_entry/1)
     }
 
-    with {:ok, _events} <- dispatch(command) do
+    with {:ok, _events} <- PresenceRouter.dispatch_sited(command) do
       pass = Scope.resident(resident_id, fn -> Store.presence_pass(day) end)
       _ = render(resident_id, pass.number)
       {:ok, with_reads(resident_id, pass)}
@@ -304,7 +304,7 @@ defmodule Oneiroi.Xenia.Presence do
              {:error, Error.new(:xenia_presence_not_drawn, :xenia_presence_read_row_absent)},
          {:ok, text} <- Substack.client().text(%{key: row.item, url: row.url}),
          {:ok, _} <-
-           dispatch(%Commands.ReadItem{
+           PresenceRouter.dispatch_sited(%Commands.ReadItem{
              actor: actor,
              at: Clock.now(),
              id: resident_id,
@@ -336,7 +336,7 @@ defmodule Oneiroi.Xenia.Presence do
         text: if(kind == "comment", do: attrs[:text]),
         supersedes: attrs[:supersedes]
       }
-      |> dispatch()
+      |> PresenceRouter.dispatch_sited()
       |> case do
         {:ok, [%{number: number} | _]} ->
           _ = render_latest(resident_id)
@@ -371,7 +371,7 @@ defmodule Oneiroi.Xenia.Presence do
       comment: comment,
       release_at: release
     }
-    |> dispatch()
+    |> PresenceRouter.dispatch_sited()
     |> case do
       {:ok, _} ->
         _ = render_latest(resident_id)
@@ -450,7 +450,7 @@ defmodule Oneiroi.Xenia.Presence do
         number: number,
         url: url
       }
-      |> dispatch()
+      |> PresenceRouter.dispatch_sited()
       |> done(resident_id)
 
   @doc "The reader says an interaction could not go out, and why."
@@ -463,7 +463,7 @@ defmodule Oneiroi.Xenia.Presence do
         number: number,
         reason: reason
       }
-      |> dispatch()
+      |> PresenceRouter.dispatch_sited()
       |> done(resident_id)
 
   defp done(result, resident_id) do
@@ -534,19 +534,6 @@ defmodule Oneiroi.Xenia.Presence do
   end
 
   # ---- dispatch ----
-
-  defp dispatch(command) do
-    case PresenceRouter.dispatch(command) do
-      {:ok, events} ->
-        {:ok, events}
-
-      {:error, %Error{}} = refused ->
-        refused
-
-      {:error, reason} ->
-        {:error, Error.caught(:xenia_dispatch_failed, :xenia_presence_dispatch_failed, reason)}
-    end
-  end
 
   defp ok({:ok, _events}), do: :ok
   defp ok(other), do: other

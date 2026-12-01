@@ -75,7 +75,7 @@ defmodule Oneiroi.Gaia.Push do
   def subscribe(account_id, endpoint, %Actor{} = actor) do
     with :ok <- endpoint_ok(endpoint),
          {:ok, _} <-
-           dispatch(%Commands.SubscribePush{
+           Router.dispatch_sited(%Commands.SubscribePush{
              actor: actor,
              at: Clock.now(),
              id: account_id,
@@ -95,7 +95,7 @@ defmodule Oneiroi.Gaia.Push do
       reason: reason
     }
 
-    with {:ok, _} <- dispatch(command), do: :ok
+    with {:ok, _} <- Router.dispatch_sited(command), do: :ok
   end
 
   @doc """
@@ -107,7 +107,11 @@ defmodule Oneiroi.Gaia.Push do
   @spec decline(String.t(), Actor.t()) :: :ok | {:error, term()}
   def decline(account_id, %Actor{} = actor) do
     with {:ok, _} <-
-           dispatch(%Commands.DeclinePush{actor: actor, at: Clock.now(), id: account_id}),
+           Router.dispatch_sited(%Commands.DeclinePush{
+             actor: actor,
+             at: Clock.now(),
+             id: account_id
+           }),
          do: :ok
   end
 
@@ -159,7 +163,7 @@ defmodule Oneiroi.Gaia.Push do
         entries: entries
       }
 
-      with {:ok, events} <- dispatch(command), do: told(account_id, events)
+      with {:ok, events} <- Router.dispatch_sited(command), do: told(account_id, events)
     end
   end
 
@@ -236,17 +240,4 @@ defmodule Oneiroi.Gaia.Push do
     do:
       {:error,
        Error.new(:gaia_push_endpoint_invalid, :gaia_push_subscribe_endpoint, services: @services)}
-
-  defp dispatch(command) do
-    case Router.dispatch(command) do
-      {:ok, events} ->
-        {:ok, events}
-
-      {:error, %Error{}} = refused ->
-        refused
-
-      {:error, reason} ->
-        {:error, Error.caught(:gaia_dispatch_failed, :gaia_push_dispatch_failed, reason)}
-    end
-  end
 end

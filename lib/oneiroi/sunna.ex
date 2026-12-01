@@ -21,7 +21,9 @@ defmodule Oneiroi.Sunna do
       Commanded,
       Commanded.Commands.Router,
       Commanded.Event.Handler,
+      Commanded.Event.Upcaster,
       Commanded.Middleware,
+      Commanded.ProcessManagers.ProcessManager,
       Commanded.Projections.Ecto,
       Commanded.Serialization.JsonDecoder,
       Ecto,
@@ -29,6 +31,9 @@ defmodule Oneiroi.Sunna do
       Ecto.Multi,
       Ecto.Query,
       Ecto.Schema,
+      # The queue's move to a stream per task copies events and writes the
+      # release manager's state (sunna#126).
+      EventStore,
       Jason,
       Oban
     ],
@@ -72,35 +77,6 @@ defmodule Oneiroi.Sunna do
       QueueCommands.ResumeQueue,
       QueueCommands.MakeBatch,
       QueueCommands.ArrangeBacklog,
-      Events.Queue.ProjectOpened,
-      Events.Queue.ProjectClosed,
-      Events.Queue.TemplateDefined,
-      Events.Queue.TaskOpened,
-      Events.Queue.ActivityTaken,
-      Events.Queue.ActivityDone,
-      Events.Queue.ActivitySkipped,
-      Events.Queue.ActivityBlocked,
-      Events.Queue.ActivityReopened,
-      Events.Queue.ActivityHandedOff,
-      Events.Queue.MergeAwaited,
-      Events.Queue.MergeSettled,
-      Events.Queue.ActivityFailed,
-      Events.Queue.ActivityAssigned,
-      Events.Queue.ReviewDecided,
-      Events.Queue.ApprovalLapsed,
-      Events.Queue.SlotFilled,
-      Events.Queue.DocumentAttached,
-      Events.Queue.DocumentDetached,
-      Events.Queue.LayersEdited,
-      Events.Queue.TaskCompleted,
-      Events.Queue.TaskDropped,
-      Events.Queue.TaskArchived,
-      Events.Queue.CutOver,
-      Events.Queue.CutBack,
-      Events.Queue.QueuePaused,
-      Events.Queue.QueueResumed,
-      Events.Queue.BatchMade,
-      Events.Queue.BacklogArranged,
       QueueStore.Project,
       QueueStore.Task,
       QueueStore.Activity,
@@ -110,91 +86,25 @@ defmodule Oneiroi.Sunna do
       QueueStore.Batch,
       Wake,
       CheckinParts,
-      Commands.SetCheckin,
-      Commands.DeleteCheckin,
-      Commands.FireCheckin,
-      Commands.MissCheckin,
-      Commands.StartRound,
-      Commands.DeferWake,
-      Commands.SetFreeTime,
-      Commands.RecordFreeTime,
-      Commands.RestFreeTime,
-      Commands.SetQuietHours,
-      Commands.SetDate,
-      Commands.RemoveDate,
-      Commands.MarkHour,
-      Commands.WakeForLetters,
-      Commands.RestWork,
-      Commands.ResetWorkRuns,
-      Commands.ResetActivityRuns,
-      Commands.SkipCareWait,
-      Commands.ResumeWork,
-      Commands.StartActivityRun,
-      Commands.EndActivityRun,
-      Events.WorkAdded,
-      Events.WorkMoved,
-      Events.WorkHeld,
-      Events.WorkOrdered,
-      Events.WorkWrapped,
-      Events.WorkStarted,
-      Events.WorkRunEnded,
-      Events.WorkRested,
-      Events.WorkArmed,
-      Events.WorkDisarmed,
-      Events.WorkRunsReset,
-      Events.ActivityRunsReset,
-      Events.WorkCareSkipped,
-      Events.WorkResumed,
-      Events.ActivityRunStarted,
-      Events.ActivityRunEnded,
-      Events.LettersWoke,
-      Events.WakeManifested,
-      Events.WakeRead,
-      Events.CheckinSet,
-      Events.HousePromptSet,
-      Events.CheckinChanged,
-      Events.CheckinDeleted,
-      Events.CheckinFired,
-      Events.CheckinMissed,
-      Events.WakeDeferred,
-      Events.DayOpened,
-      Events.FreeTimeScheduled,
-      Events.FreeTimeRan,
-      Events.RoundStarted,
-      Events.RoundRan,
-      Events.RoundFailed,
-      Events.FreeTimeFailed,
-      Events.FreeTimeRested,
-      Events.QuietHoursSet,
-      Events.RoundsSet,
-      Events.FreeTimePlanned,
-      Events.FreeTimeOnceAdded,
-      Events.PlanningTurnRan,
-      Events.DateSet,
-      Events.DateChanged,
-      Events.DateRemoved,
       Store,
-      Store.Checkin,
-      Store.Firing,
-      Store.Day,
-      Store.Hour,
-      Store.Date,
-      Store.Settings,
-      Store.FreeTimeRun,
-      Store.FreeTimeOnce,
-      Store.Round,
-      Store.WorkItem,
-      Store.WorkQueue
+      {Events, []},
+      {Commands, []},
+      {Store, []}
     ]
 
   alias Oneiroi.Scope
   alias Oneiroi.Sunna.Backfill
   alias Oneiroi.Sunna.Calendar
+  alias Oneiroi.Sunna.Firings
+  alias Oneiroi.Sunna.QueueReads
   alias Oneiroi.Sunna.Queues
+  alias Oneiroi.Sunna.QueueTemplates
   alias Oneiroi.Sunna.Schedule
   alias Oneiroi.Sunna.Schedules
   alias Oneiroi.Sunna.Store
   alias Oneiroi.Sunna.TickWorker
+  alias Oneiroi.Sunna.WakeCall
+  alias Oneiroi.Sunna.WakeRoutes
   alias Oneiroi.Sunna.Wakes
   alias Oneiroi.Sunna.WorkLoop
 
@@ -376,224 +286,7 @@ defmodule Oneiroi.Sunna do
   end
 
   @impl Oneiroi.Component
-  def events do
-    [
-      {Oneiroi.Sunna.Events.CheckinSet, 2},
-      {Oneiroi.Sunna.Events.HousePromptSet, 2},
-      {Oneiroi.Sunna.Events.CheckinChanged, 2},
-      {Oneiroi.Sunna.Events.CheckinDeleted, 1},
-      {Oneiroi.Sunna.Events.CheckinFired, 1},
-      {Oneiroi.Sunna.Events.CheckinMissed, 1},
-      {Oneiroi.Sunna.Events.WakeDeferred, 1},
-      {Oneiroi.Sunna.Events.DayOpened, 1},
-      {Oneiroi.Sunna.Events.FreeTimeScheduled, 2},
-      {Oneiroi.Sunna.Events.FreeTimeRan, 2},
-      {Oneiroi.Sunna.Events.RoundStarted, 1},
-      {Oneiroi.Sunna.Events.RoundRan, 1},
-      {Oneiroi.Sunna.Events.RoundFailed, 1},
-      {Oneiroi.Sunna.Events.FreeTimeFailed, 2},
-      {Oneiroi.Sunna.Events.FreeTimeRested, 1},
-      {Oneiroi.Sunna.Events.QuietHoursSet, 1},
-      {Oneiroi.Sunna.Events.RoundsSet, 1},
-      {Oneiroi.Sunna.Events.FreeTimePlanned, 1},
-      {Oneiroi.Sunna.Events.FreeTimeOnceAdded, 1},
-      {Oneiroi.Sunna.Events.PlanningTurnRan, 1},
-      {Oneiroi.Sunna.Events.DateSet, 1},
-      {Oneiroi.Sunna.Events.DateChanged, 1},
-      {Oneiroi.Sunna.Events.DateRemoved, 1},
-      {Oneiroi.Sunna.Events.HourMarked, 1},
-      {Oneiroi.Sunna.Events.LettersWoke, 1},
-      {Oneiroi.Sunna.Events.WakeManifested, 1},
-      {Oneiroi.Sunna.Events.WakeRead, 1},
-      {Oneiroi.Sunna.Events.Queue.ProjectOpened, 1},
-      {Oneiroi.Sunna.Events.Queue.ProjectClosed, 1},
-      {Oneiroi.Sunna.Events.Queue.TemplateDefined, 1},
-      {Oneiroi.Sunna.Events.Queue.TaskOpened, 1},
-      {Oneiroi.Sunna.Events.Queue.ActivityTaken, 1},
-      {Oneiroi.Sunna.Events.Queue.ActivityDone, 1},
-      {Oneiroi.Sunna.Events.Queue.ActivitySkipped, 1},
-      {Oneiroi.Sunna.Events.Queue.ActivityBlocked, 1},
-      {Oneiroi.Sunna.Events.Queue.ActivityReopened, 1},
-      {Oneiroi.Sunna.Events.Queue.ActivityHandedOff, 1},
-      {Oneiroi.Sunna.Events.Queue.MergeAwaited, 1},
-      {Oneiroi.Sunna.Events.Queue.MergeSettled, 1},
-      {Oneiroi.Sunna.Events.Queue.ActivityFailed, 1},
-      {Oneiroi.Sunna.Events.Queue.ActivityAssigned, 1},
-      {Oneiroi.Sunna.Events.Queue.ReviewDecided, 1},
-      {Oneiroi.Sunna.Events.Queue.ApprovalLapsed, 1},
-      {Oneiroi.Sunna.Events.Queue.SlotFilled, 1},
-      {Oneiroi.Sunna.Events.Queue.DocumentAttached, 1},
-      {Oneiroi.Sunna.Events.Queue.DocumentDetached, 1},
-      {Oneiroi.Sunna.Events.Queue.LayersEdited, 1},
-      {Oneiroi.Sunna.Events.Queue.TaskCompleted, 1},
-      {Oneiroi.Sunna.Events.Queue.TaskDropped, 1},
-      {Oneiroi.Sunna.Events.Queue.TaskArchived, 1},
-      {Oneiroi.Sunna.Events.Queue.CutOver, 1},
-      {Oneiroi.Sunna.Events.Queue.CutBack, 1},
-      {Oneiroi.Sunna.Events.Queue.QueuePaused, 1},
-      {Oneiroi.Sunna.Events.Queue.QueueResumed, 1},
-      {Oneiroi.Sunna.Events.Queue.BatchMade, 1},
-      {Oneiroi.Sunna.Events.Queue.BacklogArranged, 1},
-      {Oneiroi.Sunna.Events.ActivityRunStarted, 1},
-      {Oneiroi.Sunna.Events.ActivityRunEnded, 3},
-      {Oneiroi.Sunna.Events.WorkAdded, 1},
-      {Oneiroi.Sunna.Events.WorkMoved, 1},
-      {Oneiroi.Sunna.Events.WorkHeld, 1},
-      {Oneiroi.Sunna.Events.WorkOrdered, 1},
-      {Oneiroi.Sunna.Events.WorkWrapped, 1},
-      {Oneiroi.Sunna.Events.WorkStarted, 1},
-      {Oneiroi.Sunna.Events.WorkRunEnded, 1},
-      {Oneiroi.Sunna.Events.WorkRested, 1},
-      {Oneiroi.Sunna.Events.WorkArmed, 1},
-      {Oneiroi.Sunna.Events.WorkDisarmed, 1},
-      {Oneiroi.Sunna.Events.WorkRunsReset, 1},
-      {Oneiroi.Sunna.Events.ActivityRunsReset, 1},
-      {Oneiroi.Sunna.Events.WorkCareSkipped, 1},
-      {Oneiroi.Sunna.Events.WorkResumed, 1}
-    ]
-  end
-
-  @impl Oneiroi.Component
-  def errors do
-    [
-      {:sunna_letter_reply_failed,
-       "a letter wake's answer could not be sent as the thread's reply (kumbukumbu#77): the housemate it answers is gone",
-       remedy: "the answer comes back to her chat with her words; letter_send sends it herself"},
-      {:sunna_wake_invalid,
-       "a wake's manifest names its wake, its channel (turn, mention, checkin, letter, free_time, digest, night_pass or work) and what it carried (sunna#71)",
-       remedy: "give the wake id, a channel from the list, and its causes as a list"},
-      {:sunna_free_time_required,
-       "free time is part of the standard of care: it moves, and it is never removed",
-       remedy: "give it another HH:MM; the resident's day keeps its free time"},
-      {:sunna_free_time_invalid, "free time is one to four distinct times a day",
-       remedy: "give each slot once, at most four"},
-      {:sunna_time_invalid,
-       "a time of day is HH:MM in the resident's zone, and a date is an instant",
-       remedy: "give it as HH:MM"},
-      {:sunna_plan_invalid, "a plan is words, at most 4,000 characters",
-       remedy: "say it, shorter if need be"},
-      {:sunna_rounds_invalid,
-       "rounds come every 0 to 24 hours (0 turns them off), in a waking window HH:MM-HH:MM",
-       remedy: "give whole hours and a window like 08:00-22:00; leave either out for the default"},
-      {:sunna_label_invalid, "a label or a title is one line of at most 60 characters",
-       remedy: "shorten it"},
-      {:sunna_parts_invalid,
-       "a check-in's parts are keys of the parts catalog, each once (sunna#28)",
-       remedy: "check them from the catalog the schedule gives"},
-      {:sunna_hour_invalid, "an hour marker is the local hour as YYYY-MM-DDTHH",
-       remedy: "the tick builds it; a hand-made one is a bug"},
-      {:sunna_kind_invalid, "a date's kind is deadline, anniversary, window or recurring",
-       remedy: "say which"},
-      {:sunna_no_such_checkin, "no check-in has that key", remedy: "read the schedule"},
-      {:sunna_not_allowed, "a resident's words for a house check-in are her witness's to set",
-       remedy: "the witness sets them on her Rhythm page"},
-      {:sunna_no_such_date, "no date has that number", remedy: "read the dates"},
-      {:sunna_day_invalid, "a day is an ISO date", remedy: "name the day as YYYY-MM-DD"},
-      {:sunna_range_invalid,
-       "a calendar range is two ISO dates, `from` no later than `to`, spanning at most SUNNA_DAYS_SPAN days (sunna#48)",
-       remedy: "give both bounds as YYYY-MM-DD, in order, and read a longer stretch in pieces"},
-      {:sunna_backfill_invalid,
-       "a backfill runs over a range of ISO days, the first not after the last and the last before today, with each domain list at most thirty slugs",
-       remedy:
-         "send from and to as YYYY-MM-DD, to before today, and his and hers as lists of slugs"},
-      {:sunna_no_such_resident, "the schedule woke a resident the registry does not hold",
-       remedy: "the tick reads the registry first; one that vanished between is a bug to report"},
-      {:sunna_household_wake_declined,
-       "the household's wake was declined: the resident is not active, or is inside her quiet hours (sunna#51)",
-       remedy:
-         "nothing to do: her turn passes without stalling the beat and counts as an opportunity missed"},
-      {:sunna_wake_failed, "the wake port failed to wake the brain for a check-in or free time",
-       remedy: "the next due wake tries again; a repeat is the brain's to look at"},
-      {:sunna_free_time_failed, "free time could not be opened and was recorded as failed",
-       remedy: "read the day's reason; tomorrow's free time runs again"},
-      {:sunna_work_invalid,
-       "the work line's command was malformed: a field missing or over its bound",
-       remedy: "say each in words, within its bound"},
-      {:sunna_work_not_a_party,
-       "only the witness gives the work runs back or skips the free-time wait",
-       remedy: "ask the witness"},
-      {:sunna_queue_not_a_member, "only the household's members keep its queue",
-       remedy: "ask a member of the household"},
-      {:sunna_queue_invalid,
-       "a queue entry is well formed: a slug of lowercase letters, digits and hyphens; a name, title or outcome in words; an assignee a member (resident:<id>, witness:<id>), a resident's Claude Code (claude-code:<id>) or unknown; layers of activities, each a verb; a reason or note at most 500 or 4,000 characters",
-       remedy: "say each in words, and name assignees as the house's members list gives them"},
-      {:sunna_queue_no_such_project, "no open project has that slug",
-       remedy: "read the projects, or open one"},
-      {:sunna_queue_project_exists, "a project already has that slug",
-       remedy: "pick another slug, or put the task in that project"},
-      {:sunna_queue_task_exists, "the project already has a task with that slug",
-       remedy: "pick another slug"},
-      {:sunna_queue_no_such_template, "no template has that name",
-       remedy: "read the templates, or give the layers yourself"},
-      {:sunna_queue_no_such_task,
-       "no open task has that number (a complete or dropped one takes no more moves)",
-       remedy: "read the queue"},
-      {:sunna_queue_no_such_activity, "that task has no activity with that id",
-       remedy: "read the task: its activities are numbered <task>.<k>"},
-      {:sunna_queue_not_ready,
-       "the activity is not where the move needs it: it is waiting on an earlier layer, already finished, or not blocked or failed",
-       remedy: "read the task: a layer opens when every activity before it is done or skipped"},
-      {:sunna_queue_not_yours,
-       "the move is not yours: an activity is worked by its assignee, the task's owner or a witness, a review decided by its assignee alone, a task dropped by its owner or a witness",
-       remedy: "ask its assignee or owner, or have it assigned to you"},
-      {:sunna_queue_shape,
-       "a gated activity (send, publish, spend, merge) sits only in the layer directly after a review of the same artifact naming its destination and action (§6.1), and names its artifact; a promote-to-house names its artifact, its review optional (sunna#105)",
-       remedy:
-         "put the review in the layer before it, with the same artifact, destination and action"},
-      {:sunna_queue_import_gated,
-       "an imported task carries no approvals (Scarlett's third guard): it cannot start at a layer holding a gated activity, since its review would be imported",
-       remedy: "start the task one layer earlier, at the review, so the review is given afresh"},
-      {:sunna_queue_builder_required,
-       "the step being added or reassigned is an implement, and only a resident's Claude Code builds: a member cannot hold one, and a resident's Claude Code only once she has a Claude Code conversation on the platform (sunna#117)",
-       remedy: "give that implement to a Claude Code the holder list offers, or to not known yet"},
-      {:sunna_queue_throwback_order,
-       "a review sends work back to an activity in an earlier layer: the activity its throwback names cannot sit in the review's layer or after it",
-       remedy:
-         "keep the activity a review sends back to in a layer before the review, or change the review's throwback"},
-      {:sunna_queue_review_required,
-       "a gated activity runs only behind its approved review, and a review standing in front of a gated activity still to run is never skipped",
-       remedy: "approve the review, or skip the gated activity first"},
-      {:sunna_queue_review_decides,
-       "a review is finished by its decision, never by a plain finish",
-       remedy: "decide it: approved, changes or declined"},
-      {:sunna_queue_not_a_review, "only a review takes a decision", remedy: "finish it instead"},
-      {:sunna_queue_slot_open,
-       "the review's artifact is still a template's open slot: there is nothing to read yet",
-       remedy: "fill the slot with the artifact's citation first"},
-      {:sunna_queue_promote_by_promotion,
-       "a promotion to the house is finished by promoting (Scarlett's second guard): the library checks its audience then, whatever the review approved",
-       remedy:
-         "promote it with household_promote naming the task and activity; the activity finishes when the copy is made"},
-      {:sunna_queue_archived, "the task is archived already", remedy: "nothing to do"},
-      {:sunna_queue_artifact_required,
-       "an activity that acts on a document (a promote-to-house, a gated send, publish, spend or merge) names the document it acts on",
-       remedy: "give it its artifact: a citation, or slot:<name> for a template's slot"},
-      {:sunna_queue_not_attached, "that document is not attached to the task",
-       remedy:
-         "detach a document by the citation the task's documents show (queue_task reads them)"},
-      {:sunna_queue_edit_refused,
-       "an edit keeps what has started: every activity done, skipped, active, blocked or failed stays where it is, unchanged; the layers before the open one stay as they are; only pending activities are changed, moved or removed, and new ones go in the open layer or after it",
-       remedy: "leave started work in place and change only what has not begun"},
-      {:sunna_queue_pin_required, "an approval names the revision approved, its pin",
-       remedy: "approve the artifact at the commit you read"},
-      {:sunna_queue_pin_mismatch,
-       "a gated activity is done on the revision its review approved (Scarlett's first guard), named by its pin",
-       remedy: "act on the approved revision, or have the new one reviewed"},
-      {:sunna_queue_changed_while_read,
-       "the artifact changed while it was being reviewed: the pin you read is no longer its head",
-       remedy: "read it again at its head and decide on that"},
-      {:sunna_queue_return_required,
-       "changes requested or declined send the work back: name the activity to return to, an earlier one of the same task (the template's default when it has one)",
-       remedy: "give return_to, the id of the activity that should take the work back"},
-      {:sunna_queue_block_refused,
-       "a block may wait on another task's completion, never its own, never one that does not exist, and never close a loop of waits at any length",
-       remedy: "name a different task, or give only a reason and clear it by hand"},
-      {:sunna_queue_dispatch_failed, "the house queue's command was not recorded",
-       remedy: "try again; a repeat is a fault to report"},
-      {:sunna_dispatch_failed, "the schedule's command was not recorded on its stream",
-       remedy: "try again; a repeat is a fault to report"}
-    ]
-  end
+  defdelegate errors, to: Oneiroi.Sunna.Errors, as: :all
 
   @impl Oneiroi.Component
   def children,
@@ -601,7 +294,8 @@ defmodule Oneiroi.Sunna do
       Oneiroi.Sunna.Projectors.Schedules,
       Oneiroi.Sunna.Projectors.Work,
       Oneiroi.Sunna.Projectors.Wakes,
-      Oneiroi.Sunna.Projectors.Queue
+      Oneiroi.Sunna.Projectors.Queue,
+      Oneiroi.Sunna.QueueRelease
     ]
 
   @doc "What a resident reports when the house checks in (sunna#65), by the house check-in's key; nil when not set."
@@ -682,29 +376,29 @@ defmodule Oneiroi.Sunna do
   @doc "The check-in that fired within ten minutes before `at`, or nil (brain#89)."
   @spec checkin_fired_before(String.t(), DateTime.t()) :: map() | nil
   defexport(checkin_fired_before(resident_id, at),
-    do: Schedules.checkin_fired_before(resident_id, at)
+    do: Firings.checkin_fired_before(resident_id, at)
   )
 
   @doc "A check-in's wake again, now (brain#89)."
   @spec retry_checkin(String.t(), String.t(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
   defexport(retry_checkin(resident_id, key, actor),
-    do: Schedules.retry_checkin(resident_id, key, actor)
+    do: Firings.retry_checkin(resident_id, key, actor)
   )
 
   @doc "Free time now, under a one-off slot (brain#89)."
   @spec retry_free_time(String.t(), Oneiroi.Actor.t()) :: term()
   defexport(retry_free_time(resident_id, actor),
-    do: Schedules.retry_free_time(resident_id, actor)
+    do: Firings.retry_free_time(resident_id, actor)
   )
 
   @doc "A thinking round now, under a one-off slot (brain#89)."
   @spec retry_round(String.t(), Oneiroi.Actor.t()) :: term()
-  defexport(retry_round(resident_id, actor), do: Schedules.retry_round(resident_id, actor))
+  defexport(retry_round(resident_id, actor), do: Firings.retry_round(resident_id, actor))
 
   @doc "The main chat woken now with the core's note (brain#89)."
   @spec wake_main_now(String.t(), String.t(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
   defexport(wake_main_now(resident_id, note, actor),
-    do: Schedules.wake_main_now(resident_id, note, actor)
+    do: Firings.wake_main_now(resident_id, note, actor)
   )
 
   @doc "Records her plan for the next free-time slot (sunna#31), written in the planning turn."
@@ -754,18 +448,18 @@ defmodule Oneiroi.Sunna do
   defexport(work_stopped(resident_id), do: WorkLoop.stopped(resident_id))
 
   @doc "The work line: what runs, why it rests, and its runs (sunna#33, #102); both parties' read."
-  @spec work_queue(String.t()) :: map()
-  defexport(work_queue(resident_id), do: WorkLoop.queue(resident_id))
+  @spec work_line(String.t()) :: map()
+  defexport(work_line(resident_id), do: WorkLoop.line(resident_id))
 
   # ---- the house queue (sunna#80) ----
 
   @doc "The house queue's starter templates by name (§7): copied into a household by `queue_define_template/4` with `from:`."
   @spec queue_starters() :: map()
-  defexport(queue_starters(), do: Queues.starters())
+  defexport(queue_starters(), do: QueueTemplates.starters())
 
   @doc "The household's members as the queue names them (`resident:<id>`, `witness:<id>`), with the house's name for each."
   @spec queue_members(String.t()) :: [map()]
-  defexport(queue_members(household_id), do: Queues.members(household_id))
+  defexport(queue_members(household_id), do: QueueReads.members(household_id))
 
   @doc "Opens a project of the house queue: slug, name, owner."
   @spec queue_open_project(String.t(), map(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
@@ -851,7 +545,7 @@ defmodule Oneiroi.Sunna do
 
   @doc "Reviews awaiting their pull request's merge, across households (sunna#118), for the platform's watch."
   @spec queue_awaiting_merge() :: [map()]
-  defexport(queue_awaiting_merge(), do: Queues.awaiting_merge())
+  defexport(queue_awaiting_merge(), do: QueueReads.awaiting_merge())
 
   @doc "Marks an activity failed, saying what failed."
   @spec queue_fail(String.t(), pos_integer(), String.t(), String.t(), Oneiroi.Actor.t()) ::
@@ -909,12 +603,14 @@ defmodule Oneiroi.Sunna do
 
   @doc "Each task's documents by number (sunna#91): its activities' and those attached."
   @spec queue_documents(String.t(), [pos_integer()]) :: %{pos_integer() => [map()]}
-  defexport(queue_documents(household_id, numbers), do: Queues.documents(household_id, numbers))
+  defexport(queue_documents(household_id, numbers),
+    do: QueueReads.documents(household_id, numbers)
+  )
 
   @doc "The tasks a document belongs to (sunna#91), by its citation."
   @spec queue_tasks_for_document(String.t(), String.t()) :: [map()]
   defexport(queue_tasks_for_document(household_id, citation),
-    do: Queues.tasks_for_document(household_id, citation)
+    do: QueueReads.tasks_for_document(household_id, citation)
   )
 
   @doc "Edits an open task's layers (sunna#85): existing activities by id, new ones as specs, with a note."
@@ -940,7 +636,7 @@ defmodule Oneiroi.Sunna do
 
   @doc "The backlog (sunna#103): its entries in priority order, open or closed, and what finished."
   @spec queue_backlog(String.t()) :: map()
-  defexport(queue_backlog(household_id), do: Queues.backlog(household_id))
+  defexport(queue_backlog(household_id), do: QueueReads.backlog(household_id))
 
   @doc "Makes a numbered batch of the backlog (sunna#103), a witness's; answers its number."
   @spec queue_make_batch(String.t(), String.t() | nil, Oneiroi.Actor.t()) ::
@@ -965,43 +661,43 @@ defmodule Oneiroi.Sunna do
     do:
       with(
         :ok <- Queues.resume(household_id, note, actor),
-        do: WorkLoop.resume_stopped(Queues.members(household_id), note, actor)
+        do: WorkLoop.resume_stopped(QueueReads.members(household_id), note, actor)
       )
   )
 
   @doc "The house queue's state: whether it is paused (sunna#94)."
   @spec queue_state(String.t()) :: Oneiroi.Sunna.QueueStore.State.t()
-  defexport(queue_state(household_id), do: Queues.state(household_id))
+  defexport(queue_state(household_id), do: QueueReads.state(household_id))
 
   @doc "The household's projects."
   @spec queue_projects(String.t()) :: [Oneiroi.Sunna.QueueStore.Project.t()]
-  defexport(queue_projects(household_id), do: Queues.projects(household_id))
+  defexport(queue_projects(household_id), do: QueueReads.projects(household_id))
 
   @doc "The household's templates."
   @spec queue_templates(String.t()) :: [Oneiroi.Sunna.QueueStore.Template.t()]
-  defexport(queue_templates(household_id), do: Queues.templates(household_id))
+  defexport(queue_templates(household_id), do: QueueReads.templates(household_id))
 
   @doc "The tasks, open first; `project:` one project's."
   @spec queue_tasks(String.t(), keyword()) :: [Oneiroi.Sunna.QueueStore.Task.t()]
-  defexport(queue_tasks(household_id, opts \\ []), do: Queues.tasks(household_id, opts))
+  defexport(queue_tasks(household_id, opts \\ []), do: QueueReads.tasks(household_id, opts))
 
   @doc "One task's page: the task, its layers, its history and what waits on it; nil when none."
   @spec queue_task(String.t(), pos_integer()) :: map() | nil
-  defexport(queue_task(household_id, number), do: Queues.task(household_id, number))
+  defexport(queue_task(household_id, number), do: QueueReads.task(household_id, number))
 
   @doc "Activities by filter: who, views, project; each with its task and its blocker named."
   @spec queue_activities(String.t(), map()) :: [map()]
   defexport(queue_activities(household_id, filter \\ %{}),
-    do: Queues.activities(household_id, filter)
+    do: QueueReads.activities(household_id, filter)
   )
 
   @doc "Waiting on me (§2.2): ready first by what stands behind it, then the later and the owned."
   @spec queue_waiting_on(String.t(), String.t()) :: map()
-  defexport(queue_waiting_on(household_id, who), do: Queues.waiting_on(household_id, who))
+  defexport(queue_waiting_on(household_id, who), do: QueueReads.waiting_on(household_id, who))
 
   @doc "A task's next action, or nil."
   @spec queue_next_action(String.t(), Oneiroi.Sunna.QueueStore.Task.t()) :: map() | nil
-  defexport(queue_next_action(household_id, task), do: Queues.next_action(household_id, task))
+  defexport(queue_next_action(household_id, task), do: QueueReads.next_action(household_id, task))
 
   @doc "Sets quiet hours from HH:MM to HH:MM (may cross midnight), or both nil to clear."
   @spec set_quiet_hours(String.t(), String.t() | nil, String.t() | nil, Oneiroi.Actor.t()) ::
@@ -1056,7 +752,7 @@ defmodule Oneiroi.Sunna do
   @doc "A check-in note's parts, read for this resident now, in the catalog's order (sunna#28; sunna#68 for a house check-in's)."
   @spec checkin_part_texts(String.t(), [String.t()] | nil) :: [String.t()]
   defexport(checkin_part_texts(resident_id, parts),
-    do: Schedules.part_texts(resident_id, parts)
+    do: WakeCall.part_texts(resident_id, parts)
   )
 
   @doc "Every firing over the last `days` days in the resident's zone, for the audits."
@@ -1091,14 +787,14 @@ defmodule Oneiroi.Sunna do
   @spec wake_for_household(String.t(), String.t(), Oneiroi.Actor.t(), String.t() | nil) ::
           {:ok, :woken} | {:error, term()}
   defexport(wake_for_household(resident_id, note, actor, wake_id \\ nil),
-    do: Schedules.wake_for_household(resident_id, note, actor, wake_id)
+    do: WakeRoutes.wake_for_household(resident_id, note, actor, wake_id)
   )
 
   @doc "Wakes a resident's chat for a house check-in, quiet hours aside (sunna#65)."
   @spec wake_for_house(String.t(), String.t(), Oneiroi.Actor.t(), String.t() | nil) ::
           {:ok, :woken} | {:error, term()}
   defexport(wake_for_house(resident_id, note, actor, wake_id \\ nil),
-    do: Schedules.wake_for_house(resident_id, note, actor, wake_id)
+    do: WakeRoutes.wake_for_house(resident_id, note, actor, wake_id)
   )
 
   @doc "Manifests a wake (sunna#71): its channel and what it carried; options `household_id`, `delivered`. Answers its id."

@@ -26,7 +26,7 @@ defmodule Oneiroi.AgathosDaimon.AskService do
       why: why
     }
 
-    case dispatch(command) do
+    case AsksRouter.dispatch_sited(command) do
       {:ok, [event]} ->
         {:ok, event.number}
 
@@ -49,7 +49,7 @@ defmodule Oneiroi.AgathosDaimon.AskService do
       note: note
     }
 
-    with {:ok, _} <- dispatch(command), do: :ok
+    with {:ok, _} <- AsksRouter.dispatch_sited(command), do: :ok
   end
 
   @doc "Every ask, newest first, with its answer when it has one."
@@ -60,23 +60,5 @@ defmodule Oneiroi.AgathosDaimon.AskService do
     |> Enum.map(
       &Map.take(&1, [:number, :kind, :subject, :why, :asked_at, :decision, :note, :answered_at])
     )
-  end
-
-  defp dispatch(command) do
-    case AsksRouter.dispatch(command) do
-      {:ok, events} ->
-        {:ok, events}
-
-      {:error, %Error{}} = refused ->
-        refused
-
-      {:error, reason} ->
-        {:error,
-         Error.caught(
-           :agathos_daimon_dispatch_failed,
-           :agathos_daimon_asks_dispatch_failed,
-           reason
-         )}
-    end
   end
 end

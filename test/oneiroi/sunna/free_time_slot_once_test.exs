@@ -72,7 +72,7 @@ defmodule Oneiroi.Sunna.FreeTimeSlotOnceTest do
 
     # Its closing turn outlasting the wait too still closes the run
     # (sunna#97): it runs on, and the run is over.
-    assert :ok = Sunna.Schedules.plan_free_time(ctx.id, key)
+    assert :ok = Sunna.FreeTimes.plan_free_time(ctx.id, key)
 
     assert [%{planning_nanos: nanos}] =
              Scope.resident(ctx.id, fn -> Store.free_time_runs(@day) end)

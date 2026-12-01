@@ -36,11 +36,8 @@ defmodule Oneiroi.Kumbukumbu.Events.Memory do
         :proposed_by,
         :register
       ],
-      instants: [:anchor_at]
-  end
-
-  defimpl Commanded.Event.Upcaster, for: BookmarkAdded do
-    def upcast(event, _metadata), do: event
+      instants: [:anchor_at],
+      added: [:register]
   end
 
   defmodule BookmarkExtended do
@@ -56,11 +53,7 @@ defmodule Oneiroi.Kumbukumbu.Events.Memory do
     # §6.17, P39: which line it evidences is the pin's tag), nil when
     # none; the identity upcaster is the shape the store's restart for
     # v0.2 allows (decisions round 24).
-    use Oneiroi.Event, version: 2, fields: [:id, :number, :evidences]
-  end
-
-  defimpl Commanded.Event.Upcaster, for: BookmarkPinned do
-    def upcast(event, _metadata), do: event
+    use Oneiroi.Event, version: 2, fields: [:id, :number, :evidences], added: [:evidences]
   end
 
   defmodule CitationsRecorded do

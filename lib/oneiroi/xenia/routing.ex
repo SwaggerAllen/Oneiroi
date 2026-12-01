@@ -99,7 +99,7 @@ defmodule Oneiroi.Xenia.Routing do
         profile: profile,
         note: note
       }
-      |> dispatch(ProfilesRouter)
+      |> ProfilesRouter.dispatch_sited()
       |> ok()
     end
   end
@@ -114,7 +114,7 @@ defmodule Oneiroi.Xenia.Routing do
         key: key,
         note: note
       }
-      |> dispatch(ProfilesRouter)
+      |> ProfilesRouter.dispatch_sited()
       |> ok()
     end
   end
@@ -129,7 +129,7 @@ defmodule Oneiroi.Xenia.Routing do
         key: key,
         note: note
       }
-      |> dispatch(ProfilesRouter)
+      |> ProfilesRouter.dispatch_sited()
       |> ok()
     end
   end
@@ -190,17 +190,14 @@ defmodule Oneiroi.Xenia.Routing do
 
     with {:ok, descriptor} <- Routes.user_route(attrs, standing, writable, leaves),
          {:ok, _} <-
-           dispatch(
-             %Commands.DefineRoute{
-               actor: actor,
-               at: Clock.now(),
-               id: resident_id,
-               key: descriptor["key"],
-               descriptor: descriptor,
-               note: note
-             },
-             RoutesRouter
-           ),
+           RoutesRouter.dispatch_sited(%Commands.DefineRoute{
+             actor: actor,
+             at: Clock.now(),
+             id: resident_id,
+             key: descriptor["key"],
+             descriptor: descriptor,
+             note: note
+           }),
          :ok <- write_file(resident_id, descriptor, actor) do
       {:ok, descriptor["key"]}
     end
@@ -256,16 +253,13 @@ defmodule Oneiroi.Xenia.Routing do
 
       %{} ->
         with {:ok, [%{number: n}]} <-
-               dispatch(
-                 %Commands.AskRoute{
-                   actor: actor,
-                   at: Clock.now(),
-                   id: resident_id,
-                   key: key,
-                   note: note
-                 },
-                 RoutesRouter
-               ),
+               RoutesRouter.dispatch_sited(%Commands.AskRoute{
+                 actor: actor,
+                 at: Clock.now(),
+                 id: resident_id,
+                 key: key,
+                 note: note
+               }),
              do: {:ok, n}
 
       nil ->
@@ -291,16 +285,13 @@ defmodule Oneiroi.Xenia.Routing do
          {:ok, _} <-
            Seshat.land(resident_id, path, document(route, run, kind, title, text), actor),
          {:ok, _} <-
-           dispatch(
-             %Commands.LandRoute{
-               actor: actor,
-               at: Clock.now(),
-               id: resident_id,
-               number: number,
-               path: path
-             },
-             RoutesRouter
-           ) do
+           RoutesRouter.dispatch_sited(%Commands.LandRoute{
+             actor: actor,
+             at: Clock.now(),
+             id: resident_id,
+             number: number,
+             path: path
+           }) do
       {:ok, path}
     else
       nil -> {:error, Error.new(:xenia_route_invalid, :xenia_routing_land_kind)}
@@ -318,7 +309,7 @@ defmodule Oneiroi.Xenia.Routing do
         number: number,
         reason: String.slice(to_string(reason), 0, 2_000)
       }
-      |> dispatch(RoutesRouter)
+      |> RoutesRouter.dispatch_sited()
       |> ok()
     end
   end
@@ -449,19 +440,6 @@ defmodule Oneiroi.Xenia.Routing do
 
   # Her registry's word on a kind (seshat#49, #51), gates applied.
   defp approvable?(kind), do: Map.get(kind, :approvable) == true
-
-  defp dispatch(command, router) do
-    case router.dispatch(command) do
-      {:ok, events} ->
-        {:ok, events}
-
-      {:error, %Error{}} = refused ->
-        refused
-
-      {:error, reason} ->
-        {:error, Error.caught(:xenia_dispatch_failed, :xenia_routing_dispatch_failed, reason)}
-    end
-  end
 
   defp ok({:ok, _events}), do: :ok
   defp ok(other), do: other

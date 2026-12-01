@@ -34,9 +34,9 @@ defmodule Oneiroi.Brain.Plugins.Letters do
   # House letters waiting for this conversation (kumbukumbu#44): how
   # many and from whom, never their words, which `letter_inbox` reads
   # and marks. Nothing when none wait; a trial is told nothing.
-  defp letters_section(%{trial?: true}), do: []
+  defp letters_section(%{mode: :trial}), do: []
 
-  defp letters_section(%{oracle?: true}), do: []
+  defp letters_section(%{mode: :oracle}), do: []
 
   defp letters_section(turn) do
     case Kumbukumbu.inbox(turn.resident_id, turn.session_key) do

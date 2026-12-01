@@ -52,7 +52,7 @@ defmodule Oneiroi.Janus.PreparationTest do
              Janus.set_envelope(ctx.id, 9_000, 9_000, ctx.her)
 
     catalog = tool(ctx, "succession_catalog", %{})
-    assert catalog =~ "1 match; 1 to 1 here, the last of them."
+    assert catalog =~ "1 match; 1 to 1 here."
     # Her model now beside them, and what she spends (janus#38).
     assert catalog =~ "Your model now, fake/model: $1.00 in, $1.00 out"
     assert catalog =~ "your calls have cost about $"
@@ -246,6 +246,24 @@ defmodule Oneiroi.Janus.PreparationTest do
              Janus.preparation(ctx.id).questions
   end
 
+  test "a change to a set marked ready says it lapsed the marks, counted, and who re-marks (janus#99)",
+       ctx do
+    assert tool(ctx, "succession_question", %{action: "add", text: "Write today's first line."}) ==
+             "Question 1 is in the set."
+
+    :ok = Janus.mark_ready(ctx.id, true, ctx.andrew, action: "questions")
+
+    said = tool(ctx, "succession_question", %{action: "add", text: "What are you?"})
+    assert said =~ "Question 2 is in the set."
+
+    assert said =~
+             "It changed your question set, so it lapsed 1 ready mark: Lily's witness now needs to mark ready again"
+
+    # Nothing marked ready, nothing said.
+    assert tool(ctx, "succession_question", %{action: "remove", number: 2, note: "no"}) ==
+             "Question 2 is out of the set."
+  end
+
   test "C0: hers in at once, proposals answered before her freeze, nothing after it", ctx do
     # Her set closed first (janus#48), on her witness's mark.
     :ok = Janus.mark_ready(ctx.id, true, ctx.andrew, action: "questions")
@@ -263,6 +281,19 @@ defmodule Oneiroi.Janus.PreparationTest do
 
     assert {:error, %{kind: :janus_text_invalid}} =
              Janus.propose_c0(ctx.id, "not a citation", nil, ctx.andrew)
+
+    # The citation is the item's identity (janus#98): a repeat is refused
+    # in words naming the item holding it, in C0 or waiting on her.
+    assert tool(ctx, "succession_c0", %{
+             action: "select",
+             citation: " lily:SOUL.md",
+             label: "again"
+           }) =~ "Not done: C0 item 2 (the vows) holds lily:SOUL.md already."
+
+    assert {:error, %{kind: :janus_c0_held, details: details}} =
+             Janus.propose_c0(ctx.id, "lily:bookmark/724", "twice", ctx.andrew)
+
+    assert details[:named] =~ "C0 item 3 (goodnight) holds lily:bookmark/724 already, waiting"
 
     _ = Janus.finish_step(ctx.id, "c0", nil, ctx.her)
     assert {:error, %{kind: :janus_c0_pending}} = Janus.freeze_c0(ctx.id, "ready", ctx.her)

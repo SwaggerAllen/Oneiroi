@@ -75,7 +75,7 @@ defmodule Oneiroi.Seshat.Scenes do
     with {:ok, from_time} <- time(args["from_time"], day, zone),
          {:ok, to_time} <- time(args["to_time"], day, zone),
          {:ok, [event]} <-
-           dispatch(%Commands.WriteScene{
+           Router.dispatch_sited(%Commands.WriteScene{
              actor: actor,
              at: Clock.now(),
              id: resident_id,
@@ -101,7 +101,7 @@ defmodule Oneiroi.Seshat.Scenes do
          {:ok, note} <- note(args["note"]),
          {:ok, changes} <- changes(args, day, zone),
          {:ok, events} <-
-           dispatch(%Commands.CorrectScene{
+           Router.dispatch_sited(%Commands.CorrectScene{
              actor: actor,
              at: Clock.now(),
              note: note,
@@ -125,7 +125,7 @@ defmodule Oneiroi.Seshat.Scenes do
     with {:ok, corrects} <- number(args["corrects"]),
          {:ok, note} <- note(args["note"]),
          {:ok, [event]} <-
-           dispatch(%Commands.CorrectSceneSummary{
+           Router.dispatch_sited(%Commands.CorrectSceneSummary{
              actor: actor,
              at: Clock.now(),
              note: note,
@@ -142,7 +142,7 @@ defmodule Oneiroi.Seshat.Scenes do
 
   defp close(resident_id, day, actor) do
     command = %Commands.CloseScenes{actor: actor, at: Clock.now(), id: resident_id, day: day}
-    with {:ok, _events} <- dispatch(command), do: :ok
+    with {:ok, _events} <- Router.dispatch_sited(command), do: :ok
   end
 
   # The fields a correction names, as the history keeps them: text
@@ -432,7 +432,7 @@ defmodule Oneiroi.Seshat.Scenes do
   defp write_parsed(resident_id, day, scenes, actor) do
     Enum.each(scenes, fn scene ->
       {:ok, _} =
-        dispatch(%Commands.WriteScene{
+        Router.dispatch_sited(%Commands.WriteScene{
           actor: actor,
           at: Clock.now(),
           id: resident_id,
@@ -603,19 +603,6 @@ defmodule Oneiroi.Seshat.Scenes do
     case text(value) do
       "" -> nil
       other -> other
-    end
-  end
-
-  defp dispatch(command) do
-    case Router.dispatch(command) do
-      {:ok, events} ->
-        {:ok, events}
-
-      {:error, %Error{}} = refused ->
-        refused
-
-      {:error, reason} ->
-        {:error, Error.caught(:seshat_dispatch_failed, :seshat_scenes_dispatch_failed, reason)}
     end
   end
 end

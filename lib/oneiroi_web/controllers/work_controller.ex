@@ -23,7 +23,7 @@ defmodule OneiroiWeb.WorkController do
   )
 
   def index(conn, %{"id" => id}) do
-    q = Sunna.work_queue(id)
+    q = Sunna.work_line(id)
     # Where the running turn is (brain#119): receipts, never words.
     json(conn, Map.put(q, :progress, q.running_key && Oneiroi.Brain.progress(id, q.running_key)))
   end

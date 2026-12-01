@@ -141,7 +141,7 @@ defmodule Oneiroi.Eunomia.Wash do
   end
 
   defp raise_flag(resident_id, wash_ref, flag, model) do
-    dispatch(%Commands.RaiseWashFlag{
+    Router.dispatch_sited(%Commands.RaiseWashFlag{
       actor: Judge.actor(model),
       at: Clock.now(),
       id: resident_id,
@@ -167,7 +167,7 @@ defmodule Oneiroi.Eunomia.Wash do
       criteria: Prompt.hash("judge_wash")
     }
 
-    with {:ok, _} <- dispatch(command), do: {:ok, ref}
+    with {:ok, _} <- Router.dispatch_sited(command), do: {:ok, ref}
   end
 
   # The failure arrives sited: the parse's, or the call's wrapped where it
@@ -181,7 +181,7 @@ defmodule Oneiroi.Eunomia.Wash do
       reason: Judgements.reason_text(failure)
     }
 
-    with {:ok, _} <- dispatch(command), do: {:error, failure}
+    with {:ok, _} <- Router.dispatch_sited(command), do: {:error, failure}
   end
 
   @doc "The resident decides a flag: keep the entry or edit it (the edit is its own soul edit), with a note."
@@ -196,7 +196,7 @@ defmodule Oneiroi.Eunomia.Wash do
         decision: decision
       }
 
-      with {:ok, _} <- dispatch(command), do: :ok
+      with {:ok, _} <- Router.dispatch_sited(command), do: :ok
     end
   end
 
@@ -219,20 +219,4 @@ defmodule Oneiroi.Eunomia.Wash do
     do: {:error, Error.new(:eunomia_not_the_resident, :eunomia_wash_not_the_resident)}
 
   defp fresh_ref, do: 9 |> :crypto.strong_rand_bytes() |> Base.url_encode64(padding: false)
-
-  # The aggregate builds its refusals sited; anything else the dispatch
-  # returns started in Commanded and is wrapped here, where it is first
-  # matched.
-  defp dispatch(command) do
-    case Router.dispatch(command) do
-      {:ok, events} ->
-        {:ok, events}
-
-      {:error, %{site: _}} = refused ->
-        refused
-
-      {:error, reason} ->
-        {:error, Error.caught(:eunomia_dispatch_failed, :eunomia_wash_dispatch, reason)}
-    end
-  end
 end

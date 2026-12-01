@@ -90,7 +90,7 @@ defmodule Oneiroi.Brain.Pulls do
          {:ok, files} <- call(:files, [repo(), n, token(token)]) do
       by_name = Map.new(files, &{&1["filename"], &1})
       from = if is_integer(from) and from > 0, do: from, else: 0
-      {:ok, Enum.map_join(names, "\n\n", &diff_text(n, &1, by_name[&1], from))}
+      {:ok, Enum.map_join(names, "\n\n", &diff_text(n, &1, by_name[&1], from, length(names)))}
     end
   end
 
@@ -131,12 +131,14 @@ defmodule Oneiroi.Brain.Pulls do
     end)
   end
 
-  defp diff_text(n, name, nil, _from),
+  defp diff_text(n, name, nil, _from, _files),
     do:
       "## #{name}\n\nPull request ##{n} does not change #{name}; pr_meta lists the files it does."
 
-  defp diff_text(n, name, %{"patch" => patch} = f, from) when is_binary(patch) do
-    bound = Config.fetch!(:brain, :pulls_diff_chars)
+  # Each file's share of the bound on one answer (brain#139), so the
+  # files read together keep to it and none is cut where it was read.
+  defp diff_text(n, name, %{"patch" => patch} = f, from, files) when is_binary(patch) do
+    bound = Page.size(Config.fetch!(:brain, :pulls_diff_chars) * files) |> div(files) |> max(1)
     total = String.length(patch)
     page = String.slice(patch, from, bound)
 
@@ -159,7 +161,7 @@ defmodule Oneiroi.Brain.Pulls do
     end
   end
 
-  defp diff_text(_n, name, f, _from),
+  defp diff_text(_n, name, f, _from, _files),
     do:
       "## #{name} (#{f["status"]})\n\nGitHub gives no diff for this file: binary, or too large to show."
 

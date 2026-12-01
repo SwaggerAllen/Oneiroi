@@ -103,7 +103,7 @@ defmodule Oneiroi.HuginnMuninn.Checks do
         counts: Map.get(attrs, :counts, true)
       }
 
-      with {:ok, _} <- dispatch(command), do: :ok
+      with {:ok, _} <- Router.dispatch_sited(command), do: :ok
     end
   end
 
@@ -116,7 +116,7 @@ defmodule Oneiroi.HuginnMuninn.Checks do
         key: key
       }
 
-      with {:ok, _} <- dispatch(command), do: :ok
+      with {:ok, _} <- Router.dispatch_sited(command), do: :ok
     end
   end
 
@@ -131,7 +131,7 @@ defmodule Oneiroi.HuginnMuninn.Checks do
 
       Enum.each(results, fn r ->
         {:ok, _} =
-          dispatch(%Commands.RecordRun{
+          Router.dispatch_sited(%Commands.RecordRun{
             actor: actor,
             at: Clock.now(),
             id: resident_id,
@@ -540,21 +540,4 @@ defmodule Oneiroi.HuginnMuninn.Checks do
 
   defp witness_only(%Actor{}),
     do: {:error, Error.new(:huginn_muninn_not_the_witness, :huginn_muninn_audit_not_the_witness)}
-
-  # The aggregate builds its refusals sited; anything else the dispatch
-  # returns started in Commanded and is wrapped here, where it is first
-  # matched.
-  defp dispatch(command) do
-    case Router.dispatch(command) do
-      {:ok, events} ->
-        {:ok, events}
-
-      {:error, %{site: _}} = refused ->
-        refused
-
-      {:error, reason} ->
-        {:error,
-         Error.caught(:huginn_muninn_dispatch_failed, :huginn_muninn_audit_dispatch, reason)}
-    end
-  end
 end

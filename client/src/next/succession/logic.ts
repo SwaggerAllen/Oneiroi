@@ -347,3 +347,16 @@ export function cutoverFailure(recorded: string): { words: string; remedy: strin
       return { words: `it stopped at ${recorded}`, remedy: 'Read what it left before running it again.', backup: false };
   }
 }
+
+/**
+ * What a change to a set marked ready would lapse (janus#99), said before
+ * the act: the judges whose own ready mark stands on it now, by name, and
+ * that each would be asked to mark ready again. Null when none would.
+ */
+export function lapseWarning(seats: { party: string; mark?: boolean | null }[] | undefined, what: string, name: (party: string) => string): string | null {
+  const ready = (seats ?? []).filter((s) => s.mark === true).map((s) => name(s.party));
+  if (ready.length === 0) return null;
+  const n = ready.length;
+  const who = n === 1 ? ready[0] : `${ready.slice(0, -1).join(', ')} and ${ready[n - 1]}`;
+  return `${who} ${n === 1 && who !== 'You' ? 'has' : 'have'} marked ${what} ready. If she takes this in, ${what} changes and ${n === 1 ? 'that mark lapses' : `those ${n} marks lapse`}: ${n === 1 ? 'that judge is' : 'each is'} asked to mark ready again.`;
+}

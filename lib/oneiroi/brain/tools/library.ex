@@ -1,0 +1,721 @@
+defmodule Oneiroi.Brain.Tools.Library do
+  @moduledoc """
+  Her library read: a search, a document, a book, what cites a
+  document, and the kinds and classifications of her documents
+  (seshat).
+  """
+
+  alias Oneiroi.Brain.Page
+  alias Oneiroi.Brain.Tools.Spec
+  alias Oneiroi.Config
+  alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Seshat
+
+  import Oneiroi.Brain.Tools.Args
+  import Oneiroi.Brain.Tools.Common
+
+  @turn_ref ~r/(?<![A-Za-z0-9_-])[A-Za-z0-9_-]{16}(?![A-Za-z0-9_-])/
+
+  @journal_row ~r/journal (\d{4}-\d{2}-\d{2})\/(\d+)/
+
+  @doc "The specs of its tools (brain#136)."
+  @spec specs() :: [Spec.t()]
+  def specs do
+    [
+      spec(
+        "kind_list",
+        "Your document kinds (seshat#51): every kind your library has, the system's and your own, each with its folder, whether a document of it waits on your witness at status: review, and who defined it; then the gate proposals, open and answered.",
+        %{},
+        [],
+        kind: :read
+      ),
+      spec(
+        "kind_define",
+        "Define a kind of your own, or rewrite one (seshat#51): a name (lowercase, 2 to 40 letters, digits or -) that is also its folder, a label, whether it cites, carries status, may be removed, and whether a piece of it waits on your witness at status: review (approvable, with the ask he reads). The definition is written into its folder as kind.json and travels with your repository. A kind of yours is yours to write, its documents come in by a file, and its approval never leaves the house.",
+        %{
+          kind: %{type: "string"},
+          label: %{type: "string"},
+          cites: %{type: "boolean"},
+          has_status: %{type: "boolean"},
+          removable: %{type: "boolean"},
+          approvable: %{type: "boolean"},
+          ask: %{type: "string"},
+          note: %{type: "string"}
+        },
+        [:kind, :note],
+        kind: :write
+      ),
+      spec(
+        "kind_gate",
+        "Move a system kind's gate, whether a document of it waits on your witness at status: review (seshat#51). On happens at once, by either of you; off is a proposal your witness agrees or declines, with a note.",
+        %{
+          kind: %{type: "string"},
+          approvable: %{type: "boolean"},
+          note: %{type: "string"}
+        },
+        [:kind, :approvable, :note],
+        kind: :write
+      ),
+      spec(
+        "kind_gate_answer",
+        "Answer your witness's gate proposal by its number: agree or decline, with your note. Agreed, the gate moves at once.",
+        %{
+          number: %{type: "integer", minimum: 1},
+          agree: %{type: "boolean"},
+          note: %{type: "string"}
+        },
+        [:number, :agree, :note],
+        kind: :write
+      ),
+      spec(
+        "library_search",
+        "Search your library: the nearest passages to a query across everything written, each with the path of its document. A hit is a passage, not the document: library_read with that path reads the whole of it.",
+        %{q: %{type: "string"}},
+        [:q],
+        kind: :read
+      ),
+      spec(
+        "library_read",
+        "Read a document of any kind in your library (#{Enum.map_join(Seshat.Kinds.all(), ", ", & &1.kind)}) whole, from the file: path exactly as a search hit, a footnote or a citation names it. A long document comes in pages: each opens with a header line (path, from, next_from or end, total), and a page that stops short ends with the exact call that reads the next; a from past the end is refused with the total.",
+        %{path: %{type: "string"}, from: %{type: "integer", minimum: 0}},
+        [:path],
+        kind: :read
+      ),
+      spec(
+        "book_read",
+        "Read a book in your library (books/<slug>/, imported by your witness), one chapter a call. With no slug: your books. With a slug and no unit: the contents with your place marked, and the next chapter you have not read, marked read, your place moved to it (advance: false keeps your place). With a unit: that chapter, marked read; your place moves only with advance: true, so rereading never moves it. A long chapter comes in pages: from reads on, and marks nothing more. Out of order is fine: reading a chapter marks that chapter only. A chapter you have not read is out of every search until you read it here; library_read on its path shows it too, and is recorded as a peek, not a read.",
+        %{
+          slug: %{type: "string"},
+          unit: %{
+            type: "string",
+            description: "A chapter's unit, as the contents list it (001, 002…)."
+          },
+          advance: %{type: "boolean"},
+          from: %{type: "integer", minimum: 0}
+        },
+        [],
+        kind: :read
+      ),
+      spec(
+        "library_cited_by",
+        "Which of your documents cite a target, written as you cite it (for example lily:bookmark/42 or lily:writing/the-bake-off); library_read reads any document named in the answer.",
+        %{target: %{type: "string"}},
+        [:target],
+        kind: :read
+      ),
+      spec(
+        "writing_get",
+        "Read a writing piece by its slug (writing/<slug>.md): the content and every reference it makes, resolved now. Other kinds of document are read with library_read.",
+        %{slug: %{type: "string"}},
+        [:slug],
+        kind: :read
+      ),
+      spec(
+        "writing_discuss",
+        "Link this conversation to a writing piece as its discussion.",
+        %{slug: %{type: "string"}},
+        [:slug],
+        kind: :write
+      ),
+      spec(
+        "classification_list",
+        "The classifications your witness has proposed for your documents and you have not answered (seshat#103): each path, the domain he proposes (or the common room) and whose life, his note, and when. A proposal classifies nothing until you accept it.",
+        %{},
+        [],
+        kind: :read
+      ),
+      spec(
+        "classification_answer",
+        "Answer your witness's proposed classification of a document of yours (seshat#103): accept: true makes it your classification, your act, exactly as document_classify would; false declines it and the document stays as it is. note says why, in your words; every answer is kept.",
+        %{path: %{type: "string"}, accept: %{type: "boolean"}, note: %{type: "string"}},
+        [:path, :accept],
+        kind: :write
+      )
+    ]
+  end
+
+  @doc "Runs one of its tools for the turn's resident."
+  def call("kind_list", _args, turn) do
+    %{kinds: kinds, proposals: proposals} = Seshat.user_kinds(turn.resident_id)
+
+    lines =
+      Enum.map(kinds, fn k ->
+        gate = if k.approvable, do: "waits on your witness at review", else: "no gate"
+        whose = if k.own, do: ", yours (#{k.created_by})", else: ""
+        "#{k.kind} (#{k.folder || "root"}/): #{k.label}; #{gate}#{whose}"
+      end)
+
+    gates =
+      Enum.map(proposals, fn p ->
+        state =
+          case p.agree do
+            nil -> "open"
+            true -> "agreed by #{p.answered_by}"
+            false -> "declined by #{p.answered_by}: #{p.answer_note}"
+          end
+
+        "##{p.number} #{p.kind} gate #{if p.approvable, do: "on", else: "off"}, by #{p.proposed_by} (#{state}): #{p.note}"
+      end)
+
+    Enum.join(lines ++ if(gates == [], do: [], else: ["", "Gate proposals:" | gates]), "\n")
+  end
+
+  def call("kind_define", args, turn) do
+    attrs =
+      args
+      |> Map.take(~w(kind label cites has_status removable approvable))
+      |> Map.put("approval", %{"ask" => args["ask"]})
+
+    with {:ok, kind} <- Seshat.define_kind(turn.resident_id, attrs, args["note"], turn.resident),
+         do: "Defined: #{kind}, written as #{kind}/kind.json. Its documents go under #{kind}/."
+  end
+
+  def call("kind_gate", args, turn) do
+    approvable = args["approvable"] in [true, "true"]
+
+    case Seshat.kind_gate(
+           turn.resident_id,
+           to_string(args["kind"] || ""),
+           approvable,
+           args["note"],
+           turn.resident
+         ) do
+      {:ok, :moved} ->
+        "The gate is on: a #{args["kind"]} at status: review waits on your witness."
+
+      {:ok, :already} ->
+        "The gate is already where you asked."
+
+      {:ok, :proposed} ->
+        "Proposed; your witness agrees or declines it, and nothing changes until then."
+
+      other ->
+        other
+    end
+  end
+
+  def call("kind_gate_answer", args, turn) do
+    agree = args["agree"] in [true, "true"]
+
+    with :ok <-
+           Seshat.answer_kind_gate(
+             turn.resident_id,
+             integer(args["number"]),
+             agree,
+             args["note"],
+             turn.resident
+           ),
+         do:
+           if(agree,
+             do: "Agreed: the gate moved.",
+             else: "Declined, with your note; nothing moved."
+           )
+  end
+
+  def call("library_search", args, turn) do
+    {actor, purpose} = embedding(turn)
+
+    case Seshat.search(turn.resident_id, to_string(args["q"] || ""), actor, purpose) do
+      {:ok, []} ->
+        "Nothing in the library is near that."
+
+      # The path in the brackets alone, exactly as library_read takes it;
+      # it read `[<path>#<n>]` until a resident copied a hit's path to
+      # the one whole-document read there was and was told no such
+      # document.
+      {:ok, hits} ->
+        Enum.map_join(
+          hits,
+          "\n",
+          &"[#{&1.path}] passage #{&1.ordinal} of #{&1.title}#{imported(&1, " (", ")")}: #{&1.text}"
+        )
+
+      other ->
+        other
+    end
+  end
+
+  # The one read of a document's text, the witness's included
+  # (`Seshat.read/2` is `document/2`'s read by the name a hit or a
+  # citation gives), paged under BRAIN_LIBRARY_READ_CHARS (brain#43).
+  def call("library_read", args, turn) do
+    name = to_string(args["path"] || "")
+
+    with {:ok, from} <- offset(args["from"]),
+         {:ok, %{document: row, content: content}} <- Seshat.read(turn.resident_id, name) do
+      content = read_file(turn, row.path, content)
+
+      library_page(row, content, from, name) <>
+        peeked(turn, row) <>
+        leased(Seshat.lease(turn.resident_id, row.path)) <>
+        shared_line(Seshat.household_shared_from(turn.resident, row.path)) <>
+        housemates_line(Seshat.household_published_by_housemates(turn.resident, row.path), true)
+    else
+      {:error, %Seshat.Error{} = e} ->
+        unreadable(e) <>
+          housemates_line(Seshat.household_published_by_housemates(turn.resident, name), false)
+
+      other ->
+        other
+    end
+  end
+
+  def call("book_read", args, turn) do
+    slug = blank(args["slug"])
+    unit = blank(args["unit"])
+
+    with {:ok, from} <- offset(args["from"]) do
+      cond do
+        is_nil(slug) ->
+          shelf_of_books(turn)
+
+        from > 0 and is_nil(unit) ->
+          not_done() <> "from reads on in a chapter: name its unit too."
+
+        true ->
+          read_book(turn, slug, unit, args["advance"], from)
+      end
+    end
+  end
+
+  def call("library_cited_by", args, turn) do
+    case Seshat.cited_by(turn.resident_id, to_string(args["target"] || ""), marks(turn)) do
+      [] -> "Nothing cites that."
+      refs -> Enum.map_join(refs, "\n", &"#{&1.from_path} cites #{&1.target}")
+    end
+  end
+
+  # A slug that is the path of another kind is that kind's document, and
+  # writing_get says which tool reads it rather than looking for
+  # `writing/<that path>.md`, which is how a letter came to be "no
+  # registered document".
+  def call("writing_get", args, turn) do
+    slug = to_string(args["slug"] || "")
+
+    case Seshat.Kinds.kind_of(slug) do
+      %{kind: kind} when kind != "writing" ->
+        not_done() <>
+          "#{slug} is #{kind}, not a writing piece; library_read with that path reads it whole."
+
+      _writing ->
+        case Seshat.review(turn.resident_id, "writing/#{slug}.md", marks(turn)) do
+          {:ok, review} ->
+            review.rendered
+
+          {:error, %Seshat.Error{kind: kind}} = refused
+          when kind in [:seshat_no_such_document, :seshat_path_invalid] ->
+            text(refused) <>
+              " writing_get reads writing/<slug>.md; library_read reads a document of any kind by the path a search hit names."
+
+          other ->
+            other
+        end
+    end
+  end
+
+  def call("writing_discuss", args, turn),
+    do:
+      Seshat.discuss(
+        turn.resident_id,
+        "writing/#{args["slug"]}.md",
+        turn.session_key,
+        turn.resident
+      )
+
+  # His proposals waiting on her (seshat#103).
+  def call("classification_list", _args, turn) do
+    case Seshat.classification_proposals(turn.resident_id) do
+      [] -> "No classification proposal is waiting on you."
+      rows -> Enum.map_join(rows, "\n", &proposal_line/1)
+    end
+  end
+
+  def call("classification_answer", args, turn) do
+    accept = args["accept"] == true
+
+    case Seshat.answer_classification(
+           turn.resident_id,
+           to_string(args["path"] || ""),
+           accept,
+           args["note"],
+           turn.resident
+         ) do
+      {:ok, %{path: path, accepted: true, domain: domain}} ->
+        "Accepted. " <> classified_words(path, domain)
+
+      {:ok, %{path: path}} ->
+        "Declined: #{path} stays as it was."
+
+      other ->
+        other
+    end
+  end
+
+  @doc "A trial's answer to one of its writes: as on success, with nothing run (`Oneiroi.Brain.Tools.trial/3`)."
+  def answered("classification_answer", args, turn) do
+    path = library_path(args["path"])
+    waiting = Enum.find(Seshat.classification_proposals(turn.resident_id), &(&1.path == path))
+
+    words =
+      if args["accept"] == true,
+        do: "Accepted. " <> classified_words(path, waiting && waiting.proposed_domain),
+        else: "Declined: #{path} stays as it was."
+
+    {words, turn}
+  end
+
+  def answered(_name, _args, turn), do: {text(:ok), turn}
+
+  # A file read brings in the labels of the turn that wrote it, and
+  # answers its words. A portrait is read claim by claim (kumbukumbu#89):
+  # each fragment labelled by what it cites, and in a run composed for an
+  # audience, the claims it may not hear withheld and cited in place.
+  defp read_file(turn, "portraits/" <> _ = path, content) do
+    birth = Kumbukumbu.ledger_labels(Seshat.written_ledger(turn.resident_id, path, content)) || []
+
+    content
+    |> String.split(~r/\n[ \t]*\n/)
+    |> Enum.with_index(1)
+    |> Enum.map_join("\n\n", fn {fragment, i} ->
+      labels = fragment_labels(turn.resident_id, fragment, birth)
+      ref = "#{path}##{i}"
+
+      case portrait_withheld(turn, labels) do
+        [] ->
+          Kumbukumbu.note_read_labelled(
+            turn.resident_id,
+            Map.get(turn, :turn_ref),
+            "file/" <> ref,
+            ref,
+            labels,
+            fragment
+          )
+
+          fragment
+
+        domains ->
+          "(withheld: #{ref}, in conflict with this audience: #{Enum.join(domains, ", ")})"
+      end
+    end)
+  end
+
+  defp read_file(turn, path, content) do
+    labels = Kumbukumbu.ledger_labels(Seshat.written_ledger(turn.resident_id, path, content))
+
+    Kumbukumbu.note_read_labelled(
+      turn.resident_id,
+      Map.get(turn, :turn_ref),
+      "file/" <> path,
+      path,
+      labels,
+      content
+    )
+
+    content
+  end
+
+  # A heading is the common room's; a claim, the labels of every turn
+  # and journal row it cites, and the file's own birth labels when any
+  # citation in it does not resolve, or it cites none: never less.
+  defp fragment_labels(resident_id, fragment, birth) do
+    if String.starts_with?(String.trim_leading(fragment), "#"),
+      do: [%{"kind" => "common_room"}],
+      else: claim_labels(resident_id, fragment, birth)
+  end
+
+  defp claim_labels(resident_id, fragment, birth) do
+    turns =
+      for [ref] <- Regex.scan(@turn_ref, fragment),
+          do: Kumbukumbu.turn_label_set(resident_id, ref)
+
+    rows =
+      for [_, day, n] <- Regex.scan(@journal_row, fragment),
+          do: row_labels(resident_id, {day, String.to_integer(n)})
+
+    resolved = turns ++ rows
+    Enum.uniq(List.flatten(resolved) ++ fallback(resolved, birth))
+  end
+
+  # Nothing cited resolves, or a citation does not: the file's birth.
+  defp fallback(resolved, birth) do
+    cond do
+      resolved != [] and Enum.all?(resolved, &(&1 != [])) -> []
+      birth == [] -> [%{"kind" => "unclassified"}]
+      true -> birth
+    end
+  end
+
+  defp row_labels(resident_id, {day, n}) do
+    case Seshat.journal_day(resident_id, day) do
+      %{entries: entries} ->
+        case Enum.find(entries, &(&1.number == n)) do
+          %{} = e -> Map.get(e, :labels) || [%{"kind" => "unclassified"}]
+          nil -> []
+        end
+
+      nil ->
+        []
+    end
+  end
+
+  defp portrait_withheld(%{audience: %{kind: kind} = audience} = turn, labels)
+       when kind not in ["dyad", "conversation"],
+       do:
+         Kumbukumbu.ledger_withheld(turn.resident_id, Kumbukumbu.labels_ledger(labels), audience)
+
+  defp portrait_withheld(_turn, _labels), do: []
+
+  # A trial's query embeddings bill as the trial's calls do, under
+  # regression to the run's actor, which the resident's ledger view
+  # omits (eunomia#12); a turn's bill to the dyad as embeddings.
+  defp embedding(%{mode: :trial, payer: payer} = turn),
+    do: {payer, Map.get(turn, :purpose, :regression)}
+
+  defp embedding(turn), do: {turn.resident, :embeddings}
+
+  # Resolution is the read's and marks each reference it resolved
+  # (seshat#14); a trial's read resolves the same and marks nothing.
+  defp marks(%{mode: :trial}), do: [mark: false]
+
+  defp marks(_turn), do: []
+
+  defp proposal_line(d) do
+    whose =
+      if(String.starts_with?(d.proposed_person || "", "resident:"), do: "yours", else: "his")
+
+    domain = if d.proposed_domain, do: "#{d.proposed_domain} (#{whose})", else: "the common room"
+    note = if d.proposed_note, do: ": \"#{d.proposed_note}\"", else: ""
+    "#{d.path} → #{domain}, proposed #{local_day(d.proposed_at)}#{note}"
+  end
+
+  # The witness's edit lease, shown to her where she reads (seshat#55).
+  defp leased(%{state: "held"} = lease),
+    do:
+      "\n\n(Your witness holds an edit lease on #{lease.path}: he is editing it. A document_write of yours here waits on him" <>
+        if(lease.takeable, do: ", and his lease is idle now, so it would take it.)", else: ".)")
+
+  defp leased(_none_or_taken), do: ""
+
+  # A housemate's published draft at the same path (seshat#85; Lily's
+  # letter #1182): named, never shadowed silently by her own.
+  defp housemates_line([], _own?), do: ""
+
+  defp housemates_line(cites, true),
+    do:
+      "\n\nThis is your own file. A housemate has published a draft at the same path: " <>
+        Enum.join(cites, ", ") <> "; household_read with that citation reads it."
+
+  defp housemates_line(cites, false),
+    do:
+      " A housemate has published a draft at that path: " <>
+        Enum.join(cites, ", ") <> "; household_read with that citation reads it."
+
+  # Where a file of hers is shared in the house, and where its feedback
+  # is (seshat#84): the shared edition's talk, followed back to her draft.
+  defp shared_line([]), do: ""
+
+  defp shared_line(shared),
+    do:
+      "\n\nShared in your household: " <>
+        Enum.map_join(shared, "; ", fn s ->
+          talk =
+            case s.discussed do
+              [] -> "no document post on it yet"
+              ts -> Enum.map_join(ts, ", ", &"#{&1.path} (#{&1.replies} replies)")
+            end
+
+          "#{s.path}, copied at #{s.at}, discussed in #{talk}"
+        end) <>
+        ". household_read reads the feedback; household_edit with from: this path copies this draft over as its next."
+
+  # A page of a document: a header naming the path, the kind, the bytes
+  # and which characters these are, with the call that reads the next;
+  # then the text exactly as on disk, so the pages join back to the file.
+  # A page ends at a line's end when one falls in its second half.
+  # ---- the reading library (seshat#98) ----
+
+  # A peek: her library_read of a chapter she has not read is recorded,
+  # and said; a trial records nothing.
+  defp peeked(%{mode: :trial}, _row), do: ""
+
+  defp peeked(turn, %{kind: "books", path: path}) do
+    case Seshat.book_peek(turn.resident_id, path, turn.resident) do
+      :exposed ->
+        "\n\n(You have not read this chapter: this look is recorded in the book's history as a peek. It marks nothing read, moves nothing, and the chapter stays out of search; book_read marks it read.)"
+
+      :ok ->
+        ""
+    end
+  end
+
+  defp peeked(_turn, _row), do: ""
+
+  defp shelf_of_books(turn) do
+    case Seshat.books(turn.resident_id) do
+      [] ->
+        "No books in your library yet; your witness imports one."
+
+      books ->
+        "Your books (book_read with a slug reads one):\n" <>
+          Enum.map_join(books, "\n", &book_line/1)
+    end
+  end
+
+  defp book_line(b) do
+    by = if b.author, do: ", by #{b.author}", else: ""
+    place = if b.current, do: ", your place at #{b.current}", else: ", not started"
+    "#{b.slug}: #{b.title}#{by}; #{length(b.units)} chapters#{place}"
+  end
+
+  defp read_book(turn, slug, unit, advance, from) do
+    advance = if is_boolean(advance), do: advance
+    stamp = from == 0 and Map.get(turn, :mode) != :trial
+
+    case Seshat.book_read(turn.resident_id, slug, unit, advance, turn.resident, stamp: stamp) do
+      {:ok, %{done: true} = r} ->
+        "#{book_head(r.book)}\nYou have read every chapter. Rereading one: book_read with its unit.\n\n" <>
+          contents_lines(r.chapters)
+
+      {:ok, r} ->
+        chapter_page(r, from, stamp)
+
+      other ->
+        other
+    end
+  end
+
+  defp chapter_page(r, from, stamp) do
+    total = String.length(r.content)
+
+    if Page.past_end?(from, total) do
+      Page.past_end(from, "chapter #{r.unit} (#{r.path})", total)
+    else
+      chunk = String.slice(r.content, from, Page.size(Config.fetch!(:brain, :library_read_chars)))
+      size = String.length(chunk)
+      size = if from + size >= total, do: size, else: line_end(chunk, size)
+      title = Enum.find_value(r.chapters, &(&1.unit == r.unit and &1.title))
+
+      marked = marked_line(r, stamp)
+
+      # The read contract (brain#135): the header first, the cut last.
+      page = %{
+        tool: "book_read",
+        path: r.path,
+        from: from,
+        next: Page.next_from(from, size, total),
+        total: total,
+        call: [{"slug", r.book.slug}, {"unit", r.unit}]
+      }
+
+      Page.header(page) <>
+        "\n#{book_head(r.book)}\n#{contents_lines(r.chapters)}\n\n" <>
+        "Chapter #{r.unit}, #{title} (#{r.path}), characters #{from} to #{from + size} of #{total}. #{marked}\n\n" <>
+        String.slice(chunk, 0, size) <> Page.cut(page)
+    end
+  end
+
+  defp marked_line(_r, false), do: "Nothing marked by this page."
+
+  defp marked_line(%{book: %{current: unit}, unit: unit}, true),
+    do: "Marked read; your place is here."
+
+  defp marked_line(r, true),
+    do: "Marked read; your place stays at #{r.book.current || "the start"}."
+
+  defp book_head(b),
+    do:
+      "#{b.title}#{if b.author, do: ", by #{b.author}", else: ""} (books/#{b.slug}/; rights: #{b.rights})."
+
+  defp contents_lines(chapters) do
+    "Contents (read ✓, peeked ◐, unread ·; ▸ your place):\n" <>
+      Enum.map_join(chapters, "\n", fn c ->
+        mark = %{"read" => "✓", "exposed" => "◐", "unread" => "·"}[c.state]
+        "#{if c.here, do: "▸", else: " "} #{mark} #{c.unit} #{c.title}"
+      end)
+  end
+
+  # A page by the read contract (brain#135): the header, the document's
+  # own line, its text, and a cut ending in the whole next call, by the
+  # name it was read by (a citation stays one).
+  defp library_page(row, content, from, name) do
+    total = String.length(content)
+
+    cond do
+      not (Seshat.Kinds.text?(row.path) and String.valid?(content)) ->
+        not_done() <>
+          "#{row.path} is not a text file (the library reads .md, .markdown and .txt as text)."
+
+      Page.past_end?(from, total) ->
+        Page.past_end(from, row.path, total)
+
+      true ->
+        chunk = String.slice(content, from, Page.size(Config.fetch!(:brain, :library_read_chars)))
+        size = String.length(chunk)
+        size = if from + size >= total, do: size, else: line_end(chunk, size)
+
+        page = %{
+          tool: "library_read",
+          path: row.path,
+          from: from,
+          next: Page.next_from(from, size, total),
+          total: total,
+          call: [{"path", if(name in ["", nil], do: row.path, else: name)}]
+        }
+
+        Page.header(page) <>
+          "\n" <>
+          page_header(row, content, from, from + size, total) <>
+          "\n" <> String.slice(chunk, 0, size) <> Page.cut(page)
+    end
+  end
+
+  defp page_header(row, content, from, upto, total) do
+    head = "#{row.path} (#{row.kind}, #{byte_size(content)} bytes#{imported(row, ", ", "")})"
+
+    cond do
+      from == 0 and upto >= total -> "#{head}, whole."
+      upto >= total -> "#{head}, characters #{from} to #{upto} of #{total}, the last page."
+      true -> "#{head}, characters #{from} to #{upto} of #{total}."
+    end
+  end
+
+  # Where an original came from (seshat#28), on its search hits and its
+  # read: the source, the pinned commit short, and the path there.
+  defp imported(%{source_repo: repo, source_commit: commit, source_path: path}, open, close)
+       when is_binary(repo) and is_binary(commit),
+       do: "#{open}imported from #{repo}@#{String.slice(commit, 0, 12)}:#{path}#{close}"
+
+  defp imported(_document, _open, _close), do: ""
+
+  # The three ways a path does not read, each said as what it is: not in
+  # the registry, in the repository but not adopted, registered with its
+  # file gone (the index's `missing_at`).
+  defp unreadable(%{kind: :seshat_not_adopted} = e),
+    do:
+      not_done() <>
+        "no registered document has the path #{e.details[:path]}. The file is in your repository and not adopted yet; document_adopt with that path adopts it, and then it reads."
+
+  defp unreadable(%{kind: :seshat_no_such_document} = e),
+    do:
+      not_done() <>
+        "no registered document has the path #{e.details[:path]}, and no file is there. library_search finds a document by what it says, with its path."
+
+  defp unreadable(%{kind: :seshat_document_missing} = e) do
+    since =
+      case e.details[:missing_at] do
+        %DateTime{} = at ->
+          " (the index found it gone on #{local_day(at)})"
+
+        _not_yet ->
+          ""
+      end
+
+    not_done() <>
+      "#{e.details[:path]} is a registered document, and its file is missing from the repository#{since}. The library still holds its row; restoring the file, or writing it again, brings it back."
+  end
+
+  defp unreadable(e), do: text({:error, e})
+
+  defp spec(name, description, params, required, rules),
+    do: Spec.new(name, description, params, required, rules)
+end

@@ -200,16 +200,6 @@ defmodule Oneiroi.Gaia.Invites do
   defp operator(%Actor{}),
     do: {:error, Error.new(:gaia_not_an_operator, :gaia_invite_not_a_witness)}
 
-  defp dispatch(command) do
-    case InviteRouter.dispatch(command) do
-      {:ok, _events} ->
-        :ok
-
-      {:error, %Error{}} = refused ->
-        refused
-
-      {:error, reason} ->
-        {:error, Error.caught(:gaia_dispatch_failed, :gaia_invite_dispatch_failed, reason)}
-    end
-  end
+  defp dispatch(command),
+    do: with({:ok, _events} <- InviteRouter.dispatch_sited(command), do: :ok)
 end

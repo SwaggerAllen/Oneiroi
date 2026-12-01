@@ -86,40 +86,48 @@ defmodule Oneiroi.Sunna.QueueGraph do
 
   A target already complete is allowed: the block clears at once (§1).
   """
-  def block_ok?(tasks, acts, blocked_task, target) do
+  def block_ok?(tasks, acts, blocked_task, target),
+    do: block_verdict(Map.keys(tasks), waits(tasks, acts), blocked_task, target)
+
+  @doc """
+  `block_ok?/4` read off the house's waits rather than its tasks
+  (sunna#124): `known`, every task's number; `waits`, task → the tasks
+  its live blocks wait on (`waits/2`). A task's stream holds only its own
+  activities, so the waits across the house are read for it.
+  """
+  def block_verdict(known, waits, blocked_task, target) do
     cond do
-      not Map.has_key?(tasks, target) -> :no_such_task
+      target not in known -> :no_such_task
       target == blocked_task -> :self
-      reaches?(tasks, acts, target, blocked_task, MapSet.new()) -> :cycle
+      reaches?(waits, target, blocked_task, MapSet.new()) -> :cycle
       true -> :ok
     end
   end
 
-  # Whether `from` waits, through any chain of live blocks, on `to`.
-  defp reaches?(tasks, acts, from, to, seen) do
-    if MapSet.member?(seen, from) do
-      false
-    else
-      seen = MapSet.put(seen, from)
-
-      tasks
-      |> waits_of(acts, from)
-      |> Enum.any?(fn next -> next == to or reaches?(tasks, acts, next, to, seen) end)
-    end
-  end
-
-  # The tasks one task's live blocks wait on.
-  defp waits_of(tasks, acts, n) do
-    case tasks[n] do
-      nil ->
-        []
-
-      task ->
+  @doc "Each task's live blocks, as the tasks they wait on: task → [task]."
+  def waits(tasks, acts) do
+    for {n, task} <- tasks, into: %{} do
+      on =
         for layer <- task.layers,
             id <- layer,
             %{status: "blocked", waits_on: on} when is_integer(on) <- [acts[id]],
             uniq: true,
             do: on
+
+      {n, on}
+    end
+  end
+
+  # Whether `from` waits, through any chain of live blocks, on `to`.
+  defp reaches?(waits, from, to, seen) do
+    if MapSet.member?(seen, from) do
+      false
+    else
+      seen = MapSet.put(seen, from)
+
+      waits
+      |> Map.get(from, [])
+      |> Enum.any?(fn next -> next == to or reaches?(waits, next, to, seen) end)
     end
   end
 

@@ -28,11 +28,7 @@ defmodule OneiroiWeb.NavigatorTest do
     {:ok, key} = Kumbukumbu.main_session(resident.id, account.id, actor)
 
     conn =
-      build_conn()
-      |> put_req_header("origin", OneiroiWeb.Endpoint.url())
-      |> post("/v1/session", %{email: account.email, password: Fixtures.password()})
-      |> recycle()
-      |> put_req_header("origin", OneiroiWeb.Endpoint.url())
+      login(account)
 
     {:ok, conn: conn, id: resident.id, key: key, actor: actor, brain: brain}
   end

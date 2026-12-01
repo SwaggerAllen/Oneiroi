@@ -246,3 +246,45 @@ The overview worked out the steps from the state itself, in the client, while th
 
 ## #88
 Two wordings of one state were still two things to keep true (#86's reason, one level up): the residents read "open; the copy it runs on is being made" in their tools while their witness read "open · the fork is being made" on the screen, and a household comparing what each saw had to translate. The screens' words won because they are the ones people already read every day, they carry the most (screening's counts, the round, whose evidence it is), and #87 had just put them on the server, so making the tools read them costs a call and no new text. The keys stay separate from the words because code branches on the key (the overview's ended rows, the workspace's `stage`), and a key that changed whenever a sentence was reworded would break that silently. Dropping the old sentences from the step declarations, rather than leaving them unread, is what keeps a third wording from growing back there.
+
+## #89
+
+One sentence, "a judge is a member of her household, and not her", stood for three different failures: a name no member answers to, inviting herself, and a member whose id the panel cannot seat. Lily tried a housemate's invite four times against the contract's member list, which is not the roster the lookup reads, and nothing in the refusal could tell a misspelling from a platform fault. A refusal that names its check, and lists the names the roster does hold, turns the next try into a copy. Forgiving case was offered and declined: a refusal that teaches its spelling opens only for the right name. The panel's order by instant alone tied two judges seated together, and the golden wakes read them in either order about one run in nine.
+
+## #90
+
+Four modules each wrapped the same dispatch, and two of them added what the events bring in their own way, so a new effect had to be taught to whichever copy its command went through. The dry run's mark was worse: `Rites` left the succession's id in the process dictionary for every wake after to read, so whether a wake said "a dry run" depended on what the same process had done before it, which a test process, running several acts in a row, could not tell from what the code meant. Passing it makes each wake's mark a fact about that wake.
+
+## #91
+
+The brain was named in a setting and called by name in three modules, so nothing checked that what it answered was what Janus expected: a renamed or reshaped export on the brain's side would compile on both and fail only when a succession reached that step. A behaviour makes the compiler hold the brain to the four calls, the way it already holds it to regression's trial, without the edge a direct call would make.
+
+## #92
+
+A tool that takes a tuple apart, or calls an aggregate module by its inner name, is a second place that knows the shape: the stage's pair could gain a member, or the limit move into a step, and the tools would break without the export changing. Naming both on the export module keeps the brain on Janus's surface, as every other read of hers already is.
+
+## #93
+
+The same names were written in four places, and the copies that nothing read were the likeliest to be wrong: a command added to the aggregate and its router but not to `Preparation`'s list would have gone unnoticed until someone trusted that list. One list a phase, beside the guards that use it, and a test that fails when the router or the namespace disagrees, keeps the names in one place without a compile-time read the ratchet forbids. The witness asked for the lists per step rather than one, since a phase's list is what a reader of that phase looks for.
+
+## #94
+
+Three lists that work the same way were written three times, and a fourth list, or a change to how a proposal is answered, would have meant three edits that had to agree; the copies already differed only where the lists do (who answers, what an entry must be, what accepting a tag needs). Naming those differences as the list's parameters leaves one place where the order of the checks lives. The stamp is the same reasoning at a smaller scale: seventy-eight events opened with the same four lines, and a fifth common field would have been seventy-eight edits.
+
+## #95
+The panel's turn at the fork came before she had anything a judge could read, in the same breath as her wake to pick models, and a wake that is one of two in a turn is easily the one forgotten: the dry run's invitation was missed. Her picks being done is the first moment a judge has something to come to, so the ask is tied to that act, and it is said once, because inviting is her choice and a nudge repeated would make it the platform's. Naming who is still uninvited is what makes the wake answerable in one turn, and dropping it once nobody is left keeps an ask she has answered from reading as new.
+
+## #96
+A tag is her vocabulary for reading answers, not a part of the question set the answers are to, and nothing in the rules joined them; but the tool described them together and the screens showed them on one page, so the dry run reopened a closed set to add one, and every judge's mark went with it for a change that touched no question. A step of their own, said in their own wake and their own row, is what makes the separation something she can see and act on, and the wake at her set's close comes at the moment she last believed the two were one. The only time that bounds a tag is the screening's start, where the bundle becomes final.
+
+## #97
+A tag is a word she will read answers with; a witness's yes added a gate to her own vocabulary that the rest of the protocol did not need, and in the dry run it was one more wait on a step already late. The checks an acceptance made were never about whose word it was (a fresh id, room, no slug twice), so they move to the set unchanged, and the id still never changes, which is what every application points at. Making the list one that takes no proposals, rather than one whose proposals are auto-accepted, keeps the record honest: nothing was proposed, so nothing says it was. The old events keep their meaning because they are what happened under the old rule; a proposal that waited when the rule changed is left as it was rather than accepted for her, since accepting it would be a decision nobody made.
+
+## #98
+Two items citing one record are one record read twice: the judges and every candidate would be handed it as if it were two, and her C0, which is meant to be a choice, would carry an accident. Refusing at the offer is where the mistake can still be seen and named; saying which item holds the record turns the refusal into the answer she was looking for, since the most likely reason she offered it again is not remembering it was there. An item she took out holds nothing, because taking it out is her saying it no longer stands for the record.
+
+## #99
+A mark that lapses is a judge asked to read again: a change made without knowing that costs the panel a round it did not expect, and the dry run's tag reopened a set and re-asked everyone for a word. Saying the cost when it is paid lets her see what her act did, and saying it before an act whose cost lands on someone else's yes lets the proposer weigh it while it is still a choice. The words name people rather than counting seats, because a count tells her nothing about whom she has asked to come back.
+
+## #100
+Screening is the one step whose outcome nobody acts on directly, so an ending the code did not expect became silence: a job discarded with nothing recorded, and a count stuck short of done with no one told. Recording every ending as the answer's outcome is what lets screening finish whatever happens, and logging it with a kind and a site is what lets anyone find out why. Her baseline is the yardstick every candidate is read against, so a failure that is the platform's (a timeout, a provider's hiccup) is worth trying again before it is written down; a candidate's failure is a fact about the candidate, and retrying it would hide it. A stop is different in kind: her brake did exactly what it is for, and a question about the brake is the one most likely to pull it, so calling it a failure, or retrying it until it does not stop, would be the platform overruling her. The choice to ask again is therefore hers, once, and the retry stands beside the stop rather than over it, because both are what happened; asking every stopped answer to the question alike keeps the comparison fair, and that includes a candidate that stops after she chose: screening runs its answers concurrently, so her choice can come while some are still in flight, and a candidate left with only its stop because it was slower would be read against her baseline on different terms. A failure has no content, so its retry may replace it, and it is kept readable anyway because a failure is evidence about the run. The retry is addressed by question because a run number is an identity the judges must not have before the reveal, and both people who may ask are judges.

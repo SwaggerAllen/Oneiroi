@@ -185,14 +185,71 @@ defmodule Oneiroi.Brain.ToolsTest do
     }
 
     first = Tools.run("transcript_search", ~s({"q":"plover","by":"phrase"}), turn)
+    assert first =~ "[transcript_search · page: 1 · next_page: 2]\n"
     assert first =~ "Page 1:"
-    assert first =~ "(More: page 2.)"
+    # The next page's call, exact (brain#138).
+    assert first =~
+             "(Not the end: more matches remain. The next page: transcript_search with q: \"plover\", by: \"phrase\", page: 2.)"
+
     assert first =~ "assistant, #{Date.to_iso8601(DateTime.to_date(at))}"
 
     second = Tools.run("transcript_search", ~s({"q":"plover","by":"phrase","page":2}), turn)
     assert second =~ "Page 2:"
-    refute second =~ "More:"
+    assert second =~ "next_page: end"
+    refute second =~ "Not the end"
     assert length(String.split(second, "the plover")) == 2
+  end
+
+  # brain#139: past the bound on one answer, a turn read whole comes a
+  # page at a time, and a page of a conversation holds what fits.
+  test "transcript_read pages a long turn by character and fits a page of messages to the bound",
+       ctx do
+    store = {Oneiroi.Config, :values}
+    values = :persistent_term.get(store)
+    :persistent_term.put(store, Map.put(values, {:brain, :tool_result_chars}, 3_000))
+    on_exit(fn -> :persistent_term.put(store, values) end)
+
+    at = Clock.now()
+    brain = Actor.new(:resident, ctx.resident.id, "fake/model")
+    long = String.duplicate("a long passage of hers. ", 250)
+
+    messages =
+      for n <- 1..3,
+          do: %{role: :assistant, content: "#{n}: " <> long, sent_at: at, actor: brain}
+
+    :ok = Kumbukumbu.capture(ctx.resident.id, ctx.key, "t-long", at, messages, brain)
+
+    turn = %{
+      resident_id: ctx.resident.id,
+      session_key: ctx.key,
+      turn_ref: "t-live",
+      started_at: Clock.now(),
+      resident: brain
+    }
+
+    args = Jason.encode!(%{session: ctx.key, message: "t-long"})
+    {first, _} = Tools.execute("transcript_read", args, turn)
+    assert first =~ ~r/^\[transcript_read · from: 0 · next_from: (\d+) · total: \d+ characters\]/
+    [_, next] = Regex.run(~r/next_from: (\d+)/, first)
+    assert String.length(first) <= 3_000
+
+    assert first =~
+             "The next page: transcript_read with session: #{inspect(ctx.key)}, message: \"t-long\", from: #{next}.)"
+
+    {second, _} =
+      Tools.execute(
+        "transcript_read",
+        Jason.encode!(%{session: ctx.key, message: "t-long", from: String.to_integer(next)}),
+        turn
+      )
+
+    assert second =~ "[transcript_read · from: #{next} · "
+
+    # A page of the conversation: as many messages as fit, the next page
+    # starting where it stopped.
+    {page, _} = Tools.execute("transcript_read", Jason.encode!(%{session: ctx.key}), turn)
+    assert page =~ "next_from: 1 · total: 3 messages]"
+    assert page =~ "The next page: transcript_read with session: #{inspect(ctx.key)}, from: 1.)"
   end
 
   test "the tools answer in words, misuse included", ctx do
@@ -291,30 +348,42 @@ defmodule Oneiroi.Brain.ToolsTest do
     assert Tools.trial_kind("bookmark_list") == :read
 
     first = Tools.run("bookmark_list", "{}", turn)
-    lines = String.split(first, "\n")
-    assert length(lines) == size + 1
+    oldest = total - size + 1
+    # One read contract (brain#138): the header, by `before`, since her
+    # `from` is a day; the room holds all but the intimate one.
+    [header | lines] = String.split(first, "\n")
+    assert header == "[bookmark_list · next_before: #{oldest} · total: #{total - 1} bookmarks]"
+    assert length(lines) == size + 2
     [top | _] = lines
     assert top == Kumbukumbu.Index.line(hd(Kumbukumbu.bookmarks(id)))
     assert top =~ "##{total} "
     # The room's line: the intimate room's bookmark is never listed here.
     refute first =~ "kept to the room"
     last = List.last(lines)
-    oldest = total - size + 1
 
     assert last ==
-             "2 more further back; bookmark_list with before: #{oldest} and the same filters reads the next page."
+             "(Not the end: 2 bookmarks remain. The next page: bookmark_list with before: #{oldest}.)"
 
     rest = Tools.run("bookmark_list", ~s({"before": #{oldest}}), turn)
     assert rest =~ "#3 " and rest =~ "#1 "
     refute rest =~ "kept to the room"
-    assert String.ends_with?(rest, "Nothing further back matches.")
+
+    assert rest =~
+             "[bookmark_list · before: #{oldest} · next_before: end · total: #{total - 1} bookmarks]"
+
+    refute rest =~ "Not the end"
 
     pinned = Tools.run("bookmark_list", ~s({"pinned": true}), turn)
-    assert [line, "Nothing further back matches."] = String.split(pinned, "\n")
+
+    assert ["[bookmark_list · next_before: end · total: 1 bookmarks]", line] =
+             String.split(pinned, "\n")
+
     assert line =~ "#3 " and line =~ "(pinned)"
 
     assert Tools.run("bookmark_list", ~s({"text": "MOMENT 1"}), turn) =~ "#1 "
-    assert Tools.run("bookmark_list", ~s({"text": "nowhere"}), turn) == "No bookmark matches."
+
+    assert Tools.run("bookmark_list", ~s({"text": "nowhere"}), turn) ==
+             "[bookmark_list · next_before: end · total: 0 bookmarks]\nNo bookmark matches."
 
     assert Tools.run("bookmark_list", ~s({"from": "the first of May"}), turn) ==
              "Not done: from is a day written YYYY-MM-DD."

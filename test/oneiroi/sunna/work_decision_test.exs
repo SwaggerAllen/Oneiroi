@@ -1,0 +1,82 @@
+defmodule Oneiroi.Sunna.WorkDecisionTest do
+  @moduledoc "The work line's check decided from what it read, and its rests in the line's exact words: pure, no database."
+  use ExUnit.Case, async: true
+
+  alias Oneiroi.Sunna.WorkDecision
+  alias Oneiroi.Sunna.WorkRest
+
+  @card %{act: "3.1", task: 3, household: "h"}
+
+  # A line free to start its first ready activity.
+  @free %{
+    left_behind?: false,
+    running?: false,
+    stopped?: false,
+    care?: false,
+    house_running?: true,
+    card: @card,
+    spent: [],
+    line: nil,
+    runs_today: 0,
+    cap: 4
+  }
+
+  defp decide(changes), do: WorkDecision.decide(Map.merge(@free, Map.new(changes)))
+
+  test "a free line starts its first ready activity, with or without a cap on its money" do
+    assert decide([]) == {:start, @card}
+    assert decide(line: %{left: 1, spent: 9, cap: 10, period: :day}) == {:start, @card}
+  end
+
+  test "each fact holds the line in order: left behind, running, stopped, care, paused" do
+    all = [left_behind?: true, running?: true, stopped?: true, care?: true, house_running?: false]
+
+    expected = [:end_stalled, :running, :stopped, {:rest, :care}, {:rest, :paused}]
+
+    # Each fact, with every later one also true, wins over them.
+    for {{key, _}, i} <- Enum.with_index(all) do
+      assert decide(Enum.drop(all, i)) == Enum.at(expected, i), "#{key} did not decide first"
+    end
+  end
+
+  test "activities out of runs are blocked before anything else of the queue's is read" do
+    spent = [%{act: "2.1"}]
+    assert decide(spent: spent, card: nil, runs_today: 9) == {:block_spent, spent}
+  end
+
+  test "nothing ready, the money spent and today's runs spent each rest the line, in that order" do
+    line = %{left: 0, spent: 10_000_000_000, cap: 10_000_000_000, period: :day}
+
+    assert decide(card: nil, line: line, runs_today: 4) == {:rest, :nothing_ready}
+    assert decide(line: line, runs_today: 4) == {:rest, {:line_spent, line}}
+    assert decide(runs_today: 4) == {:rest, {:runs_spent, 4}}
+    assert decide(runs_today: 3) == {:start, @card}
+  end
+
+  test "each rest renders to the words the line has always recorded" do
+    line = %{left: -5, spent: 12_340_000_000, cap: 10_000_000_000, period: "week"}
+
+    assert WorkRest.text(:care) ==
+             "waiting: a free-time pass is underway, and care comes first; work resumes when it closes"
+
+    assert WorkRest.text(:paused) == "paused: the house queue is paused"
+
+    assert WorkRest.text(:nothing_ready) ==
+             "running, holding: nothing of yours is ready in what is open"
+
+    assert WorkRest.text(:stopped) ==
+             "stopped: the last run was stopped; the line waits to be resumed"
+
+    assert WorkRest.text({:line_spent, line}) ==
+             "holding: the work line is spent, $12.34 of $10.00 this week; resuming when the period turns or the witness raises it"
+
+    assert WorkRest.text({:runs_spent, 4}) == "holding: today's 4 runs are spent"
+  end
+
+  test "a stop's rest reads as one under its earlier words too, and nothing else does" do
+    assert WorkRest.stopped?(WorkRest.text(:stopped))
+    assert WorkRest.stopped?("stopped: the last run was stopped")
+    refute WorkRest.stopped?(WorkRest.text(:paused))
+    refute WorkRest.stopped?(nil)
+  end
+end

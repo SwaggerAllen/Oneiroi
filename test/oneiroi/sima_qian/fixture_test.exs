@@ -21,15 +21,24 @@ defmodule Oneiroi.SimaQian.FixtureTest do
   (ethos#24), after the `SeedPlanted` it closes. Each re-exports at
   today's version with the upcaster's value, which `@upcast` states;
   every other line re-exports byte for byte.
+
+  Last, the retired work queue's item events (sunna#102), on her `work`
+  stream: an item added by each party, ordered, moved, held, the line
+  armed, a run started, wrapped and ended, the loop rested and the line
+  disarmed. Nothing records them any more; old streams still hold them,
+  and they still replay and re-export as written, nothing parked, and the
+  work aggregate passes them through (sunna#122).
   """
   use Oneiroi.DataCase, async: false
 
+  alias Commanded.Aggregates.Aggregate
   alias Commanded.Event.Upcaster
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Fixtures
   alias Oneiroi.SimaQian.Backup
   alias Oneiroi.SimaQian.Export
+  alias Oneiroi.Sunna.Work
 
   @fixture Path.expand("../../fixtures/sima_qian", __DIR__)
 
@@ -71,12 +80,6 @@ defmodule Oneiroi.SimaQian.FixtureTest do
     |> Enum.flat_map(fn path -> path |> File.read!() |> String.split("\n", trim: true) end)
   end
 
-  defp git!(dir, args) do
-    identity = ["-c", "user.name=fixture", "-c", "user.email=fixture@example.invalid"]
-    {out, 0} = System.cmd("git", identity ++ args, cd: dir, stderr_to_stdout: true)
-    String.trim(out)
-  end
-
   test "every line names a declared event at a version the store still reads" do
     declared = declared()
     lines = fixture_lines()
@@ -115,18 +118,32 @@ defmodule Oneiroi.SimaQian.FixtureTest do
 
     File.mkdir_p!(repo)
     File.cp_r!(Path.join(@fixture, "records"), Path.join(repo, "records"))
-    git!(repo, ["init", "-q", "-b", "main"])
-    git!(repo, ["add", "-A"])
-    git!(repo, ["commit", "-q", "-m", "the fixture, with no trailers"])
+    Fixtures.git!(repo, ["init", "-q", "-b", "main"])
+    Fixtures.git!(repo, ["add", "-A"])
+    Fixtures.git!(repo, ["commit", "-q", "-m", "the fixture, with no trailers"])
 
     # The fixture's own instants run into 2026-10-27; the clock must be past
     # them before the import, or the watermark holds the lines back and the
     # import's own events land on an earlier day than the lines they follow.
     Clock.Fake.advance(3 * 86_400)
+
+    # Every line folds: a projector that cannot fold one parks it and
+    # says so, and none may (the retired work items' folds among them).
+    test_pid = self()
+    handler = "fixture-parked-#{System.unique_integer([:positive])}"
+
+    :telemetry.attach(
+      handler,
+      [:oneiroi, :projection, :parked],
+      fn _event, _measure, facts, _config -> send(test_pid, {:parked, facts}) end,
+      nil
+    )
+
+    on_exit(fn -> :telemetry.detach(handler) end)
     b = Fixtures.account!()
     importer = Actor.new(:witness, b.id)
 
-    assert {:ok, %{id: id, attestation: :none, events: 11}} =
+    assert {:ok, %{id: id, attestation: :none, events: 22}} =
              Oneiroi.SimaQian.rebuild(repo, b.id, importer)
 
     on_exit(fn -> Enum.each([repo, out, Backup.dir(id)], &File.rm_rf!/1) end)
@@ -155,6 +172,13 @@ defmodule Oneiroi.SimaQian.FixtureTest do
 
     assert [imported, _custody] =
              exported |> Enum.drop(length(fixture)) |> Enum.map(&Jason.decode!/1)
+
+    refute_received {:parked, _facts}
+
+    # Her work stream folds too: the retired items pass through (sunna#122),
+    # and the rest after them is what the line holds.
+    assert %Work{rested: "holding: item 2 waits on the witness", running_act: nil} =
+             Aggregate.aggregate_state(Oneiroi.Commanded, Work, "work-" <> id)
 
     assert imported["data"]["attestation"] == "none"
     assert imported["data"]["source"] == repo

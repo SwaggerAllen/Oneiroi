@@ -18,7 +18,9 @@ defmodule Oneiroi.Brain.NightPassesTest do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Seshat
+  alias Oneiroi.Sunna.FreeTimes
   alias Oneiroi.Sunna.Schedules
+  alias Oneiroi.Sunna.Ticks
 
   @day 86_400
 
@@ -62,13 +64,13 @@ defmodule Oneiroi.Brain.NightPassesTest do
       turn_ref: "t-now",
       started_at: Clock.now(),
       resident: ctx.brain,
-      housekeeping?: housekeeping?
+      mode: if(housekeeping?, do: :housekeeping, else: :chat)
     }
   end
 
   test "after the scenes come the people and the behaviour, each its own housekeeping turn, then free time",
        ctx do
-    day = Schedules.local_day(Schedules.local_now(ctx.id))
+    day = Ticks.local_day(Schedules.local_now(ctx.id))
 
     {:ok, _} =
       Seshat.scene_write(
@@ -86,7 +88,7 @@ defmodule Oneiroi.Brain.NightPassesTest do
         ctx.brain
       )
 
-    assert :ok = Schedules.scene_pass(ctx.id, day, "22:30", nil, 1)
+    assert :ok = FreeTimes.scene_pass(ctx.id, day, "22:30", nil, 1)
     notes = asked()
 
     assert [scene, people, behaviour | _free] = notes
@@ -101,8 +103,8 @@ defmodule Oneiroi.Brain.NightPassesTest do
   end
 
   test "a day with no scenes skips both passes and goes on to free time", ctx do
-    day = Schedules.local_day(Schedules.local_now(ctx.id))
-    assert :ok = Schedules.scene_pass(ctx.id, day, "22:30", nil, 1)
+    day = Ticks.local_day(Schedules.local_now(ctx.id))
+    assert :ok = FreeTimes.scene_pass(ctx.id, day, "22:30", nil, 1)
     notes = asked()
 
     refute Enum.any?(notes, &(&1 =~ "the people pass"))
@@ -175,7 +177,7 @@ defmodule Oneiroi.Brain.NightPassesTest do
 
   test "the people pass reads the day's journal rows whole, and a day with only them is not skipped",
        ctx do
-    day = Schedules.local_day(Schedules.local_now(ctx.id))
+    day = Ticks.local_day(Schedules.local_now(ctx.id))
     _ = Oneiroi.Sunna.open_day(ctx.id, day, ctx.brain)
 
     {:ok, _} =

@@ -6,4 +6,14 @@ defmodule Oneiroi.Sunna.Router do
     commands: "Oneiroi.Sunna.Commands",
     dispatching:
       ~w(SetCheckin DeleteCheckin FireCheckin MissCheckin DeferWake OpenDay SetFreeTime AddFreeTimeOnce RecordFreeTime RestFreeTime StartRound RecordRound SetRounds PlanFreeTime RecordPlanningTurn SetQuietHours SetDate RemoveDate MarkHour WakeForLetters SetHousePrompt ManifestWake ReadWake)
+
+  alias Oneiroi.Sunna.Error
+
+  # What the command bus answers besides events or a sited refusal,
+  # built once for every caller (`Oneiroi.Router`, "The sited dispatch").
+  defp failed(reason, command),
+    do:
+      Error.caught(:sunna_dispatch_failed, :sunna_router_dispatch, reason,
+        command: command.__struct__
+      )
 end

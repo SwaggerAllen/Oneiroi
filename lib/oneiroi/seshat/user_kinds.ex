@@ -207,19 +207,11 @@ defmodule Oneiroi.Seshat.UserKinds do
   end
 
   defp dispatch(command) do
-    case KindsRouter.dispatch(command) do
-      {:ok, events} ->
-        if Enum.any?(events, &match?(%Events.KindDefined{}, &1)),
-          do: Citations.relearn()
+    with {:ok, events} <- KindsRouter.dispatch_sited(command) do
+      if Enum.any?(events, &match?(%Events.KindDefined{}, &1)),
+        do: Citations.relearn()
 
-        {:ok, events}
-
-      {:error, %Error{}} = refused ->
-        refused
-
-      {:error, reason} ->
-        {:error,
-         Error.caught(:seshat_dispatch_failed, :seshat_user_kinds_dispatch_failed, reason)}
+      {:ok, events}
     end
   end
 end

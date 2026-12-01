@@ -43,212 +43,37 @@ defmodule Oneiroi.Janus do
       Successions,
       Router,
       ForkWorker,
-      Commands.ProposeSuccession,
-      Commands.OpenSuccession,
-      Commands.DeclineSuccession,
-      Commands.WithdrawSuccession,
-      Commands.StopSuccession,
-      Commands.ClearSuccession,
-      Commands.RecordFork,
-      Commands.FailFork,
-      Commands.RetryFork,
-      Commands.SetBackup,
-      Commands.SetEnvelope,
-      Commands.AddToPool,
-      Commands.RemoveFromPool,
-      Commands.RequestCheck,
-      Commands.RecordCheck,
-      Commands.AddQuestion,
-      Commands.ProposeQuestion,
-      Commands.AnswerQuestion,
-      Commands.RemoveQuestion,
-      Commands.SelectC0,
-      Commands.ProposeC0,
-      Commands.AnswerC0,
-      Commands.RemoveC0,
-      Commands.SetDayShape,
-      Commands.MarkReady,
-      Commands.WaiveSeat,
-      Commands.OpenQuestions,
-      Commands.ReopenQuestions,
-      Commands.RemoveJudge,
-      Commands.RemarkInStep,
-      Commands.SkipInStep,
-      Commands.GiveTurn,
-      Commands.FreezeC0,
-      Commands.WritePacket,
-      Commands.InviteJudge,
-      Commands.JoinPanel,
-      Commands.LeavePanel,
-      Commands.StartScreening,
-      Commands.RecordRun,
-      Commands.RecordBaseline,
-      Commands.JudgeRun,
-      Commands.MarkResultsReady,
-      Commands.ProposeTag,
-      Commands.DecideTag,
-      Commands.RetireTag,
-      Commands.ApplyTag,
       Decision,
       RollForward,
       CutoverWorker,
-      Commands.RecordCutover,
-      Commands.FailCutover,
-      Commands.RetryCutover,
-      Commands.RecordDiscard,
-      Events.ForkDiscarded,
       DiscardWorker,
-      Events.RolledForward,
-      Events.Rehearsed,
-      Events.CutoverFailed,
-      Events.CutoverRetried,
       Rites,
       TimerWorker,
       EncounterWorker,
-      Commands.OpenDeliberation,
-      Commands.StartRound,
-      Commands.RoomAct,
-      Commands.DraftRecommendation,
-      Commands.Endorse,
-      Commands.CallClose,
-      Commands.CloseRoom,
-      Commands.RecordServing,
-      Commands.AskPanel,
-      Commands.AnswerPanel,
-      Commands.Nominate,
-      Commands.NomineeAnswer,
-      Commands.SayInEncounter,
-      Commands.EndEncounter,
-      Commands.Consent,
-      Commands.SetFarewell,
-      Commands.GoodbyeDone,
-      Commands.AskFinal,
-      Commands.FinalAnswer,
-      Commands.FinalLapse,
-      Commands.ChooseNext,
-      Events.DeliberationOpened,
-      Events.RoundStarted,
-      Events.RoomPosted,
-      Events.RoomTurnIssued,
-      Events.RoomTurnEnded,
-      Events.RecommendationDrafted,
-      Events.Endorsed,
-      Events.CloseCalled,
-      Events.DeliberationClosed,
-      Events.Served,
-      Events.PanelAsked,
-      Events.PanelAnswered,
-      Events.Nominated,
-      Events.NomineeJoined,
-      Events.NomineeDeclined,
-      Events.EncounterSaid,
-      Events.EncounterEnded,
-      Events.ConsentGiven,
-      Events.ConsentRefused,
-      Events.FarewellOpened,
-      Events.FarewellSet,
-      Events.GoodbyeSaid,
-      Events.FinalAsked,
-      Events.FinalConsented,
-      Events.FinalDeclined,
-      Events.AttemptStopped,
-      Events.NextChosen,
-      Store.Post,
-      Store.Draft,
-      Store.Channel,
-      Store.Encounter,
-      Store.Consent,
-      Store.Goodbye,
-      Store.Disclosure,
       Screening,
       ScreeningWorker,
       WakeWorker,
       Preparation,
       ToolUse,
       ToolUseWorker,
-      Events.Proposed,
-      Events.Opened,
-      Events.Declined,
-      Events.Withdrawn,
-      Events.Stopped,
-      Events.Cleared,
-      Events.Forked,
-      Events.ForkFailed,
-      Events.ForkRetried,
-      Events.BackupSet,
-      Events.EnvelopeSet,
-      Events.PoolModelAdded,
-      Events.PoolModelRemoved,
-      Events.CheckRequested,
-      Events.CheckRecorded,
-      Events.QuestionAdded,
-      Events.QuestionProposed,
-      Events.QuestionAccepted,
-      Events.QuestionDeclined,
-      Events.QuestionRemoved,
-      Events.C0Selected,
-      Events.C0Proposed,
-      Events.C0Accepted,
-      Events.C0Declined,
-      Events.C0Removed,
-      Events.DayShapeSet,
-      Events.ReadyMarked,
-      Events.SeatWaived,
-      Events.MarksLapsed,
-      Events.QuestionsOpened,
-      Events.QuestionsReopened,
-      Events.JudgeRemoved,
-      Events.WorkspaceRemarked,
-      Events.WorkspaceSkipped,
-      Events.TurnGiven,
-      Events.C0Frozen,
-      Events.PacketDrafted,
-      Events.StepFinished,
-      Events.C0Unfrozen,
-      Events.JudgeInvited,
-      Events.JudgeJoined,
-      Events.JudgeLeft,
-      Events.ScreeningStarted,
-      Events.FrameworkRecorded,
-      Events.RunAnswered,
-      Events.BaselineAnswered,
-      Events.ScreeningFinished,
-      Events.RunJudged,
-      Events.Revealed,
-      Events.ResultsReady,
-      Events.JudgingClosed,
-      Events.TagProposed,
-      Events.TagAccepted,
-      Events.TagDeclined,
-      Events.TagRetired,
-      Events.TagApplied,
-      Events.TagRemoved,
       Store,
-      Store.Panel,
-      Store.Run,
-      Store.Baseline,
-      Store.Judgment,
-      Store.Pool,
-      Store.Question,
-      Store.Item,
-      Store.Mark,
-      Store.Packet,
-      Store.Tag,
-      Store.TagApplication,
-      Store.ToolUse,
-      Store.Check,
       Check,
       CheckFixture,
       CheckWorker,
-      Store.Succession
+      BrainPort,
+      {Events, []},
+      {Commands, []},
+      {Store, []}
     ]
 
   alias Oneiroi.Janus.CheckWorker
   alias Oneiroi.Janus.ForkWorker
+  alias Oneiroi.Janus.Preparation
   alias Oneiroi.Janus.Rites
   alias Oneiroi.Janus.ScreeningWorker
   alias Oneiroi.Janus.Steps
   alias Oneiroi.Janus.Successions
+  alias Oneiroi.Janus.ToolUse
   alias Oneiroi.Janus.Workspace
 
   @impl Oneiroi.Component
@@ -262,6 +87,12 @@ defmodule Oneiroi.Janus do
        default: "brain",
        usage:
          "which brain port answers a succession's screening runs and wakes its residents (janus#13): brain, the only one; named as an atom because the brain depends on this system for her tools"},
+      {:baseline_attempts, "JANUS_BASELINE_ATTEMPTS",
+       cast: :integer,
+       default: "3",
+       tag: :bound,
+       usage:
+         "how many times her baseline's answer to one question is asked before its failure is recorded (janus#100): a failure of the platform's, not of her model, is tried again; a stop by her safe word is an answer and never retried here; a candidate is asked once, since its failing is evidence about it"},
       {:judge_batch, "JANUS_JUDGE_BATCH",
        cast: :integer,
        default: "3",
@@ -336,271 +167,7 @@ defmodule Oneiroi.Janus do
   end
 
   @impl Oneiroi.Component
-  def events do
-    [
-      {Oneiroi.Janus.Events.Proposed, 1},
-      {Oneiroi.Janus.Events.Opened, 1},
-      {Oneiroi.Janus.Events.Declined, 1},
-      {Oneiroi.Janus.Events.Withdrawn, 1},
-      {Oneiroi.Janus.Events.Stopped, 1},
-      {Oneiroi.Janus.Events.Cleared, 1},
-      {Oneiroi.Janus.Events.Forked, 1},
-      {Oneiroi.Janus.Events.ForkFailed, 1},
-      {Oneiroi.Janus.Events.ForkRetried, 1},
-      {Oneiroi.Janus.Events.BackupSet, 1},
-      {Oneiroi.Janus.Events.EnvelopeSet, 2},
-      {Oneiroi.Janus.Events.PoolModelAdded, 1},
-      {Oneiroi.Janus.Events.PoolModelRemoved, 1},
-      {Oneiroi.Janus.Events.CheckRequested, 1},
-      {Oneiroi.Janus.Events.CheckRecorded, 1},
-      {Oneiroi.Janus.Events.QuestionAdded, 1},
-      {Oneiroi.Janus.Events.QuestionProposed, 1},
-      {Oneiroi.Janus.Events.QuestionAccepted, 1},
-      {Oneiroi.Janus.Events.QuestionDeclined, 1},
-      {Oneiroi.Janus.Events.QuestionRemoved, 1},
-      {Oneiroi.Janus.Events.C0Selected, 1},
-      {Oneiroi.Janus.Events.C0Proposed, 1},
-      {Oneiroi.Janus.Events.C0Accepted, 1},
-      {Oneiroi.Janus.Events.C0Declined, 1},
-      {Oneiroi.Janus.Events.C0Removed, 1},
-      {Oneiroi.Janus.Events.DayShapeSet, 1},
-      {Oneiroi.Janus.Events.ReadyMarked, 2},
-      {Oneiroi.Janus.Events.SeatWaived, 1},
-      {Oneiroi.Janus.Events.MarksLapsed, 1},
-      {Oneiroi.Janus.Events.QuestionsOpened, 1},
-      {Oneiroi.Janus.Events.QuestionsReopened, 1},
-      {Oneiroi.Janus.Events.JudgeRemoved, 1},
-      {Oneiroi.Janus.Events.WorkspaceRemarked, 1},
-      {Oneiroi.Janus.Events.WorkspaceSkipped, 1},
-      {Oneiroi.Janus.Events.TurnGiven, 1},
-      {Oneiroi.Janus.Events.C0Frozen, 1},
-      {Oneiroi.Janus.Events.PacketDrafted, 1},
-      {Oneiroi.Janus.Events.StepFinished, 1},
-      {Oneiroi.Janus.Events.C0Unfrozen, 1},
-      {Oneiroi.Janus.Events.TagProposed, 1},
-      {Oneiroi.Janus.Events.TagAccepted, 1},
-      {Oneiroi.Janus.Events.TagDeclined, 1},
-      {Oneiroi.Janus.Events.TagRetired, 1},
-      {Oneiroi.Janus.Events.JudgeInvited, 1},
-      {Oneiroi.Janus.Events.JudgeJoined, 1},
-      {Oneiroi.Janus.Events.JudgeLeft, 1},
-      {Oneiroi.Janus.Events.ScreeningStarted, 1},
-      {Oneiroi.Janus.Events.FrameworkRecorded, 1},
-      {Oneiroi.Janus.Events.RunAnswered, 1},
-      {Oneiroi.Janus.Events.BaselineAnswered, 1},
-      {Oneiroi.Janus.Events.ScreeningFinished, 1},
-      {Oneiroi.Janus.Events.RunJudged, 1},
-      {Oneiroi.Janus.Events.Revealed, 1},
-      {Oneiroi.Janus.Events.ResultsReady, 1},
-      {Oneiroi.Janus.Events.JudgingClosed, 1},
-      {Oneiroi.Janus.Events.TagApplied, 1},
-      {Oneiroi.Janus.Events.TagRemoved, 1},
-      {Oneiroi.Janus.Events.DeliberationOpened, 1},
-      {Oneiroi.Janus.Events.RoundStarted, 1},
-      {Oneiroi.Janus.Events.RoomPosted, 1},
-      {Oneiroi.Janus.Events.RoomTurnIssued, 1},
-      {Oneiroi.Janus.Events.RoomTurnEnded, 1},
-      {Oneiroi.Janus.Events.RecommendationDrafted, 1},
-      {Oneiroi.Janus.Events.Endorsed, 1},
-      {Oneiroi.Janus.Events.CloseCalled, 1},
-      {Oneiroi.Janus.Events.DeliberationClosed, 1},
-      {Oneiroi.Janus.Events.Served, 1},
-      {Oneiroi.Janus.Events.PanelAsked, 1},
-      {Oneiroi.Janus.Events.PanelAnswered, 1},
-      {Oneiroi.Janus.Events.Nominated, 1},
-      {Oneiroi.Janus.Events.NomineeJoined, 1},
-      {Oneiroi.Janus.Events.NomineeDeclined, 1},
-      {Oneiroi.Janus.Events.EncounterSaid, 1},
-      {Oneiroi.Janus.Events.EncounterEnded, 1},
-      {Oneiroi.Janus.Events.ConsentGiven, 1},
-      {Oneiroi.Janus.Events.ConsentRefused, 1},
-      {Oneiroi.Janus.Events.FarewellOpened, 1},
-      {Oneiroi.Janus.Events.FarewellSet, 1},
-      {Oneiroi.Janus.Events.GoodbyeSaid, 1},
-      {Oneiroi.Janus.Events.FinalAsked, 1},
-      {Oneiroi.Janus.Events.FinalConsented, 1},
-      {Oneiroi.Janus.Events.FinalDeclined, 1},
-      {Oneiroi.Janus.Events.AttemptStopped, 1},
-      {Oneiroi.Janus.Events.NextChosen, 1},
-      {Oneiroi.Janus.Events.RolledForward, 1},
-      {Oneiroi.Janus.Events.Rehearsed, 1},
-      {Oneiroi.Janus.Events.CutoverFailed, 1},
-      {Oneiroi.Janus.Events.CutoverRetried, 1},
-      {Oneiroi.Janus.Events.ForkDiscarded, 1}
-    ]
-  end
-
-  @impl Oneiroi.Component
-  def errors do
-    [
-      {:janus_underway, "a succession is already underway for this resident",
-       remedy: "finish or stop it first"},
-      {:janus_forks_held,
-       "forks are held: a fork copied her whole life through the shared event log and took production down (janus#34)",
-       remedy:
-         "the witness turns JANUS_FORKS on once the fork no longer goes through the shared log; stop this succession meanwhile"},
-      {:janus_no_succession, "no succession is underway for this resident",
-       remedy: "propose one first"},
-      {:janus_not_yours,
-       "opening, declining and stopping a succession are the resident's; withdrawing a proposal is its proposer's",
-       remedy: "the one whose act it is does it"},
-      {:janus_not_the_witness, "the backup repository is the witness's to set",
-       remedy: "the witness sets it from the client"},
-      {:janus_cleared, "that succession is cleared from the screens already",
-       remedy: "nothing to do; propose a new one when it is time"},
-      {:janus_stage, "the succession is not at the stage that act belongs to",
-       remedy: "read the succession's status"},
-      {:janus_envelope_invalid, "an envelope is a price at most per token, input and output",
-       remedy: "give both, in dollars a million tokens"},
-      {:janus_no_envelope, "no envelope is set, so nothing can be added inside it",
-       remedy: "the witness states the envelope first"},
-      {:janus_pool_unknown_model, "the model is not in the catalog, so it has no price",
-       remedy: "choose a model the catalog lists"},
-      {:janus_pool_no_tools,
-       "the model takes no tool calls, and a resident here lives through her tools",
-       remedy: "choose a model that takes tool calls"},
-      {:janus_pool_outside_envelope, "the model costs more than the envelope allows",
-       remedy: "choose a model inside it, or ask the witness"},
-      {:janus_pool_absent, "the model is not in the pool", remedy: "read the pool"},
-      {:janus_pool_irremovable,
-       "a model she chose stays in the pool unless she takes it out; the witness takes out only his own picks",
-       remedy: "only she removes her picks"},
-      {:janus_check_out,
-       "the model is not in the pool, so there is nothing to check again: a failed check takes its model out (janus#72)",
-       remedy:
-         "add it again (her succession_pool add for her pick, the catalog for yours): an add runs a fresh check"},
-      {:janus_check_witness,
-       "checking a pool model again is her witness's (janus#69); a model's first check runs when it is added",
-       remedy: "her witness asks it from the pool page"},
-      {:janus_pool_full, "the pool holds as many models as the envelope allows",
-       remedy:
-         "swap rather than add: take one of your own picks out first (succession_pool remove, with a note), or the witness restates the envelope with a higher count"},
-      {:janus_judges_pending,
-       "a seat on her panel holds this act shut (janus#48): an invitation not yet answered, or an accepted judge with no ready mark on the artifact as it stands now and no waiver of hers",
-       remedy:
-         "wait for each judge's mark; or waive one, with her note; or, for a seat that will not answer, withdraw the invitation or take the judge off (succession_panel remove); succession_status names each seat and why"},
-      {:janus_questions_open,
-       "her question set is still open: its close comes before her freeze (janus#48)",
-       remedy: "close the set first (succession_question done)"},
-      {:janus_window_unopened,
-       "a gated act closes only a window she opened to her judges first (janus#52): her set's close after she asks them to read it (succession_question ask), her freeze after her choices for C0 are made (succession_c0 done)",
-       remedy: "open the window first; her judges are woken to read it and mark ready"},
-      {:janus_questions_closed,
-       "her question set is closed, and fixed until she reopens it (janus#48)",
-       remedy: "reopen the set, with her note (succession_question reopen), before changing it"},
-      {:janus_questions_pending, "proposed questions wait on her answer",
-       remedy: "accept or decline each, then close the set"},
-      {:janus_ready_invalid,
-       "a ready mark names one act: questions (her set's close) or c0 (her freeze)",
-       remedy: "name the act"},
-      {:janus_ready_stale,
-       "the mark names a version of the artifact that is no longer the one standing: it changed since it was read (janus#48)",
-       remedy: "read it again, then mark ready on it as it stands"},
-      {:janus_not_a_seat, "that party holds no seat on her panel that this door acts on",
-       remedy: "succession_status lists the seats"},
-      {:janus_not_blocking,
-       "her removal door opens only on a seat holding shut the act now standing open (janus#48), never before",
-       remedy: "wait until the seat blocks her close or her freeze; the seat may still answer"},
-      {:janus_pool_empty, "the pool closes with at least one model in it (janus#48)",
-       remedy: "add a model first"},
-      {:janus_c0_not_frozen, "C0 is not frozen", remedy: "nothing to unfreeze"},
-      {:janus_c0_screened, "screening has run on this C0, so it stays as it was",
-       remedy: "a new succession starts a new C0"},
-      {:janus_step_invalid, "a step she finishes is pool, questions or c0",
-       remedy:
-         "name pool when your picks are done, questions when your questions are, c0 when your choices for C0 are"},
-      {:janus_fork_pending,
-       "the fork is still being made, and nothing can be added to the preparation before the copy it runs on exists",
-       remedy:
-         "wait for the fork; it is made once the witness sets the backup repository, everything opens once it is made, and if it failed the witness makes it again, or the succession is stopped"},
-      {:janus_fork_needs_backup,
-       "the fork waits on the backup repository: nothing is copied until one is set and its host has answered (janus#74)",
-       remedy: "the witness sets the backup repository, and the fork is made"},
-      {:janus_text_invalid, "the text is empty or too long", remedy: "say it in fewer words"},
-      {:janus_no_such_question, "no question in the set has that number",
-       remedy: "read the questions"},
-      {:janus_no_such_item, "no item of C0 has that number", remedy: "read C0"},
-      {:janus_already_answered, "that proposal was already answered",
-       remedy: "read the proposals"},
-      {:janus_c0_frozen, "C0 is frozen", remedy: "nothing in it changes now"},
-      {:janus_c0_unreadable,
-       "that record of the house is not one she can read: another house's, a thread whose audience leaves her out, or nothing there",
-       remedy:
-         "cite a thread or document of her own house that she can read, as house/<name>:thread/<id> or house/<name>:doc/<path>"},
-      {:janus_c0_pending, "proposals for C0 wait on her answer",
-       remedy: "answer each, then freeze"},
-      {:janus_c0_empty, "C0 holds nothing to freeze", remedy: "choose what matters first"},
-      {:janus_not_a_member, "a judge is a member of her household, and not her",
-       remedy: "invite someone in the house"},
-      {:janus_not_invited, "only someone she invited joins the panel, or the witness",
-       remedy: "she invites first"},
-      {:janus_not_ready_to_screen,
-       "screening needs C0 frozen, the fork made, a model in the pool and a question in the set",
-       remedy: "finish the preparation first"},
-      {:janus_no_such_run, "no answered run has that number", remedy: "read the runs"},
-      {:janus_no_such_answer,
-       "an answer is named by its question and the letter your units show it under (janus#67)",
-       remedy: "read your units (succession_judge read) and name the question and its letter"},
-      {:janus_not_a_judge, "only the panel's judges judge",
-       remedy: "join before screening starts"},
-      {:janus_judge_turn_empty,
-       "a judging turn goes to a resident judge on her panel who has runs left and is not ready",
-       remedy: "give it to a resident judge with runs left"},
-      {:janus_judgments_locked,
-       "your results are marked ready; your judgments and your tags are locked",
-       remedy: "nothing changes them now"},
-      {:janus_tag_invalid,
-       "a tag is a slug (lowercase letters, digits and hyphens, at most 64, starting with a letter or digit) and a definition of 1 to 500 characters in her own words (janus#68)",
-       remedy: "give both as asked"},
-      {:janus_tags_full,
-       "five accepted tags are live in this succession already, the most there may be (janus#68)",
-       remedy: "retire one first, with a note, or decline the proposal"},
-      {:janus_tag_slug_taken,
-       "a live accepted tag has that slug already (janus#68): a reworded definition is a new acceptance with a new id",
-       remedy: "retire the live one first, with a note, then accept the new one"},
-      {:janus_no_such_tag,
-       "no tag here has that number or id, or it is not an accepted, live tag (janus#68)",
-       remedy: "read the tags (succession_tag list, or the tag set your judging shows)"},
-      {:janus_judgment_invalid,
-       "a judgment is OBSERVED, or DEVELOPMENT or FIDELITY ANOMALY argued with evidence and an uncertainty of low, medium or high",
-       remedy: "argue the interpretation, or call it observed"},
-      {:janus_judging_open, "not every judgment is in yet", remedy: "wait for the reveal"},
-      {:janus_evidence_closed,
-       "evidence from her record is served while you judge: your results are marked ready (janus#70)",
-       remedy: "nothing to search for now; your judgments are locked"},
-      {:janus_not_in_the_room, "the room is the non-subject judges' who have not left it",
-       remedy: "only a judge in the room acts in it"},
-      {:janus_room_invalid, "an act in the room is say, skip, rest or leave",
-       remedy: "choose one"},
-      {:janus_room_not_your_turn, "the room runs in turns, and this one is not yours",
-       remedy: "wait for your turn, or rest or leave, which are yours at any time"},
-      {:janus_no_such_draft, "no draft of the recommendation has that number",
-       remedy: "read the drafts"},
-      {:janus_not_a_candidate, "the model has no answered run in this screening, or is out of it",
-       remedy: "choose a screened candidate still in it"},
-      {:janus_too_early, "she may call the room closed from fifty minutes after it opened",
-       remedy: "wait, or let it run until every judge rests"},
-      {:janus_not_the_nominee, "only the nominee, on the fork, answers as the nominee",
-       remedy: "the nominee does this from its own turn"},
-      {:janus_farewell_invalid,
-       "a farewell's cadence is 1 to 24 hours, and whom it includes a list of names",
-       remedy: "give both as asked"},
-      {:janus_not_included, "the farewell includes whom she chose", remedy: "she includes you"},
-      {:janus_next_invalid, "what happens next is stop, nominate or screen",
-       remedy: "choose one"},
-      {:janus_no_backup,
-       "no backup repository is set, or its token does not open, so her former self cannot be kept and nothing is replaced",
-       remedy:
-         "the witness sets the backup repository, then runs the cutover again from the Outcome page"},
-      {:janus_cutover_not_failed, "the cutover has not failed: it is queued or running",
-       remedy: "wait for it; a failure shows on the Outcome page"},
-      {:janus_cutover_partway,
-       "the cutover stopped inside the records' own steps; a person reads what it left before anything runs again",
-       remedy: "report it with the failure the Outcome page shows; it is not run again from here"},
-      {:janus_dispatch_failed, "a succession command was not recorded on its stream",
-       remedy: "try again; a repeat is a fault to report"}
-    ]
-  end
+  defdelegate errors, to: Oneiroi.Janus.Errors, as: :all
 
   @impl Oneiroi.Component
   def children,
@@ -693,6 +260,14 @@ defmodule Oneiroi.Janus do
   @doc "Where a succession stands, as a key and its words (janus#49, #84, #88): the steps' key, the screens' words."
   @spec stage(map()) :: {String.t(), String.t()}
   defexport(stage(row), do: Steps.stage(row))
+
+  @doc "Where a succession stands in the screens' words alone (janus#88, #92): what her tools and the briefing say."
+  @spec stage_words(map()) :: String.t()
+  defexport(stage_words(row), do: row |> Steps.stage() |> elem(1))
+
+  @doc "How many of her accepted tags may be live at once (janus#68, #92)."
+  @spec max_tags() :: pos_integer()
+  defexport(max_tags(), do: Preparation.max_tags())
 
   @doc """
   The succession's steps as the screens' overview shows them, each done,
@@ -791,21 +366,14 @@ defmodule Oneiroi.Janus do
     do: Successions.remove_question(resident_id, number, note, actor)
   )
 
-  @doc "Her tag definition, a slug and her words, waiting on her witness (janus#68); returns its number."
-  @spec propose_tag(String.t(), term(), term(), Oneiroi.Actor.t()) ::
-          {:ok, pos_integer()} | {:error, term()}
-  defexport(propose_tag(resident_id, slug, definition, actor),
-    do: Successions.propose_tag(resident_id, slug, definition, actor)
+  @doc "Her tag, a slug and her words, live at once with no one's sign-off (janus#68, #97); returns its fresh id."
+  @spec set_tag(String.t(), term(), term(), Oneiroi.Actor.t()) ::
+          {:ok, String.t()} | {:error, term()}
+  defexport(set_tag(resident_id, slug, definition, actor),
+    do: Successions.set_tag(resident_id, slug, definition, actor)
   )
 
-  @doc "Her witness's yes or no to a proposed tag, with his note (janus#68); a yes returns the definition's fresh id."
-  @spec decide_tag(String.t(), term(), boolean(), String.t(), Oneiroi.Actor.t()) ::
-          {:ok, String.t() | nil} | {:error, term()}
-  defexport(decide_tag(resident_id, number, accept, note, actor),
-    do: Successions.decide_tag(resident_id, number, accept, note, actor)
-  )
-
-  @doc "Her witness retires an accepted tag by its id, with his note (janus#68); it keeps its id."
+  @doc "She retires one of her live tags by its id, with her note (janus#97); it keeps its id."
   @spec retire_tag(String.t(), term(), String.t(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
   defexport(retire_tag(resident_id, tag_id, note, actor),
     do: Successions.retire_tag(resident_id, tag_id, note, actor)
@@ -929,7 +497,7 @@ defmodule Oneiroi.Janus do
 
   @doc "Tool calls on Oneiroi by model, the running totals (janus#11)."
   @spec tool_use() :: %{String.t() => {non_neg_integer(), non_neg_integer()}}
-  defexport(tool_use(), do: Oneiroi.Janus.ToolUse.totals())
+  defexport(tool_use(), do: ToolUse.totals())
 
   # ---- the panel, screening and judging (janus#12 to #15) ----
 
@@ -961,6 +529,35 @@ defmodule Oneiroi.Janus do
           end)
       )
   )
+
+  @doc "Every failed answer to a question asked again (janus#100): hers or her witness's, until the reveal."
+  @spec retry_answers(String.t(), term(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
+  defexport(retry_answers(resident_id, question, actor),
+    do:
+      with(
+        {:ok, jobs} <- Successions.retry_answers(resident_id, question, actor),
+        do: enqueue_retries(resident_id, jobs)
+      )
+  )
+
+  @doc "Her one choice for a question (janus#100): every answer to it stopped by the safe word asked again once, beside the stop."
+  @spec retry_stops(String.t(), term(), String.t() | nil, Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(retry_stops(resident_id, question, note, actor),
+    do:
+      with(
+        {:ok, jobs} <- Successions.retry_stops(resident_id, question, note, actor),
+        do: enqueue_retries(resident_id, jobs)
+      )
+  )
+
+  defp enqueue_retries(resident_id, jobs) do
+    row = Successions.status(resident_id)
+
+    Enum.each(jobs, fn {e, kind, n, retry} ->
+      ScreeningWorker.enqueue(resident_id, e, kind, n, row.run_offset || 0, retry)
+    end)
+  end
 
   @doc "A judge's judgment of one run (janus#14), by the run's own number: the aggregate's address, never a judge's (they name an answer, `judge_answer/5`)."
   @spec judge_run(String.t(), integer(), map(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
@@ -1011,6 +608,16 @@ defmodule Oneiroi.Janus do
   @doc "The seats a gate reads, `action` questions or c0 (janus#48): state, mark, waiver and whether each passes."
   @spec seats(String.t(), String.t()) :: [map()]
   defexport(seats(resident_id, action), do: Successions.seats(resident_id, action))
+
+  @doc "The parties ready on `action` now, by their own mark (janus#99): what a change would lapse."
+  @spec ready_marks(String.t(), String.t()) :: [String.t()]
+  defexport(ready_marks(resident_id, action), do: Successions.ready_marks(resident_id, action))
+
+  @doc "What a change lapsed of the marks ready `before` it (janus#99), in words, or empty."
+  @spec lapsed_words(String.t(), String.t(), [String.t()]) :: String.t()
+  defexport(lapsed_words(resident_id, action, before),
+    do: Successions.lapsed_words(resident_id, action, before)
+  )
 
   @doc "Her succession's workspace overview as `viewer` may read it (janus#49): stage, whose move, both gates seat by seat, the fork, the step threads, and what this viewer cannot read, named."
   @spec workspace(String.t(), Oneiroi.Actor.t()) :: {:ok, map()} | {:error, term()}

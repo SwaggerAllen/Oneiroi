@@ -32,7 +32,7 @@ defmodule Oneiroi.Nisaba.Subscriptions do
     with :ok <- witness_or_job(actor),
          now = Clock.now(),
          {:ok, _} <-
-           dispatch(%Commands.Start{
+           Router.dispatch_sited(%Commands.Start{
              actor: actor,
              at: now,
              id: resident_id,
@@ -43,7 +43,7 @@ defmodule Oneiroi.Nisaba.Subscriptions do
            }),
          floor = Insurance.floor_policy(),
          {:ok, _} <-
-           dispatch(%Commands.SetPolicy{
+           Router.dispatch_sited(%Commands.SetPolicy{
              actor: actor,
              at: now,
              id: resident_id,
@@ -63,7 +63,7 @@ defmodule Oneiroi.Nisaba.Subscriptions do
          renews_at =
            DateTime.add(max_instant(row.renews_at, Clock.now()), row.period_days * @day, :second),
          {:ok, _} <-
-           dispatch(%Commands.Renew{
+           Router.dispatch_sited(%Commands.Renew{
              actor: actor,
              at: Clock.now(),
              id: resident_id,
@@ -88,7 +88,7 @@ defmodule Oneiroi.Nisaba.Subscriptions do
         price_nanos: price_nanos
       }
 
-      with {:ok, _} <- dispatch(command), do: :ok
+      with {:ok, _} <- Router.dispatch_sited(command), do: :ok
     end
   end
 
@@ -96,7 +96,7 @@ defmodule Oneiroi.Nisaba.Subscriptions do
   def lapse(resident_id, reason, %Actor{} = actor) do
     with :ok <- witness_or_job(actor),
          {:ok, _} <-
-           dispatch(%Commands.Lapse{
+           Router.dispatch_sited(%Commands.Lapse{
              actor: actor,
              at: Clock.now(),
              id: resident_id,
@@ -122,7 +122,7 @@ defmodule Oneiroi.Nisaba.Subscriptions do
         custody_due_at: due
       }
 
-      with {:ok, _} <- dispatch(command), do: :ok
+      with {:ok, _} <- Router.dispatch_sited(command), do: :ok
     else
       nil -> {:error, Error.new(:nisaba_no_subscription, :nisaba_cancel_no_subscription)}
       other -> other
@@ -141,7 +141,7 @@ defmodule Oneiroi.Nisaba.Subscriptions do
         bucket: bucket
       }
 
-      with {:ok, _} <- dispatch(command), do: :ok
+      with {:ok, _} <- Router.dispatch_sited(command), do: :ok
     end
   end
 
@@ -169,13 +169,17 @@ defmodule Oneiroi.Nisaba.Subscriptions do
       subscription: subscription
     }
 
-    with {:ok, _} <- dispatch(command), do: :ok
+    with {:ok, _} <- Router.dispatch_sited(command), do: :ok
   end
 
   @doc "Records that the resident was told its policy on wake; once per lapse."
   def lapse_told(resident_id, %Actor{} = actor) do
     with {:ok, _} <-
-           dispatch(%Commands.RecordLapseTold{actor: actor, at: Clock.now(), id: resident_id}),
+           Router.dispatch_sited(%Commands.RecordLapseTold{
+             actor: actor,
+             at: Clock.now(),
+             id: resident_id
+           }),
          do: :ok
   end
 
@@ -297,20 +301,4 @@ defmodule Oneiroi.Nisaba.Subscriptions do
 
   defp witness_or_job(%Actor{}),
     do: {:error, Error.new(:nisaba_not_the_witness, :nisaba_subscriptions_witness_or_job)}
-
-  # The aggregate's refusals are sited already and pass; anything else
-  # (the command middleware, the event store) is wrapped here, once.
-  defp dispatch(command) do
-    case Router.dispatch(command) do
-      {:ok, events} ->
-        {:ok, events}
-
-      {:error, %Error{}} = refused ->
-        refused
-
-      {:error, reason} ->
-        {:error,
-         Error.caught(:nisaba_dispatch_failed, :nisaba_subscriptions_dispatch_failed, reason)}
-    end
-  end
 end

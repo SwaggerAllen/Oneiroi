@@ -19,8 +19,8 @@ screen: screens come and go, the objects are the platform. A change that
 adds an object, an action on one, or a tool or route that touches one
 updates its row here in the same PR, as the spec and the system docs are
 (CLAUDE.md, "Docs move with the code"). Section 5 (parity) is the one
-part that can be regenerated mechanically from `tools.ex`, the router
-and `client.ts`.
+part that can be regenerated mechanically from the tools' specs
+(`lib/oneiroi/brain/tools/*.ex`, brain#136), the router and `client.ts`.
 
 Legend. **W** witness, **R** resident, **P** platform. Spec status is the
 spec's own word. **UI** is the client today: ✔ built, ◐ partly, ✘ none.
@@ -281,8 +281,8 @@ standing.
 
 133 tools against ~250 routes and the client. The full table, every tool
 named, with the consent flows checked both ways, is
-`design/ui-parity.md`; regenerate it from `tools.ex`, `router.ex` and
-`client.ts`.
+`design/ui-parity.md`; regenerate it from the tools' specs, `router.ex`
+and `client.ts`.
 
 **She can, he has no route:** ask the oracle; archive a document; list
 unadopted files; register a keepsake; read a kept external copy; read

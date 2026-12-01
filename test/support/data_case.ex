@@ -11,6 +11,12 @@ defmodule Oneiroi.DataCase do
   """
   use ExUnit.CaseTemplate
 
+  # Its own boundary, as `Oneiroi.Fixtures` is, so the fixtures can call
+  # its drain and the core never depends on it.
+  use Boundary, top_level?: true, deps: [Oneiroi, Ecto.Adapters.SQL.Sandbox, Oban]
+
+  import ExUnit.Assertions
+
   alias Ecto.Adapters.SQL.Sandbox
 
   using do
@@ -35,4 +41,43 @@ defmodule Oneiroi.DataCase do
     on_exit(fn -> Sandbox.stop_owner(pid) end)
     :ok
   end
+
+  @doc """
+  Drains `queue` and asserts no job failed or was discarded, returning
+  Oban's counts. `opts` go to `Oban.drain_queue/1` (`with_recursion:`,
+  `with_scheduled:`); safety is off, so a raise surfaces here.
+
+  A worker takes the platform scope and keeps it on the draining
+  process; the scope is cleared after every drain, so a later call with
+  no scope of its own raises here as it does in production rather than
+  passing on the leak (`CLAUDE.md`, "Under the sandbox a
+  transaction-local `set_config` outlives its savepoint").
+  """
+  def drain(queue, opts \\ []) do
+    result = Oban.drain_queue([queue: queue, with_safety: false] ++ opts)
+    Process.delete(:oneiroi_scope)
+    assert %{failure: 0, discard: 0} = result
+    result
+  end
+
+  @doc """
+  Reads `read` until `done?` holds of its value, every 20 ms for up to
+  three seconds, and returns the last value read: the caller asserts on
+  it, so a value that never settles fails there with what it was.
+  `done?` defaults to a value that is neither `nil`, `false` nor `[]`.
+  """
+  def eventually(read, done? \\ &settled?/1), do: eventually(read, done?, 150)
+
+  defp eventually(read, done?, tries) do
+    value = read.()
+
+    if done?.(value) or tries == 0 do
+      value
+    else
+      Process.sleep(20)
+      eventually(read, done?, tries - 1)
+    end
+  end
+
+  defp settled?(value), do: value not in [nil, false, []]
 end

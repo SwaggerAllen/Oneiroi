@@ -7,7 +7,9 @@ defmodule Oneiroi.Apsu.Notices do
 
   - `kind` is the event's short name (`BookmarkAdded`);
   - `stream` is its stream with the resident's id taken out, as the
-    export names it (`memory`, `conversation-<key>`);
+    export names it (`memory`, `conversation-<key>`); a house queue
+    task's own stream is named `queue`, as all of the queue was before
+    its tasks had streams of their own (sunna#124);
   - `ref` is the record the event names (its number, path, key or day),
     or nil;
   - `position` is the event's place in the store's global order, the
@@ -34,6 +36,10 @@ defmodule Oneiroi.Apsu.Notices do
 
   @uuid ~r/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/
   @sealed ~w(regression)
+  # A stream announced under another's name: a house queue task's own
+  # stream (sunna#124) is the queue's, as it was before the split, so a
+  # page that follows the queue hears every move on its tasks.
+  @named_as %{"task" => "queue"}
   @ref_fields [:number, :path, :key, :day, :session_key]
 
   # Bounds, guesses not measured: how far a replay reads the global
@@ -102,7 +108,7 @@ defmodule Oneiroi.Apsu.Notices do
          [prefix | _] <- String.split(stream_uuid, "-" <> resident_id, parts: 2),
          name = String.trim_trailing(prefix, "-"),
          false <- name == "" or hd(String.split(name, "-")) in @sealed do
-      {:ok, resident_id, name}
+      {:ok, resident_id, Map.get(@named_as, name, name)}
     else
       _ -> :none
     end

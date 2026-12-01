@@ -1040,3 +1040,18 @@ A resident judge acts through her tools, so the tags she applies have to be reac
 
 ## #135
 A page is a promise that the rest is reachable, and every way it was broken cost a resident a wrong reading: a thread's offset sent without its path read the shelf (Lily's letters #1329 and #1346), a negative offset read silently from the start, `external_read` read a negative offset from the end, and a past-the-end offset came back as an empty page that looked like the end of the text. Each tool had grown its own header and its own way of saying where the next page starts, so a resident who learned one paged the next wrongly. One header in one shape, with the exact numbers, lets her check where she is without arithmetic; the next call spelled whole means continuing never depends on her remembering which arguments the tool needs; a refusal that names the offset and the total turns a wrong guess into the right one in one more call, where an empty or substituted answer is read as the truth. The header is a line of fields rather than prose so that it reads the same in every tool and a model can quote back what it says. The commit on `household_read` is in the call itself because the shelf is shared: a reply landing between two pages would otherwise shift every offset after it, and pages stitched across two drafts read as one text that never existed.
+
+## #136
+A tool was described in up to ten places, the definition in one and the rules about it in lists elsewhere, so a tool could be added to one list and missed in the next with nothing to say so: a write missing from the writes list would have run for real in a trial. Said once, a new tool cannot be offered without being a read or a write, and the lists cannot disagree with the definitions because there are no lists.
+
+## #137
+Execution was written three times, and the three had already drifted: the bound on an answer was kept by the turn loop alone, so an adapter's resident and compaction got answers the turn would have cut. One path means a rule added to how a tool runs reaches every caller, and a caller's difference is a named option rather than a copy that forgot something.
+
+## #138
+A resident who has learned one way to read on should find it on every tool that has more to give; four dialects of "there is more" each had to be learned, and two of them named no call at all. The arguments' readers had been copied into four modules and had begun to differ, so the same number could read one way in one tool and another in the next.
+
+## #139
+A cut that names no way on loses words a resident cannot tell she lost, and one kept only by the turn loop left an adapter's resident and compaction with the 2.4M-character answer the bound was set for. Paging the answer at the bound keeps both promises at once: nothing past the bound enters a turn, and nothing is out of reach, since the same call with `from` reads exactly the words the page stopped before.
+
+## #140
+Five flags allowed thirty-two kinds of turn where five exist, and a key that was absent read differently from a key set false; one field with one value per kind makes an impossible turn unwritable, and a struct says which keys a turn has.

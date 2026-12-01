@@ -28,14 +28,6 @@ defmodule OneiroiWeb.BackupRouteTest do
     {:ok, account: account, resident: resident, bare: bare}
   end
 
-  defp login(account) do
-    build_conn()
-    |> put_req_header("origin", OneiroiWeb.Endpoint.url())
-    |> post("/v1/session", %{email: account.email, password: Fixtures.password()})
-    |> recycle()
-    |> put_req_header("origin", OneiroiWeb.Endpoint.url())
-  end
-
   test "a backup that lands answers its commits", ctx do
     conn = login(ctx.account)
     conn |> put("/v1/residents/#{ctx.resident.id}/remote", %{url: ctx.bare}) |> response(200)

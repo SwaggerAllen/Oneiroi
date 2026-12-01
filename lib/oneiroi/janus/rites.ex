@@ -16,11 +16,12 @@ defmodule Oneiroi.Janus.Rites do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Apsu.Jobs
   alias Oneiroi.Gaia
+  alias Oneiroi.Janus.BrainPort
   alias Oneiroi.Janus.Commands
   alias Oneiroi.Janus.Disclosure
+  alias Oneiroi.Janus.Dispatch
   alias Oneiroi.Janus.Error
   alias Oneiroi.Janus.Events
-  alias Oneiroi.Janus.Router
   alias Oneiroi.Janus.Steps
   alias Oneiroi.Janus.Steps.Room
   alias Oneiroi.Janus.Store
@@ -31,7 +32,6 @@ defmodule Oneiroi.Janus.Rites do
   @actor Actor.new(:job, "janus")
   @timer :"Elixir.Oneiroi.Janus.TimerWorker"
   @wake :"Elixir.Oneiroi.Janus.WakeWorker"
-  @owner :janus_owner
   @dry "[A dry run: everything is real but the replacement, which is rehearsed on a copy and never touches her.] "
   # The stages after the room has closed: where her evidence is hers to read.
   # Never after the cutover: every verdict record on the model now
@@ -70,12 +70,10 @@ defmodule Oneiroi.Janus.Rites do
       basis: basis
     }
 
-    with {:ok, events} <- dispatch(command),
+    with {:ok, events} <- Dispatch.run(command, &follow_all(resident_id, &1)),
          %Events.RecommendationDrafted{draft: n} <-
-           Enum.find(events, &match?(%Events.RecommendationDrafted{}, &1)) do
-      Enum.each(events, &follow(resident_id, &1))
-      {:ok, n}
-    end
+           Enum.find(events, &match?(%Events.RecommendationDrafted{}, &1)),
+         do: {:ok, n}
   end
 
   @doc "A judge endorses a draft, or takes the endorsement back."
@@ -255,7 +253,6 @@ defmodule Oneiroi.Janus.Rites do
   @doc "A timer's unit (`TimerWorker`): the declared step's timer of `kind` acts if the state it was set for, and its epoch (janus#83), still hold (janus#80)."
   @spec timer(String.t(), pos_integer(), String.t(), integer(), String.t() | nil) :: term()
   def timer(resident_id, episode, kind, attempt, epoch \\ nil) do
-    owner(resident_id)
     Steps.timer(resident_id, episode, kind, attempt, epoch, transport())
   end
 
@@ -263,8 +260,6 @@ defmodule Oneiroi.Janus.Rites do
   @spec encounter_step(String.t(), pos_integer(), pos_integer(), String.t(), String.t(), map()) ::
           term()
   def encounter_step(resident_id, episode, attempt, side, note, sessions \\ %{}) do
-    owner(resident_id)
-
     Steps.handle(
       resident_id,
       :encounter,
@@ -276,12 +271,7 @@ defmodule Oneiroi.Janus.Rites do
   # ---- what each event brings with it ----
 
   defp act(resident_id, command) do
-    owner(resident_id)
-
-    with {:ok, events} <- dispatch(command) do
-      Enum.each(events, &follow(resident_id, &1))
-      :ok
-    end
+    with {:ok, _events} <- Dispatch.run(command, &follow_all(resident_id, &1)), do: :ok
   end
 
   @doc "A command a declared step dispatches (janus#80), its events followed: the engine's command transport."
@@ -290,10 +280,15 @@ defmodule Oneiroi.Janus.Rites do
 
   # What an event brings with it is its declared steps' (janus#75, #80):
   # their wakes, timers and handlers, through this module's transport.
-  defp follow(id, event), do: Steps.follow(id, event, transport())
+  defp follow_all(id, events), do: Enum.each(events, &Steps.follow(id, &1, transport()))
 
   defp transport,
-    do: [wake: &step_wake/1, schedule: &schedule/6, act: &act/2, dispatch: &dispatch/1]
+    do: [
+      wake: &step_wake/1,
+      schedule: &schedule/6,
+      act: &act/2,
+      dispatch: &Dispatch.run/1
+    ]
 
   # ---- the fork, discarded (janus#28) ----
 
@@ -536,10 +531,7 @@ defmodule Oneiroi.Janus.Rites do
 
   @doc "A handoff's wake (janus#49): one resident given a turn in one step of her succession, the note naming it."
   @spec handoff(String.t(), String.t(), String.t()) :: :ok | {:error, term()}
-  def handoff(resident_id, target, note) do
-    owner(resident_id)
-    wake(target, note)
-  end
+  def handoff(resident_id, target, note), do: wake(target, note, nil, resident_id)
 
   # Her judging thread: the one her last judging wake opened, or a new one.
   defp judging_session(_judge, key) when is_binary(key), do: {:ok, key}
@@ -587,34 +579,36 @@ defmodule Oneiroi.Janus.Rites do
   """
   @spec step_wake(map()) :: :ok | {:error, term()}
   def step_wake(%{owner: owner, to: to, note: note, for: for, session: session} = wake) do
-    if wake.marked, do: owner(owner)
+    # The succession the dry run's mark is read from: hers, unless the
+    # wake goes unmarked.
+    of = if wake.marked, do: owner
 
     case session do
-      :main -> wake(to, note, for)
-      :packet -> sealed_wake(to, note)
-      :judging -> judging_wake(wake)
-      :encounter -> encounter_wake(to, note, Map.get(wake, :session_key))
-      :now -> brain().succession_wake(to, marked(note))
+      :main -> wake(to, note, for, of)
+      :packet -> sealed_wake(to, note, of)
+      :judging -> judging_wake(wake, of)
+      :encounter -> encounter_wake(to, note, Map.get(wake, :session_key), of)
+      :now -> brain().succession_wake(to, marked(note, of))
     end
   end
 
   # A side's turn in its encounter thread (janus#19), run in the relay's
   # job and answered: its reply is what the relay carries over.
-  defp encounter_wake(to, note, nil), do: brain().succession_wake(to, marked(note))
-  defp encounter_wake(to, note, key), do: brain().succession_wake(to, marked(note), key)
+  defp encounter_wake(to, note, nil, of), do: brain().succession_wake(to, marked(note, of))
+  defp encounter_wake(to, note, key, of), do: brain().succession_wake(to, marked(note, of), key)
 
   # A judge's turn in her sealed judging thread (janus#59, #60, #67,
   # #79): the one her last judging wake opened (`session_key`) or a new
   # one, its words hers, never her main chat; what it hands her rides in
   # `args` for the turn's end to read.
-  defp judging_wake(%{owner: owner, to: judge, note: note, for: for} = wake) do
+  defp judging_wake(%{owner: owner, to: judge, note: note, for: for} = wake, of) do
     with {:ok, key} <- judging_session(judge, Map.get(wake, :session_key)) do
       args =
         Map.merge(
           %{
             "resident_id" => judge,
             "session" => key,
-            "note" => marked(note),
+            "note" => marked(note, of),
             "for" => for,
             "of" => owner
           },
@@ -632,9 +626,9 @@ defmodule Oneiroi.Janus.Rites do
   # turn for the handoff packet which needs to be sealed, it shouldn't
   # need to be a free time turn"): a thread of its own (`packet`),
   # private as to its words as the encounter's is.
-  defp sealed_wake(resident_id, note) do
+  defp sealed_wake(resident_id, note, of) do
     with {:ok, key} <- packet_session(resident_id) do
-      args = %{"resident_id" => resident_id, "session" => key, "note" => marked(note)}
+      args = %{"resident_id" => resident_id, "session" => key, "note" => marked(note, of)}
 
       case Jobs.enqueue(@wake, args) do
         {:ok, _} -> :ok
@@ -647,14 +641,17 @@ defmodule Oneiroi.Janus.Rites do
   # runs, that her succession still stands where the wake was sent for,
   # and drops it otherwise; a wake queued behind her own act is never a
   # stale ask.
-  defp wake(resident_id, note, for \\ nil) do
-    args = %{"resident_id" => resident_id, "note" => marked(note)}
+  #
+  # `of` is the succession the wake is sent on, read for the dry run's
+  # mark and named beside `for`; nil for a wake that goes unmarked.
+  defp wake(resident_id, note, for, of) do
+    args = %{"resident_id" => resident_id, "note" => marked(note, of)}
 
     args =
-      case {for, Process.get(@owner)} do
+      case {for, of} do
         {nil, _} -> args
         {_for, nil} -> args
-        {for, owner} -> Map.merge(args, %{"for" => for, "of" => owner})
+        {for, of} -> Map.merge(args, %{"for" => for, "of" => of})
       end
 
     case Jobs.enqueue(@wake, args) do
@@ -672,30 +669,14 @@ defmodule Oneiroi.Janus.Rites do
   # whether her witness has cleared the screens or not.
   defp latest(id), do: Scope.resident(id, &Store.latest/0)
 
-  # The succession this call is about, for the dry run's mark on every
-  # wake it sends, a housemate's included (the witness, 2026-11-25:
-  # every reply and wake says it is a dry run).
-  defp owner(id), do: Process.put(@owner, id)
+  # The dry run's mark on every wake a succession sends, a housemate's
+  # included (the witness, 2026-11-25: every reply and wake says it is
+  # a dry run): read from `of`, the succession the wake is sent on,
+  # passed by the caller (janus#90), never left in the process.
+  defp marked(note, nil), do: note
 
-  defp marked(note) do
-    case Process.get(@owner) do
-      nil -> note
-      id -> if match?(%{dry_run: true}, current(id)), do: @dry <> note, else: note
-    end
-  end
+  defp marked(note, of),
+    do: if(match?(%{dry_run: true}, current(of)), do: @dry <> note, else: note)
 
-  defp brain, do: Oneiroi.Config.fetch!(:janus, :brain)
-
-  defp dispatch(command) do
-    case Router.dispatch(command) do
-      {:ok, events} ->
-        {:ok, events}
-
-      {:error, %{site: _}} = refused ->
-        refused
-
-      {:error, reason} ->
-        {:error, Error.caught(:janus_dispatch_failed, :janus_rites_dispatch, reason)}
-    end
-  end
+  defp brain, do: BrainPort.impl()
 end

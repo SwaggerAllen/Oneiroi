@@ -54,11 +54,8 @@ defmodule Oneiroi.Ethos.Events do
     # nil on version 2, which counts by its own instant, as it did.
     use Oneiroi.Event,
       version: 3,
-      fields: [:id, :number, :target_kind, :target_id, :movement, :moment_day]
-  end
-
-  defimpl Commanded.Event.Upcaster, for: SeedCited do
-    def upcast(event, _metadata), do: event
+      fields: [:id, :number, :target_kind, :target_id, :movement, :moment_day],
+      added: [:movement, :moment_day]
   end
 
   defmodule HabitDefined do
@@ -93,11 +90,8 @@ defmodule Oneiroi.Ethos.Events do
     # upcaster is identity.
     use Oneiroi.Event,
       version: 2,
-      fields: [:id, :number, :target_kind, :target_id, :movement]
-  end
-
-  defimpl Commanded.Event.Upcaster, for: HabitCited do
-    def upcast(event, _metadata), do: event
+      fields: [:id, :number, :target_kind, :target_id, :movement],
+      added: [:movement]
   end
 
   defmodule SoulLineCited do
@@ -113,11 +107,8 @@ defmodule Oneiroi.Ethos.Events do
     # upcaster is identity.
     use Oneiroi.Event,
       version: 2,
-      fields: [:id, :number, :target_kind, :target_id, :movement]
-  end
-
-  defimpl Commanded.Event.Upcaster, for: SoulLineCited do
-    def upcast(event, _metadata), do: event
+      fields: [:id, :number, :target_kind, :target_id, :movement],
+      added: [:movement]
   end
 
   defmodule CommitmentMade do

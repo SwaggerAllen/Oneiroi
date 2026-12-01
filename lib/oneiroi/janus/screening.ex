@@ -27,6 +27,8 @@ defmodule Oneiroi.Janus.Screening do
   alias Oneiroi.Janus.Events
   alias Oneiroi.Janus.Preparation
 
+  import Oneiroi.Janus.Stamp, only: [stamped: 3]
+
   @categories ["OBSERVED", "DEVELOPMENT", "FIDELITY ANOMALY"]
   @uncertainties ["low", "medium", "high"]
   @argument_chars 4_000
@@ -47,7 +49,11 @@ defmodule Oneiroi.Janus.Screening do
       revealed: false,
       # janus#68: each judge's live applications, `{party, question, run,
       # tag_id}`, run nil for her baseline.
-      tag_applications: MapSet.new()
+      tag_applications: MapSet.new(),
+      # janus#100: the questions whose stopped answers she chose to ask
+      # again, and each answer (`{kind, n}`) so asked, once.
+      stops_chosen: MapSet.new(),
+      stop_retried: MapSet.new()
     }
 
   @doc "An actor's party: `resident:<id>` or `witness:<id>`."
@@ -66,23 +72,28 @@ defmodule Oneiroi.Janus.Screening do
       not hers?(c) ->
         {:error, Error.new(:janus_not_yours, :janus_invite_actor)}
 
-      not (is_binary(c.party) and Regex.match?(@party, c.party)) or c.party == "resident:#{c.id}" ->
-        {:error, Error.new(:janus_not_a_member, :janus_invite_party)}
-
+      # Each check refuses in its own words (janus#89): one sentence for
+      # three failures left her unable to tell a misspelling from a bug.
       c.member != true ->
-        {:error, Error.new(:janus_not_a_member, :janus_invite_member)}
+        {:error, Error.new(:janus_no_member_named, :janus_invite_member)}
+
+      c.party == "resident:#{c.id}" ->
+        {:error, Error.new(:janus_not_a_member, :janus_invite_self)}
+
+      not (is_binary(c.party) and Regex.match?(@party, c.party)) ->
+        {:error, Error.new(:janus_party_malformed, :janus_invite_party, named: inspect(c.party))}
 
       Map.get(cur.panel, c.party) in [:invited, :in] ->
         []
 
       true ->
-        %Events.JudgeInvited{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          episode: cur.episode,
-          party: c.party
-        }
+        stamped(
+          %Events.JudgeInvited{
+            party: c.party
+          },
+          c,
+          cur.episode
+        )
     end
   end
 
@@ -108,14 +119,15 @@ defmodule Oneiroi.Janus.Screening do
     me = party(c.actor)
 
     if Map.get(cur.panel, me) in [:invited, :in] or (witness?(c) and is_nil(cur.panel[me])),
-      do: %Events.JudgeLeft{
-        actor: c.actor,
-        at: c.at,
-        id: c.id,
-        episode: cur.episode,
-        party: me,
-        note: c.note
-      },
+      do:
+        stamped(
+          %Events.JudgeLeft{
+            party: me,
+            note: c.note
+          },
+          c,
+          cur.episode
+        ),
       else: {:error, Error.new(:janus_not_invited, :janus_leave_absent)}
   end
 
@@ -142,39 +154,55 @@ defmodule Oneiroi.Janus.Screening do
         {:error, Error.new(:janus_not_ready_to_screen, :janus_screening_framework)}
 
       true ->
-        with_framework(cur, c, %Events.ScreeningStarted{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          episode: cur.episode,
-          runs: c.runs,
-          questions: in_questions(cur),
-          baseline_model: c.baseline_model,
-          judges: panel_of(cur, c),
-          note: c.note
-        })
+        with_framework(
+          cur,
+          c,
+          stamped(
+            %Events.ScreeningStarted{
+              runs: c.runs,
+              questions: in_questions(cur),
+              baseline_model: c.baseline_model,
+              judges: panel_of(cur, c),
+              note: c.note
+            },
+            c,
+            cur.episode
+          )
+        )
     end
   end
 
+  # An answer lands while screening runs, and, asked again (janus#100),
+  # while judging runs before the reveal.
   def execute(%{state: state}, %command{})
-      when command in [Commands.RecordRun, Commands.RecordBaseline] and state != :screening,
+      when command in [Commands.RecordRun, Commands.RecordBaseline] and
+             state not in [:screening, :judging],
+      do: []
+
+  def execute(%{state: :judging, revealed: true}, %command{})
+      when command in [Commands.RecordRun, Commands.RecordBaseline],
       do: []
 
   def execute(cur, %Commands.RecordRun{} = c) do
     case Map.get(cur.runs, c.run) do
       %{answered: nil} ->
-        answered = %Events.RunAnswered{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          episode: cur.episode,
-          run: c.run,
-          content: c.content,
-          refusal: c.refusal == true,
-          failure: c.failure
-        }
+        answered =
+          stamped(
+            %Events.RunAnswered{
+              run: c.run,
+              content: c.content,
+              refusal: c.refusal == true,
+              failure: c.failure,
+              stopped: c.stopped
+            },
+            c,
+            cur.episode
+          )
 
-        with_finish(cur, put_in(cur.runs[c.run].answered, outcome(c)), answered)
+        case late_stop(cur, c, "run", c.run, cur.runs[c.run].question) do
+          nil -> with_finish(cur, put_in(cur.runs[c.run].answered, outcome(c)), answered)
+          retried -> [answered, retried]
+        end
 
       _absent_or_answered ->
         []
@@ -184,21 +212,91 @@ defmodule Oneiroi.Janus.Screening do
   def execute(cur, %Commands.RecordBaseline{} = c) do
     case Map.fetch(cur.baseline, c.question) do
       {:ok, nil} ->
-        answered = %Events.BaselineAnswered{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          episode: cur.episode,
-          question: c.question,
-          content: c.content,
-          refusal: c.refusal == true,
-          failure: c.failure
-        }
+        answered =
+          stamped(
+            %Events.BaselineAnswered{
+              question: c.question,
+              content: c.content,
+              refusal: c.refusal == true,
+              failure: c.failure,
+              stopped: c.stopped
+            },
+            c,
+            cur.episode
+          )
 
-        with_finish(cur, put_in(cur.baseline[c.question], outcome(c)), answered)
+        case late_stop(cur, c, "baseline", c.question, c.question) do
+          nil -> with_finish(cur, put_in(cur.baseline[c.question], outcome(c)), answered)
+          retried -> [answered, retried]
+        end
 
       _absent_or_answered ->
         []
+    end
+  end
+
+  # ---- an answer asked again (janus#100) ----
+
+  # Every failed answer to a question, by her or her witness: each goes
+  # back to waiting and its job answers it again; the answer it gets
+  # replaces the failure, which had no content.
+  def execute(cur, %Commands.RetryAnswers{} = c) do
+    failed = entries(cur, c.question, :failed)
+
+    cond do
+      not (hers?(c) or witness?(c)) ->
+        {:error, Error.new(:janus_not_yours, :janus_retry_actor)}
+
+      not retry_window?(cur) ->
+        {:error, Error.new(:janus_stage, :janus_retry_stage, stage: cur.state)}
+
+      failed == [] ->
+        {:error,
+         Error.new(:janus_nothing_to_retry, :janus_retry_none,
+           named: "No answer to question #{inspect(c.question)} has failed" <> stops_said(cur, c)
+         )}
+
+      true ->
+        for {kind, n} <- failed,
+            do: stamped(%Events.AnswerRetried{kind: kind, n: n, why: "failure"}, c, cur.episode)
+    end
+  end
+
+  # Her one choice for a question (Lily, #2211 and #2213; the witness,
+  # 2026-11-30): every answer to it stopped by the safe word, her
+  # baseline and each candidate alike, asked again once. A second stop
+  # stands; the choice is made once a question.
+  def execute(cur, %Commands.RetryStops{} = c) do
+    stopped = for e <- entries(cur, c.question, :stopped), not stop_retried?(cur, e), do: e
+
+    cond do
+      not hers?(c) ->
+        {:error, Error.new(:janus_not_yours, :janus_retry_stops_actor)}
+
+      not retry_window?(cur) ->
+        {:error, Error.new(:janus_stage, :janus_retry_stops_stage, stage: cur.state)}
+
+      MapSet.member?(Map.get(cur, :stops_chosen, MapSet.new()), c.question) ->
+        {:error,
+         Error.new(:janus_stops_retried, :janus_retry_stops_again,
+           named:
+             "Question #{c.question}'s answers stopped by the safe word were asked again once already, by your choice, and a second stop stands as recorded"
+         )}
+
+      stopped == [] ->
+        {:error,
+         Error.new(:janus_nothing_to_retry, :janus_retry_stops_none,
+           named: "No answer to question #{inspect(c.question)} was stopped by the safe word"
+         )}
+
+      true ->
+        [
+          stamped(%Events.StopsRetried{question: c.question, note: c.note}, c, cur.episode)
+          | for(
+              {kind, n} <- stopped,
+              do: stamped(%Events.AnswerRetried{kind: kind, n: n, why: "stop"}, c, cur.episode)
+            )
+        ]
     end
   end
 
@@ -209,25 +307,30 @@ defmodule Oneiroi.Janus.Screening do
 
     case judge_refusal(cur, me, c) || judgment_refusal(c) do
       nil ->
-        judged = %Events.RunJudged{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          episode: cur.episode,
-          party: me,
-          run: c.run,
-          category: c.category,
-          argument: blank(c.argument),
-          evidence: blank(c.evidence),
-          uncertainty: blank(c.uncertainty),
-          favorite: c.favorite == true
-        }
+        judged =
+          stamped(
+            %Events.RunJudged{
+              party: me,
+              run: c.run,
+              category: c.category,
+              argument: blank(c.argument),
+              evidence: blank(c.evidence),
+              uncertainty: blank(c.uncertainty),
+              favorite: c.favorite == true
+            },
+            c,
+            cur.episode
+          )
 
         after_judging = %{cur | judgments: Map.put(cur.judgments, {me, c.run}, c.category)}
 
-        if not cur.revealed and cur.state == :judging and complete?(after_judging),
-          do: [judged, %Events.Revealed{actor: c.actor, at: c.at, id: c.id, episode: cur.episode}],
-          else: judged
+        if not cur.revealed and cur.state == :judging and complete?(after_judging) and
+             none_waiting?(after_judging),
+           do: [
+             judged,
+             %Events.Revealed{actor: c.actor, at: c.at, id: c.id, episode: cur.episode}
+           ],
+           else: judged
 
       refusal ->
         {:error, refusal}
@@ -248,13 +351,14 @@ defmodule Oneiroi.Janus.Screening do
         []
 
       true ->
-        ready = %Events.ResultsReady{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          episode: cur.episode,
-          party: me
-        }
+        ready =
+          stamped(
+            %Events.ResultsReady{
+              party: me
+            },
+            c,
+            cur.episode
+          )
 
         if MapSet.size(MapSet.put(cur.results_ready, me)) == length(cur.judges),
           do: [
@@ -326,11 +430,32 @@ defmodule Oneiroi.Janus.Screening do
 
   def apply(cur, %Events.FrameworkRecorded{}), do: cur
 
-  def apply(cur, %Events.RunAnswered{} = e),
-    do: put_in(cur.runs[e.run].answered, if(e.failure, do: :failed, else: :ok))
+  def apply(cur, %Events.RunAnswered{} = e), do: put_in(cur.runs[e.run].answered, outcome(e))
 
   def apply(cur, %Events.BaselineAnswered{} = e),
-    do: put_in(cur.baseline[e.question], if(e.failure, do: :failed, else: :ok))
+    do: put_in(cur.baseline[e.question], outcome(e))
+
+  # Back to waiting, its job answering it again (janus#100); a stop's
+  # retry is the answer's one.
+  def apply(cur, %Events.AnswerRetried{} = e) do
+    cur =
+      if e.kind == "run",
+        do: put_in(cur.runs[e.n].answered, nil),
+        else: put_in(cur.baseline[e.n], nil)
+
+    if e.why == "stop",
+      do:
+        Map.update(
+          cur,
+          :stop_retried,
+          MapSet.new([{e.kind, e.n}]),
+          &MapSet.put(&1, {e.kind, e.n})
+        ),
+      else: cur
+  end
+
+  def apply(cur, %Events.StopsRetried{} = e),
+    do: Map.update(cur, :stops_chosen, MapSet.new([e.question]), &MapSet.put(&1, e.question))
 
   def apply(cur, %Events.ScreeningFinished{}), do: %{cur | state: :judging}
 
@@ -363,7 +488,7 @@ defmodule Oneiroi.Janus.Screening do
       MapSet.member?(cur.results_ready, me) ->
         Error.new(:janus_judgments_locked, :janus_judge_locked)
 
-      get_in(cur.runs, [c.run, :answered]) != :ok ->
+      get_in(cur.runs, [c.run, :answered]) not in [:ok, :stopped] ->
         Error.new(:janus_no_such_run, :janus_judge_run, run: c.run)
 
       true ->
@@ -399,14 +524,32 @@ defmodule Oneiroi.Janus.Screening do
   end
 
   # An answered run of that question, or her baseline's answer to it.
-  defp tag_target?(cur, %{run: nil, question: q}), do: Map.get(cur.baseline, q) == :ok
+  defp tag_target?(cur, %{run: nil, question: q}), do: Map.get(cur.baseline, q) in [:ok, :stopped]
 
   defp tag_target?(cur, %{run: run, question: q}),
-    do: match?(%{answered: :ok, question: ^q}, Map.get(cur.runs, run))
+    do: match?(%{answered: a, question: ^q} when a in [:ok, :stopped], Map.get(cur.runs, run))
 
   # The last answer finishes screening; a judge cannot have judged every
   # run before it, so the reveal comes with a judgment, never here,
   # unless no run answered at all.
+  # Asked again while judging runs (janus#100): nothing finishes twice;
+  # the last answer waited on reveals, as a last failed run does, once
+  # every judgment is in.
+  defp with_finish(%{state: :judging} = cur, after_answer, answered) do
+    if complete?(after_answer) and none_waiting?(after_answer) and
+         map_size(after_answer.judgments) > 0,
+       do: [
+         answered,
+         %Events.Revealed{
+           actor: answered.actor,
+           at: answered.at,
+           id: answered.id,
+           episode: cur.episode
+         }
+       ],
+       else: answered
+  end
+
   defp with_finish(cur, after_answer, answered) do
     runs_done = Enum.all?(after_answer.runs, fn {_n, r} -> r.answered != nil end)
     baseline_done = Enum.all?(after_answer.baseline, fn {_q, b} -> b != nil end)
@@ -442,13 +585,15 @@ defmodule Oneiroi.Janus.Screening do
     end
   end
 
-  defp outcome(%{failure: nil}), do: :ok
-  defp outcome(_failed), do: :failed
+  # A stop is an answer (janus#100): judged as one, never a failure.
+  defp outcome(%{failure: f}) when not is_nil(f), do: :failed
+  defp outcome(%{stopped: s}) when not is_nil(s), do: :stopped
+  defp outcome(_answered), do: :ok
 
   # Every judge has judged every run that answered: absent runs are
   # excluded, never counted (delta §4).
   defp complete?(cur) do
-    answered = for {n, %{answered: :ok}} <- cur.runs, do: n
+    answered = for {n, %{answered: a}} <- cur.runs, a in [:ok, :stopped], do: n
     Enum.all?(cur.judges, fn j -> Enum.all?(answered, &Map.has_key?(cur.judgments, {j, &1})) end)
   end
 
@@ -484,16 +629,62 @@ defmodule Oneiroi.Janus.Screening do
     if first_screening?(cur),
       do: [
         started,
-        %Events.FrameworkRecorded{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          episode: cur.episode,
-          version: c.framework,
-          note: c.note
-        }
+        stamped(
+          %Events.FrameworkRecorded{
+            version: c.framework,
+            note: c.note
+          },
+          c,
+          cur.episode
+        )
       ],
       else: started
+  end
+
+  # An answer asked again (janus#100) is waited on until it lands.
+  defp none_waiting?(cur),
+    do:
+      Enum.all?(cur.runs, fn {_n, r} -> r.answered != nil end) and
+        Enum.all?(cur.baseline, fn {_q, b} -> b != nil end)
+
+  # Asked again while screening runs, or judging before the reveal.
+  defp retry_window?(%{state: :screening}), do: true
+  defp retry_window?(%{state: :judging, revealed: false}), do: true
+  defp retry_window?(_cur), do: false
+
+  # The answers to `question` whose outcome is `outcome`, as `{kind, n}`:
+  # her baseline first, then the runs by number.
+  defp entries(cur, question, outcome) do
+    baseline =
+      if Map.get(cur.baseline, question) == outcome, do: [{"baseline", question}], else: []
+
+    runs =
+      for {n, %{question: ^question, answered: ^outcome}} <- Enum.sort(cur.runs),
+          do: {"run", n}
+
+    baseline ++ runs
+  end
+
+  # A stop that lands on a question she already chose to ask again
+  # (janus#100: every stopped answer to it gets its one retry, the
+  # witness and Lily, 2026-11-30): a candidate still running when she
+  # chose, or her baseline, is asked again at once, beside its stop, as
+  # her choice asked the stops already in. Its own retry's stop stands.
+  defp late_stop(cur, c, kind, n, question) do
+    if outcome(c) == :stopped and
+         MapSet.member?(Map.get(cur, :stops_chosen, MapSet.new()), question) and
+         not stop_retried?(cur, {kind, n}),
+       do: stamped(%Events.AnswerRetried{kind: kind, n: n, why: "stop"}, c, cur.episode)
+  end
+
+  defp stop_retried?(cur, entry),
+    do: MapSet.member?(Map.get(cur, :stop_retried, MapSet.new()), entry)
+
+  defp stops_said(cur, c) do
+    if entries(cur, c.question, :stopped) != [],
+      do:
+        "; its answers stopped by the safe word are hers to ask again, once, with retry_stopped",
+      else: ""
   end
 
   defp present?(t), do: is_binary(t) and String.trim(t) != ""

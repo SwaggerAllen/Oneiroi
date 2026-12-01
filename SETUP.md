@@ -90,6 +90,40 @@ check the service's Disks tab shows it mounted.
    role and `honcho` schema still stand until they are removed on the
    witness's word; a new deploy needs none of them.
 
+### The house queue's move to task streams (sunna#126)
+
+Nothing has to be done: the first move on any task of a household after
+the deploy that brought a stream per task (sunna#124) moves that
+household's queue first. To move every household at once instead, and
+see what was done, once the instance from before the deploy has stopped:
+
+```
+/app/bin/oneiroi rpc 'IO.inspect(Oneiroi.Sunna.QueueRestream.all(dry_run: true), limit: :infinity)'
+/app/bin/oneiroi rpc 'IO.inspect(Oneiroi.Sunna.QueueRestream.all(), limit: :infinity)'
+/app/bin/oneiroi rpc 'IO.inspect(Oneiroi.Sunna.QueueRestream.verify_all(), limit: :infinity)'
+```
+
+The dry run writes nothing; each line is a household, its tasks with the
+events each holds and `:to_copy`. The run answers the same with
+`:copied` (or `:kept` for a task moved already), and `marked` and
+`seeded` true. `verify_all` answers `{:ok, report}` for each household
+whose copies are each the event they copy; an `{:error, report}` names
+the task whose stream is `:absent` or `:differs`. A run is safe to
+repeat: a household moved already writes nothing. Nothing on a
+household's `queue-` stream is changed or removed.
+
+During the deploy's overlap the instance from before it logs its event
+subscriptions failing to decode `TaskNumbered`, `QueueRestreamed` or
+`Copied` and restarting, until it stops; that is expected and loses
+nothing (sunna#128): none of them moves past an event it cannot read,
+and the new instance takes each over from where it stopped. On its
+first start the new instance's release manager (`sunna_queue_release`)
+reads the whole log once, as a new projection does. It is strong, as
+the projections are, so until it has caught up every command waits on
+it and may answer a consistency timeout (its events are written all the
+same); deploy when the house is quiet, and watch its subscription reach
+the log's head before calling the deploy done.
+
 ### Metrics and Grafana (apsu#25)
 
 1. On grafana.com, a free Grafana Cloud stack. Under Connections, add

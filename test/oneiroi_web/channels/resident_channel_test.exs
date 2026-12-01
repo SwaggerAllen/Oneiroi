@@ -91,6 +91,8 @@ defmodule OneiroiWeb.ResidentChannelTest do
     assert {:ok, ^id, "memory"} = Notices.owner("memory-" <> id)
     assert {:ok, ^id, "conversation-main"} = Notices.owner("conversation-main-" <> id)
     assert :none = Notices.owner("regression-" <> id)
+    # A house queue task's stream is the queue's (sunna#124).
+    assert {:ok, ^id, "queue"} = Notices.owner("task-#{id}-3")
     assert :none = Notices.owner("platform")
   end
 end

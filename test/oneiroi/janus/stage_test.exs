@@ -24,6 +24,7 @@ defmodule Oneiroi.Janus.StageTest do
   defp said(ctx) do
     {:ok, o} = Janus.workspace(ctx.id, ctx.andrew)
     assert o.stage_words == Janus.progress(Janus.preparation(ctx.id)).words
+    assert o.stage_words == Janus.stage_words(Janus.succession(ctx.id))
     o.stage_words
   end
 

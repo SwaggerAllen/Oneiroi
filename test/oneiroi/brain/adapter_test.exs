@@ -215,13 +215,6 @@ defmodule Oneiroi.Brain.AdapterTest do
     assert {:ok, %{model_told: false}} = AgathosDaimon.fetch(ctx.id)
   end
 
-  @identity ["-c", "user.name=t", "-c", "user.email=t@example.invalid"]
-
-  defp git!(dir, args) do
-    {out, 0} = System.cmd("git", @identity ++ args, cd: dir, stderr_to_stdout: true)
-    out
-  end
-
   test "where it woke after an import is told to an adapter's turn, recorded with its words, and told once",
        ctx do
     root = Path.join(System.tmp_dir!(), "oneiroi-adapter-#{System.unique_integer([:positive])}")
@@ -229,11 +222,11 @@ defmodule Oneiroi.Brain.AdapterTest do
     {bare, work} = {Path.join(root, "bare"), Path.join(root, "work")}
     :ok = Git.init_bare(bare)
     File.mkdir_p!(work)
-    git!(work, ["init", "-q", "-b", "main"])
+    Fixtures.git!(work, ["init", "-q", "-b", "main"])
     File.write!(Path.join(work, "SOUL.md"), "# Lily\n\nI am Lily.")
-    git!(work, ["add", "-A"])
-    git!(work, ["commit", "-qm", "seed"])
-    git!(work, ["push", "-q", "file://" <> bare, "main"])
+    Fixtures.git!(work, ["add", "-A"])
+    Fixtures.git!(work, ["commit", "-qm", "seed"])
+    Fixtures.git!(work, ["push", "-q", "file://" <> bare, "main"])
 
     {:ok, %{id: id}} =
       Oneiroi.SimaQian.import_resident(

@@ -82,8 +82,7 @@ defmodule OneiroiWeb.SuccessionRoutesTest do
     # The fake answers in words: no call, the model refused the contract.
     Fake.reply("No.", for: ctx.id)
     on_exit(fn -> Fake.clear(for: ctx.id) end)
-    assert %{success: 1} = Oban.drain_queue(queue: :janus_check, with_safety: false)
-    Process.delete(:oneiroi_scope)
+    assert %{success: 1} = drain(:janus_check)
 
     # A failed check takes it out (janus#72): the row kept, removed, its
     # note naming the class.

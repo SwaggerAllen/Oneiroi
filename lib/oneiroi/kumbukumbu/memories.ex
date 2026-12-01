@@ -63,7 +63,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
         register: attrs[:register]
       }
 
-      with {:ok, _} <- dispatch(command), do: {:ok, number}
+      with {:ok, _} <- Router.dispatch_sited(command), do: {:ok, number}
     end
   end
 
@@ -77,7 +77,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
         turns_back: turns_back
       }
 
-      with {:ok, _} <- dispatch(command), do: :ok
+      with {:ok, _} <- Router.dispatch_sited(command), do: :ok
     end
   end
 
@@ -90,7 +90,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
       evidences: Map.get(attrs, :evidences)
     }
 
-    with {:ok, _} <- dispatch(command), do: :ok
+    with {:ok, _} <- Router.dispatch_sited(command), do: :ok
   end
 
   def weigh_bookmark(resident_id, number, importance, status, %Actor{} = actor) do
@@ -103,7 +103,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
       status: status
     }
 
-    with {:ok, _} <- dispatch(command), do: :ok
+    with {:ok, _} <- Router.dispatch_sited(command), do: :ok
   end
 
   def record_citations(resident_id, sources, %Actor{} = actor) when is_map(sources) do
@@ -114,7 +114,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
       sources: sources
     }
 
-    with {:ok, _} <- dispatch(command), do: :ok
+    with {:ok, _} <- Router.dispatch_sited(command), do: :ok
   end
 
   def shown(resident_id, label), do: Scope.resident(resident_id, fn -> Store.shown(label) end)
@@ -130,7 +130,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
       number: number
     }
 
-    with {:ok, _} <- dispatch(command), do: :ok
+    with {:ok, _} <- Router.dispatch_sited(command), do: :ok
   end
 
   @doc "The witness proposes a bookmark with a suggested line and a note; returns the proposal's ref."
@@ -150,7 +150,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
         line: line
       }
 
-      with {:ok, _} <- dispatch(command), do: {:ok, ref}
+      with {:ok, _} <- Router.dispatch_sited(command), do: {:ok, ref}
     end
   end
 
@@ -164,7 +164,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
         ref: ref
       }
 
-      with {:ok, _} <- dispatch(command), do: :ok
+      with {:ok, _} <- Router.dispatch_sited(command), do: :ok
     end
   end
 
@@ -183,7 +183,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
       text: attrs[:text]
     }
 
-    case dispatch(command) do
+    case Router.dispatch_sited(command) do
       {:ok, [%Events.RevisionApplied{number: n}]} -> {:ok, %{number: n, state: "applied"}}
       {:ok, [%Events.RevisionProposed{number: n}]} -> {:ok, %{number: n, state: "proposed"}}
       other -> other
@@ -201,7 +201,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
         number: number
       }
 
-      with {:ok, _} <- dispatch(command), do: :ok
+      with {:ok, _} <- Router.dispatch_sited(command), do: :ok
     end
   end
 
@@ -216,7 +216,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
         number: number
       }
 
-      with {:ok, _} <- dispatch(command), do: :ok
+      with {:ok, _} <- Router.dispatch_sited(command), do: :ok
     end
   end
 
@@ -238,7 +238,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
       slug: slug
     }
 
-    with {:ok, _} <- dispatch(command), do: :ok
+    with {:ok, _} <- Router.dispatch_sited(command), do: :ok
   end
 
   def approve_tag(resident_id, slug, note, %Actor{} = actor),
@@ -265,7 +265,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
         target_id: to_string(target_id)
       }
 
-      with {:ok, _} <- dispatch(command), do: :ok
+      with {:ok, _} <- Router.dispatch_sited(command), do: :ok
     end
   end
 
@@ -279,7 +279,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
       target_id: to_string(target_id)
     }
 
-    with {:ok, _} <- dispatch(command), do: :ok
+    with {:ok, _} <- Router.dispatch_sited(command), do: :ok
   end
 
   # ---- reads ----
@@ -842,7 +842,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   defp decide_tag(module, extra, resident_id, slug, actor) do
     with :ok <- witness_only(actor) do
       fields = [actor: actor, at: Clock.now(), id: resident_id, slug: slug] ++ extra
-      with {:ok, _} <- dispatch(struct!(module, fields)), do: :ok
+      with {:ok, _} <- Router.dispatch_sited(struct!(module, fields)), do: :ok
     end
   end
 
@@ -872,7 +872,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
         labels: attrs[:labels]
       }
 
-      case dispatch(command) do
+      case Router.dispatch_sited(command) do
         {:ok, [%Events.HouseLetterSent{number: n, from: from}]} -> {:ok, %{number: n, from: from}}
         other -> other
       end
@@ -979,7 +979,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
       quiet: attrs[:quiet] == true
     }
 
-    case dispatch(command) do
+    case Router.dispatch_sited(command) do
       {:ok, [%Events.HouseLetterSent{number: n}]} -> {:ok, n}
       other -> other
     end
@@ -1135,7 +1135,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
       note: "labels derived again from the records' sources for #{day} (kumbukumbu#101)"
     }
 
-    with {:ok, _} <- dispatch(command), do: :ok
+    with {:ok, _} <- Router.dispatch_sited(command), do: :ok
   end
 
   @doc """
@@ -1158,7 +1158,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
         "every domain the agreement in force does not declare goes back to the common room (kumbukumbu#106)"
     }
 
-    with {:ok, _} <- dispatch(command), do: :ok
+    with {:ok, _} <- Router.dispatch_sited(command), do: :ok
   end
 
   @doc """
@@ -1201,7 +1201,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
           note: note
         }
 
-        with {:ok, _} <- dispatch(command), do: :ok
+        with {:ok, _} <- Router.dispatch_sited(command), do: :ok
     end
   end
 
@@ -1230,7 +1230,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
         note: note
       }
 
-      with {:ok, _} <- dispatch(command), do: :ok
+      with {:ok, _} <- Router.dispatch_sited(command), do: :ok
     end
   end
 
@@ -1318,7 +1318,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
           by: name
         }
 
-        with {:ok, _} <- dispatch(command), do: :ok
+        with {:ok, _} <- Router.dispatch_sited(command), do: :ok
     end
   end
 
@@ -1402,37 +1402,6 @@ defmodule Oneiroi.Kumbukumbu.Memories do
 
   defp witness_only(%Actor{}),
     do: {:error, Error.new(:kumbukumbu_not_the_witness, :kumbukumbu_memories_witness_only)}
-
-  # The aggregate's refusals arrive sited (`Memory`); what else a
-  # dispatch answers, the actor middleware's refusal or the store's own
-  # failure, is wrapped here, once, where it is first matched.
-  defp dispatch(command) do
-    case Router.dispatch(command) do
-      {:ok, events} ->
-        {:ok, events}
-
-      {:error, %Error{}} = refused ->
-        refused
-
-      {:error, {:refused, problems} = refusal} ->
-        {:error,
-         Error.caught(
-           :kumbukumbu_command_refused,
-           :kumbukumbu_memories_command_refused,
-           refusal,
-           problems: problems
-         )}
-
-      {:error, reason} ->
-        {:error,
-         Error.caught(
-           :kumbukumbu_dispatch_failed,
-           :kumbukumbu_memories_dispatch_failed,
-           reason,
-           command: command.__struct__
-         )}
-    end
-  end
 
   @doc "The messages of one turn, by ref, under the resident's scope: what a habit's citation reads back (ethos)."
   def turn_messages(resident_id, turn_ref),

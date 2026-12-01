@@ -25,10 +25,10 @@ defmodule Oneiroi.Janus.Workspace do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Gaia
   alias Oneiroi.Janus.Commands
+  alias Oneiroi.Janus.Dispatch
   alias Oneiroi.Janus.Error
   alias Oneiroi.Janus.Events
   alias Oneiroi.Janus.Rites
-  alias Oneiroi.Janus.Router
   alias Oneiroi.Janus.Steps
   alias Oneiroi.Janus.Store
   alias Oneiroi.Janus.Successions
@@ -432,18 +432,7 @@ defmodule Oneiroi.Janus.Workspace do
     )
   end
 
-  defp say(command) do
-    case Router.dispatch(command) do
-      {:ok, _events} ->
-        :ok
-
-      {:error, %{site: _}} = refused ->
-        refused
-
-      {:error, reason} ->
-        {:error, Error.caught(:janus_dispatch_failed, :janus_thread_dispatch, reason)}
-    end
-  end
+  defp say(command), do: with({:ok, _events} <- Dispatch.run(command), do: :ok)
 
   defp witness_party(resident_id) do
     case AgathosDaimon.fetch(resident_id) do

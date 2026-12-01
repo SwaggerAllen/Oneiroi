@@ -87,11 +87,8 @@ defmodule Oneiroi.Janus.Events do
     use Oneiroi.Event,
       version: 2,
       fields: [:id, :episode, :input_nanos, :output_nanos, :max_models],
-      export: false
-  end
-
-  defimpl Commanded.Event.Upcaster, for: EnvelopeSet do
-    def upcast(event, _metadata), do: event
+      export: false,
+      added: [:max_models]
   end
 
   defmodule PoolModelAdded do
@@ -183,6 +180,17 @@ defmodule Oneiroi.Janus.Events do
 
   defmodule TagDeclined do
     use Oneiroi.Event, version: 1, decision: true, fields: [:id, :episode, :number], export: false
+  end
+
+  defmodule TagSet do
+    # Hers, live at once (janus#97): her own vocabulary needs no one's
+    # sign-off, so a tag she sets is accepted as it lands, under a fresh
+    # id. A `TagProposed` and `TagAccepted` from before keep their
+    # meaning and replay as they were.
+    use Oneiroi.Event,
+      version: 1,
+      fields: [:id, :episode, :number, :slug, :definition, :tag_id],
+      export: false
   end
 
   defmodule TagRetired do
@@ -371,17 +379,42 @@ defmodule Oneiroi.Janus.Events do
       export: false
   end
 
+  # Version 2 adds `stopped` (janus#100): why the answer was stopped
+  # before it was written whole, "safe_word" when her brake fired, nil
+  # for an answer that ran to its end or failed; an answer, not a
+  # failure, its words not kept. Older events read nil.
   defmodule RunAnswered do
     use Oneiroi.Event,
-      version: 1,
-      fields: [:id, :episode, :run, :content, :refusal, :failure],
+      version: 2,
+      fields: [:id, :episode, :run, :content, :refusal, :failure, :stopped],
+      added: [:stopped],
       export: false
   end
 
   defmodule BaselineAnswered do
     use Oneiroi.Event,
+      version: 2,
+      fields: [:id, :episode, :question, :content, :refusal, :failure, :stopped],
+      added: [:stopped],
+      export: false
+  end
+
+  defmodule AnswerRetried do
+    # One answer asked again (janus#100): `kind` "run" or "baseline", `n`
+    # its run or question number, `why` "failure" (by her or her
+    # witness: the answer it replaces had none) or "stop" (her one
+    # choice for a question's answers stopped by the safe word: the
+    # retry's answer is recorded beside the stop, never over it).
+    use Oneiroi.Event, version: 1, fields: [:id, :episode, :kind, :n, :why], export: false
+  end
+
+  defmodule StopsRetried do
+    # Her choice (janus#100): every answer to `question` stopped by the
+    # safe word asked again once, her baseline and every candidate alike.
+    use Oneiroi.Event,
       version: 1,
-      fields: [:id, :episode, :question, :content, :refusal, :failure],
+      decision: true,
+      fields: [:id, :episode, :question],
       export: false
   end
 

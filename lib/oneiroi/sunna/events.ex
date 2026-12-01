@@ -75,11 +75,7 @@ defmodule Oneiroi.Sunna.Events do
   defmodule FreeTimeRan do
     # Version 2 adds `slot` (sunna#22), the HH:MM of the slot that ran;
     # nil on a version 1 event, from when a day had one free time.
-    use Oneiroi.Event, version: 2, fields: [:id, :day, :session_key, :slot]
-  end
-
-  defimpl Commanded.Event.Upcaster, for: FreeTimeRan do
-    def upcast(event, _metadata), do: event
+    use Oneiroi.Event, version: 2, fields: [:id, :day, :session_key, :slot], added: [:slot]
   end
 
   defmodule FreeTimeRested do
@@ -91,11 +87,7 @@ defmodule Oneiroi.Sunna.Events do
 
   defmodule FreeTimeFailed do
     # Version 2 adds `slot`, as FreeTimeRan's.
-    use Oneiroi.Event, version: 2, fields: [:id, :day, :reason, :slot]
-  end
-
-  defimpl Commanded.Event.Upcaster, for: FreeTimeFailed do
-    def upcast(event, _metadata), do: event
+    use Oneiroi.Event, version: 2, fields: [:id, :day, :reason, :slot], added: [:slot]
   end
 
   defmodule RoundStarted do
@@ -319,10 +311,6 @@ defmodule Oneiroi.Sunna.Events do
     # the witness's words for her, by the house check-in's key; nil clears.
     # Version 2 adds `parts` (sunna#68): the catalog's keys her note
     # carries, as her own check-in's does; nil on version 1, read as none.
-    use Oneiroi.Event, version: 2, fields: [:id, :key, :prompt, :parts]
-  end
-
-  defimpl Commanded.Event.Upcaster, for: Oneiroi.Sunna.Events.HousePromptSet do
-    def upcast(event, _metadata), do: event
+    use Oneiroi.Event, version: 2, fields: [:id, :key, :prompt, :parts], added: [:parts]
   end
 end

@@ -12,7 +12,9 @@ defmodule Oneiroi.Sunna.SchedulesTest do
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Scope
   alias Oneiroi.Sunna
+  alias Oneiroi.Sunna.Firings
   alias Oneiroi.Sunna.Schedules
+  alias Oneiroi.Sunna.Ticks
   alias Oneiroi.Sunna.TickWorker
 
   @since ~U[2026-10-01 00:00:00.000000Z]
@@ -417,9 +419,9 @@ defmodule Oneiroi.Sunna.SchedulesTest do
 
     night = %{from: "22:00", to: "06:00"}
     local = DateTime.shift_zone!(~U[2026-10-27 03:00:00Z], @zone)
-    assert Schedules.quiet?(local, night)
-    refute Schedules.quiet?(DateTime.shift_zone!(~U[2026-10-27 12:00:00Z], @zone), night)
-    assert :eq = DateTime.compare(Schedules.quiet_end(local, night), ~U[2026-10-27 10:00:00Z])
+    assert Ticks.quiet?(local, night)
+    refute Ticks.quiet?(DateTime.shift_zone!(~U[2026-10-27 12:00:00Z], @zone), night)
+    assert :eq = DateTime.compare(Ticks.quiet_end(local, night), ~U[2026-10-27 10:00:00Z])
 
     :ok = Sunna.set_quiet_hours(ctx.id, nil, nil, ctx.actor)
     assert %{quiet: nil} = Sunna.today(ctx.id)
@@ -520,7 +522,7 @@ defmodule Oneiroi.Sunna.SchedulesTest do
     assert length(Schedules.round_times(ctx.id, "2026-11-05", nil, 4, "08:00-20:00")) == 3
 
     actor = Actor.new(:job, "sunna_tick")
-    assert :ok = Schedules.run_round(ctx.id, "2026-10-26", "08:00", actor)
+    assert :ok = Firings.run_round(ctx.id, "2026-10-26", "08:00", actor)
     assert %{last_at: %DateTime{}} = Sunna.today(ctx.id).rounds
 
     # Back to the defaults.
@@ -536,7 +538,7 @@ defmodule Oneiroi.Sunna.SchedulesTest do
     assert [] = Enum.filter(Kumbukumbu.sessions({:resident, ctx.id}), &(&1.kind == "round"))
 
     actor = Actor.new(:job, "sunna_tick")
-    assert :ok = Schedules.run_round(ctx.id, "2026-10-26", "08:00", actor)
+    assert :ok = Firings.run_round(ctx.id, "2026-10-26", "08:00", actor)
 
     assert [%{kind: "round", key: key, private: true}] =
              Enum.filter(Kumbukumbu.sessions({:resident, ctx.id}), &(&1.kind == "round"))
@@ -550,7 +552,7 @@ defmodule Oneiroi.Sunna.SchedulesTest do
     assert note.content =~ "This round is one turn."
 
     # Claimed before it runs: the same round again is not had twice.
-    assert :already = Schedules.run_round(ctx.id, "2026-10-26", "08:00", actor)
+    assert :already = Firings.run_round(ctx.id, "2026-10-26", "08:00", actor)
     assert [_one] = Enum.filter(Kumbukumbu.sessions({:resident, ctx.id}), &(&1.kind == "round"))
 
     # Billed to its own line (sunna#39), never free time's.
@@ -580,12 +582,12 @@ defmodule Oneiroi.Sunna.SchedulesTest do
     actor = Actor.new(:job, "sunna_tick")
     Fake.clear()
     Fake.fail(:transport, for: ctx.id)
-    assert {:error, _} = Schedules.run_round(ctx.id, "2026-10-26", "09:00", actor)
+    assert {:error, _} = Firings.run_round(ctx.id, "2026-10-26", "09:00", actor)
     assert [%{outcome: "failed: " <> _, session_key: key}] = Sunna.rounds(ctx.id, 10)
     assert is_binary(key)
 
     # Recorded once: a second record of the same round is no event.
-    assert :already = Schedules.run_round(ctx.id, "2026-10-26", "09:00", actor)
+    assert :already = Firings.run_round(ctx.id, "2026-10-26", "09:00", actor)
 
     part = Oneiroi.Brain.checkin_part(ctx.id, "rounds")
     assert part =~ "# Rounds"

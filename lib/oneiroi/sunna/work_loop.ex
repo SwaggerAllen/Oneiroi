@@ -28,14 +28,19 @@ defmodule Oneiroi.Sunna.WorkLoop do
   alias Oneiroi.Nisaba
   alias Oneiroi.Nisaba.Prompt
   alias Oneiroi.Scope
+  alias Oneiroi.Sunna.Assignee
   alias Oneiroi.Sunna.Commands
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.FreeTimeRuns
+  alias Oneiroi.Sunna.QueueReads
   alias Oneiroi.Sunna.Queues
   alias Oneiroi.Sunna.QueueState
   alias Oneiroi.Sunna.Schedules
   alias Oneiroi.Sunna.Store
+  alias Oneiroi.Sunna.Ticks
   alias Oneiroi.Sunna.Wakes
+  alias Oneiroi.Sunna.WorkDecision
+  alias Oneiroi.Sunna.WorkRest
   alias Oneiroi.Sunna.WorkRouter
 
   @actor Actor.new(:job, "sunna_work")
@@ -49,8 +54,6 @@ defmodule Oneiroi.Sunna.WorkLoop do
   @care_wait 600
   # What an activity blocked for its runs says (sunna#106).
   @out_of_runs "out of runs"
-  # What a line waiting on her free time says (sunna#75).
-  @care_reason "waiting: a free-time pass is underway, and care comes first; work resumes when it closes"
 
   # ---- the witness's levers ----
 
@@ -58,7 +61,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
   def reset_runs_by(resident_id, note, %Actor{} = actor) do
     command = %Commands.ResetWorkRuns{actor: actor, at: Clock.now(), id: resident_id, note: note}
 
-    with {:ok, _} <- dispatch(command) do
+    with {:ok, _} <- WorkRouter.dispatch_sited(command) do
       worker().enqueue_check(resident_id)
       :ok
     end
@@ -73,7 +76,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
     with {:ok, a} <- queue_activity(household_id, task, act),
          {:ok, resident_id} <- resident_holder(a),
          {:ok, _} <-
-           dispatch(%Commands.ResetActivityRuns{
+           WorkRouter.dispatch_sited(%Commands.ResetActivityRuns{
              actor: actor,
              at: Clock.now(),
              id: resident_id,
@@ -88,7 +91,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
 
   defp queue_activity(household_id, task, act) do
     found =
-      case Queues.task(household_id, task) do
+      case QueueReads.task(household_id, task) do
         %{layers: layers} -> layers |> List.flatten() |> Enum.find(&(&1.act_id == act))
         nil -> nil
       end
@@ -98,10 +101,12 @@ defmodule Oneiroi.Sunna.WorkLoop do
       else: {:error, Error.new(:sunna_queue_no_such_activity, :sunna_work_runs_back_absent)}
   end
 
-  defp resident_holder(%{assignee: "resident:" <> id}), do: {:ok, id}
-
-  defp resident_holder(_other),
-    do: {:error, Error.new(:sunna_queue_invalid, :sunna_work_runs_back_not_a_resident)}
+  defp resident_holder(%{assignee: assignee}) do
+    case Assignee.parse(assignee) do
+      {:ok, %Assignee{kind: :resident, id: id}} -> {:ok, id}
+      _other -> {:error, Error.new(:sunna_queue_invalid, :sunna_work_runs_back_not_a_resident)}
+    end
+  end
 
   # Opened again only when running out is what blocked it: another block
   # is a person's, and theirs to clear.
@@ -122,7 +127,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
   def skip_care_by(resident_id, note, %Actor{} = actor) do
     command = %Commands.SkipCareWait{actor: actor, at: Clock.now(), id: resident_id, note: note}
 
-    with {:ok, _} <- dispatch(command) do
+    with {:ok, _} <- WorkRouter.dispatch_sited(command) do
       worker().enqueue_check(resident_id)
       :ok
     end
@@ -132,7 +137,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
   def resume_by(resident_id, note, %Actor{} = actor) do
     command = %Commands.ResumeWork{actor: actor, at: Clock.now(), id: resident_id, note: note}
 
-    with {:ok, _} <- dispatch(command) do
+    with {:ok, _} <- WorkRouter.dispatch_sited(command) do
       worker().enqueue_check(resident_id)
       :ok
     end
@@ -156,25 +161,22 @@ defmodule Oneiroi.Sunna.WorkLoop do
 
   @doc "The run a stop ended, while it rests her line (sunna#109); nil otherwise."
   def stopped(resident_id) do
-    case Scope.resident(resident_id, fn -> Store.work_queue() end) do
-      %{rested_reason: "stopped:" <> _} = s ->
-        %{
-          act: s.stopped_act,
-          task: s.stopped_task,
-          household: s.stopped_household,
-          session_key: s.stopped_key,
-          by: s.stopped_by,
-          at: s.rested_at
-        }
+    s = Scope.resident(resident_id, fn -> Store.work_line() end)
 
-      _other ->
-        nil
-    end
+    if stopped?(s),
+      do: %{
+        act: s.stopped_act,
+        task: s.stopped_task,
+        household: s.stopped_household,
+        session_key: s.stopped_key,
+        by: s.stopped_by,
+        at: s.rested_at
+      }
   end
 
   @doc "The line as both parties read it: what runs, why it rests, and its runs."
-  def queue(resident_id) do
-    state = Scope.resident(resident_id, fn -> Store.work_queue() end)
+  def line(resident_id) do
+    state = Scope.resident(resident_id, fn -> Store.work_line() end)
 
     %{
       # The last run the check ended rather than she (sunna#100).
@@ -222,33 +224,63 @@ defmodule Oneiroi.Sunna.WorkLoop do
   the run's end ask again).
   """
   def check(resident_id) do
-    state = Scope.resident(resident_id, fn -> Store.work_queue() end)
+    state = Scope.resident(resident_id, fn -> Store.work_line() end)
     # What needs no agent is done first, whatever her line is doing (sunna#104).
     _ = mechanical(resident_id)
 
-    cond do
-      left_behind?(state) ->
+    case WorkDecision.decide(facts(resident_id, state)) do
+      :end_stalled ->
         end_stalled(resident_id, state)
 
-      state && state.running_act ->
+      :running ->
         :running
 
-      stopped?(state) ->
+      :stopped ->
         :stopped
 
-      care_first?(resident_id) ->
-        # Said, not silent (sunna#75): a line waiting on care shows why.
-        _ = rest(resident_id, @care_reason)
+      # Said, not silent (sunna#75): a line waiting on care shows why.
+      {:rest, :care} ->
+        _ = rest(resident_id, :care)
         :care
 
-      true ->
-        next_activity(
-          resident_id,
-          state,
-          budget(resident_id),
-          Config.fetch!(:sunna, :work_runs_a_day)
-        )
+      {:rest, reason} ->
+        rest(resident_id, reason)
+
+      # Out of runs is blocked (sunna#106; the witness, 2026-11-25: "A
+      # task that's out of runs should be blocked"): on the queue, said
+      # why, given back on its task; the line goes on to the next.
+      {:block_spent, spent} ->
+        Enum.each(spent, &block_spent(resident_id, &1))
+        worker().enqueue_check(resident_id)
+        :blocked_spent
+
+      {:start, card} ->
+        start_or_pass(resident_id, card)
     end
+  end
+
+  # What the check reads for its decision (`WorkDecision`). The line
+  # runs her house queue: the first of her ready or active activities in Waiting-on-me order (blocking-most, then oldest
+  # ready), taken at the run's start and run a turn at a time in a `work`
+  # conversation, under the same line, care, budget and cap. One switch
+  # for the house (sunna#94): her line runs while the house queue does.
+  # Nothing ready is no reason to stop (sunna#92, #94): the house's work
+  # arrives any time, and the tick starts it once it is ready.
+  defp facts(resident_id, state) do
+    {card, spent} = activities(resident_id)
+
+    %{
+      left_behind?: left_behind?(state),
+      running?: busy?(state),
+      stopped?: stopped?(state),
+      care?: care_first?(resident_id),
+      house_running?: house_running?(resident_id),
+      card: card,
+      spent: spent,
+      line: budget(resident_id),
+      runs_today: runs_today(resident_id, state),
+      cap: Config.fetch!(:sunna, :work_runs_a_day)
+    }
   end
 
   defp waits?({:error, _}), do: true
@@ -258,7 +290,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
   @doc "Whether the tick should ask for a check: the house queue running, work of hers ready, nothing running."
   def due?(resident_id) do
     Scope.resident(resident_id, fn ->
-      state = Store.work_queue()
+      state = Store.work_line()
 
       # A run left behind is asked about whatever else holds (sunna#41):
       # the check is the only place that ends it.
@@ -268,9 +300,9 @@ defmodule Oneiroi.Sunna.WorkLoop do
     end)
   end
 
-  # By its prefix: a row kept under the rest's earlier words reads as
-  # stopped too (sunna#109).
-  defp stopped?(%{rested_reason: "stopped:" <> _}), do: true
+  # A row kept under the rest's earlier words reads as stopped too
+  # (sunna#109, #111): `WorkRest.stopped?/1`.
+  defp stopped?(%{rested_reason: reason}), do: WorkRest.stopped?(reason)
   defp stopped?(_state), do: false
 
   defp busy?(nil), do: false
@@ -331,7 +363,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
   # Checks again only when the end was recorded: a record that ends
   # nothing must not be asked about forever.
   defp end_stalled(resident_id, %{running_act: act}) do
-    case dispatch(%Commands.EndActivityRun{
+    case WorkRouter.dispatch_sited(%Commands.EndActivityRun{
            actor: @actor,
            at: Clock.now(),
            id: resident_id,
@@ -348,43 +380,6 @@ defmodule Oneiroi.Sunna.WorkLoop do
   end
 
   # ---- the house queue's activities (sunna#86) ----
-
-  # After the cutover the line runs her house queue: the first of her
-  # ready or active activities in Waiting-on-me order (blocking-most,
-  # then oldest ready), taken at the run's start and run a turn at a time
-  # in a `work` conversation, under the same line, care, budget and cap.
-  defp next_activity(resident_id, state, line, cap) do
-    {card, spent} = activities(resident_id)
-
-    cond do
-      # One switch for the house (sunna#94): her line runs while the
-      # house queue does, whatever her old arm said.
-      not house_running?(resident_id) ->
-        rest(resident_id, "paused: the house queue is paused")
-
-      # Out of runs is blocked (sunna#106; the witness, 2026-11-25: "A
-      # task that's out of runs should be blocked"): on the queue, said
-      # why, given back on its task; the line goes on to the next.
-      spent != [] ->
-        Enum.each(spent, &block_spent(resident_id, &1))
-        worker().enqueue_check(resident_id)
-        :blocked_spent
-
-      # Nothing ready is no reason to stop (sunna#92, #94): the house's
-      # work arrives any time, and the tick starts it once it is ready.
-      is_nil(card) ->
-        rest(resident_id, "running, holding: nothing of yours is ready in what is open")
-
-      line && line.left <= 0 ->
-        rest(resident_id, spent(line))
-
-      runs_today(resident_id, state) >= cap ->
-        rest(resident_id, "holding: today's #{cap} runs are spent")
-
-      true ->
-        start_or_pass(resident_id, card)
-    end
-  end
 
   # A document already in the house needs no sharing (the witness,
   # 2026-11-23: a doc that starts in the house): her optional share step
@@ -414,10 +409,10 @@ defmodule Oneiroi.Sunna.WorkLoop do
   defp mechanical_cards(resident_id) do
     case Oneiroi.Gaia.resident_household(resident_id) do
       %{id: h} ->
-        order = Queues.open_order(h)
+        order = QueueReads.open_order(h)
 
         h
-        |> Queues.waiting_on("resident:#{resident_id}")
+        |> QueueReads.waiting_on(her(resident_id))
         |> Map.fetch!(:ready)
         # Active too: one taken for her line before this (a refusal then
         # handed it to her run) is the platform's again, unless her line
@@ -475,7 +470,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
   end
 
   defp running_act(resident_id) do
-    case Scope.resident(resident_id, fn -> Store.work_queue() end) do
+    case Scope.resident(resident_id, fn -> Store.work_line() end) do
       %{running_act: act} -> act
       nil -> nil
     end
@@ -484,9 +479,19 @@ defmodule Oneiroi.Sunna.WorkLoop do
   defp slot?("slot:" <> _), do: true
   defp slot?(_artifact), do: false
 
-  defp refused_words({:error, %{meaning: meaning}}) when is_binary(meaning), do: meaning
+  # What failed named first (sunna#130), then the rule.
+  defp refused_words({:error, %{meaning: meaning} = e}) when is_binary(meaning) do
+    case named(e) do
+      named when is_binary(named) -> "#{named} (#{meaning})"
+      _unnamed -> meaning
+    end
+  end
+
   defp refused_words(:no_port), do: "this deployment has no promotion port"
   defp refused_words(other), do: inspect(other)
+
+  defp named(%{details: details}) when is_list(details), do: Keyword.get(details, :named)
+  defp named(_e), do: nil
 
   defp start_or_pass(resident_id, %{type: "promote-to-house", artifact: "house/" <> _} = card) do
     her = Actor.new(:resident, resident_id)
@@ -537,18 +542,18 @@ defmodule Oneiroi.Sunna.WorkLoop do
         bound = Config.fetch!(:sunna, :work_runs_an_activity)
         runs = Scope.resident(resident_id, fn -> Store.work_activity_runs() end)
 
-        order = Queues.open_order(h)
+        order = QueueReads.open_order(h)
 
         # Hers, and her Claude Code's waiting on her handoff (sunna#117).
         handoffs =
           h
-          |> Queues.waiting_on("claude-code:#{resident_id}")
+          |> QueueReads.waiting_on(Assignee.print(Assignee.claude_code(resident_id)))
           |> Map.fetch!(:ready)
           |> Enum.filter(&handoff?(resident_id, &1))
 
         {spent, left} =
           h
-          |> Queues.waiting_on("resident:#{resident_id}")
+          |> QueueReads.waiting_on(her(resident_id))
           |> Map.fetch!(:ready)
           |> Enum.filter(&(&1.view in ["ready", "active"]))
           |> Kernel.++(handoffs)
@@ -595,7 +600,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
              label: run_label(card)
            ),
          {:ok, [_started]} <-
-           dispatch(%Commands.StartActivityRun{
+           WorkRouter.dispatch_sited(%Commands.StartActivityRun{
              actor: @actor,
              at: Clock.now(),
              id: resident_id,
@@ -603,7 +608,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
              task: card.task,
              act: card.act,
              session_key: key,
-             day: Schedules.local_day(Schedules.local_now(resident_id))
+             day: Ticks.local_day(Schedules.local_now(resident_id))
            }) do
       worker().enqueue_activity(resident_id, key, card, 1)
       {:started, card.act}
@@ -616,8 +621,13 @@ defmodule Oneiroi.Sunna.WorkLoop do
   # A ready activity is hers once her run starts; an active one already is.
   # Her Claude Code's is handed off, never taken (sunna#117).
   defp taken(%{view: "active"}, _her), do: :ok
-  defp taken(%{assignee: "claude-code:" <> _}, _her), do: :ok
-  defp taken(card, her), do: Queues.take(card.household, card.task, card.act, her)
+
+  defp taken(card, her) do
+    case Assignee.parse(card.assignee) do
+      {:ok, %Assignee{kind: :claude_code}} -> :ok
+      _other -> Queues.take(card.household, card.task, card.act, her)
+    end
+  end
 
   @doc """
   Turn `n` of an activity's run (sunna#86): the first opens on the
@@ -659,7 +669,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
   # on the witness's bell); the line rests until one of them resumes it.
   defp activity_carry_on(resident_id, _key, {h, task, act}, _n, %{stopped: by}) do
     with {:ok, _} <-
-           dispatch(%Commands.EndActivityRun{
+           WorkRouter.dispatch_sited(%Commands.EndActivityRun{
              actor: @actor,
              at: Clock.now(),
              id: resident_id,
@@ -694,7 +704,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
   # decided, blocked, failed, skipped or reassigned. Read off the run
   # itself, which names its task and household.
   defp moved?(resident_id, act) do
-    case Scope.resident(resident_id, fn -> Store.work_queue() end) do
+    case Scope.resident(resident_id, fn -> Store.work_line() end) do
       %{running_act: ^act, running_household: h, running_task: task}
       when is_binary(h) and is_integer(task) ->
         not still_hers?(resident_id, h, task, act)
@@ -706,9 +716,9 @@ defmodule Oneiroi.Sunna.WorkLoop do
 
   # Whether the activity is still hers to work: assigned to her and live.
   defp still_hers?(resident_id, h, task, act) do
-    with %{layers: layers} <- Queues.task(h, task),
+    with %{layers: layers} <- QueueReads.task(h, task),
          %{} = a <- Enum.find(List.flatten(layers), &(&1.act_id == act)) do
-      (a.assignee == "resident:#{resident_id}" and a.view in ["ready", "active"]) or
+      (a.assignee == her(resident_id) and a.view in ["ready", "active"]) or
         handoff?(resident_id, a)
     else
       _gone -> false
@@ -719,9 +729,12 @@ defmodule Oneiroi.Sunna.WorkLoop do
   # witness, 2026-11-27: "the hand off should automatically go through the
   # Oneiroi resident"): hers to hand off, in a run of her line, never
   # taken, since the taking is her Claude Code's.
+  # Her own assignee string, as the queue stores it.
+  defp her(resident_id), do: Assignee.print(Assignee.resident(resident_id))
+
   defp handoff?(resident_id, a),
     do:
-      a.assignee == "claude-code:#{resident_id}" and a.view == "ready" and
+      a.assignee == Assignee.print(Assignee.claude_code(resident_id)) and a.view == "ready" and
         Map.get(a, :handed_off) != true
 
   @doc "An activity run's closing turn (sunna#86): she records where it stands with her queue tools; then the run ends and the next check comes."
@@ -753,7 +766,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
 
   defp activity_close(resident_id, act, result) do
     ended =
-      dispatch(%Commands.EndActivityRun{
+      WorkRouter.dispatch_sited(%Commands.EndActivityRun{
         actor: @actor,
         at: Clock.now(),
         id: resident_id,
@@ -775,12 +788,12 @@ defmodule Oneiroi.Sunna.WorkLoop do
   defp running_act?(resident_id, act, key) do
     match?(
       %{running_act: ^act, running_key: ^key},
-      Scope.resident(resident_id, fn -> Store.work_queue() end)
+      Scope.resident(resident_id, fn -> Store.work_line() end)
     )
   end
 
   defp activity_note(resident_id, h, task, act, 1, left) do
-    page = Queues.task(h, task)
+    page = QueueReads.task(h, task)
     a = Enum.find(List.flatten(page.layers), &(&1.act_id == act))
 
     # Her Claude Code's activity opens on her handoff (sunna#117).
@@ -822,7 +835,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
   # (sunna#100): a restart or a crash cut it off mid-work, and this run
   # starts in a new conversation that would not otherwise know.
   defp cut_line(resident_id, act) do
-    case Scope.resident(resident_id, fn -> Store.work_queue() end) do
+    case Scope.resident(resident_id, fn -> Store.work_line() end) do
       %{cut_act: ^act, cut_key: key, cut_since: since, cut_at: at} when is_binary(key) ->
         "\n\n**Your last run of this activity was cut off.** It ran from #{stamp(since)} until the platform ended it at #{stamp(at)} (a restart or a crash took its turn; nothing you did). What it did is in its conversation, `#{key}`: read it with transcript_read before redoing anything, and carry on from where it got to."
 
@@ -861,7 +874,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
   defp free_time_since(resident_id) do
     window = DateTime.add(Clock.now(), -@free_time_window, :second)
 
-    case Scope.resident(resident_id, fn -> Store.work_queue() end) do
+    case Scope.resident(resident_id, fn -> Store.work_line() end) do
       %{care_skipped_at: %DateTime{} = skipped} ->
         if DateTime.compare(skipped, window) == :gt, do: skipped, else: window
 
@@ -891,10 +904,6 @@ defmodule Oneiroi.Sunna.WorkLoop do
     end
   end
 
-  defp spent(line),
-    do:
-      "holding: the work line is spent, #{dollars(line.spent)} of #{dollars(line.cap)} this #{line.period}; resuming when the period turns or the witness raises it"
-
   # The work line this period: nil when the witness set no cap (unlimited
   # while armed, sunna#35), with what is left otherwise.
   defp budget(resident_id) do
@@ -910,20 +919,22 @@ defmodule Oneiroi.Sunna.WorkLoop do
   defp runs_today(_resident_id, nil), do: 0
 
   defp runs_today(resident_id, state) do
-    if state.run_day == Schedules.local_day(Schedules.local_now(resident_id)),
+    if state.run_day == Ticks.local_day(Schedules.local_now(resident_id)),
       do: state.runs_on_day,
       else: 0
   end
 
   defp rest(resident_id, reason) do
+    words = WorkRest.text(reason)
+
     with {:ok, _} <-
-           dispatch(%Commands.RestWork{
+           WorkRouter.dispatch_sited(%Commands.RestWork{
              actor: @actor,
              at: Clock.now(),
              id: resident_id,
-             reason: reason
+             reason: words
            }),
-         do: {:rested, reason}
+         do: {:rested, words}
   end
 
   defp name(resident_id) do
@@ -958,22 +969,4 @@ defmodule Oneiroi.Sunna.WorkLoop do
   # Named at the call: the worker runs this module, so an alias here
   # would be a cycle `mix xref graph --format cycles` counts.
   defp worker, do: Module.concat([Oneiroi, Sunna, WorkWorker])
-
-  defp dispatch(command) do
-    case WorkRouter.dispatch(command) do
-      {:ok, events} ->
-        {:ok, events}
-
-      {:error, %Error{}} = refused ->
-        refused
-
-      # A bounded field over its bound (the command's own check), named,
-      # never read as a stream fault (sunna#36, platform report #7).
-      {:error, {:refused, problems}} when is_list(problems) ->
-        {:error, Error.new(:sunna_work_invalid, :sunna_work_field_bound)}
-
-      {:error, reason} ->
-        {:error, Error.caught(:sunna_dispatch_failed, :sunna_work_dispatch_failed, reason)}
-    end
-  end
 end

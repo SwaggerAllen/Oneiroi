@@ -113,8 +113,6 @@ defmodule Oneiroi.Janus.Framework.AcceptanceTest do
   # Scarlett's and the witness's view of her succession by tool.
   defp judge_tool(ctx, name, args), do: tool(ctx.scarlett, name, Map.put(args, :resident, "Lily"))
 
-  defp drain(queue), do: Succession.drain(queue)
-
   defp http(ctx, method, path, body \\ nil) do
     Phoenix.ConnTest.build_conn()
     |> Plug.Conn.put_req_header("authorization", "Bearer " <> ctx.token)
@@ -201,7 +199,7 @@ defmodule Oneiroi.Janus.Framework.AcceptanceTest do
            }) =~
              "meet"
 
-    drain(:janus_screening)
+    Succession.drain(:janus_screening)
     assert %{state: "consenting"} = Janus.succession(id)
     assert tool(ctx.lily, "succession_consent", %{yes: true, note: "Yes."}) =~ "recorded"
 
@@ -209,7 +207,7 @@ defmodule Oneiroi.Janus.Framework.AcceptanceTest do
              "recorded"
 
     :ok = Janus.final_answer(id, true, "Go ahead, as a rehearsal.", ctx.lily.actor)
-    drain(:janus_fork)
+    Succession.drain(:janus_fork)
     assert %{state: "rehearsed"} = Janus.succession(id)
     Map.put(ctx, :nominee, nominee)
   end
@@ -686,7 +684,12 @@ defmodule Oneiroi.Janus.Framework.AcceptanceTest do
     :ok = Janus.tag_answer(id, 2, "baseline", ctx.stranger, true, ctx.andrew)
 
     events = recorded(id)
-    accepted = for %Events.TagAccepted{tag_id: t} <- events, into: MapSet.new(), do: t
+    # An accepted durable id: set by her (janus#97), or accepted before.
+    accepted =
+      for %mod{tag_id: t} <- events,
+          mod in [Events.TagSet, Events.TagAccepted],
+          into: MapSet.new(),
+          do: t
 
     applications =
       for %mod{} = e <- events, mod in [Events.TagApplied, Events.TagRemoved], do: e
@@ -1047,7 +1050,7 @@ defmodule Oneiroi.Janus.Framework.AcceptanceTest do
     :ok = Janus.consent(id, false, "Not this one.", ctx.lily.actor)
     :ok = Janus.choose_next(id, "screen", "Again.", ctx.lily.actor)
     :ok = Janus.start_screening(id, "again", ctx.lily.actor)
-    drain(:janus_screening)
+    Succession.drain(:janus_screening)
 
     again = replay(id, 1)
     starts = of(again.events, Events.ScreeningStarted)
@@ -1243,7 +1246,7 @@ defmodule Oneiroi.Janus.Framework.AcceptanceTest do
         {"a judgment", Janus.judge_answer(id, 1, "A", %{category: "OBSERVED"}, her)},
         {"a judgment by run", Janus.judge_run(id, 1, %{category: "OBSERVED"}, ctx.andrew)},
         {"a tag", Janus.tag_answer(id, 1, "A", ctx.grew, true, her)},
-        {"a tag proposal", Janus.propose_tag(id, "late", "Too late.", her)},
+        {"a tag set", Janus.set_tag(id, "late", "Too late.", her)},
         {"a check again", Janus.check_again(id, "fake/dear", ctx.andrew)},
         {"a pool add", Janus.add_to_pool(id, "fake/dear", her)},
         # Already ready: an idempotent no-op at most, held below to

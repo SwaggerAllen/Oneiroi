@@ -162,16 +162,6 @@ defmodule Oneiroi.Seshat.PieceReviews do
   defp none(path),
     do: {:error, Error.new(:seshat_no_such_document, :seshat_pieces_no_such_document, path: path)}
 
-  defp dispatch(command) do
-    case PiecesRouter.dispatch(command) do
-      {:ok, _events} ->
-        :ok
-
-      {:error, %Error{}} = refused ->
-        refused
-
-      {:error, reason} ->
-        {:error, Error.caught(:seshat_dispatch_failed, :seshat_pieces_dispatch_failed, reason)}
-    end
-  end
+  defp dispatch(command),
+    do: with({:ok, _events} <- PiecesRouter.dispatch_sited(command), do: :ok)
 end

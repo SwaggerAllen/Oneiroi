@@ -38,11 +38,7 @@ defmodule OneiroiWeb.SearchTest do
     end)
 
     conn =
-      build_conn()
-      |> put_req_header("origin", OneiroiWeb.Endpoint.url())
-      |> post("/v1/session", %{email: account.email, password: Fixtures.password()})
-      |> recycle()
-      |> put_req_header("origin", OneiroiWeb.Endpoint.url())
+      login(account)
 
     {:ok,
      conn: conn, id: id, key: key, account: account, actor: actor, brain: brain, at: Clock.now()}
@@ -611,11 +607,7 @@ defmodule OneiroiWeb.SearchTest do
     resident = Fixtures.resident!(Fixtures.account!())
 
     conn =
-      build_conn()
-      |> put_req_header("origin", OneiroiWeb.Endpoint.url())
-      |> post("/v1/session", %{email: other.email, password: Fixtures.password()})
-      |> recycle()
-      |> put_req_header("origin", OneiroiWeb.Endpoint.url())
+      login(other)
 
     assert %{"error" => %{"kind" => "agathos_daimon_not_witnessed"}} =
              conn

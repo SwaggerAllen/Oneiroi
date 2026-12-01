@@ -6,4 +6,20 @@ defmodule Oneiroi.Kumbukumbu.Router do
     commands: "Oneiroi.Kumbukumbu.Commands",
     dispatching:
       ~w(OpenSession StartTurn CaptureTurn RecordContext RecordDisclosureVerdict RecordRetrieval ClaimTurn CompactSession FailCapture ResolveCaptureFailure ShareSession TagDomain)
+
+  alias Oneiroi.Kumbukumbu.Error
+
+  # What the command bus answers besides events or a sited refusal,
+  # built once for every caller (`Oneiroi.Router`, "The sited dispatch").
+  defp failed({:refused, problems} = refusal, _command),
+    do:
+      Error.caught(:kumbukumbu_command_refused, :kumbukumbu_router_refused, refusal,
+        problems: problems
+      )
+
+  defp failed(reason, command),
+    do:
+      Error.caught(:kumbukumbu_dispatch_failed, :kumbukumbu_router_dispatch, reason,
+        command: command.__struct__
+      )
 end

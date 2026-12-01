@@ -337,7 +337,10 @@ defmodule Oneiroi.Brain.TurnTest do
     assert reason =~ "fault"
 
     assert [%{turn_ref: "ref-crash-0001"}] =
-             eventually(fn -> Kumbukumbu.failures({:account, ctx.witness.id}) end, 4)
+             eventually(
+               fn -> Kumbukumbu.failures({:account, ctx.witness.id}) end,
+               &(length(&1) >= 4)
+             )
 
     assert {:ok, _s, [%{role: "user", content: "hello?"}]} =
              Kumbukumbu.transcript({:account, ctx.witness.id}, ctx.key)
@@ -433,7 +436,7 @@ defmodule Oneiroi.Brain.TurnTest do
                  {:ok, _s, messages} = Kumbukumbu.transcript({:account, ctx.witness.id}, ctx.key)
                  Enum.map(messages, & &1.content)
                end,
-               4
+               &(length(&1) >= 4)
              )
 
     # After the turn, a retry is still the same message: the store knows it.
@@ -506,7 +509,7 @@ defmodule Oneiroi.Brain.TurnTest do
                  {:ok, _s, messages} = Kumbukumbu.transcript({:account, ctx.witness.id}, ctx.key)
                  for m <- messages, m.role in ["user", "assistant"], do: m.content
                end,
-               5
+               &(length(&1) >= 5)
              )
 
     seen = events(id, ctx.key)
@@ -536,17 +539,6 @@ defmodule Oneiroi.Brain.TurnTest do
 
       _gone ->
         :ok
-    end
-  end
-
-  defp eventually(read, count, tries \\ 50) do
-    value = read.()
-
-    if length(value) >= count or tries == 0 do
-      value
-    else
-      Process.sleep(20)
-      eventually(read, count, tries - 1)
     end
   end
 end

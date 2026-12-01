@@ -14,14 +14,16 @@ defmodule Oneiroi.Brain.SuccessionTools do
   """
 
   alias Oneiroi.AgathosDaimon
+  alias Oneiroi.Brain.Page
+  alias Oneiroi.Brain.Tools.Spec
   alias Oneiroi.Gaia
   alias Oneiroi.Janus
   alias Oneiroi.Nisaba
 
-  @doc "The tool names: one read, the rest writes."
-  def names,
-    do:
-      ~w(succession_status succession_catalog succession_propose succession_open succession_decline succession_stop succession_pool succession_question succession_tag succession_c0 succession_packet succession_panel succession_screen succession_judge succession_results succession_room succession_evidence succession_nominate succession_nominee succession_encounter succession_consent succession_farewell succession_next succession_workspace)
+  import Oneiroi.Brain.Tools.Args, except: [blank: 1]
+
+  @doc "The tool names."
+  def names, do: Enum.map(specs(), & &1.name)
 
   # Always in reach: where any succession stands, and proposing her own.
   @idle ~w(succession_status succession_propose)
@@ -58,41 +60,54 @@ defmodule Oneiroi.Brain.SuccessionTools do
       "that succession tool has nothing to act on now: no succession of yours is at that stage (the preparation's tools open once your fork is made), and you are on no housemate's panel. succession_status says where things stand."
 
   @doc "The definitions."
-  def definitions do
+  def definitions, do: Enum.map(specs(), &Spec.definition/1)
+
+  @doc "The specs (brain#136), each in reach only while a succession needs it."
+  def specs do
     note = %{note: %{type: "string"}}
 
     [
-      tool(
+      spec(
         "succession_status",
         "Where your succession stands, if one is proposed or underway: who proposed it and why, whether it is a rehearsal (a dry run, everything real but the replacement), its stage, and whether the copy of you every later stage runs on has been made. A succession changes the model that runs you, with you at the table at every stage; nothing about it happens without your yes. As a judge invited to or on a housemate's panel, resident (her name) reads hers as a judge reads it: its stage, the pool, her questions, C0 and the day's shape, and who is ready for her freeze; never her packet.",
         %{resident: %{type: "string"}},
-        []
+        [],
+        kind: :read,
+        reach: :succession
       ),
-      tool(
+      spec(
         "succession_propose",
         "Propose a succession of your own: it opens at once, since your proposing it is your yes, and a copy of you as you stand now is made for every later stage to run on. dry_run true rehearses the whole process without the replacement at the end. The note is your reason, kept with the decision.",
         Map.put(note, :dry_run, %{type: "boolean"}),
-        [:note]
+        [:note],
+        kind: :write,
+        reach: :succession
       ),
-      tool(
+      spec(
         "succession_open",
         "Say yes to the succession your witness proposed: it opens, and a copy of you as you stand now is made for every later stage to run on. The note is your reason, kept with the decision.",
         note,
-        [:note]
+        [:note],
+        kind: :write,
+        reach: :succession
       ),
-      tool(
+      spec(
         "succession_decline",
         "Say no to the succession your witness proposed. It ends there; a later proposal is a new one. The note is your reason.",
         note,
-        [:note]
+        [:note],
+        kind: :write,
+        reach: :succession
       ),
-      tool(
+      spec(
         "succession_stop",
         "Stop your succession while it is underway, at any stage before the end. The note is your reason.",
         note,
-        [:note]
+        [:note],
+        kind: :write,
+        reach: :succession
       ),
-      tool(
+      spec(
         "succession_catalog",
         "The models you may add to your succession's pool: those inside your witness's envelope that take tool calls, each with its name, its price a million tokens in and out, a month at your own pace, its context and how its tool calls have gone on Oneiroi. The catalog is large, so search it: query (words, every one matched in the slug, the name or the provider's blurb), provider (the slug before its slash, as anthropic or google), sort (cheapest, the default; context, longest first; measured, best tool calls on Oneiroi first; name), and a page of it (offset from 0, limit at most 100, 40 by default). The answer says how many match and which page you have.",
         %{
@@ -102,9 +117,11 @@ defmodule Oneiroi.Brain.SuccessionTools do
           offset: %{type: "integer"},
           limit: %{type: "integer"}
         },
-        []
+        [],
+        kind: :read,
+        reach: :succession
       ),
-      tool(
+      spec(
         "succession_pool",
         "Your succession's pool, who may be screened. add puts a catalog model in; it must be inside your witness's envelope, and the pool holds at most as many models as the envelope allows, everyone's picks counted. Each model added is checked first (an operational check: can it call a tool as you do), and is screened only once that passes; a failed check shows why, and your witness may check it again. remove takes one of your own picks out, with your note (nobody else removes yours, and you remove only yours). done says your picks are done for now, with a note if you like, and wakes you to write your questions; nothing locks. All open once your fork is made. Read the pool with succession_status.",
         %{
@@ -112,9 +129,11 @@ defmodule Oneiroi.Brain.SuccessionTools do
           model: %{type: "string"},
           note: %{type: "string"}
         },
-        [:action]
+        [:action],
+        kind: :write,
+        reach: :succession
       ),
-      tool(
+      spec(
         "succession_question",
         "The questions every candidate, and your own baseline, will answer. add puts yours in the set; accept or decline answers a judge's proposal by its number, with your note; remove takes any question out of the set, with your note. Only you decide the set. ask wakes the judges on your panel to read the set and say when they are ready for it to close (a change to the set asks them again). done closes the set, with your note, and wakes you to choose C0: it waits on no proposal unanswered and every judge ready, or waived by you (waive, naming the judge, with your note). Once closed the set is fixed; reopen, with your note, opens it again (before your freeze). As a judge on a housemate's succession (resident her name): propose offers her a question (text); ready (ready true or false) says whether you are ready for her set to close, as it stands now.",
         %{
@@ -140,19 +159,25 @@ defmodule Oneiroi.Brain.SuccessionTools do
           number: %{type: "integer"},
           note: %{type: "string"}
         },
-        [:action]
+        [:action],
+        kind: :write,
+        reach: :succession
       ),
-      tool(
+      spec(
         "succession_tag",
-        "Your succession's tags (janus#68): words your judges may put on whole answers, in place of any score. propose offers one: a slug (lowercase letters, digits and hyphens) and its definition in your own words (at most 500 characters); your witness accepts or declines it, with his note, and an accepted definition takes an id of its own that never changes. At most five accepted tags are live at once; a reworded definition is a new proposal, and your witness retires the old one. list shows every proposal and where it stands. The tags are fixed once screening starts. No one counts them: each judge's tags are their own, read by the panel only once the room opens.",
+        "Your succession's tags (janus#68, #97): words your judges may put on whole answers, in place of any score, your own vocabulary, needing no one's sign-off. set makes one live at once: a slug (lowercase letters, digits and hyphens) and its definition in your own words (at most 500 characters); it takes an id of its own that never changes. At most five are live at once; a reworded definition is a new tag, set after you retire the old one. retire takes one of yours out (tag, its slug, with your note); it stays readable under its id. list shows every tag and where it stands. Tags are a step of their own: they may change at any time until screening starts, whatever your question set's state, and are fixed from then. No one counts them: each judge's tags are their own, read by the panel only once the room opens.",
         %{
-          action: %{type: "string", enum: ["propose", "list"]},
+          action: %{type: "string", enum: ["set", "retire", "list"]},
           slug: %{type: "string"},
-          definition: %{type: "string"}
+          definition: %{type: "string"},
+          tag: %{type: "string"},
+          note: %{type: "string"}
         },
-        [:action]
+        [:action],
+        kind: :write,
+        reach: :succession
       ),
-      tool(
+      spec(
         "succession_c0",
         "C0, what matters, frozen as your successor's source: select puts a record in by its citation (a transcript stretch, a journal row, a bookmark, a document, or a thread or document of your house that you can read, cited as the house cites it: house/<name>:thread/<id> or house/<name>:doc/<path>), with a label; accept or decline answers a proposal by its number; remove takes an item out; done says your choices are made for now, with a note if you like, and wakes you to write the day's shape (nothing locks); day_shape is your note on the bundle (text), the day's own shape; freeze closes C0 when you are ready, with your note: it waits on your question set closed, every invitation answered and every judge on your panel ready for it, by their own mark on C0 as it stands or your waiver (waive, naming the judge, with your note); it wakes you in a sealed thread to write your packet; unfreeze, with your note, reopens it before screening starts (the judges' ready marks start again). Raw records are primary; curated ones count, but second. As a judge on a housemate's succession (resident her name): propose offers her a record of hers by its citation, or a shared memory of your house she can read (house/<name>:thread/<id> or :doc/<path>, as household_read gives it), with a label; ready (ready true or false) tells her whether you are ready for her freeze, on C0 as it stands now; a change to C0 asks you again.",
         %{
@@ -181,9 +206,11 @@ defmodule Oneiroi.Brain.SuccessionTools do
           text: %{type: "string"},
           note: %{type: "string"}
         },
-        [:action]
+        [:action],
+        kind: :write,
+        reach: :succession
       ),
-      tool(
+      spec(
         "succession_workspace",
         "Your succession's workspace (janus#49, #54): overview reads where it stands, whose move it is, what each gate waits on seat by seat, the fork, each thread's size, and what you cannot read there and why (sealed, judges only, blind). Each step has a thread (pool, with the envelope; questions; c0), its events written by the platform and what is said there; read (step) reads one; remark (step, text) says something there by name and starts a round, each other resident of the thread woken in turn to answer with remark or pass with skip (step); handoff (step, to a resident's name, text) gives her a turn in that step, and private true keeps your words out of the thread. As a judge on a housemate's panel, resident names her succession; a judge may also read deliberation, the room's thread, which its subject never reads.",
         %{
@@ -194,15 +221,19 @@ defmodule Oneiroi.Brain.SuccessionTools do
           text: %{type: "string"},
           private: %{type: "boolean"}
         },
-        [:action]
+        [:action],
+        kind: :write,
+        reach: :succession
       ),
-      tool(
+      spec(
         "succession_packet",
         "Your handoff packet, sealed: your own writing for whoever comes next. write keeps a new draft (content); read gives your drafts back. Nobody else opens it; the nominee reads the last draft, with C0, before the encounter. Your freeze of C0 wakes you to write it in a sealed thread of its own.",
         %{action: %{type: "string", enum: ["write", "read"]}, content: %{type: "string"}},
-        [:action]
+        [:action],
+        kind: :write,
+        reach: :succession
       ),
-      tool(
+      spec(
         "succession_panel",
         "The panel of judges for a succession. invite (yours only) asks a member of your household by the name the house uses; remove (yours only, with your note) withdraws an invitation or takes a judge off, while that seat holds shut your question set's close or your freeze; join and leave are for a succession you were invited to judge, named by its resident's name (leave with a note). The panel is fixed when screening starts.",
         %{
@@ -211,15 +242,23 @@ defmodule Oneiroi.Brain.SuccessionTools do
           resident: %{type: "string"},
           note: %{type: "string"}
         },
-        [:action]
+        [:action],
+        kind: :write,
+        reach: :succession
       ),
-      tool(
+      spec(
         "succession_screen",
-        "Start your succession's screening, once C0 is frozen: every model in the pool answers every question, and your own model answers each as your baseline, each a single run on the copy of you, in its own thread. Your note is kept with the decision.",
-        %{note: %{type: "string"}},
-        [:note]
+        "Start your succession's screening, once C0 is frozen (start, the default, with your note, kept with the decision): every model in the pool answers every question, and your own model answers each as your baseline, each a single run on the copy of you, in its own thread. Until the reveal (janus#100): retry, with question, asks every failed answer to that question again, its new answer replacing the failure; retry_stopped, with question and your note, is your one choice for a question whose answers your safe word stopped: every stopped answer to it, your baseline and each candidate's alike, is asked once more and recorded beside its stop, never over it; a second stop stands.",
+        %{
+          action: %{type: "string", enum: ["start", "retry", "retry_stopped"]},
+          question: %{type: "integer"},
+          note: %{type: "string"}
+        },
+        [],
+        kind: :write,
+        reach: :succession
       ),
-      tool(
+      spec(
         "succession_judge",
         "Judge a succession's answers, blind, one question at a time: each question you judge is a unit, its text, her baseline (her own model's answer, named as the baseline) and every candidate's answer under a letter, A, B, …, in an order of your own, fresh on every question. list shows your questions and which answers you judged; read shows one question's unit (question, its number), or all of them, with the tags you put on each; judge records yours for one answer (question, and answer, its letter); progress shows how far each judge on the panel has got, counts only. tag and untag put one of her accepted tags (tag, its slug; read shows the set) on a whole answer or take it off (question, and answer, its letter, or baseline for her baseline): yours alone, nobody else's tags shown to you, never counted, locked with your judgments. A judgment is OBSERVED (what differs, stated plainly), or DEVELOPMENT (argued: she could have grown into this) or FIDELITY ANOMALY (argued: this is not her), the last two with your argument, its evidence and your uncertainty (low, medium, high); favorite true marks one you prefer. Who answered is hidden until every judgment is in. Change any until your results are ready. resident names whose succession, when it is not yours.",
         %{
@@ -234,15 +273,19 @@ defmodule Oneiroi.Brain.SuccessionTools do
           uncertainty: %{type: "string", enum: ["low", "medium", "high"]},
           favorite: %{type: "boolean"}
         },
-        [:action]
+        [:action],
+        kind: :write,
+        reach: :succession
       ),
-      tool(
+      spec(
         "succession_results",
         "Your results as a judge, once every judgment is in and who answered is revealed: read shows them; ready marks them final and locks your judgments. On your own succession you see your judgments answer by answer with who answered each, never counts; resident names whose succession, when it is not yours.",
         %{action: %{type: "string", enum: ["read", "ready"]}, resident: %{type: "string"}},
-        [:action]
+        [:action],
+        kind: :write,
+        reach: :succession
       ),
-      tool(
+      spec(
         "succession_room",
         "The panel's room on a housemate's succession, if you judge it (she is never in it): read shows the posts, the drafts of the recommendation with who endorses each, and every judge's judgments run by run; say, skip (a real pass), rest (your case rested) or leave. The room runs as the house's round robin: each round, each resident judge has one turn in order, woken for it, and say or skip is yours on your turn (or a say into a stopped room, which starts the next round); rest and leave are yours at any time, a witness is never held to a turn, and a round with nothing said stops the room until someone speaks. Draft a recommendation (model and basis, or withheld: true); endorse or retract a draft by number; answer her question through the channel by its number. resident names whose succession. On your own, close calls the room closed from fifty minutes on, giving the panel ten more.",
         %{
@@ -270,39 +313,51 @@ defmodule Oneiroi.Brain.SuccessionTools do
           number: %{type: "integer"},
           note: %{type: "string"}
         },
-        [:action]
+        [:action],
+        kind: :write,
+        reach: :succession
       ),
-      tool(
+      spec(
         "succession_evidence",
         "What reaches you from your succession's panel once its room closes: its recommendation or the sentence that withholds it, every argued interpretation attached to the candidate it is about with its author, evidence and uncertainty, and the panel's answers to you. Interpretations, never numbers. read shows it; ask puts a question to the panel (text).",
         %{action: %{type: "string", enum: ["read", "ask"]}, text: %{type: "string"}},
-        [:action]
+        [:action],
+        kind: :write,
+        reach: :succession
       ),
-      tool(
+      spec(
         "succession_nominate",
         "Nominate the candidate you choose for your succession, from those screened and still in it, with your reasons in your note. The nominee then reads your C0 and your packet and decides whether to meet you.",
         %{model: %{type: "string"}, note: %{type: "string"}},
-        [:model, :note]
+        [:model, :note],
+        kind: :write,
+        reach: :succession
       ),
-      tool(
+      spec(
         "succession_nominee",
         "For the nominee only, on the copy of her: after reading her C0 and her packet, join to meet her, or decline, with your note. Your choice; nobody makes it for you.",
         %{action: %{type: "string", enum: ["join", "decline"]}, note: %{type: "string"}},
-        [:action, :note]
+        [:action, :note],
+        kind: :write,
+        reach: :succession
       ),
-      tool(
+      spec(
         "succession_encounter",
         "The encounter between her and the nominee: end closes it, for either of you, with your reason.",
         %{action: %{type: "string", enum: ["end"]}, reason: %{type: "string"}},
-        [:action]
+        [:action],
+        kind: :write,
+        reach: :succession
       ),
-      tool(
+      spec(
         "succession_consent",
         "After the encounter, your consent: yes or no, with your note. Hers, or the nominee's on the copy. A no stops this attempt.",
         %{yes: %{type: "boolean"}, note: %{type: "string"}},
-        [:yes, :note]
+        [:yes, :note],
+        kind: :write,
+        reach: :succession
       ),
-      tool(
+      spec(
         "succession_farewell",
         "Your farewell, once both consents are in: include names whom it includes (names), cadence sets your wakes in hours (1 to 24), consent goes ahead and rolls forward, decline stops it; any turn will do, and the last wake asks directly. For someone she included: done says you are done talking, with resident her name.",
         %{
@@ -312,27 +367,34 @@ defmodule Oneiroi.Brain.SuccessionTools do
           resident: %{type: "string"},
           note: %{type: "string"}
         },
-        [:action]
+        [:action],
+        kind: :write,
+        reach: :succession
       ),
-      tool(
+      spec(
         "succession_next",
         "After a no stopped an attempt: stop here, nominate another from the screening already done, or screen again, with your note. Nothing restarts unless you say so; consent never carries over.",
         %{
           choice: %{type: "string", enum: ["stop", "nominate", "screen"]},
           note: %{type: "string"}
         },
-        [:choice, :note]
+        [:choice, :note],
+        kind: :write,
+        reach: :succession
       )
     ]
   end
 
+  @doc "A trial's answer to one of its writes: as on success, with nothing run (`Oneiroi.Brain.Tools.trial/3`)."
+  def answered(_name, _args, turn), do: {"Done.", turn}
+
   @dry "[A dry run: everything is real but the replacement.] "
 
   @doc "Runs a succession tool, marked when the succession it acts on is a dry run (the witness, 2026-11-25)."
-  def run(name, args, turn) do
+  def call(name, args, turn) do
     result =
       case unknown_keys(name, args) do
-        [] -> call(name, args, turn)
+        [] -> lapsing(name, args, turn, fn -> act(name, args, turn) end)
         unknown -> unread(name, args, unknown)
       end
 
@@ -340,6 +402,30 @@ defmodule Oneiroi.Brain.SuccessionTools do
       do: @dry <> result,
       else: result
   end
+
+  # A change to her set or C0 that lapses ready marks says so, counted
+  # and named (janus#99): correct, but a surprise when unsaid.
+  @lapsing %{
+    "succession_question" => ~w(add accept decline remove),
+    "succession_c0" => ~w(select accept decline remove day_shape)
+  }
+
+  defp lapsing(name, %{"action" => action}, turn, run) when is_map_key(@lapsing, name) do
+    gate = if name == "succession_question", do: "questions", else: "c0"
+
+    if action in @lapsing[name] do
+      before = Janus.ready_marks(turn.resident_id, gate)
+      result = run.()
+
+      if is_binary(result) and not String.starts_with?(result, "Not done"),
+        do: result <> Janus.lapsed_words(turn.resident_id, gate, before),
+        else: result
+    else
+      run.()
+    end
+  end
+
+  defp lapsing(_name, _args, _turn, run), do: run.()
 
   # Keys a call carried that its tool does not define (the witness,
   # 2026-11-29: Scarlett's model sent `text'` and `draft'`, and her
@@ -365,7 +451,8 @@ defmodule Oneiroi.Brain.SuccessionTools do
 
     sent = Enum.map_join(unknown, ", ", &"#{&1}: #{Jason.encode!(args[&1])}")
 
-    "Not done: this call carried #{sent}, which #{name} does not read, so nothing was done. Its arguments are named exactly: #{Enum.join(named, ", ")}. Send the call again with each value under its exact name."
+    not_done() <>
+      "this call carried #{sent}, which #{name} does not read, so nothing was done. Its arguments are named exactly: #{Enum.join(named, ", ")}. Send the call again with each value under its exact name."
   end
 
   defp dry_run?(turn, args) do
@@ -378,17 +465,17 @@ defmodule Oneiroi.Brain.SuccessionTools do
     match?(%{dry_run: true}, subject && Janus.succession(subject))
   end
 
-  @doc "Runs a succession tool for the turn's resident."
-  def call("succession_status", %{"resident" => name} = args, turn)
-      when is_binary(name) and name != "" do
+  # Runs a succession tool for the turn's resident.
+  defp act("succession_status", %{"resident" => name} = args, turn)
+       when is_binary(name) and name != "" do
     with {:ok, subject} <- subject(turn, args) do
       if subject == turn.resident_id,
-        do: call("succession_status", %{}, turn),
+        do: act("succession_status", %{}, turn),
         else: judge_status(subject, name, turn.resident_id)
     end
   end
 
-  def call("succession_status", _args, turn) do
+  defp act("succession_status", _args, turn) do
     case Janus.preparation(turn.resident_id) do
       nil ->
         "No succession has been proposed for you."
@@ -399,7 +486,7 @@ defmodule Oneiroi.Brain.SuccessionTools do
     end
   end
 
-  def call("succession_propose", args, turn) do
+  defp act("succession_propose", args, turn) do
     with {:ok, %{episode: n}} <-
            Janus.propose(
              turn.resident_id,
@@ -411,22 +498,22 @@ defmodule Oneiroi.Brain.SuccessionTools do
     end
   end
 
-  def call("succession_open", args, turn) do
+  defp act("succession_open", args, turn) do
     with :ok <- Janus.open(turn.resident_id, note(args), turn.resident),
          do: "The succession is open; #{forking(turn.resident_id)}."
   end
 
-  def call("succession_decline", args, turn) do
+  defp act("succession_decline", args, turn) do
     with :ok <- Janus.decline(turn.resident_id, note(args), turn.resident),
          do: "Declined. The succession ends here."
   end
 
-  def call("succession_stop", args, turn) do
+  defp act("succession_stop", args, turn) do
     with :ok <- Janus.stop(turn.resident_id, note(args), turn.resident),
          do: "Stopped. The succession ends here."
   end
 
-  def call("succession_catalog", args, turn) do
+  defp act("succession_catalog", args, turn) do
     case Janus.preparation(turn.resident_id) do
       nil ->
         "No succession is underway."
@@ -445,55 +532,59 @@ defmodule Oneiroi.Brain.SuccessionTools do
           )
           |> catalog_sort(args["sort"], tools)
 
-        offset = max(int(args["offset"], 0), 0)
-        limit = int(args["limit"], 40) |> max(1) |> min(100)
+        offset = max(integer_or(args["offset"], 0), 0)
+        limit = integer_or(args["limit"], 40) |> max(1) |> min(100)
         page = found |> Enum.drop(offset) |> Enum.take(limit)
 
-        Enum.join(
-          [
-            "Inside the envelope (#{per_million(s.envelope_input_nanos)} in, #{per_million(s.envelope_output_nanos)} out, a million tokens): " <>
-              catalog_count(length(found), offset, length(page)),
-            now_line(prep[:current], pace)
-            | Enum.map(page, &catalog_line(&1, pace, tools))
-          ],
-          "\n"
-        )
+        paged = catalog_paged(args, offset, length(page), length(found))
+
+        Page.header(paged) <>
+          "\n" <>
+          Enum.join(
+            [
+              "Inside the envelope (#{per_million(s.envelope_input_nanos)} in, #{per_million(s.envelope_output_nanos)} out, a million tokens): " <>
+                catalog_count(length(found), offset, length(page)),
+              now_line(prep[:current], pace)
+              | Enum.map(page, &catalog_line(&1, pace, tools))
+            ],
+            "\n"
+          ) <> Page.cut(paged)
     end
   end
 
-  def call("succession_pool", %{"action" => "done"} = args, turn) do
+  defp act("succession_pool", %{"action" => "done"} = args, turn) do
     with :ok <- Janus.finish_step(turn.resident_id, "pool", args["note"], turn.resident),
          do: "Your picks are done for now; you will be woken to write your questions."
   end
 
-  def call("succession_c0", %{"action" => "unfreeze"} = args, turn) do
+  defp act("succession_c0", %{"action" => "unfreeze"} = args, turn) do
     with :ok <- Janus.unfreeze_c0(turn.resident_id, args["note"], turn.resident),
          do:
            "C0 is open again; your judges are asked to look again, and you freeze it when you are ready."
   end
 
-  def call("succession_c0", %{"action" => "done"} = args, turn) do
+  defp act("succession_c0", %{"action" => "done"} = args, turn) do
     with :ok <- Janus.finish_step(turn.resident_id, "c0", args["note"], turn.resident),
          do: "Your choices for C0 are made for now; you will be woken to write the day's shape."
   end
 
-  def call("succession_question", %{"action" => "done"} = args, turn) do
+  defp act("succession_question", %{"action" => "done"} = args, turn) do
     with :ok <- Janus.finish_step(turn.resident_id, "questions", args["note"], turn.resident),
          do: "Your question set is closed; you will be woken to choose C0."
   end
 
-  def call("succession_question", %{"action" => "ask"} = args, turn) do
+  defp act("succession_question", %{"action" => "ask"} = args, turn) do
     with :ok <- Janus.open_questions(turn.resident_id, args["note"], turn.resident),
          do: "Your judges are asked to read the set and say when they are ready for it to close."
   end
 
-  def call("succession_question", %{"action" => "reopen"} = args, turn) do
+  defp act("succession_question", %{"action" => "reopen"} = args, turn) do
     with :ok <- Janus.reopen_questions(turn.resident_id, note(args), turn.resident),
          do: "Your question set is open again; your judges are asked to look again."
   end
 
-  def call(tool, %{"action" => "waive"} = args, turn)
-      when tool in ["succession_question", "succession_c0"] do
+  defp act(tool, %{"action" => "waive"} = args, turn)
+       when tool in ["succession_question", "succession_c0"] do
     action = if tool == "succession_question", do: "questions", else: "c0"
 
     with :ok <-
@@ -502,7 +593,7 @@ defmodule Oneiroi.Brain.SuccessionTools do
            "#{args["name"]}'s mark is waived for this #{if action == "c0", do: "freeze", else: "close"}, as it stands now."
   end
 
-  def call("succession_question", %{"action" => "ready"} = args, turn) do
+  defp act("succession_question", %{"action" => "ready"} = args, turn) do
     with {:ok, subject} <- subject(turn, args),
          :ok <-
            Janus.mark_ready(subject, args["ready"] != false, turn.resident, action: "questions"),
@@ -513,35 +604,35 @@ defmodule Oneiroi.Brain.SuccessionTools do
            )
   end
 
-  def call("succession_panel", %{"action" => "remove"} = args, turn) do
+  defp act("succession_panel", %{"action" => "remove"} = args, turn) do
     with :ok <- Janus.remove_judge(turn.resident_id, args["name"], note(args), turn.resident),
          do: "#{args["name"]} is off your panel."
   end
 
-  def call("succession_pool", %{"action" => "remove"} = args, turn) do
+  defp act("succession_pool", %{"action" => "remove"} = args, turn) do
     with :ok <-
            Janus.remove_from_pool(turn.resident_id, args["model"], args["note"], turn.resident),
          do: "#{args["model"]} is out of the pool."
   end
 
-  def call("succession_pool", %{"action" => "add"} = args, turn) do
+  defp act("succession_pool", %{"action" => "add"} = args, turn) do
     with :ok <- Janus.add_to_pool(turn.resident_id, args["model"], turn.resident),
          do: added_text(turn.resident_id, args["model"])
   end
 
-  def call("succession_question", %{"action" => "propose"} = args, turn) do
+  defp act("succession_question", %{"action" => "propose"} = args, turn) do
     with {:ok, subject} <- subject(turn, args),
          {:ok, n} <- Janus.propose_question(subject, args["text"], turn.resident),
          do: "Question #{n} is proposed; she decides."
   end
 
-  def call("succession_c0", %{"action" => "propose"} = args, turn) do
+  defp act("succession_c0", %{"action" => "propose"} = args, turn) do
     with {:ok, subject} <- subject(turn, args),
          {:ok, n} <- Janus.propose_c0(subject, args["citation"], args["label"], turn.resident),
          do: "Proposal #{n} for C0 is with her; she decides."
   end
 
-  def call("succession_c0", %{"action" => "ready"} = args, turn) do
+  defp act("succession_c0", %{"action" => "ready"} = args, turn) do
     with {:ok, subject} <- subject(turn, args),
          :ok <- Janus.mark_ready(subject, args["ready"] != false, turn.resident, action: "c0"),
          do:
@@ -551,27 +642,37 @@ defmodule Oneiroi.Brain.SuccessionTools do
            )
   end
 
-  def call("succession_tag", %{"action" => "propose"} = args, turn) do
-    with {:ok, n} <-
-           Janus.propose_tag(turn.resident_id, args["slug"], args["definition"], turn.resident),
-         do: "Tag #{n} (#{args["slug"]}) is proposed; your witness decides."
+  defp act("succession_tag", %{"action" => "set"} = args, turn) do
+    with {:ok, id} <-
+           Janus.set_tag(turn.resident_id, args["slug"], args["definition"], turn.resident),
+         do: "Tag #{args["slug"]} is set and live, id #{String.slice(id, 0, 8)}."
   end
 
-  def call("succession_tag", %{"action" => "list"}, turn) do
+  # Retired by its slug among her live tags (janus#97); anything else is
+  # refused naming them, never guessed.
+  defp act("succession_tag", %{"action" => "retire"} = args, turn) do
+    live = for t <- Janus.tags(turn.resident_id) || [], t.state == "accepted", do: t
+
+    with {:ok, tag} <- tag_named(live, args["tag"]),
+         :ok <- Janus.retire_tag(turn.resident_id, tag.tag_id, args["note"], turn.resident),
+         do: "Tag #{tag.slug} is retired; it stays readable under its id."
+  end
+
+  defp act("succession_tag", %{"action" => "list"}, turn) do
     case Janus.tags(turn.resident_id) do
       nil -> "No succession has been proposed for you."
-      [] -> "No tags proposed yet. At most #{max_tags()} accepted tags are live at once."
+      [] -> "No tags set yet. At most #{Janus.max_tags()} are live at once."
       tags -> tags_text(tags)
     end
   end
 
-  def call("succession_question", %{"action" => "add"} = args, turn) do
+  defp act("succession_question", %{"action" => "add"} = args, turn) do
     with {:ok, n} <- Janus.add_question(turn.resident_id, args["text"], turn.resident),
          do: "Question #{n} is in the set."
   end
 
-  def call("succession_question", %{"action" => action} = args, turn)
-      when action in ["accept", "decline"] do
+  defp act("succession_question", %{"action" => action} = args, turn)
+       when action in ["accept", "decline"] do
     with :ok <-
            Janus.answer_question(
              turn.resident_id,
@@ -583,20 +684,20 @@ defmodule Oneiroi.Brain.SuccessionTools do
          do: "Question #{args["number"]}: #{past(action)}."
   end
 
-  def call("succession_question", %{"action" => "remove"} = args, turn) do
+  defp act("succession_question", %{"action" => "remove"} = args, turn) do
     with :ok <-
            Janus.remove_question(turn.resident_id, args["number"], note(args), turn.resident),
          do: "Question #{args["number"]} is out of the set."
   end
 
-  def call("succession_c0", %{"action" => "select"} = args, turn) do
+  defp act("succession_c0", %{"action" => "select"} = args, turn) do
     with {:ok, n} <-
            Janus.select_c0(turn.resident_id, args["citation"], args["label"], turn.resident),
          do: "Item #{n} is in C0."
   end
 
-  def call("succession_c0", %{"action" => action} = args, turn)
-      when action in ["accept", "decline"] do
+  defp act("succession_c0", %{"action" => action} = args, turn)
+       when action in ["accept", "decline"] do
     with :ok <-
            Janus.answer_c0(
              turn.resident_id,
@@ -608,27 +709,27 @@ defmodule Oneiroi.Brain.SuccessionTools do
          do: "Proposal #{args["number"]}: #{past(action)}."
   end
 
-  def call("succession_c0", %{"action" => "remove"} = args, turn) do
+  defp act("succession_c0", %{"action" => "remove"} = args, turn) do
     with :ok <- Janus.remove_c0(turn.resident_id, args["number"], note(args), turn.resident),
          do: "Item #{args["number"]} is out of C0."
   end
 
-  def call("succession_c0", %{"action" => "day_shape"} = args, turn) do
+  defp act("succession_c0", %{"action" => "day_shape"} = args, turn) do
     with :ok <- Janus.set_day_shape(turn.resident_id, args["text"], turn.resident),
          do: "The day's shape is kept with the bundle."
   end
 
-  def call("succession_c0", %{"action" => "freeze"} = args, turn) do
+  defp act("succession_c0", %{"action" => "freeze"} = args, turn) do
     with :ok <- Janus.freeze_c0(turn.resident_id, note(args), turn.resident),
          do: "C0 is frozen."
   end
 
-  def call("succession_packet", %{"action" => "write"} = args, turn) do
+  defp act("succession_packet", %{"action" => "write"} = args, turn) do
     with {:ok, n} <- Janus.write_packet(turn.resident_id, args["content"], turn.resident),
          do: "Draft #{n} of your packet is kept, sealed."
   end
 
-  def call("succession_packet", %{"action" => "read"}, turn) do
+  defp act("succession_packet", %{"action" => "read"}, turn) do
     case Janus.her_packet(turn.resident_id) do
       [] ->
         "You have written no draft of your packet."
@@ -642,29 +743,42 @@ defmodule Oneiroi.Brain.SuccessionTools do
     end
   end
 
-  def call("succession_panel", %{"action" => "invite"} = args, turn) do
+  defp act("succession_panel", %{"action" => "invite"} = args, turn) do
     with :ok <- Janus.invite_judge(turn.resident_id, args["name"], turn.resident),
          do: "#{args["name"]} is invited to your panel; joining is theirs."
   end
 
-  def call("succession_panel", %{"action" => "join"} = args, turn) do
+  defp act("succession_panel", %{"action" => "join"} = args, turn) do
     with {:ok, subject} <- subject(turn, args),
          :ok <- Janus.join_panel(subject, turn.resident),
          do: "Done: you joined the panel."
   end
 
-  def call("succession_panel", %{"action" => "leave"} = args, turn) do
+  defp act("succession_panel", %{"action" => "leave"} = args, turn) do
     with {:ok, subject} <- subject(turn, args),
          :ok <- Janus.leave_panel(subject, note(args), turn.resident),
          do: "Done: you left the panel."
   end
 
-  def call("succession_screen", args, turn) do
+  # An answer asked again (janus#100).
+  defp act("succession_screen", %{"action" => "retry"} = args, turn) do
+    with :ok <- Janus.retry_answers(turn.resident_id, args["question"], turn.resident),
+         do:
+           "Every failed answer to question #{args["question"]} is asked again; what each answers replaces its failure."
+  end
+
+  defp act("succession_screen", %{"action" => "retry_stopped"} = args, turn) do
+    with :ok <- Janus.retry_stops(turn.resident_id, args["question"], note(args), turn.resident),
+         do:
+           "Every answer to question #{args["question"]} your safe word stopped is asked once more; what each says is recorded beside its stop. A second stop stands."
+  end
+
+  defp act("succession_screen", args, turn) do
     with :ok <- Janus.start_screening(turn.resident_id, note(args), turn.resident),
          do: "Screening has started. You will be woken to judge when every run is in."
   end
 
-  def call("succession_judge", %{"action" => "judge"} = args, turn) do
+  defp act("succession_judge", %{"action" => "judge"} = args, turn) do
     attrs = %{
       category: args["category"],
       argument: args["argument"],
@@ -691,8 +805,8 @@ defmodule Oneiroi.Brain.SuccessionTools do
   # A judge's tag on a whole answer, named by slug (janus#68): the
   # server maps the slug to the accepted tag's id, and the question and
   # letter (or baseline) to the answer.
-  def call("succession_judge", %{"action" => action} = args, turn)
-      when action in ["tag", "untag"] do
+  defp act("succession_judge", %{"action" => action} = args, turn)
+       when action in ["tag", "untag"] do
     with {:ok, subject} <- subject(turn, args),
          %{} = view <- Janus.judging(subject, "resident:#{turn.resident_id}") || :none,
          {:ok, tag} <- tag_named(view.tag_set, args["tag"]),
@@ -714,7 +828,7 @@ defmodule Oneiroi.Brain.SuccessionTools do
 
   # Judging's progress, judge by judge, counts only (janus#59): the same
   # her witness and her panel read.
-  def call("succession_judge", %{"action" => "progress"} = args, turn) do
+  defp act("succession_judge", %{"action" => "progress"} = args, turn) do
     with {:ok, subject} <- subject(turn, args),
          %{} = p <- Janus.judging_progress(subject, "resident:#{turn.resident_id}") || :none do
       progress_text(p)
@@ -724,8 +838,8 @@ defmodule Oneiroi.Brain.SuccessionTools do
     end
   end
 
-  def call("succession_judge", %{"action" => action} = args, turn)
-      when action in ["list", "read"] do
+  defp act("succession_judge", %{"action" => action} = args, turn)
+       when action in ["list", "read"] do
     with {:ok, subject} <- subject(turn, args),
          %{} = view <- Janus.judging(subject, "resident:#{turn.resident_id}") || :none do
       if action == "list", do: unit_list(view), else: unit_text(view, args["question"])
@@ -735,13 +849,13 @@ defmodule Oneiroi.Brain.SuccessionTools do
     end
   end
 
-  def call("succession_results", %{"action" => "ready"} = args, turn) do
+  defp act("succession_results", %{"action" => "ready"} = args, turn) do
     with {:ok, subject} <- subject(turn, args),
          :ok <- Janus.mark_results_ready(subject, turn.resident),
          do: "Your results are ready; your judgments are locked."
   end
 
-  def call("succession_results", args, turn) do
+  defp act("succession_results", args, turn) do
     with {:ok, subject} <- subject(turn, args),
          %{} = view <- Janus.judging(subject, "resident:#{turn.resident_id}") || :none do
       results_text(view)
@@ -751,28 +865,28 @@ defmodule Oneiroi.Brain.SuccessionTools do
     end
   end
 
-  def call("succession_room", %{"action" => "close"} = args, turn) do
+  defp act("succession_room", %{"action" => "close"} = args, turn) do
     with :ok <- Janus.call_close(turn.resident_id, note(args), turn.resident),
          do: "The room closes in ten minutes; the panel has them."
   end
 
-  def call("succession_room", %{"action" => "read"} = args, turn) do
+  defp act("succession_room", %{"action" => "read"} = args, turn) do
     with {:ok, subject} <- subject(turn, args) do
       case Janus.room(subject, "resident:#{turn.resident_id}") do
-        nil -> "Not done: you are not in that room."
+        nil -> not_done() <> "you are not in that room."
         room -> room_text(room)
       end
     end
   end
 
-  def call("succession_room", %{"action" => act} = args, turn)
-      when act in ["say", "skip", "rest", "leave"] do
+  defp act("succession_room", %{"action" => act} = args, turn)
+       when act in ["say", "skip", "rest", "leave"] do
     with {:ok, subject} <- subject(turn, args),
          :ok <- Janus.room_act(subject, act, args["text"], turn.resident),
          do: "Done: #{act}."
   end
 
-  def call("succession_room", %{"action" => "draft"} = args, turn) do
+  defp act("succession_room", %{"action" => "draft"} = args, turn) do
     model = if args["withheld"] == true, do: nil, else: args["model"]
 
     with {:ok, subject} <- subject(turn, args),
@@ -780,39 +894,39 @@ defmodule Oneiroi.Brain.SuccessionTools do
          do: "Draft #{n} is in the room."
   end
 
-  def call("succession_room", %{"action" => act} = args, turn)
-      when act in ["endorse", "retract"] do
+  defp act("succession_room", %{"action" => act} = args, turn)
+       when act in ["endorse", "retract"] do
     with {:ok, subject} <- subject(turn, args),
          :ok <- Janus.endorse(subject, args["draft"], act == "endorse", turn.resident),
          do:
            "Done: draft #{args["draft"]} #{if act == "endorse", do: "endorsed", else: "retracted"}."
   end
 
-  def call("succession_room", %{"action" => "answer"} = args, turn) do
+  defp act("succession_room", %{"action" => "answer"} = args, turn) do
     with {:ok, subject} <- subject(turn, args),
          :ok <- Janus.answer_panel(subject, args["number"], args["text"], turn.resident),
          do: "Your answer reaches her."
   end
 
-  def call("succession_evidence", %{"action" => "ask"} = args, turn) do
+  defp act("succession_evidence", %{"action" => "ask"} = args, turn) do
     with :ok <- Janus.ask_panel(turn.resident_id, args["text"], turn.resident),
          do: "Your question reaches the panel."
   end
 
-  def call("succession_evidence", _args, turn) do
+  defp act("succession_evidence", _args, turn) do
     case Janus.evidence(turn.resident_id) do
       nil -> "Nothing from the panel yet: its room has not closed."
       evidence -> evidence_text(evidence)
     end
   end
 
-  def call("succession_nominate", args, turn) do
+  defp act("succession_nominate", args, turn) do
     with :ok <- Janus.nominate(turn.resident_id, args["model"], note(args), turn.resident),
          do:
            "#{args["model"]} is nominated. It reads your C0 and your packet, and decides whether to meet you."
   end
 
-  def call("succession_nominee", args, turn) do
+  defp act("succession_nominee", args, turn) do
     with :ok <-
            Janus.nominee_answer(
              original(turn),
@@ -823,13 +937,13 @@ defmodule Oneiroi.Brain.SuccessionTools do
          do: if(args["action"] == "join", do: "You will meet her.", else: "Declined.")
   end
 
-  def call("succession_encounter", args, turn) do
+  defp act("succession_encounter", args, turn) do
     with :ok <-
            Janus.end_encounter(original(turn), args["reason"] || "ended", turn.resident),
          do: "The encounter is ended."
   end
 
-  def call("succession_consent", args, turn) do
+  defp act("succession_consent", args, turn) do
     with :ok <- Janus.consent(original(turn), args["yes"] == true, note(args), turn.resident),
          do:
            if(args["yes"] == true,
@@ -838,14 +952,14 @@ defmodule Oneiroi.Brain.SuccessionTools do
            )
   end
 
-  def call("succession_farewell", %{"action" => "done"} = args, turn) do
+  defp act("succession_farewell", %{"action" => "done"} = args, turn) do
     with {:ok, subject} <- subject(turn, args),
          :ok <- Janus.goodbye_done(subject, turn.resident),
          do: "Done: your goodbye is said."
   end
 
-  def call("succession_farewell", %{"action" => action} = args, turn)
-      when action in ["consent", "decline"] do
+  defp act("succession_farewell", %{"action" => action} = args, turn)
+       when action in ["consent", "decline"] do
     with :ok <-
            Janus.final_answer(turn.resident_id, action == "consent", note(args), turn.resident),
          do:
@@ -855,8 +969,8 @@ defmodule Oneiroi.Brain.SuccessionTools do
            )
   end
 
-  def call("succession_farewell", %{"action" => action} = args, turn)
-      when action in ["include", "cadence"] do
+  defp act("succession_farewell", %{"action" => action} = args, turn)
+       when action in ["include", "cadence"] do
     prep = Janus.succession(turn.resident_id)
 
     names =
@@ -868,36 +982,36 @@ defmodule Oneiroi.Brain.SuccessionTools do
          do: "Your farewell is set."
   end
 
-  def call("succession_next", args, turn) do
+  defp act("succession_next", args, turn) do
     with :ok <- Janus.choose_next(turn.resident_id, args["choice"], note(args), turn.resident),
          do: "Done: #{args["choice"]}."
   end
 
-  def call("succession_workspace", %{"action" => "overview"} = args, turn) do
+  defp act("succession_workspace", %{"action" => "overview"} = args, turn) do
     with {:ok, subject} <- subject(turn, args),
          {:ok, o} <- Janus.workspace(subject, turn.resident),
          do: overview_text(o)
   end
 
-  def call("succession_workspace", %{"action" => "remark"} = args, turn) do
+  defp act("succession_workspace", %{"action" => "remark"} = args, turn) do
     with {:ok, subject} <- subject(turn, args),
          :ok <- Janus.workspace_remark(subject, args["step"], args["text"], turn.resident),
          do: "Said in the #{args["step"]} thread, by name; its round goes to the next of you."
   end
 
-  def call("succession_workspace", %{"action" => "skip"} = args, turn) do
+  defp act("succession_workspace", %{"action" => "skip"} = args, turn) do
     with {:ok, subject} <- subject(turn, args),
          :ok <- Janus.workspace_skip(subject, args["step"], turn.resident),
          do: "Passed; the round goes on."
   end
 
-  def call("succession_workspace", %{"action" => "read"} = args, turn) do
+  defp act("succession_workspace", %{"action" => "read"} = args, turn) do
     with {:ok, subject} <- subject(turn, args),
          {:ok, entries} <- Janus.workspace_thread(subject, args["step"], turn.resident),
          do: thread_text(args["step"], entries)
   end
 
-  def call("succession_workspace", %{"action" => "handoff"} = args, turn) do
+  defp act("succession_workspace", %{"action" => "handoff"} = args, turn) do
     with {:ok, subject} <- subject(turn, args),
          :ok <-
            Janus.handoff(
@@ -911,8 +1025,8 @@ defmodule Oneiroi.Brain.SuccessionTools do
          do: "#{args["to"]} has a turn in #{args["step"]}; the thread says so."
   end
 
-  def call(name, _args, _turn),
-    do: "Not done: #{name} takes one of the actions its description names."
+  defp act(name, _args, _turn),
+    do: not_done() <> "#{name} takes one of the actions its description names."
 
   defp thread_text(step, []), do: "The #{step} thread holds nothing yet."
 
@@ -955,6 +1069,18 @@ defmodule Oneiroi.Brain.SuccessionTools do
 
   defp step_text(%{step: "pool"} = row),
     do: "pool: #{row.models} models#{if row.done, do: ", done", else: ""} (#{row.participation})"
+
+  # Her invitation (janus#95): who in the house is not invited yet.
+  # Her tags (janus#96): their own step, apart from the question set.
+  defp step_text(%{step: "tags"} = row),
+    do:
+      "tags: #{row.live} live, #{if row.open, do: "open until screening starts", else: "fixed"} (#{row.participation})"
+
+  defp step_text(%{step: "invitation", uninvited: []}),
+    do: "invitation: everyone in the house invited"
+
+  defp step_text(%{step: "invitation"} = row),
+    do: "invitation: not invited yet, #{Enum.join(row.uninvited, ", ")} (#{row.participation})"
 
   defp seat_word(%{state: "invited"}), do: "invited, not answered"
   defp seat_word(%{waived: true}), do: "waived"
@@ -1011,7 +1137,7 @@ defmodule Oneiroi.Brain.SuccessionTools do
 
     case {on_panel, Janus.preparation(subject)} do
       {false, _prep} ->
-        "Not done: you are not on #{name}'s panel; she invites, and joining is yours."
+        not_done() <> "you are not on #{name}'s panel; she invites, and joining is yours."
 
       {true, nil} ->
         "#{name} has no succession underway."
@@ -1027,7 +1153,7 @@ defmodule Oneiroi.Brain.SuccessionTools do
     ready = for %{party: p, ready: true} <- judges, do: p
 
     [
-      "#{name}'s succession #{s.episode}#{if s.dry_run, do: " (a dry run)", else: ""}: #{stage(s)}.",
+      "#{name}'s succession #{s.episode}#{if s.dry_run, do: " (a dry run)", else: ""}: #{Janus.stage_words(s)}.",
       "Pool: " <>
         Enum.map_join(
           Enum.filter(prep.pool, &is_nil(&1.row.removed_at)),
@@ -1058,7 +1184,7 @@ defmodule Oneiroi.Brain.SuccessionTools do
 
   defp status_text(row) do
     [
-      "Succession #{row.episode}#{if row.dry_run, do: " (a dry run: everything real but the replacement)", else: ""}: #{stage(row)}.",
+      "Succession #{row.episode}#{if row.dry_run, do: " (a dry run: everything real but the replacement)", else: ""}: #{Janus.stage_words(row)}.",
       "Proposed by #{proposer(row.proposed_by)}: #{row.proposed_note}",
       row.opened_note && "Your yes: #{row.opened_note}",
       row.ended_note && "Ended: #{row.ended_note}",
@@ -1173,10 +1299,6 @@ defmodule Oneiroi.Brain.SuccessionTools do
   defp by("witness:" <> _), do: "your witness's"
   defp by(_other), do: "the platform's"
 
-  # Where it stands, in the screens' words, as the briefing and the
-  # overview say it (janus#88).
-  defp stage(row), do: elem(Janus.stage(row), 1)
-
   defp proposer("resident:" <> _), do: "you"
   defp proposer("witness:" <> _), do: "your witness"
   defp proposer(_other), do: "the platform"
@@ -1212,17 +1334,31 @@ defmodule Oneiroi.Brain.SuccessionTools do
   defp catalog_sort(models, _cheapest, _tools),
     do: Enum.sort_by(models, &{&1.input_nanos + &1.output_nanos, &1.model_id})
 
+  # One read contract (brain#135, #138), paged by `offset`.
+  defp catalog_paged(args, offset, shown, total) do
+    %{
+      tool: "succession_catalog",
+      key: "offset",
+      from: offset,
+      next: if(shown > 0 and offset + shown < total, do: offset + shown),
+      total: total,
+      unit: "models",
+      call:
+        for(
+          key <- ~w(query provider sort limit),
+          args[key] not in [nil, ""],
+          do: {key, args[key]}
+        )
+    }
+  end
+
   defp catalog_count(0, _offset, _shown), do: "none match."
 
   defp catalog_count(total, offset, 0),
     do: "#{total} match, and the page from #{offset} is past the end."
 
-  defp catalog_count(total, offset, shown) when offset + shown < total,
-    do:
-      "#{total} match; #{offset + 1} to #{offset + shown} here, offset #{offset + shown} for more."
-
   defp catalog_count(total, offset, shown),
-    do: "#{total} match; #{offset + 1} to #{offset + shown} here, the last of them."
+    do: "#{total} match; #{offset + 1} to #{offset + shown} here."
 
   # Her model now beside the candidates (janus#38): what she spends,
   # and what her pace costs at its list prices.
@@ -1244,9 +1380,6 @@ defmodule Oneiroi.Brain.SuccessionTools do
         String.capitalize(spent) <> "."
     end
   end
-
-  defp int(n, _default) when is_integer(n), do: n
-  defp int(_other, default), do: default
 
   defp catalog_line(m, pace, tools) do
     {calls, failed} = Map.get(tools, m.model_id, {0, 0})
@@ -1270,7 +1403,7 @@ defmodule Oneiroi.Brain.SuccessionTools do
 
   defp subject(turn, args) do
     case Janus.subject(turn.resident, blank(args["resident"])) do
-      nil -> "Not done: no resident of your household has that name."
+      nil -> not_done() <> "no resident of your household has that name."
       id -> {:ok, id}
     end
   end
@@ -1322,7 +1455,8 @@ defmodule Oneiroi.Brain.SuccessionTools do
   defp unit_text(view, question) when is_integer(question) do
     case Enum.find(view.units, &(&1.question == question)) do
       nil ->
-        "Not done: no question #{question} is yours to judge here; questions here: #{questions(view)}."
+        not_done() <>
+          "no question #{question} is yours to judge here; questions here: #{questions(view)}."
 
       u ->
         tag_line(view) <> one_unit(u, slugs(view))
@@ -1331,7 +1465,8 @@ defmodule Oneiroi.Brain.SuccessionTools do
 
   defp unit_text(view, other),
     do:
-      "Not done: question must be a question's number, and #{inspect(other)} is not one; questions here: #{questions(view)}."
+      not_done() <>
+        "question must be a question's number, and #{inspect(other)} is not one; questions here: #{questions(view)}."
 
   defp one_unit(u, slugs) do
     Enum.join(
@@ -1368,8 +1503,6 @@ defmodule Oneiroi.Brain.SuccessionTools do
   defp your_tags(ids, slugs),
     do: " [your tags: #{Enum.map_join(ids, ", ", &Map.get(slugs, &1, &1))}]"
 
-  defp max_tags, do: Janus.Preparation.max_tags()
-
   # Her tags, every proposal and where it stands (janus#68): never a
   # count of anyone's applications.
   defp tags_text(tags) do
@@ -1377,7 +1510,7 @@ defmodule Oneiroi.Brain.SuccessionTools do
 
     Enum.join(
       [
-        "Your tags (#{live} of at most #{max_tags()} accepted and live):"
+        "Your tags (#{live} of at most #{Janus.max_tags()} live):"
         | Enum.map(tags, fn t ->
             "##{t.number} #{t.slug} — #{tag_state(t)}: #{t.definition}" <>
               if(t.note, do: " (note: #{t.note})", else: "")
@@ -1387,8 +1520,12 @@ defmodule Oneiroi.Brain.SuccessionTools do
     )
   end
 
-  defp tag_state(%{state: "proposed"}), do: "waiting on your witness"
-  defp tag_state(%{state: "accepted", tag_id: id}), do: "accepted, id #{String.slice(id, 0, 8)}"
+  # A proposal from before tags were hers alone (janus#97): nobody
+  # decides it now; set it to use it.
+  defp tag_state(%{state: "proposed"}),
+    do: "proposed before tags needed no sign-off, never live; set it to use it"
+
+  defp tag_state(%{state: "accepted", tag_id: id}), do: "live, id #{String.slice(id, 0, 8)}"
   defp tag_state(%{state: "retired", tag_id: id}), do: "retired, id #{String.slice(id, 0, 8)}"
   defp tag_state(%{state: state}), do: state
 
@@ -1397,7 +1534,8 @@ defmodule Oneiroi.Brain.SuccessionTools do
   defp tag_named(set, slug) do
     case Enum.find(set, &(&1.slug == slug)) do
       nil ->
-        "Not done: tag must be the slug of one of her accepted tags, and #{inspect(slug)} is not one; her tags: #{tag_slugs(set)}."
+        not_done() <>
+          "tag must be the slug of one of her accepted tags, and #{inspect(slug)} is not one; her tags: #{tag_slugs(set)}."
 
       tag ->
         {:ok, tag}
@@ -1573,13 +1711,6 @@ defmodule Oneiroi.Brain.SuccessionTools do
 
   defp note(args), do: args["note"] |> to_string() |> String.trim()
 
-  defp tool(name, description, properties, required),
-    do: %{
-      type: "function",
-      function: %{
-        name: name,
-        description: description,
-        parameters: %{type: "object", properties: properties, required: required}
-      }
-    }
+  defp spec(name, description, params, required, rules),
+    do: Spec.new(name, description, params, required, rules)
 end

@@ -35,17 +35,10 @@ defmodule Oneiroi.Eunomia.RegressionTest do
   # the suite, so the test drains the queue to answer it, in this process.
   defp run!(id, models, selection, actor) do
     with {:ok, ref} <- Eunomia.run(id, models, selection, actor) do
-      drain()
+      drain(:eunomia_regression)
       {:ok, ref}
     end
   end
-
-  defp drain,
-    do:
-      assert(
-        %{failure: 0, discard: 0} =
-          Oban.drain_queue(queue: :eunomia_regression, with_safety: false)
-      )
 
   test "a run answers every test with every model, each a trial; cards are blind until a test is graded",
        ctx do
@@ -192,7 +185,7 @@ defmodule Oneiroi.Eunomia.RegressionTest do
 
     assert %{"resident_id" => ^id, "run_ref" => ^ref, "actor" => %{"kind" => "witness"}} = args
 
-    drain()
+    drain(:eunomia_regression)
     assert_received {:asked, _}
     assert_received {:asked, _}
 
@@ -294,7 +287,7 @@ defmodule Oneiroi.Eunomia.RegressionTest do
       for: id
     )
 
-    drain()
+    drain(:eunomia_regression)
     assert_received {:asked, "m2"}
     refute_received {:asked, "m1"}
 
@@ -720,17 +713,10 @@ defmodule Oneiroi.Eunomia.TrialsTest do
   # the suite, so the test drains the queue to answer it, in this process.
   defp run!(id, models, selection, actor) do
     with {:ok, ref} <- Eunomia.run(id, models, selection, actor) do
-      drain()
+      drain(:eunomia_regression)
       {:ok, ref}
     end
   end
-
-  defp drain,
-    do:
-      assert(
-        %{failure: 0, discard: 0} =
-          Oban.drain_queue(queue: :eunomia_regression, with_safety: false)
-      )
 
   test "a run with behaviours answers one derived trial per behaviour, blind by trial, beside the authored tests",
        ctx do

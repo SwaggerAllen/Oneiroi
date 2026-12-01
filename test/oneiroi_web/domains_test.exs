@@ -24,11 +24,7 @@ defmodule OneiroiWeb.DomainsTest do
     on_exit(fn -> Fake.clear(for: resident.id) end)
 
     conn =
-      build_conn()
-      |> put_req_header("origin", OneiroiWeb.Endpoint.url())
-      |> post("/v1/session", %{email: account.email, password: Fixtures.password()})
-      |> recycle()
-      |> put_req_header("origin", OneiroiWeb.Endpoint.url())
+      login(account)
 
     {:ok, conn: conn, id: resident.id, account: account}
   end
@@ -102,20 +98,6 @@ defmodule OneiroiWeb.DomainsTest do
            |> response(204)
 
     assert %{"domain" => nil} = session.()
-  end
-
-  defp eventually(check, tries \\ 50) do
-    cond do
-      check.() ->
-        true
-
-      tries == 0 ->
-        false
-
-      true ->
-        Process.sleep(50)
-        eventually(check, tries - 1)
-    end
   end
 
   test "an undeclared domain is refused before the message is taken, and by the tag route; the agreement lists the declared",

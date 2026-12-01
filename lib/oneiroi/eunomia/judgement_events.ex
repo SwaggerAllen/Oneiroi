@@ -48,11 +48,8 @@ defmodule Oneiroi.Eunomia.Events.Judgement do
         :advice_text,
         :judge_model,
         :criteria
-      ]
-  end
-
-  defimpl Commanded.Event.Upcaster, for: DisputeChecked do
-    def upcast(event, _metadata), do: event
+      ],
+      added: [:criteria]
   end
 
   defmodule DisputeSettled do
@@ -82,11 +79,8 @@ defmodule Oneiroi.Eunomia.Events.Judgement do
         :summary,
         :criteria,
         :movements
-      ]
-  end
-
-  defimpl Commanded.Event.Upcaster, for: NightJudged do
-    def upcast(event, _metadata), do: event
+      ],
+      added: [:criteria, :movements]
   end
 
   defmodule NightFailed do
@@ -113,11 +107,8 @@ defmodule Oneiroi.Eunomia.Events.Judgement do
     # Version 2 adds `criteria` as `DisputeChecked` does.
     use Oneiroi.Event,
       version: 2,
-      fields: [:id, :ref, :conclusions, :flagged, :judge_model, :summary, :criteria]
-  end
-
-  defimpl Commanded.Event.Upcaster, for: AuditRun do
-    def upcast(event, _metadata), do: event
+      fields: [:id, :ref, :conclusions, :flagged, :judge_model, :summary, :criteria],
+      added: [:criteria]
   end
 
   defmodule AuditFailed do

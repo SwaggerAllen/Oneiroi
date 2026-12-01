@@ -26,7 +26,7 @@ defmodule Oneiroi.Seshat.Oracles do
       questions: Enum.map(List.wrap(questions), &question/1)
     }
 
-    with {:ok, events} <- dispatch(command), do: {:ok, Enum.map(events, & &1.number)}
+    with {:ok, events} <- Router.dispatch_sited(command), do: {:ok, Enum.map(events, & &1.number)}
   end
 
   @doc """
@@ -43,7 +43,7 @@ defmodule Oneiroi.Seshat.Oracles do
              provenance: Keyword.get(opts, :provenance)
            ),
          {:ok, _events} <-
-           dispatch(%Commands.AnswerOracle{
+           Router.dispatch_sited(%Commands.AnswerOracle{
              actor: actor,
              at: Clock.now(),
              id: resident_id,
@@ -67,7 +67,7 @@ defmodule Oneiroi.Seshat.Oracles do
       reason: reason
     }
 
-    with {:ok, _events} <- dispatch(command), do: :ok
+    with {:ok, _events} <- Router.dispatch_sited(command), do: :ok
   end
 
   @doc "The oracle's questions, newest first, narrowed by `source:`, `read:`, `used:`, `status:`, `asked_by:`, `q:`, `limit:`."
@@ -102,19 +102,6 @@ defmodule Oneiroi.Seshat.Oracles do
     |> case do
       "" -> "question"
       slug -> slug
-    end
-  end
-
-  defp dispatch(command) do
-    case Router.dispatch(command) do
-      {:ok, events} ->
-        {:ok, events}
-
-      {:error, %Error{}} = refused ->
-        refused
-
-      {:error, reason} ->
-        {:error, Error.caught(:seshat_dispatch_failed, :seshat_oracles_dispatch_failed, reason)}
     end
   end
 end

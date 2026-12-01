@@ -6,4 +6,17 @@ defmodule Oneiroi.AgathosDaimon.PluginsRouter do
     prefix: "plugins-",
     commands: "Oneiroi.AgathosDaimon.Commands",
     dispatching: ~w(ProposePlugin AnswerPlugin SwitchPluginOff CarryOverPlugins)
+
+  alias Oneiroi.AgathosDaimon.Error
+
+  # What the command bus answers besides events or a sited refusal,
+  # built once for every caller (`Oneiroi.Router`, "The sited dispatch").
+  defp failed(reason, command),
+    do:
+      Error.caught(
+        :agathos_daimon_dispatch_failed,
+        :agathos_daimon_plugins_router_dispatch,
+        reason,
+        command: command.__struct__
+      )
 end

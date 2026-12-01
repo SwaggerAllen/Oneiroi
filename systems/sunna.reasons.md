@@ -725,3 +725,30 @@ A drop says the work was considered and let go, and it stays in what finished as
 
 ## #121
 A rule enforced when a task opens but not when its template is written lets the house save a template nothing can ever open, and the refusal comes later, to someone else, about a step she did not write. A refusal that states the whole rule without naming what broke it leaves the reader to guess which clause applied; Lily guessed the first clause three times while the last one was the one she broke. Naming the step, and giving a missing artifact its own remedy, turns the refusal into the fix.
+
+## #122
+A fold kept for events nothing reads is code that has to be kept right for nobody: every change to the work projection had to step around item rows no screen shows. Passing the events through keeps the log whole, which is what history needs; the item rows already written say what the queue was, and replaying a stream that no longer fills them loses nothing a reader has. The fixture was recorded first so the removal could be proven against real old lines rather than argued.
+
+## #123
+A household's queue is one stream that every task the house ever opens writes to, and an aggregate reads its whole stream each time it starts: the cost grows with the house's history, not with what is open. A snapshot bounds that read at the events since the last one. The keyed maps go through as lists because the serializer turns every key into an atom: a slug or a citation a person typed would otherwise become an atom, which the VM never frees, and a task's number would come back as an atom no lookup by number finds.
+
+## #124
+One stream for the whole queue made every move on every task wait behind every other, and made each task's history a filter over the house's; the queue's aggregate held every task ever opened, in memory, to judge a move on one. What a move on a task needs to know is that task, so the task is the aggregate. What only the house can decide stays the house's: a number given once, and a slug unique in its project, need one place that sees every task. The numbering is checked whole before it is given because the alternative, giving a number and letting the task refuse, leaves gaps in the house's numbers that a witness would read as lost work. A cycle check across tasks cannot be one aggregate's any more; the projection is the house's view of every block, and a block reads it after every earlier move has been folded into it.
+
+## #125
+A release crosses tasks, and an aggregate writes only to its own stream; something that sees every task's events in order has to carry the release from one to the other. A process manager is that, with its own durable state of who waits on what, so it does not ask the projection, which may be a step behind the event it is handling, and miss a block made in the same instant as the completion. Keeping it strong and its releases waited on keeps what a person sees unchanged: the move that completes a task still returns with its waiters released. The release checks that its activity is still waiting before it writes, so a release asked twice, or after someone moved the activity, is nothing rather than a second move.
+
+## #126
+Events are immutable contracts, so the old stream cannot be cut into pieces: it stays whole and the task streams are built beside it. Copying the events as themselves would put each move in the log twice, and every projection, notice and handler would act on it again, a second history row for every move the house ever made; a copy wrapped as its own event type is read by the one thing that needs it and passed over by everything else. The mark comes first because during a deploy the old code still runs for a while and would otherwise keep writing to the stream the copy has already been taken from; an event it cannot read stops it there. The manager's state is written last so that a move cut short is never taken for a whole one. Moving on the first touch rather than by an operator means a resident never meets a task that is not there yet, whatever time the deploy lands.
+
+## #127
+Two tasks each waiting on the other never run, and nothing tells anyone why; the one stream made that impossible by deciding every block in turn. Taking the turn back for the one case that can close a loop costs a lock held for one dispatch, and keeps the refusal's words and site.
+
+## #128
+A flag the operator turns on after a deploy is one more thing to forget, and the store already refuses, by failing the read, to hand an old instance an event it cannot decode; the question was only whether anything moves its position past one, and nothing does. Starting the release manager where the log stood at its first start was the one place a gap could open, because a subscription made a moment late starts after events it should have read; starting it at the log's start costs one pass over the old log and closes the gap whatever the timing.
+
+## #129
+A release that fails leaves an activity blocked on a task that is done, which reads to everyone as work still waiting for a reason; no one reads the log to learn otherwise. The operator's queue is where the platform already puts what needs a person, and a key keeps a retried failure from becoming a pile.
+
+## #130
+A task opened by hand names its document in words because nothing asked for more, and the house had already said where the document was by attaching it; reading the word through the attachments uses what she gave rather than asking her to say it again in a form she was never shown. A refusal that recites every rule of the queue tells the reader that something somewhere is wrong, which she knew; naming the step, the word and the documents tells her what to do. And a block the platform set because it could not do a thing cannot stand against the person who has just done it.

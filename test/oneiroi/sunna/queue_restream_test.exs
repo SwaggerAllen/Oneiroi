@@ -1,0 +1,244 @@
+defmodule Oneiroi.Sunna.QueueRestreamTest do
+  @moduledoc """
+  The house queue's move to a stream per task (sunna#126), proven on the
+  log the one-stream queue wrote (`test/fixtures/sima_qian/queue/`): the
+  old stream replayed, then moved, then the projections rebuilt from the
+  new streams alone come out row for row as the old stream folded them;
+  every task's aggregate, read from its copies, is the one its original
+  events fold to; the move is idempotent, a dry run writes nothing, and
+  the release manager picks up, from its starting state, a wait the old
+  stream left open.
+  """
+  use Oneiroi.DataCase, async: false
+
+  import Ecto.Query, only: [from: 2]
+
+  alias Commanded.Aggregates.Aggregate
+  alias Oneiroi.Actor
+  alias Oneiroi.Fixtures
+  alias Oneiroi.Repo
+  alias Oneiroi.Scope
+  alias Oneiroi.Sunna.Events.Queue, as: E
+  alias Oneiroi.Sunna.Events.Restream
+  alias Oneiroi.Sunna.Projectors
+  alias Oneiroi.Sunna.Queue
+  alias Oneiroi.Sunna.QueueReads
+  alias Oneiroi.Sunna.QueueRestream
+  alias Oneiroi.Sunna.Queues
+  alias Oneiroi.Sunna.QueueStore, as: S
+  alias Oneiroi.Sunna.QueueTask
+
+  @fixture Path.expand("../../fixtures/sima_qian/queue/events.jsonl", __DIR__)
+  @tables [S.Project, S.Template, S.Task, S.Activity, S.History, S.Document, S.Batch, S.State]
+
+  setup do
+    witness = Fixtures.account!()
+    lily = Fixtures.resident!(witness)
+    scarlett = Fixtures.resident!(witness)
+    h = witness.id
+    ids = [{"$household", h}, {"$lily", lily.id}, {"$scarlett", scarlett.id}]
+
+    %{
+      h: h,
+      ids: ids,
+      l: Actor.new(:resident, lily.id),
+      s: Actor.new(:resident, scarlett.id)
+    }
+  end
+
+  # The recorded log appended to the household's stream as the one-stream
+  # queue wrote it, and folded by the projections as it was then.
+  defp replay_old(ctx) do
+    data =
+      for line <- @fixture |> File.read!() |> String.split("\n", trim: true) do
+        line =
+          Enum.reduce(ctx.ids, line, fn {name, id}, line -> String.replace(line, name, id) end)
+
+        %{"type" => type, "data" => data} = Jason.decode!(line)
+        %EventStore.EventData{event_type: "Elixir." <> type, data: data, metadata: %{}}
+      end
+
+    :ok = Oneiroi.EventStore.append_to_stream("queue-" <> ctx.h, 0, data)
+    await_projection("queue-" <> ctx.h, length(data))
+    length(data)
+  end
+
+  # The queue's projection has handled a stream through `version`.
+  defp await_projection(stream, version) do
+    assert :ok =
+             Commanded.Subscriptions.wait_for(Oneiroi.Commanded, stream, version,
+               consistency: ["sunna_queue"],
+               timeout: 10_000
+             )
+  end
+
+  # Every Sunna read model of the house queue, for this household, as
+  # comparable rows.
+  defp rows(h) do
+    Scope.platform(fn ->
+      for t <- @tables, into: %{} do
+        rows =
+          from(r in t, where: r.household_id == ^h)
+          |> Repo.all()
+          |> Enum.map(&(&1 |> Map.from_struct() |> Map.drop([:__meta__, :id])))
+          |> Enum.sort()
+
+        {t, rows}
+      end
+    end)
+  end
+
+  defp read(stream) do
+    case Oneiroi.EventStore.read_stream_forward(stream, 0, 10_000) do
+      {:ok, events} -> events
+      {:error, :stream_not_found} -> []
+    end
+  end
+
+  defp numbers(ctx), do: for(%{data: %E.TaskOpened{number: n}} <- read("queue-" <> ctx.h), do: n)
+
+  test "replayed, moved and projected again from the new streams alone, row for row", ctx do
+    replay_old(ctx)
+    before = rows(ctx.h)
+    assert length(before[S.Task]) == 10
+    assert length(before[S.History]) > 40
+
+    old = read("queue-" <> ctx.h)
+
+    # A dry run says what it would do and writes nothing.
+    assert {:ok, %{marked: false, seeded: false, tasks: planned}} =
+             QueueRestream.run(ctx.h, dry_run: true)
+
+    assert length(planned) == 10
+    assert Enum.all?(planned, &(&1.stream == :to_copy))
+    assert read("task-#{ctx.h}-1") == []
+    assert length(read("queue-" <> ctx.h)) == length(old)
+
+    assert {:ok, %{marked: true, seeded: true, tasks: moved}} = QueueRestream.run(ctx.h)
+    assert Enum.all?(moved, &(&1.stream == :copied))
+    assert Enum.sum(Enum.map(moved, & &1.events)) == 77 - 11
+    assert {:ok, _report} = QueueRestream.verify(ctx.h)
+
+    # The old stream is as it was, the mark after it.
+    assert Enum.map(read("queue-" <> ctx.h), & &1.data) |> Enum.drop(-1) ==
+             Enum.map(old, & &1.data)
+
+    assert %E.QueueRestreamed{tasks: tasks} = List.last(read("queue-" <> ctx.h)).data
+    assert tasks == Enum.sort(numbers(ctx))
+
+    # The projections did not fold a copy: nothing moved.
+    for n <- numbers(ctx),
+        do: await_projection("task-#{ctx.h}-#{n}", length(read("task-#{ctx.h}-#{n}")))
+
+    assert rows(ctx.h) == before
+
+    # Each task's aggregate, read from its copies, is what its original
+    # events fold to; the household's, what the old stream folds to.
+    for n <- numbers(ctx) do
+      originals =
+        for %{data: e} <- old, e.__struct__ in Queue.task_events(), task_of(e) == n, do: e
+
+      expected = Enum.reduce(originals, %QueueTask{}, &QueueTask.apply(&2, &1))
+
+      assert Aggregate.aggregate_state(Oneiroi.Commanded, QueueTask, "task-#{ctx.h}-#{n}") ==
+               expected
+
+      assert [%Restream.Copied{} | _] = Enum.map(read("task-#{ctx.h}-#{n}"), & &1.data)
+    end
+
+    house = Enum.reduce(old, %Queue{}, &Queue.apply(&2, &1.data))
+
+    assert Aggregate.aggregate_state(Oneiroi.Commanded, Queue, "queue-" <> ctx.h) ==
+             %{house | restreamed: true}
+
+    # Projected again from the new streams alone, in the order the events
+    # were first written: the household's own events, and each task's
+    # copies folded as their originals.
+    rebuild(ctx)
+    assert rows(ctx.h) == before
+  end
+
+  defp task_of(%E.TaskOpened{number: n}), do: n
+  defp task_of(e), do: e.task
+
+  defp rebuild(ctx) do
+    house =
+      for r <- read("queue-" <> ctx.h),
+          r.data.__struct__ not in Queue.task_events(),
+          not match?(%E.QueueRestreamed{}, r.data),
+          do: {r.stream_version, r.data}
+
+    copies =
+      for n <- numbers(ctx),
+          r <- read("task-#{ctx.h}-#{n}"),
+          do: {r.data.position, Restream.original(r.data)}
+
+    Scope.platform(fn ->
+      for t <- Enum.reverse(@tables),
+          do: Repo.delete_all(from(r in t, where: r.household_id == ^ctx.h))
+    end)
+
+    assert Enum.all?(rows(ctx.h), fn {_table, rows} -> rows == [] end)
+
+    name = "sunna_queue_restream_proof_#{System.unique_integer([:positive])}"
+
+    (house ++ copies)
+    |> Enum.sort_by(&elem(&1, 0))
+    |> Enum.with_index(1)
+    |> Enum.each(fn {{_position, event}, i} ->
+      assert :ok =
+               Projectors.Queue.handle(event, %{
+                 handler_name: name,
+                 event_number: i,
+                 stream_id: "queue-" <> ctx.h
+               })
+    end)
+  end
+
+  test "moved twice writes nothing more; the release manager picks up a wait left open", ctx do
+    replay_old(ctx)
+    {:ok, _report} = QueueRestream.run(ctx.h)
+    lengths = Map.new(numbers(ctx), &{&1, length(read("task-#{ctx.h}-#{&1}"))})
+    house = length(read("queue-" <> ctx.h))
+
+    assert {:ok, %{tasks: again}} = QueueRestream.run(ctx.h)
+    assert Enum.all?(again, &(&1.stream == :kept))
+    assert Map.new(numbers(ctx), &{&1, length(read("task-#{ctx.h}-#{&1}"))}) == lengths
+    assert length(read("queue-" <> ctx.h)) == house
+
+    # In the log, c.1 waits on b, whose b.1 a's completion released; b is
+    # open. Finished now, on its copied stream, b releases c.1.
+    [b, c] = [2, 3]
+    assert %{status: "blocked", waits_on: ^b} = act(ctx, c, "#{c}.1")
+
+    :ok = Queues.finish(ctx.h, b, "#{b}.1", %{}, ctx.l)
+    :ok = Queues.decide(ctx.h, b, "#{b}.2", %{outcome: "approved", note: "fine"}, ctx.s)
+
+    assert %{view: "ready", note: note} = act(ctx, c, "#{c}.1")
+    assert note == "Task ##{b} is complete (done), so this is no longer blocked."
+  end
+
+  test "the first move on a task after the deploy moves its household first", ctx do
+    replay_old(ctx)
+    assert {:error, %{marked: false}} = QueueRestream.verify(ctx.h)
+
+    # c.2 is pending; a note from its owner's side: its documents.
+    :ok = Queues.attach_document(ctx.h, 3, "lily:design/later", nil, ctx.l)
+
+    assert {:ok, %{marked: true, seeded: true}} = QueueRestream.verify(ctx.h)
+    assert Enum.any?(QueueReads.task(ctx.h, 3).history, &(&1.what == "document attached"))
+
+    # A task opened now is numbered on from the log's.
+    {:ok, n} =
+      Queues.open_task(
+        ctx.h,
+        %{project: "queue", slug: "after", title: "After", outcome: "ok", template: "two-step"},
+        ctx.l
+      )
+
+    assert n == 11
+  end
+
+  defp act(ctx, n, id),
+    do: QueueReads.task(ctx.h, n).layers |> List.flatten() |> Enum.find(&(&1.act_id == id))
+end

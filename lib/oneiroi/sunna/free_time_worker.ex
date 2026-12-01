@@ -11,20 +11,20 @@ defmodule Oneiroi.Sunna.FreeTimeWorker do
   use Oneiroi.Worker, queue: :sunna_free_time, max_attempts: 1
 
   alias Oneiroi.Apsu.Jobs
-  alias Oneiroi.Sunna.Schedules
+  alias Oneiroi.Sunna.FreeTimes
 
   def run(%{"resident_id" => id, "turn" => "scene", "day" => day, "slot" => slot} = args),
-    do: Schedules.scene_pass(id, day, slot, args["session_key"], args["n"] || 1)
+    do: FreeTimes.scene_pass(id, day, slot, args["session_key"], args["n"] || 1)
 
   def run(%{"resident_id" => id, "turn" => pass, "day" => day, "slot" => slot} = args)
       when pass in ["people", "behaviour", "presence"],
-      do: Schedules.night_pass(id, pass, day, slot, args["session_key"], args["n"] || 1)
+      do: FreeTimes.night_pass(id, pass, day, slot, args["session_key"], args["n"] || 1)
 
   def run(%{"resident_id" => resident_id, "session_key" => key, "turn" => "plan"}),
-    do: Schedules.plan_free_time(resident_id, key)
+    do: FreeTimes.plan_free_time(resident_id, key)
 
   def run(%{"resident_id" => resident_id, "session_key" => key, "turn" => n} = args),
-    do: Schedules.continue_free_time(resident_id, key, n, args["run"])
+    do: FreeTimes.continue_free_time(resident_id, key, n, args["run"])
 
   @doc "Enqueues turn `n` of the bedtime scene pass before `slot` (sunna#34), once a day a turn."
   def enqueue_scene(resident_id, day, slot, key, n) do

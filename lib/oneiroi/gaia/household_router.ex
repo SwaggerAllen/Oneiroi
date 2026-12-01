@@ -10,4 +10,14 @@ defmodule Oneiroi.Gaia.HouseholdRouter do
         ProposeHouseholdContract SignHouseholdContract OpenHouseholdBallot VoteHouseholdBallot
         CloseHouseholdBallot WatchHouseholdThread SetHouseholdMentions SetHouseholdPush SetHouseholdWakeProfile RegisterHouseholdBeat SetHouseholdClock NameHousehold SetHouseCheckin RemoveHouseCheckin RecordHouseCheckinFired
         TickHouseholdBeats EndHouseholdTurn OpenHouseholdTurn)
+
+  alias Oneiroi.Gaia.Error
+
+  # What the command bus answers besides events or a sited refusal,
+  # built once for every caller (`Oneiroi.Router`, "The sited dispatch").
+  defp failed(reason, command),
+    do:
+      Error.caught(:gaia_dispatch_failed, :gaia_household_router_dispatch, reason,
+        command: command.__struct__
+      )
 end

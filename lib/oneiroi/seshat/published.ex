@@ -191,16 +191,7 @@ defmodule Oneiroi.Seshat.Published do
       note: note
     }
 
-    case Router.dispatch(command) do
-      {:ok, _} = ok ->
-        ok
-
-      {:error, %Error{}} = refused ->
-        refused
-
-      {:error, reason} ->
-        {:error, Error.caught(:seshat_dispatch_failed, :seshat_publish_dispatch_failed, reason)}
-    end
+    Router.dispatch_sited(command)
   end
 
   defp record(repo, path, sha, note, actor) do

@@ -32,6 +32,32 @@ defmodule Oneiroi.Event.Codec do
 
   defp instant(at), do: at
 
+  @doc """
+  Every event under `namespace`, with its declared version: a system's
+  `events/0` (conventions §6). The event module names its version once,
+  in `use Oneiroi.Event`, and the registry is read off the modules the
+  application compiled rather than listed again by hand, so an event
+  cannot be written and left out of it.
+
+  Sorted by module, so the registry reads the same on every call.
+  """
+  @spec declared(module()) :: [{module(), pos_integer()}]
+  def declared(namespace) do
+    prefix = Atom.to_string(namespace) <> "."
+
+    for module <- application_modules(),
+        String.starts_with?(Atom.to_string(module), prefix),
+        event_module?(module),
+        do: {module, module.__version__()}
+  end
+
+  # The application's compiled modules, from its spec: loaded first, since
+  # a mix task may ask before the application has been.
+  defp application_modules do
+    _ = Application.load(:oneiroi)
+    :oneiroi |> Application.spec(:modules) |> List.wrap() |> Enum.sort()
+  end
+
   @doc "Whether a module is an event built with this macro."
   @spec event_module?(module()) :: boolean()
   def event_module?(module) do

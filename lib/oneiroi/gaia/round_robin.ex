@@ -10,7 +10,6 @@ defmodule Oneiroi.Gaia.RoundRobin do
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Gaia.Commands
-  alias Oneiroi.Gaia.Error
   alias Oneiroi.Gaia.RoundsRouter
   alias Oneiroi.Gaia.Store
   alias Oneiroi.Repo
@@ -28,7 +27,7 @@ defmodule Oneiroi.Gaia.RoundRobin do
         first \\ []
       ),
       do:
-        dispatch(%Commands.StartRounds{
+        RoundsRouter.dispatch_sited(%Commands.StartRounds{
           actor: actor,
           at: Clock.now(),
           id: household_id,
@@ -43,7 +42,7 @@ defmodule Oneiroi.Gaia.RoundRobin do
   @doc "Her post or skip in her turn: refused unless her live token for that thread."
   def spend(household_id, thread, resident_id, how, %Actor{} = actor),
     do:
-      dispatch(%Commands.SpendTurn{
+      RoundsRouter.dispatch_sited(%Commands.SpendTurn{
         actor: actor,
         at: Clock.now(),
         id: household_id,
@@ -55,7 +54,7 @@ defmodule Oneiroi.Gaia.RoundRobin do
   @doc "Ends a turn the platform's way: `empty` (the wake said nothing) or `expired`."
   def end_turn(household_id, turn_id, outcome, %Actor{} = actor),
     do:
-      dispatch(%Commands.EndRoundTurn{
+      RoundsRouter.dispatch_sited(%Commands.EndRoundTurn{
         actor: actor,
         at: Clock.now(),
         id: household_id,
@@ -65,7 +64,7 @@ defmodule Oneiroi.Gaia.RoundRobin do
 
   def opt_out(household_id, thread, resident_id, %Actor{} = actor),
     do:
-      dispatch(%Commands.OptOutOfRounds{
+      RoundsRouter.dispatch_sited(%Commands.OptOutOfRounds{
         actor: actor,
         at: Clock.now(),
         id: household_id,
@@ -75,7 +74,7 @@ defmodule Oneiroi.Gaia.RoundRobin do
 
   def opt_in(household_id, thread, resident_id, %Actor{} = actor),
     do:
-      dispatch(%Commands.OptIntoRounds{
+      RoundsRouter.dispatch_sited(%Commands.OptIntoRounds{
         actor: actor,
         at: Clock.now(),
         id: household_id,
@@ -141,18 +140,5 @@ defmodule Oneiroi.Gaia.RoundRobin do
         )
       )
     end)
-  end
-
-  defp dispatch(command) do
-    case RoundsRouter.dispatch(command) do
-      {:ok, events} when is_list(events) ->
-        {:ok, events}
-
-      {:error, %Error{}} = refused ->
-        refused
-
-      {:error, reason} ->
-        {:error, Error.caught(:gaia_rounds_failed, :gaia_rounds_dispatch, reason)}
-    end
   end
 end

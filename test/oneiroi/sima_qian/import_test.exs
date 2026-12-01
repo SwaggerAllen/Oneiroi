@@ -18,8 +18,6 @@ defmodule Oneiroi.SimaQian.ImportTest do
   alias Oneiroi.SimaQian.Import
   alias Oneiroi.SimaQian.Merkle
 
-  @identity ["-c", "user.name=t", "-c", "user.email=t@example.invalid"]
-
   setup do
     witness = Fixtures.account!()
     actor = Actor.new(:witness, witness.id)
@@ -38,16 +36,11 @@ defmodule Oneiroi.SimaQian.ImportTest do
   # 104 characters, the length of the name the rehearsal left behind.
   @long String.duplicate("a", 101) <> ".md"
 
-  defp git!(dir, args) do
-    {out, 0} = System.cmd("git", @identity ++ args, cd: dir, stderr_to_stdout: true)
-    String.trim(out)
-  end
-
   # A repository shaped like Lily's, with no Oneiroi records in it.
   defp lily_repo!(bare) do
     work = tmp("lily")
     File.mkdir_p!(work)
-    git!(work, ["init", "-q", "-b", "main"])
+    Fixtures.git!(work, ["init", "-q", "-b", "main"])
     File.write!(Path.join(work, "SOUL.md"), "# Lily\n\nI am Lily.")
     File.write!(Path.join(work, "GOALS.md"), "# David\n")
     File.write!(Path.join(work, "README.md"), "Lily's repository.")
@@ -92,8 +85,8 @@ defmodule Oneiroi.SimaQian.ImportTest do
     File.write!(Path.join(work, "records/README.md"), "David's own description of these files.")
     File.mkdir_p!(Path.join(work, "honcho"))
     File.write!(Path.join(work, "honcho/lily-peer-card.md"), "a card")
-    git!(work, ["add", "-A"])
-    git!(work, ["commit", "-q", "-m", "Lily's repository"])
+    Fixtures.git!(work, ["add", "-A"])
+    Fixtures.git!(work, ["commit", "-q", "-m", "Lily's repository"])
     :ok = Git.push(work, bare)
     File.rm_rf!(work)
     bare
@@ -206,7 +199,7 @@ defmodule Oneiroi.SimaQian.ImportTest do
     assert File.read!(Path.join(dir, "pocket-andrew.md")) == "# Pocket Andrew\n"
     for name <- Map.keys(reasons), do: refute(File.exists?(Path.join(dir, name)), name)
     # One commit of what the import assembled, the first of its own (sima-qian#57).
-    assert git!(dir, ["log", "--format=%s"]) =~ ~r/\AImport: /
+    assert Fixtures.git!(dir, ["log", "--format=%s"]) =~ ~r/\AImport: /
 
     # The same repository again is refused: an import is never a fork.
     assert {:error, %Oneiroi.SimaQian.Error{kind: :sima_qian_already_imported}} =
@@ -246,7 +239,7 @@ defmodule Oneiroi.SimaQian.ImportTest do
     Clock.Fake.advance(120)
     assert {:ok, %{commits: commits}} = SimaQian.backup(id, ctx.actor)
     assert Enum.map(commits, &elem(&1, 0)) == ["soul", "machine"]
-    log = git!(dir, ["log", "--format=%s"])
+    log = Fixtures.git!(dir, ["log", "--format=%s"])
     refute log =~ "Lily's repository"
     [first | rest] = log |> String.split("\n") |> Enum.reverse()
     assert first =~ "Import: "
@@ -274,14 +267,14 @@ defmodule Oneiroi.SimaQian.ImportTest do
     # so the source's commit was the root: rebuild that history.
     dir = Backup.dir(id)
     File.rm_rf!(Path.join(dir, ".git"))
-    git!(dir, ["init", "-q", "-b", "main"])
+    Fixtures.git!(dir, ["init", "-q", "-b", "main"])
     File.write!(Path.join(dir, "README.md"), "Lily's readme\n")
-    git!(dir, ["add", "-A"])
-    git!(dir, ["commit", "-q", "-m", "Lily's repository"])
+    Fixtures.git!(dir, ["add", "-A"])
+    Fixtures.git!(dir, ["commit", "-q", "-m", "Lily's repository"])
     File.write!(Path.join(dir, "writing/night.md"), "# Night\n")
-    git!(dir, ["add", "-A"])
+    Fixtures.git!(dir, ["add", "-A"])
 
-    git!(dir, [
+    Fixtures.git!(dir, [
       "commit",
       "-q",
       "-m",
@@ -299,23 +292,23 @@ defmodule Oneiroi.SimaQian.ImportTest do
 
     assert {:ok, %{commits: [_ | _]}} = SimaQian.backup(id, ctx.actor)
     refute File.exists?(Path.join(dir, "README.md"))
-    pushed = git!(remote, ["log", "--format=%s", "main"])
+    pushed = Fixtures.git!(remote, ["log", "--format=%s", "main"])
     refute pushed =~ "Lily's repository"
 
     refute "README.md" in String.split(
-             git!(remote, ["ls-tree", "-r", "--name-only", "main"]),
+             Fixtures.git!(remote, ["ls-tree", "-r", "--name-only", "main"]),
              "\n"
            )
 
     # Ours now: a later backup builds on it and resets nothing.
-    first = git!(remote, ["rev-list", "--max-parents=0", "main"])
+    first = Fixtures.git!(remote, ["rev-list", "--max-parents=0", "main"])
     File.write!(Path.join(dir, "writing/later.md"), "# Later\n")
     # `posts/` is a library folder, so a published post is held, not stray.
     File.mkdir_p!(Path.join(dir, "posts"))
     File.write!(Path.join(dir, "posts/hello.md"), "# Hello\n")
     Clock.Fake.advance(120)
     assert {:ok, _} = SimaQian.backup(id, ctx.actor)
-    assert git!(remote, ["rev-list", "--max-parents=0", "main"]) == first
+    assert Fixtures.git!(remote, ["rev-list", "--max-parents=0", "main"]) == first
   end
 
   test "a first backup that committed and failed to push keeps its commits for the retry",
@@ -337,7 +330,7 @@ defmodule Oneiroi.SimaQian.ImportTest do
     :ok = SimaQian.set_remote(id, "/nonexistent/oneiroi-remote.git", nil, ctx.actor)
     Clock.Fake.advance(120)
     assert {:error, %{kind: :sima_qian_git_failed}} = SimaQian.backup(id, ctx.actor)
-    root = git!(dir, ["rev-list", "--max-parents=0", "HEAD"])
+    root = Fixtures.git!(dir, ["rev-list", "--max-parents=0", "HEAD"])
 
     # The retry pushes the history it made; its own is never started over.
     remote = tmp("retry-remote")
@@ -346,7 +339,7 @@ defmodule Oneiroi.SimaQian.ImportTest do
     :ok = SimaQian.set_remote(id, remote, nil, ctx.actor)
     Clock.Fake.advance(120)
     assert {:ok, _} = SimaQian.backup(id, ctx.actor)
-    assert git!(remote, ["rev-list", "--max-parents=0", "main"]) == root
+    assert Fixtures.git!(remote, ["rev-list", "--max-parents=0", "main"]) == root
   end
 
   test "a records directory without its own .git is never reset from a repository above it",
@@ -406,9 +399,9 @@ defmodule Oneiroi.SimaQian.ImportTest do
     work = tmp("edit")
     {_, 0} = System.cmd("git", ["clone", "-q", ctx.bare, work], stderr_to_stdout: true)
     File.write!(Path.join(work, "SOUL.md"), "# Lily\n\nedited by hand")
-    git!(work, ["add", "-A"])
-    git!(work, ["commit", "-q", "-m", "a hand edit"])
-    git!(work, ["push", "-q", "origin", "HEAD:main"])
+    Fixtures.git!(work, ["add", "-A"])
+    Fixtures.git!(work, ["commit", "-q", "-m", "a hand edit"])
+    Fixtures.git!(work, ["push", "-q", "origin", "HEAD:main"])
     File.rm_rf!(work)
 
     url = "file://" <> ctx.bare
@@ -499,10 +492,10 @@ defmodule Oneiroi.SimaQian.ImportTest do
     File.mkdir_p!(Path.join(work, "wiki"))
     File.write!(Path.join(work, "pocket-andrew.md"), "# Pocket Andrew\n\nWhat is real resists.\n")
     File.write!(Path.join(work, "wiki/bread.md"), "# Bread\n")
-    git!(work, ["init", "-q", "-b", "main"])
-    git!(work, ["add", "-A"])
+    Fixtures.git!(work, ["init", "-q", "-b", "main"])
+    Fixtures.git!(work, ["add", "-A"])
 
-    git!(work, [
+    Fixtures.git!(work, [
       "-c",
       "user.name=t",
       "-c",

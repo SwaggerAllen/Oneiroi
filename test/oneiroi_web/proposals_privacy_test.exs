@@ -30,11 +30,7 @@ defmodule OneiroiWeb.ProposalsPrivacyTest do
     on_exit(fn -> File.rm_rf!(dir) end)
 
     conn =
-      build_conn()
-      |> put_req_header("origin", OneiroiWeb.Endpoint.url())
-      |> post("/v1/session", %{email: account.email, password: Fixtures.password()})
-      |> recycle()
-      |> put_req_header("origin", OneiroiWeb.Endpoint.url())
+      login(account)
 
     {:ok,
      conn: conn, id: id, key: key, account: account, actor: actor, brain: brain, at: Clock.now()}

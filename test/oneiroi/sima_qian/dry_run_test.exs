@@ -23,11 +23,6 @@ defmodule Oneiroi.SimaQian.DryRunTest do
     {:ok, witness: witness, actor: actor, source: source}
   end
 
-  defp git!(dir, args) do
-    {out, 0} = System.cmd("git", args, cd: dir, stderr_to_stdout: true)
-    out
-  end
-
   defp write!(source, path, content) do
     full = Path.join(source, path)
     File.mkdir_p!(Path.dirname(full))
@@ -37,7 +32,7 @@ defmodule Oneiroi.SimaQian.DryRunTest do
   test "a Lily-shaped repository: imported, backed up, and reported by name and count only",
        ctx do
     s = ctx.source
-    git!(s, ["init", "-q", "-b", "main"])
+    Fixtures.git!(s, ["init", "-q", "-b", "main"])
     write!(s, "SOUL.md", "# Lily\n\n#{@private}\n\nAnd another line.")
     write!(s, "GOALS.md", "# David\n")
     write!(s, "DREAMS.md", @private)
@@ -60,8 +55,8 @@ defmodule Oneiroi.SimaQian.DryRunTest do
 
     write!(s, "records/README.md", @private)
     write!(s, "honcho/lily-peer-card.md", @private)
-    git!(s, ["add", "-A"])
-    git!(s, ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "hers"])
+    Fixtures.git!(s, ["add", "-A"])
+    Fixtures.git!(s, ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "hers"])
 
     assert {:ok, report} =
              DryRun.run(s, %{name: "Lily", slug: "lily-rehearsed"}, ctx.witness.id, ctx.actor)

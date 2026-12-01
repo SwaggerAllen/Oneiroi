@@ -135,16 +135,6 @@ defmodule Oneiroi.Gaia.Door do
     :ok
   end
 
-  defp dispatch(command) do
-    case PlatformRouter.dispatch(command) do
-      {:ok, _events} ->
-        :ok
-
-      {:error, %Error{}} = refused ->
-        refused
-
-      {:error, reason} ->
-        {:error, Error.caught(:gaia_dispatch_failed, :gaia_door_dispatch_failed, reason)}
-    end
-  end
+  defp dispatch(command),
+    do: with({:ok, _events} <- PlatformRouter.dispatch_sited(command), do: :ok)
 end

@@ -31,6 +31,8 @@ defmodule Oneiroi.Janus.Succession do
   alias Oneiroi.Janus.Screening
   alias Oneiroi.Janus.Threads
 
+  import Oneiroi.Janus.Stamp, only: [stamped: 3]
+
   defstruct [:id, episode: 0, current: nil]
 
   @underway [
@@ -49,12 +51,39 @@ defmodule Oneiroi.Janus.Succession do
     :awaiting_next,
     :rolling
   ]
-  # The workspace threads' (janus#54), named here as the rest are.
+  # Every command and event the aggregate takes, one list a phase
+  # (janus#93), each phase's rules in its own module and its lists here
+  # alone: read from `Preparation` or `Threads` at compile time they
+  # would be a compile-time edge, and the ratchet is at 0. `phases/0`
+  # answers them, and a test holds the router's dispatch to them.
+  @lifecycle [
+    Commands.ProposeSuccession,
+    Commands.OpenSuccession,
+    Commands.DeclineSuccession,
+    Commands.WithdrawSuccession,
+    Commands.StopSuccession,
+    Commands.ClearSuccession,
+    Commands.RecordFork,
+    Commands.FailFork,
+    Commands.RetryFork,
+    Commands.SetBackup
+  ]
+  @lived [
+    Events.Proposed,
+    Events.Opened,
+    Events.Declined,
+    Events.Withdrawn,
+    Events.Stopped,
+    Events.Cleared,
+    Events.ForkFailed,
+    Events.ForkRetried,
+    Events.Forked,
+    Events.BackupSet
+  ]
+  # The workspace threads' (janus#54).
   @threads [Commands.RemarkInStep, Commands.SkipInStep, Commands.GiveTurn]
   @spoken [Events.WorkspaceRemarked, Events.WorkspaceSkipped, Events.TurnGiven]
-  # The preparation's commands and events (janus#6 to #10), named here
-  # rather than read from `Preparation` at compile time: a call there
-  # would be a compile-time edge, and the ratchet is at 0.
+  # The preparation's (janus#6 to #10).
   @preparation [
     Commands.SetEnvelope,
     Commands.AddToPool,
@@ -79,8 +108,7 @@ defmodule Oneiroi.Janus.Succession do
     Commands.UnfreezeC0,
     Commands.WritePacket,
     Commands.FinishStep,
-    Commands.ProposeTag,
-    Commands.DecideTag,
+    Commands.SetTag,
     Commands.RetireTag
   ]
   @screening [
@@ -90,6 +118,8 @@ defmodule Oneiroi.Janus.Succession do
     Commands.StartScreening,
     Commands.RecordRun,
     Commands.RecordBaseline,
+    Commands.RetryAnswers,
+    Commands.RetryStops,
     Commands.JudgeRun,
     Commands.MarkResultsReady,
     Commands.ApplyTag
@@ -164,6 +194,8 @@ defmodule Oneiroi.Janus.Succession do
     Events.FrameworkRecorded,
     Events.RunAnswered,
     Events.BaselineAnswered,
+    Events.AnswerRetried,
+    Events.StopsRetried,
     Events.ScreeningFinished,
     Events.RunJudged,
     Events.Revealed,
@@ -201,6 +233,7 @@ defmodule Oneiroi.Janus.Succession do
     Events.C0Unfrozen,
     Events.TagProposed,
     Events.TagAccepted,
+    Events.TagSet,
     Events.TagDeclined,
     Events.TagRetired
   ]
@@ -208,6 +241,21 @@ defmodule Oneiroi.Janus.Succession do
   @doc "The stages a succession is underway in."
   @spec underway() :: [atom()]
   def underway, do: @underway
+
+  @doc """
+  Every command the aggregate decides and every event it folds, by
+  phase (janus#93): the succession's own life, the preparation's, the
+  workspace threads', screening's and judging's, and the rest's.
+  """
+  @spec phases() :: %{atom() => %{commands: [module()], events: [module()]}}
+  def phases,
+    do: %{
+      lifecycle: %{commands: @lifecycle, events: @lived},
+      preparation: %{commands: @preparation, events: @prepared},
+      threads: %{commands: @threads, events: @spoken},
+      screening: %{commands: @screening, events: @screened},
+      deciding: %{commands: @deciding, events: @decided}
+    }
 
   # ---- execute ----
 
@@ -267,13 +315,13 @@ defmodule Oneiroi.Janus.Succession do
         {:error, Error.new(:janus_stage, :janus_decline_stage, stage: current.state)}
 
       true ->
-        %Events.Declined{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          episode: current.episode,
-          note: c.note
-        }
+        stamped(
+          %Events.Declined{
+            note: c.note
+          },
+          c,
+          current.episode
+        )
     end
   end
 
@@ -286,13 +334,13 @@ defmodule Oneiroi.Janus.Succession do
         {:error, Error.new(:janus_not_yours, :janus_withdraw_actor)}
 
       true ->
-        %Events.Withdrawn{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          episode: current.episode,
-          note: c.note
-        }
+        stamped(
+          %Events.Withdrawn{
+            note: c.note
+          },
+          c,
+          current.episode
+        )
     end
   end
 
@@ -305,13 +353,13 @@ defmodule Oneiroi.Janus.Succession do
         {:error, Error.new(:janus_stage, :janus_stop_stage, stage: current.state)}
 
       true ->
-        %Events.Stopped{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          episode: current.episode,
-          note: c.note
-        }
+        stamped(
+          %Events.Stopped{
+            note: c.note
+          },
+          c,
+          current.episode
+        )
     end
   end
 
@@ -330,13 +378,13 @@ defmodule Oneiroi.Janus.Succession do
         {:error, Error.new(:janus_cleared, :janus_clear_twice)}
 
       true ->
-        %Events.Cleared{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          episode: current.episode,
-          note: c.note
-        }
+        stamped(
+          %Events.Cleared{
+            note: c.note
+          },
+          c,
+          current.episode
+        )
     end
   end
 
@@ -363,16 +411,16 @@ defmodule Oneiroi.Janus.Succession do
   # a stopped episode, or replayed after its copy landed, records nothing.
   def execute(%__MODULE__{current: current}, %Commands.RecordFork{} = c) do
     if current.episode == c.episode and current.state == :open do
-      %Events.Forked{
-        actor: c.actor,
-        at: c.at,
-        id: c.id,
-        episode: c.episode,
-        copy_id: c.copy_id,
-        sequence: c.sequence,
-        commit: c.commit,
-        events: c.events
-      }
+      stamped(
+        %Events.Forked{
+          copy_id: c.copy_id,
+          sequence: c.sequence,
+          commit: c.commit,
+          events: c.events
+        },
+        c,
+        c.episode
+      )
     else
       []
     end
@@ -380,13 +428,14 @@ defmodule Oneiroi.Janus.Succession do
 
   def execute(%__MODULE__{current: current}, %Commands.FailFork{} = c) do
     if current.episode == c.episode and current.state == :open,
-      do: %Events.ForkFailed{
-        actor: c.actor,
-        at: c.at,
-        id: c.id,
-        episode: c.episode,
-        reason: c.reason
-      },
+      do:
+        stamped(
+          %Events.ForkFailed{
+            reason: c.reason
+          },
+          c,
+          c.episode
+        ),
       else: []
   end
 

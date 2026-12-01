@@ -21,9 +21,9 @@ defmodule Oneiroi.Janus.RollForward do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Apsu.Vault
   alias Oneiroi.Janus.Commands
+  alias Oneiroi.Janus.Dispatch
   alias Oneiroi.Janus.Error
   alias Oneiroi.Janus.Rites
-  alias Oneiroi.Janus.Router
   alias Oneiroi.Janus.Store
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Scope
@@ -195,16 +195,5 @@ defmodule Oneiroi.Janus.RollForward do
       :ok
   end
 
-  defp record(command) do
-    case Router.dispatch(command) do
-      {:ok, _} ->
-        :ok
-
-      {:error, %{site: _}} = refused ->
-        refused
-
-      {:error, reason} ->
-        {:error, Error.caught(:janus_dispatch_failed, :janus_cutover_dispatch, reason)}
-    end
-  end
+  defp record(command), do: with({:ok, _events} <- Dispatch.run(command), do: :ok)
 end

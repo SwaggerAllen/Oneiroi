@@ -21,11 +21,26 @@ defmodule Oneiroi.System do
   `oban_queues/0`, `pubsub_topics/0`, `policies/0`, `licensing/0`,
   `children/0`, `ready?/0`, `seeds/0`. Every one has an overridable empty
   default, and the composer fails the boot and the audit on a collision.
+  `events/0` is the exception: it is derived, every event module under
+  the system's `Events` namespace with its declared version, so an event
+  is declared once, in its own module.
   """
+
+  # Lexical only: resolved inside the quote, so the generated `events/0`
+  # calls the codec at runtime and this macro module stays a leaf.
+  alias Oneiroi.Event.Codec
 
   defmacro __using__(opts) do
     quote do
       use Oneiroi.Component, unquote(opts)
+
+      # A system's events are the modules under its `Events` namespace,
+      # each at the version its `use Oneiroi.Event` declares: read off
+      # them, never listed a second time (`Oneiroi.Event.Codec.declared/1`).
+      @impl Oneiroi.Component
+      def events, do: Codec.declared(Module.concat(__MODULE__, "Events"))
+
+      defoverridable events: 0
     end
   end
 end

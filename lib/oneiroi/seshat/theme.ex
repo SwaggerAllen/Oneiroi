@@ -100,7 +100,7 @@ defmodule Oneiroi.Seshat.Theme do
          :ok <- noted(note),
          :ok <- readable(seeds),
          {:ok, [%{number: n}]} <-
-           dispatch(%Commands.ProposeTheme{
+           ThemeRouter.dispatch_sited(%Commands.ProposeTheme{
              actor: actor,
              at: Clock.now(),
              id: resident_id,
@@ -118,7 +118,7 @@ defmodule Oneiroi.Seshat.Theme do
     with :ok <- noted(note),
          {:ok, p} <- proposal(resident_id, number),
          {:ok, _} <-
-           dispatch(%Commands.AnswerTheme{
+           ThemeRouter.dispatch_sited(%Commands.AnswerTheme{
              actor: actor,
              at: Clock.now(),
              id: resident_id,
@@ -274,17 +274,4 @@ defmodule Oneiroi.Seshat.Theme do
   defp said(_actor, _note), do: "Set by the witness, #{today()}."
 
   defp today, do: Clock.now() |> DateTime.to_date() |> Date.to_iso8601()
-
-  defp dispatch(command) do
-    case ThemeRouter.dispatch(command) do
-      {:ok, events} ->
-        {:ok, events}
-
-      {:error, %Error{}} = refused ->
-        refused
-
-      {:error, reason} ->
-        {:error, Error.caught(:seshat_dispatch_failed, :seshat_theme_dispatch_failed, reason)}
-    end
-  end
 end

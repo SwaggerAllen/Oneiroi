@@ -17,68 +17,9 @@ defmodule Oneiroi.Janus.Preparation do
   alias Oneiroi.Janus.Commands
   alias Oneiroi.Janus.Error
   alias Oneiroi.Janus.Events
+  alias Oneiroi.Janus.HerList
 
-  @commands [
-    Commands.SetEnvelope,
-    Commands.AddToPool,
-    Commands.RemoveFromPool,
-    Commands.RequestCheck,
-    Commands.RecordCheck,
-    Commands.AddQuestion,
-    Commands.ProposeQuestion,
-    Commands.AnswerQuestion,
-    Commands.RemoveQuestion,
-    Commands.SelectC0,
-    Commands.ProposeC0,
-    Commands.AnswerC0,
-    Commands.RemoveC0,
-    Commands.SetDayShape,
-    Commands.MarkReady,
-    Commands.WaiveSeat,
-    Commands.OpenQuestions,
-    Commands.ReopenQuestions,
-    Commands.RemoveJudge,
-    Commands.FreezeC0,
-    Commands.UnfreezeC0,
-    Commands.WritePacket,
-    Commands.FinishStep,
-    Commands.ProposeTag,
-    Commands.DecideTag,
-    Commands.RetireTag
-  ]
-
-  @events [
-    Events.EnvelopeSet,
-    Events.PoolModelAdded,
-    Events.PoolModelRemoved,
-    Events.CheckRequested,
-    Events.CheckRecorded,
-    Events.QuestionAdded,
-    Events.QuestionProposed,
-    Events.QuestionAccepted,
-    Events.QuestionDeclined,
-    Events.QuestionRemoved,
-    Events.C0Selected,
-    Events.C0Proposed,
-    Events.C0Accepted,
-    Events.C0Declined,
-    Events.C0Removed,
-    Events.DayShapeSet,
-    Events.ReadyMarked,
-    Events.SeatWaived,
-    Events.MarksLapsed,
-    Events.QuestionsOpened,
-    Events.QuestionsReopened,
-    Events.JudgeRemoved,
-    Events.C0Frozen,
-    Events.PacketDrafted,
-    Events.StepFinished,
-    Events.C0Unfrozen,
-    Events.TagProposed,
-    Events.TagAccepted,
-    Events.TagDeclined,
-    Events.TagRetired
-  ]
+  import Oneiroi.Janus.Stamp, only: [stamped: 3]
 
   @open [:open, :forked]
   # The most models an envelope may allow (janus#40): a cap, not a target.
@@ -95,7 +36,7 @@ defmodule Oneiroi.Janus.Preparation do
   @tag_slug ~r/\A[a-z0-9][a-z0-9-]{0,63}\z/
   @definition_chars 500
   @max_tags 5
-  @tag_commands [Commands.ProposeTag, Commands.DecideTag, Commands.RetireTag]
+  @tag_commands [Commands.SetTag, Commands.RetireTag]
   # A record is raw when it was written at the time (base §2 Stage 1: raw
   # contemporaneous samples primary, curated selections secondary).
   # A house thread is a conversation as it happened (janus#43).
@@ -125,15 +66,6 @@ defmodule Oneiroi.Janus.Preparation do
     Commands.AnswerQuestion,
     Commands.RemoveQuestion
   ]
-
-  @doc "The commands this module decides."
-  def commands, do: @commands
-
-  @doc "The events this module folds."
-  def events, do: @events
-
-  @doc "The acts a judge marks ready for: `questions` and `c0`."
-  def actions, do: @actions
 
   @doc "The preparation's part of a fresh episode."
   def fresh,
@@ -195,32 +127,33 @@ defmodule Oneiroi.Janus.Preparation do
   defp decide(cur, %Commands.RecordCheck{} = c) do
     case Map.get(cur.pool, c.model) do
       %{check: :checking} when cur.episode == c.episode ->
-        recorded = %Events.CheckRecorded{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          episode: cur.episode,
-          model: c.model,
-          key: c.check_key,
-          suite_version: c.check_suite,
-          result: c.result,
-          failure_class: c.failure_class,
-          attempts: c.attempts,
-          checked_at: c.checked_at
-        }
+        recorded =
+          stamped(
+            %Events.CheckRecorded{
+              model: c.model,
+              key: c.check_key,
+              suite_version: c.check_suite,
+              result: c.result,
+              failure_class: c.failure_class,
+              attempts: c.attempts,
+              checked_at: c.checked_at
+            },
+            c,
+            cur.episode
+          )
 
         if c.result == "passed",
           do: recorded,
           else: [
             recorded,
-            %Events.PoolModelRemoved{
-              actor: c.actor,
-              at: c.at,
-              id: c.id,
-              episode: cur.episode,
-              model: c.model,
-              note: "check failed: #{c.failure_class}"
-            }
+            stamped(
+              %Events.PoolModelRemoved{
+                model: c.model,
+                note: "check failed: #{c.failure_class}"
+              },
+              c,
+              cur.episode
+            )
           ]
 
       _gone_or_answered ->
@@ -250,15 +183,15 @@ defmodule Oneiroi.Janus.Preparation do
          Error.new(:janus_envelope_invalid, :janus_envelope_max_models, at_most: @max_models)}
 
       true ->
-        %Events.EnvelopeSet{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          episode: cur.episode,
-          input_nanos: c.input_nanos,
-          output_nanos: c.output_nanos,
-          max_models: c.max_models
-        }
+        stamped(
+          %Events.EnvelopeSet{
+            input_nanos: c.input_nanos,
+            output_nanos: c.output_nanos,
+            max_models: c.max_models
+          },
+          c,
+          cur.episode
+        )
     end
   end
 
@@ -272,15 +205,15 @@ defmodule Oneiroi.Janus.Preparation do
 
       true ->
         [
-          %Events.PoolModelAdded{
-            actor: c.actor,
-            at: c.at,
-            id: c.id,
-            episode: cur.episode,
-            model: c.model,
-            input_nanos: c.input_nanos,
-            output_nanos: c.output_nanos
-          },
+          stamped(
+            %Events.PoolModelAdded{
+              model: c.model,
+              input_nanos: c.input_nanos,
+              output_nanos: c.output_nanos
+            },
+            c,
+            cur.episode
+          ),
           check(cur, c)
         ]
     end
@@ -327,14 +260,15 @@ defmodule Oneiroi.Janus.Preparation do
 
       %{by: by} ->
         if witness?(c) and by == who(c),
-          do: %Events.PoolModelRemoved{
-            actor: c.actor,
-            at: c.at,
-            id: c.id,
-            episode: cur.episode,
-            model: c.model,
-            note: c.note
-          },
+          do:
+            stamped(
+              %Events.PoolModelRemoved{
+                model: c.model,
+                note: c.note
+              },
+              c,
+              cur.episode
+            ),
           else: {:error, Error.new(:janus_not_yours, :janus_pool_remove_actor)}
     end
   end
@@ -360,49 +294,12 @@ defmodule Oneiroi.Janus.Preparation do
        when command in [Commands.SelectC0, Commands.ProposeC0],
        do: {:error, Error.new(:janus_c0_frozen, :janus_c0_add_frozen)}
 
-  defp decide(cur, %Commands.SelectC0{} = c) do
-    cond do
-      not hers?(c) ->
-        {:error, Error.new(:janus_not_yours, :janus_c0_select_actor)}
+  defp decide(cur, %Commands.SelectC0{} = c),
+    do: HerList.offer(c0(cur), :add, c, cur.episode, hers?(c), fn -> c0_fields(cur, c) end)
 
-      not item?(c) ->
-        {:error, Error.new(:janus_text_invalid, :janus_c0_select_text)}
-
-      true ->
-        %Events.C0Selected{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          episode: cur.episode,
-          number: cur.next_c0,
-          citation: String.trim(c.citation),
-          kind: kind(c.citation),
-          label: label(c.label)
-        }
-    end
-  end
-
-  defp decide(cur, %Commands.ProposeC0{} = c) do
-    cond do
-      not judge?(cur, c) ->
-        {:error, Error.new(:janus_not_yours, :janus_c0_propose_actor)}
-
-      not item?(c) ->
-        {:error, Error.new(:janus_text_invalid, :janus_c0_propose_text)}
-
-      true ->
-        %Events.C0Proposed{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          episode: cur.episode,
-          number: cur.next_c0,
-          citation: String.trim(c.citation),
-          kind: kind(c.citation),
-          label: label(c.label)
-        }
-    end
-  end
+  defp decide(cur, %Commands.ProposeC0{} = c),
+    do:
+      HerList.offer(c0(cur), :propose, c, cur.episode, judge?(cur, c), fn -> c0_fields(cur, c) end)
 
   defp decide(%{frozen: true}, %command{})
        when command in [
@@ -415,58 +312,10 @@ defmodule Oneiroi.Janus.Preparation do
             ],
        do: {:error, Error.new(:janus_c0_frozen, :janus_c0_change_frozen)}
 
-  defp decide(cur, %Commands.AnswerC0{} = c) do
-    cond do
-      not hers?(c) ->
-        {:error, Error.new(:janus_not_yours, :janus_c0_answer_actor)}
+  defp decide(cur, %Commands.AnswerC0{} = c), do: HerList.answer(c0(cur), c, cur.episode)
 
-      not Map.has_key?(cur.c0, c.number) ->
-        {:error, Error.new(:janus_no_such_item, :janus_c0_answer_absent, number: c.number)}
-
-      cur.c0[c.number] != :proposed ->
-        {:error, Error.new(:janus_already_answered, :janus_c0_answer_answered, number: c.number)}
-
-      c.accept == true ->
-        %Events.C0Accepted{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          episode: cur.episode,
-          number: c.number,
-          note: c.note
-        }
-
-      true ->
-        %Events.C0Declined{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          episode: cur.episode,
-          number: c.number,
-          note: c.note
-        }
-    end
-  end
-
-  defp decide(cur, %Commands.RemoveC0{} = c) do
-    cond do
-      not hers?(c) ->
-        {:error, Error.new(:janus_not_yours, :janus_c0_remove_actor)}
-
-      cur.c0[c.number] != :in ->
-        {:error, Error.new(:janus_no_such_item, :janus_c0_remove_absent, number: c.number)}
-
-      true ->
-        %Events.C0Removed{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          episode: cur.episode,
-          number: c.number,
-          note: c.note
-        }
-    end
-  end
+  defp decide(cur, %Commands.RemoveC0{} = c),
+    do: HerList.remove(c0(cur), c, cur.episode, hers?(c))
 
   defp decide(cur, %Commands.SetDayShape{} = c) do
     cond do
@@ -477,13 +326,13 @@ defmodule Oneiroi.Janus.Preparation do
         {:error, Error.new(:janus_text_invalid, :janus_day_shape_text, at_most: @day_shape_chars)}
 
       true ->
-        %Events.DayShapeSet{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          episode: cur.episode,
-          text: String.trim(c.text)
-        }
+        stamped(
+          %Events.DayShapeSet{
+            text: String.trim(c.text)
+          },
+          c,
+          cur.episode
+        )
     end
   end
 
@@ -500,15 +349,15 @@ defmodule Oneiroi.Janus.Preparation do
         []
 
       true ->
-        %Events.ReadyMarked{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          episode: cur.episode,
-          ready: c.ready == true,
-          action: action,
-          version: version
-        }
+        stamped(
+          %Events.ReadyMarked{
+            ready: c.ready == true,
+            action: action,
+            version: version
+          },
+          c,
+          cur.episode
+        )
     end
   end
 
@@ -534,16 +383,16 @@ defmodule Oneiroi.Janus.Preparation do
         []
 
       true ->
-        %Events.SeatWaived{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          episode: cur.episode,
-          action: action,
-          party: c.party,
-          version: version(cur, action),
-          note: c.note
-        }
+        stamped(
+          %Events.SeatWaived{
+            action: action,
+            party: c.party,
+            version: version(cur, action),
+            note: c.note
+          },
+          c,
+          cur.episode
+        )
     end
   end
 
@@ -558,14 +407,14 @@ defmodule Oneiroi.Janus.Preparation do
         {:error, Error.new(:janus_questions_closed, :janus_questions_open_closed)}
 
       true ->
-        %Events.QuestionsOpened{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          episode: cur.episode,
-          version: version(cur, "questions"),
-          note: c.note
-        }
+        stamped(
+          %Events.QuestionsOpened{
+            version: version(cur, "questions"),
+            note: c.note
+          },
+          c,
+          cur.episode
+        )
     end
   end
 
@@ -587,13 +436,13 @@ defmodule Oneiroi.Janus.Preparation do
          Error.new(:janus_text_invalid, :janus_questions_reopen_note, at_most: @question_chars)}
 
       true ->
-        %Events.QuestionsReopened{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          episode: cur.episode,
-          note: c.note
-        }
+        stamped(
+          %Events.QuestionsReopened{
+            note: c.note
+          },
+          c,
+          cur.episode
+        )
     end
   end
 
@@ -619,15 +468,15 @@ defmodule Oneiroi.Janus.Preparation do
          Error.new(:janus_text_invalid, :janus_remove_judge_note, at_most: @question_chars)}
 
       true ->
-        %Events.JudgeRemoved{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          episode: cur.episode,
-          party: c.party,
-          was: Atom.to_string(state),
-          note: c.note
-        }
+        stamped(
+          %Events.JudgeRemoved{
+            party: c.party,
+            was: Atom.to_string(state),
+            note: c.note
+          },
+          c,
+          cur.episode
+        )
     end
   end
 
@@ -658,16 +507,16 @@ defmodule Oneiroi.Janus.Preparation do
         {:error, Error.new(:janus_judges_pending, :janus_freeze_judges_pending, seats: blockers)}
 
       true ->
-        %Events.C0Frozen{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          episode: cur.episode,
-          items: items,
-          bundle: c.bundle,
-          digest: c.digest,
-          note: c.note
-        }
+        stamped(
+          %Events.C0Frozen{
+            items: items,
+            bundle: c.bundle,
+            digest: c.digest,
+            note: c.note
+          },
+          c,
+          cur.episode
+        )
     end
   end
 
@@ -680,14 +529,14 @@ defmodule Oneiroi.Janus.Preparation do
         {:error, Error.new(:janus_text_invalid, :janus_packet_text, at_most: @packet_chars)}
 
       true ->
-        %Events.PacketDrafted{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          episode: cur.episode,
-          draft: cur.drafts + 1,
-          content: c.content
-        }
+        stamped(
+          %Events.PacketDrafted{
+            draft: cur.drafts + 1,
+            content: c.content
+          },
+          c,
+          cur.episode
+        )
     end
   end
 
@@ -728,82 +577,30 @@ defmodule Oneiroi.Janus.Preparation do
         {:error, refusal}
 
       true ->
-        %Events.StepFinished{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          episode: cur.episode,
-          step: c.step,
-          note: c.note
-        }
+        stamped(
+          %Events.StepFinished{
+            step: c.step,
+            note: c.note
+          },
+          c,
+          cur.episode
+        )
     end
   end
 
-  defp tag_write(cur, %Commands.ProposeTag{} = c) do
-    cond do
-      not hers?(c) ->
-        {:error, Error.new(:janus_not_yours, :janus_tag_propose_actor)}
-
-      not (is_binary(c.slug) and Regex.match?(@tag_slug, c.slug)) ->
-        {:error, Error.new(:janus_tag_invalid, :janus_tag_propose_slug, slug: c.slug)}
-
-      not text?(c.definition, @definition_chars) ->
-        {:error,
-         Error.new(:janus_tag_invalid, :janus_tag_propose_definition, at_most: @definition_chars)}
-
-      true ->
-        %Events.TagProposed{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          episode: cur.episode,
-          number: tags(cur).next_tag,
-          slug: c.slug,
-          definition: String.trim(c.definition)
-        }
+  # Hers, live at once (janus#97): an entry added, never proposed, so
+  # nobody answers it.
+  defp tag_write(cur, %Commands.SetTag{} = c) do
+    fields = fn ->
+      [
+        number: tags(cur).next_tag,
+        slug: c.slug,
+        definition: trim(c.definition),
+        tag_id: c.tag_id
+      ]
     end
-  end
 
-  defp tag_write(cur, %Commands.DecideTag{} = c) do
-    t = tags(cur)
-    proposal = Map.get(t.tags, c.number)
-
-    cond do
-      not witness?(c) ->
-        {:error, Error.new(:janus_not_the_witness, :janus_tag_decide_actor)}
-
-      is_nil(proposal) ->
-        {:error, Error.new(:janus_no_such_tag, :janus_tag_decide_absent, number: c.number)}
-
-      proposal.state != :proposed ->
-        {:error, Error.new(:janus_already_answered, :janus_tag_decide_answered, number: c.number)}
-
-      c.accept != true ->
-        %Events.TagDeclined{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          episode: cur.episode,
-          number: c.number,
-          note: c.note
-        }
-
-      refusal = acceptance_refusal(t, proposal, c) ->
-        {:error, refusal}
-
-      true ->
-        %Events.TagAccepted{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          episode: cur.episode,
-          number: c.number,
-          tag_id: c.tag_id,
-          slug: proposal.slug,
-          definition: proposal.definition,
-          note: c.note
-        }
-    end
+    HerList.offer(tag_list(cur), :add, c, cur.episode, hers?(c), fields)
   end
 
   defp tag_write(cur, %Commands.RetireTag{} = c) do
@@ -813,124 +610,221 @@ defmodule Oneiroi.Janus.Preparation do
       end)
 
     cond do
-      not witness?(c) ->
-        {:error, Error.new(:janus_not_the_witness, :janus_tag_retire_actor)}
+      not hers?(c) ->
+        {:error, Error.new(:janus_not_yours, :janus_tag_retire_actor)}
 
       is_nil(found) ->
         {:error, Error.new(:janus_no_such_tag, :janus_tag_retire_absent, tag_id: c.tag_id)}
 
       {number, _tag} = found ->
-        %Events.TagRetired{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          episode: cur.episode,
-          number: number,
-          tag_id: c.tag_id,
-          note: c.note
-        }
+        stamped(
+          %Events.TagRetired{
+            number: number,
+            tag_id: c.tag_id,
+            note: c.note
+          },
+          c,
+          cur.episode
+        )
     end
   end
 
-  defp question_write(cur, %Commands.AddQuestion{} = c) do
-    cond do
-      not hers?(c) ->
-        {:error, Error.new(:janus_not_yours, :janus_question_add_actor)}
+  defp question_write(cur, %Commands.AddQuestion{} = c),
+    do:
+      HerList.offer(questions(cur), :add, c, cur.episode, hers?(c), fn ->
+        question_fields(cur, c)
+      end)
 
-      not text?(c.text, @question_chars) ->
-        {:error,
-         Error.new(:janus_text_invalid, :janus_question_add_text, at_most: @question_chars)}
+  defp question_write(cur, %Commands.ProposeQuestion{} = c),
+    do:
+      HerList.offer(
+        questions(cur),
+        :propose,
+        c,
+        cur.episode,
+        judge?(cur, c),
+        fn -> question_fields(cur, c) end
+      )
 
-      true ->
-        %Events.QuestionAdded{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          episode: cur.episode,
-          number: cur.next_question,
-          text: String.trim(c.text)
-        }
-    end
-  end
-
-  defp question_write(cur, %Commands.ProposeQuestion{} = c) do
-    cond do
-      not judge?(cur, c) ->
-        {:error, Error.new(:janus_not_yours, :janus_question_propose_actor)}
-
-      not text?(c.text, @question_chars) ->
-        {:error,
-         Error.new(:janus_text_invalid, :janus_question_propose_text, at_most: @question_chars)}
-
-      true ->
-        %Events.QuestionProposed{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          episode: cur.episode,
-          number: cur.next_question,
-          text: String.trim(c.text)
-        }
-    end
-  end
-
-  defp question_write(cur, %Commands.AnswerQuestion{} = c) do
-    cond do
-      not hers?(c) ->
-        {:error, Error.new(:janus_not_yours, :janus_question_answer_actor)}
-
-      not Map.has_key?(cur.questions, c.number) ->
-        {:error,
-         Error.new(:janus_no_such_question, :janus_question_answer_absent, number: c.number)}
-
-      cur.questions[c.number] != :proposed ->
-        {:error,
-         Error.new(:janus_already_answered, :janus_question_answer_answered, number: c.number)}
-
-      c.accept == true ->
-        %Events.QuestionAccepted{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          episode: cur.episode,
-          number: c.number,
-          note: c.note
-        }
-
-      true ->
-        %Events.QuestionDeclined{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          episode: cur.episode,
-          number: c.number,
-          note: c.note
-        }
-    end
-  end
+  defp question_write(cur, %Commands.AnswerQuestion{} = c),
+    do: HerList.answer(questions(cur), c, cur.episode)
 
   # Only she removes a question, an accepted proposal included (the
   # witness, 2026-11-25).
-  defp question_write(cur, %Commands.RemoveQuestion{} = c) do
+  defp question_write(cur, %Commands.RemoveQuestion{} = c),
+    do: HerList.remove(questions(cur), c, cur.episode, hers?(c))
+
+  # ---- her three lists with proposals (janus#94) ----
+
+  # Her questions (janus#8): she adds and answers, a judge proposes.
+  defp questions(cur),
+    do: %HerList{
+      items: cur.questions,
+      answers?: &hers?/1,
+      check: &if(text?(&1.text, @question_chars), do: nil, else: :text),
+      added: Events.QuestionAdded,
+      proposed: Events.QuestionProposed,
+      accepted: Events.QuestionAccepted,
+      declined: Events.QuestionDeclined,
+      removed: Events.QuestionRemoved,
+      refuse: &question_refusal/2
+    }
+
+  defp question_fields(cur, c), do: [number: cur.next_question, text: trim(c.text)]
+
+  defp question_refusal({:add, :actor}, _c),
+    do: Error.new(:janus_not_yours, :janus_question_add_actor)
+
+  defp question_refusal({:add, :text}, _c),
+    do: Error.new(:janus_text_invalid, :janus_question_add_text, at_most: @question_chars)
+
+  defp question_refusal({:propose, :actor}, _c),
+    do: Error.new(:janus_not_yours, :janus_question_propose_actor)
+
+  defp question_refusal({:propose, :text}, _c),
+    do: Error.new(:janus_text_invalid, :janus_question_propose_text, at_most: @question_chars)
+
+  defp question_refusal({:answer, :actor}, _c),
+    do: Error.new(:janus_not_yours, :janus_question_answer_actor)
+
+  defp question_refusal({:answer, :absent}, c),
+    do: Error.new(:janus_no_such_question, :janus_question_answer_absent, number: c.number)
+
+  defp question_refusal({:answer, :answered}, c),
+    do: Error.new(:janus_already_answered, :janus_question_answer_answered, number: c.number)
+
+  defp question_refusal({:remove, :actor}, _c),
+    do: Error.new(:janus_not_yours, :janus_question_remove_actor)
+
+  defp question_refusal({:remove, :absent}, c),
+    do: Error.new(:janus_no_such_question, :janus_question_remove_absent, number: c.number)
+
+  # Her choices for C0 (janus#9): she selects and answers, a judge proposes.
+  defp c0(cur),
+    do: %HerList{
+      items: cur.c0,
+      answers?: &hers?/1,
+      check: &c0_failure(cur, &1),
+      added: Events.C0Selected,
+      proposed: Events.C0Proposed,
+      accepted: Events.C0Accepted,
+      declined: Events.C0Declined,
+      removed: Events.C0Removed,
+      refuse: fn
+        {op, :held}, c -> held_refusal(cur, op, c)
+        key, c -> c0_refusal(key, c)
+      end
+    }
+
+  # The citation is the item's identity (janus#98): one already in C0, or
+  # waiting on her answer, is not offered twice.
+  defp c0_failure(cur, c) do
     cond do
-      not hers?(c) ->
-        {:error, Error.new(:janus_not_yours, :janus_question_remove_actor)}
-
-      cur.questions[c.number] != :in ->
-        {:error,
-         Error.new(:janus_no_such_question, :janus_question_remove_absent, number: c.number)}
-
-      true ->
-        %Events.QuestionRemoved{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          episode: cur.episode,
-          number: c.number,
-          note: c.note
-        }
+      not item?(c) -> :text
+      holder(cur, c.citation) -> :held
+      true -> nil
     end
   end
+
+  defp holder(cur, citation) do
+    cited = String.trim(citation)
+
+    Enum.find_value(Map.get(cur, :c0_cites, %{}), fn {n, item} ->
+      if item.citation == cited and Map.get(cur.c0, n) in [:in, :proposed], do: {n, item}
+    end)
+  end
+
+  defp held_refusal(cur, op, c) do
+    {n, item} = holder(cur, c.citation)
+    waiting = if Map.get(cur.c0, n) == :proposed, do: ", waiting on her answer", else: ""
+    label = if item.label, do: " (#{item.label})", else: ""
+    named = "C0 item #{n}#{label} holds #{item.citation} already#{waiting}"
+    held(op, number: n, named: named)
+  end
+
+  defp held(:add, details), do: Error.new(:janus_c0_held, :janus_c0_select_held, details)
+  defp held(:propose, details), do: Error.new(:janus_c0_held, :janus_c0_propose_held, details)
+
+  defp c0_fields(cur, c),
+    do: [
+      number: cur.next_c0,
+      citation: String.trim(c.citation),
+      kind: kind(c.citation),
+      label: label(c.label)
+    ]
+
+  defp c0_refusal({:add, :actor}, _c), do: Error.new(:janus_not_yours, :janus_c0_select_actor)
+  defp c0_refusal({:add, :text}, _c), do: Error.new(:janus_text_invalid, :janus_c0_select_text)
+
+  defp c0_refusal({:propose, :actor}, _c),
+    do: Error.new(:janus_not_yours, :janus_c0_propose_actor)
+
+  defp c0_refusal({:propose, :text}, _c),
+    do: Error.new(:janus_text_invalid, :janus_c0_propose_text)
+
+  defp c0_refusal({:answer, :actor}, _c), do: Error.new(:janus_not_yours, :janus_c0_answer_actor)
+
+  defp c0_refusal({:answer, :absent}, c),
+    do: Error.new(:janus_no_such_item, :janus_c0_answer_absent, number: c.number)
+
+  defp c0_refusal({:answer, :answered}, c),
+    do: Error.new(:janus_already_answered, :janus_c0_answer_answered, number: c.number)
+
+  defp c0_refusal({:remove, :actor}, _c), do: Error.new(:janus_not_yours, :janus_c0_remove_actor)
+
+  defp c0_refusal({:remove, :absent}, c),
+    do: Error.new(:janus_no_such_item, :janus_c0_remove_absent, number: c.number)
+
+  # Her tags (janus#68, #97): hers alone, set live at once with no
+  # one's sign-off, so the list takes no proposals; retiring one is by
+  # its id, not this rule.
+  defp tag_list(cur),
+    do: %HerList{
+      items: tags(cur).tags,
+      state: & &1.state,
+      check: &tag_failure(tags(cur), &1),
+      added: Events.TagSet,
+      refuse: &tag_refusal/2
+    }
+
+  # A tag set needs a slug and her words, a fresh id, room under the cap
+  # and a slug no live tag holds (a reworded definition is a new tag,
+  # the old retired first).
+  defp tag_failure(t, c) do
+    live = for {_n, %{state: :accepted} = tag} <- t.tags, do: tag
+
+    cond do
+      not (is_binary(c.slug) and Regex.match?(@tag_slug, c.slug)) -> :slug
+      not text?(c.definition, @definition_chars) -> :definition
+      not fresh_id?(t, c.tag_id) -> :id
+      length(live) >= @max_tags -> :full
+      Enum.any?(live, &(&1.slug == c.slug)) -> :taken
+      true -> nil
+    end
+  end
+
+  defp fresh_id?(t, id), do: is_binary(id) and id != "" and not MapSet.member?(t.tag_ids, id)
+
+  defp tag_refusal({:add, :actor}, _c),
+    do: Error.new(:janus_not_yours, :janus_tag_set_actor)
+
+  defp tag_refusal({:add, :slug}, c),
+    do: Error.new(:janus_tag_invalid, :janus_tag_set_slug, slug: c.slug)
+
+  defp tag_refusal({:add, :definition}, _c),
+    do: Error.new(:janus_tag_invalid, :janus_tag_set_definition, at_most: @definition_chars)
+
+  defp tag_refusal({:add, :id}, _c),
+    do: Error.new(:janus_tag_invalid, :janus_tag_set_id)
+
+  defp tag_refusal({:add, :full}, _c),
+    do: Error.new(:janus_tags_full, :janus_tag_set_full, at_most: @max_tags)
+
+  defp tag_refusal({:add, :taken}, c),
+    do: Error.new(:janus_tag_slug_taken, :janus_tag_set_slug_taken, slug: c.slug)
+
+  # A text offered is trimmed once its check has passed.
+  defp trim(text), do: String.trim(text)
 
   defp mark_refusal(cur, c, action, version) do
     cond do
@@ -989,8 +883,8 @@ defmodule Oneiroi.Janus.Preparation do
   defp fold(cur, %Events.QuestionDeclined{} = e), do: question(cur, e.number, :declined)
   defp fold(cur, %Events.QuestionRemoved{} = e), do: question(cur, e.number, :removed)
 
-  defp fold(cur, %Events.C0Selected{} = e), do: item(cur, e.number, :in)
-  defp fold(cur, %Events.C0Proposed{} = e), do: item(cur, e.number, :proposed)
+  defp fold(cur, %Events.C0Selected{} = e), do: cur |> cite(e) |> item(e.number, :in)
+  defp fold(cur, %Events.C0Proposed{} = e), do: cur |> cite(e) |> item(e.number, :proposed)
   defp fold(cur, %Events.C0Accepted{} = e), do: item(cur, e.number, :in)
   defp fold(cur, %Events.C0Declined{} = e), do: item(cur, e.number, :declined)
   defp fold(cur, %Events.C0Removed{} = e), do: item(cur, e.number, :removed)
@@ -1061,6 +955,24 @@ defmodule Oneiroi.Janus.Preparation do
     |> Map.put(:tag_ids, MapSet.put(t.tag_ids, e.tag_id))
   end
 
+  # Hers, live at once (janus#97): proposed and accepted in one.
+  defp fold(cur, %Events.TagSet{} = e) do
+    t = tags(cur)
+
+    cur
+    |> Map.put(
+      :tags,
+      Map.put(t.tags, e.number, %{
+        slug: e.slug,
+        definition: e.definition,
+        state: :accepted,
+        tag_id: e.tag_id
+      })
+    )
+    |> Map.put(:next_tag, max(t.next_tag, e.number + 1))
+    |> Map.put(:tag_ids, MapSet.put(t.tag_ids, e.tag_id))
+  end
+
   defp fold(cur, %Events.TagDeclined{} = e),
     do: Map.put(cur, :tags, Map.update!(tags(cur).tags, e.number, &%{&1 | state: :declined}))
 
@@ -1085,14 +997,14 @@ defmodule Oneiroi.Janus.Preparation do
          Error.new(:janus_text_invalid, :janus_pool_remove_note, at_most: @question_chars)}
 
       true ->
-        %Events.PoolModelRemoved{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          episode: cur.episode,
-          model: c.model,
-          note: c.note
-        }
+        stamped(
+          %Events.PoolModelRemoved{
+            model: c.model,
+            note: c.note
+          },
+          c,
+          cur.episode
+        )
     end
   end
 
@@ -1136,29 +1048,29 @@ defmodule Oneiroi.Janus.Preparation do
   # the job the export enqueues for it.
   defp check(cur, c) do
     if c.check_passed do
-      %Events.CheckRecorded{
-        actor: c.actor,
-        at: c.at,
-        id: c.id,
-        episode: cur.episode,
-        model: c.model,
-        key: c.check_key,
-        suite_version: c.check_suite,
-        result: "passed",
-        failure_class: nil,
-        attempts: 0,
-        checked_at: c.check_passed
-      }
+      stamped(
+        %Events.CheckRecorded{
+          model: c.model,
+          key: c.check_key,
+          suite_version: c.check_suite,
+          result: "passed",
+          failure_class: nil,
+          attempts: 0,
+          checked_at: c.check_passed
+        },
+        c,
+        cur.episode
+      )
     else
-      %Events.CheckRequested{
-        actor: c.actor,
-        at: c.at,
-        id: c.id,
-        episode: cur.episode,
-        model: c.model,
-        key: c.check_key,
-        suite_version: c.check_suite
-      }
+      stamped(
+        %Events.CheckRequested{
+          model: c.model,
+          key: c.check_key,
+          suite_version: c.check_suite
+        },
+        c,
+        cur.episode
+      )
     end
   end
 
@@ -1176,6 +1088,16 @@ defmodule Oneiroi.Janus.Preparation do
         next_question: max(cur.next_question, n + 1)
     }
 
+  # Each item's citation and label, by number (janus#98): the citation is
+  # what a second offer of the same record is refused on.
+  defp cite(cur, e),
+    do:
+      Map.put(
+        cur,
+        :c0_cites,
+        Map.put(Map.get(cur, :c0_cites, %{}), e.number, %{citation: e.citation, label: e.label})
+      )
+
   defp item(cur, n, state),
     do: %{cur | c0: Map.put(cur.c0, n, state), next_c0: max(cur.next_c0, n + 1)}
 
@@ -1190,27 +1112,6 @@ defmodule Oneiroi.Janus.Preparation do
   @doc "The accepted, live tags of an episode the aggregate holds (janus#68), by tag id."
   def live_tags(cur),
     do: for({_n, %{state: :accepted} = t} <- tags(cur).tags, into: %{}, do: {t.tag_id, t})
-
-  # Accepting needs a fresh id, room under the cap and a slug no live tag
-  # holds (a reworded definition is a new acceptance, the old retired
-  # first).
-  defp acceptance_refusal(t, proposal, c) do
-    live = for {_n, %{state: :accepted} = tag} <- t.tags, do: tag
-
-    cond do
-      not (is_binary(c.tag_id) and c.tag_id != "") or MapSet.member?(t.tag_ids, c.tag_id) ->
-        Error.new(:janus_tag_invalid, :janus_tag_decide_id, number: c.number)
-
-      length(live) >= @max_tags ->
-        Error.new(:janus_tags_full, :janus_tag_decide_full, at_most: @max_tags)
-
-      Enum.any?(live, &(&1.slug == proposal.slug)) ->
-        Error.new(:janus_tag_slug_taken, :janus_tag_decide_slug, slug: proposal.slug)
-
-      true ->
-        nil
-    end
-  end
 
   defp hers?(%{actor: %{kind: :resident, id: id}, id: id}), do: true
   defp hers?(_command), do: false

@@ -6,4 +6,14 @@ defmodule Oneiroi.Nisaba.SubscriptionRouter do
     commands: "Oneiroi.Nisaba.SubscriptionCommands",
     dispatching:
       ~w(Start Renew ChangePlan Lapse Cancel SetPolicy Prepay RecordLapseTold LinkBilling)
+
+  alias Oneiroi.Nisaba.Error
+
+  # What the command bus answers besides events or a sited refusal,
+  # built once for every caller (`Oneiroi.Router`, "The sited dispatch").
+  defp failed(reason, command),
+    do:
+      Error.caught(:nisaba_dispatch_failed, :nisaba_subscription_router_dispatch, reason,
+        command: command.__struct__
+      )
 end

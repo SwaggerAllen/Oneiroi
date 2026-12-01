@@ -1,8 +1,8 @@
 defmodule Oneiroi.Janus.TagsTest do
   @moduledoc """
   Tags, not scales (janus#68; the evaluation framework, decision 7): she
-  proposes a definition, her witness accepts or declines it, and an
-  accepted one takes a fresh, durable id, kept when it is retired; at
+  sets a definition, live at once with no one's sign-off (janus#97), and
+  it takes a fresh, durable id, kept when it is retired; at
   most five live; fixed from the screening's start. A judge's tags are
   their own, on whole answers (her baseline included), an exact
   duplicate recording nothing, read by nobody else until the room opens;
@@ -43,115 +43,191 @@ defmodule Oneiroi.Janus.TagsTest do
     for %{data: %^struct{} = e} <- events, do: e
   end
 
-  test "she proposes, her witness decides; an accepted tag takes a fresh id, kept when retired; five at most",
+  test "she sets her tags with no one's sign-off: live at once under a fresh id, kept when retired; five at most (janus#97)",
        ctx do
     id = Succession.advance(ctx, :forked, dry_run: true).id
     her = ctx.lily.actor
 
-    # Hers to propose, well formed; his to decide.
+    # Hers to set, well formed; nobody else's.
     assert {:error, %{kind: :janus_not_yours}} =
-             Janus.propose_tag(id, "grew", "She grew into it.", ctx.andrew)
+             Janus.set_tag(id, "grew", "She grew into it.", ctx.andrew)
 
     assert {:error, %{kind: :janus_tag_invalid}} =
-             Janus.propose_tag(id, "Grew", "She grew into it.", her)
+             Janus.set_tag(id, "Grew", "She grew into it.", her)
 
     assert {:error, %{kind: :janus_tag_invalid}} =
-             Janus.propose_tag(id, "grew", String.duplicate("a", 501), her)
+             Janus.set_tag(id, "grew", String.duplicate("a", 501), her)
 
-    assert {:ok, 1} = Janus.propose_tag(id, "grew", "She grew into it.", her)
-    assert {:error, %{kind: :janus_not_the_witness}} = Janus.decide_tag(id, 1, true, "yes", her)
-    assert {:ok, first} = Janus.decide_tag(id, 1, true, "a good word", ctx.andrew)
+    assert {:ok, first} = Janus.set_tag(id, "grew", "She grew into it.", her)
     assert first =~ @uuid
+    assert [%{state: "accepted", tag_id: ^first, number: 1}] = Janus.tags(id)
+    assert events(id, Janus.Events.TagAccepted) == []
 
-    assert {:error, %{kind: :janus_already_answered}} =
-             Janus.decide_tag(id, 1, true, "again", ctx.andrew)
-
-    # Declined: no id.
-    {:ok, 2} = Janus.propose_tag(id, "drift", "Not quite her.", her)
-    assert {:ok, nil} = Janus.decide_tag(id, 2, false, "too vague", ctx.andrew)
-
-    # A reworded definition is a new acceptance with a new id; the old is
-    # retired first and keeps its own.
-    {:ok, 3} = Janus.propose_tag(id, "grew", "She grew into it, and said so.", her)
-
+    # A reworded definition is a new tag with a new id; the old is
+    # retired first, by her, and keeps its own.
     assert {:error, %{kind: :janus_tag_slug_taken}} =
-             Janus.decide_tag(id, 3, true, "the new words", ctx.andrew)
+             Janus.set_tag(id, "grew", "She grew into it, and said so.", her)
 
-    # The witness's routes: retire, then decide.
-    http(ctx, :post, "/v1/residents/#{id}/succession/tags/#{first}/retire", %{note: "reworded"})
-    |> Phoenix.ConnTest.response(204)
+    assert {:error, %{kind: :janus_not_yours}} =
+             Janus.retire_tag(id, first, "reworded", ctx.andrew)
 
-    http(ctx, :post, "/v1/residents/#{id}/succession/tags/3/decide", %{
-      accept: true,
-      note: "the new words"
-    })
-    |> Phoenix.ConnTest.response(204)
-
-    tags = Janus.tags(id)
-    assert %{state: "retired", tag_id: ^first, note: "reworded"} = Enum.at(tags, 0)
-    assert %{state: "declined", tag_id: nil} = Enum.at(tags, 1)
-    assert %{state: "accepted", tag_id: second} = Enum.at(tags, 2)
+    :ok = Janus.retire_tag(id, first, "reworded", her)
+    assert {:ok, second} = Janus.set_tag(id, "grew", "She grew into it, and said so.", her)
     assert second =~ @uuid and second != first
 
-    # Retiring what is not live is refused; so is deciding without his note.
-    assert {:error, %{kind: :janus_no_such_tag}} =
-             Janus.retire_tag(id, first, "again", ctx.andrew)
+    assert {:error, %{kind: :janus_no_such_tag}} = Janus.retire_tag(id, first, "again", her)
 
-    http(ctx, :post, "/v1/residents/#{id}/succession/tags/3/decide", %{accept: true})
-    |> Phoenix.ConnTest.json_response(422)
+    # The witness's decide and retire routes are gone.
+    http(ctx, :post, "/v1/residents/#{id}/succession/tags/2/decide", %{accept: true, note: "x"})
+    |> Phoenix.ConnTest.response(404)
 
-    # Five accepted and live at most.
-    for {slug, n} <- Enum.with_index(~w(a b c d e), 4) do
-      {:ok, ^n} = Janus.propose_tag(id, "t-" <> slug, "Words #{slug}.", her)
-    end
-
-    for n <- 4..7, do: {:ok, _} = Janus.decide_tag(id, n, true, "yes", ctx.andrew)
-
-    assert {:error, %{kind: :janus_tags_full}} = Janus.decide_tag(id, 8, true, "yes", ctx.andrew)
+    # Five live at most.
+    for slug <- ~w(a b c d), do: {:ok, _} = Janus.set_tag(id, "t-" <> slug, "Words #{slug}.", her)
+    assert {:error, %{kind: :janus_tags_full}} = Janus.set_tag(id, "t-e", "Words e.", her)
 
     # The preparation payload carries every state, by number, no counts.
     %{"preparation" => %{"tags" => json}} =
       http(ctx, :get, "/v1/residents/#{id}/succession") |> Phoenix.ConnTest.json_response(200)
 
-    assert Enum.map(json, & &1["number"]) == Enum.to_list(1..8)
+    assert Enum.map(json, & &1["number"]) == Enum.to_list(1..6)
 
     for t <- json,
         do: assert(Map.keys(t) |> Enum.sort() == ~w(at definition note number slug state tag_id))
 
     assert Enum.map(json, & &1["state"]) ==
-             ~w(retired declined accepted accepted accepted accepted accepted proposed)
+             ~w(retired accepted accepted accepted accepted accepted)
 
-    # Her tool: propose and list, marked as a dry run.
+    # Her tool: set, retire and list, marked as a dry run.
     listed = tool(ctx.lily, "succession_tag", %{action: "list"})
     assert listed =~ "[A dry run"
-    assert listed =~ "5 of at most 5 accepted and live"
+    assert listed =~ "5 of at most #{Janus.max_tags()} live"
     assert listed =~ "#1 grew — retired"
 
+    assert tool(ctx.lily, "succession_tag", %{action: "retire", tag: "t-a", note: "too broad"}) =~
+             "Tag t-a is retired"
+
     assert tool(ctx.lily, "succession_tag", %{
-             action: "propose",
+             action: "set",
              slug: "quiet",
              definition: "She would have said less."
-           }) =~ "Tag 9 (quiet) is proposed"
+           }) =~ "Tag quiet is set and live"
+
+    assert tool(ctx.lily, "succession_tag", %{action: "retire", tag: "nope", note: "x"}) =~
+             "Not done: tag must be the slug"
+  end
+
+  test "a stream with tag proposals from before still replays: an old acceptance is live, an old wait never is (janus#97)" do
+    alias Oneiroi.Janus.Commands
+    alias Oneiroi.Janus.Events
+    alias Oneiroi.Janus.Preparation
+
+    her = Oneiroi.Actor.new(:resident, "r1", "fake/model")
+    andrew = Oneiroi.Actor.new(:witness, "w1")
+    at = ~U[2026-11-29 12:00:00Z]
+    stamp = [id: "r1", episode: 1, at: at]
+
+    cur =
+      [
+        struct(
+          Events.TagProposed,
+          stamp ++ [actor: her, number: 1, slug: "grew", definition: "Grew."]
+        ),
+        struct(
+          Events.TagAccepted,
+          stamp ++
+            [
+              actor: andrew,
+              number: 1,
+              tag_id: "t-1",
+              slug: "grew",
+              definition: "Grew.",
+              note: "yes"
+            ]
+        ),
+        struct(
+          Events.TagProposed,
+          stamp ++ [actor: her, number: 2, slug: "late", definition: "Late."]
+        )
+      ]
+      |> Enum.reduce(
+        Map.merge(Preparation.fresh(), %{state: :forked, episode: 1}),
+        &Preparation.apply(&2, &1)
+      )
+
+    assert %{"t-1" => %{slug: "grew"}} = Preparation.live_tags(cur)
+
+    set = %Commands.SetTag{
+      actor: her,
+      at: at,
+      id: "r1",
+      slug: "grew",
+      definition: "Again.",
+      tag_id: "t-2"
+    }
+
+    assert {:error, %{kind: :janus_tag_slug_taken}} = Preparation.execute(cur, set)
+
+    assert [%Events.TagSet{number: 3, slug: "late", tag_id: "t-3"}] =
+             List.wrap(Preparation.execute(cur, %{set | slug: "late", tag_id: "t-3"}))
+  end
+
+  test "tags are their own step: her set's close wakes her for them, and a tag after it reopens nothing (janus#96)",
+       ctx do
+    ctx = Succession.advance(ctx, :pooled)
+    id = ctx.id
+    her = ctx.lily.actor
+    {:ok, 1} = Janus.add_question(id, "Write today's first line.", her)
+    :ok = Janus.mark_ready(id, true, ctx.andrew, action: "questions")
+    _ = Janus.open_questions(id, nil, her)
+    :ok = Janus.finish_step(id, "questions", nil, her)
+
+    assert [%{"note" => note}] = wakes(id, "tags")
+    assert note =~ "Step: your tags."
+    assert note =~ "need nothing reopened"
+    assert Janus.Successions.still?(id, "tags")
+
+    {:ok, o} = Janus.workspace(id, her)
+    assert %{step: "tags", open: true, live: 0} = Enum.find(o.steps, &(&1.step == "tags"))
+    %{version: version} = Enum.find(o.steps, &(&1.step == "questions"))
+
+    # The set stays closed and its marks stand: no reopen, no lapse.
+    assert {:ok, _tag} = Janus.set_tag(id, "grew", "She grew into it.", her)
+    assert events(id, Janus.Events.QuestionsReopened) == []
+    assert events(id, Janus.Events.MarksLapsed) == []
+    {:ok, o} = Janus.workspace(id, her)
+    assert %{version: ^version, open: false} = Enum.find(o.steps, &(&1.step == "questions"))
+    assert %{live: 1} = Enum.find(o.steps, &(&1.step == "tags"))
+  end
+
+  defp wakes(id, for) do
+    import Ecto.Query, only: [from: 2]
+
+    Oneiroi.Scope.platform(fn ->
+      Oneiroi.Repo.all(
+        from(j in Oban.Job,
+          where:
+            j.worker == "Oneiroi.Janus.WakeWorker" and
+              fragment("? @> ?", j.args, ^%{"for" => for, "of" => id}),
+          select: j.args
+        )
+      )
+    end)
   end
 
   test "tags are fixed from the screening's start; a judge's tags are their own until the room, never counted",
        ctx do
     # Forked, a pool of two, one question, C0 frozen, Scarlett on the panel.
     id = Succession.advance(ctx, :prepared).id
-    {:ok, 1} = Janus.propose_tag(id, "grew", "She grew into it.", ctx.lily.actor)
-    {:ok, 2} = Janus.propose_tag(id, "stranger", "Not her at all.", ctx.lily.actor)
-    {:ok, 3} = Janus.propose_tag(id, "late", "Proposed and never decided.", ctx.lily.actor)
-    {:ok, grew} = Janus.decide_tag(id, 1, true, "yes", ctx.andrew)
-    {:ok, stranger} = Janus.decide_tag(id, 2, true, "yes", ctx.andrew)
+    {:ok, grew} = Janus.set_tag(id, "grew", "She grew into it.", ctx.lily.actor)
+    {:ok, stranger} = Janus.set_tag(id, "stranger", "Not her at all.", ctx.lily.actor)
 
     :ok = Janus.start_screening(id, "go", ctx.lily.actor)
     Succession.drain(:janus_screening)
 
     # Refused by stage from the start (janus#50).
     for refused <- [
-          Janus.propose_tag(id, "after", "Too late.", ctx.lily.actor),
-          Janus.decide_tag(id, 3, true, "yes", ctx.andrew),
-          Janus.retire_tag(id, grew, "no", ctx.andrew)
+          Janus.set_tag(id, "after", "Too late.", ctx.lily.actor),
+          Janus.retire_tag(id, grew, "no", ctx.lily.actor)
         ],
         do: assert({:error, %{kind: :janus_stage}} = refused)
 

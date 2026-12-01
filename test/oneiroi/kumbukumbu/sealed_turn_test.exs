@@ -25,7 +25,7 @@ defmodule Oneiroi.Kumbukumbu.SealedTurnTest do
   alias Oneiroi.Seshat
   alias Oneiroi.SimaQian
   alias Oneiroi.SimaQian.Export
-  alias Oneiroi.Sunna.Schedules
+  alias Oneiroi.Sunna.WakeRoutes
 
   setup do
     Process.put(Oneiroi.Gaia.Door, "platform-test-#{System.unique_integer([:positive])}")
@@ -66,7 +66,7 @@ defmodule Oneiroi.Kumbukumbu.SealedTurnTest do
     )
 
     Fake.reply("My sealed answer, about the question.", for: ctx.iris.id)
-    :ok = Schedules.wake_for_letters(ctx.iris.id, Clock.now(), nil, Actor.new(:job, "t"))
+    :ok = WakeRoutes.wake_for_letters(ctx.iris.id, Clock.now(), nil, Actor.new(:job, "t"))
     [sealed_ref] = sealed_refs(ctx)
     sealed_ref
   end
@@ -146,7 +146,7 @@ defmodule Oneiroi.Kumbukumbu.SealedTurnTest do
     )
 
     Fake.reply("An open answer.", for: ctx.iris.id)
-    :ok = Schedules.wake_for_letters(ctx.iris.id, Clock.now(), nil, Actor.new(:job, "t"))
+    :ok = WakeRoutes.wake_for_letters(ctx.iris.id, Clock.now(), nil, Actor.new(:job, "t"))
     assert sealed_refs(ctx) == []
 
     {:ok, _s, his} = Kumbukumbu.transcript({:account, ctx.witness.id}, ctx.iris.chat)
@@ -176,7 +176,7 @@ defmodule Oneiroi.Kumbukumbu.SealedTurnTest do
       for: ctx.iris.id
     )
 
-    :ok = Schedules.wake_for_letters(ctx.iris.id, Clock.now(), nil, Actor.new(:job, "t"))
+    :ok = WakeRoutes.wake_for_letters(ctx.iris.id, Clock.now(), nil, Actor.new(:job, "t"))
 
     # He reads the forward line inside the sealed turn, nothing else of it.
     {:ok, _s, his} = Kumbukumbu.transcript({:account, ctx.witness.id}, ctx.iris.chat)
@@ -212,7 +212,7 @@ defmodule Oneiroi.Kumbukumbu.SealedTurnTest do
     )
 
     Fake.calls([%{name: "mail_forward", arguments: %{}}], "Done.", for: ctx.iris.id)
-    :ok = Schedules.wake_for_letters(ctx.iris.id, Clock.now(), nil, Actor.new(:job, "t"))
+    :ok = WakeRoutes.wake_for_letters(ctx.iris.id, Clock.now(), nil, Actor.new(:job, "t"))
 
     assert all_enqueued(worker: ForwardWorker) == []
 

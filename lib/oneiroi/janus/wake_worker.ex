@@ -10,7 +10,7 @@ defmodule Oneiroi.Janus.WakeWorker do
   use Oneiroi.Worker, queue: :janus_screening, max_attempts: 1
 
   alias Oneiroi.Apsu.Jobs
-  alias Oneiroi.Config
+  alias Oneiroi.Janus.BrainPort
   alias Oneiroi.Janus.Successions
 
   # A wake sent for a step (janus#56): run only while her succession
@@ -31,10 +31,10 @@ defmodule Oneiroi.Janus.WakeWorker do
   # janus#44, #59), or in her main conversation.
   defp turn(%{"resident_id" => resident_id, "note" => note, "session" => key})
        when is_binary(key),
-       do: ran(Config.fetch!(:janus, :brain).succession_wake(resident_id, note, key))
+       do: ran(BrainPort.impl().succession_wake(resident_id, note, key))
 
   defp turn(%{"resident_id" => resident_id, "note" => note}),
-    do: ran(Config.fetch!(:janus, :brain).succession_wake(resident_id, note))
+    do: ran(BrainPort.impl().succession_wake(resident_id, note))
 
   defp ran({:ok, _answer}), do: :ended
   defp ran({:error, %{kind: :brain_wake_outlasted}}), do: :running

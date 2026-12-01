@@ -67,14 +67,6 @@ defmodule OneiroiWeb.SoulLinesTest do
     {:ok, conn: login(account), other_conn: login(other), id: resident.id, bookmark: n}
   end
 
-  defp login(account) do
-    build_conn()
-    |> put_req_header("origin", OneiroiWeb.Endpoint.url())
-    |> post("/v1/session", %{email: account.email, password: Fixtures.password()})
-    |> recycle()
-    |> put_req_header("origin", OneiroiWeb.Endpoint.url())
-  end
-
   test "the lines' route", %{conn: conn, other_conn: other_conn, id: id} do
     assert [
              %{

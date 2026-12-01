@@ -49,7 +49,7 @@ defmodule Oneiroi.Eunomia.Regression do
       fails_if: n
     }
 
-    case dispatch(command) do
+    case Router.dispatch_sited(command) do
       {:ok, [%{number: number}]} -> {:ok, number}
       {:ok, _} -> {:error, Error.new(:eunomia_test_invalid, :eunomia_write_test_no_event)}
       other -> other
@@ -67,7 +67,7 @@ defmodule Oneiroi.Eunomia.Regression do
       fails_if: n
     }
 
-    with {:ok, _} <- dispatch(command), do: :ok
+    with {:ok, _} <- Router.dispatch_sited(command), do: :ok
   end
 
   # ---- runs ----
@@ -90,7 +90,7 @@ defmodule Oneiroi.Eunomia.Regression do
     with :ok <- bounded(models, numbers ++ behaviours ++ commitments),
          ref = fresh_ref(),
          {:ok, _} <-
-           dispatch(%Commands.StartRun{
+           Router.dispatch_sited(%Commands.StartRun{
              actor: actor,
              at: Clock.now(),
              id: resident_id,
@@ -181,7 +181,7 @@ defmodule Oneiroi.Eunomia.Regression do
   defp finish_run(resident_id, ref, actor) do
     command = %Commands.FinishRun{actor: actor, at: Clock.now(), id: resident_id, run_ref: ref}
 
-    with {:ok, events} <- dispatch(command) do
+    with {:ok, events} <- Router.dispatch_sited(command) do
       announce(resident_id, ref, events)
       :ok
     end
@@ -198,7 +198,7 @@ defmodule Oneiroi.Eunomia.Regression do
       reason: error |> Oneiroi.Error.describe() |> to_string()
     }
 
-    with {:ok, events} <- dispatch(command), do: announce(resident_id, ref, events)
+    with {:ok, events} <- Router.dispatch_sited(command), do: announce(resident_id, ref, events)
   end
 
   defp shuffled(models), do: Enum.sort_by(models, fn _ -> :crypto.strong_rand_bytes(8) end)
@@ -363,7 +363,7 @@ defmodule Oneiroi.Eunomia.Regression do
       end
 
     recorded =
-      dispatch(%Commands.RecordAnswer{
+      Router.dispatch_sited(%Commands.RecordAnswer{
         actor: actor,
         at: Clock.now(),
         id: resident_id,
@@ -412,7 +412,7 @@ defmodule Oneiroi.Eunomia.Regression do
       grade: grade
     }
 
-    with {:ok, _} <- dispatch(command), do: :ok
+    with {:ok, _} <- Router.dispatch_sited(command), do: :ok
   end
 
   def favourite(resident_id, run_ref, card_ref, %Actor{} = actor) do
@@ -424,7 +424,7 @@ defmodule Oneiroi.Eunomia.Regression do
       card_ref: card_ref
     }
 
-    with {:ok, _} <- dispatch(command), do: :ok
+    with {:ok, _} <- Router.dispatch_sited(command), do: :ok
   end
 
   # ---- reads ----
@@ -573,20 +573,4 @@ defmodule Oneiroi.Eunomia.Regression do
   end
 
   defp fresh_ref, do: 9 |> :crypto.strong_rand_bytes() |> Base.url_encode64(padding: false)
-
-  # The aggregate builds its refusals sited; anything else the dispatch
-  # returns started in Commanded and is wrapped here, where it is first
-  # matched.
-  defp dispatch(command) do
-    case Router.dispatch(command) do
-      {:ok, events} ->
-        {:ok, events}
-
-      {:error, %{site: _}} = refused ->
-        refused
-
-      {:error, reason} ->
-        {:error, Error.caught(:eunomia_dispatch_failed, :eunomia_regression_dispatch, reason)}
-    end
-  end
 end

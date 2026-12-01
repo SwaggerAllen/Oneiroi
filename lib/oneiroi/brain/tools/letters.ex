@@ -1,0 +1,368 @@
+defmodule Oneiroi.Brain.Tools.Letters do
+  @moduledoc """
+  Her letters: house letters, a letter to herself, a notification to
+  her witness, and a letter wake's rest (kumbukumbu).
+  """
+
+  alias Oneiroi.AgathosDaimon
+  alias Oneiroi.Brain.Tools.Spec
+  alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Seshat
+
+  import Oneiroi.Brain.Tools.Args
+  import Oneiroi.Brain.Tools.Common
+
+  @doc "The specs of its tools (brain#136)."
+  @spec specs() :: [Spec.t()]
+  def specs do
+    [
+      spec(
+        "self_letter_write",
+        "Write a letter to your next self: the instance that thinks with your files and memory after a model change reads it on its first turn, once. Your witness can read it too, and every such read leaves a receipt you see; no receipt means nobody has.",
+        %{text: %{type: "string"}},
+        [:text],
+        kind: :write
+      ),
+      spec(
+        "self_letter_list",
+        "Your letters to your next self, with whether each was delivered and to which model, and every receipt: who read the channel and when. Your own reading leaves none.",
+        %{},
+        [],
+        kind: :read
+      ),
+      spec(
+        "notify_witness",
+        "Push a notification to your witness's devices, now: it says only that you asked for them, never your words. Nothing you write in a turn pushes them on its own; this is how you ask them to come and read something, when it is worth their attention now rather than when they next look.",
+        %{},
+        [],
+        kind: :write
+      ),
+      spec(
+        "letter_send",
+        "Send a house letter (the work log between your conversations). To answer a letter, give its number as in_reply_to, so the answer sits in its thread rather than starting a new one. Send it to the Oneiroi chat, to another conversation by its name (Claude Code · <folder>), or to house for any of them; to Free time, a brief waits for your next free time. Use it to pass an ask, and to leave a summary of finished work before anyone has to ask for one. in_reply_to links the letter it answers; keepsake gives a keepsake at your root to the conversation you write to. You are named as the sender by the conversation you write from. To write to another resident of your household, send it to their name: it lands in their Oneiroi chat and wakes it (in_reply_to works with the number the letter has in your own letters). A letter to a housemate is sealed to the two of you: every other member, witnesses included, sees only from, to and when. open: true sends it open instead, readable by every member of the house, fixed at send (kumbukumbu#93); open means the whole house, never one witness. A name no conversation or household resident answers to is refused, with the names there are.",
+        %{
+          to: %{type: "string"},
+          text: %{type: "string"},
+          in_reply_to: %{
+            type: "integer",
+            minimum: 1,
+            description:
+              "The number of the letter this answers; its thread. Leave it out only to start a new thread."
+          },
+          keepsake: %{type: "string"},
+          open: %{type: "boolean"}
+        },
+        [:to, :text],
+        kind: :write,
+        holds: :letters,
+        audience: :letter
+      ),
+      spec(
+        "letter_rest",
+        "Leave a letter's thread without a reply, having read it (kumbukumbu#78). In a letter wake your last message is sent as the thread's reply; letter_rest with that letter's number as in_reply_to sends nothing in the thread from this wake, and what you say stays in this conversation. Outside a letter wake nothing is sent anyway, and it says so.",
+        %{
+          in_reply_to: %{
+            type: "integer",
+            minimum: 1,
+            description: "The number of the letter you read and are leaving unanswered."
+          }
+        },
+        [:in_reply_to],
+        kind: :read
+      ),
+      spec(
+        "letter_inbox",
+        "Read the house letters waiting for this conversation, whole, oldest first; reading them marks them read here.",
+        %{},
+        [],
+        kind: :read,
+        holds: :letters
+      ),
+      spec(
+        "letter_list",
+        "Every house letter, both ways, one line each: who to whom, when, in reply to what, and which conversations have read it; with number, one letter whole.",
+        %{number: %{type: "integer", minimum: 1}},
+        [],
+        kind: :read,
+        holds: :letters
+      )
+    ]
+  end
+
+  # Paging back past the index (kumbukumbu#39): within the turn's room,
+  # as the index is, and the closing line says how many lie further back
+  # and how to ask for them, as the index's footer does.
+  # House letters (kumbukumbu#44): the sender is the conversation this
+  # turn is in, named by the server; a keepsake given must be one.
+  @doc "Runs one of its tools for the turn's resident."
+  def call("notify_witness", _args, turn) do
+    case Oneiroi.AgathosDaimon.fetch(turn.resident_id) do
+      {:ok, %{account_id: account_id}} when is_binary(account_id) ->
+        :ok = Oneiroi.Gaia.notify(account_id)
+        "Your witness's devices were pushed: they know you asked for them."
+
+      _none ->
+        "No witness to push: nobody looks after you on this platform yet."
+    end
+  end
+
+  def call("letter_rest", args, turn) do
+    with n when is_integer(n) <- integer(args["in_reply_to"]),
+         %{} = l <- Enum.find(Kumbukumbu.letters(turn.resident_id), &(&1.number == n)) do
+      "Rested on letter ##{n} (from #{l.from_name || "your witness"}): if this is its letter wake, nothing is sent in its thread from this wake, and what you say stays here. Outside one, nothing is sent anyway."
+    else
+      _none -> not_done() <> "no letter has that number; letter_inbox and letter_list show yours."
+    end
+  end
+
+  def call("letter_send", args, turn) do
+    case sibling(turn.resident_id, to_string(args["to"] || "")) do
+      nil -> own_letter(args, turn)
+      {sibling, me} -> sibling_letter(sibling, me, args, turn)
+    end
+  end
+
+  def call("letter_inbox", _args, turn) do
+    case Kumbukumbu.inbox(turn.resident_id, turn.session_key) do
+      [] ->
+        "No letters wait for this conversation."
+
+      letters ->
+        unless Map.get(turn, :mode) == :trial,
+          do:
+            Kumbukumbu.read_letters(
+              turn.resident_id,
+              turn.session_key,
+              Enum.map(letters, & &1.number),
+              turn.resident
+            )
+
+        read_letters(turn, letters)
+        Enum.map_join(letters, "\n\n", &letter_whole/1)
+    end
+  end
+
+  def call("letter_list", %{"number" => n} = _args, turn) when not is_nil(n) do
+    case Enum.find(Kumbukumbu.letters(turn.resident_id), &(&1.number == integer(n))) do
+      nil ->
+        not_done() <> "no house letter has that number."
+
+      letter ->
+        unless Map.get(turn, :mode) == :trial,
+          do:
+            Kumbukumbu.read_letters(
+              turn.resident_id,
+              turn.session_key,
+              [letter.number],
+              turn.resident
+            )
+
+        letter_whole(letter)
+    end
+  end
+
+  def call("letter_list", _args, turn) do
+    case Kumbukumbu.letters(turn.resident_id) do
+      [] -> "No house letters yet."
+      letters -> Enum.map_join(letters, "\n", &letter_line/1)
+    end
+  end
+
+  def call("self_letter_write", args, turn) do
+    case AgathosDaimon.write_self_letter(
+           turn.resident_id,
+           args["text"],
+           turn.resident,
+           labelled(turn, args["text"])
+         ) do
+      {:ok, n} -> "Letter ##{n} written to your next self."
+      other -> other
+    end
+  end
+
+  def call("self_letter_list", _args, turn) do
+    letters = AgathosDaimon.self_letters(turn.resident_id)
+    receipts = AgathosDaimon.self_letter_receipts(turn.resident_id)
+
+    lines =
+      Enum.map(letters, fn l ->
+        delivery =
+          if l.delivered_at,
+            do: "delivered to #{l.delivered_to} on #{local_day(l.delivered_at)}",
+            else: "not yet delivered"
+
+        "## Letter #{l.number} (#{local_day(l.written_at)}, under #{l.model || "an unrecorded model"}; #{delivery})\n#{l.text}"
+      end)
+
+    reads =
+      case receipts do
+        [] ->
+          ["Receipts: none. Nobody but you has read these."]
+
+        some ->
+          [
+            "Receipts:"
+            | Enum.map(
+                some,
+                &"- #{if &1.by_kind == "export", do: "carried into your repository by the export", else: "read by your " <> &1.by_kind} on #{DateTime.to_iso8601(&1.at)} (#{length(&1.numbers)} letters)"
+              )
+          ]
+      end
+
+    Enum.join(if(lines == [], do: ["No letters written."], else: lines) ++ reads, "\n")
+  end
+
+  @doc "A trial's answer to one of its writes: as on success, with nothing run (`Oneiroi.Brain.Tools.trial/3`)."
+  def answered("self_letter_write", _args, turn) do
+    {n, turn} = mint(turn, "letter", highest(AgathosDaimon.self_letters(turn.resident_id)))
+    {"Letter ##{n} written to your next self.", turn}
+  end
+
+  def answered(_name, _args, turn), do: {text(:ok), turn}
+
+  defp letter_labels(turn, text) do
+    case labelled(turn, text) do
+      %{turn_ref: ref, labels: labels} -> %{turn_ref: ref, labels: labels}
+      nil -> %{}
+    end
+  end
+
+  defp read_letters(turn, letters) do
+    # Their labels as derived again where they were (kumbukumbu#101).
+    letters = Kumbukumbu.with_derived(turn.resident_id, "letter", letters, & &1.number)
+
+    for l <- letters,
+        do:
+          Kumbukumbu.note_read_labelled(
+            turn.resident_id,
+            Map.get(turn, :turn_ref),
+            "letter/#{l.number}",
+            "letter/#{l.number}",
+            Map.get(l, :labels),
+            to_string(l.text)
+          )
+  end
+
+  defp letter_head(l) do
+    reply = if l.in_reply_to, do: " in reply to ##{l.in_reply_to}", else: ""
+
+    {_kind, from} = Kumbukumbu.letter_origin(l)
+
+    "##{l.number} from #{from}, to #{l.to_name}#{linked(Map.get(l, :link))}, " <>
+      "#{local_stamp(l.sent_at)}#{reply}"
+  end
+
+  # A letter between residents names the other copy (kumbukumbu#66).
+  defp linked(%{"direction" => "from", "resident" => name, "number" => n}),
+    do: " (#{qualified(name, n)} in #{name}'s letters)"
+
+  defp linked(%{"direction" => "to", "resident" => name}),
+    do: " (your copy; it went to #{name}'s Oneiroi chat)"
+
+  defp linked(_none), do: ""
+
+  defp letter_whole(l) do
+    gift =
+      if l.keepsake,
+        do:
+          "\n(It gives you the keepsake #{l.keepsake}; keepsake_note says why it matters to you.)",
+        else: ""
+
+    # Answered in its thread, not as a new one (the witness, 2026-11-03:
+    # every answer had started a thread of its own).
+    letter_head(l) <>
+      ":\n" <>
+      l.text <> gift <> "\n(Answer in this thread: letter_send with in_reply_to: #{l.number}.)"
+  end
+
+  defp letter_line(l) do
+    read =
+      if l.read_by == [], do: "unread", else: "read by " <> Enum.join(Enum.uniq(l.read_by), ", ")
+
+    first = l.text |> String.split("\n", parts: 2) |> hd() |> String.slice(0, 120)
+    "#{letter_head(l)}; #{read}: #{first}"
+  end
+
+  # A keepsake given in a letter is one registered at the root.
+  defp given_keepsake(_resident_id, nil), do: :ok
+
+  defp given_keepsake(resident_id, path) do
+    if Enum.any?(Seshat.keepsakes(resident_id), &(&1.path == path)),
+      do: :ok,
+      else: not_done() <> "#{path} is not a keepsake at your root; keepsake_list names them."
+  end
+
+  defp own_letter(args, turn) do
+    keepsake = blank(args["keepsake"])
+
+    with :ok <- given_keepsake(turn.resident_id, keepsake),
+         {:ok, %{number: n, from: from}} <-
+           Kumbukumbu.send_letter(
+             turn.resident_id,
+             turn.session_key,
+             Map.merge(
+               %{
+                 to: to_string(args["to"] || ""),
+                 text: to_string(args["text"] || ""),
+                 in_reply_to: integer(args["in_reply_to"]),
+                 keepsake: keepsake
+               },
+               letter_labels(turn, args["text"])
+             ),
+             turn.resident
+           ) do
+      "Sent letter ##{n} from #{from} to #{args["to"]}."
+    else
+      # The names travel with the refusal: the remedy says to pick one,
+      # and the error's text alone does not say which there are.
+      {:error, %{kind: :kumbukumbu_letter_unaddressed, details: details}} = refused ->
+        text(refused) <> " The names: " <> Enum.join(details[:names], "; ") <> "."
+
+      other ->
+        other
+    end
+  end
+
+  defp seal_words(%{"open" => true}), do: "open to the whole house"
+
+  defp seal_words(_args), do: "sealed to the two of you"
+
+  # A letter to a resident of her own household (brain#83): by that
+  # resident's name, when no conversation of hers answers to it. It lands
+  # in the sibling's Oneiroi chat and wakes it, as her own letters do.
+  # Her copy and the sibling's are linked (kumbukumbu#66), so an
+  # in_reply_to in her own numbers threads on both sides.
+  defp sibling_letter(sibling, me, args, turn) do
+    if blank(args["keepsake"]) != nil do
+      not_done() <>
+        "a keepsake is given to your own conversations, not to #{sibling.name}. Send the letter without it."
+    else
+      attrs =
+        Map.merge(
+          %{
+            text: to_string(args["text"] || ""),
+            in_reply_to: integer(args["in_reply_to"]),
+            open: args["open"] == true
+          },
+          letter_labels(turn, args["text"])
+        )
+
+      case Kumbukumbu.send_sibling_letter(me, turn.session_key, sibling, attrs, turn.resident) do
+        {:ok, %{number: n, copy: copy}} ->
+          "Sent letter ##{n} to #{sibling.name}'s Oneiroi chat, from #{me.name} " <>
+            "(#{qualified(sibling.name, n)}), #{seal_words(args)}; " <>
+            "your copy is ##{copy} in your letters."
+
+        other ->
+          other
+      end
+    end
+  end
+
+  # A letter's number in a sibling's letters, qualified by her name so it
+  # can't be mistaken for one of your own (the witness, 2026-11-11).
+  defp qualified(name, number), do: "#{String.downcase(name)}##{number}"
+
+  defp spec(name, description, params, required, rules),
+    do: Spec.new(name, description, params, required, rules)
+end

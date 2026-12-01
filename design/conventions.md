@@ -133,9 +133,18 @@ the sixteen systems of spec §6.
   list complete. No cross-boundary schema access, no
   cross-boundary Repo queries; a read model spanning systems is its own
   system with declared dependencies.
-- **Standard skeleton:** the export module, `Config` (declarations and
-  casts), `Supervisor`, `Store`, `Events`, `TestSupport` (boundary-exported,
-  test env only), and the system doc with its file map.
+- **Standard skeleton:** the export module (`lib/oneiroi/<system>.ex`,
+  which carries the registries below, its settings as `config/0` and its
+  supervised children as `children/0`; there is no separate `Config`,
+  `Supervisor` or `TestSupport` module), and under
+  `lib/oneiroi/<system>/`: `error.ex` (the failure builder) and
+  `errors.ex` (the kinds `errors/0` delegates to), `commands.ex`,
+  `events.ex` (the `Events` namespace `events/0` reads), `router.ex`,
+  the aggregate, `store.ex` (schemas and reads), `projectors/`, and
+  plural service modules (`successions.ex`, `queues.ex`) that the export
+  module delegates to. A system with more than one aggregate repeats
+  the commands, events and router per aggregate (`queue_commands.ex`,
+  `queue_router.ex`). And the system doc with its file map.
 - **The component behaviour** (`use Oneiroi.System`, Daedalus's
   `Oneiroi.Component` under the spec's own word) declares the
   registries: `config/0` (the settings, each with `usage:`, a `tag:`
@@ -188,7 +197,13 @@ the sixteen systems of spec §6.
   rebuild-from-repo is.
 - **Event shapes are immutable contracts.** Any change, additive included,
   is a new version with a pure upcaster applied on read; the log is never
-  rewritten. `events/0` registers versions, and the replay suite keeps
+  rewritten. A version that only adds fields, an older line reading them
+  as nil, names them in `use Oneiroi.Event, added: [...]`, which
+  generates the identity upcaster; an upcast that fills a value is
+  written by hand. `events/0` registers versions, read off the modules under
+  the system's `Events` namespace (`use Oneiroi.System` derives it, so
+  an event is declared once, in its own module, and its Boundary export
+  is the namespace's), and the replay suite keeps
   fixture logs of every historical shape, so rebuild-from-zero is tested
   against real old events. `records/events/*.jsonl` is that fixture set.
 - **Every event carries its actor and, for model output, the model slug
@@ -242,7 +257,10 @@ the sixteen systems of spec §6.
   documented and tested at the boundary.
 - **Deliberate error kinds are registered** (`errors/0`), spine-prefixed,
   each with a meaning and a remedy; declared and constructed are checked
-  both ways.
+  both ways. The list lives in the system's `errors.ex`
+  (`Oneiroi.<System>.Errors.all/0`), which the export module's
+  `errors/0` delegates to, so the export module reads as the boundary's
+  surface and not its vocabulary.
 - **Every error names its site.** `Error.new(kind, site, details)` builds
   one this code decided on; `Error.caught(kind, site, cause, details)`
   wraps a failure that started elsewhere (an exception, an exit, a
@@ -258,6 +276,14 @@ the sixteen systems of spec §6.
   On 2026-11-01 the first real import answered a bare 500. It was found
   by reading the log by timestamp, and even a well-formed error could
   not have said which of a kind's 25 constructions it came from.
+- **A command's dispatch is sited once, in its router.** A router that
+  defines `failed/2` gets `dispatch_sited/1` from `use Oneiroi.Router`:
+  the aggregate's sited refusal passes through, and the command bus's
+  own failure is built by `failed/2`, whose kind and site are literals
+  in the router file, so both audits above still read them. Service
+  modules call `dispatch_sited/1`; they do not wrap `dispatch/1`
+  themselves: a hand copy of that wrapper in each service module, each
+  with its own site, is what it replaced.
 - **Model-call failures follow the three-way taxonomy:** refusal (a fact
   about the work, shown as the resident's words, never styled as an error),
   transport (retryable), schema-invalid (cancelled). A refusal is captured

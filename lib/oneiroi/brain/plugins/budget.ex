@@ -26,7 +26,7 @@ defmodule Oneiroi.Brain.Plugins.Budget do
   # turn rather than remembering to ask"): each line with a cap, what is
   # left of it this period; the lines with none, named once. The same
   # numbers the free-time note reads; budget_read gives the precise read.
-  defp budget_section(%{trial?: true}), do: []
+  defp budget_section(%{mode: :trial}), do: []
 
   defp budget_section(turn) do
     lines = Nisaba.budgets(turn.resident_id, :resident)

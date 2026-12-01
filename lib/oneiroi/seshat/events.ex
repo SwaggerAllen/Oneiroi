@@ -31,11 +31,8 @@ defmodule Oneiroi.Seshat.Events do
         :turn_ref,
         :ledger,
         :composed_for
-      ]
-  end
-
-  defimpl Commanded.Event.Upcaster, for: Oneiroi.Seshat.Events.DocumentWritten do
-    def upcast(event, _metadata), do: event
+      ],
+      added: [:note, :session_key, :turn_ref, :ledger, :composed_for]
   end
 
   defmodule DocumentAdopted do
@@ -45,11 +42,10 @@ defmodule Oneiroi.Seshat.Events do
     # without userinfo, the pinned commit, the path there and the git
     # blob sha the copy was verified against; nil for every other
     # adoption, which is what a version 1 event upcasts to.
-    use Oneiroi.Event, version: 2, fields: [:id, :path, :kind, :hash, :bytes, :provenance]
-  end
-
-  defimpl Commanded.Event.Upcaster, for: Oneiroi.Seshat.Events.DocumentAdopted do
-    def upcast(event, _metadata), do: event
+    use Oneiroi.Event,
+      version: 2,
+      fields: [:id, :path, :kind, :hash, :bytes, :provenance],
+      added: [:provenance]
   end
 
   defmodule DocumentRemoved do
@@ -165,11 +161,10 @@ defmodule Oneiroi.Seshat.Events do
     # (kumbukumbu#84): the asking turn's inputs by id, ref, turn and
     # labels, never words, which its answers inherit; nil on version 1,
     # whose answers are unclassified.
-    use Oneiroi.Event, version: 2, fields: [:id, :number, :question, :urls, :session_key, :ledger]
-  end
-
-  defimpl Commanded.Event.Upcaster, for: ResearchAsked do
-    def upcast(event, _metadata), do: event
+    use Oneiroi.Event,
+      version: 2,
+      fields: [:id, :number, :question, :urls, :session_key, :ledger],
+      added: [:ledger]
   end
 
   defmodule ResearchAnswered do

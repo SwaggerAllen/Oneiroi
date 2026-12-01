@@ -18,7 +18,6 @@ defmodule Oneiroi.Eunomia.Imports do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Eunomia.Error
   alias Oneiroi.Eunomia.Judge
   alias Oneiroi.Eunomia.JudgementCommands, as: Commands
   alias Oneiroi.Eunomia.JudgementRouter, as: Router
@@ -91,10 +90,15 @@ defmodule Oneiroi.Eunomia.Imports do
         imported: true
       }
 
-      case take |> chained(replaces) |> dispatch() do
-        {:ok, _} -> {:ok, number}
-        {:error, %{kind: :eunomia_position_replaced}} -> taken(dispatch(take), number)
-        other -> other
+      case take |> chained(replaces) |> Router.dispatch_sited() do
+        {:ok, _} ->
+          {:ok, number}
+
+        {:error, %{kind: :eunomia_position_replaced}} ->
+          taken(Router.dispatch_sited(take), number)
+
+        other ->
+          other
       end
     end
   end
@@ -131,7 +135,7 @@ defmodule Oneiroi.Eunomia.Imports do
       judge_model: r.judge_model
     }
 
-    with {:ok, _} <- dispatch(check) do
+    with {:ok, _} <- Router.dispatch_sited(check) do
       settle(resident_id, ref, r.settled, actor)
     end
   end
@@ -148,7 +152,7 @@ defmodule Oneiroi.Eunomia.Imports do
       outcome: outcome
     }
 
-    with {:ok, _} <- dispatch(command), do: :ok
+    with {:ok, _} <- Router.dispatch_sited(command), do: :ok
   end
 
   # ---- predictions ----
@@ -158,7 +162,7 @@ defmodule Oneiroi.Eunomia.Imports do
 
     with {:ok, number} <- AgathosDaimon.mint_id(resident_id, "prediction", actor),
          {:ok, _} <-
-           dispatch(%Commands.LogPrediction{
+           Router.dispatch_sited(%Commands.LogPrediction{
              actor: actor,
              at: Clock.now(),
              id: resident_id,
@@ -186,7 +190,7 @@ defmodule Oneiroi.Eunomia.Imports do
       outcome: outcome
     }
 
-    with {:ok, _} <- dispatch(command), do: :ok
+    with {:ok, _} <- Router.dispatch_sited(command), do: :ok
   end
 
   # ---- nights ----
@@ -200,7 +204,7 @@ defmodule Oneiroi.Eunomia.Imports do
       reason: reason
     }
 
-    with {:ok, _} <- dispatch(command), do: :ok
+    with {:ok, _} <- Router.dispatch_sited(command), do: :ok
   end
 
   defp night(resident_id, r) do
@@ -218,7 +222,7 @@ defmodule Oneiroi.Eunomia.Imports do
       movements: []
     }
 
-    with {:ok, _} <- dispatch(command), do: :ok
+    with {:ok, _} <- Router.dispatch_sited(command), do: :ok
   end
 
   # ---- helpers ----
@@ -230,21 +234,5 @@ defmodule Oneiroi.Eunomia.Imports do
         {:error, reason} -> {:halt, {:error, reason}}
       end
     end)
-  end
-
-  # The aggregate builds its refusals sited; anything else the dispatch
-  # returns started in Commanded and is wrapped here, where it is first
-  # matched.
-  defp dispatch(command) do
-    case Router.dispatch(command) do
-      {:ok, events} ->
-        {:ok, events}
-
-      {:error, %{site: _}} = refused ->
-        refused
-
-      {:error, reason} ->
-        {:error, Error.caught(:eunomia_dispatch_failed, :eunomia_import_dispatch, reason)}
-    end
   end
 end

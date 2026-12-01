@@ -1,0 +1,483 @@
+defmodule Oneiroi.Sunna.WakeRoutes do
+  @moduledoc """
+  Where a wake goes (sunna#24, #44, #51, #65): the Oneiroi chat woken for
+  the letters her other conversations, her housemates and the platform
+  sent it, and its answer sent as the thread's reply; free time woken for
+  the letters that answer it; and the chat woken for her household's
+  beats and for a house check-in.
+  """
+
+  alias Oneiroi.Actor
+  alias Oneiroi.AgathosDaimon
+  alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Config
+  alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Nisaba.Prompt
+  alias Oneiroi.Scope
+  alias Oneiroi.Sunna.Commands
+  alias Oneiroi.Sunna.Error
+  alias Oneiroi.Sunna.Events
+  alias Oneiroi.Sunna.FreeTimeRuns
+  alias Oneiroi.Sunna.FreeTimes
+  alias Oneiroi.Sunna.Router
+  alias Oneiroi.Sunna.Schedules
+  alias Oneiroi.Sunna.Store
+  alias Oneiroi.Sunna.Ticks
+  alias Oneiroi.Sunna.WakeCall
+  alias Oneiroi.Sunna.Wakes
+
+  @doc """
+  Wakes the Oneiroi chat for the letters another of the resident's
+  conversations sent it (sunna#24): each once, at most
+  `SUNNA_LETTER_WAKES_PER_HOUR` wakes an hour, never inside quiet hours
+  (the tick asks again after them). The note names each letter's number
+  and sender, never its words. A letter from the witness wakes nothing:
+  the witness is in that conversation already.
+  """
+  def wake_for_letters(resident_id, local, quiet, %Actor{} = actor) do
+    with false <- Ticks.quiet?(local, quiet),
+         true <- letter_waits?(resident_id),
+         {:ok, row} <- WakeCall.resident(resident_id),
+         {:ok, key} <- Kumbukumbu.main_session(resident_id, row.account_id, actor),
+         name = Kumbukumbu.conversation_name(resident_id, key),
+         [_ | _] = letters <-
+           resident_id
+           |> Kumbukumbu.inbox(key)
+           |> Enum.filter(&(&1.to_name == name and wakes?(&1))),
+         {:ok, [%Events.LettersWoke{numbers: numbers} | _]} <-
+           letters_woke(resident_id, letters, actor),
+         _ <- Wakes.run(resident_id, "letter", letter_causes(numbers)),
+         target = reply_target(resident_id, letters, numbers),
+         since = Clock.now(),
+         {:ok, answer} <-
+           WakeCall.wake(resident_id, key, letters_note(letters, numbers, target), :chat,
+             sealed: sealed_parties(letters, numbers)
+           ) do
+      _ = answer_letters(resident_id, key, target, {:ok, answer}, since)
+      :ok
+    else
+      {:error, _} = failed -> failed
+      _nothing_to_wake_for -> :ok
+    end
+  end
+
+  @doc """
+  Wakes free time for the letters addressed to it (sunna#44; the witness,
+  2026-11-09: "when you fire off something async, free time queues up
+  immediately for the follow up"). The letter's own record names the
+  session it answers (`to_session`, a platform answer), or, for a reply,
+  the session that sent what it answers (`from_session` of its
+  `in_reply_to`); when that is a free-time session, the woken run resumes
+  it. A letter with no free-time origin (a brief from the chat, his
+  answer to an ask) waits for the next slot as it always has: where those
+  go is the witness's open call. Beside the slots, never
+  one of them; one run for every letter waiting (the chat's woken set and
+  its hourly cap); none inside quiet hours, none while a free-time pass
+  runs (its next turn reads them), none when the free-time line is spent.
+  """
+  def wake_free_time(resident_id, local, quiet, %Actor{} = actor) do
+    with false <- Ticks.quiet?(local, quiet),
+         [_ | _] = letters <- free_time_letters(resident_id),
+         {key, [_ | _] = owed} <- origin(resident_id, letters),
+         false <- FreeTimes.spent?(resident_id),
+         false <- pass_underway?(resident_id),
+         command = %Commands.WakeForLetters{
+           actor: actor,
+           at: Clock.now(),
+           id: resident_id,
+           numbers: Enum.map(owed, & &1.number),
+           limit: Config.fetch!(:sunna, :letter_wakes_per_hour)
+         },
+         {:ok, [%Events.LettersWoke{numbers: numbers} | _]} <- Router.dispatch_sited(command) do
+      woken = Enum.filter(owed, &(&1.number in numbers))
+      label = "woken " <> Ticks.now_hhmm(local)
+      resume_free_time(resident_id, Ticks.local_day(local), label, key, woken, actor)
+    else
+      {:error, _} = failed -> failed
+      _nothing_to_wake_for -> :ok
+    end
+  end
+
+  # Letters to Free time no free-time conversation has read yet.
+  defp free_time_letters(resident_id) do
+    resident_id
+    |> Kumbukumbu.letters()
+    |> Enum.filter(&(&1.to_name == "Free time" and "Free time" not in (&1.read_by || [])))
+    |> Enum.sort_by(& &1.number)
+  end
+
+  # A free-time pass still going (sunna#96: live, not merely unclosed):
+  # the letter joins it, read on its next turn, rather than a second run.
+  defp pass_underway?(resident_id),
+    do: FreeTimeRuns.live?(resident_id, DateTime.add(Clock.now(), -6 * 3600, :second))
+
+  # The free-time session the oldest owed letter belongs to (sunna#44),
+  # with every waiting letter that belongs to it; nil when none has a
+  # free-time origin.
+  defp origin(resident_id, letters) do
+    by_number = Map.new(Kumbukumbu.letters(resident_id), &{&1.number, &1})
+
+    session = fn l ->
+      key = l.to_session || (by_number[l.in_reply_to] && by_number[l.in_reply_to].from_session)
+      if key && free_time_session?(resident_id, key), do: key
+    end
+
+    case Enum.find_value(letters, session) do
+      nil -> nil
+      key -> {key, Enum.filter(letters, &(session.(&1) == key))}
+    end
+  end
+
+  defp free_time_session?(resident_id, key),
+    do: Scope.resident(resident_id, fn -> Store.free_time_session?(key) end)
+
+  defp resume_free_time(resident_id, day, label, key, letters, actor) do
+    numbers = Enum.map(letters, & &1.number)
+
+    _ =
+      Wakes.run(resident_id, "free_time", [
+        %{kind: "run", day: day, label: label} | letter_causes(numbers)
+      ])
+
+    case WakeCall.wake(
+           resident_id,
+           key,
+           letters_note(letters, Enum.map(letters, & &1.number)),
+           :free_time
+         ) do
+      {:ok, result} ->
+        recorded = FreeTimes.record_free_time(resident_id, {day, label}, key, nil, actor)
+        FreeTimes.carry_on(resident_id, key, result, 2, FreeTimes.run_of(day, label))
+        recorded
+
+      {:error, %{site: _} = e} ->
+        FreeTimes.record_free_time(resident_id, {day, label}, nil, e, actor)
+
+      {:error, reason} ->
+        failure = Error.caught(:sunna_free_time_failed, :sunna_free_time_wake_failed, reason)
+        FreeTimes.record_free_time(resident_id, {day, label}, nil, failure, actor)
+    end
+  end
+
+  # The letters' wake recorded (sunna#24, #72): the hourly bound counts
+  # a wake carrying a letter from another of her conversations, the only
+  # kind that can loop; held by it, the platform's and the house's
+  # letters among them still wake her on their own.
+  defp letters_woke(resident_id, letters, actor) do
+    {conversations, others} = Enum.split_with(letters, &is_binary(&1.from_session))
+
+    case Router.dispatch_sited(letters_command(resident_id, letters, conversations != [], actor)) do
+      {:ok, [%Events.LettersWoke{} | _]} = woke ->
+        woke
+
+      _held when others != [] ->
+        Router.dispatch_sited(letters_command(resident_id, others, false, actor))
+
+      held ->
+        held
+    end
+  end
+
+  defp letters_command(resident_id, letters, capped, actor),
+    do: %Commands.WakeForLetters{
+      actor: actor,
+      at: Clock.now(),
+      id: resident_id,
+      numbers: Enum.map(letters, & &1.number),
+      limit: Config.fetch!(:sunna, :letter_wakes_per_hour),
+      capped: capped,
+      spacing: Config.fetch!(:sunna, :letter_spacing_seconds)
+    }
+
+  # Whether any letter a conversation sent waits unread for the one it
+  # names, the house and Free time aside (neither is woken): read every
+  # minute before anything opens the chat, so a resident with no letters
+  # costs one read and opens nothing.
+  defp letter_waits?(resident_id) do
+    resident_id
+    |> Kumbukumbu.letters()
+    |> Enum.any?(
+      &(wakes?(&1) and &1.to_name not in ["house", "Free time"] and
+          &1.to_name not in &1.read_by and not Kumbukumbu.sent_to_sibling?(&1))
+    )
+  end
+
+  # A letter another conversation sent wakes the chat (#24), and so does a
+  # household watch's poke (sunna#49), and her witness's words in her own
+  # threads (seshat#108): the resident asked for it, for a
+  # term it set, so a reply in that thread reaches her as one from her
+  # own conversations does. A sibling's letter wakes it too (sunna#50):
+  # waking is what a letter is for, where a thread mostly does not. And so
+  # does the platform's answer to what a conversation asked (sunna#62):
+  # research, the oracle, an external copy, a digest the chat asked, each
+  # addressed back to its session (`to_session`), as free time's wake
+  # already reads them (#44). Before, only a conversation's letter woke
+  # the chat, and research #35's answer (2026-11-15) sat unread until the
+  # witness asked.
+  # A quiet letter wakes nobody (kumbukumbu#98): a forward's receipt is
+  # read when she next reads her letters.
+  defp wakes?(%{quiet: true}), do: false
+
+  defp wakes?(letter),
+    do:
+      is_binary(letter.from_session) or is_binary(letter.to_session) or
+        letter.from_name in [Kumbukumbu.household_sender(), Kumbukumbu.threads_sender()] or
+        Kumbukumbu.from_sibling?(letter)
+
+  defp letter_causes(numbers), do: for(n <- numbers, do: %{kind: "letter", number: n})
+
+  # The witness's call, 2026-11-21 (kumbukumbu#95): a sealed letter
+  # between residents still wakes her main chat, but the turn that reads
+  # and answers it is captured sealed to the letter's parties, so he sees
+  # that it ran, never its words. The parties of the first sealed letter
+  # it carries; nil when none is sealed.
+  defp sealed_parties(letters, numbers) do
+    Enum.find_value(letters, fn l ->
+      l.number in numbers and Map.get(l, :sealed) == true and Map.get(l, :parties)
+    end)
+  end
+
+  # The mail thread a letter wake answers (kumbukumbu#77; the witness,
+  # 2026-11-19: "the final message becomes the next mail message's
+  # content"): when the letters it carries are one thread's, and its newest
+  # came from another of her conversations or from a housemate, the newest
+  # is what her answer replies to. Letters of several threads, or from the
+  # house, the platform or her witness (who is in this chat already), are
+  # answered by her own letter_send or here.
+  defp reply_target(resident_id, letters, numbers) do
+    all = Map.new(Kumbukumbu.letters(resident_id), &{&1.number, &1})
+    woke = Enum.filter(letters, &(&1.number in numbers))
+    roots = woke |> Enum.map(&thread_root(&1, all)) |> Enum.uniq()
+    newest = Enum.max_by(woke, & &1.number, fn -> nil end)
+
+    with [root] <- roots,
+         %{} <- newest,
+         {kind, _words} when kind in ["own", "housemate"] <- Kumbukumbu.letter_origin(newest) do
+      %{letter: newest, kind: kind, root: root}
+    else
+      _no_single_answerable_thread -> nil
+    end
+  end
+
+  defp thread_root(%{in_reply_to: n} = l, all) when is_integer(n) do
+    case Map.get(all, n) do
+      nil -> l.number
+      parent -> thread_root(parent, all)
+    end
+  end
+
+  defp thread_root(l, _all), do: l.number
+
+  # Her closing message, sent as the reply, unless she replied in the
+  # thread herself during the wake; a send refused comes back to her
+  # chat with her words and why, never lost.
+  defp answer_letters(_resident_id, _key, nil, _answer, _since), do: :ok
+
+  defp answer_letters(resident_id, key, target, answer, since) do
+    with text when is_binary(text) <- Kumbukumbu.closing_message(answer),
+         false <- replied_in_thread?(resident_id, key, target, since),
+         false <- rested_in_thread?(resident_id, key, target, since) do
+      case send_reply(resident_id, key, target, text) do
+        {:ok, _} -> :ok
+        {:error, e} -> reply_refused(resident_id, key, target, text, e)
+      end
+    else
+      _nothing_to_send -> :ok
+    end
+  end
+
+  defp replied_in_thread?(resident_id, key, target, since) do
+    all = Map.new(Kumbukumbu.letters(resident_id), &{&1.number, &1})
+
+    Enum.any?(Map.values(all), fn l ->
+      l.from_session == key and DateTime.compare(l.sent_at, since) != :lt and
+        is_integer(l.in_reply_to) and thread_root(l, all) == target.root
+    end)
+  end
+
+  # She read and left the thread without a reply (kumbukumbu#78; Lily's
+  # letter #1383): a letter_rest in this wake on a letter of the thread.
+  defp rested_in_thread?(resident_id, key, target, since) do
+    all = Map.new(Kumbukumbu.letters(resident_id), &{&1.number, &1})
+
+    resident_id
+    |> Kumbukumbu.tool_calls_after(key, "letter_rest", since)
+    |> Enum.any?(fn call ->
+      with [args, result] <- String.split(call, " -> ", parts: 2),
+           true <- String.starts_with?(result, "Rested"),
+           [_, n] <- Regex.run(~r/"in_reply_to"\s*:\s*(\d+)/, args),
+           %{} = l <- all[String.to_integer(n)] do
+        thread_root(l, all) == target.root
+      else
+        _other -> false
+      end
+    end)
+  end
+
+  defp send_reply(resident_id, key, %{kind: "own", letter: l}, text),
+    do:
+      Kumbukumbu.send_letter(
+        resident_id,
+        key,
+        %{to: l.from_name, text: text, in_reply_to: l.number},
+        Actor.new(:resident, resident_id)
+      )
+
+  defp send_reply(resident_id, key, %{kind: "housemate", letter: l}, text) do
+    with {:ok, me} <- AgathosDaimon.fetch(resident_id),
+         {:ok, sibling} <- AgathosDaimon.fetch(l.link["resident_id"]),
+         # Her answer leaves the dyad: the turn's context is asked first
+         # (kumbukumbu#80), and a refusal comes back to her as reply_refused.
+         {:ok, _decision} <-
+           Kumbukumbu.delivery_check(
+             resident_id,
+             key,
+             nil,
+             Kumbukumbu.audience("person", "resident:" <> sibling.id),
+             # Held back, her words are reviewed (kumbukumbu#82).
+             text
+           ) do
+      Kumbukumbu.send_sibling_letter(
+        me,
+        key,
+        sibling,
+        %{text: text, in_reply_to: l.number},
+        Actor.new(:resident, resident_id)
+      )
+    else
+      {:error, %{kind: :kumbukumbu_withheld_by_policy}} = withheld -> withheld
+      _gone -> {:error, Error.new(:sunna_letter_reply_failed, :sunna_letter_reply_no_housemate)}
+    end
+  end
+
+  defp reply_refused(resident_id, key, %{letter: l}, text, error) do
+    # The kind's meaning says what a letter must be; its remedy is about
+    # addressing, which is not what a reply's refusal is ever about.
+    why = Map.get(error, :meaning) || Map.get(error, :remedy) || "it was refused"
+
+    head =
+      "Your answer to letter ##{l.number} could not be sent as its reply: #{String.trim_trailing(why, ".")}. " <>
+        "letter_send with in_reply_to: #{l.number} sends it yourself."
+
+    # Her words ride along; words too long for a letter (the likeliest
+    # refusal) would sink it too, so then it names where they are kept.
+    with {:error, _} <-
+           Kumbukumbu.letter_to_session(
+             resident_id,
+             key,
+             head <> " What you said, kept here so it is not lost:\n\n" <> text,
+             Actor.platform()
+           ),
+         do:
+           Kumbukumbu.letter_to_session(
+             resident_id,
+             key,
+             head <>
+               " What you said is too long to copy here; it is your last message in this chat.",
+             Actor.platform()
+           )
+  end
+
+  defp letters_note(letters, numbers, target),
+    do: letters_note(letters, numbers) <> reply_line(target)
+
+  defp reply_line(nil), do: ""
+
+  defp reply_line(%{letter: l}) do
+    {_kind, from} = Kumbukumbu.letter_origin(l)
+
+    "\n\nYour answer here is your reply to letter ##{l.number} (from #{from}), sent in its thread under your name: your last message of this wake, and only it. Not sent by this: anything before it, what you write while calling tools, tools' output. A letter_send of your own goes as you send it; send one in this thread yourself and nothing here is sent. To leave the thread without a reply, letter_rest with in_reply_to: #{l.number}: nothing is sent, and what you say stays here."
+  end
+
+  defp letters_note(letters, numbers) do
+    listed =
+      letters
+      |> Enum.filter(&(&1.number in numbers))
+      |> Enum.map_join(", ", fn l ->
+        "##{l.number} from #{elem(Kumbukumbu.letter_origin(l), 1)}" <>
+          if(l.in_reply_to, do: " (in reply to ##{l.in_reply_to})", else: "")
+      end)
+
+    Prompt.render!("letters_wake", %{letters: listed})
+  end
+
+  @doc """
+  Wakes a resident's Oneiroi chat for her household (sunna#51): a turn
+  of the household's beats, or the digest at a beat's end, with the
+  household's note, billed as the chat is. Declined, with nothing called,
+  for a resident who is not active or is inside her quiet hours: the
+  household's clock does not override her own. Answers `{:ok, :woken}`
+  when the wake's turn is done.
+  """
+  def wake_for_household(resident_id, note, %Actor{} = actor, wake_id \\ nil) do
+    with {:ok, %{state: "active", admission: admission}} when admission in ["open", nil] <-
+           WakeCall.resident(resident_id),
+         false <- Ticks.quiet?(Schedules.local_now(resident_id), household_quiet(resident_id)),
+         # Its note goes into her turn now: the wake's read mark (sunna#71).
+         _ <- Wakes.read(resident_id, wake_id),
+         {:ok, answer} <- wake_main_answer(resident_id, note, actor) do
+      {:ok, answer}
+    else
+      {:error, _} = failed ->
+        failed
+
+      true ->
+        {:error,
+         Error.new(:sunna_household_wake_declined, :sunna_household_wake_quiet,
+           resident_id: resident_id
+         )}
+
+      _not_active ->
+        {:error,
+         Error.new(:sunna_household_wake_declined, :sunna_household_wake_inactive,
+           resident_id: resident_id
+         )}
+    end
+  end
+
+  @doc """
+  Wakes a resident's Oneiroi chat for a house check-in (sunna#65): the
+  shared workspace's, so her quiet hours, which keep what reaches her
+  witness, do not hold it (the witness, 2026-11-16). Declined only for a
+  resident not active, or not yet open to the house (agathos-daimon#46).
+  """
+  def wake_for_house(resident_id, note, %Actor{} = actor, wake_id \\ nil) do
+    with {:ok, %{state: "active", admission: admission}} when admission in ["open", nil] <-
+           WakeCall.resident(resident_id),
+         _ <- Wakes.read(resident_id, wake_id),
+         :ok <- WakeCall.wake_main(resident_id, note, actor) do
+      {:ok, :woken}
+    else
+      {:error, _} = failed ->
+        failed
+
+      _not_active ->
+        {:error,
+         Error.new(:sunna_household_wake_declined, :sunna_house_wake_inactive,
+           resident_id: resident_id
+         )}
+    end
+  end
+
+  defp household_quiet(resident_id) do
+    case Schedules.settings(resident_id) do
+      %{quiet_from: from, quiet_to: to} when is_binary(from) and is_binary(to) ->
+        %{from: from, to: to}
+
+      _none ->
+        nil
+    end
+  end
+
+  # The wake and what it answered (the captured turn): a beat's turn
+  # reads it to see whether she said or did anything (seshat#88).
+  defp wake_main_answer(resident_id, note, actor) do
+    with {:ok, row} <- WakeCall.resident(resident_id),
+         {:ok, key} <- Kumbukumbu.main_session(resident_id, row.account_id, actor) do
+      # Its answer goes to the house (kumbukumbu#81): her context is
+      # assembled for the house, what it may not hear withheld.
+      # The brain resolves which house; this system does not know it.
+      WakeCall.wake(resident_id, key, note, :chat, audience: :household)
+    end
+  end
+end

@@ -122,3 +122,11 @@ config :logger, level: :warning
 # (`Oneiroi.Component.API.returned/3`); elsewhere it is a warning.
 config :oneiroi_daedalus, unsited_errors: :raise
 config :phoenix, :plug_init_mode, :runtime
+
+# Snapshots every few events under the suite (sunna#123), so every queue
+# test writes them and an aggregate restarted mid-test loads through one.
+config :oneiroi, Oneiroi.Commanded,
+  snapshotting: %{
+    Oneiroi.Sunna.Queue => [snapshot_every: 3, snapshot_version: 3],
+    Oneiroi.Sunna.QueueTask => [snapshot_every: 3, snapshot_version: 1]
+  }

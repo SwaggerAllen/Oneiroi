@@ -31,7 +31,7 @@ defmodule Oneiroi.Gaia.Accounts do
       password_hash: Argon2.hash_pwd_salt(password)
     }
 
-    with {:ok, _events} <- dispatch(command), do: {:ok, id}
+    with {:ok, _events} <- Router.dispatch_sited(command), do: {:ok, id}
   end
 
   @doc """
@@ -105,7 +105,7 @@ defmodule Oneiroi.Gaia.Accounts do
           session_hash: session.hash
         }
 
-        with {:ok, _} <- dispatch(command), do: :ok
+        with {:ok, _} <- Router.dispatch_sited(command), do: :ok
     end
   end
 
@@ -148,7 +148,7 @@ defmodule Oneiroi.Gaia.Accounts do
       secret_ciphertext: ciphertext
     }
 
-    with {:ok, _} <- dispatch(command) do
+    with {:ok, _} <- Router.dispatch_sited(command) do
       email = Scope.account(account_id, fn -> Store.account(account_id).email end)
       issuer = Config.fetch!(:gaia, :totp_issuer)
 
@@ -180,14 +180,14 @@ defmodule Oneiroi.Gaia.Accounts do
         key_ciphertext: ciphertext
       }
 
-      with {:ok, _} <- dispatch(command), do: :ok
+      with {:ok, _} <- Router.dispatch_sited(command), do: :ok
     end
   end
 
   def revoke_key(account_id, %Actor{} = actor) do
     command = %Commands.RevokeKey{actor: actor, at: Clock.now(), id: account_id}
 
-    with {:ok, _} <- dispatch(command), do: :ok
+    with {:ok, _} <- Router.dispatch_sited(command), do: :ok
   end
 
   @doc """
@@ -220,7 +220,7 @@ defmodule Oneiroi.Gaia.Accounts do
         token_ciphertext: token |> Vault.encrypt() |> Base.encode64()
       }
 
-      with {:ok, _} <- dispatch(command), do: :ok
+      with {:ok, _} <- Router.dispatch_sited(command), do: :ok
     end
   end
 
@@ -235,7 +235,7 @@ defmodule Oneiroi.Gaia.Accounts do
       seen_at: seen_at
     }
 
-    with {:ok, _} <- dispatch(command), do: :ok
+    with {:ok, _} <- Router.dispatch_sited(command), do: :ok
   end
 
   @doc "A witness's marks for one subject: `%{key => seen_at}`."
@@ -252,7 +252,7 @@ defmodule Oneiroi.Gaia.Accounts do
 
     if String.length(name) in 1..60 and folder_of(name) != nil do
       command = %Commands.NameWitness{actor: actor, at: Clock.now(), id: account_id, name: name}
-      with {:ok, _} <- dispatch(command), do: :ok
+      with {:ok, _} <- Router.dispatch_sited(command), do: :ok
     else
       {:error, Error.new(:gaia_witness_name_invalid, :gaia_name_witness_shape)}
     end
@@ -292,7 +292,7 @@ defmodule Oneiroi.Gaia.Accounts do
 
   def revoke_github_token(account_id, %Actor{} = actor) do
     command = %Commands.RevokeGithubToken{actor: actor, at: Clock.now(), id: account_id}
-    with {:ok, _} <- dispatch(command), do: :ok
+    with {:ok, _} <- Router.dispatch_sited(command), do: :ok
   end
 
   @doc "The witness's GitHub read token, wrapped, for the pull requests port alone; nil when none is stored."
@@ -352,7 +352,7 @@ defmodule Oneiroi.Gaia.Accounts do
     if scope == "ops" and not Door.operator?(account_id) do
       {:error, Error.new(:gaia_token_scope_invalid, :gaia_accounts_ops_token_not_operator)}
     else
-      with {:ok, _} <- dispatch(command), do: {:ok, raw, hash(raw)}
+      with {:ok, _} <- Router.dispatch_sited(command), do: {:ok, raw, hash(raw)}
     end
   end
 
@@ -368,7 +368,7 @@ defmodule Oneiroi.Gaia.Accounts do
       token_hash: token_hash
     }
 
-    with {:ok, _} <- dispatch(command), do: :ok
+    with {:ok, _} <- Router.dispatch_sited(command), do: :ok
   end
 
   def witnessed_residents(account_id),
@@ -401,31 +401,6 @@ defmodule Oneiroi.Gaia.Accounts do
       :ok
     else
       _ -> :invalid
-    end
-  end
-
-  # The aggregate's refusals arrive sited (`Account`); what else a
-  # dispatch answers, the actor middleware's refusal or the store's own
-  # failure, is wrapped here, once, where it is first matched.
-  defp dispatch(command) do
-    case Router.dispatch(command) do
-      {:ok, events} ->
-        {:ok, events}
-
-      {:error, %Error{}} = refused ->
-        refused
-
-      {:error, {:refused, problems} = refusal} ->
-        {:error,
-         Error.caught(:gaia_command_refused, :gaia_accounts_command_refused, refusal,
-           problems: problems
-         )}
-
-      {:error, reason} ->
-        {:error,
-         Error.caught(:gaia_dispatch_failed, :gaia_accounts_dispatch_failed, reason,
-           command: command.__struct__
-         )}
     end
   end
 
