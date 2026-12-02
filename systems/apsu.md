@@ -77,7 +77,9 @@ Dockerfile and the Render blueprint. The kernel under
 `lib/oneiroi/kernel/`: the Repo and its migrator, the scope, the event
 and command macros with the actor middleware, the projection and router
 macros, the Commanded application and the event store, the worker, the
-clock, the vault. The projections' kernel tables (Oban, the event store
+clock, the vault, and the reference grammar (`Oneiroi.Ref`: every form
+of citation and target, parsed and built in one leaf that every system
+reads; `test/fixtures/ref/grammar.json` holds the client's copy to it). The projections' kernel tables (Oban, the event store
 schema, `projection_versions`) and the application role.
 
 The public hour's controller (`HourController`, #29), the served client's build digest (`OneiroiWeb.ClientBuild`, #35), the endpoint's static files (`priv/static/favicon.ico`, `priv/static/robots.txt`), `bin/dev` and `.dockerignore`, the migration that made free text `text` (the `free_text` check reads from it), and `test/test_helper.exs`. The documents' checks and readers under `lib/oneiroi/apsu/docs/` (#37), and `mix oneiroi.spec` with the feature rows' converter (`Oneiroi.Apsu.Docs.Features`, #38).

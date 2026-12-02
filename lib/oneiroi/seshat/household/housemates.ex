@@ -9,6 +9,7 @@ defmodule Oneiroi.Seshat.Household.Housemates do
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
+  alias Oneiroi.Ref
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Household.Core
   alias Oneiroi.Seshat.Household.Files
@@ -33,7 +34,7 @@ defmodule Oneiroi.Seshat.Household.Housemates do
          latest: Published.latest(owner.id, path),
          title: Path.basename(path, ".md"),
          content: text,
-         cited_as: "#{slug}:#{path}@#{Files.short(sha)}",
+         cited_as: Ref.housemate(slug, path, Files.short(sha)),
          since: nil
        }}
     end
@@ -59,16 +60,7 @@ defmodule Oneiroi.Seshat.Household.Housemates do
   @doc false
   def housemate_cite?(cite), do: match?({:ok, _, _, _}, housemate_cite(cite))
 
-  defp housemate_cite(cite) when is_binary(cite) do
-    case Regex.run(~r/\A([a-z0-9][a-z0-9-]{0,63}):([^@\s]+?)(?:@([0-9a-f]{7,40}))?\z/, cite) do
-      [_, "house" <> _, _ | _] -> :error
-      [_, slug, path] -> {:ok, slug, path, nil}
-      [_, slug, path, commit] -> {:ok, slug, path, commit}
-      _no -> :error
-    end
-  end
-
-  defp housemate_cite(_other), do: :error
+  defp housemate_cite(cite), do: Ref.parse_housemate(cite)
 
   defp housemate(members, slug, cite) do
     found =

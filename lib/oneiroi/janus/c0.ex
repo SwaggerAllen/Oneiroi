@@ -16,11 +16,11 @@ defmodule Oneiroi.Janus.C0 do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Ref
   alias Oneiroi.Seshat
 
   @item_chars 8_000
   @total_chars 60_000
-  @cite ~r{\A(?<slug>[a-z0-9][a-z0-9-]*):(?<rest>.+)\z}
 
   @doc "The bundle for her items (state `in`), raw first, and its sha256 digest."
   @spec render(String.t(), [map()], String.t() | nil) :: {String.t(), String.t()}
@@ -71,9 +71,9 @@ defmodule Oneiroi.Janus.C0 do
         content
 
       :not_house ->
-        case Regex.named_captures(@cite, String.trim(citation)) do
-          %{"rest" => rest} -> by_kind(resident_id, String.split(rest, "/"), citation)
-          nil -> "(not a citation of hers: #{citation})"
+        case Ref.split(String.trim(citation)) do
+          {:ok, _slug, rest} -> by_kind(resident_id, String.split(rest, "/"), citation)
+          :error -> "(not a citation of hers: #{citation})"
         end
 
       {:error, _} ->

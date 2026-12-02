@@ -18,6 +18,7 @@ defmodule Oneiroi.Janus.Preparation do
   alias Oneiroi.Janus.Error
   alias Oneiroi.Janus.Events
   alias Oneiroi.Janus.HerList
+  alias Oneiroi.Ref
 
   import Oneiroi.Janus.Stamp, only: [stamped: 3]
 
@@ -40,7 +41,7 @@ defmodule Oneiroi.Janus.Preparation do
   # A record is raw when it was written at the time (base §2 Stage 1: raw
   # contemporaneous samples primary, curated selections secondary).
   # A house thread is a conversation as it happened (janus#43).
-  @raw ~r{:(transcript|journal|bookmark|letter|scene|thread)/}
+  @raw ~w(transcript journal bookmark letter scene thread)
   # The two acts a judge marks ready for (janus#48): her question set's
   # close and her freeze.
   @actions ~w(questions c0)
@@ -101,7 +102,7 @@ defmodule Oneiroi.Janus.Preparation do
   def max_tags, do: @max_tags
 
   @doc "A record's kind by its citation: raw or curated."
-  def kind(citation), do: if(Regex.match?(@raw, citation), do: "raw", else: "curated")
+  def kind(citation), do: if(Ref.names_kind?(citation, @raw), do: "raw", else: "curated")
 
   # ---- execute ----
 

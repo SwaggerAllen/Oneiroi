@@ -21,6 +21,7 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Edges do
   alias Oneiroi.Kumbukumbu.Events
   alias Oneiroi.Kumbukumbu.Events.Memory, as: MemoryEvents
   alias Oneiroi.Kumbukumbu.Store.{Bookmark, CitationEdge, Edge, EdgeSource, EdgeTurn}
+  alias Oneiroi.Ref
 
   fold(%Events.RetrievalRecorded{} = e, _metadata, fn multi ->
     Multi.run(multi, :edges, fn repo, _changes -> {:ok, learn(repo, e)} end)
@@ -44,7 +45,7 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Edges do
        cite(
          repo,
          e.id,
-         "bookmark/#{e.number}",
+         Ref.target("bookmark", e.number),
          Edges.cited_by_bookmark(e.number, cited, citation_b())
        )}
     end)
@@ -66,11 +67,7 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Edges do
   # `<slug>:bookmark/<n>` in a bookmark's own words. The slug is not
   # checked here (the projector does not know it), so another resident's
   # citation would count: there is no sharing between residents yet.
-  defp cited_bookmarks(text) do
-    ~r/(?<![\w\/:])[a-z][a-z0-9-]*:bookmark\/(\d+)/
-    |> Regex.scan(text, capture: :all_but_first)
-    |> Enum.map(fn [n] -> String.to_integer(n) end)
-  end
+  defp cited_bookmarks(text), do: text |> Ref.bookmark_numbers() |> Enum.map(&elem(&1, 1))
 
   defp citation_b, do: Config.fetch!(:kumbukumbu, :edge_citation_permille) / 1000
 
@@ -221,7 +218,8 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Edges do
   end
 
   defp numbers(uses, keep) do
-    for %{target: "bookmark/" <> n} = use <- uses,
+    for %{target: target} = use <- uses,
+        {:ok, "bookmark", n} <- [Ref.parse_target(target || "")],
         keep.(use),
         {number, ""} <- [Integer.parse(n)],
         do: number
