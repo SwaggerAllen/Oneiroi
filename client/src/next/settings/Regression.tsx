@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { api } from '../../api/client';
 import type { Grade, RegressionCard, RegressionResult, RegressionRun, RegressionRunDetail, RegressionTest, TestTexts, TraceStep } from '../../api/types';
-import { joinRun } from '../live/socket';
+import { useLive } from '../live/context';
 import { byTrial } from './deck';
 import { Catalog } from './Catalog';
 import { useShell } from '../state/store';
@@ -11,6 +11,7 @@ import { useSubject } from '../state/resident';
 import { Card, Said, TextArea } from './common';
 import * as css from './settings.css';
 import { useAct } from './useAct';
+import { residentsKey } from '../state/keys';
 
 const BLANK: TestTexts = { prompt: '', passes_if: '', fails_if: '' };
 
@@ -367,6 +368,7 @@ function RunView({ runRef, tests, onClose }: { runRef: string; tests: Regression
     queryFn: () => api.regressionRun(id, runRef),
   });
   const act = useAct();
+  const live = useLive();
   const [reviewing, setReviewing] = useState<string | null>(null);
   const running = detail.data?.run.state === 'running';
 
@@ -374,31 +376,19 @@ function RunView({ runRef, tests, onClose }: { runRef: string; tests: Regression
   // card joins the deck as it is recorded, and the end reads it again.
   // The join reads it once more, for any card recorded before it.
   useEffect(() => {
-    if (!running) return;
-    let leave: () => void = () => undefined;
-    let gone = false;
+    if (!running || !live) return;
     const reread = () =>
       void queries.invalidateQueries({
-        queryKey: ['resident', id, 'settings', 'regression'],
+        queryKey: settingsKey(id, 'regression'),
       });
-    api
-      .socketToken()
-      .then(({ token }) => {
-        if (gone) return;
-        leave = joinRun(token, id, runRef, {
-          onJoined: reread,
-          onCard: (card) => queries.setQueryData<RegressionRunDetail>(key, (d) => withCard(d, runRef, card)),
-          onFinished: reread,
-        });
-      })
-      .catch(() => undefined);
-    return () => {
-      gone = true;
-      leave();
-    };
+    return live.run(id, runRef, {
+      joined: reread,
+      card: (card) => queries.setQueryData<RegressionRunDetail>(key, (d) => withCard(d, runRef, card)),
+      finished: reread,
+    });
     // `key` is derived from id and runRef.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, runRef, running, queries]);
+  }, [id, runRef, running, queries, live]);
 
   if (!detail.data) {
     return (
@@ -603,7 +593,7 @@ function Review({
 function Results({ results, onReview }: { results: RegressionResult[]; onReview?: (model: string) => void }) {
   const { id } = useSubject();
   const residents = useQuery({
-    queryKey: ['residents'],
+    queryKey: residentsKey(),
     queryFn: api.residents,
   });
   const chatModel = residents.data?.find((r) => r.id === id)?.chat_model ?? null;
@@ -665,7 +655,7 @@ function Results({ results, onReview }: { results: RegressionResult[]; onReview?
                         disabled={act.busy}
                         onClick={() => {
                           setAsking(null);
-                          void act.run(() => api.pinModel(id, r.model).then(() => `Pinned: ${r.model} answers from the next message.`), ['residents']);
+                          void act.run(() => api.pinModel(id, r.model).then(() => `Pinned: ${r.model} answers from the next message.`), residentsKey());
                         }}
                       >
                         Yes, pin it

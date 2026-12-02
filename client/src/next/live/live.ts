@@ -5,10 +5,24 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { Socket, type Channel } from 'phoenix';
 import { api } from '../../api/client';
+import type { RegressionCard, RunEnd } from '../../api/types';
 import { useShell } from '../state/store';
 import { BELLS, fresh, houseKeys, isBell, keysFor, type Notice } from './notices';
+import { residentKey, unreadKey } from '../state/keys';
 
 const CURSOR_KEY = 'oneiroi.next.cursor';
+
+/**
+ * A regression run as it answers (eunomia#30): each card, blind, as the
+ * background job records it, then the run's end. `joined` fires once the
+ * join is accepted, so the caller can read the run again for any card
+ * recorded before it.
+ */
+export interface RunEvents {
+  joined: () => void;
+  card: (card: RegressionCard) => void;
+  finished: (end: RunEnd) => void;
+}
 
 export interface SessionEvents {
   /** Joined (or joined again): what the session is generating now (brain#114). */
@@ -128,11 +142,11 @@ export class Live {
     // The bell's list, computed by the server once a burst and pushed
     // whole (brain#94): it replaces the read, so no notice reads it again.
     channel.on('needs_you', ({ entries }: { entries: unknown[] }) => {
-      this.queries.setQueryData(['resident', residentId, 'bell'], entries);
+      this.queries.setQueryData(residentKey(residentId, 'bell'), entries);
     });
     channel.on('notices', ({ notices }: { notices: Notice[] }) => notices.forEach(apply));
     channel.on('reset', ({ position }: { position: number }) => {
-      void this.queries.invalidateQueries({ queryKey: ['resident', residentId] });
+      void this.queries.invalidateQueries({ queryKey: residentKey(residentId) });
       useShell.getState().setCursor(position);
       storeCursor(residentId, position);
     });
@@ -179,6 +193,27 @@ export class Live {
     // A rejoin after an outage: what landed meanwhile is read again.
     channel.join().receive('ok', (working?: { running?: string | null; queued?: string[] }) => on.joined({ running: working?.running ?? null, queued: working?.queued ?? [] }));
     return channel;
+  }
+
+  /**
+   * Joins a regression run's channel (eunomia#30) on the same socket,
+   * where it once opened a second socket of its own. Grading stays on the
+   * HTTP routes. Returns a leave function.
+   */
+  run(residentId: string, ref: string, on: RunEvents): () => void {
+    let channel: Channel | null = null;
+    let left = false;
+    void this.ready.then(() => {
+      if (left || !this.socket) return;
+      channel = this.socket.channel(`regression:${residentId}:${ref}`);
+      channel.on('card', (p: RegressionCard) => on.card(p));
+      channel.on('finished', (p: RunEnd) => on.finished(p));
+      channel.join().receive('ok', () => on.joined());
+    });
+    return () => {
+      left = true;
+      channel?.leave();
+    };
   }
 
   /**
@@ -238,7 +273,7 @@ export class Live {
       // A rejoin after an outage: what moved meanwhile is read again.
       channel.join().receive('ok', (reply?: { build?: string | null }) => {
         useShell.getState().sawBuild(reply?.build);
-        want([['household'], ['unread']]);
+        want([['household'], unreadKey()]);
       });
     });
     return {

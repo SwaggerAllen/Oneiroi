@@ -5,9 +5,10 @@ import { REPORT_STATUSES, statusWord } from './logic';
 import { Card, Field, SaidLine } from './parts';
 import { useOp } from './useOp';
 import * as css from './operator.css';
+import { operatorKey } from './keys';
 
-const PLATFORM = ['operator', 'platform'];
-const FEEDBACK = ['operator', 'feedback'];
+const PLATFORM = operatorKey('platform');
+const FEEDBACK = operatorKey('feedback');
 
 /** Triage: who holds the desk (gaia#23), then the platform's reports (gaia#20). */
 export function Triage() {

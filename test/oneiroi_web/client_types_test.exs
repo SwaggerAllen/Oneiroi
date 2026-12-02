@@ -11,11 +11,20 @@ defmodule OneiroiWeb.ClientTypesTest do
 
   # Beside this file, never the process's cwd (CLAUDE.md: an async test
   # elsewhere may have moved it).
-  @generated Path.expand("../../" <> ClientTypes.path(), __DIR__)
+  @root Path.expand("../..", __DIR__)
 
-  test "client/src/api/generated.ts is what the server's schemas render" do
-    assert File.read!(@generated) == ClientTypes.render(),
-           "the client's generated types have drifted from the server's schemas: run mix oneiroi.client_types"
+  test "every generated client file is what the server renders" do
+    for {path, rendered} <- ClientTypes.files() do
+      assert File.read!(Path.join(@root, path)) == rendered,
+             "#{path} has drifted from the server: run mix oneiroi.client_types"
+    end
+  end
+
+  test "the stream names are every router's prefix, as a notice names it" do
+    streams = Oneiroi.Apsu.notice_streams()
+    assert "conversation" in streams and "threads" in streams and "queue" in streams
+    refute "regression" in streams or "task" in streams
+    assert streams == Enum.sort(Enum.uniq(streams))
   end
 
   test "rendering is deterministic and spells each type one way" do

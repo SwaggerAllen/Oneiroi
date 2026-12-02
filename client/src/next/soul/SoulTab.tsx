@@ -14,6 +14,9 @@ import { NoteAction } from './NoteAction';
 import { Plugins } from './Plugins';
 import { IDENTITY, proposedTags, soulPage } from './soul';
 import * as css from './soul.css';
+import { memoryKey } from '../records/keys';
+import { soulKey } from './keys';
+import { residentsKey } from '../state/keys';
 
 /**
  * Soul (ui-structures.md D): everything that rides every turn. The
@@ -65,19 +68,19 @@ export function SoulTab({ path }: { path: string }) {
 function Root() {
   const { id, name } = useSubject();
   const push = useShell((s) => s.push);
-  const agreement = useQuery({ queryKey: ['resident', id, 'soul', 'agreement'], queryFn: () => api.agreement(id) });
-  const files = useQuery({ queryKey: ['resident', id, 'soul', 'files'], queryFn: () => api.files(id) });
-  const bookmarks = useQuery({ queryKey: ['resident', id, 'memory', 'bookmarks'], queryFn: () => api.bookmarks(id) });
-  const vocabulary = useQuery({ queryKey: ['resident', id, 'soul', 'reacts-vocabulary'], queryFn: () => api.reactVocabulary(id) });
-  const plugins = useQuery({ queryKey: ['resident', id, 'soul', 'plugins'], queryFn: () => api.plugins(id) });
-  const residents = useQuery({ queryKey: ['residents'], queryFn: api.residents });
+  const agreement = useQuery({ queryKey: soulKey(id, 'agreement'), queryFn: () => api.agreement(id) });
+  const files = useQuery({ queryKey: soulKey(id, 'files'), queryFn: () => api.files(id) });
+  const bookmarks = useQuery({ queryKey: memoryKey(id, 'bookmarks'), queryFn: () => api.bookmarks(id) });
+  const vocabulary = useQuery({ queryKey: soulKey(id, 'reacts-vocabulary'), queryFn: () => api.reactVocabulary(id) });
+  const plugins = useQuery({ queryKey: soulKey(id, 'plugins'), queryFn: () => api.plugins(id) });
+  const residents = useQuery({ queryKey: residentsKey(), queryFn: api.residents });
   // What waits, for the rows' counts.
-  const edits = useQuery({ queryKey: ['resident', id, 'soul', 'soul-edits'], queryFn: () => api.soulEdits(id) });
-  const bookmarkProposals = useQuery({ queryKey: ['resident', id, 'soul', 'bookmark-proposals'], queryFn: () => api.bookmarkProposals(id) });
-  const tags = useQuery({ queryKey: ['resident', id, 'soul', 'tags'], queryFn: () => api.tags(id) });
-  const revisions = useQuery({ queryKey: ['resident', id, 'soul', 'revisions'], queryFn: () => api.revisions(id) });
-  const predictions = useQuery({ queryKey: ['resident', id, 'soul', 'predictions'], queryFn: () => api.predictions(id) });
-  const commitments = useQuery({ queryKey: ['resident', id, 'soul', 'commitments'], queryFn: () => api.commitments(id) });
+  const edits = useQuery({ queryKey: soulKey(id, 'soul-edits'), queryFn: () => api.soulEdits(id) });
+  const bookmarkProposals = useQuery({ queryKey: soulKey(id, 'bookmark-proposals'), queryFn: () => api.bookmarkProposals(id) });
+  const tags = useQuery({ queryKey: soulKey(id, 'tags'), queryFn: () => api.tags(id) });
+  const revisions = useQuery({ queryKey: soulKey(id, 'revisions'), queryFn: () => api.revisions(id) });
+  const predictions = useQuery({ queryKey: soulKey(id, 'predictions'), queryFn: () => api.predictions(id) });
+  const commitments = useQuery({ queryKey: soulKey(id, 'commitments'), queryFn: () => api.commitments(id) });
   const [openFile, setOpenFile] = useState<string | null>(null);
 
   const contract = agreement.data?.contract;
@@ -246,7 +249,7 @@ function OpenVersion({ v, name, inForce }: { v: ContractVersion; name: string; i
     setMode('read');
     setNote('');
     setSaid(words);
-    return queries.invalidateQueries({ queryKey: ['resident', id, 'soul', 'agreement'] });
+    return queries.invalidateQueries({ queryKey: soulKey(id, 'agreement') });
   };
   const decide = useMutation({
     mutationFn: (d: 'agree' | 'decline') => api.decideContract(id, v.version, d, note),

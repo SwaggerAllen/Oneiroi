@@ -9,8 +9,8 @@ export function saidOf(e: unknown): string {
   return e instanceof Error ? e.message : 'That did not go through.';
 }
 
-/** A settings page's query key: `['resident', id, 'settings', area]`. */
-export const settingsKey = (id: string, area: string, ...rest: unknown[]) => ['resident', id, 'settings', area, ...rest];
+/** A settings page's query key, `['resident', id, 'settings', area]`: kept where the pages import it, and built in `./keys`. */
+export { settingsKey } from './keys';
 
 export const day = (iso: string | null | undefined) => (iso ? iso.slice(0, 10) : '');
 export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;

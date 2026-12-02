@@ -3,6 +3,7 @@ import { useState } from "react";
 import { api } from "../../api/client";
 import { Card, Field } from "./common";
 import * as css from "./settings.css";
+import { residentsKey } from '../state/keys';
 
 /**
  * Deleting a resident before their first turn (agathos-daimon#49;
@@ -29,7 +30,7 @@ export function Discard({
     setSaid(null);
     try {
       await api.discardResident(id, note.trim());
-      await queries.invalidateQueries({ queryKey: ["residents"] });
+      await queries.invalidateQueries({ queryKey: residentsKey() });
       onGone?.();
       setSaid(`${name} is deleted.`);
     } catch (e) {

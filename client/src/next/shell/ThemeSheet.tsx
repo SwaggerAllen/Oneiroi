@@ -7,6 +7,7 @@ import { derive, type Seeds } from '../theme/derive';
 import { grid } from '../theme/grid';
 import { readOverride, writeOverride } from '../theme/useResidentTheme';
 import * as css from './overlays.css';
+import { residentKey } from '../state/keys';
 
 const FIELDS: Array<{ key: keyof Seeds; label: (name: string) => string }> = [
   { key: 'ground', label: () => 'The ground' },
@@ -24,7 +25,7 @@ export function ThemeSheet() {
   const { id, name } = useSubject();
   const queries = useQueryClient();
   const setTryOn = useShell((s) => s.setTryOn);
-  const theme = useQuery({ queryKey: ['resident', id, 'theme'], queryFn: () => api.theme(id) });
+  const theme = useQuery({ queryKey: residentKey(id, 'theme'), queryFn: () => api.theme(id) });
   const [seeds, setSeedsLocal] = useState<Seeds | null>(null);
   const [note, setNote] = useState('');
   const [device, setDevice] = useState(() => readOverride(id) !== null);
@@ -52,7 +53,7 @@ export function ThemeSheet() {
     },
     onSuccess: () => {
       void queries.invalidateQueries({ queryKey: ['device', 'theme-override', id] });
-      void queries.invalidateQueries({ queryKey: ['resident', id, 'theme'] });
+      void queries.invalidateQueries({ queryKey: residentKey(id, 'theme') });
     },
   });
 

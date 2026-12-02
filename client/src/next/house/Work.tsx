@@ -16,6 +16,7 @@ import * as w from './work.css';
 import { queueApi, queueKey, QueueSpaceContext, useQueueSpace } from './queueSpace';
 import { HOUSE_SPACE, useWorkspaceLive, type Space } from './space';
 import { parseWorkPath, useHouseLive, useWorkNav, workPath } from './workRoutes';
+import { settingsKey } from '../settings/keys';
 
 /**
  * Work (screen:next-house, sunna#80, #90, #91; the queue mocks of
@@ -175,7 +176,7 @@ function QueueSwitch({ overview: q }: { overview: QueueOverview }) {
  * given back on its task.
  */
 function LineStatus({ residentId, name, witness }: { residentId: string; name: string; witness: boolean }) {
-  const line = useQuery({ queryKey: ['resident', residentId, 'settings', 'work'], queryFn: () => api.work(residentId), refetchOnWindowFocus: true });
+  const line = useQuery({ queryKey: settingsKey(residentId, 'work'), queryFn: () => api.work(residentId), refetchOnWindowFocus: true });
   const [note, setNote] = useState('');
   const act = useAct();
   if (!line.data) return null;
@@ -197,7 +198,7 @@ function LineStatus({ residentId, name, witness }: { residentId: string; name: s
             onClick={() =>
               void act.run(
                 () => api.skipWorkCare(residentId, note.trim() || 'Work goes ahead of this free-time pass.').then(() => 'Work goes ahead; the loop checks now.'),
-                ['resident', residentId, 'settings', 'work'],
+                settingsKey(residentId, 'work'),
               )
             }
           >

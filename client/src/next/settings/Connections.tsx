@@ -9,6 +9,8 @@ import { OnYourMac } from './OnYourMac';
 import { CopyButton } from '../CopyButton';
 import * as css from './settings.css';
 import { useAct } from './useAct';
+import { recordsKey } from '../records/keys';
+import { meKey } from '../state/keys';
 
 // The roles an adapter's token holds (spec §8, xenia#11), in words.
 const ROLES: Array<{ id: string; words: (name: string) => string }> = [
@@ -48,7 +50,7 @@ export function Connections() {
 // The name the witness goes by in the records (gaia#45): the household
 // calls them by it, and their documents go in a folder named for it.
 function YourName() {
-  const me = useQuery({ queryKey: ['me'], queryFn: api.me });
+  const me = useQuery({ queryKey: meKey(), queryFn: api.me });
   const [name, setName] = useState('');
   const act = useAct();
   const now = me.data?.name ?? null;
@@ -64,7 +66,7 @@ function YourName() {
           const n = name.trim();
           if (!n) return;
           setName('');
-          void act.run(() => api.nameWitness(n).then(() => 'Saved.'), ['me']);
+          void act.run(() => api.nameWitness(n).then(() => 'Saved.'), meKey());
         }}
       >
         <Field label={now ? 'Change your name' : 'The name you go by'} value={name} onChange={(e) => setName(e.target.value)} />
@@ -97,7 +99,7 @@ function ModelKey() {
           const k = key.trim();
           if (!k) return;
           setKey('');
-          void act.run(() => api.storeKey(k).then(() => (present ? 'Rotated.' : 'Stored.')), ['me']);
+          void act.run(() => api.storeKey(k).then(() => (present ? 'Rotated.' : 'Stored.')), meKey());
         }}
       >
         <Field label={present ? 'Rotate the key' : 'Paste the key'} type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} />
@@ -114,7 +116,7 @@ function ModelKey() {
 // what her pull request reads send; set, rotated and revoked here.
 function GithubToken() {
   const { name } = useSubject();
-  const me = useQuery({ queryKey: ['me'], queryFn: api.me });
+  const me = useQuery({ queryKey: meKey(), queryFn: api.me });
   const [token, setToken] = useState('');
   const act = useAct();
   const status = me.data?.github ?? { present: false, stored_at: null };
@@ -134,7 +136,7 @@ function GithubToken() {
           const t = token.trim();
           if (!t) return;
           setToken('');
-          void act.run(() => api.storeGithubToken(t).then(() => (status.present ? 'Replaced.' : 'Stored.')), ['me']);
+          void act.run(() => api.storeGithubToken(t).then(() => (status.present ? 'Replaced.' : 'Stored.')), meKey());
         }}
       >
         <Field label={status.present ? 'Replace the token' : 'Paste a token'} type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} />
@@ -142,7 +144,7 @@ function GithubToken() {
           {status.present ? 'Replace' : 'Store'}
         </button>
         {status.present && (
-          <Confirm label="Revoke" confirm="Revoke the token" disabled={act.busy} onConfirm={() => void act.run(() => api.revokeGithubToken().then(() => 'Revoked.'), ['me'])} />
+          <Confirm label="Revoke" confirm="Revoke the token" disabled={act.busy} onConfirm={() => void act.run(() => api.revokeGithubToken().then(() => 'Revoked.'), meKey())} />
         )}
       </form>
       <Said said={act.said} />
@@ -154,9 +156,9 @@ function GithubToken() {
 // platform's ops routes and nothing else, for the agent that helps run it.
 // A super admin's alone; nobody else sees the card.
 function OpsTokens() {
-  const me = useQuery({ queryKey: ['me'], queryFn: api.me });
+  const me = useQuery({ queryKey: meKey(), queryFn: api.me });
   const operator = (me.data?.roles ?? []).includes('super_admin');
-  const tokens = useQuery({ queryKey: ['me', 'tokens'], queryFn: api.tokens, enabled: operator });
+  const tokens = useQuery({ queryKey: meKey('tokens'), queryFn: api.tokens, enabled: operator });
   const [label, setLabel] = useState('');
   const [issued, setIssued] = useState<{ label: string; token: string } | null>(null);
   const act = useAct();
@@ -189,7 +191,7 @@ function OpsTokens() {
               <span className={css.text}>
                 {t.label} · since {day(t.issued_at)}
               </span>
-              <Confirm label="Revoke" confirm={`Revoke ${t.label}`} disabled={act.busy} onConfirm={() => void act.run(() => api.revokeToken(t.hash).then(() => `Revoked ${t.label}.`), ['me', 'tokens'])} />
+              <Confirm label="Revoke" confirm={`Revoke ${t.label}`} disabled={act.busy} onConfirm={() => void act.run(() => api.revokeToken(t.hash).then(() => `Revoked ${t.label}.`), meKey('tokens'))} />
             </li>
           ))}
         </ul>
@@ -207,7 +209,7 @@ function OpsTokens() {
                   setLabel('');
                   return `Made ${r.label}.`;
                 }),
-              ['me', 'tokens'],
+              meKey('tokens'),
             );
           }}
         >
@@ -342,7 +344,7 @@ function Profiles() {
   const profiles = routes.data?.profiles ?? [];
   const noted = note.trim() !== '' && !act.busy;
   const ok = NAME.test(key) && ORIGIN.test(origin) && !profiles.some((p) => p.seeded && p.key === key);
-  const run = (work: () => Promise<string>) => void act.run(work, ['resident', id, 'records']);
+  const run = (work: () => Promise<string>) => void act.run(work, recordsKey(id));
 
   return (
     <Card title="Profiles">

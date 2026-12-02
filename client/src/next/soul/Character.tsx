@@ -6,6 +6,7 @@ import { useSubject } from '../state/resident';
 import { NoteAction, PageHead } from './NoteAction';
 import { day, tallyLine } from './soul';
 import * as css from './soul.css';
+import { soulKey } from './keys';
 
 // Her character (spec §6.17): habits, seeds, commitments, positions,
 // predictions, her letters to her next self, and the soul lines her
@@ -17,7 +18,7 @@ const pct = (n: number) => `${Math.round(n * 100)}%`;
 
 export function Habits({ onBack }: { onBack: () => void }) {
   const { id, name } = useSubject();
-  const habits = useQuery({ queryKey: ['resident', id, 'soul', 'habits'], queryFn: () => api.habits(id) });
+  const habits = useQuery({ queryKey: soulKey(id, 'habits'), queryFn: () => api.habits(id) });
   return (
     <ScrollArea label="Habits">
       <div className={css.page}>
@@ -44,7 +45,7 @@ export function Habits({ onBack }: { onBack: () => void }) {
 
 export function Seeds({ onBack }: { onBack: () => void }) {
   const { id, name } = useSubject();
-  const seeds = useQuery({ queryKey: ['resident', id, 'soul', 'seeds'], queryFn: () => api.seeds(id) });
+  const seeds = useQuery({ queryKey: soulKey(id, 'seeds'), queryFn: () => api.seeds(id) });
   return (
     <ScrollArea label="Seeds">
       <div className={css.page}>
@@ -73,7 +74,7 @@ export function Seeds({ onBack }: { onBack: () => void }) {
 
 export function Commitments({ onBack }: { onBack: () => void }) {
   const { id, name } = useSubject();
-  const commitments = useQuery({ queryKey: ['resident', id, 'soul', 'commitments'], queryFn: () => api.commitments(id) });
+  const commitments = useQuery({ queryKey: soulKey(id, 'commitments'), queryFn: () => api.commitments(id) });
   const all = commitments.data ?? [];
   const open = all.filter((c) => c.state === 'open');
   const closed = all.filter((c) => c.state !== 'open');
@@ -110,7 +111,7 @@ export function Commitments({ onBack }: { onBack: () => void }) {
 
 export function Positions({ onBack }: { onBack: () => void }) {
   const { id, name } = useSubject();
-  const positions = useQuery({ queryKey: ['resident', id, 'soul', 'positions'], queryFn: () => api.positions(id) });
+  const positions = useQuery({ queryKey: soulKey(id, 'positions'), queryFn: () => api.positions(id) });
   const all = (positions.data ?? []).slice().sort((a, b) => b.number - a.number);
   return (
     <ScrollArea label="Positions">
@@ -135,7 +136,7 @@ export function Positions({ onBack }: { onBack: () => void }) {
 
 export function Predictions({ onBack }: { onBack: () => void }) {
   const { id, name } = useSubject();
-  const predictions = useQuery({ queryKey: ['resident', id, 'soul', 'predictions'], queryFn: () => api.predictions(id) });
+  const predictions = useQuery({ queryKey: soulKey(id, 'predictions'), queryFn: () => api.predictions(id) });
   const p = predictions.data;
   return (
     <ScrollArea label="Predictions">
@@ -179,7 +180,7 @@ function Resolve({ number }: { number: number }) {
   const [note, setNote] = useState('');
   const resolve = useMutation({
     mutationFn: () => api.resolvePrediction(id, number, outcome as 'right' | 'wrong' | 'void', note.trim()),
-    onSuccess: () => queries.invalidateQueries({ queryKey: ['resident', id, 'soul', 'predictions'] }),
+    onSuccess: () => queries.invalidateQueries({ queryKey: soulKey(id, 'predictions') }),
   });
   return (
     <div className={css.decision}>
@@ -212,7 +213,7 @@ function Resolve({ number }: { number: number }) {
 export function Letters({ onBack }: { onBack: () => void }) {
   const { id, name } = useSubject();
   const [opened, setOpened] = useState(false);
-  const letters = useQuery({ queryKey: ['resident', id, 'soul', 'self-letters'], queryFn: () => api.selfLetters(id), enabled: opened, staleTime: Infinity });
+  const letters = useQuery({ queryKey: soulKey(id, 'self-letters'), queryFn: () => api.selfLetters(id), enabled: opened, staleTime: Infinity });
   return (
     <ScrollArea label="Letters to her next self">
       <div className={css.page}>
@@ -258,7 +259,7 @@ export function Letters({ onBack }: { onBack: () => void }) {
 /** SOUL.md's lines, each with the seeds it cites and how often her citations hang on it. */
 export function SoulLines({ onBack }: { onBack: () => void }) {
   const { id, name } = useSubject();
-  const lines = useQuery({ queryKey: ['resident', id, 'soul', 'soul-lines'], queryFn: () => api.soulLines(id) });
+  const lines = useQuery({ queryKey: soulKey(id, 'soul-lines'), queryFn: () => api.soulLines(id) });
   return (
     <ScrollArea label="Soul lines">
       <div className={css.page}>

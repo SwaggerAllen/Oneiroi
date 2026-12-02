@@ -3,6 +3,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Menu, MenuItem, MenuTrigger, Popover } from 'react-aria-components';
 import { api } from '../../api/client';
 import * as css from './reacts.css';
+import { chatKey } from './keys';
+import { soulKey } from '../soul/keys';
 
 export type React = { turn_ref: string | null; emoji: string; by: 'witness' | 'resident' };
 
@@ -31,14 +33,14 @@ export function Reacts({
 }) {
   const queries = useQueryClient();
   const vocabulary = useQuery({
-    queryKey: ['resident', residentId, 'soul', 'reacts-vocabulary'],
+    queryKey: soulKey(residentId, 'reacts-vocabulary'),
     queryFn: () => api.reactVocabulary(residentId),
     enabled: canReact,
     staleTime: 10 * 60_000,
   });
   const add = useMutation({
     mutationFn: (emoji: string) => api.react(residentId, { kind: 'message', session_key: sessionKey, turn_ref: turnRef }, emoji),
-    onSuccess: () => queries.invalidateQueries({ queryKey: ['resident', residentId, 'chat', 'reacts', sessionKey] }),
+    onSuccess: () => queries.invalidateQueries({ queryKey: chatKey(residentId, 'reacts', sessionKey) }),
   });
   const meaning = new Map((vocabulary.data ?? []).map((v) => [v.emoji, v.meaning]));
 

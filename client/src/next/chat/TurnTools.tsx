@@ -3,6 +3,8 @@ import { useState } from 'react';
 import { api } from '../../api/client';
 import * as css from '../inbox/inbox.css';
 import { declaredDomains } from './domains';
+import { chatKey } from './keys';
+import { soulKey } from '../soul/keys';
 
 /**
  * On her reply: what she was given that turn (brain#, the context's parts
@@ -46,7 +48,7 @@ export function TurnTools({
 }
 
 function Given({ residentId, turnRef }: { residentId: string; turnRef: string }) {
-  const parts = useQuery({ queryKey: ['resident', residentId, 'chat', 'given', turnRef], queryFn: () => api.injections(residentId, turnRef), staleTime: Infinity });
+  const parts = useQuery({ queryKey: chatKey(residentId, 'given', turnRef), queryFn: () => api.injections(residentId, turnRef), staleTime: Infinity });
   const total = (parts.data ?? []).reduce((n, p) => n + p.tokens, 0);
   return (
     <div className={css.panel} style={{ flexBasis: '100%' }}>
@@ -106,7 +108,7 @@ export function Retag({
   onRetag: (turnRef: string, domain: string | null) => Promise<void>;
   onDone: () => void;
 }) {
-  const agreement = useQuery({ queryKey: ['resident', residentId, 'soul', 'agreement'], queryFn: () => api.agreement(residentId) });
+  const agreement = useQuery({ queryKey: soulKey(residentId, 'agreement'), queryFn: () => api.agreement(residentId) });
   const known = declaredDomains(agreement.data?.domains, null);
   const [slug, setSlug] = useState(domain ?? '');
   const move = useMutation({ mutationFn: (to: string | null) => onRetag(turnRef, to), onSuccess: () => setTimeout(onDone, 800) });

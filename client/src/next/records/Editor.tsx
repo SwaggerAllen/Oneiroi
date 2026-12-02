@@ -4,6 +4,7 @@ import { api, RequestFailed, type Lease } from '../../api/client';
 import { ScrollArea } from '../shell/ScrollArea';
 import { useSubject } from '../state/resident';
 import * as css from './records.css';
+import { recordsKey } from './keys';
 
 const RENEW_MS = 60_000;
 
@@ -17,7 +18,7 @@ const RENEW_MS = 60_000;
 export function Editor({ residentId, path, onDone }: { residentId: string; path: string; onDone: () => void }) {
   const { name } = useSubject();
   const qc = useQueryClient();
-  const read = useQuery({ queryKey: ['resident', residentId, 'records', 'doc', path, 'full'], queryFn: () => api.documentRead(residentId, path) });
+  const read = useQuery({ queryKey: recordsKey(residentId, 'doc', path, 'full'), queryFn: () => api.documentRead(residentId, path) });
   const [text, setText] = useState<string | null>(null);
   const [note, setNote] = useState('');
   const [lease, setLease] = useState<Lease | null>(null);
@@ -63,7 +64,7 @@ export function Editor({ residentId, path, onDone }: { residentId: string; path:
     api
       .writeDocument(residentId, path, text, note.trim() || undefined)
       .then(() => {
-        void qc.invalidateQueries({ queryKey: ['resident', residentId, 'records'] });
+        void qc.invalidateQueries({ queryKey: recordsKey(residentId) });
         onDone();
       })
       .catch((e: unknown) => setSaid(e instanceof Error ? e.message : 'That did not save.'))

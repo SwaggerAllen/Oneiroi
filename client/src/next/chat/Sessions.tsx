@@ -4,6 +4,7 @@ import type { Session } from '../../api/types';
 import { ScrollArea } from '../shell/ScrollArea';
 import { useNow, usePresence } from '../shell/presence';
 import * as css from './sessions.css';
+import { sessionsKey } from './keys';
 
 function sameDay(iso: string | null, day: string): boolean {
   return !!iso && iso.slice(0, 10) === day;
@@ -20,8 +21,8 @@ function hhmm(iso: string): string {
  * running, never read: its words are hers.
  */
 export function Sessions({ residentId, onConversation }: { residentId: string; onConversation: () => void }) {
-  const sessions = useQuery({ queryKey: ['resident', residentId, 'sessions', 'list'], queryFn: () => api.sessions(residentId) });
-  const schedule = useQuery({ queryKey: ['resident', residentId, 'sessions', 'schedule'], queryFn: () => api.schedule(residentId) });
+  const sessions = useQuery({ queryKey: sessionsKey(residentId, 'list'), queryFn: () => api.sessions(residentId) });
+  const schedule = useQuery({ queryKey: sessionsKey(residentId, 'schedule'), queryFn: () => api.schedule(residentId) });
   const presence = usePresence();
   const nowMs = useNow(false);
 

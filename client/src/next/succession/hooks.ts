@@ -8,12 +8,13 @@ import { switchSubject, useSubjectChoice } from '../state/subject';
 import { useShell } from '../state/store';
 import { partyName, placeOf, type StepKind } from './logic';
 import { PUSHED_FALLBACK_MS } from '../live/notices';
+import { meKey, residentKey } from '../state/keys';
 
 // The succession's reads and ways about (screen:next-succession), shared
 // by its pages and its touches on the app.
 
 /** The succession's query keys, under the resident's. */
-export const successionKey = (id: string, ...rest: string[]) => ['resident', id, 'succession', ...rest];
+export const successionKey = (id: string, ...rest: string[]) => residentKey(id, 'succession', ...rest);
 
 /** Her succession and its preparation, read again every half minute: the screens track it. */
 export function useSuccession(enabled = true) {
@@ -29,7 +30,7 @@ export function useSuccession(enabled = true) {
 /** Who a party is, in words, from the house's members and your account. */
 export function usePartyName() {
   const { id, name } = useSubject();
-  const me = useQuery({ queryKey: ['me'], queryFn: api.me });
+  const me = useQuery({ queryKey: meKey(), queryFn: api.me });
   const contract = useQuery({ queryKey: CONTRACT, queryFn: api.householdContract, staleTime: 5 * 60_000, retry: false });
   const members = contract.data?.members ?? [];
   return {

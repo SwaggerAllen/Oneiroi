@@ -1,29 +1,41 @@
 import { describe, expect, it } from 'vitest';
-import { BELLS, DOC_CONTEXT, fresh, houseKeys, isBell, keysFor, type Notice } from './notices';
+import { STREAMS } from '../../api/streams';
+import { BELLS, BY_PREFIX, DOC_CONTEXT, fresh, houseKeys, isBell, keysFor, type Notice } from './notices';
+import { chatKey, sessionsKey } from '../chat/keys';
+import { settingsKey } from '../settings/keys';
+import { residentKey, unreadKey } from '../state/keys';
+import { timeKey } from '../time/keys';
 
 const n = (stream: string, position = 1): Notice => ({ kind: 'X', stream, ref: null, position });
 
 describe('notices', () => {
+  // The prefixes are the server's stream names (apsu#46), generated into
+  // api/streams.ts: a prefix the server never sends invalidates nothing.
+  it('names only streams the server sends', () => {
+    const server = new Set<string>(STREAMS);
+    expect(Object.keys(BY_PREFIX).filter((p) => !server.has(p))).toEqual([]);
+  });
+
   it('maps a stream to the areas that show it', () => {
     expect(keysFor('r1', n('conversation-main'))).toEqual([
-      ['resident', 'r1', 'chat'],
-      ['resident', 'r1', 'sessions'],
-      ['resident', 'r1', 'capture-failures'],
-      ['unread'],
+      chatKey('r1'),
+      sessionsKey('r1'),
+      residentKey('r1', 'capture-failures'),
+      unreadKey(),
     ]);
-    expect(keysFor('r1', n('journal'))).toEqual([['resident', 'r1', 'time']]);
+    expect(keysFor('r1', n('journal'))).toEqual([timeKey('r1')]);
   });
 
   it('never reads the bell again for a notice: its list is pushed (brain#94)', () => {
     expect(keysFor('r1', n('work'))).toEqual([
-      ['resident', 'r1', 'sessions'],
-      ['resident', 'r1', 'bell', 'hers'],
-      ['resident', 'r1', 'settings'],
+      sessionsKey('r1'),
+      residentKey('r1', 'bell', 'hers'),
+      settingsKey('r1'),
     ]);
   });
 
   it('invalidates the whole resident for a stream it does not know', () => {
-    expect(keysFor('r1', n('something-new'))).toEqual([['resident', 'r1']]);
+    expect(keysFor('r1', n('something-new'))).toEqual([residentKey('r1')]);
   });
 
   it('coalesces the same position announced by several projectors', () => {
@@ -34,21 +46,21 @@ describe('notices', () => {
   });
 
   it('reads her threads and the document screens again when a thread of hers is written', () => {
-    expect(keysFor('r1', { kind: 'ThreadWritten', stream: 'threads', ref: 'threads/7', position: 3 })).toEqual([['resident', 'r1', 'threads'], DOC_CONTEXT]);
+    expect(keysFor('r1', { kind: 'ThreadWritten', stream: 'threads', ref: 'threads/7', position: 3 })).toEqual([residentKey('r1', 'threads'), DOC_CONTEXT]);
   });
 
   it('reads the queue again for a queue notice, and the house and unread for a thread', () => {
     // The bell lists what of the queue waits on him: read again with it.
     expect(houseKeys(n('queue'))).toEqual([['household', 'queue'], BELLS]);
-    expect(isBell(['resident', 'r1', 'bell'])).toBe(true);
-    expect(isBell(['resident', 'r1', 'bell', 'hers'])).toBe(true);
+    expect(isBell(residentKey('r1', 'bell'))).toBe(true);
+    expect(isBell(residentKey('r1', 'bell', 'hers'))).toBe(true);
     expect(isBell(['household', 'queue'])).toBe(false);
-    expect(houseKeys(n('threads'))).toEqual([['household'], ['unread']]);
+    expect(houseKeys(n('threads'))).toEqual([['household'], unreadKey()]);
   });
 
   // The witness, 2026-11-26: pages are pushed to, not polled.
   it('reads her succession pages again for a succession notice', () => {
-    expect(keysFor('r1', n('succession'))).toEqual([['resident', 'r1', 'succession']]);
+    expect(keysFor('r1', n('succession'))).toEqual([residentKey('r1', 'succession')]);
   });
 
   it('reads the house again for its charter, and its beats and activity for a round', () => {

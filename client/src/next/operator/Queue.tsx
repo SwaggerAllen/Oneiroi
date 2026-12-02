@@ -5,6 +5,7 @@ import { Linked } from '../shell/Linked';
 import { SaidLine } from './parts';
 import { useOp } from './useOp';
 import * as css from './operator.css';
+import { operatorKey } from './keys';
 
 const BY: Record<string, string> = { agent: 'the agent', operator: 'you', platform: 'the platform' };
 
@@ -15,7 +16,7 @@ const BY: Record<string, string> = { agent: 'the agent', operator: 'you', platfo
  * you, closed done or dropped with a note.
  */
 export function Queue() {
-  const queue = useQuery({ queryKey: ['operator', 'queue'], queryFn: api.operatorQueue });
+  const queue = useQuery({ queryKey: operatorKey('queue'), queryFn: api.operatorQueue });
   const op = useOp();
   const [what, setWhat] = useState('');
   const [why, setWhy] = useState('');
@@ -41,7 +42,7 @@ export function Queue() {
             disabled={!what.trim() || op.busy}
             onClick={() =>
               void op
-                .run(() => api.raiseOperatorItem(what.trim(), why.trim(), []).then((r) => `Added #${r.number}.`), ['operator', 'queue'])
+                .run(() => api.raiseOperatorItem(what.trim(), why.trim(), []).then((r) => `Added #${r.number}.`), operatorKey('queue'))
                 .then((ok) => {
                   if (ok) {
                     setWhat('');
@@ -74,7 +75,7 @@ function Item({ item }: { item: OperatorItem }) {
   const op = useOp();
   const [note, setNote] = useState('');
   const close = (status: 'done' | 'dropped') =>
-    void op.run(() => api.closeOperatorItem(item.number, status, note.trim()).then(() => `#${item.number} is ${status}.`), ['operator', 'queue']);
+    void op.run(() => api.closeOperatorItem(item.number, status, note.trim()).then(() => `#${item.number} is ${status}.`), operatorKey('queue'));
   return (
     <div className={css.failure}>
       <span>

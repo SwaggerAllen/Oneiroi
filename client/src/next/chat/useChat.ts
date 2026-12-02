@@ -13,6 +13,8 @@ import { failedFrom, loadOutbox, newRef, remove, settle, settledAway, stuck, upd
 import { compareCursor, mergeNewest, newestCursor } from './page';
 import { useGeneration, useGenerations, type Stream } from '../state/generations';
 import { PUSHED_FALLBACK_MS } from '../live/notices';
+import { chatKey } from './keys';
+import { residentKey } from '../state/keys';
 
 const PAGE = 40;
 
@@ -22,13 +24,13 @@ export function useChat(residentId: string) {
   const queries = useQueryClient();
 
   const main = useQuery({
-    queryKey: ['resident', residentId, 'chat', 'main'],
+    queryKey: chatKey(residentId, 'main'),
     queryFn: () => api.mainSession(residentId),
     staleTime: Infinity,
   });
   const key = main.data?.key ?? null;
 
-  const newestKey = useMemo(() => ['resident', residentId, 'chat', key, 'newest'], [residentId, key]);
+  const newestKey = useMemo(() => chatKey(residentId, key, 'newest'), [residentId, key]);
   const newest = useQuery({
     queryKey: newestKey,
     queryFn: () => api.transcriptPage(residentId, key as string, PAGE),
@@ -131,7 +133,7 @@ export function useChat(residentId: string) {
   // while the page was away still marks its message, one settled in the
   // bell leaves the chat (brain#143), and a scheduled turn's failure (a
   // check-in, with no message of his waiting) shows as a line of its own.
-  const failuresKey = useMemo(() => ['resident', residentId, 'capture-failures'], [residentId]);
+  const failuresKey = useMemo(() => residentKey(residentId, 'capture-failures'), [residentId]);
   const failures = useQuery({ queryKey: failuresKey, queryFn: () => api.captureFailures(residentId), enabled: !!key, refetchInterval: PUSHED_FALLBACK_MS });
   useEffect(() => {
     if (failures.data) setOutbox((o) => settledAway(failedFrom(o, failures.data), failures.data));

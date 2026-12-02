@@ -27,6 +27,7 @@ import { useShell } from './state/store';
 import { useResidentTheme } from './theme/useResidentTheme';
 import { useSubjectChoice } from './state/subject';
 import { queries } from './state/queries';
+import { meKey, residentKey, residentsKey } from './state/keys';
 
 
 export function App() {
@@ -56,8 +57,8 @@ function Splash() {
 function Boot() {
   // The public hour (apsu#29) is anyone's, signed in or not.
   const hourOpen = useHashIs('#/hour');
-  const me = useQuery({ queryKey: ['me'], queryFn: api.me, retry: false });
-  const residents = useQuery({ queryKey: ['residents'], queryFn: api.residents, enabled: me.isSuccess });
+  const me = useQuery({ queryKey: meKey(), queryFn: api.me, retry: false });
+  const residents = useQuery({ queryKey: residentsKey(), queryFn: api.residents, enabled: me.isSuccess });
   const chosen = useSubjectChoice((s) => s.id);
   const waking = useSubjectChoice((s) => s.waking);
   const choose = useSubjectChoice((s) => s.choose);
@@ -167,7 +168,7 @@ function Home({ residentId, residentName }: { residentId: string; residentName: 
   useMyHouseLive();
   const notifications = useNotificationsAsk();
   const bell = useQuery({
-    queryKey: ['resident', residentId, 'bell'],
+    queryKey: residentKey(residentId, 'bell'),
     queryFn: () => api.needsYou(residentId),
   });
   // What waits on the operator (apsu#31), counted in for a super admin.

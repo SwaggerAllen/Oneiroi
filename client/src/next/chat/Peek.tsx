@@ -8,6 +8,8 @@ import { documentPath, type Citation } from './cite';
 import { Markdown } from './Markdown';
 import * as css from './peek.css';
 import { Retag } from './TurnTools';
+import { memoryKey, recordsKey } from '../records/keys';
+import { residentKey } from '../state/keys';
 
 export interface PeekProps {
   residentId: string;
@@ -47,12 +49,12 @@ export function Peek(props: PeekProps) {
 function PeekBody({ residentId, citation, onClose, onOpenFully, onCite }: PeekProps & { citation: Citation }) {
   const path = documentPath(citation);
   const doc = useQuery({
-    queryKey: ['resident', residentId, 'records', 'doc', path],
+    queryKey: recordsKey(residentId, 'doc', path),
     queryFn: () => api.document(residentId, path as string),
     enabled: path !== null,
   });
   const bookmark = useQuery({
-    queryKey: ['resident', residentId, 'memory', 'bookmark', citation.ref],
+    queryKey: memoryKey(residentId, 'bookmark', citation.ref),
     // The body is {bookmark, span}; of the span only the anchor turn's
     // domain is kept (its words may be a private session's).
     queryFn: () =>
@@ -130,7 +132,7 @@ function TurnDomain({ residentId, sessionKey, turnRef, domain }: { residentId: s
   const queries = useQueryClient();
   const retag = async (ref: string, to: string | null) => {
     await api.tagDomain(residentId, sessionKey, ref, to);
-    await queries.invalidateQueries({ queryKey: ['resident', residentId] });
+    await queries.invalidateQueries({ queryKey: residentKey(residentId) });
   };
   return (
     <>

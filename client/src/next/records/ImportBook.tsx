@@ -4,6 +4,7 @@ import { api } from '../../api/client';
 import { ScrollArea } from '../shell/ScrollArea';
 import { useSubject } from '../state/resident';
 import * as css from './records.css';
+import { recordsKey } from './keys';
 
 const RIGHTS: Record<string, string> = {
   'public-domain': 'Public domain',
@@ -21,7 +22,7 @@ const RIGHTS: Record<string, string> = {
 export function ImportBook({ residentId, onImported, onBack }: { residentId: string; onImported: (path: string) => void; onBack: () => void }) {
   const { name: who } = useSubject();
   const qc = useQueryClient();
-  const books = useQuery({ queryKey: ['resident', residentId, 'records', 'books'], queryFn: () => api.books(residentId) });
+  const books = useQuery({ queryKey: recordsKey(residentId, 'books'), queryFn: () => api.books(residentId) });
   const [file, setFile] = useState<File | null>(null);
   const [rights, setRights] = useState('');
   const [caveat, setCaveat] = useState('');
@@ -29,7 +30,7 @@ export function ImportBook({ residentId, onImported, onBack }: { residentId: str
   const send = useMutation({
     mutationFn: () => api.importBook(residentId, file as File, rights, caveat.trim(), file?.name ?? ''),
     onSuccess: (b) => {
-      void qc.invalidateQueries({ queryKey: ['resident', residentId, 'records'] });
+      void qc.invalidateQueries({ queryKey: recordsKey(residentId) });
       onImported(`books/${b.slug}/manifest.md`);
     },
   });

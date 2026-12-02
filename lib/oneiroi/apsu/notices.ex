@@ -101,6 +101,34 @@ defmodule Oneiroi.Apsu.Notices do
     end
   end
 
+  # Notices sent with no event stream behind them, named where they are
+  # sent: her own threads written (seshat#106) and a succession
+  # workspace's documents (seshat#114).
+  @direct ~w(threads workspace)
+
+  @doc """
+  Every stream name a notice can carry, sorted: each aggregate router's
+  prefix as `owner/1` names it (sealed ones left out, a task's as the
+  queue's), and the notices sent with no stream. The client's table of
+  what each one invalidates is held to this list (apsu#46).
+  """
+  @spec streams() :: [String.t()]
+  def streams do
+    {:ok, modules} = :application.get_key(:oneiroi, :modules)
+
+    for(
+      m <- modules,
+      Code.ensure_loaded?(m),
+      function_exported?(m, :__stream_prefix__, 0),
+      name = String.trim_trailing(m.__stream_prefix__(), "-"),
+      name not in @sealed,
+      do: Map.get(@named_as, name, name)
+    )
+    |> Enum.concat(@direct)
+    |> Enum.uniq()
+    |> Enum.sort()
+  end
+
   @doc "Whose stream this is, and its name with the resident's id taken out."
   @spec owner(String.t()) :: {:ok, String.t(), String.t()} | :none
   def owner(stream_uuid) do

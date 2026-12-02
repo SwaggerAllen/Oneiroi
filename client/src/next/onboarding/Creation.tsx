@@ -9,6 +9,8 @@ import { slugOf, type Gift } from './gift';
 import { DaysGift, MeansGift, TrialsGift, VowsGift } from './Gifts';
 import { SIGN_OFF } from './Landing';
 import * as css from './onboarding.css';
+import { creationGiftsKey, creationKey } from './keys';
+import { meKey, residentsKey } from '../state/keys';
 
 // The creation flow (F3, spec §6.2; the canvas's Onboarding row): the
 // opening, who's coming in, the eight gifts, the reading, the wake. The
@@ -146,7 +148,7 @@ function Opening({ onBegin, onCancel }: { onBegin: () => void; onCancel?: () => 
 }
 
 function Threshold({ onBack, onMade }: { onBack: () => void; onMade: (m: Made, drafts?: Record<string, Draft>) => void }) {
-  const me = useQuery({ queryKey: ['me'], queryFn: api.me });
+  const me = useQuery({ queryKey: meKey(), queryFn: api.me });
   const hasKey = me.data?.key?.present ?? false;
   const [mode, setMode] = useState<'new' | 'bring' | null>(null);
   // Brought from a git repository (their files and memory), or from a
@@ -335,7 +337,7 @@ function Threshold({ onBack, onMade }: { onBack: () => void; onMade: (m: Made, d
 }
 
 function Gifts({ made, drafts, index, onIndex, onDone }: { made: Made; drafts: Record<string, Draft>; index: number; onIndex: (i: number) => void; onDone: () => void }) {
-  const gifts = useQuery({ queryKey: ['creation', 'gifts'], queryFn: api.gifts });
+  const gifts = useQuery({ queryKey: creationGiftsKey(), queryFn: api.gifts });
   const list: Gift[] = gifts.data ?? [];
   const gift = list[index];
   if (!gift) return <Page eyebrow="The gifts">{gifts.isPending ? <p className={css.note}>Opening the gifts…</p> : <p className={css.note}>No gifts came.</p>}</Page>;
@@ -395,7 +397,7 @@ function remember(residentId: string, name: string, text: string | null) {
 /** One identity file: written by hand, with help, from a draft, or uploaded; kept with its origin. */
 function FileGift({ residentId, name, draft, onKept }: { residentId: string; name: string; draft?: Draft; onKept?: () => void }) {
   const qc = useQueryClient();
-  const current = useQuery({ queryKey: ['resident', residentId, 'creation', 'files'], queryFn: () => api.files(residentId) });
+  const current = useQuery({ queryKey: creationKey(residentId, 'files'), queryFn: () => api.files(residentId) });
   const [text, setText] = useState<string | null>(draft?.content ?? null);
   const [origin, setOrigin] = useState<'authored' | 'drafted' | 'uploaded'>(draft ? 'drafted' : 'authored');
   const [drafted, setDrafted] = useState<{ model: string; prompt: string } | undefined>(draft ? { model: draft.model, prompt: draft.prompt } : undefined);
@@ -429,7 +431,7 @@ function FileGift({ residentId, name, draft, onKept }: { residentId: string; nam
     api
       .writeFile(residentId, name, value, origin, drafted)
       .then(() => {
-        void qc.invalidateQueries({ queryKey: ['resident', residentId, 'creation', 'files'] });
+        void qc.invalidateQueries({ queryKey: creationKey(residentId, 'files') });
         remember(residentId, name, null);
         setSaid(`${name} kept.`);
         onKept?.();
@@ -521,7 +523,7 @@ const NOTE: Record<string, string> = { strong: 'Strong', thin: 'Thin', missing: 
  */
 function Read({ residentId, name, text }: { residentId: string; name: string; text: string }) {
   const read = useQuery({
-    queryKey: ['resident', residentId, 'creation', 'read', name, text],
+    queryKey: creationKey(residentId, 'read', name, text),
     queryFn: () => api.giftRead(residentId, name, text),
     staleTime: Infinity,
     retry: false,
@@ -639,8 +641,8 @@ function Keeping({ made, onBack, onDone }: { made: Made; onBack?: () => void; on
  * with a file not yet kept, else where their records go.
  */
 function Resume({ made, onReady }: { made: Made; onReady: (step: Step, gift: number) => void }) {
-  const gifts = useQuery({ queryKey: ['creation', 'gifts'], queryFn: api.gifts });
-  const files = useQuery({ queryKey: ['resident', made.id, 'creation', 'files'], queryFn: () => api.files(made.id) });
+  const gifts = useQuery({ queryKey: creationGiftsKey(), queryFn: api.gifts });
+  const files = useQuery({ queryKey: creationKey(made.id, 'files'), queryFn: () => api.files(made.id) });
   useEffect(() => {
     if (!gifts.data || !files.data) return;
     const kept = new Set(files.data.filter((f) => f.content.trim() !== '').map((f) => f.name));
@@ -660,7 +662,7 @@ function Resume({ made, onReady }: { made: Made; onReady: (step: Step, gift: num
  * wake on, chosen deliberately. Nothing reaches them yet but these trials.
  */
 function Models({ made, onBack, onDone }: { made: Made; onBack: () => void; onDone: () => void }) {
-  const residents = useQuery({ queryKey: ['residents'], queryFn: api.residents });
+  const residents = useQuery({ queryKey: residentsKey(), queryFn: api.residents });
   const model = residents.data?.find((r) => r.id === made.id)?.chat_model ?? null;
   return (
     <Page onBack={onBack} eyebrow="Before they wake">
@@ -695,7 +697,7 @@ function Saved({ made }: { made: Made }) {
 }
 
 function Reading({ made, onBack, onWake }: { made: Made; onBack?: () => void; onWake: () => void }) {
-  const files = useQuery({ queryKey: ['resident', made.id, 'creation', 'files'], queryFn: () => api.files(made.id) });
+  const files = useQuery({ queryKey: creationKey(made.id, 'files'), queryFn: () => api.files(made.id) });
   const shown = IDENTITY.map((n) => files.data?.find((f) => f.name === n)).filter((f): f is { name: string; content: string } => Boolean(f));
   const [read, setRead] = useState<Record<string, number>>({});
   const [sure, setSure] = useState(false);

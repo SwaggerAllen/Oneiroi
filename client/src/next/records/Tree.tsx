@@ -6,6 +6,7 @@ import { ScrollArea } from '../shell/ScrollArea';
 import { leaf, nest, type Nest } from './nest';
 import { folderKey, ORDERS, saveOrder, savedOrder, shownDate, sortDocs, type RecordsOrder } from './sort';
 import * as css from './records.css';
+import { recordsKey } from './keys';
 
 /**
  * The folder tree (ui-structures.md D): each top-level folder is a kind,
@@ -34,8 +35,8 @@ export function Tree({
   onBook?: () => void;
   source?: { key: readonly unknown[]; load: () => Promise<LibraryIndex> };
 }) {
-  const library = useQuery({ queryKey: source?.key ?? ['resident', residentId, 'records', 'library'], queryFn: source?.load ?? (() => api.library(residentId)) });
-  const kinds = useQuery({ queryKey: ['resident', residentId, 'records', 'kinds'], queryFn: () => api.kinds(residentId), enabled: !source });
+  const library = useQuery({ queryKey: source?.key ?? recordsKey(residentId, 'library'), queryFn: source?.load ?? (() => api.library(residentId)) });
+  const kinds = useQuery({ queryKey: recordsKey(residentId, 'kinds'), queryFn: () => api.kinds(residentId), enabled: !source });
   const [open, setOpen] = useState<Record<string, boolean>>({});
   // Last written first, unless this device chose otherwise (the witness, 2026-11-11).
   const [order, setOrder] = useState<RecordsOrder>(savedOrder);

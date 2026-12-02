@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '../../api/client';
 import { ScrollArea } from '../shell/ScrollArea';
 import * as css from './records.css';
+import { recordsKey } from './keys';
 
 /**
  * A folder's settings (ui-structures.md D: kinds and routes live in the
@@ -10,8 +11,8 @@ import * as css from './records.css';
  * Settings. Changing what a kind is goes to her as a proposal.
  */
 export function FolderSettings({ residentId, kind, onBack }: { residentId: string; kind: string; onBack: () => void }) {
-  const kinds = useQuery({ queryKey: ['resident', residentId, 'records', 'kinds'], queryFn: () => api.kinds(residentId) });
-  const routes = useQuery({ queryKey: ['resident', residentId, 'records', 'routes'], queryFn: () => api.routes(residentId) });
+  const kinds = useQuery({ queryKey: recordsKey(residentId, 'kinds'), queryFn: () => api.kinds(residentId) });
+  const routes = useQuery({ queryKey: recordsKey(residentId, 'routes'), queryFn: () => api.routes(residentId) });
 
   const entry = kinds.data?.kinds.find((k) => k.kind === kind);
   const arriving = (routes.data?.routes ?? []).filter((r) => r.kind === kind);

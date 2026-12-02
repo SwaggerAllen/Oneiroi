@@ -1,5 +1,6 @@
+import { residentKey, unreadKey } from '../state/keys';
 // What a change notice invalidates (apsu#24, client-state.md). Query
-// keys are `['resident', id, area, ...]`; a notice names its stream, and
+// keys are `residentKey(id, area, ...)`; a notice names its stream, and
 // the stream's prefix says which areas showed what changed. An unknown
 // stream invalidates the resident's whole cache: over-fetching is safe,
 // missing a change is not.
@@ -13,7 +14,7 @@ export interface Notice {
 
 export type Area = 'chat' | 'sessions' | 'memory' | 'records' | 'time' | 'soul' | 'bell' | 'settings' | 'threads' | 'succession' | 'capture-failures';
 
-const BY_PREFIX: Record<string, Area[]> = {
+export const BY_PREFIX: Record<string, Area[]> = {
   conversation: ['chat', 'sessions', 'capture-failures'],
   reacts: ['chat'],
   memory: ['memory', 'chat', 'bell'],
@@ -59,12 +60,12 @@ export const DOC_CONTEXT = ['household', 'queue', 'context'];
 export function keysFor(residentId: string, notice: Notice): unknown[][] {
   const prefix = notice.stream.split('-')[0];
   const areas = BY_PREFIX[prefix];
-  if (!areas) return [['resident', residentId]];
-  const keys = areas.map((area) => (area === 'bell' ? ['resident', residentId, 'bell', 'hers'] : ['resident', residentId, area]));
+  if (!areas) return [residentKey(residentId)];
+  const keys = areas.map((area) => (area === 'bell' ? residentKey(residentId, 'bell', 'hers') : residentKey(residentId, area)));
   // A thread of hers on a document changes what its document screen says.
   if (prefix === 'threads') return [...keys, DOC_CONTEXT];
   // A conversation written changes the unread counts across her house.
-  if (prefix === 'conversation') return [...keys, ['unread']];
+  if (prefix === 'conversation') return [...keys, unreadKey()];
   return keys;
 }
 
@@ -75,7 +76,7 @@ export function keysFor(residentId: string, notice: Notice): unknown[][] {
  */
 export const BELLS = ['*', 'bell'];
 
-/** Whether a query is a bell's: `['resident', id, 'bell', …]`. */
+/** Whether a query is a bell's: `residentKey(id, 'bell', …)`. */
 export const isBell = (queryKey: readonly unknown[]) => queryKey[0] === 'resident' && queryKey[2] === 'bell';
 
 /**
@@ -85,7 +86,7 @@ export const isBell = (queryKey: readonly unknown[]) => queryKey[0] === 'residen
  * thread written, the house's reads and the unread counts.
  */
 export function houseKeys(notice: Notice): unknown[][] {
-  if (notice.stream.startsWith('threads')) return [['household'], ['unread']];
+  if (notice.stream.startsWith('threads')) return [['household'], unreadKey()];
   // The charter, members and beats; the rounds (2026-11-26).
   if (notice.stream.startsWith('household')) return [['household']];
   if (notice.stream.startsWith('rounds')) return [['household', 'beats'], ['household', 'activity']];

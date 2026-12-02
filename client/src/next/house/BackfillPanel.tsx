@@ -6,6 +6,8 @@ import { Card, Field, Said } from '../settings/common';
 import * as css from '../settings/settings.css';
 import { useAct } from '../settings/useAct';
 import { backfillLine, declaredLists, yesterday } from './queueText';
+import { settingsKey } from '../settings/keys';
+import { soulKey } from '../soul/keys';
 
 const PASSES: BackfillPass[] = ['scenes', 'domains', 'people', 'labels'];
 const PASS_WORDS: Record<BackfillPass, string> = {
@@ -15,7 +17,7 @@ const PASS_WORDS: Record<BackfillPass, string> = {
   labels: 'labels carried to what was written',
 };
 
-const statusKey = (id: string) => ['resident', id, 'settings', 'backfill'];
+const statusKey = (id: string) => settingsKey(id, 'backfill');
 
 /**
  * The memory backfill for the house's residents (the witness, 2026-11-24:
@@ -44,7 +46,7 @@ function Panel({ overview: q }: { overview: QueueOverview }) {
       refetchInterval: (query: { state: { data: unknown } }) => (query.state.data ? 30_000 : false),
     })),
   });
-  const agreements = useQueries({ queries: residents.map((r) => ({ queryKey: ['resident', r.id, 'soul', 'agreement'], queryFn: () => api.agreement(r.id) })) });
+  const agreements = useQueries({ queries: residents.map((r) => ({ queryKey: soulKey(r.id, 'agreement'), queryFn: () => api.agreement(r.id) })) });
   const [picked, setPicked] = useState<string[]>([]);
   const [from, setFrom] = useState('2026-10-17');
   const [to, setTo] = useState(yesterday());

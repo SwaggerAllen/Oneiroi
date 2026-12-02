@@ -6,6 +6,9 @@ import { formatHash } from '../state/routes';
 import { useSubject } from '../state/resident';
 import { useShell } from '../state/store';
 import * as css from './inbox.css';
+import { mailKey } from './keys';
+import { soulKey } from '../soul/keys';
+import { residentKey } from '../state/keys';
 
 // The bell answers in place (screens/next-mail.md): an ask, a reply she
 // drafted, a reply approved and waiting to be sent, a piece for review or
@@ -32,8 +35,8 @@ function useDone(onAnswered?: OnAnswered) {
   const { id } = useSubject();
   return (a: Answered) => {
     onAnswered?.(a);
-    void qc.invalidateQueries({ queryKey: ['resident', id, 'bell'] });
-    void qc.invalidateQueries({ queryKey: ['resident', id, 'mail'] });
+    void qc.invalidateQueries({ queryKey: residentKey(id, 'bell') });
+    void qc.invalidateQueries({ queryKey: mailKey(id) });
   };
 }
 
@@ -61,7 +64,7 @@ const ASK_WORDS = { approve: 'APPROVED', decline: 'DECLINED', noted: 'NOTED' } a
 function AskAnswer({ number, onAnswered }: { number: number; onAnswered?: OnAnswered }) {
   const { id, name } = useSubject();
   const done = useDone(onAnswered);
-  const asks = useQuery({ queryKey: ['resident', id, 'mail', 'asks'], queryFn: () => api.asks(id) });
+  const asks = useQuery({ queryKey: mailKey(id, 'asks'), queryFn: () => api.asks(id) });
   const ask = asks.data?.find((a) => a.number === number);
   const [note, setNote] = useState('');
   const answer = useMutation({
@@ -105,13 +108,13 @@ function PluginAnswer({ number, onAnswered }: { number: number; onAnswered?: OnA
   const { id, name } = useSubject();
   const qc = useQueryClient();
   const done = useDone(onAnswered);
-  const plugins = useQuery({ queryKey: ['resident', id, 'soul', 'plugins'], queryFn: () => api.plugins(id) });
+  const plugins = useQuery({ queryKey: soulKey(id, 'plugins'), queryFn: () => api.plugins(id) });
   const proposal = plugins.data?.proposals.find((p) => p.number === number);
   const [note, setNote] = useState('');
   const answer = useMutation({
     mutationFn: (agree: boolean) => api.answerPlugin(id, number, agree, note.trim()),
     onSuccess: (_r, agree) => {
-      void qc.invalidateQueries({ queryKey: ['resident', id, 'soul', 'plugins'] });
+      void qc.invalidateQueries({ queryKey: soulKey(id, 'plugins') });
       done({ word: agree ? 'AGREED' : 'DECLINED', yes: agree, note: note.trim() });
     },
   });
@@ -140,7 +143,7 @@ function PluginAnswer({ number, onAnswered }: { number: number; onAnswered?: OnA
 function ReplyAnswer({ number, onAnswered }: { number: number; onAnswered?: OnAnswered }) {
   const { id, name } = useSubject();
   const done = useDone(onAnswered);
-  const replies = useQuery({ queryKey: ['resident', id, 'mail', 'replies'], queryFn: () => api.replies(id) });
+  const replies = useQuery({ queryKey: mailKey(id, 'replies'), queryFn: () => api.replies(id) });
   const reply = replies.data?.find((r) => r.number === number);
   const [note, setNote] = useState('');
   const [url, setUrl] = useState('');
@@ -194,7 +197,7 @@ function PieceAnswer({ path, onAnswered }: { path: string; onAnswered?: OnAnswer
   const { id, name } = useSubject();
   const done = useDone(onAnswered);
   const setOverlay = useShell((s) => s.setOverlay);
-  const pieces = useQuery({ queryKey: ['resident', id, 'mail', 'pieces'], queryFn: () => api.pieces(id) });
+  const pieces = useQuery({ queryKey: mailKey(id, 'pieces'), queryFn: () => api.pieces(id) });
   const review = pieces.data?.for_review.find((p) => p.path === path);
   const drafted = pieces.data?.drafted.find((p) => p.path === path) ?? pieces.data?.approved.find((p) => p.path === path);
   const [note, setNote] = useState('');

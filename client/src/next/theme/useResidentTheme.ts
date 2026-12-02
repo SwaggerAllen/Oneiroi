@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { api } from '../../api/client';
 import { useShell } from '../state/store';
 import type { Seeds } from './derive';
+import { residentKey } from '../state/keys';
 
 // A device's own seeds for a resident (client-state.md: local theme
 // overrides): kept here only, never sent; the witness's THEME.md stays
@@ -29,7 +30,7 @@ export function writeOverride(residentId: string, seeds: Seeds | null) {
 
 /** Puts the subject's seeds on screen: a try-on, else this device's override, else THEME.md (seshat#56). */
 export function useResidentTheme(residentId: string) {
-  const theme = useQuery({ queryKey: ['resident', residentId, 'theme'], queryFn: () => api.theme(residentId), staleTime: 5 * 60_000 });
+  const theme = useQuery({ queryKey: residentKey(residentId, 'theme'), queryFn: () => api.theme(residentId), staleTime: 5 * 60_000 });
   const tryOn = useShell((s) => s.tryOn);
   const setSeeds = useShell((s) => s.setSeeds);
   const override = useQuery({ queryKey: ['device', 'theme-override', residentId], queryFn: () => readOverride(residentId), staleTime: Infinity });

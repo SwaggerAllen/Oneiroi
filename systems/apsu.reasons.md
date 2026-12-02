@@ -234,3 +234,6 @@ Conventions §4 and `CLAUDE.md` said the router was composed from the systems' d
 
 ## #45
 The document at `/v1/openapi.json` had paths but 302 bare `object` and `array` bodies, so the client's types were a second, hand-written account of the server's answers, and the hand `Session` had already lost five fields the server sent. A shape built in one place beside the schema that says what it is cannot drift from it without the test failing, and a client type rendered from that schema cannot drift from either. Generated in the repository and checked by a test, rather than generated at build time, because the client's typecheck and Storybook build run without a BEAM; the test is where the two meet, and it runs in every CI partition's suite. Deterministic output is what makes the check a byte comparison rather than a parse.
+
+## #46
+A notice's stream name is a contract between `Notices.owner/1` and the client's table of what each one invalidates, and it was kept by copying strings: a router's prefix renamed on the server would have left the client's entry matching nothing, and the page it served would stop hearing its changes with no test to say so. Read off the routers rather than listed, because the routers are where a prefix is declared; the two direct names are listed beside `owner/1` because they have no router.

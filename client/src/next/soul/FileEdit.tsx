@@ -5,6 +5,7 @@ import { ScrollArea } from '../shell/ScrollArea';
 import { useSubject } from '../state/resident';
 import { PageHead } from './NoteAction';
 import * as css from './soul.css';
+import { soulKey } from './keys';
 
 /**
  * Proposing an edit to one identity file (agathos-daimon; ui-parity #11).
@@ -16,7 +17,7 @@ import * as css from './soul.css';
 export function FileEdit({ file, onDone }: { file: string; onDone: () => void }) {
   const { id, name } = useSubject();
   const queries = useQueryClient();
-  const files = useQuery({ queryKey: ['resident', id, 'soul', 'files'], queryFn: () => api.files(id) });
+  const files = useQuery({ queryKey: soulKey(id, 'files'), queryFn: () => api.files(id) });
   // A file not written yet starts empty.
   const current = files.data ? (files.data.find((f) => f.name === file)?.content ?? '') : undefined;
   const [text, setText] = useState<string | null>(null);
@@ -28,7 +29,7 @@ export function FileEdit({ file, onDone }: { file: string; onDone: () => void })
     mutationFn: () => api.proposeFile(id, file, value ?? '', note.trim()),
     onSuccess: (r) => {
       setSaid(r?.ref ? `Proposed to ${name}. Until she answers, ${file} stays as it is.` : `${file} is written.`);
-      return queries.invalidateQueries({ queryKey: ['resident', id, 'soul'] });
+      return queries.invalidateQueries({ queryKey: soulKey(id) });
     },
   });
   const changed = value !== null && current !== undefined && value !== current;
