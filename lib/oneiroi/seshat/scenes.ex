@@ -13,12 +13,15 @@ defmodule Oneiroi.Seshat.Scenes do
   finished and never as the day ending there.
   """
 
+  # A day's file is rendered from its rows (`Oneiroi.SimaQian.RowsFile`).
+  @behaviour Oneiroi.SimaQian.RowsFile
+
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon.Local
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Scope
-  alias Oneiroi.Seshat.Documents
   alias Oneiroi.Seshat.Error
+  alias Oneiroi.Seshat.RowsFiles
   alias Oneiroi.Seshat.Scene
   alias Oneiroi.Seshat.SceneCommands, as: Commands
   alias Oneiroi.Seshat.SceneRouter, as: Router
@@ -377,18 +380,26 @@ defmodule Oneiroi.Seshat.Scenes do
     if rows == [] and not complete do
       :ok
     else
-      case Documents.write(resident_id, path(day), render(day, rows, complete, zone), actor,
-             core: true
-           ) do
-        {:ok, _} -> :ok
-        other -> other
-      end
+      RowsFiles.write(
+        __MODULE__,
+        resident_id,
+        day,
+        %{rows: rows, complete: complete, zone: zone},
+        actor
+      )
     end
   end
 
   @doc "Where a day's scenes are read: `scenes/<day>.md`."
   @spec path(String.t()) :: String.t()
+  @impl Oneiroi.SimaQian.RowsFile
   def path(day), do: "scenes/#{day}.md"
+
+  @doc "A day's file from its rows, whether it is closed and her zone: `render/4`."
+  @spec render(String.t(), map()) :: String.t()
+  @impl Oneiroi.SimaQian.RowsFile
+  def render(day, %{rows: rows, complete: complete, zone: zone}),
+    do: render(day, rows, complete, zone)
 
   # ---- the backfill (seshat#52) ----
 
@@ -409,7 +420,7 @@ defmodule Oneiroi.Seshat.Scenes do
 
       result =
         resident_id
-        |> files(files)
+        |> prose_files(files)
         |> Enum.reduce(%{rows: [], prose: [], skipped: []}, fn {day, file}, acc ->
           backfill_day(resident_id, day, file, zone, had, actor, opts, acc)
         end)
@@ -454,7 +465,7 @@ defmodule Oneiroi.Seshat.Scenes do
   end
 
   # Each day's scenes file in the repository (sima-qian#57), with its words.
-  defp files(resident_id, files) do
+  defp prose_files(resident_id, files) do
     repo = {:resident, resident_id}
 
     for path <- Repos.under(files, "scenes"),

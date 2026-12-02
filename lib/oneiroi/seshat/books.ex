@@ -25,6 +25,9 @@ defmodule Oneiroi.Seshat.Books do
   waits for the citation traversal and is not built.
   """
 
+  # Its file is rendered from rows (`Oneiroi.SimaQian.RowsFile`).
+  @behaviour Oneiroi.SimaQian.RowsFile
+
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Config
@@ -34,6 +37,7 @@ defmodule Oneiroi.Seshat.Books do
   alias Oneiroi.Seshat.Epub
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Router
+  alias Oneiroi.Seshat.RowsFiles
   alias Oneiroi.Seshat.Store
 
   @rights ~w(public-domain house-shareable purchased-drm-free)
@@ -166,7 +170,7 @@ defmodule Oneiroi.Seshat.Books do
 
     [
       {"books/#{slug}/manifest.md", manifest(slug, epub, units, attrs, rights)},
-      {"books/#{slug}/history.md", history_text(epub.title, nil, units_of(units), [])}
+      {path(slug), history_text(epub.title, nil, units_of(units), [])}
       | chapters
     ]
   end
@@ -333,14 +337,19 @@ defmodule Oneiroi.Seshat.Books do
 
   defp render_history(resident_id, slug, actor) do
     book = Scope.resident(resident_id, fn -> Store.book(slug) end)
-    rows = reads(resident_id, slug)
-    text = history_text(book.title, book, Enum.zip(book.units, book.titles), rows)
-
-    case Documents.write(resident_id, "books/#{slug}/history.md", text, actor, core: true) do
-      {:ok, _} -> :ok
-      refused -> refused
-    end
+    RowsFiles.write(__MODULE__, resident_id, slug, {book, reads(resident_id, slug)}, actor)
   end
+
+  @doc "Where a book's reading history is: `books/<slug>/history.md`."
+  @spec path(String.t()) :: String.t()
+  @impl Oneiroi.SimaQian.RowsFile
+  def path(slug), do: "books/#{slug}/history.md"
+
+  @doc "A book's reading history from its row and its reads."
+  @spec render(String.t(), {map(), [map()]}) :: String.t()
+  @impl Oneiroi.SimaQian.RowsFile
+  def render(_slug, {book, rows}),
+    do: history_text(book.title, book, Enum.zip(book.units, book.titles), rows)
 
   defp history_text(title, book, units, rows) do
     titles = Map.new(units)

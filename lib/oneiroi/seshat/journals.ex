@@ -15,13 +15,16 @@ defmodule Oneiroi.Seshat.Journals do
   alias Oneiroi.Config
   alias Oneiroi.Ref
   alias Oneiroi.Scope
-  alias Oneiroi.Seshat.Documents
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Journal
   alias Oneiroi.Seshat.JournalCommands, as: Commands
   alias Oneiroi.Seshat.JournalRouter, as: Router
+  alias Oneiroi.Seshat.RowsFiles
   alias Oneiroi.Seshat.Store
   alias Oneiroi.Sunna
+
+  # A day's file is rendered from its rows (`Oneiroi.SimaQian.RowsFile`).
+  @behaviour Oneiroi.SimaQian.RowsFile
 
   @headings %{"plan" => "Plan", "note" => "Notes", "todo" => "To do", "wrap" => "Wrap"}
 
@@ -384,7 +387,18 @@ defmodule Oneiroi.Seshat.Journals do
 
   @doc "The day's narrative, rendered from its rows: a heading per kind in the journal's order, todos with their state."
   @spec render(String.t(), [map()]) :: String.t()
+  @impl Oneiroi.SimaQian.RowsFile
   def render(day, entries), do: render_titled(day, entries, "")
+
+  @doc "Where a day's file is: `journal/<day>.md`, its first part when it is split."
+  @spec path(String.t()) :: String.t()
+  @impl Oneiroi.SimaQian.RowsFile
+  def path(day), do: part_path(day, 1)
+
+  @doc "The day's files, `{path, content}`: one, or its parts past the library's bound (seshat#26)."
+  @spec files(String.t(), [map()]) :: [{String.t(), String.t()}]
+  @impl Oneiroi.SimaQian.RowsFile
+  def files(day, entries), do: files(day, entries, Config.fetch!(:seshat, :document_bytes))
 
   defp render_titled(day, entries, tail) do
     sections =
@@ -418,15 +432,7 @@ defmodule Oneiroi.Seshat.Journals do
   # indexed like any document.
   defp render_day(resident_id, day, actor) do
     entries = Scope.resident(resident_id, fn -> Store.journal_entries(day) end)
-
-    day
-    |> files(entries, Config.fetch!(:seshat, :document_bytes))
-    |> each(fn {path, content} ->
-      case Documents.write(resident_id, path, content, actor, core: true) do
-        {:ok, _} -> :ok
-        other -> other
-      end
-    end)
+    RowsFiles.write(__MODULE__, resident_id, day, entries, actor)
   end
 
   # A day is one file while it fits the library's bound. One that does

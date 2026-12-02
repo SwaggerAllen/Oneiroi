@@ -21,6 +21,7 @@ paths:
   - test/oneiroi/seshat/**
   - lib/oneiroi_web/controllers/piece_controller.ex
   - test/fixtures/theme/**
+  - test/fixtures/seshat/**
   - test/oneiroi/house_citations_test.exs
   - test/oneiroi_web/classification_proposal_test.exs
   - test/oneiroi_web/journal_test.exs
@@ -70,7 +71,12 @@ port, answered (`Oneiroi.Seshat.RecordTargets`, kumbukumbu#127); the
 one search's orchestration over the library's and memory's halves
 (`Oneiroi.Seshat.Search`, export `search_across/4`, kumbukumbu#59),
 which the search route parses for and renders; the oracle's records
-(`Oneiroi.Seshat.Oracles`); the `/v1/residents/:id/library` and
+(`Oneiroi.Seshat.Oracles`); the shared write of the files it renders
+from rows (`Oneiroi.Seshat.RowsFiles`, the core write in order), which
+the journal's days, the scenes' days, a digest and a book's history are
+each a renderer for (`Oneiroi.SimaQian.RowsFile`: `path/1`,
+`render/2`, `files/2` for a day split in parts), held byte for byte by
+`test/oneiroi/seshat/rendered_golden_test.exs`; the `/v1/residents/:id/library` and
 `/v1/residents/:id/journal` routes. The kinds ledger on
 `kinds-<resident_id>` (`KindsLedger`, `KindsRouter`) and its events
 (`KindDefined`, `KindChanged`, `KindGateProposed`, `KindGateAnswered`,

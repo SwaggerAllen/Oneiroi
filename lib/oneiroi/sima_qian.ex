@@ -48,6 +48,8 @@ defmodule Oneiroi.SimaQian do
     ],
     exports: [
       Backup,
+      # The kind every file rendered from rows is (spec §6.10).
+      RowsFile,
       Gitea,
       Gitea.HTTP,
       Gitea.Fake,
