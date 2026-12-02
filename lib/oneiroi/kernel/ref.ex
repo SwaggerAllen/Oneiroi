@@ -21,9 +21,12 @@ defmodule Oneiroi.Ref do
   - **A document path**: the file a document citation names
     (`document_path/2`).
 
-  A leaf: it names no other module, so every system can read it without
-  a dependency, and the compile-connected ratchet stays at 0.
+  A leaf: it names no module outside itself and its kind table
+  (`Oneiroi.Ref.Kinds`), so every system can read it without a
+  dependency, and the compile-connected ratchet stays at 0.
   """
+
+  alias Oneiroi.Ref.Kinds
 
   # A ref opens and closes on a letter, a digit, `-` or `_`, so the full
   # stop closing a sentence stays with the sentence; `-` and `_` because a
@@ -52,10 +55,6 @@ defmodule Oneiroi.Ref do
                         @succession_name <> ":(thread|doc)\\/" <> @house_ref <> "\\z"
                     )
 
-  # The record kinds a citation names, rows and not documents (seshat#14);
-  # every document kind comes from the library's registry at the call.
-  @record_kinds ~w(bookmark position prediction date figure transcript habit seed soul commitment web doc)
-
   # A document kind with no folder: its file is its name at the root
   # (seshat#29, #43, #44).
   @root_kinds ~w(keepsake root goals)
@@ -71,9 +70,9 @@ defmodule Oneiroi.Ref do
   @typedoc "A citation as found: the slug, the kind, the ref and the target as written."
   @type citation :: %{slug: String.t(), kind: String.t(), ref: String.t(), target: String.t()}
 
-  @doc "The record kinds a citation names (rows, not documents)."
+  @doc "The record kinds a citation names (rows, not documents): the kind table's citable ones (seshat#14)."
   @spec record_kinds() :: [String.t()]
-  def record_kinds, do: @record_kinds
+  def record_kinds, do: Kinds.citable()
 
   @doc "The document kinds whose file sits at the repository's root."
   @spec root_kinds() :: [String.t()]

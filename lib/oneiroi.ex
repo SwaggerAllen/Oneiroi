@@ -94,6 +94,7 @@ defmodule Oneiroi do
       Awaited,
       # The reference grammar every system parses and builds citations by.
       Ref,
+      Ref.Kinds,
       Scope,
       Worker
     ]

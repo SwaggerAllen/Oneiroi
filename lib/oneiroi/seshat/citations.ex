@@ -306,6 +306,11 @@ defmodule Oneiroi.Seshat.Citations do
          "cites #{cited}, another resident; sharing between residents is not resolvable yet"}
   end
 
+  @doc "Whether `<her slug>:<kind>/<ref>` resolves for her now: the records port's answer (kumbukumbu#127)."
+  @spec resolves?(String.t(), String.t(), String.t()) :: boolean()
+  def resolves?(resident_id, kind, ref),
+    do: match?({:ok, _}, resolve_kind(resident_id, kind, ref))
+
   defp resolve_kind(resident_id, "bookmark", ref) do
     with {:ok, number} <- integer(ref),
          {:ok, b, _span} <- Kumbukumbu.bookmark(resident_id, number) do

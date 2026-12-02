@@ -905,3 +905,13 @@ enforcement, so the connection must say what the process says. Each
 test gives two residents the same number and touches one, because the
 tenancy test that missed the prediction bleed (conventions §12) gave
 none the same number.
+
+## #127
+Eleven kinds were written into the aggregate and three into the route
+and the service edge, and nothing said which was meant; the witness
+ruled the eleven, and that the table, not a hand list, is the source,
+so the next kind (and the graph language after it) reads one place.
+The owners of most of those rows read memory, so asking them directly
+would be a dependency cycle; a port answered by the library, which
+already resolves every one of them for a citation, keeps one answer to
+"does this row exist" for a citation and a tag alike.

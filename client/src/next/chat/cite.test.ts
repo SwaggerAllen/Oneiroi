@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { REVISION_TARGETS } from '../soul/soul';
 import { RECORD_KINDS, documentPath, linkCitations, parseCite, targetsFor } from './cite';
 
 interface Grammar {
   slug: string;
   record_kinds: string[];
+  taggable_kinds: string[];
   texts: { text: string; citations: { kind: string; ref: string }[] }[];
   document_paths: { kind: string; ref: string; path: string }[];
 }
@@ -41,6 +43,7 @@ describe('citations', () => {
 
   it('reads the grammar the server reads', () => {
     expect([...RECORD_KINDS]).toEqual(GRAMMAR.record_kinds);
+    expect([...REVISION_TARGETS]).toEqual(GRAMMAR.taggable_kinds);
     for (const { text, citations } of GRAMMAR.texts) {
       const hrefs = [...linkCitations(text, GRAMMAR.slug).matchAll(/\]\((cite:[^)]+)\)/g)].map((m) => parseCite(m[1]));
       expect(hrefs).toEqual(citations.map((c) => ({ slug: GRAMMAR.slug, ...c })));

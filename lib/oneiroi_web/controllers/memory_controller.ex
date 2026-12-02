@@ -4,6 +4,7 @@ defmodule OneiroiWeb.MemoryController do
   alias Oneiroi.AgathosDaimon.Error, as: ResidentError
   alias Oneiroi.Ethos
   alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Ref.Kinds
   alias Oneiroi.Seshat
   alias OpenApiSpex.Schema
 
@@ -444,7 +445,8 @@ defmodule OneiroiWeb.MemoryController do
     do: json(conn, id |> Kumbukumbu.tagged(slug) |> Enum.map(&tagging/1))
 
   operation(:apply_tag,
-    summary: "Apply an active tag to a bookmark, a conversation or a turn",
+    summary:
+      "Apply an active tag to a row of a taggable kind (the kind table, kumbukumbu#127): a bookmark, a conversation, a turn, or another system's row",
     parameters: [id: [in: :path, type: :string]],
     request_body:
       {"the tagging", "application/json",
@@ -453,7 +455,7 @@ defmodule OneiroiWeb.MemoryController do
          required: [:tag, :target_kind, :target_id],
          properties: %{
            tag: %Schema{type: :string},
-           target_kind: %Schema{type: :string, enum: ["bookmark", "conversation", "turn"]},
+           target_kind: %Schema{type: :string, enum: Kinds.taggable()},
            target_id: %Schema{type: :string}
          }
        }},

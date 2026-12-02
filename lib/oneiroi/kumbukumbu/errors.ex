@@ -107,8 +107,9 @@ defmodule Oneiroi.Kumbukumbu.Errors do
        remedy: "read the tag set; propose the tag if it is missing"},
       {:kumbukumbu_no_such_tag, "no active tag has that slug", remedy: "read the tag set"},
       {:kumbukumbu_target_invalid,
-       "a tagging targets a bookmark, a conversation or a turn that exists",
-       remedy: "bookmark by number, conversation by session key, turn by ref"},
+       "a tagging targets a row of a taggable kind that exists (kumbukumbu#127): a bookmark, a conversation, a turn, a position, a prediction, a date, a figure, a document, a journal day or row, a habit or a seed",
+       remedy:
+         "bookmark, position, prediction, date, habit or seed by number, conversation by session key, turn by ref, figure by key, document by path, journal by <day> or <day>/<n>"},
       {:kumbukumbu_evidence_invalid, "a pin's evidence is a soul line's number",
        remedy: "give the number of the soul line the moment evidences, or none"},
       {:kumbukumbu_register_invalid,

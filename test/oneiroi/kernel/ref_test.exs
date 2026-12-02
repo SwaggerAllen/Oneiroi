@@ -107,4 +107,28 @@ defmodule Oneiroi.RefTest do
     assert Ref.names_kind?("lily:bookmark/1", ~w(transcript bookmark))
     refute Ref.names_kind?("lily:writing/a", ~w(transcript bookmark))
   end
+
+  test "the kind table yields exactly the lists each site held by hand (kumbukumbu#127)" do
+    alias Oneiroi.Ref.Kinds
+
+    # As memory.ex, citations.ex and label_propagation.ex wrote them.
+    assert Kinds.taggable() ==
+             ~w(bookmark conversation turn position prediction date figure document journal habit seed)
+
+    assert Kinds.classifiable() == ~w(journal letter self_letter)
+
+    assert Kinds.citable() ==
+             ~w(bookmark position prediction date figure transcript habit seed soul commitment web doc)
+
+    assert Kinds.unlabelled() ==
+             ~w(position prediction date figure habit soul commitment web doc)
+
+    assert Kinds.taggable() == @grammar["taggable_kinds"]
+    assert Kinds.classifiable() == @grammar["classifiable_kinds"]
+    assert Ref.record_kinds() == Kinds.citable()
+    assert %{owner: :eunomia, id: :number, taggable: true} = Kinds.row("position")
+    assert Kinds.row("nothing") == nil
+    assert Kinds.owned_by(:ethos) == ~w(habit seed commitment)
+    assert length(Kinds.all()) == 18
+  end
 end

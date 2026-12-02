@@ -60,7 +60,7 @@ defmodule Oneiroi.Brain.LabelPropagation do
   @before_s 5
   @edges_kept 50
   # Kinds a citation can name that hold no labels of their own.
-  @unlabelled ~w(position prediction date figure habit soul commitment web doc memory)
+  @unlabelled Oneiroi.Ref.Kinds.unlabelled() ++ ["memory"]
 
   @doc "Derives and records the labels of the records written `from`..`to` (ISO days, both included); `{:ok, changed}`."
   def run(resident_id, from_day, to_day) do
