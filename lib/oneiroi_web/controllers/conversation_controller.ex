@@ -4,8 +4,8 @@ defmodule OneiroiWeb.ConversationController do
   alias Oneiroi.AgathosDaimon.Error, as: ResidentError
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Kumbukumbu
-  alias OneiroiWeb.Params
-  alias OpenApiSpex.Schema
+  alias OneiroiWeb.{ConversationJSON, Params}
+  alias OpenApiSpex.{Reference, Schema}
 
   tags(["memory"])
 
@@ -20,7 +20,11 @@ defmodule OneiroiWeb.ConversationController do
     summary:
       "The resident's sessions this account was party to, last spoken in first, each with what it is called and whether you can write in it",
     parameters: [id: [in: :path, type: :string]],
-    responses: [ok: {"sessions", "application/json", %Schema{type: :array}}]
+    responses: [
+      ok:
+        {"sessions", "application/json",
+         %Schema{type: :array, items: %Reference{"$ref": "#/components/schemas/Session"}}}
+    ]
   )
 
   # Ordered by when each was last spoken in, not opened: a Claude Code
@@ -37,7 +41,7 @@ defmodule OneiroiWeb.ConversationController do
         :desc
       )
 
-    json(conn, Enum.map(rows, &session/1))
+    json(conn, Enum.map(rows, &ConversationJSON.session/1))
   end
 
   operation(:create,
@@ -146,7 +150,7 @@ defmodule OneiroiWeb.ConversationController do
     case Kumbukumbu.transcript({:account, p.account_id}, key) do
       {:ok, s, messages} ->
         json(conn, %{
-          session: session(s),
+          session: ConversationJSON.session(s),
           messages: Enum.map(messages, &message/1),
           # Each turn's count for "drew on N things", so a reply read
           # later, or in a conversation the witness did not send in,
@@ -165,7 +169,7 @@ defmodule OneiroiWeb.ConversationController do
     case Kumbukumbu.transcript_after({:account, p.account_id}, key, cursor(after_text), limit) do
       {:ok, s, messages, more} ->
         json(conn, %{
-          session: session(s),
+          session: ConversationJSON.session(s),
           messages: Enum.map(messages, &message/1),
           more: more,
           drew_on: drew_on(p, key, messages)
@@ -189,7 +193,7 @@ defmodule OneiroiWeb.ConversationController do
     case Kumbukumbu.transcript_around({:account, p.account_id}, key, anchor, limit) do
       {:ok, s, window} ->
         json(conn, %{
-          session: session(s),
+          session: ConversationJSON.session(s),
           messages: Enum.map(window.messages, &message/1),
           anchor: "#{window.anchor.sequence}:#{window.anchor.position}",
           more_before: window.more_before,
@@ -211,7 +215,7 @@ defmodule OneiroiWeb.ConversationController do
          ) do
       {:ok, s, messages, more} ->
         json(conn, %{
-          session: session(s),
+          session: ConversationJSON.session(s),
           messages: Enum.map(messages, &message/1),
           more: more,
           drew_on: drew_on(p, key, messages)
@@ -958,30 +962,6 @@ defmodule OneiroiWeb.ConversationController do
         messages |> Enum.map(& &1.turn_ref) |> Enum.uniq()
       )
 
-  defp session(s) do
-    %{
-      key: s.key,
-      resident_id: s.resident_id,
-      kind: s.kind,
-      adapter: s.adapter,
-      runtime: s.runtime,
-      label: s.label,
-      title: title(s),
-      place: s.label,
-      writable: Kumbukumbu.Conversation.writable?(s.kind),
-      participants: s.participants,
-      # The conversation's current domain (kumbukumbu#72): the last one
-      # named in it, carried to every message after, or null.
-      domain: s |> Kumbukumbu.session_domain() |> domain_json(s),
-      shared: s.shared,
-      opened_at: s.opened_at,
-      last_turn_at: s.last_turn_at,
-      turns: s.turns,
-      summary: s.summary,
-      compacted_through: s.compacted_through
-    }
-  end
-
   defp cursor(text) when is_binary(text) do
     with [s, p] <- String.split(text, ":"),
          {sequence, ""} <- Integer.parse(s),
@@ -1010,21 +990,6 @@ defmodule OneiroiWeb.ConversationController do
       domain: m.domain && %{slug: m.domain, person: m.domain_person},
       domain_tagged: m.domain_tagged
     }
-  end
-
-  # A domain as the client reads it: its slug, whose life (the
-  # conversation's witness, the resident, or another), and the person.
-  defp domain_json(nil, _session), do: nil
-
-  defp domain_json(%{person: person, domain: slug}, s) do
-    whose =
-      cond do
-        person == "resident:" <> s.resident_id -> "resident"
-        is_binary(s.account_id) and person == "account:" <> s.account_id -> "witness"
-        true -> "other"
-      end
-
-    %{slug: slug, person: person, whose: whose}
   end
 
   defp failure(f),

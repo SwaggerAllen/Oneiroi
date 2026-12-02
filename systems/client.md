@@ -17,7 +17,7 @@ made before the switch), its code under `src/next/` (the shell, the
 state, the live channel client `live/socket.ts`, the push worker
 `shell/push.ts`, and each tab's screens, each described in its
 `screens/next-*.md`), the JSON client and its types (`src/api/client.ts`,
-`src/api/types.ts`), and the tokens (`src/tokens.json`, `src/theme.css`
+`src/api/types.ts`, and `src/api/generated.ts`, rendered by `mix oneiroi.client_types`, apsu#45), and the tokens (`src/tokens.json`, `src/theme.css`
 generated from it by `scripts-tokens-to-css.mjs`, which Storybook loads).
 Storybook's config is `client/.storybook/`; the stories sit beside what
 they render. `vite build` writes `priv/static/client/`. `storybook/**`
@@ -28,7 +28,7 @@ holds nothing. The old client (`classic.html`, `src/app/`,
 
 Carried from spec §6.15; the reason for each is there.
 
-- **#3 Mobile-first, built only against the OpenAPI client and the typed channel client.** Mobile-first holds. The JSON client is not generated: `src/api/types.ts` is written by hand against OneiroiWeb's routes, because the document at `/v1/openapi.json` types its bodies as bare objects and arrays, so a generated client would type everything `unknown`; the hand-written types are what a generated client replaces once the document carries schemas.
+- **#3 Mobile-first, built only against the OpenAPI client and the typed channel client.** Mobile-first holds. The JSON client is not generated: `src/api/types.ts` is written by hand against OneiroiWeb's routes, because the document at `/v1/openapi.json` types its bodies as bare objects and arrays, so a generated client would type everything `unknown`; the hand-written types are what a generated client replaces once the document carries schemas. Since apsu#45 a shape whose schema the server carries is generated into `src/api/generated.ts` and re-exported from `types.ts` under its name (`Session`, `Domain` first); the rest are still by hand and move one controller at a time.
 - **#4 One Storybook story per state per screen, which is what the design agent produces and the manual test gate drives.** Every built screen has a stories file except Inbox's Needs you, which Inbox's stories render.
 - **#5 Built from the Oneiroi design system: `tokens.json` unchanged, the twenty components under `client/src/components/` as the only source for those patterns, with the five rules they enforce (attribute everything; the resident's words are never editable by the witness; every approval carries a note; refusal renders in the resident's words; the check-engine light reports the engine).** Twelve of the twenty are built (`Button`, `ActorChip`, `TagChip`, `RefusalBlock`, `BudgetLine`, `BookmarkCard`, `Field`, `Tabs`, `Card`, `EmptyState`, `TopBar`, `BottomNav`); `Citation`, `ApprovalBar`, `StatusLight`, `EventRow`, `DiffView`, `Toggle`, `ListRow` and `Icon` are not. Three are the client's own: `ConnectionDot`, `ErrorNotice` and `TimeField`. The tokens become `src/theme.css`, not `tokens.css`.
 - **#8 Chat is home and the nav holds five.** `BottomNav` shows Chat, Memory, Schedule, Inbox and More (spec §10); More opens Library, Connections, Ledger and Regression and stays lit while one of them is open. The destination is the URL's hash. The first resident the account witnesses is the one shown.

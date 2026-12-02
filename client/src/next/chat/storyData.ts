@@ -14,13 +14,18 @@ export const session: Session = {
   resident_id: 'r1',
   kind: 'main',
   adapter: null,
+  runtime: null,
+  label: null,
   title: 'Oneiroi chat',
   place: null,
   writable: true,
+  participants: ['account:a1'],
+  shared: false,
   turns: 412,
   opened_at: '2026-10-01T09:00:00Z',
   last_turn_at: at(0, '09:41'),
   summary: null,
+  compacted_through: 0,
   domain: { slug: 'work', person: 'Andrew', whose: 'witness' },
 };
 
