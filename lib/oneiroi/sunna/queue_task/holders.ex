@@ -1,0 +1,125 @@
+defmodule Oneiroi.Sunna.QueueTask.Holders do
+  @moduledoc """
+  Who holds an activity, a part of a task's aggregate
+  (`Oneiroi.Sunna.QueueTask`, sunna#136): an activity given to another
+  holder by the task's owner, its holder or a witness, an implement only
+  to an attached Claude Code (`QueueRules.builder_ok?/3`), the handoff
+  starting over for the new holder; and a Claude Code activity handed
+  off to it once, while it is ready (sunna#117).
+
+  Writes each activity's `assignee` and `handed_off`.
+  """
+
+  import Kernel, except: [apply: 2]
+
+  import Oneiroi.Sunna.QueueTask.Acts,
+    only: [
+      activity: 3,
+      claude_code_of: 1,
+      me: 1,
+      optional_words: 1,
+      put_act: 3,
+      ready: 3,
+      unfinished: 1
+    ]
+
+  alias Oneiroi.Sunna.Assignee
+  alias Oneiroi.Sunna.Error
+  alias Oneiroi.Sunna.Events.Queue, as: E
+  alias Oneiroi.Sunna.QueueCommands, as: C
+  alias Oneiroi.Sunna.QueueRules, as: R
+
+  @doc "The commands this part decides."
+  @spec handles() :: [module()]
+  def handles, do: [C.AssignActivity, C.HandOffActivity]
+
+  @doc "The events this part folds."
+  @spec folds() :: [module()]
+  def folds, do: [E.ActivityAssigned, E.ActivityHandedOff]
+
+  # ---- execute ----
+
+  def execute(%{} = s, %C.AssignActivity{} = c) do
+    with {:ok, task, act} <- activity(s, c.task, c.act),
+         :ok <- unfinished(act),
+         :ok <- may_assign(task, act, c.actor),
+         :ok <- assignee_ok(act, c.assignee, c.builders),
+         :ok <- optional_words(c.note) do
+      %E.ActivityAssigned{
+        actor: c.actor,
+        at: c.at,
+        id: c.id,
+        task: c.task,
+        act: c.act,
+        assignee: c.assignee,
+        note: c.note && String.trim(c.note)
+      }
+    end
+  end
+
+  def execute(%{} = s, %C.HandOffActivity{} = c) do
+    with {:ok, task, act} <- activity(s, c.task, c.act),
+         :ok <- hand_off_ok(s, task, act, c.actor) do
+      %E.ActivityHandedOff{
+        actor: c.actor,
+        at: c.at,
+        id: c.id,
+        task: c.task,
+        act: c.act,
+        note: c.note
+      }
+    end
+  end
+
+  # ---- apply ----
+
+  def apply(%{} = s, %E.ActivityHandedOff{} = e),
+    do: put_act(s, e.act, handed_off: true)
+
+  # A new holder starts from her own handoff (sunna#117).
+  def apply(%{} = s, %E.ActivityAssigned{} = e),
+    do: put_act(s, e.act, assignee: e.assignee, handed_off: false)
+
+  # ---- the checks ----
+
+  # A Claude Code activity is handed off once, while it is ready, by the
+  # resident whose Claude Code it is or a witness (sunna#117).
+  defp hand_off_ok(s, task, act, actor) do
+    hers = claude_code_of(act.assignee)
+
+    cond do
+      is_nil(hers) ->
+        {:error, Error.new(:sunna_queue_invalid, :sunna_queue_hand_off_not_claude_code)}
+
+      Map.get(act, :handed_off) == true ->
+        {:error, Error.new(:sunna_queue_not_ready, :sunna_queue_hand_off_done)}
+
+      not (actor.kind == :witness or me(actor) == hers) ->
+        {:error, Error.new(:sunna_queue_not_yours, :sunna_queue_hand_off_not_yours)}
+
+      true ->
+        ready(s, task, act)
+    end
+  end
+
+  defp may_assign(task, act, actor) do
+    mine = me(actor)
+
+    if actor.kind == :witness or (not is_nil(mine) and mine in [task.owner, act.assignee]),
+      do: :ok,
+      else: {:error, Error.new(:sunna_queue_not_yours, :sunna_queue_assign_not_yours)}
+  end
+
+  defp assignee_ok(act, assignee, builders) do
+    cond do
+      not Assignee.valid?(assignee) ->
+        {:error, Error.new(:sunna_queue_invalid, :sunna_queue_assign_assignee)}
+
+      not R.builder_ok?(act.type, assignee, builders) ->
+        {:error, Error.new(:sunna_queue_builder_required, :sunna_queue_assign_builder)}
+
+      true ->
+        :ok
+    end
+  end
+end
