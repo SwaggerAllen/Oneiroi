@@ -310,7 +310,9 @@ to a human, so a flaky suite defeats the automation.
   regression run on the witness's key.
 - **Nothing in CI calls a paid model.** The one network read allowed is
   OpenRouter's public catalogue, to check model ids.
-- **Ecto sandbox, async by default**; a test that cannot run async says why.
+- **Ecto sandbox, async by default**; a test that cannot run async says
+  why, on its `use` line. Projectors, handlers and settings are no
+  reason any more (§17).
 - **Injected clock, seeded randomness, no reliance on id ordering.**
 - **Test at the boundary**; internal tests are exceptional and justified.
 - **Structural coverage, not line coverage:** every boundary export has at
@@ -535,3 +537,52 @@ sign-in answered `gaia_session_unavailable`, and judgements, schedules,
 conversations and the boot waited with it. 191e4d71 made the three
 eventual; they have since caught up and are locked as they stand, their
 start untouched, because moving it now would replay again or skip.
+
+## 17. Async tests: the sandbox reaches the subscriptions (Oneiroi's own)
+
+A projector or a handler is one process for the whole node, and under
+the Ecto sandbox it could reach only the one shared connection an
+`async: false` test sets up; a setting lived in one store every process
+reads. So 260 of 326 test files ran serially, and CI needed four
+partitions. The suite's build closes the gap (apsu#47, daedalus#12),
+and nothing of it is compiled into any other build:
+
+- **Every event carries its dispatcher**, and a projector or handler
+  folds it on that test's connection (`Oneiroi.SandboxCallers.run/2`).
+  An event whose test has ended is passed over, never folded into the
+  next test's sandbox.
+- **An async test's dispatch folds what it would wait for**: every
+  strong subscription, and the eventual handlers an `awaiting:` command
+  names, in the dispatching process before it returns; their own
+  processes pass over its events, and it waits in Commanded for none:
+  the queue's process manager still handles its events in its own
+  process, unwaited, so a test that reads the manager's effects right
+  after a dispatch is sync. Everything eventual in
+  production stays eventual: a test of an eventual handler still waits
+  for it (`eventually/2`, CLAUDE.md).
+- **An inline fold is the production fold but for two things**: it runs
+  in the caller, its transaction nested in the caller's, with the
+  caller's scope put back afterwards; and its `event_number` only rises
+  but is not the log's. A test that needs either as production has it
+  is `async: false`, where the production path runs whole.
+- **The sandbox is `:manual` from the start.** A process no test owns or
+  allowed fails on its first query; under the pool's default, `:auto`,
+  it took a connection of its own and committed outside every sandbox.
+- **Platform-wide rows a test writes are shadowed per test**:
+  `projection_versions` (every projector's one row) and `nisaba_model`
+  (refreshed whole by fixtures) are temporary tables inside each async
+  test's transaction (`Oneiroi.DataCase.sandbox/1`). Two open
+  transactions writing one row wait on each other until a test times
+  out; a new table of that kind is added to the list or its tests stay
+  sync.
+- **A setting is changed for the test, not the store**:
+  `configure/1` (or `configure_values/1` over a map built from the
+  store) reaches the test and its `$callers`; `:persistent_term.put` on
+  `{Oneiroi.Config, :values}` is for a sync test alone.
+- **What stays sync, and says so**: a test that reads or writes the
+  event store across streams (`$all`, a fork, a cutover, a seal), one
+  that sets Commanded's own environment (the consistency timeout), one
+  that drives a process the whole node shares (a Gitea fake, the span
+  collector), and one that failed under concurrent load for a reason
+  its `use` line names.
+
