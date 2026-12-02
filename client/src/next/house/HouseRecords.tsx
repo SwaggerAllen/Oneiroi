@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api, RequestFailed, type HouseDoc as HouseDocument } from '../../api/client';
 import { Markdown } from '../chat/Markdown';
@@ -12,6 +12,7 @@ import { DocumentTasks, ThreadBar } from './DocumentScreen';
 import { HOUSE } from './keys';
 import { filesKey, HOUSE_SPACE, spaceApi, threadKeyIn, useWorkspaceLive, type Space } from './space';
 import { meKey } from '../state/keys';
+import { useAction } from '../state/useAction';
 
 /**
  * The house's Records (screen:next-house; the witness, 2026-11-16: "almost
@@ -132,23 +133,14 @@ function HouseDoc({ path, onBack }: { path: string; onBack: () => void }) {
  * place; its owner alone turns it open or back.
  */
 function Sharing({ path, doc }: { path: string; doc: HouseDocument }) {
-  const qc = useQueryClient();
   const me = useQuery({ queryKey: meKey(), queryFn: api.me });
   const [draft, setDraft] = useState<string | null>(null);
   const sharing = doc.sharing!;
   const mine = !!me.data?.account_id && sharing.owner_id === me.data.account_id;
   const editable = mine || sharing.mode === 'open';
-  const save = useMutation({
-    mutationFn: (edit: { content?: string; mode?: 'owner' | 'open' }) => api.householdEdit(path, edit),
-    onSuccess: () => {
-      setDraft(null);
-      void qc.invalidateQueries({ queryKey: HOUSE });
-    },
-  });
-  const post = useMutation({
-    mutationFn: () => api.householdPost({ doc: path, content: '' }),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: HOUSE }),
-  });
+  const save = useAction([...HOUSE]);
+  const saveIt = (edit: { content?: string; mode?: 'owner' | 'open' }) => void save.run(() => api.householdEdit(path, edit).then(() => setDraft(null)));
+  const post = useAction([...HOUSE]);
   const who = sharing.owner_id === null ? 'No owner' : mine ? 'Yours' : sharing.owner ?? 'Its owner';
   const mode = sharing.mode === 'open' ? 'open: every member edits it' : 'only its owner edits it; the others reply with feedback';
   return (
@@ -165,7 +157,7 @@ function Sharing({ path, doc }: { path: string; doc: HouseDocument }) {
                 Edit
               </button>
               {mine && (
-                <button type="button" className={css.action} disabled={save.isPending} onClick={() => save.mutate({ mode: sharing.mode === 'open' ? 'owner' : 'open' })}>
+                <button type="button" className={css.action} disabled={save.busy} onClick={() => saveIt({ mode: sharing.mode === 'open' ? 'owner' : 'open' })}>
                   {sharing.mode === 'open' ? 'Make it yours alone' : 'Open it to every member'}
                 </button>
               )}
@@ -176,7 +168,7 @@ function Sharing({ path, doc }: { path: string; doc: HouseDocument }) {
         <>
           <textarea className={css.editor} value={draft} onChange={(e) => setDraft(e.target.value)} aria-label="The document" />
           <div className={css.restore}>
-            <button type="button" className={css.action} disabled={!draft.trim() || save.isPending} onClick={() => save.mutate({ content: draft })}>
+            <button type="button" className={css.action} disabled={!draft.trim() || save.busy} onClick={() => saveIt({ content: draft })}>
               Save
             </button>
             <button type="button" className={css.action} onClick={() => setDraft(null)}>
@@ -185,18 +177,18 @@ function Sharing({ path, doc }: { path: string; doc: HouseDocument }) {
           </div>
         </>
       )}
-      {save.error && <p className={css.note}>{(save.error as Error).message}</p>}
+      {save.said && <p className={css.note}>{save.said.text}</p>}
       <p className={css.note}>
         {(doc.discussed ?? []).length === 0
           ? 'No document post on it yet: feedback on it goes in one.'
           : `Discussed in Chat: ${(doc.discussed ?? []).map((t) => `“${t.title}” (${t.replies === 1 ? '1 reply' : `${t.replies} replies`})`).join(', ')}.`}
       </p>
       <div className={css.restore}>
-        <button type="button" className={css.action} disabled={post.isPending} onClick={() => post.mutate()}>
+        <button type="button" className={css.action} disabled={post.busy} onClick={() => void post.run(() => api.householdPost({ doc: path, content: '' }).then(() => undefined))}>
           Start a document post on it
         </button>
       </div>
-      {post.error && <p className={css.note}>{(post.error as Error).message}</p>}
+      {post.said && <p className={css.note}>{post.said.text}</p>}
     </>
   );
 }

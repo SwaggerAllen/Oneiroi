@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Button, Menu, MenuItem, MenuTrigger, Popover } from 'react-aria-components';
 import { api } from '../../api/client';
 import * as css from './reacts.css';
 import { chatKey } from './keys';
 import { soulKey } from '../soul/keys';
+import { useAction } from '../state/useAction';
 
 export type React = { turn_ref: string | null; emoji: string; by: 'witness' | 'resident' };
 
@@ -31,17 +32,13 @@ export function Reacts({
   /** More of the message's own actions, beside the react button. */
   extra?: ReactNode;
 }) {
-  const queries = useQueryClient();
   const vocabulary = useQuery({
     queryKey: soulKey(residentId, 'reacts-vocabulary'),
     queryFn: () => api.reactVocabulary(residentId),
     enabled: canReact,
     staleTime: 10 * 60_000,
   });
-  const add = useMutation({
-    mutationFn: (emoji: string) => api.react(residentId, { kind: 'message', session_key: sessionKey, turn_ref: turnRef }, emoji),
-    onSuccess: () => queries.invalidateQueries({ queryKey: chatKey(residentId, 'reacts', sessionKey) }),
-  });
+  const add = useAction(chatKey(residentId, 'reacts', sessionKey));
   const meaning = new Map((vocabulary.data ?? []).map((v) => [v.emoji, v.meaning]));
 
   return (
@@ -58,7 +55,7 @@ export function Reacts({
             React
           </Button>
           <Popover className={css.popover} placement="top start">
-            <Menu className={css.menu} aria-label="Reacts" onAction={(emoji) => add.mutate(String(emoji))}>
+            <Menu className={css.menu} aria-label="Reacts" onAction={(emoji) => void add.run(() => api.react(residentId, { kind: 'message', session_key: sessionKey, turn_ref: turnRef }, String(emoji)).then(() => undefined))}>
               {(vocabulary.data ?? []).map((v) => (
                 <MenuItem key={v.emoji} id={v.emoji} className={css.item} textValue={v.meaning}>
                   <span className={css.emoji}>{v.emoji}</span>

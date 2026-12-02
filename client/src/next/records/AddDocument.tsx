@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '../../api/client';
 import { humanPath } from './paths';
@@ -7,6 +7,7 @@ import { useSubject } from '../state/resident';
 import * as css from './records.css';
 import { recordsKey } from './keys';
 import { meKey } from '../state/keys';
+import { useAction } from '../state/useAction';
 
 /**
  * A document of yours, in the folder named for you, human/<name>/
@@ -27,20 +28,12 @@ export function AddDocument({
   onBack: () => void;
 }) {
   const { name: who } = useSubject();
-  const qc = useQueryClient();
   const me = useQuery({ queryKey: meKey(), queryFn: api.me });
   const [name, setName] = useState('');
   const [content, setContent] = useState('');
   const folder = me.data?.folder ?? null;
   const path = folder ? humanPath(name, folder) : null;
-  const add = useMutation({
-    mutationFn: () =>
-      house ? api.householdPost({ kind: 'human', path: path as string, content }).then(() => undefined) : api.writeDocument(residentId, path as string, content).then(() => undefined),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: house ? ['household', 'files'] : recordsKey(residentId) });
-      onAdded(path as string);
-    },
-  });
+  const add = useAction(house ? ['household', 'files'] : recordsKey(residentId));
   const where = house ? 'the house, where every member reads it' : `${who}'s records, where she reads it and never edits it`;
 
   return (
@@ -63,11 +56,22 @@ export function AddDocument({
             {name.trim() !== '' && <p className={css.meta}>{path ?? 'Letters, digits, dots, dashes and underscores only.'}</p>}
             <textarea id="add-content" className={css.editor} value={content} onChange={(e) => setContent(e.target.value)} aria-label="The document" />
             <div className={css.restore}>
-              <button type="button" className={css.action} disabled={!path || !content.trim() || add.isPending} onClick={() => add.mutate()}>
+              <button
+                type="button"
+                className={css.action}
+                disabled={!path || !content.trim() || add.busy}
+                onClick={() =>
+                  void add.run(() =>
+                    (house ? api.householdPost({ kind: 'human', path: path as string, content }) : api.writeDocument(residentId, path as string, content)).then(() =>
+                      onAdded(path as string),
+                    ),
+                  )
+                }
+              >
                 Add it
               </button>
             </div>
-            {add.error && <p className={css.note}>{(add.error as Error).message}</p>}
+            {add.said && <p className={css.note}>{add.said.text}</p>}
           </>
         )}
       </div>
@@ -77,12 +81,8 @@ export function AddDocument({
 
 /** The name a witness goes by, asked once before their first document (gaia#45). */
 function NameFirst() {
-  const qc = useQueryClient();
   const [name, setName] = useState('');
-  const save = useMutation({
-    mutationFn: () => api.nameWitness(name.trim()),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: meKey() }),
-  });
+  const save = useAction(meKey());
   return (
     <>
       <p className={css.note}>
@@ -90,11 +90,11 @@ function NameFirst() {
       </p>
       <input id="witness-name" className={css.input} value={name} onChange={(e) => setName(e.target.value)} placeholder="Andrew" aria-label="Your name" />
       <div className={css.restore}>
-        <button type="button" className={css.action} disabled={!name.trim() || save.isPending} onClick={() => save.mutate()}>
+        <button type="button" className={css.action} disabled={!name.trim() || save.busy} onClick={() => void save.run(() => api.nameWitness(name.trim()).then(() => undefined))}>
           Use this name
         </button>
       </div>
-      {save.error && <p className={css.note}>{(save.error as Error).message}</p>}
+      {save.said && <p className={css.note}>{save.said.text}</p>}
     </>
   );
 }

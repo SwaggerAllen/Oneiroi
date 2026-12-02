@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Button, Menu, MenuItem, MenuTrigger, Popover } from 'react-aria-components';
 import { api, RequestFailed } from '../../api/client';
@@ -15,6 +15,7 @@ import { ProposeForC0 } from '../succession/Touches';
 import * as css from './records.css';
 import { recordsKey } from './keys';
 import { soulKey } from '../soul/keys';
+import { useAction } from '../state/useAction';
 
 /**
  * A record, read (ui-structures.md D): markdown with her citations as
@@ -132,7 +133,6 @@ export function Viewer({
 
 /** Reacts on the page itself (kumbukumbu#61): a react wakes nobody. */
 function DocReacts({ residentId, path, residentName }: { residentId: string; path: string; residentName: string }) {
-  const qc = useQueryClient();
   const key = recordsKey(residentId, 'reacts', path);
   const reacts = useQuery({ queryKey: key, queryFn: () => api.documentReacts(residentId, path) });
   const vocabulary = useQuery({
@@ -140,10 +140,7 @@ function DocReacts({ residentId, path, residentName }: { residentId: string; pat
     queryFn: () => api.reactVocabulary(residentId),
     staleTime: 10 * 60_000,
   });
-  const add = useMutation({
-    mutationFn: (emoji: string) => api.react(residentId, { kind: 'document', path }, emoji),
-    onSuccess: () => qc.invalidateQueries({ queryKey: key }),
-  });
+  const add = useAction(key);
   const meaning = new Map((vocabulary.data ?? []).map((v) => [v.emoji, v.meaning]));
   return (
     <div className={reactCss.row}>
@@ -157,7 +154,7 @@ function DocReacts({ residentId, path, residentName }: { residentId: string; pat
           React
         </Button>
         <Popover className={reactCss.popover} placement="bottom start">
-          <Menu className={reactCss.menu} aria-label="Reacts" onAction={(emoji) => add.mutate(String(emoji))}>
+          <Menu className={reactCss.menu} aria-label="Reacts" onAction={(emoji) => void add.run(() => api.react(residentId, { kind: 'document', path }, String(emoji)).then(() => undefined))}>
             {(vocabulary.data ?? []).map((v) => (
               <MenuItem key={v.emoji} id={v.emoji} className={reactCss.item} textValue={v.meaning}>
                 <span className={reactCss.emoji}>{v.emoji}</span>
@@ -180,17 +177,13 @@ const whoseWords = (person: string | null, name: string) => (person?.startsWith(
  * text, kumbukumbu#90) or the common room, and it waits on her answer.
  */
 function DocClass({ residentId, path, doc, name }: { residentId: string; path: string; doc: LibraryDocument; name: string }) {
-  const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const [domain, setDomain] = useState('');
   const [whose, setWhose] = useState<'witness' | 'resident'>('witness');
   const [note, setNote] = useState('');
   const agreement = useQuery({ queryKey: soulKey(residentId, 'agreement'), queryFn: () => api.agreement(residentId), enabled: open });
   const domains = declaredDomains(agreement.data?.domains, null);
-  const propose = useMutation({
-    mutationFn: () => api.proposeClassification(residentId, path, domain || null, whose, note.trim()),
-    onSuccess: () => (setOpen(false), setNote(''), void qc.invalidateQueries({ queryKey: recordsKey(residentId) })),
-  });
+  const propose = useAction(recordsKey(residentId));
   const c = doc.classification;
   const p = doc.proposal;
   return (
@@ -217,10 +210,15 @@ function DocClass({ residentId, path, doc, name }: { residentId: string; path: s
             </select>
           )}
           <input className={css.input} aria-label="Why" placeholder="Why (she reads this)" value={note} onChange={(e) => setNote(e.target.value)} />
-          <button type="button" className={css.action} disabled={propose.isPending} onClick={() => propose.mutate()}>
+          <button
+            type="button"
+            className={css.action}
+            disabled={propose.busy}
+            onClick={() => void propose.run(() => api.proposeClassification(residentId, path, domain || null, whose, note.trim()).then(() => (setOpen(false), setNote(''))))}
+          >
             Propose
           </button>
-          {propose.error && <span className={css.note}>{(propose.error as Error).message}</span>}
+          {propose.said && <span className={css.note}>{propose.said.text}</span>}
         </span>
       )}
     </div>
@@ -232,13 +230,13 @@ const STAYS = new Set(['mail', 'feeds', 'correspondence', 'journal', 'memory', '
 
 /** Move to another path, and so another kind (seshat#39); remove a scratch or human document (seshat#33). */
 function DocActions({ residentId, path, kind, onMoved, onRemoved }: { residentId: string; path: string; kind: string; onMoved: (to: string) => void; onRemoved: () => void }) {
-  const qc = useQueryClient();
   const [moving, setMoving] = useState(false);
   const [to, setTo] = useState(path);
   const [confirming, setConfirming] = useState(false);
-  const refresh = () => void qc.invalidateQueries({ queryKey: recordsKey(residentId) });
-  const move = useMutation({ mutationFn: () => api.moveDocument(residentId, path, to.trim()), onSuccess: (r) => (refresh(), onMoved(r.to)) });
-  const remove = useMutation({ mutationFn: () => api.removeDocument(residentId, path), onSuccess: () => (refresh(), onRemoved()) });
+  // One action for both: the line under them is the last one's refusal.
+  const act = useAction(recordsKey(residentId));
+  const move = () => void act.run(() => api.moveDocument(residentId, path, to.trim()).then((r) => onMoved(r.to)));
+  const remove = () => void act.run(() => api.removeDocument(residentId, path).then(() => onRemoved()));
   const removable = kind === 'scratch' || kind === 'human';
   return (
     <>
@@ -248,19 +246,19 @@ function DocActions({ residentId, path, kind, onMoved, onRemoved }: { residentId
         </button>
       )}
       {removable && (
-        <button type="button" className={css.quiet} onClick={() => (confirming ? remove.mutate() : setConfirming(true))} onBlur={() => setConfirming(false)}>
+        <button type="button" className={css.quiet} onClick={() => (confirming ? remove() : setConfirming(true))} onBlur={() => setConfirming(false)}>
           {confirming ? 'Remove it for good' : 'Remove'}
         </button>
       )}
       {moving && (
         <span className={css.restore} style={{ flexBasis: '100%' }}>
           <input id="move-to" className={css.input} value={to} onChange={(e) => setTo(e.target.value)} aria-label="Move to" />
-          <button type="button" className={css.action} disabled={!to.trim() || to.trim() === path || move.isPending} onClick={() => move.mutate()}>
+          <button type="button" className={css.action} disabled={!to.trim() || to.trim() === path || act.busy} onClick={move}>
             Move it
           </button>
         </span>
       )}
-      {(move.error || remove.error) && <span className={css.note}>{((move.error ?? remove.error) as Error).message}</span>}
+      {act.said && <span className={css.note}>{act.said.text}</span>}
     </>
   );
 }

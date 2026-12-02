@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api, type Agreement, type DomainPolicy } from '../../api/client';
 import { ScrollArea } from '../shell/ScrollArea';
@@ -8,6 +8,7 @@ import { day, switchChanges } from './soul';
 import * as css from './soul.css';
 import { DESCRIPTION_LIMIT, personOf, policyWords, samePolicyDomain, withPolicies, type Persons, type Who } from './terms';
 import { soulKey } from './keys';
+import { useAction } from '../state/useAction';
 
 const GROUPS: { id: string; title: string }[] = [
   { id: 'privacy', title: 'PRIVACY' },
@@ -88,23 +89,16 @@ function Switches({ a }: { a: Agreement }) {
 
 function Propose({ a }: { a: Agreement }) {
   const { id, name } = useSubject();
-  const queries = useQueryClient();
   const [draft, setDraft] = useState<Record<string, boolean>>(() => Object.fromEntries(a.switches.map((s) => [s.key, s.value])));
   const [prose, setProse] = useState(a.contract.in_force?.prose ?? '');
   const [note, setNote] = useState('');
-  const [said, setSaid] = useState<string | null>(null);
   // The declared domains and their policies ride the version too
   // (agathos-daimon#53, #57): leaving them out would drop them.
   const [policies, setPolicies] = useState<DomainPolicy[]>(() => a.domain_policies ?? []);
   const changed = switchChanges(a.switches, draft);
   const open = a.contract.open !== null;
-  const propose = useMutation({
-    mutationFn: () => api.proposeContract(id, withPolicies(draft, policies), prose, note.trim()),
-    onSuccess: (r) => {
-      setSaid(`Version ${r.version} is proposed; ${name} decides.`);
-      return queries.invalidateQueries({ queryKey: soulKey(id, 'agreement') });
-    },
-  });
+  const propose = useAction(soulKey(id, 'agreement'));
+  const said = propose.said && !propose.said.refused ? propose.said.text : null;
   return (
     <section className={css.section} aria-label="Propose a version">
       <h2 className={css.headingWitness}>PROPOSE A VERSION</h2>
@@ -134,11 +128,16 @@ function Propose({ a }: { a: Agreement }) {
           <textarea className={css.editor} rows={8} value={prose} onChange={(e) => setProse(e.target.value)} aria-label="Your vows, in prose" placeholder="Your vows, in prose" />
           <textarea className={css.noteBox} rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder={`Why, for ${name} to read`} aria-label="Note" />
           <div className={css.buttons}>
-            <button type="button" className={css.primary} disabled={!note.trim() || propose.isPending} onClick={() => propose.mutate()}>
+            <button
+              type="button"
+              className={css.primary}
+              disabled={!note.trim() || propose.busy}
+              onClick={() => void propose.run(() => api.proposeContract(id, withPolicies(draft, policies), prose, note.trim()).then((r) => `Version ${r.version} is proposed; ${name} decides.`))}
+            >
               Propose to {name}
             </button>
           </div>
-          {propose.error && <p className={css.note}>That didn't go through: {(propose.error as Error).message}</p>}
+          {propose.said?.refused && <p className={css.note}>That didn't go through: {propose.said.text}</p>}
         </div>
       )}
     </section>

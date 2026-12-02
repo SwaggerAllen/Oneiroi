@@ -1,10 +1,11 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '../../api/client';
 import { ScrollArea } from '../shell/ScrollArea';
 import { useSubject } from '../state/resident';
 import * as css from './records.css';
 import { recordsKey } from './keys';
+import { useAction } from '../state/useAction';
 
 /** Her folder for his conversations with people (seshat#65): a kind of hers, by her name. */
 const CORRESPONDENCE = 'human-correspondence';
@@ -17,7 +18,6 @@ const NEW = '';
  */
 export function PasteConversation({ residentId, onAdded, onBack }: { residentId: string; onAdded: (path: string) => void; onBack: () => void }) {
   const { name: who } = useSubject();
-  const qc = useQueryClient();
   const library = useQuery({ queryKey: recordsKey(residentId, 'library'), queryFn: () => api.library(residentId) });
   const [target, setTarget] = useState(NEW);
   const [withWhom, setWithWhom] = useState('');
@@ -28,13 +28,7 @@ export function PasteConversation({ residentId, onAdded, onBack }: { residentId:
   const conversations = (library.data?.documents ?? []).filter((d) => d.kind === CORRESPONDENCE);
   const ready = text.trim() !== '' && (target !== NEW || withWhom.trim() !== '');
 
-  const paste = useMutation({
-    mutationFn: () => api.pasteConversation(residentId, target === NEW ? { text, with: withWhom, title } : { text, path: target }),
-    onSuccess: (r) => {
-      void qc.invalidateQueries({ queryKey: recordsKey(residentId) });
-      onAdded(r.path);
-    },
-  });
+  const paste = useAction(recordsKey(residentId));
 
   return (
     <ScrollArea label="Paste a conversation">
@@ -64,11 +58,20 @@ export function PasteConversation({ residentId, onAdded, onBack }: { residentId:
         )}
         <textarea className={css.editor} value={text} onChange={(e) => setText(e.target.value)} aria-label="The conversation" />
         <div className={css.restore}>
-          <button type="button" className={css.action} disabled={!ready || !hasKind || paste.isPending} onClick={() => paste.mutate()}>
+          <button
+            type="button"
+            className={css.action}
+            disabled={!ready || !hasKind || paste.busy}
+            onClick={() =>
+              void paste.run(() =>
+                api.pasteConversation(residentId, target === NEW ? { text, with: withWhom, title } : { text, path: target }).then((r) => onAdded(r.path)),
+              )
+            }
+          >
             {target === NEW ? 'Save it' : 'Add to it'}
           </button>
         </div>
-        {paste.error && <p className={css.note}>{(paste.error as Error).message}</p>}
+        {paste.said && <p className={css.note}>{paste.said.text}</p>}
       </div>
     </ScrollArea>
   );

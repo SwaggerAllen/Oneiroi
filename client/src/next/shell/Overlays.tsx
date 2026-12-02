@@ -1,7 +1,7 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Dialog, Heading, Modal, ModalOverlay } from 'react-aria-components';
-import { api, RequestFailed } from '../../api/client';
+import { api } from '../../api/client';
 import type { NeedsYouEntry } from '../../api/types';
 import { turnOn } from './push';
 import { HOUSE_SUBJECT, useSubject } from '../state/resident';
@@ -17,6 +17,7 @@ import { switchSubject, useSubjectChoice } from '../state/subject';
 import { useUnread } from './unread';
 import { isSuccessionNeed, needHref } from '../succession/logic';
 import { meKey, residentKey, residentsKey, unreadKey } from '../state/keys';
+import { useAction } from '../state/useAction';
 
 /** The bell, its notifications explainer, Settings and Feedback: sheets over the shell. */
 export function Overlays() {
@@ -265,19 +266,18 @@ function ThemeProposal({
   onAnswered?: (a: Answered) => void;
 }) {
   const { id, name } = useSubject();
-  const queries = useQueryClient();
   const [answer, setAnswer] = useState('');
   const tryOn = useShell((s) => s.tryOn);
   const setTryOn = useShell((s) => s.setTryOn);
   const wearing = tryOn !== null && tryOn === seeds;
-  const answerIt = useMutation({
-    mutationFn: (agree: boolean) => api.answerTheme(id, number, agree, answer.trim()),
-    onSuccess: (_r, agree) => {
-      onAnswered?.({ word: agree ? 'ACCEPTED' : 'DECLINED', yes: agree, note: answer.trim() });
-      setTryOn(null);
-      void queries.invalidateQueries({ queryKey: residentKey(id) });
-    },
-  });
+  const act = useAction(residentKey(id));
+  const answerIt = (agree: boolean) =>
+    void act.run(() =>
+      api.answerTheme(id, number, agree, answer.trim()).then(() => {
+        onAnswered?.({ word: agree ? 'ACCEPTED' : 'DECLINED', yes: agree, note: answer.trim() });
+        setTryOn(null);
+      }),
+    );
   return (
     <div className={css.item}>
       <span className={css.itemKind}>{name.toUpperCase()} PROPOSES A THEME · #{number}</span>
@@ -298,14 +298,14 @@ function ThemeProposal({
         </button>
       )}
       <span className={css.answerRow}>
-        <button type="button" className={css.primary} disabled={!answer.trim() || answerIt.isPending} onClick={() => answerIt.mutate(true)}>
+        <button type="button" className={css.primary} disabled={!answer.trim() || act.busy} onClick={() => answerIt(true)}>
           Accept
         </button>
-        <button type="button" className={css.secondary} disabled={!answer.trim() || answerIt.isPending} onClick={() => answerIt.mutate(false)}>
+        <button type="button" className={css.secondary} disabled={!answer.trim() || act.busy} onClick={() => answerIt(false)}>
           Decline
         </button>
       </span>
-      {answerIt.error && <span className={css.note}>{(answerIt.error as Error).message}</span>}
+      {act.said && <span className={css.note}>{act.said.text}</span>}
     </div>
   );
 }
@@ -318,21 +318,17 @@ function ThemeProposal({
 function PushExplainer() {
   const { name } = useSubject();
   const setOverlay = useShell((s) => s.setOverlay);
-  const queries = useQueryClient();
   const notifications = useNotificationsAsk();
   const config = useQuery({ queryKey: meKey('push-config'), queryFn: api.pushConfig });
-  const on = useMutation({
-    mutationFn: async () => {
+  const on = useAction(meKey());
+  const turnItOn = () =>
+    void on.run(async () => {
       const key = config.data?.public_key;
       if (!key) throw new Error('Push is not set up on this server.');
       const endpoint = await turnOn(key, name);
       await api.subscribePush(endpoint);
-    },
-    onSuccess: () => {
-      void queries.invalidateQueries({ queryKey: meKey() });
       setOverlay(null);
-    },
-  });
+    });
 
   return (
     <div className={css.stack}>
@@ -354,7 +350,7 @@ function PushExplainer() {
       {notifications.state === 'install' && (
         <p className={css.note}>On an iPhone, add Oneiroi to the Home Screen first; notifications work from there.</p>
       )}
-      <button type="button" className={css.primary} disabled={on.isPending || notifications.state !== 'ready'} onClick={() => on.mutate()}>
+      <button type="button" className={css.primary} disabled={on.busy || notifications.state !== 'ready'} onClick={turnItOn}>
         Turn on notifications
       </button>
       <button
@@ -368,7 +364,7 @@ function PushExplainer() {
         No thanks
       </button>
       <p className={css.note}>You can turn them on later in Settings.</p>
-      {on.error && <p className={css.note}>{(on.error as Error).message}</p>}
+      {on.said && <p className={css.note}>{on.said.text}</p>}
     </div>
   );
 }
@@ -455,13 +451,15 @@ function Settings() {
  * resident's chat marked, on the server, so every device agrees.
  */
 function MarkRead({ subject, name }: { subject: string; name: string }) {
-  const queries = useQueryClient();
-  const mark = useMutation({
-    mutationFn: () => api.markRead(subject === HOUSE_SUBJECT ? 'house' : subject, new Date().toISOString()),
-    onSuccess: () => queries.invalidateQueries({ queryKey: unreadKey() }),
-  });
+  const mark = useAction(unreadKey());
   return (
-    <button type="button" className={css.markRead} disabled={mark.isPending} onClick={() => mark.mutate()} aria-label={`Mark ${name} read`}>
+    <button
+      type="button"
+      className={css.markRead}
+      disabled={mark.busy}
+      onClick={() => void mark.run(() => api.markRead(subject === HOUSE_SUBJECT ? 'house' : subject, new Date().toISOString()).then(() => undefined))}
+      aria-label={`Mark ${name} read`}
+    >
       Mark read
     </button>
   );
@@ -572,10 +570,7 @@ function Feedback() {
   const setOverlay = useShell((s) => s.setOverlay);
   const [body, setBody] = useState('');
   const [kind, setKind] = useState<'bug' | 'feature_request'>('bug');
-  const send = useMutation({
-    mutationFn: () => api.fileFeedback({ kind, surface: `next/${tab}`, body, trace_id: null }),
-    onSuccess: () => setOverlay(null),
-  });
+  const send = useAction();
   return (
     <div className={css.stack}>
       <p className={css.meta}>FROM · {tab.toUpperCase()}</p>
@@ -595,10 +590,15 @@ function Feedback() {
         aria-label="Your feedback"
         placeholder="Something off, or something that delighted you? Tell the house — it gets read."
       />
-      <button type="button" className={css.primary} disabled={!body.trim() || send.isPending} onClick={() => send.mutate()}>
+      <button
+        type="button"
+        className={css.primary}
+        disabled={!body.trim() || send.busy}
+        onClick={() => void send.run(() => api.fileFeedback({ kind, surface: `next/${tab}`, body, trace_id: null }).then(() => setOverlay(null)))}
+      >
         Send
       </button>
-      {send.error && <p className={css.note}>{(send.error as Error).message}</p>}
+      {send.said && <p className={css.note}>{send.said.text}</p>}
     </div>
   );
 }
@@ -619,14 +619,7 @@ const CONVERSATION: Record<string, string> = {
  * line up again.
  */
 function WorkStoppedItem({ residentId, entry, onAnswered, onOpen }: { residentId: string; entry: NeedsYouEntry; onAnswered: (a: Answered) => void; onOpen: () => void }) {
-  const queries = useQueryClient();
-  const resume = useMutation({
-    mutationFn: () => api.resumeWork(residentId, 'resumed from the bell'),
-    onSuccess: () => {
-      onAnswered({ word: 'RESUMED', yes: true, note: '' });
-      void queries.invalidateQueries({ queryKey: residentKey(residentId, 'bell') });
-    },
-  });
+  const resume = useAction(residentKey(residentId, 'bell'));
   const task = entry.about.task;
   return (
     <div className={css.itemFailed} role="group" aria-label={WORDS.work_stopped}>
@@ -644,10 +637,15 @@ function WorkStoppedItem({ residentId, entry, onAnswered, onOpen }: { residentId
       )}
       <span className={css.since}>since {new Date(entry.since).toLocaleString()}</span>
       <span style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-        <button type="button" className={css.primary} onClick={() => resume.mutate()} disabled={resume.isPending}>
+        <button
+          type="button"
+          className={css.primary}
+          onClick={() => void resume.run(() => api.resumeWork(residentId, 'resumed from the bell').then(() => onAnswered({ word: 'RESUMED', yes: true, note: '' })))}
+          disabled={resume.busy}
+        >
           Resume her work line
         </button>
-        {resume.isError && <span className={css.since}>{(resume.error as Error).message}</span>}
+        {resume.said && <span className={css.since}>{resume.said.text}</span>}
       </span>
     </div>
   );
@@ -659,30 +657,27 @@ function WorkStoppedItem({ residentId, entry, onAnswered, onOpen }: { residentId
  * reason. Dismiss settles them (marked lost) once he has seen or fixed it.
  */
 function FailureItem({ residentId, entry, name, onAnswered }: { residentId: string; entry: NeedsYouEntry; name: string; onAnswered: (a: Answered) => void }) {
-  const queries = useQueryClient();
   const credits = entry.kind === 'provider_credits';
   const turns: Array<{ session_key: string; turn_ref: string }> = credits
     ? (entry.about.failures ?? [])
     : [{ session_key: entry.about.session_key ?? '', turn_ref: String(entry.ref) }];
-  const settled = (word: string, note: string) => {
-    onAnswered({ word, yes: true, note });
-    void queries.invalidateQueries({ queryKey: residentKey(residentId, 'bell') });
-    void queries.invalidateQueries({ queryKey: residentKey(residentId, 'capture-failures') });
-  };
-  const dismiss = useMutation({
-    mutationFn: () => Promise.all(turns.map((t) => api.resolveFailure(residentId, t.session_key, t.turn_ref, credits ? 'credits topped up' : 'seen in the bell'))),
-    onSuccess: () => settled('DISMISSED', ''),
-  });
+  // Dismiss and its sibling are one action: the bell and the failures are
+  // read again after either, refused or not, and the line is the last refusal.
+  const act = useAction(residentKey(residentId, 'bell'), residentKey(residentId, 'capture-failures'));
+  const dismiss = () =>
+    void act.run(() =>
+      Promise.all(turns.map((t) => api.resolveFailure(residentId, t.session_key, t.turn_ref, credits ? 'credits topped up' : 'seen in the bell'))).then(() =>
+        onAnswered({ word: 'DISMISSED', yes: true, note: '' }),
+      ),
+    );
   // The action besides Dismiss (brain#89): run it again, as what it was.
   // A refusal (run again or dismissed already, in the chat: one record,
   // brain#143) says so in its words, and the bell is read again.
-  const retry = useMutation({
-    mutationFn: async () => (credits ? (await api.retryCredits(residentId)).started.join(', ') : (await api.retryFailure(residentId, String(entry.ref))).started),
-    onSuccess: (started) => settled('STARTED', started),
-    onError: (e) => {
-      if (e instanceof RequestFailed && e.status === 409) void queries.invalidateQueries({ queryKey: residentKey(residentId, 'bell') });
-    },
-  });
+  const retry = () =>
+    void act.run(async () => {
+      const started = credits ? (await api.retryCredits(residentId)).started.join(', ') : (await api.retryFailure(residentId, String(entry.ref))).started;
+      onAnswered({ word: 'STARTED', yes: true, note: started });
+    });
   return (
     <div className={css.itemFailed} role="group" aria-label={WORDS[entry.kind]}>
       <span className={css.itemKindFailed}>
@@ -700,15 +695,14 @@ function FailureItem({ residentId, entry, name, onAnswered }: { residentId: stri
           </a>
         )}
         {entry.about.retry && (
-          <button type="button" className={css.primary} onClick={() => retry.mutate()} disabled={retry.isPending || dismiss.isPending}>
+          <button type="button" className={css.primary} onClick={retry} disabled={act.busy}>
             {credits ? `Topped up? ${entry.about.retry}` : entry.about.retry}
           </button>
         )}
-        <button type="button" className={css.secondary} onClick={() => dismiss.mutate()} disabled={dismiss.isPending || retry.isPending}>
+        <button type="button" className={css.secondary} onClick={dismiss} disabled={act.busy}>
           Dismiss
         </button>
-        {retry.isError && <span className={css.since}>{(retry.error as Error).message}</span>}
-        {dismiss.isError && <span className={css.since}>{(dismiss.error as Error).message}</span>}
+        {act.said && <span className={css.since}>{act.said.text}</span>}
       </span>
     </div>
   );

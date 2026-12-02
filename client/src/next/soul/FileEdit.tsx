@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '../../api/client';
 import { ScrollArea } from '../shell/ScrollArea';
@@ -6,6 +6,7 @@ import { useSubject } from '../state/resident';
 import { PageHead } from './NoteAction';
 import * as css from './soul.css';
 import { soulKey } from './keys';
+import { useAction } from '../state/useAction';
 
 /**
  * Proposing an edit to one identity file (agathos-daimon; ui-parity #11).
@@ -16,22 +17,16 @@ import { soulKey } from './keys';
  */
 export function FileEdit({ file, onDone }: { file: string; onDone: () => void }) {
   const { id, name } = useSubject();
-  const queries = useQueryClient();
   const files = useQuery({ queryKey: soulKey(id, 'files'), queryFn: () => api.files(id) });
   // A file not written yet starts empty.
   const current = files.data ? (files.data.find((f) => f.name === file)?.content ?? '') : undefined;
   const [text, setText] = useState<string | null>(null);
   const [note, setNote] = useState('');
-  const [said, setSaid] = useState<string | null>(null);
   // Your words once you type; until then, the file as it stands.
   const value = text ?? current ?? null;
-  const propose = useMutation({
-    mutationFn: () => api.proposeFile(id, file, value ?? '', note.trim()),
-    onSuccess: (r) => {
-      setSaid(r?.ref ? `Proposed to ${name}. Until she answers, ${file} stays as it is.` : `${file} is written.`);
-      return queries.invalidateQueries({ queryKey: soulKey(id) });
-    },
-  });
+  const propose = useAction(soulKey(id));
+  // Once it has gone through, the page says what came of it and offers only the way back.
+  const said = propose.said && !propose.said.refused ? propose.said.text : null;
   const changed = value !== null && current !== undefined && value !== current;
 
   return (
@@ -62,14 +57,25 @@ export function FileEdit({ file, onDone }: { file: string; onDone: () => void })
             />
             <textarea className={css.noteBox} rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder={`What you changed, and why, for ${name} to read`} aria-label="Note" />
             <div className={css.buttons}>
-              <button type="button" className={css.primary} disabled={!changed || !note.trim() || propose.isPending} onClick={() => propose.mutate()}>
+              <button
+                type="button"
+                className={css.primary}
+                disabled={!changed || !note.trim() || propose.busy}
+                onClick={() =>
+                  void propose.run(() =>
+                    api
+                      .proposeFile(id, file, value ?? '', note.trim())
+                      .then((r) => (r?.ref ? `Proposed to ${name}. Until she answers, ${file} stays as it is.` : `${file} is written.`)),
+                  )
+                }
+              >
                 Propose to {name}
               </button>
               <button type="button" className={css.secondary} onClick={onDone}>
                 {changed ? 'Discard' : 'Close'}
               </button>
             </div>
-            {propose.error && <p className={css.note}>That didn't go through: {(propose.error as Error).message}</p>}
+            {propose.said?.refused && <p className={css.note}>That didn't go through: {propose.said.text}</p>}
           </>
         )}
       </div>
