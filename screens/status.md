@@ -1,13 +1,13 @@
 ---
-paths:
-  - client/src/screens/status/**
+paths: []
 ---
 
 # status
 
-Status (spec §10). Not built: this doc is the screen's file map and
-what the UI pass left for it, so a design pass finds a record rather
-than a gap. The state list lives in the stories alone once they exist
+Status (spec §10). Partly built: the operator's Status page shows the subject resident's
+heartbeats and restarts (screen:next-operator); the page for
+self-hosters (spec F51) is not built. This doc is what the first UI pass
+left for it; it has no file map of its own. The state list lives in the stories alone once they exist
 (DESIGN §4); nothing here names a state.
 
 ## #1 Shows

@@ -1,6 +1,5 @@
 ---
-paths:
-  - client/src/screens/creation-flow/**
+paths: []
 ---
 
 # creation-flow

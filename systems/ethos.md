@@ -3,6 +3,10 @@ paths:
   - lib/oneiroi/ethos/**
   - lib/oneiroi/ethos.ex
   - test/oneiroi/ethos/**
+  - lib/oneiroi_web/controllers/character_controller.ex
+  - priv/repo/migrations/*[0-9]_ethos.exs
+  - priv/repo/migrations/*[0-9]_ethos_*.exs
+  - test/oneiroi_web/character_test.exs
 ---
 
 # ethos
@@ -49,5 +53,7 @@ The character stream `ethos-<resident_id>` and its events (`SeedPlanted`, `SeedW
 Initial (v0.2's first machinery slice): #3 to #11, over the exports, the brain's seven tools and the routes; the second slice added soul lines as rows with minted ids that cite their seeds (P39, in the resident system, agathos-daimon#27), the third tags as citations (#14, kumbukumbu#32), the fourth the measurement layer (#15), the fifth the vector lane (#16), the sixth commitments (#17), the seventh the citation's movement (#18), the eighth the room's bound on exemplars (#19). Target: nothing named.
 
 ## #13 Depends on
+
+Boundary deps, as `lib/oneiroi/ethos.ex` declares them: agathos-daimon, kumbukumbu, nisaba.
 
 The resident system for the minted numbers, first contact and the soul lines; memory for the moments a habit, a seed or a soul line cites, read and never written except the pin `pin_as_evidence/4` asks memory to record; the provider port for the lane's embeddings, metered like the library's. The brain, judgement, the library and the web layer read this system, and memory reads it through its tree port alone (kumbukumbu#32); nothing here reads them.

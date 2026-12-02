@@ -1,13 +1,12 @@
 ---
-paths:
-  - client/src/screens/project-reviews/**
+paths: []
 ---
 
 # project-reviews
 
-Project reviews (spec §10). Not built: this doc is the screen's file map and
-what the UI pass left for it, so a design pass finds a record rather
-than a gap. The state list lives in the stories alone once they exist
+Project reviews (spec §10). Not built (spec F18 is planned). This doc is what the UI pass left for
+it, so a design pass finds a record rather than a gap; it has no file
+map until it is built. The state list lives in the stories alone once they exist
 (DESIGN §4); nothing here names a state.
 
 ## #1 Shows

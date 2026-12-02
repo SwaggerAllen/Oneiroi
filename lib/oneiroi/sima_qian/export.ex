@@ -326,7 +326,7 @@ defmodule Oneiroi.SimaQian.Export do
       end
 
     # Honcho's build-owned instructions are no longer rendered: Honcho
-    # is retired (sima-qian#65); the last copy stays in the repository.
+    # is retired (sima-qian#79); the last copy stays in the repository.
     written ++ state_file(resident_id, dir)
   end
 

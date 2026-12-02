@@ -9,13 +9,18 @@ paths:
   - priv/prompts/free_time_continue.md
   - priv/prompts/letters_wake.md
   - priv/repo/migrations/*_sunna.exs
-  - priv/repo/migrations/*_sunna_work*.exs
   - lib/oneiroi_web/controllers/work_controller.ex
   - priv/prompts/round.md
-  - priv/repo/migrations/*_sunna_round.exs
-  - priv/repo/migrations/*_sunna_queue.exs
   - lib/oneiroi_web/controllers/queue_controller.ex
   - lib/oneiroi_web/channels/house_channel.ex
+  - lib/oneiroi_web/controllers/backfill_controller.ex
+  - lib/oneiroi_web/controllers/document_context_controller.ex
+  - priv/repo/migrations/*_sunna_*.exs
+  - test/oneiroi/sunna/**
+  - test/oneiroi/house_checkins_test.exs
+  - test/oneiroi_web/days_test.exs
+  - test/oneiroi_web/queue_routes_test.exs
+  - test/oneiroi_web/schedule_test.exs
 ---
 
 # sunna
@@ -37,6 +42,8 @@ and weekly jobs arrive with the systems that run them.
 ## #1 Owns
 
 `lib/oneiroi/sunna/**` and `lib/oneiroi/sunna.ex`: the `schedule-<resident_id>` stream (`Schedule`, `Commands`, `Events`, `Router`), the projections (`Store`, `Projectors.Schedules`; the house prompts in `sunna_house_prompt`, #65), the services (`Schedules`, the settings and reads; `Ticks`, the pure local-time arithmetic; `Firings`, the check-ins, rounds and their running again; `FreeTimes`, free time and the night's passes; `WakeRoutes`, the wakes for letters, the household and the house; `WakeCall`, the port called and the check-in's note), the calendar's ranges (`Calendar`, #48), the error catalog (`Error`), the minute tick (`TickWorker`), the wake port (`Wake`) and the check-in note's catalog (`CheckinParts`); the `work-<resident_id>` stream (`Work`, `WorkRouter`), its projection (`Projectors.Work`) and the loop that runs it (`WorkLoop`, `WorkWorker`, sunna#33), the check's pure decision (`WorkDecision`) and the rests' words (`WorkRest`); the two prompt files the wakes carry; the schedule controller and the calendar's day controller (#48); the tables `sunna_checkin`, `sunna_firing`, `sunna_day`, `sunna_date`, `sunna_schedule`, `sunna_hour` `sunna_free_time_run`, `sunna_work_item` and `sunna_work_queue`; the work controller; the house queue (#80): the household's `queue-<household_id>` stream (`Queue`, `QueueCommands`, `QueueEvents`, `QueueRouter`) and each task's `task-<household_id>-<number>` (`QueueTask`, `TaskRouter`, #124), the checks both make (`QueueRules`), its pure rules (`QueueGraph`), its snapshot's shape (`QueueSnapshot`, #123), the release of what waits across tasks (`QueueRelease`, #125), the move of a household's queue to task streams (`QueueRestream`, #126) and who holds an activity (`Assignee`, its string read and written), its projection (`Projectors.Queue`, `QueueStore`, platform-scoped: `sunna_queue_project`, `sunna_queue_task`, `sunna_queue_activity`, `sunna_queue_history`, `sunna_queue_template`, `sunna_queue_state`, `sunna_queue_batch`), its services (`Queues`, the commands; `QueueReads`; `QueueTemplates`, the starters and a template made a task's layers; `QueueState`) and the queue controller; the resident's `timezone` column, written by Agathos Daimon (agathos-daimon#17) and read here.
+
+The backfill and document-context controllers (`BackfillController`, #59; `DocumentContextController`, #110).
 
 ## #2 Standing decisions
 
@@ -185,6 +192,8 @@ Target: the digest's time once inbound lands, the nightly and weekly
 jobs as their systems arrive, the Schedule screen (`screens/schedule.md`).
 
 ## #7 Depends on
+
+Boundary deps, as `lib/oneiroi/sunna.ex` declares them: agathos-daimon, gaia, kumbukumbu, nisaba.
 
 The platform; Agathos Daimon for the resident's row, its state and its
 zone; memory for sessions; the ledger's prompt files; the brain through

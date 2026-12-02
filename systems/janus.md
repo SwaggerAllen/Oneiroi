@@ -12,6 +12,7 @@ paths:
   - test/fixtures/janus/**
   - lib/mix/tasks/oneiroi.succession.rehearse.ex
   - .github/workflows/succession-rehearsal.yml
+  - test/oneiroi_web/succession_routes_test.exs
 ---
 
 # janus
@@ -67,6 +68,8 @@ rehearsal` workflow); the brain port (`BrainPort`, named in `JANUS_BRAIN`, #91);
 `/v1/residents/:id/succession` and `/v1/catalog`
 (`SuccessionController`); the tests' stage fixture (`Oneiroi.Fixtures.Succession`, `test/support/fixtures/succession.ex`): a succession walked to a named stage, from proposed to the last yes, through the same exports the tools and routes call, never a hand-written event or row, so the walk the tests share is written once; the workspace (`Workspace`, `Threads`, `Projectors.Threads` and the `janus_thread_entry` projection, #49, #54); its workspace's roster pushed to Gaia (`Roster`, #102); C0 by promotion (`Promotion`, #103); the step threads written into its workspace (`StepThreads`, #104). Her tools are the brain's (brain#121),
 calling this system's exports.
+
+Its settings besides those its decisions name: `JANUS_JUDGE_BATCH` (how many units one judging wake hands a resident judge) and `JANUS_JUDGE_NUDGES` (how often she is woken again on units not judged whole), #59, #67.
 
 ## #2 Decisions
 
@@ -188,6 +191,8 @@ Initial (phases 1 to 6 and the 2026-11-26 round): #3 to #30. Not
 built: the external endpoint (base §4).
 
 ## #32 Depends on
+
+Boundary deps, as `lib/oneiroi/janus.ex` declares them: agathos-daimon, gaia, kumbukumbu, nisaba, seshat, sima-qian.
 
 The ledger (Nisaba) for the catalog and her pace; memory
 (Kumbukumbu) for the tool-call counts; the resident system for the

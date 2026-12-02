@@ -12,6 +12,8 @@ paths:
   - priv/prompts/judge_continuation.md
   - priv/repo/migrations/*_eunomia*.exs
   - test/oneiroi/eunomia/**
+  - test/oneiroi_web/judgement_test.exs
+  - test/oneiroi_web/wash_test.exs
 ---
 
 # eunomia
@@ -112,6 +114,8 @@ Target: project reviews with hands, the Judgement, Predictions and
 Audits screens.
 
 ## #7 Depends on
+
+Boundary deps, as `lib/oneiroi/eunomia.ex` declares them: agathos-daimon, ethos, kumbukumbu, nisaba.
 
 The ledger for the judge's calls and the run's bill; the resident
 system for the resident's row, its identity context, its pin and its

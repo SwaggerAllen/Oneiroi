@@ -448,6 +448,8 @@ reported when it covers nothing, and the first set is:
 | `license` | the SDK's dependency closure is permissive |
 | `skips` | every `@tag :skip` names a ticket |
 | `prompts` | no system prompt as a string literal anywhere in `lib/`: a system message is `Oneiroi.Nisaba.Prompt.message/2` over a file under `priv/prompts/` |
+| `docs` | the documents agree with the tree: every file map glob matches and every tracked file has one owner or is listed unowned; no doc numbers two rules alike; every `name#n` and `spec §n` resolves; settings named are declared (or listed retired) and every declared setting is named in its system's doc; every table is named in its system's doc; each system doc's Boundary deps line is its export module's (apsu#37) |
+| `spec_features` | the spec's feature table is exactly the one `design/features.yaml` renders, and the YAML's rows are well formed with no id twice (apsu#38) |
 
 ## 14. Docs and commits
 

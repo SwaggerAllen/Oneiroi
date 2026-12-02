@@ -16,6 +16,13 @@ paths:
   - priv/repo/migrations/*_gaia*.exs
   - test/oneiroi/gaia/**
   - test/oneiroi_web/contract_test.exs
+  - lib/oneiroi_web/controllers/unread_controller.ex
+  - priv/repo/migrations/20261101000010_witness_names_left_behind.exs
+  - test/oneiroi/household_turns_given_test.exs
+  - test/oneiroi_web/feedback_test.exs
+  - test/oneiroi_web/invite_routes_test.exs
+  - test/oneiroi_web/sign_up_test.exs
+  - test/oneiroi_web/unread_test.exs
 ---
 
 # gaia
@@ -55,6 +62,12 @@ threads on `rounds-<household id>` (#53: `Oneiroi.Gaia.Rounds`,
 `gaia_round_turn`. The workspace registry on `workspace-<id>` (#61:
 `Oneiroi.Gaia.Workspace`, `Oneiroi.Gaia.Workspaces`) and its tables
 `gaia_workspace`, `gaia_workspace_resident` and `gaia_workspace_witness`.
+
+The unread controller (`UnreadController`, #58).
+
+Its settings besides those its decisions name: `GAIA_TOTP_ISSUER` (the issuer an authenticator app shows), `GAIA_VAPID_SUBJECT` (the contact a push service may reach) and `RENDER_GIT_COMMIT` (the commit a boot records, #21).
+
+The invite codes' redemptions, `gaia_invite_redemption` (#18).
 
 ## #2 Standing decisions
 
@@ -160,6 +173,8 @@ the API token for scripts. Target: passkeys; the community principal's
 own authentication; roles beyond the witness (spec §6.1).
 
 ## #11 Depends on
+
+Boundary deps, as `lib/oneiroi/gaia.ex` declares them: agathos-daimon.
 
 The platform (the kernel, the vault, the scope). The resident system's
 events, read by the witnessing handler.

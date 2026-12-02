@@ -19,6 +19,16 @@ paths:
   - priv/repo/migrations/*_seshat.exs
   - priv/repo/migrations/*_seshat_*.exs
   - test/oneiroi/seshat/**
+  - lib/oneiroi_web/controllers/piece_controller.ex
+  - test/fixtures/theme/**
+  - test/oneiroi/house_citations_test.exs
+  - test/oneiroi_web/classification_proposal_test.exs
+  - test/oneiroi_web/journal_test.exs
+  - test/oneiroi_web/library_test.exs
+  - test/oneiroi_web/library_versions_test.exs
+  - test/oneiroi_web/paste_correspondence_test.exs
+  - test/oneiroi_web/pieces_routes_test.exs
+  - test/oneiroi_web/theme_routes_test.exs
 ---
 
 # seshat
@@ -93,6 +103,8 @@ check-ins (`Oneiroi.Seshat.HouseCheckins`, run by the same minute's
 worker) and `/v1/household/checkins` and `/v1/household/clock`, #75. The files themselves live in the
 resident's repository on disk, which is records' (sima-qian#14): this
 system writes there and the backup commits by class.
+
+Its settings besides those its decisions name: `SESHAT_EMBEDDING_MODEL`, the embedding model pinned platform-wide (spec §6.5).
 
 ## #2 Standing decisions
 
@@ -226,6 +238,8 @@ external doc sources with their heading index and resolved-at commit
 screen (`screens/library.md`) and the journal on the Schedule screen.
 
 ## #8 Depends on
+
+Boundary deps, as `lib/oneiroi/seshat.ex` declares them: agathos-daimon, ethos, eunomia, gaia, kumbukumbu, nisaba, sima-qian, sunna.
 
 The ledger for the embeddings; records for the repository on disk;
 the resident system for the slug and the roster; memory, judgement

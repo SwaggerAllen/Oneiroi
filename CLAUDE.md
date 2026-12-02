@@ -25,6 +25,8 @@ does, in the same PR:
 
 - **The spec** (`design/oneiroi-spec.md`): a feature row's status and
   references, and any section rule the change makes true or false. The
+  feature rows are data in `design/features.yaml`: edit the row there,
+  then `mix oneiroi.spec` renders the spec's table (apsu#38). The
   spec may run ahead of the code (planned work); it must never say
   something the code contradicts. Built work goes straight into the
   spec. Proposals are the resident's, written in her design folder and
@@ -44,7 +46,11 @@ resolves (orchestration DESIGN §4); `kumbukumbu #48`, with the space, is
 read as prose and checked by nothing.
 
 Before calling work done, read the diff against these three and fix
-what drifted, including drift the change only exposed.
+what drifted, including drift the change only exposed. `mix
+oneiroi.audit`'s `docs` check fails on the drift it can read off the
+tree (file maps, decision numbers, citations, settings, tables, Boundary
+deps; apsu#37), and `spec_features` on a feature table that is not the
+YAML's; the rest is the reading.
 
 ## Toolchain
 
@@ -69,7 +75,8 @@ pinned toolchain is the only supported one.
 - `client/` — the React client on the Oneiroi design system
   (`client/src/tokens.json`), with Storybook. `vite build` writes to
   `priv/static/client`; the storybook export is served on previews.
-- `design/` — spec, conventions, plan, decisions log.
+- `design/` — spec, conventions, plan, and the decisions log, archived
+  at round 49 (2026-11-02): decisions since are numbered in `systems/*.md`.
 
 ## Verification (run all before claiming done)
 

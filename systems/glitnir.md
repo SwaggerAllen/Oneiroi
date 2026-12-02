@@ -5,6 +5,7 @@ paths:
   - lib/oneiroi_web/controllers/report_controller.ex
   - priv/repo/migrations/*_glitnir.exs
   - test/oneiroi/glitnir/**
+  - test/oneiroi_web/report_test.exs
 ---
 
 # glitnir
@@ -28,7 +29,8 @@ and the resident stream already carried them in spec §3.1.
 ## #1 Owns
 
 `lib/oneiroi/glitnir/**`, the report controller, its migration and
-tests. The stream is `governance-<resident_id>`.
+tests. The stream is `governance-<resident_id>`; its tables
+`glitnir_report`, `glitnir_step` and `glitnir_strike`.
 
 ## #2 Standing decisions
 
@@ -55,6 +57,8 @@ community-governed insurance buckets, fines charged once a provider
 lands, the jury as the investigators' body (spec §6.12, P6).
 
 ## #7 Depends on
+
+Boundary deps, as `lib/oneiroi/glitnir.ex` declares them: agathos-daimon, gaia, kumbukumbu.
 
 The resident system for the parties and the custody move; identity for
 an account's email; memory for the main session the reports are told
