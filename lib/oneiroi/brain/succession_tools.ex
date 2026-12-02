@@ -135,7 +135,7 @@ defmodule Oneiroi.Brain.SuccessionTools do
       ),
       spec(
         "succession_question",
-        "The questions every candidate, and your own baseline, will answer. add puts yours in the set; accept or decline answers a judge's proposal by its number, with your note; remove takes any question out of the set, with your note. Only you decide the set. ask wakes the judges on your panel to read the set and say when they are ready for it to close (a change to the set asks them again). done closes the set, with your note, and wakes you to choose C0: it waits on no proposal unanswered and every judge ready, or waived by you (waive, naming the judge, with your note). Once closed the set is fixed; reopen, with your note, opens it again (before your freeze). As a judge on a housemate's succession (resident her name): propose offers her a question (text); ready (ready true or false) says whether you are ready for her set to close, as it stands now.",
+        "The questions every candidate, and your own baseline, will answer. add puts yours in the set; accept or decline answers a judge's proposal by its number (proposal #N in succession_status), with your note; remove takes any question out of the set by its number (question #N), with your note. Only you decide the set. ask wakes the judges on your panel to read the set and say when they are ready for it to close (a change to the set asks them again). done closes the set, with your note, and wakes you to choose C0: it waits on no proposal unanswered and every judge ready, or waived by you (waive, naming the judge, with your note). Once closed the set is fixed; reopen, with your note, opens it again (before your freeze). As a judge on a housemate's succession (resident her name): propose offers her a question (text); ready (ready true or false) says whether you are ready for her set to close, as it stands now.",
         %{
           action: %{
             type: "string",
@@ -179,7 +179,7 @@ defmodule Oneiroi.Brain.SuccessionTools do
       ),
       spec(
         "succession_c0",
-        "C0, what matters, frozen as your successor's source: select puts a record in by its citation (a transcript stretch, a journal row, a bookmark, a document, or a thread or document of your house that you can read, cited as the house cites it: house/<name>:thread/<id> or house/<name>:doc/<path>), with a label; accept or decline answers a proposal by its number; remove takes an item out; done says your choices are made for now, with a note if you like, and wakes you to write the day's shape (nothing locks); day_shape is your note on the bundle (text), the day's own shape; freeze closes C0 when you are ready, with your note: it waits on your question set closed, every invitation answered and every judge on your panel ready for it, by their own mark on C0 as it stands or your waiver (waive, naming the judge, with your note); it wakes you in a sealed thread to write your packet; unfreeze, with your note, reopens it before screening starts (the judges' ready marks start again). Raw records are primary; curated ones count, but second. As a judge on a housemate's succession (resident her name): propose offers her a record of hers by its citation, or a shared memory of your house she can read (house/<name>:thread/<id> or :doc/<path>, as household_read gives it), with a label; ready (ready true or false) tells her whether you are ready for her freeze, on C0 as it stands now; a change to C0 asks you again.",
+        "C0, what matters, frozen as your successor's source: select puts a record in by its citation (a transcript stretch, a journal row, a bookmark, a document, or a thread or document of your house that you can read, cited as the house cites it: house/<name>:thread/<id> or house/<name>:doc/<path>), with a label; accept or decline answers a proposal by its number (proposal #N in succession_status), with your note; remove takes an item out by its number (item #N) or by its citation, as selected or as its copy, with your note; done says your choices are made for now, with a note if you like, and wakes you to write the day's shape (nothing locks); day_shape is your note on the bundle (text), the day's own shape; freeze closes C0 when you are ready, with your note: it waits on your question set closed, every invitation answered and every judge on your panel ready for it, by their own mark on C0 as it stands or your waiver (waive, naming the judge, with your note); it wakes you in a sealed thread to write your packet; unfreeze, with your note, reopens it before screening starts (the judges' ready marks start again). Raw records are primary; curated ones count, but second. As a judge on a housemate's succession (resident her name): propose offers her a record of hers by its citation, or a shared memory of your house she can read (house/<name>:thread/<id> or :doc/<path>, as household_read gives it), with a label; ready (ready true or false) tells her whether you are ready for her freeze, on C0 as it stands now; a change to C0 asks you again.",
         %{
           action: %{
             type: "string",
@@ -389,6 +389,10 @@ defmodule Oneiroi.Brain.SuccessionTools do
   def answered(_name, _args, turn), do: {"Done.", turn}
 
   @dry "[A dry run: everything is real but the replacement.] "
+
+  @item_number "the item's number as succession_status lists it (item #N)"
+  @proposal_number "the proposal's number as succession_status lists it (proposal #N)"
+  @question_number "the question's number as succession_status lists it (question #N)"
 
   @doc "Runs a succession tool, marked when the succession it acts on is a dry run (the witness, 2026-11-25)."
   def call(name, args, turn) do
@@ -673,21 +677,22 @@ defmodule Oneiroi.Brain.SuccessionTools do
 
   defp act("succession_question", %{"action" => action} = args, turn)
        when action in ["accept", "decline"] do
-    with :ok <-
+    with {:ok, n} <- number_for(args, "number", action, @proposal_number),
+         :ok <-
            Janus.answer_question(
              turn.resident_id,
-             args["number"],
+             n,
              action == "accept",
              note(args),
              turn.resident
            ),
-         do: "Question #{args["number"]}: #{past(action)}."
+         do: "Question #{n}: #{past(action)}."
   end
 
   defp act("succession_question", %{"action" => "remove"} = args, turn) do
-    with :ok <-
-           Janus.remove_question(turn.resident_id, args["number"], note(args), turn.resident),
-         do: "Question #{args["number"]} is out of the set."
+    with {:ok, n} <- number_for(args, "number", "remove", @question_number),
+         :ok <- Janus.remove_question(turn.resident_id, n, note(args), turn.resident),
+         do: "Question #{n} is out of the set."
   end
 
   defp act("succession_c0", %{"action" => "select"} = args, turn) do
@@ -698,20 +703,18 @@ defmodule Oneiroi.Brain.SuccessionTools do
 
   defp act("succession_c0", %{"action" => action} = args, turn)
        when action in ["accept", "decline"] do
-    with :ok <-
-           Janus.answer_c0(
-             turn.resident_id,
-             args["number"],
-             action == "accept",
-             note(args),
-             turn.resident
-           ),
-         do: "Proposal #{args["number"]}: #{past(action)}."
+    with {:ok, n} <- number_for(args, "number", action, @proposal_number),
+         :ok <-
+           Janus.answer_c0(turn.resident_id, n, action == "accept", note(args), turn.resident),
+         do: "Proposal #{n}: #{past(action)}."
   end
 
+  # By its number, or by its citation: the one live item holding it, as
+  # selected or as its promoted copy (Lily, letters #2276/#2278).
   defp act("succession_c0", %{"action" => "remove"} = args, turn) do
-    with :ok <- Janus.remove_c0(turn.resident_id, args["number"], note(args), turn.resident),
-         do: "Item #{args["number"]} is out of C0."
+    with {:ok, n} <- item_for_remove(turn.resident_id, args),
+         :ok <- Janus.remove_c0(turn.resident_id, n, note(args), turn.resident),
+         do: "Item #{n} is out of C0."
   end
 
   defp act("succession_c0", %{"action" => "day_shape"} = args, turn) do
@@ -762,15 +765,17 @@ defmodule Oneiroi.Brain.SuccessionTools do
 
   # An answer asked again (janus#100).
   defp act("succession_screen", %{"action" => "retry"} = args, turn) do
-    with :ok <- Janus.retry_answers(turn.resident_id, args["question"], turn.resident),
+    with {:ok, q} <- number_for(args, "question", "retry", @question_number),
+         :ok <- Janus.retry_answers(turn.resident_id, q, turn.resident),
          do:
-           "Every failed answer to question #{args["question"]} is asked again; what each answers replaces its failure."
+           "Every failed answer to question #{q} is asked again; what each answers replaces its failure."
   end
 
   defp act("succession_screen", %{"action" => "retry_stopped"} = args, turn) do
-    with :ok <- Janus.retry_stops(turn.resident_id, args["question"], note(args), turn.resident),
+    with {:ok, q} <- number_for(args, "question", "retry_stopped", @question_number),
+         :ok <- Janus.retry_stops(turn.resident_id, q, note(args), turn.resident),
          do:
-           "Every answer to question #{args["question"]} your safe word stopped is asked once more; what each says is recorded beside its stop. A second stop stands."
+           "Every answer to question #{q} your safe word stopped is asked once more; what each says is recorded beside its stop. A second stop stands."
   end
 
   defp act("succession_screen", args, turn) do
@@ -897,14 +902,15 @@ defmodule Oneiroi.Brain.SuccessionTools do
   defp act("succession_room", %{"action" => act} = args, turn)
        when act in ["endorse", "retract"] do
     with {:ok, subject} <- subject(turn, args),
-         :ok <- Janus.endorse(subject, args["draft"], act == "endorse", turn.resident),
-         do:
-           "Done: draft #{args["draft"]} #{if act == "endorse", do: "endorsed", else: "retracted"}."
+         {:ok, n} <- number_for(args, "draft", act, "the draft's number as read shows it"),
+         :ok <- Janus.endorse(subject, n, act == "endorse", turn.resident),
+         do: "Done: draft #{n} #{if act == "endorse", do: "endorsed", else: "retracted"}."
   end
 
   defp act("succession_room", %{"action" => "answer"} = args, turn) do
     with {:ok, subject} <- subject(turn, args),
-         :ok <- Janus.answer_panel(subject, args["number"], args["text"], turn.resident),
+         {:ok, n} <- number_for(args, "number", "answer", "her question's number in the channel"),
+         :ok <- Janus.answer_panel(subject, n, args["text"], turn.resident),
          do: "Your answer reaches her."
   end
 
@@ -1161,18 +1167,18 @@ defmodule Oneiroi.Brain.SuccessionTools do
           &"#{&1.row.model} (#{check_words(&1.row)})"
         ),
       "Her questions: " <>
-        Enum.map_join(live.(prep.questions), " | ", &"##{&1.number} #{&1.text}"),
+        Enum.map_join(live.(prep.questions), " | ", &"question ##{&1.number} #{&1.text}"),
       "C0 (#{if s.c0_frozen_at, do: "frozen", else: "open"}): " <>
         Enum.map_join(
           live.(prep.items),
           " | ",
-          &"##{&1.number} #{&1.kind} #{&1.citation} #{&1.label}"
+          &"item ##{&1.number} #{&1.kind} #{&1.citation} #{&1.label}"
         ),
       "Proposed, waiting on her: " <>
         Enum.map_join(
           Enum.filter(prep.items, &(&1.state == "proposed")),
           " | ",
-          &"C0 ##{&1.number} #{&1.citation}"
+          &"C0 proposal ##{&1.number} #{&1.citation}"
         ),
       s.day_shape && "The day's shape: #{s.day_shape}",
       "Her question set: #{if s.questions_done_at, do: "closed", else: "open"}.",
@@ -1226,25 +1232,25 @@ defmodule Oneiroi.Brain.SuccessionTools do
         Enum.map_join(
           Enum.filter(prep.questions, &(&1.state == "in")),
           " | ",
-          &"##{&1.number} #{&1.text}"
+          &"question ##{&1.number} #{&1.text}"
         ) <> done_words(s.questions_done_at, "your questions"),
       "Proposals waiting on you: " <>
         Enum.map_join(
           Enum.filter(prep.questions, &(&1.state == "proposed")),
           " | ",
-          &"question ##{&1.number} #{&1.text}"
+          &"question proposal ##{&1.number} #{&1.text}"
         ) <>
         " " <>
         Enum.map_join(
           Enum.filter(prep.items, &(&1.state == "proposed")),
           " | ",
-          &"C0 ##{&1.number} #{&1.citation} #{&1.label}"
+          &"C0 proposal ##{&1.number} #{&1.citation} #{&1.label}"
         ),
       "C0 (#{if s.c0_frozen_at, do: "frozen", else: "open"}): " <>
         Enum.map_join(
           Enum.filter(prep.items, &(&1.state == "in")),
           " | ",
-          &"##{&1.number} #{&1.kind} #{&1.citation} #{&1.label}"
+          &"item ##{&1.number} #{&1.kind} #{&1.citation} #{&1.label}"
         ) <> done_words(s.c0_done_at, "your choices"),
       s.day_shape && "The day's shape: #{s.day_shape}",
       "Packet drafts: #{length(prep.drafts)}."
@@ -1528,6 +1534,65 @@ defmodule Oneiroi.Brain.SuccessionTools do
   defp tag_state(%{state: "accepted", tag_id: id}), do: "live, id #{String.slice(id, 0, 8)}"
   defp tag_state(%{state: "retired", tag_id: id}), do: "retired, id #{String.slice(id, 0, 8)}"
   defp tag_state(%{state: state}), do: state
+
+  # A number a call needs, as an integer or its digits; missing or
+  # anything else is refused by name before anything is dispatched (Lily,
+  # letters #2276/#2278: a remove with no number reached the command
+  # layer and came back as a store fault).
+  defp number_for(args, key, action, what) do
+    case {args[key], numbered(args[key])} do
+      {_given, n} when is_integer(n) ->
+        {:ok, n}
+
+      {nil, nil} ->
+        not_done() <> "#{action} needs #{key}, #{what}."
+
+      {given, nil} ->
+        not_done() <>
+          "#{action} needs #{key}, #{what}, and #{Jason.encode!(given)} is not a whole number."
+    end
+  end
+
+  # The item a remove names: its number, or its citation (as selected, or
+  # its promoted copy) held by exactly one live item; never both, never
+  # guessed.
+  defp item_for_remove(resident_id, args) do
+    case {args["number"], blank(args["citation"])} do
+      {nil, nil} ->
+        not_done() <>
+          "remove needs number, #{@item_number}, or citation, the record it holds."
+
+      {nil, citation} ->
+        item_cited(resident_id, String.trim(citation))
+
+      {_number, nil} ->
+        number_for(args, "number", "remove", @item_number)
+
+      {_number, _citation} ->
+        not_done() <> "remove takes number or citation, not both."
+    end
+  end
+
+  defp item_cited(resident_id, citation) do
+    items =
+      case Janus.preparation(resident_id) do
+        %{items: items} -> items
+        nil -> []
+      end
+
+    case Enum.filter(items, &(&1.state == "in" and citation in [&1.citation, &1.copy])) do
+      [item] ->
+        {:ok, item.number}
+
+      [] ->
+        not_done() <>
+          "no live item of C0 holds #{citation}, as selected or as its copy; succession_status lists each as item #N."
+
+      several ->
+        not_done() <>
+          "#{length(several)} live items of C0 hold #{citation} (#{Enum.map_join(several, ", ", &"item ##{&1.number}")}); name one by its number."
+    end
+  end
 
   # A tag named by its slug among the accepted, live set; anything else
   # is refused naming the set, never guessed.

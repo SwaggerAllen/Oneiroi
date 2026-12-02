@@ -232,7 +232,7 @@ defmodule Oneiroi.Janus.PreparationTest do
     assert {:ok, 2} = Janus.propose_question(ctx.id, "What are you?", ctx.andrew)
     assert {:error, %{kind: :janus_not_yours}} = Janus.add_question(ctx.id, "Mine", ctx.andrew)
 
-    assert tool(ctx, "succession_status", %{}) =~ "question #2 What are you?"
+    assert tool(ctx, "succession_status", %{}) =~ "question proposal #2 What are you?"
 
     assert tool(ctx, "succession_question", %{action: "accept", number: 2, note: "good"}) =~
              "accepted"
@@ -346,6 +346,66 @@ defmodule Oneiroi.Janus.PreparationTest do
 
     assert [%{party: "witness:" <> _, kind: "mark", ready: true}] =
              Enum.filter(prep.marks, &(&1.action == "c0"))
+  end
+
+  test "C0's numbers are read by name: missing or not a number refused before any dispatch, digits taken, a citation too (Lily, letters #2276/#2278)",
+       ctx do
+    soul = Succession.hers(ctx, "lily:SOUL.md")
+    :ok = Janus.mark_ready(ctx.id, true, ctx.andrew, action: "questions")
+    _ = Janus.open_questions(ctx.id, nil, ctx.her)
+    :ok = Janus.finish_step(ctx.id, "questions", nil, ctx.her)
+    assert {:ok, 1} = Janus.select_c0(ctx.id, soul, "the vows", ctx.her)
+
+    # The status names what each number is.
+    assert tool(ctx, "succession_status", %{}) =~ "C0 (open): item #1 curated "
+
+    assert tool(ctx, "succession_c0", %{action: "remove", note: "redo"}) ==
+             "Not done: remove needs number, the item's number as succession_status lists it (item #N), or citation, the record it holds."
+
+    assert tool(ctx, "succession_c0", %{action: "remove", number: "one", note: "redo"}) ==
+             ~s[Not done: remove needs number, the item's number as succession_status lists it (item #N), and "one" is not a whole number.]
+
+    for action <- ["accept", "decline"] do
+      assert tool(ctx, "succession_c0", %{action: action, note: "x"}) ==
+               "Not done: #{action} needs number, the proposal's number as succession_status lists it (proposal #N)."
+    end
+
+    assert tool(ctx, "succession_question", %{action: "remove", number: 1.5, note: "x"}) =~
+             "remove needs number, the question's number as succession_status lists it (question #N), and 1.5 is not a whole number."
+
+    # A refusal at the command's edge is named, never the store's fault,
+    # and asks for no retry.
+    assert {:error, %{kind: :janus_command_refused, details: details}} =
+             Janus.remove_c0(ctx.id, 1, "", ctx.her)
+
+    assert details[:problems] == [:note_required]
+    unnoted = tool(ctx, "succession_c0", %{action: "remove", number: 1})
+    assert unnoted =~ "Not done: This decision carries your note, and none was given."
+    refute unnoted =~ "stream"
+    refute unnoted =~ "try once more"
+
+    # Digits are a number.
+    assert tool(ctx, "succession_c0", %{action: "remove", number: "1", note: "redo"}) ==
+             "Item 1 is out of C0."
+
+    # By citation: as selected, or as its promoted copy.
+    assert {:ok, 2} = Janus.select_c0(ctx.id, soul, "the vows", ctx.her)
+
+    assert tool(ctx, "succession_c0", %{action: "remove", citation: " " <> soul, note: "redo"}) ==
+             "Item 2 is out of C0."
+
+    assert {:ok, 3} = Janus.select_c0(ctx.id, soul, "the vows", ctx.her)
+    %{copy: copy} = Enum.find(Janus.preparation(ctx.id).items, &(&1.number == 3))
+    assert is_binary(copy)
+
+    assert tool(ctx, "succession_c0", %{action: "remove", citation: copy, note: "redo"}) ==
+             "Item 3 is out of C0."
+
+    assert tool(ctx, "succession_c0", %{action: "remove", citation: "lily:nothing", note: "x"}) =~
+             "Not done: no live item of C0 holds lily:nothing"
+
+    assert tool(ctx, "succession_c0", %{action: "remove", number: 3, citation: soul, note: "x"}) ==
+             "Not done: remove takes number or citation, not both."
   end
 
   test "her packet is sealed: hers to write and read, its words in no other read", ctx do

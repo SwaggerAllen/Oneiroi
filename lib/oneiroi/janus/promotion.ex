@@ -372,16 +372,49 @@ defmodule Oneiroi.Janus.Promotion do
         :ok
 
       file ->
-        with {:ok, _decision} <-
-               Kumbukumbu.delivery_check_file(
-                 resident_id,
-                 delivering(resident_id),
-                 audience,
-                 file
-               ),
-             do: :ok
+        case Kumbukumbu.delivery_check_file(resident_id, delivering(resident_id), audience, file) do
+          {:ok, _decision} ->
+            :ok
+
+          {:error, %{site: :kumbukumbu_ledger_file_withheld} = e} ->
+            {:error, file_withheld(e, record)}
+
+          {:error, _} = refused ->
+            refused
+        end
     end
   end
+
+  # The file check's refusal in its own words (Lily's reading,
+  # 2026-12-01: the delivery refusal's kumbukumbu#80/#82, a turn's
+  # context, read as the selecting turn's, when the file is judged by its
+  # own labels). The domains are named, never the words they hold.
+  defp file_withheld(%{details: d}, record) do
+    domains = Enum.join(Keyword.get(d, :conflicts, []), ", ")
+
+    Error.new(:janus_c0_policy_withheld, :janus_c0_file_withheld,
+      decision: d[:decision],
+      domains: Keyword.get(d, :conflicts, []),
+      named:
+        "The file check (kumbukumbu#85): #{d[:source]} is in #{domains} #{whose(d, record)}, and the policy keeps that from the audience your succession counts as (#{d[:audience]})"
+    )
+  end
+
+  defp whose(d, record) do
+    cond do
+      d[:classified] == true -> "by the classification you gave it"
+      is_nil(record) -> provenance_words()
+      true -> held_words()
+    end
+  end
+
+  defp provenance_words,
+    do:
+      "by its own provenance, the labels of the turn that wrote it (unclassified for a file written before those were kept), never by the turn selecting it"
+
+  defp held_words,
+    do:
+      "by its own labels, those of the turns and records it holds (unclassified where none were kept), never by the turn selecting it"
 
   defp delivering(resident_id), do: %{resident_id: resident_id, session_key: nil, turn_ref: nil}
 

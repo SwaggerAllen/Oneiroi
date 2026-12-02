@@ -95,8 +95,10 @@ defmodule Oneiroi.Janus.Errors do
        remedy: "the witness sets the backup repository, and the fork is made"},
       {:janus_text_invalid, "the text is empty or too long", remedy: "say it in fewer words"},
       {:janus_no_such_question, "no question in the set has that number",
-       remedy: "read the questions"},
-      {:janus_no_such_item, "no item of C0 has that number", remedy: "read C0"},
+       remedy: "read the questions in succession_status, where each is listed as question #N"},
+      {:janus_no_such_item, "no item of C0 has that number",
+       remedy:
+         "read C0 in succession_status, where each is listed as item #N and each proposal as proposal #N"},
       {:janus_c0_held,
        "the citation is the item's identity, and an item of C0 holds it already (janus#98)",
        remedy: "leave it as it is, or remove that item first to offer it again"},
@@ -193,8 +195,17 @@ defmodule Oneiroi.Janus.Errors do
       {:janus_cutover_partway,
        "the cutover stopped inside the records' own steps; a person reads what it left before anything runs again",
        remedy: "report it with the failure the Outcome page shows; it is not run again from here"},
-      {:janus_dispatch_failed, "a succession command was not recorded on its stream",
-       remedy: "try again; a repeat is a fault to report"},
+      {:janus_c0_policy_withheld,
+       "a record her policy keeps from the succession's workspace is not copied into C0: the file is judged by its own labels, never by the turn that selects it, and nothing was copied (kumbukumbu#85)",
+       remedy:
+         "if its words are in another domain, reclassify it (document_classify for a document, record_classify for a journal row or a letter, domain_tag for a turn) and select it again; or write a fresh file without what that domain holds and select that; the policies are hers and her witness's to change by agreement"},
+      {:janus_command_refused,
+       "the command was refused before the succession read it: a decision's note, an actor or an instant was missing, or a name was too long",
+       remedy:
+         "send it again with what is named; nothing was recorded, and the same call is refused the same way"},
+      {:janus_dispatch_failed,
+       "a succession command was not recorded on its stream: a fault of the platform's store, not of what was sent",
+       remedy: "try once more; a repeat is a fault to report"},
       {:janus_screening_failed,
        "a screening answer ended in a way the platform did not expect, and was recorded as that answer's failure (janus#100)",
        remedy:
