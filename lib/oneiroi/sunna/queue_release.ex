@@ -55,6 +55,7 @@ defmodule Oneiroi.Sunna.QueueRelease do
     E.ActivityBlocked,
     E.ActivityReopened,
     E.ActivitySkipped,
+    E.ActivitiesReturned,
     E.TaskCompleted,
     E.TaskDropped
   ]
@@ -154,6 +155,10 @@ defmodule Oneiroi.Sunna.QueueRelease do
 
   def apply(%__MODULE__{} = s, %E.ActivitySkipped{act: act}),
     do: %{s | waiting: Map.delete(s.waiting, act)}
+
+  # Later work back to waiting (sunna#131, #132) waits on no task any more.
+  def apply(%__MODULE__{} = s, %E.ActivitiesReturned{acts: acts}),
+    do: %{s | waiting: Map.drop(s.waiting, List.wrap(acts))}
 
   def apply(%__MODULE__{} = s, %E.TaskCompleted{task: n}),
     do: %{s | completed: Enum.uniq([n | s.completed])}

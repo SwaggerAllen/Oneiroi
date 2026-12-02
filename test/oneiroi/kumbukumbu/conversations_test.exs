@@ -105,13 +105,25 @@ defmodule Oneiroi.Kumbukumbu.ConversationsTest do
 
     assert [] = Kumbukumbu.failures({:account, ctx.witness.id})
 
-    assert {:error, %Kumbukumbu.Error{kind: :kumbukumbu_no_such_failure}} =
+    # Settled already: said so, with how (kumbukumbu#121).
+    assert {:error,
+            %Kumbukumbu.Error{kind: :kumbukumbu_failure_settled, details: [_, how: "marked_lost"]}} =
              Kumbukumbu.resolve_failure(
                ctx.resident.id,
                ctx.key,
                "t7",
                "retried",
                "again",
+               witness
+             )
+
+    assert {:error, %Kumbukumbu.Error{kind: :kumbukumbu_no_such_failure}} =
+             Kumbukumbu.resolve_failure(
+               ctx.resident.id,
+               ctx.key,
+               "t8",
+               "retried",
+               "never",
                witness
              )
   end

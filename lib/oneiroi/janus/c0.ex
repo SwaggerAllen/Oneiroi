@@ -39,11 +39,14 @@ defmodule Oneiroi.Janus.C0 do
     {bundle, "sha256:" <> (:crypto.hash(:sha256, bundle) |> Base.encode16(case: :lower))}
   end
 
+  # An item her select or her yes promoted is read from its copy in her
+  # succession's workspace (janus#103), the words the roster reads.
   defp item(resident_id, i) do
     label = if i.label, do: " — #{i.label}", else: ""
+    copy = Map.get(i, :copy)
 
     "## #{i.citation} (#{i.kind})#{label}\nChosen by #{who(resident_id, i.added_by)}, #{i.added_at}.\n\n" <>
-      (resident_id |> words(i.citation) |> String.slice(0, @item_chars))
+      (resident_id |> words(copy || i.citation) |> String.slice(0, @item_chars))
   end
 
   # Hers, her witness's, or a housemate judge's by name (janus#43).
@@ -79,22 +82,45 @@ defmodule Oneiroi.Janus.C0 do
   end
 
   @doc """
-  A house citation's words as she reads them (janus#43): `{:ok, content}`,
+  A house citation's words as she reads them (janus#43), or her
+  succession workspace's copy's (janus#103): `{:ok, content}`,
   `{:error, reason}` when she cannot read it (another house, a thread
   whose audience leaves her out, nothing there), or `:not_house`.
   """
   @spec house_words(String.t(), String.t()) :: {:ok, String.t()} | {:error, term()} | :not_house
   def house_words(resident_id, citation) do
     case Seshat.house_citation(citation) do
+      {:ok, cite} -> cited(resident_id, cite)
+      :error -> copy_words(resident_id, citation)
+    end
+  end
+
+  # A copy in her succession's workspace reads as the words it copied:
+  # its front matter is the copy's provenance, never the record's.
+  defp copy_words(resident_id, citation) do
+    case Seshat.succession_citation(citation) do
       {:ok, cite} ->
-        with {:ok, %{content: content}} <-
-               Seshat.household_read_cited(Actor.new(:resident, resident_id), cite),
-             do: {:ok, content}
+        with {:ok, content} <- cited(resident_id, cite), do: {:ok, body(content)}
 
       :error ->
         :not_house
     end
   end
+
+  defp cited(resident_id, cite) do
+    with {:ok, %{content: content}} <-
+           Seshat.household_read_cited(Actor.new(:resident, resident_id), cite),
+         do: {:ok, content}
+  end
+
+  defp body("---\n" <> rest) do
+    case String.split(rest, "\n---\n", parts: 2) do
+      [_front, body] -> String.trim_leading(body, "\n")
+      _none -> "---\n" <> rest
+    end
+  end
+
+  defp body(content), do: content
 
   defp by_kind(id, ["transcript", key | turn], _citation) do
     case Kumbukumbu.transcript({:resident, id}, key) do
@@ -133,9 +159,21 @@ defmodule Oneiroi.Janus.C0 do
     _unreadable -> "(the journal for #{day} could not be read)"
   end
 
+  # The scene clause (janus#103): a scene day reads as its day's file.
+  defp by_kind(id, [kind, day], _citation) when kind in ["scene", "scenes"] do
+    path = "scenes/#{Path.rootname(day)}.md"
+
+    case Seshat.read(id, path) do
+      {:ok, %{content: content}} -> content
+      _unreadable -> "(the scenes of #{Path.rootname(day)} could not be read)"
+    end
+  end
+
   defp by_kind(id, [file], citation) do
     if file in AgathosDaimon.identity_files() do
-      case AgathosDaimon.file(id, file) do
+      # Read past her and her witness: a private soul line sealed
+      # (Lily's letter #2271).
+      case AgathosDaimon.file_past_dyad(id, file) do
         {:ok, %{content: content}} -> content
         _absent -> "(#{file} could not be read)"
       end

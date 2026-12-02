@@ -13,7 +13,7 @@ import * as css from './chat.css';
 import { Markdown } from './Markdown';
 import { FirstDay } from './FirstDay';
 import { Navigator } from './Navigator';
-import { creditRefusal, failureWords } from './outbox';
+import { creditRefusal, failureRef, failureWords } from './outbox';
 import { TurnTools } from './TurnTools';
 import { Reacts } from './Reacts';
 import { useReacts } from './useReacts';
@@ -348,6 +348,7 @@ export function Chat({
                   Dismiss
                 </button>
               </span>
+              {chat.failureSaid[f.turn_ref] && <span className={css.failedReason}>{chat.failureSaid[f.turn_ref]}</span>}
             </div>
           ))}
           {chat.pending.map((p) => (
@@ -359,12 +360,29 @@ export function Chat({
               {p.state === 'failed' || p.state === 'unsent' ? (
                 <div className={css.failed}>
                   {p.state === 'failed' ? (creditRefusal(p.error) ? 'No reply: OpenRouter is out of credits' : p.error ? `No reply: ${failureWords(p.error)}` : 'No reply came') : 'Not sent'}
-                  <button type="button" className={css.linkButton} onClick={() => void chat.send(p.text, p.ref)}>
-                    Send again
-                  </button>
-                  <button type="button" className={css.linkButton} onClick={() => chat.discard(p.ref)}>
-                    Remove
-                  </button>
+                  {p.state === 'failed' ? (
+                    // A turn that ran and failed is the server's record, the
+                    // bell's entry too (brain#143): run again or dismissed
+                    // there, once, never sent again under its ref.
+                    <>
+                      <button type="button" className={css.linkButton} onClick={() => void chat.retryFailure(failureRef(p))}>
+                        Run it again
+                      </button>
+                      <button type="button" className={css.linkButton} onClick={() => void chat.dismissFailure(failureRef(p))}>
+                        Dismiss
+                      </button>
+                      {chat.failureSaid[failureRef(p)] && <span>{chat.failureSaid[failureRef(p)]}</span>}
+                    </>
+                  ) : (
+                    <>
+                      <button type="button" className={css.linkButton} onClick={() => void chat.send(p.text, p.ref)}>
+                        Send again
+                      </button>
+                      <button type="button" className={css.linkButton} onClick={() => chat.discard(p.ref)}>
+                        Remove
+                      </button>
+                    </>
+                  )}
                 </div>
               ) : (
                 <div className={css.pendingLine}>

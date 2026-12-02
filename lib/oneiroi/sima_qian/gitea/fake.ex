@@ -49,7 +49,26 @@ defmodule Oneiroi.SimaQian.Gitea.Fake do
   def delete_org(_inst, _org), do: :ok
 
   @impl true
+  def archive_repo(_inst, org, repo), do: put(:archived, "#{org}/#{repo}")
+
+  @impl true
+  # The fake's own directory under the system's temporary one.
+  # sobelow_skip ["Traversal.FileModule"]
+  def delete_repo(_inst, org, repo) do
+    File.rm_rf(bare(org, repo))
+    put(:deleted, "#{org}/#{repo}")
+  end
+
+  @impl true
   def grant_read(_inst, org, repo, login), do: put(:grants, {"#{org}/#{repo}", login})
+
+  @impl true
+  def revoke_read(_inst, org, repo, login) do
+    grant = {"#{org}/#{repo}", login}
+    s = state()
+    :persistent_term.put(@key, Map.update(s, :grants, [], &List.delete(&1, grant)))
+    put(:revoked, grant)
+  end
 
   @impl true
   def set_password(_inst, login, password), do: put(:passwords, {login, password})
@@ -64,7 +83,7 @@ defmodule Oneiroi.SimaQian.Gitea.Fake do
   def bare(org, repo),
     do: Path.join([System.tmp_dir!(), "oneiroi-gitea-fake", org, repo <> ".git"])
 
-  @doc "What the fake holds: `:orgs`, `:repos`, `:users`, `:grants`, `:passwords`."
+  @doc "What the fake holds: `:orgs`, `:repos`, `:users`, `:grants`, `:passwords`, `:archived`, `:deleted`."
   def state, do: :persistent_term.get(@key, %{})
 
   @doc "Forgets it all, the bare repositories with it."

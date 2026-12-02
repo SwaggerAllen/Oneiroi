@@ -437,3 +437,49 @@ export function backfillLine(s: { day: string; pass: string; turn: number; to: s
   return `running ${s.pass} for ${s.day}${s.turn > 1 ? ` (turn ${s.turn})` : ''}, through ${s.to}`;
 }
 
+
+/** What a move on the task page allows, or why not (sunna#131, #132). */
+export type Verdict = { ok: true } | { ok: false; why: string };
+
+type Placed = { act_id: string; status: string; awaiting_merge?: boolean };
+
+const finishedOrDecided = (a: Placed) => a.status === 'done' || a.status === 'skipped' || a.awaiting_merge === true;
+const layerOf = (layers: Placed[][], id: string) => layers.findIndex((l) => l.some((x) => x.act_id === id));
+const pastWords = (ids: string[], id: string) => `${ids.join(', ')} after ${id} ${ids.length === 1 ? 'has' : 'have'} finished or been decided`;
+
+/** The activities in later layers that finished or were decided (sunna#132): what a reopen or a move cannot pass. */
+export function movedPast(layers: Placed[][], id: string): string[] {
+  const at = layerOf(layers, id);
+  return at < 0 ? [] : layers.slice(at + 1).flat().filter(finishedOrDecided).map((x) => x.act_id);
+}
+
+/** What a reopen or a move sends back to waiting: later work taken, blocked or failed. */
+export function returnedAfter(layers: Placed[][], id: string): string[] {
+  const at = layerOf(layers, id);
+  return at < 0 ? [] : layers.slice(at + 1).flat().filter((x) => ['active', 'blocked', 'failed'].includes(x.status)).map((x) => x.act_id);
+}
+
+/** Whether a done or skipped activity reopens (sunna#116, #132): while nothing after it has finished or been decided. */
+export function reopenVerdict(layers: Placed[][], id: string): Verdict {
+  const past = movedPast(layers, id);
+  return past.length ? { ok: false, why: pastWords(past, id) } : { ok: true };
+}
+
+/** Whether an activity moves to a layer of its own (sunna#131), naming the check that refuses it, as the server does. */
+export function ownLayerVerdict(layers: Placed[][], id: string, taskOpen: boolean): Verdict {
+  const at = layerOf(layers, id);
+  const a = at < 0 ? undefined : layers[at].find((x) => x.act_id === id);
+  if (!a) return { ok: false, why: `there is no ${id} on the task` };
+  if (!taskOpen) return { ok: false, why: 'the task is not open' };
+  if (a.status === 'done') return { ok: false, why: `${id} is done; running finished work again is a reopen first` };
+  if (layers[at].length === 1) return { ok: false, why: `${id} is alone in its layer already` };
+  const past = movedPast(layers, id);
+  if (past.length) return { ok: false, why: pastWords(past, id) };
+  return { ok: true };
+}
+
+/** The confirm a move that sends later work back says first (sunna#131, #132). */
+export function laterWorkWords(layers: Placed[][], id: string): string {
+  const back = returnedAfter(layers, id);
+  return back.length ? `Later work returns to waiting: ${back.join(', ')}.` : 'Later work returns to waiting.';
+}

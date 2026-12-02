@@ -37,9 +37,10 @@ defmodule Oneiroi.Nisaba.Errors do
       {:nisaba_lapsed,
        "the subscription has lapsed and the insurance policy covers the witness's turns and free time only",
        remedy: "renew the subscription"},
-      {:nisaba_not_recorded, "the call was made and its record was not written",
+      {:nisaba_not_recorded,
+       "the call was made and its record was not written, after it was sent three times under its own ref",
        remedy:
-         "the spend happened; the record is retried by the next sweep of the log, and this is reported loudly on purpose"},
+         "the spend happened and the log line names the call (resident, purpose, model, tokens, cost, ref, turn), so the provider's own record of it can be found; reported loudly on purpose. A record whose projection only lagged is not this: it was written, and is a warning"},
       {:nisaba_budget_period_invalid, "a budget line's period is day, week or month",
        remedy: "name one of the three"},
       {:nisaba_cap_invalid, "a budget line's cap is nano-dollars, zero or more, or none",

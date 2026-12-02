@@ -124,3 +124,10 @@ Billing the screening under `regression` would hide from her a process she start
 
 ## #27
 An estimate at list prices says what a pace would cost on a model; what it does cost now is the ledger's, and an envelope is set against the second.
+
+## #28
+A strong dispatch waits on every strong handler there is, not on the ones that read what it wrote, so a metered call was as slow as the slowest projection in the platform, and under a loaded database one of forty was always slow. The ledger's only reader of its own events is its projection; waiting on that keeps the guarantee the next budget check needs and drops the forty-handler wait nobody needed. Snapshots are the same fix for the load side: a stream that gains an event for every call never stops growing, and a restart should not replay a resident's whole spending history before her next call.
+
+## #29
+"Not recorded" was false: the event was in the log, so the cost was never lost, and failing the call threw away a reply the witness had paid for. A failure line that says neither which call nor what it waited on sends whoever reads it to the database to find out, which is the read the line exists to spare. Sending a record again is only safe when a second copy cannot count twice, so the aggregate remembers the refs it has recorded.
+

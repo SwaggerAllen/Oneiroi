@@ -872,3 +872,18 @@ A judge's reasoning over another resident's candidates is hers until she shares 
 
 ## #120
 The platform could rule itself out as the author of a corrupted context but could not show the input, because the assembled text is kept nowhere and keeping it would keep words the resident never chose to keep. A digest and a length keep nothing readable and still settle the question: what was sent either matches what should have been, or does not.
+
+## #121
+"No such failure" for one he settled a moment ago in the other view is true of the open list and false of what he is looking at; naming how it was settled lets either view say so instead of showing an error. A timed-out wait reported as a failure invited a second settle that the aggregate would refuse, for an act that had worked.
+
+## #122
+On 2026-12-01 production's database (0.5 CPU, 1 GB, 256 MB of shared buffers, 5.6 GB of data) was out of breath with the work queue paused: `kumbukumbu_retrieval_use` (1.82M rows) had served 15,725 seq scans reading 5.19 billion tuples, `kumbukumbu_context_injection` (1.40M rows, 532 MB) 19,087 reading 2.0 billion, `kumbukumbu_message` (271k rows) 19,877 reading 1.0 billion, with heap cache hits of 44 to 48%, so most of those pages came from disk. The indexes were written for a policy that would narrow by resident first, but the policy is an OR that also admits the platform and the account, which no index can drive; the reads name the session or the turn, so they found no index or only one they had to read end to end. Leading each index with the column the read names serves every scope at once. On a seeded copy (280k messages, 1.4M injections, 1.82M uses) the chat's `drew_on` went from 290 ms to 1.3 ms, a page of messages from 34 ms to 0.2 ms, a turn's injections from 106 ms to 0.05 ms, a turn's feedback from 66 ms to 0.03 ms. The page's count needs only the turns the page shows; counting the session's whole history on every page read grew with the conversation and bought nothing the page used.
+
+## #123
+The counts grew a row a use, some 26 a turn, and every read of them summed all 1.82 million rows: 15,725 sequential scans and 5.19 billion tuples by 2026-12-01, on a database whose cache held under half the table. The answer never needed the rows, only their sums, and a sum can be kept where the rows are written for the price of one upsert a turn. Adding only what was inserted keeps the fold safe to replay; summing at the read keeps the scopes reading what they read; and keying by the party rather than the policy column keeps a fork from colliding with itself.
+
+## #124
+A delivery is decided against who is in its audience at that moment; for a
+house that is its members, read elsewhere, but a succession's roster moves
+as judges join and leave, and the decision must name the people who will
+read the words, not the ones who were there when the workspace opened.

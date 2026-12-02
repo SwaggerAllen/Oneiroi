@@ -27,6 +27,7 @@ defmodule Oneiroi.Janus.Successions do
   alias Oneiroi.Janus.Error
   alias Oneiroi.Janus.Events
   alias Oneiroi.Janus.Judges
+  alias Oneiroi.Janus.Promotion
   alias Oneiroi.Janus.Readiness
   alias Oneiroi.Janus.Rites
   alias Oneiroi.Janus.Steps
@@ -38,6 +39,7 @@ defmodule Oneiroi.Janus.Successions do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba
   alias Oneiroi.Scope
+  alias Oneiroi.Seshat
   alias Oneiroi.SimaQian
 
   @actor Actor.new(:job, "janus")
@@ -581,62 +583,109 @@ defmodule Oneiroi.Janus.Successions do
     end
   end
 
-  @doc "Her choice for C0, in it at once; returns its number."
+  @doc """
+  Her choice for C0, in it at once; returns its number. Promoted into
+  her succession's workspace as her act (janus#103): a citation that
+  resolves for nobody, a record that is no whole file, one her
+  repository holds no words of, or one her policy keeps from the roster
+  is refused now, by name, and nothing is copied. Copied only once the
+  select would land, so a refused select leaves nothing in the
+  workspace, and nothing is written there before the fork (janus#39).
+  """
   @spec select_c0(String.t(), String.t(), String.t() | nil, Actor.t()) ::
           {:ok, pos_integer()} | {:error, term()}
   def select_c0(resident_id, citation, label, actor) do
-    with :ok <- readable_by_her(resident_id, citation),
-         do:
-           numbered(%Commands.SelectC0{
-             actor: actor,
-             at: Clock.now(),
-             id: resident_id,
-             citation: citation,
-             label: label
-           })
+    command = %Commands.SelectC0{
+      actor: actor,
+      at: Clock.now(),
+      id: resident_id,
+      citation: citation,
+      label: label
+    }
+
+    with :ok <- would(resident_id, command),
+         {:ok, copy} <- promote(resident_id, citation),
+         do: numbered(%{command | copy: copy})
   end
 
-  @doc "A proposal for C0, waiting on her; returns its number."
+  @doc "A proposal for C0, waiting on her; returns its number. Refused now when it resolves for nobody (janus#103); promoted when she accepts it."
   @spec propose_c0(String.t(), String.t(), String.t() | nil, Actor.t()) ::
           {:ok, pos_integer()} | {:error, term()}
   def propose_c0(resident_id, citation, label, actor) do
-    with :ok <- readable_by_her(resident_id, citation),
-         do:
-           numbered(%Commands.ProposeC0{
-             actor: actor,
-             at: Clock.now(),
-             id: resident_id,
-             citation: citation,
-             label: label
-           })
+    command = %Commands.ProposeC0{
+      actor: actor,
+      at: Clock.now(),
+      id: resident_id,
+      citation: citation,
+      label: label
+    }
+
+    with :ok <- would(resident_id, command),
+         :ok <- resolves(resident_id, citation),
+         do: numbered(command)
   end
 
-  # A record of the house goes into C0 only when she can read it as it
-  # stands (janus#43): her house, an audience that holds her. Her own
-  # records are read at the freeze, as before.
-  defp readable_by_her(resident_id, citation) when is_binary(citation) do
-    case C0.house_words(resident_id, citation) do
-      {:ok, _content} -> :ok
-      :not_house -> :ok
-      {:error, _} -> {:error, Error.new(:janus_c0_unreadable, :janus_c0_house_unreadable)}
+  # Whether the act would land on the succession as it stands: the
+  # aggregate's own rules, asked of its state, nothing dispatched.
+  defp would(resident_id, command) do
+    state =
+      Commanded.aggregate_state(
+        Oneiroi.Commanded,
+        :"Elixir.Oneiroi.Janus.Succession",
+        "succession-" <> resident_id
+      )
+
+    case Succession.execute(state, command) do
+      {:error, _} = refused -> refused
+      _events -> :ok
     end
   end
 
-  defp readable_by_her(_resident_id, _citation), do: :ok
+  defp promote(resident_id, citation) do
+    case status(resident_id) do
+      %{episode: episode} -> Promotion.promote(resident_id, episode, citation)
+      nil -> {:error, no_succession()}
+    end
+  end
 
-  @doc "Her yes or no to a proposal for C0, with why."
+  defp resolves(resident_id, citation) do
+    case status(resident_id) do
+      %{episode: episode} -> Promotion.check(resident_id, episode, citation)
+      nil -> :ok
+    end
+  end
+
+  @doc "Her yes or no to a proposal for C0, with why. Her yes promotes it into her workspace as her act (janus#103), refused as her select would be."
   @spec answer_c0(String.t(), integer(), boolean(), String.t(), Actor.t()) ::
           :ok | {:error, term()}
-  def answer_c0(resident_id, number, accept, note, actor),
-    do:
-      done(%Commands.AnswerC0{
-        actor: actor,
-        at: Clock.now(),
-        id: resident_id,
-        number: number,
-        accept: accept == true,
-        note: note
-      })
+  def answer_c0(resident_id, number, accept, note, actor) do
+    command = %Commands.AnswerC0{
+      actor: actor,
+      at: Clock.now(),
+      id: resident_id,
+      number: number,
+      accept: accept == true,
+      note: note
+    }
+
+    with :ok <- would(resident_id, command),
+         {:ok, copy} <- accepted_copy(resident_id, command),
+         do: done(%{command | copy: copy})
+  end
+
+  defp accepted_copy(_resident_id, %{accept: false}), do: {:ok, nil}
+
+  defp accepted_copy(resident_id, %{number: number}) do
+    with %{episode: episode} <- status(resident_id),
+         %{citation: citation} <-
+           resident_id
+           |> Scope.resident(fn -> Store.items(episode) end)
+           |> Enum.find(&(&1.number == number)) do
+      Promotion.promote(resident_id, episode, citation)
+    else
+      _none -> {:ok, nil}
+    end
+  end
 
   @doc "She takes an item out of C0, with why."
   @spec remove_c0(String.t(), integer(), String.t(), Actor.t()) :: :ok | {:error, term()}
@@ -884,6 +933,10 @@ defmodule Oneiroi.Janus.Successions do
              witness: witness,
              note: note
            }) do
+      # C0 as frozen, written into her succession's workspace as her
+      # act (janus#103): what the roster reads beside the copies. A
+      # failure there is logged; the freeze stands on its own record.
+      _ = c0_file(resident_id, bundle, digest)
       # Her freeze opens her packet's sealed turn (janus#44), once: a
       # freeze after an unfreeze (janus#46) opens no second thread.
       _ = wake(resident_id, :c0_frozen)
@@ -891,6 +944,25 @@ defmodule Oneiroi.Janus.Successions do
       :ok
     end
   end
+
+  defp c0_file(resident_id, bundle, digest) when is_binary(bundle) do
+    with %{episode: episode} <- status(resident_id),
+         ws = Promotion.workspace_id(resident_id, episode),
+         %{state: "open"} <- Gaia.workspace(ws),
+         {:ok, _} <-
+           Seshat.succession_write_c0(Actor.new(:resident, resident_id), ws, bundle, digest) do
+      :ok
+    else
+      {:error, reason} ->
+        Logger.warning("janus: C0 not written to the workspace: #{inspect(reason)}")
+        :ok
+
+      _no_workspace ->
+        :ok
+    end
+  end
+
+  defp c0_file(_resident_id, _bundle, _digest), do: :ok
 
   @doc """
   She reopens C0 before any screening ran on it (janus#46), with her

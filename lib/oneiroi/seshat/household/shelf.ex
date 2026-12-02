@@ -15,6 +15,7 @@ defmodule Oneiroi.Seshat.Household.Shelf do
   alias Oneiroi.Seshat.Household.Reading
   alias Oneiroi.Seshat.HouseWorking
   alias Oneiroi.Seshat.Kinds
+  alias Oneiroi.Seshat.Workspace
   alias Oneiroi.Sunna
 
   @contract "CONTRACT.md"
@@ -23,16 +24,23 @@ defmodule Oneiroi.Seshat.Household.Shelf do
   @page 50
 
   @doc false
-  def shelf(%Actor{} = actor, from \\ 0) do
-    with {:ok, household_id} <- Core.household(actor),
-         {:ok, view} <- Core.provision(household_id) do
-      ballots = Map.new(Gaia.household_contract(household_id).ballots, &{&1.thread, &1})
+  # `space:` names the workspace (seshat#118): the house, the default, or
+  # `{:succession, id}`, whose shelf has no ballots and whose own file is
+  # WORKSPACE.md.
+  def shelf(%Actor{} = actor, from \\ 0, opts \\ []) do
+    with {:ok, w} <- Core.workspace(actor, Keyword.get(opts, :space, :house)),
+         household_id = w.id,
+         {:ok, view} <- Core.provision(w) do
+      ballots =
+        if Workspace.runs?(w, :ballots),
+          do: Map.new(Gaia.household_contract(household_id).ballots, &{&1.thread, &1}),
+          else: %{}
 
       threads =
         view
         |> Files.thread_ids()
         |> Enum.map(&Files.thread_summary(view, &1, ballots))
-        |> Enum.filter(&Reading.visible?(actor, household_id, &1.ids))
+        |> Enum.filter(&Reading.visible?(actor, w, &1.ids))
         # Last updated first (the witness, 2026-11-19: "sort by last
         # updated, not created"): a reply brings its thread up.
         |> Enum.sort_by(&{&1.last_reply_at || &1.posted_at, &1.path}, :desc)
@@ -40,7 +48,7 @@ defmodule Oneiroi.Seshat.Household.Shelf do
       documents =
         view
         |> Files.documents()
-        |> Enum.filter(&Reading.visible?(actor, household_id, [&1.by_id]))
+        |> Enum.filter(&Reading.visible?(actor, w, [&1.by_id]))
 
       items = threads ++ documents
       page = items |> Enum.drop(from) |> Enum.take(@page)
@@ -49,8 +57,8 @@ defmodule Oneiroi.Seshat.Household.Shelf do
        %{
          household_id: household_id,
          # Its name for citations (gaia#44), nil until a witness names it.
-         slug: Gaia.household_slug(household_id),
-         contract: @contract,
+         slug: w.slug,
+         contract: if(Workspace.runs?(w, :contract), do: @contract, else: "WORKSPACE.md"),
          total: length(items),
          from: from,
          next: if(from + @page < length(items), do: from + @page),
@@ -61,18 +69,19 @@ defmodule Oneiroi.Seshat.Household.Shelf do
   end
 
   @doc false
-  def files(%Actor{} = actor) do
-    with {:ok, household_id} <- Core.household(actor),
-         {:ok, view} <- Core.provision(household_id) do
-      ballots = Map.new(Gaia.household_contract(household_id).ballots, &{&1.thread, &1})
+  # `space:` names the workspace (seshat#114): the house, the default, or
+  # `{:succession, id}`, its own file WORKSPACE.md.
+  def files(%Actor{} = actor, opts \\ []) do
+    with {:ok, w} <- Core.workspace(actor, Keyword.get(opts, :space, :house)),
+         household_id = w.id,
+         {:ok, view} <- Core.provision(w) do
+      ballots =
+        if Workspace.runs?(w, :ballots),
+          do: Map.new(Gaia.household_contract(household_id).ballots, &{&1.thread, &1}),
+          else: %{}
 
       own =
-        for {path, title} <- [
-              {@contract, "The household contract"},
-              {@beats, "The household's beats"},
-              # The old work queues as they stood at the cutover (sunna#84).
-              {@cutover, "The work queue at cutover"}
-            ],
+        for {path, title} <- own_files(w),
             Files.has?(view, path),
             do: file_row("house", path, title, nil, nil)
 
@@ -98,7 +107,7 @@ defmodule Oneiroi.Seshat.Household.Shelf do
       present = rows |> Enum.map(& &1.kind) |> MapSet.new()
 
       kinds =
-        ([%{kind: "house", label: "The house"}] ++
+        ([%{kind: "house", label: own_label(w)}] ++
            for(
              k <- Kinds.shelf(),
              Map.get(k, :household, false),
@@ -109,13 +118,33 @@ defmodule Oneiroi.Seshat.Household.Shelf do
 
       {:ok,
        %{
-         household_id: household_id,
+         household_id: w.household_id,
          kinds: Enum.filter(kinds, &MapSet.member?(present, &1.kind)),
          documents: rows,
          unadopted: []
-       }}
+       }
+       |> with_workspace(w)}
     end
   end
+
+  defp own_files(%Workspace{kind: :succession}),
+    do: [{"WORKSPACE.md", "The succession's workspace"}]
+
+  defp own_files(_house),
+    do: [
+      {@contract, "The household contract"},
+      {@beats, "The household's beats"},
+      # The old work queues as they stood at the cutover (sunna#84).
+      {@cutover, "The work queue at cutover"}
+    ]
+
+  defp own_label(%Workspace{kind: :succession}), do: "The workspace"
+  defp own_label(_house), do: "The house"
+
+  defp with_workspace(files, %Workspace{kind: :succession} = w),
+    do: Map.put(files, :workspace_id, w.id)
+
+  defp with_workspace(files, _house), do: files
 
   # In a resident's records human/ is the witness's own ("Yours"); in the
   # house it is every witness's, a folder each (seshat#81).
@@ -141,8 +170,8 @@ defmodule Oneiroi.Seshat.Household.Shelf do
 
   @doc false
   def working(%Actor{} = actor) do
-    with {:ok, household_id} <- Core.household(actor) do
-      names = Map.new(Gaia.household_members(household_id), &{&1.id, &1.name})
+    with {:ok, %{id: household_id, members: members}} <- Core.workspace(actor) do
+      names = Map.new(members, &{&1.id, &1.name})
 
       {:ok,
        for(
@@ -154,8 +183,7 @@ defmodule Oneiroi.Seshat.Household.Shelf do
 
   @doc false
   def activity(%Actor{} = actor, resident_id \\ nil) do
-    with {:ok, household_id} <- Core.household(actor) do
-      members = Gaia.household_members(household_id)
+    with {:ok, %{id: household_id, members: members}} <- Core.workspace(actor) do
       names = Map.new(members, &{&1.id, &1.name})
       residents = for %{kind: "resident", id: id} <- members, do: id
       ids = filtered(members, residents, resident_id)
@@ -257,7 +285,7 @@ defmodule Oneiroi.Seshat.Household.Shelf do
 
   @doc false
   def name(%Actor{} = actor, slug) do
-    with {:ok, household_id} <- Core.household(actor),
+    with {:ok, %{household_id: household_id}} <- Core.workspace(actor),
          :ok <- Gaia.name_household(household_id, to_string(slug || ""), actor),
          do: shelf(actor)
   end

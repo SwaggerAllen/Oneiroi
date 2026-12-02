@@ -878,9 +878,10 @@ export const api = {
       'GET',
       `/v1/residents/${residentId}/capture-failures`,
     ),
-  // Settle a failed turn (brain#88's Dismiss): marked lost, with a note.
+  // Settle a failed turn (brain#88's Dismiss): marked lost, with a note;
+  // one settled already, in the chat or the bell, answers how (brain#143).
   resolveFailure: (residentId: string, key: string, turnRef: string, note: string) =>
-    call<void>('POST', `/v1/residents/${residentId}/capture-failures/${encodeURIComponent(turnRef)}`, { key, how: 'marked_lost', note }),
+    call<{ already?: string } | undefined>('POST', `/v1/residents/${residentId}/capture-failures/${encodeURIComponent(turnRef)}`, { key, how: 'marked_lost', note }),
   // Run a failed turn again as what it was (brain#89): 202 with what it started.
   retryFailure: (residentId: string, turnRef: string) =>
     call<{ started: string }>('POST', `/v1/residents/${residentId}/capture-failures/${encodeURIComponent(turnRef)}/retry`),
@@ -1231,6 +1232,16 @@ export const api = {
     call<void>('POST', `/v1/residents/${residentId}/succession/workspace/remark`, { step, text }),
   successionTurn: (residentId: string, step: ThreadStep, to: string, text: string, private_: boolean) =>
     call<void>('POST', `/v1/residents/${residentId}/succession/workspace/handoff`, { step, to, text, private: private_ }),
+  // Her succession's own workspace repository (seshat#114, #118), read and
+  // written as the house's: the house's screens mount it by a space.
+  workspaceShelf: (residentId: string, from = 0) => call<HouseShelf>('GET', `/v1/residents/${residentId}/succession/workspace/shelf?from=${from}`),
+  workspaceFiles: (residentId: string) => call<LibraryIndex>('GET', `/v1/residents/${residentId}/succession/workspace/files`),
+  workspaceRead: (residentId: string, path: string) =>
+    call<HouseDoc>('GET', `/v1/residents/${residentId}/succession/workspace/read?path=${encodeURIComponent(path)}`),
+  workspacePost: (residentId: string, post: { title?: string; content: string; doc?: string }) =>
+    call<{ path: string }>('POST', `/v1/residents/${residentId}/succession/workspace/posts`, post),
+  workspaceReply: (residentId: string, thread: string, content: string) =>
+    call<{ number: number }>('POST', `/v1/residents/${residentId}/succession/workspace/replies`, { thread, content }),
   /** Judging's progress, judge by judge, counts only (janus#59). */
   successionJudgingProgress: (residentId: string) =>
     call<{ progress: JudgingProgress | null }>('GET', `/v1/residents/${residentId}/succession/judging/progress`),

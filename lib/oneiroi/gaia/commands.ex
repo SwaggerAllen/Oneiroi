@@ -281,4 +281,25 @@ defmodule Oneiroi.Gaia.Commands do
   defmodule OptIntoRounds do
     use Oneiroi.Command, fields: [:id, :thread, :resident_id], bounds: [thread: 255]
   end
+
+  # ---- the workspace registry (gaia#61) ----
+
+  defmodule OpenWorkspace do
+    use Oneiroi.Command,
+      fields: [:id, :kind, :household_id, :resident_id, :episode, :dry_run],
+      decision: true,
+      bounds: [kind: 32]
+  end
+
+  defmodule AdmitWorkspaceMember do
+    use Oneiroi.Command, fields: [:id, :role, :member_id], decision: true, bounds: [role: 16]
+  end
+
+  defmodule LeaveWorkspaceMember do
+    use Oneiroi.Command, fields: [:id, :role, :member_id], decision: true, bounds: [role: 16]
+  end
+
+  defmodule CloseWorkspace do
+    use Oneiroi.Command, fields: [:id, :outcome], decision: true, bounds: [outcome: 16]
+  end
 end

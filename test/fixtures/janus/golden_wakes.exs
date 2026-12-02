@@ -60,6 +60,17 @@
   ],
   [
     worker: "WakeWorker",
+    resident: "<lily>",
+    of: "<lily>",
+    for: "tags",
+    session: nil,
+    kind: nil,
+    note:
+      {"055a0270800510dddc1ca27781d631a58128ef1bca063677d4a536465efd2e89",
+       "[dry] Step: your tags. Your tags are a step of their own, open now"}
+  ],
+  [
+    worker: "WakeWorker",
     resident: "<scarlett>",
     of: "<lily>",
     for: "invited:resident:<scarlett>",
@@ -101,17 +112,6 @@
     note:
       {"79283f78c1abc15b4c92d3f4e335fc2f15a5a7c44c43dc911cdaccd0857ba1a7",
        "[dry] Your questions are set. Now C0, what matters, frozen as your"}
-  ],
-  [
-    worker: "WakeWorker",
-    resident: "<lily>",
-    of: "<lily>",
-    for: "tags",
-    session: nil,
-    kind: nil,
-    note:
-      {"cc98a86c33a811ae9762837c89b4d522057c1f50f1205bb07a37e4db2a5569e3",
-       "[dry] Step: your tags. Your question set is closed; your tags are "}
   ],
   [
     worker: "WakeWorker",
@@ -366,7 +366,7 @@
     session: nil,
     kind: nil,
     note:
-      {"ff0ac4494822618df7467024c8892e7649e6ba75d9246b4dc02b0f0f7bdbdb57",
+      {"5261559a7ec71ef4c990f21c8cbacaadeddd4b4e98180fea1baed0d75c5ba00b",
        "[dry] Before anything is asked of you: she chose what matters (C0)"}
   ],
   [

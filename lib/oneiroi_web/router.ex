@@ -235,6 +235,20 @@ defmodule OneiroiWeb.Router do
 
       post("/residents/:id/succession/workspace/remark", SuccessionController, :workspace_remark)
       post("/residents/:id/succession/workspace/handoff", SuccessionController, :handoff)
+      # The succession's workspace repository (seshat#114), its roster's alone.
+      get("/residents/:id/succession/workspace/files", SuccessionWorkspaceController, :files)
+      get("/residents/:id/succession/workspace/shelf", SuccessionWorkspaceController, :shelf)
+      get("/residents/:id/succession/workspace/read", SuccessionWorkspaceController, :read)
+      get("/residents/:id/succession/workspace/search", SuccessionWorkspaceController, :search)
+      post("/residents/:id/succession/workspace/posts", SuccessionWorkspaceController, :post)
+      post("/residents/:id/succession/workspace/replies", SuccessionWorkspaceController, :reply)
+
+      post(
+        "/residents/:id/succession/workspace/promote",
+        SuccessionWorkspaceController,
+        :promote
+      )
+
       get("/residents/:id/succession/room", SuccessionController, :room)
       post("/residents/:id/succession/room", SuccessionController, :room_act)
       post("/residents/:id/succession/drafts", SuccessionController, :draft)

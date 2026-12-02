@@ -397,6 +397,49 @@ defmodule Oneiroi.Gaia.Store do
     end
   end
 
+  defmodule Workspace do
+    @moduledoc """
+    A workspace (gaia#61): a succession's own repository and roster, its
+    parent household, the resident it is for, the episode, whether a dry
+    run, and its state (open, archived, removed). Platform-scoped as the
+    household is; a member reaches it through a membership row.
+    """
+    use Ecto.Schema
+    @primary_key {:id, :binary_id, autogenerate: false}
+    schema "gaia_workspace" do
+      field(:kind, :string)
+      field(:household_id, :binary_id)
+      field(:resident_id, :binary_id)
+      field(:episode, :integer)
+      field(:dry_run, :boolean, default: false)
+      field(:state, :string)
+      field(:opened_at, :utc_datetime_usec)
+      field(:closed_at, :utc_datetime_usec)
+    end
+  end
+
+  defmodule WorkspaceWitness do
+    @moduledoc "A witness's place on a workspace's roster (gaia#61): the account's own row."
+    use Ecto.Schema
+    @primary_key false
+    schema "gaia_workspace_witness" do
+      field(:workspace_id, :binary_id, primary_key: true)
+      field(:account_id, :binary_id, primary_key: true)
+      field(:joined_at, :utc_datetime_usec)
+    end
+  end
+
+  defmodule WorkspaceResident do
+    @moduledoc "A resident's place on a workspace's roster (gaia#61): the resident's own row."
+    use Ecto.Schema
+    @primary_key false
+    schema "gaia_workspace_resident" do
+      field(:workspace_id, :binary_id, primary_key: true)
+      field(:resident_id, :binary_id, primary_key: true)
+      field(:joined_at, :utc_datetime_usec)
+    end
+  end
+
   defmodule Invite do
     @moduledoc "An invite code's SKU and its standing (gaia#18), platform-scoped; the code only as its hash."
     use Ecto.Schema

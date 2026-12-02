@@ -32,6 +32,7 @@ defmodule Oneiroi.SimaQian do
       Oneiroi.Kumbukumbu,
       Oneiroi.Nisaba,
       Commanded,
+      Commanded.Event.Handler,
       Commanded.Event.Upcaster,
       Ecto,
       Ecto.Query,
@@ -80,6 +81,7 @@ defmodule Oneiroi.SimaQian do
   alias Oneiroi.SimaQian.LogCopy
   alias Oneiroi.SimaQian.Originals
   alias Oneiroi.SimaQian.Rebuild
+  alias Oneiroi.SimaQian.RecordFiles
   alias Oneiroi.SimaQian.Repos
 
   @impl Oneiroi.Component
@@ -94,6 +96,12 @@ defmodule Oneiroi.SimaQian do
        tag: :bound,
        usage:
          "the largest ChatGPT export zip the upload takes, in bytes (sima-qian#47); a heavy export runs to a gigabyte, most of it media this import does not unpack"},
+      {:record_file_bytes, "SIMA_QIAN_RECORD_FILE_BYTES",
+       cast: :integer,
+       default: "262144",
+       tag: :bound,
+       usage:
+         "how large a session's own file under records/transcripts/ grows before it stops and points to its turns' files (sima-qian#78): a main session runs to megabytes, and it is rewritten on every turn"},
       {:root, "SIMA_QIAN_ROOT",
        default: "/var/lib/oneiroi/sima_qian",
        usage:
@@ -260,7 +268,15 @@ defmodule Oneiroi.SimaQian do
   def processes, do: [{:sima_qian_blobs, :local}]
 
   @impl Oneiroi.Component
-  def children, do: [Oneiroi.SimaQian.Repos.Cache, Oneiroi.SimaQian.GiteaMigration]
+  def children,
+    do: [
+      Oneiroi.SimaQian.Repos.Cache,
+      Oneiroi.SimaQian.GiteaMigration,
+      # A workspace's readers on Gitea follow its roster (sima-qian#76).
+      Oneiroi.SimaQian.Handlers.WorkspaceReaders,
+      # A record that is not a file rendered as one on its write (sima-qian#78).
+      Oneiroi.SimaQian.Handlers.RecordFiles
+    ]
 
   @impl Oneiroi.Component
   def oban_queues do
@@ -269,7 +285,11 @@ defmodule Oneiroi.SimaQian do
        cron: [
          {"0 3 * * *", Oneiroi.SimaQian.BackupWorker},
          {"30 4 * * *", Oneiroi.SimaQian.AttestationWorker}
-       ]}
+       ]},
+      # A read taken back on Gitea when a witness leaves a workspace (sima-qian#76).
+      {:sima_qian_gitea, []},
+      # Each record's own file, rendered on its write, and their backfill (sima-qian#78).
+      {:sima_qian_records, []}
     ]
   end
 
@@ -299,6 +319,16 @@ defmodule Oneiroi.SimaQian do
   @doc "Exports, commits by class with the attestation trailers, and pushes; the nightly job's unit."
   @spec backup(String.t(), Oneiroi.Actor.t()) :: {:ok, map()} | {:error, term()}
   defexport(backup(resident_id, actor), do: Backup.run(resident_id, actor))
+
+  @doc ~s{Renders one record's own file(s) into her repository now (sima-qian#78): "transcript" with a key, "turn" with a key and a turn, "bookmark", "letter" or "self_letter" with a number.}
+  @spec render_record(String.t(), String.t(), map()) :: :ok | {:error, term()}
+  defexport(render_record(resident_id, record, args),
+    do: RecordFiles.write(resident_id, record, args)
+  )
+
+  @doc "Where a record's own file is in her repository (sima-qian#78): `:transcript` by key, `:turn` by `{key, ref}`, `:bookmark`, `:letter`, `:self_letter` by number."
+  @spec record_path(atom(), term()) :: String.t()
+  defexport(record_path(kind, key), do: RecordFiles.path(kind, key))
 
   @doc "Removes the working repository of a resident deleted before their first turn (agathos-daimon#49); the log keeps the tombstone."
   @spec discard_repository(String.t()) :: :ok

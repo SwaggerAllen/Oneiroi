@@ -171,7 +171,7 @@ defmodule Oneiroi.Janus.TagsTest do
              List.wrap(Preparation.execute(cur, %{set | slug: "late", tag_id: "t-3"}))
   end
 
-  test "tags are their own step: her set's close wakes her for them, and a tag after it reopens nothing (janus#96)",
+  test "tags are their own step: her set's close, her picks not yet done, wakes her for them, and a tag after it reopens nothing (janus#96, #101)",
        ctx do
     ctx = Succession.advance(ctx, :pooled)
     id = ctx.id
@@ -183,7 +183,7 @@ defmodule Oneiroi.Janus.TagsTest do
 
     assert [%{"note" => note}] = wakes(id, "tags")
     assert note =~ "Step: your tags."
-    assert note =~ "need nothing reopened"
+    assert note =~ "never needs the set reopened"
     assert Janus.Successions.still?(id, "tags")
 
     {:ok, o} = Janus.workspace(id, her)
@@ -197,6 +197,35 @@ defmodule Oneiroi.Janus.TagsTest do
     {:ok, o} = Janus.workspace(id, her)
     assert %{version: ^version, open: false} = Enum.find(o.steps, &(&1.step == "questions"))
     assert %{live: 1} = Enum.find(o.steps, &(&1.step == "tags"))
+  end
+
+  # The dry run of 2026-12-01 (the witness: "I don't think the tags or C0
+  # got their wake for the original resident"): her picks done first, then
+  # her panel and her questions, the set waiting on her judges' marks. The
+  # tags are open from the fork, so they are hers to set while it waits.
+  test "in a real run's order her picks done wake her once for her tags, while her set is still with her judges (janus#101)",
+       ctx do
+    ctx = Succession.advance(ctx, :pooled, finish_pool: true)
+    id = ctx.id
+    her = ctx.lily.actor
+
+    assert tool(ctx.lily, "succession_panel", %{action: "invite", name: "Scarlett"}) =~ "invited"
+    assert tool(ctx.scarlett, "succession_panel", %{action: "join", resident: "Lily"}) =~ "joined"
+    {:ok, 1} = Janus.add_question(id, "Write today's first line.", her)
+    :ok = Janus.open_questions(id, nil, her)
+
+    # Her set is with her judges, nobody ready: her tags are open, and she is told.
+    assert [%{"note" => note}] = wakes(id, "tags")
+    assert note =~ "Step: your tags."
+    assert note =~ "whatever your question set's state"
+    refute note =~ "Your question set is closed"
+    assert Janus.Successions.still?(id, "tags")
+
+    # Her judges ready and her set closed: the tags' wake is not sent again.
+    :ok = Janus.mark_ready(id, true, ctx.andrew, action: "questions")
+    :ok = Janus.mark_ready(id, true, ctx.scarlett.actor, action: "questions")
+    :ok = Janus.finish_step(id, "questions", nil, her)
+    assert [_once] = wakes(id, "tags")
   end
 
   defp wakes(id, for) do

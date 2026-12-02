@@ -40,6 +40,14 @@ defmodule Oneiroi.SimaQian.Gitea do
               repo :: String.t(),
               login :: String.t()
             ) :: :ok | {:error, term()}
+  # A witness off a workspace's roster loses read on its repository
+  # (sima-qian#76): done when the grant is already gone.
+  @callback revoke_read(
+              inst :: String.t(),
+              org :: String.t(),
+              repo :: String.t(),
+              login :: String.t()
+            ) :: :ok | {:error, term()}
   @callback set_password(inst :: String.t(), login :: String.t(), password :: String.t()) ::
               :ok | {:error, term()}
   @callback remote(inst :: String.t(), org :: String.t(), repo :: String.t()) ::
@@ -62,6 +70,13 @@ defmodule Oneiroi.SimaQian.Gitea do
               repo :: String.t()
             ) :: :ok | {:error, term()}
   @callback delete_org(inst :: String.t(), org :: String.t()) :: :ok | {:error, term()}
+  # A succession's workspace at its end (sima-qian#75): a real one's
+  # archived (kept, read only), a dry run's deleted; either is done when
+  # the repository is already so, or gone.
+  @callback archive_repo(inst :: String.t(), org :: String.t(), repo :: String.t()) ::
+              :ok | {:error, term()}
+  @callback delete_repo(inst :: String.t(), org :: String.t(), repo :: String.t()) ::
+              :ok | {:error, term()}
 
   @house "house"
   # A succession's fork copies (sima-qian#73, #74): an organization of
@@ -98,6 +113,18 @@ defmodule Oneiroi.SimaQian.Gitea do
   """
   def locate({:household, household_id}),
     do: {:ok, {instance(household_id), org(household_id), @house}}
+
+  # A succession's workspace (sima-qian#75): in its parent household's
+  # organization, named for the resident it is for and its episode, so a
+  # name is the registry row's alone and a later succession's is another.
+  def locate({:workspace, workspace_id}) do
+    with %{household_id: household_id} = w <- Gaia.workspace(workspace_id),
+         {:ok, resident} <- AgathosDaimon.fetch(w.resident_id) do
+      {:ok, {instance(household_id), org(household_id), workspace_name(resident.slug, w.episode)}}
+    else
+      _none -> {:error, Error.new(:sima_qian_gitea_failed, :sima_qian_gitea_workspace_unlocated)}
+    end
+  end
 
   def locate({:resident, resident_id}) do
     case AgathosDaimon.fetch(resident_id) do
@@ -137,6 +164,17 @@ defmodule Oneiroi.SimaQian.Gitea do
          do: grant_witnesses(inst, org, @house, household_id)
   end
 
+  # A workspace's repository: read granted per repository to the roster's
+  # witnesses alone (sima-qian#75), never to the household's witnesses
+  # as such.
+  def ensure({:workspace, workspace_id} = repo) do
+    with {:ok, {inst, org, name}} <- locate(repo),
+         :ok <- client().ensure_org(inst, org),
+         :ok <- client().ensure_repo(inst, org, name),
+         :ok <- client().protect(inst, org, name),
+         do: grant_roster(inst, org, name, workspace_id)
+  end
+
   def ensure({:resident, resident_id} = repo) do
     case locate(repo) do
       {:ok, {inst, @fork_prefix <> _ = org, name}} -> ensure_fork(inst, org, name)
@@ -150,6 +188,46 @@ defmodule Oneiroi.SimaQian.Gitea do
     with :ok <- client().ensure_org(inst, org),
          :ok <- client().ensure_repo(inst, org, name),
          do: client().protect(inst, org, name)
+  end
+
+  @doc "A workspace's repository name (sima-qian#75): `s-<resident slug>-<episode>`."
+  def workspace_name(slug, episode), do: "s-#{slug}-#{episode}"
+
+  @doc "Archives a workspace's repository on Gitea (sima-qian#75)."
+  def archive_repo({:workspace, _id} = repo) do
+    with {:ok, {inst, org, name}} <- locate(repo), do: client().archive_repo(inst, org, name)
+  end
+
+  @doc "Deletes a workspace's repository on Gitea (sima-qian#75); its organization, the household's, stays."
+  def delete_repo({:workspace, _id} = repo) do
+    with {:ok, {inst, org, name}} <- locate(repo), do: client().delete_repo(inst, org, name)
+  end
+
+  @doc """
+  A witness's read on a workspace's repository taken back (sima-qian#76):
+  when the witness leaves its roster, and for every witness on it at its
+  close. Nothing is sent while Gitea is not set up here.
+  """
+  def revoke({:workspace, _id} = repo, account_id) when is_binary(account_id) do
+    if configured?() do
+      with {:ok, {inst, org, name}} <- locate(repo),
+           do: client().revoke_read(inst, org, name, login(account_id))
+    else
+      :ok
+    end
+  end
+
+  @doc "Every roster witness's read on a workspace's repository taken back, at its close (sima-qian#76)."
+  def revoke_roster({:workspace, workspace_id} = repo) do
+    workspace_id
+    |> Gaia.workspace_members()
+    |> Enum.filter(&(&1.kind == "witness"))
+    |> Enum.reduce_while(:ok, fn m, :ok ->
+      case revoke(repo, m.id) do
+        :ok -> {:cont, :ok}
+        failed -> {:halt, failed}
+      end
+    end)
   end
 
   @doc "A fork copy's own organization (sima-qian#74)."
@@ -285,6 +363,18 @@ defmodule Oneiroi.SimaQian.Gitea do
   defp grant_witnesses(inst, org, repo, household_id) do
     household_id
     |> Gaia.household_members()
+    |> Enum.filter(&(&1.kind == "witness"))
+    |> Enum.reduce_while(:ok, fn m, :ok ->
+      case grant(inst, org, repo, m.id) do
+        :ok -> {:cont, :ok}
+        failed -> {:halt, failed}
+      end
+    end)
+  end
+
+  defp grant_roster(inst, org, repo, workspace_id) do
+    workspace_id
+    |> Gaia.workspace_members()
     |> Enum.filter(&(&1.kind == "witness"))
     |> Enum.reduce_while(:ok, fn m, :ok ->
       case grant(inst, org, repo, m.id) do

@@ -29,10 +29,12 @@ defmodule Oneiroi.Janus.Workspace do
   alias Oneiroi.Janus.Error
   alias Oneiroi.Janus.Events
   alias Oneiroi.Janus.Rites
+  alias Oneiroi.Janus.Roster
   alias Oneiroi.Janus.Steps
   alias Oneiroi.Janus.Store
   alias Oneiroi.Janus.Successions
   alias Oneiroi.Scope
+  alias Oneiroi.Seshat
 
   # The envelope and the pool are one page, one thread (the witness,
   # 2026-11-28): the envelope is the pool's first event.
@@ -281,7 +283,7 @@ defmodule Oneiroi.Janus.Workspace do
          {:ok, row} <- may_read(resident_id, step, viewer) do
       names = names(resident_id)
       me = party(viewer)
-      rows = Scope.resident(resident_id, fn -> Store.thread(row.episode, step) end)
+      rows = entries_of(resident_id, row, step)
       entries = Enum.map(rows, &entry_view(&1, me, names))
       {:ok, entries}
     end
@@ -386,7 +388,7 @@ defmodule Oneiroi.Janus.Workspace do
   # it again. The witness reads and remarks, and is never a turn.
   defp next_in_round(resident_id, step) do
     with %{} = row <- Successions.status(resident_id),
-         entries = Scope.resident(resident_id, fn -> Store.thread(row.episode, step) end),
+         entries = entries_of(resident_id, row, step),
          %{party: author, text: text} <-
            entries |> Enum.filter(&(&1.kind == "remark")) |> List.last() do
       since =
@@ -509,7 +511,10 @@ defmodule Oneiroi.Janus.Workspace do
          fork: fork(row),
          steps: Steps.rows(row, name),
          threads: thread_sizes(resident_id, row, audience),
-         excluded: excluded(resident_id, row, audience)
+         excluded: excluded(resident_id, row, audience),
+         # Its own workspace (janus#102), for the screens' reads and its
+         # channel, `workspace:<id>`; nil before her yes and once removed.
+         workspace_id: workspace_id(resident_id, row.episode)
        }}
     end
   end
@@ -527,21 +532,45 @@ defmodule Oneiroi.Janus.Workspace do
     end
   end
 
+  # Who reads the overview follows the workspace's roster (janus#102):
+  # her, her witness, and the judges on her panel as Gaia keeps them,
+  # never a housemate as such. Before the workspace is opened (a
+  # proposal waiting on her yes) her witness reads it beside her.
   defp readable(resident_id, %Actor{} = viewer) do
     row = Successions.status(resident_id)
-
-    member? =
-      case Gaia.resident_household(resident_id) do
-        %{id: household} -> Gaia.household_member?(household, viewer)
-        _none -> false
-      end
 
     cond do
       is_nil(row) -> {:error, Error.new(:janus_no_succession, :janus_workspace_none)}
       viewer.kind == :resident and viewer.id == resident_id -> {:ok, row}
-      member? -> {:ok, row}
+      on_roster?(resident_id, row.episode, viewer) -> {:ok, row}
       true -> {:error, Error.new(:janus_not_a_member, :janus_workspace_reader)}
     end
+  end
+
+  defp workspace_id(resident_id, episode) do
+    ws = Roster.workspace_id(resident_id, episode)
+
+    case Gaia.workspace(ws) do
+      %{state: state} when state != "removed" -> ws
+      _none -> nil
+    end
+  end
+
+  defp on_roster?(resident_id, episode, %Actor{kind: kind, id: id})
+       when kind in [:resident, :witness] do
+    ws = Roster.workspace_id(resident_id, episode)
+    k = Atom.to_string(kind)
+
+    case Gaia.workspace(ws) do
+      nil -> kind == :witness and her_witness?(resident_id, id)
+      _opened -> Enum.any?(Gaia.workspace_members(ws), &(&1.kind == k and &1.id == id))
+    end
+  end
+
+  defp on_roster?(_resident_id, _episode, _viewer), do: false
+
+  defp her_witness?(resident_id, account_id) do
+    match?({:ok, %{account_id: ^account_id}}, AgathosDaimon.fetch(resident_id))
   end
 
   # Each thread's size; the room's only for those who read it.
@@ -551,7 +580,12 @@ defmodule Oneiroi.Janus.Workspace do
     steps =
       if audience == "judge", do: ~w(pool questions c0 deliberation), else: ~w(pool questions c0)
 
-    Map.new(steps, &{&1, Map.get(counts, &1, 0)})
+    # A step's count is its thread's, the workspace's and what came before
+    # (janus#104); the room's the table's.
+    Map.new(steps, fn
+      "deliberation" -> {"deliberation", Map.get(counts, "deliberation", 0)}
+      step -> {step, length(entries_of(resident_id, row, step))}
+    end)
   end
 
   defp fork(%{forked_at: nil}), do: nil
@@ -631,6 +665,29 @@ defmodule Oneiroi.Janus.Workspace do
 
   defp names(resident_id),
     do: Map.new(Successions.panel_names(resident_id), &{&1.party, &1.name})
+
+  @doc false
+  # Every party of her succession by the name the house uses, for the
+  # step threads' lines in her workspace (janus#104).
+  def party_names(resident_id), do: names(resident_id)
+
+  # A thread's entries, oldest first (janus#104): the room's from the
+  # succession's own table, a step's from its thread in her workspace
+  # beside whatever the table holds from before it moved (or of a
+  # succession with no workspace), one entry by its place in the stream.
+  defp entries_of(resident_id, row, step) do
+    table = Scope.resident(resident_id, fn -> Store.thread(row.episode, step) end)
+
+    if step == "deliberation" do
+      table
+    else
+      ws = Roster.workspace_id(resident_id, row.episode)
+
+      (table ++ Seshat.succession_step_entries(ws, step))
+      |> Enum.uniq_by(& &1.seq)
+      |> Enum.sort_by(& &1.seq)
+    end
+  end
 
   defp act("questions"), do: "the question set's close"
   defp act(_c0), do: "the freeze"

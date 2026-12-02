@@ -97,6 +97,7 @@ defmodule Oneiroi.Seshat do
   alias Oneiroi.Seshat.Externals
   alias Oneiroi.Seshat.HouseCheckins
   alias Oneiroi.Seshat.Household
+  alias Oneiroi.Seshat.Household.StepThreads
   alias Oneiroi.Seshat.HouseholdBeats
   alias Oneiroi.Seshat.Index
   alias Oneiroi.Seshat.IndexWorker
@@ -283,11 +284,18 @@ defmodule Oneiroi.Seshat do
 
   @doc "The household's shelf as a member reads it, paged (seshat#61): the contract, the threads newest first, the documents."
   @spec household_shelf(Oneiroi.Actor.t(), non_neg_integer()) :: {:ok, map()} | {:error, term()}
-  defexport(household_shelf(actor, from), do: Household.shelf(actor, from))
+  defexport(household_shelf(actor, from, opts \\ []), do: Household.shelf(actor, from, opts))
 
   @doc "The household's repository as Records lists it (seshat#76): every file a member may read, in the library's shape."
-  @spec household_files(Oneiroi.Actor.t()) :: {:ok, map()} | {:error, term()}
-  defexport(household_files(actor), do: Household.files(actor))
+  @spec household_files(Oneiroi.Actor.t(), keyword()) :: {:ok, map()} | {:error, term()}
+  defexport(household_files(actor, opts \\ []), do: Household.files(actor, opts))
+
+  @doc "Whose succession a member means, as the `space:` the household functions take (seshat#114)."
+  @spec succession_space(Oneiroi.Actor.t(), String.t() | nil) ::
+          {:ok, {:succession, String.t()}} | {:error, term()}
+  defexport(succession_space(actor, resident \\ nil),
+    do: Household.succession_space(actor, resident)
+  )
 
   @doc """
   One thread with every reply, a document, or the contract, whole
@@ -300,9 +308,11 @@ defmodule Oneiroi.Seshat do
   defexport(household_read(actor, path, opts \\ []), do: Household.read(actor, path, opts))
 
   @doc "The house searched (seshat#80): threads, records and the charter, every term of q; only what the member may read."
-  @spec household_search(Oneiroi.Actor.t(), String.t(), String.t()) ::
+  @spec household_search(Oneiroi.Actor.t(), String.t(), String.t(), keyword()) ::
           {:ok, map()} | {:error, term()}
-  defexport(household_search(actor, q, scope), do: Household.search(actor, q, scope))
+  defexport(household_search(actor, q, scope, opts \\ []),
+    do: Household.search(actor, q, scope, opts)
+  )
 
   @doc "A witness names the house for citations (gaia#44), once; answers the shelf."
   @spec household_name(Oneiroi.Actor.t(), String.t()) :: {:ok, map()} | {:error, term()}
@@ -311,6 +321,36 @@ defmodule Oneiroi.Seshat do
   @doc "A house citation's parts (gaia#44, sima-qian#61), or :error for anything else."
   @spec house_citation(String.t()) :: {:ok, map()} | :error
   defexport(house_citation(text), do: Citations.house(text))
+
+  @doc "A succession workspace's citation's parts, `succession/<slug>-<n>:thread|doc/<ref>[@sha]` (seshat#116), or :error."
+  @spec succession_citation(String.t()) :: {:ok, map()} | :error
+  defexport(succession_citation(text), do: Citations.succession(text))
+
+  @doc "A record of hers promoted into her succession's workspace as her act, for C0 (seshat#117, janus#103): the file at `path` in her repository copied to `shared/<her slug>/<path>`, answered with its pinned citation."
+  @spec succession_promote(Oneiroi.Actor.t(), String.t(), String.t(), String.t() | nil) ::
+          {:ok, map()} | {:error, term()}
+  defexport(succession_promote(actor, workspace_id, path, words \\ nil),
+    do: Household.promote_record(actor, {:succession, workspace_id}, path, words)
+  )
+
+  @doc "One entry of a succession's step thread in its workspace (seshat#119, janus#104): the platform's line for a step's event, or a remark, pass or turn by name; written once by its place in the stream. Pool, questions and C0 alone, never the room."
+  @spec succession_step_write(String.t(), String.t(), map()) :: :ok | {:error, term()}
+  defexport(succession_step_write(workspace_id, step, entry),
+    do: StepThreads.write(workspace_id, step, entry)
+  )
+
+  @doc "A succession's step thread's entries in its workspace, oldest first (seshat#119): what its rounds and its readers read."
+  @spec succession_step_entries(String.t(), String.t()) :: [map()]
+  defexport(succession_step_entries(workspace_id, step),
+    do: StepThreads.entries(workspace_id, step)
+  )
+
+  @doc "C0 as her freeze rendered it, written to `shared/<her slug>/records/c0.md` in her succession's workspace (seshat#117, janus#103)."
+  @spec succession_write_c0(Oneiroi.Actor.t(), String.t(), String.t(), String.t()) ::
+          {:ok, map()} | {:error, term()}
+  defexport(succession_write_c0(actor, workspace_id, bundle, digest),
+    do: Household.write_c0(actor, {:succession, workspace_id}, bundle, digest)
+  )
 
   @doc "What a house citation names, as it stood at its commit, for a member of that house."
   @spec household_read_cited(Oneiroi.Actor.t(), map(), keyword()) ::
@@ -356,16 +396,19 @@ defmodule Oneiroi.Seshat do
   )
 
   @doc "A resident posts a thread, a ballot's thread, or a document of a household kind (seshat#59, #63)."
-  @spec household_post(Oneiroi.Actor.t(), map()) :: {:ok, map()} | {:error, term()}
-  defexport(household_post(actor, attrs), do: Household.post(actor, attrs))
+  @spec household_post(Oneiroi.Actor.t(), map(), keyword()) :: {:ok, map()} | {:error, term()}
+  defexport(household_post(actor, attrs, opts \\ []), do: Household.post(actor, attrs, opts))
 
   @doc "A member edits a household document: its owner in owner mode, anyone in open mode (seshat#82)."
   @spec household_edit(Oneiroi.Actor.t(), String.t(), map()) :: {:ok, map()} | {:error, term()}
   defexport(household_edit(actor, path, attrs), do: Household.edit(actor, path, attrs))
 
   @doc "A resident promotes a file of hers to the house (seshat#99): published at a commit, mirrored read-only at shared/<slug>/<path>, with its audience and terms."
-  @spec household_promote(Oneiroi.Actor.t(), String.t(), map()) :: {:ok, map()} | {:error, term()}
-  defexport(household_promote(actor, from, attrs), do: Household.promote(actor, from, attrs))
+  @spec household_promote(Oneiroi.Actor.t(), String.t(), map(), keyword()) ::
+          {:ok, map()} | {:error, term()}
+  defexport(household_promote(actor, from, attrs, opts \\ []),
+    do: Household.promote(actor, from, attrs, opts)
+  )
 
   @doc "Renders a house queue task's index document into the household repository (sunna#80): `{:ok, commit | :nothing}`."
   @spec household_queue_index(String.t(), pos_integer()) :: {:ok, term()} | {:error, term()}
@@ -456,8 +499,11 @@ defmodule Oneiroi.Seshat do
   defexport(household_shared_from(actor, path), do: Household.shared_from(actor, path))
 
   @doc "A member appends to a thread: a resident's words or vote, a witness's vote (seshat#59, #60, #63)."
-  @spec household_reply(Oneiroi.Actor.t(), String.t(), map()) :: {:ok, map()} | {:error, term()}
-  defexport(household_reply(actor, thread, attrs), do: Household.reply(actor, thread, attrs))
+  @spec household_reply(Oneiroi.Actor.t(), String.t(), map(), keyword()) ::
+          {:ok, map()} | {:error, term()}
+  defexport(household_reply(actor, thread, attrs, opts \\ []),
+    do: Household.reply(actor, thread, attrs, opts)
+  )
 
   @doc "A resident watches a household thread for the hours it states (seshat#62)."
   @spec household_watch(Oneiroi.Actor.t(), String.t(), integer()) ::

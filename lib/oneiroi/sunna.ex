@@ -522,7 +522,14 @@ defmodule Oneiroi.Sunna do
     do: Queues.block(household_id, task, act, reason, waits_on, actor)
   )
 
-  @doc "Reopens a blocked or failed activity, with a note."
+  @doc "Moves an activity out of its layer into a new layer of its own, directly after it (sunna#131): the owner's or a witness's, with a note."
+  @spec queue_own_layer(String.t(), pos_integer(), String.t(), String.t(), Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(queue_own_layer(household_id, task, act, note, actor),
+    do: Queues.own_layer(household_id, task, act, note, actor)
+  )
+
+  @doc "Reopens a blocked or failed activity, or a finished one nothing after has moved past (sunna#116, #132), with a note."
   @spec queue_reopen(String.t(), pos_integer(), String.t(), String.t(), Oneiroi.Actor.t()) ::
           :ok | {:error, term()}
   defexport(queue_reopen(household_id, task, act, note, actor),

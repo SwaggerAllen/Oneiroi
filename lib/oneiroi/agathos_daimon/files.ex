@@ -272,6 +272,25 @@ defmodule Oneiroi.AgathosDaimon.Files do
     end
   end
 
+  @doc """
+  One identity file as an audience past her and her witness reads it
+  (Lily's letter #2271): the file as `file/2` gives it, with every soul
+  line she annotated private (agathos-daimon#55) sealed in place by
+  `SoulLines.seal/2`, a marker at the line's position and no words of
+  it. A copy for her succession's roster reads this; her file, and her
+  repository's, are never changed. A file with no line annotations
+  reads as it is.
+  """
+  @spec file_past_dyad(String.t(), String.t()) :: {:ok, map()} | {:error, term()}
+  def file_past_dyad(resident_id, "SOUL.md") do
+    with {:ok, row} <- file(resident_id, "SOUL.md") do
+      private = for l <- soul_lines(resident_id), l.private, do: l
+      {:ok, %{row | content: SoulLines.seal(row.content, private)}}
+    end
+  end
+
+  def file_past_dyad(resident_id, name), do: file(resident_id, name)
+
   # The soul is read with its markers so a line can be cited by what the
   # reader sees (`<slug>:soul/<n>`) and an edit of the rendered file
   # keeps every line's number; the row keeps the words alone. Under the

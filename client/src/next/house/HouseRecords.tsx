@@ -9,9 +9,8 @@ import { ScrollArea } from '../shell/ScrollArea';
 import { useWide } from '../shell/useWide';
 import { useShell } from '../state/store';
 import { DocumentTasks, ThreadBar } from './DocumentScreen';
-import { HOUSE, thread as docKey } from './keys';
-
-const FILES = [...HOUSE, 'files'];
+import { HOUSE } from './keys';
+import { filesKey, HOUSE_SPACE, spaceApi, threadKeyIn, useWorkspaceLive, type Space } from './space';
 
 /**
  * The house's Records (screen:next-house; the witness, 2026-11-16: "almost
@@ -20,16 +19,38 @@ const FILES = [...HOUSE, 'files'];
  * (seshat#76). A thread is one file, read whole. What a witness adds
  * goes in the folder named for them, human/<name>/ (seshat#81); the rest
  * is written in the threads and the charter.
+ *
+ * `space` and `nav` (seshat#118): a succession's workspace mounts the same
+ * tree and page over its own repository, its own pages' paths, read only
+ * here: C0's copies, its documents, WORKSPACE.md and C0 as frozen. Adding,
+ * editing and the house queue's task lines are the house's.
  */
-export function HouseRecords({ path }: { path: string }) {
-  const push = useShell((s) => s.push);
-  const back = useShell((s) => s.back);
+export function HouseRecords({ path, space = HOUSE_SPACE, nav }: { path: string; space?: Space; nav?: { push: (path: string) => void; back: () => void } }) {
+  const shellPush = useShell((s) => s.push);
+  const shellBack = useShell((s) => s.back);
+  const push = nav?.push ?? shellPush;
+  const back = nav?.back ?? shellBack;
   const wide = useWide();
-  const tree = <Tree residentId="house" current={path} onOpen={push} onAdd={() => push('new')} source={{ key: FILES, load: api.householdFiles }} />;
+  const house = space.kind === 'house';
+  useWorkspaceLive(space);
+  const reads = spaceApi(space);
+  const tree = (
+    <Tree
+      residentId={house ? 'house' : `succession-${space.residentId}`}
+      current={path}
+      onOpen={push}
+      onAdd={house ? () => push('new') : undefined}
+      source={{ key: filesKey(space), load: reads.files }}
+    />
+  );
   const empty = <div className={css.emptyPage}>Choose a record from the tree.</div>;
   const page = path.startsWith('doc/') ? (
-    <HouseDoc path={path.slice(4)} onBack={back} />
-  ) : path === 'new' ? (
+    house ? (
+      <HouseDoc path={path.slice(4)} onBack={back} />
+    ) : (
+      <SpaceDoc path={path.slice(4)} onBack={back} space={space} />
+    )
+  ) : house && path === 'new' ? (
     <AddDocument residentId="house" house onAdded={(p) => push(`doc/${p}`)} onBack={back} />
   ) : wide ? (
     empty
@@ -44,9 +65,39 @@ export function HouseRecords({ path }: { path: string }) {
   );
 }
 
+/**
+ * A record of a succession's workspace (seshat#118), read as its roster
+ * reads it: C0's copies carry their provenance in their front matter, so
+ * the page says whose record it is and from where, then its words.
+ */
+function SpaceDoc({ path, onBack, space }: { path: string; onBack: () => void; space: Space }) {
+  const read = useQuery({
+    queryKey: threadKeyIn(space, path),
+    queryFn: () => spaceApi(space).read(path),
+    retry: (n, e) => n < 2 && !(e instanceof RequestFailed && e.status === 404),
+  });
+  const folder = path.includes('/') ? path.split('/')[0] : 'the workspace';
+  const source = read.data ? /^source: (.+)$/m.exec(front(read.data.content))?.[1] : undefined;
+  return (
+    <ScrollArea label={path}>
+      <div className={css.viewer}>
+        <button type="button" className={css.back} onClick={onBack}>
+          ‹ {folder}
+        </button>
+        <div className={css.meta}>{path}</div>
+        <h1 className={css.title}>{read.data?.title ?? path.split('/').pop()?.replace(/\.md$/, '')}</h1>
+        {source && <p className={css.note}>A copy of {source}, promoted by her for C0.</p>}
+        {read.isPending && <p className={css.note}>Reading…</p>}
+        {read.error && <p className={css.note}>This record couldn't be read.</p>}
+        {read.data && <Markdown text={strip(read.data.content)} onCite={() => undefined} breaks={path.startsWith('threads/')} />}
+      </div>
+    </ScrollArea>
+  );
+}
+
 function HouseDoc({ path, onBack }: { path: string; onBack: () => void }) {
   const read = useQuery({
-    queryKey: docKey(path),
+    queryKey: threadKeyIn(HOUSE_SPACE, path),
     queryFn: () => api.householdRead(path),
     retry: (n, e) => n < 2 && !(e instanceof RequestFailed && e.status === 404),
   });
@@ -147,6 +198,11 @@ function Sharing({ path, doc }: { path: string; doc: HouseDocument }) {
       {post.error && <p className={css.note}>{(post.error as Error).message}</p>}
     </>
   );
+}
+
+/** A document's front matter, the record's bookkeeping, or nothing. */
+function front(text: string): string {
+  return text.startsWith('---\n') ? (/^---\n([\s\S]*?)\n---/.exec(text)?.[1] ?? '') : '';
 }
 
 /** A document's front matter is the record's bookkeeping, not its words. */

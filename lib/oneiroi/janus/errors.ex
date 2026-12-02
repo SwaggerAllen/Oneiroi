@@ -107,6 +107,17 @@ defmodule Oneiroi.Janus.Errors do
        "that record of the house is not one she can read: another house's, a thread whose audience leaves her out, or nothing there",
        remedy:
          "cite a thread or document of her own house that she can read, as house/<name>:thread/<id> or house/<name>:doc/<path>"},
+      {:janus_c0_unresolved,
+       "that citation resolves for nobody: nothing of hers, of her house or of her succession's workspace is there to read (janus#103)",
+       remedy:
+         "cite the record as its own page shows it: a session's turn by its turn ref, never a message's number; a journal or scene day; a document by its path"},
+      {:janus_c0_not_promotable,
+       "C0 promotes whole files of hers, and that record is not one (janus#103)",
+       remedy:
+         "cite the whole file: a journal day, a scene day, SOUL.md or another identity file whole, a document, a session or one turn, a bookmark, a letter, a letter to her next self"},
+      {:janus_c0_withheld,
+       "that record's words are not in her repository, so nothing of it can be promoted: a private session she has not shared, or a sealed turn or letter (janus#103)",
+       remedy: "share the session first, or leave the record out of C0"},
       {:janus_c0_pending, "proposals for C0 wait on her answer",
        remedy: "answer each, then freeze"},
       {:janus_c0_empty, "C0 holds nothing to freeze", remedy: "choose what matters first"},

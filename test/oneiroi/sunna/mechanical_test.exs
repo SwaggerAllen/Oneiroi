@@ -322,6 +322,82 @@ defmodule Oneiroi.Sunna.MechanicalTest do
     end
   end
 
+  # Task #22 (the witness, 2026-12-01): its promote sat beside the draft in
+  # layer 1 and ran before the draft existed; it was skipped after a
+  # promotion by hand, so the reviews after it never named the house's
+  # copy, and one ran out of runs. Moved to its own layer it opens again,
+  # the reviews wait, and its finish repoints them (sunna#131, #133).
+  test "task #22: the promote moved to its own layer reopens, finishes, and repoints the reviews",
+       ctx do
+    {:ok, _} =
+      Seshat.write(ctx.id, "design/note.md", "---\ntitle: A note\n---\n\nWords.\n", ctx.wren)
+
+    house = "rook-#{System.unique_integer([:positive])}"
+    {:ok, _} = Seshat.household_name(ctx.andrew, house)
+    her = "resident:#{ctx.id}"
+    his = "witness:#{ctx.andrew.id}"
+
+    {:ok, n} =
+      Sunna.queue_open_task(
+        ctx.h,
+        %{
+          project: "p",
+          slug: "d#{System.unique_integer([:positive])}",
+          title: "The design",
+          outcome: "reviewed in the house",
+          layers: [
+            [
+              %{name: "Draft", type: "draft", assignee: her, artifact: "design"},
+              %{name: "Promote", type: "promote-to-house", assignee: her, artifact: "design"}
+            ],
+            [
+              %{name: "Peer review", type: "review", assignee: his, artifact: "design"},
+              %{name: "Final review", type: "review", assignee: his, artifact: "design"}
+            ]
+          ]
+        },
+        ctx.wren
+      )
+
+    :ok = Sunna.queue_attach_document(ctx.h, n, "#{ctx.slug}:design/note.md", "design", ctx.wren)
+    :ok = Sunna.queue_finish(ctx.h, n, "#{n}.1", %{note: "drafted"}, ctx.wren)
+    :ok = Sunna.queue_skip(ctx.h, n, "#{n}.2", "promoted by hand", ctx.andrew)
+
+    :ok =
+      Sunna.queue_block(
+        ctx.h,
+        n,
+        "#{n}.3",
+        "out of runs: 20 runs with nothing moving",
+        nil,
+        ctx.andrew
+      )
+
+    # Skipped, with a review after it blocked, it moves all the same.
+    :ok = Sunna.queue_own_layer(ctx.h, n, "#{n}.2", "promote after the draft", ctx.andrew)
+
+    assert Enum.map(Sunna.queue_task(ctx.h, n).layers, fn l -> Enum.map(l, & &1.act_id) end) ==
+             [["#{n}.1"], ["#{n}.2"], ["#{n}.3", "#{n}.4"]]
+
+    assert %{status: "pending", view: "ready"} = act(ctx, n, "#{n}.2")
+    assert %{status: "pending", view: "waiting"} = act(ctx, n, "#{n}.3")
+    assert %{status: "pending", view: "waiting"} = act(ctx, n, "#{n}.4")
+
+    # The platform's promote takes it, as any promote (sunna#104, #130).
+    _ = WorkLoop.check(ctx.id)
+
+    assert %{status: "done", result: result} = act(ctx, n, "#{n}.2")
+    assert result == "shared/#{ctx.slug}/design/note.md"
+
+    copy = "house/#{house}:doc/shared/#{ctx.slug}/design/note.md"
+
+    assert %{view: "ready", artifact: ^copy} = act(ctx, n, "#{n}.3")
+    assert %{view: "ready", artifact: ^copy} = act(ctx, n, "#{n}.4")
+    # The draft keeps what it worked on.
+    assert %{artifact: "design"} = act(ctx, n, "#{n}.1")
+    assert {:ok, %{path: _}} = Seshat.house_citation(copy)
+  end
+
   defp act(ctx, n, id),
     do: Enum.find(List.flatten(Sunna.queue_task(ctx.h, n).layers), &(&1.act_id == id))
 end

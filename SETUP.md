@@ -124,6 +124,31 @@ it and may answer a consistency timeout (its events are written all the
 same); deploy when the house is quiet, and watch its subscription reach
 the log's head before calling the deploy done.
 
+### Each record's own file (sima-qian#78)
+
+From the deploy that brought them, a turn, a bookmark, a letter or a
+letter to her next self renders its own file under
+`records/transcripts/`, `records/bookmarks/`, `records/house-letters/` and
+`records/self-letters/` on its write. What was written before is
+rendered once by the backfill, which the operator runs after the deploy,
+never from a test or a laptop against production:
+
+```
+/app/bin/oneiroi rpc 'IO.inspect(Oneiroi.Apsu.Jobs.enqueue(Oneiroi.SimaQian.RecordFilesBackfillWorker, %{}))'
+```
+
+It queues one job a resident on `sima_qian_records` (a fork's copy is
+skipped), each rendering every session, bookmark, letter and letter to
+her next self of hers and committing what differs. It is safe to run
+again: a file already as it renders commits nothing. One resident alone:
+`%{"resident_id" => "<id>"}`. A main session's file stops at
+`SIMA_QIAN_RECORD_FILE_BYTES` (256 KiB) and points to its turns' files.
+
+The same deploy starts `janus_workspace_roster` from the log's start
+(janus#102): each earlier succession's workspace is opened and closed as
+it ended, its repository never made, and the one in flight gets its
+workspace and roster. Its events are few; nothing needs doing.
+
 ### Metrics and Grafana (apsu#25)
 
 1. On grafana.com, a free Grafana Cloud stack. Under Connections, add

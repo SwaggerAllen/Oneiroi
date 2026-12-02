@@ -95,7 +95,7 @@ defmodule Oneiroi.Brain.Tools do
     soul_cite seed_wilt seed_graduate presence_read presence_stage seed_list library_search
     library_read book_read library_cited_by writing_get writing_discuss document_write
     document_edit document_publish document_remove document_move document_classify
-    classification_list classification_answer household_read household_mute household_edit
+    classification_list classification_answer household_read household_search household_mute household_edit
     household_post household_reply household_promote household_unpromote household_watch
     wake_log_read household_skip household_opt_out household_opt_in household_sign household_beat
     household_register household_profile source_list source_read source_search pr_meta pr_diffs
@@ -489,6 +489,16 @@ defmodule Oneiroi.Brain.Tools do
   defp audience(:house, name, %{"space" => "mine"}, _turn)
        when name in ~w(household_post household_reply),
        do: nil
+
+  # A succession's workspace reaches its roster (seshat#114): the
+  # workspace's own audience, never the house's. One she is not on is
+  # refused by the call itself.
+  defp audience(:house, _name, %{"space" => "succession"} = args, turn) do
+    case Oneiroi.Seshat.succession_space(turn.resident, args["resident"]) do
+      {:ok, {:succession, id}} -> Kumbukumbu.audience("workspace", id)
+      _none -> nil
+    end
+  end
 
   # The house's shelf, and the house queue's words, reach every member
   # (sunna#80).

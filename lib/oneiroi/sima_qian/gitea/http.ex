@@ -80,6 +80,20 @@ defmodule Oneiroi.SimaQian.Gitea.HTTP do
     end
   end
 
+  # A workspace's end (sima-qian#75): archived, Gitea refuses every push
+  # and keeps it read as it was; deleted, it is gone with its history.
+  @impl true
+  def archive_repo(inst, org, repo),
+    do: done(request(inst, :patch, "/repos/#{org}/#{repo}", %{archived: true}))
+
+  @impl true
+  def delete_repo(inst, org, repo) do
+    case request(inst, :delete, "/repos/#{org}/#{repo}", nil) do
+      {:ok, status} when status in [204, 404] -> :ok
+      other -> done(other)
+    end
+  end
+
   # A rule on main (sima-qian#64): Gitea refuses a force-push or a
   # deletion of a protected branch, and lets those who write push.
   @impl true
@@ -113,6 +127,16 @@ defmodule Oneiroi.SimaQian.Gitea.HTTP do
       done(
         request(inst, :put, "/repos/#{org}/#{repo}/collaborators/#{login}", %{permission: "read"})
       )
+
+  # Off a workspace's roster (sima-qian#76): the collaborator removed; one
+  # already gone (404) is done.
+  @impl true
+  def revoke_read(inst, org, repo, login) do
+    case request(inst, :delete, "/repos/#{org}/#{repo}/collaborators/#{login}", nil) do
+      {:ok, status} when status in [204, 404] -> :ok
+      other -> done(other)
+    end
+  end
 
   @impl true
   def set_password(inst, login, password),

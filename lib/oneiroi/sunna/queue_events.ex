@@ -138,6 +138,28 @@ defmodule Oneiroi.Sunna.Events.Queue do
     use Oneiroi.Event, version: 1, decision: true, fields: [:id, :task, :layers, :removed]
   end
 
+  defmodule ActivityLayerMoved do
+    # An activity moved out of its layer into a new one of its own,
+    # inserted directly after it (sunna#131): `layers`, the task's layers
+    # after the move, as ids; `from`, the layer it left, 0-based.
+    use Oneiroi.Event, version: 1, decision: true, fields: [:id, :task, :act, :from, :layers]
+  end
+
+  defmodule ActivitiesReturned do
+    # Later work sent back to waiting because an earlier activity reopened
+    # or moved (sunna#131, #132): `acts`, those taken, blocked or failed,
+    # each pending again, its runs starting over (sunna#134); `by`, the activity whose move
+    # returned them.
+    use Oneiroi.Event, version: 1, decision: true, fields: [:id, :task, :acts, :by]
+  end
+
+  defmodule ArtifactRepointed do
+    # A promotion finished (sunna#133): the later activities that worked on
+    # the document it shared (`from`, the promote's artifact) now work on
+    # the house copy (`to`, its house citation); `act` the promote.
+    use Oneiroi.Event, version: 1, fields: [:id, :task, :act, :from, :to, :acts]
+  end
+
   defmodule TaskCompleted do
     use Oneiroi.Event, version: 1, fields: [:id, :task]
   end

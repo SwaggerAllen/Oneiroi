@@ -9,7 +9,6 @@ defmodule Oneiroi.Seshat.Household.Housemates do
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
-  alias Oneiroi.Gaia
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Household.Core
   alias Oneiroi.Seshat.Household.Files
@@ -18,9 +17,9 @@ defmodule Oneiroi.Seshat.Household.Housemates do
 
   @doc false
   def read_published(%Actor{} = actor, cite) do
-    with {:ok, household_id} <- Core.household(actor),
+    with {:ok, w} <- Core.workspace(actor),
          {:ok, slug, path, commit} <- housemate_cite(cite),
-         {:ok, owner} <- housemate(household_id, slug, cite),
+         {:ok, owner} <- housemate(w.members, slug, cite),
          {:ok, sha} <- public_at(owner.id, path, commit, cite),
          {:ok, files} <- Repos.snapshot_at({:resident, owner.id}, sha),
          text when is_binary(text) <-
@@ -42,9 +41,9 @@ defmodule Oneiroi.Seshat.Household.Housemates do
 
   @doc false
   def published_by_housemates(%Actor{kind: :resident, id: me} = actor, path) do
-    case Core.household(actor) do
-      {:ok, household_id} ->
-        for %{kind: "resident", id: id} <- Gaia.household_members(household_id),
+    case Core.workspace(actor) do
+      {:ok, w} ->
+        for %{kind: "resident", id: id} <- w.members,
             id != me,
             Published.latest(id, path) != nil,
             {:ok, r} <- [AgathosDaimon.fetch(id)],
@@ -71,9 +70,9 @@ defmodule Oneiroi.Seshat.Household.Housemates do
 
   defp housemate_cite(_other), do: :error
 
-  defp housemate(household_id, slug, cite) do
+  defp housemate(members, slug, cite) do
     found =
-      Enum.find_value(Gaia.household_members(household_id), fn
+      Enum.find_value(members, fn
         %{kind: "resident", id: id, name: name} ->
           case AgathosDaimon.fetch(id) do
             {:ok, %{slug: ^slug}} -> %{id: id, name: name}

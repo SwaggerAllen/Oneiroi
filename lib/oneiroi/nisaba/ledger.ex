@@ -10,17 +10,29 @@ defmodule Oneiroi.Nisaba.Ledger do
   exact history is the projection's. Setting a line with a different
   period starts its tracking afresh from that moment, which the stop the
   aggregate writes is the only thing to depend on it.
+
+  It also keeps the refs of its last `@recent` recorded calls, so a record
+  sent again under the same ref (a dispatch whose answer was lost,
+  retried by `Ledgers`, nisaba#29) writes nothing and is counted once.
+  The state is snapshotted (nisaba#28): a ledger stream grows by every
+  call a resident makes, and loading one from its first event was 43,000
+  events by 2026-12-01.
   """
 
   alias Oneiroi.Nisaba.Commands
   alias Oneiroi.Nisaba.Events
   alias Oneiroi.Nisaba.Period
 
-  defstruct [:id, budgets: %{}, spent: %{}, exceeded: %{}]
+  defstruct [:id, budgets: %{}, spent: %{}, exceeded: %{}, recent: []]
 
   @type t :: %__MODULE__{}
 
   @default_period :month
+
+  # How many recorded calls' refs are kept to answer a resend: more than
+  # the retries of one record, which are three, with room for the calls
+  # a busy resident makes meanwhile. A bound, not measured.
+  @recent 64
 
   # ---- execute ----
 
@@ -35,7 +47,12 @@ defmodule Oneiroi.Nisaba.Ledger do
     }
   end
 
+  # The same call sent again (nisaba#29): already recorded, nothing to write.
   def execute(%__MODULE__{} = l, %Commands.RecordModelCall{} = c) do
+    if c.ref in l.recent, do: [], else: record(l, c)
+  end
+
+  defp record(%__MODULE__{} = l, %Commands.RecordModelCall{} = c) do
     purpose = Atom.to_string(c.purpose)
 
     recorded = %Events.ModelCallRecorded{
@@ -120,16 +137,61 @@ defmodule Oneiroi.Nisaba.Ledger do
         _other -> {key, e.cost_nanos}
       end
 
-    %{l | id: e.id, spent: Map.put(l.spent, e.purpose, spent)}
+    %{l | id: e.id, spent: Map.put(l.spent, e.purpose, spent), recent: remember(l.recent, e.ref)}
   end
 
   def apply(%__MODULE__{} = l, %Events.BudgetExceeded{} = e),
     do: %{l | id: e.id, exceeded: Map.put(l.exceeded, e.purpose, e.period_key)}
+
+  defp remember(recent, ref) when is_binary(ref), do: Enum.take([ref | recent], @recent)
+  defp remember(recent, _no_ref), do: recent
 
   defp period_of(%__MODULE__{budgets: budgets}, purpose) do
     case Map.get(budgets, purpose) do
       %{period: period} -> period
       nil -> @default_period
     end
+  end
+end
+
+# The ledger's snapshot (nisaba#28), through Commanded's JSON serializer,
+# which decodes every key it meets as an atom: so each map keyed by a
+# purpose is written as a list of its entries, as the house queue's are
+# (`Oneiroi.Sunna.QueueSnapshot`), and a period goes as its string.
+defimpl Jason.Encoder, for: Oneiroi.Nisaba.Ledger do
+  def encode(l, opts) do
+    Jason.Encode.map(
+      %{
+        id: l.id,
+        budgets:
+          for(
+            {purpose, line} <- Enum.sort(l.budgets),
+            do: [purpose, line.cap_nanos, Atom.to_string(line.period)]
+          ),
+        spent: for({purpose, {key, nanos}} <- Enum.sort(l.spent), do: [purpose, key, nanos]),
+        exceeded: for({purpose, key} <- Enum.sort(l.exceeded), do: [purpose, key]),
+        recent: l.recent
+      },
+      opts
+    )
+  end
+end
+
+defimpl Commanded.Serialization.JsonDecoder, for: Oneiroi.Nisaba.Ledger do
+  alias Oneiroi.Nisaba.Period
+
+  # Arrives as `struct(Ledger, decoded)`: each keyed map still the list
+  # the encoder wrote.
+  def decode(l) do
+    %{
+      l
+      | budgets:
+          Map.new(l.budgets || [], fn [purpose, cap, period] ->
+            {purpose, %{cap_nanos: cap, period: Period.parse(period) || :month}}
+          end),
+        spent: Map.new(l.spent || [], fn [purpose, key, nanos] -> {purpose, {key, nanos}} end),
+        exceeded: Map.new(l.exceeded || [], fn [purpose, key] -> {purpose, key} end),
+        recent: l.recent || []
+    }
   end
 end

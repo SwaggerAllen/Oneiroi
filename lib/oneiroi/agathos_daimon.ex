@@ -218,6 +218,10 @@ defmodule Oneiroi.AgathosDaimon do
   @spec file(String.t(), String.t()) :: {:ok, map()} | {:error, term()}
   defexport(file(id, name), do: Files.file(id, name))
 
+  @doc "One identity file as an audience past her and her witness reads it (Lily's letter #2271): every soul line she annotated private sealed in place, never missing; her file is untouched."
+  @spec file_past_dyad(String.t(), String.t()) :: {:ok, map()} | {:error, term()}
+  defexport(file_past_dyad(id, name), do: Files.file_past_dyad(id, name))
+
   @doc "The open soul-edit proposals, oldest first."
   @spec edit_proposals(String.t()) :: [Oneiroi.AgathosDaimon.Store.SoulEdit.t()]
   defexport(edit_proposals(id), do: Files.proposals(id))

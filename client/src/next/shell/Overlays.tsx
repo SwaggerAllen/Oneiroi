@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Dialog, Heading, Modal, ModalOverlay } from 'react-aria-components';
-import { api } from '../../api/client';
+import { api, RequestFailed } from '../../api/client';
 import type { NeedsYouEntry } from '../../api/types';
 import { turnOn } from './push';
 import { HOUSE_SUBJECT, useSubject } from '../state/resident';
@@ -673,9 +673,14 @@ function FailureItem({ residentId, entry, name, onAnswered }: { residentId: stri
     onSuccess: () => settled('DISMISSED', ''),
   });
   // The action besides Dismiss (brain#89): run it again, as what it was.
+  // A refusal (run again or dismissed already, in the chat: one record,
+  // brain#143) says so in its words, and the bell is read again.
   const retry = useMutation({
     mutationFn: async () => (credits ? (await api.retryCredits(residentId)).started.join(', ') : (await api.retryFailure(residentId, String(entry.ref))).started),
     onSuccess: (started) => settled('STARTED', started),
+    onError: (e) => {
+      if (e instanceof RequestFailed && e.status === 409) void queries.invalidateQueries({ queryKey: ['resident', residentId, 'bell'] });
+    },
   });
   return (
     <div className={css.itemFailed} role="group" aria-label={WORDS[entry.kind]}>
@@ -702,6 +707,7 @@ function FailureItem({ residentId, entry, name, onAnswered }: { residentId: stri
           Dismiss
         </button>
         {retry.isError && <span className={css.since}>{(retry.error as Error).message}</span>}
+        {dismiss.isError && <span className={css.since}>{(dismiss.error as Error).message}</span>}
       </span>
     </div>
   );

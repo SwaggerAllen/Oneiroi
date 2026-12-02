@@ -8,7 +8,8 @@ import { useSubject } from '../state/resident';
 import { Chip, Row } from './common';
 import { isMine, when } from './logic';
 import * as css from './succession.css';
-import { stepTab, successionKey, usePartyName, useSuccession, useThread } from './hooks';
+import { stepTab, successionKey, usePartyName, useSuccession, useThread, useWorkspace } from './hooks';
+import { ThreadView } from '../house/Threads';
 import { useShell } from '../state/store';
 
 // The workspace's threads on the succession screens (janus#49, #54,
@@ -26,23 +27,47 @@ export function StepTabs({ step, children }: { step: ThreadStep; children: React
   return stepTab(path) === 'thread' ? <StepThread step={step} /> : <>{children}</>;
 }
 
-/** A step's thread: its entries, oldest first, then the way to speak in it. */
+/**
+ * A step's thread: its entries, oldest first, then the way to speak in it.
+ * Its workspace open (janus#104), the thread is the house's thread view
+ * of `threads/step-<step>` there, mounted by a space and pushed on its
+ * channel, with the succession's own reading (what came before the move
+ * beside it) a fold below; speaking stays the succession's, its rounds.
+ */
 export function StepThread({ step }: { step: ThreadStep }) {
+  const { id } = useSubject();
   const thread = useThread(step);
+  const ws = useWorkspace();
   const entries = thread.data ?? [];
+  const workspaceId = ws.data?.workspace_id ?? null;
+  const list = (
+    <>
+      {thread.isLoading && <p className={settingsCss.note}>Reading…</p>}
+      {!thread.isLoading && entries.length === 0 && <p className={settingsCss.note}>Nothing here yet.</p>}
+      {entries.map((e) => (
+        <Entry key={e.seq} e={e} />
+      ))}
+    </>
+  );
   return (
     <>
       <section className={settingsCss.card} aria-label="The thread">
         <h2 className={settingsCss.heading}>The thread · this step's events and talk</h2>
-        {thread.isLoading && <p className={settingsCss.note}>Reading…</p>}
-        {!thread.isLoading && entries.length === 0 && <p className={settingsCss.note}>Nothing here yet.</p>}
-        {entries.map((e) => (
-          <Entry key={e.seq} e={e} />
-        ))}
+        {workspaceId ? (
+          <>
+            <ThreadView space={{ kind: 'succession', residentId: id, workspaceId }} path={`threads/step-${step}`} />
+            <details>
+              <summary className={settingsCss.note}>Every entry, with any from before it moved to the workspace</summary>
+              {list}
+            </details>
+          </>
+        ) : (
+          list
+        )}
       </section>
       <Remark step={step} />
       <Turn step={step} />
-      <p className={settingsCss.note}>Read by her, her panel and you; never posted to the house. Entries name the thing and its version, and link to it; the words stay where they were written.</p>
+      <p className={settingsCss.note}>Read by her, her panel and you, in her succession's own workspace; never posted to the house. Entries name the thing and its version, and link to it; the words stay where they were written.</p>
     </>
   );
 }

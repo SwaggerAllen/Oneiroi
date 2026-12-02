@@ -18,6 +18,7 @@ defmodule Oneiroi.Seshat.ReviewThreadWorker do
   alias Oneiroi.Seshat.Household.Documents
   alias Oneiroi.Seshat.Household.Files
   alias Oneiroi.Seshat.Threads
+  alias Oneiroi.Seshat.Workspace
   alias Oneiroi.Sunna
 
   @actor Actor.new(:job, "review_thread")
@@ -77,7 +78,7 @@ defmodule Oneiroi.Seshat.ReviewThreadWorker do
   end
 
   defp shared?(h, copy) do
-    case Files.view(h) do
+    case Files.view(Workspace.house(h)) do
       {:ok, view} -> Files.has?(view, copy)
       _none -> false
     end

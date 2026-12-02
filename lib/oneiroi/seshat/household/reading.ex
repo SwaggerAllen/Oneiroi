@@ -8,6 +8,7 @@ defmodule Oneiroi.Seshat.Household.Reading do
   """
 
   alias Oneiroi.Actor
+  alias Oneiroi.AgathosDaimon
   alias Oneiroi.Config
   alias Oneiroi.Gaia
   alias Oneiroi.Seshat.Error
@@ -16,35 +17,50 @@ defmodule Oneiroi.Seshat.Household.Reading do
   alias Oneiroi.Seshat.Household.Files
   alias Oneiroi.Seshat.HouseWorking
   alias Oneiroi.Seshat.Kinds
+  alias Oneiroi.Seshat.Workspace
   alias Oneiroi.SimaQian.Repos
 
   @contract "CONTRACT.md"
+  @workspace "WORKSPACE.md"
   @beats "BEATS.md"
   @cutover "records/work-queue-at-cutover.md"
 
   @doc false
+  # `space:` names the workspace (seshat#114): the house, the default, or
+  # `{:succession, id}`.
   def read(%Actor{} = actor, name, opts \\ []) do
-    with {:ok, household_id} <- Core.household(actor),
-         {:ok, now} <- Core.provision(household_id),
+    with {:ok, w} <- Core.workspace(actor, Keyword.get(opts, :space, :house)),
+         {:ok, now} <- Core.provision(w),
          {:ok, head} <- Repos.head(now.repo),
          {:ok, view, commit} <- pinned(now, Keyword.get(opts, :at), head),
-         {:ok, doc} <- read_in(actor, household_id, view, name),
+         {:ok, doc} <- read_in(actor, w, view, name),
          {:ok, doc} <- after_point(now, doc, Keyword.get(opts, :since)) do
       # Reading a thread in a house wake is answering it (seshat#90).
-      if actor.kind == :resident and is_binary(name) and Files.thread_path(name),
-        do: HouseWorking.reading(household_id, actor.id, Files.thread_path(name))
+      if w.kind == :household and actor.kind == :resident and is_binary(name) and
+           Files.thread_path(name),
+         do: HouseWorking.reading(w.id, actor.id, Files.thread_path(name))
 
       {:ok,
        doc
        |> Map.put(:commit, commit)
-       |> Map.put(:cited_as, cited_as(household_id, doc, commit))
-       |> Map.put(:since, since(actor, household_id, now, doc, commit, head))}
+       |> Map.put(:cited_as, cited_as(w, doc, commit))
+       |> Map.put(:since, since(actor, w, now, doc, commit, head))}
     end
   end
 
   @doc false
-  def read_cited(%Actor{} = actor, %{house: house, path: path, at: at}, opts \\ []) do
-    with {:ok, mine} <- Core.household(actor) do
+  def read_cited(actor, cite, opts \\ [])
+
+  # A succession's citation (seshat#116): found on the reader's own roster
+  # rows alone, so a reader not on its roster is refused as one, and none
+  # is read once its workspace was removed.
+  def read_cited(%Actor{} = actor, %{succession: name, path: path, at: at}, opts) do
+    with {:ok, space} <- cited_succession(actor, name),
+         do: read(actor, path, opts |> Keyword.put(:at, at) |> Keyword.put(:space, space))
+  end
+
+  def read_cited(%Actor{} = actor, %{house: house, path: path, at: at}, opts) do
+    with {:ok, %Workspace{id: mine}} <- Core.workspace(actor) do
       case Gaia.household_by_slug(house) do
         ^mine ->
           read(actor, path, Keyword.put(opts, :at, at))
@@ -61,6 +77,34 @@ defmodule Oneiroi.Seshat.Household.Reading do
              house: house
            )}
       end
+    end
+  end
+
+  defp cited_succession(actor, name) do
+    found =
+      Enum.find(Gaia.workspaces_of(actor), fn w ->
+        w.kind == "succession" and succession_name(w) == name
+      end)
+
+    case found do
+      %{state: "removed"} ->
+        {:error, Error.new(:seshat_workspace_removed, :seshat_workspace_cited_removed)}
+
+      %{id: id} ->
+        {:ok, {:succession, id}}
+
+      nil ->
+        {:error,
+         Error.new(:seshat_workspace_not_member, :seshat_workspace_cited_not_member,
+           succession: name
+         )}
+    end
+  end
+
+  defp succession_name(w) do
+    case AgathosDaimon.fetch(w.resident_id) do
+      {:ok, r} -> "#{r.slug}-#{w.episode}"
+      _gone -> nil
     end
   end
 
@@ -87,15 +131,35 @@ defmodule Oneiroi.Seshat.Household.Reading do
 
   defp after_point(_now, doc, _since), do: {:ok, doc}
 
-  defp read_in(actor, household_id, view, name) do
+  # A succession's has WORKSPACE.md in the house's charter's place
+  # (seshat#114), and no contract, beats or cutover.
+  defp read_in(actor, %Workspace{kind: :succession} = w, view, name) do
+    cond do
+      name in [@workspace, "workspace"] -> read_workspace(view)
+      thread = Files.thread_path(name) -> read_thread(actor, w, view, thread)
+      true -> read_document(actor, w, view, name)
+    end
+  end
+
+  defp read_in(actor, w, view, name) do
     cond do
       name in [@contract, "contract"] -> read_contract(view)
       name in [@beats, "beats"] -> read_beats(view)
       name == @cutover -> read_cutover(view)
-      thread = Files.thread_path(name) -> read_thread(actor, household_id, view, thread)
-      true -> read_document(actor, household_id, view, name)
+      thread = Files.thread_path(name) -> read_thread(actor, w, view, thread)
+      true -> read_document(actor, w, view, name)
     end
   end
+
+  defp read_workspace(view),
+    do:
+      {:ok,
+       %{
+         path: @workspace,
+         kind: "workspace",
+         title: "The succession's workspace",
+         content: Files.file(view, @workspace) || ""
+       }}
 
   # The house as it stood at a commit a citation pinned (sima-qian#61),
   # or as it stands now.
@@ -106,8 +170,10 @@ defmodule Oneiroi.Seshat.Household.Reading do
   end
 
   @doc false
-  def cited_as(household_id, doc, commit) do
-    with slug when is_binary(slug) <- Gaia.household_slug(household_id),
+  # The workspace's citation prefix (seshat#113), the house's
+  # `house/<slug>:`, nil while it is unnamed.
+  def cited_as(workspace, doc, commit) do
+    with prefix when is_binary(prefix) <- Workspace.house(workspace).cite_prefix,
          sha when is_binary(sha) <- commit do
       ref =
         case doc.kind do
@@ -115,7 +181,7 @@ defmodule Oneiroi.Seshat.Household.Reading do
           _document -> "doc/" <> doc.path
         end
 
-      "house/#{slug}:#{ref}@#{String.slice(sha, 0, 12)}"
+      "#{prefix}#{ref}@#{String.slice(sha, 0, 12)}"
     else
       _unnamed -> nil
     end
@@ -125,18 +191,18 @@ defmodule Oneiroi.Seshat.Household.Reading do
   # only grows (its replies are create-only), so how many replies came
   # since; a document, whether its words are still the ones cited. Nil
   # when read as it stands.
-  defp since(_actor, _household_id, _now, _doc, _commit, nil), do: nil
+  defp since(_actor, _w, _now, _doc, _commit, nil), do: nil
 
-  defp since(actor, household_id, now, doc, commit, head) do
+  defp since(actor, w, now, doc, commit, head) do
     cond do
       String.starts_with?(head, commit) -> nil
-      doc.kind == "thread" -> thread_since(actor, household_id, now, doc)
+      doc.kind == "thread" -> thread_since(actor, w, now, doc)
       true -> document_since(now, doc)
     end
   end
 
-  defp thread_since(actor, household_id, now, doc) do
-    case read_thread(actor, household_id, now, doc.path) do
+  defp thread_since(actor, w, now, doc) do
+    case read_thread(actor, w, now, doc.path) do
       {:ok, current} -> replies_since(length(current.replies) - length(doc.replies))
       _gone -> "the thread is no longer on the shelf"
     end
@@ -198,10 +264,12 @@ defmodule Oneiroi.Seshat.Household.Reading do
     end
   end
 
-  defp read_thread(actor, household_id, view, thread) do
+  defp read_thread(actor, w, view, thread) do
     with {:ok, t} <- Files.load_thread(view, thread),
-         true <- visible?(actor, household_id, Files.ids(t)) || :hidden do
-      ballot = Gaia.household_ballot_for_thread(household_id, thread)
+         true <- visible?(actor, w, Files.ids(t)) || :hidden do
+      ballot =
+        if Workspace.runs?(w, :ballots), do: Gaia.household_ballot_for_thread(w.id, thread)
+
       doc = Files.posted_doc(view, t)
 
       {:ok,
@@ -221,11 +289,11 @@ defmodule Oneiroi.Seshat.Household.Reading do
     end
   end
 
-  defp read_document(actor, household_id, view, name) do
+  defp read_document(actor, w, view, name) do
     with {:ok, path} <- Files.household_path(name),
          text when is_binary(text) <- Files.file(view, path) || :absent,
          {meta, _body} = Files.frontmatter(text),
-         true <- visible?(actor, household_id, [meta["by_id"]]) || :absent do
+         true <- visible?(actor, w, [meta["by_id"]]) || :absent do
       share = Edits.sharing_of(meta)
 
       {:ok,
@@ -234,7 +302,7 @@ defmodule Oneiroi.Seshat.Household.Reading do
          kind: Kinds.kind_of(path).kind,
          title: meta["title"] || path,
          content: text,
-         sharing: Map.put(share, :owner, Edits.owner_name(household_id, share.owner_id)),
+         sharing: Map.put(share, :owner, owner_name(w, share.owner_id)),
          discussed: Files.discussed(view, path)
        }}
     else
@@ -247,11 +315,21 @@ defmodule Oneiroi.Seshat.Household.Reading do
     end
   end
 
+  defp owner_name(%Workspace{kind: :household, id: id}, owner_id),
+    do: Edits.owner_name(id, owner_id)
+
+  defp owner_name(w, owner_id), do: Workspace.name_of(w, owner_id)
+
   @doc false
   # What a witness reads (seshat#64, the resident's lean on design
   # household-communication §8, his word awaited): `whole` (the default),
   # every witness every room; `own`, a witness only what it or a resident
-  # it witnesses took part in. A resident always reads whole.
+  # it witnesses took part in. A resident always reads whole. The
+  # witness reads a succession's workspace whole (seshat#114).
+  def visible?(%Actor{}, %Workspace{kind: :succession}, _ids), do: true
+
+  def visible?(actor, %Workspace{id: id}, ids), do: visible?(actor, id, ids)
+
   def visible?(%Actor{kind: :witness, id: id}, _household_id, ids) do
     case Config.fetch!(:seshat, :household_witness_reads) do
       :whole -> true

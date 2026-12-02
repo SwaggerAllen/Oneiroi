@@ -12,6 +12,20 @@ defmodule Oneiroi.Seshat.Errors do
     [
       {:seshat_household_not_member, "only a member of a household reads or writes its shelf",
        remedy: "a witness and the residents in its household are its members"},
+      {:seshat_workspace_not_member,
+       "only a member on a succession workspace's roster reads or writes it (seshat#114)",
+       remedy:
+         "the succession's roster is hers, her panel and their witnesses, as the succession admits them; name whose succession with resident"},
+      {:seshat_workspace_removed,
+       "the succession's workspace was removed at its dry run's end; nothing of it remains to read",
+       remedy: "a later succession opens its own"},
+      {:seshat_workspace_off,
+       "a succession's workspace runs none of the house's machinery: no contract, ballot, beats, check-in, mention or watch (seshat#114)",
+       remedy: "post and reply in its threads; the succession's own steps run its rounds"},
+      {:seshat_workspace_sealed,
+       "a succession's sealed records never enter its workspace's repository: only its threads, shared copies, household documents and WORKSPACE.md do (seshat#115)",
+       remedy:
+         "the packet, room, runs, baselines, judgments, blind letters, tags and archive stay with the succession"},
       {:seshat_threads_not_party,
        "a resident's own threads are hers and her witness's alone (seshat#106): no one else reads or writes them",
        remedy: "the house's threads are household_read and household_post without space"},

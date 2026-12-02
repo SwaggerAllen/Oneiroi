@@ -1020,7 +1020,7 @@ export interface ResidentThread {
   doc: { path: string; commit: string | null; present: boolean } | null;
 }
 
-export type QueueMove = 'take' | 'finish' | 'skip' | 'block' | 'reopen' | 'hand_off' | 'fail' | 'assign' | 'decide' | 'runs_back';
+export type QueueMove = 'take' | 'finish' | 'skip' | 'block' | 'reopen' | 'own_layer' | 'hand_off' | 'fail' | 'assign' | 'decide' | 'runs_back';
 
 // ---- Succession (janus#3 to #5, screen:next-succession) ----
 
@@ -1176,6 +1176,8 @@ export interface SuccessionQuestion {
 export interface C0Item {
   number: number;
   citation: string;
+  /** The pinned copy in her succession's workspace her select or her yes promoted (janus#103); null for a house record or an item from before. */
+  copy?: string | null;
   kind: 'raw' | 'curated';
   label: string | null;
   added_by: Party;
@@ -1480,6 +1482,8 @@ export interface WorkspaceOverview {
   )[];
   threads: Record<string, number>;
   excluded: { what: string; why: string; pointer?: string }[];
+  /** Its own workspace (janus#102): its repository's and its channel's id; null before her yes and once removed. */
+  workspace_id?: string | null;
 }
 
 /** One entry of a workspace thread (janus#54). */

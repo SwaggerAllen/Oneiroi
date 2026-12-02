@@ -21,6 +21,15 @@ config :logger, :default_handler,
   formatter:
     {Oneiroi.Apsu.LogRedacting,
      {LoggerJSON.Formatters.Basic,
-      metadata: [:component, :trace_id, :request_id, :error_kind, :error_site, :error_cause]}}
+      metadata: [
+        :component,
+        :trace_id,
+        :request_id,
+        :error_kind,
+        :error_site,
+        :error_cause,
+        :turn_ref,
+        :session_key
+      ]}}
 
 config :logger, level: :info

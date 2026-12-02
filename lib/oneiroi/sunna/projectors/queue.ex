@@ -217,6 +217,71 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
     |> refresh(e.id, e.task, e.at)
   end)
 
+  # An activity moved to a layer of its own (sunna#131): every row of the
+  # task at its layer and place after the move, then the views read again.
+  fold(%E.ActivityLayerMoved{} = e, _metadata, fn multi ->
+    placed =
+      for {layer, i} <- Enum.with_index(e.layers),
+          {id, j} <- Enum.with_index(layer),
+          do: {id, i, j}
+
+    placed
+    |> Enum.reduce(multi, fn {id, i, j}, multi ->
+      Multi.update_all(
+        multi,
+        {:placed, id},
+        # oneiroi:allow projector_scope: the household's id is unique across the store, and every row is within it
+        from(a in S.Activity, where: a.household_id == ^e.id and a.act_id == ^id),
+        set: [layer: i, position: j, updated_at: e.at]
+      )
+    end)
+    |> history(e, e.act, "moved to its own layer", nil, nil, e.note)
+    |> refresh(e.id, e.task, e.at)
+  end)
+
+  # Later work back to waiting (sunna#131, #132), each with what sent it.
+  fold(%E.ActivitiesReturned{} = e, _metadata, fn multi ->
+    acts = List.wrap(e.acts)
+    note = "#{e.by} moved: #{e.note}"
+
+    multi
+    |> Multi.update_all(
+      :returned,
+      # oneiroi:allow projector_scope: the household's id is unique across the store, and every row is within it
+      from(a in S.Activity, where: a.household_id == ^e.id and a.act_id in ^acts),
+      set: [
+        status: "pending",
+        waits_on: nil,
+        reason: nil,
+        awaiting_merge: false,
+        note: note,
+        updated_at: e.at
+      ]
+    )
+    |> then(fn multi ->
+      Enum.reduce(acts, multi, &history(&2, e, &1, "returned to waiting", nil, nil, note))
+    end)
+    |> refresh(e.id, e.task, e.at)
+  end)
+
+  # A promotion's later activities on the same document now work on the
+  # house copy (sunna#133).
+  fold(%E.ArtifactRepointed{} = e, _metadata, fn multi ->
+    acts = List.wrap(e.acts)
+    note = "#{e.act} promoted #{e.from} to the house as #{e.to}"
+
+    multi
+    |> Multi.update_all(
+      :repointed,
+      # oneiroi:allow projector_scope: the household's id is unique across the store, and every row is within it
+      from(a in S.Activity, where: a.household_id == ^e.id and a.act_id in ^acts),
+      set: [artifact: e.to, updated_at: e.at]
+    )
+    |> then(fn multi ->
+      Enum.reduce(acts, multi, &history(&2, e, &1, "repointed", nil, nil, note))
+    end)
+  end)
+
   fold(%E.ActivityFailed{} = e, _metadata, fn multi ->
     multi
     |> act(e, status: "failed", reason: e.what)

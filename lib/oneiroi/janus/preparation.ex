@@ -295,7 +295,10 @@ defmodule Oneiroi.Janus.Preparation do
        do: {:error, Error.new(:janus_c0_frozen, :janus_c0_add_frozen)}
 
   defp decide(cur, %Commands.SelectC0{} = c),
-    do: HerList.offer(c0(cur), :add, c, cur.episode, hers?(c), fn -> c0_fields(cur, c) end)
+    do:
+      c0(cur)
+      |> HerList.offer(:add, c, cur.episode, hers?(c), fn -> c0_fields(cur, c) end)
+      |> promoted(c)
 
   defp decide(cur, %Commands.ProposeC0{} = c),
     do:
@@ -312,7 +315,8 @@ defmodule Oneiroi.Janus.Preparation do
             ],
        do: {:error, Error.new(:janus_c0_frozen, :janus_c0_change_frozen)}
 
-  defp decide(cur, %Commands.AnswerC0{} = c), do: HerList.answer(c0(cur), c, cur.episode)
+  defp decide(cur, %Commands.AnswerC0{} = c),
+    do: c0(cur) |> HerList.answer(c, cur.episode) |> promoted(c)
 
   defp decide(cur, %Commands.RemoveC0{} = c),
     do: HerList.remove(c0(cur), c, cur.episode, hers?(c))
@@ -716,6 +720,24 @@ defmodule Oneiroi.Janus.Preparation do
       end
     }
 
+  # Her select or her yes, with the copy it promoted (janus#103), records
+  # the copy beside it, in the same act.
+  defp promoted(%event{number: n} = e, %{copy: copy})
+       when event in [Events.C0Selected, Events.C0Accepted] and is_binary(copy),
+       do: [
+         e,
+         %Events.C0Promoted{
+           actor: e.actor,
+           at: e.at,
+           id: e.id,
+           episode: e.episode,
+           number: n,
+           copy: copy
+         }
+       ]
+
+  defp promoted(result, _c), do: result
+
   # The citation is the item's identity (janus#98): one already in C0, or
   # waiting on her answer, is not offered twice.
   defp c0_failure(cur, c) do
@@ -888,6 +910,7 @@ defmodule Oneiroi.Janus.Preparation do
   defp fold(cur, %Events.C0Accepted{} = e), do: item(cur, e.number, :in)
   defp fold(cur, %Events.C0Declined{} = e), do: item(cur, e.number, :declined)
   defp fold(cur, %Events.C0Removed{} = e), do: item(cur, e.number, :removed)
+  defp fold(cur, %Events.C0Promoted{}), do: cur
 
   defp fold(cur, %Events.DayShapeSet{}), do: cur
 

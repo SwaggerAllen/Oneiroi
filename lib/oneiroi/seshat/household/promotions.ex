@@ -35,46 +35,156 @@ defmodule Oneiroi.Seshat.Household.Promotions do
   alias Oneiroi.Seshat.Household.Files
   alias Oneiroi.Seshat.Household.Posts
   alias Oneiroi.Seshat.Published
+  alias Oneiroi.Seshat.Workspace
   alias Oneiroi.SimaQian.Repos
 
   @terms ~w(workspace_only may_reshare)
 
   @doc false
-  def promote(%Actor{kind: :resident, id: id} = actor, from, attrs) when is_map(attrs) do
+  # `space:` names the workspace (seshat#114): the house, the default, or
+  # `{:succession, id}`, its copy's audience the workspace's.
+  def promote(actor, from, attrs, opts \\ [])
+
+  def promote(%Actor{kind: :resident, id: id} = actor, from, attrs, opts) when is_map(attrs) do
     terms = attrs["terms"] || "workspace_only"
 
-    with {:ok, household_id} <- Core.household(actor),
-         :ok <- Core.may_post(actor, household_id),
+    with {:ok, w} <- Core.workspace(actor, Keyword.get(opts, :space, :house)),
+         :ok <- Core.may_post(actor, w),
          :ok <- terms_ok(terms),
          {:ok, %{slug: slug}} <- AgathosDaimon.fetch(id) |> found(),
          {:ok, path, sha} <- published(id, from, attrs["commit"], attrs["note"], actor),
          {:ok, title, words} <- words_at(id, path, sha),
          copy = "shared/#{slug}/#{path}",
-         {:ok, _view} <- Core.provision(household_id) do
+         {:ok, _view} <- Core.provision(w) do
       snapshot = %{
         copy: copy,
         title: title,
         words: words,
         source: "#{slug}:#{path}@#{Files.short(sha)}",
-        audience: "household:#{household_id}",
+        # Who it was promoted to, as the workspace names its audience.
+        audience: "#{w.audience.kind}:#{w.audience.id}",
         terms: terms
       }
 
-      Files.locked(household_id, fn view -> mirror(actor, household_id, view, snapshot) end)
-      |> thread(actor, copy, title)
+      Files.locked(w, fn view -> mirror(actor, w, view, snapshot) end)
+      |> thread(actor, w, copy, title)
     end
   end
 
-  def promote(%Actor{}, _from, _attrs),
+  def promote(%Actor{}, _from, _attrs, _opts),
     do: {:error, Error.new(:seshat_household_invalid, :seshat_household_promote_witness)}
 
   @doc false
+  # A record of hers promoted into a succession's workspace as her act
+  # (janus#103, seshat#117): the file at `path` in her repository as its
+  # head stands, copied whole to `shared/<her slug>/<path>` with its
+  # provenance, and its citation pinned at the workspace's commit,
+  # `succession/<name>:doc/shared/<her slug>/<path>@<commit>`. No
+  # publication and no document post: a promotion into C0 is what the
+  # copy is for, and its talk is C0's own thread.
+  # `words`, when given, is the file as it stands where it is kept (an
+  # identity file is AgathosDaimon's, written to her repository at the
+  # backup), its source then named without a commit.
+  def promote_record(actor, space, path, words \\ nil)
+
+  def promote_record(
+        %Actor{kind: :resident, id: id} = actor,
+        {:succession, _} = space,
+        path,
+        words
+      )
+      when is_binary(path) do
+    with {:ok, w} <- Core.workspace(actor, space),
+         {:ok, %{slug: slug}} <- AgathosDaimon.fetch(id) |> found(),
+         {:ok, text, at} <- source_text(id, path, words),
+         copy = "shared/#{slug}/#{path}",
+         {meta, body} = Files.frontmatter(text),
+         {:ok, _view} <- Core.provision(w) do
+      snapshot = %{
+        copy: copy,
+        title: meta["title"] || Path.basename(path, ".md"),
+        words: body,
+        source: "#{slug}:#{path}#{at}",
+        audience: "#{w.audience.kind}:#{w.audience.id}",
+        terms: "workspace_only"
+      }
+
+      w
+      |> Files.locked(fn view -> mirror(actor, w, view, snapshot) end)
+      |> pinned(w, snapshot, meta)
+    end
+  end
+
+  def promote_record(%Actor{}, _space, _path, _words),
+    do: {:error, Error.new(:seshat_household_invalid, :seshat_household_promote_record_witness)}
+
+  # The copy's citation, pinned at the workspace's commit that holds it.
+  defp pinned({:ok, _p}, w, snapshot, meta) do
+    with {:ok, head} <- Repos.head(w.repo),
+         do:
+           {:ok,
+            %{
+              path: snapshot.copy,
+              source: snapshot.source,
+              meta: meta,
+              citation: "#{w.cite_prefix}doc/#{snapshot.copy}@#{Files.short(head)}"
+            }}
+  end
+
+  defp pinned(refused, _w, _snapshot, _meta), do: refused
+
+  defp source_text(_id, _path, words) when is_binary(words), do: {:ok, words, ""}
+
+  defp source_text(id, path, nil) do
+    repo = {:resident, id}
+
+    with {:ok, sha} <- Repos.head(repo),
+         {:ok, files} <- Repos.snapshot(repo),
+         text when is_binary(text) <- Repos.at(repo, files, path) || absent(path),
+         do: {:ok, text, "@" <> Files.short(sha)}
+  end
+
+  @doc false
+  # C0 as her freeze rendered it (janus#103): `shared/<her slug>/records/c0.md`
+  # in the succession's workspace, its digest beside it, written as her
+  # act. Under her shared folder, where the workspace's reads find it: the
+  # house's paths host no `records/` at a workspace's root.
+  def write_c0(%Actor{kind: :resident, id: id} = actor, {:succession, _} = space, bundle, digest) do
+    with {:ok, w} <- Core.workspace(actor, space),
+         {:ok, %{slug: slug}} <- AgathosDaimon.fetch(id) |> found(),
+         {:ok, _view} <- Core.provision(w) do
+      c0 = "shared/#{slug}/records/c0.md"
+      Files.locked(w, &frozen_c0(&1, actor, w, c0, bundle, digest))
+    end
+  end
+
+  defp frozen_c0(view, actor, w, c0, bundle, digest) do
+    meta = [
+      {"title", "C0, as frozen"},
+      {"digest", digest},
+      {"frozen_at", Files.iso(Clock.now())}
+    ]
+
+    change = {:put, c0, Files.render(meta, bundle), Map.get(view.files, c0)}
+
+    with {:ok, _} <- Files.commit(view, [change], "C0 frozen (#{digest})", Core.author(w, actor)),
+         do: {:ok, %{path: c0}}
+  end
+
+  defp absent(path),
+    do:
+      {:error,
+       Error.new(:seshat_household_no_such_document, :seshat_household_promote_record_absent,
+         path: path
+       )}
+
+  @doc false
   def unpromote(%Actor{kind: :resident, id: id} = actor, name) do
-    with {:ok, household_id} <- Core.household(actor),
+    with {:ok, w} <- Core.workspace(actor),
          {:ok, %{slug: slug}} <- AgathosDaimon.fetch(id) |> found(),
          copy = copy_path(slug, name),
-         {:ok, _view} <- Core.provision(household_id) do
-      Files.locked(household_id, fn view -> mark_unpromoted(actor, household_id, view, copy) end)
+         {:ok, _view} <- Core.provision(w) do
+      Files.locked(w, fn view -> mark_unpromoted(actor, w, view, copy) end)
     end
   end
 
@@ -132,8 +242,8 @@ defmodule Oneiroi.Seshat.Household.Promotions do
     end
   end
 
-  defp mirror(actor, household_id, view, s) do
-    by = Core.author(household_id, actor)
+  defp mirror(actor, w, view, s) do
+    by = Core.author(w, actor)
     now = Files.iso(Clock.now())
     current = Files.file(view, s.copy)
 
@@ -164,7 +274,7 @@ defmodule Oneiroi.Seshat.Household.Promotions do
 
     with {:ok, commit} <- Files.commit(view, [change], "Promote: #{s.copy} (#{s.source})", by) do
       if before && commit != :nothing,
-        do: Documents.draft_changed(household_id, s.copy, before, commit)
+        do: Documents.draft_changed(w, s.copy, before, commit)
 
       {:ok, %{path: s.copy, source: s.source, terms: s.terms, new: is_nil(current)}}
     end
@@ -172,20 +282,20 @@ defmodule Oneiroi.Seshat.Household.Promotions do
 
   # The copy's one document post, opened at its first promotion; a later
   # promotion is told in it by the draft-changed line instead.
-  defp thread({:ok, %{new: true} = p}, actor, copy, title) do
-    case Posts.post(actor, %{"doc" => copy, "title" => "On #{title}"}) do
+  defp thread({:ok, %{new: true} = p}, actor, w, copy, title) do
+    case Posts.post(actor, %{"doc" => copy, "title" => "On #{title}"}, space: Workspace.space(w)) do
       {:ok, %{path: thread}} -> {:ok, Map.put(p, :thread, thread)}
       _refused -> {:ok, Map.put(p, :thread, nil)}
     end
   end
 
-  defp thread(result, _actor, _copy, _title), do: result
+  defp thread(result, _actor, _w, _copy, _title), do: result
 
-  defp mark_unpromoted(actor, household_id, view, copy) do
+  defp mark_unpromoted(actor, w, view, copy) do
     with text when is_binary(text) <- Files.file(view, copy) || not_promoted(copy) do
       {meta, body} = Files.frontmatter(text)
       meta = Map.put(meta, "unpromoted_at", Files.iso(Clock.now()))
-      by = Core.author(household_id, actor)
+      by = Core.author(w, actor)
       change = {:put, copy, Files.render(Enum.sort(meta), body), Map.get(view.files, copy)}
 
       with {:ok, _} <- Files.commit(view, [change], "Unpromote: #{copy}", by),

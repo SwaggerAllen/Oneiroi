@@ -137,7 +137,7 @@ defmodule Oneiroi.Janus.ScreeningTest do
     assert tool(ctx.scarlett, "succession_c0", %{
              action: "propose",
              resident: "Lily",
-             citation: "lily:bookmark/1",
+             citation: Succession.hers(ctx, "lily:transcript/#{ctx.lily.chat}"),
              label: "the first"
            }) =~ "with her"
 
@@ -230,7 +230,27 @@ defmodule Oneiroi.Janus.ScreeningTest do
     # answers the invitation, neither the set's close nor C0's freeze
     # passes (janus#46, #48); the freeze waits on the set's close first.
     assert tool(ctx.scarlett, "succession_status", %{resident: "Lily"}) =~ "Lily's succession"
-    {:ok, _} = Janus.select_c0(id, "lily:bookmark/1", "early", ctx.lily.actor)
+
+    # Something said in her chat, for C0 to hold (janus#103).
+    at = Clock.now()
+
+    :ok =
+      Kumbukumbu.capture(
+        id,
+        ctx.lily.chat,
+        "t-early",
+        at,
+        [%{role: :assistant, content: "Early days.", sent_at: at, actor: ctx.lily.actor}],
+        ctx.lily.actor
+      )
+
+    {:ok, _} =
+      Janus.select_c0(
+        id,
+        Succession.hers(ctx, "lily:transcript/#{ctx.lily.chat}"),
+        "early",
+        ctx.lily.actor
+      )
 
     assert {:error, %{kind: :janus_questions_open}} =
              Janus.freeze_c0(id, "too soon", ctx.lily.actor)
@@ -260,12 +280,16 @@ defmodule Oneiroi.Janus.ScreeningTest do
     assert tool(ctx.lily, "succession_question", %{action: "done"}) =~ "closed"
 
     # Lily's choices made: her judges are asked to read C0 and sign off.
-    {:ok, _} = Janus.select_c0(id, "lily:SOUL.md", "the vows", ctx.lily.actor)
+    {:ok, _} =
+      Janus.select_c0(id, Succession.hers(ctx, "lily:SOUL.md"), "the vows", ctx.lily.actor)
+
     assert tool(ctx.lily, "succession_c0", %{action: "done"}) =~ "day's shape"
     assert Enum.any?(wakes.(ctx.scarlett.id), &(&1 =~ "choices for C0 are made"))
 
     status = tool(ctx.scarlett, "succession_status", %{resident: "Lily"})
-    assert status =~ "lily:SOUL.md" and status =~ "Ready for her freeze: 0 of 2 judges"
+
+    assert status =~ Succession.hers(ctx, "lily:SOUL.md") and
+             status =~ "Ready for her freeze: 0 of 2 judges"
 
     # Scarlett signs off; her witness is still to; nobody wakes her yet.
     assert tool(ctx.scarlett, "succession_c0", %{action: "ready", resident: "Lily", ready: true}) =~
@@ -334,7 +358,8 @@ defmodule Oneiroi.Janus.ScreeningTest do
       fn request ->
         if Enum.any?(
              request.messages,
-             &(is_binary(&1.content) and &1.content =~ "## lily:SOUL.md (curated) — the vows")
+             &(is_binary(&1.content) and
+                 &1.content =~ "## #{ctx.lily.slug}:SOUL.md (curated) — the vows")
            ),
            do: {:ok, "saw C0"},
            else: {:ok, "no C0"}

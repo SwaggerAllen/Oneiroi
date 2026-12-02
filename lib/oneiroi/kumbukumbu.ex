@@ -827,6 +827,10 @@ defmodule Oneiroi.Kumbukumbu do
   @spec failures(Oneiroi.Scope.t()) :: [Oneiroi.Kumbukumbu.Store.CaptureFailure.t()]
   defexport(failures(scope), do: Conversations.failures(scope))
 
+  @doc "A resident's capture failure by its turn's ref, open or settled (`resolved_at`, `how`); nil when there is none (brain#143)."
+  @spec failure(String.t(), String.t()) :: Oneiroi.Kumbukumbu.Store.CaptureFailure.t() | nil
+  defexport(failure(resident_id, turn_ref), do: Conversations.failure(resident_id, turn_ref))
+
   @doc "What a turn drew on, in order: the 'drew on N things' inspector (spec §5)."
   @spec injections(Oneiroi.Scope.t(), String.t()) :: [
           Oneiroi.Kumbukumbu.Store.ContextInjection.t()
@@ -883,6 +887,14 @@ defmodule Oneiroi.Kumbukumbu do
   @doc "How many things each turn of a session drew on, by turn ref, under a scope."
   @spec drew_on(Oneiroi.Scope.t(), String.t()) :: %{String.t() => non_neg_integer()}
   defexport(drew_on(scope, key), do: Conversations.drew_on(scope, key))
+
+  @doc "The same, of the turns in `turn_refs` alone: the turns a transcript page shows (kumbukumbu#122)."
+  @spec drew_on(Oneiroi.Scope.t(), String.t(), [String.t()]) :: %{
+          String.t() => non_neg_integer()
+        }
+  defexport(drew_on(scope, key, turn_refs),
+    do: Conversations.drew_on(scope, key, turn_refs)
+  )
 
   @doc "Every message of a session after its compaction, in order."
   @spec since_compaction(String.t(), String.t()) :: [Oneiroi.Kumbukumbu.Store.Message.t()]

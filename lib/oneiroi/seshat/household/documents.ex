@@ -19,6 +19,7 @@ defmodule Oneiroi.Seshat.Household.Documents do
   alias Oneiroi.Seshat.Household.Files
   alias Oneiroi.Seshat.Household.Gate
   alias Oneiroi.Seshat.Kinds
+  alias Oneiroi.Seshat.Workspace
   alias Oneiroi.SimaQian.Repos
 
   @platform %{name: "Oneiroi", email: "oneiroi@records.invalid"}
@@ -33,7 +34,7 @@ defmodule Oneiroi.Seshat.Household.Documents do
   # A document post: a thread whose trunk is a citation of a household
   # document, flagged `doc:`, pinned at its latest commit, which reads as
   # the document itself; feedback on it is its replies.
-  def post_doc_thread(actor, household_id, view, attrs) do
+  def post_doc_thread(actor, %Workspace{} = w, view, attrs) do
     text = to_string(attrs["content"] || "")
 
     with {:ok, path} <- Files.household_path(attrs["doc"]),
@@ -43,19 +44,19 @@ defmodule Oneiroi.Seshat.Household.Documents do
          title =
            Files.one_line(attrs["title"]) || "On #{meta["title"] || Path.basename(path, ".md")}",
          :ok <- Files.titled(title) do
-      Files.locked(household_id, &write_doc_thread(actor, household_id, &1, {path, title, text}))
+      Files.locked(w, &write_doc_thread(actor, w, &1, {path, title, text}))
     else
       true -> {:error, Error.new(:seshat_household_invalid, :seshat_household_doc_post_thread)}
       other -> other
     end
   end
 
-  defp write_doc_thread(actor, household_id, view, {path, title, text}) do
+  defp write_doc_thread(actor, w, view, {path, title, text}) do
     thread = "threads/" <> Files.fresh_id(view, title)
-    by = Core.author(household_id, actor)
+    by = Core.author(w, actor)
     commit = Files.doc_commit(view, path)
 
-    with :ok <- Gate.gate(actor, household_id, view, thread, :post),
+    with :ok <- Gate.gate(actor, w, view, thread, :post),
          meta =
            thread_meta(title, by, actor) ++
              [{"doc", path}] ++ Files.optional("doc_commit", commit),
@@ -102,8 +103,8 @@ defmodule Oneiroi.Seshat.Household.Documents do
   # The platform's line in a household document's one thread (seshat#110,
   # a review's decision), opening the thread under the platform's name
   # when it has none: never gated, never a member's quota.
-  def platform_note(household_id, path, text) do
-    Files.locked(household_id, fn view ->
+  def platform_note(workspace, path, text) do
+    Files.locked(Core.house(workspace), fn view ->
       commit = Files.doc_commit(view, path)
 
       case doc_thread(view, path) do
@@ -158,8 +159,8 @@ defmodule Oneiroi.Seshat.Household.Documents do
   # draft changed (seshat#83), so which draft is being talked about is
   # plain at every point and the latest draft's talk can be found. The
   # platform's lines, in their own commit, never gated.
-  def draft_changed(household_id, path, from, to) do
-    {:ok, view} = Files.view(household_id)
+  def draft_changed(%Workspace{} = w, path, from, to) do
+    {:ok, view} = Files.view(w)
 
     changes =
       for id <- Files.thread_ids(view),
@@ -265,7 +266,7 @@ defmodule Oneiroi.Seshat.Household.Documents do
   end
 
   @doc false
-  def post_document(actor, household_id, _view, attrs) do
+  def post_document(actor, %Workspace{} = w, _view, attrs) do
     title = Files.one_line(attrs["title"])
 
     with :ok <- path_given(attrs["path"]),
@@ -277,8 +278,8 @@ defmodule Oneiroi.Seshat.Household.Documents do
          {:ok, text, source} <- words_from(actor, attrs),
          text = text || "",
          :ok <- Files.worded(text, false) do
-      Files.locked(household_id, fn view ->
-        write_document(actor, household_id, view, {path, title, text, sharing ++ source})
+      Files.locked(w, fn view ->
+        write_document(actor, w, view, {path, title, text, sharing ++ source})
       end)
     else
       true ->
@@ -289,11 +290,11 @@ defmodule Oneiroi.Seshat.Household.Documents do
     end
   end
 
-  defp write_document(actor, household_id, view, {path, title, text, sharing}) do
-    by = Core.author(household_id, actor)
+  defp write_document(actor, w, view, {path, title, text, sharing}) do
+    by = Core.author(w, actor)
     meta = thread_meta(title || Path.basename(path, ".md"), by, actor) ++ sharing
 
-    with :ok <- Gate.document_gate(actor, household_id, view, path),
+    with :ok <- Gate.document_gate(actor, w, view, path),
          false <- Files.has?(view, path),
          changes = [
            {:create, path, Files.render(meta, text)} | Core.descriptor(view, Kinds.kind_of(path))

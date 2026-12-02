@@ -23,9 +23,9 @@ defmodule Oneiroi.Seshat.Household.Edits do
 
   @doc false
   def shared_from(%Actor{kind: :resident, id: id} = actor, path) do
-    with {:ok, household_id} <- Core.household(actor),
+    with {:ok, w} <- Core.workspace(actor),
          {:ok, r} <- AgathosDaimon.fetch(id),
-         {:ok, view} <- Files.view(household_id) do
+         {:ok, view} <- Files.view(w) do
       prefix = "#{r.slug}:#{path}@"
 
       for d <- Files.documents(view),
@@ -56,13 +56,13 @@ defmodule Oneiroi.Seshat.Household.Edits do
   def edit(%Actor{} = actor, name, attrs) when is_map(attrs) do
     attrs = Map.new(attrs, fn {k, v} -> {to_string(k), v} end)
 
-    with {:ok, household_id} <- Core.household(actor),
-         :ok <- Core.may_post(actor, household_id),
+    with {:ok, w} <- Core.workspace(actor),
+         :ok <- Core.may_post(actor, w),
          {:ok, path} <- Files.household_path(name),
          false <- Kinds.container?(Kinds.kind_of(path)),
          :ok <- not_rendered(path),
-         {:ok, _view} <- Core.provision(household_id) do
-      Files.locked(household_id, fn view -> write_edit(actor, household_id, view, path, attrs) end)
+         {:ok, _view} <- Core.provision(w) do
+      Files.locked(w, fn view -> write_edit(actor, w, view, path, attrs) end)
     else
       true -> {:error, Error.new(:seshat_household_invalid, :seshat_household_edit_thread)}
       other -> other
@@ -77,7 +77,7 @@ defmodule Oneiroi.Seshat.Household.Edits do
       else: :ok
   end
 
-  defp write_edit(actor, household_id, view, path, attrs) do
+  defp write_edit(actor, w, view, path, attrs) do
     with text when is_binary(text) <- Files.file(view, path) || Documents.absent(path),
          {meta, body} = Files.frontmatter(text),
          before = Files.doc_commit(view, path),
@@ -87,8 +87,8 @@ defmodule Oneiroi.Seshat.Household.Edits do
          {:ok, given, source} <- Documents.words_from(actor, attrs),
          words = given || body,
          :ok <- Files.worded(words, false),
-         :ok <- Gate.document_gate(actor, household_id, view, path),
-         by = Core.author(household_id, actor),
+         :ok <- Gate.document_gate(actor, w, view, path),
+         by = Core.author(w, actor),
          meta =
            meta
            |> Map.merge(%{
@@ -107,7 +107,7 @@ defmodule Oneiroi.Seshat.Household.Edits do
              by
            ) do
       if commit != :nothing and given != nil,
-        do: Documents.draft_changed(household_id, path, before, commit)
+        do: Documents.draft_changed(w, path, before, commit)
 
       {:ok, %{path: path, mode: mode, owner_id: meta["owner_id"], commit: commit}}
     end

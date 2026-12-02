@@ -15,6 +15,7 @@ defmodule Oneiroi.Seshat.Household.Files do
   alias Oneiroi.Apsu.PubSub
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Kinds
+  alias Oneiroi.Seshat.Workspace
   alias Oneiroi.SimaQian.Repos
 
   @contract "CONTRACT.md"
@@ -27,8 +28,8 @@ defmodule Oneiroi.Seshat.Household.Files do
   @doc false
   # The household's repository at its head (sima-qian#57): one tree call,
   # the files read from it through the blob cache.
-  def view(household_id) do
-    repo = {:household, household_id}
+  # Its workspace's (seshat#113): the struct names the repository.
+  def view(%Workspace{repo: repo}) do
     with {:ok, files} <- Repos.snapshot(repo), do: {:ok, %{repo: repo, files: files}}
   end
 
@@ -375,16 +376,75 @@ defmodule Oneiroi.Seshat.Household.Files do
   # where it was absent (seshat#59: written once, so two writers never
   # land on one file) or put where it was as read (sima-qian#57).
   def commit(view, changes, message, by) do
-    with {:ok, _} = written <- Repos.write(view.repo, changes, message, by) do
+    with :ok <- unsealed(view.repo, changes),
+         {:ok, _} = written <- Repos.write(view.repo, changes, message, by) do
       announce(view.repo, changes)
       written
     end
   end
 
+  # A succession's sealed records never enter its workspace's repository
+  # (seshat#115): every member reads it whole, she among them, so the
+  # packet, the room, runs, baselines, judgments, blind letters, applied
+  # tags and the archive stay in the succession's own tables. A write to a
+  # workspace takes only what the house's code writes there: its threads,
+  # shared copies, household documents, kind descriptors and WORKSPACE.md.
+  # The room (janus#16, #54) under any name a thread could take for it,
+  # a step thread's among them (seshat#119).
+  @sealed ~w(succession packet packets room rooms run runs baseline baselines judgment judgments
+             judging blind letters tags archive screening deliberation step-room
+             step-deliberation)
+
+  @doc false
+  def unsealed({:workspace, _id}, changes) do
+    case Enum.reject(changes, &open_path?(elem(&1, 1))) do
+      [] ->
+        :ok
+
+      [change | _] ->
+        {:error,
+         Error.new(:seshat_workspace_sealed, :seshat_workspace_sealed_path, path: elem(change, 1))}
+    end
+  end
+
+  def unsealed(_repo, _changes), do: :ok
+
+  defp open_path?(path) when is_binary(path) do
+    segments = String.split(path, "/", trim: true)
+
+    cond do
+      Enum.any?(segments, &(&1 in @sealed)) -> false
+      path == "WORKSPACE.md" -> true
+      hd(segments) in ["threads", "shared"] -> true
+      List.last(segments) == Kinds.descriptor_name() -> true
+      true -> match?({:ok, _}, household_path(path))
+    end
+  end
+
+  defp open_path?(_path), do: false
+
   # A thread written is announced to its owner's live channel (the house,
   # or the resident whose own threads they are, seshat#108): the thread's
   # path, never its words, so an open page reads it again and never polls.
-  defp announce({_kind, owner}, changes) do
+  defp announce({kind, owner}, changes) do
+    # A succession's workspace says a document or its WORKSPACE.md was
+    # written too (seshat#114), its path and never its words: the
+    # workspace channel's page has no other way to hear it.
+    if kind == :workspace do
+      for path <- Enum.map(changes, &elem(&1, 1)),
+          is_binary(path),
+          not String.starts_with?(path, "threads/") do
+        notice = %{
+          kind: "DocumentWritten",
+          stream: "workspace",
+          ref: path,
+          position: Notices.head()
+        }
+
+        PubSub.broadcast(:apsu, :notices, {owner, notice})
+      end
+    end
+
     changes
     |> Enum.map(&elem(&1, 1))
     |> Enum.flat_map(fn path ->
@@ -408,9 +468,9 @@ defmodule Oneiroi.Seshat.Household.Files do
   # lock keeps the front's name it had before the split, as an atom: an
   # alias here would be a runtime edge up to the front, the cycle the
   # gate refuses.
-  def locked(household_id, fun) do
-    :global.trans({{:"Elixir.Oneiroi.Seshat.Household", household_id}, self()}, fn ->
-      with {:ok, view} <- view(household_id), do: fun.(view)
+  def locked(%Workspace{} = w, fun) do
+    :global.trans({{:"Elixir.Oneiroi.Seshat.Household", w.id}, self()}, fn ->
+      with {:ok, view} <- view(w), do: fun.(view)
     end)
   end
 

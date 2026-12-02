@@ -20,34 +20,39 @@ defmodule Oneiroi.Seshat.Household.Replies do
   alias Oneiroi.Seshat.Household.Mentions
   alias Oneiroi.Seshat.Household.Wakes
   alias Oneiroi.Seshat.HouseholdRounds
+  alias Oneiroi.Seshat.Workspace
 
   @watch_actor Actor.new(:job, "household_watch")
   @rounds_actor Actor.new(:job, "household_rounds")
   @ballot_actor Actor.new(:job, "household_ballots")
 
   @doc false
-  def reply(%Actor{} = actor, thread_name, attrs) when is_map(attrs) do
+  # `space:` names the workspace (seshat#114): the house, the default, or
+  # `{:succession, id}`, where none of the house's machinery runs.
+  def reply(%Actor{} = actor, thread_name, attrs, opts \\ []) when is_map(attrs) do
     attrs = Map.new(attrs, fn {k, v} -> {to_string(k), v} end)
     text = to_string(attrs["content"] || "")
     vote = attrs["vote"] |> Files.blank() |> downcase()
 
-    with {:ok, household_id} <- Core.household(actor),
-         :ok <- may_reply(actor, vote, household_id),
+    with {:ok, w} <- Core.workspace(actor, Keyword.get(opts, :space, :house)),
+         household_id = w.id,
+         :ok <- may_reply(actor, vote, w),
          :ok <- Files.worded(text, vote != nil),
-         {:ok, view} <- Core.provision(household_id),
+         {:ok, view} <- Core.provision(w),
          thread when is_binary(thread) <-
            Files.thread_path(thread_name) || Files.no_thread(thread_name),
          {:ok, t} <- Files.load_thread(view, thread),
-         :ok <- cast(household_id, thread, vote, actor),
-         by = Core.author(household_id, actor),
+         :ok <- cast(w, thread, vote, actor),
+         by = Core.author(w, actor),
          reply = {text, vote, Files.integer(attrs["in_reply_to"])},
          {:ok, written} <-
-           Files.locked(household_id, fn view ->
-             write_reply(actor, household_id, view, {thread, t}, by, reply)
+           Files.locked(w, fn view ->
+             write_reply(actor, w, view, {thread, t}, by, reply)
            end) do
       {rounds, written} = Map.pop(written, :rounds, :none)
 
       with {:write, spent} <- rounds,
+           true <- Workspace.runs?(w, :rounds),
            true <- HouseholdRounds.on?(household_id),
            do:
              HouseholdRounds.after_write(
@@ -59,13 +64,16 @@ defmodule Oneiroi.Seshat.Household.Replies do
              )
 
       _ = waive_term(household_id, thread, vote)
-      poke(household_id, thread, t, written, by, actor)
-      _ = Wakes.wake_house_on_witness(household_id, thread, t, written, actor)
+      if Workspace.runs?(w, :watch), do: poke(household_id, thread, t, written, by, actor)
+
+      _ =
+        if Workspace.runs?(w, :checkins),
+          do: Wakes.wake_house_on_witness(household_id, thread, t, written, actor)
 
       _ =
         Mentions.mentioned(
           {:ok, %{path: thread, title: t.trunk.meta["title"]}},
-          household_id,
+          w,
           actor,
           attrs,
           written.number
@@ -75,36 +83,39 @@ defmodule Oneiroi.Seshat.Household.Replies do
     end
   end
 
-  defp write_reply(actor, household_id, view, {thread, t}, by, {text, vote, in_reply_to}) do
+  defp write_reply(actor, w, view, {thread, t}, by, {text, vote, in_reply_to}) do
     # A vote is governance, never a post (seshat#67, #68): it waits on no
     # turn and spends no quota. A resident's answer to a house check-in is
     # the check-in's, not the beats' (seshat#75): her first reply there
     # waits on no turn either. Anything else goes through the beats.
     exempt? = vote != nil or Wakes.checkin_answer?(actor, t)
 
-    with :ok <- if(exempt?, do: :ok, else: Gate.gate(actor, household_id, view, thread, :post)),
-         {:ok, spent} <- reply_token(exempt?, actor, household_id, thread),
+    with :ok <- if(exempt?, do: :ok, else: Gate.gate(actor, w, view, thread, :post)),
+         {:ok, spent} <- reply_token(exempt?, actor, w, thread),
          {:ok, written} <-
-           append_reply(actor, household_id, view, {thread, t}, by, {text, vote, in_reply_to}) do
+           append_reply(actor, w.id, view, {thread, t}, by, {text, vote, in_reply_to}) do
       {:ok, Map.put(written, :rounds, if(vote == nil, do: {:write, spent}, else: :none))}
     end
   end
 
   # In round-robin threads (seshat#89) a resident's reply where the
   # rounds run spends her live token, before the write it allows.
-  defp reply_token(false, actor, household_id, thread) do
-    if HouseholdRounds.on?(household_id),
-      do: HouseholdRounds.spend_for_reply(actor, household_id, thread),
+  defp reply_token(false, actor, w, thread) do
+    if Workspace.runs?(w, :rounds) and HouseholdRounds.on?(w.id),
+      do: HouseholdRounds.spend_for_reply(actor, w.id, thread),
       else: {:ok, []}
   end
 
-  defp reply_token(true, _actor, _household_id, _thread), do: {:ok, []}
+  defp reply_token(true, _actor, _w, _thread), do: {:ok, []}
 
   @doc false
   # After a write, the thread's rounds start (or again, stopped) and every
   # turn issued is woken (seshat#89); nothing under the beats.
-  def rounds_after({:ok, %{path: thread}} = ok, household_id, actor, attrs) do
-    if HouseholdRounds.on?(household_id) do
+  # Its workspace's: a succession's runs no house rounds (seshat#114).
+  def rounds_after({:ok, %{path: thread}} = ok, %Workspace{} = w, actor, attrs) do
+    household_id = w.id
+
+    if Workspace.runs?(w, :rounds) and HouseholdRounds.on?(household_id) do
       text = "#{attrs["title"]}\n#{attrs["content"]}"
       first = Mentions.first_in(household_id, text, actor, thread)
       HouseholdRounds.after_write(household_id, thread, actor, [], first)
@@ -113,7 +124,7 @@ defmodule Oneiroi.Seshat.Household.Replies do
     ok
   end
 
-  def rounds_after(other, _household_id, _actor, _attrs), do: other
+  def rounds_after(other, _w, _actor, _attrs), do: other
 
   defp append_reply(actor, _household_id, view, {thread, t}, by, {text, vote, in_reply_to}) do
     number = Files.next_reply(view, thread)
@@ -155,23 +166,30 @@ defmodule Oneiroi.Seshat.Household.Replies do
 
   defp downcase(v), do: String.downcase(v)
 
-  defp may_reply(%Actor{kind: :resident}, _vote, _household_id), do: :ok
+  defp may_reply(%Actor{kind: :resident}, _vote, _w), do: :ok
 
-  defp may_reply(%Actor{kind: :witness}, vote, _household_id) when is_binary(vote), do: :ok
+  defp may_reply(%Actor{kind: :witness}, vote, _w) when is_binary(vote), do: :ok
 
-  defp may_reply(%Actor{kind: :witness}, _vote, household_id) do
-    if Gaia.household_beat_shape(household_id).witnesses_post,
+  # A succession's witnesses post (seshat#114): no ballot bars them there.
+  defp may_reply(%Actor{kind: :witness}, _vote, w) do
+    if not Workspace.runs?(w, :ballots) or Gaia.household_beat_shape(w.id).witnesses_post,
       do: :ok,
       else:
         {:error, Error.new(:seshat_household_residents_write, :seshat_household_witness_replies)}
   end
 
-  defp may_reply(%Actor{}, _vote, _household_id),
+  defp may_reply(%Actor{}, _vote, _w),
     do: {:error, Error.new(:seshat_household_residents_write, :seshat_household_actor_replies)}
 
-  defp cast(_household_id, _thread, nil, _actor), do: :ok
+  defp cast(_w, _thread, nil, _actor), do: :ok
 
-  defp cast(household_id, thread, vote, actor) do
+  defp cast(w, thread, vote, actor) do
+    if Workspace.runs?(w, :ballots),
+      do: cast_vote(w.id, thread, vote, actor),
+      else: {:error, Error.new(:seshat_workspace_off, :seshat_workspace_no_votes)}
+  end
+
+  defp cast_vote(household_id, thread, vote, actor) do
     case Gaia.household_ballot_for_thread(household_id, thread) do
       nil ->
         {:error, Error.new(:seshat_household_not_a_ballot, :seshat_household_vote_no_ballot)}

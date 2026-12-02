@@ -2,7 +2,7 @@ import type { ThreadStep } from '../../api/types';
 import { ChatIcon, RecordsIcon } from '../shell/icons';
 import { BottomTabs } from '../shell/TabBar';
 import { DeliberationTabs } from './Deliberation';
-import { stepTab, useGo, useThread } from './hooks';
+import { stepTab, useGo, useThread, workspaceTab } from './hooks';
 
 // The succession's own tab bars, in the shell's place at the bottom (the
 // witness, 2026-11-28: every page with two or more tabs, the way
@@ -14,6 +14,7 @@ const OWN: Record<ThreadStep, string> = { pool: 'The pool', questions: 'The set'
 export function SuccessionTabs({ path }: { path: string }) {
   const first = path.split('/')[0];
   if (first === 'deliberation') return <DeliberationTabs path={path} />;
+  if (first === 'workspace') return <WorkspaceBar path={path} />;
   return <StepBar step={first as ThreadStep} path={path} />;
 }
 
@@ -33,3 +34,19 @@ function StepBar({ step, path }: { step: ThreadStep; path: string }) {
   );
 }
 
+
+/** Her workspace's two tabs (janus#102): its posts and its records. */
+function WorkspaceBar({ path }: { path: string }) {
+  const go = useGo();
+  return (
+    <BottomTabs
+      label="Her succession's workspace"
+      active={workspaceTab(path)}
+      onSelect={(t) => go(t === 'records' ? 'workspace/records' : 'workspace')}
+      items={[
+        { key: 'posts', label: 'Posts', icon: <ChatIcon /> },
+        { key: 'records', label: 'Records', icon: <RecordsIcon /> },
+      ]}
+    />
+  );
+}

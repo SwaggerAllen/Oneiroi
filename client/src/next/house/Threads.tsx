@@ -1,11 +1,12 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
-import { api, type HouseDoc, type HousePost, type HouseRoundThread, type HouseThreadSummary, type HouseWorking } from '../../api/client';
+import { api, RequestFailed, type HouseDoc, type HousePost, type HouseRoundThread, type HouseThreadSummary, type HouseWorking } from '../../api/client';
 import * as chat from '../chat/chat.css';
 import * as tabCss from '../chat/chatTab.css';
 import { Markdown } from '../chat/Markdown';
 import { ScrollArea } from '../shell/ScrollArea';
-import { BEATS, HOUSE, SHELF, WORKING, thread as threadKey, when } from './keys';
+import { BEATS, HOUSE, WORKING, when } from './keys';
+import { HOUSE_SPACE, shelfKey, spaceApi, spaceRoot, threadKeyIn, useWorkspaceLive, type Space } from './space';
 import * as css from './threads.css';
 import { useHouseLive } from './workRoutes';
 import { PUSHED_FALLBACK_MS } from '../live/notices';
@@ -23,27 +24,36 @@ import { PUSHED_FALLBACK_MS } from '../live/notices';
  * thread down to the composer; an open thread's header stays at the top
  * while it scrolls, and it opens at its first unread post. The mentions
  * line sits above the list, always in view.
+ *
+ * `space` (seshat#118): a succession's workspace mounts the same screen
+ * over its own threads (its posts, C0's copies' talk); the house's
+ * machinery, rounds, ballots, mentions, who is thinking and the unread
+ * marks, is the house's alone and shows there only.
  */
-export function Threads() {
+export function Threads({ space = HOUSE_SPACE }: { space?: Space } = {}) {
+  const house = space.kind === 'house';
+  const reads = spaceApi(space);
   const me = useQuery({ queryKey: ['me'], queryFn: api.me });
   const shelf = useInfiniteQuery({
-    queryKey: SHELF,
-    queryFn: ({ pageParam }) => api.householdShelf(pageParam),
+    queryKey: shelfKey(space),
+    queryFn: ({ pageParam }) => reads.shelf(pageParam),
     initialPageParam: 0,
     getNextPageParam: (last) => last.next ?? undefined,
   });
-  // Live on the household's channel (seshat#109): a thread written reads
-  // the shelf, the open thread and the unread counts again; nothing polls them.
-  useHouseLive(shelf.data?.pages[0]?.household_id);
-  const working = useWorking();
+  // Live on the household's channel (seshat#109), or the succession's
+  // workspace's (brain#145): a thread written reads the shelf, the open
+  // thread and the unread counts again; nothing polls them.
+  useHouseLive(house ? shelf.data?.pages[0]?.household_id : null);
+  useWorkspaceLive(space);
+  const working = useWorking(house);
   // Unread by thread (seshat#96, #97): a count on each card, and a line
   // for any thread the list has not loaded yet (the witness, 2026-11-20:
   // "I've got 2 messages in the household that are unread and I can't
   // seem to find them").
-  const unread = useQuery({ queryKey: ['unread'], queryFn: api.unread }).data?.house?.threads ?? {};
+  const unread = useQuery({ queryKey: ['unread'], queryFn: api.unread, enabled: house }).data?.house?.threads ?? {};
   // Who is in each thread's rounds (the witness, 2026-11-20: "an indicator
   // of who's still opted in to a thread"); nothing under the beats.
-  const rounds = useQuery({ queryKey: BEATS, queryFn: api.householdBeats, refetchInterval: PUSHED_FALLBACK_MS }).data?.round_threads ?? [];
+  const rounds = useQuery({ queryKey: BEATS, queryFn: api.householdBeats, refetchInterval: PUSHED_FALLBACK_MS, enabled: house }).data?.round_threads ?? [];
   const [open, setOpen] = useState<string | null>(null);
   const { scroll, list } = useStuckToBottom();
   // The shelf comes newest first; the conversation reads down to now.
@@ -56,7 +66,7 @@ export function Threads() {
   return (
     <div className={tabCss.tab}>
       <div className={chat.column}>
-        <MentionsLine />
+        {house && <MentionsLine />}
         <ScrollArea label="Threads" scrollRef={scroll}>
           <div ref={list} className={chat.list}>
             {unloaded > 0 && (
@@ -69,8 +79,8 @@ export function Threads() {
                 Earlier threads
               </button>
             )}
-            {shelf.isPending && <p className={chat.system}>Reading the house…</p>}
-            {shelf.isError && <p className={chat.system}>The house could not be read.</p>}
+            {shelf.isPending && <p className={chat.system}>{house ? 'Reading the house…' : 'Reading the workspace…'}</p>}
+            {shelf.isError && <p className={chat.system}>{house ? 'The house could not be read.' : 'The workspace could not be read.'}</p>}
             {shelf.data && threads.length === 0 && <p className={chat.system}>No threads yet. Start one below.</p>}
             {threads.map((t) => (
               <ThreadCard
@@ -82,12 +92,13 @@ export function Threads() {
                 rounds={rounds.find((r) => r.thread === t.path)}
                 working={working.filter((w) => w.thread === t.path)}
                 onToggle={() => setOpen(open === t.path ? null : t.path)}
+                space={space}
               />
             ))}
             {elsewhere.length > 0 && <Thinking working={elsewhere} />}
           </div>
         </ScrollArea>
-        <Composer opened={opened} onPosted={setOpen} onClose={() => setOpen(null)} />
+        <Composer opened={opened} onPosted={setOpen} onClose={() => setOpen(null)} space={space} />
       </div>
     </div>
   );
@@ -97,11 +108,11 @@ export function Threads() {
  * Who in the house is working now (seshat#90), read every few seconds;
  * when one finishes, the house is read again so her answer shows.
  */
-function useWorking(): HouseWorking[] {
+function useWorking(house: boolean): HouseWorking[] {
   const queries = useQueryClient();
   // Polled on purpose: who is mid-turn is process state, not an event in
-  // the log, so no notice announces it.
-  const q = useQuery({ queryKey: WORKING, queryFn: api.householdWorking, refetchInterval: 5_000 });
+  // the log, so no notice announces it. The house's alone.
+  const q = useQuery({ queryKey: WORKING, queryFn: api.householdWorking, refetchInterval: 5_000, enabled: house });
   const working = q.data?.working ?? EMPTY;
   const before = useRef<HouseWorking[]>([]);
   useEffect(() => {
@@ -163,6 +174,7 @@ function ThreadCard({
   rounds,
   working,
   onToggle,
+  space,
 }: {
   t: HouseThreadSummary;
   open: boolean;
@@ -171,6 +183,7 @@ function ThreadCard({
   rounds?: HouseRoundThread;
   working: HouseWorking[];
   onToggle: () => void;
+  space: Space;
 }) {
   const ballot = t.ballot ? (t.ballot.closed_at ? `ballot #${t.ballot.number} ${t.ballot.passed ? 'carried' : 'failed'}` : `ballot #${t.ballot.number} open`) : null;
   return (
@@ -196,9 +209,9 @@ function ThreadCard({
           </button>
         )}
       </div>
-      {open && <Opened path={t.path} accountId={accountId} />}
+      {open && <Opened path={t.path} accountId={accountId} space={space} />}
       {working.length > 0 && <Thinking working={working} />}
-      {open && <MuteThread path={t.path} />}
+      {open && space.kind === 'house' && <MuteThread path={t.path} />}
     </div>
   );
 }
@@ -215,12 +228,25 @@ function InRounds({ rounds }: { rounds: HouseRoundThread }) {
   );
 }
 
+/**
+ * One thread of a space read whole, as the Chat opens it in place
+ * (seshat#119): a succession's step thread mounts it over its workspace,
+ * pushed on its channel. Writing in it is the mounting screen's.
+ */
+export function ThreadView({ space, path }: { space: Space; path: string }) {
+  const me = useQuery({ queryKey: ['me'], queryFn: api.me });
+  useWorkspaceLive(space);
+  return <Opened path={path} accountId={me.data?.account_id} space={space} />;
+}
+
 /** One thread, in place: its trunk, each reply as a message, a ballot's vote. */
-function Opened({ path, accountId }: { path: string; accountId?: string }) {
-  const doc = useQuery({ queryKey: threadKey(path), queryFn: () => api.householdRead(path) });
-  if (doc.isError) return <p className={chat.system}>The thread could not be read.</p>;
+function Opened({ path, accountId, space }: { path: string; accountId?: string; space: Space }) {
+  const doc = useQuery({ queryKey: threadKeyIn(space, path), queryFn: () => spaceApi(space).read(path) });
+  // A succession's step thread opens at its first entry: before it, nothing is there.
+  if (doc.isError)
+    return <p className={chat.system}>{doc.error instanceof RequestFailed && doc.error.status === 404 ? 'Nothing here yet.' : 'The thread could not be read.'}</p>;
   if (!doc.data) return <p className={chat.system}>Reading the thread…</p>;
-  return <Body doc={doc.data} path={path} accountId={accountId} />;
+  return <Body doc={doc.data} path={path} accountId={accountId} house={space.kind === 'house'} />;
 }
 
 type Unread = Awaited<ReturnType<typeof api.unread>>;
@@ -228,7 +254,7 @@ type Unread = Awaited<ReturnType<typeof api.unread>>;
 /** Later than a mark, by the clock, not the string: the two carry different precisions. */
 const after = (at: unknown, mark: string | null) => mark !== null && typeof at === 'string' && Date.parse(at) > Date.parse(mark);
 
-function Body({ doc, path, accountId }: { doc: HouseDoc; path: string; accountId?: string }) {
+function Body({ doc, path, accountId, house }: { doc: HouseDoc; path: string; accountId?: string; house: boolean }) {
   // Where this thread was read up to, as it opened (seshat#97): taken
   // once, before opening marks it read. Null when nothing in it is unread.
   const queries = useQueryClient();
@@ -259,12 +285,13 @@ function Body({ doc, path, accountId }: { doc: HouseDoc; path: string; accountId
     .filter((x): x is string => typeof x === 'string' && !Number.isNaN(Date.parse(x)))
     .reduce<string | undefined>((a, b) => (a === undefined || Date.parse(b) > Date.parse(a) ? b : a), undefined);
   useEffect(() => {
-    if (typeof newest === 'string')
+    // The unread marks are the house's (gaia#58); a succession's thread keeps none.
+    if (house && typeof newest === 'string')
       void api
         .markRead('house', newest, path)
         .then(() => queries.invalidateQueries({ queryKey: ['unread'] }))
         .catch(() => undefined);
-  }, [newest, path, queries]);
+  }, [house, newest, path, queries]);
   const b = doc.ballot;
   const posted = doc.doc ?? null;
   const drafts = replies.filter((r) => r.meta.draft === 'changed');
@@ -291,7 +318,7 @@ function Body({ doc, path, accountId }: { doc: HouseDoc; path: string; accountId
           Ballot #{b.number}: {b.closed_at ? `${b.passed ? 'carried' : 'failed'} ${when(b.closed_at)}` : `open until ${when(b.closes_at)}`} · {b.yes} yes, {b.no} no of {b.members}
         </p>
       )}
-      {b && !b.closed_at && <Vote path={path} />}
+      {house && b && !b.closed_at && <Vote path={path} />}
       {replies.map((r) => (
         <Fragment key={r.path}>
           {fresh === r.path && <New at={start} />}
@@ -425,18 +452,19 @@ function Vote({ path }: { path: string }) {
  * what each field is. No thread open: a title and words post a new one.
  * One open: its title is gone, and the words reply in it.
  */
-function Composer({ opened, onPosted, onClose }: { opened: HouseThreadSummary | null; onPosted: (path: string) => void; onClose: () => void }) {
+function Composer({ opened, onPosted, onClose, space }: { opened: HouseThreadSummary | null; onPosted: (path: string) => void; onClose: () => void; space: Space }) {
   const queries = useQueryClient();
   const [title, setTitle] = useState('');
   const [words, setWords] = useState('');
+  const writes = spaceApi(space);
   const send = useMutation({
     mutationFn: () =>
-      opened ? api.householdReply(opened.path, words.trim()).then(() => opened.path) : api.householdPost({ title: title.trim(), content: words.trim() }).then((p) => p.path),
+      opened ? writes.reply(opened.path, words.trim()).then(() => opened.path) : writes.post({ title: title.trim(), content: words.trim() }).then((p) => p.path),
     onSuccess: (path) => {
       setTitle('');
       setWords('');
       onPosted(path);
-      void queries.invalidateQueries({ queryKey: [...HOUSE] });
+      void queries.invalidateQueries({ queryKey: [...spaceRoot(space)] });
     },
   });
   const ready = words.trim() !== '' && (opened !== null || title.trim() !== '');
@@ -478,7 +506,7 @@ function Composer({ opened, onPosted, onClose }: { opened: HouseThreadSummary | 
             rows={1}
             value={words}
             onChange={(e) => setWords(e.target.value)}
-            placeholder={opened ? `Reply in “${opened.title}”` : 'Its first words, for the whole house'}
+            placeholder={opened ? `Reply in “${opened.title}”` : space.kind === 'house' ? 'Its first words, for the whole house' : 'Its first words, for her roster'}
             aria-label={opened ? 'Your reply' : "The thread's first words"}
           />
         </div>

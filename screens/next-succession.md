@@ -363,6 +363,32 @@ The witness's rulings the screens hold to:
 - **Her side** (`hers`). Her succession tools by name and what each
   does, so the witness knows what she can do; nothing here acts for her.
 
+- **Its workspace** (`workspace`, `workspace/records/…`; janus#102,
+  #103, seshat#118). Reached from the overview's **Whose move** card,
+  **Its workspace: posts, C0's copies and its records ›**, while its
+  workspace is open (from her yes; a dry run's is removed at its end).
+  The house's own screens mounted over the succession's repository by a
+  space (`client/src/next/house/space.ts`): **Posts** is the house's
+  Chat (`Threads`) over its threads, a post and a reply sent to its own
+  routes; **Records** is the house's Records (`HouseRecords`) over its
+  files, read only: C0's copies under `shared/<her slug>/`, each saying
+  whose record it is and from where, and C0 as frozen,
+  `shared/<her slug>/records/c0.md`. The house's machinery is the
+  house's: no rounds, ballots, mentions, "is thinking" or unread marks
+  there, and no adding or editing documents. Its two tabs take the
+  shell's bar at the bottom. The C0 page's **Open the copy in its
+  workspace ›** opens a promoted item's copy there; an item from before,
+  or a house record, opens where it did. The room, the packet and blind
+  judging keep their own screens.
+- **A step's thread** (`pool/thread`, `questions/thread`, `c0/thread`;
+  janus#104). With its workspace open, the thread is the house's thread
+  view (`ThreadView`) of `threads/step-<step>` there, mounted by a space
+  and pushed on its channel; below it, folded, every entry as the
+  succession reads it, those from before the move included. Saying
+  something and giving a turn stay the succession's own (its rounds).
+  With no workspace (a succession from before, or one with no house),
+  the list as before. The room's thread keeps its own screens.
+
 ## Its touches on the app
 
 - Regression's catalog: **Add to the succession pool** (screen:next-settings).
@@ -373,16 +399,21 @@ The witness's rulings the screens hold to:
   the overview (screen:next-chat).
 - The bell: her succession's entries at the top, each opening its page
   (screen:next-bell-settings).
-- The shell: the tab bars of deliberation and the preparation steps, in its bar's place (screen:next-shell).
+- The shell: the tab bars of deliberation, the preparation steps and its workspace, in its bar's place (screen:next-shell).
 
 ## Live
 
 Every page of the succession, each step's thread included, reads again
 when a notice of it arrives on her channel (apsu#34, 2026-11-26: pages are pushed to, not polled); a
 five-minute read is the fallback for a dropped socket or a reader her
-channel does not reach.
+channel does not reach. Its workspace's pages join its own channel,
+`workspace:<id>` (brain#145), while they are up, and read its posts
+and records again on its notices; nothing there polls.
 
 ## Not built
+
+- Reviews inside the succession's workspace (slice 6): the house's
+  document screen with its queue's task lines is not mounted there.
 
 - A stretch of a conversation chosen message by message, as the mock's
   "2 messages, 21:02–21:03": a proposal is the whole record by its

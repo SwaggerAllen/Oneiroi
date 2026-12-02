@@ -220,6 +220,7 @@ defmodule Oneiroi.Janus.Succession do
     Events.C0Accepted,
     Events.C0Declined,
     Events.C0Removed,
+    Events.C0Promoted,
     Events.DayShapeSet,
     Events.ReadyMarked,
     Events.SeatWaived,

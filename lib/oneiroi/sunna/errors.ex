@@ -132,6 +132,10 @@ defmodule Oneiroi.Sunna.Errors do
       {:sunna_queue_edit_refused,
        "an edit keeps what has started: every activity done, skipped, active, blocked or failed stays where it is, unchanged; the layers before the open one stay as they are; only pending activities are changed, moved or removed, and new ones go in the open layer or after it",
        remedy: "leave started work in place and change only what has not begun"},
+      {:sunna_queue_own_layer_refused,
+       "an activity moves to a layer of its own only on an open task, while it is not done, shares its layer with another, and nothing in a later layer has finished or been decided (sunna#131)",
+       remedy:
+         "reopen finished work first; a layer with one activity is its own already; work after it that has finished is sent back by a review's refusal"},
       {:sunna_queue_pin_required, "an approval names the revision approved, its pin",
        remedy: "approve the artifact at the commit you read"},
       {:sunna_queue_pin_mismatch,

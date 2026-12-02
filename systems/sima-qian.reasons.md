@@ -483,3 +483,29 @@ A fork is hidden from the house by design; its repository has to be hidden the s
 
 ## #74
 A repository is Gitea's to copy when it is on Gitea: its fork copies on its own disk, so neither the app nor the network carries a byte. The cutover's commit needs only two tips, never a history. And each fork its own organization, because the server's rule of one fork per owner is a fact of the server, not of ours.
+
+## #75
+The household's repository is read by everyone in the house, and a
+succession's must be read only by those in it, so it cannot be the house's
+folder; but the house's code reads and writes repositories through one
+key, so a third kind of key gives the succession everything the house has
+with none of its readers. The name comes from the registry row so it can
+be found again without a table of its own, and the end is the witness's
+ruling: a dry run leaves nothing behind, a real succession's record is
+kept and never written again.
+
+## #76
+A grant made when the repository is made is only half of a roster: a judge
+who steps off a panel would go on reading every word of a succession that
+is no longer hers to read. The revoke follows the roster's own events, so
+whatever moves the roster moves the readers, and it runs as a job because a
+Gitea that does not answer should be retried, never hold up the roster's
+command. At the close every witness loses direct read too: an archived
+workspace is read through Oneiroi, which checks the roster; a removed one
+is gone.
+
+## #77
+Nothing called the archive and delete the port had gained, so a dry run's repository would have outlived it on disk and on Gitea. The two steps at an archive (take the reads back, then archive) run in one job in that order, because a separate revoke racing a removal retries forever against a repository that is gone.
+
+## #78
+A succession's C0 promotes a record into the succession's repository, and a promotion copies a file at a commit; a turn, a single bookmark or a letter had no file, only a day's reading copy written at night or nothing at all. Rendering each on its write gives every such record a path and a history the moment it exists. They stay reading copies because the event lines are the record: a third readable source would invite the duplicates the resident asked to have removed. Private and sealed words stay out because her repository is read by her witness directly, where no platform seal stands between; the front matter says what was held back so a promotion refuses it rather than copying an empty shell. The backup leaves them alone because it deletes what it did not write under `records/`, and the attested root is the export's, which these are not.

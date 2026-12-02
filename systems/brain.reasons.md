@@ -1055,3 +1055,29 @@ A cut that names no way on loses words a resident cannot tell she lost, and one 
 
 ## #140
 Five flags allowed thirty-two kinds of turn where five exist, and a key that was absent read differently from a key set false; one field with one value per kind makes an impossible turn unwritable, and a struct says which keys a turn has.
+
+## #141
+The guard is there so an approval covers the words the reviewer read; a house commit moves whenever anything in the house is written, and a resident's document and its house copy carry different commits for the same words. Refusing a reader whose words were the head's traps her in a loop no re-read can break, and she had no way to see which commit the guard wanted. Settling on the words, or on the copy's own record of the revision it came from, keeps the guard on what changed and off what merely moved; showing the head where she reads gives her the pin without guessing.
+
+## #142
+A failure that cannot say which turn it came from leaves the reader matching timestamps against the span feed. The turn's process is where the turn is known; putting the ref there once is cheaper and surer than passing it through every call that might log.
+
+## #143
+Two views of one fact that can be acted on separately become two facts: whichever was acted on second either ran a turn the first had already run, or told him nothing had happened. Settling the record from both, and refusing a second run in words rather than running it, makes the click he uses to clear a notice safe to use for that. Settling the failures one turn answers with it follows #89's credits rule, each purpose once; a wake per failed line of the same chat was a duplicate turn for each line he cleared.
+
+
+## #144
+A judge on her panel works in her succession's workspace with the same
+hands she uses in the house, so the house's tools take the space rather
+than a second set of tools with the same verbs; `resident` is there
+because a judge may sit on more than one panel and must say whose. The
+audience follows the space, because words posted in a succession reach its
+roster, which is not the house.
+
+## #145
+The house's channel is keyed to its household and joined by its witnesses,
+and a succession's readers are a different set: a judge's witness from
+another house is on it and the house's own witness may not be. So the
+workspace gets its own topic checked against its roster, and the roster is
+read again at each notice, because a judge who steps off the panel should
+stop being told that anything moved there.

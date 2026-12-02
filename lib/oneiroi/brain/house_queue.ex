@@ -11,6 +11,7 @@ defmodule Oneiroi.Brain.HouseQueue do
   alias Oneiroi.Actor
   alias Oneiroi.Brain.MergeWatchWorker
   alias Oneiroi.Brain.QueueHeads
+  alias Oneiroi.Gaia
   alias Oneiroi.Seshat
   alias Oneiroi.Sunna
 
@@ -22,7 +23,65 @@ defmodule Oneiroi.Brain.HouseQueue do
   def finish(household_id, task, act, attrs, %Actor{} = actor) do
     head = head(household_id, task, act)
     attrs = attrs |> Map.put(:head, head) |> Map.put_new(:pin, head)
-    Sunna.queue_finish(household_id, task, act, Map.delete(attrs, :promoted), actor)
+    Sunna.queue_finish(household_id, task, act, Map.drop(attrs, [:promoted, :cited]), actor)
+  end
+
+  @doc """
+  The head a review is checked against (brain#141): the commit that last
+  changed what its artifact names (`QueueHeads`), or nil where none can
+  be read or the citation is pinned. Shown beside a live review so its
+  reviewer pins it.
+  """
+  def review_head(_household_id, artifact) when not is_binary(artifact), do: nil
+  def review_head(household_id, artifact), do: QueueHeads.head(household_id, artifact)
+
+  @doc """
+  The reviews ready for `actor` that read the house document at `path`
+  (brain#141): a review naming it by its house citation, or naming the
+  resident's own document whose house copy it is
+  (`shared/<slug>/<path>`). Each with its task, its artifact and the
+  head it is checked against.
+  """
+  def reviews_reading(%Actor{} = actor, path) do
+    case household_of(actor) do
+      %{id: h} ->
+        for c <- Sunna.queue_waiting_on(h, "#{actor.kind}:#{actor.id}").ready,
+            c.type == "review",
+            is_binary(c.artifact),
+            reads?(c.artifact, path),
+            do: %{
+              act: c.act,
+              task: c.task,
+              artifact: c.artifact,
+              head: review_head(h, c.artifact)
+            }
+
+      _none ->
+        []
+    end
+  end
+
+  defp household_of(%Actor{kind: :resident, id: id}), do: Gaia.resident_household(id)
+
+  defp household_of(%Actor{} = actor) do
+    case Gaia.household_of(actor) do
+      id when is_binary(id) -> %{id: id}
+      _none -> nil
+    end
+  end
+
+  defp reads?("house/" <> _ = cite, path) do
+    case Seshat.house_citation(cite) do
+      {:ok, %{path: ^path}} -> true
+      _other -> false
+    end
+  end
+
+  defp reads?(citation, path) do
+    case own_cited(citation) do
+      {:ok, slug, own} -> path == "shared/#{slug}/#{own}"
+      _other -> false
+    end
   end
 
   @doc "Decides a review on what the reviewer read: `pin` (the head now when not named), the head read now beside it."
@@ -75,15 +134,67 @@ defmodule Oneiroi.Brain.HouseQueue do
     end
   end
 
+  # The words she read at her pin are the words at the head (sunna#98,
+  # brain#141): a house document read at the house's commit; or, for a
+  # review naming a resident's own document, the house's copy of it read
+  # at that commit, promoted from the head itself (report #41, 2026-12-01:
+  # Scarlett's two pins of the house copy of
+  # lily:design/whole-record-retrieval.md were refused, because the head
+  # is Lily's repository's last commit to the file, and only a house
+  # citation was ever compared).
   defp same_words?(household_id, task, act, pin, head, actor) do
     with %{layers: layers} <- Sunna.queue_task(household_id, task),
-         %{artifact: "house/" <> _ = cite} <- Enum.find(List.flatten(layers), &(&1.act_id == act)),
-         {:ok, %{path: path}} <- Seshat.house_citation(cite),
-         {:ok, %{content: then}} <- Seshat.household_read(actor, path, at: pin),
-         {:ok, %{content: now}} <- Seshat.household_read(actor, path, at: head) do
-      then == now
+         %{artifact: artifact} when is_binary(artifact) <-
+           Enum.find(List.flatten(layers), &(&1.act_id == act)) do
+      read_the_head?(artifact, pin, head, actor)
     else
       _cannot_tell -> false
+    end
+  end
+
+  defp read_the_head?("house/" <> _ = cite, pin, head, actor) do
+    with {:ok, %{path: path}} <- Seshat.house_citation(cite),
+         {:ok, %{content: then}} <- Seshat.household_read(actor, path, at: pin),
+         {:ok, %{content: now}} <- Seshat.household_read(actor, path, at: head) do
+      body(then) == body(now)
+    else
+      _cannot_tell -> false
+    end
+  end
+
+  defp read_the_head?(citation, pin, head, actor) do
+    with {:ok, slug, path} <- own_cited(citation),
+         {:ok, %{content: copy}} <-
+           Seshat.household_read(actor, "shared/#{slug}/#{path}", at: pin),
+         [_all, source] <- Regex.run(~r/^source:\s*"?([^"\n]+?)"?\s*$/m, front(copy)),
+         [cited, sha] <- String.split(source, "@", parts: 2) do
+      cited == "#{slug}:#{path}" and sha != "" and
+        (String.starts_with?(head, sha) or String.starts_with?(sha, head))
+    else
+      _cannot_tell -> false
+    end
+  end
+
+  defp own_cited(citation) do
+    with [slug, _rest] <- String.split(citation, ":", parts: 2),
+         {:ok, path} <- own_path(citation) do
+      {:ok, slug, path}
+    end
+  end
+
+  # A document's words, its front matter left out: a copy refreshed with
+  # the same words is the same document.
+  defp body(text) do
+    case Regex.run(~r/\A---\n.*?\n---\n?(.*)\z/s, text) do
+      [_all, rest] -> String.trim(rest)
+      nil -> String.trim(text)
+    end
+  end
+
+  defp front(text) do
+    case Regex.run(~r/\A---\n(.*?)\n---/s, text) do
+      [_all, meta] -> meta
+      nil -> ""
     end
   end
 
@@ -111,9 +222,23 @@ defmodule Oneiroi.Brain.HouseQueue do
         household_id,
         task,
         act,
-        %{pin: pin, head: head(household_id, task, act), promoted: copy},
+        %{
+          pin: pin,
+          head: head(household_id, task, act),
+          promoted: copy,
+          cited: house_cited(household_id, copy)
+        },
         actor
       )
+
+  # The copy as the house cites it (sunna#133), for the later activities
+  # on the same document; nil when the house has no name to cite it by.
+  defp house_cited(household_id, copy) do
+    case Gaia.household_slug(household_id) do
+      slug when is_binary(slug) -> "house/#{slug}:doc/#{copy}"
+      _unnamed -> nil
+    end
+  end
 
   # A promotion made by hand finishes its activity even when the
   # platform's own promotion blocked it in the meantime (sunna#130; Lily,

@@ -7,6 +7,7 @@ import * as css from '../settings/settings.css';
 import { useAct } from '../settings/useAct';
 import { HOUSE } from './keys';
 import { actName, documentRows, outOfRuns, runNowLine, drawLayers, forkNote, fromLine, GATED, glyph, LETS, holderChoices, nameOf, pin, rearranged, replacedDocument, roleChoices, since, TYPES, type DrawnLayer, type Names } from './queueText';
+import { OwnLayerMove, ReopenFinished } from './OwnLayer';
 import * as w from './work.css';
 import { useWorkNav, workPath } from './workRoutes';
 import { PUSHED_FALLBACK_MS } from '../live/notices';
@@ -360,7 +361,7 @@ export function ActivityPage({ number, actId, names, overview }: { number: numbe
             </button>
           </div>
         )}
-        <Moves task={number} a={a} names={names} overview={overview} layers={layers} mayReopen={task.owner === overview.me || overview.me.startsWith('witness:')} />
+        <Moves task={number} a={a} names={names} overview={overview} layers={layers} mayReopen={task.owner === overview.me || overview.me.startsWith('witness:')} taskOpen={task.status === 'open'} />
       </section>
       {mayEdit && <ActivityForm key={a.act_id} task={task} layers={layers} a={a} layer={layer} names={names} overview={overview} />}
       <section className={css.card} aria-label="History">
@@ -552,7 +553,8 @@ export function NewActivityPage({ number, names, overview }: { number: number; n
 
 /**
  * The moves an activity allows (sunna#80): take, finish, failed, block,
- * reopen, skip, assign; a review's decision is on its document's screen.
+ * reopen, skip, assign, and for the owner and a witness a move to its own
+ * layer (sunna#131); a review's decision is on its document's screen.
  */
 /** Where a Claude Code's step stands between its resident and it (sunna#117), or null. */
 function handoffLine(a: QueueActivity, names: Names): string | null {
@@ -561,7 +563,7 @@ function handoffLine(a: QueueActivity, names: Names): string | null {
   return a.handed_off ? `${hers} has handed it over; it waits on her Claude Code to take it.` : `Waiting on ${hers} to hand it to her Claude Code, in a run of her work line.`;
 }
 
-function Moves({ task, a, names, overview, layers, mayReopen }: { task: number; a: QueueActivity; names: Names; overview: QueueOverview; layers: QueueActivity[][]; mayReopen: boolean }) {
+function Moves({ task, a, names, overview, layers, mayReopen, taskOpen }: { task: number; a: QueueActivity; names: Names; overview: QueueOverview; layers: QueueActivity[][]; mayReopen: boolean; taskOpen: boolean }) {
   const act = useAct();
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState('');
@@ -574,12 +576,12 @@ function Moves({ task, a, names, overview, layers, mayReopen }: { task: number; 
   // Her Claude Code's step waits on her handoff (sunna#117); a witness may
   // hand it over for her.
   const awaitsHandoff = a.assignee.startsWith('claude-code:') && a.view === 'ready' && !a.handed_off;
+  const ownLayer = mayReopen && <OwnLayerMove layers={layers} actId={a.act_id} taskOpen={taskOpen} note={note} busy={act.busy} onMove={() => move('own_layer', { note }, `${actName(a)} is in a layer of its own.`)} />;
   if (a.view === 'done' || a.view === 'skipped') {
-    // A finished step reopens while nothing after it has moved (sunna#116,
-    // the witness, 2026-11-27: Finish hit meaning Reassign).
-    const at = layers.findIndex((l) => l.some((x) => x.act_id === a.act_id));
-    const movedOn = layers.slice(at + 1).some((l) => l.some((x) => x.view !== 'waiting' && x.view !== 'ready'));
-    if (movedOn || !mayReopen) return null;
+    // A finished step reopens while nothing after it has finished or been
+    // decided (sunna#116, #132); a skipped one may also move to a layer of
+    // its own (sunna#131, task #22).
+    if (!mayReopen) return null;
     return (
       <>
         <div className={css.row}>
@@ -589,10 +591,9 @@ function Moves({ task, a, names, overview, layers, mayReopen }: { task: number; 
         </div>
         {open && (
           <div className={css.column}>
-            <TextArea label="Why it reopens" value={note} onChange={(e) => setNote(e.target.value)} />
-            <button type="button" className={css.secondary} disabled={act.busy || !note.trim()} onClick={() => move('reopen', { note }, `${actName(a)} is open again.`)}>
-              Reopen it
-            </button>
+            <TextArea label="Why" value={note} onChange={(e) => setNote(e.target.value)} />
+            <ReopenFinished layers={layers} actId={a.act_id} note={note} busy={act.busy} onReopen={() => move('reopen', { note }, `${actName(a)} is open again.`)} />
+            {ownLayer}
           </div>
         )}
         <Said said={act.said} />
@@ -653,6 +654,7 @@ function Moves({ task, a, names, overview, layers, mayReopen }: { task: number; 
           {overview.me.startsWith('witness:') && a.assignee.startsWith('resident:') && (
             <RunsBack residentId={a.assignee.slice('resident:'.length)} a={a} busy={act.busy} onGive={() => move('runs_back', { note: note || undefined }, `${actName(a)} has its runs back${outOfRuns(a) ? ' and is open again' : ''}.`)} />
           )}
+          {ownLayer}
           <div className={css.row}>
             <Confirm label="Skip" confirm="Skip it, with the note?" disabled={act.busy || !note.trim()} onConfirm={() => move('skip', { note }, `${actName(a)} skipped.`)} />
             <Select label="Assign to" value={assignee} onChange={setAssignee}>

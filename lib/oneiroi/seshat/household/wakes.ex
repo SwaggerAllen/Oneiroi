@@ -31,17 +31,19 @@ defmodule Oneiroi.Seshat.Household.Wakes do
 
   @doc false
   def open_checkin(household_id, key, label, day) do
-    with {:ok, view} <- Core.provision(household_id) do
+    w = Core.house(household_id)
+
+    with {:ok, view} <- Core.provision(w) do
       thread = "threads/checkin-#{day}-#{key}"
       path = Path.join(thread, @trunk)
 
       if Files.has?(view, path),
         do: {:ok, thread},
-        else: write_checkin(household_id, view, thread, key, label, day)
+        else: write_checkin(w, view, thread, key, label, day)
     end
   end
 
-  defp write_checkin(household_id, _view, thread, key, label, day) do
+  defp write_checkin(w, _view, thread, key, label, day) do
     path = Path.join(thread, @trunk)
 
     meta = [
@@ -55,7 +57,7 @@ defmodule Oneiroi.Seshat.Household.Wakes do
     # What holds the talk after is the house's mode (seshat#93; Scarlett's
     # report #20: a round-robin house still told to wait on the beats).
     then_line =
-      if HouseholdRounds.on?(household_id),
+      if HouseholdRounds.on?(w.household_id),
         do:
           "after your answers the thread's round-robin turns hold the talk, one of you at a time.",
         else:
@@ -65,7 +67,7 @@ defmodule Oneiroi.Seshat.Household.Wakes do
       "The house checks in: #{label}. Each of you answers here, once, in your own words; " <>
         then_line
 
-    Files.locked(household_id, fn view ->
+    Files.locked(w, fn view ->
       changes = [
         {:create, path, Files.render(meta, body)} | Core.descriptor(view, Kinds.named("thread"))
       ]

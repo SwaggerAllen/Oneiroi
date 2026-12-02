@@ -315,6 +315,131 @@ defmodule Oneiroi.Sunna.ActivityRunTest do
     assert %{activity_runs: []} = Sunna.work_line(ctx.id)
   end
 
+  # sunna#134 (task #21, 2026-12-01: 21.1, thrown back by a review's
+  # changes, blocked out of runs a minute after it was taken).
+  describe "a new round of an activity starts its count over" do
+    test "thrown back by a review, its count starts over and the line takes it", ctx do
+      n = ctx.n
+      act = "#{n}.1"
+      spend(ctx, act)
+
+      :ok = Sunna.queue_finish(ctx.h, n, act, %{note: "drafted"}, ctx.me)
+
+      :ok =
+        Sunna.queue_decide(
+          ctx.h,
+          n,
+          "#{n}.2",
+          %{outcome: "changes", note: "rescope", return_to: act},
+          ctx.andrew
+        )
+
+      assert %{activity_runs: []} = Sunna.work_line(ctx.id)
+      assert {:started, ^act} = WorkLoop.check(ctx.id)
+      refute status(ctx, act) == "blocked"
+    end
+
+    test "blocked by her outside a run, then reopened and taken, it is not out of runs", ctx do
+      act = "#{ctx.n}.1"
+      spend(ctx, act)
+
+      :ok = Sunna.queue_block(ctx.h, ctx.n, act, "waiting on a source", nil, ctx.me)
+      assert %{activity_runs: []} = Sunna.work_line(ctx.id)
+
+      :ok = Sunna.queue_reopen(ctx.h, ctx.n, act, "the source came", ctx.me)
+      assert {:started, ^act} = WorkLoop.check(ctx.id)
+      assert status(ctx, act) == "active"
+    end
+
+    test "blocked inside a run, its count starts over as before", ctx do
+      act = "#{ctx.n}.1"
+
+      for _ <- 1..3 do
+        assert {:started, ^act} = WorkLoop.check(ctx.id)
+        end_run(ctx.id, act, false)
+      end
+
+      assert {:started, ^act} = WorkLoop.check(ctx.id)
+      :ok = Sunna.queue_block(ctx.h, ctx.n, act, "stuck on it", nil, ctx.me)
+      end_run(ctx.id, act, true)
+      assert %{activity_runs: []} = Sunna.work_line(ctx.id)
+    end
+
+    test "failed or skipped, its count starts over; the line's own spent block keeps it", ctx do
+      act = "#{ctx.n}.1"
+      spend(ctx, act)
+
+      # Running out is what the count reports: the line's block keeps it.
+      assert :blocked_spent = WorkLoop.check(ctx.id)
+      assert %{activity_runs: [%{runs: 20}]} = Sunna.work_line(ctx.id)
+
+      :ok = Sunna.queue_runs_back(ctx.h, ctx.n, act, "go again", ctx.andrew)
+      spend(ctx, act)
+      :ok = Sunna.queue_fail(ctx.h, ctx.n, act, "the draft broke", ctx.me)
+      assert %{activity_runs: []} = Sunna.work_line(ctx.id)
+    end
+  end
+
+  # Task #22's shape (sunna#131, #134): her review blocked out of runs
+  # behind a skipped step; the step moved to its own layer, the review
+  # waits with its count started over, and runs when its layer opens.
+  test "later work a move returns to waiting starts its count over", ctx do
+    her = "resident:#{ctx.id}"
+    his = "witness:#{ctx.andrew.id}"
+
+    # The setup's own draft out of the way.
+    :ok = Sunna.queue_block(ctx.h, ctx.n, "#{ctx.n}.1", "not this one", nil, ctx.me)
+
+    {:ok, m} =
+      Sunna.queue_open_task(
+        ctx.h,
+        %{
+          project: "p",
+          slug: "shape-22",
+          title: "Task 22",
+          outcome: "reviewed",
+          layers: [
+            [%{type: "draft", assignee: his}, %{type: "notes", assignee: his}],
+            [%{type: "notes", assignee: her}]
+          ]
+        },
+        ctx.me
+      )
+
+    act = "#{m}.3"
+    :ok = Sunna.queue_arrange(ctx.h, [%{"task" => m, "open" => true}], ctx.andrew)
+    :ok = Sunna.queue_finish(ctx.h, m, "#{m}.1", %{}, ctx.andrew)
+    :ok = Sunna.queue_skip(ctx.h, m, "#{m}.2", "done by hand", ctx.andrew)
+
+    for _ <- 1..20 do
+      assert {:started, ^act} = WorkLoop.check(ctx.id)
+      end_run(ctx.id, act, false)
+    end
+
+    assert :blocked_spent = WorkLoop.check(ctx.id)
+    assert %{activity_runs: [%{act: ^act, runs: 20}]} = Sunna.work_line(ctx.id)
+
+    :ok = Sunna.queue_own_layer(ctx.h, m, "#{m}.2", "after the draft", ctx.andrew)
+    assert %{activity_runs: []} = Sunna.work_line(ctx.id)
+
+    :ok = Sunna.queue_finish(ctx.h, m, "#{m}.2", %{}, ctx.andrew)
+    assert {:started, ^act} = WorkLoop.check(ctx.id)
+  end
+
+  defp spend(ctx, act) do
+    for _ <- 1..20 do
+      assert {:started, ^act} = WorkLoop.check(ctx.id)
+      end_run(ctx.id, act, false)
+    end
+
+    assert %{activity_runs: [%{runs: 20}]} = Sunna.work_line(ctx.id)
+  end
+
+  defp status(ctx, act) do
+    %{layers: layers} = Sunna.queue_task(ctx.h, ctx.n)
+    Enum.find(List.flatten(layers), &(&1.act_id == act)).status
+  end
+
   defp end_run(id, act, moved) do
     {:ok, [_]} =
       WorkRouter.dispatch(%Commands.EndActivityRun{

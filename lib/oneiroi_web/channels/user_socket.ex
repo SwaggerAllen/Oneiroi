@@ -16,6 +16,7 @@ defmodule OneiroiWeb.UserSocket do
   channel("regression:*", OneiroiWeb.RegressionChannel)
   channel("resident:*", OneiroiWeb.ResidentChannel)
   channel("house:*", OneiroiWeb.HouseChannel)
+  channel("workspace:*", OneiroiWeb.WorkspaceChannel)
 
   # Five minutes: long enough to open a socket after fetching it, short
   # enough that a token read off a client is nearly spent.

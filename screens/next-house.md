@@ -26,6 +26,17 @@ server.
 - The Settings sheet on the house shows only the "You" rows (feedback,
   Operator, the old client, sign out); a resident's rows belong to her.
 
+## Mounted elsewhere, by a space
+
+The Chat (`Threads`) and Records (`HouseRecords`) take a `space`
+(`client/src/next/house/space.ts`; seshat#118): the house, the default,
+or a succession's own workspace (janus#102), whose screens mount them
+over its own routes and channel (screen:next-succession). In a
+succession's the house's machinery stays the house's: no mentions line
+or mute, no rounds or ballot vote, no "is thinking", no unread marks,
+and Records reads only, with no adding, editing or the queue's task
+lines. The house's own tabs are unchanged.
+
 ## The tabs
 
 - **Chat: the threads, as the conversation** (the witness, 2026-11-16:
@@ -243,9 +254,19 @@ browser's back steps through: `task/<n>`, `task/<n>/act/<id>`,
   reopen, skip, assign; for a witness on a resident's activity, how many
   runs it has had since it last moved and **Give the runs back**, which
   starts its count over and opens it again when running out is what
-  blocked it, sunna#106; Reopen is not offered for that block). A done or skipped activity offers
-  **Reopen…** alone, with a note, while nothing after it has moved, to its
-  owner or a witness (sunna#116). A Claude Code's ready step says it
+  blocked it, sunna#106; Reopen is not offered for that block). For the
+  task's owner or a witness, **Move to its own layer** (sunna#131): it
+  asks twice, the confirm saying that later work returns to waiting and
+  naming what was taken, blocked or failed after it; with no note it waits
+  for one; where the move is not allowed it is shown disabled with the
+  check that refuses it ("1.1 is done; running finished work again is a
+  reopen first", "alone in its layer already", "1.3 after 1.2 has
+  finished or been decided", the task not open). A done or skipped
+  activity offers **Reopen…** to its owner or a witness: a note, then
+  **Reopen** (asks twice, saying later work returns to waiting), allowed
+  while nothing in a later layer has finished or been decided, otherwise
+  disabled with what has (sunna#116, #132); and **Move to its own layer**
+  beside it. A Claude Code's ready step says it
   waits on its resident's handoff, or that she has handed it over; a
   witness may **Hand it over for her** (sunna#117). An approved PR review
   says it is done when the pull request merges at that revision, and its

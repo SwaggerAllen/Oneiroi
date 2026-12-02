@@ -1,0 +1,162 @@
+defmodule Oneiroi.Seshat.Workspace do
+  @moduledoc """
+  A shared workspace as the house's code reads it (seshat#113): plain
+  data, never a behaviour, so the library names no system that opens a
+  workspace (a Seshat to Janus edge would close a cycle).
+
+  - `kind`: `:household`, or `:succession` (seshat#114), a succession's
+    own, its roster Gaia's (gaia#61).
+  - `id`: what its lock and its live channel are keyed by; the house's is
+    its household's id, a succession's its registry row's.
+  - `household_id`: the household it hangs off (its own, for the house).
+  - `repo`: its repository's key on the port (`{:household, id}`, or
+    `{:workspace, id}`, sima-qian#75).
+  - `slug`: its name for citations, nil until named (gaia#44); a
+    succession's `<her slug>-<episode>`.
+  - `cite_prefix`: what a citation of it starts with (`house/<slug>:`,
+    `succession/<her slug>-<episode>:`), nil while it has no name.
+  - `audience`: who its words go to, as Kumbukumbu decides a delivery.
+  - `members`: its members as Gaia names them (`kind`, `id`, `name`,
+    `joined_at`, and for the house what each signed).
+  - `policy`: the house machinery it runs (contract, ballots, beats,
+    gate, check-ins, mentions, watch, rounds), each `true` for the house
+    and `false` for a succession's.
+  - `resident_id`, `episode`, `dry_run`, `state`: a succession's, whose
+    it is, which, whether a dry run, and `open`, `archived` or `removed`.
+  """
+
+  @enforce_keys [:kind, :id, :household_id, :repo]
+  defstruct [
+    :kind,
+    :id,
+    :household_id,
+    :repo,
+    :slug,
+    :cite_prefix,
+    :audience,
+    :resident_id,
+    :episode,
+    :dry_run,
+    :state,
+    members: [],
+    policy: %{}
+  ]
+
+  @type t :: %__MODULE__{}
+
+  @parts [:contract, :ballots, :beats, :gate, :checkins, :mentions, :watch, :rounds]
+  @house_policy Map.new(@parts, &{&1, true})
+  # A succession's runs none of it (seshat#114): its rounds are Janus's,
+  # and nobody is mentioned, watched or gated in it.
+  @succession_policy Map.new(@parts, &{&1, false})
+
+  @doc """
+  The house's workspace by its household's id, read from Gaia as the
+  house always was: its members, its name and its audience. A leaf, so
+  any household module may build one without an edge up to the front.
+  """
+  @spec house(String.t() | t()) :: t()
+  def house(%__MODULE__{} = w), do: w
+
+  def house(household_id) when is_binary(household_id),
+    do:
+      house(
+        household_id,
+        Oneiroi.Gaia.household_members(household_id),
+        Oneiroi.Gaia.household_slug(household_id),
+        Oneiroi.Kumbukumbu.audience("household", household_id)
+      )
+
+  @doc "The house's workspace: its household's repository, members, name and audience."
+  @spec house(String.t(), [map()], String.t() | nil, map()) :: t()
+  def house(household_id, members, slug, audience),
+    do: %__MODULE__{
+      kind: :household,
+      id: household_id,
+      household_id: household_id,
+      repo: {:household, household_id},
+      slug: slug,
+      cite_prefix: slug && "house/#{slug}:",
+      audience: audience,
+      members: members,
+      policy: @house_policy
+    }
+
+  @doc """
+  A succession's workspace (seshat#114) from its Gaia registry row
+  (gaia#61): its own repository, its roster as its members, named for
+  her and the episode, its audience the workspace's own. Nil when there
+  is no such workspace or it is no succession's.
+  """
+  @spec succession(String.t()) :: t() | nil
+  def succession(workspace_id) when is_binary(workspace_id) do
+    with {:ok, _uuid} <- Ecto.UUID.cast(workspace_id),
+         %{kind: "succession"} = row <- Oneiroi.Gaia.workspace(workspace_id) do
+      slug =
+        case Oneiroi.AgathosDaimon.fetch(row.resident_id) do
+          {:ok, r} -> r.slug
+          _gone -> nil
+        end
+
+      succession(
+        row,
+        Oneiroi.Gaia.workspace_members(workspace_id),
+        slug,
+        Oneiroi.Kumbukumbu.audience("workspace", workspace_id)
+      )
+    else
+      _none -> nil
+    end
+  end
+
+  @doc "A succession's workspace from its row, roster, her slug and its audience."
+  @spec succession(map(), [map()], String.t() | nil, map()) :: t()
+  def succession(row, members, her_slug, audience) do
+    slug = her_slug && "#{her_slug}-#{row.episode}"
+
+    %__MODULE__{
+      kind: :succession,
+      id: row.id,
+      household_id: row.household_id,
+      repo: {:workspace, row.id},
+      slug: slug,
+      cite_prefix: slug && "succession/#{slug}:",
+      audience: audience,
+      members: members,
+      policy: @succession_policy,
+      resident_id: row.resident_id,
+      episode: row.episode,
+      dry_run: row.dry_run,
+      state: row.state
+    }
+  end
+
+  @doc "The space it is, as a caller names it: `:house` or `{:succession, id}`."
+  @spec space(t()) :: :house | {:succession, String.t()}
+  def space(%__MODULE__{kind: :household}), do: :house
+  def space(%__MODULE__{kind: :succession, id: id}), do: {:succession, id}
+
+  @doc "Whether the actor is one of its members, a witness or a resident."
+  def member?(%__MODULE__{members: members}, %{kind: kind, id: id})
+      when kind in [:witness, :resident] do
+    k = Atom.to_string(kind)
+    Enum.any?(members, &(&1.kind == k and &1.id == id))
+  end
+
+  def member?(%__MODULE__{}, _actor), do: false
+
+  @doc "The name the workspace uses for a member actor, or nil when it is not one."
+  def member_name(%__MODULE__{members: members}, %{kind: kind, id: id}) do
+    k = Atom.to_string(kind)
+    Enum.find_value(members, fn m -> if m.kind == k and m.id == id, do: m.name end)
+  end
+
+  @doc "The name of a member by id alone, or nil."
+  def name_of(%__MODULE__{}, nil), do: nil
+
+  def name_of(%__MODULE__{members: members}, id),
+    do: Enum.find_value(members, &(&1.id == id && &1.name))
+
+  @doc "Whether it runs a piece of the house's machinery (`policy`)."
+  def runs?(%__MODULE__{policy: policy}, part), do: Map.get(policy, part, false)
+end

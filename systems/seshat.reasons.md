@@ -893,3 +893,50 @@ A feed that started the house's rounds on every event would turn each step into 
 
 ## #112
 The shelf is written by everyone in the house while anyone reads it, so a read that continues at the head reads a different document on every page: a reply landing between two pages moves every offset after it, and the pages join into a text that never existed. Reading every page at the first page's commit is the only way a long read is one read; the commit was already how a citation pins (#79), so a continuation is a citation's pin carried forward rather than a second mechanism. A path given is the reader's intent, and falling back to the shelf because something about the path or the offset was wrong answers a question she did not ask, in a shape that looks like an answer (an empty shelf, or the first fifty items); naming what was wrong costs her one call. Asking for replies since a point exists because a forty-eight-thousand-character thread was being re-read whole to learn whether one reply had arrived: the reply numbers are already the thread's own sequence and replies are create-only, so "after #N" is exact, and a commit maps to a number by reading the thread as it stood then.
+
+## #113
+A succession's workspace should get every thread, document, promotion and
+search the house has without a second copy of the code, so the code has to
+stop assuming the house. The assumption lived in one place, the
+household's id read off a membership; replacing it with a struct that
+carries what the code actually used (the repository, the lock, the names,
+the citation form, the audience) moves the assumption into how the struct
+is built, where a second kind can be built differently. Plain data rather
+than a behaviour keeps the library from naming whoever opens a workspace,
+and doing it with no change in behaviour first means the household's own
+tests, unchanged, prove the move before anything new rides on it.
+
+## #114
+A succession needs everything the house's shelf does (threads, documents,
+promotion, search, citation) for a different set of people, so the house's
+code is pointed at the succession's repository and roster rather than
+copied. What a succession must not have is the house's governance: its
+contract, ballots and beats are the household's, and a judge on a panel is
+no member of them, so the policy switches each off where the house code
+would otherwise reach Gaia's household tables with a workspace's id. The
+roster is the only door: a reader off it is refused by name, because a
+succession's workspace holds what its subject said about her own ending.
+
+## #116
+A citation is how a judge points at what she read in her deliberation, and
+the house's grammar already pins a read to its commit; a prefix of its own
+keeps a succession's words from ever resolving against a house of the same
+name. The roster is checked at the read, not at the writing, so a citation
+outlives a judge's place on the panel without outliving her right to open
+it, and a dry run's removal leaves nothing any citation can reach.
+
+## #115
+The workspace's whole point is that its members read all of it, and she is
+a member; the protocol's blinding and her sealed packet only hold if none
+of it ever reaches a file there. A rule in the one module every write goes
+through refuses it whatever calls, and the test reads the source so that a
+later step that would write a sealed record there fails before it ships.
+
+## #117
+C0's copies are the house's promotion in all but its publication: the copy, its provenance and the roster's read are the same machinery, so they are the same code. Publishing would put a C0 choice in her public list, which a choice for her successor's bundle is not; and an identity file is kept by AgathosDaimon and reaches her repository only at the backup, so its words are taken from where they live rather than from a stale head.
+
+## #118
+The house's Chat lists its threads from the shelf, and a succession's workspace had every route but that one, so its screens could not list what its roster posts. One shelf with a space keeps one reading of threads and documents for both, as the rest of #114 did; the client takes the same seam, a space on the house's screens, rather than a second set of screens for the same files.
+
+## #119
+The house's threads are files with one shape, and a succession's step threads are the same kind of thing: an event feed with talk. Writing them through the house's thread files makes them readable by every read the workspace has, with their history in git, while the decision of whose turn it is stays with the system whose rule it is. The guard names the room by every name a thread could give it, because a careless id is how a sealed thing would leak into a repository every member reads.

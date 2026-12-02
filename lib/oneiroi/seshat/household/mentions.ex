@@ -16,6 +16,7 @@ defmodule Oneiroi.Seshat.Household.Mentions do
   alias Oneiroi.Seshat.Household.Core
   alias Oneiroi.Seshat.Household.Files
   alias Oneiroi.Seshat.Household.Wakes
+  alias Oneiroi.Seshat.Workspace
 
   @house_wake_worker :"Elixir.Oneiroi.Seshat.HouseholdTurnWorker"
 
@@ -29,9 +30,19 @@ defmodule Oneiroi.Seshat.Household.Mentions do
   # devices pushed, content-free. A member who muted the house or the
   # thread is not woken; the mention waits in her next turn's or digest's
   # note. A wake is a request, never an obligation.
-  def mentioned({:ok, posted} = ok, household_id, %Actor{} = actor, attrs, reply) do
+  def mentioned({:ok, posted} = ok, workspace, %Actor{} = actor, attrs, reply) do
+    w = Core.house(workspace)
+
+    # A succession's workspace mentions nobody (seshat#114).
+    if Workspace.runs?(w, :mentions), do: mention(ok, posted, w, actor, attrs, reply), else: ok
+  end
+
+  def mentioned(other, _household_id, _actor, _attrs, _reply), do: other
+
+  defp mention(ok, posted, w, actor, attrs, reply) do
+    household_id = w.id
     text = "#{attrs["title"]}\n#{attrs["content"]}"
-    by = Core.author(household_id, actor)
+    by = Core.author(w, actor)
 
     turns = taking_turns(household_id, posted.path)
 
@@ -50,8 +61,6 @@ defmodule Oneiroi.Seshat.Household.Mentions do
 
     ok
   end
-
-  def mentioned(other, _household_id, _actor, _attrs, _reply), do: other
 
   # Where the thread's rounds run, a resident in them is woken by her turn,
   # which the mention moved first (gaia#59), never by the mention as well;
@@ -202,7 +211,7 @@ defmodule Oneiroi.Seshat.Household.Mentions do
 
   @doc false
   def mentions_of(household_id, member_id, since) do
-    with {:ok, view} <- Files.view(household_id),
+    with {:ok, view} <- Files.view(Core.house(household_id)),
          %{} = member <- Enum.find(Gaia.household_members(household_id), &(&1.id == member_id)) do
       for id <- Files.thread_ids(view),
           thread = "threads/" <> id,
@@ -233,8 +242,9 @@ defmodule Oneiroi.Seshat.Household.Mentions do
 
   @doc false
   def watch(%Actor{} = actor, thread_name, hours) do
-    with {:ok, household_id} <- Core.household(actor),
-         {:ok, view} <- Core.provision(household_id),
+    with {:ok, w} <- Core.workspace(actor),
+         household_id = w.id,
+         {:ok, view} <- Core.provision(w),
          thread when is_binary(thread) <-
            Files.thread_path(thread_name) || Files.no_thread(thread_name),
          {:ok, _t} <- Files.load_thread(view, thread),

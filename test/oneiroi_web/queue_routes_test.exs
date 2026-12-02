@@ -258,6 +258,41 @@ defmodule OneiroiWeb.QueueRoutesTest do
     assert %{task: %{status: "complete"}} = Oneiroi.Sunna.queue_task(h, n)
   end
 
+  # sunna#131: the move by route, its refusal naming the check first.
+  test "an activity moves to its own layer by route; a refusal says which check", ctx do
+    h = ctx.account.id
+    lily = "resident:#{ctx.lily.id}"
+    :ok = Oneiroi.Sunna.queue_open_project(h, %{slug: "o", name: "O"}, ctx.lily_actor)
+
+    {:ok, n} =
+      Oneiroi.Sunna.queue_open_task(
+        h,
+        %{
+          project: "o",
+          slug: "t",
+          title: "T",
+          outcome: "done",
+          layers: [
+            [
+              %{name: "Draft", type: "draft", assignee: lily},
+              %{name: "Notes", type: "notes", assignee: lily}
+            ]
+          ]
+        },
+        ctx.lily_actor
+      )
+
+    path = "/v1/household/queue/tasks/#{n}/activities/#{n}.2/own_layer"
+
+    assert %{"ok" => true} =
+             ctx.conn |> post(path, %{note: "after the draft"}) |> json_response(200)
+
+    assert %{"error" => %{"site" => "sunna_queue_own_layer_alone", "meaning" => meaning}} =
+             ctx.conn |> post(path, %{note: "again"}) |> json_response(422)
+
+    assert meaning =~ "#{n}.2 is alone in its layer already: "
+  end
+
   test "set up, a task opened from doc-to-pr, its review decided, and his bell", ctx do
     conn = ctx.conn
     lily = "resident:#{ctx.lily.id}"

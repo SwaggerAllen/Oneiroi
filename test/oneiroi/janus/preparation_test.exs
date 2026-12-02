@@ -158,14 +158,17 @@ defmodule Oneiroi.Janus.PreparationTest do
     assert tool(ctx, "succession_pool", %{action: "done", note: "two is enough"}) =~
              "woken to write your questions"
 
-    assert [questions] = Enum.drop(notes.(), before)
+    # Her picks done open the questions and, first of the two triggers,
+    # her tags (janus#101).
+    assert [questions, tags] = Enum.drop(notes.(), before)
     assert questions =~ "Now the questions" and questions =~ "succession_question done"
+    assert tags =~ "Step: your tags"
     assert %{pool_done_at: %DateTime{}, questions_done_at: nil} = Janus.succession(ctx.id)
     assert tool(ctx, "succession_status", %{}) =~ "(your picks said done)"
 
     # Once a step; a second wakes nobody.
     assert tool(ctx, "succession_pool", %{action: "done"}) =~ "Not done"
-    assert length(notes.()) == before + 1
+    assert length(notes.()) == before + 2
 
     # Her set closes on every seat's mark: her witness's here (janus#48).
     # It closes only a window she opened to her judges (janus#52).
@@ -191,7 +194,7 @@ defmodule Oneiroi.Janus.PreparationTest do
     assert :ok = Janus.finish_step(ctx.id, "questions", nil, ctx.her)
 
     # Her C0 choices made wake her to the day's shape (janus#44).
-    {:ok, _} = Janus.select_c0(ctx.id, "lily:SOUL.md", "the vows", ctx.her)
+    {:ok, _} = Janus.select_c0(ctx.id, Succession.hers(ctx, "lily:SOUL.md"), "the vows", ctx.her)
     assert tool(ctx, "succession_c0", %{action: "done"}) =~ "woken to write the day's shape"
     shape = Enum.find(notes.(), &(&1 =~ "Now the day's shape"))
     assert shape =~ "sealed thread"
@@ -265,6 +268,30 @@ defmodule Oneiroi.Janus.PreparationTest do
   end
 
   test "C0: hers in at once, proposals answered before her freeze, nothing after it", ctx do
+    # Records of hers to choose (janus#103): a turn, her soul, a bookmark.
+    {:ok, key} = Kumbukumbu.main_session(ctx.id, ctx.witness.id, ctx.andrew)
+    at = Clock.now()
+
+    :ok =
+      Kumbukumbu.capture(
+        ctx.id,
+        key,
+        "t-4",
+        at,
+        [%{role: :assistant, content: "The queue cleared.", sent_at: at, actor: ctx.her}],
+        ctx.her
+      )
+
+    {:ok, 1} =
+      Kumbukumbu.add_bookmark(
+        ctx.id,
+        %{session_key: key, anchor_ref: "t-4", line: "goodnight", summary: "the night"},
+        ctx.her
+      )
+
+    soul = Succession.hers(ctx, "lily:SOUL.md")
+    mark = Succession.hers(ctx, "lily:bookmark/1")
+
     # Her set closed first (janus#48), on her witness's mark.
     :ok = Janus.mark_ready(ctx.id, true, ctx.andrew, action: "questions")
     _ = Janus.open_questions(ctx.id, nil, ctx.her)
@@ -272,12 +299,12 @@ defmodule Oneiroi.Janus.PreparationTest do
 
     assert tool(ctx, "succession_c0", %{
              action: "select",
-             citation: "lily:transcript/s-1/t-4",
+             citation: Succession.hers(ctx, "lily:transcript/#{key}/t-4"),
              label: "the night the queue cleared"
            }) =~ "Item 1 is in C0"
 
-    assert {:ok, 2} = Janus.select_c0(ctx.id, "lily:SOUL.md", "the vows", ctx.her)
-    assert {:ok, 3} = Janus.propose_c0(ctx.id, "lily:bookmark/724", "goodnight", ctx.andrew)
+    assert {:ok, 2} = Janus.select_c0(ctx.id, soul, "the vows", ctx.her)
+    assert {:ok, 3} = Janus.propose_c0(ctx.id, mark, "goodnight", ctx.andrew)
 
     assert {:error, %{kind: :janus_text_invalid}} =
              Janus.propose_c0(ctx.id, "not a citation", nil, ctx.andrew)
@@ -286,14 +313,14 @@ defmodule Oneiroi.Janus.PreparationTest do
     # in words naming the item holding it, in C0 or waiting on her.
     assert tool(ctx, "succession_c0", %{
              action: "select",
-             citation: " lily:SOUL.md",
+             citation: " " <> soul,
              label: "again"
-           }) =~ "Not done: C0 item 2 (the vows) holds lily:SOUL.md already."
+           }) =~ "Not done: C0 item 2 (the vows) holds #{soul} already."
 
     assert {:error, %{kind: :janus_c0_held, details: details}} =
-             Janus.propose_c0(ctx.id, "lily:bookmark/724", "twice", ctx.andrew)
+             Janus.propose_c0(ctx.id, mark, "twice", ctx.andrew)
 
-    assert details[:named] =~ "C0 item 3 (goodnight) holds lily:bookmark/724 already, waiting"
+    assert details[:named] =~ "C0 item 3 (goodnight) holds #{mark} already, waiting"
 
     _ = Janus.finish_step(ctx.id, "c0", nil, ctx.her)
     assert {:error, %{kind: :janus_c0_pending}} = Janus.freeze_c0(ctx.id, "ready", ctx.her)

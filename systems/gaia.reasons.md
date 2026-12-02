@@ -433,3 +433,14 @@ drag her back into every round of a thread she closed; but a named
 person deserves the first word on what was said to her. A turn granted
 for one round gives her the word without the membership, and saying so
 in her note keeps the way back in a choice she can see.
+
+## #61
+A household row carries billing, beats, the contract and one membership
+a member is assumed to have (`household_of` takes the first); making a
+succession one would bill it, wake it on beats and move its members'
+house. A registry of its own keeps the roster a succession needs, the
+household tables' tenancy whole, and the parent household named, so the
+repository can sit in that household's org without being its house. The
+platform writes the roster because the succession's record is the only
+authority on who is in it; the stream stays when the repository goes,
+so a removed dry run is still accounted for.

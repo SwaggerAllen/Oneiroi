@@ -72,6 +72,7 @@ defmodule Oneiroi.Gaia do
   alias Oneiroi.Gaia.Push
   alias Oneiroi.Gaia.RoundRobin
   alias Oneiroi.Gaia.Signup
+  alias Oneiroi.Gaia.Workspaces
 
   @impl Oneiroi.Component
   def licensing, do: [distribution: :service, license: "AGPL-3.0-or-later"]
@@ -182,6 +183,7 @@ defmodule Oneiroi.Gaia do
       Oneiroi.Gaia.Projectors.Invite,
       Oneiroi.Gaia.Projectors.Feedback,
       Oneiroi.Gaia.Projectors.Rounds,
+      Oneiroi.Gaia.Projectors.Workspace,
       {Task.Supervisor, name: :gaia_push},
       # The boot (gaia#21): recorded once, after the platform projector is
       # up; a task that ends, never restarted.
@@ -402,6 +404,44 @@ defmodule Oneiroi.Gaia do
           :ok | {:error, term()}
   defexport(revoke_role(account_id, role, note, actor),
     do: Door.revoke(account_id, role, note, actor)
+  )
+
+  @doc "The workspace (gaia#61): its kind, parent household, resident, episode, dry run and state; nil when there is none."
+  @spec workspace(String.t()) :: map() | nil
+  defexport(workspace(workspace_id), do: Workspaces.workspace(workspace_id))
+
+  @doc "A workspace's roster, oldest first: each a resident or a witness, with when it joined (gaia#61)."
+  @spec workspace_members(String.t()) :: [map()]
+  defexport(workspace_members(workspace_id), do: Workspaces.members(workspace_id))
+
+  @doc "The workspaces a member is on, newest first, read from its own membership rows (gaia#61)."
+  @spec workspaces_of(Oneiroi.Actor.t()) :: [map()]
+  defexport(workspaces_of(actor), do: Workspaces.of(actor))
+
+  @doc "Opens a succession's workspace, the platform's alone; answers its id (gaia#61)."
+  @spec open_workspace(map(), String.t(), Oneiroi.Actor.t()) ::
+          {:ok, String.t()} | {:error, term()}
+  defexport(open_workspace(attrs, note, actor), do: Workspaces.open(attrs, note, actor))
+
+  @doc "Admits `{:resident, id}` or `{:witness, account_id}` to a workspace's roster (gaia#61)."
+  @spec admit(String.t(), {:resident | :witness, String.t()}, String.t(), Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(admit(workspace_id, member, note, actor),
+    do: Workspaces.admit(workspace_id, member, note, actor)
+  )
+
+  @doc "A member leaves a workspace's roster (gaia#61)."
+  @spec leave(String.t(), {:resident | :witness, String.t()}, String.t(), Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(leave(workspace_id, member, note, actor),
+    do: Workspaces.leave(workspace_id, member, note, actor)
+  )
+
+  @doc "Closes a workspace, `:archive` (a real succession) or `:remove` (a dry run); its events stay (gaia#61)."
+  @spec close_workspace(String.t(), :archive | :remove, String.t(), Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(close_workspace(workspace_id, outcome, note, actor),
+    do: Workspaces.close(workspace_id, outcome, note, actor)
   )
 
   @doc "The account's household (gaia#17): its members and its terms, or nil before it is founded."

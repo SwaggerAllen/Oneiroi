@@ -8,11 +8,12 @@ defmodule Oneiroi.SimaQian.Merkle do
   wake recomputes it.
   """
 
-  @doc "The hex root over `dir`'s files, or the hash of nothing for an empty tree."
-  @spec root(Path.t()) :: String.t()
-  def root(dir) do
+  @doc "The hex root over `dir`'s files, less those `skip` names by relative path, or the hash of nothing for an empty tree."
+  @spec root(Path.t(), (String.t() -> boolean())) :: String.t()
+  def root(dir, skip \\ fn _rel -> false end) do
     dir
     |> leaves()
+    |> Enum.reject(fn {rel, _leaf} -> skip.(rel) end)
     |> case do
       [] -> hash("")
       leaves -> reduce(leaves)

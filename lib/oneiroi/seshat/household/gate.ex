@@ -14,6 +14,7 @@ defmodule Oneiroi.Seshat.Household.Gate do
   alias Oneiroi.Gaia.Beats
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Household.Files
+  alias Oneiroi.Seshat.Workspace
 
   @platform %{name: "Oneiroi", email: "oneiroi@records.invalid"}
   @beats "BEATS.md"
@@ -23,7 +24,12 @@ defmodule Oneiroi.Seshat.Household.Gate do
   # and rewrite whenever they like (seshat#87; the witness, 2026-11-18:
   # "humans shouldn't be bound by beats when updating their own documents
   # in their witness folder"). Every other document write goes through
-  # the beats.
+  # the beats. A workspace that runs no gate (a succession's, seshat#114)
+  # holds no write to it.
+  def document_gate(actor, %Workspace{} = w, view, path) do
+    if Workspace.runs?(w, :gate), do: document_gate(actor, w.id, view, path), else: :ok
+  end
+
   def document_gate(%Actor{kind: :witness, id: id} = actor, household_id, view, path) do
     case Gaia.witness_folder(id) do
       folder when is_binary(folder) ->
@@ -44,6 +50,10 @@ defmodule Oneiroi.Seshat.Household.Gate do
   # lock so two writes cannot both pass on one count: a resident only in
   # her turn and each target once in it; a witness, who is never fired,
   # once in each thread a beat; and everyone within the post quota.
+  def gate(actor, %Workspace{} = w, view, target, what) do
+    if Workspace.runs?(w, :gate), do: gate(actor, w.id, view, target, what), else: :ok
+  end
+
   def gate(actor, household_id, view, target, what) do
     shape = Gaia.household_beat_shape(household_id)
     now = Clock.now()
@@ -307,7 +317,7 @@ defmodule Oneiroi.Seshat.Household.Gate do
   # `BEATS.md` rendered at the root (seshat#71), committed by the platform
   # when it changed.
   def write_beats(household_id, body, message) do
-    Files.locked(household_id, fn view ->
+    Files.locked(Workspace.house(household_id), fn view ->
       if Files.file(view, @beats) == body,
         do: {:ok, :unchanged},
         else:

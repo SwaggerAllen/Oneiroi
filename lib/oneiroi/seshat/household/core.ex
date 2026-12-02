@@ -16,24 +16,108 @@ defmodule Oneiroi.Seshat.Household.Core do
   alias Oneiroi.Seshat.Household.Files
   alias Oneiroi.Seshat.HouseholdRounds
   alias Oneiroi.Seshat.Kinds
+  alias Oneiroi.Seshat.Workspace
   alias Oneiroi.SimaQian.Repos
 
   @platform %{name: "Oneiroi", email: "oneiroi@records.invalid"}
   @contract "CONTRACT.md"
+  @workspace "WORKSPACE.md"
 
   # ---- the member and the household ----
 
   @doc false
-  def household(%Actor{} = actor) do
+  # The workspace the actor works in (seshat#113): the house, built from
+  # Gaia as the house always was, or a succession's (seshat#114), built
+  # from its Gaia roster, for a member on that roster alone.
+  def workspace(actor, space \\ :house)
+
+  def workspace(%Actor{} = actor, :house) do
     with id when is_binary(id) <- Gaia.household_of(actor),
-         true <- Gaia.household_member?(id, actor),
+         w = house(id),
+         true <- Workspace.member?(w, actor),
          # A resident with no agreement in force is not in the house yet
          # (agathos-daimon#51): no read, no write.
          false <- actor.kind == :resident and AgathosDaimon.held?(actor.id) do
-      {:ok, id}
+      {:ok, w}
     else
       _none -> {:error, Error.new(:seshat_household_not_member, :seshat_household_no_membership)}
     end
+  end
+
+  # Only a member on its roster acts in a succession's, and nobody once
+  # it was removed at a dry run's end; an archived one is read as it was
+  # and written no more (sima-qian#75).
+  def workspace(%Actor{} = actor, {:succession, id}) when is_binary(id) do
+    case Workspace.succession(id) do
+      %Workspace{state: "removed"} ->
+        {:error, Error.new(:seshat_workspace_removed, :seshat_workspace_removed)}
+
+      %Workspace{} = w ->
+        if Workspace.member?(w, actor),
+          do: {:ok, w},
+          else: {:error, not_on_roster()}
+
+      nil ->
+        {:error, not_on_roster()}
+    end
+  end
+
+  def workspace(%Actor{}, _space),
+    do: {:error, Error.new(:seshat_household_not_member, :seshat_workspace_space_unknown)}
+
+  defp not_on_roster,
+    do: Error.new(:seshat_workspace_not_member, :seshat_workspace_not_on_roster)
+
+  @doc false
+  # Whose succession a member means (seshat#114): `{:succession, id}` for
+  # the newest workspace not removed on the actor's own roster rows whose
+  # succession is the named resident's (her id, slug or name), or the
+  # actor's own when a resident names nobody, or the only one a member is
+  # on. A workspace the actor is not on is never found from here.
+  def succession_space(%Actor{} = actor, resident \\ nil) do
+    mine =
+      for %{kind: "succession", state: state} = w <- Gaia.workspaces_of(actor),
+          state != "removed",
+          do: w
+
+    case pick(mine, actor, blank(resident)) do
+      %{id: id} -> {:ok, {:succession, id}}
+      nil -> {:error, Error.new(:seshat_workspace_not_member, :seshat_workspace_no_succession)}
+    end
+  end
+
+  defp pick(mine, %Actor{kind: :resident, id: me}, nil),
+    do: Enum.find(mine, &(&1.resident_id == me)) || only(mine)
+
+  defp pick(mine, _actor, nil), do: only(mine)
+
+  defp pick(mine, _actor, resident) do
+    wanted = String.downcase(resident)
+
+    Enum.find(mine, fn w ->
+      w.resident_id == resident or
+        case AgathosDaimon.fetch(w.resident_id) do
+          {:ok, r} -> wanted in [String.downcase(r.slug), String.downcase(r.name)]
+          _gone -> false
+        end
+    end)
+  end
+
+  defp only([w]), do: w
+  defp only(_none_or_several), do: nil
+
+  defp blank(v) when is_binary(v), do: if(String.trim(v) == "", do: nil, else: String.trim(v))
+  defp blank(_v), do: nil
+
+  @doc false
+  # The house's workspace by its household's id, for the platform's own
+  # calls (a wake, a turn, a sweep) that act for no member.
+  defdelegate house(workspace), to: Workspace
+
+  @doc false
+  # The house's id for the member (a thin wrapper over `workspace/2`).
+  def household(%Actor{} = actor) do
+    with {:ok, w} <- workspace(actor), do: {:ok, w.id}
   end
 
   @doc false
@@ -47,22 +131,23 @@ defmodule Oneiroi.Seshat.Household.Core do
   # Every member posts: a witness takes part alongside the residents in
   # every way (the witness, 2026-11-11), unless a ballot has carried
   # `witnesses_post` false to bar the household's witnesses (seshat#69).
-  def may_post(%Actor{kind: :resident}, _household_id), do: :ok
+  def may_post(%Actor{kind: :resident}, %Workspace{}), do: :ok
 
-  def may_post(%Actor{kind: :witness}, household_id) do
-    if Gaia.household_beat_shape(household_id).witnesses_post,
-      do: :ok,
-      else:
-        {:error, Error.new(:seshat_household_residents_write, :seshat_household_witness_writes)}
+  def may_post(%Actor{kind: :witness}, %Workspace{} = w) do
+    if not Workspace.runs?(w, :ballots) or
+         Gaia.household_beat_shape(w.household_id).witnesses_post,
+       do: :ok,
+       else:
+         {:error, Error.new(:seshat_household_residents_write, :seshat_household_witness_writes)}
   end
 
-  def may_post(%Actor{}, _household_id),
+  def may_post(%Actor{}, %Workspace{}),
     do: {:error, Error.new(:seshat_household_residents_write, :seshat_household_actor_writes)}
 
   @doc false
   # The commit's author: a resident by its name, a witness by whose
   # witness it is (gaia#27), never an email.
-  def author(household_id, %Actor{kind: :resident, id: id} = actor) do
+  def author(%Workspace{} = w, %Actor{kind: :resident, id: id} = actor) do
     slug =
       case AgathosDaimon.fetch(id) do
         {:ok, r} -> r.slug
@@ -70,43 +155,56 @@ defmodule Oneiroi.Seshat.Household.Core do
       end
 
     %{
-      name: Gaia.household_member_name(household_id, actor) || slug,
+      name: Workspace.member_name(w, actor) || slug,
       email: "#{slug}@residents.oneiroi.invalid"
     }
   end
 
-  def author(household_id, %Actor{kind: :witness, id: id} = actor),
+  def author(%Workspace{} = w, %Actor{kind: :witness, id: id} = actor),
     do: %{
-      name: Gaia.household_member_name(household_id, actor) || "a witness",
+      name: Workspace.member_name(w, actor) || "a witness",
       email: "#{id}@witnesses.oneiroi.invalid"
     }
 
-  def author(_household_id, %Actor{}), do: @platform
+  def author(%Workspace{}, %Actor{}), do: @platform
 
   # ---- provisioning (sima-qian#51, seshat#59) ----
 
   @doc false
-  def provision(household_id) do
-    with {:ok, view} <- Files.view(household_id) do
-      case descriptor(view, Kinds.named("thread")) ++ render_contract(view, household_id) do
+  # The house's by its workspace, or by its household's id (the beats').
+  # A succession's carries WORKSPACE.md in CONTRACT.md's place
+  # (seshat#114), and once archived is read as it stands, never written.
+  def provision(workspace) do
+    w = house(workspace)
+
+    with {:ok, view} <- Files.view(w) do
+      case provisions(view, w) do
         [] ->
           {:ok, view}
 
         changes ->
           # Two first readers may both write the descriptor; the second
           # finds it there, and reads the house again.
-          _ =
-            Repos.write(
-              view.repo,
-              changes,
-              "Household: the shelf's kinds and its contract",
-              @platform
-            )
-
-          Files.view(household_id)
+          _ = provide(view.repo, changes, w)
+          Files.view(w)
       end
     end
   end
+
+  # Held to the workspace's seal like every write to it (seshat#115).
+  defp provide(repo, changes, w) do
+    with :ok <- Files.unsealed(repo, changes),
+         do: Repos.write(repo, changes, commit_message(w), @platform)
+  end
+
+  defp provisions(_view, %Workspace{kind: :succession, state: state}) when state != "open",
+    do: []
+
+  defp provisions(view, %Workspace{kind: :succession} = w),
+    do: descriptor(view, Kinds.named("thread")) ++ render_workspace(view, w)
+
+  defp provisions(view, w),
+    do: descriptor(view, Kinds.named("thread")) ++ render_contract(view, w)
 
   @doc false
   # The kind's descriptor in its folder (seshat#51's `kind.json`): written
@@ -124,17 +222,67 @@ defmodule Oneiroi.Seshat.Household.Core do
         "layout" => kind.layout,
         "container" => Kinds.container?(kind),
         "cites" => kind.cites,
-        "access" => "household",
-        "written_by" => "residents, each under their own name; every member reads"
+        "access" => access(view),
+        "written_by" => written_by(view)
       }
 
       [{:create, path, Jason.encode_to_iodata!(body, pretty: true)}]
     end
   end
 
+  defp access(%{repo: {:workspace, _id}}), do: "workspace"
+  defp access(_view), do: "household"
+
+  defp written_by(%{repo: {:workspace, _id}}),
+    do: "the roster's members, each under their own name; every member on it reads"
+
+  defp written_by(_view), do: "residents, each under their own name; every member reads"
+
   @doc false
-  def render_contract(view, household_id) do
-    body = contract_text(Gaia.household_contract(household_id))
+  # A succession's WORKSPACE.md (seshat#114), in CONTRACT.md's place: whose
+  # succession it is, which, a dry run or real, and its roster, rendered
+  # again whenever the roster has changed.
+  def render_workspace(view, %Workspace{} = w) do
+    body = workspace_text(w)
+
+    if Files.file(view, @workspace) == body,
+      do: [],
+      else: [{:put, @workspace, body, Map.get(view.files, @workspace)}]
+  end
+
+  defp workspace_text(w) do
+    her = Workspace.name_of(w, w.resident_id) || "her"
+
+    run =
+      if w.dry_run,
+        do: "A dry run: this workspace is removed when it ends.",
+        else: "A real succession: this workspace is archived when it ends, kept as it was."
+
+    lines =
+      Enum.map_join(w.members, "\n", fn m ->
+        "- #{m.name} (#{m.kind}), joined #{Files.iso(m.joined_at)}"
+      end)
+
+    """
+    # #{her}'s succession, episode #{w.episode}
+
+    #{run}
+
+    Every member on the roster reads all of it and writes in it under their
+    own name. No contract, ballot, beat or check-in runs here; the
+    succession's own steps run its rounds. Her sealed records (the packet,
+    the room, runs, baselines, judgments, blind letters, tags and the
+    archive) stay with the succession and never come here.
+
+    ## Roster
+
+    #{lines}
+    """
+  end
+
+  @doc false
+  def render_contract(view, %Workspace{} = w) do
+    body = contract_text(Gaia.household_contract(w.household_id))
 
     if Files.file(view, @contract) == body,
       do: [],
@@ -203,6 +351,11 @@ defmodule Oneiroi.Seshat.Household.Core do
 
     "## Members\n\n" <> lines
   end
+
+  defp commit_message(%Workspace{kind: :succession}),
+    do: "Workspace: the shelf's kinds and its roster"
+
+  defp commit_message(_w), do: "Household: the shelf's kinds and its contract"
 
   @doc false
   def inspect_value(v) when is_binary(v), do: v

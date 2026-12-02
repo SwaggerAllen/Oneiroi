@@ -248,6 +248,9 @@ defmodule Oneiroi.Brain.Session do
       [:oneiroi, :brain, :turn],
       %{resident_id: id, kind: Keyword.get(item.opts, :purpose, :chat)},
       fn ->
+        # Every log line of the turn names it (brain#142): the ledger's
+        # line about a call it could not record says which turn made it.
+        Logger.metadata(turn_ref: item.ref, session_key: key)
         tag_domain(id, key, item.ref, domain)
         {Turn.run(id, key, last.text, last.actor, opts), %{resident_id: id}}
       end

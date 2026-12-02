@@ -428,4 +428,33 @@ defmodule Oneiroi.Gaia.Events do
   defmodule RoundsOptedIn do
     use Oneiroi.Event, version: 1, fields: [:id, :thread, :resident_id]
   end
+
+  # ---- the workspace registry (gaia#61) ----
+
+  # A succession's workspace opened: its kind ("succession"), the
+  # household it hangs off, the resident it is for, the episode and
+  # whether it is a dry run. Never a household row.
+  defmodule WorkspaceOpened do
+    use Oneiroi.Event,
+      version: 1,
+      fields: [:id, :kind, :household_id, :resident_id, :episode, :dry_run],
+      decision: true
+  end
+
+  # A member admitted to a workspace's roster: `role` "resident" or
+  # "witness", `member_id` the resident's id or the witness's account.
+  defmodule MemberAdmitted do
+    use Oneiroi.Event, version: 1, fields: [:id, :role, :member_id], decision: true
+  end
+
+  defmodule MemberLeft do
+    use Oneiroi.Event, version: 1, fields: [:id, :role, :member_id], decision: true
+  end
+
+  # The workspace's end: `outcome` "archive" (a real succession's
+  # repository is kept, read only) or "remove" (a dry run's is deleted);
+  # its events stay either way.
+  defmodule WorkspaceClosed do
+    use Oneiroi.Event, version: 1, fields: [:id, :outcome], decision: true
+  end
 end

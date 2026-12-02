@@ -60,7 +60,11 @@ header's bell and gear. Built 2026-11-10.
     red and its label says something failed. Both look like failures (the witness, 2026-11-13): the
     signal red border and label with ⚠, on a faint red wash, the same
     red on every theme. Dismissing settles the failures (marked lost); the bell's
-    push tells his devices of a new one like any entry.
+    push tells his devices of a new one like any entry. An entry and the
+    chat's line for the same turn are one record (brain#143): settled in
+    either, it leaves both; running one again settles with it every
+    failure the same turn answers; and a run of one already run again or
+    dismissed is refused, its words under the entry.
   - An item answered here stays in its place until the bell closes,
     folded to its title and recoloured: green with ✓ and what was
     decided (approved, approved to send, marked sent, noted, accepted),

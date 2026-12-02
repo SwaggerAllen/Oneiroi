@@ -27,6 +27,13 @@ defmodule Oneiroi.Nisaba.Ledgers do
   alias Oneiroi.Nisaba.Store
   alias Oneiroi.Scope
 
+  # A record that did not write is sent again this many times in all,
+  # under its own ref (nisaba#29): a bound, not measured.
+  @record_tries 3
+
+  # What a record's dispatch waits on (`Oneiroi.Nisaba.Router`, nisaba#28).
+  @record_waits_on "the nisaba_ledger projection"
+
   def set_budget(resident_id, purpose, cap_nanos, period, %Actor{} = actor) do
     cond do
       purpose not in Purpose.all() ->
@@ -259,21 +266,65 @@ defmodule Oneiroi.Nisaba.Ledgers do
       estimated: result.usage.estimated
     }
 
+    dispatch_record(command, @record_tries)
+  end
+
+  # Three ways a record's dispatch ends (nisaba#29). Written: done. Written
+  # and its projection had not folded it within the wait: done too, since
+  # Commanded appends before it waits, so the event and its cost are in
+  # the log and the projection folds them when it catches up; a warning,
+  # naming the call and what was waited on, never a failure of the call.
+  # Anything else may or may not have written: sent again under the same
+  # ref, which the aggregate answers with nothing when it has it
+  # (`Ledger`), and only when every try fails is the call reported
+  # unrecorded, naming what it was.
+  defp dispatch_record(command, tries_left) do
     case Router.dispatch(command) do
       {:ok, _events} ->
         :ok
 
+      {:error, :consistency_timeout} ->
+        Logger.warning(
+          "nisaba: a model call was recorded, and the ledger's projection had not folded it " <>
+            "within the wait (#{facts(command)}; waited on #{@record_waits_on}); its cost is " <>
+            "in the log and the projection folds it when it catches up",
+          component: "nisaba"
+        )
+
+        :ok
+
+      {:error, _reason} when tries_left > 1 ->
+        dispatch_record(command, tries_left - 1)
+
       {:error, reason} ->
         e = Error.caught(:nisaba_not_recorded, :nisaba_ledgers_record_dispatch, reason)
 
-        # Nothing content-bearing: the purpose and the failure's class, never the request.
+        # What the call was, never what it said: the purpose, the model,
+        # the tokens and the cost, the call's ref and the turn it ran in.
         Logger.error(
-          "nisaba: a model call for #{purpose} was made and not recorded",
+          "nisaba: a model call was made and not recorded after #{@record_tries} tries " <>
+            "(#{facts(command)})",
           [component: "nisaba"] ++ Oneiroi.Error.metadata(e)
         )
 
         {:error, e}
     end
+  end
+
+  # The call as a log line names it: whose, what for, on which model, its
+  # tokens and cost, its ref, and the turn it ran in when it ran in one
+  # (the brain puts the turn on the process's log metadata, brain#142).
+  defp facts(%Commands.RecordModelCall{} = c) do
+    turn =
+      case Keyword.take(Logger.metadata(), [:turn_ref, :session_key]) do
+        [] -> "outside a turn"
+        named -> Enum.map_join(named, ", ", fn {k, v} -> "#{k} #{v}" end)
+      end
+
+    "resident #{c.id}, #{c.purpose}, model #{c.model}, " <>
+      "#{c.prompt_tokens} prompt + #{c.completion_tokens || 0} completion tokens, " <>
+      "#{c.cost_nanos} nano-dollars#{if c.estimated, do: " (estimated)", else: ""}, " <>
+      "call #{c.ref}, #{turn}"
   end
 
   defp visible(view), do: Purpose.visible(view)

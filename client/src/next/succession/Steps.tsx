@@ -77,7 +77,18 @@ function WhoseMove() {
     <section className={settingsCss.card} aria-label="Whose move">
       <Row left={<strong>Whose move</strong>} right={<Chip kind="now">{ws.data.stage_words}</Chip>} />
       <p className={settingsCss.note}>{ws.data.whose_move}</p>
+      {ws.data.workspace_id && <WorkspaceLink />}
     </section>
+  );
+}
+
+/** Its own workspace (janus#102, #103): its posts, C0's copies and its documents. */
+function WorkspaceLink() {
+  const go = useGo();
+  return (
+    <button type="button" className={settingsCss.linkButton} onClick={() => go('workspace')}>
+      Its workspace: posts, C0's copies and its records ›
+    </button>
   );
 }
 

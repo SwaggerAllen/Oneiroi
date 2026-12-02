@@ -215,14 +215,17 @@ defmodule Oneiroi.Gaia.Households do
       signed_at: row.signed_at
     }
 
-  defp resident_name(resident_id) do
+  @doc false
+  # A member's name as the house says it, shared with the workspace roster (gaia#61).
+  def resident_name(resident_id) do
     case AgathosDaimon.fetch(resident_id) do
       {:ok, r} -> r.name
       _gone -> "a resident"
     end
   end
 
-  defp witness_name(account_id, named) do
+  @doc false
+  def witness_name(account_id, named) do
     # The name the witness gave (gaia#45), else who they witness.
     case Accounts.witness_name(account_id) do
       nil -> witness_of(account_id, named)

@@ -446,8 +446,37 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
       how: how
     }
 
-    with {:ok, _} <- Router.dispatch_sited(command), do: :ok
+    # One failure, settled once wherever it is shown (brain#143): one
+    # already settled is named so, with how; a wait that timed out was
+    # written (Commanded appends before it waits, nisaba#29).
+    case Router.dispatch_sited(command) do
+      {:ok, _} ->
+        :ok
+
+      {:error, %{cause: :consistency_timeout}} ->
+        :ok
+
+      {:error, %{kind: :kumbukumbu_no_such_failure} = absent} ->
+        case failure(resident_id, turn_ref) do
+          %{resolved_at: %DateTime{}, how: settled} ->
+            {:error,
+             Error.new(:kumbukumbu_failure_settled, :kumbukumbu_conversations_failure_settled,
+               turn_ref: turn_ref,
+               how: settled
+             )}
+
+          _absent_or_open ->
+            {:error, absent}
+        end
+
+      {:error, _} = failed ->
+        failed
+    end
   end
+
+  @doc "A resident's capture failure by its turn's ref, open or settled; nil when there is none."
+  def failure(resident_id, turn_ref),
+    do: Scope.resident(resident_id, fn -> Store.failure(resident_id, turn_ref) end)
 
   def share_session(resident_id, key, note, %Actor{} = actor) do
     command = %Commands.ShareSession{
@@ -769,8 +798,9 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
   @spec last_at(Store.Session.t()) :: DateTime.t()
   def last_at(s), do: s.open_turn_at || s.last_turn_at || s.opened_at
 
-  @doc "How many things each turn of a session drew on, by turn ref, under a scope: the inspector's counts."
-  def drew_on(scope, key), do: Scope.run(scope, fn -> Store.drew_on(key) end)
+  @doc "How many things each turn of a session drew on, by turn ref, under a scope: the inspector's counts; of the turns in `turn_refs` when given (kumbukumbu#122)."
+  def drew_on(scope, key, turn_refs \\ :all),
+    do: Scope.run(scope, fn -> Store.drew_on(key, turn_refs) end)
 
   @doc "Every message after the compaction, in order."
   def since_compaction(resident_id, key) do

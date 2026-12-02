@@ -982,6 +982,8 @@ defmodule OneiroiWeb.SuccessionController do
           &Map.take(&1, [
             :number,
             :citation,
+            # The workspace copy her select or her yes promoted (janus#103).
+            :copy,
             :kind,
             :label,
             :added_by,

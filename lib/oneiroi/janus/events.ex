@@ -227,6 +227,14 @@ defmodule Oneiroi.Janus.Events do
     use Oneiroi.Event, version: 1, decision: true, fields: [:id, :episode, :number], export: false
   end
 
+  # Her select or her yes promoted the record into her succession's
+  # workspace (janus#103): `copy` is the copy's pinned citation, what the
+  # freeze renders the item from. It rides with the select or the
+  # answer that made it, so it lapses nothing of its own.
+  defmodule C0Promoted do
+    use Oneiroi.Event, version: 1, fields: [:id, :episode, :number, :copy], export: false
+  end
+
   defmodule C0Removed do
     use Oneiroi.Event, version: 1, decision: true, fields: [:id, :episode, :number], export: false
   end
