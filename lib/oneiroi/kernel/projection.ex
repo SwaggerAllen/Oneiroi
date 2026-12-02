@@ -21,18 +21,34 @@ defmodule Oneiroi.Projection do
 
   defmacro __using__(opts) do
     name = Keyword.fetch!(opts, :name)
+    # Strong unless the projection says otherwise. A projection added to a
+    # long-lived log replays it from the origin; while it does, a strong
+    # one holds every strong dispatch on the platform (sign-in included),
+    # as the workspace roster did on 2026-12-02 (conventions §16, apsu#39).
+    consistency = Keyword.get(opts, :consistency, :strong)
+    # From the log's first event unless the projection says otherwise. A
+    # projection new to a long log starts at `:current`, eventual, and is
+    # seeded once from the tables that already hold its state
+    # (conventions §16): replaying the whole log is a cost that grows
+    # without bound.
+    start_from = Keyword.get(opts, :start_from, :origin)
 
     quote do
       # Atoms rather than aliases, for the reason `Oneiroi.Router` gives:
       # both are read when the projector runs, and a literal alias here
       # would put every projector on the compile-connected graph.
+      # oneiroi:allow subscriptions: the macro forwards its caller's options; each caller is read
       use Commanded.Projections.Ecto,
         application: Module.concat([Oneiroi, Commanded]),
         repo: Module.concat([Oneiroi, Repo]),
         name: unquote(name),
-        consistency: :strong
+        consistency: unquote(consistency),
+        start_from: unquote(start_from)
 
       import Oneiroi.Projection, only: [fold: 3]
+
+      @oneiroi_projection_awaited unquote(consistency != :strong)
+      @before_compile Oneiroi.Projection
 
       @impl Commanded.Event.Handler
       def init(config) do
@@ -54,6 +70,22 @@ defmodule Oneiroi.Projection do
       @impl Commanded.Event.Handler
       def error(error, event, context),
         do: Oneiroi.Projection.failed(unquote(name), error, event, context)
+    end
+  end
+
+  # An eventual projection says it has folded each event, after the fold
+  # commits, so one dispatch can wait on it by name (`Oneiroi.Awaited`,
+  # apsu#41): the library's `handle/2` returns once the transaction has.
+  @doc false
+  defmacro __before_compile__(env) do
+    if Module.get_attribute(env.module, :oneiroi_projection_awaited) do
+      quote do
+        defoverridable handle: 2
+
+        @impl Commanded.Event.Handler
+        def handle(event, metadata),
+          do: Oneiroi.Awaited.handled(super(event, metadata), metadata)
+      end
     end
   end
 

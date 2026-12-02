@@ -14,7 +14,9 @@ defmodule OneiroiWeb.WorkspaceChannel do
   alias Oneiroi.Apsu.PubSub
   alias Oneiroi.Gaia.Principal
 
-  @streams ["threads", "workspace"]
+  # Its threads, its documents, and its own queue's tasks (sunna#135:
+  # `queue-<id>` and `task-<id>-<n>` are announced as `queue`).
+  @streams ["threads", "workspace", "queue"]
   # A workspace's id is a registry row's; nothing else is looked up.
   @uuid ~r/\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\z/
 

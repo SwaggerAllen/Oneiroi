@@ -22,6 +22,15 @@ defmodule Oneiroi.Router do
   manager's command, which must not wait on the process manager that is
   dispatching it (`Oneiroi.Sunna.QueueRelease`, sunna#125).
 
+  A command listed in `awaiting: [{"Name", ["handler"]}]` is dispatched
+  by `dispatch_sited/1` through `Oneiroi.Awaited`: strong as every
+  command is, and besides that it returns once those eventual handlers
+  have handled its events. Strong per call site, by handler name, never
+  per handler (conventions §16, apsu#41): Commanded's own
+  `consistency: [names]` waits on nothing for a handler that is
+  eventual, and a handler made strong taxes every dispatch on the
+  platform.
+
   A stream is named by the command's `id`; `by: :identity` names it by
   the router's own `identity/1` instead (a house queue task's
   `<household_id>-<number>`, sunna#124).
@@ -78,6 +87,12 @@ defmodule Oneiroi.Router do
 
     plain = commands -- Enum.map(waiting, &elem(&1, 0))
 
+    awaiting =
+      Map.new(
+        for {name, handlers} <- Keyword.get(opts, :awaiting, []),
+            do: {Module.concat([namespace, name]), handlers}
+      )
+
     waited =
       for {command, handlers} <- waiting do
         quote do
@@ -95,6 +110,10 @@ defmodule Oneiroi.Router do
       identify(unquote(aggregate), by: unquote(by), prefix: unquote(prefix))
       dispatch(unquote(plain), to: unquote(aggregate))
       unquote_splicing(waited)
+
+      # Read by `dispatch_sited/1`: the eventual handlers a command waits
+      # on by name (`Oneiroi.Awaited`, apsu#41).
+      @oneiroi_router_awaiting unquote(Macro.escape(awaiting))
 
       # Read by the records export's test (sima-qian#20): every stream a
       # router writes is either exported or excluded by name, so a new
@@ -129,7 +148,9 @@ defmodule Oneiroi.Router do
         """
         @spec dispatch_sited(struct()) :: {:ok, [struct()]} | {:error, struct()}
         def dispatch_sited(command) do
-          case __MODULE__.dispatch(command) do
+          awaiting = Map.get(@oneiroi_router_awaiting, command.__struct__, [])
+
+          case Oneiroi.Awaited.dispatch(&__MODULE__.dispatch(command, &1), awaiting) do
             {:ok, events} -> {:ok, events}
             {:error, %{__struct__: _, site: _}} = refused -> refused
             {:error, reason} -> {:error, failed(reason, command)}

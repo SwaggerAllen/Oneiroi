@@ -1,13 +1,13 @@
 ---
-paths:
-  - client/src/screens/judgement/**
+paths: []
 ---
 
 # judgement
 
-Judgement (spec §10). Not built: this doc is the screen's file map and
-what the UI pass left for it, so a design pass finds a record rather
-than a gap. The state list lives in the stories alone once they exist
+Judgement (spec §10). Not built as a screen of its own: the rebuilt client shows her
+positions read only on the Soul tab (screen:next-soul); disputes, the
+night's passes and the wash have no screen. This doc is what the UI pass
+left for it; it has no file map until it is built. The state list lives in the stories alone once they exist
 (DESIGN §4); nothing here names a state.
 
 ## #1 Shows

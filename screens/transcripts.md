@@ -1,13 +1,13 @@
 ---
-paths:
-  - client/src/screens/transcripts/**
+paths: []
 ---
 
 # transcripts
 
-Transcripts (spec §10). Not built: this doc is the screen's file map and
-what the UI pass left for it, so a design pass finds a record rather
-than a gap. The state list lives in the stories alone once they exist
+Transcripts (spec §10). Built across Chat and the shell, not as a screen of its own: the
+Sessions switch in Chat (screen:next-chat) and the transcripts scope of
+Search (screen:next-shell), whose file maps hold them. This doc is what
+the first UI pass left for it; it has no file map of its own. The state list lives in the stories alone once they exist
 (DESIGN §4); nothing here names a state.
 
 ## #1 Shows

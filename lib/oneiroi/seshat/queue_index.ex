@@ -16,6 +16,7 @@ defmodule Oneiroi.Seshat.QueueIndex do
   alias Oneiroi.Actor
   alias Oneiroi.Seshat.Household.Files
   alias Oneiroi.Seshat.Household.Records
+  alias Oneiroi.Seshat.Workspace
   alias Oneiroi.Sunna
 
   @doc "Renders task `n`'s index document; `{:ok, commit | :nothing}`."
@@ -27,8 +28,10 @@ defmodule Oneiroi.Seshat.QueueIndex do
       page ->
         names = Map.new(Sunna.queue_members(household_id), &{&1.assignee, &1.name})
 
+        # Into the queue's own workspace (sunna#135): the house's
+        # repository for the house, a succession's for its own.
         Records.write(
-          household_id,
+          Workspace.keyed(household_id),
           [{page.task.index_doc, text(page, names)}],
           "Task ##{n}: #{page.task.title}",
           Actor.platform()

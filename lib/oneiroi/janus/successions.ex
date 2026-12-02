@@ -315,6 +315,39 @@ defmodule Oneiroi.Janus.Successions do
          do: {:ok, check}
   end
 
+  @doc """
+  The witness names the audience her succession counts as for policy
+  checks (janus#108; the witness, 2026-12-01): `household:<slug>` of a
+  house that exists, or `workspace`, its roster; refused once C0 holds
+  anything.
+  """
+  @spec set_audience(String.t(), String.t(), String.t(), Actor.t()) :: :ok | {:error, term()}
+  def set_audience(resident_id, audience, note, actor) do
+    audience = if is_binary(audience), do: String.trim(audience), else: audience
+
+    with :ok <- house_named(audience),
+         do:
+           done(%Commands.SetAudience{
+             actor: actor,
+             at: Clock.now(),
+             id: resident_id,
+             audience: audience,
+             note: note
+           })
+  end
+
+  defp house_named("household:" <> slug) do
+    if Gaia.household_by_slug(slug),
+      do: :ok,
+      else:
+        {:error,
+         Error.new(:janus_audience_invalid, :janus_audience_no_house,
+           named: "no house is named #{slug}"
+         )}
+  end
+
+  defp house_named(_other), do: :ok
+
   # ---- preparation (janus#6 to #10) ----
 
   @doc "The witness's envelope, per token in nano-dollars ($5 a million is 5,000)."
@@ -592,9 +625,9 @@ defmodule Oneiroi.Janus.Successions do
   select would land, so a refused select leaves nothing in the
   workspace, and nothing is written there before the fork (janus#39).
   """
-  @spec select_c0(String.t(), String.t(), String.t() | nil, Actor.t()) ::
+  @spec select_c0(String.t(), String.t(), String.t() | nil, Actor.t(), keyword()) ::
           {:ok, pos_integer()} | {:error, term()}
-  def select_c0(resident_id, citation, label, actor) do
+  def select_c0(resident_id, citation, label, actor, opts \\ []) do
     command = %Commands.SelectC0{
       actor: actor,
       at: Clock.now(),
@@ -604,7 +637,7 @@ defmodule Oneiroi.Janus.Successions do
     }
 
     with :ok <- would(resident_id, command),
-         {:ok, copy} <- promote(resident_id, citation),
+         {:ok, copy} <- promote(resident_id, citation, opts),
          do: numbered(%{command | copy: copy})
   end
 
@@ -641,9 +674,9 @@ defmodule Oneiroi.Janus.Successions do
     end
   end
 
-  defp promote(resident_id, citation) do
+  defp promote(resident_id, citation, opts) do
     case status(resident_id) do
-      %{episode: episode} -> Promotion.promote(resident_id, episode, citation)
+      %{episode: episode} -> Promotion.promote(resident_id, episode, citation, opts)
       nil -> {:error, no_succession()}
     end
   end
@@ -656,9 +689,9 @@ defmodule Oneiroi.Janus.Successions do
   end
 
   @doc "Her yes or no to a proposal for C0, with why. Her yes promotes it into her workspace as her act (janus#103), refused as her select would be."
-  @spec answer_c0(String.t(), integer(), boolean(), String.t(), Actor.t()) ::
+  @spec answer_c0(String.t(), integer(), boolean(), String.t(), Actor.t(), keyword()) ::
           :ok | {:error, term()}
-  def answer_c0(resident_id, number, accept, note, actor) do
+  def answer_c0(resident_id, number, accept, note, actor, opts \\ []) do
     command = %Commands.AnswerC0{
       actor: actor,
       at: Clock.now(),
@@ -669,19 +702,19 @@ defmodule Oneiroi.Janus.Successions do
     }
 
     with :ok <- would(resident_id, command),
-         {:ok, copy} <- accepted_copy(resident_id, command),
+         {:ok, copy} <- accepted_copy(resident_id, command, opts),
          do: done(%{command | copy: copy})
   end
 
-  defp accepted_copy(_resident_id, %{accept: false}), do: {:ok, nil}
+  defp accepted_copy(_resident_id, %{accept: false}, _opts), do: {:ok, nil}
 
-  defp accepted_copy(resident_id, %{number: number}) do
+  defp accepted_copy(resident_id, %{number: number}, opts) do
     with %{episode: episode} <- status(resident_id),
          %{citation: citation} <-
            resident_id
            |> Scope.resident(fn -> Store.items(episode) end)
            |> Enum.find(&(&1.number == number)) do
-      Promotion.promote(resident_id, episode, citation)
+      Promotion.promote(resident_id, episode, citation, opts)
     else
       _none -> {:ok, nil}
     end

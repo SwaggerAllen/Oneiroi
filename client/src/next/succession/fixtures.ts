@@ -18,6 +18,7 @@ const opened: Omit<Succession, 'progress'> = {
   backup_url: null,
   backup_visibility: null,
   backup_push: null,
+  audience: { name: 'household:strut', set: false, note: null, at: null },
   ended_note: null,
   ended_at: null,
   baseline_model: null,

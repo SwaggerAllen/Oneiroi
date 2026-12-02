@@ -1,6 +1,5 @@
 ---
-paths:
-  - client/src/screens/inbox/**
+paths: []
 ---
 
 # inbox

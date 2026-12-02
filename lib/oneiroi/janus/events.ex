@@ -76,6 +76,12 @@ defmodule Oneiroi.Janus.Events do
       export: false
   end
 
+  defmodule AudienceSet do
+    # The audience the succession counts as for policy checks (janus#108):
+    # `household:<slug>` or `workspace`; the witness's, with his note.
+    use Oneiroi.Event, version: 1, fields: [:id, :episode, :audience, :note], export: false
+  end
+
   # ---- preparation (janus#6 to #10) ----
 
   defmodule EnvelopeSet do

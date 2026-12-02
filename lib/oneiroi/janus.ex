@@ -69,6 +69,7 @@ defmodule Oneiroi.Janus do
   alias Oneiroi.Janus.CheckWorker
   alias Oneiroi.Janus.ForkWorker
   alias Oneiroi.Janus.Preparation
+  alias Oneiroi.Janus.Promotion
   alias Oneiroi.Janus.Rites
   alias Oneiroi.Janus.Roster
   alias Oneiroi.Janus.ScreeningWorker
@@ -255,6 +256,17 @@ defmodule Oneiroi.Janus do
       )
   )
 
+  @doc "The witness names the audience her succession counts as for policy checks (janus#108): `household:<slug>` or `workspace`, with his note, before C0 holds anything."
+  @spec set_audience(String.t(), String.t(), String.t(), Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(set_audience(resident_id, audience, note, actor),
+    do: Successions.set_audience(resident_id, audience, note, actor)
+  )
+
+  @doc "The audience her succession counts as (janus#108): `%{name, set}`, the default her house's, `set` false until the witness names one; nil with no succession."
+  @spec audience_of(String.t()) :: map() | nil
+  defexport(audience_of(resident_id), do: Promotion.counts_as(resident_id))
+
   @doc """
   The witness's bell for a succession (janus#29, #84): every declared
   step's entries for `party`, each made by `entry` (`fn bell, row`).
@@ -402,6 +414,13 @@ defmodule Oneiroi.Janus do
     do: Successions.select_c0(resident_id, citation, label, actor)
   )
 
+  @doc "Her choice for C0 with `filter: true` (janus#109): the parts her policy holds from the audience are held out of the copy, sealed in place."
+  @spec select_c0(String.t(), String.t(), String.t() | nil, Oneiroi.Actor.t(), keyword()) ::
+          {:ok, pos_integer()} | {:error, term()}
+  defexport(select_c0(resident_id, citation, label, actor, opts),
+    do: Successions.select_c0(resident_id, citation, label, actor, opts)
+  )
+
   @doc "A proposal for C0, waiting on her (janus#9)."
   @spec propose_c0(String.t(), String.t(), String.t() | nil, Oneiroi.Actor.t()) ::
           {:ok, pos_integer()} | {:error, term()}
@@ -414,6 +433,13 @@ defmodule Oneiroi.Janus do
           :ok | {:error, term()}
   defexport(answer_c0(resident_id, number, accept, note, actor),
     do: Successions.answer_c0(resident_id, number, accept, note, actor)
+  )
+
+  @doc "Her yes to a proposal for C0 with `filter: true` (janus#109), held out as her select's is."
+  @spec answer_c0(String.t(), integer(), boolean(), String.t(), Oneiroi.Actor.t(), keyword()) ::
+          :ok | {:error, term()}
+  defexport(answer_c0(resident_id, number, accept, note, actor, opts),
+    do: Successions.answer_c0(resident_id, number, accept, note, actor, opts)
   )
 
   @doc "She takes an item out of C0 (janus#9)."

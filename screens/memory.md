@@ -1,6 +1,5 @@
 ---
-paths:
-  - client/src/screens/memory/**
+paths: []
 ---
 
 # memory

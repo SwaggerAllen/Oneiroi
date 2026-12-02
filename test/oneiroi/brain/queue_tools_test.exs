@@ -38,7 +38,7 @@ defmodule Oneiroi.Brain.QueueToolsTest do
 
   defp run(name, args, turn), do: Tools.run(name, Jason.encode!(args), turn)
 
-  # sunna#134 (the witness, 2026-12-01): blocking her own activity is
+  # sunna#135 (the witness, 2026-12-01): blocking her own activity is
   # always hers, ready or taken, with a reason.
   test "she blocks her own activity, ready or taken, with a reason", ctx do
     run("queue_project_open", %{slug: "b", name: "B"}, ctx.turn)

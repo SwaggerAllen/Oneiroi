@@ -5,12 +5,19 @@ defmodule Oneiroi.Brain.QueueTools do
   writes here reach every member, so the tools are the house's: held
   with the house and checked against the household audience before they
   run (`Oneiroi.Brain.Tools`).
+
+  Every one takes `space` the way the house's tools do (brain#144,
+  brain#146): `succession`, with `resident` naming whose for a judge on
+  her panel, works the queue of a succession's workspace instead, keyed
+  on the workspace (sunna#135), its roster the members it reaches and the
+  only ones who act in it.
   """
 
   alias Oneiroi.Brain.HouseQueue
   alias Oneiroi.Brain.QueueDocs
   alias Oneiroi.Brain.Tools.Spec
   alias Oneiroi.Gaia
+  alias Oneiroi.Seshat
   alias Oneiroi.Sunna
 
   import Oneiroi.Brain.Tools.Args
@@ -205,6 +212,12 @@ defmodule Oneiroi.Brain.QueueTools do
   def answered(_name, _args, turn), do: {"Done.", turn}
 
   @doc "Runs a queue tool for the turn's resident."
+  def call(name, %{"space" => "succession"} = args, turn) do
+    with {:ok, {:succession, id}} <-
+           Seshat.succession_space(turn.resident, trimmed(args["resident"])),
+         do: run(name, args, id, turn.resident, "resident:#{turn.resident_id}")
+  end
+
   def call(name, args, turn) do
     case Gaia.resident_household(turn.resident_id) do
       %{id: h} -> run(name, args, h, turn.resident, "resident:#{turn.resident_id}")
@@ -618,6 +631,29 @@ defmodule Oneiroi.Brain.QueueTools do
   defp pin(nil), do: ""
   defp pin(p), do: "@" <> String.slice(p, 0, 7)
 
+  # Every queue tool reaches a succession workspace's queue too (brain#146).
+  @space %{
+    space: %{
+      type: "string",
+      enum: ["house", "succession"],
+      description:
+        "house (the default): the house queue. succession: the queue of a succession's workspace, its roster its members"
+    },
+    resident: %{
+      type: "string",
+      description:
+        "With space: succession, whose succession (her name or slug), for a judge on her panel; your own when you name nobody"
+    }
+  }
+
   defp spec(name, description, params, required, rules),
-    do: Spec.new(name, description, params, required, rules)
+    do:
+      Spec.new(
+        name,
+        description <>
+          " With space: succession (resident naming whose), the queue of a succession's workspace instead.",
+        Map.merge(params, @space),
+        required,
+        rules
+      )
 end

@@ -393,6 +393,33 @@ defmodule OneiroiWeb.SuccessionController do
     do:
       problem(conn, 422, :fields_required, :web_succession_backup_url_required, "url is required")
 
+  operation(:audience,
+    summary:
+      "Name the audience her succession counts as for policy checks, with why: household:<slug> or workspace (janus#108); before C0 holds anything",
+    parameters: [id: [in: :path, type: :string]],
+    request_body:
+      {"the audience", "application/json",
+       %Schema{
+         type: :object,
+         required: [:audience, :note],
+         properties: %{audience: %Schema{type: :string}, note: %Schema{type: :string}}
+       }},
+    responses: [no_content: "named"]
+  )
+
+  def audience(conn, %{"id" => id, "audience" => audience} = params) when is_binary(audience),
+    do: respond(conn, Janus.set_audience(id, audience, params["note"], actor(conn)))
+
+  def audience(conn, _params),
+    do:
+      problem(
+        conn,
+        422,
+        :fields_required,
+        :web_succession_audience_required,
+        "audience is required"
+      )
+
   operation(:panel_join,
     summary: "Join her panel as a judge (you are on it unless you leave)",
     parameters: [id: [in: :path, type: :string]],
@@ -1097,6 +1124,9 @@ defmodule OneiroiWeb.SuccessionController do
       cutover_failure: row.cutover_failure,
       backup_url: row.backup_url,
       backup_visibility: row.backup_visibility,
+      # The audience it counts as (janus#108): named by the witness, or
+      # her house by default.
+      audience: Janus.audience_of(row.resident_id),
       backup_push: row.backup_push,
       ended_note: row.ended_note,
       ended_at: row.ended_at,

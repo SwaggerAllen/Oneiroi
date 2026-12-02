@@ -12,8 +12,9 @@ A hosted, multi-tenant platform for AI residents and the people who keep
 them. A work in progress: the design runs ahead of the code, and the
 documents are what to read. The design is `design/oneiroi-spec.md`;
 the code rules with their reasons are `design/conventions.md`; the build
-order is `design/p0-plan.md`; the decisions and the exchange that shaped
-them are `design/decisions-log.md`. Every rule in those documents
+order is `design/p0-plan.md`; the decisions are numbered in each system's
+doc under `systems/`, and the exchange that shaped the first of them is
+`design/decisions-log.md`, archived at round 49. Every rule in those documents
 carries the failure it prevents, so read the reason before changing the
 rule.
 
@@ -48,7 +49,8 @@ it in; teal is the waking world outside. The hand-cut build is
 - `sdk/` — the adapter SDK, its own mix project, Apache-2.0.
 - `client/` — the React client on the Oneiroi design system, with
   Storybook.
-- `design/` — the spec, the conventions, the plan and the decisions log.
+- `design/` — the spec, the conventions, the plan and the archived
+  decisions log.
 - `systems/` — one doc per system, under the system's name, opening
   with the name's story and carrying its file map and standing
   decisions, as orchestration reads them; `screens/` the same per client

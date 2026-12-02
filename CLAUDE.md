@@ -25,6 +25,8 @@ does, in the same PR:
 
 - **The spec** (`design/oneiroi-spec.md`): a feature row's status and
   references, and any section rule the change makes true or false. The
+  feature rows are data in `design/features.yaml`: edit the row there,
+  then `mix oneiroi.spec` renders the spec's table (apsu#38). The
   spec may run ahead of the code (planned work); it must never say
   something the code contradicts. Built work goes straight into the
   spec. Proposals are the resident's, written in her design folder and
@@ -44,7 +46,14 @@ resolves (orchestration DESIGN §4); `kumbukumbu #48`, with the space, is
 read as prose and checked by nothing.
 
 Before calling work done, read the diff against these three and fix
-what drifted, including drift the change only exposed.
+what drifted, including drift the change only exposed. `mix
+oneiroi.audit`'s `docs` check fails on the drift it can read off the
+tree (file maps, decision numbers, citations, settings, tables, Boundary
+deps; apsu#37), and `spec_features` on a feature table that is not the
+YAML's; the rest is the reading. The spec's feature table is rendered:
+edit `design/features.yaml`, then `mix oneiroi.spec` (apsu#38). Decision
+numbers taken on two branches at once collide; after any merge, run
+the audit before trusting the numbers.
 
 ## Toolchain
 
@@ -69,7 +78,8 @@ pinned toolchain is the only supported one.
 - `client/` — the React client on the Oneiroi design system
   (`client/src/tokens.json`), with Storybook. `vite build` writes to
   `priv/static/client`; the storybook export is served on previews.
-- `design/` — spec, conventions, plan, decisions log.
+- `design/` — spec, conventions, plan, and the decisions log, archived
+  at round 49 (2026-11-02): decisions since are numbered in `systems/*.md`.
 
 ## Verification (run all before claiming done)
 
@@ -158,6 +168,28 @@ way before trusting a local green.
   the export.
 - The core makes model calls only through the provider port, metered by
   the ledger (from P1).
+- **A subscription new to the log never holds a dispatch** (conventions
+  §16, apsu#39). Added to a long-lived event log, a handler or
+  projection is eventual, starts at `:current` and seeds its state from
+  the tables, never by replaying the log: on 2026-12-02 three new strong
+  subscriptions replayed it from the origin and every strong dispatch
+  on the platform timed out, sign-in included, until they caught up.
+  `Oneiroi.Projection` is strong unless told otherwise, and Commanded
+  starts at the origin unless told otherwise; the `subscriptions` check
+  holds both against `priv/subscriptions.lock`, and adding a name there
+  is deliberate, with its note. Read-your-writes is per command, by
+  handler name, never by making a handler strong: a strong handler
+  taxes every strong dispatch there is, and a stuck one stops them all.
+  Commanded cannot wait on an eventual handler by name (it registers
+  only strong ones), so `Oneiroi.Awaited` does: an eventual handler or
+  projection announces each event it has handled, and a command listed
+  in its router's `awaiting:` waits for the named ones (apsu#41).
+- **A refusal names the check that fired** (janus#89, janus#106,
+  sunna#130). One message per check, the missing argument or the held
+  domain named, never a catch-all reciting the rulebook; a store fault's
+  "retry" wording (`*_dispatch_failed`) is for store faults alone, and a
+  command the command layer refuses carries its own kind. A resident
+  told to retry a call that can never succeed loses runs to it.
 
 - **Pages are pushed to, not polled** (the witness, 2026-11-26). A page
   showing server state that changes subscribes to a Phoenix channel
@@ -210,7 +242,22 @@ merging it in when it has moved.
   stage is a bare Debian with only what it installs; the build stage, CI
   and every agent run have far more. Production shipped without `git`
   until the first real import, and `test/oneiroi/runtime_image_test.exs`
-  now holds the last stage to every binary the code runs.
+  now holds the last stage to every binary the code runs. An audit check
+  that shells out runs at build and in CI alone; the test lists it apart
+  as build-time, never as a runtime caller.
+- **`mix test` compiles past what CI's compile refuses.** Boundary
+  warnings in `test/support` (a fixture reaching a system its boundary
+  does not list) pass `mix test` and fail CI's first partition; run
+  `MIX_ENV=test mix compile --force --warnings-as-errors` before pushing.
+- **A test of an eventual handler waits for it.** `eventually/2` for a
+  read, `assert_enqueued(opts, timeout)` for a job it queues, and a
+  `refute_enqueued` given time before it trusts an empty queue; never
+  `Process.sleep`, and never an assertion that the handler's write has
+  already landed when the call returns.
+- **The test database's name is compiled in.** `PGDATABASE` changes the
+  compile-time config, so a second database means a second build: an
+  agent that needs its own database works in its own worktree, never
+  beside another agent's build in the same checkout.
 - **CI runs the suite in four partitions,** a job and a Postgres each
   (`MIX_TEST_PARTITION`, `MIX_TEST_PARTITIONS=4`), the other gates once,
   on the first; one job named `ci` is green only when all are. Locally

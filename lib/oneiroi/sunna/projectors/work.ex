@@ -96,7 +96,7 @@ defmodule Oneiroi.Sunna.Projectors.Work do
     |> queue(e.id, rested_reason: nil, rested_at: nil)
   end)
 
-  # A new round of an activity (sunna#134): its count starts over, and
+  # A new round of an activity (sunna#135): its count starts over, and
   # nothing else on the line changes (a rest stays a rest).
   fold(%Events.ActivityRunsRenewed{} = e, _metadata, fn multi ->
     Multi.delete_all(

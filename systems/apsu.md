@@ -22,15 +22,32 @@ paths:
   - lib/oneiroi_web/controllers/helpers.ex
   - config/**
   - priv/repo/migrations/*_add_*.exs
+  - lib/mix/tasks/oneiroi.spec.ex
+  - priv/subscriptions.lock
   - test/support/**
   - test/oneiroi/kernel/**
   - test/oneiroi/apsu/**
-  - test/oneiroi/platform_test.exs
   - test/oneiroi_web/health_test.exs
   - test/oneiroi_web/channels/resident_channel_test.exs
   - Dockerfile
   - render.yaml
-  - deploy/**
+  - lib/oneiroi_web/client_build.ex
+  - lib/oneiroi_web/controllers/hour_controller.ex
+  - priv/static/favicon.ico
+  - priv/static/robots.txt
+  - priv/repo/migrations/20261103000010_free_text_unbounded.exs
+  - bin/**
+  - .dockerignore
+  - test/test_helper.exs
+  - test/oneiroi/apsu_test.exs
+  - test/oneiroi/fake_tables_test.exs
+  - test/oneiroi/log_redaction_test.exs
+  - test/oneiroi/runtime_image_test.exs
+  - test/oneiroi/tenancy_projection_test.exs
+  - test/oneiroi_web/error_json_test.exs
+  - test/oneiroi_web/hour_routes_test.exs
+  - test/oneiroi_web/metrics_grafana_test.exs
+  - test/oneiroi_web/ops_routes_test.exs
 ---
 
 # apsu
@@ -54,14 +71,18 @@ The system roster (`config :oneiroi, :components`) and `Oneiroi.Boot`,
 which validates it and loads every declared setting before the root
 supervisor starts; `Oneiroi.System`, the macro every system adopts; the
 composed `Oneiroi.Application`; the endpoint, the router and the `/v1`
-scope; `/health`; the `gates`, `skips`, `tables`, `free_text`, `error_site`
-and `projector_scope` audit checks (`Oneiroi.Apsu.Policies.*`); the
+scope; `/health`; the `gates`, `skips`, `tables`, `free_text`, `error_site`,
+`projector_scope`, `subscriptions` (with `priv/subscriptions.lock`, #39), `docs` and `spec_features` audit checks (`Oneiroi.Apsu.Policies.*`); the
 Dockerfile and the Render blueprint. The kernel under
 `lib/oneiroi/kernel/`: the Repo and its migrator, the scope, the event
 and command macros with the actor middleware, the projection and router
 macros, the Commanded application and the event store, the worker, the
 clock, the vault. The projections' kernel tables (Oban, the event store
 schema, `projection_versions`) and the application role.
+
+The public hour's controller (`HourController`, #29), the served client's build digest (`OneiroiWeb.ClientBuild`, #35), the endpoint's static files (`priv/static/favicon.ico`, `priv/static/robots.txt`), `bin/dev` and `.dockerignore`, the migration that made free text `text` (the `free_text` check reads from it), and `test/test_helper.exs`. The documents' checks and readers under `lib/oneiroi/apsu/docs/` (#37), and `mix oneiroi.spec` with the feature rows' converter (`Oneiroi.Apsu.Docs.Features`, #38).
+
+Its settings besides those its decisions name: `DATABASE_URL` (the Repo's, the migrator's and the event store's connection), `RENDER_EXTERNAL_URL` (the origin the endpoint answers as), `APSU_SECRET_KEY_BASE` (signs the session cookie and the endpoint's tokens), `APSU_POOL_SIZE` and `APSU_EVENT_STORE_POOL_SIZE` (the Repo's and the event store's pools), `APSU_QUEUE_CONCURRENCY` (Oban's per queue) and `APSU_CLOCK` (the injected clock, system or fake).
 
 ## #2 Standing decisions
 
@@ -187,6 +208,11 @@ schema, `projection_versions`) and the application role.
 - **#34 Pages are pushed to, not polled.** (The witness, 2026-11-26: "pubsub is preferred over polling unless there's a good reason to poll instead", now in CLAUDE.md.) The notices of #24 reach every page that shows what they name: her succession's stream reads its pages again (`succession`), a conversation the unread counts and the capture failures; the household's channel carries its own stream (`household`: the charter, members, beats) and its rounds besides the queue and threads, and joins as `house:mine` for a page that does not hold the household's id. A page so served reads every five minutes only as the fallback for a dropped socket (`PUSHED_FALLBACK_MS`). What still polls says why where it does: the hour (the clock), who is mid-turn (process state), a running backfill (a job's progress), the operator's items (the platform's, on no channel).
 - **#35 A page hears when the client it runs is no longer the one served.** (The witness, 2026-11-27: after deploys, pages kept running the code from before until reloaded, and looked broken.) `OneiroiWeb.ClientBuild.id/0` is a short digest of the built client's `index.html` (it names every hashed asset, so it changes exactly when a deploy changes the client), read once and kept; nil where none is built. The resident and house channels name it in their join replies. A deploy restarts the server, the page's socket rejoins and hears the new build, and the shell shows "Oneiroi has been updated" with **Reload**: a push, never a poll (#34), and never an automatic reload, which would drop what is being typed. The Settings sheet carries **Reload the app** at all times, since the installed app has no browser reload of its own (the witness, 2026-11-27).
 - **#36 A house queue task's stream is announced as the queue's.** (sunna#124 gave each task its own stream, `task-<household_id>-<number>`.) `Notices.owner/1` names a `task-` stream `queue`, as all of the queue was before, so every move on a task is still a `queue` notice to the household's channel (sunna#87) and the pages and bell that follow it hear it as they did.
+- **#37 The documents are checked against the tree on every audit.** (The witness, 2026-11-30, on the review's F5 and A8: "clear drift and gate from the start".) `Oneiroi.Apsu.Policies.Docs`, the `docs` check, registered on `systems/*.md` and read against every file git tracks: each `paths:` glob of a system or screen doc matches a file; each file is in exactly one system's map, an exact path being the narrower claim over a glob, or in `systems/README.md`'s `oneiroi:unowned` block, whose entries match too; no doc numbers two rules alike; every `name#17` names a decision its doc defines and every `spec §n` a section of the spec, in every tracked text file; a spine-prefixed setting the docs name is declared by a `config/0` or listed in `systems/README.md`'s `oneiroi:retired-settings` with the decision that retired it, and every declared setting is named in its system's doc; every table a migration makes and none drops is named in its system's doc; and each system doc's Depends on carries a `Boundary deps, as ... declares them:` line equal to its export module's `use Boundary, deps:`. It reads nothing it cannot read with certainty: prose, Owns lists beyond their tables, a screen's words against the client and a feature row's status stay the reviewer's.
+- **#38 The spec's feature rows are data, and the table is rendered from them.** (The review's A6; the witness, 2026-11-30: "data file probably makes sense maybe make it yaml so the diff is still coherent", and the spec is in the codebase, so the converter is ours.) `design/features.yaml` holds spec §4's rows in the table's order, each an id with its feature, today and system, in a strict subset of YAML (`Oneiroi.Apsu.Docs.Features`: ordered keys, every value but the id double-quoted, one spelling of each), so a diff is the cell that changed. `mix oneiroi.spec` renders the table into the spec between the `oneiroi:features` comment lines; `mix oneiroi.spec --from-spec` converts the table into the YAML. The `spec_features` check (`Oneiroi.Apsu.Policies.SpecFeatures`, on `design/features.yaml`) refuses a YAML outside the subset by its line, an id twice, and a spec table that is not the one the rows render, naming the first line that differs.
+- **#39 A subscription new to the log is not strong from its origin.** (The 2026-12-02 outage: #169's `janus_workspace_roster`, `gaia_workspace` and `sima_qian_workspace_readers`, strong and reading the log from its first event, held every strong dispatch, sign-in included, for about eight minutes until they caught up; 191e4d71 made them eventual. The witness: the log grows without bound, so a new subscription must never need to replay all of it in a way that blocks anything.) The rule is conventions §16, "seed from state, subscribe from now": new is eventual at `:current`, seeded once from the tables; a rebuild is deliberate and the same or eventual; strong is for the caught up that a caller reads right after dispatching. `Oneiroi.Projection` takes `start_from:` beside `consistency:` for it. The `subscriptions` check (`Oneiroi.Apsu.Policies.Subscriptions`, on `lib/**/*.ex`) reads every `use` of `Oneiroi.Projection`, `Oneiroi.Handler` or Commanded's handler, Ecto projection and process manager, and fails one that is strong (by option, or `Oneiroi.Projection`'s default), starts from the origin (by option or the library's default) and whose literal `name:` is not in `priv/subscriptions.lock`. The lock was built 2026-12-01 from every subscription name in `lib/`, all in production on `main`, the three of #169 noted as caught up after the replay and eventual since; a name is added deliberately with its note once it shows lag 0 (#40). The check also reports a lock entry with no note, a name twice and a name no subscription has (a renamed subscription is a new one), and a `use` it cannot read (a name, consistency or start that is not a literal); the two kernel macros that forward their caller's options carry `# oneiroi:allow subscriptions`. The three of #169 satisfy the rule as they stand: eventual, and locked; their start stays `:origin`, because moving it now would replay again or skip.
+- **#40 Each subscription's lag behind the log is the operator's to read, never a gate.** `GET /v1/ops/subscriptions` (a super admin's, and the ops token's, as every `GET /v1/ops/*` is, #30) answers the store's last event number (`head`) and, for every subscription the store holds, its `name`, `stream`, acknowledged `position`, `lag` (the head, or its own stream's version, less its position) and `caught_up`, the furthest behind first (`Oneiroi.Apsu.SubscriptionLag`, through `Oneiroi.Apsu.subscription_lag/0`). It reads through the event store library: the head by `stream_info(:all)`, the positions by the library's own read of its subscriptions table, never a query of ours on `eventstore.*` (conventions §12). `/health` does not read it: a subscription catching up is the platform working, and a probe that failed on it would restart the process doing the catching up.
+- **#41 Strong is per call site, by handler name, never per handler.** (The witness, 2026-12-01: keep the three of #39 eventual globally and give read-your-writes at the sites that read right after.) A router's command listed in `awaiting: [{"Name", ["handler"]}]` (`Oneiroi.Router`) is dispatched by `dispatch_sited/1` through `Oneiroi.Awaited`: strong as every command is, and it returns once each named eventual handler has handled its last event on its stream; a dispatch that wrote nothing waits on nothing, and past 5 s (Commanded's own default) it answers `consistency_timeout`, as a strong dispatch would. The wait is the platform's, not Commanded's: in Commanded 1.4.11 `consistency: ["name"]` waits only on handlers registered strong, so naming an eventual one waits on nothing, silently. Every eventual `Oneiroi.Handler` and `Oneiroi.Projection` says `{name, stream, version}` on Apsu's `handled` topic once it has handled an event (a projection once its fold has committed), and a short-lived listener, subscribed before the command is dispatched, hears it, so no word can come before it is listened for and none heard late reaches the caller's mailbox. A wait that chains (a handler that dispatches to another) holds only when the inner dispatch awaits too, inside the handler: the outer name's word then follows the inner fold (janus#110, gaia#62). The rule is conventions §16.
 
 ## #10 Initial vs target
 
@@ -197,6 +223,8 @@ blueprint. Target: PromEx, the status page, the fleet pins checked
 against the catalogue (spec §6.16).
 
 ## #11 Depends on
+
+Boundary deps, as `lib/oneiroi/apsu.ex` declares them: none.
 
 The substrate (`systems/daedalus.md`). Nothing else in this repo: it is
 the bottom.

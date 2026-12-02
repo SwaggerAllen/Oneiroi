@@ -98,6 +98,7 @@ defmodule Oneiroi.Sunna do
   alias Oneiroi.Sunna.Firings
   alias Oneiroi.Sunna.QueueReads
   alias Oneiroi.Sunna.Queues
+  alias Oneiroi.Sunna.QueueSpace
   alias Oneiroi.Sunna.QueueTemplates
   alias Oneiroi.Sunna.Schedule
   alias Oneiroi.Sunna.Schedules
@@ -460,6 +461,14 @@ defmodule Oneiroi.Sunna do
   @doc "The household's members as the queue names them (`resident:<id>`, `witness:<id>`), with the house's name for each."
   @spec queue_members(String.t()) :: [map()]
   defexport(queue_members(household_id), do: QueueReads.members(household_id))
+
+  @doc "The queue's workspace's members as Gaia names them (sunna#135): a household's for the house, a succession workspace's roster for its own."
+  @spec queue_roster(String.t()) :: [map()]
+  defexport(queue_roster(key), do: QueueSpace.members(key))
+
+  @doc "Whether a queue's key is a succession workspace's rather than a household's (sunna#135)."
+  @spec queue_workspace?(String.t()) :: boolean()
+  defexport(queue_workspace?(key), do: QueueSpace.workspace?(key))
 
   @doc "Opens a project of the house queue: slug, name, owner."
   @spec queue_open_project(String.t(), map(), Oneiroi.Actor.t()) :: :ok | {:error, term()}

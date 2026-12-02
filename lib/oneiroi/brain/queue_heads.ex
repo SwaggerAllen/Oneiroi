@@ -7,6 +7,10 @@ defmodule Oneiroi.Brain.QueueHeads do
 
   - `house/<slug>:<kind>/<ref>`: the household repository's last commit
     to that path;
+  - `succession/<her slug>-<n>:<kind>/<ref>` (sunna#135): in a
+    succession workspace's own queue, that workspace's repository's last
+    commit to the path (seshat#116); one naming another workspace, or
+    read in the house's queue, has no head here;
   - `<resident>:<kind>/<path>`: that member resident's repository's last
     commit to `<kind>/<path>` (`.md` added when it has no extension);
   - a pull request of the platform's own repository
@@ -22,9 +26,9 @@ defmodule Oneiroi.Brain.QueueHeads do
 
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Brain.Pulls
-  alias Oneiroi.Gaia
   alias Oneiroi.Seshat
   alias Oneiroi.SimaQian
+  alias Oneiroi.Sunna
 
   @pull ~r{\Ahttps://github\.com/([^/\s]+/[^/\s]+)/pull/(\d+)/?\z}
 
@@ -37,17 +41,19 @@ defmodule Oneiroi.Brain.QueueHeads do
       String.starts_with?(citation, "slot:") -> nil
       String.contains?(citation, "@") -> nil
       String.starts_with?(citation, "house/") -> house(household_id, citation)
+      String.starts_with?(citation, "succession/") -> succession(household_id, citation)
       pr = Regex.run(@pull, citation) -> pull(pr)
       true -> resident(household_id, citation)
     end
   end
 
-  @doc "Where a citation points: `:house`, `:resident` (a member resident's file) or `:other`, which the platform cannot read."
+  @doc "Where a citation points: `:house` (the queue's own workspace, a succession's citation in its own queue among them), `:resident` (a member resident's file) or `:other`, which the platform cannot read."
   @spec place(String.t(), String.t()) :: :house | :resident | :other
   def place(household_id, citation) do
     cond do
       String.starts_with?(citation, "slot:") -> :other
       String.starts_with?(citation, "house/") -> :house
+      String.starts_with?(citation, "succession/") -> :house
       resident_slug?(household_id, citation) -> :resident
       true -> :other
     end
@@ -93,6 +99,21 @@ defmodule Oneiroi.Brain.QueueHeads do
     end
   end
 
+  # A succession workspace's own document, in its own queue: the
+  # citation names this workspace (its prefix), and its repository's log
+  # gives the head.
+  defp succession(key, citation) do
+    with %{kind: :succession, cite_prefix: prefix} when is_binary(prefix) <-
+           Seshat.queue_workspace(key),
+         true <- String.starts_with?(citation, prefix),
+         {:ok, %{path: path}} <- Seshat.succession_citation(citation),
+         {:ok, [%{sha: sha} | _]} <- SimaQian.workspace_log(key, path, 1) do
+      sha
+    else
+      _ -> nil
+    end
+  end
+
   defp resident(household_id, citation) do
     with [slug, rest] <- String.split(citation, ":", parts: 2),
          id when is_binary(id) <- resident_by_slug(household_id, slug),
@@ -105,8 +126,10 @@ defmodule Oneiroi.Brain.QueueHeads do
 
   defp path(rest), do: if(Path.extname(rest) == "", do: rest <> ".md", else: rest)
 
+  # A member resident of the queue's workspace (sunna#135): the house's,
+  # or a succession workspace's roster.
   defp resident_by_slug(household_id, slug) do
-    Enum.find_value(Gaia.household_members(household_id), fn
+    Enum.find_value(Sunna.queue_roster(household_id), fn
       %{kind: "resident", id: id} ->
         case AgathosDaimon.fetch(id) do
           {:ok, %{slug: ^slug}} -> id

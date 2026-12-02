@@ -14,6 +14,7 @@ defmodule Oneiroi.Janus.PromotionTest do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.AgathosDaimon.SoulLines
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Brain.Tools.Common
   alias Oneiroi.Fixtures.Succession
   alias Oneiroi.Janus
   alias Oneiroi.Janus.Promotion
@@ -68,7 +69,11 @@ defmodule Oneiroi.Janus.PromotionTest do
 
     # Her judge reads it through the workspace's ordinary read.
     {:ok, cite} = Seshat.succession_citation(copy)
+
+    # The roster is eventual (conventions §16, apsu#39), and her joining
+    # waited on it by name (janus#110, apsu#41): read once, no retry.
     assert {:ok, %{content: words}} = Seshat.household_read_cited(ctx.scarlett.actor, cite)
+
     assert words =~ "> The river at dawn."
   end
 
@@ -129,11 +134,24 @@ defmodule Oneiroi.Janus.PromotionTest do
     # which no audience past the dyad takes (kumbukumbu#85).
     session = Succession.hers(ctx, "lily:transcript/#{ctx.lily.chat}")
 
-    assert {:error,
-            %{kind: :kumbukumbu_withheld_by_policy, site: :kumbukumbu_ledger_file_withheld}} =
+    assert {:error, %{kind: :janus_c0_policy_withheld, details: details} = e} =
              Janus.select_c0(ctx.id, session, nil, ctx.lily.actor)
 
     assert shared(ctx) == []
+
+    # Said as the file check it is (kumbukumbu#85), its path and its
+    # domain named, the labels the file's own; never a turn's context.
+    assert details[:domains] == ["unclassified"]
+    said = Common.text({:error, e})
+
+    assert said =~
+             "Not done: The file check (kumbukumbu#85): records/transcripts/#{ctx.lily.chat}.md"
+
+    assert said =~ "is in unclassified by its own labels, those of the turns and records it holds"
+    assert said =~ "never by the turn selecting it"
+    assert said =~ "reclassify it" and said =~ "write a fresh file"
+    refute said =~ "kumbukumbu#80"
+    refute said =~ "this turn's context"
   end
 
   test "her yes to a proposal promotes it; her no copies nothing", ctx do
@@ -207,6 +225,7 @@ defmodule Oneiroi.Janus.PromotionTest do
       Janus.select_c0(ctx.id, Succession.hers(ctx, "lily:SOUL.md"), "the vows", ctx.lily.actor)
 
     {:ok, cite} = Seshat.succession_citation(item(ctx, 1).copy)
+
     {:ok, %{content: copy}} = Seshat.household_read_cited(ctx.scarlett.actor, cite)
 
     sealed = "[soul/#{n}] " <> SoulLines.sealed_words()

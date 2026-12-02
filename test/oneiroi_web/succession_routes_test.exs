@@ -121,6 +121,33 @@ defmodule OneiroiWeb.SuccessionRoutesTest do
            |> json_response(422)
   end
 
+  test "the witness names the audience it counts as beside the backup; the screen shows it (janus#108)",
+       ctx do
+    Succession.advance(ctx, :forked)
+    path = "/v1/residents/#{ctx.id}/succession"
+
+    # Solo, she has no named house: the roster, by default.
+    assert %{"succession" => %{"audience" => %{"name" => "workspace", "set" => false}}} =
+             ctx |> conn_for() |> get(path) |> json_response(200)
+
+    ctx
+    |> conn_for()
+    |> put(path <> "/audience", %{audience: "workspace", note: "the roster alone"})
+    |> response(204)
+
+    assert %{
+             "succession" => %{
+               "audience" => %{"name" => "workspace", "set" => true, "note" => "the roster alone"}
+             }
+           } = ctx |> conn_for() |> get(path) |> json_response(200)
+
+    assert %{"error" => %{"kind" => "janus_audience_invalid"}} =
+             ctx
+             |> conn_for()
+             |> put(path <> "/audience", %{audience: "the world", note: "why"})
+             |> json_response(422)
+  end
+
   test "the succession carries the overview's steps and words, the server's (janus#87)", ctx do
     Succession.advance(ctx, :forked, dry_run: true)
 

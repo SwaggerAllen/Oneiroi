@@ -75,4 +75,26 @@ defmodule OneiroiWeb.OpsRoutesTest do
 
     assert ctx.op |> as() |> get("/v1/residents/#{ctx.id}/ops/heartbeats") |> json_response(404)
   end
+
+  # apsu#40: the lag is the operator's to read, as information; /health
+  # never reads it, so a catch-up never fails a probe.
+  test "the operator reads each subscription's lag behind the log's head; a witness is refused",
+       ctx do
+    assert %{"head" => head, "subscriptions" => subs} =
+             ctx.op |> as() |> get("/v1/ops/subscriptions") |> json_response(200)
+
+    assert is_integer(head) and head > 0
+
+    # The queue's projection is listed, measured against the head read in
+    # the same report (an event acked after that read counts as no lag).
+    assert %{"stream" => "$all", "position" => position, "lag" => lag} =
+             Enum.find(subs, &(&1["name"] == "sunna_queue"))
+
+    assert lag == max(head - position, 0)
+    assert Enum.all?(subs, &(is_nil(&1["lag"]) or &1["lag"] >= 0))
+    assert subs == Enum.sort_by(subs, &{-(&1["lag"] || 0), &1["name"]})
+
+    assert ctx.witness |> as() |> get("/v1/ops/subscriptions") |> json_response(403)
+    refute Map.has_key?(get(build_conn(), "/health") |> json_response(200), "subscriptions")
+  end
 end

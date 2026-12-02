@@ -163,7 +163,9 @@ defmodule Oneiroi.SimaQian.WorkspaceRepoTest do
     # Leaving asks for the revoke; the job takes the read back.
     :ok = Gaia.leave(ctx.id, {:witness, ctx.judge_witness.id}, "the judge left", Actor.platform())
     args = %{"workspace_id" => ctx.id, "account_id" => ctx.judge_witness.id}
-    assert_enqueued(worker: WorkspaceReadersWorker, args: args)
+    # The readers handler is eventual (conventions §16, apsu#39): the
+    # job lands a moment after the leave.
+    assert_enqueued([worker: WorkspaceReadersWorker, args: args], 2_000)
     assert :ok = perform_job(WorkspaceReadersWorker, args)
     refute {name, judge} in Fake.state().grants
     assert {name, judge} in Fake.state().revoked
@@ -174,7 +176,7 @@ defmodule Oneiroi.SimaQian.WorkspaceRepoTest do
     # the repository is archived (sima-qian#77).
     :ok = Gaia.close_workspace(ctx.id, :archive, "the succession ended", Actor.platform())
     args = %{"workspace_id" => ctx.id, "outcome" => "archive"}
-    assert_enqueued(worker: WorkspaceCloseWorker, args: args)
+    assert_enqueued([worker: WorkspaceCloseWorker, args: args], 2_000)
     assert :ok = perform_job(WorkspaceCloseWorker, args)
     refute Enum.any?(Fake.state().grants, fn {r, _login} -> r == name end)
     assert name in Fake.state().archived
@@ -189,14 +191,14 @@ defmodule Oneiroi.SimaQian.WorkspaceRepoTest do
 
     :ok = Gaia.close_workspace(ctx.id, :remove, "the dry run ended", Actor.platform())
     args = %{"workspace_id" => ctx.id, "outcome" => "remove"}
-    assert_enqueued(worker: WorkspaceCloseWorker, args: args)
+    assert_enqueued([worker: WorkspaceCloseWorker, args: args], 2_000)
     assert :ok = perform_job(WorkspaceCloseWorker, args)
     refute File.exists?(dir)
   end
 
   test "with Gitea not set up, leaving queues nothing", ctx do
     :ok = Gaia.leave(ctx.id, {:witness, ctx.judge_witness.id}, "the judge left", Actor.platform())
-    refute_enqueued(worker: WorkspaceReadersWorker)
+    refute_enqueued([worker: WorkspaceReadersWorker], 300)
   end
 
   test "the household's sync, protection and travel never touch a workspace's repository", ctx do

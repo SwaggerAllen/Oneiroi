@@ -19,6 +19,17 @@ paths:
   - test/oneiroi_web/creation_test.exs
   - test/oneiroi_web/proposals_privacy_test.exs
   - test/mix/creation_examples_test.exs
+  - lib/oneiroi_web/controllers/ask_controller.ex
+  - lib/oneiroi_web/controllers/plugin_controller.ex
+  - priv/plugins/**
+  - priv/repo/migrations/20261121000200_proposals_told.exs
+  - priv/repo/migrations/20261121000400_remote_check.exs
+  - test/oneiroi_web/adapter_test.exs
+  - test/oneiroi_web/agreement_test.exs
+  - test/oneiroi_web/formation_routes_test.exs
+  - test/oneiroi_web/plugins_route_test.exs
+  - test/oneiroi_web/self_letters_test.exs
+  - test/oneiroi_web/soul_lines_test.exs
 ---
 
 # agathos-daimon
@@ -75,6 +86,8 @@ routes and the agreement, export-wall and custody routes, with
 creation calls the brain makes for them (`Oneiroi.Brain.Creation`, its
 prompts `creation_draft` and `creation_read`, #39, #40) with the
 examples task (`mix oneiroi.creation.examples`, #41).
+
+The asks' table, `agathos_daimon_ask`, and the asks' and the plugins' controllers (`AskController`, #35; `PluginController`, #37) and the plugin catalog's notes under `priv/plugins/`.
 
 ## #2 Standing decisions
 
@@ -164,7 +177,6 @@ examples task (`mix oneiroi.creation.examples`, #41).
 - **#64 A succession rolled forward is on her own stream.** (janus#26.) `RecordSuccession` records `SuccessionRecorded` (a decision: episode, model) on the resident's own stream, exported like any life-record: that a succession happened and to which model, never anything of its process.
 
 ## #8 Initial vs target
-## #8 Initial vs target
 
 Initial (P0, then P1 slice 4, then P4 slice 1 for #22 to #24, P4 slice 3 for #25, v0.2's machinery for #27 to #29): #1 with creation, id minting, custody,
 the records events, the identity files with their origins, first
@@ -174,6 +186,8 @@ the peer card, the subscription and its lifecycle events, succession
 (spec §6.2).
 
 ## #9 Depends on
+
+Boundary deps, as `lib/oneiroi/agathos_daimon.ex` declares them: none.
 
 The platform (the kernel). The identity system reads this stream for
 witnessing; the records system writes this stream's bookkeeping.

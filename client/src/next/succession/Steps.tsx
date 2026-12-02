@@ -284,6 +284,8 @@ function Backup({ s }: { s: Succession }) {
   const act = useAct();
   const [url, setUrl] = useState('');
   const [token, setToken] = useState('');
+  const [audience, setAudience] = useState(s.audience?.name ?? '');
+  const [why, setWhy] = useState('');
   if (!underway(s)) return null;
   const waits = forkWaitsOnBackup(s);
   return (
@@ -316,6 +318,31 @@ function Backup({ s }: { s: Succession }) {
             }
           >
             {s.backup_url ? 'Change' : 'Set'}
+          </button>
+        </div>
+        <p className={settingsCss.note}>
+          {s.audience
+            ? `Counts as ${s.audience.name} for policy checks${s.audience.set ? `, as you named it: ${s.audience.note ?? ''}` : ': the default, her house'}. What C0 copies is checked against it; it is fixed once C0 holds anything.`
+            : 'Counts as her house for policy checks, by default.'}
+        </p>
+        <div className={settingsCss.row}>
+          <Field label="Counts as (household:<slug> or workspace)" value={audience} onChange={(e) => setAudience(e.target.value)} placeholder="household:…" />
+          <Field label="Why" value={why} onChange={(e) => setWhy(e.target.value)} />
+          <button
+            type="button"
+            className={settingsCss.secondary}
+            disabled={act.busy || !audience.trim() || !why.trim()}
+            onClick={() =>
+              void act.run(
+                () => api.successionAudience(id, audience.trim(), why.trim()).then(() => {
+                  setWhy('');
+                  return `Counts as ${audience.trim()}.`;
+                }),
+                successionKey(id),
+              )
+            }
+          >
+            Name
           </button>
         </div>
         <Said said={act.said} />

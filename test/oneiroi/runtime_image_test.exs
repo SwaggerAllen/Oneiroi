@@ -19,8 +19,13 @@ defmodule Oneiroi.RuntimeImageTest do
       |> Enum.map(&Path.relative_to(&1, @root))
 
     # A new caller is a new binary the runtime image has to carry: name
-    # it in the Dockerfile's last stage and in the test below.
-    assert callers == ["lib/oneiroi/sima_qian/git.ex"]
+    # it in the Dockerfile's last stage and in the test below. The
+    # audit's checks run in the build stage and in CI alone, never in
+    # the service (`mix oneiroi.audit`), so their callers are listed
+    # apart: the docs check reads `git ls-files` (apsu#37).
+    build_time = ["lib/oneiroi/apsu/policies/docs.ex"]
+
+    assert callers -- build_time == ["lib/oneiroi/sima_qian/git.ex"]
   end
 
   test "the runtime stage installs the git port's binary" do

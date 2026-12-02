@@ -1,7 +1,5 @@
 ---
-paths:
-  - client/src/screens/settings-agreement/**
-  - client/src/screens/connections/**
+paths: []
 ---
 
 # settings-agreement

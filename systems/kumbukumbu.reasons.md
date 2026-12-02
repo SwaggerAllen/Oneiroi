@@ -887,3 +887,6 @@ A delivery is decided against who is in its audience at that moment; for a
 house that is its members, read elsewhere, but a succession's roster moves
 as judges join and leave, and the decision must name the people who will
 read the words, not the ones who were there when the workspace opened.
+
+## #125
+The labels were already kept at the grain the ruling needs; what was missing was asking the check at that grain. Calling the same check part by part keeps one rule for what may reach an audience and leaves Janus to decide what to do with the answer. Reading a journal day by its rows rather than by its file follows from the file being a rendering of the rows: no turn writes it, so its provenance is empty, and judging it by that refused every day as unclassified.

@@ -12,7 +12,6 @@ defmodule Oneiroi.Sunna.Queues do
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Gaia
   alias Oneiroi.Sunna.Assignee
   alias Oneiroi.Sunna.Commands
   alias Oneiroi.Sunna.Error
@@ -22,6 +21,7 @@ defmodule Oneiroi.Sunna.Queues do
   alias Oneiroi.Sunna.QueueReads
   alias Oneiroi.Sunna.QueueRestream
   alias Oneiroi.Sunna.QueueRouter
+  alias Oneiroi.Sunna.QueueSpace
   alias Oneiroi.Sunna.QueueTemplates
   alias Oneiroi.Sunna.TaskRouter
   alias Oneiroi.Sunna.WorkRouter
@@ -36,8 +36,10 @@ defmodule Oneiroi.Sunna.Queues do
   # GitHub says.
   defp member(_household_id, %Actor{kind: :job, id: "brain_merge_watch"}), do: :ok
 
+  # The queue's workspace's membership (sunna#135): the household's for
+  # the house, a succession workspace's roster for its own.
   defp member(household_id, %Actor{} = actor) do
-    if is_binary(household_id) and Gaia.household_member?(household_id, actor),
+    if is_binary(household_id) and QueueSpace.member?(household_id, actor),
       do: :ok,
       else: {:error, Error.new(:sunna_queue_not_a_member, :sunna_queue_not_a_member)}
   end
@@ -237,7 +239,7 @@ defmodule Oneiroi.Sunna.Queues do
   directly after it, the later layers shifting down (sunna#131): the
   task's owner's or a witness's, with a note, while nothing after it has
   finished or been decided. What was taken after it goes back to waiting,
-  its runs starting over (sunna#134); the activity itself, unless pending, opens again.
+  its runs starting over (sunna#135); the activity itself, unless pending, opens again.
   """
   def own_layer(household_id, task, act, note, %Actor{} = actor),
     do:
@@ -485,7 +487,7 @@ defmodule Oneiroi.Sunna.Queues do
     end
   end
 
-  # A new round of an activity starts its holder's count over (sunna#134;
+  # A new round of an activity starts its holder's count over (sunna#135;
   # task #21, 2026-12-01: 21.1, thrown back by a review, blocked out of
   # runs a minute after it was taken, its old count carried into the
   # rework). Reopened (a throwback, a release, a move to its own layer

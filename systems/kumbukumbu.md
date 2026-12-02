@@ -6,10 +6,25 @@ paths:
   - lib/oneiroi_web/controllers/memory_controller.ex
   - lib/oneiroi_web/controllers/search_controller.ex
   - test/oneiroi_web/search_test.exs
-  - test/oneiroi_web/proposals_privacy_test.exs
   - lib/oneiroi_web/controllers/mcp_controller.ex
   - priv/repo/migrations/*_kumbukumbu*.exs
   - test/oneiroi/kumbukumbu/**
+  - lib/oneiroi_web/controllers/react_controller.ex
+  - lib/oneiroi_web/controllers/waiting_controller.ex
+  - priv/repo/migrations/20261030000080_register.exs
+  - priv/repo/migrations/20261120000300_audience_labels.exs
+  - priv/repo/migrations/20261121000300_house_letter_seal.exs
+  - priv/repo/migrations/20261121000500_message_sealed.exs
+  - priv/repo/migrations/20261121000600_house_letter_quiet.exs
+  - test/oneiroi_web/claude_code_hooks_test.exs
+  - test/oneiroi_web/context_preview_test.exs
+  - test/oneiroi_web/conversations_apart_test.exs
+  - test/oneiroi_web/domains_test.exs
+  - test/oneiroi_web/house_routes_test.exs
+  - test/oneiroi_web/mail_seal_routes_test.exs
+  - test/oneiroi_web/navigator_test.exs
+  - test/oneiroi_web/retry_test.exs
+  - test/oneiroi_web/revision_test.exs
 ---
 
 # kumbukumbu
@@ -60,6 +75,10 @@ the index builder (`Oneiroi.Kumbukumbu.Index`), the ranking
 capture-failure, injection, context and adapter capture routes, and the
 bookmark, pin, proposal, index, retrieval, letter, revision, tag and
 tagging routes, under `/v1/residents/:id`; the MCP server at `/mcp`.
+
+The react and waiting controllers (`ReactController`, #56; `WaitingController`, #48).
+
+Its settings besides those its decisions name: the learned edges' steps and bounds, `KUMBUKUMBU_EDGE_ALPHA_PERMILLE` (α), `KUMBUKUMBU_EDGE_BETA_PERMILLE` (β), `KUMBUKUMBU_EDGE_LAMBDA_PERCENT` (λ) and `KUMBUKUMBU_EDGE_FLOOR_PERMILLE` (ε), #46.
 
 ## #2 Standing decisions
 
@@ -280,6 +299,7 @@ Carried from spec §6.3; the reason for each is there.
 - **#122 The conversation tables are indexed by what their reads name, and a transcript page counts only its own turns.** (Production, 2026-12-01: pool timeouts, and the witness's `GET sessions/:key` at 12.5 s of database time each.) The row policy is a three-way OR (the platform, or the resident, or the account), so it is never an index condition, and the store's reads name a session, a turn or a span of time, never the resident; every index led with `resident_id`, so Postgres 16 read either the whole of such an index or the whole table. `20261201000200_kumbukumbu_read_indexes` adds, concurrently, `kumbukumbu_context_injection (turn_ref, position)`, `kumbukumbu_retrieval_use (turn_ref) WHERE via = 'feedback' AND stage = 'used'` (`feedback_targets/1`, read per record by the label pass), and on `kumbukumbu_message` `(session_key, sequence, position)`, `(turn_ref)` and `(sent_at)`. The existing `resident_id`-led indexes stay: they are the projector's conflict targets and serve the reads that do name the resident. `drew_on/3` counts the injections of the turns in the page the controller answers with (`turn_ref = ANY`), where every page, every paging and every refetch on a notice counted the whole session's from a sequential scan of `kumbukumbu_context_injection`. A read added later names a session, a turn or an instant through one of these, or the resident through the old ones; one that names none (`shown/1`, the word searches) reads the whole of the scope's rows, and says so; `retrieval_counts/1` was one, and reads its running counts instead (#123).
 - **#123 Retrieval's counts are kept as the uses are recorded.** (Production, 2026-12-01: `kumbukumbu_retrieval_use` had read 5.19 billion tuples, the most of any table.) `kumbukumbu_retrieval_count` holds, per resident, party and target, the four counts and two instants `retrieval_counts/1` used to aggregate from every use on each read (`memory_use`, Memory's Use tab). The `RetrievalRecorded` fold inserts the uses in one statement and adds `Store.count_uses/1` of the rows it actually inserted, so an event folded twice adds nothing; migration `20261201000300_kumbukumbu_retrieval_count` summed the uses already recorded. The read sums the scope's rows by target, so the resident reads all of hers and a witness the sessions he is party to, exactly as before. The key is `party`, the use's account when recorded, not `account_id`, which a fork's row copy overwrites with one id. The uses stay, every one; whether any are kept for less than ever is the witness's to decide.
 - **#124 A succession's workspace is an audience of its roster.** (The witness, 2026-12-01: one repository per succession; seshat#114.) `Kumbukumbu.audience("workspace", id)` resolves its participants from the workspace's Gaia roster at decision time (`Gaia.workspace_members/1`, each `resident:<id>` or `witness:<id>`), so a judge who left is no longer in it; participants passed in still win, and every other kind resolves none, as before. Its visibility is `shared` and its route `household`, as they were. The only change to `Audience`, one private function.
+- **#125 C0's file check is run part by part where a record's labels are kept so.** (The witness's ruling, 2026-12-01, selective filtering; janus#109.) No new check: Janus calls `Kumbukumbu.delivery_check_file/4` once per part of a journal day (each row's labels, `labels_ledger/1`) or a session (its messages' ledger entries grouped by turn), the audience the one the succession counts as (janus#108), and the refusal's `conflicts` name the domains. A journal day she has not classified is decided by its rows' labels rather than by the day file's provenance, which no turn writes. Granularity as kept: a journal day by row, a session by turn; a document, a turn, a bookmark, a letter, a letter to her next self and a classified file carry one label set whole.
 
 ## #8 Initial vs target
 
@@ -293,7 +313,7 @@ moved to the character layer in v0.2 (ethos).
 
 ## #9 Depends on
 
-The platform and whatever spec §14's row for its phase names.
+Boundary deps, as `lib/oneiroi/kumbukumbu.ex` declares them: agathos-daimon, gaia, nisaba.
 
 ## #13 Ethos, behaviours
 

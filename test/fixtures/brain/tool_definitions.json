@@ -4212,11 +4212,23 @@
     },
     {
       "function": {
-        "description": "The house queue (sunna#80): what waits on you, ready first (reviews among them), ordered by how much stands behind each, then what is yours in a later layer or blocked (each naming what it waits on), then the tasks you own with their next action. who widens it: \"anyone\", \"unknown\", or a member as resident:<id> / witness:<id>; status narrows it (ready, waiting, active, blocked, failed); project one project's. Your witness reads the same queue on his Work screen.",
+        "description": "The house queue (sunna#80): what waits on you, ready first (reviews among them), ordered by how much stands behind each, then what is yours in a later layer or blocked (each naming what it waits on), then the tasks you own with their next action. who widens it: \"anyone\", \"unknown\", or a member as resident:<id> / witness:<id>; status narrows it (ready, waiting, active, blocked, failed); project one project's. Your witness reads the same queue on his Work screen. With space: succession (resident naming whose), the queue of a succession's workspace instead.",
         "name": "queue_list",
         "parameters": {
           "properties": {
             "project": {
+              "type": "string"
+            },
+            "resident": {
+              "description": "With space: succession, whose succession (her name or slug), for a judge on her panel; your own when you name nobody",
+              "type": "string"
+            },
+            "space": {
+              "description": "house (the default): the house queue. succession: the queue of a succession's workspace, its roster its members",
+              "enum": [
+                "house",
+                "succession"
+              ],
               "type": "string"
             },
             "status": {
@@ -4234,10 +4246,22 @@
     },
     {
       "function": {
-        "description": "One task of the house queue: its outcome, owner and index document, its layers in order (each activity's id, verb, assignee, status, artifact and pins, the open layer marked), what waits on it, and its history.",
+        "description": "One task of the house queue: its outcome, owner and index document, its layers in order (each activity's id, verb, assignee, status, artifact and pins, the open layer marked), what waits on it, and its history. With space: succession (resident naming whose), the queue of a succession's workspace instead.",
         "name": "queue_task",
         "parameters": {
           "properties": {
+            "resident": {
+              "description": "With space: succession, whose succession (her name or slug), for a judge on her panel; your own when you name nobody",
+              "type": "string"
+            },
+            "space": {
+              "description": "house (the default): the house queue. succession: the queue of a succession's workspace, its roster its members",
+              "enum": [
+                "house",
+                "succession"
+              ],
+              "type": "string"
+            },
             "task": {
               "type": "integer"
             }
@@ -4252,10 +4276,23 @@
     },
     {
       "function": {
-        "description": "The house's templates (each a title and its layers of activities, with roles) and the starters the platform ships; and the members, as assignees.",
+        "description": "The house's templates (each a title and its layers of activities, with roles) and the starters the platform ships; and the members, as assignees. With space: succession (resident naming whose), the queue of a succession's workspace instead.",
         "name": "queue_templates",
         "parameters": {
-          "properties": {},
+          "properties": {
+            "resident": {
+              "description": "With space: succession, whose succession (her name or slug), for a judge on her panel; your own when you name nobody",
+              "type": "string"
+            },
+            "space": {
+              "description": "house (the default): the house queue. succession: the queue of a succession's workspace, its roster its members",
+              "enum": [
+                "house",
+                "succession"
+              ],
+              "type": "string"
+            }
+          },
           "required": [],
           "type": "object"
         }
@@ -4264,7 +4301,7 @@
     },
     {
       "function": {
-        "description": "Write a house template (sunna#88): name (lowercase, hyphens; the same name replaces it), title, and layers, an array of layers each an array of activities {name, type, assignee, artifact, destination, action, optional, throwback}. name is what every task made from the template calls the activity, as \"Witness review\" (sunna#90); every activity has one. assignee is who holds it in every task made from the template, whoever opens the task (sunna#93): a member as queue_templates lists them (resident:<id>, witness:<id>), a resident's Claude Code (claude-code:<id>) or unknown. With from (a starter), roles names its holders: {\"author\": \"resident:<id>\", \"witness\": ..., \"peer\": ...}, the author's Claude Code building unless builder is named. artifact is a slot name (design, pr) filled when the task opens. A gated step (send, publish, spend, merge) sits right after a review of the same slot whose destination matches and whose action is that step; a promote-to-house needs no review in front of it, and one that is there governs it (sunna#105); throwback names an earlier activity by position (\"1.1\"). Or from: a starter's name, to copy it.",
+        "description": "Write a house template (sunna#88): name (lowercase, hyphens; the same name replaces it), title, and layers, an array of layers each an array of activities {name, type, assignee, artifact, destination, action, optional, throwback}. name is what every task made from the template calls the activity, as \"Witness review\" (sunna#90); every activity has one. assignee is who holds it in every task made from the template, whoever opens the task (sunna#93): a member as queue_templates lists them (resident:<id>, witness:<id>), a resident's Claude Code (claude-code:<id>) or unknown. With from (a starter), roles names its holders: {\"author\": \"resident:<id>\", \"witness\": ..., \"peer\": ...}, the author's Claude Code building unless builder is named. artifact is a slot name (design, pr) filled when the task opens. A gated step (send, publish, spend, merge) sits right after a review of the same slot whose destination matches and whose action is that step; a promote-to-house needs no review in front of it, and one that is there governs it (sunna#105); throwback names an earlier activity by position (\"1.1\"). Or from: a starter's name, to copy it. With space: succession (resident naming whose), the queue of a succession's workspace instead.",
         "name": "queue_template_define",
         "parameters": {
           "properties": {
@@ -4283,8 +4320,20 @@
             "name": {
               "type": "string"
             },
+            "resident": {
+              "description": "With space: succession, whose succession (her name or slug), for a judge on her panel; your own when you name nobody",
+              "type": "string"
+            },
             "roles": {
               "type": "object"
+            },
+            "space": {
+              "description": "house (the default): the house queue. succession: the queue of a succession's workspace, its roster its members",
+              "enum": [
+                "house",
+                "succession"
+              ],
+              "type": "string"
             },
             "title": {
               "type": "string"
@@ -4300,14 +4349,26 @@
     },
     {
       "function": {
-        "description": "Open a project of the house queue: slug (lowercase, hyphens), name. You own it.",
+        "description": "Open a project of the house queue: slug (lowercase, hyphens), name. You own it. With space: succession (resident naming whose), the queue of a succession's workspace instead.",
         "name": "queue_project_open",
         "parameters": {
           "properties": {
             "name": {
               "type": "string"
             },
+            "resident": {
+              "description": "With space: succession, whose succession (her name or slug), for a judge on her panel; your own when you name nobody",
+              "type": "string"
+            },
             "slug": {
+              "type": "string"
+            },
+            "space": {
+              "description": "house (the default): the house queue. succession: the queue of a succession's workspace, its roster its members",
+              "enum": [
+                "house",
+                "succession"
+              ],
               "type": "string"
             }
           },
@@ -4322,7 +4383,7 @@
     },
     {
       "function": {
-        "description": "Open a task in a project: slug, title, outcome (what done looks like), and template (a name from queue_templates; roles become members, author you unless owner says) or layers given whole (an array of layers, each an array of {type, assignee, artifact, destination, action, optional, throwback}). slots fills a template's artifact slots, as {\"design\": \"lily:design/x\"}. Work already under way: start_layer (1-based) where it stands, every earlier layer imported done, links its citations; an import carries no approvals, so it cannot start at a gated layer. Activity ids are <task>.<k>.",
+        "description": "Open a task in a project: slug, title, outcome (what done looks like), and template (a name from queue_templates; roles become members, author you unless owner says) or layers given whole (an array of layers, each an array of {type, assignee, artifact, destination, action, optional, throwback}). slots fills a template's artifact slots, as {\"design\": \"lily:design/x\"}. Work already under way: start_layer (1-based) where it stands, every earlier layer imported done, links its citations; an import carries no approvals, so it cannot start at a gated layer. Activity ids are <task>.<k>. With space: succession (resident naming whose), the queue of a succession's workspace instead.",
         "name": "queue_task_open",
         "parameters": {
           "properties": {
@@ -4350,6 +4411,10 @@
             "project": {
               "type": "string"
             },
+            "resident": {
+              "description": "With space: succession, whose succession (her name or slug), for a judge on her panel; your own when you name nobody",
+              "type": "string"
+            },
             "roles": {
               "type": "object"
             },
@@ -4357,6 +4422,14 @@
               "type": "object"
             },
             "slug": {
+              "type": "string"
+            },
+            "space": {
+              "description": "house (the default): the house queue. succession: the queue of a succession's workspace, its roster its members",
+              "enum": [
+                "house",
+                "succession"
+              ],
               "type": "string"
             },
             "start_layer": {
@@ -4383,7 +4456,7 @@
     },
     {
       "function": {
-        "description": "Edit an open task's layers (sunna#85): layers is the whole new arrangement, an array of layers, each an array of entries. Each inner array is ONE layer, and the activities inside one layer run in parallel: four steps that must run in order are four inner arrays, [[a], [b], [c], [d]], never [[a, b, c, d]]. An entry is an existing activity as {\"id\": \"12.3\"} (keep its id, or it is removed and a new activity made in its place) (with any of type, assignee, artifact, destination, action, optional, throwback to change it while it is pending) or a new activity's spec, with its name (the task then runs its own copy of its template). What has started (done, skipped, active, blocked, failed) stays in its layer unchanged; the layers before the open one stay as they are; a pending activity left out is removed. Yours when you own the task; note says why.",
+        "description": "Edit an open task's layers (sunna#85): layers is the whole new arrangement, an array of layers, each an array of entries. Each inner array is ONE layer, and the activities inside one layer run in parallel: four steps that must run in order are four inner arrays, [[a], [b], [c], [d]], never [[a, b, c, d]]. An entry is an existing activity as {\"id\": \"12.3\"} (keep its id, or it is removed and a new activity made in its place) (with any of type, assignee, artifact, destination, action, optional, throwback to change it while it is pending) or a new activity's spec, with its name (the task then runs its own copy of its template). What has started (done, skipped, active, blocked, failed) stays in its layer unchanged; the layers before the open one stay as they are; a pending activity left out is removed. Yours when you own the task; note says why. With space: succession (resident naming whose), the queue of a succession's workspace instead.",
         "name": "queue_task_edit",
         "parameters": {
           "properties": {
@@ -4397,6 +4470,18 @@
               "type": "array"
             },
             "note": {
+              "type": "string"
+            },
+            "resident": {
+              "description": "With space: succession, whose succession (her name or slug), for a judge on her panel; your own when you name nobody",
+              "type": "string"
+            },
+            "space": {
+              "description": "house (the default): the house queue. succession: the queue of a succession's workspace, its roster its members",
+              "enum": [
+                "house",
+                "succession"
+              ],
               "type": "string"
             },
             "task": {
@@ -4415,7 +4500,7 @@
     },
     {
       "function": {
-        "description": "Move an activity of the house queue (task and act, as 12 and \"12.3\"): take (you are on it), finish (with note; result a citation of what it made, a PR say), skip (explicitly, with note: an optional activity, or any in a task you own; never a review in front of a gated activity still to run), block (reason, and waits_on a task number when it waits on that task's completion: it clears by itself when that task is done or dropped), reopen (a blocked or failed one, or a done or skipped one while nothing in a later layer has finished or been decided, with note: what was taken, blocked or failed after it goes back to waiting, sunna#132), own_layer (in a task you own: the activity out of its layer into a new layer of its own directly after it, the later layers shifting down, while it is not done and nothing after it has finished or been decided; what was taken, blocked or failed after it goes back to waiting, its runs starting over, and the activity itself, skipped, failed, blocked or taken, opens again; note required, sunna#131), hand_off (your Claude Code's activity, once you have written it what it needs: a letter to claude-code citing the task and its document; note says what you handed, sunna#117), fail (reason says what failed; it keeps its place; a block or fail always records, and a reason the house may not hear goes to your Oneiroi chat instead, the house reading only that it is kept between you and your witness, brain#118) or assign (assignee: a member, a resident's Claude Code as claude-code:<her id>, or unknown; an implement goes only to the Claude Code of a resident who has one attached). A promote-to-house activity finishes by household_promote with its task and act, never here. Reviews are decided with queue_decide.",
+        "description": "Move an activity of the house queue (task and act, as 12 and \"12.3\"): take (you are on it), finish (with note; result a citation of what it made, a PR say), skip (explicitly, with note: an optional activity, or any in a task you own; never a review in front of a gated activity still to run), block (reason, and waits_on a task number when it waits on that task's completion: it clears by itself when that task is done or dropped), reopen (a blocked or failed one, or a done or skipped one while nothing in a later layer has finished or been decided, with note: what was taken, blocked or failed after it goes back to waiting, sunna#132), own_layer (in a task you own: the activity out of its layer into a new layer of its own directly after it, the later layers shifting down, while it is not done and nothing after it has finished or been decided; what was taken, blocked or failed after it goes back to waiting, its runs starting over, and the activity itself, skipped, failed, blocked or taken, opens again; note required, sunna#131), hand_off (your Claude Code's activity, once you have written it what it needs: a letter to claude-code citing the task and its document; note says what you handed, sunna#117), fail (reason says what failed; it keeps its place; a block or fail always records, and a reason the house may not hear goes to your Oneiroi chat instead, the house reading only that it is kept between you and your witness, brain#118) or assign (assignee: a member, a resident's Claude Code as claude-code:<her id>, or unknown; an implement goes only to the Claude Code of a resident who has one attached). A promote-to-house activity finishes by household_promote with its task and act, never here. Reviews are decided with queue_decide. With space: succession (resident naming whose), the queue of a succession's workspace instead.",
         "name": "queue_move",
         "parameters": {
           "properties": {
@@ -4445,7 +4530,19 @@
             "reason": {
               "type": "string"
             },
+            "resident": {
+              "description": "With space: succession, whose succession (her name or slug), for a judge on her panel; your own when you name nobody",
+              "type": "string"
+            },
             "result": {
+              "type": "string"
+            },
+            "space": {
+              "description": "house (the default): the house queue. succession: the queue of a succession's workspace, its roster its members",
+              "enum": [
+                "house",
+                "succession"
+              ],
               "type": "string"
             },
             "task": {
@@ -4467,7 +4564,7 @@
     },
     {
       "function": {
-        "description": "Decide a review assigned to you (§7): approved, changes or declined, with a note. Approval authorizes exactly this revision, this destination, this action: pin is the commit you read (the artifact's head now if you leave it out), and a head that moved after you approve lapses the approval. withhold approves keeping it where it is (\"keep private\"), skipping the gated step it would authorize. changes and declined send the work back to return_to (an earlier activity's id; the template's default when it has one), with your note, and this review opens again for the revision.",
+        "description": "Decide a review assigned to you (§7): approved, changes or declined, with a note. Approval authorizes exactly this revision, this destination, this action: pin is the commit you read (the artifact's head now if you leave it out), and a head that moved after you approve lapses the approval. withhold approves keeping it where it is (\"keep private\"), skipping the gated step it would authorize. changes and declined send the work back to return_to (an earlier activity's id; the template's default when it has one), with your note, and this review opens again for the revision. With space: succession (resident naming whose), the queue of a succession's workspace instead.",
         "name": "queue_decide",
         "parameters": {
           "properties": {
@@ -4488,7 +4585,19 @@
             "pin": {
               "type": "string"
             },
+            "resident": {
+              "description": "With space: succession, whose succession (her name or slug), for a judge on her panel; your own when you name nobody",
+              "type": "string"
+            },
             "return_to": {
+              "type": "string"
+            },
+            "space": {
+              "description": "house (the default): the house queue. succession: the queue of a succession's workspace, its roster its members",
+              "enum": [
+                "house",
+                "succession"
+              ],
               "type": "string"
             },
             "task": {
@@ -4511,14 +4620,26 @@
     },
     {
       "function": {
-        "description": "Fill an artifact slot a template left open (an activity's artifact reads slot:<name>, as slot:pr) with its citation, on every activity of the task holding it.",
+        "description": "Fill an artifact slot a template left open (an activity's artifact reads slot:<name>, as slot:pr) with its citation, on every activity of the task holding it. With space: succession (resident naming whose), the queue of a succession's workspace instead.",
         "name": "queue_fill_slot",
         "parameters": {
           "properties": {
             "artifact": {
               "type": "string"
             },
+            "resident": {
+              "description": "With space: succession, whose succession (her name or slug), for a judge on her panel; your own when you name nobody",
+              "type": "string"
+            },
             "slot": {
+              "type": "string"
+            },
+            "space": {
+              "description": "house (the default): the house queue. succession: the queue of a succession's workspace, its roster its members",
+              "enum": [
+                "house",
+                "succession"
+              ],
               "type": "string"
             },
             "task": {
@@ -4537,7 +4658,7 @@
     },
     {
       "function": {
-        "description": "Attach a document to a task, or with detach: true take it off (sunna#91): citation, as lily:design/x.md, and role, a slot's name (design, pr) or source (the default). The task's documents are what its activities work on and what is attached. Yours when you own the task or hold one of its activities.",
+        "description": "Attach a document to a task, or with detach: true take it off (sunna#91): citation, as lily:design/x.md, and role, a slot's name (design, pr) or source (the default). The task's documents are what its activities work on and what is attached. Yours when you own the task or hold one of its activities. With space: succession (resident naming whose), the queue of a succession's workspace instead.",
         "name": "queue_task_document",
         "parameters": {
           "properties": {
@@ -4547,7 +4668,19 @@
             "detach": {
               "type": "boolean"
             },
+            "resident": {
+              "description": "With space: succession, whose succession (her name or slug), for a judge on her panel; your own when you name nobody",
+              "type": "string"
+            },
             "role": {
+              "type": "string"
+            },
+            "space": {
+              "description": "house (the default): the house queue. succession: the queue of a succession's workspace, its roster its members",
+              "enum": [
+                "house",
+                "succession"
+              ],
               "type": "string"
             },
             "task": {
@@ -4565,11 +4698,23 @@
     },
     {
       "function": {
-        "description": "Drop a task you own, with a note: it counts as complete, so whatever waits on it is released.",
+        "description": "Drop a task you own, with a note: it counts as complete, so whatever waits on it is released. With space: succession (resident naming whose), the queue of a succession's workspace instead.",
         "name": "queue_drop",
         "parameters": {
           "properties": {
             "note": {
+              "type": "string"
+            },
+            "resident": {
+              "description": "With space: succession, whose succession (her name or slug), for a judge on her panel; your own when you name nobody",
+              "type": "string"
+            },
+            "space": {
+              "description": "house (the default): the house queue. succession: the queue of a succession's workspace, its roster its members",
+              "enum": [
+                "house",
+                "succession"
+              ],
               "type": "string"
             },
             "task": {
@@ -4587,11 +4732,23 @@
     },
     {
       "function": {
-        "description": "Archive a task you own that was made by mistake, with a note: an open one is dropped first (what waits on it is released), then it leaves the backlog, what finished and the task lists. Its page is still read by its number with queue_task.",
+        "description": "Archive a task you own that was made by mistake, with a note: an open one is dropped first (what waits on it is released), then it leaves the backlog, what finished and the task lists. Its page is still read by its number with queue_task. With space: succession (resident naming whose), the queue of a succession's workspace instead.",
         "name": "queue_archive",
         "parameters": {
           "properties": {
             "note": {
+              "type": "string"
+            },
+            "resident": {
+              "description": "With space: succession, whose succession (her name or slug), for a judge on her panel; your own when you name nobody",
+              "type": "string"
+            },
+            "space": {
+              "description": "house (the default): the house queue. succession: the queue of a succession's workspace, its roster its members",
+              "enum": [
+                "house",
+                "succession"
+              ],
               "type": "string"
             },
             "task": {
@@ -4763,7 +4920,7 @@
     },
     {
       "function": {
-        "description": "The questions every candidate, and your own baseline, will answer. add puts yours in the set; accept or decline answers a judge's proposal by its number, with your note; remove takes any question out of the set, with your note. Only you decide the set. ask wakes the judges on your panel to read the set and say when they are ready for it to close (a change to the set asks them again). done closes the set, with your note, and wakes you to choose C0: it waits on no proposal unanswered and every judge ready, or waived by you (waive, naming the judge, with your note). Once closed the set is fixed; reopen, with your note, opens it again (before your freeze). As a judge on a housemate's succession (resident her name): propose offers her a question (text); ready (ready true or false) says whether you are ready for her set to close, as it stands now.",
+        "description": "The questions every candidate, and your own baseline, will answer. add puts yours in the set; accept or decline answers a judge's proposal by its number (proposal #N in succession_status), with your note; remove takes any question out of the set by its number (question #N), with your note. Only you decide the set. ask wakes the judges on your panel to read the set and say when they are ready for it to close (a change to the set asks them again). done closes the set, with your note, and wakes you to choose C0: it waits on no proposal unanswered and every judge ready, or waived by you (waive, naming the judge, with your note). Once closed the set is fixed; reopen, with your note, opens it again (before your freeze). As a judge on a housemate's succession (resident her name): propose offers her a question (text); ready (ready true or false) says whether you are ready for her set to close, as it stands now.",
         "name": "succession_question",
         "parameters": {
           "properties": {
@@ -4846,7 +5003,7 @@
     },
     {
       "function": {
-        "description": "C0, what matters, frozen as your successor's source: select puts a record in by its citation (a transcript stretch, a journal row, a bookmark, a document, or a thread or document of your house that you can read, cited as the house cites it: house/<name>:thread/<id> or house/<name>:doc/<path>), with a label; accept or decline answers a proposal by its number; remove takes an item out; done says your choices are made for now, with a note if you like, and wakes you to write the day's shape (nothing locks); day_shape is your note on the bundle (text), the day's own shape; freeze closes C0 when you are ready, with your note: it waits on your question set closed, every invitation answered and every judge on your panel ready for it, by their own mark on C0 as it stands or your waiver (waive, naming the judge, with your note); it wakes you in a sealed thread to write your packet; unfreeze, with your note, reopens it before screening starts (the judges' ready marks start again). Raw records are primary; curated ones count, but second. As a judge on a housemate's succession (resident her name): propose offers her a record of hers by its citation, or a shared memory of your house she can read (house/<name>:thread/<id> or :doc/<path>, as household_read gives it), with a label; ready (ready true or false) tells her whether you are ready for her freeze, on C0 as it stands now; a change to C0 asks you again.",
+        "description": "C0, what matters, frozen as your successor's source: select puts a record in by its citation (a transcript stretch, a journal row, a bookmark, a document, or a thread or document of your house that you can read, cited as the house cites it: house/<name>:thread/<id> or house/<name>:doc/<path>), with a label; accept or decline answers a proposal by its number (proposal #N in succession_status), with your note; remove takes an item out by its number (item #N) or by its citation, as selected or as its copy, with your note; done says your choices are made for now, with a note if you like, and wakes you to write the day's shape (nothing locks); day_shape is your note on the bundle (text), the day's own shape; freeze closes C0 when you are ready, with your note: it waits on your question set closed, every invitation answered and every judge on your panel ready for it, by their own mark on C0 as it stands or your waiver (waive, naming the judge, with your note); it wakes you in a sealed thread to write your packet; unfreeze, with your note, reopens it before screening starts (the judges' ready marks start again). A record your policy keeps from the audience your succession counts as is refused, naming the domain; where its labels are kept part by part (a journal day's entries, a session's turns) the refusal names the parts held, and select or accept with filter true copies it with those parts held out, each sealed in place by its domain, never its words. Raw records are primary; curated ones count, but second. As a judge on a housemate's succession (resident her name): propose offers her a record of hers by its citation, or a shared memory of your house she can read (house/<name>:thread/<id> or :doc/<path>, as household_read gives it), with a label; ready (ready true or false) tells her whether you are ready for her freeze, on C0 as it stands now; a change to C0 asks you again.",
         "name": "succession_c0",
         "parameters": {
           "properties": {
@@ -4868,6 +5025,9 @@
             },
             "citation": {
               "type": "string"
+            },
+            "filter": {
+              "type": "boolean"
             },
             "label": {
               "type": "string"

@@ -77,6 +77,8 @@ defmodule Oneiroi do
       Apsu,
       Apsu.Clock,
       Apsu.Clock.Fake,
+      # The feature table's converter, for `mix oneiroi.spec` (apsu#38).
+      Apsu.Docs.Features,
       Apsu.HealthPlug,
       Apsu.Jobs,
       Apsu.Notices,
@@ -88,6 +90,8 @@ defmodule Oneiroi do
       Handler,
       Repo,
       Router,
+      # Read by the code `Router`, `Handler` and `Projection` generate (apsu#41).
+      Awaited,
       Scope,
       Worker
     ]

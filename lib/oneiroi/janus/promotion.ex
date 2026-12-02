@@ -33,9 +33,12 @@ defmodule Oneiroi.Janus.Promotion do
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
+  alias Oneiroi.Gaia
   alias Oneiroi.Janus.Error
   alias Oneiroi.Janus.Roster
+  alias Oneiroi.Janus.Store
   alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Scope
   alias Oneiroi.Seshat
   alias Oneiroi.SimaQian
 
@@ -112,9 +115,11 @@ defmodule Oneiroi.Janus.Promotion do
   copy}` with the copy's pinned citation, or a named refusal; the
   policy's refusal is Kumbukumbu's own, the disclosure pattern.
   """
-  @spec promote(String.t(), pos_integer(), String.t()) ::
+  @spec promote(String.t(), pos_integer(), String.t(), keyword()) ::
           {:ok, String.t() | nil} | {:error, term()}
-  def promote(resident_id, episode, citation) do
+  def promote(resident_id, episode, citation, opts \\ []) do
+    filter = Keyword.get(opts, :filter, false) == true
+
     case resolve(resident_id, episode, citation) do
       {:error, _} = refused ->
         refused
@@ -137,11 +142,11 @@ defmodule Oneiroi.Janus.Promotion do
              do: {:ok, copy}
 
       {:file, path} ->
-        copy(resident_id, episode, path, citation, nil)
+        copy(resident_id, episode, path, citation, nil, filter)
 
       {:record, kind, args, path} ->
         with :ok <- SimaQian.render_record(resident_id, kind, args),
-             do: copy(resident_id, episode, path, citation, {kind, args})
+             do: copy(resident_id, episode, path, citation, {kind, args}, filter)
     end
   end
 
@@ -352,34 +357,277 @@ defmodule Oneiroi.Janus.Promotion do
         named: "#{citation}: her repository has no such file"
       )
 
-  # The workspace's audience is its roster; what her policy keeps from
-  # it is refused before anything is copied.
-  defp copy(resident_id, episode, path, citation, record) do
+  # The audience the succession counts as (janus#108); what her policy
+  # keeps from it is refused before anything is copied, or, at her
+  # choice, held out part by part (janus#109).
+  defp copy(resident_id, episode, path, citation, record, filter) do
     ws = Roster.workspace_id(resident_id, episode)
     her = Actor.new(:resident, resident_id)
 
     with :ok <- present(resident_id, path, citation, record),
-         :ok <- permitted(resident_id, ws, path, record),
-         {:ok, %{citation: copy}} <- Seshat.succession_promote(her, ws, path),
+         {:ok, words} <- permitted(resident_id, ws, path, record, filter),
+         {:ok, %{citation: copy}} <- Seshat.succession_promote(her, ws, path, words),
          do: {:ok, copy}
   end
 
-  defp permitted(resident_id, ws, path, record) do
-    audience = Kumbukumbu.audience("workspace", ws)
+  # `{:ok, nil}` copies the file whole; `{:ok, words}` copies it with
+  # the parts her filter holds out sealed in place.
+  defp permitted(resident_id, ws, path, record, filter) do
+    audience = audience(resident_id, ws)
 
     case file(resident_id, path, record) do
       nil ->
-        :ok
+        {:ok, nil}
 
       file ->
-        with {:ok, _decision} <-
-               Kumbukumbu.delivery_check_file(
-                 resident_id,
-                 delivering(resident_id),
-                 audience,
-                 file
-               ),
-             do: :ok
+        case Kumbukumbu.delivery_check_file(resident_id, delivering(resident_id), audience, file) do
+          {:ok, _decision} ->
+            {:ok, nil}
+
+          {:error, %{site: :kumbukumbu_ledger_file_withheld} = e} ->
+            by_parts(resident_id, audience, path, record, file, e, filter)
+
+          {:error, _} = refused ->
+            refused
+        end
+    end
+  end
+
+  # Refused whole: a file with labels part by part names the parts held
+  # (never their words) and offers the filter; with it, the copy holds
+  # them out. A file with one label for the whole cannot be filtered.
+  defp by_parts(resident_id, audience, path, record, file, e, filter) do
+    case parts(resident_id, path, record, file) do
+      nil ->
+        {:error, if(filter, do: unfilterable(e, record), else: file_withheld(e, record))}
+
+      parts ->
+        held = held_parts(resident_id, audience, path, parts)
+
+        cond do
+          held == [] -> {:error, file_withheld(e, record)}
+          not filter -> {:error, parts_withheld(e, held, length(parts))}
+          length(held) == length(parts) -> {:error, all_held(e, held)}
+          true -> {:ok, held_out(resident_id, path, record, held)}
+        end
+    end
+  end
+
+  # Each part's labels, as the file's own are kept (kumbukumbu#83, #84,
+  # #111): a journal day's rows, a session's turns. A file she
+  # classified is one label whole, and so is every other kind.
+  defp parts(_resident_id, _path, _record, %{classified: c}) when not is_nil(c), do: nil
+
+  defp parts(resident_id, path, nil, _file) do
+    case journal_day(path) do
+      nil ->
+        nil
+
+      day ->
+        for r <- Seshat.journal_day_labels(resident_id, day),
+            do: %{
+              part: {:entry, r.number},
+              ledger: Kumbukumbu.labels_ledger(row_labels(r.labels))
+            }
+    end
+  end
+
+  defp parts(_resident_id, _path, {"transcript", _args}, %{ledger: ledger})
+       when is_list(ledger) do
+    ledger
+    |> Enum.group_by(&(Map.get(&1, "turn_ref") || Map.get(&1, :turn_ref)))
+    |> Enum.reject(fn {turn, _entries} -> is_nil(turn) end)
+    |> Enum.map(fn {turn, entries} -> %{part: {:turn, turn}, ledger: entries} end)
+    |> Enum.sort_by(fn %{part: {:turn, t}} -> t end)
+  end
+
+  defp parts(_resident_id, _path, _record, _file), do: nil
+
+  defp day_ledger(resident_id, day) do
+    for r <- Seshat.journal_day_labels(resident_id, day),
+        entry <- Kumbukumbu.labels_ledger(row_labels(r.labels)),
+        do: entry
+  end
+
+  defp row_labels(labels) when labels in [nil, []], do: [%{"kind" => "unclassified"}]
+  defp row_labels(labels), do: labels
+
+  defp journal_day(path) do
+    case Regex.run(~r/\Ajournal\/(\d{4}-\d{2}-\d{2})\.md\z/, path) do
+      [_, day] -> day
+      nil -> nil
+    end
+  end
+
+  # The parts the audience may not take, each with the domains that hold it.
+  defp held_parts(resident_id, audience, path, parts) do
+    for %{part: part, ledger: ledger} <- parts,
+        ledger = if(ledger == [], do: nil, else: ledger),
+        {:error, %{details: d}} <-
+          [
+            Kumbukumbu.delivery_check_file(
+              resident_id,
+              delivering(resident_id),
+              audience,
+              if(ledger, do: %{source: path, ledger: ledger}, else: %{source: path})
+            )
+          ],
+        do: {part, Keyword.get(d, :conflicts, [])}
+  end
+
+  defp part_words({:entry, n}), do: "entry #{n}"
+  defp part_words({:turn, ref}), do: "turn `#{ref}`"
+
+  defp held_words(held),
+    do:
+      Enum.map_join(held, "; ", fn {part, domains} ->
+        "#{part_words(part)} (#{Enum.join(domains, ", ")})"
+      end)
+
+  defp parts_withheld(%{details: d}, held, count) do
+    Error.new(:janus_c0_parts_withheld, :janus_c0_parts_held,
+      decision: d[:decision],
+      parts: Enum.map(held, &elem(&1, 0)),
+      named:
+        "The file check (kumbukumbu#85), part by part: #{length(held)} of #{count} parts of #{d[:source]} are held from the audience your succession counts as (#{d[:audience]}): #{held_words(held)}"
+    )
+  end
+
+  defp all_held(%{details: d}, held),
+    do:
+      Error.new(:janus_c0_unfilterable, :janus_c0_all_held,
+        named:
+          "every part of #{d[:source]} is held from the audience your succession counts as (#{d[:audience]}): #{held_words(held)}; held out, nothing of it would be left"
+      )
+
+  defp unfilterable(%{details: d} = e, record),
+    do:
+      Error.new(:janus_c0_unfilterable, :janus_c0_one_label,
+        decision: d[:decision],
+        named:
+          "#{d[:source]} carries one label for the whole file, #{Enum.join(Keyword.get(d, :conflicts, []), ", ")} #{whose(d, record)}, so no part of it can be held out alone (#{e.kind})"
+      )
+
+  # The copy with each held part sealed at its place (the soul line's
+  # seal, janus#105, agathos-daimon#55), and what it holds out said at
+  # its end.
+  defp held_out(resident_id, path, record, held) do
+    marks = Map.new(held, fn {part, domains} -> {part, marker(domains)} end)
+
+    body =
+      case record do
+        nil ->
+          Seshat.journal_day_held_out(
+            resident_id,
+            journal_day(path),
+            for({{:entry, n}, words} <- marks, into: %{}, do: {n, words})
+          )
+
+        {"transcript", _args} ->
+          resident_id |> repo_text(path) |> turns_held_out(marks)
+      end
+
+    body <>
+      "\n\n---\n\n*Held out of this copy at her choice, by its domain (janus#109): " <>
+      held_words(held) <> ".*\n"
+  end
+
+  defp marker(domains),
+    do:
+      "[held out: a part held out by its domain (#{Enum.join(domains, ", ")}), its words not in this copy]"
+
+  defp repo_text(resident_id, path), do: SimaQian.Repos.text({:resident, resident_id}, path) || ""
+
+  # A session's file, each held turn's section kept to its heading and
+  # the marker.
+  defp turns_held_out(text, marks) do
+    [head | sections] = String.split(text, ~r/(?=^## Turn `)/m)
+    head <> Enum.map_join(sections, "", &turn_held_out(&1, marks))
+  end
+
+  defp turn_held_out(section, marks) do
+    with [heading, ref] <- Regex.run(~r/\A## Turn `([^`]+)`[^\n]*\n/, section),
+         {:ok, words} <- Map.fetch(marks, {:turn, ref}) do
+      heading <> "\n" <> words <> "\n\n"
+    else
+      _kept -> section
+    end
+  end
+
+  # The file check's refusal in its own words (Lily's reading,
+  # 2026-12-01: the delivery refusal's kumbukumbu#80/#82, a turn's
+  # context, read as the selecting turn's, when the file is judged by its
+  # own labels). The domains are named, never the words they hold.
+  defp file_withheld(%{details: d}, record) do
+    domains = Enum.join(Keyword.get(d, :conflicts, []), ", ")
+
+    Error.new(:janus_c0_policy_withheld, :janus_c0_file_withheld,
+      decision: d[:decision],
+      domains: Keyword.get(d, :conflicts, []),
+      named:
+        "The file check (kumbukumbu#85): #{d[:source]} is in #{domains} #{whose(d, record)}, and the policy keeps that from the audience your succession counts as (#{d[:audience]})"
+    )
+  end
+
+  defp whose(d, record) do
+    cond do
+      d[:classified] == true -> "by the classification you gave it"
+      is_nil(record) -> provenance_words()
+      true -> records_words()
+    end
+  end
+
+  defp provenance_words,
+    do:
+      "by its own provenance, the labels of the turn that wrote it (unclassified for a file written before those were kept), never by the turn selecting it"
+
+  defp records_words,
+    do:
+      "by its own labels, those of the turns and records it holds (unclassified where none were kept), never by the turn selecting it"
+
+  @doc """
+  The audience her succession counts as for policy checks (janus#108;
+  the witness, 2026-12-01): what he named, or by default her house
+  (`household:<slug>`), the roster where she has none. `%{name, set,
+  note, at}`; nil with no succession. A succession recorded before the
+  setting has none named, and counts as her house.
+  """
+  @spec counts_as(String.t()) :: map() | nil
+  def counts_as(resident_id) do
+    case Scope.resident(resident_id, &Store.succession/0) do
+      nil ->
+        nil
+
+      %{audience: nil} ->
+        %{name: house_name(resident_id), set: false, note: nil, at: nil}
+
+      row ->
+        %{name: row.audience, set: true, note: row.audience_note, at: row.audience_set_at}
+    end
+  end
+
+  defp house_name(resident_id) do
+    with house when is_binary(house) <- Gaia.household_of(Actor.new(:resident, resident_id)),
+         slug when is_binary(slug) <- Gaia.household_slug(house) do
+      "household:#{slug}"
+    else
+      _none -> "workspace"
+    end
+  end
+
+  # The policy audience the copy is checked against: the house a name
+  # gives, by its id (a grant matches its slug too, kumbukumbu#102), or
+  # the workspace's roster.
+  defp audience(resident_id, ws) do
+    case counts_as(resident_id) do
+      %{name: "household:" <> slug} ->
+        case Gaia.household_by_slug(slug) do
+          nil -> Kumbukumbu.audience("workspace", ws)
+          house -> Kumbukumbu.audience("household", house)
+        end
+
+      _roster ->
+        Kumbukumbu.audience("workspace", ws)
     end
   end
 
@@ -388,10 +636,22 @@ defmodule Oneiroi.Janus.Promotion do
   # Each kind's labels, as kumbukumbu#83 and #84 keep them; a file's by
   # its version's provenance. Nil when the library keeps none (as the
   # house's promotion passes over one it cannot find).
+  # A journal day she has not classified is labelled by its rows, each
+  # by its own (kumbukumbu#111, janus#109): the day's file is rendered
+  # from them and written by no turn of its own.
   defp file(resident_id, path, nil) do
-    case Seshat.file_provenance(resident_id, path, nil) do
-      {:ok, file} -> file
-      _none -> nil
+    case {Seshat.file_provenance(resident_id, path, nil), journal_day(path)} do
+      {{:ok, %{classified: c} = file}, _day} when not is_nil(c) ->
+        file
+
+      {_provenance, day} when is_binary(day) ->
+        %{source: path, ledger: day_ledger(resident_id, day)}
+
+      {{:ok, file}, nil} ->
+        file
+
+      _none ->
+        nil
     end
   end
 

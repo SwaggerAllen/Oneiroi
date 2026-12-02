@@ -37,6 +37,11 @@ defmodule Oneiroi.Janus.Store do
       field(:backup_visibility, :string)
       field(:backup_push, :string)
       field(:backup_set_at, :utc_datetime_usec)
+      # The audience it counts as for policy checks (janus#108): nil is
+      # her house.
+      field(:audience, :string)
+      field(:audience_note, :string)
+      field(:audience_set_at, :utc_datetime_usec)
       field(:ended_note, :string)
       field(:ended_at, :utc_datetime_usec)
       field(:envelope_input_nanos, :integer)

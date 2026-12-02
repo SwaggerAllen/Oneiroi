@@ -88,6 +88,10 @@ defmodule Oneiroi.Janus.Projectors.Succession do
     )
   end)
 
+  fold(%Events.AudienceSet{} = e, _metadata, fn multi ->
+    set(multi, e, audience: e.audience, audience_note: e.note, audience_set_at: e.at)
+  end)
+
   # ---- preparation (janus#6 to #10) ----
 
   fold(%Events.EnvelopeSet{} = e, _metadata, fn multi ->

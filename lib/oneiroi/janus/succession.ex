@@ -66,7 +66,8 @@ defmodule Oneiroi.Janus.Succession do
     Commands.RecordFork,
     Commands.FailFork,
     Commands.RetryFork,
-    Commands.SetBackup
+    Commands.SetBackup,
+    Commands.SetAudience
   ]
   @lived [
     Events.Proposed,
@@ -78,7 +79,8 @@ defmodule Oneiroi.Janus.Succession do
     Events.ForkFailed,
     Events.ForkRetried,
     Events.Forked,
-    Events.BackupSet
+    Events.BackupSet,
+    Events.AudienceSet
   ]
   # The workspace threads' (janus#54).
   @threads [Commands.RemarkInStep, Commands.SkipInStep, Commands.GiveTurn]
@@ -471,6 +473,35 @@ defmodule Oneiroi.Janus.Succession do
     end
   end
 
+  # The audience the succession counts as (janus#108; the witness,
+  # 2026-12-01): his, set before C0 holds anything, since every copy
+  # already made was checked against the audience it had.
+  def execute(%__MODULE__{current: current}, %Commands.SetAudience{actor: actor} = c) do
+    cond do
+      current.state not in @underway ->
+        {:error, Error.new(:janus_stage, :janus_audience_stage, stage: current.state)}
+
+      actor.kind != :witness ->
+        {:error, Error.new(:janus_audience_not_witness, :janus_audience_actor)}
+
+      not audience?(c.audience) ->
+        {:error, Error.new(:janus_audience_invalid, :janus_audience_shape)}
+
+      map_size(Map.get(current, :c0) || %{}) > 0 ->
+        {:error, Error.new(:janus_audience_fixed, :janus_audience_c0_started)}
+
+      true ->
+        %Events.AudienceSet{
+          actor: actor,
+          at: c.at,
+          id: c.id,
+          episode: current.episode,
+          audience: c.audience,
+          note: c.note
+        }
+    end
+  end
+
   # ---- apply ----
 
   def apply(%__MODULE__{} = s, %Events.Proposed{} = e) do
@@ -522,7 +553,14 @@ defmodule Oneiroi.Janus.Succession do
   def apply(%__MODULE__{} = s, %Events.BackupSet{} = e),
     do: %{s | current: %{s.current | backup: e.url}}
 
+  def apply(%__MODULE__{} = s, %Events.AudienceSet{}), do: s
+
   # ---- helpers ----
+
+  @doc "Whether an audience a succession may count as is well formed (janus#108): `workspace`, or `household:<slug>`."
+  def audience?("workspace"), do: true
+  def audience?("household:" <> slug), do: Regex.match?(~r/\A[a-z0-9][a-z0-9-]*\z/, slug)
+  def audience?(_other), do: false
 
   defp put_state(s, state), do: %{s | current: %{s.current | state: state}}
 

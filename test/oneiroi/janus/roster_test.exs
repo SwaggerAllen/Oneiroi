@@ -21,6 +21,11 @@ defmodule Oneiroi.Janus.RosterTest do
     |> MapSet.new()
   end
 
+  # The roster handler and the workspace projection are eventual
+  # (conventions §16, apsu#39), and each act the roster follows waits on
+  # them by name (janus#110, apsu#41): read once, right after the act,
+  # never until it lands.
+
   test "opened at her yes: hers, her witness's, a dry run's mark kept" do
     ctx = Succession.at(:open, dry_run: true)
     ws = Janus.workspace_id(ctx.id, 1)
@@ -29,7 +34,8 @@ defmodule Oneiroi.Janus.RosterTest do
              Gaia.workspace(ws)
 
     assert id == ctx.id
-    assert roster(ctx) == MapSet.new([{"resident", ctx.id}, {"witness", ctx.witness.id}])
+    want = MapSet.new([{"resident", ctx.id}, {"witness", ctx.witness.id}])
+    assert roster(ctx) == want
     # Derived, never stored: the same id each time it is asked.
     assert Janus.workspace_id(ctx.id, 1) == ws
     refute Janus.workspace_id(ctx.id, 2) == ws
@@ -58,7 +64,9 @@ defmodule Oneiroi.Janus.RosterTest do
 
   test "the roster is the panel bound at the screening's start" do
     ctx = Succession.at(:screened, scarlett: :early)
+
     assert {"resident", ctx.scarlett.id} in roster(ctx)
+
     assert {"witness", ctx.witness.id} in roster(ctx)
   end
 

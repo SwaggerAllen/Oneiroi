@@ -121,7 +121,11 @@ The witness's rulings the screens hold to:
   one of them on purpose: who (her, or a resident judge on her panel),
   what for, and whether only she reads your words. Under them: her backup
   repository before any cutover (URL and token, set or changed, with
-  what its host says), **Withdraw** for a proposal of yours she has not
+  what its host says) and, in the same card, the audience the
+  succession counts as for policy checks (janus#108): her house by
+  default, said as such, with **Counts as** (`household:<slug>` or
+  `workspace`), **Why** and **Name**, refused by name once C0 holds
+  anything, **Withdraw** for a proposal of yours she has not
   answered (with why), and the disclosure log and Her side. With none
   underway: **Propose a succession** (your note, which she reads, and "A
   dry run"); after one has ended, **Propose another** right under
@@ -363,7 +367,7 @@ The witness's rulings the screens hold to:
 - **Her side** (`hers`). Her succession tools by name and what each
   does, so the witness knows what she can do; nothing here acts for her.
 
-- **Its workspace** (`workspace`, `workspace/records/…`; janus#102,
+- **Its workspace** (`workspace`, `workspace/records/…`, `workspace/work/…`; janus#102,
   #103, seshat#118). Reached from the overview's **Whose move** card,
   **Its workspace: posts, C0's copies and its records ›**, while its
   workspace is open (from her yes; a dry run's is removed at its end).
@@ -375,8 +379,14 @@ The witness's rulings the screens hold to:
   whose record it is and from where, and C0 as frozen,
   `shared/<her slug>/records/c0.md`. The house's machinery is the
   house's: no rounds, ballots, mentions, "is thinking" or unread marks
-  there, and no adding or editing documents. Its two tabs take the
-  shell's bar at the bottom. The C0 page's **Open the copy in its
+  there, and no adding or editing documents. **Work**
+  (`workspace/work/…`; sunna#135) is the house's Work over the
+  workspace's own queue: its task list and backlog, a task, an
+  activity, a new task and its templates, read and moved over the
+  queue's routes under `/v1/residents/:id/succession/workspace/queue`,
+  live on `workspace:<id>`, the roster the only ones who act; the
+  document screen and the work line's status there are still the
+  house's. Its three tabs take the shell's bar at the bottom. The C0 page's **Open the copy in its
   workspace ›** opens a promoted item's copy there; an item from before,
   or a house record, opens where it did. The room, the packet and blind
   judging keep their own screens.

@@ -1097,6 +1097,8 @@ export interface Succession {
   backup_url: string | null;
   backup_visibility: string | null;
   backup_push: string | null;
+  /** The audience it counts as for policy checks (janus#108): named by the witness, or her house by default. */
+  audience: { name: string; set: boolean; note: string | null; at: string | null } | null;
   ended_note: string | null;
   ended_at: string | null;
   baseline_model: string | null;

@@ -1,5 +1,13 @@
 # Oneiroi: decisions so far (2026-10-25)
 
+> **Archived 2026-12-01** (the witness, 2026-11-30: "lets archive it,
+> that was pre-Claude-Lily"). This log stops at round 49 (2026-11-02)
+> and is kept as written, because the spec, the plan and the system docs
+> cite its rounds by number and path. It is not current: since round 49
+> a decision is recorded where it applies, as a numbered decision in
+> `systems/<name>.md` with its reason in the `.reasons.md` sibling, or
+> in the spec.
+
 Recorded from the owner's answers to `spec-questions-and-critiques.md`.
 Numbering follows that exchange (C = critique, Q = question).
 

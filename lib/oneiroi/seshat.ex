@@ -118,6 +118,7 @@ defmodule Oneiroi.Seshat do
   alias Oneiroi.Seshat.Threads
   alias Oneiroi.Seshat.UserKinds
   alias Oneiroi.Seshat.Versions
+  alias Oneiroi.Seshat.Workspace
 
   @impl Oneiroi.Component
   def licensing, do: [distribution: :service, license: "AGPL-3.0-or-later"]
@@ -325,6 +326,10 @@ defmodule Oneiroi.Seshat do
   @doc "A succession workspace's citation's parts, `succession/<slug>-<n>:thread|doc/<ref>[@sha]` (seshat#116), or :error."
   @spec succession_citation(String.t()) :: {:ok, map()} | :error
   defexport(succession_citation(text), do: Citations.succession(text))
+
+  @doc "The workspace a house queue's key names (sunna#135): a succession's by its registry id, else the house's by its household's id; plain data (`kind`, `id`, `slug`, `cite_prefix`, `members`)."
+  @spec queue_workspace(String.t()) :: map()
+  defexport(queue_workspace(key), do: Workspace.keyed(key))
 
   @doc "A record of hers promoted into her succession's workspace as her act, for C0 (seshat#117, janus#103): the file at `path` in her repository copied to `shared/<her slug>/<path>`, answered with its pinned citation."
   @spec succession_promote(Oneiroi.Actor.t(), String.t(), String.t(), String.t() | nil) ::
@@ -1289,6 +1294,16 @@ defmodule Oneiroi.Seshat do
   @doc "Today's journal with its rows as pieces, each its line and labels (kumbukumbu#111)."
   @spec journal_text_pieces(String.t()) :: {String.t(), [map()]}
   defexport(journal_text_pieces(resident_id), do: Journals.text_pieces(resident_id))
+
+  @doc "A day's journal rows with their labels as they stand (kumbukumbu#111), for a row-by-row check (janus#109): `[%{number, labels}]`."
+  @spec journal_day_labels(String.t(), String.t()) :: [map()]
+  defexport(journal_day_labels(resident_id, day), do: Journals.day_labels(resident_id, day))
+
+  @doc "A day's journal file words with the named rows replaced in place by the words given for each (janus#109)."
+  @spec journal_day_held_out(String.t(), String.t(), map()) :: String.t()
+  defexport(journal_day_held_out(resident_id, day, held),
+    do: Journals.day_held_out(resident_id, day, held)
+  )
 
   @doc "Today's journal as the section the brain reads."
   @spec journal_text(String.t()) :: String.t()

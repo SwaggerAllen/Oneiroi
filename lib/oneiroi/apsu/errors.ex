@@ -30,6 +30,10 @@ defmodule Oneiroi.Apsu.Errors do
        "a span (apsu#26) was not measured or its rows were not written; the work it measured went on",
        remedy:
          "the log line carrying this error's site names the cause's class; measurements are lost, nothing else"},
+      {:apsu_lag_unread,
+       "the subscriptions' lag (apsu#40) could not be read: the event store refused the read of its head or its subscriptions",
+       remedy:
+         "check the event store's connection; the log line carrying this error's site names the cause's class, and nothing else is affected"},
       {:apsu_enqueue_failed, "a job was not enqueued: Oban refused the insert",
        remedy:
          "the job's args or options were invalid, or the database refused the row; the log line carrying this error's site names the cause's class"}

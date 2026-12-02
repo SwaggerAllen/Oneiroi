@@ -63,7 +63,7 @@ defmodule Oneiroi.Sunna.Work do
   def execute(%__MODULE__{}, %Commands.ResetActivityRuns{}),
     do: {:error, Error.new(:sunna_work_not_a_party, :sunna_work_runs_back_witness_only)}
 
-  # A new round of an activity (sunna#134): the platform's alone, after the
+  # A new round of an activity (sunna#135): the platform's alone, after the
   # queue's move; nothing else on her line changes.
   def execute(%__MODULE__{}, %Commands.RenewActivityRuns{actor: %{kind: :platform}} = c),
     do: %Events.ActivityRunsRenewed{

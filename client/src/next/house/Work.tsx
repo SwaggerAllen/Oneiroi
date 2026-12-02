@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { api } from '../../api/client';
 import type { QueueOverview } from '../../api/types';
 import { Card, Field, Said, Select, TextArea } from '../settings/common';
@@ -7,17 +7,15 @@ import * as css from '../settings/settings.css';
 import { useAct } from '../settings/useAct';
 import { useShell } from '../state/store';
 import { DocumentScreen } from './DocumentScreen';
-import { HOUSE } from './keys';
 import { BackfillPanel } from './BackfillPanel';
 import { Backlog } from './Backlog';
 import { nameOf, since, slugify, type Names } from './queueText';
 import { ActivityPage, NewActivityPage, TaskPage } from './TaskPage';
 import { TemplateActivity, TemplateEditor } from './TemplateEditor';
 import * as w from './work.css';
+import { queueApi, queueKey, QueueSpaceContext, useQueueSpace } from './queueSpace';
+import { HOUSE_SPACE, useWorkspaceLive, type Space } from './space';
 import { parseWorkPath, useHouseLive, useWorkNav, workPath } from './workRoutes';
-
-/** The house queue's query keys: under the house's root, so a house write reads them again too. */
-const QUEUE = [...HOUSE, 'queue'];
 
 /**
  * Work (screen:next-house, sunna#80, #90, #91; the queue mocks of
@@ -26,11 +24,29 @@ const QUEUE = [...HOUSE, 'queue'];
  * a task, an activity, a new activity, a new task, a template and its
  * activities, and the one document screen. Live on the household's
  * channel, never a timer (sunna#87).
+ *
+ * Mounted with a succession's space (sunna#135), the same screens show
+ * that workspace's own queue: its routes, its query keys under the
+ * space's root, its pages at the `path` its screen keeps and moved by its
+ * `nav`, live on `workspace:<id>`.
  */
-export function HouseWork() {
-  const overview = useQuery({ queryKey: QUEUE, queryFn: api.queue });
-  useHouseLive(overview.data?.household_id);
-  const path = useShell((s) => s.pagePath);
+export function HouseWork({ space = HOUSE_SPACE, path, nav }: { space?: Space; path?: string; nav?: (path: string) => void } = {}) {
+  const value = useMemo(() => ({ space, api: queueApi(space), key: queueKey(space), nav }), [space, nav]);
+  return (
+    <QueueSpaceContext.Provider value={value}>
+      <WorkPages path={path} />
+    </QueueSpaceContext.Provider>
+  );
+}
+
+function WorkPages({ path: given }: { path?: string }) {
+  const { key: QUEUE, api: qa, space } = useQueueSpace();
+  const overview = useQuery({ queryKey: QUEUE, queryFn: qa.queue });
+  // The house's channel for the house; a succession's workspace's own.
+  useHouseLive(space.kind === 'house' ? overview.data?.household_id : null);
+  useWorkspaceLive(space);
+  const shellPath = useShell((s) => s.pagePath);
+  const path = given ?? shellPath;
   const nav = useWorkNav();
 
   if (overview.isPending) return <p className={css.note}>Reading…</p>;
@@ -68,8 +84,9 @@ export function HouseWork() {
  * Your move and later are said on each row, never sections of their own.
  */
 function TaskList({ overview: q, names }: { overview: QueueOverview; names: Names }) {
+  const { key: QUEUE, api: qa } = useQueueSpace();
   const nav = useWorkNav();
-  const cards = useQuery({ queryKey: [...QUEUE, 'activities', 'anyone'], queryFn: () => api.queueActivities({ who: 'anyone' }) });
+  const cards = useQuery({ queryKey: [...QUEUE, 'activities', 'anyone'], queryFn: () => qa.queueActivities({ who: 'anyone' }) });
   const [whose, setWhose] = useState<string>('all');
   const [project, setProject] = useState('');
   const members = q.members.filter((m) => m.assignee !== q.me);
@@ -123,10 +140,11 @@ function TaskList({ overview: q, names }: { overview: QueueOverview; names: Name
  * resident at once; a witness pauses or resumes it, with a note.
  */
 function QueueSwitch({ overview: q }: { overview: QueueOverview }) {
+  const { key: QUEUE, api: qa } = useQueueSpace();
   const queries = useQueryClient();
   const [note, setNote] = useState('');
   const flip = useMutation({
-    mutationFn: () => (q.paused ? api.queueResume(note || 'running again') : api.queuePause(note || 'paused')),
+    mutationFn: () => (q.paused ? qa.queueResume(note || 'running again') : qa.queuePause(note || 'paused')),
     onSettled: () => {
       setNote('');
       void queries.invalidateQueries({ queryKey: QUEUE });
@@ -226,6 +244,7 @@ function Templates({ overview: q }: { overview: QueueOverview }) {
  * imported done with its links, and carrying no approvals.
  */
 function NewTask({ overview, citation, onBack }: { overview: QueueOverview; citation: string | null; onBack: () => void }) {
+  const { key: QUEUE, api: qa } = useQueueSpace();
   const nav = useWorkNav();
   const act = useAct();
   const [project, setProject] = useState(overview.projects[0]?.slug ?? '');
@@ -244,9 +263,9 @@ function NewTask({ overview, citation, onBack }: { overview: QueueOverview; cita
       let p = project;
       if (newProject.trim()) {
         p = slugify(newProject);
-        await api.queueOpenProject(p, newProject.trim());
+        await qa.queueOpenProject(p, newProject.trim());
       }
-      const { number } = await api.queueOpenTask({
+      const { number } = await qa.queueOpenTask({
         project: p,
         slug: slug.trim() || slugify(title),
         title: title.trim(),
@@ -326,6 +345,7 @@ function NewTask({ overview, citation, onBack }: { overview: QueueOverview; cita
  * with them (sunna#102).
  */
 function Setup({ overview: q }: { overview: QueueOverview }) {
+  const { key: QUEUE, api: qa } = useQueueSpace();
   const act = useAct();
   if (!q.me.startsWith('witness:')) return null;
   const missing = q.starters.filter((s) => !q.templates.some((t) => t.name === s.name));
@@ -334,7 +354,7 @@ function Setup({ overview: q }: { overview: QueueOverview }) {
       <p className={css.note}>A resident&apos;s Claude Code runs on her memories: work for it goes through her own reviewed deliver step, never directly.</p>
       <p className={css.note}>Templates: {q.templates.length ? q.templates.map((t) => t.name).join(', ') : 'none yet'}.</p>
       {missing.map((s) => (
-        <button key={s.name} type="button" className={css.secondary} disabled={act.busy} onClick={() => void act.run(() => api.queueDefineTemplate(s.name, s.name).then(() => `${s.name} is in the house.`), QUEUE)}>
+        <button key={s.name} type="button" className={css.secondary} disabled={act.busy} onClick={() => void act.run(() => qa.queueDefineTemplate(s.name, s.name).then(() => `${s.name} is in the house.`), QUEUE)}>
           Add {s.name} ({s.title})
         </button>
       ))}

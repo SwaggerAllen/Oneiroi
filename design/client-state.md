@@ -1,7 +1,10 @@
 # Client state and loading: for discussion
 
 Status: a proposal for the rebuild, for the witness to argue with
-(2026-11-10). It follows the witness's premises:
+(2026-11-10); built in the rebuilt client (`client/src/next/state/`,
+TanStack Query and a Zustand store). "Where it stands today" is the old
+client as it stood on 2026-11-10: `client/src/app/` went with it
+(client#14). It follows the witness's premises:
 - no SSR, except perhaps a static landing page;
 - route-based lazy loading buys little, because every tab stays
   mounted;

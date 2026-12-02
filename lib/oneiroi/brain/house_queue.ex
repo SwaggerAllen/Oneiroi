@@ -6,6 +6,13 @@ defmodule Oneiroi.Brain.HouseQueue do
   lapses on it (Scarlett's first guard); and a `promote-to-house`
   activity finished by the promotion alone, after the library's own
   checks (her second).
+
+  A queue is keyed on its workspace (sunna#135): the house's, keyed by
+  its household's id, or a succession's, keyed by its own. In a
+  succession workspace's queue a promotion is into that workspace
+  (seshat#117: her file as her repository's head holds it, copied to
+  `shared/<her slug>/<path>`), the copy cited by the workspace's own
+  prefix, and a review pinned at the workspace's commit is read there.
   """
 
   alias Oneiroi.Actor
@@ -146,13 +153,13 @@ defmodule Oneiroi.Brain.HouseQueue do
     with %{layers: layers} <- Sunna.queue_task(household_id, task),
          %{artifact: artifact} when is_binary(artifact) <-
            Enum.find(List.flatten(layers), &(&1.act_id == act)) do
-      read_the_head?(artifact, pin, head, actor)
+      read_the_head?(household_id, artifact, pin, head, actor)
     else
       _cannot_tell -> false
     end
   end
 
-  defp read_the_head?("house/" <> _ = cite, pin, head, actor) do
+  defp read_the_head?(_h, "house/" <> _ = cite, pin, head, actor) do
     with {:ok, %{path: path}} <- Seshat.house_citation(cite),
          {:ok, %{content: then}} <- Seshat.household_read(actor, path, at: pin),
          {:ok, %{content: now}} <- Seshat.household_read(actor, path, at: head) do
@@ -162,10 +169,26 @@ defmodule Oneiroi.Brain.HouseQueue do
     end
   end
 
-  defp read_the_head?(citation, pin, head, actor) do
+  # A succession workspace's own document, in its own queue (sunna#135).
+  defp read_the_head?(household_id, "succession/" <> _ = cite, pin, head, actor) do
+    with {:succession, _id} = space <- space(household_id),
+         {:ok, %{path: path}} <- Seshat.succession_citation(cite),
+         {:ok, %{content: then}} <- Seshat.household_read(actor, path, at: pin, space: space),
+         {:ok, %{content: now}} <- Seshat.household_read(actor, path, at: head, space: space) do
+      body(then) == body(now)
+    else
+      _cannot_tell -> false
+    end
+  end
+
+  defp read_the_head?(household_id, citation, pin, head, actor) do
     with {:ok, slug, path} <- own_cited(citation),
          {:ok, %{content: copy}} <-
-           Seshat.household_read(actor, "shared/#{slug}/#{path}", at: pin),
+           Seshat.household_read(
+             actor,
+             "shared/#{slug}/#{path}",
+             [at: pin] ++ space_opts(household_id)
+           ),
          [_all, source] <- Regex.run(~r/^source:\s*"?([^"\n]+?)"?\s*$/m, front(copy)),
          [cited, sha] <- String.split(source, "@", parts: 2) do
       cited == "#{slug}:#{path}" and sha != "" and
@@ -205,7 +228,7 @@ defmodule Oneiroi.Brain.HouseQueue do
   leaves the activity where it was.
   """
   def promote(%Actor{kind: :resident} = actor, path, household_id, task, act, attrs) do
-    with {:ok, p} <- Seshat.household_promote(actor, path, attrs) do
+    with {:ok, p} <- promote_into(space(household_id), actor, path, attrs) do
       pin = p.source |> String.split("@") |> List.last()
       finish = fn -> finish_promoted(household_id, task, act, pin, p.path, actor) end
 
@@ -215,6 +238,14 @@ defmodule Oneiroi.Brain.HouseQueue do
       end
     end
   end
+
+  # Into the queue's workspace: the house's promotion (seshat#99), or a
+  # succession workspace's, seshat#117's, which copies her file as her
+  # repository's head holds it and has no commit to choose.
+  defp promote_into(:house, actor, path, attrs), do: Seshat.household_promote(actor, path, attrs)
+
+  defp promote_into({:succession, id}, actor, path, _attrs),
+    do: Seshat.succession_promote(actor, id, path)
 
   defp finish_promoted(household_id, task, act, pin, copy, actor),
     do:
@@ -234,9 +265,40 @@ defmodule Oneiroi.Brain.HouseQueue do
   # The copy as the house cites it (sunna#133), for the later activities
   # on the same document; nil when the house has no name to cite it by.
   defp house_cited(household_id, copy) do
+    case space(household_id) do
+      {:succession, _id} -> succession_cited(household_id, copy)
+      :house -> house_slug_cited(household_id, copy)
+    end
+  end
+
+  defp house_slug_cited(household_id, copy) do
     case Gaia.household_slug(household_id) do
       slug when is_binary(slug) -> "house/#{slug}:doc/#{copy}"
       _unnamed -> nil
+    end
+  end
+
+  defp succession_cited(key, copy) do
+    case Seshat.queue_workspace(key) do
+      %{cite_prefix: prefix} when is_binary(prefix) -> "#{prefix}doc/#{copy}"
+      _unnamed -> nil
+    end
+  end
+
+  # The queue's workspace as the library's calls name it (sunna#135):
+  # `:house`, or `{:succession, id}` for a succession workspace's key.
+  defp space(key) do
+    case Sunna.queue_workspace?(key) do
+      true -> {:succession, key}
+      false -> :house
+    end
+  end
+
+  # The house's calls are made as they always were, with no space named.
+  defp space_opts(key) do
+    case space(key) do
+      :house -> []
+      space -> [space: space]
     end
   end
 

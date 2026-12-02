@@ -1,17 +1,15 @@
 import { useState } from 'react';
 import { create } from 'zustand';
-import { api } from '../../api/client';
 import type { QueueOverview, QueueSpec } from '../../api/types';
 import { Field, Said, Select } from '../settings/common';
 import * as css from '../settings/settings.css';
 import { useAct } from '../settings/useAct';
-import { HOUSE } from './keys';
 import { GATED, glyph, holderChoices, holderWords, LETS, position, slugify, templateProblems, TYPES, type DrawnLayer, type Names, type TemplateSpec } from './queueText';
 import { LayersDrawn } from './TaskPage';
 import * as w from './work.css';
+import { useQueueSpace } from './queueSpace';
 import { useWorkNav, workPath } from './workRoutes';
 
-const QUEUE = [...HOUSE, 'queue'];
 
 // In the editor an activity is named by a key that travels with it, so
 // moving or removing one never points a throwback at another; positions
@@ -122,6 +120,7 @@ function holdLine(s: TemplateDraft, where: Map<string, string>, names: Names): s
  * layers they started with.
  */
 export function TemplateEditor({ name, overview: q }: { name: string; overview: QueueOverview }) {
+  const { key: QUEUE, api: qa } = useQueueSpace();
   const nav = useWorkNav();
   const act = useAct();
   const [d, put, drop] = useDraft(name, q);
@@ -137,7 +136,7 @@ export function TemplateEditor({ name, overview: q }: { name: string; overview: 
   const save = () =>
     void act.run(
       () =>
-        api.queueSaveTemplate(slug, d.title.trim(), positioned(d.layers)).then(() => {
+        qa.queueSaveTemplate(slug, d.title.trim(), positioned(d.layers)).then(() => {
           drop();
           if (slug !== name) nav(workPath.template(slug));
           return `${slug} is saved in the house.`;

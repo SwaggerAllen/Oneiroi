@@ -15,20 +15,51 @@ defmodule Oneiroi.Handler do
   `transplanted`, in front of its own `handle/2`, unless it says
   `replays: true` (sima-qian#69). The guard is written once, here, never
   in each handler; a test holds every handler in `lib/` to this macro.
+
+  An eventual handler also says, once `handle/2` answers `:ok`, that it
+  has handled the event (`Oneiroi.Awaited.handled/2`), so one dispatch
+  can wait on it by name without making it strong for every dispatch
+  (conventions §16, apsu#41).
   """
 
   defmacro __using__(opts) do
     {replays, opts} = Keyword.pop(opts, :replays, false)
+    # An eventual handler says it has handled each event, so one dispatch
+    # can wait on it by name (`Oneiroi.Awaited`, apsu#41). Commanded's
+    # default for a handler is eventual.
+    awaited = Keyword.get(opts, :consistency, :eventual) != :strong
 
     quote do
+      # oneiroi:allow subscriptions: the macro forwards its caller's options; each caller is read
       use Commanded.Event.Handler, unquote(opts)
       @oneiroi_handler_replays unquote(replays)
+      @oneiroi_handler_awaited unquote(awaited)
       @before_compile Oneiroi.Handler
     end
   end
 
   defmacro __before_compile__(env) do
-    if Module.get_attribute(env.module, :oneiroi_handler_replays) do
+    replays = Module.get_attribute(env.module, :oneiroi_handler_replays) == true
+    awaited = Module.get_attribute(env.module, :oneiroi_handler_awaited)
+
+    handled =
+      if awaited,
+        do: quote(do: Oneiroi.Awaited.handled(result, metadata)),
+        else: quote(do: result)
+
+    run =
+      if replays,
+        do: quote(do: super(event, metadata)),
+        else:
+          quote(
+            do:
+              if(Oneiroi.Handler.transplanted?(metadata),
+                do: :ok,
+                else: super(event, metadata)
+              )
+          )
+
+    if replays and not awaited do
       quote do
         @doc false
         def __replays__, do: true
@@ -39,13 +70,12 @@ defmodule Oneiroi.Handler do
 
         @impl Commanded.Event.Handler
         def handle(event, metadata) do
-          if Oneiroi.Handler.transplanted?(metadata),
-            do: :ok,
-            else: super(event, metadata)
+          result = unquote(run)
+          unquote(handled)
         end
 
         @doc false
-        def __replays__, do: false
+        def __replays__, do: unquote(replays)
       end
     end
   end

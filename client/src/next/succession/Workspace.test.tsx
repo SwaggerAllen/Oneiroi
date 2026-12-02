@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api, type HouseShelf } from '../../api/client';
 import { SubjectContext } from '../state/resident';
 import { useShell } from '../state/store';
+import { backlog, cards, overview } from '../house/storyData';
 import { workspace } from './storyData';
 import { StepThread } from './Thread';
 import { WorkspacePage } from './Workspace';
@@ -78,6 +79,27 @@ describe('her succession workspace', () => {
     mount('workspace/records/doc/shared/lily/SOUL.md', read);
     expect(await screen.findByText(/A copy of lily:SOUL.md, promoted by her for C0/)).toBeTruthy();
     expect(screen.getByText('I keep my vows.')).toBeTruthy();
+  });
+
+  it("its Work tab is the house's Work over the workspace's own queue routes (sunna#135)", async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => undefined, removeEventListener: () => undefined }));
+    const houseQueue = vi.spyOn(api, 'queue');
+    const routes: Record<string, unknown> = {
+      '/v1/residents/r1/succession/workspace/queue': { ...overview, household_id: 'ws1' },
+      '/v1/residents/r1/succession/workspace/queue/activities?who=anyone': cards,
+      '/v1/residents/r1/succession/workspace/queue/backlog': backlog,
+    };
+    const fetched: string[] = [];
+    vi.stubGlobal('fetch', (path: string) => {
+      fetched.push(path);
+      const body = routes[path];
+      return Promise.resolve(new Response(body === undefined ? 'null' : JSON.stringify(body), { status: body === undefined ? 404 : 200 }));
+    });
+    mount('workspace/work');
+    expect(await screen.findByText('On rivers')).toBeTruthy();
+    expect(fetched).toContain('/v1/residents/r1/succession/workspace/queue');
+    expect(fetched.some((p) => p.startsWith('/v1/household/queue'))).toBe(false);
+    expect(houseQueue).not.toHaveBeenCalled();
   });
 
   it('says so when her succession has no workspace open', async () => {
