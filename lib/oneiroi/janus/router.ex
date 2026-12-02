@@ -14,12 +14,16 @@ defmodule Oneiroi.Janus.Router do
     # wait on `gaia_workspace` (`Oneiroi.Gaia.WorkspaceRouter`) before it
     # answers, so the roster handler having handled the act means the
     # workspace's rows hold it.
+    # A remark, a pass and a turn wait on the eventual step threads
+    # (janus#117), so their author reads their own entry back from the
+    # workspace's repository; nothing else waits on its git commits.
     awaiting:
       for(
         name <-
           ~w(ProposeSuccession OpenSuccession JoinPanel LeavePanel RemoveJudge StartScreening StopSuccession ChooseNext RecordCutover),
         do: {name, ["janus_workspace_roster"]}
-      )
+      ) ++
+        for(name <- ~w(RemarkInStep SkipInStep GiveTurn), do: {name, ["janus_step_threads"]})
 
   alias Oneiroi.Janus.Error
 

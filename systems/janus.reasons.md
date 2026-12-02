@@ -334,3 +334,6 @@ Three different states shared one sentence. A judge reading it couldn't tell a w
 ## #115
 The consent step woke both parties at once and checked only the succession's state before each wake ran. A party who consented first, from the succession's own thread, left the succession still `consenting` while the other party thought. So her own wake still ran in her main chat, asking for what she had already given, and she read it as a sign that her consent was missing. The check that matters is the party's own record, so each wake now reads it.
 
+## #117
+A strong handler that shells out to git turns every strong dispatch on the platform into a wait on disk: sign-in, chat turns and the house queue all queued behind a judge's remark being committed. The reason it was strong, the round reading the remark at once, belongs to three acts only: a remark, a pass and a turn. Read-your-writes by name, for those three, costs only them; the rest of the platform stops paying for a succession's paperwork.
+
