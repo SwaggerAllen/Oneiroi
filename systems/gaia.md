@@ -1,5 +1,6 @@
 ---
 paths:
+  - lib/oneiroi_web/routes/gaia.ex
   - lib/oneiroi/gaia/**
   - lib/oneiroi/gaia.ex
   - lib/oneiroi_web/plugs/**

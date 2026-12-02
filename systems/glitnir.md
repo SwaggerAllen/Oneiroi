@@ -1,5 +1,6 @@
 ---
 paths:
+  - lib/oneiroi_web/routes/glitnir.ex
   - lib/oneiroi/glitnir/**
   - lib/oneiroi/glitnir.ex
   - lib/oneiroi_web/controllers/report_controller.ex

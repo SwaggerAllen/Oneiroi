@@ -1,5 +1,6 @@
 ---
 paths:
+  - lib/oneiroi_web/routes/kumbukumbu.ex
   - lib/oneiroi/kumbukumbu/**
   - lib/oneiroi/kumbukumbu.ex
   - lib/oneiroi_web/controllers/conversation_controller.ex

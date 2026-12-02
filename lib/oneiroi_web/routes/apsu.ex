@@ -1,0 +1,28 @@
+defmodule OneiroiWeb.Routes.Apsu do
+  @moduledoc """
+  Apsu's routes: the public hour, the operator's ops reads, and Dioscuri's setup kit, which the platform serves since Dioscuri is no system of the roster.
+
+  Data, composed into `OneiroiWeb.Router` by `OneiroiWeb.Routes` (apsu#44):
+  each route is `{group, verb, path, controller, action}`, the controller
+  an atom under `OneiroiWeb`, so this module names no other and stays a
+  leaf the router can read at compile time.
+  """
+
+  @doc "This system's routes, in the order they match."
+  def routes do
+    [
+      {:public, :get, "/setup.sh", :SetupController, :script},
+      {:public, :get, "/setup/kit.tar.gz", :SetupController, :kit},
+      # The public hour (apsu#29): open to anyone.
+      {:open, :get, "/hour", :HourController, :show},
+      {:witness, :get, "/ops/failures", :OpsController, :failures},
+      {:witness, :get, "/ops/spans", :OpsController, :spans},
+      {:witness, :get, "/ops/queue", :OpsController, :queue},
+      {:witness, :post, "/ops/queue", :OpsController, :raise_item},
+      {:witness, :post, "/ops/queue/:number/close", :OpsController, :close_item},
+      {:witness, :get, "/ops/spans/summary", :OpsController, :span_summary},
+      {:witness, :get, "/ops/subscriptions", :OpsController, :subscriptions},
+      {:witness, :get, "/residents/:id/ops/heartbeats", :OpsController, :heartbeats}
+    ]
+  end
+end

@@ -1,5 +1,6 @@
 ---
 paths:
+  - lib/oneiroi_web/routes/nisaba.ex
   - lib/oneiroi/nisaba/**
   - lib/oneiroi/nisaba.ex
   - lib/oneiroi_web/controllers/ledger_controller.ex

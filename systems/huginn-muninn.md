@@ -1,5 +1,6 @@
 ---
 paths:
+  - lib/oneiroi_web/routes/huginn_muninn.ex
   - lib/oneiroi/huginn_muninn/**
   - lib/oneiroi/huginn_muninn.ex
   - lib/oneiroi_web/controllers/figure_controller.ex
