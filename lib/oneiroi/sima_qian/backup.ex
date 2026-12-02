@@ -33,6 +33,7 @@ defmodule Oneiroi.SimaQian.Backup do
   alias Oneiroi.SimaQian.Git
   alias Oneiroi.SimaQian.Household
   alias Oneiroi.SimaQian.Merkle
+  alias Oneiroi.SimaQian.RecordFiles
   alias Oneiroi.SimaQian.Remote
   alias Oneiroi.SimaQian.Repos
 
@@ -230,9 +231,12 @@ defmodule Oneiroi.SimaQian.Backup do
   # What a run's export rewrites whole, so a file it no longer writes is
   # removed: the records, the identity files and the state. Nothing under
   # `honcho/` since Honcho's retirement (sima-qian#65): it stays as it was.
+  # The per-record files (sima-qian#78) are under `records/` but no run
+  # writes them: they are rendered on each record's write, so a run
+  # leaves them be.
   defp owned,
     do: [
-      ~r{\Arecords/},
+      ~r{\Arecords/(?!(transcripts|bookmarks|house-letters|self-letters)/)},
       ~r{\A(SOUL|IDENTITY|USER|GOALS|LINKS|STATE)\.md\z}
     ]
 
@@ -272,6 +276,9 @@ defmodule Oneiroi.SimaQian.Backup do
       {:ok,
        files
        |> Repos.under("records")
+       # The export's root: the per-record files are written between
+       # runs, and are never part of what a run attests (sima-qian#78).
+       |> Enum.reject(&RecordFiles.per_item?/1)
        |> Enum.map(&{String.replace_prefix(&1, "records/", ""), Repos.at(repo, files, &1)})
        |> Merkle.root_of()}
     end

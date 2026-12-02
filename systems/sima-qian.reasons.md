@@ -506,3 +506,6 @@ is gone.
 
 ## #77
 Nothing called the archive and delete the port had gained, so a dry run's repository would have outlived it on disk and on Gitea. The two steps at an archive (take the reads back, then archive) run in one job in that order, because a separate revoke racing a removal retries forever against a repository that is gone.
+
+## #78
+A succession's C0 promotes a record into the succession's repository, and a promotion copies a file at a commit; a turn, a single bookmark or a letter had no file, only a day's reading copy written at night or nothing at all. Rendering each on its write gives every such record a path and a history the moment it exists. They stay reading copies because the event lines are the record: a third readable source would invite the duplicates the resident asked to have removed. Private and sealed words stay out because her repository is read by her witness directly, where no platform seal stands between; the front matter says what was held back so a promotion refuses it rather than copying an empty shell. The backup leaves them alone because it deletes what it did not write under `records/`, and the attested root is the export's, which these are not.

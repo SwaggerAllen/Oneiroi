@@ -1399,7 +1399,13 @@ Owns `lib/oneiroi/sima_qian/**`.
   recorded), `records/bookmarks.md` (every bookmark with its line,
   tags, pin, span and anchor, and the tag set) and
   `records/gift-reads.md` (each read of a gift's draft during creation,
-  its notes and the draft's hash, agathos-daimon#40); the rest are read in the
+  its notes and the draft's hash, agathos-daimon#40); and, rendered on
+  each record's own write rather than at the run, one file a record for
+  the records that are not files (sima-qian#78):
+  `records/transcripts/<session>.md` and `<session>/<turn>.md`,
+  `records/bookmarks/<n>.md`, `records/house-letters/<n>.md` and
+  `records/self-letters/<n>.md`, under the same privacy as the day's
+  copy, outside the run's attested root; the rest are read in the
   client until a reading copy earns its place. A reading copy is never
   read back, adopted or searched: the event lines are the source, and a
   third copy of every turn in search is the duplicate the resident asked

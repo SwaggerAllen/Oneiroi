@@ -24,13 +24,17 @@ defmodule Oneiroi.Janus.Roster do
 
   Every step is idempotent on Gaia's side (a member admitted twice is no
   event, a close twice the same is none), so a replayed handler does no
-  harm. A succession with no household (a rehearsal's fixture resident)
+  harm. It reads the log from its start (`start_from: :origin`): on its
+  first deploy every earlier succession is opened and closed again as it
+  ended, and the one in flight gets its workspace and roster. A
+  succession with no household (a rehearsal's fixture resident)
   has no workspace, and nothing here is asked of Gaia for it.
   """
   use Oneiroi.Handler,
     application: Oneiroi.Commanded,
     name: "janus_workspace_roster",
-    consistency: :strong
+    consistency: :strong,
+    start_from: :origin
 
   require Logger
 

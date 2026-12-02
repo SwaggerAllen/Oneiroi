@@ -27,6 +27,7 @@ defmodule Oneiroi.SimaQian.Rebuild do
   alias Oneiroi.SimaQian.Export
   alias Oneiroi.SimaQian.Git
   alias Oneiroi.SimaQian.Merkle
+  alias Oneiroi.SimaQian.RecordFiles
 
   @self "$self"
   @chunk 500
@@ -71,7 +72,9 @@ defmodule Oneiroi.SimaQian.Rebuild do
 
   @doc "Whether the clone's last commit attests the records it carries."
   def attestation(clone) do
-    root = Merkle.root(Path.join(clone, "records"))
+    # The per-record files are rendered between backups and never
+    # attested (sima-qian#78).
+    root = Merkle.root(Path.join(clone, "records"), &RecordFiles.per_item?/1)
     trailers = Git.head_trailers(clone)
 
     case Map.fetch(trailers, "Oneiroi-Root") do

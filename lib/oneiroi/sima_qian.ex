@@ -95,6 +95,12 @@ defmodule Oneiroi.SimaQian do
        tag: :bound,
        usage:
          "the largest ChatGPT export zip the upload takes, in bytes (sima-qian#47); a heavy export runs to a gigabyte, most of it media this import does not unpack"},
+      {:record_file_bytes, "SIMA_QIAN_RECORD_FILE_BYTES",
+       cast: :integer,
+       default: "262144",
+       tag: :bound,
+       usage:
+         "how large a session's own file under records/transcripts/ grows before it stops and points to its turns' files (sima-qian#78): a main session runs to megabytes, and it is rewritten on every turn"},
       {:root, "SIMA_QIAN_ROOT",
        default: "/var/lib/oneiroi/sima_qian",
        usage:
@@ -266,7 +272,9 @@ defmodule Oneiroi.SimaQian do
       Oneiroi.SimaQian.Repos.Cache,
       Oneiroi.SimaQian.GiteaMigration,
       # A workspace's readers on Gitea follow its roster (sima-qian#76).
-      Oneiroi.SimaQian.Handlers.WorkspaceReaders
+      Oneiroi.SimaQian.Handlers.WorkspaceReaders,
+      # A record that is not a file rendered as one on its write (sima-qian#78).
+      Oneiroi.SimaQian.Handlers.RecordFiles
     ]
 
   @impl Oneiroi.Component
@@ -278,7 +286,9 @@ defmodule Oneiroi.SimaQian do
          {"30 4 * * *", Oneiroi.SimaQian.AttestationWorker}
        ]},
       # A read taken back on Gitea when a witness leaves a workspace (sima-qian#76).
-      {:sima_qian_gitea, []}
+      {:sima_qian_gitea, []},
+      # Each record's own file, rendered on its write, and their backfill (sima-qian#78).
+      {:sima_qian_records, []}
     ]
   end
 
