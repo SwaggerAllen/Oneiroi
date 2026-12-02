@@ -59,6 +59,47 @@ defmodule Oneiroi.Awaited do
   def dispatch(dispatch, []), do: dispatch.([])
 
   def dispatch(dispatch, names) when is_list(names) do
+    if inline?(), do: inline(dispatch, names), else: waited(dispatch, names)
+  end
+
+  # Under the suite, an async test's dispatch folds the handlers it awaits
+  # itself, before it returns, rather than waiting on their shared
+  # processes (`Oneiroi.SandboxCallers`, conventions §17, apsu#47): the
+  # caller reads what the named handlers wrote, as here, and those
+  # processes pass over the events. Compiled out of every other build.
+  @sandboxed Application.compile_env(:oneiroi, :sandbox_callers, false)
+  if @sandboxed do
+    defp inline?, do: Oneiroi.SandboxCallers.inline?()
+
+    defp inline(dispatch, names) do
+      metadata = %{Oneiroi.SandboxCallers.awaited_key() => names}
+
+      case dispatch.(returning: :execution_result, metadata: metadata) do
+        {:ok, %{events: []}} ->
+          {:ok, []}
+
+        {:ok, %{aggregate_uuid: stream, aggregate_version: version, events: events}} ->
+          Oneiroi.SandboxCallers.fold_inline(
+            Module.concat([Oneiroi, Commanded]),
+            stream,
+            version,
+            length(events),
+            %{Oneiroi.SandboxCallers.key() => Oneiroi.SandboxCallers.callers()},
+            names
+          )
+
+          {:ok, events}
+
+        other ->
+          other
+      end
+    end
+  else
+    defp inline?, do: false
+    defp inline(dispatch, names), do: waited(dispatch, names)
+  end
+
+  defp waited(dispatch, names) do
     listener = listen()
 
     case dispatch.(returning: :execution_result) do

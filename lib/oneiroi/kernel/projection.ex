@@ -48,6 +48,7 @@ defmodule Oneiroi.Projection do
       import Oneiroi.Projection, only: [fold: 3]
 
       @oneiroi_projection_awaited unquote(consistency != :strong)
+      @oneiroi_projection_name unquote(name)
       @oneiroi_sandboxed Application.compile_env(:oneiroi, :sandbox_callers, false)
       @before_compile Oneiroi.Projection
 
@@ -82,23 +83,47 @@ defmodule Oneiroi.Projection do
     awaited = Module.get_attribute(env.module, :oneiroi_projection_awaited)
     sandboxed = Module.get_attribute(env.module, :oneiroi_sandboxed) == true
 
-    folded =
-      if sandboxed,
-        do: quote(do: Oneiroi.SandboxCallers.run(metadata, fn -> super(event, metadata) end)),
+    result =
+      if awaited,
+        do: quote(do: Oneiroi.Awaited.handled(super(event, metadata), metadata)),
         else: quote(do: super(event, metadata))
 
-    if awaited or sandboxed do
-      result =
-        if awaited,
-          do: quote(do: Oneiroi.Awaited.handled(unquote(folded), metadata)),
-          else: folded
+    cond do
+      sandboxed ->
+        kind = if awaited, do: :eventual, else: :strong
+        sandboxed(kind, Module.get_attribute(env.module, :oneiroi_projection_name), result)
 
-      quote do
-        defoverridable handle: 2
+      awaited ->
+        quote do
+          defoverridable handle: 2
 
-        @impl Commanded.Event.Handler
-        def handle(event, metadata), do: unquote(result)
+          @impl Commanded.Event.Handler
+          def handle(event, metadata), do: unquote(result)
+        end
+
+      true ->
+        nil
+    end
+  end
+
+  # Under the suite only (`Oneiroi.SandboxCallers`, conventions §17,
+  # apsu#47): the fold runs on its test's sandbox, and the projection's
+  # own process passes over an event the dispatch that wrote it folds
+  # inline (a strong projection's, for an async test; an eventual one's,
+  # when that dispatch awaited it).
+  defp sandboxed(kind, name, result) do
+    quote do
+      defoverridable handle: 2
+
+      @impl Commanded.Event.Handler
+      def handle(event, metadata) do
+        if Oneiroi.SandboxCallers.elsewhere?(unquote(kind), metadata),
+          do: :ok,
+          else: Oneiroi.SandboxCallers.run(metadata, fn -> unquote(result) end)
       end
+
+      @doc false
+      def __oneiroi_subscription__, do: {unquote(kind), unquote(name)}
     end
   end
 

@@ -28,12 +28,14 @@ defmodule Oneiroi.Handler do
     # can wait on it by name (`Oneiroi.Awaited`, apsu#41). Commanded's
     # default for a handler is eventual.
     awaited = Keyword.get(opts, :consistency, :eventual) != :strong
+    name = Keyword.get(opts, :name)
 
     quote do
       # oneiroi:allow subscriptions: the macro forwards its caller's options; each caller is read
       use Commanded.Event.Handler, unquote(opts)
       @oneiroi_handler_replays unquote(replays)
       @oneiroi_handler_awaited unquote(awaited)
+      @oneiroi_handler_name unquote(name)
       @oneiroi_sandboxed Application.compile_env(:oneiroi, :sandbox_callers, false)
       @before_compile Oneiroi.Handler
     end
@@ -43,12 +45,35 @@ defmodule Oneiroi.Handler do
     replays = Module.get_attribute(env.module, :oneiroi_handler_replays) == true
     awaited = Module.get_attribute(env.module, :oneiroi_handler_awaited)
     sandboxed = Module.get_attribute(env.module, :oneiroi_sandboxed) == true
+    body = body(replays, awaited)
 
-    handled =
-      if awaited,
-        do: quote(do: Oneiroi.Awaited.handled(result, metadata)),
-        else: quote(do: result)
+    cond do
+      sandboxed ->
+        kind = if awaited, do: :eventual, else: :strong
+        sandboxed(kind, Module.get_attribute(env.module, :oneiroi_handler_name), body, replays)
 
+      replays and not awaited ->
+        quote do
+          @doc false
+          def __replays__, do: true
+        end
+
+      true ->
+        quote do
+          defoverridable handle: 2
+
+          @impl Commanded.Event.Handler
+          def handle(event, metadata), do: unquote(body)
+
+          @doc false
+          def __replays__, do: unquote(replays)
+        end
+    end
+  end
+
+  # The handler's own `handle/2`, passed over for a transplanted event
+  # unless it replays, and said to `Oneiroi.Awaited` when eventual.
+  defp body(replays, awaited) do
     run =
       if replays,
         do: quote(do: super(event, metadata)),
@@ -61,30 +86,32 @@ defmodule Oneiroi.Handler do
               )
           )
 
-    # SPIKE (refactor A4): the event's test sandbox, under the suite only.
-    run =
-      if sandboxed,
-        do: quote(do: Oneiroi.SandboxCallers.run(metadata, fn -> unquote(run) end)),
-        else: run
+    if awaited,
+      do: quote(do: Oneiroi.Awaited.handled(unquote(run), metadata)),
+      else: run
+  end
 
-    if replays and not awaited and not sandboxed do
-      quote do
-        @doc false
-        def __replays__, do: true
+  # Under the suite only (`Oneiroi.SandboxCallers`, conventions §17,
+  # apsu#47): the event is handled on its test's sandbox, and the
+  # handler's own process passes over an event the dispatch that wrote it
+  # handles inline (a strong handler's, for an async test; an eventual
+  # one's, when that dispatch awaited it).
+  defp sandboxed(kind, name, body, replays) do
+    quote do
+      defoverridable handle: 2
+
+      @impl Commanded.Event.Handler
+      def handle(event, metadata) do
+        if Oneiroi.SandboxCallers.elsewhere?(unquote(kind), metadata),
+          do: :ok,
+          else: Oneiroi.SandboxCallers.run(metadata, fn -> unquote(body) end)
       end
-    else
-      quote do
-        defoverridable handle: 2
 
-        @impl Commanded.Event.Handler
-        def handle(event, metadata) do
-          result = unquote(run)
-          unquote(handled)
-        end
+      @doc false
+      def __replays__, do: unquote(replays)
 
-        @doc false
-        def __replays__, do: unquote(replays)
-      end
+      @doc false
+      def __oneiroi_subscription__, do: {unquote(kind), unquote(name)}
     end
   end
 

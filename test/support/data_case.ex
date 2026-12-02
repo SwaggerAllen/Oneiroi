@@ -1,9 +1,9 @@
 defmodule Oneiroi.DataCase do
   @moduledoc """
-  Sandbox-checked-out database tests (conventions §9). Async by default;
-  a test that drives Commanded's projectors, which write from their own
-  processes, takes `async: false` and the shared sandbox so the
-  projector's connection is the test's.
+  Sandbox-checked-out database tests (conventions §9). Async by default,
+  projectors and handlers included: their writes land on the test's own
+  connection (`sandbox/1`, `Oneiroi.SandboxCallers`, conventions §17). A
+  test that cannot run async says why on its `use` line.
 
   Every test runs under a scope, because an unscoped query is refused
   (`Oneiroi.Repo`): the platform scope by default, which sees every row,
@@ -19,7 +19,9 @@ defmodule Oneiroi.DataCase do
 
   import ExUnit.Assertions
 
+  alias Ecto.Adapters.SQL
   alias Ecto.Adapters.SQL.Sandbox
+  alias Oneiroi.SandboxCallers
 
   using do
     quote do
@@ -32,6 +34,32 @@ defmodule Oneiroi.DataCase do
   end
 
   setup tags do
+    sandbox(tags)
+  end
+
+  @doc """
+  Checks the sandbox out for a test (conventions §9, §17); every case
+  template's setup calls it, `OneiroiWeb.ConnCase` and
+  `OneiroiWeb.ChannelCase` included.
+
+  A sync test gets the shared sandbox, so every process reaches its
+  connection. An async test gets its own, and three things more:
+
+  - it is registered with `Oneiroi.SandboxCallers`, so its dispatches
+    fold strong subscriptions, and the eventual ones they await, inline,
+    and every other eventual subscription folds its events on its
+    connection (apsu#47);
+  - `projection_versions` is shadowed by a temporary table of the same
+    shape: every projector upserts its one row there, and two tests'
+    open transactions upserting one row wait on each other's lock until
+    one test ends. A temporary table, made inside the test's transaction,
+    shadows the shared one on this connection alone (temporary schemas
+    come first on the search path) and goes with the rollback;
+  - `nisaba_model`, the platform's one model catalog, is shadowed the
+    same way, seeded from the shared table: fixtures refresh it whole
+    (delete, insert), and two tests' refreshes met the same locks.
+  """
+  def sandbox(tags) do
     # A test of real model calls (the rehearsal on OpenRouter) holds its
     # connection past the sandbox's 120 s default; it names its own.
     pid =
@@ -42,34 +70,59 @@ defmodule Oneiroi.DataCase do
 
     on_exit(fn -> Sandbox.stop_owner(pid) end)
 
-    # SPIKE (refactor A4): every projector upserts its one row in
-    # `projection_versions`; two async tests' open transactions upserting
-    # the same projector's row would wait on each other's row lock until
-    # one test ended. A temporary table of the same shape, made inside
-    # this test's transaction, shadows it on this connection alone (temp
-    # schemas come first on the search path) and goes with the rollback.
     if tags[:async] do
-      # The model catalog is the platform's one list, refreshed whole by
-      # fixtures (delete, insert): shadowed the same way, seeded with what
-      # the shared table holds, so two tests' refreshes never meet.
-      for {table, copy?} <- [{"projection_versions", false}, {"nisaba_model", true}] do
-        shadow =
-          "CREATE TEMPORARY TABLE #{table} (LIKE public.#{table} INCLUDING ALL)"
-
-        Ecto.Adapters.SQL.query!(Oneiroi.Repo, shadow, [], oneiroi_unscoped: true)
-
-        if copy?,
-          do:
-            Ecto.Adapters.SQL.query!(
-              Oneiroi.Repo,
-              "INSERT INTO #{table} SELECT * FROM public.#{table}",
-              [],
-              oneiroi_unscoped: true
-            )
-      end
+      test = self()
+      :ok = SandboxCallers.register_async(test)
+      on_exit(fn -> SandboxCallers.unregister_async(test) end)
+      Enum.each([{"projection_versions", false}, {"nisaba_model", true}], &shadow/1)
     end
 
     :ok
+  end
+
+  defp shadow({table, copy?}) do
+    SQL.query!(
+      Oneiroi.Repo,
+      "CREATE TEMPORARY TABLE #{table} (LIKE public.#{table} INCLUDING ALL)",
+      [],
+      oneiroi_unscoped: true
+    )
+
+    if copy?,
+      do:
+        SQL.query!(
+          Oneiroi.Repo,
+          "INSERT INTO #{table} SELECT * FROM public.#{table}",
+          [],
+          oneiroi_unscoped: true
+        )
+  end
+
+  @doc """
+  Sets settings for this test and the processes working for it (its
+  `$callers`: tasks, a drained job, a projector folding its event, its
+  brain session), never for the tests running beside it (conventions
+  §17). `changes` maps `{slug, key}` to the value; cleared when the test
+  ends.
+  """
+  def configure(changes) when is_map(changes) do
+    test = self()
+    :ok = Oneiroi.Config.override(test, changes)
+    on_exit({__MODULE__, :configure}, fn -> Oneiroi.Config.clear_override(test) end)
+    :ok
+  end
+
+  @doc """
+  `configure/1` given the whole store as a test built it, from the
+  values it read (`Map.put(values, key, value)`): sets the keys that
+  differ from the store's.
+  """
+  def configure_values(values) when is_map(values) do
+    stored = :persistent_term.get({Oneiroi.Config, :values})
+
+    configure(
+      for {key, value} <- values, Map.get(stored, key) != value, into: %{}, do: {key, value}
+    )
   end
 
   @doc """
