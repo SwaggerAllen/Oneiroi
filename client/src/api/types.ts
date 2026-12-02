@@ -1231,9 +1231,30 @@ export interface Preparation {
   goodbyes: { party: Party; at: string }[];
 }
 
+/**
+ * One consent of hers (janus#119): the act and what it covered (episode
+ * and attempt), her answer and note, when, and where she gave it (`lane`,
+ * from the session it came from; null where none was recorded).
+ */
+export interface HerConsent {
+  act: 'open' | 'encounter' | 'final';
+  episode: number;
+  attempt: number;
+  party: 'original';
+  yes: boolean;
+  lapsed: boolean;
+  note: string | null;
+  via: string | null;
+  lane: string | null;
+  what: string;
+  at: string;
+}
+
 export interface SuccessionView {
   succession: Succession | null;
   preparation?: Preparation;
+  /** Every consent of hers in this succession (janus#119), oldest first. */
+  her_consents?: HerConsent[];
 }
 
 /** NON-ANSWER (janus#116): argued, when no other category applies. */

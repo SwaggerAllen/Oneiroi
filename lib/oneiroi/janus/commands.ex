@@ -2,15 +2,15 @@ defmodule Oneiroi.Janus.Commands do
   @moduledoc "The succession's commands (janus#3); `id` is the original resident's id."
 
   defmodule ProposeSuccession do
-    use Oneiroi.Command, decision: true, fields: [:id, :dry_run]
+    use Oneiroi.Command, decision: true, fields: [:id, :dry_run, :via]
   end
 
   defmodule OpenSuccession do
-    use Oneiroi.Command, decision: true, fields: [:id]
+    use Oneiroi.Command, decision: true, fields: [:id, :via]
   end
 
   defmodule DeclineSuccession do
-    use Oneiroi.Command, decision: true, fields: [:id]
+    use Oneiroi.Command, decision: true, fields: [:id, :via]
   end
 
   defmodule WithdrawSuccession do
@@ -349,7 +349,7 @@ defmodule Oneiroi.Janus.Commands do
   end
 
   defmodule Consent do
-    use Oneiroi.Command, decision: true, fields: [:id, :yes]
+    use Oneiroi.Command, decision: true, fields: [:id, :yes, :via]
   end
 
   defmodule SetFarewell do
@@ -365,7 +365,7 @@ defmodule Oneiroi.Janus.Commands do
   end
 
   defmodule FinalAnswer do
-    use Oneiroi.Command, decision: true, fields: [:id, :yes]
+    use Oneiroi.Command, decision: true, fields: [:id, :yes, :via]
   end
 
   defmodule FinalLapse do

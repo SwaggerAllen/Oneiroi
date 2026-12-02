@@ -51,7 +51,14 @@ defmodule OneiroiWeb.SuccessionController do
       # The overview's steps and its words are the server's (janus#87).
       prep ->
         succession = Map.put(view(prep.succession), :progress, Janus.progress(prep))
-        json(conn, %{succession: succession, preparation: preparation(prep)})
+
+        # Her consents, every act of them, hers and her witness's to read
+        # (janus#119).
+        json(conn, %{
+          succession: succession,
+          preparation: preparation(prep),
+          her_consents: Janus.her_consents(id)
+        })
     end
   end
 

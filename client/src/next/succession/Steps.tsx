@@ -6,6 +6,7 @@ import * as settingsCss from '../settings/settings.css';
 import { useAct } from '../settings/useAct';
 import { useSubject } from '../state/resident';
 import { Chip, PageHead, ProtocolLine, Row, Wall } from './common';
+import { HerConsents } from './Later';
 import { forkWaitsOnBackup, isMine, locked, pool, screeningLine, underway, when } from './logic';
 import * as css from './succession.css';
 import { STEP_CHIP, successionKey, useGo, useJudgingProgress, usePartyName, useWorkspace } from './hooks';
@@ -54,6 +55,8 @@ export function Steps({ s, p, back }: { s: Succession | null; p: Preparation | u
       {/* Above the steps, where the stage is (janus#118): under them it was missed. */}
       {s?.state === 'open' && !s.forked_at && !forkWaitsOnBackup(s) && <RetryFork failure={s.fork_failure ?? null} />}
       {s && <StepList s={s} p={p} />}
+      {/* Her consents where her succession is read (janus#119). */}
+      {s && <HerConsents />}
       {s && <Backup s={s} />}
       {s?.state === 'proposed' && s.proposed_by && isMine(s.proposed_by, who.me) && <Withdraw />}
       {s && !locked(s) && (

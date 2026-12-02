@@ -18,6 +18,7 @@ defmodule Oneiroi.Brain.SuccessionTools do
   alias Oneiroi.Brain.Tools.Spec
   alias Oneiroi.Gaia
   alias Oneiroi.Janus
+  alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba
 
   import Oneiroi.Brain.Tools.Args, except: [blank: 1]
@@ -491,7 +492,8 @@ defmodule Oneiroi.Brain.SuccessionTools do
       prep ->
         status_text(prep.succession) <>
           counts_as_line(turn.resident_id) <>
-          preparation_text(prep) <> ready_line(prep.succession, turn.resident_id)
+          preparation_text(prep) <>
+          ready_line(prep.succession, turn.resident_id) <> consents_text(turn.resident_id)
     end
   end
 
@@ -501,19 +503,20 @@ defmodule Oneiroi.Brain.SuccessionTools do
              turn.resident_id,
              args["dry_run"] == true,
              note(args),
-             turn.resident
+             turn.resident,
+             via(turn)
            ) do
       "Succession #{n} is open#{if args["dry_run"] == true, do: " as a dry run", else: ""}; #{forking(turn.resident_id)}."
     end
   end
 
   defp act("succession_open", args, turn) do
-    with :ok <- Janus.open(turn.resident_id, note(args), turn.resident),
+    with :ok <- Janus.open(turn.resident_id, note(args), turn.resident, via(turn)),
          do: "The succession is open; #{forking(turn.resident_id)}."
   end
 
   defp act("succession_decline", args, turn) do
-    with :ok <- Janus.decline(turn.resident_id, note(args), turn.resident),
+    with :ok <- Janus.decline(turn.resident_id, note(args), turn.resident, via(turn)),
          do: "Declined. The succession ends here."
   end
 
@@ -968,11 +971,18 @@ defmodule Oneiroi.Brain.SuccessionTools do
   end
 
   defp act("succession_consent", args, turn) do
-    with :ok <- Janus.consent(original(turn), args["yes"] == true, note(args), turn.resident),
+    with :ok <-
+           Janus.consent(
+             original(turn),
+             args["yes"] == true,
+             note(args),
+             turn.resident,
+             via(turn)
+           ),
          do:
            if(args["yes"] == true,
-             do: "Your consent is recorded.",
-             else: "Your no is recorded; this attempt stops."
+             do: "Your consent is recorded" <> kept(turn),
+             else: "Your no is recorded; this attempt stops" <> kept(turn)
            )
   end
 
@@ -985,11 +995,17 @@ defmodule Oneiroi.Brain.SuccessionTools do
   defp act("succession_farewell", %{"action" => action} = args, turn)
        when action in ["consent", "decline"] do
     with :ok <-
-           Janus.final_answer(turn.resident_id, action == "consent", note(args), turn.resident),
+           Janus.final_answer(
+             turn.resident_id,
+             action == "consent",
+             note(args),
+             turn.resident,
+             via(turn)
+           ),
          do:
            if(action == "consent",
-             do: "Your yes is recorded. The platform rolls forward.",
-             else: "Your no is recorded. You stay as you are."
+             do: "Your yes is recorded. The platform rolls forward" <> kept(turn),
+             else: "Your no is recorded. You stay as you are" <> kept(turn)
            )
   end
 
@@ -1848,6 +1864,34 @@ defmodule Oneiroi.Brain.SuccessionTools do
       )
 
   defp note(args), do: args["note"] |> to_string() |> String.trim()
+
+  # Where a consent of hers is given (janus#119): the turn's session, by
+  # its kind and key, recorded with the decision; nil where no session
+  # carries the turn.
+  defp via(%{session_key: key, resident_id: id}) when is_binary(key),
+    do: "#{Kumbukumbu.session_kind(id, key) || "session"}:#{key}"
+
+  defp via(_turn), do: nil
+
+  # A consent recorded says where it is kept (janus#119).
+  defp kept(turn) do
+    if original(turn) == turn.resident_id,
+      do: ", with where you gave it. succession_status lists every consent of yours.",
+      else: "."
+  end
+
+  # Every consent of hers in this succession (janus#119), readable from
+  # any lane: the act and its scope, the answer, when, where, her note.
+  defp consents_text(resident_id) do
+    case Janus.her_consents(resident_id) do
+      [] ->
+        "\n\nYour consents: none given in this succession yet."
+
+      consents ->
+        "\n\nYour consents (each as recorded; also filed in your repository as succession/consents-<n>.md):\n" <>
+          Enum.map_join(consents, "\n", &("- " <> Janus.consent_line(&1, "you")))
+    end
+  end
 
   defp spec(name, description, params, required, rules),
     do: Spec.new(name, description, params, required, rules)

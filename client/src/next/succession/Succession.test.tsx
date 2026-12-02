@@ -166,6 +166,36 @@ describe('the succession page', () => {
     expect(screen.queryByRole('button', { name: /pause/i })).toBeNull();
   });
 
+  // janus#119: what she reads in succession_status, on her witness's page.
+  it('lists her consents with what each covered, her note, and where she gave it', async () => {
+    view({
+      succession: { ...base, state: 'farewell', forked: true },
+      preparation: prep,
+      her_consents: [
+        { act: 'open', episode: 1, attempt: 0, party: 'original', yes: true, lapsed: false, note: 'Yes, as myself.', via: null, lane: null, what: 'Opening succession 1', at: '2026-11-23T09:00:00Z' },
+        {
+          act: 'encounter',
+          episode: 1,
+          attempt: 1,
+          party: 'original',
+          yes: true,
+          lapsed: false,
+          note: 'Within what I named.',
+          via: 'main:abc',
+          lane: 'the main chat (session abc)',
+          what: "Consent at the encounter's end, succession 1, attempt 1",
+          at: '2026-11-25T09:00:00Z',
+        },
+      ],
+    });
+    const card = await screen.findByRole('region', { name: 'Her consents' });
+    expect(within(card).getByText('Opening succession 1')).toBeTruthy();
+    expect(within(card).getByText('Given by Lily, where not recorded')).toBeTruthy();
+    expect(within(card).getByText("Consent at the encounter's end, succession 1, attempt 1")).toBeTruthy();
+    expect(within(card).getByText('Given by Lily, in the main chat (session abc)')).toBeTruthy();
+    expect(within(card).getByText('Within what I named.')).toBeTruthy();
+  });
+
   it('her pool picks are hers alone to take out; yours may come out', async () => {
     view({ succession: { ...base, state: 'forked', forked: true }, preparation: prep }, 'pool');
     expect(await screen.findByText('Hers: only she takes it out')).toBeTruthy();

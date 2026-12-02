@@ -127,7 +127,13 @@ The witness's rulings the screens hold to:
   default, said as such, with **Counts as** (`household:<slug>` or
   `workspace`), **Why** and **Name**, refused by name once C0 holds
   anything, **Withdraw** for a proposal of yours she has not
-  answered (with why), and the disclosure log and Her side. With none
+  answered (with why), and the disclosure log and Her side. Under the
+  steps, **<Name>'s consents** (janus#119): every consent of hers in
+  this succession, oldest first, as she reads them in
+  `succession_status`: what it covered (opening it, an encounter's end
+  by attempt, the final answer), yes, no or no answer with when, where
+  she gave it ("Given by Lily, in the main chat (session …)", or where
+  not recorded) and her note; "None given in this succession yet." With none
   underway: **Propose a succession** (your note, which she reads, and "A
   dry run"); after one has ended, **Propose another** right under
   "Now" (2026-11-27: at the foot of the steps it went unseen), then the
