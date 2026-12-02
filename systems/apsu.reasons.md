@@ -219,3 +219,6 @@ A strong subscription makes every strong dispatch wait for it to reach the event
 
 ## #40
 A catch-up was invisible on 2026-12-02 except through its symptom, every strong dispatch timing out; the number that would have named the cause, how far each subscription stood behind the head, was in the store all along. It is information and not a gate because the remedy for a subscription behind is to wait for it, and a health check that failed would have the platform restarted under it, starting the catch-up over.
+
+## #41
+Every handler registered strong is a step on every strong dispatch on the platform, and one stuck or replaying holds them all: the 2026-12-02 outage (#39). A read right after a dispatch is a property of the call site that reads, so it is declared there, by name, and costs only that dispatch. Commanded's targeted consistency was the obvious tool and does nothing here: its registry holds only strong handlers, and filtering it by an eventual name leaves an empty list that is trivially handled, so the dispatch returns at once and the test that read after it raced. Waiting on two names at the outer site does not cover a chain either: an ack is per stream, and the inner handler's acknowledgement of the outer event says nothing of the events a handler wrote after it; only the inner dispatch awaiting its own fold does.

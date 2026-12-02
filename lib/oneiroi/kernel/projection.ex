@@ -47,6 +47,9 @@ defmodule Oneiroi.Projection do
 
       import Oneiroi.Projection, only: [fold: 3]
 
+      @oneiroi_projection_awaited unquote(consistency != :strong)
+      @before_compile Oneiroi.Projection
+
       @impl Commanded.Event.Handler
       def init(config) do
         Oneiroi.Scope.put(:platform)
@@ -67,6 +70,22 @@ defmodule Oneiroi.Projection do
       @impl Commanded.Event.Handler
       def error(error, event, context),
         do: Oneiroi.Projection.failed(unquote(name), error, event, context)
+    end
+  end
+
+  # An eventual projection says it has folded each event, after the fold
+  # commits, so one dispatch can wait on it by name (`Oneiroi.Awaited`,
+  # apsu#41): the library's `handle/2` returns once the transaction has.
+  @doc false
+  defmacro __before_compile__(env) do
+    if Module.get_attribute(env.module, :oneiroi_projection_awaited) do
+      quote do
+        defoverridable handle: 2
+
+        @impl Commanded.Event.Handler
+        def handle(event, metadata),
+          do: Oneiroi.Awaited.handled(super(event, metadata), metadata)
+      end
     end
   end
 

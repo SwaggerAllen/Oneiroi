@@ -444,3 +444,6 @@ repository can sit in that household's org without being its house. The
 platform writes the roster because the succession's record is the only
 authority on who is in it; the stream stays when the repository goes,
 so a removed dry run is still accounted for.
+
+## #62
+An acknowledgement is per stream: the roster handler saying it has handled a Janus event says nothing of the workspace events it dispatched while doing so. Waiting at the inner dispatch makes the chain hold by construction, and it also fixes the handler's own read after its write (a join handled right after the open could find no open row and be passed over).

@@ -5,7 +5,16 @@ defmodule Oneiroi.Gaia.WorkspaceRouter do
     aggregate: "Oneiroi.Gaia.Workspace",
     prefix: "workspace-",
     commands: "Oneiroi.Gaia.Commands",
-    dispatching: ~w(OpenWorkspace AdmitWorkspaceMember LeaveWorkspaceMember CloseWorkspace)
+    dispatching: ~w(OpenWorkspace AdmitWorkspaceMember LeaveWorkspaceMember CloseWorkspace),
+    # Each waits on the eventual `gaia_workspace` projection by name
+    # (gaia#62, apsu#41): its caller, the Janus roster handler, reads the
+    # rows next (an admit reads the workspace open), and a dispatch
+    # awaiting that handler must find them folded once it has answered.
+    awaiting:
+      for(
+        name <- ~w(OpenWorkspace AdmitWorkspaceMember LeaveWorkspaceMember CloseWorkspace),
+        do: {name, ["gaia_workspace"]}
+      )
 
   alias Oneiroi.Gaia.Error
 

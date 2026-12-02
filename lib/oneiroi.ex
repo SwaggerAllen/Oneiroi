@@ -90,6 +90,8 @@ defmodule Oneiroi do
       Handler,
       Repo,
       Router,
+      # Read by the code `Router`, `Handler` and `Projection` generate (apsu#41).
+      Awaited,
       Scope,
       Worker
     ]

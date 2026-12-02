@@ -243,8 +243,10 @@ defmodule Oneiroi.Apsu do
 
   # Change notices (apsu#24): `{resident_id, notice}` after a projection
   # commits, filtered by the subscriber as the brain's session topic is.
+  # An eventual subscription's `{name, stream, version}` once it has
+  # handled an event, heard by a dispatch awaiting it by name (apsu#41).
   @impl Oneiroi.Component
-  def pubsub_topics, do: [:notices]
+  def pubsub_topics, do: [:notices, :handled]
 
   # The span rows' nightly prune (apsu#26).
   @impl Oneiroi.Component

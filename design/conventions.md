@@ -503,6 +503,17 @@ dispatch on the platform wait while it does.
   reads right after dispatching** (a command's response that shows the
   row it just made). Strong only to make a test read its own write is
   not a reason; the test reads until the change lands.
+- **Strong is per call site, by handler name, not per handler.** A
+  dispatch whose caller reads right after names the eventual handlers it
+  needs in its router's `awaiting: [{"Command", ["handler"]}]`, and only
+  that dispatch waits, only for those (`Oneiroi.Awaited`, apsu#41). Every
+  handler made strong is a step on every strong dispatch on the
+  platform, and one stuck or replaying holds them all: the 2026-12-02
+  outage below. Commanded's own `consistency: ["handler"]` will not do
+  it: it waits only on handlers registered strong, so for an eventual
+  one it returns at once. A handler that dispatches on behalf of a
+  waited act awaits its own dispatch the same way (janus#110, gaia#62),
+  or the act's wait ends before the handler's writes have landed.
 - **The `subscriptions` audit check holds it** (§13): a subscription that
   is strong, starts from the origin (by option or by the library's
   default) and is not in `priv/subscriptions.lock` fails the audit. The

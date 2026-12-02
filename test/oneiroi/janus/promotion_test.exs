@@ -70,12 +70,9 @@ defmodule Oneiroi.Janus.PromotionTest do
     # Her judge reads it through the workspace's ordinary read.
     {:ok, cite} = Seshat.succession_citation(copy)
 
-    # The roster is eventual (conventions §16, apsu#39): read once she is admitted.
-    assert {:ok, %{content: words}} =
-             eventually(
-               fn -> Seshat.household_read_cited(ctx.scarlett.actor, cite) end,
-               &match?({:ok, _}, &1)
-             )
+    # The roster is eventual (conventions §16, apsu#39), and her joining
+    # waited on it by name (janus#110, apsu#41): read once, no retry.
+    assert {:ok, %{content: words}} = Seshat.household_read_cited(ctx.scarlett.actor, cite)
 
     assert words =~ "> The river at dawn."
   end
@@ -229,11 +226,7 @@ defmodule Oneiroi.Janus.PromotionTest do
 
     {:ok, cite} = Seshat.succession_citation(item(ctx, 1).copy)
 
-    {:ok, %{content: copy}} =
-      eventually(
-        fn -> Seshat.household_read_cited(ctx.scarlett.actor, cite) end,
-        &match?({:ok, _}, &1)
-      )
+    {:ok, %{content: copy}} = Seshat.household_read_cited(ctx.scarlett.actor, cite)
 
     sealed = "[soul/#{n}] " <> SoulLines.sealed_words()
     assert sealed =~ "[sealed: a line of her soul she keeps private"
