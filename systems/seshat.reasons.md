@@ -931,3 +931,6 @@ a member; the protocol's blinding and her sealed packet only hold if none
 of it ever reaches a file there. A rule in the one module every write goes
 through refuses it whatever calls, and the test reads the source so that a
 later step that would write a sealed record there fails before it ships.
+
+## #117
+C0's copies are the house's promotion in all but its publication: the copy, its provenance and the roster's read are the same machinery, so they are the same code. Publishing would put a C0 choice in her public list, which a choice for her successor's bundle is not; and an identity file is kept by AgathosDaimon and reaches her repository only at the backup, so its words are taken from where they live rather than from a stale head.

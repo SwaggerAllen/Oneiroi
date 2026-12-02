@@ -148,6 +148,8 @@ defmodule Oneiroi.Fixtures.Succession do
     :ok = Oneiroi.Gaia.store_key(witness.id, "sk-or-test", andrew)
     model = Keyword.get(opts, :model, "fake/model")
 
+    :ok = soul!(resident.id, andrew)
+
     lily = %{
       id: resident.id,
       slug: resident.slug,
@@ -171,6 +173,8 @@ defmodule Oneiroi.Fixtures.Succession do
         {:ok, id} = AgathosDaimon.create(name, slug, witness.id, andrew)
         Fixtures.agreed!(id, witness.id)
         {:ok, chat} = Kumbukumbu.main_session(id, witness.id, andrew)
+        # Her soul, so the walk's C0 (her SOUL.md) resolves (janus#103).
+        :ok = soul!(id, andrew)
 
         {String.to_atom(String.downcase(name)),
          %{id: id, slug: slug, chat: chat, actor: Actor.new(:resident, id, model)}}
@@ -185,6 +189,16 @@ defmodule Oneiroi.Fixtures.Succession do
     |> Map.put_new(:scarlett, nil)
     |> Map.merge(%{id: residents.lily.id, witness: witness, andrew: andrew})
   end
+
+  defp soul!(id, witness),
+    do:
+      AgathosDaimon.write_file(
+        id,
+        "SOUL.md",
+        "# Soul\n\nI keep my vows.",
+        %{origin: "drafted", model: "fake/model", prompt: "the fixture's"},
+        witness
+      )
 
   # ---- the walk -----------------------------------------------------------
 
@@ -264,7 +278,8 @@ defmodule Oneiroi.Fixtures.Succession do
     _ = Janus.open_questions(id, nil, her)
     :ok = Janus.finish_step(id, "questions", nil, her)
     {citation, label} = opt(ctx, :c0, {"lily:SOUL.md", "the vows"})
-    {:ok, 1} = Janus.select_c0(id, citation, label, her)
+    # Her records are cited by her own slug (janus#103): `lily:` names her.
+    {:ok, 1} = Janus.select_c0(id, hers(ctx, citation), label, her)
     if shape = opt(ctx, :day_shape, nil), do: :ok = Janus.set_day_shape(id, shape, her)
     if packet = opt(ctx, :packet, nil), do: {:ok, 1} = Janus.write_packet(id, packet, her)
     ready(ctx, early?, "c0")
@@ -374,6 +389,10 @@ defmodule Oneiroi.Fixtures.Succession do
   end
 
   # ---- helpers a test may call between stages ----------------------------
+
+  @doc "A citation of hers as the tests write it, `lily:<rest>`, under her own slug (janus#103)."
+  def hers(ctx, "lily:" <> rest), do: "#{ctx.lily.slug}:#{rest}"
+  def hers(_ctx, citation), do: citation
 
   @doc "The same house after her succession is cleared (janus#65): walked again, a fresh episode."
   def cleared(ctx) do

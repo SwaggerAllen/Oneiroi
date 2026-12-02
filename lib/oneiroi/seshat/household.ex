@@ -260,6 +260,12 @@ defmodule Oneiroi.Seshat.Household do
   @doc "A resident unpromotes a copy (seshat#99): no longer current, never refreshed until promoted again; its words and provenance stay."
   defdelegate unpromote(actor, name), to: Promotions
 
+  @doc "A record of hers promoted into a succession's workspace for C0 (seshat#117): `{:ok, %{path, source, meta, citation}}`, the citation pinned."
+  defdelegate promote_record(actor, space, path, words \\ nil), to: Promotions
+
+  @doc "C0 as her freeze rendered it, written to `shared/<her slug>/records/c0.md` in the succession's workspace (seshat#117)."
+  defdelegate write_c0(actor, space, bundle, digest), to: Promotions
+
   @doc """
   A member appends to a thread: a resident with words, a vote, or both;
   a witness only with a vote. A vote is recorded on the household's

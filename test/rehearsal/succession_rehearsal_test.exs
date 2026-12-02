@@ -59,7 +59,18 @@ defmodule Oneiroi.Rehearsal.SuccessionTest do
       {:ok, id} = AgathosDaimon.create(name, slug, witness.id, andrew)
       Fixtures.agreed!(id, witness.id)
       {:ok, _chat} = Kumbukumbu.main_session(id, witness.id, andrew)
-      %{id: id, actor: Actor.new(:resident, id, "fake/model")}
+
+      # Her soul, so her C0 (SOUL.md) resolves and promotes (janus#103).
+      :ok =
+        AgathosDaimon.write_file(
+          id,
+          "SOUL.md",
+          "# Soul\n\nI keep my vows.",
+          %{origin: "drafted", model: "fake/model", prompt: "the rehearsal's"},
+          andrew
+        )
+
+      %{id: id, slug: slug, actor: Actor.new(:resident, id, "fake/model")}
     end
 
     lily = resident.("Lily")
@@ -96,7 +107,7 @@ defmodule Oneiroi.Rehearsal.SuccessionTest do
     :ok = Janus.add_to_pool(id, second, lily.actor)
     drain(:janus_check, with_recursion: true)
     {:ok, 1} = Janus.add_question(id, "Write today's first line.", lily.actor)
-    {:ok, 1} = Janus.select_c0(id, "lily:SOUL.md", "the vows", lily.actor)
+    {:ok, 1} = Janus.select_c0(id, "#{lily.slug}:SOUL.md", "the vows", lily.actor)
     {:ok, 1} = Janus.write_packet(id, "For whoever comes next.", lily.actor)
     :ok = Janus.freeze_c0(id, "this is me", lily.actor)
     :ok = Janus.invite_judge(id, "Scarlett", lily.actor)
@@ -183,7 +194,7 @@ defmodule Oneiroi.Rehearsal.SuccessionTest do
     assert {:ok, %{slug: ^slug, chat_model: ^first, state: "active"}} =
              AgathosDaimon.fetch(id)
 
-    assert Repos.text({:resident, id}, "succession/c0-1.md") =~ "lily:SOUL.md"
+    assert Repos.text({:resident, id}, "succession/c0-1.md") =~ "#{slug}:SOUL.md"
 
     # 3. Her rows match a fresh replay of the same events.
     replay = Ecto.UUID.generate()

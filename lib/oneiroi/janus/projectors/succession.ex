@@ -190,6 +190,17 @@ defmodule Oneiroi.Janus.Projectors.Succession do
 
   fold(%Events.C0Proposed{} = e, _metadata, fn multi -> item(multi, e, "proposed") end)
 
+  fold(%Events.C0Promoted{} = e, _metadata, fn multi ->
+    Multi.update_all(
+      multi,
+      :promoted,
+      from(i in Item,
+        where: i.resident_id == ^e.id and i.episode == ^e.episode and i.number == ^e.number
+      ),
+      set: [copy: e.copy]
+    )
+  end)
+
   fold(%Events.C0Accepted{} = e, _metadata, fn multi ->
     multi |> decided(Item, e, "in") |> bump(e, :c0_version)
   end)

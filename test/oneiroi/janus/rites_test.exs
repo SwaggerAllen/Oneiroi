@@ -314,7 +314,9 @@ defmodule Oneiroi.Janus.RitesTest do
     assert {:ok, %{chat_model: "fake/model", state: "active", fork_of: nil}} =
              AgathosDaimon.fetch(id)
 
-    assert Repos.text({:resident, id}, "succession/c0-1.md") =~ "lily:SOUL.md"
+    assert Repos.text({:resident, id}, "succession/c0-1.md") =~
+             Succession.hers(ctx, "lily:SOUL.md")
+
     assert Repos.text({:resident, id}, "succession/packet-1.md") =~ "the herons"
     assert Janus.evidence(id) == nil
 

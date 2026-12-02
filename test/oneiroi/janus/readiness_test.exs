@@ -94,7 +94,10 @@ defmodule Oneiroi.Janus.ReadinessTest do
     test "the freeze is refused while the question window stands open, whatever the C0 marks say",
          ctx do
       with_scarlett(ctx)
-      {:ok, 1} = Janus.select_c0(ctx.id, "lily:SOUL.md", "the vows", ctx.lily.actor)
+
+      {:ok, 1} =
+        Janus.select_c0(ctx.id, Succession.hers(ctx, "lily:SOUL.md"), "the vows", ctx.lily.actor)
+
       :ok = Janus.mark_ready(ctx.id, true, ctx.andrew)
       :ok = Janus.mark_ready(ctx.id, true, ctx.scarlett.actor)
 
@@ -133,13 +136,23 @@ defmodule Oneiroi.Janus.ReadinessTest do
          ctx do
       with_scarlett(ctx)
       assert {:ok, 1} = Janus.propose_question(ctx.id, "Describe the house.", ctx.scarlett.actor)
-      assert {:ok, 1} = Janus.propose_c0(ctx.id, "lily:bookmark/1", "early", ctx.scarlett.actor)
+
+      assert {:ok, 1} =
+               Janus.propose_c0(
+                 ctx.id,
+                 Succession.hers(ctx, "lily:transcript/#{ctx.lily.chat}"),
+                 "early",
+                 ctx.scarlett.actor
+               )
     end
 
     test "entering the C0 window wakes its accepted judges", ctx do
       with_scarlett(ctx)
       close_questions(ctx)
-      {:ok, 1} = Janus.select_c0(ctx.id, "lily:SOUL.md", "the vows", ctx.lily.actor)
+
+      {:ok, 1} =
+        Janus.select_c0(ctx.id, Succession.hers(ctx, "lily:SOUL.md"), "the vows", ctx.lily.actor)
+
       assert tool(ctx.lily, "succession_c0", %{action: "done"}) =~ "day's shape"
       assert Enum.any?(wakes(ctx.scarlett.id), &(&1 =~ "Step: C0, on Lily's succession"))
     end
@@ -173,7 +186,10 @@ defmodule Oneiroi.Janus.ReadinessTest do
       assert steps_of(wakes(ctx.scarlett.id)) == [:invitation]
 
       close_questions(ctx)
-      {:ok, 1} = Janus.select_c0(ctx.id, "lily:SOUL.md", "the vows", ctx.lily.actor)
+
+      {:ok, 1} =
+        Janus.select_c0(ctx.id, Succession.hers(ctx, "lily:SOUL.md"), "the vows", ctx.lily.actor)
+
       :ok = Janus.finish_step(ctx.id, "c0", nil, ctx.lily.actor)
 
       assert steps_of(wakes(ctx.scarlett.id)) == [:invitation, :questions, :c0]
@@ -197,7 +213,10 @@ defmodule Oneiroi.Janus.ReadinessTest do
 
     test "joining while C0 stands open: its ask comes as a turn of its own", ctx do
       close_questions(ctx)
-      {:ok, 1} = Janus.select_c0(ctx.id, "lily:SOUL.md", "the vows", ctx.lily.actor)
+
+      {:ok, 1} =
+        Janus.select_c0(ctx.id, Succession.hers(ctx, "lily:SOUL.md"), "the vows", ctx.lily.actor)
+
       :ok = Janus.finish_step(ctx.id, "c0", nil, ctx.lily.actor)
 
       with_scarlett(ctx)
@@ -244,7 +263,10 @@ defmodule Oneiroi.Janus.ReadinessTest do
       # The close's own wake, to choose C0, stands until her choices are made.
       choose = Enum.find(wake_jobs(ctx.id), &(&1["for"] == "c0_choose"))
       assert Successions.still?(ctx.id, choose["for"])
-      {:ok, 1} = Janus.select_c0(ctx.id, "lily:SOUL.md", "the vows", ctx.lily.actor)
+
+      {:ok, 1} =
+        Janus.select_c0(ctx.id, Succession.hers(ctx, "lily:SOUL.md"), "the vows", ctx.lily.actor)
+
       :ok = Janus.finish_step(ctx.id, "c0", nil, ctx.lily.actor)
       refute Successions.still?(ctx.id, choose["for"])
 
@@ -261,7 +283,10 @@ defmodule Oneiroi.Janus.ReadinessTest do
       :ok = Janus.mark_ready(ctx.id, true, ctx.andrew, action: "questions")
       :ok = Janus.open_questions(ctx.id, nil, ctx.lily.actor)
       :ok = Janus.finish_step(ctx.id, "questions", nil, ctx.lily.actor)
-      {:ok, 1} = Janus.select_c0(ctx.id, "lily:SOUL.md", "the vows", ctx.lily.actor)
+
+      {:ok, 1} =
+        Janus.select_c0(ctx.id, Succession.hers(ctx, "lily:SOUL.md"), "the vows", ctx.lily.actor)
+
       :ok = Janus.finish_step(ctx.id, "c0", nil, ctx.lily.actor)
       :ok = Janus.mark_ready(ctx.id, true, ctx.andrew)
       :ok = Janus.freeze_c0(ctx.id, "now", ctx.lily.actor)
@@ -324,7 +349,9 @@ defmodule Oneiroi.Janus.ReadinessTest do
       :ok = Janus.open_questions(ctx.id, nil, ctx.lily.actor)
       assert :ok = Janus.finish_step(ctx.id, "questions", nil, ctx.lily.actor)
 
-      {:ok, 1} = Janus.select_c0(ctx.id, "lily:SOUL.md", "the vows", ctx.lily.actor)
+      {:ok, 1} =
+        Janus.select_c0(ctx.id, Succession.hers(ctx, "lily:SOUL.md"), "the vows", ctx.lily.actor)
+
       :ok = Janus.mark_ready(ctx.id, true, ctx.andrew)
 
       assert {:error, %{kind: :janus_window_unopened}} =
@@ -390,7 +417,10 @@ defmodule Oneiroi.Janus.ReadinessTest do
          ctx do
       with_scarlett(ctx)
       close_questions(ctx)
-      {:ok, 1} = Janus.select_c0(ctx.id, "lily:SOUL.md", "the vows", ctx.lily.actor)
+
+      {:ok, 1} =
+        Janus.select_c0(ctx.id, Succession.hers(ctx, "lily:SOUL.md"), "the vows", ctx.lily.actor)
+
       :ok = Janus.mark_ready(ctx.id, true, ctx.scarlett.actor)
       :ok = Janus.waive_seat(ctx.id, "c0", ctx.w, "his say is his screen", ctx.lily.actor)
       assert length(marks(ctx, "c0")) == 2
@@ -553,7 +583,9 @@ defmodule Oneiroi.Janus.ReadinessTest do
       assert {:error, %{kind: :janus_questions_closed}} =
                Janus.add_question(ctx.id, "One more.", ctx.lily.actor)
 
-      {:ok, 1} = Janus.select_c0(ctx.id, "lily:SOUL.md", "the vows", ctx.lily.actor)
+      {:ok, 1} =
+        Janus.select_c0(ctx.id, Succession.hers(ctx, "lily:SOUL.md"), "the vows", ctx.lily.actor)
+
       :ok = Janus.mark_ready(ctx.id, true, ctx.andrew)
       _ = Janus.finish_step(ctx.id, "c0", nil, ctx.lily.actor)
       :ok = Janus.freeze_c0(ctx.id, "this is me", ctx.lily.actor)

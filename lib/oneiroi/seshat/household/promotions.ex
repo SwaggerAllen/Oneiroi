@@ -75,6 +75,110 @@ defmodule Oneiroi.Seshat.Household.Promotions do
     do: {:error, Error.new(:seshat_household_invalid, :seshat_household_promote_witness)}
 
   @doc false
+  # A record of hers promoted into a succession's workspace as her act
+  # (janus#103, seshat#117): the file at `path` in her repository as its
+  # head stands, copied whole to `shared/<her slug>/<path>` with its
+  # provenance, and its citation pinned at the workspace's commit,
+  # `succession/<name>:doc/shared/<her slug>/<path>@<commit>`. No
+  # publication and no document post: a promotion into C0 is what the
+  # copy is for, and its talk is C0's own thread.
+  # `words`, when given, is the file as it stands where it is kept (an
+  # identity file is AgathosDaimon's, written to her repository at the
+  # backup), its source then named without a commit.
+  def promote_record(actor, space, path, words \\ nil)
+
+  def promote_record(
+        %Actor{kind: :resident, id: id} = actor,
+        {:succession, _} = space,
+        path,
+        words
+      )
+      when is_binary(path) do
+    with {:ok, w} <- Core.workspace(actor, space),
+         {:ok, %{slug: slug}} <- AgathosDaimon.fetch(id) |> found(),
+         {:ok, text, at} <- source_text(id, path, words),
+         copy = "shared/#{slug}/#{path}",
+         {meta, body} = Files.frontmatter(text),
+         {:ok, _view} <- Core.provision(w) do
+      snapshot = %{
+        copy: copy,
+        title: meta["title"] || Path.basename(path, ".md"),
+        words: body,
+        source: "#{slug}:#{path}#{at}",
+        audience: "#{w.audience.kind}:#{w.audience.id}",
+        terms: "workspace_only"
+      }
+
+      w
+      |> Files.locked(fn view -> mirror(actor, w, view, snapshot) end)
+      |> pinned(w, snapshot, meta)
+    end
+  end
+
+  def promote_record(%Actor{}, _space, _path, _words),
+    do: {:error, Error.new(:seshat_household_invalid, :seshat_household_promote_record_witness)}
+
+  # The copy's citation, pinned at the workspace's commit that holds it.
+  defp pinned({:ok, _p}, w, snapshot, meta) do
+    with {:ok, head} <- Repos.head(w.repo),
+         do:
+           {:ok,
+            %{
+              path: snapshot.copy,
+              source: snapshot.source,
+              meta: meta,
+              citation: "#{w.cite_prefix}doc/#{snapshot.copy}@#{Files.short(head)}"
+            }}
+  end
+
+  defp pinned(refused, _w, _snapshot, _meta), do: refused
+
+  defp source_text(_id, _path, words) when is_binary(words), do: {:ok, words, ""}
+
+  defp source_text(id, path, nil) do
+    repo = {:resident, id}
+
+    with {:ok, sha} <- Repos.head(repo),
+         {:ok, files} <- Repos.snapshot(repo),
+         text when is_binary(text) <- Repos.at(repo, files, path) || absent(path),
+         do: {:ok, text, "@" <> Files.short(sha)}
+  end
+
+  @doc false
+  # C0 as her freeze rendered it (janus#103): `shared/<her slug>/records/c0.md`
+  # in the succession's workspace, its digest beside it, written as her
+  # act. Under her shared folder, where the workspace's reads find it: the
+  # house's paths host no `records/` at a workspace's root.
+  def write_c0(%Actor{kind: :resident, id: id} = actor, {:succession, _} = space, bundle, digest) do
+    with {:ok, w} <- Core.workspace(actor, space),
+         {:ok, %{slug: slug}} <- AgathosDaimon.fetch(id) |> found(),
+         {:ok, _view} <- Core.provision(w) do
+      c0 = "shared/#{slug}/records/c0.md"
+      Files.locked(w, &frozen_c0(&1, actor, w, c0, bundle, digest))
+    end
+  end
+
+  defp frozen_c0(view, actor, w, c0, bundle, digest) do
+    meta = [
+      {"title", "C0, as frozen"},
+      {"digest", digest},
+      {"frozen_at", Files.iso(Clock.now())}
+    ]
+
+    change = {:put, c0, Files.render(meta, bundle), Map.get(view.files, c0)}
+
+    with {:ok, _} <- Files.commit(view, [change], "C0 frozen (#{digest})", Core.author(w, actor)),
+         do: {:ok, %{path: c0}}
+  end
+
+  defp absent(path),
+    do:
+      {:error,
+       Error.new(:seshat_household_no_such_document, :seshat_household_promote_record_absent,
+         path: path
+       )}
+
+  @doc false
   def unpromote(%Actor{kind: :resident, id: id} = actor, name) do
     with {:ok, w} <- Core.workspace(actor),
          {:ok, %{slug: slug}} <- AgathosDaimon.fetch(id) |> found(),

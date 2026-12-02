@@ -366,7 +366,7 @@
     session: nil,
     kind: nil,
     note:
-      {"ff0ac4494822618df7467024c8892e7649e6ba75d9246b4dc02b0f0f7bdbdb57",
+      {"5261559a7ec71ef4c990f21c8cbacaadeddd4b4e98180fea1baed0d75c5ba00b",
        "[dry] Before anything is asked of you: she chose what matters (C0)"}
   ],
   [

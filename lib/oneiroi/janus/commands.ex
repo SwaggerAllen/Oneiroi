@@ -112,8 +112,10 @@ defmodule Oneiroi.Janus.Commands do
     use Oneiroi.Command, decision: true, fields: [:id, :number]
   end
 
+  # `copy`: the pinned citation of the workspace's copy her select
+  # promoted (janus#103), nil when it needs none.
   defmodule SelectC0 do
-    use Oneiroi.Command, fields: [:id, :citation, :label]
+    use Oneiroi.Command, fields: [:id, :citation, :label, :copy]
   end
 
   defmodule ProposeC0 do
@@ -121,7 +123,7 @@ defmodule Oneiroi.Janus.Commands do
   end
 
   defmodule AnswerC0 do
-    use Oneiroi.Command, decision: true, fields: [:id, :number, :accept]
+    use Oneiroi.Command, decision: true, fields: [:id, :number, :accept, :copy]
   end
 
   defmodule RemoveC0 do

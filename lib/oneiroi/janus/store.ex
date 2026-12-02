@@ -200,6 +200,8 @@ defmodule Oneiroi.Janus.Store do
       field(:episode, :integer, primary_key: true)
       field(:number, :integer, primary_key: true)
       field(:citation, :string)
+      # The workspace copy her select or her yes promoted (janus#103).
+      field(:copy, :string)
       field(:kind, :string)
       field(:label, :string)
       field(:added_by, :string)

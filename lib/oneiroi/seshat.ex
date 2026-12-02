@@ -325,6 +325,20 @@ defmodule Oneiroi.Seshat do
   @spec succession_citation(String.t()) :: {:ok, map()} | :error
   defexport(succession_citation(text), do: Citations.succession(text))
 
+  @doc "A record of hers promoted into her succession's workspace as her act, for C0 (seshat#117, janus#103): the file at `path` in her repository copied to `shared/<her slug>/<path>`, answered with its pinned citation."
+  @spec succession_promote(Oneiroi.Actor.t(), String.t(), String.t(), String.t() | nil) ::
+          {:ok, map()} | {:error, term()}
+  defexport(succession_promote(actor, workspace_id, path, words \\ nil),
+    do: Household.promote_record(actor, {:succession, workspace_id}, path, words)
+  )
+
+  @doc "C0 as her freeze rendered it, written to `shared/<her slug>/records/c0.md` in her succession's workspace (seshat#117, janus#103)."
+  @spec succession_write_c0(Oneiroi.Actor.t(), String.t(), String.t(), String.t()) ::
+          {:ok, map()} | {:error, term()}
+  defexport(succession_write_c0(actor, workspace_id, bundle, digest),
+    do: Household.write_c0(actor, {:succession, workspace_id}, bundle, digest)
+  )
+
   @doc "What a house citation names, as it stood at its commit, for a member of that house."
   @spec household_read_cited(Oneiroi.Actor.t(), map(), keyword()) ::
           {:ok, map()} | {:error, term()}
