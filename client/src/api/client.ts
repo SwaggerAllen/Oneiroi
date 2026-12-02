@@ -6,6 +6,7 @@ import type {
   Judging,
   JudgingEvidence,
   JudgingProgress,
+  Readers,
   Room,
   SuccessionArchive,
   SuccessionView,
@@ -1243,7 +1244,7 @@ export const api = {
   // Her succession's workspace and its threads (janus#49, #54).
   successionWorkspace: (residentId: string) => call<{ workspace: WorkspaceOverview | null }>('GET', `/v1/residents/${residentId}/succession/workspace`),
   successionThread: (residentId: string, step: ThreadStep) =>
-    call<{ entries: ThreadEntry[] }>('GET', `/v1/residents/${residentId}/succession/workspace/threads/${step}`),
+    call<{ entries: ThreadEntry[]; readers?: Readers }>('GET', `/v1/residents/${residentId}/succession/workspace/threads/${step}`),
   successionRemark: (residentId: string, step: ThreadStep, text: string) =>
     call<void>('POST', `/v1/residents/${residentId}/succession/workspace/remark`, { step, text }),
   successionTurn: (residentId: string, step: ThreadStep, to: string, text: string, private_: boolean) =>

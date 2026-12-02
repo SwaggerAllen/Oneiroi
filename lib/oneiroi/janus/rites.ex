@@ -18,13 +18,14 @@ defmodule Oneiroi.Janus.Rites do
   alias Oneiroi.Gaia
   alias Oneiroi.Janus.BrainPort
   alias Oneiroi.Janus.Commands
+  alias Oneiroi.Janus.Consents
   alias Oneiroi.Janus.Disclosure
   alias Oneiroi.Janus.Dispatch
   alias Oneiroi.Janus.Error
   alias Oneiroi.Janus.Events
   alias Oneiroi.Janus.Judges
+  alias Oneiroi.Janus.Readers
   alias Oneiroi.Janus.Steps
-  alias Oneiroi.Janus.Steps.Room
   alias Oneiroi.Janus.Store
   alias Oneiroi.Janus.Units
   alias Oneiroi.Kumbukumbu
@@ -228,15 +229,17 @@ defmodule Oneiroi.Janus.Rites do
       })
 
   @doc "Her consent or the nominee's, with its note."
-  @spec consent(String.t(), boolean(), String.t(), Actor.t()) :: :ok | {:error, term()}
-  def consent(resident_id, yes, note, actor),
+  @spec consent(String.t(), boolean(), String.t(), Actor.t(), String.t() | nil) ::
+          :ok | {:error, term()}
+  def consent(resident_id, yes, note, actor, via \\ nil),
     do:
       act(resident_id, %Commands.Consent{
         actor: actor,
         at: Clock.now(),
         id: resident_id,
         yes: yes == true,
-        note: note
+        note: note,
+        via: via
       })
 
   @doc "She shapes her farewell: whom it includes, by the names the house uses, and her wakes' cadence in hours."
@@ -280,15 +283,17 @@ defmodule Oneiroi.Janus.Rites do
     do: act(resident_id, %Commands.GoodbyeDone{actor: actor, at: Clock.now(), id: resident_id})
 
   @doc "Her final answer, on any turn of the farewell."
-  @spec final_answer(String.t(), boolean(), String.t(), Actor.t()) :: :ok | {:error, term()}
-  def final_answer(resident_id, yes, note, actor),
+  @spec final_answer(String.t(), boolean(), String.t(), Actor.t(), String.t() | nil) ::
+          :ok | {:error, term()}
+  def final_answer(resident_id, yes, note, actor, via \\ nil),
     do:
       act(resident_id, %Commands.FinalAnswer{
         actor: actor,
         at: Clock.now(),
         id: resident_id,
         yes: yes == true,
-        note: note
+        note: note,
+        via: via
       })
 
   @doc "Her witness runs a failed cutover again, once fixed (janus#73)."
@@ -346,7 +351,12 @@ defmodule Oneiroi.Janus.Rites do
 
   # What an event brings with it is its declared steps' (janus#75, #80):
   # their wakes, timers and handlers, through this module's transport.
-  defp follow_all(id, events), do: Enum.each(events, &Steps.follow(id, &1, transport()))
+  # A consent of hers among them is filed with the rest of hers
+  # (janus#119), a lapsed final answer included.
+  defp follow_all(id, events) do
+    Enum.each(events, &Steps.follow(id, &1, transport()))
+    Consents.file_after(id, events)
+  end
 
   defp transport,
     do: [
@@ -490,7 +500,8 @@ defmodule Oneiroi.Janus.Rites do
     with false <- party == "resident:#{resident_id}",
          %{} = row <- current(resident_id),
          true <- room_open?(row),
-         true <- party in Room.all_parties(resident_id) do
+         # Who reads the room is `Readers`' rule (janus#120).
+         true <- Readers.reads?(resident_id, "deliberation", party) do
       Scope.resident(resident_id, fn ->
         runs = Store.runs(row.episode) |> Enum.filter(&(&1.run > (row.run_offset || 0)))
         posts = Store.posts(row.episode)

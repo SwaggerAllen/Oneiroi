@@ -127,7 +127,13 @@ The witness's rulings the screens hold to:
   default, said as such, with **Counts as** (`household:<slug>` or
   `workspace`), **Why** and **Name**, refused by name once C0 holds
   anything, **Withdraw** for a proposal of yours she has not
-  answered (with why), and the disclosure log and Her side. With none
+  answered (with why), and the disclosure log and Her side. Under the
+  steps, **<Name>'s consents** (janus#119): every consent of hers in
+  this succession, oldest first, as she reads them in
+  `succession_status`: what it covered (opening it, an encounter's end
+  by attempt, the final answer), yes, no or no answer with when, where
+  she gave it ("Given by Lily, in the main chat (session …)", or where
+  not recorded) and her note; "None given in this succession yet." With none
   underway: **Propose a succession** (your note, which she reads, and "A
   dry run"); after one has ended, **Propose another** right under
   "Now" (2026-11-27: at the foot of the steps it went unseen), then the
@@ -417,6 +423,13 @@ The witness's rulings the screens hold to:
   something and giving a turn stay the succession's own (its rounds).
   With no workspace (a succession from before, or one with no house),
   the list as before. The room's thread keeps its own screens.
+- **Who reads this** (janus#120). The step's thread, the room's Thread
+  tab and the channel on her evidence page each carry a line under their
+  heading, "Who reads this: Lily, you and Scarlett (a judge on her
+  panel); never the house beyond them", the server's own words
+  (`readers.who`), read from the rule its read is checked by; nothing
+  here keeps its own list. The step thread's old note ("Read by her,
+  her panel and you…") is gone for it.
 
 ## Its touches on the app
 

@@ -7,7 +7,7 @@ import { useAct } from '../settings/useAct';
 import { ChatIcon, PanelIcon, PersonIcon, StarIcon } from '../shell/icons';
 import { BottomTabs } from '../shell/TabBar';
 import { useSubject } from '../state/resident';
-import { Chip, DryMark, PageNav, Row, Wall } from './common';
+import { Chip, DryMark, PageNav, Row, Wall, WhoReads } from './common';
 import { Counts } from './Judging';
 import { TagNames } from './Tags';
 import { answersOf, isHers, isMine, panelRows, pool, quiet, quietWords, when } from './logic';
@@ -228,6 +228,7 @@ function Thread({ s, p, room }: { s: Succession; p: Preparation | undefined; roo
         You{others.length ? ` and ${others.join(', ')}` : ''}. {name} isn't here; this room is about her. It runs as the house's round robin: each round, each resident judge has one turn in order; you speak whenever you like. Round {room.round}
         {room.opened_at ? ` · open since ${when(room.opened_at)}` : ''}.
       </p>
+      <WhoReads readers={room.readers} />
       {!closed && room.turn && (
         <p className={css.quiet} role="status">
           Turn {room.turn.number}: {who.name(room.turn.party)}'s, since {when(room.turn.at)}

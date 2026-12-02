@@ -15,6 +15,7 @@ defmodule Oneiroi.Janus.Projectors.Succession do
     Draft,
     Encounter,
     Goodbye,
+    HerConsent,
     Item,
     Judgment,
     Mark,
@@ -48,10 +49,15 @@ defmodule Oneiroi.Janus.Projectors.Succession do
   end)
 
   fold(%Events.Opened{} = e, _metadata, fn multi ->
-    set(multi, e, state: "open", opened_note: e.note, opened_at: e.at)
+    multi
+    |> set(e, state: "open", opened_note: e.note, opened_at: e.at)
+    |> her_consent(e, "open", 0, true)
   end)
 
-  fold(%Events.Declined{} = e, _metadata, fn multi -> ended(multi, e, "declined") end)
+  fold(%Events.Declined{} = e, _metadata, fn multi ->
+    multi |> ended(e, "declined") |> her_consent(e, "open", 0, false)
+  end)
+
   fold(%Events.Withdrawn{} = e, _metadata, fn multi -> ended(multi, e, "withdrawn") end)
   fold(%Events.Stopped{} = e, _metadata, fn multi -> ended(multi, e, "stopped") end)
 
@@ -888,8 +894,13 @@ defmodule Oneiroi.Janus.Projectors.Succession do
     set(multi, e, state: "consenting", encounter_ended_at: e.at)
   end)
 
-  fold(%Events.ConsentGiven{} = e, _metadata, fn multi -> consent(multi, e, e.party, true) end)
-  fold(%Events.ConsentRefused{} = e, _metadata, fn multi -> consent(multi, e, e.party, false) end)
+  fold(%Events.ConsentGiven{} = e, _metadata, fn multi ->
+    multi |> consent(e, e.party, true) |> hers_at_encounter(e, true)
+  end)
+
+  fold(%Events.ConsentRefused{} = e, _metadata, fn multi ->
+    multi |> consent(e, e.party, false) |> hers_at_encounter(e, false)
+  end)
 
   fold(%Events.FarewellOpened{} = e, _metadata, fn multi ->
     set(multi, e,
@@ -922,15 +933,19 @@ defmodule Oneiroi.Janus.Projectors.Succession do
   fold(%Events.FinalAsked{} = e, _metadata, fn multi -> set(multi, e, final_asked_at: e.at) end)
 
   fold(%Events.FinalConsented{} = e, _metadata, fn multi ->
-    set(multi, e, state: "rolling", final: "consented", final_note: e.note, final_at: e.at)
+    multi
+    |> set(e, state: "rolling", final: "consented", final_note: e.note, final_at: e.at)
+    |> her_consent(e, "final", e.attempt, true)
   end)
 
   fold(%Events.FinalDeclined{} = e, _metadata, fn multi ->
-    set(multi, e,
+    multi
+    |> set(e,
       final: if(e.lapsed, do: "lapsed", else: "declined"),
       final_note: e.note,
       final_at: e.at
     )
+    |> her_consent(e, "final", e.attempt, false)
   end)
 
   # A refusal at the encounter or the farewell puts the nominee out of
@@ -1043,6 +1058,33 @@ defmodule Oneiroi.Janus.Projectors.Succession do
         },
         on_conflict: :nothing,
         conflict_target: [:resident_id, :episode, :attempt, :party]
+      )
+
+  # Her consents, every act of them (janus#119): the opening, each
+  # encounter's end (hers, never the nominee's), the final answer.
+  defp hers_at_encounter(multi, %{party: "original"} = e, yes),
+    do: her_consent(multi, e, "encounter", e.attempt, yes)
+
+  defp hers_at_encounter(multi, _e, _yes), do: multi
+
+  defp her_consent(multi, e, act, attempt, yes),
+    do:
+      Multi.insert(
+        multi,
+        :her_consent,
+        %HerConsent{
+          resident_id: e.id,
+          episode: e.episode,
+          act: act,
+          attempt: attempt || 0,
+          yes: yes,
+          lapsed: Map.get(e, :lapsed) == true,
+          note: e.note,
+          via: e.via,
+          at: e.at
+        },
+        on_conflict: :nothing,
+        conflict_target: [:resident_id, :episode, :act, :attempt]
       )
 
   defp question(multi, e, state),

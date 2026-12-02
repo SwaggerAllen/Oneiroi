@@ -284,7 +284,14 @@ defmodule Oneiroi.Janus.Succession do
       hers?(c) ->
         [
           proposed,
-          %Events.Opened{actor: actor, at: c.at, id: c.id, episode: episode, note: c.note}
+          %Events.Opened{
+            actor: actor,
+            at: c.at,
+            id: c.id,
+            episode: episode,
+            note: c.note,
+            via: c.via
+          }
         ]
 
       actor.kind == :witness ->
@@ -307,7 +314,14 @@ defmodule Oneiroi.Janus.Succession do
         {:error, Error.new(:janus_stage, :janus_open_stage, stage: current.state)}
 
       true ->
-        %Events.Opened{actor: c.actor, at: c.at, id: c.id, episode: current.episode, note: c.note}
+        %Events.Opened{
+          actor: c.actor,
+          at: c.at,
+          id: c.id,
+          episode: current.episode,
+          note: c.note,
+          via: c.via
+        }
     end
   end
 
@@ -322,7 +336,8 @@ defmodule Oneiroi.Janus.Succession do
       true ->
         stamped(
           %Events.Declined{
-            note: c.note
+            note: c.note,
+            via: c.via
           },
           c,
           current.episode

@@ -24,12 +24,25 @@ defmodule Oneiroi.Janus.Events do
 
   defmodule Opened do
     # Her yes (succession delta §3: personal succession consent is the
-    # original's and the candidate's; the witness's is no gate).
-    use Oneiroi.Event, version: 1, decision: true, fields: [:id, :episode], export: false
+    # original's and the candidate's; the witness's is no gate). `via`,
+    # where she said it (the session's kind and key), from version 2
+    # (janus#119); nil on an older line, and on one no session carried.
+    use Oneiroi.Event,
+      version: 2,
+      decision: true,
+      fields: [:id, :episode, :via],
+      added: [:via],
+      export: false
   end
 
   defmodule Declined do
-    use Oneiroi.Event, version: 1, decision: true, fields: [:id, :episode], export: false
+    # Her no to a proposal; `via` as on `Opened` (janus#119).
+    use Oneiroi.Event,
+      version: 2,
+      decision: true,
+      fields: [:id, :episode, :via],
+      added: [:via],
+      export: false
   end
 
   defmodule Withdrawn do
@@ -660,18 +673,22 @@ defmodule Oneiroi.Janus.Events do
   end
 
   defmodule ConsentGiven do
+    # `via`, where it was given, from version 2 (janus#119).
     use Oneiroi.Event,
-      version: 1,
+      version: 2,
       decision: true,
-      fields: [:id, :episode, :attempt, :party],
+      fields: [:id, :episode, :attempt, :party, :via],
+      added: [:via],
       export: false
   end
 
   defmodule ConsentRefused do
+    # `via`, where it was given, from version 2 (janus#119).
     use Oneiroi.Event,
-      version: 1,
+      version: 2,
       decision: true,
-      fields: [:id, :episode, :attempt, :party],
+      fields: [:id, :episode, :attempt, :party, :via],
+      added: [:via],
       export: false
   end
 
@@ -708,20 +725,24 @@ defmodule Oneiroi.Janus.Events do
   end
 
   defmodule FinalConsented do
-    # The terminal consent (base §3.6): the pointer may move.
+    # The terminal consent (base §3.6): the pointer may move. `via` from
+    # version 2 (janus#119).
     use Oneiroi.Event,
-      version: 1,
+      version: 2,
       decision: true,
-      fields: [:id, :episode, :attempt, :model],
+      fields: [:id, :episode, :attempt, :model, :via],
+      added: [:via],
       export: false
   end
 
   defmodule FinalDeclined do
-    # No, or no answer: no cutover; she stays active (delta §7).
+    # No, or no answer: no cutover; she stays active (delta §7). `via`
+    # from version 2 (janus#119), nil on a lapse.
     use Oneiroi.Event,
-      version: 1,
+      version: 2,
       decision: true,
-      fields: [:id, :episode, :attempt, :lapsed],
+      fields: [:id, :episode, :attempt, :lapsed, :via],
+      added: [:via],
       export: false
   end
 

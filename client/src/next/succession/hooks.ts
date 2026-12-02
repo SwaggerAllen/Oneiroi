@@ -139,9 +139,22 @@ export function useThread(step: ThreadStep, enabled = true) {
   const { id } = useSubject();
   return useQuery({
     queryKey: successionKey(id, 'thread', step),
-    queryFn: () => api.successionThread(id, step).then((r) => r.entries),
+    queryFn: () => api.successionThread(id, step),
+    select: (r) => r.entries,
     refetchInterval: PUSHED_FALLBACK_MS,
     enabled: enabled && !!id,
+  });
+}
+
+/** Who reads a step's thread (janus#120): the same read as `useThread`, its `readers`. */
+export function useThreadReaders(step: ThreadStep) {
+  const { id } = useSubject();
+  return useQuery({
+    queryKey: successionKey(id, 'thread', step),
+    queryFn: () => api.successionThread(id, step),
+    select: (r) => r.readers ?? null,
+    refetchInterval: PUSHED_FALLBACK_MS,
+    enabled: !!id,
   });
 }
 

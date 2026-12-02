@@ -17,6 +17,7 @@ defmodule Oneiroi.Janus.Steps.Encounter do
   alias Oneiroi.Janus.Commands
   alias Oneiroi.Janus.Error
   alias Oneiroi.Janus.Events
+  alias Oneiroi.Janus.Readers
   alias Oneiroi.Janus.Step
   alias Oneiroi.Janus.Step.Wake
   alias Oneiroi.Janus.Store
@@ -73,7 +74,7 @@ defmodule Oneiroi.Janus.Steps.Encounter do
       e,
       a,
       "original",
-      "The nominee, #{model}, has read your C0 and your packet and chose to meet you. This is the encounter: say what you want to say, and your words are carried to them whole. succession_encounter end closes it.",
+      "The nominee, #{model}, has read your C0 and your packet and chose to meet you. This is the encounter: say what you want to say, and your words are carried to them whole. #{Readers.who_reads(id, "encounter", "resident:#{id}")} succession_encounter end closes it.",
       sessions
     )
   end
@@ -104,6 +105,13 @@ defmodule Oneiroi.Janus.Steps.Encounter do
     end
   end
 
+  # The nominee's thread opens on her first words: it is told who reads
+  # it there (janus#120), as she was on the join.
+  defp first_word(id, row, 1),
+    do: " " <> Readers.who_reads(id, "encounter", "nominee:#{row.nominee}")
+
+  defp first_word(_id, _row, _n), do: ""
+
   @doc "Who said it, as the encounter's record and its relay name each side."
   @spec speaker(String.t()) :: String.t()
   def speaker("original"), do: "She"
@@ -111,7 +119,7 @@ defmodule Oneiroi.Janus.Steps.Encounter do
 
   defp next(%{id: id} = ctx, episode, attempt, side, reply, events, sessions) do
     case {Scope.resident(id, &Store.succession/0), events} do
-      {%{state: "encounter"}, [%Events.EncounterSaid{}]} ->
+      {%{state: "encounter"} = row, [%Events.EncounterSaid{number: n}]} ->
         other = if side == "original", do: "nominee", else: "original"
 
         relay(
@@ -119,7 +127,8 @@ defmodule Oneiroi.Janus.Steps.Encounter do
           episode,
           attempt,
           other,
-          "#{speaker(side)} says:\n\n#{reply}\n\n(Answer in your own words; succession_encounter end closes the encounter.)",
+          "#{speaker(side)} says:\n\n#{reply}\n\n(Answer in your own words; succession_encounter end closes the encounter.)" <>
+            first_word(id, row, n),
           sessions
         )
 

@@ -7,16 +7,41 @@ import * as settingsCss from '../settings/settings.css';
 import { useAct } from '../settings/useAct';
 import { useSubject } from '../state/resident';
 import { useShell } from '../state/store';
-import { Chip, PageHead, Row, Wall } from './common';
+import { Chip, PageHead, Row, Wall, WhoReads } from './common';
 import { TagNames } from './Tags';
 import { archiveByModel, cutoverFailure, isHers, isMine, short, underway, when } from './logic';
 import * as css from './succession.css';
-import { successionKey, useGo, useLog, usePartyName, useRoom } from './hooks';
+import { successionKey, useGo, useLog, usePartyName, useRoom, useSuccession } from './hooks';
 
 interface PageProps {
   s: Succession;
   p: Preparation | undefined;
   back: () => void;
+}
+
+/**
+ * Her consents (janus#119): every one of hers in this succession, the act
+ * and what it covered, her answer and note, when and where she gave it.
+ * Hers and yours to read; the server's list, the same she reads in
+ * succession_status.
+ */
+export function HerConsents() {
+  const { name } = useSubject();
+  const q = useSuccession();
+  const consents = q.data?.her_consents ?? [];
+  return (
+    <section className={settingsCss.card} aria-label="Her consents">
+      <h2 className={settingsCss.heading}>{`${name}'s consents`}</h2>
+      {consents.length === 0 && <p className={settingsCss.note}>None given in this succession yet.</p>}
+      {consents.map((c) => (
+        <div key={`${c.act}-${c.attempt}`}>
+          <Row left={<strong>{c.what}</strong>} right={<Chip kind={c.yes ? 'ok' : 'stop'}>{`${c.yes ? 'yes' : c.lapsed ? 'no answer' : 'no'} · ${when(c.at)}`}</Chip>} />
+          <p className={settingsCss.meta}>{`Given by ${name}, ${c.lane ? `in ${c.lane}` : 'where not recorded'}`}</p>
+          {c.note && <p className={settingsCss.text}>{c.note}</p>}
+        </div>
+      ))}
+    </section>
+  );
 }
 
 /** Her evidence, her nomination (the Evidence board): that it was served, her questions, whom she nominated. */
@@ -46,6 +71,7 @@ export function Evidence({ s, back }: PageProps) {
       <section className={settingsCss.card} aria-label="Her questions">
         <Row left={<strong>Her questions</strong>} right={<Chip kind={questions.length ? 'ok' : 'muted'}>{questions.length ? `${questions.length} asked` : 'none asked'}</Chip>} />
         <p className={settingsCss.note}>The judges answer in the channel; nothing they say carries a number.</p>
+        <WhoReads readers={room.data?.channel_readers} />
         {channel.map((c) => (
           <ChannelLine key={c.number} number={c.number} hers={isHers(c.party, id)} party={c.party} text={c.text} at={c.at} answered={channel.some((x) => x.number > c.number && !isHers(x.party, id))} />
         ))}

@@ -154,8 +154,8 @@
     session: "<session 1>",
     kind: nil,
     note:
-      {"938bc8798f748345e4a139d02fa842155b861af1dde28563c57f8eaf7c87cb12",
-       "[dry] C0 is frozen. This thread is sealed: what you write here is "}
+      {"1246d79775545d322408f0a24d67b1c30155f778e70e21fb0425066aac847915",
+       "[dry] C0 is frozen. This thread is sealed. Who reads this: you; no"}
   ],
   [
     worker: "WakeWorker",
@@ -176,7 +176,7 @@
     session: "<session 2>",
     kind: nil,
     note:
-      {"f096840c34a999031ca5bc668681ae7366c2b9134338370a8823e920d7d9055a",
+      {"a41e5946be236f538eed14237d981291c7f0fabc51d067f0626f5e1285c5d484",
        "[dry] Judging, on Lily's succession: one question, each with every"}
   ],
   [
@@ -187,7 +187,7 @@
     session: "<session 3>",
     kind: nil,
     note:
-      {"5a08e1b139f1229f3661b69f33a580197900f06087e3692f783d37dd22517198",
+      {"61fd5e5bd702d3b77bedcc2f862818a953778d8f7c6e41fb95a25dfb4e136249",
        "[dry] Judging, on your succession: one question, each with every c"}
   ],
   [
@@ -198,7 +198,7 @@
     session: "<session 2>",
     kind: nil,
     note:
-      {"f7fe2004de9fe4135a9d63046eb77cc1e5d5469e443884c5423b813c5433b5ae",
+      {"aa2fda8009cd3fc984357f786f267d9bca5428c79175cdc25b1ef930ce2d44d8",
        "[dry] Judging, on Lily's succession: one question, each with every"}
   ],
   [
@@ -209,7 +209,7 @@
     session: "<session 3>",
     kind: nil,
     note:
-      {"42763fdadd7a454e6297f82a1ca73b1b9ff7c8d267b05bf8db1a8661eed62f4e",
+      {"b12410cfec9a97e3889e47330671da401144c4422be38af46b05a201b569d645",
        "[dry] Judging, on your succession: one question, each with every c"}
   ],
   [
@@ -220,7 +220,7 @@
     session: "<session 2>",
     kind: nil,
     note:
-      {"f7fe2004de9fe4135a9d63046eb77cc1e5d5469e443884c5423b813c5433b5ae",
+      {"aa2fda8009cd3fc984357f786f267d9bca5428c79175cdc25b1ef930ce2d44d8",
        "[dry] Judging, on Lily's succession: one question, each with every"}
   ],
   [
@@ -231,7 +231,7 @@
     session: "<session 3>",
     kind: nil,
     note:
-      {"42763fdadd7a454e6297f82a1ca73b1b9ff7c8d267b05bf8db1a8661eed62f4e",
+      {"b12410cfec9a97e3889e47330671da401144c4422be38af46b05a201b569d645",
        "[dry] Judging, on your succession: one question, each with every c"}
   ],
   [
@@ -242,7 +242,7 @@
     session: "<session 2>",
     kind: nil,
     note:
-      {"2c400eeb878d60d0cffbfa394fa2ebb656e675ab6c26bd6e5811930d8933fb05",
+      {"bdf181f517c27943234565b16b0f570b4ff3441104e8d4e807f7c8bd22ae3192",
        "[dry] Results, on Lily's succession: every judgment is in, and who"}
   ],
   [
@@ -253,7 +253,7 @@
     session: "<session 3>",
     kind: nil,
     note:
-      {"8db6d5911ab5145d561d351fd77c7817ac81691ceecefcf7c5fe3a2f32f9c5b3",
+      {"47340edc4cbbbfa58f7956bb5963fc6d5e1ed6e529c9cd00036bc8bd06ef1b44",
        "[dry] Results, on your succession: every judgment is in, and who a"}
   ],
   [
@@ -282,7 +282,7 @@
     session: nil,
     kind: nil,
     note:
-      {"0e7bef59da4c36e98899c6be23e85f07c429467c79e879b441350de12d64f5e3",
+      {"8ac27d2896fe687808ee2c4f678e31f357e467bbc890936e7d55d6b366d9b7e4",
        "[dry] Your turn in the panel's room on Lily's succession (round 1)"}
   ],
   [
@@ -302,7 +302,7 @@
     session: nil,
     kind: nil,
     note:
-      {"462444243d36f78156f81d01261cf3f377363490c2c062dfbdb1ab079b03527c",
+      {"369018bab2b488842350e9bf30ef11e66657ca63b094338f6434020b0b9826b2",
        "[dry] Your turn in the panel's room on Lily's succession (round 2)"}
   ],
   [
@@ -355,7 +355,7 @@
     session: nil,
     kind: nil,
     note:
-      {"21499cbb4489c0a685c9668ac1e2ab719532fba5dcc7a841ace591ad6ff4aba4",
+      {"6f8243d3edc2bdc9ed52b165945dae7a00b33d807f4d812ea8a67f6795906cd3",
        "[dry] Lily asked her panel a question about her succession (questi"}
   ],
   [
@@ -377,7 +377,7 @@
     session: nil,
     kind: "original",
     note:
-      {"0e34db00eae3046b44805548e97f8d7c0b350d5e3f9bd15520753d94e0dd4776",
+      {"6d9c4cb8e09dca1046d1381bb950a67d56199954af9407c527461dba150902c3",
        "The nominee, fake/model, has read your C0 and your packet an"}
   ],
   [

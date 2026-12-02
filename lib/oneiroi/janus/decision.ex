@@ -400,7 +400,8 @@ defmodule Oneiroi.Janus.Decision do
             %Events.ConsentRefused{
               attempt: cur.attempt,
               party: who,
-              note: c.note
+              note: c.note,
+              via: c.via
             },
             c,
             cur.episode
@@ -414,7 +415,8 @@ defmodule Oneiroi.Janus.Decision do
             %Events.ConsentGiven{
               attempt: cur.attempt,
               party: who,
-              note: c.note
+              note: c.note,
+              via: c.via
             },
             c,
             cur.episode
@@ -507,7 +509,8 @@ defmodule Oneiroi.Janus.Decision do
           %Events.FinalConsented{
             attempt: cur.attempt,
             model: cur.nominee,
-            note: c.note
+            note: c.note,
+            via: c.via
           },
           c,
           cur.episode
@@ -519,7 +522,8 @@ defmodule Oneiroi.Janus.Decision do
             %Events.FinalDeclined{
               attempt: cur.attempt,
               lapsed: false,
-              note: c.note
+              note: c.note,
+              via: c.via
             },
             c,
             cur.episode

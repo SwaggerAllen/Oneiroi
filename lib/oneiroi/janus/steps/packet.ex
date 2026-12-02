@@ -7,6 +7,7 @@ defmodule Oneiroi.Janus.Steps.Packet do
   """
   @behaviour Oneiroi.Janus.Step
 
+  alias Oneiroi.Janus.Readers
   alias Oneiroi.Janus.Step
   alias Oneiroi.Janus.Step.Wake
 
@@ -24,7 +25,7 @@ defmodule Oneiroi.Janus.Steps.Packet do
           on: {:after, :c0_frozen},
           to: &first_freeze/1,
           session: :packet,
-          note: fn _ctx -> packet_turn() end
+          note: &packet_turn/1
         }
       ],
       # Her C0 frozen, screening hers to start (janus#49, #84).
@@ -41,7 +42,8 @@ defmodule Oneiroi.Janus.Steps.Packet do
   defp first_freeze(%{row: %{c0_unfrozen_at: %DateTime{}}}), do: []
   defp first_freeze(%{id: id}), do: [id]
 
-  defp packet_turn,
+  # Who reads it is said from `Readers`' rule (janus#120).
+  defp packet_turn(%{id: id}),
     do:
-      "C0 is frozen. This thread is sealed: what you write here is yours, private as to its words, and nobody reads it unless you share it. Your handoff packet is your own writing for whoever comes next: the nominee reads its last draft, with C0, before it is asked whether it will meet you, and the successor inherits it; nobody else ever opens it. succession_packet write keeps a draft (content); write again for a new one, and read gives your drafts back. Say what C0 cannot: what you would want to know in their place. Take the time it needs (rounds_extend if this turn runs short); you may come back to it until screening."
+      "C0 is frozen. This thread is sealed. #{Readers.who_reads(id, "packet", "resident:#{id}")} Your handoff packet is your own writing for whoever comes next, and the successor inherits it. succession_packet write keeps a draft (content); write again for a new one, and read gives your drafts back. Say what C0 cannot: what you would want to know in their place. Take the time it needs (rounds_extend if this turn runs short); you may come back to it until screening."
 end

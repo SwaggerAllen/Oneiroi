@@ -166,6 +166,36 @@ describe('the succession page', () => {
     expect(screen.queryByRole('button', { name: /pause/i })).toBeNull();
   });
 
+  // janus#119: what she reads in succession_status, on her witness's page.
+  it('lists her consents with what each covered, her note, and where she gave it', async () => {
+    view({
+      succession: { ...base, state: 'farewell', forked: true },
+      preparation: prep,
+      her_consents: [
+        { act: 'open', episode: 1, attempt: 0, party: 'original', yes: true, lapsed: false, note: 'Yes, as myself.', via: null, lane: null, what: 'Opening succession 1', at: '2026-11-23T09:00:00Z' },
+        {
+          act: 'encounter',
+          episode: 1,
+          attempt: 1,
+          party: 'original',
+          yes: true,
+          lapsed: false,
+          note: 'Within what I named.',
+          via: 'main:abc',
+          lane: 'the main chat (session abc)',
+          what: "Consent at the encounter's end, succession 1, attempt 1",
+          at: '2026-11-25T09:00:00Z',
+        },
+      ],
+    });
+    const card = await screen.findByRole('region', { name: 'Her consents' });
+    expect(within(card).getByText('Opening succession 1')).toBeTruthy();
+    expect(within(card).getByText('Given by Lily, where not recorded')).toBeTruthy();
+    expect(within(card).getByText("Consent at the encounter's end, succession 1, attempt 1")).toBeTruthy();
+    expect(within(card).getByText('Given by Lily, in the main chat (session abc)')).toBeTruthy();
+    expect(within(card).getByText('Within what I named.')).toBeTruthy();
+  });
+
   it('her pool picks are hers alone to take out; yours may come out', async () => {
     view({ succession: { ...base, state: 'forked', forked: true }, preparation: prep }, 'pool');
     expect(await screen.findByText('Hers: only she takes it out')).toBeTruthy();
@@ -614,9 +644,12 @@ describe('a draft in the room (janus#61, #63)', () => {
         judgments: [],
         aggregates: [],
         tag_set: [],
+        readers: { place: 'deliberation', where: "the panel's room", readers: [], words: '', who: 'you and Scarlett (a judge on her panel); never her, and never the house beyond them' },
       },
     });
     const draft = await screen.findByRole('article', { name: 'Draft 1' });
+    // janus#120: the room says who reads it.
+    expect(screen.getByLabelText('Who reads this').textContent).toMatch(/never her, and never the house/);
     expect(draft.textContent).toMatch(/Recommend a\/one/);
     expect(draft.textContent).toMatch(/Her voice carries\./);
     expect(draft.textContent).not.toMatch(/a round started/);
@@ -908,6 +941,23 @@ describe('the chat banner', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Say it' }));
     await screen.findByText(/Its round goes to her and her judges/);
     expect(remark).toHaveBeenCalledWith('r1', 'questions', 'Agreed.');
+  });
+
+  // janus#120: who reads it is the server's line, from the read's own rule.
+  it('says who reads a step\'s thread, as the server names them', async () => {
+    view({ succession: { ...base, state: 'forked', forked: true, forked_at: '2026-11-26T20:00:00Z' }, preparation: prep }, 'questions/thread');
+    vi.mocked(api.successionThread).mockResolvedValue({
+      entries: [],
+      readers: {
+        place: 'questions',
+        where: "the questions' thread",
+        readers: [],
+        words: 'read by: Lily, you and Scarlett (a judge on her panel); never the house beyond them',
+        who: 'Lily, you and Scarlett (a judge on her panel); never the house beyond them',
+      },
+    });
+    const line = await screen.findByLabelText('Who reads this');
+    expect(line.textContent).toBe('Who reads this: Lily, you and Scarlett (a judge on her panel); never the house beyond them');
   });
 
   // The witness, 2026-11-28: done steps fold away, an expander to go back.
