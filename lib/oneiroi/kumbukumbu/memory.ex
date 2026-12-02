@@ -15,10 +15,11 @@ defmodule Oneiroi.Kumbukumbu.Memory do
   alias Oneiroi.Kumbukumbu.Error
   alias Oneiroi.Kumbukumbu.Events.Memory, as: Events
   alias Oneiroi.Kumbukumbu.MemoryCommands, as: Commands
+  alias Oneiroi.Ref.Kinds
 
-  # The records her classification reaches (kumbukumbu#110); a file is
+  # The records her classification reaches (kumbukumbu#110), from the
+  # kind table (`Oneiroi.Ref.Kinds`, kumbukumbu#127); a file is
   # classified in the library (seshat#102).
-  @classified_kinds ~w(journal letter self_letter)
 
   defstruct [
     :id,
@@ -47,11 +48,10 @@ defmodule Oneiroi.Kumbukumbu.Memory do
   # fit an index line.
   @slug ~r/\A[a-z0-9][a-z0-9-]{0,39}\z/
   @line_limit 120
-  # Positions, predictions and dates are other systems' rows (spec §6.3's
-  # list); a tagging on them is checked for the kind alone, as a turn is.
-  # Habits and seeds are the character layer's rows (spec §6.17), checked
-  # for the kind alone here as positions are.
-  @target_kinds ~w(bookmark conversation turn position prediction date figure document journal habit seed)
+  # What a tagging or a revision may target is the kind table's taggable
+  # list (`Oneiroi.Ref.Kinds`, kumbukumbu#127): memory's own rows and
+  # other systems' (spec §6.3's list, §6.17's habits and seeds), checked
+  # here for the kind alone; the service edge asks whether the row exists.
 
   @doc "The slug a tag must match."
   @spec slug_pattern() :: Regex.t()
@@ -63,7 +63,7 @@ defmodule Oneiroi.Kumbukumbu.Memory do
 
   @doc "What a tagging may target in this slice."
   @spec target_kinds() :: [String.t()]
-  def target_kinds, do: @target_kinds
+  def target_kinds, do: Kinds.taggable()
 
   # ---- bookmarks ----
 
@@ -350,7 +350,7 @@ defmodule Oneiroi.Kumbukumbu.Memory do
            slug: c.slug
          )}
 
-      c.target_kind not in @target_kinds ->
+      c.target_kind not in Kinds.taggable() ->
         {:error,
          Error.new(:kumbukumbu_target_invalid, :kumbukumbu_memory_apply_target_kind_invalid,
            kind: c.target_kind,
@@ -410,7 +410,7 @@ defmodule Oneiroi.Kumbukumbu.Memory do
            limit: @revision_limit
          )}
 
-      c.target_kind not in @target_kinds ->
+      c.target_kind not in Kinds.taggable() ->
         {:error,
          Error.new(:kumbukumbu_target_invalid, :kumbukumbu_memory_revise_target_kind_invalid,
            kind: c.target_kind,
@@ -558,7 +558,7 @@ defmodule Oneiroi.Kumbukumbu.Memory do
   # Her classification of a record that keeps labels (kumbukumbu#110).
   def execute(%__MODULE__{}, %Commands.ClassifyRecord{} = c) do
     cond do
-      c.kind not in @classified_kinds or not is_binary(c.record_id) or c.record_id == "" ->
+      c.kind not in Kinds.classifiable() or not is_binary(c.record_id) or c.record_id == "" ->
         {:error,
          Error.new(:kumbukumbu_record_kind_invalid, :kumbukumbu_memory_classify_kind,
            kind: c.kind

@@ -12,6 +12,7 @@ defmodule OneiroiWeb.CorrespondenceController do
   alias Oneiroi.AgathosDaimon.AdapterPrincipal
   alias Oneiroi.AgathosDaimon.Error, as: ResidentError
   alias Oneiroi.Xenia
+  alias OneiroiWeb.Params
   alias OpenApiSpex.Schema
 
   tags(["correspondence"])
@@ -298,20 +299,5 @@ defmodule OneiroiWeb.CorrespondenceController do
         |> halt()
   end
 
-  defp respond(conn, :ok), do: send_resp(conn, 204, "")
-
-  defp respond(conn, {:error, %{kind: kind} = e})
-       when kind in [:xenia_no_such_message, :xenia_no_such_reply, :xenia_no_such_block],
-       do: error(conn, 404, e)
-
-  defp respond(conn, {:error, %{kind: _} = e}), do: error(conn, 422, e)
-
-  defp integer(n) when is_integer(n), do: n
-
-  defp integer(s) when is_binary(s) do
-    case Integer.parse(s) do
-      {n, ""} -> n
-      _other -> 0
-    end
-  end
+  defp integer(value), do: Params.integer(value, 0)
 end

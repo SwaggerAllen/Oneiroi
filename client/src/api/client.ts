@@ -1196,7 +1196,7 @@ export const api = {
   regressionRuns: (residentId: string) =>
     call<RegressionRun[]>('GET', `/v1/residents/${residentId}/regression/runs`),
   // Answers at once with the run's ref; the cards arrive on the run's
-  // channel (`joinRun`) as the background job records them.
+  // channel (`Live.run`) as the background job records them.
   startRun: (residentId: string, models: string[], tests: number[] | 'all') =>
     call<{ ref: string }>(
       'POST',

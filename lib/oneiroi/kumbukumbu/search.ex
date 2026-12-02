@@ -2,7 +2,8 @@ defmodule Oneiroi.Kumbukumbu.Search do
   @moduledoc """
   Memory's halves of the one search (kumbukumbu#59): the words of the
   transcripts, the bookmarks by their line, summary and tags, and what
-  her memory would surface for the words. The web layer interleaves
+  her memory would surface for the words. The library's search
+  (`Oneiroi.Seshat.Search`) interleaves
   them with the library's (seshat#53); each half ranks its own.
 
   None of them lists a private, unshared session's words (spec §6.3):

@@ -12,6 +12,8 @@ import { batched, loadOutbox, update } from '../chat/outbox';
 import { useGenerations } from '../state/generations';
 import { useShell } from '../state/store';
 import type { Live, SessionEvents } from './live';
+import { chatKey } from '../chat/keys';
+import { residentKey } from '../state/keys';
 
 const working = (residentId: string) => {
   const p = useShell.getState().presences[residentId];
@@ -22,7 +24,7 @@ const working = (residentId: string) => {
 export function eventsFor(residentId: string, key: string, queries: QueryClient): SessionEvents {
   const { patch } = useGenerations.getState();
   const { setPresence } = useShell.getState();
-  const newest = () => queries.invalidateQueries({ queryKey: ['resident', residentId, 'chat', key, 'newest'] });
+  const newest = () => queries.invalidateQueries({ queryKey: chatKey(residentId, key, 'newest') });
 
   return {
     joined: ({ running, queued }) => {
@@ -34,7 +36,7 @@ export function eventsFor(residentId: string, key: string, queries: QueryClient)
       if (!running && working(residentId)) setPresence({ residentId, state: 'idle' });
       // Whatever landed while nobody listened.
       void newest();
-      void queries.invalidateQueries({ queryKey: ['resident', residentId, 'capture-failures'] });
+      void queries.invalidateQueries({ queryKey: residentKey(residentId, 'capture-failures') });
     },
     started: (ref) => {
       // Her reply is not streamed (the witness, 2026-11-21): the turn shows
@@ -57,7 +59,7 @@ export function eventsFor(residentId: string, key: string, queries: QueryClient)
       setPresence({ residentId, state: 'idle', lastReply: new Date().toISOString() });
     },
     failed: (ref, reason) => {
-      void queries.invalidateQueries({ queryKey: ['resident', residentId, 'capture-failures'] });
+      void queries.invalidateQueries({ queryKey: residentKey(residentId, 'capture-failures') });
       patch(residentId, (g) => ({ stream: null, outbox: update(g.outbox, ref, { state: 'failed', error: reason }) }));
       setPresence({ residentId, state: 'idle' });
     },
@@ -73,7 +75,7 @@ export function useGenerationWatcher(live: Live, residentIds: string[]) {
     const leaves: Array<() => void> = [];
     for (const id of ids ? ids.split(',') : []) {
       void queries
-        .fetchQuery({ queryKey: ['resident', id, 'chat', 'main'], queryFn: () => api.mainSession(id), staleTime: Infinity })
+        .fetchQuery({ queryKey: chatKey(id, 'main'), queryFn: () => api.mainSession(id), staleTime: Infinity })
         .then(({ key }) => {
           if (stopped) return;
           useGenerations.getState().patch(id, (g) => (g.key === key ? {} : { key, outbox: loadOutbox(key) }));

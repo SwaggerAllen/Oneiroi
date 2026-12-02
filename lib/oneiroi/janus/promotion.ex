@@ -38,11 +38,11 @@ defmodule Oneiroi.Janus.Promotion do
   alias Oneiroi.Janus.Roster
   alias Oneiroi.Janus.Store
   alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Ref
   alias Oneiroi.Scope
   alias Oneiroi.Seshat
   alias Oneiroi.SimaQian
 
-  @cite ~r{\A(?<slug>[a-z0-9][a-z0-9-]*):(?<rest>.+)\z}
   # The rows a citation names that are no file of hers (seshat#14's
   # record kinds): C0 promotes whole files.
   @rows ~w(position prediction habit seed commitment date figure web doc memory)
@@ -164,10 +164,10 @@ defmodule Oneiroi.Janus.Promotion do
 
   defp hers(resident_id, citation) do
     with {:ok, %{slug: slug}} <- AgathosDaimon.fetch(resident_id),
-         %{"slug" => ^slug, "rest" => rest} <- Regex.named_captures(@cite, citation) do
+         {:ok, ^slug, rest} <- Ref.split(citation) do
       rest |> String.split("#") |> hd() |> String.split("/", trim: true) |> by_kind()
     else
-      %{"slug" => other} ->
+      {:ok, other, _rest} ->
         {:error,
          Error.new(:janus_c0_unresolved, :janus_c0_cite_other,
            named:

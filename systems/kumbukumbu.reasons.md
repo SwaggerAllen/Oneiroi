@@ -890,3 +890,28 @@ read the words, not the ones who were there when the workspace opened.
 
 ## #125
 The labels were already kept at the grain the ruling needs; what was missing was asking the check at that grain. Calling the same check part by part keeps one rule for what may reach an audience and leaves Janus to decide what to do with the answer. Reading a journal day by its rows rather than by its file follows from the file being a rendering of the rows: no turn writes it, so its provenance is empty, and judging it by that refused every day as unclassified.
+
+## #126
+Each cause is the same mistake in a different place: a reference parsed
+for its number and its slug thrown away. A slug-less number is only ever
+safe inside one resident's scope, and the projector and C0's renderer
+both took a slug-bearing citation and read the number in a scope the
+slug did not name. Checking the slug where the number is read, rather
+than at some later edge, is what keeps a door, a label or a rendered
+bundle from being another resident's under her name. The nested scope
+is the platform-wide version of the same thing: the process said one
+resident while the connection said everyone, and the database is the
+enforcement, so the connection must say what the process says. Each
+test gives two residents the same number and touches one, because the
+tenancy test that missed the prediction bleed (conventions §12) gave
+none the same number.
+
+## #127
+Eleven kinds were written into the aggregate and three into the route
+and the service edge, and nothing said which was meant; the witness
+ruled the eleven, and that the table, not a hand list, is the source,
+so the next kind (and the graph language after it) reads one place.
+The owners of most of those rows read memory, so asking them directly
+would be a dependency cycle; a port answered by the library, which
+already resolves every one of them for a citation, keeps one answer to
+"does this row exist" for a citation and a tag alike.

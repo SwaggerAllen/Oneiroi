@@ -12,6 +12,7 @@ import { Spans } from './Spans';
 import { Triage } from './Triage';
 import { useOp } from './useOp';
 import * as css from './operator.css';
+import { operatorKey } from './keys';
 
 type Tab = 'queue' | 'status' | 'spans' | 'door' | 'roles' | 'invites' | 'triage';
 const TABS: Tab[] = ['queue', 'status', 'spans', 'door', 'roles', 'invites', 'triage'];
@@ -71,9 +72,9 @@ export function Operator() {
 
 function Status() {
   const { id, name } = useSubject();
-  const platform = useQuery({ queryKey: ['operator', 'platform'], queryFn: api.platform });
-  const failures = useQuery({ queryKey: ['operator', 'failures'], queryFn: api.opsFailures });
-  const beats = useQuery({ queryKey: ['operator', 'heartbeats', id], queryFn: () => api.heartbeats(id), enabled: !!id });
+  const platform = useQuery({ queryKey: operatorKey('platform'), queryFn: api.platform });
+  const failures = useQuery({ queryKey: operatorKey('failures'), queryFn: api.opsFailures });
+  const beats = useQuery({ queryKey: operatorKey('heartbeats', id), queryFn: () => api.heartbeats(id), enabled: !!id });
   return (
     <>
       <section className={css.card}>
@@ -117,7 +118,7 @@ const GATES: { state: GateState; line: string }[] = [
 
 /** The front door (gaia#16), set with a recorded note. Roles have their own tab. */
 function Door() {
-  const platform = useQuery({ queryKey: ['operator', 'platform'], queryFn: api.platform });
+  const platform = useQuery({ queryKey: operatorKey('platform'), queryFn: api.platform });
   const op = useOp();
   const [note, setNote] = useState('');
   const gate = platform.data?.gate;
@@ -138,7 +139,7 @@ function Door() {
             className={css.button}
             title={g.line}
             disabled={!note.trim() || g.state === gate?.state || op.busy}
-            onClick={() => void op.run(() => api.setGate(g.state, note.trim()).then(() => `The front door is ${g.state}.`), ['operator', 'platform']).then((ok) => ok && setNote(''))}
+            onClick={() => void op.run(() => api.setGate(g.state, note.trim()).then(() => `The front door is ${g.state}.`), operatorKey('platform')).then((ok) => ok && setNote(''))}
           >
             {g.state}
           </button>

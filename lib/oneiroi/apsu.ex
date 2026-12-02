@@ -17,6 +17,7 @@ defmodule Oneiroi.Apsu do
   alias Ecto.Adapters.SQL
   alias Oneiroi.Apsu.Error
   alias Oneiroi.Apsu.Health
+  alias Oneiroi.Apsu.Notices
   alias Oneiroi.Apsu.Queue
   alias Oneiroi.Apsu.SpanReads
   alias Oneiroi.Apsu.Spans
@@ -363,6 +364,10 @@ defmodule Oneiroi.Apsu do
       entries -> [{Oban.Plugins.Cron, crontab: entries}, lifeline]
     end
   end
+
+  @doc "Every stream name a change notice can carry (apsu#46), for the client's table held to it."
+  @spec notice_streams() :: [String.t()]
+  defexport(notice_streams(), do: Notices.streams())
 
   @doc "The slowest span rows in a window (apsu#28): `hours`, `name`, `kind`, `subject`, `trace_id`, `min_ms`, `limit`."
   @spec spans(map()) :: [map()]

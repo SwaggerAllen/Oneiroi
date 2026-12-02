@@ -10,6 +10,7 @@ import { MONTHS, monthCells, shiftMonth } from './calendar';
 import { Journal } from './Journal';
 import { Rhythm } from './Rhythm';
 import * as css from './time.css';
+import { timeKey } from './keys';
 
 /**
  * Time (ui-structures.md D): a telescoping calendar, and Rhythm, which
@@ -49,7 +50,7 @@ export function TimeTab({ path }: { path: string }) {
 
 function useToday(): string | undefined {
   const { id } = useSubject();
-  const schedule = useQuery({ queryKey: ['resident', id, 'time', 'schedule'], queryFn: () => api.schedule(id) });
+  const schedule = useQuery({ queryKey: timeKey(id, 'schedule'), queryFn: () => api.schedule(id) });
   return schedule.data?.day;
 }
 
@@ -63,7 +64,7 @@ function Month() {
   const from = cells.find((c) => c.day)?.day as string;
   const to = [...cells].reverse().find((c) => c.day)?.day as string;
   // One read for the month (sunna#48): her journal, the sessions and scenes, the schedule ahead.
-  const range = useQuery({ queryKey: ['resident', id, 'time', 'days', from], queryFn: () => api.days(id, from, to) });
+  const range = useQuery({ queryKey: timeKey(id, 'days', from), queryFn: () => api.days(id, from, to) });
   const byDay = new Map((range.data?.days ?? []).map((d) => [d.day, d]));
 
   return (
@@ -133,10 +134,10 @@ function Day({ day }: { day: string }) {
   const { id, name } = useSubject();
   const back = useShell((s) => s.back);
   const today = useToday();
-  const one = useQuery({ queryKey: ['resident', id, 'time', 'day', day], queryFn: () => api.days(id, day, day).then((r) => r.days[0]) });
+  const one = useQuery({ queryKey: timeKey(id, 'day', day), queryFn: () => api.days(id, day, day).then((r) => r.days[0]) });
   // Her entries in full, only for a day the range says she wrote in.
   const journal = useQuery({
-    queryKey: ['resident', id, 'time', 'journal', day],
+    queryKey: timeKey(id, 'journal', day),
     queryFn: () => api.journalDay(id, day).catch(() => ({ day, entries: [] })),
     enabled: one.data?.journal != null,
   });

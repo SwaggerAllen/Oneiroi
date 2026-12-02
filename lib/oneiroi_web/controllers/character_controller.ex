@@ -1,13 +1,13 @@
 defmodule OneiroiWeb.CharacterController do
   use OneiroiWeb, :controller
 
-  alias Oneiroi.AgathosDaimon.Error, as: ResidentError
   alias Oneiroi.Ethos
+  alias OneiroiWeb.Params
   alias OpenApiSpex.Schema
 
   tags(["character"])
 
-  plug(:witnessed)
+  plug(OneiroiWeb.Plugs.Witnessed, site: :agathos_daimon_web_character_not_witnessed)
 
   operation(:habits,
     summary: "The resident's habits with their habit and connection scores, ranked (spec §6.17)",
@@ -133,20 +133,6 @@ defmodule OneiroiWeb.CharacterController do
       )
 
   # Every route here is a resident's, read or written by its witness.
-  defp witnessed(%{params: %{"id" => id}} = conn, _opts) do
-    if witnesses?(conn, id),
-      do: conn,
-      else:
-        conn
-        |> error(
-          404,
-          ResidentError.new(
-            :agathos_daimon_not_witnessed,
-            :agathos_daimon_web_character_not_witnessed
-          )
-        )
-        |> halt()
-  end
 
   defp habit(h) do
     %{
@@ -194,20 +180,5 @@ defmodule OneiroiWeb.CharacterController do
     }
   end
 
-  defp respond(conn, :ok), do: send_resp(conn, 204, "")
-
-  defp respond(conn, {:error, %{kind: kind} = e})
-       when kind in [:ethos_no_such_habit, :ethos_no_such_commitment],
-       do: error(conn, 404, e)
-
-  defp respond(conn, {:error, %{kind: _} = e}), do: error(conn, 422, e)
-
-  defp integer(value) when is_integer(value), do: value
-
-  defp integer(value) when is_binary(value) do
-    case Integer.parse(value) do
-      {n, ""} -> n
-      _other -> 0
-    end
-  end
+  defp integer(value), do: Params.integer(value, 0)
 end

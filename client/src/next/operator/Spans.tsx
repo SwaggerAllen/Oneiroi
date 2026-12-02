@@ -4,6 +4,7 @@ import { api } from '../../api/client';
 import { SaidLine } from './parts';
 import { useOp } from './useOp';
 import * as css from './operator.css';
+import { operatorKey } from './keys';
 
 /**
  * What the span collector keeps (apsu#26; the witness, 2026-11-13: every
@@ -11,8 +12,8 @@ import * as css from './operator.css';
  * here), and the slowest units of the last day (apsu#28).
  */
 export function Spans() {
-  const platform = useQuery({ queryKey: ['operator', 'platform'], queryFn: api.platform });
-  const slow = useQuery({ queryKey: ['operator', 'spans'], queryFn: () => api.opsSpans() });
+  const platform = useQuery({ queryKey: operatorKey('platform'), queryFn: api.platform });
+  const slow = useQuery({ queryKey: operatorKey('spans'), queryFn: () => api.opsSpans() });
   const op = useOp();
   const policy = platform.data?.span_policy;
   const [mode, setMode] = useState<'all' | 'sample' | null>(null);
@@ -62,7 +63,7 @@ export function Spans() {
             disabled={!valid || op.busy}
             onClick={() =>
               void op
-                .run(() => api.setSpanPolicy(chosen, slowValue, percentValue, note.trim()).then((p) => (p.mode === 'all' ? 'Every unit is kept.' : `Sampling ${p.sample_percent}%, slow from ${p.slow_ms} ms.`)), ['operator', 'platform'])
+                .run(() => api.setSpanPolicy(chosen, slowValue, percentValue, note.trim()).then((p) => (p.mode === 'all' ? 'Every unit is kept.' : `Sampling ${p.sample_percent}%, slow from ${p.slow_ms} ms.`)), operatorKey('platform'))
                 .then((ok) => ok && setNote(''))
             }
           >

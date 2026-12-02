@@ -9,11 +9,16 @@ defmodule OneiroiWeb.FeedbackController do
 
   alias Oneiroi.Apsu.Ops
   alias Oneiroi.Gaia
+  alias OneiroiWeb.Params
   alias OpenApiSpex.Schema
 
   tags(["feedback"])
 
-  plug(:operator when action in [:index, :show, :move])
+  plug(
+    OneiroiWeb.Plugs.Operator,
+    [site: :web_feedback_not_operator, meaning: "only a super admin reads the triage list"]
+    when action in [:index, :show, :move]
+  )
 
   operation(:create,
     summary:
@@ -133,29 +138,5 @@ defmodule OneiroiWeb.FeedbackController do
         :moved_by
       ])
 
-  defp integer(n) when is_integer(n), do: n
-
-  defp integer(n) do
-    case Integer.parse(to_string(n)) do
-      {i, ""} -> i
-      _ -> 0
-    end
-  end
-
-  defp operator(%{assigns: %{principal: %{account_id: id}}} = conn, _opts) when is_binary(id) do
-    if Gaia.operator?(id), do: conn, else: refuse(conn)
-  end
-
-  defp operator(conn, _opts), do: refuse(conn)
-
-  defp refuse(conn),
-    do:
-      conn
-      |> problem(
-        403,
-        :not_an_operator,
-        :web_feedback_not_operator,
-        "only a super admin reads the triage list"
-      )
-      |> halt()
+  defp integer(value), do: Params.integer(value, 0)
 end

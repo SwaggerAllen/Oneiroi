@@ -11,6 +11,7 @@ import * as w from './work.css';
 import { useQueueSpace } from './queueSpace';
 import { useWorkNav, workPath } from './workRoutes';
 import { PUSHED_FALLBACK_MS } from '../live/notices';
+import { settingsKey } from '../settings/keys';
 
 
 const useTaskPage = (number: number) => {
@@ -688,7 +689,7 @@ function Moves({ task, a, names, overview, layers, mayReopen, taskOpen }: { task
  * runs is blocked, and giving them back opens it again.
  */
 function RunsBack({ residentId, a, busy, onGive }: { residentId: string; a: QueueActivity; busy: boolean; onGive: () => void }) {
-  const line = useQuery({ queryKey: ['resident', residentId, 'settings', 'work'], queryFn: () => api.work(residentId) });
+  const line = useQuery({ queryKey: settingsKey(residentId, 'work'), queryFn: () => api.work(residentId) });
   const runs = line.data?.activity_runs?.find((r) => r.act === a.act_id)?.runs ?? 0;
   const bound = line.data?.runs_an_activity ?? 20;
   if (runs === 0 && !outOfRuns(a)) return null;
@@ -713,7 +714,7 @@ function RunsBack({ residentId, a, busy, onGive }: { residentId: string; a: Queu
  */
 function RunNow({ a, names }: { a: QueueActivity; names: Names }) {
   const residentId = a.assignee.slice('resident:'.length);
-  const line = useQuery({ queryKey: ['resident', residentId, 'settings', 'work'], queryFn: () => api.work(residentId), refetchInterval: PUSHED_FALLBACK_MS });
+  const line = useQuery({ queryKey: settingsKey(residentId, 'work'), queryFn: () => api.work(residentId), refetchInterval: PUSHED_FALLBACK_MS });
   const q = line.data;
   if (!q || q.running_act !== a.act_id) return null;
   return <p className={w.runNow}>{runNowLine(q, nameOf(names, a.assignee))}</p>;

@@ -1,5 +1,6 @@
 ---
 paths:
+  - lib/oneiroi_web/routes/agathos_daimon.ex
   - lib/oneiroi/agathos_daimon/**
   - lib/oneiroi/agathos_daimon.ex
   - lib/oneiroi_web/controllers/resident_controller.ex
@@ -49,7 +50,7 @@ attended in the same pass as the spine (plan P0.6, decisions log round
 
 ## #1 Owns
 
-The plugins aggregate on `plugins-<id>` (#37, `PluginLedger`, its router, `PluginService` and `Projectors.Plugins`); the Resident aggregate on `resident-<id>` and its events
+The plugins aggregate on `plugins-<id>` (#37, `PluginLedger`, its router, `PluginService` and `Projectors.Plugins`); the Resident aggregate on `resident-<id>` (`Resident`, its clauses split into the parts under `resident/`, #65) and its events
 (`ResidentCreated`, `FixtureDeclared`, `IdMinted`, `ResidentPaused`,
 `ResidentWoken`, `ResidentLapsed`, `ResidentResumed`,
 `CustodyTransferred`, `CustodyTransferProposed`,
@@ -73,7 +74,7 @@ the `agathos_daimon_file`, `agathos_daimon_soul_edit`,
 `agathos_daimon_adapter`, `agathos_daimon_self_letter`,
 `agathos_daimon_self_letter_receipt`, `agathos_daimon_state_line` and
 `agathos_daimon_gift_read` (#40) projections under the resident's scope, all folded by
-`Projectors.Residents`; the custody wire form (`account:<id>`,
+`Projectors.Residents` (its folds split into the parts under `projectors/residents/`, #66); the custody wire form (`account:<id>`,
 `community`); the build-owned `AGENTS.md` template (the Honcho
 custom-instructions template retired, #52); the `/v1/residents` routes (index, create, show, import,
 remote, originals, backup, timezone, adapters) and, under
@@ -175,6 +176,8 @@ The asks' table, `agathos_daimon_ask`, and the asks' and the plugins' controller
 - **#21 The lifecycle's lapse and resume are the subscription's to say, and custody and the roster are exports.** `ResidentLapsed{reason}` and `ResidentResumed{reason}` move an active resident to `lapsed` and back on the ledger's word (nisaba#17), each idempotent; `transfer_custody/4` is the decision the subscription's nightly pass takes at the end of a cancelled term (nisaba#18); `residents/0` is every resident under the platform scope by name, because a lapsed one is that pass's to carry.
 - **#63 A succession's fork copy is a resident marked fork, never woken, listed, backed up or authenticated as.** (janus#4, sima-qian#67.) The copy's replay carries `fork_of` on every line, so the registry inserts its row with state `fork` and `fork_of` naming the source at the first fold, and `set/3` moves no fork's state or admission whatever its replayed history says. `MarkFork` then records `ForkMarked` (a decision: source, sequence, commit) on the copy's own stream and the aggregate's state becomes `:fork`. Every tick and wake already requires `active`; `for_witness/1` leaves forks out; and since the copy carries her records remote, her subscription and her adapters' token hashes byte for byte, `with_remote/0` (the nightly backup's roster), the subscription pass and `live_adapter/1` (a bearer token's resident) leave forks out too, so a fork never backs up over her and her runtimes are never anyone's but hers.
 - **#64 A succession rolled forward is on her own stream.** (janus#26.) `RecordSuccession` records `SuccessionRecorded` (a decision: episode, model) on the resident's own stream, exported like any life-record: that a succession happened and to which model, never anything of its process.
+- **#65 The resident aggregate is one stream and one state, its clauses split by concern.** (The no-impact refactor brief, section G, 2026-11-30.) `Resident` keeps the struct, the stream's birth (`CreateResident`, `ImportResident`, `MarkFork`, `RecordSuccession` and their events) and the gate every other command passes (a discarded or absent resident refuses it), then hands each command and event to the one part that names it in `handles/0` or `folds/0`: `Resident.Lifecycle` (pause, wake, lapse, resume, formation's awakening, return and discard, the import's completion and telling, the id sequences, the told marks), `Resident.Runtime` (model pin, adapters, timezone), `Resident.Contract` (the dyad contract, the switches' safety), `Resident.Transfer` (custody, its transfer, the export wall), `Resident.Files` (identity files, their proposals, first contact, a gift's read), `Resident.Soul` (the soul lines, their annotation, the verdict on a write of `SOUL.md`), `Resident.Letters` (the letters to the next self, the state store) and `Resident.Records` (export, backup, remote). `Resident.Parties` is the leaf they share. A part reads the state as a map and never names `Resident`, so the edges run one way. No event, error kind, site or refusal changed; `resident_parts_test.exs` holds each command and event to exactly one place.
+- **#66 The residents projection is one subscription, its folds split as the aggregate's clauses are.** (The no-impact refactor brief, section G.) `Projectors.Residents` keeps its name, its consistency, its start and one `fold` per event, each handing the multi to the part that builds its rows: `Residents.Lifecycle` (the registry row's life, the tombstone, the import's and the told marks), `Runtime`, `Contract`, `Transfer`, `Files`, `Soul`, `Letters` and `Records`, with `Residents.Rows` the leaf they share (the fork-keeping `set/3`, a replay's marks, an actor's fields). The event list stays in the projector because each `fold` is one of the library's `handle/2` clauses: a catch-all would take every event in the store and write a version row for each. No row, table, multi step or name changed.
 
 ## #8 Initial vs target
 

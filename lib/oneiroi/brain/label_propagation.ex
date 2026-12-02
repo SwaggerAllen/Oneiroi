@@ -49,6 +49,7 @@ defmodule Oneiroi.Brain.LabelPropagation do
   alias Oneiroi.Brain.DomainReview
   alias Oneiroi.Ethos
   alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Ref
   alias Oneiroi.Seshat
 
   @actor Actor.new(:job, "sunna_backfill")
@@ -59,7 +60,7 @@ defmodule Oneiroi.Brain.LabelPropagation do
   @before_s 5
   @edges_kept 50
   # Kinds a citation can name that hold no labels of their own.
-  @unlabelled ~w(position prediction date figure habit soul commitment web doc memory)
+  @unlabelled Oneiroi.Ref.Kinds.unlabelled() ++ ["memory"]
 
   @doc "Derives and records the labels of the records written `from`..`to` (ISO days, both included); `{:ok, changed}`."
   def run(resident_id, from_day, to_day) do
@@ -530,14 +531,21 @@ defmodule Oneiroi.Brain.LabelPropagation do
   defp kept_with_cites(r, ctx), do: sourced(r, r.turn_ref, ctx)
 
   defp describe({:turn, ref}), do: %{"via" => "turn", "ref" => ref}
-  defp describe({:bookmark, n}), do: %{"via" => "bookmark", "ref" => "bookmark/#{n}"}
-  defp describe({:seed, n}), do: %{"via" => "seed", "ref" => "seed/#{n}"}
+  defp describe({:bookmark, n}), do: %{"via" => "bookmark", "ref" => Ref.target("bookmark", n)}
+  defp describe({:seed, n}), do: %{"via" => "seed", "ref" => Ref.target("seed", n)}
   defp describe({:doc, path}), do: %{"via" => "document", "ref" => path}
   defp describe({:file, path, hash}), do: %{"via" => "file", "ref" => "#{path}@#{hash}"}
-  defp describe({:journal_day, day}), do: %{"via" => "journal", "ref" => "journal/#{day}"}
-  defp describe({:journal, day, n}), do: %{"via" => "journal", "ref" => "journal/#{day}/#{n}"}
-  defp describe({:letter, n}), do: %{"via" => "letter", "ref" => "letter/#{n}"}
-  defp describe({:self_letter, n}), do: %{"via" => "self-letter", "ref" => "self-letter/#{n}"}
+
+  defp describe({:journal_day, day}),
+    do: %{"via" => "journal", "ref" => Ref.target("journal", day)}
+
+  defp describe({:journal, day, n}),
+    do: %{"via" => "journal", "ref" => Ref.target("journal", [day, n])}
+
+  defp describe({:letter, n}), do: %{"via" => "letter", "ref" => Ref.target("letter", n)}
+
+  defp describe({:self_letter, n}),
+    do: %{"via" => "self-letter", "ref" => Ref.target("self-letter", n)}
 
   # ---- recording ----
 

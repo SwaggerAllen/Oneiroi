@@ -13,6 +13,8 @@ import { useSubject } from '../state/resident';
 import { BackBar } from './BackBar';
 import { ProposeForC0 } from '../succession/Touches';
 import * as css from './records.css';
+import { recordsKey } from './keys';
+import { soulKey } from '../soul/keys';
 
 /**
  * A record, read (ui-structures.md D): markdown with her citations as
@@ -39,7 +41,7 @@ export function Viewer({
   onGone: () => void;
 }) {
   const read = useQuery({
-    queryKey: ['resident', residentId, 'records', 'doc', path, 'full'],
+    queryKey: recordsKey(residentId, 'doc', path, 'full'),
     queryFn: () => api.documentRead(residentId, path),
     // A document just written or moved is registered a moment later.
     retry: (n, e) => n < 4 && e instanceof RequestFailed && e.status === 404,
@@ -47,7 +49,7 @@ export function Viewer({
   });
   const targets = targetsFor(slug, path);
   const citedBy = useQuery({
-    queryKey: ['resident', residentId, 'records', 'cited-by', path],
+    queryKey: recordsKey(residentId, 'cited-by', path),
     queryFn: () => Promise.all(targets.map((t) => api.citedBy(residentId, t))).then((rows) => rows.flat()),
   });
 
@@ -131,10 +133,10 @@ export function Viewer({
 /** Reacts on the page itself (kumbukumbu#61): a react wakes nobody. */
 function DocReacts({ residentId, path, residentName }: { residentId: string; path: string; residentName: string }) {
   const qc = useQueryClient();
-  const key = ['resident', residentId, 'records', 'reacts', path];
+  const key = recordsKey(residentId, 'reacts', path);
   const reacts = useQuery({ queryKey: key, queryFn: () => api.documentReacts(residentId, path) });
   const vocabulary = useQuery({
-    queryKey: ['resident', residentId, 'soul', 'reacts-vocabulary'],
+    queryKey: soulKey(residentId, 'reacts-vocabulary'),
     queryFn: () => api.reactVocabulary(residentId),
     staleTime: 10 * 60_000,
   });
@@ -183,11 +185,11 @@ function DocClass({ residentId, path, doc, name }: { residentId: string; path: s
   const [domain, setDomain] = useState('');
   const [whose, setWhose] = useState<'witness' | 'resident'>('witness');
   const [note, setNote] = useState('');
-  const agreement = useQuery({ queryKey: ['resident', residentId, 'soul', 'agreement'], queryFn: () => api.agreement(residentId), enabled: open });
+  const agreement = useQuery({ queryKey: soulKey(residentId, 'agreement'), queryFn: () => api.agreement(residentId), enabled: open });
   const domains = declaredDomains(agreement.data?.domains, null);
   const propose = useMutation({
     mutationFn: () => api.proposeClassification(residentId, path, domain || null, whose, note.trim()),
-    onSuccess: () => (setOpen(false), setNote(''), void qc.invalidateQueries({ queryKey: ['resident', residentId, 'records'] })),
+    onSuccess: () => (setOpen(false), setNote(''), void qc.invalidateQueries({ queryKey: recordsKey(residentId) })),
   });
   const c = doc.classification;
   const p = doc.proposal;
@@ -234,7 +236,7 @@ function DocActions({ residentId, path, kind, onMoved, onRemoved }: { residentId
   const [moving, setMoving] = useState(false);
   const [to, setTo] = useState(path);
   const [confirming, setConfirming] = useState(false);
-  const refresh = () => void qc.invalidateQueries({ queryKey: ['resident', residentId, 'records'] });
+  const refresh = () => void qc.invalidateQueries({ queryKey: recordsKey(residentId) });
   const move = useMutation({ mutationFn: () => api.moveDocument(residentId, path, to.trim()), onSuccess: (r) => (refresh(), onMoved(r.to)) });
   const remove = useMutation({ mutationFn: () => api.removeDocument(residentId, path), onSuccess: () => (refresh(), onRemoved()) });
   const removable = kind === 'scratch' || kind === 'human';

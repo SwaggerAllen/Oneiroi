@@ -6,6 +6,7 @@ import { api, RequestFailed } from '../../api/client';
 import type { Session, Transcript } from '../../api/types';
 import { useGenerations } from '../state/generations';
 import { useChat } from './useChat';
+import { residentKey } from '../state/keys';
 
 // brain#143 (the witness, 2026-12-01): a failed turn showed in the chat
 // and under the bell, acting on the chat's did not clear the bell's, and
@@ -72,7 +73,7 @@ describe('a failed turn in the chat is the record the bell shows', () => {
     // And a settling heard as the conversation's notice reads the list
     // again (`live/notices.ts`), with no poll.
     const reads = failures.mock.calls.length;
-    await act(() => client.invalidateQueries({ queryKey: ['resident', 'r', 'capture-failures'] }));
+    await act(() => client.invalidateQueries({ queryKey: residentKey('r', 'capture-failures') }));
     expect(failures.mock.calls.length).toBe(reads + 1);
   });
 });

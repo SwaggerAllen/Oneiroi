@@ -11,6 +11,8 @@ import * as mcss from './memory.css';
 import { PageHead } from './NoteAction';
 import { day } from './soul';
 import * as css from './soul.css';
+import { memoryKey } from '../records/keys';
+import { soulKey } from './keys';
 
 // Soul › Memory (`memory`), the old client's Memory screen ported
 // (ui-structures.md D: Memory is not a place; this is a page on Soul's
@@ -37,19 +39,19 @@ export function Memory({ onBack }: { onBack: () => void }) {
   const setTag = (t: string | null) => (keep({ tag: t }), setTagState(t));
   const setQuery = (q: string) => (keep({ query: q }), setQueryState(q));
 
-  const index = useQuery({ queryKey: ['resident', id, 'memory', 'index'], queryFn: () => api.indexNow(id) });
+  const index = useQuery({ queryKey: memoryKey(id, 'index'), queryFn: () => api.indexNow(id) });
   // The whole list, shared with the root's pins: what the index and the pins name.
-  const all = useQuery({ queryKey: ['resident', id, 'memory', 'bookmarks'], queryFn: () => api.bookmarks(id) });
+  const all = useQuery({ queryKey: memoryKey(id, 'bookmarks'), queryFn: () => api.bookmarks(id) });
   const pages = useInfiniteQuery({
-    queryKey: ['resident', id, 'memory', 'pages'],
+    queryKey: memoryKey(id, 'pages'),
     queryFn: ({ pageParam }) => api.bookmarksPage(id, { limit: PAGE, before: pageParam }),
     initialPageParam: undefined as number | undefined,
     getNextPageParam: (last) => (last.more && last.bookmarks.length > 0 ? last.bookmarks[last.bookmarks.length - 1].number : undefined),
     enabled: view === 'all',
   });
-  const tags = useQuery({ queryKey: ['resident', id, 'soul', 'tags'], queryFn: () => api.tags(id) });
+  const tags = useQuery({ queryKey: soulKey(id, 'tags'), queryFn: () => api.tags(id) });
   // Not every server answers this; the view shows only when it does.
-  const retrieval = useQuery({ queryKey: ['resident', id, 'memory', 'retrieval'], queryFn: () => api.retrieval(id), retry: false });
+  const retrieval = useQuery({ queryKey: memoryKey(id, 'retrieval'), queryFn: () => api.retrieval(id), retry: false });
 
   const listed = new Set(index.data?.listed ?? []);
   const source: Bookmark[] =
@@ -175,7 +177,7 @@ function PinButton({ b }: { b: Bookmark }) {
   const pinned = b.pinned_at !== null;
   const act = useMutation({
     mutationFn: () => (pinned ? api.unpin(id, b.number) : api.pin(id, b.number)),
-    onSuccess: () => queries.invalidateQueries({ queryKey: ['resident', id, 'memory'] }),
+    onSuccess: () => queries.invalidateQueries({ queryKey: memoryKey(id) }),
   });
   return (
     <>
@@ -196,10 +198,10 @@ function PinButton({ b }: { b: Bookmark }) {
 export function BookmarkPage({ number, onBack }: { number: number; onBack: () => void }) {
   const { id, name } = useSubject();
   const one = useQuery({
-    queryKey: ['resident', id, 'memory', 'bookmark', number],
+    queryKey: memoryKey(id, 'bookmark', number),
     queryFn: () => api.bookmarkDetail(id, number).then(({ bookmark }) => bookmark),
   });
-  const index = useQuery({ queryKey: ['resident', id, 'memory', 'index'], queryFn: () => api.indexNow(id) });
+  const index = useQuery({ queryKey: memoryKey(id, 'index'), queryFn: () => api.indexNow(id) });
   const b = one.data;
   return (
     <ScrollArea label={`Bookmark ${number}`}>

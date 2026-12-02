@@ -1,14 +1,17 @@
 defmodule OneiroiWeb.SubscriptionController do
   use OneiroiWeb, :controller
 
-  alias Oneiroi.AgathosDaimon.Error, as: ResidentError
   alias Oneiroi.Nisaba
   alias Oneiroi.Nisaba.Money
+  alias OneiroiWeb.Params
   alias OpenApiSpex.Schema
 
   tags(["subscription"])
 
-  plug(:witnessed when action not in [:buckets])
+  plug(
+    OneiroiWeb.Plugs.Witnessed,
+    [site: :agathos_daimon_web_subscription_not_witnessed] when action not in [:buckets]
+  )
 
   operation(:buckets,
     summary: "The insurance buckets: every axis's three, the floor marked (spec §6.11)",
@@ -195,33 +198,5 @@ defmodule OneiroiWeb.SubscriptionController do
   defp back(conn),
     do: endpoint_module(conn).url() <> "/client/index.html#/settings/ledger"
 
-  defp witnessed(%{params: %{"id" => id}} = conn, _opts) do
-    if witnesses?(conn, id),
-      do: conn,
-      else:
-        conn
-        |> error(
-          404,
-          ResidentError.new(
-            :agathos_daimon_not_witnessed,
-            :agathos_daimon_web_subscription_not_witnessed
-          )
-        )
-        |> halt()
-  end
-
-  defp respond(conn, :ok), do: send_resp(conn, 204, "")
-  defp respond(conn, {:error, %{kind: :nisaba_no_subscription} = e}), do: error(conn, 404, e)
-  defp respond(conn, {:error, %{kind: _} = e}), do: error(conn, 422, e)
-
-  defp integer(n) when is_integer(n), do: n
-
-  defp integer(s) when is_binary(s) do
-    case Integer.parse(s) do
-      {n, ""} -> n
-      _other -> nil
-    end
-  end
-
-  defp integer(_other), do: nil
+  defp integer(value), do: Params.integer(value, nil)
 end

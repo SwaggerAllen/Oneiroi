@@ -1,5 +1,6 @@
 ---
 paths:
+  - lib/oneiroi_web/routes/sima_qian.ex
   - lib/oneiroi/sima_qian/**
   - lib/oneiroi/sima_qian.ex
   - lib/mix/tasks/oneiroi.sima_qian.rebuild.ex
@@ -36,7 +37,9 @@ attended with the spine (plan P0.7, decisions log round 9).
 
 The export (`records/events/<day>.jsonl`, every stream that is the
 resident's, and `records/README.md`), its reading copies
-(`records/conversations/<day>.md`, `records/bookmarks.md`), the
+(`records/conversations/<day>.md`, `records/bookmarks.md`; `Readable`
+is a renderer of the kind `Oneiroi.SimaQian.RowsFile` names, the
+behaviour every file rendered from rows takes, the library's included), the
 `honcho/` folder kept as last written since Honcho's retirement (#76),
 the identity files and `STATE.md` rendered at the root (agathos-daimon
 #14, #32), the table of what the repository does not carry

@@ -57,6 +57,8 @@ defmodule Oneiroi.Kumbukumbu do
       Memories,
       Madeleine,
       Tree,
+      # Memory's records port (kumbukumbu#127), the library's to answer.
+      Records,
       DisclosureJudge,
       MemoryRouter,
       ReactsRouter,
@@ -195,6 +197,11 @@ defmodule Oneiroi.Kumbukumbu do
        default: "ethos",
        usage:
          "which tree port implementation names the tree nodes citing a moment (`Oneiroi.Kumbukumbu.Tree`): ethos, the character layer, in every build so far"},
+      {:records, "KUMBUKUMBU_RECORDS",
+       cast: &__MODULE__.cast_records/1,
+       default: "seshat",
+       usage:
+         "which records port implementation says whether a row a tag or a revision targets exists, for the taggable kinds memory does not own (`Oneiroi.Kumbukumbu.Records`, kumbukumbu#127): seshat, the library, in every build so far"},
       {:embedding_model, "KUMBUKUMBU_EMBEDDING_MODEL",
        default: "openai/text-embedding-3-small",
        usage:
@@ -293,6 +300,13 @@ defmodule Oneiroi.Kumbukumbu do
 
   # oneiroi:allow error_site: a config cast's contract is {:error, report_line}, printed at boot (Oneiroi.Config)
   def cast_tree(other), do: {:error, "is #{inspect(other)}, expected \"ethos\""}
+
+  @doc false
+  # As the tree's: the module as an atom, since the library reads memory.
+  def cast_records("seshat"), do: {:ok, :"Elixir.Oneiroi.Seshat"}
+
+  # oneiroi:allow error_site: a config cast's contract is {:error, report_line}, printed at boot (Oneiroi.Config)
+  def cast_records(other), do: {:error, "is #{inspect(other)}, expected \"seshat\""}
 
   @impl Oneiroi.Component
   defdelegate errors, to: Oneiroi.Kumbukumbu.Errors, as: :all

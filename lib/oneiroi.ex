@@ -92,6 +92,9 @@ defmodule Oneiroi do
       Router,
       # Read by the code `Router`, `Handler` and `Projection` generate (apsu#41).
       Awaited,
+      # The reference grammar every system parses and builds citations by.
+      Ref,
+      Ref.Kinds,
       Scope,
       Worker
     ]

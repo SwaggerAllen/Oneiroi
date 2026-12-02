@@ -1520,12 +1520,17 @@ defmodule Oneiroi.Janus.Successions do
   model, and for a judge other than her their own counts per model.
   Never another judge's judgment, and never a count of any kind for her
   (delta §2). `failed` counts the runs left out of judging (janus#58),
-  a number only.
+  a number only. Readable from screening on, and after judging closes
+  for every later step of the same episode (janus#111): the room, the
+  draft and the nominee are argued from it.
   """
   @spec judging(String.t(), String.t()) :: map() | nil
   def judging(resident_id, party) do
     case status(resident_id) do
       %{state: state} = row when state in ["screening", "judging", "judged"] ->
+        Scope.resident(resident_id, fn -> judging_view(resident_id, row, party) end)
+
+      %{judging_closed_at: %DateTime{}} = row ->
         Scope.resident(resident_id, fn -> judging_view(resident_id, row, party) end)
 
       _none ->

@@ -19,6 +19,7 @@ defmodule Oneiroi.Seshat.Citations do
   alias Oneiroi.Ethos
   alias Oneiroi.Eunomia
   alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Ref
   alias Oneiroi.Scope
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.ExternalCopy
@@ -40,35 +41,7 @@ defmodule Oneiroi.Seshat.Citations do
   # added there is citable the day it lands. `human`, `oracle` and
   # `scratch` were not, because this list was written out by hand: found
   # when the resident cited the witness's posts by sentence (letter #26).
-  # A house citation (gaia#44): `house/<slug>:thread|doc/<ref>`, with
-  # `@<commit>` when pinned (sima-qian#61). Its ref stops before `@` and
-  # never takes a `:`, so the commit is its own group.
-  @house_ref "([A-Za-z0-9_-](?:[A-Za-z0-9_.\\/#-]*[A-Za-z0-9_-])?)(?:@([0-9a-f]{7,40}))?"
-  @house_citation Regex.compile!(
-                    "(?<![\\w\\/:])house\\/([a-z][a-z0-9-]{1,39}):(thread|doc)\\/" <> @house_ref
-                  )
-  @house_whole Regex.compile!(
-                 "\\Ahouse\\/([a-z][a-z0-9-]{1,39}):(thread|doc)\\/" <> @house_ref <> "\\z"
-               )
-  # A succession's workspace (seshat#116): `succession/<her slug>-<episode>:`
-  # with the house's refs and pin, so a citation of it never reads as a
-  # house's or a resident's.
-  @succession_name "([a-z][a-z0-9-]*-[0-9]+)"
-  @succession_citation Regex.compile!(
-                         "(?<![\\w\\/:])succession\\/" <>
-                           @succession_name <> ":(thread|doc)\\/" <> @house_ref
-                       )
-  @succession_whole Regex.compile!(
-                      "\\Asuccession\\/" <>
-                        @succession_name <> ":(thread|doc)\\/" <> @house_ref <> "\\z"
-                    )
-
-  @record_kinds ~w(bookmark position prediction date figure transcript habit seed soul commitment web doc)
-  # A ref opens and closes on a letter, a digit, `-` or `_`, so the full
-  # stop closing a sentence stays with the sentence; `-` and `_` because a
-  # session key is base64url and opens or closes on them about one time
-  # in sixteen, which cut a transcript citation short.
-  # Built once a node, from the kinds the registry names at the time.
+  # The grammar is `Oneiroi.Ref`'s. Built once a node, from the kinds the registry names at the time.
   # Her own kinds are citable as soon as they exist (seshat#51): every
   # resident's, since a citation names its slug and is read across them.
   defp user_kinds do
@@ -81,12 +54,10 @@ defmodule Oneiroi.Seshat.Citations do
   defp citation do
     case :persistent_term.get({__MODULE__, :citation}, nil) do
       nil ->
-        kinds = Enum.uniq(@record_kinds ++ Enum.map(Kinds.all(), & &1.kind) ++ user_kinds())
+        kinds =
+          Enum.uniq(Ref.record_kinds() ++ Enum.map(Kinds.all(), & &1.kind) ++ user_kinds())
 
-        regex =
-          Regex.compile!(
-            "(?<![\\w\\/:])([a-z][a-z0-9-]*):(#{Enum.join(kinds, "|")})\\/([A-Za-z0-9_-](?:[A-Za-z0-9_.\\/#:-]*[A-Za-z0-9_-])?)"
-          )
+        regex = Ref.pattern(kinds)
 
         :persistent_term.put({__MODULE__, :citation}, regex)
         regex
@@ -100,53 +71,7 @@ defmodule Oneiroi.Seshat.Citations do
 
   @doc "Every citation in a text, in order of first appearance, each once: slug, kind, ref and the target as written."
   @spec extract(String.t()) :: [map()]
-  def extract(text) when is_binary(text) do
-    own =
-      for [{at, _}, slug, kind, ref] <- scan(citation(), text),
-          do: {at, %{slug: slug, kind: kind, ref: ref, target: "#{slug}:#{kind}/#{ref}"}}
-
-    # A house's threads and documents (gaia#44, sima-qian#61), marked
-    # `house/` so a house never shares a name with a resident: the slug
-    # is `house/<name>`, the ref carries its pinned commit.
-    # An unpinned one has no commit group at all: a trailing group that
-    # took no part is left out of the match, not given as "".
-    houses =
-      for [{at, _}, house, kind, ref | pin] <- scan(@house_citation, text) do
-        ref = if pin in [[], [""]], do: ref, else: ref <> "@" <> hd(pin)
-
-        {at,
-         %{slug: "house/" <> house, kind: kind, ref: ref, target: "house/#{house}:#{kind}/#{ref}"}}
-      end
-
-    successions =
-      for [{at, _}, name, kind, ref | pin] <- scan(@succession_citation, text) do
-        ref = if pin in [[], [""]], do: ref, else: ref <> "@" <> hd(pin)
-
-        {at,
-         %{
-           slug: "succession/" <> name,
-           kind: kind,
-           ref: ref,
-           target: "succession/#{name}:#{kind}/#{ref}"
-         }}
-      end
-
-    (own ++ houses ++ successions)
-    |> Enum.sort_by(&elem(&1, 0))
-    |> Enum.map(&elem(&1, 1))
-    |> Enum.uniq_by(& &1.target)
-    |> Enum.with_index(1)
-    |> Enum.map(fn {c, i} -> Map.put(c, :ordinal, i) end)
-  end
-
-  # The match's offset, then its groups as text, an unmatched one "".
-  defp scan(regex, text) do
-    for [whole | parts] <- Regex.scan(regex, text, return: :index),
-        do: [whole | Enum.map(parts, &group(text, &1))]
-  end
-
-  defp group(_text, {s, _l}) when s < 0, do: ""
-  defp group(text, {s, l}), do: binary_part(text, s, l)
+  def extract(text) when is_binary(text), do: Ref.extract(text, citation())
 
   @doc """
   A house citation's parts (gaia#44, sima-qian#61):
@@ -155,21 +80,7 @@ defmodule Oneiroi.Seshat.Citations do
   anything else. `path` is what `household_read` takes.
   """
   @spec house(String.t()) :: {:ok, map()} | :error
-  def house(text) when is_binary(text) do
-    case Regex.run(@house_whole, String.trim(text)) do
-      [_, house, kind, ref | pin] ->
-        at = Enum.at(pin, 0, "")
-        path = if kind == "thread", do: "threads/" <> ref, else: ref
-
-        {:ok,
-         %{house: house, kind: kind, ref: ref, path: path, at: if(at == "", do: nil, else: at)}}
-
-      nil ->
-        :error
-    end
-  end
-
-  def house(_other), do: :error
+  def house(text), do: Ref.parse_house(text)
 
   @doc """
   A succession workspace's citation (seshat#116):
@@ -179,27 +90,7 @@ defmodule Oneiroi.Seshat.Citations do
   else. `path` is what a read of the workspace takes.
   """
   @spec succession(String.t()) :: {:ok, map()} | :error
-  def succession(text) when is_binary(text) do
-    case Regex.run(@succession_whole, String.trim(text)) do
-      [_, name, kind, ref | pin] ->
-        at = Enum.at(pin, 0, "")
-        path = if kind == "thread", do: "threads/" <> ref, else: ref
-
-        {:ok,
-         %{
-           succession: name,
-           kind: kind,
-           ref: ref,
-           path: path,
-           at: if(at == "", do: nil, else: at)
-         }}
-
-      nil ->
-        :error
-    end
-  end
-
-  def succession(_other), do: :error
+  def succession(text), do: Ref.parse_succession(text)
 
   @doc "The text with every citation removed: the copy for publishing (F25)."
   @spec strip(String.t()) :: String.t()
@@ -370,7 +261,7 @@ defmodule Oneiroi.Seshat.Citations do
 
   @doc "Resolves one citation for the resident now: `{:ok, label}` or `{:unresolved, reason}`."
   def resolve(%{id: resident_id}, %{slug: "house/" <> house, kind: kind, ref: ref}) do
-    with {:ok, cite} <- house("house/#{house}:#{kind}/#{ref}"),
+    with {:ok, cite} <- house(Ref.house(house, kind, ref)),
          {:ok, doc} <- Household.read_cited(Actor.new(:resident, resident_id), cite) do
       pin = if doc.commit, do: ", at #{String.slice(doc.commit, 0, 12)}", else: ""
       since = if doc.since, do: "; #{doc.since}", else: ""
@@ -397,7 +288,7 @@ defmodule Oneiroi.Seshat.Citations do
   # A succession's workspace (seshat#116): resolved for a reader on its
   # roster alone.
   def resolve(%{id: resident_id}, %{slug: "succession/" <> name, kind: kind, ref: ref}) do
-    with {:ok, cite} <- succession("succession/#{name}:#{kind}/#{ref}"),
+    with {:ok, cite} <- succession(Ref.succession(name, kind, ref)),
          {:ok, doc} <- Household.read_cited(Actor.new(:resident, resident_id), cite) do
       pin = if doc.commit, do: ", at #{String.slice(doc.commit, 0, 12)}", else: ""
       {:ok, "#{doc.title || doc.path} (succession #{name}, #{doc.kind}#{pin})"}
@@ -414,6 +305,11 @@ defmodule Oneiroi.Seshat.Citations do
         {:unresolved,
          "cites #{cited}, another resident; sharing between residents is not resolvable yet"}
   end
+
+  @doc "Whether `<her slug>:<kind>/<ref>` resolves for her now: the records port's answer (kumbukumbu#127)."
+  @spec resolves?(String.t(), String.t(), String.t()) :: boolean()
+  def resolves?(resident_id, kind, ref),
+    do: match?({:ok, _}, resolve_kind(resident_id, kind, ref))
 
   defp resolve_kind(resident_id, "bookmark", ref) do
     with {:ok, number} <- integer(ref),
@@ -576,14 +472,7 @@ defmodule Oneiroi.Seshat.Citations do
   `pocket-andrew.md`), and an anchor after `#` is not part of it.
   """
   @spec document_path(String.t(), String.t()) :: String.t()
-  def document_path(kind, ref) do
-    ref = ref |> String.split("#") |> hd()
-    name = if Path.extname(ref) == "", do: "#{ref}.md", else: ref
-    # A keepsake has no folder: `<slug>:keepsake/pocket-andrew` is the
-    # root's `pocket-andrew.md` (seshat#29).
-    # A root file and a goals ledger are their names at the root too (#43, #44).
-    if kind in ["keepsake", "root", "goals"], do: name, else: "#{kind}/#{name}"
-  end
+  defdelegate document_path(kind, ref), to: Ref
 
   defp resolve_rows(_resident_id, [], _mark?), do: []
 

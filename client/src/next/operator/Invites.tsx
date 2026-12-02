@@ -6,8 +6,9 @@ import { draftOf, skuOf, standing, termsLine, type InviteDraft } from './logic';
 import { Card, Field, RevokeWithNote, SaidLine } from './parts';
 import { useOp } from './useOp';
 import * as css from './operator.css';
+import { operatorKey } from './keys';
 
-const KEY = ['operator', 'invites'];
+const KEY = operatorKey('invites');
 
 /**
  * Invite codes (gaia#18): each a SKU (plan, list price, discount, days of

@@ -16,11 +16,11 @@ defmodule Oneiroi.Janus.C0 do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Ref
   alias Oneiroi.Seshat
 
   @item_chars 8_000
   @total_chars 60_000
-  @cite ~r{\A(?<slug>[a-z0-9][a-z0-9-]*):(?<rest>.+)\z}
 
   @doc "The bundle for her items (state `in`), raw first, and its sha256 digest."
   @spec render(String.t(), [map()], String.t() | nil) :: {String.t(), String.t()}
@@ -64,16 +64,20 @@ defmodule Oneiroi.Janus.C0 do
 
   # Her own record by its citation, read as it stands at the freeze; or
   # a record of her house's, a thread or a document (janus#43), read as
-  # she reads it, its audience held.
+  # she reads it, its audience held. Her own under her own slug alone
+  # (kumbukumbu#126): an item from before promotion that cites another
+  # resident's record once read hers of the same number in its place.
   defp words(resident_id, citation) do
     case house_words(resident_id, citation) do
       {:ok, content} ->
         content
 
       :not_house ->
-        case Regex.named_captures(@cite, String.trim(citation)) do
-          %{"rest" => rest} -> by_kind(resident_id, String.split(rest, "/"), citation)
-          nil -> "(not a citation of hers: #{citation})"
+        with {:ok, slug, rest} <- Ref.split(String.trim(citation)),
+             {:ok, %{slug: ^slug}} <- AgathosDaimon.fetch(resident_id) do
+          by_kind(resident_id, String.split(rest, "/"), citation)
+        else
+          _other -> "(not a citation of hers: #{citation})"
         end
 
       {:error, _} ->

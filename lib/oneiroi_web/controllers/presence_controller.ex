@@ -14,6 +14,7 @@ defmodule OneiroiWeb.PresenceController do
   alias Oneiroi.AgathosDaimon.AdapterPrincipal
   alias Oneiroi.AgathosDaimon.Error, as: ResidentError
   alias Oneiroi.Xenia
+  alias OneiroiWeb.Params
   alias OpenApiSpex.Schema
 
   tags(["presence"])
@@ -172,9 +173,6 @@ defmodule OneiroiWeb.PresenceController do
         )
       )
 
-  defp respond(conn, :ok), do: send_resp(conn, 204, "")
-  defp respond(conn, {:error, e}), do: error(conn, 422, e)
-
   defp account_json(a),
     do: %{
       key: a.key,
@@ -241,14 +239,7 @@ defmodule OneiroiWeb.PresenceController do
       read: read_json(r)
     }
 
-  defp integer(n) when is_integer(n), do: n
-
-  defp integer(n) do
-    case Integer.parse(to_string(n)) do
-      {i, ""} -> i
-      _ -> 0
-    end
-  end
+  defp integer(value), do: Params.integer(value, 0)
 
   defp actor_of(%{assigns: %{principal: %AdapterPrincipal{adapter: name}}}),
     do: Actor.new(:hands, name)

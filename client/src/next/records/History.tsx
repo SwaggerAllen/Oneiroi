@@ -5,6 +5,8 @@ import { ScrollArea } from '../shell/ScrollArea';
 import { useSubject } from '../state/resident';
 import { BackBar } from './BackBar';
 import * as css from './records.css';
+import { recordsKey } from './keys';
+import { meKey } from '../state/keys';
 
 const ACT: Record<DocumentVersion['act'], string> = {
   written: 'written',
@@ -24,13 +26,13 @@ const ACT: Record<DocumentVersion['act'], string> = {
 export function History({ residentId, path, onBack }: { residentId: string; path: string; onBack: () => void }) {
   const { name } = useSubject();
   const qc = useQueryClient();
-  const versions = useQuery({ queryKey: ['resident', residentId, 'records', 'versions', path], queryFn: () => api.versions(residentId, path) });
+  const versions = useQuery({ queryKey: recordsKey(residentId, 'versions', path), queryFn: () => api.versions(residentId, path) });
   const [open, setOpen] = useState<string | null>(null);
   const [note, setNote] = useState('');
   const current = versions.data?.current ?? null;
   const opened = versions.data?.versions.find((v) => v.version === open);
   const diff = useQuery({
-    queryKey: ['resident', residentId, 'records', 'diff', path, open],
+    queryKey: recordsKey(residentId, 'diff', path, open),
     queryFn: () => api.diff(residentId, path, open as string),
     // A version's words come from the repository's commits; one written and
     // overwritten between two commits is listed but not held (seshat#54).
@@ -41,13 +43,13 @@ export function History({ residentId, path, onBack }: { residentId: string; path
     mutationFn: (v: string) => api.restore(residentId, path, v, note.trim()),
     onSuccess: () => {
       setNote('');
-      void qc.invalidateQueries({ queryKey: ['resident', residentId, 'records'] });
+      void qc.invalidateQueries({ queryKey: recordsKey(residentId) });
     },
   });
   // Publishing (seshat#85): the draft public to the household, and which
   // are after it. A witness publishes his own name-folder's files; hers
   // are hers to publish, and their state shows here.
-  const me = useQuery({ queryKey: ['me'], queryFn: api.me });
+  const me = useQuery({ queryKey: meKey(), queryFn: api.me });
   const published = versions.data?.published ?? null;
   const all = versions.data?.versions ?? [];
   const publishedAt = published ? all.findIndex((v) => v.commit === published) : -1;
@@ -56,7 +58,7 @@ export function History({ residentId, path, onBack }: { residentId: string; path
     mutationFn: (commit: string) => api.publishDraft(residentId, path, commit, note.trim()),
     onSuccess: () => {
       setNote('');
-      void qc.invalidateQueries({ queryKey: ['resident', residentId, 'records'] });
+      void qc.invalidateQueries({ queryKey: recordsKey(residentId) });
     },
   });
   const who = (v: DocumentVersion) => (v.actor === null ? null : v.actor.kind === 'resident' ? name : v.actor.kind === 'witness' ? 'you' : v.actor.kind);

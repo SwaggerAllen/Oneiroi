@@ -10,6 +10,7 @@ import { HOUSE_SPACE, shelfKey, spaceApi, spaceRoot, threadKeyIn, useWorkspaceLi
 import * as css from './threads.css';
 import { useHouseLive } from './workRoutes';
 import { PUSHED_FALLBACK_MS } from '../live/notices';
+import { meKey, unreadKey } from '../state/keys';
 
 /**
  * The house's Chat (screen:next-house; the witness, 2026-11-16: "more like
@@ -33,7 +34,7 @@ import { PUSHED_FALLBACK_MS } from '../live/notices';
 export function Threads({ space = HOUSE_SPACE }: { space?: Space } = {}) {
   const house = space.kind === 'house';
   const reads = spaceApi(space);
-  const me = useQuery({ queryKey: ['me'], queryFn: api.me });
+  const me = useQuery({ queryKey: meKey(), queryFn: api.me });
   const shelf = useInfiniteQuery({
     queryKey: shelfKey(space),
     queryFn: ({ pageParam }) => reads.shelf(pageParam),
@@ -50,7 +51,7 @@ export function Threads({ space = HOUSE_SPACE }: { space?: Space } = {}) {
   // for any thread the list has not loaded yet (the witness, 2026-11-20:
   // "I've got 2 messages in the household that are unread and I can't
   // seem to find them").
-  const unread = useQuery({ queryKey: ['unread'], queryFn: api.unread, enabled: house }).data?.house?.threads ?? {};
+  const unread = useQuery({ queryKey: unreadKey(), queryFn: api.unread, enabled: house }).data?.house?.threads ?? {};
   // Who is in each thread's rounds (the witness, 2026-11-20: "an indicator
   // of who's still opted in to a thread"); nothing under the beats.
   const rounds = useQuery({ queryKey: BEATS, queryFn: api.householdBeats, refetchInterval: PUSHED_FALLBACK_MS, enabled: house }).data?.round_threads ?? [];
@@ -234,7 +235,7 @@ function InRounds({ rounds }: { rounds: HouseRoundThread }) {
  * pushed on its channel. Writing in it is the mounting screen's.
  */
 export function ThreadView({ space, path }: { space: Space; path: string }) {
-  const me = useQuery({ queryKey: ['me'], queryFn: api.me });
+  const me = useQuery({ queryKey: meKey(), queryFn: api.me });
   useWorkspaceLive(space);
   return <Opened path={path} accountId={me.data?.account_id} space={space} />;
 }
@@ -259,7 +260,7 @@ function Body({ doc, path, accountId, house }: { doc: HouseDoc; path: string; ac
   // once, before opening marks it read. Null when nothing in it is unread.
   const queries = useQueryClient();
   const [since] = useState(() => {
-    const house = queries.getQueryData<Unread>(['unread'])?.house;
+    const house = queries.getQueryData<Unread>(unreadKey())?.house;
     return house?.threads[path] ? (house.seen?.[path] ?? null) : null;
   });
   const mine = (p: HousePost) => p.meta.by_kind === 'witness' && p.meta.by_id === accountId;
@@ -289,7 +290,7 @@ function Body({ doc, path, accountId, house }: { doc: HouseDoc; path: string; ac
     if (house && typeof newest === 'string')
       void api
         .markRead('house', newest, path)
-        .then(() => queries.invalidateQueries({ queryKey: ['unread'] }))
+        .then(() => queries.invalidateQueries({ queryKey: unreadKey() }))
         .catch(() => undefined);
   }, [house, newest, path, queries]);
   const b = doc.ballot;

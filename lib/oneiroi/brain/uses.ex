@@ -24,6 +24,7 @@ defmodule Oneiroi.Brain.Uses do
   """
 
   alias Oneiroi.Brain.Tools.Args
+  alias Oneiroi.Ref
   alias Oneiroi.Seshat
   alias Oneiroi.Seshat.Citations
 
@@ -50,24 +51,24 @@ defmodule Oneiroi.Brain.Uses do
           explored = inj |> field(:explored) |> List.wrap()
           seeds = inj |> field(:seeds) |> List.wrap()
 
-          Enum.flat_map(refs -- explored, &both("bookmark/#{&1}", "index")) ++
-            Enum.map(explored, &use("bookmark/#{&1}", "returned", "explored")) ++
-            Enum.map(seeds, &use("bookmark/#{&1}", "seed", "index"))
+          Enum.flat_map(refs -- explored, &both(Ref.target("bookmark", &1), "index")) ++
+            Enum.map(explored, &use(Ref.target("bookmark", &1), "returned", "explored")) ++
+            Enum.map(seeds, &use(Ref.target("bookmark", &1), "seed", "index"))
 
         # The exploration's draws (brain#68): returned through `explored`
         # alone, never considered, as before they had a slot of their own.
         "exploration" ->
-          Enum.map(refs, &use("bookmark/#{&1}", "returned", "explored"))
+          Enum.map(refs, &use(Ref.target("bookmark", &1), "returned", "explored"))
 
         "near-miss" ->
           inj
           |> field(:considered)
           |> List.wrap()
-          |> Enum.map(&use("bookmark/#{&1}", "considered", "index"))
+          |> Enum.map(&use(Ref.target("bookmark", &1), "considered", "index"))
 
         label when is_map_key(@section_kinds, label) ->
           kind = @section_kinds[label]
-          Enum.flat_map(refs, &both("#{kind}/#{&1}", label))
+          Enum.flat_map(refs, &both(Ref.target(kind, &1), label))
 
         _other ->
           []
@@ -85,7 +86,7 @@ defmodule Oneiroi.Brain.Uses do
   def from_call("bookmark_open", args, _output, _slug) do
     case Args.integer(args["number"]) do
       nil -> []
-      n -> [use("bookmark/#{n}", "used", "bookmark_open")]
+      n -> [use(Ref.target("bookmark", n), "used", "bookmark_open")]
     end
   end
 
@@ -99,7 +100,7 @@ defmodule Oneiroi.Brain.Uses do
   def from_call("writing_get", args, _output, _slug) do
     case to_string(args["slug"] || "") do
       "" -> []
-      s -> [use("writing/#{Path.rootname(s, ".md")}", "used", "writing_get")]
+      s -> [use(Ref.target("writing", Path.rootname(s, ".md")), "used", "writing_get")]
     end
   end
 
@@ -114,7 +115,7 @@ defmodule Oneiroi.Brain.Uses do
   def from_call("bookmark_list", _args, output, _slug) do
     ~r/^#(\d+) /m
     |> Regex.scan(output, capture: :all_but_first)
-    |> Enum.map(fn [n] -> use("bookmark/#{n}", "returned", "bookmark_list") end)
+    |> Enum.map(fn [n] -> use(Ref.target("bookmark", n), "returned", "bookmark_list") end)
   end
 
   # Each hit names its document as `[<path>] passage ...`; a document
@@ -132,7 +133,7 @@ defmodule Oneiroi.Brain.Uses do
   def from_call("transcript_search", _args, output, _slug) do
     ~r/^\[([^\/\]]+)\/[^\]]+\] /m
     |> Regex.scan(output, capture: :all_but_first)
-    |> Enum.map(fn [key] -> "transcript/#{key}" end)
+    |> Enum.map(fn [key] -> Ref.target("transcript", key) end)
     |> Enum.uniq()
     |> Enum.flat_map(&both(&1, "transcript_search"))
   end
@@ -152,7 +153,7 @@ defmodule Oneiroi.Brain.Uses do
   defp read_use(kind, path) do
     case path |> to_string() |> String.trim() |> String.trim_leading("/") do
       "" -> []
-      path -> [use("#{kind}/#{path}", "used", "#{kind}_read")]
+      path -> [use(Ref.target(kind, path), "used", "#{kind}_read")]
     end
   end
 
@@ -192,10 +193,10 @@ defmodule Oneiroi.Brain.Uses do
   defp path_target(path) do
     case Seshat.Kinds.kind_of(path) do
       %{kind: kind} when kind in ["keepsake", "root", "goals"] ->
-        "#{kind}/" <> Path.rootname(path)
+        Ref.target(kind, Path.rootname(path))
 
       %{kind: kind, folder: folder} ->
-        "#{kind}/" <> (path |> String.replace_prefix(folder <> "/", "") |> strip_text())
+        Ref.target(kind, path |> String.replace_prefix(folder <> "/", "") |> strip_text())
 
       nil ->
         nil
@@ -203,7 +204,7 @@ defmodule Oneiroi.Brain.Uses do
   end
 
   defp target(kind, ref),
-    do: "#{kind}/" <> (ref |> String.split("#", parts: 2) |> hd() |> strip_text())
+    do: Ref.target(kind, ref |> String.split("#", parts: 2) |> hd() |> strip_text())
 
   defp strip_text(ref) do
     if Seshat.Kinds.text?(ref), do: Path.rootname(ref), else: ref

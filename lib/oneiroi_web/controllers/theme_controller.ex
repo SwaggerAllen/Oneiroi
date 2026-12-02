@@ -7,13 +7,12 @@ defmodule OneiroiWeb.ThemeController do
   """
   use OneiroiWeb, :controller
 
-  alias Oneiroi.AgathosDaimon.Error, as: ResidentError
   alias Oneiroi.Seshat
   alias OpenApiSpex.Schema
 
   tags(["resident"])
 
-  plug(:witnessed)
+  plug(OneiroiWeb.Plugs.Witnessed, site: :agathos_daimon_web_theme_not_witnessed)
 
   @seeds %Schema{
     type: :object,
@@ -107,19 +106,4 @@ defmodule OneiroiWeb.ThemeController do
   end
 
   defp refused(conn, e), do: error(conn, 422, e)
-
-  defp witnessed(%{params: %{"id" => id}} = conn, _opts) do
-    if witnesses?(conn, id),
-      do: conn,
-      else:
-        conn
-        |> error(
-          404,
-          ResidentError.new(
-            :agathos_daimon_not_witnessed,
-            :agathos_daimon_web_theme_not_witnessed
-          )
-        )
-        |> halt()
-  end
 end

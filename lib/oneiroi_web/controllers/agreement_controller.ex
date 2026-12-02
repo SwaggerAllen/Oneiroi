@@ -97,7 +97,7 @@ defmodule OneiroiWeb.AgreementController do
       tell(conn, id, version)
       json(conn, %{version: version})
     else
-      other -> respond(conn, other)
+      other -> reply(conn, other)
     end
   end
 
@@ -121,10 +121,10 @@ defmodule OneiroiWeb.AgreementController do
     with :ok <- witnessed(conn, id), {v, ""} <- Integer.parse(version) do
       case params["decision"] do
         "agree" ->
-          respond(conn, AgathosDaimon.agree_contract(id, v, params["note"], actor(conn)))
+          reply(conn, AgathosDaimon.agree_contract(id, v, params["note"], actor(conn)))
 
         "decline" ->
-          respond(conn, AgathosDaimon.decline_contract(id, v, params["note"], actor(conn)))
+          reply(conn, AgathosDaimon.decline_contract(id, v, params["note"], actor(conn)))
 
         _other ->
           problem(
@@ -136,7 +136,7 @@ defmodule OneiroiWeb.AgreementController do
           )
       end
     else
-      other -> respond(conn, other)
+      other -> reply(conn, other)
     end
   end
 
@@ -156,9 +156,9 @@ defmodule OneiroiWeb.AgreementController do
 
   def renew(conn, %{"id" => id} = params) do
     with :ok <- witnessed(conn, id), {v, ""} <- Integer.parse(to_string(params["version"])) do
-      respond(conn, AgathosDaimon.renew_contract(id, v, params["note"], actor(conn)))
+      reply(conn, AgathosDaimon.renew_contract(id, v, params["note"], actor(conn)))
     else
-      other -> respond(conn, other)
+      other -> reply(conn, other)
     end
   end
 
@@ -177,7 +177,7 @@ defmodule OneiroiWeb.AgreementController do
          {:ok, state} <- AgathosDaimon.move_switch_to_safety(id, key, params["note"], actor(conn)) do
       json(conn, %{state: state})
     else
-      other -> respond(conn, other)
+      other -> reply(conn, other)
     end
   end
 
@@ -207,7 +207,7 @@ defmodule OneiroiWeb.AgreementController do
       end
 
     with :ok <- witnessed(conn, id),
-         do: respond(conn, AgathosDaimon.set_export_wall(id, wall, params["note"], actor(conn)))
+         do: reply(conn, AgathosDaimon.set_export_wall(id, wall, params["note"], actor(conn)))
   end
 
   operation(:propose_custody,
@@ -237,7 +237,7 @@ defmodule OneiroiWeb.AgreementController do
           )
 
         to ->
-          respond(conn, AgathosDaimon.propose_custody(id, to, params["note"], actor(conn)))
+          reply(conn, AgathosDaimon.propose_custody(id, to, params["note"], actor(conn)))
       end
     end
   end
@@ -262,18 +262,18 @@ defmodule OneiroiWeb.AgreementController do
   def decide_custody(conn, %{"id" => id} = params) do
     case witness_or_proposed(conn, id) do
       :ok -> decide_custody(conn, id, params["decision"], params["note"])
-      other -> respond(conn, other)
+      other -> reply(conn, other)
     end
   end
 
   defp decide_custody(conn, id, "accept", note),
-    do: respond(conn, AgathosDaimon.accept_custody(id, note, actor(conn)))
+    do: reply(conn, AgathosDaimon.accept_custody(id, note, actor(conn)))
 
   defp decide_custody(conn, id, "decline", note),
-    do: respond(conn, AgathosDaimon.decline_custody(id, note, actor(conn)))
+    do: reply(conn, AgathosDaimon.decline_custody(id, note, actor(conn)))
 
   defp decide_custody(conn, id, "withdraw", note),
-    do: respond(conn, AgathosDaimon.withdraw_custody(id, note, actor(conn)))
+    do: reply(conn, AgathosDaimon.withdraw_custody(id, note, actor(conn)))
 
   defp decide_custody(conn, _id, _other, _note),
     do:
@@ -339,16 +339,6 @@ defmodule OneiroiWeb.AgreementController do
   defp proposed_to?(id, account_id),
     do: Enum.any?(AgathosDaimon.custody_proposals_for(account_id), &(&1.id == id))
 
-  defp respond(conn, :ok), do: send_resp(conn, 204, "")
-
-  defp respond(conn, {:error, %{kind: :agathos_daimon_not_witnessed} = e}),
-    do: error(conn, 404, e)
-
-  defp respond(conn, {:error, %{kind: _} = e}), do: error(conn, 422, e)
-
-  defp respond(conn, _other),
-    do: problem(conn, 422, :refused, :web_agreement_respond_refused_2, "not understood")
-
   # A version of his is told to her, as a house letter to her chat that
   # wakes it (the witness, 2026-11-16: version 2 sat ten days with nothing
   # saying it waited). A letter that cannot be sent leaves the proposal
@@ -366,4 +356,11 @@ defmodule OneiroiWeb.AgreementController do
       )
     end
   end
+
+  # A result neither `:ok` nor a sited error, named back as not understood.
+  defp reply(conn, :ok), do: respond(conn, :ok)
+  defp reply(conn, {:error, %{kind: _}} = result), do: respond(conn, result)
+
+  defp reply(conn, _other),
+    do: problem(conn, 422, :refused, :web_agreement_respond_refused_2, "not understood")
 end

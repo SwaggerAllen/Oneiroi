@@ -1,9 +1,14 @@
-// The shapes the JSON surface answers with (spec §2), written by hand
-// against the routes of OneiroiWeb. The OpenAPI document the server
-// serves at /v1/openapi.json types its bodies as bare objects and arrays
-// today, so a generated client would type everything `unknown`; these
-// are the claim a generated client replaces once the document carries
-// schemas (spec §6.15, open for the author).
+// The shapes the JSON surface answers with (spec §2). A shape whose
+// schema the server carries (apsu#45: a `*JSON` module builds it and
+// says what it is) is generated into `./generated.ts` by `mix
+// oneiroi.client_types` and re-exported here under its name; the suite
+// fails while the generated file is not what the server's schemas
+// render. The rest are still written by hand against the routes of
+// OneiroiWeb, and move to the generated file one controller at a time.
+
+import type { Domain, Session } from './generated';
+
+export type { Domain, Session };
 
 export type ActorKind = 'witness' | 'resident' | 'judge' | 'hands' | 'job' | 'platform';
 
@@ -24,36 +29,6 @@ export interface Resident {
   first_contact_at: string | null;
   formation_until: string | null;
   chat_model: string | null;
-}
-
-// A conversation as the server names it (kumbukumbu#40): `title` is
-// what it is called, `place` the folder an adapter's ran in, and
-// `writable` whether it takes a message here. The client groups and
-// labels by these and decides none of them.
-// A domain (P23-R1, kumbukumbu#72): a part of someone's life, by slug;
-// `person` is whose ("account:<id>" or "resident:<id>"), and `whose`
-// says it plainly for a conversation's own reading.
-export interface Domain {
-  slug: string;
-  person: string;
-  whose?: 'witness' | 'resident' | 'other';
-}
-
-export interface Session {
-  key: string;
-  resident_id: string;
-  kind: string;
-  adapter: string | null;
-  title: string;
-  place: string | null;
-  writable: boolean;
-  turns: number;
-  opened_at: string;
-  last_turn_at: string | null;
-  summary: string | null;
-  // The conversation's current domain: the last one named in it, which
-  // every untagged message after it takes; null for the common room.
-  domain?: Domain | null;
 }
 
 // What retrieval did with one target (kumbukumbu#43): the target in

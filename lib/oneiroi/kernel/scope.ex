@@ -23,24 +23,43 @@ defmodule Oneiroi.Scope do
 
   @type t :: {:resident, String.t()} | {:account, String.t()} | :platform
 
-  @doc "Runs `fun` under `scope`, in a transaction, restoring the previous scope after."
+  @doc """
+  Runs `fun` under `scope`, in a transaction, restoring the previous
+  scope after: on the process, and, when this run was nested inside a
+  transaction that holds one, on the connection too.
+
+  The connection half is the bleed's third cause (kumbukumbu#126). A
+  nested run is a savepoint, and a transaction-local `set_config`
+  outlives a released savepoint: it holds until the outer transaction
+  ends. So a `Scope.platform/1` inside a `Scope.resident/2` (the
+  citation pattern's first build reads every resident's kinds) left
+  the rest of the resident's transaction reading and writing every
+  resident's rows, and a `Scope.resident/2` for one resident inside
+  another's left the rest reading hers.
+  """
   @spec run(t(), (-> result), keyword()) :: result when result: term()
   def run(scope, fun, opts \\ []) when is_function(fun, 0) do
     previous = Process.get(@key)
     put(scope)
 
     try do
-      Oneiroi.Repo.transaction(
-        fn ->
-          {:ok, _} = set_on_connection(Oneiroi.Repo, scope)
-          fun.()
-        end,
-        opts
-      )
-      |> case do
-        {:ok, result} -> result
-        {:error, reason} -> raise "scoped transaction failed: #{inspect(reason)}"
-      end
+      result =
+        Oneiroi.Repo.transaction(
+          fn ->
+            {:ok, _} = set_on_connection(Oneiroi.Repo, scope)
+            fun.()
+          end,
+          opts
+        )
+        |> case do
+          {:ok, result} -> result
+          {:error, reason} -> raise "scoped transaction failed: #{inspect(reason)}"
+        end
+
+      if previous != nil and previous != scope and Oneiroi.Repo.in_transaction?(),
+        do: {:ok, _} = set_on_connection(Oneiroi.Repo, previous)
+
+      result
     after
       restore(previous)
     end

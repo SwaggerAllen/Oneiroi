@@ -7,6 +7,7 @@ import { NoteAction, PageHead } from './NoteAction';
 import { day, switchChanges } from './soul';
 import * as css from './soul.css';
 import { DESCRIPTION_LIMIT, personOf, policyWords, samePolicyDomain, withPolicies, type Persons, type Who } from './terms';
+import { soulKey } from './keys';
 
 const GROUPS: { id: string; title: string }[] = [
   { id: 'privacy', title: 'PRIVACY' },
@@ -24,7 +25,7 @@ const GROUPS: { id: string; title: string }[] = [
  */
 export function AgreementPage({ onBack }: { onBack: () => void }) {
   const { id, name } = useSubject();
-  const agreement = useQuery({ queryKey: ['resident', id, 'soul', 'agreement'], queryFn: () => api.agreement(id) });
+  const agreement = useQuery({ queryKey: soulKey(id, 'agreement'), queryFn: () => api.agreement(id) });
   const a = agreement.data;
   return (
     <ScrollArea label="The agreement">
@@ -101,7 +102,7 @@ function Propose({ a }: { a: Agreement }) {
     mutationFn: () => api.proposeContract(id, withPolicies(draft, policies), prose, note.trim()),
     onSuccess: (r) => {
       setSaid(`Version ${r.version} is proposed; ${name} decides.`);
-      return queries.invalidateQueries({ queryKey: ['resident', id, 'soul', 'agreement'] });
+      return queries.invalidateQueries({ queryKey: soulKey(id, 'agreement') });
     },
   });
   return (

@@ -13,14 +13,18 @@ defmodule Oneiroi.Seshat.Journals do
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Config
+  alias Oneiroi.Ref
   alias Oneiroi.Scope
-  alias Oneiroi.Seshat.Documents
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Journal
   alias Oneiroi.Seshat.JournalCommands, as: Commands
   alias Oneiroi.Seshat.JournalRouter, as: Router
+  alias Oneiroi.Seshat.RowsFiles
   alias Oneiroi.Seshat.Store
   alias Oneiroi.Sunna
+
+  # A day's file is rendered from its rows (`Oneiroi.SimaQian.RowsFile`).
+  @behaviour Oneiroi.SimaQian.RowsFile
 
   @headings %{"plan" => "Plan", "note" => "Notes", "todo" => "To do", "wrap" => "Wrap"}
 
@@ -225,7 +229,7 @@ defmodule Oneiroi.Seshat.Journals do
       for e <- derived_entries(resident_id, day) do
         %{
           number: e.number,
-          ref: "journal/#{day}/#{e.number}",
+          ref: Ref.target("journal", [day, e.number]),
           kind: e.kind,
           at: e.at,
           first: first_line(Map.get(e, :summary) || e.text),
@@ -272,7 +276,11 @@ defmodule Oneiroi.Seshat.Journals do
 
         pieces =
           for e <- viewed,
-              do: %{ref: "journal/#{day}/#{e.number}", labels: Map.get(e, :labels), text: line(e)}
+              do: %{
+                ref: Ref.target("journal", [day, e.number]),
+                labels: Map.get(e, :labels),
+                text: line(e)
+              }
 
         {render(day, viewed), pieces}
     end
@@ -379,7 +387,18 @@ defmodule Oneiroi.Seshat.Journals do
 
   @doc "The day's narrative, rendered from its rows: a heading per kind in the journal's order, todos with their state."
   @spec render(String.t(), [map()]) :: String.t()
+  @impl Oneiroi.SimaQian.RowsFile
   def render(day, entries), do: render_titled(day, entries, "")
+
+  @doc "Where a day's file is: `journal/<day>.md`, its first part when it is split."
+  @spec path(String.t()) :: String.t()
+  @impl Oneiroi.SimaQian.RowsFile
+  def path(day), do: part_path(day, 1)
+
+  @doc "The day's files, `{path, content}`: one, or its parts past the library's bound (seshat#26)."
+  @spec files(String.t(), [map()]) :: [{String.t(), String.t()}]
+  @impl Oneiroi.SimaQian.RowsFile
+  def files(day, entries), do: files(day, entries, Config.fetch!(:seshat, :document_bytes))
 
   defp render_titled(day, entries, tail) do
     sections =
@@ -413,15 +432,7 @@ defmodule Oneiroi.Seshat.Journals do
   # indexed like any document.
   defp render_day(resident_id, day, actor) do
     entries = Scope.resident(resident_id, fn -> Store.journal_entries(day) end)
-
-    day
-    |> files(entries, Config.fetch!(:seshat, :document_bytes))
-    |> each(fn {path, content} ->
-      case Documents.write(resident_id, path, content, actor, core: true) do
-        {:ok, _} -> :ok
-        other -> other
-      end
-    end)
+    RowsFiles.write(__MODULE__, resident_id, day, entries, actor)
   end
 
   # A day is one file while it fits the library's bound. One that does
@@ -434,7 +445,7 @@ defmodule Oneiroi.Seshat.Journals do
     whole = render(day, entries)
 
     if byte_size(whole) <= bound do
-      [{"journal/#{day}.md", whole}]
+      [{Ref.document_path("journal", day), whole}]
     else
       parts = split(entries, bound)
       count = length(parts)
@@ -450,7 +461,7 @@ defmodule Oneiroi.Seshat.Journals do
   defp tail(_day, count, count), do: ""
   defp tail(day, n, _count), do: "\nThe day goes on in `#{part_path(day, n + 1)}`.\n"
 
-  defp part_path(day, 1), do: "journal/#{day}.md"
+  defp part_path(day, 1), do: Ref.document_path("journal", day)
   defp part_path(day, n), do: "journal/#{day}-#{n}.md"
 
   # Greedy, in the day's order, under the bound less room for the

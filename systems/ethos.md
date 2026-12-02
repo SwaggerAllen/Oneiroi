@@ -1,5 +1,6 @@
 ---
 paths:
+  - lib/oneiroi_web/routes/ethos.ex
   - lib/oneiroi/ethos/**
   - lib/oneiroi/ethos.ex
   - test/oneiroi/ethos/**

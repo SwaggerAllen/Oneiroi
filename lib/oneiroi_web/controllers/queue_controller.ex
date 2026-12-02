@@ -22,6 +22,7 @@ defmodule OneiroiWeb.QueueController do
   alias Oneiroi.Sunna.Error, as: SunnaError
   alias Oneiroi.Sunna.Queue
   alias Oneiroi.Sunna.QueueGraph
+  alias OneiroiWeb.Params
   alias OpenApiSpex.Schema
 
   tags(["household"])
@@ -558,14 +559,5 @@ defmodule OneiroiWeb.QueueController do
   defp blank(v) when is_binary(v), do: if(String.trim(v) == "", do: nil, else: String.trim(v))
   defp blank(_v), do: nil
 
-  defp int(n) when is_integer(n), do: n
-
-  defp int(s) when is_binary(s) do
-    case Integer.parse(s) do
-      {n, ""} -> n
-      _ -> nil
-    end
-  end
-
-  defp int(_other), do: nil
+  defp int(value), do: Params.integer(value, nil)
 end

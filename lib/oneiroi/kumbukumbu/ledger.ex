@@ -32,6 +32,7 @@ defmodule Oneiroi.Kumbukumbu.Ledger do
   alias Oneiroi.Kumbukumbu.Error
   alias Oneiroi.Kumbukumbu.Store
   alias Oneiroi.Kumbukumbu.TurnReads
+  alias Oneiroi.Ref
   alias Oneiroi.Scope
 
   @window 40
@@ -351,7 +352,7 @@ defmodule Oneiroi.Kumbukumbu.Ledger do
       for {r, i} <- numbered,
           do: %{
             id: "message/#{i}",
-            ref: "transcript/#{session_key}/#{Map.get(r, :sequence)}",
+            ref: Ref.target("transcript", [session_key, Map.get(r, :sequence)]),
             turn_ref: Map.get(r, :turn_ref),
             labels: label(Domains.pair(Map.get(r, :domain_person), Map.get(r, :domain)))
           }
@@ -475,7 +476,7 @@ defmodule Oneiroi.Kumbukumbu.Ledger do
   defp fragment(resident_id, _sections, %{id: "bookmark/" <> n}) do
     with {number, ""} <- Integer.parse(n),
          %{} = b <- Scope.resident(resident_id, fn -> Store.bookmark(number) end) do
-      %{ref: "bookmark/#{number}", text: "#{b.line}\n#{b.summary}"}
+      %{ref: Ref.target("bookmark", number), text: "#{b.line}\n#{b.summary}"}
     else
       _absent -> nil
     end
@@ -605,7 +606,7 @@ defmodule Oneiroi.Kumbukumbu.Ledger do
 
       messages ->
         %{
-          ref: "turn/#{turn_ref}",
+          ref: Ref.target("turn", turn_ref),
           text: Enum.map_join(messages, "\n", &"#{&1.role}: #{&1.content}")
         }
     end
@@ -637,7 +638,7 @@ defmodule Oneiroi.Kumbukumbu.Ledger do
   @doc "The labels of inputs a tool read: a bookmark opened, a transcript turn read."
   def bookmark_input(resident_id, %{number: n} = bookmark) do
     [%{domain_key: key}] = Domains.attach(resident_id, [bookmark])
-    %{id: "bookmark/#{n}", ref: "bookmark/#{n}", labels: label(key)}
+    %{id: Ref.target("bookmark", n), ref: Ref.target("bookmark", n), labels: label(key)}
   end
 
   # ---- the parts ----
@@ -662,8 +663,8 @@ defmodule Oneiroi.Kumbukumbu.Ledger do
     for l <- AgathosDaimon.soul_lines(resident_id),
         Map.get(l, :state, "live") == "live",
         do: %{
-          id: "soul/#{l.number}",
-          ref: "soul/#{l.number}",
+          id: Ref.target("soul", l.number),
+          ref: Ref.target("soul", l.number),
           text: l.text,
           labels: soul_label(l, mode)
         }
@@ -685,7 +686,7 @@ defmodule Oneiroi.Kumbukumbu.Ledger do
     for r <- rows,
         do: %{
           id: "message/#{session_key}/#{r.sequence}/#{r.position}",
-          ref: "transcript/#{session_key}",
+          ref: Ref.target("transcript", session_key),
           turn_ref: r.turn_ref,
           labels: label(Domains.pair(r.person, r.domain))
         }
@@ -705,7 +706,9 @@ defmodule Oneiroi.Kumbukumbu.Ledger do
 
     resident_id
     |> Domains.attach(marks)
-    |> Enum.map(&%{id: "bookmark/#{&1.number}", ref: "timeline", labels: label(&1.domain_key)})
+    |> Enum.map(
+      &%{id: Ref.target("bookmark", &1.number), ref: "timeline", labels: label(&1.domain_key)}
+    )
   end
 
   defp label(nil), do: :common_room

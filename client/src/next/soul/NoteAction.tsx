@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useSubject } from '../state/resident';
 import * as css from './soul.css';
+import { residentKey } from '../state/keys';
 
 /**
  * A consent-shaped action: the button opens a note, and the action goes
@@ -21,7 +22,7 @@ export function NoteAction({
   confirm: string;
   placeholder: string;
   run: (note: string) => Promise<unknown>;
-  /** The query area to read again, under ['resident', id, ...area]. */
+  /** The query area to read again, under residentKey(id, ...area). */
   area: string[];
   primary?: boolean;
   /** A note the route does not require. */
@@ -36,7 +37,7 @@ export function NoteAction({
     onSuccess: () => {
       setOpen(false);
       setNote('');
-      return queries.invalidateQueries({ queryKey: ['resident', id, ...area] });
+      return queries.invalidateQueries({ queryKey: residentKey(id, ...area) });
     },
   });
   if (!open)

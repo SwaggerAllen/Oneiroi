@@ -20,6 +20,8 @@ import { useReacts } from './useReacts';
 import { useChat } from './useChat';
 import { DomainChip } from './DomainChip';
 import { declaredDomains, domainBreaks } from './domains';
+import { mailKey } from '../inbox/keys';
+import { soulKey } from '../soul/keys';
 
 const READ_KEY = 'oneiroi.next.read.';
 
@@ -236,7 +238,7 @@ export function Chat({
   const [picked, setPicked] = useState<string | null | undefined>(undefined);
   const breaks = useMemo(() => domainBreaks(chat.messages), [chat.messages]);
   // Only the domains the agreement declares (kumbukumbu#90): a dropdown, never free text.
-  const agreement = useQuery({ queryKey: ['resident', residentId, 'soul', 'agreement'], queryFn: () => api.agreement(residentId) });
+  const agreement = useQuery({ queryKey: soulKey(residentId, 'agreement'), queryFn: () => api.agreement(residentId) });
   const known = useMemo(() => declaredDomains(agreement.data?.domains, chat.domainNow), [agreement.data, chat.domainNow]);
 
   const submit = () => {
@@ -515,7 +517,7 @@ function MessageView({
  */
 function WokeMail({ numbers, fallback }: { numbers: number[]; fallback: string }) {
   const { id } = useSubject();
-  const letters = useQuery({ queryKey: ['resident', id, 'mail', 'letters'], queryFn: () => api.letters(id) });
+  const letters = useQuery({ queryKey: mailKey(id, 'letters'), queryFn: () => api.letters(id) });
   if (!letters.data) return <div className={css.system}>{fallback.slice(0, 200)}</div>;
   const threads = mailThreads(letters.data).filter((t) => t.letters.some((l) => numbers.includes(l.number)));
   if (threads.length === 0) return <div className={css.system}>{fallback.slice(0, 200)}</div>;

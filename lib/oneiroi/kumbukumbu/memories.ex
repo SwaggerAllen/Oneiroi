@@ -32,6 +32,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   alias Oneiroi.Kumbukumbu.MemoryRouter, as: Router
   alias Oneiroi.Kumbukumbu.Ranking
   alias Oneiroi.Kumbukumbu.Store
+  alias Oneiroi.Ref.Kinds
   alias Oneiroi.Scope
 
   # ---- bookmarks ----
@@ -831,13 +832,28 @@ defmodule Oneiroi.Kumbukumbu.Memories do
     end)
   end
 
-  defp target_ok(_resident_id, kind, id),
-    do:
-      {:error,
-       Error.new(:kumbukumbu_target_invalid, :kumbukumbu_memories_target_kind_unknown,
-         kind: kind,
-         id: id
-       )}
+  # Every other taggable kind is another system's row (the kind table,
+  # kumbukumbu#127), asked of its owner through the records port.
+  defp target_ok(resident_id, kind, id) do
+    cond do
+      kind not in Kinds.taggable() ->
+        {:error,
+         Error.new(:kumbukumbu_target_invalid, :kumbukumbu_memories_target_kind_unknown,
+           kind: kind,
+           id: id
+         )}
+
+      Config.fetch!(:kumbukumbu, :records).exists(resident_id, kind, to_string(id)) == :ok ->
+        :ok
+
+      true ->
+        {:error,
+         Error.new(:kumbukumbu_target_invalid, :kumbukumbu_memories_target_record_absent,
+           kind: kind,
+           id: id
+         )}
+    end
+  end
 
   defp decide_tag(module, extra, resident_id, slug, actor) do
     with :ok <- witness_only(actor) do

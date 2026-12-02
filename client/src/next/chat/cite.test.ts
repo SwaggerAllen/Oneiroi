@@ -1,5 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { documentPath, linkCitations, parseCite, targetsFor } from './cite';
+import { REVISION_TARGETS } from '../soul/soul';
+import { RECORD_KINDS, documentPath, linkCitations, parseCite, targetsFor } from './cite';
+
+interface Grammar {
+  slug: string;
+  record_kinds: string[];
+  taggable_kinds: string[];
+  texts: { text: string; citations: { kind: string; ref: string }[] }[];
+  document_paths: { kind: string; ref: string; path: string }[];
+}
+
+// The grammar the server holds Oneiroi.Ref to (test/oneiroi/kernel/ref_test.exs).
+const GRAMMAR = Object.values(
+  import.meta.glob<Grammar>('../../../../test/fixtures/ref/grammar.json', { eager: true, import: 'default' }),
+)[0];
 
 describe('citations', () => {
   it('links her own citations and parses them back', () => {
@@ -25,5 +39,15 @@ describe('citations', () => {
 
   it('names a document the ways it can be cited', () => {
     expect(targetsFor('lily', 'etymologies/oneiric.md')).toEqual(['lily:etymologies/oneiric.md', 'lily:etymologies/oneiric']);
+  });
+
+  it('reads the grammar the server reads', () => {
+    expect([...RECORD_KINDS]).toEqual(GRAMMAR.record_kinds);
+    expect([...REVISION_TARGETS]).toEqual(GRAMMAR.taggable_kinds);
+    for (const { text, citations } of GRAMMAR.texts) {
+      const hrefs = [...linkCitations(text, GRAMMAR.slug).matchAll(/\]\((cite:[^)]+)\)/g)].map((m) => parseCite(m[1]));
+      expect(hrefs).toEqual(citations.map((c) => ({ slug: GRAMMAR.slug, ...c })));
+    }
+    for (const { kind, ref, path } of GRAMMAR.document_paths) expect(documentPath({ kind, ref })).toBe(path);
   });
 });

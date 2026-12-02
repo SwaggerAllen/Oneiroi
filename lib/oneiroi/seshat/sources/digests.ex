@@ -20,15 +20,18 @@ defmodule Oneiroi.Seshat.Digests do
   is told by a house letter, as research is.
   """
 
+  # Its file is rendered from rows (`Oneiroi.SimaQian.RowsFile`).
+  @behaviour Oneiroi.SimaQian.RowsFile
+
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon.Local
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Scope
   alias Oneiroi.Seshat.Commands
-  alias Oneiroi.Seshat.Documents
   alias Oneiroi.Seshat.Error
   alias Oneiroi.Seshat.Router
+  alias Oneiroi.Seshat.RowsFiles
   alias Oneiroi.Seshat.Store
 
   @max_items 60
@@ -76,9 +79,9 @@ defmodule Oneiroi.Seshat.Digests do
   def answer(resident_id, number, %{} = found, %Actor{} = actor) do
     with %Store.Digest{status: "open"} = row <- digest(resident_id, number) || absent(number),
          items = found |> field(:items) |> List.wrap() |> Enum.take(@max_items),
-         path = "feeds/digests/#{number}-#{Local.day(Local.zone(resident_id), Clock.now())}.md",
-         {:ok, _} <-
-           Documents.write(resident_id, path, render(row, found, items), actor, core: true),
+         key = {number, Local.day(Local.zone(resident_id), Clock.now())},
+         path = path(key),
+         :ok <- RowsFiles.write(__MODULE__, resident_id, key, {row, found, items}, actor),
          {:ok, _events} <-
            Router.dispatch_sited(%Commands.AnswerDigest{
              actor: actor,
@@ -136,6 +139,16 @@ defmodule Oneiroi.Seshat.Digests do
       nil -> DateTime.add(Clock.now(), -1, :day)
     end
   end
+
+  @doc "Where digest `number` answered on `day` is: `feeds/digests/<number>-<day>.md`."
+  @spec path({pos_integer(), String.t()}) :: String.t()
+  @impl Oneiroi.SimaQian.RowsFile
+  def path({number, day}), do: "feeds/digests/#{number}-#{day}.md"
+
+  @doc "A digest's file from its row and what the reader found."
+  @spec render({pos_integer(), String.t()}, {map(), map(), [map()]}) :: String.t()
+  @impl Oneiroi.SimaQian.RowsFile
+  def render(_key, {row, found, items}), do: render(row, found, items)
 
   defp render(row, found, items) do
     listed =

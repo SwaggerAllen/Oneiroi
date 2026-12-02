@@ -18,6 +18,9 @@ defmodule Oneiroi.Seshat do
   # the repository's files through it, because the library depends on
   # records for the repository's path and the import is records'.
   @behaviour Oneiroi.SimaQian.Library
+  # Memory's records port (kumbukumbu#127): whether a row a tag targets
+  # exists, for the kinds memory does not own.
+  @behaviour Oneiroi.Kumbukumbu.Records
 
   use Boundary,
     top_level?: true,
@@ -111,8 +114,10 @@ defmodule Oneiroi.Seshat do
   alias Oneiroi.Seshat.PluginFiles
   alias Oneiroi.Seshat.Provenance
   alias Oneiroi.Seshat.Published
+  alias Oneiroi.Seshat.RecordTargets
   alias Oneiroi.Seshat.Researches
   alias Oneiroi.Seshat.Scenes
+  alias Oneiroi.Seshat.Search
   alias Oneiroi.Seshat.Store.Book
   alias Oneiroi.Seshat.Theme
   alias Oneiroi.Seshat.Threads
@@ -1243,6 +1248,24 @@ defmodule Oneiroi.Seshat do
   @spec lineage_journal_row(String.t(), String.t(), integer()) :: map() | nil
   defexport(lineage_journal_row(resident_id, day, number),
     do: Lineage.journal_row(resident_id, day, number)
+  )
+
+  @doc "Memory's records port: whether the row a tag or a revision targets exists (kumbukumbu#127)."
+  @spec exists(String.t(), String.t(), String.t()) :: :ok | :absent
+  @impl Oneiroi.Kumbukumbu.Records
+  defexport(exists(resident_id, kind, id), do: RecordTargets.exists(resident_id, kind, id))
+
+  @doc """
+  The one search's scope run for the witness (kumbukumbu#59, spec F66;
+  `Oneiroi.Seshat.Search`): `scope` one of everything, records,
+  bookmarks, scenes, words, letters or as-she-sees-it, over the request
+  the web layer parsed; `{:ok, %{results: [...]}}`, with `page` and
+  `more` for the words.
+  """
+  @spec search_across(String.t(), String.t(), String.t(), map()) ::
+          {:ok, map()} | {:error, term()}
+  defexport(search_across(resident_id, q, scope, request),
+    do: Search.run(resident_id, q, scope, request)
   )
 
   @doc "The citations in a text (kumbukumbu#101's read): `%{slug, kind, ref}`."

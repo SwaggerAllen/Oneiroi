@@ -6,6 +6,7 @@ import { Card, Field, Said, TextArea } from './common';
 import { day, plural, settingsKey } from './logic';
 import * as css from './settings.css';
 import { useAct } from './useAct';
+import { meKey } from '../state/keys';
 
 /**
  * Backups, imports and reports (screens/next-settings.md): the repository
@@ -30,7 +31,7 @@ export function Backups() {
  * your own, with a password you set here.
  */
 function Gitea() {
-  const access = useQuery({ queryKey: ['me', 'gitea'], queryFn: api.gitea });
+  const access = useQuery({ queryKey: meKey('gitea'), queryFn: api.gitea });
   const [password, setPassword] = useState('');
   const act = useAct();
   if (access.isPending) return null;

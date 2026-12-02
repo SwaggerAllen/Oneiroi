@@ -16,11 +16,13 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Edges do
   import Ecto.Query, only: [from: 2]
 
   alias Ecto.Multi
+  alias Oneiroi.AgathosDaimon
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu.Edges
   alias Oneiroi.Kumbukumbu.Events
   alias Oneiroi.Kumbukumbu.Events.Memory, as: MemoryEvents
   alias Oneiroi.Kumbukumbu.Store.{Bookmark, CitationEdge, Edge, EdgeSource, EdgeTurn}
+  alias Oneiroi.Ref
 
   fold(%Events.RetrievalRecorded{} = e, _metadata, fn multi ->
     Multi.run(multi, :edges, fn repo, _changes -> {:ok, learn(repo, e)} end)
@@ -35,16 +37,17 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Edges do
     end)
   end)
 
-  # A bookmark citing others in its own words: `B` each way.
+  # A bookmark citing others in its own words: `B` each way, her own
+  # alone (kumbukumbu#126).
   fold(%MemoryEvents.BookmarkAdded{} = e, _metadata, fn multi ->
-    cited = cited_bookmarks("#{e.line} #{e.summary}")
+    cited = cited_bookmarks("#{e.line} #{e.summary}", e.id)
 
     Multi.run(multi, :citations, fn repo, _changes ->
       {:ok,
        cite(
          repo,
          e.id,
-         "bookmark/#{e.number}",
+         Ref.target("bookmark", e.number),
          Edges.cited_by_bookmark(e.number, cited, citation_b())
        )}
     end)
@@ -63,14 +66,20 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Edges do
     :ok
   end
 
-  # `<slug>:bookmark/<n>` in a bookmark's own words. The slug is not
-  # checked here (the projector does not know it), so another resident's
-  # citation would count: there is no sharing between residents yet.
-  defp cited_bookmarks(text) do
-    ~r/(?<![\w\/:])[a-z][a-z0-9-]*:bookmark\/(\d+)/
-    |> Regex.scan(text, capture: :all_but_first)
-    |> Enum.map(fn [n] -> String.to_integer(n) end)
+  # `<slug>:bookmark/<n>` in a bookmark's own words, under her own slug
+  # (kumbukumbu#126). The slug was not checked here once, so her citation
+  # of a housemate's bookmark #8 made an edge to her own #8, and lifted
+  # it into her index as a door. Her slug is read from the resident's
+  # record, which never changes it; a resident with none cites nothing.
+  defp cited_bookmarks(text, resident_id) do
+    case Ref.bookmark_numbers(text) do
+      [] -> []
+      cited -> own(cited, AgathosDaimon.fetch(resident_id))
+    end
   end
+
+  defp own(cited, {:ok, %{slug: slug}}), do: for({^slug, n} <- cited, do: n)
+  defp own(_cited, _gone), do: []
 
   defp citation_b, do: Config.fetch!(:kumbukumbu, :edge_citation_permille) / 1000
 
@@ -221,7 +230,8 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Edges do
   end
 
   defp numbers(uses, keep) do
-    for %{target: "bookmark/" <> n} = use <- uses,
+    for %{target: target} = use <- uses,
+        {:ok, "bookmark", n} <- [Ref.parse_target(target || "")],
         keep.(use),
         {number, ""} <- [Integer.parse(n)],
         do: number

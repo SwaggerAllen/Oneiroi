@@ -4,6 +4,8 @@ import { api } from '../../api/client';
 import { useNow } from '../shell/presence';
 import * as css from './navigator.css';
 import { byDay, instantOf, places, type Place } from './places';
+import { chatKey } from './keys';
+import { memoryKey } from '../records/keys';
 
 const DAYS = 14;
 const DAY_MS = 86_400_000;
@@ -37,9 +39,9 @@ export function Navigator({
   const start = end - DAYS * DAY_MS;
   const from = iso(start);
   const to = iso(end);
-  const scenes = useQuery({ queryKey: ['resident', residentId, 'chat', 'scenes', from], queryFn: () => api.scenes(residentId, from, to) });
+  const scenes = useQuery({ queryKey: chatKey(residentId, 'scenes', from), queryFn: () => api.scenes(residentId, from, to) });
   const bookmarks = useQuery({
-    queryKey: ['resident', residentId, 'memory', 'bookmarks-range', from],
+    queryKey: memoryKey(residentId, 'bookmarks-range', from),
     queryFn: () => api.bookmarksPage(residentId, { from, limit: 500 }),
   });
 

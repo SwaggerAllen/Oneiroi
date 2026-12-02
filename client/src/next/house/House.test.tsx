@@ -8,6 +8,7 @@ import { TabBar } from '../shell/TabBar';
 import { HouseRecords } from './HouseRecords';
 import { HouseTime } from './HouseTime';
 import { Threads } from './Threads';
+import { unreadKey } from '../state/keys';
 
 const shelf: HouseShelf = {
   household_id: 'h1',
@@ -155,7 +156,7 @@ describe('the house as a subject (2026-11-16)', () => {
     };
     const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     // Read up to between the two replies; the mark carries more precision than the posts.
-    queries.setQueryData(['unread'], { residents: [], house: { count: 1, threads: { 'threads/checkin-2026-11-16-morning': 1 }, seen: { 'threads/checkin-2026-11-16-morning': '2026-11-16T15:45:00.123456Z' } } });
+    queries.setQueryData(unreadKey(), { residents: [], house: { count: 1, threads: { 'threads/checkin-2026-11-16-morning': 1 }, seen: { 'threads/checkin-2026-11-16-morning': '2026-11-16T15:45:00.123456Z' } } });
     const { container } = mount(<Threads />, queries);
     // The mentions line sits outside the scrolled list.
     const line = await screen.findByText(/Mentions of you/);

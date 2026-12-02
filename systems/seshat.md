@@ -1,5 +1,6 @@
 ---
 paths:
+  - lib/oneiroi_web/routes/seshat.ex
   - lib/oneiroi/seshat/**
   - lib/oneiroi/seshat.ex
   - lib/oneiroi_web/controllers/library_controller.ex
@@ -21,6 +22,7 @@ paths:
   - test/oneiroi/seshat/**
   - lib/oneiroi_web/controllers/piece_controller.ex
   - test/fixtures/theme/**
+  - test/fixtures/seshat/**
   - test/oneiroi/house_citations_test.exs
   - test/oneiroi_web/classification_proposal_test.exs
   - test/oneiroi_web/journal_test.exs
@@ -50,7 +52,17 @@ by slice: the library first, the journal next.
 
 ## #1 Owns
 
-`lib/oneiroi/seshat/**`, the library and journal controllers, its
+`lib/oneiroi/seshat/**`, grouped as the household's files are: the
+library aggregate's skeleton at the top (`library.ex`, `commands.ex`,
+`events.ex`, `router.ex`, `store.ex` with its schemas a file an
+aggregate under `store/`, `projectors/`, `handlers/`), and beside it
+`library/` (documents, citations, the index, versions, leases, the
+search, the records port, the rows-to-files write), `journal/`,
+`scenes/`, `kinds/`, `theme/` and `pieces/` (each aggregate with its
+commands, events and router), `sources/` (oracles, research, external
+copies, digests, books) and `household/` (the house's shelf, beats,
+rounds, threads and the succession workspace); module names did not
+move. The library and journal controllers, its
 migrations and tests. The library aggregate on `library-<resident_id>`
 and its events (`DocumentWritten` (version 2), `DocumentAdopted` (version 2),
 `DocumentRemoved`, `PiecePublished`, `DiscussionOpened`,
@@ -65,8 +77,17 @@ by `Projectors.Library` and `Projectors.Journal`; the kinds registry
 and the shelf (`Oneiroi.Seshat.Kinds`, the `oracle` kind among them,
 #34, #35); the index run (`Oneiroi.Seshat.Index`, and `IndexWorker` on
 the `seshat_nightly` queue at 03:15 UTC); citations
-(`Oneiroi.Seshat.Citations`) and the figures port; the oracle's records
-(`Oneiroi.Seshat.Oracles`); the `/v1/residents/:id/library` and
+(`Oneiroi.Seshat.Citations`) and the figures port; memory's records
+port, answered (`Oneiroi.Seshat.RecordTargets`, kumbukumbu#127); the
+one search's orchestration over the library's and memory's halves
+(`Oneiroi.Seshat.Search`, export `search_across/4`, kumbukumbu#59),
+which the search route parses for and renders; the oracle's records
+(`Oneiroi.Seshat.Oracles`); the shared write of the files it renders
+from rows (`Oneiroi.Seshat.RowsFiles`, the core write in order), which
+the journal's days, the scenes' days, a digest and a book's history are
+each a renderer for (`Oneiroi.SimaQian.RowsFile`: `path/1`,
+`render/2`, `files/2` for a day split in parts), held byte for byte by
+`test/oneiroi/seshat/rendered_golden_test.exs`; the `/v1/residents/:id/library` and
 `/v1/residents/:id/journal` routes. The kinds ledger on
 `kinds-<resident_id>` (`KindsLedger`, `KindsRouter`) and its events
 (`KindDefined`, `KindChanged`, `KindGateProposed`, `KindGateAnswered`,

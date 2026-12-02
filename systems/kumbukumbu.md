@@ -1,11 +1,14 @@
 ---
 paths:
+  - lib/oneiroi_web/routes/kumbukumbu.ex
   - lib/oneiroi/kumbukumbu/**
   - lib/oneiroi/kumbukumbu.ex
   - lib/oneiroi_web/controllers/conversation_controller.ex
+  - lib/oneiroi_web/controllers/conversation_json.ex
   - lib/oneiroi_web/controllers/memory_controller.ex
   - lib/oneiroi_web/controllers/search_controller.ex
   - test/oneiroi_web/search_test.exs
+  - test/oneiroi_web/memory_kinds_test.exs
   - lib/oneiroi_web/controllers/mcp_controller.ex
   - priv/repo/migrations/*_kumbukumbu*.exs
   - test/oneiroi/kumbukumbu/**
@@ -65,11 +68,14 @@ the account party to the session, and the `kumbukumbu_bookmark`,
 `kumbukumbu_house_letter`, `kumbukumbu_tag`, `kumbukumbu_tagging`,
 `kumbukumbu_edge`, `kumbukumbu_edge_turn` and `kumbukumbu_vector`
 (the embeddings) projections under the resident's scope, folded by
-`Projectors.Conversations`, `Projectors.Memory` and `Projectors.Edges`;
+`Projectors.Conversations`, `Projectors.Memory` and `Projectors.Edges`
+(their schemas a file an aggregate under `store/`: `conversation.ex`,
+`memory.ex`, `reacts.ex`, `retrieval.ex`; the queries in `store.ex`);
+the tree port and the records port (`Oneiroi.Kumbukumbu.Records`, #127);
 the index builder (`Oneiroi.Kumbukumbu.Index`), the ranking
 (`Oneiroi.Kumbukumbu.Ranking`) and the learned edges' arithmetic
 (`Oneiroi.Kumbukumbu.Edges`), the madeleine
-(`Oneiroi.Kumbukumbu.Madeleine`), the tree port
+(`Oneiroi.Kumbukumbu.Madeleine`), the tree port's behaviour
 (`Oneiroi.Kumbukumbu.Tree`) and the session-kind rule
 (`Oneiroi.Kumbukumbu.Kinds`); the session, turn, transcript, search,
 capture-failure, injection, context and adapter capture routes, and the
@@ -300,6 +306,8 @@ Carried from spec §6.3; the reason for each is there.
 - **#123 Retrieval's counts are kept as the uses are recorded.** (Production, 2026-12-01: `kumbukumbu_retrieval_use` had read 5.19 billion tuples, the most of any table.) `kumbukumbu_retrieval_count` holds, per resident, party and target, the four counts and two instants `retrieval_counts/1` used to aggregate from every use on each read (`memory_use`, Memory's Use tab). The `RetrievalRecorded` fold inserts the uses in one statement and adds `Store.count_uses/1` of the rows it actually inserted, so an event folded twice adds nothing; migration `20261201000300_kumbukumbu_retrieval_count` summed the uses already recorded. The read sums the scope's rows by target, so the resident reads all of hers and a witness the sessions he is party to, exactly as before. The key is `party`, the use's account when recorded, not `account_id`, which a fork's row copy overwrites with one id. The uses stay, every one; whether any are kept for less than ever is the witness's to decide.
 - **#124 A succession's workspace is an audience of its roster.** (The witness, 2026-12-01: one repository per succession; seshat#114.) `Kumbukumbu.audience("workspace", id)` resolves its participants from the workspace's Gaia roster at decision time (`Gaia.workspace_members/1`, each `resident:<id>` or `witness:<id>`), so a judge who left is no longer in it; participants passed in still win, and every other kind resolves none, as before. Its visibility is `shared` and its route `household`, as they were. The only change to `Audience`, one private function.
 - **#125 C0's file check is run part by part where a record's labels are kept so.** (The witness's ruling, 2026-12-01, selective filtering; janus#109.) No new check: Janus calls `Kumbukumbu.delivery_check_file/4` once per part of a journal day (each row's labels, `labels_ledger/1`) or a session (its messages' ledger entries grouped by turn), the audience the one the succession counts as (janus#108), and the refusal's `conflicts` name the domains. A journal day she has not classified is decided by its rows' labels rather than by the day file's provenance, which no turn writes. Granularity as kept: a journal day by row, a session by turn; a document, a turn, a bookmark, a letter, a letter to her next self and a classified file carry one label set whole.
+- **#126 A citation is read under its own slug, everywhere, and a scope nested in another hands the outer one back.** (The bookmark bleed: a resident reported on 2026-11-30 that `<her slug>:bookmark/8` sat in her context as a door, "Nearby in another domain: #8", and opened a housemate's #8; the witness, 2026-11-30, that both symptoms be run down with a test each, on synthetic residents only.) Three causes, each fixed and held by `test/oneiroi/kumbukumbu/bookmark_bleed_test.exs`: the edges projector counted `<any slug>:bookmark/<n>` in a bookmark's own words as hers, so her citation of a housemate's #8 was a citation edge to her own #8 (#53's `B` both ways), which lifts it among her ranked lines or names it as a door; it now counts her own slug alone, read from the resident's record (`AgathosDaimon.fetch/1`), and a resident with none cites nothing. Edges folded before this stand until the projection is rebuilt, which is a deliberate act of its own (conventions §16), not this change. C0's renderer (janus#9, #43) read an item's `<slug>:<kind>/<ref>` under the subject whatever the slug said, so an item from before promotion (janus#103) that cited a housemate's bookmark rendered the subject's of the same number, words and span, under the housemate's label; it now says the item is not a citation of hers. And `Oneiroi.Scope.run/3` nested in another transaction left its own scope on the connection for the rest of the outer one (a released savepoint keeps a transaction-local `set_config`), so the citation pattern's first build, a platform read inside her index write, put the rest of that write over every resident's rows (a housemate's document at the same path took her title); a nested run now sets the outer scope back on the connection when it returns. The reference grammar is `Oneiroi.Ref`'s; its slug-less target (`bookmark/8`) names her own records by construction and is never read across residents.
+- **#127 The record kinds are one table, and a tagging reaches every taggable kind, on the memory route too.** (The witness, 2026-11-30: all eleven record kinds go on the memory route, from the kind table, before the graph language; the decisions doc's B3.) `Oneiroi.Ref.Kinds` is the table (kind, how its id is written, its owning system, where its labels come from, and whether it is taggable, classifiable or citable), and the lists are read off it in its order: the aggregate's taggable kinds (`Memory.target_kinds/0`, #12's and spec §6.3's eleven: bookmark, conversation, turn, position, prediction, date, figure, document, journal, habit, seed), the classifiable ones (#110: journal, letter, self_letter), the library's citable record kinds (seshat#14, through `Oneiroi.Ref.record_kinds/0`) and the labels pass's unlabelled kinds (#101). The service edge (`apply_tag/5`) had let three of the eleven through, refusing the rest as `kumbukumbu_memories_target_kind_unknown`, and the route's enum named the same three: now every taggable kind is checked to exist, memory's own here and every other system's through the records port (`Oneiroi.Kumbukumbu.Records`, named in `KUMBUKUMBU_RECORDS`, the library's `Oneiroi.Seshat.RecordTargets` answering as a citation of it resolves: a document by path, a journal day or row by `<day>` or `<day>/<n>`), and one that is not there is refused as `kumbukumbu_memories_target_record_absent`; the route's `target_kind` enum is the table's taggable list. `tag_apply`'s definition still offers the brain the three (the tool definitions are held byte for byte); widening it is its own change. The client's revision targets are held to the table by `test/fixtures/ref/grammar.json`.
 
 ## #8 Initial vs target
 

@@ -4,6 +4,7 @@ import { api } from '../../api/client';
 import { ScrollArea } from '../shell/ScrollArea';
 import { useSubject } from '../state/resident';
 import * as css from './records.css';
+import { recordsKey } from './keys';
 
 /** Her folder for his conversations with people (seshat#65): a kind of hers, by her name. */
 const CORRESPONDENCE = 'human-correspondence';
@@ -17,7 +18,7 @@ const NEW = '';
 export function PasteConversation({ residentId, onAdded, onBack }: { residentId: string; onAdded: (path: string) => void; onBack: () => void }) {
   const { name: who } = useSubject();
   const qc = useQueryClient();
-  const library = useQuery({ queryKey: ['resident', residentId, 'records', 'library'], queryFn: () => api.library(residentId) });
+  const library = useQuery({ queryKey: recordsKey(residentId, 'library'), queryFn: () => api.library(residentId) });
   const [target, setTarget] = useState(NEW);
   const [withWhom, setWithWhom] = useState('');
   const [title, setTitle] = useState('');
@@ -30,7 +31,7 @@ export function PasteConversation({ residentId, onAdded, onBack }: { residentId:
   const paste = useMutation({
     mutationFn: () => api.pasteConversation(residentId, target === NEW ? { text, with: withWhom, title } : { text, path: target }),
     onSuccess: (r) => {
-      void qc.invalidateQueries({ queryKey: ['resident', residentId, 'records'] });
+      void qc.invalidateQueries({ queryKey: recordsKey(residentId) });
       onAdded(r.path);
     },
   });

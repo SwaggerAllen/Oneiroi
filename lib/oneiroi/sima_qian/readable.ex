@@ -19,6 +19,11 @@ defmodule Oneiroi.SimaQian.Readable do
   made readable here.
   """
 
+  # A renderer of rows to files like the library's (`RowsFile`): its key
+  # is the copy, its rows the export's lines. Its output is the export's
+  # own and unchanged; `render/1` is what the export calls.
+  @behaviour Oneiroi.SimaQian.RowsFile
+
   @events "Oneiroi.Kumbukumbu.Events."
   @memory "Oneiroi.Kumbukumbu.Events.Memory."
   @gift_read "Oneiroi.AgathosDaimon.Events.GiftReadGiven"
@@ -43,6 +48,30 @@ defmodule Oneiroi.SimaQian.Readable do
 
     conversations ++ whole(lines, private)
   end
+
+  @doc "Where a reading copy is: a day's conversations, the bookmarks, the gift reads."
+  @spec path({:day, String.t()} | :bookmarks | :gift_reads) :: String.t()
+  @impl Oneiroi.SimaQian.RowsFile
+  def path({:day, day}), do: Path.join(["records", "conversations", day <> ".md"])
+  def path(:bookmarks), do: Path.join("records", "bookmarks.md")
+  def path(:gift_reads), do: Path.join("records", "gift-reads.md")
+
+  @doc "One reading copy's words from the export's lines, \"\" when the lines render none."
+  @spec render({:day, String.t()} | :bookmarks | :gift_reads, [map()]) :: String.t()
+  @impl Oneiroi.SimaQian.RowsFile
+  def render(copy, lines) do
+    path = path(copy)
+
+    case Enum.find(render(lines), &(elem(&1, 0) == path)) do
+      {^path, content} -> content
+      nil -> ""
+    end
+  end
+
+  @doc "Every reading copy the lines render, `render/1`."
+  @spec files(:all, [map()]) :: [{String.t(), String.t()}]
+  @impl Oneiroi.SimaQian.RowsFile
+  def files(:all, lines), do: render(lines)
 
   @doc """
   Whether a line is one the whole-history copies read (`whole/2`,
@@ -78,8 +107,7 @@ defmodule Oneiroi.SimaQian.Readable do
         nil
 
       shown ->
-        {Path.join(["records", "conversations", day <> ".md"]),
-         day_file(day, shown, opened, private)}
+        {path({:day, day}), day_file(day, shown, opened, private)}
     end
   end
 
@@ -231,7 +259,7 @@ defmodule Oneiroi.SimaQian.Readable do
     if marks == %{} and tags == %{} do
       []
     else
-      [{Path.join("records", "bookmarks.md"), bookmarks_file(marks, tags, private)}]
+      [{path(:bookmarks), bookmarks_file(marks, tags, private)}]
     end
   end
 
@@ -389,7 +417,7 @@ defmodule Oneiroi.SimaQian.Readable do
   defp gift_reads(lines) do
     case Enum.filter(lines, &(&1["type"] == @gift_read)) do
       [] -> []
-      reads -> [{Path.join("records", "gift-reads.md"), gift_reads_file(reads)}]
+      reads -> [{path(:gift_reads), gift_reads_file(reads)}]
     end
   end
 

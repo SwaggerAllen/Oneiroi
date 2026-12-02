@@ -318,3 +318,6 @@ A journal day is where a resident keeps most of a day, and its rows were already
 
 ## #110
 Made eventual for the outage of 2026-12-02 (apsu#39), the roster raced every reader that came right after an act: a judge joining and reading C0 before she was on the roster, the overview refusing her, the test suite reading until it landed. Strong again would tax every dispatch on the platform; waiting at the acts that change the roster costs only them. The wait is declared per command at the router rather than at each caller because every Janus command goes through one dispatch (#90), and a new caller of the same act cannot then forget it.
+
+## #111
+The room opens on the moment judging closes, and the judges argue there from their own judgments and the reveal. The view answered only up to `judged`, so on the first real room (Lily's dry run 6) the room read 21 revealed judgments while each judge's own view said no screening was underway: the evidence a recommendation rests on was unreadable at the step that needs it. Keying the read on the close rather than on a list of later states keeps every step added after it covered.

@@ -1,31 +1,24 @@
 import { useState, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react';
+import type { Said as SaidValue } from '../state/useAction';
+import * as ui from '../ui/parts';
 import * as css from './settings.css';
 
-export function Said({ said }: { said: { text: string; refused: boolean } | null }) {
-  if (!said) return null;
-  return (
-    <p role="status" className={said.refused ? css.refused : css.said}>
-      {said.text}
-    </p>
-  );
+// Settings' dress of the shared parts (`../ui/parts`, client#15).
+
+export function Said({ said }: { said: SaidValue }) {
+  return <ui.Said said={said} className={css.said} refusedClassName={css.refused} />;
 }
 
 export function Card({ title, children, witness = false, label }: { title: string; children: ReactNode; witness?: boolean; label?: string }) {
   return (
-    <section className={witness ? css.cardWitness : css.card} aria-label={label ?? title}>
-      <h2 className={css.heading}>{title}</h2>
+    <ui.Card title={title} label={label ?? title} className={witness ? css.cardWitness : css.card} headingClassName={css.heading}>
       {children}
-    </section>
+    </ui.Card>
   );
 }
 
-export function Field({ label, ...rest }: InputHTMLAttributes<HTMLInputElement> & { label: string }) {
-  return (
-    <label className={css.field}>
-      <span>{label}</span>
-      <input className={css.input} {...rest} />
-    </label>
-  );
+export function Field(props: InputHTMLAttributes<HTMLInputElement> & { label: string }) {
+  return <ui.Field className={css.field} inputClassName={css.input} {...props} />;
 }
 
 export function TextArea({

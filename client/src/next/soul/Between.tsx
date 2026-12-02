@@ -6,6 +6,7 @@ import { useSubject } from '../state/resident';
 import { NoteAction, PageHead } from './NoteAction';
 import { day, proposedTags, REVISION_TARGETS } from './soul';
 import * as css from './soul.css';
+import { soulKey } from './keys';
 
 // What passes between you about her memory (the consent table in
 // ui-parity.md): her tag proposals wait on you; your stance revisions
@@ -13,7 +14,7 @@ import * as css from './soul.css';
 
 export function Tags({ onBack }: { onBack: () => void }) {
   const { id, name } = useSubject();
-  const tags = useQuery({ queryKey: ['resident', id, 'soul', 'tags'], queryFn: () => api.tags(id) });
+  const tags = useQuery({ queryKey: soulKey(id, 'tags'), queryFn: () => api.tags(id) });
   const all = tags.data ?? [];
   const waiting = proposedTags(all);
   const rest = all.filter((t) => !waiting.includes(t));
@@ -52,7 +53,7 @@ export function Tags({ onBack }: { onBack: () => void }) {
 
 export function Revisions({ onBack }: { onBack: () => void }) {
   const { id, name } = useSubject();
-  const revisions = useQuery({ queryKey: ['resident', id, 'soul', 'revisions'], queryFn: () => api.revisions(id) });
+  const revisions = useQuery({ queryKey: soulKey(id, 'revisions'), queryFn: () => api.revisions(id) });
   const all = (revisions.data ?? []).slice().sort((a, b) => b.number - a.number);
   return (
     <ScrollArea label="Revisions">
@@ -107,7 +108,7 @@ function Revise() {
       setText('');
       setNote('');
       setTargetId('');
-      return queries.invalidateQueries({ queryKey: ['resident', id, 'soul', 'revisions'] });
+      return queries.invalidateQueries({ queryKey: soulKey(id, 'revisions') });
     },
   });
   if (!open)
@@ -177,8 +178,8 @@ function Revise() {
 export function Proposals({ onBack }: { onBack: () => void }) {
   const { id, name } = useSubject();
   const [view, setView] = useState<'open' | 'answered' | 'withdrawn'>('open');
-  const edits = useQuery({ queryKey: ['resident', id, 'soul', 'soul-edits', 'all'], queryFn: () => api.soulEdits(id, 'all') });
-  const bookmarks = useQuery({ queryKey: ['resident', id, 'soul', 'bookmark-proposals', 'all'], queryFn: () => api.bookmarkProposals(id, 'all') });
+  const edits = useQuery({ queryKey: soulKey(id, 'soul-edits', 'all'), queryFn: () => api.soulEdits(id, 'all') });
+  const bookmarks = useQuery({ queryKey: soulKey(id, 'bookmark-proposals', 'all'), queryFn: () => api.bookmarkProposals(id, 'all') });
   const editsIn = (edits.data ?? []).filter((e) => (view === 'withdrawn' ? !!e.withdrawn : view === 'answered' ? !!e.answer : !e.answer && !e.withdrawn));
   const bookmarksIn = view === 'withdrawn' ? [] : (bookmarks.data ?? []).filter((b) => (view === 'answered' ? !!b.answer : !b.answer));
   const count = (v: typeof view) =>
@@ -237,7 +238,7 @@ function EditProposal({ e, name }: { e: SoulEdit; name: string }) {
   const [note, setNote] = useState('');
   const withdraw = useMutation({
     mutationFn: () => api.withdrawSoulEdit(id, e.ref, note.trim()),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ['resident', id, 'soul'] }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: soulKey(id) }),
   });
   const status = e.withdrawn
     ? `WITHDRAWN ${day(e.withdrawn.at)}`

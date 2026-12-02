@@ -1,0 +1,117 @@
+{
+  "note": "The reference grammar and the record kinds both sides read (Oneiroi.Ref, Oneiroi.Ref.Kinds, cite.ts, soul.ts): test/oneiroi/kernel/ref_test.exs holds the server to it, client/src/next/chat/cite.test.ts the client.",
+  "slug": "lily",
+  "record_kinds": [
+    "bookmark",
+    "position",
+    "prediction",
+    "date",
+    "figure",
+    "transcript",
+    "habit",
+    "seed",
+    "soul",
+    "commitment",
+    "web",
+    "doc"
+  ],
+  "root_kinds": [
+    "keepsake",
+    "root",
+    "goals"
+  ],
+  "taggable_kinds": [
+    "bookmark",
+    "conversation",
+    "turn",
+    "position",
+    "prediction",
+    "date",
+    "figure",
+    "document",
+    "journal",
+    "habit",
+    "seed"
+  ],
+  "classifiable_kinds": [
+    "journal",
+    "letter",
+    "self_letter"
+  ],
+  "texts": [
+    {
+      "text": "Written in a round — lily:writing/oneiric, and lily:bookmark/360.",
+      "citations": [
+        {
+          "kind": "writing",
+          "ref": "oneiric"
+        },
+        {
+          "kind": "bookmark",
+          "ref": "360"
+        }
+      ]
+    },
+    {
+      "text": "The turn (lily:transcript/-k3y_/t-1_) and lily:writing/the-bake-off#2.",
+      "citations": [
+        {
+          "kind": "transcript",
+          "ref": "-k3y_/t-1_"
+        },
+        {
+          "kind": "writing",
+          "ref": "the-bake-off#2"
+        }
+      ]
+    },
+    {
+      "text": "Not mine: scarlett:bookmark/8, nor note:see/this, nor https://example.com/doc/1.",
+      "citations": []
+    },
+    {
+      "text": "A sentence ending on lily:keepsake/pocket-andrew. Then lily:soul/3; lily:web/7:anchor.",
+      "citations": [
+        {
+          "kind": "keepsake",
+          "ref": "pocket-andrew"
+        },
+        {
+          "kind": "soul",
+          "ref": "3"
+        },
+        {
+          "kind": "web",
+          "ref": "7:anchor"
+        }
+      ]
+    }
+  ],
+  "document_paths": [
+    {
+      "kind": "writing",
+      "ref": "the-bake-off",
+      "path": "writing/the-bake-off.md"
+    },
+    {
+      "kind": "writing",
+      "ref": "notes.txt",
+      "path": "writing/notes.txt"
+    },
+    {
+      "kind": "writing",
+      "ref": "the-bake-off#2",
+      "path": "writing/the-bake-off.md"
+    },
+    {
+      "kind": "keepsake",
+      "ref": "pocket-andrew",
+      "path": "pocket-andrew.md"
+    },
+    {
+      "kind": "goals",
+      "ref": "2026",
+      "path": "2026.md"
+    }
+  ]
+}
