@@ -614,4 +614,30 @@ defmodule OneiroiWeb.SearchTest do
              |> get("/v1/residents/#{resident.id}/search", %{q: "heron"})
              |> json_response(404)
   end
+
+  test "the scopes run in the library's service, past HTTP: the route renders exactly what search_across/4 answers",
+       ctx do
+    capture!(ctx, ctx.key, "t-main", "The kestrel was over the field.")
+    bookmark!(ctx, ctx.key, "t-main", "the kestrel", "over the field")
+
+    request = %{
+      account_id: ctx.account.id,
+      actor: ctx.actor,
+      viewer: {:account, ctx.account.id},
+      narrow: [],
+      sort: :relevance
+    }
+
+    for scope <- ["everything", "bookmarks"] do
+      {:ok, answered} = Seshat.search_across(ctx.id, "kestrel", scope, request)
+      rendered = search(ctx, "kestrel", scope)
+      assert rendered["results"] == answered.results |> Jason.encode!() |> Jason.decode!()
+      assert rendered["results"] != []
+    end
+
+    {:ok, words} =
+      Seshat.search_across(ctx.id, "kestrel", "words", Map.merge(request, %{page: 1, opts: []}))
+
+    assert %{page: 1, more: false, results: [%{type: "transcript"}]} = words
+  end
 end

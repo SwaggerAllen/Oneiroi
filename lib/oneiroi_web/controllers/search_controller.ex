@@ -5,9 +5,10 @@ defmodule OneiroiWeb.SearchController do
   and the scenes, each scope ranked by its own half and `everything`
   interleaved from them. Results are typed and carry what the client
   opens. The halves are the systems' (`Kumbukumbu.search_words/4`,
-  `search_bookmarks/3`, `surfaced/5`; `Seshat.search_within/5`); this
-  controller bounds the query, keeps the parties' switches and shapes
-  the answer.
+  `search_bookmarks/3`, `surfaced/5`; `Seshat.search_within/5`), and the
+  orchestration over them is the library's (`Seshat.search_across/4`,
+  `Oneiroi.Seshat.Search`); this controller bounds the query, keeps the
+  parties' switches, parses the request and renders the answer.
   """
   use OneiroiWeb, :controller
 
@@ -22,17 +23,7 @@ defmodule OneiroiWeb.SearchController do
   plug(:witnessed)
 
   @scopes ~w(everything records bookmarks scenes words letters as-she-sees-it)
-  # The interleaving's order, one of each a round.
-  @everything [:records, :bookmarks, :scenes, :words]
-  @page 50
   @min_chars 2
-  @snippet 200
-
-  # Scenes are searched by meaning in their days' files, `scenes/<day>.md`,
-  # rendered from the scene rows on every write (seshat#52) and indexed
-  # like any document; a chunk can hold several scenes, so `ref.id` stays
-  # null and the day locates them (seshat#53).
-  @scenes "scenes/"
 
   @result %Schema{
     type: :object,
@@ -111,7 +102,8 @@ defmodule OneiroiWeb.SearchController do
     least = if scope == "words" and params["domain"] not in [nil, ""], do: 0, else: @min_chars
 
     with :ok <- check(conn, id, q, scope, least),
-         {:ok, results} <- run(conn, id, q, scope, params) do
+         {:ok, request} <- request(conn, scope, params),
+         {:ok, results} <- Seshat.search_across(id, q, scope, request) do
       json(conn, Map.merge(%{q: q, scope: scope}, results))
     else
       %Plug.Conn{} = refused -> refused
@@ -156,124 +148,52 @@ defmodule OneiroiWeb.SearchController do
     end
   end
 
-  # ---- the scopes ----
+  # ---- the request ----
 
-  # Words pages, sorts and takes a date range (kumbukumbu#67); every other
-  # scope answers its one list.
-  defp run(conn, id, q, "words", params) do
-    case with(
-           {:ok, opts, page} <- paging(params),
-           {:ok, narrow} <- narrow("words", params),
-           do: {:ok, opts ++ narrow, page}
-         ) do
-      {:ok, opts, page} ->
-        %{assigns: %{principal: p}} = conn
+  # What every scope's run reads of the caller, and per scope what the
+  # parameters parse to; a parameter that does not read is refused here,
+  # by the scope's own problem.
+  defp request(conn, scope, params) do
+    %{assigns: %{principal: p}} = conn
+    base = %{account_id: p.account_id, actor: actor(conn), viewer: viewer(conn)}
 
-        {rows, more} =
-          Kumbukumbu.search_words_page(
-            {:account, p.account_id},
-            id,
-            q,
-            [witness: true, limit: @page, offset: (page - 1) * @page] ++ opts
-          )
-
-        {:ok, %{results: Enum.map(rows, &transcript(&1, q)), page: page, more: more}}
-
-      {:refused, what} ->
-        problem(conn, 422, :search_paging_invalid, :web_search_paging_invalid, what)
+    case parsed(scope, params) do
+      {:ok, own} -> {:ok, Map.merge(base, own)}
+      {:refused, what} -> refused(conn, scope, what)
     end
   end
 
-  # Records, bookmarks and scenes narrow and sort (kumbukumbu#69); the
-  # results stay the scope's nearest or best 50, the sort orders them.
-  defp run(conn, id, q, "letters", params) do
+  # Words pages, sorts and takes a date range (kumbukumbu#67); records,
+  # bookmarks, scenes and letters narrow and sort (kumbukumbu#69); the
+  # rest take none.
+  defp parsed("words", params) do
+    with {:ok, opts, page} <- paging(params),
+         {:ok, narrow} <- narrow("words", params),
+         do: {:ok, %{opts: opts ++ narrow, page: page}}
+  end
+
+  defp parsed("letters", params) do
     with {:ok, narrow} <- narrow("letters", params),
-         {:ok, sort} <- letter_sort(params["sort"]) do
-      {:ok,
-       %{
-         results:
-           id
-           |> Kumbukumbu.search_letters(q, @page, [sort: sort, viewer: viewer(conn)] ++ narrow)
-           |> Enum.map(&letter(&1, q))
-       }}
-    else
-      {:refused, what} ->
-        problem(conn, 422, :search_filter_invalid, :web_search_letters_filter_invalid, what)
-    end
+         {:ok, sort} <- letter_sort(params["sort"]),
+         do: {:ok, %{narrow: narrow, sort: sort}}
   end
 
-  defp run(conn, id, q, scope, params) when scope in ["records", "bookmarks", "scenes"] do
+  defp parsed(scope, params) when scope in ["records", "bookmarks", "scenes"] do
     with {:ok, narrow} <- narrow(scope, params),
          {:ok, sort} <- sort_of(params["sort"]),
-         {:ok, results} <- narrowed(conn, id, q, scope, narrow) do
-      {:ok, %{results: sorted(results, sort)}}
-    else
-      {:refused, what} ->
-        problem(conn, 422, :search_filter_invalid, :web_search_filter_invalid, what)
-
-      other ->
-        other
-    end
+         do: {:ok, %{narrow: narrow, sort: sort}}
   end
 
-  defp run(conn, id, q, scope, _params) do
-    with {:ok, results} <- run(conn, id, q, scope), do: {:ok, %{results: results}}
-  end
+  defp parsed(_scope, _params), do: {:ok, %{}}
 
-  defp narrowed(conn, id, q, "records", narrow) do
-    with {:ok, library} <- library(conn, id, q, [:records], reads?(id), narrow),
-         do: {:ok, library.records}
-  end
+  defp refused(conn, "words", what),
+    do: problem(conn, 422, :search_paging_invalid, :web_search_paging_invalid, what)
 
-  defp narrowed(conn, id, q, "scenes", narrow) do
-    with {:ok, library} <- library(conn, id, q, [:scenes], true, []),
-         do: {:ok, scenes_kept(id, library.scenes, narrow)}
-  end
+  defp refused(conn, "letters", what),
+    do: problem(conn, 422, :search_filter_invalid, :web_search_letters_filter_invalid, what)
 
-  defp narrowed(_conn, id, q, "bookmarks", narrow) do
-    {:ok,
-     id
-     |> Kumbukumbu.search_bookmarks(q, @page, narrow)
-     |> Enum.map(&bookmark(&1.bookmark, &1.score, q))}
-  end
-
-  # A scene hit is a day's file: the day stays when it falls in the range
-  # and one of its scenes has the mood and the person asked for.
-  defp scenes_kept(_id, hits, []), do: hits
-
-  defp scenes_kept(id, hits, narrow) do
-    days = Enum.map(hits, & &1.ref.day)
-
-    rows =
-      case days do
-        [] ->
-          %{}
-
-        days ->
-          id |> Seshat.scenes(Enum.min(days), Enum.max(days)) |> Map.new(&{&1.day, &1.scenes})
-      end
-
-    Enum.filter(hits, fn %{ref: %{day: day}} ->
-      in_range?(day, narrow) and scene_matches?(Map.get(rows, day, []), narrow)
-    end)
-  end
-
-  defp in_range?(day, narrow) do
-    from = narrow[:from] && narrow[:from] |> DateTime.to_date() |> Date.to_iso8601()
-    to = narrow[:to] && narrow[:to] |> DateTime.to_date() |> Date.to_iso8601()
-    (from == nil or day >= from) and (to == nil or day < to)
-  end
-
-  defp scene_matches?(scenes, narrow) do
-    mood = narrow[:mood]
-    person = narrow[:person]
-
-    (mood == nil and person == nil) or
-      Enum.any?(scenes, fn sc ->
-        (mood == nil or String.contains?(String.downcase(sc.mood || ""), mood)) and
-          (person == nil or Enum.any?(sc.people || [], &(String.downcase(&1) == person)))
-      end)
-  end
+  defp refused(conn, _scope, what),
+    do: problem(conn, 422, :search_filter_invalid, :web_search_filter_invalid, what)
 
   # ---- the filters (kumbukumbu#69) ----
 
@@ -389,15 +309,6 @@ defmodule OneiroiWeb.SearchController do
   defp sort_of("oldest"), do: {:ok, :oldest}
   defp sort_of(_other), do: {:refused, "sort is relevance, newest or oldest"}
 
-  # A result without an instant (a scene read from its file) sorts by its day.
-  defp sorted(results, :relevance), do: results
-  defp sorted(results, :newest), do: Enum.sort_by(results, &instant_key/1, :desc)
-  defp sorted(results, :oldest), do: Enum.sort_by(results, &instant_key/1, :asc)
-
-  defp instant_key(%{at: %DateTime{} = at}), do: DateTime.to_iso8601(at)
-  defp instant_key(%{ref: %{day: day}}) when is_binary(day), do: day
-  defp instant_key(_result), do: ""
-
   defp paging(params) do
     with {:ok, page} <- page(params["page"]),
          {:ok, sort} <- sort(params["sort"]),
@@ -431,191 +342,7 @@ defmodule OneiroiWeb.SearchController do
     end
   end
 
-  defp run(conn, id, q, "everything") do
-    reads? = reads?(id)
-    wanted = if reads?, do: @everything, else: @everything -- [:bookmarks]
-
-    with {:ok, library} <- library(conn, id, q, wanted, reads?) do
-      lists =
-        Enum.map(wanted, fn
-          :records -> library.records
-          :scenes -> library.scenes
-          :bookmarks -> bookmarks(id, q)
-          :words -> words(conn, id, q)
-        end)
-
-      {:ok, lists |> interleave() |> Enum.take(@page)}
-    end
-  end
-
-  defp run(conn, id, q, "records") do
-    with {:ok, library} <- library(conn, id, q, [:records], reads?(id)),
-         do: {:ok, library.records}
-  end
-
-  defp run(conn, id, q, "scenes") do
-    with {:ok, library} <- library(conn, id, q, [:scenes], true), do: {:ok, library.scenes}
-  end
-
-  defp run(_conn, id, q, "bookmarks"), do: {:ok, bookmarks(id, q)}
-  defp run(conn, id, q, "words"), do: {:ok, words(conn, id, q)}
-
-  defp run(conn, id, q, "as-she-sees-it") do
-    ranked? = AgathosDaimon.switch_on?(id, "ranked_memory")
-
-    {:ok,
-     id
-     |> Kumbukumbu.surfaced(q, actor(conn), ranked?, @page)
-     |> Enum.map(&bookmark(&1.bookmark, &1.score, q))}
-  end
-
-  # Records and scenes in one embedding of the query. Records are every
-  # indexed document but the scenes, and the journal's days too while
-  # the agreement keeps the witness from reading the journal.
-  defp library(conn, id, q, wanted, reads?, narrow \\ []) do
-    except = if reads?, do: [@scenes], else: [@scenes, "journal/"]
-    date = Keyword.get(narrow, :date, :updated)
-
-    filters =
-      Enum.flat_map(wanted, fn
-        :records -> [records: {:narrow, {:except, except}, narrow}]
-        :scenes -> [scenes: {:prefix, @scenes}]
-        _other -> []
-      end)
-
-    with {:ok, hits} <- Seshat.search_within(id, q, actor(conn), filters, @page) do
-      {:ok,
-       %{
-         records: Enum.map(Map.get(hits, :records, []), &document(&1, date)),
-         scenes: Enum.map(Map.get(hits, :scenes, []), &scene/1)
-       }}
-    end
-  end
-
-  defp bookmarks(id, q),
-    do:
-      id |> Kumbukumbu.search_bookmarks(q, @page) |> Enum.map(&bookmark(&1.bookmark, &1.score, q))
-
-  defp words(%{assigns: %{principal: p}}, id, q),
-    do:
-      {:account, p.account_id}
-      |> Kumbukumbu.search_words(id, q, @page)
-      |> Enum.map(&transcript(&1, q))
-
-  # Round robin, in the scopes' order: each scope's first, then each
-  # one's second. Scores are the scopes' own and never compared across.
-  defp interleave(lists) do
-    case Enum.reject(lists, &(&1 == [])) do
-      [] -> []
-      lists -> Enum.map(lists, &hd/1) ++ interleave(Enum.map(lists, &tl/1))
-    end
-  end
-
   defp reads?(id), do: AgathosDaimon.switch_on?(id, "witness_reads")
-
-  # ---- shapes ----
-
-  defp transcript({m, session}, q),
-    do: %{
-      type: "transcript",
-      ref: %{
-        session_key: m.session_key,
-        turn_ref: m.turn_ref,
-        cursor: "#{m.sequence}:#{m.position}"
-      },
-      title: Kumbukumbu.Conversation.title(session),
-      snippet: around(m.content, q),
-      at: m.sent_at,
-      score: nil,
-      # The turn's domain as tagged (kumbukumbu#109), null for the common room.
-      domain: m.domain && %{slug: m.domain, person: m.domain_person}
-    }
-
-  # `at` is the date the reader filtered on: the last write, or with
-  # `date=created` the registration (kumbukumbu#69).
-  defp document(hit, date),
-    do: %{
-      type: "document",
-      ref: %{path: hit.path},
-      title: hit.title || hit.path,
-      snippet: clip(hit.text),
-      at: if(date == :created, do: Map.get(hit, :registered_at), else: hit.written_at),
-      score: similarity(hit.distance)
-    }
-
-  defp scene(hit) do
-    day = hit.path |> Path.basename(".md") |> String.slice(0, 10)
-
-    %{
-      type: "scene",
-      ref: %{day: day, id: nil, path: hit.path},
-      title: heading(hit.text) || hit.title || day,
-      snippet: clip(hit.text),
-      at: nil,
-      score: similarity(hit.distance)
-    }
-  end
-
-  defp letter(l, q),
-    do: %{
-      type: "letter",
-      ref: %{number: l.number},
-      title: "##{l.number} · #{l.from_name} → #{l.to_name}",
-      snippet: around(l.text || "", q),
-      at: l.sent_at,
-      score: nil
-    }
-
-  defp bookmark(b, score, q),
-    do: %{
-      type: "bookmark",
-      ref: %{number: b.number},
-      title: b.line,
-      snippet: bookmark_snippet(b, q),
-      at: b.anchor_at,
-      score: score && Float.round(score / 1, 3)
-    }
-
-  defp bookmark_snippet(b, q) do
-    summary = b.summary || ""
-
-    if String.contains?(String.downcase(summary), String.downcase(q)),
-      do: around(summary, q),
-      else: clip(if summary == "", do: b.line, else: summary)
-  end
-
-  defp similarity(distance) when is_number(distance), do: Float.round(1 - distance, 3)
-  defp similarity(_distance), do: nil
-
-  # The scene's own heading in the chunk, when the chunk holds one.
-  defp heading(text) do
-    case Regex.run(~r/^#+\s+(.+)$/m, text || "") do
-      [_line, title] -> String.trim(title)
-      _none -> nil
-    end
-  end
-
-  # A window of the text around the first match, case aside.
-  defp around(text, q) do
-    text = text || ""
-
-    case Regex.run(~r/#{Regex.escape(q)}/iu, text, return: :index) do
-      [{at, _len}] ->
-        start = max(String.length(binary_part(text, 0, at)) - div(@snippet, 4), 0)
-        lead = if start > 0, do: "…", else: ""
-        clip(lead <> String.slice(text, start, @snippet * 2))
-
-      _none ->
-        clip(text)
-    end
-  end
-
-  defp clip(nil), do: ""
-
-  defp clip(text) do
-    text = text |> String.replace(~r/\s+/u, " ") |> String.trim()
-    if String.length(text) > @snippet, do: String.slice(text, 0, @snippet) <> "…", else: text
-  end
 
   defp witnessed(%{params: %{"id" => id}} = conn, _opts) do
     if witnesses?(conn, id),

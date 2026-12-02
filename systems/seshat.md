@@ -65,7 +65,11 @@ by `Projectors.Library` and `Projectors.Journal`; the kinds registry
 and the shelf (`Oneiroi.Seshat.Kinds`, the `oracle` kind among them,
 #34, #35); the index run (`Oneiroi.Seshat.Index`, and `IndexWorker` on
 the `seshat_nightly` queue at 03:15 UTC); citations
-(`Oneiroi.Seshat.Citations`) and the figures port; the oracle's records
+(`Oneiroi.Seshat.Citations`) and the figures port; memory's records
+port, answered (`Oneiroi.Seshat.RecordTargets`, kumbukumbu#127); the
+one search's orchestration over the library's and memory's halves
+(`Oneiroi.Seshat.Search`, export `search_across/4`, kumbukumbu#59),
+which the search route parses for and renders; the oracle's records
 (`Oneiroi.Seshat.Oracles`); the `/v1/residents/:id/library` and
 `/v1/residents/:id/journal` routes. The kinds ledger on
 `kinds-<resident_id>` (`KindsLedger`, `KindsRouter`) and its events
