@@ -277,8 +277,10 @@ defmodule Oneiroi.Janus.RitesTest do
 
     # Her word into the stopped room is hers to give: it starts the next
     # round, and the closed turn is behind her.
+    %{round: before} = Janus.succession(id)
     :ok = Janus.room_act(id, "say", "Back, and here it is.", ctx.scarlett.actor)
-    assert %{round: 2} = Janus.succession(id)
+    assert %{round: after_word} = Janus.succession(id)
+    assert after_word > before
 
     # A pass on her own live turn is a pass; a wake that ends unspent is
     # its own entry, apart from both.

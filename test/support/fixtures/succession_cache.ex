@@ -524,6 +524,16 @@ defmodule Oneiroi.Fixtures.Succession.Cache do
   # (the unique integers start again each run) is never written into.
   defp cache_dir do
     case :persistent_term.get({__MODULE__, :dir}, nil) do
+      # First asked by several capture tasks at once: one makes it, under
+      # a lock, and the rest find it made rather than removing it again
+      # under a task already writing into it.
+      nil -> :global.trans({__MODULE__, :dir}, &make_cache_dir/0)
+      dir -> dir
+    end
+  end
+
+  defp make_cache_dir do
+    case :persistent_term.get({__MODULE__, :dir}, nil) do
       nil ->
         base =
           Path.join([

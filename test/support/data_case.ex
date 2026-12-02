@@ -106,10 +106,22 @@ defmodule Oneiroi.DataCase do
   ends.
   """
   def configure(changes) when is_map(changes) do
-    test = self()
-    :ok = Oneiroi.Config.override(test, changes)
-    on_exit({__MODULE__, :configure}, fn -> Oneiroi.Config.clear_override(test) end)
-    :ok
+    if Application.get_env(:oneiroi, :sandbox_callers, false) do
+      test = self()
+      :ok = Oneiroi.Config.override(test, changes)
+      on_exit({__MODULE__, :configure}, fn -> Oneiroi.Config.clear_override(test) end)
+      :ok
+    else
+      # The async suite off (apsu#47): every file that sets a setting runs
+      # sync, and the processes working for a test (its brain session, a
+      # handler folding its event) no longer carry its `$callers`, so the
+      # setting is the store's own for the test's length, as before
+      # conventions §17, and put back when it ends.
+      values = :persistent_term.get({Oneiroi.Config, :values})
+      on_exit(fn -> :persistent_term.put({Oneiroi.Config, :values}, values) end)
+      :persistent_term.put({Oneiroi.Config, :values}, Map.merge(values, changes))
+      :ok
+    end
   end
 
   @doc """
