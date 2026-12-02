@@ -330,6 +330,16 @@ to a human, so a flaky suite defeats the automation.
   the table (capture, index fetch, re-index, needs-you) records every
   statement and budgets it per row. Correctness tests are blind to
   complexity by construction; nineteen million rows once hid behind three.
+- **A succession stage is walked once a run and restored after.**
+  `Oneiroi.Fixtures.Succession.at/2` stores what its walk wrote (rows,
+  the event store's streams, her repositories) and restores it under
+  fresh ids into each later pristine test that asks for the same stage
+  and options; a test that wrote anything first walks live, and the
+  cache's own test (`verify!/1`) holds a restore to the walk, ids aside.
+  So a test asks for the stage it starts from as its first act (an
+  `at:` tag, read by its setup), never a house walked on by `advance/3`
+  when nothing happens between: the Janus tests walked from the top in
+  every test, and the folder took twelve minutes of the suite.
 - **`@tag :skip` needs a ticket key**; CI rejects bare skips.
 - **Verify a guard by breaking it.** Revert the line the guard lives on,
   run its test, read the failure, put it back; the probe asserts its anchor

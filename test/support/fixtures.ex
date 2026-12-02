@@ -16,7 +16,14 @@ defmodule Oneiroi.Fixtures do
       Oneiroi.Nisaba,
       Oneiroi.Sunna,
       Oneiroi.DataCase,
-      Oban
+      Oban,
+      # The succession fixture's stage cache reads and writes the event
+      # store's tables and every table's rows (`Oneiroi.Fixtures.Succession.Cache`).
+      Ecto,
+      Ecto.Adapters.SQL,
+      EventStore,
+      Jason,
+      Postgrex
     ]
 
   alias Oneiroi.Actor

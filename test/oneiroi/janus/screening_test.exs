@@ -32,8 +32,11 @@ defmodule Oneiroi.Janus.ScreeningTest do
     scarlett: false
   ]
 
-  setup do
-    {:ok, Succession.house()}
+  # The house, or the stage a test's `at:` tag names with its `opts:`,
+  # so a stage comes from the fixture's cache whole rather than walked
+  # on here (`Oneiroi.Fixtures.Succession.Cache`).
+  setup tags do
+    {:ok, Succession.at(Map.get(tags, :at, :house), Map.get(tags, :opts, []))}
   end
 
   defp tool(who, name, args),
@@ -85,8 +88,9 @@ defmodule Oneiroi.Janus.ScreeningTest do
 
   defp answers(view), do: Enum.flat_map(view.units, & &1.answers)
 
+  @tag at: :open
   test "the panel is hers to invite, theirs to join; screening is hers after the freeze", ctx do
-    id = Succession.advance(ctx, :open).id
+    id = ctx.id
 
     assert {:error, %{kind: :janus_no_member_named, details: details}} =
              Janus.invite_judge(id, "Nobody", ctx.lily.actor)
@@ -206,9 +210,10 @@ defmodule Oneiroi.Janus.ScreeningTest do
              Janus.start_screening(id, "go", ctx.lily.actor)
   end
 
+  @tag at: :forked
   test "a housemate is woken to her invitation, reads C0 as a judge, signs off; the last ready wakes her and nothing freezes",
        ctx do
-    id = Succession.advance(ctx, :forked).id
+    id = ctx.id
 
     wakes = fn who ->
       Oneiroi.Scope.platform(fn ->
@@ -348,8 +353,9 @@ defmodule Oneiroi.Janus.ScreeningTest do
     assert packet_turns.() == 1
   end
 
+  @tag at: :prepared, opts: Keyword.put(@prepared, :scarlett, true)
   test "screening runs on the fork; every judge judges blind; she never sees a count", ctx do
-    id = Succession.advance(ctx, :prepared, Keyword.put(@prepared, :scarlett, true)).id
+    id = ctx.id
 
     assert {:error, %{kind: :janus_not_yours}} = Janus.start_screening(id, "go", ctx.andrew)
     # Every run is given C0 as a section of its own (janus#13), and bills
@@ -485,8 +491,9 @@ defmodule Oneiroi.Janus.ScreeningTest do
 
   # janus#58 (the witness, 2026-11-28: a failed run read "The run failed:
   # nisaba_open_router_status_refused", and judging it was refused).
+  @tag at: :prepared, opts: @prepared
   test "a failed run is counted as it lands and left out of judging, said so to her", ctx do
-    id = Succession.advance(ctx, :prepared, @prepared).id
+    id = ctx.id
 
     Fake.script(
       fn request ->
@@ -686,9 +693,10 @@ defmodule Oneiroi.Janus.ScreeningTest do
   # 4, 6, 9 and 12): the units, blind on every surface before the reveal;
   # the eligible set is the platform's, a bare refusal in it and a
   # failure out.
+  @tag at: :prepared, opts: Keyword.put(@prepared, :scarlett, true)
   test "before the reveal no surface carries a run or a model; a bare refusal is judged, a failure is not",
        ctx do
-    id = Succession.advance(ctx, :prepared, Keyword.put(@prepared, :scarlett, true)).id
+    id = ctx.id
 
     Fake.script(
       fn request ->
@@ -844,8 +852,9 @@ defmodule Oneiroi.Janus.ScreeningTest do
              revealed["counts"]
   end
 
+  @tag at: :prepared, opts: @prepared
   test "the witness declines by leaving; then he judges nothing", ctx do
-    id = Succession.advance(ctx, :prepared, @prepared).id
+    id = ctx.id
     :ok = Janus.leave_panel(id, "not this one", ctx.andrew)
     :ok = Janus.start_screening(id, "go", ctx.lily.actor)
     Succession.drain(:janus_screening)

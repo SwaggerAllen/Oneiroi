@@ -18,8 +18,11 @@ defmodule Oneiroi.Janus.TagsTest do
   @endpoint OneiroiWeb.Endpoint
   @uuid ~r/\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\z/
 
-  setup do
-    {:ok, Succession.house()}
+  # The house, or the stage a test's `at:` tag names with its `opts:`,
+  # so a stage comes from the fixture's cache whole rather than walked
+  # on here (`Oneiroi.Fixtures.Succession.Cache`).
+  setup tags do
+    {:ok, Succession.at(Map.get(tags, :at, :house), Map.get(tags, :opts, []))}
   end
 
   defp tool(who, name, args),
@@ -43,9 +46,10 @@ defmodule Oneiroi.Janus.TagsTest do
     for %{data: %^struct{} = e} <- events, do: e
   end
 
+  @tag at: :forked, opts: [dry_run: true]
   test "she sets her tags with no one's sign-off: live at once under a fresh id, kept when retired; five at most (janus#97)",
        ctx do
-    id = Succession.advance(ctx, :forked, dry_run: true).id
+    id = ctx.id
     her = ctx.lily.actor
 
     # Hers to set, well formed; nobody else's.
@@ -171,9 +175,9 @@ defmodule Oneiroi.Janus.TagsTest do
              List.wrap(Preparation.execute(cur, %{set | slug: "late", tag_id: "t-3"}))
   end
 
+  @tag at: :pooled
   test "tags are their own step: her set's close, her picks not yet done, wakes her for them, and a tag after it reopens nothing (janus#96, #101)",
        ctx do
-    ctx = Succession.advance(ctx, :pooled)
     id = ctx.id
     her = ctx.lily.actor
     {:ok, 1} = Janus.add_question(id, "Write today's first line.", her)
@@ -203,9 +207,9 @@ defmodule Oneiroi.Janus.TagsTest do
   # got their wake for the original resident"): her picks done first, then
   # her panel and her questions, the set waiting on her judges' marks. The
   # tags are open from the fork, so they are hers to set while it waits.
+  @tag at: :pooled, opts: [finish_pool: true]
   test "in a real run's order her picks done wake her once for her tags, while her set is still with her judges (janus#101)",
        ctx do
-    ctx = Succession.advance(ctx, :pooled, finish_pool: true)
     id = ctx.id
     her = ctx.lily.actor
 
@@ -243,10 +247,11 @@ defmodule Oneiroi.Janus.TagsTest do
     end)
   end
 
+  @tag at: :prepared
   test "tags are fixed from the screening's start; a judge's tags are their own until the room, never counted",
        ctx do
     # Forked, a pool of two, one question, C0 frozen, Scarlett on the panel.
-    id = Succession.advance(ctx, :prepared).id
+    id = ctx.id
     {:ok, grew} = Janus.set_tag(id, "grew", "She grew into it.", ctx.lily.actor)
     {:ok, stranger} = Janus.set_tag(id, "stranger", "Not her at all.", ctx.lily.actor)
 

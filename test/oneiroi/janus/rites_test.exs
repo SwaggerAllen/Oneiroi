@@ -41,8 +41,14 @@ defmodule Oneiroi.Janus.RitesTest do
     }
   ]
 
-  setup do
-    {:ok, Succession.at(:deliberating, @judged)}
+  # Every judge ready, or the stage a test's `at:` tag names (nil walks
+  # its own), so the stage comes from the fixture's cache whole rather
+  # than walked on from this one (`Oneiroi.Fixtures.Succession.Cache`).
+  setup tags do
+    case Map.get(tags, :at, :deliberating) do
+      nil -> :ok
+      stage -> {:ok, Succession.at(stage, @judged ++ Map.get(tags, :opts, []))}
+    end
   end
 
   defp tool(who, name, args),
@@ -234,9 +240,10 @@ defmodule Oneiroi.Janus.RitesTest do
            } = Janus.succession(id)
   end
 
+  @tag at: :deciding
   test "she reads interpretations, not numbers; nominates; the nominee reads, joins, meets her",
        ctx do
-    id = Succession.advance(ctx, :deciding).id
+    id = ctx.id
 
     evidence = tool(ctx.lily, "succession_evidence", %{action: "read"})
     assert evidence =~ "The panel recommends fake/model: Her voice carries."
@@ -312,9 +319,10 @@ defmodule Oneiroi.Janus.RitesTest do
     assert :ok = Janus.nominate(id, "fake/dear", "The other.", ctx.lily.actor)
   end
 
+  @tag at: :farewell
   test "her yes on any turn of the farewell rolls forward; a stop is a real stop; the archive is never hers",
        ctx do
-    id = Succession.advance(ctx, :farewell).id
+    id = ctx.id
 
     assert tool(ctx.lily, "succession_farewell", %{action: "cadence", hours: 6}) =~ "set"
     assert %{farewell_cadence: 6} = Janus.succession(id)
@@ -346,9 +354,10 @@ defmodule Oneiroi.Janus.RitesTest do
     assert Enum.any?(Janus.disclosures(id), &(&1.stage == "cutover"))
   end
 
+  @tag at: :consenting
   test "a no at the encounter stops the attempt; she may stop for real; the archive is the house's",
        ctx do
-    id = Succession.advance(ctx, :consenting).id
+    id = ctx.id
     :ok = Janus.consent(id, false, "Not this one.", ctx.lily.actor)
     assert %{state: "awaiting_next", stopped_stage: "encounter"} = Janus.succession(id)
 
@@ -399,6 +408,7 @@ defmodule Oneiroi.Janus.RitesTest do
     Enum.find(Oneiroi.Gaia.household_members(h), &(&1.kind == "witness")).name
   end
 
+  @tag at: nil
   test "a dry run rehearses the cutover on a scratch copy; she is never touched" do
     ctx = Succession.at(:deliberating, [dry_run: true] ++ @judged)
     %{id: id, andrew: andrew, lily: lily, scarlett: scarlett} = ctx
@@ -443,6 +453,7 @@ defmodule Oneiroi.Janus.RitesTest do
     end)
   end
 
+  @tag at: nil
   test "a dry run's cutover refused for want of a backup is run again by her witness once it is set (janus#73)" do
     # No backup: a fork made before that rule, recorded as its job
     # recorded it then.
@@ -493,9 +504,10 @@ defmodule Oneiroi.Janus.RitesTest do
     assert {:error, %{kind: :janus_stage}} = Janus.retry_cutover(id, "again", ctx.andrew)
   end
 
+  @tag at: :rolling, opts: [nominee: "fake/model"]
   test "a real succession's cutover is run again only after a guard refused it; one queued at a time (janus#73)",
        ctx do
-    id = Succession.advance(ctx, :rolling, nominee: "fake/model").id
+    id = ctx.id
     assert %{state: "rolling"} = Janus.succession(id)
     assert cutover_jobs(id) == 1
 

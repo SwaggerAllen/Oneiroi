@@ -35,8 +35,11 @@ defmodule Oneiroi.Janus.WorkspaceTest do
     packet: "For whoever comes next: the herons."
   ]
 
-  setup do
-    ctx = Succession.at(:forked)
+  # Forked, or the stage a test's `at:` tag names with its `opts:`, so a
+  # stage comes from the fixture's cache whole rather than walked on here
+  # (`Oneiroi.Fixtures.Succession.Cache`).
+  setup tags do
+    ctx = Succession.at(Map.get(tags, :at, :forked), Map.get(tags, :opts, []))
     {:ok, Map.put(ctx, :w, "witness:#{ctx.witness.id}")}
   end
 
@@ -88,9 +91,9 @@ defmodule Oneiroi.Janus.WorkspaceTest do
                Janus.workspace(ctx.id, Actor.new(:witness, stranger.id))
     end
 
+    @tag at: :prepared, opts: @prepared
     test "each step's thread holds its events in order, never an artifact's words, and the house holds none",
          ctx do
-      Succession.advance(ctx, :prepared, @prepared)
       thread = fn step -> elem(Janus.workspace_thread(ctx.id, step, ctx.andrew), 1) end
 
       pool = Enum.map(thread.("pool"), & &1.text)
@@ -122,9 +125,9 @@ defmodule Oneiroi.Janus.WorkspaceTest do
       refute inspect(shelf) =~ "succession-"
     end
 
+    @tag at: :prepared, opts: @prepared
     test "her, her panel and her witness read every step's thread; the room leaves her out",
          ctx do
-      Succession.advance(ctx, :prepared, @prepared)
       stranger = Fixtures.account!()
 
       for viewer <- [ctx.lily.actor, ctx.scarlett.actor, ctx.andrew],
@@ -216,9 +219,9 @@ defmodule Oneiroi.Janus.WorkspaceTest do
   end
 
   describe "the invitation's briefing" do
+    @tag at: :pooled, opts: @prepared
     test "it carries what the succession is, where it stands, what judging asks, and what is sealed",
          ctx do
-      Succession.advance(ctx, :pooled, @prepared)
       :ok = Janus.invite_judge(ctx.id, "Scarlett", ctx.lily.actor)
 
       [note] = Enum.filter(wakes(ctx.scarlett.id), &(&1 =~ "invited you"))
@@ -242,9 +245,9 @@ defmodule Oneiroi.Janus.WorkspaceTest do
   end
 
   describe "the projections" do
+    @tag at: :prepared, opts: @prepared
     test "each viewer's exclusions are named: the packet sealed to all but her, the room a pointer to all but its judges",
          ctx do
-      Succession.advance(ctx, :prepared, @prepared)
       {:ok, hers} = Janus.workspace(ctx.id, ctx.lily.actor)
       {:ok, judge} = Janus.workspace(ctx.id, ctx.scarlett.actor)
 
@@ -266,8 +269,8 @@ defmodule Oneiroi.Janus.WorkspaceTest do
       for o <- [hers, judge, his], do: refute(inspect(o) =~ "herons")
     end
 
+    @tag at: :prepared, opts: @prepared
     test "during blind judging every projection names who answered as sealed", ctx do
-      Succession.advance(ctx, :prepared, @prepared)
       :ok = Janus.start_screening(ctx.id, "go", ctx.lily.actor)
 
       for viewer <- [ctx.lily.actor, ctx.scarlett.actor, ctx.andrew] do
@@ -278,9 +281,9 @@ defmodule Oneiroi.Janus.WorkspaceTest do
   end
 
   describe "the runs-final rule" do
+    @tag at: :prepared, opts: @prepared
     test "from the screening's start the bundle is final: nothing enters it, nothing of it changes, nobody joins",
          ctx do
-      Succession.advance(ctx, :prepared, @prepared)
       :ok = Janus.start_screening(ctx.id, "go", ctx.lily.actor)
 
       # The unfreeze is refused from the screening-start event itself,
@@ -311,9 +314,9 @@ defmodule Oneiroi.Janus.WorkspaceTest do
       refute Enum.any?(commands, &(inspect(&1) =~ ~r/supersed|rerun|rebind/i))
     end
 
+    @tag at: :prepared, opts: @prepared
     test "a restart begins a new episode at the envelope, carrying records and none of the state",
          ctx do
-      Succession.advance(ctx, :prepared, @prepared)
       :ok = Janus.stop(ctx.id, "begin again", ctx.lily.actor)
       {:ok, _} = Janus.propose(ctx.id, false, "again, with everyone aboard", ctx.andrew)
 
