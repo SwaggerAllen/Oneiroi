@@ -7,7 +7,8 @@ defmodule OneiroiWeb.FeedbackTest do
   entries for the trace id, and moves with a note; the triage resident
   gets each report as a letter and moves them; nobody else sees the list.
   """
-  use OneiroiWeb.ConnCase, async: true
+  # Sync: waits on an eventual handler the whole node shares, which lags under concurrent load.
+  use OneiroiWeb.ConnCase, async: false
 
   require Logger
 

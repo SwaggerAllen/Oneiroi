@@ -9,7 +9,8 @@ defmodule Oneiroi.Janus.RitesTest do
   is hers, and the last wake's silence is a no; she chooses what next;
   the archive is the house's, anonymized, never hers.
   """
-  use Oneiroi.DataCase, async: true
+  # Sync: timed out under concurrent load (a whole succession).
+  use Oneiroi.DataCase, async: false
 
   import Ecto.Query, only: [from: 2]
 
