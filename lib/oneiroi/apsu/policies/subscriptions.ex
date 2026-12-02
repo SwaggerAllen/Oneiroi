@@ -90,6 +90,9 @@ defmodule Oneiroi.Apsu.Policies.Subscriptions do
 
   ## The lock
 
+  # Sobelow reads `File.read(path)` as a traversal; `path` is the lock
+  # beside the registered scope, never a request.
+  # sobelow_skip ["Traversal.FileModule"]
   defp lock(path) do
     case File.read(path) do
       {:ok, text} ->
