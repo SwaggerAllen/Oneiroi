@@ -476,3 +476,6 @@ The copy is a real resident so every screening run and the eventual successor ru
 
 ## #64
 The successor should be able to read that she went on through a succession, as she can read any other turning point of her life; the process's own record stays Janus's, sealed, because it holds verdicts.
+
+## #65
+At 1,668 lines with 76 `execute` and 63 `apply` clauses over some 30 fields, a change to one concern meant reading past every other, and clause order did work no one could see: the gate for a discarded or absent resident sits between the stream's birth and everything after it. Splitting the stream or the state would have changed what replays and what a snapshot holds; splitting the clauses changes neither. The birth and the gate stay in the aggregate so their order stays written in one place, and each part's lists are checked against the router so a command added to it without a part fails a test rather than the first dispatch. The parts take the state as a map rather than the struct because a struct match is an edge back to the aggregate, and the aggregate already calls them: a cycle the xref gate refuses.
