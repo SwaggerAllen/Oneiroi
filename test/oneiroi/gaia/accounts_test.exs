@@ -1,5 +1,6 @@
 defmodule Oneiroi.Gaia.AccountsTest do
   @moduledoc "Identity through its exports, against the real store: the projectors write from their own processes, so the sandbox is shared."
+  # Sync: sets Commanded's own consistency timeout, which every test reads.
   use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor

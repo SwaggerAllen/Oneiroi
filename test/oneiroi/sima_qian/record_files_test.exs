@@ -7,6 +7,7 @@ defmodule Oneiroi.SimaQian.RecordFilesTest do
   record's own write; left alone by the backup and outside its attested
   root; and the backfill idempotent.
   """
+  # Sync: waits on an eventual handler the whole node shares, which lags under concurrent load.
   use Oneiroi.DataCase, async: false
   use Oban.Testing, repo: Oneiroi.Repo
 

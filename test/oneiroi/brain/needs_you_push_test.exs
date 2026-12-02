@@ -5,7 +5,7 @@ defmodule Oneiroi.Brain.NeedsYouPushTest do
   hours (pushed at their end instead), and nothing recorded when no
   device could hear it.
   """
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon

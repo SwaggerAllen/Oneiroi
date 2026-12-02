@@ -31,9 +31,10 @@ config :oneiroi,
           "APSU_SECRET_KEY_BASE" =>
             "test-secret-key-base-test-secret-key-base-test-secret-key-base-64",
           "APSU_VAULT_KEY" => "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
-          # The sandbox checks out a connection per async test process, so
-          # the pools are sized for the suite, not for the deployment.
-          "APSU_POOL_SIZE" => "10",
+          # The sandbox checks out a connection per async test process, and
+          # the projectors fold on them, so the pools are sized for the
+          # suite (24 cases at once), not for the deployment.
+          "APSU_POOL_SIZE" => "40",
           "APSU_EVENT_STORE_POOL_SIZE" => "10",
           "APSU_CLOCK" => "fake",
           # Rounds are drawn from the resident's id, which every test mints
@@ -121,6 +122,11 @@ config :logger, level: :warning
 # suite, so a path a test exercises cannot ship one
 # (`Oneiroi.Component.API.returned/3`); elsewhere it is a warning.
 config :oneiroi_daedalus, unsited_errors: :raise
+
+# A test changes a setting for itself and the processes working for it
+# (`Oneiroi.DataCase.configure/1`, conventions §17), never for the tests
+# running beside it.
+config :oneiroi_daedalus, config_overrides: true
 config :phoenix, :plug_init_mode, :runtime
 
 # Snapshots every few events under the suite (sunna#123), so every queue
@@ -131,3 +137,9 @@ config :oneiroi, Oneiroi.Commanded,
     Oneiroi.Sunna.QueueTask => [snapshot_every: 3, snapshot_version: 1],
     Oneiroi.Nisaba.Ledger => [snapshot_every: 3, snapshot_version: 1]
   }
+
+# Every event carries its dispatching test's pids, an async test's
+# dispatch folds its strong subscriptions itself, and every other fold
+# lands on that test's sandboxed connection (`Oneiroi.SandboxCallers`,
+# conventions §17, apsu#47), so a test that drives them can run async.
+config :oneiroi, :sandbox_callers, true

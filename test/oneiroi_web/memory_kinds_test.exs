@@ -6,9 +6,8 @@ defmodule OneiroiWeb.MemoryKindsTest do
   owns is asked of it through the records port, and one that is not
   there is refused by name. Synthetic residents only.
   """
-  use OneiroiWeb.ConnCase, async: false
+  use OneiroiWeb.ConnCase, async: true
 
-  alias Ecto.Adapters.SQL.Sandbox
   alias Oneiroi.Actor
   alias Oneiroi.Eunomia
   alias Oneiroi.Fixtures
@@ -17,9 +16,6 @@ defmodule OneiroiWeb.MemoryKindsTest do
   alias Oneiroi.Seshat
 
   setup do
-    Sandbox.start_owner!(Oneiroi.Repo, shared: true)
-    |> then(&on_exit(fn -> Sandbox.stop_owner(&1) end))
-
     witness = Fixtures.account!()
     resident = Fixtures.resident!(witness)
     him = Actor.new(:witness, witness.id)

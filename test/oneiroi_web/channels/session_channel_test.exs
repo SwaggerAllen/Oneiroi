@@ -1,8 +1,8 @@
 defmodule OneiroiWeb.SessionChannelTest do
   @moduledoc "The conversation's live events: a witness joins their resident's session, sends, and gets the turn whole; no deltas (brain#111)."
+  # Sync: the channel's tasks run outside the test's callers.
   use OneiroiWeb.ChannelCase, async: false
 
-  alias Ecto.Adapters.SQL.Sandbox
   alias Oneiroi.Actor
   alias Oneiroi.Brain.Session
   alias Oneiroi.Fixtures
@@ -10,8 +10,6 @@ defmodule OneiroiWeb.SessionChannelTest do
   alias OneiroiWeb.UserSocket
 
   setup do
-    pid = Sandbox.start_owner!(Oneiroi.Repo, shared: true)
-    on_exit(fn -> Sandbox.stop_owner(pid) end)
     witness = Fixtures.account!()
     resident = Fixtures.resident!(witness)
     :ok = Oneiroi.Gaia.store_key(witness.id, "sk-or-test", Actor.new(:witness, witness.id))

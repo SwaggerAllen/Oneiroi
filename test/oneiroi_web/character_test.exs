@@ -1,16 +1,12 @@
 defmodule OneiroiWeb.CharacterTest do
   @moduledoc "The character layer over HTTP: the witness reads the seeds and never writes them; another account sees nothing."
-  use OneiroiWeb.ConnCase, async: false
+  use OneiroiWeb.ConnCase, async: true
 
-  alias Ecto.Adapters.SQL.Sandbox
   alias Oneiroi.Actor
   alias Oneiroi.Ethos
   alias Oneiroi.Fixtures
 
   setup do
-    Sandbox.start_owner!(Oneiroi.Repo, shared: true)
-    |> then(&on_exit(fn -> Sandbox.stop_owner(&1) end))
-
     account = Fixtures.account!()
     resident = Fixtures.resident!(account)
     other = Fixtures.account!()

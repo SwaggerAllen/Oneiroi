@@ -6,18 +6,14 @@ defmodule OneiroiWeb.HourRoutesTest do
   history; an ops token reads the ops routes and nothing else, and only a
   super admin mints one.
   """
-  use OneiroiWeb.ConnCase, async: false
+  use OneiroiWeb.ConnCase, async: true
 
-  alias Ecto.Adapters.SQL.Sandbox
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Apsu.Spans
   alias Oneiroi.Fixtures
 
   setup do
-    Sandbox.start_owner!(Oneiroi.Repo, shared: true)
-    |> then(&on_exit(fn -> Sandbox.stop_owner(&1) end))
-
     Process.put(Oneiroi.Gaia.Door, "platform-test-#{System.unique_integer([:positive])}")
     founder = Fixtures.account!()
     assert Oneiroi.Gaia.operator?(founder.id)

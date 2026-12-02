@@ -1,10 +1,9 @@
 defmodule OneiroiWeb.ClientTypesTest do
   @moduledoc "The client's types are the server's shapes (apsu#45): the generated file is what the schemas render, and an answer is what its schema says."
-  use OneiroiWeb.ConnCase, async: false
+  use OneiroiWeb.ConnCase, async: true
 
   import OpenApiSpex.TestAssertions
 
-  alias Ecto.Adapters.SQL.Sandbox
   alias Oneiroi.Fixtures
   alias OneiroiWeb.ClientTypes
   alias OpenApiSpex.Schema
@@ -58,9 +57,6 @@ defmodule OneiroiWeb.ClientTypesTest do
 
   describe "the conversation routes answer their schemas" do
     setup do
-      Sandbox.start_owner!(Oneiroi.Repo, shared: true)
-      |> then(&on_exit(fn -> Sandbox.stop_owner(&1) end))
-
       account = Fixtures.account!()
       resident = Fixtures.resident!(account)
       {:ok, conn: login(account), id: resident.id}

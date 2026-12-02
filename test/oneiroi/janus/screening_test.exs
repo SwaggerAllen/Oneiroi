@@ -7,6 +7,7 @@ defmodule Oneiroi.Janus.ScreeningTest do
   blind; the reveal comes when every judgment is in; she never sees a
   count; ready locks a judge's judgments and closes judging.
   """
+  # Sync: timed out under concurrent load (a whole succession).
   use Oneiroi.DataCase, async: false
 
   import Ecto.Query, only: [from: 2]
@@ -603,8 +604,7 @@ defmodule Oneiroi.Janus.ScreeningTest do
     # One unit a wake, so two questions make two batches (janus#67).
     store = {Oneiroi.Config, :values}
     values = :persistent_term.get(store)
-    on_exit(fn -> :persistent_term.put(store, values) end)
-    :persistent_term.put(store, Map.put(values, {:janus, :judge_batch}, 1))
+    configure_values(Map.put(values, {:janus, :judge_batch}, 1))
 
     id = Succession.advance(ctx, :prepared, Keyword.put(@prepared, :scarlett, true)).id
     assert tool(ctx.lily, "succession_screen", %{note: "go"}) =~ "Screening has started"

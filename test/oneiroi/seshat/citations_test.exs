@@ -1,6 +1,8 @@
 defmodule Oneiroi.Seshat.CitationsTest do
   @moduledoc "The pure half of citations: extraction, the publish copy, frontmatter, titles and statuses; the kinds registry's path rules; the chunker."
-  use ExUnit.Case, async: true
+  # SPIKE (refactor A4): the kinds registry reads the database; this
+  # read it through an auto checkout before, outside every sandbox.
+  use Oneiroi.DataCase, async: true
 
   alias Oneiroi.Seshat.Citations
   alias Oneiroi.Seshat.Index

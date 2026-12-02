@@ -1,6 +1,6 @@
 defmodule Oneiroi.Brain.CreationTest do
   @moduledoc "agathos-daimon#39, #40: the generator drafts every gift's file from one prompt and writes nothing; a read is notes against the gift's guidance, recorded beside the seeds."
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon

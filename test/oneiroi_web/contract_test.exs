@@ -3,16 +3,13 @@ defmodule OneiroiWeb.ContractTest do
   Which principal may call what, asserted exactly per route (spec §7):
   anonymous, a session, a token. The table is the contract.
   """
+  # Sync: sets Commanded's own consistency timeout, which every test reads.
   use OneiroiWeb.ConnCase, async: false
 
-  alias Ecto.Adapters.SQL.Sandbox
   alias Oneiroi.Fixtures
   alias OneiroiWeb.Plugs.RequirePrincipal
 
   setup do
-    Sandbox.start_owner!(Oneiroi.Repo, shared: true)
-    |> then(&on_exit(fn -> Sandbox.stop_owner(&1) end))
-
     account = Fixtures.account!()
     resident = Fixtures.resident!(account)
 

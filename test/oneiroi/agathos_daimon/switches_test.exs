@@ -7,9 +7,8 @@ defmodule Oneiroi.AgathosDaimon.SwitchesTest do
   agree, and the feature cut off where it is read: the resident's tools,
   the witness's routes and the check-in's digest part.
   """
-  use OneiroiWeb.ConnCase, async: false
+  use OneiroiWeb.ConnCase, async: true
 
-  alias Ecto.Adapters.SQL.Sandbox
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.AgathosDaimon.Switches
@@ -19,9 +18,6 @@ defmodule Oneiroi.AgathosDaimon.SwitchesTest do
   alias Oneiroi.Fixtures
 
   setup do
-    Sandbox.start_owner!(Oneiroi.Repo, shared: true)
-    |> then(&on_exit(fn -> Sandbox.stop_owner(&1) end))
-
     witness = Fixtures.account!()
     resident = Fixtures.resident!(witness)
 

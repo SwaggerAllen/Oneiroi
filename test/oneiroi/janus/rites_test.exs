@@ -9,6 +9,7 @@ defmodule Oneiroi.Janus.RitesTest do
   is hers, and the last wake's silence is a no; she chooses what next;
   the archive is the house's, anonymized, never hers.
   """
+  # Sync: timed out under concurrent load (a whole succession).
   use Oneiroi.DataCase, async: false
 
   import Ecto.Query, only: [from: 2]
@@ -389,8 +390,7 @@ defmodule Oneiroi.Janus.RitesTest do
     # The setting moves on; the episode keeps what it started with.
     store = {Oneiroi.Config, :values}
     values = :persistent_term.get(store)
-    on_exit(fn -> :persistent_term.put(store, values) end)
-    :persistent_term.put(store, Map.put(values, {:janus, :framework_version}, "protocol-later"))
+    configure_values(Map.put(values, {:janus, :framework_version}, "protocol-later"))
     assert %{framework_version: ^version} = Janus.succession(id)
 
     # A same-episode re-screen (delta §9) records nothing new.

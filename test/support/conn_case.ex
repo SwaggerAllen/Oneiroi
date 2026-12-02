@@ -1,10 +1,12 @@
 defmodule OneiroiWeb.ConnCase do
-  @moduledoc "The case for tests that drive the endpoint in process."
+  @moduledoc "The case for tests that drive the endpoint in process, on the sandbox `Oneiroi.DataCase.sandbox/1` checks out."
   use ExUnit.CaseTemplate
 
   # Its own boundary, so its login can take the fixtures' password; the
   # web layer never depends on it.
-  use Boundary, top_level?: true, deps: [OneiroiWeb, Oneiroi.Fixtures, Phoenix, Plug]
+  use Boundary,
+    top_level?: true,
+    deps: [OneiroiWeb, Oneiroi.DataCase, Oneiroi.Fixtures, Phoenix, Plug]
 
   using do
     quote do
@@ -13,11 +15,23 @@ defmodule OneiroiWeb.ConnCase do
       import Plug.Conn
       import Phoenix.ConnTest
       import OneiroiWeb.ConnCase
-      import Oneiroi.DataCase, only: [drain: 1, drain: 2, eventually: 1, eventually: 2]
+
+      import Oneiroi.DataCase,
+        only: [
+          configure: 1,
+          configure_values: 1,
+          drain: 1,
+          drain: 2,
+          eventually: 1,
+          eventually: 2
+        ]
     end
   end
 
-  setup _tags do
+  # The sandbox as `Oneiroi.DataCase` checks it out: shared for a sync
+  # test, the test's own for an async one (conventions §17).
+  setup tags do
+    :ok = Oneiroi.DataCase.sandbox(tags)
     {:ok, conn: Phoenix.ConnTest.build_conn()}
   end
 

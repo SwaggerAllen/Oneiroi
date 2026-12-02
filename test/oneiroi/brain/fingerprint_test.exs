@@ -5,7 +5,7 @@ defmodule Oneiroi.Brain.FingerprintTest do
   section's length and SHA-256, the withheld markers' and the whole of
   what the model was sent, recorded with the turn and never its words.
   """
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
 
   alias Oneiroi.Actor
   alias Oneiroi.Fixtures

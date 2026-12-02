@@ -8,7 +8,7 @@ defmodule Oneiroi.Kumbukumbu.RankedMemoryTest do
   own cut, co-return written from the seed alone, a correction never
   taking a negative.
   """
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock

@@ -1,15 +1,11 @@
 defmodule OneiroiWeb.MalformedIdsTest do
   @moduledoc "A malformed number in the path is refused by name at the edge (apsu#43): never read as 0, never a 500."
-  use OneiroiWeb.ConnCase, async: false
+  use OneiroiWeb.ConnCase, async: true
 
-  alias Ecto.Adapters.SQL.Sandbox
   alias Oneiroi.Fixtures
   alias OneiroiWeb.Plugs.Ids
 
   setup do
-    Sandbox.start_owner!(Oneiroi.Repo, shared: true)
-    |> then(&on_exit(fn -> Sandbox.stop_owner(&1) end))
-
     account = Fixtures.account!()
     resident = Fixtures.resident!(account)
     {:ok, conn: login(account), id: resident.id}

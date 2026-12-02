@@ -1,8 +1,7 @@
 defmodule OneiroiWeb.JudgementTest do
   @moduledoc "Judgement over HTTP: the witness reads positions, disputes and the ratio, chooses the judge, resolves predictions, runs a night by hand."
-  use OneiroiWeb.ConnCase, async: false
+  use OneiroiWeb.ConnCase, async: true
 
-  alias Ecto.Adapters.SQL.Sandbox
   alias Oneiroi.Actor
   alias Oneiroi.Eunomia
   alias Oneiroi.Fixtures
@@ -10,9 +9,6 @@ defmodule OneiroiWeb.JudgementTest do
   alias Oneiroi.Nisaba.Provider.Fake
 
   setup do
-    Sandbox.start_owner!(Oneiroi.Repo, shared: true)
-    |> then(&on_exit(fn -> Sandbox.stop_owner(&1) end))
-
     account = Fixtures.account!()
     resident = Fixtures.resident!(account)
     actor = Actor.new(:witness, account.id)

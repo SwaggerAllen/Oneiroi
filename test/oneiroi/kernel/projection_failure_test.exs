@@ -6,7 +6,7 @@ defmodule Oneiroi.ProjectionFailureTest do
   transient one is retried with backoff, then parked; the log names the
   event and never carries its data.
   """
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   import ExUnit.CaptureLog
 

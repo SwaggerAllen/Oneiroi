@@ -7,7 +7,7 @@ defmodule Oneiroi.Sunna.BackfillTest do
   with his list and hers; domain_tag reaches a conversation by its key;
   a seed's citation counts toward the day of the moment it cites.
   """
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
 
   import Ecto.Query, only: [from: 2]
 
@@ -328,12 +328,8 @@ defmodule Oneiroi.Sunna.BackfillTest do
   test "a pass whose turn outlasts the wait goes on later, never crashing the chain (brain#97, sunna#60)",
        ctx do
     values = :persistent_term.get({Oneiroi.Config, :values})
-    on_exit(fn -> :persistent_term.put({Oneiroi.Config, :values}, values) end)
 
-    :persistent_term.put(
-      {Oneiroi.Config, :values},
-      Map.put(values, {:brain, :turn_timeout_ms}, 200)
-    )
+    configure_values(Map.put(values, {:brain, :turn_timeout_ms}, 200))
 
     test = self()
 

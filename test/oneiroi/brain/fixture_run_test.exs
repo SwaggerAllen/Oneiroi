@@ -1,5 +1,6 @@
 defmodule Oneiroi.Brain.FixtureRunTest do
   @moduledoc "A fixture (spec §12, P40 and P57): a kind fixed at creation, a prefix that tells it what it is, and the full run on the in-memory provider with the law read on every reply, reported verdict first and last."
+  # Sync: reads or writes the event store across streams, one log for every test, never rolled back.
   use Oneiroi.DataCase, async: false
 
   alias Mix.Tasks.Oneiroi.Fixture.Run, as: FixtureTask

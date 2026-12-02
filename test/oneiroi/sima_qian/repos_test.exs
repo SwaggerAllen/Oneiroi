@@ -7,6 +7,7 @@ defmodule Oneiroi.SimaQian.ReposTest do
   (`ONEIROI_GITEA_TEST_URL` and `ONEIROI_GITEA_TEST_TOKEN`, an admin's;
   never in CI, which runs no network).
   """
+  # Sync: drives the Gitea client or its fake, one for the whole node.
   use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor

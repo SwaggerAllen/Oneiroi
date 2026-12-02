@@ -7,6 +7,7 @@ defmodule Oneiroi.SimaQian.GiteaRecoverTest do
   written since the move, and the move now commits the disk first.
   Against a real Gitea, named in ONEIROI_GITEA_TEST_URL and _TOKEN; skipped without one.
   """
+  # Sync: drives the Gitea client or its fake, one for the whole node.
   use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor

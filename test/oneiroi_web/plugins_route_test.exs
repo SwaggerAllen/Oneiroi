@@ -5,16 +5,12 @@ defmodule OneiroiWeb.PluginsRouteTest do
   route crashed encoding the proposal's row, and the page had been down
   since the first proposal of 11-19.
   """
-  use OneiroiWeb.ConnCase, async: false
+  use OneiroiWeb.ConnCase, async: true
 
-  alias Ecto.Adapters.SQL.Sandbox
   alias Oneiroi.Actor
   alias Oneiroi.Fixtures
 
   setup do
-    Sandbox.start_owner!(Oneiroi.Repo, shared: true)
-    |> then(&on_exit(fn -> Sandbox.stop_owner(&1) end))
-
     account = Fixtures.account!()
     resident = Fixtures.resident!(account)
     Fixtures.agreed!(resident.id, account.id)

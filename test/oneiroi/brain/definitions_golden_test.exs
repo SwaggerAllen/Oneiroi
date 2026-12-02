@@ -13,7 +13,7 @@ defmodule Oneiroi.Brain.DefinitionsGoldenTest do
 
       GOLDEN_TOOLS=record mix test test/oneiroi/brain/definitions_golden_test.exs
   """
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
 
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures
@@ -33,8 +33,7 @@ defmodule Oneiroi.Brain.DefinitionsGoldenTest do
     Fixtures.agreed!(triage.id, witness.id)
 
     values = :persistent_term.get(@store)
-    :persistent_term.put(@store, Map.put(values, {:gaia, :triage_resident}, triage.slug))
-    on_exit(fn -> :persistent_term.put(@store, values) end)
+    configure_values(Map.put(values, {:gaia, :triage_resident}, triage.slug))
 
     {:ok, held: held, admitted: admitted, triage: triage}
   end

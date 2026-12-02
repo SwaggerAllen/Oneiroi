@@ -9,6 +9,7 @@ defmodule Oneiroi.Sunna.QueueRestreamTest do
   the release manager picks up, from its starting state, a wait the old
   stream left open.
   """
+  # Sync: reads or writes the event store across streams, one log for every test, never rolled back.
   use Oneiroi.DataCase, async: false
 
   import Ecto.Query, only: [from: 2]

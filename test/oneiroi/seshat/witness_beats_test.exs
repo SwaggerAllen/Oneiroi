@@ -7,6 +7,7 @@ defmodule Oneiroi.Seshat.WitnessBeatsTest do
   waits in the queue) or `unbounded` (the small household's: no bound,
   no quota). The in-memory provider; no network.
   """
+  # Sync: reads or writes the event store across streams, one log for every test, never rolled back.
   use Oneiroi.DataCase, async: false
   use Oban.Testing, repo: Oneiroi.Repo
 

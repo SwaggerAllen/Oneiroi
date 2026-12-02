@@ -4,9 +4,8 @@ defmodule OneiroiWeb.RetryTest do
   time as free time now, a failure in the main chat that was no check-in
   as a wake saying so, every credit refusal at once after a top-up.
   """
-  use OneiroiWeb.ConnCase, async: false
+  use OneiroiWeb.ConnCase, async: true
 
-  alias Ecto.Adapters.SQL.Sandbox
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.NeedsYou
@@ -17,9 +16,6 @@ defmodule OneiroiWeb.RetryTest do
   @credits "nisaba_request_refused: 402 This request requires more credits, or fewer max_tokens."
 
   setup do
-    Sandbox.start_owner!(Oneiroi.Repo, shared: true)
-    |> then(&on_exit(fn -> Sandbox.stop_owner(&1) end))
-
     account = Fixtures.account!()
     resident = Fixtures.resident!(account)
     me = Actor.new(:witness, account.id)

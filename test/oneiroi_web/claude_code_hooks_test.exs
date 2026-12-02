@@ -11,9 +11,9 @@ defmodule OneiroiWeb.ClaudeCodeHooksTest do
   transcript, the turn's context is its `ContextAssembled`, and the token
   is in no output, no state file and no recorded payload.
   """
+  # Sync: the hook scripts share one spool directory.
   use OneiroiWeb.ConnCase, async: false
 
-  alias Ecto.Adapters.SQL.Sandbox
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
@@ -24,9 +24,6 @@ defmodule OneiroiWeb.ClaudeCodeHooksTest do
   @sdk Path.expand("../../sdk/claude-code", __DIR__)
 
   setup do
-    Sandbox.start_owner!(Oneiroi.Repo, shared: true)
-    |> then(&on_exit(fn -> Sandbox.stop_owner(&1) end))
-
     account = Fixtures.account!()
     resident = Fixtures.resident!(account)
     id = resident.id

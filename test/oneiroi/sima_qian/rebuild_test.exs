@@ -1,5 +1,6 @@
 defmodule Oneiroi.SimaQian.RebuildTest do
   @moduledoc "Rebuild is replay: a new resident whose export is the source's, line for line (spec §6.10, §9)."
+  # Sync: reads or writes the event store across streams, one log for every test, never rolled back.
   use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor

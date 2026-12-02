@@ -6,10 +6,10 @@ defmodule Oneiroi.Apsu.SpansTest do
   every export one histogram; every event stamped with its trace id; the
   scrape closed without its token.
   """
+  # Sync: the span collector is one process for the whole node, owned by no test.
   use OneiroiWeb.ConnCase, async: false
 
   alias Commanded.Middleware.Pipeline
-  alias Ecto.Adapters.SQL.Sandbox
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Spans
   alias Oneiroi.Commanded.Middleware.Actor, as: Middleware
@@ -20,9 +20,6 @@ defmodule Oneiroi.Apsu.SpansTest do
   end
 
   setup do
-    Sandbox.start_owner!(Oneiroi.Repo, shared: true)
-    |> then(&on_exit(fn -> Sandbox.stop_owner(&1) end))
-
     :ok
   end
 

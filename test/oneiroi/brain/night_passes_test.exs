@@ -7,6 +7,7 @@ defmodule Oneiroi.Brain.NightPassesTest do
   cites the turn it names; a portrait earned on five cited days, and its
   file written only then.
   """
+  # Sync: reads or writes the event store across streams, one log for every test, never rolled back.
   use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor

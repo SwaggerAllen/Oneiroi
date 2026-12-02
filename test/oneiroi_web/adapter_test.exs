@@ -1,16 +1,12 @@
 defmodule OneiroiWeb.AdapterTest do
   @moduledoc "The adapter contract over HTTP (spec §8): a registered adapter's token opens a session, starts and captures turns, reads the context, and calls the memory tools over MCP; nothing else."
-  use OneiroiWeb.ConnCase, async: false
+  use OneiroiWeb.ConnCase, async: true
 
-  alias Ecto.Adapters.SQL.Sandbox
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
 
   setup do
-    Sandbox.start_owner!(Oneiroi.Repo, shared: true)
-    |> then(&on_exit(fn -> Sandbox.stop_owner(&1) end))
-
     account = Fixtures.account!()
     resident = Fixtures.resident!(account)
     actor = Oneiroi.Actor.new(:witness, account.id)

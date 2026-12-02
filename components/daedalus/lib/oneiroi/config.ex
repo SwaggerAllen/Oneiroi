@@ -195,8 +195,64 @@ defmodule Oneiroi.Config do
             "configuration has not been loaded; #{inspect(slug)}.#{key} was read before load!/2"
 
       values ->
-        fetch_loaded!(values, slug, key)
+        values |> overridden() |> fetch_loaded!(slug, key)
     end
+  end
+
+  # A test's own values (conventions §17): compiled in only when
+  # `config :oneiroi_daedalus, config_overrides: true` (the host's test
+  # config), so an async test changes a setting for itself and the
+  # processes working for it (`$callers`) rather than for every test
+  # running beside it. In every other build the store is the only source.
+  @overrides Application.compile_env(:oneiroi_daedalus, :config_overrides, false)
+
+  if @overrides do
+    @override_table :oneiroi_config_overrides
+
+    @doc false
+    @spec start_overrides() :: :ok
+    def start_overrides do
+      if :ets.whereis(@override_table) == :undefined,
+        do: :ets.new(@override_table, [:named_table, :public, :set, read_concurrency: true])
+
+      :ok
+    end
+
+    @doc false
+    @spec override(pid(), %{{atom(), atom()} => term()}) :: :ok
+    def override(pid, changes) when is_map(changes) do
+      current =
+        case :ets.lookup(@override_table, pid) do
+          [{^pid, values}] -> values
+          [] -> %{}
+        end
+
+      :ets.insert(@override_table, {pid, Map.merge(current, changes)})
+      :ok
+    end
+
+    @doc false
+    @spec clear_override(pid()) :: :ok
+    def clear_override(pid) do
+      :ets.delete(@override_table, pid)
+      :ok
+    end
+
+    defp overridden(values) do
+      if :ets.whereis(@override_table) == :undefined,
+        do: values,
+        else:
+          Enum.find_value([self() | Process.get(:"$callers", [])], values, &merged(values, &1))
+    end
+
+    defp merged(values, pid) do
+      case :ets.lookup(@override_table, pid) do
+        [{^pid, changes}] -> Map.merge(values, changes)
+        [] -> nil
+      end
+    end
+  else
+    defp overridden(values), do: values
   end
 
   @doc "Whether the store has been written. Load happens once."

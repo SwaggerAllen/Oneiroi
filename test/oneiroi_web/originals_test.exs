@@ -1,19 +1,15 @@
 defmodule OneiroiWeb.OriginalsTest do
   @moduledoc "The originals import over HTTP (sima-qian#40): the witness's route, and the source's token in no response and no log line."
-  use OneiroiWeb.ConnCase, async: false
+  use OneiroiWeb.ConnCase, async: true
 
   import ExUnit.CaptureLog
 
-  alias Ecto.Adapters.SQL.Sandbox
   alias Oneiroi.Fixtures
   alias Oneiroi.SimaQian
 
   @token "github_pat_ORIGINALS_TESTONLY_7f3a"
 
   setup do
-    Sandbox.start_owner!(Oneiroi.Repo, shared: true)
-    |> then(&on_exit(fn -> Sandbox.stop_owner(&1) end))
-
     account = Fixtures.account!()
     actor = Oneiroi.Actor.new(:witness, account.id)
     :ok = Oneiroi.Gaia.store_key(account.id, "sk-or-test", actor)

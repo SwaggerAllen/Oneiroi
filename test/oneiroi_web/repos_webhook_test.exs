@@ -6,10 +6,9 @@ defmodule OneiroiWeb.ReposWebhookTest do
   branch and a stranger's repository ask for nothing; an unsigned push
   is refused, and with no secret set the webhook is off.
   """
-  use OneiroiWeb.ConnCase, async: false
+  use OneiroiWeb.ConnCase, async: true
   use Oban.Testing, repo: Oneiroi.Repo
 
-  alias Ecto.Adapters.SQL.Sandbox
   alias Oneiroi.Actor
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
@@ -21,9 +20,6 @@ defmodule OneiroiWeb.ReposWebhookTest do
   @store {Oneiroi.Config, :values}
 
   setup do
-    Sandbox.start_owner!(Oneiroi.Repo, shared: true)
-    |> then(&on_exit(fn -> Sandbox.stop_owner(&1) end))
-
     account = Fixtures.account!()
     andrew = Actor.new(:witness, account.id)
     {:ok, _} = Seshat.household_propose_contract(andrew, "We share this house.", "founding")
@@ -87,8 +83,7 @@ defmodule OneiroiWeb.ReposWebhookTest do
 
   test "no secret set: the webhook is off", ctx do
     values = :persistent_term.get(@store)
-    on_exit(fn -> :persistent_term.put(@store, values) end)
-    :persistent_term.put(@store, Map.put(values, {:sima_qian, :gitea_webhook_secret}, nil))
+    configure_values(Map.put(values, {:sima_qian, :gitea_webhook_secret}, nil))
 
     assert json_response(pushed(ctx.org, ctx.resident.slug), 503)
   end

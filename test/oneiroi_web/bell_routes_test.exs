@@ -6,9 +6,8 @@ defmodule OneiroiWeb.BellRoutesTest do
   proposals she has not answered, his letters unread, the files his
   lease holds her from, oldest first, each with a title.
   """
-  use OneiroiWeb.ConnCase, async: false
+  use OneiroiWeb.ConnCase, async: true
 
-  alias Ecto.Adapters.SQL.Sandbox
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
@@ -20,9 +19,6 @@ defmodule OneiroiWeb.BellRoutesTest do
   @apple "https://web.push.apple.com/QGuQyavXutnMjhCkC"
 
   setup do
-    Sandbox.start_owner!(Oneiroi.Repo, shared: true)
-    |> then(&on_exit(fn -> Sandbox.stop_owner(&1) end))
-
     account = Fixtures.account!()
     resident = Fixtures.resident!(account)
     witness = Actor.new(:witness, account.id)

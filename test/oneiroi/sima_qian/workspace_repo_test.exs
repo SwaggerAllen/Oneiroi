@@ -7,6 +7,7 @@ defmodule Oneiroi.SimaQian.WorkspaceRepoTest do
   the roster's witnesses alone; archived it takes no write, removed it is
   gone; and the household's sync, protection and travel never touch it.
   """
+  # Sync: drives the Gitea client or its fake, one for the whole node.
   use Oneiroi.DataCase, async: false
   use Oban.Testing, repo: Oneiroi.Repo
 

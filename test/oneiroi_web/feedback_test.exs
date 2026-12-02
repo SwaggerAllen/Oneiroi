@@ -7,11 +7,11 @@ defmodule OneiroiWeb.FeedbackTest do
   entries for the trace id, and moves with a note; the triage resident
   gets each report as a letter and moves them; nobody else sees the list.
   """
+  # Sync: waits on an eventual handler the whole node shares, which lags under concurrent load.
   use OneiroiWeb.ConnCase, async: false
 
   require Logger
 
-  alias Ecto.Adapters.SQL.Sandbox
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Tools
@@ -20,9 +20,6 @@ defmodule OneiroiWeb.FeedbackTest do
   @store {Oneiroi.Config, :values}
 
   setup do
-    Sandbox.start_owner!(Oneiroi.Repo, shared: true)
-    |> then(&on_exit(fn -> Sandbox.stop_owner(&1) end))
-
     Process.put(Oneiroi.Gaia.Door, "platform-test-#{System.unique_integer([:positive])}")
     Process.put(Oneiroi.Gaia.Feedbacks, "feedback-test-#{System.unique_integer([:positive])}")
     founder = Fixtures.account!()
@@ -32,8 +29,7 @@ defmodule OneiroiWeb.FeedbackTest do
 
     # Lily is the triage station for this test.
     values = :persistent_term.get(@store)
-    :persistent_term.put(@store, Map.put(values, {:gaia, :triage_resident}, lily.slug))
-    on_exit(fn -> :persistent_term.put(@store, values) end)
+    configure_values(Map.put(values, {:gaia, :triage_resident}, lily.slug))
 
     stranger = Fixtures.account!()
     other = Fixtures.resident!(stranger)

@@ -8,9 +8,8 @@ defmodule OneiroiWeb.ConversationsApartTest do
   memory tool's call lands on the turn it names, so two sessions open at
   once keep their bookmarks apart.
   """
-  use OneiroiWeb.ConnCase, async: false
+  use OneiroiWeb.ConnCase, async: true
 
-  alias Ecto.Adapters.SQL.Sandbox
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
@@ -19,9 +18,6 @@ defmodule OneiroiWeb.ConversationsApartTest do
   alias Oneiroi.Nisaba.Provider.Fake, as: Model
 
   setup do
-    Sandbox.start_owner!(Oneiroi.Repo, shared: true)
-    |> then(&on_exit(fn -> Sandbox.stop_owner(&1) end))
-
     account = Fixtures.account!()
     resident = Fixtures.resident!(account)
     actor = Actor.new(:witness, account.id)

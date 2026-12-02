@@ -264,5 +264,17 @@ merging it in when it has moved.
   the gate line runs one partition, the whole suite. A partition never
   gets its own database name through `config/test.exs`: the config is
   compiled in, and a shared build would refuse the other partitions.
+- **The suite runs async; a sync file says why** (conventions §17,
+  apsu#47). An async test's events fold on its own connection, its
+  dispatch folds its strong subscriptions and the handlers it awaits
+  itself, and a setting changes through `configure/1`, never the
+  store. The sandbox is `:manual`: a process nothing owns fails on its
+  first query instead of committing outside the sandbox. `async: false`
+  carries a one-line reason on its `use` line.
+- **The build directory is `_build.nosync`, with `_build` a symlink to
+  it, in every checkout under iCloud.** iCloud's duplicates (`foo 2.beam`)
+  and evicted files stalled the compiler idle in its verify pass for
+  good on 2026-12-02; a fresh worktree gets the symlink before its first
+  compile.
 - **Run `mix test` once per shell call.** A second run in the same call
   once failed on a spurious `enoent`; log one run to a file and read it.

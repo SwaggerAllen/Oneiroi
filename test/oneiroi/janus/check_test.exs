@@ -8,6 +8,7 @@ defmodule Oneiroi.Janus.CheckTest do
   the check stay in; screening takes only the models in the pool proper.
   Every call goes to the fake provider, scripted per resident.
   """
+  # Sync: the check runs its attempt in a bare spawned process, outside the test's callers.
   use Oneiroi.DataCase, async: false
 
   import Ecto.Query, only: [from: 2]
@@ -254,11 +255,11 @@ defmodule Oneiroi.Janus.CheckTest do
   test "an attempt past the timeout is tried again, then recorded timeout-exhausted", ctx do
     store = {Oneiroi.Config, :values}
     values = :persistent_term.get(store)
-    on_exit(fn -> :persistent_term.put(store, values) end)
 
-    :persistent_term.put(
-      store,
-      values |> Map.put({:janus, :check_timeout_ms}, 50) |> Map.put({:janus, :check_retries}, 1)
+    configure_values(
+      values
+      |> Map.put({:janus, :check_timeout_ms}, 50)
+      |> Map.put({:janus, :check_retries}, 1)
     )
 
     :ok = Janus.add_to_pool(ctx.id, "fake/model", ctx.her)
@@ -304,8 +305,7 @@ defmodule Oneiroi.Janus.CheckTest do
     # A new suite version: a new key, checked afresh, the old row kept.
     store = {Oneiroi.Config, :values}
     values = :persistent_term.get(store)
-    on_exit(fn -> :persistent_term.put(store, values) end)
-    :persistent_term.put(store, Map.put(values, {:janus, :check_suite_version}, "check-2"))
+    configure_values(Map.put(values, {:janus, :check_suite_version}, "check-2"))
 
     new = key_now("fake/model")
     refute new == old

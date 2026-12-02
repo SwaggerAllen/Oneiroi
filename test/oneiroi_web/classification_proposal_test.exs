@@ -7,9 +7,8 @@ defmodule OneiroiWeb.ClassificationProposalTest do
   classification, her act; her decline leaves the document as it was.
   Only a declared domain may be proposed, and only the witness proposes.
   """
-  use OneiroiWeb.ConnCase, async: false
+  use OneiroiWeb.ConnCase, async: true
 
-  alias Ecto.Adapters.SQL.Sandbox
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Apsu.Clock.Fake, as: FakeClock
@@ -22,9 +21,6 @@ defmodule OneiroiWeb.ClassificationProposalTest do
   alias Oneiroi.SimaQian
 
   setup do
-    Sandbox.start_owner!(Oneiroi.Repo, shared: true)
-    |> then(&on_exit(fn -> Sandbox.stop_owner(&1) end))
-
     account = Fixtures.account!()
     resident = Fixtures.resident!(account)
     Fixtures.declare_domains!(resident.id, account.id, ~w(recovery))

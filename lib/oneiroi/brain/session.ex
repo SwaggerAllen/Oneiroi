@@ -376,6 +376,36 @@ defmodule Oneiroi.Brain.Session do
     do: Turn.broadcast(state.resident_id, state.session_key, {:status, ref, what, detail})
 
   defp ensure(resident_id, session_key) do
+    with {:ok, pid} <- ensure_started(resident_id, session_key) do
+      sandboxed(pid)
+      {:ok, pid}
+    end
+  end
+
+  # SPIKE (refactor A4): under the suite, the session takes its caller's
+  # sandbox for the turns it runs next (`Oneiroi.SandboxCallers`); a cast
+  # sent before the call, so it is handled first. Compiled out elsewhere.
+  @sandboxed Application.compile_env(:oneiroi, :sandbox_callers, false)
+  if @sandboxed do
+    defp sandboxed(pid),
+      do: GenServer.cast(pid, {:sandbox_callers, Oneiroi.SandboxCallers.callers()})
+
+    @impl GenServer
+    def handle_cast({:sandbox_callers, callers}, state) do
+      Process.put(:oneiroi_sandbox_routed, true)
+
+      Process.put(
+        :"$callers",
+        Enum.map(callers, &(&1 |> String.to_charlist() |> :erlang.list_to_pid()))
+      )
+
+      {:noreply, state}
+    end
+  else
+    defp sandboxed(_pid), do: :ok
+  end
+
+  defp ensure_started(resident_id, session_key) do
     case Registry.lookup(@registry, {resident_id, session_key}) do
       [{pid, _}] ->
         {:ok, pid}

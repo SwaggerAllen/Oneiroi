@@ -5,7 +5,7 @@ defmodule Oneiroi.Sunna.FreeTimeSlotOnceTest do
   running on, recorded as run and never as failed; and while one tick is
   running a slot, another tick does not open it again.
   """
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
   use Oban.Testing, repo: Oneiroi.Repo
 
   alias Oneiroi.Actor
@@ -50,8 +50,7 @@ defmodule Oneiroi.Sunna.FreeTimeSlotOnceTest do
   test "a wake that outlasts its wait is a run, not a failure, and the slot does not open again",
        ctx do
     values = :persistent_term.get(@store)
-    on_exit(fn -> :persistent_term.put(@store, values) end)
-    :persistent_term.put(@store, Map.put(values, {:sunna, :wake}, Outlasted))
+    configure_values(Map.put(values, {:sunna, :wake}, Outlasted))
 
     :ok = Sunna.tick(ctx.id)
     assert [_one] = sessions(ctx.id)

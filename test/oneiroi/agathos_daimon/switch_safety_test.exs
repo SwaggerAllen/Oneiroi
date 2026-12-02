@@ -6,9 +6,8 @@ defmodule Oneiroi.AgathosDaimon.SwitchSafetyTest do
   safe off; the two privacy terms are safe on. The move stands over the
   version in force and is absorbed by a version proposed after it.
   """
-  use OneiroiWeb.ConnCase, async: false
+  use OneiroiWeb.ConnCase, async: true
 
-  alias Ecto.Adapters.SQL.Sandbox
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.AgathosDaimon.Switches
@@ -17,9 +16,6 @@ defmodule Oneiroi.AgathosDaimon.SwitchSafetyTest do
   alias Oneiroi.Fixtures
 
   setup do
-    Sandbox.start_owner!(Oneiroi.Repo, shared: true)
-    |> then(&on_exit(fn -> Sandbox.stop_owner(&1) end))
-
     witness = Fixtures.account!()
     resident = Fixtures.resident!(witness)
 

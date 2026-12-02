@@ -8,6 +8,7 @@ defmodule Oneiroi.Sunna.QueueReleaseTest do
   manager's own cases, the cross-task ones the one aggregate decided in
   a single command.
   """
+  # Sync: reads or writes the event store across streams, one log for every test, never rolled back.
   use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor

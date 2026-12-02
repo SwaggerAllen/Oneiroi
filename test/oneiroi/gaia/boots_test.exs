@@ -3,7 +3,7 @@ defmodule Oneiroi.Gaia.BootsTest do
   The platform's boots (gaia#21) and the notice every conversation gets
   of them (brain#63): any restart, same commit or changed, told once.
   """
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock

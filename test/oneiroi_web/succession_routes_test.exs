@@ -5,9 +5,9 @@ defmodule OneiroiWeb.SuccessionRoutesTest do
   wait for, said or not, so a judge who has not marked ready is listed
   and can say so; the witness's own ready mark lands.
   """
+  # Sync: failed under concurrent load (the succession's wakes).
   use OneiroiWeb.ConnCase, async: false
 
-  alias Ecto.Adapters.SQL.Sandbox
   alias Oneiroi.Fixtures
   alias Oneiroi.Fixtures.Succession
   alias Oneiroi.Nisaba
@@ -17,9 +17,6 @@ defmodule OneiroiWeb.SuccessionRoutesTest do
   # `opts:`, so a stage comes from the fixture's cache whole rather than
   # walked on here (`Oneiroi.Fixtures.Succession.Cache`).
   setup tags do
-    Sandbox.start_owner!(Oneiroi.Repo, shared: true)
-    |> then(&on_exit(fn -> Sandbox.stop_owner(&1) end))
-
     opts = [solo: true, catalog: false] ++ Map.get(tags, :opts, [])
     ctx = Succession.at(Map.get(tags, :at, :house), opts)
     {:ok, Map.put(ctx, :account, ctx.witness)}

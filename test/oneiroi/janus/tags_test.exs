@@ -8,6 +8,7 @@ defmodule Oneiroi.Janus.TagsTest do
   duplicate recording nothing, read by nobody else until the room opens;
   then the room and the archive carry them. Nothing anywhere counts them.
   """
+  # Sync: reads or writes the event store across streams, one log for every test, never rolled back.
   use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Apsu.Clock

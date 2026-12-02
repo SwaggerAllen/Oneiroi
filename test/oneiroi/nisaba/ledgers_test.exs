@@ -5,6 +5,7 @@ defmodule Oneiroi.Nisaba.LedgersTest do
   call and says so once, and the resident's own view never shows the
   purposes the unawareness invariant hides.
   """
+  # Sync: sets Commanded's own consistency timeout, which every test reads.
   use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor

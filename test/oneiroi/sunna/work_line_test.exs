@@ -8,7 +8,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
   outlasts its wait, a leftover turn of an earlier run, and her
   `work_list`.
   """
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
 
   import Ecto.Query, only: [from: 2]
 
@@ -282,8 +282,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
 
     store = {Oneiroi.Config, :values}
     values = :persistent_term.get(store)
-    on_exit(fn -> :persistent_term.put(store, values) end)
-    :persistent_term.put(store, Map.put(values, {:sunna, :wake}, Outlasted))
+    configure_values(Map.put(values, {:sunna, :wake}, Outlasted))
 
     assert :ok = WorkLoop.activity_turn(ctx.id, key, ctx.h, ctx.n, ctx.act, 1)
     act = ctx.act

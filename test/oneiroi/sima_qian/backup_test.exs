@@ -1,5 +1,6 @@
 defmodule Oneiroi.SimaQian.BackupTest do
   @moduledoc "Export, commit by class with the trailers, push, attest (spec §6.10); git against a local bare remote."
+  # Sync: reads or writes the event store across streams, one log for every test, never rolled back.
   use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor

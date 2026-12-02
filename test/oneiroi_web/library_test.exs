@@ -1,14 +1,10 @@
 defmodule OneiroiWeb.LibraryTest do
   @moduledoc "The library over HTTP: a write, the listing with unadopted files, the document with its references, review and publish copy, search, publish, discussions, the index by hand."
-  use OneiroiWeb.ConnCase, async: false
+  use OneiroiWeb.ConnCase, async: true
 
-  alias Ecto.Adapters.SQL.Sandbox
   alias Oneiroi.Fixtures
 
   setup do
-    Sandbox.start_owner!(Oneiroi.Repo, shared: true)
-    |> then(&on_exit(fn -> Sandbox.stop_owner(&1) end))
-
     account = Fixtures.account!()
     resident = Fixtures.resident!(account)
     actor = Oneiroi.Actor.new(:witness, account.id)

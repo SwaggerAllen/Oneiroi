@@ -7,7 +7,7 @@ defmodule Oneiroi.Kumbukumbu.FileDisclosureTest do
   judge, and never the delivering turn's context; her own words beside
   a copy keep the turn's path. Both directions, and the laundering case.
   """
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
@@ -64,8 +64,7 @@ defmodule Oneiroi.Kumbukumbu.FileDisclosureTest do
 
     store = {Oneiroi.Config, :values}
     values = :persistent_term.get(store)
-    on_exit(fn -> :persistent_term.put(store, values) end)
-    :persistent_term.put(store, Map.put(values, {:kumbukumbu, :disclosure_judge}, FakeJudge))
+    configure_values(Map.put(values, {:kumbukumbu, :disclosure_judge}, FakeJudge))
     :persistent_term.erase({FakeJudge, :asked})
 
     {:ok,

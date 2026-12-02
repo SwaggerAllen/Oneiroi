@@ -6,6 +6,7 @@ defmodule Oneiroi.Seshat.QueueIndexTest do
   moves, and an unchanged render makes no commit. And the event handler
   asks for the render.
   """
+  # Sync: waits on an eventual handler the whole node shares, which lags under concurrent load.
   use Oneiroi.DataCase, async: false
   use Oban.Testing, repo: Oneiroi.Repo
 

@@ -4,7 +4,7 @@ defmodule Oneiroi.Sunna.ScenePassTest do
   scene slot, on the chat line, free time following its end; and the
   floor under a slot the free-time line cannot pay for.
   """
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
 
   import Ecto.Query, only: [from: 2]
 
@@ -41,8 +41,7 @@ defmodule Oneiroi.Sunna.ScenePassTest do
 
   defp setting(slug, key, value) do
     values = :persistent_term.get({Oneiroi.Config, :values})
-    on_exit(fn -> :persistent_term.put({Oneiroi.Config, :values}, values) end)
-    :persistent_term.put({Oneiroi.Config, :values}, Map.put(values, {slug, key}, value))
+    configure_values(Map.put(values, {slug, key}, value))
   end
 
   defp jobs(id) do

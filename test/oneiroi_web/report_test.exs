@@ -1,14 +1,10 @@
 defmodule OneiroiWeb.ReportTest do
   @moduledoc "Reports over HTTP: filed by the witness, investigated and resolved by an investigator from its own session, read by both."
-  use OneiroiWeb.ConnCase, async: false
+  use OneiroiWeb.ConnCase, async: true
 
-  alias Ecto.Adapters.SQL.Sandbox
   alias Oneiroi.Fixtures
 
   setup do
-    Sandbox.start_owner!(Oneiroi.Repo, shared: true)
-    |> then(&on_exit(fn -> Sandbox.stop_owner(&1) end))
-
     account = Fixtures.account!()
     resident = Fixtures.resident!(account)
     investigator = Fixtures.account!("investigator@example.org")

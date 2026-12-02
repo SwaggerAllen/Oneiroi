@@ -1,5 +1,7 @@
 defmodule Oneiroi.Brain.HistoryStampTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
+
+  import Oneiroi.DataCase, only: [configure_values: 1]
 
   alias Oneiroi.Brain.History
 
@@ -43,7 +45,6 @@ defmodule Oneiroi.Brain.HistoryStampTest do
   describe "BRAIN_HISTORY_STAMPS (brain#59)" do
     setup do
       values = :persistent_term.get({Oneiroi.Config, :values})
-      on_exit(fn -> :persistent_term.put({Oneiroi.Config, :values}, values) end)
       {:ok, values: values}
     end
 
@@ -59,10 +60,7 @@ defmodule Oneiroi.Brain.HistoryStampTest do
     end
 
     test "on: the prompt names the stamps", %{values: values} do
-      :persistent_term.put(
-        {Oneiroi.Config, :values},
-        Map.put(values, {:brain, :history_stamps}, true)
-      )
+      configure_values(Map.put(values, {:brain, :history_stamps}, true))
 
       assert History.stamps_line() =~ "[2026-11-06 10:54 PST]"
     end

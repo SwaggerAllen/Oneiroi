@@ -8,6 +8,7 @@ defmodule Oneiroi.SimaQian.CutoverTest do
   artifacts filed; and every resident table is either cleared or kept
   by name.
   """
+  # Sync: reads or writes the event store across streams, one log for every test, never rolled back.
   use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor

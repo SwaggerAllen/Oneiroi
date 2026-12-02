@@ -73,6 +73,13 @@ two words meet.
   literal and unique is Oneiroi's policy, registered by Apsu (#8). The
   2026-11-01 import answered a bare 500 that only a timestamp search
   could explain (conventions §8).
+- **#12 A test's settings are its own.** Compiled in only when the
+  host's test config says `config :oneiroi_daedalus, config_overrides:
+  true`: `Oneiroi.Config.fetch!/2` merges the values a test set for
+  itself (`override/2`, a table keyed by the test's pid) over the
+  store, for the test and the processes working for it (`$callers`).
+  The store stays write-once; in every other build the overrides are
+  compiled out.
 
 ## #9 Initial vs target
 
