@@ -21,6 +21,11 @@ defmodule Oneiroi.Projection do
 
   defmacro __using__(opts) do
     name = Keyword.fetch!(opts, :name)
+    # Strong unless the projection says otherwise. A projection added to a
+    # long-lived log replays it from the origin; while it does, a strong
+    # one holds every strong dispatch on the platform (sign-in included),
+    # as the workspace roster did on 2026-12-02 (apsu#37).
+    consistency = Keyword.get(opts, :consistency, :strong)
 
     quote do
       # Atoms rather than aliases, for the reason `Oneiroi.Router` gives:
@@ -30,7 +35,7 @@ defmodule Oneiroi.Projection do
         application: Module.concat([Oneiroi, Commanded]),
         repo: Module.concat([Oneiroi, Repo]),
         name: unquote(name),
-        consistency: :strong
+        consistency: unquote(consistency)
 
       import Oneiroi.Projection, only: [fold: 3]
 

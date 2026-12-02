@@ -14,7 +14,9 @@ defmodule Oneiroi.SimaQian.Handlers.WorkspaceReaders do
   use Oneiroi.Handler,
     application: Oneiroi.Commanded,
     name: "sima_qian_workspace_readers",
-    consistency: :strong
+    # Eventual (apsu#37): new to a long log, it must not hold strong
+    # dispatches while it replays.
+    consistency: :eventual
 
   alias Oneiroi.Apsu.Jobs
   alias Oneiroi.Gaia.Events.{MemberLeft, WorkspaceClosed}

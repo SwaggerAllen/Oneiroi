@@ -1,6 +1,8 @@
 defmodule Oneiroi.Gaia.Projectors.Workspace do
   @moduledoc "Folds the workspace streams (gaia#61) into the workspace row and its two kinds of membership."
-  use Oneiroi.Projection, name: "gaia_workspace"
+  # Eventual: added to a long log, its replay must not hold strong
+  # dispatches (apsu#37).
+  use Oneiroi.Projection, name: "gaia_workspace", consistency: :eventual
 
   import Ecto.Query, only: [from: 2]
 

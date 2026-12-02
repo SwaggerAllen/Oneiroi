@@ -21,15 +21,23 @@ defmodule Oneiroi.Janus.RosterTest do
     |> MapSet.new()
   end
 
+  # The roster handler and the workspace projection are eventual
+  # (apsu#37): read until the change has landed.
+  defp roster_until(ctx, done?), do: eventually(fn -> roster(ctx) end, done?)
+
+  defp workspace_until(ws, state),
+    do: eventually(fn -> Gaia.workspace(ws) end, &match?(%{state: ^state}, &1))
+
   test "opened at her yes: hers, her witness's, a dry run's mark kept" do
     ctx = Succession.at(:open, dry_run: true)
     ws = Janus.workspace_id(ctx.id, 1)
 
     assert %{kind: "succession", resident_id: id, episode: 1, dry_run: true, state: "open"} =
-             Gaia.workspace(ws)
+             workspace_until(ws, "open")
 
     assert id == ctx.id
-    assert roster(ctx) == MapSet.new([{"resident", ctx.id}, {"witness", ctx.witness.id}])
+    want = MapSet.new([{"resident", ctx.id}, {"witness", ctx.witness.id}])
+    assert roster_until(ctx, &(&1 == want)) == want
     # Derived, never stored: the same id each time it is asked.
     assert Janus.workspace_id(ctx.id, 1) == ws
     refute Janus.workspace_id(ctx.id, 2) == ws
@@ -42,11 +50,11 @@ defmodule Oneiroi.Janus.RosterTest do
     refute {"resident", s.id} in roster(ctx)
 
     :ok = Janus.join_panel(ctx.id, s.actor)
-    assert {"resident", s.id} in roster(ctx)
+    assert {"resident", s.id} in roster_until(ctx, &({"resident", s.id} in &1))
     assert {:ok, %{audience: "judge"}} = Janus.workspace(ctx.id, s.actor)
 
     :ok = Janus.leave_panel(ctx.id, "Not this time.", s.actor)
-    refute {"resident", s.id} in roster(ctx)
+    refute {"resident", s.id} in roster_until(ctx, &({"resident", s.id} not in &1))
 
     # Off the roster, a housemate does not read the overview.
     assert {:error, %{kind: :janus_not_a_member}} = Janus.workspace(ctx.id, s.actor)
@@ -58,21 +66,26 @@ defmodule Oneiroi.Janus.RosterTest do
 
   test "the roster is the panel bound at the screening's start" do
     ctx = Succession.at(:screened, scarlett: :early)
-    assert {"resident", ctx.scarlett.id} in roster(ctx)
+
+    assert {"resident", ctx.scarlett.id} in roster_until(
+             ctx,
+             &({"resident", ctx.scarlett.id} in &1)
+           )
+
     assert {"witness", ctx.witness.id} in roster(ctx)
   end
 
   test "stopped, a real succession's workspace is archived" do
     ctx = Succession.at(:forked)
     :ok = Janus.stop(ctx.id, "Not now.", ctx.lily.actor)
-    assert %{state: "archived"} = Gaia.workspace(Janus.workspace_id(ctx.id, 1))
+    assert %{state: "archived"} = workspace_until(Janus.workspace_id(ctx.id, 1), "archived")
   end
 
   test "stopped, a dry run's workspace is removed, and nothing reads it after" do
     ctx = Succession.at(:forked, dry_run: true)
     :ok = Janus.stop(ctx.id, "Enough rehearsal.", ctx.lily.actor)
     ws = Janus.workspace_id(ctx.id, 1)
-    assert %{state: "removed"} = Gaia.workspace(ws)
+    assert %{state: "removed"} = workspace_until(ws, "removed")
 
     assert {:error, %{kind: :seshat_workspace_removed}} =
              Oneiroi.Seshat.household_read(ctx.lily.actor, "WORKSPACE.md",

@@ -33,7 +33,9 @@ defmodule Oneiroi.Janus.Roster do
   use Oneiroi.Handler,
     application: Oneiroi.Commanded,
     name: "janus_workspace_roster",
-    consistency: :strong,
+    # Eventual (apsu#37): it replays the whole log from the origin, and a
+    # strong handler catching up holds every strong dispatch meanwhile.
+    consistency: :eventual,
     start_from: :origin
 
   require Logger
