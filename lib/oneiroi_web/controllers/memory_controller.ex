@@ -260,7 +260,19 @@ defmodule OneiroiWeb.MemoryController do
         respond(conn, Kumbukumbu.pin_bookmark(id, integer(number), actor(conn)))
 
       line ->
-        respond(conn, Ethos.pin_as_evidence(id, integer(number), integer(line), actor(conn)))
+        case Params.parse(line) do
+          {:ok, line} ->
+            respond(conn, Ethos.pin_as_evidence(id, integer(number), line, actor(conn)))
+
+          :error ->
+            problem(
+              conn,
+              422,
+              :malformed_id,
+              :web_memory_pin_evidences_malformed,
+              "evidences is not a whole number"
+            )
+        end
     end
   end
 

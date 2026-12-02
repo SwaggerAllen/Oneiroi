@@ -6,7 +6,9 @@ defmodule OneiroiWeb.Params do
   as an integer; each reader takes both. What a value that is not a
   whole number becomes is the caller's to say, as `default`, because
   the controllers this replaced said different things (`nil`, `0`, the
-  value as given) and every response stays what it was.
+  value as given) and every response stays what it was. A malformed
+  number in the path never reaches them: `OneiroiWeb.Plugs.Ids` refuses
+  it by name first (apsu#43).
   """
 
   @doc """

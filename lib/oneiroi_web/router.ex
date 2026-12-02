@@ -16,6 +16,9 @@ defmodule OneiroiWeb.Router do
 
   pipeline :witness do
     plug(OneiroiWeb.Plugs.RequirePrincipal)
+    # A malformed number in the path is refused by name here (apsu#43),
+    # after the principal, so a stranger is still told 401 first.
+    plug(OneiroiWeb.Plugs.Ids)
   end
 
   # `/v1` is the JSON API (spec §2). Which token may call what is asserted
