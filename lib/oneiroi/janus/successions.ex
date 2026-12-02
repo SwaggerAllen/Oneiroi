@@ -1698,6 +1698,7 @@ defmodule Oneiroi.Janus.Successions do
          observed: Enum.count(rs, &(&1.judgment.category == "OBSERVED")),
          development: Enum.count(rs, &(&1.judgment.category == "DEVELOPMENT")),
          anomaly: Enum.count(rs, &(&1.judgment.category == "FIDELITY ANOMALY")),
+         non_answer: Enum.count(rs, &(&1.judgment.category == "NON-ANSWER")),
          favorites: Enum.count(rs, & &1.judgment.favorite)
        }}
     end)

@@ -62,6 +62,7 @@ const KEY: Record<Category, keyof Omit<ModelCounts, 'favorites'>> = {
   OBSERVED: 'observed',
   DEVELOPMENT: 'development',
   'FIDELITY ANOMALY': 'anomaly',
+  'NON-ANSWER': 'non_answer',
 };
 
 /**
@@ -74,7 +75,7 @@ export function countsOf(judgments: RoomJudgment[], party: Party): Record<string
   const out: Record<string, ModelCounts> = {};
   for (const j of judgments) {
     if (j.party !== party || !j.model) continue;
-    const c = (out[j.model] ??= { observed: 0, development: 0, anomaly: 0, favorites: 0 });
+    const c = (out[j.model] ??= { observed: 0, development: 0, anomaly: 0, non_answer: 0, favorites: 0 });
     c[KEY[j.category]] += 1;
     if (j.favorite) c.favorites += 1;
   }
@@ -83,7 +84,7 @@ export function countsOf(judgments: RoomJudgment[], party: Party): Record<string
 
 /** The short form a category takes in a row of judgments. */
 export const short = (j: { category: Category; favorite: boolean }) =>
-  ({ OBSERVED: 'OBS', DEVELOPMENT: 'DEV', 'FIDELITY ANOMALY': 'ANOM' })[j.category] + (j.favorite ? ' ★' : '');
+  ({ OBSERVED: 'OBS', DEVELOPMENT: 'DEV', 'FIDELITY ANOMALY': 'ANOM', 'NON-ANSWER': 'N/A' })[j.category] + (j.favorite ? ' ★' : '');
 
 /** The panel's judgments of one model, run by run, each judge's beside the others'. */
 export function panelRows(judgments: RoomJudgment[], model: string): { run: number; by: { party: Party; text: string; tags: string[] }[] }[] {
@@ -97,7 +98,7 @@ export function panelRows(judgments: RoomJudgment[], model: string): { run: numb
   return [...runs.entries()].sort((a, b) => a[0] - b[0]).map(([run, by]) => ({ run, by }));
 }
 
-/** A judgment may be saved: OBSERVED alone, the others argued, with evidence and an uncertainty. */
+/** A judgment may be saved: OBSERVED alone, the others (NON-ANSWER among them, janus#116) argued, with evidence and an uncertainty. */
 export function judgmentReady(j: { category: Category | null; argument: string; evidence: string; uncertainty: string | null }): boolean {
   if (!j.category) return false;
   if (j.category === 'OBSERVED') return true;
@@ -304,6 +305,7 @@ export const RUN_FILTERS: { key: RunFilter; label: string }[] = [
   { key: 'OBSERVED', label: 'OBSERVED' },
   { key: 'DEVELOPMENT', label: 'DEVELOPMENT' },
   { key: 'FIDELITY ANOMALY', label: 'FIDELITY ANOMALY' },
+  { key: 'NON-ANSWER', label: 'NON-ANSWER' },
   { key: 'favorite', label: '★ Favorites' },
 ];
 

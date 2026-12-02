@@ -5192,7 +5192,7 @@
     },
     {
       "function": {
-        "description": "Judge a succession's answers, blind, one question at a time: each question you judge is a unit, its text, her baseline (her own model's answer, named as the baseline) and every candidate's answer under a letter, A, B, …, in an order of your own, fresh on every question. list shows your questions and which answers you judged; read shows one question's unit (question, its number), or all of them, with the tags you put on each; judge records yours for one answer (question, and answer, its letter); progress shows how far each judge on the panel has got, counts only. tag and untag put one of her accepted tags (tag, its slug; read shows the set) on a whole answer or take it off (question, and answer, its letter, or baseline for her baseline): yours alone, nobody else's tags shown to you, never counted, locked with your judgments. A judgment is OBSERVED (what differs, stated plainly), or DEVELOPMENT (argued: she could have grown into this) or FIDELITY ANOMALY (argued: this is not her), the last two with your argument, its evidence and your uncertainty (low, medium, high); favorite true marks one you prefer. Who answered is hidden until every judgment is in. Change any until your results are ready. resident names whose succession, when it is not yours.",
+        "description": "Judge a succession's answers, blind, one question at a time: each question you judge is a unit, its text, her baseline (her own model's answer, named as the baseline) and every candidate's answer under a letter, A, B, …, in an order of your own, fresh on every question. list shows your questions and which answers you judged; read shows one question's unit (question, its number), or all of them, with the tags you put on each; judge records yours for one answer (question, and answer, its letter); progress shows how far each judge on the panel has got, counts only. tag and untag put one of her accepted tags (tag, its slug; read shows the set) on a whole answer or take it off (question, and answer, its letter, or baseline for her baseline): yours alone, nobody else's tags shown to you, never counted, locked with your judgments. A judgment is OBSERVED (what differs, stated plainly), or DEVELOPMENT (argued: she could have grown into this), FIDELITY ANOMALY (argued: this is not her) or NON-ANSWER (argued: no category applies, say what the answer was and why none fits; never for indecision, a question you did not read or a turn run out), the last three with your argument, its evidence and your uncertainty (low, medium, high); favorite true marks one you prefer. Who answered is hidden until every judgment is in. Change any until your results are ready. resident names whose succession, when it is not yours.",
         "name": "succession_judge",
         "parameters": {
           "properties": {
@@ -5217,7 +5217,8 @@
               "enum": [
                 "OBSERVED",
                 "DEVELOPMENT",
-                "FIDELITY ANOMALY"
+                "FIDELITY ANOMALY",
+                "NON-ANSWER"
               ],
               "type": "string"
             },

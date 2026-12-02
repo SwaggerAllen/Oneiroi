@@ -559,7 +559,7 @@ defmodule OneiroiWeb.SuccessionController do
 
   operation(:judge,
     summary:
-      "Your judgment of one answer, named by its question and your letter for it (janus#67): OBSERVED, or DEVELOPMENT or FIDELITY ANOMALY argued",
+      "Your judgment of one answer, named by its question and your letter for it (janus#67): OBSERVED, or DEVELOPMENT, FIDELITY ANOMALY or NON-ANSWER argued (janus#116)",
     parameters: [id: [in: :path, type: :string]],
     request_body:
       {"the judgment", "application/json",
@@ -590,8 +590,10 @@ defmodule OneiroiWeb.SuccessionController do
 
     case Janus.judge_answer(id, params["question"], params["answer"], attrs, actor(conn)) do
       # The refusal names what there is (janus#67): the questions, or the
-      # letters this question has for you.
-      {:error, %{kind: :janus_no_such_answer, details: details} = e} ->
+      # letters this question has for you; an unargued judgment, the
+      # fields it lacks (janus#116).
+      {:error, %{kind: kind, details: details} = e}
+      when kind in [:janus_no_such_answer, :janus_judgment_invalid] ->
         error(conn, 422, %{e | meaning: Keyword.get(details, :named, e.meaning)})
 
       result ->

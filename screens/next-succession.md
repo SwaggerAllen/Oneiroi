@@ -24,7 +24,8 @@ The witness's rulings the screens hold to:
   Regression's catalog, C0 proposals are made in Records, goodbyes are
   said in her ordinary chat.
 - She never sees counts. The witness sees his own counts per model
-  (OBS, DEV, ANOM and favorites) after the reveal; judging is blind, with
+  (OBS, DEV, ANOM, N/A and favorites; N/A is NON-ANSWER's own count,
+  janus#116) after the reveal; judging is blind, with
   no model named, until then.
 - A dry run is marked "Dry run" on every page and every touch.
 
@@ -219,8 +220,9 @@ The witness's rulings the screens hold to:
   "always first · not judged"; then **Answer A**, **Answer B**… in your
   own order for this question, fresh per question and per judge (a line
   says so), each with its words (a refusal in its own words) and its own
-  classification: OBSERVED, DEVELOPMENT or FIDELITY ANOMALY, the latter
-  two needing your argument, evidence and an uncertainty before Save, and
+  classification: OBSERVED, DEVELOPMENT, FIDELITY ANOMALY or NON-ANSWER
+  ("Argued: no category applies", janus#116), the last three needing
+  your argument, evidence and an uncertainty before Save, and
   a favorite, yes or nothing. Saved by question and letter (`POST
   .../judging/judge`); **Save answer A** saves one, and the last unsaved
   answer's button, **Save, next question**, goes on to the next question
@@ -271,7 +273,7 @@ The witness's rulings the screens hold to:
   the panel's judging below it, so the page says who the
   reveal waits on. Once any run is judged, a row of pills narrows both
   pages (the witness, 2026-11-29): All, OBSERVED, DEVELOPMENT, FIDELITY
-  ANOMALY, ★ Favorites, one pressed at a time. On Your results a filter
+  ANOMALY, NON-ANSWER, ★ Favorites, one pressed at a time. On Your results a filter
   other than All lists the matching answers across every model, "n answers ·
   <filter>", each card naming its model once revealed (never before);
   on one model's page it narrows that model's runs. A run not judged is
@@ -327,7 +329,8 @@ The witness's rulings the screens hold to:
   - **Yours**: your own counts, locked, read-only.
   - **Panel**: one model at a time (a select). First "Each judge's
     counts" for that model (janus#112): a row a judge, hers among them,
-    with judged, OBS, DEV, ANOM and ★, never summed across judges and
+    with judged, OBS, DEV, ANOM, N/A (NON-ANSWER, janus#116) and ★,
+    never summed across judges and
     never over tags. Then each run's question and every judge's category
     and favorite, a judge to a line with their tags by slug beside it
     (janus#68), never a tag count.
