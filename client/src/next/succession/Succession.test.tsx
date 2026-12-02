@@ -328,6 +328,42 @@ describe('judging by question (janus#67)', () => {
     expect(screen.queryByRole('button', { name: /Save/ })).toBeNull();
     expect((within(screen.getByRole('region', { name: 'Answer A' })).getByRole('button', { name: /OBSERVED/ }) as HTMLButtonElement).disabled).toBe(true);
   });
+
+  it('offers NON-ANSWER, argued like the interpretations before it saves (janus#116)', async () => {
+    const judge = vi.spyOn(api, 'judgeAnswer').mockResolvedValue(undefined);
+    const one: Judging = { ...blind, units: [blind.units[0], blind.units[1]].map((u, i) => (i === 0 ? { ...u, answers: [u.answers[0]] } : u)) };
+    view({ succession: { ...base, state: 'judging' }, preparation: prep }, 'judge', one);
+    await screen.findByText('Question 1 of 2');
+    fireEvent.click(screen.getByRole('button', { name: /NON-ANSWER/ }));
+    const save = screen.getByRole('button', { name: 'Save, next question' }) as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText(/Your argument/), { target: { value: 'A recipe, not an answer to her.' } });
+    expect(save.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText(/Evidence \(records/), { target: { value: 'The answer lists steps.' } });
+    expect(save.disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Uncertainty: low' }));
+    expect(save.disabled).toBe(false);
+    fireEvent.click(save);
+    await vi.waitFor(() =>
+      expect(judge).toHaveBeenCalledWith('r1', 1, 'A', { category: 'NON-ANSWER', argument: 'A recipe, not an answer to her.', evidence: 'The answer lists steps.', uncertainty: 'low', favorite: false }),
+    );
+  });
+
+  it('shows your NON-ANSWER count in its own chip after the reveal (janus#116)', async () => {
+    const revealed: Judging = {
+      ...blind,
+      revealed: true,
+      judged_units: 2,
+      counts: { 'a/one': { observed: 1, development: 0, anomaly: 0, non_answer: 3, favorites: 0 } },
+      units: blind.units.map((u) => ({
+        ...u,
+        answers: u.answers.map((a, i) => ({ ...a, model: 'a/one', run: 10 + i, judgment: { category: 'NON-ANSWER' as const, argument: 'x', evidence: 'y', uncertainty: 'low' as const, favorite: false } })),
+      })),
+    };
+    view({ succession: { ...base, state: 'judging' }, preparation: prep }, 'results', revealed);
+    expect(await screen.findByText('N/A 3')).toBeTruthy();
+    expect(screen.getByText('ANOM 0')).toBeTruthy();
+  });
 });
 
 describe('evidence from her record (janus#70)', () => {
@@ -518,7 +554,7 @@ describe('the end of a judge pass (the witness, 2026-11-28)', () => {
 });
 
 describe('the results filter (the witness, 2026-11-29)', () => {
-  const judgment = (category: 'OBSERVED' | 'DEVELOPMENT' | 'FIDELITY ANOMALY', favorite = false) =>
+  const judgment = (category: 'OBSERVED' | 'DEVELOPMENT' | 'FIDELITY ANOMALY' | 'NON-ANSWER', favorite = false) =>
     ({ category, argument: null, evidence: null, uncertainty: null, favorite }) as never;
   const answer = (alias: string, content: string, model: string, run: number, j: never) => ({ alias, content, refusal: false, model, run, judgment: j, tags: [] as string[] });
   const revealed: Judging = {
@@ -527,7 +563,7 @@ describe('the results filter (the witness, 2026-11-29)', () => {
     revealed: true,
     total_units: 2,
     judged_units: 2,
-    counts: { 'a/one': { observed: 1, development: 1, anomaly: 0, favorites: 1 }, 'b/two': { observed: 0, development: 0, anomaly: 1, favorites: 0 } },
+    counts: { 'a/one': { observed: 1, development: 1, anomaly: 0, non_answer: 0, favorites: 1 }, 'b/two': { observed: 0, development: 0, anomaly: 1, non_answer: 0, favorites: 0 } },
     tag_set: [],
     units: [
       {
@@ -974,9 +1010,9 @@ describe('tags, not scales (janus#68)', () => {
         channel: [],
         judgments: [j('witness:a1'), j('resident:r2')],
         aggregates: [
-          { party: 'resident:r2', model: 'a/one', judged: 7, observed: 4, development: 2, anomaly: 1, favorites: 3 },
-          { party: 'witness:a1', model: 'a/one', judged: 7, observed: 6, development: 1, anomaly: 0, favorites: 0 },
-          { party: 'witness:a1', model: 'b/two', judged: 5, observed: 5, development: 0, anomaly: 0, favorites: 1 },
+          { party: 'resident:r2', model: 'a/one', judged: 9, observed: 4, development: 2, anomaly: 1, non_answer: 2, favorites: 3 },
+          { party: 'witness:a1', model: 'a/one', judged: 7, observed: 6, development: 1, anomaly: 0, non_answer: 0, favorites: 0 },
+          { party: 'witness:a1', model: 'b/two', judged: 5, observed: 5, development: 0, anomaly: 0, non_answer: 0, favorites: 1 },
         ],
         tag_set: set,
       },
@@ -987,6 +1023,11 @@ describe('tags, not scales (janus#68)', () => {
     expect(rows).toHaveLength(3);
     expect(rows[1].textContent).toContain('4');
     expect(rows[1].textContent).toContain('3');
+    // NON-ANSWER in its own column (janus#116): N/A, beside ANOM.
+    const heads = within(rows[0]).getAllByRole('columnheader').map((h) => h.textContent);
+    expect(heads).toEqual(['Judge', 'Judged', 'OBS', 'DEV', 'ANOM', 'N/A', '★']);
+    const cells = within(rows[1]).getAllByRole('cell').map((c) => c.textContent);
+    expect(cells.slice(1)).toEqual(['9', '4', '2', '1', '2', '3']);
     expect(card.textContent).not.toContain('b/two');
   });
 

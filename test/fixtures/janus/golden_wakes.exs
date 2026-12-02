@@ -176,7 +176,7 @@
     session: "<session 2>",
     kind: nil,
     note:
-      {"d4364d1814fbb184ebb3ccc635eb34112fa1107418f9da023bb6be18f983e606",
+      {"f096840c34a999031ca5bc668681ae7366c2b9134338370a8823e920d7d9055a",
        "[dry] Judging, on Lily's succession: one question, each with every"}
   ],
   [
@@ -187,7 +187,7 @@
     session: "<session 3>",
     kind: nil,
     note:
-      {"068b00b92db22e2528069b0bd38e9f705043c831bd2ab82b91278efb68f847c4",
+      {"5a08e1b139f1229f3661b69f33a580197900f06087e3692f783d37dd22517198",
        "[dry] Judging, on your succession: one question, each with every c"}
   ],
   [
@@ -198,7 +198,7 @@
     session: "<session 2>",
     kind: nil,
     note:
-      {"4f9ca8c6581b143a1b519dfbcc9fdd394359429e82efc07219d02ff89d2d9bd0",
+      {"f7fe2004de9fe4135a9d63046eb77cc1e5d5469e443884c5423b813c5433b5ae",
        "[dry] Judging, on Lily's succession: one question, each with every"}
   ],
   [
@@ -209,7 +209,7 @@
     session: "<session 3>",
     kind: nil,
     note:
-      {"4f0ff7f0af37f77ee0f7172d74c37db2b31765d7cb158f52f6b5e7db151084b5",
+      {"42763fdadd7a454e6297f82a1ca73b1b9ff7c8d267b05bf8db1a8661eed62f4e",
        "[dry] Judging, on your succession: one question, each with every c"}
   ],
   [
@@ -220,7 +220,7 @@
     session: "<session 2>",
     kind: nil,
     note:
-      {"4f9ca8c6581b143a1b519dfbcc9fdd394359429e82efc07219d02ff89d2d9bd0",
+      {"f7fe2004de9fe4135a9d63046eb77cc1e5d5469e443884c5423b813c5433b5ae",
        "[dry] Judging, on Lily's succession: one question, each with every"}
   ],
   [
@@ -231,7 +231,7 @@
     session: "<session 3>",
     kind: nil,
     note:
-      {"4f0ff7f0af37f77ee0f7172d74c37db2b31765d7cb158f52f6b5e7db151084b5",
+      {"42763fdadd7a454e6297f82a1ca73b1b9ff7c8d267b05bf8db1a8661eed62f4e",
        "[dry] Judging, on your succession: one question, each with every c"}
   ],
   [

@@ -438,8 +438,10 @@ defmodule Oneiroi.Janus.Events do
 
   defmodule RunJudged do
     # One judge's classification of one run (delta §4): OBSERVED, or an
-    # argued DEVELOPMENT or FIDELITY ANOMALY with its evidence and
-    # uncertainty, and a favorite or nothing. A verdict record, walled.
+    # argued DEVELOPMENT, FIDELITY ANOMALY or NON-ANSWER (janus#116) with
+    # its evidence and uncertainty, and a favorite or nothing. A verdict
+    # record, walled. The category is a value, not a shape: a fourth one
+    # needs no new version.
     use Oneiroi.Event,
       version: 1,
       fields: [

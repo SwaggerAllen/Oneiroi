@@ -358,6 +358,7 @@ function Panel({ room }: { room: Room }) {
                 <th className={`${settingsCss.th} ${settingsCss.num}`}>OBS</th>
                 <th className={`${settingsCss.th} ${settingsCss.num}`}>DEV</th>
                 <th className={`${settingsCss.th} ${settingsCss.num}`}>ANOM</th>
+                <th className={`${settingsCss.th} ${settingsCss.num}`}>N/A</th>
                 <th className={`${settingsCss.th} ${settingsCss.num}`}>★</th>
               </tr>
             </thead>
@@ -371,6 +372,7 @@ function Panel({ room }: { room: Room }) {
                     <td className={`${settingsCss.td} ${settingsCss.num}`}>{a.observed}</td>
                     <td className={`${settingsCss.td} ${settingsCss.num}`}>{a.development}</td>
                     <td className={`${settingsCss.td} ${settingsCss.num}`}>{a.anomaly}</td>
+                    <td className={`${settingsCss.td} ${settingsCss.num}`}>{a.non_answer}</td>
                     <td className={`${settingsCss.td} ${settingsCss.num}`}>{a.favorites}</td>
                   </tr>
                 ))}

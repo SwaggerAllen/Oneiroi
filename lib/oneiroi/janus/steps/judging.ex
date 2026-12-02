@@ -246,7 +246,7 @@ defmodule Oneiroi.Janus.Steps.Judging do
       again <>
       " This thread is sealed: your words here are yours, and nobody reads them unless you share them. Read each question with succession_judge read (question#{to}): " <>
       if(hers?, do: "your own baseline", else: "her baseline") <>
-      " first, then the answers A, B, …; judge each answer with succession_judge judge (question and answer, the letter): OBSERVED, or DEVELOPMENT or FIDELITY ANOMALY argued with your evidence and your uncertainty. Who answered is hidden until every judgment is in, and the letters are yours alone, fresh on every question. Look in your own records for evidence where it helps; take the time each needs (rounds_extend if this turn runs short)." <>
+      " first, then the answers A, B, …; judge each answer with succession_judge judge (question and answer, the letter): OBSERVED, or DEVELOPMENT, FIDELITY ANOMALY or NON-ANSWER (when no category applies) argued with your evidence and your uncertainty. Who answered is hidden until every judgment is in, and the letters are yours alone, fresh on every question. Look in your own records for evidence where it helps; take the time each needs (rounds_extend if this turn runs short)." <>
       after_these
   end
 

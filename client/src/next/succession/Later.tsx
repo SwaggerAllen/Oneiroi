@@ -358,7 +358,7 @@ function Archive({ a }: { a: SuccessionArchive }) {
               </span>
               {r.by.map((j, i) => (
                 <div key={`${j.judge}-${i}`} className={css.archiveJudgment}>
-                  <Row left={<span>{named(j.judge)}</span>} right={<Chip kind={j.category === 'OBSERVED' ? 'muted' : j.category === 'DEVELOPMENT' ? 'ok' : 'stop'}>{short(j)}</Chip>} />
+                  <Row left={<span>{named(j.judge)}</span>} right={<Chip kind={j.category === 'OBSERVED' || j.category === 'NON-ANSWER' ? 'muted' : j.category === 'DEVELOPMENT' ? 'ok' : 'stop'}>{short(j)}</Chip>} />
                   <TagNames ids={j.tags} tagSet={a.tag_set} />
                   {j.argument && <p className={settingsCss.text}>{j.argument}</p>}
                   {j.evidence && <p className={settingsCss.note}>Evidence: {j.evidence}</p>}

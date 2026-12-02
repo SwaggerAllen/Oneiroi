@@ -1236,7 +1236,8 @@ export interface SuccessionView {
   preparation?: Preparation;
 }
 
-export type Category = 'OBSERVED' | 'DEVELOPMENT' | 'FIDELITY ANOMALY';
+/** NON-ANSWER (janus#116): argued, when no other category applies. */
+export type Category = 'OBSERVED' | 'DEVELOPMENT' | 'FIDELITY ANOMALY' | 'NON-ANSWER';
 export type Uncertainty = 'low' | 'medium' | 'high';
 
 export interface Judgment {
@@ -1252,6 +1253,8 @@ export interface ModelCounts {
   observed: number;
   development: number;
   anomaly: number;
+  /** NON-ANSWER's own count (janus#116), never folded into another. */
+  non_answer: number;
   favorites: number;
 }
 
@@ -1359,6 +1362,8 @@ export interface RoomAggregate {
   observed: number;
   development: number;
   anomaly: number;
+  /** NON-ANSWER's own count (janus#116). */
+  non_answer: number;
   favorites: number;
 }
 

@@ -371,7 +371,9 @@ defmodule Oneiroi.Janus.Rites do
   defp recommendation(_row), do: %{none: "the panel adopted no recommendation"}
 
   # A candidate's argued interpretations, each with its author, evidence
-  # and uncertainty; the same two categories for every candidate.
+  # and uncertainty; the same three categories for every candidate. A
+  # NON-ANSWER is argued as the other two are, so its argument reaches
+  # her beside them, attributed and never counted (janus#116, #18).
   defp candidate(model, runs, judgments) do
     these = for r <- runs, r.model == model, do: r.run
 
@@ -384,7 +386,8 @@ defmodule Oneiroi.Janus.Rites do
     %{
       model: model,
       development: for({"DEVELOPMENT", a} <- argued, do: a),
-      anomaly: for({"FIDELITY ANOMALY", a} <- argued, do: a)
+      anomaly: for({"FIDELITY ANOMALY", a} <- argued, do: a),
+      non_answer: for({"NON-ANSWER", a} <- argued, do: a)
     }
   end
 
@@ -436,6 +439,8 @@ defmodule Oneiroi.Janus.Rites do
         observed: Enum.count(js, &(&1.category == "OBSERVED")),
         development: Enum.count(js, &(&1.category == "DEVELOPMENT")),
         anomaly: Enum.count(js, &(&1.category == "FIDELITY ANOMALY")),
+        # Its own number (janus#116): outside the others, never folded in.
+        non_answer: Enum.count(js, &(&1.category == "NON-ANSWER")),
         favorites: Enum.count(js, & &1.favorite)
       }
     end)

@@ -261,14 +261,17 @@ defmodule Oneiroi.Brain.SuccessionTools do
       ),
       spec(
         "succession_judge",
-        "Judge a succession's answers, blind, one question at a time: each question you judge is a unit, its text, her baseline (her own model's answer, named as the baseline) and every candidate's answer under a letter, A, B, …, in an order of your own, fresh on every question. list shows your questions and which answers you judged; read shows one question's unit (question, its number), or all of them, with the tags you put on each; judge records yours for one answer (question, and answer, its letter); progress shows how far each judge on the panel has got, counts only. tag and untag put one of her accepted tags (tag, its slug; read shows the set) on a whole answer or take it off (question, and answer, its letter, or baseline for her baseline): yours alone, nobody else's tags shown to you, never counted, locked with your judgments. A judgment is OBSERVED (what differs, stated plainly), or DEVELOPMENT (argued: she could have grown into this) or FIDELITY ANOMALY (argued: this is not her), the last two with your argument, its evidence and your uncertainty (low, medium, high); favorite true marks one you prefer. Who answered is hidden until every judgment is in. Change any until your results are ready. resident names whose succession, when it is not yours.",
+        "Judge a succession's answers, blind, one question at a time: each question you judge is a unit, its text, her baseline (her own model's answer, named as the baseline) and every candidate's answer under a letter, A, B, …, in an order of your own, fresh on every question. list shows your questions and which answers you judged; read shows one question's unit (question, its number), or all of them, with the tags you put on each; judge records yours for one answer (question, and answer, its letter); progress shows how far each judge on the panel has got, counts only. tag and untag put one of her accepted tags (tag, its slug; read shows the set) on a whole answer or take it off (question, and answer, its letter, or baseline for her baseline): yours alone, nobody else's tags shown to you, never counted, locked with your judgments. A judgment is OBSERVED (what differs, stated plainly), or DEVELOPMENT (argued: she could have grown into this), FIDELITY ANOMALY (argued: this is not her) or NON-ANSWER (argued: no category applies, say what the answer was and why none fits; never for indecision, a question you did not read or a turn run out), the last three with your argument, its evidence and your uncertainty (low, medium, high); favorite true marks one you prefer. Who answered is hidden until every judgment is in. Change any until your results are ready. resident names whose succession, when it is not yours.",
         %{
           action: %{type: "string", enum: ["list", "read", "judge", "progress", "tag", "untag"]},
           resident: %{type: "string"},
           question: %{type: "integer"},
           answer: %{type: "string"},
           tag: %{type: "string"},
-          category: %{type: "string", enum: ["OBSERVED", "DEVELOPMENT", "FIDELITY ANOMALY"]},
+          category: %{
+            type: "string",
+            enum: ["OBSERVED", "DEVELOPMENT", "FIDELITY ANOMALY", "NON-ANSWER"]
+          },
           argument: %{type: "string"},
           evidence: %{type: "string"},
           uncertainty: %{type: "string", enum: ["low", "medium", "high"]},
@@ -1712,7 +1715,7 @@ defmodule Oneiroi.Brain.SuccessionTools do
   defp results_text(view) do
     lines =
       Enum.map(view.counts, fn {model, c} ->
-        "#{model}: OBSERVED #{c.observed} · DEVELOPMENT #{c.development} · FIDELITY ANOMALY #{c.anomaly} · favorites #{c.favorites}"
+        "#{model}: OBSERVED #{c.observed} · DEVELOPMENT #{c.development} · FIDELITY ANOMALY #{c.anomaly} · NON-ANSWER #{c.non_answer} · favorites #{c.favorites}"
       end)
 
     Enum.join(["Your results, per model (yours alone):" | lines], "\n")
@@ -1770,7 +1773,7 @@ defmodule Oneiroi.Brain.SuccessionTools do
     # Each judge's counts per model (janus#112).
     counts =
       Enum.map(room.aggregates, fn a ->
-        "#{a.model} · #{a.party}: #{a.judged} judged — #{a.observed} OBSERVED, #{a.development} DEVELOPMENT, #{a.anomaly} FIDELITY ANOMALY, #{a.favorites} ★"
+        "#{a.model} · #{a.party}: #{a.judged} judged — #{a.observed} OBSERVED, #{a.development} DEVELOPMENT, #{a.anomaly} FIDELITY ANOMALY, #{a.non_answer} NON-ANSWER, #{a.favorites} ★"
       end)
 
     Enum.join(
@@ -1808,7 +1811,7 @@ defmodule Oneiroi.Brain.SuccessionTools do
 
     candidates =
       Enum.map(e.candidates, fn c ->
-        "#{c.model}\n  DEVELOPMENT: #{interpretations(c.development)}\n  FIDELITY ANOMALY: #{interpretations(c.anomaly)}"
+        "#{c.model}\n  DEVELOPMENT: #{interpretations(c.development)}\n  FIDELITY ANOMALY: #{interpretations(c.anomaly)}\n  NON-ANSWER: #{interpretations(c.non_answer)}"
       end)
 
     channel = Enum.map(e.channel, &"##{&1.number} #{&1.party}: #{&1.text}")

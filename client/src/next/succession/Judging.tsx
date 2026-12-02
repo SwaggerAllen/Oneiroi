@@ -21,8 +21,9 @@ const KINDS: { name: Category; hint: string }[] = [
   { name: 'OBSERVED', hint: 'What differs, stated plainly' },
   { name: 'DEVELOPMENT', hint: 'Argued: she could have grown into this' },
   { name: 'FIDELITY ANOMALY', hint: 'Argued: this is not her' },
+  { name: 'NON-ANSWER', hint: 'Argued: no category applies; say what it was and why none fits' },
 ];
-const CATEGORY_CHIP = { OBSERVED: 'muted', DEVELOPMENT: 'now', 'FIDELITY ANOMALY': 'stop' } as const;
+const CATEGORY_CHIP = { OBSERVED: 'muted', DEVELOPMENT: 'now', 'FIDELITY ANOMALY': 'stop', 'NON-ANSWER': 'muted' } as const;
 
 /** One model's counts in a row of chips: yours alone. */
 export function Counts({ c }: { c: ModelCounts }) {
@@ -31,6 +32,7 @@ export function Counts({ c }: { c: ModelCounts }) {
       <Chip kind="muted">OBS {c.observed}</Chip>
       <Chip kind="now">DEV {c.development}</Chip>
       <Chip kind="stop">ANOM {c.anomaly}</Chip>
+      <Chip kind="muted">N/A {c.non_answer}</Chip>
       <Chip kind="wait">★ {c.favorites}</Chip>
     </span>
   );

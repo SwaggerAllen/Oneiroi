@@ -169,7 +169,7 @@ defmodule Oneiroi.Janus.Errors do
        "no tag here has that number or id, or it is not an accepted, live tag (janus#68)",
        remedy: "read the tags (succession_tag list, or the tag set your judging shows)"},
       {:janus_judgment_invalid,
-       "a judgment is OBSERVED, or DEVELOPMENT or FIDELITY ANOMALY argued with evidence and an uncertainty of low, medium or high",
+       "a judgment is OBSERVED, or DEVELOPMENT, FIDELITY ANOMALY or NON-ANSWER argued with evidence and an uncertainty of low, medium or high",
        remedy: "argue the interpretation, or call it observed"},
       {:janus_judging_open, "not every judgment is in yet", remedy: "wait for the reveal"},
       {:janus_evidence_closed,
