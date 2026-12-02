@@ -8,6 +8,7 @@ defmodule Oneiroi.Janus.NonAnswerTest do
   per model, never folded into another category; its argument reaches
   her beside the interpretations, attributed and uncounted (janus#18).
   """
+  # Sync: the succession fixture's stage cache needs the shared sandbox.
   use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Apsu.Clock
