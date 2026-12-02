@@ -6,7 +6,8 @@ defmodule OneiroiWeb.QueueRoutesTest do
   committing the old one; a stranger reads nothing. The bell carries the
   witness's ready activity once the house has cut over.
   """
-  use OneiroiWeb.ConnCase, async: true
+  # Sync: the queue's process manager is one process for the whole node.
+  use OneiroiWeb.ConnCase, async: false
 
   alias Oneiroi.Actor
   alias Oneiroi.Brain.MergeWatchWorker
