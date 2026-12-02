@@ -70,7 +70,7 @@ defmodule Oneiroi.Janus.PromotionTest do
     # Her judge reads it through the workspace's ordinary read.
     {:ok, cite} = Seshat.succession_citation(copy)
 
-    # The roster is eventual (apsu#37): read once she is admitted.
+    # The roster is eventual (conventions §16, apsu#39): read once she is admitted.
     assert {:ok, %{content: words}} =
              eventually(
                fn -> Seshat.household_read_cited(ctx.scarlett.actor, cite) end,
