@@ -8,6 +8,7 @@ import { backOf, locked } from './logic';
 import { C0, Judges, Pool, Questions } from './Preparation';
 import { Steps } from './Steps';
 import { useGo, useSuccession } from './hooks';
+import { WorkspacePage } from './Workspace';
 
 /**
  * Her succession (screen:next-succession), a full page over the tabs at
@@ -66,6 +67,8 @@ export function SuccessionPage({ onBack }: { onBack: () => void }) {
       return <Log {...props} />;
     case 'hers':
       return <Hers {...props} />;
+    case 'workspace':
+      return <WorkspacePage path={path} back={back} />;
     default:
       return <Steps s={s} p={p} back={back} />;
   }

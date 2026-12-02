@@ -1232,6 +1232,16 @@ export const api = {
     call<void>('POST', `/v1/residents/${residentId}/succession/workspace/remark`, { step, text }),
   successionTurn: (residentId: string, step: ThreadStep, to: string, text: string, private_: boolean) =>
     call<void>('POST', `/v1/residents/${residentId}/succession/workspace/handoff`, { step, to, text, private: private_ }),
+  // Her succession's own workspace repository (seshat#114, #118), read and
+  // written as the house's: the house's screens mount it by a space.
+  workspaceShelf: (residentId: string, from = 0) => call<HouseShelf>('GET', `/v1/residents/${residentId}/succession/workspace/shelf?from=${from}`),
+  workspaceFiles: (residentId: string) => call<LibraryIndex>('GET', `/v1/residents/${residentId}/succession/workspace/files`),
+  workspaceRead: (residentId: string, path: string) =>
+    call<HouseDoc>('GET', `/v1/residents/${residentId}/succession/workspace/read?path=${encodeURIComponent(path)}`),
+  workspacePost: (residentId: string, post: { title?: string; content: string; doc?: string }) =>
+    call<{ path: string }>('POST', `/v1/residents/${residentId}/succession/workspace/posts`, post),
+  workspaceReply: (residentId: string, thread: string, content: string) =>
+    call<{ number: number }>('POST', `/v1/residents/${residentId}/succession/workspace/replies`, { thread, content }),
   /** Judging's progress, judge by judge, counts only (janus#59). */
   successionJudgingProgress: (residentId: string) =>
     call<{ progress: JudgingProgress | null }>('GET', `/v1/residents/${residentId}/succession/judging/progress`),

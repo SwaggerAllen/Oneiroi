@@ -120,7 +120,7 @@ defmodule Oneiroi.Seshat.Household do
   the last, its ballot), then each document by its path. What a witness
   reads follows `SESHAT_HOUSEHOLD_WITNESS_READS` (seshat#64).
   """
-  defdelegate shelf(actor, from \\ 0), to: Shelf
+  defdelegate shelf(actor, from \\ 0, opts \\ []), to: Shelf
 
   @doc """
   The house searched (seshat#80; the witness, 2026-11-17: "the same

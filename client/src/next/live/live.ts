@@ -251,6 +251,63 @@ export class Live {
     };
   }
 
+  /**
+   * Joins a succession's workspace's notices (`workspace:<id>`, brain#145)
+   * on the same socket: a write to its repository reads `root`, the
+   * space's queries, again, coalesced. Shared by every page that wants it
+   * and left with the last of them. The channel refuses anyone off its
+   * roster, and a notice names what changed, never its words.
+   */
+  workspace(workspaceId: string, root: unknown[]): () => void {
+    let entry = this.workspaces.get(workspaceId);
+    if (!entry) {
+      entry = this.joinWorkspace(workspaceId, root);
+      this.workspaces.set(workspaceId, entry);
+    }
+    entry.count += 1;
+    const held = entry;
+    let left = false;
+    return () => {
+      if (left) return;
+      left = true;
+      held.count -= 1;
+      if (held.count === 0) {
+        held.leave();
+        this.workspaces.delete(workspaceId);
+      }
+    };
+  }
+
+  private workspaces = new Map<string, { count: number; leave: () => void }>();
+
+  private joinWorkspace(workspaceId: string, root: unknown[]): { count: number; leave: () => void } {
+    let channel: Channel | null = null;
+    let left = false;
+    let flush: ReturnType<typeof setTimeout> | null = null;
+    const want = () => {
+      if (flush === null)
+        flush = setTimeout(() => {
+          flush = null;
+          void this.queries.invalidateQueries({ queryKey: root }, { cancelRefetch: false });
+        }, COALESCE_MS);
+    };
+    void this.ready.then(() => {
+      if (left || !this.socket) return;
+      channel = this.socket.channel(`workspace:${workspaceId}`);
+      channel.on('notice', want);
+      // A rejoin after an outage: what moved meanwhile is read again.
+      channel.join().receive('ok', want);
+    });
+    return {
+      count: 0,
+      leave: () => {
+        left = true;
+        if (flush !== null) clearTimeout(flush);
+        channel?.leave();
+      },
+    };
+  }
+
   stop() {
     this.stopped = true;
     this.resident?.leave();

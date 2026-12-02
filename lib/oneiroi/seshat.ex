@@ -283,7 +283,7 @@ defmodule Oneiroi.Seshat do
 
   @doc "The household's shelf as a member reads it, paged (seshat#61): the contract, the threads newest first, the documents."
   @spec household_shelf(Oneiroi.Actor.t(), non_neg_integer()) :: {:ok, map()} | {:error, term()}
-  defexport(household_shelf(actor, from), do: Household.shelf(actor, from))
+  defexport(household_shelf(actor, from, opts \\ []), do: Household.shelf(actor, from, opts))
 
   @doc "The household's repository as Records lists it (seshat#76): every file a member may read, in the library's shape."
   @spec household_files(Oneiroi.Actor.t(), keyword()) :: {:ok, map()} | {:error, term()}

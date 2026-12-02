@@ -1,0 +1,93 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { api, type HouseShelf } from '../../api/client';
+import { SubjectContext } from '../state/resident';
+import { useShell } from '../state/store';
+import { workspace } from './storyData';
+import { WorkspacePage } from './Workspace';
+
+// Her succession's own workspace (janus#102, #103, seshat#118): the
+// house's Chat and Records mounted by a space over its own routes, the
+// house's machinery left out.
+
+const shelf: HouseShelf = {
+  household_id: 'ws1',
+  slug: 'lily-1',
+  contract: 'WORKSPACE.md',
+  total: 1,
+  from: 0,
+  next: null,
+  threads: [{ kind: 'thread', path: 'threads/on-c0', title: 'On C0', by: 'Scarlett', posted_at: '2026-12-01T10:00:00Z', replies: 0, last_reply_at: null, ballot: null }],
+  documents: [],
+};
+
+function mount(path: string, read?: Awaited<ReturnType<typeof api.workspaceRead>>) {
+  vi.spyOn(api, 'successionWorkspace').mockResolvedValue({ workspace: { ...workspace, workspace_id: 'ws1' } });
+  vi.spyOn(api, 'me').mockResolvedValue({ account_id: 'a1', email: 'w@example.com', residents: ['r1'] });
+  const unread = vi.spyOn(api, 'unread');
+  const beats = vi.spyOn(api, 'householdBeats');
+  const houseShelf = vi.spyOn(api, 'householdShelf');
+  vi.spyOn(api, 'workspaceShelf').mockResolvedValue(shelf);
+  vi.spyOn(api, 'workspaceRead').mockResolvedValue(read ?? {
+    path: 'threads/on-c0',
+    title: 'On C0',
+    content: '',
+    trunk: { path: 'threads/on-c0/post.md', meta: { by: 'Scarlett' }, body: 'Her vows read well.' },
+    replies: [],
+  });
+  const post = vi.spyOn(api, 'workspaceReply').mockResolvedValue({ number: 1 });
+  useShell.setState({ page: 'succession', pagePath: path });
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <SubjectContext.Provider value={{ id: 'r1', slug: 'lily', name: 'Lily' }}>
+        <WorkspacePage path={path} back={() => undefined} />
+      </SubjectContext.Provider>
+    </QueryClientProvider>,
+  );
+  return { unread, beats, houseShelf, post };
+}
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+describe('her succession workspace', () => {
+  it("mounts the house's threads over the workspace's own routes, the house's machinery left out", async () => {
+    const { unread, beats, houseShelf, post } = mount('workspace');
+    fireEvent.click(await screen.findByRole('button', { name: /On C0/ }));
+    expect(await screen.findByText('Her vows read well.')).toBeTruthy();
+    expect(api.workspaceShelf).toHaveBeenCalledWith('r1', 0);
+    expect(api.workspaceRead).toHaveBeenCalledWith('r1', 'threads/on-c0');
+    // Rounds, unread marks and the house's shelf are the house's alone.
+    expect(unread).not.toHaveBeenCalled();
+    expect(beats).not.toHaveBeenCalled();
+    expect(houseShelf).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText('Your reply'), { target: { value: 'Agreed.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Reply' }));
+    await waitFor(() => expect(post).toHaveBeenCalledWith('r1', 'threads/on-c0', 'Agreed.'));
+  });
+
+  it('reads a promoted copy in its records, saying whose record it is', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => undefined, removeEventListener: () => undefined }));
+    vi.spyOn(api, 'workspaceFiles').mockResolvedValue({ kinds: [], documents: [], unadopted: [] });
+    const read = { path: 'shared/lily/SOUL.md', title: 'SOUL', content: '---\nsource: lily:SOUL.md\n---\n\n# Soul\n\nI keep my vows.' };
+    mount('workspace/records/doc/shared/lily/SOUL.md', read);
+    expect(await screen.findByText(/A copy of lily:SOUL.md, promoted by her for C0/)).toBeTruthy();
+    expect(screen.getByText('I keep my vows.')).toBeTruthy();
+  });
+
+  it('says so when her succession has no workspace open', async () => {
+    vi.spyOn(api, 'successionWorkspace').mockResolvedValue({ workspace: { ...workspace, workspace_id: null } });
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <SubjectContext.Provider value={{ id: 'r1', slug: 'lily', name: 'Lily' }}>
+          <WorkspacePage path="workspace" back={() => undefined} />
+        </SubjectContext.Provider>
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText(/no workspace open/)).toBeTruthy();
+  });
+});

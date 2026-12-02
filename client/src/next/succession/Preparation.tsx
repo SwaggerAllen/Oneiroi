@@ -11,7 +11,7 @@ import { TagsSection } from './Tags';
 import { Gate, StepTabs } from './Thread';
 import { isHers, isMine, lapseWarning, poolNote, preparing, price, tokens, underway, when } from './logic';
 import * as css from './succession.css';
-import { successionKey, useOpenCited, usePartyName } from './hooks';
+import { successionKey, useGo, useOpenCited, usePartyName } from './hooks';
 
 interface PageProps {
   s: Succession;
@@ -319,6 +319,22 @@ function OpenCited({ citation }: { citation: string }) {
   );
 }
 
+/**
+ * A promoted item opens at its copy in her succession's workspace
+ * (janus#103), the words her judges read: `succession/<name>:doc/<path>@<sha>`.
+ */
+function OpenCopy({ copy }: { copy: string }) {
+  const go = useGo();
+  const path = /^succession\/[a-z0-9-]+:doc\/([^@\s]+)/.exec(copy)?.[1];
+  return (
+    <div className={settingsCss.row}>
+      <button type="button" className={settingsCss.secondary} disabled={!path} onClick={() => path && go(`workspace/records/doc/${path}`)}>
+        Open the copy in its workspace ›
+      </button>
+    </div>
+  );
+}
+
 /** C0 (the C0 board): what is in, what waits on her, her day's shape, the judges' ready, her sealed packet. */
 export function C0({ s, p, back }: PageProps) {
   const { id, name } = useSubject();
@@ -365,7 +381,7 @@ export function C0({ s, p, back }: PageProps) {
           <Row left={describe(c)} right={<Chip kind={c.kind === 'raw' ? 'ok' : 'muted'}>{c.kind.toUpperCase()}</Chip>} />
           {c.label && <span className={settingsCss.meta}>{c.citation}</span>}
           <p className={settingsCss.note}>{byLine(c)}</p>
-          <OpenCited citation={c.citation} />
+          {c.copy ? <OpenCopy copy={c.copy} /> : <OpenCited citation={c.citation} />}
         </section>
       ))}
       <h2 className={settingsCss.heading}>Waiting on {name} · {waiting.length}</h2>

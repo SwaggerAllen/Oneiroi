@@ -24,11 +24,17 @@ defmodule Oneiroi.Seshat.Household.Shelf do
   @page 50
 
   @doc false
-  def shelf(%Actor{} = actor, from \\ 0) do
-    with {:ok, w} <- Core.workspace(actor),
+  # `space:` names the workspace (seshat#118): the house, the default, or
+  # `{:succession, id}`, whose shelf has no ballots and whose own file is
+  # WORKSPACE.md.
+  def shelf(%Actor{} = actor, from \\ 0, opts \\ []) do
+    with {:ok, w} <- Core.workspace(actor, Keyword.get(opts, :space, :house)),
          household_id = w.id,
          {:ok, view} <- Core.provision(w) do
-      ballots = Map.new(Gaia.household_contract(household_id).ballots, &{&1.thread, &1})
+      ballots =
+        if Workspace.runs?(w, :ballots),
+          do: Map.new(Gaia.household_contract(household_id).ballots, &{&1.thread, &1}),
+          else: %{}
 
       threads =
         view
@@ -52,7 +58,7 @@ defmodule Oneiroi.Seshat.Household.Shelf do
          household_id: household_id,
          # Its name for citations (gaia#44), nil until a witness names it.
          slug: w.slug,
-         contract: @contract,
+         contract: if(Workspace.runs?(w, :contract), do: @contract, else: "WORKSPACE.md"),
          total: length(items),
          from: from,
          next: if(from + @page < length(items), do: from + @page),

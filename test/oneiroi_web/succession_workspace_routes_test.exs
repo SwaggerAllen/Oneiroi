@@ -175,12 +175,17 @@ defmodule OneiroiWeb.SuccessionWorkspaceRoutesTest do
     assert %{"results" => [%{"path" => ^thread}]} =
              ctx.judge |> get(base <> "/search", %{q: "herons"}) |> json_response(200)
 
+    # Its shelf, as the house's screens read the house's (seshat#118).
+    assert %{"threads" => [%{"path" => ^thread}], "contract" => "WORKSPACE.md"} =
+             ctx.judge |> get(base <> "/shelf") |> json_response(200)
+
     # A witness promotes nothing: it is her act.
     assert %{"error" => %{"kind" => "seshat_household_invalid"}} =
              ctx.judge |> post(base <> "/promote", %{path: "design/x.md"}) |> json_response(422)
 
     for {verb, path, body} <- [
           {:get, "/files", %{}},
+          {:get, "/shelf", %{}},
           {:get, "/read", %{path: thread}},
           {:get, "/search", %{q: "herons"}},
           {:post, "/posts", %{title: "x", content: "y"}},

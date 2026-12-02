@@ -26,6 +26,23 @@ defmodule OneiroiWeb.SuccessionWorkspaceController do
   def files(conn, %{"id" => id}),
     do: within(conn, id, &Seshat.household_files(actor(conn), space: &1))
 
+  operation(:shelf,
+    summary:
+      "The succession's workspace's shelf (seshat#118): its threads, last updated first, and its documents, C0's copies among them, fifty at a time from `from`",
+    parameters: [id: @id, from: [in: :query, type: :integer]],
+    responses: [ok: {"the shelf", "application/json", %Schema{type: :object}}]
+  )
+
+  def shelf(conn, %{"id" => id} = params) do
+    from =
+      case Integer.parse(to_string(params["from"] || "0")) do
+        {n, ""} when n >= 0 -> n
+        _other -> 0
+      end
+
+    within(conn, id, &Seshat.household_shelf(actor(conn), from, space: &1))
+  end
+
   operation(:read,
     summary:
       "One thread whole, a document, or WORKSPACE.md, from the succession's workspace, by its path; at pins a commit",

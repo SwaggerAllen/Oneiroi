@@ -934,3 +934,6 @@ later step that would write a sealed record there fails before it ships.
 
 ## #117
 C0's copies are the house's promotion in all but its publication: the copy, its provenance and the roster's read are the same machinery, so they are the same code. Publishing would put a C0 choice in her public list, which a choice for her successor's bundle is not; and an identity file is kept by AgathosDaimon and reaches her repository only at the backup, so its words are taken from where they live rather than from a stale head.
+
+## #118
+The house's Chat lists its threads from the shelf, and a succession's workspace had every route but that one, so its screens could not list what its roster posts. One shelf with a space keeps one reading of threads and documents for both, as the rest of #114 did; the client takes the same seam, a space on the house's screens, rather than a second set of screens for the same files.

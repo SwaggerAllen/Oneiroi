@@ -510,7 +510,10 @@ defmodule Oneiroi.Janus.Workspace do
          fork: fork(row),
          steps: Steps.rows(row, name),
          threads: thread_sizes(resident_id, row, audience),
-         excluded: excluded(resident_id, row, audience)
+         excluded: excluded(resident_id, row, audience),
+         # Its own workspace (janus#102), for the screens' reads and its
+         # channel, `workspace:<id>`; nil before her yes and once removed.
+         workspace_id: workspace_id(resident_id, row.episode)
        }}
     end
   end
@@ -540,6 +543,15 @@ defmodule Oneiroi.Janus.Workspace do
       viewer.kind == :resident and viewer.id == resident_id -> {:ok, row}
       on_roster?(resident_id, row.episode, viewer) -> {:ok, row}
       true -> {:error, Error.new(:janus_not_a_member, :janus_workspace_reader)}
+    end
+  end
+
+  defp workspace_id(resident_id, episode) do
+    ws = Roster.workspace_id(resident_id, episode)
+
+    case Gaia.workspace(ws) do
+      %{state: state} when state != "removed" -> ws
+      _none -> nil
     end
   end
 

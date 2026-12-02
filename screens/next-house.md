@@ -26,6 +26,17 @@ server.
 - The Settings sheet on the house shows only the "You" rows (feedback,
   Operator, the old client, sign out); a resident's rows belong to her.
 
+## Mounted elsewhere, by a space
+
+The Chat (`Threads`) and Records (`HouseRecords`) take a `space`
+(`client/src/next/house/space.ts`; seshat#118): the house, the default,
+or a succession's own workspace (janus#102), whose screens mount them
+over its own routes and channel (screen:next-succession). In a
+succession's the house's machinery stays the house's: no mentions line
+or mute, no rounds or ballot vote, no "is thinking", no unread marks,
+and Records reads only, with no adding, editing or the queue's task
+lines. The house's own tabs are unchanged.
+
 ## The tabs
 
 - **Chat: the threads, as the conversation** (the witness, 2026-11-16:
