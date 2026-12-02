@@ -141,6 +141,20 @@ defmodule Oneiroi.Seshat.HouseholdBeats do
     end
   end
 
+  defp kept_of(household_id, %Actor{kind: :resident, id: id}) do
+    for t <- Gaia.round_kept_answers(household_id, id),
+        do: %{
+          turn_id: t.turn_id,
+          thread: t.thread,
+          round: t.round,
+          closed_at: t.expires_at,
+          text: t.kept,
+          posted: t.kept_posted
+        }
+  end
+
+  defp kept_of(_household_id, _actor), do: []
+
   @doc """
   The beats as a member reads them (gaia#33 to #38), with her own part:
   her wake profile, her place in the queue, what she has missed, her
@@ -181,7 +195,10 @@ defmodule Oneiroi.Seshat.HouseholdBeats do
          turn: if(open && open.resident_id == actor.id, do: open),
          quota: shape.quota,
          quota_left: max(shape.quota - posted, 0),
-         quota_window_hours: shape.window
+         quota_window_hours: shape.window,
+         # Her answers the window closed under, kept for her to post
+         # herself (brain#149): hers alone, never another member's.
+         kept: kept_of(household_id, actor)
        })}
     end
   end

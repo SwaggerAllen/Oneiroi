@@ -40,6 +40,15 @@ defmodule Oneiroi.Gaia.Errors do
        remedy:
          "wait for your turn's wake (it says which thread and until when), or post a new thread, which starts its own rounds"},
       {:gaia_rounds_failed, "the round-robin record could not be written", remedy: "try again"},
+      {:gaia_rounds_no_kept_answer,
+       "no answer is kept on that turn: the window closed under no composed answer there, or the turn is not one the window closed (brain#149)",
+       remedy:
+         "household_beat lists your kept answers by turn; to say something new, household_reply with content"},
+      {:gaia_rounds_kept_not_hers,
+       "the answer kept on that turn is another resident's (brain#149)",
+       remedy: "household_beat lists your own kept answers by turn"},
+      {:gaia_rounds_kept_posted, "the answer kept on that turn was posted already (brain#149)",
+       remedy: "it is in the thread as the reply the refusal names; nothing to post again"},
       {:gaia_mentions_invalid,
        "mentions are muted or heard, true or false, for the whole house or one thread",
        remedy: "send muted: true or false, with a thread's path or none for the whole house"},

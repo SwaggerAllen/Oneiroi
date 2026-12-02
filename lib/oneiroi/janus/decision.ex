@@ -702,15 +702,28 @@ defmodule Oneiroi.Janus.Decision do
   def apply(cur, %Events.RoomTurnIssued{} = e),
     do: %{
       cur
-      | room: %{
-          cur.room
-          | turn: %{no: e.turn, party: e.party},
-            turns: e.turn,
-            left: List.delete(cur.room.left, e.party)
-        }
+      | room:
+          %{
+            cur.room
+            | turn: %{no: e.turn, party: e.party},
+              turns: e.turn,
+              left: List.delete(cur.room.left, e.party)
+          }
+          |> unclose(e.party)
     }
 
+  # A turn the window closed is kept by whose it was (janus#122), until a
+  # newer turn of hers or an act of hers.
   def apply(cur, %Events.RoomTurnEnded{} = e) do
+    cur =
+      if e.how == "expired",
+        do:
+          update_in(
+            cur.room,
+            &Map.put(&1, :closed, Map.put(Map.get(&1, :closed, %{}), e.party, e.turn))
+          ),
+        else: cur
+
     if match?(%{no: no} when no == e.turn, cur.room.turn),
       do: put_in(cur.room.turn, nil),
       else: cur
@@ -750,19 +763,21 @@ defmodule Oneiroi.Janus.Decision do
 
     %{
       cur
-      | room: %{
-          room
-          | acted: acted,
-            says: says,
-            rested: rested,
-            active: active,
-            drafts: drafts,
-            posts: e.number,
-            authors: Map.put(room.authors, e.number, e.party),
-            quiet: false,
-            turn: turn,
-            left: left
-        }
+      | room:
+          %{
+            room
+            | acted: acted,
+              says: says,
+              rested: rested,
+              active: active,
+              drafts: drafts,
+              posts: e.number,
+              authors: Map.put(room.authors, e.number, e.party),
+              quiet: false,
+              turn: turn,
+              left: left
+          }
+          |> unclose(e.party)
     }
   end
 
@@ -901,6 +916,15 @@ defmodule Oneiroi.Janus.Decision do
 
       refusal = act_refusal(c) ->
         refusal
+
+      # Her turn closed at its window, unspent (janus#122): a loss, never
+      # a pass, and said as one, with whose the turn is now.
+      n = closed_turn(cur.room, me, c.act) ->
+        Error.new(:janus_room_turn_closed, :janus_room_turn_closed,
+          turn: n,
+          named:
+            "your turn #{n} in the room closed at its window before this was posted, and nothing was posted; #{now_words(cur.room)}"
+        )
 
       # The house's round robin (janus#63): a resident judge says or skips
       # on her live turn, or says into a stopped room, which starts it;
@@ -1163,6 +1187,20 @@ defmodule Oneiroi.Janus.Decision do
         not (act == "say" and stopped?(room))
 
   defp my_turn?(room, me), do: match?(%{party: ^me}, room.turn)
+
+  # The turn of hers the window last closed, while no newer turn of hers
+  # or act of hers has come since (janus#122): what an off-turn say or
+  # skip of hers is refused as.
+  defp closed_turn(room, me, act) do
+    if off_turn?(room, me, act), do: Map.get(Map.get(room, :closed, %{}), me)
+  end
+
+  defp now_words(%{turn: %{no: no, party: party}}), do: "turn #{no} is now #{party}'s"
+  defp now_words(_room), do: "no turn is live in the room now"
+
+  defp unclose(room, party),
+    do: Map.put(room, :closed, Map.delete(Map.get(room, :closed, %{}), party))
+
   defp residents(room), do: Enum.filter(room.active, &resident?/1)
 
   # A round runs while a turn is live or one is still to be issued; it

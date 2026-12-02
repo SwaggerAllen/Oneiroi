@@ -109,7 +109,7 @@ defmodule Oneiroi.Janus.Rites do
       is_nil(attrs[:question]) and is_nil(attrs[:answer]) ->
         {:ok, nil}
 
-      not match?(%{state: "deliberating"}, row) or party not in Room.parties(resident_id) ->
+      not match?(%{state: "deliberating"}, row) or party not in Steps.Room.parties(resident_id) ->
         {:ok, nil}
 
       true ->
@@ -512,6 +512,14 @@ defmodule Oneiroi.Janus.Rites do
         %{
           succession: row,
           posts: posts,
+          # Each turn that ended unspent (janus#122): closed by its window
+          # (`expiry`) or her wake over with nothing done (`unspent`).
+          turns_ended:
+            for(
+              e <- Store.thread(row.episode, "deliberation"),
+              e.kind in ["expiry", "unspent"],
+              do: e
+            ),
           drafts: Store.drafts(row.episode),
           runs: runs,
           judgments: judgments,

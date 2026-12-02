@@ -1828,6 +1828,13 @@ defmodule Oneiroi.Brain.SuccessionTools do
   defp room_text(room) do
     posts = Enum.map(room.posts, &post_line/1)
 
+    # A turn closed by its window is a loss, a skip a pass (janus#122):
+    # each said as what it was.
+    ended =
+      Enum.map(Map.get(room, :turns_ended, []), fn e ->
+        "#{e.party} · #{if e.kind == "expiry", do: "closed by its window", else: "ended unspent"}: #{e.text}"
+      end)
+
     drafts =
       Enum.map(room.drafts, fn d ->
         "Draft #{d.draft} by #{d.party}: #{d.model || "withheld"} — #{d.basis} (endorsed by #{Enum.join(d.endorsed, ", ")})#{corrected_mark(d)}"
@@ -1855,6 +1862,7 @@ defmodule Oneiroi.Brain.SuccessionTools do
 
     Enum.join(
       ["The room (round #{room.succession.round}; #{turn_line(room.succession)}):" | posts] ++
+        if(ended == [], do: [], else: ["", "Turns that ended with nothing posted:" | ended]) ++
         ["", "Drafts:" | drafts] ++
         ["", "Each judge's counts per model:" | counts] ++
         ["", "The panel's judgments:" | panel],

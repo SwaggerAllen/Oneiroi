@@ -1354,6 +1354,14 @@ export interface RoomPost {
   corrected_by?: number[];
 }
 
+export interface RoomTurnEnded {
+  seq: number;
+  kind: 'expiry' | 'unspent';
+  party: Party;
+  text: string;
+  at: string;
+}
+
 export interface RoomDraft {
   draft: number;
   party: Party;
@@ -1397,6 +1405,12 @@ export interface Room {
   /** The live turn (janus#63): a resident judge's, issued at `at`; null while the room is stopped. */
   turn?: { number: number; party: Party; at: string } | null;
   posts: RoomPost[];
+  /**
+   * Turns that ended with nothing posted (janus#122): `expiry`, closed by
+   * its window (a loss), or `unspent`, the judge's wake over with nothing
+   * done. A pass is a `skip` post, never one of these. Absent from older servers.
+   */
+  turns_ended?: RoomTurnEnded[];
   drafts: RoomDraft[];
   channel: { number: number; party: Party; text: string; at: string }[];
   judgments: RoomJudgment[];

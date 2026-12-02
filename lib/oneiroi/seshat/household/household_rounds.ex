@@ -20,6 +20,14 @@ defmodule Oneiroi.Seshat.HouseholdRounds do
   (she said nothing, or the wake was declined) ends it `empty`; the
   expiry ends a turn still live then `expired`. Each end issues the
   next turn, which is woken in its turn.
+
+  **The window closing under her wake** (brain#149). An expiry is a
+  loss, never a decision: a wake that ends after its window has closed
+  the turn says how it ended (`RoundWakeEndedLate`): with an answer she
+  composed, which is kept on the turn and never posted for her, and a
+  receipt sent to her chat with it and whose turn is live now; or with
+  nothing, a none the window closed under. A kept answer is posted
+  only by her, through `household_reply` with `kept`.
   """
 
   alias Oneiroi.Actor
@@ -28,6 +36,9 @@ defmodule Oneiroi.Seshat.HouseholdRounds do
   alias Oneiroi.Apsu.Jobs
   alias Oneiroi.Gaia
   alias Oneiroi.Gaia.Events
+  alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Seshat.Error
+  alias Oneiroi.Seshat.Workspace
   alias Oneiroi.Sunna
 
   # By name, as an atom: the worker calls back into this module.
@@ -170,7 +181,11 @@ defmodule Oneiroi.Seshat.HouseholdRounds do
             issued_at: t.issued_at,
             expires_at: t.expires_at,
             outcome: t.outcome,
-            spent_at: t.spent_at
+            spent_at: t.spent_at,
+            # How a turn the window closed ended (brain#149), never her
+            # words: an answer kept for her, a none, or unknown.
+            closed_under: closed_under(t),
+            kept_posted: t.kept_posted
           }
     end
   end
@@ -249,19 +264,197 @@ defmodule Oneiroi.Seshat.HouseholdRounds do
 
       # The turn's own answer is her reply (seshat#94): when the wake ends
       # with the token unspent and she said something, the caller posts it.
-      case {live?(household_id, turn_id), final_text(answer)} do
-        # With the wake's own turn, whose assembly for the house its
-        # delivery is checked against (kumbukumbu#81).
-        {true, text} when is_binary(text) -> {:answered, turn, text, turn_ref(answer)}
-        _spent_or_silent -> end_turn(household_id, turn_id, "empty")
+      case {Gaia.round_turn(household_id, turn_id), final_text(answer)} do
+        {%{outcome: nil} = now, text} ->
+          unspent(household_id, turn, now, text, answer)
+
+        # Ended by its window while the wake ran: the wake says how it
+        # ended (brain#149).
+        {%{outcome: "expired"}, text} ->
+          window_closed(household_id, turn, text, answer)
+
+        # Spent by her own act during the wake: nothing more.
+        _spent ->
+          :ok
       end
     else
       :ok
     end
   end
 
+  # The wake over and the turn still unspent.
+  defp unspent(household_id, turn, now, text, answer) do
+    cond do
+      # The window closed while she was still at it (brain#149).
+      not open?(now) ->
+        window_closed(household_id, turn, text, answer)
+
+      # With the wake's own turn, whose assembly for the house its
+      # delivery is checked against (kumbukumbu#81).
+      is_binary(text) ->
+        {:answered, turn, text, turn_ref(answer)}
+
+      # A wake that outlasted the wait is still her turn, running on
+      # (brain#97): never an `empty` she did not choose; the window ends
+      # it if nothing else does (brain#149).
+      outlasted?(answer) ->
+        :ok
+
+      true ->
+        end_turn(household_id, turn.turn_id, "empty")
+    end
+  end
+
   defp turn_ref({:ok, %{turn_ref: ref}}), do: ref
   defp turn_ref(_answer), do: nil
+
+  defp outlasted?({:error, %{kind: :brain_wake_outlasted}}), do: true
+  defp outlasted?(_answer), do: false
+
+  # The window closed under her wake (brain#149): a turn still open past
+  # it is ended `expired` first, as its expiry would have; then the wake's
+  # end is recorded, with what it composed, kept. A wake that never ran
+  # (declined, failed) composed nothing and says nothing.
+  defp window_closed(household_id, turn, text, {:ok, _} = answer),
+    do: keep_closed(household_id, turn, text, turn_ref(answer))
+
+  defp window_closed(household_id, turn, _text, _failed), do: expire(household_id, turn.turn_id)
+
+  @doc """
+  The window closed under her wake's end (brain#149): the turn ended
+  `expired` if it is still open, then the wake's end recorded with
+  `text` kept. Answers `{:kept, turn, text}` when an answer was kept,
+  else `:ok`. Also the end of an answer whose post for her came too late
+  for the window.
+  """
+  def keep_closed(household_id, turn, text, ref) do
+    _ = expire(household_id, turn.turn_id)
+
+    case Gaia.round_wake_late(household_id, turn.turn_id, text, ref, @actor) do
+      {:ok, [%Events.RoundWakeEndedLate{kept: kept}]} when is_binary(kept) ->
+        {:kept, Gaia.round_turn(household_id, turn.turn_id), kept}
+
+      _none_or_not_closed ->
+        :ok
+    end
+  end
+
+  @doc """
+  Whose turn a thread's is now, in words, for her receipt (brain#149):
+  another's until when, hers again, or the rounds stopped.
+  """
+  def ownership(household_id, thread, resident_id) do
+    t = Gaia.round_thread(household_id, thread)
+    live = t && t.live_turn && Gaia.round_turn(household_id, t.live_turn)
+
+    cond do
+      is_nil(t) ->
+        ""
+
+      live && live.resident_id == resident_id ->
+        "The turn there is yours again, until #{iso(live.expires_at)}: household_reply with kept posts it now."
+
+      live ->
+        "The turn there is now #{name_of(live.resident_id)}'s, until #{iso(live.expires_at)}."
+
+      t.stopped ->
+        "The thread's rounds have stopped: nobody holds a turn there, and a post there starts them again."
+
+      true ->
+        "No turn there is live this moment; the next is being issued."
+    end
+  end
+
+  defp name_of(resident_id) do
+    case AgathosDaimon.fetch(resident_id) do
+      {:ok, %{name: name}} -> name
+      _none -> "another resident"
+    end
+  end
+
+  @doc """
+  How a turn the window closed ended, read off its row (brain#149):
+  `answer` (an answer composed, not posted, kept for her), `none` (her
+  wake ended with nothing to post) or nil (no wake's end recorded, or
+  the turn not closed by its window).
+  """
+  def closed_under(%{outcome: "expired", wake_ended_at: %DateTime{}, kept: kept})
+      when is_binary(kept),
+      do: "answer"
+
+  def closed_under(%{outcome: "expired", wake_ended_at: %DateTime{}}), do: "none"
+  def closed_under(_turn), do: nil
+
+  @doc """
+  Her kept answer posted, by her (brain#149): hers, kept and not posted,
+  on the thread she names; checked against the turn that composed it
+  (kumbukumbu#81) as the post for her would have been, then replied as
+  any reply of hers is (her live token, or a stopped thread's free post).
+  """
+  def post_kept(%Actor{kind: :resident, id: id} = actor, household_id, thread, turn_id, reply) do
+    with {:ok, t} <- kept_turn(household_id, id, thread, turn_id),
+         {:ok, _decision} <- answer_allowed(household_id, t.resident_id, t.kept_ref, t.kept),
+         {:ok, r} <- reply.(actor, thread, %{"content" => t.kept}),
+         {:ok, _} <- Gaia.round_kept_posted(household_id, turn_id, id, r.number, actor) do
+      {:ok, r}
+    end
+  end
+
+  defp kept_turn(household_id, resident_id, thread, turn_id) do
+    case Gaia.round_turn(household_id, turn_id) do
+      t when is_nil(t) or not is_binary(t.kept) ->
+        {:error,
+         Error.new(:seshat_household_no_kept_answer, :seshat_household_kept_none,
+           turn_id: turn_id
+         )}
+
+      %{resident_id: owner} when owner != resident_id ->
+        {:error,
+         Error.new(:seshat_household_kept_not_hers, :seshat_household_kept_not_hers,
+           turn_id: turn_id
+         )}
+
+      %{kept_posted: n} when is_integer(n) ->
+        {:error,
+         Error.new(:seshat_household_kept_posted, :seshat_household_kept_posted,
+           turn_id: turn_id,
+           named: "reply ##{n}"
+         )}
+
+      %{thread: other} when other != thread ->
+        {:error,
+         Error.new(:seshat_household_kept_thread, :seshat_household_kept_thread,
+           turn_id: turn_id,
+           named: other
+         )}
+
+      t ->
+        {:ok, t}
+    end
+  end
+
+  @doc false
+  # Her answer goes to the house: what her chat's turn saw is asked first
+  # (kumbukumbu#80), and the turn was assembled for the house
+  # (kumbukumbu#81), so it is asked what she was given; a refusal comes
+  # back to her with her words.
+  def answer_allowed(household_id, resident_id, ref, text) do
+    with {:ok, %{account_id: account}} when is_binary(account) <-
+           AgathosDaimon.fetch(resident_id),
+         {:ok, key} <- Kumbukumbu.main_session(resident_id, account, Actor.platform()) do
+      Kumbukumbu.delivery_check(
+        resident_id,
+        key,
+        ref,
+        # The house's audience, as its workspace names it (seshat#113).
+        Workspace.house(household_id).audience,
+        # Held back, her words are reviewed (kumbukumbu#82).
+        text
+      )
+    else
+      _no_chat -> {:ok, :no_chat}
+    end
+  end
 
   @doc "After her answer was posted for her (seshat#94): a turn still live then, the post refused, ends `empty`."
   def settle(household_id, turn_id) do
@@ -306,10 +499,12 @@ defmodule Oneiroi.Seshat.HouseholdRounds do
 
   defp live?(household_id, turn_id) do
     case Gaia.round_turn(household_id, turn_id) do
-      %{outcome: nil, expires_at: until} -> DateTime.compare(Clock.now(), until) == :lt
+      %{outcome: nil} = t -> open?(t)
       _spent_or_none -> false
     end
   end
+
+  defp open?(%{expires_at: until}), do: DateTime.compare(Clock.now(), until) == :lt
 
   @doc "A turn's note: the thread, the round, the window, and the three ways to spend or leave it."
   def note(household_id, turn) do

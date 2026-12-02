@@ -14,7 +14,6 @@ defmodule Oneiroi.Seshat.HouseholdTurnWorker do
   alias Oneiroi.Seshat.HouseholdBeats
   alias Oneiroi.Seshat.HouseholdRounds
   alias Oneiroi.Seshat.HouseWorking
-  alias Oneiroi.Seshat.Workspace
 
   # A house check-in's wake, the witness's reply in one (seshat#75), or a
   # mention (seshat#86).
@@ -39,6 +38,8 @@ defmodule Oneiroi.Seshat.HouseholdTurnWorker do
     HouseWorking.during(household_id, turn && turn.resident_id, turn && turn.thread, fn ->
       case HouseholdRounds.run_turn(household_id, turn_id, args["wake_id"]) do
         {:answered, turn, text, ref} -> post_answer(household_id, turn, text, ref)
+        # The window closed under her answer (brain#149): kept, and she is told.
+        {:kept, turn, text} -> Household.answer_kept(household_id, turn, text)
         other -> other
       end
     end)
@@ -75,30 +76,19 @@ defmodule Oneiroi.Seshat.HouseholdTurnWorker do
            }) do
       HouseholdRounds.settle(household_id, turn.turn_id)
     else
-      {:error, error} -> Household.answer_refused(turn, text, error)
+      # The window closed between her answer and its post (brain#149):
+      # kept for her, never refused as if the turn were still hers.
+      {:error, %{site: :gaia_rounds_spend_expired}} ->
+        case HouseholdRounds.keep_closed(household_id, turn, text, ref) do
+          {:kept, turn, kept} -> Household.answer_kept(household_id, turn, kept)
+          other -> other
+        end
+
+      {:error, error} ->
+        Household.answer_refused(turn, text, error)
     end
   end
 
-  # Her answer goes to the house: what her chat's turn saw is asked first
-  # (kumbukumbu#80), and the turn was assembled for the house
-  # (kumbukumbu#81), so it is asked what she was given; a refusal comes
-  # back to her with her words.
-  defp answer_allowed(household_id, turn, ref, text) do
-    with {:ok, %{account_id: account}} when is_binary(account) <-
-           Oneiroi.AgathosDaimon.fetch(turn.resident_id),
-         {:ok, key} <-
-           Oneiroi.Kumbukumbu.main_session(turn.resident_id, account, Oneiroi.Actor.platform()) do
-      Oneiroi.Kumbukumbu.delivery_check(
-        turn.resident_id,
-        key,
-        ref,
-        # The house's audience, as its workspace names it (seshat#113).
-        Workspace.house(household_id).audience,
-        # Held back, her words are reviewed (kumbukumbu#82).
-        text
-      )
-    else
-      _no_chat -> {:ok, :no_chat}
-    end
-  end
+  defp answer_allowed(household_id, turn, ref, text),
+    do: HouseholdRounds.answer_allowed(household_id, turn.resident_id, ref, text)
 end

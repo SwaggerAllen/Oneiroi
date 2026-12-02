@@ -408,11 +408,31 @@ defmodule Oneiroi.Gaia.Events do
   end
 
   # A token spent: posted, skipped, empty (the wake said nothing),
-  # expired, or opted_out.
+  # expired (its window closed: a loss, never a decision; brain#149), or
+  # opted_out.
   defmodule RoundTurnSpent do
     use Oneiroi.Event,
       version: 1,
       fields: [:id, :thread, :turn_id, :resident_id, :round, :outcome]
+  end
+
+  # A turn's wake ended after its window had closed it `expired`
+  # (brain#149): `kept`, the answer she composed and that was never
+  # posted, kept on the turn for her to post deliberately; nil when the
+  # wake ended with nothing to post (a none the window closed under).
+  # `ref`, the wake's turn, whose assembly a later post is checked against.
+  defmodule RoundWakeEndedLate do
+    use Oneiroi.Event,
+      version: 1,
+      fields: [:id, :thread, :turn_id, :resident_id, :round, :kept, :ref]
+  end
+
+  # A kept answer posted by her, deliberately (brain#149): `number`, the
+  # reply it became.
+  defmodule RoundKeptAnswerPosted do
+    use Oneiroi.Event,
+      version: 1,
+      fields: [:id, :thread, :turn_id, :resident_id, :number]
   end
 
   # A round with no output from anyone: the thread stops, waking nobody

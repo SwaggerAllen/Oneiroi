@@ -181,6 +181,10 @@ defmodule Oneiroi.Janus.Errors do
        remedy: "choose one"},
       {:janus_room_not_your_turn, "the room runs in turns, and this one is not yours",
        remedy: "wait for your turn, or rest or leave, which are yours at any time"},
+      {:janus_room_turn_closed,
+       "a turn whose window closed is recorded as closed, never as a pass (janus#122)",
+       remedy:
+         "your words are in this call, unposted: say them on your next turn, or into the room once its round stops; rest, leave, a draft or an endorsement are yours at any time"},
       {:janus_no_such_draft, "no draft of the recommendation has that number",
        remedy: "read the drafts"},
       {:janus_correction_invalid,

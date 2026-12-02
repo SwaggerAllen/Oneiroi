@@ -821,6 +821,9 @@ defmodule OneiroiWeb.SuccessionController do
             # A correction is a post of its own, and what it corrects
             # carries its number forward (janus#121).
             posts: Enum.map(room.posts, &Map.take(&1, @post_fields)),
+            # Turns that ended unspent (janus#122): `expiry` or `unspent`.
+            turns_ended:
+              Enum.map(room.turns_ended, &Map.take(&1, [:seq, :kind, :party, :text, :at])),
             drafts:
               Enum.map(
                 room.drafts,

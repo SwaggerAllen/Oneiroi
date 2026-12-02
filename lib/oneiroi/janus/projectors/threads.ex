@@ -5,7 +5,8 @@ defmodule Oneiroi.Janus.Projectors.Threads do
   order. A step's event is the platform's line (`Workspace.line/2`, each
   party a `{{party}}` named when read), never an artifact's words; a
   remark, a pass and a turn are their speaker's; the room's posts are its
-  judges', the judges-only thread. A panel event belongs to the gate
+  judges', the judges-only thread, with each turn that ended unspent
+  (janus#122): closed by its window, or her wake over with nothing done. A panel event belongs to the gate
   standing open when it is folded.
   """
   use Oneiroi.Projection, name: "janus_threads"
@@ -51,6 +52,7 @@ defmodule Oneiroi.Janus.Projectors.Threads do
   fold(%Events.RoundStarted{} = e, metadata, fn multi -> entry(multi, e, metadata) end)
   fold(%Events.RoomPosted{} = e, metadata, fn multi -> entry(multi, e, metadata) end)
   fold(%Events.RoomCorrected{} = e, metadata, fn multi -> entry(multi, e, metadata) end)
+  fold(%Events.RoomTurnEnded{} = e, metadata, fn multi -> entry(multi, e, metadata) end)
   fold(%Events.RecommendationDrafted{} = e, metadata, fn multi -> entry(multi, e, metadata) end)
   fold(%Events.Endorsed{} = e, metadata, fn multi -> entry(multi, e, metadata) end)
   fold(%Events.CloseCalled{} = e, metadata, fn multi -> entry(multi, e, metadata) end)
@@ -176,6 +178,27 @@ defmodule Oneiroi.Janus.Projectors.Threads do
             " and "
           ) <>
           ". Wrong claim: #{e.claim} Evidence: #{e.evidence} Consequence: #{e.consequence}"
+    }
+
+  # A turn that ended unspent (janus#122): `expiry` when its window
+  # closed it (a loss), `unspent` when her wake ended with nothing done
+  # in the room; a pass is her own `skip` post, never either of these.
+  def row_for(%Events.RoomTurnEnded{how: "expired"} = e),
+    do: %{
+      step: "deliberation",
+      kind: "expiry",
+      event: "RoomTurnEnded",
+      party: e.party,
+      text: "turn #{e.turn} (round #{e.round}) closed at its window before anything was posted"
+    }
+
+  def row_for(%Events.RoomTurnEnded{} = e),
+    do: %{
+      step: "deliberation",
+      kind: "unspent",
+      event: "RoomTurnEnded",
+      party: e.party,
+      text: "turn #{e.turn} (round #{e.round}) ended with nothing done in the room"
     }
 
   def row_for(e) do

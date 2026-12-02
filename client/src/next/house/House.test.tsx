@@ -368,6 +368,26 @@ describe('the house as a subject (2026-11-16)', () => {
     expect(screen.queryByText(/holds the turn/)).toBeNull();
   });
 
+  it('says an expiry as the window closing, never as a pass, and how her wake ended after it (brain#149)', async () => {
+    const turn = { thread: 'threads/herons', round: 1, resident_id: 'r1', name: 'Lily', issued_at: '2026-11-16T15:50:00Z', expires_at: '2026-11-16T16:00:00Z', spent_at: '2026-11-16T16:00:00Z' };
+    vi.spyOn(api, 'householdBeats').mockResolvedValue({
+      ...beats,
+      conversation: 'round_robin',
+      rounds: [
+        { ...turn, turn_id: '4', outcome: 'expired', closed_under: 'answer', kept_posted: null },
+        { ...turn, turn_id: '3', outcome: 'expired', closed_under: 'none', kept_posted: null },
+        { ...turn, turn_id: '2', outcome: 'expired', closed_under: null },
+        { ...turn, turn_id: '1', outcome: 'skipped' },
+      ],
+    });
+    mount(<HouseTime />);
+    expect(await screen.findByText('window closed before her answer was posted; kept for her')).toBeTruthy();
+    expect(screen.getByText('window closed; her wake then ended with nothing to post')).toBeTruthy();
+    expect(screen.getByText('window closed, nothing posted')).toBeTruthy();
+    expect(screen.getByText('skipped')).toBeTruthy();
+    expect(screen.queryByText('let it pass')).toBeNull();
+  });
+
   it('names how the house talks, shows each thread\'s state and the activity, envelopes only (seshat#92)', async () => {
     vi.spyOn(api, 'householdBeats').mockResolvedValue({
       ...beats,
