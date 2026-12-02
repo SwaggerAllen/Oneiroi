@@ -123,7 +123,8 @@ defmodule Oneiroi.Janus.Promotion do
         {:ok, nil}
 
       # Her identity file whole, as it stands where it is kept (her
-      # repository has it only as of her last backup).
+      # repository has it only as of her last backup), each soul line
+      # she annotated private sealed in place (Lily's letter #2271).
       {:identity, file} ->
         with {:ok, words} <- identity(resident_id, file, citation),
              {:ok, %{citation: copy}} <-
@@ -282,8 +283,10 @@ defmodule Oneiroi.Janus.Promotion do
     end
   end
 
+  # The roster is not her and her witness (Lily's letter #2271): each
+  # soul line she annotated private is sealed in the copy, in place.
   defp identity(resident_id, file, citation) do
-    case AgathosDaimon.file(resident_id, file) do
+    case AgathosDaimon.file_past_dyad(resident_id, file) do
       {:ok, %{content: words}} when is_binary(words) ->
         {:ok, words}
 

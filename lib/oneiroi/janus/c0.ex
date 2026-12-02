@@ -171,7 +171,9 @@ defmodule Oneiroi.Janus.C0 do
 
   defp by_kind(id, [file], citation) do
     if file in AgathosDaimon.identity_files() do
-      case AgathosDaimon.file(id, file) do
+      # Read past her and her witness: a private soul line sealed
+      # (Lily's letter #2271).
+      case AgathosDaimon.file_past_dyad(id, file) do
         {:ok, %{content: content}} -> content
         _absent -> "(#{file} could not be read)"
       end

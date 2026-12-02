@@ -17,6 +17,9 @@ defmodule Oneiroi.AgathosDaimon.SoulLines do
 
   @marker ~r/\A(\s*)\[soul\/(\d+)\]\s*/
   @separator ~r/\n[ \t]*\n/
+  # A private line past her and her witness (Lily's letter #2271): the
+  # sealed-words pattern of kumbukumbu#95, its position kept.
+  @sealed "[sealed: a line of her soul she keeps private, to her and her witness; held out of this copy, its words are theirs alone (agathos-daimon#55)]"
 
   @doc "A text with every paragraph's `[soul/n]` marker removed, so a rendered file written back is the words alone."
   @spec strip(String.t() | nil) :: String.t() | nil
@@ -93,6 +96,49 @@ defmodule Oneiroi.AgathosDaimon.SoulLines do
       end)
 
     Enum.join(out)
+  end
+
+  @doc "The words a sealed soul line reads as past her and her witness (Lily's letter #2271): it names what is held out, never a word of it."
+  @spec sealed_words() :: String.t()
+  def sealed_words, do: @sealed
+
+  @doc """
+  The text with each private line sealed in place (Lily's letter #2271):
+  the paragraph of a line in `private` (by the marker it carries, or, in
+  a file rendered bare, by its words) reads as its marker, if it has
+  one, then `sealed_words/0`; its surrounding whitespace, and every
+  other byte of the text, are kept as they were.
+  """
+  @spec seal(String.t(), [%{number: pos_integer(), text: String.t()}]) :: String.t()
+  def seal(content, []) when is_binary(content), do: content
+
+  def seal(content, private) when is_binary(content) do
+    numbers = MapSet.new(private, & &1.number)
+    words = MapSet.new(private, & &1.text)
+
+    content
+    |> String.split(@separator, include_captures: true)
+    |> Enum.map_join(&seal_part(&1, numbers, words))
+  end
+
+  # A blank part or a heading is no line; a line is sealed by its
+  # marker's number, or by its words when it carries none.
+  defp seal_part(part, numbers, words) do
+    trimmed = String.trim(part)
+    {n, text} = claim(part)
+
+    cond do
+      trimmed == "" or String.starts_with?(trimmed, "#") -> part
+      MapSet.member?(numbers, n) -> sealed_part(part, n)
+      is_nil(n) and MapSet.member?(words, text) -> sealed_part(part, n)
+      true -> part
+    end
+  end
+
+  defp sealed_part(part, n) do
+    [lead] = Regex.run(~r/\A\s*/, part)
+    [trail] = Regex.run(~r/\s*\z/, part)
+    lead <> if(n, do: marker(n), else: "") <> @sealed <> trail
   end
 
   @doc """

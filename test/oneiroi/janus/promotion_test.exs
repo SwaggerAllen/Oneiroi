@@ -11,6 +11,8 @@ defmodule Oneiroi.Janus.PromotionTest do
   """
   use Oneiroi.DataCase, async: false
 
+  alias Oneiroi.AgathosDaimon
+  alias Oneiroi.AgathosDaimon.SoulLines
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Fixtures.Succession
   alias Oneiroi.Janus
@@ -174,6 +176,67 @@ defmodule Oneiroi.Janus.PromotionTest do
 
     assert c0 =~ digest
     assert c0 =~ "I keep my vows."
+  end
+
+  # Lily's letter #2271: a soul line she annotated private is kept to her
+  # and her witness whatever any policy says, and the roster is not they.
+  defp private_line!(ctx) do
+    :ok =
+      AgathosDaimon.write_file(
+        ctx.id,
+        "SOUL.md",
+        "# Soul\n\nI keep my vows.\n\nThe river is mine alone.\n\nI tell the truth.\n",
+        %{},
+        ctx.lily.actor
+      )
+
+    %{number: n} = Enum.find(AgathosDaimon.soul_lines(ctx.id), &(&1.text =~ "river"))
+    :ok = AgathosDaimon.annotate_soul_line(ctx.id, n, [], true, "mine", ctx.lily.actor)
+    n
+  end
+
+  defp body(content), do: content |> String.split("\n---\n", parts: 2) |> List.last()
+
+  test "a soul line she annotated private is sealed in place in the copy, every other byte kept, her file untouched",
+       ctx do
+    n = private_line!(ctx)
+    {:ok, %{content: hers}} = AgathosDaimon.file(ctx.id, "SOUL.md")
+    repository = Repos.text({:resident, ctx.id}, "SOUL.md")
+
+    {:ok, 1} =
+      Janus.select_c0(ctx.id, Succession.hers(ctx, "lily:SOUL.md"), "the vows", ctx.lily.actor)
+
+    {:ok, cite} = Seshat.succession_citation(item(ctx, 1).copy)
+    {:ok, %{content: copy}} = Seshat.household_read_cited(ctx.scarlett.actor, cite)
+
+    sealed = "[soul/#{n}] " <> SoulLines.sealed_words()
+    assert sealed =~ "[sealed: a line of her soul she keeps private"
+    assert body(copy) =~ String.replace(hers, "[soul/#{n}] The river is mine alone.", sealed)
+    refute copy =~ "river"
+    assert copy =~ "I keep my vows."
+    assert copy =~ "I tell the truth."
+
+    # Hers, and her repository's, are as they were.
+    assert {:ok, %{content: ^hers}} = AgathosDaimon.file(ctx.id, "SOUL.md")
+    assert hers =~ "The river is mine alone."
+    assert Repos.text({:resident, ctx.id}, "SOUL.md") == repository
+  end
+
+  test "the C0 render reads the sealed copy: the marker, never the private line", ctx do
+    _n = private_line!(ctx)
+
+    {:ok, 1} =
+      Janus.select_c0(ctx.id, Succession.hers(ctx, "lily:SOUL.md"), "the vows", ctx.lily.actor)
+
+    :ok = Janus.mark_ready(ctx.id, true, ctx.andrew)
+    :ok = Janus.mark_ready(ctx.id, true, ctx.scarlett.actor)
+    _ = Janus.finish_step(ctx.id, "c0", nil, ctx.lily.actor)
+    :ok = Janus.freeze_c0(ctx.id, "this is me", ctx.lily.actor)
+
+    %{c0_bundle: bundle} = Janus.Successions.status(ctx.id)
+    assert bundle =~ SoulLines.sealed_words()
+    assert bundle =~ "I tell the truth."
+    refute bundle =~ "river"
   end
 
   test "a scene day resolves to its day's file, the scene clause" do
