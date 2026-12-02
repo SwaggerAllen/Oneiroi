@@ -447,3 +447,6 @@ so a removed dry run is still accounted for.
 
 ## #62
 An acknowledgement is per stream: the roster handler saying it has handled a Janus event says nothing of the workspace events it dispatched while doing so. Waiting at the inner dispatch makes the chain hold by construction, and it also fixes the handler's own read after its write (a join handled right after the open could find no open row and be passed over).
+
+## #63
+At 1,105 lines, the beats' arithmetic of turns and closes sat between the ballots and the check-ins, and a change to one read past the rest. The stream and the state stay whole because a split of either changes what replays; the clauses alone move. The founding and the gate stay in the aggregate so their order stays written in one place. The tick folds its own events as it decides them (a turn timed out, then each beat closed, then the next turn fired), so `Turns` folds with its own `apply`: every event a tick makes is a beat's, and reaching back to the aggregate's would be the cycle the xref gate refuses.

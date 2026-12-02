@@ -1,0 +1,383 @@
+defmodule Oneiroi.Gaia.Household.Charter do
+  @moduledoc """
+  The household contract and its ballots (gaia#27 to #31), a part of the
+  household aggregate (`Oneiroi.Gaia.Household`, gaia#63): versioned
+  prose, rules and settings, empty of rules until a ballot adds them. The
+  founding witness proposes version 1, with its own bundle held to a
+  ballot's checks (gaia#50); a member signs the version in force; a
+  ballot fixes its bundle when it opens, takes one vote a member while
+  its term runs, and on closing carries or fails as a whole, a carried
+  bundle becoming the contract's next version, and one every member has
+  carried closing at once (gaia#54).
+
+  Writes `contract`, `signatures`, `ballots`, `threads` and
+  `next_ballot`; reads the members and the founder.
+  """
+
+  alias Oneiroi.Gaia.Beats
+  alias Oneiroi.Gaia.Commands
+  alias Oneiroi.Gaia.Error
+  alias Oneiroi.Gaia.Events
+  alias Oneiroi.Gaia.Household.Members
+
+  @prose_max 20_000
+  @bundle_max 20
+  @rule_max 2_000
+  @setting_key ~r/\A[a-z][a-z0-9_]{0,63}\z/
+  @value_max 500
+  # A term is set by its proposer, in days, with no platform default
+  # (gaia#29); the bound only keeps the instant a date.
+  @term_days_max 3_650
+
+  @doc "The commands this part decides."
+  @spec handles() :: [module()]
+  def handles,
+    do: [
+      Commands.ProposeHouseholdContract,
+      Commands.SignHouseholdContract,
+      Commands.OpenHouseholdBallot,
+      Commands.VoteHouseholdBallot,
+      Commands.CloseHouseholdBallot
+    ]
+
+  @doc "The events this part folds."
+  @spec folds() :: [module()]
+  def folds,
+    do: [
+      Events.HouseholdContractProposed,
+      Events.HouseholdContractSigned,
+      Events.HouseholdBallotOpened,
+      Events.HouseholdBallotVoted,
+      Events.HouseholdBallotClosed,
+      Events.HouseholdContractAmended
+    ]
+
+  # ---- the contract (gaia#27, #28) ----
+
+  def execute(%{} = h, %Commands.ProposeHouseholdContract{} = c) do
+    cond do
+      not founder?(h, c.actor) ->
+        {:error, Error.new(:gaia_not_the_founder, :gaia_household_contract_not_founder)}
+
+      h.contract != nil ->
+        {:error, Error.new(:gaia_household_contract_invalid, :gaia_household_contract_exists)}
+
+      not prose?(c.prose) ->
+        {:error, Error.new(:gaia_household_contract_invalid, :gaia_household_contract_prose)}
+
+      # Its own rules and settings (gaia#50), held to a ballot's checks:
+      # each setting in its bounds, and the beats still beats.
+      refused = founding_refused(h, c.bundle) ->
+        refused
+
+      true ->
+        bundle = c.bundle || []
+
+        [
+          %Events.HouseholdContractProposed{
+            actor: c.actor,
+            at: c.at,
+            id: c.id,
+            version: 1,
+            prose: c.prose,
+            rules: for(%{"rule" => r} <- bundle, do: r),
+            settings: for(%{"setting" => k, "value" => v} <- bundle, into: %{}, do: {k, v}),
+            note: c.note
+          },
+          # Proposing is the founder's signature.
+          %Events.HouseholdContractSigned{
+            actor: c.actor,
+            at: c.at,
+            id: c.id,
+            member_kind: "witness",
+            member_id: h.founder,
+            version: 1
+          }
+        ]
+    end
+  end
+
+  def execute(%{} = h, %Commands.SignHouseholdContract{} = c) do
+    member = Members.member(h, c.actor)
+
+    cond do
+      is_nil(member) ->
+        {:error, Error.new(:gaia_not_a_member, :gaia_household_sign_not_member)}
+
+      is_nil(h.contract) or c.version != h.contract.version ->
+        {:error, Error.new(:gaia_household_contract_invalid, :gaia_household_sign_not_in_force)}
+
+      Map.get(h.signatures, member) == c.version ->
+        []
+
+      true ->
+        {kind, id} = member
+
+        %Events.HouseholdContractSigned{
+          actor: c.actor,
+          at: c.at,
+          id: c.id,
+          member_kind: kind,
+          member_id: id,
+          version: c.version
+        }
+    end
+  end
+
+  # ---- ballots (gaia#29 to #31) ----
+
+  def execute(%{} = h, %Commands.OpenHouseholdBallot{} = c) do
+    cond do
+      is_nil(Members.member(h, c.actor)) ->
+        {:error, Error.new(:gaia_not_a_member, :gaia_household_ballot_not_member)}
+
+      is_nil(h.contract) ->
+        {:error, Error.new(:gaia_ballot_invalid, :gaia_household_ballot_no_contract)}
+
+      # A thread holds one ballot, its bundle fixed when it opened: a
+      # second opening on it is a change to the bundle, and is refused.
+      MapSet.member?(h.threads, c.thread) ->
+        {:error, Error.new(:gaia_ballot_fixed, :gaia_household_ballot_thread_taken)}
+
+      not (is_integer(c.term_days) and c.term_days >= 1 and c.term_days <= @term_days_max) ->
+        {:error, Error.new(:gaia_ballot_invalid, :gaia_household_ballot_term)}
+
+      bundle_refused(h, c.bundle) ->
+        bundle_refused(h, c.bundle)
+
+      true ->
+        %Events.HouseholdBallotOpened{
+          actor: c.actor,
+          at: c.at,
+          id: c.id,
+          ballot: h.next_ballot,
+          thread: c.thread,
+          bundle: c.bundle,
+          term_days: c.term_days,
+          closes_at: DateTime.add(c.at, c.term_days * 86_400, :second),
+          note: c.note
+        }
+    end
+  end
+
+  def execute(%{} = h, %Commands.VoteHouseholdBallot{} = c) do
+    member = Members.member(h, c.actor)
+    ballot = Map.get(h.ballots, c.ballot)
+
+    cond do
+      is_nil(member) ->
+        {:error, Error.new(:gaia_not_a_member, :gaia_household_vote_not_member)}
+
+      is_nil(ballot) ->
+        {:error, Error.new(:gaia_no_such_ballot, :gaia_household_vote_no_ballot)}
+
+      ballot.closed or DateTime.compare(c.at, ballot.closes_at) != :lt ->
+        {:error, Error.new(:gaia_ballot_closed, :gaia_household_vote_closed)}
+
+      c.vote not in ["yes", "no"] ->
+        {:error, Error.new(:gaia_ballot_invalid, :gaia_household_vote_word)}
+
+      Map.has_key?(ballot.votes, member) ->
+        {:error, Error.new(:gaia_ballot_voted, :gaia_household_vote_twice)}
+
+      true ->
+        {kind, id} = member
+
+        %Events.HouseholdBallotVoted{
+          actor: c.actor,
+          at: c.at,
+          id: c.id,
+          ballot: c.ballot,
+          member_kind: kind,
+          member_id: id,
+          vote: c.vote
+        }
+    end
+  end
+
+  def execute(%{} = h, %Commands.CloseHouseholdBallot{} = c) do
+    case Map.get(h.ballots, c.ballot) do
+      nil ->
+        {:error, Error.new(:gaia_no_such_ballot, :gaia_household_close_no_ballot)}
+
+      %{closed: true} ->
+        []
+
+      ballot ->
+        # A ballot every member has carried closes at once, its term
+        # waived (gaia#54); anything less waits for the term.
+        if DateTime.compare(c.at, ballot.closes_at) == :lt and not unanimous?(h, ballot),
+          do: {:error, Error.new(:gaia_ballot_open, :gaia_household_close_term_runs)},
+          else: close(h, c, ballot)
+    end
+  end
+
+  # ---- apply ----
+
+  def apply(%{} = h, %Events.HouseholdContractProposed{} = e),
+    do: %{
+      h
+      | contract: %{
+          version: e.version,
+          prose: e.prose,
+          rules: e.rules || [],
+          settings: Members.stringly(e.settings || %{})
+        }
+    }
+
+  def apply(%{} = h, %Events.HouseholdContractSigned{} = e),
+    do: Members.signed(h, {e.member_kind, e.member_id}, e.version)
+
+  def apply(%{} = h, %Events.HouseholdBallotOpened{} = e),
+    do: %{
+      h
+      | next_ballot: e.ballot + 1,
+        threads: MapSet.put(h.threads, e.thread),
+        ballots:
+          Map.put(h.ballots, e.ballot, %{
+            bundle: Enum.map(e.bundle || [], &Members.stringly/1),
+            closes_at: e.closes_at,
+            votes: %{},
+            closed: false
+          })
+    }
+
+  def apply(%{} = h, %Events.HouseholdBallotVoted{} = e),
+    do: %{
+      h
+      | ballots:
+          Map.update!(h.ballots, e.ballot, fn b ->
+            %{b | votes: Map.put(b.votes, {e.member_kind, e.member_id}, e.vote)}
+          end)
+    }
+
+  def apply(%{} = h, %Events.HouseholdBallotClosed{} = e),
+    do: %{h | ballots: Map.update!(h.ballots, e.ballot, &%{&1 | closed: true})}
+
+  def apply(%{} = h, %Events.HouseholdContractAmended{} = e),
+    do: %{
+      h
+      | contract: %{
+          version: e.version,
+          prose: e.prose,
+          rules: e.rules,
+          settings: Members.stringly(e.settings || %{})
+        }
+    }
+
+  # ---- helpers ----
+
+  @doc "Whether a bundle is one or more rules or settings, each as the contract holds it (gaia#29)."
+  @spec bundle?(term()) :: boolean()
+  def bundle?(bundle) when is_list(bundle) and bundle != [] and length(bundle) <= @bundle_max,
+    do: Enum.all?(bundle, &item?/1)
+
+  def bundle?(_other), do: false
+
+  defp item?(%{"rule" => rule} = item) when map_size(item) == 1,
+    do: is_binary(rule) and String.trim(rule) != "" and String.length(rule) <= @rule_max
+
+  defp item?(%{"setting" => key, "value" => value} = item) when map_size(item) == 2,
+    do: is_binary(key) and Regex.match?(@setting_key, key) and value?(value)
+
+  defp item?(_other), do: false
+
+  defp value?(v) when is_boolean(v) or is_integer(v), do: true
+  defp value?(v) when is_binary(v), do: String.length(v) <= @value_max
+  defp value?(_other), do: false
+
+  defp founder?(h, actor), do: match?(%{kind: :witness}, actor) and actor.id == h.founder
+
+  defp prose?(p), do: is_binary(p) and String.trim(p) != "" and String.length(p) <= @prose_max
+
+  defp founding_refused(_h, nil), do: nil
+  defp founding_refused(_h, []), do: nil
+
+  defp founding_refused(h, bundle) do
+    case bundle_refused(h, bundle) do
+      nil -> nil
+      {:error, %{kind: kind}} -> {:error, Error.new(kind, :gaia_household_founding_bundle)}
+    end
+  end
+
+  defp bundle_refused(h, bundle) do
+    cond do
+      not bundle?(bundle) ->
+        {:error, Error.new(:gaia_ballot_invalid, :gaia_household_ballot_bundle)}
+
+      not beats_kept?(h, bundle) ->
+        {:error, Error.new(:gaia_beats_invalid, :gaia_household_ballot_beats)}
+
+      true ->
+        nil
+    end
+  end
+
+  # A ballot may change the beats' shape, never take them away (gaia#33):
+  # each beat setting in its bounds, and the shape it leaves still a beat.
+  defp beats_kept?(h, bundle) do
+    settings = for %{"setting" => k, "value" => v} <- bundle, into: %{}, do: {k, v}
+
+    Enum.all?(settings, fn {k, v} -> Beats.setting_ok?(k, v) end) and
+      Beats.shape_ok?(Map.merge(Members.settings(h), settings))
+  end
+
+  # The members at the close are the electorate: a majority of them
+  # carries the bundle whole, or it fails whole (gaia#30). A member who
+  # left before the close is no longer counted, vote or none.
+  defp unanimous?(h, ballot) do
+    members = Members.members(h)
+    members != [] and Enum.all?(members, &(Map.get(ballot.votes, &1) == "yes"))
+  end
+
+  defp close(h, c, ballot) do
+    members = MapSet.new(Members.members(h))
+    counted = Map.filter(ballot.votes, fn {m, _vote} -> MapSet.member?(members, m) end)
+    yes = Enum.count(counted, fn {_m, v} -> v == "yes" end)
+    no = Enum.count(counted, fn {_m, v} -> v == "no" end)
+    size = MapSet.size(members)
+    passed = yes * 2 > size
+
+    closed = %Events.HouseholdBallotClosed{
+      actor: c.actor,
+      at: c.at,
+      id: c.id,
+      ballot: c.ballot,
+      passed: passed,
+      yes: yes,
+      no: no,
+      members: size,
+      note: close_note(passed, yes, no, size, DateTime.compare(c.at, ballot.closes_at) == :lt)
+    }
+
+    if passed,
+      do: [closed, amendment(h, c, ballot)],
+      else: closed
+  end
+
+  defp close_note(true, yes, _no, size, true),
+    do:
+      "Carried unanimously, #{yes} yes of #{size} members, before its term ended: the rest of the term waived."
+
+  defp close_note(passed, yes, no, size, _early),
+    do:
+      "#{if passed, do: "Carried", else: "Failed"}: #{yes} yes and #{no} no of #{size} members, #{size - yes - no} not voting."
+
+  defp amendment(h, c, ballot) do
+    rules = for %{"rule" => rule} <- ballot.bundle, do: rule
+    settings = for %{"setting" => key, "value" => v} <- ballot.bundle, into: %{}, do: {key, v}
+
+    %Events.HouseholdContractAmended{
+      actor: c.actor,
+      at: c.at,
+      id: c.id,
+      version: h.contract.version + 1,
+      ballot: c.ballot,
+      prose: h.contract.prose,
+      rules: h.contract.rules ++ rules,
+      settings: Map.merge(h.contract.settings, settings),
+      bundle: ballot.bundle,
+      note: "Ballot ##{c.ballot} carried; its bundle is version #{h.contract.version + 1}."
+    }
+  end
+end
