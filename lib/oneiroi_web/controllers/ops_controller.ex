@@ -7,6 +7,8 @@ defmodule OneiroiWeb.OpsController do
     (`Oneiroi.Apsu.Ops`), narrowed by kind, site, component or trace id,
     and the jobs Oban discarded in the last day. Platform-wide, so a
     super admin's alone.
+  - `GET /v1/ops/subscriptions`, the operator's: each subscription's lag
+    behind the log's head (apsu#40), so a catch-up is seen as information.
   - `GET /v1/residents/:id/ops/heartbeats`, the witness's: when each
     thing that always happens for this resident last did, against how
     often it should, read from the records where they already are
@@ -25,7 +27,15 @@ defmodule OneiroiWeb.OpsController do
 
   plug(
     :operator
-    when action in [:failures, :spans, :span_summary, :queue, :raise_item, :close_item]
+    when action in [
+           :failures,
+           :spans,
+           :span_summary,
+           :subscriptions,
+           :queue,
+           :raise_item,
+           :close_item
+         ]
   )
 
   # Closing is the operator's own act: an ops token raises, never closes.
@@ -101,6 +111,19 @@ defmodule OneiroiWeb.OpsController do
 
   def span_summary(conn, params),
     do: json(conn, Oneiroi.Apsu.span_summary(%{hours: int(params["hours"])}))
+
+  operation(:subscriptions,
+    summary:
+      "How far each subscription is behind the log (apsu#40): the store's last event number, and each handler's and projection's position and lag, the furthest behind first. Information, never a gate: /health does not read it",
+    responses: [ok: {"the lag", "application/json", %Schema{type: :object}}]
+  )
+
+  def subscriptions(conn, _params) do
+    case Oneiroi.Apsu.subscription_lag() do
+      {:ok, report} -> json(conn, report)
+      {:error, e} -> error(conn, 503, e)
+    end
+  end
 
   operation(:queue,
     summary:

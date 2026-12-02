@@ -22,7 +22,7 @@ defmodule Oneiroi.Janus.RosterTest do
   end
 
   # The roster handler and the workspace projection are eventual
-  # (apsu#37): read until the change has landed.
+  # (conventions §16, apsu#39): read until the change has landed.
   defp roster_until(ctx, done?), do: eventually(fn -> roster(ctx) end, done?)
 
   defp workspace_until(ws, state),

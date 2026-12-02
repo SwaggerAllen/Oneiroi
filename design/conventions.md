@@ -448,6 +448,7 @@ reported when it covers nothing, and the first set is:
 | `license` | the SDK's dependency closure is permissive |
 | `skips` | every `@tag :skip` names a ticket |
 | `prompts` | no system prompt as a string literal anywhere in `lib/`: a system message is `Oneiroi.Nisaba.Prompt.message/2` over a file under `priv/prompts/` |
+| `subscriptions` | no handler or projection is strong and starts from the log's origin unless `priv/subscriptions.lock` lists it as caught up in production; the lock lists only names the tree has, each with its note (§16, apsu#39) |
 | `docs` | the documents agree with the tree: every file map glob matches and every tracked file has one owner or is listed unowned; no doc numbers two rules alike; every `name#n` and `spec §n` resolves; settings named are declared (or listed retired) and every declared setting is named in its system's doc; every table is named in its system's doc; each system doc's Boundary deps line is its export module's (apsu#37) |
 | `spec_features` | the spec's feature table is exactly the one `design/features.yaml` renders, and the YAML's rows are well formed with no id twice (apsu#38) |
 
@@ -480,3 +481,41 @@ reported when it covers nothing, and the first set is:
 - The runtime containers (OpenClaw, the browser pool, Honcho) are
   infrastructure pinned by digest, not components, and are reached only
   through adapters and ports.
+
+## 16. Subscriptions: seed from state, subscribe from now (Oneiroi's own)
+
+The log grows without bound, and every subscription that reads it from
+its first event pays for all of it. A strong one makes every strong
+dispatch on the platform wait while it does.
+
+- **A handler or projection added to an existing log is eventual and
+  starts at `:current`.** Its starting state is seeded once from the
+  tables that already hold it (a backfill job, a migration's insert, a
+  seed read off the projections), never by replaying the log:
+  `sima_qian_record_files` and its `RecordFilesBackfillWorker` are the
+  pattern. `Oneiroi.Projection` takes `consistency:` and `start_from:`
+  for it.
+- **A rebuild of an existing projection is deliberate**, and takes the
+  same pattern (a new name at `:current`, seeded from state) or runs
+  eventual while it replays; never strong from the origin under a new
+  name.
+- **Strong is for subscriptions that have caught up and that a caller
+  reads right after dispatching** (a command's response that shows the
+  row it just made). Strong only to make a test read its own write is
+  not a reason; the test reads until the change lands.
+- **The `subscriptions` audit check holds it** (§13): a subscription that
+  is strong, starts from the origin (by option or by the library's
+  default) and is not in `priv/subscriptions.lock` fails the audit. The
+  lock is every name that has caught up in production; a name goes on it
+  deliberately, with its note, once `GET /v1/ops/subscriptions` (apsu#40)
+  shows it at lag 0 there. The escape is `# oneiroi:allow subscriptions`.
+
+The failure, 2026-12-02: #169 added three subscriptions to a log months
+long, `janus_workspace_roster` (strong, `start_from: :origin`), the
+`gaia_workspace` projection and `sima_qian_workspace_readers` (both
+strong, from the origin by default). Until they caught up, about eight
+minutes and growing with the log, every strong dispatch timed out:
+sign-in answered `gaia_session_unavailable`, and judgements, schedules,
+conversations and the boot waited with it. 191e4d71 made the three
+eventual; they have since caught up and are locked as they stand, their
+start untouched, because moving it now would replay again or skip.

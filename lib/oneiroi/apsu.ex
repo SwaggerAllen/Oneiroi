@@ -6,7 +6,7 @@ defmodule Oneiroi.Apsu do
   Commanded application, Oban with the queues every system declares, the
   vault, the injected clock, and the audit checks that are Oneiroi's own
   (`gates`, `skips`, `tables`, `free_text`,
-  `error_site`, `projector_scope`, `docs`, `spec_features`).
+  `error_site`, `projector_scope`, `subscriptions`, `docs`, `spec_features`).
   """
   use Oneiroi.System, slug: :apsu
 
@@ -20,6 +20,7 @@ defmodule Oneiroi.Apsu do
   alias Oneiroi.Apsu.Queue
   alias Oneiroi.Apsu.SpanReads
   alias Oneiroi.Apsu.Spans
+  alias Oneiroi.Apsu.SubscriptionLag
   alias Oneiroi.Apsu.Vault
 
   @impl Oneiroi.Component
@@ -280,6 +281,9 @@ defmodule Oneiroi.Apsu do
       {Oneiroi.Apsu.Policies.ProjectorScope, "lib/oneiroi/*/projectors/*.ex",
        policy:
          "conventions §12: a projector's query names its tenant, because it runs under the platform scope"},
+      {Oneiroi.Apsu.Policies.Subscriptions, "lib/**/*.ex",
+       policy:
+         "conventions §16: a subscription new to the log is not strong from its origin; priv/subscriptions.lock names the ones caught up (apsu#39)"},
       {Oneiroi.Apsu.Policies.Docs, "systems/*.md",
        policy:
          "CLAUDE.md, docs move with the code: file maps, decision ids, citations, settings, tables and Boundary deps agree with the tree (apsu#37)"},
@@ -361,6 +365,10 @@ defmodule Oneiroi.Apsu do
   @doc "The slowest span rows in a window (apsu#28): `hours`, `name`, `kind`, `subject`, `trace_id`, `min_ms`, `limit`."
   @spec spans(map()) :: [map()]
   defexport(spans(filters), do: SpanReads.spans(filters))
+
+  @doc "How far each subscription is behind the log (apsu#40): the head, and each one's position and lag, the furthest behind first."
+  @spec subscription_lag() :: {:ok, map()} | {:error, Error.t()}
+  defexport(subscription_lag(), do: SubscriptionLag.report())
 
   @doc "The span rows summarised by unit of work in a window (apsu#28): count, p50, p95, longest, mean query time, pool wait and queries."
   @spec span_summary(map()) :: [map()]

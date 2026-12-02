@@ -1,0 +1,63 @@
+# The subscriptions that have caught up with the log in production
+# (conventions §16, apsu#39; read by `mix oneiroi.audit`'s `subscriptions`
+# check, Oneiroi.Apsu.Policies.Subscriptions).
+#
+# Why a list: a strong subscription that starts from the origin holds every
+# strong dispatch on the platform until it has replayed the whole log. On
+# 2026-12-02 three new ones held sign-in for about eight minutes. A name on
+# this list has already caught up, so its being strong costs nothing at
+# boot; a name not on it is new, and new is eventual from :current, seeded
+# from the tables (or, rarely, a deliberate rebuild that runs eventual).
+#
+# Built 2026-12-01 from every subscription name in lib/ on claude/house-130,
+# each one in production on main. One name a line, its note after a #.
+# Adding a name is a deliberate act with its own note: the date it caught
+# up in production, and how that was seen (GET /v1/ops/subscriptions, lag 0).
+# A renamed subscription is a new subscription and starts again from here.
+
+agathos_daimon_asks          # in production on main before 2026-12-01
+agathos_daimon_plugins       # in production on main before 2026-12-01
+agathos_daimon_residents     # in production on main before 2026-12-01
+brain_triage                 # in production on main before 2026-12-01
+ethos_character              # in production on main before 2026-12-01
+eunomia_judgement            # in production on main before 2026-12-01
+eunomia_regression           # in production on main before 2026-12-01
+gaia_accounts                # in production on main before 2026-12-01
+gaia_feedback                # in production on main before 2026-12-01
+gaia_household               # in production on main before 2026-12-01
+gaia_household_members       # in production on main before 2026-12-01
+gaia_invite                  # in production on main before 2026-12-01
+gaia_platform                # in production on main before 2026-12-01
+gaia_rounds                  # in production on main before 2026-12-01
+gaia_witnessing              # in production on main before 2026-12-01
+glitnir_reports              # in production on main before 2026-12-01
+huginn_muninn_audits         # in production on main before 2026-12-01
+janus_step_threads           # in production on main before 2026-12-01
+janus_succession             # in production on main before 2026-12-01
+janus_threads                # in production on main before 2026-12-01
+kumbukumbu_conversations     # in production on main before 2026-12-01
+kumbukumbu_edges_2           # in production on main before 2026-12-01
+kumbukumbu_memory            # in production on main before 2026-12-01
+kumbukumbu_reacts            # in production on main before 2026-12-01
+nisaba_ledger                # in production on main before 2026-12-01
+nisaba_subscription          # in production on main before 2026-12-01
+seshat_journal               # in production on main before 2026-12-01
+seshat_kinds                 # in production on main before 2026-12-01
+seshat_library               # in production on main before 2026-12-01
+seshat_pieces                # in production on main before 2026-12-01
+seshat_queue_index           # in production on main before 2026-12-01
+seshat_scenes                # in production on main before 2026-12-01
+seshat_theme                 # in production on main before 2026-12-01
+seshat_versions              # in production on main before 2026-12-01
+sima_qian_record_files       # in production on main before 2026-12-01
+sunna_queue                  # in production on main before 2026-12-01
+sunna_queue_release          # in production on main before 2026-12-01
+sunna_schedules              # in production on main before 2026-12-01
+sunna_wakes                  # in production on main before 2026-12-01
+sunna_work                   # in production on main before 2026-12-01
+xenia_correspondence         # in production on main before 2026-12-01
+xenia_presence               # in production on main before 2026-12-01
+xenia_routes                 # in production on main before 2026-12-01
+gaia_workspace               # #169; caught up in production after the 2026-12-02 replay, eventual since 191e4d71
+janus_workspace_roster       # #169; caught up in production after the 2026-12-02 replay, eventual since 191e4d71
+sima_qian_workspace_readers  # #169; caught up in production after the 2026-12-02 replay, eventual since 191e4d71

@@ -24,18 +24,26 @@ defmodule Oneiroi.Projection do
     # Strong unless the projection says otherwise. A projection added to a
     # long-lived log replays it from the origin; while it does, a strong
     # one holds every strong dispatch on the platform (sign-in included),
-    # as the workspace roster did on 2026-12-02 (apsu#37).
+    # as the workspace roster did on 2026-12-02 (conventions §16, apsu#39).
     consistency = Keyword.get(opts, :consistency, :strong)
+    # From the log's first event unless the projection says otherwise. A
+    # projection new to a long log starts at `:current`, eventual, and is
+    # seeded once from the tables that already hold its state
+    # (conventions §16): replaying the whole log is a cost that grows
+    # without bound.
+    start_from = Keyword.get(opts, :start_from, :origin)
 
     quote do
       # Atoms rather than aliases, for the reason `Oneiroi.Router` gives:
       # both are read when the projector runs, and a literal alias here
       # would put every projector on the compile-connected graph.
+      # oneiroi:allow subscriptions: the macro forwards its caller's options; each caller is read
       use Commanded.Projections.Ecto,
         application: Module.concat([Oneiroi, Commanded]),
         repo: Module.concat([Oneiroi, Repo]),
         name: unquote(name),
-        consistency: unquote(consistency)
+        consistency: unquote(consistency),
+        start_from: unquote(start_from)
 
       import Oneiroi.Projection, only: [fold: 3]
 

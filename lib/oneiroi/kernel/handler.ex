@@ -21,6 +21,7 @@ defmodule Oneiroi.Handler do
     {replays, opts} = Keyword.pop(opts, :replays, false)
 
     quote do
+      # oneiroi:allow subscriptions: the macro forwards its caller's options; each caller is read
       use Commanded.Event.Handler, unquote(opts)
       @oneiroi_handler_replays unquote(replays)
       @before_compile Oneiroi.Handler

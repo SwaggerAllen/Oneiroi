@@ -33,8 +33,11 @@ defmodule Oneiroi.Janus.Roster do
   use Oneiroi.Handler,
     application: Oneiroi.Commanded,
     name: "janus_workspace_roster",
-    # Eventual (apsu#37): it replays the whole log from the origin, and a
-    # strong handler catching up holds every strong dispatch meanwhile.
+    # Eventual (conventions §16, apsu#39): it replayed the whole log from the
+    # origin, and a strong handler catching up held every strong dispatch
+    # meanwhile (2026-12-02). Caught up in production and locked in
+    # priv/subscriptions.lock; the start stays :origin, since moving it
+    # now would either replay again or skip.
     consistency: :eventual,
     start_from: :origin
 

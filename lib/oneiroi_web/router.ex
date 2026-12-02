@@ -154,6 +154,7 @@ defmodule OneiroiWeb.Router do
       post("/ops/queue", OpsController, :raise_item)
       post("/ops/queue/:number/close", OpsController, :close_item)
       get("/ops/spans/summary", OpsController, :span_summary)
+      get("/ops/subscriptions", OpsController, :subscriptions)
       get("/residents/:id/ops/heartbeats", OpsController, :heartbeats)
       get("/platform", OperatorController, :show)
       put("/platform/gate", OperatorController, :set_gate)
