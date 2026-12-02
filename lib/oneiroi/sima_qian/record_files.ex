@@ -60,18 +60,14 @@ defmodule Oneiroi.SimaQian.RecordFiles do
   @doc "A session key or turn ref as one path segment."
   @spec segment(String.t()) :: String.t()
   def segment(name) when is_binary(name) do
-    if Regex.match?(~r/\A[A-Za-z0-9][A-Za-z0-9_-]*\z/, name) do
-      name
-    else
-      # A kept segment never holds `.`, so an escaped one never names it.
-      "x." <>
-        for <<c <- name>>, into: "" do
-          if c in ?a..?z or c in ?A..?Z or c in ?0..?9,
-            do: <<c>>,
-            else: "." <> Base.encode16(<<c>>)
-        end
-    end
+    # A kept segment never holds `.`, so an escaped one never names it.
+    if Regex.match?(~r/\A[A-Za-z0-9][A-Za-z0-9_-]*\z/, name),
+      do: name,
+      else: "x." <> for(<<c <- name>>, into: "", do: escaped(c))
   end
+
+  defp escaped(c) when c in ?a..?z or c in ?A..?Z or c in ?0..?9, do: <<c>>
+  defp escaped(c), do: "." <> Base.encode16(<<c>>)
 
   # The segment before sima-qian#80, kept to find a file rendered there.
   defp legacy_segment(name) do
