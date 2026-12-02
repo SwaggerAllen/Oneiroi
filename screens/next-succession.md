@@ -371,9 +371,10 @@ The witness's rulings the screens hold to:
   does, so the witness knows what she can do; nothing here acts for her.
 
 - **Its workspace** (`workspace`, `workspace/records/…`, `workspace/work/…`; janus#102,
-  #103, seshat#118). Reached from the overview's **Whose move** card,
-  **Its workspace: posts, C0's copies and its records ›**, while its
-  workspace is open (from her yes; a dry run's is removed at its end).
+  #103, seshat#118). Not linked from any screen (the witness,
+  2026-12-02: everything in it is reachable from the other screens, and
+  it has no way back out); it renders at its route while the workspace
+  is open (from her yes; a dry run's is removed at its end).
   The house's own screens mounted over the succession's repository by a
   space (`client/src/next/house/space.ts`): **Posts** is the house's
   Chat (`Threads`) over its threads, a post and a reply sent to its own
