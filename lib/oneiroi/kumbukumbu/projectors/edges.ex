@@ -73,16 +73,13 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Edges do
   # record, which never changes it; a resident with none cites nothing.
   defp cited_bookmarks(text, resident_id) do
     case Ref.bookmark_numbers(text) do
-      [] ->
-        []
-
-      cited ->
-        case AgathosDaimon.fetch(resident_id) do
-          {:ok, %{slug: slug}} -> for {^slug, n} <- cited, do: n
-          _gone -> []
-        end
+      [] -> []
+      cited -> own(cited, AgathosDaimon.fetch(resident_id))
     end
   end
+
+  defp own(cited, {:ok, %{slug: slug}}), do: for({^slug, n} <- cited, do: n)
+  defp own(_cited, _gone), do: []
 
   defp citation_b, do: Config.fetch!(:kumbukumbu, :edge_citation_permille) / 1000
 

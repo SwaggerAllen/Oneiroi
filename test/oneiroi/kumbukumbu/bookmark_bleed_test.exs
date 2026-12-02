@@ -32,6 +32,7 @@ defmodule Oneiroi.Kumbukumbu.BookmarkBleedTest do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures
+  alias Oneiroi.Janus.C0
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.Store
   alias Oneiroi.Nisaba.Provider.Fake
@@ -131,7 +132,7 @@ defmodule Oneiroi.Kumbukumbu.BookmarkBleedTest do
     end
 
     {bundle, _digest} =
-      Oneiroi.Janus.C0.render(
+      C0.render(
         lily.id,
         [item.("#{s.slug}:bookmark/8", 1), item.("#{lily.slug}:bookmark/8", 2)],
         nil

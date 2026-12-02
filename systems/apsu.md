@@ -26,6 +26,7 @@ paths:
   - priv/subscriptions.lock
   - test/support/**
   - test/oneiroi/kernel/**
+  - test/fixtures/ref/**
   - test/oneiroi/apsu/**
   - test/oneiroi_web/health_test.exs
   - test/oneiroi_web/channels/resident_channel_test.exs
