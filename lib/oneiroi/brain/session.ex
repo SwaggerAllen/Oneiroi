@@ -392,6 +392,8 @@ defmodule Oneiroi.Brain.Session do
 
     @impl GenServer
     def handle_cast({:sandbox_callers, callers}, state) do
+      Process.put(:oneiroi_sandbox_routed, true)
+
       Process.put(
         :"$callers",
         Enum.map(callers, &(&1 |> String.to_charlist() |> :erlang.list_to_pid()))

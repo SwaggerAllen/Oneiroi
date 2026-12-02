@@ -51,6 +51,8 @@ defmodule Oneiroi.SandboxCallers do
         if Enum.any?(pids, &Process.alive?/1) do
           previous = Process.get(:"$callers")
           Process.put(:"$callers", pids)
+          # Marks the borrow, so a statement budget does not count it as the test's own.
+          Process.put(:oneiroi_sandbox_routed, true)
 
           try do
             fun.()
@@ -65,6 +67,8 @@ defmodule Oneiroi.SandboxCallers do
                 do: :ok,
                 else: reraise(error, __STACKTRACE__)
           after
+            Process.delete(:oneiroi_sandbox_routed)
+
             if previous,
               do: Process.put(:"$callers", previous),
               else: Process.delete(:"$callers")

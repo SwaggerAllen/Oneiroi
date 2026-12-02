@@ -70,8 +70,13 @@ defmodule Oneiroi.StatementBudget do
   # test's, and the budgets flaked by a statement or two under load
   # (three on 2026-11-16). The caller's own, and its tasks' ($callers).
   @doc false
+  # A projector, handler or session folding on the test's sandbox borrows
+  # its `$callers` (`Oneiroi.SandboxCallers`, spike A4) and is not ours.
   def ours?(parent),
-    do: self() == parent or parent in (Process.get(:"$callers") || [])
+    do:
+      self() == parent or
+        (parent in (Process.get(:"$callers") || []) and
+           not Process.get(:oneiroi_sandbox_routed, false))
 
   @doc "Asserts `fun` issues at most `max` statements, naming the count when it does not."
   @spec assert_statements(non_neg_integer(), (-> result)) :: result when result: term()

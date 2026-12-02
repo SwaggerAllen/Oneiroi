@@ -1,6 +1,13 @@
 defmodule OneiroiWeb.HealthTest do
   use OneiroiWeb.ConnCase, async: true
 
+  # SPIKE (refactor A4): the suite's sandbox is manual now; this read the
+  # database through an auto checkout before, outside every sandbox.
+  setup do
+    pid = Ecto.Adapters.SQL.Sandbox.start_owner!(Oneiroi.Repo, shared: false)
+    on_exit(fn -> Ecto.Adapters.SQL.Sandbox.stop_owner(pid) end)
+  end
+
   test "/health reports the sha and every system's readiness", %{conn: conn} do
     conn = get(conn, "/health")
 
