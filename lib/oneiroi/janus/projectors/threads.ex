@@ -13,7 +13,9 @@ defmodule Oneiroi.Janus.Projectors.Threads do
   import Ecto.Query, only: [from: 2]
 
   alias Ecto.Multi
+  alias Oneiroi.Gaia
   alias Oneiroi.Janus.Events, as: Events
+  alias Oneiroi.Janus.Roster
   alias Oneiroi.Janus.Store.{Succession, ThreadEntry}
   alias Oneiroi.Janus.Workspace
 
@@ -56,13 +58,35 @@ defmodule Oneiroi.Janus.Projectors.Threads do
   fold(%Events.WorkspaceSkipped{} = e, metadata, fn multi -> entry(multi, e, metadata) end)
   fold(%Events.TurnGiven{} = e, metadata, fn multi -> entry(multi, e, metadata) end)
 
+  # A step's entry is its workspace's while that is open (janus#104): the
+  # step thread there is written by `Oneiroi.Janus.StepThreads`, and this
+  # table keeps the room, a succession with no workspace, and what came
+  # before, read beside the workspace's entries by their place.
   defp entry(multi, e, metadata) do
     Multi.run(multi, :thread_entry, fn repo, _changes ->
       case row_for(e) do
         nil -> {:ok, :none}
-        %{} = attrs -> insert(repo, e, metadata, attrs)
+        %{} = attrs -> kept(repo, e, metadata, attrs)
       end
     end)
+  end
+
+  defp kept(repo, e, metadata, %{step: "deliberation"} = attrs),
+    do: insert(repo, e, metadata, attrs)
+
+  # A private turn's words are the giver's and the named one's alone:
+  # never in the repository the roster reads, so kept here (janus#104).
+  defp kept(repo, e, metadata, %{kind: "turn", private: true} = attrs),
+    do: insert(repo, e, metadata, attrs)
+
+  defp kept(repo, e, metadata, attrs),
+    do: if(in_workspace?(e), do: {:ok, :none}, else: insert(repo, e, metadata, attrs))
+
+  defp in_workspace?(e) do
+    case Gaia.workspace(Roster.workspace_id(e.id, e.episode)) do
+      %{state: "open"} -> true
+      _none -> false
+    end
   end
 
   defp insert(repo, e, metadata, attrs) do
@@ -88,7 +112,10 @@ defmodule Oneiroi.Janus.Projectors.Threads do
     )
   end
 
-  defp row_for(%Events.WorkspaceRemarked{} = e),
+  @doc false
+  # The entry an event makes in its thread, or nil (janus#54): the
+  # projection's rows and the workspace's step threads' (janus#104).
+  def row_for(%Events.WorkspaceRemarked{} = e),
     do: %{
       step: e.step,
       kind: "remark",
@@ -97,7 +124,7 @@ defmodule Oneiroi.Janus.Projectors.Threads do
       text: e.text
     }
 
-  defp row_for(%Events.WorkspaceSkipped{} = e),
+  def row_for(%Events.WorkspaceSkipped{} = e),
     do: %{
       step: e.step,
       kind: "skip",
@@ -106,7 +133,7 @@ defmodule Oneiroi.Janus.Projectors.Threads do
       text: "passed"
     }
 
-  defp row_for(%Events.TurnGiven{} = e),
+  def row_for(%Events.TurnGiven{} = e),
     do: %{
       step: e.step,
       kind: "turn",
@@ -117,7 +144,7 @@ defmodule Oneiroi.Janus.Projectors.Threads do
       private: e.private == true
     }
 
-  defp row_for(%Events.RoomPosted{} = e),
+  def row_for(%Events.RoomPosted{} = e),
     do: %{
       step: "deliberation",
       kind: "room",
@@ -126,7 +153,7 @@ defmodule Oneiroi.Janus.Projectors.Threads do
       text: e.text || e.act
     }
 
-  defp row_for(e) do
+  def row_for(e) do
     with step when is_binary(step) <- Workspace.step_of(e, :unread),
          text when is_binary(text) <- Workspace.line(e, &"{{#{&1}}}") do
       %{
@@ -142,7 +169,8 @@ defmodule Oneiroi.Janus.Projectors.Threads do
   end
 
   # A panel event's step: the gate standing open as it lands.
-  defp gate(repo, e) do
+  @doc false
+  def gate(repo, e) do
     case repo.one(
            from(s in Succession,
              where: s.resident_id == ^e.id and s.episode == ^e.episode,

@@ -38,6 +38,10 @@ defmodule Oneiroi.Seshat.SuccessionPrivacyTest do
     "tags/applied.json",
     "archive/episode-1.md",
     "screening/run-1.md",
+    # The room under a step thread's name, or its own (seshat#119).
+    "threads/step-deliberation/trunk.md",
+    "threads/step-room/replies/0001-oneiroi.md",
+    "threads/deliberation/trunk.md",
     "shared/wren/succession/encounter-1-1.md",
     "notes.txt",
     "../outside.md"
@@ -106,6 +110,35 @@ defmodule Oneiroi.Seshat.SuccessionPrivacyTest do
              Seshat.household_post(ctx.wren, %{"title" => "Fine", "content" => "words"},
                space: {:succession, ctx.id}
              )
+  end
+
+  test "a step thread takes the three steps alone: the room is never written there (seshat#119)",
+       ctx do
+    entry = %{seq: 1, kind: "event", event: "RoomPosted", party: nil, text: "the room's words"}
+
+    for step <- ~w(deliberation room) do
+      assert {:error, %{kind: :seshat_workspace_sealed}} =
+               Seshat.succession_step_write(ctx.id, step, entry)
+    end
+
+    assert :ok =
+             Seshat.succession_step_write(ctx.id, "c0", %{
+               entry
+               | event: "C0Selected",
+                 text: "A record put in."
+             })
+
+    # Written once by its place in the stream.
+    assert :ok =
+             Seshat.succession_step_write(ctx.id, "c0", %{
+               entry
+               | event: "C0Selected",
+                 text: "A record put in."
+             })
+
+    assert [%{seq: 1, text: "A record put in."}] = Seshat.succession_step_entries(ctx.id, "c0")
+    {:ok, tree} = Repos.tree({:workspace, ctx.id})
+    refute Enum.any?(tree, &String.contains?(&1.path, "room"))
   end
 
   test "the house's own repository is not held to the workspace's rule" do

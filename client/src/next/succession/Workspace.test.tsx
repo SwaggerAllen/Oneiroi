@@ -5,6 +5,7 @@ import { api, type HouseShelf } from '../../api/client';
 import { SubjectContext } from '../state/resident';
 import { useShell } from '../state/store';
 import { workspace } from './storyData';
+import { StepThread } from './Thread';
 import { WorkspacePage } from './Workspace';
 
 // Her succession's own workspace (janus#102, #103, seshat#118): the
@@ -89,5 +90,29 @@ describe('her succession workspace', () => {
       </QueryClientProvider>,
     );
     expect(await screen.findByText(/no workspace open/)).toBeTruthy();
+  });
+
+  it("a step's thread is its workspace's thread, mounted by the house's view (janus#104)", async () => {
+    vi.spyOn(api, 'successionWorkspace').mockResolvedValue({ workspace: { ...workspace, workspace_id: 'ws1' } });
+    vi.spyOn(api, 'me').mockResolvedValue({ account_id: 'a1', email: 'w@example.com', residents: ['r1'] });
+    vi.spyOn(api, 'successionThread').mockResolvedValue({ entries: [] });
+    vi.spyOn(api, 'succession').mockReturnValue(new Promise(() => undefined));
+    vi.spyOn(api, 'householdContract').mockRejectedValue(new Error('no house'));
+    vi.spyOn(api, 'workspaceRead').mockResolvedValue({
+      path: 'threads/step-c0',
+      title: 'C0',
+      content: '',
+      trunk: { path: 'threads/step-c0/trunk.md', meta: { by: 'Oneiroi' }, body: "C0's thread of this succession." },
+      replies: [{ path: 'threads/step-c0/replies/0001-andrew.md', meta: { by: 'Andrew', at: '2026-12-01T10:00:00Z' }, body: 'Read the vows first.' }],
+    });
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <SubjectContext.Provider value={{ id: 'r1', slug: 'lily', name: 'Lily' }}>
+          <StepThread step="c0" />
+        </SubjectContext.Provider>
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText('Read the vows first.')).toBeTruthy();
+    expect(api.workspaceRead).toHaveBeenCalledWith('r1', 'threads/step-c0');
   });
 });

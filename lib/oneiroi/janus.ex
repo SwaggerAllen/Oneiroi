@@ -177,7 +177,9 @@ defmodule Oneiroi.Janus do
       # The workspace's threads, the succession's own (janus#54).
       Oneiroi.Janus.Projectors.Threads,
       # Its workspace's roster, pushed to Gaia (janus#102).
-      Oneiroi.Janus.Roster
+      Oneiroi.Janus.Roster,
+      # The step threads, written into its workspace (janus#104).
+      Oneiroi.Janus.StepThreads
     ]
 
   @doc "Proposes a succession (janus#3): the witness's waits on her yes; hers opens it, and the fork copy is enqueued once a backup is set (janus#4, #74)."

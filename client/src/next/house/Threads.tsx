@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
-import { api, type HouseDoc, type HousePost, type HouseRoundThread, type HouseThreadSummary, type HouseWorking } from '../../api/client';
+import { api, RequestFailed, type HouseDoc, type HousePost, type HouseRoundThread, type HouseThreadSummary, type HouseWorking } from '../../api/client';
 import * as chat from '../chat/chat.css';
 import * as tabCss from '../chat/chatTab.css';
 import { Markdown } from '../chat/Markdown';
@@ -228,10 +228,23 @@ function InRounds({ rounds }: { rounds: HouseRoundThread }) {
   );
 }
 
+/**
+ * One thread of a space read whole, as the Chat opens it in place
+ * (seshat#119): a succession's step thread mounts it over its workspace,
+ * pushed on its channel. Writing in it is the mounting screen's.
+ */
+export function ThreadView({ space, path }: { space: Space; path: string }) {
+  const me = useQuery({ queryKey: ['me'], queryFn: api.me });
+  useWorkspaceLive(space);
+  return <Opened path={path} accountId={me.data?.account_id} space={space} />;
+}
+
 /** One thread, in place: its trunk, each reply as a message, a ballot's vote. */
 function Opened({ path, accountId, space }: { path: string; accountId?: string; space: Space }) {
   const doc = useQuery({ queryKey: threadKeyIn(space, path), queryFn: () => spaceApi(space).read(path) });
-  if (doc.isError) return <p className={chat.system}>The thread could not be read.</p>;
+  // A succession's step thread opens at its first entry: before it, nothing is there.
+  if (doc.isError)
+    return <p className={chat.system}>{doc.error instanceof RequestFailed && doc.error.status === 404 ? 'Nothing here yet.' : 'The thread could not be read.'}</p>;
   if (!doc.data) return <p className={chat.system}>Reading the thread…</p>;
   return <Body doc={doc.data} path={path} accountId={accountId} house={space.kind === 'house'} />;
 }

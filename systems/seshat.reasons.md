@@ -937,3 +937,6 @@ C0's copies are the house's promotion in all but its publication: the copy, its 
 
 ## #118
 The house's Chat lists its threads from the shelf, and a succession's workspace had every route but that one, so its screens could not list what its roster posts. One shelf with a space keeps one reading of threads and documents for both, as the rest of #114 did; the client takes the same seam, a space on the house's screens, rather than a second set of screens for the same files.
+
+## #119
+The house's threads are files with one shape, and a succession's step threads are the same kind of thing: an event feed with talk. Writing them through the house's thread files makes them readable by every read the workspace has, with their history in git, while the decision of whose turn it is stays with the system whose rule it is. The guard names the room by every name a thread could give it, because a careless id is how a sealed thing would leak into a repository every member reads.

@@ -378,8 +378,16 @@ The witness's rulings the screens hold to:
   there, and no adding or editing documents. Its two tabs take the
   shell's bar at the bottom. The C0 page's **Open the copy in its
   workspace ›** opens a promoted item's copy there; an item from before,
-  or a house record, opens where it did. The room, the packet, blind
-  judging and the step threads keep their own screens.
+  or a house record, opens where it did. The room, the packet and blind
+  judging keep their own screens.
+- **A step's thread** (`pool/thread`, `questions/thread`, `c0/thread`;
+  janus#104). With its workspace open, the thread is the house's thread
+  view (`ThreadView`) of `threads/step-<step>` there, mounted by a space
+  and pushed on its channel; below it, folded, every entry as the
+  succession reads it, those from before the move included. Saying
+  something and giving a turn stay the succession's own (its rounds).
+  With no workspace (a succession from before, or one with no house),
+  the list as before. The room's thread keeps its own screens.
 
 ## Its touches on the app
 

@@ -389,8 +389,11 @@ defmodule Oneiroi.Seshat.Household.Files do
   # tags and the archive stay in the succession's own tables. A write to a
   # workspace takes only what the house's code writes there: its threads,
   # shared copies, household documents, kind descriptors and WORKSPACE.md.
+  # The room (janus#16, #54) under any name a thread could take for it,
+  # a step thread's among them (seshat#119).
   @sealed ~w(succession packet packets room rooms run runs baseline baselines judgment judgments
-             judging blind letters tags archive screening)
+             judging blind letters tags archive screening deliberation step-room
+             step-deliberation)
 
   @doc false
   def unsealed({:workspace, _id}, changes) do

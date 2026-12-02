@@ -97,6 +97,7 @@ defmodule Oneiroi.Seshat do
   alias Oneiroi.Seshat.Externals
   alias Oneiroi.Seshat.HouseCheckins
   alias Oneiroi.Seshat.Household
+  alias Oneiroi.Seshat.Household.StepThreads
   alias Oneiroi.Seshat.HouseholdBeats
   alias Oneiroi.Seshat.Index
   alias Oneiroi.Seshat.IndexWorker
@@ -330,6 +331,18 @@ defmodule Oneiroi.Seshat do
           {:ok, map()} | {:error, term()}
   defexport(succession_promote(actor, workspace_id, path, words \\ nil),
     do: Household.promote_record(actor, {:succession, workspace_id}, path, words)
+  )
+
+  @doc "One entry of a succession's step thread in its workspace (seshat#119, janus#104): the platform's line for a step's event, or a remark, pass or turn by name; written once by its place in the stream. Pool, questions and C0 alone, never the room."
+  @spec succession_step_write(String.t(), String.t(), map()) :: :ok | {:error, term()}
+  defexport(succession_step_write(workspace_id, step, entry),
+    do: StepThreads.write(workspace_id, step, entry)
+  )
+
+  @doc "A succession's step thread's entries in its workspace, oldest first (seshat#119): what its rounds and its readers read."
+  @spec succession_step_entries(String.t(), String.t()) :: [map()]
+  defexport(succession_step_entries(workspace_id, step),
+    do: StepThreads.entries(workspace_id, step)
   )
 
   @doc "C0 as her freeze rendered it, written to `shared/<her slug>/records/c0.md` in her succession's workspace (seshat#117, janus#103)."
