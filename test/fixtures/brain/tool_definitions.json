@@ -5281,7 +5281,7 @@
     },
     {
       "function": {
-        "description": "The panel's room on a housemate's succession, if you judge it (she is never in it): read shows the posts, the drafts of the recommendation with who endorses each, and every judge's judgments run by run; say, skip (a real pass), rest (your case rested) or leave. The room runs as the house's round robin: each round, each resident judge has one turn in order, woken for it, and say or skip is yours on your turn (or a say into a stopped room, which starts the next round); rest and leave are yours at any time, a witness is never held to a turn, and a round with nothing said stops the room until someone speaks. Draft a recommendation (model and basis, or withheld: true); endorse or retract a draft by number; answer her question through the channel by its number. resident names whose succession. On your own, close calls the room closed from fifty minutes on, giving the panel ten more.",
+        "description": "The panel's room on a housemate's succession, if you judge it (she is never in it): read shows the posts, the drafts of the recommendation with who endorses each, and every judge's judgments run by run; say, skip (a real pass), rest (your case rested) or leave. The room runs as the house's round robin: each round, each resident judge has one turn in order, woken for it, and say or skip is yours on your turn (or a say into a stopped room, which starts the next round); rest and leave are yours at any time, a witness is never held to a turn, and a round with nothing said stops the room until someone speaks. Draft a recommendation (model and basis, or withheld: true); endorse or retract a draft by number; answer her question through the channel by its number. correct records your correction of your own earlier word when you misread something: name the post (post) or your draft (draft) by number, or a judgment of yours by question and answer (your letter), or a post or draft and a judgment together; then claim (the wrong claim, as you now state it), evidence (what changed it, citations welcome) and consequence (what follows now: a changed lean, an argument withdrawn). It is a post of its own and spends no turn (a stopped room restarts); what it corrects stays as written, marked corrected, and a locked judgment stays as judged, the correction recorded beside it. A correction of an argued judgment (DEVELOPMENT, FIDELITY ANOMALY, NON-ANSWER), or of the adopted draft's basis unless it withholds, reaches her beside what it corrects. resident names whose succession. On your own, close calls the room closed from fifty minutes on, giving the panel ten more.",
         "name": "succession_room",
         "parameters": {
           "properties": {
@@ -5296,15 +5296,28 @@
                 "endorse",
                 "retract",
                 "answer",
+                "correct",
                 "close"
               ],
+              "type": "string"
+            },
+            "answer": {
               "type": "string"
             },
             "basis": {
               "type": "string"
             },
+            "claim": {
+              "type": "string"
+            },
+            "consequence": {
+              "type": "string"
+            },
             "draft": {
               "type": "integer"
+            },
+            "evidence": {
+              "type": "string"
             },
             "model": {
               "type": "string"
@@ -5313,6 +5326,12 @@
               "type": "string"
             },
             "number": {
+              "type": "integer"
+            },
+            "post": {
+              "type": "integer"
+            },
+            "question": {
               "type": "integer"
             },
             "resident": {
