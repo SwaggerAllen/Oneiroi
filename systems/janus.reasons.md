@@ -337,3 +337,5 @@ The consent step woke both parties at once and checked only the succession's sta
 ## #117
 A strong handler that shells out to git turns every strong dispatch on the platform into a wait on disk: sign-in, chat turns and the house queue all queued behind a judge's remark being committed. The reason it was strong, the round reading the remark at once, belongs to three acts only: a remark, a pass and a turn. Read-your-writes by name, for those three, costs only them; the rest of the platform stops paying for a succession's paperwork.
 
+## #118
+Between the first attempt's failure and the second attempt's success, the page showed three steps as open that #39 refused, plus a failure and a retry card below them that was easy to miss, and her status said nothing of the fork at all. Each piece was true alone; together they read as "open, but you can't remake the fork". The state of the copy everything runs on belongs where the stage is said.

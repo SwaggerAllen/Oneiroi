@@ -6,7 +6,11 @@ defmodule Oneiroi.AgathosDaimon.Router do
     prefix: "resident-",
     commands: "Oneiroi.AgathosDaimon.Commands",
     dispatching:
-      ~w(CreateResident MintId PauseResident WakeResident TransferCustody SetExportWall ImportResident MarkFork RecordSuccession RecordExport RecordBackup RecordMismatch SetRecordsRemote RecordRemoteCheck WriteFile RecordFirstContact ProposeSoulEdit AcceptSoulEdit DeclineSoulEdit WithdrawSoulEdit PinModel RecordModelTold RegisterAdapter RevokeAdapter SetTimezone LapseResident ResumeResident ProposeContract AgreeContract DeclineContract ProposeCustodyTransfer AcceptCustodyTransfer DeclineCustodyTransfer WithdrawCustodyTransfer CompleteImport RecordImportTold RecordProposalsTold RecordContinuationAsk RenewContract MoveSwitchToSafety WriteSelfLetter SetStateLine ClearStateLine DeliverSelfLetters ReadSelfLetters MarkSelfLettersExported RecordGiftRead AwakenResident ReturnToFormation DiscardResident RetireIdentityFile RestoreIdentityFile AnnotateSoulLine)
+      ~w(CreateResident MintId PauseResident WakeResident TransferCustody SetExportWall ImportResident MarkFork RecordSuccession RecordExport RecordBackup RecordMismatch SetRecordsRemote RecordRemoteCheck WriteFile RecordFirstContact ProposeSoulEdit AcceptSoulEdit DeclineSoulEdit WithdrawSoulEdit PinModel RecordModelTold RegisterAdapter RevokeAdapter SetTimezone LapseResident ResumeResident ProposeContract AgreeContract DeclineContract ProposeCustodyTransfer AcceptCustodyTransfer DeclineCustodyTransfer WithdrawCustodyTransfer CompleteImport RecordImportTold RecordProposalsTold RecordContinuationAsk RenewContract MoveSwitchToSafety WriteSelfLetter SetStateLine ClearStateLine DeliverSelfLetters ReadSelfLetters MarkSelfLettersExported RecordGiftRead AwakenResident ReturnToFormation DiscardResident RetireIdentityFile RestoreIdentityFile AnnotateSoulLine),
+    # A fork's mark loads the copy's whole history, every event of hers,
+    # with no snapshot to start from: five minutes, in the fork's job,
+    # never a request (agathos-daimon#67).
+    timeouts: [{"MarkFork", 300_000}]
 
   alias Oneiroi.AgathosDaimon.Error
 

@@ -93,6 +93,12 @@ defmodule Oneiroi.Router do
             do: {Module.concat([namespace, name]), handlers}
       )
 
+    timeouts =
+      Map.new(
+        for {name, ms} <- Keyword.get(opts, :timeouts, []),
+            do: {Module.concat([namespace, name]), ms}
+      )
+
     waited =
       for {command, handlers} <- waiting do
         quote do
@@ -114,6 +120,11 @@ defmodule Oneiroi.Router do
       # Read by `dispatch_sited/1`: the eventual handlers a command waits
       # on by name (`Oneiroi.Awaited`, apsu#41).
       @oneiroi_router_awaiting unquote(Macro.escape(awaiting))
+
+      # Read by `dispatch_sited/1`: a command given longer than Commanded's
+      # five seconds to run on its aggregate (apsu#48), one that loads a
+      # whole copied history in a background job (agathos-daimon#67).
+      @oneiroi_router_timeouts unquote(Macro.escape(timeouts))
 
       # Read by the records export's test (sima-qian#20): every stream a
       # router writes is either exported or excluded by name, so a new
@@ -150,7 +161,13 @@ defmodule Oneiroi.Router do
         def dispatch_sited(command) do
           awaiting = Map.get(@oneiroi_router_awaiting, command.__struct__, [])
 
-          case Oneiroi.Awaited.dispatch(&__MODULE__.dispatch(command, &1), awaiting) do
+          extra =
+            case Map.get(@oneiroi_router_timeouts, command.__struct__) do
+              nil -> []
+              ms -> [timeout: ms]
+            end
+
+          case Oneiroi.Awaited.dispatch(&__MODULE__.dispatch(command, &1 ++ extra), awaiting) do
             {:ok, events} -> {:ok, events}
             {:error, %{__struct__: _, site: _}} = refused -> refused
             {:error, reason} -> {:error, failed(reason, command)}
