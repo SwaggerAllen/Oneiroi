@@ -6,7 +6,6 @@ defmodule Oneiroi.SimaQian.DavidTest do
   notes as journal entries. Every record here is synthetic, shaped like
   David's export and holding nothing of anyone's.
   """
-  # Sync: timed out under concurrent load (a whole import through git).
   use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor

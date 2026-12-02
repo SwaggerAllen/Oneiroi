@@ -4,7 +4,7 @@ defmodule Oneiroi.Janus.InvitationTest do
   done, a housemate she has not invited means one wake to invite judges;
   nobody left to invite means none. Her tools show the step.
   """
-  use Oneiroi.DataCase, async: true
+  use Oneiroi.DataCase, async: false
 
   import Ecto.Query, only: [from: 2]
 

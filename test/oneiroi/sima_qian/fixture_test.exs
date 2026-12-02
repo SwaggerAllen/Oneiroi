@@ -29,7 +29,6 @@ defmodule Oneiroi.SimaQian.FixtureTest do
   and they still replay and re-export as written, nothing parked, and the
   work aggregate passes them through (sunna#122).
   """
-  # Sync: asserts no projection parked anywhere, and another test's late event can park.
   use Oneiroi.DataCase, async: false
 
   alias Commanded.Aggregates.Aggregate

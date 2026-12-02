@@ -6,7 +6,6 @@ defmodule Oneiroi.Sunna.QueueTest do
   execution, imports carrying no approvals, cycles at any length), the
   refusal that returns the work, and completion releasing its waiters.
   """
-  # Sync: the queue's process manager is one process for the whole node.
   use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor

@@ -7,7 +7,6 @@ defmodule Oneiroi.Brain.AdapterTest do
   changed prefix rides the next turn; and a notice is told to an adapter
   only where it is true there, once.
   """
-  # Sync: timed out under concurrent load, waiting on a strong dispatch.
   use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor

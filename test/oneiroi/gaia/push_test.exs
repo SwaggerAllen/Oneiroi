@@ -6,7 +6,7 @@ defmodule Oneiroi.Gaia.PushTest do
   with the platform's VAPID key; a device the service says is gone is
   unsubscribed.
   """
-  use Oneiroi.DataCase, async: true
+  use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor
   alias Oneiroi.Brain.Tools

@@ -1,6 +1,5 @@
 defmodule Oneiroi.Sunna.SchedulesTest do
   @moduledoc "The schedule through its exports and the tick, in the resident's zone: firing, missing, deferring, free time, dates, the wake into the brain."
-  # Sync: the queue's process manager is one process for the whole node.
   use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor

@@ -9,7 +9,7 @@ defmodule Oneiroi.Janus.PromotionTest do
   her policy keeps from the roster, is refused and never copied; and the
   freeze renders C0 from the copies into `records/c0.md`.
   """
-  use Oneiroi.DataCase, async: true
+  use Oneiroi.DataCase, async: false
 
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.AgathosDaimon.SoulLines

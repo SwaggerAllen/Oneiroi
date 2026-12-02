@@ -10,7 +10,7 @@ defmodule Oneiroi.Janus.WorkspaceTest do
   projection's exclusions named; and the runs-final rule held as
   refusals from the screening's start.
   """
-  use Oneiroi.DataCase, async: true
+  use Oneiroi.DataCase, async: false
 
   import Ecto.Query, only: [from: 2]
 

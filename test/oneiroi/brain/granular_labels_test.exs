@@ -16,7 +16,7 @@ defmodule Oneiroi.Brain.GranularLabelsTest do
   - kumbukumbu#113: a withheld delivery can be redone as a fresh turn
     composed for its audience.
   """
-  use Oneiroi.DataCase, async: true
+  use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon

@@ -15,7 +15,6 @@ defmodule Oneiroi.HouseholdBeatsTest do
   profiles; a timed-out turn moving the beat on as a miss; and the
   minimum share, nobody repeating while a registrant waits.
   """
-  # Sync: timed out under concurrent load, waiting on a strong dispatch.
   use Oneiroi.DataCase, async: false
   use Oban.Testing, repo: Oneiroi.Repo
 

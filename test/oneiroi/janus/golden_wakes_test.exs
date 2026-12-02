@@ -10,7 +10,6 @@ defmodule Oneiroi.Janus.GoldenWakesTest do
 
       GOLDEN_WAKES=record mix test test/oneiroi/janus/golden_wakes_test.exs
   """
-  # Sync: timed out under concurrent load (a whole succession).
   use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Fixtures.GoldenWakes

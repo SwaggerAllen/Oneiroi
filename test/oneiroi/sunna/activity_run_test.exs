@@ -5,7 +5,6 @@ defmodule Oneiroi.Sunna.ActivityRunTest do
   ends as soon as she records the activity with her queue tools, and the
   next check starts the next of hers or rests saying why.
   """
-  # Sync: the queue's process manager is one process for the whole node.
   use Oneiroi.DataCase, async: false
 
   import Ecto.Query, only: [from: 2]

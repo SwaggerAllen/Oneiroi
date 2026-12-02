@@ -6,7 +6,7 @@ defmodule Oneiroi.Seshat.RoundRobinTest do
   silent round stops it, any member's post starts it again, and the
   witness writes pure async. The in-memory provider; no network.
   """
-  use Oneiroi.DataCase, async: true
+  use Oneiroi.DataCase, async: false
   use Oban.Testing, repo: Oneiroi.Repo
 
   alias Oneiroi.Actor

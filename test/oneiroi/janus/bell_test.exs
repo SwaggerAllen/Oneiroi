@@ -5,7 +5,7 @@ defmodule Oneiroi.Janus.BellTest do
   read through `Oneiroi.Janus.bell/3`, ringing while his part waits and
   quiet once he has done it.
   """
-  use Oneiroi.DataCase, async: true
+  use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Brain.NeedsYou
   alias Oneiroi.Fixtures.Succession

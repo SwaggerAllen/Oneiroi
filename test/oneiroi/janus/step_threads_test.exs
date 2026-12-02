@@ -7,7 +7,7 @@ defmodule Oneiroi.Janus.StepThreadsTest do
   there; and what the succession's table held before the move read
   beside it, one entry by its place.
   """
-  use Oneiroi.DataCase, async: true
+  use Oneiroi.DataCase, async: false
 
   import Ecto.Query, only: [from: 2]
 

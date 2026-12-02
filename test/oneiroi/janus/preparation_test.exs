@@ -6,7 +6,7 @@ defmodule Oneiroi.Janus.PreparationTest do
   her freeze, the sealed packet, the catalog and her pace, and the tool
   calls on Oneiroi counted by model with no words leaving memory.
   """
-  use Oneiroi.DataCase, async: true
+  use Oneiroi.DataCase, async: false
 
   import Ecto.Query, only: [from: 2]
 
