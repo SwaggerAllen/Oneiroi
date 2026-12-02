@@ -64,16 +64,20 @@ defmodule Oneiroi.Janus.C0 do
 
   # Her own record by its citation, read as it stands at the freeze; or
   # a record of her house's, a thread or a document (janus#43), read as
-  # she reads it, its audience held.
+  # she reads it, its audience held. Her own under her own slug alone
+  # (kumbukumbu#126): an item from before promotion that cites another
+  # resident's record once read hers of the same number in its place.
   defp words(resident_id, citation) do
     case house_words(resident_id, citation) do
       {:ok, content} ->
         content
 
       :not_house ->
-        case Ref.split(String.trim(citation)) do
-          {:ok, _slug, rest} -> by_kind(resident_id, String.split(rest, "/"), citation)
-          :error -> "(not a citation of hers: #{citation})"
+        with {:ok, slug, rest} <- Ref.split(String.trim(citation)),
+             {:ok, %{slug: ^slug}} <- AgathosDaimon.fetch(resident_id) do
+          by_kind(resident_id, String.split(rest, "/"), citation)
+        else
+          _other -> "(not a citation of hers: #{citation})"
         end
 
       {:error, _} ->

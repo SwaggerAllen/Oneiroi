@@ -16,6 +16,7 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Edges do
   import Ecto.Query, only: [from: 2]
 
   alias Ecto.Multi
+  alias Oneiroi.AgathosDaimon
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu.Edges
   alias Oneiroi.Kumbukumbu.Events
@@ -36,9 +37,10 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Edges do
     end)
   end)
 
-  # A bookmark citing others in its own words: `B` each way.
+  # A bookmark citing others in its own words: `B` each way, her own
+  # alone (kumbukumbu#126).
   fold(%MemoryEvents.BookmarkAdded{} = e, _metadata, fn multi ->
-    cited = cited_bookmarks("#{e.line} #{e.summary}")
+    cited = cited_bookmarks("#{e.line} #{e.summary}", e.id)
 
     Multi.run(multi, :citations, fn repo, _changes ->
       {:ok,
@@ -64,10 +66,23 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Edges do
     :ok
   end
 
-  # `<slug>:bookmark/<n>` in a bookmark's own words. The slug is not
-  # checked here (the projector does not know it), so another resident's
-  # citation would count: there is no sharing between residents yet.
-  defp cited_bookmarks(text), do: text |> Ref.bookmark_numbers() |> Enum.map(&elem(&1, 1))
+  # `<slug>:bookmark/<n>` in a bookmark's own words, under her own slug
+  # (kumbukumbu#126). The slug was not checked here once, so her citation
+  # of a housemate's bookmark #8 made an edge to her own #8, and lifted
+  # it into her index as a door. Her slug is read from the resident's
+  # record, which never changes it; a resident with none cites nothing.
+  defp cited_bookmarks(text, resident_id) do
+    case Ref.bookmark_numbers(text) do
+      [] ->
+        []
+
+      cited ->
+        case AgathosDaimon.fetch(resident_id) do
+          {:ok, %{slug: slug}} -> for {^slug, n} <- cited, do: n
+          _gone -> []
+        end
+    end
+  end
 
   defp citation_b, do: Config.fetch!(:kumbukumbu, :edge_citation_permille) / 1000
 

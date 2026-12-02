@@ -74,7 +74,7 @@ composed `Oneiroi.Application`; the endpoint, the router and the `/v1`
 scope; `/health`; the `gates`, `skips`, `tables`, `free_text`, `error_site`,
 `projector_scope`, `subscriptions` (with `priv/subscriptions.lock`, #39), `docs` and `spec_features` audit checks (`Oneiroi.Apsu.Policies.*`); the
 Dockerfile and the Render blueprint. The kernel under
-`lib/oneiroi/kernel/`: the Repo and its migrator, the scope, the event
+`lib/oneiroi/kernel/`: the Repo and its migrator, the scope (a run nested in another sets the outer scope back on the connection as it returns, kumbukumbu#126), the event
 and command macros with the actor middleware, the projection and router
 macros, the Commanded application and the event store, the worker, the
 clock, the vault, and the reference grammar (`Oneiroi.Ref`: every form
