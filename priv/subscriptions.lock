@@ -32,7 +32,7 @@ gaia_rounds                  # in production on main before 2026-12-01
 gaia_witnessing              # in production on main before 2026-12-01
 glitnir_reports              # in production on main before 2026-12-01
 huginn_muninn_audits         # in production on main before 2026-12-01
-janus_step_threads           # in production on main before 2026-12-01
+janus_step_threads           # in production on main before 2026-12-01; eventual since janus#117 (2026-12-02), its position kept
 janus_succession             # in production on main before 2026-12-01
 janus_threads                # in production on main before 2026-12-01
 kumbukumbu_conversations     # in production on main before 2026-12-01

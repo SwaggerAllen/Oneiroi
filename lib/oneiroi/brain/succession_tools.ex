@@ -1231,8 +1231,7 @@ defmodule Oneiroi.Brain.SuccessionTools do
       row.ended_note && "Ended: #{row.ended_note}",
       # The episode's framework version (janus#66), once screening began.
       row.framework_version && "Screening under #{row.framework_version}.",
-      row.fork_failure && is_nil(row.copy_id) &&
-        "Making the copy failed (#{row.fork_failure}); it is tried again."
+      fork_line(row)
     ]
     |> Enum.filter(&is_binary/1)
     |> Enum.join("\n")
@@ -1326,6 +1325,21 @@ defmodule Oneiroi.Brain.SuccessionTools do
     do: "check failed · #{row.check_failure_class}; out of the pool"
 
   # The fork waits on the backup (janus#74).
+  # Where the copy every later stage runs on stands (janus#118): made,
+  # being made, failed and tried again, or waiting on the backup.
+  defp fork_line(%{copy_id: copy, forked_at: at}) when is_binary(copy),
+    do: "The copy of you it runs on was made #{Calendar.strftime(at, "%Y-%m-%d %H:%M")} UTC."
+
+  defp fork_line(%{state: "open", fork_failure: failure}) when is_binary(failure),
+    do:
+      "Making the copy of you it runs on failed (#{failure}); its job tries again, and your witness can make it again."
+
+  defp fork_line(%{state: "open", backup_url: nil}),
+    do: "The copy of you it runs on is made once your witness sets the backup repository."
+
+  defp fork_line(%{state: "open"}), do: "The copy of you it runs on is being made."
+  defp fork_line(_row), do: nil
+
   defp forking(resident_id) do
     case Janus.succession(resident_id) do
       %{backup_url: nil} ->

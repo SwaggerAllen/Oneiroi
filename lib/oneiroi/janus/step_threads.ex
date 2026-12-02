@@ -8,8 +8,13 @@ defmodule Oneiroi.Janus.StepThreads do
   workspace is open. The room is not: it stays the succession's own
   thread for good (janus#16, #54), in `janus_thread_entry`.
 
-  Strong, so a remark's dispatch returns with it written, and its round
-  (`Workspace.next_in_round`) reads it at once. Each entry is written
+  Eventual (janus#117): an entry is a git commit, four processes, and a
+  strong handler holds every strong dispatch on the platform while it
+  commits. A remark, a pass and a turn wait for it by name instead
+  (`Oneiroi.Awaited`, the router's `awaiting:`): the round they start
+  (`Workspace.next_in_round`) reads the thread from the workspace's
+  repository once the dispatch returns, and their author reads their
+  own entry back. Each entry is written
   once by its place in the stream: a replayed handler writes nothing
   twice. A line names its parties as the house reads them; a private
   turn's words never enter the repository, which the whole roster reads:
@@ -19,7 +24,7 @@ defmodule Oneiroi.Janus.StepThreads do
   use Oneiroi.Handler,
     application: Oneiroi.Commanded,
     name: "janus_step_threads",
-    consistency: :strong
+    consistency: :eventual
 
   require Logger
 

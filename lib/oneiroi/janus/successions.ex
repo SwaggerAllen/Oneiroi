@@ -183,14 +183,25 @@ defmodule Oneiroi.Janus.Successions do
       {:error, error} ->
         Logger.error("janus: a succession's fork failed", Oneiroi.Error.metadata(error))
 
-        _ =
-          done(%Commands.FailFork{
-            actor: actor,
-            at: Clock.now(),
-            id: resident_id,
-            episode: episode,
-            reason: error |> Oneiroi.Error.describe() |> to_string()
-          })
+        # Recorded, or said in the log when the store could not take it
+        # either (janus#118): a failure dropped here left the page saying
+        # nothing of it while the job tried again.
+        case done(%Commands.FailFork{
+               actor: actor,
+               at: Clock.now(),
+               id: resident_id,
+               episode: episode,
+               reason: error |> Oneiroi.Error.describe() |> to_string()
+             }) do
+          :ok ->
+            :ok
+
+          {:error, unrecorded} ->
+            Logger.error(
+              "janus: a fork's failure was not recorded",
+              Oneiroi.Error.metadata(unrecorded)
+            )
+        end
 
         {:error, error}
     end

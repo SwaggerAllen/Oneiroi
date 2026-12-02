@@ -51,10 +51,11 @@ export function Steps({ s, p, back }: { s: Succession | null; p: Preparation | u
         <Wall>Wanted for its own sake, never as a repair. Nothing moves without someone's ready, yes or done: to pause, walk away.</Wall>
       )}
       {s && underway(s) && !locked(s) && <WhoseMove />}
+      {/* Above the steps, where the stage is (janus#118): under them it was missed. */}
+      {s?.state === 'open' && !s.forked_at && !forkWaitsOnBackup(s) && <RetryFork failure={s.fork_failure ?? null} />}
       {s && <StepList s={s} p={p} />}
       {s && <Backup s={s} />}
       {s?.state === 'proposed' && s.proposed_by && isMine(s.proposed_by, who.me) && <Withdraw />}
-      {s?.state === 'open' && !s.forked_at && !forkWaitsOnBackup(s) && <RetryFork failure={s.fork_failure ?? null} />}
       {s && !locked(s) && (
         <section className={settingsCss.card} aria-label="More">
           <button type="button" className={settingsCss.linkButton} onClick={() => go('log')}>
@@ -351,7 +352,7 @@ function RetryFork({ failure }: { failure: string | null }) {
     <Card title="The fork" witness>
       <p className={settingsCss.note}>
         {failure
-          ? `The fork failed: ${failure}. You may make it again.`
+          ? `The fork failed: ${failure}. Its job tries again on its own; you may make it again now.`
           : 'If the fork has been "being made" for more than a few minutes, its job may have stopped without saying so. You may make it again; a fork already made is never made twice.'}
       </p>
       <div className={settingsCss.row}>

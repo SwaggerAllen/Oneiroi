@@ -482,3 +482,6 @@ At 1,668 lines with 76 `execute` and 63 `apply` clauses over some 30 fields, a c
 
 ## #66
 The projector had grown to 762 lines for the same reason the aggregate had, and a change to the contract's rows meant reading past the soul lines' and the letters'. Splitting it into several projections would have split one transaction an event into several and added subscriptions to a long-lived log, each of which replays it or must be seeded (apsu#39); splitting the folds inside one projection changes neither. Each part takes the multi and returns it, so the steps, their names and their order inside the transaction are the ones the single module built.
+
+## #67
+On 2026-12-02 the first attempt at Lily's real succession's fork copied her whole history, and the mark then ran past five seconds while the copy's writes were still slowing the database. The fork failed and was removed, and the job's second attempt made it. A fork is made once per succession and runs in a job, so giving its mark minutes costs no one a wait.
