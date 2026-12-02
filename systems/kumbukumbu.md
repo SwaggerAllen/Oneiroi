@@ -66,11 +66,14 @@ the account party to the session, and the `kumbukumbu_bookmark`,
 `kumbukumbu_house_letter`, `kumbukumbu_tag`, `kumbukumbu_tagging`,
 `kumbukumbu_edge`, `kumbukumbu_edge_turn` and `kumbukumbu_vector`
 (the embeddings) projections under the resident's scope, folded by
-`Projectors.Conversations`, `Projectors.Memory` and `Projectors.Edges`;
+`Projectors.Conversations`, `Projectors.Memory` and `Projectors.Edges`
+(their schemas a file an aggregate under `store/`: `conversation.ex`,
+`memory.ex`, `reacts.ex`, `retrieval.ex`; the queries in `store.ex`);
+the tree port and the records port (`Oneiroi.Kumbukumbu.Records`, #127);
 the index builder (`Oneiroi.Kumbukumbu.Index`), the ranking
 (`Oneiroi.Kumbukumbu.Ranking`) and the learned edges' arithmetic
 (`Oneiroi.Kumbukumbu.Edges`), the madeleine
-(`Oneiroi.Kumbukumbu.Madeleine`), the tree port
+(`Oneiroi.Kumbukumbu.Madeleine`), the tree port's behaviour
 (`Oneiroi.Kumbukumbu.Tree`) and the session-kind rule
 (`Oneiroi.Kumbukumbu.Kinds`); the session, turn, transcript, search,
 capture-failure, injection, context and adapter capture routes, and the

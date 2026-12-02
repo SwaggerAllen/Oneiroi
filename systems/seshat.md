@@ -51,7 +51,17 @@ by slice: the library first, the journal next.
 
 ## #1 Owns
 
-`lib/oneiroi/seshat/**`, the library and journal controllers, its
+`lib/oneiroi/seshat/**`, grouped as the household's files are: the
+library aggregate's skeleton at the top (`library.ex`, `commands.ex`,
+`events.ex`, `router.ex`, `store.ex` with its schemas a file an
+aggregate under `store/`, `projectors/`, `handlers/`), and beside it
+`library/` (documents, citations, the index, versions, leases, the
+search, the records port, the rows-to-files write), `journal/`,
+`scenes/`, `kinds/`, `theme/` and `pieces/` (each aggregate with its
+commands, events and router), `sources/` (oracles, research, external
+copies, digests, books) and `household/` (the house's shelf, beats,
+rounds, threads and the succession workspace); module names did not
+move. The library and journal controllers, its
 migrations and tests. The library aggregate on `library-<resident_id>`
 and its events (`DocumentWritten` (version 2), `DocumentAdopted` (version 2),
 `DocumentRemoved`, `PiecePublished`, `DiscussionOpened`,

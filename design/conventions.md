@@ -140,7 +140,9 @@ the sixteen systems of spec §6.
   `lib/oneiroi/<system>/`: `error.ex` (the failure builder) and
   `errors.ex` (the kinds `errors/0` delegates to), `commands.ex`,
   `events.ex` (the `Events` namespace `events/0` reads), `router.ex`,
-  the aggregate, `store.ex` (schemas and reads), `projectors/`, and
+  the aggregate, `store.ex` (schemas and reads; a store with many
+  schemas keeps them a file an aggregate under `store/`, the queries
+  staying in `store.ex`), `projectors/`, and
   plural service modules (`successions.ex`, `queues.ex`) that the export
   module delegates to. A system with more than one aggregate repeats
   the commands, events and router per aggregate (`queue_commands.ex`,

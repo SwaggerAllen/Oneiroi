@@ -1,0 +1,177 @@
+# The memory aggregate's rows (`memory-<resident_id>`): bookmarks and
+# their proposals, tags and taggings, revisions, house letters, and the
+# labels derived for her records.
+
+defmodule Oneiroi.Kumbukumbu.Store.Bookmark do
+  @moduledoc "A moment with a span (spec §6.3): the resident's line and summary, the anchor turn, the pin and the weight."
+  use Ecto.Schema
+  @primary_key false
+  schema "kumbukumbu_bookmark" do
+    field(:resident_id, :binary_id, primary_key: true)
+    field(:number, :integer, primary_key: true)
+    field(:session_key, :string)
+    field(:anchor_ref, :string)
+    field(:anchor_at, :utc_datetime_usec)
+    field(:turns_back, :integer, default: 1)
+    field(:line, :string)
+    field(:summary, :string)
+    field(:added_by_kind, :string)
+    field(:added_by_id, :string)
+    field(:added_by_model, :string)
+    field(:proposed_by_kind, :string)
+    field(:proposed_by_id, :string)
+    field(:pinned_by_kind, :string)
+    field(:pinned_by_id, :string)
+    field(:pinned_at, :utc_datetime_usec)
+    field(:pin_evidences, :integer)
+    field(:register, :string)
+    field(:weight, :float, default: 1.0)
+    # The timeline's weight (kumbukumbu#51), hers.
+    field(:importance, :integer, default: 0)
+    field(:status, :string)
+    field(:weighed_at, :utc_datetime_usec)
+    field(:last_indexed_at, :utc_datetime_usec)
+    field(:last_recalled_at, :utc_datetime_usec)
+    field(:created_at, :utc_datetime_usec)
+    field(:tags, {:array, :string}, virtual: true, default: [])
+    # Set on the witness's reads alone (kumbukumbu#62): the bookmark
+    # was made in a private session she has not shared, and its words
+    # are withheld.
+    field(:private, :boolean, virtual: true, default: false)
+  end
+
+  @type t :: %__MODULE__{}
+end
+
+defmodule Oneiroi.Kumbukumbu.Store.BookmarkProposal do
+  @moduledoc "The witness's proposed bookmark, open until the resident accepts or declines it."
+  use Ecto.Schema
+  @primary_key false
+  schema "kumbukumbu_bookmark_proposal" do
+    field(:resident_id, :binary_id, primary_key: true)
+    field(:ref, :string, primary_key: true)
+    field(:session_key, :string)
+    field(:anchor_ref, :string)
+    field(:line, :string)
+    field(:note, :string)
+    field(:state, :string, default: "open")
+    field(:proposed_by_kind, :string)
+    field(:proposed_by_id, :string)
+    field(:decided_note, :string)
+    field(:bookmark_number, :integer)
+    field(:proposed_at, :utc_datetime_usec)
+    field(:decided_at, :utc_datetime_usec)
+  end
+
+  @type t :: %__MODULE__{}
+end
+
+defmodule Oneiroi.Kumbukumbu.Store.Tag do
+  @moduledoc "One tag of the closed set: proposed, active or retired."
+  use Ecto.Schema
+  @primary_key false
+  schema "kumbukumbu_tag" do
+    field(:resident_id, :binary_id, primary_key: true)
+    field(:slug, :string, primary_key: true)
+    field(:state, :string)
+    field(:proposed_by_kind, :string)
+    field(:proposed_by_id, :string)
+    field(:note, :string)
+    field(:created_at, :utc_datetime_usec)
+    field(:decided_at, :utc_datetime_usec)
+  end
+
+  @type t :: %__MODULE__{}
+end
+
+defmodule Oneiroi.Kumbukumbu.Store.Tagging do
+  @moduledoc "A tag on a target of any record kind (spec §6.3)."
+  use Ecto.Schema
+  @primary_key false
+  schema "kumbukumbu_tagging" do
+    field(:resident_id, :binary_id, primary_key: true)
+    field(:tag, :string, primary_key: true)
+    field(:target_kind, :string, primary_key: true)
+    field(:target_id, :string, primary_key: true)
+    field(:applied_by_kind, :string)
+    field(:applied_by_id, :string)
+    field(:applied_at, :utc_datetime_usec)
+  end
+
+  @type t :: %__MODULE__{}
+end
+
+defmodule Oneiroi.Kumbukumbu.Store.Revision do
+  @moduledoc "A correction to memory (F13): who made it, why, to what, and whether it holds, is proposed or was declined."
+  use Ecto.Schema
+  @primary_key false
+  schema "kumbukumbu_revision" do
+    field(:resident_id, :binary_id, primary_key: true)
+    field(:number, :integer, primary_key: true)
+    field(:target_kind, :string)
+    field(:target_id, :string)
+    field(:kind, :string)
+    field(:text, :string)
+    field(:note, :string)
+    field(:state, :string)
+    field(:by_kind, :string)
+    field(:by_id, :string)
+    field(:at, :utc_datetime_usec)
+    field(:decided_at, :utc_datetime_usec)
+    field(:decision_note, :string)
+  end
+
+  @type t :: %__MODULE__{}
+end
+
+defmodule Oneiroi.Kumbukumbu.Store.HouseLetter do
+  @moduledoc "A letter between conversations of the resident (kumbukumbu#44), and which conversations have read it."
+  use Ecto.Schema
+  @primary_key false
+  schema "kumbukumbu_house_letter" do
+    field(:resident_id, :binary_id, primary_key: true)
+    field(:number, :integer, primary_key: true)
+    field(:from_name, :string)
+    field(:from_session, :string)
+    field(:to_name, :string)
+    field(:to_session, :string)
+    field(:in_reply_to, :integer)
+    field(:text, :string)
+    field(:keepsake, :string)
+    field(:link, :map)
+    # The writing turn and its labels (kumbukumbu#84); nil before.
+    field(:turn_ref, :string)
+    field(:labels, {:array, :map})
+    # Sealed to its parties (kumbukumbu#93): a letter between residents
+    # unless sent open; `parties` its two residents, nil on the dyad's.
+    field(:sealed, :boolean, default: false)
+    field(:parties, {:array, :string})
+    # Wakes nobody (kumbukumbu#98): a forward's receipt.
+    field(:quiet, :boolean, default: false)
+    field(:by_kind, :string)
+    field(:sent_at, :utc_datetime_usec)
+    field(:read_by, {:array, :string}, default: [])
+    field(:read_at, :utc_datetime_usec)
+  end
+
+  @type t :: %__MODULE__{}
+end
+
+defmodule Oneiroi.Kumbukumbu.Store.DerivedLabel do
+  @moduledoc "A record's labels derived again from what it came from (kumbukumbu#101): preferred over the copy kept at write time."
+  use Ecto.Schema
+  @primary_key false
+  schema "kumbukumbu_derived_label" do
+    field(:resident_id, :binary_id, primary_key: true)
+    field(:kind, :string, primary_key: true)
+    field(:record_id, :string, primary_key: true)
+    field(:labels, {:array, :map})
+    field(:edges, {:array, :map})
+    field(:derived_at, :utc_datetime_usec)
+    # Set when she classified the record herself (kumbukumbu#110): the
+    # labels pass leaves the row alone from then on.
+    field(:classified_at, :utc_datetime_usec)
+  end
+
+  @type t :: %__MODULE__{}
+end
