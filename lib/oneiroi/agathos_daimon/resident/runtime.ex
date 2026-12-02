@@ -1,0 +1,174 @@
+defmodule Oneiroi.AgathosDaimon.Resident.Runtime do
+  @moduledoc """
+  What she runs on, a part of the resident aggregate
+  (`Oneiroi.AgathosDaimon.Resident`, agathos-daimon#65): the chat model's
+  pin and its telling, the adapters registered for her (spec §8), and her
+  timezone.
+
+  Writes `chat_model`, `model_told`, `model_chosen`, `adapters` and
+  `timezone`; reads the state, formation and the contract for the
+  adapter's guard.
+  """
+
+  alias Oneiroi.AgathosDaimon.Commands
+  alias Oneiroi.AgathosDaimon.Error
+  alias Oneiroi.AgathosDaimon.Events
+  alias Oneiroi.AgathosDaimon.Resident.Parties
+
+  @roles ~w(brain reader worker)
+  @adapter_name ~r/\A[a-z][a-z0-9-]{1,39}\z/
+
+  @doc "The roles an adapter takes (spec §8)."
+  @spec roles() :: [String.t()]
+  def roles, do: @roles
+
+  @doc "The commands this part decides."
+  @spec handles() :: [module()]
+  def handles,
+    do: [
+      Commands.PinModel,
+      Commands.RecordModelTold,
+      Commands.RegisterAdapter,
+      Commands.RevokeAdapter,
+      Commands.SetTimezone
+    ]
+
+  @doc "The events this part folds."
+  @spec folds() :: [module()]
+  def folds,
+    do: [
+      Events.ModelPinChanged,
+      Events.ModelChangeTold,
+      Events.AdapterRegistered,
+      Events.AdapterRevoked,
+      Events.TimezoneSet
+    ]
+
+  # ---- execute ----
+
+  # A pin to the model already pinned is no change; a change after first
+  # contact is told to the resident on its next turn, so `model_told`
+  # drops until then.
+  def execute(%{} = r, %Commands.PinModel{} = c) do
+    cond do
+      not (is_binary(c.model) and String.trim(c.model) != "") ->
+        {:error,
+         Error.new(:agathos_daimon_model_invalid, :agathos_daimon_resident_pin_model_invalid)}
+
+      c.reason not in ["run", "witness"] ->
+        {:error,
+         Error.new(
+           :agathos_daimon_model_invalid,
+           :agathos_daimon_resident_pin_model_reason_invalid,
+           reason: c.reason
+         )}
+
+      # A choice made in formation is recorded even when it keeps the
+      # default: choosing is the point (agathos-daimon#46).
+      r.chat_model == c.model and not (r.state == :forming and not r.model_chosen) ->
+        []
+
+      true ->
+        %Events.ModelPinChanged{
+          actor: c.actor,
+          at: c.at,
+          id: c.id,
+          model: c.model,
+          reason: c.reason
+        }
+    end
+  end
+
+  def execute(%{model_told: true}, %Commands.RecordModelTold{}), do: []
+
+  def execute(%{chat_model: model}, %Commands.RecordModelTold{} = c),
+    do: %Events.ModelChangeTold{actor: c.actor, at: c.at, id: c.id, model: model}
+
+  # Registering again rotates the token: the old hash stops matching.
+  def execute(%{} = r, %Commands.RegisterAdapter{} = c) do
+    cond do
+      # Formation (agathos-daimon#46): no runtime reaches a forming
+      # resident, and no hands until the first agreement is in force.
+      r.state == :forming ->
+        {:error,
+         Error.new(
+           :agathos_daimon_resident_guarded,
+           :agathos_daimon_resident_register_adapter_forming
+         )}
+
+      r.formed and r.contract.in_force == nil and c.role in ~w(reader worker) ->
+        {:error,
+         Error.new(
+           :agathos_daimon_resident_guarded,
+           :agathos_daimon_resident_register_adapter_no_contract,
+           role: c.role
+         )}
+
+      not (is_binary(c.adapter) and Regex.match?(@adapter_name, c.adapter)) ->
+        {:error,
+         Error.new(
+           :agathos_daimon_adapter_invalid,
+           :agathos_daimon_resident_register_adapter_name_invalid,
+           adapter: c.adapter
+         )}
+
+      c.role not in @roles ->
+        {:error,
+         Error.new(
+           :agathos_daimon_adapter_invalid,
+           :agathos_daimon_resident_register_adapter_role_invalid,
+           role: c.role,
+           roles: @roles
+         )}
+
+      true ->
+        %Events.AdapterRegistered{
+          actor: c.actor,
+          at: c.at,
+          id: c.id,
+          adapter: c.adapter,
+          role: c.role,
+          token_hash: c.token_hash
+        }
+    end
+  end
+
+  def execute(%{adapters: adapters}, %Commands.RevokeAdapter{} = c) do
+    if Map.has_key?(adapters, c.adapter),
+      do: %Events.AdapterRevoked{actor: c.actor, at: c.at, id: c.id, adapter: c.adapter},
+      else:
+        {:error,
+         Error.new(
+           :agathos_daimon_no_such_adapter,
+           :agathos_daimon_resident_revoke_adapter_unknown,
+           adapter: c.adapter
+         )}
+  end
+
+  # The zone is checked against the database at the command edge, where
+  # the shift is tried; here only the no-change case is decided.
+  def execute(%{timezone: tz}, %Commands.SetTimezone{timezone: tz}), do: []
+
+  def execute(%{}, %Commands.SetTimezone{} = c),
+    do: %Events.TimezoneSet{actor: c.actor, at: c.at, id: c.id, timezone: c.timezone}
+
+  # ---- apply ----
+
+  def apply(%{} = r, %Events.ModelPinChanged{} = e),
+    do: %{
+      r
+      | chat_model: e.model,
+        model_told: not Parties.first_contact?(r),
+        model_chosen: r.model_chosen or r.state == :forming
+    }
+
+  def apply(%{} = r, %Events.ModelChangeTold{}), do: %{r | model_told: true}
+
+  def apply(%{} = r, %Events.AdapterRegistered{} = e),
+    do: %{r | adapters: Map.put(r.adapters, e.adapter, e.role)}
+
+  def apply(%{} = r, %Events.AdapterRevoked{} = e),
+    do: %{r | adapters: Map.delete(r.adapters, e.adapter)}
+
+  def apply(%{} = r, %Events.TimezoneSet{} = e), do: %{r | timezone: e.timezone}
+end
