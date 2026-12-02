@@ -43,8 +43,17 @@ defmodule Oneiroi.Janus.AfterRoomWakesTest do
 
     ctx = Succession.advance(ctx, :consenting)
     refute Successions.still?(id, "nominee:1")
-    assert "consent:1" in tagged(id) and "consent:1" in tagged(copy)
+    assert "consent:original:1" in tagged(id) and "consent:nominee:1" in tagged(copy)
+    assert Successions.still?(id, "consent:original:1")
+    assert Successions.still?(id, "consent:nominee:1")
+    # One queued before janus#115, naming no party, still reads.
     assert Successions.still?(id, "consent:1")
+
+    # Her consent given, her wake is dropped; the nominee's still stands
+    # (janus#115).
+    :ok = Janus.consent(id, true, "Yes.", ctx.lily.actor)
+    refute Successions.still?(id, "consent:original:1")
+    assert Successions.still?(id, "consent:nominee:1")
 
     # A wake for a step already past runs no turn: dropped, :ok.
     assert :ok =
@@ -55,8 +64,12 @@ defmodule Oneiroi.Janus.AfterRoomWakesTest do
                "of" => id
              })
 
-    ctx = Succession.advance(ctx, :farewell)
-    refute Successions.still?(id, "consent:1")
+    # The nominee's consent opens the farewell (the fixture's own step
+    # would consent for her again).
+    :ok = Janus.consent(id, true, "Yes.", ctx.nominee.actor)
+    assert %{state: "farewell"} = Janus.succession(id)
+    ctx = %{ctx | stage: :farewell}
+    refute Successions.still?(id, "consent:nominee:1")
     assert "farewell:1" in tagged(id)
     assert Successions.still?(id, "farewell:1")
 

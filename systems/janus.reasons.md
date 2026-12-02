@@ -328,3 +328,9 @@ In the dry run's room the panel tab listed every run's judgments one by one. Com
 ## #113
 A judge who drafts a recommendation means it. Asking them to endorse it afterwards spent a wake on a formality and left the draft looking unendorsed by its own author until they came back. In the dry run that meant waiting for one more round of wakes before the room could see where the drafter stood.
 
+## #114
+Three different states shared one sentence. A judge reading it couldn't tell a wait from a fault, and the report that found #111 had to be filed by hand, with its reader guessing which state it was in. Naming the stage turns the refusal into the first line of its own diagnosis (the rule CLAUDE.md states: a refusal names the check that fired).
+
+## #115
+The consent step woke both parties at once and checked only the succession's state before each wake ran. A party who consented first, from the succession's own thread, left the succession still `consenting` while the other party thought. So her own wake still ran in her main chat, asking for what she had already given, and she read it as a sign that her consent was missing. The check that matters is the party's own record, so each wake now reads it.
+

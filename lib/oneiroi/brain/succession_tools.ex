@@ -811,13 +811,13 @@ defmodule Oneiroi.Brain.SuccessionTools do
     # it (janus#67): the server maps it to the run, and a question or a
     # letter that is not hers says what there is.
     with {:ok, subject} <- subject(turn, args),
-         %{} = view <- Janus.judging(subject, "resident:#{turn.resident_id}") || :none,
+         %{} = view <- Janus.judging(subject, "resident:#{turn.resident_id}") || {:none, subject},
          :ok <-
            Janus.judge_answer(subject, args["question"], args["answer"], attrs, turn.resident) do
       "Question #{args["question"]}, answer #{args["answer"]}: #{args["category"]}#{if attrs.favorite, do: ", a favorite", else: ""}. " <>
         next_line(Janus.judging(subject, "resident:#{turn.resident_id}") || view)
     else
-      :none -> "No screening is underway there."
+      {:none, id} -> no_view(id)
       other -> other
     end
   end
@@ -828,7 +828,7 @@ defmodule Oneiroi.Brain.SuccessionTools do
   defp act("succession_judge", %{"action" => action} = args, turn)
        when action in ["tag", "untag"] do
     with {:ok, subject} <- subject(turn, args),
-         %{} = view <- Janus.judging(subject, "resident:#{turn.resident_id}") || :none,
+         %{} = view <- Janus.judging(subject, "resident:#{turn.resident_id}") || {:none, subject},
          {:ok, tag} <- tag_named(view.tag_set, args["tag"]),
          :ok <-
            Janus.tag_answer(
@@ -841,7 +841,7 @@ defmodule Oneiroi.Brain.SuccessionTools do
            ) do
       "Question #{args["question"]}, #{answer_words(args["answer"])}: #{if action == "tag", do: "tagged", else: "untagged"} #{tag.slug}."
     else
-      :none -> "No screening is underway there."
+      {:none, id} -> no_view(id)
       other -> other
     end
   end
@@ -861,10 +861,10 @@ defmodule Oneiroi.Brain.SuccessionTools do
   defp act("succession_judge", %{"action" => action} = args, turn)
        when action in ["list", "read"] do
     with {:ok, subject} <- subject(turn, args),
-         %{} = view <- Janus.judging(subject, "resident:#{turn.resident_id}") || :none do
+         %{} = view <- Janus.judging(subject, "resident:#{turn.resident_id}") || {:none, subject} do
       if action == "list", do: unit_list(view), else: unit_text(view, args["question"])
     else
-      :none -> "No screening is underway there."
+      {:none, id} -> no_view(id)
       other -> other
     end
   end
@@ -877,10 +877,10 @@ defmodule Oneiroi.Brain.SuccessionTools do
 
   defp act("succession_results", args, turn) do
     with {:ok, subject} <- subject(turn, args),
-         %{} = view <- Janus.judging(subject, "resident:#{turn.resident_id}") || :none do
+         %{} = view <- Janus.judging(subject, "resident:#{turn.resident_id}") || {:none, subject} do
       results_text(view)
     else
-      :none -> "No screening is underway there."
+      {:none, id} -> no_view(id)
       other -> other
     end
   end
@@ -1438,6 +1438,22 @@ defmodule Oneiroi.Brain.SuccessionTools do
 
   defp per_million(nanos), do: "$" <> :erlang.float_to_binary(nanos / 1000, decimals: 2)
   defp dollars(nanos), do: "$" <> Integer.to_string(round(nanos / 1_000_000_000))
+
+  # Why a judging view reads nothing, named by the succession's state
+  # (janus#114): not started, or never closed in this episode, never one
+  # sentence for both.
+  defp no_view(id) do
+    case Janus.succession(id) do
+      nil ->
+        "There is no succession there."
+
+      %{state: state} when state in ["proposed", "open", "forked"] ->
+        "Screening has not started there: the succession is at #{state}, so there is nothing to judge or read yet."
+
+      %{state: state} ->
+        "There is no judging to read there: the succession is at #{state}, and this episode's judging never opened or never closed."
+    end
+  end
 
   defp subject(turn, args) do
     case Janus.subject(turn.resident, blank(args["resident"])) do

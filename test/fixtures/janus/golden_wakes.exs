@@ -384,7 +384,7 @@
     worker: "WakeWorker",
     resident: "<lily>",
     of: "<lily>",
-    for: "consent:1",
+    for: "consent:original:1",
     session: nil,
     kind: nil,
     note:
@@ -395,7 +395,7 @@
     worker: "WakeWorker",
     resident: "<copy>",
     of: "<lily>",
-    for: "consent:1",
+    for: "consent:nominee:1",
     session: nil,
     kind: nil,
     note:

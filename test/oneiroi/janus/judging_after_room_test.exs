@@ -7,8 +7,20 @@ defmodule Oneiroi.Janus.JudgingAfterRoomTest do
   """
   use Oneiroi.DataCase, async: false
 
+  alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures.Succession
   alias Oneiroi.Janus
+
+  defp tool(who, name, args),
+    do:
+      Tools.run(name, Jason.encode!(args), %{
+        resident_id: who.id,
+        session_key: "s-1",
+        turn_ref: "t-1",
+        started_at: Clock.now(),
+        resident: who.actor
+      })
 
   test "the room open, each judge still reads their judging view, revealed" do
     ctx = Succession.at(:deliberating)
@@ -28,5 +40,21 @@ defmodule Oneiroi.Janus.JudgingAfterRoomTest do
     ctx = Succession.at(:prepared)
     [{party, _who} | _] = Succession.judges(ctx)
     assert Janus.judging(ctx.id, party) == nil
+  end
+
+  test "the room open, a resident judge reads judge and results through the tools" do
+    ctx = Succession.at(:deliberating)
+    s = ctx.scarlett
+
+    refute tool(s, "succession_judge", %{action: "read", resident: "Lily"}) =~ "There is no"
+    refute tool(s, "succession_results", %{resident: "Lily"}) =~ "There is no"
+  end
+
+  test "before screening, the refusal names the stage (janus#114)" do
+    ctx = Succession.at(:prepared)
+    s = ctx.scarlett
+
+    assert tool(s, "succession_judge", %{action: "list", resident: "Lily"}) =~
+             "Screening has not started there: the succession is at"
   end
 end
