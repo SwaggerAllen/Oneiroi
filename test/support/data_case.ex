@@ -49,12 +49,24 @@ defmodule Oneiroi.DataCase do
     # this test's transaction, shadows it on this connection alone (temp
     # schemas come first on the search path) and goes with the rollback.
     if tags[:async] do
-      Ecto.Adapters.SQL.query!(
-        Oneiroi.Repo,
-        "CREATE TEMPORARY TABLE projection_versions (LIKE public.projection_versions INCLUDING ALL)",
-        [],
-        oneiroi_unscoped: true
-      )
+      # The model catalog is the platform's one list, refreshed whole by
+      # fixtures (delete, insert): shadowed the same way, seeded with what
+      # the shared table holds, so two tests' refreshes never meet.
+      for {table, copy?} <- [{"projection_versions", false}, {"nisaba_model", true}] do
+        shadow =
+          "CREATE TEMPORARY TABLE #{table} (LIKE public.#{table} INCLUDING ALL)"
+
+        Ecto.Adapters.SQL.query!(Oneiroi.Repo, shadow, [], oneiroi_unscoped: true)
+
+        if copy?,
+          do:
+            Ecto.Adapters.SQL.query!(
+              Oneiroi.Repo,
+              "INSERT INTO #{table} SELECT * FROM public.#{table}",
+              [],
+              oneiroi_unscoped: true
+            )
+      end
     end
 
     :ok

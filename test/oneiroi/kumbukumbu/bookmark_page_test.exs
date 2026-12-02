@@ -5,7 +5,7 @@ defmodule Oneiroi.Kumbukumbu.BookmarkPageTest do
   alone and combined, the pins alone, the room's line held, and the
   Memory screen's index read from the build, not from a turn's marks.
   """
-  use Oneiroi.DataCase, async: true
+  use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock

@@ -7,7 +7,7 @@ defmodule Oneiroi.Xenia.PresenceTest do
   a revision keeping its place, the jittered release and the reader's
   receipt.
   """
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock

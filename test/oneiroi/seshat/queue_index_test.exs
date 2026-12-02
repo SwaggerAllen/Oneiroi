@@ -6,7 +6,7 @@ defmodule Oneiroi.Seshat.QueueIndexTest do
   moves, and an unchanged render makes no commit. And the event handler
   asks for the render.
   """
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
   use Oban.Testing, repo: Oneiroi.Repo
 
   alias Oneiroi.Actor

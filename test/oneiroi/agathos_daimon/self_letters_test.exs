@@ -1,6 +1,6 @@
 defmodule Oneiroi.AgathosDaimon.SelfLettersTest do
   @moduledoc "The self-conversation (spec §12, P41): the resident's letters to its next self, delivered once at the swap, sealed by receipts and not promises."
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon

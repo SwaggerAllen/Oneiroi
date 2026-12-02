@@ -1,6 +1,6 @@
 defmodule Oneiroi.SimaQian.DryRunTest do
   @moduledoc "The import rehearsed (sima-qian#18): the import and a first backup on a Lily-shaped repository, reported by name and count and never by content."
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
 
   alias Oneiroi.Actor
   alias Oneiroi.Fixtures

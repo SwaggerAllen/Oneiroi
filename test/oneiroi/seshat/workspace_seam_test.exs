@@ -5,7 +5,7 @@ defmodule Oneiroi.Seshat.WorkspaceSeamTest do
   unchanged, are the proof of no change in behaviour. This holds the
   struct's own shape and that no other space is open yet.
   """
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
 
   alias Oneiroi.Actor
   alias Oneiroi.Fixtures

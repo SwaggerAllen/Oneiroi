@@ -6,7 +6,7 @@ defmodule Oneiroi.Sunna.BacklogTest do
   open, in its order; a new task lands at the bottom, closed; what
   finished lists newest first, a batch once all its tasks have.
   """
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock

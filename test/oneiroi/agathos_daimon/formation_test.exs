@@ -6,7 +6,7 @@ defmodule Oneiroi.AgathosDaimon.FormationTest do
   they are his alone, with no other wake and no hands, until their first
   agreement is in force. A resident made any other way is open, as before.
   """
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon

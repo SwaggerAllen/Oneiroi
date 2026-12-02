@@ -6,7 +6,7 @@ defmodule Oneiroi.Brain.OracleTest do
   answer under oracle/ with its confidence, found deliberately, and the
   asking conversation told by letter.
   """
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock

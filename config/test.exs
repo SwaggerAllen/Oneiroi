@@ -33,7 +33,7 @@ config :oneiroi,
           "APSU_VAULT_KEY" => "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
           # The sandbox checks out a connection per async test process, so
           # the pools are sized for the suite, not for the deployment.
-          "APSU_POOL_SIZE" => "10",
+          "APSU_POOL_SIZE" => "40",
           "APSU_EVENT_STORE_POOL_SIZE" => "10",
           "APSU_CLOCK" => "fake",
           # Rounds are drawn from the resident's id, which every test mints

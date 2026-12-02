@@ -7,7 +7,7 @@ defmodule Oneiroi.SimaQian.RecordFilesTest do
   record's own write; left alone by the backup and outside its attested
   root; and the backfill idempotent.
   """
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
   use Oban.Testing, repo: Oneiroi.Repo
 
   alias Oneiroi.Actor

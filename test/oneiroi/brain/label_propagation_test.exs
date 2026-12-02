@@ -9,7 +9,7 @@ defmodule Oneiroi.Brain.LabelPropagationTest do
   kept its turn; readers prefer the derived labels; nothing unchanged is
   recorded twice.
   """
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
