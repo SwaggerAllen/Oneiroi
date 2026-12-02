@@ -158,7 +158,20 @@ defmodule Oneiroi.SandboxCallers do
   rescue
     error ->
       if ownership_error?(error), do: :ok, else: reraise(error, __STACKTRACE__)
+  catch
+    :exit, reason ->
+      if owner_gone?(reason), do: :ok, else: exit(reason)
   end
+
+  # An exit carrying DBConnection's connection error, at any depth: the
+  # owner that lent the connection has exited (`DBConnection.Ownership`).
+  defp owner_gone?(%{__struct__: struct}),
+    do: struct == Module.concat([DBConnection, ConnectionError])
+
+  defp owner_gone?(reason) when is_tuple(reason),
+    do: reason |> Tuple.to_list() |> Enum.any?(&owner_gone?/1)
+
+  defp owner_gone?(_reason), do: false
 
   # DBConnection is not on the boundary's list; named, not referenced.
   defp ownership_error?(error),
@@ -198,6 +211,12 @@ defmodule Oneiroi.SandboxCallers do
       # here takes the Commanded app down.
       error ->
         if ownership_error?(error), do: :ok, else: reraise(error, __STACKTRACE__)
+    catch
+      # The same, as an exit: a query in flight when the test's owner
+      # stopped exits with the connection's error rather than raising it
+      # (an eventual handler still writing after its test ended).
+      :exit, reason ->
+        if owner_gone?(reason), do: :ok, else: exit(reason)
     after
       put_or_delete(:oneiroi_sandbox_routed, routed)
       put_or_delete(:"$callers", previous)

@@ -89,7 +89,6 @@ defmodule Oneiroi.Fixtures.Succession.Cache do
   import ExUnit.Assertions
 
   alias Ecto.Adapters.SQL
-  alias Oneiroi.Fixtures.Succession
   alias Oneiroi.Nisaba.Provider.Fake, as: Provider
   alias Oneiroi.Repo
   alias Oneiroi.Scope
@@ -158,7 +157,29 @@ defmodule Oneiroi.Fixtures.Succession.Cache do
     if snap = lookup(key), do: {key, snap}
   end
 
-  defp stages, do: Succession.stages()
+  # The fixture's stages, in the order its walk reaches them. Its own copy
+  # of `Oneiroi.Fixtures.Succession.stages/0`, held equal by its test, so
+  # the cache never calls back into the fixture that calls it (a compile
+  # cycle in the test build).
+  @stages [
+    :house,
+    :proposed,
+    :open,
+    :forked,
+    :pooled,
+    :prepared,
+    :screened,
+    :judged,
+    :deliberating,
+    :deciding,
+    :nominated,
+    :consenting,
+    :farewell,
+    :rolling
+  ]
+
+  @doc "The fixture's stages, in walk order."
+  def stages, do: @stages
 
   @doc "The cache key for `stage` and `opts`, or nil when they are not plain data."
   def key(stage, opts) do
@@ -820,7 +841,7 @@ defmodule Oneiroi.Fixtures.Succession.Cache do
     repos
     |> Enum.map(fn {where, rel, repo} ->
       to = if where == :root, do: Path.join(root(), rw.(rel)), else: Map.fetch!(tokens, rel)
-      ExUnit.Callbacks.on_exit(fn -> File.rm_rf!(to) end)
+      ExUnit.Callbacks.on_exit(fn -> Oneiroi.Fixtures.remove_tree(to) end)
       {repo, to}
     end)
     |> Task.async_stream(fn {repo, to} -> restore_repo(repo, to, rw) end, timeout: 60_000)

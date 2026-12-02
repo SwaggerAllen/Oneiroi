@@ -154,6 +154,27 @@ defmodule Oneiroi.Fixtures do
   end
 
   @doc """
+  Removes a test's directory once nothing is writing into it: an eventual
+  handler (the step threads, janus#117) may still be committing a test's
+  last event when the test's `on_exit` runs. Tries a few times, briefly,
+  and raises on what is still there.
+  """
+  def remove_tree(path, tries \\ 20)
+
+  def remove_tree(path, 1), do: File.rm_rf!(path)
+
+  def remove_tree(path, tries) do
+    case File.rm_rf(path) do
+      {:ok, _} ->
+        :ok
+
+      {:error, _reason, _file} ->
+        Process.sleep(50)
+        remove_tree(path, tries - 1)
+    end
+  end
+
+  @doc """
   Sets the succession's backup to a fresh bare repository, removed when
   the test exits: the fork waits on a verified backup (janus#74), so a
   test that wants the fork sets one first, through the same export and

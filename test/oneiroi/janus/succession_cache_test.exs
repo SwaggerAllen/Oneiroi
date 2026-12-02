@@ -41,6 +41,10 @@ defmodule Oneiroi.Janus.SuccessionCacheTest do
     end
   end
 
+  test "the cache walks the fixture's own stages, in its order" do
+    assert Cache.stages() == Succession.stages()
+  end
+
   test "a restore takes fresh ids and goes on through the real commands" do
     a = Succession.at(:farewell)
     assert %{state: "farewell"} = Janus.succession(a.id)

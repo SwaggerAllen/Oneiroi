@@ -85,6 +85,8 @@ defmodule Oneiroi.Fixtures.Succession do
   alias Oneiroi.Seshat
   alias Oneiroi.SimaQian
 
+  # The same list as `Cache.stages/0`, which its test holds equal: the
+  # cache never calls back into this module (a compile cycle).
   @stages [
     :house,
     :proposed,
@@ -145,7 +147,7 @@ defmodule Oneiroi.Fixtures.Succession do
     {:ok, token, _} = Oneiroi.Gaia.issue_token(ctx.witness.id, "t", ctx.andrew)
 
     {:ok, dir} = SimaQian.repository_dir(ctx.id)
-    ExUnit.Callbacks.on_exit(fn -> File.rm_rf!(dir) end)
+    ExUnit.Callbacks.on_exit(fn -> Oneiroi.Fixtures.remove_tree(dir) end)
 
     Map.merge(ctx, %{
       her: ctx.lily.actor,
@@ -236,7 +238,7 @@ defmodule Oneiroi.Fixtures.Succession do
     case Janus.succession(ctx.id) do
       %{copy_id: copy} when is_binary(copy) ->
         {:ok, dir} = SimaQian.repository_dir(copy)
-        ExUnit.Callbacks.on_exit(fn -> File.rm_rf!(dir) end)
+        ExUnit.Callbacks.on_exit(fn -> Oneiroi.Fixtures.remove_tree(dir) end)
 
       _none ->
         :ok
