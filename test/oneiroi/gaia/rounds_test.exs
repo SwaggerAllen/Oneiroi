@@ -184,4 +184,105 @@ defmodule Oneiroi.Gaia.RoundsTest do
                outcome: "expired"
              })
   end
+
+  # brain#149: an expiry is a loss, never a decision; a wake that ends
+  # after it says how, and an answer it composed is kept for her alone.
+  test "a wake's end is recorded only for a turn its window closed, once; a kept answer is hers to post once" do
+    {r, events} = start(%Rounds{}, "a")
+    [%{turn_id: id}] = for %Events.RoundTurnIssued{} = e <- events, do: e
+
+    late = fn r, kept ->
+      run(r, %Commands.EndRoundWakeLate{
+        actor: @actor,
+        at: @at,
+        id: "h",
+        turn_id: id,
+        kept: kept,
+        ref: "t1"
+      })
+    end
+
+    # Not closed by its window yet: nothing.
+    assert {_, []} = late.(r, "Two herons.")
+
+    {r, [%Events.RoundTurnSpent{outcome: "expired"} | _]} =
+      run(r, %Commands.EndRoundTurn{
+        actor: @actor,
+        at: @at,
+        id: "h",
+        turn_id: id,
+        outcome: "expired"
+      })
+
+    {r, [%Events.RoundWakeEndedLate{resident_id: "b", kept: "Two herons.", ref: "t1"}]} =
+      late.(r, "Two herons.")
+
+    # Once per turn.
+    assert {_, []} = late.(r, "Again.")
+
+    posted = fn r, who ->
+      run(r, %Commands.MarkKeptAnswerPosted{
+        actor: @actor,
+        at: @at,
+        id: "h",
+        turn_id: id,
+        resident_id: who,
+        number: 3
+      })
+    end
+
+    assert {_, {:error, %{kind: :gaia_rounds_kept_not_hers}}} = posted.(r, "c")
+    {r, [%Events.RoundKeptAnswerPosted{number: 3}]} = posted.(r, "b")
+    assert {_, {:error, %{kind: :gaia_rounds_kept_posted}}} = posted.(r, "b")
+  end
+
+  test "a wake that ends with nothing after the window keeps nothing: a none, said as one" do
+    {r, events} = start(%Rounds{}, "a")
+    [%{turn_id: id}] = for %Events.RoundTurnIssued{} = e <- events, do: e
+
+    {r, _} =
+      run(r, %Commands.EndRoundTurn{
+        actor: @actor,
+        at: @at,
+        id: "h",
+        turn_id: id,
+        outcome: "expired"
+      })
+
+    {r, [%Events.RoundWakeEndedLate{kept: nil}]} =
+      run(r, %Commands.EndRoundWakeLate{
+        actor: @actor,
+        at: @at,
+        id: "h",
+        turn_id: id,
+        kept: "  ",
+        ref: nil
+      })
+
+    assert {_, {:error, %{kind: :gaia_rounds_no_kept_answer}}} =
+             run(r, %Commands.MarkKeptAnswerPosted{
+               actor: @actor,
+               at: @at,
+               id: "h",
+               turn_id: id,
+               resident_id: "b",
+               number: 1
+             })
+  end
+
+  test "a skip is a skip: no wake's end is recorded for a turn she passed" do
+    {r, events} = start(%Rounds{}, "a")
+    [%{turn_id: id}] = for %Events.RoundTurnIssued{} = e <- events, do: e
+    {r, [%Events.RoundTurnSpent{outcome: "skipped"} | _]} = spend(r, "b", "skipped")
+
+    assert {_, []} =
+             run(r, %Commands.EndRoundWakeLate{
+               actor: @actor,
+               at: @at,
+               id: "h",
+               turn_id: id,
+               kept: "x",
+               ref: nil
+             })
+  end
 end

@@ -25,8 +25,7 @@ defmodule Oneiroi.Brain.StopTest do
 
   defp setting(key, value) do
     values = :persistent_term.get({Oneiroi.Config, :values})
-    on_exit(fn -> :persistent_term.put({Oneiroi.Config, :values}, values) end)
-    :persistent_term.put({Oneiroi.Config, :values}, Map.put(values, {:brain, key}, value))
+    configure_values(Map.put(values, {:brain, key}, value))
   end
 
   test "her safe word ends the turn there: her words up to it kept, a line saying she stopped it, nothing after",

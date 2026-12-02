@@ -53,7 +53,7 @@ defmodule Oneiroi.Seshat.RenderedGoldenTest do
 
     # A day past the library's bound is split into parts (seshat#26).
     values = :persistent_term.get(@store)
-    :persistent_term.put(@store, Map.put(values, {:seshat, :document_bytes}, 1_400))
+    configure_values(Map.put(values, {:seshat, :document_bytes}, 1_400))
 
     try do
       for n <- 1..6,
@@ -67,7 +67,7 @@ defmodule Oneiroi.Seshat.RenderedGoldenTest do
                 ctx.her
               )
     after
-      :persistent_term.put(@store, values)
+      configure(%{{:seshat, :document_bytes} => values[{:seshat, :document_bytes}]})
     end
 
     for {title, mood} <- [{"The bake-off", "proud"}, {"The walk home", "tired"}] do

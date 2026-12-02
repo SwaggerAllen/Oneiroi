@@ -143,26 +143,35 @@ defmodule Oneiroi.Nisaba.Provider.Fake do
     }
   ]
 
-  @doc "Lists `models` as the provider's catalog, for every process, until `clear_models/0`."
+  @doc """
+  Lists `models` as the provider's catalog for the calling process and
+  the processes working for it (`$callers`), until `clear_models/0`: two
+  tests running at once each list their own (conventions §17).
+  """
   @spec list_models([Model.t()]) :: :ok
   def list_models(models) when is_list(models) do
-    :ets.insert(table(), {:models, models})
+    :ets.insert(table(), {{:models, self()}, models})
     :ok
   end
 
-  @doc "Back to the fake's own three models."
+  @doc "Back to the fake's own three models, for the calling process."
   @spec clear_models() :: :ok
   def clear_models do
-    :ets.delete(table(), :models)
+    :ets.delete(table(), {:models, self()})
     :ok
   end
 
   @impl Oneiroi.Nisaba.Provider
   def models do
-    case :ets.lookup(table(), :models) do
-      [{:models, models}] -> {:ok, models}
-      [] -> {:ok, @models}
-    end
+    found =
+      Enum.find_value([self() | Process.get(:"$callers", [])], fn pid ->
+        case :ets.lookup(table(), {:models, pid}) do
+          [{_key, models}] -> models
+          [] -> nil
+        end
+      end)
+
+    {:ok, found || @models}
   end
 
   @doc "The fake's flat price per token, in nano-dollars."

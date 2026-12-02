@@ -31,10 +31,67 @@ defmodule Oneiroi.Commanded.Middleware.Actor do
   # dispatched it (apsu#27), the same one a span row and every log line
   # of that work carry: the join from a slow call to the events it caused.
   defp traced(pipeline) do
+    pipeline = sandboxed(pipeline)
+
     case Keyword.get(Logger.metadata(), :trace_id) do
       nil -> pipeline
       trace -> assign_metadata(pipeline, "trace_id", to_string(trace))
     end
+  end
+
+  # Under the suite only (`Oneiroi.SandboxCallers`, conventions §17,
+  # apsu#42): the dispatching test's pids ride on the events so an
+  # eventual subscription folds them on its sandbox, and an async test's
+  # dispatch is marked so its strong subscriptions fold inline. A process
+  # manager's dispatch carries its event's metadata already, which wins.
+  # Compiled out of every other build.
+  @sandboxed Application.compile_env(:oneiroi, :sandbox_callers, false)
+  if @sandboxed do
+    defp sandboxed(%Pipeline{metadata: metadata} = pipeline) do
+      key = Oneiroi.SandboxCallers.key()
+
+      pipeline =
+        if Map.has_key?(metadata || %{}, key) do
+          pipeline
+        else
+          pipeline
+          |> assign_metadata(key, Oneiroi.SandboxCallers.callers())
+          |> assign_metadata(
+            Oneiroi.SandboxCallers.inline_key(),
+            Oneiroi.SandboxCallers.inline?()
+          )
+        end
+
+      # An async test's dispatch folds its strong subscriptions itself,
+      # before it returns (`inline/1`), so it waits on no shared process:
+      # their processes pass over its events, and waiting for them to say
+      # so was a queue behind every other test's events. The queue's
+      # process manager, not folded inline, is not waited for either
+      # (`Oneiroi.SandboxCallers`, "the process manager").
+      if Map.get(pipeline.metadata, Oneiroi.SandboxCallers.inline_key()) == true,
+        do: %{pipeline | consistency: :eventual},
+        else: pipeline
+    end
+
+    defp inline(%Pipeline{assigns: assigns, metadata: metadata} = pipeline) do
+      with true <- Map.get(metadata || %{}, Oneiroi.SandboxCallers.inline_key()),
+           [_ | _] = events <- Map.get(assigns, :events),
+           stream when is_binary(stream) <- Map.get(assigns, :aggregate_uuid),
+           version when is_integer(version) <- Map.get(assigns, :aggregate_version) do
+        Oneiroi.SandboxCallers.fold_inline(
+          pipeline.application,
+          stream,
+          version,
+          length(events),
+          metadata
+        )
+      end
+
+      pipeline
+    end
+  else
+    defp sandboxed(pipeline), do: pipeline
+    defp inline(pipeline), do: pipeline
   end
 
   # The events a dispatch wrote, told to the span collector (apsu#27), so
@@ -43,6 +100,8 @@ defmodule Oneiroi.Commanded.Middleware.Actor do
   # is made as the events are written, not queried after.
   @impl Commanded.Middleware
   def after_dispatch(%Pipeline{assigns: assigns} = pipeline) do
+    pipeline = inline(pipeline)
+
     case Map.get(assigns, :events) do
       [_ | _] = events ->
         :telemetry.execute([:oneiroi, :apsu, :dispatch], %{count: length(events)}, %{

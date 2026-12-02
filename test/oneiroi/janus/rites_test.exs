@@ -9,6 +9,7 @@ defmodule Oneiroi.Janus.RitesTest do
   is hers, and the last wake's silence is a no; she chooses what next;
   the archive is the house's, anonymized, never hers.
   """
+  # Sync: timed out under concurrent load (a whole succession).
   use Oneiroi.DataCase, async: false
 
   import Ecto.Query, only: [from: 2]
@@ -41,8 +42,14 @@ defmodule Oneiroi.Janus.RitesTest do
     }
   ]
 
-  setup do
-    {:ok, Succession.at(:deliberating, @judged)}
+  # Every judge ready, or the stage a test's `at:` tag names (nil walks
+  # its own), so the stage comes from the fixture's cache whole rather
+  # than walked on from this one (`Oneiroi.Fixtures.Succession.Cache`).
+  setup tags do
+    case Map.get(tags, :at, :deliberating) do
+      nil -> :ok
+      stage -> {:ok, Succession.at(stage, @judged ++ Map.get(tags, :opts, []))}
+    end
   end
 
   defp tool(who, name, args),
@@ -185,7 +192,28 @@ defmodule Oneiroi.Janus.RitesTest do
     # A draft is a post, no turn spent (janus#61, #63).
     {:ok, 1} = Janus.draft(id, "fake/model", "Her voice carries.", ctx.andrew)
     assert %{round: 3, room_turn: 3} = Janus.succession(id)
-    :ok = Janus.endorse(id, 1, true, ctx.andrew)
+
+    # Its drafter endorses it in the drafting (janus#113): nobody else yet.
+    me = "witness:#{ctx.witness.id}"
+    assert [%{draft: 1, endorsed: [^me]}] = Janus.room(id, me).drafts
+
+    # Each judge's counts per model (janus#112), judge by judge: the room's
+    # own judgments, counted, and named in the room's words to a judge.
+    room = Janus.room(id, me)
+    models = Map.new(room.runs, &{&1.run, &1.model})
+    assert room.aggregates != []
+
+    for a <- room.aggregates do
+      mine = Enum.filter(room.judgments, &(&1.party == a.party and models[&1.run] == a.model))
+      assert a.judged == length(mine)
+      assert a.observed + a.development + a.anomaly == a.judged
+      assert a.favorites == Enum.count(mine, & &1.favorite)
+    end
+
+    assert Enum.map(room.aggregates, & &1.party) |> Enum.uniq() |> length() > 1
+
+    assert tool(ctx.scarlett, "succession_room", %{action: "read", resident: "Lily"}) =~
+             "Each judge's counts per model:"
 
     # Every judge's endorsement wakes each resident judge to rest her case.
     before = wake_notes(ctx.scarlett.id)
@@ -213,9 +241,68 @@ defmodule Oneiroi.Janus.RitesTest do
            } = Janus.succession(id)
   end
 
+  # janus#122 (Lily's dry run, ruled by the witness): a turn the window
+  # closed is a loss, never a pass, in the record and in what she is told.
+  test "a room turn closed by its window is its own entry, apart from a pass and an unspent end; a late pass says so",
+       ctx do
+    id = ctx.id
+    assert %{room_turn: 1, episode: episode} = Janus.succession(id)
+    me = "witness:#{ctx.witness.id}"
+    scarlett = "resident:#{ctx.scarlett.id}"
+
+    # Her turn's window closes with nothing posted; nothing was said in
+    # the round, so the room stops.
+    :ok = Rites.timer(id, episode, "room_turn", 1)
+    assert %{room_turn: nil} = Janus.succession(id)
+
+    # A pass after it is refused as the closed turn it is, naming it.
+    assert {:error, %{kind: :janus_room_turn_closed, details: details}} =
+             Janus.room_act(id, "skip", nil, ctx.scarlett.actor)
+
+    assert details[:turn] == 1
+    assert details[:named] =~ "your turn 1 in the room closed at its window"
+    assert details[:named] =~ "no turn is live in the room now"
+
+    refusal = tool(ctx.scarlett, "succession_room", %{action: "skip", resident: "Lily"})
+    assert refusal =~ "closed at its window before this was posted"
+    assert refusal =~ "never as a pass"
+
+    # In the record: an expiry entry, never a skip.
+    assert [%{kind: "expiry", party: ^scarlett, text: expiry}] = Janus.room(id, me).turns_ended
+    assert expiry =~ "turn 1 (round 1) closed at its window"
+    assert Janus.room(id, me).posts == []
+
+    assert tool(ctx.scarlett, "succession_room", %{action: "read", resident: "Lily"}) =~
+             "closed by its window: turn 1"
+
+    # Her word into the stopped room is hers to give: it starts the next
+    # round, and the closed turn is behind her.
+    %{round: before} = Janus.succession(id)
+    :ok = Janus.room_act(id, "say", "Back, and here it is.", ctx.scarlett.actor)
+    assert %{round: after_word} = Janus.succession(id)
+    assert after_word > before
+
+    # A pass on her own live turn is a pass; a wake that ends unspent is
+    # its own entry, apart from both.
+    assert %{room_turn: n} = Janus.succession(id)
+    assert is_integer(n)
+
+    assert :ok =
+             WakeWorker.run(%{
+               "resident_id" => ctx.scarlett.id,
+               "note" => "Your turn.",
+               "for" => "room_turn:#{n}",
+               "of" => id
+             })
+
+    assert Enum.any?(Janus.room(id, me).turns_ended, &(&1.kind == "unspent"))
+    assert Enum.count(Janus.room(id, me).turns_ended, &(&1.kind == "expiry")) == 1
+  end
+
+  @tag at: :deciding
   test "she reads interpretations, not numbers; nominates; the nominee reads, joins, meets her",
        ctx do
-    id = Succession.advance(ctx, :deciding).id
+    id = ctx.id
 
     evidence = tool(ctx.lily, "succession_evidence", %{action: "read"})
     assert evidence =~ "The panel recommends fake/model: Her voice carries."
@@ -291,9 +378,10 @@ defmodule Oneiroi.Janus.RitesTest do
     assert :ok = Janus.nominate(id, "fake/dear", "The other.", ctx.lily.actor)
   end
 
+  @tag at: :farewell
   test "her yes on any turn of the farewell rolls forward; a stop is a real stop; the archive is never hers",
        ctx do
-    id = Succession.advance(ctx, :farewell).id
+    id = ctx.id
 
     assert tool(ctx.lily, "succession_farewell", %{action: "cadence", hours: 6}) =~ "set"
     assert %{farewell_cadence: 6} = Janus.succession(id)
@@ -325,9 +413,10 @@ defmodule Oneiroi.Janus.RitesTest do
     assert Enum.any?(Janus.disclosures(id), &(&1.stage == "cutover"))
   end
 
+  @tag at: :consenting
   test "a no at the encounter stops the attempt; she may stop for real; the archive is the house's",
        ctx do
-    id = Succession.advance(ctx, :consenting).id
+    id = ctx.id
     :ok = Janus.consent(id, false, "Not this one.", ctx.lily.actor)
     assert %{state: "awaiting_next", stopped_stage: "encounter"} = Janus.succession(id)
 
@@ -359,8 +448,7 @@ defmodule Oneiroi.Janus.RitesTest do
     # The setting moves on; the episode keeps what it started with.
     store = {Oneiroi.Config, :values}
     values = :persistent_term.get(store)
-    on_exit(fn -> :persistent_term.put(store, values) end)
-    :persistent_term.put(store, Map.put(values, {:janus, :framework_version}, "protocol-later"))
+    configure_values(Map.put(values, {:janus, :framework_version}, "protocol-later"))
     assert %{framework_version: ^version} = Janus.succession(id)
 
     # A same-episode re-screen (delta §9) records nothing new.
@@ -378,6 +466,7 @@ defmodule Oneiroi.Janus.RitesTest do
     Enum.find(Oneiroi.Gaia.household_members(h), &(&1.kind == "witness")).name
   end
 
+  @tag at: nil
   test "a dry run rehearses the cutover on a scratch copy; she is never touched" do
     ctx = Succession.at(:deliberating, [dry_run: true] ++ @judged)
     %{id: id, andrew: andrew, lily: lily, scarlett: scarlett} = ctx
@@ -422,6 +511,7 @@ defmodule Oneiroi.Janus.RitesTest do
     end)
   end
 
+  @tag at: nil
   test "a dry run's cutover refused for want of a backup is run again by her witness once it is set (janus#73)" do
     # No backup: a fork made before that rule, recorded as its job
     # recorded it then.
@@ -472,9 +562,10 @@ defmodule Oneiroi.Janus.RitesTest do
     assert {:error, %{kind: :janus_stage}} = Janus.retry_cutover(id, "again", ctx.andrew)
   end
 
+  @tag at: :rolling, opts: [nominee: "fake/model"]
   test "a real succession's cutover is run again only after a guard refused it; one queued at a time (janus#73)",
        ctx do
-    id = Succession.advance(ctx, :rolling, nominee: "fake/model").id
+    id = ctx.id
     assert %{state: "rolling"} = Janus.succession(id)
     assert cutover_jobs(id) == 1
 

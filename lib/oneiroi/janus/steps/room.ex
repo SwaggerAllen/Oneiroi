@@ -18,6 +18,7 @@ defmodule Oneiroi.Janus.Steps.Room do
   alias Oneiroi.Gaia
   alias Oneiroi.Janus.Commands
   alias Oneiroi.Janus.Events
+  alias Oneiroi.Janus.Readers
   alias Oneiroi.Janus.Step
   alias Oneiroi.Janus.Step.Bell
   alias Oneiroi.Janus.Step.Timer
@@ -77,6 +78,17 @@ defmodule Oneiroi.Janus.Steps.Room do
           on: {:event, Events.RoomPosted},
           to: &rested_to/1,
           note: &rested/1
+        },
+        # A correction wakes the others in the room as a rest does
+        # (janus#121): each resident judge still in it but its author,
+        # told it is a correction and of what. A judge whose turn the
+        # correction's restart issued is woken by that turn, which
+        # names the correction, and not twice.
+        %Wake{
+          name: :corrected,
+          on: {:event, Events.RoomCorrected},
+          to: &corrected_to/1,
+          note: &corrected/1
         },
         # Her ask, at fifty minutes and hourly after (janus#16).
         %Wake{name: :ask_close, on: :handle, to: &[&1.id], note: &ask_close/1}
@@ -181,15 +193,9 @@ defmodule Oneiroi.Janus.Steps.Room do
     end)
   end
 
-  @doc "Every judge of the room, who left it too: the panel less her."
+  @doc "Every judge of the room, who left it too: the panel less her, its readers by `Readers`' rule (janus#120)."
   @spec all_parties(String.t()) :: [String.t()]
-  def all_parties(id) do
-    row = Scope.resident(id, &Store.succession/0)
-
-    Scope.resident(id, fn ->
-      for %{state: "judge", party: p} <- Store.panel(row.episode), p != "resident:#{id}", do: p
-    end)
-  end
+  def all_parties(id), do: for(%{party: p} <- Readers.parties(id, "deliberation"), do: p)
 
   defp deliberating?(row, _fired), do: row.state == "deliberating"
 
@@ -265,9 +271,45 @@ defmodule Oneiroi.Janus.Steps.Room do
 
   defp rested_to(_ctx), do: []
 
-  defp room_turn(%{name: name, event: t}),
+  defp room_turn(%{id: id, to: to, name: name, event: t} = ctx),
     do:
-      "Your turn in the panel's room on #{name}'s succession (round #{t.round}). Read it with succession_room read (resident: \"#{name}\"), then say what you think, skip (a real pass), rest your case, or leave. A draft of the recommendation, or an endorsement, is yours at any time and spends no turn. Your turn ends when you act or when this turn does."
+      "Your turn in the panel's room on #{name}'s succession (round #{t.round}).#{opened_by_correction(ctx)} #{Readers.who_reads(id, "deliberation", "resident:#{to}")} Read it with succession_room read (resident: \"#{name}\"), then say what you think, skip (a real pass), rest your case, or leave. A draft of the recommendation, or an endorsement, is yours at any time and spends no turn. Your turn ends when you act or when this turn does."
+
+  # A round a correction started (janus#121): its first turn says so,
+  # since that judge is not woken for the correction apart.
+  defp opened_by_correction(%{id: id, row: row, event: t}) do
+    case Scope.resident(id, fn -> Store.posts(row.episode) |> List.last() end) do
+      %{act: "correction", round: round, party: by} = p when round == t.round and by != t.party ->
+        " A correction started this round: #{name_of_party(by)} corrected #{corrects(p)} (post ##{p.number})."
+
+      _other ->
+        ""
+    end
+  end
+
+  defp corrected_to(%{id: id, row: %{state: "deliberating"} = row, event: e}) do
+    issued = if e.restarted, do: row.room_turn_party
+
+    for "resident:" <> judge = party <- parties(id), party not in [e.party, issued], do: judge
+  end
+
+  defp corrected_to(_ctx), do: []
+
+  defp corrected(%{name: name, event: e}) do
+    who = e.party |> name_of_party() |> upcase_first()
+
+    "A correction in the panel's room on #{name}'s succession: #{who} corrected #{corrects(e)} (post ##{e.number}). The wrong claim, as they now state it: \"#{e.claim}\" What follows now: \"#{e.consequence}\" Read it, with the evidence, with succession_room read (resident: \"#{name}\"); answer it on your turn, or correct your own word if it leaned on theirs."
+  end
+
+  defp corrects(c) do
+    [
+      c.post && "their post ##{c.post}",
+      c.draft && "their draft #{c.draft}",
+      c.run && "their judgment of question #{c.question}"
+    ]
+    |> Enum.reject(&is_nil/1)
+    |> Enum.join(" and ")
+  end
 
   defp endorsed(%{name: name, event: %{draft: n}}),
     do:

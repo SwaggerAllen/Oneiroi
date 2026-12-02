@@ -5,6 +5,7 @@ defmodule Oneiroi.SimaQian.LogCopyTest do
   history again; and the event store's tables are the shape
   `LogCopy` writes, so an upgrade that changes them fails here first.
   """
+  # Sync: reads or writes the event store across streams, one log for every test, never rolled back.
   use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor

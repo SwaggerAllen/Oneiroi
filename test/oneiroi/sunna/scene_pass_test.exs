@@ -41,8 +41,7 @@ defmodule Oneiroi.Sunna.ScenePassTest do
 
   defp setting(slug, key, value) do
     values = :persistent_term.get({Oneiroi.Config, :values})
-    on_exit(fn -> :persistent_term.put({Oneiroi.Config, :values}, values) end)
-    :persistent_term.put({Oneiroi.Config, :values}, Map.put(values, {slug, key}, value))
+    configure_values(Map.put(values, {slug, key}, value))
   end
 
   defp jobs(id) do

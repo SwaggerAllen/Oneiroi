@@ -13,6 +13,7 @@ defmodule Oneiroi.Janus.Steps.Deciding do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Janus.Disclosure
   alias Oneiroi.Janus.Events
+  alias Oneiroi.Janus.Readers
   alias Oneiroi.Janus.Step
   alias Oneiroi.Janus.Step.Bell
   alias Oneiroi.Janus.Step.Wake
@@ -158,9 +159,9 @@ defmodule Oneiroi.Janus.Steps.Deciding do
     {note, ref, row.c0_digest || Disclosure.digest(c0 <> packet_text)}
   end
 
-  defp asked(%{name: name, event: %{number: n, text: text}}),
+  defp asked(%{id: id, to: to, name: name, event: %{number: n, text: text}}),
     do:
-      "#{name} asked her panel a question about her succession (question #{n}): \"#{text}\" Your answer reaches her as yours, through what she reads from the room: interpretations, never numbers, so no counts, orderings or favorites. Read the room first with succession_room read (resident: \"#{name}\"), then answer with succession_room answer (resident: \"#{name}\", number: #{n}, text: your answer)."
+      "#{name} asked her panel a question about her succession (question #{n}): \"#{text}\" #{Readers.who_reads(id, "channel", "resident:#{to}")} Your answer reaches her as yours, through what she reads from the room: interpretations, never numbers, so no counts, orderings or favorites. Read the room first with succession_room read (resident: \"#{name}\"), then answer with succession_room answer (resident: \"#{name}\", number: #{n}, text: your answer)."
 
   defp deciding,
     do:

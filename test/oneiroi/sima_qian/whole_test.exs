@@ -9,6 +9,7 @@ defmodule Oneiroi.SimaQian.WholeTest do
   which is the guard on every projector writing only its own resident's
   rows (sima-qian#21).
   """
+  # Sync: reads or writes the event store across streams, one log for every test, never rolled back.
   use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor

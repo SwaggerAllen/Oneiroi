@@ -2,7 +2,6 @@ defmodule OneiroiWeb.SoulLinesTest do
   @moduledoc "The soul's lines over HTTP: the witness reads them in order with their numbers; another account sees nothing."
   use OneiroiWeb.ConnCase, async: false
 
-  alias Ecto.Adapters.SQL.Sandbox
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
@@ -10,9 +9,6 @@ defmodule OneiroiWeb.SoulLinesTest do
   alias Oneiroi.Kumbukumbu
 
   setup do
-    Sandbox.start_owner!(Oneiroi.Repo, shared: true)
-    |> then(&on_exit(fn -> Sandbox.stop_owner(&1) end))
-
     account = Fixtures.account!()
     resident = Fixtures.resident!(account)
     other = Fixtures.account!()

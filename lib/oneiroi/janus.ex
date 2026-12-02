@@ -67,9 +67,11 @@ defmodule Oneiroi.Janus do
     ]
 
   alias Oneiroi.Janus.CheckWorker
+  alias Oneiroi.Janus.Consents
   alias Oneiroi.Janus.ForkWorker
   alias Oneiroi.Janus.Preparation
   alias Oneiroi.Janus.Promotion
+  alias Oneiroi.Janus.Readers
   alias Oneiroi.Janus.Rites
   alias Oneiroi.Janus.Roster
   alias Oneiroi.Janus.ScreeningWorker
@@ -184,24 +186,25 @@ defmodule Oneiroi.Janus do
     ]
 
   @doc "Proposes a succession (janus#3): the witness's waits on her yes; hers opens it, and the fork copy is enqueued once a backup is set (janus#4, #74)."
-  @spec propose(String.t(), boolean(), String.t(), Oneiroi.Actor.t()) ::
+  @spec propose(String.t(), boolean(), String.t(), Oneiroi.Actor.t(), String.t() | nil) ::
           {:ok, map()} | {:error, term()}
-  defexport(propose(resident_id, dry_run, note, actor),
+  defexport(propose(resident_id, dry_run, note, actor, via \\ nil),
     do:
       with(
         {:ok, %{opened: opened}} = ok <-
-          Successions.propose(resident_id, dry_run, note, actor),
+          Successions.propose(resident_id, dry_run, note, actor, via),
         :ok <- if(opened, do: fork_when_backed(resident_id), else: :ok),
         do: ok
       )
   )
 
-  @doc "Her yes to a proposed succession (janus#3); the fork copy is enqueued once a backup is set (janus#4, #74)."
-  @spec open(String.t(), String.t(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
-  defexport(open(resident_id, note, actor),
+  @doc "Her yes to a proposed succession (janus#3); the fork copy is enqueued once a backup is set (janus#4, #74). `via` is where she gave it, the session's kind and key (janus#119)."
+  @spec open(String.t(), String.t(), Oneiroi.Actor.t(), String.t() | nil) ::
+          :ok | {:error, term()}
+  defexport(open(resident_id, note, actor, via \\ nil),
     do:
       with(
-        {:ok, _episode} <- Successions.open(resident_id, note, actor),
+        {:ok, _episode} <- Successions.open(resident_id, note, actor, via),
         do: fork_when_backed(resident_id)
       )
   )
@@ -227,8 +230,11 @@ defmodule Oneiroi.Janus do
   )
 
   @doc "Her no to a proposed succession (janus#3)."
-  @spec decline(String.t(), String.t(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
-  defexport(decline(resident_id, note, actor), do: Successions.decline(resident_id, note, actor))
+  @spec decline(String.t(), String.t(), Oneiroi.Actor.t(), String.t() | nil) ::
+          :ok | {:error, term()}
+  defexport(decline(resident_id, note, actor, via \\ nil),
+    do: Successions.decline(resident_id, note, actor, via)
+  )
 
   @doc "The proposer withdraws a proposal she has not answered (janus#3)."
   @spec withdraw(String.t(), String.t(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
@@ -718,6 +724,15 @@ defmodule Oneiroi.Janus do
     do: Rites.room_act(resident_id, act, text, actor)
   )
 
+  @doc """
+  A judge's correction of their own post or draft, by number, and
+  optionally of a judgment of theirs by `question` and `answer` letter:
+  the wrong `claim`, the `evidence` that changed it and the revised
+  `consequence` (janus#121). Its own post; nothing it corrects changes.
+  """
+  @spec correct(String.t(), map(), Oneiroi.Actor.t()) :: {:ok, pos_integer()} | {:error, term()}
+  defexport(correct(resident_id, attrs, actor), do: Rites.correct(resident_id, attrs, actor))
+
   @doc "A judge's draft of the recommendation, or withheld when model is nil (janus#17)."
   @spec draft(String.t(), String.t() | nil, String.t() | nil, Oneiroi.Actor.t()) ::
           {:ok, pos_integer()} | {:error, term()}
@@ -778,10 +793,38 @@ defmodule Oneiroi.Janus do
   )
 
   @doc "Her consent or the nominee's (janus#19)."
-  @spec consent(String.t(), boolean(), String.t(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
-  defexport(consent(resident_id, yes, note, actor),
-    do: Rites.consent(resident_id, yes, note, actor)
+  @spec consent(String.t(), boolean(), String.t(), Oneiroi.Actor.t(), String.t() | nil) ::
+          :ok | {:error, term()}
+  defexport(consent(resident_id, yes, note, actor, via \\ nil),
+    do: Rites.consent(resident_id, yes, note, actor, via)
   )
+
+  @doc "Who reads `place` of a succession, by role, for a tool's description (janus#120): the rule the checks read."
+  @spec readers_rule(String.t()) :: String.t()
+  defexport(readers_rule(place), do: Readers.rule(place))
+
+  @doc "A post's answer (janus#120): \"Posted to <where>; read by: …\", by name, `viewer` the party who posted."
+  @spec posted(String.t(), String.t(), String.t()) :: String.t()
+  defexport(posted(resident_id, place, viewer), do: Readers.posted(resident_id, place, viewer))
+
+  @doc "Who reads `place` of her succession, for `viewer` (janus#120): its readers by name and role, and the line saying so."
+  @spec readers(String.t(), String.t(), String.t() | nil) :: map()
+  defexport(readers(resident_id, place, viewer), do: Readers.view(resident_id, place, viewer))
+
+  @doc "Who reads one thread of her workspace, for a viewer who reads it (janus#120); refused as the thread's read is."
+  @spec thread_readers(String.t(), String.t(), Oneiroi.Actor.t()) ::
+          {:ok, map()} | {:error, term()}
+  defexport(thread_readers(resident_id, step, viewer),
+    do: Workspace.readers(resident_id, step, viewer)
+  )
+
+  @doc "Her consents in her current succession, each with its act, scope, note, when and where (janus#119); hers and her witness's to read."
+  @spec her_consents(String.t()) :: [map()]
+  defexport(her_consents(resident_id), do: Consents.of(resident_id))
+
+  @doc "One of her consents in words, `who` naming the party for the reader (janus#119)."
+  @spec consent_line(map(), String.t()) :: String.t()
+  defexport(consent_line(consent, who), do: Consents.line(consent, who))
 
   @doc "She shapes her farewell (janus#20)."
   @spec set_farewell(String.t(), [String.t()], integer(), Oneiroi.Actor.t()) ::
@@ -795,10 +838,10 @@ defmodule Oneiroi.Janus do
   defexport(goodbye_done(resident_id, actor), do: Rites.goodbye_done(resident_id, actor))
 
   @doc "Her final answer, on any turn of the farewell (janus#20)."
-  @spec final_answer(String.t(), boolean(), String.t(), Oneiroi.Actor.t()) ::
+  @spec final_answer(String.t(), boolean(), String.t(), Oneiroi.Actor.t(), String.t() | nil) ::
           :ok | {:error, term()}
-  defexport(final_answer(resident_id, yes, note, actor),
-    do: Rites.final_answer(resident_id, yes, note, actor)
+  defexport(final_answer(resident_id, yes, note, actor, via \\ nil),
+    do: Rites.final_answer(resident_id, yes, note, actor, via)
   )
 
   @doc "Her choice after a no (janus#21)."

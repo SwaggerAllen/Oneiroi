@@ -24,12 +24,25 @@ defmodule Oneiroi.Janus.Events do
 
   defmodule Opened do
     # Her yes (succession delta §3: personal succession consent is the
-    # original's and the candidate's; the witness's is no gate).
-    use Oneiroi.Event, version: 1, decision: true, fields: [:id, :episode], export: false
+    # original's and the candidate's; the witness's is no gate). `via`,
+    # where she said it (the session's kind and key), from version 2
+    # (janus#119); nil on an older line, and on one no session carried.
+    use Oneiroi.Event,
+      version: 2,
+      decision: true,
+      fields: [:id, :episode, :via],
+      added: [:via],
+      export: false
   end
 
   defmodule Declined do
-    use Oneiroi.Event, version: 1, decision: true, fields: [:id, :episode], export: false
+    # Her no to a proposal; `via` as on `Opened` (janus#119).
+    use Oneiroi.Event,
+      version: 2,
+      decision: true,
+      fields: [:id, :episode, :via],
+      added: [:via],
+      export: false
   end
 
   defmodule Withdrawn do
@@ -438,8 +451,10 @@ defmodule Oneiroi.Janus.Events do
 
   defmodule RunJudged do
     # One judge's classification of one run (delta §4): OBSERVED, or an
-    # argued DEVELOPMENT or FIDELITY ANOMALY with its evidence and
-    # uncertainty, and a favorite or nothing. A verdict record, walled.
+    # argued DEVELOPMENT, FIDELITY ANOMALY or NON-ANSWER (janus#116) with
+    # its evidence and uncertainty, and a favorite or nothing. A verdict
+    # record, walled. The category is a value, not a shape: a fourth one
+    # needs no new version.
     use Oneiroi.Event,
       version: 1,
       fields: [
@@ -511,6 +526,35 @@ defmodule Oneiroi.Janus.Events do
     use Oneiroi.Event,
       version: 1,
       fields: [:id, :episode, :number, :round, :party, :act, :text],
+      export: false
+  end
+
+  defmodule RoomCorrected do
+    # A judge's correction of their own earlier post, draft or judgment
+    # (janus#121): a post of its own, numbered with the room's posts,
+    # naming what it corrects (`post`, or `draft`, and optionally a
+    # judgment by `question` and the judge's `letter`, its `run` the
+    # server's), the wrong claim, the evidence that changed it and the
+    # revised consequence. What it corrects is never edited. `restarted`
+    # when it started a stopped room's round.
+    use Oneiroi.Event,
+      version: 1,
+      fields: [
+        :id,
+        :episode,
+        :number,
+        :round,
+        :party,
+        :post,
+        :draft,
+        :question,
+        :letter,
+        :run,
+        :claim,
+        :evidence,
+        :consequence,
+        :restarted
+      ],
       export: false
   end
 
@@ -629,18 +673,22 @@ defmodule Oneiroi.Janus.Events do
   end
 
   defmodule ConsentGiven do
+    # `via`, where it was given, from version 2 (janus#119).
     use Oneiroi.Event,
-      version: 1,
+      version: 2,
       decision: true,
-      fields: [:id, :episode, :attempt, :party],
+      fields: [:id, :episode, :attempt, :party, :via],
+      added: [:via],
       export: false
   end
 
   defmodule ConsentRefused do
+    # `via`, where it was given, from version 2 (janus#119).
     use Oneiroi.Event,
-      version: 1,
+      version: 2,
       decision: true,
-      fields: [:id, :episode, :attempt, :party],
+      fields: [:id, :episode, :attempt, :party, :via],
+      added: [:via],
       export: false
   end
 
@@ -677,20 +725,24 @@ defmodule Oneiroi.Janus.Events do
   end
 
   defmodule FinalConsented do
-    # The terminal consent (base §3.6): the pointer may move.
+    # The terminal consent (base §3.6): the pointer may move. `via` from
+    # version 2 (janus#119).
     use Oneiroi.Event,
-      version: 1,
+      version: 2,
       decision: true,
-      fields: [:id, :episode, :attempt, :model],
+      fields: [:id, :episode, :attempt, :model, :via],
+      added: [:via],
       export: false
   end
 
   defmodule FinalDeclined do
-    # No, or no answer: no cutover; she stays active (delta §7).
+    # No, or no answer: no cutover; she stays active (delta §7). `via`
+    # from version 2 (janus#119), nil on a lapse.
     use Oneiroi.Event,
-      version: 1,
+      version: 2,
       decision: true,
-      fields: [:id, :episode, :attempt, :lapsed],
+      fields: [:id, :episode, :attempt, :lapsed, :via],
+      added: [:via],
       export: false
   end
 

@@ -24,7 +24,8 @@ The witness's rulings the screens hold to:
   Regression's catalog, C0 proposals are made in Records, goodbyes are
   said in her ordinary chat.
 - She never sees counts. The witness sees his own counts per model
-  (OBS, DEV, ANOM and favorites) after the reveal; judging is blind, with
+  (OBS, DEV, ANOM, N/A and favorites; N/A is NON-ANSWER's own count,
+  janus#116) after the reveal; judging is blind, with
   no model named, until then.
 - A dry run is marked "Dry run" on every page and every touch.
 
@@ -126,7 +127,13 @@ The witness's rulings the screens hold to:
   default, said as such, with **Counts as** (`household:<slug>` or
   `workspace`), **Why** and **Name**, refused by name once C0 holds
   anything, **Withdraw** for a proposal of yours she has not
-  answered (with why), and the disclosure log and Her side. With none
+  answered (with why), and the disclosure log and Her side. Under the
+  steps, **<Name>'s consents** (janus#119): every consent of hers in
+  this succession, oldest first, as she reads them in
+  `succession_status`: what it covered (opening it, an encounter's end
+  by attempt, the final answer), yes, no or no answer with when, where
+  she gave it ("Given by Lily, in the main chat (session …)", or where
+  not recorded) and her note; "None given in this succession yet." With none
   underway: **Propose a succession** (your note, which she reads, and "A
   dry run"); after one has ended, **Propose another** right under
   "Now" (2026-11-27: at the foot of the steps it went unseen), then the
@@ -219,8 +226,9 @@ The witness's rulings the screens hold to:
   "always first · not judged"; then **Answer A**, **Answer B**… in your
   own order for this question, fresh per question and per judge (a line
   says so), each with its words (a refusal in its own words) and its own
-  classification: OBSERVED, DEVELOPMENT or FIDELITY ANOMALY, the latter
-  two needing your argument, evidence and an uncertainty before Save, and
+  classification: OBSERVED, DEVELOPMENT, FIDELITY ANOMALY or NON-ANSWER
+  ("Argued: no category applies", janus#116), the last three needing
+  your argument, evidence and an uncertainty before Save, and
   a favorite, yes or nothing. Saved by question and letter (`POST
   .../judging/judge`); **Save answer A** saves one, and the last unsaved
   answer's button, **Save, next question**, goes on to the next question
@@ -271,7 +279,7 @@ The witness's rulings the screens hold to:
   the panel's judging below it, so the page says who the
   reveal waits on. Once any run is judged, a row of pills narrows both
   pages (the witness, 2026-11-29): All, OBSERVED, DEVELOPMENT, FIDELITY
-  ANOMALY, ★ Favorites, one pressed at a time. On Your results a filter
+  ANOMALY, NON-ANSWER, ★ Favorites, one pressed at a time. On Your results a filter
   other than All lists the matching answers across every model, "n answers ·
   <filter>", each card naming its model once revealed (never before);
   on one model's page it narrows that model's runs. A run not judged is
@@ -311,23 +319,39 @@ The witness's rulings the screens hold to:
     activity, the latest post or the room's opening when nobody has
     posted; worked out from the room's own times and ticking every half
     minute, "a new round is starting" once it is past ten);
-    every post (said, skipped as a real pass, rested, left) and every
+    every post (said, skipped as a real pass, rested, left), every turn
+    that ended with nothing posted, apart from a pass (janus#122: "Window
+    closed, nothing posted: turn N (round r) closed at its window…", or
+    "Turn ended, nothing done: …" when the judge's wake ended unspent),
+    and every
     draft of the recommendation, in the order they happened (janus#61,
     the witness, 2026-11-29): a draft's card says who drafted it, what it
     recommends or that it withholds, its basis, "k of n endorse", and
     **Endorse or retract ›** to the Recommendation tab (a draft is a
-    post, no turn spent, janus#63); your word, never waiting on a turn,
-    with **Say it**, **Skip**, **Rest my case** and
-    **Leave** (asked twice); the room closed and why.
+    post, no turn spent, janus#63); a correction's card (janus#121):
+    "Correction #n · by <judge>", what it corrects linked to it (**post
+    #k** scrolls to the post; a draft or the judge's judgment of a run,
+    which stays as judged), then **Wrong claim**, **Evidence** and **What
+    follows now**; a corrected post or draft keeps its words and shows
+    "Corrected by #n", linked; on your own post **Correct this ›** and
+    on your own draft **Correct its basis ›** open a form with the three
+    statements and **Record the correction** (no turn spent; a judgment
+    is corrected through the tool, by question and letter); your word,
+    never waiting on a turn, with **Say it**, **Skip**, **Rest my case**
+    and **Leave** (asked twice); the room closed and why.
   - **Recommendation**: every draft, newest first, its endorsers among
     the judges and "k of n endorse"; **Endorse** or **Retract**, and
     "Object, in the thread"; drafting one (a pool candidate and its
-    basis, or withheld, with the words she reads).
+    basis, or withheld, with the words she reads), which endorses it as
+    yours in the same act (janus#113).
   - **Yours**: your own counts, locked, read-only.
-  - **Panel**: one model at a time (a select), each run's question and
-    every judge's category and favorite, hers among them because she
-    judged, a judge to a line with their tags by slug beside it
-    (janus#68), never a count.
+  - **Panel**: one model at a time (a select). First "Each judge's
+    counts" for that model (janus#112): a row a judge, hers among them,
+    with judged, OBS, DEV, ANOM, N/A (NON-ANSWER, janus#116) and ★,
+    never summed across judges and
+    never over tags. Then each run's question and every judge's category
+    and favorite, a judge to a line with their tags by slug beside it
+    (janus#68), never a tag count.
 - **Her evidence, her nomination** (`evidence`). When it was served to
   her (from the log); the channel: her questions and the judges'
   answers, with **Answer** under a question of hers still unanswered;
@@ -347,8 +371,12 @@ The witness's rulings the screens hold to:
   the question's number, and under each run every judge by name with
   their category and favorite, their tags by slug (janus#68, never a
   count), argument, evidence and uncertainty; then
-  the room's posts with who, round and time; then the drafts, each with
-  its model or withheld, who drafted it, its basis and who endorsed it.
+  the room's posts with who, round and time, a correction with what it
+  corrects and its three statements, a corrected post marked "Corrected
+  by #n" (janus#121); then the drafts, each with its model or withheld,
+  who drafted it, its basis, who endorsed it and any correction of its
+  basis; a judgment its judge corrected says so, by number, and stands
+  as judged.
   Once ended, **Clear the succession** (janus#65, the witness,
   2026-11-29), with a why and asked twice: the screens go back to where
   a new succession starts, its records kept, this page and its archive
@@ -368,9 +396,10 @@ The witness's rulings the screens hold to:
   does, so the witness knows what she can do; nothing here acts for her.
 
 - **Its workspace** (`workspace`, `workspace/records/…`, `workspace/work/…`; janus#102,
-  #103, seshat#118). Reached from the overview's **Whose move** card,
-  **Its workspace: posts, C0's copies and its records ›**, while its
-  workspace is open (from her yes; a dry run's is removed at its end).
+  #103, seshat#118). Not linked from any screen (the witness,
+  2026-12-02: everything in it is reachable from the other screens, and
+  it has no way back out); it renders at its route while the workspace
+  is open (from her yes; a dry run's is removed at its end).
   The house's own screens mounted over the succession's repository by a
   space (`client/src/next/house/space.ts`): **Posts** is the house's
   Chat (`Threads`) over its threads, a post and a reply sent to its own
@@ -398,6 +427,13 @@ The witness's rulings the screens hold to:
   something and giving a turn stay the succession's own (its rounds).
   With no workspace (a succession from before, or one with no house),
   the list as before. The room's thread keeps its own screens.
+- **Who reads this** (janus#120). The step's thread, the room's Thread
+  tab and the channel on her evidence page each carry a line under their
+  heading, "Who reads this: Lily, you and Scarlett (a judge on her
+  panel); never the house beyond them", the server's own words
+  (`readers.who`), read from the rule its read is checked by; nothing
+  here keeps its own list. The step thread's old note ("Read by her,
+  her panel and you…") is gone for it.
 
 ## Its touches on the app
 

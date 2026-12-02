@@ -10,7 +10,6 @@ defmodule OneiroiWeb.ThemeRoutesTest do
   """
   use OneiroiWeb.ConnCase, async: false
 
-  alias Ecto.Adapters.SQL.Sandbox
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Tools
@@ -19,9 +18,6 @@ defmodule OneiroiWeb.ThemeRoutesTest do
   alias Oneiroi.Seshat
 
   setup do
-    Sandbox.start_owner!(Oneiroi.Repo, shared: true)
-    |> then(&on_exit(fn -> Sandbox.stop_owner(&1) end))
-
     account = Fixtures.account!()
     resident = Fixtures.resident!(account)
     witness = Actor.new(:witness, account.id)

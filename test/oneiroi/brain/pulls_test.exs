@@ -89,12 +89,7 @@ defmodule Oneiroi.Brain.PullsTest do
 
     values = :persistent_term.get({Oneiroi.Config, :values})
 
-    :persistent_term.put(
-      {Oneiroi.Config, :values},
-      Map.put(values, {:brain, :pulls_diff_chars}, 10)
-    )
-
-    on_exit(fn -> :persistent_term.put({Oneiroi.Config, :values}, values) end)
+    configure_values(Map.put(values, {:brain, :pulls_diff_chars}, 10))
 
     cut = run("pr_diffs", %{number: 70, files: ["lib/oneiroi/seshat/kinds.ex"]})
 

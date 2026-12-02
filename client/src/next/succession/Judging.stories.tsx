@@ -16,7 +16,7 @@ const s = at('judging');
 const shown = at('judging', { revealed_at: '2026-11-30T09:00:00Z' });
 const back = () => undefined;
 
-export const CountsLine: Story = { render: () => <Counts c={{ observed: 12, development: 3, anomaly: 1, favorites: 4 }} /> };
+export const CountsLine: Story = { render: () => <Counts c={{ observed: 12, development: 3, anomaly: 1, non_answer: 2, favorites: 4 }} /> };
 
 export const PanelProgress: Story = { parameters: env({ api: reads(s) }), render: () => <JudgingProgress /> };
 export const PanelProgressLoading: Story = { parameters: env({ api: reads(s, undefined, { successionJudgingProgress: PENDING }) }), render: () => <JudgingProgress /> };

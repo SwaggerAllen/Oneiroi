@@ -8,8 +8,13 @@ defmodule Oneiroi.Janus.StepThreads do
   workspace is open. The room is not: it stays the succession's own
   thread for good (janus#16, #54), in `janus_thread_entry`.
 
-  Strong, so a remark's dispatch returns with it written, and its round
-  (`Workspace.next_in_round`) reads it at once. Each entry is written
+  Eventual (janus#117): an entry is a git commit, four processes, and a
+  strong handler holds every strong dispatch on the platform while it
+  commits. A remark, a pass and a turn wait for it by name instead
+  (`Oneiroi.Awaited`, the router's `awaiting:`): the round they start
+  (`Workspace.next_in_round`) reads the thread from the workspace's
+  repository once the dispatch returns, and their author reads their
+  own entry back. Each entry is written
   once by its place in the stream: a replayed handler writes nothing
   twice. A line names its parties as the house reads them; a private
   turn's words never enter the repository, which the whole roster reads:
@@ -19,11 +24,12 @@ defmodule Oneiroi.Janus.StepThreads do
   use Oneiroi.Handler,
     application: Oneiroi.Commanded,
     name: "janus_step_threads",
-    consistency: :strong
+    consistency: :eventual
 
   require Logger
 
   alias Oneiroi.Gaia
+  alias Oneiroi.Janus.Error
   alias Oneiroi.Janus.Projectors.Threads
   alias Oneiroi.Janus.Roster
   alias Oneiroi.Janus.Successions
@@ -39,27 +45,46 @@ defmodule Oneiroi.Janus.StepThreads do
   end
 
   @impl Commanded.Event.Handler
-  def handle(%{id: id, episode: episode} = e, metadata) when is_binary(id) do
+  def handle(%{id: id, episode: episode} = e, metadata) when is_binary(id),
+    do: written(fn -> entry_for(id, episode, e, metadata) end)
+
+  def handle(_event, _metadata), do: :ok
+
+  defp entry_for(id, episode, e, metadata) do
     with %{step: step} = row <- Threads.row_for(e),
          step when step in @steps <- step(step, e),
          ws = Roster.workspace_id(id, episode),
          %{state: "open"} <- Gaia.workspace(ws) do
       entry = entry(id, row, e, Map.get(metadata, :event_number, 0))
-
-      case Seshat.succession_step_write(ws, step, entry) do
-        :ok ->
-          :ok
-
-        {:error, reason} ->
-          Logger.warning("janus: a step thread's entry not written: #{inspect(reason)}")
-          :ok
-      end
+      Seshat.succession_step_write(ws, step, entry)
     else
       _not_a_step -> :ok
     end
   end
 
-  def handle(_event, _metadata), do: :ok
+  # An entry the repository would not take is said and passed over, never
+  # a crash (janus#117): eventual, a raise here would replay the same event
+  # for good and stall the subscription; its refusal comes back as an
+  # error or, from deeper in the write, raised.
+  defp written(write) do
+    case write.() do
+      :ok -> :ok
+      {:error, reason} -> not_written(reason)
+    end
+  rescue
+    exception ->
+      not_written(Error.caught(:janus_dispatch_failed, :janus_step_thread_raised, exception))
+  catch
+    # A connection gone under it (its pool's owner stopped, a checkout
+    # timed out) exits rather than raises: the same, passed over.
+    :exit, reason ->
+      not_written(Error.caught(:janus_dispatch_failed, :janus_step_thread_exited, reason))
+  end
+
+  defp not_written(reason) do
+    Logger.warning("janus: a step thread's entry not written: #{inspect(reason)}")
+    :ok
+  end
 
   defp step("gate", e) do
     case Successions.status(e.id) do

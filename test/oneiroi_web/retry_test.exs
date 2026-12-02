@@ -6,7 +6,6 @@ defmodule OneiroiWeb.RetryTest do
   """
   use OneiroiWeb.ConnCase, async: false
 
-  alias Ecto.Adapters.SQL.Sandbox
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.NeedsYou
@@ -17,9 +16,6 @@ defmodule OneiroiWeb.RetryTest do
   @credits "nisaba_request_refused: 402 This request requires more credits, or fewer max_tokens."
 
   setup do
-    Sandbox.start_owner!(Oneiroi.Repo, shared: true)
-    |> then(&on_exit(fn -> Sandbox.stop_owner(&1) end))
-
     account = Fixtures.account!()
     resident = Fixtures.resident!(account)
     me = Actor.new(:witness, account.id)

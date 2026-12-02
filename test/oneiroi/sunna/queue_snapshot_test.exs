@@ -6,6 +6,7 @@ defmodule Oneiroi.Sunna.QueueSnapshotTest do
   an aggregate stopped mid-life starts again from its snapshot and the
   events after it, in the state it had.
   """
+  # Sync: reads or writes the event store across streams, one log for every test, never rolled back.
   use Oneiroi.DataCase, async: false
 
   alias Commanded.Aggregates.Aggregate

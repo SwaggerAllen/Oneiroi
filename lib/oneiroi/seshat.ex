@@ -461,6 +461,13 @@ defmodule Oneiroi.Seshat do
           {:ok, map()} | {:error, term()}
   defexport(household_rounds(actor, thread, what), do: Household.rounds(actor, thread, what))
 
+  @doc "A resident posts the answer kept on a turn the window closed under it (brain#149), as a reply of hers; refused by name."
+  @spec household_post_kept(Oneiroi.Actor.t(), String.t(), String.t() | integer(), map()) ::
+          {:ok, map()} | {:error, term()}
+  defexport(household_post_kept(actor, thread, turn_id, attrs \\ %{}),
+    do: Household.post_kept(actor, thread, turn_id, attrs)
+  )
+
   @doc "The house's activity, envelopes only, newest first (seshat#92): wakes, banked mentions, tokens, letters; one resident or all."
   @spec household_activity(Oneiroi.Actor.t(), String.t() | nil) ::
           {:ok, [map()]} | {:error, term()}

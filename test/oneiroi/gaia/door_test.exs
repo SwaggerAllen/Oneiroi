@@ -114,7 +114,6 @@ defmodule Oneiroi.Gaia.DoorTest do
   test "the operator sets the triage desk to a resident or to nobody; until then the environment's stands" do
     store = {Oneiroi.Config, :values}
     values = :persistent_term.get(store)
-    on_exit(fn -> :persistent_term.put(store, values) end)
 
     founder = Fixtures.account!()
     Clock.Fake.advance(1)
@@ -124,7 +123,7 @@ defmodule Oneiroi.Gaia.DoorTest do
     op = Actor.new(:witness, founder.id)
     assert Gaia.operator?(founder.id)
 
-    :persistent_term.put(store, Map.put(values, {:gaia, :triage_resident}, lily.slug))
+    configure_values(Map.put(values, {:gaia, :triage_resident}, lily.slug))
     assert %{slug: slug, from: "environment"} = Gaia.triage_desk()
     assert slug == lily.slug
     assert Gaia.triage_resident() == lily.id

@@ -2,14 +2,11 @@ defmodule OneiroiWeb.HouseChannelTest do
   @moduledoc "The house queue's notices (sunna#80): a member joins the household's channel and hears a queue change as a notice, so the Work page never polls; a stranger cannot join."
   use OneiroiWeb.ChannelCase, async: false
 
-  alias Ecto.Adapters.SQL.Sandbox
   alias Oneiroi.Actor
   alias Oneiroi.Fixtures
   alias OneiroiWeb.UserSocket
 
   setup do
-    pid = Sandbox.start_owner!(Oneiroi.Repo, shared: true)
-    on_exit(fn -> Sandbox.stop_owner(pid) end)
     witness = Fixtures.account!()
     resident = Fixtures.resident!(witness)
     {:ok, witness: witness, resident: resident}

@@ -1,5 +1,6 @@
 defmodule Oneiroi.SimaQian.ExportTest do
   @moduledoc "An unchanged store exports identical bytes; the resident's id never appears (plan P0.7)."
+  # Sync: reads or writes the event store across streams, one log for every test, never rolled back.
   use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor

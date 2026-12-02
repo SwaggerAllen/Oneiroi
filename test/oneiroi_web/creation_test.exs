@@ -2,15 +2,11 @@ defmodule OneiroiWeb.CreationTest do
   @moduledoc "agathos-daimon#36, #39 to #41: the eight gifts, the generator, Get a read and the example sets, over the API."
   use OneiroiWeb.ConnCase, async: false
 
-  alias Ecto.Adapters.SQL.Sandbox
   alias Oneiroi.Actor
   alias Oneiroi.Fixtures
   alias Oneiroi.Nisaba.Provider.Fake
 
   setup do
-    Sandbox.start_owner!(Oneiroi.Repo, shared: true)
-    |> then(&on_exit(fn -> Sandbox.stop_owner(&1) end))
-
     account = Fixtures.account!()
     actor = Actor.new(:witness, account.id)
     {:ok, token, _} = Oneiroi.Gaia.issue_token(account.id, "t", actor)

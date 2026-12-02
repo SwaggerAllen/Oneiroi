@@ -121,7 +121,7 @@ defmodule Oneiroi.Brain.Tools.Household do
       ),
       spec(
         "household_reply",
-        "Reply in a household thread: a new reply beside the others, the thread's post never changed. On a ballot's thread, vote: yes or no casts your one vote (content optional, your reasons). in_reply_to names the reply number you answer. With space: mine it replies in one of your own threads, yours and your witness's alone. With space: succession it replies in a thread of a succession's workspace (resident naming whose); no vote is cast there.",
+        "Reply in a household thread: a new reply beside the others, the thread's post never changed. On a ballot's thread, vote: yes or no casts your one vote (content optional, your reasons). in_reply_to names the reply number you answer. kept posts an answer of yours a round-robin turn's window closed under, kept for you, by that turn's number; never posted unless you do. With space: mine it replies in one of your own threads, yours and your witness's alone. With space: succession it replies in a thread of a succession's workspace (resident naming whose); no vote is cast there.",
         %{
           space: %{
             type: "string",
@@ -137,7 +137,13 @@ defmodule Oneiroi.Brain.Tools.Household do
           thread: %{type: "string"},
           content: %{type: "string"},
           vote: %{type: "string", enum: ["yes", "no"]},
-          in_reply_to: %{type: "integer", minimum: 1}
+          in_reply_to: %{type: "integer", minimum: 1},
+          kept: %{
+            type: "integer",
+            minimum: 1,
+            description:
+              "A round-robin turn's number whose window closed before your answer was posted: posts the answer kept on it, as it stands, in place of content (your turn there, or once its rounds stop)"
+          }
         },
         [:thread],
         kind: :write,
@@ -400,6 +406,24 @@ defmodule Oneiroi.Brain.Tools.Household do
     end
   end
 
+  # Her kept answer, posted by her (brain#149): the turn's number names it.
+  def call("household_reply", %{"kept" => kept} = args, turn) when not is_nil(kept) do
+    attrs = Map.take(args, ~w(content vote in_reply_to))
+
+    case Seshat.household_post_kept(
+           turn.resident,
+           to_string(args["thread"] || ""),
+           to_string(kept),
+           attrs
+         ) do
+      {:ok, r} ->
+        "Posted your answer kept on turn #{kept} in #{r.thread}, as reply ##{r.number}."
+
+      other ->
+        other
+    end
+  end
+
   def call("household_reply", args, turn) do
     attrs = Map.take(args, ~w(content vote in_reply_to))
 
@@ -551,7 +575,45 @@ defmodule Oneiroi.Brain.Tools.Household do
   end
 
   defp round_spent_line(t),
-    do: "- #{t.thread}, round #{t.round}: #{t.name || "a resident"}, #{t.outcome}"
+    do: "- #{t.thread}, round #{t.round}: #{t.name || "a resident"}, #{outcome_words(t)}"
+
+  # A skip is a decision and an expiry a loss (brain#149): the window's
+  # close says how her wake ended after it, never her words.
+  defp outcome_words(%{outcome: "expired"} = t) do
+    case Map.get(t, :closed_under) do
+      "answer" ->
+        "expired: the window closed before her answer was posted; it is kept for her" <>
+          if(Map.get(t, :kept_posted),
+            do: ", and she posted it later as reply ##{t.kept_posted}",
+            else: ""
+          )
+
+      "none" ->
+        "expired: the window closed, and her wake then ended with nothing to post"
+
+      nil ->
+        "expired: the window closed with nothing posted"
+    end
+  end
+
+  defp outcome_words(%{outcome: "skipped"}), do: "skipped (a pass)"
+  defp outcome_words(%{outcome: "empty"}), do: "empty (her wake ended saying nothing)"
+  defp outcome_words(%{outcome: outcome}), do: outcome
+
+  defp kept_lines([]), do: []
+
+  defp kept_lines(kept) do
+    waiting = Enum.filter(kept, &is_nil(&1.posted))
+
+    if waiting == [],
+      do: [],
+      else: [
+        "\nKept for you, not posted (a turn's window closed before your answer was): household_reply with the thread and kept: <turn> posts one as it stands, in your turn there or once its rounds stop; nothing posts it for you.\n" <>
+          Enum.map_join(waiting, "\n", fn k ->
+            "- turn #{k.turn_id} in #{k.thread}, round #{k.round}, closed #{local_stamp(k.closed_at)}: #{k.text}"
+          end)
+      ]
+  end
 
   defp lines_or([], none), do: none
 
@@ -572,6 +634,7 @@ defmodule Oneiroi.Brain.Tools.Household do
 
     Turns lately:
     #{lines_or(lately, "None yet.")}
+    #{Enum.join(kept_lines(Map.get(b.you, :kept, [])), "\n")}
     """
   end
 
@@ -1127,7 +1190,7 @@ defmodule Oneiroi.Brain.Tools.Household do
   # One row of the wake log, envelopes only (seshat#92).
   defp activity_line(%{kind: "token"} = r),
     do:
-      "#{local_stamp(r.at)} token: #{r.name}'s turn #{r.turn_id} in #{r.thread}, round #{r.round}, until #{local_stamp(r.until)}; #{r.outcome || "live"}#{if r.spent_at, do: " at #{local_stamp(r.spent_at)}", else: ""}"
+      "#{local_stamp(r.at)} token: #{r.name}'s turn #{r.turn_id} in #{r.thread}, round #{r.round}, until #{local_stamp(r.until)}; #{if r.outcome, do: outcome_words(r), else: "live"}#{if r.spent_at, do: " at #{local_stamp(r.spent_at)}", else: ""}"
 
   defp activity_line(%{kind: "letter"} = r),
     do:

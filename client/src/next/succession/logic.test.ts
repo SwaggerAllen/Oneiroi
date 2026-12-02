@@ -48,15 +48,26 @@ describe('counts', () => {
     j(1, 'witness:a1', 'DEVELOPMENT', 'm/one', true),
     j(2, 'witness:a1', 'OBSERVED', 'm/one'),
     j(3, 'witness:a1', 'FIDELITY ANOMALY', 'm/two'),
+    j(5, 'witness:a1', 'NON-ANSWER', 'm/two'),
     j(1, 'resident:r1', 'OBSERVED', 'm/one'),
     j(4, 'witness:a1', 'OBSERVED', null),
   ];
 
   it('a witness sees his own counts per model', () => {
     expect(countsOf(room, 'witness:a1')).toEqual({
-      'm/one': { observed: 1, development: 1, anomaly: 0, favorites: 1 },
-      'm/two': { observed: 0, development: 0, anomaly: 1, favorites: 0 },
+      'm/one': { observed: 1, development: 1, anomaly: 0, non_answer: 0, favorites: 1 },
+      'm/two': { observed: 0, development: 0, anomaly: 1, non_answer: 1, favorites: 0 },
     });
+  });
+
+  it('a NON-ANSWER is its own count and its own short form, never another category (janus#116)', () => {
+    const c = countsOf(room, 'witness:a1')!['m/two'];
+    expect(c.non_answer).toBe(1);
+    expect(c.observed + c.development + c.anomaly).toBe(1);
+    expect(panelRows(room, 'm/two')).toEqual([
+      { run: 3, by: [{ party: 'witness:a1', text: 'ANOM', tags: [] }] },
+      { run: 5, by: [{ party: 'witness:a1', text: 'N/A', tags: [] }] },
+    ]);
   });
 
   it('a resident never sees counts', () => {
@@ -93,6 +104,11 @@ describe('judging', () => {
     expect(judgmentReady({ category: 'DEVELOPMENT', argument: 'grew', evidence: '', uncertainty: 'low' })).toBe(false);
     expect(judgmentReady({ category: 'DEVELOPMENT', argument: 'grew', evidence: 'journal 11-14', uncertainty: 'low' })).toBe(true);
     expect(judgmentReady({ category: null, argument: '', evidence: '', uncertainty: null })).toBe(false);
+    // NON-ANSWER is argued as the interpretations are (janus#116).
+    expect(judgmentReady({ category: 'NON-ANSWER', argument: '', evidence: '', uncertainty: null })).toBe(false);
+    expect(judgmentReady({ category: 'NON-ANSWER', argument: 'A recipe, not an answer.', evidence: '', uncertainty: 'low' })).toBe(false);
+    expect(judgmentReady({ category: 'NON-ANSWER', argument: 'A recipe, not an answer.', evidence: 'the answer text', uncertainty: null })).toBe(false);
+    expect(judgmentReady({ category: 'NON-ANSWER', argument: 'A recipe, not an answer.', evidence: 'the answer text', uncertainty: 'low' })).toBe(true);
   });
 
   // janus#67: judging moves by question; a question is judged whole when
@@ -259,5 +275,7 @@ describe('the results filter (the witness, 2026-11-29)', () => {
     expect([obs, dev, none].filter((r) => inFilter(r, 'OBSERVED'))).toEqual([obs]);
     expect([obs, dev, none].filter((r) => inFilter(r, 'favorite'))).toEqual([dev]);
     expect([obs, dev, none].filter((r) => inFilter(r, 'FIDELITY ANOMALY'))).toEqual([]);
+    const non = { judgment: { category: 'NON-ANSWER' as const, favorite: false } };
+    expect([obs, dev, non, none].filter((r) => inFilter(r, 'NON-ANSWER'))).toEqual([non]);
   });
 });

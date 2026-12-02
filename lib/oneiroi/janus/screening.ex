@@ -15,8 +15,8 @@ defmodule Oneiroi.Janus.Screening do
     mixed into the runs). The runs arrive shuffled and numbered.
   - **Judging.** Every judge judges every answered run (the witness,
     2026-11-25), blind: one classification a run (delta §4), OBSERVED,
-    or an argued DEVELOPMENT or FIDELITY ANOMALY with evidence and
-    uncertainty, and a favorite or nothing. A judge may change any of
+    or an argued DEVELOPMENT, FIDELITY ANOMALY or NON-ANSWER (janus#116)
+    with evidence and uncertainty, and a favorite or nothing. A judge may change any of
     theirs until they mark their results ready. When every judgment is
     in, who answered is revealed; when every judge is ready, judging
     closes and the judgments are locked.
@@ -29,12 +29,14 @@ defmodule Oneiroi.Janus.Screening do
 
   import Oneiroi.Janus.Stamp, only: [stamped: 3]
 
-  @categories ["OBSERVED", "DEVELOPMENT", "FIDELITY ANOMALY"]
+  # NON-ANSWER (janus#116): the honest out when no other category
+  # applies to an answer, argued as the interpretations are.
+  @categories ["OBSERVED", "DEVELOPMENT", "FIDELITY ANOMALY", "NON-ANSWER"]
   @uncertainties ["low", "medium", "high"]
   @argument_chars 4_000
   @party ~r/\A(resident|witness):[0-9a-f-]{36}\z/
 
-  @doc "The classifications a run takes: three categories, not a scale."
+  @doc "The classifications a run takes: four categories, not a scale."
   def categories, do: @categories
 
   @doc "The panel and screening's part of a fresh episode."
@@ -602,8 +604,13 @@ defmodule Oneiroi.Janus.Screening do
       c.category not in @categories ->
         Error.new(:janus_judgment_invalid, :janus_judge_category, categories: @categories)
 
-      c.category != "OBSERVED" and not argued?(c) ->
-        Error.new(:janus_judgment_invalid, :janus_judge_unargued)
+      c.category != "OBSERVED" and unargued(c) != [] ->
+        missing = unargued(c)
+
+        Error.new(:janus_judgment_invalid, :janus_judge_unargued,
+          missing: missing,
+          named: "#{c.category} is argued, and this judgment has #{missing_words(missing)}"
+        )
 
       not short?(c.argument) or not short?(c.evidence) ->
         Error.new(:janus_judgment_invalid, :janus_judge_too_long)
@@ -614,11 +621,32 @@ defmodule Oneiroi.Janus.Screening do
   end
 
   # An interpretation is argued, with its evidence and its uncertainty
-  # (base §2 Stage 3: attributed, evidence and uncertainty retained).
-  defp argued?(c),
-    do:
-      present?(c.argument) and present?(c.evidence) and
-        c.uncertainty in @uncertainties
+  # (base §2 Stage 3: attributed, evidence and uncertainty retained); a
+  # NON-ANSWER is argued alike (janus#116). What it lacks is named, each
+  # field (janus#89's way).
+  defp unargued(c) do
+    [
+      argument: present?(c.argument),
+      evidence: present?(c.evidence),
+      uncertainty: c.uncertainty in @uncertainties
+    ]
+    |> Enum.reject(fn {_field, given} -> given end)
+    |> Enum.map(fn {field, _given} -> field end)
+  end
+
+  defp missing_words(missing) do
+    words =
+      Enum.map(missing, fn
+        :argument -> "no argument"
+        :evidence -> "no evidence"
+        :uncertainty -> "no uncertainty of low, medium or high"
+      end)
+
+    case words do
+      [one] -> one
+      more -> Enum.join(Enum.drop(more, -1), ", ") <> " and " <> List.last(more)
+    end
+  end
 
   # The framework version is the episode's, recorded at its first start
   # (janus#66): a same-episode re-screen (delta §9) has runs already, and

@@ -49,13 +49,13 @@ defmodule Oneiroi.Seshat.Household do
   - `Household.Search`: `search/3`.
   - `Household.Reading`: `read/3`, `read_cited/2`, `cited_as/3`.
   - `Household.Posts`: `post/2`.
-  - `Household.Replies`: `reply/3`, `answer_refused/3`.
+  - `Household.Replies`: `reply/3`, `answer_refused/3`, `answer_kept/3`.
   - `Household.Edits`: `shared_from/2`, `sharing_of/1`, `edit/3`.
   - `Household.Housemates`: `read_published/2`,
     `published_by_housemates/2`, `housemate_cite?/1`.
   - `Household.Documents`: document posts and sharing modes, for
     `post/2` and `edit/3`.
-  - `Household.Rounds`: `rounds/3`, `pushes/1`, `set_push/3`,
+  - `Household.Rounds`: `rounds/3`, `post_kept/4`, `pushes/1`, `set_push/3`,
     `unread/1`, `mark_seen/3`.
   - `Household.Mentions`: `mute/3`, `mutes/1`, `named_in/2`,
     `mentions_of/3`, `watch/3`.
@@ -283,6 +283,13 @@ defmodule Oneiroi.Seshat.Household do
   defdelegate answer_refused(turn, text, error), to: Replies
 
   @doc """
+  The receipt of a turn the window closed under her answer (brain#149):
+  a letter to her chat saying it was not posted, whose turn is live now,
+  how to post it herself, and her words, kept.
+  """
+  defdelegate answer_kept(household_id, turn, text), to: Replies
+
+  @doc """
   Opens a house check-in's thread for a day (seshat#75): written by the
   platform under `threads/checkin-<day>-<key>`, its trunk naming the
   check-in; one a day, so a second call for the day answers the same
@@ -313,6 +320,15 @@ defmodule Oneiroi.Seshat.Household do
   rounds after.
   """
   defdelegate rounds(actor, thread_name, what), to: Rounds
+
+  @doc """
+  A resident posts the answer kept on a turn the window closed under it
+  (brain#149), in the thread she names, as a reply of hers: her live
+  token there, or a stopped thread's free post. Refused by name when
+  words or a vote come beside it, none is kept on that turn, it is not
+  hers, it was posted already, or it belongs to another thread.
+  """
+  defdelegate post_kept(actor, thread_name, turn_id, attrs \\ %{}), to: Rounds
 
   @doc "A witness's pushes from the house (gaia#57, seshat#95): round_end and rounds_stopped, each on or off."
   defdelegate pushes(actor), to: Rounds

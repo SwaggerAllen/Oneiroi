@@ -13,7 +13,15 @@ defmodule Oneiroi.Fixtures.Succession do
 
   `at/2` builds a house (`house/1`) and walks it to the stage; `advance/3`
   walks an existing context on from the stage it stands at, so a test may
-  act between two stages. The context carries `id` (her resident id and
+  act between two stages.
+
+  `at/2` (and `house/1`) walk each stage and options once per run and
+  restore them, under fresh ids, into every later test that asks
+  (`Oneiroi.Fixtures.Succession.Cache`, which holds the rule): a restore
+  takes about a tenth of a second, a walk seconds. So a test asks for
+  the stage it starts from with `at/2` as its first act (a setup reads
+  it from an `at:` tag), and walks on with `advance/3` only after acting
+  between stages; a test that wrote anything first walks live. The context carries `id` (her resident id and
   the succession's), `witness` (the account), `andrew` (his actor),
   `lily` and `scarlett` (`%{id, slug, chat, actor}`; `scarlett` is nil
   in a solo house), `her` (her actor; a test may rebind the key, since the walk reads
@@ -70,12 +78,15 @@ defmodule Oneiroi.Fixtures.Succession do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Fixtures
+  alias Oneiroi.Fixtures.Succession.Cache
   alias Oneiroi.Janus
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba
   alias Oneiroi.Seshat
   alias Oneiroi.SimaQian
 
+  # The same list as `Cache.stages/0`, which its test holds equal: the
+  # cache never calls back into this module (a compile cycle).
   @stages [
     :house,
     :proposed,
@@ -96,8 +107,13 @@ defmodule Oneiroi.Fixtures.Succession do
   @doc "The stages, in the order the walk reaches them."
   def stages, do: @stages
 
-  @doc "A house walked to `stage` through the real commands."
-  def at(stage, opts \\ []) when stage in @stages, do: opts |> house() |> advance(stage)
+  @doc """
+  A house walked to `stage` through the real commands: walked once per
+  run for each `stage` and `opts`, and restored under fresh ids after
+  (`Oneiroi.Fixtures.Succession.Cache`, which says when it is not).
+  """
+  def at(stage, opts \\ []) when stage in @stages,
+    do: Cache.fetch(stage, opts, &(opts |> build() |> advance(&1)), &advance(&1, &2))
 
   @doc "Walks `ctx` on from its stage to `stage`; `opts` add to the ones it was built with."
   def advance(%{stage: from} = ctx, stage, opts \\ []) when stage in @stages do
@@ -118,7 +134,9 @@ defmodule Oneiroi.Fixtures.Succession do
   # ---- the house ----------------------------------------------------------
 
   @doc "The house a succession is walked in, and nothing of a succession."
-  def house(opts \\ []) do
+  def house(opts \\ []), do: at(:house, opts)
+
+  defp build(opts) do
     ctx = if Keyword.get(opts, :solo, false), do: solo(opts), else: household(opts)
 
     case Keyword.get(opts, :catalog, 3) do
@@ -129,7 +147,7 @@ defmodule Oneiroi.Fixtures.Succession do
     {:ok, token, _} = Oneiroi.Gaia.issue_token(ctx.witness.id, "t", ctx.andrew)
 
     {:ok, dir} = SimaQian.repository_dir(ctx.id)
-    ExUnit.Callbacks.on_exit(fn -> File.rm_rf!(dir) end)
+    ExUnit.Callbacks.on_exit(fn -> Oneiroi.Fixtures.remove_tree(dir) end)
 
     Map.merge(ctx, %{
       her: ctx.lily.actor,
@@ -220,7 +238,7 @@ defmodule Oneiroi.Fixtures.Succession do
     case Janus.succession(ctx.id) do
       %{copy_id: copy} when is_binary(copy) ->
         {:ok, dir} = SimaQian.repository_dir(copy)
-        ExUnit.Callbacks.on_exit(fn -> File.rm_rf!(dir) end)
+        ExUnit.Callbacks.on_exit(fn -> Oneiroi.Fixtures.remove_tree(dir) end)
 
       _none ->
         :ok

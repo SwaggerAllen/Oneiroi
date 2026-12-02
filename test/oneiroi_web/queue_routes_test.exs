@@ -6,17 +6,14 @@ defmodule OneiroiWeb.QueueRoutesTest do
   committing the old one; a stranger reads nothing. The bell carries the
   witness's ready activity once the house has cut over.
   """
+  # Sync: the queue's process manager is one process for the whole node.
   use OneiroiWeb.ConnCase, async: false
 
-  alias Ecto.Adapters.SQL.Sandbox
   alias Oneiroi.Actor
   alias Oneiroi.Brain.MergeWatchWorker
   alias Oneiroi.Fixtures
 
   setup do
-    Sandbox.start_owner!(Oneiroi.Repo, shared: true)
-    |> then(&on_exit(fn -> Sandbox.stop_owner(&1) end))
-
     account = Fixtures.account!()
     lily = Fixtures.resident!(account)
     scarlett = Fixtures.resident!(account)

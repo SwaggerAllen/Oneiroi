@@ -9,15 +9,11 @@ defmodule OneiroiWeb.OpsRoutesTest do
 
   require Logger
 
-  alias Ecto.Adapters.SQL.Sandbox
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Fixtures
 
   setup do
-    Sandbox.start_owner!(Oneiroi.Repo, shared: true)
-    |> then(&on_exit(fn -> Sandbox.stop_owner(&1) end))
-
     Process.put(Oneiroi.Gaia.Door, "platform-test-#{System.unique_integer([:positive])}")
     founder = Fixtures.account!()
     assert Oneiroi.Gaia.operator?(founder.id)

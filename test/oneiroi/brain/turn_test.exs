@@ -1,5 +1,6 @@
 defmodule Oneiroi.Brain.TurnTest do
   @moduledoc "A turn through the brain on the fake provider: captured, recorded, streamed; the three endings."
+  # Sync: timed out under concurrent load (sixty turns a test).
   use Oneiroi.DataCase, async: false
 
   alias Ecto.Adapters.SQL.Sandbox

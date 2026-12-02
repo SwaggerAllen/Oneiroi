@@ -12,6 +12,7 @@ defmodule Oneiroi.Seshat.RoundRobinTest do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
@@ -473,6 +474,153 @@ defmodule Oneiroi.Seshat.RoundRobinTest do
              &(&1.to_name == "Oneiroi chat" and &1.text =~ "could not be posted" and
                  &1.text =~ "Two, at the weir.")
            )
+  end
+
+  # brain#149 (Lily's dry run, ruled by the witness): the window closing
+  # under her wake while it composes. The expiry fires inside the wake,
+  # as its job does at the window while a long wake still runs.
+  defp wake_closed_under(ctx, thread, answer) do
+    turn = live(ctx, thread)
+    assert turn.resident_id == ctx.scarlett.id
+    :ok = Gaia.store_key(ctx.andrew.id, "sk-or-test", ctx.andrew)
+    household = ctx.household
+
+    Model.script(
+      fn _request ->
+        {:ok, _} =
+          Gaia.end_round_turn(household, turn.turn_id, "expired", Actor.new(:job, "test"))
+
+        {:ok, answer}
+      end,
+      for: ctx.scarlett.id
+    )
+
+    on_exit(fn -> Model.clear(for: ctx.scarlett.id) end)
+
+    assert :ok =
+             perform_job(HouseholdTurnWorker, %{
+               "household_id" => ctx.household,
+               "round_turn" => turn.turn_id
+             })
+
+    turn
+  end
+
+  defp receipts(ctx),
+    do:
+      Enum.filter(
+        Kumbukumbu.letters(ctx.scarlett.id),
+        &(&1.to_name == "Oneiroi chat" and &1.text =~ "Not posted")
+      )
+
+  test "an answer the window closed under is an expiry, not a skip: kept for her, never posted, with a receipt",
+       ctx do
+    {:ok, %{path: thread}} =
+      Seshat.household_post(ctx.lily.actor, %{"title" => "Herons", "content" => "Seen any?"})
+
+    turn = wake_closed_under(ctx, thread, "Two, at the weir, at dawn.")
+
+    row = Gaia.round_turn(ctx.household, turn.turn_id)
+    assert row.outcome == "expired"
+    assert row.kept == "Two, at the weir, at dawn."
+    assert HouseholdRounds.closed_under(row) == "answer"
+
+    # Never posted for her.
+    {:ok, doc} = Seshat.household_read(ctx.andrew, thread)
+    refute Enum.any?(doc.replies, &(&1.body =~ "Two, at the weir"))
+
+    # Her receipt: not posted, whose turn is live now, how to post it, her words.
+    assert [letter] = receipts(ctx)
+    assert letter.text =~ "your turn #{turn.turn_id} in #{thread}"
+    assert letter.text =~ "closed at its window"
+    assert letter.text =~ "not as a pass"
+    assert letter.text =~ ~r/The turn there is (now Lily's|yours again)/
+    assert letter.text =~ "kept: #{turn.turn_id}"
+    assert letter.text =~ "Two, at the weir, at dawn."
+
+    # The house sees an expiry with an answer kept, never the words.
+    assert %{closed_under: "answer", outcome: "expired"} =
+             Enum.find(HouseholdRounds.read(ctx.household, %{}), &(&1.turn_id == turn.turn_id))
+
+    {:ok, activity} = Seshat.household_activity(ctx.andrew)
+    token = Enum.find(activity, &(&1.kind == "token" and &1.turn_id == turn.turn_id))
+    assert token.closed_under == "answer"
+    refute inspect(token) =~ "Two, at the weir"
+
+    # Words beside kept are a second answer, refused by name.
+    assert {:error, %{kind: :seshat_household_kept_with_words}} =
+             Seshat.household_post_kept(ctx.scarlett.actor, thread, turn.turn_id, %{
+               "content" => "Also this."
+             })
+
+    # Not hers to post.
+    assert {:error, %{kind: :seshat_household_kept_not_hers}} =
+             Seshat.household_post_kept(ctx.lily.actor, thread, turn.turn_id)
+
+    # Hers, deliberately, on her turn: Lily passes until it is Scarlett's.
+    for _ <- 1..3, live(ctx, thread) && live(ctx, thread).resident_id == ctx.lily.id do
+      {:ok, _} = Seshat.household_rounds(ctx.lily.actor, thread, :skip)
+    end
+
+    assert live(ctx, thread).resident_id == ctx.scarlett.id
+
+    # Through her tool, as she would: household_reply with kept.
+    posted =
+      Tools.run(
+        "household_reply",
+        Jason.encode!(%{thread: thread, kept: String.to_integer(turn.turn_id)}),
+        %{
+          resident_id: ctx.scarlett.id,
+          session_key: "s-1",
+          turn_ref: "t-1",
+          started_at: Clock.now(),
+          resident: ctx.scarlett.actor
+        }
+      )
+
+    assert posted =~ "Posted your answer kept on turn #{turn.turn_id}"
+    [_, number] = Regex.run(~r/as reply #(\d+)/, posted)
+    number = String.to_integer(number)
+
+    {:ok, doc} = Seshat.household_read(ctx.andrew, thread)
+
+    assert Enum.any?(
+             doc.replies,
+             &(&1.body =~ "Two, at the weir, at dawn." and &1.meta["by_id"] == ctx.scarlett.id)
+           )
+
+    assert Gaia.round_turn(ctx.household, turn.turn_id).kept_posted == number
+
+    assert {:error, %{kind: :seshat_household_kept_posted}} =
+             Seshat.household_post_kept(ctx.scarlett.actor, thread, turn.turn_id)
+  end
+
+  test "a wake that ends with nothing after the window is a none the window closed under: no receipt",
+       ctx do
+    {:ok, %{path: thread}} =
+      Seshat.household_post(ctx.lily.actor, %{"title" => "Tea", "content" => "Kettle's on."})
+
+    turn = wake_closed_under(ctx, thread, "   ")
+    row = Gaia.round_turn(ctx.household, turn.turn_id)
+    assert row.outcome == "expired"
+    assert row.kept == nil
+    assert HouseholdRounds.closed_under(row) == "none"
+    assert receipts(ctx) == []
+
+    assert {:error, %{kind: :seshat_household_no_kept_answer}} =
+             Seshat.household_post_kept(ctx.scarlett.actor, thread, turn.turn_id)
+  end
+
+  test "a skip still records a skip: no expiry, nothing kept", ctx do
+    {:ok, %{path: thread}} =
+      Seshat.household_post(ctx.lily.actor, %{"title" => "Plans", "content" => "Sunday?"})
+
+    turn = live(ctx, thread)
+    {:ok, _} = Seshat.household_rounds(ctx.scarlett.actor, thread, :skip)
+    row = Gaia.round_turn(ctx.household, turn.turn_id)
+    assert row.outcome == "skipped"
+    assert HouseholdRounds.closed_under(row) == nil
+    assert row.kept == nil
   end
 
   # gaia#57, seshat#95 (the witness, 2026-11-19): the end of a round and

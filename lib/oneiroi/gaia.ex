@@ -671,6 +671,32 @@ defmodule Oneiroi.Gaia do
     do: RoundRobin.end_turn(household_id, turn_id, outcome, actor)
   )
 
+  @doc "Her turn's wake ended after the window closed it `expired` (brain#149): `kept` the answer it composed, or nil; nothing for a turn the window did not close."
+  @spec round_wake_late(
+          String.t(),
+          String.t(),
+          String.t() | nil,
+          String.t() | nil,
+          Oneiroi.Actor.t()
+        ) ::
+          {:ok, list()} | {:error, term()}
+  defexport(round_wake_late(household_id, turn_id, kept, ref, actor),
+    do: RoundRobin.wake_late(household_id, turn_id, kept, ref, actor)
+  )
+
+  @doc "Her kept answer posted by her as reply `number` (brain#149); refused by name when none is kept, it is not hers, or it was posted."
+  @spec round_kept_posted(String.t(), String.t(), String.t(), integer(), Oneiroi.Actor.t()) ::
+          {:ok, list()} | {:error, term()}
+  defexport(round_kept_posted(household_id, turn_id, resident_id, number, actor),
+    do: RoundRobin.kept_posted(household_id, turn_id, resident_id, number, actor)
+  )
+
+  @doc "Her answers kept from turns the window closed (brain#149), newest first."
+  @spec round_kept_answers(String.t(), String.t()) :: [map()]
+  defexport(round_kept_answers(household_id, resident_id),
+    do: RoundRobin.kept(household_id, resident_id)
+  )
+
   @doc "A resident opts out of a thread's rounds (gaia#53)."
   @spec opt_out_of_rounds(String.t(), String.t(), String.t(), Oneiroi.Actor.t()) ::
           {:ok, list()} | {:error, term()}

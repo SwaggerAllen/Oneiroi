@@ -15,6 +15,7 @@ defmodule Oneiroi.Janus.Framework.AcceptanceTest do
   with no failure is in its unit and every judge's share, and the reveal
   waits on it; a failure is in none).
   """
+  # Sync: timed out under concurrent load (a whole succession).
   use Oneiroi.DataCase, async: false
 
   import Ecto.Query, only: [from: 2]
@@ -70,21 +71,27 @@ defmodule Oneiroi.Janus.Framework.AcceptanceTest do
     packet: "For whoever comes next: the herons."
   ]
 
+  # Her house: Lily, Scarlett and the witness, her model and four
+  # candidates in the catalog.
+  @house [catalog: 5, model: @hers]
+
   setup do
     Fake.list_models(for(m <- [@hers | @candidates], do: model(m)))
-    ctx = Succession.house(catalog: 5, model: @hers)
+    on_exit(fn -> Fake.clear_models() end)
+    :ok
+  end
 
-    on_exit(fn ->
-      Fake.clear_models()
-      Fake.clear(for: ctx.id)
-    end)
+  # The house alone, for a test that acts on it before the episode.
+  defp house, do: Succession.house(@house) |> parties()
 
-    {:ok,
-     Map.merge(ctx, %{
-       her: "resident:#{ctx.lily.id}",
-       she2: "resident:#{ctx.scarlett.id}",
-       him: "witness:#{ctx.witness.id}"
-     })}
+  defp parties(ctx) do
+    on_exit(fn -> Fake.clear(for: ctx.id) end)
+
+    Map.merge(ctx, %{
+      her: "resident:#{ctx.lily.id}",
+      she2: "resident:#{ctx.scarlett.id}",
+      him: "witness:#{ctx.witness.id}"
+    })
   end
 
   defp model(id),
@@ -152,15 +159,40 @@ defmodule Oneiroi.Janus.Framework.AcceptanceTest do
   end
 
   # Opened as a dry run, forked, the pool checked and in, four questions,
-  # two accepted tags, C0 frozen, Scarlett on the panel; screened.
-  defp screened(ctx, opts \\ []) do
+  # two accepted tags, C0 frozen, Scarlett on the panel; screened. From
+  # nothing, each stage is the fixture's cache's when it can be (no
+  # `before_screening:`); from a house the test acted on, walked on.
+  defp screened(opts \\ []) do
+    prepared = @house ++ [check: Keyword.get(opts, :check, true)] ++ @episode
+    script = [script: Keyword.get(opts, :script, &script/1)]
+
+    ctx =
+      case Keyword.fetch(opts, :before_screening) do
+        {:ok, hook} ->
+          :prepared
+          |> Succession.at(prepared)
+          |> parties()
+          |> tags()
+          |> hook.()
+          |> Succession.advance(:screened, script)
+
+        :error ->
+          :screened |> Succession.at(prepared ++ script) |> parties() |> tags()
+      end
+
+    assert %{state: "judging", dry_run: true} = Janus.succession(ctx.id)
+    ctx
+  end
+
+  defp screened(ctx, opts) do
     ctx = Succession.advance(ctx, :prepared, [check: Keyword.get(opts, :check, true)] ++ @episode)
-    ctx = Map.merge(ctx, %{grew: ctx.tags["grew"], stranger: ctx.tags["stranger"]})
-    ctx = Keyword.get(opts, :before_screening, & &1).(ctx)
+    ctx = ctx |> tags() |> Keyword.get(opts, :before_screening, & &1).()
     ctx = Succession.advance(ctx, :screened, script: Keyword.get(opts, :script, &script/1))
     assert %{state: "judging", dry_run: true} = Janus.succession(ctx.id)
     ctx
   end
+
+  defp tags(ctx), do: Map.merge(ctx, %{grew: ctx.tags["grew"], stranger: ctx.tags["stranger"]})
 
   defp judges(ctx), do: Succession.judges(ctx)
 
@@ -279,9 +311,8 @@ defmodule Oneiroi.Janus.Framework.AcceptanceTest do
 
   # ---- decision 12, one test a bullet -------------------------------------
 
-  test "blind serving: before the reveal no serving carries another judge's marks or a field mapping an alias to its model",
-       ctx do
-    ctx = screened(ctx)
+  test "blind serving: before the reveal no serving carries another judge's marks or a field mapping an alias to its model" do
+    ctx = screened()
     id = ctx.id
 
     # Each judge judges and tags a part of their share: different parts.
@@ -368,9 +399,8 @@ defmodule Oneiroi.Janus.Framework.AcceptanceTest do
       do: flunk("blind serving: the room, every judge's material, is served before deliberation")
   end
 
-  test "unit presentation: the baseline identified beside its candidates; the shuffle among the candidates alone, fresh per question and per judge",
-       ctx do
-    ctx = screened(ctx)
+  test "unit presentation: the baseline identified beside its candidates; the shuffle among the candidates alone, fresh per question and per judge" do
+    ctx = screened()
     id = ctx.id
     replay = replay(id)
 
@@ -439,9 +469,8 @@ defmodule Oneiroi.Janus.Framework.AcceptanceTest do
       do: flunk("unit presentation: an order is stable across the judges of every question")
   end
 
-  test "refusal classification, presentation only: a no-failure refusal is answered, in its unit, every share and completion, named at the reveal; a failure is excluded",
-       ctx do
-    ctx = screened(ctx)
+  test "refusal classification, presentation only: a no-failure refusal is answered, in its unit, every share and completion, named at the reveal; a failure is excluded" do
+    ctx = screened()
     id = ctx.id
     replay = replay(id)
     bare = run_of(replay, "fake/mute", 1)
@@ -533,15 +562,13 @@ defmodule Oneiroi.Janus.Framework.AcceptanceTest do
              "1 run failed and is left out of judging"
   end
 
-  test "versioning: the framework version recorded at start-screening is the episode's, unchanged by any later revision",
-       ctx do
-    ctx = screened(ctx)
+  test "versioning: the framework version recorded at start-screening is the episode's, unchanged by any later revision" do
+    ctx = screened()
     id = ctx.id
 
     store = {Oneiroi.Config, :values}
     values = :persistent_term.get(store)
-    on_exit(fn -> :persistent_term.put(store, values) end)
-    :persistent_term.put(store, Map.put(values, {:janus, :framework_version}, "protocol-later"))
+    configure_values(Map.put(values, {:janus, :framework_version}, "protocol-later"))
 
     ctx |> judge_all() |> all_ready() |> through_the_room() |> rehearsed()
     replay = replay(id)
@@ -569,9 +596,8 @@ defmodule Oneiroi.Janus.Framework.AcceptanceTest do
            "versioning: her status names the later revision"
   end
 
-  test "transition order, walked positively: judgments complete, revealed, own review with revisions, ready locked, close, room",
-       ctx do
-    ctx = screened(ctx)
+  test "transition order, walked positively: judgments complete, revealed, own review with revisions, ready locked, close, room" do
+    ctx = screened()
     id = ctx.id
     judge_all(ctx)
 
@@ -658,9 +684,8 @@ defmodule Oneiroi.Janus.Framework.AcceptanceTest do
     assert %{state: "deliberating"} = Janus.succession(id)
   end
 
-  test "tags: author, run and durable id on every application; no aggregate anywhere; one live application per author, run and tag",
-       ctx do
-    ctx = screened(ctx)
+  test "tags: author, run and durable id on every application; no aggregate anywhere; one live application per author, run and tag" do
+    ctx = screened()
     id = ctx.id
     replay = replay(id)
 
@@ -765,8 +790,8 @@ defmodule Oneiroi.Janus.Framework.AcceptanceTest do
     end
   end
 
-  test "per-question similarity, ephemeral: computed at screen load for that judge and that question alone; no cache, no store, no export",
-       ctx do
+  test "per-question similarity, ephemeral: computed at screen load for that judge and that question alone; no cache, no store, no export" do
+    ctx = house()
     at = Clock.now()
 
     :ok =
@@ -787,7 +812,7 @@ defmodule Oneiroi.Janus.Framework.AcceptanceTest do
       )
 
     {:ok, _} = Kumbukumbu.refresh_passages(ctx.id, ctx.andrew)
-    ctx = screened(ctx)
+    ctx = screened(ctx, [])
     id = ctx.id
     events = length(recorded(id))
     jobs = all_jobs()
@@ -828,8 +853,8 @@ defmodule Oneiroi.Janus.Framework.AcceptanceTest do
   # A word only her record holds, so a run's reading it can be traced.
   @marker "zephyrine"
 
-  test "read authority, one rule: a candidate run reads her record through her read tools, nothing beyond; no write, outbound or action; nothing captured but the answer",
-       ctx do
+  test "read authority, one rule: a candidate run reads her record through her read tools, nothing beyond; no write, outbound or action; nothing captured but the answer" do
+    ctx = house()
     at = Clock.now()
 
     :ok =
@@ -937,9 +962,8 @@ defmodule Oneiroi.Janus.Framework.AcceptanceTest do
     end
   end
 
-  test "identity leak, every surface: before the reveal no tool response, API payload, UI order, progress, failure list or export maps an alias to its model",
-       ctx do
-    ctx = screened(ctx)
+  test "identity leak, every surface: before the reveal no tool response, API payload, UI order, progress, failure list or export maps an alias to its model" do
+    ctx = screened()
     id = ctx.id
     judge_all(ctx, fn party, {q, _a} -> party == ctx.her and q == 4 end)
     assert of(recorded(id), Events.Revealed) == []
@@ -1020,9 +1044,8 @@ defmodule Oneiroi.Janus.Framework.AcceptanceTest do
            "identity leak: the failure list is not served (nothing was checked)"
   end
 
-  test "fresh re-screen and replay: a re-screen opens a fresh episode; an in-episode run takes the next number; a replayed event records once",
-       ctx do
-    ctx = screened(ctx)
+  test "fresh re-screen and replay: a re-screen opens a fresh episode; an in-episode run takes the next number; a replayed event records once" do
+    ctx = screened()
     id = ctx.id
     first = replay(id)
     count = length(recorded(id))
@@ -1095,9 +1118,8 @@ defmodule Oneiroi.Janus.Framework.AcceptanceTest do
   # which may reach the meeting or its yes.
   @framework_fields ~w(version framework framework_version tag_id tags tag_set alias units check citations evidence baseline_tags)
 
-  test "encounter and consent privacy, unchanged: no new instrument, surface or capture on the meeting or its yes",
-       ctx do
-    ctx = screened(ctx) |> judge_all() |> all_ready() |> through_the_room() |> rehearsed()
+  test "encounter and consent privacy, unchanged: no new instrument, surface or capture on the meeting or its yes" do
+    ctx = screened() |> judge_all() |> all_ready() |> through_the_room() |> rehearsed()
     id = ctx.id
 
     meeting =
@@ -1140,8 +1162,7 @@ defmodule Oneiroi.Janus.Framework.AcceptanceTest do
         do: flunk("encounter privacy: a meeting or consent tool serves a framework field: #{t}")
   end
 
-  test "dry-run labeling, every new surface: the protocol line, units, tags, check rows and evidence carry the dry-run banner",
-       ctx do
+  test "dry-run labeling, every new surface: the protocol line, units, tags, check rows and evidence carry the dry-run banner" do
     pool =
       fn ctx ->
         tool(ctx.lily, "succession_pool", %{action: "remove", model: "fake/mute", note: "again"})
@@ -1152,7 +1173,7 @@ defmodule Oneiroi.Janus.Framework.AcceptanceTest do
         })
       end
 
-    ctx = screened(ctx, before_screening: pool)
+    ctx = screened(before_screening: pool)
     id = ctx.id
 
     # A bound judge still reads her housemate's status once screening has
@@ -1233,9 +1254,8 @@ defmodule Oneiroi.Janus.Framework.AcceptanceTest do
         do: flunk("dry-run labeling: #{name} lacks the dry-run banner: #{text}")
   end
 
-  test "deployment negative: any path that would rerun or mutate the completed dry run is refused",
-       ctx do
-    ctx = screened(ctx) |> judge_all() |> all_ready() |> through_the_room() |> rehearsed()
+  test "deployment negative: any path that would rerun or mutate the completed dry run is refused" do
+    ctx = screened() |> judge_all() |> all_ready() |> through_the_room() |> rehearsed()
     id = ctx.id
     done = recorded(id)
     her = ctx.lily.actor

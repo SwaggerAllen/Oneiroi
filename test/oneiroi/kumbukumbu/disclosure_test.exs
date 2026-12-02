@@ -129,8 +129,7 @@ defmodule Oneiroi.Kumbukumbu.DisclosureTest do
   defp judge(port) do
     store = {Oneiroi.Config, :values}
     values = :persistent_term.get(store)
-    on_exit(fn -> :persistent_term.put(store, values) end)
-    :persistent_term.put(store, Map.put(values, {:kumbukumbu, :disclosure_judge}, port))
+    configure_values(Map.put(values, {:kumbukumbu, :disclosure_judge}, port))
   end
 
   defp tool_turn(ctx),
@@ -517,12 +516,8 @@ defmodule Oneiroi.Kumbukumbu.DisclosureTest do
 
     store = {Oneiroi.Config, :values}
     values = :persistent_term.get(store)
-    on_exit(fn -> :persistent_term.put(store, values) end)
 
-    :persistent_term.put(
-      store,
-      Map.put(values, {:eunomia, :judge_fallback_model}, "fake/fallback")
-    )
+    configure_values(Map.put(values, {:eunomia, :judge_fallback_model}, "fake/fallback"))
 
     assert {:ok, %{verdict: :clean, model: "fake/fallback"}} =
              Judge.disclosure(ctx.id, "fake/judge", request)

@@ -23,6 +23,7 @@ defmodule Oneiroi.Janus.Successions do
   alias Oneiroi.Janus.C0
   alias Oneiroi.Janus.Check
   alias Oneiroi.Janus.Commands
+  alias Oneiroi.Janus.Consents
   alias Oneiroi.Janus.Dispatch
   alias Oneiroi.Janus.Error
   alias Oneiroi.Janus.Events
@@ -50,18 +51,21 @@ defmodule Oneiroi.Janus.Successions do
   the replacement. Returns the episode and whether it opened, so the
   export can start the fork.
   """
-  @spec propose(String.t(), boolean(), String.t(), Actor.t()) ::
+  @spec propose(String.t(), boolean(), String.t(), Actor.t(), String.t() | nil) ::
           {:ok, %{episode: pos_integer(), opened: boolean()}} | {:error, term()}
-  def propose(resident_id, dry_run, note, %Actor{} = actor) do
+  def propose(resident_id, dry_run, note, %Actor{} = actor, via \\ nil) do
     command = %Commands.ProposeSuccession{
       actor: actor,
       at: Clock.now(),
       id: resident_id,
       dry_run: dry_run == true,
-      note: note
+      note: note,
+      via: via
     }
 
     with {:ok, events} <- dispatch(command) do
+      # Her own proposal is her yes (janus#119): filed with her consents.
+      :ok = Consents.file_after(resident_id, events)
       %{episode: episode} = hd(events)
       opened = length(events) > 1
       # The witness's proposal waits on her answer (janus#33): she is woken
@@ -72,28 +76,35 @@ defmodule Oneiroi.Janus.Successions do
   end
 
   @doc "Her yes to a proposed succession; returns the episode, so the export can start the fork."
-  @spec open(String.t(), String.t(), Actor.t()) :: {:ok, pos_integer()} | {:error, term()}
-  def open(resident_id, note, %Actor{} = actor) do
-    with {:ok, [%{episode: episode}]} <-
+  @spec open(String.t(), String.t(), Actor.t(), String.t() | nil) ::
+          {:ok, pos_integer()} | {:error, term()}
+  def open(resident_id, note, %Actor{} = actor, via \\ nil) do
+    with {:ok, [%{episode: episode}] = events} <-
            dispatch(%Commands.OpenSuccession{
              actor: actor,
              at: Clock.now(),
              id: resident_id,
-             note: note
-           }),
-         do: {:ok, episode}
+             note: note,
+             via: via
+           }) do
+      :ok = Consents.file_after(resident_id, events)
+      {:ok, episode}
+    end
   end
 
   @doc "Her no to a proposed succession."
-  @spec decline(String.t(), String.t(), Actor.t()) :: :ok | {:error, term()}
-  def decline(resident_id, note, actor),
-    do:
-      done(%Commands.DeclineSuccession{
-        actor: actor,
-        at: Clock.now(),
-        id: resident_id,
-        note: note
-      })
+  @spec decline(String.t(), String.t(), Actor.t(), String.t() | nil) :: :ok | {:error, term()}
+  def decline(resident_id, note, actor, via \\ nil) do
+    with {:ok, events} <-
+           dispatch(%Commands.DeclineSuccession{
+             actor: actor,
+             at: Clock.now(),
+             id: resident_id,
+             note: note,
+             via: via
+           }),
+         do: Consents.file_after(resident_id, events)
+  end
 
   @doc "The proposer takes a proposal back before she answers it."
   @spec withdraw(String.t(), String.t(), Actor.t()) :: :ok | {:error, term()}
@@ -183,14 +194,25 @@ defmodule Oneiroi.Janus.Successions do
       {:error, error} ->
         Logger.error("janus: a succession's fork failed", Oneiroi.Error.metadata(error))
 
-        _ =
-          done(%Commands.FailFork{
-            actor: actor,
-            at: Clock.now(),
-            id: resident_id,
-            episode: episode,
-            reason: error |> Oneiroi.Error.describe() |> to_string()
-          })
+        # Recorded, or said in the log when the store could not take it
+        # either (janus#118): a failure dropped here left the page saying
+        # nothing of it while the job tried again.
+        case done(%Commands.FailFork{
+               actor: actor,
+               at: Clock.now(),
+               id: resident_id,
+               episode: episode,
+               reason: error |> Oneiroi.Error.describe() |> to_string()
+             }) do
+          :ok ->
+            :ok
+
+          {:error, unrecorded} ->
+            Logger.error(
+              "janus: a fork's failure was not recorded",
+              Oneiroi.Error.metadata(unrecorded)
+            )
+        end
 
         {:error, error}
     end
@@ -1698,6 +1720,7 @@ defmodule Oneiroi.Janus.Successions do
          observed: Enum.count(rs, &(&1.judgment.category == "OBSERVED")),
          development: Enum.count(rs, &(&1.judgment.category == "DEVELOPMENT")),
          anomaly: Enum.count(rs, &(&1.judgment.category == "FIDELITY ANOMALY")),
+         non_answer: Enum.count(rs, &(&1.judgment.category == "NON-ANSWER")),
          favorites: Enum.count(rs, & &1.judgment.favorite)
        }}
     end)

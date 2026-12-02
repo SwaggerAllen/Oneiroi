@@ -17,9 +17,12 @@ defmodule Oneiroi.SimaQian.RecordFiles do
   - `records/house-letters/<number>.md`: one letter;
   - `records/self-letters/<number>.md`: one letter to her next self.
 
-  A session key or turn ref is one path segment, each character outside
-  `[A-Za-z0-9._-]` written as `%` and its hex, so the path names it
-  exactly and reads back.
+  A session key or turn ref is one path segment (sima-qian#80): kept as
+  it is when it opens on a letter or digit and holds only letters,
+  digits, `-` and `_`; otherwise `x.` and every character but a letter
+  or digit as `.` and its hex, so the path names it exactly, reads back,
+  and passes the library's segment rule (a letter or digit first, no
+  `%`). A file left at its earlier path is removed when it renders.
 
   **Privacy, never widened.** What these render follows the export's
   reading copies (sima-qian#41): a private, unshared session (spec §6.3,
@@ -57,11 +60,40 @@ defmodule Oneiroi.SimaQian.RecordFiles do
   @doc "A session key or turn ref as one path segment."
   @spec segment(String.t()) :: String.t()
   def segment(name) when is_binary(name) do
+    # A kept segment never holds `.`, so an escaped one never names it.
+    if Regex.match?(~r/\A[A-Za-z0-9][A-Za-z0-9_-]*\z/, name),
+      do: name,
+      else: "x." <> for(<<c <- name>>, into: "", do: escaped(c))
+  end
+
+  defp escaped(c) when c in ?a..?z or c in ?A..?Z or c in ?0..?9, do: <<c>>
+  defp escaped(c), do: "." <> Base.encode16(<<c>>)
+
+  # The segment before sima-qian#80, kept to find a file rendered there.
+  defp legacy_segment(name) do
     for <<c <- name>>, into: "" do
       if c in ?a..?z or c in ?A..?Z or c in ?0..?9 or c in [?., ?_, ?-],
         do: <<c>>,
         else: "%" <> Base.encode16(<<c>>)
     end
+  end
+
+  defp legacy_paths("transcript", %{"key" => key}),
+    do: legacy_session(key)
+
+  defp legacy_paths("turn", %{"key" => key, "turn" => ref}),
+    do: legacy_session(key) ++ legacy_turn(key, ref)
+
+  defp legacy_paths(_record, _args), do: []
+
+  defp legacy_session(key) do
+    old = "records/transcripts/#{legacy_segment(key)}.md"
+    if old == path(:transcript, key), do: [], else: [old]
+  end
+
+  defp legacy_turn(key, ref) do
+    old = "records/transcripts/#{legacy_segment(key)}/#{legacy_segment(ref)}.md"
+    if old == path(:turn, {key, ref}), do: [], else: [old]
   end
 
   @doc "Where each record's file is."
@@ -81,8 +113,16 @@ defmodule Oneiroi.SimaQian.RecordFiles do
   @spec write(String.t(), String.t(), map()) :: :ok | {:error, term()}
   def write(resident_id, record, args) do
     case files(resident_id, record, args) do
-      [] -> :ok
-      files -> commit(resident_id, files, "Records: #{record} #{label(args)}")
+      [] ->
+        :ok
+
+      files ->
+        commit(
+          resident_id,
+          files,
+          legacy_paths(record, args),
+          "Records: #{record} #{label(args)}"
+        )
     end
   end
 
@@ -333,14 +373,17 @@ defmodule Oneiroi.SimaQian.RecordFiles do
 
   # ---- writing ----
 
-  defp commit(resident_id, files, message) do
+  defp commit(resident_id, files, legacy, message) do
     repo = {:resident, resident_id}
 
     with {:ok, head} <- Repos.snapshot(repo) do
       changes =
-        for {path, content} <- files,
-            Repos.at(repo, head, path) != content,
-            do: {:put, path, content, :any}
+        for(
+          {path, content} <- files,
+          Repos.at(repo, head, path) != content,
+          do: {:put, path, content, :any}
+        ) ++
+          for(old <- legacy, Repos.at(repo, head, old) != nil, do: {:delete, old, :any})
 
       case Repos.write(repo, changes, message, Repos.platform()) do
         {:ok, _} -> :ok

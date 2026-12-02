@@ -7,6 +7,7 @@ defmodule Oneiroi.SimaQian.GiteaTest do
   and all, each repository marked as it goes and writes refused until
   it is done; nothing at all while the server is not set up.
   """
+  # Sync: drives the Gitea client or its fake, one for the whole node.
   use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor

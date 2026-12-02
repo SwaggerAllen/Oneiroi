@@ -27,13 +27,15 @@ defmodule Oneiroi.Janus.Steps.Consent do
       handles: [Events.EncounterEnded],
       wakes: [
         # Each standing while the consents of this attempt are still
-        # open (janus#81).
+        # open (janus#81) and its own party's is not yet given (janus#115):
+        # her consent recorded in the succession's lane drops the wake
+        # still queued for her main chat.
         %Wake{
           name: :hers,
           on: :handle,
           to: &[&1.id],
           tag: "consent:",
-          for: &"consent:#{&1.event.attempt || 0}",
+          for: &"consent:original:#{&1.event.attempt || 0}",
           note: &hers/1,
           stands: &consenting?/2
         },
@@ -42,7 +44,7 @@ defmodule Oneiroi.Janus.Steps.Consent do
           on: :handle,
           to: &[&1.row.copy_id],
           tag: "consent:",
-          for: &"consent:#{&1.event.attempt || 0}",
+          for: &"consent:nominee:#{&1.event.attempt || 0}",
           note: fn _ctx -> nominee() end,
           stands: &consenting?/2
         }
@@ -85,8 +87,31 @@ defmodule Oneiroi.Janus.Steps.Consent do
 
   def handle({:turn_ended, _for, _args}, _ctx), do: :ok
 
-  defp consenting?(row, "consent:" <> a),
+  defp consenting?(row, "consent:" <> rest) do
+    case String.split(rest, ":") do
+      [party, a] when party in ["original", "nominee"] ->
+        consenting?(row, a) and not given?(row, party, a)
+
+      # A wake queued before janus#115 names no party.
+      [a] ->
+        consenting?(row, a)
+
+      _other ->
+        false
+    end
+  end
+
+  defp consenting?(row, a) when is_binary(a),
     do: row.state == "consenting" and to_string(row.attempt || 0) == a
+
+  defp given?(row, party, a),
+    do:
+      Scope.resident(row.resident_id, fn ->
+        Enum.any?(
+          Store.consents(row.episode),
+          &(&1.party == party and to_string(&1.attempt) == a)
+        )
+      end)
 
   # The encounter as it happened, filed in her repository as life-record
   # (base §2 Stage 4), whatever happens to the session that held it.

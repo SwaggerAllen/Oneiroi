@@ -13,6 +13,7 @@ defmodule Oneiroi.Seshat.Household.Shelf do
   alias Oneiroi.Seshat.Household.Core
   alias Oneiroi.Seshat.Household.Files
   alias Oneiroi.Seshat.Household.Reading
+  alias Oneiroi.Seshat.HouseholdRounds
   alias Oneiroi.Seshat.HouseWorking
   alias Oneiroi.Seshat.Kinds
   alias Oneiroi.Seshat.Workspace
@@ -257,7 +258,11 @@ defmodule Oneiroi.Seshat.Household.Shelf do
           turn_id: t.turn_id,
           until: t.expires_at,
           outcome: t.outcome,
-          spent_at: t.spent_at
+          spent_at: t.spent_at,
+          # A turn the window closed (brain#149): how her wake ended
+          # after it, never her words.
+          closed_under: HouseholdRounds.closed_under(t),
+          kept_posted: t.kept_posted
         }
   end
 

@@ -7,7 +7,6 @@ defmodule OneiroiWeb.DaysTest do
   """
   use OneiroiWeb.ConnCase, async: false
 
-  alias Ecto.Adapters.SQL.Sandbox
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Fixtures
@@ -16,9 +15,6 @@ defmodule OneiroiWeb.DaysTest do
   alias Oneiroi.Sunna
 
   setup do
-    Sandbox.start_owner!(Oneiroi.Repo, shared: true)
-    |> then(&on_exit(fn -> Sandbox.stop_owner(&1) end))
-
     account = Fixtures.account!()
     resident = Fixtures.resident!(account)
     actor = Actor.new(:witness, account.id)

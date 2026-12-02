@@ -7,6 +7,7 @@ defmodule Oneiroi.Xenia.PresenceTest do
   a revision keeping its place, the jittered release and the reader's
   receipt.
   """
+  # Sync: the Substack fake's reads are one for the whole node.
   use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor

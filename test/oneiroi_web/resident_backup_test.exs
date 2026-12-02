@@ -6,16 +6,12 @@ defmodule OneiroiWeb.ResidentBackupTest do
   # back, saw only the import's source, and took the call for a failure.
   # The remote was set; the response did not say so.
 
-  alias Ecto.Adapters.SQL.Sandbox
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Fixtures
   alias Oneiroi.SimaQian.Backup
   alias Oneiroi.SimaQian.Git
 
   setup do
-    Sandbox.start_owner!(Oneiroi.Repo, shared: true)
-    |> then(&on_exit(fn -> Sandbox.stop_owner(&1) end))
-
     account = Fixtures.account!()
     resident = Fixtures.resident!(account)
 

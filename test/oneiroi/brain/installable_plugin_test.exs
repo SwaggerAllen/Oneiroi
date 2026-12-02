@@ -53,10 +53,9 @@ defmodule Oneiroi.Brain.InstallablePluginTest do
     )
 
     values = :persistent_term.get(@store)
-    :persistent_term.put(@store, Map.put(values, {:brain, :plugin_catalog}, catalog))
+    configure_values(Map.put(values, {:brain, :plugin_catalog}, catalog))
 
     on_exit(fn ->
-      :persistent_term.put(@store, values)
       File.rm_rf!(catalog)
       File.rm_rf!(dir)
       Fake.clear(for: resident.id)

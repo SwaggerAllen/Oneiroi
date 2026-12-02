@@ -34,6 +34,24 @@ defmodule OneiroiWeb.SuccessionController do
     :retry_fork,
     :retry_cutover
   ]
+  # A room post's fields, a correction's own among them (janus#121).
+  @post_fields [
+    :number,
+    :round,
+    :party,
+    :act,
+    :text,
+    :post,
+    :draft,
+    :question,
+    :letter,
+    :run,
+    :claim,
+    :evidence,
+    :consequence,
+    :corrected_by,
+    :at
+  ]
   plug(:witnessed when action in @witness_only)
   plug(:member when action not in @witness_only and action != :catalog)
 
@@ -51,7 +69,14 @@ defmodule OneiroiWeb.SuccessionController do
       # The overview's steps and its words are the server's (janus#87).
       prep ->
         succession = Map.put(view(prep.succession), :progress, Janus.progress(prep))
-        json(conn, %{succession: succession, preparation: preparation(prep)})
+
+        # Her consents, every act of them, hers and her witness's to read
+        # (janus#119).
+        json(conn, %{
+          succession: succession,
+          preparation: preparation(prep),
+          her_consents: Janus.her_consents(id)
+        })
     end
   end
 
@@ -559,7 +584,7 @@ defmodule OneiroiWeb.SuccessionController do
 
   operation(:judge,
     summary:
-      "Your judgment of one answer, named by its question and your letter for it (janus#67): OBSERVED, or DEVELOPMENT or FIDELITY ANOMALY argued",
+      "Your judgment of one answer, named by its question and your letter for it (janus#67): OBSERVED, or DEVELOPMENT, FIDELITY ANOMALY or NON-ANSWER argued (janus#116)",
     parameters: [id: [in: :path, type: :string]],
     request_body:
       {"the judgment", "application/json",
@@ -590,8 +615,10 @@ defmodule OneiroiWeb.SuccessionController do
 
     case Janus.judge_answer(id, params["question"], params["answer"], attrs, actor(conn)) do
       # The refusal names what there is (janus#67): the questions, or the
-      # letters this question has for you.
-      {:error, %{kind: :janus_no_such_answer, details: details} = e} ->
+      # letters this question has for you; an unargued judgment, the
+      # fields it lacks (janus#116).
+      {:error, %{kind: kind, details: details} = e}
+      when kind in [:janus_no_such_answer, :janus_judgment_invalid] ->
         error(conn, 422, %{e | meaning: Keyword.get(details, :named, e.meaning)})
 
       result ->
@@ -691,14 +718,17 @@ defmodule OneiroiWeb.SuccessionController do
 
   operation(:workspace_thread,
     summary:
-      "One thread of her workspace as you may read it (janus#54): `step` pool, questions, c0, or deliberation (the room, judges only); each entry with its kind, who, when and words, a private turn's words only to its giver and the one it names",
+      "One thread of her workspace as you may read it (janus#54): `step` pool, questions, c0, or deliberation (the room, judges only); each entry with its kind, who, when and words, a private turn's words only to its giver and the one it names; `readers`, who reads it by name and the line saying so (janus#120)",
     parameters: [id: [in: :path, type: :string], step: [in: :path, type: :string]],
     responses: [ok: {"the thread", "application/json", %Schema{type: :object}}]
   )
 
   def workspace_thread(conn, %{"id" => id, "step" => step}) do
-    case Janus.workspace_thread(id, step, actor(conn)) do
-      {:ok, entries} -> json(conn, %{entries: entries})
+    with {:ok, entries} <- Janus.workspace_thread(id, step, actor(conn)),
+         # Who reads it, from the rule its read was just checked by (janus#120).
+         {:ok, readers} <- Janus.thread_readers(id, step, actor(conn)) do
+      json(conn, %{entries: entries, readers: readers})
+    else
       {:error, e} -> error(conn, 422, e)
     end
   end
@@ -725,7 +755,7 @@ defmodule OneiroiWeb.SuccessionController do
 
   operation(:handoff,
     summary:
-      "Give one resident a turn in one step of her succession (janus#49), woken with your words; private keeps them out of the step's thread, which the whole house reads",
+      "Give one resident a turn in one step of her succession (janus#49), woken with your words; private keeps them out of the step's thread, which her, her witness and her panel's judges read (janus#120)",
     parameters: [id: [in: :path, type: :string]],
     request_body:
       {"the handoff", "application/json",
@@ -788,12 +818,16 @@ defmodule OneiroiWeb.SuccessionController do
                   party: room.succession.room_turn_party,
                   at: room.succession.room_turn_at
                 },
-            posts:
-              Enum.map(room.posts, &Map.take(&1, [:number, :round, :party, :act, :text, :at])),
+            # A correction is a post of its own, and what it corrects
+            # carries its number forward (janus#121).
+            posts: Enum.map(room.posts, &Map.take(&1, @post_fields)),
+            # Turns that ended unspent (janus#122): `expiry` or `unspent`.
+            turns_ended:
+              Enum.map(room.turns_ended, &Map.take(&1, [:seq, :kind, :party, :text, :at])),
             drafts:
               Enum.map(
                 room.drafts,
-                &Map.take(&1, [:draft, :party, :model, :basis, :endorsed, :at])
+                &Map.take(&1, [:draft, :party, :model, :basis, :endorsed, :corrected_by, :at])
               ),
             channel: Enum.map(room.channel, &Map.take(&1, [:number, :party, :text, :at])),
             judgments:
@@ -806,12 +840,17 @@ defmodule OneiroiWeb.SuccessionController do
                   :argument,
                   :evidence,
                   :uncertainty,
-                  :favorite
+                  :favorite,
+                  :corrected_by
                 ])
                 |> Map.put(:model, models[j.run])
                 |> Map.put(:tags, Map.get(tags, {j.party, j.run}, []))
               end),
-            tag_set: room.tag_set
+            aggregates: room.aggregates,
+            tag_set: room.tag_set,
+            # Who reads the room and the channel (janus#120).
+            readers: Janus.readers(id, "deliberation", party(conn)),
+            channel_readers: Janus.readers(id, "channel", party(conn))
           }
         })
     end
@@ -832,6 +871,45 @@ defmodule OneiroiWeb.SuccessionController do
 
   def room_act(conn, %{"id" => id, "act" => act} = params),
     do: respond(conn, Janus.room_act(id, act, params["text"], actor(conn)))
+
+  operation(:correct,
+    summary:
+      "Correct your own post or draft by number, and optionally your judgment by question and letter: the wrong claim, the evidence that changed it and the revised consequence (janus#121)",
+    parameters: [id: [in: :path, type: :string]],
+    request_body:
+      {"the correction", "application/json",
+       %Schema{
+         type: :object,
+         required: [:claim, :evidence, :consequence],
+         properties: %{
+           post: %Schema{type: :integer},
+           draft: %Schema{type: :integer},
+           question: %Schema{type: :integer},
+           answer: %Schema{type: :string},
+           claim: %Schema{type: :string},
+           evidence: %Schema{type: :string},
+           consequence: %Schema{type: :string}
+         }
+       }},
+    responses: [created: {"its post number", "application/json", %Schema{type: :object}}]
+  )
+
+  def correct(conn, %{"id" => id} = params) do
+    attrs = %{
+      post: optional_integer(params["post"]),
+      draft: optional_integer(params["draft"]),
+      question: optional_integer(params["question"]),
+      answer: params["answer"],
+      claim: params["claim"],
+      evidence: params["evidence"],
+      consequence: params["consequence"]
+    }
+
+    case Janus.correct(id, attrs, actor(conn)) do
+      {:ok, n} -> conn |> put_status(201) |> json(%{number: n})
+      other -> respond(conn, other)
+    end
+  end
 
   operation(:draft,
     summary: "Draft the recommendation: a model and its basis, or withheld",
@@ -922,6 +1000,9 @@ defmodule OneiroiWeb.SuccessionController do
   defp party(conn), do: "witness:#{actor(conn).id}"
 
   defp integer(value), do: Params.integer(value, 0)
+
+  defp optional_integer(nil), do: nil
+  defp optional_integer(value), do: integer(value)
 
   # Her model now (janus#38): its list prices and a month of her pace
   # on them; prices nil when the catalog does not list it.

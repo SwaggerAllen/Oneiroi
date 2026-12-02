@@ -266,7 +266,10 @@ defmodule Oneiroi.Brain.Introspection do
   defp hits(root, rel, needle) do
     full = Path.join(root, rel)
 
-    with %{size: size} when size <= @file_bytes <- File.stat!(full),
+    # A file listed by the walk can be gone by the time it is read (a
+    # build, a checkout, another request's scratch directory): it is
+    # passed over, never a raise that fails the whole search.
+    with {:ok, %{size: size}} when size <= @file_bytes <- File.stat(full),
          {:ok, content} <- text(full) do
       lines(rel, content, needle)
     else

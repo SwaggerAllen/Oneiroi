@@ -2,14 +2,10 @@ defmodule OneiroiWeb.HouseRoutesTest do
   @moduledoc "The witness's reads of the house: the letters between conversations (kumbukumbu#44) and how retrieval has been used (kumbukumbu#43), the same numbers and words the resident reads; another account reads neither."
   use OneiroiWeb.ConnCase, async: false
 
-  alias Ecto.Adapters.SQL.Sandbox
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
 
   setup do
-    Sandbox.start_owner!(Oneiroi.Repo, shared: true)
-    |> then(&on_exit(fn -> Sandbox.stop_owner(&1) end))
-
     account = Fixtures.account!()
     resident = Fixtures.resident!(account)
     actor = Oneiroi.Actor.new(:witness, account.id)

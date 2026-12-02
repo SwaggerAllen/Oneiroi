@@ -7,7 +7,6 @@ defmodule OneiroiWeb.WorkspaceChannelTest do
   """
   use OneiroiWeb.ChannelCase, async: false
 
-  alias Ecto.Adapters.SQL.Sandbox
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Fixtures
@@ -18,9 +17,6 @@ defmodule OneiroiWeb.WorkspaceChannelTest do
   alias OneiroiWeb.UserSocket
 
   setup do
-    pid = Sandbox.start_owner!(Oneiroi.Repo, shared: true)
-    on_exit(fn -> Sandbox.stop_owner(pid) end)
-
     account = Fixtures.account!()
     andrew = Actor.new(:witness, account.id)
     {:ok, _} = Seshat.household_propose_contract(andrew, "We share this house.", "founding")

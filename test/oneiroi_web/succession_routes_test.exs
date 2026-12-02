@@ -5,28 +5,28 @@ defmodule OneiroiWeb.SuccessionRoutesTest do
   wait for, said or not, so a judge who has not marked ready is listed
   and can say so; the witness's own ready mark lands.
   """
+  # Sync: failed under concurrent load (the succession's wakes).
   use OneiroiWeb.ConnCase, async: false
 
-  alias Ecto.Adapters.SQL.Sandbox
   alias Oneiroi.Fixtures
   alias Oneiroi.Fixtures.Succession
   alias Oneiroi.Nisaba
   alias Oneiroi.Nisaba.Provider.Fake
 
-  setup do
-    Sandbox.start_owner!(Oneiroi.Repo, shared: true)
-    |> then(&on_exit(fn -> Sandbox.stop_owner(&1) end))
-
-    ctx = Succession.house(solo: true, catalog: false)
+  # Her solo house, or the stage a test's `at:` tag names with its
+  # `opts:`, so a stage comes from the fixture's cache whole rather than
+  # walked on here (`Oneiroi.Fixtures.Succession.Cache`).
+  setup tags do
+    opts = [solo: true, catalog: false] ++ Map.get(tags, :opts, [])
+    ctx = Succession.at(Map.get(tags, :at, :house), opts)
     {:ok, Map.put(ctx, :account, ctx.witness)}
   end
 
   defp conn_for(ctx),
     do: build_conn() |> put_req_header("authorization", "Bearer " <> ctx.token)
 
+  @tag at: :forked
   test "the witness is listed for the freeze before he has said, and his ready lands", ctx do
-    Succession.advance(ctx, :forked)
-
     witness = "witness:" <> ctx.account.id
 
     assert %{"preparation" => %{"freeze_judges" => [%{"party" => ^witness, "ready" => false}]}} =
@@ -121,9 +121,9 @@ defmodule OneiroiWeb.SuccessionRoutesTest do
            |> json_response(422)
   end
 
+  @tag at: :forked
   test "the witness names the audience it counts as beside the backup; the screen shows it (janus#108)",
        ctx do
-    Succession.advance(ctx, :forked)
     path = "/v1/residents/#{ctx.id}/succession"
 
     # Solo, she has no named house: the roster, by default.
@@ -148,9 +148,8 @@ defmodule OneiroiWeb.SuccessionRoutesTest do
              |> json_response(422)
   end
 
+  @tag at: :forked, opts: [dry_run: true]
   test "the succession carries the overview's steps and words, the server's (janus#87)", ctx do
-    Succession.advance(ctx, :forked, dry_run: true)
-
     assert %{"succession" => %{"progress" => %{"steps" => steps, "words" => words}}} =
              ctx |> conn_for() |> get("/v1/residents/#{ctx.id}/succession") |> json_response(200)
 
@@ -170,10 +169,9 @@ defmodule OneiroiWeb.SuccessionRoutesTest do
              ["done", "now", "now", "now", "now"] ++ List.duplicate("waits", 8)
   end
 
+  @tag at: :forked, opts: [dry_run: true]
   test "run the cutover again is the witness's, and only for a failure standing while rolling (janus#73)",
        ctx do
-    Succession.advance(ctx, :forked, dry_run: true)
-
     assert %{"succession" => %{"state" => "forked", "cutover_failure" => nil}} =
              ctx |> conn_for() |> get("/v1/residents/#{ctx.id}/succession") |> json_response(200)
 

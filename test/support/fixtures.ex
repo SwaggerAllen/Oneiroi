@@ -16,7 +16,14 @@ defmodule Oneiroi.Fixtures do
       Oneiroi.Nisaba,
       Oneiroi.Sunna,
       Oneiroi.DataCase,
-      Oban
+      Oban,
+      # The succession fixture's stage cache reads and writes the event
+      # store's tables and every table's rows (`Oneiroi.Fixtures.Succession.Cache`).
+      Ecto,
+      Ecto.Adapters.SQL,
+      EventStore,
+      Jason,
+      Postgrex
     ]
 
   alias Oneiroi.Actor
@@ -144,6 +151,27 @@ defmodule Oneiroi.Fixtures do
     end)
 
     :ok
+  end
+
+  @doc """
+  Removes a test's directory once nothing is writing into it: an eventual
+  handler (the step threads, janus#117) may still be committing a test's
+  last event when the test's `on_exit` runs. Tries a few times, briefly,
+  and raises on what is still there.
+  """
+  def remove_tree(path, tries \\ 20)
+
+  def remove_tree(path, 1), do: File.rm_rf!(path)
+
+  def remove_tree(path, tries) do
+    case File.rm_rf(path) do
+      {:ok, _} ->
+        :ok
+
+      {:error, _reason, _file} ->
+        Process.sleep(50)
+        remove_tree(path, tries - 1)
+    end
   end
 
   @doc """

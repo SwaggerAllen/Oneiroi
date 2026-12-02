@@ -15,6 +15,7 @@ defmodule Oneiroi.Seshat.Household.Rounds do
   alias Oneiroi.Seshat.Household.Core
   alias Oneiroi.Seshat.Household.Files
   alias Oneiroi.Seshat.Household.Gate
+  alias Oneiroi.Seshat.Household.Replies
   alias Oneiroi.Seshat.HouseholdRounds
 
   @doc false
@@ -32,11 +33,42 @@ defmodule Oneiroi.Seshat.Household.Rounds do
   def rounds(%Actor{}, _thread_name, _what),
     do: {:error, Error.new(:seshat_household_rounds, :seshat_household_rounds_resident)}
 
+  @doc false
+  # Her answer kept from a turn the window closed, posted by her
+  # (brain#149): never automatically, always as a reply of hers.
+  # `attrs`, the rest of her call: words or a vote beside `kept` would be
+  # a second answer, refused by name; `in_reply_to` rides along.
+  def post_kept(actor, thread_name, turn_id, attrs \\ %{})
+
+  def post_kept(%Actor{kind: :resident} = actor, thread_name, turn_id, attrs) do
+    with :ok <- kept_alone(attrs),
+         {:ok, household_id} <- Core.household(actor),
+         :ok <- rounds_on(household_id),
+         thread when is_binary(thread) <-
+           Files.thread_path(thread_name) || Files.no_thread(thread_name) do
+      reply = fn actor, thread, words ->
+        Replies.reply(actor, thread, Map.put(words, "in_reply_to", attrs["in_reply_to"]))
+      end
+
+      HouseholdRounds.post_kept(actor, household_id, thread, to_string(turn_id), reply)
+    end
+  end
+
+  def post_kept(%Actor{}, _thread_name, _turn_id, _attrs),
+    do: {:error, Error.new(:seshat_household_rounds, :seshat_household_kept_resident)}
+
   defp rounds_step(actor, household_id, thread, :skip),
     do: HouseholdRounds.skip(actor, household_id, thread)
 
   defp rounds_step(actor, household_id, thread, what),
     do: HouseholdRounds.opt(actor, household_id, thread, what == :out)
+
+  defp kept_alone(attrs) do
+    if Enum.any?(["content", "vote"], &(Files.blank(attrs[&1]) != nil)),
+      do:
+        {:error, Error.new(:seshat_household_kept_with_words, :seshat_household_kept_with_words)},
+      else: :ok
+  end
 
   defp rounds_on(household_id) do
     if HouseholdRounds.on?(household_id),

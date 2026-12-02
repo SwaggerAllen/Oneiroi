@@ -92,6 +92,8 @@ defmodule Oneiroi do
       Router,
       # Read by the code `Router`, `Handler` and `Projection` generate (apsu#41).
       Awaited,
+      # SPIKE (refactor A4): read by the same generated code under the suite.
+      SandboxCallers,
       # The reference grammar every system parses and builds citations by.
       Ref,
       Ref.Kinds,

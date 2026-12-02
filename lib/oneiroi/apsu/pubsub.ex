@@ -17,7 +17,7 @@ defmodule Oneiroi.Apsu.PubSub do
     Phoenix.PubSub.broadcast(
       @server,
       topic(slug, name),
-      {:oneiroi, topic(slug, name), payload, Keyword.get(Logger.metadata(), :trace_id)}
+      {:oneiroi, topic(slug, name), payload, traced(Keyword.get(Logger.metadata(), :trace_id))}
     )
   end
 
@@ -27,9 +27,34 @@ defmodule Oneiroi.Apsu.PubSub do
 
   @doc "Restores the trace from an envelope and returns the payload."
   @spec receive(envelope()) :: term()
-  def receive({:oneiroi, _topic, payload, trace_id}) do
-    Logger.metadata(trace_id: trace_id)
+  def receive({:oneiroi, _topic, payload, trace}) do
+    Logger.metadata(trace_id: untraced(trace))
     payload
+  end
+
+  # Under the suite only (`Oneiroi.SandboxCallers`, conventions §17,
+  # apsu#47): a notice an async test's work broadcast carries that test's
+  # pids beside the trace id, and a process that receives it (a channel,
+  # the bell's process) works for that test until its next notice, so
+  # what it reads reaches the test's sandbox. Compiled out of every other
+  # build, where the slot is the trace id alone.
+  @sandboxed Application.compile_env(:oneiroi, :sandbox_callers, false)
+  if @sandboxed do
+    defp traced(trace_id) do
+      if Oneiroi.SandboxCallers.inline?(),
+        do: {:sandbox, trace_id, Oneiroi.SandboxCallers.callers()},
+        else: trace_id
+    end
+
+    defp untraced({:sandbox, trace_id, callers}) do
+      Oneiroi.SandboxCallers.adopt(callers)
+      trace_id
+    end
+
+    defp untraced(trace_id), do: trace_id
+  else
+    defp traced(trace_id), do: trace_id
+    defp untraced(trace_id), do: trace_id
   end
 
   @doc "The topic string for a declared name, on the slug spine."

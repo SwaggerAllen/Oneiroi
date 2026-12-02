@@ -206,8 +206,7 @@ defmodule Oneiroi.Brain.ToolsTest do
        ctx do
     store = {Oneiroi.Config, :values}
     values = :persistent_term.get(store)
-    :persistent_term.put(store, Map.put(values, {:brain, :tool_result_chars}, 3_000))
-    on_exit(fn -> :persistent_term.put(store, values) end)
+    configure_values(Map.put(values, {:brain, :tool_result_chars}, 3_000))
 
     at = Clock.now()
     brain = Actor.new(:resident, ctx.resident.id, "fake/model")

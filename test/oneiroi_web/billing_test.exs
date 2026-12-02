@@ -7,7 +7,6 @@ defmodule OneiroiWeb.BillingTest do
   """
   use OneiroiWeb.ConnCase, async: false
 
-  alias Ecto.Adapters.SQL.Sandbox
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Fixtures
   alias Oneiroi.Nisaba
@@ -17,9 +16,6 @@ defmodule OneiroiWeb.BillingTest do
   @secret "whsec_test_suite"
 
   setup do
-    Sandbox.start_owner!(Oneiroi.Repo, shared: true)
-    |> then(&on_exit(fn -> Sandbox.stop_owner(&1) end))
-
     Fake.clear()
     account = Fixtures.account!()
     resident = Fixtures.resident!(account)

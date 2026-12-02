@@ -6,6 +6,7 @@ import * as settingsCss from '../settings/settings.css';
 import { useAct } from '../settings/useAct';
 import { useSubject } from '../state/resident';
 import { Chip, PageHead, ProtocolLine, Row, Wall } from './common';
+import { HerConsents } from './Later';
 import { forkWaitsOnBackup, isMine, locked, pool, screeningLine, underway, when } from './logic';
 import * as css from './succession.css';
 import { STEP_CHIP, successionKey, useGo, useJudgingProgress, usePartyName, useWorkspace } from './hooks';
@@ -51,10 +52,13 @@ export function Steps({ s, p, back }: { s: Succession | null; p: Preparation | u
         <Wall>Wanted for its own sake, never as a repair. Nothing moves without someone's ready, yes or done: to pause, walk away.</Wall>
       )}
       {s && underway(s) && !locked(s) && <WhoseMove />}
+      {/* Above the steps, where the stage is (janus#118): under them it was missed. */}
+      {s?.state === 'open' && !s.forked_at && !forkWaitsOnBackup(s) && <RetryFork failure={s.fork_failure ?? null} />}
       {s && <StepList s={s} p={p} />}
+      {/* Her consents where her succession is read (janus#119). */}
+      {s && <HerConsents />}
       {s && <Backup s={s} />}
       {s?.state === 'proposed' && s.proposed_by && isMine(s.proposed_by, who.me) && <Withdraw />}
-      {s?.state === 'open' && !s.forked_at && !forkWaitsOnBackup(s) && <RetryFork failure={s.fork_failure ?? null} />}
       {s && !locked(s) && (
         <section className={settingsCss.card} aria-label="More">
           <button type="button" className={settingsCss.linkButton} onClick={() => go('log')}>
@@ -77,18 +81,7 @@ function WhoseMove() {
     <section className={settingsCss.card} aria-label="Whose move">
       <Row left={<strong>Whose move</strong>} right={<Chip kind="now">{ws.data.stage_words}</Chip>} />
       <p className={settingsCss.note}>{ws.data.whose_move}</p>
-      {ws.data.workspace_id && <WorkspaceLink />}
     </section>
-  );
-}
-
-/** Its own workspace (janus#102, #103): its posts, C0's copies and its documents. */
-function WorkspaceLink() {
-  const go = useGo();
-  return (
-    <button type="button" className={settingsCss.linkButton} onClick={() => go('workspace')}>
-      Its workspace: posts, C0's copies and its records ›
-    </button>
   );
 }
 
@@ -362,7 +355,7 @@ function RetryFork({ failure }: { failure: string | null }) {
     <Card title="The fork" witness>
       <p className={settingsCss.note}>
         {failure
-          ? `The fork failed: ${failure}. You may make it again.`
+          ? `The fork failed: ${failure}. Its job tries again on its own; you may make it again now.`
           : 'If the fork has been "being made" for more than a few minutes, its job may have stopped without saying so. You may make it again; a fork already made is never made twice.'}
       </p>
       <div className={settingsCss.row}>

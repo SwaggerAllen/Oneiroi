@@ -10,7 +10,6 @@ defmodule OneiroiWeb.ConversationsApartTest do
   """
   use OneiroiWeb.ConnCase, async: false
 
-  alias Ecto.Adapters.SQL.Sandbox
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
@@ -19,9 +18,6 @@ defmodule OneiroiWeb.ConversationsApartTest do
   alias Oneiroi.Nisaba.Provider.Fake, as: Model
 
   setup do
-    Sandbox.start_owner!(Oneiroi.Repo, shared: true)
-    |> then(&on_exit(fn -> Sandbox.stop_owner(&1) end))
-
     account = Fixtures.account!()
     resident = Fixtures.resident!(account)
     actor = Actor.new(:witness, account.id)

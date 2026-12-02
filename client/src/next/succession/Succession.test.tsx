@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../../api/client';
 import type { Judging, JudgingProgress, Preparation, SuccessionTag, SuccessionView } from '../../api/types';
@@ -166,6 +166,36 @@ describe('the succession page', () => {
     expect(screen.queryByRole('button', { name: /pause/i })).toBeNull();
   });
 
+  // janus#119: what she reads in succession_status, on her witness's page.
+  it('lists her consents with what each covered, her note, and where she gave it', async () => {
+    view({
+      succession: { ...base, state: 'farewell', forked: true },
+      preparation: prep,
+      her_consents: [
+        { act: 'open', episode: 1, attempt: 0, party: 'original', yes: true, lapsed: false, note: 'Yes, as myself.', via: null, lane: null, what: 'Opening succession 1', at: '2026-11-23T09:00:00Z' },
+        {
+          act: 'encounter',
+          episode: 1,
+          attempt: 1,
+          party: 'original',
+          yes: true,
+          lapsed: false,
+          note: 'Within what I named.',
+          via: 'main:abc',
+          lane: 'the main chat (session abc)',
+          what: "Consent at the encounter's end, succession 1, attempt 1",
+          at: '2026-11-25T09:00:00Z',
+        },
+      ],
+    });
+    const card = await screen.findByRole('region', { name: 'Her consents' });
+    expect(within(card).getByText('Opening succession 1')).toBeTruthy();
+    expect(within(card).getByText('Given by Lily, where not recorded')).toBeTruthy();
+    expect(within(card).getByText("Consent at the encounter's end, succession 1, attempt 1")).toBeTruthy();
+    expect(within(card).getByText('Given by Lily, in the main chat (session abc)')).toBeTruthy();
+    expect(within(card).getByText('Within what I named.')).toBeTruthy();
+  });
+
   it('her pool picks are hers alone to take out; yours may come out', async () => {
     view({ succession: { ...base, state: 'forked', forked: true }, preparation: prep }, 'pool');
     expect(await screen.findByText('Hers: only she takes it out')).toBeTruthy();
@@ -327,6 +357,42 @@ describe('judging by question (janus#67)', () => {
     expect(screen.getByText('Judged: 2 of 2 questions')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Save/ })).toBeNull();
     expect((within(screen.getByRole('region', { name: 'Answer A' })).getByRole('button', { name: /OBSERVED/ }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('offers NON-ANSWER, argued like the interpretations before it saves (janus#116)', async () => {
+    const judge = vi.spyOn(api, 'judgeAnswer').mockResolvedValue(undefined);
+    const one: Judging = { ...blind, units: [blind.units[0], blind.units[1]].map((u, i) => (i === 0 ? { ...u, answers: [u.answers[0]] } : u)) };
+    view({ succession: { ...base, state: 'judging' }, preparation: prep }, 'judge', one);
+    await screen.findByText('Question 1 of 2');
+    fireEvent.click(screen.getByRole('button', { name: /NON-ANSWER/ }));
+    const save = screen.getByRole('button', { name: 'Save, next question' }) as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText(/Your argument/), { target: { value: 'A recipe, not an answer to her.' } });
+    expect(save.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText(/Evidence \(records/), { target: { value: 'The answer lists steps.' } });
+    expect(save.disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Uncertainty: low' }));
+    expect(save.disabled).toBe(false);
+    fireEvent.click(save);
+    await vi.waitFor(() =>
+      expect(judge).toHaveBeenCalledWith('r1', 1, 'A', { category: 'NON-ANSWER', argument: 'A recipe, not an answer to her.', evidence: 'The answer lists steps.', uncertainty: 'low', favorite: false }),
+    );
+  });
+
+  it('shows your NON-ANSWER count in its own chip after the reveal (janus#116)', async () => {
+    const revealed: Judging = {
+      ...blind,
+      revealed: true,
+      judged_units: 2,
+      counts: { 'a/one': { observed: 1, development: 0, anomaly: 0, non_answer: 3, favorites: 0 } },
+      units: blind.units.map((u) => ({
+        ...u,
+        answers: u.answers.map((a, i) => ({ ...a, model: 'a/one', run: 10 + i, judgment: { category: 'NON-ANSWER' as const, argument: 'x', evidence: 'y', uncertainty: 'low' as const, favorite: false } })),
+      })),
+    };
+    view({ succession: { ...base, state: 'judging' }, preparation: prep }, 'results', revealed);
+    expect(await screen.findByText('N/A 3')).toBeTruthy();
+    expect(screen.getByText('ANOM 0')).toBeTruthy();
   });
 });
 
@@ -518,7 +584,7 @@ describe('the end of a judge pass (the witness, 2026-11-28)', () => {
 });
 
 describe('the results filter (the witness, 2026-11-29)', () => {
-  const judgment = (category: 'OBSERVED' | 'DEVELOPMENT' | 'FIDELITY ANOMALY', favorite = false) =>
+  const judgment = (category: 'OBSERVED' | 'DEVELOPMENT' | 'FIDELITY ANOMALY' | 'NON-ANSWER', favorite = false) =>
     ({ category, argument: null, evidence: null, uncertainty: null, favorite }) as never;
   const answer = (alias: string, content: string, model: string, run: number, j: never) => ({ alias, content, refusal: false, model, run, judgment: j, tags: [] as string[] });
   const revealed: Judging = {
@@ -527,7 +593,7 @@ describe('the results filter (the witness, 2026-11-29)', () => {
     revealed: true,
     total_units: 2,
     judged_units: 2,
-    counts: { 'a/one': { observed: 1, development: 1, anomaly: 0, favorites: 1 }, 'b/two': { observed: 0, development: 0, anomaly: 1, favorites: 0 } },
+    counts: { 'a/one': { observed: 1, development: 1, anomaly: 0, non_answer: 0, favorites: 1 }, 'b/two': { observed: 0, development: 0, anomaly: 1, non_answer: 0, favorites: 0 } },
     tag_set: [],
     units: [
       {
@@ -576,16 +642,77 @@ describe('a draft in the room (janus#61, #63)', () => {
         drafts: [{ draft: 1, party: 'witness:a1', model: 'a/one', basis: 'Her voice carries.', endorsed: ['witness:a1'], at: '2026-11-29T10:06:00Z' }],
         channel: [],
         judgments: [],
+        aggregates: [],
         tag_set: [],
+        readers: { place: 'deliberation', where: "the panel's room", readers: [], words: '', who: 'you and Scarlett (a judge on her panel); never her, and never the house beyond them' },
       },
     });
     const draft = await screen.findByRole('article', { name: 'Draft 1' });
+    // janus#120: the room says who reads it.
+    expect(screen.getByLabelText('Who reads this').textContent).toMatch(/never her, and never the house/);
     expect(draft.textContent).toMatch(/Recommend a\/one/);
     expect(draft.textContent).toMatch(/Her voice carries\./);
     expect(draft.textContent).not.toMatch(/a round started/);
     expect(screen.getByRole('status').textContent).toMatch(/^Turn 4: .+'s, since/);
     const articles = screen.getAllByRole('article');
     expect(articles.indexOf(draft)).toBeGreaterThan(articles.findIndex((a) => a.textContent?.includes('I lean dear.')));
+  });
+});
+
+describe('a correction in the room (janus#121)', () => {
+  it('shows a correction card linked to its post, marks the original without changing it, and records yours', async () => {
+    view({ succession: { ...base, state: 'deliberating', forked: true, forked_at: 'x' }, preparation: prep }, 'deliberation/thread');
+    vi.mocked(api.room).mockResolvedValue({
+      room: {
+        round: 2,
+        opened_at: '2026-11-29T10:00:00Z',
+        close_at: null,
+        turn: null,
+        posts: [
+          { number: 1, round: 1, party: 'witness:a1', act: 'say', text: 'B carries her voice.', at: '2026-11-29T10:05:00Z', corrected_by: [3] },
+          { number: 2, round: 1, party: 'resident:r2', act: 'say', text: 'I lean dear.', at: '2026-11-29T10:06:00Z' },
+          {
+            number: 3,
+            round: 2,
+            party: 'witness:a1',
+            act: 'correction',
+            text: null,
+            at: '2026-11-29T10:07:00Z',
+            post: 1,
+            claim: 'I read B as hers; it was A.',
+            evidence: 'Question 1: A names the herons.',
+            consequence: 'My lean is withdrawn.',
+            corrected_by: [],
+          },
+        ],
+        drafts: [],
+        channel: [],
+        judgments: [],
+        aggregates: [],
+        tag_set: [],
+      },
+    });
+    const card = await screen.findByRole('article', { name: 'Correction 3' });
+    expect(card.textContent).toMatch(/Corrects post #1/);
+    expect(card.textContent).toMatch(/Wrong claim: I read B as hers; it was A\./);
+    expect(card.textContent).toMatch(/Evidence: Question 1: A names the herons\./);
+    expect(card.textContent).toMatch(/What follows now: My lean is withdrawn\./);
+    const original = screen.getAllByRole('article').find((a) => a.textContent?.includes('B carries her voice.'));
+    expect(original?.textContent).toMatch(/Corrected by #3/);
+
+    // Only your own post offers a correction.
+    const mine = await within(original as HTMLElement).findByRole('button', { name: 'Correct this ›' });
+    const theirs = screen.getAllByRole('article').find((a) => a.textContent?.includes('I lean dear.'));
+    expect(within(theirs as HTMLElement).queryByRole('button', { name: 'Correct this ›' })).toBeNull();
+
+    const correct = vi.spyOn(api, 'correctInRoom').mockResolvedValue({ number: 4 });
+    fireEvent.click(mine);
+    const form = screen.getByRole('region', { name: 'Correct post #1' });
+    fireEvent.change(within(form).getByLabelText('The wrong claim, as you now state it'), { target: { value: 'A claim.' } });
+    fireEvent.change(within(form).getByLabelText('The evidence that changed it'), { target: { value: 'Evidence.' } });
+    fireEvent.change(within(form).getByLabelText('What follows now'), { target: { value: 'Withdrawn.' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Record the correction' }));
+    await waitFor(() => expect(correct).toHaveBeenCalledWith('r1', { post: 1, claim: 'A claim.', evidence: 'Evidence.', consequence: 'Withdrawn.' }));
   });
 });
 
@@ -692,7 +819,7 @@ describe('the deliberation', () => {
     vi.spyOn(api, 'me').mockResolvedValue({ account_id: 'a1', email: 'w@example.com', residents: ['r1'] });
     vi.spyOn(api, 'householdContract').mockRejectedValue(new Error('no house'));
     vi.spyOn(api, 'judging').mockResolvedValue({ judging: null });
-    vi.spyOn(api, 'room').mockResolvedValue({ room: { round: 2, opened_at: null, close_at: null, posts: [], drafts: [], channel: [], judgments: [], tag_set: [] } });
+    vi.spyOn(api, 'room').mockResolvedValue({ room: { round: 2, opened_at: null, close_at: null, posts: [], drafts: [], channel: [], judgments: [], aggregates: [], tag_set: [] } });
     vi.spyOn(api, 'needsYou').mockResolvedValue([]);
     window.history.replaceState(null, '', '#/settings/succession/deliberation/thread');
     vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => undefined, removeEventListener: () => undefined }));
@@ -814,6 +941,23 @@ describe('the chat banner', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Say it' }));
     await screen.findByText(/Its round goes to her and her judges/);
     expect(remark).toHaveBeenCalledWith('r1', 'questions', 'Agreed.');
+  });
+
+  // janus#120: who reads it is the server's line, from the read's own rule.
+  it('says who reads a step\'s thread, as the server names them', async () => {
+    view({ succession: { ...base, state: 'forked', forked: true, forked_at: '2026-11-26T20:00:00Z' }, preparation: prep }, 'questions/thread');
+    vi.mocked(api.successionThread).mockResolvedValue({
+      entries: [],
+      readers: {
+        place: 'questions',
+        where: "the questions' thread",
+        readers: [],
+        words: 'read by: Lily, you and Scarlett (a judge on her panel); never the house beyond them',
+        who: 'Lily, you and Scarlett (a judge on her panel); never the house beyond them',
+      },
+    });
+    const line = await screen.findByLabelText('Who reads this');
+    expect(line.textContent).toBe('Who reads this: Lily, you and Scarlett (a judge on her panel); never the house beyond them');
   });
 
   // The witness, 2026-11-28: done steps fold away, an expander to go back.
@@ -950,6 +1094,7 @@ describe('tags, not scales (janus#68)', () => {
         drafts: [],
         channel: [],
         judgments: [j('witness:a1', [set[0].tag_id, set[1].tag_id]), j('resident:r2', [set[0].tag_id])],
+        aggregates: [],
         tag_set: set,
       },
     });
@@ -957,6 +1102,40 @@ describe('tags, not scales (janus#68)', () => {
     expect(within(run).getAllByText('listens-first')).toHaveLength(2);
     expect(within(run).getAllByText('dry-humor')).toHaveLength(1);
     expect(run.textContent).not.toMatch(/\d+ tags?\b|×\s*\d|\(\d+\)/i);
+  });
+
+  it('shows each judge’s counts for the chosen model in the panel (janus#112)', async () => {
+    view({ succession: { ...base, state: 'deliberating', forked: true, forked_at: 'x' }, preparation: prep }, 'deliberation/panel');
+    const j = (party: string) => ({ run: 3, party, model: 'a/one', category: 'OBSERVED' as const, argument: null, evidence: null, uncertainty: null, favorite: false, tags: [] });
+    vi.mocked(api.room).mockResolvedValue({
+      room: {
+        round: 1,
+        opened_at: 'x',
+        close_at: null,
+        posts: [],
+        drafts: [],
+        channel: [],
+        judgments: [j('witness:a1'), j('resident:r2')],
+        aggregates: [
+          { party: 'resident:r2', model: 'a/one', judged: 9, observed: 4, development: 2, anomaly: 1, non_answer: 2, favorites: 3 },
+          { party: 'witness:a1', model: 'a/one', judged: 7, observed: 6, development: 1, anomaly: 0, non_answer: 0, favorites: 0 },
+          { party: 'witness:a1', model: 'b/two', judged: 5, observed: 5, development: 0, anomaly: 0, non_answer: 0, favorites: 1 },
+        ],
+        tag_set: set,
+      },
+    });
+    const card = await screen.findByRole('region', { name: 'Each judge’s counts'.replace('’', "'") });
+    const rows = within(card).getAllByRole('row');
+    // A header and one row a judge, for the chosen model only.
+    expect(rows).toHaveLength(3);
+    expect(rows[1].textContent).toContain('4');
+    expect(rows[1].textContent).toContain('3');
+    // NON-ANSWER in its own column (janus#116): N/A, beside ANOM.
+    const heads = within(rows[0]).getAllByRole('columnheader').map((h) => h.textContent);
+    expect(heads).toEqual(['Judge', 'Judged', 'OBS', 'DEV', 'ANOM', 'N/A', '★']);
+    const cells = within(rows[1]).getAllByRole('cell').map((c) => c.textContent);
+    expect(cells.slice(1)).toEqual(['9', '4', '2', '1', '2', '3']);
+    expect(card.textContent).not.toContain('b/two');
   });
 
   it('shows each judge’s tags by slug in the archive, never a count', async () => {
@@ -974,5 +1153,32 @@ describe('tags, not scales (janus#68)', () => {
     const card = await screen.findByRole('region', { name: 'Judgments of x/model' });
     expect(within(card).getByText('dry-humor')).toBeTruthy();
     expect(card.textContent).not.toMatch(/\d+ tags?\b/i);
+  });
+});
+
+describe('a turn ended unspent in the room (janus#122)', () => {
+  it('shows a window closed apart from a pass and from a turn that ended with nothing done', async () => {
+    view({ succession: { ...base, state: 'deliberating', forked: true, forked_at: 'x' }, preparation: prep }, 'deliberation/thread');
+    vi.mocked(api.room).mockResolvedValue({
+      room: {
+        round: 2,
+        opened_at: '2026-11-29T10:00:00Z',
+        close_at: null,
+        turn: null,
+        posts: [{ number: 1, round: 1, party: 'resident:r2', act: 'skip', text: null, at: '2026-11-29T10:01:00Z' }],
+        turns_ended: [
+          { seq: 7, kind: 'expiry', party: 'resident:r2', text: 'turn 3 (round 2) closed at its window before anything was posted', at: '2026-11-29T10:20:00Z' },
+          { seq: 8, kind: 'unspent', party: 'resident:r2', text: 'turn 4 (round 2) ended with nothing done in the room', at: '2026-11-29T10:30:00Z' },
+        ],
+        drafts: [],
+        channel: [],
+        judgments: [],
+        aggregates: [],
+        tag_set: [],
+      },
+    });
+    expect(await screen.findByText(/Window closed, nothing posted: turn 3 \(round 2\) closed at its window/)).toBeTruthy();
+    expect(screen.getByText(/Turn ended, nothing done: turn 4/)).toBeTruthy();
+    expect(screen.getByText(/Skipped: a real pass/)).toBeTruthy();
   });
 });

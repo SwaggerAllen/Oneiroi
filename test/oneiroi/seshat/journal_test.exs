@@ -1,5 +1,6 @@
 defmodule Oneiroi.Seshat.JournalTest do
   @moduledoc "The journal through the exports and the brain: rows numbered within their day, the day row opened by the schedule on the journal's ask, the rendered file registered and indexed with its citations, todos, the delta, the section and the tools."
+  # Sync: reads or writes the event store across streams, one log for every test, never rolled back.
   use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor

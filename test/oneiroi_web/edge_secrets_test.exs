@@ -10,14 +10,10 @@ defmodule OneiroiWeb.EdgeSecretsTest do
   # was handed: the ports accept a plain value too (tasks and tests pass
   # one), so nothing downstream would notice a controller that forgot.
 
-  alias Ecto.Adapters.SQL.Sandbox
   alias Oneiroi.Config.Secret
   alias Oneiroi.Fixtures
 
   setup do
-    Sandbox.start_owner!(Oneiroi.Repo, shared: true)
-    |> then(&on_exit(fn -> Sandbox.stop_owner(&1) end))
-
     account = Fixtures.account!()
 
     conn =

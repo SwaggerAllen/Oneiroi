@@ -7,6 +7,7 @@ defmodule Oneiroi.Gaia.WorkspaceTest do
   reaches only its own workspaces, and the rows keep the household
   tables' tenancy.
   """
+  # Sync: reads or writes the event store across streams, one log for every test, never rolled back.
   use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor

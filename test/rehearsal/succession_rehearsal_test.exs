@@ -13,6 +13,7 @@ defmodule Oneiroi.Rehearsal.SuccessionTest do
   same events; and no byte of the process (a judgment, the room) is on
   her, in her events or her repository.
   """
+  # Sync: the rehearsal, run by its own task, never by the suite.
   use Oneiroi.DataCase, async: false
 
   @moduletag :rehearsal

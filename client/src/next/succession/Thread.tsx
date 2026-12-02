@@ -5,10 +5,10 @@ import { Said, Select, TextArea } from '../settings/common';
 import * as settingsCss from '../settings/settings.css';
 import { useAct } from '../settings/useAct';
 import { useSubject } from '../state/resident';
-import { Chip, Row } from './common';
+import { Chip, Row, WhoReads } from './common';
 import { isMine, when } from './logic';
 import * as css from './succession.css';
-import { stepTab, successionKey, usePartyName, useSuccession, useThread, useWorkspace } from './hooks';
+import { stepTab, successionKey, usePartyName, useSuccession, useThread, useThreadReaders, useWorkspace } from './hooks';
 import { ThreadView } from '../house/Threads';
 import { useShell } from '../state/store';
 
@@ -37,6 +37,7 @@ export function StepTabs({ step, children }: { step: ThreadStep; children: React
 export function StepThread({ step }: { step: ThreadStep }) {
   const { id } = useSubject();
   const thread = useThread(step);
+  const readers = useThreadReaders(step);
   const ws = useWorkspace();
   const entries = thread.data ?? [];
   const workspaceId = ws.data?.workspace_id ?? null;
@@ -53,6 +54,7 @@ export function StepThread({ step }: { step: ThreadStep }) {
     <>
       <section className={settingsCss.card} aria-label="The thread">
         <h2 className={settingsCss.heading}>The thread · this step's events and talk</h2>
+        <WhoReads readers={readers.data} />
         {workspaceId ? (
           <>
             <ThreadView space={{ kind: 'succession', residentId: id, workspaceId }} path={`threads/step-${step}`} />
@@ -67,7 +69,7 @@ export function StepThread({ step }: { step: ThreadStep }) {
       </section>
       <Remark step={step} />
       <Turn step={step} />
-      <p className={settingsCss.note}>Read by her, her panel and you, in her succession's own workspace; never posted to the house. Entries name the thing and its version, and link to it; the words stay where they were written.</p>
+      <p className={settingsCss.note}>In her succession's own workspace. Entries name the thing and its version, and link to it; the words stay where they were written.</p>
     </>
   );
 }

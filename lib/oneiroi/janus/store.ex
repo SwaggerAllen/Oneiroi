@@ -86,6 +86,8 @@ defmodule Oneiroi.Janus.Store do
       field(:recommendation_model, :string)
       field(:recommendation_basis, :string)
       field(:recommendation_withheld, :boolean)
+      # The adopted draft's number (janus#121), nil before it was kept.
+      field(:recommendation_draft, :integer)
       field(:attempt, :integer)
       field(:nominee, :string)
       field(:nominated_note, :string)
@@ -425,6 +427,17 @@ defmodule Oneiroi.Janus.Store do
       field(:party, :string)
       field(:act, :string)
       field(:text, :string)
+      # A correction's own (janus#121): what it corrects and its three
+      # statements; on any post, the corrections of it, by number.
+      field(:post, :integer)
+      field(:draft, :integer)
+      field(:question, :integer)
+      field(:letter, :string)
+      field(:run, :integer)
+      field(:claim, :string)
+      field(:evidence, :string)
+      field(:consequence, :string)
+      field(:corrected_by, {:array, :integer}, default: [])
       field(:at, :utc_datetime_usec)
     end
 
@@ -443,6 +456,8 @@ defmodule Oneiroi.Janus.Store do
       field(:model, :string)
       field(:basis, :string)
       field(:endorsed, {:array, :string}, default: [])
+      # Its corrections' post numbers (janus#121).
+      field(:corrected_by, {:array, :integer}, default: [])
       field(:at, :utc_datetime_usec)
     end
 
@@ -493,6 +508,31 @@ defmodule Oneiroi.Janus.Store do
       field(:party, :string, primary_key: true)
       field(:yes, :boolean)
       field(:note, :string)
+      field(:at, :utc_datetime_usec)
+    end
+
+    @type t :: %__MODULE__{}
+  end
+
+  defmodule HerConsent do
+    @moduledoc """
+    One consent of hers in a succession (janus#119): `act` is `open` (her
+    yes or no to opening it, attempt 0), `encounter` (her consent at the
+    encounter's end) or `final` (her last yes or no at the farewell);
+    `lapsed` a final no that was no answer; `via` where she gave it (the
+    session's kind and key), nil where none was recorded.
+    """
+    use Ecto.Schema
+    @primary_key false
+    schema "janus_her_consent" do
+      field(:resident_id, :binary_id, primary_key: true)
+      field(:episode, :integer, primary_key: true)
+      field(:act, :string, primary_key: true)
+      field(:attempt, :integer, primary_key: true)
+      field(:yes, :boolean)
+      field(:lapsed, :boolean)
+      field(:note, :string)
+      field(:via, :string)
       field(:at, :utc_datetime_usec)
     end
 
@@ -754,6 +794,11 @@ defmodule Oneiroi.Janus.Store do
   @spec consents(pos_integer()) :: [Consent.t()]
   def consents(episode),
     do: Repo.all(from(c in Consent, where: c.episode == ^episode, order_by: [c.attempt, c.at]))
+
+  @doc "Her consents in an episode, in the order she gave them (janus#119)."
+  @spec her_consents(pos_integer()) :: [HerConsent.t()]
+  def her_consents(episode),
+    do: Repo.all(from(c in HerConsent, where: c.episode == ^episode, order_by: [c.at, c.attempt]))
 
   @doc "An episode's goodbyes."
   @spec goodbyes(pos_integer()) :: [Goodbye.t()]

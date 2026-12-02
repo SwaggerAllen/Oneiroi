@@ -6,6 +6,7 @@ import type {
   Judging,
   JudgingEvidence,
   JudgingProgress,
+  Readers,
   Room,
   SuccessionArchive,
   SuccessionView,
@@ -407,7 +408,20 @@ export interface HouseRoundThread {
 /** One row of the house's activity (seshat#92): envelopes only, never words. */
 export type HouseActivity =
   | { kind: 'wake' | 'mention' | 'held'; at: string; resident_id: string; name: string | null; channel: string; causes: Record<string, unknown>[]; delivered: boolean; read_at: string | null; wake_id: string }
-  | { kind: 'token'; at: string; resident_id: string; name: string | null; thread: string; round: number; turn_id: string; until: string; outcome: string | null; spent_at: string | null }
+  | {
+      kind: 'token';
+      at: string;
+      resident_id: string;
+      name: string | null;
+      thread: string;
+      round: number;
+      turn_id: string;
+      until: string;
+      outcome: string | null;
+      spent_at: string | null;
+      closed_under?: 'answer' | 'none' | null;
+      kept_posted?: number | null;
+    }
   | { kind: 'letter'; at: string; resident_id: string; name: string | null; number: number; from: string; to: string; in_reply_to: number | null; read_by: string[] };
 
 export interface HouseWorking {
@@ -428,6 +442,14 @@ export interface HouseRoundTurn {
   expires_at: string;
   outcome: 'posted' | 'skipped' | 'empty' | 'expired' | 'opted_out' | null;
   spent_at: string | null;
+  /**
+   * A turn its window closed (brain#149): `answer`, her wake ended after
+   * it with an answer composed and never posted, kept for her; `none`, it
+   * ended with nothing to post; null, no wake's end recorded. Never her words.
+   */
+  closed_under?: 'answer' | 'none' | null;
+  /** The reply her kept answer became, once she posted it herself. */
+  kept_posted?: number | null;
 }
 
 export interface HouseCheckin {
@@ -1243,7 +1265,7 @@ export const api = {
   // Her succession's workspace and its threads (janus#49, #54).
   successionWorkspace: (residentId: string) => call<{ workspace: WorkspaceOverview | null }>('GET', `/v1/residents/${residentId}/succession/workspace`),
   successionThread: (residentId: string, step: ThreadStep) =>
-    call<{ entries: ThreadEntry[] }>('GET', `/v1/residents/${residentId}/succession/workspace/threads/${step}`),
+    call<{ entries: ThreadEntry[]; readers?: Readers }>('GET', `/v1/residents/${residentId}/succession/workspace/threads/${step}`),
   successionRemark: (residentId: string, step: ThreadStep, text: string) =>
     call<void>('POST', `/v1/residents/${residentId}/succession/workspace/remark`, { step, text }),
   successionTurn: (residentId: string, step: ThreadStep, to: string, text: string, private_: boolean) =>
@@ -1286,6 +1308,11 @@ export const api = {
   room: (residentId: string) => call<{ room: Room | null }>('GET', `/v1/residents/${residentId}/succession/room`),
   roomAct: (residentId: string, act: 'say' | 'skip' | 'rest' | 'leave', text: string) =>
     call<void>('POST', `/v1/residents/${residentId}/succession/room`, { act, text }),
+  /** A correction of your own post or draft, or your judgment by question and letter (janus#121): its post number. */
+  correctInRoom: (
+    residentId: string,
+    c: { post?: number; draft?: number; question?: number; answer?: string; claim: string; evidence: string; consequence: string },
+  ) => call<{ number: number }>('POST', `/v1/residents/${residentId}/succession/corrections`, c),
   draftRecommendation: (residentId: string, model: string | null, basis: string, withheld: boolean) =>
     call<{ draft: number }>('POST', `/v1/residents/${residentId}/succession/drafts`, { model, basis, withheld }),
   endorseDraft: (residentId: string, draft: number, endorse: boolean) =>

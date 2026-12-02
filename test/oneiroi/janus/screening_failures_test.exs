@@ -10,6 +10,7 @@ defmodule Oneiroi.Janus.ScreeningFailuresTest do
   baseline's waking her with her one choice for the question, which
   asks every stopped answer to it once more, beside the stop.
   """
+  # Sync: timed out under concurrent load (a whole succession).
   use Oneiroi.DataCase, async: false
 
   import Ecto.Query, only: [from: 2]
@@ -51,12 +52,11 @@ defmodule Oneiroi.Janus.ScreeningFailuresTest do
   setup do
     store = {Oneiroi.Config, :values}
     values = :persistent_term.get(store)
-    :persistent_term.put(store, Map.put(values, {:janus, :brain}, Port))
+    configure_values(Map.put(values, {:janus, :brain}, Port))
     :persistent_term.put({Port, :calls}, :counters.new(1, []))
     script(fn _model, _prompt -> :pass end)
 
     on_exit(fn ->
-      :persistent_term.put(store, values)
       :persistent_term.erase({Port, :script})
       :persistent_term.erase({Port, :calls})
     end)

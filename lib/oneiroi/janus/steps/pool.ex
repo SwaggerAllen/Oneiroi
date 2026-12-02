@@ -22,7 +22,9 @@ defmodule Oneiroi.Janus.Steps.Pool do
         n: 2,
         name: "The pool",
         page: "pool",
-        now?: &(&1.state in ["open", "forked"])
+        # Not before the fork: nothing enters preparation until it is
+        # recorded (#39), so the step is not now while it is made (janus#118).
+        now?: &(&1.state == "forked" or (&1.state == "open" and not is_nil(&1.copy_id)))
       },
       open?: &(&1.state == "forked" and is_nil(&1.pool_done_at)),
       thread: "pool",
