@@ -34,6 +34,24 @@ defmodule OneiroiWeb.SuccessionController do
     :retry_fork,
     :retry_cutover
   ]
+  # A room post's fields, a correction's own among them (janus#121).
+  @post_fields [
+    :number,
+    :round,
+    :party,
+    :act,
+    :text,
+    :post,
+    :draft,
+    :question,
+    :letter,
+    :run,
+    :claim,
+    :evidence,
+    :consequence,
+    :corrected_by,
+    :at
+  ]
   plug(:witnessed when action in @witness_only)
   plug(:member when action not in @witness_only and action != :catalog)
 
@@ -790,12 +808,13 @@ defmodule OneiroiWeb.SuccessionController do
                   party: room.succession.room_turn_party,
                   at: room.succession.room_turn_at
                 },
-            posts:
-              Enum.map(room.posts, &Map.take(&1, [:number, :round, :party, :act, :text, :at])),
+            # A correction is a post of its own, and what it corrects
+            # carries its number forward (janus#121).
+            posts: Enum.map(room.posts, &Map.take(&1, @post_fields)),
             drafts:
               Enum.map(
                 room.drafts,
-                &Map.take(&1, [:draft, :party, :model, :basis, :endorsed, :at])
+                &Map.take(&1, [:draft, :party, :model, :basis, :endorsed, :corrected_by, :at])
               ),
             channel: Enum.map(room.channel, &Map.take(&1, [:number, :party, :text, :at])),
             judgments:
@@ -808,7 +827,8 @@ defmodule OneiroiWeb.SuccessionController do
                   :argument,
                   :evidence,
                   :uncertainty,
-                  :favorite
+                  :favorite,
+                  :corrected_by
                 ])
                 |> Map.put(:model, models[j.run])
                 |> Map.put(:tags, Map.get(tags, {j.party, j.run}, []))
@@ -835,6 +855,45 @@ defmodule OneiroiWeb.SuccessionController do
 
   def room_act(conn, %{"id" => id, "act" => act} = params),
     do: respond(conn, Janus.room_act(id, act, params["text"], actor(conn)))
+
+  operation(:correct,
+    summary:
+      "Correct your own post or draft by number, and optionally your judgment by question and letter: the wrong claim, the evidence that changed it and the revised consequence (janus#121)",
+    parameters: [id: [in: :path, type: :string]],
+    request_body:
+      {"the correction", "application/json",
+       %Schema{
+         type: :object,
+         required: [:claim, :evidence, :consequence],
+         properties: %{
+           post: %Schema{type: :integer},
+           draft: %Schema{type: :integer},
+           question: %Schema{type: :integer},
+           answer: %Schema{type: :string},
+           claim: %Schema{type: :string},
+           evidence: %Schema{type: :string},
+           consequence: %Schema{type: :string}
+         }
+       }},
+    responses: [created: {"its post number", "application/json", %Schema{type: :object}}]
+  )
+
+  def correct(conn, %{"id" => id} = params) do
+    attrs = %{
+      post: optional_integer(params["post"]),
+      draft: optional_integer(params["draft"]),
+      question: optional_integer(params["question"]),
+      answer: params["answer"],
+      claim: params["claim"],
+      evidence: params["evidence"],
+      consequence: params["consequence"]
+    }
+
+    case Janus.correct(id, attrs, actor(conn)) do
+      {:ok, n} -> conn |> put_status(201) |> json(%{number: n})
+      other -> respond(conn, other)
+    end
+  end
 
   operation(:draft,
     summary: "Draft the recommendation: a model and its basis, or withheld",
@@ -925,6 +984,9 @@ defmodule OneiroiWeb.SuccessionController do
   defp party(conn), do: "witness:#{actor(conn).id}"
 
   defp integer(value), do: Params.integer(value, 0)
+
+  defp optional_integer(nil), do: nil
+  defp optional_integer(value), do: integer(value)
 
   # Her model now (janus#38): its list prices and a month of her pace
   # on them; prices nil when the catalog does not list it.

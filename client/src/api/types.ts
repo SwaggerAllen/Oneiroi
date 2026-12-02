@@ -1315,9 +1315,22 @@ export interface RoomPost {
   number: number;
   round: number;
   party: Party;
-  act: 'say' | 'skip' | 'rest' | 'leave';
+  act: 'say' | 'skip' | 'rest' | 'leave' | 'correction';
   text: string | null;
   at: string;
+  /** A correction's (janus#121): the post or draft it corrects, by number. */
+  post?: number | null;
+  draft?: number | null;
+  /** A correction's judgment, by question, the corrector's own letter and the run. */
+  question?: number | null;
+  letter?: string | null;
+  run?: number | null;
+  /** A correction's three statements: the wrong claim, the evidence that changed it, the revised consequence. */
+  claim?: string | null;
+  evidence?: string | null;
+  consequence?: string | null;
+  /** The corrections of this post, by number; it keeps its words (janus#121). */
+  corrected_by?: number[];
 }
 
 export interface RoomDraft {
@@ -1328,6 +1341,8 @@ export interface RoomDraft {
   basis: string | null;
   endorsed: Party[];
   at: string;
+  /** Its corrections' post numbers (janus#121). */
+  corrected_by?: number[];
 }
 
 export interface RoomJudgment extends Judgment {
@@ -1336,6 +1351,8 @@ export interface RoomJudgment extends Judgment {
   model: string | null;
   /** The tag_ids this judge applied to this run (janus#68). */
   tags: string[];
+  /** Its judge's corrections of it, by post number; the judgment itself as locked (janus#121). */
+  corrected_by?: number[];
 }
 
 export interface Room {
@@ -1394,11 +1411,14 @@ export interface SuccessionArchive {
     favorite: boolean;
     /** The tag_ids this judge applied to this run (janus#68). */
     tags?: string[];
+    /** Its judge's corrections of it, by post number (janus#121). */
+    corrected_by?: number[];
   }[];
   /** The tags the archive's judgments name, retired ones included (janus#68). */
   tag_set?: TagDefinition[];
-  room: { number: number; round: number; party: Party; act: RoomPost['act']; text: string | null; at: string }[];
-  drafts: { draft: number; party: Party; model: string | null; basis: string | null; endorsed: Party[] }[];
+  /** The room's posts, corrections among them (janus#121). */
+  room: RoomPost[];
+  drafts: { draft: number; party: Party; model: string | null; basis: string | null; endorsed: Party[]; corrected_by?: number[] }[];
 }
 
 export interface CatalogModel {
@@ -1484,7 +1504,7 @@ export interface WorkspaceOverview {
 /** One entry of a workspace thread (janus#54). */
 export interface ThreadEntry {
   seq: number;
-  kind: 'event' | 'remark' | 'skip' | 'turn' | 'room';
+  kind: 'event' | 'remark' | 'skip' | 'turn' | 'room' | 'correction';
   event: string;
   by: string | null;
   party: Party | null;

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../api/client';
-import type { Preparation, Room, Succession } from '../../api/types';
+import type { Preparation, Room, RoomPost, Succession } from '../../api/types';
 import { Said, Select, TextArea } from '../settings/common';
 import * as settingsCss from '../settings/settings.css';
 import { useAct } from '../settings/useAct';
@@ -35,6 +35,114 @@ export function DeliberationTabs({ path }: { path: string }) {
         { key: 'panel', label: 'Panel', icon: <PanelIcon /> },
       ]}
     />
+  );
+}
+
+/** What a correction corrects (janus#121): a post or a draft of one's own, by number. */
+type Target = { post: number } | { draft: number };
+
+const postId = (n: number) => `room-post-${n}`;
+
+/** Scrolls the thread to a post, the link between a correction and what it corrects. */
+function jump(n: number) {
+  document.getElementById(postId(n))?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+/** The mark on what a correction corrects (janus#121): its words stay, linked forward. */
+function CorrectedBy({ by }: { by?: number[] }) {
+  if (!by || by.length === 0) return null;
+  return (
+    <span className={settingsCss.note}>
+      Corrected by{' '}
+      {by.map((n, i) => (
+        <span key={n}>
+          {i > 0 ? ', ' : ''}
+          <button type="button" className={settingsCss.linkButton} onClick={() => jump(n)}>
+            #{n}
+          </button>
+        </span>
+      ))}
+      . The words above stay as written.
+    </span>
+  );
+}
+
+/**
+ * A correction in the thread (janus#121): who corrected what, linked to
+ * it, the wrong claim, the evidence that changed it and what follows now.
+ */
+function CorrectionCard({ post }: { post: RoomPost }) {
+  const who = usePartyName();
+  const by = who.name(post.party);
+  return (
+    <article id={postId(post.number)} className={`${css.post} ${css.now}`} aria-label={`Correction ${post.number}`}>
+      <span className={settingsCss.meta}>
+        Correction #{post.number} · by {by === 'you' ? 'you' : by} · round {post.round}
+      </span>
+      <span className={settingsCss.note}>
+        Corrects{' '}
+        {post.post != null && (
+          <button type="button" className={settingsCss.linkButton} onClick={() => jump(post.post as number)}>
+            post #{post.post}
+          </button>
+        )}
+        {post.draft != null && `draft ${post.draft}`}
+        {post.run != null && `${post.post != null || post.draft != null ? ' and ' : ''}their judgment of run ${post.run} (question ${post.question}), which stays as judged`}
+      </span>
+      <span className={settingsCss.said}>
+        <strong>Wrong claim:</strong> {post.claim}
+      </span>
+      <span className={settingsCss.said}>
+        <strong>Evidence:</strong> {post.evidence}
+      </span>
+      <span className={settingsCss.said}>
+        <strong>What follows now:</strong> {post.consequence}
+      </span>
+      <CorrectedBy by={post.corrected_by} />
+    </article>
+  );
+}
+
+/** Your correction of your own post or draft (janus#121): a post of its own, no turn spent. */
+function CorrectForm({ target, done }: { target: Target; done: () => void }) {
+  const { id } = useSubject();
+  const act = useAct();
+  const [claim, setClaim] = useState('');
+  const [evidence, setEvidence] = useState('');
+  const [consequence, setConsequence] = useState('');
+  const what = 'post' in target ? `post #${target.post}` : `draft ${target.draft}`;
+  const ready = claim.trim() && evidence.trim() && consequence.trim();
+  return (
+    <section className={settingsCss.card} aria-label={`Correct ${what}`}>
+      <h2 className={settingsCss.subheading}>Correct {what}</h2>
+      <p className={settingsCss.note}>It stays as written, marked corrected and linked to this. A correction spends no turn.</p>
+      <TextArea label="The wrong claim, as you now state it" value={claim} onChange={(e) => setClaim(e.target.value)} />
+      <TextArea label="The evidence that changed it" value={evidence} onChange={(e) => setEvidence(e.target.value)} />
+      <TextArea label="What follows now" value={consequence} onChange={(e) => setConsequence(e.target.value)} placeholder="A changed lean, an argument withdrawn" />
+      <div className={settingsCss.row}>
+        <button
+          type="button"
+          className={settingsCss.primary}
+          disabled={act.busy || !ready}
+          onClick={() =>
+            void act.run(
+              () =>
+                api.correctInRoom(id, { ...target, claim: claim.trim(), evidence: evidence.trim(), consequence: consequence.trim() }).then((r) => {
+                  done();
+                  return `Corrected: post #${r.number}.`;
+                }),
+              successionKey(id, 'room'),
+            )
+          }
+        >
+          Record the correction
+        </button>
+        <button type="button" className={settingsCss.secondary} disabled={act.busy} onClick={done}>
+          Cancel
+        </button>
+      </div>
+      <Said said={act.said} />
+    </section>
   );
 }
 
@@ -100,6 +208,7 @@ function Thread({ s, p, room }: { s: Succession; p: Preparation | undefined; roo
   const go = useGo();
   const [text, setText] = useState('');
   const [leaving, setLeaving] = useState(false);
+  const [correcting, setCorrecting] = useState<Target | null>(null);
   const judges = judgesOf(p, id);
   const others = judges.filter((party) => !isMine(party, who.me)).map(who.name);
   const closed = !!s.deliberation_closed_at;
@@ -138,8 +247,10 @@ function Thread({ s, p, room }: { s: Succession; p: Preparation | undefined; roo
       {/* Posts and drafts in one timeline (janus#61, the witness,
           2026-11-29): a draft lands in the thread like a post (janus#63). */}
       {timeline(room).map((item) =>
-        item.kind === 'post' ? (
-          <article key={`p${item.post.number}`} className={css.post} aria-label={`${who.name(item.post.party)}, round ${item.post.round}`}>
+        item.kind === 'post' && item.post.act === 'correction' ? (
+          <CorrectionCard key={`p${item.post.number}`} post={item.post} />
+        ) : item.kind === 'post' ? (
+          <article key={`p${item.post.number}`} id={postId(item.post.number)} className={css.post} aria-label={`${who.name(item.post.party)}, round ${item.post.round}`}>
             <span className={settingsCss.meta}>
               {who.name(item.post.party) === 'you' ? 'You' : who.name(item.post.party)} · round {item.post.round}
             </span>
@@ -151,6 +262,12 @@ function Thread({ s, p, room }: { s: Succession; p: Preparation | undefined; roo
                 {item.post.text ? ` “${item.post.text}”` : ''}
               </span>
             )}
+            <CorrectedBy by={item.post.corrected_by} />
+            {!closed && isMine(item.post.party, who.me) && (
+              <button type="button" className={settingsCss.linkButton} onClick={() => setCorrecting({ post: item.post.number })}>
+                Correct this ›
+              </button>
+            )}
           </article>
         ) : (
           <article key={`d${item.draft.draft}`} className={`${css.post} ${css.now}`} aria-label={`Draft ${item.draft.draft}`}>
@@ -159,6 +276,12 @@ function Thread({ s, p, room }: { s: Succession; p: Preparation | undefined; roo
             </span>
             <strong>{item.draft.model ? `Recommend ${item.draft.model}` : 'Withhold a recommendation'}</strong>
             {item.draft.model && <span className={settingsCss.said}>{item.draft.basis}</span>}
+            <CorrectedBy by={item.draft.corrected_by} />
+            {!closed && isMine(item.draft.party, who.me) && (
+              <button type="button" className={settingsCss.linkButton} onClick={() => setCorrecting({ draft: item.draft.draft })}>
+                Correct its basis ›
+              </button>
+            )}
             <Row
               left={<span className={settingsCss.note}>{`${item.draft.endorsed.length} of ${judges.length || '?'} endorse`}</span>}
               right={
@@ -170,6 +293,7 @@ function Thread({ s, p, room }: { s: Succession; p: Preparation | undefined; roo
           </article>
         ),
       )}
+      {!closed && correcting && <CorrectForm target={correcting} done={() => setCorrecting(null)} />}
       {!closed && (
         <>
           <TextArea label="Your word" value={text} onChange={(e) => setText(e.target.value)} placeholder="Your argument" />

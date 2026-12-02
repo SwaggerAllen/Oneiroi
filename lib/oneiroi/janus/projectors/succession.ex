@@ -694,6 +694,56 @@ defmodule Oneiroi.Janus.Projectors.Succession do
     )
   end)
 
+  # A correction (janus#121): its own post, and on what it corrects,
+  # its number forward; the corrected post or draft keeps its words.
+  fold(%Events.RoomCorrected{} = e, _metadata, fn multi ->
+    multi
+    |> Multi.insert(
+      :post,
+      %Post{
+        resident_id: e.id,
+        episode: e.episode,
+        number: e.number,
+        round: e.round,
+        party: e.party,
+        act: "correction",
+        text: nil,
+        post: e.post,
+        draft: e.draft,
+        question: e.question,
+        letter: e.letter,
+        run: e.run,
+        claim: e.claim,
+        evidence: e.evidence,
+        consequence: e.consequence,
+        corrected_by: [],
+        at: e.at
+      },
+      on_conflict: :nothing,
+      conflict_target: [:resident_id, :episode, :number]
+    )
+    |> Multi.update_all(
+      :post_corrected,
+      from(p in Post,
+        where:
+          p.resident_id == ^e.id and p.episode == ^e.episode and p.number == ^(e.post || 0) and
+            not fragment("? = ANY(?)", ^e.number, p.corrected_by),
+        update: [set: [corrected_by: fragment("array_append(?, ?)", p.corrected_by, ^e.number)]]
+      ),
+      []
+    )
+    |> Multi.update_all(
+      :draft_corrected,
+      from(d in Draft,
+        where:
+          d.resident_id == ^e.id and d.episode == ^e.episode and d.draft == ^(e.draft || 0) and
+            not fragment("? = ANY(?)", ^e.number, d.corrected_by),
+        update: [set: [corrected_by: fragment("array_append(?, ?)", d.corrected_by, ^e.number)]]
+      ),
+      []
+    )
+  end)
+
   fold(%Events.RecommendationDrafted{} = e, _metadata, fn multi ->
     Multi.insert(
       multi,
@@ -747,7 +797,8 @@ defmodule Oneiroi.Janus.Projectors.Succession do
       deliberation_reason: e.reason,
       recommendation_model: e.model,
       recommendation_basis: e.basis,
-      recommendation_withheld: e.withheld == true
+      recommendation_withheld: e.withheld == true,
+      recommendation_draft: e.draft
     )
   end)
 

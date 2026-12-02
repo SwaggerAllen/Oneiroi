@@ -56,6 +56,7 @@ defmodule OneiroiWeb.Routes.Janus do
        :handoff},
       {:witness, :get, "/residents/:id/succession/room", :SuccessionController, :room},
       {:witness, :post, "/residents/:id/succession/room", :SuccessionController, :room_act},
+      {:witness, :post, "/residents/:id/succession/corrections", :SuccessionController, :correct},
       {:witness, :post, "/residents/:id/succession/drafts", :SuccessionController, :draft},
       {:witness, :post, "/residents/:id/succession/drafts/:draft/endorse", :SuccessionController,
        :endorse},

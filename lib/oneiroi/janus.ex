@@ -718,6 +718,15 @@ defmodule Oneiroi.Janus do
     do: Rites.room_act(resident_id, act, text, actor)
   )
 
+  @doc """
+  A judge's correction of their own post or draft, by number, and
+  optionally of a judgment of theirs by `question` and `answer` letter:
+  the wrong `claim`, the `evidence` that changed it and the revised
+  `consequence` (janus#121). Its own post; nothing it corrects changes.
+  """
+  @spec correct(String.t(), map(), Oneiroi.Actor.t()) :: {:ok, pos_integer()} | {:error, term()}
+  defexport(correct(resident_id, attrs, actor), do: Rites.correct(resident_id, attrs, actor))
+
   @doc "A judge's draft of the recommendation, or withheld when model is nil (janus#17)."
   @spec draft(String.t(), String.t() | nil, String.t() | nil, Oneiroi.Actor.t()) ::
           {:ok, pos_integer()} | {:error, term()}

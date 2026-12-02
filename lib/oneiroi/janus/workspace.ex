@@ -110,6 +110,7 @@ defmodule Oneiroi.Janus.Workspace do
              Events.DeliberationOpened,
              Events.RoundStarted,
              Events.RoomPosted,
+             Events.RoomCorrected,
              Events.RecommendationDrafted,
              Events.Endorsed,
              Events.CloseCalled,
