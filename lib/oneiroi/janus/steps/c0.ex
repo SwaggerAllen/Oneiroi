@@ -25,7 +25,7 @@ defmodule Oneiroi.Janus.Steps.C0 do
         page: "c0",
         # Not before the fork: nothing enters preparation until it is
         # recorded (#39), so the step is not now while it is made (janus#118).
-        now?: &(&1.state == "forked"),
+        now?: &(&1.state == "forked" or (&1.state == "open" and not is_nil(&1.copy_id))),
         reached?: &(not is_nil(&1.forked_at))
       },
       open?:

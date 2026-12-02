@@ -73,10 +73,11 @@ defmodule Oneiroi.Janus.ProgressTest do
     cases = [
       # A proposal waits on her yes at step 0.
       {%{state: "proposed"}, nil, "n" <> w(12), "proposed · waiting on Lily's answer"},
-      # Still forking: the fork is in hand too, and preparation's four.
-      {%{}, nil, "nnnnn" <> w(8), "open · the fork is being made"},
-      {%{forked_at: nil}, nil, "nnnnn" <> w(8), "open · the fork waits on the backup repository"},
-      {%{forked_at: nil, backup_url: "https://git.example/b"}, nil, "nnnnn" <> w(8),
+      # Still forking: the fork and the judges are in hand; the pool, the
+      # questions and C0 wait on the fork (janus#118, #39).
+      {%{}, nil, "nn" <> w(11), "open · the fork is being made"},
+      {%{forked_at: nil}, nil, "nn" <> w(11), "open · the fork waits on the backup repository"},
+      {%{forked_at: nil, backup_url: "https://git.example/b"}, nil, "nn" <> w(11),
        "open · the fork is being made"},
       {%{copy_id: "c1"}, nil, "dnnnn" <> w(8), "open · preparing"},
       {%{state: "forked", copy_id: "c1"}, nil, "dnnnn" <> w(8),
