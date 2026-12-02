@@ -29,6 +29,7 @@ defmodule Oneiroi.Janus.StepThreads do
   require Logger
 
   alias Oneiroi.Gaia
+  alias Oneiroi.Janus.Error
   alias Oneiroi.Janus.Projectors.Threads
   alias Oneiroi.Janus.Roster
   alias Oneiroi.Janus.Successions
@@ -50,21 +51,32 @@ defmodule Oneiroi.Janus.StepThreads do
          ws = Roster.workspace_id(id, episode),
          %{state: "open"} <- Gaia.workspace(ws) do
       entry = entry(id, row, e, Map.get(metadata, :event_number, 0))
-
-      case Seshat.succession_step_write(ws, step, entry) do
-        :ok ->
-          :ok
-
-        {:error, reason} ->
-          Logger.warning("janus: a step thread's entry not written: #{inspect(reason)}")
-          :ok
-      end
+      written(fn -> Seshat.succession_step_write(ws, step, entry) end)
     else
       _not_a_step -> :ok
     end
   end
 
   def handle(_event, _metadata), do: :ok
+
+  # An entry the repository would not take is said and passed over, never
+  # a crash (janus#117): eventual, a raise here would replay the same event
+  # for good and stall the subscription; its refusal comes back as an
+  # error or, from deeper in the write, raised.
+  defp written(write) do
+    case write.() do
+      :ok -> :ok
+      {:error, reason} -> not_written(reason)
+    end
+  rescue
+    exception ->
+      not_written(Error.caught(:janus_dispatch_failed, :janus_step_thread_raised, exception))
+  end
+
+  defp not_written(reason) do
+    Logger.warning("janus: a step thread's entry not written: #{inspect(reason)}")
+    :ok
+  end
 
   defp step("gate", e) do
     case Successions.status(e.id) do

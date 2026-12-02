@@ -126,6 +126,11 @@ defmodule Oneiroi.Router do
       # whole copied history in a background job (agathos-daimon#67).
       @oneiroi_router_timeouts unquote(Macro.escape(timeouts))
 
+      # Every other command's bound under the test build only (apsu#48):
+      # CI's strong subscriptions can lag past Commanded's five seconds
+      # behind the async phase's events. Nil, Commanded's own, elsewhere.
+      @oneiroi_router_default_timeout Application.compile_env(:oneiroi, :dispatch_timeout)
+
       # Read by the records export's test (sima-qian#20): every stream a
       # router writes is either exported or excluded by name, so a new
       # system's stream cannot be left out of a backup without a word.
@@ -162,7 +167,8 @@ defmodule Oneiroi.Router do
           awaiting = Map.get(@oneiroi_router_awaiting, command.__struct__, [])
 
           extra =
-            case Map.get(@oneiroi_router_timeouts, command.__struct__) do
+            case Map.get(@oneiroi_router_timeouts, command.__struct__) ||
+                   @oneiroi_router_default_timeout do
               nil -> []
               ms -> [timeout: ms]
             end

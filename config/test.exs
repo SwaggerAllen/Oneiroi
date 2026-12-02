@@ -143,3 +143,9 @@ config :oneiroi, Oneiroi.Commanded,
 # lands on that test's sandboxed connection (`Oneiroi.SandboxCallers`,
 # conventions §17, apsu#47), so a test that drives them can run async.
 config :oneiroi, :sandbox_callers, true
+
+# A command's bound under the suite (apsu#48): strong subscriptions lag
+# behind the async phase's events on CI's runners, past Commanded's five
+# seconds, and a setup's account creation timed out for it. Production
+# keeps Commanded's own.
+config :oneiroi, :dispatch_timeout, 30_000
