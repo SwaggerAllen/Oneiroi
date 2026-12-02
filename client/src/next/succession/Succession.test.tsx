@@ -94,6 +94,14 @@ describe('the succession page', () => {
     expect(screen.getByRole('button', { name: 'Make the fork again' })).toBeTruthy();
   });
 
+  // janus#108: the audience it counts as sits beside the backup, her house by default.
+  it('shows the audience it counts as beside the backup, the house by default, with a field to name another', async () => {
+    view({ succession: { ...base, state: 'open', forked_at: null }, preparation: prep }, '');
+    expect(await screen.findByText(/Counts as household:strut for policy checks: the default, her house/)).toBeTruthy();
+    expect((screen.getByLabelText(/Counts as/) as HTMLInputElement).value).toBe('household:strut');
+    expect((screen.getByRole('button', { name: 'Name' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
   it('offers the overview from any page, opposite Back', async () => {
     view({ succession: { ...base, state: 'forked' }, preparation: prep }, 'pool');
     fireEvent.click(await screen.findByRole('button', { name: 'Succession home' }));

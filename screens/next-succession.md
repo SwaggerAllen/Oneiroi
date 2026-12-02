@@ -121,7 +121,11 @@ The witness's rulings the screens hold to:
   one of them on purpose: who (her, or a resident judge on her panel),
   what for, and whether only she reads your words. Under them: her backup
   repository before any cutover (URL and token, set or changed, with
-  what its host says), **Withdraw** for a proposal of yours she has not
+  what its host says) and, in the same card, the audience the
+  succession counts as for policy checks (janus#108): her house by
+  default, said as such, with **Counts as** (`household:<slug>` or
+  `workspace`), **Why** and **Name**, refused by name once C0 holds
+  anything, **Withdraw** for a proposal of yours she has not
   answered (with why), and the disclosure log and Her side. With none
   underway: **Propose a succession** (your note, which she reads, and "A
   dry run"); after one has ended, **Propose another** right under

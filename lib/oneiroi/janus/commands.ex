@@ -41,6 +41,12 @@ defmodule Oneiroi.Janus.Commands do
     use Oneiroi.Command, fields: [:id, :url, :token_ciphertext, :visibility, :push]
   end
 
+  # The audience the succession counts as for policy checks (janus#108):
+  # `household:<slug>` or `workspace` (its roster), the witness's.
+  defmodule SetAudience do
+    use Oneiroi.Command, decision: true, fields: [:id, :audience]
+  end
+
   # ---- preparation (janus#6 to #10) ----
 
   defmodule SetEnvelope do

@@ -23,6 +23,15 @@ defmodule Oneiroi.Janus.Errors do
        remedy: "the one whose act it is does it"},
       {:janus_not_the_witness, "the backup repository is the witness's to set",
        remedy: "the witness sets it from the client"},
+      {:janus_audience_not_witness,
+       "the audience a succession counts as is the witness's to name (janus#108)",
+       remedy: "the witness names it beside the backup repository, before C0 holds anything"},
+      {:janus_audience_invalid,
+       "the audience a succession counts as is household:<a house's slug> or workspace, its roster (janus#108)",
+       remedy: "name a house by its slug, or workspace"},
+      {:janus_audience_fixed,
+       "C0 holds an item already, and what was copied was checked against the audience it had, so the audience is fixed for this succession (janus#108)",
+       remedy: "it stays as it is; a new succession names its own"},
       {:janus_cleared, "that succession is cleared from the screens already",
        remedy: "nothing to do; propose a new one when it is time"},
       {:janus_stage, "the succession is not at the stage that act belongs to",
@@ -199,6 +208,14 @@ defmodule Oneiroi.Janus.Errors do
        "a record her policy keeps from the succession's workspace is not copied into C0: the file is judged by its own labels, never by the turn that selects it, and nothing was copied (kumbukumbu#85)",
        remedy:
          "if its words are in another domain, reclassify it (document_classify for a document, record_classify for a journal row or a letter, domain_tag for a turn) and select it again; or write a fresh file without what that domain holds and select that; the policies are hers and her witness's to change by agreement"},
+      {:janus_c0_parts_withheld,
+       "parts of the record are in a domain the audience the succession counts as may not take, and nothing was copied (kumbukumbu#85, janus#109)",
+       remedy:
+         "select it again (or accept it) with filter true to copy it with those parts held out, each sealed in place by its domain; or reclassify them, or choose another record"},
+      {:janus_c0_unfilterable,
+       "the record cannot be copied with parts held out: its labels are one for the whole file, or every part is held (janus#109)",
+       remedy:
+         "reclassify it if its words are in another domain, or write a fresh file without what that domain holds and select that"},
       {:janus_command_refused,
        "the command was refused before the succession read it: a decision's note, an actor or an instant was missing, or a name was too long",
        remedy:

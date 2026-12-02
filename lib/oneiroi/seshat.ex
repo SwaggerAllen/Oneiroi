@@ -1295,6 +1295,16 @@ defmodule Oneiroi.Seshat do
   @spec journal_text_pieces(String.t()) :: {String.t(), [map()]}
   defexport(journal_text_pieces(resident_id), do: Journals.text_pieces(resident_id))
 
+  @doc "A day's journal rows with their labels as they stand (kumbukumbu#111), for a row-by-row check (janus#109): `[%{number, labels}]`."
+  @spec journal_day_labels(String.t(), String.t()) :: [map()]
+  defexport(journal_day_labels(resident_id, day), do: Journals.day_labels(resident_id, day))
+
+  @doc "A day's journal file words with the named rows replaced in place by the words given for each (janus#109)."
+  @spec journal_day_held_out(String.t(), String.t(), map()) :: String.t()
+  defexport(journal_day_held_out(resident_id, day, held),
+    do: Journals.day_held_out(resident_id, day, held)
+  )
+
   @doc "Today's journal as the section the brain reads."
   @spec journal_text(String.t()) :: String.t()
   defexport(journal_text(resident_id), do: Journals.text(resident_id))

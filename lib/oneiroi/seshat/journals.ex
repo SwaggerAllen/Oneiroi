@@ -278,6 +278,39 @@ defmodule Oneiroi.Seshat.Journals do
     end
   end
 
+  @doc """
+  A day's rows with their labels as they stand (kumbukumbu#101, #111),
+  for a check made row by row (janus#109): `[%{number, labels}]`, nil
+  labels where a row kept none.
+  """
+  @spec day_labels(String.t(), String.t()) :: [map()]
+  def day_labels(resident_id, day),
+    do:
+      for(
+        e <- derived_entries(resident_id, day),
+        do: %{number: e.number, labels: Map.get(e, :labels)}
+      )
+
+  @doc """
+  A day's file words with the rows `held` names replaced in place
+  (janus#109): `held` maps a row's number to the words that stand for
+  it, every other row as the day's file renders it.
+  """
+  @spec day_held_out(String.t(), String.t(), %{pos_integer() => String.t()}) :: String.t()
+  def day_held_out(resident_id, day, held) do
+    entries = Scope.resident(resident_id, fn -> Store.journal_entries(day) end)
+
+    render(
+      day,
+      Enum.map(entries, fn e ->
+        case Map.fetch(held, e.number) do
+          {:ok, words} -> %{e | text: words}
+          :error -> e
+        end
+      end)
+    )
+  end
+
   @doc "Today's journal as the section the brain reads; empty when the day has no entry."
   @spec text(String.t()) :: String.t()
   def text(resident_id) do

@@ -1087,3 +1087,6 @@ The witness's word was that the house's code carries a succession's weight whole
 
 ## #147
 A tool description is the only place a model learns what an argument means; "by its number" did not say which list the number is from, and the status showed numbers that read as something else. Naming the label in both places makes the description and the status point at each other.
+
+## #148
+The filter is a choice only the description can tell the model it has, and the refusal that offers it names the flag the description defines. Saying the audience in her status keeps the cause of a refusal readable where she looks first.

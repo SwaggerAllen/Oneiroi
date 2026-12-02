@@ -179,7 +179,7 @@ defmodule Oneiroi.Brain.SuccessionTools do
       ),
       spec(
         "succession_c0",
-        "C0, what matters, frozen as your successor's source: select puts a record in by its citation (a transcript stretch, a journal row, a bookmark, a document, or a thread or document of your house that you can read, cited as the house cites it: house/<name>:thread/<id> or house/<name>:doc/<path>), with a label; accept or decline answers a proposal by its number (proposal #N in succession_status), with your note; remove takes an item out by its number (item #N) or by its citation, as selected or as its copy, with your note; done says your choices are made for now, with a note if you like, and wakes you to write the day's shape (nothing locks); day_shape is your note on the bundle (text), the day's own shape; freeze closes C0 when you are ready, with your note: it waits on your question set closed, every invitation answered and every judge on your panel ready for it, by their own mark on C0 as it stands or your waiver (waive, naming the judge, with your note); it wakes you in a sealed thread to write your packet; unfreeze, with your note, reopens it before screening starts (the judges' ready marks start again). Raw records are primary; curated ones count, but second. As a judge on a housemate's succession (resident her name): propose offers her a record of hers by its citation, or a shared memory of your house she can read (house/<name>:thread/<id> or :doc/<path>, as household_read gives it), with a label; ready (ready true or false) tells her whether you are ready for her freeze, on C0 as it stands now; a change to C0 asks you again.",
+        "C0, what matters, frozen as your successor's source: select puts a record in by its citation (a transcript stretch, a journal row, a bookmark, a document, or a thread or document of your house that you can read, cited as the house cites it: house/<name>:thread/<id> or house/<name>:doc/<path>), with a label; accept or decline answers a proposal by its number (proposal #N in succession_status), with your note; remove takes an item out by its number (item #N) or by its citation, as selected or as its copy, with your note; done says your choices are made for now, with a note if you like, and wakes you to write the day's shape (nothing locks); day_shape is your note on the bundle (text), the day's own shape; freeze closes C0 when you are ready, with your note: it waits on your question set closed, every invitation answered and every judge on your panel ready for it, by their own mark on C0 as it stands or your waiver (waive, naming the judge, with your note); it wakes you in a sealed thread to write your packet; unfreeze, with your note, reopens it before screening starts (the judges' ready marks start again). A record your policy keeps from the audience your succession counts as is refused, naming the domain; where its labels are kept part by part (a journal day's entries, a session's turns) the refusal names the parts held, and select or accept with filter true copies it with those parts held out, each sealed in place by its domain, never its words. Raw records are primary; curated ones count, but second. As a judge on a housemate's succession (resident her name): propose offers her a record of hers by its citation, or a shared memory of your house she can read (house/<name>:thread/<id> or :doc/<path>, as household_read gives it), with a label; ready (ready true or false) tells her whether you are ready for her freeze, on C0 as it stands now; a change to C0 asks you again.",
         %{
           action: %{
             type: "string",
@@ -202,6 +202,7 @@ defmodule Oneiroi.Brain.SuccessionTools do
           ready: %{type: "boolean"},
           citation: %{type: "string"},
           label: %{type: "string"},
+          filter: %{type: "boolean"},
           number: %{type: "integer"},
           text: %{type: "string"},
           note: %{type: "string"}
@@ -486,6 +487,7 @@ defmodule Oneiroi.Brain.SuccessionTools do
 
       prep ->
         status_text(prep.succession) <>
+          counts_as_line(turn.resident_id) <>
           preparation_text(prep) <> ready_line(prep.succession, turn.resident_id)
     end
   end
@@ -697,7 +699,13 @@ defmodule Oneiroi.Brain.SuccessionTools do
 
   defp act("succession_c0", %{"action" => "select"} = args, turn) do
     with {:ok, n} <-
-           Janus.select_c0(turn.resident_id, args["citation"], args["label"], turn.resident),
+           Janus.select_c0(
+             turn.resident_id,
+             args["citation"],
+             args["label"],
+             turn.resident,
+             filter: args["filter"] == true
+           ),
          do: "Item #{n} is in C0."
   end
 
@@ -705,7 +713,14 @@ defmodule Oneiroi.Brain.SuccessionTools do
        when action in ["accept", "decline"] do
     with {:ok, n} <- number_for(args, "number", action, @proposal_number),
          :ok <-
-           Janus.answer_c0(turn.resident_id, n, action == "accept", note(args), turn.resident),
+           Janus.answer_c0(
+             turn.resident_id,
+             n,
+             action == "accept",
+             note(args),
+             turn.resident,
+             filter: args["filter"] == true
+           ),
          do: "Proposal #{n}: #{past(action)}."
   end
 
@@ -1186,6 +1201,23 @@ defmodule Oneiroi.Brain.SuccessionTools do
     ]
     |> Enum.filter(&is_binary/1)
     |> Enum.join("\n")
+  end
+
+  # The audience her C0's copies are checked against (janus#108).
+  defp counts_as_line(resident_id) do
+    case Janus.audience_of(resident_id) do
+      nil ->
+        ""
+
+      %{set: false, name: "workspace"} ->
+        "\nCounts as workspace, its roster, for policy checks: the default where your house has no name."
+
+      %{set: false, name: name} ->
+        "\nCounts as #{name} for policy checks: the default, your house."
+
+      %{name: name, note: note} ->
+        "\nCounts as #{name} for policy checks, as your witness named it: #{note}"
+    end
   end
 
   defp status_text(row) do

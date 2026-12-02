@@ -66,6 +66,7 @@ defmodule Oneiroi.Janus.Steps do
     Events.ForkFailed,
     Events.ForkRetried,
     Events.BackupSet,
+    Events.AudienceSet,
     Events.ForkDiscarded,
     # The preparation, its readiness and its workspace.
     Events.EnvelopeSet,

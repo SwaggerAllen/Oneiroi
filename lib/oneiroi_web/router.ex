@@ -198,6 +198,7 @@ defmodule OneiroiWeb.Router do
       post("/residents/:id/succession/fork", SuccessionController, :retry_fork)
       post("/residents/:id/succession/cutover/retry", SuccessionController, :retry_cutover)
       put("/residents/:id/succession/backup", SuccessionController, :backup)
+      put("/residents/:id/succession/audience", SuccessionController, :audience)
       put("/residents/:id/succession/envelope", SuccessionController, :envelope)
       post("/residents/:id/succession/pool", SuccessionController, :pool_add)
       post("/residents/:id/succession/pool/remove", SuccessionController, :pool_remove)

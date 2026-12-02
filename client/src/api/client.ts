@@ -1225,6 +1225,9 @@ export const api = {
   retryCutover: (residentId: string, note?: string) => call<void>('POST', `/v1/residents/${residentId}/succession/cutover/retry`, note ? { note } : {}),
   successionBackup: (residentId: string, url: string, token: string) =>
     call<{ visibility: string; push: string }>('PUT', `/v1/residents/${residentId}/succession/backup`, { url, token }),
+  /** The audience the succession counts as for policy checks, with why (janus#108): household:<slug> or workspace; before C0 holds anything. */
+  successionAudience: (residentId: string, audience: string, note: string) =>
+    call<void>('PUT', `/v1/residents/${residentId}/succession/audience`, { audience, note }),
   /** The envelope, with its cap on the pool's models: null for none (janus#40). */
   successionEnvelope: (residentId: string, input: number, output: number, maxModels: number | null) =>
     call<void>('PUT', `/v1/residents/${residentId}/succession/envelope`, { input_per_million: input, output_per_million: output, max_models: maxModels }),
