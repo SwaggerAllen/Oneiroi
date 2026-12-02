@@ -322,12 +322,15 @@ The witness's rulings the screens hold to:
   - **Recommendation**: every draft, newest first, its endorsers among
     the judges and "k of n endorse"; **Endorse** or **Retract**, and
     "Object, in the thread"; drafting one (a pool candidate and its
-    basis, or withheld, with the words she reads).
+    basis, or withheld, with the words she reads), which endorses it as
+    yours in the same act (janus#113).
   - **Yours**: your own counts, locked, read-only.
-  - **Panel**: one model at a time (a select), each run's question and
-    every judge's category and favorite, hers among them because she
-    judged, a judge to a line with their tags by slug beside it
-    (janus#68), never a count.
+  - **Panel**: one model at a time (a select). First "Each judge's
+    counts" for that model (janus#112): a row a judge, hers among them,
+    with judged, OBS, DEV, ANOM and ★, never summed across judges and
+    never over tags. Then each run's question and every judge's category
+    and favorite, a judge to a line with their tags by slug beside it
+    (janus#68), never a tag count.
 - **Her evidence, her nomination** (`evidence`). When it was served to
   her (from the log); the channel: her questions and the judges'
   answers, with **Answer** under a question of hers still unanswered;

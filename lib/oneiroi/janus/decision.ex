@@ -939,18 +939,23 @@ defmodule Oneiroi.Janus.Decision do
 
   # A draft is a post, no turn spent (janus#61, #63): it restarts a
   # stopped room, as any post does.
+  # Its drafter endorses a draft as it is made (janus#113): one act, so
+  # no wake is spent asking the judge who wrote it whether they back it.
   defp drafted(cur, me, c) do
+    draft = cur.room.next_draft
+
     [
       stamped(
         %Events.RecommendationDrafted{
-          draft: cur.room.next_draft,
+          draft: draft,
           party: me,
           model: c.model,
           basis: if(is_nil(c.model), do: @withheld, else: String.trim(c.basis))
         },
         c,
         cur.episode
-      )
+      ),
+      stamped(%Events.Endorsed{draft: draft, party: me, endorse: true}, c, cur.episode)
       | if(stopped?(cur.room), do: start_round(cur, c, "draft"), else: [])
     ]
   end

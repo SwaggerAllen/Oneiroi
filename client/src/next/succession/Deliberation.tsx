@@ -347,6 +347,37 @@ function Panel({ room }: { room: Room }) {
           ))}
         </Select>
       )}
+      {models.length > 0 && (
+        <section className={settingsCss.card} aria-label="Each judge's counts">
+          <strong>Each judge's counts</strong>
+          <table className={settingsCss.table}>
+            <thead>
+              <tr>
+                <th className={settingsCss.th}>Judge</th>
+                <th className={`${settingsCss.th} ${settingsCss.num}`}>Judged</th>
+                <th className={`${settingsCss.th} ${settingsCss.num}`}>OBS</th>
+                <th className={`${settingsCss.th} ${settingsCss.num}`}>DEV</th>
+                <th className={`${settingsCss.th} ${settingsCss.num}`}>ANOM</th>
+                <th className={`${settingsCss.th} ${settingsCss.num}`}>★</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(room.aggregates ?? [])
+                .filter((a) => a.model === chosen)
+                .map((a) => (
+                  <tr key={a.party}>
+                    <td className={settingsCss.td}>{isHers(a.party, id) ? name : who.name(a.party) === 'you' ? 'You' : who.name(a.party)}</td>
+                    <td className={`${settingsCss.td} ${settingsCss.num}`}>{a.judged}</td>
+                    <td className={`${settingsCss.td} ${settingsCss.num}`}>{a.observed}</td>
+                    <td className={`${settingsCss.td} ${settingsCss.num}`}>{a.development}</td>
+                    <td className={`${settingsCss.td} ${settingsCss.num}`}>{a.anomaly}</td>
+                    <td className={`${settingsCss.td} ${settingsCss.num}`}>{a.favorites}</td>
+                  </tr>
+                ))}
+            </tbody>
+          </table>
+        </section>
+      )}
       {panelRows(room.judgments, chosen).map((row) => (
         <section key={row.run} className={settingsCss.card} aria-label={`Run ${row.run}`}>
           <strong>{question.get(row.run) ?? `Run ${row.run}`}</strong>

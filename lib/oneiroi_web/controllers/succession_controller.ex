@@ -811,6 +811,7 @@ defmodule OneiroiWeb.SuccessionController do
                 |> Map.put(:model, models[j.run])
                 |> Map.put(:tags, Map.get(tags, {j.party, j.run}, []))
               end),
+            aggregates: room.aggregates,
             tag_set: room.tag_set
           }
         })

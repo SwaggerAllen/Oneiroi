@@ -1345,8 +1345,21 @@ export interface Room {
   drafts: RoomDraft[];
   channel: { number: number; party: Party; text: string; at: string }[];
   judgments: RoomJudgment[];
+  /** Each judge's counts per model (janus#112): never summed across judges, never over tags. */
+  aggregates: RoomAggregate[];
   /** The accepted, live tags, to name the judgments' tags by (janus#68). */
   tag_set: TagDefinition[];
+}
+
+/** One judge's counts for one model, from the room (janus#112). */
+export interface RoomAggregate {
+  party: Party;
+  model: string;
+  judged: number;
+  observed: number;
+  development: number;
+  anomaly: number;
+  favorites: number;
 }
 
 export interface DisclosureEntry {

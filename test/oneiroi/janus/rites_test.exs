@@ -185,7 +185,28 @@ defmodule Oneiroi.Janus.RitesTest do
     # A draft is a post, no turn spent (janus#61, #63).
     {:ok, 1} = Janus.draft(id, "fake/model", "Her voice carries.", ctx.andrew)
     assert %{round: 3, room_turn: 3} = Janus.succession(id)
-    :ok = Janus.endorse(id, 1, true, ctx.andrew)
+
+    # Its drafter endorses it in the drafting (janus#113): nobody else yet.
+    me = "witness:#{ctx.witness.id}"
+    assert [%{draft: 1, endorsed: [^me]}] = Janus.room(id, me).drafts
+
+    # Each judge's counts per model (janus#112), judge by judge: the room's
+    # own judgments, counted, and named in the room's words to a judge.
+    room = Janus.room(id, me)
+    models = Map.new(room.runs, &{&1.run, &1.model})
+    assert room.aggregates != []
+
+    for a <- room.aggregates do
+      mine = Enum.filter(room.judgments, &(&1.party == a.party and models[&1.run] == a.model))
+      assert a.judged == length(mine)
+      assert a.observed + a.development + a.anomaly == a.judged
+      assert a.favorites == Enum.count(mine, & &1.favorite)
+    end
+
+    assert Enum.map(room.aggregates, & &1.party) |> Enum.uniq() |> length() > 1
+
+    assert tool(ctx.scarlett, "succession_room", %{action: "read", resident: "Lily"}) =~
+             "Each judge's counts per model:"
 
     # Every judge's endorsement wakes each resident judge to rest her case.
     before = wake_notes(ctx.scarlett.id)

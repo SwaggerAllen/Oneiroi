@@ -1751,9 +1751,17 @@ defmodule Oneiroi.Brain.SuccessionTools do
           )
       end)
 
+    # Each judge's counts per model (janus#112).
+    counts =
+      Enum.map(room.aggregates, fn a ->
+        "#{a.model} · #{a.party}: #{a.judged} judged — #{a.observed} OBSERVED, #{a.development} DEVELOPMENT, #{a.anomaly} FIDELITY ANOMALY, #{a.favorites} ★"
+      end)
+
     Enum.join(
       ["The room (round #{room.succession.round}; #{turn_line(room.succession)}):" | posts] ++
-        ["", "Drafts:" | drafts] ++ ["", "The panel's judgments:" | panel],
+        ["", "Drafts:" | drafts] ++
+        ["", "Each judge's counts per model:" | counts] ++
+        ["", "The panel's judgments:" | panel],
       "\n"
     )
   end

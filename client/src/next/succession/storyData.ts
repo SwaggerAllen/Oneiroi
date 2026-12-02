@@ -147,6 +147,7 @@ export const room: Room = {
   drafts: [{ draft: 1, party: 'witness:a1', model: 'a/mine', basis: 'Her voice carries.', endorsed: ['witness:a1'], at: '2026-11-29T10:06:00Z' }],
   channel: [{ number: 1, party: 'resident:r1', text: 'Why did you mark b/hers as development?', at: '2026-11-29T11:00:00Z' }],
   judgments: [{ run: 10, party: 'resident:r2', model: 'a/mine', category: 'OBSERVED', argument: 'Sounds like her.', evidence: null, uncertainty: 'low', favorite: true, tags: [tagSet[0].tag_id] }],
+  aggregates: [{ party: 'resident:r2', model: 'a/mine', judged: 1, observed: 1, development: 0, anomaly: 0, favorites: 1 }],
   tag_set: tagSet,
 };
 

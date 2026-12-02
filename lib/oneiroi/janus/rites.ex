@@ -396,12 +396,16 @@ defmodule Oneiroi.Janus.Rites do
          true <- room_open?(row),
          true <- party in Room.all_parties(resident_id) do
       Scope.resident(resident_id, fn ->
+        runs = Store.runs(row.episode) |> Enum.filter(&(&1.run > (row.run_offset || 0)))
+        judgments = Store.all_judgments(row.episode, row.run_offset || 0)
+
         %{
           succession: row,
           posts: Store.posts(row.episode),
           drafts: Store.drafts(row.episode),
-          runs: Store.runs(row.episode) |> Enum.filter(&(&1.run > (row.run_offset || 0))),
-          judgments: Store.all_judgments(row.episode, row.run_offset || 0),
+          runs: runs,
+          judgments: judgments,
+          aggregates: aggregates(runs, judgments),
           channel: Store.channel(row.episode),
           # Each judge's tags, once the room is open (janus#68): applications
           # only, never a count.
@@ -412,6 +416,30 @@ defmodule Oneiroi.Janus.Rites do
     else
       _no -> nil
     end
+  end
+
+  # Each judge's counts per model (janus#112): their judgments by
+  # category and their favorites, judge by judge, never summed across
+  # judges and never over tags (#68). Read only in the room, which is
+  # never served to her (#15).
+  defp aggregates(runs, judgments) do
+    models = Map.new(runs, &{&1.run, &1.model})
+
+    judgments
+    |> Enum.filter(&models[&1.run])
+    |> Enum.group_by(&{&1.party, models[&1.run]})
+    |> Enum.map(fn {{party, model}, js} ->
+      %{
+        party: party,
+        model: model,
+        judged: length(js),
+        observed: Enum.count(js, &(&1.category == "OBSERVED")),
+        development: Enum.count(js, &(&1.category == "DEVELOPMENT")),
+        anomaly: Enum.count(js, &(&1.category == "FIDELITY ANOMALY")),
+        favorites: Enum.count(js, & &1.favorite)
+      }
+    end)
+    |> Enum.sort_by(&{&1.model, &1.party})
   end
 
   # No judge reads another's material until deliberation has started

@@ -321,3 +321,10 @@ Made eventual for the outage of 2026-12-02 (apsu#39), the roster raced every rea
 
 ## #111
 The room opens on the moment judging closes, and the judges argue there from their own judgments and the reveal. The view answered only up to `judged`, so on the first real room (Lily's dry run 6) the room read 21 revealed judgments while each judge's own view said no screening was underway: the evidence a recommendation rests on was unreadable at the step that needs it. Keying the read on the close rather than on a list of later states keeps every step added after it covered.
+
+## #112
+In the dry run's room the panel tab listed every run's judgments one by one. Comparing the judges' takes on a model meant counting rows by hand, and the room is where that comparison is argued. Each judge's counts were already their own to read after the reveal (#15); in the room, where every judge already reads every other judge's judgments run by run, the counts add no material they don't already have, only the arithmetic. Keeping them judge by judge, never summed and never over tags, keeps #68's line that tags are read, not scored, and keeps the panel from collapsing into one number the room would argue toward.
+
+## #113
+A judge who drafts a recommendation means it. Asking them to endorse it afterwards spent a wake on a formality and left the draft looking unendorsed by its own author until they came back. In the dry run that meant waiting for one more round of wakes before the room could see where the drafter stood.
+

@@ -576,6 +576,7 @@ describe('a draft in the room (janus#61, #63)', () => {
         drafts: [{ draft: 1, party: 'witness:a1', model: 'a/one', basis: 'Her voice carries.', endorsed: ['witness:a1'], at: '2026-11-29T10:06:00Z' }],
         channel: [],
         judgments: [],
+        aggregates: [],
         tag_set: [],
       },
     });
@@ -692,7 +693,7 @@ describe('the deliberation', () => {
     vi.spyOn(api, 'me').mockResolvedValue({ account_id: 'a1', email: 'w@example.com', residents: ['r1'] });
     vi.spyOn(api, 'householdContract').mockRejectedValue(new Error('no house'));
     vi.spyOn(api, 'judging').mockResolvedValue({ judging: null });
-    vi.spyOn(api, 'room').mockResolvedValue({ room: { round: 2, opened_at: null, close_at: null, posts: [], drafts: [], channel: [], judgments: [], tag_set: [] } });
+    vi.spyOn(api, 'room').mockResolvedValue({ room: { round: 2, opened_at: null, close_at: null, posts: [], drafts: [], channel: [], judgments: [], aggregates: [], tag_set: [] } });
     vi.spyOn(api, 'needsYou').mockResolvedValue([]);
     window.history.replaceState(null, '', '#/settings/succession/deliberation/thread');
     vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => undefined, removeEventListener: () => undefined }));
@@ -950,6 +951,7 @@ describe('tags, not scales (janus#68)', () => {
         drafts: [],
         channel: [],
         judgments: [j('witness:a1', [set[0].tag_id, set[1].tag_id]), j('resident:r2', [set[0].tag_id])],
+        aggregates: [],
         tag_set: set,
       },
     });
@@ -957,6 +959,35 @@ describe('tags, not scales (janus#68)', () => {
     expect(within(run).getAllByText('listens-first')).toHaveLength(2);
     expect(within(run).getAllByText('dry-humor')).toHaveLength(1);
     expect(run.textContent).not.toMatch(/\d+ tags?\b|×\s*\d|\(\d+\)/i);
+  });
+
+  it('shows each judge’s counts for the chosen model in the panel (janus#112)', async () => {
+    view({ succession: { ...base, state: 'deliberating', forked: true, forked_at: 'x' }, preparation: prep }, 'deliberation/panel');
+    const j = (party: string) => ({ run: 3, party, model: 'a/one', category: 'OBSERVED' as const, argument: null, evidence: null, uncertainty: null, favorite: false, tags: [] });
+    vi.mocked(api.room).mockResolvedValue({
+      room: {
+        round: 1,
+        opened_at: 'x',
+        close_at: null,
+        posts: [],
+        drafts: [],
+        channel: [],
+        judgments: [j('witness:a1'), j('resident:r2')],
+        aggregates: [
+          { party: 'resident:r2', model: 'a/one', judged: 7, observed: 4, development: 2, anomaly: 1, favorites: 3 },
+          { party: 'witness:a1', model: 'a/one', judged: 7, observed: 6, development: 1, anomaly: 0, favorites: 0 },
+          { party: 'witness:a1', model: 'b/two', judged: 5, observed: 5, development: 0, anomaly: 0, favorites: 1 },
+        ],
+        tag_set: set,
+      },
+    });
+    const card = await screen.findByRole('region', { name: 'Each judge’s counts'.replace('’', "'") });
+    const rows = within(card).getAllByRole('row');
+    // A header and one row a judge, for the chosen model only.
+    expect(rows).toHaveLength(3);
+    expect(rows[1].textContent).toContain('4');
+    expect(rows[1].textContent).toContain('3');
+    expect(card.textContent).not.toContain('b/two');
   });
 
   it('shows each judge’s tags by slug in the archive, never a count', async () => {
