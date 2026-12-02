@@ -145,7 +145,7 @@ defmodule Oneiroi.Janus.PromotionTest do
     said = Common.text({:error, e})
 
     assert said =~
-             "Not done: The file check (kumbukumbu#85): records/transcripts/#{ctx.lily.chat}.md"
+             "Not done: The file check (kumbukumbu#85): #{Oneiroi.SimaQian.record_path(:transcript, ctx.lily.chat)}"
 
     assert said =~ "is in unclassified by its own labels, those of the turns and records it holds"
     assert said =~ "never by the turn selecting it"

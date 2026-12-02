@@ -77,8 +77,40 @@ defmodule Oneiroi.SimaQian.RecordFilesTest do
     assert session =~ "## Turn `t-one`"
     assert session =~ "> Rye first."
 
-    # A key outside the path's alphabet is one segment, read back exactly.
-    assert RecordFiles.segment("agent:main/x") == "agent%3Amain%2Fx"
+    # A key outside the path's alphabet is one segment, read back exactly,
+    # and one the library's segment rule takes (sima-qian#80).
+    assert RecordFiles.segment("agent:main/x") == "x.agent.3Amain.2Fx"
+    assert RecordFiles.segment("kQ2-x_9") == "kQ2-x_9"
+
+    for key <- ["-abc", "_abc", "agent:main/x", "a.b", "x.2D"] do
+      seg = RecordFiles.segment(key)
+      assert seg =~ ~r/\A[A-Za-z0-9][A-Za-z0-9._-]*\z/, "#{key} gave #{seg}"
+    end
+
+    keys = ["-abc", "_abc", "x.2Dabc", "abc", "a.b", "a_b", "a-b"]
+    assert keys |> Enum.map(&RecordFiles.segment/1) |> Enum.uniq() |> length() == length(keys)
+  end
+
+  test "a name opening on _ renders where the library reads it; a file at its earlier path goes (sima-qian#80)",
+       %{r: r, a: a, witness: witness, brain: brain} do
+    {:ok, key} = Kumbukumbu.main_session(r.id, a.id, witness)
+    ref = "_t-one"
+    old = "records/transcripts/#{key}/_t-one.md"
+
+    # A render from before sima-qian#80 left its file under the raw name.
+    {:ok, _} =
+      Repos.write({:resident, r.id}, [{:put, old, "old\n", :any}], "before", Repos.platform())
+
+    turn!(r, key, ref, "Rye first.", brain)
+    drain()
+
+    path = RecordFiles.path(:turn, {key, ref})
+    assert path == "records/transcripts/#{key}/x..5Ft.2Done.md"
+    assert text(r, path) =~ "> Rye first."
+    assert text(r, old) == nil
+
+    for seg <- String.split(path, "/"),
+        do: assert(seg =~ ~r/\A[A-Za-z0-9][A-Za-z0-9._-]*\z/)
   end
 
   test "a private session is its counts alone, a bookmark made there its place; shared, their words",
