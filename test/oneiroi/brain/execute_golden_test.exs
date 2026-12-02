@@ -12,9 +12,8 @@ defmodule Oneiroi.Brain.ExecuteGoldenTest do
 
       GOLDEN_EXECUTE=record mix test test/oneiroi/brain/execute_golden_test.exs
   """
-  use OneiroiWeb.ConnCase, async: false
+  use OneiroiWeb.ConnCase, async: true
 
-  alias Ecto.Adapters.SQL.Sandbox
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
@@ -55,12 +54,8 @@ defmodule Oneiroi.Brain.ExecuteGoldenTest do
   ]
 
   setup do
-    Sandbox.start_owner!(Oneiroi.Repo, shared: true)
-    |> then(&on_exit(fn -> Sandbox.stop_owner(&1) end))
-
     values = :persistent_term.get(@store)
-    :persistent_term.put(@store, Map.put(values, {:brain, :tool_result_chars}, 400))
-    on_exit(fn -> :persistent_term.put(@store, values) end)
+    configure_values(Map.put(values, {:brain, :tool_result_chars}, 400))
 
     witness = Fixtures.account!()
     resident = Fixtures.resident!(witness)

@@ -5,7 +5,7 @@ defmodule Oneiroi.Kumbukumbu.PassagesTest do
   by what they say rather than their exact words, through
   transcript_search beside the phrase hits.
   """
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
@@ -102,8 +102,7 @@ defmodule Oneiroi.Kumbukumbu.PassagesTest do
   defp setting(key, value) do
     store = {Oneiroi.Config, :values}
     values = :persistent_term.get(store)
-    on_exit(fn -> :persistent_term.put(store, values) end)
-    :persistent_term.put(store, Map.put(values, {:kumbukumbu, key}, value))
+    configure_values(Map.put(values, {:kumbukumbu, key}, value))
   end
 
   defp meaning(ctx, args) do

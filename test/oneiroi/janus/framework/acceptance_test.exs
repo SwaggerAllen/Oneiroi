@@ -15,6 +15,7 @@ defmodule Oneiroi.Janus.Framework.AcceptanceTest do
   with no failure is in its unit and every judge's share, and the reveal
   waits on it; a failure is in none).
   """
+  # Sync: timed out under concurrent load (a whole succession).
   use Oneiroi.DataCase, async: false
 
   import Ecto.Query, only: [from: 2]
@@ -540,8 +541,7 @@ defmodule Oneiroi.Janus.Framework.AcceptanceTest do
 
     store = {Oneiroi.Config, :values}
     values = :persistent_term.get(store)
-    on_exit(fn -> :persistent_term.put(store, values) end)
-    :persistent_term.put(store, Map.put(values, {:janus, :framework_version}, "protocol-later"))
+    configure_values(Map.put(values, {:janus, :framework_version}, "protocol-later"))
 
     ctx |> judge_all() |> all_ready() |> through_the_room() |> rehearsed()
     replay = replay(id)

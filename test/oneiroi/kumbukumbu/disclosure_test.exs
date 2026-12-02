@@ -7,7 +7,7 @@ defmodule Oneiroi.Kumbukumbu.DisclosureTest do
   cannot be shown, or an explicit deny ships nothing. Every verdict is
   recorded on her stream by hash, never the restricted words.
   """
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
@@ -129,8 +129,7 @@ defmodule Oneiroi.Kumbukumbu.DisclosureTest do
   defp judge(port) do
     store = {Oneiroi.Config, :values}
     values = :persistent_term.get(store)
-    on_exit(fn -> :persistent_term.put(store, values) end)
-    :persistent_term.put(store, Map.put(values, {:kumbukumbu, :disclosure_judge}, port))
+    configure_values(Map.put(values, {:kumbukumbu, :disclosure_judge}, port))
   end
 
   defp tool_turn(ctx),
@@ -517,12 +516,8 @@ defmodule Oneiroi.Kumbukumbu.DisclosureTest do
 
     store = {Oneiroi.Config, :values}
     values = :persistent_term.get(store)
-    on_exit(fn -> :persistent_term.put(store, values) end)
 
-    :persistent_term.put(
-      store,
-      Map.put(values, {:eunomia, :judge_fallback_model}, "fake/fallback")
-    )
+    configure_values(Map.put(values, {:eunomia, :judge_fallback_model}, "fake/fallback"))
 
     assert {:ok, %{verdict: :clean, model: "fake/fallback"}} =
              Judge.disclosure(ctx.id, "fake/judge", request)

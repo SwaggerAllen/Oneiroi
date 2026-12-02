@@ -6,7 +6,7 @@ defmodule Oneiroi.Kumbukumbu.TaintTest do
   turn's ledger. What kept none (written before) is unclassified, never
   inferred; a letter of the witness or the platform is the common room.
   """
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
@@ -126,8 +126,7 @@ defmodule Oneiroi.Kumbukumbu.TaintTest do
   defp researcher_default(value) do
     store = {Oneiroi.Config, :values}
     values = :persistent_term.get(store)
-    on_exit(fn -> :persistent_term.put(store, values) end)
-    :persistent_term.put(store, Map.put(values, {:kumbukumbu, :researcher_default}, value))
+    configure_values(Map.put(values, {:kumbukumbu, :researcher_default}, value))
   end
 
   defp ask(ctx, ref),
