@@ -28,6 +28,7 @@ defmodule Oneiroi.Janus.Workspace do
   alias Oneiroi.Janus.Dispatch
   alias Oneiroi.Janus.Error
   alias Oneiroi.Janus.Events
+  alias Oneiroi.Janus.Readers
   alias Oneiroi.Janus.Rites
   alias Oneiroi.Janus.Roster
   alias Oneiroi.Janus.Steps
@@ -379,7 +380,7 @@ defmodule Oneiroi.Janus.Workspace do
     her = Map.get(names, "resident:#{resident_id}")
     whose = if target == resident_id, do: "", else: ~s|, resident: "#{her}"|
 
-    "Step: #{@step_words[step]}, on #{her}'s succession. #{by} gives you a turn here: #{text} Read its thread with succession_workspace read (step: #{step}#{whose}); say something there with remark."
+    "Step: #{@step_words[step]}, on #{her}'s succession. #{by} gives you a turn here: #{text} Read its thread with succession_workspace read (step: #{step}#{whose}); say something there with remark. #{Readers.who_reads(resident_id, step, "resident:#{target}")}"
   end
 
   # The round a remark starts (janus#54): after its author, each of the
@@ -430,7 +431,7 @@ defmodule Oneiroi.Janus.Workspace do
     Rites.handoff(
       resident_id,
       next,
-      "Step: #{@step_words[step]}, on #{her}'s succession. #{Map.get(names, author, author)} said in its thread: “#{text}” Your turn in its round: read the thread with succession_workspace read (step: #{step}#{whose}), then answer with remark, or pass with skip."
+      "Step: #{@step_words[step]}, on #{her}'s succession. #{Map.get(names, author, author)} said in its thread: “#{text}” Your turn in its round: read the thread with succession_workspace read (step: #{step}#{whose}), then answer with remark, or pass with skip. #{Readers.who_reads(resident_id, step, "resident:#{next}")}"
     )
   end
 
@@ -453,26 +454,27 @@ defmodule Oneiroi.Janus.Workspace do
        )}
 
   # Her, her panel, her witness; the room leaves her out (the witness,
-  # 2026-11-28).
+  # 2026-11-28). Who reads a thread is `Readers`' rule (janus#120), the
+  # same one its words are read from.
   defp may_read(resident_id, step, %Actor{} = viewer) do
     case Successions.status(resident_id) do
       nil ->
         {:error, Error.new(:janus_no_succession, :janus_thread_read_none)}
 
       row ->
-        if reader?(resident_id, row, step, viewer),
+        if Readers.reads?(resident_id, step, party(viewer)),
           do: {:ok, row},
           else: not_a_reader(step, viewer, resident_id)
     end
   end
 
-  defp reader?(resident_id, _row, step, %Actor{kind: :resident, id: resident_id}),
-    do: step != "deliberation"
-
-  defp reader?(resident_id, row, step, viewer),
-    do:
-      on_panel?(resident_id, row, party(viewer)) or
-        (step != "deliberation" and viewer.kind == :witness and witness?(resident_id, viewer))
+  @doc "Who reads one thread of her workspace, for `viewer` (janus#120): its readers by name and the line saying so."
+  @spec readers(String.t(), String.t(), Actor.t()) :: {:ok, map()} | {:error, term()}
+  def readers(resident_id, step, %Actor{} = viewer) do
+    with :ok <- thread_step_ok(step),
+         {:ok, _row} <- may_read(resident_id, step, viewer),
+         do: {:ok, Readers.view(resident_id, step, party(viewer))}
+  end
 
   defp not_a_reader("deliberation", %Actor{kind: :resident, id: resident_id}, resident_id),
     do: {:error, Error.new(:janus_not_yours, :janus_thread_room_hers)}
@@ -642,9 +644,6 @@ defmodule Oneiroi.Janus.Workspace do
     do: Scope.resident(resident_id, fn -> length(Store.posts(row.episode)) end)
 
   # ---- helpers ----
-
-  defp witness?(resident_id, actor),
-    do: match?({:ok, %{account_id: id}} when id == actor.id, AgathosDaimon.fetch(resident_id))
 
   defp on_panel?(resident_id, row, party) do
     Scope.resident(resident_id, fn -> Store.panel(row.episode) end)

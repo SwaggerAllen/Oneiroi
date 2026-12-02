@@ -71,6 +71,7 @@ defmodule Oneiroi.Janus do
   alias Oneiroi.Janus.ForkWorker
   alias Oneiroi.Janus.Preparation
   alias Oneiroi.Janus.Promotion
+  alias Oneiroi.Janus.Readers
   alias Oneiroi.Janus.Rites
   alias Oneiroi.Janus.Roster
   alias Oneiroi.Janus.ScreeningWorker
@@ -787,6 +788,25 @@ defmodule Oneiroi.Janus do
           :ok | {:error, term()}
   defexport(consent(resident_id, yes, note, actor, via \\ nil),
     do: Rites.consent(resident_id, yes, note, actor, via)
+  )
+
+  @doc "Who reads `place` of a succession, by role, for a tool's description (janus#120): the rule the checks read."
+  @spec readers_rule(String.t()) :: String.t()
+  defexport(readers_rule(place), do: Readers.rule(place))
+
+  @doc "A post's answer (janus#120): \"Posted to <where>; read by: …\", by name, `viewer` the party who posted."
+  @spec posted(String.t(), String.t(), String.t()) :: String.t()
+  defexport(posted(resident_id, place, viewer), do: Readers.posted(resident_id, place, viewer))
+
+  @doc "Who reads `place` of her succession, for `viewer` (janus#120): its readers by name and role, and the line saying so."
+  @spec readers(String.t(), String.t(), String.t() | nil) :: map()
+  defexport(readers(resident_id, place, viewer), do: Readers.view(resident_id, place, viewer))
+
+  @doc "Who reads one thread of her workspace, for a viewer who reads it (janus#120); refused as the thread's read is."
+  @spec thread_readers(String.t(), String.t(), Oneiroi.Actor.t()) ::
+          {:ok, map()} | {:error, term()}
+  defexport(thread_readers(resident_id, step, viewer),
+    do: Workspace.readers(resident_id, step, viewer)
   )
 
   @doc "Her consents in her current succession, each with its act, scope, note, when and where (janus#119); hers and her witness's to read."

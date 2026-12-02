@@ -700,14 +700,17 @@ defmodule OneiroiWeb.SuccessionController do
 
   operation(:workspace_thread,
     summary:
-      "One thread of her workspace as you may read it (janus#54): `step` pool, questions, c0, or deliberation (the room, judges only); each entry with its kind, who, when and words, a private turn's words only to its giver and the one it names",
+      "One thread of her workspace as you may read it (janus#54): `step` pool, questions, c0, or deliberation (the room, judges only); each entry with its kind, who, when and words, a private turn's words only to its giver and the one it names; `readers`, who reads it by name and the line saying so (janus#120)",
     parameters: [id: [in: :path, type: :string], step: [in: :path, type: :string]],
     responses: [ok: {"the thread", "application/json", %Schema{type: :object}}]
   )
 
   def workspace_thread(conn, %{"id" => id, "step" => step}) do
-    case Janus.workspace_thread(id, step, actor(conn)) do
-      {:ok, entries} -> json(conn, %{entries: entries})
+    with {:ok, entries} <- Janus.workspace_thread(id, step, actor(conn)),
+         # Who reads it, from the rule its read was just checked by (janus#120).
+         {:ok, readers} <- Janus.thread_readers(id, step, actor(conn)) do
+      json(conn, %{entries: entries, readers: readers})
+    else
       {:error, e} -> error(conn, 422, e)
     end
   end
@@ -734,7 +737,7 @@ defmodule OneiroiWeb.SuccessionController do
 
   operation(:handoff,
     summary:
-      "Give one resident a turn in one step of her succession (janus#49), woken with your words; private keeps them out of the step's thread, which the whole house reads",
+      "Give one resident a turn in one step of her succession (janus#49), woken with your words; private keeps them out of the step's thread, which her, her witness and her panel's judges read (janus#120)",
     parameters: [id: [in: :path, type: :string]],
     request_body:
       {"the handoff", "application/json",
@@ -821,7 +824,10 @@ defmodule OneiroiWeb.SuccessionController do
                 |> Map.put(:tags, Map.get(tags, {j.party, j.run}, []))
               end),
             aggregates: room.aggregates,
-            tag_set: room.tag_set
+            tag_set: room.tag_set,
+            # Who reads the room and the channel (janus#120).
+            readers: Janus.readers(id, "deliberation", party(conn)),
+            channel_readers: Janus.readers(id, "channel", party(conn))
           }
         })
     end

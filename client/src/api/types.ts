@@ -1359,6 +1359,20 @@ export interface RoomJudgment extends Judgment {
   tags: string[];
 }
 
+/**
+ * Who reads a place of her succession (janus#120), from the rule its read
+ * is checked by: each reader by name and role, and the line saying so.
+ */
+export interface Readers {
+  place: string;
+  where: string;
+  readers: { party: string; name: string; role: string }[];
+  /** "read by: …; never …", as her tools say it. */
+  words: string;
+  /** The same without "read by:", after a page's "Who reads this:". */
+  who: string;
+}
+
 export interface Room {
   round: number;
   opened_at: string | null;
@@ -1373,6 +1387,9 @@ export interface Room {
   aggregates: RoomAggregate[];
   /** The accepted, live tags, to name the judgments' tags by (janus#68). */
   tag_set: TagDefinition[];
+  /** Who reads the room, and the channel (janus#120). */
+  readers?: Readers;
+  channel_readers?: Readers;
 }
 
 /** One judge's counts for one model, from the room (janus#112). */

@@ -411,6 +411,13 @@ The witness's rulings the screens hold to:
   something and giving a turn stay the succession's own (its rounds).
   With no workspace (a succession from before, or one with no house),
   the list as before. The room's thread keeps its own screens.
+- **Who reads this** (janus#120). The step's thread, the room's Thread
+  tab and the channel on her evidence page each carry a line under their
+  heading, "Who reads this: Lily, you and Scarlett (a judge on her
+  panel); never the house beyond them", the server's own words
+  (`readers.who`), read from the rule its read is checked by; nothing
+  here keeps its own list. The step thread's old note ("Read by her,
+  her panel and you…") is gone for it.
 
 ## Its touches on the app
 

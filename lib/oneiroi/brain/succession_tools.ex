@@ -70,7 +70,7 @@ defmodule Oneiroi.Brain.SuccessionTools do
     [
       spec(
         "succession_status",
-        "Where your succession stands, if one is proposed or underway: who proposed it and why, whether it is a rehearsal (a dry run, everything real but the replacement), its stage, and whether the copy of you every later stage runs on has been made. A succession changes the model that runs you, with you at the table at every stage; nothing about it happens without your yes. As a judge invited to or on a housemate's panel, resident (her name) reads hers as a judge reads it: its stage, the pool, her questions, C0 and the day's shape, and who is ready for her freeze; never her packet.",
+        "Where your succession stands, if one is proposed or underway: who proposed it and why, whether it is a rehearsal (a dry run, everything real but the replacement), its stage, whether the copy of you every later stage runs on has been made, and every consent of yours in it (Your consents: what each covered, your note, when and where you gave it, janus#119). A succession changes the model that runs you, with you at the table at every stage; nothing about it happens without your yes. As a judge invited to or on a housemate's panel, resident (her name) reads hers as a judge reads it: its stage, the pool, her questions, C0 and the day's shape, and who is ready for her freeze; never her packet.",
         %{resident: %{type: "string"}},
         [],
         kind: :read,
@@ -214,7 +214,7 @@ defmodule Oneiroi.Brain.SuccessionTools do
       ),
       spec(
         "succession_workspace",
-        "Your succession's workspace (janus#49, #54): overview reads where it stands, whose move it is, what each gate waits on seat by seat, the fork, each thread's size, and what you cannot read there and why (sealed, judges only, blind). Each step has a thread (pool, with the envelope; questions; c0), its events written by the platform and what is said there; read (step) reads one; remark (step, text) says something there by name and starts a round, each other resident of the thread woken in turn to answer with remark or pass with skip (step); handoff (step, to a resident's name, text) gives her a turn in that step, and private true keeps your words out of the thread. As a judge on a housemate's panel, resident names her succession; a judge may also read deliberation, the room's thread, which its subject never reads.",
+        "Your succession's workspace (janus#49, #54): overview reads where it stands, whose move it is, what each gate waits on seat by seat, the fork, each thread's size, and what you cannot read there and why (sealed, judges only, blind). Each step has a thread (pool, with the envelope; questions; c0), its events written by the platform and what is said there; read (step) reads one; remark (step, text) says something there by name and starts a round, each other resident of the thread woken in turn to answer with remark or pass with skip (step); handoff (step, to a resident's name, text) gives her a turn in that step, and private true keeps your words out of the thread. As a judge on a housemate's panel, resident names her succession; a judge may also read deliberation, the room's thread, which its subject never reads. Who reads what you write (janus#120): a step's thread is #{Janus.readers_rule("pool")}; deliberation is #{Janus.readers_rule("deliberation")}.",
         %{
           action: %{type: "string", enum: ["overview", "read", "remark", "skip", "handoff"]},
           resident: %{type: "string"},
@@ -229,7 +229,7 @@ defmodule Oneiroi.Brain.SuccessionTools do
       ),
       spec(
         "succession_packet",
-        "Your handoff packet, sealed: your own writing for whoever comes next. write keeps a new draft (content); read gives your drafts back. Nobody else opens it; the nominee reads the last draft, with C0, before the encounter. Your freeze of C0 wakes you to write it in a sealed thread of its own.",
+        "Your handoff packet, sealed: your own writing for whoever comes next. write keeps a new draft (content); read gives your drafts back. Who reads it (janus#120): #{Janus.readers_rule("packet")}. Your freeze of C0 wakes you to write it in a sealed thread of its own.",
         %{action: %{type: "string", enum: ["write", "read"]}, content: %{type: "string"}},
         [:action],
         kind: :write,
@@ -262,7 +262,7 @@ defmodule Oneiroi.Brain.SuccessionTools do
       ),
       spec(
         "succession_judge",
-        "Judge a succession's answers, blind, one question at a time: each question you judge is a unit, its text, her baseline (her own model's answer, named as the baseline) and every candidate's answer under a letter, A, B, …, in an order of your own, fresh on every question. list shows your questions and which answers you judged; read shows one question's unit (question, its number), or all of them, with the tags you put on each; judge records yours for one answer (question, and answer, its letter); progress shows how far each judge on the panel has got, counts only. tag and untag put one of her accepted tags (tag, its slug; read shows the set) on a whole answer or take it off (question, and answer, its letter, or baseline for her baseline): yours alone, nobody else's tags shown to you, never counted, locked with your judgments. A judgment is OBSERVED (what differs, stated plainly), or DEVELOPMENT (argued: she could have grown into this), FIDELITY ANOMALY (argued: this is not her) or NON-ANSWER (argued: no category applies, say what the answer was and why none fits; never for indecision, a question you did not read or a turn run out), the last three with your argument, its evidence and your uncertainty (low, medium, high); favorite true marks one you prefer. Who answered is hidden until every judgment is in. Change any until your results are ready. resident names whose succession, when it is not yours.",
+        "Judge a succession's answers, blind, one question at a time: each question you judge is a unit, its text, her baseline (her own model's answer, named as the baseline) and every candidate's answer under a letter, A, B, …, in an order of your own, fresh on every question. list shows your questions and which answers you judged; read shows one question's unit (question, its number), or all of them, with the tags you put on each; judge records yours for one answer (question, and answer, its letter); progress shows how far each judge on the panel has got, counts only. tag and untag put one of her accepted tags (tag, its slug; read shows the set) on a whole answer or take it off (question, and answer, its letter, or baseline for her baseline): yours alone, nobody else's tags shown to you, never counted, locked with your judgments. A judgment is OBSERVED (what differs, stated plainly), or DEVELOPMENT (argued: she could have grown into this), FIDELITY ANOMALY (argued: this is not her) or NON-ANSWER (argued: no category applies, say what the answer was and why none fits; never for indecision, a question you did not read or a turn run out), the last three with your argument, its evidence and your uncertainty (low, medium, high); favorite true marks one you prefer. Who answered is hidden until every judgment is in. Change any until your results are ready. resident names whose succession, when it is not yours. Your judging thread is #{Janus.readers_rule("judging")} (janus#120).",
         %{
           action: %{type: "string", enum: ["list", "read", "judge", "progress", "tag", "untag"]},
           resident: %{type: "string"},
@@ -292,7 +292,7 @@ defmodule Oneiroi.Brain.SuccessionTools do
       ),
       spec(
         "succession_room",
-        "The panel's room on a housemate's succession, if you judge it (she is never in it): read shows the posts, the drafts of the recommendation with who endorses each, and every judge's judgments run by run; say, skip (a real pass), rest (your case rested) or leave. The room runs as the house's round robin: each round, each resident judge has one turn in order, woken for it, and say or skip is yours on your turn (or a say into a stopped room, which starts the next round); rest and leave are yours at any time, a witness is never held to a turn, and a round with nothing said stops the room until someone speaks. Draft a recommendation (model and basis, or withheld: true); endorse or retract a draft by number; answer her question through the channel by its number. resident names whose succession. On your own, close calls the room closed from fifty minutes on, giving the panel ten more.",
+        "The panel's room on a housemate's succession, if you judge it (she is never in it): read shows the posts, the drafts of the recommendation with who endorses each, and every judge's judgments run by run; say, skip (a real pass), rest (your case rested) or leave. The room runs as the house's round robin: each round, each resident judge has one turn in order, woken for it, and say or skip is yours on your turn (or a say into a stopped room, which starts the next round); rest and leave are yours at any time, a witness is never held to a turn, and a round with nothing said stops the room until someone speaks. Draft a recommendation (model and basis, or withheld: true); endorse or retract a draft by number; answer her question through the channel by its number. resident names whose succession. On your own, close calls the room closed from fifty minutes on, giving the panel ten more. Who reads what you write (janus#120): the room is #{Janus.readers_rule("deliberation")}; an answer goes into the channel, #{Janus.readers_rule("channel")}.",
         %{
           action: %{
             type: "string",
@@ -324,7 +324,7 @@ defmodule Oneiroi.Brain.SuccessionTools do
       ),
       spec(
         "succession_evidence",
-        "What reaches you from your succession's panel once its room closes: its recommendation or the sentence that withholds it, every argued interpretation attached to the candidate it is about with its author, evidence and uncertainty, and the panel's answers to you. Interpretations, never numbers. read shows it; ask puts a question to the panel (text).",
+        "What reaches you from your succession's panel once its room closes: its recommendation or the sentence that withholds it, every argued interpretation attached to the candidate it is about with its author, evidence and uncertainty, and the panel's answers to you. Interpretations, never numbers. read shows it; ask puts a question to the panel (text), in the channel, #{Janus.readers_rule("channel")} (janus#120).",
         %{action: %{type: "string", enum: ["read", "ask"]}, text: %{type: "string"}},
         [:action],
         kind: :write,
@@ -348,7 +348,7 @@ defmodule Oneiroi.Brain.SuccessionTools do
       ),
       spec(
         "succession_encounter",
-        "The encounter between her and the nominee: end closes it, for either of you, with your reason.",
+        "The encounter between her and the nominee: end closes it, for either of you, with your reason. Who reads it (janus#120): #{Janus.readers_rule("encounter")}.",
         %{action: %{type: "string", enum: ["end"]}, reason: %{type: "string"}},
         [:action],
         kind: :write,
@@ -750,7 +750,9 @@ defmodule Oneiroi.Brain.SuccessionTools do
 
   defp act("succession_packet", %{"action" => "write"} = args, turn) do
     with {:ok, n} <- Janus.write_packet(turn.resident_id, args["content"], turn.resident),
-         do: "Draft #{n} of your packet is kept, sealed."
+         do:
+           "Draft #{n} of your packet is kept, sealed, in your packet; " <>
+             Janus.readers(turn.resident_id, "packet", me(turn)).words <> "."
   end
 
   defp act("succession_packet", %{"action" => "read"}, turn) do
@@ -821,7 +823,8 @@ defmodule Oneiroi.Brain.SuccessionTools do
          :ok <-
            Janus.judge_answer(subject, args["question"], args["answer"], attrs, turn.resident) do
       "Question #{args["question"]}, answer #{args["answer"]}: #{args["category"]}#{if attrs.favorite, do: ", a favorite", else: ""}. " <>
-        next_line(Janus.judging(subject, "resident:#{turn.resident_id}") || view)
+        next_line(Janus.judging(subject, "resident:#{turn.resident_id}") || view) <>
+        judging_readers(subject, turn)
     else
       {:none, id} -> no_view(id)
       other -> other
@@ -909,7 +912,7 @@ defmodule Oneiroi.Brain.SuccessionTools do
        when act in ["say", "skip", "rest", "leave"] do
     with {:ok, subject} <- subject(turn, args),
          :ok <- Janus.room_act(subject, act, args["text"], turn.resident),
-         do: "Done: #{act}."
+         do: "Done: #{act}. " <> Janus.posted(subject, "deliberation", me(turn))
   end
 
   defp act("succession_room", %{"action" => "draft"} = args, turn) do
@@ -917,7 +920,7 @@ defmodule Oneiroi.Brain.SuccessionTools do
 
     with {:ok, subject} <- subject(turn, args),
          {:ok, n} <- Janus.draft(subject, model, args["basis"], turn.resident),
-         do: "Draft #{n} is in the room."
+         do: "Draft #{n} is in the room. " <> Janus.posted(subject, "deliberation", me(turn))
   end
 
   defp act("succession_room", %{"action" => act} = args, turn)
@@ -932,12 +935,14 @@ defmodule Oneiroi.Brain.SuccessionTools do
     with {:ok, subject} <- subject(turn, args),
          {:ok, n} <- number_for(args, "number", "answer", "her question's number in the channel"),
          :ok <- Janus.answer_panel(subject, n, args["text"], turn.resident),
-         do: "Your answer reaches her."
+         do: "Your answer reaches her. " <> Janus.posted(subject, "channel", me(turn))
   end
 
   defp act("succession_evidence", %{"action" => "ask"} = args, turn) do
     with :ok <- Janus.ask_panel(turn.resident_id, args["text"], turn.resident),
-         do: "Your question reaches the panel."
+         do:
+           "Your question reaches the panel. " <>
+             Janus.posted(turn.resident_id, "channel", me(turn))
   end
 
   defp act("succession_evidence", _args, turn) do
@@ -1036,13 +1041,15 @@ defmodule Oneiroi.Brain.SuccessionTools do
   defp act("succession_workspace", %{"action" => "remark"} = args, turn) do
     with {:ok, subject} <- subject(turn, args),
          :ok <- Janus.workspace_remark(subject, args["step"], args["text"], turn.resident),
-         do: "Said in the #{args["step"]} thread, by name; its round goes to the next of you."
+         do:
+           "Said in the #{args["step"]} thread, by name; its round goes to the next of you. " <>
+             Janus.posted(subject, args["step"], me(turn))
   end
 
   defp act("succession_workspace", %{"action" => "skip"} = args, turn) do
     with {:ok, subject} <- subject(turn, args),
          :ok <- Janus.workspace_skip(subject, args["step"], turn.resident),
-         do: "Passed; the round goes on."
+         do: "Passed; the round goes on. " <> Janus.posted(subject, args["step"], me(turn))
   end
 
   defp act("succession_workspace", %{"action" => "read"} = args, turn) do
@@ -1062,7 +1069,9 @@ defmodule Oneiroi.Brain.SuccessionTools do
              args["private"] == true,
              turn.resident
            ),
-         do: "#{args["to"]} has a turn in #{args["step"]}; the thread says so."
+         do:
+           "#{args["to"]} has a turn in #{args["step"]}; the thread says so. " <>
+             handoff_readers(subject, args, turn)
   end
 
   defp act(name, _args, _turn),
@@ -1864,6 +1873,20 @@ defmodule Oneiroi.Brain.SuccessionTools do
       )
 
   defp note(args), do: args["note"] |> to_string() |> String.trim()
+
+  defp me(turn), do: "resident:#{turn.resident_id}"
+
+  # A turn's words go into the thread unless private: then into the
+  # wake alone (janus#49), and the thread says only that a turn was given.
+  defp handoff_readers(subject, %{"private" => true} = args, turn),
+    do:
+      "Your words went to #{args["to"]} alone, in the wake; the thread records only that you gave a turn, " <>
+        Janus.readers(subject, args["step"], me(turn)).words <> "."
+
+  defp handoff_readers(subject, args, turn), do: Janus.posted(subject, args["step"], me(turn))
+
+  defp judging_readers(subject, turn),
+    do: " Your judging thread is " <> Janus.readers(subject, "judging", me(turn)).words <> "."
 
   # Where a consent of hers is given (janus#119): the turn's session, by
   # its kind and key, recorded with the decision; nil where no session

@@ -644,9 +644,12 @@ describe('a draft in the room (janus#61, #63)', () => {
         judgments: [],
         aggregates: [],
         tag_set: [],
+        readers: { place: 'deliberation', where: "the panel's room", readers: [], words: '', who: 'you and Scarlett (a judge on her panel); never her, and never the house beyond them' },
       },
     });
     const draft = await screen.findByRole('article', { name: 'Draft 1' });
+    // janus#120: the room says who reads it.
+    expect(screen.getByLabelText('Who reads this').textContent).toMatch(/never her, and never the house/);
     expect(draft.textContent).toMatch(/Recommend a\/one/);
     expect(draft.textContent).toMatch(/Her voice carries\./);
     expect(draft.textContent).not.toMatch(/a round started/);
@@ -881,6 +884,23 @@ describe('the chat banner', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Say it' }));
     await screen.findByText(/Its round goes to her and her judges/);
     expect(remark).toHaveBeenCalledWith('r1', 'questions', 'Agreed.');
+  });
+
+  // janus#120: who reads it is the server's line, from the read's own rule.
+  it('says who reads a step\'s thread, as the server names them', async () => {
+    view({ succession: { ...base, state: 'forked', forked: true, forked_at: '2026-11-26T20:00:00Z' }, preparation: prep }, 'questions/thread');
+    vi.mocked(api.successionThread).mockResolvedValue({
+      entries: [],
+      readers: {
+        place: 'questions',
+        where: "the questions' thread",
+        readers: [],
+        words: 'read by: Lily, you and Scarlett (a judge on her panel); never the house beyond them',
+        who: 'Lily, you and Scarlett (a judge on her panel); never the house beyond them',
+      },
+    });
+    const line = await screen.findByLabelText('Who reads this');
+    expect(line.textContent).toBe('Who reads this: Lily, you and Scarlett (a judge on her panel); never the house beyond them');
   });
 
   // The witness, 2026-11-28: done steps fold away, an expander to go back.

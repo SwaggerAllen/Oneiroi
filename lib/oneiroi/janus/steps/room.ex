@@ -18,6 +18,7 @@ defmodule Oneiroi.Janus.Steps.Room do
   alias Oneiroi.Gaia
   alias Oneiroi.Janus.Commands
   alias Oneiroi.Janus.Events
+  alias Oneiroi.Janus.Readers
   alias Oneiroi.Janus.Step
   alias Oneiroi.Janus.Step.Bell
   alias Oneiroi.Janus.Step.Timer
@@ -181,15 +182,9 @@ defmodule Oneiroi.Janus.Steps.Room do
     end)
   end
 
-  @doc "Every judge of the room, who left it too: the panel less her."
+  @doc "Every judge of the room, who left it too: the panel less her, its readers by `Readers`' rule (janus#120)."
   @spec all_parties(String.t()) :: [String.t()]
-  def all_parties(id) do
-    row = Scope.resident(id, &Store.succession/0)
-
-    Scope.resident(id, fn ->
-      for %{state: "judge", party: p} <- Store.panel(row.episode), p != "resident:#{id}", do: p
-    end)
-  end
+  def all_parties(id), do: for(%{party: p} <- Readers.parties(id, "deliberation"), do: p)
 
   defp deliberating?(row, _fired), do: row.state == "deliberating"
 
@@ -265,9 +260,9 @@ defmodule Oneiroi.Janus.Steps.Room do
 
   defp rested_to(_ctx), do: []
 
-  defp room_turn(%{name: name, event: t}),
+  defp room_turn(%{id: id, to: to, name: name, event: t}),
     do:
-      "Your turn in the panel's room on #{name}'s succession (round #{t.round}). Read it with succession_room read (resident: \"#{name}\"), then say what you think, skip (a real pass), rest your case, or leave. A draft of the recommendation, or an endorsement, is yours at any time and spends no turn. Your turn ends when you act or when this turn does."
+      "Your turn in the panel's room on #{name}'s succession (round #{t.round}). #{Readers.who_reads(id, "deliberation", "resident:#{to}")} Read it with succession_room read (resident: \"#{name}\"), then say what you think, skip (a real pass), rest your case, or leave. A draft of the recommendation, or an endorsement, is yours at any time and spends no turn. Your turn ends when you act or when this turn does."
 
   defp endorsed(%{name: name, event: %{draft: n}}),
     do:

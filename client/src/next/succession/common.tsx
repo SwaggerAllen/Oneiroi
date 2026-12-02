@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { Succession } from '../../api/types';
+import type { Readers, Succession } from '../../api/types';
 import * as settingsCss from '../settings/settings.css';
 import * as css from './succession.css';
 import { useShell } from '../state/store';
@@ -83,6 +83,15 @@ export function PageHead({ title, lede, back, s, home = true }: { title: string;
       {lede && <p className={settingsCss.lede}>{lede}</p>}
     </>
   );
+}
+
+/**
+ * Who reads this (janus#120): the server's line, from the rule the read
+ * itself is checked by, never a list kept here.
+ */
+export function WhoReads({ readers }: { readers: Readers | null | undefined }) {
+  if (!readers) return null;
+  return <p className={settingsCss.note} aria-label="Who reads this">{`Who reads this: ${readers.who}`}</p>;
 }
 
 export function Row({ left, right }: { left: ReactNode; right?: ReactNode }) {

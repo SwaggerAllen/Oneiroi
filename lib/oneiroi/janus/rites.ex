@@ -23,8 +23,8 @@ defmodule Oneiroi.Janus.Rites do
   alias Oneiroi.Janus.Dispatch
   alias Oneiroi.Janus.Error
   alias Oneiroi.Janus.Events
+  alias Oneiroi.Janus.Readers
   alias Oneiroi.Janus.Steps
-  alias Oneiroi.Janus.Steps.Room
   alias Oneiroi.Janus.Store
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Scope
@@ -407,7 +407,8 @@ defmodule Oneiroi.Janus.Rites do
     with false <- party == "resident:#{resident_id}",
          %{} = row <- current(resident_id),
          true <- room_open?(row),
-         true <- party in Room.all_parties(resident_id) do
+         # Who reads the room is `Readers`' rule (janus#120).
+         true <- Readers.reads?(resident_id, "deliberation", party) do
       Scope.resident(resident_id, fn ->
         runs = Store.runs(row.episode) |> Enum.filter(&(&1.run > (row.run_offset || 0)))
         judgments = Store.all_judgments(row.episode, row.run_offset || 0)
