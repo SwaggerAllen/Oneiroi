@@ -940,3 +940,6 @@ The house's Chat lists its threads from the shelf, and a succession's workspace 
 
 ## #119
 The house's threads are files with one shape, and a succession's step threads are the same kind of thing: an event feed with talk. Writing them through the house's thread files makes them readable by every read the workspace has, with their history in git, while the decision of whose turn it is stays with the system whose rule it is. The guard names the room by every name a thread could give it, because a careless id is how a sealed thing would leak into a repository every member reads.
+
+## #120
+The index document and the review's line are the queue's record in a repository a person can read (spec §6.10); a succession workspace's tasks written into the house's repository would put the succession's work in front of a house that is not its roster, and into a repository the succession's readers cannot open. The key already says which workspace; reading it there keeps the platform's writes where the queue is.

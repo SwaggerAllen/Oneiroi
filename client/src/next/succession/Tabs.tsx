@@ -1,5 +1,5 @@
 import type { ThreadStep } from '../../api/types';
-import { ChatIcon, RecordsIcon } from '../shell/icons';
+import { ChatIcon, RecordsIcon, TimeIcon } from '../shell/icons';
 import { BottomTabs } from '../shell/TabBar';
 import { DeliberationTabs } from './Deliberation';
 import { stepTab, useGo, useThread, workspaceTab } from './hooks';
@@ -35,17 +35,18 @@ function StepBar({ step, path }: { step: ThreadStep; path: string }) {
 }
 
 
-/** Her workspace's two tabs (janus#102): its posts and its records. */
+/** Her workspace's tabs (janus#102, sunna#135): its posts, its records and its own queue's work. */
 function WorkspaceBar({ path }: { path: string }) {
   const go = useGo();
   return (
     <BottomTabs
       label="Her succession's workspace"
       active={workspaceTab(path)}
-      onSelect={(t) => go(t === 'records' ? 'workspace/records' : 'workspace')}
+      onSelect={(t) => go(t === 'posts' ? 'workspace' : `workspace/${t}`)}
       items={[
         { key: 'posts', label: 'Posts', icon: <ChatIcon /> },
         { key: 'records', label: 'Records', icon: <RecordsIcon /> },
+        { key: 'work', label: 'Work', icon: <TimeIcon /> },
       ]}
     />
   );

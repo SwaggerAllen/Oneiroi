@@ -131,6 +131,15 @@ defmodule Oneiroi.Seshat.Workspace do
     }
   end
 
+  @doc """
+  The workspace a house queue's key names (sunna#135): a succession's by
+  its registry id, else the house's by its household's id, which is the
+  key every house queue always had. For the queue's renders and threads,
+  which act for the platform and check no member.
+  """
+  @spec keyed(String.t()) :: t()
+  def keyed(key) when is_binary(key), do: succession(key) || house(key)
+
   @doc "The space it is, as a caller names it: `:house` or `{:succession, id}`."
   @spec space(t()) :: :house | {:succession, String.t()}
   def space(%__MODULE__{kind: :household}), do: :house

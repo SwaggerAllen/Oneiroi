@@ -5,11 +5,19 @@ defmodule OneiroiWeb.QueueController do
   household is the caller's own (`Gaia.household_of/1`); the queue
   refuses anyone not a member. Takes, finishes and decisions read the
   artifact's head at the moment of the move (`Oneiroi.Brain.queue_take/4` and its kin).
+
+  The same actions serve a succession workspace's own queue (sunna#135)
+  under `/v1/residents/:id/succession/workspace/queue…`, `:id` the
+  resident whose succession it is: the queue is keyed on the workspace,
+  found from the caller's own roster rows (`Seshat.succession_space/2`),
+  and a caller on no such roster is refused by name, 403, never shown
+  that one exists.
   """
   use OneiroiWeb, :controller
 
   alias Oneiroi.Brain
   alias Oneiroi.Gaia
+  alias Oneiroi.Seshat
   alias Oneiroi.Sunna
   alias Oneiroi.Sunna.Error, as: SunnaError
   alias Oneiroi.Sunna.Queue
@@ -391,6 +399,17 @@ defmodule OneiroiWeb.QueueController do
   end
 
   # ---- helpers ----
+
+  # A succession workspace's queue, keyed on the workspace (sunna#135).
+  defp household(%{path_params: %{"id" => resident_id}} = conn, _opts) do
+    case Seshat.succession_space(actor(conn), resident_id) do
+      {:ok, {:succession, workspace_id}} ->
+        assign(conn, :household_id, workspace_id)
+
+      {:error, e} ->
+        conn |> error(403, e) |> halt()
+    end
+  end
 
   defp household(conn, _opts) do
     case Gaia.household_of(actor(conn)) do

@@ -5,16 +5,18 @@ import type { QueueActivity, QueueEditEntry, QueueMove, QueueOverview, QueueTask
 import { Confirm, Field, Said, Select, TextArea } from '../settings/common';
 import * as css from '../settings/settings.css';
 import { useAct } from '../settings/useAct';
-import { HOUSE } from './keys';
 import { actName, documentRows, outOfRuns, runNowLine, drawLayers, forkNote, fromLine, GATED, glyph, LETS, holderChoices, nameOf, pin, rearranged, replacedDocument, roleChoices, since, TYPES, type DrawnLayer, type Names } from './queueText';
 import { OwnLayerMove, ReopenFinished } from './OwnLayer';
 import * as w from './work.css';
+import { useQueueSpace } from './queueSpace';
 import { useWorkNav, workPath } from './workRoutes';
 import { PUSHED_FALLBACK_MS } from '../live/notices';
 
-const QUEUE = [...HOUSE, 'queue'];
 
-const useTaskPage = (number: number) => useQuery({ queryKey: [...QUEUE, 'task', number], queryFn: () => api.queueTask(number) });
+const useTaskPage = (number: number) => {
+  const { key: QUEUE, api: qa } = useQueueSpace();
+  return useQuery({ queryKey: [...QUEUE, 'task', number], queryFn: () => qa.queueTask(number) });
+};
 
 /** A holder's chip: "you" in your colour, anyone else in theirs. */
 export function Who({ assignee, names, me }: { assignee: string; names: Names; me: string }) {
@@ -80,6 +82,7 @@ export function LayersDrawn({ layers, names, me, onOpen, hold }: { layers: Drawn
  * its history, and Drop.
  */
 export function TaskPage({ number, names, overview }: { number: number; names: Names; overview: QueueOverview }) {
+  const { key: QUEUE, api: qa } = useQueueSpace();
   const nav = useWorkNav();
   const page = useTaskPage(number);
   const act = useAct();
@@ -130,13 +133,13 @@ export function TaskPage({ number, names, overview }: { number: number; names: N
       {mayArchive && (
         <div className={css.row}>
           <Field label={mayEdit ? 'Why it is dropped or archived' : 'Why it is archived'} value={note} onChange={(e) => setNote(e.target.value)} />
-          {mayEdit && <Confirm label="Drop the task" confirm="Drop it? What waits on it is released." disabled={act.busy || !note.trim()} onConfirm={() => void act.run(() => api.queueDrop(task.number, note).then(() => `Task #${task.number} dropped.`), QUEUE)} />}
+          {mayEdit && <Confirm label="Drop the task" confirm="Drop it? What waits on it is released." disabled={act.busy || !note.trim()} onConfirm={() => void act.run(() => qa.queueDrop(task.number, note).then(() => `Task #${task.number} dropped.`), QUEUE)} />}
           {/* Archive (sunna#120): for a task made by mistake; dropped first if open, then out of every list. */}
           <Confirm
             label="Archive"
             confirm={task.status === 'open' ? 'Archive it as made by mistake? It is dropped, what waits on it is released, and it leaves every list.' : 'Archive it as made by mistake? It leaves every list.'}
             disabled={act.busy || !note.trim()}
-            onConfirm={() => void act.run(() => api.queueArchive(task.number, note).then(() => `Task #${task.number} archived.`), QUEUE)}
+            onConfirm={() => void act.run(() => qa.queueArchive(task.number, note).then(() => `Task #${task.number} archived.`), QUEUE)}
           />
         </div>
       )}
@@ -162,6 +165,7 @@ function History({ rows, names }: { rows: QueueTaskPage['history']; names: Names
 
 /** A task's documents (sunna#91): each opens the document screen; an attached one can go; a new one is added by citation with its role. */
 function TaskDocuments({ number, documents, layers, mayEdit }: { number: number; documents: NonNullable<QueueTaskPage['task']['documents']>; layers: QueueActivity[][]; mayEdit: boolean }) {
+  const { key: QUEUE, api: qa } = useQueueSpace();
   const nav = useWorkNav();
   const act = useAct();
   const [adding, setAdding] = useState(false);
@@ -172,12 +176,12 @@ function TaskDocuments({ number, documents, layers, mayEdit }: { number: number;
     const next = replacement.trim();
     void act.run(async () => {
       if (d.attached && d.citation) {
-        await api.queueAttachDocument(number, next, d.role);
-        await api.queueDetachDocument(number, d.citation);
+        await qa.queueAttachDocument(number, next, d.role);
+        await qa.queueDetachDocument(number, d.citation);
       } else {
         const { arrangement, changed } = replacedDocument(layers, d.key, next);
         if (changed === 0) return 'Nothing pending works on it; started work keeps what it worked on.';
-        await api.queueEditLayers(number, arrangement, `the ${d.role} is ${next}, not ${d.citation}`);
+        await qa.queueEditLayers(number, arrangement, `the ${d.role} is ${next}, not ${d.citation}`);
       }
       setChanging(null);
       setReplacement('');
@@ -191,7 +195,7 @@ function TaskDocuments({ number, documents, layers, mayEdit }: { number: number;
   const add = () =>
     void act.run(
       () =>
-        (picked.fills ? api.queueFillSlot(number, picked.role, citation.trim()) : api.queueAttachDocument(number, citation.trim(), picked.role)).then(() => {
+        (picked.fills ? qa.queueFillSlot(number, picked.role, citation.trim()) : qa.queueAttachDocument(number, citation.trim(), picked.role)).then(() => {
           setCitation('');
           setAdding(false);
           return `${citation.trim()} is on task #${number} as ${picked.fills ? `its ${picked.role}` : 'a source'}.`;
@@ -224,7 +228,7 @@ function TaskDocuments({ number, documents, layers, mayEdit }: { number: number;
               </button>
             )}
             {mayEdit && d.attached && d.citation && (
-              <button type="button" className={css.quiet} aria-label={`Detach ${d.citation}`} disabled={act.busy} onClick={() => void act.run(() => api.queueDetachDocument(number, d.citation as string).then(() => `${d.citation} is off the task.`), QUEUE)}>
+              <button type="button" className={css.quiet} aria-label={`Detach ${d.citation}`} disabled={act.busy} onClick={() => void act.run(() => qa.queueDetachDocument(number, d.citation as string).then(() => `${d.citation} is off the task.`), QUEUE)}>
                 ×
               </button>
             )}
@@ -378,6 +382,7 @@ export function ActivityPage({ number, actId, names, overview }: { number: numbe
  * template for this task (sunna#90), said before it is added.
  */
 export function ActivityForm({ task, layers, a, layer, names, overview }: { task: QueueTaskPage['task']; layers: QueueActivity[][]; a: QueueActivity | null; layer: number; names: Names; overview: QueueOverview }) {
+  const { key: QUEUE, api: qa } = useQueueSpace();
   const nav = useWorkNav();
   const act = useAct();
   const open = task.open_layer ?? layers.length;
@@ -408,7 +413,7 @@ export function ActivityForm({ task, layers, a, layer, names, overview }: { task
   const save = (to: number | null, said: string, note: string) =>
     void act.run(
       () =>
-        api.queueEditLayers(task.number, rearranged(layers, { id: a?.act_id ?? null, to, entry: to === null ? null : entry() }), note).then(() => {
+        qa.queueEditLayers(task.number, rearranged(layers, { id: a?.act_id ?? null, to, entry: to === null ? null : entry() }), note).then(() => {
           nav(workPath.task(task.number));
           return said;
         }),
@@ -564,12 +569,13 @@ function handoffLine(a: QueueActivity, names: Names): string | null {
 }
 
 function Moves({ task, a, names, overview, layers, mayReopen, taskOpen }: { task: number; a: QueueActivity; names: Names; overview: QueueOverview; layers: QueueActivity[][]; mayReopen: boolean; taskOpen: boolean }) {
+  const { key: QUEUE, api: qa } = useQueueSpace();
   const act = useAct();
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState('');
   const [waitsOn, setWaitsOn] = useState('');
   const [assignee, setAssignee] = useState(a.assignee);
-  const move = (m: QueueMove, fields: Record<string, unknown> = {}, said = `${actName(a)}: ${m}.`) => void act.run(() => api.queueMove(task, a.act_id, m, fields).then(() => said), QUEUE);
+  const move = (m: QueueMove, fields: Record<string, unknown> = {}, said = `${actName(a)}: ${m}.`) => void act.run(() => qa.queueMove(task, a.act_id, m, fields).then(() => said), QUEUE);
   const live = a.view === 'ready' || a.view === 'active';
   const stuck = a.view === 'blocked' || a.view === 'failed';
   const assign = () => move('assign', { assignee, note: note || undefined }, `${actName(a)} is ${nameOf(names, assignee)}'s.`);

@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useLive } from '../live/context';
 import { useShell } from '../state/store';
+import { useQueueSpace } from './queueSpace';
 
 // The house queue's pages (screen:next-house) under `#/settings/queue/…`:
 // each a path the browser's back steps through.
@@ -43,10 +44,11 @@ export function parseWorkPath(path: string): WorkRoute {
   return { page: 'list' };
 }
 
-/** Opens a queue page over whatever is showing: from Records too. */
+/** Opens a queue page over whatever is showing: from Records too; a succession's queue moves within its own screen (sunna#135). */
 export function useWorkNav(): (path: string) => void {
   const setPage = useShell((s) => s.setPage);
-  return (path: string) => setPage('queue', path);
+  const { nav } = useQueueSpace();
+  return nav ?? ((path: string) => setPage('queue', path));
 }
 
 /** Joins the caller's own household's channel (`house:mine`) while the page is up, for a page that does not hold its id. */

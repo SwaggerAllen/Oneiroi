@@ -174,7 +174,10 @@ export const tabbed = (path: string): boolean => {
   return first === 'deliberation' || first === 'workspace' || (THREAD_STEPS as readonly string[]).includes(first);
 };
 
-/** The workspace page's tabs, from its path (`workspace/records/doc/…`): its posts by default. */
-export const WORKSPACE_TABS = ['posts', 'records'] as const;
+/** The workspace page's tabs, from its path (`workspace/records/doc/…`, `workspace/work/task/3`): its posts by default. */
+export const WORKSPACE_TABS = ['posts', 'records', 'work'] as const;
 export type WorkspaceTab = (typeof WORKSPACE_TABS)[number];
-export const workspaceTab = (path: string): WorkspaceTab => (path.split('/')[1] === 'records' ? 'records' : 'posts');
+export const workspaceTab = (path: string): WorkspaceTab => {
+  const tab = path.split('/')[1];
+  return tab === 'records' || tab === 'work' ? tab : 'posts';
+};

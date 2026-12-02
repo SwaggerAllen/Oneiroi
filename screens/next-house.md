@@ -37,6 +37,15 @@ or mute, no rounds or ballot vote, no "is thinking", no unread marks,
 and Records reads only, with no adding, editing or the queue's task
 lines. The house's own tabs are unchanged.
 
+Work (`HouseWork`) takes a `space` too (sunna#135), with the `path` and
+`nav` of the screen that mounts it: the queue's calls come from
+`queueApi(space)` and its query keys sit under the space's root
+(`client/src/next/house/queueSpace.ts`), so a succession's Work reads and
+moves the workspace's own queue over its routes and hears it on
+`workspace:<id>`. The task page, the activity pages, the backlog and the
+template editor read the same context; the document screen and a
+resident's work line stay the house's.
+
 ## The tabs
 
 - **Chat: the threads, as the conversation** (the witness, 2026-11-16:

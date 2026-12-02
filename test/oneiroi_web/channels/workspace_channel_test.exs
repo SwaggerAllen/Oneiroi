@@ -74,6 +74,17 @@ defmodule OneiroiWeb.WorkspaceChannelTest do
     refute_push "notice", %{text: _}
   end
 
+  # sunna#135: the workspace's own queue is announced on its channel, as
+  # the house's is on the house's.
+  test "a witness on the roster hears its queue's tasks move as queue notices", ctx do
+    {:ok, _reply, _socket} = join_as(ctx.judge.id, "workspace:#{ctx.id}")
+
+    Oneiroi.DataCase.eventually(fn -> Oneiroi.Sunna.queue_roster(ctx.id) end, &(length(&1) == 2))
+    :ok = Oneiroi.Sunna.queue_open_project(ctx.id, %{slug: "c0", name: "C0"}, ctx.wren)
+
+    assert_push "notice", %{stream: "queue", kind: "ProjectOpened"}, 5_000
+  end
+
   test "the house's witness, off the roster, cannot join; nor anyone a removed one", ctx do
     assert {:error, %{reason: "not a member"}} = join_as(ctx.account.id, "workspace:#{ctx.id}")
     assert {:error, %{reason: "not a member"}} = join_as(ctx.judge.id, "workspace:nonsense")

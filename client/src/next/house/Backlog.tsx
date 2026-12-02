@@ -1,18 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { api } from '../../api/client';
 import type { BacklogEntry, BacklogFinished, QueueCard, QueueOverview, QueueTask } from '../../api/types';
 import { Field, Said } from '../settings/common';
 import * as css from '../settings/settings.css';
 import { useAct } from '../settings/useAct';
-import { HOUSE } from './keys';
 import { dropBefore, flip, moveEntry, moveTask, toArranged, toBatch, type Entries, type Move } from './backlogMoves';
 import { actName, backlogFor, holdersOf, nameOf, standingOf, type Names, type ShownEntry } from './queueText';
 import * as w from './work.css';
+import { useQueueSpace } from './queueSpace';
 import { useWorkNav, workPath } from './workRoutes';
 
-const QUEUE = [...HOUSE, 'queue'];
-const KEY = [...QUEUE, 'backlog'];
 
 /**
  * The backlog (sunna#103; the witness, 2026-11-24, the queue mocks'
@@ -31,8 +28,10 @@ const KEY = [...QUEUE, 'backlog'];
  * ranks and is read-only, the arranging done from everyone's.
  */
 export function Backlog({ overview: q, names, cards, whose = 'all', project = '' }: { overview: QueueOverview; names: Names; cards: QueueCard[]; whose?: string; project?: string }) {
+  const { key: QUEUE, api: qa } = useQueueSpace();
+  const KEY = [...QUEUE, 'backlog'];
   const queries = useQueryClient();
-  const backlog = useQuery({ queryKey: KEY, queryFn: api.queueBacklog });
+  const backlog = useQuery({ queryKey: KEY, queryFn: qa.queueBacklog });
   const [entries, setEntries] = useState<Entries | null>(null);
   const narrowed = whose !== 'all' || project !== '';
   const witness = q.me.startsWith('witness:') && !narrowed;
@@ -43,7 +42,7 @@ export function Backlog({ overview: q, names, cards, whose = 'all', project = ''
   }, [backlog.data]);
 
   const send = useMutation({
-    mutationFn: (next: Entries) => api.queueArrange(toArranged(next)),
+    mutationFn: (next: Entries) => qa.queueArrange(toArranged(next)),
     onSettled: () => void queries.invalidateQueries({ queryKey: QUEUE }),
   });
 
@@ -277,6 +276,7 @@ function Menu({ n, entries, batches, inBatch, onChange }: { n: number; entries: 
 
 /** A new numbered batch: a name (optional), its tasks, where it goes, and whether it opens now. */
 function NewBatch({ entries, tasks, onMade, act }: { entries: Entries; tasks: Map<number, QueueTask>; onMade: (next: Entries) => void; act: ReturnType<typeof useAct> }) {
+  const { api: qa } = useQueueSpace();
   const [shown, setShown] = useState(false);
   const [name, setName] = useState('');
   const [picked, setPicked] = useState<number[]>([]);
@@ -295,7 +295,7 @@ function NewBatch({ entries, tasks, onMade, act }: { entries: Entries; tasks: Ma
 
   const make = () =>
     void act.run(async () => {
-      const { number } = await api.queueMakeBatch(name.trim() || null);
+      const { number } = await qa.queueMakeBatch(name.trim() || null);
       const rest = picked.reduce((acc, n) => toBatch(acc, n, null).filter((e) => !(e.kind === 'task' && e.number === n)), entries);
       const batch: BacklogEntry = { kind: 'batch', number, name: name.trim() || null, open, top: false, tasks: picked };
       onMade(top ? [batch, ...rest] : [...rest, batch]);

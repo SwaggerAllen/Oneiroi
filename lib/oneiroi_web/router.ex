@@ -250,6 +250,77 @@ defmodule OneiroiWeb.Router do
         :promote
       )
 
+      # A succession workspace's own queue (sunna#135): the house queue's
+      # routes over its key, its roster's alone.
+      get("/residents/:id/succession/workspace/queue", QueueController, :show)
+      get("/residents/:id/succession/workspace/queue/waiting", QueueController, :waiting)
+      get("/residents/:id/succession/workspace/queue/activities", QueueController, :activities)
+      get("/residents/:id/succession/workspace/queue/tasks/:number", QueueController, :task_page)
+      post("/residents/:id/succession/workspace/queue/projects", QueueController, :open_project)
+
+      put(
+        "/residents/:id/succession/workspace/queue/projects/:slug/close",
+        QueueController,
+        :close_project
+      )
+
+      post(
+        "/residents/:id/succession/workspace/queue/templates",
+        QueueController,
+        :define_template
+      )
+
+      post("/residents/:id/succession/workspace/queue/tasks", QueueController, :open_task)
+      post("/residents/:id/succession/workspace/queue/tasks/:number/drop", QueueController, :drop)
+
+      post(
+        "/residents/:id/succession/workspace/queue/tasks/:number/archive",
+        QueueController,
+        :archive
+      )
+
+      put(
+        "/residents/:id/succession/workspace/queue/tasks/:number/layers",
+        QueueController,
+        :edit_layers
+      )
+
+      post(
+        "/residents/:id/succession/workspace/queue/tasks/:number/slots",
+        QueueController,
+        :fill_slot
+      )
+
+      post(
+        "/residents/:id/succession/workspace/queue/tasks/:number/documents",
+        QueueController,
+        :attach_document
+      )
+
+      post(
+        "/residents/:id/succession/workspace/queue/tasks/:number/documents/detach",
+        QueueController,
+        :detach_document
+      )
+
+      get(
+        "/residents/:id/succession/workspace/queue/documents/tasks",
+        QueueController,
+        :document_tasks
+      )
+
+      post(
+        "/residents/:id/succession/workspace/queue/tasks/:number/activities/:act/:move",
+        QueueController,
+        :move
+      )
+
+      post("/residents/:id/succession/workspace/queue/pause", QueueController, :pause)
+      post("/residents/:id/succession/workspace/queue/resume", QueueController, :resume)
+      get("/residents/:id/succession/workspace/queue/backlog", QueueController, :backlog)
+      put("/residents/:id/succession/workspace/queue/backlog", QueueController, :arrange)
+      post("/residents/:id/succession/workspace/queue/batches", QueueController, :make_batch)
+
       get("/residents/:id/succession/room", SuccessionController, :room)
       post("/residents/:id/succession/room", SuccessionController, :room_act)
       post("/residents/:id/succession/drafts", SuccessionController, :draft)

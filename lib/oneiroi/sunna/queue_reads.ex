@@ -19,6 +19,7 @@ defmodule Oneiroi.Sunna.QueueReads do
   alias Oneiroi.Sunna.Assignee
   alias Oneiroi.Sunna.Queue
   alias Oneiroi.Sunna.QueueGraph
+  alias Oneiroi.Sunna.QueueSpace
   alias Oneiroi.Sunna.QueueState
   alias Oneiroi.Sunna.QueueStore, as: S
 
@@ -27,9 +28,9 @@ defmodule Oneiroi.Sunna.QueueReads do
   @doc "The household a member actor is in, or nil."
   def household_of(%Actor{} = actor), do: Gaia.household_of(actor)
 
-  @doc "The members as the queue names them: `resident:<id>` or `witness:<id>`, with the house's name for each."
+  @doc "The members as the queue names them: `resident:<id>` or `witness:<id>`, with the house's name for each; a succession workspace's queue its roster (sunna#135)."
   def members(household_id) do
-    for m <- Gaia.household_members(household_id) do
+    for m <- QueueSpace.members(household_id) do
       %{
         assignee: "#{m.kind}:#{m.id}",
         kind: m.kind,

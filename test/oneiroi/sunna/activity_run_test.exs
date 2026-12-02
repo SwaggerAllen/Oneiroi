@@ -315,7 +315,7 @@ defmodule Oneiroi.Sunna.ActivityRunTest do
     assert %{activity_runs: []} = Sunna.work_line(ctx.id)
   end
 
-  # sunna#134 (task #21, 2026-12-01: 21.1, thrown back by a review's
+  # sunna#135 (task #21, 2026-12-01: 21.1, thrown back by a review's
   # changes, blocked out of runs a minute after it was taken).
   describe "a new round of an activity starts its count over" do
     test "thrown back by a review, its count starts over and the line takes it", ctx do

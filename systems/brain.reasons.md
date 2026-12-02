@@ -1081,3 +1081,6 @@ another house is on it and the house's own witness may not be. So the
 workspace gets its own topic checked against its roster, and the roster is
 read again at each notice, because a judge who steps off the panel should
 stop being told that anything moved there.
+
+## #146
+The witness's word was that the house's code carries a succession's weight whole cloth, and the queue is the house's largest piece of code; a second queue for a workspace would have been a second set of guards to keep in step. So the tools, the heads and the moves take the key they already took and learn what a workspace's key means: a citation of its own, a repository of its own, a promotion of its own. The house's calls are left exactly as they were, which is how the house's tests stay the proof.

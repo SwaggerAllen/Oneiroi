@@ -288,7 +288,7 @@ defmodule Oneiroi.Sunna.Events do
   end
 
   defmodule ActivityRunsRenewed do
-    # A new round of an activity (sunna#134): reopened, thrown back by a
+    # A new round of an activity (sunna#135): reopened, thrown back by a
     # review, moved to its own layer, blocked, failed or skipped, in a run
     # or out of one; its holder's count for it starts over. The
     # platform's, after the queue's move (`moved`, which).

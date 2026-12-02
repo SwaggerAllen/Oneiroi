@@ -458,6 +458,13 @@ defmodule Oneiroi.SimaQian do
     do: Repos.log({:household, household_id}, path, limit)
   )
 
+  @doc "The history of a succession workspace's repository (sima-qian#75), or one path in it, newest first, each commit with its author: its queue's heads (sunna#135)."
+  @spec workspace_log(String.t(), String.t() | nil, pos_integer()) ::
+          {:ok, [map()]} | {:error, term()}
+  defexport(workspace_log(workspace_id, path, limit),
+    do: Repos.workspace_log(workspace_id, path, limit)
+  )
+
   @doc "Recomputes the root over a resident's export and compares it with the last backup's."
   @spec attest(String.t(), Oneiroi.Actor.t()) ::
           {:ok, :held | :mismatch | :none} | {:error, term()}

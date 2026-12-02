@@ -531,6 +531,58 @@ export type SearchResult =
   | { type: 'scene'; ref: { day: string; id: string | null; path: string }; title: string; snippet: string; at: string | null; score: number | null }
   | { type: 'letter'; ref: { number: number }; title: string; snippet: string; at: string | null; score: number | null };
 
+/**
+ * The house queue's routes under a base (sunna#135): the house's own,
+ * `/v1/household/queue`, or a succession workspace's,
+ * `/v1/residents/<id>/succession/workspace/queue`, the same actions over
+ * the queue keyed on that workspace.
+ */
+export function queueRoutes(base: string) {
+  return {
+    queue: () => call<QueueOverview>('GET', base),
+    queueBacklog: () => call<QueueBacklog>('GET', `${base}/backlog`),
+    queueArrange: (entries: BacklogArranged[]) => call<{ ok: true }>('PUT', `${base}/backlog`, { entries }),
+    queueMakeBatch: (name: string | null) => call<{ number: number }>('POST', `${base}/batches`, { name }),
+    queueWaiting: (who?: string) => call<QueueWaiting>('GET', `${base}/waiting${who ? `?who=${encodeURIComponent(who)}` : ''}`),
+    queueActivities: (filter: { who?: string; view?: string[]; project?: string }) => {
+      const q = new URLSearchParams();
+      if (filter.who) q.set('who', filter.who);
+      if (filter.view && filter.view.length) q.set('view', filter.view.join(','));
+      if (filter.project) q.set('project', filter.project);
+      return call<QueueCard[]>('GET', `${base}/activities?${q.toString()}`);
+    },
+    queueTask: (n: number) => call<QueueTaskPage>('GET', `${base}/tasks/${n}`),
+    queueOpenProject: (slug: string, name: string) => call<{ ok: true }>('POST', `${base}/projects`, { slug, name }),
+    queueDefineTemplate: (name: string, from: string) => call<{ ok: true }>('POST', `${base}/templates`, { name, from }),
+    /** A template written whole (sunna#88): its name, title and layers of specs; a later one of the same name replaces it. */
+    queueSaveTemplate: (name: string, title: string, layers: QueueSpec[][]) => call<{ ok: true }>('POST', `${base}/templates`, { name, title, layers }),
+    queueOpenTask: (task: {
+      project: string;
+      slug: string;
+      title: string;
+      outcome: string;
+      template?: string;
+      owner?: string;
+      slots?: Record<string, string>;
+      start_layer?: number;
+      links?: string[];
+    }) => call<{ number: number }>('POST', `${base}/tasks`, task),
+    queueMove: (task: number, act: string, move: QueueMove, fields: Record<string, unknown> = {}) =>
+      call<{ ok: true }>('POST', `${base}/tasks/${task}/activities/${encodeURIComponent(act)}/${move}`, fields),
+    queueFillSlot: (task: number, slot: string, artifact: string) => call<{ ok: true }>('POST', `${base}/tasks/${task}/slots`, { slot, artifact }),
+    queueEditLayers: (task: number, layers: QueueEditEntry[][], note: string) =>
+      call<{ ok: true }>('PUT', `${base}/tasks/${task}/layers`, { layers, note }),
+    queueAttachDocument: (task: number, citation: string, role: string) => call<{ ok: true }>('POST', `${base}/tasks/${task}/documents`, { citation, role }),
+    queueDetachDocument: (task: number, citation: string) => call<{ ok: true }>('POST', `${base}/tasks/${task}/documents/detach`, { citation }),
+    queueDocumentTasks: (citation: string) => call<QueueTaskRef[]>('GET', `${base}/documents/tasks?citation=${encodeURIComponent(citation)}`),
+    queueDrop: (task: number, note: string) => call<{ ok: true }>('POST', `${base}/tasks/${task}/drop`, { note }),
+    /** Archives a task made by mistake (sunna#120): dropped first if open, then out of every list. */
+    queueArchive: (task: number, note: string) => call<{ ok: true }>('POST', `${base}/tasks/${task}/archive`, { note }),
+    queuePause: (note: string) => call<{ ok: true }>('POST', `${base}/pause`, { note }),
+    queueResume: (note: string) => call<{ ok: true }>('POST', `${base}/resume`, { note }),
+  };
+}
+
 export const api = {
   login: (email: string, password: string) =>
     call<{ account_id: string }>('POST', '/v1/session', { email, password }),
@@ -778,54 +830,15 @@ export const api = {
   /** The house's activity, envelopes only (seshat#92); one resident, or all. */
   householdActivity: (residentId?: string) =>
     call<{ activity: HouseActivity[] }>('GET', `/v1/household/activity${residentId ? `?resident_id=${encodeURIComponent(residentId)}` : ''}`),
-  // The house queue (sunna#80): one queue a household, every member's.
-  queue: () => call<QueueOverview>('GET', '/v1/household/queue'),
-  queueBacklog: () => call<QueueBacklog>('GET', '/v1/household/queue/backlog'),
-  queueArrange: (entries: BacklogArranged[]) => call<{ ok: true }>('PUT', '/v1/household/queue/backlog', { entries }),
-  queueMakeBatch: (name: string | null) => call<{ number: number }>('POST', '/v1/household/queue/batches', { name }),
-  queueWaiting: (who?: string) => call<QueueWaiting>('GET', `/v1/household/queue/waiting${who ? `?who=${encodeURIComponent(who)}` : ''}`),
-  queueActivities: (filter: { who?: string; view?: string[]; project?: string }) => {
-    const q = new URLSearchParams();
-    if (filter.who) q.set('who', filter.who);
-    if (filter.view && filter.view.length) q.set('view', filter.view.join(','));
-    if (filter.project) q.set('project', filter.project);
-    return call<QueueCard[]>('GET', `/v1/household/queue/activities?${q.toString()}`);
-  },
-  queueTask: (n: number) => call<QueueTaskPage>('GET', `/v1/household/queue/tasks/${n}`),
-  queueOpenProject: (slug: string, name: string) => call<{ ok: true }>('POST', '/v1/household/queue/projects', { slug, name }),
-  queueDefineTemplate: (name: string, from: string) => call<{ ok: true }>('POST', '/v1/household/queue/templates', { name, from }),
-  /** A template written whole (sunna#88): its name, title and layers of specs; a later one of the same name replaces it. */
-  queueSaveTemplate: (name: string, title: string, layers: QueueSpec[][]) => call<{ ok: true }>('POST', '/v1/household/queue/templates', { name, title, layers }),
-  queueOpenTask: (task: {
-    project: string;
-    slug: string;
-    title: string;
-    outcome: string;
-    template?: string;
-    owner?: string;
-    slots?: Record<string, string>;
-    start_layer?: number;
-    links?: string[];
-  }) => call<{ number: number }>('POST', '/v1/household/queue/tasks', task),
-  queueMove: (task: number, act: string, move: QueueMove, fields: Record<string, unknown> = {}) =>
-    call<{ ok: true }>('POST', `/v1/household/queue/tasks/${task}/activities/${encodeURIComponent(act)}/${move}`, fields),
-  queueFillSlot: (task: number, slot: string, artifact: string) => call<{ ok: true }>('POST', `/v1/household/queue/tasks/${task}/slots`, { slot, artifact }),
-  queueEditLayers: (task: number, layers: QueueEditEntry[][], note: string) =>
-    call<{ ok: true }>('PUT', `/v1/household/queue/tasks/${task}/layers`, { layers, note }),
-  queueAttachDocument: (task: number, citation: string, role: string) => call<{ ok: true }>('POST', `/v1/household/queue/tasks/${task}/documents`, { citation, role }),
-  queueDetachDocument: (task: number, citation: string) => call<{ ok: true }>('POST', `/v1/household/queue/tasks/${task}/documents/detach`, { citation }),
-  queueDocumentTasks: (citation: string) => call<QueueTaskRef[]>('GET', `/v1/household/queue/documents/tasks?citation=${encodeURIComponent(citation)}`),
+  // The house queue (sunna#80): one queue a household, every member's;
+  // a succession workspace's own queue has the same routes (sunna#135, `queueApi`).
+  ...queueRoutes('/v1/household/queue'),
   /** Around one document (the document screen): its threads, its tasks, and the review of it open for you. */
   documentContext: (citation: string) => call<DocumentContext>('GET', `/v1/documents/context?citation=${encodeURIComponent(citation)}`),
   // Her own threads (seshat#106, #107): the space she and her witness share.
   residentThread: (residentId: string, path: string) => call<ResidentThread>('GET', `/v1/residents/${residentId}/threads/read?path=${encodeURIComponent(path)}`),
   residentThreadPost: (residentId: string, post: { title?: string; content?: string; doc?: string }) => call<{ path: string }>('POST', `/v1/residents/${residentId}/threads`, post),
   residentThreadReply: (residentId: string, thread: string, content: string) => call<unknown>('POST', `/v1/residents/${residentId}/threads/replies`, { thread, content }),
-  queueDrop: (task: number, note: string) => call<{ ok: true }>('POST', `/v1/household/queue/tasks/${task}/drop`, { note }),
-  /** Archives a task made by mistake (sunna#120): dropped first if open, then out of every list. */
-  queueArchive: (task: number, note: string) => call<{ ok: true }>('POST', `/v1/household/queue/tasks/${task}/archive`, { note }),
-  queuePause: (note: string) => call<{ ok: true }>('POST', '/v1/household/queue/pause', { note }),
-  queueResume: (note: string) => call<{ ok: true }>('POST', '/v1/household/queue/resume', { note }),
   householdPost: (post: { title?: string; content: string; kind?: string; path?: string; doc?: string; ballot?: { bundle: BallotItem[]; term_days: number; note: string } }) =>
     call<{ path: string }>('POST', '/v1/household/posts', post),
   householdVote: (thread: string, vote: 'yes' | 'no', content: string) => call<{ number: number }>('POST', '/v1/household/votes', { thread, vote, content }),
