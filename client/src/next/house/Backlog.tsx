@@ -1,9 +1,10 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import type { BacklogEntry, BacklogFinished, QueueCard, QueueOverview, QueueTask } from '../../api/types';
 import { Field, Said } from '../settings/common';
 import * as css from '../settings/settings.css';
 import { useAct } from '../settings/useAct';
+import { useAction } from '../state/useAction';
 import { dropBefore, flip, moveEntry, moveTask, toArranged, toBatch, type Entries, type Move } from './backlogMoves';
 import { actName, backlogFor, holdersOf, nameOf, standingOf, type Names, type ShownEntry } from './queueText';
 import * as w from './work.css';
@@ -30,7 +31,6 @@ import { useWorkNav, workPath } from './workRoutes';
 export function Backlog({ overview: q, names, cards, whose = 'all', project = '' }: { overview: QueueOverview; names: Names; cards: QueueCard[]; whose?: string; project?: string }) {
   const { key: QUEUE, api: qa } = useQueueSpace();
   const KEY = [...QUEUE, 'backlog'];
-  const queries = useQueryClient();
   const backlog = useQuery({ queryKey: KEY, queryFn: qa.queueBacklog });
   const [entries, setEntries] = useState<Entries | null>(null);
   const narrowed = whose !== 'all' || project !== '';
@@ -41,14 +41,12 @@ export function Backlog({ overview: q, names, cards, whose = 'all', project = ''
     if (backlog.data) setEntries(backlog.data.entries);
   }, [backlog.data]);
 
-  const send = useMutation({
-    mutationFn: (next: Entries) => qa.queueArrange(toArranged(next)),
-    onSettled: () => void queries.invalidateQueries({ queryKey: QUEUE }),
-  });
+  // The order is shown at once; a refusal is not shown, and the queue is read again either way.
+  const send = useAction(QUEUE);
 
   const change = (next: Entries) => {
     setEntries(next);
-    send.mutate(next);
+    void send.run(() => qa.queueArrange(toArranged(next)).then(() => undefined));
   };
 
   if (backlog.isPending || !entries) return <p className={css.note}>Reading…</p>;

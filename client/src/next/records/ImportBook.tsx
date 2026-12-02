@@ -1,10 +1,11 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '../../api/client';
 import { ScrollArea } from '../shell/ScrollArea';
 import { useSubject } from '../state/resident';
 import * as css from './records.css';
 import { recordsKey } from './keys';
+import { useAction } from '../state/useAction';
 
 const RIGHTS: Record<string, string> = {
   'public-domain': 'Public domain',
@@ -21,19 +22,12 @@ const RIGHTS: Record<string, string> = {
  */
 export function ImportBook({ residentId, onImported, onBack }: { residentId: string; onImported: (path: string) => void; onBack: () => void }) {
   const { name: who } = useSubject();
-  const qc = useQueryClient();
   const books = useQuery({ queryKey: recordsKey(residentId, 'books'), queryFn: () => api.books(residentId) });
   const [file, setFile] = useState<File | null>(null);
   const [rights, setRights] = useState('');
   const [caveat, setCaveat] = useState('');
 
-  const send = useMutation({
-    mutationFn: () => api.importBook(residentId, file as File, rights, caveat.trim(), file?.name ?? ''),
-    onSuccess: (b) => {
-      void qc.invalidateQueries({ queryKey: recordsKey(residentId) });
-      onImported(`books/${b.slug}/manifest.md`);
-    },
-  });
+  const send = useAction(recordsKey(residentId));
 
   return (
     <ScrollArea label="Import a book">
@@ -57,11 +51,18 @@ export function ImportBook({ residentId, onImported, onBack }: { residentId: str
         </select>
         <input className={css.inputStacked} value={caveat} onChange={(e) => setCaveat(e.target.value)} placeholder="A caveat about its rights (optional)" aria-label="Caveat" />
         <div className={css.restore}>
-          <button type="button" className={css.action} disabled={!file || !rights || send.isPending} onClick={() => send.mutate()}>
-            {send.isPending ? 'Importing…' : 'Import it'}
+          <button
+            type="button"
+            className={css.action}
+            disabled={!file || !rights || send.busy}
+            onClick={() =>
+              void send.run(() => api.importBook(residentId, file as File, rights, caveat.trim(), file?.name ?? '').then((b) => onImported(`books/${b.slug}/manifest.md`)))
+            }
+          >
+            {send.busy ? 'Importing…' : 'Import it'}
           </button>
         </div>
-        {send.error && <p className={css.note}>{(send.error as Error).message}</p>}
+        {send.said && <p className={css.note}>{send.said.text}</p>}
         {(books.data?.books.length ?? 0) > 0 && (
           <>
             <h2 className={css.note} style={{ fontWeight: 600 }}>

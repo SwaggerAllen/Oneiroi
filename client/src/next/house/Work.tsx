@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { api } from '../../api/client';
 import type { QueueOverview } from '../../api/types';
@@ -17,6 +17,7 @@ import { queueApi, queueKey, QueueSpaceContext, useQueueSpace } from './queueSpa
 import { HOUSE_SPACE, useWorkspaceLive, type Space } from './space';
 import { parseWorkPath, useHouseLive, useWorkNav, workPath } from './workRoutes';
 import { settingsKey } from '../settings/keys';
+import { useAction } from '../state/useAction';
 
 /**
  * Work (screen:next-house, sunna#80, #90, #91; the queue mocks of
@@ -142,15 +143,15 @@ function TaskList({ overview: q, names }: { overview: QueueOverview; names: Name
  */
 function QueueSwitch({ overview: q }: { overview: QueueOverview }) {
   const { key: QUEUE, api: qa } = useQueueSpace();
-  const queries = useQueryClient();
   const [note, setNote] = useState('');
-  const flip = useMutation({
-    mutationFn: () => (q.paused ? qa.queueResume(note || 'running again') : qa.queuePause(note || 'paused')),
-    onSettled: () => {
-      setNote('');
-      void queries.invalidateQueries({ queryKey: QUEUE });
-    },
-  });
+  // Its refusal is not shown, as before: the switch reads the queue again either way.
+  const flip = useAction(QUEUE);
+  const flipIt = () =>
+    void flip.run(() =>
+      (q.paused ? qa.queueResume(note || 'running again') : qa.queuePause(note || 'paused'))
+        .then(() => undefined)
+        .finally(() => setNote('')),
+    );
   const witness = q.me.startsWith('witness:');
   return (
     <div className={w.segmented} role="group" aria-label="The house queue">
@@ -158,7 +159,7 @@ function QueueSwitch({ overview: q }: { overview: QueueOverview }) {
       {witness && (
         <>
           <input className={w.select} aria-label="Why (a note)" placeholder="Why (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
-          <button type="button" className={q.paused ? css.primary : css.secondary} disabled={flip.isPending} onClick={() => flip.mutate()}>
+          <button type="button" className={q.paused ? css.primary : css.secondary} disabled={flip.busy} onClick={flipIt}>
             {q.paused ? 'Resume' : 'Pause'}
           </button>
         </>

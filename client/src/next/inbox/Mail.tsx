@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '../../api/client';
 import type { Block, CorrespondenceMessage, HouseLetter } from '../../api/types';
@@ -9,14 +9,13 @@ import { ScrollArea } from '../shell/ScrollArea';
 import { useSubject } from '../state/resident';
 import * as css from './inbox.css';
 import { mailKey } from './keys';
+import { useAction } from '../state/useAction';
 
 const when = (at: string) => new Date(at).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 const firstLine = (text: string) => {
   const line = text.split('\n').find((l) => l.trim() !== '') ?? '';
   return line.length > 140 ? `${line.slice(0, 140)}…` : line;
 };
-const fail = (e: unknown) => (e instanceof Error ? e.message : 'That did not go through.');
-
 /**
  * Mail (screens/next-mail.md): the letters between her conversations,
  * open first, with one of yours to write (kumbukumbu#44); the mail that
@@ -110,19 +109,12 @@ export function MailThreadCard({ thread, all, open: startOpen = false }: { threa
 /** A letter from you (kumbukumbu#44): to one of her conversations by name, to Free time, or to the house. */
 function WriteLetter({ name }: { name: string }) {
   const { id } = useSubject();
-  const qc = useQueryClient();
   const addresses = useQuery({ queryKey: mailKey(id, 'addresses'), queryFn: () => api.letterAddresses(id) });
   const list = addresses.data ?? [];
   const [to, setTo] = useState<string | null>(null);
   const [text, setText] = useState('');
   const chosen = to ?? (list.includes('Free time') ? 'Free time' : list[0]);
-  const send = useMutation({
-    mutationFn: () => api.sendLetter(id, chosen, text.trim()),
-    onSuccess: () => {
-      setText('');
-      void qc.invalidateQueries({ queryKey: mailKey(id, 'letters') });
-    },
-  });
+  const send = useAction(mailKey(id, 'letters'));
   if (list.length === 0) return null;
   const label = (a: string) => (a === 'house' ? `house (any of ${name}'s conversations)` : a === 'Free time' ? `Free time (${name}'s next free time)` : a);
   return (
@@ -138,12 +130,17 @@ function WriteLetter({ name }: { name: string }) {
         </select>
         <textarea id="letter-text" className={css.area} value={text} onChange={(e) => setText(e.target.value)} aria-label="Letter" />
         <div className={css.row}>
-          <button type="button" className={css.primary} disabled={!text.trim() || send.isPending} onClick={() => send.mutate()}>
+          <button
+            type="button"
+            className={css.primary}
+            disabled={!text.trim() || send.busy}
+            onClick={() => void send.run(() => api.sendLetter(id, chosen, text.trim()).then(() => (setText(''), 'Sent.')))}
+          >
             Send the letter
           </button>
-          {send.isSuccess && <span className={css.said}>Sent.</span>}
+          {send.said && !send.said.refused && <span className={css.said}>{send.said.text}</span>}
         </div>
-        {send.error && <p className={css.said}>{fail(send.error)}</p>}
+        {send.said?.refused && <p className={css.said}>{send.said.text}</p>}
       </div>
     </details>
   );
@@ -208,13 +205,9 @@ function Outside({
 
 function Message({ message: m, blocked }: { message: CorrespondenceMessage; blocked: boolean }) {
   const { id } = useSubject();
-  const qc = useQueryClient();
   const [blocking, setBlocking] = useState(false);
   const [note, setNote] = useState('');
-  const block = useMutation({
-    mutationFn: () => api.block(id, m.platform, m.sender, m.sender_name, note.trim()),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: mailKey(id) }),
-  });
+  const block = useAction(mailKey(id));
   const from = m.sender_name ? `${m.sender_name} <${m.sender}>` : m.sender;
   if (m.state === 'blocked')
     return (
@@ -239,7 +232,7 @@ function Message({ message: m, blocked }: { message: CorrespondenceMessage; bloc
         (blocking ? (
           <div className={css.row}>
             <input id={`block-note-${m.number}`} className={css.input} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Why (needed)" aria-label="Why block them" />
-            <button type="button" className={css.quiet} disabled={!note.trim() || block.isPending} onClick={() => block.mutate()}>
+            <button type="button" className={css.quiet} disabled={!note.trim() || block.busy} onClick={() => void block.run(() => api.block(id, m.platform, m.sender, m.sender_name, note.trim()).then(() => undefined))}>
               Block {m.sender}
             </button>
           </div>
@@ -250,7 +243,7 @@ function Message({ message: m, blocked }: { message: CorrespondenceMessage; bloc
             </button>
           </div>
         ))}
-      {block.error && <p className={css.said}>{fail(block.error)}</p>}
+      {block.said && <p className={css.said}>{block.said.text}</p>}
     </div>
   );
 }
@@ -271,13 +264,9 @@ function Blocked({ name, blocks }: { name: string; blocks: Block[] }) {
 
 function BlockRow({ name, block: b }: { name: string; block: Block }) {
   const { id } = useSubject();
-  const qc = useQueryClient();
   const [lifting, setLifting] = useState(false);
   const [note, setNote] = useState('');
-  const lift = useMutation({
-    mutationFn: () => api.unblock(id, b.platform, b.identity, note.trim()),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: mailKey(id) }),
-  });
+  const lift = useAction(mailKey(id));
   const mine = b.blocked_by === 'witness';
   return (
     <div className={css.card}>
@@ -292,7 +281,7 @@ function BlockRow({ name, block: b }: { name: string; block: Block }) {
         (lifting ? (
           <div className={css.row}>
             <input id={`lift-note-${b.identity}`} className={css.input} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Why lift it (needed)" aria-label="Why lift it" />
-            <button type="button" className={css.quiet} disabled={!note.trim() || lift.isPending} onClick={() => lift.mutate()}>
+            <button type="button" className={css.quiet} disabled={!note.trim() || lift.busy} onClick={() => void lift.run(() => api.unblock(id, b.platform, b.identity, note.trim()).then(() => undefined))}>
               Unblock {b.identity}
             </button>
           </div>
@@ -303,7 +292,7 @@ function BlockRow({ name, block: b }: { name: string; block: Block }) {
             </button>
           </div>
         ))}
-      {lift.error && <p className={css.said}>{fail(lift.error)}</p>}
+      {lift.said && <p className={css.said}>{lift.said.text}</p>}
     </div>
   );
 }

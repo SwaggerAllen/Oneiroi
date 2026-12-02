@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api, type ContractVersion } from '../../api/client';
 import { Markdown } from '../chat/Markdown';
@@ -17,6 +17,7 @@ import * as css from './soul.css';
 import { memoryKey } from '../records/keys';
 import { soulKey } from './keys';
 import { residentsKey } from '../state/keys';
+import { useAction } from '../state/useAction';
 
 /**
  * Soul (ui-structures.md D): everything that rides every turn. The
@@ -238,27 +239,24 @@ function VersionBody({ v }: { v: ContractVersion }) {
 
 function OpenVersion({ v, name, inForce }: { v: ContractVersion; name: string; inForce: ContractVersion | null }) {
   const { id } = useSubject();
-  const queries = useQueryClient();
   const [mode, setMode] = useState<'read' | 'agree' | 'decline' | 'amend'>('read');
   const [note, setNote] = useState('');
   const [prose, setProse] = useState(v.prose);
-  const [said, setSaid] = useState<string | null>(null);
+  // Answering and amending are one action: the line under them is the last one's.
+  const act = useAction(soulKey(id, 'agreement'));
   // The answer closes the editor at once, whether or not the refreshed
   // agreement has arrived: the read can lag the write.
   const done = (words: string) => {
     setMode('read');
     setNote('');
-    setSaid(words);
-    return queries.invalidateQueries({ queryKey: soulKey(id, 'agreement') });
+    return words;
   };
-  const decide = useMutation({
-    mutationFn: (d: 'agree' | 'decline') => api.decideContract(id, v.version, d, note),
-    onSuccess: (_r, d) => done(d === 'agree' ? `You agreed to version ${v.version}.` : `You declined version ${v.version}; ${name} reads your note.`),
-  });
-  const amend = useMutation({
-    mutationFn: () => api.proposeContract(id, v.terms, prose, note),
-    onSuccess: (r) => done(`Version ${r.version} is proposed; ${name} decides.`),
-  });
+  const decide = (d: 'agree' | 'decline') =>
+    void act.run(() =>
+      api.decideContract(id, v.version, d, note).then(() => done(d === 'agree' ? `You agreed to version ${v.version}.` : `You declined version ${v.version}; ${name} reads your note.`)),
+    );
+  const amend = () => void act.run(() => api.proposeContract(id, v.terms, prose, note).then((r) => done(`Version ${r.version} is proposed; ${name} decides.`)));
+  const said = act.said && !act.said.refused ? act.said.text : null;
   const waitsOnWitness = v.proposed_by === 'resident';
 
   return (
@@ -313,17 +311,17 @@ function OpenVersion({ v, name, inForce }: { v: ContractVersion; name: string; i
               </>
             )}
             {mode === 'agree' && (
-              <button type="button" className={css.primary} disabled={!note.trim() || decide.isPending} onClick={() => decide.mutate('agree')}>
+              <button type="button" className={css.primary} disabled={!note.trim() || act.busy} onClick={() => decide('agree')}>
                 Agree with this note
               </button>
             )}
             {mode === 'decline' && (
-              <button type="button" className={css.secondary} disabled={!note.trim() || decide.isPending} onClick={() => decide.mutate('decline')}>
+              <button type="button" className={css.secondary} disabled={!note.trim() || act.busy} onClick={() => decide('decline')}>
                 Decline with this note
               </button>
             )}
             {mode === 'amend' && (
-              <button type="button" className={css.primary} disabled={!note.trim() || amend.isPending} onClick={() => amend.mutate()}>
+              <button type="button" className={css.primary} disabled={!note.trim() || act.busy} onClick={amend}>
                 Propose this version to {name}
               </button>
             )}
@@ -333,7 +331,7 @@ function OpenVersion({ v, name, inForce }: { v: ContractVersion; name: string; i
               </button>
             )}
           </div>
-          {(decide.error || amend.error) && <p className={css.note}>{((decide.error ?? amend.error) as Error).message}</p>}
+          {act.said?.refused && <p className={css.note}>{act.said.text}</p>}
         </div>
       )}
     </>

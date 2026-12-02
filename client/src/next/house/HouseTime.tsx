@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useAction, type Said } from '../state/useAction';
 import { useState } from 'react';
 import { api, type HouseActivity, type HouseBeats, type HouseCheckin } from '../../api/client';
 import { ScrollArea } from '../shell/ScrollArea';
@@ -45,12 +46,14 @@ export function HouseTime() {
 
 /** A write and what came of it, reading the house again after. */
 function useHouseWrite<T>(fn: (v: T) => Promise<unknown>) {
-  const queries = useQueryClient();
-  return useMutation({ mutationFn: fn, onSuccess: () => queries.invalidateQueries({ queryKey: [...HOUSE] }) });
+  // `useAction` on the house's root key (client#16); `done` runs once the write has gone through.
+  const action = useAction([...HOUSE]);
+  const write = (v: T, done?: () => void) => void action.run(() => fn(v).then(() => done?.()));
+  return { busy: action.busy, said: action.said, write };
 }
 
-function Failed({ error }: { error: Error | null }) {
-  return error ? <p className={css.note}>That didn't go through: {error.message}</p> : null;
+function Failed({ said }: { said: Said }) {
+  return said?.refused ? <p className={css.note}>That didn't go through: {said.text}</p> : null;
 }
 
 const keyOf = (label: string) =>
@@ -105,21 +108,19 @@ function Checkins({ checkins, zone }: { checkins: HouseCheckin[]; zone: string }
         aria-label="Add a house check-in"
         onSubmit={(e) => {
           e.preventDefault();
-          add.mutate(undefined, {
-            onSuccess: () => {
-              setLabel('');
-              setTime('');
-            },
+          add.write(undefined, () => {
+            setLabel('');
+            setTime('');
           });
         }}
       >
         <input className={css.time} value={label} maxLength={60} onChange={(e) => setLabel(e.target.value)} placeholder="Label" aria-label="Label" />
         <input type="time" className={css.time} value={time} onChange={(e) => setTime(e.target.value)} aria-label="Time" />
-        <button type="submit" className={css.addButton} disabled={!keyOf(label) || !isTime(time) || add.isPending}>
+        <button type="submit" className={css.addButton} disabled={!keyOf(label) || !isTime(time) || add.busy}>
           Add a check-in
         </button>
       </form>
-      <Failed error={add.error} />
+      <Failed said={add.said} />
     </section>
   );
 }
@@ -152,7 +153,7 @@ function Checkin({ c, day }: { c: HouseCheckin; day: string }) {
           aria-label={`Change ${c.label}`}
           onSubmit={(e) => {
             e.preventDefault();
-            save.mutate(undefined, { onSuccess: () => setEditing(false) });
+            save.write(undefined, () => setEditing(false));
           }}
         >
           <div className={css.addRow}>
@@ -160,14 +161,14 @@ function Checkin({ c, day }: { c: HouseCheckin; day: string }) {
             <input type="time" className={css.time} value={time} onChange={(e) => setTime(e.target.value)} aria-label="Time" />
           </div>
           <div className={css.addRow}>
-            <button type="submit" className={css.addButton} disabled={!label.trim() || !isTime(time) || save.isPending}>
+            <button type="submit" className={css.addButton} disabled={!label.trim() || !isTime(time) || save.busy}>
               Save
             </button>
             <button type="button" className={css.quiet} onClick={() => setEditing(false)}>
               Cancel
             </button>
           </div>
-          <Failed error={save.error} />
+          <Failed said={save.said} />
         </form>
       ) : (
         <div className={css.addRow}>
@@ -175,12 +176,12 @@ function Checkin({ c, day }: { c: HouseCheckin; day: string }) {
             Change
           </button>
           {/* A removal confirms once, in place, as a resident's own does. */}
-          <button type="button" className={css.quiet} disabled={remove.isPending} onClick={() => (confirming ? remove.mutate(undefined) : setConfirming(true))} onBlur={() => setConfirming(false)}>
+          <button type="button" className={css.quiet} disabled={remove.busy} onClick={() => (confirming ? remove.write(undefined) : setConfirming(true))} onBlur={() => setConfirming(false)}>
             {confirming ? `Delete ${c.label}` : 'Delete'}
           </button>
         </div>
       )}
-      <Failed error={remove.error} />
+      <Failed said={remove.said} />
     </div>
   );
 }
@@ -474,12 +475,12 @@ function GiveTurn({ b }: { b: HouseBeats }) {
   return (
     <div className={css.addRow}>
       {residents.map((r) => (
-        <button key={r.id} type="button" className={css.quiet} disabled={give.isPending || b.open_turn !== null} onClick={() => give.mutate(r.id)}>
+        <button key={r.id} type="button" className={css.quiet} disabled={give.busy || b.open_turn !== null} onClick={() => give.write(r.id)}>
           Give {r.name} a turn now
         </button>
       ))}
       {b.open_turn !== null && <span className={css.note}>Once the open turn ends.</span>}
-      <Failed error={give.error} />
+      <Failed said={give.said} />
     </div>
   );
 }
@@ -543,16 +544,16 @@ function Zone({ zone }: { zone: string }) {
             </option>
           ))}
         </select>
-        <button type="button" className={css.addButton} disabled={chosen === zone || set.isPending} onClick={() => set.mutate(chosen)}>
+        <button type="button" className={css.addButton} disabled={chosen === zone || set.busy} onClick={() => set.write(chosen)}>
           Set the zone
         </button>
         {device && device !== zone && (
-          <button type="button" className={css.quiet} onClick={() => set.mutate(device)}>
+          <button type="button" className={css.quiet} onClick={() => set.write(device)}>
             Use {device}
           </button>
         )}
       </div>
-      <Failed error={set.error} />
+      <Failed said={set.said} />
     </section>
   );
 }

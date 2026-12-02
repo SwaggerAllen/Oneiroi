@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '../../api/client';
 import type { CheckinPart, ScheduleCheckin, ScheduleToday } from '../../api/types';
@@ -7,6 +7,7 @@ import { useSubject } from '../state/resident';
 import { allZones, canAddSlot, deviceZone, isHours, isTime, isWindow, moveSlot, SLOTS } from './rules';
 import * as css from './time.css';
 import { timeKey } from './keys';
+import { useAction, type Said } from '../state/useAction';
 
 /**
  * Rhythm: the rules the calendar's events come from, edited in one place
@@ -17,9 +18,7 @@ import { timeKey } from './keys';
  */
 export function Rhythm() {
   const { id, name } = useSubject();
-  const queries = useQueryClient();
   const schedule = useQuery({ queryKey: timeKey(id, 'schedule'), queryFn: () => api.schedule(id) });
-  const refresh = () => queries.invalidateQueries({ queryKey: timeKey(id) });
   const s = schedule.data;
 
   return (
@@ -31,13 +30,13 @@ export function Rhythm() {
             <p className={css.note}>
               Every time here is {name}'s, in {s.timezone}.
             </p>
-            <Checkins s={s} refresh={refresh} />
+            <Checkins s={s} />
             <HouseCheckins catalog={s.checkin_parts ?? []} />
-            <FreeTime s={s} refresh={refresh} />
-            {s.rounds && <Rounds rounds={s.rounds} refresh={refresh} />}
-            <Quiet quiet={s.quiet} refresh={refresh} />
-            <Dates dates={s.dates} refresh={refresh} />
-            <Zone timezone={s.timezone} refresh={refresh} />
+            <FreeTime s={s} />
+            {s.rounds && <Rounds rounds={s.rounds} />}
+            <Quiet quiet={s.quiet} />
+            <Dates dates={s.dates} />
+            <Zone timezone={s.timezone} />
           </>
         )}
       </div>
@@ -45,15 +44,27 @@ export function Rhythm() {
   );
 }
 
-type Refresh = () => Promise<unknown>;
-
-/** A write and what came of it: the button's state and the line under it. */
-function useWrite<T>(fn: (v: T) => Promise<unknown>, refresh: Refresh) {
-  return useMutation({ mutationFn: fn, onSuccess: () => refresh() });
+/**
+ * A write and what came of it (client#16): `useAction` on the schedule's
+ * keys, so the button is busy while it runs and the schedule is read
+ * again after; `after` runs once it has gone through, and so does the
+ * `done` a call site gives.
+ */
+function useWrite<T>(fn: (v: T) => Promise<unknown>, after?: () => void) {
+  const { id } = useSubject();
+  const action = useAction(timeKey(id));
+  const write = (v: T, done?: () => void) =>
+    void action.run(() =>
+      fn(v).then(() => {
+        after?.();
+        done?.();
+      }),
+    );
+  return { busy: action.busy, said: action.said, write };
 }
 
-function Failed({ error }: { error: Error | null }) {
-  return error ? <p className={css.note}>That didn't go through: {error.message}</p> : null;
+function Failed({ said }: { said: Said }) {
+  return said?.refused ? <p className={css.note}>That didn't go through: {said.text}</p> : null;
 }
 
 /**
@@ -95,23 +106,10 @@ function HousePrompt({
   catalog: CheckinPart[];
 }) {
   const { id, name } = useSubject();
-  const queries = useQueryClient();
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(prompt);
   const [chosen, setChosen] = useState<string[]>(parts);
-  const save = useMutation({
-    mutationFn: () =>
-      api.setHousePrompt(
-        id,
-        keyName,
-        text,
-        catalog.map((p) => p.key).filter((k) => chosen.includes(k)),
-      ),
-    onSuccess: () => {
-      setEditing(false);
-      void queries.invalidateQueries({ queryKey: timeKey(id, 'house') });
-    },
-  });
+  const save = useAction(timeKey(id, 'house'));
   const carries = catalog.filter((p) => parts.includes(p.key)).map((p) => p.label);
   if (prompt) carries.unshift('your words');
 
@@ -128,7 +126,16 @@ function HousePrompt({
           aria-label={`${name}'s part in ${label}`}
           onSubmit={(e) => {
             e.preventDefault();
-            save.mutate();
+            void save.run(() =>
+              api
+                .setHousePrompt(
+                  id,
+                  keyName,
+                  text,
+                  catalog.map((p) => p.key).filter((k) => chosen.includes(k)),
+                )
+                .then(() => setEditing(false)),
+            );
           }}
         >
           <textarea
@@ -153,14 +160,14 @@ function HousePrompt({
             ))}
           </fieldset>
           <div className={css.addRow}>
-            <button type="submit" className={css.addButton} disabled={save.isPending}>
+            <button type="submit" className={css.addButton} disabled={save.busy}>
               Save
             </button>
             <button type="button" className={css.quiet} onClick={() => setEditing(false)}>
               Cancel
             </button>
           </div>
-          <Failed error={save.error} />
+          <Failed said={save.said} />
         </form>
       ) : (
         <div className={css.addRow}>
@@ -173,44 +180,42 @@ function HousePrompt({
   );
 }
 
-function Checkins({ s, refresh }: { s: ScheduleToday; refresh: Refresh }) {
+function Checkins({ s }: { s: ScheduleToday }) {
   const { id } = useSubject();
   const [label, setLabel] = useState('');
   const [time, setTime] = useState('');
-  const add = useWrite(() => api.addCheckin(id, label.trim(), time), refresh);
+  const add = useWrite(() => api.addCheckin(id, label.trim(), time));
   const fired = new Map(s.firings.map((f) => [f.key, f.outcome]));
   return (
     <section className={css.section} aria-label="Check-ins">
       <h2 className={css.headingWitness}>CHECK-INS</h2>
       <p className={css.note}>{s.next ? `Next: ${s.next.label} at ${s.next.time}${s.next.tomorrow ? ' tomorrow' : ''}.` : 'None set.'}</p>
       {s.checkins.map((c) => (
-        <Checkin key={c.key} c={c} today={fired.get(c.key) ?? null} catalog={s.checkin_parts ?? []} refresh={refresh} />
+        <Checkin key={c.key} c={c} today={fired.get(c.key) ?? null} catalog={s.checkin_parts ?? []} />
       ))}
       <form
         className={css.addRow}
         aria-label="Add a check-in"
         onSubmit={(e) => {
           e.preventDefault();
-          add.mutate(undefined, {
-            onSuccess: () => {
-              setLabel('');
-              setTime('');
-            },
+          add.write(undefined, () => {
+            setLabel('');
+            setTime('');
           });
         }}
       >
         <input className={css.time} value={label} maxLength={60} onChange={(e) => setLabel(e.target.value)} placeholder="Label" aria-label="Label" />
         <input type="time" className={css.time} value={time} onChange={(e) => setTime(e.target.value)} aria-label="Time" />
-        <button type="submit" className={css.addButton} disabled={!label.trim() || !isTime(time) || add.isPending}>
+        <button type="submit" className={css.addButton} disabled={!label.trim() || !isTime(time) || add.busy}>
           Add a check-in
         </button>
       </form>
-      <Failed error={add.error} />
+      <Failed said={add.said} />
     </section>
   );
 }
 
-function Checkin({ c, today, catalog, refresh }: { c: ScheduleCheckin; today: string | null; catalog: CheckinPart[]; refresh: Refresh }) {
+function Checkin({ c, today, catalog }: { c: ScheduleCheckin; today: string | null; catalog: CheckinPart[] }) {
   const { id, name } = useSubject();
   const [editing, setEditing] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -224,9 +229,8 @@ function Checkin({ c, today, catalog, refresh }: { c: ScheduleCheckin; today: st
         parts: catalog.map((p) => p.key).filter((k) => parts.includes(k)),
         prompt,
       }),
-    refresh,
   );
-  const remove = useWrite(() => api.deleteCheckin(id, c.key), refresh);
+  const remove = useWrite(() => api.deleteCheckin(id, c.key));
   const carries = catalog.filter((p) => (c.parts ?? ['dates']).includes(p.key)).map((p) => p.label);
   if (c.prompt) carries.unshift('your words');
 
@@ -246,7 +250,7 @@ function Checkin({ c, today, catalog, refresh }: { c: ScheduleCheckin; today: st
           aria-label={`Change ${c.label}`}
           onSubmit={(e) => {
             e.preventDefault();
-            save.mutate(undefined, { onSuccess: () => setEditing(false) });
+            save.write(undefined, () => setEditing(false));
           }}
         >
           <div className={css.addRow}>
@@ -275,14 +279,14 @@ function Checkin({ c, today, catalog, refresh }: { c: ScheduleCheckin; today: st
             ))}
           </fieldset>
           <div className={css.addRow}>
-            <button type="submit" className={css.addButton} disabled={!label.trim() || !isTime(time) || save.isPending}>
+            <button type="submit" className={css.addButton} disabled={!label.trim() || !isTime(time) || save.busy}>
               Save
             </button>
             <button type="button" className={css.quiet} onClick={() => setEditing(false)}>
               Cancel
             </button>
           </div>
-          <Failed error={save.error} />
+          <Failed said={save.said} />
         </form>
       ) : (
         <div className={css.addRow}>
@@ -290,21 +294,21 @@ function Checkin({ c, today, catalog, refresh }: { c: ScheduleCheckin; today: st
             Change
           </button>
           {/* A removal confirms once, in place: the button becomes its consequence (screens/schedule.md). */}
-          <button type="button" className={css.quiet} disabled={remove.isPending} onClick={() => (confirming ? remove.mutate(undefined) : setConfirming(true))} onBlur={() => setConfirming(false)}>
+          <button type="button" className={css.quiet} disabled={remove.busy} onClick={() => (confirming ? remove.write(undefined) : setConfirming(true))} onBlur={() => setConfirming(false)}>
             {confirming ? `Delete ${c.label}` : 'Delete'}
           </button>
         </div>
       )}
-      <Failed error={remove.error} />
+      <Failed said={remove.said} />
     </div>
   );
 }
 
-function FreeTime({ s, refresh }: { s: ScheduleToday; refresh: Refresh }) {
+function FreeTime({ s }: { s: ScheduleToday }) {
   const { id, name } = useSubject();
   const times = s.free_times.map((f) => f.time);
-  const set = useWrite((next: string[]) => api.setFreeTime(id, next), refresh);
-  const once = useWrite(({ time, day }: { time: string; day: string | null }) => api.addFreeTimeOnce(id, time, day), refresh);
+  const set = useWrite((next: string[]) => api.setFreeTime(id, next));
+  const once = useWrite(({ time, day }: { time: string; day: string | null }) => api.addFreeTimeOnce(id, time, day));
   const [adding, setAdding] = useState('');
   const [onceTime, setOnceTime] = useState('');
   const [onceDay, setOnceDay] = useState('');
@@ -322,7 +326,7 @@ function FreeTime({ s, refresh }: { s: ScheduleToday; refresh: Refresh }) {
             className={css.time}
             defaultValue={f.time}
             aria-label={`Move the ${f.time} slot`}
-            onBlur={(e) => isTime(e.target.value) && e.target.value !== f.time && !times.includes(e.target.value) && set.mutate(moveSlot(times, f.time, e.target.value))}
+            onBlur={(e) => isTime(e.target.value) && e.target.value !== f.time && !times.includes(e.target.value) && set.write(moveSlot(times, f.time, e.target.value))}
           />
         </label>
       ))}
@@ -332,8 +336,8 @@ function FreeTime({ s, refresh }: { s: ScheduleToday; refresh: Refresh }) {
           <button
             type="button"
             className={css.addButton}
-            disabled={!canAddSlot(times, adding) || set.isPending}
-            onClick={() => set.mutate([...times, adding], { onSuccess: () => setAdding('') })}
+            disabled={!canAddSlot(times, adding) || set.busy}
+            onClick={() => set.write([...times, adding], () => setAdding(''))}
           >
             Add a slot
           </button>
@@ -341,7 +345,7 @@ function FreeTime({ s, refresh }: { s: ScheduleToday; refresh: Refresh }) {
       ) : (
         <p className={css.note}>Four slots a day is the most there can be.</p>
       )}
-      <Failed error={set.error} />
+      <Failed said={set.said} />
       <p className={css.note}>Slots move; they never disappear. Only {name} can take one away.</p>
       <h2 className={css.headingHers}>ONCE</h2>
       {(s.free_time_once ?? []).length === 0 && <p className={css.note}>None ahead.</p>}
@@ -362,32 +366,27 @@ function FreeTime({ s, refresh }: { s: ScheduleToday; refresh: Refresh }) {
         <button
           type="button"
           className={css.addButton}
-          disabled={!isTime(onceTime) || once.isPending}
+          disabled={!isTime(onceTime) || once.busy}
           onClick={() =>
-            once.mutate(
-              { time: onceTime, day: onceDay || null },
-              {
-                onSuccess: () => {
-                  setOnceTime('');
-                  setOnceDay('');
-                },
-              },
-            )
+            once.write({ time: onceTime, day: onceDay || null }, () => {
+              setOnceTime('');
+              setOnceDay('');
+            })
           }
         >
           Add once
         </button>
       </div>
-      <Failed error={once.error} />
+      <Failed said={once.said} />
     </section>
   );
 }
 
-function Rounds({ rounds, refresh }: { rounds: NonNullable<ScheduleToday['rounds']>; refresh: Refresh }) {
+function Rounds({ rounds }: { rounds: NonNullable<ScheduleToday['rounds']> }) {
   const { id, name } = useSubject();
   const [every, setEvery] = useState(String(rounds.every_hours));
   const [waking, setWaking] = useState(rounds.waking ?? '');
-  const set = useWrite(({ e, w }: { e: number | null; w: string | null }) => api.setRounds(id, e, w), refresh);
+  const set = useWrite(({ e, w }: { e: number | null; w: string | null }) => api.setRounds(id, e, w));
   const on = rounds.every_hours > 0;
   const windowOk = rounds.waking_from_quiet || waking.trim() === '' || isWindow(waking.trim());
   return (
@@ -406,30 +405,30 @@ function Rounds({ rounds, refresh }: { rounds: NonNullable<ScheduleToday['rounds
         aria-label="Set rounds"
         onSubmit={(e) => {
           e.preventDefault();
-          set.mutate({ e: Number(every), w: rounds.waking_from_quiet ? null : waking.trim() || null });
+          set.write({ e: Number(every), w: rounds.waking_from_quiet ? null : waking.trim() || null });
         }}
       >
         <input className={css.time} inputMode="numeric" value={every} onChange={(e) => setEvery(e.target.value)} aria-label="Every (hours, 0 is off)" size={4} />
         {!rounds.waking_from_quiet && <input className={css.time} value={waking} onChange={(e) => setWaking(e.target.value)} placeholder="08:00-22:00" aria-label="Between (HH:MM-HH:MM)" />}
-        <button type="submit" className={css.addButton} disabled={!isHours(every) || !windowOk || set.isPending}>
+        <button type="submit" className={css.addButton} disabled={!isHours(every) || !windowOk || set.busy}>
           Set rounds
         </button>
         {!(rounds.every_default && rounds.waking_default) && (
-          <button type="button" className={css.quiet} onClick={() => set.mutate({ e: null, w: null })}>
+          <button type="button" className={css.quiet} onClick={() => set.write({ e: null, w: null })}>
             Back to the default
           </button>
         )}
       </form>
-      <Failed error={set.error} />
+      <Failed said={set.said} />
     </section>
   );
 }
 
-function Quiet({ quiet, refresh }: { quiet: ScheduleToday['quiet']; refresh: Refresh }) {
+function Quiet({ quiet }: { quiet: ScheduleToday['quiet'] }) {
   const { id } = useSubject();
   const [from, setFrom] = useState(quiet?.from ?? '');
   const [to, setTo] = useState(quiet?.to ?? '');
-  const set = useWrite(({ f, t }: { f: string | null; t: string | null }) => api.setQuietHours(id, f, t), refresh);
+  const set = useWrite(({ f, t }: { f: string | null; t: string | null }) => api.setQuietHours(id, f, t));
   return (
     <section className={css.section} aria-label="Quiet hours">
       <h2 className={css.heading}>QUIET HOURS</h2>
@@ -439,30 +438,30 @@ function Quiet({ quiet, refresh }: { quiet: ScheduleToday['quiet']; refresh: Ref
         aria-label="Set quiet hours"
         onSubmit={(e) => {
           e.preventDefault();
-          set.mutate({ f: from, t: to });
+          set.write({ f: from, t: to });
         }}
       >
         <input type="time" className={css.time} value={from} onChange={(e) => setFrom(e.target.value)} aria-label="From" />
         <input type="time" className={css.time} value={to} onChange={(e) => setTo(e.target.value)} aria-label="To" />
-        <button type="submit" className={css.addButton} disabled={!isTime(from) || !isTime(to) || set.isPending}>
+        <button type="submit" className={css.addButton} disabled={!isTime(from) || !isTime(to) || set.busy}>
           Set quiet hours
         </button>
         {quiet && (
-          <button type="button" className={css.quiet} onClick={() => set.mutate({ f: null, t: null })}>
+          <button type="button" className={css.quiet} onClick={() => set.write({ f: null, t: null })}>
             Clear
           </button>
         )}
       </form>
-      <Failed error={set.error} />
+      <Failed said={set.said} />
     </section>
   );
 }
 
-function Zone({ timezone, refresh }: { timezone: string; refresh: Refresh }) {
+function Zone({ timezone }: { timezone: string }) {
   const { id } = useSubject();
   const device = deviceZone();
   const [chosen, setChosen] = useState(timezone);
-  const set = useWrite((tz: string) => api.setTimezone(id, tz), refresh);
+  const set = useWrite((tz: string) => api.setTimezone(id, tz));
   return (
     <section className={css.section} aria-label="Time zone">
       <h2 className={css.heading}>TIME ZONE</h2>
@@ -478,16 +477,16 @@ function Zone({ timezone, refresh }: { timezone: string; refresh: Refresh }) {
             </option>
           ))}
         </select>
-        <button type="button" className={css.addButton} disabled={chosen === timezone || set.isPending} onClick={() => set.mutate(chosen)}>
+        <button type="button" className={css.addButton} disabled={chosen === timezone || set.busy} onClick={() => set.write(chosen)}>
           Set the zone
         </button>
         {device && device !== timezone && (
-          <button type="button" className={css.quiet} onClick={() => set.mutate(device)}>
+          <button type="button" className={css.quiet} onClick={() => set.write(device)}>
             Use {device}
           </button>
         )}
       </div>
-      <Failed error={set.error} />
+      <Failed said={set.said} />
     </section>
   );
 }
@@ -508,14 +507,14 @@ const dayOf = (iso: string) => iso.slice(0, 10);
  * in mind on the day; a check-in's "dates" part carries them. A date is a
  * day; it is stored as noon on it, so no zone moves it across midnight.
  */
-function Dates({ dates, refresh }: { dates: ScheduleToday['dates']; refresh: Refresh }) {
+function Dates({ dates }: { dates: ScheduleToday['dates'] }) {
   const { id, name } = useSubject();
   const [title, setTitle] = useState('');
   const [on, setOn] = useState('');
   const [kind, setKind] = useState('deadline');
   const add = useWrite(
     () => api.addDate(id, { title: title.trim(), on: `${on}T12:00:00Z`, kind }),
-    () => (setTitle(''), setOn(''), refresh()),
+    () => (setTitle(''), setOn('')),
   );
   const sorted = [...dates].sort((a, b) => a.days_to - b.days_to);
   return (
@@ -523,7 +522,7 @@ function Dates({ dates, refresh }: { dates: ScheduleToday['dates']; refresh: Ref
       <h2 className={css.headingWitness}>IMPORTANT DATES</h2>
       {sorted.length === 0 && <p className={css.note}>None yet. A deadline, an anniversary, a window: what {name} should count down to with you.</p>}
       {sorted.map((d) => (
-        <DateRow key={d.number} d={d} refresh={refresh} />
+        <DateRow key={d.number} d={d} />
       ))}
       <div className={css.addRow}>
         <input id="date-title" className={css.time} style={{ flex: '1 1 160px' }} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="What it is" aria-label="What it is" />
@@ -535,24 +534,24 @@ function Dates({ dates, refresh }: { dates: ScheduleToday['dates']; refresh: Ref
             </option>
           ))}
         </select>
-        <button type="button" className={css.addButton} disabled={!title.trim() || !on || add.isPending} onClick={() => add.mutate(undefined)}>
+        <button type="button" className={css.addButton} disabled={!title.trim() || !on || add.busy} onClick={() => add.write(undefined)}>
           Add the date
         </button>
       </div>
-      <Failed error={add.error} />
+      <Failed said={add.said} />
     </section>
   );
 }
 
-function DateRow({ d, refresh }: { d: ScheduleToday['dates'][number]; refresh: Refresh }) {
+function DateRow({ d }: { d: ScheduleToday['dates'][number] }) {
   const { id } = useSubject();
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState(d.title);
   const [on, setOn] = useState(dayOf(d.on));
   const [kind, setKind] = useState(d.kind);
   const [confirming, setConfirming] = useState(false);
-  const change = useWrite(() => api.changeDate(id, d.number, { title: title.trim(), on: `${on}T12:00:00Z`, kind }), () => (setEditing(false), refresh()));
-  const remove = useWrite(() => api.removeDate(id, d.number), refresh);
+  const change = useWrite(() => api.changeDate(id, d.number, { title: title.trim(), on: `${on}T12:00:00Z`, kind }), () => setEditing(false));
+  const remove = useWrite(() => api.removeDate(id, d.number));
   const label = KINDS.find((k) => k.kind === d.kind)?.label ?? d.kind;
   return (
     <div className={css.row} style={{ flexWrap: 'wrap', gap: 8 }}>
@@ -567,7 +566,7 @@ function DateRow({ d, refresh }: { d: ScheduleToday['dates'][number]; refresh: R
               </option>
             ))}
           </select>
-          <button type="button" className={css.addButton} disabled={!title.trim() || !on || change.isPending} onClick={() => change.mutate(undefined)}>
+          <button type="button" className={css.addButton} disabled={!title.trim() || !on || change.busy} onClick={() => change.write(undefined)}>
             Save
           </button>
           <button type="button" className={css.quiet} onClick={() => setEditing(false)}>
@@ -587,13 +586,13 @@ function DateRow({ d, refresh }: { d: ScheduleToday['dates'][number]; refresh: R
             <button type="button" className={css.quiet} onClick={() => setEditing(true)}>
               Change
             </button>
-            <button type="button" className={css.quiet} onClick={() => (confirming ? remove.mutate(undefined) : setConfirming(true))} onBlur={() => setConfirming(false)}>
+            <button type="button" className={css.quiet} onClick={() => (confirming ? remove.write(undefined) : setConfirming(true))} onBlur={() => setConfirming(false)}>
               {confirming ? 'Remove it' : 'Remove'}
             </button>
           </span>
         </>
       )}
-      <Failed error={change.error ?? remove.error} />
+      <Failed said={change.said ?? remove.said} />
     </div>
   );
 }

@@ -1,8 +1,8 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useSubject } from '../state/resident';
 import * as css from './soul.css';
 import { residentKey } from '../state/keys';
+import { useAction } from '../state/useAction';
 
 /**
  * A consent-shaped action: the button opens a note, and the action goes
@@ -29,17 +29,16 @@ export function NoteAction({
   optional?: boolean;
 }) {
   const { id } = useSubject();
-  const queries = useQueryClient();
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState('');
-  const act = useMutation({
-    mutationFn: () => run(note.trim()),
-    onSuccess: () => {
-      setOpen(false);
-      setNote('');
-      return queries.invalidateQueries({ queryKey: residentKey(id, ...area) });
-    },
-  });
+  const act = useAction(residentKey(id, ...area));
+  const go = () =>
+    void act.run(() =>
+      run(note.trim()).then(() => {
+        setOpen(false);
+        setNote('');
+      }),
+    );
   if (!open)
     return (
       <button type="button" className={primary ? css.primary : css.small} onClick={() => setOpen(true)}>
@@ -50,14 +49,14 @@ export function NoteAction({
     <div className={css.decision}>
       <textarea className={css.noteBox} value={note} onChange={(e) => setNote(e.target.value)} placeholder={placeholder} aria-label={`Note: ${label}`} rows={2} />
       <div className={css.buttons}>
-        <button type="button" className={css.primary} disabled={(!optional && !note.trim()) || act.isPending} onClick={() => act.mutate()}>
+        <button type="button" className={css.primary} disabled={(!optional && !note.trim()) || act.busy} onClick={go}>
           {confirm}
         </button>
         <button type="button" className={css.secondary} onClick={() => setOpen(false)}>
           Cancel
         </button>
       </div>
-      {act.error && <p className={css.note}>That didn't go through: {(act.error as Error).message}</p>}
+      {act.said && <p className={css.note}>That didn't go through: {act.said.text}</p>}
     </div>
   );
 }

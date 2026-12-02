@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { api } from '../../api/client';
 import { useSubject } from '../state/resident';
@@ -8,6 +8,7 @@ import { grid } from '../theme/grid';
 import { readOverride, writeOverride } from '../theme/useResidentTheme';
 import * as css from './overlays.css';
 import { residentKey } from '../state/keys';
+import { useAction } from '../state/useAction';
 
 const FIELDS: Array<{ key: keyof Seeds; label: (name: string) => string }> = [
   { key: 'ground', label: () => 'The ground' },
@@ -23,7 +24,6 @@ const FIELDS: Array<{ key: keyof Seeds; label: (name: string) => string }> = [
  */
 export function ThemeSheet() {
   const { id, name } = useSubject();
-  const queries = useQueryClient();
   const setTryOn = useShell((s) => s.setTryOn);
   const theme = useQuery({ queryKey: residentKey(id, 'theme'), queryFn: () => api.theme(id) });
   const [seeds, setSeedsLocal] = useState<Seeds | null>(null);
@@ -41,21 +41,18 @@ export function ThemeSheet() {
   }, [seeds, setTryOn]);
   useEffect(() => () => setTryOn(null), [setTryOn]);
 
-  const save = useMutation({
-    mutationFn: async () => {
-      if (!seeds) return;
+  const save = useAction(['device', 'theme-override', id], residentKey(id, 'theme'));
+  const saveIt = () =>
+    void save.run(async () => {
+      if (!seeds) return 'Kept.';
       if (device) {
         writeOverride(id, seeds);
       } else {
         writeOverride(id, null);
         await api.setTheme(id, seeds, note.trim() || undefined);
       }
-    },
-    onSuccess: () => {
-      void queries.invalidateQueries({ queryKey: ['device', 'theme-override', id] });
-      void queries.invalidateQueries({ queryKey: residentKey(id, 'theme') });
-    },
-  });
+      return 'Kept.';
+    });
 
   if (!seeds) return <p className={css.note}>Reading her theme…</p>;
   const derived = derive(seeds);
@@ -108,7 +105,7 @@ export function ThemeSheet() {
       {!device && (
         <input id="theme-note" className={css.answer} value={note} onChange={(e) => setNote(e.target.value)} placeholder="A note in THEME.md (optional)" aria-label="A note in THEME.md" />
       )}
-      <button type="button" className={css.primary} disabled={!derived.ok || save.isPending} onClick={() => save.mutate()}>
+      <button type="button" className={css.primary} disabled={!derived.ok || save.busy} onClick={saveIt}>
         {device ? 'Keep on this device' : `Save to ${name}'s THEME.md`}
       </button>
       {theme.data && (
@@ -116,8 +113,7 @@ export function ThemeSheet() {
           Back to THEME.md
         </button>
       )}
-      {save.isSuccess && <p className={css.note}>Kept.</p>}
-      {save.error && <p className={css.note}>{(save.error as Error).message}</p>}
+      {save.said && <p className={css.note}>{save.said.text}</p>}
     </div>
   );
 }
