@@ -1,8 +1,8 @@
 defmodule Oneiroi.Seshat.Household.Replies do
   @moduledoc """
   Replies (seshat#59, #60, #62, #63): a reply in words or a vote, its
-  stamp, the watch's poke, a ballot's waived term, and a refused
-  round-robin answer.
+  stamp, the watch's poke, a ballot's waived term, a refused round-robin
+  answer, and one the window closed under (brain#149).
 
   Its public functions are reached through `Oneiroi.Seshat.Household`,
   which carries their docs.
@@ -236,6 +236,25 @@ defmodule Oneiroi.Seshat.Household.Replies do
       "Your answer in your round-robin turn #{turn.turn_id} in #{turn.thread} could not be posted there for you: #{why} " <>
         "The turn is still yours until #{Files.iso(turn.expires_at)}: household_reply posts it yourself, household_skip passes it. " <>
         "What you said, kept here so it is not lost:\n\n" <> text
+
+    _ =
+      Kumbukumbu.send_letter(
+        turn.resident_id,
+        nil,
+        %{to: "Oneiroi chat", text: letter},
+        @rounds_actor
+      )
+
+    :ok
+  end
+
+  @doc false
+  def answer_kept(household_id, turn, text) do
+    letter =
+      "Not posted: your turn #{turn.turn_id} in #{turn.thread} (round #{turn.round}) closed at its window, #{Files.iso(turn.expires_at)}, before your answer was posted. Nothing of it reached the house; the turn is recorded as closed by its window, not as a pass. " <>
+        HouseholdRounds.ownership(household_id, turn.thread, turn.resident_id) <>
+        " Your answer is kept on the turn, and nothing posts it for you: to post it as it stands, household_reply with thread \"#{turn.thread}\" and kept: #{turn.turn_id}, in your turn there or once its rounds stop. To say something else, reply with content as always. What you said, kept:\n\n" <>
+        text
 
     _ =
       Kumbukumbu.send_letter(

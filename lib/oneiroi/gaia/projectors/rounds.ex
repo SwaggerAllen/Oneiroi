@@ -49,6 +49,28 @@ defmodule Oneiroi.Gaia.Projectors.Rounds do
     )
   end)
 
+  # Her wake's end after the window closed the turn (brain#149): what it
+  # composed, kept on the turn.
+  fold(%Events.RoundWakeEndedLate{} = e, _metadata, fn multi ->
+    Multi.update_all(
+      multi,
+      :late,
+      # oneiroi:allow projector_scope: the household's id is unique across the store, and a thread or turn is within it
+      from(t in RoundTurn, where: t.household_id == ^e.id and t.turn_id == ^e.turn_id),
+      set: [wake_ended_at: e.at, kept: e.kept, kept_ref: e.ref]
+    )
+  end)
+
+  fold(%Events.RoundKeptAnswerPosted{} = e, _metadata, fn multi ->
+    Multi.update_all(
+      multi,
+      :kept_posted,
+      # oneiroi:allow projector_scope: the household's id is unique across the store, and a thread or turn is within it
+      from(t in RoundTurn, where: t.household_id == ^e.id and t.turn_id == ^e.turn_id),
+      set: [kept_posted: e.number, kept_posted_at: e.at]
+    )
+  end)
+
   fold(%Events.RoundsStopped{} = e, _metadata, fn multi ->
     thread(multi, e, stopped: true, live_turn: nil)
   end)

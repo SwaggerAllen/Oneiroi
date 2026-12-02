@@ -31,7 +31,10 @@ defmodule Oneiroi.Gaia.Rounds do
   alias Oneiroi.Gaia.Error
   alias Oneiroi.Gaia.Events
 
-  defstruct id: nil, threads: %{}, live: %{}, next_turn: 1
+  # `closed`: turns the window ended `expired` whose wake has not yet
+  # said how it ended; `kept`: answers kept from such a wake, whose, and
+  # the reply each became once she posted it (brain#149).
+  defstruct id: nil, threads: %{}, live: %{}, next_turn: 1, closed: %{}, kept: %{}
 
   @orders ~w(least_recent most_recent random)
 
@@ -40,6 +43,8 @@ defmodule Oneiroi.Gaia.Rounds do
   def execute(%__MODULE__{} = r, %Commands.StartRounds{} = c), do: start(r, c)
   def execute(%__MODULE__{} = r, %Commands.SpendTurn{} = c), do: spend_turn(r, c)
   def execute(%__MODULE__{} = r, %Commands.EndRoundTurn{} = c), do: end_turn(r, c)
+  def execute(%__MODULE__{} = r, %Commands.EndRoundWakeLate{} = c), do: wake_late(r, c)
+  def execute(%__MODULE__{} = r, %Commands.MarkKeptAnswerPosted{} = c), do: kept_posted(r, c)
   def execute(%__MODULE__{} = r, %Commands.OptOutOfRounds{} = c), do: opt_out(r, c)
   def execute(%__MODULE__{} = r, %Commands.OptIntoRounds{} = c), do: opt_in(r, c)
 
@@ -113,6 +118,67 @@ defmodule Oneiroi.Gaia.Rounds do
 
       true ->
         r |> spend(c, c.turn_id, c.outcome) |> events()
+    end
+  end
+
+  # A wake that ended after its window closed the turn (brain#149): once
+  # per turn, and only for a turn the window ended; anything else (a
+  # turn she spent, one never issued, a second report) is nothing.
+  defp wake_late(r, c) do
+    case Map.get(r.closed, c.turn_id) do
+      nil ->
+        []
+
+      closed ->
+        kept = if is_binary(c.kept) and String.trim(c.kept) != "", do: c.kept
+
+        [
+          %Events.RoundWakeEndedLate{
+            actor: c.actor,
+            at: c.at,
+            id: r.id || c.id,
+            thread: closed.thread,
+            turn_id: c.turn_id,
+            resident_id: closed.resident_id,
+            round: closed.round,
+            kept: kept,
+            ref: c.ref
+          }
+        ]
+    end
+  end
+
+  # Her kept answer posted, by her (brain#149): hers, kept and not
+  # posted yet, each refused by its own check.
+  defp kept_posted(r, c) do
+    case Map.get(r.kept, c.turn_id) do
+      nil ->
+        {:error,
+         Error.new(:gaia_rounds_no_kept_answer, :gaia_rounds_kept_none, turn_id: c.turn_id)}
+
+      %{resident_id: owner} when owner != c.resident_id ->
+        {:error,
+         Error.new(:gaia_rounds_kept_not_hers, :gaia_rounds_kept_not_hers, turn_id: c.turn_id)}
+
+      %{posted: number} when is_integer(number) ->
+        {:error,
+         Error.new(:gaia_rounds_kept_posted, :gaia_rounds_kept_posted,
+           turn_id: c.turn_id,
+           number: number
+         )}
+
+      kept ->
+        [
+          %Events.RoundKeptAnswerPosted{
+            actor: c.actor,
+            at: c.at,
+            id: r.id || c.id,
+            thread: kept.thread,
+            turn_id: c.turn_id,
+            resident_id: c.resident_id,
+            number: c.number
+          }
+        ]
     end
   end
 
@@ -359,6 +425,19 @@ defmodule Oneiroi.Gaia.Rounds do
   def apply(%__MODULE__{} = r, %Events.RoundTurnSpent{} = e) do
     r = %{r | live: Map.delete(r.live, e.turn_id)}
 
+    r =
+      if e.outcome == "expired",
+        do: %{
+          r
+          | closed:
+              Map.put(r.closed, e.turn_id, %{
+                thread: e.thread,
+                resident_id: e.resident_id,
+                round: e.round
+              })
+        },
+        else: r
+
     update_thread(r, e.thread, fn t ->
       posted = e.outcome == "posted"
 
@@ -371,6 +450,27 @@ defmodule Oneiroi.Gaia.Rounds do
       }
     end)
   end
+
+  def apply(%__MODULE__{} = r, %Events.RoundWakeEndedLate{} = e) do
+    r = %{r | closed: Map.delete(r.closed, e.turn_id)}
+
+    if e.kept,
+      do: %{
+        r
+        | kept:
+            Map.put(r.kept, e.turn_id, %{
+              thread: e.thread,
+              resident_id: e.resident_id,
+              posted: nil
+            })
+      },
+      else: r
+  end
+
+  # Posted, it stays on the record as posted, so a second post of it is
+  # refused by name.
+  def apply(%__MODULE__{} = r, %Events.RoundKeptAnswerPosted{} = e),
+    do: %{r | kept: Map.update(r.kept, e.turn_id, %{posted: e.number}, &%{&1 | posted: e.number})}
 
   def apply(%__MODULE__{} = r, %Events.RoundTurnsGranted{} = e),
     do: update_thread(r, e.thread, &Map.put(&1, :granted, MapSet.new(e.residents || [])))

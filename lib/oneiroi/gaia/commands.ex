@@ -274,6 +274,17 @@ defmodule Oneiroi.Gaia.Commands do
     use Oneiroi.Command, fields: [:id, :turn_id, :outcome]
   end
 
+  # Her turn's wake ended after the window closed the turn (brain#149):
+  # `kept` the answer it composed, or nil; `ref` the wake's turn.
+  defmodule EndRoundWakeLate do
+    use Oneiroi.Command, fields: [:id, :turn_id, :kept, :ref]
+  end
+
+  # A kept answer of hers posted as reply `number` (brain#149).
+  defmodule MarkKeptAnswerPosted do
+    use Oneiroi.Command, fields: [:id, :turn_id, :resident_id, :number]
+  end
+
   defmodule OptOutOfRounds do
     use Oneiroi.Command, fields: [:id, :thread, :resident_id], bounds: [thread: 255]
   end

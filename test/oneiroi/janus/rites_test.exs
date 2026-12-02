@@ -241,6 +241,62 @@ defmodule Oneiroi.Janus.RitesTest do
            } = Janus.succession(id)
   end
 
+  # janus#122 (Lily's dry run, ruled by the witness): a turn the window
+  # closed is a loss, never a pass, in the record and in what she is told.
+  test "a room turn closed by its window is its own entry, apart from a pass and an unspent end; a late pass says so",
+       ctx do
+    id = ctx.id
+    assert %{room_turn: 1, episode: episode} = Janus.succession(id)
+    me = "witness:#{ctx.witness.id}"
+    scarlett = "resident:#{ctx.scarlett.id}"
+
+    # Her turn's window closes with nothing posted; nothing was said in
+    # the round, so the room stops.
+    :ok = Rites.timer(id, episode, "room_turn", 1)
+    assert %{room_turn: nil} = Janus.succession(id)
+
+    # A pass after it is refused as the closed turn it is, naming it.
+    assert {:error, %{kind: :janus_room_turn_closed, details: details}} =
+             Janus.room_act(id, "skip", nil, ctx.scarlett.actor)
+
+    assert details[:turn] == 1
+    assert details[:named] =~ "your turn 1 in the room closed at its window"
+    assert details[:named] =~ "no turn is live in the room now"
+
+    refusal = tool(ctx.scarlett, "succession_room", %{action: "skip", resident: "Lily"})
+    assert refusal =~ "closed at its window before this was posted"
+    assert refusal =~ "never as a pass"
+
+    # In the record: an expiry entry, never a skip.
+    assert [%{kind: "expiry", party: ^scarlett, text: expiry}] = Janus.room(id, me).turns_ended
+    assert expiry =~ "turn 1 (round 1) closed at its window"
+    assert Janus.room(id, me).posts == []
+
+    assert tool(ctx.scarlett, "succession_room", %{action: "read", resident: "Lily"}) =~
+             "closed by its window: turn 1"
+
+    # Her word into the stopped room is hers to give: it starts the next
+    # round, and the closed turn is behind her.
+    :ok = Janus.room_act(id, "say", "Back, and here it is.", ctx.scarlett.actor)
+    assert %{round: 2} = Janus.succession(id)
+
+    # A pass on her own live turn is a pass; a wake that ends unspent is
+    # its own entry, apart from both.
+    assert %{room_turn: n} = Janus.succession(id)
+    assert is_integer(n)
+
+    assert :ok =
+             WakeWorker.run(%{
+               "resident_id" => ctx.scarlett.id,
+               "note" => "Your turn.",
+               "for" => "room_turn:#{n}",
+               "of" => id
+             })
+
+    assert Enum.any?(Janus.room(id, me).turns_ended, &(&1.kind == "unspent"))
+    assert Enum.count(Janus.room(id, me).turns_ended, &(&1.kind == "expiry")) == 1
+  end
+
   @tag at: :deciding
   test "she reads interpretations, not numbers; nominates; the nominee reads, joins, meets her",
        ctx do

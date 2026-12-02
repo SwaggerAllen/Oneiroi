@@ -792,6 +792,9 @@ defmodule OneiroiWeb.SuccessionController do
                 },
             posts:
               Enum.map(room.posts, &Map.take(&1, [:number, :round, :party, :act, :text, :at])),
+            # Turns that ended unspent (janus#122): `expiry` or `unspent`.
+            turns_ended:
+              Enum.map(room.turns_ended, &Map.take(&1, [:seq, :kind, :party, :text, :at])),
             drafts:
               Enum.map(
                 room.drafts,

@@ -57,13 +57,17 @@ export function Deliberation({ s, p, path, back }: { s: Succession; p: Preparati
   );
 }
 
-type TimelineItem = { kind: 'post'; at: string; post: Room['posts'][number] } | { kind: 'draft'; at: string; draft: Room['drafts'][number] };
+type TimelineItem =
+  | { kind: 'post'; at: string; post: Room['posts'][number] }
+  | { kind: 'draft'; at: string; draft: Room['drafts'][number] }
+  | { kind: 'ended'; at: string; ended: NonNullable<Room['turns_ended']>[number] };
 
-/** The room's posts and drafts in the order they happened (janus#61). */
+/** The room's posts, drafts and unspent turns in the order they happened (janus#61, #122). */
 function timeline(room: Room): TimelineItem[] {
   const items: TimelineItem[] = [
     ...room.posts.map((post) => ({ kind: 'post' as const, at: post.at, post })),
     ...room.drafts.map((draft) => ({ kind: 'draft' as const, at: draft.at, draft })),
+    ...(room.turns_ended ?? []).map((ended) => ({ kind: 'ended' as const, at: ended.at, ended })),
   ];
   return items.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
 }
@@ -151,6 +155,15 @@ function Thread({ s, p, room }: { s: Succession; p: Preparation | undefined; roo
                 {item.post.text ? ` “${item.post.text}”` : ''}
               </span>
             )}
+          </article>
+        ) : item.kind === 'ended' ? (
+          // A turn closed by its window is a loss, never a pass (janus#122).
+          <article key={`e${item.ended.seq}`} className={css.post} aria-label={`${who.name(item.ended.party)}, a turn ended`}>
+            <span className={settingsCss.meta}>{who.name(item.ended.party) === 'you' ? 'You' : who.name(item.ended.party)}</span>
+            <span className={css.passed}>
+              {item.ended.kind === 'expiry' ? 'Window closed, nothing posted: ' : 'Turn ended, nothing done: '}
+              {item.ended.text}.
+            </span>
           </article>
         ) : (
           <article key={`d${item.draft.draft}`} className={`${css.post} ${css.now}`} aria-label={`Draft ${item.draft.draft}`}>

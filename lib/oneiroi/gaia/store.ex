@@ -294,7 +294,7 @@ defmodule Oneiroi.Gaia.Store do
   end
 
   defmodule RoundTurn do
-    @moduledoc "A turn issued in a round-robin thread (gaia#53): the token, whose, until when, and how it was spent."
+    @moduledoc "A turn issued in a round-robin thread (gaia#53): the token, whose, until when, how it was spent, and an answer the window closed under (brain#149)."
     use Ecto.Schema
     @primary_key false
     schema "gaia_round_turn" do
@@ -307,6 +307,15 @@ defmodule Oneiroi.Gaia.Store do
       field(:expires_at, :utc_datetime_usec)
       field(:outcome, :string)
       field(:spent_at, :utc_datetime_usec)
+      # A wake that ended after the window closed the turn (brain#149):
+      # when, the answer it composed and that was never posted (nil when
+      # it had none), its turn's ref, and the reply it became once she
+      # posted it herself. Her words: read by her alone.
+      field(:wake_ended_at, :utc_datetime_usec)
+      field(:kept, :string)
+      field(:kept_ref, :string)
+      field(:kept_posted, :integer)
+      field(:kept_posted_at, :utc_datetime_usec)
     end
   end
 

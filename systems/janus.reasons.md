@@ -341,3 +341,6 @@ A strong handler that shells out to git turns every strong dispatch on the platf
 
 ## #118
 Between the first attempt's failure and the second attempt's success, the page showed three steps as open that #39 refused, plus a failure and a retry card below them that was easy to miss, and her status said nothing of the fork at all. Each piece was true alone; together they read as "open, but you can't remake the fork". The state of the copy everything runs on belongs where the stage is said.
+
+## #122
+A room turn that ended unspent was in no view of the room: its posts showed a pass, and a turn the window closed left nothing, so a judge's lost turn and a judge's silence read the same as nothing at all, and a late word was refused as if the judge had never had a turn. Making each end its own entry, and the late refusal name the closed turn and whose turn it is now, keeps a loss from being read as a decision (or counted as one) without giving the window a second meaning. The words are not kept apart because in the room they only ever exist as the judge's own call, which the refusal leaves in their transcript.

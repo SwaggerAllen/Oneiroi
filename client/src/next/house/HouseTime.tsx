@@ -307,7 +307,7 @@ function activityLine(r: HouseActivity): { what: string; meta: string } {
     case 'token':
       return {
         what: `${who}: turn ${r.turn_id} in ${r.thread}, round ${r.round}`,
-        meta: r.outcome ? `${OUTCOMES[r.outcome] ?? r.outcome}${r.spent_at ? ` ${when(r.spent_at)}` : ''}` : `live until ${when(r.until)}`,
+        meta: r.outcome ? `${outcomeWords(r)}${r.spent_at ? ` ${when(r.spent_at)}` : ''}` : `live until ${when(r.until)}`,
       };
     case 'letter':
       return {
@@ -372,9 +372,22 @@ const OUTCOMES: Record<string, string> = {
   posted: 'replied',
   skipped: 'skipped',
   empty: 'woke and said nothing',
-  expired: 'let it pass',
+  // An expiry is a loss, never a decision (brain#149): not "let it pass".
+  expired: 'window closed, nothing posted',
   opted_out: 'opted out',
 };
+
+/**
+ * How a turn went, in words (brain#149): a skip is her pass, an expiry the
+ * window closing, and an expiry says how her wake ended after it.
+ */
+function outcomeWords(t: { outcome: string | null; closed_under?: 'answer' | 'none' | null; kept_posted?: number | null }): string {
+  if (t.outcome === 'expired' && t.closed_under === 'answer') {
+    return `window closed before her answer was posted; kept for her${t.kept_posted ? `, posted later as reply #${t.kept_posted}` : ''}`;
+  }
+  if (t.outcome === 'expired' && t.closed_under === 'none') return 'window closed; her wake then ended with nothing to post';
+  return OUTCOMES[t.outcome ?? ''] ?? t.outcome ?? '';
+}
 
 /**
  * Round-robin threads (gaia#53, seshat#89): the beats retire, and each
@@ -406,7 +419,7 @@ function Rounds({ b }: { b: HouseBeats }) {
           <span>
             {t.name ?? 'A resident'} · {t.thread}, round {t.round}
           </span>
-          <span className={css.meta}>{OUTCOMES[t.outcome ?? ''] ?? t.outcome}</span>
+          <span className={css.meta}>{outcomeWords(t)}</span>
         </div>
       ))}
       <p className={css.note}>

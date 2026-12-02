@@ -407,7 +407,20 @@ export interface HouseRoundThread {
 /** One row of the house's activity (seshat#92): envelopes only, never words. */
 export type HouseActivity =
   | { kind: 'wake' | 'mention' | 'held'; at: string; resident_id: string; name: string | null; channel: string; causes: Record<string, unknown>[]; delivered: boolean; read_at: string | null; wake_id: string }
-  | { kind: 'token'; at: string; resident_id: string; name: string | null; thread: string; round: number; turn_id: string; until: string; outcome: string | null; spent_at: string | null }
+  | {
+      kind: 'token';
+      at: string;
+      resident_id: string;
+      name: string | null;
+      thread: string;
+      round: number;
+      turn_id: string;
+      until: string;
+      outcome: string | null;
+      spent_at: string | null;
+      closed_under?: 'answer' | 'none' | null;
+      kept_posted?: number | null;
+    }
   | { kind: 'letter'; at: string; resident_id: string; name: string | null; number: number; from: string; to: string; in_reply_to: number | null; read_by: string[] };
 
 export interface HouseWorking {
@@ -428,6 +441,14 @@ export interface HouseRoundTurn {
   expires_at: string;
   outcome: 'posted' | 'skipped' | 'empty' | 'expired' | 'opted_out' | null;
   spent_at: string | null;
+  /**
+   * A turn its window closed (brain#149): `answer`, her wake ended after
+   * it with an answer composed and never posted, kept for her; `none`, it
+   * ended with nothing to post; null, no wake's end recorded. Never her words.
+   */
+  closed_under?: 'answer' | 'none' | null;
+  /** The reply her kept answer became, once she posted it herself. */
+  kept_posted?: number | null;
 }
 
 export interface HouseCheckin {

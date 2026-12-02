@@ -313,7 +313,11 @@ The witness's rulings the screens hold to:
     activity, the latest post or the room's opening when nobody has
     posted; worked out from the room's own times and ticking every half
     minute, "a new round is starting" once it is past ten);
-    every post (said, skipped as a real pass, rested, left) and every
+    every post (said, skipped as a real pass, rested, left), every turn
+    that ended with nothing posted, apart from a pass (janus#122: "Window
+    closed, nothing posted: turn N (round r) closed at its window…", or
+    "Turn ended, nothing done: …" when the judge's wake ended unspent),
+    and every
     draft of the recommendation, in the order they happened (janus#61,
     the witness, 2026-11-29): a draft's card says who drafted it, what it
     recommends or that it withholds, its basis, "k of n endorse", and

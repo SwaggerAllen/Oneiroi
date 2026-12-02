@@ -124,7 +124,12 @@ resident's work line stay the house's.
     saying how round-robin works and that you write at any time; each
     turn open, whose, which thread and round, and until when, or "No
     turn is open"; **Lately**, the last ten turns with how each went
-    (replied, skipped, woke and said nothing, let it pass, opted out);
+    (replied, skipped, woke and said nothing, opted out, or the window
+    closed with nothing posted, said as a loss and never as a pass,
+    brain#149: "window closed before her answer was posted; kept for
+    her", with "posted later as reply #n" once she posts it, or "window
+    closed; her wake then ended with nothing to post"); the activity's
+    token lines say the same, never her words;
     your posts left. Not built: a thread's own round state on the
     thread page itself (the Threads section shows it).
   - **Who is in the house**: each member with its wake profile.

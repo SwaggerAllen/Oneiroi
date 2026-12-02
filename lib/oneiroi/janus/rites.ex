@@ -405,6 +405,14 @@ defmodule Oneiroi.Janus.Rites do
         %{
           succession: row,
           posts: Store.posts(row.episode),
+          # Each turn that ended unspent (janus#122): closed by its window
+          # (`expiry`) or her wake over with nothing done (`unspent`).
+          turns_ended:
+            for(
+              e <- Store.thread(row.episode, "deliberation"),
+              e.kind in ["expiry", "unspent"],
+              do: e
+            ),
           drafts: Store.drafts(row.episode),
           runs: runs,
           judgments: judgments,

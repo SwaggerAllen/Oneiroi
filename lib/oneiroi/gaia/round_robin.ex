@@ -62,6 +62,30 @@ defmodule Oneiroi.Gaia.RoundRobin do
         outcome: outcome
       })
 
+  @doc "Her turn's wake ended after the window closed it (brain#149): what it composed, kept, or nil."
+  def wake_late(household_id, turn_id, kept, ref, %Actor{} = actor),
+    do:
+      RoundsRouter.dispatch_sited(%Commands.EndRoundWakeLate{
+        actor: actor,
+        at: Clock.now(),
+        id: household_id,
+        turn_id: turn_id,
+        kept: kept,
+        ref: ref
+      })
+
+  @doc "Her kept answer posted by her as reply `number` (brain#149)."
+  def kept_posted(household_id, turn_id, resident_id, number, %Actor{} = actor),
+    do:
+      RoundsRouter.dispatch_sited(%Commands.MarkKeptAnswerPosted{
+        actor: actor,
+        at: Clock.now(),
+        id: household_id,
+        turn_id: turn_id,
+        resident_id: resident_id,
+        number: number
+      })
+
   def opt_out(household_id, thread, resident_id, %Actor{} = actor),
     do:
       RoundsRouter.dispatch_sited(%Commands.OptOutOfRounds{
@@ -112,6 +136,21 @@ defmodule Oneiroi.Gaia.RoundRobin do
           where: t.household_id == ^household_id,
           order_by: [desc: t.issued_at],
           limit: ^limit
+        )
+      )
+    end)
+  end
+
+  @doc "Her answers kept from turns the window closed (brain#149), newest first: posted or not."
+  def kept(household_id, resident_id) do
+    Scope.platform(fn ->
+      Repo.all(
+        from(t in Store.RoundTurn,
+          where:
+            t.household_id == ^household_id and t.resident_id == ^resident_id and
+              not is_nil(t.kept),
+          order_by: [desc: t.issued_at],
+          limit: 20
         )
       )
     end)

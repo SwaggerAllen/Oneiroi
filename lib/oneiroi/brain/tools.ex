@@ -434,6 +434,12 @@ defmodule Oneiroi.Brain.Tools do
       String.starts_with?(name, "queue_") and String.trim(words) == "" ->
         :ok
 
+      # A kept answer carries no words of this turn's: its own are checked
+      # against the turn that composed them, as the post for her would
+      # have been (brain#149, kumbukumbu#81).
+      name == "household_reply" and args["kept"] != nil and String.trim(words) == "" ->
+        :ok
+
       true ->
         checked_words(turn, audience, words)
     end

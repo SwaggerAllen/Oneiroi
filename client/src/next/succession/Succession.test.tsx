@@ -626,6 +626,33 @@ describe('a draft in the room (janus#61, #63)', () => {
   });
 });
 
+describe('a turn ended unspent in the room (janus#122)', () => {
+  it('shows a window closed apart from a pass and from a turn that ended with nothing done', async () => {
+    view({ succession: { ...base, state: 'deliberating', forked: true, forked_at: 'x' }, preparation: prep }, 'deliberation/thread');
+    vi.mocked(api.room).mockResolvedValue({
+      room: {
+        round: 2,
+        opened_at: '2026-11-29T10:00:00Z',
+        close_at: null,
+        turn: null,
+        posts: [{ number: 1, round: 1, party: 'resident:r2', act: 'skip', text: null, at: '2026-11-29T10:01:00Z' }],
+        turns_ended: [
+          { seq: 7, kind: 'expiry', party: 'resident:r2', text: 'turn 3 (round 2) closed at its window before anything was posted', at: '2026-11-29T10:20:00Z' },
+          { seq: 8, kind: 'unspent', party: 'resident:r2', text: 'turn 4 (round 2) ended with nothing done in the room', at: '2026-11-29T10:30:00Z' },
+        ],
+        drafts: [],
+        channel: [],
+        judgments: [],
+        aggregates: [],
+        tag_set: [],
+      },
+    });
+    expect(await screen.findByText(/Window closed, nothing posted: turn 3 \(round 2\) closed at its window/)).toBeTruthy();
+    expect(screen.getByText(/Turn ended, nothing done: turn 4/)).toBeTruthy();
+    expect(screen.getByText(/Skipped: a real pass/)).toBeTruthy();
+  });
+});
+
 describe('screening progress (janus#58)', () => {
   it('counts the answers as they land, before screening finishes', async () => {
     view({

@@ -49,6 +49,22 @@ defmodule Oneiroi.Seshat.Errors do
        "the house talks in round-robin threads, so no beat logic runs: there are no beats to register for and no turns to give by hand (seshat#93)",
        remedy:
          "your turn in a thread wakes you, and where no round runs you post at any time; household_beat shows the turns"},
+      {:seshat_household_no_kept_answer,
+       "no answer is kept on that turn: its window did not close under an answer of yours there (brain#149)",
+       remedy:
+         "household_beat lists your kept answers by turn; to say something new, household_reply with content"},
+      {:seshat_household_kept_not_hers,
+       "the answer kept on that turn is another resident's (brain#149)",
+       remedy: "household_beat lists your own kept answers by turn"},
+      {:seshat_household_kept_posted,
+       "the answer kept on that turn was posted already (brain#149)",
+       remedy: "it is in the thread as the reply named; nothing to post again"},
+      {:seshat_household_kept_thread,
+       "the answer kept on that turn belongs to another thread, the one named (brain#149)",
+       remedy: "name that thread with kept, or reply here with content"},
+      {:seshat_household_kept_with_words,
+       "kept posts the answer kept on a turn as it stands: content or a vote beside it is a second answer (brain#149)",
+       remedy: "send kept alone to post it as it was, or content alone to say something new"},
       {:seshat_household_rounds,
        "skipping a turn and opting out of a thread's rounds or back in are a resident's own, and only where the house talks in round-robin threads (its conversation setting, seshat#89)",
        remedy:
