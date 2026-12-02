@@ -45,19 +45,22 @@ defmodule Oneiroi.Janus.StepThreads do
   end
 
   @impl Commanded.Event.Handler
-  def handle(%{id: id, episode: episode} = e, metadata) when is_binary(id) do
+  def handle(%{id: id, episode: episode} = e, metadata) when is_binary(id),
+    do: written(fn -> entry_for(id, episode, e, metadata) end)
+
+  def handle(_event, _metadata), do: :ok
+
+  defp entry_for(id, episode, e, metadata) do
     with %{step: step} = row <- Threads.row_for(e),
          step when step in @steps <- step(step, e),
          ws = Roster.workspace_id(id, episode),
          %{state: "open"} <- Gaia.workspace(ws) do
       entry = entry(id, row, e, Map.get(metadata, :event_number, 0))
-      written(fn -> Seshat.succession_step_write(ws, step, entry) end)
+      Seshat.succession_step_write(ws, step, entry)
     else
       _not_a_step -> :ok
     end
   end
-
-  def handle(_event, _metadata), do: :ok
 
   # An entry the repository would not take is said and passed over, never
   # a crash (janus#117): eventual, a raise here would replay the same event
@@ -71,6 +74,11 @@ defmodule Oneiroi.Janus.StepThreads do
   rescue
     exception ->
       not_written(Error.caught(:janus_dispatch_failed, :janus_step_thread_raised, exception))
+  catch
+    # A connection gone under it (its pool's owner stopped, a checkout
+    # timed out) exits rather than raises: the same, passed over.
+    :exit, reason ->
+      not_written(Error.caught(:janus_dispatch_failed, :janus_step_thread_exited, reason))
   end
 
   defp not_written(reason) do
