@@ -86,6 +86,8 @@ defmodule Oneiroi.Janus.Store do
       field(:recommendation_model, :string)
       field(:recommendation_basis, :string)
       field(:recommendation_withheld, :boolean)
+      # The adopted draft's number (janus#121), nil before it was kept.
+      field(:recommendation_draft, :integer)
       field(:attempt, :integer)
       field(:nominee, :string)
       field(:nominated_note, :string)
@@ -425,6 +427,17 @@ defmodule Oneiroi.Janus.Store do
       field(:party, :string)
       field(:act, :string)
       field(:text, :string)
+      # A correction's own (janus#121): what it corrects and its three
+      # statements; on any post, the corrections of it, by number.
+      field(:post, :integer)
+      field(:draft, :integer)
+      field(:question, :integer)
+      field(:letter, :string)
+      field(:run, :integer)
+      field(:claim, :string)
+      field(:evidence, :string)
+      field(:consequence, :string)
+      field(:corrected_by, {:array, :integer}, default: [])
       field(:at, :utc_datetime_usec)
     end
 
@@ -443,6 +456,8 @@ defmodule Oneiroi.Janus.Store do
       field(:model, :string)
       field(:basis, :string)
       field(:endorsed, {:array, :string}, default: [])
+      # Its corrections' post numbers (janus#121).
+      field(:corrected_by, {:array, :integer}, default: [])
       field(:at, :utc_datetime_usec)
     end
 

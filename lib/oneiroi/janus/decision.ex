@@ -31,6 +31,7 @@ defmodule Oneiroi.Janus.Decision do
   import Oneiroi.Janus.Stamp, only: [stamped: 3]
 
   @acts ["say", "skip", "rest", "leave"]
+  @correction_fields [:claim, :evidence, :consequence]
   @withheld "withheld because explaining it would disclose the original's own scores"
   @text_chars 4_000
   @call_after_seconds 50 * 60
@@ -119,6 +120,17 @@ defmodule Oneiroi.Janus.Decision do
 
     case room_refusal(cur, me, c) do
       nil -> posted(cur, me, c)
+      refusal -> {:error, refusal}
+    end
+  end
+
+  # A correction (janus#121): a judge's own post, draft or judgment
+  # corrected in place, the original never touched.
+  def execute(cur, %Commands.CorrectInRoom{} = c) do
+    me = party(c.actor)
+
+    case correction_refusal(cur, me, c) do
+      nil -> corrected(cur, me, c)
       refusal -> {:error, refusal}
     end
   end
@@ -660,6 +672,7 @@ defmodule Oneiroi.Janus.Decision do
           drafts: %{},
           next_draft: 1,
           posts: 0,
+          authors: %{},
           opened_at: e.at,
           close_at: nil,
           turn: nil,
@@ -741,6 +754,7 @@ defmodule Oneiroi.Janus.Decision do
             active: active,
             drafts: drafts,
             posts: e.number,
+            authors: Map.put(room.authors, e.number, e.party),
             quiet: false,
             turn: turn,
             left: left
@@ -755,11 +769,25 @@ defmodule Oneiroi.Janus.Decision do
           cur.room
           | drafts:
               Map.put(cur.room.drafts, e.draft, %{
+                party: e.party,
                 model: e.model,
                 basis: e.basis,
                 endorsed: MapSet.new()
               }),
             next_draft: e.draft + 1
+        }
+    }
+
+  # A correction is a post of its own (janus#121): numbered with the
+  # room's posts and its author's, spending no turn and changing no rest.
+  def apply(cur, %Events.RoomCorrected{} = e),
+    do: %{
+      cur
+      | room: %{
+          cur.room
+          | posts: e.number,
+            authors: Map.put(cur.room.authors, e.number, e.party),
+            quiet: false
         }
     }
 
@@ -935,6 +963,169 @@ defmodule Oneiroi.Janus.Decision do
       end
 
     starts ++ [post | tail]
+  end
+
+  # A correction's checks, each named (janus#121), in order: in the
+  # room; naming what it corrects; its three statements; then that what
+  # it names is there and is the corrector's own. The first that fires
+  # is the refusal.
+  defp correction_refusal(cur, me, c),
+    do:
+      Enum.find_value(
+        [
+          &in_room/3,
+          &target_named/3,
+          &stated/3,
+          &post_owned/3,
+          &draft_owned/3,
+          &judgment_owned/3
+        ],
+        & &1.(cur, me, c)
+      )
+
+  defp in_room(cur, me, _c) do
+    if cur.state != :deliberating or me not in cur.room.active,
+      do: Error.new(:janus_not_in_the_room, :janus_correct_party)
+  end
+
+  defp target_named(_cur, _me, c) do
+    cond do
+      is_nil(c.post) and is_nil(c.draft) and is_nil(c.run) ->
+        Error.new(:janus_correction_invalid, :janus_correct_target_none,
+          named:
+            "a correction names what it corrects: a post or a draft of yours by its number, or a judgment of yours by question and letter"
+        )
+
+      not is_nil(c.post) and not is_nil(c.draft) ->
+        Error.new(:janus_correction_invalid, :janus_correct_target_both,
+          named: "a correction corrects one post or one draft, and this one names both"
+        )
+
+      true ->
+        nil
+    end
+  end
+
+  defp stated(_cur, _me, c) do
+    missing = for f <- @correction_fields, not stated?(Map.get(c, f)), do: f
+    long = for f <- @correction_fields, too_long?(Map.get(c, f)), do: f
+
+    cond do
+      missing != [] ->
+        Error.new(:janus_correction_invalid, :janus_correct_fields,
+          missing: missing,
+          named:
+            "a correction states the wrong claim as you now state it, the evidence that changed it and the revised consequence, and this one has #{correction_fields(missing)}"
+        )
+
+      long != [] ->
+        Error.new(:janus_text_invalid, :janus_correct_text, too_long: long, at_most: @text_chars)
+
+      true ->
+        nil
+    end
+  end
+
+  defp post_owned(_cur, _me, %{post: nil}), do: nil
+
+  defp post_owned(cur, me, c) do
+    case Map.fetch(cur.room.authors, c.post) do
+      :error ->
+        Error.new(:janus_no_such_post, :janus_correct_post_none,
+          post: c.post,
+          named: "the room has no post ##{c.post}; it has #{posts_words(cur.room.posts)}"
+        )
+
+      {:ok, ^me} ->
+        nil
+
+      {:ok, _other} ->
+        Error.new(:janus_not_your_post, :janus_correct_post_theirs,
+          post: c.post,
+          named: "post ##{c.post} is another judge's; a correction corrects your own"
+        )
+    end
+  end
+
+  defp draft_owned(_cur, _me, %{draft: nil}), do: nil
+
+  defp draft_owned(cur, me, c) do
+    case Map.fetch(cur.room.drafts, c.draft) do
+      :error ->
+        Error.new(:janus_no_such_draft, :janus_correct_draft_none, draft: c.draft)
+
+      {:ok, %{party: ^me}} ->
+        nil
+
+      {:ok, _other} ->
+        Error.new(:janus_not_your_post, :janus_correct_draft_theirs,
+          draft: c.draft,
+          named: "draft #{c.draft} is another judge's; a correction corrects your own"
+        )
+    end
+  end
+
+  defp judgment_owned(_cur, _me, %{run: nil}), do: nil
+
+  defp judgment_owned(cur, me, c) do
+    unless Map.has_key?(cur.judgments, {me, c.run}),
+      do:
+        Error.new(:janus_no_such_answer, :janus_correct_judgment,
+          named:
+            "you recorded no judgment of answer #{c.letter} on question #{c.question}, so there is none of yours to correct"
+        )
+  end
+
+  defp stated?(t), do: is_binary(t) and String.trim(t) != ""
+  defp too_long?(t), do: is_binary(t) and String.length(t) > @text_chars
+
+  defp correction_fields(missing) do
+    words = Enum.map(missing, &"no #{&1}")
+
+    case words do
+      [one] -> one
+      _many -> Enum.join(Enum.drop(words, -1), ", ") <> " and " <> List.last(words)
+    end
+  end
+
+  defp posts_words(0), do: "none yet"
+  defp posts_words(1), do: "post #1 only"
+  defp posts_words(n), do: "posts #1 to ##{n}"
+
+  # A correction is a post that spends no turn, like a draft (janus#121,
+  # #61, #63): it restarts a stopped room, as a word into it does, its
+  # round started first so the correction is the new round's.
+  defp corrected(cur, me, c) do
+    {starts, cur} =
+      if stopped?(cur.room) do
+        started = round(cur, c, cur.room.round + 1, "correction")
+        {[started], __MODULE__.apply(cur, started)}
+      else
+        {[], cur}
+      end
+
+    correction =
+      stamped(
+        %Events.RoomCorrected{
+          number: cur.room.posts + 1,
+          round: cur.room.round,
+          party: me,
+          post: c.post,
+          draft: c.draft,
+          question: c.run && c.question,
+          letter: c.run && c.letter,
+          run: c.run,
+          claim: String.trim(c.claim),
+          evidence: String.trim(c.evidence),
+          consequence: String.trim(c.consequence),
+          restarted: starts != []
+        },
+        c,
+        cur.episode
+      )
+
+    tail = if starts == [], do: [], else: next_turn(__MODULE__.apply(cur, correction), c)
+    starts ++ [correction | tail]
   end
 
   # A draft is a post, no turn spent (janus#61, #63): it restarts a

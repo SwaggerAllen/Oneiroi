@@ -516,6 +516,35 @@ defmodule Oneiroi.Janus.Events do
       export: false
   end
 
+  defmodule RoomCorrected do
+    # A judge's correction of their own earlier post, draft or judgment
+    # (janus#121): a post of its own, numbered with the room's posts,
+    # naming what it corrects (`post`, or `draft`, and optionally a
+    # judgment by `question` and the judge's `letter`, its `run` the
+    # server's), the wrong claim, the evidence that changed it and the
+    # revised consequence. What it corrects is never edited. `restarted`
+    # when it started a stopped room's round.
+    use Oneiroi.Event,
+      version: 1,
+      fields: [
+        :id,
+        :episode,
+        :number,
+        :round,
+        :party,
+        :post,
+        :draft,
+        :question,
+        :letter,
+        :run,
+        :claim,
+        :evidence,
+        :consequence,
+        :restarted
+      ],
+      export: false
+  end
+
   defmodule RoomTurnIssued do
     # A resident judge's turn in the room, the house's round robin
     # (janus#63): one at a time, in the round's order.

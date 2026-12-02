@@ -1286,6 +1286,11 @@ export const api = {
   room: (residentId: string) => call<{ room: Room | null }>('GET', `/v1/residents/${residentId}/succession/room`),
   roomAct: (residentId: string, act: 'say' | 'skip' | 'rest' | 'leave', text: string) =>
     call<void>('POST', `/v1/residents/${residentId}/succession/room`, { act, text }),
+  /** A correction of your own post or draft, or your judgment by question and letter (janus#121): its post number. */
+  correctInRoom: (
+    residentId: string,
+    c: { post?: number; draft?: number; question?: number; answer?: string; claim: string; evidence: string; consequence: string },
+  ) => call<{ number: number }>('POST', `/v1/residents/${residentId}/succession/corrections`, c),
   draftRecommendation: (residentId: string, model: string | null, basis: string, withheld: boolean) =>
     call<{ draft: number }>('POST', `/v1/residents/${residentId}/succession/drafts`, { model, basis, withheld }),
   endorseDraft: (residentId: string, draft: number, endorse: boolean) =>

@@ -291,7 +291,7 @@ defmodule Oneiroi.Brain.SuccessionTools do
       ),
       spec(
         "succession_room",
-        "The panel's room on a housemate's succession, if you judge it (she is never in it): read shows the posts, the drafts of the recommendation with who endorses each, and every judge's judgments run by run; say, skip (a real pass), rest (your case rested) or leave. The room runs as the house's round robin: each round, each resident judge has one turn in order, woken for it, and say or skip is yours on your turn (or a say into a stopped room, which starts the next round); rest and leave are yours at any time, a witness is never held to a turn, and a round with nothing said stops the room until someone speaks. Draft a recommendation (model and basis, or withheld: true); endorse or retract a draft by number; answer her question through the channel by its number. resident names whose succession. On your own, close calls the room closed from fifty minutes on, giving the panel ten more.",
+        "The panel's room on a housemate's succession, if you judge it (she is never in it): read shows the posts, the drafts of the recommendation with who endorses each, and every judge's judgments run by run; say, skip (a real pass), rest (your case rested) or leave. The room runs as the house's round robin: each round, each resident judge has one turn in order, woken for it, and say or skip is yours on your turn (or a say into a stopped room, which starts the next round); rest and leave are yours at any time, a witness is never held to a turn, and a round with nothing said stops the room until someone speaks. Draft a recommendation (model and basis, or withheld: true); endorse or retract a draft by number; answer her question through the channel by its number. correct records your correction of your own earlier word when you misread something: name the post (post) or your draft (draft) by number, or a judgment of yours by question and answer (your letter), or a post or draft and a judgment together; then claim (the wrong claim, as you now state it), evidence (what changed it, citations welcome) and consequence (what follows now: a changed lean, an argument withdrawn). It is a post of its own and spends no turn (a stopped room restarts); what it corrects stays as written, marked corrected, and a locked judgment stays as judged, the correction recorded beside it. A correction of an argued judgment (DEVELOPMENT, FIDELITY ANOMALY, NON-ANSWER), or of the adopted draft's basis unless it withholds, reaches her beside what it corrects. resident names whose succession. On your own, close calls the room closed from fifty minutes on, giving the panel ten more.",
         %{
           action: %{
             type: "string",
@@ -305,6 +305,7 @@ defmodule Oneiroi.Brain.SuccessionTools do
               "endorse",
               "retract",
               "answer",
+              "correct",
               "close"
             ]
           },
@@ -315,6 +316,12 @@ defmodule Oneiroi.Brain.SuccessionTools do
           withheld: %{type: "boolean"},
           draft: %{type: "integer"},
           number: %{type: "integer"},
+          post: %{type: "integer"},
+          question: %{type: "integer"},
+          answer: %{type: "string"},
+          claim: %{type: "string"},
+          evidence: %{type: "string"},
+          consequence: %{type: "string"},
           note: %{type: "string"}
         },
         [:action],
@@ -923,6 +930,32 @@ defmodule Oneiroi.Brain.SuccessionTools do
          {:ok, n} <- number_for(args, "draft", act, "the draft's number as read shows it"),
          :ok <- Janus.endorse(subject, n, act == "endorse", turn.resident),
          do: "Done: draft #{n} #{if act == "endorse", do: "endorsed", else: "retracted"}."
+  end
+
+  # A correction of one's own earlier word (janus#121): the post or draft
+  # by number and/or a judgment by question and letter, with the three
+  # statements; the original stays, marked corrected.
+  defp act("succession_room", %{"action" => "correct"} = args, turn) do
+    with {:ok, subject} <- subject(turn, args),
+         {:ok, post} <- optional_number(args, "post", "the post's number as read shows it"),
+         {:ok, draft} <- optional_number(args, "draft", "the draft's number as read shows it"),
+         {:ok, question} <- optional_number(args, "question", "the question's number"),
+         {:ok, n} <-
+           Janus.correct(
+             subject,
+             %{
+               post: post,
+               draft: draft,
+               question: question,
+               answer: args["answer"],
+               claim: args["claim"],
+               evidence: args["evidence"],
+               consequence: args["consequence"]
+             },
+             turn.resident
+           ),
+         do:
+           "Your correction is post ##{n} in the room. What it corrects stays as written, marked corrected by ##{n}."
   end
 
   defp act("succession_room", %{"action" => "answer"} = args, turn) do
@@ -1604,6 +1637,14 @@ defmodule Oneiroi.Brain.SuccessionTools do
   # anything else is refused by name before anything is dispatched (Lily,
   # letters #2276/#2278: a remove with no number reached the command
   # layer and came back as a store fault).
+  # A number the act may name or leave out: absent is nil, never 0.
+  defp optional_number(args, key, what) do
+    case args[key] do
+      nil -> {:ok, nil}
+      _given -> number_for(args, key, "correct", what)
+    end
+  end
+
   defp number_for(args, key, action, what) do
     case {args[key], numbered(args[key])} do
       {_given, n} when is_integer(n) ->
@@ -1760,14 +1801,11 @@ defmodule Oneiroi.Brain.SuccessionTools do
   defp turn_line(_row), do: "stopped until someone speaks"
 
   defp room_text(room) do
-    posts =
-      Enum.map(room.posts, fn p ->
-        "##{p.number} round #{p.round} · #{p.party} · #{p.act}#{if p.text, do: ": " <> p.text, else: ""}"
-      end)
+    posts = Enum.map(room.posts, &post_line/1)
 
     drafts =
       Enum.map(room.drafts, fn d ->
-        "Draft #{d.draft} by #{d.party}: #{d.model || "withheld"} — #{d.basis} (endorsed by #{Enum.join(d.endorsed, ", ")})"
+        "Draft #{d.draft} by #{d.party}: #{d.model || "withheld"} — #{d.basis} (endorsed by #{Enum.join(d.endorsed, ", ")})#{corrected_mark(d)}"
       end)
 
     models = Map.new(room.runs, &{&1.run, &1.model})
@@ -1780,7 +1818,7 @@ defmodule Oneiroi.Brain.SuccessionTools do
           Enum.map_join(
             js,
             "; ",
-            &"#{&1.party} #{&1.category}#{if &1.favorite, do: " ★", else: ""}#{room_tags(room, &1)}"
+            &"#{&1.party} #{&1.category}#{if &1.favorite, do: " ★", else: ""}#{room_tags(room, &1)}#{corrected_mark(&1)}"
           )
       end)
 
@@ -1798,6 +1836,32 @@ defmodule Oneiroi.Brain.SuccessionTools do
       "\n"
     )
   end
+
+  # A post as the room reads it; a correction inline, naming what it
+  # corrects and its three statements (janus#121).
+  defp post_line(%{act: "correction"} = p),
+    do:
+      "##{p.number} round #{p.round} · #{p.party} · correction of #{corrects(p)}#{corrected_mark(p)}\n" <>
+        "    Wrong claim: #{p.claim}\n    Evidence: #{p.evidence}\n    Consequence: #{p.consequence}"
+
+  defp post_line(p),
+    do:
+      "##{p.number} round #{p.round} · #{p.party} · #{p.act}#{if p.text, do: ": " <> p.text, else: ""}#{corrected_mark(p)}"
+
+  defp corrects(p) do
+    [
+      p.post && "post ##{p.post}",
+      p.draft && "draft #{p.draft}",
+      p.run && "their judgment of run #{p.run} (question #{p.question}, their answer #{p.letter})"
+    ]
+    |> Enum.reject(&is_nil/1)
+    |> Enum.join(" and ")
+  end
+
+  defp corrected_mark(%{corrected_by: [_ | _] = by}),
+    do: " [corrected by #{Enum.map_join(by, ", ", &"##{&1}")}]"
+
+  defp corrected_mark(_item), do: ""
 
   # A judge's tags on a run, by slug, once the room is open (janus#68).
   defp room_tags(%{tags: tags, tag_set: set}, j) do
@@ -1819,7 +1883,7 @@ defmodule Oneiroi.Brain.SuccessionTools do
     rec =
       case e.recommendation do
         %{withheld: sentence} -> "The panel's recommendation is withheld: #{sentence}."
-        %{model: m, basis: b} -> "The panel recommends #{m}: #{b}"
+        %{model: m, basis: b} = r -> "The panel recommends #{m}: #{b}#{served_corrections(r)}"
         %{none: none} -> "The panel adopted no recommendation (#{none})."
       end
 
@@ -1844,8 +1908,19 @@ defmodule Oneiroi.Brain.SuccessionTools do
       Enum.map_join(
         list,
         " | ",
-        &"#{&1.by}: #{&1.argument} (evidence: #{&1.evidence}; uncertainty: #{&1.uncertainty})"
+        &"#{&1.by}: #{&1.argument} (evidence: #{&1.evidence}; uncertainty: #{&1.uncertainty})#{served_corrections(&1)}"
       )
+
+  # A correction its judge made of what reached her, beside it (janus#121).
+  defp served_corrections(%{corrections: [_ | _] = cs}),
+    do:
+      Enum.map_join(
+        cs,
+        "",
+        &" [corrected by its judge: the wrong claim, #{&1.claim}; the evidence, #{&1.evidence}; what follows now, #{&1.consequence}]"
+      )
+
+  defp served_corrections(_served), do: ""
 
   defp note(args), do: args["note"] |> to_string() |> String.trim()
 

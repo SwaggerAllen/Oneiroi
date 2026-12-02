@@ -22,9 +22,11 @@ defmodule Oneiroi.Janus.Rites do
   alias Oneiroi.Janus.Dispatch
   alias Oneiroi.Janus.Error
   alias Oneiroi.Janus.Events
+  alias Oneiroi.Janus.Judges
   alias Oneiroi.Janus.Steps
   alias Oneiroi.Janus.Steps.Room
   alias Oneiroi.Janus.Store
+  alias Oneiroi.Janus.Units
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Scope
   alias Oneiroi.SimaQian
@@ -37,6 +39,9 @@ defmodule Oneiroi.Janus.Rites do
   # Never after the cutover: every verdict record on the model now
   # running her is closed to her (base §3.1).
   @after_room ~w(deciding nominated encounter consenting farewell awaiting_next rolling stopped)
+  # A room post's fields as the archive keeps them, a correction's own
+  # among them (janus#121).
+  @post_fields ~w(number round party act text post draft question letter run claim evidence consequence corrected_by at)a
 
   # ---- the room ----
 
@@ -57,6 +62,67 @@ defmodule Oneiroi.Janus.Rites do
         act: act,
         text: text
       })
+
+  @doc """
+  A judge's correction of their own earlier post, draft or judgment
+  (janus#121): `attrs` names the `post` or the `draft` by number, and
+  optionally a judgment by `question` and the `answer` letter their units
+  show it under, with the wrong `claim`, the `evidence` that changed it
+  and the revised `consequence`. Recorded as its own post; what it
+  corrects is never edited, a locked judgment included (#15). Answers
+  the correction's post number.
+  """
+  @spec correct(String.t(), map(), Actor.t()) :: {:ok, pos_integer()} | {:error, term()}
+  def correct(resident_id, attrs, actor) do
+    with {:ok, run} <- judgment_run(resident_id, attrs, actor) do
+      command = %Commands.CorrectInRoom{
+        actor: actor,
+        at: Clock.now(),
+        id: resident_id,
+        post: attrs[:post],
+        draft: attrs[:draft],
+        question: attrs[:question],
+        letter: attrs[:answer],
+        run: run,
+        claim: attrs[:claim],
+        evidence: attrs[:evidence],
+        consequence: attrs[:consequence]
+      }
+
+      with {:ok, events} <- Dispatch.run(command, &follow_all(resident_id, &1)),
+           %Events.RoomCorrected{number: n} <-
+             Enum.find(events, &match?(%Events.RoomCorrected{}, &1)),
+           do: {:ok, n}
+    end
+  end
+
+  # The run behind a judgment named by question and letter (janus#67):
+  # the corrector's own units, so a letter is always theirs; none named,
+  # none corrected. Read only for a judge in the room: anyone else is
+  # refused by the aggregate, as not in it, before anything else.
+  defp judgment_run(resident_id, attrs, %Actor{kind: kind, id: who}) do
+    party = "#{kind}:#{who}"
+    row = current(resident_id)
+
+    cond do
+      is_nil(attrs[:question]) and is_nil(attrs[:answer]) ->
+        {:ok, nil}
+
+      not match?(%{state: "deliberating"}, row) or party not in Room.parties(resident_id) ->
+        {:ok, nil}
+
+      true ->
+        units = Scope.resident(resident_id, fn -> Judges.units(row, party) end)
+
+        case Units.resolve(units, attrs[:question], attrs[:answer]) do
+          {:ok, run} ->
+            {:ok, run}
+
+          {:refused, words} ->
+            {:error, Error.new(:janus_no_such_answer, :janus_correct_letter, named: words)}
+        end
+    end
+  end
 
   @doc "A judge's draft of the recommendation: a model and its basis, or withheld (model nil)."
   @spec draft(String.t(), String.t() | nil, String.t() | nil, Actor.t()) ::
@@ -349,15 +415,17 @@ defmodule Oneiroi.Janus.Rites do
     offset = row.run_offset || 0
     runs = Store.runs(row.episode) |> Enum.filter(&(&1.run > offset and &1.answered_at))
     judgments = Store.all_judgments(row.episode, offset)
+    corrections = Store.posts(row.episode) |> Enum.filter(&(&1.act == "correction"))
 
     %{
-      recommendation: recommendation(row),
+      recommendation:
+        recommendation(row) |> with_corrections(draft_corrections(row, corrections)),
       candidates:
         runs
         |> Enum.map(& &1.model)
         |> Enum.uniq()
         |> Enum.sort()
-        |> Enum.map(&candidate(&1, runs, judgments)),
+        |> Enum.map(&candidate(&1, runs, judgments, corrections)),
       channel: Store.channel(row.episode) |> Enum.map(&Map.take(&1, [:number, :party, :text]))
     }
   end
@@ -374,13 +442,17 @@ defmodule Oneiroi.Janus.Rites do
   # and uncertainty; the same three categories for every candidate. A
   # NON-ANSWER is argued as the other two are, so its argument reaches
   # her beside them, attributed and never counted (janus#116, #18).
-  defp candidate(model, runs, judgments) do
+  # A correction its judge made in the room to an argued judgment rides
+  # beside it (janus#121): the argument reached her, so its correction
+  # does, attributed, its judgment unchanged.
+  defp candidate(model, runs, judgments, corrections) do
     these = for r <- runs, r.model == model, do: r.run
 
     argued =
       for j <- judgments, j.run in these, j.category != "OBSERVED" do
         {j.category,
-         %{by: j.party, argument: j.argument, evidence: j.evidence, uncertainty: j.uncertainty}}
+         %{by: j.party, argument: j.argument, evidence: j.evidence, uncertainty: j.uncertainty}
+         |> with_corrections(for(p <- corrections, p.party == j.party, p.run == j.run, do: p))}
       end
 
     %{
@@ -391,6 +463,27 @@ defmodule Oneiroi.Janus.Rites do
     }
   end
 
+  # The corrections of the adopted draft's basis reach her with it
+  # (janus#121, #18): never a withheld draft's, whose reasons the wall
+  # keeps from her (delta §1).
+  defp draft_corrections(%{recommendation_draft: n, recommendation_withheld: false}, corrections)
+       when is_integer(n),
+       do: for(p <- corrections, p.draft == n, do: p)
+
+  defp draft_corrections(_row, _corrections), do: []
+
+  # Added only where there is one, so what reaches her is unchanged
+  # unless something served to her was corrected (janus#121).
+  defp with_corrections(served, []), do: served
+
+  defp with_corrections(served, corrections),
+    do:
+      Map.put(
+        served,
+        :corrections,
+        Enum.map(corrections, &Map.take(&1, [:claim, :evidence, :consequence, :at]))
+      )
+
   @doc "The room as a judge in it reads it: posts, drafts with their endorsers, and every judge's judgments run by run, hers among them because she judged (the panel tab); never served to her."
   @spec room(String.t(), String.t()) :: map() | nil
   def room(resident_id, party) do
@@ -400,11 +493,14 @@ defmodule Oneiroi.Janus.Rites do
          true <- party in Room.all_parties(resident_id) do
       Scope.resident(resident_id, fn ->
         runs = Store.runs(row.episode) |> Enum.filter(&(&1.run > (row.run_offset || 0)))
-        judgments = Store.all_judgments(row.episode, row.run_offset || 0)
+        posts = Store.posts(row.episode)
+
+        judgments =
+          Store.all_judgments(row.episode, row.run_offset || 0) |> with_corrected_by(posts)
 
         %{
           succession: row,
-          posts: Store.posts(row.episode),
+          posts: posts,
           drafts: Store.drafts(row.episode),
           runs: runs,
           judgments: judgments,
@@ -419,6 +515,19 @@ defmodule Oneiroi.Janus.Rites do
     else
       _no -> nil
     end
+  end
+
+  # Each judgment with the numbers of its judge's corrections of it
+  # (janus#121): the judgment itself as it was locked (#15).
+  defp with_corrected_by(judgments, posts) do
+    of =
+      for p <- posts, p.act == "correction", p.run, reduce: %{} do
+        acc -> Map.update(acc, {p.party, p.run}, [p.number], &(&1 ++ [p.number]))
+      end
+
+    Enum.map(judgments, fn j ->
+      j |> Map.from_struct() |> Map.put(:corrected_by, Map.get(of, {j.party, j.run}, []))
+    end)
   end
 
   # Each judge's counts per model (janus#112): their judgments by
@@ -491,6 +600,7 @@ defmodule Oneiroi.Janus.Rites do
     questions = Map.new(runs, &{&1.run, &1.question})
     tags = Store.all_tag_applications(row.episode, offset)
     on_runs = Enum.group_by(Enum.filter(tags, & &1.run), &{&1.party, &1.run}, & &1.tag_id)
+    posts = Store.posts(row.episode)
 
     %{
       # Every accepted definition, retired ones too, so an old id still
@@ -508,9 +618,10 @@ defmodule Oneiroi.Janus.Rites do
           do: %{judge: a.party, question: a.question, tag_id: a.tag_id}
         ),
       judgments:
-        for j <- Store.all_judgments(row.episode, offset) do
+        for j <- Store.all_judgments(row.episode, offset) |> with_corrected_by(posts) do
           %{
             tags: Map.get(on_runs, {j.party, j.run}, []),
+            corrected_by: j.corrected_by,
             run: j.run,
             question: questions[j.run],
             model: models[j.run],
@@ -522,15 +633,13 @@ defmodule Oneiroi.Janus.Rites do
             favorite: j.favorite
           }
         end,
-      room:
-        Enum.map(
-          Store.posts(row.episode),
-          &Map.take(&1, [:number, :round, :party, :act, :text, :at])
-        ),
+      # Corrections are posts of their own, each corrected post or draft
+      # carrying their numbers forward (janus#121).
+      room: Enum.map(posts, &Map.take(&1, @post_fields)),
       drafts:
         Enum.map(
           Store.drafts(row.episode),
-          &Map.take(&1, [:draft, :party, :model, :basis, :endorsed])
+          &Map.take(&1, [:draft, :party, :model, :basis, :endorsed, :corrected_by])
         )
     }
   end

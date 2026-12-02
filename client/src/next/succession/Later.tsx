@@ -363,6 +363,7 @@ function Archive({ a }: { a: SuccessionArchive }) {
                   {j.argument && <p className={settingsCss.text}>{j.argument}</p>}
                   {j.evidence && <p className={settingsCss.note}>Evidence: {j.evidence}</p>}
                   {j.uncertainty && <span className={settingsCss.meta}>uncertainty {j.uncertainty}</span>}
+                  {j.corrected_by && j.corrected_by.length > 0 && <span className={settingsCss.note}>Corrected by its judge in the room: {j.corrected_by.map((n) => `#${n}`).join(', ')}. The judgment stands as judged.</span>}
                 </div>
               ))}
             </div>
@@ -376,7 +377,17 @@ function Archive({ a }: { a: SuccessionArchive }) {
           <span className={settingsCss.meta}>
             {named(post.party)} · round {post.round} · {when(post.at)}
           </span>
-          {post.act === 'say' ? (
+          {post.act === 'correction' ? (
+            <>
+              <span className={settingsCss.note}>
+                Correction #{post.number} of{' '}
+                {[post.post != null ? `post #${post.post}` : null, post.draft != null ? `draft ${post.draft}` : null, post.run != null ? `their judgment of run ${post.run}` : null].filter(Boolean).join(' and ')}
+              </span>
+              <span className={settingsCss.said}>Wrong claim: {post.claim}</span>
+              <span className={settingsCss.said}>Evidence: {post.evidence}</span>
+              <span className={settingsCss.said}>What follows now: {post.consequence}</span>
+            </>
+          ) : post.act === 'say' ? (
             <span className={settingsCss.said}>{post.text}</span>
           ) : (
             <span className={css.passed}>
@@ -384,6 +395,7 @@ function Archive({ a }: { a: SuccessionArchive }) {
               {post.text ? ` “${post.text}”` : ''}
             </span>
           )}
+          {post.corrected_by && post.corrected_by.length > 0 && <span className={settingsCss.note}>Corrected by {post.corrected_by.map((n) => `#${n}`).join(', ')}.</span>}
         </article>
       ))}
       <h3 className={settingsCss.heading}>Drafts · {a.drafts.length}</h3>
@@ -393,6 +405,7 @@ function Archive({ a }: { a: SuccessionArchive }) {
           <Row left={<strong>Draft {d.draft} · {d.model ? `recommends ${d.model}` : 'withheld'}</strong>} right={<span className={settingsCss.meta}>by {named(d.party)}</span>} />
           {d.basis && <p className={settingsCss.text}>“{d.basis}”</p>}
           <span className={settingsCss.meta}>{d.endorsed.length ? `endorsed by ${d.endorsed.map(named).join(', ')}` : 'no endorsements'}</span>
+          {d.corrected_by && d.corrected_by.length > 0 && <span className={settingsCss.note}>Its basis corrected by {d.corrected_by.map((n) => `#${n}`).join(', ')}.</span>}
         </section>
       ))}
     </>

@@ -141,8 +141,22 @@ export const room: Room = {
   close_at: '2026-12-02T10:00:00Z',
   turn: { number: 4, party: 'resident:r2', at: '2026-11-29T10:06:00Z' },
   posts: [
-    { number: 1, round: 2, party: 'resident:r2', act: 'say', text: 'I lean a/mine: it keeps her dryness.', at: '2026-11-29T10:05:00Z' },
+    { number: 1, round: 2, party: 'resident:r2', act: 'say', text: 'I lean a/mine: it keeps her dryness.', at: '2026-11-29T10:05:00Z', corrected_by: [3] },
     { number: 2, round: 3, party: 'witness:a1', act: 'skip', text: null, at: '2026-11-29T10:07:00Z' },
+    // A correction (janus#121): linked to post #1, which keeps its words.
+    {
+      number: 3,
+      round: 3,
+      party: 'resident:r2',
+      act: 'correction',
+      text: null,
+      at: '2026-11-29T10:08:00Z',
+      post: 1,
+      claim: 'I read the dryness in a/mine; it was in b/hers.',
+      evidence: 'Re-reading question 2: b/hers answers in her clipped way, a/mine does not.',
+      consequence: 'My lean toward a/mine is withdrawn.',
+      corrected_by: [],
+    },
   ],
   drafts: [{ draft: 1, party: 'witness:a1', model: 'a/mine', basis: 'Her voice carries.', endorsed: ['witness:a1'], at: '2026-11-29T10:06:00Z' }],
   channel: [{ number: 1, party: 'resident:r1', text: 'Why did you mark b/hers as development?', at: '2026-11-29T11:00:00Z' }],

@@ -50,6 +50,7 @@ defmodule Oneiroi.Janus.Projectors.Threads do
   fold(%Events.DeliberationOpened{} = e, metadata, fn multi -> entry(multi, e, metadata) end)
   fold(%Events.RoundStarted{} = e, metadata, fn multi -> entry(multi, e, metadata) end)
   fold(%Events.RoomPosted{} = e, metadata, fn multi -> entry(multi, e, metadata) end)
+  fold(%Events.RoomCorrected{} = e, metadata, fn multi -> entry(multi, e, metadata) end)
   fold(%Events.RecommendationDrafted{} = e, metadata, fn multi -> entry(multi, e, metadata) end)
   fold(%Events.Endorsed{} = e, metadata, fn multi -> entry(multi, e, metadata) end)
   fold(%Events.CloseCalled{} = e, metadata, fn multi -> entry(multi, e, metadata) end)
@@ -151,6 +152,30 @@ defmodule Oneiroi.Janus.Projectors.Threads do
       event: "RoomPosted",
       party: e.party,
       text: e.text || e.act
+    }
+
+  # A correction is the room's own entry (janus#121): what it corrects
+  # and its three statements, the original's entry untouched.
+  def row_for(%Events.RoomCorrected{} = e),
+    do: %{
+      step: "deliberation",
+      kind: "correction",
+      event: "RoomCorrected",
+      party: e.party,
+      text:
+        "Correction (post ##{e.number}) of " <>
+          Enum.join(
+            Enum.reject(
+              [
+                e.post && "post ##{e.post}",
+                e.draft && "draft #{e.draft}",
+                e.run && "their judgment of question #{e.question}, answer #{e.letter}"
+              ],
+              &is_nil/1
+            ),
+            " and "
+          ) <>
+          ". Wrong claim: #{e.claim} Evidence: #{e.evidence} Consequence: #{e.consequence}"
     }
 
   def row_for(e) do

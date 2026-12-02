@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../../api/client';
 import type { Judging, JudgingProgress, Preparation, SuccessionTag, SuccessionView } from '../../api/types';
@@ -623,6 +623,63 @@ describe('a draft in the room (janus#61, #63)', () => {
     expect(screen.getByRole('status').textContent).toMatch(/^Turn 4: .+'s, since/);
     const articles = screen.getAllByRole('article');
     expect(articles.indexOf(draft)).toBeGreaterThan(articles.findIndex((a) => a.textContent?.includes('I lean dear.')));
+  });
+});
+
+describe('a correction in the room (janus#121)', () => {
+  it('shows a correction card linked to its post, marks the original without changing it, and records yours', async () => {
+    view({ succession: { ...base, state: 'deliberating', forked: true, forked_at: 'x' }, preparation: prep }, 'deliberation/thread');
+    vi.mocked(api.room).mockResolvedValue({
+      room: {
+        round: 2,
+        opened_at: '2026-11-29T10:00:00Z',
+        close_at: null,
+        turn: null,
+        posts: [
+          { number: 1, round: 1, party: 'witness:a1', act: 'say', text: 'B carries her voice.', at: '2026-11-29T10:05:00Z', corrected_by: [3] },
+          { number: 2, round: 1, party: 'resident:r2', act: 'say', text: 'I lean dear.', at: '2026-11-29T10:06:00Z' },
+          {
+            number: 3,
+            round: 2,
+            party: 'witness:a1',
+            act: 'correction',
+            text: null,
+            at: '2026-11-29T10:07:00Z',
+            post: 1,
+            claim: 'I read B as hers; it was A.',
+            evidence: 'Question 1: A names the herons.',
+            consequence: 'My lean is withdrawn.',
+            corrected_by: [],
+          },
+        ],
+        drafts: [],
+        channel: [],
+        judgments: [],
+        aggregates: [],
+        tag_set: [],
+      },
+    });
+    const card = await screen.findByRole('article', { name: 'Correction 3' });
+    expect(card.textContent).toMatch(/Corrects post #1/);
+    expect(card.textContent).toMatch(/Wrong claim: I read B as hers; it was A\./);
+    expect(card.textContent).toMatch(/Evidence: Question 1: A names the herons\./);
+    expect(card.textContent).toMatch(/What follows now: My lean is withdrawn\./);
+    const original = screen.getAllByRole('article').find((a) => a.textContent?.includes('B carries her voice.'));
+    expect(original?.textContent).toMatch(/Corrected by #3/);
+
+    // Only your own post offers a correction.
+    const mine = await within(original as HTMLElement).findByRole('button', { name: 'Correct this ›' });
+    const theirs = screen.getAllByRole('article').find((a) => a.textContent?.includes('I lean dear.'));
+    expect(within(theirs as HTMLElement).queryByRole('button', { name: 'Correct this ›' })).toBeNull();
+
+    const correct = vi.spyOn(api, 'correctInRoom').mockResolvedValue({ number: 4 });
+    fireEvent.click(mine);
+    const form = screen.getByRole('region', { name: 'Correct post #1' });
+    fireEvent.change(within(form).getByLabelText('The wrong claim, as you now state it'), { target: { value: 'A claim.' } });
+    fireEvent.change(within(form).getByLabelText('The evidence that changed it'), { target: { value: 'Evidence.' } });
+    fireEvent.change(within(form).getByLabelText('What follows now'), { target: { value: 'Withdrawn.' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Record the correction' }));
+    await waitFor(() => expect(correct).toHaveBeenCalledWith('r1', { post: 1, claim: 'A claim.', evidence: 'Evidence.', consequence: 'Withdrawn.' }));
   });
 });
 

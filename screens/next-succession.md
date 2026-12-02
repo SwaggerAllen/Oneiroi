@@ -318,9 +318,17 @@ The witness's rulings the screens hold to:
     the witness, 2026-11-29): a draft's card says who drafted it, what it
     recommends or that it withholds, its basis, "k of n endorse", and
     **Endorse or retract ›** to the Recommendation tab (a draft is a
-    post, no turn spent, janus#63); your word, never waiting on a turn,
-    with **Say it**, **Skip**, **Rest my case** and
-    **Leave** (asked twice); the room closed and why.
+    post, no turn spent, janus#63); a correction's card (janus#121):
+    "Correction #n · by <judge>", what it corrects linked to it (**post
+    #k** scrolls to the post; a draft or the judge's judgment of a run,
+    which stays as judged), then **Wrong claim**, **Evidence** and **What
+    follows now**; a corrected post or draft keeps its words and shows
+    "Corrected by #n", linked; on your own post **Correct this ›** and
+    on your own draft **Correct its basis ›** open a form with the three
+    statements and **Record the correction** (no turn spent; a judgment
+    is corrected through the tool, by question and letter); your word,
+    never waiting on a turn, with **Say it**, **Skip**, **Rest my case**
+    and **Leave** (asked twice); the room closed and why.
   - **Recommendation**: every draft, newest first, its endorsers among
     the judges and "k of n endorse"; **Endorse** or **Retract**, and
     "Object, in the thread"; drafting one (a pool candidate and its
@@ -353,8 +361,12 @@ The witness's rulings the screens hold to:
   the question's number, and under each run every judge by name with
   their category and favorite, their tags by slug (janus#68, never a
   count), argument, evidence and uncertainty; then
-  the room's posts with who, round and time; then the drafts, each with
-  its model or withheld, who drafted it, its basis and who endorsed it.
+  the room's posts with who, round and time, a correction with what it
+  corrects and its three statements, a corrected post marked "Corrected
+  by #n" (janus#121); then the drafts, each with its model or withheld,
+  who drafted it, its basis, who endorsed it and any correction of its
+  basis; a judgment its judge corrected says so, by number, and stands
+  as judged.
   Once ended, **Clear the succession** (janus#65, the witness,
   2026-11-29), with a why and asked twice: the screens go back to where
   a new succession starts, its records kept, this page and its archive

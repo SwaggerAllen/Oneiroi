@@ -299,6 +299,12 @@ defmodule Oneiroi.Janus.Commands do
     use Oneiroi.Command, fields: [:id, :act, :text]
   end
 
+  defmodule CorrectInRoom do
+    # A judge's correction of their own post, draft or judgment (janus#121).
+    use Oneiroi.Command,
+      fields: [:id, :post, :draft, :question, :letter, :run, :claim, :evidence, :consequence]
+  end
+
   defmodule EndRoomTurn do
     # A live turn ended unspent (janus#63): `empty` or `expired`.
     use Oneiroi.Command, fields: [:id, :turn, :how]
