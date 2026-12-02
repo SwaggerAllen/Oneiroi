@@ -6,6 +6,7 @@ defmodule Oneiroi.Janus.SuccessionTest do
   sees, holding her history and her repository as they stood; and the
   backup repository, checked and kept with its token sealed.
   """
+  # Sync: reads or writes the event store across streams, one log for every test, never rolled back.
   use Oneiroi.DataCase, async: false
 
   import Ecto.Query, only: [from: 2]

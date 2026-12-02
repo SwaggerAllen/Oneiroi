@@ -1,5 +1,6 @@
 defmodule Oneiroi.Eunomia.RegressionTest do
   @moduledoc "Regression through the exports: a run of models x tests, each trial a normal session with nothing recorded, blind cards, results, the pin, and the unawareness invariant."
+  # Sync: reads or writes the event store across streams, one log for every test, never rolled back.
   use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor

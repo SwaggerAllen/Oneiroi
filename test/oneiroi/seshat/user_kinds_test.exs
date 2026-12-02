@@ -7,7 +7,7 @@ defmodule Oneiroi.Seshat.UserKindsTest do
   either word and off only by the other's agreement; an approvable kind
   of hers waits on him like any other, with no change to the queue.
   """
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock

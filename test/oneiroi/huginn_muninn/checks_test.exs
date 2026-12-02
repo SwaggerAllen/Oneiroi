@@ -1,5 +1,6 @@
 defmodule Oneiroi.HuginnMuninn.ChecksTest do
   @moduledoc "Figures and audits through the exports and the brain: a counter folded with its actors, a countdown from a date, the built-in checklist over rows, the witness's rules, the light, the nightly job."
+  # Sync: timed out under concurrent load, waiting on a strong dispatch.
   use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor

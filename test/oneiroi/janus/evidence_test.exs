@@ -9,6 +9,7 @@ defmodule Oneiroi.Janus.EvidenceTest do
   kept: `Cache-Control: no-store`, and nothing written but the query's
   metering.
   """
+  # Sync: reads or writes the event store across streams, one log for every test, never rolled back.
   use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor

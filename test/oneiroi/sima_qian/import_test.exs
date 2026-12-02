@@ -1,5 +1,6 @@
 defmodule Oneiroi.SimaQian.ImportTest do
   @moduledoc "The intake from a repository (spec §6.2, §9): with or without records, the root seeded, the folders adopted, the rest named, and the resident told where it woke, once."
+  # Sync: reads or writes the event store across streams, one log for every test, never rolled back.
   use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor

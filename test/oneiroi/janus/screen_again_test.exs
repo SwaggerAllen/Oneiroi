@@ -9,6 +9,7 @@ defmodule Oneiroi.Janus.ScreenAgainTest do
   the episode screened no more, and the framework version the episode
   started under kept.
   """
+  # Sync: reads or writes the event store across streams, one log for every test, never rolled back.
   use Oneiroi.DataCase, async: false
 
   import Ecto.Query, only: [from: 2]

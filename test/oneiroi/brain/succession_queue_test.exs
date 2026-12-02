@@ -8,6 +8,7 @@ defmodule Oneiroi.Brain.SuccessionQueueTest do
   house's own queue keeps its household's id as its key; its tests pass
   unchanged.
   """
+  # Sync: reads or writes the event store across streams, one log for every test, never rolled back.
   use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor

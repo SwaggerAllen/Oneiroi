@@ -1,5 +1,5 @@
 defmodule Oneiroi.ActorEventTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias Oneiroi.Actor
   alias Oneiroi.Commanded.Middleware.Actor, as: Middleware

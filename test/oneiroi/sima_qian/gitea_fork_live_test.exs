@@ -8,6 +8,7 @@ defmodule Oneiroi.SimaQian.GiteaForkLiveTest do
   an organization of its own; the fork's tree grafted onto her history
   as one commit; a discard taking the repository and its organization.
   """
+  # Sync: drives the Gitea client or its fake, one for the whole node.
   use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor

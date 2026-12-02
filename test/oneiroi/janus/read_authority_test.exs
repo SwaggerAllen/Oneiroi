@@ -7,6 +7,7 @@ defmodule Oneiroi.Janus.ReadAuthorityTest do
   on the copy or on her. Nothing of the run's context is kept beyond
   its answer and its operational record.
   """
+  # Sync: reads or writes the event store across streams, one log for every test, never rolled back.
   use Oneiroi.DataCase, async: false
 
   import Ecto.Query

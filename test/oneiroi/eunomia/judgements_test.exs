@@ -1,6 +1,6 @@
 defmodule Oneiroi.Eunomia.JudgementsTest do
   @moduledoc "Judgement through the exports and the brain: positions and chains, the live check with the judge's advice or a timeout, settlements and the ratio, predictions, the judge's model, the nightly pass within its bounds."
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon

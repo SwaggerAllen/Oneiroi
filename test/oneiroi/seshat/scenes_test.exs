@@ -7,6 +7,7 @@ defmodule Oneiroi.Seshat.ScenesTest do
   correction), the `scene_write` tool's permission and dispatch, and the
   best-effort backfill of prose days.
   """
+  # Sync: reads or writes the event store across streams, one log for every test, never rolled back.
   use Oneiroi.DataCase, async: false
 
   alias Commanded.Event.Upcaster

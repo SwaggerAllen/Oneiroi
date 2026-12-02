@@ -4,6 +4,7 @@ defmodule Oneiroi.Kumbukumbu.RetrievalCountTest do
   and read the same as the aggregate over every use they replaced: from
   the fold, from the backfill, and for an event folded twice.
   """
+  # Sync: reads or writes the event store across streams, one log for every test, never rolled back.
   use Oneiroi.DataCase, async: false
 
   import Ecto.Query, only: [from: 2]

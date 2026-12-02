@@ -4,7 +4,7 @@ defmodule Oneiroi.Janus.StageTest do
   status tool, a judge's status tool and the workspace overview say the
   same words, and they are the screens' (`Janus.progress/1`'s).
   """
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
 
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Tools

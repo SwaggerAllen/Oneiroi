@@ -5,7 +5,7 @@ defmodule Oneiroi.Janus.AfterRoomWakesTest do
   still hold, so a wake queued behind the act that moved her on is
   dropped rather than asking for what is already done.
   """
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
 
   import Ecto.Query, only: [from: 2]
 

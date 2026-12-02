@@ -6,7 +6,7 @@ defmodule Oneiroi.Janus.RosterTest do
   screening's start, and closed at the end, a dry run's removed and a
   real succession's archived. The overview is read by the roster alone.
   """
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
 
   alias Oneiroi.Actor
   alias Oneiroi.Fixtures.Succession

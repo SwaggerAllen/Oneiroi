@@ -6,6 +6,7 @@ defmodule Oneiroi.Brain.TrialTest do
   on success and recorded nowhere; nothing captured; billed under
   regression to the run's actor.
   """
+  # Sync: reads or writes the event store across streams, one log for every test, never rolled back.
   use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor

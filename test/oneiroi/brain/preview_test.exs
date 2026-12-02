@@ -6,6 +6,7 @@ defmodule Oneiroi.Brain.PreviewTest do
   nothing and calls no model; its words ride only where the witness
   already reads them elsewhere.
   """
+  # Sync: reads or writes the event store across streams, one log for every test, never rolled back.
   use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor
