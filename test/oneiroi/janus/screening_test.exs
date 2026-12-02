@@ -7,7 +7,8 @@ defmodule Oneiroi.Janus.ScreeningTest do
   blind; the reveal comes when every judgment is in; she never sees a
   count; ready locks a judge's judgments and closes judging.
   """
-  use Oneiroi.DataCase, async: true
+  # Sync: timed out under concurrent load (a whole succession).
+  use Oneiroi.DataCase, async: false
 
   import Ecto.Query, only: [from: 2]
 
