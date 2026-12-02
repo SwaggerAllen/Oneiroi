@@ -158,14 +158,17 @@ defmodule Oneiroi.Janus.PreparationTest do
     assert tool(ctx, "succession_pool", %{action: "done", note: "two is enough"}) =~
              "woken to write your questions"
 
-    assert [questions] = Enum.drop(notes.(), before)
+    # Her picks done open the questions and, first of the two triggers,
+    # her tags (janus#101).
+    assert [questions, tags] = Enum.drop(notes.(), before)
     assert questions =~ "Now the questions" and questions =~ "succession_question done"
+    assert tags =~ "Step: your tags"
     assert %{pool_done_at: %DateTime{}, questions_done_at: nil} = Janus.succession(ctx.id)
     assert tool(ctx, "succession_status", %{}) =~ "(your picks said done)"
 
     # Once a step; a second wakes nobody.
     assert tool(ctx, "succession_pool", %{action: "done"}) =~ "Not done"
-    assert length(notes.()) == before + 1
+    assert length(notes.()) == before + 2
 
     # Her set closes on every seat's mark: her witness's here (janus#48).
     # It closes only a window she opened to her judges (janus#52).
