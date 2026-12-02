@@ -1,17 +1,13 @@
 defmodule OneiroiWeb.WashTest do
   @moduledoc "The wash pass over HTTP: the witness runs it and reads its runs and flags; another account sees nothing."
-  use OneiroiWeb.ConnCase, async: false
+  use OneiroiWeb.ConnCase, async: true
 
-  alias Ecto.Adapters.SQL.Sandbox
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Fixtures
   alias Oneiroi.Nisaba.Provider.Fake, as: Model
 
   setup do
-    Sandbox.start_owner!(Oneiroi.Repo, shared: true)
-    |> then(&on_exit(fn -> Sandbox.stop_owner(&1) end))
-
     account = Fixtures.account!()
     resident = Fixtures.resident!(account)
     other = Fixtures.account!()

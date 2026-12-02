@@ -5,9 +5,8 @@ defmodule OneiroiWeb.PresenceRoutesTest do
   /waiting by number alone, reads it from its route with the origin each
   goes from, and says it went; a brain token reaches none of it.
   """
-  use OneiroiWeb.ConnCase, async: false
+  use OneiroiWeb.ConnCase, async: true
 
-  alias Ecto.Adapters.SQL.Sandbox
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Fixtures
@@ -15,9 +14,6 @@ defmodule OneiroiWeb.PresenceRoutesTest do
   alias Oneiroi.Xenia.Substack.Fake
 
   setup do
-    Sandbox.start_owner!(Oneiroi.Repo, shared: true)
-    |> then(&on_exit(fn -> Sandbox.stop_owner(&1) end))
-
     on_exit(&Fake.clear/0)
     account = Fixtures.account!()
     resident = Fixtures.resident!(account)

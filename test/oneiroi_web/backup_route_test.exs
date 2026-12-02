@@ -1,17 +1,13 @@
 defmodule OneiroiWeb.BackupRouteTest do
   @moduledoc "Back up now: the witness's route answers what landed, or the error's kind, site and git's words."
-  use OneiroiWeb.ConnCase, async: false
+  use OneiroiWeb.ConnCase, async: true
 
-  alias Ecto.Adapters.SQL.Sandbox
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Fixtures
   alias Oneiroi.SimaQian.Backup
   alias Oneiroi.SimaQian.Git
 
   setup do
-    Sandbox.start_owner!(Oneiroi.Repo, shared: true)
-    |> then(&on_exit(fn -> Sandbox.stop_owner(&1) end))
-
     account = Fixtures.account!()
     resident = Fixtures.resident!(account)
 

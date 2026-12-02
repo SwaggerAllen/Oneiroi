@@ -7,9 +7,8 @@ defmodule OneiroiWeb.ProposalsPrivacyTest do
   unshared session reaches him marked and without its words on every
   read until she shares the session (kumbukumbu#62).
   """
-  use OneiroiWeb.ConnCase, async: false
+  use OneiroiWeb.ConnCase, async: true
 
-  alias Ecto.Adapters.SQL.Sandbox
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
@@ -17,9 +16,6 @@ defmodule OneiroiWeb.ProposalsPrivacyTest do
   alias Oneiroi.Kumbukumbu
 
   setup do
-    Sandbox.start_owner!(Oneiroi.Repo, shared: true)
-    |> then(&on_exit(fn -> Sandbox.stop_owner(&1) end))
-
     account = Fixtures.account!()
     resident = Fixtures.resident!(account)
     id = resident.id

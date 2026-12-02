@@ -6,9 +6,8 @@ defmodule OneiroiWeb.SuccessionWorkspaceRoutesTest do
   `/v1/residents/:id/succession/workspace/…`; anyone off the roster is
   refused by name.
   """
-  use OneiroiWeb.ConnCase, async: false
+  use OneiroiWeb.ConnCase, async: true
 
-  alias Ecto.Adapters.SQL.Sandbox
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Brain.Tools
@@ -20,9 +19,6 @@ defmodule OneiroiWeb.SuccessionWorkspaceRoutesTest do
   alias Oneiroi.SimaQian.Repos
 
   setup do
-    Sandbox.start_owner!(Oneiroi.Repo, shared: true)
-    |> then(&on_exit(fn -> Sandbox.stop_owner(&1) end))
-
     account = Fixtures.account!()
     andrew = Actor.new(:witness, account.id)
     {:ok, _} = Seshat.household_propose_contract(andrew, "We share this house.", "founding")

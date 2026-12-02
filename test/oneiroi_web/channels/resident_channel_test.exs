@@ -1,8 +1,8 @@
 defmodule OneiroiWeb.ResidentChannelTest do
   @moduledoc "Change notices (apsu#24): a witness joins their resident's channel and hears what changed, never the data."
+  # Sync: the channel's tasks run outside the test's callers.
   use OneiroiWeb.ChannelCase, async: false
 
-  alias Ecto.Adapters.SQL.Sandbox
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Notices
   alias Oneiroi.Fixtures
@@ -10,8 +10,6 @@ defmodule OneiroiWeb.ResidentChannelTest do
   alias OneiroiWeb.UserSocket
 
   setup do
-    pid = Sandbox.start_owner!(Oneiroi.Repo, shared: true)
-    on_exit(fn -> Sandbox.stop_owner(pid) end)
     witness = Fixtures.account!()
     resident = Fixtures.resident!(witness)
     {:ok, witness: witness, resident: resident, actor: Actor.new(:witness, witness.id)}

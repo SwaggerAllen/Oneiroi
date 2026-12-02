@@ -6,18 +6,14 @@ defmodule OneiroiWeb.PiecesRoutesTest do
   on Substack and never publishes; once he has, the reader brings the URL
   back and the piece records it. Declined, a rewrite comes back.
   """
-  use OneiroiWeb.ConnCase, async: false
+  use OneiroiWeb.ConnCase, async: true
 
-  alias Ecto.Adapters.SQL.Sandbox
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Fixtures
   alias Oneiroi.Seshat
 
   setup do
-    Sandbox.start_owner!(Oneiroi.Repo, shared: true)
-    |> then(&on_exit(fn -> Sandbox.stop_owner(&1) end))
-
     account = Fixtures.account!()
     resident = Fixtures.resident!(account)
     witness = Actor.new(:witness, account.id)

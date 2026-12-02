@@ -1,15 +1,11 @@
 defmodule OneiroiWeb.RevisionTest do
   @moduledoc "Revisions over HTTP: a witness's fact applies, its stance is proposed, and the list shows both."
-  use OneiroiWeb.ConnCase, async: false
+  use OneiroiWeb.ConnCase, async: true
 
-  alias Ecto.Adapters.SQL.Sandbox
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Fixtures
 
   setup do
-    Sandbox.start_owner!(Oneiroi.Repo, shared: true)
-    |> then(&on_exit(fn -> Sandbox.stop_owner(&1) end))
-
     account = Fixtures.account!()
     resident = Fixtures.resident!(account)
     actor = Oneiroi.Actor.new(:witness, account.id)

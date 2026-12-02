@@ -1,16 +1,12 @@
 defmodule OneiroiWeb.BooksTest do
   @moduledoc "seshat#98: the witness imports an EPUB as the request's body with its rights note, and reads her books with their places; another account cannot."
-  use OneiroiWeb.ConnCase, async: false
+  use OneiroiWeb.ConnCase, async: true
 
-  alias Ecto.Adapters.SQL.Sandbox
   alias Oneiroi.Actor
   alias Oneiroi.EpubFixture
   alias Oneiroi.Fixtures
 
   setup do
-    Sandbox.start_owner!(Oneiroi.Repo, shared: true)
-    |> then(&on_exit(fn -> Sandbox.stop_owner(&1) end))
-
     account = Fixtures.account!()
     resident = Fixtures.resident!(account)
     witness = Actor.new(:witness, account.id)

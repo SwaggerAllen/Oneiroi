@@ -1,15 +1,11 @@
 defmodule OneiroiWeb.LibraryVersionsTest do
   @moduledoc "Versions, diff, restore and edit leases over HTTP (seshat#54, #54), and a react on a document (kumbukumbu#61)."
-  use OneiroiWeb.ConnCase, async: false
+  use OneiroiWeb.ConnCase, async: true
 
-  alias Ecto.Adapters.SQL.Sandbox
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Fixtures
 
   setup do
-    Sandbox.start_owner!(Oneiroi.Repo, shared: true)
-    |> then(&on_exit(fn -> Sandbox.stop_owner(&1) end))
-
     account = Fixtures.account!()
     resident = Fixtures.resident!(account)
     {:ok, dir} = Oneiroi.SimaQian.repository_dir(resident.id)

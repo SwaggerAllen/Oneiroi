@@ -5,18 +5,15 @@ defmodule OneiroiWeb.SuccessionRoutesTest do
   wait for, said or not, so a judge who has not marked ready is listed
   and can say so; the witness's own ready mark lands.
   """
+  # Sync: failed under concurrent load (the succession's wakes).
   use OneiroiWeb.ConnCase, async: false
 
-  alias Ecto.Adapters.SQL.Sandbox
   alias Oneiroi.Fixtures
   alias Oneiroi.Fixtures.Succession
   alias Oneiroi.Nisaba
   alias Oneiroi.Nisaba.Provider.Fake
 
   setup do
-    Sandbox.start_owner!(Oneiroi.Repo, shared: true)
-    |> then(&on_exit(fn -> Sandbox.stop_owner(&1) end))
-
     ctx = Succession.house(solo: true, catalog: false)
     {:ok, Map.put(ctx, :account, ctx.witness)}
   end

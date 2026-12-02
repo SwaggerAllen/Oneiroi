@@ -6,9 +6,8 @@ defmodule OneiroiWeb.ContextPreviewTest do
   withheld words never on the wire; another account answered
   404 and an adapter's token refused before the controller.
   """
-  use OneiroiWeb.ConnCase, async: false
+  use OneiroiWeb.ConnCase, async: true
 
-  alias Ecto.Adapters.SQL.Sandbox
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
@@ -17,9 +16,6 @@ defmodule OneiroiWeb.ContextPreviewTest do
   alias Oneiroi.Nisaba.Provider.Fake, as: Model
 
   setup do
-    Sandbox.start_owner!(Oneiroi.Repo, shared: true)
-    |> then(&on_exit(fn -> Sandbox.stop_owner(&1) end))
-
     account = Fixtures.account!()
     resident = Fixtures.resident!(account)
     Fixtures.declare_domains!(resident.id, account.id, ~w(intimate))

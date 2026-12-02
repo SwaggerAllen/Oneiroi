@@ -5,9 +5,8 @@ defmodule OneiroiWeb.UnreadTest do
   starts from now; her chat counts what she said after the mark; the
   house counts others' posts after each thread's mark.
   """
-  use OneiroiWeb.ConnCase, async: false
+  use OneiroiWeb.ConnCase, async: true
 
-  alias Ecto.Adapters.SQL.Sandbox
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Fixtures
@@ -18,9 +17,6 @@ defmodule OneiroiWeb.UnreadTest do
   alias Oneiroi.SimaQian
 
   setup do
-    Sandbox.start_owner!(Oneiroi.Repo, shared: true)
-    |> then(&on_exit(fn -> Sandbox.stop_owner(&1) end))
-
     account = Fixtures.account!()
     witness = Actor.new(:witness, account.id)
 

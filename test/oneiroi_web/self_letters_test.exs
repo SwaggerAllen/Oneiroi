@@ -1,16 +1,12 @@
 defmodule OneiroiWeb.SelfLettersTest do
   @moduledoc "The self-conversation over HTTP (spec §12, P41): the witness reads the letters and the read leaves a receipt; another account sees nothing."
-  use OneiroiWeb.ConnCase, async: false
+  use OneiroiWeb.ConnCase, async: true
 
-  alias Ecto.Adapters.SQL.Sandbox
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Fixtures
 
   setup do
-    Sandbox.start_owner!(Oneiroi.Repo, shared: true)
-    |> then(&on_exit(fn -> Sandbox.stop_owner(&1) end))
-
     account = Fixtures.account!()
     resident = Fixtures.resident!(account)
     other = Fixtures.account!()

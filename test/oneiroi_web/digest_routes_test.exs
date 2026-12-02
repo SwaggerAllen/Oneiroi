@@ -6,9 +6,8 @@ defmodule OneiroiWeb.DigestRoutesTest do
   the asking conversation. One open at a time, each covering from the
   last one's asking.
   """
-  use OneiroiWeb.ConnCase, async: false
+  use OneiroiWeb.ConnCase, async: true
 
-  alias Ecto.Adapters.SQL.Sandbox
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Tools
@@ -17,9 +16,6 @@ defmodule OneiroiWeb.DigestRoutesTest do
   alias Oneiroi.Seshat
 
   setup do
-    Sandbox.start_owner!(Oneiroi.Repo, shared: true)
-    |> then(&on_exit(fn -> Sandbox.stop_owner(&1) end))
-
     account = Fixtures.account!()
     resident = Fixtures.resident!(account)
     witness = Oneiroi.Actor.new(:witness, account.id)

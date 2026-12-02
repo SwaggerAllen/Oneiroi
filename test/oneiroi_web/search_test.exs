@@ -5,11 +5,10 @@ defmodule OneiroiWeb.SearchTest do
   would surface, the typed result's shape, the bounds, and never the
   words of a private, unshared session.
   """
-  use OneiroiWeb.ConnCase, async: false
+  use OneiroiWeb.ConnCase, async: true
 
   import Ecto.Query, only: [from: 2]
 
-  alias Ecto.Adapters.SQL.Sandbox
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
@@ -19,9 +18,6 @@ defmodule OneiroiWeb.SearchTest do
   alias Oneiroi.Seshat
 
   setup do
-    Sandbox.start_owner!(Oneiroi.Repo, shared: true)
-    |> then(&on_exit(fn -> Sandbox.stop_owner(&1) end))
-
     account = Fixtures.account!()
     resident = Fixtures.resident!(account)
     id = resident.id

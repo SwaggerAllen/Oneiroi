@@ -5,17 +5,13 @@ defmodule OneiroiWeb.SignUpTest do
   code, checked before anything is created and redeemed onto the new
   household; open takes anyone. Sign-up logs the new account in.
   """
-  use OneiroiWeb.ConnCase, async: false
+  use OneiroiWeb.ConnCase, async: true
 
-  alias Ecto.Adapters.SQL.Sandbox
   alias Oneiroi.Actor
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
 
   setup do
-    Sandbox.start_owner!(Oneiroi.Repo, shared: true)
-    |> then(&on_exit(fn -> Sandbox.stop_owner(&1) end))
-
     Process.put(Oneiroi.Gaia.Door, "platform-test-#{System.unique_integer([:positive])}")
     founder = Fixtures.account!()
     # Asked about, the founding account's grant is recorded (gaia#16).

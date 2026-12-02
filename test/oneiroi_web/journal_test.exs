@@ -1,14 +1,10 @@
 defmodule OneiroiWeb.JournalTest do
   @moduledoc "The journal over HTTP: days, one day, an entry, a todo done."
-  use OneiroiWeb.ConnCase, async: false
+  use OneiroiWeb.ConnCase, async: true
 
-  alias Ecto.Adapters.SQL.Sandbox
   alias Oneiroi.Fixtures
 
   setup do
-    Sandbox.start_owner!(Oneiroi.Repo, shared: true)
-    |> then(&on_exit(fn -> Sandbox.stop_owner(&1) end))
-
     account = Fixtures.account!()
     resident = Fixtures.resident!(account)
     actor = Oneiroi.Actor.new(:witness, account.id)

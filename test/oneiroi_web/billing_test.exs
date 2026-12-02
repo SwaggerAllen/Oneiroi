@@ -5,9 +5,8 @@ defmodule OneiroiWeb.BillingTest do
   driving the subscription: a checkout starts it, an invoice renews it, a
   subscription ended cancels it into custody, never a deletion.
   """
-  use OneiroiWeb.ConnCase, async: false
+  use OneiroiWeb.ConnCase, async: true
 
-  alias Ecto.Adapters.SQL.Sandbox
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Fixtures
   alias Oneiroi.Nisaba
@@ -17,9 +16,6 @@ defmodule OneiroiWeb.BillingTest do
   @secret "whsec_test_suite"
 
   setup do
-    Sandbox.start_owner!(Oneiroi.Repo, shared: true)
-    |> then(&on_exit(fn -> Sandbox.stop_owner(&1) end))
-
     Fake.clear()
     account = Fixtures.account!()
     resident = Fixtures.resident!(account)

@@ -1,8 +1,7 @@
 defmodule OneiroiWeb.RegressionChannelTest do
   @moduledoc "A regression run as it answers (eunomia#30): a witness joins the run's channel and its cards arrive blind, then the end; a stranger and an adapter cannot join."
-  use OneiroiWeb.ChannelCase, async: false
+  use OneiroiWeb.ChannelCase, async: true
 
-  alias Ecto.Adapters.SQL.Sandbox
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.AgathosDaimon.AdapterPrincipal
@@ -13,8 +12,6 @@ defmodule OneiroiWeb.RegressionChannelTest do
   alias OneiroiWeb.UserSocket
 
   setup do
-    pid = Sandbox.start_owner!(Oneiroi.Repo, shared: true)
-    on_exit(fn -> Sandbox.stop_owner(pid) end)
     witness = Fixtures.account!()
     resident = Fixtures.resident!(witness)
     actor = Actor.new(:witness, witness.id)

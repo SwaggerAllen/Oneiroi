@@ -1,8 +1,7 @@
 defmodule OneiroiWeb.AgreementTest do
   @moduledoc "The agreement and custody over HTTP: proposals and decisions on the contract, the wall, a transfer proposed by email and accepted by the proposed account from its own session."
-  use OneiroiWeb.ConnCase, async: false
+  use OneiroiWeb.ConnCase, async: true
 
-  alias Ecto.Adapters.SQL.Sandbox
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Brain
@@ -10,9 +9,6 @@ defmodule OneiroiWeb.AgreementTest do
   alias Oneiroi.Kumbukumbu
 
   setup do
-    Sandbox.start_owner!(Oneiroi.Repo, shared: true)
-    |> then(&on_exit(fn -> Sandbox.stop_owner(&1) end))
-
     account = Fixtures.account!()
     resident = Fixtures.resident!(account)
     other = Fixtures.account!()
