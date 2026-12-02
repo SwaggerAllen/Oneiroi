@@ -10,7 +10,8 @@ defmodule Oneiroi.Janus.ScreeningFailuresTest do
   baseline's waking her with her one choice for the question, which
   asks every stopped answer to it once more, beside the stop.
   """
-  use Oneiroi.DataCase, async: true
+  # Sync: timed out under concurrent load (a whole succession).
+  use Oneiroi.DataCase, async: false
 
   import Ecto.Query, only: [from: 2]
 
