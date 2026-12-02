@@ -5,7 +5,8 @@ defmodule OneiroiWeb.PresenceRoutesTest do
   /waiting by number alone, reads it from its route with the origin each
   goes from, and says it went; a brain token reaches none of it.
   """
-  use OneiroiWeb.ConnCase, async: true
+  # Sync: the Substack fake's reads are one for the whole node.
+  use OneiroiWeb.ConnCase, async: false
 
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
