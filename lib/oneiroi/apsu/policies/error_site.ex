@@ -265,7 +265,25 @@ defmodule Oneiroi.Apsu.Policies.ErrorSite do
   defp site_of({:problem, meta, [_conn, _status, _kind, site, _meaning]}, _aliases),
     do: [{literal(site), Keyword.get(meta, :line, 0), "web_"}]
 
+  # A shared refusal plug (`OneiroiWeb.Plugs.Witnessed`, `.Operator`)
+  # takes its site as an option: the controller's `plug` line is where
+  # that site is written, so it is read there, held literal and unique.
+  defp site_of({:plug, meta, [_module, opts]}, _aliases) do
+    case plug_site(opts) do
+      nil -> []
+      site -> [{literal(site), Keyword.get(meta, :line, 0), nil}]
+    end
+  end
+
   defp site_of(_node, _aliases), do: []
+
+  defp plug_site({:when, _meta, [opts, _guard]}), do: plug_site(opts)
+
+  defp plug_site(opts) when is_list(opts) do
+    if Keyword.keyword?(opts), do: Keyword.get(opts, :site), else: nil
+  end
+
+  defp plug_site(_opts), do: nil
 
   defp literal(site) when is_atom(site) and site not in [nil, true, false], do: site
   defp literal(other), do: {:not_literal, other}

@@ -2,7 +2,6 @@ defmodule OneiroiWeb.DayController do
   use OneiroiWeb, :controller
 
   alias Oneiroi.AgathosDaimon
-  alias Oneiroi.AgathosDaimon.Error, as: ResidentError
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat
   alias Oneiroi.Sunna
@@ -10,7 +9,7 @@ defmodule OneiroiWeb.DayController do
 
   tags(["schedule"])
 
-  plug(:witnessed)
+  plug(OneiroiWeb.Plugs.Witnessed, site: :agathos_daimon_web_day_not_witnessed)
 
   operation(:index,
     summary:
@@ -81,19 +80,4 @@ defmodule OneiroiWeb.DayController do
       from_time: s.from_time,
       to_time: s.to_time
     }
-
-  defp witnessed(%{params: %{"id" => id}} = conn, _opts) do
-    if witnesses?(conn, id),
-      do: conn,
-      else:
-        conn
-        |> error(
-          404,
-          ResidentError.new(
-            :agathos_daimon_not_witnessed,
-            :agathos_daimon_web_day_not_witnessed
-          )
-        )
-        |> halt()
-  end
 end

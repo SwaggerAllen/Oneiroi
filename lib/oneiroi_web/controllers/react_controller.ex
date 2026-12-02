@@ -8,7 +8,6 @@ defmodule OneiroiWeb.ReactController do
   """
   use OneiroiWeb, :controller
 
-  alias Oneiroi.AgathosDaimon.Error, as: ResidentError
   alias Oneiroi.Brain
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat
@@ -16,7 +15,7 @@ defmodule OneiroiWeb.ReactController do
 
   tags(["resident"])
 
-  plug(:witnessed)
+  plug(OneiroiWeb.Plugs.Witnessed, site: :agathos_daimon_web_reacts_not_witnessed)
 
   operation(:index,
     summary:
@@ -111,20 +110,5 @@ defmodule OneiroiWeb.ReactController do
       :ok -> send_resp(conn, 204, "")
       {:error, e} -> error(conn, 422, e)
     end
-  end
-
-  defp witnessed(%{params: %{"id" => id}} = conn, _opts) do
-    if witnesses?(conn, id),
-      do: conn,
-      else:
-        conn
-        |> error(
-          404,
-          ResidentError.new(
-            :agathos_daimon_not_witnessed,
-            :agathos_daimon_web_reacts_not_witnessed
-          )
-        )
-        |> halt()
   end
 end

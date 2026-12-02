@@ -7,11 +7,15 @@ defmodule OneiroiWeb.OperatorController do
   use OneiroiWeb, :controller
 
   alias Oneiroi.Gaia
+  alias OneiroiWeb.Params
   alias OpenApiSpex.Schema
 
   tags(["operator"])
 
-  plug(:operator)
+  plug(OneiroiWeb.Plugs.Operator,
+    site: :web_operator_not_operator,
+    meaning: "only a super admin reaches the operator's surface"
+  )
 
   operation(:show,
     summary:
@@ -76,16 +80,7 @@ defmodule OneiroiWeb.OperatorController do
     end
   end
 
-  defp int(n, _default) when is_integer(n), do: n
-
-  defp int(text, default) when is_binary(text) do
-    case Integer.parse(text) do
-      {n, ""} -> n
-      _other -> default
-    end
-  end
-
-  defp int(_none, default), do: default
+  defp int(value, default), do: Params.integer(value, default)
 
   operation(:set_triage,
     summary:
@@ -306,29 +301,4 @@ defmodule OneiroiWeb.OperatorController do
         :bad_expiry
     end
   end
-
-  defp operator(%{assigns: %{principal: %{account_id: id}}} = conn, _opts) when is_binary(id) do
-    if Gaia.operator?(id),
-      do: conn,
-      else:
-        conn
-        |> problem(
-          403,
-          :not_an_operator,
-          :web_operator_not_operator,
-          "only a super admin reaches the operator's surface"
-        )
-        |> halt()
-  end
-
-  defp operator(conn, _opts),
-    do:
-      conn
-      |> problem(
-        403,
-        :not_an_operator,
-        :web_operator_not_operator,
-        "only a super admin reaches the operator's surface"
-      )
-      |> halt()
 end

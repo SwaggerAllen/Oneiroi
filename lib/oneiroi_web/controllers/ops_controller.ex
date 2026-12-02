@@ -18,9 +18,9 @@ defmodule OneiroiWeb.OpsController do
   use OneiroiWeb, :controller
 
   alias Oneiroi.AgathosDaimon
-  alias Oneiroi.AgathosDaimon.Error, as: ResidentError
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Apsu.Ops
+  alias OneiroiWeb.Params
   alias OpenApiSpex.Schema
 
   tags(["ops"])
@@ -40,7 +40,11 @@ defmodule OneiroiWeb.OpsController do
 
   # Closing is the operator's own act: an ops token raises, never closes.
   plug(:by_hand when action in [:close_item])
-  plug(:witnessed when action in [:heartbeats])
+
+  plug(
+    OneiroiWeb.Plugs.Witnessed,
+    [site: :agathos_daimon_web_ops_not_witnessed] when action in [:heartbeats]
+  )
 
   @hour 3600
 
@@ -192,14 +196,7 @@ defmodule OneiroiWeb.OpsController do
   defp by_hand(%{assigns: %{principal: %{scope: "ops"}}} = conn, _opts), do: refuse(conn)
   defp by_hand(conn, _opts), do: conn
 
-  defp int(nil), do: nil
-
-  defp int(text) when is_binary(text) do
-    case Integer.parse(text) do
-      {n, ""} -> n
-      _other -> nil
-    end
-  end
+  defp int(value), do: Params.integer(value, nil)
 
   operation(:heartbeats,
     summary:
@@ -282,16 +279,4 @@ defmodule OneiroiWeb.OpsController do
         "only a super admin reads the platform's failures"
       )
       |> halt()
-
-  defp witnessed(%{params: %{"id" => id}} = conn, _opts) do
-    if witnesses?(conn, id),
-      do: conn,
-      else:
-        conn
-        |> error(
-          404,
-          ResidentError.new(:agathos_daimon_not_witnessed, :agathos_daimon_web_ops_not_witnessed)
-        )
-        |> halt()
-  end
 end

@@ -72,6 +72,34 @@ defmodule Oneiroi.Apsu.Policies.ErrorSiteTest do
     assert length(ErrorSite.run(ctx.scope)) == 2
   end
 
+  test "a refusal plug's site is read at its plug line, literal and unique", ctx do
+    write(ctx.dir, "a.ex", """
+    defmodule A do
+      plug(OneiroiWeb.Plugs.Witnessed, site: :agathos_daimon_web_a_not_witnessed)
+      plug(OneiroiWeb.Plugs.Operator, [site: :web_a_not_operator, meaning: "m"] when action in [:x])
+      plug(OneiroiWeb.Plugs.Witnessed, site: @not_literal)
+      plug(:local)
+    end
+    """)
+
+    write(ctx.dir, "b.ex", """
+    defmodule B do
+      def b, do: Oneiroi.AgathosDaimon.Error.new(:k, :agathos_daimon_web_a_not_witnessed)
+    end
+    """)
+
+    problems = ErrorSite.run(ctx.scope)
+
+    assert Enum.any?(
+             problems,
+             &(&1 =~ "a.ex:2: site :agathos_daimon_web_a_not_witnessed is named at 2")
+           )
+
+    assert Enum.any?(problems, &(&1 =~ "a.ex:4: a site must be a literal atom"))
+    refute Enum.any?(problems, &(&1 =~ "a.ex:3:"))
+    assert length(problems) == 3
+  end
+
   test "a bare error built in place, of every shape", ctx do
     write(ctx.dir, """
     defmodule A do

@@ -1,13 +1,13 @@
 defmodule OneiroiWeb.JudgementController do
   use OneiroiWeb, :controller
 
-  alias Oneiroi.AgathosDaimon.Error, as: ResidentError
   alias Oneiroi.Eunomia
+  alias OneiroiWeb.Params
   alias OpenApiSpex.Schema
 
   tags(["judgement"])
 
-  plug(:witnessed)
+  plug(OneiroiWeb.Plugs.Witnessed, site: :agathos_daimon_web_judgement_not_witnessed)
   # The contract's switches (agathos-daimon#34), after the party check.
   plug(OneiroiWeb.Plugs.Switch, [key: "wash"] when action in [:run_wash])
 
@@ -250,40 +250,6 @@ defmodule OneiroiWeb.JudgementController do
   end
 
   # Every route here is a resident's, read or written by its witness.
-  defp witnessed(%{params: %{"id" => id}} = conn, _opts) do
-    if witnesses?(conn, id),
-      do: conn,
-      else:
-        conn
-        |> error(
-          404,
-          ResidentError.new(
-            :agathos_daimon_not_witnessed,
-            :agathos_daimon_web_judgement_not_witnessed
-          )
-        )
-        |> halt()
-  end
 
-  defp respond(conn, :ok), do: send_resp(conn, 204, "")
-
-  defp respond(conn, {:error, %{kind: kind} = e})
-       when kind in [
-              :eunomia_no_such_prediction,
-              :eunomia_no_such_position,
-              :eunomia_no_such_dispute,
-              :eunomia_no_such_flag
-            ],
-       do: error(conn, 404, e)
-
-  defp respond(conn, {:error, %{kind: _} = e}), do: error(conn, 422, e)
-
-  defp integer(n) when is_integer(n), do: n
-
-  defp integer(s) when is_binary(s) do
-    case Integer.parse(s) do
-      {n, ""} -> n
-      _other -> 0
-    end
-  end
+  defp integer(value), do: Params.integer(value, 0)
 end

@@ -42,7 +42,7 @@ defmodule OneiroiWeb.ReportController do
   def create(conn, %{"id" => id} = params) do
     case Glitnir.file_report(id, to_string(params["text"] || ""), actor(conn)) do
       {:ok, number} -> json(conn, %{number: number})
-      other -> respond(conn, other)
+      other -> reply(conn, other)
     end
   end
 
@@ -57,7 +57,7 @@ defmodule OneiroiWeb.ReportController do
 
   def step(conn, %{"id" => id, "number" => number} = params) do
     with {n, ""} <- Integer.parse(number),
-         do: respond(conn, Glitnir.record_step(id, n, params["reason"], actor(conn)))
+         do: reply(conn, Glitnir.record_step(id, n, params["reason"], actor(conn)))
   end
 
   operation(:resolve,
@@ -88,7 +88,7 @@ defmodule OneiroiWeb.ReportController do
            ) do
       json(conn, result)
     else
-      other -> respond(conn, other)
+      other -> reply(conn, other)
     end
   end
 
@@ -103,15 +103,10 @@ defmodule OneiroiWeb.ReportController do
          )}
   end
 
-  defp respond(conn, :ok), do: send_resp(conn, 204, "")
-  defp respond(conn, {:error, %{kind: :glitnir_no_such_report} = e}), do: error(conn, 404, e)
+  # A result neither `:ok` nor a sited error, named back as not understood.
+  defp reply(conn, :ok), do: respond(conn, :ok)
+  defp reply(conn, {:error, %{kind: _}} = result), do: respond(conn, result)
 
-  defp respond(conn, {:error, %{kind: kind} = e})
-       when kind in [:glitnir_not_a_party, :glitnir_not_an_investigator],
-       do: error(conn, 403, e)
-
-  defp respond(conn, {:error, %{kind: _} = e}), do: error(conn, 422, e)
-
-  defp respond(conn, _other),
+  defp reply(conn, _other),
     do: problem(conn, 422, :refused, :web_report_respond_refused_2, "not understood")
 end

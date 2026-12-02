@@ -1,13 +1,12 @@
 defmodule OneiroiWeb.JournalController do
   use OneiroiWeb, :controller
 
-  alias Oneiroi.AgathosDaimon.Error, as: ResidentError
   alias Oneiroi.Seshat
   alias OpenApiSpex.Schema
 
   tags(["library"])
 
-  plug(:witnessed)
+  plug(OneiroiWeb.Plugs.Witnessed, site: :agathos_daimon_web_journal_not_witnessed)
   # The contract's switches (agathos-daimon#34), after the party check.
   plug(OneiroiWeb.Plugs.Switch, [key: "witness_reads"] when action in [:index, :show])
 
@@ -106,23 +105,4 @@ defmodule OneiroiWeb.JournalController do
       by: e.actor_kind,
       done_at: e.done_at
     }
-
-  defp witnessed(%{params: %{"id" => id}} = conn, _opts) do
-    if witnesses?(conn, id),
-      do: conn,
-      else:
-        conn
-        |> error(
-          404,
-          ResidentError.new(
-            :agathos_daimon_not_witnessed,
-            :agathos_daimon_web_journal_not_witnessed
-          )
-        )
-        |> halt()
-  end
-
-  defp respond(conn, :ok), do: send_resp(conn, 204, "")
-  defp respond(conn, {:error, %{kind: :seshat_no_such_todo} = e}), do: error(conn, 404, e)
-  defp respond(conn, {:error, %{kind: _} = e}), do: error(conn, 422, e)
 end

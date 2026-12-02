@@ -6,12 +6,11 @@ defmodule OneiroiWeb.BackfillController do
   """
   use OneiroiWeb, :controller
 
-  alias Oneiroi.AgathosDaimon.Error, as: ResidentError
   alias OpenApiSpex.Schema
 
   tags(["schedule"])
 
-  plug(:witnessed)
+  plug(OneiroiWeb.Plugs.Witnessed, site: :agathos_daimon_web_backfill_not_witnessed)
 
   operation(:show,
     summary:
@@ -68,20 +67,5 @@ defmodule OneiroiWeb.BackfillController do
   def stop(conn, %{"id" => id}) do
     :ok = Oneiroi.Sunna.backfill_stop(id)
     send_resp(conn, 204, "")
-  end
-
-  defp witnessed(%{params: %{"id" => id}} = conn, _opts) do
-    if witnesses?(conn, id),
-      do: conn,
-      else:
-        conn
-        |> error(
-          404,
-          ResidentError.new(
-            :agathos_daimon_not_witnessed,
-            :agathos_daimon_web_backfill_not_witnessed
-          )
-        )
-        |> halt()
   end
 end

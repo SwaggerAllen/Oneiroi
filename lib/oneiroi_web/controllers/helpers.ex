@@ -52,6 +52,58 @@ defmodule OneiroiWeb.Controllers.Helpers do
 
   defp request_id, do: Keyword.get(Logger.metadata(), :request_id, "unknown")
 
+  # The status each error kind answers with, beside the kind; a kind not
+  # listed is a refusal, 422. Fifteen controllers each carried their own
+  # part of this list until it was gathered here, every status as it was.
+  @statuses %{
+    agathos_daimon_not_witnessed: 404,
+    ethos_no_such_commitment: 404,
+    ethos_no_such_habit: 404,
+    eunomia_no_such_card: 404,
+    eunomia_no_such_dispute: 404,
+    eunomia_no_such_flag: 404,
+    eunomia_no_such_position: 404,
+    eunomia_no_such_prediction: 404,
+    eunomia_no_such_run: 404,
+    eunomia_no_such_test: 404,
+    glitnir_no_such_report: 404,
+    glitnir_not_a_party: 403,
+    glitnir_not_an_investigator: 403,
+    huginn_muninn_no_such_audit: 404,
+    huginn_muninn_no_such_figure: 404,
+    kumbukumbu_no_such_behaviour: 404,
+    kumbukumbu_no_such_bookmark: 404,
+    kumbukumbu_no_such_proposal: 404,
+    kumbukumbu_no_such_tag: 404,
+    nisaba_no_subscription: 404,
+    seshat_document_missing: 404,
+    seshat_lease_taken: 409,
+    seshat_no_such_document: 404,
+    seshat_no_such_file: 404,
+    seshat_no_such_todo: 404,
+    seshat_no_such_version: 404,
+    seshat_not_adopted: 404,
+    sunna_no_such_checkin: 404,
+    sunna_no_such_date: 404,
+    xenia_no_such_block: 404,
+    xenia_no_such_message: 404,
+    xenia_no_such_reply: 404
+  }
+
+  @doc """
+  Answers a command's result: `:ok` as 204 with no body, an error as its
+  envelope at the status its kind is listed with (404 for an absent
+  thing, 403 for a party who may not, 409 for a held lease), else 422.
+  """
+  def respond(conn, :ok), do: send_resp(conn, 204, "")
+
+  def respond(conn, {:error, %{kind: kind} = e}),
+    do: error(conn, Map.get(@statuses, kind, 422), e)
+
+  @doc "The status `respond/2` answers an error of `kind` with."
+  @spec status(atom()) :: 403 | 404 | 409 | 422
+  def status(kind) when is_atom(kind), do: Map.get(@statuses, kind, 422)
+
   @doc "The actor for the request's principal: the account's, or the resident's for an adapter speaking as its brain."
   def actor(%Plug.Conn{assigns: %{principal: %Principal{} = p}}), do: Principal.actor(p)
 

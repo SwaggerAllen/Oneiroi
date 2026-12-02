@@ -4,6 +4,7 @@ defmodule OneiroiWeb.ConversationController do
   alias Oneiroi.AgathosDaimon.Error, as: ResidentError
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Kumbukumbu
+  alias OneiroiWeb.Params
   alias OpenApiSpex.Schema
 
   tags(["memory"])
@@ -859,16 +860,7 @@ defmodule OneiroiWeb.ConversationController do
     end
   end
 
-  defp integer(n) when is_integer(n), do: n
-
-  defp integer(s) when is_binary(s) do
-    case Integer.parse(s) do
-      {n, ""} -> n
-      _other -> nil
-    end
-  end
-
-  defp integer(_other), do: nil
+  defp integer(value), do: Params.integer(value, nil)
 
   # Every route here is a resident's, read or written by its witness, or
   # by its brain-role adapter on the adapter contract's routes.

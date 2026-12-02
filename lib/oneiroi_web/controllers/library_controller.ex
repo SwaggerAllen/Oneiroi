@@ -1,13 +1,12 @@
 defmodule OneiroiWeb.LibraryController do
   use OneiroiWeb, :controller
 
-  alias Oneiroi.AgathosDaimon.Error, as: ResidentError
   alias Oneiroi.Seshat
   alias OpenApiSpex.Schema
 
   tags(["library"])
 
-  plug(:witnessed)
+  plug(OneiroiWeb.Plugs.Witnessed, site: :agathos_daimon_web_library_not_witnessed)
 
   operation(:index,
     summary:
@@ -365,7 +364,7 @@ defmodule OneiroiWeb.LibraryController do
     do:
       respond(
         conn,
-        {:error, Oneiroi.Seshat.Error.new(:seshat_path_invalid, :seshat_web_move_paths_required)}
+        {:error, Seshat.Error.new(:seshat_path_invalid, :seshat_web_move_paths_required)}
       )
 
   operation(:propose_classification,
@@ -581,35 +580,4 @@ defmodule OneiroiWeb.LibraryController do
       by: r.by_kind
     }
   end
-
-  defp witnessed(%{params: %{"id" => id}} = conn, _opts) do
-    if witnesses?(conn, id),
-      do: conn,
-      else:
-        conn
-        |> error(
-          404,
-          ResidentError.new(
-            :agathos_daimon_not_witnessed,
-            :agathos_daimon_web_library_not_witnessed
-          )
-        )
-        |> halt()
-  end
-
-  defp respond(conn, :ok), do: send_resp(conn, 204, "")
-
-  defp respond(conn, {:error, %{kind: kind} = e})
-       when kind in [
-              :seshat_no_such_document,
-              :seshat_no_such_version,
-              :seshat_no_such_file,
-              :seshat_not_adopted,
-              :seshat_document_missing
-            ],
-       do: error(conn, 404, e)
-
-  defp respond(conn, {:error, %{kind: :seshat_lease_taken} = e}), do: error(conn, 409, e)
-
-  defp respond(conn, {:error, %{kind: _} = e}), do: error(conn, 422, e)
 end
