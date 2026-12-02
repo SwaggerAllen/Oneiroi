@@ -48,6 +48,7 @@ defmodule Oneiroi.Projection do
       import Oneiroi.Projection, only: [fold: 3]
 
       @oneiroi_projection_awaited unquote(consistency != :strong)
+      @oneiroi_sandboxed Application.compile_env(:oneiroi, :sandbox_callers, false)
       @before_compile Oneiroi.Projection
 
       @impl Commanded.Event.Handler
@@ -78,13 +79,25 @@ defmodule Oneiroi.Projection do
   # apsu#41): the library's `handle/2` returns once the transaction has.
   @doc false
   defmacro __before_compile__(env) do
-    if Module.get_attribute(env.module, :oneiroi_projection_awaited) do
+    awaited = Module.get_attribute(env.module, :oneiroi_projection_awaited)
+    sandboxed = Module.get_attribute(env.module, :oneiroi_sandboxed) == true
+
+    folded =
+      if sandboxed,
+        do: quote(do: Oneiroi.SandboxCallers.run(metadata, fn -> super(event, metadata) end)),
+        else: quote(do: super(event, metadata))
+
+    if awaited or sandboxed do
+      result =
+        if awaited,
+          do: quote(do: Oneiroi.Awaited.handled(unquote(folded), metadata)),
+          else: folded
+
       quote do
         defoverridable handle: 2
 
         @impl Commanded.Event.Handler
-        def handle(event, metadata),
-          do: Oneiroi.Awaited.handled(super(event, metadata), metadata)
+        def handle(event, metadata), do: unquote(result)
       end
     end
   end

@@ -131,3 +131,9 @@ config :oneiroi, Oneiroi.Commanded,
     Oneiroi.Sunna.QueueTask => [snapshot_every: 3, snapshot_version: 1],
     Oneiroi.Nisaba.Ledger => [snapshot_every: 3, snapshot_version: 1]
   }
+
+# SPIKE (refactor A4): every event carries its dispatching test's pids
+# and every projector and handler folds it on that test's sandboxed
+# connection (`Oneiroi.SandboxCallers`), so a test that drives them can
+# run async.
+config :oneiroi, :sandbox_callers, true

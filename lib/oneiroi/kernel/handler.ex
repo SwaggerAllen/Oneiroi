@@ -34,6 +34,7 @@ defmodule Oneiroi.Handler do
       use Commanded.Event.Handler, unquote(opts)
       @oneiroi_handler_replays unquote(replays)
       @oneiroi_handler_awaited unquote(awaited)
+      @oneiroi_sandboxed Application.compile_env(:oneiroi, :sandbox_callers, false)
       @before_compile Oneiroi.Handler
     end
   end
@@ -41,6 +42,7 @@ defmodule Oneiroi.Handler do
   defmacro __before_compile__(env) do
     replays = Module.get_attribute(env.module, :oneiroi_handler_replays) == true
     awaited = Module.get_attribute(env.module, :oneiroi_handler_awaited)
+    sandboxed = Module.get_attribute(env.module, :oneiroi_sandboxed) == true
 
     handled =
       if awaited,
@@ -59,7 +61,13 @@ defmodule Oneiroi.Handler do
               )
           )
 
-    if replays and not awaited do
+    # SPIKE (refactor A4): the event's test sandbox, under the suite only.
+    run =
+      if sandboxed,
+        do: quote(do: Oneiroi.SandboxCallers.run(metadata, fn -> unquote(run) end)),
+        else: run
+
+    if replays and not awaited and not sandboxed do
       quote do
         @doc false
         def __replays__, do: true

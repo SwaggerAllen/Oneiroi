@@ -31,10 +31,29 @@ defmodule Oneiroi.Commanded.Middleware.Actor do
   # dispatched it (apsu#27), the same one a span row and every log line
   # of that work carry: the join from a slow call to the events it caused.
   defp traced(pipeline) do
+    pipeline = sandboxed(pipeline)
+
     case Keyword.get(Logger.metadata(), :trace_id) do
       nil -> pipeline
       trace -> assign_metadata(pipeline, "trace_id", to_string(trace))
     end
+  end
+
+  # SPIKE (refactor A4): under the suite, the dispatching test's pids
+  # ride on the events so a projector folds them on its sandbox
+  # (`Oneiroi.SandboxCallers`). A process manager's dispatch carries its
+  # event's metadata already, which wins. Compiled out elsewhere.
+  @sandboxed Application.compile_env(:oneiroi, :sandbox_callers, false)
+  if @sandboxed do
+    defp sandboxed(%Pipeline{metadata: metadata} = pipeline) do
+      key = Oneiroi.SandboxCallers.key()
+
+      if Map.has_key?(metadata || %{}, key),
+        do: pipeline,
+        else: assign_metadata(pipeline, key, Oneiroi.SandboxCallers.callers())
+    end
+  else
+    defp sandboxed(pipeline), do: pipeline
   end
 
   # The events a dispatch wrote, told to the span collector (apsu#27), so

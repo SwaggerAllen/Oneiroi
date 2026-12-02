@@ -13,7 +13,9 @@ defmodule Oneiroi.DataCase do
 
   # Its own boundary, as `Oneiroi.Fixtures` is, so the fixtures can call
   # its drain and the core never depends on it.
-  use Boundary, top_level?: true, deps: [Oneiroi, Ecto.Adapters.SQL.Sandbox, Oban]
+  use Boundary,
+    top_level?: true,
+    deps: [Oneiroi, Ecto.Adapters.SQL, Ecto.Adapters.SQL.Sandbox, Oban]
 
   import ExUnit.Assertions
 
@@ -39,6 +41,22 @@ defmodule Oneiroi.DataCase do
       )
 
     on_exit(fn -> Sandbox.stop_owner(pid) end)
+
+    # SPIKE (refactor A4): every projector upserts its one row in
+    # `projection_versions`; two async tests' open transactions upserting
+    # the same projector's row would wait on each other's row lock until
+    # one test ended. A temporary table of the same shape, made inside
+    # this test's transaction, shadows it on this connection alone (temp
+    # schemas come first on the search path) and goes with the rollback.
+    if tags[:async] do
+      Ecto.Adapters.SQL.query!(
+        Oneiroi.Repo,
+        "CREATE TEMPORARY TABLE projection_versions (LIKE public.projection_versions INCLUDING ALL)",
+        [],
+        oneiroi_unscoped: true
+      )
+    end
+
     :ok
   end
 

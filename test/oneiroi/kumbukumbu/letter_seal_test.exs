@@ -10,7 +10,7 @@ defmodule Oneiroi.Kumbukumbu.LetterSealTest do
   letter. The dyad's letters (her own conversations', the witness's, the
   platform's) are not sealed, and have no parties.
   """
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
 
   alias Commanded.Event.Upcaster
   alias Oneiroi.Actor
