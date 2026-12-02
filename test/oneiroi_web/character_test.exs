@@ -1,6 +1,6 @@
 defmodule OneiroiWeb.CharacterTest do
   @moduledoc "The character layer over HTTP: the witness reads the seeds and never writes them; another account sees nothing."
-  use OneiroiWeb.ConnCase, async: true
+  use OneiroiWeb.ConnCase, async: false
 
   alias Oneiroi.Actor
   alias Oneiroi.Ethos

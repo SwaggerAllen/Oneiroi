@@ -6,7 +6,7 @@ defmodule Oneiroi.HouseholdTurnsGivenTest do
   a witness can give a resident a turn now (gaia#52). The in-memory
   provider; no network.
   """
-  use Oneiroi.DataCase, async: true
+  use Oneiroi.DataCase, async: false
   use Oban.Testing, repo: Oneiroi.Repo
 
   alias Oneiroi.Actor

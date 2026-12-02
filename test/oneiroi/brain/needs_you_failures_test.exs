@@ -4,7 +4,7 @@ defmodule Oneiroi.Brain.NeedsYouFailuresTest do
   refused for credit folded into one entry, every other one its own with
   the provider's reason; dismissed, it goes.
   """
-  use Oneiroi.DataCase, async: true
+  use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor
   alias Oneiroi.Brain.NeedsYou

@@ -4,7 +4,7 @@ defmodule OneiroiWeb.RetryTest do
   time as free time now, a failure in the main chat that was no check-in
   as a wake saying so, every credit refusal at once after a top-up.
   """
-  use OneiroiWeb.ConnCase, async: true
+  use OneiroiWeb.ConnCase, async: false
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock

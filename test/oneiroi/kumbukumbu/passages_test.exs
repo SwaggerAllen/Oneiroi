@@ -5,7 +5,7 @@ defmodule Oneiroi.Kumbukumbu.PassagesTest do
   by what they say rather than their exact words, through
   transcript_search beside the phrase hits.
   """
-  use Oneiroi.DataCase, async: true
+  use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock

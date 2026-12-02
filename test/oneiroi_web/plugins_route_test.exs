@@ -5,7 +5,7 @@ defmodule OneiroiWeb.PluginsRouteTest do
   route crashed encoding the proposal's row, and the page had been down
   since the first proposal of 11-19.
   """
-  use OneiroiWeb.ConnCase, async: true
+  use OneiroiWeb.ConnCase, async: false
 
   alias Oneiroi.Actor
   alias Oneiroi.Fixtures

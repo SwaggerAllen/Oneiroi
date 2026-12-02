@@ -9,7 +9,7 @@ defmodule Oneiroi.Seshat.HouseholdReadPagesTest do
   replies after a reply number or a commit; and every cut ends with the
   exact call that reads the rest.
   """
-  use Oneiroi.DataCase, async: true
+  use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon

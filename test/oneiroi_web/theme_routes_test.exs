@@ -8,7 +8,7 @@ defmodule OneiroiWeb.ThemeRoutesTest do
   accepts (the file is written) or declines with a note, and she is
   told by a letter. Nobody writes THEME.md as a plain document.
   """
-  use OneiroiWeb.ConnCase, async: true
+  use OneiroiWeb.ConnCase, async: false
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock

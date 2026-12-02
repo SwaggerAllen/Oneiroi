@@ -7,7 +7,7 @@ defmodule Oneiroi.Brain.DomainReviewTest do
   undeclared domain whole, never a declared one; `record_classify` sets a
   record's domain, which the labels pass never derives again.
   """
-  use Oneiroi.DataCase, async: true
+  use Oneiroi.DataCase, async: false
 
   import Ecto.Query, only: [from: 2]
 

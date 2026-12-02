@@ -8,7 +8,7 @@ defmodule Oneiroi.HouseCitationsTest do
   of the house resolved like her own, and a house that is not hers said
   so. The in-memory provider; no network.
   """
-  use Oneiroi.DataCase, async: true
+  use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon

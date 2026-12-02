@@ -1,6 +1,6 @@
 defmodule Oneiroi.Ethos.LaneTest do
   @moduledoc "The trigger lane's vector index: refreshed on change alone, read beside the deterministic match, bounded, and silent when the provider fails."
-  use Oneiroi.DataCase, async: true
+  use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock

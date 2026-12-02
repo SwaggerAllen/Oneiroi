@@ -11,7 +11,7 @@ defmodule Oneiroi.Seshat.RenderedGoldenTest do
 
       GOLDEN_RENDERED=record mix test test/oneiroi/seshat/rendered_golden_test.exs
   """
-  use Oneiroi.DataCase, async: true
+  use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor
   alias Oneiroi.Brain.Tools

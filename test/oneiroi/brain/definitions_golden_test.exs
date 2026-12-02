@@ -13,7 +13,7 @@ defmodule Oneiroi.Brain.DefinitionsGoldenTest do
 
       GOLDEN_TOOLS=record mix test test/oneiroi/brain/definitions_golden_test.exs
   """
-  use Oneiroi.DataCase, async: true
+  use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures

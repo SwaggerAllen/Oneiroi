@@ -5,7 +5,7 @@ defmodule Oneiroi.Seshat.ReviewThreadTest do
   hers while the document is hers alone. The in-memory provider; no
   network.
   """
-  use Oneiroi.DataCase, async: true
+  use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon

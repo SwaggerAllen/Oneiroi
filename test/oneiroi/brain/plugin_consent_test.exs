@@ -8,7 +8,7 @@ defmodule Oneiroi.Brain.PluginConsentTest do
   plugin is switched off by either alone; every proposal and answer is
   recorded with its note; the turn's context follows what was agreed.
   """
-  use Oneiroi.DataCase, async: true
+  use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon

@@ -6,7 +6,7 @@ defmodule OneiroiWeb.SuccessionWorkspaceRoutesTest do
   `/v1/residents/:id/succession/workspace/…`; anyone off the roster is
   refused by name.
   """
-  use OneiroiWeb.ConnCase, async: true
+  use OneiroiWeb.ConnCase, async: false
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon

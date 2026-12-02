@@ -142,7 +142,9 @@ config :oneiroi, Oneiroi.Commanded,
 # dispatch folds its strong subscriptions itself, and every other fold
 # lands on that test's sandboxed connection (`Oneiroi.SandboxCallers`,
 # conventions §17, apsu#47), so a test that drives them can run async.
-config :oneiroi, :sandbox_callers, true
+# Off until the shared subscriptions stop stalling under CI (apsu#47, 2026-12-02):
+# the async suite's machinery stays in the code, the files run sync.
+config :oneiroi, :sandbox_callers, false
 
 # A command's bound under the suite (apsu#48): strong subscriptions lag
 # behind the async phase's events on CI's runners, past Commanded's five

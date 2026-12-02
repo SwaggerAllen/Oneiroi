@@ -1,6 +1,6 @@
 defmodule Oneiroi.Seshat.VersionsLeasesTest do
   @moduledoc "A document's versions, diff and restore (seshat#54), the witness's edit leases and the resident's wait on them (seshat#55), and reacts on documents (kumbukumbu#61)."
-  use Oneiroi.DataCase, async: true
+  use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock

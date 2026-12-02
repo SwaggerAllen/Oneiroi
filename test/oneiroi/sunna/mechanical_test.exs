@@ -9,7 +9,7 @@ defmodule Oneiroi.Sunna.MechanicalTest do
   with the library's reason, never handed to her line; an unfilled
   template slot waits.
   """
-  use Oneiroi.DataCase, async: true
+  use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon

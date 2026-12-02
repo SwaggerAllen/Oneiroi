@@ -1,6 +1,6 @@
 defmodule Oneiroi.Xenia.CorrespondenceTest do
   @moduledoc "Correspondence (xenia, spec §6.6, F23 as amended): a message reaches the resident at once unless its sender is blocked, when its words are never kept; either party blocks and only the blocker lifts; the resident drafts replies the witness approves before anything is sent."
-  use Oneiroi.DataCase, async: true
+  use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor
   alias Oneiroi.Brain.Tools

@@ -7,7 +7,7 @@ defmodule OneiroiWeb.ClassificationProposalTest do
   classification, her act; her decline leaves the document as it was.
   Only a declared domain may be proposed, and only the witness proposes.
   """
-  use OneiroiWeb.ConnCase, async: true
+  use OneiroiWeb.ConnCase, async: false
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock

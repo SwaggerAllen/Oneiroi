@@ -1,6 +1,6 @@
 defmodule Oneiroi.Seshat.IndexTest do
   @moduledoc "The index run: re-embed only on a hash or model change, three statements and no model call when nothing changed, a missing file, a failing provider, search, no bleed between residents, the nightly job."
-  use Oneiroi.DataCase, async: true
+  use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor
   alias Oneiroi.Fixtures

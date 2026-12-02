@@ -5,7 +5,7 @@ defmodule OneiroiWeb.OpsRoutesTest do
   scrubbed; the witness reads the resident's heartbeats, an adapter's
   last ask of /waiting among them. Nobody else reads either.
   """
-  use OneiroiWeb.ConnCase, async: true
+  use OneiroiWeb.ConnCase, async: false
 
   require Logger
 

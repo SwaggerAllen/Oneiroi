@@ -1,6 +1,6 @@
 defmodule OneiroiWeb.FigureTest do
   @moduledoc "Figures, the witness's audits and the light over HTTP."
-  use OneiroiWeb.ConnCase, async: true
+  use OneiroiWeb.ConnCase, async: false
 
   alias Oneiroi.Fixtures
 

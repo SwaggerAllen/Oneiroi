@@ -7,7 +7,7 @@ defmodule Oneiroi.Janus.C0AudienceTest do
   labels are kept part by part is refused naming the parts held, and
   her `filter` copies it with those parts sealed in place.
   """
-  use Oneiroi.DataCase, async: true
+  use Oneiroi.DataCase, async: false
 
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock

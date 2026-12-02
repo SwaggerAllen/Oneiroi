@@ -4,7 +4,7 @@ defmodule Oneiroi.AgathosDaimon.StateTest do
   a line per key, hers to write, overwritten in place with when she last
   verified it; read fresh at the top of every turn, rendered as STATE.md.
   """
-  use Oneiroi.DataCase, async: true
+  use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon

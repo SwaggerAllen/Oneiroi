@@ -1,6 +1,6 @@
 defmodule Oneiroi.SimaQian.BackupWorkerTest do
   @moduledoc "The nightly backup reads every resident's result: a failure is logged with its site and fails the job."
-  use Oneiroi.DataCase, async: true
+  use Oneiroi.DataCase, async: false
   use Oban.Testing, repo: Oneiroi.Repo
 
   import ExUnit.CaptureLog

@@ -8,7 +8,7 @@ defmodule Oneiroi.Seshat.PublishingTest do
   published draft by its citation, resolved against its source, and
   nothing unpublished. The in-memory provider; no network.
   """
-  use Oneiroi.DataCase, async: true
+  use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon

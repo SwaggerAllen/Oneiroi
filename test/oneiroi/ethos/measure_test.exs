@@ -1,6 +1,6 @@
 defmodule Oneiroi.Ethos.MeasureTest do
   @moduledoc "The measurement layer: the trait baseline taken on its interval and compared, and the four clinical markers, each a flag or a silence that says what it read."
-  use Oneiroi.DataCase, async: true
+  use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon

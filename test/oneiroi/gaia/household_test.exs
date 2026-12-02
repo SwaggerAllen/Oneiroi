@@ -7,7 +7,7 @@ defmodule Oneiroi.Gaia.HouseholdTest do
   household of one pair, custody moves a resident between households,
   and terms are granted by the platform or a super admin, with a note.
   """
-  use Oneiroi.DataCase, async: true
+  use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon

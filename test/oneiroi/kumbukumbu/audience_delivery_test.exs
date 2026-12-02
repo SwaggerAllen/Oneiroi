@@ -6,7 +6,7 @@ defmodule Oneiroi.Kumbukumbu.AudienceDeliveryTest do
   and nothing reaches them; her own conversations, and an audience the
   dyad's policies grant, still take it; a deliberate read counts.
   """
-  use Oneiroi.DataCase, async: true
+  use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon

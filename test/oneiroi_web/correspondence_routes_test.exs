@@ -1,6 +1,6 @@
 defmodule OneiroiWeb.CorrespondenceRoutesTest do
   @moduledoc "Correspondence over HTTP (xenia#11): the reader's token delivers, reads approved replies and marks one sent, and nothing more; a brain token reaches none of it; the witness reads, blocks and decides replies; a stranger nothing."
-  use OneiroiWeb.ConnCase, async: true
+  use OneiroiWeb.ConnCase, async: false
 
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Fixtures

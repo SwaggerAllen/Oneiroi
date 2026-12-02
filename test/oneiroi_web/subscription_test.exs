@@ -1,6 +1,6 @@
 defmodule OneiroiWeb.SubscriptionTest do
   @moduledoc "The subscription over HTTP."
-  use OneiroiWeb.ConnCase, async: true
+  use OneiroiWeb.ConnCase, async: false
 
   alias Oneiroi.Fixtures
 

@@ -1,6 +1,6 @@
 defmodule OneiroiWeb.LibraryTest do
   @moduledoc "The library over HTTP: a write, the listing with unadopted files, the document with its references, review and publish copy, search, publish, discussions, the index by hand."
-  use OneiroiWeb.ConnCase, async: true
+  use OneiroiWeb.ConnCase, async: false
 
   alias Oneiroi.Fixtures
 

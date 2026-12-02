@@ -14,7 +14,7 @@ defmodule Oneiroi.Seshat.SuccessionPrivacyTest do
   record, writes to no repository but hers and calls none of the house's
   writes.
   """
-  use Oneiroi.DataCase, async: true
+  use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon

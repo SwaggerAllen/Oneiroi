@@ -8,7 +8,7 @@ defmodule Oneiroi.Seshat.DocumentPostsTest do
   its draft changed; the document names where it is discussed. The
   in-memory provider; no network.
   """
-  use Oneiroi.DataCase, async: true
+  use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon

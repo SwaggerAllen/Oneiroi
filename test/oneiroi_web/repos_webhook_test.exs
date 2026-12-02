@@ -6,7 +6,7 @@ defmodule OneiroiWeb.ReposWebhookTest do
   branch and a stranger's repository ask for nothing; an unsigned push
   is refused, and with no secret set the webhook is off.
   """
-  use OneiroiWeb.ConnCase, async: true
+  use OneiroiWeb.ConnCase, async: false
   use Oban.Testing, repo: Oneiroi.Repo
 
   alias Oneiroi.Actor

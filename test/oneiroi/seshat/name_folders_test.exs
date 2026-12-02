@@ -6,7 +6,7 @@ defmodule Oneiroi.Seshat.NameFoldersTest do
   A file already written keeps its place; a resident never writes the
   house's human/. The in-memory provider; no network.
   """
-  use Oneiroi.DataCase, async: true
+  use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon

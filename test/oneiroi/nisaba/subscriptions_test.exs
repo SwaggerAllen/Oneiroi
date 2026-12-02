@@ -1,6 +1,6 @@
 defmodule Oneiroi.Nisaba.SubscriptionsTest do
   @moduledoc "The subscription and the insurance floor through the exports, the ledger and the brain: the floor policy, prepaying above it, a lapse told once on the floor model with the policy as the budget, a renewal that resumes, a cancellation that ends in community custody, the nightly pass."
-  use Oneiroi.DataCase, async: true
+  use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon

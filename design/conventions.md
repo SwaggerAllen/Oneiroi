@@ -550,6 +550,8 @@ start untouched, because moving it now would replay again or skip.
 
 ## 17. Async tests: the sandbox reaches the subscriptions (Oneiroi's own)
 
+*Switched off on 2026-12-02 (apsu#47): on CI the shared strong subscriptions stalled for over 30 s under it and the Commanded app went down. `:sandbox_callers` is false in the test config and the files it made async run sync; what follows describes the machinery as it works when switched on.*
+
 A projector or a handler is one process for the whole node, and under
 the Ecto sandbox it could reach only the one shared connection an
 `async: false` test sets up; a setting lived in one store every process

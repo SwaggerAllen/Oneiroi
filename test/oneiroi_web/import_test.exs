@@ -1,6 +1,6 @@
 defmodule OneiroiWeb.ImportTest do
   @moduledoc "The intake from a repository over HTTP: a file URL to a local bare repository in the suite, a path refused, a slug taken."
-  use OneiroiWeb.ConnCase, async: true
+  use OneiroiWeb.ConnCase, async: false
 
   alias Oneiroi.Fixtures
   alias Oneiroi.SimaQian.Backup

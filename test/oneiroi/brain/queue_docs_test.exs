@@ -4,7 +4,7 @@ defmodule Oneiroi.Brain.QueueDocsTest do
   is one that exists; her file named where the house holds it is refused
   with the house's citation, and what the platform cannot read passes.
   """
-  use Oneiroi.DataCase, async: true
+  use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon

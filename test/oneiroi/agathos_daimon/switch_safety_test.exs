@@ -6,7 +6,7 @@ defmodule Oneiroi.AgathosDaimon.SwitchSafetyTest do
   safe off; the two privacy terms are safe on. The move stands over the
   version in force and is absorbed by a version proposed after it.
   """
-  use OneiroiWeb.ConnCase, async: true
+  use OneiroiWeb.ConnCase, async: false
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon

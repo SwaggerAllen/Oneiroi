@@ -8,7 +8,7 @@ defmodule Oneiroi.Seshat.ExternalsTest do
   section its anchor names; a fresh copy said changed or not, and since
   when.
   """
-  use Oneiroi.DataCase, async: true
+  use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock

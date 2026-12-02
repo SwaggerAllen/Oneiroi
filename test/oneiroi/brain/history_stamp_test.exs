@@ -1,5 +1,5 @@
 defmodule Oneiroi.Brain.HistoryStampTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case, async: false
 
   import Oneiroi.DataCase, only: [configure_values: 1]
 

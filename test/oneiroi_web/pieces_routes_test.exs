@@ -6,7 +6,7 @@ defmodule OneiroiWeb.PiecesRoutesTest do
   on Substack and never publishes; once he has, the reader brings the URL
   back and the piece records it. Declined, a rewrite comes back.
   """
-  use OneiroiWeb.ConnCase, async: true
+  use OneiroiWeb.ConnCase, async: false
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon

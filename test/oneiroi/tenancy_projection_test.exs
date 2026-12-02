@@ -1,6 +1,6 @@
 defmodule Oneiroi.TenancyProjectionTest do
   @moduledoc "A per-resident number in one resident's event changes that resident's row and no other's."
-  use Oneiroi.DataCase, async: true
+  use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor
   alias Oneiroi.Eunomia

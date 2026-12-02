@@ -5,7 +5,7 @@ defmodule Oneiroi.Brain.ArchiveTest do
   under correspondence/ before the platform are library documents, never
   Xenia's messages, so her correspondence tools read them as the archive.
   """
-  use Oneiroi.DataCase, async: true
+  use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock

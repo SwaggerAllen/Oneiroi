@@ -6,7 +6,7 @@ defmodule OneiroiWeb.BellRoutesTest do
   proposals she has not answered, his letters unread, the files his
   lease holds her from, oldest first, each with a title.
   """
-  use OneiroiWeb.ConnCase, async: true
+  use OneiroiWeb.ConnCase, async: false
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon

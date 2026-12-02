@@ -5,7 +5,7 @@ defmodule OneiroiWeb.DomainsTest do
   sent, the tag route renames one after, and the session and its
   messages say the domain they are in.
   """
-  use OneiroiWeb.ConnCase, async: true
+  use OneiroiWeb.ConnCase, async: false
 
   alias Oneiroi.Fixtures
   alias Oneiroi.Nisaba.Provider.Fake

@@ -6,7 +6,7 @@ defmodule Oneiroi.Seshat.BooksTest do
   in the repository; that read is recorded as a peek, advancing nothing
   and leaving it dark; book_read marks it read; then search finds it.
   """
-  use Oneiroi.DataCase, async: true
+  use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor
   alias Oneiroi.Brain.Tools

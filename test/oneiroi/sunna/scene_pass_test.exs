@@ -4,7 +4,7 @@ defmodule Oneiroi.Sunna.ScenePassTest do
   scene slot, on the chat line, free time following its end; and the
   floor under a slot the free-time line cannot pay for.
   """
-  use Oneiroi.DataCase, async: true
+  use Oneiroi.DataCase, async: false
 
   import Ecto.Query, only: [from: 2]
 

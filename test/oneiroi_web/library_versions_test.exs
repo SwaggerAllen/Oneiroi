@@ -1,6 +1,6 @@
 defmodule OneiroiWeb.LibraryVersionsTest do
   @moduledoc "Versions, diff, restore and edit leases over HTTP (seshat#54, #54), and a react on a document (kumbukumbu#61)."
-  use OneiroiWeb.ConnCase, async: true
+  use OneiroiWeb.ConnCase, async: false
 
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Fixtures

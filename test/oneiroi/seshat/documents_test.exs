@@ -1,6 +1,6 @@
 defmodule Oneiroi.Seshat.DocumentsTest do
   @moduledoc "Documents through the exports and the brain: a write through the flow, the kinds' rules with a hostile fixture, adoption, the review with references resolved when read, the publish copy and publish, discussions, the brain's tools."
-  use Oneiroi.DataCase, async: true
+  use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock

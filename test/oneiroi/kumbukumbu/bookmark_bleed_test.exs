@@ -24,7 +24,7 @@ defmodule Oneiroi.Kumbukumbu.BookmarkBleedTest do
   And the surfaces she reads stay hers throughout: the explicit slug,
   the short form, the label and the words.
   """
-  use Oneiroi.DataCase, async: true
+  use Oneiroi.DataCase, async: false
 
   import Ecto.Query, only: [from: 2]
 

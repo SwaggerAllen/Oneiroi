@@ -5,7 +5,7 @@ defmodule OneiroiWeb.SignUpTest do
   code, checked before anything is created and redeemed onto the new
   household; open takes anyone. Sign-up logs the new account in.
   """
-  use OneiroiWeb.ConnCase, async: true
+  use OneiroiWeb.ConnCase, async: false
 
   alias Oneiroi.Actor
   alias Oneiroi.Fixtures

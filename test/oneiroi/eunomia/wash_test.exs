@@ -1,6 +1,6 @@
 defmodule Oneiroi.Eunomia.WashTest do
   @moduledoc "The wash pass: the judge over the identity files' entries, flags only, the resident deciding; a reply naming what it was not shown fails the run; nothing written calls no model."
-  use Oneiroi.DataCase, async: true
+  use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon

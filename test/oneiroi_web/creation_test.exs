@@ -1,6 +1,6 @@
 defmodule OneiroiWeb.CreationTest do
   @moduledoc "agathos-daimon#36, #39 to #41: the eight gifts, the generator, Get a read and the example sets, over the API."
-  use OneiroiWeb.ConnCase, async: true
+  use OneiroiWeb.ConnCase, async: false
 
   alias Oneiroi.Actor
   alias Oneiroi.Fixtures

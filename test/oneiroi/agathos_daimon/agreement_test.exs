@@ -1,6 +1,6 @@
 defmodule Oneiroi.AgathosDaimon.AgreementTest do
   @moduledoc "The dyad contract and custody through the exports: versions proposed by one party and decided by the other, the privacy term keeping free time the resident's own until shared, a transfer proposed and accepted with the wall locked or revealed, the wall refused during a transfer, the brain's section and tools."
-  use Oneiroi.DataCase, async: true
+  use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon

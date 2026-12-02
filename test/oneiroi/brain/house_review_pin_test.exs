@@ -7,7 +7,7 @@ defmodule Oneiroi.Brain.HouseReviewPinTest do
   review naming Lily's own document, whose head is her repository's last
   commit to it). A document that really changed is still refused.
   """
-  use Oneiroi.DataCase, async: true
+  use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon

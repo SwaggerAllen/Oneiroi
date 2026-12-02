@@ -9,7 +9,7 @@ defmodule Oneiroi.Xenia.RoutesTest do
   profile leaves its routes unable, never gone; routes travel, profiles
   never do.
   """
-  use Oneiroi.DataCase, async: true
+  use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock

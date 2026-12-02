@@ -7,7 +7,7 @@ defmodule Oneiroi.Seshat.PromotionTest do
   the one copy and says so in its one document post; unpromoting keeps
   the words. The in-memory provider; no network.
   """
-  use Oneiroi.DataCase, async: true
+  use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon

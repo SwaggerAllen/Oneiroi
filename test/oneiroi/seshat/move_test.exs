@@ -6,7 +6,7 @@ defmodule Oneiroi.Seshat.MoveTest do
   with its actor; the bytes travel unchanged, nothing is overwritten, and
   a citation of the old path follows it.
   """
-  use Oneiroi.DataCase, async: true
+  use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor
   alias Oneiroi.Brain.Tools

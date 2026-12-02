@@ -5,7 +5,7 @@ defmodule Oneiroi.Brain.StopTest do
   window that truncates rather than compacts (brain#60); and the times
   she can ask for (brain#62).
   """
-  use Oneiroi.DataCase, async: true
+  use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock

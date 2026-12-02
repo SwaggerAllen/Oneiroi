@@ -1,6 +1,6 @@
 defmodule Oneiroi.Seshat.HouseWorkingTest do
   @moduledoc "Who in the house is working now (seshat#90): marked for a wake's run, moved by her reading a thread, gone after."
-  use ExUnit.Case, async: true
+  use ExUnit.Case, async: false
 
   alias Oneiroi.Seshat.HouseWorking
 

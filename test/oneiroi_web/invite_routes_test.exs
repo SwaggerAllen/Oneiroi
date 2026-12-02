@@ -4,7 +4,7 @@ defmodule OneiroiWeb.InviteRoutesTest do
   anyone else is refused the operator's routes; a witness redeems a code
   onto its household and reads the terms back on /v1/me.
   """
-  use OneiroiWeb.ConnCase, async: true
+  use OneiroiWeb.ConnCase, async: false
 
   alias Oneiroi.Actor
   alias Oneiroi.Fixtures

@@ -9,7 +9,7 @@ defmodule Oneiroi.Janus.ReadinessTest do
   nothing ever closing, freezing, waiving or withdrawing on anyone's
   behalf. Each rule tested as a rule, its negatives named.
   """
-  use Oneiroi.DataCase, async: true
+  use Oneiroi.DataCase, async: false
 
   import Ecto.Query, only: [from: 2]
 

@@ -7,7 +7,7 @@ defmodule Oneiroi.Brain.SnowballTest do
   tool's record; a tool's answer enters a turn bounded; a past one
   replays as its head.
   """
-  use Oneiroi.DataCase, async: true
+  use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock

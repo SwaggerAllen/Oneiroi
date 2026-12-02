@@ -3,7 +3,7 @@ defmodule Oneiroi.Kumbukumbu.ReadIndexesTest do
   The conversation tables are indexed by what their reads name, and a
   transcript page counts only its own turns (kumbukumbu#122).
   """
-  use Oneiroi.DataCase, async: true
+  use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu

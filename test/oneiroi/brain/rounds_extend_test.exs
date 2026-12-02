@@ -6,7 +6,7 @@ defmodule Oneiroi.Brain.RoundsExtendTest do
   ceiling; the notices count against the new total; a system line both
   of them read records the extension and its note.
   """
-  use Oneiroi.DataCase, async: true
+  use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor
   alias Oneiroi.Fixtures

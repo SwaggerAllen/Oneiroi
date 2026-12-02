@@ -1,6 +1,6 @@
 defmodule OneiroiWeb.AdapterTest do
   @moduledoc "The adapter contract over HTTP (spec §8): a registered adapter's token opens a session, starts and captures turns, reads the context, and calls the memory tools over MCP; nothing else."
-  use OneiroiWeb.ConnCase, async: true
+  use OneiroiWeb.ConnCase, async: false
 
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Fixtures

@@ -1,6 +1,6 @@
 defmodule Oneiroi.Kumbukumbu.MemoriesTest do
   @moduledoc "Bookmarks, tags and taggings through the exports: who may do what, numbers that are the resident's, the span, the index."
-  use Oneiroi.DataCase, async: true
+  use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock

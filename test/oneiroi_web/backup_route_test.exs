@@ -1,6 +1,6 @@
 defmodule OneiroiWeb.BackupRouteTest do
   @moduledoc "Back up now: the witness's route answers what landed, or the error's kind, site and git's words."
-  use OneiroiWeb.ConnCase, async: true
+  use OneiroiWeb.ConnCase, async: false
 
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Fixtures

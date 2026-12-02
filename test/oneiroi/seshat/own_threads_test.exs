@@ -7,7 +7,7 @@ defmodule Oneiroi.Seshat.OwnThreadsTest do
   letter naming the thread, never the words; her own tools reach it with
   space: mine, asking no audience. The in-memory provider; no network.
   """
-  use Oneiroi.DataCase, async: true
+  use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon

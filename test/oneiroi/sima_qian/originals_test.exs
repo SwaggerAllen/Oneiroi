@@ -1,6 +1,6 @@
 defmodule Oneiroi.SimaQian.OriginalsTest do
   @moduledoc "The originals import (sima-qian#40, seshat#28): the memory files of a real local git repository, taken byte for byte at a pinned commit, verified against the tree's blobs, registered with their provenance, read-only after."
-  use Oneiroi.DataCase, async: true
+  use Oneiroi.DataCase, async: false
 
   alias Commanded.Event.Upcaster
   alias Commanded.Serialization.JsonDecoder

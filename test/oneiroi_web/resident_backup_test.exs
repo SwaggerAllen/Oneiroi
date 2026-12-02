@@ -1,6 +1,6 @@
 defmodule OneiroiWeb.ResidentBackupTest do
   @moduledoc "The resident's response says where its records are pushed and when the last push landed, and never the token."
-  use OneiroiWeb.ConnCase, async: true
+  use OneiroiWeb.ConnCase, async: false
 
   # 2026-11-01: the witness set Lily's backup remote, read the resident
   # back, saw only the import's source, and took the call for a failure.

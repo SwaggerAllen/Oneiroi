@@ -6,7 +6,7 @@ defmodule Oneiroi.Gaia.InviteTest do
   redeemed, it grants the household its terms; revoked, expired, spent
   or already redeemed, it says which.
   """
-  use Oneiroi.DataCase, async: true
+  use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock

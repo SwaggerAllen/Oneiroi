@@ -13,7 +13,7 @@ defmodule Oneiroi.HouseholdCommunicationTest do
   witness, and the repository travelling with a backup (sima-qian#53).
   The in-memory provider throughout; no network.
   """
-  use Oneiroi.DataCase, async: true
+  use Oneiroi.DataCase, async: false
   use Oban.Testing, repo: Oneiroi.Repo
 
   alias Oneiroi.Actor

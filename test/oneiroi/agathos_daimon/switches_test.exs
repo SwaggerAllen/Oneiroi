@@ -7,7 +7,7 @@ defmodule Oneiroi.AgathosDaimon.SwitchesTest do
   agree, and the feature cut off where it is read: the resident's tools,
   the witness's routes and the check-in's digest part.
   """
-  use OneiroiWeb.ConnCase, async: true
+  use OneiroiWeb.ConnCase, async: false
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon

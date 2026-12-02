@@ -1,6 +1,6 @@
 defmodule Oneiroi.Ethos.CommitmentsTest do
   @moduledoc "Commitments: the resident's promises to a person, numbered, kept or released with a note by the parties that may; loaded every turn; cited by number."
-  use Oneiroi.DataCase, async: true
+  use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor
   alias Oneiroi.Ethos

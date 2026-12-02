@@ -8,7 +8,7 @@ defmodule Oneiroi.Brain.OracleTranscriptTest do
   front: the oracle is told its size and to search and page it with its
   tools first.
   """
-  use Oneiroi.DataCase, async: true
+  use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon

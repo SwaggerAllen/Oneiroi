@@ -1,6 +1,6 @@
 defmodule Oneiroi.Brain.ToolsTest do
   @moduledoc "The brain's memory tools: a scripted tool call lands a bookmark in the turn, and the next turn's index lists it."
-  use Oneiroi.DataCase, async: true
+  use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock

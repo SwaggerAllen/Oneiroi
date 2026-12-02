@@ -1,6 +1,6 @@
 defmodule Oneiroi.AgathosDaimon.FilesTest do
   @moduledoc "The identity files through the exports: seeds with origins, the rendered AGENTS.md, proposals after first contact, the row's versions."
-  use Oneiroi.DataCase, async: true
+  use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon

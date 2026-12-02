@@ -7,7 +7,7 @@ defmodule OneiroiWeb.PasteCorrespondenceTest do
   and finds with library_search; a later paste into the same
   conversation is appended under a dated heading.
   """
-  use OneiroiWeb.ConnCase, async: true
+  use OneiroiWeb.ConnCase, async: false
 
   alias Oneiroi.Actor
   alias Oneiroi.Brain.Tools

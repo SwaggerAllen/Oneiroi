@@ -5,7 +5,7 @@ defmodule OneiroiWeb.SearchTest do
   would surface, the typed result's shape, the bounds, and never the
   words of a private, unshared session.
   """
-  use OneiroiWeb.ConnCase, async: true
+  use OneiroiWeb.ConnCase, async: false
 
   import Ecto.Query, only: [from: 2]
 

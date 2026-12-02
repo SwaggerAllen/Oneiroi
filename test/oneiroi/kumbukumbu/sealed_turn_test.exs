@@ -10,7 +10,7 @@ defmodule Oneiroi.Kumbukumbu.SealedTurnTest do
   context inspector. She reads her own whole, and the export carries it
   whole (nothing is kept from her export).
   """
-  use Oneiroi.DataCase, async: true
+  use Oneiroi.DataCase, async: false
   use Oban.Testing, repo: Oneiroi.Repo
 
   alias Oneiroi.Actor

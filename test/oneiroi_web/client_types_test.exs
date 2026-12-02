@@ -1,6 +1,6 @@
 defmodule OneiroiWeb.ClientTypesTest do
   @moduledoc "The client's types are the server's shapes (apsu#45): the generated file is what the schemas render, and an answer is what its schema says."
-  use OneiroiWeb.ConnCase, async: true
+  use OneiroiWeb.ConnCase, async: false
 
   import OpenApiSpex.TestAssertions
 

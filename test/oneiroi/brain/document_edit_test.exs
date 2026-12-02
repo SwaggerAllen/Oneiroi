@@ -5,7 +5,7 @@ defmodule Oneiroi.Brain.DocumentEditTest do
   place, each edit's old found exactly once, all or none; brain#119's
   progress keeps a running turn's receipts, never its words.
   """
-  use Oneiroi.DataCase, async: true
+  use Oneiroi.DataCase, async: false
 
   alias Oneiroi.Actor
   alias Oneiroi.Brain.Progress
