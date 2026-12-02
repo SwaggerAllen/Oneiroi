@@ -1,5 +1,6 @@
 ---
 paths:
+  - lib/oneiroi_web/routes/sima_qian.ex
   - lib/oneiroi/sima_qian/**
   - lib/oneiroi/sima_qian.ex
   - lib/mix/tasks/oneiroi.sima_qian.rebuild.ex

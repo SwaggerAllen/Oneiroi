@@ -1,5 +1,6 @@
 ---
 paths:
+  - lib/oneiroi_web/routes/brain.ex
   - lib/oneiroi/brain/**
   - lib/oneiroi/brain.ex
   - lib/mix/tasks/oneiroi.fixture.run.ex

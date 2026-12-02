@@ -5,6 +5,7 @@ import { useSubject } from '../state/resident';
 import { NoteAction, PageHead } from './NoteAction';
 import { day, pluginActions } from './soul';
 import * as css from './soul.css';
+import { soulKey } from './keys';
 
 /**
  * Plugins (brain#68, agathos-daimon#37), ported from the current client's
@@ -15,7 +16,7 @@ import * as css from './soul.css';
  */
 export function Plugins({ onBack }: { onBack: () => void }) {
   const { id, name } = useSubject();
-  const data = useQuery({ queryKey: ['resident', id, 'soul', 'plugins'], queryFn: () => api.plugins(id) });
+  const data = useQuery({ queryKey: soulKey(id, 'plugins'), queryFn: () => api.plugins(id) });
   const proposals = data.data?.proposals ?? [];
   const open = proposals.filter((p) => p.answered_at === null);
   const answered = proposals.filter((p) => p.answered_at !== null).slice(0, 5);

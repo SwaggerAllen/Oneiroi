@@ -1,5 +1,6 @@
 ---
 paths:
+  - lib/oneiroi_web/routes/sunna.ex
   - lib/oneiroi/sunna/**
   - lib/oneiroi/sunna.ex
   - lib/oneiroi_web/controllers/schedule_controller.ex

@@ -5,6 +5,8 @@ import { humanPath } from './paths';
 import { ScrollArea } from '../shell/ScrollArea';
 import { useSubject } from '../state/resident';
 import * as css from './records.css';
+import { recordsKey } from './keys';
+import { meKey } from '../state/keys';
 
 /**
  * A document of yours, in the folder named for you, human/<name>/
@@ -26,7 +28,7 @@ export function AddDocument({
 }) {
   const { name: who } = useSubject();
   const qc = useQueryClient();
-  const me = useQuery({ queryKey: ['me'], queryFn: api.me });
+  const me = useQuery({ queryKey: meKey(), queryFn: api.me });
   const [name, setName] = useState('');
   const [content, setContent] = useState('');
   const folder = me.data?.folder ?? null;
@@ -35,7 +37,7 @@ export function AddDocument({
     mutationFn: () =>
       house ? api.householdPost({ kind: 'human', path: path as string, content }).then(() => undefined) : api.writeDocument(residentId, path as string, content).then(() => undefined),
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: house ? ['household', 'files'] : ['resident', residentId, 'records'] });
+      void qc.invalidateQueries({ queryKey: house ? ['household', 'files'] : recordsKey(residentId) });
       onAdded(path as string);
     },
   });
@@ -79,7 +81,7 @@ function NameFirst() {
   const [name, setName] = useState('');
   const save = useMutation({
     mutationFn: () => api.nameWitness(name.trim()),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ['me'] }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: meKey() }),
   });
   return (
     <>

@@ -11,6 +11,7 @@ import { useShell } from '../state/store';
 import { DocumentTasks, ThreadBar } from './DocumentScreen';
 import { HOUSE } from './keys';
 import { filesKey, HOUSE_SPACE, spaceApi, threadKeyIn, useWorkspaceLive, type Space } from './space';
+import { meKey } from '../state/keys';
 
 /**
  * The house's Records (screen:next-house; the witness, 2026-11-16: "almost
@@ -132,7 +133,7 @@ function HouseDoc({ path, onBack }: { path: string; onBack: () => void }) {
  */
 function Sharing({ path, doc }: { path: string; doc: HouseDocument }) {
   const qc = useQueryClient();
-  const me = useQuery({ queryKey: ['me'], queryFn: api.me });
+  const me = useQuery({ queryKey: meKey(), queryFn: api.me });
   const [draft, setDraft] = useState<string | null>(null);
   const sharing = doc.sharing!;
   const mine = !!me.data?.account_id && sharing.owner_id === me.data.account_id;

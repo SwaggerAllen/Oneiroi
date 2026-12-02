@@ -8,13 +8,12 @@ defmodule OneiroiWeb.BookController do
   """
   use OneiroiWeb, :controller
 
-  alias Oneiroi.AgathosDaimon.Error, as: ResidentError
   alias Oneiroi.Seshat
   alias OpenApiSpex.Schema
 
   tags(["library"])
 
-  plug(:witnessed)
+  plug(OneiroiWeb.Plugs.Witnessed, site: :agathos_daimon_web_book_not_witnessed)
 
   # An EPUB is a book, not an archive of a life: far under the import's bound.
   @max_bytes 64 * 1024 * 1024
@@ -112,16 +111,4 @@ defmodule OneiroiWeb.BookController do
   defp more(conn, _acc, size, _state) when size > @max_bytes, do: {:too_large, conn}
   defp more(conn, acc, _size, :done), do: {:ok, IO.iodata_to_binary(acc), conn}
   defp more(conn, acc, size, :more), do: body(conn, acc, size)
-
-  defp witnessed(%{params: %{"id" => id}} = conn, _opts) do
-    if witnesses?(conn, id),
-      do: conn,
-      else:
-        conn
-        |> error(
-          404,
-          ResidentError.new(:agathos_daimon_not_witnessed, :agathos_daimon_web_book_not_witnessed)
-        )
-        |> halt()
-  end
 end

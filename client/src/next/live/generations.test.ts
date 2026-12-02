@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useGenerations } from '../state/generations';
 import { useShell } from '../state/store';
 import { eventsFor } from './generations';
+import { chatKey } from '../chat/keys';
 
 // What is generating, kept outside the view (2026-11-23): the watcher's
 // events write the store whichever workspace is on screen.
@@ -34,7 +35,7 @@ describe('the generation watcher', () => {
     expect(useGenerations.getState().by.lily.stream).toEqual({ turnRef: 't1' });
 
     events.turn('t1');
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['resident', 'lily', 'chat', 'k', 'newest'] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: chatKey('lily', 'k', 'newest') });
     expect(useShell.getState().presences.lily.state).toBe('idle');
     await vi.waitFor(() => expect(useGenerations.getState().by.lily.stream).toBeNull());
   });

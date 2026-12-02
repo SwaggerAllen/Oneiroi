@@ -6,12 +6,11 @@ defmodule OneiroiWeb.AskController do
   use OneiroiWeb, :controller
 
   alias Oneiroi.AgathosDaimon
-  alias Oneiroi.AgathosDaimon.Error, as: ResidentError
   alias OpenApiSpex.Schema
 
   tags(["resident"])
 
-  plug(:witnessed)
+  plug(OneiroiWeb.Plugs.Witnessed, site: :agathos_daimon_web_ask_not_witnessed)
 
   operation(:index,
     summary: "Her asks, newest first: a tool she lacked or leave for an act, why, and the answer",
@@ -71,17 +70,5 @@ defmodule OneiroiWeb.AskController do
 
     _ = Oneiroi.Kumbukumbu.send_letter(id, nil, %{to: "Free time", text: text}, actor)
     :ok
-  end
-
-  defp witnessed(%{params: %{"id" => id}} = conn, _opts) do
-    if witnesses?(conn, id),
-      do: conn,
-      else:
-        conn
-        |> error(
-          404,
-          ResidentError.new(:agathos_daimon_not_witnessed, :agathos_daimon_web_ask_not_witnessed)
-        )
-        |> halt()
   end
 end

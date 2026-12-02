@@ -16,6 +16,7 @@ import { Answer, answersInPlace, type Answered } from '../inbox/Answers';
 import { switchSubject, useSubjectChoice } from '../state/subject';
 import { useUnread } from './unread';
 import { isSuccessionNeed, needHref } from '../succession/logic';
+import { meKey, residentKey, residentsKey, unreadKey } from '../state/keys';
 
 /** The bell, its notifications explainer, Settings and Feedback: sheets over the shell. */
 export function Overlays() {
@@ -114,8 +115,8 @@ export function Bell() {
   // The house has no bell of its own: what waits on you waits in a
   // resident's (screen:next-house).
   const resident = kind !== 'house';
-  const needs = useQuery({ queryKey: ['resident', id, 'bell'], queryFn: () => api.needsYou(id), enabled: resident });
-  const hers = useQuery({ queryKey: ['resident', id, 'bell', 'hers'], queryFn: () => api.waitingOnHer(id), enabled: resident });
+  const needs = useQuery({ queryKey: residentKey(id, 'bell'), queryFn: () => api.needsYou(id), enabled: resident });
+  const hers = useQuery({ queryKey: residentKey(id, 'bell', 'hers'), queryFn: () => api.waitingOnHer(id), enabled: resident });
   const notifications = useNotificationsAsk();
   // The operator's own queue (apsu#31), a super admin's alone, first.
   const platform = useOperatorQueue();
@@ -274,7 +275,7 @@ function ThemeProposal({
     onSuccess: (_r, agree) => {
       onAnswered?.({ word: agree ? 'ACCEPTED' : 'DECLINED', yes: agree, note: answer.trim() });
       setTryOn(null);
-      void queries.invalidateQueries({ queryKey: ['resident', id] });
+      void queries.invalidateQueries({ queryKey: residentKey(id) });
     },
   });
   return (
@@ -319,7 +320,7 @@ function PushExplainer() {
   const setOverlay = useShell((s) => s.setOverlay);
   const queries = useQueryClient();
   const notifications = useNotificationsAsk();
-  const config = useQuery({ queryKey: ['me', 'push-config'], queryFn: api.pushConfig });
+  const config = useQuery({ queryKey: meKey('push-config'), queryFn: api.pushConfig });
   const on = useMutation({
     mutationFn: async () => {
       const key = config.data?.public_key;
@@ -328,7 +329,7 @@ function PushExplainer() {
       await api.subscribePush(endpoint);
     },
     onSuccess: () => {
-      void queries.invalidateQueries({ queryKey: ['me'] });
+      void queries.invalidateQueries({ queryKey: meKey() });
       setOverlay(null);
     },
   });
@@ -399,10 +400,10 @@ function Row({ href, label, detail, onClick }: { href?: string; label: string; d
 function Settings() {
   const setOverlay = useShell((s) => s.setOverlay);
   const setPage = useShell((s) => s.setPage);
-  const me = useQuery({ queryKey: ['me'], queryFn: api.me });
+  const me = useQuery({ queryKey: meKey(), queryFn: api.me });
   const operator = (me.data?.roles ?? []).some((r) => r === 'super_admin' || r === 'admin');
   const { id, name, kind } = useSubject();
-  const residents = useQuery({ queryKey: ['residents'], queryFn: api.residents });
+  const residents = useQuery({ queryKey: residentsKey(), queryFn: api.residents });
   // Deletable until the first conversation (agathos-daimon#49).
   const unspoken = residents.data?.find((r) => r.id === id)?.first_contact_at === null;
   const open = (section: SettingsSection) => () => {
@@ -457,7 +458,7 @@ function MarkRead({ subject, name }: { subject: string; name: string }) {
   const queries = useQueryClient();
   const mark = useMutation({
     mutationFn: () => api.markRead(subject === HOUSE_SUBJECT ? 'house' : subject, new Date().toISOString()),
-    onSuccess: () => queries.invalidateQueries({ queryKey: ['unread'] }),
+    onSuccess: () => queries.invalidateQueries({ queryKey: unreadKey() }),
   });
   return (
     <button type="button" className={css.markRead} disabled={mark.isPending} onClick={() => mark.mutate()} aria-label={`Mark ${name} read`}>
@@ -475,8 +476,8 @@ export function SubjectSheet() {
   const resetStacks = useShell((s) => s.resetStacks);
   const choose = useSubjectChoice((s) => s.choose);
   const setWaking = useSubjectChoice((s) => s.setWaking);
-  const residents = useQuery({ queryKey: ['residents'], queryFn: api.residents });
-  const me = useQuery({ queryKey: ['me'], queryFn: api.me });
+  const residents = useQuery({ queryKey: residentsKey(), queryFn: api.residents });
+  const me = useQuery({ queryKey: meKey(), queryFn: api.me });
   const unread = useUnread();
   const operator = (me.data?.roles ?? []).some((r) => r === 'super_admin' || r === 'admin');
   return (
@@ -623,7 +624,7 @@ function WorkStoppedItem({ residentId, entry, onAnswered, onOpen }: { residentId
     mutationFn: () => api.resumeWork(residentId, 'resumed from the bell'),
     onSuccess: () => {
       onAnswered({ word: 'RESUMED', yes: true, note: '' });
-      void queries.invalidateQueries({ queryKey: ['resident', residentId, 'bell'] });
+      void queries.invalidateQueries({ queryKey: residentKey(residentId, 'bell') });
     },
   });
   const task = entry.about.task;
@@ -665,8 +666,8 @@ function FailureItem({ residentId, entry, name, onAnswered }: { residentId: stri
     : [{ session_key: entry.about.session_key ?? '', turn_ref: String(entry.ref) }];
   const settled = (word: string, note: string) => {
     onAnswered({ word, yes: true, note });
-    void queries.invalidateQueries({ queryKey: ['resident', residentId, 'bell'] });
-    void queries.invalidateQueries({ queryKey: ['resident', residentId, 'capture-failures'] });
+    void queries.invalidateQueries({ queryKey: residentKey(residentId, 'bell') });
+    void queries.invalidateQueries({ queryKey: residentKey(residentId, 'capture-failures') });
   };
   const dismiss = useMutation({
     mutationFn: () => Promise.all(turns.map((t) => api.resolveFailure(residentId, t.session_key, t.turn_ref, credits ? 'credits topped up' : 'seen in the bell'))),
@@ -679,7 +680,7 @@ function FailureItem({ residentId, entry, name, onAnswered }: { residentId: stri
     mutationFn: async () => (credits ? (await api.retryCredits(residentId)).started.join(', ') : (await api.retryFailure(residentId, String(entry.ref))).started),
     onSuccess: (started) => settled('STARTED', started),
     onError: (e) => {
-      if (e instanceof RequestFailed && e.status === 409) void queries.invalidateQueries({ queryKey: ['resident', residentId, 'bell'] });
+      if (e instanceof RequestFailed && e.status === 409) void queries.invalidateQueries({ queryKey: residentKey(residentId, 'bell') });
     },
   });
   return (

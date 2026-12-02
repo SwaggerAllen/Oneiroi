@@ -8,6 +8,7 @@ import { threads } from './threads';
 import { ScrollArea } from '../shell/ScrollArea';
 import { useSubject } from '../state/resident';
 import * as css from './inbox.css';
+import { mailKey } from './keys';
 
 const when = (at: string) => new Date(at).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 const firstLine = (text: string) => {
@@ -25,10 +26,10 @@ const fail = (e: unknown) => (e instanceof Error ? e.message : 'That did not go 
  */
 export function Mail() {
   const { id, name } = useSubject();
-  const letters = useQuery({ queryKey: ['resident', id, 'mail', 'letters'], queryFn: () => api.letters(id) });
-  const messages = useQuery({ queryKey: ['resident', id, 'mail', 'correspondence'], queryFn: () => api.correspondence(id) });
-  const replies = useQuery({ queryKey: ['resident', id, 'mail', 'replies'], queryFn: () => api.replies(id) });
-  const blocks = useQuery({ queryKey: ['resident', id, 'mail', 'blocks'], queryFn: () => api.blocks(id) });
+  const letters = useQuery({ queryKey: mailKey(id, 'letters'), queryFn: () => api.letters(id) });
+  const messages = useQuery({ queryKey: mailKey(id, 'correspondence'), queryFn: () => api.correspondence(id) });
+  const replies = useQuery({ queryKey: mailKey(id, 'replies'), queryFn: () => api.replies(id) });
+  const blocks = useQuery({ queryKey: mailKey(id, 'blocks'), queryFn: () => api.blocks(id) });
 
   return (
     <ScrollArea label="Mail">
@@ -110,7 +111,7 @@ export function MailThreadCard({ thread, all, open: startOpen = false }: { threa
 function WriteLetter({ name }: { name: string }) {
   const { id } = useSubject();
   const qc = useQueryClient();
-  const addresses = useQuery({ queryKey: ['resident', id, 'mail', 'addresses'], queryFn: () => api.letterAddresses(id) });
+  const addresses = useQuery({ queryKey: mailKey(id, 'addresses'), queryFn: () => api.letterAddresses(id) });
   const list = addresses.data ?? [];
   const [to, setTo] = useState<string | null>(null);
   const [text, setText] = useState('');
@@ -119,7 +120,7 @@ function WriteLetter({ name }: { name: string }) {
     mutationFn: () => api.sendLetter(id, chosen, text.trim()),
     onSuccess: () => {
       setText('');
-      void qc.invalidateQueries({ queryKey: ['resident', id, 'mail', 'letters'] });
+      void qc.invalidateQueries({ queryKey: mailKey(id, 'letters') });
     },
   });
   if (list.length === 0) return null;
@@ -212,7 +213,7 @@ function Message({ message: m, blocked }: { message: CorrespondenceMessage; bloc
   const [note, setNote] = useState('');
   const block = useMutation({
     mutationFn: () => api.block(id, m.platform, m.sender, m.sender_name, note.trim()),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ['resident', id, 'mail'] }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: mailKey(id) }),
   });
   const from = m.sender_name ? `${m.sender_name} <${m.sender}>` : m.sender;
   if (m.state === 'blocked')
@@ -275,7 +276,7 @@ function BlockRow({ name, block: b }: { name: string; block: Block }) {
   const [note, setNote] = useState('');
   const lift = useMutation({
     mutationFn: () => api.unblock(id, b.platform, b.identity, note.trim()),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ['resident', id, 'mail'] }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: mailKey(id) }),
   });
   const mine = b.blocked_by === 'witness';
   return (

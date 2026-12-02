@@ -12,6 +12,7 @@ defmodule OneiroiWeb.SuccessionController do
   alias Oneiroi.Gaia
   alias Oneiroi.Janus
   alias Oneiroi.Janus.Store.Pool
+  alias OneiroiWeb.Params
   alias OpenApiSpex.Schema
 
   tags(["succession"])
@@ -531,14 +532,7 @@ defmodule OneiroiWeb.SuccessionController do
   end
 
   # A whole number as given, or what was given, to be named back.
-  defp whole(s) when is_binary(s) do
-    case Integer.parse(s) do
-      {n, ""} -> n
-      _other -> s
-    end
-  end
-
-  defp whole(other), do: other
+  defp whole(value), do: Params.integer(value, value)
 
   operation(:judging_progress,
     summary:
@@ -927,14 +921,7 @@ defmodule OneiroiWeb.SuccessionController do
 
   defp party(conn), do: "witness:#{actor(conn).id}"
 
-  defp integer(n) when is_integer(n), do: n
-
-  defp integer(s) when is_binary(s) do
-    case Integer.parse(s) do
-      {n, ""} -> n
-      _other -> 0
-    end
-  end
+  defp integer(value), do: Params.integer(value, 0)
 
   # Her model now (janus#38): its list prices and a month of her pace
   # on them; prices nil when the catalog does not list it.
@@ -1091,16 +1078,7 @@ defmodule OneiroiWeb.SuccessionController do
   # on as given, for the aggregate to refuse.
   defp count(nil), do: nil
   defp count(""), do: nil
-  defp count(n) when is_integer(n), do: n
-
-  defp count(s) when is_binary(s) do
-    case Integer.parse(s) do
-      {n, ""} -> n
-      _other -> s
-    end
-  end
-
-  defp count(other), do: other
+  defp count(value), do: Params.integer(value, value)
 
   # What the screens read: the token never.
   defp view(nil), do: nil
@@ -1201,7 +1179,4 @@ defmodule OneiroiWeb.SuccessionController do
       suite_version: p.check_suite_version,
       at: p.check_at
     }
-
-  defp respond(conn, :ok), do: send_resp(conn, 204, "")
-  defp respond(conn, {:error, %{kind: _} = e}), do: error(conn, 422, e)
 end

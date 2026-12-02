@@ -1,32 +1,24 @@
 import { useState, type InputHTMLAttributes, type ReactNode } from 'react';
+import * as ui from '../ui/parts';
 import type { Said } from './useOp';
 import * as css from './operator.css';
 
+// The operator's dress of the shared parts (`../ui/parts`, client#15).
+
 export function SaidLine({ said }: { said: Said }) {
-  if (!said) return null;
-  return (
-    <p role="status" className={said.refused ? css.refused : css.said}>
-      {said.text}
-    </p>
-  );
+  return <ui.Said said={said} className={css.said} refusedClassName={css.refused} />;
 }
 
 export function Card({ title, label, children }: { title: string; label: string; children: ReactNode }) {
   return (
-    <section className={css.card} aria-label={label}>
-      <h2 className={css.heading}>{title}</h2>
+    <ui.Card title={title} label={label} className={css.card} headingClassName={css.heading}>
       {children}
-    </section>
+    </ui.Card>
   );
 }
 
-export function Field({ label, ...rest }: InputHTMLAttributes<HTMLInputElement> & { label: string }) {
-  return (
-    <label className={css.field}>
-      <span>{label}</span>
-      <input className={css.input} {...rest} />
-    </label>
-  );
+export function Field(props: InputHTMLAttributes<HTMLInputElement> & { label: string }) {
+  return <ui.Field className={css.field} inputClassName={css.input} {...props} />;
 }
 
 /**

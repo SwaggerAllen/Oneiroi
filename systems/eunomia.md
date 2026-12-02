@@ -1,5 +1,6 @@
 ---
 paths:
+  - lib/oneiroi_web/routes/eunomia.ex
   - lib/oneiroi/eunomia/**
   - lib/oneiroi/eunomia.ex
   - lib/oneiroi_web/controllers/regression_controller.ex

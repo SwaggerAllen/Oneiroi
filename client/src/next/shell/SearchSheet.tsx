@@ -7,6 +7,8 @@ import { formatHash } from '../state/routes';
 import { activeCount, CONVERSATIONS, FILTERED, listsWithoutWords, NO_FILTERS, sorts, toParams, type Filters } from './searchFilters';
 import { useShell } from '../state/store';
 import * as css from './search.css';
+import { soulKey } from '../soul/keys';
+import { residentKey } from '../state/keys';
 
 const SCOPES = ['everything', 'records', 'bookmarks', 'scenes', 'words', 'letters', 'as-she-sees-it'] as const;
 type Scope = (typeof SCOPES)[number];
@@ -41,10 +43,10 @@ export function SearchSheet({ residentId, residentName }: { residentId: string; 
     setPage(1);
   };
   const filterable = (FILTERED as readonly string[]).includes(scope);
-  const kinds = useQuery({ queryKey: ['resident', residentId, 'kinds'], queryFn: () => api.kinds(residentId), enabled: open && showFilters && scope === 'records' });
-  const parties = useQuery({ queryKey: ['resident', residentId, 'letter-parties'], queryFn: () => api.letterParties(residentId), enabled: open && showFilters && scope === 'letters' });
-  const tags = useQuery({ queryKey: ['resident', residentId, 'tags'], queryFn: () => api.tags(residentId), enabled: open && showFilters && scope === 'bookmarks' });
-  const agreement = useQuery({ queryKey: ['resident', residentId, 'soul', 'agreement'], queryFn: () => api.agreement(residentId), enabled: open && scope === 'words' });
+  const kinds = useQuery({ queryKey: residentKey(residentId, 'kinds'), queryFn: () => api.kinds(residentId), enabled: open && showFilters && scope === 'records' });
+  const parties = useQuery({ queryKey: residentKey(residentId, 'letter-parties'), queryFn: () => api.letterParties(residentId), enabled: open && showFilters && scope === 'letters' });
+  const tags = useQuery({ queryKey: residentKey(residentId, 'tags'), queryFn: () => api.tags(residentId), enabled: open && showFilters && scope === 'bookmarks' });
+  const agreement = useQuery({ queryKey: soulKey(residentId, 'agreement'), queryFn: () => api.agreement(residentId), enabled: open && scope === 'words' });
   const declared = agreement.data?.domains ?? [];
   const whose = (person: string) => (person === agreement.data?.persons?.witness ? 'yours' : person === agreement.data?.persons?.resident ? `${residentName}'s` : 'someone else');
 
@@ -63,7 +65,7 @@ export function SearchSheet({ residentId, residentName }: { residentId: string; 
   const searchable = term.length >= 2 || listsWithoutWords(scope, filters);
   const narrow = toParams(scope, filters, page);
   const results = useQuery({
-    queryKey: ['resident', residentId, 'search', scope, term, narrow],
+    queryKey: residentKey(residentId, 'search', scope, term, narrow),
     queryFn: () => api.search(residentId, term, scope, narrow),
     enabled: open && searchable,
     staleTime: 30_000,
@@ -354,7 +356,7 @@ function HitDomain({ residentId, sessionKey, turnRef }: { residentId: string; se
   const queries = useQueryClient();
   const retag = async (ref: string, to: string | null) => {
     await api.tagDomain(residentId, sessionKey, ref, to);
-    await queries.invalidateQueries({ queryKey: ['resident', residentId] });
+    await queries.invalidateQueries({ queryKey: residentKey(residentId) });
   };
   return (
     <>

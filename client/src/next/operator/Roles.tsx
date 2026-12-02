@@ -5,8 +5,9 @@ import { ROLE_NAMES } from './logic';
 import { Card, Field, RevokeWithNote, SaidLine } from './parts';
 import { useOp } from './useOp';
 import * as css from './operator.css';
+import { operatorKey } from './keys';
 
-const KEY = ['operator', 'platform'];
+const KEY = operatorKey('platform');
 
 /**
  * The platform roles (gaia#16): who holds which, granted by email and

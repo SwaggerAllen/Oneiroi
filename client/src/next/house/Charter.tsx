@@ -8,6 +8,7 @@ import { HousePage } from './common';
 import { CONTRACT, HOUSE, when } from './keys';
 import { PUSHED_FALLBACK_MS } from '../live/notices';
 import { useMyHouseLive } from './workRoutes';
+import { meKey } from '../state/keys';
 
 /**
  * The house's charter (screen:next-house), where its soul tab would be: the
@@ -19,7 +20,7 @@ import { useMyHouseLive } from './workRoutes';
 export function Charter() {
   useMyHouseLive();
   const contract = useQuery({ queryKey: CONTRACT, queryFn: api.householdContract, refetchInterval: PUSHED_FALLBACK_MS });
-  const me = useQuery({ queryKey: ['me'], queryFn: api.me });
+  const me = useQuery({ queryKey: meKey(), queryFn: api.me });
   const c = contract.data;
   // One ballot holds any number of changes (the witness, 2026-11-18:
   // "a ballot could contain any number of settings changes and rules"):

@@ -10,6 +10,8 @@ import { HOUSE, thread as houseThreadKey, when } from './keys';
 import { actName, pinOf, placeOf, postKind, roleChoices, unpinned, withMd, type Place } from './queueText';
 import * as w from './work.css';
 import { useHouseLive, useWorkNav, workPath } from './workRoutes';
+import { recordsKey } from '../records/keys';
+import { meKey, residentKey } from '../state/keys';
 
 const QUEUE = [...HOUSE, 'queue'];
 
@@ -48,7 +50,7 @@ export function DocumentScreen({ citation, onBack }: { citation: string; onBack:
     retry: (n, e) => n < 2 && !(e instanceof RequestFailed && e.status === 404),
   });
   const hers = useQuery({
-    queryKey: ['resident', residentId, 'records', 'doc', withMd(place?.path ?? ''), 'full'],
+    queryKey: recordsKey(residentId, 'doc', withMd(place?.path ?? ''), 'full'),
     queryFn: () => api.documentRead(residentId as string, withMd(place?.path ?? '')),
     enabled: !!place && !place.house && !!residentId,
     retry: (n, e) => n < 2 && !(e instanceof RequestFailed && e.status === 404),
@@ -219,7 +221,7 @@ function useThreads(citation: string) {
   const minePath = c?.mine?.path ?? null;
   const housePath = c?.house?.path ?? null;
   const mine = useQuery({
-    queryKey: ['resident', residentId, 'threads', minePath],
+    queryKey: residentKey(residentId, 'threads', minePath),
     queryFn: () => api.residentThread(residentId as string, minePath as string),
     enabled: !!residentId && !!minePath,
   });
@@ -237,7 +239,7 @@ export function ThreadBar({ citation }: { citation: string }) {
   const overview = useOverview();
   useHouseLive(overview.data?.household_id);
   const { context, mine, house } = useThreads(citation);
-  const me = useQuery({ queryKey: ['me'], queryFn: api.me });
+  const me = useQuery({ queryKey: meKey(), queryFn: api.me });
   const [open, setOpen] = useState(false);
   if (!context) return null;
   const place = placeOf(citation);
@@ -336,7 +338,7 @@ function ReviewControls({ context, overview }: { context: DocumentContext; overv
  */
 export function ThreadSheet({ citation, onClose }: { citation: string; onClose: () => void }) {
   const { context, mine, house } = useThreads(citation);
-  const me = useQuery({ queryKey: ['me'], queryFn: api.me });
+  const me = useQuery({ queryKey: meKey(), queryFn: api.me });
   const place = placeOf(citation);
   const spaces: Space[] = place?.house ? ['house'] : context?.house ? ['mine', 'house'] : ['mine'];
   const [space, setSpace] = useState<Space>(spaces[0]);
@@ -424,7 +426,7 @@ function Reply({ citation, place, context, space }: { citation: string; place: P
       setWords('');
       void queries.invalidateQueries({ queryKey: DOC_CONTEXT });
       void queries.invalidateQueries({ queryKey: [...HOUSE, 'thread'] });
-      if (context?.resident_id) void queries.invalidateQueries({ queryKey: ['resident', context.resident_id, 'threads'] });
+      if (context?.resident_id) void queries.invalidateQueries({ queryKey: residentKey(context.resident_id, 'threads') });
     },
   });
   return (

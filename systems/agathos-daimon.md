@@ -1,5 +1,6 @@
 ---
 paths:
+  - lib/oneiroi_web/routes/agathos_daimon.ex
   - lib/oneiroi/agathos_daimon/**
   - lib/oneiroi/agathos_daimon.ex
   - lib/oneiroi_web/controllers/resident_controller.ex

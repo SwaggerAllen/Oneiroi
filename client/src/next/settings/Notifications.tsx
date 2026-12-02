@@ -8,6 +8,7 @@ import { Card, Said } from './common';
 import { answerLine, plural } from './logic';
 import * as css from './settings.css';
 import { useAct } from './useAct';
+import { meKey } from '../state/keys';
 
 /** What this device can do, in words, for every state but on and ready. */
 const DEVICE: Partial<Record<PushState, string>> = {
@@ -27,20 +28,20 @@ export function Notifications() {
   const queries = useQueryClient();
   const setOverlay = useShell((s) => s.setOverlay);
   const device = useQuery({
-    queryKey: ['me', 'push-state'],
+    queryKey: meKey('push-state'),
     queryFn: pushState,
     staleTime: 60_000,
   });
   const config = useQuery({
-    queryKey: ['me', 'push-config'],
+    queryKey: meKey('push-config'),
     queryFn: api.pushConfig,
     staleTime: 60_000,
   });
   const ask = useNotificationsAsk();
   const act = useAct();
   const reread = () => {
-    void queries.invalidateQueries({ queryKey: ['me', 'push-state'] });
-    void queries.invalidateQueries({ queryKey: ['me', 'push-config'] });
+    void queries.invalidateQueries({ queryKey: meKey('push-state') });
+    void queries.invalidateQueries({ queryKey: meKey('push-config') });
     void queries.invalidateQueries({
       queryKey: ['resident'],
       predicate: (q) => q.queryKey.includes('bell'),

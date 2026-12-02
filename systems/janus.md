@@ -1,5 +1,6 @@
 ---
 paths:
+  - lib/oneiroi_web/routes/janus.ex
   - lib/oneiroi/janus/**
   - lib/oneiroi/janus.ex
   - lib/oneiroi_web/controllers/succession_controller.ex

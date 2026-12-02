@@ -7,13 +7,12 @@ defmodule OneiroiWeb.PieceController do
   """
   use OneiroiWeb, :controller
 
-  alias Oneiroi.AgathosDaimon.Error, as: ResidentError
   alias Oneiroi.Seshat
   alias OpenApiSpex.Schema
 
   tags(["library"])
 
-  plug(:witnessed)
+  plug(OneiroiWeb.Plugs.Witnessed, site: :agathos_daimon_web_piece_not_witnessed)
 
   operation(:index,
     summary: "Pieces for review, approved (the reader drafts), and drafted (publish on Substack)",
@@ -65,20 +64,5 @@ defmodule OneiroiWeb.PieceController do
     text = "Your witness #{decision}d #{path}. His note: #{note} #{next}"
     _ = Oneiroi.Kumbukumbu.send_letter(id, nil, %{to: "Free time", text: text}, actor)
     :ok
-  end
-
-  defp witnessed(%{params: %{"id" => id}} = conn, _opts) do
-    if witnesses?(conn, id),
-      do: conn,
-      else:
-        conn
-        |> error(
-          404,
-          ResidentError.new(
-            :agathos_daimon_not_witnessed,
-            :agathos_daimon_web_piece_not_witnessed
-          )
-        )
-        |> halt()
   end
 end

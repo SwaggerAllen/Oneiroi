@@ -10,6 +10,7 @@ import { Chip, DryMark } from './common';
 import { isHers, isSuccessionNeed, preparing, underway } from './logic';
 import * as css from './succession.css';
 import { successionKey, usePartyName, useSuccession } from './hooks';
+import { residentKey } from '../state/keys';
 
 // The succession's three touches on the app (screen:next-succession): no
 // new screens for what the app already does. A banner in her chat, the
@@ -26,7 +27,7 @@ export function SuccessionBanner() {
   const setPage = useShell((x) => x.setPage);
   const q = useSuccession(kind !== 'house');
   // The bell's own read, shared: its succession entries come first.
-  const bell = useQuery({ queryKey: ['resident', id, 'bell'], queryFn: () => api.needsYou(id), enabled: kind !== 'house' && underway(q.data?.succession) });
+  const bell = useQuery({ queryKey: residentKey(id, 'bell'), queryFn: () => api.needsYou(id), enabled: kind !== 'house' && underway(q.data?.succession) });
   const s = q.data?.succession;
   if (!underway(s)) return null;
   const need = (bell.data ?? []).find(isSuccessionNeed);

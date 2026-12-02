@@ -1,5 +1,6 @@
 ---
 paths:
+  - lib/oneiroi_web/routes/seshat.ex
   - lib/oneiroi/seshat/**
   - lib/oneiroi/seshat.ex
   - lib/oneiroi_web/controllers/library_controller.ex

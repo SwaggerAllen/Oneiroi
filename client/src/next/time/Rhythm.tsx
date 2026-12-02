@@ -6,6 +6,7 @@ import { ScrollArea } from '../shell/ScrollArea';
 import { useSubject } from '../state/resident';
 import { allZones, canAddSlot, deviceZone, isHours, isTime, isWindow, moveSlot, SLOTS } from './rules';
 import * as css from './time.css';
+import { timeKey } from './keys';
 
 /**
  * Rhythm: the rules the calendar's events come from, edited in one place
@@ -17,8 +18,8 @@ import * as css from './time.css';
 export function Rhythm() {
   const { id, name } = useSubject();
   const queries = useQueryClient();
-  const schedule = useQuery({ queryKey: ['resident', id, 'time', 'schedule'], queryFn: () => api.schedule(id) });
-  const refresh = () => queries.invalidateQueries({ queryKey: ['resident', id, 'time'] });
+  const schedule = useQuery({ queryKey: timeKey(id, 'schedule'), queryFn: () => api.schedule(id) });
+  const refresh = () => queries.invalidateQueries({ queryKey: timeKey(id) });
   const s = schedule.data;
 
   return (
@@ -63,7 +64,7 @@ function Failed({ error }: { error: Error | null }) {
  */
 function HouseCheckins({ catalog }: { catalog: CheckinPart[] }) {
   const { id, name } = useSubject();
-  const house = useQuery({ queryKey: ['resident', id, 'time', 'house'], queryFn: () => api.houseForResident(id) });
+  const house = useQuery({ queryKey: timeKey(id, 'house'), queryFn: () => api.houseForResident(id) });
   if (!house.data || house.data.checkins.length === 0) return null;
   return (
     <section className={css.section} aria-label="House check-ins">
@@ -108,7 +109,7 @@ function HousePrompt({
       ),
     onSuccess: () => {
       setEditing(false);
-      void queries.invalidateQueries({ queryKey: ['resident', id, 'time', 'house'] });
+      void queries.invalidateQueries({ queryKey: timeKey(id, 'house') });
     },
   });
   const carries = catalog.filter((p) => parts.includes(p.key)).map((p) => p.label);

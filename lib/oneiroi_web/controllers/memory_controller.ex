@@ -1,16 +1,16 @@
 defmodule OneiroiWeb.MemoryController do
   use OneiroiWeb, :controller
 
-  alias Oneiroi.AgathosDaimon.Error, as: ResidentError
   alias Oneiroi.Ethos
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Ref.Kinds
   alias Oneiroi.Seshat
+  alias OneiroiWeb.Params
   alias OpenApiSpex.Schema
 
   tags(["memory"])
 
-  plug(:witnessed)
+  plug(OneiroiWeb.Plugs.Witnessed, site: :agathos_daimon_web_memory_not_witnessed)
   # The contract's switches (agathos-daimon#34), after the party check.
   plug(OneiroiWeb.Plugs.Switch, [key: "witness_reads"] when action in [:bookmarks, :bookmark])
   plug(OneiroiWeb.Plugs.Switch, [key: "revisions"] when action in [:revise])
@@ -261,7 +261,19 @@ defmodule OneiroiWeb.MemoryController do
         respond(conn, Kumbukumbu.pin_bookmark(id, integer(number), actor(conn)))
 
       line ->
-        respond(conn, Ethos.pin_as_evidence(id, integer(number), integer(line), actor(conn)))
+        case Params.parse(line) do
+          {:ok, line} ->
+            respond(conn, Ethos.pin_as_evidence(id, integer(number), line, actor(conn)))
+
+          :error ->
+            problem(
+              conn,
+              422,
+              :malformed_id,
+              :web_memory_pin_evidences_malformed,
+              "evidences is not a whole number"
+            )
+        end
     end
   end
 
@@ -555,20 +567,6 @@ defmodule OneiroiWeb.MemoryController do
   end
 
   # Every route here is a resident's, read or written by its witness.
-  defp witnessed(%{params: %{"id" => id}} = conn, _opts) do
-    if witnesses?(conn, id),
-      do: conn,
-      else:
-        conn
-        |> error(
-          404,
-          ResidentError.new(
-            :agathos_daimon_not_witnessed,
-            :agathos_daimon_web_memory_not_witnessed
-          )
-        )
-        |> halt()
-  end
 
   defp revision(r) do
     %{
@@ -586,40 +584,11 @@ defmodule OneiroiWeb.MemoryController do
     }
   end
 
-  defp respond(conn, :ok), do: send_resp(conn, 204, "")
-
-  defp respond(conn, {:error, %{kind: kind} = e})
-       when kind in [
-              :kumbukumbu_no_such_bookmark,
-              :kumbukumbu_no_such_tag,
-              :kumbukumbu_no_such_proposal,
-              :kumbukumbu_no_such_behaviour
-            ],
-       do: error(conn, 404, e)
-
-  defp respond(conn, {:error, e}), do: error(conn, 422, e)
-
   # A paging number: a positive integer, else none (the newest page, the
   # default size), as a `before` that is no cursor reads in the chat.
-  defp positive(n) when is_integer(n) and n > 0, do: n
+  defp positive(value), do: Params.positive(value)
 
-  defp positive(s) when is_binary(s) do
-    case Integer.parse(s) do
-      {n, ""} when n > 0 -> n
-      _other -> nil
-    end
-  end
-
-  defp positive(_other), do: nil
-
-  defp integer(n) when is_integer(n), do: n
-
-  defp integer(s) when is_binary(s) do
-    case Integer.parse(s) do
-      {n, ""} -> n
-      _other -> 0
-    end
-  end
+  defp integer(value), do: Params.integer(value, 0)
 
   defp bookmark(b) do
     %{

@@ -8,6 +8,8 @@ import { useShell } from '../state/store';
 import { Card, Field, Said, Select, TextArea } from './common';
 import * as css from './settings.css';
 import { useAct } from './useAct';
+import { recordsKey } from '../records/keys';
+import { residentKey } from '../state/keys';
 
 /**
  * Kinds and routes (seshat#51, xenia#19): every kind of document her
@@ -30,8 +32,8 @@ export function Kinds() {
   const [note, setNote] = useState('');
   const act = useAct();
   const also = [
-    ['resident', id, 'records'],
-    ['resident', id, 'bell'],
+    recordsKey(id),
+    residentKey(id, 'bell'),
   ];
   const noted = note.trim() !== '' && !act.busy;
   const run = (work: () => Promise<string>) => void act.run(work, ...also);

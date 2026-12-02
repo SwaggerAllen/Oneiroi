@@ -1,5 +1,6 @@
 ---
 paths:
+  - lib/oneiroi_web/routes/xenia.ex
   - lib/oneiroi/xenia/**
   - lib/oneiroi/xenia.ex
   - lib/oneiroi_web/controllers/correspondence_controller.ex

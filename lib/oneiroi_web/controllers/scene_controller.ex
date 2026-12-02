@@ -1,13 +1,12 @@
 defmodule OneiroiWeb.SceneController do
   use OneiroiWeb, :controller
 
-  alias Oneiroi.AgathosDaimon.Error, as: ResidentError
   alias Oneiroi.Seshat
   alias OpenApiSpex.Schema
 
   tags(["library"])
 
-  plug(:witnessed)
+  plug(OneiroiWeb.Plugs.Witnessed, site: :agathos_daimon_web_scene_not_witnessed)
   # Her words, as the journal's are: behind the contract's switch
   # (agathos-daimon#34), after the party check.
   plug(OneiroiWeb.Plugs.Switch, [key: "witness_reads"] when action in [:index])
@@ -133,19 +132,4 @@ defmodule OneiroiWeb.SceneController do
       by: s.actor_kind,
       corrected_at: s.corrected_at
     }
-
-  defp witnessed(%{params: %{"id" => id}} = conn, _opts) do
-    if witnesses?(conn, id),
-      do: conn,
-      else:
-        conn
-        |> error(
-          404,
-          ResidentError.new(
-            :agathos_daimon_not_witnessed,
-            :agathos_daimon_web_scene_not_witnessed
-          )
-        )
-        |> halt()
-  end
 end
