@@ -353,3 +353,6 @@ The dry run had two misreads put right only by re-reading: a judge who argued fr
 
 ## #122
 A room turn that ended unspent was in no view of the room: its posts showed a pass, and a turn the window closed left nothing, so a judge's lost turn and a judge's silence read the same as nothing at all, and a late word was refused as if the judge had never had a turn. Making each end its own entry, and the late refusal name the closed turn and whose turn it is now, keeps a loss from being read as a decision (or counted as one) without giving the window a second meaning. The words are not kept apart because in the room they only ever exist as the judge's own call, which the refusal leaves in their transcript.
+
+## #123
+Three lists of kinds in Janus were copies of facts the kind table exists to hold, and nothing would have told anyone adding a kind there that C0 had its own list to change; a new contemporaneous kind would silently have been marked curated. Reading them off the table makes adding a kind one decision. The comparison test pins today's lists so the move itself changes nothing.

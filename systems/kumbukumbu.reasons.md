@@ -915,3 +915,6 @@ The owners of most of those rows read memory, so asking them directly
 would be a dependency cycle; a port answered by the library, which
 already resolves every one of them for a citation, keeps one answer to
 "does this row exist" for a citation and a tag alike.
+
+## #128
+Janus kept its own lists of record kinds (which are raw, which are rows C0 refuses, which are rendered by number), so a kind added to the table reached tags, citations and classification but not C0, which would read it as curated and try it as a file without anyone deciding so. Putting C0's two questions on the table as columns keeps one place where a kind is described. The three rows that are not rows of any system (a scene day, a house thread, the memory originals) are on it because C0's lists named them; marking them for C0 alone, with every other column false, keeps the lists the other systems read exactly as they were.

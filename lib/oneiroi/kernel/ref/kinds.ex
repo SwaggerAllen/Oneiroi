@@ -11,6 +11,19 @@ defmodule Oneiroi.Ref.Kinds do
   - `classifiable`: her classification reaches it (kumbukumbu#110).
   - `citable`: a citation names it as a row, not a document (seshat#14).
   - `label`: where its domain labels come from, nil for none.
+  - `raw`: C0 reads a citation of it as raw, a record written at the
+    time, and any other as curated (janus#43, janus#123).
+  - `c0`: how C0's promotion takes a citation of it (janus#103,
+    janus#123): `:record`, rendered from its rows into a file of its
+    own; `:file`, the file it lives in (a journal day, a scene day);
+    `:line`, one line of a file C0 takes whole (a soul line); `:row`, a
+    row of hers that is no file, refused; nil, not a kind C0 reads by
+    its own clause.
+
+  Three rows are kinds C0 reads that no system keeps as a row of its
+  own (kumbukumbu#128): a scene day and a house thread, both raw, and
+  the source's memory originals, which C0 refuses as a row. None is
+  taggable, classifiable or citable, so no other list carries them.
 
   Whether a taggable row exists is asked of its owner: memory's own
   rows by memory, the rest through the records port
@@ -19,7 +32,7 @@ defmodule Oneiroi.Ref.Kinds do
   """
 
   @typedoc "How a kind's id is written."
-  @type id :: :number | :key | :ref | :path | :day_row
+  @type id :: :number | :key | :ref | :path | :day_row | :day
 
   @typedoc """
   Where a row's domain labels come from (kumbukumbu#101, #110): its
@@ -28,48 +41,59 @@ defmodule Oneiroi.Ref.Kinds do
   """
   @type label :: :anchor_turn | :messages | :file | :row | :cites | nil
 
+  @typedoc "How C0's promotion takes a citation of the kind (janus#103, janus#123)."
+  @type c0 :: :record | :file | :line | :row | nil
+
   @type row :: %{
           kind: String.t(),
           id: id(),
           owner: atom(),
           label: label(),
+          c0: c0(),
           taggable: boolean(),
           classifiable: boolean(),
-          citable: boolean()
+          citable: boolean(),
+          raw: boolean()
         }
 
   # Order is the lists' order: taggable, citable and classifiable each
   # read in it, so each list is the one its site held by hand.
   @table [
-    {"bookmark", :number, :kumbukumbu, :anchor_turn, [:taggable, :citable]},
-    {"conversation", :key, :kumbukumbu, :messages, [:taggable]},
-    {"turn", :ref, :kumbukumbu, :messages, [:taggable]},
-    {"position", :number, :eunomia, nil, [:taggable, :citable]},
-    {"prediction", :number, :eunomia, nil, [:taggable, :citable]},
-    {"date", :number, :sunna, nil, [:taggable, :citable]},
-    {"figure", :key, :huginn_muninn, nil, [:taggable, :citable]},
-    {"document", :path, :seshat, :file, [:taggable]},
-    {"journal", :day_row, :seshat, :row, [:taggable, :classifiable]},
-    {"transcript", :key, :kumbukumbu, :messages, [:citable]},
-    {"habit", :number, :ethos, nil, [:taggable, :citable]},
-    {"seed", :number, :ethos, :cites, [:taggable, :citable]},
-    {"soul", :number, :agathos_daimon, nil, [:citable]},
-    {"commitment", :number, :ethos, nil, [:citable]},
-    {"web", :key, :seshat, nil, [:citable]},
-    {"doc", :key, :seshat, nil, [:citable]},
-    {"letter", :number, :kumbukumbu, :row, [:classifiable]},
-    {"self_letter", :number, :kumbukumbu, :row, [:classifiable]}
+    {"bookmark", :number, :kumbukumbu, :anchor_turn, :record, [:taggable, :citable, :raw]},
+    {"conversation", :key, :kumbukumbu, :messages, nil, [:taggable]},
+    {"turn", :ref, :kumbukumbu, :messages, nil, [:taggable]},
+    {"position", :number, :eunomia, nil, :row, [:taggable, :citable]},
+    {"prediction", :number, :eunomia, nil, :row, [:taggable, :citable]},
+    {"date", :number, :sunna, nil, :row, [:taggable, :citable]},
+    {"figure", :key, :huginn_muninn, nil, :row, [:taggable, :citable]},
+    {"document", :path, :seshat, :file, nil, [:taggable]},
+    {"journal", :day_row, :seshat, :row, :file, [:taggable, :classifiable, :raw]},
+    {"transcript", :key, :kumbukumbu, :messages, :record, [:citable, :raw]},
+    {"habit", :number, :ethos, nil, :row, [:taggable, :citable]},
+    {"seed", :number, :ethos, :cites, :row, [:taggable, :citable]},
+    {"soul", :number, :agathos_daimon, nil, :line, [:citable]},
+    {"commitment", :number, :ethos, nil, :row, [:citable]},
+    {"web", :key, :seshat, nil, :row, [:citable]},
+    {"doc", :key, :seshat, nil, :row, [:citable]},
+    {"letter", :number, :kumbukumbu, :row, :record, [:classifiable, :raw]},
+    {"self_letter", :number, :kumbukumbu, :row, :record, [:classifiable]},
+    # C0's alone (kumbukumbu#128).
+    {"scene", :day, :seshat, nil, :file, [:raw]},
+    {"thread", :key, :seshat, nil, nil, [:raw]},
+    {"memory", :path, :sima_qian, nil, :row, []}
   ]
 
-  @rows for {kind, id, owner, label, marks} <- @table,
+  @rows for {kind, id, owner, label, c0, marks} <- @table,
             do: %{
               kind: kind,
               id: id,
               owner: owner,
               label: label,
+              c0: c0,
               taggable: :taggable in marks,
               classifiable: :classifiable in marks,
-              citable: :citable in marks
+              citable: :citable in marks,
+              raw: :raw in marks
             }
 
   @doc "Every row of the table, in its order."
@@ -95,6 +119,14 @@ defmodule Oneiroi.Ref.Kinds do
   @doc "The citable kinds that carry no labels of their own: the labels pass reads nothing through them."
   @spec unlabelled() :: [String.t()]
   def unlabelled, do: for(%{citable: true, label: nil, kind: k} <- @rows, do: k)
+
+  @doc "The kinds C0 reads as raw, written at the time (janus#43, janus#123); every other is curated."
+  @spec raw() :: [String.t()]
+  def raw, do: for(%{raw: true, kind: k} <- @rows, do: k)
+
+  @doc "The kinds C0's promotion takes as `how` (`c0/0`'s values; janus#123)."
+  @spec c0(c0()) :: [String.t()]
+  def c0(how), do: for(%{c0: ^how, kind: k} <- @rows, do: k)
 
   @doc "The kinds `owner` holds."
   @spec owned_by(atom()) :: [String.t()]

@@ -19,6 +19,7 @@ defmodule Oneiroi.Janus.Preparation do
   alias Oneiroi.Janus.Events
   alias Oneiroi.Janus.HerList
   alias Oneiroi.Ref
+  alias Oneiroi.Ref.Kinds
 
   import Oneiroi.Janus.Stamp, only: [stamped: 3]
 
@@ -40,8 +41,9 @@ defmodule Oneiroi.Janus.Preparation do
   @tag_commands [Commands.SetTag, Commands.RetireTag]
   # A record is raw when it was written at the time (base §2 Stage 1: raw
   # contemporaneous samples primary, curated selections secondary).
-  # A house thread is a conversation as it happened (janus#43).
-  @raw ~w(transcript journal bookmark letter scene thread)
+  # A house thread is a conversation as it happened (janus#43). Read off
+  # the kind table (janus#123), so a kind added there reaches C0.
+  @raw Kinds.raw()
   # The two acts a judge marks ready for (janus#48): her question set's
   # close and her freeze.
   @actions ~w(questions c0)
@@ -100,6 +102,9 @@ defmodule Oneiroi.Janus.Preparation do
 
   @doc "The most accepted tags live at once in an episode (janus#68)."
   def max_tags, do: @max_tags
+
+  @doc "The kinds whose citation C0 reads as raw (janus#123)."
+  def raw_kinds, do: @raw
 
   @doc "A record's kind by its citation: raw or curated."
   def kind(citation), do: if(Ref.names_kind?(citation, @raw), do: "raw", else: "curated")
