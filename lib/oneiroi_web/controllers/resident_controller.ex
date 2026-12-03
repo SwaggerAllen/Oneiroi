@@ -3,13 +3,17 @@ defmodule OneiroiWeb.ResidentController do
 
   alias Oneiroi.AgathosDaimon.Error, as: ResidentError
   alias Oneiroi.Config.Secret
-  alias OpenApiSpex.Schema
+  alias OpenApiSpex.{Reference, Schema}
 
   tags(["resident"])
 
   operation(:index,
     summary: "The residents this account witnesses",
-    responses: [ok: {"rows", "application/json", %Schema{type: :array}}]
+    responses: [
+      ok:
+        {"rows", "application/json",
+         %Schema{type: :array, items: %Reference{"$ref": "#/components/schemas/Resident"}}}
+    ]
   )
 
   def index(%{assigns: %{principal: p}} = conn, _params) do
@@ -29,7 +33,10 @@ defmodule OneiroiWeb.ResidentController do
            slug: %Schema{type: :string, pattern: "^[a-z][a-z0-9-]{1,39}$"}
          }
        }},
-    responses: [created: {"the resident", "application/json", %Schema{type: :object}}]
+    responses: [
+      created:
+        {"the resident", "application/json", %Reference{"$ref": "#/components/schemas/Resident"}}
+    ]
   )
 
   def create(%{assigns: %{principal: p}} = conn, %{"name" => name, "slug" => slug}) do
@@ -65,7 +72,10 @@ defmodule OneiroiWeb.ResidentController do
     request_body:
       {"why now", "application/json",
        %Schema{type: :object, properties: %{note: %Schema{type: :string}}}},
-    responses: [ok: {"the resident", "application/json", %Schema{type: :object}}]
+    responses: [
+      ok:
+        {"the resident", "application/json", %Reference{"$ref": "#/components/schemas/Resident"}}
+    ]
   )
 
   def awaken(conn, %{"id" => id} = params) do
@@ -201,7 +211,10 @@ defmodule OneiroiWeb.ResidentController do
   operation(:show,
     summary: "One resident",
     parameters: [id: [in: :path, type: :string]],
-    responses: [ok: {"the resident", "application/json", %Schema{type: :object}}]
+    responses: [
+      ok:
+        {"the resident", "application/json", %Reference{"$ref": "#/components/schemas/Resident"}}
+    ]
   )
 
   def show(conn, %{"id" => id}) do
@@ -403,7 +416,14 @@ defmodule OneiroiWeb.ResidentController do
   operation(:adapters,
     summary: "The resident's adapters with their role and state",
     parameters: [id: [in: :path, type: :string]],
-    responses: [ok: {"adapters", "application/json", %Schema{type: :array}}]
+    responses: [
+      ok:
+        {"adapters", "application/json",
+         %Schema{
+           type: :array,
+           items: %OpenApiSpex.Reference{"$ref": "#/components/schemas/Adapter"}
+         }}
+    ]
   )
 
   def adapters(conn, %{"id" => id}) do

@@ -6,7 +6,7 @@ defmodule OneiroiWeb.LedgerController do
   alias Oneiroi.Nisaba
   alias Oneiroi.Nisaba.Money
   alias Oneiroi.Nisaba.Period
-  alias OpenApiSpex.Schema
+  alias OpenApiSpex.{Reference, Schema}
 
   tags(["ledger"])
 
@@ -14,7 +14,9 @@ defmodule OneiroiWeb.LedgerController do
     summary:
       "The resident's ledger: key status, budget lines with this period's spend, and spend by purpose, model and actor since the start of the month",
     parameters: [id: [in: :path, type: :string]],
-    responses: [ok: {"the ledger", "application/json", %Schema{type: :object}}]
+    responses: [
+      ok: {"the ledger", "application/json", %Reference{"$ref": "#/components/schemas/Ledger"}}
+    ]
   )
 
   def show(%{assigns: %{principal: p}} = conn, %{"id" => id}) do

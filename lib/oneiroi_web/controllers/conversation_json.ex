@@ -12,7 +12,18 @@ defmodule OneiroiWeb.ConversationJSON do
   @doc "The named schemas this module's shapes are, for the document's `components`."
   @spec schemas() :: %{String.t() => Schema.t()}
   def schemas do
-    %{"Session" => session_schema(), "Domain" => domain_schema()}
+    %{
+      "Session" => session_schema(),
+      "Domain" => domain_schema(),
+      "ActorKind" => actor_kind_schema(),
+      "Actor" => actor_schema(),
+      "Transcript" => transcript_schema(),
+      "Message" => message_schema(),
+      "Turn" => turn_schema(),
+      "Injection" => injection_schema(),
+      "PreviewSection" => preview_section_schema(),
+      "ContextPreview" => context_preview_schema()
+    }
   end
 
   @doc """
@@ -112,6 +123,207 @@ defmodule OneiroiWeb.ConversationJSON do
         slug: %Schema{type: :string},
         person: %Schema{type: :string, description: "account:<id> or resident:<id>"},
         whose: %Schema{type: :string, enum: ["witness", "resident", "other"]}
+      }
+    }
+  end
+
+  defp ref(name), do: %Reference{"$ref": "#/components/schemas/#{name}"}
+
+  defp actor_kind_schema do
+    %Schema{
+      title: "ActorKind",
+      description: "The closed vocabulary of parties the platform knows (`Oneiroi.Actor`).",
+      type: :string,
+      enum: Enum.map(Oneiroi.Actor.kinds(), &Atom.to_string/1)
+    }
+  end
+
+  defp actor_schema do
+    %Schema{
+      title: "Actor",
+      description:
+        "Who did a thing, and on which model (spec §3.1): `id` the party's own where it has one, `model` the slug of the model that produced the content, where a model did.",
+      type: :object,
+      additionalProperties: false,
+      required: [:kind, :id, :model],
+      properties: %{
+        kind: ref("ActorKind"),
+        id: %Schema{type: :string, nullable: true},
+        model: %Schema{type: :string, nullable: true}
+      }
+    }
+  end
+
+  defp transcript_schema do
+    %Schema{
+      title: "Transcript",
+      description:
+        "A session's transcript, whole or a page of it: `more` on a page read back with `before` or forward with `after`; `anchor`, `more_before` and `more_after` on the window `around` a spot (kumbukumbu#57).",
+      type: :object,
+      additionalProperties: false,
+      required: [:session, :messages, :drew_on],
+      properties: %{
+        session: ref("Session"),
+        messages: %Schema{type: :array, items: ref("Message")},
+        drew_on: %Schema{
+          type: :object,
+          additionalProperties: %Schema{type: :integer},
+          description:
+            "each turn's count for \"drew on N things\", by turn ref, for the turns shown (kumbukumbu#122)"
+        },
+        more: %Schema{
+          type: :boolean,
+          description: "a page's: whether earlier (`before`) or later (`after`) messages remain"
+        },
+        anchor: %Schema{
+          type: :string,
+          description: "the window's: the cursor of the message it is around"
+        },
+        more_before: %Schema{
+          type: :boolean,
+          description: "the window's: whether earlier messages remain"
+        },
+        more_after: %Schema{
+          type: :boolean,
+          description: "the window's: whether later messages remain"
+        }
+      }
+    }
+  end
+
+  defp message_schema do
+    %Schema{
+      title: "Message",
+      description:
+        "One message of a session's record, as a transcript or a bookmark's span reads it.",
+      type: :object,
+      additionalProperties: false,
+      required: ~w(cursor session_key turn_ref role content sent_at instant_inferred actor refusal
+                   domain domain_tagged)a,
+      properties: %{
+        cursor: %Schema{
+          type: :string,
+          description:
+            "`sequence:position`, the message's place in its session: what a page of the transcript reads back from"
+        },
+        session_key: %Schema{type: :string},
+        turn_ref: %Schema{type: :string},
+        role: %Schema{type: :string, description: "user, assistant, system or tool"},
+        content: %Schema{type: :string},
+        sent_at: %Schema{type: :string, format: :"date-time"},
+        instant_inferred: %Schema{
+          type: :boolean,
+          description:
+            "true when the record holds no instant of its own for this message (an import's untimed node, kumbukumbu#50): `sent_at` is then the one before it, a stand-in, and is never shown as a time"
+        },
+        actor: ref("Actor"),
+        refusal: %Schema{type: :boolean},
+        domain: %Schema{
+          allOf: [ref("Domain")],
+          nullable: true,
+          description:
+            "its domain (kumbukumbu#72), null for the common room; tagged when a party named it, else carried forward from the last one named"
+        },
+        domain_tagged: %Schema{type: :boolean}
+      }
+    }
+  end
+
+  defp turn_schema do
+    %Schema{
+      title: "Turn",
+      description:
+        "A turn sent and waited for, as captured: its messages and how many things it drew on. Stopped by a budget (402), `stopped` says why and what to do.",
+      type: :object,
+      additionalProperties: false,
+      required: [:turn_ref, :messages, :drew_on],
+      properties: %{
+        turn_ref: %Schema{type: :string},
+        messages: %Schema{
+          type: :array,
+          items: %Schema{
+            type: :object,
+            additionalProperties: false,
+            required: [:role, :content, :sent_at, :actor, :refusal],
+            properties: %{
+              role: %Schema{type: :string},
+              content: %Schema{type: :string},
+              sent_at: %Schema{type: :string, format: :"date-time"},
+              actor: ref("Actor"),
+              refusal: %Schema{type: :boolean}
+            }
+          }
+        },
+        drew_on: %Schema{type: :integer},
+        rounds_spent: %Schema{
+          type: :boolean,
+          description: "a turn that finished: whether it ran out of tool rounds (sunna#26)"
+        },
+        stopped: %Schema{
+          type: :object,
+          additionalProperties: false,
+          required: [:kind, :meaning, :remedy],
+          description: "a budget's stop (402): what stopped it and what to do",
+          properties: %{
+            kind: %Schema{type: :string},
+            meaning: %Schema{type: :string},
+            remedy: %Schema{type: :string}
+          }
+        }
+      }
+    }
+  end
+
+  defp injection_schema do
+    %Schema{
+      title: "Injection",
+      description:
+        "One thing a turn drew on, in the order it was given: the \"drew on N things\" inspector.",
+      type: :object,
+      additionalProperties: false,
+      required: [:label, :tokens, :reason, :position, :text],
+      properties: %{
+        label: %Schema{type: :string},
+        tokens: %Schema{type: :integer},
+        reason: %Schema{type: :string},
+        position: %Schema{type: :integer},
+        text: %Schema{type: :string, nullable: true}
+      }
+    }
+  end
+
+  defp preview_section_schema do
+    %Schema{
+      title: "PreviewSection",
+      description:
+        "One section of the next turn's preview (brain#41), decided and worded by the server: `text` is null where the words are withheld or there are none, and `note` says where else they are read, or why not.",
+      type: :object,
+      additionalProperties: false,
+      required: [:label, :tokens, :reason, :text, :shown, :run, :note],
+      properties: %{
+        label: %Schema{type: :string},
+        tokens: %Schema{type: :integer},
+        reason: %Schema{type: :string},
+        text: %Schema{type: :string, nullable: true},
+        shown: %Schema{type: :boolean},
+        run: %Schema{type: :boolean},
+        note: %Schema{type: :string}
+      }
+    }
+  end
+
+  defp context_preview_schema do
+    %Schema{
+      title: "ContextPreview",
+      description:
+        "What the resident will see next in a session (brain#41): the next turn's assembly as a dry run, in order, with the server's own words for the rule.",
+      type: :object,
+      additionalProperties: false,
+      required: [:description, :compacts_first, :sections],
+      properties: %{
+        description: %Schema{type: :string},
+        compacts_first: %Schema{type: :boolean},
+        sections: %Schema{type: :array, items: ref("PreviewSection")}
       }
     }
   end

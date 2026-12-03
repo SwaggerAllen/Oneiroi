@@ -8,7 +8,7 @@ defmodule OneiroiWeb.PieceController do
   use OneiroiWeb, :controller
 
   alias Oneiroi.Seshat
-  alias OpenApiSpex.Schema
+  alias OpenApiSpex.{Reference, Schema}
 
   tags(["library"])
 
@@ -17,7 +17,9 @@ defmodule OneiroiWeb.PieceController do
   operation(:index,
     summary: "Pieces for review, approved (the reader drafts), and drafted (publish on Substack)",
     parameters: [id: [in: :path, type: :string]],
-    responses: [ok: {"pieces", "application/json", %Schema{type: :object}}]
+    responses: [
+      ok: {"pieces", "application/json", %Reference{"$ref": "#/components/schemas/Pieces"}}
+    ]
   )
 
   def index(conn, %{"id" => id}), do: json(conn, Seshat.pieces(id))

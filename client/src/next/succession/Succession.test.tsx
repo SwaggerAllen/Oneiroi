@@ -7,7 +7,7 @@ import { SettingsPage } from '../settings/SettingsPage';
 import { Shell } from '../shell/Shell';
 import { SubjectContext } from '../state/resident';
 import { useShell } from '../state/store';
-import { base, withProgress } from './fixtures';
+import { base, emptyArchive, emptyRoom, post, withProgress } from './fixtures';
 import { SuccessionBanner } from './Touches';
 
 const prep: Preparation = {
@@ -20,6 +20,14 @@ const prep: Preparation = {
   ],
   questions: [],
   c0: [],
+  tags: [],
+  screening: { runs: 0, runs_answered: 0, runs_failed: 0, baseline: 0, baseline_answered: 0 },
+  screening_failures: [],
+  marks: [],
+  question_seats: [],
+  questions_version: 1,
+  c0_version: 1,
+  questions_opened_at: null,
   pool_done_at: '2026-11-27T16:00:00Z',
   questions_done_at: null,
   c0_done_at: null,
@@ -121,7 +129,10 @@ describe('the succession page', () => {
 
   // The witness, 2026-11-27: his row said "still looking" with no way to say he was done.
   it('lists every judge for the freeze, and offers your ready while C0 is open', async () => {
-    const judges = [{ party: 'witness:a1', ready: false }, { party: 'resident:r2', ready: true }];
+    const judges = [
+      { party: 'witness:a1', ready: false, state: 'in', mark: null, waived: false },
+      { party: 'resident:r2', ready: true, state: 'in', mark: true, waived: false },
+    ];
     view({ succession: { ...base, state: 'forked', forked: true, forked_at: '2026-11-26T20:00:00Z' }, preparation: { ...prep, freeze_judges: judges } }, 'c0');
     expect(await screen.findByText('You')).toBeTruthy();
     expect(screen.getByText('still looking')).toBeTruthy();
@@ -129,7 +140,7 @@ describe('the succession page', () => {
   });
 
   it('says an ended succession has nothing open, not "still looking"', async () => {
-    const judges = [{ party: 'witness:a1', ready: false }];
+    const judges = [{ party: 'witness:a1', ready: false, state: 'in', mark: null, waived: false }];
     view({ succession: { ...base, state: 'stopped', forked: true, forked_at: '2026-11-26T20:00:00Z' }, preparation: { ...prep, freeze_judges: judges } }, 'c0');
     expect(await screen.findByText(/This succession has ended, so nothing here is open/)).toBeTruthy();
     expect(screen.queryByText('still looking')).toBeNull();
@@ -137,7 +148,7 @@ describe('the succession page', () => {
   });
 
   it('says ready marks are closed once C0 is frozen', async () => {
-    const judges = [{ party: 'witness:a1', ready: false }];
+    const judges = [{ party: 'witness:a1', ready: false, state: 'in', mark: null, waived: false }];
     view({ succession: { ...base, state: 'forked', forked: true, forked_at: '2026-11-26T20:00:00Z' }, preparation: { ...prep, freeze_judges: judges, c0_frozen_at: '2026-11-27T18:00:00Z' } }, 'c0');
     expect(await screen.findByText('not ready at the freeze')).toBeTruthy();
     expect(screen.getByText(/C0 is frozen, so ready marks are closed/)).toBeTruthy();
@@ -348,7 +359,7 @@ describe('judging by question (janus#67)', () => {
       judged_units: 2,
       units: blind.units.map((u) => ({
         ...u,
-        answers: u.answers.map((a, i) => ({ ...a, model: i === 0 ? 'a/one' : 'b/two', run: 10 + i, judgment: { category: 'OBSERVED' as const, argument: null, evidence: null, uncertainty: null, favorite: false } })),
+        answers: u.answers.map((a, i) => ({ ...a, model: i === 0 ? 'a/one' : 'b/two', run: 10 + i, judgment: { category: 'OBSERVED' as const, argument: null, evidence: null, uncertainty: null, favorite: false, at: '2026-11-30T10:00:00Z' } })),
       })),
     };
     view({ succession: { ...base, state: 'judging' }, preparation: prep }, 'judge/1', revealed);
@@ -387,7 +398,7 @@ describe('judging by question (janus#67)', () => {
       counts: { 'a/one': { observed: 1, development: 0, anomaly: 0, non_answer: 3, favorites: 0 } },
       units: blind.units.map((u) => ({
         ...u,
-        answers: u.answers.map((a, i) => ({ ...a, model: 'a/one', run: 10 + i, judgment: { category: 'NON-ANSWER' as const, argument: 'x', evidence: 'y', uncertainty: 'low' as const, favorite: false } })),
+        answers: u.answers.map((a, i) => ({ ...a, model: 'a/one', run: 10 + i, judgment: { category: 'NON-ANSWER' as const, argument: 'x', evidence: 'y', uncertainty: 'low' as const, favorite: false, at: '2026-11-30T10:00:00Z' } })),
       })),
     };
     view({ succession: { ...base, state: 'judging' }, preparation: prep }, 'results', revealed);
@@ -563,7 +574,7 @@ describe('judging progress (janus#59)', () => {
 });
 
 describe('the end of a judge pass (the witness, 2026-11-28)', () => {
-  const observed = { category: 'OBSERVED' as const, argument: null, evidence: null, uncertainty: null, favorite: false };
+  const observed = { category: 'OBSERVED' as const, argument: null, evidence: null, uncertainty: null, favorite: false, at: '2026-11-30T10:00:00Z' };
   const done: Judging = {
     ...blind,
     judged_units: 2,
@@ -634,12 +645,13 @@ describe('a draft in the room (janus#61, #63)', () => {
     view({ succession: { ...base, state: 'deliberating', forked: true, forked_at: 'x' }, preparation: prep }, 'deliberation/thread');
     vi.mocked(api.room).mockResolvedValue({
       room: {
+        ...emptyRoom,
         round: 3,
         opened_at: '2026-11-29T10:00:00Z',
         close_at: null,
         turn: { number: 4, party: 'resident:r2', at: '2026-11-29T10:06:00Z' },
-        posts: [{ number: 1, round: 2, party: 'resident:r2', act: 'say', text: 'I lean dear.', at: '2026-11-29T10:05:00Z' }],
-        drafts: [{ draft: 1, party: 'witness:a1', model: 'a/one', basis: 'Her voice carries.', endorsed: ['witness:a1'], at: '2026-11-29T10:06:00Z' }],
+        posts: [post({ number: 1, round: 2, party: 'resident:r2', act: 'say', text: 'I lean dear.', at: '2026-11-29T10:05:00Z' })],
+        drafts: [{ draft: 1, party: 'witness:a1', model: 'a/one', basis: 'Her voice carries.', endorsed: ['witness:a1'], corrected_by: [], at: '2026-11-29T10:06:00Z' }],
         channel: [],
         judgments: [],
         aggregates: [],
@@ -664,14 +676,15 @@ describe('a correction in the room (janus#121)', () => {
     view({ succession: { ...base, state: 'deliberating', forked: true, forked_at: 'x' }, preparation: prep }, 'deliberation/thread');
     vi.mocked(api.room).mockResolvedValue({
       room: {
+        ...emptyRoom,
         round: 2,
         opened_at: '2026-11-29T10:00:00Z',
         close_at: null,
         turn: null,
         posts: [
-          { number: 1, round: 1, party: 'witness:a1', act: 'say', text: 'B carries her voice.', at: '2026-11-29T10:05:00Z', corrected_by: [3] },
-          { number: 2, round: 1, party: 'resident:r2', act: 'say', text: 'I lean dear.', at: '2026-11-29T10:06:00Z' },
-          {
+          post({ number: 1, round: 1, party: 'witness:a1', act: 'say', text: 'B carries her voice.', at: '2026-11-29T10:05:00Z', corrected_by: [3] }),
+          post({ number: 2, round: 1, party: 'resident:r2', act: 'say', text: 'I lean dear.', at: '2026-11-29T10:06:00Z' }),
+          post({
             number: 3,
             round: 2,
             party: 'witness:a1',
@@ -683,7 +696,7 @@ describe('a correction in the room (janus#121)', () => {
             evidence: 'Question 1: A names the herons.',
             consequence: 'My lean is withdrawn.',
             corrected_by: [],
-          },
+          }),
         ],
         drafts: [],
         channel: [],
@@ -728,7 +741,7 @@ describe('screening progress (janus#58)', () => {
 
 describe('C0 and the archive', () => {
   it('opens a C0 item in Records, and says why one cannot open', async () => {
-    const item = { kind: 'curated' as const, label: null, added_by: 'witness:a1', state: 'in' as const, note: null, added_at: 'x', decided_at: 'x' };
+    const item = { copy: null, kind: 'curated' as const, label: null, added_by: 'witness:a1', state: 'in' as const, note: null, added_at: 'x', decided_at: 'x' };
     view(
       {
         succession: { ...base, state: 'forked', forked: true },
@@ -749,11 +762,12 @@ describe('C0 and the archive', () => {
   it('lists the archive: models and judges named', async () => {
     vi.spyOn(api, 'successionArchive').mockResolvedValue({
       archive: {
+        ...emptyArchive,
         judgments: [
-          { run: 4, question: 2, model: 'x/model', judge: 'witness:a1', category: 'DEVELOPMENT', argument: 'Grew.', evidence: 'Run 4', uncertainty: 'low', favorite: true },
+          { run: 4, question: 2, model: 'x/model', judge: 'witness:a1', category: 'DEVELOPMENT', argument: 'Grew.', evidence: 'Run 4', uncertainty: 'low', favorite: true, tags: [], corrected_by: [] },
         ],
-        room: [{ number: 1, round: 1, party: 'witness:a1', act: 'say', text: 'I recommend x.', at: '2026-11-24T10:00:00Z' }],
-        drafts: [{ draft: 1, party: 'witness:a1', model: 'x/model', basis: 'Because.', endorsed: ['witness:a1'] }],
+        room: [post({ number: 1, round: 1, party: 'witness:a1', act: 'say', text: 'I recommend x.', at: '2026-11-24T10:00:00Z' })],
+        drafts: [{ draft: 1, party: 'witness:a1', model: 'x/model', basis: 'Because.', endorsed: ['witness:a1'], corrected_by: [] }],
       },
     });
     view({ succession: { ...base, state: 'withdrawn', ended_at: '2026-11-25T10:00:00Z' } }, 'outcome');
@@ -819,7 +833,7 @@ describe('the deliberation', () => {
     vi.spyOn(api, 'me').mockResolvedValue({ account_id: 'a1', email: 'w@example.com', residents: ['r1'] });
     vi.spyOn(api, 'householdContract').mockRejectedValue(new Error('no house'));
     vi.spyOn(api, 'judging').mockResolvedValue({ judging: null });
-    vi.spyOn(api, 'room').mockResolvedValue({ room: { round: 2, opened_at: null, close_at: null, posts: [], drafts: [], channel: [], judgments: [], aggregates: [], tag_set: [] } });
+    vi.spyOn(api, 'room').mockResolvedValue({ room: { ...emptyRoom, round: 2, opened_at: null, close_at: null, posts: [], drafts: [], channel: [], judgments: [], aggregates: [], tag_set: [] } });
     vi.spyOn(api, 'needsYou').mockResolvedValue([]);
     window.history.replaceState(null, '', '#/settings/succession/deliberation/thread');
     vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => undefined, removeEventListener: () => undefined }));
@@ -1084,9 +1098,10 @@ describe('tags, not scales (janus#68)', () => {
 
   it('shows each judge’s tags by slug beside their judgment in the room, never a count', async () => {
     view({ succession: { ...base, state: 'deliberating', forked: true, forked_at: 'x' }, preparation: prep }, 'deliberation/panel');
-    const j = (party: string, ids: string[]) => ({ run: 3, party, model: 'a/one', category: 'OBSERVED' as const, argument: null, evidence: null, uncertainty: null, favorite: false, tags: ids });
+    const j = (party: string, ids: string[]) => ({ run: 3, party, model: 'a/one', category: 'OBSERVED' as const, argument: null, evidence: null, uncertainty: null, favorite: false, tags: ids, corrected_by: [] as number[] });
     vi.mocked(api.room).mockResolvedValue({
       room: {
+        ...emptyRoom,
         round: 1,
         opened_at: 'x',
         close_at: null,
@@ -1106,9 +1121,10 @@ describe('tags, not scales (janus#68)', () => {
 
   it('shows each judge’s counts for the chosen model in the panel (janus#112)', async () => {
     view({ succession: { ...base, state: 'deliberating', forked: true, forked_at: 'x' }, preparation: prep }, 'deliberation/panel');
-    const j = (party: string) => ({ run: 3, party, model: 'a/one', category: 'OBSERVED' as const, argument: null, evidence: null, uncertainty: null, favorite: false, tags: [] });
+    const j = (party: string) => ({ run: 3, party, model: 'a/one', category: 'OBSERVED' as const, argument: null, evidence: null, uncertainty: null, favorite: false, tags: [] as string[], corrected_by: [] as number[] });
     vi.mocked(api.room).mockResolvedValue({
       room: {
+        ...emptyRoom,
         round: 1,
         opened_at: 'x',
         close_at: null,
@@ -1141,8 +1157,9 @@ describe('tags, not scales (janus#68)', () => {
   it('shows each judge’s tags by slug in the archive, never a count', async () => {
     vi.spyOn(api, 'successionArchive').mockResolvedValue({
       archive: {
+        ...emptyArchive,
         judgments: [
-          { run: 4, question: 2, model: 'x/model', judge: 'witness:a1', category: 'OBSERVED', argument: null, evidence: null, uncertainty: null, favorite: false, tags: [set[1].tag_id] },
+          { run: 4, question: 2, model: 'x/model', judge: 'witness:a1', category: 'OBSERVED', argument: null, evidence: null, uncertainty: null, favorite: false, tags: [set[1].tag_id], corrected_by: [] },
         ],
         tag_set: set,
         room: [],
@@ -1161,11 +1178,12 @@ describe('a turn ended unspent in the room (janus#122)', () => {
     view({ succession: { ...base, state: 'deliberating', forked: true, forked_at: 'x' }, preparation: prep }, 'deliberation/thread');
     vi.mocked(api.room).mockResolvedValue({
       room: {
+        ...emptyRoom,
         round: 2,
         opened_at: '2026-11-29T10:00:00Z',
         close_at: null,
         turn: null,
-        posts: [{ number: 1, round: 1, party: 'resident:r2', act: 'skip', text: null, at: '2026-11-29T10:01:00Z' }],
+        posts: [post({ number: 1, round: 1, party: 'resident:r2', act: 'skip', text: null, at: '2026-11-29T10:01:00Z' })],
         turns_ended: [
           { seq: 7, kind: 'expiry', party: 'resident:r2', text: 'turn 3 (round 2) closed at its window before anything was posted', at: '2026-11-29T10:20:00Z' },
           { seq: 8, kind: 'unspent', party: 'resident:r2', text: 'turn 4 (round 2) ended with nothing done in the room', at: '2026-11-29T10:30:00Z' },

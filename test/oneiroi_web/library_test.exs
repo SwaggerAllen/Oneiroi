@@ -2,6 +2,8 @@ defmodule OneiroiWeb.LibraryTest do
   @moduledoc "The library over HTTP: a write, the listing with unadopted files, the document with its references, review and publish copy, search, publish, discussions, the index by hand."
   use OneiroiWeb.ConnCase, async: false
 
+  import OpenApiSpex.TestAssertions
+
   alias Oneiroi.Fixtures
 
   setup do
@@ -21,6 +23,7 @@ defmodule OneiroiWeb.LibraryTest do
 
   test "the library's routes", %{conn: conn, id: id, slug: slug, key: key, dir: dir} do
     base = "/v1/residents/#{id}/library"
+    spec = OneiroiWeb.ApiSpec.spec()
 
     assert %{"path" => "writing/a.md", "changed" => true, "indexed" => true} =
              conn
@@ -39,7 +42,10 @@ defmodule OneiroiWeb.LibraryTest do
              "unadopted" => ["wiki/w.md"],
              "runs" => [%{"outcome" => "ok"} | _]
            } =
+             index =
              conn |> get(base) |> json_response(200)
+
+    assert_schema(index, "LibraryIndex", spec)
 
     assert Enum.any?(kinds, &(&1["kind"] == "writing" and &1["cites"]))
 
@@ -69,7 +75,10 @@ defmodule OneiroiWeb.LibraryTest do
              conn |> get("#{base}/publish-copy/writing/a.md") |> json_response(200)
 
     assert [%{"path" => "wiki/w.md"} | _] =
+             hits =
              conn |> get("#{base}/search", %{q: "page"}) |> json_response(200)
+
+    Enum.each(hits, &assert_schema(&1, "LibraryHit", spec))
 
     assert [%{"from_path" => "writing/a.md"}] =
              conn

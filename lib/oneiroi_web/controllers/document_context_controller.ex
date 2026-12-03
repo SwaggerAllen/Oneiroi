@@ -14,7 +14,7 @@ defmodule OneiroiWeb.DocumentContextController do
   alias Oneiroi.Seshat
   alias Oneiroi.Sunna
   alias Oneiroi.Sunna.Queue
-  alias OpenApiSpex.Schema
+  alias OpenApiSpex.Reference
 
   tags(["documents"])
 
@@ -24,7 +24,11 @@ defmodule OneiroiWeb.DocumentContextController do
     summary:
       "Around one document, by its citation (<slug>:<path> for a resident's, house/<slug>:doc/<path> for the house's, a pin allowed): its thread in her own threads (mine), its thread in the house (house, for a house document or her file's shared copy), the tasks it belongs to, and the review of it open for the caller",
     parameters: [citation: [in: :query, type: :string, required: true]],
-    responses: [ok: {"the context", "application/json", %Schema{type: :object}}]
+    responses: [
+      ok:
+        {"the context", "application/json",
+         %Reference{"$ref": "#/components/schemas/DocumentContext"}}
+    ]
   )
 
   def show(conn, params) do

@@ -32,7 +32,7 @@ export const FarewellFinalAsked: Story = {
   render: (a) => <Farewell {...a} />,
 };
 export const OutcomeDeclined: Story = { args: { s: at('declined', { ended_note: 'She declined to open it.', ended_at: '2026-11-24T08:00:00Z' }) }, parameters: env({ api: reads(null) }), render: (a) => <Outcome {...a} /> };
-export const OutcomeAwaitingNext: Story = { args: { s: at('awaiting_next', { nominee: 'a/mine', final: false }) }, parameters: env({ api: reads(null) }), render: (a) => <Outcome {...a} /> };
+export const OutcomeAwaitingNext: Story = { args: { s: at('awaiting_next', { nominee: 'a/mine', final: 'declined' }) }, parameters: env({ api: reads(null) }), render: (a) => <Outcome {...a} /> };
 export const OutcomeArchiveLoading: Story = { args: { s: at('stopped', { stopped_stage: 'judging' }) }, parameters: env({ api: reads(null, prep, { successionArchive: PENDING }) }), render: (a) => <Outcome {...a} /> };
 export const LogEmpty: Story = { args: { s: deciding }, parameters: env({ api: reads(deciding, prep, { successionLog: { log: [] } }) }), render: (a) => <Log {...a} /> };
 export const LogLoading: Story = { args: { s: deciding }, parameters: env({ api: reads(deciding, prep, { successionLog: PENDING }) }), render: (a) => <Log {...a} /> };

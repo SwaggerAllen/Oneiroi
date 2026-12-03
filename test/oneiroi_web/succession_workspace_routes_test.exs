@@ -8,6 +8,8 @@ defmodule OneiroiWeb.SuccessionWorkspaceRoutesTest do
   """
   use OneiroiWeb.ConnCase, async: false
 
+  import OpenApiSpex.TestAssertions
+
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Brain.Tools
@@ -165,7 +167,10 @@ defmodule OneiroiWeb.SuccessionWorkspaceRoutesTest do
 
     assert cited =~ "succession/#{ctx.lily.slug}-1:"
 
-    assert %{"documents" => docs} = ctx.judge |> get(base <> "/files") |> json_response(200)
+    assert %{"documents" => docs} =
+             files = ctx.judge |> get(base <> "/files") |> json_response(200)
+
+    assert_schema(files, "LibraryIndex", OneiroiWeb.ApiSpec.spec())
     assert Enum.any?(docs, &(&1["path"] == "WORKSPACE.md"))
 
     assert %{"results" => [%{"path" => ^thread}]} =

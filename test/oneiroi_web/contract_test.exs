@@ -6,6 +6,8 @@ defmodule OneiroiWeb.ContractTest do
   # Sync: sets Commanded's own consistency timeout, which every test reads.
   use OneiroiWeb.ConnCase, async: false
 
+  import OpenApiSpex.TestAssertions
+
   alias Oneiroi.Fixtures
   alias OneiroiWeb.Plugs.RequirePrincipal
 
@@ -71,9 +73,13 @@ defmodule OneiroiWeb.ContractTest do
   test "a resident is listed and shown to its witness only", ctx do
     other = Fixtures.account!()
     conn = login(ctx.conn, ctx.account)
-    assert [%{"id" => id}] = conn |> get("/v1/residents") |> json_response(200)
+    assert [%{"id" => id} = listed] = conn |> get("/v1/residents") |> json_response(200)
     assert id == ctx.resident.id
-    assert %{"slug" => _} = conn |> get("/v1/residents/#{id}") |> json_response(200)
+    assert %{"slug" => _} = shown = conn |> get("/v1/residents/#{id}") |> json_response(200)
+
+    spec = OneiroiWeb.ApiSpec.spec()
+    assert_schema(listed, "Resident", spec)
+    assert_schema(shown, "Resident", spec)
 
     assert %{"error" => %{"kind" => "agathos_daimon_not_witnessed"}} =
              ctx.conn |> login(other) |> get("/v1/residents/#{id}") |> json_response(404)
@@ -151,7 +157,9 @@ defmodule OneiroiWeb.ContractTest do
              "key" => %{"present" => true},
              "spend" => %{"by_purpose" => []}
            } =
-             conn |> get("/v1/residents/#{id}/ledger") |> json_response(200)
+             ledger = conn |> get("/v1/residents/#{id}/ledger") |> json_response(200)
+
+    assert_schema(ledger, "Ledger", OneiroiWeb.ApiSpec.spec())
 
     assert %{
              "purpose" => "chat",
@@ -323,10 +331,14 @@ defmodule OneiroiWeb.ContractTest do
              |> json_response(201)
 
     assert %{"turn_ref" => ref, "messages" => [_, %{"role" => "assistant"}], "drew_on" => 7} =
+             sent =
              conn
              |> put_req_header("origin", origin())
              |> post("/v1/residents/#{id}/sessions/#{key}/turns", %{text: "hi"})
              |> json_response(201)
+
+    spec = OneiroiWeb.ApiSpec.spec()
+    assert_schema(sent, "Turn", spec)
 
     # Brain #45: under the client's ref a message is taken at once and
     # answered 202; a retry is a duplicate; a ref out of shape is refused.
@@ -349,13 +361,18 @@ defmodule OneiroiWeb.ContractTest do
              conn |> get("/v1/residents/#{id}/sessions") |> json_response(200)
 
     assert %{"messages" => [%{"content" => "hi"}, _]} =
-             conn |> get("/v1/residents/#{id}/sessions/#{key}") |> json_response(200)
+             whole = conn |> get("/v1/residents/#{id}/sessions/#{key}") |> json_response(200)
+
+    assert_schema(whole, "Transcript", spec)
 
     # A page: the newest first, then back from a message's cursor, with
     # `more` saying whether earlier ones remain; a cursor that is not one
     # reads as the newest page.
     assert %{"messages" => [%{"role" => "assistant", "cursor" => newest}], "more" => true} =
+             page =
              conn |> get("/v1/residents/#{id}/sessions/#{key}", %{limit: 1}) |> json_response(200)
+
+    assert_schema(page, "Transcript", spec)
 
     assert %{"messages" => [%{"content" => "hi"}], "more" => false} =
              conn
@@ -382,7 +399,10 @@ defmodule OneiroiWeb.ContractTest do
              %{"label" => "index", "text" => _},
              %{"label" => "transcript"}
            ] =
+             injections =
              conn |> get("/v1/residents/#{id}/turns/#{ref}/context") |> json_response(200)
+
+    for i <- injections, do: assert_schema(i, "Injection", spec)
 
     # An adapter's capture: the same turn twice is one.
     turn = %{
@@ -516,8 +536,10 @@ defmodule OneiroiWeb.ContractTest do
            |> post("/v1/residents/#{id}/tags", %{slug: "Bad Slug"})
            |> json_response(422)
 
-    assert [%{"slug" => "haven", "state" => "active"}] =
+    assert [%{"slug" => "haven", "state" => "active"} = tag] =
              conn |> get("/v1/residents/#{id}/tags") |> json_response(200)
+
+    assert_schema(tag, "Tag", OneiroiWeb.ApiSpec.spec())
 
     assert conn
            |> put_req_header("origin", origin())
@@ -715,8 +737,13 @@ defmodule OneiroiWeb.ContractTest do
            |> post("/v1/residents/#{id}/regression/tests", %{prompt: "x"})
            |> json_response(422)
 
-    assert [%{"number" => 1, "prompt" => "When I am late?"}] =
+    # Each answer is held to the schema its client type is generated from (apsu#49).
+    spec = OneiroiWeb.ApiSpec.spec()
+
+    assert [%{"number" => 1, "prompt" => "When I am late?"} = written] =
              conn |> get("/v1/residents/#{id}/regression/tests") |> json_response(200)
+
+    assert_schema(written, "RegressionTest", spec)
 
     assert %{"ref" => ref} =
              conn
@@ -727,7 +754,10 @@ defmodule OneiroiWeb.ContractTest do
     # Answered before any model was asked: the run is running, and the
     # cards come from its job (eunomia#30), drained here.
     assert %{"run" => %{"state" => "running", "cards" => 0}, "cards" => []} =
+             running =
              conn |> get("/v1/residents/#{id}/regression/runs/#{ref}") |> json_response(200)
+
+    assert_schema(running, "RegressionRunDetail", spec)
 
     assert %{failure: 0, discard: 0} = Oban.drain_queue(queue: :eunomia_regression)
 
@@ -739,7 +769,15 @@ defmodule OneiroiWeb.ContractTest do
              ],
              "results" => []
            } =
+             blind =
              conn |> get("/v1/residents/#{id}/regression/runs/#{ref}") |> json_response(200)
+
+    assert_schema(blind, "RegressionRunDetail", spec)
+
+    assert [%{"state" => "finished"} = finished] =
+             conn |> get("/v1/residents/#{id}/regression/runs") |> json_response(200)
+
+    assert_schema(finished, "RegressionRun", spec)
 
     assert conn
            |> put_req_header("origin", origin())
@@ -762,7 +800,10 @@ defmodule OneiroiWeb.ContractTest do
 
     # The deck's order is by card ref, which says nothing of the model.
     assert %{"cards" => revealed, "results" => [%{"favourites" => 1, "pass_rate" => 1.0} | _]} =
+             graded =
              conn |> get("/v1/residents/#{id}/regression/runs/#{ref}") |> json_response(200)
+
+    assert_schema(graded, "RegressionRunDetail", spec)
 
     assert ["m1", "m2"] = revealed |> Enum.map(& &1["model"]) |> Enum.sort()
 

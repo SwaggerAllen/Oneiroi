@@ -14,6 +14,15 @@ export const lily: Resident = {
   first_contact_at: '2026-10-01T09:00:00Z',
   formation_until: null,
   chat_model: 'anthropic/claude-opus',
+  custody: 'witness',
+  export_wall: null,
+  timezone: 'Europe/London',
+  model_pinned_at: null,
+  exported_through: 0,
+  import: { source: null, attestation: null, not_transferred: [], reasons: {}, translated: null, told: true },
+  remote: null,
+  last_backup: { at: null, sequence: null, root: null, commit: null },
+  created_at: '2026-09-30T09:00:00Z',
 };
 
 export const me = { account_id: 'a1', email: 'witness@example.com', name: 'Andrew', residents: ['r1'], roles: [] as string[] };

@@ -9,6 +9,8 @@ defmodule OneiroiWeb.ProposalsPrivacyTest do
   """
   use OneiroiWeb.ConnCase, async: false
 
+  import OpenApiSpex.TestAssertions
+
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
@@ -126,13 +128,20 @@ defmodule OneiroiWeb.ProposalsPrivacyTest do
       assert %{"private" => false, "line" => "the open line"} =
                Enum.find(page, &(&1["number"] == open))
 
-      assert %{"bookmark" => %{"private" => true, "line" => nil}, "span" => []} =
+      assert %{"bookmark" => %{"private" => true, "line" => nil} = withheld, "span" => []} =
                get!(ctx, "/bookmarks/#{n}")
 
-      assert %{"bookmark" => %{"private" => false}, "span" => [_]} =
+      assert %{"bookmark" => %{"private" => false} = whole, "span" => [message]} =
                get!(ctx, "/bookmarks/#{open}")
 
-      assert %{"listed" => [^n], "private" => [^n]} = get!(ctx, "/index")
+      assert %{"listed" => [^n], "private" => [^n]} = index = get!(ctx, "/index")
+
+      # The shapes the client's types are generated from (apsu#49): a
+      # private bookmark's nulls, an open one's span as a transcript's.
+      spec = OneiroiWeb.ApiSpec.spec()
+      for b <- [row, withheld, whole | page], do: assert_schema(b, "Bookmark", spec)
+      assert_schema(message, "Message", spec)
+      assert_schema(index, "IndexNow", spec)
 
       # Her own read is whole: the brain's tools are hers.
       assert {:ok, %{line: "the heron alone", private: false}, [_]} =

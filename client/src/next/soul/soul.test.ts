@@ -38,9 +38,9 @@ describe('soul', () => {
 
   it('keeps her open tag proposals, not the set or yours', () => {
     const tags: Tag[] = [
-      { slug: 'a', state: 'proposed', note: null, proposed_by: { kind: 'resident', id: 'r' } },
-      { slug: 'b', state: 'active', note: null },
-      { slug: 'c', state: 'proposed', note: null, proposed_by: { kind: 'witness', id: 'w' } },
+      { slug: 'a', state: 'proposed', note: null, proposed_by: { kind: 'resident', id: 'r' }, created_at: '2026-11-01T00:00:00Z', decided_at: null },
+      { slug: 'b', state: 'active', note: null, proposed_by: null, created_at: '2026-11-01T00:00:00Z', decided_at: null },
+      { slug: 'c', state: 'proposed', note: null, proposed_by: { kind: 'witness', id: 'w' }, created_at: '2026-11-01T00:00:00Z', decided_at: null },
     ];
     expect(proposedTags(tags).map((t) => t.slug)).toEqual(['a']);
   });

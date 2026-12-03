@@ -67,9 +67,14 @@ const report: FeedbackReport = {
   body: 'It froze.',
   trace_id: 't-1',
   author_kind: 'witness',
+  author_id: null,
+  account_id: 'a-1',
+  resident_id: null,
   status: 'new',
   note: null,
   filed_at: '2026-11-09T00:00:00Z',
+  moved_at: null,
+  moved_by: null,
 };
 
 function mount() {

@@ -64,7 +64,7 @@ export const kinds: Answer<'kinds'> = {
 
 export const routes: RoutesData = {
   routes: [
-    { key: 'substack', label: 'Substack reads', direction: 'source', profile: 'web', kind: 'notes', cadence: 'daily', runner: 'reader', built_in: true, state: 'ready', why: null },
+    { key: 'substack', label: 'Substack reads', direction: 'source', profile: 'web', kind: 'notes', thread_key: 'substack:<n>', cadence: 'daily', runner: 'reader', built_in: true, state: 'ready', why: null },
   ],
   runs: [],
   profiles: [],

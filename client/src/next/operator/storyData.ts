@@ -53,15 +53,20 @@ export const report: FeedbackReport = {
   body: 'It froze.',
   trace_id: 't-1',
   author_kind: 'witness',
+  author_id: null,
+  account_id: 'a-1',
+  resident_id: null,
   status: 'new',
   note: null,
   filed_at: '2026-11-09T00:00:00Z',
+  moved_at: null,
+  moved_by: null,
 };
 
 export const reports: FeedbackReport[] = [
   report,
   { ...report, number: 8, kind: 'feature_request', surface: 'records', body: 'Let me sort by date.', status: 'in_work', note: 'looking' },
-  { ...report, number: 9, body: LONG, status: 'done', note: 'fixed in #120' },
+  { ...report, number: 9, body: LONG, status: 'resolved', note: 'fixed in #120' },
 ];
 
 export const item: OperatorItem = {

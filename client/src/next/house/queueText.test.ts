@@ -8,6 +8,8 @@ const card = (over: Partial<QueueCard> = {}): QueueCard => ({
   act: '3.2',
   task: 3,
   layer: 1,
+  position: 0,
+  line: null,
   name: 'Witness review',
   type: 'review',
   assignee: 'witness:a',
@@ -24,6 +26,8 @@ const card = (over: Partial<QueueCard> = {}): QueueCard => ({
   reason: null,
   pin: null,
   approved_pin: null,
+  handed_off: false,
+  awaiting_merge: false,
   note: null,
   ready_at: new Date(Date.now() - 2 * 3600 * 1000).toISOString(),
   updated_at: new Date().toISOString(),
@@ -128,7 +132,7 @@ describe('a task drawn (the queue mocks)', () => {
 });
 
 describe('the task list', () => {
-  const task = (number: number, open_layer: number | null) => ({ number, project: 'privacy', slug: 's', title: `T${number}`, outcome: '', owner: 'resident:l', index_doc: '', template: 'doc-to-pr', links: [], status: 'open' as const, open_layer, opened_by: '', opened_at: '', completed_at: null, note: null });
+  const task = (number: number, open_layer: number | null) => ({ number, project: 'privacy', slug: 's', title: `T${number}`, outcome: '', owner: 'resident:l', index_doc: '', template: 'doc-to-pr', template_version: 1, forked: false, links: [], status: 'open' as const, open_layer, opened_by: '', opened_at: '', completed_at: null, archived_at: null, note: null });
 
   it("knows a person's place in a task: their move, later, or none; her Claude Code's counts as hers", () => {
     const cards = [

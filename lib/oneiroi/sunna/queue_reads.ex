@@ -521,8 +521,17 @@ defmodule Oneiroi.Sunna.QueueReads do
     end
   end
 
+  # The blocker's next action as an activity reads everywhere else
+  # (apsu#49): the row's fields, its household left out, and whether its
+  # type is gated.
   defp plain(nil), do: nil
-  defp plain(row), do: row |> Map.from_struct() |> Map.delete(:__meta__)
+
+  defp plain(row),
+    do:
+      row
+      |> Map.from_struct()
+      |> Map.drop([:__meta__, :household_id])
+      |> Map.put(:gated, row.type in QueueGraph.gated_types())
 
   defp card(a, t, blockers) do
     %{

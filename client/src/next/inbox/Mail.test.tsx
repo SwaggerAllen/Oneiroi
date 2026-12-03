@@ -6,6 +6,7 @@ import * as css from './inbox.css';
 import { mailThreads } from './mailThreads';
 
 const letter = (n: number, reply: number | null, origin: HouseLetter['origin'], words: string): HouseLetter => ({
+  sealed: false,
   number: n,
   from: 'x',
   to: 'Oneiroi chat',

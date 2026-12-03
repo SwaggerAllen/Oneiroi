@@ -12,6 +12,8 @@ defmodule OneiroiWeb.FeedbackTest do
 
   require Logger
 
+  import OpenApiSpex.TestAssertions
+
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Tools
@@ -72,8 +74,11 @@ defmodule OneiroiWeb.FeedbackTest do
              })
              |> json_response(201)
 
-    assert [%{"number" => ^n, "status" => "new"}] =
+    assert [%{"number" => ^n, "status" => "new"} = report] =
              ctx.stranger |> as() |> get("/v1/me/feedback") |> json_response(200)
+
+    spec = OneiroiWeb.ApiSpec.spec()
+    assert_schema(report, "FeedbackReport", spec)
 
     assert ctx.stranger |> as() |> get("/v1/platform/feedback") |> json_response(403)
 
@@ -93,8 +98,13 @@ defmodule OneiroiWeb.FeedbackTest do
            |> post("/v1/platform/feedback/#{n}/status", %{status: "in_work", note: "looking"})
            |> response(204)
 
-    assert [%{"status" => "in_work", "note" => "looking"}] =
+    assert [%{"status" => "in_work", "note" => "looking"} = moved] =
              ctx.stranger |> as() |> get("/v1/me/feedback") |> json_response(200)
+
+    assert_schema(moved, "FeedbackReport", spec)
+
+    for row <- ctx.op |> as() |> get("/v1/platform/feedback") |> json_response(200),
+        do: assert_schema(row, "FeedbackReport", spec)
   end
 
   test "a resident files with platform_report; only the triage resident sees and moves the list",

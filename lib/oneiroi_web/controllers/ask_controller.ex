@@ -6,7 +6,7 @@ defmodule OneiroiWeb.AskController do
   use OneiroiWeb, :controller
 
   alias Oneiroi.AgathosDaimon
-  alias OpenApiSpex.Schema
+  alias OpenApiSpex.{Reference, Schema}
 
   tags(["resident"])
 
@@ -15,7 +15,11 @@ defmodule OneiroiWeb.AskController do
   operation(:index,
     summary: "Her asks, newest first: a tool she lacked or leave for an act, why, and the answer",
     parameters: [id: [in: :path, type: :string]],
-    responses: [ok: {"asks", "application/json", %Schema{type: :array}}]
+    responses: [
+      ok:
+        {"asks", "application/json",
+         %Schema{type: :array, items: %Reference{"$ref": "#/components/schemas/Ask"}}}
+    ]
   )
 
   def index(conn, %{"id" => id}), do: json(conn, AgathosDaimon.asks(id))

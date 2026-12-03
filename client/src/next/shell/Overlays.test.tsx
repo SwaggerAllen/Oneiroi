@@ -30,7 +30,7 @@ describe('the bell', () => {
     vi.spyOn(api, 'pushConfig').mockRejectedValue(new Error('none'));
     vi.spyOn(api, 'plugins').mockResolvedValue({
       plugins: [],
-      proposals: [{ number: 1, key: 'honcho', change: 'off', proposed_by: 'resident', note: 'Retired.', proposed_at: '2026-11-18T19:00:00Z', agreed: null, answer_note: null, answered_at: null }],
+      proposals: [{ resident_id: 'r1', tier: 'first_party', answered_by: null, number: 1, key: 'honcho', change: 'off', proposed_by: 'resident', note: 'Retired.', proposed_at: '2026-11-18T19:00:00Z', agreed: null, answer_note: null, answered_at: null }],
     });
     const answer = vi.spyOn(api, 'answerPlugin').mockResolvedValue(undefined);
     useShell.setState({ overlay: 'bell' });

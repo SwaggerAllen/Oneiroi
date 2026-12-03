@@ -46,9 +46,9 @@ export const ledger: Ledger = {
   key: { present: true, stored_at: '2026-11-01T00:00:00Z' },
   purposes: ['chat', 'work', 'free_time'],
   budgets: [
-    { purpose: 'chat', period: 'month', cap: '120.00', spent: '84.20', exceeded: false },
-    { purpose: 'work', period: 'week', cap: '3.00', spent: '3.40', exceeded: true },
-    { purpose: 'free_time', period: 'day', cap: null, spent: '0.40', exceeded: false },
+    { purpose: 'chat', period: 'month', period_key: '2026-11', cap: '120.00', spent: '84.20', exceeded: false, set_at: '2026-11-01T00:00:00Z' },
+    { purpose: 'work', period: 'week', period_key: '2026-W48', cap: '3.00', spent: '3.40', exceeded: true, set_at: '2026-11-01T00:00:00Z' },
+    { purpose: 'free_time', period: 'day', period_key: '2026-11-30', cap: null, spent: '0.40', exceeded: false, set_at: null },
   ],
   spend: {
     since: '2026-11-01T00:00:00Z',
@@ -75,8 +75,8 @@ export const kinds: KindsData = {
 
 export const routes: RoutesData = {
   routes: [
-    { key: 'substack', label: 'Substack reading', direction: 'source', profile: 'substack', kind: 'note', cadence: 'daily', runner: 'reader', built_in: true, state: 'ready', why: null },
-    { key: 'blog', label: 'Blog post', direction: 'sink', profile: 'blog', kind: 'essay', cadence: 'on ask', runner: 'reader', built_in: false, state: 'unable', why: 'No profile signed in.' },
+    { key: 'substack', label: 'Substack reading', direction: 'source', profile: 'substack', kind: 'note', thread_key: 'substack:<n>', cadence: 'daily', runner: 'reader', built_in: true, state: 'ready', why: null },
+    { key: 'blog', label: 'Blog post', direction: 'sink', profile: 'blog', kind: 'essay', thread_key: 'blog:<n>', cadence: 'on ask', runner: 'reader', built_in: false, state: 'unable', why: 'No profile signed in.' },
   ],
   runs: [{ number: 4, key: 'substack', state: 'landed', note: null, asked_by: 'resident:r1', asked_at: '2026-11-29T10:00:00Z', path: 'notes/substack-2026-11-29.md', reason: null, done_at: '2026-11-29T10:05:00Z' }],
   profiles: [
@@ -93,7 +93,7 @@ export const adapters: Adapter[] = [
 export const reader: ReaderSites = { scrape: ['substack.com', 'arxiv.org'], research: ['wikipedia.org'], set_at: '2026-11-20T10:00:00Z' };
 
 export const research: ResearchQuestion[] = [
-  { number: 1, question: 'What did Woolf say about the lighthouse?', urls: [], sources: ['wikipedia.org'], asked_by: 'resident', status: 'settled', path: 'research/woolf.md', reason: null, asked_at: '2026-11-20T10:00:00Z', settled_at: '2026-11-20T10:20:00Z' },
+  { number: 1, question: 'What did Woolf say about the lighthouse?', urls: [], sources: ['wikipedia.org'], asked_by: 'resident', status: 'answered', path: 'research/woolf.md', reason: null, asked_at: '2026-11-20T10:00:00Z', settled_at: '2026-11-20T10:20:00Z' },
   { number: 2, question: LONG, urls: ['https://example.com'], sources: [], asked_by: 'witness', status: 'open', path: null, reason: null, asked_at: '2026-11-29T10:00:00Z', settled_at: null },
 ];
 

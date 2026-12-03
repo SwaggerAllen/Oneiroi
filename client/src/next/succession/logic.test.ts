@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RoomJudgment } from '../../api/types';
-import { base, withProgress } from './fixtures';
+import { base, post as roomPost, withProgress } from './fixtures';
 import { answersOf, inFilter, archiveByModel, countsOf, isSuccessionNeed, judgmentReady, backOf, needHref, nextOf, nextUnjudged, panelRows, parentOf, tagSlugs, partyName, placeOf, poolNote, quiet, quietWords, underway } from './logic';
 
 
@@ -43,6 +43,7 @@ describe('counts', () => {
     evidence: null,
     uncertainty: null,
     tags: [],
+    corrected_by: [],
   });
   const room = [
     j(1, 'witness:a1', 'DEVELOPMENT', 'm/one', true),
@@ -166,7 +167,7 @@ describe('a C0 citation opens where the app opens it', () => {
 
 describe("the room's quiet clock", () => {
   const at = (min: number) => new Date(Date.parse('2026-11-26T10:00:00Z') + min * 60_000).toISOString();
-  const post = (n: number, min: number) => ({ number: n, round: 1, party: 'witness:a1', act: 'say' as const, text: 'x', at: at(min) });
+  const post = (n: number, min: number) => roomPost({ number: n, round: 1, party: 'witness:a1', act: 'say', text: 'x', at: at(min) });
 
   it('counts from the latest post', () => {
     const q = quiet({ opened_at: at(0), posts: [post(2, 5), post(1, 1)] }, Date.parse(at(9)));
@@ -208,6 +209,8 @@ describe('the archive', () => {
       evidence: null,
       uncertainty: null,
       favorite: false,
+      tags: [],
+      corrected_by: [],
     });
     const out = archiveByModel([j(3, 'b/m', 'witness:a1'), j(1, 'a/m', 'witness:a1'), j(1, 'a/m', 'resident:r1'), j(2, 'b/m', 'witness:a1')]);
     expect(out.map((m) => m.model)).toEqual(['b/m', 'a/m']);

@@ -8,6 +8,8 @@ defmodule OneiroiWeb.ContextPreviewTest do
   """
   use OneiroiWeb.ConnCase, async: false
 
+  import OpenApiSpex.TestAssertions
+
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
@@ -69,17 +71,19 @@ defmodule OneiroiWeb.ContextPreviewTest do
              "left_out" => 1,
              "elsewhere" => 1,
              "description" => description
-           } = ctx.conn |> get("/v1/residents/#{ctx.id}/index") |> json_response(200)
+           } = index = ctx.conn |> get("/v1/residents/#{ctx.id}/index") |> json_response(200)
+
+    spec = OneiroiWeb.ApiSpec.spec()
+    assert_schema(index, "IndexNow", spec)
 
     assert description =~ "under a budget of #{budget} tokens (a bound)"
     assert description =~ "1 pin in front of every turn, in the stable prefix."
     assert description =~ "ranked only where the conversation is in that domain"
 
     # Every row is unmarked: the tab never read last_indexed_at.
-    assert ctx.conn
-           |> get("/v1/residents/#{ctx.id}/bookmarks")
-           |> json_response(200)
-           |> Enum.all?(&is_nil(&1["last_indexed_at"]))
+    rows = ctx.conn |> get("/v1/residents/#{ctx.id}/bookmarks") |> json_response(200)
+    assert Enum.all?(rows, &is_nil(&1["last_indexed_at"]))
+    for b <- rows, do: assert_schema(b, "Bookmark", spec)
   end
 
   test "an empty memory lists nothing and says so", ctx do
@@ -105,7 +109,10 @@ defmodule OneiroiWeb.ContextPreviewTest do
     body = response.resp_body
 
     assert %{"description" => _, "compacts_first" => false, "sections" => sections} =
-             json_response(response, 200)
+             preview = json_response(response, 200)
+
+    spec = OneiroiWeb.ApiSpec.spec()
+    assert_schema(preview, "ContextPreview", spec)
 
     # By default the preview is whole (the author's decision, round 44).
     by = Map.new(sections, &{&1["label"], &1})
@@ -129,7 +136,9 @@ defmodule OneiroiWeb.ContextPreviewTest do
       ctx.conn |> post("/v1/residents/#{ctx.id}/sessions/#{ctx.key}/preview", %{text: "hi"})
 
     refute response.resp_body =~ "the heron"
-    by = response |> json_response(200) |> Map.fetch!("sections") |> Map.new(&{&1["label"], &1})
+    withheld = json_response(response, 200)
+    assert_schema(withheld, "ContextPreview", spec)
+    by = withheld |> Map.fetch!("sections") |> Map.new(&{&1["label"], &1})
     assert %{"text" => nil, "shown" => false} = by["index"]
     assert %{"text" => "# SOUL.md" <> _, "shown" => true} = by["SOUL.md"]
     assert body =~ "the heron"

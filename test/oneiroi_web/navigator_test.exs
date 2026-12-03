@@ -8,6 +8,8 @@ defmodule OneiroiWeb.NavigatorTest do
   """
   use OneiroiWeb.ConnCase, async: false
 
+  import OpenApiSpex.TestAssertions
+
   alias Oneiroi.Actor
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
@@ -73,10 +75,13 @@ defmodule OneiroiWeb.NavigatorTest do
 
     # No query: the bare array every client before #57 reads.
     assert [%{"number" => 4}, %{"number" => 3}, %{"number" => 2}, %{"number" => 1}] =
-             ctx.conn |> get(base) |> json_response(200)
+             all = ctx.conn |> get(base) |> json_response(200)
 
-    assert %{"bookmarks" => [%{"number" => 4}, %{"number" => 3}], "more" => true} =
+    assert %{"bookmarks" => [%{"number" => 4}, %{"number" => 3}] = page, "more" => true} =
              ctx.conn |> get(base, %{limit: 2}) |> json_response(200)
+
+    spec = OneiroiWeb.ApiSpec.spec()
+    for b <- all ++ page, do: assert_schema(b, "Bookmark", spec)
 
     assert %{"bookmarks" => [%{"number" => 2}, %{"number" => 1}], "more" => false} =
              ctx.conn |> get(base, %{limit: 2, before: 3}) |> json_response(200)
@@ -138,6 +143,9 @@ defmodule OneiroiWeb.NavigatorTest do
     tail = ctx.conn |> get(base, %{around: last, limit: 4}) |> json_response(200)
     assert contents(tail) == ["his 4", "her 4", "his 5", "her 5"]
     assert %{"more_before" => true, "more_after" => false} = tail
+
+    spec = OneiroiWeb.ApiSpec.spec()
+    for body <- [first, rest, around, edge, tail], do: assert_schema(body, "Transcript", spec)
 
     assert %{"error" => %{"kind" => "kumbukumbu_no_such_message"}} =
              ctx.conn |> get(base, %{around: "turn-99"}) |> json_response(404)

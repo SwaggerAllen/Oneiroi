@@ -38,7 +38,9 @@ const msg = (n: number, role: Message['role'], content: string, extra: Partial<M
   sent_at: at(0, `09:${String(n + 10).padStart(2, '0')}`),
   actor: { kind: role === 'user' ? 'witness' : 'resident', id: null, model: null },
   refusal: false,
+  instant_inferred: false,
   domain: null,
+  domain_tagged: false,
   ...extra,
 });
 
@@ -77,6 +79,7 @@ export const schedule = (filled = true): ScheduleToday => ({
   free_time_once: [],
   free_time_last: null,
   quiet: null,
+  rounds: { every_hours: 4, every_default: true, waking: '08:00-22:00', waking_default: true, waking_from_quiet: false, today: 2, last_at: null },
   dates: [],
   checkin_parts: [],
 });
@@ -118,12 +121,18 @@ export const bookmark = (n: number, extra: Partial<Bookmark> = {}): Bookmark => 
   added_by: { kind: 'resident', id: 'r1', model: null },
   proposed_by: null,
   pinned_by: null,
+  pin_evidences: null,
+  register: null,
+  private: false,
   pinned_at: null,
+  weight: 1,
   last_indexed_at: null,
+  created_at: at(n, '11:00'),
   ...extra,
 });
 
 export const letter = (n: number, reply: number | null, origin: HouseLetter['origin'], text: string | null, extra: Partial<HouseLetter> = {}): HouseLetter => ({
+  sealed: false,
   number: n,
   from: origin === 'own' ? 'Oneiroi chat' : 'Scarlett',
   to: origin === 'own' ? 'Scarlett' : 'Oneiroi chat',

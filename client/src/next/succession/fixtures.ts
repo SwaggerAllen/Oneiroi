@@ -1,4 +1,4 @@
-import type { Preparation, Succession, SuccessionProgress, SuccessionStep } from '../../api/types';
+import type { Preparation, Readers, Room, RoomPost, Succession, SuccessionArchive, SuccessionProgress, SuccessionStep } from '../../api/types';
 
 /** A succession just opened, before the server's progress is added. */
 const opened: Omit<Succession, 'progress'> = {
@@ -180,3 +180,40 @@ export function withProgress<T extends Succession | null | undefined>(s: T, p?: 
   if (!s || s.progress !== base.progress) return s;
   return { ...s, progress: progressFor(s, p) };
 }
+
+/** A room post as the server sends it (janus#121): every correction field present, null unless it is a correction. */
+export const post = (p: Pick<RoomPost, 'number' | 'round' | 'party' | 'act' | 'text' | 'at'> & Partial<RoomPost>): RoomPost => ({
+  post: null,
+  draft: null,
+  question: null,
+  letter: null,
+  run: null,
+  claim: null,
+  evidence: null,
+  consequence: null,
+  corrected_by: [],
+  ...p,
+});
+
+/** Who reads a place (janus#120), as the server always sends it with the room and a thread. */
+export const readersOf = (place: string): Readers => ({ place, where: place, readers: [], words: 'read by: you', who: 'you' });
+
+/** A room with nothing in it yet: a fixture spreads it and says what it has. */
+export const emptyRoom: Room = {
+  round: 1,
+  opened_at: null,
+  close_at: null,
+  turn: null,
+  posts: [],
+  turns_ended: [],
+  drafts: [],
+  channel: [],
+  judgments: [],
+  aggregates: [],
+  tag_set: [],
+  readers: readersOf('deliberation'),
+  channel_readers: readersOf('channel'),
+};
+
+/** An archive with nothing in it: a fixture spreads it and says what it has. */
+export const emptyArchive: SuccessionArchive = { judgments: [], tag_set: [], baseline_tags: [], room: [], drafts: [] };

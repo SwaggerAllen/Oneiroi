@@ -75,6 +75,7 @@ const WORDS: Record<NeedsYouEntry['kind'], string> = {
   // Her succession's parts that wait on you (screen:next-succession), first in the bell.
   succession_envelope: 'Succession · your envelope',
   succession_backup: 'Succession · her backup repository',
+  succession_ready: 'Succession · your mark',
   succession_judge: 'Succession · runs to judge',
   succession_results: 'Succession · your results',
   succession_room: 'Succession · the room',
@@ -166,7 +167,7 @@ export function Bell() {
         ) : e.kind === 'provider_credits' || e.kind === 'turn_failed' ? (
           <FailureItem key={keyOf(e)} residentId={id} entry={e} name={name} onAnswered={keep(e)} />
         ) : e.kind === 'theme_proposal' ? (
-          <ThemeProposal key={`theme-${e.ref}`} number={Number(e.ref)} since={e.since} seeds={e.about.seeds} note={e.about.note} onAnswered={keep(e)} />
+          <ThemeProposal key={`theme-${e.ref}`} number={Number(e.ref)} since={e.since} seeds={e.about.seeds} note={e.about.note ?? undefined} onAnswered={keep(e)} />
         ) : answersInPlace(e.kind) ? (
           <details key={`${e.kind}-${e.ref}`} className={css.item}>
             <summary style={{ listStyle: 'none', cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: 4 }}>

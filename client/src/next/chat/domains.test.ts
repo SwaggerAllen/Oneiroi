@@ -12,6 +12,9 @@ const msg = (i: number, role: string, slug: string | null): Message => ({
   actor: { kind: role === 'user' ? 'witness' : 'resident', id: 'x', model: null },
   refusal: false,
   domain: slug ? { slug, person: him } : null,
+  cursor: `${i}:0`,
+  instant_inferred: false,
+  domain_tagged: false,
 });
 
 describe('domains in the chat (kumbukumbu#72)', () => {

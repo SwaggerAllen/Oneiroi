@@ -15,7 +15,7 @@ defmodule OneiroiWeb.ReaderController do
   alias Oneiroi.Seshat
   alias Oneiroi.Xenia
   alias OneiroiWeb.Params
-  alias OpenApiSpex.Schema
+  alias OpenApiSpex.{Reference, Schema}
 
   tags(["reader"])
 
@@ -32,7 +32,11 @@ defmodule OneiroiWeb.ReaderController do
     summary:
       "The reader's two allowlists: the origins its browser may reach to read correspondence (`scrape`) and to research (`research`); `*` for any",
     parameters: [id: [in: :path, type: :string]],
-    responses: [ok: {"the allowlists", "application/json", %Schema{type: :object}}]
+    responses: [
+      ok:
+        {"the allowlists", "application/json",
+         %Reference{"$ref": "#/components/schemas/ReaderSites"}}
+    ]
   )
 
   def sites(conn, %{"id" => id}), do: json(conn, Xenia.reader_sites(id))
@@ -43,7 +47,11 @@ defmodule OneiroiWeb.ReaderController do
     request_body:
       {"the allowlists", "application/json",
        %Schema{type: :object, properties: %{scrape: @list, research: @list}}},
-    responses: [ok: {"the allowlists", "application/json", %Schema{type: :object}}]
+    responses: [
+      ok:
+        {"the allowlists", "application/json",
+         %Reference{"$ref": "#/components/schemas/ReaderSites"}}
+    ]
   )
 
   def set_sites(conn, %{"id" => id} = params) do
@@ -62,7 +70,11 @@ defmodule OneiroiWeb.ReaderController do
     summary:
       "Research questions, newest first. The reader is given the open ones alone; `status` narrows for the witness",
     parameters: [id: [in: :path, type: :string], status: [in: :query, type: :string]],
-    responses: [ok: {"questions", "application/json", %Schema{type: :array}}]
+    responses: [
+      ok:
+        {"questions", "application/json",
+         %Schema{type: :array, items: %Reference{"$ref": "#/components/schemas/ResearchQuestion"}}}
+    ]
   )
 
   def research(conn, %{"id" => id} = params) do
