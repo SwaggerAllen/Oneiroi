@@ -403,6 +403,37 @@ defmodule Oneiroi.Janus.Rites do
     })
   end
 
+  @doc """
+  Her witness gives a party a turn at the consents (janus#144): `party`
+  `"her"` (or `"original"`) or `"nominee"`, whose consent ask the step
+  sends again while it is still not yet given.
+  """
+  @spec nudge_consent(String.t(), String.t(), String.t(), Actor.t()) :: :ok | {:error, term()}
+  def nudge_consent(resident_id, party, note, actor) do
+    act(resident_id, %Commands.NudgeConsent{
+      actor: actor,
+      at: Clock.now(),
+      id: resident_id,
+      party: if(party == "her", do: "original", else: party),
+      note: note
+    })
+  end
+
+  @doc """
+  Her witness gives the nominee a turn before they met (janus#145): its
+  reading, C0 and her packet, served and sent again while it has
+  neither joined nor declined.
+  """
+  @spec nudge_nominee(String.t(), String.t(), Actor.t()) :: :ok | {:error, term()}
+  def nudge_nominee(resident_id, note, actor) do
+    act(resident_id, %Commands.NudgeNominee{
+      actor: actor,
+      at: Clock.now(),
+      id: resident_id,
+      note: note
+    })
+  end
+
   @doc "Where the encounter stands, its words never (janus#125); nil outside it."
   @spec encounter_status(String.t()) :: map() | nil
   def encounter_status(resident_id), do: Encounter.status(resident_id, current(resident_id))
@@ -809,7 +840,7 @@ defmodule Oneiroi.Janus.Rites do
     of = if wake.marked, do: owner
 
     case session do
-      :main -> wake(to, note, for, of)
+      :main -> wake(to, note, for, of, Map.get(wake, :args) || %{})
       :packet -> sealed_wake(to, note, of)
       :judging -> judging_wake(wake, of)
       :encounter -> encounter_wake(to, note, Map.get(wake, :session_key), of)
@@ -869,8 +900,11 @@ defmodule Oneiroi.Janus.Rites do
   #
   # `of` is the succession the wake is sent on, read for the dry run's
   # mark and named beside `for`; nil for a wake that goes unmarked.
-  defp wake(resident_id, note, for, of) do
-    args = %{"resident_id" => resident_id, "note" => marked(note, of)}
+  # `extra` is what the wake's own job carries besides (a witness's turn
+  # given, janus#144, #145, so a second ask within the unique window is
+  # still a job of its own).
+  defp wake(resident_id, note, for, of, extra) do
+    args = Map.merge(extra, %{"resident_id" => resident_id, "note" => marked(note, of)})
 
     args =
       case {for, of} do

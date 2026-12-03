@@ -694,6 +694,26 @@ defmodule Oneiroi.Janus.Events do
       export: false
   end
 
+  defmodule ConsentNudged do
+    # Her witness gives a party a turn at the consents (janus#144): the
+    # party whose consent is still missing, its consent ask sent again.
+    use Oneiroi.Event,
+      version: 1,
+      decision: true,
+      fields: [:id, :episode, :attempt, :party],
+      export: false
+  end
+
+  defmodule NomineeNudged do
+    # Her witness gives the nominee a turn before they met (janus#145):
+    # its reading, C0 and her packet, served and sent again.
+    use Oneiroi.Event,
+      version: 1,
+      decision: true,
+      fields: [:id, :episode, :attempt, :model],
+      export: false
+  end
+
   defmodule EncounterStepFailed do
     # A relay step that ended without carrying a reply (janus#125), its
     # reason a kind, never words: recorded, never silent.

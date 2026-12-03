@@ -399,3 +399,8 @@ The nominee's reading wake did fire and, as the new test shows, puts C0 and the 
 ## #137
 A nominee checking what it was told had nowhere to look: every succession tool reads the caller's own succession, and the copy has none. The seat answers the question the nominee can fairly ask, what is this succession and what was I given, from the records rather than from the nominator's word, and the receipts make a later check a reading of the log instead of another wake. It is bounded by the encounter's reader rule and by the attempt, so the copy reads nothing of hers outside its role, and its screening shows its own words only, never the judgments, which interpretations-not-numbers keeps from everyone but the panel.
 
+## #144
+Nothing retries a succession's wake (#56: a retry runs the whole turn again, letters and all), so a consent ask whose turn timed out left the attempt waiting on an answer nobody would be asked for again. Giving the turn by hand, the way #125 gives the encounter one, keeps the rule that a wake runs once while letting her witness, who sees the "not yet", ask again on purpose; sending the same ask to the same place keeps what the party reads unchanged, and the refusal for a party already answered keeps a stray click from asking twice for what is decided.
+
+## #145
+The same gap before they met: the reading wake ran once, and a nominee whose turn ended without the call left the nomination open for good. The reading is served again rather than only re-sent, so the disclosure log and the seat's receipts (#137) say every time C0 and the packet were put before the nominee, not just the first.

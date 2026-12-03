@@ -472,6 +472,54 @@ defmodule Oneiroi.Janus.Decision do
     end
   end
 
+  # Her witness gives a party a turn at the consents (janus#144): its
+  # consent ask sent again, while the consents are open and its own is
+  # not yet given. Each refusal names its check.
+  def execute(cur, %Commands.NudgeConsent{} = c) do
+    cond do
+      c.actor.kind != :witness ->
+        {:error, Error.new(:janus_turn_not_witness, :janus_consent_turn_actor)}
+
+      cur.state != :consenting ->
+        {:error, Error.new(:janus_stage, :janus_consent_turn_stage, stage: cur.state)}
+
+      c.party not in ["original", "nominee"] ->
+        {:error, Error.new(:janus_consent_turn_party, :janus_consent_turn_party, party: c.party)}
+
+      Map.has_key?(cur.consents, c.party) ->
+        {:error,
+         Error.new(:janus_consent_turn_answered, :janus_consent_turn_answered, party: c.party)}
+
+      true ->
+        stamped(
+          %Events.ConsentNudged{attempt: cur.attempt, party: c.party, note: c.note},
+          c,
+          cur.episode
+        )
+    end
+  end
+
+  # Her witness gives the nominee a turn before they met (janus#145):
+  # its reading sent again, while the nomination waits on its answer (a
+  # join moves it to the encounter, a decline stops the attempt). Each
+  # refusal names its check.
+  def execute(cur, %Commands.NudgeNominee{} = c) do
+    cond do
+      c.actor.kind != :witness ->
+        {:error, Error.new(:janus_turn_not_witness, :janus_nominee_turn_actor)}
+
+      cur.state != :nominated ->
+        {:error, Error.new(:janus_stage, :janus_nominee_turn_stage, stage: cur.state)}
+
+      true ->
+        stamped(
+          %Events.NomineeNudged{attempt: cur.attempt, model: cur.nominee, note: c.note},
+          c,
+          cur.episode
+        )
+    end
+  end
+
   # A relay step that carried nothing (janus#125): the relay's own.
   def execute(cur, %Commands.FailEncounterStep{} = c) do
     if cur.state == :encounter and c.actor.kind == :job,
@@ -961,6 +1009,8 @@ defmodule Oneiroi.Janus.Decision do
 
   def apply(cur, %Events.EncounterEnded{}), do: %{cur | state: :consenting}
   def apply(cur, %Events.EncounterNudged{}), do: cur
+  def apply(cur, %Events.ConsentNudged{}), do: cur
+  def apply(cur, %Events.NomineeNudged{}), do: cur
   def apply(cur, %Events.EncounterStepFailed{}), do: cur
 
   def apply(cur, %Events.ConsentGiven{} = e),

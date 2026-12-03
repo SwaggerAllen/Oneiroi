@@ -886,6 +886,19 @@ defmodule Oneiroi.Janus do
     do: Rites.nudge_encounter(resident_id, note, actor)
   )
 
+  @doc "Her witness gives a party a turn at the consents (janus#144): her (`\"her\"`) or the nominee's consent ask sent again while still not yet given."
+  @spec nudge_consent(String.t(), String.t(), String.t(), Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(nudge_consent(resident_id, party, note, actor),
+    do: Rites.nudge_consent(resident_id, party, note, actor)
+  )
+
+  @doc "Her witness gives the nominee a turn before they met (janus#145): its reading, C0 and her packet, served and sent again."
+  @spec nudge_nominee(String.t(), String.t(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
+  defexport(nudge_nominee(resident_id, note, actor),
+    do: Rites.nudge_nominee(resident_id, note, actor)
+  )
+
   @doc "Where the encounter stands, its words never (janus#125): whose turn and since when, the words said, the pending step; nil outside it."
   @spec encounter_status(String.t()) :: map() | nil
   defexport(encounter_status(resident_id), do: Rites.encounter_status(resident_id))
