@@ -253,6 +253,11 @@ defmodule OneiroiWeb.SuccessionJSON do
             allOf: [ref("SuccessionProgress")],
             description: "The steps and the words, worked out by the server."
           },
+          yours: %Schema{
+            type: :boolean,
+            description:
+              "Whether you are her witness: the witness's buttons (give a turn) show only then (janus#146)."
+          },
           encounter:
             object(
               ~w(side since said step)a,

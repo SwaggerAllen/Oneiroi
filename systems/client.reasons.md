@@ -39,3 +39,5 @@ The bar lived only on step pages, so About and Configuration were dead ends at t
 ## #25
 A snapshot that would not decode stopped every command to Lily's aggregate on 2026-12-03, and the only way to see or fix it was a console on the server. Verify shows whether a snapshot is sound without touching it, so the rebuild, which discards and restarts, is done knowing why; asking twice before it is the same guard every other destructive button in the client has. The answers are counts and shapes only, so the operator can read them for any resident without reading her. The list is the platform's, not the operator's own witnessed residents: a snapshot that will not decode can be anyone's, and the operator is the only one who can rebuild it.
 
+## #28
+The witness sees a "not yet" that will never change on its own, since nothing retries a wake; the way to ask again belongs beside it, where the stuck party shows, and the note says why for the record as the encounter's turn does.

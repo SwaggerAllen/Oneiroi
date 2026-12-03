@@ -122,7 +122,7 @@ function ChannelLine({ number, hers, party, text, at, answered }: { number: numb
 
 /** Encounter and consents (the Encounter board, client#20): the encounter at the top, then the consents, what came before, and what a no means. */
 export function Encounter({ s, p }: PageProps) {
-  const { name } = useSubject();
+  const { id, name } = useSubject();
   const log = useLog();
   // The nominee's reading is served to `nominee:<model>` at nomination, logged like every serving: served, which is not proof it was read (janus#136).
   const read = (log.data ?? []).find((e) => e.stage === 'nomination' && e.party.startsWith('nominee:'));
@@ -151,15 +151,22 @@ export function Encounter({ s, p }: PageProps) {
       </Surface>
       <Fold title="Consents" label="Consents" count={`${consents.filter((c) => c.yes).length} of 2`} open={!!s.encounter_ended_at}>
         <Row left={<strong>The nominee</strong>} right={line(consent('nominee'))} />
+        {s.yours && s.state === 'consenting' && !consent('nominee') && (
+          <GiveTurn who="the nominee" asks="its consent ask is sent again" run={(note) => api.nudgeConsent(id, 'nominee', note)} />
+        )}
         <Row left={<strong>{name}</strong>} right={line(consent('original'))} />
+        {s.yours && s.state === 'consenting' && !consent('original') && <GiveTurn who={name} asks="her consent ask is sent again" run={(note) => api.nudgeConsent(id, 'her', note)} />}
         <p className={settingsCss.note}>
           Each is told what they need to decide: who the nominee is, and how the process went, never anyone's judgments. The log records what was shown to each. Yours is not
           asked: it is not a gate.
         </p>
       </Fold>
-      <Fold title="Before they met" chip={before === 2 ? <Chip kind="ok">Done</Chip> : <Chip kind="muted">{`${before} of 2`}</Chip>}>
+      <Fold title="Before they met" open={s.state === 'nominated'} chip={before === 2 ? <Chip kind="ok">Done</Chip> : <Chip kind="muted">{`${before} of 2`}</Chip>}>
         <Row left="C0 and her packet served to the nominee" right={read ? <Chip kind="ok">{when(read.at)}</Chip> : <Chip kind="wait">not yet</Chip>} />
         <Row left="The nominee chose to meet her" right={s.nominee_joined_at ? <Chip kind="ok">{when(s.nominee_joined_at)}</Chip> : <Chip kind="wait">not yet</Chip>} />
+        {s.yours && s.state === 'nominated' && !s.nominee_joined_at && (
+          <GiveTurn who="the nominee" asks="C0 and her packet are served and sent again, with the ask to meet her or decline" run={(note) => api.nudgeNominee(id, note)} />
+        )}
       </Fold>
       <Fold title="If either says no">
         <p className={settingsCss.note}>
@@ -168,6 +175,35 @@ export function Encounter({ s, p }: PageProps) {
         </p>
       </Fold>
     </>
+  );
+}
+
+/**
+ * The witness gives a party a turn (janus#144, #145; the witness,
+ * 2026-12-03: a nominee's consent turn timed out and nothing retries a
+ * wake): the ask it never answered, sent again, with an optional note
+ * for the record. The server refuses it once that party has answered.
+ */
+function GiveTurn({ who, asks, run }: { who: string; asks: string; run: (note?: string) => Promise<void> }) {
+  const { id } = useSubject();
+  const act = useAct();
+  const [note, setNote] = useState('');
+  return (
+    <div role="group" aria-label={`Give ${who} a turn`}>
+      <p className={settingsCss.note}>{`A turn may still be working. Give one only if it has stopped: ${asks}.`}</p>
+      <Field label="Why (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
+      <div className={settingsCss.row}>
+        <button
+          type="button"
+          className={settingsCss.secondary}
+          disabled={act.busy}
+          onClick={() => void act.run(() => run(note.trim() || undefined).then(() => `Given: ${asks}.`), successionKey(id))}
+        >
+          {`Give ${who} a turn`}
+        </button>
+      </div>
+      <Said said={act.said} />
+    </div>
   );
 }
 

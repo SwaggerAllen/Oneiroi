@@ -350,6 +350,18 @@ defmodule Oneiroi.Janus.Commands do
     use Oneiroi.Command, decision: true, fields: [:id, :side, :running]
   end
 
+  defmodule NudgeConsent do
+    # Her witness gives a party a turn at the consents (janus#144):
+    # `party` "original" or "nominee", whose consent ask is sent again.
+    use Oneiroi.Command, decision: true, fields: [:id, :party]
+  end
+
+  defmodule NudgeNominee do
+    # Her witness gives the nominee a turn before they met (janus#145):
+    # its reading sent again.
+    use Oneiroi.Command, decision: true, fields: [:id]
+  end
+
   defmodule FailEncounterStep do
     use Oneiroi.Command, fields: [:id, :side, :reason]
   end

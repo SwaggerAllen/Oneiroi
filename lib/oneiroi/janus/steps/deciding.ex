@@ -6,6 +6,8 @@ defmodule Oneiroi.Janus.Steps.Deciding do
   her, serves the nominee her C0 and her sealed packet, logged by
   reference and digest, and wakes the nominee to read them and answer.
   Her question to the panel wakes each resident judge on it (janus#82).
+  Her witness's turn for a nominee that has neither joined nor declined
+  (`NomineeNudged`, janus#145) serves and sends its reading again.
   """
   @behaviour Oneiroi.Janus.Step
 
@@ -37,7 +39,7 @@ defmodule Oneiroi.Janus.Steps.Deciding do
         words: &words/3
       },
       open?: &(&1.state in ["deciding", "nominated"]),
-      handles: [Events.Nominated],
+      handles: [Events.Nominated, Events.NomineeNudged],
       wakes: [
         # Standing while she is still deciding, this attempt (janus#81).
         %Wake{
@@ -58,6 +60,7 @@ defmodule Oneiroi.Janus.Steps.Deciding do
           tag: "nominee:",
           for: &"nominee:#{&1.row.attempt || 0}",
           note: & &1.reading,
+          args: &Step.given/1,
           stands: fn row, "nominee:" <> a -> attempt?(row, "nominated", a) end
         },
         # Her question to the panel wakes each resident judge on it, not
@@ -130,6 +133,26 @@ defmodule Oneiroi.Janus.Steps.Deciding do
     end
 
     :ok
+  end
+
+  # Her witness gives the nominee a turn (janus#145): its reading served
+  # again, logged so its receipts show it, and sent to the copy's main
+  # conversation as the first was.
+  def handle(%Events.NomineeNudged{}, %{id: id, row: row} = ctx) do
+    {note, ref, digest} = reading(id, row)
+
+    ctx.act.(
+      Disclosure.serving(
+        id,
+        "nominee:#{row.nominee}",
+        "nomination",
+        "C0 and her sealed packet",
+        ref,
+        digest
+      )
+    )
+
+    ctx.send.(:nominee, Map.put(Step.give(), :reading, note))
   end
 
   def handle({:turn_ended, _for, _args}, _ctx), do: :ok
