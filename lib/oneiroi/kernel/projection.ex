@@ -34,6 +34,14 @@ defmodule Oneiroi.Projection do
     start_from = Keyword.get(opts, :start_from, :origin)
 
     quote do
+      # How often the subscription writes its checkpoint to the event
+      # store, through the store's own pool: the library's own, after every
+      # event, unless configured. The suite's build batches it (apsu#50):
+      # every subscription committing a row for every event, about fifty
+      # commits an event, held the pool, and every strong dispatch waited
+      # in the queue behind them.
+      @oneiroi_subscription_opts Application.compile_env(:oneiroi, :subscription_opts, [])
+
       # Atoms rather than aliases, for the reason `Oneiroi.Router` gives:
       # both are read when the projector runs, and a literal alias here
       # would put every projector on the compile-connected graph.
@@ -43,7 +51,8 @@ defmodule Oneiroi.Projection do
         repo: Module.concat([Oneiroi, Repo]),
         name: unquote(name),
         consistency: unquote(consistency),
-        start_from: unquote(start_from)
+        start_from: unquote(start_from),
+        subscription_opts: @oneiroi_subscription_opts
 
       import Oneiroi.Projection, only: [fold: 3]
 

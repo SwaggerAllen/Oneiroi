@@ -148,8 +148,17 @@ config :oneiroi, Oneiroi.Commanded,
 # the async suite's machinery stays in the code, the files run sync.
 config :oneiroi, :sandbox_callers, false
 
-# A command's bound under the suite (apsu#48): strong subscriptions lag
-# behind the async phase's events on CI's runners, past Commanded's five
-# seconds, and a setup's account creation timed out for it. Production
-# keeps Commanded's own.
+# Each subscription writes its checkpoint every 50 events, or once 50 ms
+# pass without one, not after every event (apsu#50): forty-eight
+# subscriptions each committing a row for every event the async tests
+# wrote held the event store's pool, and every strong dispatch queued
+# behind them. Production keeps the library's own, after every event.
+config :oneiroi, :subscription_opts, checkpoint_threshold: 50, checkpoint_after: 50
+
+# A command's bound on its aggregate under the suite (apsu#48), set when
+# the subscriptions lagged behind the async phase on CI and a strong
+# handler's own dispatch waited on a busy aggregate past five seconds.
+# It bounds the aggregate alone: the wait for the strong subscriptions is
+# Commanded's consistency timeout, five seconds, untouched (apsu#50).
+# Production keeps Commanded's own.
 config :oneiroi, :dispatch_timeout, 30_000
