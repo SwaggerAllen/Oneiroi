@@ -319,7 +319,10 @@ defmodule Oneiroi.Seshat.Household do
   of its rounds or back in (`:skip`, `:out`, `:in`). Answers the thread's
   rounds after.
   """
-  defdelegate rounds(actor, thread_name, what), to: Rounds
+  defdelegate rounds(actor, thread_name, what, opts \\ []), to: Rounds
+
+  @doc "Whom a message in a thread may be sent to alone (seshat#124): `%{id, name, role}`, [] where the space runs no single turns."
+  defdelegate recipients(actor, thread_name, opts \\ []), to: Rounds
 
   @doc """
   A resident posts the answer kept on a turn the window closed under it

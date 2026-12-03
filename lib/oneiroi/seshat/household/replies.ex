@@ -18,6 +18,7 @@ defmodule Oneiroi.Seshat.Household.Replies do
   alias Oneiroi.Seshat.Household.Files
   alias Oneiroi.Seshat.Household.Gate
   alias Oneiroi.Seshat.Household.Mentions
+  alias Oneiroi.Seshat.Household.StepThreads
   alias Oneiroi.Seshat.Household.Wakes
   alias Oneiroi.Seshat.HouseholdRounds
   alias Oneiroi.Seshat.Workspace
@@ -28,40 +29,41 @@ defmodule Oneiroi.Seshat.Household.Replies do
 
   @doc false
   # `space:` names the workspace (seshat#114): the house, the default, or
-  # `{:succession, id}`, where none of the house's machinery runs.
+  # `{:succession, id}`, where the house's rounds and single turns run and
+  # nothing else of its machinery (seshat#121). `to` (a resident's id)
+  # sends the reply to her alone: a single turn, where the space runs them
+  # (seshat#124).
   def reply(%Actor{} = actor, thread_name, attrs, opts \\ []) when is_map(attrs) do
     attrs = Map.new(attrs, fn {k, v} -> {to_string(k), v} end)
     text = to_string(attrs["content"] || "")
     vote = attrs["vote"] |> Files.blank() |> downcase()
+    to = Files.blank(attrs["to"])
 
     with {:ok, w} <- Core.workspace(actor, Keyword.get(opts, :space, :house)),
          household_id = w.id,
          :ok <- may_reply(actor, vote, w),
          :ok <- Files.worded(text, vote != nil),
-         {:ok, view} <- Core.provision(w),
          thread when is_binary(thread) <-
            Files.thread_path(thread_name) || Files.no_thread(thread_name),
+         :ok <- HouseholdRounds.writable(w, thread),
+         :ok <- if(to, do: HouseholdRounds.direct_check(w, thread, to), else: :ok),
+         :ok <- step_thread(w, thread),
+         {:ok, view} <- Core.provision(w),
          {:ok, t} <- Files.load_thread(view, thread),
          :ok <- cast(w, thread, vote, actor),
          by = Core.author(w, actor),
-         reply = {text, vote, Files.integer(attrs["in_reply_to"])},
+         reply = {text, vote, Files.integer(attrs["in_reply_to"]), to},
          {:ok, written} <-
            Files.locked(w, fn view ->
              write_reply(actor, w, view, {thread, t}, by, reply)
            end) do
       {rounds, written} = Map.pop(written, :rounds, :none)
 
-      with {:write, spent} <- rounds,
-           true <- Workspace.runs?(w, :rounds),
-           true <- HouseholdRounds.on?(household_id),
-           do:
-             HouseholdRounds.after_write(
-               household_id,
-               thread,
-               actor,
-               spent,
-               Mentions.first_in(household_id, text, actor, thread)
-             )
+      _ =
+        with {:write, spent} <- rounds,
+             true <- Workspace.runs?(w, :rounds),
+             true <- HouseholdRounds.on?(household_id),
+             do: after_reply(w, thread, actor, spent, {text, to})
 
       _ = waive_term(household_id, thread, vote)
       if Workspace.runs?(w, :watch), do: poke(household_id, thread, t, written, by, actor)
@@ -83,7 +85,30 @@ defmodule Oneiroi.Seshat.Household.Replies do
     end
   end
 
-  defp write_reply(actor, w, view, {thread, t}, by, {text, vote, in_reply_to}) do
+  # Sent to one: her single turn, and no round starts (seshat#124).
+  defp after_reply(w, thread, _actor, spent, {_text, to}) when is_binary(to) do
+    HouseholdRounds.wake_issued(w.id, spent)
+    HouseholdRounds.direct(w, thread, to)
+  end
+
+  defp after_reply(w, thread, actor, spent, {text, nil}) do
+    first =
+      if Workspace.runs?(w, :mentions),
+        do: Mentions.first_in(w.id, text, actor, thread),
+        else: []
+
+    HouseholdRounds.after_write(w.id, thread, actor, spent, first)
+  end
+
+  # A succession's step thread is opened by its first word, when its
+  # platform lines have not opened it yet (seshat#125).
+  defp step_thread(%Workspace{kind: :succession} = w, "threads/step-" <> step)
+       when step in ~w(pool questions c0),
+       do: StepThreads.open(w.id, step)
+
+  defp step_thread(_w, _thread), do: :ok
+
+  defp write_reply(actor, w, view, {thread, t}, by, {text, vote, in_reply_to, to}) do
     # A vote is governance, never a post (seshat#67, #68): it waits on no
     # turn and spends no quota. A resident's answer to a house check-in is
     # the check-in's, not the beats' (seshat#75): her first reply there
@@ -93,7 +118,7 @@ defmodule Oneiroi.Seshat.Household.Replies do
     with :ok <- if(exempt?, do: :ok, else: Gate.gate(actor, w, view, thread, :post)),
          {:ok, spent} <- reply_token(exempt?, actor, w, thread),
          {:ok, written} <-
-           append_reply(actor, w.id, view, {thread, t}, by, {text, vote, in_reply_to}) do
+           append_reply(actor, w.id, view, {thread, t}, by, {text, vote, in_reply_to, to}) do
       {:ok, Map.put(written, :rounds, if(vote == nil, do: {:write, spent}, else: :none))}
     end
   end
@@ -117,7 +142,12 @@ defmodule Oneiroi.Seshat.Household.Replies do
 
     if Workspace.runs?(w, :rounds) and HouseholdRounds.on?(household_id) do
       text = "#{attrs["title"]}\n#{attrs["content"]}"
-      first = Mentions.first_in(household_id, text, actor, thread)
+
+      first =
+        if Workspace.runs?(w, :mentions),
+          do: Mentions.first_in(household_id, text, actor, thread),
+          else: []
+
       HouseholdRounds.after_write(household_id, thread, actor, [], first)
     end
 
@@ -126,9 +156,10 @@ defmodule Oneiroi.Seshat.Household.Replies do
 
   def rounds_after(other, _w, _actor, _attrs), do: other
 
-  defp append_reply(actor, _household_id, view, {thread, t}, by, {text, vote, in_reply_to}) do
+  defp append_reply(actor, _household_id, view, {thread, t}, by, {text, vote, in_reply_to, to}) do
     number = Files.next_reply(view, thread)
 
+    # Sent to one resident (seshat#124): whom, by her party.
     meta =
       [
         {"by", by.name},
@@ -139,6 +170,7 @@ defmodule Oneiroi.Seshat.Household.Replies do
       ] ++
         Files.optional("in_reply_to", in_reply_to && Integer.to_string(in_reply_to)) ++
         Files.optional("vote", vote) ++
+        Files.optional("to", to && "resident:" <> to) ++
         stamp(view, t)
 
     body = if text == "", do: "Votes #{vote}.", else: text

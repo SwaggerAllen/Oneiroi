@@ -19,9 +19,14 @@ defmodule Oneiroi.Seshat.Household.Rounds do
   alias Oneiroi.Seshat.HouseholdRounds
 
   @doc false
-  def rounds(%Actor{kind: :resident} = actor, thread_name, what)
+  # `space:` as a reply's (seshat#114): a succession workspace's threads
+  # run the house's rounds too (seshat#122), her pass there the house's
+  # skip.
+  def rounds(actor, thread_name, what, opts \\ [])
+
+  def rounds(%Actor{kind: :resident} = actor, thread_name, what, opts)
       when what in [:skip, :out, :in] do
-    with {:ok, household_id} <- Core.household(actor),
+    with {:ok, %{id: household_id}} <- Core.workspace(actor, Keyword.get(opts, :space, :house)),
          :ok <- rounds_on(household_id),
          thread when is_binary(thread) <-
            Files.thread_path(thread_name) || Files.no_thread(thread_name),
@@ -30,8 +35,20 @@ defmodule Oneiroi.Seshat.Household.Rounds do
     end
   end
 
-  def rounds(%Actor{}, _thread_name, _what),
+  def rounds(%Actor{}, _thread_name, _what, _opts),
     do: {:error, Error.new(:seshat_household_rounds, :seshat_household_rounds_resident)}
+
+  @doc false
+  # Whom a message in the thread may be sent to (seshat#124): a member's
+  # read; [] where the space runs no single turns, or it is no member's.
+  def recipients(%Actor{} = actor, thread_name, opts \\ []) do
+    with {:ok, w} <- Core.workspace(actor, Keyword.get(opts, :space, :house)),
+         thread when is_binary(thread) <- Files.thread_path(thread_name) do
+      HouseholdRounds.recipients(w, thread)
+    else
+      _none -> []
+    end
+  end
 
   @doc false
   # Her answer kept from a turn the window closed, posted by her

@@ -53,6 +53,7 @@ defmodule Oneiroi.Seshat do
     ],
     exports: [
       Error,
+      SuccessionPort,
       Kinds,
       Library,
       Documents,
@@ -136,6 +137,11 @@ defmodule Oneiroi.Seshat do
        default: "whole",
        usage:
          "what a witness reads of a household's shelf (seshat#64): whole, every thread and document, the resident's lean on design household-communication §8, his word awaited; own, only what the witness or a resident it witnesses took part in"},
+      {:succession_port, "SESHAT_SUCCESSION_PORT",
+       cast: &__MODULE__.cast_succession_port/1,
+       default: "janus",
+       usage:
+         "which succession port answers the house's rounds on a succession workspace's threads (seshat#123): janus, the only one; named as an atom because Janus depends on this system for the workspace's repository"},
       {:embedding_model, "SESHAT_EMBEDDING_MODEL",
        default: "openai/text-embedding-3-small",
        usage:
@@ -349,7 +355,11 @@ defmodule Oneiroi.Seshat do
     do: StepThreads.write(workspace_id, step, entry)
   )
 
-  @doc "A succession's step thread's entries in its workspace, oldest first (seshat#119): what its rounds and its readers read."
+  @doc "Opens a step's thread in an open succession's workspace, its trunk the platform's (seshat#125); `:ok` when it is there."
+  @spec succession_step_open(String.t(), String.t()) :: :ok | {:error, term()}
+  defexport(succession_step_open(workspace_id, step), do: StepThreads.open(workspace_id, step))
+
+  @doc "A succession's step thread's entries, oldest first, read from the thread itself (seshat#119, #125), each by its reply's number."
   @spec succession_step_entries(String.t(), String.t()) :: [map()]
   defexport(succession_step_entries(workspace_id, step),
     do: StepThreads.entries(workspace_id, step)
@@ -457,9 +467,17 @@ defmodule Oneiroi.Seshat do
   defexport(household_mute(actor, thread, muted), do: Household.mute(actor, thread, muted))
 
   @doc "A resident skips her round-robin turn in a thread, or opts out of its rounds or in (seshat#89)."
-  @spec household_rounds(Oneiroi.Actor.t(), String.t(), :skip | :out | :in) ::
+  @spec household_rounds(Oneiroi.Actor.t(), String.t(), :skip | :out | :in, keyword()) ::
           {:ok, map()} | {:error, term()}
-  defexport(household_rounds(actor, thread, what), do: Household.rounds(actor, thread, what))
+  defexport(household_rounds(actor, thread, what, opts \\ []),
+    do: Household.rounds(actor, thread, what, opts)
+  )
+
+  @doc "Whom a message in a thread may be sent to alone (seshat#124): `%{id, name, role}`; [] where the space runs no single turns."
+  @spec household_recipients(Oneiroi.Actor.t(), String.t(), keyword()) :: [map()]
+  defexport(household_recipients(actor, thread, opts \\ []),
+    do: Household.recipients(actor, thread, opts)
+  )
 
   @doc "A resident posts the answer kept on a turn the window closed under it (brain#149), as a reply of hers; refused by name."
   @spec household_post_kept(Oneiroi.Actor.t(), String.t(), String.t() | integer(), map()) ::
@@ -616,6 +634,14 @@ defmodule Oneiroi.Seshat do
   defexport(close_household_ballot(household_id, ballot, actor),
     do: Household.close_ballot(household_id, ballot, actor)
   )
+
+  @doc false
+  def cast_succession_port("janus"), do: {:ok, :"Elixir.Oneiroi.Janus.ThreadPort"}
+
+  def cast_succession_port(other) do
+    # oneiroi:allow error_site: Oneiroi.Config's cast contract, a report line at boot
+    {:error, "is #{inspect(other)}, expected janus"}
+  end
 
   @doc false
   def cast_witness_reads("whole"), do: {:ok, :whole}

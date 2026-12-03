@@ -14,6 +14,7 @@ defmodule Oneiroi.Seshat.HouseholdTurnWorker do
   alias Oneiroi.Seshat.HouseholdBeats
   alias Oneiroi.Seshat.HouseholdRounds
   alias Oneiroi.Seshat.HouseWorking
+  alias Oneiroi.Seshat.Workspace
 
   # A house check-in's wake, the witness's reply in one (seshat#75), or a
   # mention (seshat#86).
@@ -31,13 +32,17 @@ defmodule Oneiroi.Seshat.HouseholdTurnWorker do
     end)
   end
 
-  # A round-robin turn's wake and its expiry (seshat#89).
+  # A round-robin turn's wake and its expiry (seshat#89), a round's or a
+  # single turn's, in any space (seshat#122, #124): `household_id` is the
+  # space's id.
   def run(%{"household_id" => household_id, "round_turn" => turn_id} = args) do
     turn = Oneiroi.Gaia.round_turn(household_id, turn_id)
 
     HouseWorking.during(household_id, turn && turn.resident_id, turn && turn.thread, fn ->
-      case HouseholdRounds.run_turn(household_id, turn_id, args["wake_id"]) do
-        {:answered, turn, text, ref} -> post_answer(household_id, turn, text, ref)
+      case HouseholdRounds.run_turn(household_id, turn_id, args["wake_id"], %{
+             post: &post_answer(household_id, &1, &2, &3),
+             refused: &refused(household_id, &1, &2, &3, &4)
+           }) do
         # The window closed under her answer (brain#149): kept, and she is told.
         {:kept, turn, text} -> Household.answer_kept(household_id, turn, text)
         other -> other
@@ -64,30 +69,38 @@ defmodule Oneiroi.Seshat.HouseholdTurnWorker do
     end)
   end
 
-  # Her turn's answer is her reply (seshat#94): posted under her name,
-  # spending the token, as household_reply would have. A post refused (the
-  # quota, Scarlett's report #21) is never silence: the turn stays live to
-  # its window and she is told, her words with it.
+  # Her turn's answer is her reply (seshat#94, sunna#137): posted under
+  # her name in the turn's space, spending the token, as household_reply
+  # would have.
   defp post_answer(household_id, turn, text, ref) do
-    with {:ok, _decision} <- answer_allowed(household_id, turn, ref, text),
-         {:ok, _} <-
-           Household.reply(Oneiroi.Actor.new(:resident, turn.resident_id), turn.thread, %{
-             "content" => text
-           }) do
-      HouseholdRounds.settle(household_id, turn.turn_id)
-    else
-      # The window closed between her answer and its post (brain#149):
-      # kept for her, never refused as if the turn were still hers.
-      {:error, %{site: :gaia_rounds_spend_expired}} ->
-        case HouseholdRounds.keep_closed(household_id, turn, text, ref) do
-          {:kept, turn, kept} -> Household.answer_kept(household_id, turn, kept)
-          other -> other
-        end
+    space = Workspace.space(Workspace.keyed(household_id))
 
-      {:error, error} ->
-        Household.answer_refused(turn, text, error)
+    with {:ok, _decision} <- answer_allowed(household_id, turn, ref, text),
+         {:ok, _} = posted <-
+           Household.reply(
+             Oneiroi.Actor.new(:resident, turn.resident_id),
+             turn.thread,
+             %{"content" => text},
+             space: space
+           ) do
+      _ = HouseholdRounds.settle(household_id, turn.turn_id)
+      posted
     end
   end
+
+  # A post refused (the quota, Scarlett's report #21) is never silence:
+  # the turn stays live to its window and she is told, her words with it.
+  # The window closed between her answer and its post (brain#149): kept
+  # for her, never refused as if the turn were still hers.
+  defp refused(household_id, turn, text, %{site: :gaia_rounds_spend_expired}, ref) do
+    case HouseholdRounds.keep_closed(household_id, turn, text, ref) do
+      {:kept, turn, kept} -> Household.answer_kept(household_id, turn, kept)
+      other -> other
+    end
+  end
+
+  defp refused(_household_id, turn, text, error, _ref),
+    do: Household.answer_refused(turn, text, error)
 
   defp answer_allowed(household_id, turn, ref, text),
     do: HouseholdRounds.answer_allowed(household_id, turn.resident_id, ref, text)
