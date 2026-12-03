@@ -18,6 +18,20 @@ leaves `#/operator` alone. Built 2026-11-10.
   operator, oldest first, each with what, why (paths and links open),
   its links, who raised it and when, and Done or Drop with a required
   note; "Add one" with what and why; the lately closed with their notes.
+- **Residents** (client#25; agathos-daimon#70 on): each resident this
+  account witnesses (`GET /v1/residents`: there is no operator's list of
+  every resident), her name and id, with **Verify snapshot** and
+  **Rebuild snapshot**. Verify (`POST /v1/ops/residents/:id/snapshot/verify`)
+  shows the saved snapshot (none, its version, whether it decodes and
+  why not), whether it matches the state folded from her whole stream
+  (or "Not compared" with no snapshot or one that will not decode), each
+  difference as its field and its shape-and-size detail, and how many
+  events were folded to which head in how many ms; it writes nothing.
+  Rebuild (`.../rebuild`) asks once more ("Rebuild Lily's snapshot")
+  and then shows the previous version → the recorded one (none, when
+  she is not snapshotted or her stream is empty), the events folded and
+  the time. A refusal (`ops_not_operator`, `ops_no_such_resident`,
+  `ops_snapshot_not_snapshotted`) shows on the row.
 - **Spans** (apsu#26, #28): what the collector keeps, "Keep every unit"
   or "Sample" with the slow floor in ms and the sample percent, set with
   a recorded note, and the last five changes; then the slowest units of
@@ -61,6 +75,9 @@ The old client's operator calls, each in this shell:
 | `api.invites`, `api.issueInvite`, `api.revokeInvite` | Invites |
 | `api.allFeedback`, `api.feedbackReport`, `api.moveFeedback` | Triage (reports) |
 | `api.opsFailures`, `api.heartbeats` | Status |
+| `api.residents`, `api.verifySnapshot`, `api.rebuildSnapshot` | Residents (new, client#25) |
 
 Not built:
-- the per-house view of every resident (later).
+- the per-house view of every resident (later); Residents lists only the
+  residents the operator's own account witnesses until the server has a
+  platform-wide list.

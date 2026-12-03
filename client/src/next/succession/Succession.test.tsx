@@ -880,7 +880,8 @@ describe('C0 and the archive', () => {
 });
 
 describe('the deliberation', () => {
-  it('puts its own four tabs where the shell’s were', async () => {
+  // client#24: its Thread is the bar's Chat; Recommendation, Yours and Panel sit under Step.
+  it('puts Chat, Overview and Step where the shell’s were, its Thread as Chat', async () => {
     vi.spyOn(api, 'succession').mockResolvedValue(filled({ succession: { ...base, state: 'deliberating' }, preparation: prep }));
     vi.spyOn(api, 'me').mockResolvedValue({ account_id: 'a1', email: 'w@example.com', residents: ['r1'] });
     vi.spyOn(api, 'householdContract').mockRejectedValue(new Error('no house'));
@@ -897,13 +898,19 @@ describe('the deliberation', () => {
         </SubjectContext.Provider>
       </QueryClientProvider>,
     );
-    const bar = await screen.findByRole('navigation', { name: 'Deliberation' });
-    expect(bar.textContent).toContain('Recommendation');
-    expect(bar.textContent).toContain('Panel');
+    const bar = await screen.findByRole('navigation', { name: 'This step' });
+    expect(within(bar).getByRole('button', { name: /Chat/ }).getAttribute('aria-current')).toBe('page');
     expect(screen.queryByRole('navigation', { name: 'Sections' })).toBeNull();
     expect(await screen.findByText('The thread')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /Recommendation/ }));
+    fireEvent.click(within(bar).getByRole('button', { name: /Step/ }));
     expect(useShell.getState().pagePath).toBe('deliberation/recommendation');
+    const three = await screen.findByRole('group', { name: 'Deliberation' });
+    fireEvent.click(within(three).getByRole('button', { name: 'Panel' }));
+    expect(useShell.getState().pagePath).toBe('deliberation/panel');
+    fireEvent.click(within(bar).getByRole('button', { name: /Chat/ }));
+    expect(useShell.getState().pagePath).toBe('deliberation/thread');
+    fireEvent.click(within(bar).getByRole('button', { name: /Overview/ }));
+    expect(useShell.getState().pagePath).toBe('deliberation/overview');
   });
 
   // The witness, 2026-11-28: every page with two or more tabs keeps them
@@ -957,13 +964,18 @@ describe('the deliberation', () => {
     expect(useShell.getState().pagePath).toBe('config');
   });
 
-  it('has no tab bar on About', async () => {
-    useShell.setState({ page: 'succession', pagePath: '' });
-    vi.spyOn(api, 'succession').mockResolvedValue(filled({ succession: { ...base, state: 'forked', forked: true }, preparation: prep }));
+  // client#24 (Andrew, 2026-12-03): every succession page has the bar; off a step's page it points at the step now.
+  function shell(path: string, state: Partial<typeof base>, thread: unknown = { entries: [] }) {
+    useShell.setState({ page: 'succession', pagePath: path });
+    vi.spyOn(api, 'succession').mockResolvedValue(filled({ succession: { ...base, forked: true, forked_at: '2026-11-26T20:00:00Z', ...state } as typeof base, preparation: prep }));
     vi.spyOn(api, 'me').mockResolvedValue({ account_id: 'a1', email: 'w@example.com', residents: ['r1'] });
     vi.spyOn(api, 'householdContract').mockRejectedValue(new Error('no house'));
     vi.spyOn(api, 'needsYou').mockResolvedValue([]);
-    window.history.replaceState(null, '', '#/settings/succession');
+    vi.spyOn(api, 'judging').mockResolvedValue({ judging: null });
+    vi.spyOn(api, 'successionJudgingProgress').mockResolvedValue({ progress: null });
+    vi.spyOn(api, 'successionLog').mockResolvedValue({ log: [] });
+    vi.spyOn(api, 'successionThread').mockResolvedValue(thread as never);
+    window.history.replaceState(null, '', `#/settings/succession${path ? `/${path}` : ''}`);
     vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => undefined, removeEventListener: () => undefined }));
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
@@ -972,9 +984,53 @@ describe('the deliberation', () => {
         </SubjectContext.Provider>
       </QueryClientProvider>,
     );
+  }
+
+  it('puts the bar on About, its Step and Chat the step now’s, none of them open', async () => {
+    shell('', { state: 'forked' });
     expect(await screen.findByText('About succession')).toBeTruthy();
-    expect(screen.queryByRole('navigation', { name: 'This step' })).toBeNull();
+    const bar = await screen.findByRole('navigation', { name: 'The step now' });
     expect(screen.queryByRole('navigation', { name: 'Sections' })).toBeNull();
+    expect(within(bar).queryByRole('button', { current: 'page' })).toBeNull();
+    fireEvent.click(within(bar).getByRole('button', { name: /Step/ }));
+    expect(useShell.getState().pagePath).toBe('judges');
+  });
+
+  it('puts the bar on Configuration, its Chat the step now’s thread and its Overview that step’s', async () => {
+    shell('config', { state: 'forked' });
+    const bar = await screen.findByRole('navigation', { name: 'The step now' });
+    fireEvent.click(within(bar).getByRole('button', { name: /Chat/ }));
+    expect(useShell.getState().pagePath).toBe('judges/chat');
+    fireEvent.click(within(bar).getByRole('button', { name: /Overview/ }));
+    expect(useShell.getState().pagePath).toBe('judges/overview');
+  });
+
+  it('keeps the bar on a step’s own page pointing at that step, not the step now', async () => {
+    shell('pool/overview', { state: 'forked' });
+    const bar = await screen.findByRole('navigation', { name: 'This step' });
+    expect(within(bar).getByRole('button', { name: /Overview/ }).getAttribute('aria-current')).toBe('page');
+    fireEvent.click(within(bar).getByRole('button', { name: /Step/ }));
+    expect(useShell.getState().pagePath).toBe('pool');
+  });
+
+  it('greys judging’s Chat, and tapping it says the server’s why', async () => {
+    const why = 'The judges are blind until the reveal.';
+    shell('log', { state: 'judging' }, { thread: false, why });
+    const bar = await screen.findByRole('navigation', { name: 'The step now' });
+    const chat = within(bar).getByRole('button', { name: /Chat/ });
+    await waitFor(() => expect(chat.getAttribute('title')).toBe(why));
+    expect(chat.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(chat);
+    expect(useShell.getState().pagePath).toBe('log');
+    expect(within(bar).getByRole('status').textContent).toBe(why);
+    expect(api.successionThread).toHaveBeenCalledWith('r1', 'judging');
+    fireEvent.click(within(bar).getByRole('button', { name: /Step/ }));
+    expect(useShell.getState().pagePath).toBe('judge');
+  });
+
+  it('lands `now` on the Overview tab of the step now', async () => {
+    shell('now', { state: 'forked' });
+    await waitFor(() => expect(useShell.getState().pagePath).toBe('judges/overview'));
   });
 });
 
@@ -1066,6 +1122,26 @@ describe('the chat banner', () => {
     fireEvent.change(screen.getByLabelText('Your message'), { target: { value: 'Which two?' } });
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
     await waitFor(() => expect(send).toHaveBeenCalledWith('r1', 'questions', 'Which two?', 'r2'));
+  });
+
+  // client#23: the farewell has a thread too, and the judging page's Chat reads `judging`, which has none.
+  it("reads and sends in the farewell's thread", async () => {
+    view({ succession: { ...base, state: 'farewell', forked: true, forked_at: '2026-11-26T20:00:00Z' }, preparation: prep }, 'farewell/chat');
+    vi.mocked(api.successionThread).mockResolvedValue({ entries: [], recipients: [{ id: 'r1', name: 'Lily', role: 'resident' }], open: true });
+    const send = vi.spyOn(api, 'successionMessage').mockResolvedValue({ entry: {} as never });
+    expect(await screen.findByPlaceholderText('Say something in the farewell')).toBeTruthy();
+    expect(api.successionThread).toHaveBeenCalledWith('r1', 'farewell');
+    fireEvent.change(screen.getByLabelText('Your message'), { target: { value: 'Goodbye.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(send).toHaveBeenCalledWith('r1', 'farewell', 'Goodbye.', 'all'));
+  });
+
+  it("says why judging has no thread, in the server's words", async () => {
+    view({ succession: { ...base, state: 'judging', forked: true, forked_at: '2026-11-26T20:00:00Z' }, preparation: prep }, 'judge/chat');
+    vi.mocked(api.successionThread).mockResolvedValue({ thread: false, why: 'The judges are blind until the reveal.' });
+    expect(await screen.findByText('The judges are blind until the reveal.')).toBeTruthy();
+    expect(api.successionThread).toHaveBeenCalledWith('r1', 'judging');
+    expect(screen.queryByLabelText('Your message')).toBeNull();
   });
 
   it('says a closed thread takes no more messages, with no composer', async () => {

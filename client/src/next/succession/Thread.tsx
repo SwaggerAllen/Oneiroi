@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../api/client';
-import type { Preparation, Seat, StepEntry, Succession, ThreadStep } from '../../api/types';
+import type { Preparation, Seat, StepEntry, Succession, ThreadRead, ThreadStep } from '../../api/types';
 import * as chat from '../chat/chat.css';
 import * as tabCss from '../chat/chatTab.css';
 import { Markdown } from '../chat/Markdown';
@@ -14,9 +14,9 @@ import { ScrollArea } from '../shell/ScrollArea';
 import { meKey } from '../state/keys';
 import { useSubject } from '../state/resident';
 import { Chip, PageHead, Row, WhoReads } from './common';
-import { isMine, reached, WALK, when } from './logic';
+import { hasNoThread, isMine, NO_THREAD, stepName, threadOf, when } from './logic';
 import * as css from './succession.css';
-import { successionKey, THREAD_STEPS, useGo, usePartyName, useThread, useWorkspace } from './hooks';
+import { successionKey, useGo, usePartyName, useThread, useWorkspace } from './hooks';
 
 // A step's Chat tab (client#18, #20; canvas A1p4G9HEKioB7Md2LBtrfr,
 // Chat and ChatTurn): the step's thread read as the house's threads
@@ -24,35 +24,47 @@ import { successionKey, THREAD_STEPS, useGo, usePartyName, useThread, useWorkspa
 // house's composer under it with Send to. The thread is the succession's
 // own, never posted to the house: read by her, her panel and you.
 
-const WHERE: Record<ThreadStep, string> = { pool: 'the pool', questions: 'the questions', c0: 'C0' };
-
-/** A step's Chat tab: its thread, or for a step with none, where its talk happens. */
-export function StepChat({ step, s }: { step: string; s: Succession }) {
-  if (!(THREAD_STEPS as readonly string[]).includes(step)) return <NoThread step={step} s={s} />;
-  return <ThreadChat step={step as ThreadStep} />;
-}
+const WHERE: Record<ThreadStep, string> = {
+  judges: 'the judges',
+  pool: 'the pool',
+  questions: 'the questions',
+  c0: 'C0',
+  screening: 'screening',
+  results: 'the results',
+  evidence: 'her nomination',
+  farewell: 'the farewell',
+  outcome: 'the outcome',
+};
 
 /**
- * A step the server keeps no thread for (client#20): the tab is there so
- * every step reads the same, and says where that step's talk is.
+ * A step's Chat tab (client#23): its thread; for judging and the
+ * encounter, which keep none, the server's why. Deliberation's Chat is
+ * its own Thread tab and never comes here.
  */
-function NoThread({ step, s }: { step: string; s: Succession }) {
-  const { name } = useSubject();
+export function StepChat({ step }: { step: string; s?: Succession }) {
+  const thread = threadOf(step);
+  if (!thread) return <NoThread step={step} why={null} />;
+  if (NO_THREAD.includes(thread)) return <Silent step={step} thread={thread} />;
+  return <ThreadChat step={thread as ThreadStep} />;
+}
+
+/** Judging's or the encounter's Chat, reached by its path though the bar greys it: the server's why. */
+function Silent({ step, thread }: { step: string; thread: ThreadRead }) {
+  const q = useThread(thread);
+  return <NoThread step={step} why={hasNoThread(q.data) ? q.data.why : q.isPending ? null : 'This step has no thread.'} />;
+}
+
+/** A step with no thread (client#23): says so, in the server's words when it gave them, with the way to the step's own page. */
+function NoThread({ step, why }: { step: string; why: string | null }) {
   const go = useGo();
-  const deliberation = step === 'deliberation';
   return (
     <ScrollArea label="Chat">
       <div className={css.page}>
-        <PageHead title="Chat" kicker={WALK.find((w) => w.page === step)?.name} />
-        <p className={css.aboutText}>
-          This step has no thread of its own. The pool, the questions and C0 each have one, where you, {name} and her judges talk; the judges argue in Deliberation; your
-          own talk with {name} is in her chat.
-        </p>
-        {!deliberation && reached('pool', s) && (
-          <button type="button" className={settingsCss.linkButton} onClick={() => go('pool/chat')}>
-            The pool's thread ›
-          </button>
-        )}
+        <PageHead title="Chat" kicker={stepName(step)} />
+        <p className={css.aboutText}>{why ?? 'This step has no thread of its own.'}</p>
+        <button type="button" className={settingsCss.linkButton} onClick={() => go(step === 'deliberation' ? 'deliberation/thread' : step)}>
+          {step === 'deliberation' ? 'The room’s thread ›' : `${stepName(step) ?? 'The step'} ›`}
+        </button>
       </div>
     </ScrollArea>
   );
@@ -68,7 +80,8 @@ function ThreadChat({ step }: { step: ThreadStep }) {
   const workspaceId = ws.data?.workspace_id ?? null;
   useWorkspaceLive({ kind: 'succession', residentId: id, workspaceId });
   const { scroll, list } = useStuckToBottom();
-  const view = thread.data;
+  const answer = thread.data;
+  const view = hasNoThread(answer) ? undefined : answer;
   const entries = view?.entries ?? [];
   const turn = view?.round?.turn ?? null;
   const open = view ? view.open !== false : false;
@@ -84,6 +97,7 @@ function ThreadChat({ step }: { step: ThreadStep }) {
           <div ref={list} className={chat.list}>
             {thread.isPending && <p className={chat.system}>Reading the thread…</p>}
             {thread.isError && <p className={chat.system}>The thread could not be read.</p>}
+            {hasNoThread(answer) && <p className={chat.system}>{answer.why}</p>}
             {view && entries.length === 0 && <p className={chat.system}>Nothing here yet.</p>}
             {entries.map((e) => (
               <Entry key={e.seq} e={e} me={me.data?.account_id} />

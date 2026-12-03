@@ -1,9 +1,13 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import type { StepNoThread } from '../../api/types';
 import { env } from '../../stories/env';
 import { SuccessionTabs } from './Tabs';
 import { at, reads } from './storyData';
 
-// The succession's own tab bars, in the shell's place at the bottom.
+// The succession's bar at the bottom (client#24): Chat, Overview and Step
+// on every page. On a step's own page they are that step's; elsewhere the
+// step now's. Judging's and the encounter's Chat is greyed with the
+// server's why; screening's Step is greyed.
 const meta: Meta<typeof SuccessionTabs> = {
   title: 'Succession/Tabs',
   component: SuccessionTabs,
@@ -13,7 +17,22 @@ const meta: Meta<typeof SuccessionTabs> = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+const NO_JUDGING: StepNoThread = { thread: false, why: 'The judges are blind until the reveal: talk about the runs waits for Deliberation.' };
+const NO_ENCOUNTER: StepNoThread = { thread: false, why: 'The encounter is private to Lily and the nominee: nothing of it enters a thread.' };
+
 export const StepOwn: Story = {};
-export const StepThread: Story = { args: { path: 'questions/thread' } };
-export const StepNoThreadYet: Story = { args: { path: 'c0' }, parameters: env({ api: reads(at('forked'), undefined, { successionThread: { entries: [] } }) }) };
-export const Deliberation: Story = { args: { path: 'deliberation/panel' } };
+export const StepChat: Story = { args: { path: 'questions/chat' } };
+export const StepOverview: Story = { args: { path: 'questions/overview' } };
+/** About, during judging: Step opens Judging, Chat is greyed with the server's why. */
+export const AboutDuringJudging: Story = { args: { path: '' }, parameters: env({ api: reads(at('judging'), undefined, { successionThread: NO_JUDGING }) }) };
+/** Configuration, while the pool is the step now: every tab opens the pool's. */
+export const ConfigOnThePool: Story = { args: { path: 'config' } };
+export const OverviewAlone: Story = { args: { path: 'overview' } };
+export const LogDuringResults: Story = { args: { path: 'log' }, parameters: env({ api: reads(at('judging', { revealed_at: '2026-11-28T10:00:00Z' })) }) };
+export const JudgingGreyChat: Story = { args: { path: 'judge' }, parameters: env({ api: reads(at('judging'), undefined, { successionThread: NO_JUDGING }) }) };
+export const EncounterGreyChat: Story = { args: { path: 'encounter' }, parameters: env({ api: reads(at('encounter'), undefined, { successionThread: NO_ENCOUNTER }) }) };
+export const ScreeningNoStepPage: Story = { args: { path: 'screening/overview' }, parameters: env({ api: reads(at('screening')) }) };
+export const DeliberationThread: Story = { args: { path: 'deliberation/thread' }, parameters: env({ api: reads(at('deliberating')) }) };
+export const DeliberationStep: Story = { args: { path: 'deliberation/panel' }, parameters: env({ api: reads(at('deliberating')) }) };
+export const BeforeTheFork: Story = { args: { path: '' }, parameters: env({ api: reads(at('open', { forked: false, forked_at: null })) }) };
+export const Workspace: Story = { args: { path: 'workspace/records' } };

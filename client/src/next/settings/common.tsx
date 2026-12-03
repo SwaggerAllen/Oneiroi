@@ -1,4 +1,4 @@
-import { useState, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react';
+import { type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react';
 import type { Said as SaidValue } from '../state/useAction';
 import * as ui from '../ui/parts';
 import * as css from './settings.css';
@@ -49,21 +49,6 @@ export function Select({ label, value, onChange, children }: { label: string; va
 }
 
 /** A destructive button that asks once more on the second tap, and forgets when focus leaves. */
-export function Confirm({ label, confirm, onConfirm, disabled }: { label: string; confirm: string; onConfirm: () => void; disabled?: boolean }) {
-  const [asking, setAsking] = useState(false);
-  return (
-    <button
-      type="button"
-      className={css.quiet}
-      disabled={disabled}
-      onClick={() => {
-        if (!asking) return setAsking(true);
-        setAsking(false);
-        onConfirm();
-      }}
-      onBlur={() => setAsking(false)}
-    >
-      {asking ? confirm : label}
-    </button>
-  );
+export function Confirm(props: { label: string; confirm: string; onConfirm: () => void; disabled?: boolean }) {
+  return <ui.Confirm {...props} className={css.quiet} />;
 }

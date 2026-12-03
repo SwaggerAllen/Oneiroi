@@ -25,7 +25,13 @@ export const Loading: Story = { parameters: env({ api: reads(at('forked'), prep,
 export const LongRemarkNarrow: Story = {
   parameters: env({ api: reads(at('forked'), prep, { successionThread: { entries: [...thread, { ...thread[1], seq: 9, text: LONG }], recipients, open: true } }), width: 'narrow' }),
 };
-export const StepWithNoThread: Story = { args: { step: 'encounter', s: at('encounter') } };
+export const Farewell: Story = { args: { step: 'farewell', s: at('farewell') } };
+export const Screening: Story = { args: { step: 'screening', s: at('screening') } };
+/** The encounter keeps no thread (client#23): its path says the server's why. */
+export const StepWithNoThread: Story = {
+  args: { step: 'encounter', s: at('encounter') },
+  parameters: env({ api: reads(at('encounter'), prep, { successionThread: { thread: false, why: 'The encounter is private to Lily and the nominee: nothing of it enters a thread.' } }) }),
+};
 
 export const QuestionsGate: Story = { render: () => <Gate action="questions" p={prep} /> };
 export const C0Gate: Story = { render: () => <Gate action="c0" p={prep} /> };

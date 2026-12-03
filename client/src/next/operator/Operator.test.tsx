@@ -2,9 +2,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, type Invite, type Platform } from '../../api/client';
-import type { FeedbackReport } from '../../api/types';
+import type { FeedbackReport, SnapshotVerify } from '../../api/types';
 import { SubjectContext } from '../state/resident';
-import { draftOf, skuOf, standing } from './logic';
+import { draftOf, foldLine, matchLine, rebuildLine, skuOf, snapshotLine, standing } from './logic';
 import { Operator } from './Operator';
 
 const platform: Platform = {
@@ -261,5 +261,81 @@ describe('operator logic', () => {
     expect(standing({ ...invite, redeemed: 1 }, now)).toBe('spent');
     expect(standing({ ...invite, expires_at: '2026-11-01T00:00:00Z' }, now)).toBe('expired');
     expect(standing({ ...invite, revoked_at: '2026-11-02T00:00:00Z' }, now)).toBe('revoked');
+  });
+
+  // client#25: each resident's snapshot, verified or rebuilt from the operator's surface.
+  describe('Residents', () => {
+    const verify: SnapshotVerify = {
+      resident_id: 'r1',
+      snapshot: { present: true, version: 410, decodes: true, error: null },
+      head: 412,
+      events_folded: 412,
+      ms: 85,
+      matches: false,
+      differences: [{ field: 'letters', detail: 'letters: 412 entries rebuilt, 410 in snapshot' }],
+    };
+    beforeEach(() => {
+      vi.spyOn(api, 'operatorQueue').mockResolvedValue({ open: [], closed: [] });
+      vi.spyOn(api, 'residents').mockResolvedValue([{ id: 'r1', name: 'Mira', slug: 'mira' }] as never);
+    });
+    afterEach(() => {
+      cleanup();
+      vi.restoreAllMocks();
+    });
+
+    it('lists each resident with her id, and verifies her snapshot, showing each difference', async () => {
+      const call = vi.spyOn(api, 'verifySnapshot').mockResolvedValue(verify);
+      mount();
+      tab('Residents');
+      const row = await screen.findByRole('group', { name: 'Mira' });
+      expect(within(row).getByText('r1')).toBeTruthy();
+      fireEvent.click(within(row).getByRole('button', { name: 'Verify snapshot' }));
+      const shown = await within(row).findByRole('status', { name: 'Verified' });
+      expect(call).toHaveBeenCalledWith('r1');
+      expect(shown.textContent).toContain('Snapshot at version 410, decodes');
+      expect(shown.textContent).toContain('Differs from the state rebuilt from the stream in 1 field');
+      expect(shown.textContent).toContain('letters: 412 entries rebuilt, 410 in snapshot');
+      expect(shown.textContent).toContain('412 events folded to head 412 in 85 ms');
+    });
+
+    it('says a snapshot that will not decode, and compares nothing', async () => {
+      vi.spyOn(api, 'verifySnapshot').mockResolvedValue({ ...verify, snapshot: { present: true, version: 300, decodes: false, error: 'unknown key :lettres' }, matches: null, differences: [] });
+      mount();
+      tab('Residents');
+      fireEvent.click(await screen.findByRole('button', { name: 'Verify snapshot' }));
+      const shown = await screen.findByRole('status', { name: 'Verified' });
+      expect(shown.textContent).toContain('does not decode: unknown key :lettres');
+      expect(shown.textContent).toContain('Not compared: the snapshot does not decode');
+    });
+
+    it('rebuilds only on the second press, then shows previous and recorded versions', async () => {
+      const call = vi.spyOn(api, 'rebuildSnapshot').mockResolvedValue({ resident_id: 'r1', previous: { present: true, version: 300, decodes: false }, recorded_version: 412, events_folded: 412, ms: 120 });
+      mount();
+      tab('Residents');
+      fireEvent.click(await screen.findByRole('button', { name: 'Rebuild snapshot' }));
+      expect(call).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: "Rebuild Mira's snapshot" }));
+      const shown = await screen.findByRole('status', { name: 'Rebuilt' });
+      expect(call).toHaveBeenCalledWith('r1');
+      expect(shown.textContent).toContain('version 300 (did not decode) → version 412');
+      expect(shown.textContent).toContain('412 events folded in 120 ms');
+    });
+
+    it("shows the server's refusal in the row", async () => {
+      vi.spyOn(api, 'rebuildSnapshot').mockRejectedValue(Object.assign(new Error('Mira is not snapshotted.'), { status: 422, kind: 'ops_snapshot_not_snapshotted' }));
+      mount();
+      tab('Residents');
+      fireEvent.click(await screen.findByRole('button', { name: 'Rebuild snapshot' }));
+      fireEvent.click(screen.getByRole('button', { name: "Rebuild Mira's snapshot" }));
+      expect((await screen.findByRole('status')).textContent).toContain('not snapshotted');
+    });
+
+    it('says each shape in words', () => {
+      expect(snapshotLine({ present: false, version: null, decodes: false })).toBe('No snapshot saved');
+      expect(matchLine({ ...verify, matches: true, differences: [] })).toBe('Matches the state rebuilt from the stream');
+      expect(matchLine({ ...verify, snapshot: { ...verify.snapshot, present: false }, matches: null })).toBe('Not compared: there is no snapshot');
+      expect(rebuildLine({ previous: { present: false, version: null, decodes: false }, recorded_version: null })).toBe('no snapshot → none recorded (not snapshotted, or an empty stream)');
+      expect(foldLine(1, 3)).toBe('1 event folded in 3 ms');
+    });
   });
 });

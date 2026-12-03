@@ -4,39 +4,15 @@ import type { Preparation, Room, RoomPost, Succession } from '../../api/types';
 import { Said, Select, TextArea } from '../settings/common';
 import * as settingsCss from '../settings/settings.css';
 import { useAct } from '../settings/useAct';
-import { ChatIcon, PanelIcon, PersonIcon, StarIcon } from '../shell/icons';
-import { BottomTabs } from '../shell/TabBar';
 import { useSubject } from '../state/resident';
 import { Chip, PageHead, Row, Wall, WhoReads } from './common';
 import { Counts } from './Judging';
 import { TagNames } from './Tags';
-import { answersOf, isHers, isMine, panelRows, pool, quiet, quietWords, when } from './logic';
+import { answersOf, DELIBERATION_STEP_TABS, isHers, isMine, panelRows, pool, quiet, quietWords, when } from './logic';
 import * as css from './succession.css';
-import { deliberationTab, successionKey, useGo, useJudging, usePartyName, useRoom } from './hooks';
+import { deliberationTab, type DeliberationTab, successionKey, useGo, useJudging, usePartyName, useRoom } from './hooks';
 
 const WITHHELD = '“withheld because explaining it would disclose the original’s own scores.”';
-
-/**
- * The deliberation's own tab bar, in the shell's place under the page
- * (the witness: the same bar the workspaces use): Thread, Recommendation,
- * Yours, Panel.
- */
-export function DeliberationTabs({ path }: { path: string }) {
-  const go = useGo();
-  return (
-    <BottomTabs
-      label="Deliberation"
-      active={deliberationTab(path)}
-      onSelect={(t) => go(`deliberation/${t}`)}
-      items={[
-        { key: 'thread', label: 'Thread', icon: <ChatIcon /> },
-        { key: 'recommendation', label: 'Recommendation', icon: <StarIcon /> },
-        { key: 'yours', label: 'Yours', icon: <PersonIcon /> },
-        { key: 'panel', label: 'Panel', icon: <PanelIcon /> },
-      ]}
-    />
-  );
-}
 
 /** What a correction corrects (janus#121): a post or a draft of one's own, by number. */
 type Target = { post: number } | { draft: number };
@@ -146,7 +122,25 @@ function CorrectForm({ target, done }: { target: Target; done: () => void }) {
   );
 }
 
-/** Deliberation (the Deliberation board): one of its four tabs, chosen from the bar below. */
+/**
+ * Deliberation's Recommendation, Yours and Panel, under its Step tab
+ * (client#24): its Thread is the bar's Chat, so these three sit at the
+ * top of the page, one pressed at a time.
+ */
+function StepTabs({ tab }: { tab: DeliberationTab }) {
+  const go = useGo();
+  return (
+    <div className={css.filters} role="group" aria-label="Deliberation">
+      {DELIBERATION_STEP_TABS.map((t) => (
+        <button key={t} type="button" className={css.filter} aria-pressed={tab === t} onClick={() => go(`deliberation/${t}`)}>
+          {TAB_NAME[t]}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Deliberation (the Deliberation board): its Thread (the bar's Chat), or its Recommendation, Yours or Panel (the bar's Step). */
 export function Deliberation({ s, p, path }: { s: Succession; p: Preparation | undefined; path: string }) {
   const { name } = useSubject();
   const room = useRoom();
@@ -159,6 +153,7 @@ export function Deliberation({ s, p, path }: { s: Succession; p: Preparation | u
         kicker={TAB_NAME[tab]}
         about={`The judges other than ${name} talk through what they found, in rounds, and may recommend one model or withhold a recommendation. ${name} and anyone after her can never read this room; she only calls it closed. You may speak whenever you like, and a skip is a pass, never a yes.`}
       />
+      {tab !== 'thread' && <StepTabs tab={tab} />}
       {room.isPending && <p className={settingsCss.note}>Reading…</p>}
       {r === null && <p className={settingsCss.note}>The room is not open to you: it opens to the judges other than her once every judge is ready.</p>}
       {r && tab === 'thread' && <Thread s={s} p={p} room={r} />}

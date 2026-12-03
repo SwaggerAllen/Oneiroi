@@ -1,12 +1,12 @@
 import { useCallback } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../api/client';
-import type { Party, ThreadStep } from '../../api/types';
+import type { Party, ThreadRead } from '../../api/types';
 import { CONTRACT } from '../house/keys';
 import { HOUSE_SUBJECT, useSubject } from '../state/resident';
 import { switchSubject, useSubjectChoice } from '../state/subject';
 import { useShell } from '../state/store';
-import { isStep, isSuccessionNeed, needPage, partyName, placeOf, stepOf, type StepKind } from './logic';
+import { isSuccessionNeed, needPage, partyName, placeOf, stepOf, type StepKind } from './logic';
 import { PUSHED_FALLBACK_MS } from '../live/notices';
 import { meKey, residentKey } from '../state/keys';
 
@@ -136,10 +136,11 @@ export function useWorkspace(enabled = true) {
 
 /**
  * One step's thread (janus#54) as its read answers: its entries, who a
- * message may go to, its round and whether it is open (client#18). Read
- * again on the step's notice on her channel.
+ * message may go to, its round and whether it is open (client#18); or,
+ * for judging and the encounter, that it has none and why (client#23).
+ * Read again on the step's notice on her channel.
  */
-export function useThread(step: ThreadStep, enabled = true) {
+export function useThread(step: ThreadRead, enabled = true) {
   const { id } = useSubject();
   return useQuery({
     queryKey: successionKey(id, 'thread', step),
@@ -178,19 +179,6 @@ export const deliberationTab = (path: string): DeliberationTab => {
   return (DELIBERATION_TABS as readonly string[]).includes(t) ? (t as DeliberationTab) : 'thread';
 };
 
-/** The steps whose threads the server keeps (janus#54): their Chat tabs read and send. */
-export const THREAD_STEPS = ['pool', 'questions', 'c0'] as const;
-
-/**
- * Whether a succession page has tabs of its own, which take the shell's
- * bar at the bottom (client#20): every step (Chat, Overview, Step),
- * deliberation's four and the workspace's three. About, Configuration,
- * the Overview alone, the log and her side have none.
- */
-export const tabbed = (path: string): boolean => {
-  const first = path.split('/')[0];
-  return first === 'workspace' || isStep(path);
-};
 
 /** The workspace page's tabs, from its path (`workspace/records/doc/…`, `workspace/work/task/3`): its posts by default. */
 export const WORKSPACE_TABS = ['posts', 'records', 'work'] as const;

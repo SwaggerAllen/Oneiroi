@@ -1,5 +1,5 @@
 import type { Invite, InviteDefaults, OperatorItem, Platform, SpanRow } from '../../api/client';
-import type { FeedbackReport } from '../../api/types';
+import type { FeedbackReport, Resident, SnapshotRebuild, SnapshotVerify } from '../../api/types';
 import { LONG } from '../../stories/data';
 
 // The operator's stories' data: shapes from Operator.test.tsx, grown a little.
@@ -100,3 +100,36 @@ export const span: SpanRow = {
   failed: false,
   sampled: true,
 };
+
+// A resident's snapshot (client#25): the residents and each answer's shape.
+export const residents = [
+  { id: '6d1f2a90-0000-4000-8000-000000000001', name: 'Lily', slug: 'lily' },
+  { id: '6d1f2a90-0000-4000-8000-000000000002', name: 'Scarlett', slug: 'scarlett' },
+] as unknown as Resident[];
+
+export const verifyMatches: SnapshotVerify = {
+  resident_id: residents[0].id,
+  snapshot: { present: true, version: 4120, decodes: true, error: null },
+  head: 4120,
+  events_folded: 4120,
+  ms: 312,
+  matches: true,
+  differences: [],
+};
+export const verifyDiffers: SnapshotVerify = {
+  ...verifyMatches,
+  snapshot: { present: true, version: 4100, decodes: true, error: null },
+  matches: false,
+  differences: [
+    { field: 'letters', detail: 'letters: 412 entries rebuilt, 410 in snapshot' },
+    { field: 'commitments', detail: 'commitments: a map of 3 rebuilt, of 2 in snapshot' },
+  ],
+};
+export const verifyUndecodable: SnapshotVerify = {
+  ...verifyMatches,
+  snapshot: { present: true, version: 3990, decodes: false, error: 'unknown field :lettres in the snapshot term' },
+  matches: null,
+};
+export const verifyNone: SnapshotVerify = { ...verifyMatches, snapshot: { present: false, version: null, decodes: false, error: null }, matches: null };
+export const rebuilt: SnapshotRebuild = { resident_id: residents[0].id, previous: { present: true, version: 3990, decodes: false }, recorded_version: 4120, events_folded: 4120, ms: 488 };
+export const rebuiltNothing: SnapshotRebuild = { ...rebuilt, previous: { present: false, version: null, decodes: false }, recorded_version: null, events_folded: 0, ms: 4 };

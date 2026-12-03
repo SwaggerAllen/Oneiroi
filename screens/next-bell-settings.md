@@ -25,8 +25,11 @@ header's bell and gear. Built 2026-11-10.
     "· the room", "· her question", "· your goodbye", "· your envelope",
     "· her backup repository", with "DRY RUN" on a dry run's. The line
     is the entry's few words ("4 to judge", "The room is open", "She asked");
-    each opens its succession page (`#/settings/succession/<page>`, the
-    entry's `about.page`).
+    each lands on the Overview tab of the step it names
+    (`#/settings/succession/<step>/overview`, from the entry's
+    `about.page`), whose Step tab then opens that step with its dot; one
+    naming no step lands on the Overview tab of the step now
+    (`…/succession/now`), and the backup's on Configuration (client#24).
   - **Her work line resting after a stop** (sunna#109, brain#124):
     "Work · her line rests after a stop", who stopped it, a link to the
     task and activity the stop failed, and **Resume her work line**,

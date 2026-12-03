@@ -29,3 +29,13 @@ Screens with their own bottom tabs had no easy way back to her chat, and the suc
 
 ## #22
 Inside the succession, search, the bell and settings answer for the resident's whole life, not for this process; the disclosure log and her side had sat at the foot of the overview, unvisited. The header saying "Succession" under her name says which workspace you are in, the dry run's mark stays on every page there, and the menu gathers what belongs to the whole succession and to no one step.
+
+## #23
+Talk about a step happened wherever it could: the pool, the questions and C0 had threads, and every later step sent you to her chat or the room, so what a judge thought of the results or of her nomination landed where the others never read it. Two steps cannot have one without breaking what they protect: judging is blind until the reveal, and the encounter is hers and the nominee's alone. The server knows why in each case and says it, so the client shows its words rather than a reason of its own that could drift from the rule.
+
+## #24
+The bar lived only on step pages, so About and Configuration were dead ends at the bottom, and the Overview, which every visit wanted first, was a tab you reached only after landing on a step. One bar on every page, pointing at the step you are on when the page is not a step's, makes the step now one tap from anywhere and the Overview the first thing seen. Deliberation's own four tabs had no way to the Overview; its Thread is its talk, so it is the Chat, and the other three are what the step is. A bell entry lands on the Overview too, but of its own step, so the one tap to what it asks is still there, marked.
+
+## #25
+A snapshot that would not decode stopped every command to Lily's aggregate on 2026-12-03, and the only way to see or fix it was a console on the server. Verify shows whether a snapshot is sound without touching it, so the rebuild, which discards and restarts, is done knowing why; asking twice before it is the same guard every other destructive button in the client has. The answers are counts and shapes only, so the operator can read them for any resident without reading her. With no platform-wide list of residents on the server, the operator's own witnessed list is the closest there is, and the doc says so rather than inventing a route.
+
