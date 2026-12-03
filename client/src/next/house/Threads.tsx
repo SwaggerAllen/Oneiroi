@@ -1,8 +1,10 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { Fragment, useEffect, useRef, useState, type RefObject } from 'react';
 import { api, RequestFailed, type HouseDoc, type HousePost, type HouseRoundThread, type HouseThreadSummary, type HouseWorking } from '../../api/client';
 import * as chat from '../chat/chat.css';
 import * as tabCss from '../chat/chatTab.css';
+import { Composer } from './Composer';
+import { useStuckToBottom } from './stuck';
 import { Markdown } from '../chat/Markdown';
 import { ScrollArea } from '../shell/ScrollArea';
 import { BEATS, HOUSE, WORKING, when } from './keys';
@@ -100,7 +102,7 @@ export function Threads({ space = HOUSE_SPACE }: { space?: Space } = {}) {
             {elsewhere.length > 0 && <Thinking working={elsewhere} />}
           </div>
         </ScrollArea>
-        <Composer opened={opened} onPosted={setOpen} onClose={() => setOpen(null)} space={space} />
+        <HouseComposer opened={opened} onPosted={setOpen} onClose={() => setOpen(null)} space={space} />
       </div>
     </div>
   );
@@ -134,38 +136,6 @@ function Thinking({ working }: { working: HouseWorking[] }) {
       {working.map((w) => `${w.name ?? 'A resident'} is thinking…`).join(' ')}
     </p>
   );
-}
-
-/**
- * The list opens at its bottom and stays there while the reader is
- * there: whatever grows it (a thread read in, the mentions line, a
- * resident starting to think) keeps the newest in view. Scrolled up, it
- * is left where the reader put it.
- */
-function useStuckToBottom(): { scroll: RefObject<HTMLDivElement | null>; list: RefObject<HTMLDivElement | null> } {
-  const scroll = useRef<HTMLDivElement>(null);
-  const list = useRef<HTMLDivElement>(null);
-  const stuck = useRef(true);
-  useEffect(() => {
-    const el = scroll.current;
-    const inner = list.current;
-    if (!el || !inner) return;
-    const onScroll = () => {
-      stuck.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48;
-    };
-    el.addEventListener('scroll', onScroll, { passive: true });
-    el.scrollTop = el.scrollHeight;
-    if (typeof ResizeObserver === 'undefined') return () => el.removeEventListener('scroll', onScroll);
-    const observer = new ResizeObserver(() => {
-      if (stuck.current) el.scrollTop = el.scrollHeight;
-    });
-    observer.observe(inner);
-    return () => {
-      observer.disconnect();
-      el.removeEventListener('scroll', onScroll);
-    };
-  }, []);
-  return { scroll, list };
 }
 
 function ThreadCard({
@@ -446,72 +416,40 @@ function Vote({ path }: { path: string }) {
 }
 
 /**
- * The composer, fixed at the bottom as the chat's is: placeholders say
- * what each field is. No thread open: a title and words post a new one.
- * One open: its title is gone, and the words reply in it.
+ * The house's use of the one composer (client#18): no thread open, a
+ * title and words post a new one; one open, its title is gone and the
+ * words reply in it. No Send to: sending to one resident is a
+ * succession's alone.
  */
-function Composer({ opened, onPosted, onClose, space }: { opened: HouseThreadSummary | null; onPosted: (path: string) => void; onClose: () => void; space: Space }) {
+function HouseComposer({ opened, onPosted, onClose, space }: { opened: HouseThreadSummary | null; onPosted: (path: string) => void; onClose: () => void; space: Space }) {
   const [title, setTitle] = useState('');
-  const [words, setWords] = useState('');
   const writes = spaceApi(space);
-  const send = useAction([...spaceRoot(space)]);
-  const sendIt = () =>
-    void send.run(() =>
-      (opened ? writes.reply(opened.path, words.trim()).then(() => opened.path) : writes.post({ title: title.trim(), content: words.trim() }).then((p) => p.path)).then((path) => {
-        setTitle('');
-        setWords('');
-        onPosted(path);
-      }),
-    );
-  const ready = words.trim() !== '' && (opened !== null || title.trim() !== '');
-  // The box grows with what is written, up to its max height, then scrolls, as the chat's does.
-  const box = useRef<HTMLTextAreaElement>(null);
-  useLayoutEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    el.style.height = 'auto';
-    el.style.height = `${el.scrollHeight + (el.offsetHeight - el.clientHeight)}px`;
-  }, [words]);
+  const send = (words: string) =>
+    (opened ? writes.reply(opened.path, words).then(() => opened.path) : writes.post({ title: title.trim(), content: words }).then((p) => p.path)).then((path) => {
+      setTitle('');
+      onPosted(path);
+    });
   return (
-    <>
-      {(send.said?.refused || opened) && (
-        <div className={chat.system} style={{ display: 'flex', gap: 12, justifyContent: 'center', padding: '0 16px' }}>
-          {send.said?.refused ? <span>{send.said.text}</span> : null}
-          {opened && (
-            <button type="button" className={chat.linkButton} onClick={onClose}>
-              Close “{opened.title}” for a new thread
-            </button>
-          )}
-        </div>
-      )}
-      <form
-        className={chat.composer}
-        aria-label={opened ? 'Reply in the thread' : 'Start a thread'}
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (ready) sendIt();
-        }}
-      >
-        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
-          {!opened && (
-            <input className={chat.input} style={{ minHeight: 40, padding: '9px 14px' }} value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} placeholder="A new thread's title" aria-label="A new thread's title" />
-          )}
-          <textarea
-            ref={box}
-            className={chat.input}
-            rows={1}
-            value={words}
-            onChange={(e) => setWords(e.target.value)}
-            placeholder={opened ? `Reply in “${opened.title}”` : space.kind === 'house' ? 'Its first words, for the whole house' : 'Its first words, for her roster'}
-            aria-label={opened ? 'Your reply' : "The thread's first words"}
-          />
-        </div>
-        <button type="submit" className={chat.sendButton} aria-label={opened ? 'Reply' : 'Post the thread'} disabled={!ready || send.busy}>
-          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden>
-            <path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </button>
-      </form>
-    </>
+    <Composer
+      label={opened ? 'Reply in the thread' : 'Start a thread'}
+      wordsLabel={opened ? 'Your reply' : "The thread's first words"}
+      placeholder={opened ? `Reply in “${opened.title}”` : space.kind === 'house' ? 'Its first words, for the whole house' : 'Its first words, for her roster'}
+      sendLabel={opened ? 'Reply' : 'Post the thread'}
+      send={send}
+      keys={[[...spaceRoot(space)]]}
+      ready={opened !== null || title.trim() !== ''}
+      head={
+        !opened && (
+          <input className={chat.input} style={{ minHeight: 40, padding: '9px 14px' }} value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} placeholder="A new thread's title" aria-label="A new thread's title" />
+        )
+      }
+      aside={
+        opened && (
+          <button type="button" className={chat.linkButton} onClick={onClose}>
+            Close “{opened.title}” for a new thread
+          </button>
+        )
+      }
+    />
   );
 }

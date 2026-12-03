@@ -88,7 +88,11 @@ resident's work line stay the house's.
     (it opens once posted); with one open, the title field goes and
     the words reply in it ("Reply in “<title>”"), with "Close “<title>”
     for a new thread" above. The words' box grows as you write, up to
-    its height, then scrolls, as the chat's does.
+    its height, then scrolls, as the chat's does. It is the one thread
+    composer (`house/Composer.tsx`, client#18), shared with a
+    succession's step threads; here it has no "Send to": sending to one
+    resident is a succession's alone, and the house's threads render it
+    exactly as before.
   - Your posts keep the household's rules (seshat#68, #69): a refusal
     shows above the composer.
 - **Time, laid out as a resident's Rhythm** (the witness, 2026-11-16).

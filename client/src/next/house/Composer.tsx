@@ -1,0 +1,125 @@
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import type { SendTo } from '../../api/types';
+import { sendHint, type Recipient } from './sendTo';
+import * as chat from '../chat/chat.css';
+import { useAction } from '../state/useAction';
+import * as css from './threads.css';
+
+
+/**
+ * The thread composer, one for the house's threads and a succession's
+ * step threads (client#18), fixed at the bottom as the chat's is: the
+ * box grows with what is written and sends with the round button.
+ *
+ * Without `recipients` (every household thread) it is the box alone, as
+ * the house has always had it. With them (a succession's step thread) a
+ * "Send to" dropdown sits above the box: All, the default, starts a
+ * round; a resident by name wakes only her, with the words as her turn's
+ * message. There is no turn mode and no checkbox: the dropdown and the
+ * send button are the whole of it (Andrew, 2026-12-03). The house's
+ * threads never show it: sending to one resident is a succession's alone.
+ */
+export function Composer({
+  label,
+  wordsLabel,
+  placeholder,
+  sendLabel,
+  send,
+  keys = [],
+  recipients,
+  head,
+  ready = true,
+  aside,
+}: {
+  /** The form's name, for a screen reader. */
+  label: string;
+  /** The box's name, for a screen reader. */
+  wordsLabel: string;
+  /** What the box says while empty; with recipients, it may change with the choice. */
+  placeholder: string | ((to: Recipient | null) => string);
+  sendLabel: string;
+  /** Sends the words, to all or to one; its words, if any, are said under the box. The box clears once it went through. */
+  send: (words: string, to: SendTo) => Promise<string | void>;
+  /** What to read again after sending. */
+  keys?: unknown[][];
+  /** The residents a message may go to; absent, there is no Send to. */
+  recipients?: Recipient[];
+  /** Above the box, inside the form: the house's new thread title. */
+  head?: ReactNode;
+  /** Whatever else must be filled before it sends (the new thread's title). */
+  ready?: boolean;
+  /** Beside the refusal line, over the form: the house's way to close a thread. */
+  aside?: ReactNode;
+}) {
+  const [words, setWords] = useState('');
+  const [to, setTo] = useState<SendTo>('all');
+  const act = useAction(...keys);
+  // A recipient chosen and then gone from the list (a judge left) falls back to All.
+  const chosen = recipients?.find((r) => r.id === to) ?? null;
+  const target: SendTo = chosen ? chosen.id : 'all';
+  const sendIt = () =>
+    void act.run(() =>
+      send(words.trim(), target).then((said) => {
+        setWords('');
+        return said;
+      }),
+    );
+  const can = words.trim() !== '' && ready && !act.busy;
+  // The box grows with what is written, up to its max height, then scrolls, as the chat's does.
+  const box = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${el.scrollHeight + (el.offsetHeight - el.clientHeight)}px`;
+  }, [words]);
+  const hint = typeof placeholder === 'function' ? placeholder(chosen) : placeholder;
+  return (
+    <>
+      {(act.said || aside) && (
+        <div className={chat.system} style={{ display: 'flex', gap: 12, justifyContent: 'center', padding: '0 16px' }}>
+          {act.said ? <span role="status">{act.said.text}</span> : null}
+          {aside}
+        </div>
+      )}
+      <form
+        className={recipients ? css.composerTo : chat.composer}
+        aria-label={label}
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (can) sendIt();
+        }}
+      >
+        {recipients && (
+          <div className={css.sendTo}>
+            <label htmlFor="composer-send-to" className={css.sendToLabel}>
+              Send to
+            </label>
+            <select id="composer-send-to" className={css.sendToSelect} value={target} onChange={(e) => setTo(e.target.value)}>
+              <option value="all">All</option>
+              {recipients.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.role === 'judge' ? `${r.name} (judge)` : r.name}
+                </option>
+              ))}
+            </select>
+            <span className={css.sendToHint} aria-live="polite">
+              {sendHint(chosen)}
+            </span>
+          </div>
+        )}
+        <div className={chat.composer} style={recipients ? { padding: 0 } : undefined}>
+          <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
+            {head}
+            <textarea ref={box} className={chat.input} rows={1} value={words} onChange={(e) => setWords(e.target.value)} placeholder={hint} aria-label={wordsLabel} />
+          </div>
+          <button type="submit" className={chat.sendButton} aria-label={sendLabel} disabled={!can}>
+            <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden>
+              <path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
+        </div>
+      </form>
+    </>
+  );
+}
