@@ -171,3 +171,7 @@ config :oneiroi, :subscription_opts, checkpoint_threshold: 50, checkpoint_after:
 # Commanded's consistency timeout, five seconds, untouched (apsu#50).
 # Production keeps Commanded's own.
 config :oneiroi, :dispatch_timeout, 30_000
+
+# Kvasir runs its prefetch inline under the suite (kvasir#34); the
+# queued path is not under test.
+config :oneiroi, kvasir_inline_prefetch: true

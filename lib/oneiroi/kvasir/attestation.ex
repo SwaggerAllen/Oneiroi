@@ -55,33 +55,31 @@ defmodule Oneiroi.Kvasir.Attestation do
   repository, then its attestation. Returns the attestation's id.
   """
   @spec record(String.t(), map()) :: {:ok, String.t()} | {:error, Error.t()}
-  def record(resident, %{
-        buffer_id: buffer,
-        kind: kind,
-        party: party,
-        session: session,
-        decision: decision
-      })
+  def record(
+        resident,
+        %{buffer_id: buffer, kind: kind, party: party, session: session, decision: decision} = e
+      )
       when kind in @kinds do
     Independence.as(:machinery, fn ->
+      # The event's own record is the attestation (kvasir#30): its actor
+      # and its turn, beside the decision, rendered as a `consents`
+      # document.
       event = %{
         "buffer" => buffer,
         "decision" => kind,
         "fields" => decision,
         "party" => party,
+        "actor" => party,
         "session" => session,
+        "turn" => Map.get(e, :turn),
         "at" => DateTime.to_iso8601(Clock.now())
       }
 
-      {:ok, bytes} = Canonical.encode(event)
-      path = "custody/#{buffer}/#{kind}-#{slug(party)}-#{System.unique_integer([:positive])}.json"
+      {:ok, json} = Canonical.encode(event)
+      bytes = document(kind, buffer, json)
+      path = "consents/#{buffer}/#{kind}-#{slug(party)}-#{System.unique_integer([:positive])}.md"
 
-      case Repos.write(
-             {:resident, resident},
-             [{:put, path, bytes, :any}],
-             "Custody: #{kind} on buffer #{buffer}",
-             Repos.platform()
-           ) do
+      case committed(resident, path, bytes, "Custody: #{kind} on buffer #{buffer}") do
         {:ok, sha} when is_binary(sha) ->
           attest(
             resident,
@@ -95,6 +93,32 @@ defmodule Oneiroi.Kvasir.Attestation do
           {:error, Error.new(:kvasir_attestation_unavailable, :kvasir_attestation_record)}
       end
     end)
+  end
+
+  # Her repository, written as the application (kvasir#33).
+  defp committed(resident, path, bytes, message),
+    do:
+      Independence.as(:app, fn ->
+        Repos.write({:resident, resident}, [{:put, path, bytes, :any}], message, Repos.platform())
+      end)
+
+  # The `consents` document (kvasir#30): frontmatter naming its kind,
+  # then the event's canonical record, verbatim, in a fenced block.
+  defp document(kind, buffer, json),
+    do:
+      "---\nkind: consents\ndecision: #{kind}\nbuffer: #{buffer}\n---\n\n" <>
+        "Your #{kind} on custody buffer #{buffer}, as the machinery recorded it.\n\n" <>
+        "```json\n" <> json <> "\n```\n"
+
+  @doc "The event a `consents` document records: its fenced canonical JSON, decoded."
+  @spec event(binary()) :: {:ok, map()} | :error
+  def event(bytes) do
+    with [_, json] <- Regex.run(~r/```json\n(.*)\n```/s, bytes),
+         {:ok, %{} = event} <- Jason.decode(json) do
+      {:ok, event}
+    else
+      _ -> :error
+    end
   end
 
   defp attest(resident, e, path, sha, bytes) do
@@ -127,7 +151,10 @@ defmodule Oneiroi.Kvasir.Attestation do
   buffer, the decision kind and the party set it must belong to.
   """
   @spec verify(String.t(), String.t(), map()) :: {:ok, map()} | {:error, Error.t()}
-  def verify(resident, id, expect) do
+  def verify(resident, id, expect),
+    do: Independence.within(:custody, fn -> do_verify(resident, id, expect) end)
+
+  defp do_verify(resident, id, expect) do
     case row(resident, id) do
       nil -> {:error, Error.new(:kvasir_attestation_unavailable, :kvasir_attestation_absent)}
       a -> chain(resident, a, expect)
@@ -136,7 +163,9 @@ defmodule Oneiroi.Kvasir.Attestation do
 
   @doc "The attestations of one buffer, oldest first."
   @spec of(String.t(), String.t()) :: [map()]
-  def of(resident, buffer) do
+  def of(resident, buffer), do: Independence.within(:custody, fn -> do_of(resident, buffer) end)
+
+  defp do_of(resident, buffer) do
     Scope.resident(resident, fn ->
       Repo.all(
         from(a in "kvasir_attestation",
@@ -171,7 +200,7 @@ defmodule Oneiroi.Kvasir.Attestation do
   end
 
   defp file(repo, a) do
-    case Repos.read(repo, a.path) do
+    case Independence.as(:app, fn -> Repos.read(repo, a.path) end) do
       {:ok, bytes, _blob} ->
         if Canonical.digest(bytes) == a.content_digest,
           do: {:ok, bytes},
@@ -185,7 +214,7 @@ defmodule Oneiroi.Kvasir.Attestation do
   end
 
   defp in_history(repo, a) do
-    case Repos.history(repo, a.path, 20) do
+    case Independence.as(:app, fn -> Repos.history(repo, a.path, 20) end) do
       {:ok, commits} ->
         if Enum.any?(commits, &sha_of?(&1, a.commit_sha)),
           do: :ok,
@@ -202,7 +231,7 @@ defmodule Oneiroi.Kvasir.Attestation do
   end
 
   defp shape(bytes, a, expect) do
-    with {:ok, event} <- Jason.decode(bytes),
+    with {:ok, event} <- event(bytes),
          true <- event["decision"] == a.decision_kind and event["decision"] == expect.kind,
          true <- event["party"] == a.party and event["session"] == a.session_key,
          %{} = f <- event["fields"],

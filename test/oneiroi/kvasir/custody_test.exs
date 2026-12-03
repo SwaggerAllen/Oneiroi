@@ -229,7 +229,7 @@ defmodule Oneiroi.Kvasir.CustodyTest do
                Kvasir.submit(signed(c.inv, request(c.resident, c.session)))
 
       assert_raise Postgrex.Error, ~r/write-once/, fn ->
-        Scope.resident(c.resident, fn ->
+        owner_scope(c.resident, fn ->
           Repo.query!("UPDATE kvasir_buffer SET content_digest = 'x' WHERE buffer_id = $1", [
             buffer
           ])
@@ -237,13 +237,13 @@ defmodule Oneiroi.Kvasir.CustodyTest do
       end
 
       assert_raise Postgrex.Error, ~r/append-only/, fn ->
-        Scope.resident(c.resident, fn ->
+        owner_scope(c.resident, fn ->
           Repo.query!("UPDATE kvasir_receipt SET outcome = 'failed'")
         end)
       end
 
       assert_raise Postgrex.Error, ~r/append-only/, fn ->
-        Scope.resident(c.resident, fn -> Repo.query!("DELETE FROM kvasir_receipt") end)
+        owner_scope(c.resident, fn -> Repo.query!("DELETE FROM kvasir_receipt") end)
       end
     end
   end

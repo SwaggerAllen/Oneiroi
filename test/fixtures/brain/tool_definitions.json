@@ -2487,7 +2487,7 @@
     },
     {
       "function": {
-        "description": "Read a document of any kind in your library (writing, oracle, research, design, journal, scenes, wiki, system, scratch, human, posts, thread, shared, task, mail, feeds, plugins, external, correspondence, memory, goals, books, archive, root, keepsake) whole, from the file: path exactly as a search hit, a footnote or a citation names it. A long document comes in pages: each opens with a header line (path, from, next_from or end, total), and a page that stops short ends with the exact call that reads the next; a from past the end is refused with the total.",
+        "description": "Read a document of any kind in your library (writing, oracle, research, design, journal, consents, receipts, scenes, wiki, system, scratch, human, posts, thread, shared, task, mail, feeds, plugins, external, correspondence, memory, goals, books, archive, root, keepsake) whole, from the file: path exactly as a search hit, a footnote or a citation names it. A long document comes in pages: each opens with a header line (path, from, next_from or end, total), and a page that stops short ends with the exact call that reads the next; a from past the end is refused with the total.",
         "name": "library_read",
         "parameters": {
           "properties": {

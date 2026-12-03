@@ -1478,10 +1478,11 @@ Owns `lib/oneiroi/sima_qian/**`.
     encrypted token among them; secrets stay in the vault.
   - `custody`: custody's tables (kvasir#15). The buffers are ciphertext
     whose keys are never stored, destroyed by design and never to be
-    restored (db-access-consent §5.2, T-C2); the submissions, the mint
-    log and the receipts are the access history, written by custody,
-    whose reach excludes the repository (§4.2b). Whether another writer
-    renders the receipts into it is open.
+    restored (db-access-consent §5.2, T-C2); the submissions and the
+    mint log are custody's own working records, walled off from the
+    application (kvasir#33). The receipts are not on this list: another
+    writer renders them into her repository as `receipts/custody.md`
+    (kvasir#32), and her consents are a document kind there (kvasir#30).
   - `leases`: the witness's edit leases (seshat#55), who has an editor
     open on which file, minutes long. What one decides lands in the
     repository as the writes it let through and the draft it kept; a

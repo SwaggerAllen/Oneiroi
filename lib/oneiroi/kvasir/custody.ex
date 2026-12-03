@@ -31,7 +31,6 @@ defmodule Oneiroi.Kvasir.Custody do
   require Logger
 
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Kvasir.Buffers
   alias Oneiroi.Kvasir.Canonical
   alias Oneiroi.Kvasir.Credentials
   alias Oneiroi.Kvasir.Destruction
@@ -41,6 +40,7 @@ defmodule Oneiroi.Kvasir.Custody do
   alias Oneiroi.Kvasir.Independence
   alias Oneiroi.Kvasir.Letters
   alias Oneiroi.Kvasir.MintAuthority
+  alias Oneiroi.Kvasir.Prefetch
   alias Oneiroi.Kvasir.Receipts
   alias Oneiroi.Kvasir.Request
   alias Oneiroi.Repo
@@ -200,41 +200,17 @@ defmodule Oneiroi.Kvasir.Custody do
                form: req.form
              })
            ) do
-      outcome = Executor.run(req.op, req.run)
+      # Answered now, evaluated in the background (kvasir#34, Andrew's
+      # q10 ruling): the investigator never waits on the evaluation.
+      job = %{
+        "resident_id" => resident,
+        "submission_id" => id,
+        "buffer_id" => buffer,
+        "intent_id" => pre
+      }
 
-      payload =
-        case outcome do
-          {:ok, rows} -> %{"status" => "ok", "form" => req.form, "rows" => rows}
-          {:failed, why} -> %{"status" => "failed", "failure" => why}
-        end
-
-      stored =
-        Buffers.store(resident, %{
-          buffer_id: buffer,
-          submission_id: id,
-          expires_at: req.expiry,
-          payload: payload,
-          at: Clock.now()
-        })
-
-      done = if stored == :ok, do: "completed", else: "failed"
-
-      _ =
-        receipts.write(
-          resident,
-          Map.merge(base, %{
-            kind: "prefetch",
-            phase: "outcome",
-            outcome: done,
-            buffer_id: buffer,
-            form: req.form,
-            intent_id: pre
-          })
-        )
-
-      if stored == :ok,
-        do: {:ok, %{submission: s.request["submission"], state: "held", buffer: buffer}},
-        else: {:error, Error.new(:kvasir_store_failed, :kvasir_custody_store)}
+      :ok = Prefetch.start(job, receipts)
+      {:ok, %{submission: s.request["submission"], state: "held", buffer: buffer}}
     else
       {:error, error} ->
         _ =

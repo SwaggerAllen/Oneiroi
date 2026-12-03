@@ -25,9 +25,11 @@ defmodule Oneiroi.Kvasir.Receipts do
   require Logger
 
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Apsu.Jobs
   alias Oneiroi.Kvasir.Credentials
   alias Oneiroi.Kvasir.Error
   alias Oneiroi.Kvasir.Errors
+  alias Oneiroi.Kvasir.Independence
   alias Oneiroi.Repo
   alias Oneiroi.Scope
 
@@ -35,7 +37,7 @@ defmodule Oneiroi.Kvasir.Receipts do
             acceptance revocation emergency denied repeat)
   @phases ~w(intent outcome)
   @outcomes ~w(validated refused completed failed revoked_in_flight released_before_revocation)
-  @causes ~w(refused expired revoked consumed key_lost)
+  @causes ~w(refused expired revoked consumed key_lost failed)
   @forms ~w(boolean span full)
   @actors ~w(custody gate mailbox machinery)
   @fields [
@@ -51,6 +53,9 @@ defmodule Oneiroi.Kvasir.Receipts do
     :intent_id
   ]
   @dangling 600
+  # Named as an atom: the renderer reads these receipts, and a module
+  # reference both ways would be a cycle.
+  @render :"Elixir.Oneiroi.Kvasir.ReceiptsRender"
 
   @doc "The writer custody uses; a test hands `submit/2` another to make the feed unwritable."
   @callback write(String.t(), map()) :: {:ok, String.t()} | {:error, Error.t()}
@@ -62,7 +67,10 @@ defmodule Oneiroi.Kvasir.Receipts do
   denied attempt when the write named a submission.
   """
   @spec write(String.t(), map()) :: {:ok, String.t()} | {:error, Error.t()}
-  def write(resident_id, attrs) do
+  def write(resident_id, attrs),
+    do: Independence.within(:custody, fn -> do_write(resident_id, attrs) end)
+
+  defp do_write(resident_id, attrs) do
     case row(attrs) do
       {:ok, row} ->
         insert(resident_id, row)
@@ -79,7 +87,9 @@ defmodule Oneiroi.Kvasir.Receipts do
   verified, and for an intent, whether it is still open or dangling.
   """
   @spec feed(String.t()) :: [map()]
-  def feed(resident_id) do
+  def feed(resident_id), do: Independence.as(:gate, fn -> do_feed(resident_id) end)
+
+  defp do_feed(resident_id) do
     now = Clock.now()
 
     {rows, submissions} =
@@ -203,11 +213,43 @@ defmodule Oneiroi.Kvasir.Receipts do
       ])
     end)
 
+    :ok = render_later(resident_id)
     {:ok, id}
   rescue
     error ->
       Logger.error("kvasir: a receipt was not written (#{inspect(error.__struct__)})")
       {:error, Error.new(:kvasir_receipt_unwritten, :kvasir_receipts_insert)}
+  end
+
+  @doc "Whether a submission's prefetch is still running: its intent receipted, no outcome yet."
+  @spec prefetch_pending?(String.t(), String.t()) :: boolean()
+  def prefetch_pending?(resident, submission_id) do
+    Independence.within(:custody, fn ->
+      Scope.resident(resident, fn ->
+        Repo.all(
+          from(x in "kvasir_receipt",
+            where:
+              x.submission_id == type(^submission_id, :binary_id) and x.receipt_kind == "prefetch",
+            select: x.phase
+          )
+        )
+      end)
+    end)
+    |> then(&("intent" in &1 and "outcome" not in &1))
+  end
+
+  # Her repository's copy, rendered by another writer (kvasir#32): one
+  # render queued a resident, a few seconds out, as the application.
+  defp render_later(resident_id) do
+    Independence.as(:app, fn ->
+      _ =
+        Jobs.enqueue(@render, %{"resident_id" => resident_id},
+          schedule_in: 5,
+          unique: [period: 10, keys: [:resident_id], states: [:available, :scheduled]]
+        )
+    end)
+
+    :ok
   end
 
   # A content-bearing write refused is receipted as the denied attempt

@@ -99,7 +99,11 @@ defmodule Oneiroi.Kvasir do
     [
       # Silent asks refused and buffers past their expiry destroyed
       # (kvasir#10, #21).
-      {:kvasir_reaper, cron: [{"*/10 * * * *", Oneiroi.Kvasir.Reaper}]}
+      {:kvasir_reaper, cron: [{"*/10 * * * *", Oneiroi.Kvasir.Reaper}]},
+      # Her receipts rendered into her repository (kvasir#32).
+      {:kvasir_render, []},
+      # The prefetch, run in the background (kvasir#34).
+      {:kvasir_prefetch, []}
     ]
   end
 
@@ -119,16 +123,17 @@ defmodule Oneiroi.Kvasir do
   Her answer to an ask, from her authenticated session (kvasir#19):
   consent true or false over the eight fields exactly as shown.
   """
-  @spec answer(String.t(), String.t(), String.t(), boolean(), map(), Actor.t()) ::
+  @spec answer(String.t(), String.t(), String.t(), boolean(), map(), Actor.t(), String.t() | nil) ::
           {:ok, String.t()} | {:error, Oneiroi.Kvasir.Error.t()}
-  defexport(answer(resident_id, session_key, buffer_id, consent, fields, actor),
+  defexport(answer(resident_id, session_key, buffer_id, consent, fields, actor, turn_ref \\ nil),
     do:
       Grants.answer(resident_id, %{
         party: party(resident_id, actor),
         session: session_key,
         buffer_id: buffer_id,
         consent: consent,
-        fields: fields
+        fields: fields,
+        turn: turn_ref
       })
   )
 

@@ -35,6 +35,7 @@ defmodule Oneiroi.Kvasir.Grants do
   alias Oneiroi.Kvasir.Door
   alias Oneiroi.Kvasir.Error
   alias Oneiroi.Kvasir.Independence
+  alias Oneiroi.Kvasir.Receipts
   alias Oneiroi.Repo
   alias Oneiroi.Scope
 
@@ -53,7 +54,10 @@ defmodule Oneiroi.Kvasir.Grants do
 
   @doc "Settles a buffer after an answer: destroyed on any refusal, granted when every party consented."
   @spec settle(String.t(), String.t()) :: :ok
-  def settle(resident, buffer) do
+  def settle(resident, buffer),
+    do: Independence.within(:custody, fn -> do_settle(resident, buffer) end)
+
+  defp do_settle(resident, buffer) do
     asks = Door.asks(resident, buffer)
     decided = Attestation.of(resident, buffer)
 
@@ -109,7 +113,10 @@ defmodule Oneiroi.Kvasir.Grants do
 
   @doc "Verifies a buffer's grant whole: the grant, or the named denial."
   @spec verify(String.t(), String.t()) :: {:ok, map()} | {:error, Error.t()}
-  def verify(resident, buffer) do
+  def verify(resident, buffer),
+    do: Independence.within(:custody, fn -> do_verify(resident, buffer) end)
+
+  defp do_verify(resident, buffer) do
     with {:ok, g} <- fetch(resident, buffer),
          :ok <- live(resident, g),
          {:ok, fields, view} <- Door.reconstruct(resident, g.submission_id),
@@ -122,11 +129,17 @@ defmodule Oneiroi.Kvasir.Grants do
   @doc "Whether a buffer has a revocation recorded by the machinery."
   @spec revoked?(String.t(), String.t()) :: boolean()
   def revoked?(resident, buffer),
+    do: Independence.within(:custody, fn -> do_revoked_q(resident, buffer) end)
+
+  defp do_revoked_q(resident, buffer),
     do: Enum.any?(Attestation.of(resident, buffer), &(&1.kind == "revocation"))
 
   @doc "The buffer's grant row, or `kvasir_no_grant`."
   @spec fetch(String.t(), String.t()) :: {:ok, map()} | {:error, Error.t()}
-  def fetch(resident, buffer) do
+  def fetch(resident, buffer),
+    do: Independence.within(:custody, fn -> do_fetch(resident, buffer) end)
+
+  defp do_fetch(resident, buffer) do
     case Scope.resident(resident, fn ->
            Repo.one(
              from(g in "kvasir_grant",
@@ -156,6 +169,12 @@ defmodule Oneiroi.Kvasir.Grants do
 
       DateTime.compare(g.expires_at, Clock.now()) != :gt ->
         {:error, Error.new(:kvasir_expired, :kvasir_grants_expired)}
+
+      # Granted before the background prefetch stored it (kvasir#34):
+      # refused by name, the release tried again once it is ready.
+      Buffers.binding(resident, g.buffer_id) == :none and
+          Receipts.prefetch_pending?(resident, g.submission_id) ->
+        {:error, Error.new(:kvasir_buffer_pending, :kvasir_grants_pending)}
 
       Buffers.binding(resident, g.buffer_id) == :none ->
         {:error, Error.new(:kvasir_no_grant, :kvasir_grants_destroyed)}

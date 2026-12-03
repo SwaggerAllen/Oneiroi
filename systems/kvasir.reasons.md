@@ -74,3 +74,24 @@ Andrew's ruling on q3 accepts the restart's cost. Leaving a keyless buffer held 
 
 ## #28
 The receipts' enums are the schema that keeps content out (§7). A new outcome or writer is added to the CHECKs, never written as free text.
+
+## #29
+Andrew's ruling: residents answer within a turn and humans hold the process up. Reading the set from the session's recorded participants keeps it independent of what the request found.
+
+## #30
+A record that the machinery writes into her own repository is out of custody's reach (§4.2b) without a key to guard. Making it a document kind puts it where her other records live and keeps it on the kinds registry's one path.
+
+## #31
+A note surface nobody has asked for is context-shaping machinery without a user; the refusal's rule name already teaches.
+
+## #32
+Spec §6.10's law: a record that fits a file tree is in the repository. A renderer that reads as the gate and writes as the application keeps custody's egress list as it was.
+
+## #33
+A wall in the catalog holds even if the application's code is wrong. Membership without inheritance lets `shared` take a component's role and nothing else, so dev and the suite keep working and the wall stays proven.
+
+## #34
+Andrew's ruling: the investigator is waiting on consents anyway. Answering at once is simpler than shaping timing, and refusing a premature release by name is easier to reason about than waiting inside the gate.
+
+## #35
+Two jobs, two keys: idempotence must follow what the investigator chose to resend, and the mint must follow what custody cannot vary.

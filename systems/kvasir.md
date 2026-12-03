@@ -155,13 +155,19 @@ The investigator is told the submission's state, which is the same however the e
     - which "submission ID" T-C9 keys on
     - T-E1's stated power
 
-  Andrew answered q1 (the name: Kvasir), q2, q3 and q8 on 2026-12-03 (#17, #26, #25). q4–q7, q9 and q10 are Lily's. Each still-open point sits behind one named seam, marked "kvasir#14 open (qN)" in the code, so its answer lands as a small change:
-  - q4: `Kvasir.ConsentSet.parties/2`
-  - q5: `Kvasir.Attestation`
-  - q6: `Kvasir.Annotations`
-  - q7: the db-only entry (#15)
-  - q9: `Custody`'s repeat key (credential plus submission id)
-  - q10: the tests' fixed samples
+  Every question is answered (Andrew, 2026-12-03). None is open:
+  - q1 the name: Kvasir
+  - q2: #17
+  - q3: #26
+  - q4: #29
+  - q5: #30
+  - q6: #31
+  - q7: #32
+  - q8: #25
+  - q9: #35
+  - q10: #34
+
+  The `boolean` and `span` rungs are still unbuilt, by the document's own silence on what they answer.
 - **#15 Custody's tables are on spec §6.10's db-only list, as `custody`.**
   - The buffers are ciphertext whose keys are never stored, destroyed by design and never to be restored.
   - The submissions, the mint log and the receipts are the access history. Custody writes them, and its reach excludes the repository (§4.2b of the document).
@@ -223,6 +229,37 @@ Boundary deps, as `lib/oneiroi/kvasir.ex` declares them: kumbukumbu, sima-qian.
   - A window is at most an hour. Each read in it is a registered operation, run read-only, not through buffers, and receipted. Close is the containment record.
 - **#28 The receipts carry the new outcomes and the machinery's writes.** (§7.) The outcomes now include `revoked_in_flight` and `released_before_revocation`. The actors now include `machinery`, for the door's denied attempts. The causes now include `key_lost`. The schema is still content-free.
 
+- **#29 Only residents are asked.** (Andrew, 2026-12-03, q4: "we should only ask residents for consent. They reply more or less immediately, humans slow down the process.") Supersedes #18's interim set. `ConsentSet.parties/2` asks:
+  - for her main chat, or any session of hers alone: her;
+  - for a house thread's turns: her and every resident the session names among its participants;
+  - for mail: her and the other resident.
+
+  Witnesses and other humans are never asked. "Who spoke in the window" is read as the session's recorded participants, never the rows the request matched (T-C3).
+- **#30 Her consent is a `consents` document.** (Andrew, q5: the consent event's own record, actor and turn, is the attestation, rendered as a document of kind `consents`; there is no machinery signing key.) Supersedes #20 as to form.
+  - `consents` is a built-in kind in `Seshat.Kinds` (core access, never a document write).
+  - The machinery renders each decision at `consents/<buffer>/<decision>-<party>-<n>.md`: frontmatter, then the event's canonical record (decision, fields, party, actor, session, turn) in a fenced block.
+  - `kvasir_attestation` keeps the record's path, commit and digest. `Attestation.verify/3` reads the document back and checks it link by link, as #20 says.
+- **#31 No annotation surface yet; a refusal names its rule.** (Andrew, q6: not needed yet.) The ask carries the platform's fields alone. The `Annotations` seam is removed.
+- **#32 Her receipts are rendered into her repository by another writer.** (Andrew, q7: content-free receipts, rendered on write like the journal, by a writer other than custody.)
+  - Each receipt queues one `ReceiptsRender` job a resident, five seconds out. The job reads the feed as the gate, which holds no content, and writes `receipts/custody.md` (kind `receipts`) through Sima Qian's repository as the application.
+  - Custody's egress still excludes her repository. The `custody` db-only entry no longer covers the receipts.
+- **#33 Kvasir's tables are walled off from the application.** (Andrew, 2026-12-03.) Migration `20261204000400_kvasir_wall` revokes every privilege `oneiroi_app` held on every `kvasir_*` table. Only the five logins and `kvasir_reader` reach them, each with exactly its grants.
+  - `oneiroi_app` is a member of each component role `WITH INHERIT FALSE, SET TRUE`. So `shared` keeps working: `Independence.as/2` takes the component's role with a local `SET ROLE` on the application's pool and gives it back after. `shared` is not refused.
+  - The machinery's and the emergency path's table work runs as custody. Their writes elsewhere (her repository, her letters, the job queue) run as the application through `as(:app, …)`.
+  - Sima Qian's fork sweeps skip `kvasir_*` tables: none is event-sourced, so a fork holds no row.
+  - `LoginsTest` reads the catalog and proves `oneiroi_app` holds no privilege on any `kvasir_*` table.
+  - In `shared` mode one transaction holds a whole act, so an act that raises takes its intent receipt with it. Real logins keep receipts in their own commits.
+- **#34 Custody answers at once; the prefetch runs in the background; timing is out of scope.** (Andrew, q10: "we should just have the response come back immediately, the investigator is going to be waiting for consents anyway, trying to prevent a timing attack is excessive for this.")
+  - Custody answers `held` with the buffer id once the prefetch intent is receipted.
+  - `Kvasir.Prefetch`, an Oban job on `kvasir_prefetch` running as custody, runs the operation, stores the buffer and receipts the outcome.
+  - A job that cannot store the buffer receipts the prefetch failed and a destruction with cause `failed`. A job that dies leaves its intent dangling, visible.
+  - The ask may go out first. A release before the buffer is stored is refused by name, `kvasir_buffer_pending`, and tried again; it does not wait.
+  - T-E1 keeps its envelope, receipt and ask equality and drops the timing study.
+  - T-C14's chi-square check over a fixed sample only guards the ID generator.
+- **#35 Two identities, each keying one thing.** (Andrew, q9: keep both.)
+  - The investigator-chosen submission id, signed and unique per credential, keys idempotence (#8).
+  - The derived submission identity, SHA-256 over the canonical bytes and the signature, keys the mint (#7).
+
 ## Ops steps
 
 1. Deploy runs these migrations, which need a credential with CREATEROLE, as `oneiroi_app`'s did:
@@ -231,6 +268,7 @@ Boundary deps, as `lib/oneiroi/kvasir.ex` declares them: kumbukumbu, sima-qian.
 2. Before that deploy, set a password for each of the five logins: `ALTER ROLE kvasir_<component> PASSWORD '...'`, as the owner, once the roles exist. Then put each login's URL in `KVASIR_<COMPONENT>_DATABASE_URL`, on the same host and database as `DATABASE_URL`. All five are required. `shared` keeps a component on the application's pool.
 3. `KVASIR_EMERGENCY` stays false. An emergency credential is registered by hand with `register_credential(id, who, key, "emergency")`.
 4. Investigators' keys are registered by their witness in Settings (kvasir#25).
+5. Migration `20261204000400_kvasir_wall` revokes the application role's privileges on every `kvasir_*` table and makes it a member of each component role WITH INHERIT FALSE, SET TRUE (Postgres 16). A Kvasir table added later must revoke them too, since the application's default privileges grant them.
 
 ## Not built
 

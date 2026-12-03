@@ -55,7 +55,8 @@ defmodule Oneiroi.Brain.Tools.Custody do
            to_string(args["buffer_id"] || ""),
            yes,
            fields,
-           turn.resident
+           turn.resident,
+           turn.turn_ref
          ) do
       {:ok, _} when yes ->
         "Your consent is recorded in your repository; the release goes ahead once every member of the consent set has consented."

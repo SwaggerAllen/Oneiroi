@@ -17,6 +17,7 @@ defmodule Oneiroi.Kvasir.Buffers do
 
   alias Oneiroi.Kvasir.Canonical
   alias Oneiroi.Kvasir.Error
+  alias Oneiroi.Kvasir.Independence
   alias Oneiroi.Kvasir.KeyStore
   alias Oneiroi.Repo
   alias Oneiroi.Scope
@@ -66,7 +67,10 @@ defmodule Oneiroi.Kvasir.Buffers do
   """
   @spec binding(String.t(), String.t()) ::
           {:ok, %{buffer_id: String.t(), digest: String.t()}} | :none
-  def binding(resident_id, buffer_id) do
+  def binding(resident_id, buffer_id),
+    do: Independence.within(:custody, fn -> do_binding(resident_id, buffer_id) end)
+
+  defp do_binding(resident_id, buffer_id) do
     case Scope.resident(resident_id, fn ->
            Repo.one(
              from(b in "kvasir_buffer",
@@ -82,7 +86,10 @@ defmodule Oneiroi.Kvasir.Buffers do
 
   @doc "Decrypts a buffer: custody's alone, for release (phase 2) and tests; `:none` once its key is gone."
   @spec open(String.t(), String.t()) :: {:ok, binary()} | :none
-  def open(resident_id, buffer_id) do
+  def open(resident_id, buffer_id),
+    do: Independence.within(:custody, fn -> do_open(resident_id, buffer_id) end)
+
+  defp do_open(resident_id, buffer_id) do
     with {:ok, key} <- KeyStore.fetch(buffer_id),
          %{} = b <- record(resident_id, buffer_id),
          plain when is_binary(plain) <-
@@ -95,7 +102,10 @@ defmodule Oneiroi.Kvasir.Buffers do
 
   @doc "The stored record (ciphertext and all): custody's, and a test's backup copy (T-C2)."
   @spec record(String.t(), String.t()) :: map() | nil
-  def record(resident_id, buffer_id) do
+  def record(resident_id, buffer_id),
+    do: Independence.within(:custody, fn -> do_record(resident_id, buffer_id) end)
+
+  defp do_record(resident_id, buffer_id) do
     Scope.resident(resident_id, fn ->
       Repo.one(
         from(b in "kvasir_buffer",
@@ -108,7 +118,10 @@ defmodule Oneiroi.Kvasir.Buffers do
 
   @doc "Destroys a buffer: its key first, then its record."
   @spec destroy(String.t(), String.t()) :: :ok
-  def destroy(resident_id, buffer_id) do
+  def destroy(resident_id, buffer_id),
+    do: Independence.within(:custody, fn -> do_destroy(resident_id, buffer_id) end)
+
+  defp do_destroy(resident_id, buffer_id) do
     :ok = KeyStore.destroy(buffer_id)
 
     Scope.resident(resident_id, fn ->
@@ -120,7 +133,9 @@ defmodule Oneiroi.Kvasir.Buffers do
 
   @doc "Buffers past their expiry, each `{resident_id, buffer_id}`: the reaper's read."
   @spec expired(DateTime.t()) :: [{String.t(), String.t()}]
-  def expired(now) do
+  def expired(now), do: Independence.within(:custody, fn -> do_expired(now) end)
+
+  defp do_expired(now) do
     Scope.platform(fn ->
       Repo.all(
         from(b in "kvasir_buffer",

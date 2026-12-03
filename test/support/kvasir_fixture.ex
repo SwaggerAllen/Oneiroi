@@ -14,6 +14,21 @@ defmodule Oneiroi.KvasirFixture do
   alias Oneiroi.Repo
   alias Oneiroi.Scope
 
+  @doc """
+  Runs `fun` under a resident's scope as the database owner: what a test
+  does that no component's role may (forging a grant, probing a trigger),
+  now that the application is walled off from Kvasir's tables (kvasir#33).
+  """
+  def owner_scope(resident, fun) do
+    Repo.query!("SET LOCAL ROLE NONE")
+
+    try do
+      Scope.resident(resident, fun)
+    after
+      Repo.query!("SET LOCAL ROLE #{Repo.app_role()}")
+    end
+  end
+
   @doc "The refusal an unwritable receipts feed answers with (T-P1)."
   def unwritten,
     do: {:error, Error.new(:kvasir_receipt_unwritten, :kvasir_test_unwritable)}

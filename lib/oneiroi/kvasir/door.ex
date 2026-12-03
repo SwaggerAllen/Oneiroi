@@ -33,7 +33,6 @@ defmodule Oneiroi.Kvasir.Door do
   import Ecto.Query, only: [from: 2]
 
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Kvasir.Annotations
   alias Oneiroi.Kvasir.Attestation
   alias Oneiroi.Kvasir.Canonical
   alias Oneiroi.Kvasir.ConsentSet
@@ -84,7 +83,10 @@ defmodule Oneiroi.Kvasir.Door do
   record and nothing else; or the denial, receipted.
   """
   @spec reconstruct(String.t(), String.t()) :: {:ok, map(), map()} | {:error, Error.t()}
-  def reconstruct(resident, submission_id) do
+  def reconstruct(resident, submission_id),
+    do: Independence.within(:custody, fn -> do_reconstruct(resident, submission_id) end)
+
+  defp do_reconstruct(resident, submission_id) do
     with %{} = s <- submission(resident, submission_id),
          :ok <- signature(resident, s),
          {:ok, req, typed} <- request(resident, s),
@@ -114,13 +116,10 @@ defmodule Oneiroi.Kvasir.Door do
   it, and settles the grant.
   """
   @spec answer(String.t(), map()) :: {:ok, String.t()} | {:error, Error.t()}
-  def answer(resident, %{
-        party: party,
-        session: session,
-        buffer_id: buffer,
-        consent: yes,
-        fields: given
-      }) do
+  def answer(
+        resident,
+        %{party: party, session: session, buffer_id: buffer, consent: yes, fields: given} = d
+      ) do
     Independence.as(:machinery, fn ->
       with {:ok, ask} <- open_ask(resident, buffer, party),
            {:ok, fields, _view} <- reconstruct(resident, ask.submission_id),
@@ -132,6 +131,7 @@ defmodule Oneiroi.Kvasir.Door do
                kind: kind,
                party: party,
                session: session,
+               turn: Map.get(d, :turn),
                decision: fields
              }) do
         _ =
@@ -158,7 +158,10 @@ defmodule Oneiroi.Kvasir.Door do
 
   @doc "The asks of a buffer: each party's, with its submission and expiry."
   @spec asks(String.t(), String.t()) :: [map()]
-  def asks(resident, buffer) do
+  def asks(resident, buffer),
+    do: Independence.within(:custody, fn -> do_asks(resident, buffer) end)
+
+  defp do_asks(resident, buffer) do
     Scope.resident(resident, fn ->
       Repo.all(
         from(a in "kvasir_ask",
@@ -176,7 +179,9 @@ defmodule Oneiroi.Kvasir.Door do
 
   @doc "Every ask past its expiry with a buffer still held and no grant: the reaper's silence read."
   @spec silent(DateTime.t()) :: [{String.t(), String.t(), String.t()}]
-  def silent(now) do
+  def silent(now), do: Independence.within(:custody, fn -> do_silent(now) end)
+
+  defp do_silent(now) do
     Scope.platform(fn ->
       Repo.all(
         from(a in "kvasir_ask",
@@ -219,9 +224,9 @@ defmodule Oneiroi.Kvasir.Door do
     if n == 1, do: letters.deliver(resident, text), else: :ok
   end
 
-  @doc "The ask as its party reads it: platform fields, marked, and her own notes apart (§3)."
+  @doc "The ask as its party reads it: the platform's fields; a refusal names its rule (kvasir#31)."
   @spec render(String.t(), map(), map(), [String.t()]) :: String.t()
-  def render(resident, fields, view, parties) do
+  def render(_resident, fields, view, parties) do
     {from, to} = view.window
 
     lines =
@@ -241,20 +246,9 @@ defmodule Oneiroi.Kvasir.Door do
           "",
           "Asked of: #{Enum.join(parties, ", ")}. Silence until #{fields["expiry"]} is a refusal.",
           @notice
-        ] ++ notes(resident)
+        ]
 
     Enum.join(lines, "\n")
-  end
-
-  defp notes(resident) do
-    case Annotations.for_ask(resident) do
-      [] ->
-        []
-
-      notes ->
-        ["", "Your own notes on answering asks (yours, not the platform's):"] ++
-          Enum.map(notes, &"- #{&1.text}")
-    end
   end
 
   defp fields(s, req, digest) do

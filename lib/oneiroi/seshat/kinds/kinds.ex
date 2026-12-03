@@ -109,6 +109,32 @@ defmodule Oneiroi.Seshat.Kinds do
       adoption: :none,
       access: :core
     },
+    # Her consent events to custody (kvasir#30, Andrew's q5 ruling): each
+    # answer, revocation included, rendered by the conversation machinery
+    # from the event's own record, actor and turn; never a document write.
+    %{
+      kind: "consents",
+      folder: "consents",
+      cites: true,
+      has_status: false,
+      layout: "consents/<buffer>/<decision>-<n>.md, rendered from the consent event's record",
+      sidecar: nil,
+      adoption: :none,
+      access: :core
+    },
+    # Her custody receipts (kvasir#32, Andrew's q7 ruling): the
+    # content-free feed rendered on every write, as the journal is, by a
+    # writer other than custody.
+    %{
+      kind: "receipts",
+      folder: "receipts",
+      cites: true,
+      has_status: false,
+      layout: "receipts/custody.md, rendered from the receipt rows",
+      sidecar: nil,
+      adoption: :none,
+      access: :core
+    },
     # The day's scenes (seshat#52): the bedtime pass writes rows with
     # scene_write, and the file is rendered from them on every write, as
     # the journal's is; never a document write of either party's.
@@ -678,6 +704,8 @@ defmodule Oneiroi.Seshat.Kinds do
     {"scratch", "Scratch"},
     {"journal", "Journal"},
     {"scenes", "Scenes"},
+    {"consents", "Consents"},
+    {"receipts", "Receipts"},
     {"correspondence", "Correspondence"},
     {"mail", "Mail"},
     {"feeds", "Feeds"},

@@ -92,7 +92,9 @@ defmodule Oneiroi.Kvasir.Emergency do
 
   @doc "Closes a window: the containment record, each resident's bypass completed."
   @spec close(String.t()) :: :ok | {:error, Error.t()}
-  def close(window_id) do
+  def close(window_id), do: Independence.as(:emergency, fn -> do_close(window_id) end)
+
+  defp do_close(window_id) do
     with {:ok, w} <- opened(window_id) do
       entry(window_id, w.credential_id, w.incident, w.residents, "closed", Clock.now())
 

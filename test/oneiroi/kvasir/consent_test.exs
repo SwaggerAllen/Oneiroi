@@ -25,11 +25,13 @@ defmodule Oneiroi.Kvasir.ConsentTest do
   alias Oneiroi.Kvasir.Mailbox
   alias Oneiroi.Kvasir.Reaper
   alias Oneiroi.Kvasir.Receipts
+  alias Oneiroi.Kvasir.ReceiptsRender
   alias Oneiroi.Kvasir.Release
   alias Oneiroi.Kvasir.Request
   alias Oneiroi.Kvasir.Revocation
   alias Oneiroi.Repo
   alias Oneiroi.Scope
+  alias Oneiroi.SimaQian.Repos
 
   defmodule Capture do
     def deliver(resident, text) do
@@ -130,7 +132,7 @@ defmodule Oneiroi.Kvasir.ConsentTest do
           ] do
         id = Ecto.UUID.generate()
 
-        Scope.resident(c.resident, fn ->
+        owner_scope(c.resident, fn ->
           Repo.insert_all("kvasir_submission", [
             %{
               id: Ecto.UUID.dump!(id),
@@ -231,7 +233,7 @@ defmodule Oneiroi.Kvasir.ConsentTest do
       [a | _] = Attestation.of(c.resident, buffer)
 
       row =
-        Scope.resident(c.resident, fn ->
+        owner_scope(c.resident, fn ->
           Repo.one(
             from(x in "kvasir_attestation",
               where: x.id == type(^a.id, :binary_id),
@@ -245,7 +247,7 @@ defmodule Oneiroi.Kvasir.ConsentTest do
           )
         end)
 
-      Scope.resident(c.resident, fn ->
+      owner_scope(c.resident, fn ->
         Repo.insert_all("kvasir_attestation", [
           Map.merge(
             %{
@@ -485,6 +487,31 @@ defmodule Oneiroi.Kvasir.ConsentTest do
 
       assert Enum.count(kinds(c.resident), &match?({"emergency", "outcome", "completed", _}, &1)) ==
                2
+    end
+  end
+
+  describe "her repository" do
+    test "kvasir#30, #32: her consent is a consents document, and her receipts are rendered there by another writer",
+         c do
+      {buffer, _} = held!(c)
+      {:ok, _} = answer(c, buffer, true)
+      {:ok, files} = Repos.list({:resident, c.resident}, "consents")
+      assert [%{path: path}] = files
+      body = Repos.text({:resident, c.resident}, path)
+      assert body =~ "kind: consents"
+      assert {:ok, %{"decision" => "consent", "actor" => _}} = Attestation.event(body)
+
+      :ok = ReceiptsRender.run(%{"resident_id" => c.resident})
+      receipts = Repos.text({:resident, c.resident}, "receipts/custody.md")
+      assert receipts =~ "kind: receipts"
+      assert receipts =~ "prefetch outcome"
+      refute receipts =~ "message 1"
+    end
+
+    test "kvasir#34: the prefetch has finished when no intent waits for its outcome", c do
+      {buffer, _} = held!(c)
+      [ask] = Door.asks(c.resident, buffer)
+      refute Receipts.prefetch_pending?(c.resident, ask.submission_id)
     end
   end
 end

@@ -8,6 +8,7 @@ defmodule Oneiroi.Kvasir.LoginsTest do
   """
   use Oneiroi.DataCase, async: true
 
+  alias Oneiroi.Kvasir.ConsentSet
   alias Oneiroi.Kvasir.Independence
   alias Oneiroi.Repo
 
@@ -53,6 +54,38 @@ defmodule Oneiroi.Kvasir.LoginsTest do
     # Nor the gate a mailbox item, nor the mailbox a token.
     refute can?("kvasir_gate", "kvasir_mailbox_item", "INSERT")
     refute can?("kvasir_mailbox", "kvasir_gate_ledger", "INSERT")
+  end
+
+  test "kvasir#33: the application holds no privilege on any of Kvasir's tables" do
+    %{rows: tables} =
+      Repo.query!("SELECT tablename FROM pg_tables WHERE tablename LIKE 'kvasir\\_%'")
+
+    assert length(tables) >= 12
+
+    for [t] <- tables, p <- ~w(SELECT INSERT UPDATE DELETE TRUNCATE REFERENCES TRIGGER) do
+      refute can?("oneiroi_app", t, p), "oneiroi_app holds #{p} on #{t}"
+    end
+
+    # It may become a component's role (shared mode), and inherits none of it.
+    for role <- ~w(kvasir_custody kvasir_gate kvasir_mailbox kvasir_mint kvasir_registry) do
+      %{rows: [[set, inherit]]} =
+        Repo.query!(
+          "SELECT m.set_option, m.inherit_option FROM pg_auth_members m " <>
+            "JOIN pg_roles r ON r.oid = m.roleid JOIN pg_roles u ON u.oid = m.member " <>
+            "WHERE r.rolname = $1 AND u.rolname = 'oneiroi_app'",
+          [role]
+        )
+
+      assert set and not inherit, role
+    end
+
+    # And the application's own reads, through a component, still work.
+    assert Oneiroi.Kvasir.receipts(Ecto.UUID.generate()) == []
+  end
+
+  test "kvasir#29: only residents are asked; her session alone asks her" do
+    r = Ecto.UUID.generate()
+    assert ConsentSet.parties(r, "no-such-session") == ["resident:#{r}"]
   end
 
   test "a component with its own pool runs on it, and returns the process to where it was" do
