@@ -1481,8 +1481,29 @@ defmodule OneiroiWeb.SuccessionController do
       final_at: row.final_at,
       stopped_stage: row.stopped_stage,
       next_choice: row.next_choice,
-      next_note: row.next_note
+      next_note: row.next_note,
+      reading_failed: reading_failed(row)
     }
+
+  # The nominee's reading turn that failed (janus#147), while it is still
+  # nominated: when, the kind, and a sentence for her witness; never
+  # what the reading held.
+  defp reading_failed(%{state: "nominated", reading_failed_at: %DateTime{} = at} = row),
+    do: %{at: at, kind: row.reading_failure, words: reading_words(row.reading_failure)}
+
+  defp reading_failed(_row), do: nil
+
+  defp reading_words("nisaba_credits_exhausted"),
+    do:
+      "The nominee's reading couldn't run: OpenRouter is out of credits. Add credits, then give the nominee a turn."
+
+  defp reading_words("nisaba_budget_exceeded"),
+    do:
+      "The nominee's reading couldn't run: its budget line for this purpose is spent. Raise the line, then give the nominee a turn."
+
+  defp reading_words(_kind),
+    do:
+      "The nominee's reading turn failed, so it has not read C0 and her packet. Give the nominee a turn to serve the reading again."
 
   defp member(%{params: %{"id" => id}} = conn, opts) do
     case witnesses?(conn, id) or housemate?(conn, id) do

@@ -22,6 +22,10 @@ defmodule Oneiroi.Nisaba.Errors do
       {:nisaba_request_refused, "the provider refused the request as malformed or unauthorised",
        remedy:
          "the request shape or the key is wrong; a refusal by the model is not this, it is an ordinary reply"},
+      {:nisaba_credits_exhausted,
+       "OpenRouter is out of credits for this request: add credits, then try again",
+       remedy:
+         "add credits on OpenRouter (or lower the request's max_tokens); the provider's own words ride the error's reason (nisaba#30)"},
       {:nisaba_not_the_witness,
        "the subscription is the witness's to start, change, cancel and prepay",
        remedy: "the witness does this from the client"},

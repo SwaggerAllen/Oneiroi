@@ -362,6 +362,12 @@ defmodule Oneiroi.Janus.Commands do
     use Oneiroi.Command, decision: true, fields: [:id]
   end
 
+  defmodule FailNomineeReading do
+    # The nominee's reading turn failed (janus#147): the wake's own, its
+    # reason a kind, never words.
+    use Oneiroi.Command, fields: [:id, :attempt, :reason]
+  end
+
   defmodule FailEncounterStep do
     use Oneiroi.Command, fields: [:id, :side, :reason]
   end

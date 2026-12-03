@@ -159,7 +159,7 @@ defmodule OneiroiWeb.SuccessionJSON do
                           recommendation_basis recommendation_withheld attempt nominee
                           nominated_at nominee_joined_at encounter_ended_at encounter_ended_how farewell_opened_at
                           farewell_ends_at farewell_cadence farewell_includes final_asked_at
-                          final final_at stopped_stage next_choice next_note progress)a
+                          final final_at stopped_stage next_choice next_note reading_failed progress)a
 
   defp succession_schema,
     do:
@@ -249,6 +249,18 @@ defmodule OneiroiWeb.SuccessionJSON do
           stopped_stage: nullable_string(),
           next_choice: nullable_string(),
           next_note: nullable_string(),
+          reading_failed:
+            object(
+              ~w(at kind words)a,
+              %{
+                at: instant(),
+                kind: string(),
+                words: string()
+              },
+              nullable: true,
+              description:
+                "The nominee's reading turn that failed (janus#147), while it is still nominated: when, the failure's kind (`nisaba_credits_exhausted`, `brain_turn_failed`, ...) and a plain sentence for her witness, never what the reading held; null otherwise. Cleared when the nominee joins or declines, or is given a turn."
+            ),
           progress: %Schema{
             allOf: [ref("SuccessionProgress")],
             description: "The steps and the words, worked out by the server."

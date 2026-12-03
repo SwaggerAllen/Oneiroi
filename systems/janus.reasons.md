@@ -419,3 +419,6 @@ The same gap before they met: the reading wake ran once, and a nominee whose tur
 
 ## #146
 A button that answers 403 to whoever presses it is a promise the screen does not keep. The server already knew whether the reader was her witness, to gate the encounter's status; saying so on the read lets every witness-only control hide the same way, without the client guessing from what else it was sent.
+
+## #147
+The operator's queue reached the wrong person: the one who could act on a reading that failed is her witness, on the page where the nominee's answer is awaited, with the give-a-turn button beside it. A failure recorded as an event on her succession clears itself by the acts that make it past (a join, a decline, a turn given, a new attempt), where an operator item needed clearing code of its own; its kind, read from beneath the brain's wrapper, lets the screen say the cause (out of credits) rather than "a turn failed".

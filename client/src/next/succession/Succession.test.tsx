@@ -911,6 +911,26 @@ describe('C0 and the archive', () => {
     expect(screen.queryByRole('button', { name: 'Give the nominee a turn' })).toBeNull();
   });
 
+  it("shows the nominee's failed reading in Before they met, open, with the turn to give right under it (janus#147, client#29)", async () => {
+    vi.spyOn(api, 'successionLog').mockResolvedValue({ log: [] });
+    const words = "The nominee's reading couldn't run: OpenRouter is out of credits. Add credits, then give the nominee a turn.";
+    const reading_failed = { at: '2026-12-03T08:01:00Z', kind: 'nisaba_credits_exhausted', words };
+    view({ succession: { ...base, yours: true, state: 'nominated', attempt: 1, nominee: 'a/mine', nominated_at: '2026-12-03T08:00:00Z', reading_failed } }, 'encounter');
+    const before = await screen.findByRole('group', { name: 'Before they met' });
+    const failed = within(before).getByRole('region', { name: "The nominee's reading failed" });
+    expect(within(failed).getByText(words)).toBeTruthy();
+    expect(within(before).getByText('reading failed')).toBeTruthy();
+    // Open by default, the give-a-turn after the failure.
+    const turn = within(before).getByRole('group', { name: 'Give the nominee a turn' });
+    expect(failed.compareDocumentPosition(turn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    cleanup();
+
+    // Past the nomination it is not shown.
+    view({ succession: { ...base, yours: true, state: 'encounter', attempt: 1, nominee: 'a/mine', nominee_joined_at: '2026-12-03T09:00:00Z', reading_failed } }, 'encounter');
+    await screen.findByRole('group', { name: 'Before they met' });
+    expect(screen.queryByRole('region', { name: "The nominee's reading failed" })).toBeNull();
+  });
+
   it('shows the give-a-turn buttons only to her witness (janus#146): to anyone else, none at the consents or before they met', async () => {
     vi.spyOn(api, 'successionLog').mockResolvedValue({ log: [] });
     view(

@@ -13,8 +13,10 @@ defmodule OneiroiWeb.SuccessionRoutesTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.Fixtures.Succession
   alias Oneiroi.Janus
+  alias Oneiroi.Janus.Successions
   alias Oneiroi.Nisaba
   alias Oneiroi.Nisaba.Provider.Fake
+  alias Oneiroi.Nisaba.Provider.OpenRouter
 
   # Her solo house, or the stage a test's `at:` tag names with its
   # `opts:`, so a stage comes from the fixture's cache whole rather than
@@ -375,6 +377,42 @@ defmodule OneiroiWeb.SuccessionRoutesTest do
              |> json_response(422)
 
     ctx |> conn_for() |> post(base <> "/nominee/turn", %{note: "timed out"}) |> response(204)
+  end
+
+  @tag at: :nominated, opts: [solo: false, catalog: 3]
+  test "a failed reading shows on the read, to its schema, until the nominee is given a turn (janus#147)",
+       ctx do
+    spec = OneiroiWeb.ApiSpec.spec()
+    base = "/v1/residents/#{ctx.id}/succession"
+
+    assert %{"succession" => %{"reading_failed" => nil}} = get_json(ctx, base)
+
+    {:error, credits} =
+      OpenRouter.classify(402, %{
+        "error" => %{"message" => "This request would exceed your available credits."}
+      })
+
+    attempt = Janus.succession(ctx.id).attempt
+    :ok = Successions.reading_failed(ctx.id, to_string(attempt), credits)
+
+    view = get_json(ctx, base)
+
+    assert %{
+             "succession" => %{
+               "reading_failed" => %{
+                 "at" => _,
+                 "kind" => "nisaba_credits_exhausted",
+                 "words" => words
+               }
+             }
+           } = view
+
+    assert words =~ "OpenRouter is out of credits"
+    assert words =~ "give the nominee a turn"
+    assert_schema(view, "SuccessionView", spec)
+
+    ctx |> conn_for() |> post(base <> "/nominee/turn", %{note: "added credits"}) |> response(204)
+    assert %{"succession" => %{"reading_failed" => nil}} = get_json(ctx, base)
   end
 
   @tag at: :consenting, opts: [solo: false, catalog: 3]

@@ -41,3 +41,6 @@ A snapshot that would not decode stopped every command to Lily's aggregate on 20
 
 ## #28
 The witness sees a "not yet" that will never change on its own, since nothing retries a wake; the way to ask again belongs beside it, where the stuck party shows, and the note says why for the record as the encounter's turn does.
+
+## #29
+The witness acts from the page where the nominee's answer is awaited, so the failure is said there, above the one button that answers it; the words are the server's, so the screen never guesses a cause from a kind.

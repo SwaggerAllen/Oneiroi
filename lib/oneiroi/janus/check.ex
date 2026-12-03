@@ -41,7 +41,13 @@ defmodule Oneiroi.Janus.Check do
   @max_tokens 400
   # The ledger's own refusals that are the witness's account, not the
   # model: no key, a budget spent, a lapse that covers no succession.
-  @billing_kinds [:gaia_no_key, :nisaba_budget_exceeded, :nisaba_lapsed, :nisaba_no_witness]
+  @billing_kinds [
+    :gaia_no_key,
+    :nisaba_budget_exceeded,
+    :nisaba_credits_exhausted,
+    :nisaba_lapsed,
+    :nisaba_no_witness
+  ]
 
   @type conditions :: %{
           fixture_digest: String.t(),

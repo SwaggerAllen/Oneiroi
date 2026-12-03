@@ -9,8 +9,10 @@ defmodule Oneiroi.Nisaba.Provider do
   model's own words as `content`, shown as what it is (spec §5). A
   transport failure (`nisaba_provider_failed`) is retryable; a request the
   provider rejects as malformed or unauthorised (`nisaba_request_refused`)
-  is cancelled. Both are sited `Oneiroi.Nisaba.Error`s built in the
-  adapter, at the line that read the failure.
+  is cancelled; an account out of credits (`nisaba_credits_exhausted`,
+  OpenRouter's 402, nisaba#30) is its own kind, cancelled too. All are
+  sited `Oneiroi.Nisaba.Error`s built in the adapter, at the line that
+  read the failure.
   """
 
   defmodule Usage do

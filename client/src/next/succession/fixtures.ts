@@ -53,6 +53,7 @@ const opened: Omit<Succession, 'progress'> = {
   stopped_stage: null,
   next_choice: null,
   next_note: null,
+  reading_failed: null,
 };
 
 // The overview's thirteen rows as the server sends them (slice 6). The

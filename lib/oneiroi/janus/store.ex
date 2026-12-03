@@ -119,6 +119,10 @@ defmodule Oneiroi.Janus.Store do
       field(:encounter_step_failed_at, :utc_datetime_usec)
       field(:encounter_step_failure, :string)
       field(:encounter_step_side, :string)
+      # The nominee's reading turn that failed (janus#147), until it
+      # answers, is given a turn, or a new attempt is nominated.
+      field(:reading_failed_at, :utc_datetime_usec)
+      field(:reading_failure, :string)
       field(:met_at, :utc_datetime_usec)
       field(:fork_discarded_at, :utc_datetime_usec)
       # Cleared from the screens by her witness (janus#65).
