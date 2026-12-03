@@ -182,11 +182,10 @@ describe("the room's quiet clock", () => {
 
 describe('the bell entries of the succession', () => {
   it('open their page under the succession', () => {
-    // client#24: the Overview tab of the step it names, or of the step now.
-    // Deliberation has no Overview tab of its own: the Overview alone, its bar pointing at the room.
-    expect(needHref({ about: { page: 'deliberation/thread' } })).toBe('#/settings/succession/overview');
-    expect(needHref({ about: { page: 'c0' } })).toBe('#/settings/succession/c0/overview');
-    expect(needHref({ about: { page: 'judge/3' } })).toBe('#/settings/succession/judge/overview');
+    // client#24: the step's own page it names (Andrew: "drop you right onto that step's page"), or the step now's Overview.
+    expect(needHref({ about: { page: 'deliberation/thread' } })).toBe('#/settings/succession/deliberation/thread');
+    expect(needHref({ about: { page: 'c0' } })).toBe('#/settings/succession/c0');
+    expect(needHref({ about: { page: 'judge/3' } })).toBe('#/settings/succession/judge/3');
     expect(needHref({ about: {} })).toBe('#/settings/succession/now');
     expect(needHref({ kind: 'succession_backup', about: {} })).toBe('#/settings/succession/config');
     expect(isSuccessionNeed({ kind: 'succession_goodbye' })).toBe(true);

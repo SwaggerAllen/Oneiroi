@@ -422,16 +422,17 @@ export function quietWords(q: { quiet: number; left: number }): string {
 export const isSuccessionNeed = (e: Pick<NeedsYouEntry, 'kind'>) => e.kind.startsWith('succession_');
 
 /**
- * The succession page a bell entry opens (client#24): the Overview tab of
- * the step it names, whose Step tab then opens that step with its dot;
- * one naming no step lands on the Overview tab of the step now (`now`,
- * which the page resolves). The backup's opens Configuration, where the
- * backup lives (client#21).
+ * The succession page a bell entry opens (client#24): the exception to
+ * landing on the Overview (Andrew, 2026-12-03: "it should drop you right
+ * onto that step's page"), the page it names, where you act (the room's
+ * own for deliberation); one naming no step lands on the Overview tab of
+ * the step now (`now`, which the page resolves). The backup's opens
+ * Configuration, where the backup lives (client#21).
  */
 export const needHref = (e: Pick<NeedsYouEntry, 'about'> & { kind?: string }) => {
   const page = needPage(e);
   if (page === 'config') return formatSettings('succession', 'config');
-  return formatSettings('succession', page && STEP_PAGES.includes(stepOf(page)) ? tabPath(stepOf(page), 'overview') : NOW);
+  return formatSettings('succession', page && STEP_PAGES.includes(stepOf(page)) ? page : NOW);
 };
 
 /** The path that lands on the Overview tab of the step now (client#24), resolved by the page once the succession is read. */

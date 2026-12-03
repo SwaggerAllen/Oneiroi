@@ -45,9 +45,10 @@ The witness's rulings the screens hold to:
   alone before the fork); choosing her, from inside it, goes back to her
   chat. Also reached from the Settings sheet's **Succession** row, the
   chat banner (the Overview tab of the step it is on), the bell's
-  succession entries (the Overview tab of the step each names, whose
-  Step tab opens it; one naming none the step now's, by the path `now`;
-  the backup's Configuration), and the pool's link back from Regression.
+  succession entries (the exception: the step's own page each names,
+  Andrew, 2026-12-03: "it should drop you right onto that step's page";
+  one naming none the step now's Overview, by the path `now`; the
+  backup's Configuration), and the pool's link back from Regression.
 - The header is its own while it is open (client#22): her avatar and
   name over a "Succession" line (the subject menu, as everywhere), then
   the dry run's mark and **⋯**, in place of search, the bell and
@@ -532,8 +533,8 @@ The witness's rulings the screens hold to:
   the Overview tab of the step it is on (screen:next-chat).
 - The Subjects sheet: her succession under her row (client#21), and the
   header's own line and menu while it is open (client#22, screen:next-shell).
-- The bell: her succession's entries at the top, each landing on the
-  Overview tab of its step (screen:next-bell-settings).
+- The bell: her succession's entries at the top, each opening the step's
+  page it names (screen:next-bell-settings).
 - The shell: Chat, Overview and Step on every page of it but
   deliberation, which keeps its own four, and its workspace's three, in
   its bar's place (screen:next-shell).

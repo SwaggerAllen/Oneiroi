@@ -25,12 +25,12 @@ header's bell and gear. Built 2026-11-10.
     "· the room", "· her question", "· your goodbye", "· your envelope",
     "· her backup repository", with "DRY RUN" on a dry run's. The line
     is the entry's few words ("4 to judge", "The room is open", "She asked");
-    each lands on the Overview tab of the step it names
-    (`#/settings/succession/<step>/overview`, from the entry's
-    `about.page`; the room's, deliberation having no Overview tab, the
-    Overview alone), whose Step tab then opens that step with its dot; one
-    naming no step lands on the Overview tab of the step now
-    (`…/succession/now`), and the backup's on Configuration (client#24).
+    each opens the step's own page it names (`#/settings/succession/<page>`,
+    the entry's `about.page`; the room's, deliberation's own page), the
+    exception to opening on the Overview (client#24; Andrew, 2026-12-03:
+    "it should drop you right onto that step's page"); one naming no step
+    lands on the Overview tab of the step now (`…/succession/now`), and
+    the backup's on Configuration.
   - **Her work line resting after a stop** (sunna#109, brain#124):
     "Work · her line rests after a stop", who stopped it, a link to the
     task and activity the stop failed, and **Resume her work line**,

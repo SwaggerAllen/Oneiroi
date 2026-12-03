@@ -103,8 +103,8 @@ describe('the bell', () => {
       </QueryClientProvider>,
     );
     const link = (await screen.findByText('4 to judge')).closest('a') as HTMLAnchorElement;
-    // It lands on the Overview tab of the step it names, whose Step opens it (client#24).
-    expect(link.getAttribute('href')).toBe('#/settings/succession/judge/overview');
+    // It opens the step's own page, the exception to landing on the Overview (client#24).
+    expect(link.getAttribute('href')).toBe('#/settings/succession/judge');
     expect(link.textContent).toContain('Succession · runs to judge · DRY RUN');
     // Above the older ask, though the ask has waited longer.
     const ask = screen.getByText('A tool');
