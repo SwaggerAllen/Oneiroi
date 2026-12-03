@@ -91,6 +91,12 @@ defmodule Oneiroi.Janus do
        default: "brain",
        usage:
          "which brain port answers a succession's screening runs and wakes its residents (janus#13): brain, the only one; named as an atom because the brain depends on this system for her tools"},
+      {:step_turn_minutes, "JANUS_STEP_TURN_MINUTES",
+       cast: :integer,
+       default: "60",
+       tag: :bound,
+       usage:
+         "how long a turn on a succession workspace's thread is hers (janus#126): a round's turn or a single turn, the house's rounds keeping the window; past it the turn ends expired and the round goes on. A succession's turn is a slower read than a house's, so an hour, a guess, not measured"},
       {:baseline_attempts, "JANUS_BASELINE_ATTEMPTS",
        cast: :integer,
        default: "3",
@@ -668,13 +674,6 @@ defmodule Oneiroi.Janus do
     do: Workspace.overview(resident_id, viewer)
   )
 
-  @doc "A remark in one step's thread of her workspace, by name (janus#49)."
-  @spec workspace_remark(String.t(), String.t(), String.t(), Oneiroi.Actor.t()) ::
-          :ok | {:error, term()}
-  defexport(workspace_remark(resident_id, step, text, actor),
-    do: Workspace.remark(resident_id, step, text, actor)
-  )
-
   @doc "One thread of her workspace as `viewer` may read it (janus#54): pool, questions, c0, or deliberation (the room, never hers)."
   @spec workspace_thread(String.t(), String.t(), Oneiroi.Actor.t()) ::
           {:ok, [map()]} | {:error, term()}
@@ -682,17 +681,25 @@ defmodule Oneiroi.Janus do
     do: Workspace.thread(resident_id, step, viewer)
   )
 
-  @doc "A resident's pass on her turn in a step's round of remarks (janus#54)."
-  @spec workspace_skip(String.t(), String.t(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
-  defexport(workspace_skip(resident_id, step, actor),
-    do: Workspace.skip(resident_id, step, actor)
+  @doc "One thread of her workspace with what may be done there now (janus#129): entries, recipients, its round, and whether it takes messages."
+  @spec workspace_thread_view(String.t(), String.t(), Oneiroi.Actor.t()) ::
+          {:ok, map()} | {:error, term()}
+  defexport(workspace_thread_view(resident_id, step, viewer),
+    do: Workspace.thread_view(resident_id, step, viewer)
   )
 
-  @doc "A handoff: one resident given a turn in one step (janus#49); `private` keeps its words out of the feed."
-  @spec handoff(String.t(), String.t(), String.t(), String.t(), boolean(), Oneiroi.Actor.t()) ::
-          :ok | {:error, term()}
-  defexport(handoff(resident_id, step, to, text, private, actor),
-    do: Workspace.handoff(resident_id, step, to, text, private, actor)
+  @doc "Where a message in a step's thread of her workspace goes once its checks pass (janus#130): `%{space, thread, text, to}`, `to` nil for all or a resident's id; the house's reply writes it."
+  @spec workspace_message(String.t(), String.t(), term(), term(), Oneiroi.Actor.t()) ::
+          {:ok, map()} | {:error, term()}
+  defexport(workspace_message(resident_id, step, text, to, actor),
+    do: Workspace.message(resident_id, step, text, to, actor)
+  )
+
+  @doc "A step thread's entry by its reply's number, as `viewer` reads it (janus#129), or nil."
+  @spec workspace_entry(String.t(), String.t(), integer(), Oneiroi.Actor.t()) ::
+          {:ok, map() | nil} | {:error, term()}
+  defexport(workspace_entry(resident_id, step, number, viewer),
+    do: Workspace.entry(resident_id, step, number, viewer)
   )
 
   @doc "Her household's members as seats are named (janus#48)."

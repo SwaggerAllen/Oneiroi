@@ -1096,3 +1096,9 @@ An expiry and a pass looked alike everywhere a turn was read: the house's views 
 
 ## #150
 The route and the service took all eleven kinds while the brain's own tool offered three, so she could not tag the journal rows, documents and scene days she writes, though her witness could. Reading the enum off the table keeps her reach and his the same from now on. Memory's refusal kind is one for every missing target, which would tell her the same catch-all whether she named a kind no tag reaches or a record that is not there, so the tool says which check fired; and a citation of someone else's record is named as not hers rather than read as an absent one of her own, since a retry with the same words could never succeed.
+
+## #151
+Two tools for one thread was how turns were lost; the house's tools already reached the workspace (seshat#114), so they are the one way in.
+
+## #152
+The witness asked for the single turn to be off, not hidden, outside a succession: the tool takes `to` everywhere and the house's check refuses it by name, so a resident is told why rather than finding a parameter missing.

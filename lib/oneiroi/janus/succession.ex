@@ -82,8 +82,9 @@ defmodule Oneiroi.Janus.Succession do
     Events.BackupSet,
     Events.AudienceSet
   ]
-  # The workspace threads' (janus#54).
-  @threads [Commands.RemarkInStep, Commands.SkipInStep, Commands.GiveTurn]
+  # The workspace threads' (janus#54): their commands retired (janus#127),
+  # what was said under them still folded as history.
+  @threads []
   @spoken [Events.WorkspaceRemarked, Events.WorkspaceSkipped, Events.TurnGiven]
   # The preparation's (janus#6 to #10).
   @preparation [
@@ -415,13 +416,6 @@ defmodule Oneiroi.Janus.Succession do
   # The preparation's rules are their own module (janus#6 to #10).
   def execute(%__MODULE__{current: current}, %command{} = c) when command in @preparation,
     do: Preparation.execute(current, c)
-
-  # What members say in the workspace's threads (janus#54).
-  def execute(%__MODULE__{current: nil}, %command{}) when command in @threads,
-    do: {:error, Error.new(:janus_no_succession, :janus_thread_none)}
-
-  def execute(%__MODULE__{current: current}, %command{} = c) when command in @threads,
-    do: Threads.execute(current, c)
 
   # The panel, screening and judging's too (janus#12 to #15).
   def execute(%__MODULE__{current: current}, %command{} = c) when command in @screening,

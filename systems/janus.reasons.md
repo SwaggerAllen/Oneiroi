@@ -362,3 +362,21 @@ Lily's first fork failed after copying her whole history, and its next attempt c
 
 ## #125
 Lily's real succession stood in its encounter with her first word written and never carried: the relay's step waited the brain's five minutes, failed, and with one attempt and a `with` that dropped the failure, nothing was queued, recorded or shown, and nobody could move it. A turn longer than the wait is a resident taking her time, not a fault, so the wait's end must hand the turn to something that will look again; a check queued by the step does that without a subscription, which conventions §16 would make eventual and which would tax every capture. Reading what landed by turn rather than by instant holds under one clock and two turns in one second. A step that carried nothing is recorded because a silent failure is what left this one stuck; the witness's turn is the recovery for any step that stops, including the ones already stuck before this change, so it finds each side's thread from the tables rather than from the dead job.
+
+## #126
+The witness, 2026-12-03: "We've lost a lot of turns to failed remark calls." A step's round ran on its own engine with no window and a turn spent only by a tool call; the house's engine settles every turn by her closing text, has a window, and is tested. Janus keeps what is its own (the roster's order, who reads) and nothing else.
+
+## #127
+Two ways to speak in one thread was the failure itself. The events stay because the log is immutable and the threads written under them are still read.
+
+## #128
+A message to one resident's eyes in a thread the roster reads was a hole in the thread's boundary; the witness retired it.
+
+## #129
+The client's composer needs to know whom it may send to and whether the thread is live; the server is the one place that knows.
+
+## #130
+The composer's contract (the witness, 2026-12-03): one send button, a "send to" choice, "all" a round. Named kinds let the client say what went wrong without parsing words.
+
+## #131
+The steps' threads are where a succession is talked over before a nominee is named; after it, the encounter and the farewell are their own places, and a word in an old step's thread would wake judges for nothing.

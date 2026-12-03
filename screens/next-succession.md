@@ -429,8 +429,14 @@ The witness's rulings the screens hold to:
   janus#104). With its workspace open, the thread is the house's thread
   view (`ThreadView`) of `threads/step-<step>` there, mounted by a space
   and pushed on its channel; below it, folded, every entry as the
-  succession reads it, those from before the move included. Saying
-  something and giving a turn stay the succession's own (its rounds).
+  succession reads it, those from before the move included. The
+  server's side changed under it (janus#126 to #131): the thread runs
+  the house's rounds; its read carries `recipients`, `round` and `open`;
+  a message goes by `POST …/workspace/threads/:step/messages` with `to`
+  "all" (a round) or one recipient's id (a single turn); the remark and
+  handoff routes are gone and private turns retired, an old private
+  turn reading "X gave Y a turn". **Say something** and **Give a
+  turn…** above are refused until the composer moves to the new route.
   With no workspace (a succession from before, or one with no house),
   the list as before. The room's thread keeps its own screens.
 - **Who reads this** (janus#120). The step's thread, the room's Thread

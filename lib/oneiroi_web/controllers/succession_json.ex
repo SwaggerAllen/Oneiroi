@@ -55,7 +55,9 @@ defmodule OneiroiWeb.SuccessionJSON do
       "SuccessionArchive" => archive_schema(),
       "CatalogModel" => catalog_model_schema(),
       "WorkspaceOverview" => workspace_overview_schema(),
-      "ThreadEntry" => thread_entry_schema()
+      "ThreadEntry" => thread_entry_schema(),
+      "ThreadRecipient" => thread_recipient_schema(),
+      "ThreadRound" => thread_round_schema()
     }
   end
 
@@ -1238,6 +1240,37 @@ defmodule OneiroiWeb.SuccessionJSON do
           text: string(),
           at: instant()
         },
-        description: "One entry of a workspace thread (janus#54)."
+        description:
+          "One entry of a workspace thread (janus#54, #129): `seq` its place in the thread as read; a `turn` a message sent to one resident (`to`), or one given before (an old private one only says who gave whom a turn)."
+      )
+
+  defp thread_recipient_schema,
+    do:
+      object(
+        ~w(id name role)a,
+        %{id: string(), name: string(), role: enum(~w(resident judge))},
+        description:
+          "A resident a message in a step's thread may be sent to alone (janus#129, seshat#124): her (`resident`) first, then her resident judges (`judge`)."
+      )
+
+  defp thread_round_schema,
+    do:
+      object(
+        ~w(open turn)a,
+        %{
+          open: boolean(),
+          turn: %Schema{
+            allOf: [
+              object(~w(resident_id name since)a, %{
+                resident_id: string(),
+                name: string(),
+                since: instant()
+              })
+            ],
+            nullable: true
+          }
+        },
+        description:
+          "A step thread's rounds under the house's rules (janus#129, gaia#64): whether they run, and whose turn is live, since when."
       )
 end

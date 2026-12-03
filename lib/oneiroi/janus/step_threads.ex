@@ -2,24 +2,20 @@ defmodule Oneiroi.Janus.StepThreads do
   @moduledoc """
   The step threads are threads of the succession's own workspace
   (janus#104; the witness, 2026-12-01, slice 8): each step's event as the
-  platform's line, and every remark, pass and turn, written into
-  `threads/step-<step>` of its workspace's own repository through the
-  library (seshat#119), Janus to Seshat and never the reverse, while that
-  workspace is open. The room is not: it stays the succession's own
-  thread for good (janus#16, #54), in `janus_thread_entry`.
+  platform's line, written into `threads/step-<step>` of its workspace's
+  own repository through the library (seshat#119), Janus to Seshat and
+  never the reverse, while that workspace is open. What is said there is
+  an ordinary reply of the house's, written by the house's own code
+  (janus#126); this mirrors no remark, pass or turn any more (janus#127),
+  and the ones it wrote stay in the files as they were. The room is not
+  here: it stays the succession's own thread for good (janus#16, #54), in
+  `janus_thread_entry`.
 
-  Eventual (janus#117): an entry is a git commit, four processes, and a
+  Eventual (janus#117): a line is a git commit, four processes, and a
   strong handler holds every strong dispatch on the platform while it
-  commits. A remark, a pass and a turn wait for it by name instead
-  (`Oneiroi.Awaited`, the router's `awaiting:`): the round they start
-  (`Workspace.next_in_round`) reads the thread from the workspace's
-  repository once the dispatch returns, and their author reads their
-  own entry back. Each entry is written
-  once by its place in the stream: a replayed handler writes nothing
-  twice. A line names its parties as the house reads them; a private
-  turn's words never enter the repository, which the whole roster reads:
-  its entry there says whom it was for, and its words stay in the
-  succession's own table for its giver and the one it names.
+  commits. Each line is written once by its place in the stream: a
+  replayed handler writes nothing twice. A line names its parties as the
+  house reads them.
   """
   use Oneiroi.Handler,
     application: Oneiroi.Commanded,
@@ -51,7 +47,7 @@ defmodule Oneiroi.Janus.StepThreads do
   def handle(_event, _metadata), do: :ok
 
   defp entry_for(id, episode, e, metadata) do
-    with %{step: step} = row <- Threads.row_for(e),
+    with %{step: step, kind: "event"} = row <- Threads.row_for(e),
          step when step in @steps <- step(step, e),
          ws = Roster.workspace_id(id, episode),
          %{state: "open"} <- Gaia.workspace(ws) do
@@ -99,17 +95,7 @@ defmodule Oneiroi.Janus.StepThreads do
     names = Workspace.party_names(resident_id)
     name = &Map.get(names, &1, &1)
 
-    text =
-      case row do
-        %{kind: "turn", private: true, to_party: to} ->
-          "(a turn for #{name.(to)} alone)"
-
-        %{kind: "event", text: text} ->
-          Regex.replace(~r/\{\{([a-z]+:[0-9a-f-]+)\}\}/, text, fn _all, p -> name.(p) end)
-
-        %{text: text} ->
-          text
-      end
+    text = Regex.replace(~r/\{\{([a-z]+:[0-9a-f-]+)\}\}/, row.text, fn _all, p -> name.(p) end)
 
     %{
       seq: seq,
@@ -117,8 +103,7 @@ defmodule Oneiroi.Janus.StepThreads do
       event: row.event,
       party: row.party,
       to_party: Map.get(row, :to_party),
-      private: Map.get(row, :private, false),
-      by: if(row.kind == "event", do: nil, else: row.party && name.(row.party)),
+      by: nil,
       text: text,
       at: e.at
     }

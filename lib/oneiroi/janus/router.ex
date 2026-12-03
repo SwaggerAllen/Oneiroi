@@ -5,7 +5,7 @@ defmodule Oneiroi.Janus.Router do
     prefix: "succession-",
     commands: "Oneiroi.Janus.Commands",
     dispatching:
-      ~w(ProposeSuccession OpenSuccession DeclineSuccession WithdrawSuccession StopSuccession ClearSuccession RecordFork FailFork RetryFork SetBackup SetAudience SetEnvelope AddToPool RemoveFromPool RequestCheck RecordCheck AddQuestion ProposeQuestion AnswerQuestion RemoveQuestion SelectC0 ProposeC0 AnswerC0 RemoveC0 SetDayShape MarkReady WaiveSeat OpenQuestions ReopenQuestions RemoveJudge RemarkInStep SkipInStep GiveTurn FreezeC0 UnfreezeC0 WritePacket FinishStep SetTag RetireTag InviteJudge JoinPanel LeavePanel StartScreening RecordRun RecordBaseline RetryAnswers RetryStops JudgeRun MarkResultsReady ApplyTag OpenDeliberation StartRound RoomAct CorrectInRoom EndRoomTurn DraftRecommendation Endorse CallClose CloseRoom RecordServing AskPanel AnswerPanel Nominate NomineeAnswer SayInEncounter EndEncounter NudgeEncounter FailEncounterStep Consent SetFarewell GoodbyeDone AskFinal FinalAnswer FinalLapse ChooseNext RecordCutover FailCutover RetryCutover RecordDiscard),
+      ~w(ProposeSuccession OpenSuccession DeclineSuccession WithdrawSuccession StopSuccession ClearSuccession RecordFork FailFork RetryFork SetBackup SetAudience SetEnvelope AddToPool RemoveFromPool RequestCheck RecordCheck AddQuestion ProposeQuestion AnswerQuestion RemoveQuestion SelectC0 ProposeC0 AnswerC0 RemoveC0 SetDayShape MarkReady WaiveSeat OpenQuestions ReopenQuestions RemoveJudge FreezeC0 UnfreezeC0 WritePacket FinishStep SetTag RetireTag InviteJudge JoinPanel LeavePanel StartScreening RecordRun RecordBaseline RetryAnswers RetryStops JudgeRun MarkResultsReady ApplyTag OpenDeliberation StartRound RoomAct CorrectInRoom EndRoomTurn DraftRecommendation Endorse CallClose CloseRoom RecordServing AskPanel AnswerPanel Nominate NomineeAnswer SayInEncounter EndEncounter NudgeEncounter FailEncounterStep Consent SetFarewell GoodbyeDone AskFinal FinalAnswer FinalLapse ChooseNext RecordCutover FailCutover RetryCutover RecordDiscard),
     # The acts the workspace roster follows (janus#102), each waiting on
     # the eventual roster handler by name, so whoever acted reads the
     # workspace and its roster as the act left them (janus#110, apsu#41):
@@ -14,16 +14,12 @@ defmodule Oneiroi.Janus.Router do
     # wait on `gaia_workspace` (`Oneiroi.Gaia.WorkspaceRouter`) before it
     # answers, so the roster handler having handled the act means the
     # workspace's rows hold it.
-    # A remark, a pass and a turn wait on the eventual step threads
-    # (janus#117), so their author reads their own entry back from the
-    # workspace's repository; nothing else waits on its git commits.
     awaiting:
       for(
         name <-
           ~w(ProposeSuccession OpenSuccession JoinPanel LeavePanel RemoveJudge StartScreening StopSuccession ChooseNext RecordCutover),
         do: {name, ["janus_workspace_roster"]}
-      ) ++
-        for(name <- ~w(RemarkInStep SkipInStep GiveTurn), do: {name, ["janus_step_threads"]})
+      )
 
   alias Oneiroi.Janus.Error
 

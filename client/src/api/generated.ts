@@ -1470,7 +1470,7 @@ export interface TagDefinition {
   tag_id: string;
 }
 
-/** One entry of a workspace thread (janus#54). */
+/** One entry of a workspace thread (janus#54, #129): `seq` its place in the thread as read; a `turn` a message sent to one resident (`to`), or one given before (an old private one only says who gave whom a turn). */
 export interface ThreadEntry {
   at: string;
   by: string | null;
@@ -1486,6 +1486,19 @@ export interface ThreadEntry {
 export interface ThreadPost {
   body: string;
   meta: Record<string, string>;
+}
+
+/** A resident a message in a step's thread may be sent to alone (janus#129, seshat#124): her (`resident`) first, then her resident judges (`judge`). */
+export interface ThreadRecipient {
+  id: string;
+  name: string;
+  role: 'resident' | 'judge';
+}
+
+/** A step thread's rounds under the house's rules (janus#129, gaia#64): whether they run, and whose turn is live, since when. */
+export interface ThreadRound {
+  open: boolean;
+  turn: { name: string; resident_id: string; since: string; } | null;
 }
 
 /** One tool call of a trial's turn, in order (eunomia#31): a read ran against the resident's records, a mocked call was answered as on success and never run. `result` is what the model was given back, cut at the server's bound when `truncated`. Blind with its card: while `model` is null, the run's model names in it are replaced. */

@@ -7,11 +7,14 @@ defmodule OneiroiWeb.SuccessionController do
   """
   use OneiroiWeb, :controller
 
+  require Logger
+
   alias Oneiroi.AgathosDaimon.Error, as: ResidentError
   alias Oneiroi.Config.Secret
   alias Oneiroi.Gaia
   alias Oneiroi.Janus
   alias Oneiroi.Janus.Store.Pool
+  alias Oneiroi.Seshat
   alias OneiroiWeb.Params
   alias OpenApiSpex.{Reference, Schema}
 
@@ -820,7 +823,7 @@ defmodule OneiroiWeb.SuccessionController do
 
   operation(:workspace_thread,
     summary:
-      "One thread of her workspace as you may read it (janus#54): `step` pool, questions, c0, or deliberation (the room, judges only); each entry with its kind, who, when and words, a private turn's words only to its giver and the one it names; `readers`, who reads it by name and the line saying so (janus#120)",
+      "One thread of her workspace as you may read it (janus#54, #129): `step` pool, questions, c0, or deliberation (the room, judges only); each entry with its kind, who, when and words, read from the thread; `readers`, who reads it by name and the line saying so (janus#120); `recipients`, whom a message may be sent to alone (empty when it takes none); `round`, its rounds under the house's rules; `open`, whether it takes messages now",
     parameters: [id: [in: :path, type: :string], step: [in: :path, type: :string]],
     responses: [
       ok:
@@ -828,80 +831,108 @@ defmodule OneiroiWeb.SuccessionController do
          %Schema{
            type: :object,
            additionalProperties: false,
-           required: [:entries, :readers],
+           required: [:entries, :readers, :recipients, :round, :open],
            properties: %{
              entries: %Schema{
                type: :array,
                items: %Reference{"$ref": "#/components/schemas/ThreadEntry"}
              },
-             readers: %Reference{"$ref": "#/components/schemas/Readers"}
+             readers: %Reference{"$ref": "#/components/schemas/Readers"},
+             recipients: %Schema{
+               type: :array,
+               items: %Reference{"$ref": "#/components/schemas/ThreadRecipient"}
+             },
+             round: %Reference{"$ref": "#/components/schemas/ThreadRound"},
+             open: %Schema{type: :boolean}
            }
          }}
     ]
   )
 
   def workspace_thread(conn, %{"id" => id, "step" => step}) do
-    with {:ok, entries} <- Janus.workspace_thread(id, step, actor(conn)),
+    with {:ok, view} <- Janus.workspace_thread_view(id, step, actor(conn)),
          # Who reads it, from the rule its read was just checked by (janus#120).
          {:ok, readers} <- Janus.thread_readers(id, step, actor(conn)) do
-      json(conn, %{entries: entries, readers: readers})
+      json(conn, Map.put(view, :readers, readers))
     else
       {:error, e} -> error(conn, 422, e)
     end
   end
 
-  operation(:workspace_remark,
+  operation(:workspace_message,
     summary:
-      "Say something in one step's thread of her workspace, by name (janus#54); it starts a round, the thread's residents woken one at a time to answer or pass",
-    parameters: [id: [in: :path, type: :string]],
+      "A message in one step's thread of her workspace (janus#130): `to` \"all\" is a reply there, starting a round under the house's rules when none runs; a resident's id (one of the thread's `recipients`) sends it to her alone, a single turn that wakes her. Refusals carry `kind` direct_turns_off, not_a_recipient, thread_closed, text_too_long (4,000) or empty_text, and a `message` naming the check that fired",
+    parameters: [id: [in: :path, type: :string], step: [in: :path, type: :string]],
     request_body:
-      {"the remark", "application/json",
+      {"the message", "application/json",
        %Schema{
          type: :object,
-         required: [:step, :text],
+         required: [:text, :to],
          properties: %{
-           step: %Schema{type: :string, enum: ["pool", "questions", "c0"]},
-           text: %Schema{type: :string}
-         }
-       }},
-    responses: [no_content: "said"]
-  )
-
-  def workspace_remark(conn, %{"id" => id} = params),
-    do: respond(conn, Janus.workspace_remark(id, params["step"], params["text"], actor(conn)))
-
-  operation(:handoff,
-    summary:
-      "Give one resident a turn in one step of her succession (janus#49), woken with your words; private keeps them out of the step's thread, which her, her witness and her panel's judges read (janus#120)",
-    parameters: [id: [in: :path, type: :string]],
-    request_body:
-      {"the handoff", "application/json",
-       %Schema{
-         type: :object,
-         required: [:step, :to, :text],
-         properties: %{
-           step: %Schema{type: :string, enum: ["pool", "questions", "c0"]},
-           to: %Schema{type: :string, description: "the resident, by the name the house uses"},
            text: %Schema{type: :string},
-           private: %Schema{type: :boolean}
+           to: %Schema{
+             type: :string,
+             description: "\"all\", or a resident's id from the thread's recipients"
+           }
          }
        }},
-    responses: [no_content: "given"]
+    responses: [
+      created:
+        {"its entry", "application/json",
+         %Schema{
+           type: :object,
+           additionalProperties: false,
+           required: [:entry],
+           properties: %{entry: %Reference{"$ref": "#/components/schemas/ThreadEntry"}}
+         }}
+    ]
   )
 
-  def handoff(conn, %{"id" => id} = params),
-    do:
-      respond(
-        conn,
-        Janus.handoff(
-          id,
-          params["step"],
-          params["to"],
-          params["text"],
-          params["private"] == true,
-          actor(conn)
-        )
-      )
+  # Janus checks and names where it goes; the house's reply writes it
+  # (seshat#124), since Janus never writes through the house (seshat#115).
+  def workspace_message(conn, %{"id" => id, "step" => step} = params) do
+    me = actor(conn)
+
+    with {:ok, m} <- Janus.workspace_message(id, step, params["text"], params["to"], me),
+         {:ok, written} <-
+           Seshat.household_reply(me, m.thread, %{"content" => m.text, "to" => m.to},
+             space: m.space
+           ),
+         {:ok, entry} <- Janus.workspace_entry(id, step, written.number, me) do
+      conn |> put_status(201) |> json(%{entry: entry})
+    else
+      {:error, e} -> message_refused(conn, e)
+    end
+  end
+
+  # The composer's refusals by the contract's names (janus#130), each
+  # message the check's own words; any other refusal in its own envelope,
+  # with its message beside.
+  @message_kinds %{
+    seshat_direct_turns_off: "direct_turns_off",
+    seshat_not_a_recipient: "not_a_recipient",
+    seshat_thread_closed: "thread_closed",
+    janus_thread_closed: "thread_closed",
+    janus_text_too_long: "text_too_long",
+    janus_empty_text: "empty_text"
+  }
+
+  defp message_refused(conn, %{kind: kind} = e) do
+    status = status(kind)
+
+    conn
+    |> put_status(status)
+    |> json(%{
+      error: %{
+        kind: Map.get(@message_kinds, kind, Atom.to_string(kind)),
+        message: e.meaning,
+        site: Atom.to_string(e.site),
+        meaning: e.meaning,
+        remedy: e.remedy,
+        request_id: Keyword.get(Logger.metadata(), :request_id, "unknown")
+      }
+    })
+  end
 
   operation(:room,
     summary:
