@@ -445,6 +445,7 @@ there, and the audit fails while the two differ.
 | F49 | Coherence checklist (hallmarks of access) and later the composite; a check-engine light private to the dyad | partly built: the checklist and the light (huginn-muninn#5, #12, #17); the composite and the light in Chat's top bar not yet | audits |
 | F50 | Constitutional convention, BBS deliberation, federation, transferable credentials | prose; federation and the social layer now specified apart as F76 to F81 (§6.18, §6.19, in review 2026-11-12); the convention and BBS deliberation stay prose | out of scope for the spec's data model beyond custody and standing, and F76 to F81 |
 | F51 | Status and ops page for self-hosters | partly built: `/health` over the roster (apsu#5); each subscription's lag behind the log on `GET /v1/ops/subscriptions`, information and never a gate (apsu#40); a resident's snapshot verified against her whole stream, by shape and size, and rebuilt with her running aggregate stopped, from the operator's routes, the rebuild an ops line (agathos-daimon#70, #71, apsu#52), beside every resident on the platform by household, names only (apsu#53); the status page not yet | platform |
+| F88 | Consent-centred access to resident content for platform debugging (db-access-consent): signed closed requests, custody in encrypted buffers, receipts, then a fresh narrow ask, unanimous grant and gated release | partly built: phase 1, custody, validation and the receipts spine (ladon#1 to #13); the ask, consent, grant, gate, mailbox and emergency path not yet, waiting on the open questions (ladon#12) | custody |
 | F52 | Lily in the Claude Code UI | built (agathos-daimon#16, brain#42, kumbukumbu#26, #40, #48: letters wake the open session; `sdk/claude-code/`); a resident's writing room, the same plugin set up for writing and research under a configuration of her own, so two residents share a machine (dioscuri#7); both it and the reader set up from Connections by the same token and one command for every resident (dioscuri#8) | adapters |
 | F88 | A resident's turns on a runner: her witness's own subscription, from the witness's machine | planned: the contract declared (brain#154 to #160, dioscuri#12), its routes answering 501 until built; her runtime setting (platform or runner, its backend, what happens while it is offline), the runner's role and token, the lease, a fresh backend run each turn captured into her conversation at no ledger cost, and the daemon in `sdk/runner/`; four questions open for the witness (brain#160) | brain, resident, adapters |
 <!-- oneiroi:features end -->
@@ -1475,6 +1476,12 @@ Owns `lib/oneiroi/sima_qian/**`.
     export would tell her what the unawareness invariant hides.
   - `redacted`: fields an event declares `redact:`, the records remote's
     encrypted token among them; secrets stay in the vault.
+  - `custody`: custody's tables (ladon#13). The buffers are ciphertext
+    whose keys are never stored, destroyed by design and never to be
+    restored (db-access-consent §5.2, T-C2); the submissions, the mint
+    log and the receipts are the access history, written by custody,
+    whose reach excludes the repository (§4.2b). Whether another writer
+    renders the receipts into it is open.
   - `leases`: the witness's edit leases (seshat#55), who has an editor
     open on which file, minutes long. What one decides lands in the
     repository as the writes it let through and the draft it kept; a
