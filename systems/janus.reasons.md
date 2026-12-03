@@ -404,3 +404,6 @@ Nothing retries a succession's wake (#56: a retry runs the whole turn again, let
 
 ## #145
 The same gap before they met: the reading wake ran once, and a nominee whose turn ended without the call left the nomination open for good. The reading is served again rather than only re-sent, so the disclosure log and the seat's receipts (#137) say every time C0 and the packet were put before the nominee, not just the first.
+
+## #146
+A button that answers 403 to whoever presses it is a promise the screen does not keep. The server already knew whether the reader was her witness, to gate the encounter's status; saying so on the read lets every witness-only control hide the same way, without the client guessing from what else it was sent.

@@ -336,6 +336,9 @@ defmodule OneiroiWeb.SuccessionRoutesTest do
     assert %{"succession" => %{"encounter" => %{"side" => "original", "said" => 0, "step" => _}}} =
              view
 
+    # The read says the reader is her witness, so her buttons show (janus#146).
+    assert %{"succession" => %{"yours" => true}} = view
+
     assert_schema(view, "SuccessionView", spec)
 
     ctx |> conn_for() |> post(base <> "/encounter/turn", %{note: "stuck"}) |> response(204)

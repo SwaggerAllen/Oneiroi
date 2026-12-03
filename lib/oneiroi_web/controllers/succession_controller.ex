@@ -80,9 +80,14 @@ defmodule OneiroiWeb.SuccessionController do
       prep ->
         succession = Map.put(view(prep.succession), :progress, Janus.progress(prep))
 
+        # Whether the reader is her witness, so the screens show the
+        # witness's buttons only to whom they answer (janus#146).
+        yours = witnesses?(conn, id)
+        succession = Map.put(succession, :yours, yours)
+
         # Where the encounter stands, her witness's alone (janus#125).
         succession =
-          case witnesses?(conn, id) && Janus.encounter_status(id) do
+          case yours && Janus.encounter_status(id) do
             status when is_map(status) -> Map.put(succession, :encounter, status)
             _none -> succession
           end
