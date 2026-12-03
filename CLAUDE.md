@@ -75,8 +75,9 @@ pinned toolchain is the only supported one.
   provenance of each rule; `systems/daedalus.md` says where they resolve.
 - `sdk/` — the adapter SDK, its own mix project, Apache-2.0. Never copy
   core code into it; never add a copyleft dependency under it.
-- `client/` — the React client on the Oneiroi design system
-  (`client/src/tokens.json`), with Storybook. `vite build` writes to
+- `client/` — the React client; its look is derived at runtime from three
+  seeds (`client/src/next/theme`), and `client/src/tokens.json` is that look
+  written out, held to it by a test (client#17), with Storybook. `vite build` writes to
   `priv/static/client`; the storybook export is served on previews.
 - `design/` — spec, conventions, plan, and the decisions log, archived
   at round 49 (2026-11-02): decisions since are numbered in `systems/*.md`.
