@@ -28,6 +28,7 @@ paths:
   - lib/oneiroi_web/controllers/runner_json.ex
   - test/oneiroi_web/runner_routes_test.exs
   - test/fixtures/brain/**
+  - priv/repo/migrations/*_brain_runner.exs
 ---
 
 # brain
