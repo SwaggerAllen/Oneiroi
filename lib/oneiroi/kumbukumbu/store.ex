@@ -17,6 +17,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
   import Pgvector.Ecto.Query, only: [cosine_distance: 2]
 
   alias Oneiroi.Kumbukumbu.Conversation
+  alias Oneiroi.Kumbukumbu.EdgeTables
 
   # The schemas, one file an aggregate under `store/` (the no-impact
   # brief's E5); the queries over them stay here.
@@ -1026,14 +1027,16 @@ defmodule Oneiroi.Kumbukumbu.Store do
 
   # ---- memory ----
 
-  @doc "The learned edges out of `froms`, as stored (undecayed)."
+  @doc "The learned edges out of `froms`, as stored (undecayed), from the generation the readers read (kumbukumbu#129)."
   @spec edges_from([pos_integer()]) :: [Edge.t()]
   def edges_from([]), do: []
 
   def edges_from(froms) do
+    tables = EdgeTables.read()
+
     Repo.all(
-      from(e in Edge,
-        left_join: s in EdgeSource,
+      from(e in {tables.edge, Edge},
+        left_join: s in ^{tables.source, EdgeSource},
         on: s.resident_id == e.resident_id and s.number == e.from_number,
         where: e.from_number in ^froms,
         select: %{
@@ -1047,12 +1050,14 @@ defmodule Oneiroi.Kumbukumbu.Store do
     )
   end
 
-  @doc "The citations' contributions out of these bookmarks, summed by edge (kumbukumbu#53)."
+  @doc "The citations' contributions out of these bookmarks, summed by edge (kumbukumbu#53), from the generation the readers read (kumbukumbu#129)."
   def citation_edges_from([]), do: []
 
   def citation_edges_from(froms) do
+    tables = EdgeTables.read()
+
     Repo.all(
-      from(c in CitationEdge,
+      from(c in {tables.citation, CitationEdge},
         where: c.from_number in ^froms,
         group_by: [c.from_number, c.to_number],
         select: %{from_number: c.from_number, to_number: c.to_number, w: sum(c.w)}

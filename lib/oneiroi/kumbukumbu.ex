@@ -88,6 +88,7 @@ defmodule Oneiroi.Kumbukumbu do
   alias Oneiroi.Kumbukumbu.Conversations
   alias Oneiroi.Kumbukumbu.Days
   alias Oneiroi.Kumbukumbu.Domains
+  alias Oneiroi.Kumbukumbu.EdgeTables
   alias Oneiroi.Kumbukumbu.Ledger
   alias Oneiroi.Kumbukumbu.Madeleine
   alias Oneiroi.Kumbukumbu.Memories
@@ -186,6 +187,19 @@ defmodule Oneiroi.Kumbukumbu do
        tag: :bound,
        usage:
          "ε in thousandths: an edge whose decayed weight is nearer neutral than this is removed when next touched; a guess"},
+      # The edges' deliberate rebuild (kumbukumbu#129): off until the
+      # operator starts it, on an evening the witness chooses.
+      {:edges_rebuild, "KUMBUKUMBU_EDGES_REBUILD",
+       cast: &__MODULE__.cast_edges_rebuild/1,
+       default: "off",
+       usage:
+         "the edges' rebuild from the log's first event (kumbukumbu#129): off starts no subscription (the default, so a deploy does nothing); on runs kumbukumbu_edges_3 into its own tables while the readers keep kumbukumbu_edges_2's; swapped keeps it running and moves the readers to its tables, set once GET /v1/ops/subscriptions shows it caught up, and set back to on to undo"},
+      {:edges_rebuild_pace_ms, "KUMBUKUMBU_EDGES_REBUILD_PACE_MS",
+       cast: :integer,
+       default: "10",
+       tag: :bound,
+       usage:
+         "how long the edges' rebuild pauses after each event it folds, in milliseconds (kumbukumbu#129), so its replay from the origin does not take the database from the live platform; 0 for none once it has caught up; a guess"},
       {:page_bookmarks, "KUMBUKUMBU_PAGE_BOOKMARKS",
        cast: :integer,
        default: "20",
@@ -296,6 +310,16 @@ defmodule Oneiroi.Kumbukumbu do
   def cast_judge(other), do: {:error, "is #{inspect(other)}, expected \"none\" or \"eunomia\""}
 
   @doc false
+  def cast_edges_rebuild("off"), do: {:ok, :off}
+  def cast_edges_rebuild("on"), do: {:ok, :on}
+  def cast_edges_rebuild("swapped"), do: {:ok, :swapped}
+
+  def cast_edges_rebuild(other) do
+    # oneiroi:allow error_site: a config cast's contract is {:error, report_line}, printed at boot (Oneiroi.Config)
+    {:error, "is #{inspect(other)}, expected off, on or swapped"}
+  end
+
+  @doc false
   def cast_tree("ethos"), do: {:ok, :"Elixir.Oneiroi.Ethos"}
 
   # oneiroi:allow error_site: a config cast's contract is {:error, report_line}, printed at boot (Oneiroi.Config)
@@ -316,14 +340,24 @@ defmodule Oneiroi.Kumbukumbu do
 
   @impl Oneiroi.Component
   def children,
-    do: [
-      # What each turn read deliberately, for its input ledger (kumbukumbu#80).
-      Oneiroi.Kumbukumbu.TurnReads,
-      Oneiroi.Kumbukumbu.Projectors.Conversations,
-      Oneiroi.Kumbukumbu.Projectors.Memory,
-      Oneiroi.Kumbukumbu.Projectors.Edges,
-      Oneiroi.Kumbukumbu.Projectors.Reacts
-    ]
+    do:
+      [
+        # What each turn read deliberately, for its input ledger (kumbukumbu#80).
+        Oneiroi.Kumbukumbu.TurnReads,
+        Oneiroi.Kumbukumbu.Projectors.Conversations,
+        Oneiroi.Kumbukumbu.Projectors.Memory,
+        Oneiroi.Kumbukumbu.Projectors.Edges,
+        Oneiroi.Kumbukumbu.Projectors.Reacts
+      ] ++ rebuild()
+
+  # The edges' rebuild (kumbukumbu#129) subscribes only when the operator
+  # has started it: off, no process and no subscription row exist.
+  defp rebuild,
+    do:
+      if(EdgeTables.rebuilding?(),
+        do: [Oneiroi.Kumbukumbu.Projectors.EdgesRebuild],
+        else: []
+      )
 
   @doc "A resolved audience (kumbukumbu#79): kind, id, and optionally participants, visibility and route."
   @spec audience(String.t(), String.t(), keyword()) :: map()

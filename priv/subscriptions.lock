@@ -36,7 +36,7 @@ janus_step_threads           # in production on main before 2026-12-01; eventual
 janus_succession             # in production on main before 2026-12-01
 janus_threads                # in production on main before 2026-12-01
 kumbukumbu_conversations     # in production on main before 2026-12-01
-kumbukumbu_edges_2           # in production on main before 2026-12-01
+kumbukumbu_edges_2           # in production on main before 2026-12-01; retired by kumbukumbu#129 once kumbukumbu_edges_3 is swapped in
 kumbukumbu_memory            # in production on main before 2026-12-01
 kumbukumbu_reacts            # in production on main before 2026-12-01
 nisaba_ledger                # in production on main before 2026-12-01
@@ -61,3 +61,12 @@ xenia_routes                 # in production on main before 2026-12-01
 gaia_workspace               # #169; caught up in production after the 2026-12-02 replay, eventual since 191e4d71
 janus_workspace_roster       # #169; caught up in production after the 2026-12-02 replay, eventual since 191e4d71
 sima_qian_workspace_readers  # #169; caught up in production after the 2026-12-02 replay, eventual since 191e4d71
+
+# Not yet caught up, so not an entry (an entry is a claim that it has):
+# kumbukumbu_edges_3, kumbukumbu#129, the edges' deliberate rebuild.
+# Eventual and from the origin, the rebuild conventions §16 allows: it
+# holds no dispatch while it replays, and it never may be strong until it
+# is listed here. Off until KUMBUKUMBU_EDGES_REBUILD is set on, so no
+# subscription exists before then. Listed here, with the date and the
+# GET /v1/ops/subscriptions read that showed lag 0, in the clean-up change
+# that retires kumbukumbu_edges_2.

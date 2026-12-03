@@ -32,6 +32,34 @@ defmodule Oneiroi.Projection do
     # (conventions §16): replaying the whole log is a cost that grows
     # without bound.
     start_from = Keyword.get(opts, :start_from, :origin)
+    # A deliberate rebuild's knobs (kumbukumbu#129): the event store's
+    # read and checkpoint batching, a pause after each event folded (the
+    # milliseconds a `{module, function}` answers), and whether clients are
+    # told of each fold, which a replay of old events must not do.
+    subscription_opts = Keyword.get(opts, :subscription_opts, [])
+    pace = Keyword.get(opts, :pace)
+    notices = Keyword.get(opts, :notices, true)
+
+    after_update =
+      if notices do
+        quote do
+          # Once the fold has committed, the resident's client is told what
+          # changed (apsu#24); never the data, and never in a way that can
+          # stop the projector.
+          @impl Commanded.Projections.Ecto
+          def after_update(event, metadata, _changes) do
+            alias Oneiroi.Apsu.Notices
+            Notices.projected(unquote(name), event, metadata)
+            Oneiroi.Projection.pace(unquote(pace))
+          end
+        end
+      else
+        quote do
+          @impl Commanded.Projections.Ecto
+          def after_update(_event, _metadata, _changes),
+            do: Oneiroi.Projection.pace(unquote(pace))
+        end
+      end
 
     quote do
       # Atoms rather than aliases, for the reason `Oneiroi.Router` gives:
@@ -43,7 +71,8 @@ defmodule Oneiroi.Projection do
         repo: Module.concat([Oneiroi, Repo]),
         name: unquote(name),
         consistency: unquote(consistency),
-        start_from: unquote(start_from)
+        start_from: unquote(start_from),
+        subscription_opts: unquote(subscription_opts)
 
       import Oneiroi.Projection, only: [fold: 3]
 
@@ -58,14 +87,7 @@ defmodule Oneiroi.Projection do
         {:ok, config}
       end
 
-      # Once the fold has committed, the resident's client is told what
-      # changed (apsu#24); never the data, and never in a way that can
-      # stop the projector.
-      @impl Commanded.Projections.Ecto
-      def after_update(event, metadata, _changes) do
-        alias Oneiroi.Apsu.Notices
-        Notices.projected(unquote(name), event, metadata)
-      end
+      unquote(after_update)
 
       # One event a projector cannot fold never stops the app (2026-11-03,
       # the outage this is the lesson of): see `Oneiroi.Projection.failed/4`.
@@ -227,6 +249,25 @@ defmodule Oneiroi.Projection do
   defp describe(reason) when is_atom(reason), do: inspect(reason)
   defp describe(%{__struct__: module}), do: inspect(module)
   defp describe(_reason), do: "an error term"
+
+  @doc """
+  The pause after an event folded, when the projection names a function
+  answering it (`pace: {module, function}`, milliseconds; kumbukumbu#129):
+  a replay from the origin folds one event after another as fast as the
+  database answers, and a pause spreads that load out. It runs after the
+  fold's transaction has committed, so no connection is held through it.
+  """
+  @spec pace({module(), atom()} | nil) :: :ok
+  def pace(nil), do: :ok
+
+  def pace({module, function}) do
+    case apply(module, function, []) do
+      ms when is_integer(ms) and ms > 0 -> Process.sleep(ms)
+      _none -> :ok
+    end
+
+    :ok
+  end
 
   @doc "The library's `project/3`, with the platform scope set on the connection first."
   defmacro fold(event, metadata, lambda) do

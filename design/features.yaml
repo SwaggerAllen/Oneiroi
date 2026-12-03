@@ -46,7 +46,7 @@ features:
     system: "brain"
   - id: F11
     feature: "Retrieval weighting: considered, returned and used recorded; learned directed edges decaying by their source's turns as seed, not by days; citations as undecayed edges; exploration drawn fresh each turn, its own slot and budget"
-    today: "built (kumbukumbu#46, #52, #53, #54; brain#68); a bookmark's citation counts under her own slug alone (kumbukumbu#126)"
+    today: "built (kumbukumbu#46, #52, #53, #54; brain#68); a bookmark's citation counts under her own slug alone (kumbukumbu#126); the edges' rebuild from the first event, swapped in by the operator, built and off until started (kumbukumbu#129)"
     system: "memory"
   - id: F12
     feature: "Memory agent: silent, holds nothing, records every injection with a reason"
