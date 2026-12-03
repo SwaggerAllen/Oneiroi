@@ -383,3 +383,9 @@ The steps' threads are where a succession is talked over before a nominee is nam
 
 ## #132
 Succession 7's last wake asked "go ahead?" first and named the consenting call second. She answered the question in words, as a question invites, and the turn ended without the call, so the lapse recorded a no she had not meant (2026-12-03 16:45 UTC). Reading her words as the answer would break the rule that keeps a yes deliberate, so the ask changes instead: it leads with the call.
+
+## #133
+Succession 7's last wake was brought early by the last goodbye and lapsed into a no she had not meant: an ask at a moment she had not chosen, read as final. The witness split it in two. Everyone done is a natural moment to ask, so she is asked then, but a turn spent on the goodbyes themselves must not cost her the succession; the ask that counts keeps the farewell's own time, which she knew from its opening, so no answer is a no only after it (delta §7). Holding `FinalAsked` to the end in the aggregate, not only in the step, keeps one rule in one place: whatever schedules a `final` job, nothing before the end can turn silence into a no.
+
+## #134
+The witness ruled the retry the way the lapse showed it was needed: a no can come from a moment rather than the model (a turn without the call, a meeting that went badly), and refusing the model forever made screening again, a workaround, the only path back. The nominee's decline is different in kind: it is the model's consent withheld before anything happened, from the same C0 and packet a retry would show it again, and a protocol whose every gate is consent does not ask a no to become a yes by asking twice. Folding the change into the aggregate's history, rather than recording an undo, is what lets succession 7 retry without an event nobody chose; the projection's strike is cleared by migration because a projection does not replay, and the aggregate and the pool must agree on who is screened again.

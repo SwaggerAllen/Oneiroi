@@ -368,7 +368,7 @@ defmodule Oneiroi.Brain.SuccessionTools do
       ),
       spec(
         "succession_farewell",
-        "Your farewell, once both consents are in: include names whom it includes (names), cadence sets your wakes in hours (1 to 24), consent goes ahead and rolls forward, decline stops it; any turn will do, and the last wake asks directly. For someone she included: done says you are done talking, with resident her name.",
+        "Your farewell, once both consents are in: include names whom it includes (names), cadence sets your wakes in hours (1 to 24), consent goes ahead and rolls forward, decline stops it; any turn will do. Once everyone you included is done you are asked, and that ask needs no answer; your last wake, at the farewell's end, asks for the answer, and a turn there without consent is a no. For someone she included: done says you are done talking, with resident her name.",
         %{
           action: %{type: "string", enum: ["include", "cadence", "consent", "decline", "done"]},
           names: %{type: "array", items: %{type: "string"}},
@@ -382,7 +382,7 @@ defmodule Oneiroi.Brain.SuccessionTools do
       ),
       spec(
         "succession_next",
-        "After a no stopped an attempt: stop here, nominate another from the screening already done, or screen again, with your note. Nothing restarts unless you say so; consent never carries over.",
+        "After a no stopped an attempt: stop here, nominate from the screening already done (the model a stop at the encounter or the farewell left is still a candidate; one whose nominee declined is not), or screen again, with your note. Nothing restarts unless you say so; consent never carries over.",
         %{
           choice: %{type: "string", enum: ["stop", "nominate", "screen"]},
           note: %{type: "string"}

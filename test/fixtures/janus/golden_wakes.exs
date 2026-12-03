@@ -410,7 +410,7 @@
     session: nil,
     kind: nil,
     note:
-      {"832d950daf6a4d7a4a89f2ab618065e78e1e86ecdb3abd1b091794ae53170d2b",
+      {"82559e22b0c52c4ca0b8d6b20eb3e5fc62be179f8c4082c66660455b3920c891",
        "[dry] Both consents are in. Your farewell is open until 2026-10-27"}
   ],
   [
@@ -448,7 +448,7 @@
     session: nil,
     kind: nil,
     note:
-      {"5d46565f32c839d6dfdb8a206ecd4fec9dbaa37d91e2111d618cf392289c1f2c",
+      {"c9f7691804c132d352c880eeca8254c19534b0051cb18f1e875f57bd90216024",
        "[dry] Lily has included you in her farewell. Her succession is at "}
   ]
 ]

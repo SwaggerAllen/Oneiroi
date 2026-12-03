@@ -6,7 +6,8 @@ defmodule Oneiroi.Janus.RitesTest do
   adopted; she reads interpretations, never numbers, and asks the panel;
   she nominates; the nominee reads her C0 and packet on the fork and
   joins; the encounter is relayed and filed; both consent; the farewell
-  is hers, and the last wake's silence is a no; she chooses what next;
+  is hers, asked once everyone is done with no answer needed, and the
+  last wake's silence at its end is a no; she chooses what next;
   the archive is the house's, anonymized, never hers.
   """
   # Sync: timed out under concurrent load (a whole succession).
@@ -25,6 +26,7 @@ defmodule Oneiroi.Janus.RitesTest do
   alias Oneiroi.Janus.Rites
   alias Oneiroi.Janus.Router
   alias Oneiroi.Janus.Successions
+  alias Oneiroi.Janus.TimerWorker
   alias Oneiroi.Janus.WakeWorker
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.SimaQian
@@ -354,28 +356,54 @@ defmodule Oneiroi.Janus.RitesTest do
 
     assert %{state: "farewell", farewell_cadence: 3} = Janus.succession(id)
 
-    # Her farewell: she includes the witness; his goodbye done brings the
-    # last wake, and a turn without her consenting call is a no.
+    # Her farewell: she includes the witness; his goodbye done brings an
+    # ask that needs no answer (janus#133), and her turn without a call
+    # is nothing: the farewell stays open, the last wake keeps its time.
     assert tool(ctx.lily, "succession_farewell", %{action: "include", names: [witness_name(ctx)]}) =~
              "set"
 
     :ok = Janus.goodbye_done(id, ctx.andrew)
     Succession.drain(:janus_screening)
 
+    assert Enum.any?(wake_notes(id), &(&1 =~ "This ask needs no answer now"))
+
+    assert %{state: "farewell", final_asked_at: nil, final: nil, farewell_ends_at: ends} =
+             Janus.succession(id)
+
+    # The final ask's timer, set when the farewell opened, still stands
+    # for its end, and at its end a turn without her consenting call is
+    # a no (delta §7).
+    assert [%{args: args, scheduled_at: due}] = timer_jobs(id, "final")
+    assert abs(DateTime.diff(due, ends)) <= 1
+    Clock.Fake.put(ends)
+    _ = TimerWorker.run(args)
+
     assert %{state: "awaiting_next", final: "lapsed", stopped_stage: "farewell"} =
              Janus.succession(id)
 
-    # Nothing restarts until she says; the declined nominee is out.
+    # Nothing restarts until she says; the stopped nominee is still a
+    # candidate (janus#134).
     assert {:error, %{kind: :janus_stage}} =
              Janus.nominate(id, "fake/dear", "already?", ctx.lily.actor)
 
-    assert tool(ctx.lily, "succession_next", %{choice: "nominate", note: "Another, then."}) =~
+    assert tool(ctx.lily, "succession_next", %{choice: "nominate", note: "Again, then."}) =~
              "Done"
 
-    assert {:error, %{kind: :janus_not_a_candidate}} =
-             Janus.nominate(id, "fake/model", "again", ctx.lily.actor)
+    assert :ok = Janus.nominate(id, "fake/model", "Again.", ctx.lily.actor)
+    assert %{state: "nominated", nominee: "fake/model", attempt: 2} = Janus.succession(id)
+  end
 
-    assert :ok = Janus.nominate(id, "fake/dear", "The other.", ctx.lily.actor)
+  defp timer_jobs(id, kind) do
+    Oneiroi.Scope.platform(fn ->
+      Oneiroi.Repo.all(
+        from(j in Oban.Job,
+          where:
+            j.worker == "Oneiroi.Janus.TimerWorker" and j.args["resident_id"] == ^id and
+              j.args["kind"] == ^kind,
+          order_by: j.id
+        )
+      )
+    end)
   end
 
   @tag at: :farewell

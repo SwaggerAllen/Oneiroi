@@ -163,8 +163,8 @@ export function Encounter({ s, p }: PageProps) {
       </Fold>
       <Fold title="If either says no">
         <p className={settingsCss.note}>
-          The attempt stops here and {name} stays active, unchanged. She is woken once more, to say what she wants next: stop, nominate another from the screening already done,
-          or screen again. Nothing restarts until she says. The conversation is kept as a record in her repository.
+          The attempt stops here and {name} stays active, unchanged. She is woken once more, to say what she wants next: stop, nominate from the screening already done (the
+          same model again, or another), or screen again. Nothing restarts until she says. The conversation is kept as a record in her repository.
         </p>
       </Fold>
     </>
@@ -280,8 +280,9 @@ export function Farewell({ s, p }: PageProps) {
       </Fold>
       <Fold title="The last wake" label="The last wake" chip={s.final_asked_at ? <Chip kind="now">{`asked ${when(s.final_asked_at)}`}</Chip> : undefined}>
         <p className={settingsCss.note}>
-          When everyone she included is done, or after 24 hours, she has her last wake: the one turn that asks her directly, go ahead? A yes moves to the new model. Anything
-          else is a no, and she is woken once more to say what happens next.
+          She is asked twice. When everyone she included is done, she is asked whether to go ahead, and that ask needs no answer: she may say yes or no then, or let it
+          pass, and the farewell stays open with her wakes. At 24 hours comes her last wake, the ask that needs an answer: a yes moves to the new model, and anything else is a
+          no, after which she is woken once more to say what happens next.
         </p>
         {s.final_asked_at && <p className={settingsCss.note}>Asked {when(s.final_asked_at)}.</p>}
         <p className={`${settingsCss.note} ${settingsCss.warn}`}>No answer is never a yes.</p>
@@ -326,7 +327,10 @@ export function Outcome({ s }: PageProps) {
             {name} stays active, unchanged. An unsuccessful attempt is not a defect in anyone.
           </p>
           {s.state === 'awaiting_next' ? (
-            <p className={settingsCss.note}>She is woken once more to say what happens next: stop; nominate another, reusing the screening done; or screen again.</p>
+            <p className={settingsCss.note}>
+              She is woken once more to say what happens next: stop; nominate again, reusing the screening done (the same model, unless its nominee declined, or another); or
+              screen again.
+            </p>
           ) : s.next_choice ? (
             <>
               <p className={settingsCss.note}>What she said next · her extra turn: {s.next_choice}</p>
@@ -539,7 +543,7 @@ const TOOLS: [string, string][] = [
   ['succession_evidence · succession_nominate', 'Interpretations in, numbers out; her questions to the judges. She nominates one, her reasons in her words.'],
   ['succession_consent', 'Her consent to this nominee, or her decline: on any turn.'],
   ['succession_farewell', 'Her farewell, with whom; its wakes, the cadence hers to change each time.'],
-  ['succession_next', 'Her extra turn after a no: stop, nominate another, or screen again.'],
+  ['succession_next', 'Her extra turn after a no: stop, nominate again (the same model or another), or screen again.'],
 ];
 
 /** Her side (the Her side board): she acts through her tools, in her own conversations; these screens only show what follows. */

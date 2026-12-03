@@ -424,7 +424,12 @@ The witness's rulings the screens hold to:
   included, your goodbye; folded, Goodbyes and The last wake. Since when, until when, her
   cadence, whom she included; for you if included, **Go to her chat**
   and **I am done talking**; each included goodbye, talking or done; the
-  last wake and that no answer is never a yes.
+  two asks (janus#133): once everyone she included is done, one that
+  needs no answer, the farewell staying open with her wakes; at 24
+  hours the last wake, the ask that needs one, anything but a yes a no;
+  and that no answer is never a yes. After a no, the encounter's If
+  either says no and the Outcome say she may nominate the same model
+  again or another (janus#134).
 - **Outcome** (`outcome`). At the top, what happened; folded, What is
   kept, the archive and Clear this succession. Rolled forward (or rehearsed, for a dry run),
   or a no, withdrawal or stop with her note; what she said next, and her
