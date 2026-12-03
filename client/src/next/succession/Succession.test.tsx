@@ -865,7 +865,7 @@ describe('C0 and the archive', () => {
     const consents = [{ attempt: 1, party: 'original' as const, yes: true, note: 'Yes.', at: '2026-12-03T10:10:00Z' }];
     view(
       {
-        succession: { ...base, state: 'consenting', attempt: 1, nominee: 'a/mine', nominee_joined_at: '2026-12-03T09:00:00Z', encounter_ended_at: '2026-12-03T10:00:00Z' },
+        succession: { ...base, yours: true, state: 'consenting', attempt: 1, nominee: 'a/mine', nominee_joined_at: '2026-12-03T09:00:00Z', encounter_ended_at: '2026-12-03T10:00:00Z' },
         preparation: { ...prep, consents },
       },
       'encounter',
@@ -884,7 +884,7 @@ describe('C0 and the archive', () => {
     const consents = [{ attempt: 1, party: 'nominee' as const, yes: true, note: 'Yes.', at: '2026-12-03T10:10:00Z' }];
     view(
       {
-        succession: { ...base, state: 'consenting', attempt: 1, nominee: 'a/mine', nominee_joined_at: '2026-12-03T09:00:00Z', encounter_ended_at: '2026-12-03T10:00:00Z' },
+        succession: { ...base, yours: true, state: 'consenting', attempt: 1, nominee: 'a/mine', nominee_joined_at: '2026-12-03T09:00:00Z', encounter_ended_at: '2026-12-03T10:00:00Z' },
         preparation: { ...prep, consents },
       },
       'encounter',
@@ -898,7 +898,7 @@ describe('C0 and the archive', () => {
   it('gives the nominee a turn before they met while it has not joined (janus#145), and none once it has', async () => {
     vi.spyOn(api, 'successionLog').mockResolvedValue({ log: [] });
     const nudge = vi.spyOn(api, 'nudgeNominee').mockResolvedValue(undefined);
-    view({ succession: { ...base, state: 'nominated', attempt: 1, nominee: 'a/mine', nominated_at: '2026-12-03T08:00:00Z' } }, 'encounter');
+    view({ succession: { ...base, yours: true, state: 'nominated', attempt: 1, nominee: 'a/mine', nominated_at: '2026-12-03T08:00:00Z' } }, 'encounter');
     const before = await screen.findByRole('group', { name: 'Before they met' });
     const turn = within(before).getByRole('group', { name: 'Give the nominee a turn' });
     fireEvent.click(within(turn).getByRole('button', { name: 'Give the nominee a turn' }));
@@ -906,7 +906,23 @@ describe('C0 and the archive', () => {
     expect(await within(turn).findByText(/Given: C0 and her packet are served and sent again/)).toBeTruthy();
     cleanup();
 
-    view({ succession: { ...base, state: 'encounter', attempt: 1, nominee: 'a/mine', nominee_joined_at: '2026-12-03T09:00:00Z' } }, 'encounter');
+    view({ succession: { ...base, yours: true, state: 'encounter', attempt: 1, nominee: 'a/mine', nominee_joined_at: '2026-12-03T09:00:00Z' } }, 'encounter');
+    await screen.findByRole('group', { name: 'Before they met' });
+    expect(screen.queryByRole('button', { name: 'Give the nominee a turn' })).toBeNull();
+  });
+
+  it('shows the give-a-turn buttons only to her witness (janus#146): to anyone else, none at the consents or before they met', async () => {
+    vi.spyOn(api, 'successionLog').mockResolvedValue({ log: [] });
+    view(
+      { succession: { ...base, yours: false, state: 'consenting', attempt: 1, nominee: 'a/mine', nominee_joined_at: '2026-12-03T09:00:00Z', encounter_ended_at: '2026-12-03T10:00:00Z' } },
+      'encounter',
+    );
+    await screen.findByRole('group', { name: 'Before they met' });
+    expect(screen.queryByRole('group', { name: 'Give the nominee a turn' })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Give Lily a turn' })).toBeNull();
+    cleanup();
+
+    view({ succession: { ...base, state: 'nominated', attempt: 1, nominee: 'a/mine', nominated_at: '2026-12-03T08:00:00Z' } }, 'encounter');
     await screen.findByRole('group', { name: 'Before they met' });
     expect(screen.queryByRole('button', { name: 'Give the nominee a turn' })).toBeNull();
   });

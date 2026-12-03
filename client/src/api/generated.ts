@@ -1384,6 +1384,8 @@ export interface Succession {
   screening_started_at: string | null;
   state: SuccessionState;
   stopped_stage: string | null;
+  /** Whether you are her witness: the witness's buttons (give a turn) show only then (janus#146). */
+  yours?: boolean;
 }
 
 /** An ended succession's archive: models and judges named (no longer anonymized), served to anyone in the house but never to her. */

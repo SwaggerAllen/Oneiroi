@@ -151,11 +151,11 @@ export function Encounter({ s, p }: PageProps) {
       </Surface>
       <Fold title="Consents" label="Consents" count={`${consents.filter((c) => c.yes).length} of 2`} open={!!s.encounter_ended_at}>
         <Row left={<strong>The nominee</strong>} right={line(consent('nominee'))} />
-        {s.state === 'consenting' && !consent('nominee') && (
+        {s.yours && s.state === 'consenting' && !consent('nominee') && (
           <GiveTurn who="the nominee" asks="its consent ask is sent again" run={(note) => api.nudgeConsent(id, 'nominee', note)} />
         )}
         <Row left={<strong>{name}</strong>} right={line(consent('original'))} />
-        {s.state === 'consenting' && !consent('original') && <GiveTurn who={name} asks="her consent ask is sent again" run={(note) => api.nudgeConsent(id, 'her', note)} />}
+        {s.yours && s.state === 'consenting' && !consent('original') && <GiveTurn who={name} asks="her consent ask is sent again" run={(note) => api.nudgeConsent(id, 'her', note)} />}
         <p className={settingsCss.note}>
           Each is told what they need to decide: who the nominee is, and how the process went, never anyone's judgments. The log records what was shown to each. Yours is not
           asked: it is not a gate.
@@ -164,7 +164,7 @@ export function Encounter({ s, p }: PageProps) {
       <Fold title="Before they met" open={s.state === 'nominated'} chip={before === 2 ? <Chip kind="ok">Done</Chip> : <Chip kind="muted">{`${before} of 2`}</Chip>}>
         <Row left="C0 and her packet served to the nominee" right={read ? <Chip kind="ok">{when(read.at)}</Chip> : <Chip kind="wait">not yet</Chip>} />
         <Row left="The nominee chose to meet her" right={s.nominee_joined_at ? <Chip kind="ok">{when(s.nominee_joined_at)}</Chip> : <Chip kind="wait">not yet</Chip>} />
-        {s.state === 'nominated' && !s.nominee_joined_at && (
+        {s.yours && s.state === 'nominated' && !s.nominee_joined_at && (
           <GiveTurn who="the nominee" asks="C0 and her packet are served and sent again, with the ask to meet her or decline" run={(note) => api.nudgeNominee(id, note)} />
         )}
       </Fold>
