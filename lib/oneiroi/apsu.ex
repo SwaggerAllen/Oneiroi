@@ -416,10 +416,6 @@ defmodule Oneiroi.Apsu do
   @spec operator_queue() :: map()
   defexport(operator_queue(), do: Queue.list())
 
-  @doc "Clears the platform's own open operator item with `key`, if any, closing it done with a note (apsu#31)."
-  @spec clear_operator_item(String.t(), String.t()) :: :ok
-  defexport(clear_operator_item(key, note), do: Queue.clear(key, note))
-
   @doc "Records one of the operator's acts on the platform's machinery (apsu#52): action, subject, facts and never content, by whom."
   @spec record_ops_action(String.t(), String.t(), map(), String.t()) :: :ok
   defexport(record_ops_action(action, subject, facts, by),

@@ -11,10 +11,12 @@ defmodule Oneiroi.Nisaba.Provider.OpenRouter do
   codebase has not taken).
 
   Status classification follows conventions §8: 408, 409, 425, 429 and
-  every 5xx are transport failures (retryable); any other non-2xx is a
+  every 5xx are transport failures (retryable); 402 is the account out of
+  credits (`nisaba_credits_exhausted`, nisaba#30); any other non-2xx is a
   request the provider refused (cancelled). A model's refusal arrives as
   a 200 and is an ordinary result. Every failure leaves here as a sited
-  `Nisaba.Error` (`nisaba_provider_failed` or `nisaba_request_refused`);
+  `Nisaba.Error` (`nisaba_provider_failed`, `nisaba_credits_exhausted` or
+  `nisaba_request_refused`);
   Req's own failure is wrapped by its class, never its message.
   """
   @behaviour Oneiroi.Nisaba.Provider
@@ -331,16 +333,32 @@ defmodule Oneiroi.Nisaba.Provider.OpenRouter do
 
   def tool_calls(_other), do: []
 
-  # The status and the provider's own message ride `reason:` in the
-  # details, which the brain shows on a failed turn (brain#39).
-  defp classify(status, body) when status in @transport_statuses or status >= 500,
+  @doc """
+  A non-200 answer as a sited error: transport statuses and every 5xx
+  retryable (`nisaba_provider_failed`), 402 out of credits
+  (`nisaba_credits_exhausted`, nisaba#30), anything else refused. The
+  status and the provider's own message ride `reason:` in the details,
+  which the brain shows on a failed turn (brain#39); never the request.
+  """
+  @spec classify(integer(), term()) :: {:error, Error.t()}
+  def classify(status, body) when status in @transport_statuses or status >= 500,
     do:
       {:error,
        Error.new(:nisaba_provider_failed, :nisaba_open_router_status_transport,
          reason: {:status, status, summarize(body)}
        )}
 
-  defp classify(status, body),
+  # Out of credits (nisaba#30): OpenRouter's 402, the account short of
+  # what the request could cost. Not a malformed request, and not the
+  # resident's doing: its own kind, so the reader says what to do.
+  def classify(402, body),
+    do:
+      {:error,
+       Error.new(:nisaba_credits_exhausted, :nisaba_open_router_credits,
+         reason: {:status, 402, summarize(body)}
+       )}
+
+  def classify(status, body),
     do:
       {:error,
        Error.new(:nisaba_request_refused, :nisaba_open_router_status_refused,

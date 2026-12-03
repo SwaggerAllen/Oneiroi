@@ -520,6 +520,25 @@ defmodule Oneiroi.Janus.Decision do
     end
   end
 
+  # The nominee's reading turn failed (janus#147): the wake's own, for
+  # the attempt still nominated; a late one for an attempt past is
+  # nothing.
+  def execute(cur, %Commands.FailNomineeReading{} = c) do
+    if cur.state == :nominated and c.actor.kind == :job and
+         to_string(cur.attempt) == to_string(c.attempt),
+       do:
+         stamped(
+           %Events.NomineeReadingFailed{
+             attempt: cur.attempt,
+             model: cur.nominee,
+             reason: c.reason || "failed"
+           },
+           c,
+           cur.episode
+         ),
+       else: []
+  end
+
   # A relay step that carried nothing (janus#125): the relay's own.
   def execute(cur, %Commands.FailEncounterStep{} = c) do
     if cur.state == :encounter and c.actor.kind == :job,
@@ -1012,6 +1031,7 @@ defmodule Oneiroi.Janus.Decision do
   def apply(cur, %Events.ConsentNudged{}), do: cur
   def apply(cur, %Events.NomineeNudged{}), do: cur
   def apply(cur, %Events.EncounterStepFailed{}), do: cur
+  def apply(cur, %Events.NomineeReadingFailed{}), do: cur
 
   def apply(cur, %Events.ConsentGiven{} = e),
     do: %{cur | consents: Map.put(cur.consents, e.party, true)}

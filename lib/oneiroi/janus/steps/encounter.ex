@@ -85,22 +85,10 @@ defmodule Oneiroi.Janus.Steps.Encounter do
     }
   end
 
-  @doc "The operator item a failed reading wake is raised under, one an attempt (janus#141)."
-  @spec reading_key(String.t(), term(), String.t()) :: String.t()
-  def reading_key(resident_id, episode, attempt),
-    do: "janus-reading-#{resident_id}-#{episode}-#{attempt}"
-
   @impl true
   # The encounter happens in a thread of each side's own (janus#19),
   # private as to its words as free time is, never her main chat.
   def handle(%Events.NomineeJoined{episode: e, attempt: a, model: model}, %{id: id, row: row}) do
-    # A reading failure raised for this attempt is past (janus#141).
-    :ok =
-      Oneiroi.Apsu.clear_operator_item(
-        reading_key(id, e, to_string(a || 0)),
-        "the nominee joined the encounter"
-      )
-
     sessions =
       with {:ok, hers} <- session(id),
            {:ok, theirs} <- session(row.copy_id) do

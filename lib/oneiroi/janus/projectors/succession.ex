@@ -841,6 +841,8 @@ defmodule Oneiroi.Janus.Projectors.Succession do
       nominated_note: e.note,
       nominated_at: e.at,
       nominee_joined_at: nil,
+      reading_failed_at: nil,
+      reading_failure: nil,
       encounter_ended_at: nil,
       encounter_ended_how: nil,
       farewell_opened_at: nil,
@@ -858,11 +860,30 @@ defmodule Oneiroi.Janus.Projectors.Succession do
   end)
 
   fold(%Events.NomineeJoined{} = e, _metadata, fn multi ->
-    set(multi, e, state: "encounter", nominee_joined_at: e.at, met_at: e.at)
+    set(multi, e,
+      state: "encounter",
+      nominee_joined_at: e.at,
+      met_at: e.at,
+      reading_failed_at: nil,
+      reading_failure: nil
+    )
+  end)
+
+  # The nominee's reading turn failed (janus#147): shown before they
+  # met until it answers, is given a turn, or a new attempt starts.
+  fold(%Events.NomineeReadingFailed{} = e, _metadata, fn multi ->
+    set(multi, e, reading_failed_at: e.at, reading_failure: e.reason)
+  end)
+
+  # Her witness gives it a turn (janus#145): the reading is served again,
+  # so the failure is past (janus#147).
+  fold(%Events.NomineeNudged{} = e, _metadata, fn multi ->
+    set(multi, e, reading_failed_at: nil, reading_failure: nil)
   end)
 
   fold(%Events.NomineeDeclined{} = e, _metadata, fn multi ->
     multi
+    |> set(e, reading_failed_at: nil, reading_failure: nil)
     |> consent(e, "nominee", false)
     |> Multi.update_all(
       :pool_out,

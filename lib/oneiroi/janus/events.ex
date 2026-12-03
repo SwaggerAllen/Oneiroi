@@ -714,6 +714,16 @@ defmodule Oneiroi.Janus.Events do
       export: false
   end
 
+  defmodule NomineeReadingFailed do
+    # The nominee's reading turn failed (janus#147), its reason a kind
+    # (`nisaba_credits_exhausted`, `brain_turn_failed`), never words:
+    # shown to her witness until the nominee answers or is given a turn.
+    use Oneiroi.Event,
+      version: 1,
+      fields: [:id, :episode, :attempt, :model, :reason],
+      export: false
+  end
+
   defmodule EncounterStepFailed do
     # A relay step that ended without carrying a reply (janus#125), its
     # reason a kind, never words: recorded, never silent.

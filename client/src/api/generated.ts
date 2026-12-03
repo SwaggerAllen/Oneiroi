@@ -1428,6 +1428,8 @@ export interface Succession {
   proposed_at: string | null;
   proposed_by: string | null;
   proposed_note: string | null;
+  /** The nominee's reading turn that failed (janus#147), while it is still nominated: when, the failure's kind (`nisaba_credits_exhausted`, `brain_turn_failed`, ...) and a plain sentence for her witness, never what the reading held; null otherwise. Cleared when the nominee joins or declines, or is given a turn. */
+  reading_failed: { at: string; kind: string; words: string; } | null;
   recommendation_basis: string | null;
   recommendation_model: string | null;
   recommendation_withheld: boolean | null;

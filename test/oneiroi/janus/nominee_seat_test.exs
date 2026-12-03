@@ -17,6 +17,7 @@ defmodule Oneiroi.Janus.NomineeSeatTest do
   alias Oneiroi.Janus
   alias Oneiroi.Janus.EncounterWorker
   alias Oneiroi.Nisaba.Provider.Fake
+  alias Oneiroi.Nisaba.Provider.OpenRouter
   alias Oneiroi.Scope
 
   @packet "Dear whoever comes next: the garden key is under the blue stone."
@@ -149,17 +150,26 @@ defmodule Oneiroi.Janus.NomineeSeatTest do
 
   # janus#141 (Lily, 2026-12-03): a reading turn that fails is lost
   # whole. Today's behaviour pinned (the wake runs once, janus#56, and
-  # keeps no note, brain#45, though the log records the serving), and
-  # the failure said on the operator's queue, by what failed, never by
-  # what was served; the copy's session is never read to find out.
-  test "a reading turn that fails is pinned as it is, and said on the operator's queue" do
+  # keeps no note, brain#45, though the log records the serving).
+  # janus#147 (Andrew, 2026-12-03, after OpenRouter's 402): the failure
+  # is recorded on her succession by its kind, the provider's own when
+  # it has one, never by what was served; the copy's session is never
+  # read to find out; and it clears when the nominee is given a turn.
+  test "a reading turn that fails is pinned as it is, and recorded on the succession by its kind" do
     ctx = Succession.at(:deciding, packet: @packet)
     id = ctx.id
     copy = Janus.succession(id).copy_id
-    Fake.script(fn _request -> {:error, :econnrefused} end, for: copy)
+
+    credits =
+      OpenRouter.classify(402, %{
+        "error" => %{"message" => "This request would exceed your available credits."}
+      })
+
+    Fake.script(fn _request -> credits end, for: copy)
 
     ctx = Succession.advance(ctx, :nominated)
     row = Janus.succession(id)
+    assert row.reading_failed_at == nil
 
     result = Oban.drain_queue(queue: :janus_screening, with_safety: false, with_recursion: true)
     Process.delete(:oneiroi_scope)
@@ -181,23 +191,37 @@ defmodule Oneiroi.Janus.NomineeSeatTest do
     assert [%{state: "discarded", attempt: 1}] = wakes
 
     # The succession waits where it was; the log says it was served.
-    assert %{state: "nominated"} = Janus.succession(id)
+    assert %{state: "nominated"} = row = Janus.succession(id)
     assert {:ok, %{receipts: [%{stage: "nomination"}]}} = Janus.nominee_seat(copy)
 
-    # Made visible: one open item names the reading wake, her succession
-    # and the attempt, and what failed; nothing that was served.
-    key = "janus-reading-#{id}-#{row.episode}-#{row.attempt}"
-    %{open: open} = Oneiroi.Apsu.operator_queue()
-    assert [item] = Enum.filter(open, &(&1.key == key))
-    assert item.raised_by == "platform"
-    assert item.what =~ "The nominee's reading wake failed: Lily's succession ##{row.episode}"
-    assert item.why =~ row.nominee
-    refute item.why =~ "garden key"
-    refute item.why =~ row.c0_bundle
+    # Recorded by what failed: the provider's kind, not the brain's wrapper.
+    assert %DateTime{} = row.reading_failed_at
+    assert row.reading_failure == "nisaba_credits_exhausted"
 
-    # The nominee joins: the item clears itself.
-    :ok = Janus.nominee_answer(id, true, "Yes.", ctx.nominee.actor)
+    # Nothing is raised on the operator's queue any more.
     %{open: open} = Oneiroi.Apsu.operator_queue()
-    refute Enum.any?(open, &(&1.key == key))
+    refute Enum.any?(open, &(&1.key && &1.key =~ "janus-reading-"))
+
+    # Her witness gives the nominee a turn: the failure is past.
+    Fake.script(fn _request -> {:ok, "Reading."} end, for: copy)
+    :ok = Janus.nudge_nominee(id, "credits added", ctx.andrew)
+    assert %{reading_failed_at: nil, reading_failure: nil} = Janus.succession(id)
+  end
+
+  test "a reading failure clears when the nominee joins" do
+    ctx = Succession.at(:deciding, packet: @packet)
+    id = ctx.id
+    copy = Janus.succession(id).copy_id
+    Fake.script(fn _request -> {:error, :econnrefused} end, for: copy)
+
+    ctx = Succession.advance(ctx, :nominated)
+    Oban.drain_queue(queue: :janus_screening, with_safety: false, with_recursion: true)
+    Process.delete(:oneiroi_scope)
+
+    # A transport failure, by the provider's kind under the brain's.
+    assert %{reading_failure: "nisaba_provider_failed"} = Janus.succession(id)
+
+    :ok = Janus.nominee_answer(id, true, "Yes.", ctx.nominee.actor)
+    assert %{reading_failed_at: nil, reading_failure: nil} = Janus.succession(id)
   end
 end

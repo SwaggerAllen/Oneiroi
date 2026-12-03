@@ -130,6 +130,7 @@ export function Encounter({ s, p }: PageProps) {
   const consent = (party: 'original' | 'nominee') => consents.find((c) => c.party === party);
   const line = (c: ReturnType<typeof consent>) => (c ? <Chip kind={c.yes ? 'ok' : 'stop'}>{`${c.yes ? 'yes' : 'no'} · ${when(c.at)}`}</Chip> : <Chip kind="wait">not yet</Chip>);
   const before = [read, s.nominee_joined_at].filter(Boolean).length;
+  const readingFailed = s.state === 'nominated' ? s.reading_failed : null;
   return (
     <>
       <PageHead
@@ -161,7 +162,18 @@ export function Encounter({ s, p }: PageProps) {
           asked: it is not a gate.
         </p>
       </Fold>
-      <Fold title="Before they met" open={s.state === 'nominated'} chip={before === 2 ? <Chip kind="ok">Done</Chip> : <Chip kind="muted">{`${before} of 2`}</Chip>}>
+      <Fold
+        title="Before they met"
+        open={s.state === 'nominated'}
+        chip={readingFailed ? <Chip kind="stop">reading failed</Chip> : before === 2 ? <Chip kind="ok">Done</Chip> : <Chip kind="muted">{`${before} of 2`}</Chip>}
+      >
+        {readingFailed && (
+          // The nominee's reading turn that failed (janus#147, client#29): the server's words and when, never what the reading held; the give-a-turn sits right under it.
+          <section className={settingsCss.cardWitness} aria-label="The nominee's reading failed">
+            <Row left={<strong>The nominee's reading failed</strong>} right={<Chip kind="stop">{when(readingFailed.at)}</Chip>} />
+            <p className={`${settingsCss.note} ${settingsCss.warn}`}>{readingFailed.words}</p>
+          </section>
+        )}
         <Row left="C0 and her packet served to the nominee" right={read ? <Chip kind="ok">{when(read.at)}</Chip> : <Chip kind="wait">not yet</Chip>} />
         <Row left="The nominee chose to meet her" right={s.nominee_joined_at ? <Chip kind="ok">{when(s.nominee_joined_at)}</Chip> : <Chip kind="wait">not yet</Chip>} />
         {s.yours && s.state === 'nominated' && !s.nominee_joined_at && (

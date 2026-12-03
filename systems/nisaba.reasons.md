@@ -131,3 +131,5 @@ A strong dispatch waits on every strong handler there is, not on the ones that r
 ## #29
 "Not recorded" was false: the event was in the log, so the cost was never lost, and failing the call threw away a reply the witness had paid for. A failure line that says neither which call nor what it waited on sends whoever reads it to the database to find out, which is the read the line exists to spare. Sending a record again is only safe when a second copy cannot count twice, so the aggregate remembers the refs it has recorded.
 
+## #30
+A 402 is not a malformed request: nothing about the request was wrong, and the remedy is the witness's (add credits), not a fix to the code. Read as `nisaba_request_refused`, the reading wake's failure looked like a bad request and told nobody what to do. Its own kind lets every reader name the cause and the remedy in plain words.

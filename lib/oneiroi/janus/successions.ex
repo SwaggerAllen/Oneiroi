@@ -32,7 +32,6 @@ defmodule Oneiroi.Janus.Successions do
   alias Oneiroi.Janus.Readiness
   alias Oneiroi.Janus.Rites
   alias Oneiroi.Janus.Steps
-  alias Oneiroi.Janus.Steps.Encounter
   alias Oneiroi.Janus.Steps.Next
   alias Oneiroi.Janus.Store
   alias Oneiroi.Janus.Succession
@@ -968,52 +967,61 @@ defmodule Oneiroi.Janus.Successions do
     do: match?(%{state: state} when state in ["open", "forked"], status(resident_id))
 
   @doc """
-  The nominee's reading wake failed (janus#141): logged, and raised on
-  the operator's queue (apsu#31) once for the attempt, naming her
-  succession, the attempt, the nominee and what failed, by its kind;
-  never the note, and never read from the copy's session. Cleared when
-  the nominee joins (`Steps.Encounter`).
+  The nominee's reading wake failed (janus#141, #147): logged, and
+  recorded on her succession (`NomineeReadingFailed`) by what failed,
+  its kind, never the note, and never read from the copy's session. The
+  succession's read carries it to her witness's "Before they met" until
+  the nominee answers or is given a turn.
   """
   @spec reading_failed(String.t(), String.t(), term()) :: :ok
   def reading_failed(resident_id, attempt, reason) do
-    row = status(resident_id)
-    episode = row && row.episode
-    model = row && row.nominee
-    name = resident_name(resident_id)
     kind = failure_kind(reason)
 
     Logger.error(
-      "janus: the nominee's reading wake failed (#{name}'s succession ##{episode}, attempt #{attempt})",
+      "janus: the nominee's reading wake failed (attempt #{attempt}, #{kind})",
       error_kind: :janus_reading_failed,
       error_site: :janus_reading_wake_failed,
       error_cause: kind
     )
 
-    {:ok, _number} =
-      Oneiroi.Apsu.raise_operator_item(
-        %{
-          what:
-            "The nominee's reading wake failed: #{name}'s succession ##{episode}, attempt #{attempt}",
-          why:
-            "The nominee (#{model || "the copy"}) was woken to read C0 and her packet before it is asked to join, and that turn failed (#{kind}). The copy has not been shown them: a failed turn keeps no note (brain#45) and the wake runs once (janus#56), though the disclosure log records the serving. Once the encounter is underway, her witness's turn there serves the reading again (janus#136); before the nominee joins, nothing resends it.",
-          key: Encounter.reading_key(resident_id, episode, attempt)
-        },
-        "platform"
-      )
+    command = %Commands.FailNomineeReading{
+      actor: Actor.new(:job, "janus"),
+      at: Clock.now(),
+      id: resident_id,
+      attempt: attempt,
+      reason: kind
+    }
 
-    :ok
+    case Rites.step_act(resident_id, command) do
+      :ok ->
+        :ok
+
+      {:error, error} ->
+        Logger.error("janus: the nominee's reading failure was not recorded",
+          error_kind: :janus_reading_failed,
+          error_site: :janus_reading_failure_unrecorded,
+          error_cause: Oneiroi.Error.describe(error)
+        )
+
+        :ok
+    end
+  end
+
+  # What failed, by its kind: the provider's own when the brain's failed
+  # turn carries it (`nisaba_credits_exhausted: 402 ...`, nisaba#30), so
+  # the witness reads the cause and not the wrapper.
+  defp failure_kind(%{kind: kind, details: details}) when is_atom(kind) and is_list(details) do
+    with reason when is_binary(reason) <- Keyword.get(details, :reason),
+         [inner] <- Regex.run(~r/\A(nisaba_[a-z_]+)(?::|\z)/, reason, capture: :all_but_first) do
+      inner
+    else
+      _none -> Atom.to_string(kind)
+    end
   end
 
   defp failure_kind(%{kind: kind}) when is_atom(kind), do: Atom.to_string(kind)
   defp failure_kind(kind) when is_atom(kind), do: Atom.to_string(kind)
-  defp failure_kind(_reason), do: "a failure"
-
-  defp resident_name(resident_id) do
-    case AgathosDaimon.fetch(resident_id) do
-      {:ok, %{name: name}} -> name
-      :error -> resident_id
-    end
-  end
+  defp failure_kind(_reason), do: "failed"
 
   @doc "She freezes C0, with her note."
   @spec freeze_c0(String.t(), String.t(), Actor.t()) :: :ok | {:error, term()}

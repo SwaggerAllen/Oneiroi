@@ -18,6 +18,15 @@ const nominated = at('nominated', { nominee: 'a/mine', nominated_at: '2026-11-30
 
 export const EvidenceNothingServed: Story = { args: { s: deciding }, parameters: env({ api: reads(deciding, prep, { successionLog: { log: [] }, room: { room: null } }) }), render: (a) => <Evidence {...a} /> };
 export const EncounterWaiting: Story = { args: { s: nominated }, parameters: env({ api: reads(nominated) }), render: (a) => <Encounter {...a} /> };
+// The nominee's reading turn failed on OpenRouter's 402 (janus#147, client#29): the fold opens on the server's words, the turn to give right under them.
+const readingFailed = at('nominated', {
+  yours: true,
+  nominee: 'a/mine',
+  nominated_at: '2026-12-03T08:00:00Z',
+  attempt: 1,
+  reading_failed: { at: '2026-12-03T08:01:00Z', kind: 'nisaba_credits_exhausted', words: "The nominee's reading couldn't run: OpenRouter is out of credits. Add credits, then give the nominee a turn." },
+});
+export const EncounterReadingFailed: Story = { args: { s: readingFailed }, parameters: env({ api: reads(readingFailed) }), render: (a) => <Encounter {...a} /> };
 export const EncounterConsented: Story = {
   args: {
     s: at('consenting', { yours: true, nominee: 'a/mine', nominee_joined_at: 'x', encounter_ended_at: '2026-11-30T09:00:00Z', attempt: 1 }),

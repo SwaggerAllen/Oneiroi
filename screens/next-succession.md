@@ -456,7 +456,12 @@ The witness's rulings the screens hold to:
   (janus#144). Before they met is open while the nominee has neither
   joined nor declined, with **Give the nominee a turn**: C0 and her
   packet are served and sent again, a second serving in the log
-  (janus#145; client#28).
+  (janus#145; client#28). When the nominee's reading turn failed
+  (janus#147), Before they met leads with **The nominee's reading
+  failed**: the server's words (for OpenRouter's 402, out of credits,
+  add credits and give the nominee a turn) and when, prominent, its chip
+  **reading failed**, with **Give the nominee a turn** right under it
+  (client#29).
 - **Farewell** (`farewell`). At the top, the farewell and, for you if
   included, your goodbye; folded, Goodbyes and The last wake. Since when, until when, her
   cadence, whom she included; for you if included, **Go to her chat**

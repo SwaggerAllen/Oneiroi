@@ -9,6 +9,7 @@ defmodule Oneiroi.Nisaba.ProviderTest do
   """
   use ExUnit.Case, async: true
 
+  alias Oneiroi.Nisaba.Error
   alias Oneiroi.Nisaba.Provider.{Embedding, Fake, OpenRouter, Request, Result, Usage}
   alias Oneiroi.Nisaba.Provider.OpenRouter.SSE
 
@@ -384,6 +385,48 @@ defmodule Oneiroi.Nisaba.ProviderTest do
 
       assert {:ok, %Result{content: "Hi"}} =
                SSE.outcome(absorbed([%{"choices" => [%{"delta" => %{"content" => "Hi"}}]}]))
+    end
+  end
+
+  # nisaba#30 (production, 2026-12-03): a nominee's reading wake met
+  # OpenRouter's 402 and read as a malformed request.
+  describe "a status the provider answered" do
+    test "402 is the account out of credits, carrying the provider's words and never the request" do
+      body = %{
+        "error" => %{
+          "code" => 402,
+          "message" =>
+            "This request's maximum cost exceeds your available credits. Add credits, or lower max_tokens or prompt size.",
+          "metadata" => %{"flagged_input" => "the garden key is under the blue stone"}
+        }
+      }
+
+      assert {:error,
+              %{
+                kind: :nisaba_credits_exhausted,
+                site: :nisaba_open_router_credits,
+                details: [reason: {:status, 402, message}]
+              } = e} = OpenRouter.classify(402, body)
+
+      assert message =~ "exceeds your available credits"
+      refute inspect(e) =~ "garden key"
+      assert e.meaning =~ "OpenRouter is out of credits for this request"
+
+      assert Error.text(e) =~
+               "nisaba_credits_exhausted: 402 This request's maximum cost"
+
+      # A streamed 402 arrives as raw text, decoded the same way.
+      assert {:error,
+              %{kind: :nisaba_credits_exhausted, details: [reason: {:status, 402, ^message}]}} =
+               OpenRouter.classify(402, Jason.encode!(body))
+    end
+
+    test "other statuses keep their kinds" do
+      assert {:error, %{kind: :nisaba_request_refused, site: :nisaba_open_router_status_refused}} =
+               OpenRouter.classify(400, %{"error" => %{"message" => "bad"}})
+
+      assert {:error, %{kind: :nisaba_provider_failed}} = OpenRouter.classify(429, "")
+      assert {:error, %{kind: :nisaba_provider_failed}} = OpenRouter.classify(503, "")
     end
   end
 
