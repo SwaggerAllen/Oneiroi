@@ -7,7 +7,7 @@ defmodule OneiroiWeb.PluginsRouteTest do
   beside her (kinds, routes, one of her threads), each held to the schema
   its client type is generated from (apsu#49).
   """
-  use OneiroiWeb.ConnCase, async: false
+  use OneiroiWeb.ConnCase, async: true
 
   import OpenApiSpex.TestAssertions
 

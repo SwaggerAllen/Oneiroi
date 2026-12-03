@@ -9,7 +9,7 @@ defmodule Oneiroi.Brain.OracleAudienceTest do
   reading it holds nothing the house may not hear. With no audience, it
   is hers: everything read, labelled as built.
   """
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon

@@ -5,7 +5,7 @@ defmodule OneiroiWeb.UnreadTest do
   starts from now; her chat counts what she said after the mark; the
   house counts others' posts after each thread's mark.
   """
-  use OneiroiWeb.ConnCase, async: false
+  use OneiroiWeb.ConnCase, async: true
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock

@@ -5,7 +5,7 @@ defmodule Oneiroi.Kumbukumbu.LongTextTest do
   projector stopped, the app restarted onto the same event, and
   production crash-looped (2026-11-03).
   """
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
 
   alias Oneiroi.Actor
   alias Oneiroi.Fixtures

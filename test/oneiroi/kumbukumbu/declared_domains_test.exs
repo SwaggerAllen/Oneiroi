@@ -6,7 +6,7 @@ defmodule Oneiroi.Kumbukumbu.DeclaredDomainsTest do
   naming one it does not are refused, naming what is declared; the
   common room always passes.
   """
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon

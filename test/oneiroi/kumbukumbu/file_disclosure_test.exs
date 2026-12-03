@@ -7,7 +7,7 @@ defmodule Oneiroi.Kumbukumbu.FileDisclosureTest do
   judge, and never the delivering turn's context; her own words beside
   a copy keep the turn's path. Both directions, and the laundering case.
   """
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon

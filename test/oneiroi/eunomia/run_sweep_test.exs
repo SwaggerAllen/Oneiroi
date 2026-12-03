@@ -1,6 +1,6 @@
 defmodule Oneiroi.Eunomia.RunSweepTest do
   @moduledoc "A run whose node died mid-answer ends (eunomia#30): Lifeline discards its orphaned one-attempt job, and the sweep fails every running run whose job is no longer live, and no other."
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
 
   import Ecto.Query, only: [from: 2]
 

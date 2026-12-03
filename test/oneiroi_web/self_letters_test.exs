@@ -1,6 +1,6 @@
 defmodule OneiroiWeb.SelfLettersTest do
   @moduledoc "The self-conversation over HTTP (spec §12, P41): the witness reads the letters and the read leaves a receipt; another account sees nothing."
-  use OneiroiWeb.ConnCase, async: false
+  use OneiroiWeb.ConnCase, async: true
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon

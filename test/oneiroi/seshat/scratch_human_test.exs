@@ -1,6 +1,6 @@
 defmodule Oneiroi.Seshat.ScratchHumanTest do
   @moduledoc "Two kinds (seshat#33): scratch/ holds temporary workshop state the resident writes and removes; human/ holds the witness's own documents, which the resident reads and never writes. Only these two are removable, and the removal is recorded with its actor."
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
 
   alias Oneiroi.Actor
   alias Oneiroi.Brain.Tools

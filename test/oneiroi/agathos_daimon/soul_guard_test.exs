@@ -6,7 +6,7 @@ defmodule Oneiroi.AgathosDaimon.SoulGuardTest do
   structure smuggled into a line, a missing line and a change too soon
   after the last are refused, and nothing is written.
   """
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon

@@ -5,7 +5,7 @@ defmodule Oneiroi.Sunna.FreeTimeContinueTest do
   turn a job, until it ends in words with nothing to call, the budget is
   spent, or the slot's turns are; without one, free time is one turn.
   """
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
 
   import Ecto.Query, only: [from: 2]
 

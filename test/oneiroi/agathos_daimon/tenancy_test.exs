@@ -1,6 +1,6 @@
 defmodule Oneiroi.AgathosDaimon.TenancyTest do
   @moduledoc "Two residents seeded; nothing bleeds through the projections (conventions §12)."
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
 
   alias Oneiroi.AgathosDaimon.Commands.MintId
   alias Oneiroi.AgathosDaimon.Router

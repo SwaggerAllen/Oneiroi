@@ -1,6 +1,6 @@
 defmodule OneiroiWeb.EdgeSecretsTest do
   @moduledoc "Every credential a request carries is wrapped before it crosses a system boundary."
-  use OneiroiWeb.ConnCase, async: false
+  use OneiroiWeb.ConnCase, async: true
 
   # A crash report prints the arguments of the frame that raised. On
   # 2026-11-01 that frame held a clone URL with Lily's read token, and

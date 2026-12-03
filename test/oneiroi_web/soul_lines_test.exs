@@ -1,6 +1,6 @@
 defmodule OneiroiWeb.SoulLinesTest do
   @moduledoc "The soul's lines over HTTP: the witness reads them in order with their numbers; another account sees nothing."
-  use OneiroiWeb.ConnCase, async: false
+  use OneiroiWeb.ConnCase, async: true
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon

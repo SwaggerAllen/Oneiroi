@@ -6,7 +6,7 @@ defmodule OneiroiWeb.ChatGPTImportTest do
   the memories and gaps in a report filed in the library; an archive
   naming a path outside itself refused.
   """
-  use OneiroiWeb.ConnCase, async: false
+  use OneiroiWeb.ConnCase, async: true
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock

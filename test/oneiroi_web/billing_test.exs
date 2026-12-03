@@ -5,7 +5,7 @@ defmodule OneiroiWeb.BillingTest do
   driving the subscription: a checkout starts it, an invoice renews it, a
   subscription ended cancels it into custody, never a deletion.
   """
-  use OneiroiWeb.ConnCase, async: false
+  use OneiroiWeb.ConnCase, async: true
 
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Fixtures

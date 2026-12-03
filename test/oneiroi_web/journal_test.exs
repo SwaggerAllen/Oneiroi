@@ -1,6 +1,6 @@
 defmodule OneiroiWeb.JournalTest do
   @moduledoc "The journal over HTTP: days, one day, an entry, a todo done."
-  use OneiroiWeb.ConnCase, async: false
+  use OneiroiWeb.ConnCase, async: true
 
   alias Oneiroi.Fixtures
 

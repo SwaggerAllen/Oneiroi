@@ -1,6 +1,6 @@
 defmodule OneiroiWeb.MalformedIdsTest do
   @moduledoc "A malformed number in the path is refused by name at the edge (apsu#43): never read as 0, never a 500."
-  use OneiroiWeb.ConnCase, async: false
+  use OneiroiWeb.ConnCase, async: true
 
   alias Oneiroi.Fixtures
   alias OneiroiWeb.Plugs.Ids

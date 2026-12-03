@@ -5,7 +5,7 @@ defmodule OneiroiWeb.WorkspaceChannelTest do
   notice naming the path, never its words; the house's own witness, off
   the roster, cannot join, and a witness who leaves stops hearing it.
   """
-  use OneiroiWeb.ChannelCase, async: false
+  use OneiroiWeb.ChannelCase, async: true
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon

@@ -6,7 +6,7 @@ defmodule OneiroiWeb.DigestRoutesTest do
   the asking conversation. One open at a time, each covering from the
   last one's asking.
   """
-  use OneiroiWeb.ConnCase, async: false
+  use OneiroiWeb.ConnCase, async: true
 
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock

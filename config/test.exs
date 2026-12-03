@@ -144,9 +144,9 @@ config :oneiroi, Oneiroi.Commanded,
 # dispatch folds its strong subscriptions itself, and every other fold
 # lands on that test's sandboxed connection (`Oneiroi.SandboxCallers`,
 # conventions §17, apsu#47), so a test that drives them can run async.
-# Off until the shared subscriptions stop stalling under CI (apsu#47, 2026-12-02):
-# the async suite's machinery stays in the code, the files run sync.
-config :oneiroi, :sandbox_callers, false
+# Off for a day (2026-12-02) after the shared subscriptions stalled on CI;
+# on again since their checkpoints are batched (apsu#50).
+config :oneiroi, :sandbox_callers, true
 
 # Each subscription writes its checkpoint every 50 events, or once 50 ms
 # pass without one, not after every event (apsu#50): forty-eight

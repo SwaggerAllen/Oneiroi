@@ -6,7 +6,7 @@ defmodule Oneiroi.Sunna.FreeTimeWakeTest do
   pass runs (it joins that pass), never on a spent line; and one-off
   slots run once on top of the standing list, which they never change.
   """
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
   use Oban.Testing, repo: Oneiroi.Repo
 
   alias Oneiroi.Actor

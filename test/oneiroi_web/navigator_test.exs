@@ -6,7 +6,7 @@ defmodule OneiroiWeb.NavigatorTest do
   the scenes as rows with their days' `complete` (seshat#52), and the
   per-day density (kumbukumbu#58).
   """
-  use OneiroiWeb.ConnCase, async: false
+  use OneiroiWeb.ConnCase, async: true
 
   import OpenApiSpex.TestAssertions
 

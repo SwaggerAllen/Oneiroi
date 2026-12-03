@@ -5,7 +5,7 @@ defmodule Oneiroi.Seshat.SuccessionCitationsTest do
   parsed and read as it stood, for a member on its roster alone; refused
   to anyone else, and to everyone once the workspace is removed.
   """
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon

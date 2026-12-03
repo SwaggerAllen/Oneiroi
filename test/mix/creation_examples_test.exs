@@ -1,6 +1,6 @@
 defmodule Mix.Tasks.Oneiroi.Creation.ExamplesTest do
   @moduledoc "agathos-daimon#41: the examples task writes the generator's drafts and the prompt to its folder, on the fake provider here and only ever on a real one by an operator; a run that stops short writes nothing."
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
 
   alias Mix.Tasks.Oneiroi.Creation.Examples
   alias Oneiroi.Actor

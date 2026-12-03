@@ -7,7 +7,7 @@ defmodule Oneiroi.HouseCheckinsTest do
   on no turn; the witness's reply wakes the whole house, and after it
   the beats hold the talk.
   """
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
   use Oban.Testing, repo: Oneiroi.Repo
 
   alias Oneiroi.Actor

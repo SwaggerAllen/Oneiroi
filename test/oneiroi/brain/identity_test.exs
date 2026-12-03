@@ -1,6 +1,6 @@
 defmodule Oneiroi.Brain.IdentityTest do
   @moduledoc "The brain and the identity files: the prefix, first contact on the first turn, the formation line, the soul-edit tools, drafting."
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon

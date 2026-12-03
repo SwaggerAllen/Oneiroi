@@ -5,7 +5,7 @@ defmodule Oneiroi.Sunna.FreeTimeSlotOnceTest do
   running on, recorded as run and never as failed; and while one tick is
   running a slot, another tick does not open it again.
   """
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
   use Oban.Testing, repo: Oneiroi.Repo
 
   alias Oneiroi.Actor

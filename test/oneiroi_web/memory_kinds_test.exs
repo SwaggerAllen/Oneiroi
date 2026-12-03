@@ -6,7 +6,7 @@ defmodule OneiroiWeb.MemoryKindsTest do
   owns is asked of it through the records port, and one that is not
   there is refused by name. Synthetic residents only.
   """
-  use OneiroiWeb.ConnCase, async: false
+  use OneiroiWeb.ConnCase, async: true
 
   alias Oneiroi.Actor
   alias Oneiroi.Eunomia

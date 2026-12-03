@@ -7,7 +7,7 @@ defmodule Oneiroi.AgathosDaimon.HouseHoldTest do
   force the house opens. Her own letters between her conversations are
   not the house's, and stay hers.
   """
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon

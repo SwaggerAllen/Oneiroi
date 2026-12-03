@@ -5,7 +5,7 @@ defmodule Oneiroi.Kumbukumbu.MainSessionTest do
   oldest the brain opened, and a session an adapter opens, Claude Code's
   included, can never become it, however new it is.
   """
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
 
   alias Commanded.Event.Upcaster
   alias Oneiroi.Actor

@@ -1,6 +1,6 @@
 defmodule Oneiroi.Kumbukumbu.MadeleineTest do
   @moduledoc "The madeleine: one adjacent, unheard bookmark a turn, gated by nearness, the index, the recall log, pins and the limits; the index's marks by label."
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock

@@ -7,7 +7,7 @@ defmodule Oneiroi.Sunna.BackfillTest do
   with his list and hers; domain_tag reaches a conversation by its key;
   a seed's citation counts toward the day of the moment it cites.
   """
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
 
   import Ecto.Query, only: [from: 2]
 

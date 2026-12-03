@@ -6,7 +6,7 @@ defmodule Oneiroi.AgathosDaimon.DiscardTest do
   working repository go, the house lets them go, the slug is free again.
   One who has had a first conversation is never deleted.
   """
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
