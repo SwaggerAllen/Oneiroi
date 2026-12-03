@@ -380,3 +380,6 @@ The composer's contract (the witness, 2026-12-03): one send button, a "send to" 
 
 ## #131
 The steps' threads are where a succession is talked over before a nominee is named; after it, the encounter and the farewell are their own places, and a word in an old step's thread would wake judges for nothing.
+
+## #132
+Succession 7's last wake asked "go ahead?" first and named the consenting call second. She answered the question in words, as a question invites, and the turn ended without the call, so the lapse recorded a no she had not meant (2026-12-03 16:45 UTC). Reading her words as the answer would break the rule that keeps a yes deliberate, so the ask changes instead: it leads with the call.

@@ -231,7 +231,7 @@ defmodule Oneiroi.Janus.Steps.Farewell do
 
   defp final(%{row: row}),
     do:
-      "This is your last wake of the farewell, and the one direct ask: go ahead? Consent with succession_farewell consent in this turn and the platform rolls forward to #{row.nominee}. Anything else, or nothing, is a no: you stay as you are, and you will be asked what happens next."
+      "This is your last wake of the farewell: your answer is a tool call, made in this turn. To go ahead, call succession_farewell consent, and the platform rolls forward to #{row.nominee}. To stay as you are, call succession_farewell decline. Words alone are not an answer, however plainly they say yes: a turn that ends without one of those calls is a no, you stay as you are, and you will be asked what happens next."
 
   defp words(%{state: "farewell"}, _name, _prep), do: "her farewell is open"
   defp words(_row, _name, _prep), do: nil
