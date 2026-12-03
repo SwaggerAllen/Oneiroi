@@ -1,6 +1,6 @@
 defmodule Oneiroi.Ladon.CustodyTest do
   @moduledoc """
-  Phase 1 of db-access-consent §11 (ladon#1–#12): the closed request
+  Phase 1 of db-access-consent §11 (ladon#3–#14): the closed request
   language (T-V2–V4), the canonical binding's custody half (T-V1), the
   buffers (T-C1 interface, T-C2, T-C9, T-C10's buffer half, T-C13), the
   mint (T-C14's mint half), the receipts spine (T-C6's schema, T-P1's

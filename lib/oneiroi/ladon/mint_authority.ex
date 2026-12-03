@@ -1,6 +1,6 @@
 defmodule Oneiroi.Ladon.MintAuthority do
   @moduledoc """
-  The mint authority (db-access-consent §5.2, ladon#5): the buffer id is
+  The mint authority (db-access-consent §5.2, ladon#7): the buffer id is
   minted here, never by custody, blind and keyed to what custody cannot
   vary.
 
@@ -17,7 +17,7 @@ defmodule Oneiroi.Ladon.MintAuthority do
   execution state, and none reaches it.
 
   In one application this is a module with its own table, not a
-  separate credential (ladon#5 says how far that independence goes).
+  separate credential (ladon#7 says how far that independence goes).
   """
 
   import Ecto.Query, only: [from: 2]

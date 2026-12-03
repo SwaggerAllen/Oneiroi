@@ -3,11 +3,11 @@ defmodule Oneiroi.Repo.Migrations.Ladon do
 
   import Oneiroi.Migration
 
-  # Ladon, custody (ladon#1–#12; db-access-consent §4–§7, phase 1): the
+  # Ladon, custody (ladon#3–#14; db-access-consent §4–§7, phase 1): the
   # credential registry, the mint log, the signed submissions, the
   # write-once buffer store and the receipts feed, and the read-only
   # role the executor runs as. No table here holds a key: the per-buffer
-  # keys live outside the database (ladon#8), so a backup holds
+  # keys live outside the database (ladon#10), so a backup holds
   # ciphertext only.
   def change do
     # The investigators' registered credentials (§3): read by custody
@@ -145,7 +145,7 @@ defmodule Oneiroi.Repo.Migrations.Ladon do
       )
     end
 
-    # The executor's role (§4.1, ladon#3): read-only, without BYPASSRLS,
+    # The executor's role (§4.1, ladon#5): read-only, without BYPASSRLS,
     # SELECT on the registry's relations alone, and taken by the
     # application role (`oneiroi_app`) with SET LOCAL ROLE inside the
     # executor's read-only transaction. Created idempotently, as the

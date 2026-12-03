@@ -1,6 +1,6 @@
 defmodule Oneiroi.Ladon.Receipts do
   @moduledoc """
-  The receipts feed (db-access-consent §7, ladon#9, #10): resident-visible,
+  The receipts feed (db-access-consent §7, ladon#11, #12): resident-visible,
   append-only, write-ahead, fail-closed, and content-free by schema.
 
   A receipt is ids, a digest-free enum set and an instant: the receipt's

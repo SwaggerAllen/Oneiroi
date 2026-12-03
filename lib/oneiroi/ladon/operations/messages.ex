@@ -1,6 +1,6 @@
 defmodule Oneiroi.Ladon.Operations.Messages do
   @moduledoc """
-  What the two message operations share (ladon#11): one session's rows
+  What the two message operations share (ladon#13): one session's rows
   of `kumbukumbu_message`, the scope applied here as fixed SQL text with
   every value a parameter, and the row's serialization under the
   per-record byte bound. Never a request's string in the SQL: a
@@ -68,7 +68,7 @@ end
 
 defmodule Oneiroi.Ladon.Operations.MessagesWindow do
   @moduledoc """
-  `messages.window` (ladon#11): one session's messages in a bounded
+  `messages.window` (ladon#13): one session's messages in a bounded
   window, optionally only some roles, in transcript order, at most 50.
   Reads `kumbukumbu_message` alone; its ownership is the session's
   (db-access-consent §5.4, who that is waits on the consent set's rule).
@@ -112,7 +112,7 @@ end
 
 defmodule Oneiroi.Ladon.Operations.MessagesByIds do
   @moduledoc """
-  `messages.by_ids` (ladon#11): named messages of one session, by their
+  `messages.by_ids` (ladon#13): named messages of one session, by their
   hashes, at most 50; a hash from another session matches nothing,
   because the scope is applied first (T-V4(2)).
   """

@@ -1,7 +1,7 @@
 defmodule Oneiroi.Ladon.Reaper do
   @moduledoc """
   Destroys buffers past their ask's expiry (db-access-consent §5.6,
-  ladon#8), every ten minutes: each behind its destruction receipt, the
+  ladon#10), every ten minutes: each behind its destruction receipt, the
   key first, then the record. Refusal, silence and revocation destroy a
   buffer at once when the ask and consent are built; expiry is the
   floor under all of them.

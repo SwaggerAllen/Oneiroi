@@ -1,6 +1,6 @@
 defmodule Oneiroi.Ladon.Request do
   @moduledoc """
-  The closed, typed request language (db-access-consent §4.1, ladon#2):
+  The closed, typed request language (db-access-consent §4.1, ladon#4):
   one operation from the reviewed registry, one resident's one session
   and a bounded window, a selector of the operation's own typed values,
   a projection from its safe list, an order, an explicit limit, the
@@ -197,7 +197,7 @@ defmodule Oneiroi.Ladon.Request do
   defp limit(_op, _other),
     do: {:error, Error.new(:ladon_limit_invalid, :ladon_request_limit_invalid_14, field: "limit")}
 
-  # Only the full form is built (ladon#12): what the boolean and span
+  # Only the full form is built (ladon#14): what the boolean and span
   # rungs answer for an operation is not yet said.
   defp form("full"), do: {:ok, "full"}
 

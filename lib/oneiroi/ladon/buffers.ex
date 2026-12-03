@@ -1,6 +1,6 @@
 defmodule Oneiroi.Ladon.Buffers do
   @moduledoc """
-  The buffer store (db-access-consent §5.1–5.3, ladon#7): one buffer per
+  The buffer store (db-access-consent §5.1–5.3, ladon#9): one buffer per
   request, its evaluated outcome encrypted under a per-buffer key
   (AES-256-GCM, the key in `KeyStore`, never here), and the write-once
   record of buffer id, content digest and ciphertext as one binding: the

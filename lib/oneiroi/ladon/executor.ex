@@ -1,6 +1,6 @@
 defmodule Oneiroi.Ladon.Executor do
   @moduledoc """
-  Runs a registered operation (db-access-consent §4.1, ladon#3): inside
+  Runs a registered operation (db-access-consent §4.1, ladon#5): inside
   a transaction of its own, under the resident's row-level scope, made
   READ ONLY and switched to `ladon_reader` (no BYPASSRLS, SELECT on the
   registry's relations alone) before the operation's SQL runs, and

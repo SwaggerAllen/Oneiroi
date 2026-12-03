@@ -1,6 +1,6 @@
 defmodule Oneiroi.Ladon.KeyStore do
   @moduledoc """
-  The per-buffer keys (db-access-consent §5.2, ladon#8): held in this
+  The per-buffer keys (db-access-consent §5.2, ladon#10): held in this
   node's memory alone, in an ETS table only this process writes, never
   in Postgres and never in a log. A backup of the database therefore
   holds ciphertext without a key, and a destroyed buffer stays
@@ -8,7 +8,7 @@ defmodule Oneiroi.Ladon.KeyStore do
 
   The cost is the store's whole durability: a restart loses every live
   key, and a buffer whose key is gone can never be released. Whether
-  that is acceptable is open (ladon#8); the store is behind this module
+  that is acceptable is open (ladon#10); the store is behind this module
   so a durable one outside the database backups can replace it.
   """
   use GenServer

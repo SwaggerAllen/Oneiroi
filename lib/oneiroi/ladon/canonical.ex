@@ -1,6 +1,6 @@
 defmodule Oneiroi.Ladon.Canonical do
   @moduledoc """
-  The canonical bytes of a request (db-access-consent §3, §4.1, ladon#2):
+  The canonical bytes of a request (db-access-consent §3, §4.1, ladon#4):
   JSON with every object's keys sorted, no whitespace, integers only and
   strings in Unicode NFC. The investigator signs these bytes, the
   validation digest binds them, and the ask and the receipts render

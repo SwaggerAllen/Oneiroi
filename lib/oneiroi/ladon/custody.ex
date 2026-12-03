@@ -1,7 +1,7 @@
 defmodule Oneiroi.Ladon.Custody do
   @moduledoc """
   The custody service's submission path (db-access-consent §4.2, §12
-  steps 1–3, ladon#1): verify, receipt, validate, mint, execute into an
+  steps 1–3, ladon#3): verify, receipt, validate, mint, execute into an
   encrypted buffer, each act behind its receipt.
 
   1. The signature over the request's canonical bytes is verified
@@ -14,8 +14,8 @@ defmodule Oneiroi.Ladon.Custody do
      signed submission recorded with its outcome, and the outcome
      receipt. A refusal names its rule and stops there (T-V2).
   4. On a pass: the reader's role checked, the mint asked for the
-     buffer id (custody never authors it, ladon#5), the prefetch
-     intent receipted, the operation run read-only (ladon#3), its
+     buffer id (custody never authors it, ladon#7), the prefetch
+     intent receipted, the operation run read-only (ladon#5), its
      outcome (rows, or the named evaluation failure) encrypted into the
      write-once buffer, and the prefetch outcome receipted.
 

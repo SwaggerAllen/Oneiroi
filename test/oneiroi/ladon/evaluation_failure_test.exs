@@ -1,6 +1,6 @@
 defmodule Oneiroi.Ladon.EvaluationFailureTest do
   @moduledoc """
-  T-E1's failed run (db-access-consent §5.7, ladon#1): an evaluation that
+  T-E1's failed run (db-access-consent §5.7, ladon#3): an evaluation that
   fails inside custody answers and receipts exactly as a populated one
   does; the failure is held in the buffer, as content.
   """

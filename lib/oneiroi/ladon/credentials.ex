@@ -1,6 +1,6 @@
 defmodule Oneiroi.Ladon.Credentials do
   @moduledoc """
-  The investigators' credential registry (db-access-consent §3, ladon#4):
+  The investigators' credential registry (db-access-consent §3, ladon#6):
   each investigator's Ed25519 public key, by credential id. Custody and
   the mint read it to verify a submission's signature; neither writes
   it. `register/3` and `retire/1` are the platform operators', run by

@@ -3,7 +3,7 @@ defmodule Oneiroi.Ladon.Errors do
   The system's error kinds (conventions §8): each kind, its meaning and
   its remedy, as `Oneiroi.Ladon.errors/0` registers them. A validation
   refusal names the rule that fired and never the data (db-access-consent
-  §4.1, §5.8); every kind here may also be a receipt's reason (ladon#10).
+  §4.1, §5.8); every kind here may also be a receipt's reason (ladon#12).
   """
 
   @doc "Every error kind this system builds, with its meaning and remedy."
@@ -41,7 +41,7 @@ defmodule Oneiroi.Ladon.Errors do
        "the scope is exactly one resident's one conversation and a bounded window (db-access-consent §4.1, §5.4)",
        remedy: "name one resident, one session and a window inside the operation's bound"},
       {:ladon_form_unbuilt,
-       "only the full form is built; the boolean and span rungs wait on what they answer for each operation (ladon#12)",
+       "only the full form is built; the boolean and span rungs wait on what they answer for each operation (ladon#14)",
        remedy: "ask for full, or wait for the rung to be built"},
       {:ladon_expiry_invalid,
        "the ask's expiry is a future instant, at most 14 days out (db-access-consent §5.6)",
@@ -56,7 +56,7 @@ defmodule Oneiroi.Ladon.Errors do
        "a receipt write carried a field or value outside the content-free schema and was refused (db-access-consent §7, T-C6)",
        remedy: "receipts carry ids, digests, enums and instants only"},
       {:ladon_reader_absent,
-       "the executor's read-only role, ladon_reader, is not available to the application (ladon#3)",
+       "the executor's read-only role, ladon_reader, is not available to the application (ladon#5)",
        remedy: "an operator creates it (systems/ladon.md, the ops steps)"},
       {:ladon_mint_refused,
        "the mint authority would not mint for this submission (db-access-consent §5.2)",

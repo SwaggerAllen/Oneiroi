@@ -1,6 +1,6 @@
 defmodule Oneiroi.Ladon.Operation do
   @moduledoc """
-  A registered read operation (db-access-consent §4.1, ladon#2): reviewed
+  A registered read operation (db-access-consent §4.1, ladon#4): reviewed
   code that names its relations, its ownership rule, its scope
   application and its bounds, and is the only author of the SQL it runs.
   The request supplies typed values from the operation's own closed
