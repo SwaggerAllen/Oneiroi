@@ -7,10 +7,15 @@ const queue = (over: Partial<WorkQueue> = {}): WorkQueue => ({
   running_since: null,
   running_act: null,
   running_task: null,
+  running_key: null,
+  progress: null,
   rested: null,
   rested_at: null,
   runs_today: 1,
   runs_a_day: 6,
+  activity_runs: [],
+  runs_an_activity: 3,
+  cut: null,
   budget: null,
   ...over,
 });
@@ -40,7 +45,7 @@ describe('the ledger, routes and reader', () => {
 
   it('takes a route only through a standing profile into a landing kind', () => {
     const data: RoutesData = {
-      routes: [{ key: 'gmail', label: 'Mail', direction: 'source', profile: 'p', kind: 'letters', cadence: 'on_wait', runner: 'reader', built_in: true, state: 'ready', why: null }],
+      routes: [{ key: 'gmail', label: 'Mail', direction: 'source', profile: 'p', kind: 'letters', thread_key: 'gmail:<n>', cadence: 'on_wait', runner: 'reader', built_in: true, state: 'ready', why: null }],
       runs: [],
       profiles: [
         { key: 'p', label: 'P', origin: 'https://a.b', signed_in_as: null, browser: null, sites: [], connector: null, seeded: false, revoked: false, routes: [] },
@@ -69,7 +74,7 @@ describe('notifications and refusals', () => {
   });
 
   it("says the server's meaning and remedy", () => {
-    expect(saidOf(new RequestFailed(422, { kind: 'x', meaning: 'That key is not valid.', remedy: 'Paste it again.' }))).toBe('That key is not valid. Paste it again.');
+    expect(saidOf(new RequestFailed(422, { kind: 'x', meaning: 'That key is not valid.', remedy: 'Paste it again.', request_id: 'req-1' }))).toBe('That key is not valid. Paste it again.');
     expect(saidOf(new Error('offline'))).toBe('offline');
   });
 });

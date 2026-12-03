@@ -20,6 +20,44 @@ defmodule OneiroiWeb.ErrorJSON do
 
   require Logger
 
+  alias OpenApiSpex.Schema
+
+  @doc """
+  The error envelope's body as a named schema (apsu#49): what every
+  error answer carries under `error`, whether Phoenix answered it here,
+  a controller built it from a component's error
+  (`OneiroiWeb.Controllers.Helpers.error/3`) or found it at the edge
+  (`problem/5`).
+  """
+  @spec schemas() :: %{String.t() => Schema.t()}
+  def schemas, do: %{"ApiError" => api_error_schema()}
+
+  defp api_error_schema do
+    %Schema{
+      title: "ApiError",
+      description:
+        "The error envelope (conventions §8): what went wrong in words (`meaning`), what to do (`remedy`), the reference that leads to the line that said so (`site`) and to the request's log lines (`request_id`).",
+      type: :object,
+      additionalProperties: false,
+      required: [:kind, :meaning, :request_id],
+      properties: %{
+        kind: %Schema{type: :string},
+        meaning: %Schema{type: :string},
+        remedy: %Schema{
+          type: :string,
+          nullable: true,
+          description:
+            "a component's error carries one, null where it names none; absent on a problem found at the edge and on a route Phoenix answered"
+        },
+        site: %Schema{
+          type: :string,
+          description: "the atom of the line that built it; absent where Phoenix answered"
+        },
+        request_id: %Schema{type: :string}
+      }
+    }
+  end
+
   def render("500.json", assigns) do
     id = request_id()
 

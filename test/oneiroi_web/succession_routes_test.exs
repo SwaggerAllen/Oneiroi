@@ -8,8 +8,11 @@ defmodule OneiroiWeb.SuccessionRoutesTest do
   # Sync: failed under concurrent load (the succession's wakes).
   use OneiroiWeb.ConnCase, async: false
 
+  import OpenApiSpex.TestAssertions
+
   alias Oneiroi.Fixtures
   alias Oneiroi.Fixtures.Succession
+  alias Oneiroi.Janus
   alias Oneiroi.Nisaba
   alias Oneiroi.Nisaba.Provider.Fake
 
@@ -17,7 +20,7 @@ defmodule OneiroiWeb.SuccessionRoutesTest do
   # `opts:`, so a stage comes from the fixture's cache whole rather than
   # walked on here (`Oneiroi.Fixtures.Succession.Cache`).
   setup tags do
-    opts = [solo: true, catalog: false] ++ Map.get(tags, :opts, [])
+    opts = Keyword.merge([solo: true, catalog: false], Map.get(tags, :opts, []))
     ctx = Succession.at(Map.get(tags, :at, :house), opts)
     {:ok, Map.put(ctx, :account, ctx.witness)}
   end
@@ -180,5 +183,96 @@ defmodule OneiroiWeb.SuccessionRoutesTest do
              |> conn_for()
              |> post("/v1/residents/#{ctx.id}/succession/cutover/retry", %{})
              |> json_response(422)
+  end
+
+  # Each answer held to its schema (apsu#49): the client's types are
+  # generated from them, so a key the server drops or adds fails here.
+  defp get_json(ctx, path),
+    do: ctx |> conn_for() |> get(path) |> json_response(200)
+
+  @tag at: :house
+  test "no succession answers null, to its schema", ctx do
+    spec = OneiroiWeb.ApiSpec.spec()
+    body = get_json(ctx, "/v1/residents/#{ctx.id}/succession")
+    assert %{"succession" => nil} = body
+    assert_schema(body, "SuccessionView", spec)
+  end
+
+  @tag at: :prepared, opts: [solo: false, catalog: 3]
+  test "the prepared succession, its workspace, a thread, the log and the catalog answer to their schemas",
+       ctx do
+    spec = OneiroiWeb.ApiSpec.spec()
+    base = "/v1/residents/#{ctx.id}/succession"
+
+    view = get_json(ctx, base)
+    assert %{"preparation" => %{"questions" => [_ | _], "c0" => [_ | _]}} = view
+    assert_schema(view, "SuccessionView", spec)
+
+    assert %{"workspace" => overview} = get_json(ctx, base <> "/workspace")
+    assert_schema(overview, "WorkspaceOverview", spec)
+
+    assert %{"entries" => [_ | _] = entries, "readers" => readers} =
+             get_json(ctx, base <> "/workspace/threads/questions")
+
+    for e <- entries, do: assert_schema(e, "ThreadEntry", spec)
+    assert_schema(readers, "Readers", spec)
+
+    assert %{"log" => log} = get_json(ctx, base <> "/log")
+    for e <- log, do: assert_schema(e, "DisclosureEntry", spec)
+
+    {:ok, _} = Nisaba.refresh_catalog()
+    assert %{"models" => [_ | _] = models} = get_json(ctx, "/v1/catalog")
+    for m <- models, do: assert_schema(m, "CatalogModel", spec)
+  end
+
+  @tag at: :screened, opts: [solo: false, catalog: 3]
+  test "judging before the reveal, its progress and its evidence answer to their schemas", ctx do
+    spec = OneiroiWeb.ApiSpec.spec()
+    base = "/v1/residents/#{ctx.id}/succession"
+
+    assert %{"judging" => %{"revealed" => false, "counts" => nil} = judging} =
+             get_json(ctx, base <> "/judging")
+
+    assert_schema(judging, "Judging", spec)
+
+    assert %{"progress" => %{"judges" => [_ | _]} = progress} =
+             get_json(ctx, base <> "/judging/progress")
+
+    assert_schema(progress, "JudgingProgress", spec)
+
+    assert %{"evidence" => evidence} = get_json(ctx, base <> "/judging/evidence?question=1")
+    assert_schema(evidence, "JudgingEvidence", spec)
+  end
+
+  @tag at: :judged, opts: [solo: false, catalog: 3]
+  test "judging after the reveal answers to its schema, counts and judgments in", ctx do
+    spec = OneiroiWeb.ApiSpec.spec()
+
+    assert %{"judging" => %{"revealed" => true, "counts" => %{}} = judging} =
+             get_json(ctx, "/v1/residents/#{ctx.id}/succession/judging")
+
+    assert [%{"answers" => [%{"judgment" => %{}, "model" => model} | _]} | _] = judging["units"]
+    assert is_binary(model)
+    assert_schema(judging, "Judging", spec)
+  end
+
+  @tag at: :deliberating, opts: [solo: false, catalog: 3]
+  test "the room and, once stopped, the archive answer to their schemas", ctx do
+    spec = OneiroiWeb.ApiSpec.spec()
+    base = "/v1/residents/#{ctx.id}/succession"
+
+    assert %{"room" => %{"judgments" => [_ | _]} = room} = get_json(ctx, base <> "/room")
+    assert_schema(room, "Room", spec)
+
+    :ok = Janus.stop(ctx.id, "enough", ctx.lily.actor)
+
+    assert %{"archive" => %{"judgments" => [_ | _]} = archive} =
+             get_json(ctx, base <> "/archive")
+
+    assert_schema(archive, "SuccessionArchive", spec)
+
+    view = get_json(ctx, base)
+    assert %{"succession" => %{"state" => "stopped"}, "her_consents" => [_ | _]} = view
+    assert_schema(view, "SuccessionView", spec)
   end
 end

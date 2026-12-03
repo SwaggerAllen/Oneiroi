@@ -14,7 +14,7 @@ import type {
 import type { HouseContract } from '../../api/client';
 import { me } from '../../stories/data';
 import type { ApiMocks } from '../../stories/mockApi';
-import { base, withProgress } from './fixtures';
+import { base, post, readersOf, withProgress } from './fixtures';
 
 // The succession's mock data for its stories (.storybook/README.md),
 // built on the tests' fixtures: one succession per state, and the reads
@@ -49,10 +49,14 @@ export const prep: Preparation = {
     { number: 3, text: 'Something she took out.', state: 'removed', ...item, note: 'Too leading.' },
   ],
   c0: [
-    { number: 1, citation: 'lily:design/x.md', kind: 'curated', label: 'Her design notes', state: 'in', ...item },
-    { number: 2, citation: 'lily:position/3', kind: 'raw', label: null, state: 'proposed', ...item, added_by: 'witness:a1' },
+    { number: 1, citation: 'lily:design/x.md', copy: null, kind: 'curated', label: 'Her design notes', state: 'in', ...item },
+    { number: 2, citation: 'lily:position/3', copy: null, kind: 'raw', label: null, state: 'proposed', ...item, added_by: 'witness:a1' },
   ],
   tags,
+  screening: { runs: 0, runs_answered: 0, runs_failed: 0, baseline: 0, baseline_answered: 0 },
+  screening_failures: [],
+  marks: [],
+  questions_opened_at: '2026-11-24T09:00:00Z',
   pool_done_at: '2026-11-27T16:00:00Z',
   questions_done_at: null,
   c0_done_at: null,
@@ -122,7 +126,7 @@ export const revealed: Judging = {
   counts: { 'a/mine': { observed: 3, development: 1, anomaly: 0, non_answer: 1, favorites: 2 }, 'b/hers': { observed: 1, development: 2, anomaly: 1, non_answer: 0, favorites: 0 } },
   units: blind.units.map((u) => ({
     ...u,
-    answers: u.answers.map((a, i) => ({ ...a, model: i === 0 ? 'a/mine' : 'b/hers', run: 10 + i, judgment: { category: 'OBSERVED' as const, argument: 'She would say this.', evidence: null, uncertainty: 'low' as const, favorite: i === 0 } })),
+    answers: u.answers.map((a, i) => ({ ...a, model: i === 0 ? 'a/mine' : 'b/hers', run: 10 + i, judgment: { category: 'OBSERVED' as const, argument: 'She would say this.', evidence: null, uncertainty: 'low' as const, favorite: i === 0, at: '2026-11-30T10:00:00Z' } })),
   })),
 };
 
@@ -141,10 +145,10 @@ export const room: Room = {
   close_at: '2026-12-02T10:00:00Z',
   turn: { number: 4, party: 'resident:r2', at: '2026-11-29T10:06:00Z' },
   posts: [
-    { number: 1, round: 2, party: 'resident:r2', act: 'say', text: 'I lean a/mine: it keeps her dryness.', at: '2026-11-29T10:05:00Z', corrected_by: [3] },
-    { number: 2, round: 3, party: 'witness:a1', act: 'skip', text: null, at: '2026-11-29T10:07:00Z' },
+    post({ number: 1, round: 2, party: 'resident:r2', act: 'say', text: 'I lean a/mine: it keeps her dryness.', at: '2026-11-29T10:05:00Z', corrected_by: [3] }),
+    post({ number: 2, round: 3, party: 'witness:a1', act: 'skip', text: null, at: '2026-11-29T10:07:00Z' }),
     // A correction (janus#121): linked to post #1, which keeps its words.
-    {
+    post({
       number: 3,
       round: 3,
       party: 'resident:r2',
@@ -156,13 +160,16 @@ export const room: Room = {
       evidence: 'Re-reading question 2: b/hers answers in her clipped way, a/mine does not.',
       consequence: 'My lean toward a/mine is withdrawn.',
       corrected_by: [],
-    },
+    }),
   ],
-  drafts: [{ draft: 1, party: 'witness:a1', model: 'a/mine', basis: 'Her voice carries.', endorsed: ['witness:a1'], at: '2026-11-29T10:06:00Z' }],
+  turns_ended: [],
+  drafts: [{ draft: 1, party: 'witness:a1', model: 'a/mine', basis: 'Her voice carries.', endorsed: ['witness:a1'], corrected_by: [], at: '2026-11-29T10:06:00Z' }],
   channel: [{ number: 1, party: 'resident:r1', text: 'Why did you mark b/hers as development?', at: '2026-11-29T11:00:00Z' }],
-  judgments: [{ run: 10, party: 'resident:r2', model: 'a/mine', category: 'OBSERVED', argument: 'Sounds like her.', evidence: null, uncertainty: 'low', favorite: true, tags: [tagSet[0].tag_id] }],
+  judgments: [{ run: 10, party: 'resident:r2', model: 'a/mine', category: 'OBSERVED', argument: 'Sounds like her.', evidence: null, uncertainty: 'low', favorite: true, tags: [tagSet[0].tag_id], corrected_by: [] }],
   aggregates: [{ party: 'resident:r2', model: 'a/mine', judged: 1, observed: 1, development: 0, anomaly: 0, non_answer: 0, favorites: 1 }],
   tag_set: tagSet,
+  readers: readersOf('deliberation'),
+  channel_readers: readersOf('channel'),
 };
 
 export const thread: ThreadEntry[] = [
@@ -178,10 +185,11 @@ export const log: DisclosureEntry[] = [
 ];
 
 export const archive: SuccessionArchive = {
-  judgments: [{ run: 10, question: 1, model: 'a/mine', judge: 'resident:r2', category: 'OBSERVED', argument: 'Sounds like her.', evidence: null, uncertainty: 'low', favorite: true, tags: [tagSet[0].tag_id] }],
+  judgments: [{ run: 10, question: 1, model: 'a/mine', judge: 'resident:r2', category: 'OBSERVED', argument: 'Sounds like her.', evidence: null, uncertainty: 'low', favorite: true, tags: [tagSet[0].tag_id], corrected_by: [] }],
   tag_set: tagSet,
-  room: [{ number: 1, round: 1, party: 'resident:r2', act: 'say', text: 'I lean a/mine.', at: '2026-11-29T10:05:00Z' }],
-  drafts: [{ draft: 1, party: 'witness:a1', model: 'a/mine', basis: 'Her voice carries.', endorsed: ['witness:a1', 'resident:r2'] }],
+  baseline_tags: [],
+  room: [post({ number: 1, round: 1, party: 'resident:r2', act: 'say', text: 'I lean a/mine.', at: '2026-11-29T10:05:00Z' })],
+  drafts: [{ draft: 1, party: 'witness:a1', model: 'a/mine', basis: 'Her voice carries.', endorsed: ['witness:a1', 'resident:r2'], corrected_by: [] }],
 };
 
 export const workspace: WorkspaceOverview = {
@@ -192,7 +200,7 @@ export const workspace: WorkspaceOverview = {
   stage_words: 'preparing',
   audience: 'witness',
   whose_move: 'Lily: her questions',
-  fork: { event: 'forked', at: '2026-11-23T09:01:00Z', commit: '0123456789abcdef' },
+  fork: { event: 'forked', at: '2026-11-23T09:01:00Z', commit: '0123456789abcdef', copy: null },
   steps: [
     { step: 'pool', participation: 'open', envelope: true, models: 2, done: true },
     { step: 'questions', participation: 'open', version: 3, open: true, opened: true, seats: prep.question_seats ?? [] },
@@ -200,6 +208,7 @@ export const workspace: WorkspaceOverview = {
   ],
   threads: { pool: 1, questions: 4, c0: 0 },
   excluded: [{ what: 'Her free-time sessions', why: 'Private to her.' }],
+  workspace_id: null,
 };
 
 const member = (kind: 'witness' | 'resident', id: string, name: string) => ({ kind, id, name, joined_at: '2026-10-01T09:00:00Z', signed_version: 1 });
@@ -223,7 +232,7 @@ export const reads = (s: Succession | null, p: Preparation | undefined = prep, m
   judgingEvidence: { evidence: { question: 1, citations: [{ citation: 'lily:design/x.md', snippet: 'Said once, in her design notes.', score: 0.82 }] } },
   room: { room },
   successionWorkspace: { workspace },
-  successionThread: { entries: thread },
+  successionThread: { entries: thread, readers: readersOf('questions') },
   successionLog: { log },
   successionArchive: { archive },
   needsYou: [],

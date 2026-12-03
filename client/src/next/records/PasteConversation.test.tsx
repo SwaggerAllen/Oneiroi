@@ -15,6 +15,7 @@ const doc = (d: Partial<LibraryDocument>): LibraryDocument => ({
   bytes: 10,
   versions: 1,
   written_at: null,
+  created_at: null,
   written_by: 'witness',
   missing_at: null,
   note: null,

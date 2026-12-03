@@ -439,8 +439,8 @@ describe('the house as a subject (2026-11-16)', () => {
         { kind: 'thread', label: 'Threads', position: 1 },
       ],
       documents: [
-        { kind: 'house', path: 'CONTRACT.md', title: 'The household contract', status: null, bytes: null, versions: 1, written_at: null, written_by: null, missing_at: null, note: null },
-        { kind: 'thread', path: 'threads/plans', title: 'Plans', status: null, bytes: null, versions: 2, written_at: '2026-11-16T10:00:00Z', written_by: 'Lily', missing_at: null, note: null },
+        { kind: 'house', path: 'CONTRACT.md', title: 'The household contract', status: null, bytes: null, versions: 1, written_at: null, created_at: null, written_by: null, missing_at: null, note: null },
+        { kind: 'thread', path: 'threads/plans', title: 'Plans', status: null, bytes: null, versions: 2, written_at: '2026-11-16T10:00:00Z', created_at: '2026-11-16T09:00:00Z', written_by: 'Lily', missing_at: null, note: null },
       ],
       unadopted: [],
     });

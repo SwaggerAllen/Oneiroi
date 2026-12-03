@@ -232,6 +232,13 @@ defmodule OneiroiWeb.AdapterTest do
            |> delete("/v1/residents/#{id}/adapters/laptop")
            |> json_response(404)
 
+    # Each as the client's Adapter (apsu#49), the revoked one's instant set.
+    spec = OneiroiWeb.ApiSpec.spec()
+    adapters = conn |> get("/v1/residents/#{id}/adapters") |> json_response(200)
+    assert %{"revoked_at" => revoked} = Enum.find(adapters, &(&1["adapter"] == "laptop"))
+    assert is_binary(revoked)
+    Enum.each(adapters, &OpenApiSpex.TestAssertions.assert_schema(&1, "Adapter", spec))
+
     assert ctx.conn |> rpc(token, "ping", %{}) |> json_response(401)
   end
 end

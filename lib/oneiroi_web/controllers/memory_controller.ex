@@ -6,7 +6,7 @@ defmodule OneiroiWeb.MemoryController do
   alias Oneiroi.Ref.Kinds
   alias Oneiroi.Seshat
   alias OneiroiWeb.Params
-  alias OpenApiSpex.Schema
+  alias OpenApiSpex.{Reference, Schema}
 
   tags(["memory"])
 
@@ -26,7 +26,25 @@ defmodule OneiroiWeb.MemoryController do
       to: [in: :query, type: :string]
     ],
     responses: [
-      ok: {"bookmarks, or a page of them", "application/json", %Schema{type: :object}},
+      ok:
+        {"bookmarks, or a page of them", "application/json",
+         %Schema{
+           oneOf: [
+             %Schema{type: :array, items: %Reference{"$ref": "#/components/schemas/Bookmark"}},
+             %Schema{
+               type: :object,
+               additionalProperties: false,
+               required: [:bookmarks, :more],
+               properties: %{
+                 bookmarks: %Schema{
+                   type: :array,
+                   items: %Reference{"$ref": "#/components/schemas/Bookmark"}
+                 },
+                 more: %Schema{type: :boolean}
+               }
+             }
+           ]
+         }},
       unprocessable_entity:
         {"a bound that is no date or instant", "application/json", %Schema{type: :object}}
     ]
@@ -104,7 +122,9 @@ defmodule OneiroiWeb.MemoryController do
     summary:
       "What the index holds now in the common room (kumbukumbu#38): the bookmark numbers listed, in order, `private` the listed numbers made in a private session she has not shared (kumbukumbu#62: numbers only, as everywhere here), the left-out count, the count kept to named rooms, and a sentence saying it",
     parameters: [id: [in: :path, type: :string]],
-    responses: [ok: {"the index", "application/json", %Schema{type: :object}}]
+    responses: [
+      ok: {"the index", "application/json", %Reference{"$ref": "#/components/schemas/IndexNow"}}
+    ]
   )
 
   def index_now(conn, %{"id" => id}) do
@@ -171,7 +191,14 @@ defmodule OneiroiWeb.MemoryController do
     summary:
       "The house letters (kumbukumbu#44): the work log between the resident's conversations, every letter both ways, oldest first, with who sent it, to whom, in reply to what, the keepsake it gives and the conversations that have read it",
     parameters: [id: [in: :path, type: :string]],
-    responses: [ok: {"the letters", "application/json", %Schema{type: :array}}]
+    responses: [
+      ok:
+        {"the letters", "application/json",
+         %Schema{
+           type: :array,
+           items: %OpenApiSpex.Reference{"$ref": "#/components/schemas/HouseLetter"}
+         }}
+    ]
   )
 
   # A sealed letter he is not a party to is its envelope (kumbukumbu#93):
@@ -208,7 +235,11 @@ defmodule OneiroiWeb.MemoryController do
     summary:
       "How retrieval has been used, target by target (kumbukumbu#43): each target in citation form with how often it was considered, returned and used, and when last returned and used; `kind` narrows to one kind. The same numbers the resident reads with memory_use: the audit is two-party",
     parameters: [id: [in: :path, type: :string], kind: [in: :query, type: :string]],
-    responses: [ok: {"the counts", "application/json", %Schema{type: :array}}]
+    responses: [
+      ok:
+        {"the counts", "application/json",
+         %Schema{type: :array, items: %Reference{"$ref": "#/components/schemas/RetrievalCount"}}}
+    ]
   )
 
   def retrieval(conn, %{"id" => id} = params) do
@@ -235,7 +266,22 @@ defmodule OneiroiWeb.MemoryController do
     summary:
       "One bookmark with the transcript of its span; one made in a private session she has not shared is `private: true`, its words null and its span `[]` (kumbukumbu#62)",
     parameters: [id: [in: :path, type: :string], number: [in: :path, type: :integer]],
-    responses: [ok: {"the bookmark and its span", "application/json", %Schema{type: :object}}]
+    responses: [
+      ok:
+        {"the bookmark and its span", "application/json",
+         %Schema{
+           type: :object,
+           additionalProperties: false,
+           required: [:bookmark, :span],
+           properties: %{
+             bookmark: %Reference{"$ref": "#/components/schemas/Bookmark"},
+             span: %Schema{
+               type: :array,
+               items: %Reference{"$ref": "#/components/schemas/Message"}
+             }
+           }
+         }}
+    ]
   )
 
   def bookmark(conn, %{"id" => id, "number" => number}) do
@@ -376,7 +422,11 @@ defmodule OneiroiWeb.MemoryController do
   operation(:tags,
     summary: "The tag set: active, proposed and retired",
     parameters: [id: [in: :path, type: :string]],
-    responses: [ok: {"tags", "application/json", %Schema{type: :array}}]
+    responses: [
+      ok:
+        {"tags", "application/json",
+         %Schema{type: :array, items: %Reference{"$ref": "#/components/schemas/Tag"}}}
+    ]
   )
 
   def tags(conn, %{"id" => id}), do: json(conn, id |> Kumbukumbu.tags() |> Enum.map(&tag/1))
@@ -669,15 +719,21 @@ defmodule OneiroiWeb.MemoryController do
       applied_at: t.applied_at
     }
 
+  # A span's message is a transcript's `Message` (apsu#49): the same row,
+  # its cursor, instant flag and domain included.
   defp message(m) do
     %{
+      cursor: "#{m.sequence}:#{m.position}",
       session_key: m.session_key,
       turn_ref: m.turn_ref,
       role: m.role,
       content: m.content,
       sent_at: m.sent_at,
       actor: %{kind: m.actor_kind, id: m.actor_id, model: m.model},
-      refusal: m.refusal
+      refusal: m.refusal,
+      instant_inferred: m.instant_inferred,
+      domain: m.domain && %{slug: m.domain, person: m.domain_person},
+      domain_tagged: m.domain_tagged
     }
   end
 end

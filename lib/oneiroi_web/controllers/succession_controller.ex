@@ -13,7 +13,7 @@ defmodule OneiroiWeb.SuccessionController do
   alias Oneiroi.Janus
   alias Oneiroi.Janus.Store.Pool
   alias OneiroiWeb.Params
-  alias OpenApiSpex.Schema
+  alias OpenApiSpex.{Reference, Schema}
 
   tags(["succession"])
 
@@ -58,7 +58,11 @@ defmodule OneiroiWeb.SuccessionController do
   operation(:show,
     summary: "The resident's latest succession, or null",
     parameters: [id: [in: :path, type: :string]],
-    responses: [ok: {"the succession", "application/json", %Schema{type: :object}}]
+    responses: [
+      ok:
+        {"the succession", "application/json",
+         %Reference{"$ref": "#/components/schemas/SuccessionView"}}
+    ]
   )
 
   def show(conn, %{"id" => id}) do
@@ -83,7 +87,21 @@ defmodule OneiroiWeb.SuccessionController do
   operation(:catalog,
     summary:
       "The model catalog, as last fetched: each model's prices a million tokens, whether it takes tool calls, and its tool calls on Oneiroi",
-    responses: [ok: {"the catalog", "application/json", %Schema{type: :object}}]
+    responses: [
+      ok:
+        {"the catalog", "application/json",
+         %Schema{
+           type: :object,
+           additionalProperties: false,
+           required: [:models],
+           properties: %{
+             models: %Schema{
+               type: :array,
+               items: %Reference{"$ref": "#/components/schemas/CatalogModel"}
+             }
+           }
+         }}
+    ]
   )
 
   def catalog(conn, _params) do
@@ -473,7 +491,21 @@ defmodule OneiroiWeb.SuccessionController do
     summary:
       "Your units to judge (janus#67), one a question: its text, her baseline (identified, never aliased), and every answered run under a letter of your own order, with your judgment of each; no run number or model until every judgment is in, then each answer's run and model and your own counts per model",
     parameters: [id: [in: :path, type: :string]],
-    responses: [ok: {"your judging", "application/json", %Schema{type: :object}}]
+    responses: [
+      ok:
+        {"your judging", "application/json",
+         %Schema{
+           type: :object,
+           additionalProperties: false,
+           required: [:judging],
+           properties: %{
+             judging: %Schema{
+               allOf: [%Reference{"$ref": "#/components/schemas/Judging"}],
+               nullable: true
+             }
+           }
+         }}
+    ]
   )
 
   def judging(conn, %{"id" => id}) do
@@ -536,7 +568,21 @@ defmodule OneiroiWeb.SuccessionController do
       id: [in: :path, type: :string],
       question: [in: :query, type: :integer, required: true]
     ],
-    responses: [ok: {"the evidence", "application/json", %Schema{type: :object}}]
+    responses: [
+      ok:
+        {"the evidence", "application/json",
+         %Schema{
+           type: :object,
+           additionalProperties: false,
+           required: [:evidence],
+           properties: %{
+             evidence: %Schema{
+               allOf: [%Reference{"$ref": "#/components/schemas/JudgingEvidence"}],
+               nullable: true
+             }
+           }
+         }}
+    ]
   )
 
   def judging_evidence(conn, %{"id" => id} = params) do
@@ -563,7 +609,21 @@ defmodule OneiroiWeb.SuccessionController do
     summary:
       "Judging's progress, judge by judge (janus#59): each judge's share, how many judged, their ready, and for a resident judge when last woken and whether a judging wake waits or runs; counts only, never a category or a model",
     parameters: [id: [in: :path, type: :string]],
-    responses: [ok: {"the panel's judging", "application/json", %Schema{type: :object}}]
+    responses: [
+      ok:
+        {"the panel's judging", "application/json",
+         %Schema{
+           type: :object,
+           additionalProperties: false,
+           required: [:progress],
+           properties: %{
+             progress: %Schema{
+               allOf: [%Reference{"$ref": "#/components/schemas/JudgingProgress"}],
+               nullable: true
+             }
+           }
+         }}
+    ]
   )
 
   def judging_progress(conn, %{"id" => id}),
@@ -705,7 +765,21 @@ defmodule OneiroiWeb.SuccessionController do
     summary:
       "Her succession's workspace as you may read it (janus#49): the stage, whose move, both gates seat by seat with their marks, the fork as a recorded event, the step threads, and what you cannot read there, named (sealed, judges only, blind)",
     parameters: [id: [in: :path, type: :string]],
-    responses: [ok: {"the overview", "application/json", %Schema{type: :object}}]
+    responses: [
+      ok:
+        {"the overview", "application/json",
+         %Schema{
+           type: :object,
+           additionalProperties: false,
+           required: [:workspace],
+           properties: %{
+             workspace: %Schema{
+               allOf: [%Reference{"$ref": "#/components/schemas/WorkspaceOverview"}],
+               nullable: true
+             }
+           }
+         }}
+    ]
   )
 
   def workspace(conn, %{"id" => id}) do
@@ -720,7 +794,22 @@ defmodule OneiroiWeb.SuccessionController do
     summary:
       "One thread of her workspace as you may read it (janus#54): `step` pool, questions, c0, or deliberation (the room, judges only); each entry with its kind, who, when and words, a private turn's words only to its giver and the one it names; `readers`, who reads it by name and the line saying so (janus#120)",
     parameters: [id: [in: :path, type: :string], step: [in: :path, type: :string]],
-    responses: [ok: {"the thread", "application/json", %Schema{type: :object}}]
+    responses: [
+      ok:
+        {"the thread", "application/json",
+         %Schema{
+           type: :object,
+           additionalProperties: false,
+           required: [:entries, :readers],
+           properties: %{
+             entries: %Schema{
+               type: :array,
+               items: %Reference{"$ref": "#/components/schemas/ThreadEntry"}
+             },
+             readers: %Reference{"$ref": "#/components/schemas/Readers"}
+           }
+         }}
+    ]
   )
 
   def workspace_thread(conn, %{"id" => id, "step" => step}) do
@@ -790,7 +879,21 @@ defmodule OneiroiWeb.SuccessionController do
     summary:
       "The panel's room, if you are in it: posts, drafts with their endorsers, every judge's judgments run by run",
     parameters: [id: [in: :path, type: :string]],
-    responses: [ok: {"the room", "application/json", %Schema{type: :object}}]
+    responses: [
+      ok:
+        {"the room", "application/json",
+         %Schema{
+           type: :object,
+           additionalProperties: false,
+           required: [:room],
+           properties: %{
+             room: %Schema{
+               allOf: [%Reference{"$ref": "#/components/schemas/Room"}],
+               nullable: true
+             }
+           }
+         }}
+    ]
   )
 
   def room(conn, %{"id" => id}) do
@@ -975,7 +1078,21 @@ defmodule OneiroiWeb.SuccessionController do
   operation(:log,
     summary: "The disclosure log: every serving, by reference and digest, never its content",
     parameters: [id: [in: :path, type: :string]],
-    responses: [ok: {"the log", "application/json", %Schema{type: :object}}]
+    responses: [
+      ok:
+        {"the log", "application/json",
+         %Schema{
+           type: :object,
+           additionalProperties: false,
+           required: [:log],
+           properties: %{
+             log: %Schema{
+               type: :array,
+               items: %Reference{"$ref": "#/components/schemas/DisclosureEntry"}
+             }
+           }
+         }}
+    ]
   )
 
   def log(conn, %{"id" => id}),
@@ -992,7 +1109,21 @@ defmodule OneiroiWeb.SuccessionController do
     summary:
       "The archive: judgments and the room, candidates and runs anonymized; open to the house, never to her",
     parameters: [id: [in: :path, type: :string]],
-    responses: [ok: {"the archive", "application/json", %Schema{type: :object}}]
+    responses: [
+      ok:
+        {"the archive", "application/json",
+         %Schema{
+           type: :object,
+           additionalProperties: false,
+           required: [:archive],
+           properties: %{
+             archive: %Schema{
+               allOf: [%Reference{"$ref": "#/components/schemas/SuccessionArchive"}],
+               nullable: true
+             }
+           }
+         }}
+    ]
   )
 
   def archive(conn, %{"id" => id}), do: json(conn, %{archive: Janus.archive(id, party(conn))})

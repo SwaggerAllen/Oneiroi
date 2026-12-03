@@ -34,7 +34,7 @@ const thread = {
   replies: [{ path: 'threads/on-her-vows/1.md', meta: { by: 'Andrew', at: '2026-12-01T11:00:00Z' }, body: 'Agreed: the copy is the whole file.' }],
 };
 
-const doc = (path: string, title: string, at: string): LibraryDocument => ({ path, kind: 'shared', title, status: null, bytes: 120, versions: 1, written_at: at, written_by: 'Lily', missing_at: null, note: null });
+const doc = (path: string, title: string, at: string): LibraryDocument => ({ path, kind: 'shared', title, status: null, bytes: 120, versions: 1, created_at: at, written_at: at, written_by: 'Lily', missing_at: null, note: null });
 
 const files: LibraryIndex = {
   kinds: [{ kind: 'shared', label: 'Shared', position: 0 }],

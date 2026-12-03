@@ -29,7 +29,7 @@ describe('settings pages', () => {
     const ledger: Ledger = {
       key: { present: true, stored_at: '2026-11-01T00:00:00Z' },
       purposes: ['chat', 'work'],
-      budgets: [{ purpose: 'work', period: 'week', cap: '3.00', spent: '1.10', exceeded: false }],
+      budgets: [{ purpose: 'work', period: 'week', period_key: '2026-W45', cap: '3.00', spent: '1.10', exceeded: false, set_at: '2026-11-01T00:00:00Z' }],
       spend: { since: '2026-11-01T00:00:00Z', by_purpose: [], by_model: [], by_actor: [] },
     };
     vi.spyOn(api, 'ledger').mockResolvedValue(ledger);

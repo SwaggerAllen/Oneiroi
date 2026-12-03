@@ -9,7 +9,7 @@ defmodule OneiroiWeb.PluginController do
   use OneiroiWeb, :controller
 
   alias Oneiroi.Brain
-  alias OpenApiSpex.Schema
+  alias OpenApiSpex.{Reference, Schema}
 
   tags(["resident"])
 
@@ -19,7 +19,11 @@ defmodule OneiroiWeb.PluginController do
     summary:
       "The plugins her context is assembled from and any others she could hold, each with its state, and every proposal",
     parameters: [id: [in: :path, type: :string]],
-    responses: [ok: {"the plugins", "application/json", %Schema{type: :object}}]
+    responses: [
+      ok:
+        {"the plugins", "application/json",
+         %Reference{"$ref": "#/components/schemas/PluginsData"}}
+    ]
   )
 
   def index(conn, %{"id" => id}), do: json(conn, Brain.plugins(id))

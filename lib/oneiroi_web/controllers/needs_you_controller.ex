@@ -7,7 +7,7 @@ defmodule OneiroiWeb.NeedsYouController do
   """
   use OneiroiWeb, :controller
 
-  alias OpenApiSpex.Schema
+  alias OpenApiSpex.{Reference, Schema}
 
   tags(["resident"])
 
@@ -17,7 +17,11 @@ defmodule OneiroiWeb.NeedsYouController do
     summary:
       "What waits on you, oldest first: each entry's kind, its number or path, since when, the screen it is decided on, and whether it has waited long",
     parameters: [id: [in: :path, type: :string]],
-    responses: [ok: {"the entries", "application/json", %Schema{type: :array}}]
+    responses: [
+      ok:
+        {"the entries", "application/json",
+         %Schema{type: :array, items: %Reference{"$ref": "#/components/schemas/NeedsYouEntry"}}}
+    ]
   )
 
   def index(conn, %{"id" => id}), do: json(conn, Oneiroi.Brain.needs_you(id))
@@ -26,7 +30,14 @@ defmodule OneiroiWeb.NeedsYouController do
     summary:
       "What waits on her (brain#76), oldest first: your proposals she has not answered, your letters unread, the files your lease holds her from; each entry's kind, its number, ref or path, a title, since when, the screen it lives on, and whether it has waited long",
     parameters: [id: [in: :path, type: :string]],
-    responses: [ok: {"the entries", "application/json", %Schema{type: :array}}]
+    responses: [
+      ok:
+        {"the entries", "application/json",
+         %Schema{
+           type: :array,
+           items: %Reference{"$ref": "#/components/schemas/WaitingOnHerEntry"}
+         }}
+    ]
   )
 
   def waiting_on_her(conn, %{"id" => id}), do: json(conn, Oneiroi.Brain.waiting_on_her(id))

@@ -10,7 +10,7 @@ defmodule OneiroiWeb.FeedbackController do
   alias Oneiroi.Apsu.Ops
   alias Oneiroi.Gaia
   alias OneiroiWeb.Params
-  alias OpenApiSpex.Schema
+  alias OpenApiSpex.{Reference, Schema}
 
   tags(["feedback"])
 
@@ -55,7 +55,11 @@ defmodule OneiroiWeb.FeedbackController do
   operation(:mine,
     summary:
       "The platform reports this account filed or its residents did, newest first, with their status",
-    responses: [ok: {"reports", "application/json", %Schema{type: :array}}]
+    responses: [
+      ok:
+        {"reports", "application/json",
+         %Schema{type: :array, items: %Reference{"$ref": "#/components/schemas/FeedbackReport"}}}
+    ]
   )
 
   def mine(%{assigns: %{principal: p}} = conn, _params),
@@ -64,7 +68,11 @@ defmodule OneiroiWeb.FeedbackController do
   operation(:index,
     summary: "Every platform report, newest first, narrowed by kind and status (the operator's)",
     parameters: [kind: [in: :query, type: :string], status: [in: :query, type: :string]],
-    responses: [ok: {"reports", "application/json", %Schema{type: :array}}]
+    responses: [
+      ok:
+        {"reports", "application/json",
+         %Schema{type: :array, items: %Reference{"$ref": "#/components/schemas/FeedbackReport"}}}
+    ]
   )
 
   def index(conn, params),

@@ -13,7 +13,7 @@ defmodule OneiroiWeb.RouteController do
   alias Oneiroi.AgathosDaimon.Error, as: ResidentError
   alias Oneiroi.Apsu.Ops
   alias Oneiroi.Xenia
-  alias OpenApiSpex.Schema
+  alias OpenApiSpex.{Reference, Schema}
 
   tags(["reader"])
 
@@ -25,7 +25,9 @@ defmodule OneiroiWeb.RouteController do
     summary:
       "Every route, the built-ins then hers, with whether it can fire; her runs; the profiles with their routes",
     parameters: [id: [in: :path, type: :string]],
-    responses: [ok: {"routes", "application/json", %Schema{type: :object}}]
+    responses: [
+      ok: {"routes", "application/json", %Reference{"$ref": "#/components/schemas/RoutesData"}}
+    ]
   )
 
   def index(conn, %{"id" => id}) do

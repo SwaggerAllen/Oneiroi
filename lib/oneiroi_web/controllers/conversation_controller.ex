@@ -123,7 +123,9 @@ defmodule OneiroiWeb.ConversationController do
       around: [in: :query, type: :string]
     ],
     responses: [
-      ok: {"the session and its messages", "application/json", %Schema{type: :object}},
+      ok:
+        {"the session and its messages", "application/json",
+         %Reference{"$ref": "#/components/schemas/Transcript"}},
       not_found:
         {"no such session, or no message at `around`", "application/json", %Schema{type: :object}}
     ]
@@ -250,7 +252,11 @@ defmodule OneiroiWeb.ConversationController do
          }
        }},
     responses: [
-      created: {"the captured turn", "application/json", %Schema{type: :object}},
+      created:
+        {"the captured turn", "application/json", %Reference{"$ref": "#/components/schemas/Turn"}},
+      payment_required:
+        {"stopped by a budget: the turn as kept, with `stopped`", "application/json",
+         %Reference{"$ref": "#/components/schemas/Turn"}},
       accepted:
         {"taken: running, queued or duplicate", "application/json", %Schema{type: :object}}
     ]
@@ -572,7 +578,11 @@ defmodule OneiroiWeb.ConversationController do
   operation(:injections,
     summary: "What a turn drew on: the 'drew on N things' inspector",
     parameters: [id: [in: :path, type: :string], turn_ref: [in: :path, type: :string]],
-    responses: [ok: {"injections", "application/json", %Schema{type: :array}}]
+    responses: [
+      ok:
+        {"injections", "application/json",
+         %Schema{type: :array, items: %Reference{"$ref": "#/components/schemas/Injection"}}}
+    ]
   )
 
   def injections(%{assigns: %{principal: p}} = conn, %{"turn_ref" => turn_ref}) do
@@ -600,7 +610,11 @@ defmodule OneiroiWeb.ConversationController do
     request_body:
       {"the draft so far", "application/json",
        %Schema{type: :object, properties: %{text: %Schema{type: :string}}}},
-    responses: [ok: {"the preview", "application/json", %Schema{type: :object}}]
+    responses: [
+      ok:
+        {"the preview", "application/json",
+         %Reference{"$ref": "#/components/schemas/ContextPreview"}}
+    ]
   )
 
   # A POST that writes nothing: the draft rides the body, never the URL,

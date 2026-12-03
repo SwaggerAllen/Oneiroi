@@ -2,15 +2,18 @@ import { describe, expect, it } from 'vitest';
 import type { Message } from '../../api/types';
 import { compareCursor, firstUnread, mergeNewest, messageTime, newestCursor, toolSummary } from './page';
 
-const m = (cursor: string | undefined, role = 'assistant'): Message => ({
+const m = (cursor: string, role = 'assistant'): Message => ({
   cursor,
   session_key: 's',
   turn_ref: 't',
   role,
-  content: cursor ?? '',
+  content: cursor,
   sent_at: '2026-11-02T00:00:00Z',
   actor: { kind: 'resident', id: 'r', model: null },
   refusal: false,
+  instant_inferred: false,
+  domain: null,
+  domain_tagged: false,
 });
 
 describe('the transcript pages', () => {
@@ -33,7 +36,7 @@ describe('the transcript pages', () => {
     expect(firstUnread(rows, '1:0')).toBe(2);
     expect(firstUnread(rows, '4:0')).toBe(-1);
     expect(firstUnread(rows, null)).toBe(-1);
-    expect(newestCursor([m('1:0'), m(undefined)])).toBe('1:0');
+    expect(newestCursor([m('1:0'), m('')])).toBe('1:0');
   });
 
   it('folds a tool call to its first line and its size, and leaves a short one alone', () => {
@@ -45,7 +48,7 @@ describe('the transcript pages', () => {
 
 describe('messageTime', () => {
   it('shows the date and the time to the second, with the zone', () => {
-    expect(messageTime({ sent_at: '2026-11-06T18:54:07Z' }, 'America/Los_Angeles')).toBe('Nov 6, 2026, 10:54:07 AM PST');
+    expect(messageTime({ sent_at: '2026-11-06T18:54:07Z', instant_inferred: false }, 'America/Los_Angeles')).toBe('Nov 6, 2026, 10:54:07 AM PST');
   });
 
   it('never shows a stand-in instant as a time', () => {

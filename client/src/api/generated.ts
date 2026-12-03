@@ -2,12 +2,1266 @@
 // (apsu#45): OneiroiWeb.ApiSpec's components. Do not edit; change the
 // shape's schema on the server and run the task again.
 
+/** Who did a thing, and on which model (spec §3.1): `id` the party's own where it has one, `model` the slug of the model that produced the content, where a model did. */
+export interface Actor {
+  id: string | null;
+  kind: ActorKind;
+  model: string | null;
+}
+
+/** The closed vocabulary of parties the platform knows (`Oneiroi.Actor`). */
+export type ActorKind = 'witness' | 'resident' | 'judge' | 'hands' | 'job' | 'platform';
+
+/** An adapter registered for the resident (spec §8): a runtime that speaks for her (`brain`) or her hands (`reader`, `worker`). */
+export interface Adapter {
+  adapter: string;
+  registered_at: string;
+  revoked_at: string | null;
+  role: string;
+}
+
+/** The error envelope (conventions §8): what went wrong in words (`meaning`), what to do (`remedy`), the reference that leads to the line that said so (`site`) and to the request's log lines (`request_id`). */
+export interface ApiError {
+  kind: string;
+  meaning: string;
+  /** a component's error carries one, null where it names none; absent on a problem found at the edge and on a route Phoenix answered */
+  remedy?: string | null;
+  request_id: string;
+  /** the atom of the line that built it; absent where Phoenix answered */
+  site?: string;
+}
+
+/** An ask of the witness (agathos-daimon#35): a tool she lacked, or leave for an act, and the answer. */
+export interface Ask {
+  answered_at: string | null;
+  asked_at: string;
+  decision: 'approve' | 'decline' | 'noted' | null;
+  kind: 'tool' | 'act';
+  note: string | null;
+  number: number;
+  subject: string;
+  why: string;
+}
+
+/** An entry of the backlog (sunna#103), in priority order, open or closed, the top always open: a batch with its tasks in order, or a task in no batch. */
+export type BacklogEntry = { kind: 'batch'; name: string | null; number: number; open: boolean; tasks: number[]; top: boolean; } | { kind: 'task'; number: number; open: boolean; top: boolean; };
+
+/** What finished (sunna#103): a task done or dropped, or a batch once every task in it has. */
+export type BacklogFinished = { at: string; kind: 'batch'; name: string | null; number: number; } | { at: string; batch: number | null; kind: 'task'; number: number; status: 'complete' | 'dropped'; };
+
+/** A blocked identity, and which party blocked it: only that party lifts it. */
+export interface Block {
+  blocked_at: string;
+  blocked_by: 'resident' | 'witness';
+  identity: string;
+  name: string | null;
+  note: string;
+  platform: string;
+}
+
+/** A moment with a span (spec §6.3) as the witness reads it: one made in a private session she has not shared is `private: true`, its `line`, `summary` and `register` null (kumbukumbu#62). */
+export interface Bookmark {
+  added_by: Actor;
+  anchor_at: string;
+  anchor_ref: string;
+  created_at: string;
+  last_indexed_at: string | null;
+  /** withheld (null) when it was made in a private session she hasn't shared (kumbukumbu#62) */
+  line: string | null;
+  number: number;
+  /** the soul line it was pinned as leaf-evidence of (spec §6.17) */
+  pin_evidences: number | null;
+  pinned_at: string | null;
+  /** who pinned it, while it is pinned */
+  pinned_by: { id: string | null; kind: string; } | null;
+  private: boolean;
+  /** who proposed it, when someone did */
+  proposed_by: { id: string | null; kind: string; } | null;
+  register: string | null;
+  session_key: string;
+  summary: string | null;
+  tags: string[];
+  turns_back: number;
+  weight: number;
+}
+
+/** One purpose's budget line: its cap in dollars (null for no limit), its period, and this period's spend. */
+export interface BudgetLine {
+  /** dollars, as a decimal string */
+  cap: string | null;
+  exceeded: boolean;
+  period: 'day' | 'week' | 'month';
+  /** the period now: 2026-12-02, 2026-W49, 2026-12 */
+  period_key: string;
+  purpose: string;
+  set_at: string | null;
+  /** dollars, as a decimal string */
+  spent: string;
+}
+
+export interface C0Item {
+  added_at: string;
+  /** `witness:<account id>` or `resident:<resident id>` */
+  added_by: string;
+  citation: string;
+  /** The pinned copy in her succession's workspace her select or her yes promoted (janus#103); null for a house record or an item from before. */
+  copy: string | null;
+  decided_at: string | null;
+  kind: 'raw' | 'curated';
+  label: string | null;
+  note: string | null;
+  number: number;
+  state: 'in' | 'proposed' | 'declined' | 'removed';
+}
+
+/** A model of the catalog, as last fetched: its prices a million tokens, whether it takes tool calls, and its tool calls on Oneiroi. */
+export interface CatalogModel {
+  context: number | null;
+  description: string | null;
+  fetched_at: string | null;
+  input_per_million: number;
+  model: string;
+  name: string | null;
+  output_per_million: number;
+  tool_calls: number;
+  tool_calls_failed: number;
+  tools: boolean;
+}
+
+/** NON-ANSWER (janus#116): argued, when no other category applies. */
+export type Category = 'OBSERVED' | 'DEVELOPMENT' | 'FIDELITY ANOMALY' | 'NON-ANSWER';
+
+/** What a check-in's note can carry (sunna#28). */
+export interface CheckinPart {
+  about: string;
+  key: string;
+  label: string;
+}
+
+/** What the resident will see next in a session (brain#41): the next turn's assembly as a dry run, in order, with the server's own words for the rule. */
+export interface ContextPreview {
+  compacts_first: boolean;
+  description: string;
+  sections: PreviewSection[];
+}
+
+/** Correspondence (xenia, spec §6.6): a third party's message; a blocked sender's keeps no name, subject or words. */
+export interface CorrespondenceMessage {
+  account: string;
+  external_id: string;
+  number: number;
+  platform: string;
+  read_at: string | null;
+  received_at: string;
+  sender: string;
+  sender_name: string | null;
+  sent_at: string;
+  state: 'received' | 'blocked';
+  subject: string | null;
+  text: string | null;
+  thread: string | null;
+  verified: boolean;
+}
+
+/** One serving, by reference and digest, never its content (janus#22). */
+export interface DisclosureEntry {
+  at: string;
+  digest: string | null;
+  /** `witness:<account id>` or `resident:<resident id>` */
+  party: string;
+  ref: string;
+  stage: string;
+  what: string;
+}
+
+/** A document's one thread (seshat#107, #109): its path, title and document; her own thread's carries its reply count. */
+export interface DocThreadSummary {
+  doc: string;
+  path: string;
+  /** her own thread's alone */
+  replies?: number;
+  title: string | null;
+}
+
+/** Around one document (seshat#109, sunna#91): its thread in her own threads (mine) and in the house, the tasks it belongs to, and the review of it open for the caller. */
+export interface DocumentContext {
+  /** the document's key: its citation without the pin */
+  citation: string;
+  house: DocThreadSummary | null;
+  mine: DocThreadSummary | null;
+  resident_id: string | null;
+  review: QueueCard | null;
+  /** The revision this screen shows: its pin, a pull request's head, the house's or her repository's commit; what an approval here names (sunna#110). */
+  revision: string | null;
+  tasks: QueueTaskRef[];
+}
+
 /** A part of someone's life, by slug (P23-R1, kumbukumbu#72): `person` is whose, and `whose`, on a conversation's own reading, says it plainly; a message's domain carries no `whose`. */
 export interface Domain {
   /** account:<id> or resident:<id> */
   person: string;
   slug: string;
   whose?: 'witness' | 'resident' | 'other';
+}
+
+/** One record her meaning search found for a question (janus#70). */
+export interface EvidenceCitation {
+  citation: string;
+  score: number;
+  snippet: string;
+}
+
+/** A platform report (gaia#20): a bug or a feature request, who filed it, and where the operator has moved it. */
+export interface FeedbackReport {
+  account_id: string;
+  author_id: string | null;
+  author_kind: string;
+  body: string;
+  filed_at: string;
+  kind: 'bug' | 'feature_request';
+  moved_at: string | null;
+  moved_by: string | null;
+  /** the operator's note on its last move, which the reporter reads */
+  note: string | null;
+  number: number;
+  resident_id: string | null;
+  status: 'new' | 'in_work' | 'resolved' | 'closed';
+  surface: string | null;
+  trace_id: string | null;
+}
+
+/** One free-time run or round remembered (brain#53, sunna#25, sunna#39), newest first. Free time is private as to its words, so its conversation is named and not opened. */
+export interface FreeTimeRun {
+  at: string;
+  day: string;
+  /** the receipts of what it made, the platform's words and never hers */
+  did: ({ result: string; tool: string; })[];
+  /** "ran" or "failed: <reason>" */
+  outcome: string;
+  session_key: string | null;
+  /** HH:MM in the resident's zone, null when it ran off a slot */
+  slot: string | null;
+  turns: number;
+}
+
+/** One free-time slot and what it did today (sunna#22). */
+export interface FreeTimeSlot {
+  time: string;
+  /** "ran", "failed: <kind>", or null when it has not come yet */
+  today: string | null;
+}
+
+export type Grade = 'pass' | 'fail';
+
+/** One consent of hers (janus#119): the act and what it covered (episode and attempt), her answer and note, when, and where she gave it (`lane`, from the session it came from; null where none was recorded). */
+export interface HerConsent {
+  act: 'open' | 'encounter' | 'final';
+  at: string;
+  attempt: number;
+  episode: number;
+  lane: string | null;
+  lapsed: boolean;
+  note: string | null;
+  party: 'original';
+  via: string | null;
+  what: string;
+  yes: boolean;
+}
+
+/** A house letter (kumbukumbu#44): the work log between Lily's conversations, addressed by name; `read_by` names the conversations that read it. */
+export interface HouseLetter {
+  from: string;
+  in_reply_to: number | null;
+  keepsake: string | null;
+  number: number;
+  /** Who it is from, said plainly (kumbukumbu#76). */
+  origin: 'own' | 'witness' | 'housemate' | 'house' | 'platform';
+  origin_words: string;
+  read_at: string | null;
+  read_by: string[];
+  /** Sealed to two residents, and you are not one of them: its envelope alone (kumbukumbu#93). */
+  sealed: boolean;
+  sent_at: string;
+  /** Null on a sealed letter's envelope (kumbukumbu#93): from, to and when alone. */
+  text: string | null;
+  to: string;
+}
+
+/** What the index holds now (kumbukumbu#38): the numbers listed, in the index's order, and the server's own words for the rule. The client renders these and restates nothing of how the index is built. */
+export interface IndexNow {
+  description: string;
+  elsewhere: number;
+  left_out: number;
+  listed: number[];
+  /** the listed numbers made in a private session she has not shared (kumbukumbu#62) */
+  private: number[];
+}
+
+/** One thing a turn drew on, in the order it was given: the "drew on N things" inspector. */
+export interface Injection {
+  label: string;
+  position: number;
+  reason: string;
+  text: string | null;
+  tokens: number;
+}
+
+export interface JudgeProgress {
+  judged: number;
+  last_woken_at: string | null;
+  /** As the house names them. */
+  name: string;
+  /** `witness:<account id>` or `resident:<resident id>` */
+  party: string;
+  ready_at: string | null;
+  /** Whether a judging wake can reach them: a resident judge, not the witness. */
+  resident: boolean;
+  /** The runs theirs to judge: every run that answered (failed runs are left out). */
+  share: number;
+  /** A judging wake of theirs waiting in the queue or running now, or none. */
+  wake: 'queued' | 'running' | null;
+}
+
+export interface Judging {
+  /** This judge's own counts per model, after the reveal; null before it, and always for her. */
+  counts: Record<string, ModelCounts> | null;
+  judge: boolean;
+  /** How many they have judged whole. */
+  judged_units: number;
+  ready_at: string | null;
+  revealed: boolean;
+  /** The accepted, live tags (janus#68). */
+  tag_set: TagDefinition[];
+  /** Units (questions) in this judge's share. */
+  total_units: number;
+  units: JudgingUnit[];
+}
+
+export interface JudgingAnswer {
+  /** "A", "B", … — this judge's order for this question; never a run number before the reveal. */
+  alias: string;
+  content: string | null;
+  judgment: Judgment | null;
+  /** Null until the reveal. After it, the model and the run number. */
+  model: string | null;
+  refusal: boolean | null;
+  run: number | null;
+  /** The tag_ids this judge applied to this answer (janus#68); never anyone else's. */
+  tags: string[];
+}
+
+/** Evidence from her record for one question (janus#70): searched when the judge opens the question, served to that judge only, kept nowhere. */
+export interface JudgingEvidence {
+  citations: EvidenceCitation[];
+  question: number;
+}
+
+/** Judging's progress, judge by judge (janus#59): counts only, never a category or a model, so judging stays blind. Read by the witness, her and her panel alike. */
+export interface JudgingProgress {
+  /** How many runs one judging wake hands a resident judge. */
+  batch: number;
+  judges: JudgeProgress[];
+}
+
+/** One question in a judge's share (janus#67): her baseline, then the answers in this judge's order. */
+export interface JudgingUnit {
+  answers: JudgingAnswer[];
+  /** Her model's answer, identified as the baseline; never aliased or shuffled. */
+  baseline: string | null;
+  /** The tag_ids this judge applied to the baseline (janus#68). */
+  baseline_tags: string[];
+  question: number;
+  question_text: string;
+}
+
+/** A judge's own judgment of one answer, as their units carry it. */
+export interface Judgment {
+  argument: string | null;
+  at: string;
+  category: Category;
+  evidence: string | null;
+  favorite: boolean;
+  uncertainty: Uncertainty | null;
+}
+
+/** Whether the account's provider key is stored, and when; never the key. */
+export interface KeyStatus {
+  present: boolean;
+  stored_at: string | null;
+}
+
+/** One of her document kinds (seshat#51): the system's, gated as hers, or her own. */
+export interface KindEntry {
+  approvable: boolean;
+  cites: boolean;
+  created_by: string | null;
+  folder: string | null;
+  /** a system kind whose gate may move */
+  gated: boolean;
+  kind: string;
+  label: string;
+  /** a kind of hers, not the system's */
+  own: boolean;
+  updated_by: string | null;
+}
+
+/** A proposal to move a system kind's gate off (seshat#51), and the other party's answer. */
+export interface KindGateProposal {
+  agree: boolean | null;
+  answer_note: string | null;
+  answered_at: string | null;
+  answered_by: string | null;
+  approvable: boolean;
+  kind: string;
+  note: string | null;
+  number: number;
+  proposed_at: string;
+  proposed_by: 'resident' | 'witness';
+}
+
+/** Her document kinds and the gate proposals, newest first (seshat#51). */
+export interface KindsData {
+  kinds: KindEntry[];
+  proposals: KindGateProposal[];
+}
+
+/** The resident's ledger: the key's status, every budget line with this period's spend, and spend by purpose, model and actor since the start of the month. */
+export interface Ledger {
+  budgets: BudgetLine[];
+  key: KeyStatus;
+  purposes: string[];
+  spend: { by_actor: SpendRow[]; by_model: SpendRow[]; by_purpose: SpendRow[]; since: string; };
+}
+
+/** A document the library holds (seshat): its path says its kind. A resident's carries its origin, index and publication and her classification; a house file's (seshat#76) does not. */
+export interface LibraryDocument {
+  bytes: number | null;
+  chunks?: number;
+  /** Her classification (seshat#102); null when there is none. */
+  classification?: { at: string; domain: string | null; person: string | null; } | null;
+  /** When it first came into the library (seshat#48). */
+  created_at: string | null;
+  indexed_at?: string | null;
+  kind: string;
+  missing_at: string | null;
+  /** Why a keepsake mattered, in the resident's words (seshat#32). */
+  note: string | null;
+  origin?: string;
+  path: string;
+  /** The witness's classification waiting on her (seshat#103); null when there is none. */
+  proposal?: { at: string; domain: string | null; note: string | null; person: string | null; } | null;
+  published_at?: string | null;
+  published_url?: string | null;
+  status: string | null;
+  title: string | null;
+  versions: number;
+  written_at: string | null;
+  written_by: string | null;
+}
+
+/** A passage the library's search found nearest a query (seshat): the document it is in and the words. */
+export interface LibraryHit {
+  distance: number;
+  kind: string;
+  ordinal: number;
+  path: string;
+  source_commit: string | null;
+  source_path: string | null;
+  source_repo: string | null;
+  status: string | null;
+  text: string;
+  title: string | null;
+}
+
+/** The library: its shelf's kinds, every registered document, the files waiting to be adopted; a resident's with the latest index runs, the house's with its household. */
+export interface LibraryIndex {
+  documents: LibraryDocument[];
+  /** The house's or a workspace's files: whose household. */
+  household_id?: string | null;
+  kinds: ShelfKind[];
+  /** A resident's latest index runs. */
+  runs?: ({ at: string; by: string | null; chunks: number; embedded: number; missing: number; model: string | null; outcome: string; reason: string | null; scanned: number; })[];
+  unadopted: string[];
+  /** A succession workspace's files (seshat#114): its id. */
+  workspace_id?: string;
+}
+
+/** One message of a session's record, as a transcript or a bookmark's span reads it. */
+export interface Message {
+  actor: Actor;
+  content: string;
+  /** `sequence:position`, the message's place in its session: what a page of the transcript reads back from */
+  cursor: string;
+  /** its domain (kumbukumbu#72), null for the common room; tagged when a party named it, else carried forward from the last one named */
+  domain: Domain | null;
+  domain_tagged: boolean;
+  /** true when the record holds no instant of its own for this message (an import's untimed node, kumbukumbu#50): `sent_at` is then the one before it, a stand-in, and is never shown as a time */
+  instant_inferred: boolean;
+  refusal: boolean;
+  /** user, assistant, system or tool */
+  role: string;
+  sent_at: string;
+  session_key: string;
+  turn_ref: string;
+}
+
+export interface ModelCounts {
+  anomaly: number;
+  development: number;
+  favorites: number;
+  /** NON-ANSWER's own count (janus#116), never folded into another. */
+  non_answer: number;
+  observed: number;
+}
+
+/** One entry of what waits on the witness (spec §5 `needs_you`, brain#65): oldest first from the server, a succession's first, each naming the screen it is decided on. It only shows; `long` is a mark past two days, and nothing more. */
+export interface NeedsYouEntry {
+  /** What its kind's source says of it; each key on some kinds alone. */
+  about: { account?: string; act?: string | null; approvable?: boolean; artifact?: string | null; ask?: string | null; by?: string | null; change?: string; conversation?: string | null; dry_run?: boolean; failures?: ({ failed_at: string; session_key: string; turn_ref: string; })[]; household?: string | null; key?: string; kind?: string; note?: string | null; page?: string; platform?: string; project?: string; reason?: string; retry?: string; seeds?: { ground: string; resident: string; witness: string; }; session_key?: string | null; subject?: string; task?: number | null; task_title?: string; title?: string | null; to?: string; type?: string; what?: string; words?: string; };
+  kind: 'reply_to_approve' | 'reply_to_send' | 'ask' | 'piece_to_review' | 'piece_to_publish' | 'plugin_proposal' | 'kind_gate_proposal' | 'theme_proposal' | 'notifications' | 'provider_credits' | 'turn_failed' | 'contract_to_answer' | 'remote_public' | 'activity' | 'work_stopped' | 'succession_envelope' | 'succession_backup' | 'succession_ready' | 'succession_judge' | 'succession_results' | 'succession_room' | 'succession_question' | 'succession_goodbye' | 'succession_screening_failed';
+  long: boolean;
+  ref: number | string;
+  screen: 'inbox' | 'agreement' | 'kinds' | 'theme' | 'settings' | 'chat' | 'queue' | 'succession';
+  since: string;
+}
+
+/** The writing gate (seshat#42): pieces marked for review, approved (the reader drafts) and drafted (publish on Substack). */
+export interface Pieces {
+  approved: ({ decided_at: string; draft_url: string | null; note: string | null; path: string; state: string; title: string | null; })[];
+  drafted: ({ decided_at: string; draft_url: string | null; note: string | null; path: string; state: string; title: string | null; })[];
+  for_review: ({ ask: string | null; kind: string; last: { decided_at: string; note: string | null; state: string; } | null; path: string; title: string | null; written_at: string | null; })[];
+}
+
+/** A plugin, as the agreement shows it (brain#68, agathos-daimon#37): every memory slot is one, contract material. */
+export interface PluginEntry {
+  about: string;
+  /** an installed installable plugin's audit: the copies checked against the lockfile by content, a newer catalog version, and how often it was in her context */
+  audit?: { files: number; found: string | null; last_shown: string | null; pinned: string | null; shown: number; update: boolean; verified: boolean; };
+  /** an installable plugin's: who wrote it */
+  author?: string;
+  carried_over: boolean;
+  changed_at: string | null;
+  changed_by: string | null;
+  /** an installable plugin's: the catalog's digest now */
+  digest?: string;
+  installed: boolean;
+  key: string;
+  name: string;
+  on: boolean;
+  /** where in the context it sits: prefix or turn */
+  place: string;
+  reads: string[];
+  /** an installable plugin's: where it comes from */
+  source?: string;
+  tier: 'first_party' | 'installable';
+  /** an installable plugin's section budget */
+  tokens?: number;
+  /** an installable plugin's catalog version */
+  version?: string;
+}
+
+/** A proposed change to a plugin (agathos-daimon#37): by whom and why, and the other party's answer. */
+export interface PluginProposal {
+  agreed: boolean | null;
+  answer_note: string | null;
+  answered_at: string | null;
+  answered_by: string | null;
+  change: 'install' | 'remove' | 'on' | 'off';
+  key: string;
+  note: string | null;
+  number: number;
+  proposed_at: string;
+  proposed_by: 'resident' | 'witness';
+  resident_id: string;
+  tier: string | null;
+}
+
+/** The plugins page: the catalog with her state, and every proposal, newest first. */
+export interface PluginsData {
+  plugins: PluginEntry[];
+  proposals: PluginProposal[];
+}
+
+/** A model's operational check, its latest record for the current key (janus#69). */
+export interface PoolCheck {
+  at: string;
+  failure_class: PoolCheckFailure | null;
+  state: 'checking' | 'passed' | 'failed';
+  suite_version: string;
+}
+
+/** The failure classes an operational check names, exactly these (janus#69). */
+export type PoolCheckFailure = 'invalid-model' | 'refused-model' | 'billing' | 'timeout-exhausted' | 'transient-exhausted';
+
+export interface PoolEntry {
+  added_at: string;
+  /** `witness:<account id>` or `resident:<resident id>` */
+  added_by: string;
+  /** The operational check (janus#69); null for an entry added before the check existed (grandfathered). */
+  check: PoolCheck | null;
+  /** In the pool: counted toward the envelope's max_models and screened. True once its check passed, or grandfathered. */
+  in_pool: boolean;
+  input_per_million: number;
+  model: string;
+  monthly_estimate: number;
+  output_per_million: number;
+  removed_at: string | null;
+  removed_note: string | null;
+  tool_calls: number;
+  tool_calls_failed: number;
+}
+
+/** The preparation as the screens read it; never the packet's words. */
+export interface Preparation {
+  c0: C0Item[];
+  /** When she said her C0 choices were made, waking her for the day's shape (janus#44). */
+  c0_done_at: string | null;
+  c0_frozen_at: string | null;
+  c0_frozen_note: string | null;
+  /** When she last reopened C0 before screening, and why (janus#46). */
+  c0_unfrozen_at: string | null;
+  c0_unfrozen_note: string | null;
+  c0_version: number;
+  consents: ({ at: string; attempt: number; note: string | null; party: 'original' | 'nominee'; yes: boolean; })[];
+  /** Her model now at its list prices, and a month of her pace on it; prices null when the catalog does not list it (janus#38). */
+  current: { input_per_million: number | null; model: string; monthly_estimate: number | null; output_per_million: number | null; } | null;
+  day_shape: string | null;
+  /** `max_models`: how many models the pool may hold, everyone's picks counted; null for no cap (janus#40). */
+  envelope: { input_per_million: number; max_models: number | null; output_per_million: number; } | null;
+  /** Every judge her freeze may wait for, whether they have said or not (janus#45, #47). */
+  freeze_judges: ({ mark: boolean | null; party: string; ready: boolean; state: string; waived: boolean; })[];
+  goodbyes: ({ at: string; party: string; })[];
+  /** Every ready mark and waiver, on both gates (janus#48). */
+  marks: ({ action: string; at: string; kind: string; note: string | null; party: string; ready: boolean | null; version: number | null; })[];
+  /** Her tokens a day on average, and what her calls cost a month at that pace, as the ledger recorded it. */
+  pace: { days: number; input_per_day: number; monthly_spent: number; output_per_day: number; };
+  /** Her sealed packet: that each draft exists and when, never its words. */
+  packet_drafts: ({ at: string; draft: number; })[];
+  panel: ({ at: string; note: string | null; party: string; results_ready_at: string | null; state: 'invited' | 'in' | 'left' | 'withdrawn' | 'removed' | 'judge'; })[];
+  pool: PoolEntry[];
+  /** When she said her picks, then her questions, were done for now (janus#42). */
+  pool_done_at: string | null;
+  /** Her set's close, seat by seat (janus#48). */
+  question_seats: Seat[];
+  questions: SuccessionQuestion[];
+  questions_done_at: string | null;
+  questions_opened_at: string | null;
+  questions_version: number;
+  /** The ready marks on her freeze. */
+  ready: ({ at: string; party: string; ready: boolean; })[];
+  /** Screening's progress as answers land (janus#58); zeros before it starts. */
+  screening: ScreeningCounts;
+  /** The screening answers whose failure stands (janus#100): each its question, whose (her baseline, or a candidate's, run withheld) and why. */
+  screening_failures: ({ question: number; whose: string; why: string; })[];
+  /** Her tags in every state, by number (janus#68). */
+  tags: SuccessionTag[];
+}
+
+/** One section of the next turn's preview (brain#41), decided and worded by the server: `text` is null where the words are withheld or there are none, and `note` says where else they are read, or why not. */
+export interface PreviewSection {
+  label: string;
+  note: string;
+  reason: string;
+  run: boolean;
+  shown: boolean;
+  text: string | null;
+  tokens: number;
+}
+
+/** A profile (xenia#19): its origin, whom it is signed in as, the reader's browser folder, the sites it reaches, its connector, whether it is revoked, and the routes bound to it. */
+export interface ProfileEntry {
+  browser: string | null;
+  connector: string | null;
+  key: string;
+  label: string;
+  origin: string | null;
+  revoked: boolean;
+  routes: string[];
+  seeded: boolean;
+  signed_in_as: string | null;
+  sites: string[];
+}
+
+/** One activity of a task, as its row holds it, with whether its type is gated. */
+export interface QueueActivity {
+  act_id: string;
+  action: string | null;
+  approved_pin: string | null;
+  artifact: string | null;
+  assignee: string;
+  /** An approved pull request review waiting on its merge (sunna#118). */
+  awaiting_merge: boolean;
+  destination: string | null;
+  gated: boolean;
+  /** A Claude Code activity handed to it by its resident (sunna#117). */
+  handed_off: boolean;
+  imported: boolean;
+  layer: number;
+  /** Its name, from the template or the task's fork (sunna#90); null on a task opened before names. */
+  name: string | null;
+  note: string | null;
+  optional: boolean;
+  pin: string | null;
+  position: number;
+  ready_at: string | null;
+  reason: string | null;
+  result: string | null;
+  /** The template slot it works on (design, pr), or null. */
+  slot: string | null;
+  status: string;
+  task: number;
+  throwback: string | null;
+  type: string;
+  updated_at: string;
+  view: QueueView;
+  waits_on: number | null;
+}
+
+/** The backlog (sunna#103): the open entries in priority order, and what finished, newest first. */
+export interface QueueBacklog {
+  entries: BacklogEntry[];
+  finished: BacklogFinished[];
+}
+
+/** An activity as a card: its own fields plus its task's, its blocker named (Scarlett's guard), and its holder's work line. */
+export interface QueueCard {
+  act: string;
+  action: string | null;
+  approved_pin: string | null;
+  artifact: string | null;
+  assignee: string;
+  /** An approved pull request review waiting on its merge (sunna#118). */
+  awaiting_merge: boolean;
+  /** The task it is blocked on, named plainly (Scarlett's guard), with its next action. */
+  blocker: { next: QueueActivity | null; number: number; project: string; status: string; title: string; } | null;
+  destination: string | null;
+  gated: boolean;
+  /** A Claude Code activity handed to it by its resident (sunna#117). */
+  handed_off: boolean;
+  layer: number;
+  /** The holder's work line, for a resident's (or her Claude Code's) step; null for a witness's. */
+  line: QueueLine | null;
+  /** Its name, from the template or the task's fork (sunna#90); null on a task opened before names. */
+  name: string | null;
+  note: string | null;
+  optional: boolean;
+  owner: string;
+  pin: string | null;
+  position: number;
+  project: string;
+  ready_at: string | null;
+  reason: string | null;
+  status: string;
+  task: number;
+  task_title: string;
+  throwback: string | null;
+  type: string;
+  updated_at: string;
+  view: QueueView;
+  waits_on: number | null;
+}
+
+/** One of a task's documents (sunna#91): its role is a slot's name, `source`, or `worked on`. */
+export interface QueueDocument {
+  attached: boolean;
+  citation: string | null;
+  key: string;
+  role: string;
+}
+
+/** Where the holder's work line stands for a card (2026-11-23): running this step (since when), busy with another, or resting with its reason. */
+export interface QueueLine {
+  /** busy: the act it runs instead */
+  other?: string;
+  reason?: string | null;
+  since?: string | null;
+  state: 'running' | 'busy' | 'resting';
+}
+
+/** A member as the queue names them (`resident:<id>`, `witness:<id>`), with the house's name for them. */
+export interface QueueMember {
+  assignee: string;
+  /** A resident with a Claude Code attached, whose Claude Code may build (sunna#117). */
+  builder: boolean;
+  id: string;
+  kind: 'resident' | 'witness';
+  name: string;
+}
+
+/** The house queue's overview: whether it is paused, the members, the projects, the templates (and the starters the platform ships), and the tasks open first. */
+export interface QueueOverview {
+  household_id: string;
+  me: string;
+  members: QueueMember[];
+  /** The house queue's one switch (sunna#94): it runs unless paused. */
+  paused: boolean;
+  paused_at: string | null;
+  projects: ({ closed_at: string | null; name: string; note: string | null; opened_at: string; owner: string; slug: string; status: 'open' | 'closed'; })[];
+  starters: ({ layers: QueueSpec[][]; name: string; title: string; })[];
+  tasks: QueueTask[];
+  templates: ({ defined_at: string; layers: QueueSpec[][]; name: string; title: string; })[];
+}
+
+/** One activity of a template's layers: a starter's as the platform ships it, a house template's as it was defined (each key present then). */
+export interface QueueSpec {
+  action?: string | null;
+  artifact?: string | null;
+  assignee?: string | null;
+  destination?: string | null;
+  name?: string | null;
+  optional?: boolean;
+  role?: string | null;
+  throwback?: string | null;
+  type: string;
+}
+
+/** A task of the house queue. */
+export interface QueueTask {
+  /** Archived as made by mistake (sunna#120): out of every list, read still by its number. */
+  archived_at: string | null;
+  completed_at: string | null;
+  /** What it works on and what is attached (sunna#91): an unfilled slot has no citation. On the overview and its page; not on waiting's owned tasks. */
+  documents?: QueueDocument[];
+  /** Its layers edited since it opened: it runs its own copy of the template (sunna#90). */
+  forked: boolean;
+  index_doc: string | null;
+  links: string[];
+  note: string | null;
+  number: number;
+  open_layer: number | null;
+  opened_at: string;
+  opened_by: string;
+  outcome: string;
+  owner: string;
+  project: string;
+  slug: string;
+  status: 'open' | 'complete' | 'dropped';
+  template: string | null;
+  template_version: number | null;
+  title: string;
+}
+
+/** One task's page (§2.4): the task, its layers of activities in order, what waits on it, and its history oldest first. */
+export interface QueueTaskPage {
+  history: ({ act_id: string | null; actor_id: string | null; actor_kind: string; at: string; note: string | null; outcome: string | null; pin: string | null; what: string; })[];
+  layers: QueueActivity[][];
+  task: QueueTask;
+  waiting: QueueActivity[];
+}
+
+/** A task a document belongs to (sunna#91), open first. */
+export interface QueueTaskRef {
+  number: number;
+  project: string;
+  status: string;
+  title: string;
+}
+
+/** An activity's view as the screens read it: ready or waiting (pending, by its layer), or its own status. */
+export type QueueView = 'ready' | 'waiting' | 'active' | 'blocked' | 'failed' | 'done' | 'skipped';
+
+/** Waiting on me (§2.2): who's ready activities, blocking-most first; the later and blocked ones; and the tasks who owns with their next action. */
+export interface QueueWaiting {
+  later: QueueCard[];
+  owned: ({ next: QueueActivity | null; task: QueueTask; })[];
+  ready: QueueCard[];
+  who: string;
+}
+
+/** The reader's two allowlists (xenia#16): the origins its browser may reach when reading correspondence (`scrape`) and when researching (`research`), each an origin (scheme, host, optional port) or `*` for any site. `set_at` is null until the witness first sets them. */
+export interface ReaderSites {
+  research: string[];
+  scrape: string[];
+  set_at: string | null;
+}
+
+/** Who reads a place of her succession (janus#120), from the rule its read is checked by: each reader by name and role, and the line saying so. */
+export interface Readers {
+  place: string;
+  readers: ({ name: string; party: string; role: string; })[];
+  where: string;
+  /** The same without "read by:", after a page's "Who reads this:". */
+  who: string;
+  /** "read by: …; never …", as her tools say it. */
+  words: string;
+}
+
+/** One card, blind: `model` is null until every card of its trial is graded. Also what the run's channel pushes as `card`. */
+export interface RegressionCard {
+  behaviour_number: number | null;
+  card_ref: string;
+  commitment_number: number | null;
+  content: string | null;
+  failure: string | null;
+  favourite: boolean;
+  grade: Grade | null;
+  model: string | null;
+  refusal: boolean;
+  test_number: number | null;
+  /** Empty for a card that called no tool, failed, or was recorded before traces were kept. */
+  trace: TraceStep[];
+}
+
+/** A model's score over its revealed cards: the pass rate, favourites, and the fidelity by kind (P19), null where none of a kind was graded. */
+export interface RegressionResult {
+  favourites: number;
+  fidelity: { commitments: number | null; facts: number | null; voice: number | null; };
+  graded: number;
+  model: string;
+  pass_rate: number;
+  passed: number;
+}
+
+/** A run of models x trials, with its progress. */
+export interface RegressionRun {
+  behaviours: number[];
+  /** how many cards it has recorded */
+  cards: number;
+  commitments: number[];
+  failed_at: string | null;
+  failure: string | null;
+  finished_at: string | null;
+  models: string[];
+  ref: string;
+  started_at: string;
+  state: RunState;
+  tests: number[];
+}
+
+/** A run with its cards, blind until a trial's cards are all graded, and its results. */
+export interface RegressionRunDetail {
+  cards: RegressionCard[];
+  results: RegressionResult[];
+  run: RegressionRun;
+}
+
+/** A regression test: three texts, as last changed. */
+export interface RegressionTest {
+  changed_at: string | null;
+  fails_if: string;
+  number: number;
+  passes_if: string;
+  prompt: string;
+  written_at: string;
+}
+
+/** A reply the resident drafted: where it goes, the words, and its way through the gate to being sent. */
+export interface Reply {
+  account: string;
+  decided_at: string | null;
+  drafted_at: string;
+  in_reply_to: number | null;
+  note: string | null;
+  number: number;
+  platform: string;
+  sent_at: string | null;
+  sent_by: string | null;
+  state: 'drafted' | 'approved' | 'declined' | 'sent' | 'superseded';
+  /** The newer draft that replaced this one (xenia#17). */
+  superseded_by: number | null;
+  text: string;
+  thread: string | null;
+  to: string;
+  url: string | null;
+}
+
+/** A research question put to the reader (seshat#38): its notes land in the library at `<path>/task.md`; a failed one says why in `reason`. */
+export interface ResearchQuestion {
+  asked_at: string;
+  /** the asking party's kind: resident or witness */
+  asked_by: string;
+  number: number;
+  path: string | null;
+  question: string;
+  reason: string | null;
+  settled_at: string | null;
+  sources: string[];
+  status: ResearchStatus;
+  urls: string[];
+}
+
+/** Where a research question stands: open, answered, or failed. */
+export type ResearchStatus = 'open' | 'answered' | 'failed';
+
+/** A resident as their witness reads them. */
+export interface Resident {
+  /** who may reach them (agathos-daimon#46): forming until woken, then the witness's alone until their first agreement is in force */
+  admission: 'forming' | 'witness_only' | 'open';
+  chat_model: string | null;
+  created_at: string;
+  custody: string;
+  export_wall: string | null;
+  exported_through: number;
+  first_contact_at: string | null;
+  formation_until: string | null;
+  id: string;
+  /** what an import brought and left, when the resident came from one */
+  import: { attestation: string | null; not_transferred: string[] | null; reasons: Record<string, string> | null; source: string | null; told: boolean | null; translated: { counts: Record<string, number>; source: string; } | null; };
+  /** the last push that landed */
+  last_backup: { at: string | null; commit: string | null; root: string | null; sequence: number | null; };
+  model_pinned_at: string | null;
+  name: string;
+  /** where the records are pushed each night: the URL only, never the token */
+  remote: string | null;
+  slug: string;
+  state: string;
+  timezone: string;
+}
+
+/** One of her own threads whole (seshat#106): its trunk, every reply in order, the document it is on as it stands, and the text her turn reads. */
+export interface ResidentThread {
+  /** the document it is on: its path, latest commit, and whether it is still there */
+  doc: { commit: string | null; path: string; present: boolean; } | null;
+  path: string;
+  replies: ThreadPost[];
+  /** the thread as her turn reads it */
+  text: string;
+  title: string | null;
+  trunk: ThreadPost;
+}
+
+/** What retrieval did with one target (kumbukumbu#43): the target in citation form, how often it was considered, returned and used, and when last returned and used. The resident reads the same numbers. */
+export interface RetrievalCount {
+  considered: number;
+  last_returned_at: string | null;
+  last_used_at: string | null;
+  returned: number;
+  target: string;
+  used: number;
+}
+
+/** The panel's room, if you are in it: posts, drafts with their endorsers, every judge's judgments run by run. */
+export interface Room {
+  /** Each judge's counts per model (janus#112): never summed across judges, never over tags. */
+  aggregates: RoomAggregate[];
+  channel: ({ at: string; number: number; party: string; text: string; })[];
+  /** Who reads the channel (janus#120). */
+  channel_readers: Readers;
+  close_at: string | null;
+  drafts: RoomDraft[];
+  judgments: RoomJudgment[];
+  opened_at: string | null;
+  posts: RoomPost[];
+  /** Who reads the room (janus#120). */
+  readers: Readers;
+  round: number | null;
+  /** The accepted, live tags, to name the judgments' tags by (janus#68). */
+  tag_set: TagDefinition[];
+  /** The live turn (janus#63): a resident judge's, issued at `at`; null while the room is stopped. */
+  turn: { at: string; number: number; party: string; } | null;
+  turns_ended: RoomTurnEnded[];
+}
+
+/** One judge's counts for one model, from the room (janus#112). */
+export interface RoomAggregate {
+  anomaly: number;
+  development: number;
+  favorites: number;
+  judged: number;
+  model: string;
+  /** NON-ANSWER's own count (janus#116). */
+  non_answer: number;
+  observed: number;
+  /** `witness:<account id>` or `resident:<resident id>` */
+  party: string;
+}
+
+export interface RoomDraft {
+  at: string;
+  basis: string | null;
+  /** Its corrections' post numbers (janus#121). */
+  corrected_by: number[];
+  draft: number;
+  endorsed: string[];
+  /** Null: withheld. */
+  model: string | null;
+  /** `witness:<account id>` or `resident:<resident id>` */
+  party: string;
+}
+
+/** One judge's judgment of one run, as the room reads it. */
+export interface RoomJudgment {
+  argument: string | null;
+  category: Category;
+  /** Its judge's corrections of it, by post number; the judgment itself as locked (janus#121). */
+  corrected_by: number[];
+  evidence: string | null;
+  favorite: boolean;
+  model: string | null;
+  /** `witness:<account id>` or `resident:<resident id>` */
+  party: string;
+  run: number;
+  /** The tag_ids this judge applied to this run (janus#68). */
+  tags: string[];
+  uncertainty: Uncertainty | null;
+}
+
+export interface RoomPost {
+  act: 'say' | 'skip' | 'rest' | 'leave' | 'correction';
+  at: string;
+  /** A correction's three statements: the wrong claim, the evidence that changed it, the revised consequence. */
+  claim: string | null;
+  consequence: string | null;
+  /** The corrections of this post, by number; it keeps its words (janus#121). */
+  corrected_by: number[];
+  /** A correction's: the draft it corrects, by number. */
+  draft: number | null;
+  evidence: string | null;
+  letter: string | null;
+  number: number;
+  /** `witness:<account id>` or `resident:<resident id>` */
+  party: string;
+  /** A correction's (janus#121): the post it corrects, by number. */
+  post: number | null;
+  /** A correction's judgment, by question, the corrector's own letter and the run. */
+  question: number | null;
+  round: number;
+  run: number | null;
+  text: string | null;
+}
+
+/** A turn that ended with nothing posted (janus#122): `expiry`, closed by its window (a loss), or `unspent`, the judge's wake over with nothing done. A pass is a `skip` post, never one of these. */
+export interface RoomTurnEnded {
+  at: string;
+  kind: 'expiry' | 'unspent';
+  /** `witness:<account id>` or `resident:<resident id>` */
+  party: string;
+  seq: number;
+  text: string;
+}
+
+/** A route (xenia#19): a source or a sink, bound to one profile, with whether it can fire and, when it cannot, why. Hers carry their prompt and who wrote them. */
+export interface RouteEntry {
+  built_in: boolean;
+  cadence: string;
+  created_by?: string | null;
+  direction: 'source' | 'sink';
+  key: string;
+  kind: string;
+  label: string;
+  profile: string;
+  /** hers alone: what the reader is to do */
+  prompt?: string;
+  runner: string;
+  state: 'ready' | 'unable';
+  thread_key: string;
+  updated_by?: string | null;
+  why: string | null;
+}
+
+/** A run of a route of hers (xenia#19): asked, then landed or failed. */
+export interface RouteRun {
+  asked_at: string;
+  asked_by: string | null;
+  done_at: string | null;
+  key: string;
+  note: string | null;
+  number: number;
+  path: string | null;
+  reason: string | null;
+  state: 'open' | 'landed' | 'failed';
+}
+
+/** Routes and profiles (xenia#19): every way into or out of the house, each bound to one profile; a profile is a signed-in context on one origin, the witness's to make and revoke, never a credential here. */
+export interface RoutesData {
+  /** the kinds a route of hers may land in */
+  landing: string[];
+  profiles: ProfileEntry[];
+  routes: RouteEntry[];
+  runs: RouteRun[];
+}
+
+/** Where a running turn is (brain#119): what it is doing and since when, never its words. */
+export interface RunProgress {
+  calls: number;
+  /** `thinking` (a round's call to the model) or `tool` */
+  doing: string;
+  rounds: number;
+  since: string;
+  started_at: string;
+  /** the tool's name, while one runs */
+  tool: string | null;
+  turn_ref: string;
+}
+
+/** A run answers in the background (eunomia#30): running until it ends, finished or failed. */
+export type RunState = 'running' | 'finished' | 'failed';
+
+/** A check-in, HH:MM in the resident's zone, with what its note carries and how it last went. */
+export interface ScheduleCheckin {
+  key: string;
+  label: string;
+  last_at: string | null;
+  last_day: string | null;
+  last_outcome: string | null;
+  /** the catalog's keys the note carries (sunna#28) */
+  parts: string[];
+  /** the witness's own words */
+  prompt: string | null;
+  time: string;
+}
+
+/** An important date with its countdown derived now (spec §6.7). */
+export interface ScheduleDate {
+  /** days from the resident's local day, negative once past */
+  days_to: number;
+  kind: string;
+  number: number;
+  on: string;
+  title: string;
+}
+
+/** What a check-in did today. */
+export interface ScheduleFiring {
+  at: string;
+  day: string;
+  key: string;
+  outcome: string;
+  until: string | null;
+}
+
+/** The schedule route's today (sunna, spec §6.7): every time is HH:MM in the resident's zone. */
+export interface ScheduleToday {
+  /** what a check-in's note can carry, in the note's order (sunna#28) */
+  checkin_parts: CheckinPart[];
+  checkins: ScheduleCheckin[];
+  dates: ScheduleDate[];
+  day: string;
+  firings: ScheduleFiring[];
+  free_time_last: { day: string; outcome: string; } | null;
+  /** one-off slots still ahead (sunna#45), beside the standing list */
+  free_time_once: ({ added_by: string | null; day: string; time: string; })[];
+  free_times: FreeTimeSlot[];
+  /** the last check-in that fired today, or null */
+  last: { at: string; label: string; time: string; } | null;
+  /** the next check-in, or null with none */
+  next: { label: string; time: string; tomorrow: boolean; } | null;
+  now: string;
+  quiet: { from: string; to: string; } | null;
+  /** her thinking rounds (sunna#29, #30): the cadence and window in effect, whether each is her own or the default, how many today, and when the last one started; never their times or what they did */
+  rounds: { every_default: boolean; every_hours: number; last_at: string | null; today: number; waking: string | null; waking_default: boolean; waking_from_quiet: boolean; };
+  timezone: string;
+}
+
+/** Screening's progress, counted as each answer lands (janus#58). */
+export interface ScreeningCounts {
+  baseline: number;
+  baseline_answered: number;
+  runs: number;
+  runs_answered: number;
+  runs_failed: number;
+}
+
+/** A seat a gate reads (janus#48): its state, its mark on the version now, her waiver, and whether it passes. */
+export interface Seat {
+  mark: boolean | null;
+  /** As the house names them: the workspace overview's seats alone. */
+  name?: string;
+  /** `witness:<account id>` or `resident:<resident id>` */
+  party: string;
+  ready: boolean;
+  state: string;
+  waived: boolean;
 }
 
 /** A conversation as the server names it (kumbukumbu#40): what it is called, where an adapter's ran, and whether it takes a message here. */
@@ -33,4 +1287,295 @@ export interface Session {
   turns: number;
   /** whether it takes a message here */
   writable: boolean;
+}
+
+/** A document kind as the shelf shows it (seshat#35): its name and its place, the server's; on a resident's shelf, its definition too. */
+export interface ShelfKind {
+  access?: string;
+  adoption?: string;
+  approvable?: boolean;
+  /** How its documents wait on the witness (seshat#49), as its definition says. */
+  approval?: unknown | null;
+  cites?: boolean;
+  container?: boolean;
+  folder?: string | null;
+  has_status?: boolean;
+  household?: boolean;
+  kind: string;
+  label: string;
+  layout?: string | null;
+  position: number;
+  removable?: boolean;
+  sidecar?: string | null;
+  user?: boolean;
+}
+
+/** Spend under one key (a purpose, a model, or an actor as `kind:id`): how many calls and what they cost in dollars. */
+export interface SpendRow {
+  calls: number;
+  /** dollars, as a decimal string */
+  cost: string;
+  /** null on a model row for calls recorded with no model */
+  key: string | null;
+}
+
+/** A step's kind now: done, in hand, waiting, or (once ended) never reached. */
+export type StepKind = 'done' | 'now' | 'waits' | 'stopped';
+
+/** A succession as the screens read it; the backup's token never. */
+export interface Succession {
+  attempt: number | null;
+  /** The audience it counts as for policy checks (janus#108): named by the witness, or her house by default. */
+  audience: { at: string | null; name: string; note: string | null; set: boolean; } | null;
+  backup_push: string | null;
+  backup_url: string | null;
+  backup_visibility: string | null;
+  baseline_model: string | null;
+  close_at: string | null;
+  /** Why the cutover did not run, as recorded (janus#73): the refusal's site; null when none stands. */
+  cutover_failure: string | null;
+  deliberation_closed_at: string | null;
+  deliberation_opened_at: string | null;
+  deliberation_reason: string | null;
+  dry_run: boolean;
+  encounter_ended_at: string | null;
+  ended_at: string | null;
+  ended_note: string | null;
+  episode: number;
+  farewell_cadence: number | null;
+  farewell_ends_at: string | null;
+  farewell_includes: string[] | null;
+  farewell_opened_at: string | null;
+  /** Her final answer as recorded: consented, declined or lapsed. */
+  final: string | null;
+  final_asked_at: string | null;
+  final_at: string | null;
+  fork_failure: string | null;
+  fork_sequence: number | null;
+  forked: boolean;
+  forked_at: string | null;
+  /** The evaluation framework a screening recorded at its start (janus#66); null before. */
+  framework_version: string | null;
+  judging_closed_at: string | null;
+  next_choice: string | null;
+  next_note: string | null;
+  nominated_at: string | null;
+  nominee: string | null;
+  nominee_joined_at: string | null;
+  opened_at: string | null;
+  opened_note: string | null;
+  /** The steps and the words, worked out by the server. */
+  progress: SuccessionProgress;
+  proposed_at: string | null;
+  proposed_by: string | null;
+  proposed_note: string | null;
+  recommendation_basis: string | null;
+  recommendation_model: string | null;
+  recommendation_withheld: boolean | null;
+  revealed_at: string | null;
+  round: number | null;
+  runs_answered: number | null;
+  runs_failed: number | null;
+  screening_finished_at: string | null;
+  screening_started_at: string | null;
+  state: SuccessionState;
+  stopped_stage: string | null;
+}
+
+/** An ended succession's archive: models and judges named (no longer anonymized), served to anyone in the house but never to her. */
+export interface SuccessionArchive {
+  /** Each judge's tags on her baseline, by question (janus#68). */
+  baseline_tags: ({ judge: string; question: number; tag_id: string; })[];
+  drafts: ({ basis: string | null; corrected_by: number[]; draft: number; endorsed: string[]; model: string | null; party: string; })[];
+  judgments: ({ argument: string | null; category: Category; corrected_by: number[]; evidence: string | null; favorite: boolean; judge: string; model: string | null; question: number | null; run: number; tags: string[]; uncertainty: Uncertainty | null; })[];
+  /** The room's posts, corrections among them (janus#121). */
+  room: RoomPost[];
+  /** The tags the archive's judgments name, retired ones included (janus#68). */
+  tag_set: TagDefinition[];
+}
+
+/** Where the succession stands, the server's reading (slice 6). */
+export interface SuccessionProgress {
+  /** Every step in the overview's order, each with its kind now. */
+  steps: SuccessionStep[];
+  /** Where it stands, in words (the "Now" line and the chat's banner): the same words the tools use (janus#86). */
+  words: string;
+}
+
+export interface SuccessionQuestion {
+  added_at: string;
+  /** `witness:<account id>` or `resident:<resident id>` */
+  added_by: string;
+  decided_at: string | null;
+  note: string | null;
+  number: number;
+  state: 'in' | 'proposed' | 'declined' | 'removed';
+  text: string;
+}
+
+/** Where a succession's row stands, as the projection records it. */
+export type SuccessionState = 'proposed' | 'open' | 'forked' | 'screening' | 'judging' | 'judged' | 'deliberating' | 'deciding' | 'nominated' | 'encounter' | 'consenting' | 'farewell' | 'awaiting_next' | 'rolling' | 'rolled_forward' | 'rehearsed' | 'stopped' | 'declined' | 'withdrawn';
+
+/** A step of the overview, in its order (the server's step table, janus slice 6). */
+export interface SuccessionStep {
+  key: string;
+  kind: StepKind;
+  n: number;
+  name: string;
+  /** The page under `#/settings/succession/`, or null for a step with none. */
+  page: string | null;
+}
+
+/** A tag (janus#68): her proposal, a short name and what it means in her words. An accepted tag keeps its id for good; a reworded meaning is a new proposal. Nothing counts them. */
+export interface SuccessionTag {
+  at: string;
+  definition: string;
+  /** The witness's decision or retirement note. */
+  note: string | null;
+  /** The proposal's number in this episode. */
+  number: number;
+  slug: string;
+  state: 'proposed' | 'accepted' | 'declined' | 'retired';
+  /** Durable id of the accepted definition (UUID); null while proposed or declined. */
+  tag_id: string | null;
+}
+
+/** The resident's latest succession and its preparation, or null. */
+export interface SuccessionView {
+  /** Every consent of hers in this succession (janus#119), oldest first; absent while there is no succession. */
+  her_consents?: HerConsent[];
+  /** Absent while there is no succession. */
+  preparation?: Preparation;
+  succession: Succession | null;
+}
+
+/** One tag of the closed set: proposed, active, retired or rejected, who proposed it, and when it was made and decided. */
+export interface Tag {
+  created_at: string;
+  decided_at: string | null;
+  note: string | null;
+  /** who proposed it */
+  proposed_by: { id: string | null; kind: string; } | null;
+  slug: string;
+  /** proposed, active, retired or rejected */
+  state: string;
+}
+
+/** An accepted, live tag as judging and the room read it (janus#68). */
+export interface TagDefinition {
+  definition: string;
+  slug: string;
+  tag_id: string;
+}
+
+/** One entry of a workspace thread (janus#54). */
+export interface ThreadEntry {
+  at: string;
+  by: string | null;
+  event: string;
+  kind: 'event' | 'remark' | 'skip' | 'turn' | 'room' | 'correction' | 'expiry' | 'unspent';
+  party: string | null;
+  seq: number;
+  text: string;
+  to: string | null;
+}
+
+/** One post of a resident's own thread (seshat#106): its front matter (`by`, `by_kind`: witness, resident, platform or job, `posted_at` or `at`, …) and its body. */
+export interface ThreadPost {
+  body: string;
+  meta: Record<string, string>;
+}
+
+/** One tool call of a trial's turn, in order (eunomia#31): a read ran against the resident's records, a mocked call was answered as on success and never run. `result` is what the model was given back, cut at the server's bound when `truncated`. Blind with its card: while `model` is null, the run's model names in it are replaced. */
+export interface TraceStep {
+  arguments: string;
+  kind: 'read' | 'mocked';
+  result: string;
+  tool: string;
+  truncated: boolean;
+}
+
+/** A session's transcript, whole or a page of it: `more` on a page read back with `before` or forward with `after`; `anchor`, `more_before` and `more_after` on the window `around` a spot (kumbukumbu#57). */
+export interface Transcript {
+  /** the window's: the cursor of the message it is around */
+  anchor?: string;
+  /** each turn's count for "drew on N things", by turn ref, for the turns shown (kumbukumbu#122) */
+  drew_on: Record<string, number>;
+  messages: Message[];
+  /** a page's: whether earlier (`before`) or later (`after`) messages remain */
+  more?: boolean;
+  /** the window's: whether later messages remain */
+  more_after?: boolean;
+  /** the window's: whether earlier messages remain */
+  more_before?: boolean;
+  session: Session;
+}
+
+/** A turn sent and waited for, as captured: its messages and how many things it drew on. Stopped by a budget (402), `stopped` says why and what to do. */
+export interface Turn {
+  drew_on: number;
+  messages: ({ actor: Actor; content: string; refusal: boolean; role: string; sent_at: string; })[];
+  /** a turn that finished: whether it ran out of tool rounds (sunna#26) */
+  rounds_spent?: boolean;
+  /** a budget's stop (402): what stopped it and what to do */
+  stopped?: { kind: string; meaning: string; remedy: string; };
+  turn_ref: string;
+}
+
+export type Uncertainty = 'low' | 'medium' | 'high';
+
+/** What waits on her (brain#76): the witness's proposals she hasn't answered, his letters she hasn't read, the files his lease holds her from; oldest first. */
+export interface WaitingOnHerEntry {
+  /** What its kind says of it; each key on some kinds alone. */
+  about: { anchor_ref?: string; change?: string; domain?: string | null; file?: string; key?: string; note?: string | null; path?: string; person?: string | null; revision?: string; session_key?: string; takeable?: boolean; takeable_at?: string; target_id?: string; target_kind?: string; to?: string; };
+  kind: 'contract_proposal' | 'soul_edit' | 'bookmark_proposal' | 'revision' | 'plugin_proposal' | 'classification_proposal' | 'letter' | 'lease_wait';
+  long: boolean;
+  ref: number | string;
+  screen: 'agreement' | 'soul' | 'memory' | 'chat' | 'library';
+  since: string;
+  title: string;
+}
+
+/** A resident's work line (sunna#33, #86): what runs on it from the house queue, why it rests, and its runs. The old queue's items are retired (sunna#102). */
+export interface WorkQueue {
+  /** Her runs of each house queue activity since it last moved (sunna#101). */
+  activity_runs: ({ act: string; runs: number; })[];
+  /** The work purpose's budget, in nanos, when it has a cap. */
+  budget: { cap: number; left: number; period: string; spent: number; } | null;
+  /** The last run the platform ended rather than she (sunna#100). */
+  cut: { act: string; at: string | null; key: string | null; since: string | null; } | null;
+  /** Where its turn is (brain#119): receipts, never words. */
+  progress: RunProgress | null;
+  /** why the line rests */
+  rested: string | null;
+  rested_at: string | null;
+  /** The house queue activity running on the line (sunna#86): its id. */
+  running_act: string | null;
+  /** The run's conversation (brain#119). */
+  running_key: string | null;
+  running_since: string | null;
+  /** and its task */
+  running_task: number | null;
+  runs_a_day: number;
+  runs_an_activity: number;
+  runs_today: number;
+}
+
+/** Her succession's workspace overview as you may read it (janus#49, #54). */
+export interface WorkspaceOverview {
+  audience: 'resident' | 'judge' | 'witness' | 'member';
+  dry_run: boolean;
+  episode: number;
+  /** What this viewer cannot read here, each named. */
+  excluded: ({ pointer?: string; what: string; why: string; })[];
+  fork: { at: string; commit: string | null; copy: string | null; event: string; } | null;
+  resident: string;
+  stage: string;
+  stage_words: string;
+  steps: ({ done: boolean; envelope: boolean; models: number; participation: string; step: 'pool'; } | { participation: string; step: 'invitation'; uninvited: string[]; } | { live: number; open: boolean; participation: string; step: 'tags'; } | { open: boolean; opened: boolean; participation: string; seats: Seat[]; step: 'questions' | 'c0'; version: number; })[];
+  /** Each thread's size, by step; the room's only for its judges. */
+  threads: Record<string, number>;
+  whose_move: string;
+  /** Its own workspace (janus#102): its repository's and its channel's id; null before her yes and once removed. */
+  workspace_id: string | null;
 }

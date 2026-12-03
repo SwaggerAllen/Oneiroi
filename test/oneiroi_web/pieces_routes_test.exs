@@ -8,6 +8,8 @@ defmodule OneiroiWeb.PiecesRoutesTest do
   """
   use OneiroiWeb.ConnCase, async: false
 
+  import OpenApiSpex.TestAssertions
+
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Fixtures
@@ -129,7 +131,10 @@ defmodule OneiroiWeb.PiecesRoutesTest do
            |> response(204)
 
     assert %{"drafted" => [%{"draft_url" => "https://lily.substack.com/publish/post/9"}]} =
+             pieces =
              ctx.token |> as() |> get("/v1/residents/#{ctx.id}/pieces") |> json_response(200)
+
+    assert_schema(pieces, "Pieces", OneiroiWeb.ApiSpec.spec())
 
     assert ctx.reader
            |> as()
@@ -165,6 +170,9 @@ defmodule OneiroiWeb.PiecesRoutesTest do
     {:ok, _} = Seshat.write(ctx.id, path, "---\nstatus: review\n---\n# Herons\n\nTwo.", ctx.lily)
 
     assert %{"for_review" => [%{"last" => %{"state" => "declined", "note" => "not yet"}}]} =
+             pieces =
              ctx.token |> as() |> get("/v1/residents/#{ctx.id}/pieces") |> json_response(200)
+
+    assert_schema(pieces, "Pieces", OneiroiWeb.ApiSpec.spec())
   end
 end

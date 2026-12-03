@@ -2,7 +2,7 @@ defmodule OneiroiWeb.LibraryController do
   use OneiroiWeb, :controller
 
   alias Oneiroi.Seshat
-  alias OpenApiSpex.Schema
+  alias OpenApiSpex.{Reference, Schema}
 
   tags(["library"])
 
@@ -12,7 +12,11 @@ defmodule OneiroiWeb.LibraryController do
     summary:
       "The library: the kinds registry, every registered document with its status, the files waiting to be adopted, the latest index runs",
     parameters: [id: [in: :path, type: :string]],
-    responses: [ok: {"the library", "application/json", %Schema{type: :object}}]
+    responses: [
+      ok:
+        {"the library", "application/json",
+         %Reference{"$ref": "#/components/schemas/LibraryIndex"}}
+    ]
   )
 
   def index(conn, %{"id" => id}) do
@@ -511,7 +515,11 @@ defmodule OneiroiWeb.LibraryController do
   operation(:search,
     summary: "Search the index: the nearest chunks to the query",
     parameters: [id: [in: :path, type: :string], q: [in: :query, type: :string]],
-    responses: [ok: {"hits", "application/json", %Schema{type: :array}}]
+    responses: [
+      ok:
+        {"hits", "application/json",
+         %Schema{type: :array, items: %Reference{"$ref": "#/components/schemas/LibraryHit"}}}
+    ]
   )
 
   def search(conn, %{"id" => id} = params) do
