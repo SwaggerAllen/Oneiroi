@@ -14,6 +14,7 @@ defmodule Oneiroi.Janus.EncounterRestTest do
   alias Oneiroi.Fixtures.Succession
   alias Oneiroi.Janus
   alias Oneiroi.Janus.EncounterWorker
+  alias Oneiroi.Janus.Steps.Encounter
   alias Oneiroi.Janus.Store
   alias Oneiroi.Scope
 
@@ -113,6 +114,22 @@ defmodule Oneiroi.Janus.EncounterRestTest do
     assert [] = steps(id)
     assert "consent:original:1" in tags(id)
     assert "consent:nominee:1" in tags(copy)
+
+    # Each consent ask is queued in its side's encounter thread, where
+    # the encounter was had, never her main chat (janus#148).
+    threads = Encounter.sessions(id, Janus.succession(id))
+    assert is_binary(threads["original"]) and is_binary(threads["nominee"])
+    assert consent_session(id, "consent:original:1") == threads["original"]
+    assert consent_session(copy, "consent:nominee:1") == threads["nominee"]
+  end
+
+  defp consent_session(who, for) do
+    [job] =
+      for j <- jobs("Oneiroi.Janus.WakeWorker", "resident_id", who),
+          j.args["for"] == for,
+          do: j
+
+    job.args["session"]
   end
 
   test "a pass, then words, then a pass: the round starts over and the encounter goes on; words that say rest are words",

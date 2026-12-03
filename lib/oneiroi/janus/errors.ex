@@ -34,6 +34,10 @@ defmodule Oneiroi.Janus.Errors do
        remedy: "it stays as it is; a new succession names its own"},
       {:janus_cleared, "that succession is cleared from the screens already",
        remedy: "nothing to do; propose a new one when it is time"},
+      {:janus_consent_given,
+       "this side's consent for this attempt is already recorded, and a consent is given once (janus#149): this call changed nothing",
+       remedy:
+         "read succession_status for what was recorded; after a yes, the farewell still asks for the answer that counts (succession_farewell decline is a no), and the succession can be stopped"},
       {:janus_stage, "the succession is not at the stage that act belongs to",
        remedy: "read the succession's status"},
       {:janus_envelope_invalid, "an envelope is a price at most per token, input and output",

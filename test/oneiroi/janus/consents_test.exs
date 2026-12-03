@@ -90,6 +90,21 @@ defmodule Oneiroi.Janus.ConsentsTest do
              "The final answer at the farewell"
   end
 
+  test "a second consent from the same side is refused by name and changes nothing (janus#149)" do
+    ctx = Succession.at(:consenting)
+    id = ctx.id
+
+    assert tool(ctx.lily, "succession_consent", %{yes: true, note: "Yes."}) =~
+             "Your consent is recorded"
+
+    said = tool(ctx.lily, "succession_consent", %{yes: false, note: "No."})
+    refute said =~ "Your no is recorded"
+    assert said =~ "Not done: this side's consent for this attempt is already recorded"
+
+    assert [_open, %{act: "encounter", yes: true, note: "Yes."}] = Janus.her_consents(id)
+    assert %{state: "consenting"} = Janus.succession(id)
+  end
+
   test "a refusal is hers too, and a judge reads none of her consents" do
     ctx = Succession.at(:consenting)
     id = ctx.id

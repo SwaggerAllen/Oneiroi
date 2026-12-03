@@ -34,9 +34,11 @@ defmodule Oneiroi.Janus.Step do
 
     Its session (janus#80): `:main` her main conversation, `:packet` her
     sealed packet thread, `:judging` a judge's sealed judging thread,
-    all queued; `:encounter` a side's encounter thread and `:now` her
-    main conversation, each run in the calling job and answered (the
-    encounter's relay, the farewell's last ask).
+    all queued; `:thread` queued in the thread `session_key` names, her
+    main conversation when it names none (janus#148: the consent asks, in
+    each side's encounter thread); `:encounter` a side's encounter thread
+    and `:now` her main conversation, each run in the calling job and
+    answered (the encounter's relay, the farewell's last ask).
     """
     @enforce_keys [:name, :on, :to, :note]
     defstruct [
@@ -57,7 +59,7 @@ defmodule Oneiroi.Janus.Step do
             name: atom(),
             on: {:event, module()} | {:after, atom()} | :handle,
             to: (map() -> [String.t()]),
-            session: :main | :packet | :judging | :encounter | :now,
+            session: :main | :packet | :judging | :thread | :encounter | :now,
             session_key: (map() -> String.t() | nil) | nil,
             tag: String.t() | nil,
             for: (map() -> String.t() | nil) | nil,

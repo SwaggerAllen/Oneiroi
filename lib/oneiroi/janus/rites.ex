@@ -829,8 +829,8 @@ defmodule Oneiroi.Janus.Rites do
   @doc """
   A declared step's wake (janus#75, #76, #80), the engine's transport:
   her succession its owner for the dry run's mark unless the wake goes
-  unmarked, queued in her main conversation, her sealed packet thread or
-  a judge's sealed judging thread, or run now and answered in a side's
+  unmarked, queued in her main conversation, a thread named by its key,
+  her sealed packet thread or a judge's sealed judging thread, or run now and answered in a side's
   encounter thread or her main conversation.
   """
   @spec step_wake(map()) :: :ok | {:error, term()}
@@ -841,10 +841,22 @@ defmodule Oneiroi.Janus.Rites do
 
     case session do
       :main -> wake(to, note, for, of, Map.get(wake, :args) || %{})
+      :thread -> wake(to, note, for, of, threaded(wake))
       :packet -> sealed_wake(to, note, of)
       :judging -> judging_wake(wake, of)
       :encounter -> encounter_wake(to, note, Map.get(wake, :session_key), of)
       :now -> brain().succession_wake(to, marked(note, of))
+    end
+  end
+
+  # Queued in the thread its key names (janus#148), her main
+  # conversation when it names none.
+  defp threaded(wake) do
+    extra = Map.get(wake, :args) || %{}
+
+    case Map.get(wake, :session_key) do
+      key when is_binary(key) -> Map.put(extra, "session", key)
+      _none -> extra
     end
   end
 

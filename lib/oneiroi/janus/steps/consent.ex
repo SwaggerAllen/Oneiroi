@@ -27,13 +27,16 @@ defmodule Oneiroi.Janus.Steps.Consent do
       handles: [Events.EncounterEnded, Events.ConsentNudged],
       wakes: [
         # Each standing while the consents of this attempt are still
-        # open (janus#81) and its own party's is not yet given (janus#115):
-        # her consent recorded in the succession's lane drops the wake
-        # still queued for her main chat.
+        # open (janus#81) and its own party's is not yet given (janus#115),
+        # and each asked in its side's encounter thread (janus#148), where
+        # the encounter it is about was had; her main chat only when no
+        # such thread was opened.
         %Wake{
           name: :hers,
           on: :handle,
           to: &[&1.id],
+          session: :thread,
+          session_key: &thread(&1, "original"),
           tag: "consent:",
           for: &"consent:original:#{&1.event.attempt || 0}",
           note: &hers/1,
@@ -44,6 +47,8 @@ defmodule Oneiroi.Janus.Steps.Consent do
           name: :nominee,
           on: :handle,
           to: &[&1.row.copy_id],
+          session: :thread,
+          session_key: &thread(&1, "nominee"),
           tag: "consent:",
           for: &"consent:nominee:#{&1.event.attempt || 0}",
           note: fn _ctx -> nominee() end,
@@ -113,6 +118,9 @@ defmodule Oneiroi.Janus.Steps.Consent do
 
   defp consenting?(row, a) when is_binary(a),
     do: row.state == "consenting" and to_string(row.attempt || 0) == a
+
+  # The side's encounter thread, nil when none was opened.
+  defp thread(%{id: id, row: row}, side), do: Encounter.sessions(id, row)[side]
 
   defp given?(row, party, a),
     do:
