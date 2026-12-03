@@ -7,6 +7,7 @@ defmodule OneiroiWeb.InviteRoutesTest do
   use OneiroiWeb.ConnCase, async: true
 
   alias Oneiroi.Actor
+  alias Oneiroi.Apsu.Clock
   alias Oneiroi.Fixtures
 
   setup do
@@ -14,7 +15,7 @@ defmodule OneiroiWeb.InviteRoutesTest do
     founder = Fixtures.account!()
     # The founder is the oldest account; on one instant the two tie and
     # either may found the platform, so the guest comes a second later.
-    Oneiroi.Apsu.Clock.Fake.advance(1)
+    Clock.Fake.advance(1)
     guest = Fixtures.account!()
     {:ok, op} = token(founder.id)
     {:ok, guest_token} = token(guest.id)
