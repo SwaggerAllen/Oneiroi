@@ -12,16 +12,16 @@ const meta = { title: 'Operator/Residents', component: Residents } satisfies Met
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const api = { residents, verifySnapshot: verifyDiffers, rebuildSnapshot: rebuilt };
+const api = { opsResidents: { residents }, verifySnapshot: verifyDiffers, rebuildSnapshot: rebuilt };
 
 export const Typical: Story = { parameters: env({ api, width: 'wide' }) };
 export const Phone: Story = { parameters: env({ api }) };
 export const Narrow: Story = { parameters: env({ api, width: 'narrow' }) };
-export const Loading: Story = { parameters: env({ api: { residents: PENDING } }) };
-export const Unreadable: Story = { parameters: env({ api: { residents: fail(500) } }) };
+export const Loading: Story = { parameters: env({ api: { opsResidents: PENDING } }) };
+export const Unreadable: Story = { parameters: env({ api: { opsResidents: fail(500) } }) };
 /** Press Rebuild twice: the server refuses a resident who is not snapshotted, naming the check. */
 export const RebuildRefused: Story = {
-  parameters: env({ api: { residents, rebuildSnapshot: fail(422, 'Lily is not snapshotted: there is nothing to rebuild.') } }),
+  parameters: env({ api: { opsResidents: { residents }, rebuildSnapshot: fail(422, 'Lily is not snapshotted: there is nothing to rebuild.') } }),
 };
 
 const Panel = ({ children }: { children: ReactNode }) => <div className={css.card}>{children}</div>;

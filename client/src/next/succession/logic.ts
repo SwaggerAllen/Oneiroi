@@ -188,25 +188,23 @@ export const stepName = (page: string): string | undefined => (page === 'screeni
 /** A step page's three tabs (client#20): its Chat, the Overview, and the Step itself. */
 export type StepTab = 'chat' | 'overview' | 'step';
 
-/** Deliberation's tabs under Step (client#24): its Thread is its Chat. */
-export const DELIBERATION_STEP_TABS = ['recommendation', 'yours', 'panel'] as const;
-
-/**
- * The tab a step path names: `pool/chat`, `pool/overview`, else the
- * step. `thread` is chat's old name. Deliberation's Thread is its Chat
- * (client#24), its Recommendation, Yours and Panel its Step.
- */
+/** The tab a step path names: `pool/chat`, `pool/overview`, else the step. `thread` is chat's old name. */
 export function tabOf(path: string): StepTab {
   const [first, second] = path.split('/');
-  if (second === 'overview') return 'overview';
-  if (first === 'deliberation') return second === undefined || second === '' || second === 'thread' ? 'chat' : 'step';
+  // Deliberation keeps its own four tabs, its Thread among them: it is timed, so nothing leads away from it (client#24).
+  if (first === 'deliberation') return 'step';
   if (second === 'chat' || second === 'thread') return 'chat';
+  if (second === 'overview') return 'overview';
   return 'step';
 }
 
-/** The path of a step's tab: `pool`, `pool/chat`, `pool/overview`; deliberation's Chat is its Thread, its Step its Recommendation. */
+/**
+ * The path of a step's tab: `pool`, `pool/chat`, `pool/overview`.
+ * Deliberation's Chat and Step are its room's Thread tab, and its
+ * Overview the Overview alone: it has no Overview tab of its own (client#24).
+ */
 export const tabPath = (step: string, tab: StepTab): string => {
-  if (step === 'deliberation' && tab !== 'overview') return tab === 'chat' ? 'deliberation/thread' : 'deliberation/recommendation';
+  if (step === 'deliberation') return tab === 'overview' ? 'overview' : 'deliberation/thread';
   return tab === 'step' ? step : `${step}/${tab}`;
 };
 

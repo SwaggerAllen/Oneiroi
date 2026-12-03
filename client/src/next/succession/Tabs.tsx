@@ -1,5 +1,6 @@
 import { ChatIcon, RecordsIcon, TimeIcon } from '../shell/icons';
 import { BottomTabs } from '../shell/TabBar';
+import { DeliberationTabs } from './Deliberation';
 import { useGo, useNeeds, useSuccession, useThread, workspaceTab } from './hooks';
 import { barActive, barStep, hasNoThread, isStep, locked, NO_THREAD, nowStep, tabPath, threadOf, type StepTab } from './logic';
 
@@ -7,16 +8,22 @@ import { barActive, barStep, hasNoThread, isStep, locked, NO_THREAD, nowStep, ta
 // witness, 2026-11-28: every page with two or more tabs; Andrew,
 // 2026-12-03: every succession page has Chat, Overview and Step).
 
-/** The bar for a succession page: the workspace's three, or Chat, Overview and Step everywhere else. */
+/**
+ * The bar for a succession page: deliberation's own four (it is timed,
+ * so its bar leads nowhere else, client#24), the workspace's three, or
+ * Chat, Overview and Step everywhere else.
+ */
 export function SuccessionTabs({ path }: { path: string }) {
-  if (path.split('/')[0] === 'workspace') return <WorkspaceBar path={path} />;
+  const first = path.split('/')[0];
+  if (first === 'deliberation') return <DeliberationTabs path={path} />;
+  if (first === 'workspace') return <WorkspaceBar path={path} />;
   return <StepBar path={path} />;
 }
 
 /**
  * Chat, Overview and Step (client#20, #24; Andrew, 2026-12-03): on every
- * succession page. Chat opens the step's thread (deliberation's Thread
- * tab); on judging and the encounter it is greyed, and tapping it says
+ * succession page but deliberation's. Chat opens the step's thread
+ * (deliberation's room's Thread tab, when it is the step now); on judging and the encounter it is greyed, and tapping it says
  * the server's why. Step opens the step; screening has no page, so its
  * Step is greyed. The Step tab carries a dot while something there
  * waits on you. Nothing is drawn while there is no succession.

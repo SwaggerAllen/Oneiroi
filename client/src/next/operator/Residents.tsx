@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '../../api/client';
-import type { Resident, SnapshotRebuild, SnapshotVerify } from '../../api/types';
-import { residentsKey } from '../state/keys';
+import type { OpsResident, SnapshotRebuild, SnapshotVerify } from '../../api/types';
+import { operatorKey } from './keys';
 import { foldLine, matchLine, rebuildLine, snapshotLine } from './logic';
 import { Card, Confirm, SaidLine } from './parts';
 import { useOp } from './useOp';
@@ -11,12 +11,13 @@ import * as css from './operator.css';
 /**
  * Each resident's snapshot (client#25; Andrew, 2026-12-03: "a button I
  * can hit per resident from the operator UI. Verify mode would be nice
- * as well"). The list is `GET /v1/residents`, the residents this account
- * witnesses: the platform has no operator's list of every resident.
+ * as well"). The list is every resident on the platform
+ * (`GET /v1/ops/residents`; Andrew: "we'll need something platform
+ * wide"), by household then name.
  */
 export function Residents() {
-  const residents = useQuery({ queryKey: residentsKey(), queryFn: api.residents });
-  const list = residents.data ?? [];
+  const residents = useQuery({ queryKey: operatorKey('residents'), queryFn: api.opsResidents });
+  const list = residents.data?.residents ?? [];
   return (
     <Card title={`RESIDENTS · ${list.length}`} label="Residents">
       <p className={css.note}>
@@ -32,7 +33,7 @@ export function Residents() {
   );
 }
 
-function ResidentRow({ r }: { r: Pick<Resident, 'id' | 'name' | 'slug'> }) {
+function ResidentRow({ r }: { r: OpsResident }) {
   const op = useOp();
   const [verified, setVerified] = useState<SnapshotVerify | null>(null);
   const [rebuilt, setRebuilt] = useState<SnapshotRebuild | null>(null);
@@ -51,6 +52,10 @@ function ResidentRow({ r }: { r: Pick<Resident, 'id' | 'name' | 'slug'> }) {
       <div className={css.row} style={{ borderBottom: 'none', padding: 0 }}>
         <span className={css.stack}>
           <span>{r.name}</span>
+          <span className={css.note}>
+            {r.household ?? 'No household'} · {r.witness ? `witnessed by ${r.witness}` : 'no witness'}
+            {r.snapshotted ? '' : ' · not snapshotted'}
+          </span>
           <span className={css.mono}>{r.id}</span>
         </span>
         <span className={css.inline}>

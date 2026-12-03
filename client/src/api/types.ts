@@ -175,3 +175,15 @@ export interface SnapshotRebuild {
   events_folded: number;
   ms: number;
 }
+
+/** One resident on the platform as the operator lists them (HAND-ADDED, `GET /v1/ops/residents`, client#25): ordered by household, then name. */
+export interface OpsResident {
+  id: string;
+  name: string;
+  /** Her household's name, or null for none. */
+  household: string | null;
+  /** Her witness, or null for none. */
+  witness: string | null;
+  /** Whether her aggregate keeps snapshots at all. */
+  snapshotted: boolean;
+}

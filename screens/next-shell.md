@@ -45,7 +45,8 @@ The rebuilt client's shell (`design/ui-build.md`, phase P0), served at
     returns to the tab as it was. Every page of her succession
     (screen:next-succession, client#19–#21, #24) puts its own tabs in
     the bar's place, the same fixed bar (`BottomTabs`): Chat, Overview
-    and Step, on a step's own page that step's and on About,
+    and Step (deliberation keeps its own Thread, Recommendation, Yours
+    and Panel: it is timed), on a step's own page that step's and on About,
     Configuration, the Overview alone, the log and her side the step
     now's (none lit there but the Overview alone's), the Step tab marked
     while something of it waits on you; her workspace its Posts, Records

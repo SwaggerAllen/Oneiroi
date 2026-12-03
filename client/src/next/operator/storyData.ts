@@ -1,5 +1,5 @@
 import type { Invite, InviteDefaults, OperatorItem, Platform, SpanRow } from '../../api/client';
-import type { FeedbackReport, Resident, SnapshotRebuild, SnapshotVerify } from '../../api/types';
+import type { FeedbackReport, OpsResident, SnapshotRebuild, SnapshotVerify } from '../../api/types';
 import { LONG } from '../../stories/data';
 
 // The operator's stories' data: shapes from Operator.test.tsx, grown a little.
@@ -102,10 +102,11 @@ export const span: SpanRow = {
 };
 
 // A resident's snapshot (client#25): the residents and each answer's shape.
-export const residents = [
-  { id: '6d1f2a90-0000-4000-8000-000000000001', name: 'Lily', slug: 'lily' },
-  { id: '6d1f2a90-0000-4000-8000-000000000002', name: 'Scarlett', slug: 'scarlett' },
-] as unknown as Resident[];
+export const residents: OpsResident[] = [
+  { id: '6d1f2a90-0000-4000-8000-000000000001', name: 'Lily', household: 'strut', witness: 'Andrew', snapshotted: true },
+  { id: '6d1f2a90-0000-4000-8000-000000000002', name: 'Scarlett', household: 'strut', witness: 'Andrew', snapshotted: true },
+  { id: '6d1f2a90-0000-4000-8000-000000000003', name: 'Wren', household: null, witness: null, snapshotted: false },
+];
 
 export const verifyMatches: SnapshotVerify = {
   resident_id: residents[0].id,

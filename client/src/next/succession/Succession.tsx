@@ -58,8 +58,7 @@ export function SuccessionPage() {
         <WorkspacePage path={path} back={() => go('')} />
       </div>
     );
-  // Deliberation's Chat is its own Thread tab (client#24).
-  if (s && isStep(path) && tabOf(path) === 'chat' && stepOf(path) !== 'deliberation')
+  if (s && isStep(path) && tabOf(path) === 'chat')
     return (
       <div className={css.frame}>
         <PageNav s={s} />

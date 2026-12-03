@@ -276,19 +276,20 @@ describe('operator logic', () => {
     };
     beforeEach(() => {
       vi.spyOn(api, 'operatorQueue').mockResolvedValue({ open: [], closed: [] });
-      vi.spyOn(api, 'residents').mockResolvedValue([{ id: 'r1', name: 'Mira', slug: 'mira' }] as never);
+      vi.spyOn(api, 'opsResidents').mockResolvedValue({ residents: [{ id: 'r1', name: 'Mira', household: 'strut', witness: 'Andrew', snapshotted: true }] });
     });
     afterEach(() => {
       cleanup();
       vi.restoreAllMocks();
     });
 
-    it('lists each resident with her id, and verifies her snapshot, showing each difference', async () => {
+    it('lists every resident with her household, witness and id, and verifies her snapshot, showing each difference', async () => {
       const call = vi.spyOn(api, 'verifySnapshot').mockResolvedValue(verify);
       mount();
       tab('Residents');
       const row = await screen.findByRole('group', { name: 'Mira' });
       expect(within(row).getByText('r1')).toBeTruthy();
+      expect(row.textContent).toContain('strut · witnessed by Andrew');
       fireEvent.click(within(row).getByRole('button', { name: 'Verify snapshot' }));
       const shown = await within(row).findByRole('status', { name: 'Verified' });
       expect(call).toHaveBeenCalledWith('r1');

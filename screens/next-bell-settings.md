@@ -27,7 +27,8 @@ header's bell and gear. Built 2026-11-10.
     is the entry's few words ("4 to judge", "The room is open", "She asked");
     each lands on the Overview tab of the step it names
     (`#/settings/succession/<step>/overview`, from the entry's
-    `about.page`), whose Step tab then opens that step with its dot; one
+    `about.page`; the room's, deliberation having no Overview tab, the
+    Overview alone), whose Step tab then opens that step with its dot; one
     naming no step lands on the Overview tab of the step now
     (`…/succession/now`), and the backup's on Configuration (client#24).
   - **Her work line resting after a stop** (sunna#109, brain#124):

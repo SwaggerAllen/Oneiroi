@@ -80,9 +80,11 @@ The witness's rulings the screens hold to:
   Screening's Step is greyed ("Screening has no page of its own: it
   shows on the Overview."). Before the fork Chat and Step are greyed
   ("Opens once the fork is made") and Overview opens the Overview alone.
-  Deliberation's Chat is its **Thread** tab (`deliberation/thread`); its
-  Step is Recommendation, Yours and Panel, chosen from pills at the top
-  of the page (`deliberation/recommendation`, the walk's way in). With no
+  **Deliberation keeps its own four tabs** (Thread, Recommendation,
+  Yours, Panel) and no Chat, Overview and Step: it is timed, so nothing
+  at its bottom leads away from it. While it is the step now, Chat and
+  Step elsewhere open the room's Thread tab (`deliberation/thread`, also
+  the walk's way in) and Overview the Overview alone. With no
   succession at all there is no bar. Her workspace keeps its own three.
 - A step's page (client#20): its title, **About this step** in plain
   words (what the old pages said in walls and scattered notes now said
@@ -381,9 +383,9 @@ The witness's rulings the screens hold to:
   (done is ready) once it is reached.
 - **Deliberation** (`deliberation/<tab>`). Under the same header and
   Back and Next bar as every step, its title with the tab's name and
-  About this step. The bar at the bottom is every page's Chat, Overview
-  and Step (client#24): Chat is its Thread; under Step, pills at the top
-  of the page choose Recommendation, Yours and Panel:
+  About this step. The shell's tab bar gives way to the deliberation's
+  own, the same component (`BottomTabs`), and not to Chat, Overview and
+  Step (client#24: it is timed, so nothing at its bottom leads away):
   - **Thread**: who is in the room, that it runs as the house's round
     robin (a turn each a round for the resident judges, the witness
     speaking whenever he likes, janus#63), the round, her call to close
@@ -532,8 +534,9 @@ The witness's rulings the screens hold to:
   header's own line and menu while it is open (client#22, screen:next-shell).
 - The bell: her succession's entries at the top, each landing on the
   Overview tab of its step (screen:next-bell-settings).
-- The shell: Chat, Overview and Step on every page of it, and its
-  workspace's three, in its bar's place (screen:next-shell).
+- The shell: Chat, Overview and Step on every page of it but
+  deliberation, which keeps its own four, and its workspace's three, in
+  its bar's place (screen:next-shell).
 
 ## Live
 

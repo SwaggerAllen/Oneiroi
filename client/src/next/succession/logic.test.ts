@@ -183,7 +183,8 @@ describe("the room's quiet clock", () => {
 describe('the bell entries of the succession', () => {
   it('open their page under the succession', () => {
     // client#24: the Overview tab of the step it names, or of the step now.
-    expect(needHref({ about: { page: 'deliberation/thread' } })).toBe('#/settings/succession/deliberation/overview');
+    // Deliberation has no Overview tab of its own: the Overview alone, its bar pointing at the room.
+    expect(needHref({ about: { page: 'deliberation/thread' } })).toBe('#/settings/succession/overview');
     expect(needHref({ about: { page: 'c0' } })).toBe('#/settings/succession/c0/overview');
     expect(needHref({ about: { page: 'judge/3' } })).toBe('#/settings/succession/judge/overview');
     expect(needHref({ about: {} })).toBe('#/settings/succession/now');
@@ -241,10 +242,10 @@ describe('the walk: Next (client#19)', () => {
     expect(nextOf('overview', forked)).toBeNull();
   });
 
-  it("counts a model's runs and ready as results, and opens deliberation at its Step (client#24)", () => {
+  it("counts a model's runs and ready as results, and opens deliberation at its thread", () => {
     const judging = withProgress({ ...base, state: 'deliberating', forked: true, forked_at: 'x', revealed_at: 'y' } as const);
-    expect(nextOf('results/a%2Fone', judging)?.page).toBe('deliberation/recommendation');
-    expect(nextOf('ready', judging)).toMatchObject({ page: 'deliberation/recommendation', open: true });
+    expect(nextOf('results/a%2Fone', judging)?.page).toBe('deliberation/thread');
+    expect(nextOf('ready', judging)).toMatchObject({ page: 'deliberation/thread', open: true });
     expect(nextOf('deliberation/panel', judging)?.page).toBe('evidence');
   });
 });
@@ -281,15 +282,13 @@ describe('the step tabs and the bar (client#20)', () => {
     expect(tabOf('pool/thread')).toBe('chat');
     expect(tabOf('encounter/overview')).toBe('overview');
     expect(tabOf('judge/3')).toBe('step');
-    // client#24: deliberation's Thread is its Chat, its other three its Step.
-    expect(tabOf('deliberation/thread')).toBe('chat');
-    expect(tabOf('deliberation')).toBe('chat');
+    // client#24: deliberation keeps its own four tabs (it is timed); Chat and Step elsewhere open its Thread.
+    expect(tabOf('deliberation/thread')).toBe('step');
     expect(tabOf('deliberation/panel')).toBe('step');
-    expect(tabOf('deliberation/overview')).toBe('overview');
     expect(tabPath('pool', 'chat')).toBe('pool/chat');
     expect(tabPath('deliberation', 'chat')).toBe('deliberation/thread');
-    expect(tabPath('deliberation', 'step')).toBe('deliberation/recommendation');
-    expect(tabPath('deliberation', 'overview')).toBe('deliberation/overview');
+    expect(tabPath('deliberation', 'step')).toBe('deliberation/thread');
+    expect(tabPath('deliberation', 'overview')).toBe('overview');
   });
 
   it('reads the thread a step chats in (client#23)', () => {

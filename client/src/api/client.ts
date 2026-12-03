@@ -68,6 +68,7 @@ import type {
   Turn,
   SendTo,
   StepEntry,
+  OpsResident,
   SnapshotRebuild,
   SnapshotVerify,
   StepThreadAnswer,
@@ -689,6 +690,8 @@ export const api = {
   // A resident's snapshot (client#25, agathos-daimon#70 on), the operator's:
   // verify folds the whole stream in memory and compares, writing nothing;
   // rebuild discards the saved snapshot and records a fresh one at the head.
+  // Every resident on the platform, the operator's (client#25), by household then name.
+  opsResidents: () => call<{ residents: OpsResident[] }>('GET', '/v1/ops/residents'),
   verifySnapshot: (residentId: string) => call<SnapshotVerify>('POST', `/v1/ops/residents/${residentId}/snapshot/verify`),
   rebuildSnapshot: (residentId: string) => call<SnapshotRebuild>('POST', `/v1/ops/residents/${residentId}/snapshot/rebuild`),
   // The short first door (F3): begin someone new, or bring someone from a repository.

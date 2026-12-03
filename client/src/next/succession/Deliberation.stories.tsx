@@ -1,10 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { env } from '../../stories/env';
 import { PENDING } from '../../stories/mockApi';
-import { Deliberation } from './Deliberation';
+import { Deliberation, DeliberationTabs } from './Deliberation';
 import { at, prep, reads, room } from './storyData';
 
-// Deliberation (the Deliberation board): its Thread (the bar's Chat) and its three under Step (client#24).
+// Deliberation (the Deliberation board): its four tabs and its own bar.
 const s = at('deliberating', { round: 3, deliberation_opened_at: '2026-11-29T10:00:00Z' });
 
 const meta: Meta<typeof Deliberation> = {
@@ -27,4 +27,7 @@ export const Withheld: Story = {
 export const Panel: Story = { args: { path: 'deliberation/panel' } };
 export const Narrow: Story = { parameters: env({ api: reads(s), width: 'narrow' }) };
 
-export const Yours: Story = { args: { path: 'deliberation/yours' } };
+export const Tabs: Story = {
+  parameters: env({ shell: { page: 'succession', pagePath: 'deliberation/recommendation' } }),
+  render: () => <DeliberationTabs path="deliberation/recommendation" />,
+};

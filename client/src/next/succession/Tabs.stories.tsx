@@ -7,7 +7,7 @@ import { at, reads } from './storyData';
 // The succession's bar at the bottom (client#24): Chat, Overview and Step
 // on every page. On a step's own page they are that step's; elsewhere the
 // step now's. Judging's and the encounter's Chat is greyed with the
-// server's why; screening's Step is greyed.
+// server's why; screening's Step is greyed. Deliberation keeps its own four.
 const meta: Meta<typeof SuccessionTabs> = {
   title: 'Succession/Tabs',
   component: SuccessionTabs,
@@ -32,7 +32,9 @@ export const LogDuringResults: Story = { args: { path: 'log' }, parameters: env(
 export const JudgingGreyChat: Story = { args: { path: 'judge' }, parameters: env({ api: reads(at('judging'), undefined, { successionThread: NO_JUDGING }) }) };
 export const EncounterGreyChat: Story = { args: { path: 'encounter' }, parameters: env({ api: reads(at('encounter'), undefined, { successionThread: NO_ENCOUNTER }) }) };
 export const ScreeningNoStepPage: Story = { args: { path: 'screening/overview' }, parameters: env({ api: reads(at('screening')) }) };
-export const DeliberationThread: Story = { args: { path: 'deliberation/thread' }, parameters: env({ api: reads(at('deliberating')) }) };
-export const DeliberationStep: Story = { args: { path: 'deliberation/panel' }, parameters: env({ api: reads(at('deliberating')) }) };
+/** Deliberation keeps its own four: it is timed, so its bar leads nowhere else. */
+export const Deliberation: Story = { args: { path: 'deliberation/panel' }, parameters: env({ api: reads(at('deliberating')) }) };
+/** The Overview while deliberation is the step now: Chat and Step open the room's Thread. */
+export const OverviewDuringDeliberation: Story = { args: { path: 'overview' }, parameters: env({ api: reads(at('deliberating')) }) };
 export const BeforeTheFork: Story = { args: { path: '' }, parameters: env({ api: reads(at('open', { forked: false, forked_at: null })) }) };
 export const Workspace: Story = { args: { path: 'workspace/records' } };

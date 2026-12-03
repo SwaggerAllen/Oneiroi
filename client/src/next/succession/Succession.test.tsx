@@ -880,8 +880,8 @@ describe('C0 and the archive', () => {
 });
 
 describe('the deliberation', () => {
-  // client#24: its Thread is the bar's Chat; Recommendation, Yours and Panel sit under Step.
-  it('puts Chat, Overview and Step where the shell’s were, its Thread as Chat', async () => {
+  // client#24: it is timed, so it keeps its own four and no bar leads away from it.
+  it('puts its own four tabs where the shell’s were, and no Chat, Overview and Step', async () => {
     vi.spyOn(api, 'succession').mockResolvedValue(filled({ succession: { ...base, state: 'deliberating' }, preparation: prep }));
     vi.spyOn(api, 'me').mockResolvedValue({ account_id: 'a1', email: 'w@example.com', residents: ['r1'] });
     vi.spyOn(api, 'householdContract').mockRejectedValue(new Error('no house'));
@@ -898,19 +898,14 @@ describe('the deliberation', () => {
         </SubjectContext.Provider>
       </QueryClientProvider>,
     );
-    const bar = await screen.findByRole('navigation', { name: 'This step' });
-    expect(within(bar).getByRole('button', { name: /Chat/ }).getAttribute('aria-current')).toBe('page');
+    const bar = await screen.findByRole('navigation', { name: 'Deliberation' });
+    expect(bar.textContent).toContain('Recommendation');
+    expect(bar.textContent).toContain('Panel');
     expect(screen.queryByRole('navigation', { name: 'Sections' })).toBeNull();
+    expect(screen.queryByRole('navigation', { name: 'This step' })).toBeNull();
     expect(await screen.findByText('The thread')).toBeTruthy();
-    fireEvent.click(within(bar).getByRole('button', { name: /Step/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Recommendation/ }));
     expect(useShell.getState().pagePath).toBe('deliberation/recommendation');
-    const three = await screen.findByRole('group', { name: 'Deliberation' });
-    fireEvent.click(within(three).getByRole('button', { name: 'Panel' }));
-    expect(useShell.getState().pagePath).toBe('deliberation/panel');
-    fireEvent.click(within(bar).getByRole('button', { name: /Chat/ }));
-    expect(useShell.getState().pagePath).toBe('deliberation/thread');
-    fireEvent.click(within(bar).getByRole('button', { name: /Overview/ }));
-    expect(useShell.getState().pagePath).toBe('deliberation/overview');
   });
 
   // The witness, 2026-11-28: every page with two or more tabs keeps them
@@ -1026,6 +1021,14 @@ describe('the deliberation', () => {
     expect(api.successionThread).toHaveBeenCalledWith('r1', 'judging');
     fireEvent.click(within(bar).getByRole('button', { name: /Step/ }));
     expect(useShell.getState().pagePath).toBe('judge');
+  });
+
+  it('opens the room’s Thread from Chat while deliberation is the step now', async () => {
+    vi.spyOn(api, 'room').mockResolvedValue({ room: null });
+    shell('', { state: 'deliberating' });
+    const bar = await screen.findByRole('navigation', { name: 'The step now' });
+    fireEvent.click(within(bar).getByRole('button', { name: /Chat/ }));
+    expect(useShell.getState().pagePath).toBe('deliberation/thread');
   });
 
   it('lands `now` on the Overview tab of the step now', async () => {
