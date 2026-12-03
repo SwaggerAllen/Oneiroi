@@ -282,7 +282,7 @@
     session: nil,
     kind: nil,
     note:
-      {"8ac27d2896fe687808ee2c4f678e31f357e467bbc890936e7d55d6b366d9b7e4",
+      {"1c8431b861cf1024ac42d3bbe343dfa2f28965228c2bc49b11352c149e46b55c",
        "[dry] Your turn in the panel's room on Lily's succession (round 1)"}
   ],
   [
@@ -302,7 +302,7 @@
     session: nil,
     kind: nil,
     note:
-      {"369018bab2b488842350e9bf30ef11e66657ca63b094338f6434020b0b9826b2",
+      {"9178570f70a84fc6f0b3894ac62a1e56585290b3b8dd21b55a62fab7f0ec3cdb",
        "[dry] Your turn in the panel's room on Lily's succession (round 2)"}
   ],
   [
@@ -355,7 +355,7 @@
     session: nil,
     kind: nil,
     note:
-      {"6f8243d3edc2bdc9ed52b165945dae7a00b33d807f4d812ea8a67f6795906cd3",
+      {"4b5568d4e16aeb19c2f14c15ec190adf615ca99cf1578d57a6997f153a03d696",
        "[dry] Lily asked her panel a question about her succession (questi"}
   ],
   [

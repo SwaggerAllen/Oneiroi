@@ -113,11 +113,19 @@ defmodule Oneiroi.Janus.Readers do
   @spec parties(String.t(), String.t(), keyword()) :: [%{party: String.t(), role: atom()}]
   def parties(resident_id, place, opts \\ []) when place in @places do
     row = Scope.resident(resident_id, &Store.succession/0)
+    names = names(resident_id)
 
+    # Within a role, by name, then party: the panel's own order breaks a
+    # tie of joining instants on party ids, so two judges who joined
+    # together came out in either order and the line (and every wake
+    # note carrying it) with them.
     @rules
     |> Map.fetch!(place)
     |> Enum.flat_map(fn role ->
-      for p <- members(role, resident_id, row, opts), do: %{party: p, role: role}
+      role
+      |> members(resident_id, row, opts)
+      |> Enum.sort_by(&{name(names, &1), &1})
+      |> Enum.map(&%{party: &1, role: role})
     end)
     |> Enum.uniq_by(& &1.party)
   end
