@@ -374,7 +374,7 @@ features:
     system: "out of scope for the spec's data model beyond custody and standing, and F76 to F81"
   - id: F51
     feature: "Status and ops page for self-hosters"
-    today: "partly built: `/health` over the roster (apsu#5); each subscription's lag behind the log on `GET /v1/ops/subscriptions`, information and never a gate (apsu#40); a resident's snapshot verified against her whole stream, by shape and size, and rebuilt with her running aggregate stopped, from the operator's routes, the rebuild an ops line (agathos-daimon#70, #71, apsu#52); the status page not yet"
+    today: "partly built: `/health` over the roster (apsu#5); each subscription's lag behind the log on `GET /v1/ops/subscriptions`, information and never a gate (apsu#40); a resident's snapshot verified against her whole stream, by shape and size, and rebuilt with her running aggregate stopped, from the operator's routes, the rebuild an ops line (agathos-daimon#70, #71, apsu#52), beside every resident on the platform by household, names only (apsu#53); the status page not yet"
     system: "platform"
   - id: F52
     feature: "Lily in the Claude Code UI"

@@ -38,9 +38,9 @@ defmodule OneiroiWeb.OpsController do
          ]
   )
 
-  # A resident's snapshot is the operator's (apsu#52), refused by the
-  # contract's kind.
-  plug(:snapshot_operator when action in [:verify_snapshot, :rebuild_snapshot])
+  # Every resident, and a resident's snapshot, are the operator's
+  # (apsu#52, #53), refused by the contract's kind.
+  plug(:snapshot_operator when action in [:residents, :verify_snapshot, :rebuild_snapshot])
 
   # Closing is the operator's own act: an ops token raises, never closes.
   plug(:by_hand when action in [:close_item])
@@ -195,6 +195,38 @@ defmodule OneiroiWeb.OpsController do
       {:error, e} -> error(conn, 422, e)
       _not_a_number -> problem(conn, 404, :not_found, :web_ops_queue_item_absent, "no such item")
     end
+  end
+
+  operation(:residents,
+    summary:
+      "Every resident on the platform (apsu#53): id, name, her household's name, her witness's display name and whether her aggregate is snapshotted here, ordered by household then name; names only, never her content. A cross-tenant read, the operator's. Refusal: ops_not_operator",
+    responses: [
+      ok:
+        {"the residents", "application/json",
+         %OpenApiSpex.Reference{"$ref": "#/components/schemas/OpsResidents"}}
+    ]
+  )
+
+  def residents(conn, _params) do
+    rows = AgathosDaimon.residents()
+    named = Map.new(rows, &{&1.resident_id, &1.name})
+    households = Oneiroi.Gaia.resident_households()
+    snapshotted = not is_nil(AgathosDaimon.snapshotted())
+
+    residents =
+      rows
+      |> Enum.map(fn r ->
+        %{
+          id: r.resident_id,
+          name: r.name,
+          household: Map.get(households, r.resident_id),
+          witness: r.account_id && Oneiroi.Gaia.witness_display_name(r.account_id, named),
+          snapshotted: snapshotted
+        }
+      end)
+      |> Enum.sort_by(&{is_nil(&1.household), &1.household, &1.name, &1.id})
+
+    json(conn, %{residents: residents})
   end
 
   operation(:verify_snapshot,

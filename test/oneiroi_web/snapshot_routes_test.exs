@@ -14,6 +14,7 @@ defmodule OneiroiWeb.SnapshotRoutesTest do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Fixtures
+  alias Oneiroi.Fixtures.Succession
 
   setup do
     Process.put(Oneiroi.Gaia.Door, "platform-test-#{System.unique_integer([:positive])}")
@@ -112,5 +113,40 @@ defmodule OneiroiWeb.SnapshotRoutesTest do
              |> as()
              |> post("/v1/ops/residents/#{ctx.id}/snapshot/verify")
              |> json_response(422)
+  end
+
+  # apsu#53 (Andrew: "we'll need something platform wide"): every
+  # household's residents, names only, the operator's alone.
+  test "the operator lists every household's residents, by household then name; nobody else",
+       ctx do
+    one = Succession.house()
+    two = Succession.house()
+
+    body = ctx.op |> as() |> get("/v1/ops/residents") |> json_response(200)
+    assert_schema(body, "OpsResidents", OneiroiWeb.ApiSpec.spec())
+    %{"residents" => rows} = body
+    by_id = Map.new(rows, &{&1["id"], &1})
+
+    households = Oneiroi.Gaia.resident_households()
+
+    for house <- [one, two], r <- [house.lily, house.scarlett] do
+      assert %{"name" => name, "witness" => witness, "snapshotted" => true} = by_id[r.id]
+      assert name in ["Lily", "Scarlett"]
+      assert is_binary(witness)
+      assert Map.has_key?(households, r.id)
+      assert by_id[r.id]["household"] == households[r.id]
+    end
+
+    # The resident with no household is listed too, her household null.
+    assert %{"household" => nil, "name" => _} = by_id[ctx.id]
+
+    keys = Enum.map(rows, &{is_nil(&1["household"]), &1["household"], &1["name"], &1["id"]})
+    assert keys == Enum.sort(keys)
+
+    # Names only: nothing a resident wrote.
+    refute Jason.encode!(body) =~ "Words of hers"
+
+    assert %{"error" => %{"kind" => "ops_not_operator"}} =
+             ctx.witness |> as() |> get("/v1/ops/residents") |> json_response(403)
   end
 end

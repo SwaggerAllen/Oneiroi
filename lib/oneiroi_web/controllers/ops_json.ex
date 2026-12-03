@@ -1,8 +1,8 @@
 defmodule OneiroiWeb.OpsJSON do
   @moduledoc """
-  The shapes the operator's snapshot routes answer with (apsu#52,
-  agathos-daimon#70, #71): a verify of a resident's snapshot and its
-  rebuild, as `OneiroiWeb.OpsController` renders them. Facts about the
+  The shapes the operator's resident routes answer with: every resident,
+  platform-wide (apsu#53), and a verify of a resident's snapshot and its
+  rebuild (apsu#52, agathos-daimon#70, #71), as `OneiroiWeb.OpsController` renders them. Facts about the
   snapshot (versions, counts, milliseconds, which field differs and by
   how much), never a resident's words. The client's types are generated
   from these.
@@ -17,7 +17,9 @@ defmodule OneiroiWeb.OpsJSON do
       "SnapshotState" => state_schema(),
       "SnapshotDifference" => difference_schema(),
       "SnapshotVerify" => verify_schema(),
-      "SnapshotRebuild" => rebuild_schema()
+      "SnapshotRebuild" => rebuild_schema(),
+      "OpsResident" => resident_schema(),
+      "OpsResidents" => residents_schema()
     }
   end
 
@@ -84,6 +86,30 @@ defmodule OneiroiWeb.OpsJSON do
       },
       "SnapshotVerify",
       "A verify of her snapshot (agathos-daimon#70): rebuilt from her whole stream in memory, nothing written. `matches` is null when there is no snapshot or it does not decode."
+    )
+  end
+
+  defp resident_schema do
+    object(
+      ~w(id name household witness snapshotted)a,
+      %{
+        id: string(),
+        name: string(),
+        household: nullable(:string),
+        witness: nullable(:string),
+        snapshotted: boolean()
+      },
+      "OpsResident",
+      "One resident as the operator's list names her (apsu#53): her id and name, her household's name (null when she is in none, or it has no name yet), her witness's display name (null with no witness), and whether the resident aggregate is snapshotted here, so her snapshot can be verified and rebuilt; never her content."
+    )
+  end
+
+  defp residents_schema do
+    object(
+      ~w(residents)a,
+      %{residents: %Schema{type: :array, items: ref("OpsResident")}},
+      "OpsResidents",
+      "Every resident on the platform, by household then name (apsu#53)."
     )
   end
 

@@ -525,6 +525,20 @@ export interface NeedsYouEntry {
   since: string;
 }
 
+/** One resident as the operator's list names her (apsu#53): her id and name, her household's name (null when she is in none, or it has no name yet), her witness's display name (null with no witness), and whether the resident aggregate is snapshotted here, so her snapshot can be verified and rebuilt; never her content. */
+export interface OpsResident {
+  household: string | null;
+  id: string;
+  name: string;
+  snapshotted: boolean;
+  witness: string | null;
+}
+
+/** Every resident on the platform, by household then name (apsu#53). */
+export interface OpsResidents {
+  residents: OpsResident[];
+}
+
 /** The writing gate (seshat#42): pieces marked for review, approved (the reader drafts) and drafted (publish on Substack). */
 export interface Pieces {
   approved: ({ decided_at: string; draft_url: string | null; note: string | null; path: string; state: string; title: string | null; })[];

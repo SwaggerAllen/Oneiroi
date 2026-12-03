@@ -254,3 +254,6 @@ A declaration named by `Module.concat` is invisible to the compiler's dependency
 
 ## #52
 The repair has to be reachable without a deploy or a console, and by the one person who may touch every resident's machinery, so it is the operator's route, guarded as the platform's other ops routes are and kept from the ops token, which only reads and raises. A rebuild changes what her next start reads, so it is recorded as the other operator writes are, by whom and when with its facts; a line with no content keeps the record from becoming a second copy of what it repaired.
+
+## #53
+The snapshot buttons need somewhere to stand: the operator has no other list of every resident, since each witness sees only their own. Names, households and witnesses are what finds the right row; anything more would make the operator's page a reader of the residents' lives.
