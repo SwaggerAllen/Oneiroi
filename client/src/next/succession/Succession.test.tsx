@@ -8,6 +8,7 @@ import { Shell } from '../shell/Shell';
 import { SubjectContext } from '../state/resident';
 import { useShell } from '../state/store';
 import { base, emptyArchive, emptyRoom, post, withProgress } from './fixtures';
+import { SuccessionMenu } from './Menu';
 import { SuccessionBanner } from './Touches';
 
 const prep: Preparation = {
@@ -79,52 +80,73 @@ afterEach(() => {
 describe('the succession page', () => {
   // The witness, 2026-11-26: nothing past the overview until the fork is
   // recorded; from any page, the overview is one press away.
-  it('shuts every page but the overview until the fork is recorded', async () => {
+  it('shuts every step until the fork is recorded, back to About', async () => {
     view({ succession: { ...base, state: 'open', forked_at: null }, preparation: prep }, 'pool');
     expect(await screen.findByText(/The steps open once the fork is made/)).toBeTruthy();
     expect(useShell.getState().pagePath).toBe('');
     expect(screen.queryByText('Open ›')).toBeNull();
+    // Next past Configuration is greyed, saying what it waits on (client#19).
+    cleanup();
+    view({ succession: { ...base, state: 'open', forked_at: null }, preparation: prep }, 'config');
+    const next = await screen.findByRole('button', { name: /^Next: The judges/ });
+    expect(next.getAttribute('aria-disabled')).toBe('true');
+    expect(next.getAttribute('title')).toBe('Opens once the fork is made');
   });
 
   // janus#74: the fork waits on the backup repository, said where the fork is shown.
   it('says the fork waits on the backup repository, with a way to its form', async () => {
     view({ succession: { ...base, state: 'open', forked_at: null }, preparation: prep }, '');
     expect(await screen.findByText(/Waiting on the backup repository/)).toBeTruthy();
-    expect(screen.getByText(/The fork waits on it: set it, and the fork is made/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Make the fork again' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /Set the backup repository/ }));
+    expect(useShell.getState().pagePath).toBe('config');
+    cleanup();
+    view({ succession: { ...base, state: 'open', forked_at: null }, preparation: prep }, 'config');
+    expect(await screen.findByText(/The fork waits on it: set it, and the fork is made/)).toBeTruthy();
   });
 
   it('says the fork is being made once the backup is set', async () => {
     view({ succession: { ...base, state: 'open', forked_at: null, backup_url: 'https://github.com/a/b' }, preparation: prep }, '');
-    expect((await screen.findAllByText(/the fork is being made/)).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText(/the fork is being made/i)).length).toBeGreaterThan(0);
     expect(screen.queryByText(/Waiting on the backup repository/)).toBeNull();
     expect(screen.getByRole('button', { name: 'Make the fork again' })).toBeTruthy();
   });
 
-  // janus#108: the audience it counts as sits beside the backup, her house by default.
-  it('shows the audience it counts as beside the backup, the house by default, with a field to name another', async () => {
-    view({ succession: { ...base, state: 'open', forked_at: null }, preparation: prep }, '');
+  // janus#108, client#21: the audience sits on Configuration, its form at the top while C0 holds nothing.
+  it('shows the audience on Configuration, the house by default, with a field to name another while C0 is empty', async () => {
+    view({ succession: { ...base, state: 'open', forked_at: null }, preparation: { ...prep, c0: [] } }, 'config');
     expect(await screen.findByText(/Counts as household:strut for policy checks: the default, her house/)).toBeTruthy();
     expect((screen.getByLabelText(/Counts as/) as HTMLInputElement).value).toBe('household:strut');
-    expect((screen.getByRole('button', { name: 'Name' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'Name it' }) as HTMLButtonElement).disabled).toBe(true);
+    const form = screen.getByRole('region', { name: 'Audience' });
+    const backup = screen.getByRole('region', { name: 'Backup' });
+    expect(form.compareDocumentPosition(backup) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('offers the overview from any page, opposite Back', async () => {
-    view({ succession: { ...base, state: 'forked' }, preparation: prep }, 'pool');
-    fireEvent.click(await screen.findByRole('button', { name: 'Succession home' }));
-    expect(useShell.getState().pagePath).toBe('');
+  it('says the audience is fixed once C0 holds anything, its form folded', async () => {
+    view({ succession: { ...base, state: 'forked', forked: true }, preparation: { ...prep, c0: [{ ...prep.c0[0], state: 'in' }] } }, 'config');
+    expect(await screen.findByText('Fixed')).toBeTruthy();
+    expect(screen.queryByLabelText(/Counts as/)).toBeNull();
+    expect(screen.getByText('Before C0: naming an audience')).toBeTruthy();
   });
 
-  // The witness, 2026-11-27: Next beside Back, the overview between them.
-  it('goes Next through the steps reached, and offers none past the last', async () => {
-    view({ succession: { ...base, state: 'forked', forked: true, forked_at: '2026-11-26T20:00:00Z' }, preparation: prep }, 'pool');
-    fireEvent.click(await screen.findByRole('button', { name: 'Next: The questions' }));
+  // client#19: Back and Next walk About, Configuration and the steps; no Succession home.
+  it('walks Back and Next through the pages, from any tab, with no Succession home', async () => {
+    view({ succession: { ...base, state: 'forked', forked: true, forked_at: '2026-11-26T20:00:00Z' }, preparation: prep }, 'pool/chat');
+    expect(await screen.findByRole('button', { name: '‹ The judges' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Succession home' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Next: The questions' }));
     expect(useShell.getState().pagePath).toBe('questions');
     cleanup();
+    view({ succession: { ...base, state: 'forked', forked: true, forked_at: '2026-11-26T20:00:00Z' }, preparation: prep }, 'judges');
+    fireEvent.click(await screen.findByRole('button', { name: '‹ Configuration' }));
+    expect(useShell.getState().pagePath).toBe('config');
+    cleanup();
     view({ succession: { ...base, state: 'forked', forked: true, forked_at: '2026-11-26T20:00:00Z' }, preparation: prep }, 'c0');
-    expect(await screen.findByRole('button', { name: 'Succession home' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /^Next/ })).toBeNull();
+    const next = await screen.findByRole('button', { name: /^Next: Judging/ });
+    expect(next.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(next);
+    expect(useShell.getState().pagePath).toBe('c0');
   });
 
   // The witness, 2026-11-27: his row said "still looking" with no way to say he was done.
@@ -134,7 +156,7 @@ describe('the succession page', () => {
       { party: 'resident:r2', ready: true, state: 'in', mark: true, waived: false },
     ];
     view({ succession: { ...base, state: 'forked', forked: true, forked_at: '2026-11-26T20:00:00Z' }, preparation: { ...prep, freeze_judges: judges } }, 'c0');
-    expect(await screen.findByText('You')).toBeTruthy();
+    expect((await screen.findAllByText('You')).length).toBeGreaterThan(0);
     expect(screen.getByText('still looking')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'I am ready for the freeze' })).toBeTruthy();
   });
@@ -155,26 +177,35 @@ describe('the succession page', () => {
     expect(screen.queryByRole('button', { name: 'I am ready for the freeze' })).toBeNull();
   });
 
-  it('offers Propose another right under an ended succession, above its steps', async () => {
+  it('offers Propose another on About once ended, above the steps it tells', async () => {
     view({ succession: { ...base, state: 'stopped', forked: true, forked_at: '2026-11-26T20:00:00Z', ended_note: 'a reset' }, preparation: prep });
     const card = await screen.findByText('Propose another');
-    const firstStep = screen.getByText('The pool');
-    expect(card.compareDocumentPosition(firstStep) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const steps = screen.getByText('The steps');
+    expect(card.compareDocumentPosition(steps) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('with none underway, offers the proposal and no steps', async () => {
-    view({ succession: null });
+  it('with none underway, offers the proposal and no step pages', async () => {
+    view({ succession: null }, 'pool');
     expect(await screen.findByText('Propose it')).toBeTruthy();
-    expect(screen.queryByText('The pool')).toBeNull();
+    expect(useShell.getState().pagePath).toBe('');
   });
 
-  it('shows the steps with where it stands, and the dry run mark', async () => {
+  // client#21: About first, where it stands and the way into the step it is on.
+  it('opens on About, saying where it stands, with the way into the step now', async () => {
     view({ succession: { ...base, state: 'forked', forked: true, forked_at: '2026-11-23T09:01:00Z', dry_run: true }, preparation: prep });
-    expect(await screen.findByText("Lily's succession")).toBeTruthy();
-    expect(screen.getByText('Dry run')).toBeTruthy();
-    expect(screen.getByText('The pool')).toBeTruthy();
+    expect(await screen.findByText('About succession')).toBeTruthy();
+    expect(screen.getByText('Where it stands')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Go to the judges' }));
+    expect(useShell.getState().pagePath).toBe('judges');
     // No pause control: leaving is the pause.
     expect(screen.queryByRole('button', { name: /pause/i })).toBeNull();
+  });
+
+  it('shows the steps on the Overview tab, where it stands', async () => {
+    view({ succession: { ...base, state: 'forked', forked: true, forked_at: '2026-11-23T09:01:00Z' }, preparation: prep }, 'pool/overview');
+    expect(await screen.findByRole('heading', { name: 'Overview' })).toBeTruthy();
+    expect(screen.getByText('The pool', { selector: 'span' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Now' })).toBeTruthy();
   });
 
   // janus#119: what she reads in succession_status, on her witness's page.
@@ -198,8 +229,8 @@ describe('the succession page', () => {
           at: '2026-11-25T09:00:00Z',
         },
       ],
-    });
-    const card = await screen.findByRole('region', { name: 'Her consents' });
+    }, 'farewell/overview');
+    const card = await screen.findByRole('group', { name: 'Her consents' });
     expect(within(card).getByText('Opening succession 1')).toBeTruthy();
     expect(within(card).getByText('Given by Lily, where not recorded')).toBeTruthy();
     expect(within(card).getByText("Consent at the encounter's end, succession 1, attempt 1")).toBeTruthy();
@@ -214,7 +245,7 @@ describe('the succession page', () => {
     // Exactly one way to take a pick out: yours.
     expect(screen.getAllByRole('button', { name: 'Take it out…' })).toHaveLength(1);
     // The envelope's cap on the pool (janus#40).
-    expect(screen.getByText('The pool · 2 of at most 3')).toBeTruthy();
+    expect(within(screen.getByRole('group', { name: 'The pool' })).getByText('2 of 3')).toBeTruthy();
     // Her word that her picks are done (janus#42).
     expect(screen.getByText(/Lily said her picks were done .*, and was woken to write her questions\./)).toBeTruthy();
     expect(screen.getByText('Models in the pool, at most')).toBeTruthy();
@@ -249,7 +280,7 @@ describe('the succession page', () => {
       expect(within(old).queryByText('Check')).toBeNull();
       expect(within(old).queryByText(/not in the pool until/)).toBeNull();
       expect(within(screen.getByRole('region', { name: 'c/checking' })).getByText(/not in the pool until its check passes/)).toBeTruthy();
-      expect(screen.getByText(/A model enters the pool only once its check passes/)).toBeTruthy();
+      expect(screen.getByText(/Each pick gets one test call with a made-up context and a tool/)).toBeTruthy();
     });
 
     it('shows a failed check out of the pool, its place free, with no Check again (janus#72)', async () => {
@@ -260,13 +291,13 @@ describe('the succession page', () => {
       expect(within(failed).queryByText(/check failed: billing/)).toBeNull();
       expect(within(failed).queryByRole('button', { name: /Take it out/ })).toBeNull();
       expect(screen.queryByRole('button', { name: 'Check again' })).toBeNull();
-      expect(screen.getByText(/A failed check takes the model out of the pool and frees its place/)).toBeTruthy();
+      expect(screen.getByText(/If the call fails, the model comes out and its place opens up again/)).toBeTruthy();
       expect(ask).not.toHaveBeenCalled();
     });
 
     it('counts the pool and the checks still running toward the envelope, never a failed one (out of the pool)', async () => {
       view({ succession: open, preparation: checked }, 'pool');
-      expect(await screen.findByText('The pool · 3 of at most 3')).toBeTruthy();
+      expect(within(await screen.findByRole('group', { name: 'The pool' })).getByText('3 of 3')).toBeTruthy();
     });
   });
 
@@ -497,11 +528,11 @@ describe('the protocol line (janus#66)', () => {
     view({ succession: s, preparation: prep }, 'judge', blind);
     expect(await screen.findByText('Screening under protocol-2026-11-29.11')).toBeTruthy();
     cleanup();
-    view({ succession: s, preparation: prep });
+    view({ succession: s, preparation: prep }, 'overview');
     const step = await screen.findByRole('region', { name: 'Screening' });
     expect(within(step).getByText('Screening under protocol-2026-11-29.11')).toBeTruthy();
     cleanup();
-    view({ succession: { ...s, framework_version: null }, preparation: prep });
+    view({ succession: { ...s, framework_version: null }, preparation: prep }, 'overview');
     await screen.findByRole('region', { name: 'Screening' });
     expect(screen.queryByText(/Screening under/)).toBeNull();
   });
@@ -524,7 +555,7 @@ describe('judging progress (janus#59)', () => {
   it('offers a results turn to a judge done judging, once revealed', async () => {
     view({ succession: { ...base, state: 'judging' }, preparation: prep }, 'judge', { ...judging, revealed: true });
     vi.mocked(api.successionJudgingProgress).mockResolvedValue({ progress });
-    const card = await screen.findByRole('region', { name: "The panel's judging" });
+    const card = await screen.findByRole('group', { name: "The panel's judging" });
     const iris = await within(card).findByRole('group', { name: 'Iris' });
     expect(within(iris).getByRole('button', { name: 'Give a turn' })).toBeTruthy();
   });
@@ -532,7 +563,7 @@ describe('judging progress (janus#59)', () => {
   it('counts each judge, and names no category or model', async () => {
     view({ succession: { ...base, state: 'judging' }, preparation: prep }, 'judge', judging);
     vi.mocked(api.successionJudgingProgress).mockResolvedValue({ progress });
-    const card = await screen.findByRole('region', { name: "The panel's judging" });
+    const card = await screen.findByRole('group', { name: "The panel's judging" });
     expect(within(card).getByText('You')).toBeTruthy();
     expect(within(card).getByText('Scarlett')).toBeTruthy();
     expect(within(card).getByText(/3 of 27 judged/)).toBeTruthy();
@@ -550,7 +581,7 @@ describe('judging progress (janus#59)', () => {
     view({ succession: { ...base, state: 'judging' }, preparation: prep }, 'judge', judging);
     vi.mocked(api.successionJudgingProgress).mockResolvedValue({ progress });
     const turn = vi.spyOn(api, 'successionJudgeTurn').mockResolvedValue(undefined);
-    const card = await screen.findByRole('region', { name: "The panel's judging" });
+    const card = await screen.findByRole('group', { name: "The panel's judging" });
     const buttons = within(card).getAllByRole('button', { name: 'Give a turn' });
     expect(buttons).toHaveLength(1);
     expect(within(within(card).getByRole('group', { name: 'Scarlett' })).getByRole('button', { name: 'Give a turn' })).toBe(buttons[0]);
@@ -563,11 +594,11 @@ describe('judging progress (janus#59)', () => {
     view({ succession: { ...base, state: 'judging' }, preparation: prep }, 'judge', { ...judging, judge: false, units: [] });
     vi.mocked(api.successionJudgingProgress).mockResolvedValue({ progress });
     expect(await screen.findByText('You are not on this panel, so there is nothing for you to judge.')).toBeTruthy();
-    expect(await screen.findByRole('region', { name: "The panel's judging" })).toBeTruthy();
+    expect(await screen.findByRole('group', { name: "The panel's judging" })).toBeTruthy();
   });
 
   it('counts the judging on the overview', async () => {
-    view({ succession: { ...base, state: 'judging', forked: true, screening_started_at: 'x', screening_finished_at: '2026-11-28T08:00:00Z' }, preparation: prep });
+    view({ succession: { ...base, state: 'judging', forked: true, screening_started_at: 'x', screening_finished_at: '2026-11-28T08:00:00Z' }, preparation: prep }, 'overview');
     vi.mocked(api.successionJudgingProgress).mockResolvedValue({ progress });
     expect(await screen.findByText('1 of 4 judges done · 68 of 108 runs judged')).toBeTruthy();
   });
@@ -782,7 +813,7 @@ describe('C0 and the archive', () => {
     vi.spyOn(api, 'successionArchive').mockResolvedValue({ archive: null });
     const clear = vi.spyOn(api, 'clearSuccession').mockResolvedValue(undefined);
     view({ succession: { ...base, state: 'rehearsed', dry_run: true, ended_at: '2026-11-29T10:00:00Z' } }, 'outcome');
-    const section = await screen.findByRole('region', { name: 'Clear' });
+    const section = await screen.findByRole('group', { name: 'Clear' });
     expect(section.textContent).toMatch(/The dry run leaves these screens/);
     const button = within(section).getByRole('button', { name: 'Clear the succession' }) as HTMLButtonElement;
     expect(button.disabled).toBe(true);
@@ -803,7 +834,7 @@ describe('C0 and the archive', () => {
     // Not before the backup is set: it would refuse the same way.
     expect((within(card).getByRole('button', { name: 'Run it again' }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(within(card).getByRole('button', { name: /Set the backup repository/ }));
-    expect(useShell.getState().pagePath).toBe('');
+    expect(useShell.getState().pagePath).toBe('config');
     cleanup();
     queries.clear();
 
@@ -844,7 +875,7 @@ describe('C0 and the archive', () => {
   it('offers no clear while the succession is underway', async () => {
     view({ succession: { ...base, state: 'deliberating' } }, 'outcome');
     expect(await screen.findByText(/No outcome yet/)).toBeTruthy();
-    expect(screen.queryByRole('region', { name: 'Clear' })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Clear' })).toBeNull();
   });
 });
 
@@ -893,12 +924,57 @@ describe('the deliberation', () => {
         </SubjectContext.Provider>
       </QueryClientProvider>,
     );
-    const bar = await screen.findByRole('navigation', { name: 'The set and its thread' });
+    // client#20: a step's three tabs, Chat, Overview and Step; the header is the succession's own (client#22).
+    const bar = await screen.findByRole('navigation', { name: 'This step' });
     expect(screen.queryByRole('navigation', { name: 'Sections' })).toBeNull();
+    expect(screen.getByText('Succession', { selector: 'span' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Succession menu' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Search everything' })).toBeNull();
     expect((await screen.findAllByText(/Her set ·/)).length).toBeGreaterThan(0);
-    fireEvent.click(within(bar).getByRole('button', { name: /Thread/ }));
-    expect(useShell.getState().pagePath).toBe('questions/thread');
+    fireEvent.click(within(bar).getByRole('button', { name: /Chat/ }));
+    expect(useShell.getState().pagePath).toBe('questions/chat');
     expect(await screen.findByText('Nothing here yet.')).toBeTruthy();
+    fireEvent.click(within(bar).getByRole('button', { name: /Overview/ }));
+    expect(useShell.getState().pagePath).toBe('questions/overview');
+  });
+
+  // client#22: the log and her side under the menu, not at the foot of the overview.
+  it('keeps the pages before the steps and the records under the menu', async () => {
+    vi.spyOn(api, 'succession').mockResolvedValue(filled({ succession: { ...base, state: 'forked', forked: true }, preparation: prep }));
+    vi.spyOn(api, 'successionLog').mockResolvedValue({ log: [] });
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <SubjectContext.Provider value={{ id: 'r1', slug: 'lily', name: 'Lily' }}>
+          <SuccessionMenu />
+        </SubjectContext.Provider>
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText(/0 entries/)).toBeTruthy();
+    expect(screen.getByText(/appears here once there is an outcome/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Her side/ }));
+    expect(useShell.getState().pagePath).toBe('hers');
+    fireEvent.click(screen.getByRole('button', { name: /Configuration/ }));
+    expect(useShell.getState().pagePath).toBe('config');
+  });
+
+  it('has no tab bar on About', async () => {
+    useShell.setState({ page: 'succession', pagePath: '' });
+    vi.spyOn(api, 'succession').mockResolvedValue(filled({ succession: { ...base, state: 'forked', forked: true }, preparation: prep }));
+    vi.spyOn(api, 'me').mockResolvedValue({ account_id: 'a1', email: 'w@example.com', residents: ['r1'] });
+    vi.spyOn(api, 'householdContract').mockRejectedValue(new Error('no house'));
+    vi.spyOn(api, 'needsYou').mockResolvedValue([]);
+    window.history.replaceState(null, '', '#/settings/succession');
+    vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => undefined, removeEventListener: () => undefined }));
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <SubjectContext.Provider value={{ id: 'r1', slug: 'lily', name: 'Lily' }}>
+          <Shell residentId="r1" residentName="Lily" waiting={0} onReconnect={() => undefined} renderTab={() => null} />
+        </SubjectContext.Provider>
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText('About succession')).toBeTruthy();
+    expect(screen.queryByRole('navigation', { name: 'This step' })).toBeNull();
+    expect(screen.queryByRole('navigation', { name: 'Sections' })).toBeNull();
   });
 });
 
@@ -911,7 +987,7 @@ describe('the server\'s progress (slice 6)', () => {
   };
 
   it('the overview renders each step with the kind the server sent', async () => {
-    view({ succession: { ...base, state: 'forked', forked: true, forked_at: '2026-11-26T20:00:00Z', progress }, preparation: { ...prep, pool_done_at: null } });
+    view({ succession: { ...base, state: 'forked', forked: true, forked_at: '2026-11-26T20:00:00Z', progress }, preparation: { ...prep, pool_done_at: null } }, 'overview');
     const now = await screen.findByRole('region', { name: 'Now' });
     expect(now.textContent).toContain('the words the tools use');
     // Steps 2, 7 and 12 are now; 3 and 8 wait; 4 and 9 were never reached.
@@ -957,30 +1033,51 @@ describe('the chat banner', () => {
     expect(await screen.findByText('3 to judge')).toBeTruthy();
     fireEvent.click(screen.getByText('Back to the succession ›'));
     expect(useShell.getState().page).toBe('succession');
-    expect(useShell.getState().pagePath).toBe('');
+    // The Overview tab of the step it is on (client#20).
+    expect(useShell.getState().pagePath).toMatch(/\/overview$/);
   });
 
-  // janus#54: a step's thread is a tab on its own page, never the house's.
-  it('reads a step\'s thread in its tab, and says a remark there', async () => {
-    view({ succession: { ...base, state: 'forked', forked: true, forked_at: '2026-11-26T20:00:00Z' }, preparation: prep }, 'questions/thread');
+  // janus#54, client#18: a step's thread is its Chat tab, never the house's; one composer, Send to All or one.
+  it("reads a step's thread in its Chat tab, and sends to all or to one there", async () => {
+    view({ succession: { ...base, state: 'forked', forked: true, forked_at: '2026-11-26T20:00:00Z' }, preparation: prep }, 'questions/chat');
     vi.mocked(api.successionThread).mockResolvedValue({
       entries: [
         { seq: 1, kind: 'event', event: 'QuestionsOpened', by: null, party: null, to: null, text: 'Lily opened her set to her judges, version 1.', at: '2026-11-27T10:00:00Z' },
         { seq: 2, kind: 'remark', event: 'WorkspaceRemarked', by: 'Scarlett', party: 'resident:r2', to: null, text: 'Q3 reads two ways.', at: '2026-11-27T11:00:00Z' },
       ],
+      recipients: [
+        { id: 'r1', name: 'Lily', role: 'resident' },
+        { id: 'r2', name: 'Scarlett', role: 'judge' },
+      ],
+      open: true,
+      round: { open: true, turn: { resident_id: 'r1', name: 'Lily', since: '2026-11-27T11:05:00Z' } },
     });
-    const remark = vi.spyOn(api, 'successionRemark').mockResolvedValue({} as never);
-    expect(await screen.findByText('Lily opened her set to her judges, version 1.')).toBeTruthy();
+    const send = vi.spyOn(api, 'successionMessage').mockResolvedValue({ entry: {} as never });
+    expect(await screen.findByText(/Lily opened her set to her judges, version 1\./)).toBeTruthy();
     expect(screen.getByText('Q3 reads two ways.')).toBeTruthy();
-    fireEvent.change(screen.getByLabelText('Say something in this step, by name'), { target: { value: 'Agreed.' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Say it' }));
-    await screen.findByText(/Its round goes to her and her judges/);
-    expect(remark).toHaveBeenCalledWith('r1', 'questions', 'Agreed.');
+    expect(screen.getByText(/Lily's turn, since/)).toBeTruthy();
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Your message'), { target: { value: 'Agreed.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(send).toHaveBeenCalledWith('r1', 'questions', 'Agreed.', 'all'));
+    fireEvent.change(screen.getByLabelText('Send to'), { target: { value: 'r2' } });
+    expect(screen.getByText('Wakes only Scarlett')).toBeTruthy();
+    expect(screen.getByPlaceholderText('To Scarlett, in the questions')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Your message'), { target: { value: 'Which two?' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(send).toHaveBeenCalledWith('r1', 'questions', 'Which two?', 'r2'));
+  });
+
+  it('says a closed thread takes no more messages, with no composer', async () => {
+    view({ succession: { ...base, state: 'forked', forked: true, forked_at: '2026-11-26T20:00:00Z' }, preparation: prep }, 'pool/chat');
+    vi.mocked(api.successionThread).mockResolvedValue({ entries: [], recipients: [], open: false });
+    expect(await screen.findByText(/This thread is closed/)).toBeTruthy();
+    expect(screen.queryByLabelText('Your message')).toBeNull();
   });
 
   // janus#120: who reads it is the server's line, from the read's own rule.
   it('says who reads a step\'s thread, as the server names them', async () => {
-    view({ succession: { ...base, state: 'forked', forked: true, forked_at: '2026-11-26T20:00:00Z' }, preparation: prep }, 'questions/thread');
+    view({ succession: { ...base, state: 'forked', forked: true, forked_at: '2026-11-26T20:00:00Z' }, preparation: prep }, 'questions/chat');
     vi.mocked(api.successionThread).mockResolvedValue({
       entries: [],
       readers: {
@@ -997,7 +1094,7 @@ describe('the chat banner', () => {
 
   // The witness, 2026-11-28: done steps fold away, an expander to go back.
   it('folds the steps done behind an expander', async () => {
-    view({ succession: { ...base, state: 'forked', forked: true, forked_at: '2026-11-26T20:00:00Z', opened_at: '2026-11-26T19:00:00Z' }, preparation: { ...prep, questions_done_at: '2026-11-27T12:00:00Z' } });
+    view({ succession: { ...base, state: 'forked', forked: true, forked_at: '2026-11-26T20:00:00Z', opened_at: '2026-11-26T19:00:00Z' }, preparation: { ...prep, questions_done_at: '2026-11-27T12:00:00Z' } }, 'overview');
     // Her pool said done counts as done too (janus#57).
     const fold = await screen.findByText(/3 steps done · Opened · the fork, The pool, The questions/);
     expect(fold.closest('details')?.open).toBe(false);
@@ -1062,7 +1159,7 @@ describe('tags, not scales (janus#68)', () => {
       { question: 1, whose: 'her baseline', why: 'the brain port answered with an error, timeout' },
       { question: 1, whose: "a candidate's answer", why: 'the trial raised RuntimeError' },
     ];
-    view({ succession: { ...base, state: 'screening', forked: true, screening_started_at: 'x' }, preparation: { ...prep, screening_failures: failures } }, '');
+    view({ succession: { ...base, state: 'screening', forked: true, screening_started_at: 'x' }, preparation: { ...prep, screening_failures: failures } }, 'overview');
     const section = await screen.findByRole('region', { name: 'Failed answers' });
     expect(within(section).getByText(/Question 1, her baseline: failed · the brain port answered with an error, timeout/)).toBeTruthy();
     fireEvent.click(within(section).getByRole('button', { name: 'Ask question 1 again' }));

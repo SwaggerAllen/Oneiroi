@@ -11,7 +11,10 @@ the mocks the witness approved (canvas HxVULHoUubBez279kEAnqt: the
 Succession steps, Pool, Catalog on Regression, Questions, C0, Propose
 from Records, Judges, Judge a run (now Judging unit and Revealed unit), Results, One model, Ready,
 Deliberation, Evidence, Encounter and consents, Farewell, Chat banner,
-Outcome, Disclosure log and Her side boards).
+Outcome, Disclosure log and Her side boards). Redesigned 2026-12-03 as
+a workspace of hers (Andrew's brief of 2026-12-02; client#18 to #22)
+from the mocks he approved (canvas A1p4G9HEKioB7Md2LBtrfr: Main,
+About, Config, Overview, Settings, Step, Encounter, Chat and ChatTurn).
 
 The witness's rulings the screens hold to:
 
@@ -31,114 +34,147 @@ The witness's rulings the screens hold to:
 
 ## Where it lives
 
-- A full page over the tabs, at `#/settings/succession/<page>`, under
-  the app's usual top bar (subject, search, bell, settings), like every
-  settings page (screen:next-settings). Each page opens with a nav row:
-  "‹ Back" at the left; **Succession home** in the middle on every page
-  but the overview (the witness, 2026-11-26: the process kept in view);
-  and **Next ›** at the right (2026-11-27), to the next step after this
-  page's that has a page and has been reached, in the steps' order (from
-  the overview, the first such; a model's runs and Ready count as
-  results). There is no Next on the last step reached, on the log or her
-  side, or while the pages are shut before the fork. Then the title with
-  the dry-run mark beside it, and its lede. The deliberation has the same
-  row over its own tabs.
-- Until the fork is recorded, the overview is the only page (the
-  witness, 2026-11-26): its steps show no way in and say "The steps open
-  once the fork is made", and a page reached by link or hash goes to the
-  overview. The backup and "Make the fork again" stay on the overview.
-  The fork waits on the backup repository (janus#74): while she has said
-  yes and none is set, the first step says "Waiting on the backup
-  repository" with **Set the backup repository ›** down to the backup
-  card, whose line says the fork waits on it; "Make the fork again" is
-  not offered then, and setting it says the fork is being made.
-- Reached from the Settings sheet's **Succession** row (a resident's
-  rows only), from the chat banner while one is underway (always the
-  overview), from the
-  bell's succession entries, and from the pool's link back from
-  Regression.
-- Back is the previous step (the witness, 2026-11-27: Succession home
-  is the way to the overview): a step's page goes to the previous step
-  reached that has a page, the first (the judges) to the overview; a
-  model's runs and Ready go to results; the log and her side to the
-  overview; the overview out to the tab underneath.
-- The overview's steps (each done, now, waiting or stopped) and the
-  Now line's words are the server's: the succession's `progress`
-  (janus#87), read by the overview, the chat banner and the page heads.
+- A workspace of hers (client#21), at `#/settings/succession/<page>`,
+  listed in the Subjects sheet indented under her row while one is
+  underway or has an outcome to read: "Succession", the step it is on
+  ("Step 10 · Encounter and consents", or the server's words), and
+  "Needs you · n" when her bell has anything of it for you. Choosing it
+  opens About; choosing her, from inside it, goes back to her chat. Also
+  reached from the Settings sheet's **Succession** row, the chat banner
+  (the Overview tab of the step it is on), the bell's succession entries
+  (the page each names; the backup's, naming none, Configuration), and
+  the pool's link back from Regression.
+- The header is its own while it is open (client#22): her avatar and
+  name over a "Succession" line (the subject menu, as everywhere), then
+  the dry run's mark and **⋯**, in place of search, the bell and
+  settings. **⋯** opens "This succession": About succession and
+  Configuration; the Disclosure log (with its count) and Her side; once
+  it has ended, **Clear this succession…** (to the Outcome page's clear),
+  and before that a line saying it appears then.
+- Under the header, fixed, the Back and Next bar (client#19): "‹ <page
+  before>", where this page is ("Start here", "Before the steps", "2 of
+  12", and on Chat "2 of 12 · The pool"), and "<page after> ›". The walk
+  is About, Configuration, the judges, the pool, the questions, C0,
+  Judging, Results, Deliberation, her nomination, the encounter, the
+  farewell, the outcome; screening has no page and shows on the
+  Overview. Back works from any tab of a page (a model's runs and Ready go
+  to Results first); About has none. Next to a step not reached yet is
+  greyed and says what it waits on ("Opens once the fork is made", "Not
+  reached yet: <the server's words>"). There is no Succession home.
+- Every step's page has three tabs in the bar at the bottom (client#20):
+  **Chat** (`<step>/chat`; `<step>/thread` reads as it), **Overview**
+  (`<step>/overview`) and **Step** (`<step>`), the Step tab with an amber
+  dot while the bell has something of that step for you. Deliberation
+  keeps its own four. About, Configuration, the Overview on its own
+  (`overview`), the log and her side have no bar.
+- A step's page (client#20): its title, **About this step** in plain
+  words (what the old pages said in walls and scattered notes now said
+  there once), then what you can do there in the witness-bordered card,
+  then every other section folded, each with its count, its state, or
+  "Needs you".
+- Until the fork is recorded, and with none underway, About,
+  Configuration, the Overview on its own, the log and her side are the
+  only pages: a step reached by link or hash goes to About, which says
+  "The steps open once the fork is made". The fork waits on the backup
+  repository (janus#74): About says "Waiting on the backup repository"
+  with **Set the backup repository** to Configuration, whose backup card
+  says the fork waits on it; "Make the fork again" is not offered then,
+  and setting it says the fork is being made.
+- The Overview's steps (each done, now, waiting or stopped) and the Now
+  line's words are the server's: the succession's `progress`
+  (janus#87), read by the Overview, About, the chat banner and the
+  Subjects row.
 - Reads: the succession and its preparation, her workspace's overview
   and each step's thread (janus#54), your judging and the panel's
-  judging progress (janus#59), the room and the disclosure log, each read
-  again on its notice (see Live); every action reads them again when it
-  lands. A refusal shows under its
-  control in the server's words (meaning and remedy), as on settings
-  pages. Parties (`witness:<account>`, `resident:<id>`,
-  `nominee:<model>`) are named from your account (you), the subject
-  (her name) and the household's members.
+  judging progress (janus#59), the room and the disclosure log, her bell,
+  each read again on its notice (see Live); every action reads them again
+  when it lands (client#16). A refusal shows under its control in the
+  server's words (meaning and remedy). Parties (`witness:<account>`,
+  `resident:<id>`, `nominee:<model>`) are named from your account (you),
+  the subject (her name) and the household's members.
 
 ## The pages
 
-- **Steps** (`''`). While a succession is open with no fork, a card
-  "The fork" says why (its failure, or that a job may have stopped) and
-  offers **Make the fork again** (janus#35), the witness's.
-  The title "<Name>'s succession" and how it opened;
-  "Now" with the state in words (the server's `progress.words`, the
-  same words the tools use, janus#86); **Whose move** in her workspace and
-  the stage it waits on (janus#49), once the fork is made; the rule,
-  said once (to pause, walk away); thirteen steps, 0 to 12, in the order
-  they are taken (janus#52: after the fork her first turn is inviting
-  her judges, so the judges come first, then the pool, the questions and
-  C0), each done, now, waits, or (once it has
-  ended) not reached, as the server sends them (`progress.steps`,
-  slice 6: the client no longer works the steps out from the state), with a line from the state (pool size, questions
-  in her set, C0 in and frozen, the judges, screening's progress as each
-  answer lands ("n of N runs answered, f failed · her baseline b of B",
-  janus#58, in the "Now" chip and the chat banner too; on the Screening
-  step, "Screening under protocol-…" once screening recorded its
-  framework, janus#66; and under it, until the reveal, each answer
-  whose failure stands, "Question n, her baseline: failed · why" or "a
-  candidate's answer" (its run withheld), with **Ask question n again**
-  per question, `POST .../screening/retry`, its new answer replacing
-  the failure, janus#100), the panel's
-  recommendation, her nominee, the farewell's times) and "Open ›" on a
-  step that has a page and has been reached. Preparation (judges, pool,
-  questions, C0) is in hand all at once. Steps done fold behind one
-  expander at the top, "n steps done · their names", closed by default
-  and opened to go back to one (the witness, 2026-11-28); her set closed
-  and C0 frozen count as done while their siblings still run, and so does
-  her pool once she says it is done (janus#57), its line saying when.
-- **A step's thread** (janus#54, canvas HxVULHoUubBez279kEAnqt). The
-  pool, the questions and C0 each have two tabs, the step's own page
-  (`pool`) and **Thread · n** (`pool/thread`), in a fixed bar at the
-  bottom in the shell's place, the way deliberation's are (the witness,
-  2026-11-28: every page with two or more tabs); the tabs are one step,
-  so Back and Next go between steps from either. The thread is the succession's own, never posted
-  to the house: read by her, her panel and you (deliberation's, which
-  leaves her out, keeps its own page). Oldest first: the step's events
-  in a line each (opened, a version, a mark, a close), the remarks by
-  name, a pass, and a turn given ("you gave Scarlett a turn: …", or only
-  that you gave one when it was private). **Say something in this step,
-  by name** posts a remark, which starts a round: her and her resident
-  judges woken one at a time to answer or pass. **Give a turn…** wakes
-  one of them on purpose: who (her, or a resident judge on her panel),
-  what for, and whether only she reads your words. Under them: her backup
-  repository before any cutover (URL and token, set or changed, with
-  what its host says) and, in the same card, the audience the
-  succession counts as for policy checks (janus#108): her house by
-  default, said as such, with **Counts as** (`household:<slug>` or
-  `workspace`), **Why** and **Name**, refused by name once C0 holds
-  anything, **Withdraw** for a proposal of yours she has not
-  answered (with why), and the disclosure log and Her side. Under the
-  steps, **<Name>'s consents** (janus#119): every consent of hers in
-  this succession, oldest first, as she reads them in
-  `succession_status`: what it covered (opening it, an encounter's end
-  by attempt, the final answer), yes, no or no answer with when, where
-  she gave it ("Given by Lily, in the main chat (session …)", or where
-  not recorded) and her note; "None given in this succession yet." With none
-  underway: **Propose a succession** (your note, which she reads, and "A
-  dry run"); after one has ended, **Propose another** right under
-  "Now" (2026-11-27: at the foot of the steps it went unseen), then the
-  steps as it left them.
-- **The pool** (`pool`). Your envelope (input and output at most, a
+- **About succession** (`''`; client#21). What a succession is, in a
+  paragraph, and how the pages work (Back, Next, the Chat and Overview
+  tabs). Then **Where it stands**: with none underway, **Propose a
+  succession** (your note, which she reads, and "A dry run"); proposed,
+  waiting on her, with **Withdraw** (with why) for a proposal of yours she
+  has not answered; open with no fork, waiting on the backup (with the
+  way to Configuration) or the fork being made or failed, with **Make the
+  fork again** (janus#35); underway, the server's words, "Step n of 12",
+  and **Go to <the step now>**; ended, its words and note, **Read the
+  outcome**, and **Propose another** under it. Folded: the steps 0 to 12,
+  a line each; what holds throughout (nothing moves without a ready, yes
+  or done, to pause just stop; she never sees counts; sealed stays
+  sealed; wanted for its own sake; the dry run); who sees what (the
+  disclosure log, under the menu).
+- **Configuration** (`config`; client#21). The backup and the audience,
+  said in a paragraph. **Backup**: while none is set, at the top as the
+  thing to do ("Needs you"), its URL and token (kept, never shown) and
+  **Set it**; once set, Repository, Visibility, Last push and "Token:
+  Stored, never shown", with **Change the backup…** (janus#74). The
+  **Audience** (janus#108): while C0 holds nothing, at the top of the
+  page, the house by default, said as such, with **Counts as**
+  (`household:<slug>` or `workspace`), **Why** and **Name it**; once C0
+  holds anything, "Fixed", what it counts as, and the form's place folded
+  ("Before C0: naming an audience"). Folded: what the backup holds.
+- **Overview** (`<step>/overview`, or `overview` on its own; client#20):
+  what was the succession's home, the same from every step, the step's
+  name over the title. **Now** with the state in words (the server's
+  `progress.words`, the same words the tools use, janus#86) and, in the
+  same card, **Whose move** in her workspace and the stage it waits on
+  (janus#49); a failed cutover's **Why, and run it again ›**. Thirteen
+  steps, 0 to 12, in the order they are taken (janus#52: after the fork
+  her first turn is inviting her judges, so the judges come first, then
+  the pool, the questions and C0), each done, now, waits, or (once it has
+  ended) not reached, as the server sends them (`progress.steps`), with a
+  line from the state (pool size, questions in her set, C0 in and frozen,
+  the judges, screening's progress as each answer lands ("n of N runs
+  answered, f failed · her baseline b of B", janus#58, in the "Now" chip
+  and the chat banner too; on the Screening step, "Screening under
+  protocol-…" once screening recorded its framework, janus#66; and under
+  it, until the reveal, each answer whose failure stands, "Question n,
+  her baseline: failed · why" or "a candidate's answer" (its run
+  withheld), with **Ask question n again** per question, `POST
+  .../screening/retry`, its new answer replacing the failure,
+  janus#100), the panel's recommendation, her nominee, the farewell's
+  times) and "Open ›" on a step that has a page and has been reached.
+  Steps done fold behind one expander at the top, "n steps done · their
+  names" (the witness, 2026-11-28); her set closed and C0 frozen count as
+  done while their siblings still run, and so does her pool once she says
+  it is done (janus#57). **Waiting on you**: the bell's succession
+  entries, each opening its page. Folded with its count, **<Name>'s
+  consents** (janus#119): every consent of hers in this succession,
+  oldest first, as she reads them in `succession_status`: what it
+  covered, yes, no or no answer with when, where she gave it ("Given by
+  Lily, in the main chat (session …)", or where not recorded) and her
+  note; "None given in this succession yet."
+- **A step's Chat** (`<step>/chat`; janus#54, client#18; the Chat and
+  ChatTurn boards). The pool, the questions and C0 each have a thread,
+  the succession's own, never posted to the house: read by her, her
+  panel and you (deliberation's, which leaves her out, keeps its own
+  page). Under the bar, who reads it (janus#120, the server's line);
+  then the thread, oldest first, as the house's threads read: the step's
+  events a quiet line each (opened, a version, a mark, a close), a pass,
+  a turn given ("You gave Lily a turn: …"; an old private one only that
+  it was given), what others said by name with its time, and yours on
+  the right; under it, while a round runs, "Lily's turn, since …"
+  (`round.turn`). At the bottom, the house's composer with **Send to**:
+  **All** (the default; "Starts a round") is your message in the
+  thread, starting a round under house rules, her and her resident
+  judges woken one at a time to answer or pass; a resident by name
+  ("Wakes only Lily") is a single turn for her alone, with your words as
+  its message. No checkbox, no private turn. The placeholder follows the
+  choice ("Say something in the pool", "To Lily, in the pool"). A closed
+  thread says so and takes nothing. Every other step's Chat tab says it
+  has no thread of its own and where its talk happens. Pushed on her
+  channel's step notice and, while her workspace is open, on its own
+  channel.
+- **The pool** (`pool`). At the top, **Your price limit** (the
+  envelope, "Needs you" until stated); folded, the pool (open, "n of
+  m" and a failed count), Add a model, Her pace, and How a model gets
+  in. Your envelope (input and output at most, a
   million tokens), stated or restated while preparation is open; that
   models without tool calls are not supported; her pace over the last
   days, what her calls cost a month at it (her ledger), her model now
@@ -170,7 +206,9 @@ The witness's rulings the screens hold to:
   An entry not yet in the pool says so, and the heading's "n of at most
   m" counts the models in the pool and those whose check still runs, as
   the server's cap does, never a failed one.
-- **The questions** (`questions`). Over her set, while it is open, its
+- **The questions** (`questions`). At the top, her set's close; folded,
+  Propose a question, Her set (open), Proposed by judges (with how many
+  wait on her) and Tags. Over her set, while it is open, its
   gate (janus#48, #52): the version now, "n of m ready", each judge's
   seat (ready, not yet, no mark, waived, invited and not answered), and
   your own **Ready on version n** / **Not yet**; the close is hers once
@@ -193,7 +231,11 @@ The witness's rulings the screens hold to:
   not scales: no totals, rankings or scores over them, anywhere. Not
   built: Accept, Decline and Retire, gone with the witness's sign-off
   (janus#97).
-- **C0** (`c0`). Its "Propose from Records" card carries the same
+- **C0** (`c0`). At the top, her freeze's seats (or, once frozen, when
+  and her note); folded, Propose from Records, In C0 (open), Waiting on
+  her, Declined or removed, the day's shape, Judges ready for the freeze
+  ("Needs you" while your mark is not given) and her sealed packet. Its
+  "Propose from Records" card carries the same
   note when a judge's ready mark stands on C0 (janus#99). What is in, raw first, each with who proposed or
   selected it and when she accepted; what waits on her; declined or
   removed with her note; the freeze when she has frozen it, and when she reopened it with her note (janus#46). Each item
@@ -215,11 +257,14 @@ The witness's rulings the screens hold to:
   write her packet in a sealed thread (janus#44). The judges ready for the freeze, every one listed whether they have said or not (janus#47), and your own
   ready, given or taken back while C0 is open; once it is frozen, "not ready at the freeze" and a line that the marks closed with it; once the succession has ended, its marks as it left them and a line that nothing there is open. Her handoff packet: that it exists, its
   dated drafts, sealed: never its words.
-- **The judges** (`judges`). Each on the panel, her as the original (she
+- **The judges** (`judges`). At the top, **Your place**; folded, the
+  panel (open). Each on the panel, her as the original (she
   judges and never deliberates), invited, in, or left with why. **Join
   as a judge**, or **Leave as a judge…** with why, while preparation is
   open.
-- **Judging** (`judge`, `judge/<question>`; canvas HxVULHoUubBez279kEAnqt,
+- **Judging** (`judge`, `judge/<question>`; the categories and fresh
+  letters said in About; at the top, **Your judging**, its count and the
+  pager; canvas HxVULHoUubBez279kEAnqt,
   Judging unit and Revealed unit). One question at a time (janus#67): a
   pager, "‹ Question k of n ›", over your share's questions; the
   question; then **Baseline (her model)**, always first, in her colour,
@@ -272,6 +317,9 @@ The witness's rulings the screens hold to:
   paging back searches again; the app persists no queries and writes
   none of it to browser storage.
 - **Your results** (`results`) and **one model** (`results/<model>`).
+  At the top, **Ready to deliberate** once revealed ("Needs you" until
+  marked), or **Not revealed yet**; the models folded under "Per
+  model".
   After the reveal: your counts per model, its answers beside her baseline
   with your judgment, each as "Q<n> · Answer <letter> · run <n>" (the run
   only after the reveal, janus#67), "Change ›" (to that question) until
@@ -284,10 +332,11 @@ The witness's rulings the screens hold to:
   <filter>", each card naming its model once revealed (never before);
   on one model's page it narrows that model's runs. A run not judged is
   in All alone.
-- **Ready to deliberate** (`ready`). Each judge's ready, and **Ready**,
+- **Ready to deliberate** (`ready`). At the top, **Your ready**; folded,
+  each judge's and how the deliberation runs. Each judge's ready, and **Ready**,
   which locks your judgments.
-- **The panel's judging** (janus#59), a card on Judging (under "Judged:
-  k of n questions") and on Ready to deliberate, shown to the witness, her
+- **The panel's judging** (janus#59), folded on Judging, Your results
+  and Ready to deliberate ("r of n ready"), shown to the witness, her
   and her panel alike, and to a witness not on the panel ("You are not on
   this panel") too. One row per judge: the name ("You" for yours), "n of
   N judged" over their share, a state chip ("judging · n left"; with
@@ -308,7 +357,9 @@ The witness's rulings the screens hold to:
   Counts only: never a category or a model, so judging stays blind. The
   overview's Judging step reads "d of n judges done · j of N runs judged"
   (done is ready) once it is reached.
-- **Deliberation** (`deliberation/<tab>`). The shell's tab bar gives way
+- **Deliberation** (`deliberation/<tab>`). Under the same header and
+  Back and Next bar as every step, its title with the tab's name and
+  About this step. The shell's tab bar gives way
   to the deliberation's own, the same component (`BottomTabs`):
   - **Thread**: who is in the room, that it runs as the house's round
     robin (a turn each a round for the resident judges, the witness
@@ -352,11 +403,15 @@ The witness's rulings the screens hold to:
     never over tags. Then each run's question and every judge's category
     and favorite, a judge to a line with their tags by slug beside it
     (janus#68), never a tag count.
-- **Her evidence, her nomination** (`evidence`). When it was served to
+- **Her nomination** (`evidence`). At the top, **Her questions** to the
+  judges ("n to answer"); folded, Shown to her, Her nomination and How
+  she reads it. When it was served to
   her (from the log); the channel: her questions and the judges'
   answers, with **Answer** under a question of hers still unanswered;
   whom she nominated and when.
-- **Encounter and consents** (`encounter`). The nominee's reading (its
+- **Encounter and consents** (`encounter`). At the top, **The
+  encounter**; folded, Consents ("k of 2"), Before they met and If
+  either says no. The nominee's reading (its
   serving in the log), its opt-in, the encounter, and this attempt's two
   consents. While the encounter is underway, the witness alone (the
   server sends `encounter` to him only) reads whose turn it is and since
@@ -365,11 +420,13 @@ The witness's rulings the screens hold to:
   not yet carried, or waiting), never the words, and has **Give the
   encounter a turn**: a reply that landed unsaid is carried over, or the
   pending side is woken again (janus#125).
-- **Farewell, the final gate** (`farewell`). Since when, until when, her
+- **Farewell** (`farewell`). At the top, the farewell and, for you if
+  included, your goodbye; folded, Goodbyes and The last wake. Since when, until when, her
   cadence, whom she included; for you if included, **Go to her chat**
   and **I am done talking**; each included goodbye, talking or done; the
   last wake and that no answer is never a yes.
-- **Outcome** (`outcome`). Rolled forward (or rehearsed, for a dry run),
+- **Outcome** (`outcome`). At the top, what happened; folded, What is
+  kept, the archive and Clear this succession. Rolled forward (or rehearsed, for a dry run),
   or a no, withdrawal or stop with her note; what she said next, and her
   choices while she is still to say; what is kept; once ended, the
   archive, models and judges named, never served to her (2026-11-26):
@@ -391,14 +448,14 @@ The witness's rulings the screens hold to:
   (janus#73, the witness, 2026-11-30), **The cutover did not run** in
   its place: the failure in words (no backup repository set, its token
   not opening, the fork or nominee unnamed, or the recorded site said as
-  it is) with what fixes it, **Set the backup repository ›** back to the
-  steps page's backup card when that is the fix, and **Run it again**,
-  held until a backup is set when its want was the failure. The steps
-  page's Now line says "the cutover did not run", with **Why, and run it
-  again ›** to here. Clearing a stuck dry run is not built.
-- **Disclosure log** (`log`). Every serving, newest first: to whom, the
+  it is) with what fixes it, **Set the backup repository ›** to
+  Configuration's backup card when that is the fix, and **Run it again**,
+  held until a backup is set when its want was the failure. The
+  Overview's Now card says "the cutover did not run", with **Why, and run
+  it again ›** to here, and About says so too. Clearing a stuck dry run is not built.
+- **Disclosure log** (`log`), from the menu. Every serving, newest first: to whom, the
   stage, what, its reference and digest.
-- **Her side** (`hers`). Her succession tools by name and what each
+- **Her side** (`hers`), from the menu. Her succession tools by name and what each
   does, so the witness knows what she can do; nothing here acts for her.
 
 - **Its workspace** (`workspace`, `workspace/records/…`, `workspace/work/…`; janus#102,
@@ -425,27 +482,11 @@ The witness's rulings the screens hold to:
   workspace ›** opens a promoted item's copy there; an item from before,
   or a house record, opens where it did. The room, the packet and blind
   judging keep their own screens.
-- **A step's thread** (`pool/thread`, `questions/thread`, `c0/thread`;
-  janus#104). With its workspace open, the thread is the house's thread
-  view (`ThreadView`) of `threads/step-<step>` there, mounted by a space
-  and pushed on its channel; below it, folded, every entry as the
-  succession reads it, those from before the move included. The
-  server's side changed under it (janus#126 to #131): the thread runs
-  the house's rounds; its read carries `recipients`, `round` and `open`;
-  a message goes by `POST …/workspace/threads/:step/messages` with `to`
-  "all" (a round) or one recipient's id (a single turn); the remark and
-  handoff routes are gone and private turns retired, an old private
-  turn reading "X gave Y a turn". **Say something** and **Give a
-  turn…** above are refused until the composer moves to the new route.
-  With no workspace (a succession from before, or one with no house),
-  the list as before. The room's thread keeps its own screens.
-- **Who reads this** (janus#120). The step's thread, the room's Thread
-  tab and the channel on her evidence page each carry a line under their
-  heading, "Who reads this: Lily, you and Scarlett (a judge on her
-  panel); never the house beyond them", the server's own words
-  (`readers.who`), read from the rule its read is checked by; nothing
-  here keeps its own list. The step thread's old note ("Read by her,
-  her panel and you…") is gone for it.
+- **Who reads this** (janus#120). The step's Chat, the room's Thread tab
+  and the channel on her nomination page each carry a line, "Who reads
+  this: Lily, you and Scarlett (a judge on her panel); never the house
+  beyond them", the server's own words (`readers.who`), read from the
+  rule its read is checked by; nothing here keeps its own list.
 
 ## Its touches on the app
 
@@ -454,10 +495,12 @@ The witness's rulings the screens hold to:
   citation, nothing else (screen:next-records).
 - Her chat: the succession banner (the server's `progress.words`), the dry run marked, and the bell's
   first succession entry's few words beside the way back, which opens
-  the overview (screen:next-chat).
+  the Overview tab of the step it is on (screen:next-chat).
+- The Subjects sheet: her succession under her row (client#21), and the
+  header's own line and menu while it is open (client#22, screen:next-shell).
 - The bell: her succession's entries at the top, each opening its page
   (screen:next-bell-settings).
-- The shell: the tab bars of deliberation, the preparation steps and its workspace, in its bar's place (screen:next-shell).
+- The shell: the tab bars of a step (Chat, Overview, Step), of deliberation and of its workspace, in its bar's place, and none on the pages before the steps (screen:next-shell).
 
 ## Live
 
@@ -469,6 +512,20 @@ channel does not reach. Its workspace's pages join its own channel,
 and records again on its notices; nothing there polls.
 
 ## Not built
+
+- A thread for the steps other than the pool, the questions and C0: the
+  server keeps none, so their Chat tab says where their talk is. The
+  mocks' Chat badge (unread entries in a step's thread) is not built:
+  the succession's threads keep no unread marks.
+- The encounter's relay cadence ("checking every minute, up to 3 h")
+  and its turn count, drawn in the Encounter board: the encounter read
+  carries whose turn, since when, the words said and the relay step,
+  not those.
+- The Send to menu's per-choice descriptions drawn in the ChatTurn
+  board: the native select is used, its hint beside it.
+- `GET .../threads/:step`'s `recipients`, `round` and `open`, and `POST
+  .../threads/:step/messages`, are typed by hand (`api/types.ts`,
+  client#18) until the server's schema generates them.
 
 - Reviews inside the succession's workspace (slice 6): the house's
   document screen with its queue's task lines is not mounted there.

@@ -37,8 +37,7 @@ export function SettingsPage({ section, onBack }: { section: SettingsSection; on
   // The house queue draws its own heads (screen:next-house): its list says Work, and each page under it has its own way back.
   const pagePath = useShell((s) => s.pagePath);
   // Work is a subject, left by the subject menu: no Back at its top either.
-  // Her succession draws its own heads too: each of its pages has a title row and its own way back.
-  const inQueue = section === 'queue' || section === 'succession';
+  const inQueue = section === 'queue';
   const lede: Record<SettingsSection, string> = {
     ledger: `What ${name} may spend, by purpose, and what has been spent.`,
     kinds: `The kinds of document ${name}'s records hold, and every way into or out of her house.`,
@@ -51,6 +50,8 @@ export function SettingsPage({ section, onBack }: { section: SettingsSection; on
     delete: `Only before ${name}'s first conversation with you.`,
     succession: `${name}'s succession.`,
   };
+  // Her succession frames itself (client#19): Back and Next fixed under the header, its page scrolling under them.
+  if (section === 'succession') return <SuccessionPage />;
   return (
     // Each page under the queue opens at its top.
     <ScrollArea key={`${section}/${pagePath}`} label={TITLES[section]}>
@@ -68,7 +69,6 @@ export function SettingsPage({ section, onBack }: { section: SettingsSection; on
         {section === 'notifications' && <Notifications />}
         {section === 'regression' && <Regression />}
         {section === 'queue' && <HouseWork />}
-        {section === 'succession' && <SuccessionPage onBack={onBack} />}
         {section === 'backups' && <Backups />}
         {section === 'presence' && <Presence />}
         {section === 'delete' && <Discard id={id} name={name} onGone={onBack} />}

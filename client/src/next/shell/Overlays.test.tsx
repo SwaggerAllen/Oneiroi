@@ -134,4 +134,30 @@ describe('the bell', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Mark Mira read' }));
     await waitFor(() => expect(marked).toHaveBeenCalledWith('r1', expect.any(String)));
   });
+
+  // client#21 (Andrew's brief, 2026-12-02): her succession under her row, a needs-you pill, About first; choosing her goes back to her chat.
+  it('lists her succession under her, with what waits on you, and opens it at About', async () => {
+    vi.spyOn(api, 'residents').mockResolvedValue([{ id: 'r1', name: 'Mira', slug: 'mira' }] as never);
+    vi.spyOn(api, 'me').mockResolvedValue({ account_id: 'a1', email: 'w@example.com', residents: ['r1'] } as never);
+    vi.spyOn(api, 'unread').mockResolvedValue({ residents: [], house: null });
+    const steps = [{ n: 10, key: 'encounter', name: 'Encounter and consents', page: 'encounter', kind: 'now' as const }];
+    vi.spyOn(api, 'succession').mockResolvedValue({ succession: { state: 'encounter', dry_run: false, progress: { words: 'the encounter', steps } } as never, preparation: undefined as never });
+    vi.spyOn(api, 'needsYou').mockResolvedValue([{ kind: 'succession_room', about: { page: 'encounter', words: 'Her turn has run long' }, long: false, ref: 1, screen: 'succession', since: '2026-12-03T14:00:00Z' }] as NeedsYouEntry[]);
+    useShell.setState({ overlay: 'subject', page: null, pagePath: '' });
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <SubjectContext.Provider value={{ id: 'r1', slug: 'mira', name: 'Mira' }}>
+          <SubjectSheet />
+        </SubjectContext.Provider>
+      </QueryClientProvider>,
+    );
+    const row = await screen.findByRole('button', { name: /^Succession: Step 10 · Encounter and consents, needs you, 1/ });
+    expect(await screen.findByText('Needs you · 1')).toBeTruthy();
+    fireEvent.click(row);
+    expect(useShell.getState().page).toBe('succession');
+    expect(useShell.getState().pagePath).toBe('');
+    // Choosing her, from her succession, goes back to her chat.
+    fireEvent.click(screen.getByText('Mira'));
+    expect(useShell.getState().page).toBeNull();
+  });
 });

@@ -1,4 +1,4 @@
-import { style, styleVariants } from '@vanilla-extract/css';
+import { globalStyle, style, styleVariants } from '@vanilla-extract/css';
 import { font, radius, status, vars } from '../theme/contract.css';
 
 // The succession's pages (screen:next-succession): the settings page's
@@ -45,14 +45,90 @@ export const dry = style([
   },
 ]);
 
-/** Back, home and Next: three columns, home centred, Next at the right edge. */
+// The workspace's frame (client#19): Back and Next fixed under the
+// header, the page scrolling under them; a step's Chat fills it to its
+// composer.
+export const frame = style({ flex: 1, minHeight: 0, height: '100%', display: 'flex', flexDirection: 'column' });
+
+/** Back, where in the walk, and Next: three columns, the middle centred, Next at the right edge. */
 export const nav = style({
+  flex: 'none',
   display: 'grid',
   gridTemplateColumns: '1fr auto 1fr',
-  alignItems: 'baseline',
-  gap: 10,
+  alignItems: 'center',
+  minHeight: 44,
+  padding: '0 4px',
+  borderBottom: `1px solid ${vars.color.border}`,
+  background: vars.color.ground,
+  fontSize: 14,
 });
-export const navEnd = style({ justifySelf: 'end' });
+export const navLink = style({
+  justifySelf: 'start',
+  minHeight: 44,
+  minWidth: 0,
+  padding: '0 8px',
+  border: 'none',
+  background: 'none',
+  color: vars.color.witness.accent,
+  font: `500 14px ${font.ui}`,
+  textAlign: 'left',
+  cursor: 'pointer',
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+  maxWidth: '100%',
+});
+export const navNext = style([navLink, { justifySelf: 'end', textAlign: 'right' }]);
+/** Next to a step not reached: greyed, saying what it waits on to a screen reader and on hover. */
+export const navOff = style([navNext, { color: vars.color.textFaint, cursor: 'default' }]);
+export const navMid = style({ font: `500 11px ${font.mono}`, color: vars.color.textFaint, textAlign: 'center', padding: '0 4px', whiteSpace: 'nowrap' });
+
+/** The page's column under the bar. */
+export const page = style({ display: 'flex', flexDirection: 'column', gap: 16, padding: '20px 16px 40px', maxWidth: 760, width: '100%', margin: '0 auto' });
+export const title = style({ margin: 0, fontFamily: font.voice, fontSize: 30, lineHeight: '36px', fontWeight: 500, textWrap: 'balance' });
+export const headStack = style({ display: 'flex', flexDirection: 'column', gap: 4 });
+export const surfaceHead = style({ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8 });
+export const kicker = style({ fontSize: 13, color: vars.color.textMuted });
+export const about = style({ display: 'flex', flexDirection: 'column', gap: 8 });
+export const aboutHead = style({ margin: 0, font: `500 11px ${font.mono}`, letterSpacing: '0.04em', textTransform: 'uppercase', color: vars.color.textFaint });
+export const aboutText = style({ margin: 0, fontSize: 15, lineHeight: '22px' });
+
+// The accordions (client#20): every section folded, its title and its
+// pills in view, so the page's shape shows without scrolling.
+export const acc = style({ borderRadius: radius.l, background: vars.color.surfaceRaised, border: `1px solid ${vars.color.border}`, minWidth: 0 });
+export const accSummary = style({
+  listStyle: 'none',
+  display: 'flex',
+  alignItems: 'center',
+  flexWrap: 'wrap',
+  gap: 8,
+  minHeight: 48,
+  padding: '0 12px 0 16px',
+  cursor: 'pointer',
+  fontWeight: 600,
+  fontSize: 15,
+  selectors: { '&::-webkit-details-marker': { display: 'none' } },
+});
+export const accChev = style({ marginLeft: 'auto', color: vars.color.textFaint, transition: 'transform .15s', selectors: { [`${acc}[open] &`]: { transform: 'rotate(90deg)' } } });
+export const accIn = style({ padding: '0 16px 16px', display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0 });
+
+/** The Subjects sheet's succession row, under its resident (client#21). */
+export const subjectRow = style({ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 });
+export const subjectLines = style({ flex: 1, display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, textAlign: 'left' });
+export const subjectMeta = style({ fontSize: 12, lineHeight: '16px', color: vars.color.textMuted });
+
+/** The ⋯ button in the header (client#22). */
+export const menuButton = style({
+  width: 44,
+  height: 44,
+  display: 'grid',
+  placeItems: 'center',
+  border: 'none',
+  borderRadius: radius.m,
+  background: 'none',
+  color: vars.color.text,
+  cursor: 'pointer',
+});
 
 export const row = style({
   display: 'flex',
@@ -288,3 +364,35 @@ export const evidenceKept = style({
   lineHeight: '18px',
   color: vars.color.textMuted,
 });
+
+/** About's list of the steps, a number and a line each. */
+export const stepsList = style({ margin: 0, padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column' });
+export const stepsItem = style({ display: 'grid', gridTemplateColumns: '28px 1fr', gap: 8, padding: '8px 0', borderTop: `1px solid ${vars.color.border}`, fontSize: 14, lineHeight: '20px', selectors: { '&:first-child': { borderTop: 'none' } } });
+
+/** A card's facts, a label and its value a row (the backup). */
+export const kv = style({ margin: 0, display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '4px 12px', fontSize: 13, lineHeight: '19px' });
+globalStyle(`${kv} dt`, { color: vars.color.textMuted });
+globalStyle(`${kv} dd`, { margin: 0, minWidth: 0, overflowWrap: 'anywhere' });
+
+/** Whose move, inside the Overview's Now card, under a rule. */
+export const whose = style({ display: 'flex', flexDirection: 'column', gap: 6, paddingTop: 10, borderTop: `1px solid ${vars.color.border}` });
+
+/** A row of the Overview's Waiting on you: what waits, opening its page. */
+export const waiting = style({
+  display: 'flex',
+  alignItems: 'center',
+  gap: 12,
+  minHeight: 56,
+  padding: '0 16px',
+  borderRadius: radius.l,
+  background: vars.color.surfaceRaised,
+  border: `1px solid ${status.warnBorder}`,
+  color: vars.color.text,
+  font: `400 14px ${font.ui}`,
+  lineHeight: '20px',
+  textAlign: 'left',
+  cursor: 'pointer',
+});
+
+/** Who reads a step's thread, over it on its Chat tab. */
+export const readers = style({ padding: '8px 16px', borderBottom: `1px solid ${vars.color.border}` });

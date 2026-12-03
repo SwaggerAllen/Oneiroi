@@ -6,7 +6,7 @@ import { DEFAULT_SEEDS, type Seeds } from '../theme/derive';
 import { TABS, type Location, type SettingsSection, type Tab } from './routes';
 
 export type Connection = 'connected' | 'connecting' | 'offline';
-export type Overlay = 'bell' | 'push' | 'settings' | 'feedback' | 'theme' | 'subject' | null;
+export type Overlay = 'bell' | 'push' | 'settings' | 'feedback' | 'theme' | 'subject' | 'succession' | null;
 
 export interface Presence {
   state: 'idle' | 'queued' | 'thinking' | 'writing' | 'tool';

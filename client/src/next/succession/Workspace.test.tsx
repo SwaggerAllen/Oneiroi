@@ -5,8 +5,9 @@ import { api, type HouseShelf } from '../../api/client';
 import { SubjectContext } from '../state/resident';
 import { useShell } from '../state/store';
 import { backlog, cards, overview } from '../house/storyData';
+import { base } from './fixtures';
 import { workspace } from './storyData';
-import { StepThread } from './Thread';
+import { StepChat } from './Thread';
 import { WorkspacePage } from './Workspace';
 
 // Her succession's own workspace (janus#102, #103, seshat#118): the
@@ -114,27 +115,25 @@ describe('her succession workspace', () => {
     expect(await screen.findByText(/no workspace open/)).toBeTruthy();
   });
 
-  it("a step's thread is its workspace's thread, mounted by the house's view (janus#104)", async () => {
+  it("a step's Chat reads the thread's entries and joins its workspace's channel (janus#104, client#18)", async () => {
     vi.spyOn(api, 'successionWorkspace').mockResolvedValue({ workspace: { ...workspace, workspace_id: 'ws1' } });
     vi.spyOn(api, 'me').mockResolvedValue({ account_id: 'a1', email: 'w@example.com', residents: ['r1'] });
-    vi.spyOn(api, 'successionThread').mockResolvedValue({ entries: [] });
+    vi.spyOn(api, 'successionThread').mockResolvedValue({
+      entries: [{ seq: 1, kind: 'remark', event: 'reply', by: 'Andrew', name: 'Andrew', party: 'witness:a9', to: null, text: 'Read the vows first.', at: '2026-12-01T10:00:00Z' }],
+      recipients: [{ id: 'r1', name: 'Lily', role: 'resident' }],
+      open: true,
+    });
     vi.spyOn(api, 'succession').mockReturnValue(new Promise(() => undefined));
     vi.spyOn(api, 'householdContract').mockRejectedValue(new Error('no house'));
-    vi.spyOn(api, 'workspaceRead').mockResolvedValue({
-      path: 'threads/step-c0',
-      title: 'C0',
-      content: '',
-      trunk: { path: 'threads/step-c0/trunk.md', meta: { by: 'Oneiroi' }, body: "C0's thread of this succession." },
-      replies: [{ path: 'threads/step-c0/replies/0001-andrew.md', meta: { by: 'Andrew', at: '2026-12-01T10:00:00Z' }, body: 'Read the vows first.' }],
-    });
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
         <SubjectContext.Provider value={{ id: 'r1', slug: 'lily', name: 'Lily' }}>
-          <StepThread step="c0" />
+          <StepChat step="c0" s={base} />
         </SubjectContext.Provider>
       </QueryClientProvider>,
     );
     expect(await screen.findByText('Read the vows first.')).toBeTruthy();
-    expect(api.workspaceRead).toHaveBeenCalledWith('r1', 'threads/step-c0');
+    expect(api.successionThread).toHaveBeenCalledWith('r1', 'c0');
+    expect(screen.getByLabelText('Send to')).toBeTruthy();
   });
 });

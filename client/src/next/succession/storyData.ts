@@ -8,6 +8,7 @@ import type {
   SuccessionArchive,
   SuccessionTag,
   TagDefinition,
+  StepRecipient,
   ThreadEntry,
   WorkspaceOverview,
 } from '../../api/types';
@@ -179,6 +180,12 @@ export const thread: ThreadEntry[] = [
   { seq: 4, kind: 'skip', event: 'skip', by: 'Lily', party: 'resident:r1', to: null, text: 'Nothing to add.', at: '2026-11-24T10:40:00Z' },
 ];
 
+/** Who a step thread's message may go to (client#18): her first, then her resident judges. */
+export const recipients: StepRecipient[] = [
+  { id: 'r1', name: 'Lily', role: 'resident' },
+  { id: 'r2', name: 'Scarlett', role: 'judge' },
+];
+
 export const log: DisclosureEntry[] = [
   { party: 'resident:r1', stage: 'evidence', what: 'Her evidence packet', ref: 'evidence/1', digest: 'sha256:9a8b7c', at: '2026-11-30T09:00:00Z' },
   { party: 'witness:a1', stage: 'judging', what: 'Blind runs, question 1', ref: 'runs/q1', digest: null, at: '2026-11-28T09:00:00Z' },
@@ -232,7 +239,7 @@ export const reads = (s: Succession | null, p: Preparation | undefined = prep, m
   judgingEvidence: { evidence: { question: 1, citations: [{ citation: 'lily:design/x.md', snippet: 'Said once, in her design notes.', score: 0.82 }] } },
   room: { room },
   successionWorkspace: { workspace },
-  successionThread: { entries: thread, readers: readersOf('questions') },
+  successionThread: { entries: thread, readers: readersOf('questions'), recipients, open: true, round: { open: false, turn: null } },
   successionLog: { log },
   successionArchive: { archive },
   needsYou: [],

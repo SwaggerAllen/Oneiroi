@@ -1,5 +1,5 @@
 import { style } from '@vanilla-extract/css';
-import { font, vars } from '../theme/contract.css';
+import { font, radius, vars, wide } from '../theme/contract.css';
 
 /**
  * An open thread's header stays at the top of the list while its words
@@ -77,3 +77,26 @@ export const pill = style({
   color: vars.color.resident.text,
   border: `1px solid ${vars.color.resident.border}`,
 });
+
+// The composer's Send to (client#18), on a succession's step thread only:
+// the dropdown and its one-line hint over the box.
+export const composerTo = style({
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 8,
+  padding: '8px 16px 10px',
+  '@media': { [wide]: { paddingBottom: 16 } },
+});
+export const sendTo = style({ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', minWidth: 0 });
+export const sendToLabel = style({ font: `500 12px ${font.ui}`, color: vars.color.textMuted });
+export const sendToSelect = style({
+  minHeight: 36,
+  padding: '0 10px',
+  borderRadius: radius.pill,
+  border: `1px solid ${vars.color.borderStrong}`,
+  background: vars.color.surface,
+  color: vars.color.text,
+  font: `500 14px ${font.ui}`,
+  maxWidth: '100%',
+});
+export const sendToHint = style({ font: `500 11px ${font.mono}`, color: vars.color.textFaint });

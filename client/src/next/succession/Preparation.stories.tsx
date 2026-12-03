@@ -8,7 +8,7 @@ import { at, emptyPrep, prep, reads } from './storyData';
 // in its place; here they stand alone.
 const meta: Meta<typeof Pool> = {
   title: 'Succession/Preparation',
-  args: { s: at('forked'), p: prep, back: () => undefined },
+  args: { s: at('forked'), p: prep },
   parameters: env({ api: reads(at('forked')) }),
 };
 export default meta;
