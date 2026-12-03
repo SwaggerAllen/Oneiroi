@@ -15,6 +15,8 @@ import type {
   ThreadEntry,
   ThreadRecipient,
   ThreadRound,
+  SnapshotState,
+  StepNoThread,
 } from './generated';
 
 // A regression test's three texts, the body that writes or changes one.
@@ -93,18 +95,11 @@ export type SuccessionNeed =
 /** A party to a succession: `witness:<account id>` or `resident:<resident id>`. */
 export type Party = string;
 
-// HAND-ADDED for claude/house-136 (client#23, janus#138 on): to be
-// replaced by the generated shapes once the server's schema carries
-// them; reconciled at merge.
+// The steps a thread is read for (client#23, janus#138); `StepNoThread` is the server's (generated).
 /** A step thread that takes messages (janus#54; client#23 adds the judges, screening, results, her evidence, the farewell and the outcome). */
 export type ThreadStep = 'pool' | 'questions' | 'c0' | 'judges' | 'screening' | 'results' | 'evidence' | 'farewell' | 'outcome';
-/** Every step a thread is read for: the open ones, and judging and the encounter, which answer that they have none (HAND-ADDED, client#23). */
+/** Every step a thread is read for: the open ones, and judging and the encounter, which answer that they have none (client#23). */
 export type ThreadRead = ThreadStep | 'judging' | 'encounter';
-/** The read's answer for judging and the encounter (HAND-ADDED, client#23): no thread, and why in plain words. */
-export interface StepNoThread {
-  thread: false;
-  why: string;
-}
 
 // ---- A step thread's recipients and its message (client#18) ----
 // The parts are the server's schemas (janus#129, gaia#64, generated);
@@ -126,64 +121,12 @@ export interface StepThreadView {
   open?: boolean;
 }
 
-/** What `GET .../workspace/threads/:step` answers (HAND-ADDED, client#23): the thread, or that the step has none. */
+/** What `GET .../workspace/threads/:step` answers (client#23): the thread, or that the step has none. */
 export type StepThreadAnswer = StepThreadView | StepNoThread;
 
 /** Where a message goes (the composer's Send to): `all` starts a round, a resident's id wakes only her. */
 export type SendTo = 'all' | string;
 
-// ---- A resident's snapshot, verified or rebuilt (client#25, agathos-daimon#70 on) ----
-// HAND-ADDED for claude/house-136: the answers of `POST
-// /v1/ops/residents/:id/snapshot/verify` and `.../rebuild`, to be
-// replaced by the generated shapes once the server's schema carries
-// them; reconciled at merge.
-
-/** The saved snapshot as a verify found it: none, or its version and whether it decodes. */
-export interface SnapshotFound {
-  present: boolean;
-  version: number | null;
-  decodes: boolean;
-  /** Why it would not decode, when it would not. */
-  error: string | null;
-}
-
-/** One field where the snapshot and the rebuilt state differ, in shape and size only, never her words. */
-export interface SnapshotDifference {
-  field: string;
-  detail: string;
-}
-
-/** A verify's answer (HAND-ADDED): the state folded from the whole stream in memory, against the saved snapshot. Nothing written. */
-export interface SnapshotVerify {
-  resident_id: string;
-  snapshot: SnapshotFound;
-  /** The stream's head version. */
-  head: number;
-  events_folded: number;
-  ms: number;
-  /** Null when there is no snapshot or it does not decode. */
-  matches: boolean | null;
-  differences: SnapshotDifference[];
-}
-
-/** A rebuild's answer (HAND-ADDED): the snapshot discarded, the stream folded whole, a fresh one recorded at the head. */
-export interface SnapshotRebuild {
-  resident_id: string;
-  previous: Pick<SnapshotFound, 'present' | 'version' | 'decodes'>;
-  /** Null when the resident is not snapshotted or the stream is empty. */
-  recorded_version: number | null;
-  events_folded: number;
-  ms: number;
-}
-
-/** One resident on the platform as the operator lists them (HAND-ADDED, `GET /v1/ops/residents`, client#25): ordered by household, then name. */
-export interface OpsResident {
-  id: string;
-  name: string;
-  /** Her household's name, or null for none. */
-  household: string | null;
-  /** Her witness, or null for none. */
-  witness: string | null;
-  /** Whether her aggregate keeps snapshots at all. */
-  snapshotted: boolean;
-}
+// ---- A resident's snapshot, and the platform's residents (client#25) ----
+// The server's schemas (agathos-daimon#70, #71, apsu#53), generated.
+export type SnapshotFound = SnapshotState;

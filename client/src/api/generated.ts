@@ -1372,7 +1372,7 @@ export type StepKind = 'done' | 'now' | 'waits' | 'stopped';
 
 /** A step with no thread (janus#139): judging, its judges blind until the reveal, and the encounter, hers and the nominee's alone. */
 export interface StepNoThread {
-  thread: 'false';
+  thread: false;
   /** why the step has no thread, in plain words */
   why: string;
 }
