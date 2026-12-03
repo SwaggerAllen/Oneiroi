@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { RoomJudgment } from '../../api/types';
 import { base, post as roomPost, withProgress } from './fixtures';
-import { answersOf, inFilter, archiveByModel, countsOf, isSuccessionNeed, judgmentReady, backOf, needHref, nextOf, nextUnjudged, panelRows, parentOf, tagSlugs, partyName, placeOf, poolNote, quiet, quietWords, underway } from './logic';
+import { answersOf, inFilter, archiveByModel, countsOf, isSuccessionNeed, judgmentReady, backOf, isStep, needHref, nextOf, nextUnjudged, nowPage, overviewPath, panelRows, tabOf, tabPath, tagSlugs, walkLabel, partyName, placeOf, poolNote, quiet, quietWords, underway } from './logic';
 
 
 // The step list and the state in words are the server's now (slice 6):
@@ -133,13 +133,6 @@ describe('judging', () => {
     expect(flat).toEqual([{ alias: 'A', content: 'x', refusal: false, model: null, run: null, judgment: null, tags: [], question: 3, question_text: 'And?', baseline: 'hers' }]);
   });
 
-  it('back from a run goes to results; from the steps, out', () => {
-    expect(parentOf('')).toBeNull();
-    expect(parentOf('pool')).toBe('');
-    expect(parentOf('results/anthropic/claude-opus-5')).toBe('results');
-    expect(parentOf('ready')).toBe('results');
-    expect(parentOf('deliberation/panel')).toBe('');
-  });
 });
 
 describe('a C0 citation opens where the app opens it', () => {
@@ -192,6 +185,7 @@ describe('the bell entries of the succession', () => {
     expect(needHref({ about: { page: 'deliberation/thread' } })).toBe('#/settings/succession/deliberation/thread');
     expect(needHref({ about: { page: 'c0' } })).toBe('#/settings/succession/c0');
     expect(needHref({ about: {} })).toBe('#/settings/succession');
+    expect(needHref({ kind: 'succession_backup', about: {} })).toBe('#/settings/succession/config');
     expect(isSuccessionNeed({ kind: 'succession_goodbye' })).toBe(true);
     expect(isSuccessionNeed({ kind: 'ask' })).toBe(false);
   });
@@ -219,44 +213,96 @@ describe('the archive', () => {
   });
 });
 
-describe('Next (the witness, 2026-11-27)', () => {
+describe('the walk: Next (client#19)', () => {
   const forked = withProgress({ ...base, state: 'forked', forked: true, forked_at: '2026-11-26T20:00:00Z' } as const);
+  const shut = withProgress({ ...base, state: 'open', forked: false, forked_at: null } as const);
 
-  it('goes from the overview to the first step reached, and on through preparation', () => {
-    expect(nextOf('', forked)).toEqual({ page: 'judges', name: 'The judges' });
+  it('goes About, Configuration, then the steps in order, from any tab', () => {
+    expect(nextOf('', forked)).toEqual({ page: 'config', name: 'Configuration', open: true });
+    expect(nextOf('config', forked)).toEqual({ page: 'judges', name: 'The judges', open: true });
     expect(nextOf('judges', forked)?.page).toBe('pool');
-    expect(nextOf('pool', forked)?.page).toBe('questions');
+    expect(nextOf('pool/chat', forked)?.page).toBe('questions');
+    expect(nextOf('questions/overview', forked)?.page).toBe('c0');
   });
 
-  it('stops at the last step reached, outside the steps, and before the fork', () => {
-    expect(nextOf('c0', forked)).toBeNull();
+  it('greys a step not reached yet, with what it waits on', () => {
+    expect(nextOf('c0', forked)).toMatchObject({ page: 'judge', name: 'Judging', open: false });
+    expect(nextOf('c0', forked)?.waits).toMatch(/^Not reached yet/);
+    expect(nextOf('config', shut)).toMatchObject({ page: 'judges', open: false, waits: 'Opens once the fork is made' });
+    expect(nextOf('', null)).toMatchObject({ page: 'config', open: true });
+    expect(nextOf('config', null)).toMatchObject({ open: false, waits: 'Opens once a succession is open' });
+  });
+
+  it('has none past the outcome, nor outside the walk', () => {
+    expect(nextOf('outcome', forked)).toBeNull();
     expect(nextOf('log', forked)).toBeNull();
-    expect(nextOf('pool', withProgress({ ...base, state: 'open', forked: false, forked_at: null } as const))).toBeNull();
+    expect(nextOf('overview', forked)).toBeNull();
   });
 
-  it('counts a model\'s runs and ready as results', () => {
+  it("counts a model's runs and ready as results, and opens deliberation at its thread", () => {
     const judging = withProgress({ ...base, state: 'deliberating', forked: true, forked_at: 'x', revealed_at: 'y' } as const);
-    expect(nextOf('results/a%2Fone', judging)?.page).toBe('deliberation');
-    expect(nextOf('ready', judging)?.page).toBe('deliberation');
+    expect(nextOf('results/a%2Fone', judging)?.page).toBe('deliberation/thread');
+    expect(nextOf('ready', judging)).toMatchObject({ page: 'deliberation/thread', open: true });
+    expect(nextOf('deliberation/panel', judging)?.page).toBe('evidence');
   });
 });
 
-describe('Back is the previous step (the witness, 2026-11-27)', () => {
+describe('the walk: Back (client#19)', () => {
   const forked = withProgress({ ...base, state: 'forked', forked: true, forked_at: '2026-11-26T20:00:00Z' } as const);
   const judging = withProgress({ ...base, state: 'deliberating', forked: true, forked_at: 'x', revealed_at: 'y' } as const);
 
-  it('steps back through the pages, and from the first to the overview', () => {
-    expect(backOf('questions', forked)).toBe('pool');
-    expect(backOf('pool', forked)).toBe('judges');
-    expect(backOf('judges', forked)).toBe('');
-    expect(backOf('deliberation/thread', judging)).toBe('results');
+  it('steps back through the steps, to Configuration, to About', () => {
+    expect(backOf('questions', forked)?.page).toBe('pool');
+    expect(backOf('pool/chat', forked)?.page).toBe('judges');
+    expect(backOf('judges', forked)).toEqual({ page: 'config', name: 'Configuration', open: true });
+    expect(backOf('config', forked)).toEqual({ page: '', name: 'About', open: true });
+    expect(backOf('deliberation/thread', judging)?.page).toBe('results');
+    expect(backOf('judge/3', judging)?.page).toBe('c0');
   });
 
-  it('takes a page under a step to its step, the log to the overview, the overview out', () => {
-    expect(backOf('results/a%2Fone', judging)).toBe('results');
-    expect(backOf('ready', judging)).toBe('results');
-    expect(backOf('log', forked)).toBe('');
+  it('takes a page under a step to its step, a page outside the walk to About, About out', () => {
+    expect(backOf('results/a%2Fone', judging)?.page).toBe('results');
+    expect(backOf('ready', judging)?.page).toBe('results');
+    expect(backOf('results/overview', judging)?.page).toBe('judge');
+    expect(backOf('log', forked)?.page).toBe('');
+    expect(backOf('overview', forked)?.page).toBe('');
     expect(backOf('', forked)).toBeNull();
+  });
+});
+
+describe('the step tabs and the bar (client#20)', () => {
+  const forked = withProgress({ ...base, state: 'forked', forked: true, forked_at: '2026-11-26T20:00:00Z' } as const);
+
+  it('reads a tab off the path, thread as chat', () => {
+    expect(tabOf('pool')).toBe('step');
+    expect(tabOf('pool/chat')).toBe('chat');
+    expect(tabOf('pool/thread')).toBe('chat');
+    expect(tabOf('encounter/overview')).toBe('overview');
+    expect(tabOf('judge/3')).toBe('step');
+    expect(tabOf('deliberation/thread')).toBe('step');
+    expect(tabPath('pool', 'chat')).toBe('pool/chat');
+    expect(tabPath('deliberation', 'step')).toBe('deliberation/thread');
+  });
+
+  it('knows the steps from the pages around them', () => {
+    expect(isStep('pool/chat')).toBe(true);
+    expect(isStep('ready')).toBe(true);
+    expect(isStep('')).toBe(false);
+    expect(isStep('config')).toBe(false);
+    expect(isStep('log')).toBe(false);
+  });
+
+  it('says where in the walk a page is', () => {
+    expect(walkLabel('', forked)).toBe('Start here');
+    expect(walkLabel('config', forked)).toBe('Before the steps');
+    expect(walkLabel('pool', forked)).toBe('2 of 12');
+    expect(walkLabel('pool/chat', forked)).toBe('2 of 12 · The pool');
+  });
+
+  it("finds the step now and its Overview, or the Overview alone before the fork", () => {
+    expect(nowPage(forked)).toBe('judges');
+    expect(overviewPath(forked)).toBe('judges/overview');
+    expect(overviewPath(withProgress({ ...base, state: 'open', forked: false, forked_at: null } as const))).toBe('overview');
   });
 });
 

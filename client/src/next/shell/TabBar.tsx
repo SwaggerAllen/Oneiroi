@@ -22,13 +22,25 @@ export function TabBar({ active, onSelect, house = false }: { active: Tab; onSel
  * The bar itself, for any set of tabs: the shell's four, or a page's own
  * (the succession's deliberation, screen:next-succession) in their place.
  */
-export function BottomTabs<K extends string>({ label, items, active, onSelect }: { label: string; items: { key: K; label: string; icon: ReactNode }[]; active: K; onSelect: (key: K) => void }) {
+export function BottomTabs<K extends string>({
+  label,
+  items,
+  active,
+  onSelect,
+}: {
+  label: string;
+  /** `mark`: an amber dot when something there waits on you (a succession step, client#20), said in words to a screen reader. */
+  items: { key: K; label: string; icon: ReactNode; mark?: string }[];
+  active: K;
+  onSelect: (key: K) => void;
+}) {
   return (
     <nav className={css.tabs} aria-label={label}>
-      {items.map(({ key, label: name, icon }) => (
+      {items.map(({ key, label: name, icon, mark }) => (
         <button key={key} type="button" className={css.tab} aria-current={active === key ? 'page' : undefined} onClick={() => onSelect(key)}>
           {icon}
           {name}
+          {mark && <span className={css.tabMark} role="img" aria-label={mark} />}
         </button>
       ))}
     </nav>

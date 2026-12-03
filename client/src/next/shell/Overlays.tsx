@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import { Dialog, Heading, Modal, ModalOverlay } from 'react-aria-components';
 import { api } from '../../api/client';
 import type { NeedsYouEntry } from '../../api/types';
@@ -16,6 +16,8 @@ import { Answer, answersInPlace, type Answered } from '../inbox/Answers';
 import { switchSubject, useSubjectChoice } from '../state/subject';
 import { useUnread } from './unread';
 import { isSuccessionNeed, needHref } from '../succession/logic';
+import { SuccessionMenu } from '../succession/Menu';
+import { SuccessionRow } from '../succession/Subjects';
 import { meKey, residentKey, residentsKey, unreadKey } from '../state/keys';
 import { useAction } from '../state/useAction';
 
@@ -29,7 +31,7 @@ export function Overlays() {
     if (overlay === null) setTryOn(null);
   }, [overlay, setTryOn]);
   const title =
-    overlay === 'subject' ? 'Residents' : overlay === 'bell' ? 'Waiting' : overlay === 'push' ? 'Notifications' : overlay === 'settings' ? 'Settings' : overlay === 'theme' ? 'Theme' : 'Feedback';
+    overlay === 'subject' ? 'Residents' : overlay === 'bell' ? 'Waiting' : overlay === 'push' ? 'Notifications' : overlay === 'settings' ? 'Settings' : overlay === 'theme' ? 'Theme' : overlay === 'succession' ? 'This succession' : 'Feedback';
   return (
     <ModalOverlay className={css.overlay} isOpen={overlay !== null} onOpenChange={(open) => !open && setOverlay(null)} isDismissable>
       <Modal className={css.modal}>
@@ -49,6 +51,7 @@ export function Overlays() {
             {overlay === 'feedback' && <Feedback />}
             {overlay === 'theme' && <ThemeSheet />}
             {overlay === 'subject' && <SubjectSheet />}
+            {overlay === 'succession' && <SuccessionMenu />}
           </div>
         </Dialog>
       </Modal>
@@ -470,6 +473,8 @@ export function SubjectSheet() {
   const { id: shown } = useSubject();
   // Work is the subject while its page is open (the witness, 2026-11-23).
   const work = useShell((s) => s.page === 'queue');
+  const succession = useShell((s) => s.page === 'succession');
+  const setPage = useShell((s) => s.setPage);
   const id = work ? null : shown;
   const setOverlay = useShell((s) => s.setOverlay);
   const resetStacks = useShell((s) => s.resetStacks);
@@ -522,7 +527,8 @@ export function SubjectSheet() {
       <h3 className={css.heading}>RESIDENTS</h3>
       <nav className={css.group} aria-label="Residents">
         {(residents.data ?? []).map((r) => (
-          <div key={r.id} className={css.rowWrap}>
+          <Fragment key={r.id}>
+          <div className={css.rowWrap}>
             <button
               type="button"
               className={css.rowIn}
@@ -534,6 +540,8 @@ export function SubjectSheet() {
                     resetStacks();
                     choose(r.id);
                   });
+                // Choosing her from her succession goes back to her chat (client#21).
+                else if (succession) setPage(null);
               }}
             >
               <span>{r.name}</span>
@@ -544,6 +552,9 @@ export function SubjectSheet() {
             </button>
             {(unread[r.id] ?? 0) > 0 && <MarkRead subject={r.id} name={r.name} />}
           </div>
+          {/* Her succession, indented under her (client#21). */}
+          <SuccessionRow residentId={r.id} shown={r.id === id} />
+          </Fragment>
         ))}
         <button
           type="button"

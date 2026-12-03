@@ -7,7 +7,7 @@ import { useAct } from '../settings/useAct';
 import { useSubject } from '../state/resident';
 import { useShell } from '../state/store';
 import { Chip, DryMark } from './common';
-import { isHers, isSuccessionNeed, preparing, underway } from './logic';
+import { isHers, isSuccessionNeed, overviewPath, preparing, underway } from './logic';
 import * as css from './succession.css';
 import { successionKey, usePartyName, useSuccession } from './hooks';
 import { residentKey } from '../state/keys';
@@ -32,9 +32,10 @@ export function SuccessionBanner() {
   if (!underway(s)) return null;
   const need = (bell.data ?? []).find(isSuccessionNeed);
   // Always the overview (the witness, 2026-11-26): the witness goes on
-  // from there, the whole process in view.
+  // from there, the whole process in view; now the Overview tab of the
+  // step it is on (client#20).
   return (
-    <button type="button" className={css.banner} onClick={() => setPage('succession', '')}>
+    <button type="button" className={css.banner} onClick={() => setPage('succession', overviewPath(s))}>
       <span className={css.bannerBody}>
         <span className={css.bannerHead}>
           <span>Succession · {s.progress.words}</span>

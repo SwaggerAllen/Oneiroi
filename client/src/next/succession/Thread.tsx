@@ -1,210 +1,151 @@
-import { useState, type ReactNode } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { api } from '../../api/client';
-import type { Preparation, Seat, ThreadEntry, ThreadStep } from '../../api/types';
-import { Said, Select, TextArea } from '../settings/common';
+import type { Preparation, Seat, StepEntry, Succession, ThreadStep } from '../../api/types';
+import * as chat from '../chat/chat.css';
+import * as tabCss from '../chat/chatTab.css';
+import { Markdown } from '../chat/Markdown';
+import { Composer } from '../house/Composer';
+import { useWorkspaceLive } from '../house/space';
+import { useStuckToBottom } from '../house/stuck';
+import { Said } from '../settings/common';
 import * as settingsCss from '../settings/settings.css';
 import { useAct } from '../settings/useAct';
+import { ScrollArea } from '../shell/ScrollArea';
+import { meKey } from '../state/keys';
 import { useSubject } from '../state/resident';
-import { Chip, Row, WhoReads } from './common';
-import { isMine, when } from './logic';
+import { Chip, PageHead, Row, WhoReads } from './common';
+import { isMine, reached, WALK, when } from './logic';
 import * as css from './succession.css';
-import { stepTab, successionKey, usePartyName, useSuccession, useThread, useThreadReaders, useWorkspace } from './hooks';
-import { ThreadView } from '../house/Threads';
-import { useShell } from '../state/store';
+import { successionKey, THREAD_STEPS, useGo, usePartyName, useThread, useWorkspace } from './hooks';
 
-// The workspace's threads on the succession screens (janus#49, #54,
-// canvas HxVULHoUubBez279kEAnqt "The questions · its thread"): a step's
-// page carries its own thing and its thread as two tabs; the thread reads
-// the step's events and what is said there, and says something by name,
-// or gives one resident a turn.
+// A step's Chat tab (client#18, #20; canvas A1p4G9HEKioB7Md2LBtrfr,
+// Chat and ChatTurn): the step's thread read as the house's threads
+// read, its events a quiet line each and its words as messages, and the
+// house's composer under it with Send to. The thread is the succession's
+// own, never posted to the house: read by her, her panel and you.
 
-/**
- * A step's page in two tabs, its own thing and its thread, chosen from
- * the bar at the bottom (SuccessionTabs) by the page's path.
- */
-export function StepTabs({ step, children }: { step: ThreadStep; children: ReactNode }) {
-  const path = useShell((x) => x.pagePath);
-  return stepTab(path) === 'thread' ? <StepThread step={step} /> : <>{children}</>;
+const WHERE: Record<ThreadStep, string> = { pool: 'the pool', questions: 'the questions', c0: 'C0' };
+
+/** A step's Chat tab: its thread, or for a step with none, where its talk happens. */
+export function StepChat({ step, s }: { step: string; s: Succession }) {
+  if (!(THREAD_STEPS as readonly string[]).includes(step)) return <NoThread step={step} s={s} />;
+  return <ThreadChat step={step as ThreadStep} />;
 }
 
 /**
- * A step's thread: its entries, oldest first, then the way to speak in it.
- * Its workspace open (janus#104), the thread is the house's thread view
- * of `threads/step-<step>` there, mounted by a space and pushed on its
- * channel, with the succession's own reading (what came before the move
- * beside it) a fold below; speaking stays the succession's, its rounds.
+ * A step the server keeps no thread for (client#20): the tab is there so
+ * every step reads the same, and says where that step's talk is.
  */
-export function StepThread({ step }: { step: ThreadStep }) {
-  const { id } = useSubject();
-  const thread = useThread(step);
-  const readers = useThreadReaders(step);
-  const ws = useWorkspace();
-  const entries = thread.data ?? [];
-  const workspaceId = ws.data?.workspace_id ?? null;
-  const list = (
-    <>
-      {thread.isLoading && <p className={settingsCss.note}>Reading…</p>}
-      {!thread.isLoading && entries.length === 0 && <p className={settingsCss.note}>Nothing here yet.</p>}
-      {entries.map((e) => (
-        <Entry key={e.seq} e={e} />
-      ))}
-    </>
-  );
+function NoThread({ step, s }: { step: string; s: Succession }) {
+  const { name } = useSubject();
+  const go = useGo();
+  const deliberation = step === 'deliberation';
   return (
-    <>
-      <section className={settingsCss.card} aria-label="The thread">
-        <h2 className={settingsCss.heading}>The thread · this step's events and talk</h2>
-        <WhoReads readers={readers.data} />
-        {workspaceId ? (
-          <>
-            <ThreadView space={{ kind: 'succession', residentId: id, workspaceId }} path={`threads/step-${step}`} />
-            <details>
-              <summary className={settingsCss.note}>Every entry, with any from before it moved to the workspace</summary>
-              {list}
-            </details>
-          </>
-        ) : (
-          list
+    <ScrollArea label="Chat">
+      <div className={css.page}>
+        <PageHead title="Chat" kicker={WALK.find((w) => w.page === step)?.name} />
+        <p className={css.aboutText}>
+          This step has no thread of its own. The pool, the questions and C0 each have one, where you, {name} and her judges talk; the judges argue in Deliberation; your
+          own talk with {name} is in her chat.
+        </p>
+        {!deliberation && reached('pool', s) && (
+          <button type="button" className={settingsCss.linkButton} onClick={() => go('pool/chat')}>
+            The pool's thread ›
+          </button>
         )}
-      </section>
-      <Remark step={step} />
-      <Turn step={step} />
-      <p className={settingsCss.note}>In her succession's own workspace. Entries name the thing and its version, and link to it; the words stay where they were written.</p>
-    </>
+      </div>
+    </ScrollArea>
   );
 }
 
-function Entry({ e }: { e: ThreadEntry }) {
-  const at = <span className={css.entryAt}>{when(e.at)}</span>;
+function ThreadChat({ step }: { step: ThreadStep }) {
+  const { id } = useSubject();
+  const me = useQuery({ queryKey: meKey(), queryFn: api.me });
+  const thread = useThread(step);
+  const ws = useWorkspace();
+  // Pushed on its workspace's channel too, while one is open (brain#145);
+  // her own channel's step notice reads it again in any case.
+  const workspaceId = ws.data?.workspace_id ?? null;
+  useWorkspaceLive({ kind: 'succession', residentId: id, workspaceId });
+  const { scroll, list } = useStuckToBottom();
+  const view = thread.data;
+  const entries = view?.entries ?? [];
+  const turn = view?.round?.turn ?? null;
+  const open = view ? view.open !== false : false;
+  return (
+    <div className={tabCss.tab}>
+      <div className={chat.column}>
+        {view?.readers && (
+          <div className={css.readers}>
+            <WhoReads readers={view.readers} />
+          </div>
+        )}
+        <ScrollArea label="The thread" scrollRef={scroll}>
+          <div ref={list} className={chat.list}>
+            {thread.isPending && <p className={chat.system}>Reading the thread…</p>}
+            {thread.isError && <p className={chat.system}>The thread could not be read.</p>}
+            {view && entries.length === 0 && <p className={chat.system}>Nothing here yet.</p>}
+            {entries.map((e) => (
+              <Entry key={e.seq} e={e} me={me.data?.account_id} />
+            ))}
+            {turn && (
+              <p className={chat.system} aria-live="polite">
+                {turn.name}'s turn, since {when(turn.since)}
+              </p>
+            )}
+          </div>
+        </ScrollArea>
+        {view && open && (
+          <Composer
+            label={`Send in ${WHERE[step]}`}
+            wordsLabel="Your message"
+            sendLabel="Send"
+            placeholder={(to) => (to ? `To ${to.name}, in ${WHERE[step]}` : `Say something in ${WHERE[step]}`)}
+            recipients={view.recipients ?? []}
+            send={(words, to) => api.successionMessage(id, step, words, to).then(() => undefined)}
+            keys={[successionKey(id, 'thread', step), successionKey(id, 'workspace')]}
+          />
+        )}
+        {view && !open && <p className={chat.system} style={{ padding: '8px 16px 12px' }}>This thread is closed: it takes no more messages.</p>}
+      </div>
+    </div>
+  );
+}
+
+/** One entry of a step's thread, as the house's thread shows its posts. */
+function Entry({ e, me }: { e: StepEntry; me: string | undefined }) {
+  const mine = !!e.party && isMine(e.party, me);
+  const who = mine ? 'You' : (e.name ?? e.by ?? 'Someone');
+  const at = when(e.at);
   switch (e.kind) {
     case 'event':
-      return (
-        <div className={css.entry}>
-          <span className={css.entryEvent}>{e.text}</span>
-          {at}
-        </div>
-      );
+      return <p className={chat.system}>{`${e.text} · ${at}`}</p>;
     case 'skip':
-      return (
-        <div className={css.entry}>
-          <span className={css.entryEvent}>{e.by} passed.</span>
-          {at}
-        </div>
-      );
+      return <p className={chat.system}>{`${who} passed · ${at}`}</p>;
     case 'turn':
-      return (
-        <div className={css.entry}>
-          <span className={css.entryTurn}>
-            {e.by} gave {e.to} a turn: {e.text}
-          </span>
-          {at}
-        </div>
-      );
+      // A turn given to one (an old private one says only that it was given).
+      return <p className={chat.system}>{`${who} gave ${e.to ?? 'someone'} a turn${e.text ? `: ${e.text}` : ''} · ${at}`}</p>;
     default:
-      return (
-        <div className={css.entry}>
-          <span className={settingsCss.note}>
-            <strong>{e.by}</strong>
+      return mine ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'flex-end' }}>
+          <span className={chat.meta}>
+            <span>{at}</span>
+            <span>You</span>
           </span>
-          <span className={css.entryWords}>{e.text}</span>
-          {at}
+          <div className={chat.mine}>{e.text.trim()}</div>
+        </div>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <span className={chat.meta}>
+            <span>{who}</span>
+            <span>{at}</span>
+          </span>
+          <div className={chat.prose}>
+            <Markdown text={e.text.trim()} onCite={() => undefined} />
+          </div>
         </div>
       );
   }
-}
-
-/** A remark, by name: it starts a round, her and her judges woken one at a time to answer or pass. */
-function Remark({ step }: { step: ThreadStep }) {
-  const { id } = useSubject();
-  const act = useAct();
-  const [text, setText] = useState('');
-  const say = () =>
-    void act.run(
-      () =>
-        api.successionRemark(id, step, text).then(() => {
-          setText('');
-          return 'Said. Its round goes to her and her judges, one at a time.';
-        }),
-      successionKey(id),
-    );
-  return (
-    <section className={settingsCss.card} aria-label="Say something">
-      <TextArea label="Say something in this step, by name" value={text} onChange={(e) => setText(e.target.value)} />
-      <p className={settingsCss.note}>A remark starts a round: she and her judges are woken one at a time to answer or pass. To wake one of them on purpose, give a turn.</p>
-      <div className={settingsCss.row}>
-        <button type="button" className={settingsCss.primary} disabled={act.busy || !text.trim()} onClick={say}>
-          Say it
-        </button>
-      </div>
-      <Said said={act.said} />
-    </section>
-  );
-}
-
-/** A turn in this step for one resident: her, or a resident judge on her panel. */
-function Turn({ step }: { step: ThreadStep }) {
-  const { id, name } = useSubject();
-  const act = useAct();
-  const [open, setOpen] = useState(false);
-  const [to, setTo] = useState(name);
-  const [text, setText] = useState('');
-  const [alone, setAlone] = useState(false);
-  const give = () =>
-    void act.run(
-      () =>
-        api.successionTurn(id, step, to, text, alone).then(() => {
-          setText('');
-          setOpen(false);
-          return `${to} has a turn here, woken with your words.`;
-        }),
-      successionKey(id),
-    );
-  return (
-    <section className={settingsCss.card} aria-label="Give a turn">
-      {!open ? (
-        <button type="button" className={settingsCss.secondary} onClick={() => setOpen(true)}>
-          Give a turn…
-        </button>
-      ) : (
-        <>
-          <h2 className={settingsCss.heading}>Give a turn in this step</h2>
-          <Residents value={to} onChange={setTo} />
-          <TextArea label="What for" value={text} onChange={(e) => setText(e.target.value)} />
-          <label className={settingsCss.row}>
-            <input type="checkbox" checked={alone} onChange={(e) => setAlone(e.target.checked)} />
-            <span>Only she reads my words (the thread says you gave her a turn, not what for)</span>
-          </label>
-          <div className={settingsCss.row}>
-            <button type="button" className={settingsCss.primary} disabled={act.busy || !text.trim()} onClick={give}>
-              Give the turn
-            </button>
-            <button type="button" className={settingsCss.secondary} onClick={() => setOpen(false)}>
-              Cancel
-            </button>
-          </div>
-        </>
-      )}
-      <Said said={act.said} />
-    </section>
-  );
-}
-
-/** Her and the resident judges on her panel, by name. */
-function Residents({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  const { name } = useSubject();
-  const who = usePartyName();
-  const panel = useSuccession().data?.preparation?.panel ?? [];
-  const judges = panel.filter((j) => (j.state === 'in' || j.state === 'judge') && j.party.startsWith('resident:')).map((j) => j.party);
-  return (
-    <Select label="Who" value={value} onChange={onChange}>
-      <option value={name}>{name}</option>
-      {judges.map((party) => (
-        <option key={party} value={who.name(party)}>
-          {who.name(party)}
-        </option>
-      ))}
-    </Select>
-  );
 }
 
 /**
@@ -224,7 +165,7 @@ export function Gate({ action, p }: { action: 'questions' | 'c0'; p: Preparation
     void act.run(() => api.successionReady(id, yes, action).then(() => (yes ? `Ready, on version ${version ?? ''}.` : 'Marked not yet.')), successionKey(id));
   if (closed) return null;
   return (
-    <section className={`${settingsCss.card} ${css.now}`} aria-label={action === 'questions' ? 'Her set’s close' : 'Her freeze'}>
+    <section className={settingsCss.cardWitness} aria-label={action === 'questions' ? 'Her set’s close' : 'Her freeze'}>
       <Row
         left={<strong>{action === 'questions' ? `Her set · version ${version ?? 0}` : `C0 · version ${version ?? 0}`}</strong>}
         right={<Chip kind={ready === seats.length && seats.length > 0 ? 'ok' : 'now'}>{`${ready} of ${seats.length} ready`}</Chip>}

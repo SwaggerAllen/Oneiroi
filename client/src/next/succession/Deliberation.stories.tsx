@@ -10,7 +10,7 @@ const s = at('deliberating', { round: 3, deliberation_opened_at: '2026-11-29T10:
 const meta: Meta<typeof Deliberation> = {
   title: 'Succession/Deliberation',
   component: Deliberation,
-  args: { s, p: prep, path: 'deliberation/thread', back: () => undefined },
+  args: { s, p: prep, path: 'deliberation/thread' },
   parameters: env({ api: reads(s) }),
 };
 export default meta;

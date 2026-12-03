@@ -7,7 +7,7 @@ import { useAct } from '../settings/useAct';
 import { ChatIcon, PanelIcon, PersonIcon, StarIcon } from '../shell/icons';
 import { BottomTabs } from '../shell/TabBar';
 import { useSubject } from '../state/resident';
-import { Chip, DryMark, PageNav, Row, Wall, WhoReads } from './common';
+import { Chip, PageHead, Row, Wall, WhoReads } from './common';
 import { Counts } from './Judging';
 import { TagNames } from './Tags';
 import { answersOf, isHers, isMine, panelRows, pool, quiet, quietWords, when } from './logic';
@@ -147,14 +147,18 @@ function CorrectForm({ target, done }: { target: Target; done: () => void }) {
 }
 
 /** Deliberation (the Deliberation board): one of its four tabs, chosen from the bar below. */
-export function Deliberation({ s, p, path, back }: { s: Succession; p: Preparation | undefined; path: string; back: () => void }) {
+export function Deliberation({ s, p, path }: { s: Succession; p: Preparation | undefined; path: string }) {
+  const { name } = useSubject();
   const room = useRoom();
   const tab = deliberationTab(path);
   const r = room.data;
   return (
     <div className={css.tabbed}>
-      <PageNav back={back} s={s} />
-      <DryMark s={s} />
+      <PageHead
+        title="Deliberation"
+        kicker={TAB_NAME[tab]}
+        about={`The judges other than ${name} talk through what they found, in rounds, and may recommend one model or withhold a recommendation. ${name} and anyone after her can never read this room; she only calls it closed. You may speak whenever you like, and a skip is a pass, never a yes.`}
+      />
       {room.isPending && <p className={settingsCss.note}>Reading…</p>}
       {r === null && <p className={settingsCss.note}>The room is not open to you: it opens to the judges other than her once every judge is ready.</p>}
       {r && tab === 'thread' && <Thread s={s} p={p} room={r} />}
@@ -164,6 +168,8 @@ export function Deliberation({ s, p, path, back }: { s: Succession; p: Preparati
     </div>
   );
 }
+
+const TAB_NAME = { thread: 'Thread', recommendation: 'Recommendation', yours: 'Yours', panel: 'Panel' } as const;
 
 type TimelineItem =
   | { kind: 'post'; at: string; post: Room['posts'][number] }

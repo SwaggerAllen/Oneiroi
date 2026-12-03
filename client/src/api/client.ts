@@ -6,7 +6,6 @@ import type {
   Judging,
   JudgingEvidence,
   JudgingProgress,
-  Readers,
   Room,
   SuccessionArchive,
   SuccessionView,
@@ -67,7 +66,9 @@ import type {
   TestTexts,
   Transcript,
   Turn,
-  ThreadEntry,
+  SendTo,
+  StepEntry,
+  StepThreadView,
   ThreadStep,
   Party,
   WorkspaceOverview,
@@ -1266,12 +1267,16 @@ export const api = {
     call<void>('PUT', `/v1/residents/${residentId}/succession/ready`, action ? { ready, action } : { ready }),
   // Her succession's workspace and its threads (janus#49, #54).
   successionWorkspace: (residentId: string) => call<{ workspace: WorkspaceOverview | null }>('GET', `/v1/residents/${residentId}/succession/workspace`),
-  successionThread: (residentId: string, step: ThreadStep) =>
-    call<{ entries: ThreadEntry[]; readers?: Readers }>('GET', `/v1/residents/${residentId}/succession/workspace/threads/${step}`),
-  successionRemark: (residentId: string, step: ThreadStep, text: string) =>
-    call<void>('POST', `/v1/residents/${residentId}/succession/workspace/remark`, { step, text }),
-  successionTurn: (residentId: string, step: ThreadStep, to: string, text: string, private_: boolean) =>
-    call<void>('POST', `/v1/residents/${residentId}/succession/workspace/handoff`, { step, to, text, private: private_ }),
+  // Its entries, who a message may go to, and its round (client#18, the threads contract).
+  successionThread: (residentId: string, step: ThreadStep) => call<StepThreadView>('GET', `/v1/residents/${residentId}/succession/workspace/threads/${step}`),
+  /**
+   * A message in a step's thread (client#18): `all` is her witness's reply
+   * there, starting a round under house rules; a resident's id is a single
+   * turn for her alone, with the text as its message. It replaces the
+   * remark and the handoff, and private turns are gone.
+   */
+  successionMessage: (residentId: string, step: ThreadStep, text: string, to: SendTo) =>
+    call<{ entry: StepEntry }>('POST', `/v1/residents/${residentId}/succession/workspace/threads/${step}/messages`, { text, to }),
   // Her succession's own workspace repository (seshat#114, #118), read and
   // written as the house's: the house's screens mount it by a space.
   workspaceShelf: (residentId: string, from = 0) => call<HouseShelf>('GET', `/v1/residents/${residentId}/succession/workspace/shelf?from=${from}`),

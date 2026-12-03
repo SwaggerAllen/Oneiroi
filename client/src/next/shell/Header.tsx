@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useShell } from '../state/store';
 import { BellIcon, ChevronIcon, GearIcon, SearchIcon } from './icons';
 import { presenceLine, useNow, usePresence } from './presence';
@@ -15,9 +16,15 @@ export interface HeaderProps {
   search?: boolean;
   /** Something unread in another workspace (gaia#58): a dot by the subject menu. */
   unreadElsewhere?: boolean;
+  /**
+   * A workspace of the subject's own (her succession, client#22): its name
+   * in place of the presence line, and its own controls in place of
+   * search, the bell and settings.
+   */
+  workspace?: { line: string; end: ReactNode };
 }
 
-export function Header({ name, waiting, failing = false, unreadElsewhere = false, onSubject, onBell, onSettings, search = true }: HeaderProps) {
+export function Header({ name, waiting, failing = false, unreadElsewhere = false, onSubject, onBell, onSettings, search = true, workspace }: HeaderProps) {
   const presence = usePresence();
   const connection = useShell((s) => s.connection);
   const setSearchOpen = useShell((s) => s.setSearchOpen);
@@ -27,7 +34,7 @@ export function Header({ name, waiting, failing = false, unreadElsewhere = false
 
   return (
     <header className={css.header}>
-      <button type="button" className={css.subject} onClick={onSubject} aria-label={`${name}, choose a subject`}>
+      <button type="button" className={css.subject} onClick={onSubject} aria-label={workspace ? `${name}, ${workspace.line.toLowerCase()}: choose a subject` : `${name}, choose a subject`}>
         <span className={css.avatar} data-working={working}>
           {name.slice(0, 1)}
           <span
@@ -42,11 +49,18 @@ export function Header({ name, waiting, failing = false, unreadElsewhere = false
             <ChevronIcon />
             {unreadElsewhere && <span className={css.unreadDot} role="img" aria-label="Unread in another workspace" />}
           </span>
-          <span className={css.presence} data-working={working} aria-live="polite">
-            {line}
-          </span>
+          {workspace ? (
+            <span className={css.workspaceLine}>{workspace.line}</span>
+          ) : (
+            <span className={css.presence} data-working={working} aria-live="polite">
+              {line}
+            </span>
+          )}
         </span>
       </button>
+      {workspace ? (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>{workspace.end}</div>
+      ) : (
       <div style={{ display: 'flex' }}>
         {search && (
           <button type="button" className={css.iconButton} aria-label="Search everything" onClick={() => setSearchOpen(true)}>
@@ -66,6 +80,7 @@ export function Header({ name, waiting, failing = false, unreadElsewhere = false
           <GearIcon />
         </button>
       </div>
+      )}
     </header>
   );
 }
