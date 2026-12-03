@@ -94,6 +94,8 @@ defmodule Oneiroi.Janus.Store do
       field(:nominated_at, :utc_datetime_usec)
       field(:nominee_joined_at, :utc_datetime_usec)
       field(:encounter_ended_at, :utc_datetime_usec)
+      # janus#135: rest, bound or ended, never an end's words.
+      field(:encounter_ended_how, :string)
       field(:farewell_opened_at, :utc_datetime_usec)
       field(:farewell_ends_at, :utc_datetime_usec)
       field(:farewell_cadence, :integer)
@@ -496,6 +498,8 @@ defmodule Oneiroi.Janus.Store do
       field(:number, :integer, primary_key: true)
       field(:side, :string)
       field(:text, :string)
+      # A turn with nothing to add (janus#135): no words.
+      field(:pass, :boolean, default: false)
       field(:at, :utc_datetime_usec)
     end
 

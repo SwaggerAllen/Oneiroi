@@ -8,6 +8,15 @@ defmodule Oneiroi.Janus.Steps.Encounter do
   with what the other said, the reply carried over and the turn handed
   back, until either ends it or it reaches its bound.
 
+  A turn is settled by the one closing-text rule (sunna#137,
+  `Sunna.settle_closing/2`): its own call made in the turn is its answer
+  (a pass, or an end); a closing text left blank is a pass; anything
+  else is said into the encounter. A pass is carried to the other side
+  as one line, nothing to answer, and two passes in a row, one each,
+  end the encounter at rest (janus#135). The nominee's first note
+  carries what it read before it joined (janus#136), since its encounter
+  thread holds nothing of its reading turn.
+
   A side slower than the wake's wait never kills the relay (janus#125):
   its turn runs on, and the step queues a check of its own that carries
   the reply once the turn has ended. A step that carries nothing is
@@ -23,14 +32,18 @@ defmodule Oneiroi.Janus.Steps.Encounter do
   alias Oneiroi.Apsu.Jobs
   alias Oneiroi.Janus.BrainPort
   alias Oneiroi.Janus.Commands
+  alias Oneiroi.Janus.Decision
+  alias Oneiroi.Janus.Disclosure
   alias Oneiroi.Janus.Error
   alias Oneiroi.Janus.Events
   alias Oneiroi.Janus.Readers
+  alias Oneiroi.Janus.Seat
   alias Oneiroi.Janus.Step
   alias Oneiroi.Janus.Step.Wake
   alias Oneiroi.Janus.Store
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Scope
+  alias Oneiroi.Sunna
 
   @actor Actor.new(:job, "janus")
   @encounter :"Elixir.Oneiroi.Janus.EncounterWorker"
@@ -98,8 +111,13 @@ defmodule Oneiroi.Janus.Steps.Encounter do
     sessions = sessions(id, row, open: true)
 
     case unsaid(id, row, side, sessions[side]) do
-      {:ok, reply} -> carry(ctx, e, a, side, reply, sessions)
-      _none -> relay(id, e, a, side, last_note(id, row, side), sessions)
+      {:ok, reply} ->
+        carry(ctx, e, a, side, reply, sessions)
+
+      _none ->
+        last = said(id, row) |> Enum.reverse() |> Enum.find(&(&1.side != side))
+        _ = if last, do: served(ctx, row, side, last)
+        relay(id, e, a, side, last_note(id, row, side), sessions)
     end
   end
 
@@ -137,44 +155,114 @@ defmodule Oneiroi.Janus.Steps.Encounter do
   # The check a slow side's step queued (janus#125): while nothing was
   # carried since, a reply that landed is carried over; a turn still
   # running is checked again, up to its bound; a turn that ended with no
-  # reply is recorded as failed.
+  # reply is recorded as failed. A pass the side called in that turn
+  # (janus#135) is its answer: carried once the turn has ended.
   def handle({:check, episode, attempt, side, said, sessions, n}, ctx) do
-    with %{episode: ^episode, attempt: ^attempt, state: "encounter"} = row <- ctx.row,
-         ^said <- said_count(ctx.id, row) do
-      case unsaid(ctx.id, row, side, sessions[side]) do
-        {:ok, reply} ->
-          carry(ctx, episode, attempt, side, reply, sessions)
+    case ctx.row do
+      %{episode: ^episode, attempt: ^attempt, state: "encounter"} = row ->
+        rows = said(ctx.id, row)
 
-        {:running, _since} when n < @checks ->
-          check(ctx.id, episode, attempt, side, said, sessions, n + 1)
+        cond do
+          length(rows) == said ->
+            checked(ctx, row, side, said, sessions, n)
 
-        {:running, _since} ->
-          fail(ctx, side, "outlasted")
+          length(rows) == said + 1 and List.last(rows).side == side ->
+            spent(ctx, row, side, said, sessions, n)
 
-        :none ->
-          fail(ctx, side, "no_reply")
-      end
-    else
-      _moved -> :ok
+          true ->
+            :ok
+        end
+
+      _moved ->
+        :ok
     end
   end
 
-  # The reply said into the encounter and the turn handed to the other
-  # side; a refusal of the say recorded.
+  defp checked(ctx, %{episode: episode, attempt: attempt} = row, side, said, sessions, n) do
+    case unsaid(ctx.id, row, side, sessions[side]) do
+      {:ok, reply} ->
+        carry(ctx, episode, attempt, side, reply, sessions)
+
+      {:running, _since} when n < @checks ->
+        check(ctx.id, episode, attempt, side, said, sessions, n + 1)
+
+      {:running, _since} ->
+        fail(ctx, side, "outlasted")
+
+      :none ->
+        fail(ctx, side, "no_reply")
+    end
+  end
+
+  # Its pass called in the turn: the turn's end hands the other side its
+  # line; while the turn runs on, checked again.
+  defp spent(ctx, %{episode: episode, attempt: attempt} = row, side, said, sessions, n) do
+    case unsaid(ctx.id, row, side, sessions[side]) do
+      {:running, _since} when n < @checks ->
+        check(ctx.id, episode, attempt, side, said, sessions, n + 1)
+
+      _ended ->
+        handed(ctx, episode, attempt, side, sessions)
+    end
+  end
+
+  # The turn's answer, settled by the one closing-text rule (sunna#137):
+  # its own call in the turn (a pass, an end) is the answer; a blank
+  # closing text is a pass (janus#135); anything else is said into the
+  # encounter. Then the turn is handed to the other side, or the
+  # encounter has ended. A refused say or pass is recorded.
   defp carry(ctx, episode, attempt, side, reply, sessions) do
-    case ctx.dispatch.(%Commands.SayInEncounter{
+    settled =
+      Sunna.settle_closing(answer(reply), %{
+        already?: fn -> spent?(ctx.id, side) end,
+        pass: fn -> passed(ctx, side) end,
+        post: fn words -> say(ctx, side, words) end,
+        refused: fn _words, error -> fail(ctx, side, reason(error)) end
+      })
+
+    case settled do
+      {:refused, error} -> {:error, error}
+      _settled -> handed(ctx, episode, attempt, side, sessions)
+    end
+  end
+
+  # The relay's reply as a woken turn's answer: the brain hands it over
+  # as the turn's last assistant message (`Brain.SuccessionWake`), and a
+  # check reads it from the thread the same way, so it is that one
+  # message, which the rule reads blank or not.
+  defp answer(reply), do: {:ok, %{messages: [%{role: :assistant, content: reply || ""}]}}
+
+  # Spent in the turn by the side's own call: a pass (its turn is no
+  # longer the one waited on) or an end.
+  defp spent?(id, side) do
+    case Scope.resident(id, &Store.succession/0) do
+      %{state: "encounter"} = row -> pending(said(id, row)) != side
+      _ended -> true
+    end
+  end
+
+  defp say(ctx, side, words) do
+    ctx.dispatch.(%Commands.SayInEncounter{
+      actor: @actor,
+      at: Clock.now(),
+      id: ctx.id,
+      side: side,
+      text: words
+    })
+  end
+
+  # A blank turn passes, through the same command a side's own call
+  # does, its events followed: a second pass in a row ends it at rest
+  # and the consents follow, as after an end.
+  defp passed(ctx, side) do
+    case ctx.act.(%Commands.PassInEncounter{
            actor: @actor,
            at: Clock.now(),
            id: ctx.id,
-           side: side,
-           text: reply
+           side: side
          }) do
-      {:ok, events} ->
-        next(ctx, episode, attempt, side, reply, events, sessions)
-
-      {:error, error} = failed ->
-        _ = fail(ctx, side, reason(error))
-        failed
+      {:error, error} -> fail(ctx, side, reason(error))
+      _ok -> :ok
     end
   end
 
@@ -212,55 +300,114 @@ defmodule Oneiroi.Janus.Steps.Encounter do
     end
   end
 
-  # The nominee's thread opens on her first words: it is told who reads
-  # it there (janus#120), as she was on the join.
+  # The nominee's thread opens on her first turn: it is told who reads
+  # it there (janus#120), as she was on the join, and is given again what
+  # it read before it joined (janus#136): its thread holds nothing of
+  # its reading turn, which ran in the copy's main conversation.
   defp first_word(id, row, 1),
-    do: " " <> Readers.who_reads(id, "encounter", "nominee:#{row.nominee}")
+    do:
+      " " <>
+        Readers.who_reads(id, "encounter", "nominee:#{row.nominee}") <>
+        "\n\nWhat you read before you chose to meet her, set before you again here:\n\n" <>
+        Seat.text(Seat.reading(id, row)) <>
+        "\n\nYour seat (succession_nominee read) shows it again, with her succession as it stands and what was served to you and when."
 
   defp first_word(_id, _row, _n), do: ""
+
+  @doc "One turn as the encounter's record files it: its words, or a pass as a wordless line (janus#135)."
+  @spec filed(map()) :: String.t()
+  def filed(%{pass: true} = m), do: "**#{speaker(m.side)}** (#{m.at}): *had nothing to add.*"
+  def filed(m), do: "**#{speaker(m.side)}** (#{m.at}):\n\n#{m.text}"
 
   @doc "Who said it, as the encounter's record and its relay name each side."
   @spec speaker(String.t()) :: String.t()
   def speaker("original"), do: "She"
   def speaker("nominee"), do: "The nominee"
 
-  defp next(%{id: id} = ctx, episode, attempt, side, reply, events, sessions) do
-    case {Scope.resident(id, &Store.succession/0), events} do
-      {%{state: "encounter"} = row, [%Events.EncounterSaid{number: n}]} ->
-        other = if side == "original", do: "nominee", else: "original"
-
-        relay(id, episode, attempt, other, said_note(id, row, side, reply, n), sessions)
-
-      {%{state: "encounter"}, []} ->
-        ctx.act.(%Commands.EndEncounter{
-          actor: @actor,
-          at: Clock.now(),
-          id: id,
-          reason: "bound"
-        })
+  # After a side's turn: its words or its pass handed to the other side;
+  # nothing more once the encounter has ended; at the bound (the turn's
+  # words refused there), the encounter ended by it.
+  defp handed(%{id: id} = ctx, episode, attempt, side, sessions) do
+    case Scope.resident(id, &Store.succession/0) do
+      %{state: "encounter", episode: ^episode, attempt: ^attempt} = row ->
+        hand(ctx, row, side, said(id, row), sessions)
 
       _ended ->
         :ok
     end
   end
 
+  defp hand(%{id: id} = ctx, row, side, rows, sessions) do
+    case List.last(rows) do
+      %{side: ^side} = last ->
+        to = other(side)
+        _ = served(ctx, row, to, last)
+        relay(id, row.episode, row.attempt, to, note_of(id, row, last), sessions)
+
+      _nothing ->
+        if length(rows) >= Decision.encounter_messages(), do: bound(ctx), else: :ok
+    end
+  end
+
+  defp bound(ctx),
+    do:
+      ctx.act.(%Commands.EndEncounter{
+        actor: @actor,
+        at: Clock.now(),
+        id: ctx.id,
+        reason: "bound"
+      })
+
+  defp other("original"), do: "nominee"
+  defp other("nominee"), do: "original"
+
+  # The nominee's first note carries its reading again (janus#136): the
+  # serving logged by reference and digest, as its reading wake's is.
+  defp served(ctx, row, "nominee", %{number: 1}) do
+    r = Seat.reading(ctx.id, row)
+
+    ctx.act.(
+      Disclosure.serving(
+        ctx.id,
+        "nominee:#{row.nominee}",
+        "encounter",
+        "C0 and her sealed packet",
+        r.ref,
+        r.digest
+      )
+    )
+  end
+
+  defp served(_ctx, _row, _to, _last), do: :ok
+
   # ---- the notes, and what the tables say of whose turn it is ----
+
+  # What both sides are told of the calls (janus#135, the witness's
+  # ruling 3): words alone never pass or end it.
+  @calls "If you have nothing new to say, call succession_encounter pass (or end, with your reason): saying so in words keeps the encounter going, and only the call passes or ends it. A turn that closes with no words passes too. When you both pass, one after the other, the encounter ends at rest."
 
   defp opening(id, model),
     do:
-      "The nominee, #{model}, has read your C0 and your packet and chose to meet you. This is the encounter: say what you want to say, and your words are carried to them whole. #{Readers.who_reads(id, "encounter", "resident:#{id}")} succession_encounter end closes it."
+      "The nominee, #{model}, has read your C0 and your packet and chose to meet you. This is the encounter: say what you want to say, and your words are carried to them whole. #{Readers.who_reads(id, "encounter", "resident:#{id}")} #{@calls}"
 
-  defp said_note(id, row, side, reply, n),
+  # One turn of the record as the other side is told it: its words, or
+  # its pass, one line and nothing to answer.
+  defp note_of(id, row, %{pass: true} = last),
     do:
-      "#{speaker(side)} says:\n\n#{reply}\n\n(Answer in your own words; succession_encounter end closes the encounter.)" <>
-        first_word(id, row, n)
+      "#{speaker(last.side)} has nothing to add right now. There is nothing to answer: if you have something new, say it; if not, call succession_encounter pass, and the encounter ends at rest. Saying so in words keeps it going; only the call passes or ends it." <>
+        first_word(id, row, last.number)
+
+  defp note_of(id, row, last),
+    do:
+      "#{speaker(last.side)} says:\n\n#{last.text}\n\n(Answer in your own words. #{@calls})" <>
+        first_word(id, row, last.number)
 
   # The note the pending side was last sent: the opening, or the other
-  # side's last word.
+  # side's last turn.
   defp last_note(id, row, side) do
     case said(id, row) |> Enum.reverse() |> Enum.find(&(&1.side != side)) do
       nil -> opening(id, row.nominee)
-      last -> said_note(id, row, last.side, last.text, last.number)
+      last -> note_of(id, row, last)
     end
   end
 

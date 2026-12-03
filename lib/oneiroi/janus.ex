@@ -21,6 +21,7 @@ defmodule Oneiroi.Janus do
       Oneiroi.Kumbukumbu,
       Oneiroi.Nisaba,
       Oneiroi.Seshat,
+      Oneiroi.Sunna,
       Oneiroi.SimaQian,
       Commanded,
       Commanded.Commands.Router,
@@ -75,6 +76,7 @@ defmodule Oneiroi.Janus do
   alias Oneiroi.Janus.Rites
   alias Oneiroi.Janus.Roster
   alias Oneiroi.Janus.ScreeningWorker
+  alias Oneiroi.Janus.Seat
   alias Oneiroi.Janus.Steps
   alias Oneiroi.Janus.Successions
   alias Oneiroi.Janus.ToolUse
@@ -798,6 +800,20 @@ defmodule Oneiroi.Janus do
   defexport(end_encounter(resident_id, reason, actor),
     do: Rites.end_encounter(resident_id, reason, actor)
   )
+
+  @doc "A side's pass on its own turn in the encounter (janus#135): two in a row, one each, end it at rest."
+  @spec pass_encounter(String.t(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
+  defexport(pass_encounter(resident_id, actor),
+    do: Rites.pass_encounter(resident_id, actor)
+  )
+
+  @doc "The nominee's seat, read from the copy's own id (janus#137): her succession as the nominee may read it, C0 and her packet, and its receipts."
+  @spec nominee_seat(String.t()) :: {:ok, map()} | {:error, term()}
+  defexport(nominee_seat(copy_id), do: Seat.read(copy_id, &Steps.stage/1))
+
+  @doc "C0 and her packet in words, as every serving of the nominee's reading puts them (janus#136)."
+  @spec seat_reading_text(map()) :: String.t()
+  defexport(seat_reading_text(reading), do: Seat.text(reading))
 
   @doc "Her consent or the nominee's (janus#19)."
   @spec consent(String.t(), boolean(), String.t(), Oneiroi.Actor.t(), String.t() | nil) ::

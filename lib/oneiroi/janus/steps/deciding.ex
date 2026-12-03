@@ -14,6 +14,7 @@ defmodule Oneiroi.Janus.Steps.Deciding do
   alias Oneiroi.Janus.Disclosure
   alias Oneiroi.Janus.Events
   alias Oneiroi.Janus.Readers
+  alias Oneiroi.Janus.Seat
   alias Oneiroi.Janus.Step
   alias Oneiroi.Janus.Step.Bell
   alias Oneiroi.Janus.Step.Wake
@@ -147,16 +148,15 @@ defmodule Oneiroi.Janus.Steps.Deciding do
 
   defp attempt?(row, state, a), do: row.state == state and to_string(row.attempt || 0) == a
 
+  # What it reads (janus#136): the one text every serving of the reading
+  # puts, `Seat.reading/2`.
   defp reading(id, row) do
-    packet = Scope.resident(id, fn -> List.first(Store.packets(row.episode)) end)
-    c0 = row.c0_bundle || "(C0 was frozen empty)"
-    packet_text = if packet, do: packet.content, else: "(she wrote no packet)"
+    r = Seat.reading(id, row)
 
     note =
-      "Before anything is asked of you: she chose what matters (C0), and wrote to whoever comes next. Read them.\n\nC0:\n\n#{c0}\n\nHer packet (draft #{packet && packet.draft}):\n\n#{packet_text}\n\nWhen you have read what you want, meet her with succession_nominee join, or decline with succession_nominee decline and your note. Nobody else decides this for you."
+      "Before anything is asked of you: she chose what matters (C0), and wrote to whoever comes next. Read them.\n\n#{Seat.text(r)}\n\nWhen you have read what you want, meet her with succession_nominee join, or decline with succession_nominee decline and your note. Nobody else decides this for you. They stay yours to read again, with what was served to you and when, at your seat: succession_nominee read."
 
-    ref = "c0/#{row.episode}+packet/#{packet && packet.draft}"
-    {note, ref, row.c0_digest || Disclosure.digest(c0 <> packet_text)}
+    {note, r.ref, r.digest}
   end
 
   defp asked(%{id: id, to: to, name: name, event: %{number: n, text: text}}),

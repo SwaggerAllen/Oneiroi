@@ -24,6 +24,7 @@ defmodule Oneiroi.Janus.RollForward do
   alias Oneiroi.Janus.Dispatch
   alias Oneiroi.Janus.Error
   alias Oneiroi.Janus.Rites
+  alias Oneiroi.Janus.Steps.Encounter
   alias Oneiroi.Janus.Store
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Scope
@@ -169,9 +170,7 @@ defmodule Oneiroi.Janus.RollForward do
 
   defp encounter_text(row, said) do
     "# The encounter, succession #{row.episode}\n\nWith #{row.nominee}.\n\n" <>
-      Enum.map_join(said, "\n\n", fn m ->
-        "**#{if m.side == "original", do: "She", else: "The nominee"}** (#{m.at}):\n\n#{m.text}"
-      end)
+      Enum.map_join(said, "\n\n", &Encounter.filed/1)
   end
 
   defp packet_file(_row, nil), do: []

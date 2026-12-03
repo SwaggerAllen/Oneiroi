@@ -156,7 +156,7 @@ defmodule OneiroiWeb.SuccessionJSON do
                           judging_closed_at round deliberation_opened_at close_at
                           deliberation_closed_at deliberation_reason recommendation_model
                           recommendation_basis recommendation_withheld attempt nominee
-                          nominated_at nominee_joined_at encounter_ended_at farewell_opened_at
+                          nominated_at nominee_joined_at encounter_ended_at encounter_ended_how farewell_opened_at
                           farewell_ends_at farewell_cadence farewell_includes final_asked_at
                           final final_at stopped_stage next_choice next_note progress)a
 
@@ -227,6 +227,13 @@ defmodule OneiroiWeb.SuccessionJSON do
           nominated_at: nullable_instant(),
           nominee_joined_at: nullable_instant(),
           encounter_ended_at: nullable_instant(),
+          encounter_ended_how: %Schema{
+            type: :string,
+            enum: ["rest", "bound", "ended"],
+            nullable: true,
+            description:
+              "How the encounter ended, by kind and never an end's words (janus#135): rest (both sides passed in turn), bound, or ended by a side's call; null before it ends, and for an encounter that ended before kinds were kept."
+          },
           farewell_opened_at: nullable_instant(),
           farewell_ends_at: nullable_instant(),
           farewell_cadence: nullable_integer(),

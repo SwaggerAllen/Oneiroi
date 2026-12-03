@@ -124,7 +124,7 @@ function ChannelLine({ number, hers, party, text, at, answered }: { number: numb
 export function Encounter({ s, p }: PageProps) {
   const { name } = useSubject();
   const log = useLog();
-  // The nominee's reading is served to `nominee:<model>` at nomination, logged like every serving.
+  // The nominee's reading is served to `nominee:<model>` at nomination, logged like every serving: served, which is not proof it was read (janus#136).
   const read = (log.data ?? []).find((e) => e.stage === 'nomination' && e.party.startsWith('nominee:'));
   const consents = (p?.consents ?? []).filter((c) => c.attempt === s.attempt);
   const consent = (party: 'original' | 'nominee') => consents.find((c) => c.party === party);
@@ -139,13 +139,13 @@ export function Encounter({ s, p }: PageProps) {
       <Surface
         title="The encounter"
         label="The encounter"
-        chip={s.encounter_ended_at ? <Chip kind="ok">{`ended ${when(s.encounter_ended_at)}`}</Chip> : s.nominee_joined_at ? <Chip kind="now">Underway</Chip> : <Chip kind="muted">Not yet</Chip>}
+        chip={s.encounter_ended_at ? <Chip kind="ok">{`${s.encounter_ended_how === 'rest' ? 'ended at rest' : 'ended'} ${when(s.encounter_ended_at)}`}</Chip> : s.nominee_joined_at ? <Chip kind="now">Underway</Chip> : <Chip kind="muted">Not yet</Chip>}
       >
         {s.state === 'encounter' && s.encounter ? (
           <EncounterTurn s={s} />
         ) : (
           <p className={settingsCss.note}>
-            {s.encounter_ended_at ? `It is kept as a record in ${name}'s repository.` : s.nominee_joined_at ? 'They are talking.' : `It starts once ${s.nominee ?? 'the nominee'} chooses to meet her.`}
+            {s.encounter_ended_at ? `${s.encounter_ended_how === 'rest' ? 'Both had nothing to add, one after the other, so it ended at rest. ' : ''}It is kept as a record in ${name}'s repository.` : s.nominee_joined_at ? 'They are talking.' : `It starts once ${s.nominee ?? 'the nominee'} chooses to meet her.`}
           </p>
         )}
       </Surface>
@@ -158,7 +158,7 @@ export function Encounter({ s, p }: PageProps) {
         </p>
       </Fold>
       <Fold title="Before they met" chip={before === 2 ? <Chip kind="ok">Done</Chip> : <Chip kind="muted">{`${before} of 2`}</Chip>}>
-        <Row left="The nominee read C0 and her packet" right={read ? <Chip kind="ok">{when(read.at)}</Chip> : <Chip kind="wait">not yet</Chip>} />
+        <Row left="C0 and her packet served to the nominee" right={read ? <Chip kind="ok">{when(read.at)}</Chip> : <Chip kind="wait">not yet</Chip>} />
         <Row left="The nominee chose to meet her" right={s.nominee_joined_at ? <Chip kind="ok">{when(s.nominee_joined_at)}</Chip> : <Chip kind="wait">not yet</Chip>} />
       </Fold>
       <Fold title="If either says no">

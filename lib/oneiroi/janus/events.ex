@@ -666,9 +666,20 @@ defmodule Oneiroi.Janus.Events do
   end
 
   defmodule EncounterEnded do
+    # `reason` an end's own words, `bound` at the bound, or `rest` when
+    # both sides passed in turn (janus#135).
     use Oneiroi.Event,
       version: 1,
       fields: [:id, :episode, :attempt, :reason],
+      export: false
+  end
+
+  defmodule EncounterPassed do
+    # A side's turn with nothing to add (janus#135): numbered with the
+    # words said, so whose turn it is reads off one sequence.
+    use Oneiroi.Event,
+      version: 1,
+      fields: [:id, :episode, :attempt, :number, :side],
       export: false
   end
 

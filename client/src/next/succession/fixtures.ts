@@ -42,6 +42,7 @@ const opened: Omit<Succession, 'progress'> = {
   nominated_at: null,
   nominee_joined_at: null,
   encounter_ended_at: null,
+  encounter_ended_how: null,
   farewell_opened_at: null,
   farewell_ends_at: null,
   farewell_cadence: null,
