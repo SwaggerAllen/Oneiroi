@@ -27,9 +27,24 @@ const SETUPS = [
     title: 'Reader',
     words: (n: string) => `Reads ${n}'s mail and Substack, researches and fetches for her, and sends the replies you approve. It never speaks as her.`,
   },
+  {
+    kind: 'runner' as const,
+    adapter: 'runner',
+    role: 'runner',
+    title: 'Runner',
+    words: (n: string) =>
+      `Runs ${n}'s turns on this Mac through your own Claude subscription, with her tools and nothing else. Her turns go to it once you choose the runner under "Where her turns run".`,
+  },
 ];
 
 type Kind = (typeof SETUPS)[number]['kind'];
+
+// What each installer prints last, in words.
+const LAST: Record<Kind, (name: string) => string> = {
+  writer: () => 'sign in to Claude once, then start the room',
+  reader: (name) => `sign in to Substack as ${name} once, then load its two jobs`,
+  runner: () => 'sign in to Claude once in its own configuration, with the subscription her turns will use, then load its job',
+};
 
 export function OnYourMac() {
   const { id, slug, name } = useSubject();
@@ -81,7 +96,7 @@ export function OnYourMac() {
                     Done
                   </button>
                 </div>
-                <p className={css.note}>3. Then do what the command prints last: {s.kind === 'writer' ? 'sign in to Claude once, then start the room' : `sign in to Substack as ${name} once, then load its two jobs`}.</p>
+                <p className={css.note}>3. Then do what the command prints last: {LAST[s.kind](name)}.</p>
               </>
             ) : (
               <div>

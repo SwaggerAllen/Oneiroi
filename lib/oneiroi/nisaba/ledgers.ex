@@ -139,6 +139,11 @@ defmodule Oneiroi.Nisaba.Ledgers do
     end
   end
 
+  @doc "Whether a turn under `purpose` may run now: her line for it, or the lapse's policy, not spent (brain#160's fourth answer, for a runner's turn)."
+  def check_budget(resident_id, purpose) do
+    with :ok <- purpose_ok(purpose), do: within_budget(resident_id, purpose)
+  end
+
   defp purpose_ok(purpose) do
     if purpose in Purpose.all(),
       do: :ok,
@@ -263,10 +268,42 @@ defmodule Oneiroi.Nisaba.Ledgers do
       prompt_tokens: result.usage.prompt_tokens,
       completion_tokens: result.usage.completion_tokens,
       cost_nanos: result.usage.cost_nanos,
-      estimated: result.usage.estimated
+      estimated: result.usage.estimated,
+      runtime: "platform"
     }
 
     dispatch_record(command, @record_tries)
+  end
+
+  @doc """
+  A turn a runner answered on her witness's machine (brain#159, #160): one
+  line with the exact model that ran, the tokens the backend reported, and
+  `cost_nanos` the brain priced them at the catalog's API price, marked an
+  estimate, runtime `runner`. It counts against her budget lines exactly
+  as a platform call does; `runtime` lets spend show it apart.
+  """
+  def record_runner(resident_id, purpose, model, usage, cost_nanos, %Actor{} = actor) do
+    if purpose in Purpose.all() do
+      dispatch_record(
+        %Commands.RecordModelCall{
+          actor: actor,
+          at: Clock.now(),
+          id: resident_id,
+          ref: Ecto.UUID.generate(),
+          purpose: purpose,
+          model: model,
+          prompt_tokens: Map.get(usage, :input_tokens) || 0,
+          completion_tokens: Map.get(usage, :output_tokens) || 0,
+          cost_nanos: cost_nanos,
+          estimated: true,
+          runtime: "runner"
+        },
+        @record_tries
+      )
+    else
+      {:error,
+       Error.new(:nisaba_unknown_purpose, :nisaba_ledgers_runner_purpose, purpose: purpose)}
+    end
   end
 
   # Three ways a record's dispatch ends (nisaba#29). Written: done. Written

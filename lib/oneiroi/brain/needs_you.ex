@@ -46,6 +46,8 @@ defmodule Oneiroi.Brain.NeedsYou do
     Oneiroi.Brain.NeedsYou.Queue,
     # Her work line rested by a stopped run (sunna#109).
     Oneiroi.Brain.NeedsYou.WorkStopped,
+    # Her runner away, at its limit, or unable to run her model (brain#158).
+    Oneiroi.Brain.NeedsYou.Runner,
     # A succession's parts waiting on him (janus#29), first in the list.
     Oneiroi.Brain.NeedsYou.Succession
   ]

@@ -103,6 +103,9 @@ defmodule Oneiroi.SimaQian.Export do
     "redacted" =>
       {:fields,
        "fields an event declares `redact:`, the records remote's encrypted token among them: secrets stay in the vault, written as null"},
+    "custody" =>
+      {:table,
+       "custody's tables (ladon#15): the buffers are ciphertext whose keys are never stored, destroyed by design and never to be restored (db-access-consent §5.2, T-C2); the submissions, mint log and receipts are the access history, written by custody, whose reach excludes her repository (§4.2b); whether another writer renders the receipts into it is open"},
     "leases" =>
       {:table,
        "the witness's edit leases (seshat#55): who has an editor open on which file, minutes long; what one decides lands in the repository as the writes it let through and the draft it kept, and a lease replayed would lock a rebuilt resident's file for an editor nobody has open"}

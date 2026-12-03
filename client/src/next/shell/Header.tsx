@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { useShell } from '../state/store';
 import { BellIcon, ChevronIcon, GearIcon, SearchIcon } from './icons';
 import { presenceLine, useNow, usePresence } from './presence';
+import type { RunnerChip } from './runner';
 import * as css from './shell.css';
 
 export interface HeaderProps {
@@ -22,9 +23,11 @@ export interface HeaderProps {
    * search, the bell and settings.
    */
   workspace?: { line: string; end: ReactNode };
+  /** Her runner, when her turns run on one (brain#158): online, offline since when, what it holds. */
+  runner?: RunnerChip | null;
 }
 
-export function Header({ name, waiting, failing = false, unreadElsewhere = false, onSubject, onBell, onSettings, search = true, workspace }: HeaderProps) {
+export function Header({ name, waiting, failing = false, unreadElsewhere = false, onSubject, onBell, onSettings, search = true, workspace, runner }: HeaderProps) {
   const presence = usePresence();
   const connection = useShell((s) => s.connection);
   const setSearchOpen = useShell((s) => s.setSearchOpen);
@@ -54,6 +57,12 @@ export function Header({ name, waiting, failing = false, unreadElsewhere = false
           ) : (
             <span className={css.presence} data-working={working} aria-live="polite">
               {line}
+            </span>
+          )}
+          {!workspace && runner && (
+            <span className={css.runnerChip} data-tone={runner.tone} aria-label={runner.text}>
+              <span className={css.runnerDot[runner.tone]} aria-hidden />
+              {runner.text}
             </span>
           )}
         </span>

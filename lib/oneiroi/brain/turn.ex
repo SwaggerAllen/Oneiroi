@@ -43,6 +43,7 @@ defmodule Oneiroi.Brain.Turn do
   alias Oneiroi.Brain.Error
   alias Oneiroi.Brain.Plugins
   alias Oneiroi.Brain.Reactions
+  alias Oneiroi.Brain.Runner
   alias Oneiroi.Brain.Turn.Assembly
   alias Oneiroi.Brain.Turn.Capture
   alias Oneiroi.Brain.Turn.Live
@@ -266,7 +267,31 @@ defmodule Oneiroi.Brain.Turn do
     end
   end
 
+  # The turn runs on the platform's loop, or on her runner (brain#154):
+  # there its task waits on the board, opening the turn only when the
+  # runner starts it, by the same `open/6` the platform's turn opens with.
   defp run_for(row, resident_id, session_key, text, actor, opts) do
+    case Runner.route(row, resident_id, opts) do
+      :platform ->
+        converse(open(row, resident_id, session_key, text, actor, opts))
+
+      {:runner, entry} ->
+        # The ref is the board's key before the turn opens: the client's
+        # when it came by `submit`, else minted now and kept.
+        opts = Keyword.put_new_lazy(opts, :turn_ref, &Kumbukumbu.turn_ref/0)
+        entry = Map.merge(entry, %{turn_ref: opts[:turn_ref], session_key: session_key})
+        opener = fn -> open(row, resident_id, session_key, text, actor, opts) end
+
+        Runner.run(entry, opener, fn
+          nil -> converse(opener.())
+          opened -> converse(opened)
+        end)
+    end
+  end
+
+  # The turn opened: prepared, compacted when due, assembled, its notices
+  # recorded, and said to have started. Everything up to the model.
+  defp open(row, resident_id, session_key, text, actor, opts) do
     turn = prepare(row, resident_id, session_key, text, actor, opts)
     Compaction.maybe(turn)
     {messages, injections} = assemble(row, turn, text)
@@ -275,7 +300,10 @@ defmodule Oneiroi.Brain.Turn do
     # (brain#41); every other section keeps the text it kept before.
     turn = %{turn | injections: injections ++ Notices.notice_injections(turn)}
     Live.broadcast(resident_id, session_key, {:turn_started, turn.turn_ref})
+    {turn, messages}
+  end
 
+  defp converse({turn, messages}) do
     turn
     |> Loop.converse(messages, 0)
     |> Capture.conclude(turn)

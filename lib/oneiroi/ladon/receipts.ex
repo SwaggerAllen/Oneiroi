@@ -1,0 +1,232 @@
+defmodule Oneiroi.Ladon.Receipts do
+  @moduledoc """
+  The receipts feed (db-access-consent §7, ladon#11, #12): resident-visible,
+  append-only, write-ahead, fail-closed, and content-free by schema.
+
+  A receipt is ids, a digest-free enum set and an instant: the receipt's
+  kind, its phase (an intent before the act, an outcome once it
+  settles), the outcome, the refusal's reason (a `ladon_*` kind), the
+  destruction's cause, the return form and the writer (custody, gate or
+  mailbox). `write/2` refuses any field outside that list and any value
+  outside its enum or format, the database's CHECKs say the same, and
+  the table refuses every UPDATE: a write path that cannot carry content
+  even when its writer is compromised (T-C6, T-A2).
+
+  The one text the feed shows, the request's canonical form, is not
+  written here at all. `feed/1` renders it at read from the submission's
+  signed canonical bytes, after checking the signature against the
+  credential registry again; a rendering that does not verify is shown
+  as the fault it is (§7's rendering rule, T-A2). An intent with no
+  outcome after `@dangling` seconds is shown as dangling (§7).
+  """
+
+  import Ecto.Query, only: [from: 2]
+
+  require Logger
+
+  alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Ladon.Credentials
+  alias Oneiroi.Ladon.Error
+  alias Oneiroi.Ladon.Errors
+  alias Oneiroi.Repo
+  alias Oneiroi.Scope
+
+  @kinds ~w(request prefetch consent_set grant denial destruction authorization release
+            acceptance revocation emergency denied repeat)
+  @phases ~w(intent outcome)
+  @outcomes ~w(validated refused completed failed)
+  @causes ~w(refused expired revoked consumed)
+  @forms ~w(boolean span full)
+  @actors ~w(custody gate mailbox)
+  @fields [
+    :submission_id,
+    :buffer_id,
+    :kind,
+    :phase,
+    :outcome,
+    :reason,
+    :cause,
+    :form,
+    :actor,
+    :intent_id
+  ]
+  @dangling 600
+
+  @doc "The writer custody uses; a test hands `submit/2` another to make the feed unwritable."
+  @callback write(String.t(), map()) :: {:ok, String.t()} | {:error, Error.t()}
+
+  @doc """
+  Writes one receipt for `resident_id`, committed before it returns: its
+  id, or the refusal. A field or value outside the schema is
+  `ladon_receipt_content`, and that refusal is itself receipted as a
+  denied attempt when the write named a submission.
+  """
+  @spec write(String.t(), map()) :: {:ok, String.t()} | {:error, Error.t()}
+  def write(resident_id, attrs) do
+    case row(attrs) do
+      {:ok, row} ->
+        insert(resident_id, row)
+
+      :content ->
+        _ = denied(resident_id, attrs)
+        {:error, Error.new(:ladon_receipt_content, :ladon_receipts_write)}
+    end
+  end
+
+  @doc """
+  The resident's feed, oldest first: each receipt with, for a request
+  receipt, the canonical form rendered from the signed bytes and
+  verified, and for an intent, whether it is still open or dangling.
+  """
+  @spec feed(String.t()) :: [map()]
+  def feed(resident_id) do
+    now = Clock.now()
+
+    {rows, submissions} =
+      Scope.resident(resident_id, fn ->
+        rows =
+          Repo.all(
+            from(r in "ladon_receipt",
+              order_by: [asc: r.at, asc: r.phase],
+              select: %{
+                id: type(r.id, :binary_id),
+                submission_id: type(r.submission_id, :binary_id),
+                buffer_id: r.buffer_id,
+                kind: r.receipt_kind,
+                phase: r.phase,
+                outcome: r.outcome,
+                reason: r.reason_kind,
+                cause: r.cause,
+                form: r.form,
+                actor: r.actor,
+                intent_id: type(r.intent_id, :binary_id),
+                at: type(r.at, :utc_datetime_usec)
+              }
+            )
+          )
+
+        ids = rows |> Enum.map(& &1.submission_id) |> Enum.uniq() |> Enum.map(&dump/1)
+
+        submissions =
+          Repo.all(
+            from(s in "ladon_submission",
+              where: s.id in ^ids,
+              select: {type(s.id, :binary_id), s.credential_id, s.canonical, s.signature}
+            )
+          )
+
+        {rows, submissions}
+      end)
+
+    rendered =
+      Map.new(submissions, fn {id, cred, bytes, sig} -> {id, render(cred, bytes, sig)} end)
+
+    settled = rows |> Enum.map(& &1.intent_id) |> MapSet.new()
+
+    Enum.map(rows, fn r ->
+      r
+      |> then(
+        &if(&1.kind == "request", do: Map.put(&1, :request, rendered[&1.submission_id]), else: &1)
+      )
+      |> then(&if(&1.phase == "intent", do: Map.put(&1, :open, open(&1, settled, now)), else: &1))
+    end)
+  end
+
+  # The canonical form, or the fault: rendered from bytes whose
+  # signature verifies against the registry now, never from anything
+  # the writer said.
+  defp render(credential, bytes, signature) do
+    case Credentials.verify(credential, bytes, signature) do
+      :ok -> {:verified, bytes}
+      {:error, _} -> {:fault, :rendering_unverified}
+    end
+  end
+
+  defp open(intent, settled, now) do
+    cond do
+      MapSet.member?(settled, intent.id) -> false
+      DateTime.diff(now, intent.at) > @dangling -> :dangling
+      true -> true
+    end
+  end
+
+  defp row(attrs) when is_map(attrs) do
+    with true <- Enum.all?(Map.keys(attrs), &(&1 in @fields)),
+         true <- uuid?(attrs[:submission_id]),
+         true <-
+           is_nil(attrs[:buffer_id]) or
+             Regex.match?(~r/\A[0-9A-HJKMNP-TV-Z]{26}\z/, attrs[:buffer_id]),
+         true <- attrs[:kind] in @kinds and attrs[:phase] in @phases and attrs[:actor] in @actors,
+         true <-
+           in?(attrs[:outcome], @outcomes) and in?(attrs[:cause], @causes) and
+             in?(attrs[:form], @forms),
+         true <- is_nil(attrs[:reason]) or reason?(attrs[:reason]),
+         true <- is_nil(attrs[:intent_id]) or uuid?(attrs[:intent_id]) do
+      {:ok, attrs}
+    else
+      _ -> :content
+    end
+  end
+
+  defp row(_other), do: :content
+
+  defp in?(nil, _set), do: true
+  defp in?(v, set), do: v in set
+
+  defp reason?(kind) when is_atom(kind),
+    do: Enum.any?(Errors.all(), &(elem(&1, 0) == kind))
+
+  defp reason?(_other), do: false
+
+  defp uuid?(v), do: is_binary(v) and match?({:ok, ^v}, Ecto.UUID.cast(v))
+
+  defp insert(resident_id, row) do
+    id = Ecto.UUID.generate()
+
+    Scope.resident(resident_id, fn ->
+      Repo.insert_all("ladon_receipt", [
+        %{
+          id: dump(id),
+          resident_id: dump(resident_id),
+          submission_id: dump(row.submission_id),
+          buffer_id: row[:buffer_id],
+          receipt_kind: row.kind,
+          phase: row.phase,
+          outcome: row[:outcome],
+          reason_kind: row[:reason] && Atom.to_string(row[:reason]),
+          cause: row[:cause],
+          form: row[:form],
+          actor: row.actor,
+          intent_id: row[:intent_id] && dump(row[:intent_id]),
+          at: Clock.now()
+        }
+      ])
+    end)
+
+    {:ok, id}
+  rescue
+    error ->
+      Logger.error("ladon: a receipt was not written (#{inspect(error.__struct__)})")
+      {:error, Error.new(:ladon_receipt_unwritten, :ladon_receipts_insert)}
+  end
+
+  # A content-bearing write refused is receipted as the denied attempt
+  # it is (§7), by its submission when that much is well formed.
+  defp denied(resident_id, attrs) do
+    with true <- is_map(attrs) and uuid?(attrs[:submission_id]) do
+      insert(resident_id, %{
+        submission_id: attrs[:submission_id],
+        kind: "denied",
+        phase: "outcome",
+        outcome: "refused",
+        reason: :ladon_receipt_content,
+        actor: "custody"
+      })
+    end
+  end
+
+  defp dump(id) do
+    {:ok, bin} = Ecto.UUID.dump(id)
+    bin
+  end
+end

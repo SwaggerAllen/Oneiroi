@@ -316,6 +316,13 @@ defmodule Oneiroi.AgathosDaimon.Events do
     use Oneiroi.Event, version: 1, fields: [:id, :timezone]
   end
 
+  defmodule RuntimeSet do
+    # What her turns run on (brain#154): `platform` or `runner`, the
+    # runner's backend, and what happens while it is away (brain#158).
+    # Her witness's setting; the brain checks her model may use it.
+    use Oneiroi.Event, version: 1, fields: [:id, :runtime, :backend, :offline]
+  end
+
   defmodule RecordsRemoteChecked do
     # What the backup remote's host says it is (sima-qian#65): `visibility`
     # private, public or unknown; `push` yes, no or unknown. Recorded at

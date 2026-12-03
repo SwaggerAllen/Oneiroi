@@ -2,8 +2,8 @@ defmodule Oneiroi.AgathosDaimon.Resident.Runtime do
   @moduledoc """
   What she runs on, a part of the resident aggregate
   (`Oneiroi.AgathosDaimon.Resident`, agathos-daimon#65): the chat model's
-  pin and its telling, the adapters registered for her (spec §8), and her
-  timezone.
+  pin and its telling, the adapters registered for her (spec §8), her
+  timezone, and her runtime (brain#154).
 
   Writes `chat_model`, `model_told`, `model_chosen`, `adapters` and
   `timezone`; reads the state, formation and the contract for the
@@ -15,7 +15,7 @@ defmodule Oneiroi.AgathosDaimon.Resident.Runtime do
   alias Oneiroi.AgathosDaimon.Events
   alias Oneiroi.AgathosDaimon.Resident.Parties
 
-  @roles ~w(brain reader worker)
+  @roles ~w(brain reader worker runner)
   @adapter_name ~r/\A[a-z][a-z0-9-]{1,39}\z/
 
   @doc "The roles an adapter takes (spec §8)."
@@ -30,7 +30,8 @@ defmodule Oneiroi.AgathosDaimon.Resident.Runtime do
       Commands.RecordModelTold,
       Commands.RegisterAdapter,
       Commands.RevokeAdapter,
-      Commands.SetTimezone
+      Commands.SetTimezone,
+      Commands.SetRuntime
     ]
 
   @doc "The events this part folds."
@@ -41,7 +42,8 @@ defmodule Oneiroi.AgathosDaimon.Resident.Runtime do
       Events.ModelChangeTold,
       Events.AdapterRegistered,
       Events.AdapterRevoked,
-      Events.TimezoneSet
+      Events.TimezoneSet,
+      Events.RuntimeSet
     ]
 
   # ---- execute ----
@@ -152,6 +154,19 @@ defmodule Oneiroi.AgathosDaimon.Resident.Runtime do
   def execute(%{}, %Commands.SetTimezone{} = c),
     do: %Events.TimezoneSet{actor: c.actor, at: c.at, id: c.id, timezone: c.timezone}
 
+  # Her runtime (brain#154): the values are checked at the brain's edge,
+  # where her model is read, and the setting lives on her row alone, so
+  # the aggregate records each setting as it is given.
+  def execute(%{}, %Commands.SetRuntime{} = c),
+    do: %Events.RuntimeSet{
+      actor: c.actor,
+      at: c.at,
+      id: c.id,
+      runtime: c.runtime,
+      backend: c.backend,
+      offline: c.offline
+    }
+
   # ---- apply ----
 
   def apply(%{} = r, %Events.ModelPinChanged{} = e),
@@ -171,4 +186,6 @@ defmodule Oneiroi.AgathosDaimon.Resident.Runtime do
     do: %{r | adapters: Map.delete(r.adapters, e.adapter)}
 
   def apply(%{} = r, %Events.TimezoneSet{} = e), do: %{r | timezone: e.timezone}
+
+  def apply(%{} = r, %Events.RuntimeSet{}), do: r
 end

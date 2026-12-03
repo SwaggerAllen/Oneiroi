@@ -44,6 +44,7 @@ out.
 | Enki | the provisioner | Sumerian | EN-kee | `systems/enki.md` |
 | Nisaba | the ledger | Sumerian | NISS-ah-bah | `systems/nisaba.md` |
 | Nanshe | the insurance floor | Sumerian | NAHN-sheh | in `systems/nisaba.md` |
+| Ladon | custody (working name, the author's to confirm) | Greek | LAY-don | `systems/ladon.md` |
 
 Still named for their function, waiting on a name: `client`, the React
 application, and `brain`, the resident's agent loop (spec §5, built in

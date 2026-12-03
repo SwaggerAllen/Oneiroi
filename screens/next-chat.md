@@ -90,6 +90,12 @@ The rebuilt client's Chat tab (`design/ui-build.md` P1), at
   into another domain, the first message of a page too when it is in
   one.
 - **Stop** replaces Send while she works and the box is empty.
+- **Her runner away** (brain#158): when her turns run on a runner, her
+  witness chose **Don't accept**, and the runner is offline (or at its
+  plan's limit), a line over the box says so with since when ("Lily's
+  runner is offline since 13:40, so her chat takes no messages until it
+  is back.") and Send stays off; nothing is queued in the outbox. The
+  server refuses such a message too, by a kind of its own.
 - **The box** grows with what is written, up to 180px, then scrolls.
   With a keyboard, Enter sends and Shift+Enter breaks the line; on a
   touch screen (`pointer: coarse`) Enter breaks the line and the arrow

@@ -85,6 +85,7 @@ const WORDS: Record<NeedsYouEntry['kind'], string> = {
   succession_question: 'Succession · her question',
   succession_goodbye: 'Succession · your goodbye',
   succession_screening_failed: 'Succession · screening answers failed',
+  runner: 'Her runner',
 };
 
 const HERS: Record<string, string> = {

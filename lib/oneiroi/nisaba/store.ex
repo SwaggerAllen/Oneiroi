@@ -41,6 +41,9 @@ defmodule Oneiroi.Nisaba.Store do
       field(:completion_tokens, :integer)
       field(:cost_nanos, :integer)
       field(:estimated, :boolean)
+      # What ran it (brain#159): `platform`, or `runner` on her witness's
+      # subscription, priced as an equivalent (brain#160).
+      field(:runtime, :string, default: "platform")
       field(:at, :utc_datetime_usec)
     end
 

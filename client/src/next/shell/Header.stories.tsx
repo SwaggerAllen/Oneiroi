@@ -44,3 +44,8 @@ export const LongNameNarrow: Story = {
   args: { name: 'Persephone-Alexandrina of the Long Afternoon', waiting: 128, failing: true, unreadElsewhere: true },
   parameters: env({ width: 'narrow', shell: { presence: { state: 'tool', detail: 'household_promote_with_a_long_tool_name', since: Date.now() - 140_000 }, connection: 'connected' } }),
 };
+
+// Her runner's chip (brain#158), when her turns run on one.
+export const RunnerOnline: Story = { args: { runner: { tone: 'online', text: 'Runner online' } } };
+export const RunnerOffline: Story = { args: { runner: { tone: 'offline', text: 'Runner offline since 13:40 · holding 2' } } };
+export const RunnerLimited: Story = { args: { runner: { tone: 'limited', text: 'Runner limited until 15:00' } } };

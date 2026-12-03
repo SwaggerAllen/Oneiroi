@@ -318,6 +318,20 @@ defmodule Oneiroi.AgathosDaimon.Residents do
     end
   end
 
+  @doc "Sets what her turns run on (brain#154); the brain checks the values and her model first."
+  def set_runtime(id, %{runtime: runtime, backend: backend, offline: offline}, %Actor{} = actor) do
+    command = %Commands.SetRuntime{
+      actor: actor,
+      at: Clock.now(),
+      id: id,
+      runtime: runtime,
+      backend: backend,
+      offline: offline
+    }
+
+    with {:ok, _} <- Router.dispatch_sited(command), do: :ok
+  end
+
   defp zone_ok(zone) when is_binary(zone) do
     case DateTime.shift_zone(~U[2026-01-01 00:00:00Z], zone) do
       {:ok, _} ->

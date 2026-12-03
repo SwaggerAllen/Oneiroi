@@ -1105,3 +1105,24 @@ The witness asked for the single turn to be off, not hidden, outside a successio
 
 ## #153
 A resident judge who is told a thread exists on her page should be able to read it with her tools, and one who asks for a thread that cannot exist should be told the rule, not handed an unknown step.
+
+## #154
+Andrew's subscription can run opus where the platform's API would bill for it, and only on his machine (dioscuri#4), so where her turns run belongs beside her model and her adapters, set by the one who pays for each side. A runner can only run what its backend can, so a model it cannot run is refused by name rather than routed and failed; a backend field leaves room for a second CLI (ChatGPT's) without a second contract.
+
+## #155
+The reader showed the pattern holds: a role token on the witness's machine, never in the model's hands. One token reaching both the runner routes and the brain's tools keeps the turn the runner started and the tool calls inside it on one adapter, so kumbukumbu#41's attribution needs nothing new.
+
+## #156
+Declaring the routes and their shapes before either side was built let the platform and the daemon be built at once against the same names, as the server/client split asks. Opening the turn in its own task, by the function the platform's turn opens with, makes the runner's context the platform's by construction rather than by a second assembly kept in step; the parity test is there to catch the rendering drifting from what the provider is sent.
+
+## #157
+A laptop sleeps mid-turn. A lease is the smallest thing that gives the turn back without a second runner or a person noticing, and bounding the lapses keeps a turn that kills its runner every time from looping forever while still saying so the way any failed turn does.
+
+## #158
+Andrew wants nothing accepted while his laptop is off; others will want the API meanwhile. One setting with two answers covers both (#160), and treating a rate limit as a short absence means the plan's limit degrades the way sleep does instead of failing turns. The online and offline notice is pushed so the header's chip needs no poll, as pages are pushed to and not polled. A turn its job waits on keeps the job's own bound, since a runner's absence is not her failure to answer.
+
+## #159
+A fresh run each turn keeps her context in one place, the platform's, the same whichever runtime answers; a resumed backend session would compact on its own terms and drift from what the platform says she was given. Priced at the catalog's API price and counted as any call (#160), a runner turn keeps every budget line meaning what it says, free time's above all, and its `runtime` keeps spend honest about which of it the subscription paid.
+
+## #160
+Each question changed what the build would do, and none was the builder's to settle. Answered by the witness the same afternoon: one offline setting because he means to run without fallbacks and a third value was a choice nobody wanted; the exact version because a floating alias let the model change under her without a pin change, which the pin exists to prevent; the usage kept because spend should be legible; and free time priced as an equivalent because a subscription turn costing the ledger nothing would have left her free time unbounded, the one thing its budget line is for.

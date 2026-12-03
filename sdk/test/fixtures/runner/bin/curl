@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# A fake curl for the runner's test: answers each request from
+# $FAKE_ROUTES/<METHOD>_<last path segment> (first line the status, the
+# rest the body; a missing file answers 404) and logs each request, one
+# JSON line, to $FAKE_LOG: method, path, body, whether the token came on
+# stdin, and every argument (so the test sees the token on none).
+set -u
+method=GET out="" body="" url="" args=("$@")
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -X) method="$2"; shift 2 ;;
+    -o) out="$2"; shift 2 ;;
+    --data-binary) body="${2#@}"; shift 2 ;;
+    -H | -w | --max-time | -K) shift 2 ;;
+    -sS) shift ;;
+    *) url="$1"; shift ;;
+  esac
+done
+config="$(cat)"
+path="${url#*://*/}"
+path="/${path%%\?*}"
+seg="${path##*/}"
+data=""
+[ -n "$body" ] && data="$(cat "$body")"
+jq -cn --arg m "$method" --arg p "$path" --arg b "$data" --arg c "$config" \
+  --arg a "$(printf '%s\n' "${args[@]}")" \
+  '{method: $m, path: $p, body: (try ($b | fromjson) catch $b), auth_on_stdin: ($c | test("Authorization: Bearer ")), args: ($a | split("\n"))}' \
+  >> "$FAKE_LOG"
+f="$FAKE_ROUTES/${method}_$seg"
+if [ -f "$f" ]; then
+  status="$(head -1 "$f")"
+  tail -n +2 "$f" > "${out:-/dev/null}"
+else
+  status=404
+  : > "${out:-/dev/null}"
+fi
+printf '%s' "$status"

@@ -12,7 +12,17 @@ defmodule OneiroiWeb.Routes.Brain do
   def routes do
     [
       {:witness, :get, "/residents/:id/needs_you", :NeedsYouController, :index},
-      {:witness, :get, "/residents/:id/waiting_on_her", :NeedsYouController, :waiting_on_her}
+      {:witness, :get, "/residents/:id/waiting_on_her", :NeedsYouController, :waiting_on_her},
+      # The runner's contract (brain#154 to #160), 501 until built.
+      {:witness, :get, "/residents/:id/runtime", :RunnerController, :runtime},
+      {:witness, :put, "/residents/:id/runtime", :RunnerController, :set_runtime},
+      {:witness, :get, "/residents/:id/runner/next", :RunnerController, :next},
+      {:witness, :post, "/residents/:id/runner/heartbeat", :RunnerController, :heartbeat},
+      {:witness, :post, "/residents/:id/runner/turns/:ref/start", :RunnerController, :start},
+      {:witness, :post, "/residents/:id/runner/turns/:ref/status", :RunnerController, :status},
+      {:witness, :post, "/residents/:id/runner/turns/:ref/complete", :RunnerController,
+       :complete},
+      {:witness, :post, "/residents/:id/runner/turns/:ref/failed", :RunnerController, :failed}
     ]
   end
 end
