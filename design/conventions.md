@@ -601,6 +601,12 @@ and nothing of it is compiled into any other build:
   transactions writing one row wait on each other until a test times
   out; a new table of that kind is added to the list or its tests stay
   sync.
+- **A node-wide cache ages its entries on the monotonic clock**, never
+  on `Oneiroi.Apsu.Clock`: under the suite each test's fake clock is its
+  own, and a sweep run against the writer's clock dropped every other
+  test's entries once one test's clock stood hours ahead
+  (`Oneiroi.Kumbukumbu.TurnReads`, 2026-12-03). An entry's lifetime in a
+  cache is the node's, not an instant of a resident's life.
 - **A setting is changed for the test, not the store**:
   `configure/1` (or `configure_values/1` over a map built from the
   store) reaches the test and its `$callers`; `:persistent_term.put` on
