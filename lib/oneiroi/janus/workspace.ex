@@ -39,13 +39,26 @@ defmodule Oneiroi.Janus.Workspace do
   alias Oneiroi.Seshat
 
   # The envelope and the pool are one page, one thread (the witness,
-  # 2026-11-28): the envelope is the pool's first event.
-  @steps ~w(pool questions c0)
+  # 2026-11-28): the envelope is the pool's first event. Which steps have
+  # a thread is `Readers`' (janus#138); these have none, and say why
+  # (janus#139; the witness, 2026-12-03, on the proposal "open a thread
+  # wherever talk doesn't break the step's rules; grey out Chat on
+  # judging ... and the encounter": "lets do that").
+  @no_thread %{
+    "judging" =>
+      "Judging has no thread: each judge judges blind, in a sealed thread of their own, until every judgment is in and who answered is revealed, so nothing about it is said in common before then.",
+    "encounter" =>
+      "The encounter has no thread: it is hers and the nominee's alone, each side speaking in a thread of its own, and nothing of it enters any other thread."
+  }
 
   @text_chars 4_000
 
-  @doc "The steps a workspace has a thread for."
-  def steps, do: @steps
+  @doc "The steps a workspace has a thread for (janus#138)."
+  def steps, do: Readers.steps()
+
+  @doc "Why a step has no thread, in plain words (janus#139), or nil for one that has one or is no step."
+  @spec no_thread(String.t()) :: String.t() | nil
+  def no_thread(step), do: Map.get(@no_thread, step)
 
   # ---- the stage ----
 
@@ -279,7 +292,8 @@ defmodule Oneiroi.Janus.Workspace do
   """
   @spec thread(String.t(), String.t(), Actor.t()) :: {:ok, [map()]} | {:error, term()}
   def thread(resident_id, step, %Actor{} = viewer) do
-    with {:ok, %{entries: entries}} <- thread_view(resident_id, step, viewer),
+    with :ok <- has_thread(step),
+         {:ok, %{entries: entries}} <- thread_view(resident_id, step, viewer),
          do: {:ok, entries}
   end
 
@@ -288,11 +302,23 @@ defmodule Oneiroi.Janus.Workspace do
   `recipients`, whom a message may be sent to (her first, then her
   resident judges; empty when it takes none); `round`, its rounds
   (`open`, and the live `turn`: whose, by name, since when); `open`,
-  whether it takes messages now (janus#131). The room's takes none here:
-  its acts are its own.
+  whether it takes messages now (janus#131, #140); `thread`, true. The
+  room's takes none here: its acts are its own. A step with no thread
+  (judging, the encounter, janus#139) answers `%{thread: false, why}` to
+  anyone who reads her succession's overview.
   """
   @spec thread_view(String.t(), String.t(), Actor.t()) :: {:ok, map()} | {:error, term()}
   def thread_view(resident_id, step, %Actor{} = viewer) do
+    case no_thread(step) do
+      nil ->
+        a_thread_view(resident_id, step, viewer)
+
+      why ->
+        with {:ok, _row} <- readable(resident_id, viewer), do: {:ok, %{thread: false, why: why}}
+    end
+  end
+
+  defp a_thread_view(resident_id, step, viewer) do
     with :ok <- thread_step_ok(step),
          {:ok, row} <- may_read(resident_id, step, viewer) do
       names = names(resident_id)
@@ -302,6 +328,7 @@ defmodule Oneiroi.Janus.Workspace do
 
       {:ok,
        %{
+         thread: true,
          entries: entries,
          recipients: if(open, do: ThreadPort.recipients(ws, thread_path(step)), else: []),
          round: round(ws, step, names),
@@ -376,10 +403,25 @@ defmodule Oneiroi.Janus.Workspace do
     end
   end
 
-  defp message_step_ok(step) when step in @steps, do: :ok
+  defp message_step_ok(step) do
+    cond do
+      step in steps() ->
+        :ok
 
-  defp message_step_ok(_step),
-    do: {:error, Error.new(:janus_step_invalid, :janus_message_step, steps: @steps)}
+      why = no_thread(step) ->
+        {:error, Error.new(:janus_step_no_thread, :janus_message_no_thread, step: step, why: why)}
+
+      true ->
+        {:error, Error.new(:janus_step_invalid, :janus_message_step, steps: steps())}
+    end
+  end
+
+  defp has_thread(step) do
+    case no_thread(step) do
+      nil -> :ok
+      why -> {:error, Error.new(:janus_step_no_thread, :janus_thread_no_thread, step: step, why: why)}
+    end
+  end
 
   defp message_text(text) when is_binary(text) do
     trimmed = String.trim(text)
@@ -438,14 +480,12 @@ defmodule Oneiroi.Janus.Workspace do
 
   defp entry_text(e, _names), do: e.text
 
-  defp thread_step_ok(step) when step in ["pool", "questions", "c0", "deliberation"], do: :ok
-
-  defp thread_step_ok(_step),
-    do:
-      {:error,
-       Error.new(:janus_step_invalid, :janus_thread_step,
-         steps: ~w(pool questions c0 deliberation)
-       )}
+  defp thread_step_ok(step) do
+    if step in ["deliberation" | steps()],
+      do: :ok,
+      else:
+        {:error, Error.new(:janus_step_invalid, :janus_thread_step, steps: steps() ++ ["deliberation"])}
+  end
 
   # Her, her panel, her witness; the room leaves her out (the witness,
   # 2026-11-28). Who reads a thread is `Readers`' rule (janus#120), the
@@ -465,7 +505,8 @@ defmodule Oneiroi.Janus.Workspace do
   @doc "Who reads one thread of her workspace, for `viewer` (janus#120): its readers by name and the line saying so."
   @spec readers(String.t(), String.t(), Actor.t()) :: {:ok, map()} | {:error, term()}
   def readers(resident_id, step, %Actor{} = viewer) do
-    with :ok <- thread_step_ok(step),
+    with :ok <- has_thread(step),
+         :ok <- thread_step_ok(step),
          {:ok, _row} <- may_read(resident_id, step, viewer),
          do: {:ok, Readers.view(resident_id, step, party(viewer))}
   end
@@ -573,8 +614,7 @@ defmodule Oneiroi.Janus.Workspace do
   defp thread_sizes(resident_id, row, audience) do
     counts = Scope.resident(resident_id, fn -> Store.thread_counts(row.episode) end)
 
-    steps =
-      if audience == "judge", do: ~w(pool questions c0 deliberation), else: ~w(pool questions c0)
+    steps = if audience == "judge", do: steps() ++ ["deliberation"], else: steps()
 
     # A step's count is its thread's, the workspace's and what came before
     # (janus#104); the room's the table's.

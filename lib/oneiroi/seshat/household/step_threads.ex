@@ -17,9 +17,9 @@ defmodule Oneiroi.Seshat.Household.StepThreads do
   turns written before (a private one's words were never written), and
   every reply since, a reply sent to one resident a turn.
 
-  The room is never written here (janus#16, #54): only the three steps'
-  ids are taken, and the seal guard refuses a room's or a deliberation's
-  path besides (#115).
+  The room is never written here (janus#16, #54): only the steps' ids
+  above are taken, and the seal guard refuses a room's, a deliberation's,
+  a judging's or an encounter's path besides (#115, #126).
 
   Its public functions are reached through `Oneiroi.Seshat`.
   """
@@ -33,7 +33,23 @@ defmodule Oneiroi.Seshat.Household.StepThreads do
 
   @platform %{name: "Oneiroi", email: "oneiroi@records.invalid"}
   @trunk "trunk.md"
-  @steps %{"pool" => "The pool", "questions" => "The questions", "c0" => "C0"}
+  # Every step with a thread (janus#138, seshat#126): judging and the
+  # encounter have none, and the room is never here.
+  @steps %{
+    "pool" => "The pool",
+    "questions" => "The questions",
+    "c0" => "C0",
+    "judges" => "The judges",
+    "screening" => "Screening",
+    "results" => "The results",
+    "evidence" => "Her evidence and nomination",
+    "farewell" => "The farewell",
+    "outcome" => "The outcome"
+  }
+
+  @doc "The steps a succession's workspace holds a thread for (seshat#126)."
+  @spec steps() :: [String.t()]
+  def steps, do: Map.keys(@steps)
 
   @doc "A step's thread's path in the workspace."
   @spec path(String.t()) :: String.t()
@@ -211,7 +227,7 @@ defmodule Oneiroi.Seshat.Household.StepThreads do
   defp by_kind("witness:" <> _), do: "witness"
   defp by_kind(_none), do: "platform"
 
-  # The three steps alone: the room is the succession's, never here.
+  # The steps above alone: the room is the succession's, never here.
   defp step_ok(step) when is_map_key(@steps, step), do: :ok
 
   defp step_ok(_step),

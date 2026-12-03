@@ -966,6 +966,54 @@ defmodule Oneiroi.Janus.Successions do
   defp still_today?(resident_id, _for),
     do: match?(%{state: state} when state in ["open", "forked"], status(resident_id))
 
+  @doc """
+  The nominee's reading wake failed (janus#141): logged, and raised on
+  the operator's queue (apsu#31) once for the attempt, naming her
+  succession, the attempt, the nominee and what failed, by its kind;
+  never the note, and never read from the copy's session. Cleared when
+  the nominee joins (`Steps.Encounter`).
+  """
+  @spec reading_failed(String.t(), String.t(), term()) :: :ok
+  def reading_failed(resident_id, attempt, reason) do
+    row = status(resident_id)
+    episode = row && row.episode
+    model = row && row.nominee
+    name = resident_name(resident_id)
+    kind = failure_kind(reason)
+
+    Logger.error(
+      "janus: the nominee's reading wake failed (#{name}'s succession ##{episode}, attempt #{attempt})",
+      error_kind: :janus_reading_failed,
+      error_site: :janus_reading_wake_failed,
+      error_cause: kind
+    )
+
+    {:ok, _number} =
+      Oneiroi.Apsu.raise_operator_item(
+        %{
+          what:
+            "The nominee's reading wake failed: #{name}'s succession ##{episode}, attempt #{attempt}",
+          why:
+            "The nominee (#{model || "the copy"}) was woken to read C0 and her packet before it is asked to join, and that turn failed (#{kind}). The copy has not been shown them: a failed turn keeps no note (brain#45) and the wake runs once (janus#56), though the disclosure log records the serving. Once the encounter is underway, her witness's turn there serves the reading again (janus#136); before the nominee joins, nothing resends it.",
+          key: Oneiroi.Janus.Steps.Encounter.reading_key(resident_id, episode, attempt)
+        },
+        "platform"
+      )
+
+    :ok
+  end
+
+  defp failure_kind(%{kind: kind}) when is_atom(kind), do: Atom.to_string(kind)
+  defp failure_kind(kind) when is_atom(kind), do: Atom.to_string(kind)
+  defp failure_kind(_reason), do: "a failure"
+
+  defp resident_name(resident_id) do
+    case AgathosDaimon.fetch(resident_id) do
+      {:ok, %{name: name}} -> name
+      :error -> resident_id
+    end
+  end
+
   @doc "She freezes C0, with her note."
   @spec freeze_c0(String.t(), String.t(), Actor.t()) :: :ok | {:error, term()}
   def freeze_c0(resident_id, note, actor) do

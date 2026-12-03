@@ -102,9 +102,9 @@ defmodule Oneiroi.Seshat.Household.Replies do
 
   # A succession's step thread is opened by its first word, when its
   # platform lines have not opened it yet (seshat#125).
-  defp step_thread(%Workspace{kind: :succession} = w, "threads/step-" <> step)
-       when step in ~w(pool questions c0),
-       do: StepThreads.open(w.id, step)
+  defp step_thread(%Workspace{kind: :succession} = w, "threads/step-" <> step) do
+    if step in StepThreads.steps(), do: StepThreads.open(w.id, step), else: :ok
+  end
 
   defp step_thread(_w, _thread), do: :ok
 

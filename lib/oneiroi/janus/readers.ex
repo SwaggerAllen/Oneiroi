@@ -11,9 +11,11 @@ defmodule Oneiroi.Janus.Readers do
   descriptions; `line/3` in a tool's answer after a post, in the wake that
   opens a thread, and as the client's "Who reads this", `view/3`). Places:
 
-  - `pool`, `questions`, `c0`: a step's thread in her succession's
-    workspace (janus#54, #104): her, her witness and the judges on her
-    panel, who are its workspace's roster (janus#102).
+  - `pool`, `questions`, `c0`, and since janus#138 `judges`,
+    `screening`, `results`, `evidence`, `farewell` and `outcome`: a
+    step's thread in her succession's workspace (janus#54, #104): her,
+    her witness and the judges on her panel, who are its workspace's
+    roster (janus#102). Judging and the encounter have none (janus#139).
   - `deliberation`: the panel's room (janus#16): the judges on her panel,
     never her.
   - `channel`: her questions to the panel and their answers (janus#18):
@@ -38,19 +40,31 @@ defmodule Oneiroi.Janus.Readers do
   alias Oneiroi.Janus.Store
   alias Oneiroi.Scope
 
-  @steps ~w(pool questions c0)
+  # Every step with a thread of its own (janus#138): where talk breaks no
+  # rule of the step. Judging (its judges blind until the reveal) and the
+  # encounter (hers and the nominee's alone) have none (janus#139), and
+  # the room is its own thread (janus#16).
+  @step_where %{
+    "pool" => "the pool's thread",
+    "questions" => "the questions' thread",
+    "c0" => "C0's thread",
+    "judges" => "the judges' thread",
+    "screening" => "the screening's thread",
+    "results" => "the results' thread",
+    "evidence" => "the thread of her evidence and nomination",
+    "farewell" => "the farewell's thread",
+    "outcome" => "the outcome's thread"
+  }
+  @steps ~w(pool questions c0 judges screening results evidence farewell outcome)
   @places @steps ++ ~w(deliberation channel packet judging encounter)
 
-  @rules %{
-    "pool" => [:her, :witness, :panel],
-    "questions" => [:her, :witness, :panel],
-    "c0" => [:her, :witness, :panel],
-    "deliberation" => [:room],
-    "channel" => [:her, :room],
-    "packet" => [:her],
-    "judging" => [:judge],
-    "encounter" => [:her, :nominee]
-  }
+  @rules Map.merge(Map.new(@steps, &{&1, [:her, :witness, :panel]}), %{
+           "deliberation" => [:room],
+           "channel" => [:her, :room],
+           "packet" => [:her],
+           "judging" => [:judge],
+           "encounter" => [:her, :nominee]
+         })
 
   # Who a role is, in the third person of her succession.
   @roles %{
@@ -63,10 +77,7 @@ defmodule Oneiroi.Janus.Readers do
   }
 
   # Who does not read it, said beside who does: the boundary is the point.
-  @never %{
-    "pool" => "never the house beyond them",
-    "questions" => "never the house beyond them",
-    "c0" => "never the house beyond them",
+  @never Map.merge(Map.new(@steps, &{&1, "never the house beyond them"}), %{
     "deliberation" => "never her, and never the house beyond them",
     "channel" => "never the house beyond them",
     "packet" =>
@@ -75,18 +86,19 @@ defmodule Oneiroi.Janus.Readers do
       "nobody else reads its words; the judgments recorded from it reach the panel's room once judging closes, and an argued one reaches her, attributed, after the room",
     "encounter" =>
       "each side speaks in a thread of its own, its words carried whole to the other; nobody else reads it, and at its end it is filed in her own repository as it happened"
-  }
+  })
 
-  @where %{
-    "pool" => "the pool's thread",
-    "questions" => "the questions' thread",
-    "c0" => "C0's thread",
+  @where Map.merge(@step_where, %{
     "deliberation" => "the panel's room",
     "channel" => "the channel between her and her panel",
     "packet" => "her sealed packet thread",
     "judging" => "a sealed judging thread",
     "encounter" => "the encounter"
-  }
+  })
+
+  @doc "Every step with a thread of its own in her workspace (janus#138), in the walk's order."
+  @spec steps() :: [String.t()]
+  def steps, do: @steps
 
   @doc "Every place a succession is written in."
   @spec places() :: [String.t()]

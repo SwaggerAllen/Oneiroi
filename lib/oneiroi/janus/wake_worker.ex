@@ -44,6 +44,15 @@ defmodule Oneiroi.Janus.WakeWorker do
   # judging turn hands back its units, a room turn ends (janus#63).
   defp ended(:ended, for, owner, args), do: Successions.turn_ended(owner, for, args)
 
+  # The nominee's reading turn failed (janus#141): its note is not kept
+  # (brain#45) and the wake runs once (janus#56), so nothing else would
+  # say so. Said where the operator reads, by what failed, never by what
+  # the note held; the job still fails as before.
+  defp ended({:error, reason} = failed, "nominee:" <> attempt, owner, _args) do
+    :ok = Successions.reading_failed(owner, attempt, reason)
+    done(failed)
+  end
+
   defp ended(result, _for, _owner, _args), do: done(result)
 
   defp done(:ended), do: :ok

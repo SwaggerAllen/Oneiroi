@@ -56,6 +56,7 @@ defmodule OneiroiWeb.SuccessionJSON do
       "CatalogModel" => catalog_model_schema(),
       "WorkspaceOverview" => workspace_overview_schema(),
       "ThreadEntry" => thread_entry_schema(),
+      "StepNoThread" => step_no_thread_schema(),
       "ThreadRecipient" => thread_recipient_schema(),
       "ThreadRound" => thread_round_schema()
     }
@@ -1232,6 +1233,21 @@ defmodule OneiroiWeb.SuccessionJSON do
         },
         description: "Her succession's workspace overview as you may read it (janus#49, #54)."
       )
+
+  defp step_no_thread_schema do
+    %Schema{
+      type: :object,
+      additionalProperties: false,
+      required: [:thread, :why],
+      properties: %{
+        thread: %Schema{type: :boolean, enum: [false]},
+        why: %Schema{type: :string, description: "why the step has no thread, in plain words"}
+      },
+      title: "StepNoThread",
+      description:
+        "A step with no thread (janus#139): judging, its judges blind until the reveal, and the encounter, hers and the nominee's alone."
+    }
+  end
 
   defp thread_entry_schema,
     do:
