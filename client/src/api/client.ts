@@ -68,7 +68,11 @@ import type {
   Turn,
   SendTo,
   StepEntry,
-  StepThreadView,
+  OpsResident,
+  SnapshotRebuild,
+  SnapshotVerify,
+  StepThreadAnswer,
+  ThreadRead,
   ThreadStep,
   Party,
   WorkspaceOverview,
@@ -683,6 +687,13 @@ export const api = {
   issueInvite: (sku: InviteRequest) => call<{ id: string; code: string }>('POST', '/v1/platform/invites', sku),
   revokeInvite: (id: string, note: string) => call<void>('DELETE', `/v1/platform/invites/${id}`, { note }),
   residents: () => call<Resident[]>('GET', '/v1/residents'),
+  // A resident's snapshot (client#25, agathos-daimon#70 on), the operator's:
+  // verify folds the whole stream in memory and compares, writing nothing;
+  // rebuild discards the saved snapshot and records a fresh one at the head.
+  // Every resident on the platform, the operator's (client#25), by household then name.
+  opsResidents: () => call<{ residents: OpsResident[] }>('GET', '/v1/ops/residents'),
+  verifySnapshot: (residentId: string) => call<SnapshotVerify>('POST', `/v1/ops/residents/${residentId}/snapshot/verify`),
+  rebuildSnapshot: (residentId: string) => call<SnapshotRebuild>('POST', `/v1/ops/residents/${residentId}/snapshot/rebuild`),
   // The short first door (F3): begin someone new, or bring someone from a repository.
   // The creation flow (agathos-daimon#36): the gifts, and the identity files they write.
   gifts: () => call<Gift[]>('GET', '/v1/creation/gifts'),
@@ -1268,7 +1279,8 @@ export const api = {
   // Her succession's workspace and its threads (janus#49, #54).
   successionWorkspace: (residentId: string) => call<{ workspace: WorkspaceOverview | null }>('GET', `/v1/residents/${residentId}/succession/workspace`),
   // Its entries, who a message may go to, and its round (client#18, the threads contract).
-  successionThread: (residentId: string, step: ThreadStep) => call<StepThreadView>('GET', `/v1/residents/${residentId}/succession/workspace/threads/${step}`),
+  // Judging and the encounter answer `{ thread: false, why }` (client#23).
+  successionThread: (residentId: string, step: ThreadRead) => call<StepThreadAnswer>('GET', `/v1/residents/${residentId}/succession/workspace/threads/${step}`),
   /**
    * A message in a step's thread (client#18): `all` is her witness's reply
    * there, starting a round under house rules; a resident's id is a single

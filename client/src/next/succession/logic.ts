@@ -1,4 +1,4 @@
-import type { Category, JudgingAnswer, JudgingUnit, ModelCounts, NeedsYouEntry, SuccessionArchive, Party, Preparation, Room, RoomJudgment, ScreeningCounts, Succession, SuccessionState } from '../../api/types';
+import type { Category, StepNoThread, StepThreadAnswer, ThreadRead, JudgingAnswer, JudgingUnit, ModelCounts, NeedsYouEntry, SuccessionArchive, Party, Preparation, Room, RoomJudgment, ScreeningCounts, Succession, SuccessionState } from '../../api/types';
 import { documentPath, RECORD_KINDS } from '../chat/cite';
 import { formatSettings, type Location } from '../state/routes';
 
@@ -166,8 +166,12 @@ export const WALK: readonly { page: string; name: string; to: string }[] = [
   { page: 'outcome', name: 'Outcome', to: 'the outcome' },
 ];
 
-/** The pages that are steps: each has its Chat, Overview and Step tabs (deliberation its own four). */
-export const STEP_PAGES: readonly string[] = WALK.slice(2).map((w) => w.page);
+/**
+ * The pages that are steps: each has its Chat, Overview and Step tabs
+ * (client#20). Screening is one with no page of its own (client#23): it
+ * has its Chat and its Overview, and its Step is greyed.
+ */
+export const STEP_PAGES: readonly string[] = [...WALK.slice(2).map((w) => w.page), 'screening'];
 
 /** The step a path belongs to: its first segment, or the results' for Ready. */
 export const stepOf = (path: string): string => {
@@ -178,21 +182,65 @@ export const stepOf = (path: string): string => {
 /** Whether a path is one of the steps' pages (and so carries the step's tabs). */
 export const isStep = (path: string): boolean => path !== '' && STEP_PAGES.includes(stepOf(path));
 
+/** A step's name in words, from the walk; screening's own. */
+export const stepName = (page: string): string | undefined => (page === 'screening' ? 'Screening' : WALK.find((w) => w.page === page)?.name);
+
 /** A step page's three tabs (client#20): its Chat, the Overview, and the Step itself. */
 export type StepTab = 'chat' | 'overview' | 'step';
 
 /** The tab a step path names: `pool/chat`, `pool/overview`, else the step. `thread` is chat's old name. */
 export function tabOf(path: string): StepTab {
   const [first, second] = path.split('/');
-  // Deliberation keeps its own four tabs, its Thread among them.
+  // Deliberation keeps its own four tabs, its Thread among them: it is timed, so nothing leads away from it (client#24).
   if (first === 'deliberation') return 'step';
   if (second === 'chat' || second === 'thread') return 'chat';
   if (second === 'overview') return 'overview';
   return 'step';
 }
 
-/** The path of a step's tab: `pool`, `pool/chat`, `pool/overview`. */
-export const tabPath = (step: string, tab: StepTab): string => (tab === 'step' ? (step === 'deliberation' ? 'deliberation/thread' : step) : `${step}/${tab}`);
+/**
+ * The path of a step's tab: `pool`, `pool/chat`, `pool/overview`.
+ * Deliberation's Chat and Step are its room's Thread tab, and its
+ * Overview the Overview alone: it has no Overview tab of its own (client#24).
+ */
+export const tabPath = (step: string, tab: StepTab): string => {
+  if (step === 'deliberation') return tab === 'overview' ? 'overview' : 'deliberation/thread';
+  return tab === 'step' ? step : `${step}/${tab}`;
+};
+
+/**
+ * The thread a step's Chat reads (client#23, janus#138 on): the judging
+ * page's is `judging`; deliberation has none (its Thread tab is its
+ * Chat); every other step's is its page.
+ */
+export const threadOf = (page: string): ThreadRead | null => {
+  if (page === 'judge') return 'judging';
+  return (THREAD_READS as readonly string[]).includes(page) ? (page as ThreadRead) : null;
+};
+
+/** Every step thread the server answers for (client#23): the open ones, and judging and the encounter, which answer that they have none. */
+export const THREAD_READS: readonly ThreadRead[] = ['judges', 'pool', 'questions', 'c0', 'screening', 'judging', 'results', 'evidence', 'encounter', 'farewell', 'outcome'];
+
+/** Whether a thread's read said the step has none (client#23). */
+export const hasNoThread = (a: StepThreadAnswer | undefined): a is StepNoThread => !!a && 'thread' in a && a.thread === false;
+
+/** The steps with no thread (client#23): their Chat is greyed with the server's why. */
+export const NO_THREAD: readonly ThreadRead[] = ['judging', 'encounter'];
+
+/**
+ * Where the bar's tabs go from a page (client#24): on a step's own page,
+ * that step; anywhere else (About, Configuration, the log, her side, the
+ * Overview alone), the step now. Null before the fork, when no step is open.
+ */
+export function barStep(path: string, now: string | null): string | null {
+  return isStep(path) ? stepOf(path) : now;
+}
+
+/** The tab a page has open in the bar: a step page's own, the Overview alone's, none elsewhere. */
+export function barActive(path: string): StepTab | null {
+  if (isStep(path)) return tabOf(path);
+  return path.split('/')[0] === 'overview' ? 'overview' : null;
+}
 
 /** Whether a walk page has been reached: About and Configuration always; a step once the server says done or now. */
 export function reached(page: string, s: Succession | null | undefined): boolean {
@@ -202,7 +250,12 @@ export function reached(page: string, s: Succession | null | undefined): boolean
   return !!step && (step.kind === 'done' || step.kind === 'now');
 }
 
-const walkAt = (path: string): number => (path === '' ? 0 : WALK.findIndex((w) => w.page !== '' && w.page === stepOf(path)));
+// Screening sits after C0 in the walk without a place of its own: Next from it is Judging, Back C0.
+const walkAt = (path: string): number => {
+  if (path === '') return 0;
+  const step = stepOf(path) === 'screening' ? 'c0' : stepOf(path);
+  return WALK.findIndex((w) => w.page !== '' && w.page === step);
+};
 
 /** A way along the walk: where it goes, its name, and, when it is not reached yet, what it waits on. */
 export interface WalkLink {
@@ -244,6 +297,7 @@ export function backOf(path: string, _s?: Succession | null): WalkLink | null {
   if (path === '') return null;
   const [first] = path.split('/');
   if (first === 'ready' || (first === 'results' && path !== 'results' && tabOf(path) === 'step')) return { page: 'results', name: 'Results', open: true };
+  if (first === 'screening') return { page: 'c0', name: 'C0', open: true };
   const at = walkAt(path);
   const prev = at <= 0 ? WALK[0] : WALK[at - 1];
   return { page: tabPath(prev.page, 'step'), name: prev.name, open: true };
@@ -258,10 +312,10 @@ export function walkLabel(path: string, s: Succession | null | undefined): strin
   if (step === 'log') return 'Disclosure log';
   if (step === 'hers') return 'Her side';
   if (step === 'workspace') return 'Workspace';
-  const n = s?.progress.steps.find((x) => x.page === step)?.n;
+  const n = s?.progress.steps.find((x) => (step === 'screening' ? x.key === 'screening' : x.page === step))?.n;
   const last = s?.progress.steps.length ? s.progress.steps[s.progress.steps.length - 1].n : 12;
   const at = n === undefined ? '' : `${n} of ${last}`;
-  const name = WALK.find((w) => w.page === step)?.name;
+  const name = stepName(step);
   return tabOf(path) === 'chat' && name ? `${at} · ${name}` : at;
 }
 
@@ -273,9 +327,23 @@ export function nowPage(s: Succession | null | undefined): string | null {
   return now?.page ?? null;
 }
 
-/** Where the whole succession is read from a step (the banner, the Subjects row): the now step's Overview, or the Overview on its own. */
+/**
+ * The step the succession is on now, as the bar names it (client#24):
+ * screening while it screens, though it has no page; else `nowPage`.
+ */
+export function nowStep(s: Succession | null | undefined): string | null {
+  if (!s || locked(s)) return null;
+  if (s.progress.steps.find((x) => x.kind === 'now')?.key === 'screening') return 'screening';
+  return nowPage(s);
+}
+
+/**
+ * Where opening the succession lands (client#24; the Subjects row, the
+ * banner, the bell): the Overview tab of the step now, or the Overview
+ * on its own before the fork.
+ */
 export const overviewPath = (s: Succession | null | undefined): string => {
-  const page = nowPage(s);
+  const page = nowStep(s);
   return page ? tabPath(page, 'overview') : 'overview';
 };
 
@@ -354,11 +422,21 @@ export function quietWords(q: { quiet: number; left: number }): string {
 export const isSuccessionNeed = (e: Pick<NeedsYouEntry, 'kind'>) => e.kind.startsWith('succession_');
 
 /**
- * The succession page a bell entry opens: `#/settings/succession/<page>`;
- * the backup's, naming none, opens Configuration where the backup now
- * lives (client#21), any other About.
+ * The succession page a bell entry opens (client#24): the exception to
+ * landing on the Overview (Andrew, 2026-12-03: "it should drop you right
+ * onto that step's page"), the page it names, where you act (the room's
+ * own for deliberation); one naming no step lands on the Overview tab of
+ * the step now (`now`, which the page resolves). The backup's opens
+ * Configuration, where the backup lives (client#21).
  */
-export const needHref = (e: Pick<NeedsYouEntry, 'about'> & { kind?: string }) => formatSettings('succession', needPage(e));
+export const needHref = (e: Pick<NeedsYouEntry, 'about'> & { kind?: string }) => {
+  const page = needPage(e);
+  if (page === 'config') return formatSettings('succession', 'config');
+  return formatSettings('succession', page && STEP_PAGES.includes(stepOf(page)) ? page : NOW);
+};
+
+/** The path that lands on the Overview tab of the step now (client#24), resolved by the page once the succession is read. */
+export const NOW = 'now';
 
 /** The page a bell entry of the succession is about. */
 export const needPage = (e: Pick<NeedsYouEntry, 'about'> & { kind?: string }): string => e.about.page || (e.kind === 'succession_backup' ? 'config' : '');

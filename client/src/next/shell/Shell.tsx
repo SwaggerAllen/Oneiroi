@@ -14,7 +14,6 @@ import { SearchSheet } from './SearchSheet';
 import * as css from './shell.css';
 import { TabBar } from './TabBar';
 import { SuccessionTabs } from '../succession/Tabs';
-import { tabbed } from '../succession/hooks';
 import { SuccessionHeaderEnd } from '../succession/Menu';
 import { useWide } from './useWide';
 
@@ -123,8 +122,8 @@ export function Shell({ residentId, residentName, waiting, failing = false, onRe
           </section>
         )}
       </main>
-      {/* Her succession puts its own tabs in the bar's place, a step's three and deliberation's four; its pages before the steps have none (screen:next-succession). */}
-      {!work && (page === 'succession' ? tabbed(pagePath) && <SuccessionTabs path={pagePath} /> : <TabBar active={tab} onSelect={setTab} house={house} />)}
+      {/* Her succession puts its own tabs in the bar's place on every page of it: Chat, Overview and Step (client#24), the workspace its three (screen:next-succession). */}
+      {!work && (page === 'succession' ? <SuccessionTabs path={pagePath} /> : <TabBar active={tab} onSelect={setTab} house={house} />)}
       {house ? <HouseSearchSheet /> : <SearchSheet residentId={residentId} residentName={residentName} />}
       <Overlays />
     </div>

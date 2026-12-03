@@ -118,6 +118,7 @@ export const badgeFailing = style([badge, { background: status.error, color: '#1
 
 export const tabs = style({
   gridArea: 'tabs',
+  position: 'relative',
   display: 'flex',
   justifyContent: 'space-around',
   padding: '8px 8px max(10px, env(safe-area-inset-bottom))',
@@ -148,7 +149,23 @@ export const tab = style({
   font: `500 11px ${font.ui}`,
   cursor: 'pointer',
   position: 'relative',
-  selectors: { '&[aria-current="page"]': { color: vars.color.witness.accent } },
+  selectors: { '&[aria-current="page"]': { color: vars.color.witness.accent }, '&[aria-disabled="true"]': { color: vars.color.textFaint, cursor: 'default' } },
+});
+/** Why a greyed tab does not open (client#24), above the bar on a phone, beside the rail on a wide screen. */
+export const tabWhy = style({
+  position: 'absolute',
+  left: 8,
+  right: 8,
+  bottom: 'calc(100% + 6px)',
+  margin: 0,
+  padding: '8px 12px',
+  borderRadius: 10,
+  border: `1px solid ${vars.color.border}`,
+  background: vars.color.surfaceRaised,
+  color: vars.color.text,
+  font: `13px ${font.ui}`,
+  zIndex: 2,
+  '@media': { [wide]: { left: 'calc(100% + 8px)', right: 'auto', bottom: 16, width: 260 } },
 });
 /** Something under a tab waits on you: an amber dot by its icon. */
 export const tabMark = style({ position: 'absolute', top: 2, left: 'calc(50% + 8px)', width: 8, height: 8, borderRadius: 4, background: status.warn });

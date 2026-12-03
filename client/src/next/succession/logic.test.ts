@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { RoomJudgment } from '../../api/types';
 import { base, post as roomPost, withProgress } from './fixtures';
-import { answersOf, inFilter, archiveByModel, countsOf, isSuccessionNeed, judgmentReady, backOf, isStep, needHref, nextOf, nextUnjudged, nowPage, overviewPath, panelRows, tabOf, tabPath, tagSlugs, walkLabel, partyName, placeOf, poolNote, quiet, quietWords, underway } from './logic';
+import { barActive, barStep, hasNoThread, nowStep, threadOf, answersOf, inFilter, archiveByModel, countsOf, isSuccessionNeed, judgmentReady, backOf, isStep, needHref, nextOf, nextUnjudged, nowPage, overviewPath, panelRows, tabOf, tabPath, tagSlugs, walkLabel, partyName, placeOf, poolNote, quiet, quietWords, underway } from './logic';
 
 
 // The step list and the state in words are the server's now (slice 6):
@@ -182,9 +182,11 @@ describe("the room's quiet clock", () => {
 
 describe('the bell entries of the succession', () => {
   it('open their page under the succession', () => {
+    // client#24: the step's own page it names (Andrew: "drop you right onto that step's page"), or the step now's Overview.
     expect(needHref({ about: { page: 'deliberation/thread' } })).toBe('#/settings/succession/deliberation/thread');
     expect(needHref({ about: { page: 'c0' } })).toBe('#/settings/succession/c0');
-    expect(needHref({ about: {} })).toBe('#/settings/succession');
+    expect(needHref({ about: { page: 'judge/3' } })).toBe('#/settings/succession/judge/3');
+    expect(needHref({ about: {} })).toBe('#/settings/succession/now');
     expect(needHref({ kind: 'succession_backup', about: {} })).toBe('#/settings/succession/config');
     expect(isSuccessionNeed({ kind: 'succession_goodbye' })).toBe(true);
     expect(isSuccessionNeed({ kind: 'ask' })).toBe(false);
@@ -279,9 +281,43 @@ describe('the step tabs and the bar (client#20)', () => {
     expect(tabOf('pool/thread')).toBe('chat');
     expect(tabOf('encounter/overview')).toBe('overview');
     expect(tabOf('judge/3')).toBe('step');
+    // client#24: deliberation keeps its own four tabs (it is timed); Chat and Step elsewhere open its Thread.
     expect(tabOf('deliberation/thread')).toBe('step');
+    expect(tabOf('deliberation/panel')).toBe('step');
     expect(tabPath('pool', 'chat')).toBe('pool/chat');
+    expect(tabPath('deliberation', 'chat')).toBe('deliberation/thread');
     expect(tabPath('deliberation', 'step')).toBe('deliberation/thread');
+    expect(tabPath('deliberation', 'overview')).toBe('overview');
+  });
+
+  it('reads the thread a step chats in (client#23)', () => {
+    expect(threadOf('judge')).toBe('judging');
+    expect(threadOf('evidence')).toBe('evidence');
+    expect(threadOf('screening')).toBe('screening');
+    expect(threadOf('deliberation')).toBeNull();
+    expect(hasNoThread({ thread: false, why: 'blind' })).toBe(true);
+    expect(hasNoThread({ entries: [] })).toBe(false);
+  });
+
+  it('points the bar at the page\'s own step, else the step now (client#24)', () => {
+    expect(barStep('pool/chat', 'judges')).toBe('pool');
+    expect(barStep('ready', 'deliberation')).toBe('results');
+    expect(barStep('', 'judges')).toBe('judges');
+    expect(barStep('config', 'judges')).toBe('judges');
+    expect(barStep('log', null)).toBeNull();
+    expect(barActive('')).toBeNull();
+    expect(barActive('config')).toBeNull();
+    expect(barActive('overview')).toBe('overview');
+    expect(barActive('judge/2')).toBe('step');
+  });
+
+  it('puts screening after C0 in the walk, a step with no page (client#23)', () => {
+    const screening = withProgress({ ...base, state: 'screening', forked: true, forked_at: 'x' } as const);
+    expect(isStep('screening/chat')).toBe(true);
+    expect(nowStep(screening)).toBe('screening');
+    expect(overviewPath(screening)).toBe('screening/overview');
+    expect(backOf('screening/chat')?.page).toBe('c0');
+    expect(nextOf('screening/overview', screening)?.name).toBe('Judging');
   });
 
   it('knows the steps from the pages around them', () => {

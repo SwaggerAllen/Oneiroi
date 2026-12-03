@@ -6,15 +6,16 @@ import { useShell } from '../state/store';
 import { switchSubject, useSubjectChoice } from '../state/subject';
 import { Chip } from './common';
 import { bellKey, successionKey } from './hooks';
-import { isSuccessionNeed } from './logic';
+import { isSuccessionNeed, overviewPath } from './logic';
 import * as css from './succession.css';
 
 /**
  * Her succession as a workspace of its own in the Subjects sheet,
  * indented under her row (client#21; Andrew's brief, 2026-12-02): listed
  * while one is underway or has an outcome to read, with where it stands
- * and a "Needs you" pill when any of it waits on you. Choosing it opens
- * its pages, About first; choosing her goes back to her chat.
+ * and a "Needs you" pill when any of it waits on you. Choosing it lands
+ * on the Overview tab of the step now (client#24); choosing her goes back
+ * to her chat.
  */
 export function SuccessionRow({ residentId, shown }: { residentId: string; shown: boolean }) {
   const page = useShell((x) => x.page);
@@ -32,11 +33,12 @@ export function SuccessionRow({ residentId, shown }: { residentId: string; shown
   const here = shown && page === 'succession';
   const open = () => {
     setOverlay(null);
-    if (shown) return setPage('succession', '');
+    // Lands on the Overview tab of the step now (client#24).
+    if (shown) return setPage('succession', overviewPath(s));
     switchSubject(() => {
       resetStacks();
       choose(residentId);
-      setPage('succession', '');
+      setPage('succession', overviewPath(s));
     });
   };
   return (

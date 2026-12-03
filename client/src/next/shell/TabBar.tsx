@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { Tab } from '../state/routes';
 import { ChatIcon, RecordsIcon, SoulIcon, TimeIcon } from './icons';
 import * as css from './shell.css';
@@ -29,15 +29,38 @@ export function BottomTabs<K extends string>({
   onSelect,
 }: {
   label: string;
-  /** `mark`: an amber dot when something there waits on you (a succession step, client#20), said in words to a screen reader. */
-  items: { key: K; label: string; icon: ReactNode; mark?: string }[];
-  active: K;
+  /**
+   * `mark`: an amber dot when something there waits on you (a succession step, client#20), said in words to a screen reader.
+   * `off`: greyed, and tapping it says this instead of opening it (a succession step with no thread, client#24).
+   */
+  items: { key: K; label: string; icon: ReactNode; mark?: string; off?: string }[];
+  /** The tab open now, or none (a succession page outside the steps, client#24). */
+  active: K | null;
   onSelect: (key: K) => void;
 }) {
+  const [why, setWhy] = useState<string | null>(null);
+  useEffect(() => {
+    if (!why) return;
+    const t = setTimeout(() => setWhy(null), 6000);
+    return () => clearTimeout(t);
+  }, [why]);
   return (
     <nav className={css.tabs} aria-label={label}>
-      {items.map(({ key, label: name, icon, mark }) => (
-        <button key={key} type="button" className={css.tab} aria-current={active === key ? 'page' : undefined} onClick={() => onSelect(key)}>
+      {why && (
+        <p className={css.tabWhy} role="status">
+          {why}
+        </p>
+      )}
+      {items.map(({ key, label: name, icon, mark, off }) => (
+        <button
+          key={key}
+          type="button"
+          className={css.tab}
+          aria-current={active === key ? 'page' : undefined}
+          aria-disabled={off ? 'true' : undefined}
+          title={off}
+          onClick={() => (off ? setWhy(off) : (setWhy(null), onSelect(key)))}
+        >
           {icon}
           {name}
           {mark && <span className={css.tabMark} role="img" aria-label={mark} />}
