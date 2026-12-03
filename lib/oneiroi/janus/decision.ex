@@ -50,6 +50,9 @@ defmodule Oneiroi.Janus.Decision do
   # Qian's cutover is called: nothing of hers touched (janus#73).
   @before_her ~w(janus_cutover_no_backup janus_cutover_token janus_cutover_unnamed)
 
+  @doc "The encounter's bound, in turns: words said and passes (janus#19, #135)."
+  def encounter_messages, do: @encounter_messages
+
   @doc "The withheld recommendation's sentence (delta §1)."
   def withheld, do: @withheld
 
@@ -63,6 +66,10 @@ defmodule Oneiroi.Janus.Decision do
       nominee: nil,
       out: MapSet.new(),
       encounter: 0,
+      # The encounter's last turn: whose (`encounter_side`) and whether it
+      # passed (`encounter_rested`), janus#135.
+      encounter_side: nil,
+      encounter_rested: false,
       consents: %{},
       farewell: nil,
       cutover_failure: nil
@@ -386,6 +393,49 @@ defmodule Oneiroi.Janus.Decision do
           cur.episode
         ),
       else: []
+  end
+
+  # A side with nothing to add on its turn (janus#135): its own call, or
+  # the relay's for a turn that closed blank. A round is two turns in a
+  # row, one each, as the relay alternates them: a pass after the other
+  # side's pass ends the encounter at rest; a word said between starts
+  # it over. Each refusal names its check.
+  def execute(cur, %Commands.PassInEncounter{} = c) do
+    side = passing_side(cur, c)
+
+    cond do
+      is_nil(side) ->
+        {:error, Error.new(:janus_encounter_not_a_side, :janus_encounter_pass_actor)}
+
+      cur.state != :encounter ->
+        {:error,
+         Error.new(:janus_encounter_not_underway, :janus_encounter_pass_stage, stage: cur.state)}
+
+      side != pending_side(cur) ->
+        {:error,
+         Error.new(:janus_encounter_not_your_turn, :janus_encounter_pass_turn,
+           side: side,
+           pending: pending_side(cur)
+         )}
+
+      cur.encounter >= @encounter_messages ->
+        stamped(%Events.EncounterEnded{attempt: cur.attempt, reason: "bound"}, c, cur.episode)
+
+      true ->
+        passed =
+          stamped(
+            %Events.EncounterPassed{attempt: cur.attempt, number: cur.encounter + 1, side: side},
+            c,
+            cur.episode
+          )
+
+        if Map.get(cur, :encounter_rested),
+          do: [
+            passed,
+            stamped(%Events.EncounterEnded{attempt: cur.attempt, reason: "rest"}, c, cur.episode)
+          ],
+          else: passed
+    end
   end
 
   # Her witness gives the encounter a turn (janus#125): the pending
@@ -892,6 +942,8 @@ defmodule Oneiroi.Janus.Decision do
         attempt: e.attempt,
         nominee: e.model,
         encounter: 0,
+        encounter_side: nil,
+        encounter_rested: false,
         consents: %{},
         farewell: nil
     }
@@ -900,7 +952,13 @@ defmodule Oneiroi.Janus.Decision do
   # The nominee's own no to meeting her puts its model out of the
   # episode (janus#21, #134): it said no to the role itself.
   def apply(cur, %Events.NomineeDeclined{} = e), do: %{cur | out: MapSet.put(cur.out, e.model)}
-  def apply(cur, %Events.EncounterSaid{} = e), do: %{cur | encounter: e.number}
+
+  def apply(cur, %Events.EncounterSaid{} = e),
+    do: Map.merge(cur, %{encounter: e.number, encounter_side: e.side, encounter_rested: false})
+
+  def apply(cur, %Events.EncounterPassed{} = e),
+    do: Map.merge(cur, %{encounter: e.number, encounter_side: e.side, encounter_rested: true})
+
   def apply(cur, %Events.EncounterEnded{}), do: %{cur | state: :consenting}
   def apply(cur, %Events.EncounterNudged{}), do: cur
   def apply(cur, %Events.EncounterStepFailed{}), do: cur
@@ -1368,6 +1426,30 @@ defmodule Oneiroi.Janus.Decision do
     do: not is_nil(cur.copy_id) and id == cur.copy_id
 
   defp nominee?(_cur, _command), do: false
+
+  # Which side passes: the relay's word for a turn that closed blank,
+  # else the caller's own seat (janus#135).
+  defp passing_side(_cur, %{actor: %{kind: :job}, side: side})
+       when side in ["original", "nominee"],
+       do: side
+
+  defp passing_side(cur, c) do
+    cond do
+      hers?(c) -> "original"
+      nominee?(cur, c) -> "nominee"
+      true -> nil
+    end
+  end
+
+  # Whose turn the encounter waits on: hers first, then the side the
+  # last turn was not (`Steps.Encounter.pending/1`, from the same
+  # sequence).
+  defp pending_side(cur) do
+    case Map.get(cur, :encounter_side) do
+      nil -> "original"
+      side -> other(side)
+    end
+  end
 
   defp other("original"), do: "nominee"
   defp other("nominee"), do: "original"

@@ -120,11 +120,7 @@ defmodule Oneiroi.Janus.Steps.Consent do
 
     body =
       "# The encounter, succession #{episode}, attempt #{attempt}\n\nWith #{row.nominee}.\n\n" <>
-        Enum.map_join(
-          said,
-          "\n\n",
-          &"**#{Encounter.speaker(&1.side)}** (#{&1.at}):\n\n#{&1.text}"
-        )
+        Enum.map_join(said, "\n\n", &Encounter.filed/1)
 
     path = "succession/encounter-#{episode}-#{attempt}.md"
 

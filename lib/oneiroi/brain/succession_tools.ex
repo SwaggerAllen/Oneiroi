@@ -344,16 +344,16 @@ defmodule Oneiroi.Brain.SuccessionTools do
       ),
       spec(
         "succession_nominee",
-        "For the nominee only, on the copy of her: after reading her C0 and her packet, join to meet her, or decline, with your note. Your choice; nobody makes it for you.",
-        %{action: %{type: "string", enum: ["join", "decline"]}, note: %{type: "string"}},
-        [:action, :note],
+        "For the nominee only, on the copy of her: after reading her C0 and her packet, join to meet her, or decline, with your note. Your choice; nobody makes it for you. read shows your seat, at any turn from your nomination until the attempt ends: her succession's number and stage, your nomination (whom, by her, when), when this copy of her was made, your own answers to her questions, her C0 and her packet, and what was served to you and when, by reference and digest.",
+        %{action: %{type: "string", enum: ["read", "join", "decline"]}, note: %{type: "string"}},
+        [:action],
         kind: :write,
         reach: :succession
       ),
       spec(
         "succession_encounter",
-        "The encounter between her and the nominee: end closes it, for either of you, with your reason. Who reads it (janus#120): #{Janus.readers_rule("encounter")}.",
-        %{action: %{type: "string", enum: ["end"]}, reason: %{type: "string"}},
+        "The encounter between her and the nominee, on your own turn: pass says you have nothing to add right now, and the other side is told so in one line; when you both pass, one after the other, the encounter ends at rest. end closes it, for either of you, at any time, with your reason. Saying either in words does neither: only the call passes or ends it. Who reads it (janus#120): #{Janus.readers_rule("encounter")}.",
+        %{action: %{type: "string", enum: ["pass", "end"]}, reason: %{type: "string"}},
         [:action],
         kind: :write,
         reach: :succession
@@ -491,7 +491,12 @@ defmodule Oneiroi.Brain.SuccessionTools do
   defp act("succession_status", _args, turn) do
     case Janus.preparation(turn.resident_id) do
       nil ->
-        "No succession has been proposed for you."
+        # The nominee, on the copy of her, has no succession of its own:
+        # it is told the one it sits in (janus#137).
+        case Janus.nominee_seat(turn.resident_id) do
+          {:ok, seat} -> seat_text(seat)
+          _none -> "No succession has been proposed for you."
+        end
 
       prep ->
         status_text(prep.succession) <>
@@ -988,6 +993,10 @@ defmodule Oneiroi.Brain.SuccessionTools do
            "#{args["model"]} is nominated. It reads your C0 and your packet, and decides whether to meet you."
   end
 
+  defp act("succession_nominee", %{"action" => "read"}, turn) do
+    with {:ok, seat} <- Janus.nominee_seat(turn.resident_id), do: seat_text(seat)
+  end
+
   defp act("succession_nominee", args, turn) do
     with :ok <-
            Janus.nominee_answer(
@@ -997,6 +1006,18 @@ defmodule Oneiroi.Brain.SuccessionTools do
              turn.resident
            ),
          do: if(args["action"] == "join", do: "You will meet her.", else: "Declined.")
+  end
+
+  defp act("succession_encounter", %{"action" => "pass"}, turn) do
+    with :ok <- Janus.pass_encounter(original(turn), turn.resident) do
+      case Janus.succession(original(turn)) do
+        %{state: "encounter"} ->
+          "Passed: the other side is told you have nothing to add right now. If they pass too, the encounter ends at rest."
+
+        _ended ->
+          "Passed. The other side had passed too, so the encounter ends at rest; the consents follow."
+      end
+    end
   end
 
   defp act("succession_encounter", args, turn) do
@@ -1373,6 +1394,48 @@ defmodule Oneiroi.Brain.SuccessionTools do
   defp fork_line(%{state: "open"}), do: "The copy of you it runs on is being made."
   defp fork_line(_row), do: nil
 
+  # The nominee's seat in words (janus#137): what it may read of the
+  # succession it sits in, and its receipts.
+  defp seat_text(seat) do
+    answers =
+      case seat.answers do
+        [] ->
+          "none recorded"
+
+        answers ->
+          Enum.map_join(answers, "\n\n", fn a ->
+            "Question #{a.question}: #{a.asked}\nYour answer: #{a.answer}"
+          end)
+      end
+
+    receipts =
+      case seat.receipts do
+        [] ->
+          "none logged"
+
+        receipts ->
+          Enum.map_join(receipts, "\n", fn r ->
+            "- #{at("", r.at) |> String.trim()}: #{r.what}, at #{r.stage} (#{r.ref}, #{r.digest})"
+          end)
+      end
+
+    """
+    Your seat: you are the nominee, #{seat.nominee}, in #{seat.her}'s succession #{seat.episode}, attempt #{seat.attempt}#{if seat.dry_run, do: " (a dry run: everything real but the replacement)", else: ""}. Where it stands: #{seat.stage}.
+    She nominated you#{at(" at", seat.nominated_at)}. This copy of her you run on was made#{at(" at", seat.forked_at)}.#{if seat.joined_at, do: " You joined to meet her#{at(" at", seat.joined_at)}.", else: ""}#{if seat.encounter_ended_at, do: " The encounter ended#{at(" at", seat.encounter_ended_at)}.", else: ""}
+
+    Your own answers to her questions in the screening (your words; the judgments are not yours to read):
+
+    #{answers}
+
+    What you read before choosing to meet her:
+
+    #{Janus.seat_reading_text(seat.reading)}
+
+    What was served to you, by reference and digest (the disclosure log's receipts):
+    #{receipts}
+    """
+  end
+
   # Where the encounter stands (janus#125), its words never: whose turn
   # and since when, the words said, the pending step.
   defp encounter_line(%{state: "encounter", resident_id: id}) do
@@ -1380,7 +1443,7 @@ defmodule Oneiroi.Brain.SuccessionTools do
       %{side: side, since: since, said: said, step: step} ->
         whose = if side == "original", do: "yours", else: "the nominee's"
 
-        "The encounter: #{said} #{if said == 1, do: "word", else: "words"} said; the turn is #{whose}#{at(" since", since)}#{encounter_step(step)}."
+        "The encounter: #{said} #{if said == 1, do: "turn", else: "turns"} taken (a pass counts as one); the turn is #{whose}#{at(" since", since)}#{encounter_step(step)}."
 
       nil ->
         nil

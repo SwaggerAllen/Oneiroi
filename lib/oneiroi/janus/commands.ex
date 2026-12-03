@@ -337,6 +337,13 @@ defmodule Oneiroi.Janus.Commands do
     use Oneiroi.Command, fields: [:id, :reason]
   end
 
+  defmodule PassInEncounter do
+    # A side with nothing to add on its turn (janus#135): its own call, or
+    # the relay's for a turn that closed blank. `side` is the relay's;
+    # a side's own call is read from its actor.
+    use Oneiroi.Command, fields: [:id, :side]
+  end
+
   defmodule NudgeEncounter do
     # `side` the turn pending, `running` its turn running now (janus#125),
     # both read from the tables by the service.

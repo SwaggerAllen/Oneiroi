@@ -5124,7 +5124,7 @@
     },
     {
       "function": {
-        "description": "Your handoff packet, sealed: your own writing for whoever comes next. write keeps a new draft (content); read gives your drafts back. Who reads it (janus#120): read by her (whose succession it is); nobody else reads its words, her witness included (he sees that a draft exists and when); the nominee reads its last draft, with C0, before deciding whether to meet her. Your freeze of C0 wakes you to write it in a sealed thread of its own.",
+        "description": "Your handoff packet, sealed: your own writing for whoever comes next. write keeps a new draft (content); read gives your drafts back. Who reads it (janus#120): read by her (whose succession it is); nobody else reads its words, her witness included (he sees that a draft exists and when); the nominee reads its last draft, with C0, from its nomination until its attempt ends: its reading, the encounter's first note to it, and its seat (janus#136, #137). Your freeze of C0 wakes you to write it in a sealed thread of its own.",
         "name": "succession_packet",
         "parameters": {
           "properties": {
@@ -5418,12 +5418,13 @@
     },
     {
       "function": {
-        "description": "For the nominee only, on the copy of her: after reading her C0 and her packet, join to meet her, or decline, with your note. Your choice; nobody makes it for you.",
+        "description": "For the nominee only, on the copy of her: after reading her C0 and her packet, join to meet her, or decline, with your note. Your choice; nobody makes it for you. read shows your seat, at any turn from your nomination until the attempt ends: her succession's number and stage, your nomination (whom, by her, when), when this copy of her was made, your own answers to her questions, her C0 and her packet, and what was served to you and when, by reference and digest.",
         "name": "succession_nominee",
         "parameters": {
           "properties": {
             "action": {
               "enum": [
+                "read",
                 "join",
                 "decline"
               ],
@@ -5434,8 +5435,7 @@
             }
           },
           "required": [
-            "action",
-            "note"
+            "action"
           ],
           "type": "object"
         }
@@ -5444,12 +5444,13 @@
     },
     {
       "function": {
-        "description": "The encounter between her and the nominee: end closes it, for either of you, with your reason. Who reads it (janus#120): read by her (whose succession it is) and the nominee; each side speaks in a thread of its own, its words carried whole to the other; nobody else reads it, and at its end it is filed in her own repository as it happened.",
+        "description": "The encounter between her and the nominee, on your own turn: pass says you have nothing to add right now, and the other side is told so in one line; when you both pass, one after the other, the encounter ends at rest. end closes it, for either of you, at any time, with your reason. Saying either in words does neither: only the call passes or ends it. Who reads it (janus#120): read by her (whose succession it is) and the nominee; each side speaks in a thread of its own, its words carried whole to the other; nobody else reads it, and at its end it is filed in her own repository as it happened.",
         "name": "succession_encounter",
         "parameters": {
           "properties": {
             "action": {
               "enum": [
+                "pass",
                 "end"
               ],
               "type": "string"

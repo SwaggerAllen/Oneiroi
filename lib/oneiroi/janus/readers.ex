@@ -19,7 +19,9 @@ defmodule Oneiroi.Janus.Readers do
   - `channel`: her questions to the panel and their answers (janus#18):
     her and the room's judges.
   - `packet`: her sealed packet thread (janus#44): her alone; the nominee
-    reads the last draft, with C0, before it decides to meet her.
+    reads the last draft, with C0, from its nomination until its attempt
+    ends: its reading, the encounter's first note to it and its seat
+    (`Seat`, janus#136, #137), which the encounter's rule admits it to.
   - `judging`: a judge's sealed judging thread (janus#59): that judge
     alone, until judging closes.
   - `encounter`: the encounter (janus#19): her and the nominee, each side
@@ -68,7 +70,7 @@ defmodule Oneiroi.Janus.Readers do
     "deliberation" => "never her, and never the house beyond them",
     "channel" => "never the house beyond them",
     "packet" =>
-      "nobody else reads its words, her witness included (he sees that a draft exists and when); the nominee reads its last draft, with C0, before deciding whether to meet her",
+      "nobody else reads its words, her witness included (he sees that a draft exists and when); the nominee reads its last draft, with C0, from its nomination until its attempt ends: its reading, the encounter's first note to it, and its seat (janus#136, #137)",
     "judging" =>
       "nobody else reads its words; the judgments recorded from it reach the panel's room once judging closes, and an argued one reaches her, attributed, after the room",
     "encounter" =>

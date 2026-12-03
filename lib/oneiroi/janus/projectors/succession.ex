@@ -842,6 +842,7 @@ defmodule Oneiroi.Janus.Projectors.Succession do
       nominated_at: e.at,
       nominee_joined_at: nil,
       encounter_ended_at: nil,
+      encounter_ended_how: nil,
       farewell_opened_at: nil,
       farewell_ends_at: nil,
       farewell_set_at: nil,
@@ -891,8 +892,32 @@ defmodule Oneiroi.Janus.Projectors.Succession do
     |> step_cleared(e)
   end)
 
+  # A side's turn with nothing to add (janus#135): a turn of the record,
+  # numbered with the words, marked a pass and wordless.
+  fold(%Events.EncounterPassed{} = e, _metadata, fn multi ->
+    Multi.insert(
+      multi,
+      :passed,
+      %Encounter{
+        resident_id: e.id,
+        episode: e.episode,
+        attempt: e.attempt,
+        number: e.number,
+        side: e.side,
+        text: "",
+        pass: true,
+        at: e.at
+      },
+      on_conflict: :nothing,
+      conflict_target: [:resident_id, :episode, :attempt, :number]
+    )
+    |> step_cleared(e)
+  end)
+
+  # How it ended, its kind and never an end's words (janus#135): `rest`
+  # (both passed in turn), `bound`, or `ended` by a side's call.
   fold(%Events.EncounterEnded{} = e, _metadata, fn multi ->
-    set(multi, e, state: "consenting", encounter_ended_at: e.at)
+    set(multi, e, state: "consenting", encounter_ended_at: e.at, encounter_ended_how: how(e))
   end)
 
   # A relay step that carried nothing (janus#125): shown until a word is
@@ -1062,6 +1087,11 @@ defmodule Oneiroi.Janus.Projectors.Succession do
     do: her_consent(multi, e, "encounter", e.attempt, yes)
 
   defp hers_at_encounter(multi, _e, _yes), do: multi
+
+  # An encounter's end by its kind (janus#135); a job's end with any
+  # other reason is the bound's, as the relay records it.
+  defp how(%Events.EncounterEnded{reason: reason}) when reason in ["rest", "bound"], do: reason
+  defp how(_ended), do: "ended"
 
   defp her_consent(multi, e, act, attempt, yes),
     do:
