@@ -12,6 +12,9 @@ defmodule OneiroiWeb.InviteRoutesTest do
   setup do
     Process.put(Oneiroi.Gaia.Door, "platform-test-#{System.unique_integer([:positive])}")
     founder = Fixtures.account!()
+    # The founder is the oldest account; on one instant the two tie and
+    # either may found the platform, so the guest comes a second later.
+    Oneiroi.Apsu.Clock.Fake.advance(1)
     guest = Fixtures.account!()
     {:ok, op} = token(founder.id)
     {:ok, guest_token} = token(guest.id)
