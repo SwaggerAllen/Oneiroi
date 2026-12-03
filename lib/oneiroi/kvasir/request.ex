@@ -205,12 +205,9 @@ defmodule Oneiroi.Kvasir.Request do
     do:
       {:error, Error.new(:kvasir_limit_invalid, :kvasir_request_limit_invalid_14, field: "limit")}
 
-  # Only the full form is built (kvasir#14): what the boolean and span
-  # rungs answer for an operation is not yet said.
-  defp form("full"), do: {:ok, "full"}
-
-  defp form(f) when f in @forms,
-    do: {:error, Error.new(:kvasir_form_unbuilt, :kvasir_request_form_unbuilt_15, field: "form")}
+  # The ladder, boolean < span < full (kvasir#36): every operation
+  # answers all three.
+  defp form(f) when f in @forms, do: {:ok, f}
 
   defp form(_other),
     do:

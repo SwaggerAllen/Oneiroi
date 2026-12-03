@@ -54,8 +54,7 @@ defmodule Oneiroi.Kvasir.CustodyTest do
         {%{"order" => "random()"}, :kvasir_value_invalid},
         {%{"limit" => 51}, :kvasir_limit_invalid},
         {%{"limit" => nil}, :kvasir_limit_invalid},
-        {%{"form" => "everything"}, :kvasir_value_invalid},
-        {%{"form" => "boolean"}, :kvasir_form_unbuilt}
+        {%{"form" => "everything"}, :kvasir_value_invalid}
       ]
 
       for {over, kind} <- cases do

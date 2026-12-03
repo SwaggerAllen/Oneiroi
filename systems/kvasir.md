@@ -142,7 +142,7 @@ The investigator is told the submission's state, which is the same however the e
 
   A new need is a new operation, reviewed, never a wider request language.
 - **#14 What the document leaves open is waiting on Andrew and Lily, not settled here.**
-  - Only the `full` return form is built. What `boolean` and `span` answer for each operation is not said, and they are refused as `kvasir_form_unbuilt`.
+  - (Answered by #36: all three return forms are built.)
   - The open questions are in the build plan:
     - the system's name
     - how independent the mint, gate and mailbox must be
@@ -167,7 +167,7 @@ The investigator is told the submission's state, which is the same however the e
   - q9: #35
   - q10: #34
 
-  The `boolean` and `span` rungs are still unbuilt, by the document's own silence on what they answer.
+  The return forms: #36.
 - **#15 Custody's tables are on spec §6.10's db-only list, as `custody`.**
   - The buffers are ciphertext whose keys are never stored, destroyed by design and never to be restored.
   - The submissions, the mint log and the receipts are the access history. Custody writes them, and its reach excludes the repository (§4.2b of the document).
@@ -259,6 +259,13 @@ Boundary deps, as `lib/oneiroi/kvasir.ex` declares them: kumbukumbu, sima-qian.
 - **#35 Two identities, each keying one thing.** (Andrew, q9: keep both.)
   - The investigator-chosen submission id, signed and unique per credential, keys idempotence (#8).
   - The derived submission identity, SHA-256 over the canonical bytes and the signature, keys the mint (#7).
+
+- **#36 The return forms are a ladder, boolean < span < full, and span is pointers.** (Andrew, 2026-12-03, on the readings put to him: "Yeah, I believe those are correct readings.") Every operation answers all three. Each is held in the buffer and released by the same consent flow as full: each is content (§6: a rung narrows the payload, never the seriousness).
+  - **boolean:** one bit. `messages.window` says whether any message in the window matches the selector. `messages.by_ids` says whether all the named messages exist, never which, which would be per-id.
+  - **span:** which messages matched, as pointers. Each is its id (the message's hash, the id `messages.by_ids` takes) and its time. There is no content, role, length or other hash.
+  - **full:** the rows as projected.
+
+  Span is pointers because every access is a fresh, narrow ask (§2). Span over a window, then full on exactly those ids, is a smaller second ask than a full window. Both lower rungs read only `hash` and `sent_at`, and a boolean reads every named message whatever the limit, so its bit is honest. The form is inside the canonical bytes and so inside the validation digest. `kvasir_form_unbuilt` is retired.
 
 ## Ops steps
 

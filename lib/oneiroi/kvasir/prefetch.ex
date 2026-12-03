@@ -60,8 +60,8 @@ defmodule Oneiroi.Kvasir.Prefetch do
       {:ok, req} = Request.validate(Jason.decode!(canonical(r, id)))
 
       payload =
-        case Executor.run(req.op, req.run) do
-          {:ok, rows} -> %{"status" => "ok", "form" => req.form, "rows" => rows}
+        case Executor.run(req.op, reading(req)) do
+          {:ok, rows} -> Map.merge(%{"status" => "ok", "form" => req.form}, answer(req, rows))
           {:failed, why} -> %{"status" => "failed", "failure" => why}
         end
 
@@ -92,6 +92,26 @@ defmodule Oneiroi.Kvasir.Prefetch do
       :ok
     end)
   end
+
+  # The ladder (kvasir#36): boolean and span read pointers only, the
+  # message's id (its hash, which `messages.by_ids` takes) and its time;
+  # full reads the projection asked for.
+  defp reading(%{form: "full"} = req), do: req.run
+  defp reading(%{form: "span"} = req), do: %{req.run | projection: ["hash", "sent_at"]}
+  # Every named message read, whatever the limit, so the bit is honest.
+  defp reading(req), do: %{req.run | projection: ["hash", "sent_at"], limit: req.op.max_limit()}
+
+  defp answer(%{form: "full"}, rows), do: %{"rows" => rows}
+
+  defp answer(%{form: "span"}, rows),
+    do: %{"span" => Enum.map(rows, &%{"id" => &1["hash"], "at" => &1["sent_at"]})}
+
+  # by_ids answers whether all the named messages exist, one bit, never
+  # which; window whether any matched.
+  defp answer(%{form: "boolean", run: %{selector: %{hashes: named}}}, rows),
+    do: %{"answer" => MapSet.subset?(MapSet.new(named), MapSet.new(rows, & &1["hash"]))}
+
+  defp answer(%{form: "boolean"}, rows), do: %{"answer" => rows != []}
 
   defp outcome(:ok), do: "completed"
   defp outcome(_failed), do: "failed"

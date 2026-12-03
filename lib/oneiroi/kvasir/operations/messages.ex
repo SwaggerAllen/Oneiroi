@@ -62,6 +62,7 @@ defmodule Oneiroi.Kvasir.Operations.Messages do
   end
 
   defp value(%DateTime{} = at), do: DateTime.to_iso8601(at)
+  defp value(%NaiveDateTime{} = at), do: NaiveDateTime.to_iso8601(at) <> "Z"
   defp value(text) when is_binary(text), do: Operation.bounded(text)
   defp value(other), do: other
 end

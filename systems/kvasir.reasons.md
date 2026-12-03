@@ -95,3 +95,6 @@ Andrew's ruling: the investigator is waiting on consents anyway. Answering at on
 
 ## #35
 Two jobs, two keys: idempotence must follow what the investigator chose to resend, and the mint must follow what custody cannot vary.
+
+## #36
+The ladder is the document's own (§6), and Andrew confirmed the readings of each rung. Pointers make the narrowing step possible: an investigator who knows which messages matched asks for exactly those, so the second ask is as narrow as the first answer allows.
