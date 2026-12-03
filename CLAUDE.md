@@ -100,7 +100,7 @@ mix compile --warnings-as-errors     # the Boundary compiler is in the set
 mix xref graph --format cycles --fail-above 0
 mix xref graph --label compile-connected --fail-above 0   # the ratchet, armed at 0 while it is free
 mix oneiroi.audit                    # the check registry (conventions §13); this project only, see below
-mix test --partitions ${MIX_TEST_PARTITIONS:-1}   # no network; CI splits it four ways, a job and a Postgres each
+mix test --partitions ${MIX_TEST_PARTITIONS:-1} --slowest-modules 15   # no network; CI splits it four ways, a job and a Postgres each; the slowest files named, to balance them by
 cd client && npm ci && npm run lint && npm run typecheck && npm test && npm run build-storybook
 cd components/daedalus && mix deps.get --check-locked && mix hex.audit && mix format --check-formatted && mix credo --strict && mix compile --warnings-as-errors && mix xref graph --format cycles --fail-above 0 && mix xref graph --label compile-connected --fail-above 0 && mix oneiroi.audit && mix test
 cd sdk && mix deps.get --check-locked && mix hex.audit && mix format --check-formatted && mix credo --strict && mix compile --warnings-as-errors && mix xref graph --format cycles --fail-above 0 && mix xref graph --label compile-connected --fail-above 0 && mix oneiroi.audit && mix test

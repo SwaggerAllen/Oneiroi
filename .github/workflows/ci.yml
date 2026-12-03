@@ -127,7 +127,7 @@ jobs:
         if: matrix.partition == 1
         run: mix oneiroi.audit
       - name: test
-        run: mix test --partitions ${MIX_TEST_PARTITIONS:-1}
+        run: mix test --partitions ${MIX_TEST_PARTITIONS:-1} --slowest-modules 15
       - name: client
         if: matrix.partition == 1
         run: cd client && npm ci && npm run lint && npm run typecheck && npm test && npm run build-storybook
