@@ -1,10 +1,32 @@
 # The runner
 
 A resident's turns, run on her witness's machine through the witness's
-own subscription (dioscuri#12, brain#154 to #160). Not built: this
-README is the daemon's side of the contract, so the platform and the
-daemon can be built at once. The routes' shapes are
-`OneiroiWeb.RunnerJSON`, served in `/v1/openapi.json`.
+own subscription (dioscuri#12, brain#154 to #160). The daemon is
+`bin/runner.sh` (bash, curl and jq, like the reader) and its installer
+`install.sh`; the routes' shapes are `OneiroiWeb.RunnerJSON`, served in
+`/v1/openapi.json`. Its test (`sdk/test/oneiroi/sdk/runner_test.exs`)
+runs it against a fake platform and a fake `claude` playing recorded
+stream-json (`sdk/test/fixtures/runner/`).
+
+## Install
+
+```
+bash <(curl -fsSL <oneiroi>/setup.sh) runner --slug <slug> --resident <id>
+CLAUDE_CONFIG_DIR=~/.claude-<slug>-runner claude /login    # once: the subscription her turns use
+launchctl load -w ~/Library/LaunchAgents/io.oneiroi.runner.<slug>.plist
+```
+
+The token is asked for without echo (or `ONEIROI_TOKEN`). The log is
+`~/.oneiroi/runners/<slug>/log/runner.log`; `runner.sh once` runs one
+pass by hand and `runner.sh status` prints what the platform says of
+her runtime. Until her witness sets her runtime to the runner, it only
+heartbeats.
+
+| Where | What |
+| --- | --- |
+| `~/.oneiroi/runners/<slug>` | the kit, the log, and `work/`, the empty folder every run works in |
+| `~/.config/oneiroi/runners/<slug>` | `runner.conf`, `runner.json` (the token) and `mcp.json` (the platform's MCP server with the token), `0600` |
+| `~/.claude-<slug>-runner` | the runner's own Claude Code configuration: its sign-in, no plugin, hooks off, every tool but hers denied |
 
 ## Contract
 
@@ -33,23 +55,43 @@ where the model can read it.
 
 Between turns, heartbeat on the named cadence: the platform decides
 by it whether the runner is online, and her witness's setting
-(`dont_accept`, `hold`, `fall_back`) decides what happens when it is not
-(brain#158).
+(`dont_accept` or `fall_back`, every kind of turn alike) decides what
+happens when it is not (brain#158).
 
 **The `claude-code` backend.** In an empty folder of its own, under
 `CLAUDE_CONFIG_DIR=~/.claude-<slug>-runner` (dioscuri#7's pattern), with
-the Oneiroi plugin's MCP server on (her `runner` token, `/mcp`) and its
-hooks off, since the context comes from `start` and must not be
-assembled twice:
+the platform's MCP server (her `runner` token, `/mcp`) and no plugin
+and no hook, since the context comes from `start` and must not be
+assembled twice. The server is given as an MCP config of the runner's
+own rather than through the Oneiroi plugin: the plugin's server takes a
+brain token from its options and its hooks would assemble her context
+again, and `--strict-mcp-config` keeps any other server out. The
+system prompt goes in a file and the opening on stdin, since either can
+be longer than a command line may be; flags as Claude Code 2.1.327
+names them (`claude --help`):
 
 ```
-claude -p "<opening, oldest first>" \
-  --system-prompt "<system>" \
+claude -p \
+  --system-prompt-file <file holding system> \
   --model <backend_model> \
-  --output-format stream-json --verbose \
+  --output-format stream-json --verbose --include-partial-messages \
+  --strict-mcp-config --mcp-config ~/.config/oneiroi/runners/<slug>/mcp.json \
+  --setting-sources user \
+  --no-session-persistence \
+  --permission-mode dontAsk \
   --allowedTools "mcp__oneiroi__*" \
-  --disallowedTools "Bash,Edit,Write,Read,Glob,Grep,NotebookEdit,WebFetch,WebSearch,Task"
+  --disallowedTools "Bash,Edit,Write,Read,Glob,Grep,NotebookEdit,WebFetch,WebSearch,Task" \
+  < <opening, oldest first, a blank line between>
 ```
+
+`--bare` is not used: it skips hooks and plugins, as wanted, but reads
+no OAuth sign-in, and the witness's subscription is one.
+`--include-partial-messages` streams her words as they come, so the
+safe word is caught in the message it is said in; `--no-session-persistence`
+keeps nothing of the run on the machine (brain#159: every run is
+fresh). The MCP config holding the token sits in her settings folder,
+`0600`, outside the folder the run works in, and every tool that reads
+a file is denied the run.
 
 Every MCP tool call carries the `turn_ref` as `turn` (kumbukumbu#41);
 the context tells her so, as it does for any adapter turn.
@@ -60,14 +102,28 @@ cut at it and `stopped: "ouroboros"`. A tool call carrying it in
 capitals is never run: the platform's MCP server refuses it, as it does
 for any turn.
 
-**Backends.** A backend is a module of the daemon's that runs one turn
-from a `RunnerTurn` and a `RunnerContext` and reports a stream of
-status, a reply, or a failure reason. `claude-code` is the first;
+**Failures.** A run that ends without a successful result is posted to
+`…/failed`, its reason read from what the backend said: `rate_limited`
+on a usage or rate limit (with `reset_at` when Claude Code gives the
+reset as `usage limit reached|<epoch>`), `model_unavailable` when the
+model is refused, else `crashed`, with the last 500 bytes as `detail`.
+After a rate limit the loop rests until the reset (a quarter hour when
+none was named, never under a minute or over an hour) before it asks
+for another turn; what happens to the turn meanwhile is her witness's
+setting (brain#158).
+
+**Backends.** A backend is a function of the daemon's (`run_<name>` in
+`runner.sh`, chosen by `RUNNER_BACKEND`) that runs one turn from a
+`RunnerTurn` and a `RunnerContext`, posts status as it goes, and leaves
+her texts, a cut at the safe word, the result, or what failed.
+`claude-code` is the first;
 `codex` (ChatGPT, on the witness's ChatGPT plan) is reserved and
 refused by the platform until built. Adding one changes nothing on the
 platform's side but the model mapping.
 
-**Open, for the witness** (brain#160): what a wake with a deadline does
-while the runner is away; the exact model version or the backend's
-alias; whether the backend's usage is kept; what bounds free time that
-costs nothing.
+**Ruled** (the witness, 2026-12-03, brain#160): the offline setting is
+`dont_accept` or `fall_back` and covers every turn, deadlines
+included; `backend_model` is her pin's exact version, never a floating
+alias, and the daemon passes it as given; the `usage` a run reports is
+kept, and the platform counts its equivalent cost against her budgets,
+shown as the subscription's, not billed.

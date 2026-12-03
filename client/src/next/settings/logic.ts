@@ -141,7 +141,7 @@ export function loopLine(name: string, q: WorkQueue, nowMs: number = Date.now())
  * never a token, which the script asks for. Single-quoted where a value
  * came from a person, so a shell reads it as written.
  */
-export function setupCommand(origin: string, kind: 'writer' | 'reader', slug: string, residentId: string, extra: { substack?: string; email?: string } = {}): string {
+export function setupCommand(origin: string, kind: 'writer' | 'reader' | 'runner', slug: string, residentId: string, extra: { substack?: string; email?: string } = {}): string {
   const q = (v: string) => `'${v.replace(/'/g, `'\\''`)}'`;
   const parts = [`bash <(curl -fsSL ${origin.replace(/\/$/, '')}/setup.sh)`, kind, '--slug', slug, '--resident', residentId];
   if (kind === 'reader' && extra.substack?.trim()) parts.push('--substack', q(extra.substack.trim()));

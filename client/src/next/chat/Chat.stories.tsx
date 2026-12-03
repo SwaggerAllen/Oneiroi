@@ -4,6 +4,7 @@ import { env } from '../../stories/env';
 import { PENDING } from '../../stories/mockApi';
 import { Chat } from './Chat';
 import { chatApi, longMessages, session } from './storyData';
+import { runnerOffline } from '../shell/runnerData';
 
 // The conversation: her words, his, tools and system lines, the
 // navigator beside it and the composer under it.
@@ -39,3 +40,6 @@ export const Working: Story = {
 export const LongText: Story = {
   parameters: env({ width: 'narrow', api: chatApi({ transcriptPage: { session, messages: longMessages, drew_on: {}, more: true } }) }),
 };
+
+// Her runner offline under "don't accept" (brain#158): the composer says so and sends nothing.
+export const RunnerAway: Story = { parameters: env({ api: chatApi({ runtime: runnerOffline }) }) };

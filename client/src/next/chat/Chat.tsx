@@ -22,6 +22,7 @@ import { DomainChip } from './DomainChip';
 import { declaredDomains, domainBreaks } from './domains';
 import { mailKey } from '../inbox/keys';
 import { soulKey } from '../soul/keys';
+import { composerRefusal, useRuntime } from '../shell/runner';
 
 const READ_KEY = 'oneiroi.next.read.';
 
@@ -241,9 +242,13 @@ export function Chat({
   const agreement = useQuery({ queryKey: soulKey(residentId, 'agreement'), queryFn: () => api.agreement(residentId) });
   const known = useMemo(() => declaredDomains(agreement.data?.domains, chat.domainNow), [agreement.data, chat.domainNow]);
 
+  // Her runner away and her witness chose not to accept meanwhile (brain#158): the composer says so and sends nothing.
+  const runtime = useRuntime(residentId);
+  const refusal = composerRefusal(runtime.data, residentName);
+
   const submit = () => {
     const text = draft.trim();
-    if (!text) return;
+    if (!text || refusal) return;
     setDraft('');
     void chat.send(text, undefined, picked);
     setPicked(undefined);
@@ -412,6 +417,11 @@ export function Chat({
       )}
 
       {chat.key && <DomainChip now={chat.domainNow} known={known} picked={picked} onPick={setPicked} />}
+      {refusal && (
+        <p className={css.runnerAway} role="status">
+          {refusal}
+        </p>
+      )}
       <form
         className={css.composer}
         onSubmit={(e) => {
@@ -435,7 +445,7 @@ export function Chat({
             <span className={css.stopSquare} />
           </button>
         ) : (
-          <button type="submit" className={css.sendButton} aria-label="Send" disabled={!draft.trim()}>
+          <button type="submit" className={css.sendButton} aria-label="Send" disabled={!draft.trim() || !!refusal}>
             <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden>
               <path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
             </svg>

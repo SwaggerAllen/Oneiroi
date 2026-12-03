@@ -280,3 +280,14 @@ export const domainRule = style({
   textTransform: 'uppercase',
   color: vars.color.textFaint,
 });
+
+// Her runner away under "don't accept" (brain#158): said above the composer, which sends nothing meanwhile.
+export const runnerAway = style({
+  margin: '0 16px',
+  padding: '8px 12px',
+  borderRadius: 12,
+  border: `1px solid ${vars.color.border}`,
+  background: vars.color.groundDeep,
+  color: vars.color.textMuted,
+  font: `400 13px/1.4 ${font.ui}`,
+});

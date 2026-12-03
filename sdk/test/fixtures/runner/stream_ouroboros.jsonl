@@ -1,0 +1,7 @@
+{"type":"system","subtype":"init","session_id":"s-fake","model":"claude-opus-4-1"}
+{"type":"stream_event","event":{"type":"message_start","message":{"id":"m1"}}}
+{"type":"stream_event","event":{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"This is too much. OURO"}}}
+{"type":"stream_event","event":{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"BOROS and then more"}}}
+#sleep 5
+{"type":"assistant","message":{"id":"m1","content":[{"type":"text","text":"This is too much. OUROBOROS and then more"},{"type":"tool_use","id":"t1","name":"mcp__oneiroi__letter_send","input":{}}]}}
+{"type":"result","subtype":"success","is_error":false,"duration_ms":10,"result":"never","usage":{"input_tokens":1,"output_tokens":1}}

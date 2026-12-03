@@ -31,6 +31,12 @@ The rebuilt client's shell (`design/ui-build.md`, phase P0), served at
       a tool's name, each with its timer; last reply when idle). It is
       the subject's own: another resident's turn never shows on her
       screens, and leaving a resident's chat ends her indicator;
+    - her runner's chip, when her turns run on one (brain#158), to her
+      witness alone: a dot and "Runner online", "Runner offline since
+      HH:MM", "Runner limited until HH:MM", with "· holding N" while it
+      holds turns. Read from `runtime` every minute and at once on a
+      settings notice: the runner's state is a heartbeat's silence, and
+      no notice says it went quiet;
     - search, the bell with its count (`needs_you`), and settings.
     - inside her succession (client#19), her avatar and name over a
       "Succession" line, the dry-run mark and the succession's ⋯ menu in
