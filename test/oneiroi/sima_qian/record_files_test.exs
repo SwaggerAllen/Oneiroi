@@ -105,7 +105,9 @@ defmodule Oneiroi.SimaQian.RecordFilesTest do
     drain()
 
     path = RecordFiles.path(:turn, {key, ref})
-    assert path == "records/transcripts/#{key}/x..5Ft.2Done.md"
+    # The session key is random base64url and opens on `-` or `_` about one
+    # time in thirty-two, when its own segment is escaped too.
+    assert path == "records/transcripts/#{RecordFiles.segment(key)}/x..5Ft.2Done.md"
     assert text(r, path) =~ "> Rye first."
     assert text(r, old) == nil
 
