@@ -15,8 +15,8 @@ defmodule Oneiroi.AgathosDaimon.ResidentSnapshot do
   integers (letters, proposals) and instants. JSON keeps none of those,
   and the serializer reads every key back as an atom. So each field is
   written as its Erlang term (`etf:` and the term's Base64), and read
-  back exactly, through Plug's non-executable decoder with only atoms
-  that exist: no field is described twice, so a part that adds one
+  back exactly, through Plug's non-executable decoder (atoms created as
+  needed, agathos-daimon#69): no field is described twice, so a part that adds one
   needs no mapping here, only a `snapshot_version` bump if an old
   snapshot would mislead it. Only the field names are JSON keys, which
   are the struct's own.
@@ -43,11 +43,12 @@ defmodule Oneiroi.AgathosDaimon.ResidentSnapshot do
     |> Map.from_struct()
     |> Enum.reduce(r, fn
       {k, @prefix <> encoded}, acc ->
-        Map.put(
-          acc,
-          k,
-          Plug.Crypto.non_executable_binary_to_term(Base.decode64!(encoded), [:safe])
-        )
+        # Not `:safe`: a snapshot is the platform's own row, written by
+        # `dump/1`, and on a node just started an atom in it may not exist
+        # yet; `:safe` refused it, and every command to her aggregate
+        # crashed on the decode until something created the atom
+        # (2026-12-03, agathos-daimon#69). Functions are still refused.
+        Map.put(acc, k, Plug.Crypto.non_executable_binary_to_term(Base.decode64!(encoded)))
 
       {_k, _default}, acc ->
         acc

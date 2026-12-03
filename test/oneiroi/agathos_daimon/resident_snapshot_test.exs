@@ -94,4 +94,17 @@ defmodule Oneiroi.AgathosDaimon.ResidentSnapshotTest do
     :ok = AgathosDaimon.write_file(resident.id, "GOALS.md", "Andrew, again.", %{}, andrew)
     assert state(resident.id).files["GOALS.md"] == "Andrew, again."
   end
+
+  test "a snapshot holding an atom this node has not created yet still loads (agathos-daimon#69)" do
+    # The atom's external form built by hand, so the test itself never
+    # creates it before the load does: on a node just started, an atom
+    # the snapshot names may not exist yet.
+    name = "never_seen_" <> Base.encode16(:crypto.strong_rand_bytes(8), case: :lower)
+    etf = <<131, 119, byte_size(name)>> <> name
+    encoded = "etf:" <> Base.encode64(etf)
+
+    loaded = AgathosDaimon.ResidentSnapshot.load(%Resident{state: encoded})
+
+    assert Atom.to_string(loaded.state) == name
+  end
 end
