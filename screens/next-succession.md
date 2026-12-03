@@ -522,8 +522,11 @@ and records again on its notices; nothing there polls.
 
 ## Not built
 
-- A thread for the steps other than the pool, the questions and C0: the
-  server keeps none, so their Chat tab says where their talk is. The
+- Chat on the steps other than the pool, the questions and C0: the
+  server now keeps a thread for every step but judging and the
+  encounter, open while the succession is underway, and answers those
+  two `{thread: false, why}` (janus#138 to #140); their Chat tab still
+  says where their talk is until the client reads them. The
   mocks' Chat badge (unread entries in a step's thread) is not built:
   the succession's threads keep no unread marks.
 - The encounter's relay cadence ("checking every minute, up to 3 h")

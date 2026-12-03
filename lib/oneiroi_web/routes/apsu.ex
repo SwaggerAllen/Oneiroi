@@ -22,6 +22,11 @@ defmodule OneiroiWeb.Routes.Apsu do
       {:witness, :post, "/ops/queue/:number/close", :OpsController, :close_item},
       {:witness, :get, "/ops/spans/summary", :OpsController, :span_summary},
       {:witness, :get, "/ops/subscriptions", :OpsController, :subscriptions},
+      # Every resident, platform-wide (apsu#53); a resident's snapshot,
+      # verified or rebuilt by the operator (apsu#52).
+      {:witness, :get, "/ops/residents", :OpsController, :residents},
+      {:witness, :post, "/ops/residents/:id/snapshot/verify", :OpsController, :verify_snapshot},
+      {:witness, :post, "/ops/residents/:id/snapshot/rebuild", :OpsController, :rebuild_snapshot},
       {:witness, :get, "/residents/:id/ops/heartbeats", :OpsController, :heartbeats}
     ]
   end

@@ -1102,3 +1102,6 @@ Two tools for one thread was how turns were lost; the house's tools already reac
 
 ## #152
 The witness asked for the single turn to be off, not hidden, outside a succession: the tool takes `to` everywhere and the house's check refuses it by name, so a resident is told why rather than finding a parameter missing.
+
+## #153
+A resident judge who is told a thread exists on her page should be able to read it with her tools, and one who asks for a thread that cannot exist should be told the rule, not handed an unknown step.

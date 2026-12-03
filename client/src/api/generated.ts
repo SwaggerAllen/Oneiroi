@@ -525,6 +525,20 @@ export interface NeedsYouEntry {
   since: string;
 }
 
+/** One resident as the operator's list names her (apsu#53): her id and name, her household's name (null when she is in none, or it has no name yet), her witness's display name (null with no witness), and whether the resident aggregate is snapshotted here, so her snapshot can be verified and rebuilt; never her content. */
+export interface OpsResident {
+  household: string | null;
+  id: string;
+  name: string;
+  snapshotted: boolean;
+  witness: string | null;
+}
+
+/** Every resident on the platform, by household then name (apsu#53). */
+export interface OpsResidents {
+  residents: OpsResident[];
+}
+
 /** The writing gate (seshat#42): pieces marked for review, approved (the reader drafts) and drafted (publish on Substack). */
 export interface Pieces {
   approved: ({ decided_at: string; draft_url: string | null; note: string | null; path: string; state: string; title: string | null; })[];
@@ -1310,6 +1324,40 @@ export interface ShelfKind {
   user?: boolean;
 }
 
+/** One field of the snapshot that is not the state rebuilt from her stream: its name, and the difference in shape and size alone ("letters: 412 entries rebuilt, 410 in snapshot"). */
+export interface SnapshotDifference {
+  detail: string;
+  field: string;
+}
+
+/** A rebuild of her snapshot (agathos-daimon#71): what was there before, the version recorded at her head (null for an empty stream), the events folded and the time taken. */
+export interface SnapshotRebuild {
+  events_folded: number;
+  ms: number;
+  previous: SnapshotState;
+  recorded_version: number | null;
+  resident_id: string;
+}
+
+/** A resident's saved snapshot as the aggregate would read it: whether there is one, its version (null when absent or it does not decode), whether it decodes, and if not which field failed and how, never its bytes. */
+export interface SnapshotState {
+  decodes: boolean;
+  error?: string | null;
+  present: boolean;
+  version: number | null;
+}
+
+/** A verify of her snapshot (agathos-daimon#70): rebuilt from her whole stream in memory, nothing written. `matches` is null when there is no snapshot or it does not decode. */
+export interface SnapshotVerify {
+  differences: SnapshotDifference[];
+  events_folded: number;
+  head: number;
+  matches: boolean | null;
+  ms: number;
+  resident_id: string;
+  snapshot: SnapshotState;
+}
+
 /** Spend under one key (a purpose, a model, or an actor as `kind:id`): how many calls and what they cost in dollars. */
 export interface SpendRow {
   calls: number;
@@ -1321,6 +1369,13 @@ export interface SpendRow {
 
 /** A step's kind now: done, in hand, waiting, or (once ended) never reached. */
 export type StepKind = 'done' | 'now' | 'waits' | 'stopped';
+
+/** A step with no thread (janus#139): judging, its judges blind until the reveal, and the encounter, hers and the nominee's alone. */
+export interface StepNoThread {
+  thread: 'false';
+  /** why the step has no thread, in plain words */
+  why: string;
+}
 
 /** A succession as the screens read it; the backup's token never. */
 export interface Succession {

@@ -491,3 +491,9 @@ The resident's one stream holds every file write, every id minted and every reco
 
 ## #69
 `:safe` guards a decoder against input that could fill the atom table, which a row the platform wrote itself cannot do beyond the atoms its own code already names. On a fresh node those atoms are not all created until the code that names them runs, so `:safe` made a snapshot unreadable exactly when it is read most: at an aggregate's first start after a deploy.
+
+## #70
+A snapshot is a cache of her state, and on 2026-12-03 a cache that would not decode stopped her aggregate; the only tools were a deploy or a hand-written query. Verifying in memory against the stream says whether the cache can be trusted without touching it, and stating differences by shape and size keeps the tool an operator's instrument rather than a reader of her life: the operator learns that `letters` disagrees, not what any letter says.
+
+## #71
+The stream is the truth and the snapshot only a shortcut, so the safe repair is to throw the shortcut away and fold again. Deleting without decoding is the point: the snapshot being repaired may be the one that will not decode. Stopping the running process matters as much as the new row, because Commanded keeps state in memory and would otherwise go on from whatever it held, or crash again reading the old row on its next start.

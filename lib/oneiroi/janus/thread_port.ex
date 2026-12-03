@@ -11,9 +11,10 @@ defmodule Oneiroi.Janus.ThreadPort do
     witness reads and writes there and never holds a turn.
   - **Whom a message may be sent to** (a single turn, seshat#124): the
     same residents, her as `resident`, each judge as `judge`.
-  - **Whether a thread takes messages** (janus#131): a step's thread
-    while her workspace is open and her succession stands before its
-    nomination, history from the nomination on; any other thread of the
+  - **Whether a thread takes messages** (janus#140, amending #131): a
+    step's thread while her workspace is open and her succession is
+    underway (opened, not ended), every step's thread alike; history,
+    read and not written, once it has ended. Any other thread of the
     workspace by the workspace's own state, as before.
   - **Rounds on the step threads alone** (janus#126): the workspace's
     other threads take no turns, every member posting freely as before.
@@ -32,11 +33,6 @@ defmodule Oneiroi.Janus.ThreadPort do
   alias Oneiroi.Janus.Store
   alias Oneiroi.Janus.Successions
   alias Oneiroi.Scope
-
-  # Up to the nomination, the steps' threads are where the succession is
-  # talked over (janus#131).
-  @open_states ~w(open forked screening judging judged deliberating deciding)
-  @steps ~w(pool questions c0)
 
   @impl true
   def order(workspace_id, thread, author) do
@@ -76,7 +72,7 @@ defmodule Oneiroi.Janus.ThreadPort do
   def open?(workspace_id, thread) do
     if step(thread) do
       case Gaia.workspace(workspace_id) do
-        %{kind: "succession", state: "open"} = w -> before_nomination?(w)
+        %{kind: "succession", state: "open"} = w -> underway?(w)
         _closed -> false
       end
     else
@@ -84,9 +80,12 @@ defmodule Oneiroi.Janus.ThreadPort do
     end
   end
 
-  defp before_nomination?(%{resident_id: her, episode: episode}) do
+  # Underway (janus#140): opened and not ended. Every step's thread is
+  # where the succession is talked over while it runs, the encounter's
+  # privacy kept by its having none (#139); from its outcome on, history.
+  defp underway?(%{resident_id: her, episode: episode}) do
     case Successions.status(her) do
-      %{episode: ^episode, state: state} -> state in @open_states
+      %{episode: ^episode, opened_at: %DateTime{}, ended_at: nil} -> true
       _other -> false
     end
   end
@@ -120,7 +119,7 @@ defmodule Oneiroi.Janus.ThreadPort do
 
   @doc "The step a workspace thread is, or nil: `threads/step-pool` is the pool's."
   @spec step(String.t()) :: String.t() | nil
-  def step("threads/step-" <> step) when step in @steps, do: step
+  def step("threads/step-" <> step), do: if(step in Readers.steps(), do: step)
   def step(_thread), do: nil
 
   # Her, then the resident judges on her panel in the order they joined.

@@ -444,6 +444,16 @@ defmodule Oneiroi.Gaia do
     do: Workspaces.close(workspace_id, outcome, note, actor)
   )
 
+  @doc "Every resident in a household, by id, with that household's name or nil: the operator's platform-wide list (apsu#53), under the platform scope by name."
+  @spec resident_households() :: %{String.t() => String.t() | nil}
+  defexport(resident_households(), do: Households.resident_households())
+
+  @doc "A witness's display name as the house uses it (gaia#45): the name they gave, else whose witness they are, from `named` (resident id to name)."
+  @spec witness_display_name(String.t(), %{String.t() => String.t()}) :: String.t()
+  defexport(witness_display_name(account_id, named),
+    do: Households.witness_name(account_id, named)
+  )
+
   @doc "The account's household (gaia#17): its members and its terms, or nil before it is founded."
   @spec household(String.t()) :: map() | nil
   defexport(household(account_id), do: Households.household(account_id))

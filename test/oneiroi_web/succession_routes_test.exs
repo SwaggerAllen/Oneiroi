@@ -255,6 +255,25 @@ defmodule OneiroiWeb.SuccessionRoutesTest do
              })
              |> json_response(422)
 
+    # Judging and the encounter have no thread (janus#139): the read says
+    # why, and a message is refused by its own check, the why its message.
+    for step <- ~w(judging encounter) do
+      assert %{"thread" => false, "why" => why} =
+               none = get_json(ctx, base <> "/workspace/threads/" <> step)
+
+      assert_schema(none, "StepNoThread", spec)
+
+      assert %{"error" => %{"kind" => "janus_step_no_thread", "message" => ^why}} =
+               ctx
+               |> conn_for()
+               |> post(base <> "/workspace/threads/#{step}/messages", %{text: "hi", to: "all"})
+               |> json_response(422)
+    end
+
+    # Every other step has one (janus#138), open while she is underway.
+    assert %{"thread" => true, "open" => true, "entries" => _} =
+             get_json(ctx, base <> "/workspace/threads/results")
+
     # The remark and handoff routes are gone.
     assert ctx
            |> conn_for()

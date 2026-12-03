@@ -958,3 +958,6 @@ Janus depends on Seshat for the workspace's repository; a call back would be the
 
 ## #125
 The seq dedupe (Janus merging two lists by a number the projection and the files each assigned) could fold distinct entries into one; reading the thread as the thread removes the second source for everything written since the move.
+
+## #126
+The allowlist is where the house's code meets the succession's rules, so the new threads are named there rather than opened by any path; and the two steps whose talk would break a seal are refused at the write itself, beneath Janus's check, as the room is.

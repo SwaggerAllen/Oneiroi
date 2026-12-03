@@ -823,41 +823,51 @@ defmodule OneiroiWeb.SuccessionController do
 
   operation(:workspace_thread,
     summary:
-      "One thread of her workspace as you may read it (janus#54, #129): `step` pool, questions, c0, or deliberation (the room, judges only); each entry with its kind, who, when and words, read from the thread; `readers`, who reads it by name and the line saying so (janus#120); `recipients`, whom a message may be sent to alone (empty when it takes none); `round`, its rounds under the house's rules; `open`, whether it takes messages now",
+      "One thread of her workspace as you may read it (janus#54, #129, #138): `step` pool, questions, c0, judges, screening, results, evidence, farewell, outcome, or deliberation (the room, judges only); each entry with its kind, who, when and words, read from the thread; `readers`, who reads it by name and the line saying so (janus#120); `recipients`, whom a message may be sent to alone (empty when it takes none); `round`, its rounds under the house's rules; `open`, whether it takes messages now (janus#140). Judging and the encounter have no thread (janus#139): for them the answer is `{thread: false, why}`, the reason in plain words",
     parameters: [id: [in: :path, type: :string], step: [in: :path, type: :string]],
     responses: [
       ok:
-        {"the thread", "application/json",
+        {"the thread, or why the step has none", "application/json",
          %Schema{
-           type: :object,
-           additionalProperties: false,
-           required: [:entries, :readers, :recipients, :round, :open],
-           properties: %{
-             entries: %Schema{
-               type: :array,
-               items: %Reference{"$ref": "#/components/schemas/ThreadEntry"}
+           oneOf: [
+             %Schema{
+               type: :object,
+               additionalProperties: false,
+               required: [:entries, :readers, :recipients, :round, :open],
+               properties: %{
+                 thread: %Schema{type: :boolean, description: "true: the step has a thread"},
+                 entries: %Schema{
+                   type: :array,
+                   items: %Reference{"$ref": "#/components/schemas/ThreadEntry"}
+                 },
+                 readers: %Reference{"$ref": "#/components/schemas/Readers"},
+                 recipients: %Schema{
+                   type: :array,
+                   items: %Reference{"$ref": "#/components/schemas/ThreadRecipient"}
+                 },
+                 round: %Reference{"$ref": "#/components/schemas/ThreadRound"},
+                 open: %Schema{type: :boolean}
+               }
              },
-             readers: %Reference{"$ref": "#/components/schemas/Readers"},
-             recipients: %Schema{
-               type: :array,
-               items: %Reference{"$ref": "#/components/schemas/ThreadRecipient"}
-             },
-             round: %Reference{"$ref": "#/components/schemas/ThreadRound"},
-             open: %Schema{type: :boolean}
-           }
+             %Reference{"$ref": "#/components/schemas/StepNoThread"}
+           ]
          }}
     ]
   )
 
   def workspace_thread(conn, %{"id" => id, "step" => step}) do
     with {:ok, view} <- Janus.workspace_thread_view(id, step, actor(conn)),
-         # Who reads it, from the rule its read was just checked by (janus#120).
-         {:ok, readers} <- Janus.thread_readers(id, step, actor(conn)) do
-      json(conn, Map.put(view, :readers, readers))
+         # Who reads it, from the rule its read was just checked by (janus#120);
+         # a step with no thread answers its reason alone (janus#139).
+         {:ok, readers} <- readers(view, id, step, actor(conn)) do
+      json(conn, if(readers, do: Map.put(view, :readers, readers), else: view))
     else
       {:error, e} -> error(conn, 422, e)
     end
   end
+
+  defp readers(%{thread: false}, _id, _step, _actor), do: {:ok, nil}
+  defp readers(_view, id, step, actor), do: Janus.thread_readers(id, step, actor)
 
   operation(:workspace_message,
     summary:
@@ -925,7 +935,8 @@ defmodule OneiroiWeb.SuccessionController do
     |> json(%{
       error: %{
         kind: Map.get(@message_kinds, kind, Atom.to_string(kind)),
-        message: e.meaning,
+        # A step with no thread says why in its own words (janus#139).
+        message: Keyword.get(e.details || [], :why, e.meaning),
         site: Atom.to_string(e.site),
         meaning: e.meaning,
         remedy: e.remedy,

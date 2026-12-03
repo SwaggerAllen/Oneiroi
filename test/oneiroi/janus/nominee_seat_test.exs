@@ -146,4 +146,58 @@ defmodule Oneiroi.Janus.NomineeSeatTest do
     assert {:error, %{kind: kind}} = Janus.nominee_seat(copy)
     assert kind in [:janus_seat_closed, :janus_seat_not_nominee]
   end
+
+  # janus#141 (Lily, 2026-12-03): a reading turn that fails is lost
+  # whole. Today's behaviour pinned (the wake runs once, janus#56, and
+  # keeps no note, brain#45, though the log records the serving), and
+  # the failure said on the operator's queue, by what failed, never by
+  # what was served; the copy's session is never read to find out.
+  test "a reading turn that fails is pinned as it is, and said on the operator's queue" do
+    ctx = Succession.at(:deciding, packet: @packet)
+    id = ctx.id
+    copy = Janus.succession(id).copy_id
+    Fake.script(fn _request -> {:error, :econnrefused} end, for: copy)
+
+    ctx = Succession.advance(ctx, :nominated)
+    row = Janus.succession(id)
+
+    result = Oban.drain_queue(queue: :janus_screening, with_safety: false, with_recursion: true)
+    Process.delete(:oneiroi_scope)
+
+    # Today: the reading wake ran once and is discarded, never retried.
+    assert result.discard >= 1
+
+    wakes =
+      Scope.platform(fn ->
+        Repo.all(
+          from(j in Oban.Job,
+            where:
+              j.worker == "Oneiroi.Janus.WakeWorker" and
+                j.args["for"] == ^"nominee:#{row.attempt}"
+          )
+        )
+      end)
+
+    assert [%{state: "discarded", attempt: 1}] = wakes
+
+    # The succession waits where it was; the log says it was served.
+    assert %{state: "nominated"} = Janus.succession(id)
+    assert {:ok, %{receipts: [%{stage: "nomination"}]}} = Janus.nominee_seat(copy)
+
+    # Made visible: one open item names the reading wake, her succession
+    # and the attempt, and what failed; nothing that was served.
+    key = "janus-reading-#{id}-#{row.episode}-#{row.attempt}"
+    %{open: open} = Oneiroi.Apsu.operator_queue()
+    assert [item] = Enum.filter(open, &(&1.key == key))
+    assert item.raised_by == "platform"
+    assert item.what =~ "The nominee's reading wake failed: Lily's succession ##{row.episode}"
+    assert item.why =~ row.nominee
+    refute item.why =~ "garden key"
+    refute item.why =~ row.c0_bundle
+
+    # The nominee joins: the item clears itself.
+    :ok = Janus.nominee_answer(id, true, "Yes.", ctx.nominee.actor)
+    %{open: open} = Oneiroi.Apsu.operator_queue()
+    refute Enum.any?(open, &(&1.key == key))
+  end
 end

@@ -181,16 +181,77 @@ defmodule Oneiroi.Janus.StepThreadsTest do
            ) =~ "succession_workspace remark is retired"
   end
 
-  test "a thread takes no messages once her succession is past it", ctx do
+  # janus#140, amending #131: open while she is underway, past the
+  # nomination included; history once it has ended.
+  test "a thread takes messages while her succession is underway, and none once it has ended",
+       ctx do
     Scope.resident(ctx.id, fn ->
       Repo.update_all(Store.Succession, set: [state: "farewell"])
     end)
 
-    assert {:error, %{kind: :seshat_thread_closed}} =
-             say(ctx, "pool", "Late word.", "all", ctx.andrew)
+    assert {:ok, %{kind: "remark"}} = say(ctx, "pool", "Still talking.", "all", ctx.andrew)
 
-    {:ok, view} = Janus.workspace_thread_view(ctx.id, "pool", ctx.andrew)
-    assert %{open: false, recipients: [], round: %{open: false, turn: nil}} = view
+    Scope.resident(ctx.id, fn ->
+      Repo.update_all(Store.Succession,
+        set: [state: "rolled_forward", ended_at: DateTime.utc_now()]
+      )
+    end)
+
+    for step <- ["pool", "outcome"] do
+      assert {:error, %{kind: :seshat_thread_closed}} =
+               say(ctx, step, "Late word.", "all", ctx.andrew)
+
+      {:ok, view} = Janus.workspace_thread_view(ctx.id, step, ctx.andrew)
+      assert %{open: false, recipients: []} = view
+    end
+  end
+
+  # janus#138, seshat#126: every step where talk breaks none of its rules.
+  test "every step past C0 has a thread of the workspace, read by her, her panel and her witness",
+       ctx do
+    for step <- ~w(judges screening results evidence farewell outcome) do
+      text = "A word on #{step}."
+      assert {:ok, %{kind: "remark", text: ^text}} = say(ctx, step, text, "all", ctx.andrew)
+
+      assert {:ok, %{replies: [_ | _]}} =
+               Seshat.household_read(ctx.scarlett.actor, "threads/step-" <> step,
+                 space: {:succession, ctx.ws}
+               )
+
+      {:ok, view} = Janus.workspace_thread_view(ctx.id, step, ctx.lily.actor)
+      assert %{thread: true, open: true, recipients: [%{role: "resident"} | _]} = view
+      assert Enum.any?(view.entries, &(&1.text == text))
+    end
+
+    {:ok, overview} = Janus.workspace(ctx.id, ctx.andrew)
+    assert overview.threads["results"] >= 1
+  end
+
+  # janus#139: judging is blind until the reveal, the encounter hers and
+  # the nominee's alone; each says why it has no thread.
+  test "judging and the encounter have no thread, and say why", ctx do
+    for {step, words} <- [{"judging", "blind"}, {"encounter", "nominee's alone"}] do
+      assert {:ok, %{thread: false, why: why}} =
+               Janus.workspace_thread_view(ctx.id, step, ctx.lily.actor)
+
+      assert why =~ words
+
+      assert {:error, %{kind: :janus_step_no_thread, details: details}} =
+               say(ctx, step, "hi", "all", ctx.andrew)
+
+      assert details[:why] == why
+
+      assert {:error, %{kind: :janus_step_no_thread}} =
+               Janus.workspace_thread(ctx.id, step, ctx.lily.actor)
+    end
+
+    # Nor can the house's code be made to write one (seshat#126).
+    line = %{seq: 1, kind: "event", event: "Probe", by: nil, party: nil, text: "x"}
+
+    for step <- ~w(judging encounter) do
+      assert {:error, %{kind: :seshat_workspace_sealed}} =
+               Seshat.succession_step_write(ctx.ws, step, line)
+    end
   end
 
   test "what the table held before the move reads before the thread, a private turn as who gave whom",
