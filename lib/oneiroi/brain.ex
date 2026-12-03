@@ -62,6 +62,7 @@ defmodule Oneiroi.Brain do
   alias Oneiroi.Brain.QueueHeads
   alias Oneiroi.Brain.Reactions
   alias Oneiroi.Brain.Retry
+  alias Oneiroi.Brain.Runner.Service, as: RunnerService
   alias Oneiroi.Brain.Session
   alias Oneiroi.Brain.SuccessionWake
   alias Oneiroi.Brain.Tools
@@ -227,6 +228,48 @@ defmodule Oneiroi.Brain do
        tag: :bound,
        usage:
          "how much of one file's diff one pr_diffs read returns before saying how to read on (brain#71); a bound on one read's share of a turn, a guess"},
+      {:runner_lease_seconds, "BRAIN_RUNNER_LEASE_SECONDS",
+       cast: :integer,
+       default: "120",
+       tag: :bound,
+       usage:
+         "how long a runner holds a turn it leased before the turn goes back to the queue (brain#157), unless a start, a status or a heartbeat naming it extends it; two heartbeats' worth and more, a guess"},
+      {:runner_lapses, "BRAIN_RUNNER_LAPSES",
+       cast: :integer,
+       default: "3",
+       tag: :bound,
+       usage:
+         "how many times a turn's lease may lapse (or its run crash) before the turn fails rather than going back to the queue (brain#157); a guess"},
+      {:runner_wait_seconds, "BRAIN_RUNNER_WAIT_SECONDS",
+       cast: :integer,
+       default: "25",
+       tag: :bound,
+       usage:
+         "the longest one runner poll for her next turn waits before answering none (brain#156), under common proxies' idle timeouts; a bound"},
+      {:runner_heartbeat_seconds, "BRAIN_RUNNER_HEARTBEAT_SECONDS",
+       cast: :integer,
+       default: "30",
+       tag: :bound,
+       usage:
+         "how often a runner is asked to say it is alive (brain#158, `RunnerAlive.every_seconds`); a guess"},
+      {:runner_silence_seconds, "BRAIN_RUNNER_SILENCE_SECONDS",
+       cast: :integer,
+       default: "90",
+       tag: :bound,
+       usage:
+         "how long a runner may go unheard before it counts as offline (brain#158): three heartbeats; a bound"},
+      {:runner_limit_seconds, "BRAIN_RUNNER_LIMIT_SECONDS",
+       cast: :integer,
+       default: "900",
+       tag: :bound,
+       usage:
+         "how long a rate limit a runner reports without a reset time holds her turns (brain#158); a guess"},
+      {:runner_sweep_ms, "BRAIN_RUNNER_SWEEP_MS",
+       cast: :integer,
+       default: "5000",
+       tag: :bound,
+       usage:
+         "how often the runner's board lapses leases past their time and falls back what her setting says to (brain#157, #158); 0 turns the sweep off, as the suite does, which sweeps by hand"},
       {:turn_timeout_ms, "BRAIN_TURN_TIMEOUT_MS",
        cast: :integer,
        default: "300000",
@@ -245,6 +288,7 @@ defmodule Oneiroi.Brain do
       {:brain_registry, :local},
       {:brain_sessions, :local},
       {:brain_turns, :local},
+      {:brain_runner_board, :local},
       {:brain_needs_you_watchers, :local},
       {:brain_needs_you_live, :local},
       {:brain_progress, :local}
@@ -264,7 +308,7 @@ defmodule Oneiroi.Brain do
     ]
 
   @impl Oneiroi.Component
-  def pubsub_topics, do: [:session, :needs_you]
+  def pubsub_topics, do: [:session, :needs_you, :runner]
 
   # A turn, timed by the span collector (apsu#26).
   @impl Oneiroi.Component
@@ -277,6 +321,8 @@ defmodule Oneiroi.Brain do
       {DynamicSupervisor, name: :brain_sessions, strategy: :one_for_one},
       # The turns a session runs off its own process (brain#45).
       {Task.Supervisor, name: :brain_turns},
+      # The turns waiting for a runner, and its presence (brain#157).
+      Oneiroi.Brain.Runner.Board,
       # The bell pushed (brain#94): who watches it, and the process that
       # computes it once a burst of notices for them.
       {Registry, keys: :duplicate, name: :brain_needs_you_watchers},
@@ -333,8 +379,69 @@ defmodule Oneiroi.Brain do
     do:
       with(
         :ok <- admitted(resident_id, session_key, actor),
+        :ok <- RunnerService.accepting(resident_id),
         do: Session.submit(resident_id, session_key, text, actor, ref, opts)
       )
+  )
+
+  @doc "Her runtime as her witness reads it (brain#154): the setting, whether her model may use a runner, and the runner's state."
+  @spec runtime(String.t()) :: {:ok, map()} | {:error, term()}
+  defexport(runtime(resident_id), do: RunnerService.runtime(resident_id))
+
+  @doc "Her witness sets her runtime (brain#154); each refusal named."
+  @spec set_runtime(String.t(), map(), Oneiroi.Actor.t()) :: {:ok, map()} | {:error, term()}
+  defexport(set_runtime(resident_id, attrs, actor),
+    do: RunnerService.set_runtime(resident_id, attrs, actor)
+  )
+
+  @doc "Her runner's next turn, leased to `adapter` (brain#156, #157), or `:none` after the wait."
+  @spec runner_next(String.t(), String.t(), integer() | nil) :: {:ok, map()} | :none
+  defexport(runner_next(resident_id, adapter, wait),
+    do: RunnerService.next(resident_id, adapter, wait)
+  )
+
+  @doc "Starts a leased turn: its context, opened as the platform's turn opens (brain#156)."
+  @spec runner_start(String.t(), String.t(), String.t()) :: {:ok, map()} | {:error, term()}
+  defexport(runner_start(resident_id, ref, adapter),
+    do: RunnerService.start(resident_id, ref, adapter)
+  )
+
+  @doc "What a leased turn is doing, said to the app (brain#156)."
+  @spec runner_status(String.t(), String.t(), String.t(), String.t(), String.t() | nil) ::
+          :ok | {:error, term()}
+  defexport(runner_status(resident_id, ref, adapter, state, tool),
+    do: RunnerService.status(resident_id, ref, adapter, state, tool)
+  )
+
+  @doc "Ends a leased turn with her words, captured into its conversation (brain#159)."
+  @spec runner_complete(String.t(), String.t(), String.t(), map()) :: :ok | {:error, term()}
+  defexport(runner_complete(resident_id, ref, adapter, done),
+    do: RunnerService.complete(resident_id, ref, adapter, done)
+  )
+
+  @doc "A leased turn the runner could not run: what was done with it (brain#157, #158)."
+  @spec runner_failed(String.t(), String.t(), String.t(), String.t(), DateTime.t() | nil) ::
+          {:ok, String.t()} | {:error, term()}
+  defexport(runner_failed(resident_id, ref, adapter, reason, reset_at),
+    do: RunnerService.failed(resident_id, ref, adapter, reason, reset_at)
+  )
+
+  @doc "Her runner is alive (brain#158)."
+  @spec runner_heartbeat(String.t(), String.t(), map()) :: {:ok, map()} | {:error, term()}
+  defexport(runner_heartbeat(resident_id, adapter, beat),
+    do: RunnerService.heartbeat(resident_id, adapter, beat)
+  )
+
+  @doc "The runner turn an MCP call belongs to (kumbukumbu#41, brain#155), nil when its adapter holds none."
+  @spec runner_turn(String.t(), String.t(), String.t() | nil) :: map() | nil
+  defexport(runner_turn(resident_id, adapter, named),
+    do: RunnerService.turn_for(resident_id, adapter, named)
+  )
+
+  @doc "Keeps a tool call her runner turn made through MCP, for its capture (brain#159)."
+  @spec runner_tool_called(String.t(), String.t(), map()) :: :ok
+  defexport(runner_tool_called(resident_id, ref, record),
+    do: RunnerService.tool_called(resident_id, ref, record)
   )
 
   @doc "The plugin catalog with the resident's state and every proposal (brain#68)."

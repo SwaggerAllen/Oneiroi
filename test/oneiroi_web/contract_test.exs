@@ -217,7 +217,14 @@ defmodule OneiroiWeb.ContractTest do
     # The route registry (xenia#19), held to the reader role.
     {"GET", "/v1/residents/:id/reader/routes"},
     {"POST", "/v1/residents/:id/reader/routes/runs/:number/landed"},
-    {"POST", "/v1/residents/:id/reader/routes/runs/:number/failed"}
+    {"POST", "/v1/residents/:id/reader/routes/runs/:number/failed"},
+    # The runner's routes (brain#156), held to the runner role.
+    {"GET", "/v1/residents/:id/runner/next"},
+    {"POST", "/v1/residents/:id/runner/heartbeat"},
+    {"POST", "/v1/residents/:id/runner/turns/:ref/start"},
+    {"POST", "/v1/residents/:id/runner/turns/:ref/status"},
+    {"POST", "/v1/residents/:id/runner/turns/:ref/complete"},
+    {"POST", "/v1/residents/:id/runner/turns/:ref/failed"}
   ]
 
   test "an adapter's token opens exactly the adapter contract's routes" do

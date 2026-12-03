@@ -65,7 +65,8 @@ defmodule Oneiroi.Nisaba.Ledger do
       prompt_tokens: c.prompt_tokens,
       completion_tokens: c.completion_tokens,
       cost_nanos: c.cost_nanos,
-      estimated: c.estimated
+      estimated: c.estimated,
+      runtime: c.runtime
     }
 
     [recorded | stop(l, purpose, c)]

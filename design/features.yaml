@@ -386,5 +386,5 @@ features:
     system: "adapters"
   - id: F88
     feature: "A resident's turns on a runner: her witness's own subscription, from the witness's machine"
-    today: "planned: the contract declared (brain#154 to #160, dioscuri#12), its routes answering 501 until built; her runtime setting (platform or runner, its backend, what happens while it is offline), the runner's role and token, the lease, a fresh backend run each turn captured into her conversation at no ledger cost, and the daemon in `sdk/runner/`; four questions open for the witness (brain#160)"
+    today: "built, the platform's side (brain#154 to #160): her runtime set by her witness (platform or runner, the claude-code backend, while away dont_accept or fall_back), Anthropic models only and each told as its exact version; the runner's role and token; her turns leased from a board, opened as the platform's turn opens (held byte for byte by a parity test), told, completed into her conversation or failed by her setting; the lease and its lapses; the runner's presence on her bell and her resident channel; each runner turn priced at the catalog's API price and counted against her budgets, runtime runner; the daemon in `sdk/runner/` is dioscuri#12's"
     system: "brain, resident, adapters"

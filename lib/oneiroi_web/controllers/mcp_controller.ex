@@ -4,7 +4,8 @@ defmodule OneiroiWeb.MCPController do
   server at `/mcp`, JSON-RPC 2.0 over POST, answering `initialize`,
   `ping`, `tools/list` and `tools/call` with the brain's own tool table
   (`Oneiroi.Brain.Tools`), for a bearer token naming a resident and the
-  brain role. Hands roles get no tools in this phase.
+  brain role or the runner's (brain#155), whose calls land on the runner
+  turn it holds. Hands roles get no tools in this phase.
 
   Every tool runs in a turn (a bookmark's anchor, an enactment, the room
   a search reaches): the one the call names in `turn` when that is an
@@ -23,6 +24,7 @@ defmodule OneiroiWeb.MCPController do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon.AdapterPrincipal
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Brain
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Kumbukumbu
 
@@ -71,6 +73,53 @@ defmodule OneiroiWeb.MCPController do
       end)
 
     {:ok, %{tools: tools}}
+  end
+
+  # Her runner's turn (brain#155, #159): the call lands on the runner turn
+  # its adapter holds, the one it names or else its newest, and is kept
+  # for that turn's capture as the platform's loop keeps its calls.
+  defp handle(
+         "tools/call",
+         %{"name" => name} = params,
+         %AdapterPrincipal{role: "runner"} = adapter
+       ) do
+    {named, arguments} = params |> Map.get("arguments", %{}) |> arguments() |> Map.pop("turn")
+    encoded = Phoenix.json_library().encode!(arguments)
+
+    case Brain.runner_turn(adapter.resident_id, adapter.adapter, ref(named)) do
+      %{turn_ref: turn_ref, session_key: key} ->
+        turn = %{
+          resident_id: adapter.resident_id,
+          session_key: key,
+          turn_ref: turn_ref,
+          started_at: Clock.now(),
+          resident: Actor.new(:resident, adapter.resident_id)
+        }
+
+        {output, _turn} = Tools.execute(name, encoded, turn, uses: :record)
+
+        :ok =
+          Brain.runner_tool_called(adapter.resident_id, turn_ref, %{
+            role: :tool,
+            content: "#{name}(#{encoded}) -> #{output}",
+            sent_at: Clock.now(),
+            actor: turn.resident
+          })
+
+        {:ok,
+         %{
+           content: [%{type: "text", text: output}],
+           isError: false,
+           _meta: %{"oneiroi/turn" => %{ref: turn_ref, rule: "runner"}}
+         }}
+
+      nil ->
+        {:ok,
+         %{
+           content: [%{type: "text", text: "No turn of yours is leased to this runner."}],
+           isError: true
+         }}
+    end
   end
 
   defp handle("tools/call", %{"name" => name} = params, %AdapterPrincipal{} = adapter) do
@@ -164,7 +213,7 @@ defmodule OneiroiWeb.MCPController do
 
   defp brain_adapter(conn, _opts) do
     case adapter(conn) do
-      %AdapterPrincipal{role: "brain"} ->
+      %AdapterPrincipal{role: role} when role in ["brain", "runner"] ->
         conn
 
       _other ->

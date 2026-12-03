@@ -3,11 +3,9 @@ defmodule OneiroiWeb.RunnerJSON do
   The runner's contract (brain#154 to #160): the shapes of a resident's
   runtime setting, which her witness reads and sets, and of every route
   the `runner` adapter calls from the witness's machine to take her
-  turns and answer them. Declared before either side is built, so the
-  platform and the daemon (`sdk/runner/`, dioscuri#12) build against
-  one set of names; `OneiroiWeb.RunnerController` answers each route
-  501 `brain_runner_not_built` until the platform's side lands. The
-  client's types are generated from these.
+  turns and answer them. The platform and the daemon (`sdk/runner/`,
+  dioscuri#12) build against one set of names; the client's types are
+  generated from these.
   """
 
   alias OpenApiSpex.Schema
@@ -16,7 +14,9 @@ defmodule OneiroiWeb.RunnerJSON do
   # `codex` is reserved for a ChatGPT backend (brain#154); only
   # `claude-code` is accepted until it is built.
   @backends ~w(claude-code codex)
-  @offline ~w(dont_accept hold fall_back)
+  # Two, the witness's ruling (brain#160): "a single setting, either
+  # fallback when we don't have access or don't".
+  @offline ~w(dont_accept fall_back)
   @kinds ~w(chat wake)
   @states ~w(thinking tool)
   @reasons ~w(rate_limited model_unavailable crashed)
@@ -66,7 +66,7 @@ defmodule OneiroiWeb.RunnerJSON do
           type: :string,
           enum: @offline,
           description:
-            "While the runner is offline: `dont_accept` refuses the witness's messages and holds wakes; `hold` queues both; `fall_back` runs them on the platform's API, metered (brain#158)."
+            "While the runner is offline or at its plan's limit: `dont_accept` refuses the witness's messages and holds every wake until it is back; `fall_back` runs them on the platform's API, metered (brain#158, #160)."
         },
         eligible: %Schema{
           type: :object,
@@ -130,8 +130,11 @@ defmodule OneiroiWeb.RunnerJSON do
             "chat, or the wake's purpose as the platform names it (a check-in, a letter, a round, free time, a succession step)"
           ),
         session_key: string("the conversation the turn is captured into"),
-        model: string("her pinned model, as the platform names it"),
-        backend_model: string("the same model as the backend names it (brain#154)"),
+        model:
+          string(
+            "the exact version that runs, as the platform names it: her pin, or the version the catalog resolves a floating pin to (brain#160)"
+          ),
+        backend_model: string("the same version as the backend names it (brain#154)"),
         lease_expires_at: instant("when the lease lapses unless extended"),
         answer_by:
           nullable_instant(
@@ -211,7 +214,8 @@ defmodule OneiroiWeb.RunnerJSON do
         usage: %Schema{
           type: :object,
           additionalProperties: false,
-          description: "what the backend reported, kept for reading; the ledger's cost is zero",
+          description:
+            "what the backend reported: kept on the ledger line, and priced at the catalog's API price for the version that ran, counted against her budgets (brain#160)",
           properties: %{
             input_tokens: %Schema{type: :integer},
             output_tokens: %Schema{type: :integer},

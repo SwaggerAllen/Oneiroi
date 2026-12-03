@@ -93,6 +93,16 @@ defmodule OneiroiWeb.Plugs.RequirePrincipal do
   def adapter_path?("POST", ["v1", "residents", _id, "reader", "routes", "runs", _n, "failed"]),
     do: true
 
+  # The runner's routes (brain#156): leasing her turns, starting,
+  # telling, ending each, and saying it is alive; the controller holds
+  # them to the `runner` role.
+  def adapter_path?("GET", ["v1", "residents", _id, "runner", "next"]), do: true
+  def adapter_path?("POST", ["v1", "residents", _id, "runner", "heartbeat"]), do: true
+
+  def adapter_path?("POST", ["v1", "residents", _id, "runner", "turns", _ref, action])
+      when action in ["start", "status", "complete", "failed"],
+      do: true
+
   def adapter_path?(_method, _path), do: false
 
   defp refuse(conn) do

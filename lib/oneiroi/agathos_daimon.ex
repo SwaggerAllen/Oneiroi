@@ -439,6 +439,10 @@ defmodule Oneiroi.AgathosDaimon do
   @spec set_timezone(String.t(), String.t(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
   defexport(set_timezone(id, zone, actor), do: Residents.set_timezone(id, zone, actor))
 
+  @doc "Sets what her turns run on (brain#154): runtime, backend and offline, checked by the brain first."
+  @spec set_runtime(String.t(), map(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
+  defexport(set_runtime(id, setting, actor), do: Residents.set_runtime(id, setting, actor))
+
   # ---- adapters (spec §8) ----
 
   @doc "Registers an adapter with a role; returns its bearer token, shown once."

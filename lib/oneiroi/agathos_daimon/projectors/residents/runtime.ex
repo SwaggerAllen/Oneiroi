@@ -42,6 +42,14 @@ defmodule Oneiroi.AgathosDaimon.Projectors.Residents.Runtime do
   def fold(multi, %Events.TimezoneSet{} = e, _metadata),
     do: Rows.set(multi, e.id, timezone: e.timezone)
 
+  def fold(multi, %Events.RuntimeSet{} = e, _metadata),
+    do:
+      Rows.set(multi, e.id,
+        runtime: e.runtime,
+        runtime_backend: e.backend,
+        runtime_offline: e.offline
+      )
+
   def fold(multi, %Events.AdapterRegistered{} = e, _metadata) do
     Multi.insert(
       multi,

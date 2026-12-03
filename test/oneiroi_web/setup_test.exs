@@ -38,6 +38,14 @@ defmodule OneiroiWeb.SetupTest do
     assert executable?(Path.join(ctx.root, "kit/sdk/reader/bin/reader.sh"))
   end
 
+  # The runner (dioscuri#12, brain#155): its directory rides the kit, so
+  # `setup.sh runner` finds it. Its install is the daemon's own and is run
+  # by that side's tests; here, that the kit carries it.
+  test "the kit carries the runner", ctx do
+    names = kit!(ctx.root)
+    assert Enum.any?(names, &String.starts_with?(&1, "sdk/runner/")), inspect(names)
+  end
+
   test "a writing room and a reader for any resident, by the same command, each her own", ctx do
     served = Path.join(ctx.root, "served")
     File.mkdir_p!(Path.join(served, "setup"))

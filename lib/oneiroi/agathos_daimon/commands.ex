@@ -191,6 +191,10 @@ defmodule Oneiroi.AgathosDaimon.Commands do
     use Oneiroi.Command, fields: [:id, :timezone]
   end
 
+  defmodule SetRuntime do
+    use Oneiroi.Command, fields: [:id, :runtime, :backend, :offline]
+  end
+
   defmodule RecordRemoteCheck do
     use Oneiroi.Command, fields: [:id, :visibility, :push]
   end
