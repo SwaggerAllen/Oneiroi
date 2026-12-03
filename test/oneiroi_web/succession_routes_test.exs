@@ -217,6 +217,50 @@ defmodule OneiroiWeb.SuccessionRoutesTest do
     for e <- entries, do: assert_schema(e, "ThreadEntry", spec)
     assert_schema(readers, "Readers", spec)
 
+    # What may be done there now (janus#129): recipients, its round, open.
+    assert %{"open" => true, "recipients" => [%{"role" => "resident"} | _], "round" => round} =
+             get_json(ctx, base <> "/workspace/threads/questions")
+
+    assert_schema(round, "ThreadRound", spec)
+
+    # A message to all (janus#130): 201 with its entry; the round runs.
+    assert %{"entry" => entry} =
+             ctx
+             |> conn_for()
+             |> post(base <> "/workspace/threads/questions/messages", %{
+               text: "Ask about the river.",
+               to: "all"
+             })
+             |> json_response(201)
+
+    assert_schema(entry, "ThreadEntry", spec)
+    assert %{"kind" => "remark", "text" => "Ask about the river."} = entry
+
+    assert %{"round" => %{"open" => true, "turn" => %{"name" => _}}} =
+             get_json(ctx, base <> "/workspace/threads/questions")
+
+    # Refusals by the contract's kinds, each with its message.
+    assert %{"error" => %{"kind" => "empty_text", "message" => _}} =
+             ctx
+             |> conn_for()
+             |> post(base <> "/workspace/threads/questions/messages", %{text: " ", to: "all"})
+             |> json_response(422)
+
+    assert %{"error" => %{"kind" => "not_a_recipient"}} =
+             ctx
+             |> conn_for()
+             |> post(base <> "/workspace/threads/questions/messages", %{
+               text: "hi",
+               to: ctx.account.id
+             })
+             |> json_response(422)
+
+    # The remark and handoff routes are gone.
+    assert ctx
+           |> conn_for()
+           |> post(base <> "/workspace/remark", %{step: "c0", text: "hi"})
+           |> response(404)
+
     assert %{"log" => log} = get_json(ctx, base <> "/log")
     for e <- log, do: assert_schema(e, "DisclosureEntry", spec)
 

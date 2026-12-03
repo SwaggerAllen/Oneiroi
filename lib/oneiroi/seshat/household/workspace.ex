@@ -19,8 +19,9 @@ defmodule Oneiroi.Seshat.Workspace do
   - `members`: its members as Gaia names them (`kind`, `id`, `name`,
     `joined_at`, and for the house what each signed).
   - `policy`: the house machinery it runs (contract, ballots, beats,
-    gate, check-ins, mentions, watch, rounds), each `true` for the house
-    and `false` for a succession's.
+    gate, check-ins, mentions, watch, rounds, direct turns). The house
+    runs every part but direct turns; a succession's runs its rounds and
+    direct turns alone (seshat#121).
   - `resident_id`, `episode`, `dry_run`, `state`: a succession's, whose
     it is, which, whether a dry run, and `open`, `archived` or `removed`.
   """
@@ -44,11 +45,29 @@ defmodule Oneiroi.Seshat.Workspace do
 
   @type t :: %__MODULE__{}
 
-  @parts [:contract, :ballots, :beats, :gate, :checkins, :mentions, :watch, :rounds]
-  @house_policy Map.new(@parts, &{&1, true})
-  # A succession's runs none of it (seshat#114): its rounds are Janus's,
-  # and nobody is mentioned, watched or gated in it.
-  @succession_policy Map.new(@parts, &{&1, false})
+  @parts [
+    :contract,
+    :ballots,
+    :beats,
+    :gate,
+    :checkins,
+    :mentions,
+    :watch,
+    :rounds,
+    :direct_turns
+  ]
+  # A single turn to one resident is a succession's alone (seshat#121; the
+  # witness, 2026-12-03: "the drop down for only sending to one resident
+  # is a succession only mechanism ... disabling the functionality and not
+  # having it available from tools on non-succession threads too").
+  @house_policy @parts |> Map.new(&{&1, true}) |> Map.put(:direct_turns, false)
+  # A succession's runs the house's rounds and single turns on its step
+  # threads (seshat#121, "Adopt the house rules for succession"), and
+  # nothing else of the house's (seshat#114): nobody is mentioned,
+  # watched or gated in it.
+  @succession_policy @parts
+                     |> Map.new(&{&1, false})
+                     |> Map.merge(%{rounds: true, direct_turns: true})
 
   @doc """
   The house's workspace by its household's id, read from Gaia as the

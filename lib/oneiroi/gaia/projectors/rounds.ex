@@ -1,5 +1,5 @@
 defmodule Oneiroi.Gaia.Projectors.Rounds do
-  @moduledoc "Folds a household's round-robin threads (gaia#53) into a row a thread and a row a turn."
+  @moduledoc "Folds a space's round-robin threads (gaia#53, #64) into a row a thread and a row a turn, a single turn's among them (gaia#65)."
   use Oneiroi.Projection, name: "gaia_rounds"
 
   import Ecto.Query, only: [from: 2]
@@ -29,6 +29,27 @@ defmodule Oneiroi.Gaia.Projectors.Rounds do
       conflict_target: [:household_id, :turn_id]
     )
     |> thread(e, live_turn: e.turn_id)
+  end)
+
+  # A single turn (gaia#65): its row, marked direct; no thread's live
+  # turn, which is its round's alone.
+  fold(%Events.DirectTurnIssued{} = e, _metadata, fn multi ->
+    Multi.insert(
+      multi,
+      :turn,
+      %RoundTurn{
+        household_id: e.id,
+        turn_id: e.turn_id,
+        thread: e.thread,
+        round: 0,
+        resident_id: e.resident_id,
+        issued_at: e.at,
+        expires_at: e.expires_at,
+        direct: true
+      },
+      on_conflict: :nothing,
+      conflict_target: [:household_id, :turn_id]
+    )
   end)
 
   fold(%Events.RoundTurnSpent{} = e, _metadata, fn multi ->

@@ -1,43 +1,90 @@
-import { useEffect } from 'react';
+import { useEffect, type ReactNode } from 'react';
+import type { Preparation, Succession } from '../../api/types';
+import { ScrollArea } from '../shell/ScrollArea';
 import * as settingsCss from '../settings/settings.css';
 import { useShell } from '../state/store';
+import { About, Configuration } from './About';
+import { PageNav } from './common';
 import { Deliberation } from './Deliberation';
 import { JudgeUnit, ModelRuns, Ready, Results } from './Judging';
 import { Encounter, Evidence, Farewell, Hers, Log, Outcome } from './Later';
-import { backOf, locked } from './logic';
+import { isStep, locked, stepOf, tabOf, WALK } from './logic';
 import { C0, Judges, Pool, Questions } from './Preparation';
-import { Steps } from './Steps';
+import { Overview } from './Steps';
+import { StepChat } from './Thread';
 import { useGo, useSuccession } from './hooks';
 import { WorkspacePage } from './Workspace';
+import * as css from './succession.css';
+
+/** The pages open before the fork, and with no succession at all: the steps run on the fork. */
+const BEFORE_THE_FORK = ['', 'config', 'overview', 'log', 'hers'];
 
 /**
- * Her succession (screen:next-succession), a full page over the tabs at
- * `#/settings/succession/<page>`, under the app's top bar. It tracks the
+ * Her succession (screen:next-succession), a workspace of hers at
+ * `#/settings/succession/<page>`, reached from the Subjects sheet under
+ * her row (client#21). About first, then Configuration, then a page a
+ * step, each with its Chat, Overview and Step tabs (client#20); Back and
+ * Next fixed under the header walk them (client#19). It tracks the
  * succession's state and acts only on the witness's own parts; she acts
  * through her tools. Leaving it for the app is the pause: there is no
  * pause control here.
  */
-export function SuccessionPage({ onBack }: { onBack: () => void }) {
+export function SuccessionPage() {
   const path = useShell((x) => x.pagePath);
   const go = useGo();
   const q = useSuccession();
   const s = q.data?.succession ?? null;
   const p = q.data?.preparation;
-  const up = backOf(path, s);
-  const back = () => (up === null ? onBack() : go(up));
-  const [page, ...rest] = path.split('/');
-  const tail = rest.join('/');
-  // Shut until the fork is recorded: a page reached by link or hash goes
-  // to the overview.
-  const shut = page !== '' && locked(s);
+  const [page] = path.split('/');
+  // Shut until the fork is recorded, and with none underway: a step's
+  // page reached by link or hash goes to About.
+  const shut = !q.isPending && !BEFORE_THE_FORK.includes(page) && page !== 'workspace' && (!s || locked(s));
   useEffect(() => {
     if (shut) go('');
   }, [shut, go]);
 
-  if (q.isPending) return <p className={settingsCss.note}>Reading…</p>;
-  if (q.error) return <p className={settingsCss.refused}>Her succession could not be read.</p>;
-  if (!s || page === '' || shut) return <Steps s={s} p={p} back={back} />;
-  const props = { s, p, back };
+  if (q.isPending) return <Framed>{<p className={settingsCss.note}>Reading…</p>}</Framed>;
+  if (q.error) return <Framed>{<p className={settingsCss.refused}>Her succession could not be read.</p>}</Framed>;
+  if (page === 'workspace')
+    return (
+      <div className={css.frame}>
+        <WorkspacePage path={path} back={() => go('')} />
+      </div>
+    );
+  if (s && isStep(path) && tabOf(path) === 'chat')
+    return (
+      <div className={css.frame}>
+        <PageNav s={s} />
+        <StepChat step={stepOf(path)} s={s} />
+      </div>
+    );
+  return (
+    <div className={css.frame}>
+      <PageNav s={s} />
+      <ScrollArea key={path} label="Succession">
+        <div className={css.page}>{shut ? <About s={s} p={p} /> : <Content path={path} s={s} p={p} />}</div>
+      </ScrollArea>
+    </div>
+  );
+}
+
+function Framed({ children }: { children: ReactNode }) {
+  return (
+    <div className={css.frame}>
+      <div className={css.page}>{children}</div>
+    </div>
+  );
+}
+
+function Content({ path, s, p }: { path: string; s: Succession | null; p: Preparation | undefined }) {
+  const [page, ...rest] = path.split('/');
+  const tail = rest.join('/');
+  if (page === '') return <About s={s} p={p} />;
+  if (page === 'config') return <Configuration s={s} />;
+  if (!s) return <About s={s} p={p} />;
+  if (page === 'overview') return <Overview s={s} p={p} />;
+  if (isStep(path) && tabOf(path) === 'overview') return <Overview s={s} p={p} step={WALK.find((w) => w.page === stepOf(path))?.name} />;
+  const props = { s, p };
   switch (page) {
     case 'pool':
       return <Pool {...props} />;
@@ -67,9 +114,7 @@ export function SuccessionPage({ onBack }: { onBack: () => void }) {
       return <Log {...props} />;
     case 'hers':
       return <Hers {...props} />;
-    case 'workspace':
-      return <WorkspacePage path={path} back={back} />;
     default:
-      return <Steps s={s} p={p} back={back} />;
+      return <About s={s} p={p} />;
   }
 }

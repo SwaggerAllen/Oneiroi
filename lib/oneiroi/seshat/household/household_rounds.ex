@@ -28,6 +28,26 @@ defmodule Oneiroi.Seshat.HouseholdRounds do
   receipt sent to her chat with it and whose turn is live now; or with
   nothing, a none the window closed under. A kept answer is posted
   only by her, through `household_reply` with `kept`.
+
+  **A space, not only a house** (seshat#122; the witness, 2026-12-03:
+  "Adopt the house rules for succession"). Every function here takes the
+  space's id: a household's, or a succession workspace's, whose policy
+  runs the rounds (seshat#121). The rules are the same; what is the
+  succession's own (who takes turns and in what order, the window,
+  whether a thread takes messages, who reads it) is read through its
+  port (`Oneiroi.Seshat.SuccessionPort`, seshat#123). A succession's
+  turn wakes her main chat as a succession's wake (sunna#138), and no
+  witness of the house is pushed for it.
+
+  **Single turns** (seshat#124, gaia#65). Where the space runs
+  `direct_turns` (a succession's alone), a message sent to one resident
+  issues her a turn on that thread outside its rounds; her wake's answer
+  is posted the same way, and it starts no round.
+
+  **The closing text** (sunna#137). Every turn's answer, a round's or a
+  single one, is settled by the one rule (`Oneiroi.Sunna.ClosingText`):
+  answered in the wake already, nothing more; blank, a pass; else posted
+  as her reply, a refusal coming back to her with her words.
   """
 
   alias Oneiroi.Actor
@@ -38,6 +58,7 @@ defmodule Oneiroi.Seshat.HouseholdRounds do
   alias Oneiroi.Gaia.Events
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat.Error
+  alias Oneiroi.Seshat.SuccessionPort
   alias Oneiroi.Seshat.Workspace
   alias Oneiroi.Sunna
 
@@ -50,8 +71,18 @@ defmodule Oneiroi.Seshat.HouseholdRounds do
     do:
       "What you answer in this chat stays in this chat; nobody in the house reads it. If you have something to say to the house, post it: household_reply in the thread, or household_post for a new one."
 
-  @doc "Whether the house talks in round-robin threads."
-  def on?(household_id), do: Gaia.household_beat_shape(household_id).conversation == "round_robin"
+  @doc "Whether the space talks in round-robin threads: a house by its charter, a succession's always (seshat#121)."
+  def on?(household_id) do
+    case succession(household_id) do
+      %Workspace{} = w -> Workspace.runs?(w, :rounds)
+      nil -> Gaia.household_beat_shape(household_id).conversation == "round_robin"
+    end
+  end
+
+  # The space's succession workspace, or nil for a house (seshat#122).
+  defp succession(id), do: Workspace.succession(id)
+
+  defp port, do: SuccessionPort.impl()
 
   @doc """
   A reply's token, before it is written: a resident replying where the
@@ -59,7 +90,9 @@ defmodule Oneiroi.Seshat.HouseholdRounds do
   else needs none. Answers the events recorded, to wake after the write.
   """
   def spend_for_reply(%Actor{kind: :resident, id: id}, household_id, thread) do
-    if running?(household_id, thread),
+    # Her single turn there is spent by her reply too (gaia#65), whether
+    # or not the thread's rounds run.
+    if running?(household_id, thread) or Gaia.round_direct_turn(household_id, thread, id),
       do: Gaia.spend_round_turn(household_id, thread, id, "posted", @actor),
       else: {:ok, []}
   end
@@ -74,25 +107,104 @@ defmodule Oneiroi.Seshat.HouseholdRounds do
   (seshat#97's sibling, gaia#59).
   """
   def after_write(household_id, thread, %Actor{} = actor, spent, first \\ []) do
-    shape = Gaia.household_beat_shape(household_id)
     starter = if actor.kind == :resident, do: actor.id
 
+    # Her answer to a single turn starts no round (seshat#124): the
+    # message went to her alone.
     started =
-      case Gaia.start_rounds(
+      if answered_direct?(spent),
+        do: [],
+        else: start(household_id, thread, starter, first)
+
+    wake_issued(household_id, spent ++ started)
+  end
+
+  # A single turn's token spent: its round is 0, a round's never is
+  # (gaia#65).
+  defp answered_direct?(spent),
+    do: Enum.any?(spent, &match?(%Events.RoundTurnSpent{round: 0}, &1))
+
+  defp start(household_id, thread, starter, first) do
+    {residents, timeout, order} = setup(household_id, thread, starter)
+
+    # A succession's thread with nobody to take turns (not a step's, or
+    # closed) starts none; a house's starts as it always did.
+    case (residents != [] or is_nil(order)) &&
+           Gaia.start_rounds(
              household_id,
              thread,
-             residents(household_id),
+             residents,
              starter,
-             shape.turn * 60,
-             nil,
+             timeout,
+             order,
              @actor,
              first
            ) do
-        {:ok, events} -> events
-        {:error, _} -> []
-      end
+      {:ok, events} -> events
+      _none_or_refused -> []
+    end
+  end
 
-    wake_issued(household_id, spent ++ started)
+  # Who takes turns, the window and the order: the house's charter, or
+  # the succession's own through its port (seshat#123), in its order.
+  defp setup(household_id, thread, starter) do
+    case succession(household_id) do
+      %Workspace{} ->
+        {port().order(household_id, thread, starter), port().window(household_id), "given"}
+
+      nil ->
+        {residents(household_id), Gaia.household_beat_shape(household_id).turn * 60, nil}
+    end
+  end
+
+  @doc """
+  A single turn (seshat#124, gaia#65): `to`, a resident, issued a turn on
+  the thread outside its rounds and woken, where the space runs
+  `direct_turns`; refused by name elsewhere (`direct_turns_off`), for one
+  who may not be sent to (`not_a_recipient`) and on a thread that takes
+  no messages (`thread_closed`). The message itself is written first, by
+  the caller.
+  """
+  def direct_check(%Workspace{} = w, thread, to) do
+    cond do
+      not Workspace.runs?(w, :direct_turns) ->
+        {:error, Error.new(:seshat_direct_turns_off, :seshat_direct_turns_off)}
+
+      not port().open?(w.id, thread) ->
+        {:error, Error.new(:seshat_thread_closed, :seshat_direct_thread_closed)}
+
+      not Enum.any?(port().recipients(w.id, thread), &(&1.id == to)) ->
+        {:error, Error.new(:seshat_not_a_recipient, :seshat_direct_not_a_recipient)}
+
+      true ->
+        :ok
+    end
+  end
+
+  @doc "Issues the single turn the checks allowed (`direct_check/3`) and wakes her."
+  def direct(%Workspace{} = w, thread, to) do
+    with {:ok, events} <- Gaia.issue_direct_turn(w.id, thread, to, port().window(w.id), @actor) do
+      wake_issued(w.id, events)
+      {:ok, events}
+    end
+  end
+
+  @doc """
+  Whether a message may be written in the thread at all (seshat#122): a
+  house's always; a succession's while its port says the thread takes
+  messages, refused by name (`thread_closed`) after.
+  """
+  def writable(%Workspace{kind: :succession} = w, thread) do
+    if port().open?(w.id, thread),
+      do: :ok,
+      else: {:error, Error.new(:seshat_thread_closed, :seshat_rounds_thread_closed)}
+  end
+
+  def writable(%Workspace{}, _thread), do: :ok
+
+  @doc "Whom a message in the thread may be sent to (seshat#124): [] where the space runs no single turns."
+  def recipients(%Workspace{} = w, thread) do
+    if Workspace.runs?(w, :direct_turns), do: port().recipients(w.id, thread), else: []
   end
 
   @doc "A resident skips her live turn in a thread: spent as `skipped`, and the next woken."
@@ -116,11 +228,17 @@ defmodule Oneiroi.Seshat.HouseholdRounds do
     end
   end
 
-  @doc "The house's residents a turn may go to: every resident member with an agreement in force."
+  @doc "The space's residents a turn may go to: the house's every resident member with an agreement in force; a succession's by its port (seshat#123)."
   def residents(household_id) do
-    for %{kind: "resident", id: id} <- Gaia.household_members(household_id),
-        not AgathosDaimon.held?(id),
-        do: id
+    case succession(household_id) do
+      %Workspace{} ->
+        port().order(household_id, "", nil)
+
+      nil ->
+        for %{kind: "resident", id: id} <- Gaia.household_members(household_id),
+            not AgathosDaimon.held?(id),
+            do: id
+    end
   end
 
   defp running?(household_id, thread) do
@@ -133,20 +251,15 @@ defmodule Oneiroi.Seshat.HouseholdRounds do
   @doc false
   # Two jobs for each turn issued: the wake now, the expiry at its window.
   def wake_issued(household_id, events) do
-    _ = push_witnesses(household_id, events)
+    w = succession(household_id)
+    # The house's witnesses are pushed for the house's rounds alone.
+    _ = if is_nil(w), do: push_witnesses(household_id, events)
 
-    for %Events.RoundTurnIssued{} = e <- events do
+    for e <- events, issued?(e) do
       # Its manifest first (sunna#71): the turn's token is what it carries.
-      wake_id =
-        case Sunna.manifest_wake(
-               e.resident_id,
-               "turn",
-               [%{kind: "turn", thread: e.thread, turn_id: e.turn_id, round: e.round}],
-               household_id: household_id
-             ) do
-          {:ok, id} -> id
-          {:error, _} -> nil
-        end
+      # A succession's names no household: its threads are never the
+      # house's log.
+      wake_id = manifest(household_id, w, e)
 
       {:ok, _} =
         Jobs.enqueue(@turn_worker, %{
@@ -244,6 +357,20 @@ defmodule Oneiroi.Seshat.HouseholdRounds do
         do: Gaia.notify(account_id)
   end
 
+  defp manifest(household_id, w, e) do
+    cause = %{kind: "turn", thread: e.thread, turn_id: e.turn_id, round: Map.get(e, :round, 0)}
+    opts = if w, do: [], else: [household_id: household_id]
+
+    case Sunna.manifest_wake(e.resident_id, "turn", [cause], opts) do
+      {:ok, id} -> id
+      {:error, _} -> nil
+    end
+  end
+
+  defp issued?(%Events.RoundTurnIssued{}), do: true
+  defp issued?(%Events.DirectTurnIssued{}), do: true
+  defp issued?(_other), do: false
+
   defp push_kind(%Events.RoundStarted{round: round}) when round > 1, do: "round_end"
   defp push_kind(%Events.RoundsStopped{}), do: "rounds_stopped"
   defp push_kind(_other), do: nil
@@ -252,56 +379,73 @@ defmodule Oneiroi.Seshat.HouseholdRounds do
 
   @doc """
   A turn's wake: her chat woken with the turn's note while the turn is
-  live. A wake that ends with the turn unspent ends it `empty`, and the
-  next is woken. A turn spent, ended or past its window wakes nobody.
+  live, a round's or a single one. Its answer is settled by the one
+  closing-text rule (sunna#137): spent by her own act during the wake,
+  nothing more; blank, the turn ends `empty` and the next is woken;
+  else `post` posts her words as her reply (`post.(turn, text, ref)`,
+  the caller's, since the reply is the front's), and a refusal goes to
+  `refused` (`refused.(turn, text, error, ref)`). The window closing under the
+  wake keeps what it composed (brain#149) and answers `{:kept, turn,
+  text}` for the caller to tell her. A turn spent, ended or past its
+  window wakes nobody.
   """
-  def run_turn(household_id, turn_id, wake_id \\ nil) do
+  def run_turn(household_id, turn_id, wake_id, handlers) do
     if live?(household_id, turn_id) do
       turn = Gaia.round_turn(household_id, turn_id)
-
-      answer =
-        Sunna.wake_for_household(turn.resident_id, note(household_id, turn), @actor, wake_id)
-
-      # The turn's own answer is her reply (seshat#94): when the wake ends
-      # with the token unspent and she said something, the caller posts it.
-      case {Gaia.round_turn(household_id, turn_id), final_text(answer)} do
-        {%{outcome: nil} = now, text} ->
-          unspent(household_id, turn, now, text, answer)
-
-        # Ended by its window while the wake ran: the wake says how it
-        # ended (brain#149).
-        {%{outcome: "expired"}, text} ->
-          window_closed(household_id, turn, text, answer)
-
-        # Spent by her own act during the wake: nothing more.
-        _spent ->
-          :ok
-      end
+      answer = wake(household_id, turn, wake_id)
+      ran(household_id, turn, Gaia.round_turn(household_id, turn_id), answer, handlers)
     else
       :ok
     end
   end
 
-  # The wake over and the turn still unspent.
-  defp unspent(household_id, turn, now, text, answer) do
-    cond do
-      # The window closed while she was still at it (brain#149).
-      not open?(now) ->
-        window_closed(household_id, turn, text, answer)
+  # Ended by its window while the wake ran, or still open past it: the
+  # wake says how it ended (brain#149).
+  defp ran(household_id, turn, %{outcome: "expired"}, answer, _handlers),
+    do: window_closed(household_id, turn, final_text(answer), answer)
 
-      # With the wake's own turn, whose assembly for the house its
-      # delivery is checked against (kumbukumbu#81).
-      is_binary(text) ->
-        {:answered, turn, text, turn_ref(answer)}
+  defp ran(household_id, turn, %{outcome: nil} = now, answer, %{post: post, refused: refused}) do
+    if open?(now),
+      do: settle(household_id, turn, now, answer, post, refused),
+      else: window_closed(household_id, turn, final_text(answer), answer)
+  end
 
-      # A wake that outlasted the wait is still her turn, running on
-      # (brain#97): never an `empty` she did not choose; the window ends
-      # it if nothing else does (brain#149).
-      outlasted?(answer) ->
-        :ok
+  # Spent by her own act during the wake: nothing more.
+  defp ran(_household_id, _turn, _spent, _answer, _handlers), do: :ok
 
-      true ->
-        end_turn(household_id, turn.turn_id, "empty")
+  defp settle(household_id, turn, now, answer, post, refused) do
+    ref = turn_ref(answer)
+
+    _settled =
+      Sunna.settle_closing(answer, %{
+        already?: fn -> now.outcome != nil end,
+        # A wake that outlasted the wait is still her turn, running on
+        # (brain#97): never an `empty` she did not choose; the window
+        # ends it if nothing else does (brain#149).
+        pass: fn ->
+          if outlasted?(answer), do: :ok, else: end_turn(household_id, turn.turn_id, "empty")
+        end,
+        # With the wake's own turn, whose assembly for the space its
+        # delivery is checked against (kumbukumbu#81).
+        post: &post.(turn, &1, ref),
+        refused: &refused.(turn, &1, &2, ref)
+      })
+
+    :ok
+  end
+
+  # Her wake: a house's turn her chat for the house; a succession's her
+  # main chat as a succession's wake, for its workspace's audience
+  # (sunna#138).
+  defp wake(household_id, turn, wake_id) do
+    note = note(household_id, turn)
+
+    case succession(household_id) do
+      %Workspace{audience: audience} ->
+        Sunna.wake_for_succession(turn.resident_id, note, audience, @actor, wake_id)
+
+      nil ->
+        Sunna.wake_for_household(turn.resident_id, note, @actor, wake_id)
     end
   end
 
@@ -447,7 +591,7 @@ defmodule Oneiroi.Seshat.HouseholdRounds do
         key,
         ref,
         # The house's audience, as its workspace names it (seshat#113).
-        Workspace.house(household_id).audience,
+        Workspace.keyed(household_id).audience,
         # Held back, her words are reviewed (kumbukumbu#82).
         text
       )
@@ -508,6 +652,37 @@ defmodule Oneiroi.Seshat.HouseholdRounds do
 
   @doc "A turn's note: the thread, the round, the window, and the three ways to spend or leave it."
   def note(household_id, turn) do
+    case succession(household_id) do
+      %Workspace{} -> succession_note(household_id, turn)
+      nil -> house_note(household_id, turn)
+    end
+  end
+
+  # A succession's turn (seshat#122): where, whose, who reads it, and
+  # the same rule for her answer; the house's tools with space:
+  # succession are how she says something herself.
+  defp succession_note(workspace_id, turn) do
+    lines = port().note(workspace_id, turn.thread, turn.resident_id)
+    minutes = max(div(DateTime.diff(turn.expires_at, Clock.now()), 60), 1)
+    whose = if lines.whose, do: ~s|, resident: "#{lines.whose}"|, else: ""
+    tools = ~s|space: "succession"#{whose}, thread: "#{turn.thread}"|
+
+    what =
+      if Map.get(turn, :direct),
+        do:
+          "A message in #{lines.where} was sent to you alone: a single turn (#{turn.turn_id}), outside its rounds; answering it starts no round.",
+        else: "Your turn in #{lines.where}: round #{turn.round}, turn #{turn.turn_id}."
+
+    """
+    #{what} household_read with #{tools} reads it whole.
+
+    The turn is yours until #{iso(turn.expires_at)}, about #{minutes} minutes. Your answer to this wake is your reply in the thread: your last message of this wake, and only it, is posted there under your name and spends the turn. Not posted by this: anything you say before it, what you write while calling tools, tools' output, and anything after this wake. To post yourself instead, household_reply with #{tools}; household_skip with the same passes the turn with nothing said. A turn you let pass ends on its own. #{lines.readers}
+
+    The thread runs by the house's rules: each resident there has a turn in each round, and a round that says nothing stops it until someone posts in it again.
+    """
+  end
+
+  defp house_note(household_id, turn) do
     t = Gaia.round_thread(household_id, turn.thread)
     minutes = max(div(DateTime.diff(turn.expires_at, Clock.now()), 60), 1)
     others = Enum.reject((t && t.order) || [], &(&1 == turn.resident_id))

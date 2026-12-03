@@ -32,6 +32,8 @@ defmodule Oneiroi.Seshat.WorkspaceSeamTest do
 
     assert Workspace.member?(w, witness)
     assert Workspace.runs?(w, :ballots)
+    # Single turns are a succession's alone (seshat#121).
+    refute Workspace.runs?(w, :direct_turns)
     assert {:ok, ^household} = Core.household(witness)
 
     :ok = Gaia.name_household(household, "wren-house", witness)

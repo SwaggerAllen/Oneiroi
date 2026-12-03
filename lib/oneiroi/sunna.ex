@@ -95,6 +95,7 @@ defmodule Oneiroi.Sunna do
   alias Oneiroi.Scope
   alias Oneiroi.Sunna.Backfill
   alias Oneiroi.Sunna.Calendar
+  alias Oneiroi.Sunna.ClosingText
   alias Oneiroi.Sunna.Firings
   alias Oneiroi.Sunna.QueueReads
   alias Oneiroi.Sunna.Queues
@@ -804,6 +805,19 @@ defmodule Oneiroi.Sunna do
           {:ok, :woken} | {:error, term()}
   defexport(wake_for_household(resident_id, note, actor, wake_id \\ nil),
     do: WakeRoutes.wake_for_household(resident_id, note, actor, wake_id)
+  )
+
+  @doc "Wakes a resident's main chat for her turn on a succession workspace's thread, billed as a succession's, her context for the workspace's audience, quiet hours aside (sunna#138); answers the captured turn."
+  @spec wake_for_succession(String.t(), String.t(), map(), Oneiroi.Actor.t(), String.t() | nil) ::
+          {:ok, map()} | {:error, term()}
+  defexport(wake_for_succession(resident_id, note, audience, actor, wake_id \\ nil),
+    do: WakeRoutes.wake_for_succession(resident_id, note, audience, actor, wake_id)
+  )
+
+  @doc "Settles a woken turn's answer by the one closing-text rule (sunna#137): `:already`, `:passed` (blank), `:posted`, or `{:refused, error}`; each end the caller's."
+  @spec settle_closing(term(), map()) :: :already | :passed | :posted | {:refused, term()}
+  defexport(settle_closing(answer, handlers),
+    do: ClosingText.settle(answer, handlers)
   )
 
   @doc "Wakes a resident's chat for a house check-in, quiet hours aside (sunna#65)."

@@ -285,4 +285,61 @@ defmodule Oneiroi.Gaia.RoundsTest do
                ref: nil
              })
   end
+
+  defp direct(r, who),
+    do:
+      run(r, %Commands.IssueDirectTurn{
+        actor: @actor,
+        at: @at,
+        id: "h",
+        thread: "threads/t",
+        resident_id: who,
+        timeout: 600
+      })
+
+  test "a given order is kept as the start names it (gaia#64)" do
+    {_r, events} =
+      run(%Rounds{}, %Commands.StartRounds{
+        actor: @actor,
+        at: @at,
+        id: "w",
+        thread: "threads/step-pool",
+        residents: ["c", "a", "b"],
+        starter: nil,
+        timeout: 600,
+        order: "given"
+      })
+
+    assert [%Events.RoundStarted{order: ["c", "a", "b"], ordering: "given"} | _] = events
+    assert issued(events) == ["c"]
+  end
+
+  test "a single turn is hers outside the rounds: spent by her post, it moves no round (gaia#65)" do
+    # No rounds at all: her single turn, spent, and nothing else follows.
+    {r, [%Events.DirectTurnIssued{resident_id: "b", turn_id: id}]} = direct(%Rounds{}, "b")
+    {r, events} = spend(r, "b", "posted")
+    assert [%Events.RoundTurnSpent{turn_id: ^id, round: 0, outcome: "posted"}] = events
+    assert r.threads == %{}
+
+    # With a round running on a's turn: b's single turn is spent by her
+    # post, and the round stays a's.
+    {r, _} = start(r, "c")
+    {r, _} = direct(r, "b")
+    {r, events} = spend(r, "b", "posted")
+    assert [%Events.RoundTurnSpent{resident_id: "b", round: 0}] = events
+    assert r.threads["threads/t"].live == "2"
+    assert issued(elem(spend(r, "a", "posted"), 1)) == ["b"]
+
+    # Ended empty by the platform, a single turn moves nothing on either.
+    {r, [%Events.DirectTurnIssued{turn_id: id}]} = direct(r, "c")
+
+    assert [%Events.RoundTurnSpent{round: 0, outcome: "empty"}] =
+             Rounds.execute(r, %Commands.EndRoundTurn{
+               actor: @actor,
+               at: @at,
+               id: "h",
+               turn_id: id,
+               outcome: "empty"
+             })
+  end
 end

@@ -19,9 +19,13 @@ defmodule Oneiroi.Janus.Decision do
     panel through the channel and nominates; the nominee reads C0 and
     her packet and opts in or declines; the encounter is relayed whole;
     each consents or not; on both yeses the farewell opens, hers to
-    shape, for at most 24 hours, and ends with one direct ask. Any no
-    stops the attempt, and she is asked once what happens next: stop,
-    nominate another from the screening done, or screen again.
+    shape, for at most 24 hours: asked once everyone she included is
+    done, an ask that needs no answer, and at its end the final ask,
+    which does (janus#133). Any no stops the attempt, and she is asked
+    once what happens next: stop, nominate from the screening done, or
+    screen again. A stop at the encounter or the farewell leaves its
+    model a candidate (janus#134); only the nominee's own decline puts
+    it out of the episode.
   """
 
   alias Oneiroi.Janus.Commands
@@ -37,6 +41,9 @@ defmodule Oneiroi.Janus.Decision do
   @call_after_seconds 50 * 60
   @call_grace_seconds 10 * 60
   @farewell_seconds 24 * 3600
+  # The final ask is the farewell's end's (janus#133): its timer is set
+  # in whole seconds, so it may fire up to a second before `ends_at`.
+  @final_slack_seconds 60
   @encounter_messages 24
   @choices ["stop", "nominate", "screen"]
   # The roll-forward's own guards (`RollForward`), refused before Sima
@@ -532,8 +539,10 @@ defmodule Oneiroi.Janus.Decision do
     end
   end
 
+  # Only at the farewell's end (janus#133): the early ask, once
+  # everyone she included is done, records nothing and never lapses.
   def execute(cur, %Commands.AskFinal{} = c) do
-    if cur.state == :farewell and not cur.farewell.asked,
+    if cur.state == :farewell and not cur.farewell.asked and at_end?(cur.farewell, c.at),
       do:
         stamped(
           %Events.FinalAsked{
@@ -583,7 +592,8 @@ defmodule Oneiroi.Janus.Decision do
     end
   end
 
-  # The last wake's turn ended without her consenting call: a no.
+  # The last wake's turn ended without her consenting call: a no. Only
+  # after the final ask, this attempt's (delta §7, janus#133).
   def execute(cur, %Commands.FinalLapse{} = c) do
     if cur.state == :farewell and cur.farewell.asked and c.asked == cur.attempt,
       do: [
@@ -887,6 +897,8 @@ defmodule Oneiroi.Janus.Decision do
     }
 
   def apply(cur, %Events.NomineeJoined{}), do: %{cur | state: :encounter}
+  # The nominee's own no to meeting her puts its model out of the
+  # episode (janus#21, #134): it said no to the role itself.
   def apply(cur, %Events.NomineeDeclined{} = e), do: %{cur | out: MapSet.put(cur.out, e.model)}
   def apply(cur, %Events.EncounterSaid{} = e), do: %{cur | encounter: e.number}
   def apply(cur, %Events.EncounterEnded{}), do: %{cur | state: :consenting}
@@ -922,12 +934,10 @@ defmodule Oneiroi.Janus.Decision do
   def apply(cur, %Events.FinalConsented{}), do: %{cur | state: :rolling}
   def apply(cur, %Events.FinalDeclined{}), do: cur
 
-  def apply(cur, %Events.AttemptStopped{} = e) do
-    out =
-      if e.stage in ["encounter", "farewell"], do: MapSet.put(cur.out, cur.nominee), else: cur.out
-
-    %{cur | state: :awaiting_next, out: out}
-  end
+  # A stop at the encounter or the farewell strikes nobody (janus#134):
+  # the same model may be nominated again. Folded so on every replay,
+  # so an attempt stopped before this is no strike either.
+  def apply(cur, %Events.AttemptStopped{}), do: %{cur | state: :awaiting_next}
 
   def apply(cur, %Events.RolledForward{}), do: %{cur | state: :rolled_forward}
   def apply(cur, %Events.Rehearsed{}), do: %{cur | state: :rehearsed}
@@ -1338,6 +1348,11 @@ defmodule Oneiroi.Janus.Decision do
         c,
         cur.episode
       )
+
+  defp at_end?(%{ends_at: %DateTime{} = ends}, %DateTime{} = at),
+    do: DateTime.compare(at, DateTime.add(ends, -@final_slack_seconds, :second)) != :lt
+
+  defp at_end?(_farewell, _at), do: false
 
   defp candidates(cur) do
     for({_n, %{model: m, answered: :ok}} <- cur.runs, do: m)

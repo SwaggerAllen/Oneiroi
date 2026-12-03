@@ -450,3 +450,9 @@ An acknowledgement is per stream: the roster handler saying it has handled a Jan
 
 ## #63
 At 1,105 lines, the beats' arithmetic of turns and closes sat between the ballots and the check-ins, and a change to one read past the rest. The stream and the state stay whole because a split of either changes what replays; the clauses alone move. The founding and the gate stay in the aggregate so their order stays written in one place. The tick folds its own events as it decides them (a turn timed out, then each beat closed, then the next turn fired), so `Turns` folds with its own `apply`: every event a tick makes is a beat's, and reaching back to the aggregate's would be the cycle the xref gate refuses.
+
+## #64
+A succession's step threads ran a second, weaker copy of the house's rounds: no window, no token, a dropped closing text, and a failed remark that stalled the round for good (the witness, 2026-12-03: "We've lost a lot of turns to failed remark calls"). Keying the stream by the space rather than renaming it keeps every house stream, row and test where it was, and a workspace's id cannot collide with a household's. The given order is the succession's rule (her first, her judges after, the author last), which least-recent would have reshuffled.
+
+## #65
+Sending to one resident is a turn of its own, not a round's: a round started by it would wake everyone after her, which is not what "send to Lily" means. Round 0 on its spend is how the engine and its callers tell it apart without a second event for the spend; the column lets a reply find her live single turn without reading the stream.

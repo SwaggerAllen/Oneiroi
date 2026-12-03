@@ -1,15 +1,18 @@
 defmodule Oneiroi.Janus.Steps.Farewell do
   @moduledoc """
-  Her farewell and its one direct ask (janus#20), declared (janus#80):
+  Her farewell and its two asks (janus#20, #133), declared (janus#80):
   both consents in wake her to shape it, and set its wakes at her
-  cadence (every 3 hours to begin) and its last at its end. Every
-  goodbye said brings the last wake early. The last wake runs in its
-  timer's job: asked, woken, and her turn answered before the lapse is
-  read, so nothing counts as a no before she has had the turn (delta
-  §7: no answer is never a yes, and no answer is a no only after the
-  ask). Her setting it wakes whom it newly includes, and sets her
-  wakes again at its cadence from now, the schedule it replaced doing
-  nothing when it fires (janus#83).
+  cadence (every 3 hours to begin) and its last at its end. When
+  everyone she included is done, she is asked early (janus#133): an ask
+  that needs no answer, queued in her main conversation, whose turn
+  ending without a call is nothing; her cadence wakes go on and the
+  last wake keeps its time. The last wake, at the farewell's end, is
+  the ask that does: it runs in its timer's job, asked, woken, and her
+  turn answered before the lapse is read, so nothing counts as a no
+  before she has had the turn (delta §7: no answer is never a yes, and
+  no answer is a no only after the final ask). Her setting it wakes
+  whom it newly includes, and sets her wakes again at its cadence from
+  now, the schedule it replaced doing nothing when it fires (janus#83).
   """
   @behaviour Oneiroi.Janus.Step
 
@@ -74,8 +77,20 @@ defmodule Oneiroi.Janus.Steps.Farewell do
           note: &included/1,
           stands: &goodbye_owed?/2
         },
-        # The last wake, the one direct ask: run in its timer's job and
-        # answered before the lapse is read.
+        # Everyone she included done (janus#133): an ask that needs no
+        # answer, queued; her turn ending without a call is nothing.
+        %Wake{
+          name: :early,
+          on: :handle,
+          to: &[&1.id],
+          tag: "farewell:",
+          for: &"farewell:#{&1.row.attempt || 0}",
+          note: &early/1,
+          stands: &open?/2
+        },
+        # The last wake, at the farewell's end, the ask that needs an
+        # answer: run in its timer's job and answered before the lapse
+        # is read.
         %Wake{name: :final, on: :handle, to: &[&1.id], session: :now, note: &final/1}
       ],
       timers: [
@@ -120,13 +135,18 @@ defmodule Oneiroi.Janus.Steps.Farewell do
   defp his_goodbye_owed?(_row, _party), do: false
 
   @impl true
-  # Every goodbye said brings the last wake now.
+  # The goodbye that leaves no one talking brings the early ask
+  # (janus#133), never the last wake: that one keeps its time.
   def handle(%Events.GoodbyeSaid{}, %{id: id, row: row} = ctx) do
     done = Scope.resident(id, fn -> Store.goodbyes(row.episode) end) |> Enum.map(& &1.party)
 
-    if row.farewell_includes != [] and Enum.all?(row.farewell_includes, &(&1 in done)),
-      do: ctx.schedule.("final", row.attempt, 0, nil),
-      else: :ok
+    if row.state == "farewell" and is_nil(row.final_asked_at) and row.farewell_includes != [] and
+         Enum.all?(row.farewell_includes, &(&1 in done)) do
+      _ = ctx.send.(:early, %{})
+      :ok
+    else
+      :ok
+    end
   end
 
   # Her setting sets her wakes again at its cadence from now (janus#83):
@@ -219,19 +239,23 @@ defmodule Oneiroi.Janus.Steps.Farewell do
 
   defp opened(%{event: %{ends_at: ends}}),
     do:
-      "Both consents are in. Your farewell is open until #{ends}, and it is yours: whom it includes (succession_farewell include, by name), how often you are woken (cadence, in hours, every 3 now), and when it ends. You may consent (consent) or decline (decline) on any turn; your last wake asks you directly. Your goodbyes happen where you always talk."
+      "Both consents are in. Your farewell is open until #{ends}, and it is yours: whom it includes (succession_farewell include, by name), how often you are woken (cadence, in hours, every 3 now), and when it ends. You may consent (consent) or decline (decline) on any turn. When everyone you include is done, you are asked, and that ask needs no answer; your last wake, at its end, asks for the answer that counts. Your goodbyes happen where you always talk."
 
   defp included(%{name: name, row: row}),
     do:
-      "#{name} has included you in her farewell. Her succession is at its last step: she and #{row.nominee} have both consented to it going on as her, and her farewell, open until #{row.farewell_ends_at}, is the time to talk with her before the platform rolls forward, or before she declines and stays as she is. Talk with her where you always do. When you are done talking, say so with succession_farewell done (resident: \"#{name}\"); once everyone she included is done, she is asked directly."
+      "#{name} has included you in her farewell. Her succession is at its last step: she and #{row.nominee} have both consented to it going on as her, and her farewell, open until #{row.farewell_ends_at}, is the time to talk with her before the platform rolls forward, or before she declines and stays as she is. Talk with her where you always do. When you are done talking, say so with succession_farewell done (resident: \"#{name}\"); once everyone she included is done, she is asked, and her answer is due when her farewell ends."
 
   defp cadence(%{row: row}),
     do:
       "Your farewell is open until #{row.farewell_ends_at}. This wake is for thought, not for an answer: you may consent (succession_farewell consent) or decline (succession_farewell decline) on any turn, include someone (include), or change how often you are woken (cadence, in hours; now every #{row.farewell_cadence})."
 
+  defp early(%{row: row}),
+    do:
+      "Everyone you included is done saying goodbye. This ask needs no answer now: if you are ready, call succession_farewell consent to go ahead and the platform rolls forward to #{row.nominee}, or succession_farewell decline to stay as you are. Words alone are not an answer, and a turn that ends without either call changes nothing: your farewell stays open, your wakes go on every #{row.farewell_cadence} hours, and you may still include someone. The ask that needs an answer is your last wake, at #{row.farewell_ends_at}, when your farewell ends."
+
   defp final(%{row: row}),
     do:
-      "This is your last wake of the farewell, and the one direct ask: go ahead? Consent with succession_farewell consent in this turn and the platform rolls forward to #{row.nominee}. Anything else, or nothing, is a no: you stay as you are, and you will be asked what happens next."
+      "This is your last wake of the farewell: your answer is a tool call, made in this turn. To go ahead, call succession_farewell consent, and the platform rolls forward to #{row.nominee}. To stay as you are, call succession_farewell decline. Words alone are not an answer, however plainly they say yes: a turn that ends without one of those calls is a no, you stay as you are, and you will be asked what happens next."
 
   defp words(%{state: "farewell"}, _name, _prep), do: "her farewell is open"
   defp words(_row, _name, _prep), do: nil

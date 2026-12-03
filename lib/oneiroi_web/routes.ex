@@ -45,14 +45,30 @@ defmodule OneiroiWeb.Routes do
     declared = declarations(@components)
     check!(declared)
 
-    for {_system, routes} <- declared,
-        {^group, verb, path, controller, action} <- routes do
-      alias = {:__aliases__, [alias: false], [controller]}
+    # Each declaration's source is the router's external resource: the
+    # declarations are read by name, which records no compile edge, so
+    # without it a changed routes file left a stale router in a cached
+    # build (CI served the old routes on 2026-12-03; apsu#51).
+    resources =
+      for {declaration, _routes} <- declared do
+        source = declaration.module_info(:compile)[:source] |> List.to_string()
 
-      quote do
-        unquote(verb)(unquote(path), unquote(alias), unquote(action))
+        quote do
+          @external_resource unquote(source)
+        end
       end
-    end
+
+    calls =
+      for {_system, routes} <- declared,
+          {^group, verb, path, controller, action} <- routes do
+        alias = {:__aliases__, [alias: false], [controller]}
+
+        quote do
+          unquote(verb)(unquote(path), unquote(alias), unquote(action))
+        end
+      end
+
+    resources ++ calls
   end
 
   @doc """

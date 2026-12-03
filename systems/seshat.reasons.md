@@ -943,3 +943,18 @@ The house's threads are files with one shape, and a succession's step threads ar
 
 ## #120
 The index document and the review's line are the queue's record in a repository a person can read (spec §6.10); a succession workspace's tasks written into the house's repository would put the succession's work in front of a house that is not its roster, and into a repository the succession's readers cannot open. The key already says which workspace; reading it there keeps the platform's writes where the queue is.
+
+## #121
+The house's rounds were the only tested standard the platform had for taking turns, and the succession had its own. Turning on two parts of the house's machinery for the succession's workspace, rather than copying them into Janus, makes the step threads standard. Single turns are a succession's only, by the witness's word: off for the house in the policy itself, so a tool or route that reaches a house thread is refused by the same check.
+
+## #122
+One engine means one place a turn can fail, and one place it is fixed. Her quiet hours do not hold a succession's wake because none ever did: Janus's wakes ran through its brain port without them.
+
+## #123
+Janus depends on Seshat for the workspace's repository; a call back would be the cycle the gates reject.
+
+## #124
+"A named resident just goes to that resident": the message is in the thread for every reader, and only she is woken. The order of the checks makes the refusal the useful one: off before closed before who.
+
+## #125
+The seq dedupe (Janus merging two lists by a number the projection and the files each assigned) could fold distinct entries into one; reading the thread as the thread removes the second source for everything written since the move.

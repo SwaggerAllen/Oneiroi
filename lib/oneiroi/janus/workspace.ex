@@ -7,13 +7,17 @@ defmodule Oneiroi.Janus.Workspace do
   - **The threads.** A step's thread (the pool with its envelope, the
     questions, C0, #53) holds every event of the step as the platform's
     line, naming the version and linking the thing, never an artifact's
-    words, and what is said there: remarks by name, passes, turns
-    (`Projectors.Threads`). The room is the workspace's judges-only
-    thread, its acts its own. Her, her panel and her witness read every
-    step's thread; the room leaves her out (the witness, 2026-11-28).
-  - **Rounds.** A remark wakes the thread's other residents one at a
-    time, each answering or passing, until each has; a turn wakes the one
-    it names.
+    words, and what is said there by name: a real thread of her
+    succession's workspace (janus#126), read from the thread itself. The
+    room is the workspace's judges-only thread, its acts its own. Her,
+    her panel and her witness read every step's thread; the room leaves
+    her out (the witness, 2026-11-28).
+  - **Rounds.** The house's (seshat#122): a message to everyone is a
+    reply that starts the thread's rounds when none runs, her and her
+    resident judges woken one at a time, each answering by her closing
+    text (sunna#137) or passing; a message to one resident is a single
+    turn (janus#130). What is the succession's own (who takes turns, in
+    what order, whether the thread takes messages) is `ThreadPort`'s.
   - **The overview.** `overview/2` is the state as one viewer may read
     it: stage, whose move, both gates seat by seat, the fork as a
     recorded event, each thread's size, and what that viewer cannot read
@@ -22,29 +26,23 @@ defmodule Oneiroi.Janus.Workspace do
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
-  alias Oneiroi.Apsu.Clock
   alias Oneiroi.Gaia
-  alias Oneiroi.Janus.Commands
-  alias Oneiroi.Janus.Dispatch
   alias Oneiroi.Janus.Error
   alias Oneiroi.Janus.Events
   alias Oneiroi.Janus.Readers
-  alias Oneiroi.Janus.Rites
   alias Oneiroi.Janus.Roster
   alias Oneiroi.Janus.Steps
   alias Oneiroi.Janus.Store
   alias Oneiroi.Janus.Successions
+  alias Oneiroi.Janus.ThreadPort
   alias Oneiroi.Scope
   alias Oneiroi.Seshat
 
   # The envelope and the pool are one page, one thread (the witness,
   # 2026-11-28): the envelope is the pool's first event.
   @steps ~w(pool questions c0)
-  @step_words %{
-    "pool" => "the pool",
-    "questions" => "the questions",
-    "c0" => "C0"
-  }
+
+  @text_chars 4_000
 
   @doc "The steps a workspace has a thread for."
   def steps, do: @steps
@@ -276,22 +274,139 @@ defmodule Oneiroi.Janus.Workspace do
   pool, questions, C0, or "deliberation" (the room, the judges-only
   thread). Read by her, her panel and her witness; the room by its judges
   and her witness, never by her. Each entry with its kind, who, when and
-  its words, every party named; a private turn's words only to its giver
-  and the one it names.
+  its words, every party named, `seq` its place in the thread
+  (janus#129).
   """
   @spec thread(String.t(), String.t(), Actor.t()) :: {:ok, [map()]} | {:error, term()}
   def thread(resident_id, step, %Actor{} = viewer) do
+    with {:ok, %{entries: entries}} <- thread_view(resident_id, step, viewer),
+         do: {:ok, entries}
+  end
+
+  @doc """
+  A thread with what may be done there now (janus#129): `entries`;
+  `recipients`, whom a message may be sent to (her first, then her
+  resident judges; empty when it takes none); `round`, its rounds
+  (`open`, and the live `turn`: whose, by name, since when); `open`,
+  whether it takes messages now (janus#131). The room's takes none here:
+  its acts are its own.
+  """
+  @spec thread_view(String.t(), String.t(), Actor.t()) :: {:ok, map()} | {:error, term()}
+  def thread_view(resident_id, step, %Actor{} = viewer) do
     with :ok <- thread_step_ok(step),
          {:ok, row} <- may_read(resident_id, step, viewer) do
       names = names(resident_id)
-      me = party(viewer)
-      rows = entries_of(resident_id, row, step)
-      entries = Enum.map(rows, &entry_view(&1, me, names))
-      {:ok, entries}
+      entries = Enum.map(entries_of(resident_id, row, step), &entry_view(&1, names))
+      ws = step_workspace(resident_id, row, step)
+      open = ws != nil and ThreadPort.open?(ws, thread_path(step))
+
+      {:ok,
+       %{
+         entries: entries,
+         recipients: if(open, do: ThreadPort.recipients(ws, thread_path(step)), else: []),
+         round: round(ws, step, names),
+         open: open
+       }}
     end
   end
 
-  defp entry_view(e, me, names) do
+  # The thread's rounds as the house's engine keeps them (gaia#64).
+  defp round(nil, _step, _names), do: %{open: false, turn: nil}
+
+  defp round(ws, step, names) do
+    case Gaia.round_thread(ws, thread_path(step)) do
+      %{stopped: false, live_turn: live} ->
+        turn = live && Gaia.round_turn(ws, live)
+
+        %{
+          open: true,
+          turn:
+            turn &&
+              %{
+                resident_id: turn.resident_id,
+                name: Map.get(names, "resident:#{turn.resident_id}", turn.resident_id),
+                since: turn.issued_at
+              }
+        }
+
+      _stopped_or_never ->
+        %{open: false, turn: nil}
+    end
+  end
+
+  @doc """
+  Where a message in a step's thread goes, once its checks pass
+  (janus#130; the witness, 2026-12-03: "the drop down is 'send to' ...
+  A named resident just goes to that resident, 'all' starts a round robin
+  round"): `%{space, thread, text, to}`, `to` nil for all or a resident's
+  id. Its writer is the caller, through the house's own reply (seshat#124):
+  Janus, which holds every sealed record, never writes through the
+  house's code (seshat#115). Refused by the check that fired: not a step
+  with a thread, not a reader, no words, words past 4,000 characters, no
+  open workspace.
+  """
+  @spec message(String.t(), String.t(), term(), term(), Actor.t()) ::
+          {:ok, map()} | {:error, term()}
+  def message(resident_id, step, text, to, %Actor{} = actor) do
+    with :ok <- message_step_ok(step),
+         {:ok, row} <- may_read(resident_id, step, actor),
+         {:ok, text} <- message_text(text),
+         ws when is_binary(ws) <- step_workspace(resident_id, row, step) || closed(),
+         :ok <- Seshat.succession_step_open(ws, step) do
+      {:ok,
+       %{
+         space: {:succession, ws},
+         thread: thread_path(step),
+         text: text,
+         to: if(to in [nil, "", "all"], do: nil, else: to)
+       }}
+    end
+  end
+
+  @doc "A step thread's entry by its reply's number, as `viewer` reads the thread (janus#129), or nil."
+  @spec entry(String.t(), String.t(), integer(), Actor.t()) ::
+          {:ok, map() | nil} | {:error, term()}
+  def entry(resident_id, step, number, %Actor{} = viewer) do
+    with :ok <- message_step_ok(step),
+         {:ok, row} <- may_read(resident_id, step, viewer) do
+      found =
+        Enum.find(entries_of(resident_id, row, step), &(Map.get(&1, :number) == number))
+
+      {:ok, found && entry_view(found, names(resident_id))}
+    end
+  end
+
+  defp message_step_ok(step) when step in @steps, do: :ok
+
+  defp message_step_ok(_step),
+    do: {:error, Error.new(:janus_step_invalid, :janus_message_step, steps: @steps)}
+
+  defp message_text(text) when is_binary(text) do
+    trimmed = String.trim(text)
+
+    cond do
+      trimmed == "" ->
+        {:error, Error.new(:janus_empty_text, :janus_message_empty)}
+
+      String.length(trimmed) > @text_chars ->
+        {:error, Error.new(:janus_text_too_long, :janus_message_too_long, at_most: @text_chars)}
+
+      true ->
+        {:ok, trimmed}
+    end
+  end
+
+  defp message_text(_none), do: {:error, Error.new(:janus_empty_text, :janus_message_no_text)}
+
+  defp closed, do: {:error, Error.new(:janus_thread_closed, :janus_message_no_workspace)}
+
+  defp thread_path(step), do: "threads/step-" <> step
+
+  # The step's thread's workspace, open; nil for the room, or with none.
+  defp step_workspace(_resident_id, _row, "deliberation"), do: nil
+  defp step_workspace(resident_id, row, _step), do: workspace_id(resident_id, row.episode)
+
+  defp entry_view(e, names) do
     name = &Map.get(names, &1, &1)
 
     %{
@@ -301,149 +416,27 @@ defmodule Oneiroi.Janus.Workspace do
       by: e.party && name.(e.party),
       party: e.party,
       to: e.to_party && name.(e.to_party),
-      text: entry_text(e, me, names),
+      text: entry_text(e, names),
       at: e.at
     }
   end
 
-  defp entry_text(%{kind: "turn", private: true} = e, me, names) do
-    if me in [e.party, e.to_party],
-      do: e.text,
-      else: "(a turn for #{Map.get(names, e.to_party, e.to_party)} alone)"
+  # A turn given before private turns were retired (janus#128), its words
+  # kept out of the thread: who gave whom a turn, for every reader.
+  defp entry_text(%{kind: "turn"} = e, names) do
+    if Map.get(e, :withheld) == true or Map.get(e, :private) == true,
+      do:
+        "#{Map.get(names, e.party, e.party || "Someone")} gave #{Map.get(names, e.to_party, e.to_party)} a turn",
+      else: e.text
   end
 
-  defp entry_text(%{kind: "event"} = e, _me, names),
+  defp entry_text(%{kind: "event"} = e, names),
     do:
       Regex.replace(~r/\{\{([a-z]+:[0-9a-f-]+)\}\}/, e.text, fn _all, p ->
         Map.get(names, p, p)
       end)
 
-  defp entry_text(e, _me, _names), do: e.text
-
-  @doc """
-  A remark in a step's thread, by name (janus#54; the witness, 2026-11-28:
-  "remarks should wake ... allow round robin"): her, her witness or a
-  judge on her panel. It starts a round: the thread's other residents
-  woken one at a time to answer or pass.
-  """
-  @spec remark(String.t(), String.t(), String.t(), Actor.t()) :: :ok | {:error, term()}
-  def remark(resident_id, step, text, %Actor{} = actor) do
-    with :ok <-
-           say(%Commands.RemarkInStep{
-             actor: actor,
-             at: Clock.now(),
-             id: resident_id,
-             step: step,
-             text: text,
-             witness: witness_party(resident_id)
-           }) do
-      next_in_round(resident_id, step)
-    end
-  end
-
-  @doc "A resident's pass on her turn in a step's round (janus#54); the round goes on to the next."
-  @spec skip(String.t(), String.t(), Actor.t()) :: :ok | {:error, term()}
-  def skip(resident_id, step, %Actor{} = actor) do
-    with :ok <-
-           say(%Commands.SkipInStep{actor: actor, at: Clock.now(), id: resident_id, step: step}),
-         do: next_in_round(resident_id, step)
-  end
-
-  @doc """
-  A turn (janus#49, #54; the design's "give Lily a turn in C0"): one
-  resident, her or a resident judge on her panel, given a turn in one
-  step, recorded in its thread and woken with the words; `private` keeps
-  the words out of the thread, in the wake alone.
-  """
-  @spec handoff(String.t(), String.t(), String.t(), String.t(), boolean(), Actor.t()) ::
-          :ok | {:error, term()}
-  def handoff(resident_id, step, to, text, private, %Actor{} = actor) do
-    names = names(resident_id)
-
-    with {:ok, target} <- resident_named(resident_id, to),
-         :ok <-
-           say(%Commands.GiveTurn{
-             actor: actor,
-             at: Clock.now(),
-             id: resident_id,
-             step: step,
-             to: "resident:#{target}",
-             text: text,
-             private: private == true,
-             witness: witness_party(resident_id)
-           }) do
-      by = Map.get(names, party(actor), party(actor))
-      Rites.handoff(resident_id, target, turn_note(resident_id, names, step, target, by, text))
-    end
-  end
-
-  defp turn_note(resident_id, names, step, target, by, text) do
-    her = Map.get(names, "resident:#{resident_id}")
-    whose = if target == resident_id, do: "", else: ~s|, resident: "#{her}"|
-
-    "Step: #{@step_words[step]}, on #{her}'s succession. #{by} gives you a turn here: #{text} Read its thread with succession_workspace read (step: #{step}#{whose}); say something there with remark. #{Readers.who_reads(resident_id, step, "resident:#{target}")}"
-  end
-
-  # The round a remark starts (janus#54): after its author, each of the
-  # thread's other residents in turn, she first then her judges in the
-  # order they joined, until each has answered or passed; a remark starts
-  # it again. The witness reads and remarks, and is never a turn.
-  defp next_in_round(resident_id, step) do
-    with %{} = row <- Successions.status(resident_id),
-         entries = entries_of(resident_id, row, step),
-         %{party: author, text: text} <-
-           entries |> Enum.filter(&(&1.kind == "remark")) |> List.last() do
-      since =
-        Enum.drop_while(entries, &(&1.kind != "remark" or &1.party != author or &1.text != text))
-
-      passed = for e <- since, e.kind == "skip", do: e.party
-      order = round_order(resident_id, row, author)
-
-      case Enum.find(order, &(&1 not in passed)) do
-        "resident:" <> next -> wake_turn(resident_id, step, next, author, text)
-        nil -> :ok
-      end
-    else
-      _none -> :ok
-    end
-  end
-
-  defp round_order(resident_id, row, author) do
-    judges =
-      Scope.resident(resident_id, fn -> Store.panel(row.episode) end)
-      |> Enum.filter(
-        &(&1.state in ["in", "judge"] and String.starts_with?(&1.party, "resident:"))
-      )
-      |> Enum.map(& &1.party)
-
-    residents = Enum.uniq(["resident:#{resident_id}" | judges])
-
-    case Enum.find_index(residents, &(&1 == author)) do
-      nil -> residents
-      i -> Enum.drop(residents, i + 1) ++ Enum.take(residents, i)
-    end
-  end
-
-  defp wake_turn(resident_id, step, next, author, text) do
-    names = names(resident_id)
-    her = Map.get(names, "resident:#{resident_id}")
-    whose = if next == resident_id, do: "", else: ~s|, resident: "#{her}"|
-
-    Rites.handoff(
-      resident_id,
-      next,
-      "Step: #{@step_words[step]}, on #{her}'s succession. #{Map.get(names, author, author)} said in its thread: “#{text}” Your turn in its round: read the thread with succession_workspace read (step: #{step}#{whose}), then answer with remark, or pass with skip. #{Readers.who_reads(resident_id, step, "resident:#{next}")}"
-    )
-  end
-
-  defp say(command), do: with({:ok, _events} <- Dispatch.run(command), do: :ok)
-
-  defp witness_party(resident_id) do
-    case AgathosDaimon.fetch(resident_id) do
-      {:ok, %{account_id: account}} when is_binary(account) -> "witness:#{account}"
-      _none -> nil
-    end
-  end
+  defp entry_text(e, _names), do: e.text
 
   defp thread_step_ok(step) when step in ["pool", "questions", "c0", "deliberation"], do: :ok
 
@@ -651,18 +644,6 @@ defmodule Oneiroi.Janus.Workspace do
     |> Enum.any?(&(&1.party == party and &1.state in ["in", "judge"]))
   end
 
-  defp resident_named(resident_id, name) do
-    found =
-      Enum.find(Successions.panel_names(resident_id), fn m ->
-        m.name == String.trim(to_string(name)) and String.starts_with?(m.party, "resident:")
-      end)
-
-    case found do
-      %{party: "resident:" <> id} -> {:ok, id}
-      nil -> {:error, Error.new(:janus_not_a_member, :janus_handoff_target)}
-    end
-  end
-
   defp names(resident_id),
     do: Map.new(Successions.panel_names(resident_id), &{&1.party, &1.name})
 
@@ -671,10 +652,12 @@ defmodule Oneiroi.Janus.Workspace do
   # step threads' lines in her workspace (janus#104).
   def party_names(resident_id), do: names(resident_id)
 
-  # A thread's entries, oldest first (janus#104): the room's from the
-  # succession's own table, a step's from its thread in her workspace
-  # beside whatever the table holds from before it moved (or of a
-  # succession with no workspace), one entry by its place in the stream.
+  # A thread's entries, oldest first (janus#104, #129): the room's from
+  # the succession's own table; a step's from its thread in her workspace
+  # itself (seshat#125), after whatever the table holds from before it
+  # moved (or of a succession with no workspace). Each `seq` is its place
+  # in the thread as read, so nothing is folded by a number two sources
+  # share.
   defp entries_of(resident_id, row, step) do
     table = Scope.resident(resident_id, fn -> Store.thread(row.episode, step) end)
 
@@ -684,8 +667,8 @@ defmodule Oneiroi.Janus.Workspace do
       ws = Roster.workspace_id(resident_id, row.episode)
 
       (table ++ Seshat.succession_step_entries(ws, step))
-      |> Enum.uniq_by(& &1.seq)
-      |> Enum.sort_by(& &1.seq)
+      |> Enum.with_index(1)
+      |> Enum.map(fn {e, n} -> Map.put(e, :seq, n) end)
     end
   end
 

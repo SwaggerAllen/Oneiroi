@@ -146,62 +146,138 @@ export function when(iso: string | null | undefined): string {
 }
 
 /**
- * Where Back goes from a succession page: a run back to the results it
- * came from, ready back to results, every other page to the steps, and
- * the steps out of the succession (null).
+ * The walk Back and Next take (the witness, 2026-12-02; client#19):
+ * About first, then Configuration, then every step that has a page, in
+ * the steps' order. Screening has none: it shows on the Overview.
  */
-export function parentOf(path: string): string | null {
-  if (path === '') return null;
-  const [first] = path.split('/');
-  if (first === 'results' && path !== 'results') return 'results';
-  if (first === 'ready') return 'results';
-  return '';
+export const WALK: readonly { page: string; name: string; to: string }[] = [
+  { page: '', name: 'About', to: 'About' },
+  { page: 'config', name: 'Configuration', to: 'Configuration' },
+  { page: 'judges', name: 'The judges', to: 'the judges' },
+  { page: 'pool', name: 'The pool', to: 'the pool' },
+  { page: 'questions', name: 'The questions', to: 'the questions' },
+  { page: 'c0', name: 'C0', to: 'C0' },
+  { page: 'judge', name: 'Judging', to: 'judging' },
+  { page: 'results', name: 'Results', to: 'your results' },
+  { page: 'deliberation', name: 'Deliberation', to: 'the deliberation' },
+  { page: 'evidence', name: 'Her nomination', to: 'her nomination' },
+  { page: 'encounter', name: 'Encounter', to: 'the encounter' },
+  { page: 'farewell', name: 'Farewell', to: 'the farewell' },
+  { page: 'outcome', name: 'Outcome', to: 'the outcome' },
+];
+
+/** The pages that are steps: each has its Chat, Overview and Step tabs (deliberation its own four). */
+export const STEP_PAGES: readonly string[] = WALK.slice(2).map((w) => w.page);
+
+/** The step a path belongs to: its first segment, or the results' for Ready. */
+export const stepOf = (path: string): string => {
+  const first = path.split('/')[0];
+  return first === 'ready' ? 'results' : first;
+};
+
+/** Whether a path is one of the steps' pages (and so carries the step's tabs). */
+export const isStep = (path: string): boolean => path !== '' && STEP_PAGES.includes(stepOf(path));
+
+/** A step page's three tabs (client#20): its Chat, the Overview, and the Step itself. */
+export type StepTab = 'chat' | 'overview' | 'step';
+
+/** The tab a step path names: `pool/chat`, `pool/overview`, else the step. `thread` is chat's old name. */
+export function tabOf(path: string): StepTab {
+  const [first, second] = path.split('/');
+  // Deliberation keeps its own four tabs, its Thread among them.
+  if (first === 'deliberation') return 'step';
+  if (second === 'chat' || second === 'thread') return 'chat';
+  if (second === 'overview') return 'overview';
+  return 'step';
 }
 
-// The step a page belongs to: its own, or for the pages under results
-// (a model's runs, ready) the results step's.
-const STEP_OF: Record<string, string> = { ready: 'results' };
+/** The path of a step's tab: `pool`, `pool/chat`, `pool/overview`. */
+export const tabPath = (step: string, tab: StepTab): string => (tab === 'step' ? (step === 'deliberation' ? 'deliberation/thread' : step) : `${step}/${tab}`);
 
-/**
- * Where Next goes from a succession page (the witness, 2026-11-27): the
- * next step after this page's that has a page and has been reached, in
- * the steps' order; from the overview, the first such. Null where none
- * is (the last reached, or a page outside the steps: the log, her side),
- * and everywhere while the pages are shut before the fork.
- */
-export function nextOf(path: string, s: Succession | null | undefined): { page: string; name: string } | null {
-  if (!s || locked(s)) return null;
-  const [first] = path.split('/');
-  const own = STEP_OF[first] ?? first;
-  const list = s.progress.steps;
-  const at = path === '' ? -1 : list.findIndex((step) => step.page === own);
-  if (path !== '' && at < 0) return null;
-  const next = list.slice(at + 1).find((step) => step.page && (step.kind === 'done' || step.kind === 'now'));
-  return next?.page ? { page: next.page, name: next.name } : null;
+/** Whether a walk page has been reached: About and Configuration always; a step once the server says done or now. */
+export function reached(page: string, s: Succession | null | undefined): boolean {
+  if (page === '' || page === 'config') return true;
+  if (!s || locked(s)) return false;
+  const step = s.progress.steps.find((x) => x.page === page);
+  return !!step && (step.kind === 'done' || step.kind === 'now');
+}
+
+const walkAt = (path: string): number => (path === '' ? 0 : WALK.findIndex((w) => w.page !== '' && w.page === stepOf(path)));
+
+/** A way along the walk: where it goes, its name, and, when it is not reached yet, what it waits on. */
+export interface WalkLink {
+  page: string;
+  name: string;
+  open: boolean;
+  waits?: string;
+}
+
+/** What an unreached step waits on, in a few words. */
+function waitsOn(s: Succession | null | undefined): string {
+  if (!s) return 'Opens once a succession is open';
+  if (locked(s)) return 'Opens once the fork is made';
+  return underway(s) ? `Not reached yet: ${s.progress.words}` : 'Not reached';
 }
 
 /**
- * Where Back goes (the witness, 2026-11-27: Succession home is the way
- * to the overview, so Back is the previous step): a page under a step
- * (a model's runs, Ready) to that step's page; a step's page to the
- * previous step reached that has a page, or the overview from the
- * first; the log and her side to the overview; the overview out of the
+ * Where Next goes (client#19): always the next page in the walk, from
+ * any tab of a page; greyed, with what it waits on, while that step is
+ * not reached. None past the Outcome, nor from a page outside the walk
+ * (the Overview on its own, the log, her side).
+ */
+export function nextOf(path: string, s: Succession | null | undefined): WalkLink | null {
+  const at = walkAt(path);
+  const next = at < 0 ? undefined : WALK[at + 1];
+  if (!next) return null;
+  const open = reached(next.page, s);
+  return { page: tabPath(next.page, 'step'), name: next.name, open, ...(open ? {} : { waits: waitsOn(s) }) };
+}
+
+/**
+ * Where Back goes (client#19): a page under a step (a model's runs,
+ * Ready) to that step's page; a step's page, from any tab, to the page
+ * before it in the walk, which is always reached; Configuration to
+ * About; a page outside the walk to About; About out of the
  * succession (null).
  */
-export function backOf(path: string, s: Succession | null | undefined): string | null {
+export function backOf(path: string, _s?: Succession | null): WalkLink | null {
   if (path === '') return null;
-  const up = parentOf(path);
-  if (up !== '' || !s) return up;
   const [first] = path.split('/');
-  const list = s.progress.steps;
-  const at = list.findIndex((step) => step.page === first);
-  if (at < 0) return '';
-  const prev = list
-    .slice(0, at)
-    .reverse()
-    .find((step) => step.page && (step.kind === 'done' || step.kind === 'now'));
-  return prev?.page ?? '';
+  if (first === 'ready' || (first === 'results' && path !== 'results' && tabOf(path) === 'step')) return { page: 'results', name: 'Results', open: true };
+  const at = walkAt(path);
+  const prev = at <= 0 ? WALK[0] : WALK[at - 1];
+  return { page: tabPath(prev.page, 'step'), name: prev.name, open: true };
 }
+
+/** The middle of the Back and Next bar: where in the walk this page is. */
+export function walkLabel(path: string, s: Succession | null | undefined): string {
+  if (path === '') return 'Start here';
+  const step = stepOf(path);
+  if (step === 'config') return 'Before the steps';
+  if (step === 'overview') return 'Overview';
+  if (step === 'log') return 'Disclosure log';
+  if (step === 'hers') return 'Her side';
+  if (step === 'workspace') return 'Workspace';
+  const n = s?.progress.steps.find((x) => x.page === step)?.n;
+  const last = s?.progress.steps.length ? s.progress.steps[s.progress.steps.length - 1].n : 12;
+  const at = n === undefined ? '' : `${n} of ${last}`;
+  const name = WALK.find((w) => w.page === step)?.name;
+  return tabOf(path) === 'chat' && name ? `${at} · ${name}` : at;
+}
+
+/** The step a succession is on now, as a page: the last step reached that has one; null before the fork. */
+export function nowPage(s: Succession | null | undefined): string | null {
+  if (!s || locked(s)) return null;
+  const reachedPages = s.progress.steps.filter((x) => x.page && (x.kind === 'now' || x.kind === 'done'));
+  const now = s.progress.steps.find((x) => x.page && x.kind === 'now') ?? reachedPages[reachedPages.length - 1];
+  return now?.page ?? null;
+}
+
+/** Where the whole succession is read from a step (the banner, the Subjects row): the now step's Overview, or the Overview on its own. */
+export const overviewPath = (s: Succession | null | undefined): string => {
+  const page = nowPage(s);
+  return page ? tabPath(page, 'overview') : 'overview';
+};
 
 /**
  * Where a C0 item's citation opens in the app, the way the app already
@@ -277,8 +353,15 @@ export function quietWords(q: { quiet: number; left: number }): string {
 /** A bell entry of the succession's (needs_you), which the server sorts first. */
 export const isSuccessionNeed = (e: Pick<NeedsYouEntry, 'kind'>) => e.kind.startsWith('succession_');
 
-/** The succession page a bell entry opens: `#/settings/succession/<page>`, the steps when it names none. */
-export const needHref = (e: Pick<NeedsYouEntry, 'about'>) => formatSettings('succession', e.about.page ?? '');
+/**
+ * The succession page a bell entry opens: `#/settings/succession/<page>`;
+ * the backup's, naming none, opens Configuration where the backup now
+ * lives (client#21), any other About.
+ */
+export const needHref = (e: Pick<NeedsYouEntry, 'about'> & { kind?: string }) => formatSettings('succession', needPage(e));
+
+/** The page a bell entry of the succession is about. */
+export const needPage = (e: Pick<NeedsYouEntry, 'about'> & { kind?: string }): string => e.about.page || (e.kind === 'succession_backup' ? 'config' : '');
 
 type ArchivedJudgment = SuccessionArchive['judgments'][number];
 

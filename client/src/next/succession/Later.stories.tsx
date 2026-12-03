@@ -8,7 +8,7 @@ import { at, prep, reads } from './storyData';
 // Disclosure log boards): the states the page stories do not show.
 const meta: Meta<typeof Evidence> = {
   title: 'Succession/Later',
-  args: { p: prep, back: () => undefined },
+  args: { p: prep },
 };
 export default meta;
 type Story = StoryObj<typeof meta>;

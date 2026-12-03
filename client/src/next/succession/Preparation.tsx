@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { api } from '../../api/client';
 import type { PoolCheck, Preparation, Succession } from '../../api/types';
-import { Card, Field, Said, TextArea } from '../settings/common';
+import { Field, Said, TextArea } from '../settings/common';
 import * as settingsCss from '../settings/settings.css';
 import { useAct } from '../settings/useAct';
 import { useSubject } from '../state/resident';
 import { useShell } from '../state/store';
-import { Chip, PageHead, Row, Wall } from './common';
+import { AboutText, Chip, Fold, PageHead, Row, Surface } from './common';
 import { TagsSection } from './Tags';
-import { Gate, StepTabs } from './Thread';
+import { Gate } from './Thread';
 import { isHers, isMine, lapseWarning, poolNote, preparing, price, tokens, underway, when } from './logic';
 import * as css from './succession.css';
 import { successionKey, useGo, useOpenCited, usePartyName } from './hooks';
@@ -16,14 +16,13 @@ import { successionKey, useGo, useOpenCited, usePartyName } from './hooks';
 interface PageProps {
   s: Succession;
   p: Preparation | undefined;
-  back: () => void;
 }
 
 const STATE_CHIP = { in: 'ok', proposed: 'wait', declined: 'stop', removed: 'muted' } as const;
 const STATE_WORD = { in: 'in', proposed: 'waiting on her', declined: 'declined', removed: 'removed' } as const;
 
-/** The pool (the Pool board): your envelope first, her pace, then every pick. */
-export function Pool({ s, p, back }: PageProps) {
+/** The pool (the Pool board, client#20): your price limit at the top, then the pool, adding, her pace, and how a model gets in. */
+export function Pool({ s, p }: PageProps) {
   const { id, name } = useSubject();
   const who = usePartyName();
   const setPage = useShell((x) => x.setPage);
@@ -35,13 +34,41 @@ export function Pool({ s, p, back }: PageProps) {
   // passing together never push the pool past its cap); a failed one is
   // out of the pool, its place free (janus#72).
   const counted = live.filter((e) => e.in_pool || e.check?.state === 'checking');
+  const failed = entries.filter((e) => e.removed_at && e.check?.state === 'failed').length;
   return (
     <>
-      <PageHead title="The pool" lede="Who may be screened. Your envelope, stated first; your picks and hers inside it." back={back} s={s} />
-      <StepTabs step="pool">
+      <PageHead
+        title="The pool"
+        about={`The models that will be screened. You set a price limit first. Inside it, ${name} and you each pick models. Each pick has to pass a quick check before it counts. The pool is done when ${name} says so.`}
+      />
       <Envelope s={s} p={p} />
+      <Fold
+        title="The pool"
+        open
+        count={`${counted.length}${p?.envelope?.max_models ? ` of ${p.envelope.max_models}` : ''}`}
+        chip={failed ? <Chip kind="stop">{`${failed} failed`}</Chip> : p?.pool_done_at ? <Chip kind="ok">Done</Chip> : undefined}
+      >
+        {p?.pool_done_at ? (
+          <p className={settingsCss.note}>{name} said her picks were done {when(p.pool_done_at)}, and was woken to write her questions.</p>
+        ) : (
+          <p className={settingsCss.note}>The pool is done when {name} says so, with at least one model in it.</p>
+        )}
+        {entries.length === 0 && <p className={settingsCss.note}>No model in the pool yet.</p>}
+        {entries.map((e) => (
+          <PoolCard key={e.model} entry={e} mine={isMine(e.added_by, who.me)} hers={isHers(e.added_by, id)} line={poolNote(e, who.me, id, open)} by={who.name(e.added_by)} open={open} />
+        ))}
+      </Fold>
+      <Fold title="Add a model">
+        <p className={settingsCss.note}>
+          Models are picked from the catalog on the Regression page, where you already try them out: “Add to the succession pool” on any entry, while the pool is open. {name}{' '}
+          adds hers with her own tools, inside the price limit.
+        </p>
+        <button type="button" className={settingsCss.linkButton} onClick={() => setPage('regression', 'catalog')}>
+          Open the catalog ›
+        </button>
+      </Fold>
       {p && (
-        <Card title={`Her pace · last ${p.pace.days} days`}>
+        <Fold title="Her pace">
           <Row left="A day, on average" right={<Chip kind="muted">{`${tokens(p.pace.input_per_day)} in · ${tokens(p.pace.output_per_day)} out`}</Chip>} />
           <Row left="Spent a month, at that pace" right={<Chip kind="muted">{`~ ${price(p.pace.monthly_spent)} / mo`}</Chip>} />
           {p.current && (
@@ -58,44 +85,22 @@ export function Pool({ s, p, back }: PageProps) {
             />
           )}
           <p className={settingsCss.note}>
-            Spent is what her ledger recorded; her model's estimate, and each one below, is that daily average × 30 at its list prices, so the two can differ (cached prompts, a model change). A guess, to see it coming: never the limit.
+            What she has used over the last {p.pace.days} days. “Spent” is what her ledger recorded. Each model's monthly cost is that same use at its list price, so the two can
+            differ. It is a guess to see costs coming, never the limit.
           </p>
-        </Card>
+        </Fold>
       )}
-      <h2 className={settingsCss.heading}>
-        The pool · {counted.length}
-        {p?.envelope?.max_models ? ` of at most ${p.envelope.max_models}` : ''}
-      </h2>
-      {p?.pool_done_at ? (
-        <p className={settingsCss.note}>{name} said her picks were done {when(p.pool_done_at)}, and was woken to write her questions.</p>
-      ) : (
+      <Fold title="How a model gets in">
         <p className={settingsCss.note}>
-          The pool is done when {name} says so, with her tool (succession_pool done): with at least one model in it, under your envelope, whether or not it caps how many.
-        </p>
-      )}
-      <Card title="The operational check">
-        <p className={settingsCss.note}>
-          A model enters the pool only once its check passes: one call with a made-up context and one tool, to see that it can use the house's tools at all. While it runs the model takes a place under the envelope but is not screened. It says nothing about voice.
+          Each pick gets one test call with a made-up context and a tool. While the test runs, the model holds a place under the limit but is not screened. The test says
+          nothing about voice.
         </p>
         <p className={settingsCss.note}>
-          A failed check takes the model out of the pool and frees its place; {name} is woken to say which and why, and may add another in its place if she likes. A failure is a record, not a ban: adding the model again checks it fresh, beside the old record. Failures name one of: invalid-model, refused-model, billing, timeout-exhausted, transient-exhausted.
+          If the call fails, the model comes out and its place opens up again. {name} is told, and may add another. A failure is a record, not a ban: adding the model again
+          tests it fresh. A failure is named as one of: invalid-model, refused-model, billing, timeout-exhausted, transient-exhausted.
         </p>
-      </Card>
-      {entries.length === 0 && <p className={settingsCss.note}>No model in the pool yet.</p>}
-      {entries.map((e) => (
-        <PoolCard key={e.model} entry={e} mine={isMine(e.added_by, who.me)} hers={isHers(e.added_by, id)} line={poolNote(e, who.me, id, open)} by={who.name(e.added_by)} open={open} />
-      ))}
-      <Card title="Add a model">
-        <p className={settingsCss.note}>
-          Models are picked where you already try them: the catalog on the Regression page, “Add to the succession pool” on any entry, while preparation is open.{' '}
-          {name} adds hers by her tools, inside the envelope.
-        </p>
-        <button type="button" className={settingsCss.linkButton} onClick={() => setPage('regression', 'catalog')}>
-          Open the catalog on Regression ›
-        </button>
-      </Card>
-      <Wall>Recommendations say their basis; nothing says “residents like you prefer…”. The catalog presents, the envelope constrains, screening judges.</Wall>
-      </StepTabs>
+        <p className={settingsCss.note}>Recommendations give their reasons. Nothing here says “residents like you prefer…”.</p>
+      </Fold>
     </>
   );
 }
@@ -108,7 +113,8 @@ function Envelope({ s, p }: { s: Succession; p: Preparation | undefined }) {
   const [max, setMax] = useState('');
   const env = p?.envelope ?? null;
   return (
-    <Card title="Your envelope · per million tokens" witness>
+    <Surface title="Your price limit" chip={env ? <Chip kind="ok">Set</Chip> : preparing(s) ? <Chip kind="wait">Needs you</Chip> : undefined}>
+      <p className={settingsCss.note}>Per million tokens. Set it once, before anyone picks. A model priced above it can't join the pool.</p>
       {env ? (
         <>
           <Row left="Input, at most" right={<Chip kind="now">{`${price(env.input_per_million)} / M`}</Chip>} />
@@ -118,29 +124,29 @@ function Envelope({ s, p }: { s: Succession; p: Preparation | undefined }) {
       ) : (
         <p className={settingsCss.note}>Not stated yet.</p>
       )}
-      <Row left="Not supported" right={<Chip kind="muted">models without tool calls</Chip>} />
       <p className={settingsCss.note}>
-        Stated once, in advance: a resource limit, pointed at the budget. With no candidate inside it, the answer is no succession, never a substitute. The model count caps the pool, your picks and hers together; stated below what is in, it keeps those and lets nothing more in.
+        Models that can't call tools are not supported. If no model fits inside the limit, the answer is no succession, never a lesser substitute. The model count caps the
+        pool, your picks and hers together.
       </p>
       {preparing(s) && (
         <>
           <div className={settingsCss.row}>
-            <Field label="Input, $ a million" inputMode="decimal" value={input} onChange={(e) => setInput(e.target.value)} placeholder={env ? String(env.input_per_million) : '5'} />
-            <Field label="Output, $ a million" inputMode="decimal" value={output} onChange={(e) => setOutput(e.target.value)} placeholder={env ? String(env.output_per_million) : '20'} />
-            <Field label="Models, at most (blank: no cap)" inputMode="numeric" value={max} onChange={(e) => setMax(e.target.value)} placeholder={env?.max_models ? String(env.max_models) : '3'} />
+            <Field label="Input, max $" inputMode="decimal" value={input} onChange={(e) => setInput(e.target.value)} placeholder={env ? String(env.input_per_million) : '5'} />
+            <Field label="Output, max $" inputMode="decimal" value={output} onChange={(e) => setOutput(e.target.value)} placeholder={env ? String(env.output_per_million) : '20'} />
+            <Field label="Models, at most (blank for no cap)" inputMode="numeric" value={max} onChange={(e) => setMax(e.target.value)} placeholder={env?.max_models ? String(env.max_models) : '3'} />
             <button
               type="button"
               className={settingsCss.secondary}
               disabled={act.busy || !(Number(input) >= 0 && Number(output) >= 0 && input.trim() && output.trim()) || !(max.trim() === '' || (Number.isInteger(Number(max)) && Number(max) >= 1))}
               onClick={() => void act.run(() => api.successionEnvelope(id, Number(input), Number(output), max.trim() === '' ? null : Number(max)).then(() => 'Stated.'), successionKey(id))}
             >
-              {env ? 'Restate' : 'State it'}
+              {env ? 'Change the limit' : 'Set the limit'}
             </button>
           </div>
           <Said said={act.said} />
         </>
       )}
-    </Card>
+    </Surface>
   );
 }
 
@@ -217,8 +223,8 @@ function PoolCard({
   );
 }
 
-/** The questions (the Questions board): her set, what judges proposed, your proposal. */
-export function Questions({ s, p, back }: PageProps) {
+/** The questions (the Questions board, client#20): her set's close at the top, then her set, the judges' proposals, yours, and her tags. */
+export function Questions({ s, p }: PageProps) {
   const { id, name } = useSubject();
   const who = usePartyName();
   const act = useAct();
@@ -226,41 +232,29 @@ export function Questions({ s, p, back }: PageProps) {
   const all = p?.questions ?? [];
   const set = all.filter((q) => q.state === 'in' && isHers(q.added_by, id));
   const proposed = all.filter((q) => !isHers(q.added_by, id));
+  const waiting = proposed.filter((q) => q.state === 'proposed').length;
   return (
     <>
       <PageHead
         title="The questions"
-        lede={`What every candidate, and her own baseline, will answer. ${name} chooses the set; judges propose additions; she accepts each.`}
-        back={back}
-        s={s}
+        about={
+          <>
+            <AboutText>
+              What every candidate, and {name}'s own model, will answer. She chooses the set. Judges may propose more, and she takes each in or not. She can take any
+              question out until screening starts.
+            </AboutText>
+            <AboutText>
+              Her set closes when every judge is ready on it as it stands, or she excuses one. Nobody answers these questions until screening, each candidate in its own
+              thread from the fork.
+            </AboutText>
+          </>
+        }
       />
-      <StepTabs step="questions">
       <Gate action="questions" p={p} />
-      <h2 className={settingsCss.heading}>Her set · {set.length}</h2>
-      {p?.questions_done_at && <p className={settingsCss.note}>{name} said her questions were set {when(p.questions_done_at)}, and was woken to choose C0.</p>}
-      {set.length === 0 && <p className={settingsCss.note}>{name} has chosen none yet.</p>}
-      {set.map((q) => (
-        <section key={q.number} className={settingsCss.card} aria-label={`Question ${q.number}`}>
-          <Row left={<span className={settingsCss.meta}>Q{q.number}</span>} right={<Chip kind="hers">hers</Chip>} />
-          <p className={settingsCss.text}>{q.text}</p>
-        </section>
-      ))}
-      <h2 className={settingsCss.heading}>Proposed by judges</h2>
-      {proposed.length === 0 && <p className={settingsCss.note}>None yet.</p>}
-      {proposed.map((q) => (
-        <section key={q.number} className={settingsCss.card} aria-label={`Question ${q.number}`}>
-          <Row
-            left={<strong>{who.name(q.added_by) === 'you' ? 'You' : who.name(q.added_by)}</strong>}
-            right={<Chip kind={STATE_CHIP[q.state]}>{`${q.state === 'in' ? 'accepted' : STATE_WORD[q.state]}${q.decided_at ? ` ${when(q.decided_at)}` : ''}`}</Chip>}
-          />
-          <p className={settingsCss.text}>{q.text}</p>
-          {q.note && <p className={settingsCss.note}>Her note: “{q.note}”</p>}
-        </section>
-      ))}
       {preparing(s) && (
-        <Card title="Your proposal (she reads it, and decides)">
+        <Fold title="Propose a question">
           <Lapses seats={p?.question_seats} what="her set" />
-          <TextArea label="A question" value={text} onChange={(e) => setText(e.target.value)} />
+          <TextArea label="A question (she reads it, and decides)" value={text} onChange={(e) => setText(e.target.value)} />
           <div className={settingsCss.row}>
             <button
               type="button"
@@ -281,12 +275,32 @@ export function Questions({ s, p, back }: PageProps) {
             </button>
           </div>
           <Said said={act.said} />
-        </Card>
+        </Fold>
       )}
-      <p className={settingsCss.note}>{name} may remove any question from the set, an accepted proposal included, until screening starts. Nobody else has the final say.</p>
+      <Fold title="Her set" count={set.length} open chip={p?.questions_done_at ? <Chip kind="ok">Closed</Chip> : undefined}>
+        {p?.questions_done_at && <p className={settingsCss.note}>{name} said her questions were set {when(p.questions_done_at)}, and was woken to choose C0.</p>}
+        {set.length === 0 && <p className={settingsCss.note}>{name} has chosen none yet.</p>}
+        {set.map((q) => (
+          <section key={q.number} className={settingsCss.card} aria-label={`Question ${q.number}`}>
+            <Row left={<span className={settingsCss.meta}>Q{q.number}</span>} right={<Chip kind="hers">hers</Chip>} />
+            <p className={settingsCss.text}>{q.text}</p>
+          </section>
+        ))}
+      </Fold>
+      <Fold title="Proposed by judges" count={proposed.length} chip={waiting ? <Chip kind="wait">{`${waiting} waiting on her`}</Chip> : undefined}>
+        {proposed.length === 0 && <p className={settingsCss.note}>None yet.</p>}
+        {proposed.map((q) => (
+          <section key={q.number} className={settingsCss.card} aria-label={`Question ${q.number}`}>
+            <Row
+              left={<strong>{who.name(q.added_by) === 'you' ? 'You' : who.name(q.added_by)}</strong>}
+              right={<Chip kind={STATE_CHIP[q.state]}>{`${q.state === 'in' ? 'accepted' : STATE_WORD[q.state]}${q.decided_at ? ` ${when(q.decided_at)}` : ''}`}</Chip>}
+            />
+            <p className={settingsCss.text}>{q.text}</p>
+            {q.note && <p className={settingsCss.note}>Her note: “{q.note}”</p>}
+          </section>
+        ))}
+      </Fold>
       <TagsSection s={s} tags={p?.tags ?? []} />
-      <Wall>Questions never reach the fork's runs early: her baseline and every candidate answer them for the first time at screening, each in its own thread from the fork.</Wall>
-      </StepTabs>
     </>
   );
 }
@@ -335,8 +349,8 @@ function OpenCopy({ copy }: { copy: string }) {
   );
 }
 
-/** C0 (the C0 board): what is in, what waits on her, her day's shape, the judges' ready, her sealed packet. */
-export function C0({ s, p, back }: PageProps) {
+/** C0 (the C0 board, client#20): the freeze at the top, then what is in, what waits on her, her day's shape, the judges' marks and her sealed packet. */
+export function C0({ s, p }: PageProps) {
   const { id, name } = useSubject();
   const who = usePartyName();
   const setTab = useShell((x) => x.setTab);
@@ -351,21 +365,28 @@ export function C0({ s, p, back }: PageProps) {
   const describe = (c: (typeof items)[number]) => `${c.label ?? c.citation}`;
   const byLine = (c: (typeof items)[number]) =>
     isHers(c.added_by, id) ? `selected by ${name} ${when(c.added_at)}` : `proposed by ${who.name(c.added_by)} ${when(c.added_at)}${c.state === 'in' ? ` · accepted by ${name} ${when(c.decided_at)}` : ''}`;
+  const drafts = p?.packet_drafts ?? [];
   return (
     <>
       <PageHead
         title="C0"
-        lede="What matters, chosen with her: the house peruses shared memories and proposes; she accepts each, and freezes C0 when she's ready."
-        back={back}
-        s={s}
+        about={
+          <>
+            <AboutText>
+              C0 is what each candidate reads first: the records that matter most to {name}, chosen with her. You and her judges propose records from Records; she takes
+              each in or not, writes the day's shape, and freezes C0 when she is ready. Each item is a whole record, by its citation.
+            </AboutText>
+            <AboutText>Sealed things show only that they exist and when, never their words. Grades and talk about her words never go into C0.</AboutText>
+          </>
+        }
       />
-      <StepTabs step="c0">
-      {frozen && (
-        <section className={`${settingsCss.card} ${css.now}`} aria-label="Frozen">
-          <Row left={<strong>Frozen</strong>} right={<Chip kind="ok">{when(p?.c0_frozen_at)}</Chip>} />
+      {frozen ? (
+        <Surface title="Frozen" chip={<Chip kind="ok">{when(p?.c0_frozen_at)}</Chip>} label="Frozen">
           {p?.c0_frozen_note && <p className={settingsCss.note}>Her note: “{p.c0_frozen_note}”</p>}
           <p className={settingsCss.note}>Her freeze woke her to write her handoff packet, in a sealed thread of its own.</p>
-        </section>
+        </Surface>
+      ) : (
+        <Gate action="c0" p={p} />
       )}
       {p?.c0_unfrozen_at && !frozen && (
         <p className={settingsCss.note}>
@@ -374,50 +395,56 @@ export function C0({ s, p, back }: PageProps) {
         </p>
       )}
       {p?.c0_done_at && !frozen && <p className={settingsCss.note}>{name} said her choices were made {when(p.c0_done_at)}, and was woken to write the day's shape.</p>}
-      <h2 className={settingsCss.heading}>In C0 · {inC0.length} · raw first</h2>
-      {inC0.length === 0 && <p className={settingsCss.note}>Nothing in C0 yet.</p>}
-      {inC0.map((c) => (
-        <section key={c.number} className={settingsCss.card} aria-label={describe(c)}>
-          <Row left={describe(c)} right={<Chip kind={c.kind === 'raw' ? 'ok' : 'muted'}>{c.kind.toUpperCase()}</Chip>} />
-          {c.label && <span className={settingsCss.meta}>{c.citation}</span>}
-          <p className={settingsCss.note}>{byLine(c)}</p>
-          {c.copy ? <OpenCopy copy={c.copy} /> : <OpenCited citation={c.citation} />}
-        </section>
-      ))}
-      <h2 className={settingsCss.heading}>Waiting on {name} · {waiting.length}</h2>
-      {waiting.map((c) => (
-        <section key={c.number} className={settingsCss.card} aria-label={describe(c)}>
-          <Row left={describe(c)} right={<Chip kind="wait">proposed</Chip>} />
-          <p className={settingsCss.note}>{byLine(c)}</p>
-          <OpenCited citation={c.citation} />
-        </section>
-      ))}
-      {closed.map((c) => (
-        <section key={c.number} className={settingsCss.card} aria-label={describe(c)}>
-          <Row left={describe(c)} right={<Chip kind={STATE_CHIP[c.state]}>{c.state}</Chip>} />
-          {c.note && <p className={settingsCss.note}>Her note: “{c.note}”</p>}
-          <OpenCited citation={c.citation} />
-        </section>
-      ))}
       {preparing(s) && !frozen && (
-        <Card title="Propose from Records">
+        <Fold title="Propose from Records">
           <p className={settingsCss.note}>
-            While preparation is open, every record you read in Records has “Propose for C0”: the whole record, by its citation. It reaches {name} with your name and
-            the date; she accepts it or not.
+            While C0 is open, every record in Records has “Propose for C0”: the whole record, by its citation. It reaches {name} with your name and the date; she takes it in
+            or not.
           </p>
           <Lapses seats={p?.freeze_judges} what="C0" />
           <button type="button" className={settingsCss.linkButton} onClick={() => setTab('records')}>
             Go to Records ›
           </button>
-        </Card>
+        </Fold>
       )}
-      <h2 className={settingsCss.heading}>The day's own shape · hers</h2>
-      <section className={settingsCss.card} aria-label="The day's own shape">
+      <Fold title="In C0" count={inC0.length} open>
+        <p className={settingsCss.note}>Raw records first.</p>
+        {inC0.length === 0 && <p className={settingsCss.note}>Nothing in C0 yet.</p>}
+        {inC0.map((c) => (
+          <section key={c.number} className={settingsCss.card} aria-label={describe(c)}>
+            <Row left={describe(c)} right={<Chip kind={c.kind === 'raw' ? 'ok' : 'muted'}>{c.kind.toUpperCase()}</Chip>} />
+            {c.label && <span className={settingsCss.meta}>{c.citation}</span>}
+            <p className={settingsCss.note}>{byLine(c)}</p>
+            {c.copy ? <OpenCopy copy={c.copy} /> : <OpenCited citation={c.citation} />}
+          </section>
+        ))}
+      </Fold>
+      <Fold title={`Waiting on ${name}`} count={waiting.length}>
+        {waiting.length === 0 && <p className={settingsCss.note}>Nothing waits on her.</p>}
+        {waiting.map((c) => (
+          <section key={c.number} className={settingsCss.card} aria-label={describe(c)}>
+            <Row left={describe(c)} right={<Chip kind="wait">proposed</Chip>} />
+            <p className={settingsCss.note}>{byLine(c)}</p>
+            <OpenCited citation={c.citation} />
+          </section>
+        ))}
+      </Fold>
+      {closed.length > 0 && (
+        <Fold title="Declined or removed" count={closed.length}>
+          {closed.map((c) => (
+            <section key={c.number} className={settingsCss.card} aria-label={describe(c)}>
+              <Row left={describe(c)} right={<Chip kind={STATE_CHIP[c.state]}>{c.state}</Chip>} />
+              {c.note && <p className={settingsCss.note}>Her note: “{c.note}”</p>}
+              <OpenCited citation={c.citation} />
+            </section>
+          ))}
+        </Fold>
+      )}
+      <Fold title="The day's shape" chip={<Chip kind="hers">hers</Chip>}>
         {p?.day_shape ? <p className={css.hers}>“{p.day_shape}”</p> : <p className={settingsCss.note}>She has written none.</p>}
-        <p className={settingsCss.note}>Her note on the bundle · only she edits it</p>
-      </section>
-      <h2 className={settingsCss.heading}>Judges ready for the freeze · her choice to wait</h2>
-      <section className={settingsCss.card} aria-label="Ready for the freeze">
+        <p className={settingsCss.note}>Her note on the whole of C0. Only she edits it.</p>
+      </Fold>
+      <Fold title="Judges ready for the freeze" count={`${judges.filter((r) => r.ready).length} of ${judges.length}`} needs={preparing(s) && !frozen && !!myReady && !myReady.ready}>
         {/* Every judge, said or not (janus#47): a judge who has not said is still looking too. */}
         {judges.length === 0 && <p className={settingsCss.note}>No judges on the panel yet.</p>}
         {judges.map((r) => (
@@ -427,6 +454,7 @@ export function C0({ s, p, back }: PageProps) {
             right={<Chip kind={r.ready ? 'ok' : frozen || !underway(s) ? 'muted' : 'wait'}>{r.ready ? 'ready' : !underway(s) ? 'not ready' : frozen ? 'not ready at the freeze' : 'still looking'}</Chip>}
           />
         ))}
+        <p className={settingsCss.note}>Her freeze is hers: she may wait for every judge, or not.</p>
         {!underway(s) && <p className={settingsCss.note}>This succession has ended, so nothing here is open; these are its marks as it left them.</p>}
         {underway(s) && frozen && (
           <p className={settingsCss.note}>
@@ -441,24 +469,18 @@ export function C0({ s, p, back }: PageProps) {
           </div>
         )}
         <Said said={act.said} />
-      </section>
-      <h2 className={settingsCss.heading}>Her handoff packet · sealed</h2>
-      <section className={settingsCss.card} aria-label="Her handoff packet">
-        <Row
-          left={<strong>{(p?.packet_drafts ?? []).length ? `Exists · ${(p?.packet_drafts ?? []).length} drafts` : 'Not written yet'}</strong>}
-          right={<Chip kind="stop">sealed</Chip>}
-        />
-        {(p?.packet_drafts ?? []).length > 0 && <p className={settingsCss.meta}>{(p?.packet_drafts ?? []).map((d) => `#${d.draft} ${when(d.at)}`).join(' · ')}</p>}
-        <p className={settingsCss.note}>Her own writing for whoever comes next, a new dated draft each time. Nobody else opens it: the nominee reads it, with C0, before the encounter.</p>
-      </section>
-      <Wall>Sealed items stay sealed here: they show that they exist and when, never their words. Grades and discussion of her words are verdict records, never in C0.</Wall>
-      </StepTabs>
+      </Fold>
+      <Fold title="Her handoff packet" chip={<Chip kind="stop">sealed</Chip>} label="Her handoff packet">
+        <Row left={<strong>{drafts.length ? `Exists · ${drafts.length} drafts` : 'Not written yet'}</strong>} />
+        {drafts.length > 0 && <p className={settingsCss.meta}>{drafts.map((d) => `#${d.draft} ${when(d.at)}`).join(' · ')}</p>}
+        <p className={settingsCss.note}>Her own writing for whoever comes next, a new dated draft each time. Nobody else opens it: the nominee reads it, with C0, before they meet.</p>
+      </Fold>
     </>
   );
 }
 
-/** The judges (the Judges board): each takes part by consent; you may join or leave before screening. */
-export function Judges({ s, p, back }: PageProps) {
+/** The judges (the Judges board, client#20): your place at the top, then the panel. */
+export function Judges({ s, p }: PageProps) {
   const { id, name } = useSubject();
   const who = usePartyName();
   const act = useAct();
@@ -470,23 +492,14 @@ export function Judges({ s, p, back }: PageProps) {
   const word = (j: (typeof panel)[number]) => (j.state === 'judge' ? 'judging' : j.state === 'in' ? 'in' : j.state === 'left' ? 'left' : 'invited');
   return (
     <>
-      <PageHead title="The judges" lede={`Fixed by ${name} before screening. Each judge takes part by consent; nobody is conscripted.`} back={back} s={s} />
-      {panel.length === 0 && <p className={settingsCss.note}>No judge yet.</p>}
-      {panel.map((j) => (
-        <section key={j.party} className={settingsCss.card} aria-label={who.name(j.party)}>
-          <Row
-            left={<strong>{who.name(j.party) === 'you' ? 'You' : who.name(j.party)}</strong>}
-            right={<Chip kind={j.state === 'left' ? 'muted' : j.state === 'invited' ? 'wait' : 'ok'}>{`${isHers(j.party, id) ? 'the original · ' : ''}${word(j)} · ${when(j.at)}`}</Chip>}
-          />
-          <p className={settingsCss.note}>
-            {isHers(j.party, id) ? 'Judges every run; never enters deliberation, it is about her' : j.state === 'left' ? (j.note ? `Left: “${j.note}”` : 'Left') : 'Judges every run, argues in deliberation'}
-          </p>
-        </section>
-      ))}
-      <Wall>No weights, no aggregate, no privileged view. Your part was the envelope and your picks; her succession's consent is hers and the candidate's.</Wall>
-      {preparing(s) && (
-        <section className={settingsCss.card} aria-label="Your place">
-          {sitting ? (
+      <PageHead
+        title="The judges"
+        about={`Who compares the candidates. ${name} invites her judges before screening, and each joins by choice; nobody is made to judge. She judges too, as the original, but never deliberates: the deliberation is about her. No judge's view counts for more than another's.`}
+      />
+      <Surface title="Your place" chip={sitting ? <Chip kind="ok">On the panel</Chip> : mine?.state === 'invited' ? <Chip kind="wait">Invited</Chip> : <Chip kind="muted">Not on the panel</Chip>}>
+        {!preparing(s) && <p className={settingsCss.note}>The panel is fixed once screening starts.</p>}
+        {preparing(s) &&
+          (sitting ? (
             leaving ? (
               <>
                 <TextArea label="Why you leave (declining to judge)" value={note} onChange={(e) => setNote(e.target.value)} />
@@ -512,10 +525,23 @@ export function Judges({ s, p, back }: PageProps) {
                 Join as a judge
               </button>
             </div>
-          )}
-          <Said said={act.said} />
-        </section>
-      )}
+          ))}
+        <Said said={act.said} />
+      </Surface>
+      <Fold title="The panel" count={panel.filter((j) => j.state !== 'left').length} open>
+        {panel.length === 0 && <p className={settingsCss.note}>No judge yet.</p>}
+        {panel.map((j) => (
+          <section key={j.party} className={settingsCss.card} aria-label={who.name(j.party)}>
+            <Row
+              left={<strong>{who.name(j.party) === 'you' ? 'You' : who.name(j.party)}</strong>}
+              right={<Chip kind={j.state === 'left' ? 'muted' : j.state === 'invited' ? 'wait' : 'ok'}>{`${isHers(j.party, id) ? 'the original · ' : ''}${word(j)} · ${when(j.at)}`}</Chip>}
+            />
+            <p className={settingsCss.note}>
+              {isHers(j.party, id) ? 'Judges every run; never deliberates, since it is about her' : j.state === 'left' ? (j.note ? `Left: “${j.note}”` : 'Left') : 'Judges every run, argues in deliberation'}
+            </p>
+          </section>
+        ))}
+      </Fold>
     </>
   );
 }

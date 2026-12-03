@@ -4,7 +4,7 @@ import * as settingsCss from '../settings/settings.css';
 import * as css from './succession.css';
 import { useShell } from '../state/store';
 import { useGo } from './hooks';
-import { nextOf } from './logic';
+import { backOf, nextOf, walkLabel } from './logic';
 
 export function Chip({ kind, children }: { kind: keyof typeof css.chip; children: ReactNode }) {
   return <span className={css.chip[kind]}>{children}</span>;
@@ -36,52 +36,109 @@ export function ProtocolLine({ s }: { s: Succession | null | undefined }) {
 }
 
 /**
- * Back, the overview from any page (the witness, 2026-11-26: keep the
- * process in view) in the middle, and Next to the next step reached
- * (2026-11-27): the row every succession page opens with.
+ * The bar under the header (client#19): Back to the page before in the
+ * walk, where this page is, and Next to the page after, greyed with
+ * what it waits on while that step is not reached. Fixed: the page
+ * scrolls under it. No Succession home: the Overview is a tab of every
+ * step.
  */
-export function PageNav({ back, s, home = true }: { back: () => void; s: Succession | null | undefined; home?: boolean }) {
+export function PageNav({ s }: { s: Succession | null | undefined }) {
   const go = useGo();
   const path = useShell((x) => x.pagePath);
+  const back = backOf(path, s);
   const next = nextOf(path, s);
   return (
     <nav className={css.nav} aria-label="Succession pages">
-      <button type="button" className={settingsCss.back} onClick={back}>
-        ‹ Back
-      </button>
-      {home ? (
-        <button type="button" className={settingsCss.back} onClick={() => go('')}>
-          Succession home
+      {back ? (
+        <button type="button" className={css.navLink} onClick={() => go(back.page)}>
+          ‹ {back.name}
         </button>
+      ) : (
+        // About is the start: the way out is the header's subject menu, back to her chat.
+        <span />
+      )}
+      <span className={css.navMid}>{walkLabel(path, s)}</span>
+      {next ? (
+        next.open ? (
+          <button type="button" className={css.navNext} onClick={() => go(next.page)} aria-label={`Next: ${next.name}`}>
+            {next.name} ›
+          </button>
+        ) : (
+          <button type="button" className={css.navOff} aria-disabled="true" title={next.waits} aria-label={`Next: ${next.name}. ${next.waits ?? ''}`}>
+            {next.name} ›
+          </button>
+        )
       ) : (
         <span />
       )}
-      <span className={css.navEnd}>
-        {next && (
-          <button type="button" className={settingsCss.back} onClick={() => go(next.page)} aria-label={`Next: ${next.name}`}>
-            Next ›
-          </button>
-        )}
-      </span>
     </nav>
   );
 }
 
 /**
- * A succession page's title row, under the app's top bar as every full
- * page has it: its nav row, the title with the dry-run mark beside it,
- * and its lede.
+ * A succession page's head (client#20): the step it belongs to over the
+ * title when that says more, the title, then "About this page" or "About
+ * this step", a paragraph or two in plain words. Anything else said once
+ * on the page goes in that paragraph or an accordion.
  */
-export function PageHead({ title, lede, back, s, home = true }: { title: string; lede?: ReactNode; back: () => void; s: Succession | null | undefined; home?: boolean }) {
+export function PageHead({ title, kicker, about, step = true }: { title: string; kicker?: string; about?: ReactNode; step?: boolean }) {
   return (
     <>
-      <PageNav back={back} s={s} home={home} />
-      <div className={css.head}>
-        <h1 className={settingsCss.title}>{title}</h1>
-        <DryMark s={s} />
+      <div className={css.headStack}>
+        {kicker && <span className={css.kicker}>{kicker}</span>}
+        <h1 className={css.title}>{title}</h1>
       </div>
-      {lede && <p className={settingsCss.lede}>{lede}</p>}
+      {about && (
+        <section className={css.about} aria-label={step ? 'About this step' : 'About this page'}>
+          <h2 className={css.aboutHead}>{step ? 'About this step' : 'About this page'}</h2>
+          {typeof about === 'string' ? <p className={css.aboutText}>{about}</p> : about}
+        </section>
+      )}
     </>
+  );
+}
+
+/** A paragraph of an About section. */
+export function AboutText({ children }: { children: ReactNode }) {
+  return <p className={css.aboutText}>{children}</p>;
+}
+
+/**
+ * The step's interaction surface (client#20): what you can do here, at
+ * the top of the page in the witness's bordered card, with its state in
+ * a chip.
+ */
+export function Surface({ title, chip, label, children }: { title: ReactNode; chip?: ReactNode; label?: string; children?: ReactNode }) {
+  return (
+    <section className={settingsCss.cardWitness} aria-label={label ?? (typeof title === 'string' ? title : undefined)}>
+      <div className={css.surfaceHead}>
+        <strong style={{ flex: 1, minWidth: 0 }}>{title}</strong>
+        {chip}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+/**
+ * A section folded (client#20): its title and pills in view, its body a
+ * tap away. `needs` puts the amber "Needs you" pill on it; `count` a
+ * quiet count; `chip` any other state.
+ */
+export function Fold({ title, count, needs, chip, open, label, children }: { title: string; count?: ReactNode; needs?: number | boolean; chip?: ReactNode; open?: boolean; label?: string; children: ReactNode }) {
+  return (
+    <details className={css.acc} open={open} aria-label={label ?? title}>
+      <summary className={css.accSummary}>
+        <span>{title}</span>
+        {count !== undefined && count !== null && <Chip kind="muted">{count}</Chip>}
+        {chip}
+        {needs ? <Chip kind="wait">{typeof needs === 'number' && needs > 1 ? `Needs you · ${needs}` : 'Needs you'}</Chip> : null}
+        <svg className={css.accChev} width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+          <path d="M9 6l6 6-6 6" />
+        </svg>
+      </summary>
+      <div className={css.accIn}>{children}</div>
+    </details>
   );
 }
 

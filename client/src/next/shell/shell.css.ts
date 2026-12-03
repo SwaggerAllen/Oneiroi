@@ -147,8 +147,11 @@ export const tab = style({
   color: vars.color.textMuted,
   font: `500 11px ${font.ui}`,
   cursor: 'pointer',
+  position: 'relative',
   selectors: { '&[aria-current="page"]': { color: vars.color.witness.accent } },
 });
+/** Something under a tab waits on you: an amber dot by its icon. */
+export const tabMark = style({ position: 'absolute', top: 2, left: 'calc(50% + 8px)', width: 8, height: 8, borderRadius: 4, background: status.warn });
 
 export const main = style({ gridArea: 'main', position: 'relative', minHeight: 0, overflow: 'hidden' });
 
@@ -236,3 +239,6 @@ export const unreadDot = style({
   background: vars.color.witness.accent,
   boxShadow: `0 0 6px ${vars.color.witness.glow}`,
 });
+
+/** A workspace's name under hers in the header (her succession, client#22): the presence line's face. */
+export const workspaceLine = style({ font: `500 10px ${font.mono}`, letterSpacing: '0.03em', color: vars.color.textFaint, textTransform: 'uppercase' });

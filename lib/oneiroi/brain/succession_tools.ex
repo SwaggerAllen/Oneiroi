@@ -214,17 +214,14 @@ defmodule Oneiroi.Brain.SuccessionTools do
       ),
       spec(
         "succession_workspace",
-        "Your succession's workspace (janus#49, #54): overview reads where it stands, whose move it is, what each gate waits on seat by seat, the fork, each thread's size, and what you cannot read there and why (sealed, judges only, blind). Each step has a thread (pool, with the envelope; questions; c0), its events written by the platform and what is said there; read (step) reads one; remark (step, text) says something there by name and starts a round, each other resident of the thread woken in turn to answer with remark or pass with skip (step); handoff (step, to a resident's name, text) gives her a turn in that step, and private true keeps your words out of the thread. As a judge on a housemate's panel, resident names her succession; a judge may also read deliberation, the room's thread, which its subject never reads. Who reads what you write (janus#120): a step's thread is #{Janus.readers_rule("pool")}; deliberation is #{Janus.readers_rule("deliberation")}.",
+        "Your succession's workspace (janus#49, #54): overview reads where it stands, whose move it is, what each gate waits on seat by seat, the fork, each thread's size, and what you cannot read there and why (sealed, judges only, blind). Each step has a thread (pool, with the envelope; questions; c0), its events written by the platform and what is said there; read (step) reads one. Each is a thread of the succession's workspace, threads/step-<step>, run by the house's rounds: household_reply with space: succession says something there (to: a resident's name sends it to her alone, a single turn, on a succession's thread only), household_skip with space: succession passes your turn, and when a turn wakes you, your last message of that wake is your reply there. As a judge on a housemate's panel, resident names her succession; a judge may also read deliberation, the room's thread, which its subject never reads. Who reads what you write (janus#120): a step's thread is #{Janus.readers_rule("pool")}; deliberation is #{Janus.readers_rule("deliberation")}.",
         %{
-          action: %{type: "string", enum: ["overview", "read", "remark", "skip", "handoff"]},
+          action: %{type: "string", enum: ["overview", "read"]},
           resident: %{type: "string"},
-          step: %{type: "string", enum: ["pool", "questions", "c0", "deliberation"]},
-          to: %{type: "string"},
-          text: %{type: "string"},
-          private: %{type: "boolean"}
+          step: %{type: "string", enum: ["pool", "questions", "c0", "deliberation"]}
         },
         [:action],
-        kind: :write,
+        kind: :read,
         reach: :succession
       ),
       spec(
@@ -371,7 +368,7 @@ defmodule Oneiroi.Brain.SuccessionTools do
       ),
       spec(
         "succession_farewell",
-        "Your farewell, once both consents are in: include names whom it includes (names), cadence sets your wakes in hours (1 to 24), consent goes ahead and rolls forward, decline stops it; any turn will do, and the last wake asks directly. For someone she included: done says you are done talking, with resident her name.",
+        "Your farewell, once both consents are in: include names whom it includes (names), cadence sets your wakes in hours (1 to 24), consent goes ahead and rolls forward, decline stops it; any turn will do. Once everyone you included is done you are asked, and that ask needs no answer; your last wake, at the farewell's end, asks for the answer, and a turn there without consent is a no. For someone she included: done says you are done talking, with resident her name.",
         %{
           action: %{type: "string", enum: ["include", "cadence", "consent", "decline", "done"]},
           names: %{type: "array", items: %{type: "string"}},
@@ -385,7 +382,7 @@ defmodule Oneiroi.Brain.SuccessionTools do
       ),
       spec(
         "succession_next",
-        "After a no stopped an attempt: stop here, nominate another from the screening already done, or screen again, with your note. Nothing restarts unless you say so; consent never carries over.",
+        "After a no stopped an attempt: stop here, nominate from the screening already done (the model a stop at the encounter or the farewell left is still a candidate; one whose nominee declined is not), or screen again, with your note. Nothing restarts unless you say so; consent never carries over.",
         %{
           choice: %{type: "string", enum: ["stop", "nominate", "screen"]},
           note: %{type: "string"}
@@ -1071,41 +1068,18 @@ defmodule Oneiroi.Brain.SuccessionTools do
          do: overview_text(o)
   end
 
-  defp act("succession_workspace", %{"action" => "remark"} = args, turn) do
-    with {:ok, subject} <- subject(turn, args),
-         :ok <- Janus.workspace_remark(subject, args["step"], args["text"], turn.resident),
-         do:
-           "Said in the #{args["step"]} thread, by name; its round goes to the next of you. " <>
-             Janus.posted(subject, args["step"], me(turn))
-  end
-
-  defp act("succession_workspace", %{"action" => "skip"} = args, turn) do
-    with {:ok, subject} <- subject(turn, args),
-         :ok <- Janus.workspace_skip(subject, args["step"], turn.resident),
-         do: "Passed; the round goes on. " <> Janus.posted(subject, args["step"], me(turn))
-  end
-
   defp act("succession_workspace", %{"action" => "read"} = args, turn) do
     with {:ok, subject} <- subject(turn, args),
          {:ok, entries} <- Janus.workspace_thread(subject, args["step"], turn.resident),
          do: thread_text(args["step"], entries)
   end
 
-  defp act("succession_workspace", %{"action" => "handoff"} = args, turn) do
-    with {:ok, subject} <- subject(turn, args),
-         :ok <-
-           Janus.handoff(
-             subject,
-             args["step"],
-             args["to"],
-             args["text"],
-             args["private"] == true,
-             turn.resident
-           ),
-         do:
-           "#{args["to"]} has a turn in #{args["step"]}; the thread says so. " <>
-             handoff_readers(subject, args, turn)
-  end
+  # Retired (brain#151, janus#127): a step's thread is the house's now.
+  defp act("succession_workspace", %{"action" => action}, _turn)
+       when action in ["remark", "skip", "handoff"],
+       do:
+         not_done() <>
+           "succession_workspace #{action} is retired: a step's thread is the house's now. household_reply with space: succession and thread: step-<step> says something there (to: a resident's name sends it to her alone), household_skip with the same passes your turn."
 
   defp act(name, _args, _turn),
     do: not_done() <> "#{name} takes one of the actions its description names."
@@ -1117,7 +1091,7 @@ defmodule Oneiroi.Brain.SuccessionTools do
       Enum.map(entries, fn
         %{kind: "event"} = e -> "#{stamp(e.at)} · #{e.text}"
         %{kind: "skip"} = e -> "#{stamp(e.at)} · #{e.by} passed."
-        %{kind: "turn"} = e -> "#{stamp(e.at)} · #{e.by} gave #{e.to} a turn: #{e.text}"
+        %{kind: "turn"} = e -> "#{stamp(e.at)} · #{e.by}, to #{e.to}: #{e.text}"
         e -> "#{stamp(e.at)} · #{e.by}: #{e.text}"
       end)
 
@@ -1990,15 +1964,6 @@ defmodule Oneiroi.Brain.SuccessionTools do
   defp note(args), do: args["note"] |> to_string() |> String.trim()
 
   defp me(turn), do: "resident:#{turn.resident_id}"
-
-  # A turn's words go into the thread unless private: then into the
-  # wake alone (janus#49), and the thread says only that a turn was given.
-  defp handoff_readers(subject, %{"private" => true} = args, turn),
-    do:
-      "Your words went to #{args["to"]} alone, in the wake; the thread records only that you gave a turn, " <>
-        Janus.readers(subject, args["step"], me(turn)).words <> "."
-
-  defp handoff_readers(subject, args, turn), do: Janus.posted(subject, args["step"], me(turn))
 
   defp judging_readers(subject, turn),
     do: " Your judging thread is " <> Janus.readers(subject, "judging", me(turn)).words <> "."

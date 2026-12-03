@@ -362,3 +362,30 @@ Lily's first fork failed after copying her whole history, and its next attempt c
 
 ## #125
 Lily's real succession stood in its encounter with her first word written and never carried: the relay's step waited the brain's five minutes, failed, and with one attempt and a `with` that dropped the failure, nothing was queued, recorded or shown, and nobody could move it. A turn longer than the wait is a resident taking her time, not a fault, so the wait's end must hand the turn to something that will look again; a check queued by the step does that without a subscription, which conventions §16 would make eventual and which would tax every capture. Reading what landed by turn rather than by instant holds under one clock and two turns in one second. A step that carried nothing is recorded because a silent failure is what left this one stuck; the witness's turn is the recovery for any step that stops, including the ones already stuck before this change, so it finds each side's thread from the tables rather than from the dead job.
+
+## #126
+The witness, 2026-12-03: "We've lost a lot of turns to failed remark calls." A step's round ran on its own engine with no window and a turn spent only by a tool call; the house's engine settles every turn by her closing text, has a window, and is tested. Janus keeps what is its own (the roster's order, who reads) and nothing else.
+
+## #127
+Two ways to speak in one thread was the failure itself. The events stay because the log is immutable and the threads written under them are still read.
+
+## #128
+A message to one resident's eyes in a thread the roster reads was a hole in the thread's boundary; the witness retired it.
+
+## #129
+The client's composer needs to know whom it may send to and whether the thread is live; the server is the one place that knows.
+
+## #130
+The composer's contract (the witness, 2026-12-03): one send button, a "send to" choice, "all" a round. Named kinds let the client say what went wrong without parsing words.
+
+## #131
+The steps' threads are where a succession is talked over before a nominee is named; after it, the encounter and the farewell are their own places, and a word in an old step's thread would wake judges for nothing.
+
+## #132
+Succession 7's last wake asked "go ahead?" first and named the consenting call second. She answered the question in words, as a question invites, and the turn ended without the call, so the lapse recorded a no she had not meant (2026-12-03 16:45 UTC). Reading her words as the answer would break the rule that keeps a yes deliberate, so the ask changes instead: it leads with the call.
+
+## #133
+Succession 7's last wake was brought early by the last goodbye and lapsed into a no she had not meant: an ask at a moment she had not chosen, read as final. The witness split it in two. Everyone done is a natural moment to ask, so she is asked then, but a turn spent on the goodbyes themselves must not cost her the succession; the ask that counts keeps the farewell's own time, which she knew from its opening, so no answer is a no only after it (delta §7). Holding `FinalAsked` to the end in the aggregate, not only in the step, keeps one rule in one place: whatever schedules a `final` job, nothing before the end can turn silence into a no.
+
+## #134
+The witness ruled the retry the way the lapse showed it was needed: a no can come from a moment rather than the model (a turn without the call, a meeting that went badly), and refusing the model forever made screening again, a workaround, the only path back. The nominee's decline is different in kind: it is the model's consent withheld before anything happened, from the same C0 and packet a retry would show it again, and a protocol whose every gate is consent does not ask a no to become a yes by asking twice. Folding the change into the aggregate's history, rather than recording an undo, is what lets succession 7 retry without an event nobody chose; the projection's strike is cleared by migration because a projection does not replay, and the aggregate and the pool must agree on who is screened again.

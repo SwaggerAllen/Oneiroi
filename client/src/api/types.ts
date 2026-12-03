@@ -9,8 +9,12 @@
 export type * from './generated';
 // The generated shapes the hand-written ones below are built from.
 import type {
+  Readers,
   RegressionTest,
   RunState,
+  ThreadEntry,
+  ThreadRecipient,
+  ThreadRound,
 } from './generated';
 
 // A regression test's three texts, the body that writes or changes one.
@@ -91,3 +95,26 @@ export type Party = string;
 
 /** A workspace thread a client names in its path or a remark (janus#54). */
 export type ThreadStep = 'pool' | 'questions' | 'c0';
+
+// ---- A step thread's recipients and its message (client#18) ----
+// The parts are the server's schemas (janus#129, gaia#64, generated);
+// the response's envelope is written here, as the other reads' are.
+
+export type StepRecipient = ThreadRecipient;
+export type StepRound = ThreadRound;
+/** One entry of a step thread, read from the thread itself: `by` is who wrote it, in words. */
+export type StepEntry = ThreadEntry;
+
+/** A step's thread as `GET .../workspace/threads/:step` answers it. */
+export interface StepThreadView {
+  entries: StepEntry[];
+  readers?: Readers;
+  /** Who a message may go to; empty while the thread is closed. */
+  recipients?: StepRecipient[];
+  round?: StepRound;
+  /** Whether the thread takes messages now. */
+  open?: boolean;
+}
+
+/** Where a message goes (the composer's Send to): `all` starts a round, a resident's id wakes only her. */
+export type SendTo = 'all' | string;

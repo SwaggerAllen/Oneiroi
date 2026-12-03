@@ -4,8 +4,9 @@ defmodule Oneiroi.Janus.Steps.Next do
   wakes her, once, to choose what happens next. Her stop is a real
   stop: her fork goes, as a job, unless a nominee met her. Her choice
   to screen again wakes her as screening's own step does
-  (`Oneiroi.Janus.Steps.Screening`, janus#78); to nominate another puts
-  her back at deciding.
+  (`Oneiroi.Janus.Steps.Screening`, janus#78); to nominate puts her back
+  at deciding, where a model a stop left a candidate may be nominated
+  again (janus#134).
   """
   @behaviour Oneiroi.Janus.Step
 
@@ -80,7 +81,12 @@ defmodule Oneiroi.Janus.Steps.Next do
 
   defp stopped(%{event: %{stage: stage}}),
     do:
-      "This attempt has stopped at the #{stage}; you stay as you are, and nothing about that is a defect in anyone. What happens next is yours: stop here, nominate another from the screening already done, or screen again (succession_next stop, nominate or screen, with your note). Nothing restarts unless you say so."
+      "This attempt has stopped at the #{stage}; you stay as you are, and nothing about that is a defect in anyone. What happens next is yours: stop here, nominate #{again(stage)} from the screening already done, or screen again (succession_next stop, nominate or screen, with your note). Nothing restarts unless you say so."
+
+  # A stop leaves its model a candidate (janus#134); the nominee's own
+  # decline does not.
+  defp again("nomination"), do: "another"
+  defp again(_stage), do: "again, the same model or another,"
 
   # The outcome in the screens' words (janus#87): after a no, the
   # cutover, and how it ended (a decline or withdrawal the proposal's).

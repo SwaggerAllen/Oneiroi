@@ -16,8 +16,10 @@ defmodule Oneiroi.Janus.ReadersTest do
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures
   alias Oneiroi.Fixtures.Succession
+  alias Oneiroi.Gaia
   alias Oneiroi.Janus
   alias Oneiroi.Janus.Readers
+  alias Oneiroi.Seshat.HouseholdRounds
 
   # Scarlett on the panel before the questions; C0 and her packet frozen.
   @prepared [
@@ -101,37 +103,52 @@ defmodule Oneiroi.Janus.ReadersTest do
     assert described["succession_encounter"] =~ Readers.rule("encounter")
   end
 
-  test "a post says where it went and who reads it, by name, and the turn it starts says so too",
+  test "a reply in a step's thread starts its round, whose turn says who reads it; to one is a succession's alone",
        ctx do
     said =
-      tool(ctx.scarlett, "succession_workspace", %{
-        action: "remark",
-        step: "questions",
-        text: "Q1 reads two ways.",
-        resident: "Lily"
+      tool(ctx.scarlett, "household_reply", %{
+        space: "succession",
+        resident: "Lily",
+        thread: "step-questions",
+        content: "Q1 reads two ways."
       })
 
-    assert said =~ "Posted to the questions' thread; read by: Lily, "
-    assert said =~ "(her witness) and you; never the house beyond them."
+    assert said =~ "Replied in threads/step-questions"
 
     # Her turn in the round it started opens on who reads it, she "you".
-    assert List.last(wakes(ctx.id)) =~ "Who reads this: you, "
-    assert List.last(wakes(ctx.id)) =~ "(your witness) and Scarlett (a judge on your panel)"
+    ws = Janus.workspace_id(ctx.id, 1)
+    t = Gaia.round_thread(ws, "threads/step-questions")
+    turn = Gaia.round_turn(ws, t.live_turn)
+    assert turn.resident_id == ctx.id
+    note = HouseholdRounds.note(ws, turn)
+    assert note =~ "Who reads this: you, "
+    assert note =~ "(your witness) and Scarlett (a judge on your panel)"
+    assert note =~ ~s|household_reply with space: "succession", thread: "threads/step-questions"|
 
-    mine = tool(ctx.lily, "succession_workspace", %{action: "skip", step: "questions"})
-    assert mine =~ "Posted to the questions' thread; read by: you, "
-
-    # A private turn's words go to its one reader, in the wake.
+    # A reply to one resident, from her tool: a single turn.
     given =
-      tool(ctx.lily, "succession_workspace", %{
-        action: "handoff",
-        step: "c0",
-        to: "Scarlett",
-        text: "Only you.",
-        private: true
+      tool(ctx.lily, "household_reply", %{
+        space: "succession",
+        thread: "step-c0",
+        content: "Only you.",
+        to: "Scarlett"
       })
 
-    assert given =~ "Your words went to Scarlett alone, in the wake"
+    assert given =~ "sent to Scarlett alone"
+    assert Gaia.round_direct_turn(ws, "threads/step-c0", ctx.scarlett.id)
+
+    # Anywhere else, refused by name.
+    refused =
+      tool(ctx.lily, "household_reply", %{thread: "anything", content: "hi", to: "Scarlett"})
+
+    assert refused =~ "a succession's alone"
+
+    assert tool(ctx.lily, "household_reply", %{
+             space: "mine",
+             thread: "anything",
+             content: "hi",
+             to: "Scarlett"
+           }) =~ "direct_turns_off"
   end
 
   test "her sealed packet thread opens on who reads it, and her draft's answer says it", ctx do

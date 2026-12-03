@@ -15,6 +15,16 @@ const GRAMMAR = Object.values(
   import.meta.glob<Grammar>('../../../../test/fixtures/ref/grammar.json', { eager: true, import: 'default' }),
 )[0];
 
+interface Corpus {
+  slug: string;
+  texts: { text: string; citations: { kind: string; ref: string }[]; client?: { kind: string; ref: string }[] }[];
+}
+
+// Shapes from a resident's own documents, de-identified; `client` where this side differs today.
+const CORPUS = Object.values(
+  import.meta.glob<Corpus>('../../../../test/fixtures/ref/corpus.json', { eager: true, import: 'default' }),
+)[0];
+
 describe('citations', () => {
   it('links her own citations and parses them back', () => {
     const out = linkCitations('Written in a round — lily:etymologies/oneiric, and lily:bookmark/360.', 'lily');
@@ -49,5 +59,12 @@ describe('citations', () => {
       expect(hrefs).toEqual(citations.map((c) => ({ slug: GRAMMAR.slug, ...c })));
     }
     for (const { kind, ref, path } of GRAMMAR.document_paths) expect(documentPath({ kind, ref })).toBe(path);
+  });
+
+  it('reads the corpus as the fixture says this side does', () => {
+    for (const { text, citations, client } of CORPUS.texts) {
+      const hrefs = [...linkCitations(text, CORPUS.slug).matchAll(/\]\((cite:[^)]+)\)/g)].map((m) => parseCite(m[1]));
+      expect(hrefs, text).toEqual((client ?? citations).map((c) => ({ slug: CORPUS.slug, ...c })));
+    }
   });
 });

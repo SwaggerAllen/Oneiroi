@@ -121,7 +121,7 @@ defmodule Oneiroi.Brain.Tools.Household do
       ),
       spec(
         "household_reply",
-        "Reply in a household thread: a new reply beside the others, the thread's post never changed. On a ballot's thread, vote: yes or no casts your one vote (content optional, your reasons). in_reply_to names the reply number you answer. kept posts an answer of yours a round-robin turn's window closed under, kept for you, by that turn's number; never posted unless you do. With space: mine it replies in one of your own threads, yours and your witness's alone. With space: succession it replies in a thread of a succession's workspace (resident naming whose); no vote is cast there.",
+        "Reply in a household thread: a new reply beside the others, the thread's post never changed. On a ballot's thread, vote: yes or no casts your one vote (content optional, your reasons). in_reply_to names the reply number you answer. kept posts an answer of yours a round-robin turn's window closed under, kept for you, by that turn's number; never posted unless you do. With space: mine it replies in one of your own threads, yours and your witness's alone. With space: succession it replies in a thread of a succession's workspace (resident naming whose); no vote is cast there, and its threads run the house's rounds. to names one resident to send it to alone, a single turn that wakes her and starts no round: on a succession's thread only (her or a resident judge on her panel); anywhere else it is refused (direct_turns_off).",
         %{
           space: %{
             type: "string",
@@ -138,6 +138,11 @@ defmodule Oneiroi.Brain.Tools.Household do
           content: %{type: "string"},
           vote: %{type: "string", enum: ["yes", "no"]},
           in_reply_to: %{type: "integer", minimum: 1},
+          to: %{
+            type: "string",
+            description:
+              "With space: succession, a resident's name: the reply goes to her alone, a single turn that wakes her (succession threads only)"
+          },
           kept: %{
             type: "integer",
             minimum: 1,
@@ -232,8 +237,21 @@ defmodule Oneiroi.Brain.Tools.Household do
       ),
       spec(
         "household_skip",
-        "Pass your turn in a round-robin thread with nothing said: the turn is spent and the next resident's begins. Only where the house talks in round-robin threads; your turn's wake names the thread.",
-        %{thread: %{type: "string"}},
+        "Pass your turn in a round-robin thread with nothing said: the turn is spent and the next resident's begins. Only where the house talks in round-robin threads, and on a succession workspace's threads with space: succession (resident naming whose); your turn's wake names the thread.",
+        %{
+          thread: %{type: "string"},
+          space: %{
+            type: "string",
+            enum: ["house", "succession"],
+            description:
+              "house (the default): the household's threads. succession: a succession's workspace, its threads run by the house's rounds"
+          },
+          resident: %{
+            type: "string",
+            description:
+              "With space: succession, whose succession (her name or slug), for a judge on her panel; your own when you name nobody"
+          }
+        },
         [:thread],
         kind: :write,
         holds: :house
@@ -328,6 +346,13 @@ defmodule Oneiroi.Brain.Tools.Household do
     end
   end
 
+  # Sending to one resident is a succession's alone (seshat#121, brain#152).
+  def call("household_reply", %{"space" => "mine", "to" => to}, _turn)
+      when is_binary(to) and to != "",
+      do:
+        not_done() <>
+          "to sends a reply to one resident alone, which only a succession's threads do (direct_turns_off); in your own threads, reply without to."
+
   def call("household_reply", %{"space" => "mine"} = args, turn) do
     attrs = Map.take(args, ~w(content in_reply_to))
 
@@ -345,7 +370,7 @@ defmodule Oneiroi.Brain.Tools.Household do
   # A succession's workspace (seshat#114): the house's tools pointed at
   # it, resident naming whose succession for a judge on her panel.
   def call(name, %{"space" => "succession"} = args, turn)
-      when name in ~w(household_read household_post household_reply household_promote household_search) do
+      when name in ~w(household_read household_post household_reply household_promote household_search household_skip household_opt_out household_opt_in) do
     with {:ok, space} <- Seshat.succession_space(turn.resident, blank(args["resident"])),
          do: succession_call(name, args, turn, space)
   end
@@ -425,7 +450,9 @@ defmodule Oneiroi.Brain.Tools.Household do
   end
 
   def call("household_reply", args, turn) do
-    attrs = Map.take(args, ~w(content vote in_reply_to))
+    # `to` rides along to be refused by name (direct_turns_off): the
+    # house runs no single turns (seshat#121).
+    attrs = Map.take(args, ~w(content vote in_reply_to to))
 
     case Seshat.household_reply(turn.resident, to_string(args["thread"] || ""), attrs) do
       {:ok, %{vote: vote} = r} when is_binary(vote) ->
@@ -737,14 +764,27 @@ defmodule Oneiroi.Brain.Tools.Household do
   end
 
   defp succession_call("household_reply", args, turn, space) do
-    attrs = Map.take(args, ~w(content in_reply_to))
+    thread = to_string(args["thread"] || "")
 
-    case Seshat.household_reply(turn.resident, to_string(args["thread"] || ""), attrs,
-           space: space
-         ) do
-      {:ok, r} -> "Replied in #{r.thread} as reply ##{r.number}, in the succession's workspace."
-      other -> other
+    attrs =
+      args
+      |> Map.take(~w(content in_reply_to))
+      |> Map.merge(recipient(turn, thread, space, blank(args["to"])))
+
+    case Seshat.household_reply(turn.resident, thread, attrs, space: space) do
+      {:ok, r} ->
+        to = if attrs["to"], do: ", sent to #{args["to"]} alone: her single turn", else: ""
+        "Replied in #{r.thread} as reply ##{r.number}, in the succession's workspace#{to}."
+
+      other ->
+        other
     end
+  end
+
+  defp succession_call(name, args, turn, space)
+       when name in ~w(household_skip household_opt_out household_opt_in) do
+    what = %{"household_skip" => :skip, "household_opt_out" => :out, "household_opt_in" => :in}
+    rounds_call(turn, args, what[name], space: space)
   end
 
   defp succession_call("household_promote", args, turn, space) do
@@ -1233,10 +1273,26 @@ defmodule Oneiroi.Brain.Tools.Household do
 
   defp cause_text(_other), do: "?"
 
+  # The resident `to` names, by her name or slug, as the thread's
+  # recipients have her (brain#152); a name that is none goes as given,
+  # to be refused by name (not_a_recipient).
+  defp recipient(_turn, _thread, _space, nil), do: %{}
+
+  defp recipient(turn, thread, space, to) do
+    wanted = String.downcase(to)
+
+    found =
+      turn.resident
+      |> Seshat.household_recipients(thread, space: space)
+      |> Enum.find(&(String.downcase(&1.name) == wanted or &1.id == to))
+
+    %{"to" => if(found, do: found.id, else: to)}
+  end
+
   # The round-robin tools' one shape (seshat#89): what the thread's rounds are after.
-  defp rounds_call(turn, args, what) do
+  defp rounds_call(turn, args, what, opts \\ []) do
     with {:ok, %{thread: thread, rounds: r}} <-
-           Seshat.household_rounds(turn.resident, to_string(args["thread"] || ""), what) do
+           Seshat.household_rounds(turn.resident, to_string(args["thread"] || ""), what, opts) do
       done =
         case what do
           :skip ->

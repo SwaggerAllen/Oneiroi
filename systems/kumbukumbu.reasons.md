@@ -918,3 +918,21 @@ already resolves every one of them for a citation, keeps one answer to
 
 ## #128
 Janus kept its own lists of record kinds (which are raw, which are rows C0 refuses, which are rendered by number), so a kind added to the table reached tags, citations and classification but not C0, which would read it as curated and try it as a file without anyone deciding so. Putting C0's two questions on the table as columns keeps one place where a kind is described. The three rows that are not rows of any system (a scene day, a house thread, the memory originals) are on it because C0's lists named them; marking them for C0 alone, with every other column false, keeps the lists the other systems read exactly as they were.
+
+## #129
+The bleed's edges are folded state: the fix stops new ones, but only a
+fold from the first event under the fixed rule removes the old, and a
+rename is what makes Commanded fold again. Renaming in place, as #53
+did, would have emptied the live tables and left every resident's
+ranking without edges until the replay finished, and a strong
+subscription from the origin holds every strong dispatch on the
+platform while it replays (conventions §16, the 2026-12-02 outage). So
+the rebuild is eventual, writes beside the live tables rather than over
+them, and the readers move only when the operator has seen it caught
+up; the old projection keeps folding until the clean-up, so the swap is
+undone by a setting. Off by default because the witness chose when it
+runs: a merge and a deploy must change nothing until he starts it, and
+a subscription that does not exist cannot start by accident. The pacing
+is where the framework lets it be: the event store's batch sizes, and a
+pause outside the fold's transaction, so the replay never holds a
+connection while it waits.

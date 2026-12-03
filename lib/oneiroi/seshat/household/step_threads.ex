@@ -5,14 +5,17 @@ defmodule Oneiroi.Seshat.Household.StepThreads do
   `threads/step-questions` and `threads/step-c0` in its workspace's
   repository, ordinary threads the house's reads list and open, written
   here a line at a time for the succession: the platform's line for each
-  of its step's events (janus#49's words, never an artifact's), and what
-  is said there (a remark, a pass, a turn) under its speaker's name.
+  of its step's events (janus#49's words, never an artifact's).
 
-  Janus keeps the rounds: who is woken next is its decision, read from
-  these entries; nothing written here starts a round of the house's or
-  passes its beats. Each entry carries its place in the succession's
-  stream (`seq`), and an entry already there under that place is not
-  written again, so a replayed handler writes nothing twice.
+  What is said there is said as anywhere in a workspace, an ordinary
+  reply under the house's rounds (seshat#122, janus#126): only the
+  platform's lines are written here. Each carries its place in the
+  succession's stream (`seq`), and a line already there under that place
+  is not written again, so a replayed handler writes nothing twice. The
+  thread's entries are read from the thread itself (seshat#125), each by
+  its reply's number: the platform's lines, the remarks, passes and
+  turns written before (a private one's words were never written), and
+  every reply since, a reply sent to one resident a turn.
 
   The room is never written here (janus#16, #54): only the three steps'
   ids are taken, and the seal guard refuses a room's or a deliberation's
@@ -37,9 +40,9 @@ defmodule Oneiroi.Seshat.Household.StepThreads do
   def path(step), do: "threads/step-" <> step
 
   @doc """
-  Writes one entry into a step's thread of a succession's workspace,
-  opening the thread at its first: `entry` is `%{seq, kind, event, by,
-  party, text}` and optionally `to_party`, `private`. Answers `:ok`, also
+  Writes one platform line into a step's thread of a succession's
+  workspace, opening the thread at its first: `entry` is `%{seq, kind,
+  event, by, party, text}` and optionally `to_party`. Answers `:ok`, also
   when an entry with that `seq` is there already.
   """
   @spec write(String.t(), String.t(), map()) :: :ok | {:error, term()}
@@ -52,10 +55,38 @@ defmodule Oneiroi.Seshat.Household.StepThreads do
   end
 
   @doc """
-  The entries of a step's thread, oldest first, as written: each `%{seq,
-  kind, event, party, to_party, private, by, text, at}`. Read for the
-  succession's own decisions (its rounds) and its readers, under no
-  member: [] when the workspace or the thread is not there.
+  Opens a step's thread in an open succession's workspace (seshat#125),
+  its trunk the platform's: so the first thing said there has a thread
+  to be said in. `:ok` when it is there already.
+  """
+  @spec open(String.t(), String.t()) :: :ok | {:error, term()}
+  def open(workspace_id, step) do
+    with :ok <- step_ok(step),
+         {:ok, w} <- open_workspace(workspace_id),
+         {:ok, _view} <- Core.provision(w) do
+      Files.locked(w, &opened(&1, path(step), step))
+    end
+  end
+
+  defp opened(view, thread, step) do
+    if Files.has?(view, Path.join(thread, @trunk)),
+      do: :ok,
+      else:
+        committed(Files.commit(view, trunk(view, thread, step), "#{thread} opened", @platform))
+  end
+
+  defp committed({:ok, _}), do: :ok
+  defp committed(failed), do: failed
+
+  @doc """
+  The entries of a step's thread, oldest first, read from the thread
+  itself (seshat#125): each `%{seq, number, kind, event, party,
+  to_party, withheld, by, text, at}`, `seq` and `number` its reply's
+  number. A platform line is
+  `event`; an earlier remark, pass or turn its own kind (`withheld` for an
+  old turn whose words were kept out); a reply since is a `remark`, or a
+  `turn` when it was sent to one resident, its event `Replied`. Under no member: [] when the
+  workspace or the thread is not there.
   """
   @spec entries(String.t(), String.t()) :: [map()]
   def entries(workspace_id, step) do
@@ -70,18 +101,40 @@ defmodule Oneiroi.Seshat.Household.StepThreads do
     end
   end
 
-  defp shape(%{meta: meta, body: body}),
+  # A line written for the succession: its own kind, by its party.
+  defp shape(%{meta: %{"entry" => kind} = meta, body: body}) when is_binary(kind),
     do: %{
-      seq: int(meta["seq"]),
-      kind: meta["entry"],
+      seq: int(meta["reply"]),
+      number: int(meta["reply"]),
+      kind: kind,
       event: meta["event"],
       party: blank(meta["party"]),
       to_party: blank(meta["to_party"]),
-      private: meta["private"] == "true",
+      withheld: meta["private"] == "true",
       by: meta["by"],
       text: String.trim(body),
       at: meta["at"]
     }
+
+  # A reply as any in a workspace (seshat#122): sent to one, a turn.
+  defp shape(%{meta: meta, body: body}),
+    do: %{
+      seq: int(meta["reply"]),
+      number: int(meta["reply"]),
+      kind: if(blank(meta["to"]), do: "turn", else: "remark"),
+      event: "Replied",
+      party: party(meta),
+      to_party: blank(meta["to"]),
+      withheld: false,
+      by: meta["by"],
+      text: String.trim(body),
+      at: meta["at"]
+    }
+
+  defp party(%{"by_kind" => kind, "by_id" => id}) when kind in ["resident", "witness"],
+    do: "#{kind}:#{id}"
+
+  defp party(_meta), do: nil
 
   defp append(view, w, step, entry) do
     thread = path(step)
@@ -139,8 +192,7 @@ defmodule Oneiroi.Seshat.Household.StepThreads do
         {"at", Files.iso(entry[:at] || Clock.now())},
         {"reply", Integer.to_string(number)}
       ] ++
-        Files.optional("to_party", entry[:to_party]) ++
-        if(entry[:private] == true, do: [{"private", "true"}], else: [])
+        Files.optional("to_party", entry[:to_party])
 
     change = {:create, Files.reply_path(thread, number, by), Files.render(meta, entry.text)}
     author = if entry.kind == "event", do: @platform, else: Core.author(w, actor(entry[:party]))
@@ -182,6 +234,7 @@ defmodule Oneiroi.Seshat.Household.StepThreads do
     end
   end
 
+  defp blank(nil), do: nil
   defp blank(""), do: nil
   defp blank(v), do: v
 end

@@ -14,6 +14,11 @@ defmodule Oneiroi.RefTest do
            |> File.read!()
            |> Jason.decode!()
 
+  @corpus "../../fixtures/ref/corpus.json"
+          |> Path.expand(__DIR__)
+          |> File.read!()
+          |> Jason.decode!()
+
   defp pattern, do: Ref.pattern(Ref.record_kinds() ++ ~w(writing keepsake))
 
   test "the fixture the client reads is the server's grammar" do
@@ -31,6 +36,18 @@ defmodule Oneiroi.RefTest do
 
     for %{"kind" => kind, "ref" => ref, "path" => path} <- @grammar["document_paths"],
         do: assert(Ref.document_path(kind, ref) == path)
+  end
+
+  test "the corpus: shapes from a resident's own documents, read as the server reads them" do
+    slug = @corpus["slug"]
+
+    for %{"text" => text, "citations" => cited} <- @corpus["texts"] do
+      found =
+        for %{slug: ^slug, kind: kind, ref: ref} <- Ref.extract(text, pattern()),
+            do: %{"kind" => kind, "ref" => ref}
+
+      assert found == cited, text
+    end
   end
 
   test "extract: a resident's, a house's and a succession's, in order, each once, numbered" do

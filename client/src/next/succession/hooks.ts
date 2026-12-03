@@ -6,7 +6,7 @@ import { CONTRACT } from '../house/keys';
 import { HOUSE_SUBJECT, useSubject } from '../state/resident';
 import { switchSubject, useSubjectChoice } from '../state/subject';
 import { useShell } from '../state/store';
-import { partyName, placeOf, type StepKind } from './logic';
+import { isStep, isSuccessionNeed, needPage, partyName, placeOf, stepOf, type StepKind } from './logic';
 import { PUSHED_FALLBACK_MS } from '../live/notices';
 import { meKey, residentKey } from '../state/keys';
 
@@ -134,33 +134,39 @@ export function useWorkspace(enabled = true) {
   });
 }
 
-/** One step's thread (janus#54). */
+/**
+ * One step's thread (janus#54) as its read answers: its entries, who a
+ * message may go to, its round and whether it is open (client#18). Read
+ * again on the step's notice on her channel.
+ */
 export function useThread(step: ThreadStep, enabled = true) {
   const { id } = useSubject();
   return useQuery({
     queryKey: successionKey(id, 'thread', step),
     queryFn: () => api.successionThread(id, step),
-    select: (r) => r.entries,
     refetchInterval: PUSHED_FALLBACK_MS,
     enabled: enabled && !!id,
   });
 }
 
-/** Who reads a step's thread (janus#120): the same read as `useThread`, its `readers`. */
-export function useThreadReaders(step: ThreadStep) {
+export function useLog(enabled = true) {
   const { id } = useSubject();
-  return useQuery({
-    queryKey: successionKey(id, 'thread', step),
-    queryFn: () => api.successionThread(id, step),
-    select: (r) => r.readers ?? null,
-    refetchInterval: PUSHED_FALLBACK_MS,
-    enabled: !!id,
-  });
+  return useQuery({ queryKey: successionKey(id, 'log'), queryFn: () => api.successionLog(id).then((r) => r.log), refetchInterval: PUSHED_FALLBACK_MS, enabled: enabled && !!id });
 }
 
-export function useLog() {
+/** The bell's read for a resident, shared with the bell and the banner. */
+export const bellKey = (id: string) => residentKey(id, 'bell');
+
+/**
+ * What of her succession waits on you (the bell's succession entries),
+ * by the page each opens (client#21): the needs-you pills on the
+ * Subjects row, the step tabs and the accordions.
+ */
+export function useNeeds(enabled = true) {
   const { id } = useSubject();
-  return useQuery({ queryKey: successionKey(id, 'log'), queryFn: () => api.successionLog(id).then((r) => r.log), refetchInterval: PUSHED_FALLBACK_MS });
+  const bell = useQuery({ queryKey: bellKey(id), queryFn: () => api.needsYou(id), enabled: enabled && !!id });
+  const entries = (bell.data ?? []).filter(isSuccessionNeed);
+  return { entries, on: (page: string) => entries.filter((e) => stepOf(needPage(e)) === page).length };
 }
 
 export const DELIBERATION_TABS = ['thread', 'recommendation', 'yours', 'panel'] as const;
@@ -172,20 +178,18 @@ export const deliberationTab = (path: string): DeliberationTab => {
   return (DELIBERATION_TABS as readonly string[]).includes(t) ? (t as DeliberationTab) : 'thread';
 };
 
-/** The preparation steps whose pages carry a thread tab (janus#54). */
+/** The steps whose threads the server keeps (janus#54): their Chat tabs read and send. */
 export const THREAD_STEPS = ['pool', 'questions', 'c0'] as const;
-
-/** A step page's tab from its path (`questions/thread`), its own page by default. */
-export const stepTab = (path: string): 'own' | 'thread' => (path.split('/')[1] === 'thread' ? 'thread' : 'own');
 
 /**
  * Whether a succession page has tabs of its own, which take the shell's
- * bar at the bottom (the witness, 2026-11-28: every page with two or
- * more tabs, the way deliberation does).
+ * bar at the bottom (client#20): every step (Chat, Overview, Step),
+ * deliberation's four and the workspace's three. About, Configuration,
+ * the Overview alone, the log and her side have none.
  */
 export const tabbed = (path: string): boolean => {
   const first = path.split('/')[0];
-  return first === 'deliberation' || first === 'workspace' || (THREAD_STEPS as readonly string[]).includes(first);
+  return first === 'workspace' || isStep(path);
 };
 
 /** The workspace page's tabs, from its path (`workspace/records/doc/…`, `workspace/work/task/3`): its posts by default. */

@@ -85,8 +85,12 @@ defmodule Oneiroi.Seshat.SuccessionWorkspaceTest do
 
     assert Workspace.member_name(w, ctx.wren) == "Wren"
 
-    for part <- [:contract, :ballots, :beats, :gate, :checkins, :mentions, :watch, :rounds],
+    for part <- [:contract, :ballots, :beats, :gate, :checkins, :mentions, :watch],
         do: refute(Workspace.runs?(w, part))
+
+    # Its step threads run the house's rounds and single turns (seshat#121).
+    assert Workspace.runs?(w, :rounds)
+    assert Workspace.runs?(w, :direct_turns)
 
     assert Workspace.space(w) == ctx.space
   end

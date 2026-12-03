@@ -697,6 +697,19 @@ defmodule Oneiroi.Gaia do
     do: RoundRobin.kept(household_id, resident_id)
   )
 
+  @doc "A single turn (gaia#65): one resident's token on one thread of a space, outside its rounds; answers the events."
+  @spec issue_direct_turn(String.t(), String.t(), String.t(), pos_integer(), Oneiroi.Actor.t()) ::
+          {:ok, list()} | {:error, term()}
+  defexport(issue_direct_turn(space_id, thread, resident_id, timeout, actor),
+    do: RoundRobin.direct(space_id, thread, resident_id, timeout, actor)
+  )
+
+  @doc "Her live single turn on a thread of a space (gaia#65), or nil."
+  @spec round_direct_turn(String.t(), String.t(), String.t()) :: map() | nil
+  defexport(round_direct_turn(space_id, thread, resident_id),
+    do: RoundRobin.direct_live(space_id, thread, resident_id)
+  )
+
   @doc "A resident opts out of a thread's rounds (gaia#53)."
   @spec opt_out_of_rounds(String.t(), String.t(), String.t(), Oneiroi.Actor.t()) ::
           {:ok, list()} | {:error, term()}

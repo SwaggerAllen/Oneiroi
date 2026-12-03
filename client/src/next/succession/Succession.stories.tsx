@@ -12,7 +12,6 @@ import { base } from './fixtures';
 const meta: Meta<typeof SuccessionPage> = {
   title: 'Succession/Page',
   component: SuccessionPage,
-  args: { onBack: () => undefined },
 };
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -26,11 +25,15 @@ export const NothingUnderway: Story = { parameters: page('', reads(null)) };
 export const Proposed: Story = { parameters: page('', reads(at('proposed', { forked: false, forked_at: null, opened_at: null }))) };
 export const OpenWaitingOnBackup: Story = { parameters: page('', reads(at('open', { forked: false, forked_at: null }))) };
 export const ForkFailed: Story = { parameters: page('', reads(at('open', { forked: false, forked_at: null, backup_url: 'https://example.com/lily.git', fork_failure: 'push refused' }))) };
-export const Overview: Story = { parameters: page('', reads(forked)) };
+export const About: Story = { parameters: page('', reads(forked)) };
 export const DryRun: Story = { parameters: page('', reads(at('forked', { dry_run: true }))) };
 export const Pool: Story = { parameters: page('pool', reads(forked)) };
 export const PoolEmpty: Story = { parameters: page('pool', reads(at('forked', {}, emptyPrep), emptyPrep)) };
-export const PoolThread: Story = { parameters: page('pool/thread', reads(forked)) };
+export const PoolChat: Story = { parameters: page('pool/chat', reads(forked)) };
+export const PoolOverview: Story = { parameters: page('pool/overview', reads(forked)) };
+export const Configuration: Story = { parameters: page('config', reads(forked)) };
+export const OverviewAlone: Story = { parameters: page('overview', reads(at('open', { forked: false, forked_at: null }))) };
+export const EncounterChat: Story = { parameters: page('encounter/chat', reads(at('encounter', { nominee: 'a/mine', nominee_joined_at: 'x', attempt: 1 }))) };
 export const Questions: Story = { parameters: page('questions', reads(forked)) };
 export const C0: Story = { parameters: page('c0', reads(forked)) };
 export const C0Frozen: Story = { parameters: page('c0', reads(forked, { ...prep, c0_frozen_at: '2026-11-28T10:00:00Z', c0_frozen_note: 'Ready.' })) };

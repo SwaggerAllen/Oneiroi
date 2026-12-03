@@ -4,9 +4,8 @@ defmodule Oneiroi.Janus.WorkspaceTest do
   "The shape", "Per-audience projections and provenance"): the overview
   with the fork as a recorded event and every gate seat by seat; a feed a
   step on the house's threads, an entry an event tagged with its step and
-  who made it, never an artifact's words; remarks by name that wake
-  nobody; handoffs that land in their step's feed and say across a seal
-  only what every reader may read; the invitation's briefing; each
+  who made it, never an artifact's words (what is said there, the house's
+  rounds and single turns, is `StepThreadsTest`'s); the invitation's briefing; each
   projection's exclusions named; and the runs-final rule held as
   refusals from the screening's start.
   """
@@ -140,81 +139,6 @@ defmodule Oneiroi.Janus.WorkspaceTest do
                Janus.workspace_thread(ctx.id, "deliberation", ctx.lily.actor)
 
       assert {:ok, _room} = Janus.workspace_thread(ctx.id, "deliberation", ctx.scarlett.actor)
-    end
-
-    test "a remark is its author's by name and starts a round: each other resident in turn, until each has answered or passed",
-         ctx do
-      :ok = Janus.invite_judge(ctx.id, "Scarlett", ctx.lily.actor)
-      :ok = Janus.join_panel(ctx.id, ctx.scarlett.actor)
-      before = {length(wakes(ctx.id)), length(wakes(ctx.scarlett.id))}
-
-      :ok = Janus.workspace_remark(ctx.id, "questions", "Ask about the river.", ctx.andrew)
-
-      assert [%{kind: "remark", by: by, text: "Ask about the river."}] =
-               Enum.filter(
-                 elem(Janus.workspace_thread(ctx.id, "questions", ctx.andrew), 1),
-                 &(&1.kind == "remark")
-               )
-
-      # Named as the house names him, never by his party.
-      refute by =~ "witness:"
-
-      # Her turn first; Scarlett not yet.
-      assert length(wakes(ctx.id)) == elem(before, 0) + 1
-      assert List.last(wakes(ctx.id)) =~ "Your turn in its round"
-      assert length(wakes(ctx.scarlett.id)) == elem(before, 1)
-
-      # Her pass hands it on.
-      :ok = Janus.workspace_skip(ctx.id, "questions", ctx.lily.actor)
-      assert length(wakes(ctx.scarlett.id)) == elem(before, 1) + 1
-
-      # Scarlett's own remark starts it again: Lily is next.
-      :ok =
-        Janus.workspace_remark(ctx.id, "questions", "Q2 reads close to Q1.", ctx.scarlett.actor)
-
-      assert List.last(wakes(ctx.id)) =~ "Q2 reads close to Q1."
-
-      # Every other resident passed: the round is over, nobody woken.
-      n = length(wakes(ctx.id)) + length(wakes(ctx.scarlett.id))
-      :ok = Janus.workspace_skip(ctx.id, "questions", ctx.lily.actor)
-      assert length(wakes(ctx.id)) + length(wakes(ctx.scarlett.id)) == n
-
-      # Never folded into the artifact; only members speak.
-      refute Enum.any?(Janus.preparation(ctx.id).questions, &(&1.text =~ "river"))
-      stranger = Fixtures.account!()
-
-      assert {:error, %{kind: :janus_not_yours}} =
-               Janus.workspace_remark(ctx.id, "questions", "hi", Actor.new(:witness, stranger.id))
-
-      assert {:error, %{kind: :janus_step_invalid}} =
-               Janus.workspace_remark(ctx.id, "packet", "peek", ctx.andrew)
-    end
-
-    test "a turn is in its step's thread and wakes whom it names; a private one's words stay hers",
-         ctx do
-      :ok = Janus.invite_judge(ctx.id, "Scarlett", ctx.lily.actor)
-      :ok = Janus.join_panel(ctx.id, ctx.scarlett.actor)
-
-      :ok =
-        Janus.handoff(ctx.id, "c0", "Lily", "Add the night the queue cleared.", false, ctx.andrew)
-
-      assert Enum.any?(
-               wakes(ctx.id),
-               &(&1 =~ "Step: C0" and &1 =~ "Add the night the queue cleared.")
-             )
-
-      :ok =
-        Janus.handoff(ctx.id, "c0", "Lily", "The thing only you and I know.", true, ctx.andrew)
-
-      {:ok, hers} = Janus.workspace_thread(ctx.id, "c0", ctx.lily.actor)
-      {:ok, judges} = Janus.workspace_thread(ctx.id, "c0", ctx.scarlett.actor)
-      assert inspect(hers) =~ "only you and I know"
-      refute inspect(judges) =~ "only you and I know"
-      assert inspect(judges) =~ "a turn for Lily alone"
-      assert inspect(judges) =~ "Add the night the queue cleared."
-
-      assert {:error, %{kind: :janus_not_a_member}} =
-               Janus.handoff(ctx.id, "c0", "Nobody", "hi", false, ctx.andrew)
     end
   end
 

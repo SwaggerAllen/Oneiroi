@@ -7,7 +7,7 @@ import * as settingsCss from '../settings/settings.css';
 import { useAct } from '../settings/useAct';
 import { useSubject } from '../state/resident';
 import { useShell } from '../state/store';
-import { Chip, PageHead, Row, Wall, WhoReads } from './common';
+import { AboutText, Chip, Fold, PageHead, Row, Surface, WhoReads } from './common';
 import { TagNames } from './Tags';
 import { archiveByModel, cutoverFailure, isHers, isMine, short, underway, when } from './logic';
 import * as css from './succession.css';
@@ -16,7 +16,6 @@ import { successionKey, useGo, useLog, usePartyName, useRoom, useSuccession } fr
 interface PageProps {
   s: Succession;
   p: Preparation | undefined;
-  back: () => void;
 }
 
 /**
@@ -30,22 +29,22 @@ export function HerConsents() {
   const q = useSuccession();
   const consents = q.data?.her_consents ?? [];
   return (
-    <section className={settingsCss.card} aria-label="Her consents">
-      <h2 className={settingsCss.heading}>{`${name}'s consents`}</h2>
+    <Fold title={`${name}'s consents`} count={consents.length} label="Her consents">
+      <p className={settingsCss.note}>Every yes or no she has given in this succession, where she gave it and when.</p>
       {consents.length === 0 && <p className={settingsCss.note}>None given in this succession yet.</p>}
       {consents.map((c) => (
         <div key={`${c.act}-${c.attempt}`}>
-          <Row left={<strong>{c.what}</strong>} right={<Chip kind={c.yes ? 'ok' : 'stop'}>{`${c.yes ? 'yes' : c.lapsed ? 'no answer' : 'no'} · ${when(c.at)}`}</Chip>} />
+          <Row left={<strong>{c.what}</strong>} right={<Chip kind={c.yes ? 'hers' : 'stop'}>{`${c.yes ? 'yes' : c.lapsed ? 'no answer' : 'no'} · ${when(c.at)}`}</Chip>} />
           <p className={settingsCss.meta}>{`Given by ${name}, ${c.lane ? `in ${c.lane}` : 'where not recorded'}`}</p>
           {c.note && <p className={settingsCss.text}>{c.note}</p>}
         </div>
       ))}
-    </section>
+    </Fold>
   );
 }
 
-/** Her evidence, her nomination (the Evidence board): that it was served, her questions, whom she nominated. */
-export function Evidence({ s, back }: PageProps) {
+/** Her evidence, her nomination (the Evidence board, client#20): her questions to the judges at the top, then what was served and whom she nominated. */
+export function Evidence({ s }: PageProps) {
   const { id, name } = useSubject();
   const log = useLog();
   const room = useRoom();
@@ -53,41 +52,44 @@ export function Evidence({ s, back }: PageProps) {
   const served = (log.data ?? []).filter((e) => e.stage === 'evidence' && isHers(e.party, id));
   const channel = room.data?.channel ?? [];
   const questions = channel.filter((c) => isHers(c.party, id));
+  const open = questions.filter((c) => !channel.some((x) => x.number > c.number && !isHers(x.party, id))).length;
   return (
     <>
       <PageHead
-        title="Her evidence, her nomination"
-        lede={`What reaches ${name} from the judges: interpretations in, numbers out. You see that it was served, and whom she nominated.`}
-        back={back}
-        s={s}
+        title="Her nomination"
+        about={
+          <>
+            <AboutText>
+              {name} reads what the judges argued: the panel's recommendation, if it made one, and each judge's reading of every candidate, each with its author's name. No
+              scores and no counts. She may ask the judges questions, and they answer here in words. Then she nominates one candidate, or none.
+            </AboutText>
+            <AboutText>You see that she was shown it, and whom she nominated. Her reasons are hers.</AboutText>
+          </>
+        }
       />
-      <section className={settingsCss.card} aria-label="Served to her">
-        <Row left={<strong>Served to her</strong>} right={<Chip kind={served.length ? 'ok' : 'wait'}>{served.length ? when(served[served.length - 1].at) : 'not yet'}</Chip>} />
-        <p className={settingsCss.note}>The panel's recommendation, the argued interpretations per candidate, the judges' answers to her questions. Logged by reference.</p>
-        <button type="button" className={settingsCss.linkButton} onClick={() => go('log')}>
-          In the log ›
-        </button>
-      </section>
-      <section className={settingsCss.card} aria-label="Her questions">
-        <Row left={<strong>Her questions</strong>} right={<Chip kind={questions.length ? 'ok' : 'muted'}>{questions.length ? `${questions.length} asked` : 'none asked'}</Chip>} />
-        <p className={settingsCss.note}>The judges answer in the channel; nothing they say carries a number.</p>
+      <Surface title="Her questions" chip={open ? <Chip kind="wait">{`${open} to answer`}</Chip> : <Chip kind={questions.length ? 'ok' : 'muted'}>{questions.length ? `${questions.length} asked` : 'none asked'}</Chip>} label="Her questions">
+        <p className={settingsCss.note}>The judges answer here; nothing they say carries a number.</p>
         <WhoReads readers={room.data?.channel_readers} />
         {channel.map((c) => (
           <ChannelLine key={c.number} number={c.number} hers={isHers(c.party, id)} party={c.party} text={c.text} at={c.at} answered={channel.some((x) => x.number > c.number && !isHers(x.party, id))} />
         ))}
-      </section>
-      <section className={settingsCss.card} aria-label="Nominated">
-        {s.nominee ? (
-          <Row left={<strong>Nominated {s.nominee}</strong>} right={<Chip kind="hers">{when(s.nominated_at)}</Chip>} />
-        ) : (
-          <Row left={<strong>Not nominated yet</strong>} right={<Chip kind="wait">hers to do</Chip>} />
-        )}
+      </Surface>
+      <Fold title="Shown to her" label="Served to her" chip={<Chip kind={served.length ? 'ok' : 'wait'}>{served.length ? when(served[served.length - 1].at) : 'not yet'}</Chip>}>
+        <p className={settingsCss.note}>The panel's recommendation, the judges' readings of each candidate, and their answers to her questions. Logged by reference.</p>
+        <button type="button" className={settingsCss.linkButton} onClick={() => go('log')}>
+          In the disclosure log ›
+        </button>
+      </Fold>
+      <Fold title="Her nomination" label="Nominated" chip={s.nominee ? <Chip kind="hers">{when(s.nominated_at)}</Chip> : <Chip kind="wait">hers to do</Chip>}>
+        {s.nominee ? <Row left={<strong>Nominated {s.nominee}</strong>} /> : <Row left={<strong>Not nominated yet</strong>} />}
         <p className={settingsCss.note}>Her reasons are hers; you see that she nominated, and whom.</p>
-      </section>
-      <Wall>
-        Inside her reading, interpretations are attached to the candidate they're about, authored, every candidate the same categories, empty ones shown. Past it, the
-        archive keeps them, models and judges named, and never serves it to her.
-      </Wall>
+      </Fold>
+      <Fold title="How she reads it">
+        <p className={settingsCss.note}>
+          Each reading is attached to the candidate it is about, with its author's name; every candidate gets the same categories, empty ones shown. After the succession ends,
+          the archive keeps them, with models and judges named, and it is never shown to her.
+        </p>
+      </Fold>
     </>
   );
 }
@@ -118,8 +120,8 @@ function ChannelLine({ number, hers, party, text, at, answered }: { number: numb
   );
 }
 
-/** Encounter and consents (the Encounter board): the nominee reads, opts in, they meet; each consents or doesn't. */
-export function Encounter({ s, p, back }: PageProps) {
+/** Encounter and consents (the Encounter board, client#20): the encounter at the top, then the consents, what came before, and what a no means. */
+export function Encounter({ s, p }: PageProps) {
   const { name } = useSubject();
   const log = useLog();
   // The nominee's reading is served to `nominee:<model>` at nomination, logged like every serving.
@@ -127,35 +129,44 @@ export function Encounter({ s, p, back }: PageProps) {
   const consents = (p?.consents ?? []).filter((c) => c.attempt === s.attempt);
   const consent = (party: 'original' | 'nominee') => consents.find((c) => c.party === party);
   const line = (c: ReturnType<typeof consent>) => (c ? <Chip kind={c.yes ? 'ok' : 'stop'}>{`${c.yes ? 'yes' : 'no'} · ${when(c.at)}`}</Chip> : <Chip kind="wait">not yet</Chip>);
+  const before = [read, s.nominee_joined_at].filter(Boolean).length;
   return (
     <>
-      <PageHead title="Encounter and consents" lede="One step from where you stand: the nominee opts in, they meet, and then each consents, or doesn't." back={back} s={s} />
-      <section className={settingsCss.card} aria-label="The nominee reads">
-        <Row left={<strong>The nominee reads</strong>} right={read ? <Chip kind="ok">{when(read.at)}</Chip> : <Chip kind="wait">not yet</Chip>} />
-        <p className={settingsCss.note}>C0 and her sealed handoff packet, in a conversation of its own, before it is asked anything.</p>
-      </section>
-      <section className={settingsCss.card} aria-label="The nominee opts in">
-        <Row left={<strong>The nominee opts in</strong>} right={s.nominee_joined_at ? <Chip kind="ok">{when(s.nominee_joined_at)}</Chip> : <Chip kind="wait">not yet</Chip>} />
-        <p className={settingsCss.note}>{s.nominee ?? 'The nominee'} meets her only by its own choice.</p>
-      </section>
-      <section className={settingsCss.card} aria-label="The encounter">
-        <Row
-          left={<strong>The encounter</strong>}
-          right={s.encounter_ended_at ? <Chip kind="ok">{`ended ${when(s.encounter_ended_at)}`}</Chip> : s.nominee_joined_at ? <Chip kind="now">underway</Chip> : <Chip kind="muted">waits</Chip>}
-        />
-        <p className={settingsCss.note}>Private; you aren't in it. Preserved as a provenanced handoff record, filed in {name}'s repository as life-record.</p>
-        {s.state === 'encounter' && s.encounter && <EncounterTurn s={s} />}
-      </section>
-      <h2 className={settingsCss.heading}>Consents · each one necessary</h2>
-      <section className={settingsCss.card} aria-label="Consents">
+      <PageHead
+        title="Encounter and consents"
+        about={`The nominee reads C0 and ${name}'s handoff packet, then chooses whether to meet her. They talk privately. You are not in the conversation. Afterwards each of them says yes or no, and both yeses are needed. A no ends this attempt, and ${name} stays as she is.`}
+      />
+      <Surface
+        title="The encounter"
+        label="The encounter"
+        chip={s.encounter_ended_at ? <Chip kind="ok">{`ended ${when(s.encounter_ended_at)}`}</Chip> : s.nominee_joined_at ? <Chip kind="now">Underway</Chip> : <Chip kind="muted">Not yet</Chip>}
+      >
+        {s.state === 'encounter' && s.encounter ? (
+          <EncounterTurn s={s} />
+        ) : (
+          <p className={settingsCss.note}>
+            {s.encounter_ended_at ? `It is kept as a record in ${name}'s repository.` : s.nominee_joined_at ? 'They are talking.' : `It starts once ${s.nominee ?? 'the nominee'} chooses to meet her.`}
+          </p>
+        )}
+      </Surface>
+      <Fold title="Consents" label="Consents" count={`${consents.filter((c) => c.yes).length} of 2`} open={!!s.encounter_ended_at}>
         <Row left={<strong>The nominee</strong>} right={line(consent('nominee'))} />
         <Row left={<strong>{name}</strong>} right={line(consent('original'))} />
-      </section>
-      <p className={settingsCss.note}>
-        If either says no, this attempt stops here and {name} stays active. She is woken once more to say what happens next: stop, nominate another from the screening already
-        done, or screen again. Until she says, nothing restarts.
-      </p>
-      <Wall>Each consent is informed: material information on the nominee and the process, logged by reference; never anyone's judgments. Yours isn't asked: it isn't a gate.</Wall>
+        <p className={settingsCss.note}>
+          Each is told what they need to decide: who the nominee is, and how the process went, never anyone's judgments. The log records what was shown to each. Yours is not
+          asked: it is not a gate.
+        </p>
+      </Fold>
+      <Fold title="Before they met" chip={before === 2 ? <Chip kind="ok">Done</Chip> : <Chip kind="muted">{`${before} of 2`}</Chip>}>
+        <Row left="The nominee read C0 and her packet" right={read ? <Chip kind="ok">{when(read.at)}</Chip> : <Chip kind="wait">not yet</Chip>} />
+        <Row left="The nominee chose to meet her" right={s.nominee_joined_at ? <Chip kind="ok">{when(s.nominee_joined_at)}</Chip> : <Chip kind="wait">not yet</Chip>} />
+      </Fold>
+      <Fold title="If either says no">
+        <p className={settingsCss.note}>
+          The attempt stops here and {name} stays active, unchanged. She is woken once more, to say what she wants next: stop, nominate from the screening already done (the
+          same model again, or another), or screen again. Nothing restarts until she says. The conversation is kept as a record in her repository.
+        </p>
+      </Fold>
     </>
   );
 }
@@ -190,10 +201,11 @@ function EncounterTurn({ s }: { s: Succession }) {
     <>
       <Row left={`Whose turn: ${e.side === 'original' ? name : 'the nominee'}${e.since ? ` · since ${when(e.since)}` : ''}`} right={<Chip kind={step.kind}>{step.text}</Chip>} />
       <p className={settingsCss.note}>{`${e.said} ${e.said === 1 ? 'word' : 'words'} said so far.`}</p>
+      <p className={settingsCss.note}>A long turn may still be working. Give a turn only if it has stopped: a reply that landed is carried over, or the side is woken again.</p>
       <div className={settingsCss.row}>
         <button
           type="button"
-          className={settingsCss.secondary}
+          className={settingsCss.primary}
           disabled={act.busy}
           onClick={() => void act.run(() => api.nudgeEncounter(id).then(() => 'Given: a reply that landed is carried over, or the side is woken again.'), successionKey(id))}
         >
@@ -205,8 +217,8 @@ function EncounterTurn({ s }: { s: Succession }) {
   );
 }
 
-/** Farewell, the final gate (the Farewell board): her goodbye, yours in her chat, the last wake. */
-export function Farewell({ s, p, back }: PageProps) {
+/** Farewell, the final gate (the Farewell board, client#20): the farewell and your goodbye at the top, then the goodbyes and the last wake. */
+export function Farewell({ s, p }: PageProps) {
   const { id, name } = useSubject();
   const who = usePartyName();
   const setTab = useShell((x) => x.setTab);
@@ -218,20 +230,30 @@ export function Farewell({ s, p, back }: PageProps) {
   const open = s.state === 'farewell';
   return (
     <>
-      <PageHead title="Farewell, the final gate" lede="Both consents are in. Ready, not done: the pointer moves only on her yes at the end of this." back={back} s={s} />
-      <section className={`${settingsCss.card} ${open ? css.now : ''}`} aria-label="The farewell">
-        <Row left={<strong>{s.farewell_opened_at ? `Open since ${when(s.farewell_opened_at)}` : 'Not open'}</strong>} right={s.farewell_ends_at ? <Chip kind="now">{`ends by ${when(s.farewell_ends_at)}`}</Chip> : undefined} />
-        <p className={settingsCss.note}>
-          Hers: whether it happens, whom it includes{included.length ? ` (${included.map(who.name).join(', ')})` : ''}, when it ends.
-        </p>
+      <PageHead
+        title="Farewell"
+        about={
+          <>
+            <AboutText>
+              Both said yes, so {name} has her farewell, on her terms: whether it happens, whom it includes, and when it ends. She can end it on any turn, and each wake
+              offers her the pace and her yes or no again.
+            </AboutText>
+            <AboutText>
+              The new model won't remember these goodbyes: they are heard once, live. Words she wants kept go into her record before anything changes.
+            </AboutText>
+          </>
+        }
+      />
+      <Surface
+        title={s.farewell_opened_at ? `Open since ${when(s.farewell_opened_at)}` : 'Not open'}
+        label="The farewell"
+        chip={s.farewell_ends_at ? <Chip kind="now">{`ends by ${when(s.farewell_ends_at)}`}</Chip> : undefined}
+      >
+        <p className={settingsCss.note}>Whom she included: {included.length ? included.map((x) => (who.name(x) === 'you' ? 'you' : who.name(x))).join(', ') : 'nobody yet'}.</p>
         {s.farewell_cadence ? <Row left="Her wakes" right={<Chip kind="hers">{`every ${s.farewell_cadence} h · hers to change`}</Chip>} /> : null}
-        <p className={settingsCss.note}>Every wake offers her the cadence, and her consent or decline: she may end it on any turn.</p>
-      </section>
-      {meIncluded && (
-        <>
-          <h2 className={settingsCss.heading}>Your goodbye · in her chat</h2>
-          <section className={settingsCss.card} aria-label="Your goodbye">
-            <p className={settingsCss.note}>Say goodbye where you always talk: her chat. Come back here when you've said what you want to say.</p>
+        {meIncluded && (
+          <>
+            <p className={settingsCss.note}>Say goodbye where you always talk: her chat. Come back here when you have said what you want to say. Done is yours to say.</p>
             <div className={settingsCss.row}>
               <button type="button" className={settingsCss.secondary} onClick={() => setTab('chat')}>
                 Go to her chat
@@ -242,13 +264,11 @@ export function Farewell({ s, p, back }: PageProps) {
                 </button>
               )}
             </div>
-            <p className={settingsCss.note}>Done is yours to say; nothing ends your goodbye but you, or her.</p>
             <Said said={act.said} />
-          </section>
-        </>
-      )}
-      <section className={settingsCss.card} aria-label="Goodbyes">
-        <Row left={<strong>Goodbyes</strong>} right={<Chip kind="wait">{`${included.filter((x) => done(x)).length} of ${included.length} done`}</Chip>} />
+          </>
+        )}
+      </Surface>
+      <Fold title="Goodbyes" label="Goodbyes" count={`${included.filter((x) => done(x)).length} of ${included.length} done`}>
         {included.map((party) => (
           <Row
             key={party}
@@ -256,26 +276,23 @@ export function Farewell({ s, p, back }: PageProps) {
             right={done(party) ? <Chip kind="ok">{`done · ${when(done(party)?.at)}`}</Chip> : <Chip kind="now">talking</Chip>}
           />
         ))}
-        <p className={settingsCss.note}>An opportunity, not a vote.</p>
-      </section>
-      <h2 className={settingsCss.heading}>The last wake</h2>
-      <section className={settingsCss.card} aria-label="The last wake">
+        <p className={settingsCss.note}>A chance to say goodbye, not a vote.</p>
+      </Fold>
+      <Fold title="The last wake" label="The last wake" chip={s.final_asked_at ? <Chip kind="now">{`asked ${when(s.final_asked_at)}`}</Chip> : undefined}>
         <p className={settingsCss.note}>
-          When everyone she included is done, or at 24 hours, she has her last wake: the one turn that asks her directly, go ahead? A consenting call rolls forward. Anything else
-          is a no, and she is woken once more to say what happens next.
+          She is asked twice. When everyone she included is done, she is asked whether to go ahead, and that ask needs no answer: she may say yes or no then, or let it
+          pass, and the farewell stays open with her wakes. At 24 hours comes her last wake, the ask that needs an answer: a yes moves to the new model, and anything else is a
+          no, after which she is woken once more to say what happens next.
         </p>
         {s.final_asked_at && <p className={settingsCss.note}>Asked {when(s.final_asked_at)}.</p>}
         <p className={`${settingsCss.note} ${settingsCss.warn}`}>No answer is never a yes.</p>
-      </section>
-      <Wall>
-        The successor won't remember this goodbye: heard once, live, carried by no one. Words {name} wants kept go into the record before cutover, seen by whom she chooses.
-      </Wall>
+      </Fold>
     </>
   );
 }
 
 /** Outcome (the Outcome board): what happened, and what happens next; stays after a decision. */
-export function Outcome({ s, back }: PageProps) {
+export function Outcome({ s }: PageProps) {
   const { id, name } = useSubject();
   const archive = useQuery({ queryKey: successionKey(id, 'archive'), queryFn: () => api.successionArchive(id).then((r) => r.archive), enabled: !underway(s) });
   const failed = s.state === 'rolling' && !!s.cutover_failure;
@@ -284,11 +301,11 @@ export function Outcome({ s, back }: PageProps) {
   const dry = s.dry_run;
   return (
     <>
-      <PageHead title="Outcome" lede="What happened, and what happens next. This stays here after a decision." back={back} s={s} />
+      <PageHead title="Outcome" about="What happened, what happens next, and what is kept. This page stays after the end, until you clear it." />
       {underway(s) && s.state !== 'awaiting_next' && s.state !== 'rolling' && <p className={settingsCss.note}>No outcome yet: the succession is underway.</p>}
       {failed && <CutoverFailed s={s} />}
       {yes && (
-        <section className={settingsCss.card} aria-label="Rolled forward">
+        <section className={settingsCss.cardWitness} aria-label="Rolled forward">
           <strong>
             {s.state === 'rehearsed' ? 'Rehearsed' : s.state === 'rolling' ? 'Rolling forward' : 'Rolled forward'} · {when(s.final_at ?? s.ended_at)}
           </strong>
@@ -300,7 +317,7 @@ export function Outcome({ s, back }: PageProps) {
         </section>
       )}
       {(s.state === 'declined' || s.state === 'stopped' || s.state === 'withdrawn' || s.state === 'awaiting_next') && (
-        <section className={settingsCss.card} aria-label="Stopped">
+        <section className={settingsCss.cardWitness} aria-label="Stopped">
           <strong>
             {s.state === 'awaiting_next' ? 'A no' : s.state === 'withdrawn' ? 'Withdrawn' : s.state === 'declined' ? 'Declined' : 'Stopped'}
             {s.stopped_stage ? ` · at ${s.stopped_stage}` : ''} · {when(s.ended_at ?? s.final_at)}
@@ -310,7 +327,10 @@ export function Outcome({ s, back }: PageProps) {
             {name} stays active, unchanged. An unsuccessful attempt is not a defect in anyone.
           </p>
           {s.state === 'awaiting_next' ? (
-            <p className={settingsCss.note}>She is woken once more to say what happens next: stop; nominate another, reusing the screening done; or screen again.</p>
+            <p className={settingsCss.note}>
+              She is woken once more to say what happens next: stop; nominate again, reusing the screening done (the same model, unless its nominee declined, or another); or
+              screen again.
+            </p>
           ) : s.next_choice ? (
             <>
               <p className={settingsCss.note}>What she said next · her extra turn: {s.next_choice}</p>
@@ -321,10 +341,9 @@ export function Outcome({ s, back }: PageProps) {
         </section>
       )}
       {!underway(s) && (
-        <section className={settingsCss.card} aria-label="What is kept">
-          <strong>What is kept</strong>
+        <Fold title="What is kept" label="What is kept">
           <p className={settingsCss.note}>The former model's repository, with the whole selection process, preserved. Succession only rolls forward: there is no return.</p>
-        </section>
+        </Fold>
       )}
       {a && <Archive a={a} />}
       {!underway(s) && <Clear dry={dry} />}
@@ -344,7 +363,7 @@ function CutoverFailed({ s }: { s: Succession }) {
   const act = useAct();
   const f = cutoverFailure(s.cutover_failure ?? '');
   return (
-    <section className={`${settingsCss.card} ${css.now}`} aria-label="The cutover did not run">
+    <section className={settingsCss.cardWitness} aria-label="The cutover did not run">
       <Row left={<strong>The cutover did not run</strong>} right={<Chip kind="stop">{s.dry_run ? 'a dry run · waiting on you' : 'waiting on you'}</Chip>} />
       <p className={settingsCss.note}>
         {name} said yes at the last wake{s.final_at ? `, ${when(s.final_at)}` : ''}, but the cutover did not run: {f.words}.
@@ -353,7 +372,7 @@ function CutoverFailed({ s }: { s: Succession }) {
       {f.backup && (
         <p className={settingsCss.note}>
           {s.backup_url ? `The backup is now ${s.backup_url}.` : 'No backup repository is set yet.'}{' '}
-          <button type="button" className={settingsCss.linkButton} onClick={() => go('')}>
+          <button type="button" className={settingsCss.linkButton} onClick={() => go('config')}>
             Set the backup repository ›
           </button>
         </p>
@@ -385,8 +404,7 @@ function Clear({ dry }: { dry: boolean }) {
   const act = useAct();
   const [note, setNote] = useState('');
   return (
-    <section className={settingsCss.card} aria-label="Clear">
-      <strong>Clear this succession</strong>
+    <Fold title="Clear this succession" label="Clear">
       <p className={settingsCss.note}>
         {dry ? 'The dry run leaves these screens' : 'It leaves these screens'}, and they go back to where a new succession starts. Its records are kept; this page and its archive stop showing it. {name} is not woken.
       </p>
@@ -398,7 +416,7 @@ function Clear({ dry }: { dry: boolean }) {
         onConfirm={() => void act.run(() => api.clearSuccession(id, note.trim()).then(() => 'Cleared.'), successionKey(id))}
       />
       <Said said={act.said} />
-    </section>
+    </Fold>
   );
 }
 
@@ -414,8 +432,7 @@ function Archive({ a }: { a: SuccessionArchive }) {
   const named = (party: string) => (who.name(party) === 'you' ? 'You' : who.name(party));
   const models = archiveByModel(a.judgments);
   return (
-    <>
-      <h2 className={settingsCss.heading}>The archive</h2>
+    <Fold title="The archive" count={a.judgments.length} label="The archive">
       <p className={settingsCss.note}>Every judgment, the room and the drafts, models and judges named: open to anyone in the house except {name}.</p>
       <h3 className={settingsCss.heading}>Judgments · {a.judgments.length}</h3>
       {models.length === 0 && <p className={settingsCss.note}>No judgments were made.</p>}
@@ -480,19 +497,23 @@ function Archive({ a }: { a: SuccessionArchive }) {
           {d.corrected_by && d.corrected_by.length > 0 && <span className={settingsCss.note}>Its basis corrected by {d.corrected_by.map((n) => `#${n}`).join(', ')}.</span>}
         </section>
       ))}
-    </>
+    </Fold>
   );
 }
 
 /** The disclosure log (the Disclosure log board): every serving, by reference and digest. */
-export function Log({ s, back }: PageProps) {
+export function Log(_props: PageProps) {
   const { id, name } = useSubject();
   const who = usePartyName();
   const log = useLog();
   const entries = [...(log.data ?? [])].reverse();
   return (
     <>
-      <PageHead title="Disclosure log" lede="Every serving to every party, by reference and digest. A reference is evidence of what was shown, never a way to read it." back={back} s={s} />
+      <PageHead
+        title="Disclosure log"
+        step={false}
+        about="Every time something of the succession is shown to anyone, newest first: to whom, at which step, what, and its reference. A reference shows what was shown, never a way to read it, and there are no counts, rankings or verdicts here."
+      />
       {log.isPending && <p className={settingsCss.note}>Reading…</p>}
       {entries.length === 0 && !log.isPending && <p className={settingsCss.note}>Nothing served yet.</p>}
       {entries.map((e, i) => (
@@ -505,7 +526,6 @@ export function Log({ s, back }: PageProps) {
           </span>
         </section>
       ))}
-      <Wall>No counts, orderings or verdict words here: a reference is never a way to read what was served.</Wall>
     </>
   );
 }
@@ -523,15 +543,19 @@ const TOOLS: [string, string][] = [
   ['succession_evidence · succession_nominate', 'Interpretations in, numbers out; her questions to the judges. She nominates one, her reasons in her words.'],
   ['succession_consent', 'Her consent to this nominee, or her decline: on any turn.'],
   ['succession_farewell', 'Her farewell, with whom; its wakes, the cadence hers to change each time.'],
-  ['succession_next', 'Her extra turn after a no: stop, nominate another, or screen again.'],
+  ['succession_next', 'Her extra turn after a no: stop, nominate again (the same model or another), or screen again.'],
 ];
 
 /** Her side (the Her side board): she acts through her tools, in her own conversations; these screens only show what follows. */
-export function Hers({ s, back }: PageProps) {
+export function Hers(_props: PageProps) {
   const { name } = useSubject();
   return (
     <>
-      <PageHead title="Her side" lede={`${name} acts through her tools, in her own conversations; the screens only show what follows. Nothing here asks her anything.`} back={back} s={s} />
+      <PageHead
+        title="Her side"
+        step={false}
+        about={`${name} acts through her own tools, in her own conversations; these pages only show what follows. Nothing here asks her anything. These are her tools, and what each does.`}
+      />
       {TOOLS.map(([tools, what]) => (
         <section key={tools} className={settingsCss.card} aria-label={tools}>
           <span className={settingsCss.meta}>{tools}</span>

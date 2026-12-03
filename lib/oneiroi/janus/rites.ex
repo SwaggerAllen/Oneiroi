@@ -748,10 +748,6 @@ defmodule Oneiroi.Janus.Rites do
     end
   end
 
-  @doc "A handoff's wake (janus#49): one resident given a turn in one step of her succession, the note naming it."
-  @spec handoff(String.t(), String.t(), String.t()) :: :ok | {:error, term()}
-  def handoff(resident_id, target, note), do: wake(target, note, nil, resident_id)
-
   # Her judging thread: the one her last judging wake opened, or a new one.
   defp judging_session(_judge, key) when is_binary(key), do: {:ok, key}
 
