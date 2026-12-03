@@ -560,7 +560,8 @@ and nothing of it is compiled into any other build:
 - **Every event carries its dispatcher**, and a projector or handler
   folds it on that test's connection (`Oneiroi.SandboxCallers.run/2`).
   An event whose test has ended is passed over, never folded into the
-  next test's sandbox.
+  next test's sandbox, and so is a fold whose test ends while it runs,
+  however the owner's exit reaches it (raised, an exit, a returned error).
 - **An async test's dispatch folds what it would wait for**: every
   strong subscription, and the eventual handlers an `awaiting:` command
   names, in the dispatching process before it returns; their own

@@ -135,6 +135,12 @@ defmodule Oneiroi.Apsu.Spans do
       e = Error.caught(:apsu_spans_unwritten, :apsu_spans_policy_read_raised, exception)
       Logger.warning("apsu: the span policy was not read", Oneiroi.Error.metadata(e))
       :ok
+  catch
+    # The connection's owner gone mid-read arrives as an exit, not a raise.
+    :exit, reason ->
+      e = Error.caught(:apsu_spans_unwritten, :apsu_spans_policy_read_exited, reason)
+      Logger.warning("apsu: the span policy was not read", Oneiroi.Error.metadata(e))
+      :ok
   end
 
   @impl GenServer
@@ -169,6 +175,14 @@ defmodule Oneiroi.Apsu.Spans do
   rescue
     exception ->
       e = Error.caught(:apsu_spans_unwritten, :apsu_spans_write_raised, exception)
+      Logger.warning("apsu: span rows were not written", Oneiroi.Error.metadata(e))
+      []
+  catch
+    # A connection lost mid-write (its pool's checkout timing out; under
+    # the suite, the sandbox's owner ending) is an exit, not a raise, and
+    # crashed the writer until 2026-12-03.
+    :exit, reason ->
+      e = Error.caught(:apsu_spans_unwritten, :apsu_spans_write_exited, reason)
       Logger.warning("apsu: span rows were not written", Oneiroi.Error.metadata(e))
       []
   end
