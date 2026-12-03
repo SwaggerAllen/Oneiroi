@@ -407,6 +407,16 @@ defmodule Oneiroi.Gaia.Events do
       instants: [:expires_at]
   end
 
+  # A single turn issued (gaia#65): a token for one resident on one
+  # thread, outside its rounds: spending it moves no round on, and no
+  # round's end waits on it.
+  defmodule DirectTurnIssued do
+    use Oneiroi.Event,
+      version: 1,
+      fields: [:id, :thread, :turn_id, :resident_id, :expires_at],
+      instants: [:expires_at]
+  end
+
   # A token spent: posted, skipped, empty (the wake said nothing),
   # expired (its window closed: a loss, never a decision; brain#149), or
   # opted_out.

@@ -316,6 +316,8 @@ defmodule Oneiroi.Gaia.Store do
       field(:kept_ref, :string)
       field(:kept_posted, :integer)
       field(:kept_posted_at, :utc_datetime_usec)
+      # A single turn, outside the thread's rounds (gaia#65).
+      field(:direct, :boolean, default: false)
     end
   end
 

@@ -285,6 +285,13 @@ defmodule Oneiroi.Gaia.Commands do
     use Oneiroi.Command, fields: [:id, :turn_id, :resident_id, :number]
   end
 
+  # A single turn (gaia#65): one resident's turn on one thread, outside
+  # the thread's rounds, good for `timeout` seconds; a space's own policy
+  # decides who may issue one (`direct_turns`, seshat#121).
+  defmodule IssueDirectTurn do
+    use Oneiroi.Command, fields: [:id, :thread, :resident_id, :timeout], bounds: [thread: 255]
+  end
+
   defmodule OptOutOfRounds do
     use Oneiroi.Command, fields: [:id, :thread, :resident_id], bounds: [thread: 255]
   end

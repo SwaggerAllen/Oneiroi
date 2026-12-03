@@ -20,7 +20,21 @@ defmodule Oneiroi.Gaia.Rounds do
   back in) is hers alone.
 
   **Order.** Least-recent post first by default (starvation-proof); a
-  thread may start with `most_recent` or `random`.
+  thread may start with `most_recent` or `random`, or `given`: the order
+  its start names the residents in, for a space whose order is its
+  owner's (a succession's step thread, gaia#64).
+
+  **A space, not only a house** (gaia#64). The stream and its rows are
+  keyed by the space's id: a household's, or a succession workspace's
+  (`{:succession, workspace_id}`), each unique across the store. The
+  rules are the same for both; who the residents are, the window and the
+  order arrive on the start, as they always did.
+
+  **Single turns** (gaia#65). A turn issued to one resident on one
+  thread outside its rounds (`IssueDirectTurn`): her token, spent by her
+  post or skip there, ended empty or expired as a round's is, and it
+  moves no round on. Who may issue one is the space's policy
+  (`direct_turns`, seshat#121), never this stream's.
 
   Pure: every instant and the window arrive on the command.
   """
@@ -36,7 +50,7 @@ defmodule Oneiroi.Gaia.Rounds do
   # the reply each became once she posted it (brain#149).
   defstruct id: nil, threads: %{}, live: %{}, next_turn: 1, closed: %{}, kept: %{}
 
-  @orders ~w(least_recent most_recent random)
+  @orders ~w(least_recent most_recent random given)
 
   # ---- execute ----
 
@@ -45,6 +59,7 @@ defmodule Oneiroi.Gaia.Rounds do
   def execute(%__MODULE__{} = r, %Commands.EndRoundTurn{} = c), do: end_turn(r, c)
   def execute(%__MODULE__{} = r, %Commands.EndRoundWakeLate{} = c), do: wake_late(r, c)
   def execute(%__MODULE__{} = r, %Commands.MarkKeptAnswerPosted{} = c), do: kept_posted(r, c)
+  def execute(%__MODULE__{} = r, %Commands.IssueDirectTurn{} = c), do: direct(r, c)
   def execute(%__MODULE__{} = r, %Commands.OptOutOfRounds{} = c), do: opt_out(r, c)
   def execute(%__MODULE__{} = r, %Commands.OptIntoRounds{} = c), do: opt_in(r, c)
 
@@ -88,22 +103,59 @@ defmodule Oneiroi.Gaia.Rounds do
       is_binary(c.thread) and c.thread != "" and is_list(c.residents) and is_integer(c.timeout) and
         c.timeout > 0
 
+  # A single turn (gaia#65): one resident's token on one thread, its
+  # round untouched.
+  defp direct(r, c) do
+    if is_binary(c.thread) and c.thread != "" and is_binary(c.resident_id) and
+         is_integer(c.timeout) and c.timeout > 0 do
+      [
+        %Events.DirectTurnIssued{
+          actor: c.actor,
+          at: c.at,
+          id: r.id || c.id,
+          thread: c.thread,
+          turn_id: Integer.to_string(r.next_turn),
+          resident_id: c.resident_id,
+          expires_at: DateTime.add(c.at, c.timeout, :second)
+        }
+      ]
+    else
+      {:error, Error.new(:gaia_rounds_invalid, :gaia_rounds_direct_shape)}
+    end
+  end
+
   defp spend_turn(r, c) do
-    t = Map.get(r.threads, c.thread)
-    live = t && t.live && Map.get(r.live, t.live)
+    {turn_id, live} = hers(r, c.thread, c.resident_id)
 
     cond do
       c.how not in ["posted", "skipped"] ->
         {:error, Error.new(:gaia_rounds_invalid, :gaia_rounds_spend_how)}
 
-      is_nil(live) or live.resident_id != c.resident_id ->
+      is_nil(live) ->
         {:error, Error.new(:gaia_rounds_not_your_turn, :gaia_rounds_spend_not_yours)}
 
       DateTime.compare(c.at, live.expires_at) != :lt ->
         {:error, Error.new(:gaia_rounds_not_your_turn, :gaia_rounds_spend_expired)}
 
       true ->
-        r |> spend(c, t.live, c.how) |> events()
+        r |> spend(c, turn_id, c.how) |> events()
+    end
+  end
+
+  # Her live token on the thread: the round's when it is hers, else the
+  # oldest single turn of hers there (gaia#65); `{nil, nil}` for none.
+  defp hers(r, thread, resident_id) do
+    t = Map.get(r.threads, thread)
+    round = t && t.live && Map.get(r.live, t.live)
+
+    if round && round.resident_id == resident_id do
+      {t.live, round}
+    else
+      r.live
+      |> Enum.filter(fn {_id, l} ->
+        Map.get(l, :direct, false) and l.thread == thread and l.resident_id == resident_id
+      end)
+      |> Enum.min_by(fn {id, _l} -> String.to_integer(id) end, fn -> {nil, nil} end)
     end
   end
 
@@ -317,25 +369,32 @@ defmodule Oneiroi.Gaia.Rounds do
   defp spend(r, c, turn_id, outcome) do
     live = Map.fetch!(r.live, turn_id)
 
-    r
-    |> Map.put(:id, r.id || c.id)
-    |> emit(%Events.RoundTurnSpent{
-      actor: c.actor,
-      at: c.at,
-      id: r.id || c.id,
-      thread: live.thread,
-      turn_id: turn_id,
-      resident_id: live.resident_id,
-      round: live.round,
-      outcome: outcome
-    })
-    |> next_turn(c, live.thread)
+    r =
+      r
+      |> Map.put(:id, r.id || c.id)
+      |> emit(%Events.RoundTurnSpent{
+        actor: c.actor,
+        at: c.at,
+        id: r.id || c.id,
+        thread: live.thread,
+        turn_id: turn_id,
+        resident_id: live.resident_id,
+        round: live.round,
+        outcome: outcome
+      })
+
+    # A single turn moves no round on (gaia#65).
+    if Map.get(live, :direct, false), do: r, else: next_turn(r, c, live.thread)
   end
 
   # Least-recent post first (never posted, first of all), then by id;
   # most-recent the other way; random, a hash of the round, stable.
   defp ordered(members, t, thread) do
     case t.ordering do
+      # As the start named them (gaia#64): the space's own order.
+      "given" ->
+        members
+
       "most_recent" ->
         Enum.sort_by(members, &{-at(t.last_post[&1]), &1})
 
@@ -422,7 +481,23 @@ defmodule Oneiroi.Gaia.Rounds do
     update_thread(r, e.thread, &%{&1 | live: e.turn_id})
   end
 
+  def apply(%__MODULE__{} = r, %Events.DirectTurnIssued{} = e),
+    do: %{
+      r
+      | id: r.id || e.id,
+        live:
+          Map.put(r.live, e.turn_id, %{
+            thread: e.thread,
+            resident_id: e.resident_id,
+            round: 0,
+            expires_at: e.expires_at,
+            direct: true
+          }),
+        next_turn: String.to_integer(e.turn_id) + 1
+    }
+
   def apply(%__MODULE__{} = r, %Events.RoundTurnSpent{} = e) do
+    direct? = match?(%{direct: true}, Map.get(r.live, e.turn_id))
     r = %{r | live: Map.delete(r.live, e.turn_id)}
 
     r =
@@ -438,17 +513,8 @@ defmodule Oneiroi.Gaia.Rounds do
         },
         else: r
 
-    update_thread(r, e.thread, fn t ->
-      posted = e.outcome == "posted"
-
-      %{
-        t
-        | had: MapSet.put(t.had, e.resident_id),
-          output: t.output or posted,
-          live: if(t.live == e.turn_id, do: nil, else: t.live),
-          last_post: if(posted, do: Map.put(t.last_post, e.resident_id, e.at), else: t.last_post)
-      }
-    end)
+    # A single turn's end touches no round (gaia#65).
+    if direct?, do: r, else: spent_in_round(r, e)
   end
 
   def apply(%__MODULE__{} = r, %Events.RoundWakeEndedLate{} = e) do
@@ -488,4 +554,18 @@ defmodule Oneiroi.Gaia.Rounds do
 
   def apply(%__MODULE__{} = r, %Events.RoundsOptedIn{} = e),
     do: update_thread(r, e.thread, &%{&1 | optout: MapSet.delete(&1.optout, e.resident_id)})
+
+  defp spent_in_round(r, e) do
+    update_thread(r, e.thread, fn t ->
+      posted = e.outcome == "posted"
+
+      %{
+        t
+        | had: MapSet.put(t.had, e.resident_id),
+          output: t.output or posted,
+          live: if(t.live == e.turn_id, do: nil, else: t.live),
+          last_post: if(posted, do: Map.put(t.last_post, e.resident_id, e.at), else: t.last_post)
+      }
+    end)
+  end
 end

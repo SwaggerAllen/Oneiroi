@@ -1,8 +1,9 @@
 defmodule Oneiroi.Gaia.RoundRobin do
   @moduledoc """
-  The service over a household's round-robin threads (gaia#53): the
+  The service over a space's round-robin threads (gaia#53, #64): the
   commands, answered with the events they recorded (so the caller wakes
-  whoever a turn was issued to), and the reads.
+  whoever a turn was issued to), and the reads. `household_id` is the
+  space's id: a household's, or a succession workspace's.
   """
 
   import Ecto.Query, only: [from: 2]
@@ -86,6 +87,18 @@ defmodule Oneiroi.Gaia.RoundRobin do
         number: number
       })
 
+  @doc "A single turn (gaia#65): one resident's token on one thread, outside its rounds, good for `timeout` seconds."
+  def direct(household_id, thread, resident_id, timeout, %Actor{} = actor),
+    do:
+      RoundsRouter.dispatch_sited(%Commands.IssueDirectTurn{
+        actor: actor,
+        at: Clock.now(),
+        id: household_id,
+        thread: thread,
+        resident_id: resident_id,
+        timeout: timeout
+      })
+
   def opt_out(household_id, thread, resident_id, %Actor{} = actor),
     do:
       RoundsRouter.dispatch_sited(%Commands.OptOutOfRounds{
@@ -123,6 +136,21 @@ defmodule Oneiroi.Gaia.RoundRobin do
       Repo.one(
         from(t in Store.RoundTurn,
           where: t.household_id == ^household_id and t.turn_id == ^turn_id
+        )
+      )
+    end)
+  end
+
+  @doc "Her live single turn on the thread (gaia#65), the oldest, or nil."
+  def direct_live(household_id, thread, resident_id) do
+    Scope.platform(fn ->
+      Repo.one(
+        from(t in Store.RoundTurn,
+          where:
+            t.household_id == ^household_id and t.thread == ^thread and
+              t.resident_id == ^resident_id and t.direct and is_nil(t.outcome),
+          order_by: [asc: t.issued_at],
+          limit: 1
         )
       )
     end)
