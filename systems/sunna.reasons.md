@@ -770,3 +770,9 @@ Keying on the workspace and naming the house's workspace by its household's id i
 
 ## #136
 At 1,574 lines, with 20 `execute` clauses over 19 commands and 25 `apply` clauses, a change to a review's decision meant reading past the layers' edit and the documents, and the helpers each rule leaned on sat a thousand lines from it. Splitting the stream or the state would have changed what replays and what a snapshot holds, and the snapshot's shape is versioned (a change is a bump, every task stream read whole once); splitting the clauses changes neither. The opening stays in the aggregate because it is the one command decided on an empty state. The parts take the state as a map rather than the struct because a struct match is an edge back to the aggregate, which already calls them: a cycle the xref gate refuses. The completion check folds a move's events before it decides, as the old module did through its own `apply/2`; each part passes its own, because the events any one part completes on are all its own, and reaching back to the aggregate's would be the same cycle.
+
+## #137
+The house's rounds and the letters each had their own copy of "the last thing she said is her answer", and the succession's step threads had none: a turn there was spent only by a remark call, and a failed call lost the turn. One function, its ends the callers', is the standard the witness asked for.
+
+## #138
+A succession's turn is the succession's cost and audience, not the house's: its words reach the workspace's roster, never the house beyond it.

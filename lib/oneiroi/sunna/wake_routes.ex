@@ -14,6 +14,7 @@ defmodule Oneiroi.Sunna.WakeRoutes do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba.Prompt
   alias Oneiroi.Scope
+  alias Oneiroi.Sunna.ClosingText
   alias Oneiroi.Sunna.Commands
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events
@@ -270,20 +271,22 @@ defmodule Oneiroi.Sunna.WakeRoutes do
 
   # Her closing message, sent as the reply, unless she replied in the
   # thread herself during the wake; a send refused comes back to her
-  # chat with her words and why, never lost.
+  # chat with her words and why, never lost. The one closing-text rule
+  # (sunna#137), mail's target its own.
   defp answer_letters(_resident_id, _key, nil, _answer, _since), do: :ok
 
   defp answer_letters(resident_id, key, target, answer, since) do
-    with text when is_binary(text) <- Kumbukumbu.closing_message(answer),
-         false <- replied_in_thread?(resident_id, key, target, since),
-         false <- rested_in_thread?(resident_id, key, target, since) do
-      case send_reply(resident_id, key, target, text) do
-        {:ok, _} -> :ok
-        {:error, e} -> reply_refused(resident_id, key, target, text, e)
-      end
-    else
-      _nothing_to_send -> :ok
-    end
+    _ =
+      ClosingText.settle(answer, %{
+        already?: fn ->
+          replied_in_thread?(resident_id, key, target, since) or
+            rested_in_thread?(resident_id, key, target, since)
+        end,
+        post: &send_reply(resident_id, key, target, &1),
+        refused: &reply_refused(resident_id, key, target, &1, &2)
+      })
+
+    :ok
   end
 
   defp replied_in_thread?(resident_id, key, target, since) do
@@ -430,6 +433,33 @@ defmodule Oneiroi.Sunna.WakeRoutes do
       _not_active ->
         {:error,
          Error.new(:sunna_household_wake_declined, :sunna_household_wake_inactive,
+           resident_id: resident_id
+         )}
+    end
+  end
+
+  @doc """
+  Wakes a resident's main chat for her turn in a succession's workspace
+  thread (sunna#138): a round's turn or a single turn on a step thread,
+  billed as a succession's wake is, her context assembled for the
+  workspace's `audience`. Her quiet hours do not hold it, as no
+  succession's wake was ever held by them; a resident not active or not
+  open is declined by name. Answers the wake's captured turn.
+  """
+  def wake_for_succession(resident_id, note, audience, %Actor{} = actor, wake_id \\ nil) do
+    with {:ok, %{state: "active", admission: admission}} when admission in ["open", nil] <-
+           WakeCall.resident(resident_id),
+         _ <- Wakes.read(resident_id, wake_id),
+         {:ok, row} <- WakeCall.resident(resident_id),
+         {:ok, key} <- Kumbukumbu.main_session(resident_id, row.account_id, actor) do
+      WakeCall.wake(resident_id, key, note, :succession, audience: audience)
+    else
+      {:error, _} = failed ->
+        failed
+
+      _not_active ->
+        {:error,
+         Error.new(:sunna_household_wake_declined, :sunna_succession_wake_inactive,
            resident_id: resident_id
          )}
     end
