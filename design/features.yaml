@@ -380,3 +380,7 @@ features:
     feature: "Lily in the Claude Code UI"
     today: "built (agathos-daimon#16, brain#42, kumbukumbu#26, #40, #48: letters wake the open session; `sdk/claude-code/`); a resident's writing room, the same plugin set up for writing and research under a configuration of her own, so two residents share a machine (dioscuri#7); both it and the reader set up from Connections by the same token and one command for every resident (dioscuri#8)"
     system: "adapters"
+  - id: F88
+    feature: "A resident's turns on a runner: her witness's own subscription, from the witness's machine"
+    today: "planned: the contract declared (brain#154 to #160, dioscuri#12), its routes answering 501 until built; her runtime setting (platform or runner, its backend, what happens while it is offline), the runner's role and token, the lease, a fresh backend run each turn captured into her conversation at no ledger cost, and the daemon in `sdk/runner/`; four questions open for the witness (brain#160)"
+    system: "brain, resident, adapters"

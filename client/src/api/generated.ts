@@ -1022,6 +1022,25 @@ export interface Resident {
   timezone: string;
 }
 
+/** What a resident's turns run on (brain#154): the platform's own loop, or a runner on her witness's machine, with what happens while that runner is away, and the runner's state as the platform last heard it (brain#158). */
+export interface ResidentRuntime {
+  /** Which command-line runtime the daemon runs her turns with. */
+  backend: 'claude-code' | 'codex';
+  /** Whether her pinned model can run on a runner, and why not when it cannot (an Anthropic model only, brain#154). */
+  eligible: { reason?: string | null; runner: boolean; };
+  /** While the runner is offline: `dont_accept` refuses the witness's messages and holds wakes; `hold` queues both; `fall_back` runs them on the platform's API, metered (brain#158). */
+  offline: 'dont_accept' | 'hold' | 'fall_back';
+  runner: { backend_version?: string | null; held: number; last_seen_at: string | null; limited_until?: string | null; online: boolean; };
+  runtime: 'platform' | 'runner';
+}
+
+/** Her witness sets her runtime (brain#154). `runner` is refused for a model that is not Anthropic's, by name. */
+export interface ResidentRuntimeSet {
+  backend?: 'claude-code' | 'codex';
+  offline?: 'dont_accept' | 'hold' | 'fall_back';
+  runtime: 'platform' | 'runner';
+}
+
 /** One of her own threads whole (seshat#106): its trunk, every reply in order, the document it is on as it stands, and the text her turn reads. */
 export interface ResidentThread {
   /** the document it is on: its path, latest commit, and whether it is still there */
@@ -1200,6 +1219,84 @@ export interface RunProgress {
 
 /** A run answers in the background (eunomia#30): running until it ends, finished or failed. */
 export type RunState = 'running' | 'finished' | 'failed';
+
+/** The heartbeat's answer: how often to send the next, and whether the setting still routes her turns here. */
+export interface RunnerAlive {
+  every_seconds: number;
+  runtime: 'platform' | 'runner';
+}
+
+/** The turn's end (brain#159): her closing words, captured into the turn's conversation and settled by the closing-text rule (sunna#137) as the platform's turn is. Her tool calls were recorded by the MCP server as they ran. */
+export interface RunnerComplete {
+  /** her last message's text, cut at OUROBOROS when she said it */
+  reply: string;
+  /** her earlier texts in the turn, between tool rounds, in order */
+  said?: string[];
+  /** the daemon ended the run at her safe word */
+  stopped?: 'ouroboros' | null;
+  /** what the backend reported, kept for reading; the ledger's cost is zero */
+  usage?: { duration_ms?: number; input_tokens?: number; output_tokens?: number; };
+}
+
+/** `POST …/runner/turns/:ref/start` (brain#156): the turn's whole context as the platform's own turn would be given it (brain#42), prefix included since every run is fresh (brain#159), and the words that open it. Starting records what it drew on and broadcasts the turn as started. */
+export interface RunnerContext {
+  /** sections left out for length, named, as the adapter's turn-start names them */
+  left_out?: string;
+  /** what opens the turn, oldest first: the witness's messages (batched, brain#66) or the wake's note */
+  opening: ({ at: string; text: string; })[];
+  /** the prefix and every section after it, as one text for the backend's system prompt */
+  system: string;
+  turn_ref: string;
+}
+
+/** The turn could not be run here (brain#157, #158). A rate limit names when the backend said it resets. */
+export interface RunnerFailed {
+  /** the backend's own words, for the log; never her turn's text */
+  detail?: string;
+  reason: 'rate_limited' | 'model_unavailable' | 'crashed';
+  /** for `rate_limited` */
+  reset_at?: string | null;
+}
+
+/** The runner is alive (brain#158); sent on a cadence and while a turn runs, which it extends. */
+export interface RunnerHeartbeat {
+  backend: 'claude-code' | 'codex';
+  backend_version?: string;
+  /** the turn it is running */
+  turn_ref?: string | null;
+}
+
+/** What the platform did with a failed turn (brain#157, #158): leased again, held for the runner, run on the platform's API, or refused and recorded as a failed turn. */
+export interface RunnerOutcome {
+  outcome: 'requeued' | 'held' | 'fell_back' | 'refused';
+  turn_ref: string;
+}
+
+/** What the turn is doing, for the app's indicator (brain#156); every post extends the lease. */
+export interface RunnerStatus {
+  state: 'thinking' | 'tool';
+  /** the tool's name, for `tool` */
+  tool?: string | null;
+}
+
+/** A turn leased to the runner (brain#156, #157): `GET …/runner/next` answers one, or 204 when none came within its wait. The lease lapses at `lease_expires_at` unless a status or heartbeat for the turn extends it; a lapsed lease puts the turn back. */
+export interface RunnerTurn {
+  /** a wake answered in its job (an encounter's relay, the farewell's last ask): when the job stops waiting */
+  answer_by?: string | null;
+  /** the same model as the backend names it (brain#154) */
+  backend_model: string;
+  kind: 'chat' | 'wake';
+  /** when the lease lapses unless extended */
+  lease_expires_at: string;
+  /** her pinned model, as the platform names it */
+  model: string;
+  /** chat, or the wake's purpose as the platform names it (a check-in, a letter, a round, free time, a succession step) */
+  purpose: string;
+  /** the conversation the turn is captured into */
+  session_key: string;
+  /** the turn's ref, every later call's path and every MCP tool's `turn` */
+  turn_ref: string;
+}
 
 /** A check-in, HH:MM in the resident's zone, with what its note carries and how it last went. */
 export interface ScheduleCheckin {

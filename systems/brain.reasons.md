@@ -1105,3 +1105,25 @@ The witness asked for the single turn to be off, not hidden, outside a successio
 
 ## #153
 A resident judge who is told a thread exists on her page should be able to read it with her tools, and one who asks for a thread that cannot exist should be told the rule, not handed an unknown step.
+
+## #154
+Andrew's subscription can run opus where the platform's API would bill for it, and only on his machine (dioscuri#4), so where her turns run belongs beside her model and her adapters, set by the one who pays for each side. A runner can only run what its backend can, so a model it cannot run is refused by name rather than routed and failed; a backend field leaves room for a second CLI (ChatGPT's) without a second contract.
+
+## #155
+The reader showed the pattern holds: a role token on the witness's machine, never in the model's hands. One token reaching both the runner routes and the brain's tools keeps the turn the runner started and the tool calls inside it on one adapter, so kumbukumbu#41's attribution needs nothing new.
+
+## #156
+Declaring the routes and their shapes before either side is built lets the platform and the daemon be built at once against the same names, as the server/client split asks; a 501 that names itself is honest about the gap where an absent route would be a 404 nobody can read.
+
+## #157
+A laptop sleeps mid-turn. A lease is the smallest thing that gives the turn back without a second runner or a person noticing, and bounding the lapses keeps a turn that kills its runner every time from looping forever while still saying so the way any failed turn does.
+
+## #158
+Andrew wants nothing accepted while his laptop is off; others will want a queue, or the API. One setting with three answers covers all three, and treating a rate limit as a short absence means the plan's limit degrades the way sleep does instead of failing turns. A turn its job waits on keeps the job's own bound, since a runner's absence is not her failure to answer.
+
+## #159
+A fresh run each turn keeps her context in one place, the platform's, the same whichever runtime answers; a resumed backend session would compact on its own terms and drift from what the platform says she was given. A zero-cost ledger line keeps spend honest about where the money went.
+
+## #160
+Each of these changes what she or her witness lives with (a lapse, a model shifting under her, what spend shows, how much free time she gets), so they are his to answer, not the build's to assume.
+
