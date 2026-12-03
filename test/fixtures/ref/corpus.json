@@ -1,0 +1,67 @@
+{
+  "note": "Citation shapes found in a resident's own design documents, read under her consent and de-identified: slugs, names, paths and words replaced; the shapes (placeholders, pins, footnotes, code spans, closing punctuation) kept as found. `citations` is the server's reading (Oneiroi.Ref with the record kinds, writing and keepsake), held by test/oneiroi/kernel/ref_test.exs. `client`, where present, is what client/src/next/chat/cite.ts links today when it differs, with `why`; cite.test.ts holds the client to it, so a fix to either side changes this file on purpose.",
+  "slug": "wren",
+  "texts": [
+    {
+      "text": "[^1]: wren:bookmark/42",
+      "citations": [{ "kind": "bookmark", "ref": "42" }]
+    },
+    {
+      "text": "Born on the third review (finch:writing/dsl-1-4-rereview-v3.md@2db6b061b6ba, correction 1); cited from wren:writing/dsl-fixtures.md@81c204f7b8ac on.",
+      "citations": [{ "kind": "writing", "ref": "dsl-fixtures.md" }]
+    },
+    {
+      "text": "The turn (wren:transcript/Qk3-_x9/t-12_) — then wren:seed/7.",
+      "citations": [
+        { "kind": "transcript", "ref": "Qk3-_x9/t-12_" },
+        { "kind": "seed", "ref": "7" }
+      ]
+    },
+    {
+      "text": "Kept beside it (see wren:soul/12).",
+      "citations": [{ "kind": "soul", "ref": "12" }]
+    },
+    {
+      "text": "A wren:writing/<file>.md footnote shows unresolved.",
+      "citations": []
+    },
+    {
+      "text": "The household joins by reference: house/<name>:thread/<id>@<commit> already carries its name.",
+      "citations": []
+    },
+    {
+      "text": "The docs claim (memory-store.md:82-84) and 011_library.sql:29 hold for messages only.",
+      "citations": []
+    },
+    {
+      "text": "Built in its first shape: wren:web/<key>#<anchor> for stable URLs and wren:doc/github/<owner>/<repo>/<path> for repository documents.",
+      "citations": [{ "kind": "doc", "ref": "github" }],
+      "why": "A template written in prose: the ref stops before `<` and backs off to its last word, so the placeholder cites doc/github on both sides."
+    },
+    {
+      "text": "Valid targets (wren:position/N, wren:dispute/N, wren:prediction/N) never exported.",
+      "citations": [
+        { "kind": "position", "ref": "N" },
+        { "kind": "prediction", "ref": "N" }
+      ],
+      "client": [
+        { "kind": "position", "ref": "N" },
+        { "kind": "dispute", "ref": "N" },
+        { "kind": "prediction", "ref": "N" }
+      ],
+      "why": "A placeholder letter is a ref on both sides. The client links any kind word, so dispute, which is no kind, becomes a chip there and nothing on the server."
+    },
+    {
+      "text": "The form grown to match: wren:rule/forge/owner/repo/seshat/14 — and wren:daedalus/** was that mistake; wren:catapult/... struck.",
+      "citations": [],
+      "client": [{ "kind": "rule", "ref": "forge/owner/repo/seshat/14" }],
+      "why": "rule is no kind, so the server reads nothing; the client links any kind word. daedalus and catapult cite nothing anywhere: a ref cannot open on `*` or `.`."
+    },
+    {
+      "text": "Written as an example: run `wren:bookmark/1` as is.",
+      "citations": [{ "kind": "bookmark", "ref": "1" }],
+      "client": [],
+      "why": "The client skips code spans and fences; the server's extract reads them, so a citation written as an example mints an edge."
+    }
+  ]
+}
