@@ -7,7 +7,7 @@ defmodule Oneiroi.Kumbukumbu.DisclosureTest do
   cannot be shown, or an explicit deny ships nothing. Every verdict is
   recorded on her stream by hash, never the restricted words.
   """
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon

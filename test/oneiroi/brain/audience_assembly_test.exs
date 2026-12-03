@@ -7,7 +7,7 @@ defmodule Oneiroi.Brain.AudienceAssemblyTest do
   from what is left may be delivered; her own conversation, the same
   window, still holds it whole.
   """
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon

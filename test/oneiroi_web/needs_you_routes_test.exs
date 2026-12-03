@@ -6,7 +6,7 @@ defmodule OneiroiWeb.NeedsYouRoutesTest do
   else happens to it. A replaced draft, a sent reply, an answered ask
   and an open work item wait on nobody.
   """
-  use OneiroiWeb.ConnCase, async: false
+  use OneiroiWeb.ConnCase, async: true
 
   import OpenApiSpex.TestAssertions
 

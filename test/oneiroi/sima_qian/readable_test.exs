@@ -6,7 +6,7 @@ defmodule Oneiroi.SimaQian.ReadableTest do
   counts alone, committed in the machine class past the stray check, and
   never held, adopted or indexed by the library.
   """
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock

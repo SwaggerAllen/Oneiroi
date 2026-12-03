@@ -5,7 +5,7 @@ defmodule Oneiroi.Brain.FreeTimeTest do
   (free_time_list, then transcript_read for the pass itself) and for the
   witness (the receipts alone).
   """
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
 
   alias Oneiroi.Actor
   alias Oneiroi.Brain

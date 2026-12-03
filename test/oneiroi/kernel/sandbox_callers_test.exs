@@ -1,0 +1,53 @@
+defmodule Oneiroi.SandboxCallersTest do
+  @moduledoc """
+  A subscription folding an event on its test's connection
+  (`Oneiroi.SandboxCallers.run/2`, apsu#47): what it does when the test
+  has ended, before the fold or during it.
+  """
+  use ExUnit.Case, async: true
+
+  alias Oneiroi.SandboxCallers
+
+  defp metadata(pid), do: %{SandboxCallers.key() => [pid |> :erlang.pid_to_list() |> to_string()]}
+
+  defp test_process do
+    spawn(fn ->
+      receive do
+        :stop -> :ok
+      end
+    end)
+  end
+
+  defp stop(pid) do
+    ref = Process.monitor(pid)
+    send(pid, :stop)
+
+    receive do
+      {:DOWN, ^ref, :process, ^pid, _} -> :ok
+    end
+  end
+
+  test "an event whose test has ended is passed over, never folded" do
+    pid = test_process()
+    stop(pid)
+
+    assert SandboxCallers.run(metadata(pid), fn -> flunk("folded") end) == :ok
+  end
+
+  test "while the test lives, the fold's error is the subscription's, as in production" do
+    pid = test_process()
+
+    assert SandboxCallers.run(metadata(pid), fn -> {:error, :refused} end) == {:error, :refused}
+
+    stop(pid)
+  end
+
+  test "an error returned once the test has ended mid-fold is passed over (Oban's rollback, 2026-12-03)" do
+    pid = test_process()
+
+    assert SandboxCallers.run(metadata(pid), fn ->
+             stop(pid)
+             {:error, :rollback}
+           end) == :ok
+  end
+end

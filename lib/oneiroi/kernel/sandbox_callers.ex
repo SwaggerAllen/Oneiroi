@@ -203,7 +203,7 @@ defmodule Oneiroi.SandboxCallers do
     Process.put(:oneiroi_sandbox_routed, true)
 
     try do
-      fun.()
+      fun.() |> ended(pids)
     rescue
       # The test ended (its owner stopped) between the check and the
       # fold, or the dispatcher was a process the test never allowed:
@@ -222,6 +222,16 @@ defmodule Oneiroi.SandboxCallers do
       put_or_delete(:"$callers", previous)
     end
   end
+
+  # The same, as a returned error: a library that wraps the query in its
+  # own transaction answers the owner's exit as `{:error, :rollback}`
+  # (Oban's insert, 2026-12-03, which stopped `sima_qian_record_files`).
+  # Passed over only once every pid of the test has exited; while the
+  # test lives, the error is the handler's, as in production.
+  defp ended({:error, _} = error, pids),
+    do: if(Enum.any?(pids, &Process.alive?/1), do: error, else: :ok)
+
+  defp ended(result, _pids), do: result
 
   defp put_or_delete(key, nil), do: Process.delete(key)
   defp put_or_delete(key, value), do: Process.put(key, value)

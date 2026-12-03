@@ -9,7 +9,7 @@ defmodule Oneiroi.Brain.AssemblyGoldenTest do
 
       GOLDEN_ASSEMBLY=record mix test test/oneiroi/brain/assembly_golden_test.exs
   """
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock

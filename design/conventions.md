@@ -550,8 +550,6 @@ start untouched, because moving it now would replay again or skip.
 
 ## 17. Async tests: the sandbox reaches the subscriptions (Oneiroi's own)
 
-*Switched off on 2026-12-02 (apsu#47): on CI the shared strong subscriptions stalled for over 30 s under it and the Commanded app went down. `:sandbox_callers` is false in the test config and the files it made async run sync; what follows describes the machinery as it works when switched on.*
-
 A projector or a handler is one process for the whole node, and under
 the Ecto sandbox it could reach only the one shared connection an
 `async: false` test sets up; a setting lived in one store every process
@@ -562,7 +560,8 @@ and nothing of it is compiled into any other build:
 - **Every event carries its dispatcher**, and a projector or handler
   folds it on that test's connection (`Oneiroi.SandboxCallers.run/2`).
   An event whose test has ended is passed over, never folded into the
-  next test's sandbox.
+  next test's sandbox, and so is a fold whose test ends while it runs,
+  however the owner's exit reaches it (raised, an exit, a returned error).
 - **An async test's dispatch folds what it would wait for**: every
   strong subscription, and the eventual handlers an `awaiting:` command
   names, in the dispatching process before it returns; their own
@@ -580,6 +579,21 @@ and nothing of it is compiled into any other build:
 - **The sandbox is `:manual` from the start.** A process no test owns or
   allowed fails on its first query; under the pool's default, `:auto`,
   it took a connection of its own and committed outside every sandbox.
+- **A subscription checkpoints in batches under the suite** (apsu#50).
+  Every subscription acknowledges every event, an async test's
+  included, and by default each acknowledgement commits a row through
+  the event store's pool of ten before it answers; a strong handler's
+  answer is what a strong dispatch waits for. Forty-eight subscriptions
+  doing that for every event the async phase wrote saturated the pool:
+  on 2026-12-02 every subscription fell hundreds of events behind on
+  CI, the first sync tests' strong dispatches timed out, the handlers'
+  acks timed out and crashed them, and their restarts took the
+  Commanded app down, so the async suite was switched off for a day.
+  The test config's `:subscription_opts` (every 50 events, or after
+  50 ms quiet) reaches every handler, projection and process manager;
+  one that subscribes outside those macros passes
+  `subscription_opts: Application.compile_env(:oneiroi, :subscription_opts, [])`
+  as `Oneiroi.Sunna.QueueRelease` does.
 - **Platform-wide rows a test writes are shadowed per test**:
   `projection_versions` (every projector's one row) and `nisaba_model`
   (refreshed whole by fixtures) are temporary tables inside each async
@@ -587,6 +601,12 @@ and nothing of it is compiled into any other build:
   transactions writing one row wait on each other until a test times
   out; a new table of that kind is added to the list or its tests stay
   sync.
+- **A node-wide cache ages its entries on the monotonic clock**, never
+  on `Oneiroi.Apsu.Clock`: under the suite each test's fake clock is its
+  own, and a sweep run against the writer's clock dropped every other
+  test's entries once one test's clock stood hours ahead
+  (`Oneiroi.Kumbukumbu.TurnReads`, 2026-12-03). An entry's lifetime in a
+  cache is the node's, not an instant of a resident's life.
 - **A setting is changed for the test, not the store**:
   `configure/1` (or `configure_values/1` over a map built from the
   store) reaches the test and its `$callers`; `:persistent_term.put` on

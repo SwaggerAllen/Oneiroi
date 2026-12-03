@@ -1,6 +1,6 @@
 defmodule OneiroiWeb.ReportTest do
   @moduledoc "Reports over HTTP: filed by the witness, investigated and resolved by an investigator from its own session, read by both."
-  use OneiroiWeb.ConnCase, async: false
+  use OneiroiWeb.ConnCase, async: true
 
   alias Oneiroi.Fixtures
 

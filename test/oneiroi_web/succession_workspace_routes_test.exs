@@ -6,7 +6,7 @@ defmodule OneiroiWeb.SuccessionWorkspaceRoutesTest do
   `/v1/residents/:id/succession/workspace/…`; anyone off the roster is
   refused by name.
   """
-  use OneiroiWeb.ConnCase, async: false
+  use OneiroiWeb.ConnCase, async: true
 
   import OpenApiSpex.TestAssertions
 

@@ -1,6 +1,6 @@
 defmodule OneiroiWeb.RegressionChannelTest do
   @moduledoc "A regression run as it answers (eunomia#30): a witness joins the run's channel and its cards arrive blind, then the end; a stranger and an adapter cannot join."
-  use OneiroiWeb.ChannelCase, async: false
+  use OneiroiWeb.ChannelCase, async: true
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon

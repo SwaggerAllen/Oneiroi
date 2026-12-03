@@ -1,6 +1,6 @@
 defmodule Oneiroi.Ethos.CharacterTest do
   @moduledoc "The character layer through the exports: whose habits they are, the two scores and their decay, the trigger lane the brain reads, the seedbed with its receipted graduations and the fork's confirmations, the aggregate's rules pure."
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon

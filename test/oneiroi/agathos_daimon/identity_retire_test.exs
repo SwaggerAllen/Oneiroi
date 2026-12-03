@@ -6,7 +6,7 @@ defmodule Oneiroi.AgathosDaimon.IdentityRetireTest do
   IDENTITY.md; the file stays as written and still edits; AGENTS.md names
   only what she is given.
   """
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon

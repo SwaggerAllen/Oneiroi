@@ -5,7 +5,7 @@ defmodule Oneiroi.Kumbukumbu.NamedGrantTest do
   resolved by its id at delivery. The named grant now matches, and a
   refusal names the policies it checked.
   """
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon

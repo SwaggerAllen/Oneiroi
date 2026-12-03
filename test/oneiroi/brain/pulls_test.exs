@@ -6,7 +6,7 @@ defmodule Oneiroi.Brain.PullsTest do
   files named, exactly those, so how much of a pull request is in her
   context is her conscious choice.
   """
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
 
   alias Oneiroi.Brain.Pulls.Fake
   alias Oneiroi.Brain.Tools

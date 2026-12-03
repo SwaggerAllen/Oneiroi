@@ -1,6 +1,6 @@
 defmodule Oneiroi.Glitnir.ReportsTest do
   @moduledoc "Reports through the exports and the brain: filed by either party and nobody else, investigated step by step by an investigator and nobody else, resolved into no action or a strike, the third strike moving the resident to community custody, every event told in the main session."
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon

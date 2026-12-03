@@ -1,6 +1,6 @@
 defmodule Oneiroi.Kumbukumbu.RevisionsTest do
   @moduledoc "Revisions (F13) through the exports and the brain: a fact by either party holds at once, a stance by the resident too, a stance by the witness is a proposal the resident accepts or declines with a note; revision adds beside the memory and never overwrites it."
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock

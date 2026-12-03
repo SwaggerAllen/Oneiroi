@@ -6,7 +6,7 @@ defmodule OneiroiWeb.HourRoutesTest do
   history; an ops token reads the ops routes and nothing else, and only a
   super admin mints one.
   """
-  use OneiroiWeb.ConnCase, async: false
+  use OneiroiWeb.ConnCase, async: true
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock

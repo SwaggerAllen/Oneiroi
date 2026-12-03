@@ -4,7 +4,7 @@ defmodule OneiroiWeb.FormationRoutesTest do
   lived nothing yet to forming, by slug, with a note; anyone else is
   refused the route.
   """
-  use OneiroiWeb.ConnCase, async: false
+  use OneiroiWeb.ConnCase, async: true
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon

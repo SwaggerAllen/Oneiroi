@@ -1,6 +1,6 @@
 defmodule OneiroiWeb.RevisionTest do
   @moduledoc "Revisions over HTTP: a witness's fact applies, its stance is proposed, and the list shows both."
-  use OneiroiWeb.ConnCase, async: false
+  use OneiroiWeb.ConnCase, async: true
 
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Fixtures

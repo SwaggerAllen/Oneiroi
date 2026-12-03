@@ -1,6 +1,6 @@
 defmodule OneiroiWeb.JudgementTest do
   @moduledoc "Judgement over HTTP: the witness reads positions, disputes and the ratio, chooses the judge, resolves predictions, runs a night by hand."
-  use OneiroiWeb.ConnCase, async: false
+  use OneiroiWeb.ConnCase, async: true
 
   alias Oneiroi.Actor
   alias Oneiroi.Eunomia

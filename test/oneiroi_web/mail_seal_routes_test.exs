@@ -10,7 +10,7 @@ defmodule OneiroiWeb.MailSealRoutesTest do
   reaches none of these routes. Her own tools, where she is a party,
   read it whole.
   """
-  use OneiroiWeb.ConnCase, async: false
+  use OneiroiWeb.ConnCase, async: true
 
   import OpenApiSpex.TestAssertions
 

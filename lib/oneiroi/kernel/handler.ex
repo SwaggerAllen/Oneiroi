@@ -30,7 +30,12 @@ defmodule Oneiroi.Handler do
     awaited = Keyword.get(opts, :consistency, :eventual) != :strong
     name = Keyword.get(opts, :name)
 
+    # How often the subscription writes its checkpoint (`Oneiroi.Projection`
+    # has the reason); the library's own, every event, unless configured.
+    opts = Keyword.put_new(opts, :subscription_opts, quote(do: @oneiroi_subscription_opts))
+
     quote do
+      @oneiroi_subscription_opts Application.compile_env(:oneiroi, :subscription_opts, [])
       # oneiroi:allow subscriptions: the macro forwards its caller's options; each caller is read
       use Commanded.Event.Handler, unquote(opts)
       @oneiroi_handler_replays unquote(replays)
