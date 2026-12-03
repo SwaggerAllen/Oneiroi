@@ -485,3 +485,7 @@ The projector had grown to 762 lines for the same reason the aggregate had, and 
 
 ## #67
 On 2026-12-02 the first attempt at Lily's real succession's fork copied her whole history, and the mark then ran past five seconds while the copy's writes were still slowing the database. The fork failed and was removed, and the job's second attempt made it. A fork is made once per succession and runs in a job, so giving its mark minutes costs no one a wait.
+
+## #68
+The resident's one stream holds every file write, every id minted and every record of her life, and a fork's copy holds all of it: folding it whole took Lily's copy past Commanded's five seconds on its first command. A snapshot taken every hundred events bounds every load to a hundred events past it, the copy's included once the fork writes one at its head; the fork folds it in its own job, where nothing waits on a five-second timeout. Writing each field as its term rather than mapping each to JSON, as the house queue's snapshot does, is because this state has nine parts' fields of every shape JSON loses, and a mapping is a second description of the state that each part would have to keep in step: one forgotten field would come back as strings and compare wrong without failing. The cutover rewrites a stream under an aggregate, so its snapshots go with the history they were taken of; otherwise her aggregate would load her own cut-away life and fold the fork's events after it.
+

@@ -38,6 +38,7 @@ defmodule Oneiroi.SimaQian.Cutover do
   alias Oneiroi.Scope
   alias Oneiroi.SimaQian.Error
   alias Oneiroi.SimaQian.Export
+  alias Oneiroi.SimaQian.ForkProgress
   alias Oneiroi.SimaQian.Git
   alias Oneiroi.SimaQian.LogCopy
   alias Oneiroi.SimaQian.Repos
@@ -94,6 +95,8 @@ defmodule Oneiroi.SimaQian.Cutover do
         # which clearing its rows takes (sima-qian#73, #74).
         with :ok <- Repos.delete({:resident, copy}),
              :ok <- delete_streams(uuids),
+             :ok <- LogCopy.forget_snapshots(uuids),
+             :ok <- ForkProgress.forget(copy),
              do: clear_all(copy)
 
       _not_a_fork ->
@@ -196,6 +199,10 @@ defmodule Oneiroi.SimaQian.Cutover do
              to_string(Oneiroi.AgathosDaimon.Events.ForkMarked)
            ]) do
       swap_rows(target, copy, original)
+      # Her snapshots are of the life just cut, the fork's of streams its
+      # post-fork events left (agathos-daimon#68): an aggregate started on
+      # either would load a history the stream no longer holds.
+      LogCopy.forget_snapshots(Export.stream_uuids(target) ++ Export.stream_uuids(copy) ++ uuids)
       stop_aggregates(Export.stream_uuids(target) ++ Export.stream_uuids(copy))
       {:ok, carried}
     end

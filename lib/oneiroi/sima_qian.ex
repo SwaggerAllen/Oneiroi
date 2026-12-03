@@ -120,6 +120,30 @@ defmodule Oneiroi.SimaQian do
        tag: :bound,
        usage:
          "how long a fork or a cutover waits between batches, in milliseconds (sima-qian#71), so the projectors fold one batch before the next arrives"},
+      {:fork_batch, "SIMA_QIAN_FORK_BATCH",
+       cast: :integer,
+       default: "2000",
+       tag: :bound,
+       usage:
+         "how many of one of her streams' events a fork copies in one batch, each its own transaction, recorded as it lands and retried alone (sima-qian#81): her whole history in one statement stalled the platform's reads for seven minutes (2026-12-02)"},
+      {:fork_rows, "SIMA_QIAN_FORK_ROWS",
+       cast: :integer,
+       default: "2000",
+       tag: :bound,
+       usage:
+         "how many of her rows in one table a fork copies in one batch, in a unique index's order, the batch's progress written in its own transaction (sima-qian#81)"},
+      {:fork_pause_ms, "SIMA_QIAN_FORK_PAUSE_MS",
+       cast: :integer,
+       default: "250",
+       tag: :bound,
+       usage:
+         "how long a fork waits after each batch lands, in milliseconds (sima-qian#81), so the database writes and serves other reads between batches rather than saturating"},
+      {:fork_batch_tries, "SIMA_QIAN_FORK_BATCH_TRIES",
+       cast: :integer,
+       default: "3",
+       tag: :bound,
+       usage:
+         "how many times a fork tries one batch before the fork stops there, to resume at that batch on its job's next attempt (sima-qian#81); each try after the first waits the pause times the try"},
       {:watermark_seconds, "SIMA_QIAN_WATERMARK_SECONDS",
        cast: :integer,
        default: "60",
@@ -303,6 +327,7 @@ defmodule Oneiroi.SimaQian do
     do: [
       [:oneiroi, :sima_qian, :backup],
       [:oneiroi, :sima_qian, :rebuild],
+      [:oneiroi, :sima_qian, :fork_batch],
       [:oneiroi, :sima_qian, :import]
     ]
 
@@ -339,6 +364,13 @@ defmodule Oneiroi.SimaQian do
   @doc "A succession's fork copy of the resident as she stands now (sima-qian#67): `{:ok, %{copy_id, sequence, commit, events}}`; Janus calls it (janus#4)."
   @spec succession_fork(String.t(), Oneiroi.Actor.t()) :: {:ok, map()} | {:error, term()}
   defexport(succession_fork(resident_id, actor), do: Fork.make(resident_id, actor))
+
+  @doc "`succession_fork/2` as one attempt named `key` (sima-qian#81): a later call with the same key resumes the copy where the last stopped, and returns the copy once it is made."
+  @spec succession_fork(String.t(), Oneiroi.Actor.t(), String.t()) ::
+          {:ok, map()} | {:error, term()}
+  defexport(succession_fork(resident_id, actor, key),
+    do: Fork.make(resident_id, actor, key: key)
+  )
 
   @doc "Removes one copy a fork made that no succession recorded (sima-qian#72)."
   @spec succession_remove(String.t()) :: {:ok, String.t()} | {:error, term()}

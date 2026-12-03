@@ -353,3 +353,7 @@ The dry run had two misreads put right only by re-reading: a judge who argued fr
 
 ## #122
 A room turn that ended unspent was in no view of the room: its posts showed a pass, and a turn the window closed left nothing, so a judge's lost turn and a judge's silence read the same as nothing at all, and a late word was refused as if the judge had never had a turn. Making each end its own entry, and the late refusal name the closed turn and whose turn it is now, keeps a loss from being read as a decision (or counted as one) without giving the window a second meaning. The words are not kept apart because in the room they only ever exist as the judge's own call, which the refusal leaves in their transcript.
+
+## #124
+Lily's first fork failed after copying her whole history, and its next attempt copied all of it again: a fresh copy per try made every try as heavy as the first and threw away the work that had landed. Keying the copy by the succession's episode is what lets the next try find it. The witness's button still starts over, because he presses it when he has decided the copy is not to be trusted, and a resumed copy would keep what he meant to discard.
+
