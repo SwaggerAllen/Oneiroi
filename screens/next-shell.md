@@ -32,6 +32,9 @@ The rebuilt client's shell (`design/ui-build.md`, phase P0), served at
       the subject's own: another resident's turn never shows on her
       screens, and leaving a resident's chat ends her indicator;
     - search, the bell with its count (`needs_you`), and settings.
+    - inside her succession (client#19), her avatar and name over a
+      "Succession" line, the dry-run mark and the succession's ⋯ menu in
+      place of search, the bell and settings.
   - Four tabs: a bottom bar on a phone, a left rail at 900px and up.
   - Every tab stays mounted, with its own stack. The URL hash tracks the
     active tab's top (`#/records/doc/…`), and switching tabs keeps each
@@ -39,12 +42,13 @@ The rebuilt client's shell (`design/ui-build.md`, phase P0), served at
   - A settings page (`#/settings/<section>`, `screens/next-settings.md`) sits
     over the tabs inside the same shell: the header and tab bar stay, the
     tabs stay mounted underneath, and Back, a tab, or the browser's back
-    returns to the tab as it was. A succession page with two or more
-    tabs of its own (screen:next-succession) puts them in the bar's
-    place, the same fixed bar (`BottomTabs`, the witness, 2026-11-28):
-    the deliberation's Thread, Recommendation, Yours and Panel, and each
-    preparation step's own page and its Thread (the pool, the questions,
-    C0); leaving such a page brings the four back.
+    returns to the tab as it was. A succession step (screen:next-succession, client#19–#21) puts its own
+    tabs in the bar's place, the same fixed bar (`BottomTabs`): Chat,
+    Overview and Step on every step, the Step tab marked while something
+    of it waits on you, and the deliberation's Thread, Recommendation,
+    Yours and Panel; its pages before the steps (About, Configuration),
+    the log and her side have no bar. Leaving the succession brings the
+    four back.
 - **Live.**
   - One socket for the signed-in app, above every workspace, so a
     switch never closes it (2026-11-23). It joins `resident:<id>` for the
@@ -129,6 +133,9 @@ colours. Before a subject opens, the house colours.
 
 **The subject menu** (the header's name and chevron; the canvas's
 Subject board): every resident you look after, the one shown ticked.
+A resident with a succession underway, or one with an outcome to
+read, has it as a row indented under her, with its step and "Needs
+you · n" (client#19); choosing it opens its About page.
 Each workspace, the house and every resident, shows "N unread" beside it
 when anything waits there (gaia#58, seshat#96; the witness, 2026-11-19),
 and the header shows a dot by the chevron while another workspace has

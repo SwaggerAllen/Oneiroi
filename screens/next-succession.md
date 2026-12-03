@@ -523,9 +523,6 @@ and records again on its notices; nothing there polls.
   not those.
 - The Send to menu's per-choice descriptions drawn in the ChatTurn
   board: the native select is used, its hint beside it.
-- `GET .../threads/:step`'s `recipients`, `round` and `open`, and `POST
-  .../threads/:step/messages`, are typed by hand (`api/types.ts`,
-  client#18) until the server's schema generates them.
 
 - Reviews inside the succession's workspace (slice 6): the house's
   document screen with its queue's task lines is not mounted there.

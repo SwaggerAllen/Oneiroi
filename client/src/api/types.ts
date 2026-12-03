@@ -13,6 +13,8 @@ import type {
   RegressionTest,
   RunState,
   ThreadEntry,
+  ThreadRecipient,
+  ThreadRound,
 } from './generated';
 
 // A regression test's three texts, the body that writes or changes one.
@@ -94,28 +96,14 @@ export type Party = string;
 /** A workspace thread a client names in its path or a remark (janus#54). */
 export type ThreadStep = 'pool' | 'questions' | 'c0';
 
-// ---- A step thread's recipients and its message (the threads contract,
-// 2026-12-03; client#18) ----
-// Written by hand ahead of the server: `GET .../workspace/threads/:step`
-// gains `recipients`, `round` and `open`, and `POST .../threads/:step/messages`
-// is new. Once the server's schema for them lands, `mix
-// oneiroi.client_types` generates these and the hand copies go.
+// ---- A step thread's recipients and its message (client#18) ----
+// The parts are the server's schemas (janus#129, gaia#64, generated);
+// the response's envelope is written here, as the other reads' are.
 
-/** A resident a step thread's message may be sent to: her first, then her resident judges. */
-export interface StepRecipient {
-  id: string;
-  name: string;
-  role: 'resident' | 'judge';
-}
-
-/** A step thread's round under house rules: whether one runs, and whose turn it is. */
-export interface StepRound {
-  open: boolean;
-  turn: { resident_id: string; name: string; since: string } | null;
-}
-
-/** One entry of a step thread, read from the thread itself: `name` is who wrote it, in words. */
-export type StepEntry = ThreadEntry & { name?: string | null };
+export type StepRecipient = ThreadRecipient;
+export type StepRound = ThreadRound;
+/** One entry of a step thread, read from the thread itself: `by` is who wrote it, in words. */
+export type StepEntry = ThreadEntry;
 
 /** A step's thread as `GET .../workspace/threads/:step` answers it. */
 export interface StepThreadView {

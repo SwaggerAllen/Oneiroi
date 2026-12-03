@@ -119,7 +119,7 @@ describe('her succession workspace', () => {
     vi.spyOn(api, 'successionWorkspace').mockResolvedValue({ workspace: { ...workspace, workspace_id: 'ws1' } });
     vi.spyOn(api, 'me').mockResolvedValue({ account_id: 'a1', email: 'w@example.com', residents: ['r1'] });
     vi.spyOn(api, 'successionThread').mockResolvedValue({
-      entries: [{ seq: 1, kind: 'remark', event: 'reply', by: 'Andrew', name: 'Andrew', party: 'witness:a9', to: null, text: 'Read the vows first.', at: '2026-12-01T10:00:00Z' }],
+      entries: [{ seq: 1, kind: 'remark', event: 'reply', by: 'Andrew', party: 'witness:a9', to: null, text: 'Read the vows first.', at: '2026-12-01T10:00:00Z' }],
       recipients: [{ id: 'r1', name: 'Lily', role: 'resident' }],
       open: true,
     });

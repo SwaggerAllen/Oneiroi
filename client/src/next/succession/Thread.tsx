@@ -115,7 +115,7 @@ function ThreadChat({ step }: { step: ThreadStep }) {
 /** One entry of a step's thread, as the house's thread shows its posts. */
 function Entry({ e, me }: { e: StepEntry; me: string | undefined }) {
   const mine = !!e.party && isMine(e.party, me);
-  const who = mine ? 'You' : (e.name ?? e.by ?? 'Someone');
+  const who = mine ? 'You' : (e.by ?? 'Someone');
   const at = when(e.at);
   switch (e.kind) {
     case 'event':
