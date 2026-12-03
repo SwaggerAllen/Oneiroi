@@ -18,6 +18,7 @@ defmodule Oneiroi.Apsu do
   alias Oneiroi.Apsu.Error
   alias Oneiroi.Apsu.Health
   alias Oneiroi.Apsu.Notices
+  alias Oneiroi.Apsu.OpsActions
   alias Oneiroi.Apsu.Queue
   alias Oneiroi.Apsu.SpanReads
   alias Oneiroi.Apsu.Spans
@@ -414,4 +415,18 @@ defmodule Oneiroi.Apsu do
   @doc "The operator's queue (apsu#31): the open items oldest first, and the last twenty closed."
   @spec operator_queue() :: map()
   defexport(operator_queue(), do: Queue.list())
+
+  @doc "Clears the platform's own open operator item with `key`, if any, closing it done with a note (apsu#31)."
+  @spec clear_operator_item(String.t(), String.t()) :: :ok
+  defexport(clear_operator_item(key, note), do: Queue.clear(key, note))
+
+  @doc "Records one of the operator's acts on the platform's machinery (apsu#52): action, subject, facts and never content, by whom."
+  @spec record_ops_action(String.t(), String.t(), map(), String.t()) :: :ok
+  defexport(record_ops_action(action, subject, facts, by),
+    do: OpsActions.record(action, subject, facts, by)
+  )
+
+  @doc "The last acts recorded on `subject`, newest first (apsu#52)."
+  @spec ops_actions(String.t()) :: [map()]
+  defexport(ops_actions(subject), do: OpsActions.for_subject(subject))
 end

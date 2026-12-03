@@ -167,6 +167,27 @@ defmodule Oneiroi.AgathosDaimon do
   @spec snapshot(String.t()) :: {:ok, non_neg_integer() | nil} | {:error, term()}
   defexport(snapshot(id), do: ResidentSnapshot.take(id))
 
+  @doc "Whether the resident aggregate is snapshotted here (agathos-daimon#68): its `snapshot_version`, or nil."
+  @spec snapshotted() :: pos_integer() | nil
+  defexport(snapshotted(), do: ResidentSnapshot.snapshotted())
+
+  @doc """
+  Verifies her saved snapshot against her whole stream, in memory, writing
+  nothing (agathos-daimon#70): whether it decodes, whether it is the
+  state her events fold to at its version, and each field that differs
+  by shape and size, never by contents.
+  """
+  @spec verify_snapshot(String.t()) :: {:ok, map()} | {:error, term()}
+  defexport(verify_snapshot(id), do: ResidentSnapshot.verify(id))
+
+  @doc """
+  Rebuilds her snapshot from her whole stream (agathos-daimon#71): the
+  saved one deleted undecoded, a fresh one recorded at her head, her
+  running aggregate stopped so her next command starts from it.
+  """
+  @spec rebuild_snapshot(String.t()) :: {:ok, map()} | {:error, term()}
+  defexport(rebuild_snapshot(id), do: ResidentSnapshot.rebuild_snapshot(id))
+
   @doc "Mints the next id of `kind` for the resident, from its own sequence."
   @spec mint_id(String.t(), String.t(), Oneiroi.Actor.t()) ::
           {:ok, pos_integer()} | {:error, term()}

@@ -38,6 +38,10 @@ defmodule OneiroiWeb.OpsController do
          ]
   )
 
+  # A resident's snapshot is the operator's (apsu#52), refused by the
+  # contract's kind.
+  plug(:snapshot_operator when action in [:verify_snapshot, :rebuild_snapshot])
+
   # Closing is the operator's own act: an ops token raises, never closes.
   plug(:by_hand when action in [:close_item])
 
@@ -192,6 +196,110 @@ defmodule OneiroiWeb.OpsController do
       _not_a_number -> problem(conn, 404, :not_found, :web_ops_queue_item_absent, "no such item")
     end
   end
+
+  operation(:verify_snapshot,
+    summary:
+      "Verify a resident's snapshot (apsu#52, agathos-daimon#70): her whole stream folded in memory, nothing written; whether her saved snapshot decodes, whether it is the state her events fold to at its version, each field that differs by shape and size (never contents), her head, the events folded and the time taken. Refusals: ops_not_operator, ops_no_such_resident, ops_snapshot_not_snapshotted",
+    parameters: [id: [in: :path, type: :string]],
+    responses: [
+      ok:
+        {"the verify", "application/json",
+         %OpenApiSpex.Reference{"$ref": "#/components/schemas/SnapshotVerify"}}
+    ]
+  )
+
+  def verify_snapshot(conn, %{"id" => id}) do
+    with :ok <- snapshot_resident(id),
+         {:ok, v} <- AgathosDaimon.verify_snapshot(id) do
+      json(conn, OneiroiWeb.OpsJSON.verify(v))
+    else
+      refused -> snapshot_refused(conn, refused)
+    end
+  end
+
+  operation(:rebuild_snapshot,
+    summary:
+      "Rebuild a resident's snapshot (apsu#52, agathos-daimon#71): the saved one discarded without decoding it, her whole stream folded, a fresh snapshot recorded at her head and her running aggregate stopped so her next command starts from it; an ops line records who, whom and the versions. Refusals: ops_not_operator, ops_no_such_resident, ops_snapshot_not_snapshotted",
+    parameters: [id: [in: :path, type: :string]],
+    responses: [
+      ok:
+        {"the rebuild", "application/json",
+         %OpenApiSpex.Reference{"$ref": "#/components/schemas/SnapshotRebuild"}}
+    ]
+  )
+
+  def rebuild_snapshot(%{assigns: %{principal: p}} = conn, %{"id" => id}) do
+    with :ok <- snapshot_resident(id),
+         {:ok, r} <- AgathosDaimon.rebuild_snapshot(id) do
+      :ok =
+        Oneiroi.Apsu.record_ops_action(
+          "snapshot_rebuilt",
+          id,
+          %{
+            previous_version: r.previous.version,
+            previous_decodes: r.previous.decodes,
+            recorded_version: r.recorded_version,
+            events_folded: r.events_folded,
+            ms: r.ms
+          },
+          p.account_id
+        )
+
+      json(conn, OneiroiWeb.OpsJSON.rebuild(r))
+    else
+      refused -> snapshot_refused(conn, refused)
+    end
+  end
+
+  # The resident is one that stands, and her aggregate is snapshotted:
+  # each its own check (apsu#52).
+  defp snapshot_resident(id) do
+    cond do
+      AgathosDaimon.fetch(id) == :error -> :no_such_resident
+      is_nil(AgathosDaimon.snapshotted()) -> :not_snapshotted
+      true -> :ok
+    end
+  end
+
+  defp snapshot_refused(conn, :no_such_resident),
+    do:
+      problem(
+        conn,
+        404,
+        :ops_no_such_resident,
+        :web_ops_snapshot_no_resident,
+        "no resident stands on that id"
+      )
+
+  defp snapshot_refused(conn, :not_snapshotted),
+    do:
+      problem(
+        conn,
+        422,
+        :ops_snapshot_not_snapshotted,
+        :web_ops_snapshot_off,
+        "the resident aggregate is not snapshotted here, so there is no snapshot to verify or rebuild"
+      )
+
+  defp snapshot_refused(conn, {:error, e}), do: error(conn, 503, e)
+
+  defp snapshot_operator(%{assigns: %{principal: %{account_id: id}}} = conn, _opts)
+       when is_binary(id) do
+    if Oneiroi.Gaia.operator?(id), do: conn, else: snapshot_not_operator(conn)
+  end
+
+  defp snapshot_operator(conn, _opts), do: snapshot_not_operator(conn)
+
+  defp snapshot_not_operator(conn),
+    do:
+      conn
+      |> problem(
+        403,
+        :ops_not_operator,
+        :web_ops_snapshot_not_operator,
+        "only a super admin verifies or rebuilds a resident's snapshot"
+      )
+      |> halt()
 
   defp by_hand(%{assigns: %{principal: %{scope: "ops"}}} = conn, _opts), do: refuse(conn)
   defp by_hand(conn, _opts), do: conn
