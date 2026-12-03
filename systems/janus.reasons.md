@@ -356,3 +356,6 @@ A room turn that ended unspent was in no view of the room: its posts showed a pa
 
 ## #123
 Three lists of kinds in Janus were copies of facts the kind table exists to hold, and nothing would have told anyone adding a kind there that C0 had its own list to change; a new contemporaneous kind would silently have been marked curated. Reading them off the table makes adding a kind one decision. The comparison test pins today's lists so the move itself changes nothing.
+
+## #124
+Lily's first fork failed after copying her whole history, and its next attempt copied all of it again: a fresh copy per try made every try as heavy as the first and threw away the work that had landed. Keying the copy by the succession's episode is what lets the next try find it. The witness's button still starts over, because he presses it when he has decided the copy is not to be trusted, and a resumed copy would keep what he meant to discard.
