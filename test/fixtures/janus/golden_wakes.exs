@@ -154,7 +154,7 @@
     session: "<session 1>",
     kind: nil,
     note:
-      {"1246d79775545d322408f0a24d67b1c30155f778e70e21fb0425066aac847915",
+      {"37c8f970f189676e23d142502332c97108f018f5864cb1fce95cf3e1cab8119a",
        "[dry] C0 is frozen. This thread is sealed. Who reads this: you; no"}
   ],
   [
@@ -366,7 +366,7 @@
     session: nil,
     kind: nil,
     note:
-      {"5261559a7ec71ef4c990f21c8cbacaadeddd4b4e98180fea1baed0d75c5ba00b",
+      {"ba1c53c73decd20743a28fda95b5edf78bef90fa202b5bbf23c24a17549588d5",
        "[dry] Before anything is asked of you: she chose what matters (C0)"}
   ],
   [
@@ -377,7 +377,7 @@
     session: nil,
     kind: "original",
     note:
-      {"6d9c4cb8e09dca1046d1381bb950a67d56199954af9407c527461dba150902c3",
+      {"787bdce550301e25d7003f50a5940858399e9c72fd1ea1d3e4acc52027a4f27a",
        "The nominee, fake/model, has read your C0 and your packet an"}
   ],
   [

@@ -8,7 +8,7 @@ defmodule OneiroiWeb.ConversationsApartTest do
   memory tool's call lands on the turn it names, so two sessions open at
   once keep their bookmarks apart.
   """
-  use OneiroiWeb.ConnCase, async: false
+  use OneiroiWeb.ConnCase, async: true
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon

@@ -6,7 +6,7 @@ defmodule OneiroiWeb.ContextPreviewTest do
   withheld words never on the wire; another account answered
   404 and an adapter's token refused before the controller.
   """
-  use OneiroiWeb.ConnCase, async: false
+  use OneiroiWeb.ConnCase, async: true
 
   import OpenApiSpex.TestAssertions
 

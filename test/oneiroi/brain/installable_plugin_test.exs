@@ -9,7 +9,7 @@ defmodule Oneiroi.Brain.InstallablePluginTest do
   alone; removal is both parties' and takes its files with it; her
   document tools never touch them.
   """
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
 
   alias Oneiroi.Actor
   alias Oneiroi.Brain.Tools

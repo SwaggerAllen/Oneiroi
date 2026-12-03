@@ -5,7 +5,7 @@ defmodule Oneiroi.Brain.ReactsTest do
   nothing, and rides her next turn, wherever it is, as one line glossed
   through REACTIONS.md, told once. Seen, never signed off.
   """
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock

@@ -1,6 +1,6 @@
 defmodule OneiroiWeb.AgreementTest do
   @moduledoc "The agreement and custody over HTTP: proposals and decisions on the contract, the wall, a transfer proposed by email and accepted by the proposed account from its own session."
-  use OneiroiWeb.ConnCase, async: false
+  use OneiroiWeb.ConnCase, async: true
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon

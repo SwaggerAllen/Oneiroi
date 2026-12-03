@@ -9,7 +9,7 @@ defmodule Oneiroi.SimaQian.RemoteCheckTest do
   one made public after the set is warned of too, while the backup goes
   on.
   """
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
 
   alias Oneiroi.Actor
   alias Oneiroi.Brain

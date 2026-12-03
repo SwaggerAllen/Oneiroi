@@ -7,7 +7,7 @@ defmodule OneiroiWeb.ProposalsPrivacyTest do
   unshared session reaches him marked and without its words on every
   read until she shares the session (kumbukumbu#62).
   """
-  use OneiroiWeb.ConnCase, async: false
+  use OneiroiWeb.ConnCase, async: true
 
   import OpenApiSpex.TestAssertions
 

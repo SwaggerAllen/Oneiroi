@@ -35,11 +35,15 @@ defmodule Oneiroi.Sunna.QueueRelease do
   sunna#126). Its state is written after every event, as Commanded
   writes a process manager's, and read back on start.
   """
+  # The checkpoint's cadence, as every subscription's (`Oneiroi.Projection`).
+  @oneiroi_subscription_opts Application.compile_env(:oneiroi, :subscription_opts, [])
+
   use Commanded.ProcessManagers.ProcessManager,
     application: Module.concat([Oneiroi, Commanded]),
     name: "sunna_queue_release",
     start_from: :origin,
-    consistency: :strong
+    consistency: :strong,
+    subscription_opts: @oneiroi_subscription_opts
 
   require Logger
 

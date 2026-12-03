@@ -6,7 +6,7 @@ defmodule Oneiroi.Brain.QueueToolsTest do
   force is held from them with the house; and a promotion's activity is
   never finished by a plain move.
   """
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock

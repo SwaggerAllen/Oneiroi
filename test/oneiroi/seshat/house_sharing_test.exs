@@ -7,7 +7,7 @@ defmodule Oneiroi.Seshat.HouseSharingTest do
   same path, through the beats like any write. The in-memory provider; no
   network.
   """
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon

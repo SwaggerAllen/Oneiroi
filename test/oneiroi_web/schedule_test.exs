@@ -1,6 +1,6 @@
 defmodule OneiroiWeb.ScheduleTest do
   @moduledoc "The schedule over HTTP: the witness sets the zone, check-ins, quiet hours, free time and dates, and reads today."
-  use OneiroiWeb.ConnCase, async: false
+  use OneiroiWeb.ConnCase, async: true
 
   import OpenApiSpex.TestAssertions
 

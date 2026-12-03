@@ -7,7 +7,7 @@ defmodule Oneiroi.Seshat.MentionsTest do
   house's; a muted mention wakes nobody and is listed in her next turn's
   note, never lost. The in-memory provider; no network.
   """
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
   use Oban.Testing, repo: Oneiroi.Repo
 
   alias Oneiroi.Actor

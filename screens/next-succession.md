@@ -419,7 +419,11 @@ The witness's rulings the screens hold to:
   since, relay step failed at with its reason's kind, reply landed and
   not yet carried, or waiting), never the words, and has **Give the
   encounter a turn**: a reply that landed unsaid is carried over, or the
-  pending side is woken again (janus#125).
+  pending side is woken again (janus#125). The count is of turns, a
+  pass among them (janus#135). Ended, the chip says **ended at rest**
+  when both sides passed in a row, and the note says so (janus#135);
+  Before they met's first row says C0 and her packet were **served** to
+  the nominee, the log's serving, not proof they were read (janus#136).
 - **Farewell** (`farewell`). At the top, the farewell and, for you if
   included, your goodbye; folded, Goodbyes and The last wake. Since when, until when, her
   cadence, whom she included; for you if included, **Go to her chat**

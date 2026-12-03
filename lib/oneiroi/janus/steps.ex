@@ -123,6 +123,7 @@ defmodule Oneiroi.Janus.Steps do
     Events.PanelAnswered,
     Events.NomineeDeclined,
     Events.EncounterSaid,
+    Events.EncounterPassed,
     Events.EncounterStepFailed,
     Events.ConsentGiven,
     Events.ConsentRefused,

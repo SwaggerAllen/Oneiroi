@@ -1341,6 +1341,8 @@ export interface Succession {
   /** Where the encounter stands, for her witness alone and its words never (janus#125): whose turn it is (`side`) and since when, how many words were said, the pending step. Absent outside the encounter or for a housemate. */
   encounter?: { said: number; side: 'original' | 'nominee'; since: string | null; step: { at: string | null; reason: string | null; state: 'running' | 'failed' | 'landed' | 'waiting'; }; } | null;
   encounter_ended_at: string | null;
+  /** How the encounter ended, by kind and never an end's words (janus#135): rest (both sides passed in turn), bound, or ended by a side's call; null before it ends, and for an encounter that ended before kinds were kept. */
+  encounter_ended_how: 'rest' | 'bound' | 'ended' | null;
   ended_at: string | null;
   ended_note: string | null;
   episode: number;

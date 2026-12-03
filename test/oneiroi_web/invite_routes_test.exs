@@ -4,14 +4,18 @@ defmodule OneiroiWeb.InviteRoutesTest do
   anyone else is refused the operator's routes; a witness redeems a code
   onto its household and reads the terms back on /v1/me.
   """
-  use OneiroiWeb.ConnCase, async: false
+  use OneiroiWeb.ConnCase, async: true
 
   alias Oneiroi.Actor
+  alias Oneiroi.Apsu.Clock
   alias Oneiroi.Fixtures
 
   setup do
     Process.put(Oneiroi.Gaia.Door, "platform-test-#{System.unique_integer([:positive])}")
     founder = Fixtures.account!()
+    # The founder is the oldest account; on one instant the two tie and
+    # either may found the platform, so the guest comes a second later.
+    Clock.Fake.advance(1)
     guest = Fixtures.account!()
     {:ok, op} = token(founder.id)
     {:ok, guest_token} = token(guest.id)

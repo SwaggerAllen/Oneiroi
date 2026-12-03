@@ -6,7 +6,7 @@ defmodule Oneiroi.Seshat.SuccessionWorkspaceTest do
   repository, its members the Gaia roster, none of the house's machinery
   running in it, and nobody off the roster acting in it.
   """
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon

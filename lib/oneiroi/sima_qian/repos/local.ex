@@ -40,15 +40,39 @@ defmodule Oneiroi.SimaQian.Repos.Local do
 
     {:ok,
      if File.dir?(dir) do
-       for full <- Path.wildcard(Path.join(dir, "**"), match_dot: true),
-           rel = Path.relative_to(full, dir),
-           not String.starts_with?(rel, ".git/"),
-           rel != ".git",
-           File.regular?(full),
-           do: %{path: rel, sha: sha(File.read!(full))}
+       for rel <- dir |> files("") |> Enum.sort(),
+           do: %{path: rel, sha: sha(File.read!(Path.join(dir, rel)))}
      else
        []
      end}
+  end
+
+  # The working tree's files, dotfiles included, never descending into
+  # `.git`: a wildcard over `**` listed git's own objects, about a hundred
+  # for each file of a young repository, each listing a call on the one
+  # file server every process shares, before filtering them out.
+  # sobelow_skip ["Traversal.FileModule"]
+  defp files(dir, rel) do
+    case File.ls(Path.join(dir, rel)) do
+      {:ok, names} ->
+        Enum.flat_map(names, &entry(dir, if(rel == "", do: &1, else: Path.join(rel, &1))))
+
+      {:error, _gone} ->
+        []
+    end
+  end
+
+  # sobelow_skip ["Traversal.FileModule"]
+  defp entry(_dir, ".git"), do: []
+
+  defp entry(dir, path) do
+    full = Path.join(dir, path)
+
+    cond do
+      File.dir?(full) -> files(dir, path)
+      File.regular?(full) -> [path]
+      true -> []
+    end
   end
 
   @impl true

@@ -9,8 +9,6 @@ defmodule Oneiroi.Kumbukumbu.TurnReads do
   """
   use GenServer
 
-  alias Oneiroi.Apsu.Clock
-
   @table :kumbukumbu_turn_reads
   @keep_seconds 7_200
 
@@ -25,7 +23,7 @@ defmodule Oneiroi.Kumbukumbu.TurnReads do
 
   @doc "A resident's turn read these inputs."
   def note(resident_id, turn_ref, inputs) when is_binary(turn_ref) and is_list(inputs) do
-    now = Clock.now()
+    now = now()
 
     safely(fn ->
       sweep(now)
@@ -39,7 +37,7 @@ defmodule Oneiroi.Kumbukumbu.TurnReads do
 
   @doc "What a resident's turn was assembled from, for an audience past the dyad (kumbukumbu#81): replaces the raw window in its ledger."
   def assembled(resident_id, turn_ref, inputs) when is_binary(turn_ref) and is_list(inputs) do
-    now = Clock.now()
+    now = now()
 
     safely(fn ->
       sweep(now)
@@ -58,7 +56,7 @@ defmodule Oneiroi.Kumbukumbu.TurnReads do
   when one of them held back a delivery. Kept as long as the reads.
   """
   def sections(resident_id, turn_ref, texts) when is_binary(turn_ref) and is_map(texts) do
-    now = Clock.now()
+    now = now()
 
     safely(fn ->
       sweep(now)
@@ -102,11 +100,19 @@ defmodule Oneiroi.Kumbukumbu.TurnReads do
 
   def of(_resident_id, _turn_ref), do: []
 
+  # How long an entry is kept is the cache's own lifetime, not an instant
+  # of her life, so it runs on the node's monotonic clock, which every
+  # process shares. Read off `Oneiroi.Apsu.Clock`, it was the writing
+  # process's: under the suite each test's fake clock is its own, and a
+  # test whose clock stood days ahead swept every other test's entries
+  # (a disclosure test's planted sections, 2026-12-03).
+  defp now, do: System.monotonic_time(:second)
+
   defp sweep(now) do
-    cutoff = DateTime.add(now, -@keep_seconds, :second)
+    cutoff = now - @keep_seconds
 
     for {ref, _i, at} <- :ets.tab2list(@table),
-        DateTime.compare(at, cutoff) == :lt,
+        at < cutoff,
         uniq: true,
         do: :ets.delete(@table, ref)
   end

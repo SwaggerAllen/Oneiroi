@@ -1400,6 +1400,7 @@ defmodule OneiroiWeb.SuccessionController do
       nominated_at: row.nominated_at,
       nominee_joined_at: row.nominee_joined_at,
       encounter_ended_at: row.encounter_ended_at,
+      encounter_ended_how: row.encounter_ended_how,
       farewell_opened_at: row.farewell_opened_at,
       farewell_ends_at: row.farewell_ends_at,
       farewell_cadence: row.farewell_cadence,

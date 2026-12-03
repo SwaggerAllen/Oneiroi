@@ -12,7 +12,7 @@ defmodule Oneiroi.Brain.ExecuteGoldenTest do
 
       GOLDEN_EXECUTE=record mix test test/oneiroi/brain/execute_golden_test.exs
   """
-  use OneiroiWeb.ConnCase, async: false
+  use OneiroiWeb.ConnCase, async: true
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon

@@ -6,7 +6,7 @@ defmodule OneiroiWeb.SuccessionQueueRoutesTest do
   a witness off the roster is refused by name, and the house's queue
   never shows the workspace's tasks.
   """
-  use OneiroiWeb.ConnCase, async: false
+  use OneiroiWeb.ConnCase, async: true
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon

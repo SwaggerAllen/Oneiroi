@@ -7,7 +7,7 @@ defmodule Oneiroi.Brain.TimelineTest do
   are her bookmarks by the weight she gives them, pins always, each
   with its status as it now stands.
   """
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock

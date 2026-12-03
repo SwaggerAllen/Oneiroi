@@ -2,13 +2,15 @@
 # `mix oneiroi.succession.rehearse` and its workflow, never by `mix test`.
 ExUnit.start(exclude: [:rehearsal])
 
-# The pool's default, :auto, again (2026-12-02): :manual, set with the
-# async suite (conventions §17), made every background process still
-# writing after its test ended (the eventual step threads, the span
-# writer) die on an ownership exit, and their crash loops took the
-# Commanded app down on CI. With the async suite off every file runs
-# sync in a shared sandbox; :manual comes back with the async suite.
-Ecto.Adapters.SQL.Sandbox.mode(Oneiroi.Repo, :auto)
+# :manual, with the async suite (conventions §17): a process no test owns
+# or allowed fails on its first query rather than committing outside every
+# sandbox, as :auto let it. What still queries after its test has ended
+# passes over the owner's exit, raised or as an exit
+# (`Oneiroi.SandboxCallers`, the step threads by janus#117). Of the crash
+# loops that took the Commanded app down on CI on 2026-12-02, the early
+# ones were the step threads' on that exit; the last were the
+# subscriptions' acks timing out behind the event store's pool (apsu#50).
+Ecto.Adapters.SQL.Sandbox.mode(Oneiroi.Repo, :manual)
 
 # The table async tests register in (`Oneiroi.SandboxCallers`, apsu#47),
 # owned by this process, which lives for the whole run.

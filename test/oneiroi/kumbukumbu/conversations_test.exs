@@ -1,6 +1,6 @@
 defmodule Oneiroi.Kumbukumbu.ConversationsTest do
   @moduledoc "Memory's conversations through the exports: capture, visibility by party, failures and search."
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock

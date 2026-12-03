@@ -4,7 +4,7 @@ defmodule Oneiroi.AgathosDaimon.LocalTest do
   zone, with its abbreviation (the witness, 2026-11-04: she read 02:00 UTC
   as two in the morning and said goodnight at six in the evening).
   """
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon

@@ -1,6 +1,6 @@
 defmodule OneiroiWeb.WashTest do
   @moduledoc "The wash pass over HTTP: the witness runs it and reads its runs and flags; another account sees nothing."
-  use OneiroiWeb.ConnCase, async: false
+  use OneiroiWeb.ConnCase, async: true
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon

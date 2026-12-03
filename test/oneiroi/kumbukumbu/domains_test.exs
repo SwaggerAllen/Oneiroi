@@ -7,7 +7,7 @@ defmodule Oneiroi.Kumbukumbu.DomainsTest do
   never scoped; a wall is a contract term both agreed, and closes the
   door, never her reach (agathos-daimon#45).
   """
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon

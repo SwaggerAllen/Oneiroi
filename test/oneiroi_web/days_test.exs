@@ -5,7 +5,7 @@ defmodule OneiroiWeb.DaysTest do
   times, kumbukumbu#60, and scenes), and for today and after the
   schedule computed from the rules; the range's bounds refused as 422.
   """
-  use OneiroiWeb.ConnCase, async: false
+  use OneiroiWeb.ConnCase, async: true
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon

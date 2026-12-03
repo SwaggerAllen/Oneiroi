@@ -7,7 +7,7 @@ defmodule Oneiroi.Gaia.DoorTest do
   a super admin changes the door or the roles, every change with a note;
   the last super admin cannot be revoked; a transfer is grant then revoke.
   """
-  use Oneiroi.DataCase, async: false
+  use Oneiroi.DataCase, async: true
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock

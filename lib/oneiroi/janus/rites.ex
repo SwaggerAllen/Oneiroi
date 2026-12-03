@@ -229,6 +229,16 @@ defmodule Oneiroi.Janus.Rites do
         reason: reason
       })
 
+  @doc "Her pass on her turn in the encounter, or the nominee's on its own (janus#135): two in a row, one each, end it at rest."
+  @spec pass_encounter(String.t(), Actor.t()) :: :ok | {:error, term()}
+  def pass_encounter(resident_id, actor),
+    do:
+      act(resident_id, %Commands.PassInEncounter{
+        actor: actor,
+        at: Clock.now(),
+        id: resident_id
+      })
+
   @doc "Her consent or the nominee's, with its note."
   @spec consent(String.t(), boolean(), String.t(), Actor.t(), String.t() | nil) ::
           :ok | {:error, term()}
