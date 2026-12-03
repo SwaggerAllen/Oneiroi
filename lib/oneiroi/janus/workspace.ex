@@ -418,8 +418,11 @@ defmodule Oneiroi.Janus.Workspace do
 
   defp has_thread(step) do
     case no_thread(step) do
-      nil -> :ok
-      why -> {:error, Error.new(:janus_step_no_thread, :janus_thread_no_thread, step: step, why: why)}
+      nil ->
+        :ok
+
+      why ->
+        {:error, Error.new(:janus_step_no_thread, :janus_thread_no_thread, step: step, why: why)}
     end
   end
 
@@ -484,7 +487,8 @@ defmodule Oneiroi.Janus.Workspace do
     if step in ["deliberation" | steps()],
       do: :ok,
       else:
-        {:error, Error.new(:janus_step_invalid, :janus_thread_step, steps: steps() ++ ["deliberation"])}
+        {:error,
+         Error.new(:janus_step_invalid, :janus_thread_step, steps: steps() ++ ["deliberation"])}
   end
 
   # Her, her panel, her witness; the room leaves her out (the witness,

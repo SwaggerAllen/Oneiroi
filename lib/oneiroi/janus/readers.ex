@@ -78,23 +78,23 @@ defmodule Oneiroi.Janus.Readers do
 
   # Who does not read it, said beside who does: the boundary is the point.
   @never Map.merge(Map.new(@steps, &{&1, "never the house beyond them"}), %{
-    "deliberation" => "never her, and never the house beyond them",
-    "channel" => "never the house beyond them",
-    "packet" =>
-      "nobody else reads its words, her witness included (he sees that a draft exists and when); the nominee reads its last draft, with C0, from its nomination until its attempt ends: its reading, the encounter's first note to it, and its seat (janus#136, #137)",
-    "judging" =>
-      "nobody else reads its words; the judgments recorded from it reach the panel's room once judging closes, and an argued one reaches her, attributed, after the room",
-    "encounter" =>
-      "each side speaks in a thread of its own, its words carried whole to the other; nobody else reads it, and at its end it is filed in her own repository as it happened"
-  })
+           "deliberation" => "never her, and never the house beyond them",
+           "channel" => "never the house beyond them",
+           "packet" =>
+             "nobody else reads its words, her witness included (he sees that a draft exists and when); the nominee reads its last draft, with C0, from its nomination until its attempt ends: its reading, the encounter's first note to it, and its seat (janus#136, #137)",
+           "judging" =>
+             "nobody else reads its words; the judgments recorded from it reach the panel's room once judging closes, and an argued one reaches her, attributed, after the room",
+           "encounter" =>
+             "each side speaks in a thread of its own, its words carried whole to the other; nobody else reads it, and at its end it is filed in her own repository as it happened"
+         })
 
   @where Map.merge(@step_where, %{
-    "deliberation" => "the panel's room",
-    "channel" => "the channel between her and her panel",
-    "packet" => "her sealed packet thread",
-    "judging" => "a sealed judging thread",
-    "encounter" => "the encounter"
-  })
+           "deliberation" => "the panel's room",
+           "channel" => "the channel between her and her panel",
+           "packet" => "her sealed packet thread",
+           "judging" => "a sealed judging thread",
+           "encounter" => "the encounter"
+         })
 
   @doc "Every step with a thread of its own in her workspace (janus#138), in the walk's order."
   @spec steps() :: [String.t()]

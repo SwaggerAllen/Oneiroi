@@ -9,6 +9,8 @@ defmodule OneiroiWeb.SnapshotRoutesTest do
   # Sync: reads and writes the event store's snapshots across streams, one log for every test, never rolled back.
   use OneiroiWeb.ConnCase, async: false
 
+  import OpenApiSpex.TestAssertions
+
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Fixtures
@@ -21,7 +23,10 @@ defmodule OneiroiWeb.SnapshotRoutesTest do
     resident = Fixtures.resident!(other)
     witness = Actor.new(:witness, other.id)
     :ok = AgathosDaimon.write_file(resident.id, "GOALS.md", "Words of hers.", %{}, witness)
-    {:ok, op_token, _} = Oneiroi.Gaia.issue_token(founder.id, "t", Actor.new(:witness, founder.id))
+
+    {:ok, op_token, _} =
+      Oneiroi.Gaia.issue_token(founder.id, "t", Actor.new(:witness, founder.id))
+
     {:ok, w_token, _} = Oneiroi.Gaia.issue_token(other.id, "t", witness)
     {:ok, op: op_token, op_id: founder.id, witness: w_token, id: resident.id}
   end
@@ -47,6 +52,7 @@ defmodule OneiroiWeb.SnapshotRoutesTest do
 
     assert id == ctx.id
     assert is_integer(ms)
+    assert_schema(body, "SnapshotVerify", OneiroiWeb.ApiSpec.spec())
     refute Jason.encode!(body) =~ "Words of hers"
   end
 
@@ -63,6 +69,7 @@ defmodule OneiroiWeb.SnapshotRoutesTest do
            } = body
 
     assert is_integer(v) and v > 0
+    assert_schema(body, "SnapshotRebuild", OneiroiWeb.ApiSpec.spec())
 
     assert [%{action: "snapshot_rebuilt", by: by, facts: facts}] =
              Oneiroi.Apsu.ops_actions(ctx.id)

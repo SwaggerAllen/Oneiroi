@@ -8,13 +8,13 @@ defmodule Oneiroi.Repo.Migrations.ApsuOpsAction do
   def change do
     projection :apsu_ops_action, scope: :platform do
       add(:id, :bigserial, primary_key: true)
-      add(:action, :string, null: false)
-      add(:subject, :string, null: false)
+      add(:kind, :string, null: false)
+      add(:subject_id, :string, null: false)
       add(:facts, :map, null: false, default: %{})
-      add(:by, :string, null: false)
+      add(:done_by, :string, null: false)
       add(:at, :utc_datetime_usec, null: false)
     end
 
-    create(index(:apsu_ops_action, [:subject, :at]))
+    create(index(:apsu_ops_action, [:subject_id, :at]))
   end
 end

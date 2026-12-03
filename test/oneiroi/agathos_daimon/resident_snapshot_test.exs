@@ -211,7 +211,10 @@ defmodule Oneiroi.AgathosDaimon.ResidentSnapshotTest do
   test "a rebuild stops her running aggregate, so its next command reads the fresh snapshot" do
     r = lived()
     _ = state(r.id)
-    [{pid, _}] = Registry.lookup(Oneiroi.Commanded.LocalRegistry, {Oneiroi.Commanded, Resident, r.uuid})
+
+    [{pid, _}] =
+      Registry.lookup(Oneiroi.Commanded.LocalRegistry, {Oneiroi.Commanded, Resident, r.uuid})
+
     ref = Process.monitor(pid)
 
     assert {:ok, %{recorded_version: at}} = AgathosDaimon.rebuild_snapshot(r.id)

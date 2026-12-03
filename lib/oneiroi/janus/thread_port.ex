@@ -34,7 +34,6 @@ defmodule Oneiroi.Janus.ThreadPort do
   alias Oneiroi.Janus.Successions
   alias Oneiroi.Scope
 
-
   @impl true
   def order(workspace_id, thread, author) do
     if step(thread) && open?(workspace_id, thread) do

@@ -23,7 +23,8 @@ defmodule OneiroiWeb.OpsJSON do
 
   @doc "A verify's answer, as the route renders it."
   @spec verify(map()) :: map()
-  def verify(v), do: Map.take(v, ~w(resident_id snapshot head events_folded ms matches differences)a)
+  def verify(v),
+    do: Map.take(v, ~w(resident_id snapshot head events_folded ms matches differences)a)
 
   @doc "A rebuild's answer, as the route renders it."
   @spec rebuild(map()) :: map()

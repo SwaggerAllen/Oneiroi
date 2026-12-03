@@ -32,6 +32,7 @@ defmodule Oneiroi.Janus.Successions do
   alias Oneiroi.Janus.Readiness
   alias Oneiroi.Janus.Rites
   alias Oneiroi.Janus.Steps
+  alias Oneiroi.Janus.Steps.Encounter
   alias Oneiroi.Janus.Steps.Next
   alias Oneiroi.Janus.Store
   alias Oneiroi.Janus.Succession
@@ -995,7 +996,7 @@ defmodule Oneiroi.Janus.Successions do
             "The nominee's reading wake failed: #{name}'s succession ##{episode}, attempt #{attempt}",
           why:
             "The nominee (#{model || "the copy"}) was woken to read C0 and her packet before it is asked to join, and that turn failed (#{kind}). The copy has not been shown them: a failed turn keeps no note (brain#45) and the wake runs once (janus#56), though the disclosure log records the serving. Once the encounter is underway, her witness's turn there serves the reading again (janus#136); before the nominee joins, nothing resends it.",
-          key: Oneiroi.Janus.Steps.Encounter.reading_key(resident_id, episode, attempt)
+          key: Encounter.reading_key(resident_id, episode, attempt)
         },
         "platform"
       )

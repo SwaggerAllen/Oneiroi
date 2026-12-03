@@ -31,6 +31,7 @@ defmodule Oneiroi.AgathosDaimon.ResidentSnapshot do
   are the struct's own.
   """
 
+  alias Commanded.Aggregates.Aggregate
   alias Commanded.EventStore.SnapshotData
   alias Oneiroi.AgathosDaimon.Error
   alias Oneiroi.AgathosDaimon.Resident
@@ -224,7 +225,8 @@ defmodule Oneiroi.AgathosDaimon.ResidentSnapshot do
           error:
             if(shape == version,
               do: nil,
-              else: "written in shape #{shape}, read in shape #{version}: the aggregate ignores it"
+              else:
+                "written in shape #{shape}, read in shape #{version}: the aggregate ignores it"
             ),
           state: state
         }
@@ -266,7 +268,11 @@ defmodule Oneiroi.AgathosDaimon.ResidentSnapshot do
         {%Resident{}, 0, 0, if(at, do: %Resident{})}
 
       events ->
-        Enum.reduce(events, {%Resident{}, 0, 0, if(at == 0, do: %Resident{})}, &fold_one(&1, &2, at))
+        Enum.reduce(
+          events,
+          {%Resident{}, 0, 0, if(at == 0, do: %Resident{})},
+          &fold_one(&1, &2, at)
+        )
     end
   end
 
@@ -288,7 +294,8 @@ defmodule Oneiroi.AgathosDaimon.ResidentSnapshot do
         :ok
 
       {:error, reason} ->
-        {:error, Error.caught(:agathos_daimon_snapshot_failed, :agathos_daimon_snapshot_delete, reason)}
+        {:error,
+         Error.caught(:agathos_daimon_snapshot_failed, :agathos_daimon_snapshot_delete, reason)}
     end
   end
 
@@ -296,7 +303,7 @@ defmodule Oneiroi.AgathosDaimon.ResidentSnapshot do
   # the next command starts it again from the fresh snapshot. One not
   # running, or stopping as it is asked, is stopped already.
   defp stop(uuid) do
-    Commanded.Aggregates.Aggregate.shutdown(@app, Resident, uuid)
+    Aggregate.shutdown(@app, Resident, uuid)
   catch
     # oneiroi:allow error_site: an aggregate that is not running is the state this asks for
     :exit, _gone -> :ok
@@ -309,15 +316,15 @@ defmodule Oneiroi.AgathosDaimon.ResidentSnapshot do
       rebuilt
       |> Map.from_struct()
       |> Enum.reject(fn {k, v} -> Map.get(snapped, k) == v end)
-      |> Enum.map(fn {k, v} -> %{field: Atom.to_string(k), detail: detail(v, Map.get(snapped, k))} end)
+      |> Enum.map(fn {k, v} ->
+        %{field: Atom.to_string(k), detail: detail(v, Map.get(snapped, k))}
+      end)
 
     {differences == [], differences}
   end
 
   defp compare(%{decodes: true}, nil),
-    do:
-      {false,
-       [%{field: "version", detail: "the snapshot's version is past her stream's head"}]}
+    do: {false, [%{field: "version", detail: "the snapshot's version is past her stream's head"}]}
 
   defp compare(_saved, _rebuilt), do: {nil, []}
 

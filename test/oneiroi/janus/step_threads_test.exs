@@ -192,7 +192,9 @@ defmodule Oneiroi.Janus.StepThreadsTest do
     assert {:ok, %{kind: "remark"}} = say(ctx, "pool", "Still talking.", "all", ctx.andrew)
 
     Scope.resident(ctx.id, fn ->
-      Repo.update_all(Store.Succession, set: [state: "rolled_forward", ended_at: DateTime.utc_now()])
+      Repo.update_all(Store.Succession,
+        set: [state: "rolled_forward", ended_at: DateTime.utc_now()]
+      )
     end)
 
     for step <- ["pool", "outcome"] do

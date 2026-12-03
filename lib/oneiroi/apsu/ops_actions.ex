@@ -20,7 +20,7 @@ defmodule Oneiroi.Apsu.OpsActions do
       when is_binary(action) and is_binary(subject) and is_map(facts) and is_binary(by) do
     Scope.platform(fn ->
       Repo.insert_all("apsu_ops_action", [
-        %{action: action, subject: subject, facts: facts, by: by, at: Clock.now()}
+        %{kind: action, subject_id: subject, facts: facts, done_by: by, at: Clock.now()}
       ])
     end)
 
@@ -33,10 +33,16 @@ defmodule Oneiroi.Apsu.OpsActions do
     Scope.platform(fn ->
       Repo.all(
         from(a in "apsu_ops_action",
-          where: a.subject == ^subject,
+          where: a.subject_id == ^subject,
           order_by: [desc: a.id],
           limit: ^limit,
-          select: %{action: a.action, subject: a.subject, facts: a.facts, by: a.by, at: a.at}
+          select: %{
+            action: a.kind,
+            subject: a.subject_id,
+            facts: a.facts,
+            by: a.done_by,
+            at: a.at
+          }
         )
       )
     end)
