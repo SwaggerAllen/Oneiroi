@@ -376,6 +376,10 @@ features:
     feature: "Status and ops page for self-hosters"
     today: "partly built: `/health` over the roster (apsu#5); each subscription's lag behind the log on `GET /v1/ops/subscriptions`, information and never a gate (apsu#40); a resident's snapshot verified against her whole stream, by shape and size, and rebuilt with her running aggregate stopped, from the operator's routes, the rebuild an ops line (agathos-daimon#70, #71, apsu#52), beside every resident on the platform by household, names only (apsu#53); the status page not yet"
     system: "platform"
+  - id: F88
+    feature: "Consent-centred access to resident content for platform debugging (db-access-consent): signed closed requests, custody in encrypted buffers, receipts, then a fresh narrow ask, unanimous grant and gated release"
+    today: "partly built: phase 1, custody, validation and the receipts spine (ladon#1 to #13); the ask, consent, grant, gate, mailbox and emergency path not yet, waiting on the open questions (ladon#12)"
+    system: "custody"
   - id: F52
     feature: "Lily in the Claude Code UI"
     today: "built (agathos-daimon#16, brain#42, kumbukumbu#26, #40, #48: letters wake the open session; `sdk/claude-code/`); a resident's writing room, the same plugin set up for writing and research under a configuration of her own, so two residents share a machine (dioscuri#7); both it and the reader set up from Connections by the same token and one command for every resident (dioscuri#8)"
