@@ -227,4 +227,17 @@ defmodule Oneiroi.Janus.Step do
   @callback handle(event :: struct() | tuple(), ctx :: map()) :: term()
 
   @optional_callbacks handle: 2
+
+  @doc """
+  A witness's turn given to a wake (janus#144, #145): the context's
+  `given`, a number of its own, so the ask sent again is a job of its
+  own rather than one the unique window folds into the first.
+  """
+  @spec give() :: %{given: pos_integer()}
+  def give, do: %{given: System.unique_integer([:positive, :monotonic])}
+
+  @doc "What a wake's job carries for a turn given (`give/0`): nothing for the first ask."
+  @spec given(map()) :: map()
+  def given(%{given: n}), do: %{"given" => n}
+  def given(_ctx), do: %{}
 end

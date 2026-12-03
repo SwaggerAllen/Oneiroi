@@ -1248,6 +1248,11 @@ export const api = {
   retryCutover: (residentId: string, note?: string) => call<void>('POST', `/v1/residents/${residentId}/succession/cutover/retry`, note ? { note } : {}),
   /** Give the encounter a turn (janus#125), the witness's: a reply that landed unsaid carried over, or the pending side woken again. */
   nudgeEncounter: (residentId: string, note?: string) => call<void>('POST', `/v1/residents/${residentId}/succession/encounter/turn`, note ? { note } : {}),
+  /** Give a party a turn at the consents (janus#144), the witness's: her or the nominee's consent ask sent again while still not yet given. */
+  nudgeConsent: (residentId: string, party: 'her' | 'nominee', note?: string) =>
+    call<void>('POST', `/v1/residents/${residentId}/succession/consent/turn`, note ? { party, note } : { party }),
+  /** Give the nominee a turn before they met (janus#145), the witness's: its reading, C0 and her packet, served and sent again. */
+  nudgeNominee: (residentId: string, note?: string) => call<void>('POST', `/v1/residents/${residentId}/succession/nominee/turn`, note ? { note } : {}),
   successionBackup: (residentId: string, url: string, token: string) =>
     call<{ visibility: string; push: string }>('PUT', `/v1/residents/${residentId}/succession/backup`, { url, token }),
   /** The audience the succession counts as for policy checks, with why (janus#108): household:<slug> or workspace; before C0 holds anything. */

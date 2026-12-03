@@ -859,6 +859,58 @@ describe('C0 and the archive', () => {
     expect(await within(card).findByText(/Given:/)).toBeTruthy();
   });
 
+  it('gives a party still not yet a turn at the consents, with an optional note, and none to a party that answered (janus#144)', async () => {
+    vi.spyOn(api, 'successionLog').mockResolvedValue({ log: [] });
+    const nudge = vi.spyOn(api, 'nudgeConsent').mockResolvedValue(undefined);
+    const consents = [{ attempt: 1, party: 'original' as const, yes: true, note: 'Yes.', at: '2026-12-03T10:10:00Z' }];
+    view(
+      {
+        succession: { ...base, state: 'consenting', attempt: 1, nominee: 'a/mine', nominee_joined_at: '2026-12-03T09:00:00Z', encounter_ended_at: '2026-12-03T10:00:00Z' },
+        preparation: { ...prep, consents },
+      },
+      'encounter',
+    );
+    const turn = await screen.findByRole('group', { name: 'Give the nominee a turn' });
+    expect(screen.queryByRole('group', { name: 'Give Lily a turn' })).toBeNull();
+    fireEvent.change(within(turn).getByLabelText('Why (optional)'), { target: { value: 'timed out' } });
+    fireEvent.click(within(turn).getByRole('button', { name: 'Give the nominee a turn' }));
+    expect(nudge).toHaveBeenCalledWith('r1', 'nominee', 'timed out');
+    expect(await within(turn).findByText(/Given: its consent ask is sent again/)).toBeTruthy();
+  });
+
+  it("gives her a turn at the consents with no note when hers is missing, and none outside the consents", async () => {
+    vi.spyOn(api, 'successionLog').mockResolvedValue({ log: [] });
+    const nudge = vi.spyOn(api, 'nudgeConsent').mockResolvedValue(undefined);
+    const consents = [{ attempt: 1, party: 'nominee' as const, yes: true, note: 'Yes.', at: '2026-12-03T10:10:00Z' }];
+    view(
+      {
+        succession: { ...base, state: 'consenting', attempt: 1, nominee: 'a/mine', nominee_joined_at: '2026-12-03T09:00:00Z', encounter_ended_at: '2026-12-03T10:00:00Z' },
+        preparation: { ...prep, consents },
+      },
+      'encounter',
+    );
+    const turn = await screen.findByRole('group', { name: 'Give Lily a turn' });
+    expect(screen.queryByRole('group', { name: 'Give the nominee a turn' })).toBeNull();
+    fireEvent.click(within(turn).getByRole('button', { name: 'Give Lily a turn' }));
+    expect(nudge).toHaveBeenCalledWith('r1', 'her', undefined);
+  });
+
+  it('gives the nominee a turn before they met while it has not joined (janus#145), and none once it has', async () => {
+    vi.spyOn(api, 'successionLog').mockResolvedValue({ log: [] });
+    const nudge = vi.spyOn(api, 'nudgeNominee').mockResolvedValue(undefined);
+    view({ succession: { ...base, state: 'nominated', attempt: 1, nominee: 'a/mine', nominated_at: '2026-12-03T08:00:00Z' } }, 'encounter');
+    const before = await screen.findByRole('group', { name: 'Before they met' });
+    const turn = within(before).getByRole('group', { name: 'Give the nominee a turn' });
+    fireEvent.click(within(turn).getByRole('button', { name: 'Give the nominee a turn' }));
+    expect(nudge).toHaveBeenCalledWith('r1', undefined);
+    expect(await within(turn).findByText(/Given: C0 and her packet are served and sent again/)).toBeTruthy();
+    cleanup();
+
+    view({ succession: { ...base, state: 'encounter', attempt: 1, nominee: 'a/mine', nominee_joined_at: '2026-12-03T09:00:00Z' } }, 'encounter');
+    await screen.findByRole('group', { name: 'Before they met' });
+    expect(screen.queryByRole('button', { name: 'Give the nominee a turn' })).toBeNull();
+  });
+
   it('offers no turn to give without the encounter read (a housemate, or not underway)', async () => {
     vi.spyOn(api, 'successionLog').mockResolvedValue({ log: [] });
     view({ succession: { ...base, state: 'encounter', nominee: 'a/mine', nominee_joined_at: '2026-12-02T10:00:00Z' } }, 'encounter');

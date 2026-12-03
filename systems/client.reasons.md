@@ -29,3 +29,6 @@ Screens with their own bottom tabs had no easy way back to her chat, and the suc
 
 ## #22
 Inside the succession, search, the bell and settings answer for the resident's whole life, not for this process; the disclosure log and her side had sat at the foot of the overview, unvisited. The header saying "Succession" under her name says which workspace you are in, the dry run's mark stays on every page there, and the menu gathers what belongs to the whole succession and to no one step.
+
+## #28
+The witness sees a "not yet" that will never change on its own, since nothing retries a wake; the way to ask again belongs beside it, where the stuck party shows, and the note says why for the record as the encounter's turn does.

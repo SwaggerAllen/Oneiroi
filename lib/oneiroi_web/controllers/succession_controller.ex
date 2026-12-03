@@ -36,7 +36,9 @@ defmodule OneiroiWeb.SuccessionController do
     :log,
     :retry_fork,
     :retry_cutover,
-    :nudge_encounter
+    :nudge_encounter,
+    :nudge_consent,
+    :nudge_nominee
   ]
   # A room post's fields, a correction's own among them (janus#121).
   @post_fields [
@@ -435,6 +437,59 @@ defmodule OneiroiWeb.SuccessionController do
       end
 
     respond(conn, Janus.nudge_encounter(id, note, actor(conn)))
+  end
+
+  operation(:nudge_consent,
+    summary:
+      "Give a party a turn at the consents (janus#144), her witness's: her or the nominee's consent ask sent again; refused outside the consents, for anyone else, for a party not one of the two, or one already answered",
+    parameters: [id: [in: :path, type: :string]],
+    request_body:
+      {"whose turn, and why", "application/json",
+       %Schema{
+         type: :object,
+         required: [:party],
+         properties: %{
+           party: %Schema{type: :string, enum: ["her", "nominee"]},
+           note: %Schema{type: :string}
+         }
+       }},
+    responses: [no_content: "given"]
+  )
+
+  def nudge_consent(conn, %{"id" => id} = params) do
+    respond(
+      conn,
+      Janus.nudge_consent(
+        id,
+        to_string(params["party"] || ""),
+        given_note(params, "a turn given at the consents"),
+        actor(conn)
+      )
+    )
+  end
+
+  operation(:nudge_nominee,
+    summary:
+      "Give the nominee a turn before they met (janus#145), her witness's: its reading, C0 and her packet, served and sent again; refused unless it has neither joined nor declined, or for anyone else",
+    parameters: [id: [in: :path, type: :string]],
+    request_body:
+      {"why, optional", "application/json",
+       %Schema{type: :object, properties: %{note: %Schema{type: :string}}}},
+    responses: [no_content: "given"]
+  )
+
+  def nudge_nominee(conn, %{"id" => id} = params),
+    do:
+      respond(
+        conn,
+        Janus.nudge_nominee(id, given_note(params, "the nominee given a turn"), actor(conn))
+      )
+
+  defp given_note(params, fallback) do
+    case params["note"] do
+      note when is_binary(note) and note != "" -> note
+      _none -> fallback
+    end
   end
 
   operation(:backup,

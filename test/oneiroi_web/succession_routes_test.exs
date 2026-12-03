@@ -340,4 +340,34 @@ defmodule OneiroiWeb.SuccessionRoutesTest do
 
     ctx |> conn_for() |> post(base <> "/encounter/turn", %{note: "stuck"}) |> response(204)
   end
+
+  @tag at: :nominated, opts: [solo: false, catalog: 3]
+  test "the witness gives the nominee a turn before they met, and none at the consents yet (janus#144, #145)",
+       ctx do
+    base = "/v1/residents/#{ctx.id}/succession"
+
+    assert %{"error" => %{"kind" => "janus_stage"}} =
+             ctx
+             |> conn_for()
+             |> post(base <> "/consent/turn", %{party: "nominee"})
+             |> json_response(422)
+
+    ctx |> conn_for() |> post(base <> "/nominee/turn", %{note: "timed out"}) |> response(204)
+  end
+
+  @tag at: :consenting, opts: [solo: false, catalog: 3]
+  test "the witness gives a party still not yet a turn at the consents, and none before they met (janus#144, #145)",
+       ctx do
+    base = "/v1/residents/#{ctx.id}/succession"
+
+    assert %{"error" => %{"kind" => "janus_stage"}} =
+             ctx |> conn_for() |> post(base <> "/nominee/turn", %{}) |> json_response(422)
+
+    ctx
+    |> conn_for()
+    |> post(base <> "/consent/turn", %{party: "nominee", note: "timed out"})
+    |> response(204)
+
+    ctx |> conn_for() |> post(base <> "/consent/turn", %{party: "her"}) |> response(204)
+  end
 end

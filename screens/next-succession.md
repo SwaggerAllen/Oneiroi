@@ -424,6 +424,13 @@ The witness's rulings the screens hold to:
   when both sides passed in a row, and the note says so (janus#135);
   Before they met's first row says C0 and her packet were **served** to
   the nominee, the log's serving, not proof they were read (janus#136).
+  While a party's consent is still not yet at the consents, the witness
+  has **Give the nominee a turn** or **Give <her name> a turn** beside it,
+  with an optional note: that party's consent ask is sent again
+  (janus#144). Before they met is open while the nominee has neither
+  joined nor declined, with **Give the nominee a turn**: C0 and her
+  packet are served and sent again, a second serving in the log
+  (janus#145; client#28).
 - **Farewell** (`farewell`). At the top, the farewell and, for you if
   included, your goodbye; folded, Goodbyes and The last wake. Since when, until when, her
   cadence, whom she included; for you if included, **Go to her chat**

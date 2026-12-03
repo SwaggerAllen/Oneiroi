@@ -26,6 +26,15 @@ export const EncounterConsented: Story = {
   parameters: env({ api: reads(nominated) }),
   render: (a) => <Encounter {...a} />,
 };
+// The nominee's consent turn timed out (janus#144): a turn to give beside its "not yet".
+export const ConsentTurnToGive: Story = {
+  args: {
+    s: at('consenting', { nominee: 'a/mine', nominee_joined_at: 'x', encounter_ended_at: '2026-11-30T09:00:00Z', attempt: 1 }),
+    p: { ...prep, consents: [{ attempt: 1, party: 'original', yes: true, note: 'Yes.', at: '2026-11-30T09:20:00Z' }] },
+  },
+  parameters: env({ api: reads(nominated) }),
+  render: (a) => <Encounter {...a} />,
+};
 export const FarewellFinalAsked: Story = {
   args: { s: at('farewell', { nominee: 'a/mine', farewell_opened_at: '2026-11-30T08:00:00Z', final_asked_at: '2026-12-03T08:00:00Z' }), p: { ...prep, goodbyes: [{ party: 'witness:a1', at: '2026-12-01T08:00:00Z' }] } },
   parameters: env({ api: reads(nominated) }),

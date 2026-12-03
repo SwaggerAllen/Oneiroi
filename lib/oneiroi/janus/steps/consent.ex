@@ -24,7 +24,7 @@ defmodule Oneiroi.Janus.Steps.Consent do
     %Step{
       key: :consent,
       open?: &(&1.state == "consenting"),
-      handles: [Events.EncounterEnded],
+      handles: [Events.EncounterEnded, Events.ConsentNudged],
       wakes: [
         # Each standing while the consents of this attempt are still
         # open (janus#81) and its own party's is not yet given (janus#115):
@@ -37,6 +37,7 @@ defmodule Oneiroi.Janus.Steps.Consent do
           tag: "consent:",
           for: &"consent:original:#{&1.event.attempt || 0}",
           note: &hers/1,
+          args: &Step.given/1,
           stands: &consenting?/2
         },
         %Wake{
@@ -46,6 +47,7 @@ defmodule Oneiroi.Janus.Steps.Consent do
           tag: "consent:",
           for: &"consent:nominee:#{&1.event.attempt || 0}",
           note: fn _ctx -> nominee() end,
+          args: &Step.given/1,
           stands: &consenting?/2
         }
       ],
@@ -84,6 +86,14 @@ defmodule Oneiroi.Janus.Steps.Consent do
     ctx.send.(:hers, %{})
     ctx.send.(:nominee, %{})
   end
+
+  # Her witness gives a party a turn (janus#144): its own ask again,
+  # standing as the first did while its consent is not yet given.
+  def handle(%Events.ConsentNudged{party: "original"}, ctx),
+    do: ctx.send.(:hers, Step.give())
+
+  def handle(%Events.ConsentNudged{party: "nominee"}, ctx),
+    do: ctx.send.(:nominee, Step.give())
 
   def handle({:turn_ended, _for, _args}, _ctx), do: :ok
 
