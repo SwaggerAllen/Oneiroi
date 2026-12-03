@@ -422,3 +422,9 @@ A button that answers 403 to whoever presses it is a promise the screen does not
 
 ## #147
 The operator's queue reached the wrong person: the one who could act on a reading that failed is her witness, on the page where the nominee's answer is awaited, with the give-a-turn button beside it. A failure recorded as an event on her succession clears itself by the acts that make it past (a join, a decline, a turn given, a new attempt), where an operator item needed clearing code of its own; its kind, read from beneath the brain's wrapper, lets the screen say the cause (out of credits) rather than "a turn failed".
+
+## #148
+A consent is about the encounter just had, and the turn that answers it should be able to read it. Her main chat holds none of the encounter (#19), so an ask there was answered by a self that could not see the meeting had happened: on attempt 3 she refused in the main chat on the ground that the encounter never ran, a minute after consenting in the encounter thread. Asking in the side's own encounter thread puts the ask beside what it asks about; the main chat stays the fallback for a side that never had a thread, so no ask is lost.
+
+## #149
+An answer that says "recorded" when nothing was recorded is worse than a refusal: on attempt 3 it told her a no had stopped the attempt while her yes stood and the farewell opened, and she wrote a journal note, a bookmark, a state line and a letter on the strength of it. A refusal that names the check (janus#89, sunna#130) tells her the truth the first time, and nothing about the consent rule changes.

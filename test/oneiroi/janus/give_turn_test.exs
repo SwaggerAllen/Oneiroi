@@ -33,7 +33,7 @@ defmodule Oneiroi.Janus.GiveTurnTest do
   defp check(error), do: inspect(error)
 
   describe "a turn at the consents (janus#144)" do
-    test "the nominee's consent ask is sent again to the copy's main conversation, as the first was" do
+    test "the nominee's consent ask is sent again to the copy's encounter thread, as the first was" do
       ctx = Succession.at(:consenting)
       id = ctx.id
       copy = Janus.succession(id).copy_id
@@ -44,13 +44,15 @@ defmodule Oneiroi.Janus.GiveTurnTest do
       assert [^first, again] = wakes(copy, "consent:nominee:1")
       assert again["note"] == first["note"]
       assert again["note"] =~ "succession_consent yes or no"
-      refute Map.has_key?(again, "session")
+      # Its encounter thread, where the first went (janus#148).
+      assert is_binary(first["session"])
+      assert again["session"] == first["session"]
       assert again["of"] == id
       # Hers is not sent again: only the party named.
       assert [_one] = wakes(id, "consent:original:1")
     end
 
-    test "her consent ask is sent again to her main conversation" do
+    test "her consent ask is sent again to her encounter thread" do
       ctx = Succession.at(:consenting)
       id = ctx.id
       assert [first] = wakes(id, "consent:original:1")
@@ -59,6 +61,8 @@ defmodule Oneiroi.Janus.GiveTurnTest do
 
       assert [^first, again] = wakes(id, "consent:original:1")
       assert again["note"] =~ "Do you consent to"
+      assert is_binary(first["session"])
+      assert again["session"] == first["session"]
     end
 
     test "refused for anyone but her witness, a party not one of the two, a party that answered, and outside the consents" do

@@ -385,7 +385,7 @@
     resident: "<lily>",
     of: "<lily>",
     for: "consent:original:1",
-    session: nil,
+    session: "<session 4>",
     kind: nil,
     note:
       {"40fbd664b994d3f03265d54bb4fe9a78e7124d5d89ec96beed0b024fa428c983",
@@ -396,7 +396,7 @@
     resident: "<copy>",
     of: "<lily>",
     for: "consent:nominee:1",
-    session: nil,
+    session: "<session 5>",
     kind: nil,
     note:
       {"5254b8425858f262ee9fb0111a1da69c547953b5c29c38402f9350567ef285aa",

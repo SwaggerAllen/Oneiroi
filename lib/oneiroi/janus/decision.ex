@@ -565,8 +565,14 @@ defmodule Oneiroi.Janus.Decision do
       is_nil(who) ->
         {:error, Error.new(:janus_not_yours, :janus_consent_actor)}
 
+      # Given once, never changed, and never answered as if recorded
+      # (janus#149).
       Map.has_key?(cur.consents, who) ->
-        []
+        {:error,
+         Error.new(:janus_consent_given, :janus_consent_given,
+           party: who,
+           given: if(cur.consents[who], do: "yes", else: "no")
+         )}
 
       c.yes != true ->
         [

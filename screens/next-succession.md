@@ -452,8 +452,8 @@ The witness's rulings the screens hold to:
   the nominee, the log's serving, not proof they were read (janus#136).
   While a party's consent is still not yet at the consents, the witness
   has **Give the nominee a turn** or **Give <her name> a turn** beside it,
-  with an optional note: that party's consent ask is sent again
-  (janus#144). Before they met is open while the nominee has neither
+  with an optional note: that party's consent ask is sent again, to its
+  encounter thread as the first was (janus#144, janus#148). Before they met is open while the nominee has neither
   joined nor declined, with **Give the nominee a turn**: C0 and her
   packet are served and sent again, a second serving in the log
   (janus#145; client#28). When the nominee's reading turn failed
