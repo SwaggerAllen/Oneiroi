@@ -15,7 +15,8 @@ defmodule Oneiroi.Nisaba.Commands do
         :prompt_tokens,
         :completion_tokens,
         :cost_nanos,
-        :estimated
+        :estimated,
+        :runtime
       ]
   end
 end

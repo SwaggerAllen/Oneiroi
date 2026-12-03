@@ -518,7 +518,7 @@ export interface ModelCounts {
 export interface NeedsYouEntry {
   /** What its kind's source says of it; each key on some kinds alone. */
   about: { account?: string; act?: string | null; approvable?: boolean; artifact?: string | null; ask?: string | null; by?: string | null; change?: string; conversation?: string | null; dry_run?: boolean; failures?: ({ failed_at: string; session_key: string; turn_ref: string; })[]; household?: string | null; key?: string; kind?: string; note?: string | null; page?: string; platform?: string; project?: string; reason?: string; retry?: string; seeds?: { ground: string; resident: string; witness: string; }; session_key?: string | null; subject?: string; task?: number | null; task_title?: string; title?: string | null; to?: string; type?: string; what?: string; words?: string; };
-  kind: 'reply_to_approve' | 'reply_to_send' | 'ask' | 'piece_to_review' | 'piece_to_publish' | 'plugin_proposal' | 'kind_gate_proposal' | 'theme_proposal' | 'notifications' | 'provider_credits' | 'turn_failed' | 'contract_to_answer' | 'remote_public' | 'activity' | 'work_stopped' | 'succession_envelope' | 'succession_backup' | 'succession_ready' | 'succession_judge' | 'succession_results' | 'succession_room' | 'succession_question' | 'succession_goodbye' | 'succession_screening_failed';
+  kind: 'reply_to_approve' | 'reply_to_send' | 'ask' | 'piece_to_review' | 'piece_to_publish' | 'plugin_proposal' | 'kind_gate_proposal' | 'theme_proposal' | 'notifications' | 'provider_credits' | 'turn_failed' | 'contract_to_answer' | 'remote_public' | 'activity' | 'work_stopped' | 'succession_envelope' | 'succession_backup' | 'succession_ready' | 'succession_judge' | 'succession_results' | 'succession_room' | 'succession_question' | 'succession_goodbye' | 'succession_screening_failed' | 'runner';
   long: boolean;
   ref: number | string;
   screen: 'inbox' | 'agreement' | 'kinds' | 'theme' | 'settings' | 'chat' | 'queue' | 'succession';
@@ -1028,8 +1028,8 @@ export interface ResidentRuntime {
   backend: 'claude-code' | 'codex';
   /** Whether her pinned model can run on a runner, and why not when it cannot (an Anthropic model only, brain#154). */
   eligible: { reason?: string | null; runner: boolean; };
-  /** While the runner is offline: `dont_accept` refuses the witness's messages and holds wakes; `hold` queues both; `fall_back` runs them on the platform's API, metered (brain#158). */
-  offline: 'dont_accept' | 'hold' | 'fall_back';
+  /** While the runner is offline or at its plan's limit: `dont_accept` refuses the witness's messages and holds every wake until it is back; `fall_back` runs them on the platform's API, metered (brain#158, #160). */
+  offline: 'dont_accept' | 'fall_back';
   runner: { backend_version?: string | null; held: number; last_seen_at: string | null; limited_until?: string | null; online: boolean; };
   runtime: 'platform' | 'runner';
 }
@@ -1037,7 +1037,7 @@ export interface ResidentRuntime {
 /** Her witness sets her runtime (brain#154). `runner` is refused for a model that is not Anthropic's, by name. */
 export interface ResidentRuntimeSet {
   backend?: 'claude-code' | 'codex';
-  offline?: 'dont_accept' | 'hold' | 'fall_back';
+  offline?: 'dont_accept' | 'fall_back';
   runtime: 'platform' | 'runner';
 }
 
@@ -1234,7 +1234,7 @@ export interface RunnerComplete {
   said?: string[];
   /** the daemon ended the run at her safe word */
   stopped?: 'ouroboros' | null;
-  /** what the backend reported, kept for reading; the ledger's cost is zero */
+  /** what the backend reported: kept on the ledger line, and priced at the catalog's API price for the version that ran, counted against her budgets (brain#160) */
   usage?: { duration_ms?: number; input_tokens?: number; output_tokens?: number; };
 }
 
@@ -1283,12 +1283,12 @@ export interface RunnerStatus {
 export interface RunnerTurn {
   /** a wake answered in its job (an encounter's relay, the farewell's last ask): when the job stops waiting */
   answer_by?: string | null;
-  /** the same model as the backend names it (brain#154) */
+  /** the same version as the backend names it (brain#154) */
   backend_model: string;
   kind: 'chat' | 'wake';
   /** when the lease lapses unless extended */
   lease_expires_at: string;
-  /** her pinned model, as the platform names it */
+  /** the exact version that runs, as the platform names it: her pin, or the version the catalog resolves a floating pin to (brain#160) */
   model: string;
   /** chat, or the wake's purpose as the platform names it (a check-in, a letter, a round, free time, a succession step) */
   purpose: string;

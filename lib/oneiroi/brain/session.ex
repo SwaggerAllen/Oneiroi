@@ -223,6 +223,7 @@ defmodule Oneiroi.Brain.Session do
           |> Keyword.delete(:domain)
           |> Keyword.put(:turn_ref, item.ref)
           |> Keyword.put(:earlier, Enum.map(Enum.drop(batch, -1), &said/1))
+          |> answered(item)
 
         # The batch's domain is its newest message's that named one.
         domain = batch |> Enum.filter(&Keyword.has_key?(&1.opts, :domain)) |> List.last()
@@ -241,6 +242,18 @@ defmodule Oneiroi.Brain.Session do
         %{state | running: nil}
     end
   end
+
+  # A caller waiting on the turn stops waiting at the turn timeout: a
+  # runner is told when (brain#156, `answer_by`).
+  defp answered(opts, %{from: nil}), do: opts
+
+  defp answered(opts, _item),
+    do:
+      Keyword.put(
+        opts,
+        :answer_by,
+        DateTime.add(Clock.now(), Config.fetch!(:brain, :turn_timeout_ms), :millisecond)
+      )
 
   # A turn is a unit of work the span collector times (apsu#26).
   defp timed_turn(id, key, item, last, opts, domain) do

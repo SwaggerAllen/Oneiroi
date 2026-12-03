@@ -61,6 +61,9 @@ config :oneiroi,
           # Compaction is off in production (brain#60); the suite keeps it on
           # so the compaction tests hold, and the truncation tests turn it off.
           "BRAIN_COMPACTION" => "on",
+          # The runner's board is swept by hand under the suite, on the
+          # test's own clock (brain#157).
+          "BRAIN_RUNNER_SWEEP_MS" => "0",
           # The suite's starts are not the platform's (gaia#21).
           "GAIA_RECORD_BOOTS" => "off",
           # Small enough that one identity file near its 64,000-byte bound

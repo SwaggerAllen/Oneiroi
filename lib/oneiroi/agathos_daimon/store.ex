@@ -47,6 +47,10 @@ defmodule Oneiroi.AgathosDaimon.Store do
       field(:model_pinned_at, :utc_datetime_usec)
       field(:model_told, :boolean, default: true)
       field(:timezone, :string, default: "Etc/UTC")
+      # What her turns run on (brain#154).
+      field(:runtime, :string, default: "platform")
+      field(:runtime_backend, :string, default: "claude-code")
+      field(:runtime_offline, :string, default: "dont_accept")
       field(:contract_version, :integer)
       field(:solo_sessions_private, :boolean, default: false)
       field(:custody_proposed_to, :binary_id)

@@ -46,6 +46,8 @@ defmodule Oneiroi.Brain.NeedsYou.Live do
   @impl GenServer
   def init(:ok) do
     :ok = PubSub.subscribe(:apsu, :notices)
+    # Her runner online or offline (brain#158) rings her bell too.
+    :ok = PubSub.subscribe(:brain, :runner)
     {:ok, %{gathering: MapSet.new(), latest: %{}}}
   end
 
