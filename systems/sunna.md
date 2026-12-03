@@ -4,6 +4,7 @@ paths:
   - lib/oneiroi/sunna/**
   - lib/oneiroi/sunna.ex
   - lib/oneiroi_web/controllers/schedule_controller.ex
+  - lib/oneiroi_web/controllers/schedule_json.ex
   - lib/oneiroi_web/controllers/day_controller.ex
   - priv/prompts/checkin.md
   - priv/prompts/free_time.md
@@ -11,11 +12,14 @@ paths:
   - priv/prompts/letters_wake.md
   - priv/repo/migrations/*_sunna.exs
   - lib/oneiroi_web/controllers/work_controller.ex
+  - lib/oneiroi_web/controllers/work_json.ex
   - priv/prompts/round.md
   - lib/oneiroi_web/controllers/queue_controller.ex
+  - lib/oneiroi_web/controllers/queue_json.ex
   - lib/oneiroi_web/channels/house_channel.ex
   - lib/oneiroi_web/controllers/backfill_controller.ex
   - lib/oneiroi_web/controllers/document_context_controller.ex
+  - lib/oneiroi_web/controllers/document_context_json.ex
   - priv/repo/migrations/*_sunna_*.exs
   - test/oneiroi/sunna/**
   - test/oneiroi/house_checkins_test.exs

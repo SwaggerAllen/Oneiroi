@@ -4,6 +4,7 @@ paths:
   - lib/oneiroi/nisaba/**
   - lib/oneiroi/nisaba.ex
   - lib/oneiroi_web/controllers/ledger_controller.ex
+  - lib/oneiroi_web/controllers/ledger_json.ex
   - lib/oneiroi_web/controllers/subscription_controller.ex
   - priv/prompts/**
   - priv/repo/migrations/*_nisaba.exs

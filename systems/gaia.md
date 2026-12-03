@@ -9,6 +9,7 @@ paths:
   - client/public/sw.js
   - lib/oneiroi_web/controllers/operator_controller.ex
   - lib/oneiroi_web/controllers/feedback_controller.ex
+  - lib/oneiroi_web/controllers/feedback_json.ex
   - lib/oneiroi_web/controllers/door_controller.ex
   - client/public/manifest.json
   - lib/oneiroi_web/controllers/second_factor_controller.ex

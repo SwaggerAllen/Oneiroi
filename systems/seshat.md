@@ -4,16 +4,20 @@ paths:
   - lib/oneiroi/seshat/**
   - lib/oneiroi/seshat.ex
   - lib/oneiroi_web/controllers/library_controller.ex
+  - lib/oneiroi_web/controllers/library_json.ex
   - lib/oneiroi_web/controllers/journal_controller.ex
   - lib/oneiroi_web/controllers/kind_controller.ex
+  - lib/oneiroi_web/controllers/kind_json.ex
   - lib/oneiroi_web/controllers/scene_controller.ex
   - lib/oneiroi_web/controllers/theme_controller.ex
   - lib/oneiroi_web/controllers/household_controller.ex
   - lib/oneiroi_web/controllers/succession_workspace_controller.ex
   - test/oneiroi_web/succession_workspace_routes_test.exs
   - lib/oneiroi_web/controllers/threads_controller.ex
+  - lib/oneiroi_web/controllers/threads_json.ex
   - lib/oneiroi_web/controllers/book_controller.ex
   - test/oneiroi_web/books_test.exs
+  - test/oneiroi_web/household_files_routes_test.exs
   - test/oneiroi/household_communication_test.exs
   - test/oneiroi/household_beats_test.exs
   - lib/mix/tasks/oneiroi.seshat.scene_backfill.ex

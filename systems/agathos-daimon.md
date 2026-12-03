@@ -4,6 +4,8 @@ paths:
   - lib/oneiroi/agathos_daimon/**
   - lib/oneiroi/agathos_daimon.ex
   - lib/oneiroi_web/controllers/resident_controller.ex
+  - lib/oneiroi_web/controllers/resident_json.ex
+  - lib/oneiroi_web/controllers/adapter_json.ex
   - lib/oneiroi_web/controllers/file_controller.ex
   - lib/oneiroi_web/controllers/agreement_controller.ex
   - lib/oneiroi_web/plugs/switch.ex
@@ -21,7 +23,9 @@ paths:
   - test/oneiroi_web/proposals_privacy_test.exs
   - test/mix/creation_examples_test.exs
   - lib/oneiroi_web/controllers/ask_controller.ex
+  - lib/oneiroi_web/controllers/ask_json.ex
   - lib/oneiroi_web/controllers/plugin_controller.ex
+  - lib/oneiroi_web/controllers/plugin_json.ex
   - priv/plugins/**
   - priv/repo/migrations/20261121000200_proposals_told.exs
   - priv/repo/migrations/20261121000400_remote_check.exs

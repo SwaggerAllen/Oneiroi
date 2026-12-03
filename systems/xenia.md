@@ -4,8 +4,11 @@ paths:
   - lib/oneiroi/xenia/**
   - lib/oneiroi/xenia.ex
   - lib/oneiroi_web/controllers/correspondence_controller.ex
+  - lib/oneiroi_web/controllers/correspondence_json.ex
   - lib/oneiroi_web/controllers/reader_controller.ex
+  - lib/oneiroi_web/controllers/reader_json.ex
   - lib/oneiroi_web/controllers/route_controller.ex
+  - lib/oneiroi_web/controllers/route_json.ex
   - lib/oneiroi_web/controllers/presence_controller.ex
   - sdk/reader/**
   - priv/repo/migrations/*_xenia_*.exs

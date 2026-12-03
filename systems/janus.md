@@ -4,6 +4,7 @@ paths:
   - lib/oneiroi/janus/**
   - lib/oneiroi/janus.ex
   - lib/oneiroi_web/controllers/succession_controller.ex
+  - lib/oneiroi_web/controllers/succession_json.ex
   - priv/repo/migrations/*_janus.exs
   - priv/repo/migrations/*_janus_*.exs
   - test/oneiroi/janus/**

@@ -4,8 +4,10 @@ paths:
   - lib/oneiroi/kumbukumbu/**
   - lib/oneiroi/kumbukumbu.ex
   - lib/oneiroi_web/controllers/conversation_controller.ex
+  - lib/oneiroi_web/controllers/mail_json.ex
   - lib/oneiroi_web/controllers/conversation_json.ex
   - lib/oneiroi_web/controllers/memory_controller.ex
+  - lib/oneiroi_web/controllers/memory_json.ex
   - lib/oneiroi_web/controllers/search_controller.ex
   - test/oneiroi_web/search_test.exs
   - test/oneiroi_web/memory_kinds_test.exs

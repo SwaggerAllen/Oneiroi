@@ -21,6 +21,7 @@ paths:
   - test/oneiroi/brain/**
   - test/oneiroi_web/channels/**
   - lib/oneiroi_web/controllers/needs_you_controller.ex
+  - lib/oneiroi_web/controllers/needs_you_json.ex
   - test/oneiroi_web/needs_you_routes_test.exs
   - test/oneiroi_web/bell_routes_test.exs
   - test/fixtures/brain/**
