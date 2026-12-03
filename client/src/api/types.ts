@@ -15,6 +15,8 @@ import type {
   ThreadEntry,
   ThreadRecipient,
   ThreadRound,
+  SnapshotState,
+  StepNoThread,
 } from './generated';
 
 // A regression test's three texts, the body that writes or changes one.
@@ -93,8 +95,11 @@ export type SuccessionNeed =
 /** A party to a succession: `witness:<account id>` or `resident:<resident id>`. */
 export type Party = string;
 
-/** A workspace thread a client names in its path or a remark (janus#54). */
-export type ThreadStep = 'pool' | 'questions' | 'c0';
+// The steps a thread is read for (client#23, janus#138); `StepNoThread` is the server's (generated).
+/** A step thread that takes messages (janus#54; client#23 adds the judges, screening, results, her evidence, the farewell and the outcome). */
+export type ThreadStep = 'pool' | 'questions' | 'c0' | 'judges' | 'screening' | 'results' | 'evidence' | 'farewell' | 'outcome';
+/** Every step a thread is read for: the open ones, and judging and the encounter, which answer that they have none (client#23). */
+export type ThreadRead = ThreadStep | 'judging' | 'encounter';
 
 // ---- A step thread's recipients and its message (client#18) ----
 // The parts are the server's schemas (janus#129, gaia#64, generated);
@@ -116,5 +121,12 @@ export interface StepThreadView {
   open?: boolean;
 }
 
+/** What `GET .../workspace/threads/:step` answers (client#23): the thread, or that the step has none. */
+export type StepThreadAnswer = StepThreadView | StepNoThread;
+
 /** Where a message goes (the composer's Send to): `all` starts a round, a resident's id wakes only her. */
 export type SendTo = 'all' | string;
+
+// ---- A resident's snapshot, and the platform's residents (client#25) ----
+// The server's schemas (agathos-daimon#70, #71, apsu#53), generated.
+export type SnapshotFound = SnapshotState;

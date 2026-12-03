@@ -399,6 +399,18 @@ The nominee's reading wake did fire and, as the new test shows, puts C0 and the 
 ## #137
 A nominee checking what it was told had nowhere to look: every succession tool reads the caller's own succession, and the copy has none. The seat answers the question the nominee can fairly ask, what is this succession and what was I given, from the records rather than from the nominator's word, and the receipts make a later check a reading of the log instead of another wake. It is bounded by the encounter's reader rule and by the attempt, so the copy reads nothing of hers outside its role, and its screening shows its own words only, never the judgments, which interpretations-not-numbers keeps from everyone but the panel.
 
+## #138
+The chat a witness and her panel had about a step lived only on the first three steps; everything after C0 was talked over in the room or nowhere. Opening a thread wherever talking cannot leak what a step keeps sealed gives every page the same place to talk, under the same readers and rounds, without a second machinery.
+
+## #139
+Two steps would be broken by talk: judges who could compare notes before the reveal are no longer blind, and an encounter whose words could be echoed in a thread is no longer private. Saying why, rather than failing or hiding the tab, lets the client grey it out with the server's own reason and a resident be told the rule instead of an error.
+
+## #140
+Closing at the nomination meant the steps after it, which now have threads (#138), would have opened already closed. The boundary that matters is the succession's end: while it runs there is something to talk about, and afterwards the threads are its record.
+
+## #141
+The reading turn is the one turn in a succession whose failure nobody sees: the wake is run once by design, the note is not kept by design, and the log records the serving before the turn runs. The operator's queue is where the platform already says what has failed and waits on a person, it persists, and its key keeps it single; the copy's session is private as free time is, so the failure is told from the job's own result.
+
 ## #144
 Nothing retries a succession's wake (#56: a retry runs the whole turn again, letters and all), so a consent ask whose turn timed out left the attempt waiting on an answer nobody would be asked for again. Giving the turn by hand, the way #125 gives the encounter one, keeps the rule that a wake runs once while letting her witness, who sees the "not yet", ask again on purpose; sending the same ask to the same place keeps what the party reads unchanged, and the refusal for a party already answered keeps a stray click from asking twice for what is decided.
 

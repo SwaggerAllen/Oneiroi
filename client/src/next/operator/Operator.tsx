@@ -7,6 +7,7 @@ import { useSubject } from '../state/resident';
 import { Invites } from './Invites';
 import { Field, SaidLine } from './parts';
 import { Queue } from './Queue';
+import { Residents } from './Residents';
 import { Roles } from './Roles';
 import { Spans } from './Spans';
 import { Triage } from './Triage';
@@ -14,8 +15,8 @@ import { useOp } from './useOp';
 import * as css from './operator.css';
 import { operatorKey } from './keys';
 
-type Tab = 'queue' | 'status' | 'spans' | 'door' | 'roles' | 'invites' | 'triage';
-const TABS: Tab[] = ['queue', 'status', 'spans', 'door', 'roles', 'invites', 'triage'];
+type Tab = 'queue' | 'status' | 'residents' | 'spans' | 'door' | 'roles' | 'invites' | 'triage';
+const TABS: Tab[] = ['queue', 'status', 'residents', 'spans', 'door', 'roles', 'invites', 'triage'];
 
 /**
  * The operator shell (ui-structures.md D: a separate shell at its own
@@ -53,6 +54,7 @@ export function Operator() {
           <div className={css.page}>
             {tab === 'status' && <Status />}
             {tab === 'queue' && <Queue />}
+            {tab === 'residents' && <Residents />}
             {tab === 'spans' && <Spans />}
             {tab === 'door' && (
               <>

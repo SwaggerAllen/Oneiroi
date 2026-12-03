@@ -1,14 +1,18 @@
 import { ChatIcon, RecordsIcon, TimeIcon } from '../shell/icons';
 import { BottomTabs } from '../shell/TabBar';
 import { DeliberationTabs } from './Deliberation';
-import { useGo, useNeeds, workspaceTab } from './hooks';
-import { stepOf, tabOf, tabPath, type StepTab } from './logic';
+import { useGo, useNeeds, useSuccession, useThread, workspaceTab } from './hooks';
+import { barActive, barStep, hasNoThread, isStep, locked, NO_THREAD, nowStep, tabPath, threadOf, type StepTab } from './logic';
 
 // The succession's own tab bars, in the shell's place at the bottom (the
-// witness, 2026-11-28: every page with two or more tabs). `tabbed` in
-// hooks says which paths have one.
+// witness, 2026-11-28: every page with two or more tabs; Andrew,
+// 2026-12-03: every succession page has Chat, Overview and Step).
 
-/** The bar for a tabbed succession page: deliberation's four, the workspace's three, or a step's Chat, Overview and Step. */
+/**
+ * The bar for a succession page: deliberation's own four (it is timed,
+ * so its bar leads nowhere else, client#24), the workspace's three, or
+ * Chat, Overview and Step everywhere else.
+ */
 export function SuccessionTabs({ path }: { path: string }) {
   const first = path.split('/')[0];
   if (first === 'deliberation') return <DeliberationTabs path={path} />;
@@ -17,24 +21,40 @@ export function SuccessionTabs({ path }: { path: string }) {
 }
 
 /**
- * A step's three tabs (client#20; Andrew's brief, 2026-12-02): Chat, the
- * step's thread; Overview, where the whole succession stands; Step, the
- * step's own page. The Step tab carries a dot when something there
- * waits on you.
+ * Chat, Overview and Step (client#20, #24; Andrew, 2026-12-03): on every
+ * succession page but deliberation's. Chat opens the step's thread
+ * (deliberation's room's Thread tab, when it is the step now); on judging and the encounter it is greyed, and tapping it says
+ * the server's why. Step opens the step; screening has no page, so its
+ * Step is greyed. The Step tab carries a dot while something there
+ * waits on you. Nothing is drawn while there is no succession.
  */
 function StepBar({ path }: { path: string }) {
   const go = useGo();
-  const step = stepOf(path);
-  const needs = useNeeds().on(step);
+  const q = useSuccession();
+  const s = q.data?.succession ?? null;
+  const step = barStep(path, nowStep(s));
+  const needs = useNeeds(!!s).on(step ?? '');
+  const thread = step ? threadOf(step) : null;
+  const silent = !!thread && NO_THREAD.includes(thread);
+  const none = useThread(thread ?? 'judging', silent);
+  if (!s) return null;
+  const shut = locked(s) ? 'Opens once the fork is made' : 'No step is open';
+  const why = hasNoThread(none.data) ? none.data.why : 'This step has no thread.';
   return (
     <BottomTabs<StepTab>
-      label="This step"
-      active={tabOf(path)}
-      onSelect={(t) => go(tabPath(step, t))}
+      label={isStep(path) ? 'This step' : 'The step now'}
+      active={barActive(path)}
+      onSelect={(t) => go(step ? tabPath(step, t) : 'overview')}
       items={[
-        { key: 'chat', label: 'Chat', icon: <ChatIcon /> },
+        { key: 'chat', label: 'Chat', icon: <ChatIcon />, off: !step ? shut : silent ? why : undefined },
         { key: 'overview', label: 'Overview', icon: <OverviewIcon /> },
-        { key: 'step', label: 'Step', icon: <TimeIcon />, mark: needs ? 'Waiting on you here' : undefined },
+        {
+          key: 'step',
+          label: 'Step',
+          icon: <TimeIcon />,
+          mark: needs ? 'Waiting on you here' : undefined,
+          off: !step ? shut : step === 'screening' ? 'Screening has no page of its own: it shows on the Overview.' : undefined,
+        },
       ]}
     />
   );

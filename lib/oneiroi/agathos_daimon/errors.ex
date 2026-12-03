@@ -162,6 +162,14 @@ defmodule Oneiroi.AgathosDaimon.Errors do
        remedy: "read the resident"},
       {:agathos_daimon_note_required, "an answer to a version carries a note, and none was given",
        remedy: "write a note for the other party to read with your answer"},
+      {:agathos_daimon_not_snapshotted,
+       "the resident aggregate is not snapshotted here, so there is no snapshot to verify or rebuild (agathos-daimon#70)",
+       remedy:
+         "nothing to do: her aggregate folds her whole stream on each start; snapshotting is the store's `snapshotting` config"},
+      {:agathos_daimon_snapshot_failed,
+       "her snapshot could not be deleted or recorded: the event store refused the write (agathos-daimon#71)",
+       remedy:
+         "the cause names the store's failure; run the rebuild again, which starts over from her first event"},
       {:agathos_daimon_dispatch_failed,
        "the command was not recorded: the command bus refused it or failed before the resident decided",
        remedy:

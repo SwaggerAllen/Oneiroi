@@ -108,8 +108,12 @@ defmodule Oneiroi.Janus.Errors do
       {:janus_text_too_long, "the message is longer than 4,000 characters (janus#130)",
        remedy: "say it in fewer words, or in two messages"},
       {:janus_thread_closed,
-       "this step's thread takes no messages: her succession has no open workspace for it (janus#131)",
+       "this step's thread takes no messages: her succession has no open workspace for it, or it has ended and every thread of it is history (janus#140)",
        remedy: "read it as it stands"},
+      {:janus_step_no_thread,
+       "that step has no thread: talk there would break the step's rule (janus#139)",
+       remedy:
+         "the refusal's `why` says which rule: judging is blind until the reveal, the encounter hers and the nominee's alone; speak in another step's thread"},
       {:janus_no_such_question, "no question in the set has that number",
        remedy: "read the questions in succession_status, where each is listed as question #N"},
       {:janus_no_such_item, "no item of C0 has that number",

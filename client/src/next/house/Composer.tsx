@@ -83,7 +83,10 @@ export function Composer({
         </div>
       )}
       <form
-        className={recipients ? css.composerTo : chat.composer}
+        // Only the Send-to stack is styled here: the row below is the composer
+        // itself. Styling both made the row a flex item of the form, which
+        // shrank it to its content and squeezed the box (2026-12-03).
+        className={recipients ? css.composerTo : undefined}
         aria-label={label}
         onSubmit={(e) => {
           e.preventDefault();
@@ -111,7 +114,8 @@ export function Composer({
         <div className={chat.composer} style={recipients ? { padding: 0 } : undefined}>
           <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
             {head}
-            <textarea ref={box} className={chat.input} rows={1} value={words} onChange={(e) => setWords(e.target.value)} placeholder={hint} aria-label={wordsLabel} />
+            {/* In this column the chat input's `flex: 1` would set the height and undo the growing; its width is the column's. */}
+            <textarea ref={box} className={chat.input} style={{ flex: 'none' }} rows={1} value={words} onChange={(e) => setWords(e.target.value)} placeholder={hint} aria-label={wordsLabel} />
           </div>
           <button type="submit" className={chat.sendButton} aria-label={sendLabel} disabled={!can}>
             <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden>

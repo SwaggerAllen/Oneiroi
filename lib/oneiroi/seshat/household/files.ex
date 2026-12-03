@@ -390,10 +390,12 @@ defmodule Oneiroi.Seshat.Household.Files do
   # workspace takes only what the house's code writes there: its threads,
   # shared copies, household documents, kind descriptors and WORKSPACE.md.
   # The room (janus#16, #54) under any name a thread could take for it,
-  # a step thread's among them (seshat#119).
+  # a step thread's among them (seshat#119); and the two steps that have
+  # no thread, judging's and the encounter's, under a step thread's name
+  # (seshat#126).
   @sealed ~w(succession packet packets room rooms run runs baseline baselines judgment judgments
              judging blind letters tags archive screening deliberation step-room
-             step-deliberation)
+             step-deliberation step-judging step-encounter encounter)
 
   @doc false
   def unsealed({:workspace, _id}, changes) do

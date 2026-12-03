@@ -676,7 +676,7 @@ defmodule Oneiroi.Janus do
     do: Workspace.overview(resident_id, viewer)
   )
 
-  @doc "One thread of her workspace as `viewer` may read it (janus#54): pool, questions, c0, or deliberation (the room, never hers)."
+  @doc "One thread of her workspace as `viewer` may read it (janus#54, #138): a step's (`Workspace.steps/0`), or deliberation (the room, never hers); judging and the encounter have none (janus#139)."
   @spec workspace_thread(String.t(), String.t(), Oneiroi.Actor.t()) ::
           {:ok, [map()]} | {:error, term()}
   defexport(workspace_thread(resident_id, step, viewer),

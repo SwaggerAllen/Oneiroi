@@ -144,6 +144,28 @@ defmodule Oneiroi.Gaia.Households do
   def household_of(%Actor{kind: :witness, id: account_id}), do: household_id(account_id)
   def household_of(%Actor{}), do: nil
 
+  @doc """
+  Every resident in a household and that household's name (its slug,
+  gaia#44, or nil before one is set), `%{resident_id => name}`: the
+  operator's platform-wide list (apsu#53), a cross-tenant read under the
+  platform scope by name. A resident in two is listed under the first
+  she joined.
+  """
+  @spec resident_households() :: %{String.t() => String.t() | nil}
+  def resident_households do
+    Scope.platform(fn ->
+      Repo.all(
+        from(m in Store.HouseholdResident,
+          join: h in Store.Household,
+          on: h.id == m.household_id,
+          order_by: [desc: m.joined_at],
+          select: {m.resident_id, h.slug}
+        )
+      )
+    end)
+    |> Map.new()
+  end
+
   @doc "The id of the household a resident is in, or nil."
   def resident_household_id(resident_id) do
     Scope.resident(resident_id, fn ->

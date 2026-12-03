@@ -15,6 +15,8 @@ Outcome, Disclosure log and Her side boards). Redesigned 2026-12-03 as
 a workspace of hers (Andrew's brief of 2026-12-02; client#18 to #22)
 from the mocks he approved (canvas A1p4G9HEKioB7Md2LBtrfr: Main,
 About, Config, Overview, Settings, Step, Encounter, Chat and ChatTurn).
+The bar on every page, the landing on the Overview and the threads on
+more steps followed his rulings of 2026-12-03 (client#23, #24).
 
 The witness's rulings the screens hold to:
 
@@ -39,11 +41,14 @@ The witness's rulings the screens hold to:
   underway or has an outcome to read: "Succession", the step it is on
   ("Step 10 · Encounter and consents", or the server's words), and
   "Needs you · n" when her bell has anything of it for you. Choosing it
-  opens About; choosing her, from inside it, goes back to her chat. Also
-  reached from the Settings sheet's **Succession** row, the chat banner
-  (the Overview tab of the step it is on), the bell's succession entries
-  (the page each names; the backup's, naming none, Configuration), and
-  the pool's link back from Regression.
+  lands on the **Overview tab of the step now** (client#24; the Overview
+  alone before the fork); choosing her, from inside it, goes back to her
+  chat. Also reached from the Settings sheet's **Succession** row, the
+  chat banner (the Overview tab of the step it is on), the bell's
+  succession entries (the exception: the step's own page each names,
+  Andrew, 2026-12-03: "it should drop you right onto that step's page";
+  one naming none the step now's Overview, by the path `now`; the
+  backup's Configuration), and the pool's link back from Regression.
 - The header is its own while it is open (client#22): her avatar and
   name over a "Succession" line (the subject menu, as everywhere), then
   the dry run's mark and **⋯**, in place of search, the bell and
@@ -57,16 +62,31 @@ The witness's rulings the screens hold to:
   is About, Configuration, the judges, the pool, the questions, C0,
   Judging, Results, Deliberation, her nomination, the encounter, the
   farewell, the outcome; screening has no page and shows on the
-  Overview. Back works from any tab of a page (a model's runs and Ready go
+  Overview, its Chat and Overview tabs (`screening/chat`,
+  `screening/overview`) sitting between C0 and Judging (Back C0, Next
+  Judging). Back works from any tab of a page (a model's runs and Ready go
   to Results first); About has none. Next to a step not reached yet is
   greyed and says what it waits on ("Opens once the fork is made", "Not
   reached yet: <the server's words>"). There is no Succession home.
-- Every step's page has three tabs in the bar at the bottom (client#20):
-  **Chat** (`<step>/chat`; `<step>/thread` reads as it), **Overview**
+- **Every page has the bar at the bottom** (client#20, #24): **Chat**
+  (`<step>/chat`; `<step>/thread` reads as it), **Overview**
   (`<step>/overview`) and **Step** (`<step>`), the Step tab with an amber
-  dot while the bell has something of that step for you. Deliberation
-  keeps its own four. About, Configuration, the Overview on its own
-  (`overview`), the log and her side have no bar.
+  dot while the bell has something of that step for you. On a step's own
+  page (any of its tabs, a judging unit, a model's runs, Ready) the three
+  are that step's; on About, Configuration, the Overview on its own
+  (`overview`), the log and her side they are the step now's, and none
+  is lit but the Overview alone's. Chat on judging and the encounter is
+  greyed: tapping it shows the server's `why` above the bar
+  (`GET …/threads/judging` or `…/encounter`), and nothing opens.
+  Screening's Step is greyed ("Screening has no page of its own: it
+  shows on the Overview."). Before the fork Chat and Step are greyed
+  ("Opens once the fork is made") and Overview opens the Overview alone.
+  **Deliberation keeps its own four tabs** (Thread, Recommendation,
+  Yours, Panel) and no Chat, Overview and Step: it is timed, so nothing
+  at its bottom leads away from it. While it is the step now, Chat and
+  Step elsewhere open the room's Thread tab (`deliberation/thread`, also
+  the walk's way in) and Overview the Overview alone. With no
+  succession at all there is no bar. Her workspace keeps its own three.
 - A step's page (client#20): its title, **About this step** in plain
   words (what the old pages said in walls and scattered notes now said
   there once), then what you can do there in the witness-bordered card,
@@ -150,11 +170,15 @@ The witness's rulings the screens hold to:
   covered, yes, no or no answer with when, where she gave it ("Given by
   Lily, in the main chat (session …)", or where not recorded) and her
   note; "None given in this succession yet."
-- **A step's Chat** (`<step>/chat`; janus#54, client#18; the Chat and
-  ChatTurn boards). The pool, the questions and C0 each have a thread,
-  the succession's own, never posted to the house: read by her, her
-  panel and you (deliberation's, which leaves her out, keeps its own
-  page). Under the bar, who reads it (janus#120, the server's line);
+- **A step's Chat** (`<step>/chat`; janus#54, client#18, #23; the Chat
+  and ChatTurn boards). The judges, the pool, the questions, C0,
+  screening, the results, her nomination (`evidence`), the farewell and
+  the outcome each have a thread, the succession's own, never posted to
+  the house: read by her, her panel and you (deliberation's room, which
+  leaves her out, is its own Thread tab). Judging and the encounter have
+  none: their read answers `{ thread: false, why }`, and their Chat (by
+  its path; the bar greys it) says the server's why with the way to the
+  step's page. Under the bar, who reads it (janus#120, the server's line);
   then the thread, oldest first, as the house's threads read: the step's
   events a quiet line each (opened, a version, a mark, a close), a pass,
   a turn given ("You gave Lily a turn: …"; an old private one only that
@@ -167,8 +191,9 @@ The witness's rulings the screens hold to:
   ("Wakes only Lily") is a single turn for her alone, with your words as
   its message. No checkbox, no private turn. The placeholder follows the
   choice ("Say something in the pool", "To Lily, in the pool"). A closed
-  thread says so and takes nothing. Every other step's Chat tab says it
-  has no thread of its own and where its talk happens. Pushed on her
+  thread says so and takes nothing (every thread is open while the
+  succession is underway and read-only after the outcome, the server's
+  `open`). Pushed on her
   channel's step notice and, while her workspace is open, on its own
   channel.
 - **The pool** (`pool`). At the top, **Your price limit** (the
@@ -359,8 +384,9 @@ The witness's rulings the screens hold to:
   (done is ready) once it is reached.
 - **Deliberation** (`deliberation/<tab>`). Under the same header and
   Back and Next bar as every step, its title with the tab's name and
-  About this step. The shell's tab bar gives way
-  to the deliberation's own, the same component (`BottomTabs`):
+  About this step. The shell's tab bar gives way to the deliberation's
+  own, the same component (`BottomTabs`), and not to Chat, Overview and
+  Step (client#24: it is timed, so nothing at its bottom leads away):
   - **Thread**: who is in the room, that it runs as the house's round
     robin (a turn each a round for the resident judges, the witness
     speaking whenever he likes, janus#63), the round, her call to close
@@ -514,9 +540,11 @@ The witness's rulings the screens hold to:
   the Overview tab of the step it is on (screen:next-chat).
 - The Subjects sheet: her succession under her row (client#21), and the
   header's own line and menu while it is open (client#22, screen:next-shell).
-- The bell: her succession's entries at the top, each opening its page
-  (screen:next-bell-settings).
-- The shell: the tab bars of a step (Chat, Overview, Step), of deliberation and of its workspace, in its bar's place, and none on the pages before the steps (screen:next-shell).
+- The bell: her succession's entries at the top, each opening the step's
+  page it names (screen:next-bell-settings).
+- The shell: Chat, Overview and Step on every page of it but
+  deliberation, which keeps its own four, and its workspace's three, in
+  its bar's place (screen:next-shell).
 
 ## Live
 
@@ -529,9 +557,7 @@ and records again on its notices; nothing there polls.
 
 ## Not built
 
-- A thread for the steps other than the pool, the questions and C0: the
-  server keeps none, so their Chat tab says where their talk is. The
-  mocks' Chat badge (unread entries in a step's thread) is not built:
+- The mocks' Chat badge (unread entries in a step's thread) is not built:
   the succession's threads keep no unread marks.
 - The encounter's relay cadence ("checking every minute, up to 3 h")
   and its turn count, drawn in the Encounter board: the encounter read

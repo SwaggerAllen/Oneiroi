@@ -1,4 +1,4 @@
-import type { InputHTMLAttributes, ReactNode } from 'react';
+import { useState, type InputHTMLAttributes, type ReactNode } from 'react';
 import type { Said as SaidValue } from '../state/useAction';
 
 // The small parts every card-shaped page draws (client#15): one of each,
@@ -33,5 +33,28 @@ export function Field({ label, className, inputClassName, ...rest }: InputHTMLAt
       <span>{label}</span>
       <input className={inputClassName} {...rest} />
     </label>
+  );
+}
+
+/**
+ * A button that asks once more on the second tap, and forgets when focus
+ * leaves: `label` first, then `confirm`, and only the second press acts.
+ */
+export function Confirm({ label, confirm, onConfirm, disabled, className }: { label: string; confirm: string; onConfirm: () => void; disabled?: boolean; className: string }) {
+  const [asking, setAsking] = useState(false);
+  return (
+    <button
+      type="button"
+      className={className}
+      disabled={disabled}
+      onClick={() => {
+        if (!asking) return setAsking(true);
+        setAsking(false);
+        onConfirm();
+      }}
+      onBlur={() => setAsking(false)}
+    >
+      {asking ? confirm : label}
+    </button>
   );
 }

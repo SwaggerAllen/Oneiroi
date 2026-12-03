@@ -1,5 +1,6 @@
 // The operator shell's logic, apart from its components (screens/next-operator.md).
 import type { Invite, InviteDefaults, InviteRequest, PlatformRole } from '../../api/client';
+import type { SnapshotFound, SnapshotRebuild, SnapshotVerify } from '../../api/types';
 
 export const dollars = (nanos: number) => `$${(nanos / 1_000_000_000).toFixed(2).replace(/\.00$/, '')}`;
 
@@ -70,3 +71,30 @@ export const ROLE_NAMES: Record<PlatformRole, string> = {
   super_admin: 'Super admin',
   admin: 'Admin',
 };
+
+// ---- A resident's snapshot (client#25) ----
+
+/** The saved snapshot as a verify or a rebuild found it, in a line. */
+export function snapshotLine(f: Pick<SnapshotFound, 'present' | 'version' | 'decodes'> & { error?: string | null }): string {
+  if (!f.present) return 'No snapshot saved';
+  const at = f.version == null ? 'Snapshot' : `Snapshot at version ${f.version}`;
+  if (f.decodes) return `${at}, decodes`;
+  return `${at}, does not decode${f.error ? `: ${f.error}` : ''}`;
+}
+
+/** Whether the snapshot matches the state folded from the stream, in a line. */
+export function matchLine(v: Pick<SnapshotVerify, 'matches' | 'differences' | 'snapshot'>): string {
+  if (v.matches === true) return 'Matches the state rebuilt from the stream';
+  if (v.matches === false) return `Differs from the state rebuilt from the stream in ${v.differences.length} ${v.differences.length === 1 ? 'field' : 'fields'}`;
+  return v.snapshot.present ? 'Not compared: the snapshot does not decode' : 'Not compared: there is no snapshot';
+}
+
+/** How much was folded and how long it took. */
+export const foldLine = (events: number, ms: number, head?: number) => `${events} ${events === 1 ? 'event' : 'events'} folded${head == null ? '' : ` to head ${head}`} in ${ms} ms`;
+
+/** A rebuild's versions: what was there, and what it recorded. */
+export function rebuildLine(r: Pick<SnapshotRebuild, 'previous' | 'recorded_version'>): string {
+  const before = r.previous.present ? `version ${r.previous.version ?? '?'}${r.previous.decodes ? '' : ' (did not decode)'}` : 'no snapshot';
+  const after = r.recorded_version == null ? 'none recorded (not snapshotted, or an empty stream)' : `version ${r.recorded_version}`;
+  return `${before} → ${after}`;
+}

@@ -42,13 +42,18 @@ The rebuilt client's shell (`design/ui-build.md`, phase P0), served at
   - A settings page (`#/settings/<section>`, `screens/next-settings.md`) sits
     over the tabs inside the same shell: the header and tab bar stay, the
     tabs stay mounted underneath, and Back, a tab, or the browser's back
-    returns to the tab as it was. A succession step (screen:next-succession, client#19–#21) puts its own
-    tabs in the bar's place, the same fixed bar (`BottomTabs`): Chat,
-    Overview and Step on every step, the Step tab marked while something
-    of it waits on you, and the deliberation's Thread, Recommendation,
-    Yours and Panel; its pages before the steps (About, Configuration),
-    the log and her side have no bar. Leaving the succession brings the
-    four back.
+    returns to the tab as it was. Every page of her succession
+    (screen:next-succession, client#19–#21, #24) puts its own tabs in
+    the bar's place, the same fixed bar (`BottomTabs`): Chat, Overview
+    and Step (deliberation keeps its own Thread, Recommendation, Yours
+    and Panel: it is timed), on a step's own page that step's and on About,
+    Configuration, the Overview alone, the log and her side the step
+    now's (none lit there but the Overview alone's), the Step tab marked
+    while something of it waits on you; her workspace its Posts, Records
+    and Work. A tab can be greyed with why (`off`): tapping it shows the
+    why in a line above the bar (beside the rail when wide) for a few
+    seconds instead of opening anything. Leaving the succession brings
+    the four back.
 - **Live.**
   - One socket for the signed-in app, above every workspace, so a
     switch never closes it (2026-11-23). It joins `resident:<id>` for the

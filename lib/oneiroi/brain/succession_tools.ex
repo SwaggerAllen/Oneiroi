@@ -214,11 +214,15 @@ defmodule Oneiroi.Brain.SuccessionTools do
       ),
       spec(
         "succession_workspace",
-        "Your succession's workspace (janus#49, #54): overview reads where it stands, whose move it is, what each gate waits on seat by seat, the fork, each thread's size, and what you cannot read there and why (sealed, judges only, blind). Each step has a thread (pool, with the envelope; questions; c0), its events written by the platform and what is said there; read (step) reads one. Each is a thread of the succession's workspace, threads/step-<step>, run by the house's rounds: household_reply with space: succession says something there (to: a resident's name sends it to her alone, a single turn, on a succession's thread only), household_skip with space: succession passes your turn, and when a turn wakes you, your last message of that wake is your reply there. As a judge on a housemate's panel, resident names her succession; a judge may also read deliberation, the room's thread, which its subject never reads. Who reads what you write (janus#120): a step's thread is #{Janus.readers_rule("pool")}; deliberation is #{Janus.readers_rule("deliberation")}.",
+        "Your succession's workspace (janus#49, #54): overview reads where it stands, whose move it is, what each gate waits on seat by seat, the fork, each thread's size, and what you cannot read there and why (sealed, judges only, blind). Each step has a thread (pool, with the envelope; questions; c0; judges; screening; results; evidence, with her nomination; farewell; outcome), its events written by the platform and what is said there; read (step) reads one. Judging has none (its judges are blind until the reveal), nor has the encounter (hers and the nominee's alone); every thread takes words while the succession is underway and is history once it has ended. Each is a thread of the succession's workspace, threads/step-<step>, run by the house's rounds: household_reply with space: succession says something there (to: a resident's name sends it to her alone, a single turn, on a succession's thread only), household_skip with space: succession passes your turn, and when a turn wakes you, your last message of that wake is your reply there. As a judge on a housemate's panel, resident names her succession; a judge may also read deliberation, the room's thread, which its subject never reads. Who reads what you write (janus#120): a step's thread is #{Janus.readers_rule("pool")}; deliberation is #{Janus.readers_rule("deliberation")}.",
         %{
           action: %{type: "string", enum: ["overview", "read"]},
           resident: %{type: "string"},
-          step: %{type: "string", enum: ["pool", "questions", "c0", "deliberation"]}
+          step: %{
+            type: "string",
+            enum:
+              ~w(pool questions c0 judges screening results evidence farewell outcome deliberation)
+          }
         },
         [:action],
         kind: :read,

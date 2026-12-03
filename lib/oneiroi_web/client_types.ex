@@ -82,8 +82,7 @@ defmodule OneiroiWeb.ClientTypes do
   defp type(%Schema{allOf: [only]}), do: type(only)
   defp type(%Schema{oneOf: [_ | _] = all}), do: Enum.map_join(all, " | ", &type/1)
 
-  defp type(%Schema{enum: [_ | _] = values}),
-    do: Enum.map_join(values, " | ", &"'#{String.replace(to_string(&1), "'", "\\'")}'")
+  defp type(%Schema{enum: [_ | _] = values}), do: Enum.map_join(values, " | ", &literal/1)
 
   defp type(%Schema{type: :string}), do: "string"
   defp type(%Schema{type: t}) when t in [:integer, :number], do: "number"
@@ -115,4 +114,10 @@ defmodule OneiroiWeb.ClientTypes do
       "#{comment}#{indent}#{k}#{optional}: #{type(v)};#{separator}"
     end)
   end
+
+  # An enum's value as a TypeScript literal: a boolean or a number as
+  # itself, anything else a quoted string (a `false` once came out
+  # `'false'`, a string, for StepNoThread's `thread`).
+  defp literal(v) when is_boolean(v) or is_number(v), do: to_string(v)
+  defp literal(v), do: "'#{String.replace(to_string(v), "'", "\\'")}'"
 end
