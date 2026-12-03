@@ -38,7 +38,7 @@ describe('a failed turn in the chat is the record the bell shows', () => {
       .spyOn(api, 'retryFailure')
       .mockResolvedValueOnce({ started: 'Wake her now' })
       .mockRejectedValueOnce(
-        new RequestFailed(409, { kind: 'brain_failure_retried', meaning: 'that failed turn was already run again, from the chat or the bell, and runs once (brain#143)' }),
+        new RequestFailed(409, { kind: 'brain_failure_retried', meaning: 'that failed turn was already run again, from the chat or the bell, and runs once (brain#143)', request_id: 'req-1' }),
       );
     const submit = vi.spyOn(api, 'submit');
     const { wrapper } = setup();

@@ -4,6 +4,8 @@ paths:
   - lib/oneiroi/agathos_daimon/**
   - lib/oneiroi/agathos_daimon.ex
   - lib/oneiroi_web/controllers/resident_controller.ex
+  - lib/oneiroi_web/controllers/resident_json.ex
+  - lib/oneiroi_web/controllers/adapter_json.ex
   - lib/oneiroi_web/controllers/file_controller.ex
   - lib/oneiroi_web/controllers/agreement_controller.ex
   - lib/oneiroi_web/plugs/switch.ex
@@ -21,7 +23,9 @@ paths:
   - test/oneiroi_web/proposals_privacy_test.exs
   - test/mix/creation_examples_test.exs
   - lib/oneiroi_web/controllers/ask_controller.ex
+  - lib/oneiroi_web/controllers/ask_json.ex
   - lib/oneiroi_web/controllers/plugin_controller.ex
+  - lib/oneiroi_web/controllers/plugin_json.ex
   - priv/plugins/**
   - priv/repo/migrations/20261121000200_proposals_told.exs
   - priv/repo/migrations/20261121000400_remote_check.exs
@@ -87,6 +91,8 @@ routes and the agreement, export-wall and custody routes, with
 creation calls the brain makes for them (`Oneiroi.Brain.Creation`, its
 prompts `creation_draft` and `creation_read`, #39, #40) with the
 examples task (`mix oneiroi.creation.examples`, #41).
+
+The resident aggregate's snapshot, its encoding and the fold that takes one on demand (`ResidentSnapshot`, #68).
 
 The asks' table, `agathos_daimon_ask`, and the asks' and the plugins' controllers (`AskController`, #35; `PluginController`, #37) and the plugin catalog's notes under `priv/plugins/`.
 
@@ -178,7 +184,8 @@ The asks' table, `agathos_daimon_ask`, and the asks' and the plugins' controller
 - **#64 A succession rolled forward is on her own stream.** (janus#26.) `RecordSuccession` records `SuccessionRecorded` (a decision: episode, model) on the resident's own stream, exported like any life-record: that a succession happened and to which model, never anything of its process.
 - **#65 The resident aggregate is one stream and one state, its clauses split by concern.** (The no-impact refactor brief, section G, 2026-11-30.) `Resident` keeps the struct, the stream's birth (`CreateResident`, `ImportResident`, `MarkFork`, `RecordSuccession` and their events) and the gate every other command passes (a discarded or absent resident refuses it), then hands each command and event to the one part that names it in `handles/0` or `folds/0`: `Resident.Lifecycle` (pause, wake, lapse, resume, formation's awakening, return and discard, the import's completion and telling, the id sequences, the told marks), `Resident.Runtime` (model pin, adapters, timezone), `Resident.Contract` (the dyad contract, the switches' safety), `Resident.Transfer` (custody, its transfer, the export wall), `Resident.Files` (identity files, their proposals, first contact, a gift's read), `Resident.Soul` (the soul lines, their annotation, the verdict on a write of `SOUL.md`), `Resident.Letters` (the letters to the next self, the state store) and `Resident.Records` (export, backup, remote). `Resident.Parties` is the leaf they share. A part reads the state as a map and never names `Resident`, so the edges run one way. No event, error kind, site or refusal changed; `resident_parts_test.exs` holds each command and event to exactly one place.
 - **#66 The residents projection is one subscription, its folds split as the aggregate's clauses are.** (The no-impact refactor brief, section G.) `Projectors.Residents` keeps its name, its consistency, its start and one `fold` per event, each handing the multi to the part that builds its rows: `Residents.Lifecycle` (the registry row's life, the tombstone, the import's and the told marks), `Runtime`, `Contract`, `Transfer`, `Files`, `Soul`, `Letters` and `Records`, with `Residents.Rows` the leaf they share (the fork-keeping `set/3`, a replay's marks, an actor's fields). The event list stays in the projector because each `fold` is one of the library's `handle/2` clauses: a catch-all would take every event in the store and write a version row for each. No row, table, multi step or name changed.
-- **#67 A fork's mark has five minutes.** (2026-12-02.) `MarkFork` is the first command a fork's copy runs, and its aggregate loads every event the fork copied, with no snapshot to start from. The router gives it 300 s (apsu#48), in the fork's job, never a request. Snapshotting the resident and copying in batches, each retried alone (the witness, 2026-12-02), are the next PR's.
+- **#67 A fork's mark has five minutes.** (2026-12-02.) `MarkFork` is the first command a fork's copy runs, and its aggregate loads every event the fork copied, with no snapshot to start from. The router gives it 300 s (apsu#48), in the fork's job, never a request. Since #68 the fork's copy is snapshotted before its mark, which then loads nothing past the snapshot; the five minutes stay as the backstop for a copy whose snapshot is not read (a `snapshot_version` bumped between the copy and its mark, or a snapshot that fails to decode, either of which falls back to the whole stream).
+- **#68 The resident aggregate loads from a snapshot.** (The witness, 2026-12-02, after #67's incident.) `Oneiroi.AgathosDaimon.Resident` is in the event store's `snapshotting` (`config/config.exs`: every 100 events, `snapshot_version: 1`; every 3 under the suite, as the house queue's are), so a resident's aggregate starts from her last snapshot and the events after it. The state is written field by field, each field its Erlang term in Base64 behind `etf:` (`ResidentSnapshot`, its `Jason.Encoder` and Commanded's `JsonDecoder` for the struct), and read back through Plug's non-executable decoder with existing atoms only: the state's atoms, tuples, MapSets, integer-keyed maps and instants come back exactly, and only the struct's field names are JSON keys. A change to the state's shape that an old snapshot would mislead is a `snapshot_version` bump; a field added with a default needs none, since a field absent from a snapshot keeps the struct's default. `AgathosDaimon.snapshot/1` folds a resident's stream from her snapshot to its head and writes one there: a fork takes one for its copy before the copy's first command (sima-qian#81), so the copy's mark reads no history. A stream cut or rewritten under an aggregate forgets its snapshots in the same step (`LogCopy.forget_snapshots/1`): a cutover's target and fork after their events move, a removed or discarded copy's. No subscription is added.
 
 ## #8 Initial vs target
 

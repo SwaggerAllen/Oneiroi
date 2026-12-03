@@ -18,6 +18,8 @@ defmodule OneiroiWeb.Routes.Janus do
       {:witness, :post, "/residents/:id/succession/fork", :SuccessionController, :retry_fork},
       {:witness, :post, "/residents/:id/succession/cutover/retry", :SuccessionController,
        :retry_cutover},
+      {:witness, :post, "/residents/:id/succession/encounter/turn", :SuccessionController,
+       :nudge_encounter},
       {:witness, :put, "/residents/:id/succession/backup", :SuccessionController, :backup},
       {:witness, :put, "/residents/:id/succession/audience", :SuccessionController, :audience},
       {:witness, :put, "/residents/:id/succession/envelope", :SuccessionController, :envelope},

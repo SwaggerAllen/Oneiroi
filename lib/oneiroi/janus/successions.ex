@@ -187,7 +187,7 @@ defmodule Oneiroi.Janus.Successions do
   defp backed(_row), do: {:error, Error.new(:janus_fork_needs_backup, :janus_fork_no_backup)}
 
   defp make_fork(resident_id, episode, actor) do
-    case fork_copy(resident_id, actor) do
+    case fork_copy(resident_id, episode, actor) do
       {:ok, copy} ->
         record_fork(resident_id, episode, copy, actor)
 
@@ -250,10 +250,12 @@ defmodule Oneiroi.Janus.Successions do
   end
 
   # Held while `JANUS_FORKS` is off (janus#34): the copy is never made,
-  # and the fork is recorded failed, saying why.
-  defp fork_copy(resident_id, actor) do
+  # and the fork is recorded failed, saying why. One attempt an episode
+  # (janus#124): the job's next try resumes the copy where this one
+  # stopped (sima-qian#81), and a sweep starts it over.
+  defp fork_copy(resident_id, episode, actor) do
     if Config.fetch!(:janus, :forks),
-      do: SimaQian.succession_fork(resident_id, actor),
+      do: SimaQian.succession_fork(resident_id, actor, "succession:#{resident_id}:#{episode}"),
       else: {:error, Error.new(:janus_forks_held, :janus_fork_held)}
   rescue
     # A copy that raises is recorded as failed like one that refuses

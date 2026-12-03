@@ -4,11 +4,12 @@ defmodule Oneiroi.Janus.ForkWorker do
   backup is set (janus#74): enqueued by the export from whichever of
   `Opened` and `BackupSet` is recorded second, it asks the records port for the
   copy and records it on the succession (`Successions.fork/3`). The copy
-  is a whole export and replay, so it runs as a job, never inside her
-  turn.
+  is her whole history and rows, copied in batches (sima-qian#81), so it
+  runs as a job, never inside her turn.
   """
-  # Three attempts: a failed copy is recorded and a later attempt makes a
-  # fresh one; nothing of a failed attempt is reused.
+  # Three attempts, one copy (janus#124): a failed attempt is recorded and
+  # the next resumes the copy at the batch that failed, every batch that
+  # landed kept (sima-qian#81); the sweep's job starts it over.
   use Oneiroi.Worker, queue: :janus_fork, max_attempts: 3
 
   alias Oneiroi.Actor

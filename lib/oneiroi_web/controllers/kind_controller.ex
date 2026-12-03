@@ -9,7 +9,7 @@ defmodule OneiroiWeb.KindController do
   use OneiroiWeb, :controller
 
   alias Oneiroi.Seshat
-  alias OpenApiSpex.Schema
+  alias OpenApiSpex.{Reference, Schema}
 
   tags(["resident"])
 
@@ -19,7 +19,9 @@ defmodule OneiroiWeb.KindController do
     summary:
       "Every kind her library has, the system's and hers, with its gate, and the gate proposals",
     parameters: [id: [in: :path, type: :string]],
-    responses: [ok: {"the kinds", "application/json", %Schema{type: :object}}]
+    responses: [
+      ok: {"the kinds", "application/json", %Reference{"$ref": "#/components/schemas/KindsData"}}
+    ]
   )
 
   def index(conn, %{"id" => id}), do: json(conn, Seshat.user_kinds(id))

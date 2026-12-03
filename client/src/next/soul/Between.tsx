@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api, type SoulEdit } from '../../api/client';
 import { ScrollArea } from '../shell/ScrollArea';
@@ -7,6 +7,7 @@ import { NoteAction, PageHead } from './NoteAction';
 import { day, proposedTags, REVISION_TARGETS } from './soul';
 import * as css from './soul.css';
 import { soulKey } from './keys';
+import { useAction } from '../state/useAction';
 
 // What passes between you about her memory (the consent table in
 // ui-parity.md): her tag proposals wait on you; your stance revisions
@@ -92,25 +93,23 @@ export function Revisions({ onBack }: { onBack: () => void }) {
 
 function Revise() {
   const { id, name } = useSubject();
-  const queries = useQueryClient();
   const [open, setOpen] = useState(false);
   const [target, setTarget] = useState<string>('bookmark');
   const [targetId, setTargetId] = useState('');
   const [kind, setKind] = useState<'fact' | 'stance'>('stance');
   const [text, setText] = useState('');
   const [note, setNote] = useState('');
-  const [said, setSaid] = useState<string | null>(null);
-  const revise = useMutation({
-    mutationFn: () => api.revise(id, { target_kind: target, target_id: targetId.trim(), kind, text: text.trim(), note: note.trim() }),
-    onSuccess: (r) => {
-      setSaid(r.state === 'applied' ? `Revision ${r.number} holds.` : `Revision ${r.number} is proposed; ${name} answers.`);
-      setOpen(false);
-      setText('');
-      setNote('');
-      setTargetId('');
-      return queries.invalidateQueries({ queryKey: soulKey(id, 'revisions') });
-    },
-  });
+  const revise = useAction(soulKey(id, 'revisions'));
+  const reviseIt = () =>
+    void revise.run(() =>
+      api.revise(id, { target_kind: target, target_id: targetId.trim(), kind, text: text.trim(), note: note.trim() }).then((r) => {
+        setOpen(false);
+        setText('');
+        setNote('');
+        setTargetId('');
+        return r.state === 'applied' ? `Revision ${r.number} holds.` : `Revision ${r.number} is proposed; ${name} answers.`;
+      }),
+    );
   if (!open)
     return (
       <>
@@ -119,7 +118,11 @@ function Revise() {
             Propose a revision
           </button>
         </div>
-        {said && <p className={css.said} role="status">{said}</p>}
+        {revise.said && !revise.said.refused && (
+          <p className={css.said} role="status">
+            {revise.said.text}
+          </p>
+        )}
       </>
     );
   return (
@@ -128,7 +131,7 @@ function Revise() {
       aria-label="Propose a revision"
       onSubmit={(e) => {
         e.preventDefault();
-        revise.mutate();
+        reviseIt();
       }}
     >
       <div className={css.formRow}>
@@ -157,14 +160,14 @@ function Revise() {
       <textarea className={css.noteBox} rows={3} value={text} onChange={(e) => setText(e.target.value)} placeholder="The correction, as it should read" aria-label="The correction" />
       <textarea className={css.noteBox} rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder={`Why, for ${name} to read`} aria-label="Note" />
       <div className={css.buttons}>
-        <button type="submit" className={css.primary} disabled={!targetId.trim() || !text.trim() || !note.trim() || revise.isPending}>
+        <button type="submit" className={css.primary} disabled={!targetId.trim() || !text.trim() || !note.trim() || revise.busy}>
           {kind === 'stance' ? `Propose to ${name}` : 'Correct it'}
         </button>
         <button type="button" className={css.secondary} onClick={() => setOpen(false)}>
           Cancel
         </button>
       </div>
-      {revise.error && <p className={css.note}>That didn't go through: {(revise.error as Error).message}</p>}
+      {revise.said?.refused && <p className={css.note}>That didn't go through: {revise.said.text}</p>}
     </form>
   );
 }
@@ -233,13 +236,9 @@ export function Proposals({ onBack }: { onBack: () => void }) {
 
 function EditProposal({ e, name }: { e: SoulEdit; name: string }) {
   const { id } = useSubject();
-  const qc = useQueryClient();
   const [withdrawing, setWithdrawing] = useState(false);
   const [note, setNote] = useState('');
-  const withdraw = useMutation({
-    mutationFn: () => api.withdrawSoulEdit(id, e.ref, note.trim()),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: soulKey(id) }),
-  });
+  const withdraw = useAction(soulKey(id));
   const status = e.withdrawn
     ? `WITHDRAWN ${day(e.withdrawn.at)}`
     : e.answer
@@ -261,7 +260,7 @@ function EditProposal({ e, name }: { e: SoulEdit; name: string }) {
         (withdrawing ? (
           <div className={css.buttons}>
             <input id={`withdraw-${e.ref}`} className={css.input} value={note} onChange={(ev) => setNote(ev.target.value)} placeholder="Why (she reads it)" aria-label="Why you withdraw it" />
-            <button type="button" className={css.secondary} disabled={!note.trim() || withdraw.isPending} onClick={() => withdraw.mutate()}>
+            <button type="button" className={css.secondary} disabled={!note.trim() || withdraw.busy} onClick={() => void withdraw.run(() => api.withdrawSoulEdit(id, e.ref, note.trim()).then(() => undefined))}>
               Withdraw it
             </button>
           </div>
@@ -272,7 +271,7 @@ function EditProposal({ e, name }: { e: SoulEdit; name: string }) {
             </button>
           </div>
         ))}
-      {withdraw.error && <p className={css.note}>That didn't go through: {(withdraw.error as Error).message}</p>}
+      {withdraw.said && <p className={css.note}>That didn't go through: {withdraw.said.text}</p>}
     </div>
   );
 }

@@ -3,7 +3,7 @@ defmodule OneiroiWeb.RegressionController do
 
   alias Oneiroi.Eunomia
   alias OneiroiWeb.Params
-  alias OpenApiSpex.Schema
+  alias OpenApiSpex.{Reference, Schema}
 
   tags(["regression"])
 
@@ -26,7 +26,11 @@ defmodule OneiroiWeb.RegressionController do
   operation(:tests,
     summary: "The regression tests: prompt, passes if, fails if",
     parameters: [id: [in: :path, type: :string]],
-    responses: [ok: {"tests", "application/json", %Schema{type: :array}}]
+    responses: [
+      ok:
+        {"tests", "application/json",
+         %Schema{type: :array, items: %Reference{"$ref": "#/components/schemas/RegressionTest"}}}
+    ]
   )
 
   def tests(conn, %{"id" => id}), do: json(conn, id |> Eunomia.tests() |> Enum.map(&test/1))
@@ -93,7 +97,11 @@ defmodule OneiroiWeb.RegressionController do
   operation(:runs,
     summary: "The runs, newest first",
     parameters: [id: [in: :path, type: :string]],
-    responses: [ok: {"runs", "application/json", %Schema{type: :array}}]
+    responses: [
+      ok:
+        {"runs", "application/json",
+         %Schema{type: :array, items: %Reference{"$ref": "#/components/schemas/RegressionRun"}}}
+    ]
   )
 
   def runs(conn, %{"id" => id}), do: json(conn, id |> Eunomia.runs() |> Enum.map(&run/1))
@@ -155,7 +163,11 @@ defmodule OneiroiWeb.RegressionController do
   operation(:run,
     summary: "A run with its cards, blind until a test's cards are all graded, and its results",
     parameters: [id: [in: :path, type: :string], ref: [in: :path, type: :string]],
-    responses: [ok: {"the run", "application/json", %Schema{type: :object}}]
+    responses: [
+      ok:
+        {"the run", "application/json",
+         %Reference{"$ref": "#/components/schemas/RegressionRunDetail"}}
+    ]
   )
 
   def run(conn, %{"id" => id, "ref" => ref}) do

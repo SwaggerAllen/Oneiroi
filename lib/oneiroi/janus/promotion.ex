@@ -39,13 +39,23 @@ defmodule Oneiroi.Janus.Promotion do
   alias Oneiroi.Janus.Store
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Ref
+  alias Oneiroi.Ref.Kinds
   alias Oneiroi.Scope
   alias Oneiroi.Seshat
   alias Oneiroi.SimaQian
 
   # The rows a citation names that are no file of hers (seshat#14's
-  # record kinds): C0 promotes whole files.
-  @rows ~w(position prediction habit seed commitment date figure web doc memory)
+  # record kinds): C0 promotes whole files. Read off the kind table
+  # (janus#123), as are the records rendered by number into a file of
+  # their own; `self-letter` is the spelling a citation may carry.
+  @rows Kinds.c0(:row)
+  @numbered for(k <- Kinds.c0(:record), Kinds.row(k).id == :number, do: k) ++ ["self-letter"]
+
+  @doc "The kinds C0 refuses as rows of hers, no file (janus#123)."
+  def row_kinds, do: @rows
+
+  @doc "The kinds C0 renders by number into a file of their own, with the spelling a citation may carry (janus#123)."
+  def numbered_kinds, do: @numbered
 
   @doc "Her episode's workspace id (janus#102)."
   defdelegate workspace_id(resident_id, episode), to: Roster
@@ -190,7 +200,7 @@ defmodule Oneiroi.Janus.Promotion do
     do:
       {:record, "turn", %{"key" => key, "turn" => turn}, SimaQian.record_path(:turn, {key, turn})}
 
-  defp by_kind([kind, n]) when kind in ["bookmark", "letter", "self_letter", "self-letter"] do
+  defp by_kind([kind, n]) when kind in @numbered do
     record = if kind == "self-letter", do: "self_letter", else: kind
 
     case Integer.parse(n) do

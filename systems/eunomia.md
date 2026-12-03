@@ -4,6 +4,7 @@ paths:
   - lib/oneiroi/eunomia/**
   - lib/oneiroi/eunomia.ex
   - lib/oneiroi_web/controllers/regression_controller.ex
+  - lib/oneiroi_web/controllers/regression_json.ex
   - lib/oneiroi_web/controllers/judgement_controller.ex
   - lib/oneiroi_web/channels/regression_channel.ex
   - priv/prompts/judge_dispute.md

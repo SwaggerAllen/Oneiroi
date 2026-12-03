@@ -354,6 +354,16 @@ defmodule Oneiroi.Janus.Commands do
     use Oneiroi.Command, fields: [:id, :reason]
   end
 
+  defmodule NudgeEncounter do
+    # `side` the turn pending, `running` its turn running now (janus#125),
+    # both read from the tables by the service.
+    use Oneiroi.Command, decision: true, fields: [:id, :side, :running]
+  end
+
+  defmodule FailEncounterStep do
+    use Oneiroi.Command, fields: [:id, :side, :reason]
+  end
+
   defmodule Consent do
     use Oneiroi.Command, decision: true, fields: [:id, :yes, :via]
   end

@@ -8,7 +8,7 @@ defmodule OneiroiWeb.WorkController do
   use OneiroiWeb, :controller
 
   alias Oneiroi.Sunna
-  alias OpenApiSpex.Schema
+  alias OpenApiSpex.{Reference, Schema}
 
   tags(["resident"])
 
@@ -18,7 +18,9 @@ defmodule OneiroiWeb.WorkController do
     summary:
       "The work line: the activity running, why the line rests, the day's runs and each activity's (sunna#101), the last run cut off (sunna#100)",
     parameters: [id: [in: :path, type: :string]],
-    responses: [ok: {"the queue", "application/json", %Schema{type: :object}}]
+    responses: [
+      ok: {"the queue", "application/json", %Reference{"$ref": "#/components/schemas/WorkQueue"}}
+    ]
   )
 
   def index(conn, %{"id" => id}) do

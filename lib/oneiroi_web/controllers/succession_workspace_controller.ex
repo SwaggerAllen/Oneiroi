@@ -20,7 +20,11 @@ defmodule OneiroiWeb.SuccessionWorkspaceController do
     summary:
       "The succession's workspace as Records lists it (seshat#114): WORKSPACE.md (its roster), each thread and each document",
     parameters: [id: @id],
-    responses: [ok: {"the files", "application/json", %Schema{type: :object}}]
+    responses: [
+      ok:
+        {"the files", "application/json",
+         %OpenApiSpex.Reference{"$ref": "#/components/schemas/LibraryIndex"}}
+    ]
   )
 
   def files(conn, %{"id" => id}),

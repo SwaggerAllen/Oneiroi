@@ -818,7 +818,7 @@
     },
     {
       "function": {
-        "description": "Apply an active tag to a bookmark (its number), this conversation (target_kind conversation) or a turn (its ref).",
+        "description": "Apply an active tag to one of your records (brain#150): target_kind is its kind and target_id its id as that kind writes it: a bookmark, position, prediction, date, habit or seed by number, a conversation by session key, a turn by ref, a figure by key, a document by path (a scene day is scenes/<day>.md), a journal day or entry by <day> or <day>/<n>. target_id may instead be your citation of it, <your slug>:<kind>/<ref>. Only your own records, and only tags in the set (tag_list).",
         "name": "tag_apply",
         "parameters": {
           "properties": {
@@ -832,7 +832,15 @@
               "enum": [
                 "bookmark",
                 "conversation",
-                "turn"
+                "turn",
+                "position",
+                "prediction",
+                "date",
+                "figure",
+                "document",
+                "journal",
+                "habit",
+                "seed"
               ],
               "type": "string"
             }

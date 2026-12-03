@@ -9,6 +9,8 @@ defmodule OneiroiWeb.QueueRoutesTest do
   # Sync: the queue's process manager is one process for the whole node.
   use OneiroiWeb.ConnCase, async: false
 
+  import OpenApiSpex.TestAssertions
+
   alias Oneiroi.Actor
   alias Oneiroi.Brain.MergeWatchWorker
   alias Oneiroi.Fixtures
@@ -88,8 +90,11 @@ defmodule OneiroiWeb.QueueRoutesTest do
 
     :ok = Oneiroi.Sunna.queue_finish(ctx.account.id, n, "#{n}.1", %{}, ctx.lily_actor)
 
-    assert %{"review" => %{"name" => "Witness review", "task" => ^n}} =
-             conn |> get("/v1/documents/context", %{citation: citation}) |> json_response(200)
+    with_review =
+      conn |> get("/v1/documents/context", %{citation: citation}) |> json_response(200)
+
+    assert %{"review" => %{"name" => "Witness review", "task" => ^n}} = with_review
+    assert_schema(with_review, "DocumentContext", OneiroiWeb.ApiSpec.spec())
 
     assert %{"ok" => true} =
              conn
@@ -366,6 +371,97 @@ defmodule OneiroiWeb.QueueRoutesTest do
              |> get("/v1/residents/#{ctx.scarlett.id}/needs_you")
              |> json_response(200)
              |> Enum.filter(&(&1["kind"] == "activity"))
+  end
+
+  # apsu#49: every read answers in the shape its schema names, the
+  # client's types generated from them; a blocked card names its blocker,
+  # a batch and a dropped task stand in the backlog.
+  test "the queue's reads answer in their schemas", ctx do
+    spec = OneiroiWeb.ApiSpec.spec()
+    conn = ctx.conn
+    h = ctx.account.id
+    lily = "resident:#{ctx.lily.id}"
+    :ok = Oneiroi.Sunna.queue_open_project(h, %{slug: "s", name: "S"}, ctx.lily_actor)
+    post(conn, "/v1/household/queue/templates", %{name: "doc-to-pr", from: "doc-to-pr"})
+
+    open = fn slug ->
+      {:ok, n} =
+        Oneiroi.Sunna.queue_open_task(
+          h,
+          %{
+            project: "s",
+            slug: slug,
+            title: slug,
+            outcome: "done",
+            layers: [
+              [%{name: "One", type: "draft", assignee: lily}],
+              [%{name: "Two", type: "review", assignee: "witness:#{h}"}]
+            ]
+          },
+          ctx.lily_actor
+        )
+
+      n
+    end
+
+    [a, b, c] = Enum.map(~w(a b c), open)
+    :ok = Oneiroi.Sunna.queue_block(h, b, "#{b}.1", "after a", a, ctx.lily_actor)
+    :ok = Oneiroi.Sunna.queue_drop(h, c, "not now", Oneiroi.Actor.new(:witness, h))
+
+    assert %{"number" => batch} =
+             conn |> post("/v1/household/queue/batches", %{name: "B"}) |> json_response(200)
+
+    assert %{"ok" => true} =
+             conn
+             |> put("/v1/household/queue/backlog", %{
+               entries: [%{batch: batch, tasks: [a, b], open: true}]
+             })
+             |> json_response(200)
+
+    get_json = fn path, params -> conn |> get(path, params) |> json_response(200) end
+
+    overview = get_json.("/v1/household/queue", %{})
+    assert_schema(overview, "QueueOverview", spec)
+    assert [_ | _] = overview["templates"]
+
+    waiting = get_json.("/v1/household/queue/waiting", %{who: lily})
+    assert_schema(waiting, "QueueWaiting", spec)
+
+    assert %{"later" => [%{"blocker" => %{"number" => ^a, "next" => %{"gated" => false}}}]} =
+             waiting
+
+    assert [_ | _] = waiting["owned"]
+
+    cards = get_json.("/v1/household/queue/activities", %{who: "anyone"})
+    assert [_ | _] = cards
+    Enum.each(cards, &assert_schema(&1, "QueueCard", spec))
+
+    assert_schema(get_json.("/v1/household/queue/tasks/#{b}", %{}), "QueueTaskPage", spec)
+
+    backlog = get_json.("/v1/household/queue/backlog", %{})
+    assert_schema(backlog, "QueueBacklog", spec)
+
+    assert %{"entries" => [%{"kind" => "batch"}], "finished" => [%{"kind" => "task"}]} =
+             backlog
+
+    {:ok, _} = Oneiroi.Seshat.write(ctx.lily.id, "design/s.md", "S.", ctx.lily_actor)
+    citation = "#{ctx.lily.slug}:design/s.md"
+    :ok = Oneiroi.Sunna.queue_attach_document(h, a, citation, "source", ctx.lily_actor)
+
+    refs = get_json.("/v1/household/queue/documents/tasks", %{citation: citation})
+    assert [_ | _] = refs
+    Enum.each(refs, &assert_schema(&1, "QueueTaskRef", spec))
+    # Her own thread on it, so the context carries one.
+    {:ok, _} =
+      Oneiroi.Seshat.thread_post(Actor.new(:witness, h), ctx.lily.id, %{
+        "doc" => "design/s.md",
+        "title" => "On s",
+        "content" => "A word."
+      })
+
+    context = get_json.("/v1/documents/context", %{citation: citation})
+    assert %{"mine" => %{"replies" => _}} = context
+    assert_schema(context, "DocumentContext", spec)
   end
 
   test "a stranger's household is not this one: they see their own empty queue, never this one's",

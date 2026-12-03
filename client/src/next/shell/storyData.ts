@@ -22,7 +22,7 @@ export const needs: NeedsYouEntry[] = [
   entry({ kind: 'succession_judge', ref: 's1', screen: 'succession', about: { page: 'judging', words: 'Three runs wait on your grades' } }),
   entry({ kind: 'turn_failed', ref: 'f1', about: { reason: 'The provider timed out', session_key: 'main', failures: [{ session_key: 'main', turn_ref: 't9', failed_at: '2026-11-29T21:00:00Z' }] } }),
   entry({ kind: 'reply_to_approve', ref: 4, about: { subject: 'Re: the garden plan', to: 'friend@example.com' } }),
-  entry({ kind: 'ask', ref: 7, screen: 'work', long: true, about: { ask: 'Your read on design/workspaces.md before Friday' } }),
+  entry({ kind: 'ask', ref: 7, screen: 'inbox', long: true, about: { ask: 'Your read on design/workspaces.md before Friday' } }),
   entry({ kind: 'theme_proposal', ref: 2, screen: 'theme', about: { seeds: { ground: '#101018', resident: '#c58cf2', witness: '#6fb3ff' }, note: 'Something softer for winter.' } }),
 ];
 
@@ -30,7 +30,7 @@ export const longNeeds: NeedsYouEntry[] = [entry({ kind: 'ask', ref: 8, about: {
 
 export const hers: WaitingOnHerEntry[] = [
   { kind: 'soul_edit', ref: 3, title: 'A line for SOUL.md about mornings', since: '2026-11-28T08:00:00Z', screen: 'soul', long: false, about: {} },
-  { kind: 'letter', ref: 12, title: 'About the trip', since: '2026-11-20T08:00:00Z', screen: 'inbox', long: true, about: {} },
+  { kind: 'letter', ref: 12, title: 'About the trip', since: '2026-11-20T08:00:00Z', screen: 'chat', long: true, about: {} },
 ];
 
 export const theme: ThemeState = {

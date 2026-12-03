@@ -8,7 +8,7 @@ defmodule OneiroiWeb.ThreadsController do
   use OneiroiWeb, :controller
 
   alias Oneiroi.Seshat
-  alias OpenApiSpex.Schema
+  alias OpenApiSpex.{Reference, Schema}
 
   tags(["threads"])
 
@@ -42,7 +42,11 @@ defmodule OneiroiWeb.ThreadsController do
       id: [in: :path, type: :string],
       path: [in: :query, type: :string, required: true]
     ],
-    responses: [ok: {"the thread", "application/json", %Schema{type: :object}}]
+    responses: [
+      ok:
+        {"the thread", "application/json",
+         %Reference{"$ref": "#/components/schemas/ResidentThread"}}
+    ]
   )
 
   def show(conn, %{"id" => id} = params) do

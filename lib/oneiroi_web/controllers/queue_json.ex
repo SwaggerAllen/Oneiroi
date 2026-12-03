@@ -1,0 +1,505 @@
+defmodule OneiroiWeb.QueueJSON do
+  @moduledoc """
+  The shapes the house queue's reads answer with (sunna#80,
+  lily:design/queue-ia rev 5), as `OneiroiWeb.QueueController` renders
+  them, under the house's routes and a succession workspace's alike
+  (sunna#135): the overview, the backlog, waiting on me, the activity
+  cards, one task's page and the tasks a document belongs to. Held to
+  those answers by `OneiroiWeb.QueueRoutesTest` (apsu#45, apsu#49).
+  """
+
+  alias OpenApiSpex.{Reference, Schema}
+
+  @doc "The named schemas this module's shapes are, for the document's `components`."
+  @spec schemas() :: %{String.t() => Schema.t()}
+  def schemas do
+    %{
+      "QueueView" => view(),
+      "QueueMember" => member(),
+      "QueueActivity" => activity(),
+      "QueueLine" => line(),
+      "QueueCard" => card(),
+      "QueueTask" => task(),
+      "QueueDocument" => document(),
+      "QueueSpec" => spec(),
+      "QueueOverview" => overview(),
+      "BacklogEntry" => backlog_entry(),
+      "BacklogFinished" => backlog_finished(),
+      "QueueBacklog" => backlog(),
+      "QueueWaiting" => waiting(),
+      "QueueTaskPage" => task_page(),
+      "QueueTaskRef" => task_ref()
+    }
+  end
+
+  defp view do
+    %Schema{
+      title: "QueueView",
+      description:
+        "An activity's view as the screens read it: ready or waiting (pending, by its layer), or its own status.",
+      type: :string,
+      enum: ~w(ready waiting active blocked failed done skipped)
+    }
+  end
+
+  defp member do
+    %Schema{
+      title: "QueueMember",
+      description:
+        "A member as the queue names them (`resident:<id>`, `witness:<id>`), with the house's name for them.",
+      type: :object,
+      additionalProperties: false,
+      required: ~w(assignee kind id name builder)a,
+      properties: %{
+        assignee: %Schema{type: :string},
+        kind: %Schema{type: :string, enum: ["resident", "witness"]},
+        id: %Schema{type: :string},
+        name: %Schema{type: :string},
+        builder: %Schema{
+          type: :boolean,
+          description:
+            "A resident with a Claude Code attached, whose Claude Code may build (sunna#117)."
+        }
+      }
+    }
+  end
+
+  # The fields an activity and its card share, as the row holds them.
+  defp step_fields do
+    %{
+      task: %Schema{type: :integer},
+      layer: %Schema{type: :integer},
+      position: %Schema{type: :integer},
+      name: %Schema{
+        type: :string,
+        nullable: true,
+        description:
+          "Its name, from the template or the task's fork (sunna#90); null on a task opened before names."
+      },
+      type: %Schema{type: :string},
+      assignee: %Schema{type: :string},
+      status: %Schema{type: :string},
+      view: ref("QueueView"),
+      gated: %Schema{type: :boolean},
+      artifact: %Schema{type: :string, nullable: true},
+      destination: %Schema{type: :string, nullable: true},
+      action: %Schema{type: :string, nullable: true},
+      optional: %Schema{type: :boolean},
+      throwback: %Schema{type: :string, nullable: true},
+      waits_on: %Schema{type: :integer, nullable: true},
+      reason: %Schema{type: :string, nullable: true},
+      pin: %Schema{type: :string, nullable: true},
+      approved_pin: %Schema{type: :string, nullable: true},
+      handed_off: %Schema{
+        type: :boolean,
+        description: "A Claude Code activity handed to it by its resident (sunna#117)."
+      },
+      awaiting_merge: %Schema{
+        type: :boolean,
+        description: "An approved pull request review waiting on its merge (sunna#118)."
+      },
+      note: %Schema{type: :string, nullable: true},
+      ready_at: %Schema{type: :string, format: :"date-time", nullable: true},
+      updated_at: %Schema{type: :string, format: :"date-time"}
+    }
+  end
+
+  defp activity do
+    props =
+      Map.merge(step_fields(), %{
+        act_id: %Schema{type: :string},
+        slot: %Schema{
+          type: :string,
+          nullable: true,
+          description: "The template slot it works on (design, pr), or null."
+        },
+        imported: %Schema{type: :boolean},
+        result: %Schema{type: :string, nullable: true}
+      })
+
+    %Schema{
+      title: "QueueActivity",
+      description: "One activity of a task, as its row holds it, with whether its type is gated.",
+      type: :object,
+      additionalProperties: false,
+      required: Map.keys(props),
+      properties: props
+    }
+  end
+
+  defp line do
+    %Schema{
+      title: "QueueLine",
+      description:
+        "Where the holder's work line stands for a card (2026-11-23): running this step (since when), busy with another, or resting with its reason.",
+      type: :object,
+      additionalProperties: false,
+      required: [:state],
+      properties: %{
+        state: %Schema{type: :string, enum: ["running", "busy", "resting"]},
+        since: %Schema{type: :string, format: :"date-time", nullable: true},
+        other: %Schema{type: :string, description: "busy: the act it runs instead"},
+        reason: %Schema{type: :string, nullable: true}
+      }
+    }
+  end
+
+  defp card do
+    props =
+      Map.merge(step_fields(), %{
+        act: %Schema{type: :string},
+        line: %Schema{
+          allOf: [ref("QueueLine")],
+          nullable: true,
+          description:
+            "The holder's work line, for a resident's (or her Claude Code's) step; null for a witness's."
+        },
+        blocker: %Schema{
+          type: :object,
+          nullable: true,
+          additionalProperties: false,
+          description:
+            "The task it is blocked on, named plainly (Scarlett's guard), with its next action.",
+          required: [:number, :title, :project, :status, :next],
+          properties: %{
+            number: %Schema{type: :integer},
+            title: %Schema{type: :string},
+            project: %Schema{type: :string},
+            status: %Schema{type: :string},
+            next: %Schema{allOf: [ref("QueueActivity")], nullable: true}
+          }
+        },
+        task_title: %Schema{type: :string},
+        project: %Schema{type: :string},
+        owner: %Schema{type: :string}
+      })
+
+    %Schema{
+      title: "QueueCard",
+      description:
+        "An activity as a card: its own fields plus its task's, its blocker named (Scarlett's guard), and its holder's work line.",
+      type: :object,
+      additionalProperties: false,
+      required: Map.keys(props),
+      properties: props
+    }
+  end
+
+  defp task do
+    %Schema{
+      title: "QueueTask",
+      description: "A task of the house queue.",
+      type: :object,
+      additionalProperties: false,
+      required:
+        ~w(number project slug title outcome owner index_doc template template_version forked links
+           status open_layer opened_by opened_at completed_at archived_at note)a,
+      properties: %{
+        number: %Schema{type: :integer},
+        project: %Schema{type: :string},
+        slug: %Schema{type: :string},
+        title: %Schema{type: :string},
+        outcome: %Schema{type: :string},
+        owner: %Schema{type: :string},
+        index_doc: %Schema{type: :string, nullable: true},
+        template: %Schema{type: :string, nullable: true},
+        template_version: %Schema{type: :integer, nullable: true},
+        forked: %Schema{
+          type: :boolean,
+          description:
+            "Its layers edited since it opened: it runs its own copy of the template (sunna#90)."
+        },
+        links: %Schema{type: :array, items: %Schema{type: :string}},
+        status: %Schema{type: :string, enum: ["open", "complete", "dropped"]},
+        documents: %Schema{
+          type: :array,
+          items: ref("QueueDocument"),
+          description:
+            "What it works on and what is attached (sunna#91): an unfilled slot has no citation. On the overview and its page; not on waiting's owned tasks."
+        },
+        open_layer: %Schema{type: :integer, nullable: true},
+        opened_by: %Schema{type: :string},
+        opened_at: %Schema{type: :string, format: :"date-time"},
+        completed_at: %Schema{type: :string, format: :"date-time", nullable: true},
+        archived_at: %Schema{
+          type: :string,
+          format: :"date-time",
+          nullable: true,
+          description:
+            "Archived as made by mistake (sunna#120): out of every list, read still by its number."
+        },
+        note: %Schema{type: :string, nullable: true}
+      }
+    }
+  end
+
+  defp document do
+    %Schema{
+      title: "QueueDocument",
+      description:
+        "One of a task's documents (sunna#91): its role is a slot's name, `source`, or `worked on`.",
+      type: :object,
+      additionalProperties: false,
+      required: [:role, :citation, :key, :attached],
+      properties: %{
+        role: %Schema{type: :string},
+        citation: %Schema{type: :string, nullable: true},
+        key: %Schema{type: :string},
+        attached: %Schema{type: :boolean}
+      }
+    }
+  end
+
+  defp spec do
+    %Schema{
+      title: "QueueSpec",
+      description:
+        "One activity of a template's layers: a starter's as the platform ships it, a house template's as it was defined (each key present then).",
+      type: :object,
+      additionalProperties: false,
+      required: [:type],
+      properties: %{
+        name: %Schema{type: :string, nullable: true},
+        type: %Schema{type: :string},
+        role: %Schema{type: :string, nullable: true},
+        assignee: %Schema{type: :string, nullable: true},
+        artifact: %Schema{type: :string, nullable: true},
+        destination: %Schema{type: :string, nullable: true},
+        action: %Schema{type: :string, nullable: true},
+        optional: %Schema{type: :boolean},
+        throwback: %Schema{type: :string, nullable: true}
+      }
+    }
+  end
+
+  defp layers,
+    do: %Schema{type: :array, items: %Schema{type: :array, items: ref("QueueSpec")}}
+
+  defp overview do
+    %Schema{
+      title: "QueueOverview",
+      description:
+        "The house queue's overview: whether it is paused, the members, the projects, the templates (and the starters the platform ships), and the tasks open first.",
+      type: :object,
+      additionalProperties: false,
+      required: ~w(household_id me paused paused_at members projects templates starters tasks)a,
+      properties: %{
+        household_id: %Schema{type: :string},
+        me: %Schema{type: :string},
+        paused: %Schema{
+          type: :boolean,
+          description: "The house queue's one switch (sunna#94): it runs unless paused."
+        },
+        paused_at: %Schema{type: :string, format: :"date-time", nullable: true},
+        members: %Schema{type: :array, items: ref("QueueMember")},
+        projects: %Schema{
+          type: :array,
+          items: %Schema{
+            type: :object,
+            additionalProperties: false,
+            required: ~w(slug name owner status opened_at closed_at note)a,
+            properties: %{
+              slug: %Schema{type: :string},
+              name: %Schema{type: :string},
+              owner: %Schema{type: :string},
+              status: %Schema{type: :string, enum: ["open", "closed"]},
+              opened_at: %Schema{type: :string, format: :"date-time"},
+              closed_at: %Schema{type: :string, format: :"date-time", nullable: true},
+              note: %Schema{type: :string, nullable: true}
+            }
+          }
+        },
+        templates: %Schema{
+          type: :array,
+          items: %Schema{
+            type: :object,
+            additionalProperties: false,
+            required: [:name, :title, :layers, :defined_at],
+            properties: %{
+              name: %Schema{type: :string},
+              title: %Schema{type: :string},
+              layers: layers(),
+              defined_at: %Schema{type: :string, format: :"date-time"}
+            }
+          }
+        },
+        starters: %Schema{
+          type: :array,
+          items: %Schema{
+            type: :object,
+            additionalProperties: false,
+            required: [:name, :title, :layers],
+            properties: %{
+              name: %Schema{type: :string},
+              title: %Schema{type: :string},
+              layers: layers()
+            }
+          }
+        },
+        tasks: %Schema{type: :array, items: ref("QueueTask")}
+      }
+    }
+  end
+
+  defp backlog_entry do
+    %Schema{
+      title: "BacklogEntry",
+      description:
+        "An entry of the backlog (sunna#103), in priority order, open or closed, the top always open: a batch with its tasks in order, or a task in no batch.",
+      oneOf: [
+        %Schema{
+          type: :object,
+          additionalProperties: false,
+          required: ~w(kind number name open top tasks)a,
+          properties: %{
+            kind: %Schema{type: :string, enum: ["batch"]},
+            number: %Schema{type: :integer},
+            name: %Schema{type: :string, nullable: true},
+            open: %Schema{type: :boolean},
+            top: %Schema{type: :boolean},
+            tasks: %Schema{type: :array, items: %Schema{type: :integer}}
+          }
+        },
+        %Schema{
+          type: :object,
+          additionalProperties: false,
+          required: ~w(kind number open top)a,
+          properties: %{
+            kind: %Schema{type: :string, enum: ["task"]},
+            number: %Schema{type: :integer},
+            open: %Schema{type: :boolean},
+            top: %Schema{type: :boolean}
+          }
+        }
+      ]
+    }
+  end
+
+  defp backlog_finished do
+    %Schema{
+      title: "BacklogFinished",
+      description:
+        "What finished (sunna#103): a task done or dropped, or a batch once every task in it has.",
+      oneOf: [
+        %Schema{
+          type: :object,
+          additionalProperties: false,
+          required: ~w(kind number name at)a,
+          properties: %{
+            kind: %Schema{type: :string, enum: ["batch"]},
+            number: %Schema{type: :integer},
+            name: %Schema{type: :string, nullable: true},
+            at: %Schema{type: :string, format: :"date-time"}
+          }
+        },
+        %Schema{
+          type: :object,
+          additionalProperties: false,
+          required: ~w(kind number status batch at)a,
+          properties: %{
+            kind: %Schema{type: :string, enum: ["task"]},
+            number: %Schema{type: :integer},
+            status: %Schema{type: :string, enum: ["complete", "dropped"]},
+            batch: %Schema{type: :integer, nullable: true},
+            at: %Schema{type: :string, format: :"date-time"}
+          }
+        }
+      ]
+    }
+  end
+
+  defp backlog do
+    %Schema{
+      title: "QueueBacklog",
+      description:
+        "The backlog (sunna#103): the open entries in priority order, and what finished, newest first.",
+      type: :object,
+      additionalProperties: false,
+      required: [:entries, :finished],
+      properties: %{
+        entries: %Schema{type: :array, items: ref("BacklogEntry")},
+        finished: %Schema{type: :array, items: ref("BacklogFinished")}
+      }
+    }
+  end
+
+  defp waiting do
+    %Schema{
+      title: "QueueWaiting",
+      description:
+        "Waiting on me (§2.2): who's ready activities, blocking-most first; the later and blocked ones; and the tasks who owns with their next action.",
+      type: :object,
+      additionalProperties: false,
+      required: [:who, :ready, :later, :owned],
+      properties: %{
+        who: %Schema{type: :string},
+        ready: %Schema{type: :array, items: ref("QueueCard")},
+        later: %Schema{type: :array, items: ref("QueueCard")},
+        owned: %Schema{
+          type: :array,
+          items: %Schema{
+            type: :object,
+            additionalProperties: false,
+            required: [:task, :next],
+            properties: %{
+              task: ref("QueueTask"),
+              next: %Schema{allOf: [ref("QueueActivity")], nullable: true}
+            }
+          }
+        }
+      }
+    }
+  end
+
+  defp task_page do
+    %Schema{
+      title: "QueueTaskPage",
+      description:
+        "One task's page (§2.4): the task, its layers of activities in order, what waits on it, and its history oldest first.",
+      type: :object,
+      additionalProperties: false,
+      required: [:task, :layers, :waiting, :history],
+      properties: %{
+        task: ref("QueueTask"),
+        layers: %Schema{type: :array, items: %Schema{type: :array, items: ref("QueueActivity")}},
+        waiting: %Schema{type: :array, items: ref("QueueActivity")},
+        history: %Schema{
+          type: :array,
+          items: %Schema{
+            type: :object,
+            additionalProperties: false,
+            required: ~w(act_id what outcome pin note actor_kind actor_id at)a,
+            properties: %{
+              act_id: %Schema{type: :string, nullable: true},
+              what: %Schema{type: :string},
+              outcome: %Schema{type: :string, nullable: true},
+              pin: %Schema{type: :string, nullable: true},
+              note: %Schema{type: :string, nullable: true},
+              actor_kind: %Schema{type: :string},
+              actor_id: %Schema{type: :string, nullable: true},
+              at: %Schema{type: :string, format: :"date-time"}
+            }
+          }
+        }
+      }
+    }
+  end
+
+  defp task_ref do
+    %Schema{
+      title: "QueueTaskRef",
+      description: "A task a document belongs to (sunna#91), open first.",
+      type: :object,
+      additionalProperties: false,
+      required: [:number, :title, :project, :status],
+      properties: %{
+        number: %Schema{type: :integer},
+        title: %Schema{type: :string},
+        project: %Schema{type: :string},
+        status: %Schema{type: :string}
+      }
+    }
+  end
+
+  defp ref(name), do: %Reference{"$ref": "#/components/schemas/" <> name}
+end

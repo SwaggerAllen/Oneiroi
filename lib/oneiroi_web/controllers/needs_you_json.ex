@@ -1,0 +1,162 @@
+defmodule OneiroiWeb.NeedsYouJSON do
+  @moduledoc """
+  The shapes the bell's two lists answer with (spec §5, brain#65, #76;
+  apsu#49): what waits on the witness (`Oneiroi.Brain.NeedsYou`) and
+  what waits on her (`Oneiroi.Brain.WaitingOnHer`), which
+  `OneiroiWeb.NeedsYouController` renders whole. An entry's `about`
+  carries what its kind's source says of it, so each key in it is
+  present on some kinds alone. The needs-you routes test holds each
+  answer to its schema, and the client's types are generated from these.
+  """
+
+  alias OpenApiSpex.Schema
+
+  @doc "The named schemas this module's shapes are, for the document's `components`."
+  @spec schemas() :: %{String.t() => Schema.t()}
+  def schemas,
+    do: %{"NeedsYouEntry" => needs_you_schema(), "WaitingOnHerEntry" => waiting_schema()}
+
+  # The witness's kinds, by their source (brain#72), and the screens
+  # each is decided on.
+  @needs_you_kinds ~w(reply_to_approve reply_to_send ask piece_to_review piece_to_publish
+                      plugin_proposal kind_gate_proposal theme_proposal notifications
+                      provider_credits turn_failed contract_to_answer remote_public activity
+                      work_stopped succession_envelope succession_backup succession_ready
+                      succession_judge succession_results succession_room succession_question
+                      succession_goodbye succession_screening_failed)
+  @needs_you_screens ~w(inbox agreement kinds theme settings chat queue succession)
+
+  @waiting_kinds ~w(contract_proposal soul_edit bookmark_proposal revision plugin_proposal
+                    classification_proposal letter lease_wait)
+  @waiting_screens ~w(agreement soul memory chat library)
+
+  defp string, do: %Schema{type: :string}
+  defp nullable_string, do: %Schema{type: :string, nullable: true}
+  defp boolean, do: %Schema{type: :boolean}
+  defp instant, do: %Schema{type: :string, format: :"date-time"}
+
+  defp ref, do: %Schema{oneOf: [%Schema{type: :integer}, %Schema{type: :string}]}
+
+  # Every key optional: each kind's source says its own few.
+  defp about(properties, description) do
+    %Schema{
+      type: :object,
+      additionalProperties: false,
+      properties: properties,
+      description: description
+    }
+  end
+
+  defp needs_you_schema do
+    %Schema{
+      title: "NeedsYouEntry",
+      description:
+        "One entry of what waits on the witness (spec §5 `needs_you`, brain#65): oldest first from the server, a succession's first, each naming the screen it is decided on. It only shows; `long` is a mark past two days, and nothing more.",
+      type: :object,
+      additionalProperties: false,
+      required: ~w(kind ref since screen long about)a,
+      properties: %{
+        kind: %Schema{type: :string, enum: @needs_you_kinds},
+        ref: ref(),
+        since: instant(),
+        screen: %Schema{type: :string, enum: @needs_you_screens},
+        long: boolean(),
+        about:
+          about(
+            %{
+              page: %Schema{
+                type: :string,
+                description: "A succession entry's: the page under `#/settings/succession/`."
+              },
+              words: %Schema{type: :string, description: "a short phrase"},
+              dry_run: boolean(),
+              task: %Schema{
+                type: :integer,
+                nullable: true,
+                description: "A queue activity's or a stopped run's task (sunna#109)."
+              },
+              household: nullable_string(),
+              act: nullable_string(),
+              by: %Schema{type: :string, nullable: true, description: "who stopped the run"},
+              session_key: nullable_string(),
+              kind: string(),
+              to: string(),
+              platform: string(),
+              account: string(),
+              subject: string(),
+              ask: nullable_string(),
+              title: nullable_string(),
+              what: string(),
+              retry: string(),
+              reason: string(),
+              conversation: nullable_string(),
+              failures: %Schema{
+                type: :array,
+                items: %Schema{
+                  type: :object,
+                  additionalProperties: false,
+                  required: [:session_key, :turn_ref, :failed_at],
+                  properties: %{session_key: string(), turn_ref: string(), failed_at: instant()}
+                }
+              },
+              key: string(),
+              change: string(),
+              note: nullable_string(),
+              approvable: boolean(),
+              seeds: %Schema{
+                type: :object,
+                additionalProperties: false,
+                required: [:ground, :resident, :witness],
+                properties: %{ground: string(), resident: string(), witness: string()}
+              },
+              task_title: string(),
+              project: string(),
+              type: string(),
+              artifact: nullable_string()
+            },
+            "What its kind's source says of it; each key on some kinds alone."
+          )
+      }
+    }
+  end
+
+  defp waiting_schema do
+    %Schema{
+      title: "WaitingOnHerEntry",
+      description:
+        "What waits on her (brain#76): the witness's proposals she hasn't answered, his letters she hasn't read, the files his lease holds her from; oldest first.",
+      type: :object,
+      additionalProperties: false,
+      required: ~w(kind ref title since screen long about)a,
+      properties: %{
+        kind: %Schema{type: :string, enum: @waiting_kinds},
+        ref: ref(),
+        title: string(),
+        since: instant(),
+        screen: %Schema{type: :string, enum: @waiting_screens},
+        long: boolean(),
+        about:
+          about(
+            %{
+              note: nullable_string(),
+              file: string(),
+              session_key: string(),
+              anchor_ref: string(),
+              target_kind: string(),
+              target_id: string(),
+              revision: string(),
+              key: string(),
+              change: string(),
+              path: string(),
+              domain: nullable_string(),
+              person: nullable_string(),
+              to: string(),
+              takeable_at: instant(),
+              takeable: boolean()
+            },
+            "What its kind says of it; each key on some kinds alone."
+          )
+      }
+    }
+  end
+end

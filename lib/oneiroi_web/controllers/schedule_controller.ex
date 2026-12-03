@@ -3,7 +3,7 @@ defmodule OneiroiWeb.ScheduleController do
 
   alias Oneiroi.Sunna
   alias OneiroiWeb.Params
-  alias OpenApiSpex.Schema
+  alias OpenApiSpex.{Reference, Schema}
 
   tags(["schedule"])
 
@@ -45,7 +45,9 @@ defmodule OneiroiWeb.ScheduleController do
     summary:
       "Today in the resident's zone: check-ins with today's firings, the last and the next, free time, quiet hours, the dates with their countdowns derived now",
     parameters: [id: [in: :path, type: :string]],
-    responses: [ok: {"today", "application/json", %Schema{type: :object}}]
+    responses: [
+      ok: {"today", "application/json", %Reference{"$ref": "#/components/schemas/ScheduleToday"}}
+    ]
   )
 
   def today(conn, %{"id" => id}),
@@ -85,7 +87,11 @@ defmodule OneiroiWeb.ScheduleController do
     summary:
       "Free time remembered (brain#53): the latest runs, newest first, each with its day, slot, outcome, the conversation it ran in, its turns, and the receipts of what it made, never its words",
     parameters: [id: [in: :path, type: :string], limit: [in: :query, type: :integer]],
-    responses: [ok: {"runs", "application/json", %Schema{type: :array}}]
+    responses: [
+      ok:
+        {"runs", "application/json",
+         %Schema{type: :array, items: %Reference{"$ref": "#/components/schemas/FreeTimeRun"}}}
+    ]
   )
 
   def free_time_history(conn, %{"id" => id} = params) do
@@ -102,7 +108,11 @@ defmodule OneiroiWeb.ScheduleController do
     summary:
       "Rounds remembered (sunna#39): the latest thinking rounds, newest first, each with its day, drawn time, outcome, the conversation it ran in, its turns, and the receipts of what left it, never its words",
     parameters: [id: [in: :path, type: :string], limit: [in: :query, type: :integer]],
-    responses: [ok: {"rounds", "application/json", %Schema{type: :array}}]
+    responses: [
+      ok:
+        {"rounds", "application/json",
+         %Schema{type: :array, items: %Reference{"$ref": "#/components/schemas/FreeTimeRun"}}}
+    ]
   )
 
   def round_history(conn, %{"id" => id} = params) do
@@ -281,7 +291,11 @@ defmodule OneiroiWeb.ScheduleController do
   operation(:dates,
     summary: "The important dates with their countdowns derived now",
     parameters: [id: [in: :path, type: :string]],
-    responses: [ok: {"dates", "application/json", %Schema{type: :array}}]
+    responses: [
+      ok:
+        {"dates", "application/json",
+         %Schema{type: :array, items: %Reference{"$ref": "#/components/schemas/ScheduleDate"}}}
+    ]
   )
 
   def dates(conn, %{"id" => id}),

@@ -13,7 +13,7 @@ defmodule OneiroiWeb.CorrespondenceController do
   alias Oneiroi.AgathosDaimon.Error, as: ResidentError
   alias Oneiroi.Xenia
   alias OneiroiWeb.Params
-  alias OpenApiSpex.Schema
+  alias OpenApiSpex.{Reference, Schema}
 
   tags(["correspondence"])
 
@@ -57,7 +57,14 @@ defmodule OneiroiWeb.CorrespondenceController do
     summary:
       "Messages, newest first; `state` narrows to received or blocked (a blocked one has no words)",
     parameters: [id: [in: :path, type: :string], state: [in: :query, type: :string]],
-    responses: [ok: {"messages", "application/json", %Schema{type: :array}}]
+    responses: [
+      ok:
+        {"messages", "application/json",
+         %Schema{
+           type: :array,
+           items: %Reference{"$ref": "#/components/schemas/CorrespondenceMessage"}
+         }}
+    ]
   )
 
   def index(conn, %{"id" => id} = params),
@@ -90,7 +97,11 @@ defmodule OneiroiWeb.CorrespondenceController do
     summary:
       "The blocked identities: whose messages are counted and never kept, each with who blocked it and why",
     parameters: [id: [in: :path, type: :string]],
-    responses: [ok: {"blocks", "application/json", %Schema{type: :array}}]
+    responses: [
+      ok:
+        {"blocks", "application/json",
+         %Schema{type: :array, items: %Reference{"$ref": "#/components/schemas/Block"}}}
+    ]
   )
 
   def blocks(conn, %{"id" => id}) do
@@ -153,7 +164,11 @@ defmodule OneiroiWeb.CorrespondenceController do
     summary:
       "The resident's replies, newest first; `state` narrows to drafted, approved, declined or sent. The reader adapter reads the approved ones alone",
     parameters: [id: [in: :path, type: :string], state: [in: :query, type: :string]],
-    responses: [ok: {"replies", "application/json", %Schema{type: :array}}]
+    responses: [
+      ok:
+        {"replies", "application/json",
+         %Schema{type: :array, items: %Reference{"$ref": "#/components/schemas/Reply"}}}
+    ]
   )
 
   def replies(conn, %{"id" => id} = params) do

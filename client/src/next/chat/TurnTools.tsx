@@ -1,10 +1,11 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '../../api/client';
 import * as css from '../inbox/inbox.css';
 import { declaredDomains } from './domains';
 import { chatKey } from './keys';
 import { soulKey } from '../soul/keys';
+import { useAction } from '../state/useAction';
 
 /**
  * On her reply: what she was given that turn (brain#, the context's parts
@@ -73,19 +74,24 @@ function Given({ residentId, turnRef }: { residentId: string; turnRef: string })
 function Suggest({ residentId, sessionKey, turnRef, residentName, onDone }: { residentId: string; sessionKey: string; turnRef: string; residentName: string; onDone: () => void }) {
   const [line, setLine] = useState('');
   const [note, setNote] = useState('');
-  const send = useMutation({ mutationFn: () => api.proposeBookmark(residentId, sessionKey, turnRef, line.trim(), note.trim()), onSuccess: () => setTimeout(onDone, 1200) });
+  const send = useAction();
   return (
     <div className={css.panel} style={{ flexBasis: '100%' }}>
       <p className={css.note}>A bookmark is in {residentName}'s words; yours is a suggestion she accepts, rewrites or declines.</p>
       <input id={`bm-line-${turnRef}`} className={css.input} value={line} onChange={(e) => setLine(e.target.value)} placeholder="The line, as you'd put it" aria-label="The line" />
       <input id={`bm-note-${turnRef}`} className={css.input} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Why this moment (needed)" aria-label="Why this moment" />
       <div className={css.row}>
-        <button type="button" className={css.primary} disabled={!line.trim() || !note.trim() || send.isPending} onClick={() => send.mutate()}>
+        <button
+          type="button"
+          className={css.primary}
+          disabled={!line.trim() || !note.trim() || send.busy}
+          onClick={() => void send.run(() => api.proposeBookmark(residentId, sessionKey, turnRef, line.trim(), note.trim()).then(() => (setTimeout(onDone, 1200), 'Suggested.')))}
+        >
           Suggest it
         </button>
-        {send.isSuccess && <span className={css.said}>Suggested.</span>}
+        {send.said && !send.said.refused && <span className={css.said}>{send.said.text}</span>}
       </div>
-      {send.error && <p className={css.said}>{(send.error as Error).message}</p>}
+      {send.said?.refused && <p className={css.said}>{send.said.text}</p>}
     </div>
   );
 }
@@ -111,7 +117,8 @@ export function Retag({
   const agreement = useQuery({ queryKey: soulKey(residentId, 'agreement'), queryFn: () => api.agreement(residentId) });
   const known = declaredDomains(agreement.data?.domains, null);
   const [slug, setSlug] = useState(domain ?? '');
-  const move = useMutation({ mutationFn: (to: string | null) => onRetag(turnRef, to), onSuccess: () => setTimeout(onDone, 800) });
+  const move = useAction();
+  const moveTo = (to: string | null) => void move.run(() => onRetag(turnRef, to).then(() => (setTimeout(onDone, 800), 'Moved.')));
   return (
     <div className={css.panel} style={{ flexBasis: '100%' }}>
       <p className={css.note}>This turn, and every one after it not named otherwise, moves to the domain you pick. Only the domains the agreement declares are here; who a domain reaches is its policy's to say.</p>
@@ -130,15 +137,15 @@ export function Retag({
         </select>
       )}
       <div className={css.row}>
-        <button type="button" className={css.primary} disabled={!known.includes(slug) || move.isPending} onClick={() => move.mutate(slug)}>
+        <button type="button" className={css.primary} disabled={!known.includes(slug) || move.busy} onClick={() => moveTo(slug)}>
           Move it
         </button>
-        <button type="button" className={css.quiet} disabled={move.isPending} onClick={() => move.mutate(null)}>
+        <button type="button" className={css.quiet} disabled={move.busy} onClick={() => moveTo(null)}>
           To the common room
         </button>
-        {move.isSuccess && <span className={css.said}>Moved.</span>}
+        {move.said && !move.said.refused && <span className={css.said}>{move.said.text}</span>}
       </div>
-      {move.error && <p className={css.said}>{(move.error as Error).message}</p>}
+      {move.said?.refused && <p className={css.said}>{move.said.text}</p>}
     </div>
   );
 }

@@ -1,0 +1,236 @@
+defmodule Oneiroi.Sunna.QueueTask.Acts do
+  @moduledoc """
+  What every part of a task's aggregate (`Oneiroi.Sunna.QueueTask`,
+  sunna#136) reads: the task and an activity found and checked, an
+  activity built from its spec and changed in place, the activity
+  numbers, who may work or edit, what has moved past an activity and
+  what goes back to waiting behind it, and a move's events followed by
+  the task's completion.
+
+  A leaf: it reads the state's fields as a map and names no part, so the
+  parts can share it without an edge back to the aggregate. Where it
+  needs the events folded (`completing/4`), the part passes its own fold.
+  """
+
+  alias Oneiroi.Sunna.Assignee
+  alias Oneiroi.Sunna.Error
+  alias Oneiroi.Sunna.Events.Queue, as: E
+  alias Oneiroi.Sunna.Queue
+  alias Oneiroi.Sunna.QueueGraph, as: G
+  alias Oneiroi.Sunna.QueueRules, as: R
+
+  @spec_fields [
+    :name,
+    :slot,
+    :type,
+    :assignee,
+    :artifact,
+    :destination,
+    :action,
+    :optional,
+    :throwback
+  ]
+
+  @doc "The fields of an activity its spec sets, the rest being its state."
+  @spec spec_fields() :: [atom()]
+  def spec_fields, do: @spec_fields
+
+  # ---- completion ----
+
+  @doc """
+  The events, then the task's completion when the events complete it;
+  what that releases in other tasks is `QueueRelease`'s (sunna#125).
+  `fold` is the calling part's own `apply/2`: every event a part
+  completes on is its own.
+  """
+  @spec completing(map(), [struct()], map(), (map(), struct() -> map())) :: [struct()]
+  def completing(s, events, c, fold) do
+    after_s = Enum.reduce(events, s, &fold.(&2, &1))
+    task = after_s.tasks[c.task]
+
+    if task.status == "open" and G.complete?(task, after_s.acts),
+      do: events ++ [%E.TaskCompleted{actor: c.actor, at: c.at, id: c.id, task: c.task}],
+      else: events
+  end
+
+  # ---- the task and its activities ----
+
+  @doc "An activity as a task's layers give it, done already when imported."
+  @spec activity_from(map(), pos_integer(), boolean()) :: map()
+  def activity_from(spec, task, imported?) do
+    %{
+      id: get(spec, :id),
+      task: task,
+      name: get(spec, :name),
+      slot: get(spec, :slot),
+      type: get(spec, :type),
+      assignee: get(spec, :assignee),
+      artifact: get(spec, :artifact),
+      destination: get(spec, :destination),
+      action: get(spec, :action),
+      optional: get(spec, :optional) == true,
+      throwback: get(spec, :throwback),
+      status: if(imported?, do: "done", else: "pending"),
+      imported: imported?,
+      waits_on: nil,
+      approved_pin: nil,
+      handed_off: false,
+      awaiting_merge: false
+    }
+  end
+
+  @doc "The state with one activity's fields set."
+  @spec put_act(map(), String.t(), keyword()) :: map()
+  def put_act(s, id, kv), do: %{s | acts: Map.update!(s.acts, id, &Enum.into(kv, &1))}
+
+  @doc """
+  One past the highest activity number in these layers: an id is never
+  given twice in a task, a removed one's included (the task keeps the
+  highest it has given, `next_k`).
+  """
+  @spec next_k([[String.t()]]) :: pos_integer()
+  def next_k(layers) do
+    layers
+    |> List.flatten()
+    |> Enum.map(fn id -> id |> String.split(".") |> List.last() |> String.to_integer() end)
+    |> Enum.max(fn -> 0 end)
+    |> Kernel.+(1)
+  end
+
+  @doc "The task, open and not yet complete, or the refusal."
+  @spec open_task(map(), term()) :: {:ok, map()} | {:error, Error.t()}
+  def open_task(s, n) do
+    case s.tasks[n] do
+      %{status: "open"} = task ->
+        if G.complete?(task, s.acts),
+          do: {:error, Error.new(:sunna_queue_no_such_task, :sunna_queue_task_complete)},
+          else: {:ok, task}
+
+      _none ->
+        {:error, Error.new(:sunna_queue_no_such_task, :sunna_queue_task_absent)}
+    end
+  end
+
+  @doc "An activity of the open task, with the task, or the refusal."
+  @spec activity(map(), term(), term()) :: {:ok, map(), map()} | {:error, Error.t()}
+  def activity(s, n, id) do
+    with {:ok, task} <- open_task(s, n) do
+      case s.acts[id] do
+        %{task: ^n} = act -> {:ok, task, act}
+        _none -> {:error, Error.new(:sunna_queue_no_such_activity, :sunna_queue_activity_absent)}
+      end
+    end
+  end
+
+  # ---- who may ----
+
+  @doc "The task's owner or a witness edits it."
+  @spec may_edit(map(), map()) :: :ok | {:error, Error.t()}
+  def may_edit(task, actor) do
+    if actor.kind == :witness or me(actor) == task.owner,
+      do: :ok,
+      else: {:error, Error.new(:sunna_queue_not_yours, :sunna_queue_edit_not_yours)}
+  end
+
+  # ---- where an activity stands ----
+
+  @doc "Ready: pending in the open layer."
+  @spec ready(map(), map(), map()) :: :ok | {:error, Error.t()}
+  def ready(s, task, act) do
+    if G.view(act, task, s.acts) == :ready,
+      do: :ok,
+      else: {:error, Error.new(:sunna_queue_not_ready, :sunna_queue_activity_not_ready)}
+  end
+
+  @doc "Live: ready or active."
+  @spec live(map(), map(), map()) :: :ok | {:error, Error.t()}
+  def live(s, task, act) do
+    if G.view(act, task, s.acts) in [:ready, :active],
+      do: :ok,
+      else: {:error, Error.new(:sunna_queue_not_ready, :sunna_queue_activity_not_live)}
+  end
+
+  @doc "Neither done nor skipped."
+  @spec unfinished(map()) :: :ok | {:error, Error.t()}
+  def unfinished(act) do
+    if act.status in ~w(done skipped),
+      do: {:error, Error.new(:sunna_queue_not_ready, :sunna_queue_activity_finished)},
+      else: :ok
+  end
+
+  @doc """
+  What has moved past an activity (sunna#132): an activity in a later
+  layer that finished (done) or was decided (skipped, or a review
+  approved and awaiting its merge). One taken, blocked or failed has
+  not: it goes back to waiting.
+  """
+  @spec moved_past(map(), map(), map()) :: [String.t()]
+  def moved_past(s, task, act) do
+    for later <- Enum.drop(task.layers, G.layer_of(task, act.id) + 1),
+        id <- later,
+        past?(s.acts[id]),
+        do: id
+  end
+
+  defp past?(a), do: a.status in ~w(done skipped) or Map.get(a, :awaiting_merge) == true
+
+  @doc "The words a refusal says of what moved past."
+  @spec finished_words([String.t()]) :: String.t()
+  def finished_words([_one]), do: "has finished or been decided"
+  def finished_words(_many), do: "have finished or been decided"
+
+  @doc """
+  Later work taken, blocked or failed, back to waiting, its runs
+  starting over (sunna#131, #132, #134), or nothing.
+  """
+  @spec returned_after(map(), map(), map(), map()) :: [struct()]
+  def returned_after(s, task, act, c) do
+    acts =
+      for later <- Enum.drop(task.layers, G.layer_of(task, act.id) + 1),
+          id <- later,
+          s.acts[id].status in ~w(active blocked failed),
+          do: id
+
+    if acts == [],
+      do: [],
+      else: [
+        %E.ActivitiesReturned{
+          actor: c.actor,
+          at: c.at,
+          id: c.id,
+          task: c.task,
+          acts: acts,
+          by: act.id,
+          note: c.note
+        }
+      ]
+  end
+
+  # ---- words ----
+
+  @doc "A note that may be left out, or the refusal of one too long."
+  @spec optional_words(term()) :: :ok | {:error, Error.t()}
+  def optional_words(nil), do: :ok
+
+  def optional_words(text) do
+    if is_binary(text) and String.length(text) <= R.words(),
+      do: :ok,
+      else: {:error, Error.new(:sunna_queue_invalid, :sunna_queue_note_invalid)}
+  end
+
+  @doc "A spec's field, by atom or string key."
+  @spec get(term(), atom()) :: term()
+  def get(map, key), do: R.get(map, key)
+
+  @doc "The assignee an actor is."
+  @spec me(term()) :: String.t() | nil
+  def me(actor), do: Assignee.of_actor(actor)
+
+  @doc "The resident whose Claude Code an assignee is, or nil."
+  @spec claude_code_of(term()) :: String.t() | nil
+  def claude_code_of(a), do: Assignee.claude_code_of(a)
+
+  @doc "The key a citation is attached under."
+  @spec doc_key(String.t()) :: String.t()
+  def doc_key(citation), do: Queue.doc_key(citation)
+end

@@ -353,3 +353,12 @@ The dry run had two misreads put right only by re-reading: a judge who argued fr
 
 ## #122
 A room turn that ended unspent was in no view of the room: its posts showed a pass, and a turn the window closed left nothing, so a judge's lost turn and a judge's silence read the same as nothing at all, and a late word was refused as if the judge had never had a turn. Making each end its own entry, and the late refusal name the closed turn and whose turn it is now, keeps a loss from being read as a decision (or counted as one) without giving the window a second meaning. The words are not kept apart because in the room they only ever exist as the judge's own call, which the refusal leaves in their transcript.
+
+## #123
+Three lists of kinds in Janus were copies of facts the kind table exists to hold, and nothing would have told anyone adding a kind there that C0 had its own list to change; a new contemporaneous kind would silently have been marked curated. Reading them off the table makes adding a kind one decision. The comparison test pins today's lists so the move itself changes nothing.
+
+## #124
+Lily's first fork failed after copying her whole history, and its next attempt copied all of it again: a fresh copy per try made every try as heavy as the first and threw away the work that had landed. Keying the copy by the succession's episode is what lets the next try find it. The witness's button still starts over, because he presses it when he has decided the copy is not to be trusted, and a resumed copy would keep what he meant to discard.
+
+## #125
+Lily's real succession stood in its encounter with her first word written and never carried: the relay's step waited the brain's five minutes, failed, and with one attempt and a `with` that dropped the failure, nothing was queued, recorded or shown, and nobody could move it. A turn longer than the wait is a resident taking her time, not a fault, so the wait's end must hand the turn to something that will look again; a check queued by the step does that without a subscription, which conventions §16 would make eventual and which would tax every capture. Reading what landed by turn rather than by instant holds under one clock and two turns in one second. A step that carried nothing is recorded because a silent failure is what left this one stuck; the witness's turn is the recovery for any step that stops, including the ones already stuck before this change, so it finds each side's thread from the tables rather than from the dead job.

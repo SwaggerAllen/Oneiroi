@@ -26,6 +26,7 @@ defmodule Oneiroi.Janus.Rites do
   alias Oneiroi.Janus.Judges
   alias Oneiroi.Janus.Readers
   alias Oneiroi.Janus.Steps
+  alias Oneiroi.Janus.Steps.Encounter
   alias Oneiroi.Janus.Store
   alias Oneiroi.Janus.Units
   alias Oneiroi.Kumbukumbu
@@ -338,6 +339,63 @@ defmodule Oneiroi.Janus.Rites do
       transport()
     )
   end
+
+  @doc "A slow side's check (`EncounterWorker`, janus#125): its reply carried once its turn has ended."
+  @spec encounter_check(
+          String.t(),
+          pos_integer(),
+          pos_integer(),
+          String.t(),
+          non_neg_integer(),
+          map(),
+          pos_integer()
+        ) :: term()
+  def encounter_check(resident_id, episode, attempt, side, said, sessions, n) do
+    Steps.handle(
+      resident_id,
+      :encounter,
+      {:check, episode, attempt, side, said, sessions, n},
+      transport()
+    )
+  end
+
+  @doc """
+  Her witness gives the encounter a turn (janus#125): the pending side,
+  read from the encounter's record, and whether its turn runs now, read
+  from its thread, are the command's; the step carries a reply that
+  landed unsaid or wakes that side again.
+  """
+  @spec nudge_encounter(String.t(), String.t(), Actor.t()) :: :ok | {:error, term()}
+  def nudge_encounter(resident_id, note, actor) do
+    {side, running} =
+      case current(resident_id) do
+        %{state: "encounter"} = row ->
+          said = Scope.resident(resident_id, fn -> Store.encounter(row.episode, row.attempt) end)
+          side = Encounter.pending(said)
+          key = Encounter.sessions(resident_id, row)[side]
+
+          case Encounter.unsaid(resident_id, row, side, key) do
+            {:running, since} -> {side, since}
+            _other -> {side, nil}
+          end
+
+        _row ->
+          {nil, nil}
+      end
+
+    act(resident_id, %Commands.NudgeEncounter{
+      actor: actor,
+      at: Clock.now(),
+      id: resident_id,
+      side: side,
+      running: running,
+      note: note
+    })
+  end
+
+  @doc "Where the encounter stands, its words never (janus#125); nil outside it."
+  @spec encounter_status(String.t()) :: map() | nil
+  def encounter_status(resident_id), do: Encounter.status(resident_id, current(resident_id))
 
   # ---- what each event brings with it ----
 

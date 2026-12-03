@@ -3,6 +3,7 @@ import type { HouseLetter } from '../../api/types';
 import { fromLine, mailThreads, wokeFor } from './mailThreads';
 
 const letter = (n: number, reply: number | null, origin: HouseLetter['origin'], words: string, at: string): HouseLetter => ({
+  sealed: false,
   number: n,
   from: 'x',
   to: 'Oneiroi chat',

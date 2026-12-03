@@ -8,6 +8,8 @@ defmodule OneiroiWeb.NeedsYouRoutesTest do
   """
   use OneiroiWeb.ConnCase, async: false
 
+  import OpenApiSpex.TestAssertions
+
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
@@ -57,10 +59,39 @@ defmodule OneiroiWeb.NeedsYouRoutesTest do
     assert [
              %{"kind" => "ask", "long" => true},
              %{"kind" => "reply_to_send", "ref" => 2, "long" => true}
-           ] = read(ctx)
+           ] = entries = read(ctx)
+
+    spec = OneiroiWeb.ApiSpec.spec()
+    Enum.each(entries, &assert_schema(&1, "NeedsYouEntry", spec))
+
+    # The ask as its own route reads it (agathos-daimon#35), unanswered.
+    assert [%{"number" => 1, "decision" => nil} = ask] =
+             ctx.token |> as() |> get("/v1/residents/#{ctx.id}/asks") |> json_response(200)
+
+    assert_schema(ask, "Ask", spec)
 
     # The mark is all: the reply is still approved and unsent, the ask open.
     assert [%{state: "approved"} | _] = Xenia.replies(ctx.id, nil)
     assert [%{decision: nil}] = AgathosDaimon.asks(ctx.id)
+  end
+
+  test "what waits on her and her work line read in their shapes (apsu#49)", ctx do
+    {:ok, _} =
+      Oneiroi.Kumbukumbu.send_letter(ctx.id, nil, %{to: "Free time", text: "A word."}, ctx.me)
+
+    spec = OneiroiWeb.ApiSpec.spec()
+
+    assert [%{"kind" => "letter", "screen" => "chat"} = entry] =
+             ctx.token
+             |> as()
+             |> get("/v1/residents/#{ctx.id}/waiting_on_her")
+             |> json_response(200)
+
+    assert_schema(entry, "WaitingOnHerEntry", spec)
+
+    assert %{"running_act" => nil, "progress" => nil, "cut" => nil} =
+             line = ctx.token |> as() |> get("/v1/residents/#{ctx.id}/work") |> json_response(200)
+
+    assert_schema(line, "WorkQueue", spec)
   end
 end

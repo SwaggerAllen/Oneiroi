@@ -31,7 +31,11 @@ defmodule OneiroiWeb.HouseholdController do
   operation(:files,
     summary:
       "The household's repository as the Records view lists it (seshat#76): CONTRACT.md and BEATS.md, each thread, each household document, in the library's shape",
-    responses: [ok: {"the files", "application/json", %Schema{type: :object}}]
+    responses: [
+      ok:
+        {"the files", "application/json",
+         %OpenApiSpex.Reference{"$ref": "#/components/schemas/LibraryIndex"}}
+    ]
   )
 
   def files(conn, _params) do

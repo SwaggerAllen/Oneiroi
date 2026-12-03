@@ -10,7 +10,7 @@ const meta = { title: 'Soul/Memory', component: Memory, args: { onBack: () => un
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const index = { listed: [1, 2], left_out: 1, elsewhere: 0, description: 'One pin and one bookmark in front of every turn.' };
+const index = { listed: [1, 2], private: [], left_out: 1, elsewhere: 0, description: 'One pin and one bookmark in front of every turn.' };
 const reads: ApiMocks = {
   indexNow: index,
   bookmarks,
@@ -22,7 +22,7 @@ const reads: ApiMocks = {
 export const Typical: Story = { parameters: env({ api: reads }) };
 
 export const Empty: Story = {
-  parameters: env({ api: { indexNow: { listed: [], left_out: 0, elsewhere: 0, description: 'Nothing yet.' }, bookmarks: [], bookmarksPage: { bookmarks: [], more: false }, tags: [], retrieval: [] } }),
+  parameters: env({ api: { indexNow: { listed: [], private: [], left_out: 0, elsewhere: 0, description: 'Nothing yet.' }, bookmarks: [], bookmarksPage: { bookmarks: [], more: false }, tags: [], retrieval: [] } }),
 };
 
 export const Loading: Story = { parameters: env({ api: { indexNow: PENDING, bookmarks: PENDING, tags: PENDING, retrieval: PENDING } }) };
@@ -34,8 +34,8 @@ export const LongTextNarrow: Story = {
 };
 
 const span: Message[] = [
-  { session_key: 's1', turn_ref: 't0', role: 'user', content: 'Did you go to the lake?', sent_at: '2026-11-01T09:58:00Z', actor: { kind: 'witness', id: 'a1', model: null }, refusal: false },
-  { session_key: 's1', turn_ref: 't1', role: 'assistant', content: 'The ice went out on a Tuesday.', sent_at: '2026-11-01T10:00:00Z', actor: { kind: 'resident', id: 'r1', model: null }, refusal: false },
+  { cursor: '1:0', session_key: 's1', turn_ref: 't0', role: 'user', content: 'Did you go to the lake?', sent_at: '2026-11-01T09:58:00Z', instant_inferred: false, actor: { kind: 'witness', id: 'a1', model: null }, refusal: false, domain: null, domain_tagged: false },
+  { cursor: '2:0', session_key: 's1', turn_ref: 't1', role: 'assistant', content: 'The ice went out on a Tuesday.', sent_at: '2026-11-01T10:00:00Z', instant_inferred: false, actor: { kind: 'resident', id: 'r1', model: null }, refusal: false, domain: null, domain_tagged: false },
 ];
 
 /** One bookmark, with the span of conversation it keeps. */

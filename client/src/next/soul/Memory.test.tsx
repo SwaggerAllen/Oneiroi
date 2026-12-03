@@ -20,8 +20,13 @@ const bm = (b: Partial<Bookmark>): Bookmark => ({
   added_by: { kind: 'resident', id: 'r1', model: null },
   proposed_by: null,
   pinned_by: null,
+  pin_evidences: null,
+  register: null,
+  private: false,
   pinned_at: null,
+  weight: 1,
   last_indexed_at: null,
+  created_at: '2026-11-01T10:00:00Z',
   ...b,
 });
 
@@ -38,11 +43,11 @@ function wrap(children: ReactNode) {
 }
 
 function mockReads() {
-  vi.spyOn(api, 'indexNow').mockResolvedValue({ listed: [1], left_out: 1, elsewhere: 0, description: '1 pin in front of every turn.' });
+  vi.spyOn(api, 'indexNow').mockResolvedValue({ listed: [1], private: [], left_out: 1, elsewhere: 0, description: '1 pin in front of every turn.' });
   vi.spyOn(api, 'bookmarks').mockResolvedValue([loose, pinned]);
   vi.spyOn(api, 'tags').mockResolvedValue([
-    { slug: 'music', state: 'active', note: null },
-    { slug: 'gone', state: 'retired', note: null },
+    { slug: 'music', state: 'active', note: null, proposed_by: null, created_at: '2026-11-01T00:00:00Z', decided_at: null },
+    { slug: 'gone', state: 'retired', note: null, proposed_by: null, created_at: '2026-11-01T00:00:00Z', decided_at: null },
   ]);
   vi.spyOn(api, 'retrieval').mockResolvedValue([{ target: 'bookmark/1', considered: 4, returned: 2, used: 1, last_returned_at: null, last_used_at: null }]);
   return vi.spyOn(api, 'bookmarksPage').mockResolvedValue({ bookmarks: [loose, pinned], more: false });
@@ -51,7 +56,7 @@ function mockReads() {
 describe('memory helpers', () => {
   it('reads the index, the tags and a filter', () => {
     expect(listedBookmarks([2, 9, 1], [pinned, loose]).map((b) => b.number)).toEqual([2, 1]);
-    expect(activeTags([{ slug: 'a', state: 'active', note: null }, { slug: 'b', state: 'proposed', note: null }])).toEqual(['a']);
+    expect(activeTags([{ slug: 'a', state: 'active', note: null, proposed_by: null, created_at: '2026-11-01T00:00:00Z', decided_at: null }, { slug: 'b', state: 'proposed', note: null, proposed_by: null, created_at: '2026-11-01T00:00:00Z', decided_at: null }])).toEqual(['a']);
     expect(filterBookmarks([pinned, loose], 'music', '').map((b) => b.number)).toEqual([2]);
     expect(filterBookmarks([pinned, loose], null, 'HUMM').map((b) => b.number)).toEqual([2]);
   });
@@ -103,7 +108,7 @@ describe('Soul › Memory', () => {
       { session_key: 's1', turn_ref: 't1', role: 'user', content: 'words from a private session', sent_at: '', actor: { kind: 'witness', id: 'w', model: null } } as unknown as Message,
     ];
     vi.spyOn(api, 'bookmarkDetail').mockResolvedValue({ bookmark: { ...pinned, summary: 'by the water' }, span });
-    vi.spyOn(api, 'indexNow').mockResolvedValue({ listed: [1], left_out: 0, elsewhere: 0, description: '' });
+    vi.spyOn(api, 'indexNow').mockResolvedValue({ listed: [1], private: [], left_out: 0, elsewhere: 0, description: '' });
     const unpin = vi.spyOn(api, 'unpin').mockResolvedValue(undefined);
     render(wrap(<BookmarkPage number={1} onBack={() => undefined} />));
     expect(await screen.findByText('the lake in March')).toBeTruthy();
@@ -118,7 +123,7 @@ describe('Soul › Memory', () => {
   it('marks a bookmark from a private session, with no words and no link to the moment', async () => {
     const hidden = bm({ number: 9, line: null, summary: null, private: true });
     vi.spyOn(api, 'bookmarkDetail').mockResolvedValue({ bookmark: hidden, span: [] });
-    vi.spyOn(api, 'indexNow').mockResolvedValue({ listed: [], left_out: 0, elsewhere: 0, description: '' });
+    vi.spyOn(api, 'indexNow').mockResolvedValue({ listed: [], private: [], left_out: 0, elsewhere: 0, description: '' });
     render(wrap(<BookmarkPage number={9} onBack={() => undefined} />));
     expect(await screen.findByText(/a private session of Mira's that she hasn't shared/)).toBeTruthy();
     expect(screen.queryByRole('link', { name: /Open the moment/ })).toBeNull();

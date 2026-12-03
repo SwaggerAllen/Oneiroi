@@ -415,6 +415,14 @@ defmodule Oneiroi.Eunomia.RegressionTest do
     # The card pushed live carries the trace the detail reads back.
     assert_received {:oneiroi, "eunomia:regression", {^id, ^ref, {:card, pushed}}, _trace}
     assert pushed.trace == card.trace
+
+    # As the wire carries it, the card and both its steps (read and
+    # mocked, cut and whole) are the client's generated shape (apsu#49).
+    OpenApiSpex.TestAssertions.assert_schema(
+      card |> Jason.encode!() |> Jason.decode!(),
+      "RegressionCard",
+      OneiroiWeb.ApiSpec.spec()
+    )
   end
 
   test "a trace is blind with its card: no model of the run shows in it until the trial is graded",

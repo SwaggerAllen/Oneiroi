@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '../../api/client';
 import type { NeedsYouEntry } from '../../api/types';
@@ -9,6 +9,7 @@ import * as css from './inbox.css';
 import { mailKey } from './keys';
 import { soulKey } from '../soul/keys';
 import { residentKey } from '../state/keys';
+import { useAction } from '../state/useAction';
 
 // The bell answers in place (screens/next-mail.md): an ask, a reply she
 // drafted, a reply approved and waiting to be sent, a piece for review or
@@ -40,8 +41,6 @@ function useDone(onAnswered?: OnAnswered) {
   };
 }
 
-const fail = (e: unknown) => (e instanceof Error ? e.message : 'That did not go through.');
-
 export function Answer({ entry, onAnswered }: { entry: NeedsYouEntry; onAnswered?: OnAnswered }) {
   switch (entry.kind) {
     case 'ask':
@@ -67,12 +66,11 @@ function AskAnswer({ number, onAnswered }: { number: number; onAnswered?: OnAnsw
   const asks = useQuery({ queryKey: mailKey(id, 'asks'), queryFn: () => api.asks(id) });
   const ask = asks.data?.find((a) => a.number === number);
   const [note, setNote] = useState('');
-  const answer = useMutation({
-    mutationFn: (decision: 'approve' | 'decline' | 'noted') => api.answerAsk(id, number, decision, note.trim()),
-    onSuccess: (_r, decision) => done({ word: ASK_WORDS[decision], yes: decision !== 'decline', note: note.trim() }),
-  });
+  const answer = useAction();
+  const answerIt = (decision: 'approve' | 'decline' | 'noted') =>
+    void answer.run(() => api.answerAsk(id, number, decision, note.trim()).then(() => done({ word: ASK_WORDS[decision], yes: decision !== 'decline', note: note.trim() })));
   if (!ask) return asks.isPending ? <p className={css.note}>Opening the ask…</p> : null;
-  const ready = note.trim() !== '' && !answer.isPending;
+  const ready = note.trim() !== '' && !answer.busy;
   return (
     <div className={css.panel}>
       <p className={css.text}>
@@ -85,20 +83,20 @@ function AskAnswer({ number, onAnswered }: { number: number; onAnswered?: OnAnsw
       <div className={css.row}>
         {ask.kind === 'act' ? (
           <>
-            <button type="button" className={css.primary} disabled={!ready} onClick={() => answer.mutate('approve')}>
+            <button type="button" className={css.primary} disabled={!ready} onClick={() => answerIt('approve')}>
               Approve
             </button>
-            <button type="button" className={css.quiet} disabled={!ready} onClick={() => answer.mutate('decline')}>
+            <button type="button" className={css.quiet} disabled={!ready} onClick={() => answerIt('decline')}>
               Decline
             </button>
           </>
         ) : (
-          <button type="button" className={css.primary} disabled={!ready} onClick={() => answer.mutate('noted')}>
+          <button type="button" className={css.primary} disabled={!ready} onClick={() => answerIt('noted')}>
             Noted
           </button>
         )}
       </div>
-      {answer.error && <p className={css.said}>{fail(answer.error)}</p>}
+      {answer.said && <p className={css.said}>{answer.said.text}</p>}
     </div>
   );
 }
@@ -106,20 +104,15 @@ function AskAnswer({ number, onAnswered }: { number: number; onAnswered?: OnAnsw
 /** A plugin slot change she proposed (brain#68): agree or decline, with a note, as the Plugins page does. */
 function PluginAnswer({ number, onAnswered }: { number: number; onAnswered?: OnAnswered }) {
   const { id, name } = useSubject();
-  const qc = useQueryClient();
   const done = useDone(onAnswered);
   const plugins = useQuery({ queryKey: soulKey(id, 'plugins'), queryFn: () => api.plugins(id) });
   const proposal = plugins.data?.proposals.find((p) => p.number === number);
   const [note, setNote] = useState('');
-  const answer = useMutation({
-    mutationFn: (agree: boolean) => api.answerPlugin(id, number, agree, note.trim()),
-    onSuccess: (_r, agree) => {
-      void qc.invalidateQueries({ queryKey: soulKey(id, 'plugins') });
-      done({ word: agree ? 'AGREED' : 'DECLINED', yes: agree, note: note.trim() });
-    },
-  });
+  const answer = useAction(soulKey(id, 'plugins'));
+  const answerIt = (agree: boolean) =>
+    void answer.run(() => api.answerPlugin(id, number, agree, note.trim()).then(() => done({ word: agree ? 'AGREED' : 'DECLINED', yes: agree, note: note.trim() })));
   if (!proposal) return plugins.isPending ? <p className={css.note}>Opening the proposal…</p> : null;
-  const ready = note.trim() !== '' && !answer.isPending;
+  const ready = note.trim() !== '' && !answer.busy;
   return (
     <div className={css.panel}>
       <p className={css.text}>
@@ -128,14 +121,14 @@ function PluginAnswer({ number, onAnswered }: { number: number; onAnswered?: OnA
       {proposal.note && <p className={css.note}>Why: {proposal.note}</p>}
       <input id={`plugin-note-${number}`} className={css.input} value={note} onChange={(e) => setNote(e.target.value)} placeholder={`Your note to ${name} (needed)`} aria-label={`Your note to ${name}`} />
       <div className={css.row}>
-        <button type="button" className={css.primary} disabled={!ready} onClick={() => answer.mutate(true)}>
+        <button type="button" className={css.primary} disabled={!ready} onClick={() => answerIt(true)}>
           Agree
         </button>
-        <button type="button" className={css.quiet} disabled={!ready} onClick={() => answer.mutate(false)}>
+        <button type="button" className={css.quiet} disabled={!ready} onClick={() => answerIt(false)}>
           Decline
         </button>
       </div>
-      {answer.error && <p className={css.said}>{fail(answer.error)}</p>}
+      {answer.said && <p className={css.said}>{answer.said.text}</p>}
     </div>
   );
 }
@@ -147,14 +140,11 @@ function ReplyAnswer({ number, onAnswered }: { number: number; onAnswered?: OnAn
   const reply = replies.data?.find((r) => r.number === number);
   const [note, setNote] = useState('');
   const [url, setUrl] = useState('');
-  const decide = useMutation({
-    mutationFn: (approve: boolean) => api.decideReply(id, number, approve, note.trim()),
-    onSuccess: (_r, approve) => done({ word: approve ? 'APPROVED TO SEND' : 'DECLINED', yes: approve, note: note.trim() }),
-  });
-  const sent = useMutation({
-    mutationFn: () => api.markSent(id, number, url.trim() || null),
-    onSuccess: () => done({ word: 'MARKED SENT', yes: true, note: url.trim() }),
-  });
+  // Deciding and marking sent are one action: the line under them is the last one's refusal.
+  const act = useAction();
+  const decide = (approve: boolean) =>
+    void act.run(() => api.decideReply(id, number, approve, note.trim()).then(() => done({ word: approve ? 'APPROVED TO SEND' : 'DECLINED', yes: approve, note: note.trim() })));
+  const sent = () => void act.run(() => api.markSent(id, number, url.trim() || null).then(() => done({ word: 'MARKED SENT', yes: true, note: url.trim() })));
   if (!reply) return replies.isPending ? <p className={css.note}>Opening the reply…</p> : null;
   return (
     <div className={css.panel}>
@@ -167,10 +157,10 @@ function ReplyAnswer({ number, onAnswered }: { number: number; onAnswered?: OnAn
         <>
           <input id={`reply-note-${number}`} className={css.input} value={note} onChange={(e) => setNote(e.target.value)} placeholder={`Your note to ${name} (needed)`} aria-label={`Your note to ${name}`} />
           <div className={css.row}>
-            <button type="button" className={css.primary} disabled={!note.trim() || decide.isPending} onClick={() => decide.mutate(true)}>
+            <button type="button" className={css.primary} disabled={!note.trim() || act.busy} onClick={() => decide(true)}>
               Approve to send
             </button>
-            <button type="button" className={css.quiet} disabled={!note.trim() || decide.isPending} onClick={() => decide.mutate(false)}>
+            <button type="button" className={css.quiet} disabled={!note.trim() || act.busy} onClick={() => decide(false)}>
               Decline
             </button>
           </div>
@@ -180,7 +170,7 @@ function ReplyAnswer({ number, onAnswered }: { number: number; onAnswered?: OnAn
           <p className={css.note}>Approved. Send it where it goes, then say so here.</p>
           <div className={css.row}>
             <input id={`reply-url-${number}`} className={css.input} value={url} onChange={(e) => setUrl(e.target.value)} placeholder="Where it is now (optional)" aria-label="Where it is now" />
-            <button type="button" className={css.primary} disabled={sent.isPending} onClick={() => sent.mutate()}>
+            <button type="button" className={css.primary} disabled={act.busy} onClick={sent}>
               I sent it
             </button>
           </div>
@@ -188,7 +178,7 @@ function ReplyAnswer({ number, onAnswered }: { number: number; onAnswered?: OnAn
       ) : (
         <p className={css.note}>This reply is {reply.state}.</p>
       )}
-      {(decide.error || sent.error) && <p className={css.said}>{fail(decide.error ?? sent.error)}</p>}
+      {act.said && <p className={css.said}>{act.said.text}</p>}
     </div>
   );
 }
@@ -201,10 +191,9 @@ function PieceAnswer({ path, onAnswered }: { path: string; onAnswered?: OnAnswer
   const review = pieces.data?.for_review.find((p) => p.path === path);
   const drafted = pieces.data?.drafted.find((p) => p.path === path) ?? pieces.data?.approved.find((p) => p.path === path);
   const [note, setNote] = useState('');
-  const decide = useMutation({
-    mutationFn: (d: 'approve' | 'decline') => api.reviewPiece(id, path, d, note.trim()),
-    onSuccess: (_r, d) => done({ word: d === 'approve' ? 'APPROVED' : 'DECLINED', yes: d === 'approve', note: note.trim() }),
-  });
+  const act = useAction();
+  const decide = (d: 'approve' | 'decline') =>
+    void act.run(() => api.reviewPiece(id, path, d, note.trim()).then(() => done({ word: d === 'approve' ? 'APPROVED' : 'DECLINED', yes: d === 'approve', note: note.trim() })));
   const read = (
     <a className={css.link} href={formatHash({ tab: 'records', path: `doc/${path}` })} onClick={() => setOverlay(null)}>
       Read it in Records ›
@@ -221,14 +210,14 @@ function PieceAnswer({ path, onAnswered }: { path: string; onAnswered?: OnAnswer
         {read}
         <input id={`piece-note-${path}`} className={css.input} value={note} onChange={(e) => setNote(e.target.value)} placeholder={`Your note to ${name} (needed)`} aria-label={`Your note to ${name}`} />
         <div className={css.row}>
-          <button type="button" className={css.primary} disabled={!note.trim() || decide.isPending} onClick={() => decide.mutate('approve')}>
+          <button type="button" className={css.primary} disabled={!note.trim() || act.busy} onClick={() => decide('approve')}>
             Approve
           </button>
-          <button type="button" className={css.quiet} disabled={!note.trim() || decide.isPending} onClick={() => decide.mutate('decline')}>
+          <button type="button" className={css.quiet} disabled={!note.trim() || act.busy} onClick={() => decide('decline')}>
             Decline
           </button>
         </div>
-        {decide.error && <p className={css.said}>{fail(decide.error)}</p>}
+        {act.said && <p className={css.said}>{act.said.text}</p>}
       </div>
     );
   if (drafted)

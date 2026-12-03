@@ -2,7 +2,10 @@ defmodule OneiroiWeb.ScheduleTest do
   @moduledoc "The schedule over HTTP: the witness sets the zone, check-ins, quiet hours, free time and dates, and reads today."
   use OneiroiWeb.ConnCase, async: false
 
+  import OpenApiSpex.TestAssertions
+
   alias Oneiroi.Fixtures
+  alias Oneiroi.Nisaba.Provider.Fake
 
   setup do
     account = Fixtures.account!()
@@ -79,7 +82,11 @@ defmodule OneiroiWeb.ScheduleTest do
              "free_time_last" => nil,
              "quiet" => %{"from" => "23:00", "to" => "07:00"},
              "dates" => [%{"number" => 1, "title" => "visa interview", "days_to" => 10}]
-           } = conn |> get("/v1/residents/#{id}/schedule") |> json_response(200)
+           } = today = conn |> get("/v1/residents/#{id}/schedule") |> json_response(200)
+
+    # The answer is the client's generated shape (apsu#49).
+    spec = OneiroiWeb.ApiSpec.spec()
+    assert_schema(today, "ScheduleToday", spec)
 
     assert [] = conn |> get("/v1/residents/#{id}/schedule/days") |> json_response(200)
 
@@ -91,13 +98,56 @@ defmodule OneiroiWeb.ScheduleTest do
            })
            |> response(204)
 
-    assert [%{"number" => 1, "title" => "visa", "days_to" => 11}] =
+    assert [%{"number" => 1, "title" => "visa", "days_to" => 11} = date] =
              conn |> get("/v1/residents/#{id}/dates") |> json_response(200)
+
+    assert_schema(date, "ScheduleDate", spec)
 
     assert conn |> delete("/v1/residents/#{id}/dates/1") |> response(204)
     assert conn |> delete("/v1/residents/#{id}/dates/1") |> json_response(404)
     assert conn |> delete("/v1/residents/#{id}/schedule/checkins/#{key}") |> response(204)
     assert conn |> delete("/v1/residents/#{id}/schedule/checkins/#{key}") |> json_response(404)
+  end
+
+  test "free time that ran: today's slot says so, and the run is remembered with its receipts",
+       %{conn: conn, account: account, id: id} do
+    actor = Oneiroi.Actor.new(:witness, account.id)
+    :ok = Oneiroi.Gaia.store_key(account.id, "sk-or-test", actor)
+    on_exit(fn -> Fake.clear(for: id) end)
+
+    Fake.calls(
+      [%{name: "journal_add", arguments: %{kind: "note", text: "Herons at the weir."}}],
+      "Done for tonight.",
+      for: id
+    )
+
+    # The suite's clock is 12:00 UTC; a slot at 12:00 runs on this tick.
+    assert conn
+           |> put("/v1/residents/#{id}/schedule/free-time", %{times: ["12:00"]})
+           |> response(204)
+
+    assert conn
+           |> post("/v1/residents/#{id}/schedule/free-time/once", %{time: "18:00"})
+           |> response(204)
+
+    :ok = Oneiroi.Sunna.tick(id)
+    spec = OneiroiWeb.ApiSpec.spec()
+
+    assert [%{"outcome" => "ran", "slot" => "12:00", "did" => [_ | _]} = run] =
+             conn |> get("/v1/residents/#{id}/schedule/free-time") |> json_response(200)
+
+    assert_schema(run, "FreeTimeRun", spec)
+
+    rounds = conn |> get("/v1/residents/#{id}/schedule/rounds") |> json_response(200)
+    Enum.each(rounds, &assert_schema(&1, "FreeTimeRun", spec))
+
+    assert %{
+             "free_times" => [%{"time" => "12:00", "today" => "ran"}],
+             "free_time_once" => [%{"time" => "18:00"}],
+             "free_time_last" => %{"outcome" => "ran"}
+           } = today = conn |> get("/v1/residents/#{id}/schedule") |> json_response(200)
+
+    assert_schema(today, "ScheduleToday", spec)
   end
 
   test "another witness's resident is nobody's schedule", %{conn: conn} do

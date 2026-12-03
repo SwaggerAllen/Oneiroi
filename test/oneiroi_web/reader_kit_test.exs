@@ -10,6 +10,8 @@ defmodule OneiroiWeb.ReaderKitTest do
   # Sync: a real listener's connection processes own no sandbox.
   use OneiroiWeb.ConnCase, async: false
 
+  import OpenApiSpex.TestAssertions
+
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Brain.Tools
@@ -99,6 +101,7 @@ defmodule OneiroiWeb.ReaderKitTest do
 
     {:ok,
      id: resident.id,
+     account: account,
      witness: witness,
      lily: Actor.new(:resident, resident.id),
      token: token,
@@ -241,6 +244,15 @@ defmodule OneiroiWeb.ReaderKitTest do
     # No research sites yet: refused, saying who sets them.
     assert ask.(%{question: "When do herons fish?"}) =~ "no sites it may research yet"
 
+    # The allowlists as the witness reads them (apsu#49): unset, no instant.
+    spec = OneiroiWeb.ApiSpec.spec()
+    conn = login(ctx.account)
+
+    assert %{"set_at" => nil} =
+             sites = conn |> get("/v1/residents/#{ctx.id}/reader") |> json_response(200)
+
+    assert_schema(sites, "ReaderSites", spec)
+
     :ok =
       Xenia.set_reader_sites(
         ctx.id,
@@ -294,6 +306,18 @@ defmodule OneiroiWeb.ReaderKitTest do
 
     assert %{status: "failed", reason: "the reader ran twice and wrote no notes"} =
              Seshat.research(ctx.id, 2)
+
+    # Both as the witness reads them, the answered and the failed (apsu#49).
+    assert [%{"status" => "failed"}, %{"status" => "answered"}] =
+             questions = conn |> get("/v1/residents/#{ctx.id}/research") |> json_response(200)
+
+    Enum.each(questions, &assert_schema(&1, "ResearchQuestion", spec))
+
+    assert %{"set_at" => set_at} =
+             sites = conn |> get("/v1/residents/#{ctx.id}/reader") |> json_response(200)
+
+    assert is_binary(set_at)
+    assert_schema(sites, "ReaderSites", spec)
   end
 
   # seshat#46: an external source is fetched by plain code, no model and

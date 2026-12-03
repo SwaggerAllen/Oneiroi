@@ -112,6 +112,11 @@ defmodule Oneiroi.Janus.Store do
       field(:cutover_commit, :string)
       field(:cutover_events, :integer)
       field(:cutover_failure, :string)
+      # A relay step that carried nothing (janus#125), until a word is
+      # said or her witness gives the encounter a turn.
+      field(:encounter_step_failed_at, :utc_datetime_usec)
+      field(:encounter_step_failure, :string)
+      field(:encounter_step_side, :string)
       field(:met_at, :utc_datetime_usec)
       field(:fork_discarded_at, :utc_datetime_usec)
       # Cleared from the screens by her witness (janus#65).

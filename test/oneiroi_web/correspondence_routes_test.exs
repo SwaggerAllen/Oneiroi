@@ -2,6 +2,8 @@ defmodule OneiroiWeb.CorrespondenceRoutesTest do
   @moduledoc "Correspondence over HTTP (xenia#11): the reader's token delivers, reads approved replies and marks one sent, and nothing more; a brain token reaches none of it; the witness reads, blocks and decides replies; a stranger nothing."
   use OneiroiWeb.ConnCase, async: false
 
+  import OpenApiSpex.TestAssertions
+
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Fixtures
   alias Oneiroi.Xenia
@@ -38,6 +40,7 @@ defmodule OneiroiWeb.CorrespondenceRoutesTest do
   test "the reader delivers and sends, the witness reads, blocks and approves, a brain token reaches none of it",
        ctx do
     id = ctx.id
+    spec = OneiroiWeb.ApiSpec.spec()
 
     assert [%{"number" => 1}] =
              ctx.reader
@@ -62,8 +65,10 @@ defmodule OneiroiWeb.CorrespondenceRoutesTest do
            |> post("/v1/residents/#{id}/correspondence", %{messages: [@message]})
            |> json_response(404)
 
-    assert [%{"number" => 1, "state" => "received", "text" => "A letter for Lily."}] =
+    assert [%{"number" => 1, "state" => "received", "text" => "A letter for Lily."} = message] =
              ctx.witness |> get("/v1/residents/#{id}/correspondence") |> json_response(200)
+
+    assert_schema(message, "CorrespondenceMessage", spec)
 
     assert ctx.witness
            |> post("/v1/residents/#{id}/blocks", %{
@@ -74,8 +79,10 @@ defmodule OneiroiWeb.CorrespondenceRoutesTest do
            })
            |> response(204)
 
-    assert [%{"identity" => "troll", "blocked_by" => "witness", "note" => "Harassment."}] =
+    assert [%{"identity" => "troll", "blocked_by" => "witness", "note" => "Harassment."} = block] =
              ctx.witness |> get("/v1/residents/#{id}/blocks") |> json_response(200)
+
+    assert_schema(block, "Block", spec)
 
     assert ctx.witness
            |> post("/v1/residents/#{id}/blocks/lift", %{
@@ -136,7 +143,10 @@ defmodule OneiroiWeb.CorrespondenceRoutesTest do
              %{"state" => "declined", "note" => "Too soon."},
              %{"state" => "sent", "sent_by" => "hands"}
            ] =
+             replies =
              ctx.witness |> get("/v1/residents/#{id}/replies") |> json_response(200)
+
+    Enum.each(replies, &assert_schema(&1, "Reply", spec))
 
     # A stranger reads nothing; another resident's reader delivers nothing here.
     stranger = Fixtures.account!()

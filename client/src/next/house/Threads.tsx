@@ -11,6 +11,7 @@ import * as css from './threads.css';
 import { useHouseLive } from './workRoutes';
 import { PUSHED_FALLBACK_MS } from '../live/notices';
 import { meKey, unreadKey } from '../state/keys';
+import { useAction } from '../state/useAction';
 
 /**
  * The house's Chat (screen:next-house; the witness, 2026-11-16: "more like
@@ -428,22 +429,18 @@ function Words({ body }: { body: string }) {
 }
 
 function Vote({ path }: { path: string }) {
-  const queries = useQueryClient();
-  const vote = useMutation({
-    mutationFn: (v: 'yes' | 'no') => api.householdVote(path, v, ''),
-    onSuccess: () => queries.invalidateQueries({ queryKey: [...HOUSE] }),
-  });
+  const vote = useAction([...HOUSE]);
+  const cast = (v: 'yes' | 'no') => void vote.run(() => api.householdVote(path, v, '').then(() => `voted ${v}`));
   return (
     <div style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
       <span className={chat.meta}>Your vote</span>
-      <button type="button" className={chat.linkButton} disabled={vote.isPending} onClick={() => vote.mutate('yes')}>
+      <button type="button" className={chat.linkButton} disabled={vote.busy} onClick={() => cast('yes')}>
         Yes
       </button>
-      <button type="button" className={chat.linkButton} disabled={vote.isPending} onClick={() => vote.mutate('no')}>
+      <button type="button" className={chat.linkButton} disabled={vote.busy} onClick={() => cast('no')}>
         No
       </button>
-      {vote.isSuccess && <span className={chat.meta}>voted {vote.variables}</span>}
-      {vote.error && <span className={chat.meta}>{vote.error.message}</span>}
+      {vote.said && <span className={chat.meta}>{vote.said.text}</span>}
     </div>
   );
 }
@@ -454,20 +451,18 @@ function Vote({ path }: { path: string }) {
  * One open: its title is gone, and the words reply in it.
  */
 function Composer({ opened, onPosted, onClose, space }: { opened: HouseThreadSummary | null; onPosted: (path: string) => void; onClose: () => void; space: Space }) {
-  const queries = useQueryClient();
   const [title, setTitle] = useState('');
   const [words, setWords] = useState('');
   const writes = spaceApi(space);
-  const send = useMutation({
-    mutationFn: () =>
-      opened ? writes.reply(opened.path, words.trim()).then(() => opened.path) : writes.post({ title: title.trim(), content: words.trim() }).then((p) => p.path),
-    onSuccess: (path) => {
-      setTitle('');
-      setWords('');
-      onPosted(path);
-      void queries.invalidateQueries({ queryKey: [...spaceRoot(space)] });
-    },
-  });
+  const send = useAction([...spaceRoot(space)]);
+  const sendIt = () =>
+    void send.run(() =>
+      (opened ? writes.reply(opened.path, words.trim()).then(() => opened.path) : writes.post({ title: title.trim(), content: words.trim() }).then((p) => p.path)).then((path) => {
+        setTitle('');
+        setWords('');
+        onPosted(path);
+      }),
+    );
   const ready = words.trim() !== '' && (opened !== null || title.trim() !== '');
   // The box grows with what is written, up to its max height, then scrolls, as the chat's does.
   const box = useRef<HTMLTextAreaElement>(null);
@@ -479,9 +474,9 @@ function Composer({ opened, onPosted, onClose, space }: { opened: HouseThreadSum
   }, [words]);
   return (
     <>
-      {(send.error || opened) && (
+      {(send.said?.refused || opened) && (
         <div className={chat.system} style={{ display: 'flex', gap: 12, justifyContent: 'center', padding: '0 16px' }}>
-          {send.error ? <span>{send.error.message}</span> : null}
+          {send.said?.refused ? <span>{send.said.text}</span> : null}
           {opened && (
             <button type="button" className={chat.linkButton} onClick={onClose}>
               Close “{opened.title}” for a new thread
@@ -494,7 +489,7 @@ function Composer({ opened, onPosted, onClose, space }: { opened: HouseThreadSum
         aria-label={opened ? 'Reply in the thread' : 'Start a thread'}
         onSubmit={(e) => {
           e.preventDefault();
-          if (ready) send.mutate();
+          if (ready) sendIt();
         }}
       >
         <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -511,7 +506,7 @@ function Composer({ opened, onPosted, onClose, space }: { opened: HouseThreadSum
             aria-label={opened ? 'Your reply' : "The thread's first words"}
           />
         </div>
-        <button type="submit" className={chat.sendButton} aria-label={opened ? 'Reply' : 'Post the thread'} disabled={!ready || send.isPending}>
+        <button type="submit" className={chat.sendButton} aria-label={opened ? 'Reply' : 'Post the thread'} disabled={!ready || send.busy}>
           <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden>
             <path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
           </svg>

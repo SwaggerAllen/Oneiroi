@@ -25,6 +25,7 @@ const reply = (state: Reply['state']): Reply => ({
   sent_at: null,
   sent_by: null,
   url: null,
+  superseded_by: null,
 });
 
 const answers = (over: ApiMocks = {}): ApiMocks => ({
@@ -34,13 +35,13 @@ const answers = (over: ApiMocks = {}): ApiMocks => ({
   ],
   replies: [reply('drafted'), { ...reply('approved'), number: 8 }],
   pieces: {
-    for_review: [{ path: 'writing/quiet-hours.md', title: 'Quiet hours', written_at: '2026-11-28T00:00:00Z', last: { state: 'declined', note: 'The ending is rushed.', decided_at: '2026-11-27T00:00:00Z' } }],
+    for_review: [{ path: 'writing/quiet-hours.md', kind: 'writing', ask: 'Review the piece', title: 'Quiet hours', written_at: '2026-11-28T00:00:00Z', last: { state: 'declined', note: 'The ending is rushed.', decided_at: '2026-11-27T00:00:00Z' } }],
     approved: [],
     drafted: [{ path: 'writing/labels.md', title: 'Labels', state: 'drafted', note: null, draft_url: 'https://example.substack.com/p/draft', decided_at: '2026-11-28T00:00:00Z' }],
   },
   plugins: {
     plugins: [],
-    proposals: [{ number: 2, key: 'reader', change: 'install', proposed_by: 'resident', note: 'For the library.', proposed_at: '2026-11-29T00:00:00Z', agreed: null, answer_note: null, answered_at: null }],
+    proposals: [{ resident_id: 'r1', tier: 'first_party', answered_by: null, number: 2, key: 'reader', change: 'install', proposed_by: 'resident', note: 'For the library.', proposed_at: '2026-11-29T00:00:00Z', agreed: null, answer_note: null, answered_at: null }],
   },
   ...over,
 });

@@ -381,6 +381,56 @@ defmodule Oneiroi.Janus.Decision do
       else: []
   end
 
+  # Her witness gives the encounter a turn (janus#125): the pending
+  # side's reply carried over if it landed unsaid, or that side woken
+  # again. Each refusal names its check.
+  def execute(cur, %Commands.NudgeEncounter{} = c) do
+    cond do
+      c.actor.kind != :witness ->
+        {:error, Error.new(:janus_encounter_not_witness, :janus_encounter_turn_actor)}
+
+      cur.state != :encounter ->
+        {:error,
+         Error.new(:janus_encounter_not_underway, :janus_encounter_turn_stage, stage: cur.state)}
+
+      cur.encounter >= @encounter_messages or c.side not in ["original", "nominee"] ->
+        {:error,
+         Error.new(:janus_encounter_nothing_pending, :janus_encounter_turn_bound,
+           said: cur.encounter
+         )}
+
+      c.running not in [nil, false] ->
+        {:error,
+         Error.new(:janus_encounter_nothing_pending, :janus_encounter_turn_running,
+           side: c.side,
+           since: c.running
+         )}
+
+      true ->
+        stamped(
+          %Events.EncounterNudged{attempt: cur.attempt, side: c.side, note: c.note},
+          c,
+          cur.episode
+        )
+    end
+  end
+
+  # A relay step that carried nothing (janus#125): the relay's own.
+  def execute(cur, %Commands.FailEncounterStep{} = c) do
+    if cur.state == :encounter and c.actor.kind == :job,
+      do:
+        stamped(
+          %Events.EncounterStepFailed{
+            attempt: cur.attempt,
+            side: c.side,
+            reason: c.reason || "failed"
+          },
+          c,
+          cur.episode
+        ),
+      else: []
+  end
+
   def execute(cur, %Commands.Consent{} = c) do
     who = consenter(cur, c)
 
@@ -840,6 +890,8 @@ defmodule Oneiroi.Janus.Decision do
   def apply(cur, %Events.NomineeDeclined{} = e), do: %{cur | out: MapSet.put(cur.out, e.model)}
   def apply(cur, %Events.EncounterSaid{} = e), do: %{cur | encounter: e.number}
   def apply(cur, %Events.EncounterEnded{}), do: %{cur | state: :consenting}
+  def apply(cur, %Events.EncounterNudged{}), do: cur
+  def apply(cur, %Events.EncounterStepFailed{}), do: cur
 
   def apply(cur, %Events.ConsentGiven{} = e),
     do: %{cur | consents: Map.put(cur.consents, e.party, true)}

@@ -34,7 +34,8 @@ defmodule OneiroiWeb.ClientTypesTest do
         properties: %{
           z: %Schema{type: :string, enum: ["x", "y"]},
           a: %Schema{type: :array, items: %Schema{type: :integer}, nullable: true},
-          o: %Schema{type: :object, properties: %{n: %Schema{type: :boolean}}}
+          o: %Schema{type: :object, properties: %{n: %Schema{type: :boolean}}},
+          r: %Schema{type: :object, additionalProperties: %Schema{type: :integer}}
         }
       },
       "A" => %Schema{type: :string, description: "an a"}
@@ -50,9 +51,22 @@ defmodule OneiroiWeb.ClientTypesTest do
            export interface B {
              a?: number[] | null;
              o?: { n?: boolean; };
+             r?: Record<string, number>;
              z: 'x' | 'y';
            }
            """
+  end
+
+  test "every named schema is one an operation answers with (apsu#49)" do
+    spec = OneiroiWeb.ApiSpec.spec()
+    named = spec.components.schemas |> Map.keys() |> MapSet.new()
+    refs = spec.paths |> collect([]) |> MapSet.new()
+
+    # A schema reached only through another is answered with all the same.
+    reached = reach(refs, spec.components.schemas)
+    # `ApiError` is the body under `error` on every refusal (ErrorJSON,
+    # Helpers), which no operation lists among its responses one by one.
+    assert MapSet.difference(named, reached) == MapSet.new(["ApiError"])
   end
 
   describe "the conversation routes answer their schemas" do
@@ -70,5 +84,26 @@ defmodule OneiroiWeb.ClientTypesTest do
       spec = OneiroiWeb.ApiSpec.spec()
       for session <- sessions, do: assert_schema(session, "Session", spec)
     end
+  end
+
+  defp collect(%OpenApiSpex.Reference{"$ref": "#/components/schemas/" <> name}, acc),
+    do: [name | acc]
+
+  defp collect(%_{} = struct, acc), do: struct |> Map.from_struct() |> collect(acc)
+
+  defp collect(map, acc) when is_map(map),
+    do: Enum.reduce(map, acc, fn {_k, v}, a -> collect(v, a) end)
+
+  defp collect(list, acc) when is_list(list), do: Enum.reduce(list, acc, &collect/2)
+  defp collect(_other, acc), do: acc
+
+  defp reach(names, schemas) do
+    more =
+      names
+      |> Enum.flat_map(&collect(Map.get(schemas, &1), []))
+      |> MapSet.new()
+      |> MapSet.union(names)
+
+    if more == names, do: names, else: reach(more, schemas)
   end
 end

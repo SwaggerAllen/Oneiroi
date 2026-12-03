@@ -42,6 +42,7 @@ const reply: Reply = {
   sent_at: '2026-11-29T10:05:00Z',
   sent_by: 'witness',
   url: null,
+  superseded_by: null,
 };
 
 const mail = (over: ApiMocks = {}): ApiMocks => ({

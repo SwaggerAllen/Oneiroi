@@ -25,7 +25,9 @@ defmodule Oneiroi.AgathosDaimon do
       Ecto.Multi,
       Ecto.Query,
       Ecto.Schema,
-      Jason
+      Jason,
+      # A snapshot's fields read back as terms, never as code (agathos-daimon#68).
+      Plug.Crypto
     ],
     exports: [
       Error,
@@ -57,6 +59,7 @@ defmodule Oneiroi.AgathosDaimon do
   alias Oneiroi.AgathosDaimon.Gifts
   alias Oneiroi.AgathosDaimon.PluginService
   alias Oneiroi.AgathosDaimon.Residents
+  alias Oneiroi.AgathosDaimon.ResidentSnapshot
   alias Oneiroi.AgathosDaimon.SoulGuard
 
   @impl Oneiroi.Component
@@ -159,6 +162,10 @@ defmodule Oneiroi.AgathosDaimon do
   @doc "One resident's row, under its own scope."
   @spec fetch(String.t()) :: {:ok, Oneiroi.AgathosDaimon.Store.Resident.t()} | :error
   defexport(fetch(id), do: Residents.fetch(id))
+
+  @doc "Folds the resident's stream to its head and writes its snapshot there (agathos-daimon#68); a fork's copy takes one before its first command (sima-qian#81). `{:ok, version | nil}`."
+  @spec snapshot(String.t()) :: {:ok, non_neg_integer() | nil} | {:error, term()}
+  defexport(snapshot(id), do: ResidentSnapshot.take(id))
 
   @doc "Mints the next id of `kind` for the resident, from its own sequence."
   @spec mint_id(String.t(), String.t(), Oneiroi.Actor.t()) ::

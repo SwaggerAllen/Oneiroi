@@ -8,6 +8,8 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
   alias Oneiroi.Brain.Page
   alias Oneiroi.Brain.Tools.Spec
   alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Ref
+  alias Oneiroi.Ref.Kinds
 
   import Oneiroi.Brain.Tools.Args
   import Oneiroi.Brain.Tools.Common
@@ -126,10 +128,10 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
       ),
       spec(
         "tag_apply",
-        "Apply an active tag to a bookmark (its number), this conversation (target_kind conversation) or a turn (its ref).",
+        "Apply an active tag to one of your records (brain#150): target_kind is its kind and target_id its id as that kind writes it: a bookmark, position, prediction, date, habit or seed by number, a conversation by session key, a turn by ref, a figure by key, a document by path (a scene day is scenes/<day>.md), a journal day or entry by <day> or <day>/<n>. target_id may instead be your citation of it, <your slug>:<kind>/<ref>. Only your own records, and only tags in the set (tag_list).",
         %{
           slug: %{type: "string"},
-          target_kind: %{type: "string", enum: ["bookmark", "conversation", "turn"]},
+          target_kind: %{type: "string", enum: Kinds.taggable()},
           target_id: %{type: "string"}
         },
         [:slug, :target_kind, :target_id],
@@ -335,14 +337,21 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
   def call("tag_propose", args, turn),
     do: Kumbukumbu.propose_tag(turn.resident_id, args["slug"], args["note"], turn.resident)
 
+  # Every taggable kind of the table (brain#150, kumbukumbu#127), each
+  # refusal naming its check: the kind, the record's being there, and
+  # the record's being hers.
   def call("tag_apply", args, turn) do
-    Kumbukumbu.apply_tag(
-      turn.resident_id,
-      args["slug"],
-      args["target_kind"],
-      args["target_id"],
-      turn.resident
-    )
+    kind = args["target_kind"]
+
+    with {:ok, kind} <- taggable(kind),
+         {:ok, id} <- tag_target(kind, args["target_id"], turn) do
+      case Kumbukumbu.apply_tag(turn.resident_id, args["slug"], kind, id, turn.resident) do
+        {:error, %{kind: :kumbukumbu_target_invalid}} -> no_such_record(kind, id)
+        other -> other
+      end
+    else
+      {:refused, text} -> not_done() <> text
+    end
   end
 
   # The use the ranked index learns from (kumbukumbu#46): recorded as
@@ -452,6 +461,87 @@ defmodule Oneiroi.Brain.Tools.Bookmarks do
   end
 
   defp feedback_number(_n), do: []
+
+  defp taggable(kind) when is_binary(kind) do
+    if kind in Kinds.taggable(),
+      do: {:ok, kind},
+      else: {:refused, "#{kind} is not a kind a tag reaches. #{taggable_kinds()}"}
+  end
+
+  defp taggable(_none), do: {:refused, "target_kind is missing. #{taggable_kinds()}"}
+
+  defp taggable_kinds, do: "A tag reaches #{Enum.join(Kinds.taggable(), ", ")}."
+
+  # Her id for the record, or her citation of it: a citation another
+  # resident's slug opens, or a house's or a succession's, is not hers.
+  # A conversation and a turn are named by key and ref alone, since a
+  # session key may hold a colon of its own.
+  defp tag_target(_kind, id, _turn) when not is_binary(id) or id == "",
+    do: {:refused, "target_id is missing: name the record by its id or your citation of it."}
+
+  defp tag_target(kind, id, _turn) when kind in ["conversation", "turn"], do: {:ok, id}
+
+  defp tag_target(kind, id, turn) do
+    id = String.trim(id)
+
+    cond do
+      String.starts_with?(id, ["house/", "succession/"]) ->
+        {:refused,
+         "#{id} is not yours: a house's or a succession's record carries no tag of yours. Tag your own records."}
+
+      String.contains?(id, ":") ->
+        cited(kind, id, own_slug(turn))
+
+      true ->
+        {:ok, id}
+    end
+  end
+
+  defp cited(kind, citation, mine) do
+    with {:ok, ^mine, rest} <- Ref.split(citation),
+         {:ok, cited_kind, ref} <- Ref.parse_target(rest) do
+      cond do
+        kind == "document" and document_kind?(cited_kind) ->
+          {:ok, Ref.document_path(cited_kind, ref)}
+
+        cited_kind == kind ->
+          {:ok, ref}
+
+        true ->
+          {:refused,
+           "#{citation} cites a #{cited_kind}, not a #{kind}: give the target_kind it cites."}
+      end
+    else
+      {:ok, other, _rest} ->
+        {:refused,
+         "#{citation} is not yours: it cites #{other}'s record, and a tag of yours goes on your own records alone."}
+
+      _shape ->
+        {:refused,
+         "#{citation} is not a citation of yours: one is <your slug>:<kind>/<ref>, #{mine}:#{kind}/<ref>."}
+    end
+  end
+
+  # A citation's kind that names no row is a document kind of the
+  # library's registry (`<slug>:writing/<name>`), so it names a file.
+  defp document_kind?(kind), do: kind not in Kinds.taggable() and kind not in Kinds.citable()
+
+  defp no_such_record(kind, id) do
+    not_done() <>
+      "you have no #{kind} #{id}. A #{kind} is named #{written(kind)}; read the id off where it is listed."
+  end
+
+  defp written(kind) do
+    case Kinds.row(kind) do
+      %{id: :number} -> "by its number"
+      %{id: :key} when kind == "conversation" -> "by its session key"
+      %{id: :key} -> "by its key"
+      %{id: :ref} -> "by its turn ref"
+      %{id: :path} -> "by its path, as writing/<name>.md or scenes/<day>.md"
+      %{id: :day_row} -> "by <day> or <day>/<n>"
+      _other -> "by its id"
+    end
+  end
 
   defp spec(name, description, params, required, rules),
     do: Spec.new(name, description, params, required, rules)

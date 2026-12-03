@@ -41,7 +41,7 @@ export function installApi(mocks: ApiMocks = {}): void {
     target[key] = (...args: unknown[]) => {
       if (mock === undefined || mock === PENDING) return pending();
       if (isFailure(mock)) {
-        return Promise.reject(new RequestFailed(mock.fail.status, { kind: 'story', meaning: mock.fail.meaning }));
+        return Promise.reject(new RequestFailed(mock.fail.status, { kind: 'story', meaning: mock.fail.meaning, request_id: 'story' }));
       }
       if (typeof mock === 'function') return Promise.resolve((mock as (...a: unknown[]) => unknown)(...args));
       return Promise.resolve(structuredClone(mock));

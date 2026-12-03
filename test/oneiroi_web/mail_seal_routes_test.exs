@@ -12,6 +12,8 @@ defmodule OneiroiWeb.MailSealRoutesTest do
   """
   use OneiroiWeb.ConnCase, async: false
 
+  import OpenApiSpex.TestAssertions
+
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Brain.Tools
@@ -80,8 +82,12 @@ defmodule OneiroiWeb.MailSealRoutesTest do
 
   test "the letters route: the sealed letter is its envelope; the dyad's and the open one read whole",
        ctx do
+    spec = OneiroiWeb.ApiSpec.spec()
+
     for r <- [ctx.lily, ctx.iris] do
       rows = letters(ctx.conn, r)
+      # Sealed envelopes and whole letters alike are HouseLetters (apsu#49).
+      Enum.each(rows, &assert_schema(&1, "HouseLetter", spec))
       body = Jason.encode!(rows)
       refute body =~ "the sealed one"
       assert body =~ "the open one"

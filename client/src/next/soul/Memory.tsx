@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '../../api/client';
 import type { Bookmark, RetrievalCount } from '../../api/types';
@@ -13,6 +13,7 @@ import { day } from './soul';
 import * as css from './soul.css';
 import { memoryKey } from '../records/keys';
 import { soulKey } from './keys';
+import { useAction } from '../state/useAction';
 
 // Soul › Memory (`memory`), the old client's Memory screen ported
 // (ui-structures.md D: Memory is not a place; this is a page on Soul's
@@ -173,18 +174,14 @@ function MomentLink({ b }: { b: Bookmark }) {
 /** Pin or Unpin: the witness's decision, recorded with who made it; the route takes no note. */
 function PinButton({ b }: { b: Bookmark }) {
   const { id } = useSubject();
-  const queries = useQueryClient();
   const pinned = b.pinned_at !== null;
-  const act = useMutation({
-    mutationFn: () => (pinned ? api.unpin(id, b.number) : api.pin(id, b.number)),
-    onSuccess: () => queries.invalidateQueries({ queryKey: memoryKey(id) }),
-  });
+  const act = useAction(memoryKey(id));
   return (
     <>
-      <button type="button" className={css.small} disabled={act.isPending} onClick={() => act.mutate()}>
+      <button type="button" className={css.small} disabled={act.busy} onClick={() => void act.run(() => (pinned ? api.unpin(id, b.number) : api.pin(id, b.number)).then(() => undefined))}>
         {pinned ? 'Unpin' : 'Pin'}
       </button>
-      {act.error && <p className={css.note}>That didn't go through: {(act.error as Error).message}</p>}
+      {act.said && <p className={css.note}>That didn't go through: {act.said.text}</p>}
     </>
   );
 }

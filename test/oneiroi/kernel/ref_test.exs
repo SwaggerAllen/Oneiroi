@@ -129,6 +129,16 @@ defmodule Oneiroi.RefTest do
     assert %{owner: :eunomia, id: :number, taggable: true} = Kinds.row("position")
     assert Kinds.row("nothing") == nil
     assert Kinds.owned_by(:ethos) == ~w(habit seed commitment)
-    assert length(Kinds.all()) == 18
+    assert length(Kinds.all()) == 21
+
+    # C0's columns (kumbukumbu#128, janus#123).
+    assert Kinds.raw() == ~w(bookmark journal transcript letter scene thread)
+
+    assert Kinds.c0(:row) ==
+             ~w(position prediction date figure habit seed commitment web doc memory)
+
+    assert Kinds.c0(:record) == ~w(bookmark transcript letter self_letter)
+    assert Kinds.c0(:file) == ~w(journal scene)
+    assert Kinds.c0(:line) == ~w(soul)
   end
 end

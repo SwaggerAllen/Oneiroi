@@ -23,7 +23,7 @@ defmodule OneiroiWeb.QueueController do
   alias Oneiroi.Sunna.Queue
   alias Oneiroi.Sunna.QueueGraph
   alias OneiroiWeb.Params
-  alias OpenApiSpex.Schema
+  alias OpenApiSpex.{Reference, Schema}
 
   tags(["household"])
 
@@ -32,7 +32,11 @@ defmodule OneiroiWeb.QueueController do
   operation(:show,
     summary:
       "The house queue's overview: whether it is paused, the members as the queue names them, the projects, the templates (and the starters the platform ships), and the tasks open first",
-    responses: [ok: {"the queue", "application/json", %Schema{type: :object}}]
+    responses: [
+      ok:
+        {"the queue", "application/json",
+         %Reference{"$ref": "#/components/schemas/QueueOverview"}}
+    ]
   )
 
   def show(conn, _params) do
@@ -66,7 +70,10 @@ defmodule OneiroiWeb.QueueController do
     summary:
       "Waiting on me (§2.2): who's ready activities, reviews among them, blocking-most first and then oldest ready; the later and blocked ones, each naming what it waits on; and the tasks who owns with their next action. `who` defaults to the caller",
     parameters: [who: [in: :query, type: :string]],
-    responses: [ok: {"the view", "application/json", %Schema{type: :object}}]
+    responses: [
+      ok:
+        {"the view", "application/json", %Reference{"$ref": "#/components/schemas/QueueWaiting"}}
+    ]
   )
 
   def waiting(conn, params) do
@@ -90,7 +97,11 @@ defmodule OneiroiWeb.QueueController do
       view: [in: :query, type: :string],
       project: [in: :query, type: :string]
     ],
-    responses: [ok: {"the activities", "application/json", %Schema{type: :array}}]
+    responses: [
+      ok:
+        {"the activities", "application/json",
+         %Schema{type: :array, items: %Reference{"$ref": "#/components/schemas/QueueCard"}}}
+    ]
   )
 
   def activities(conn, params) do
@@ -114,7 +125,10 @@ defmodule OneiroiWeb.QueueController do
     summary:
       "One task's page (§2.4): the task, its layers of activities in order, what waits on it, and its history",
     parameters: [number: [in: :path, type: :integer]],
-    responses: [ok: {"the task", "application/json", %Schema{type: :object}}]
+    responses: [
+      ok:
+        {"the task", "application/json", %Reference{"$ref": "#/components/schemas/QueueTaskPage"}}
+    ]
   )
 
   def task_page(conn, %{"number" => number}) do
@@ -288,7 +302,11 @@ defmodule OneiroiWeb.QueueController do
   operation(:document_tasks,
     summary: "The tasks a document belongs to (sunna#91), by its citation, open first",
     parameters: [citation: [in: :query, type: :string, required: true]],
-    responses: [ok: {"the tasks", "application/json", %Schema{type: :array}}]
+    responses: [
+      ok:
+        {"the tasks", "application/json",
+         %Schema{type: :array, items: %Reference{"$ref": "#/components/schemas/QueueTaskRef"}}}
+    ]
   )
 
   def document_tasks(conn, p),
@@ -366,7 +384,11 @@ defmodule OneiroiWeb.QueueController do
   operation(:backlog,
     summary:
       "The backlog (sunna#103): the open tasks' entries in priority order, each a batch (number, name, tasks in order) or a task in no batch, open or closed, the top always open; and what finished, newest first",
-    responses: [ok: {"the backlog", "application/json", %Schema{type: :object}}]
+    responses: [
+      ok:
+        {"the backlog", "application/json",
+         %Reference{"$ref": "#/components/schemas/QueueBacklog"}}
+    ]
   )
 
   def backlog(conn, _params), do: json(conn, Sunna.queue_backlog(conn.assigns.household_id))

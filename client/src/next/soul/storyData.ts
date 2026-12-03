@@ -80,8 +80,13 @@ export const bm = (b: Partial<Bookmark> & { number: number }): Bookmark => ({
   added_by: { kind: 'resident', id: 'r1', model: null },
   proposed_by: null,
   pinned_by: null,
+  pin_evidences: null,
+  register: null,
+  private: false,
   pinned_at: null,
+  weight: 1,
   last_indexed_at: null,
+  created_at: '2026-11-01T10:00:00Z',
   ...b,
 });
 
@@ -92,10 +97,10 @@ export const bookmarks: Bookmark[] = [
 ];
 
 export const tags: Tag[] = [
-  { slug: 'place', state: 'active', note: null },
-  { slug: 'music', state: 'active', note: null },
-  { slug: 'grief', state: 'proposed', note: 'For the days around the funeral.', proposed_by: { kind: 'resident', id: 'r1' }, created_at: '2026-11-28T10:00:00Z' },
-  { slug: 'old', state: 'retired', note: null },
+  { slug: 'place', state: 'active', note: null, proposed_by: null, created_at: '2026-11-01T00:00:00Z', decided_at: null },
+  { slug: 'music', state: 'active', note: null, proposed_by: null, created_at: '2026-11-01T00:00:00Z', decided_at: null },
+  { slug: 'grief', state: 'proposed', note: 'For the days around the funeral.', proposed_by: { kind: 'resident', id: 'r1' }, created_at: '2026-11-28T10:00:00Z', decided_at: null },
+  { slug: 'old', state: 'retired', note: null, proposed_by: null, created_at: '2026-11-01T00:00:00Z', decided_at: null },
 ];
 
 export const plugins: PluginsData = {
@@ -114,10 +119,10 @@ export const plugins: PluginsData = {
       changed_by: 'resident',
       changed_at: '2026-11-20T10:00:00Z',
       author: 'someone',
-      audit: { files: 2, pinned: 'abc123', verified: true, update: false, shown: 14, last_shown: '2026-11-29T10:00:00Z' },
+      audit: { files: 2, pinned: 'abc123', found: 'abc123', verified: true, update: false, shown: 14, last_shown: '2026-11-29T10:00:00Z' },
     },
   ],
-  proposals: [{ number: 1, key: 'weather', change: 'on', proposed_by: 'resident', note: 'I would like to know if it rains.', proposed_at: '2026-11-29T10:00:00Z', agreed: null, answer_note: null, answered_at: null }],
+  proposals: [{ resident_id: 'r1', tier: 'first_party', answered_by: null, number: 1, key: 'weather', change: 'on', proposed_by: 'resident', note: 'I would like to know if it rains.', proposed_at: '2026-11-29T10:00:00Z', agreed: null, answer_note: null, answered_at: null }],
 };
 
 export const habits: Habit[] = [

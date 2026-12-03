@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { api, RequestFailed, type HouseDoc } from '../../api/client';
@@ -12,6 +12,7 @@ import * as w from './work.css';
 import { useHouseLive, useWorkNav, workPath } from './workRoutes';
 import { recordsKey } from '../records/keys';
 import { meKey, residentKey } from '../state/keys';
+import { useAction } from '../state/useAction';
 
 const QUEUE = [...HOUSE, 'queue'];
 
@@ -130,17 +131,12 @@ export function DocumentTasks({ citation }: { citation: string }) {
  */
 export function AddToTask({ citation, onDone }: { citation: string; onDone: () => void }) {
   const overview = useOverview();
-  const queries = useQueryClient();
   const [q, setQ] = useState('');
   const [chosen, setChosen] = useState<number | null>(null);
   const [role, setRole] = useState('');
-  const add = useMutation({
-    mutationFn: ({ task, role, fills }: { task: number; role: string; fills: boolean }) => (fills ? api.queueFillSlot(task, role, citation) : api.queueAttachDocument(task, citation, role)),
-    onSuccess: () => {
-      void queries.invalidateQueries({ queryKey: QUEUE });
-      onDone();
-    },
-  });
+  const add = useAction(QUEUE);
+  const addTo = (task: number, role: string, fills: boolean) =>
+    void add.run(() => (fills ? api.queueFillSlot(task, role, citation) : api.queueAttachDocument(task, citation, role)).then(() => onDone()));
   if (overview.isError) return <p className={css.note}>The house queue could not be read: are you in a household?</p>;
   if (!overview.data) return <p className={css.note}>Reading the house queue…</p>;
   const open = overview.data.tasks.filter((t) => t.status === 'open');
@@ -178,7 +174,7 @@ export function AddToTask({ citation, onDone }: { citation: string; onDone: () =
           </label>
           {picked.fills && <p className={css.note}>{picked.role} is empty on #{task.number}, so its activities can work on this.</p>}
           <div className={css.row}>
-            <button type="button" className={css.primary} disabled={add.isPending} onClick={() => add.mutate({ task: task.number, role: picked.role, fills: picked.fills })}>
+            <button type="button" className={css.primary} disabled={add.busy} onClick={() => addTo(task.number, picked.role, picked.fills)}>
               Add to #{task.number}
             </button>
             <button type="button" className={css.quiet} onClick={onDone}>
@@ -187,7 +183,7 @@ export function AddToTask({ citation, onDone }: { citation: string; onDone: () =
           </div>
         </>
       )}
-      {add.error && <p className={css.refused}>{(add.error as Error).message}</p>}
+      {add.said && <p className={css.refused}>{add.said.text}</p>}
     </div>
   );
 }
@@ -268,17 +264,11 @@ export function ThreadBar({ citation }: { citation: string }) {
  */
 function ReviewControls({ context, overview }: { context: DocumentContext; overview?: QueueOverview }) {
   const r = context.review!;
-  const queries = useQueryClient();
   const [note, setNote] = useState('');
-  const decide = useMutation({
-    // An approval names the revision it approved, its pin (sunna#110): the one this screen shows.
-    mutationFn: (outcome: 'approved' | 'changes' | 'declined') => api.queueMove(r.task, r.act, 'decide', { outcome, note, pin: context.revision ?? undefined }),
-    onSuccess: () => {
-      setNote('');
-      void queries.invalidateQueries({ queryKey: HOUSE });
-      void queries.invalidateQueries({ queryKey: ['resident'] });
-    },
-  });
+  const decision = useAction([...HOUSE], ['resident']);
+  // An approval names the revision it approved, its pin (sunna#110): the one this screen shows.
+  const decide = (outcome: 'approved' | 'changes' | 'declined') =>
+    void decision.run(() => api.queueMove(r.task, r.act, 'decide', { outcome, note, pin: context.revision ?? undefined }).then(() => setNote('')));
   const task = overview?.tasks.find((t) => t.number === r.task);
   const [open, setOpen] = useState(false);
   const line = (
@@ -314,17 +304,17 @@ function ReviewControls({ context, overview }: { context: DocumentContext; overv
       </span>
       <textarea className={w.replyBox} rows={2} placeholder="Your note (it posts to the thread)" aria-label="Your note" value={note} onChange={(e) => setNote(e.target.value)} />
       <div className={css.row}>
-        <button type="button" className={css.primary} disabled={decide.isPending || !note.trim() || (!!r.artifact && !context.revision)} onClick={() => decide.mutate('approved')}>
+        <button type="button" className={css.primary} disabled={decision.busy || !note.trim() || (!!r.artifact && !context.revision)} onClick={() => decide('approved')}>
           Approve
         </button>
-        <button type="button" className={css.secondary} disabled={decide.isPending || !note.trim()} onClick={() => decide.mutate('changes')}>
+        <button type="button" className={css.secondary} disabled={decision.busy || !note.trim()} onClick={() => decide('changes')}>
           Ask for changes
         </button>
-        <button type="button" className={css.quiet} disabled={decide.isPending || !note.trim()} onClick={() => decide.mutate('declined')}>
+        <button type="button" className={css.quiet} disabled={decision.busy || !note.trim()} onClick={() => decide('declined')}>
           Decline
         </button>
       </div>
-      {decide.error && <p className={css.refused}>{(decide.error as Error).message}</p>}
+      {decision.said && <p className={css.refused}>{decision.said.text}</p>}
     </div>
   );
 }
@@ -406,42 +396,43 @@ export function ThreadSheet({ citation, onClose }: { citation: string; onClose: 
 }
 
 function Reply({ citation, place, context, space }: { citation: string; place: Place | null; context?: DocumentContext; space: Space }) {
-  const queries = useQueryClient();
   const [words, setWords] = useState('');
-  const send = useMutation({
-    mutationFn: async () => {
-      const content = words.trim();
-      if (space === 'house') {
-        if (context?.house) return api.householdReply(context.house.path, content);
-        // A post with doc on a house document starts its one thread, or answers it.
-        if (place?.house) return api.householdPost({ doc: place.path, content });
-        throw new Error('Her document has no thread in the house until it is shared there.');
-      }
-      const rid = context?.resident_id;
-      if (!rid || !place) throw new Error('Whose document this is could not be read.');
-      if (context?.mine) return api.residentThreadReply(rid, context.mine.path, content);
-      return api.residentThreadPost(rid, { doc: withMd(place.path), content });
-    },
-    onSuccess: () => {
-      setWords('');
-      void queries.invalidateQueries({ queryKey: DOC_CONTEXT });
-      void queries.invalidateQueries({ queryKey: [...HOUSE, 'thread'] });
-      if (context?.resident_id) void queries.invalidateQueries({ queryKey: residentKey(context.resident_id, 'threads') });
-    },
-  });
+  const send = useAction(DOC_CONTEXT, [...HOUSE, 'thread']);
+  const post = async () => {
+    const content = words.trim();
+    if (space === 'house') {
+      if (context?.house) return api.householdReply(context.house.path, content);
+      // A post with doc on a house document starts its one thread, or answers it.
+      if (place?.house) return api.householdPost({ doc: place.path, content });
+      throw new Error('Her document has no thread in the house until it is shared there.');
+    }
+    const rid = context?.resident_id;
+    if (!rid || !place) throw new Error('Whose document this is could not be read.');
+    if (context?.mine) return api.residentThreadReply(rid, context.mine.path, content);
+    return api.residentThreadPost(rid, { doc: withMd(place.path), content });
+  };
+  const sendIt = () =>
+    void send.run(
+      () => post().then(() => setWords('')),
+      ...(context?.resident_id ? [residentKey(context.resident_id, 'threads')] : []),
+    );
   return (
     <>
-      {send.error && <p className={css.refused} style={{ margin: '0 16px' }}>{(send.error as Error).message}</p>}
+      {send.said && (
+        <p className={css.refused} style={{ margin: '0 16px' }}>
+          {send.said.text}
+        </p>
+      )}
       <form
         className={w.reply}
         aria-label="Reply in the thread"
         onSubmit={(e) => {
           e.preventDefault();
-          if (words.trim()) send.mutate();
+          if (words.trim()) sendIt();
         }}
       >
         <textarea className={w.replyBox} rows={2} value={words} onChange={(e) => setWords(e.target.value)} placeholder="Reply in the thread" aria-label="Your reply" data-citation={citation} />
-        <button type="submit" className={css.primary} disabled={!words.trim() || send.isPending}>
+        <button type="submit" className={css.primary} disabled={!words.trim() || send.busy}>
           Send
         </button>
       </form>

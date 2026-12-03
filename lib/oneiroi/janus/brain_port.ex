@@ -42,6 +42,11 @@ defmodule Oneiroi.Janus.BrainPort do
   @callback succession_wake(resident_id :: String.t(), note :: String.t(), session :: String.t()) ::
               {:ok, map()} | {:error, term()}
 
+  @doc "Whether a turn runs or waits in the thread `session` now (the encounter's, janus#125): a wake that outlasted its wait runs on."
+  @callback succession_working?(resident_id :: String.t(), session :: String.t()) :: boolean()
+  # Optional: a port without it answers that nothing runs (janus#125).
+  @optional_callbacks succession_working?: 2
+
   @doc "The implementation `JANUS_BRAIN` names."
   @spec impl() :: module()
   def impl, do: Oneiroi.Config.fetch!(:janus, :brain)

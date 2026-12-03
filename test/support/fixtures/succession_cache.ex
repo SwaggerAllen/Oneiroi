@@ -463,9 +463,15 @@ defmodule Oneiroi.Fixtures.Succession.Cache do
         []
       )
 
+    # A resident's snapshot is opaque (agathos-daimon#68, ETF): the ids in
+    # it could not be rewritten to the restore's, so it is left out and
+    # her restored aggregate folds her restored stream, as it would with
+    # no snapshot. Snapshots are an optimisation; leaving one out changes
+    # no state.
     snaps =
       Enum.filter(snaps, fn [uuid, v | _] ->
-        not MapSet.member?(before.snapshots, {uuid, v}) and ours?.(uuid)
+        not MapSet.member?(before.snapshots, {uuid, v}) and ours?.(uuid) and
+          not String.starts_with?(uuid, "resident-")
       end)
 
     ok =
@@ -542,8 +548,9 @@ defmodule Oneiroi.Fixtures.Succession.Cache do
             System.get_env("PGDATABASE", "db")
           ])
 
-        File.rm_rf!(base)
-        dir = Path.join(base, System.pid())
+        # This run's own directory, never the base removed under another:
+        # a run's leftovers stay in their own directory, named apart.
+        dir = Path.join(base, "#{System.pid()}-#{System.os_time(:millisecond)}")
         File.mkdir_p!(dir)
         :persistent_term.put({__MODULE__, :dir}, dir)
         dir

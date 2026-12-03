@@ -89,9 +89,10 @@ config :oneiroi,
           "GAIA_VAPID_PRIVATE_KEY" => "PqvkdKHPz6XqjjvJw34EwXC230cSVIj4OGJPDEWp9x8",
           "EUNOMIA_LIVE_CHECK_MS" => "300",
           "SIMA_QIAN_ROOT" => "tmp/sima_qian_test",
-          # The fork's pause between batches (sima-qian#71) is the
+          # The fork's pause between batches (sima-qian#71, #81) is the
           # deployment's; the suite copies without waiting.
           "SIMA_QIAN_TRANSPLANT_PAUSE_MS" => "0",
+          "SIMA_QIAN_FORK_PAUSE_MS" => "0",
           # Forks are held in production until the copy is redesigned
           # (janus#34); the suite makes them.
           "JANUS_FORKS" => "on",
@@ -129,13 +130,14 @@ config :oneiroi_daedalus, unsited_errors: :raise
 config :oneiroi_daedalus, config_overrides: true
 config :phoenix, :plug_init_mode, :runtime
 
-# Snapshots every few events under the suite (sunna#123), so every queue
-# test writes them and an aggregate restarted mid-test loads through one.
+# Snapshots every few events under the suite (sunna#123, agathos-daimon#68),
+# so every queue and resident test writes them and an aggregate restarted mid-test loads through one.
 config :oneiroi, Oneiroi.Commanded,
   snapshotting: %{
     Oneiroi.Sunna.Queue => [snapshot_every: 3, snapshot_version: 3],
     Oneiroi.Sunna.QueueTask => [snapshot_every: 3, snapshot_version: 1],
-    Oneiroi.Nisaba.Ledger => [snapshot_every: 3, snapshot_version: 1]
+    Oneiroi.Nisaba.Ledger => [snapshot_every: 3, snapshot_version: 1],
+    Oneiroi.AgathosDaimon.Resident => [snapshot_every: 3, snapshot_version: 1]
   }
 
 # Every event carries its dispatching test's pids, an async test's

@@ -94,6 +94,10 @@ defmodule OneiroiWeb.ClientTypes do
   defp type(%Schema{type: :object, properties: props} = s) when is_map(props),
     do: "{ #{fields(s, "", " ")}}"
 
+  # A map keyed by name or number, every value one shape: a `Record`.
+  defp type(%Schema{type: :object, additionalProperties: %{} = values}),
+    do: "Record<string, #{type(values)}>"
+
   defp type(_schema), do: "unknown"
 
   defp wrap(t), do: if(String.contains?(t, " "), do: "(#{t})", else: t)

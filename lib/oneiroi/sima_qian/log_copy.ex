@@ -30,6 +30,7 @@ defmodule Oneiroi.SimaQian.LogCopy do
   alias Oneiroi.Scope
   alias Oneiroi.SimaQian.Error
   alias Oneiroi.SimaQian.Export
+  alias Oneiroi.SimaQian.ForkProgress
   alias Oneiroi.SimaQian.Repos
 
   # One step's bound (sima-qian#72): a year's largest table copies in
@@ -39,6 +40,10 @@ defmodule Oneiroi.SimaQian.LogCopy do
   # Tables the copy never carries: the platform's reports and the
   # household's rounds (keyed without her id; a copy joins no household).
   @not_copied ~w(gaia_feedback gaia_round_turn)
+
+  @doc "Whether a copy carries `table` (never the platform's reports or the household's rounds)."
+  @spec copies?(String.t()) :: boolean()
+  def copies?(table), do: table not in @not_copied
 
   @doc "Copies `from`'s exported streams under `to`, unlinked from `$all`; `{:ok, %{events, sequence}}`."
   @spec events(String.t(), String.t(), map()) ::
@@ -59,6 +64,140 @@ defmodule Oneiroi.SimaQian.LogCopy do
 
       %{events: count || 0, sequence: (List.first(rows) || [0]) |> hd()}
     end)
+  end
+
+  @doc """
+  The fork's cutoff (sima-qian#81): each of `from`'s exported streams
+  with its version now, as `[uuid, version]`, and her resident stream's
+  version. Read once, when a fork attempt begins; every batch after
+  copies up to it, however long she lives on meanwhile.
+  """
+  @spec cutoff(String.t()) :: {[[term()]], non_neg_integer()}
+  def cutoff(from) do
+    {:ok, streams} =
+      transaction(fn conn ->
+        q(
+          conn,
+          "SELECT stream_uuid, stream_version FROM #{schema()}.streams WHERE stream_uuid = ANY($1::text[]) AND deleted_at IS NULL ORDER BY stream_uuid",
+          [Export.stream_uuids(from)]
+        ).rows
+      end)
+
+    sequence =
+      Enum.find_value(streams, 0, fn [uuid, version] ->
+        if uuid == "resident-" <> from, do: version
+      end)
+
+    {streams, sequence}
+  end
+
+  @doc """
+  One events batch of a fork (sima-qian#81): `from`'s stream `uuid`,
+  its versions in `(lo, hi]`, written under `to`'s stream of that name,
+  unlinked from `$all`, re-keyed and marked as `events/3` writes them.
+  Its own transaction, and its own checkpoint: the copy's stream version,
+  set to `hi` in the same transaction, so a batch run again copies only
+  what is not there yet. `{:ok, n}`, the copy's events in that range.
+  """
+  @spec events_batch(String.t(), String.t(), String.t(), non_neg_integer(), pos_integer(), map()) ::
+          {:ok, non_neg_integer()} | {:error, term()}
+  def events_batch(from, to, uuid, lo, hi, metadata) do
+    s = schema()
+    target = String.replace(uuid, from, to)
+
+    transaction(fn conn ->
+      # The copy's stream at version 0: the store's notifier reads the
+      # range a stream's version moves over, so a batch's update has it
+      # read that batch, never her whole history at once.
+      q(
+        conn,
+        """
+        INSERT INTO #{s}.streams (stream_uuid, stream_version, created_at)
+        SELECT $2, 0, created_at FROM #{s}.streams WHERE stream_uuid = $1
+        ON CONFLICT (stream_uuid) DO NOTHING
+        """,
+        [uuid, target]
+      )
+
+      q(conn, batch_sql(), [uuid, target, lo, hi, from, to, metadata])
+
+      q(
+        conn,
+        "UPDATE #{s}.streams SET stream_version = $2 WHERE stream_uuid = $1 AND stream_version < $2",
+        [target, hi]
+      )
+
+      %{rows: [[n]]} =
+        q(
+          conn,
+          """
+          SELECT count(*) FROM #{s}.streams st
+          JOIN #{s}.stream_events se ON se.stream_id = st.stream_id AND se.original_stream_id = st.stream_id
+          WHERE st.stream_uuid = $1 AND se.stream_version > $2 AND se.stream_version <= $3
+          """,
+          [target, lo, hi]
+        )
+
+      n
+    end)
+  end
+
+  # $1 her stream, $2 the copy's, ($3, $4] the batch's versions, from
+  # the copy's checkpoint on; $5 her id, $6 the copy's, $7 the metadata.
+  defp batch_sql do
+    s = schema()
+
+    """
+    WITH src AS (SELECT stream_id FROM #{s}.streams WHERE stream_uuid = $1),
+    dst AS (SELECT stream_id, stream_version FROM #{s}.streams WHERE stream_uuid = $2),
+    m AS MATERIALIZED (
+      SELECT se.event_id AS old_event, gen_random_uuid() AS new_event, se.stream_version
+      FROM src
+      JOIN #{s}.stream_events se ON se.stream_id = src.stream_id AND se.original_stream_id = src.stream_id
+      CROSS JOIN dst
+      WHERE se.stream_version > GREATEST($3::bigint, dst.stream_version) AND se.stream_version <= $4::bigint
+    ),
+    ev AS (
+      INSERT INTO #{s}.events (event_id, event_type, causation_id, correlation_id, data, metadata, created_at)
+      SELECT m.new_event, e.event_type, e.causation_id, e.correlation_id,
+             #{rekeyed("e.data", "$5::text", "$6::text")},
+             #{merged("e.metadata", "$7")},
+             e.created_at
+      FROM m JOIN #{s}.events e ON e.event_id = m.old_event
+      RETURNING 1
+    ),
+    se AS (
+      INSERT INTO #{s}.stream_events (event_id, stream_id, stream_version, original_stream_id, original_stream_version)
+      SELECT m.new_event, dst.stream_id, m.stream_version, dst.stream_id, m.stream_version
+      FROM m CROSS JOIN dst
+      RETURNING 1
+    )
+    SELECT (SELECT count(*) FROM ev) + 0 * (SELECT count(*) FROM se)
+    """
+  end
+
+  @doc "How many events the copy `to`'s streams hold of their own (none linked from another stream)."
+  @spec copied(String.t()) :: non_neg_integer()
+  def copied(to) do
+    s = schema()
+
+    {:ok, n} =
+      transaction(fn conn ->
+        %{rows: [[n]]} =
+          q(
+            conn,
+            """
+            SELECT count(*) FROM #{s}.streams st
+            JOIN #{s}.stream_events se ON se.stream_id = st.stream_id AND se.original_stream_id = st.stream_id
+            WHERE st.stream_uuid = ANY($1::text[])
+            """,
+            [Export.stream_uuids(to)]
+          )
+
+        n
+      end)
+
+    n
   end
 
   defp copy_sql do
@@ -164,6 +303,19 @@ defmodule Oneiroi.SimaQian.LogCopy do
   end
 
   defp copy_table(table, from, to, overrides) do
+    {names, exprs, key} = parts(table, overrides)
+    {:ok, id} = Ecto.UUID.dump(from)
+    {:ok, to_id} = Ecto.UUID.dump(to)
+
+    # The names are the catalog's own, never a request value.
+    # sobelow_skip ["SQL.Query"]
+    rq(
+      ~s|INSERT INTO "#{table}" (#{names}) SELECT #{exprs} FROM "#{table}" WHERE "#{key}" = $1::uuid|,
+      [id, to_id]
+    )
+  end
+
+  defp parts(table, overrides) do
     cols = columns(table)
     names = Enum.map_join(cols, ", ", &~s|"#{&1.name}"|)
 
@@ -175,16 +327,118 @@ defmodule Oneiroi.SimaQian.LogCopy do
         end
       end)
 
-    key = if table == "agathos_daimon_resident", do: "id", else: "resident_id"
+    {names, exprs, key_of(table)}
+  end
+
+  defp key_of("agathos_daimon_resident"), do: "id"
+  defp key_of(_table), do: "resident_id"
+
+  @doc """
+  One rows batch of a fork (sima-qian#81): up to `size` of `from`'s rows
+  in `table` after `cursor`, copied under `to` as `rows/6` copies them,
+  in one transaction under the platform scope, inside which `landed` is
+  called with what it copied, so a progress row written there commits
+  with the rows or not at all. The chunk's order is a unique index of
+  the table's whose columns are never null (her id's column dropped,
+  since every row read has it); a table with none is one chunk.
+
+  `%{"cursor" => last key as text | nil, "rows" => n, "done" => bool}`.
+  """
+  @spec table_chunk(String.t(), String.t(), String.t(), map(), tuple(), map()) :: map()
+  def table_chunk(table, from, to, resident, account, chunk) do
+    %{cursor: cursor, size: size, landed: landed} = chunk
+    {names, exprs, key} = parts(table, overrides(table, resident, account))
+    order = chunk_order(table, key)
     {:ok, id} = Ecto.UUID.dump(from)
     {:ok, to_id} = Ecto.UUID.dump(to)
 
-    # The names are the catalog's own, never a request value.
+    platform(fn ->
+      result =
+        if order == [] do
+          # The names are the catalog's own, never a request value.
+          # sobelow_skip ["SQL.Query"]
+          %{num_rows: n} =
+            rq(
+              ~s|INSERT INTO "#{table}" (#{names}) SELECT #{exprs} FROM "#{table}" WHERE "#{key}" = $1::uuid|,
+              [id, to_id]
+            )
+
+          %{"cursor" => nil, "rows" => n, "done" => true}
+        else
+          chunk_rows(table, {names, exprs, key}, order, {id, to_id}, cursor, size)
+        end
+
+      landed.(result)
+      result
+    end)
+  end
+
+  defp chunk_rows(table, {names, exprs, key}, order, {id, to_id}, cursor, size) do
+    cols = Enum.map_join(order, ", ", &~s|"#{&1.name}"|)
+    desc = Enum.map_join(order, ", ", &~s|"#{&1.name}" DESC|)
+    last = Enum.map_join(order, ", ", &~s|"#{&1.name}"::text|)
+
+    after_cursor =
+      if cursor == nil do
+        ""
+      else
+        bound =
+          order
+          |> Enum.with_index(3)
+          |> Enum.map_join(", ", fn {c, i} -> "$#{i}::text::#{c.type}" end)
+
+        " AND (#{cols}) > (#{bound})"
+      end
+
+    # The names and types are the catalog's own, the size a setting.
     # sobelow_skip ["SQL.Query"]
+    %{rows: [[n, next]]} =
+      rq(
+        """
+        WITH chunk AS MATERIALIZED (
+          SELECT * FROM "#{table}" WHERE "#{key}" = $1::uuid#{after_cursor}
+          ORDER BY #{cols} LIMIT #{Integer.to_string(size)}
+        ),
+        ins AS (INSERT INTO "#{table}" (#{names}) SELECT #{exprs} FROM chunk RETURNING 1)
+        SELECT (SELECT count(*) FROM ins), (SELECT ARRAY[#{last}] FROM chunk ORDER BY #{desc} LIMIT 1)
+        """,
+        [id, to_id | cursor || []]
+      )
+
+    %{"cursor" => next || cursor, "rows" => n, "done" => n < size}
+  end
+
+  # The columns of a unique index on `table` holding `key`, every one
+  # never null, partial and expression indexes aside; the one led by
+  # `key` and fewest columns first. `key` itself is dropped.
+  defp chunk_order(table, key) do
     rq(
-      ~s|INSERT INTO "#{table}" (#{names}) SELECT #{exprs} FROM "#{table}" WHERE "#{key}" = $1::uuid|,
-      [id, to_id]
-    )
+      """
+      SELECT array_agg(a.attname::text ORDER BY k.ord), array_agg(format_type(a.atttypid, a.atttypmod) ORDER BY k.ord)
+      FROM pg_index i
+      JOIN pg_class c ON c.oid = i.indrelid
+      JOIN pg_namespace n ON n.oid = c.relnamespace
+      JOIN LATERAL unnest(i.indkey::int2[]) WITH ORDINALITY k(attnum, ord) ON true
+      JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum = k.attnum
+      WHERE n.nspname = 'public' AND c.relname = $1 AND i.indisunique
+        AND i.indpred IS NULL AND i.indexprs IS NULL
+      GROUP BY i.indexrelid
+      HAVING bool_and(a.attnotnull) AND bool_or(a.attname = $2)
+      ORDER BY (array_agg(a.attname::text ORDER BY k.ord))[1] = $2 DESC, count(*), i.indexrelid
+      LIMIT 1
+      """,
+      [table, key]
+    ).rows
+    |> case do
+      [[names, types]] ->
+        names
+        |> Enum.zip(types)
+        |> Enum.reject(fn {name, _type} -> name == key end)
+        |> Enum.map(fn {name, type} -> %{name: name, type: type} end)
+
+      [] ->
+        []
+    end
   end
 
   # $1 her id, $2 the copy's (uuids; `::text` where a column holds text).
@@ -299,8 +553,20 @@ defmodule Oneiroi.SimaQian.LogCopy do
              q(conn, "DELETE FROM #{s}.streams WHERE stream_uuid = ANY($1::text[])", [uuids])
            end) do
       Enum.each(resident_tables(), &clear_alone(&1, id))
-      :ok
+      forget_snapshots(uuids)
+      # Its progress last (sima-qian#81): a copy removed is never resumed.
+      ForkProgress.forget(copy)
     end
+  end
+
+  @doc """
+  Deletes the snapshots taken of `uuids` (agathos-daimon#68): a stream
+  removed, cut or rewritten under an aggregate would otherwise load a
+  snapshot of a history it no longer holds.
+  """
+  @spec forget_snapshots([String.t()]) :: :ok
+  def forget_snapshots(uuids) do
+    Enum.each(uuids, &Commanded.EventStore.delete_snapshot(Oneiroi.Commanded, &1))
   end
 
   defp clear_alone(table, id), do: platform(fn -> clear(table, id) end)
@@ -335,7 +601,9 @@ defmodule Oneiroi.SimaQian.LogCopy do
         |> List.flatten()
       end)
 
-    gone = found -- keep
+    # And every copy a fork attempt began and never finished (sima-qian#81),
+    # whose first line may not be there yet.
+    gone = Enum.uniq(found ++ ForkProgress.copies_of(resident_id)) -- keep
     Enum.each(gone, &remove/1)
     {:ok, gone}
   end

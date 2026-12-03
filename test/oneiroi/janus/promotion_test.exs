@@ -56,6 +56,15 @@ defmodule Oneiroi.Janus.PromotionTest do
         do: p
       )
 
+  test "the kinds C0 refuses as rows and renders by number are read off the kind table (janus#123)" do
+    # As promotion.ex wrote them before janus#123.
+    rows = ~w(position prediction habit seed commitment date figure web doc memory)
+    numbered = ["bookmark", "letter", "self_letter", "self-letter"]
+
+    assert Enum.sort(Promotion.row_kinds()) == Enum.sort(rows)
+    assert Enum.sort(Promotion.numbered_kinds()) == Enum.sort(numbered)
+  end
+
   test "her select promotes the record: the item cites the pinned copy her judge reads", ctx do
     said!(ctx, ctx.lily.chat, "t-1", "The river at dawn.")
     turn = Succession.hers(ctx, "lily:transcript/#{ctx.lily.chat}/t-1")

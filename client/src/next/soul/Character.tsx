@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '../../api/client';
 import { ScrollArea } from '../shell/ScrollArea';
@@ -7,6 +7,7 @@ import { NoteAction, PageHead } from './NoteAction';
 import { day, tallyLine } from './soul';
 import * as css from './soul.css';
 import { soulKey } from './keys';
+import { useAction } from '../state/useAction';
 
 // Her character (spec §6.17): habits, seeds, commitments, positions,
 // predictions, her letters to her next self, and the soul lines her
@@ -175,13 +176,9 @@ export function Predictions({ onBack }: { onBack: () => void }) {
 
 function Resolve({ number }: { number: number }) {
   const { id, name } = useSubject();
-  const queries = useQueryClient();
   const [outcome, setOutcome] = useState<'right' | 'wrong' | 'void' | null>(null);
   const [note, setNote] = useState('');
-  const resolve = useMutation({
-    mutationFn: () => api.resolvePrediction(id, number, outcome as 'right' | 'wrong' | 'void', note.trim()),
-    onSuccess: () => queries.invalidateQueries({ queryKey: soulKey(id, 'predictions') }),
-  });
+  const resolve = useAction(soulKey(id, 'predictions'));
   return (
     <div className={css.decision}>
       <div className={css.buttons} role="group" aria-label={`Resolve prediction ${number}`}>
@@ -195,13 +192,18 @@ function Resolve({ number }: { number: number }) {
         <>
           <textarea className={css.noteBox} rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder={`Why ${outcome}, for ${name} to read`} aria-label="Note" />
           <div className={css.buttons}>
-            <button type="button" className={css.primary} disabled={!note.trim() || resolve.isPending} onClick={() => resolve.mutate()}>
+            <button
+              type="button"
+              className={css.primary}
+              disabled={!note.trim() || resolve.busy}
+              onClick={() => void resolve.run(() => api.resolvePrediction(id, number, outcome, note.trim()).then(() => undefined))}
+            >
               Resolve {outcome}
             </button>
           </div>
         </>
       )}
-      {resolve.error && <p className={css.note}>That didn't go through: {(resolve.error as Error).message}</p>}
+      {resolve.said && <p className={css.note}>That didn't go through: {resolve.said.text}</p>}
     </div>
   );
 }
