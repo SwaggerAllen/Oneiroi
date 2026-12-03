@@ -627,6 +627,10 @@ export const api = {
   tokens: () => call<ApiToken[]>('GET', '/v1/tokens'),
   issueToken: (label: string, scope?: 'ops') => call<{ token: string; hash: string; label: string }>('POST', '/v1/tokens', scope ? { label, scope } : { label }),
   revokeToken: (hash: string) => call<void>('DELETE', `/v1/tokens/${encodeURIComponent(hash)}`),
+  // The investigator keys a witness registered (kvasir#25): whose signed requests custody accepts.
+  investigatorKeys: () => call<{ id: string; label: string; active: boolean; registered_at: string }[]>('GET', '/v1/investigator-keys'),
+  registerInvestigatorKey: (label: string, public_key: string) => call<{ id: string; label: string }>('POST', '/v1/investigator-keys', { label, public_key }),
+  retireInvestigatorKey: (id: string) => call<void>('DELETE', `/v1/investigator-keys/${encodeURIComponent(id)}`),
   signUp: (email: string, password: string, code: string | null) =>
     call<{ account_id: string; email: string }>('POST', '/v1/door/sign-up', { email, password, ...(code ? { code } : {}) }),
   me: () =>

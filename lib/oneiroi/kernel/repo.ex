@@ -29,12 +29,28 @@ defmodule Oneiroi.Repo do
   def init(_context, config) do
     Oneiroi.Boot.load!()
 
-    {:ok,
-     config
-     |> Keyword.merge(Secret.unwrap(Config.fetch!(:apsu, :database_url)))
-     |> Keyword.put(:pool_size, Config.fetch!(:apsu, :pool_size))
-     |> Keyword.put(:after_connect, {__MODULE__, :set_role, []})
-     |> Keyword.put(:types, Oneiroi.PostgrexTypes)}
+    case Keyword.pop(config, :kvasir_login) do
+      {nil, config} -> {:ok, app(config)}
+      # A custody component's own pool (kvasir#17): its own login, which
+      # is its role, so no SET ROLE; the same types and tenancy rules.
+      {login, config} -> {:ok, login(config, login)}
+    end
+  end
+
+  defp login(config, login) do
+    config
+    |> Keyword.merge(login)
+    |> Keyword.put(:pool_size, 1)
+    |> Keyword.delete(:after_connect)
+    |> Keyword.put(:types, Oneiroi.PostgrexTypes)
+  end
+
+  defp app(config) do
+    config
+    |> Keyword.merge(Secret.unwrap(Config.fetch!(:apsu, :database_url)))
+    |> Keyword.put(:pool_size, Config.fetch!(:apsu, :pool_size))
+    |> Keyword.put(:after_connect, {__MODULE__, :set_role, []})
+    |> Keyword.put(:types, Oneiroi.PostgrexTypes)
   end
 
   @doc "Takes the application role on a fresh connection (conventions §12)."

@@ -5,6 +5,7 @@ import type { Adapter, ReaderSites, ResearchQuestion } from '../../api/types';
 import { useSubject } from '../state/resident';
 import { Card, Confirm, Field, Said, TextArea } from './common';
 import { ADAPTER, day, lines, NAME, ORIGIN, profileLine, settingsKey } from './logic';
+import { InvestigatorKeys } from './InvestigatorKeys';
 import { OnYourMac } from './OnYourMac';
 import { Runtime } from './Runtime';
 import { CopyButton } from '../CopyButton';
@@ -39,6 +40,7 @@ export function Connections() {
       <ModelKey />
       <GithubToken />
       <OpsTokens />
+      <InvestigatorKeys />
       <OnYourMac />
       <Runtime />
       <Adapters />

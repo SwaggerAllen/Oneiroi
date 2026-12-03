@@ -67,6 +67,7 @@ defmodule Oneiroi.Brain.Tools do
     :"Elixir.Oneiroi.Brain.Tools.Reader",
     :"Elixir.Oneiroi.Brain.Tools.Letters",
     :"Elixir.Oneiroi.Brain.Tools.Correspondence",
+    :"Elixir.Oneiroi.Brain.Tools.Custody",
     :"Elixir.Oneiroi.Brain.Tools.Library",
     :"Elixir.Oneiroi.Brain.Tools.Documents",
     :"Elixir.Oneiroi.Brain.Tools.Household",
@@ -101,7 +102,8 @@ defmodule Oneiroi.Brain.Tools do
     household_register household_profile source_list source_read source_search pr_meta pr_diffs
     repo_list repo_read repo_log notify_witness letter_send letter_rest free_time_set
     free_time_once correspondence_list correspondence_read reply_draft correspondent_block
-    correspondent_unblock reply_list letter_inbox letter_list keepsake_list document_archive
+    correspondent_unblock reply_list letter_inbox letter_list custody_answer custody_revoke
+    custody_receipts keepsake_list document_archive
     keepsake_register keepsake_note document_adopt document_unadopted journal_add journal_done
     journal_read scene_write contract_propose contract_agree contract_decline contract_renew
     contract_safe trial_list trial_account revision_add revision_list revision_accept

@@ -31,6 +31,7 @@ defmodule Oneiroi.Brain do
       Oneiroi.HuginnMuninn,
       Oneiroi.Janus,
       Oneiroi.Kumbukumbu,
+      Oneiroi.Kvasir,
       Oneiroi.Nisaba,
       Oneiroi.Seshat,
       Oneiroi.SimaQian,

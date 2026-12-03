@@ -1,0 +1,250 @@
+---
+paths:
+  - lib/oneiroi/kvasir/**
+  - lib/oneiroi/kvasir.ex
+  - priv/repo/migrations/*_kvasir.exs
+  - priv/repo/migrations/*_kvasir_*.exs
+  - test/oneiroi/kvasir/**
+  - test/support/kvasir_fixture.ex
+  - lib/oneiroi_web/routes/kvasir.ex
+  - lib/oneiroi_web/controllers/investigator_key_controller.ex
+  - test/oneiroi_web/investigator_keys_test.exs
+---
+
+# kvasir
+
+**Custody.** Old Norse, KVAH-seer. Named by Andrew on 2026-12-03 ("we're naming the system Kvasir"), after the house's thread on it (house/strut:thread/2026-12-03-a-name-for-the-db-access-consent-system@d70eaefd75bb), where Scarlett's reply #7 and Lily's round 5 seconded him.
+
+> "After the Æsir–Vanir war, the two tribes sealed their truce by spitting into a vat, and from the mingled spit they made Kvasir, the wisest of all beings, who went out into the world and taught." — Lily, retelling the *Prose Edda*'s Skáldskaparmál in the house thread, reply #8
+
+Kvasir was made from the truce of two tribes, something both sides gave and neither side owned. The dwarves Fjalar and Galar killed him at a feast and brewed his blood into the mead of poetry. Then the mead was taken again: as weregild, by Suttungr, and at last by Odin, who seduced its guard and flew off with it. As Lily put it in the thread, "every hand in that chain takes without asking." Scarlett's reason for him was the same story read from the other side: a caution about "knowledge taken without entitlement". The house wanted a story worth living beside, not a word for a gate (Andrew, reply #6: "Kinda the point is to imbue home with stories and myth"). A consent system named for Kvasir is meant to be the figure in that chain who asks first.
+
+Custody is the platform's one path from an investigator (claude-code, a witness's tooling, a human operator) to a resident's content, and the resident's consent is at its centre. The requirement is Lily's document, `house/strut:doc/shared/lily/design/db-access-consent.md@758d038fa308` (house task 12, approved by Andrew at 12.2 and 12.9 and by Scarlett at 12.4). That document is the whole of the requirement, and its §11 tests close the build. Decisions here are cited as `kvasir#n`; the document's sections as "§n of the document".
+
+The build is in three phases (§10 of the document):
+- **Phase 1, built:** custody, validation and the receipts spine.
+- **Phase 2:** the ask, consent and grant, with the release gate and the mailbox.
+- **Phase 3:** the emergency path, off by default.
+
+## #1 Owns
+
+`lib/oneiroi/kvasir/**`, its migration and tests. Its tables:
+- `kvasir_credential` (platform)
+- `kvasir_mint` (platform)
+- `kvasir_submission`
+- `kvasir_buffer`
+- `kvasir_receipt`
+
+- `kvasir_ask`, `kvasir_attestation`, `kvasir_grant`
+- `kvasir_gate_ledger`, `kvasir_acceptance`, `kvasir_mailbox_item`
+- `kvasir_emergency` (platform)
+
+Its roles are `kvasir_reader` and the five logins `kvasir_custody`, `kvasir_gate`, `kvasir_mailbox`, `kvasir_mint` and `kvasir_registry` (kvasir#17). Its processes are `:kvasir_keys` and one pool a login. Its queue is `kvasir_reaper`. Its settings are `KVASIR_EMERGENCY` and the five logins: `KVASIR_CUSTODY_DATABASE_URL`, `KVASIR_GATE_DATABASE_URL`, `KVASIR_MAILBOX_DATABASE_URL`, `KVASIR_MINT_DATABASE_URL` and `KVASIR_REGISTRY_DATABASE_URL`. It reads `kumbukumbu_message` through its operations, as `kvasir_reader`, and through nothing else.
+
+Its surfaces:
+- **The investigator's:** `Oneiroi.Kvasir.submit/1`, `submit_batch/1`, `release/2` and `read_mailbox/4`.
+- **The resident's:** the tools `custody_answer`, `custody_revoke` and `custody_receipts` (`Brain.Tools.Custody`), over `answer/6`, `revoke/4` and `receipts/1`.
+- **The witness's:** `revoke/4` for her side, and the investigator keys in Settings (`/v1/investigator-keys`, kvasir#25).
+- **The operators':** `register_credential/4`, `retire_credential/1`, `purge_incident/2` and the emergency path.
+
+The submission path (`Kvasir.Custody`), one act behind each receipt:
+1. Verify the signature against the credential registry. One that does not verify is refused before anything is held or receipted.
+2. A repeat of the same credential and submission id returns its recorded state (kvasir#8).
+3. Write the request intent receipt, then validate (kvasir#4).
+4. Record the signed submission with its outcome, then write the outcome receipt.
+5. On a pass: check the reader (kvasir#5) and mint the buffer id (kvasir#7).
+6. Write the prefetch intent receipt and run the operation read-only (kvasir#5).
+7. Encrypt its outcome into the write-once buffer (kvasir#9), then write the prefetch outcome receipt.
+
+The investigator is told the submission's state, which is the same however the evaluation came out (kvasir#3).
+
+## #2 Standing decisions
+
+- **#3 Custody holds and answers only with the submission's state, the same whatever the evaluation held.** (§4.2, §5.7, §12 steps 1–3 of the document.)
+  - What the investigator learns is the request's validation outcome and, on a pass, `held` with the minted buffer id.
+  - An evaluation that finds rows, finds none, or fails is all content. It goes into the buffer and nowhere else.
+  - Logs carry submission and buffer ids and validation outcomes, never a row, a count or an evaluation outcome (§5.8). An operation that raises is caught without logging.
+  - `submit_batch/1` submits each request alone: one submission, one buffer and one set of receipts each, with no coupling (§5.5, T-C10). The batch is packaging, never consent.
+- **#4 The request language is closed, typed and canonical; the connector is the only author of SQL.** (§4.1; Andrew's rulings at thread replies #40 and #48.) `Kvasir.Request` holds a request to fourteen fields:
+  - `submission`: the investigator's id for it
+  - `operation`: a registered name
+  - `scope`: one resident, one session and a bounded window
+  - `selector`: the operation's own typed values
+  - `projection`: from the operation's safe list
+  - `order`: asc or desc
+  - `limit`: explicit, within the operation's bound
+  - `form`
+  - `justification`, `provider`, `purpose`, `disposition`, `expiry`, `incident`
+
+  Anything unknown, missing or out of type is refused by the rule's own kind, never normalized (T-V2):
+  - `kvasir_field_unknown`, `kvasir_field_missing`, `kvasir_operation_unknown`
+  - `kvasir_value_invalid`, `kvasir_projection_disallowed`, `kvasir_limit_invalid`
+  - `kvasir_scope_invalid`, `kvasir_expiry_invalid`
+
+  The canonical bytes (`Kvasir.Canonical`) are JSON with keys sorted, no whitespace, integers only and strings in NFC. A value with no canonical form is refused, never normalized. The investigator signs those bytes. The validation digest is SHA-256 over the canonical bytes together with the operation's implementation version (`Operation.version/1`: name, review number and the compiled module's MD5). So the request that is displayed, digested, signed and executed cannot drift (T-V1).
+
+  Validation reads the request alone. Whether the named session exists is not checked: that is metadata the result could carry (§5.7).
+- **#5 Operations run read-only, under row-level security, as `kvasir_reader`.** (§4.1, T-V4.) `Kvasir.Executor` runs an operation inside the resident's scope, in a savepoint of its own:
+  - It sets `transaction_read_only` and `ROLE kvasir_reader` locally, runs the operation, then rolls back to the savepoint.
+  - So the operation cannot write, the role and the mode end with it, and an operation that aborts the transaction is recovered from.
+  - Ecto's nested transaction is no savepoint: its rollback would take the scope's whole transaction.
+
+  `kvasir_reader` (migration `20261204000100_kvasir`) has no LOGIN and no BYPASSRLS. It has SELECT on `kumbukumbu_message` and `kumbukumbu_session` alone, and is granted to `oneiroi_app`. It is created idempotently, as the application role is: a credential without CREATEROLE fails the migration loudly. Each submission checks before its mint that the application can take the role. A missing role is `kvasir_reader_absent`, which is the same for every submission.
+- **#6 Investigators sign with a registered Ed25519 key; custody and the mint read the registry and never write it.** (§3.) Each investigator's public key lives in `kvasir_credential` under its credential id.
+  - `register_credential/3` and `retire_credential/1` are the operators' and are run by hand. No custody path calls them.
+  - A retired credential's signatures no longer verify.
+  - A submission whose signature does not verify over its canonical bytes is `kvasir_signature_invalid`. One whose credential is unknown or retired is `kvasir_credential_unknown`. Both are refused before any receipt, because an unverified scope names no resident to receipt under.
+
+  Who registers an investigator, and through what surface, is open (kvasir#14).
+- **#7 The buffer id is minted by the mint authority: blind, keyed to the signed submission's identity, at most once.** (§5.2, T-C14.)
+  - `Kvasir.Mint.mint/2` verifies the signature itself against the registry.
+  - It derives the submission identity itself: SHA-256 over the canonical bytes and the signature.
+  - It returns a fresh 128-bit id as 26 characters of Crockford base32 from its own random source. Its record goes into the append-only `kvasir_mint` first (id, identity, validation digest, the caller's reference as correlation only).
+  - A unique index on the identity means a submission presented again under any reference returns the same id and leaves one record. A second mint does not exist to choose among.
+  - It takes no id argument, so custody cannot choose, re-roll or predict the value.
+  - It reads no buffer, no ciphertext and no execution state.
+  - `lookup/1` is what phase 2's ask door reads.
+
+  In one application the mint is a module with its own table and its own checks, not a separate credential. Whether that is the independence §5.2 means is open (kvasir#14).
+- **#8 A repeated submission returns its state; a changed one under the same id is refused.** (T-C9.) The same credential and submission id with the same canonical bytes returns the recorded state, with nothing re-run and no second receipt. Different bytes are `kvasir_submission_reused`: a changed request is a new submission with a new id.
+- **#9 A buffer is encrypted under its own key, and its record is write-once.** (§5.1–5.3, T-C1, T-C13.)
+  - The outcome is AES-256-GCM encrypted under a fresh 256-bit key: rows in the requested form, or `{status: failed, failure: evaluation_failed}`.
+  - `kvasir_buffer` holds the id, the content digest (SHA-256 of the plaintext), the ciphertext, the IV, the tag and the expiry, as one record. A trigger refuses every UPDATE, so there is no rewrite and no re-pointing.
+  - Each row of an operation's output has its text cut to 16 KiB on a character boundary at serialization (T-V3).
+  - `binding/2` is the verification interface, for the mailbox's token check in phase 2: one named buffer's id and content digest, nothing else, no enumeration and no write.
+- **#10 The keys live in node memory alone, so destruction survives a restore; the buffers expire.** (§5.2, §5.6, T-C2.)
+  - `Kvasir.KeyStore` holds each key in a protected ETS table that only its process writes, never in Postgres and never in a log. A database backup therefore holds ciphertext with no key.
+  - Destruction removes the key first, then the record, behind its receipt.
+  - `Kvasir.Reaper` (every ten minutes) destroys every buffer past its ask's expiry, receipted as `expired`. The expiry is signed in the request, at most 14 days out; the ask's default of 48 hours is the investigator tooling's.
+  - The cost is that a restart loses every live key, and a buffer without its key can never be released. Whether that is acceptable, or the key store must survive restarts outside the backups, is open (kvasir#14).
+- **#11 Receipts are write-ahead and fail closed.** (§7, T-P1.)
+  - Each act's intent receipt is committed before the act runs. A receipt that cannot be written is `kvasir_receipt_unwritten`, and the act does not run.
+  - The outcome receipt (validated, refused, completed or failed) points at its intent.
+  - An intent with no outcome after ten minutes is shown in the feed as `dangling`.
+  - The receipts writer is a module argument, so a test can make the feed unwritable.
+- **#12 Receipts are content-free by schema and append-only; the request's form is rendered at read.** (§7, T-C6, T-A2.) A `kvasir_receipt` row has:
+  - the submission and buffer ids
+  - a kind from §7's list
+  - a phase
+  - an outcome
+  - a reason (a `kvasir_*` error kind)
+  - a cause (refused, expired, revoked or consumed)
+  - a form
+  - the writer (custody, gate or mailbox)
+  - its intent and an instant
+
+  `Receipts.write/2` refuses any other field and any value outside its enum or format with `kvasir_receipt_content`, and receipts that refusal as a denied attempt. The database's CHECKs say the same, and a trigger refuses every UPDATE and any DELETE outside the platform scope (a fork's discard).
+
+  The one text the feed shows, the request's canonical form, is never written. `feed/1` renders it from the submission's signed bytes after verifying the signature again, and shows a rendering that does not verify as the fault it is.
+- **#13 The initial operations are `messages.window` and `messages.by_ids`.** (§4.1; thread reply #48: the initial set is an implementation decision under the registry's review.) Each reads `kumbukumbu_message` alone and projects from `content`, `hash`, `position`, `role`, `sent_at`, `sequence` and `turn_ref`. Both apply the scope (resident, session, window) as fixed SQL text with every value a parameter.
+  - `messages.window` selects by role, among `user`, `assistant`, `tool` and `system`, over a window of up to 7 days, with at most 50 rows.
+  - `messages.by_ids` selects by up to 50 message hashes, over a window of up to 30 days. A hash from another session matches nothing.
+
+  A new need is a new operation, reviewed, never a wider request language.
+- **#14 What the document leaves open is waiting on Andrew and Lily, not settled here.**
+  - Only the `full` return form is built. What `boolean` and `span` answer for each operation is not said, and they are refused as `kvasir_form_unbuilt`.
+  - The open questions are in the build plan:
+    - the system's name
+    - how independent the mint, gate and mailbox must be
+    - the key store's durability across restarts
+    - who the consent set is for a session
+    - the attestation's branch and form
+    - the annotation surfaces
+    - receipts in the repository
+    - credential issuance
+    - which "submission ID" T-C9 keys on
+    - T-E1's stated power
+
+  Andrew answered q1 (the name: Kvasir), q2, q3 and q8 on 2026-12-03 (#17, #26, #25). q4–q7, q9 and q10 are Lily's. Each still-open point sits behind one named seam, marked "kvasir#14 open (qN)" in the code, so its answer lands as a small change:
+  - q4: `Kvasir.ConsentSet.parties/2`
+  - q5: `Kvasir.Attestation`
+  - q6: `Kvasir.Annotations`
+  - q7: the db-only entry (#15)
+  - q9: `Custody`'s repeat key (credential plus submission id)
+  - q10: the tests' fixed samples
+- **#15 Custody's tables are on spec §6.10's db-only list, as `custody`.**
+  - The buffers are ciphertext whose keys are never stored, destroyed by design and never to be restored.
+  - The submissions, the mint log and the receipts are the access history. Custody writes them, and its reach excludes the repository (§4.2b of the document).
+  - Whether another writer renders the receipts into the repository is open (kvasir#14).
+  - A fork copies no row of them: none is event-sourced, and a fork rebuilds by replay.
+
+## #16 Depends on
+
+Boundary deps, as `lib/oneiroi/kvasir.ex` declares them: kumbukumbu, sima-qian.
+
+## Phases 2 and 3
+
+- **#17 Each component has its own database login and pool.** (Andrew, 2026-12-03, q2: "I don't think this needs a separate deployable per component, at least for now. Eventually there could be an argument for separate components to keep the credentials apart.")
+  - Custody, the gate, the mailbox, the mint authority and the credential registry each log in as their own role, configured by their own secret, `KVASIR_<COMPONENT>_DATABASE_URL`.
+  - Migration `20261204000300_kvasir_logins` creates the roles: LOGIN, NOBYPASSRLS, no password. Each holds what its component touches and no more:
+    - The gate and the mailbox read a buffer's `buffer_id` and `content_digest` columns, never its ciphertext.
+    - Custody cannot insert a mint, a token or an acceptance.
+    - Only the registry writes credentials.
+  - `Kvasir.Independence.as/2` points the process's `Oneiroi.Repo` at the component's pool (`put_dynamic_repo/1`) for the call. Row-level security still applies, under each role.
+  - A URL of `shared` keeps a component on the application's pool. The suite and dev do that, since the sandbox cannot span pools, and `LoginsTest` checks the roles' reach from the catalog.
+  - The conversation machinery and the emergency path stay on the application's role.
+- **#18 The consent set is the scope's, never the rows'.** (§5.4, T-C3.) `ConsentSet.parties/2` reads the session alone. kvasir#14 open (q4): today the set is the session's resident, which every candidate answer includes.
+- **#19 The ask is the door's: admitted, reconstructed, sent once.** (§3, T-C4, T-C14, T-E1.)
+  - `Kvasir.Door`, the conversation machinery's side, admits a held submission's ask only after it has done all of these:
+    - verified the signature against the registry;
+    - reconstructed every field from the signed bytes (the canonical request; the registry's operation version now, equal to the recorded one; the validation digest recomputed);
+    - checked the mint record's identity and digest against this exact submission.
+  - A failure is a denied attempt, actor `machinery`: `kvasir_door_signature`, `kvasir_door_unminted`, `kvasir_door_mint_mismatch` or `kvasir_door_reconstruction`.
+  - The ask renders the eight fields, the canonical bytes, the operation version, the consent set, the justification, the window and the statement that the result may be empty or failed. Its inputs never include the outcome. It goes once to each party (`kvasir_ask`, unique on buffer and party), through `Kvasir.Letters`.
+  - Her answer is the structured decision over exactly those eight fields. A field that differs is `kvasir_decision_mismatch`, and the ask stands.
+- **#20 Consent and revocation are attested events in her repository.** (§4.2a, T-R1.)
+  - The machinery writes the decision as a file under `custody/<buffer>/` and records its attestation (`kvasir_attestation`): repository, path, commit, content digest, party, session, kind.
+  - `Attestation.verify/3` names the first link that fails: `kvasir_attestation_repository`, `_member`, `_history` (content or commit), `_decision` or `_unavailable`.
+  - kvasir#14 open (q5): the branch is `main` and the attestation is the machinery's own record, until the form is ruled.
+- **#21 The grant is unanimous and serves its buffer once.** (§5.5, §6, §5.9, T-R2, T-C5.)
+  - `Grants.settle/2`: one refusal destroys the buffer (cause `refused`). Every party's consent records the grant, written by custody.
+  - `Grants.verify/2`, run by the gate and by custody each on its own, re-verifies every attestation and compares each consent event's fields with the door's reconstruction. It also checks revocation, expiry and that the buffer is still held.
+  - Silence: the reaper receipts each silent member as `kvasir_consent_silent` and destroys the buffer as refused.
+- **#22 The gate authorizes with a single-use, two-minute token on its own ledger.** (§4.4.) The gate holds no content and no keys. It keeps the token's hash alone, on an append-only ledger with the entries issued, consumed, refused and revoked. A refused token is dead.
+- **#23 Acceptance is the linearization point.** (§4.4, §5.10, T-R4, T-P1, T-A2.)
+  - `Mailbox.accept/3`, under a per-buffer advisory lock:
+    - checks the token live on the ledger;
+    - checks that no revocation has landed (`revoked_in_flight`);
+    - checks the bytes against the verification interface's digest;
+    - writes its receipt and its own evidence record (`kvasir_acceptance`) before completing.
+  - A record it cannot write fails the acceptance (`kvasir_acceptance_unwritten`) and kills the token.
+  - The release is stored encrypted per grant, read by the grant's credential signing `kvasir-mailbox:<id>`, and purged with its keys at incident close.
+  - `Release` runs the whole release: the gate, custody's own re-check, delivery, acceptance, and the buffer destroyed as `consumed`.
+- **#24 Revocation rides the machinery.** (§4.4, §5.10.) A member, or her witness for her side, revokes as an attested event. Revocation kills the buffer's live tokens at the ledger, is receipted `revoked_in_flight` or `released_before_revocation` by the mailbox's evidence, and destroys a held buffer.
+- **#25 A witness registers investigator keys from Settings.** (Andrew, 2026-12-03, q8: from Settings, where the adapter tokens live; claude-code's key is one per machine, kept the way the reader keeps its token.)
+  - `/v1/investigator-keys`: GET lists the witness's own keys, never the key itself. POST registers a label and a base64 Ed25519 public key, or refuses with `kvasir_key_invalid`. DELETE retires one, the witness's own only.
+  - The card is `InvestigatorKeys` in Connections.
+  - Credentials carry their role (`investigator` or `emergency`) and `registered_by`.
+- **#26 A key lost on a restart is a fifth destruction cause.** (Andrew, 2026-12-03, q3: "we can afford the key lost on restart cost. Yes it means that consent asks that were active on deploy are lost, but *usually* if we're asking for consent it's because we're debugging something that will hold the next deploy. deploys will get further apart as we scale ... If it becomes a problem we'll use Render's secret files.")
+  - The reaper sweeps buffers whose key is gone, and a release finds one on read. Either way the buffer is destroyed as `key_lost`, its ask ended, and the party told why in a letter. It is never left held.
+- **#27 The emergency path is off, separately credentialed, and disclosed before it opens.** (§8, T-X1.)
+  - It is off unless `KVASIR_EMERGENCY` is set, and only an `emergency` credential opens it.
+  - For each resident, a bypass receipt and a disclosure letter are written first. If any cannot be written, nothing opens (`kvasir_disclosure_unwritten`).
+  - A window is at most an hour. Each read in it is a registered operation, run read-only, not through buffers, and receipted. Close is the containment record.
+- **#28 The receipts carry the new outcomes and the machinery's writes.** (§7.) The outcomes now include `revoked_in_flight` and `released_before_revocation`. The actors now include `machinery`, for the door's denied attempts. The causes now include `key_lost`. The schema is still content-free.
+
+## Ops steps
+
+1. Deploy runs these migrations, which need a credential with CREATEROLE, as `oneiroi_app`'s did:
+   - `20261204000100_kvasir` creates `kvasir_reader`.
+   - `20261204000300_kvasir_logins` creates `kvasir_custody`, `kvasir_gate`, `kvasir_mailbox`, `kvasir_mint` and `kvasir_registry`, with no password.
+2. Before that deploy, set a password for each of the five logins: `ALTER ROLE kvasir_<component> PASSWORD '...'`, as the owner, once the roles exist. Then put each login's URL in `KVASIR_<COMPONENT>_DATABASE_URL`, on the same host and database as `DATABASE_URL`. All five are required. `shared` keeps a component on the application's pool.
+3. `KVASIR_EMERGENCY` stays false. An emergency credential is registered by hand with `register_credential(id, who, key, "emergency")`.
+4. Investigators' keys are registered by their witness in Settings (kvasir#25).
+
+## Not built
+
+- Post-release custody beyond the mailbox (§5.11b–f): the grant binds the investigator, and T-C12's end-to-end check of a model recipient is not automated.
+- The annotation surfaces' notes (q6).
+- A receipts view in the client beyond the tool.
+
+Of the §11 tests, these pass:
+- T-V1–V4.
+- T-C1 (the interface, and the roles' reach), T-C2–C6, T-C8–C11, T-C13 and T-C14 (the mint half and the door half).
+- T-E1 (envelopes, receipts and asks; timing as a statistic is q10's).
+- T-R1–R5.
+- T-P1 (the custody, gate and mailbox writers).
+- T-A2 (forged and replayed tokens, the receipts schema, the door) and T-A1 in part, through #17's roles.
+- T-X1.
+
+T-C7 is held by construction (no subsystem reads custody's tables) and has no test. T-C12 is not tested.

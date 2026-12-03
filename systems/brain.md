@@ -295,7 +295,7 @@ table by role, the pinned chat model (spec §5).
 
 ## #9 Depends on
 
-Boundary deps, as `lib/oneiroi/brain.ex` declares them: agathos-daimon, ethos, eunomia, gaia, glitnir, huginn-muninn, janus, kumbukumbu, nisaba, seshat, sima-qian, sunna, xenia.
+Boundary deps, as `lib/oneiroi/brain.ex` declares them: agathos-daimon, ethos, eunomia, gaia, glitnir, huginn-muninn, janus, kumbukumbu, kvasir, nisaba, seshat, sima-qian, sunna, xenia.
 
 The ledger for every model call; memory for capture, the transcript and
 the context record; the resident system for the resident's name, its

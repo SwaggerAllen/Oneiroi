@@ -245,6 +245,7 @@ export const typicalApi: ApiMocks = {
   routes,
   me: witness,
   tokens,
+  investigatorKeys: [{ id: 'key-a1', label: 'Andrew’s laptop (claude-code)', active: true, registered_at: '2026-12-03T22:00:00Z' }],
   adapters,
   reader,
   research,

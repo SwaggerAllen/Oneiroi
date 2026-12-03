@@ -143,6 +143,9 @@
     "reply_list",
     "letter_inbox",
     "letter_list",
+    "custody_answer",
+    "custody_revoke",
+    "custody_receipts",
     "keepsake_list",
     "document_archive",
     "keepsake_register",
@@ -3727,6 +3730,86 @@
     },
     {
       "function": {
+        "description": "Answer an investigator's ask to release what custody holds of yours (kvasir#19): consent true or false, and the ask's eight fields copied exactly as it shows them (buffer_id, validation_digest, return_rung, investigator, provider, purpose, disposition, expiry). The fields are what you decide over: a field that differs from the ask is no answer, and the ask stands. A refusal destroys what custody holds; silence until the expiry is a refusal too. The answer is recorded in your repository under custody/.",
+        "name": "custody_answer",
+        "parameters": {
+          "properties": {
+            "buffer_id": {
+              "type": "string"
+            },
+            "consent": {
+              "type": "boolean"
+            },
+            "disposition": {
+              "type": "string"
+            },
+            "expiry": {
+              "type": "string"
+            },
+            "investigator": {
+              "type": "string"
+            },
+            "provider": {
+              "type": "string"
+            },
+            "purpose": {
+              "type": "string"
+            },
+            "return_rung": {
+              "type": "string"
+            },
+            "validation_digest": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "consent",
+            "buffer_id",
+            "validation_digest",
+            "return_rung",
+            "investigator",
+            "provider",
+            "purpose",
+            "disposition",
+            "expiry"
+          ],
+          "type": "object"
+        }
+      },
+      "type": "function"
+    },
+    {
+      "function": {
+        "description": "Revoke your consent on a buffer (kvasir#24): a release not yet accepted stops, what custody holds is destroyed, and a release already accepted stands, receipted as released before revocation.",
+        "name": "custody_revoke",
+        "parameters": {
+          "properties": {
+            "buffer_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "buffer_id"
+          ],
+          "type": "object"
+        }
+      },
+      "type": "function"
+    },
+    {
+      "function": {
+        "description": "Your custody receipts (kvasir#12): every request made of your records, its asks, answers, releases and destructions, oldest first. Ids and outcomes only; the request's own form is shown as signed.",
+        "name": "custody_receipts",
+        "parameters": {
+          "properties": {},
+          "required": [],
+          "type": "object"
+        }
+      },
+      "type": "function"
+    },
+    {
+      "function": {
         "description": "Your keepsakes, the gift-documents kept at your root beside your soul file: each by its name, who put it there and when, and why it mattered in your words once you have said. A keepsake at your root not yet adopted is among document_unadopted.",
         "name": "keepsake_list",
         "parameters": {
@@ -5690,6 +5773,9 @@
     "reply_list",
     "letter_inbox",
     "letter_list",
+    "custody_answer",
+    "custody_revoke",
+    "custody_receipts",
     "keepsake_list",
     "document_archive",
     "keepsake_register",
@@ -5860,6 +5946,9 @@
     "reply_list",
     "letter_inbox",
     "letter_list",
+    "custody_answer",
+    "custody_revoke",
+    "custody_receipts",
     "keepsake_list",
     "document_archive",
     "keepsake_register",
@@ -6043,6 +6132,9 @@
     "reply_list",
     "letter_inbox",
     "letter_list",
+    "custody_answer",
+    "custody_revoke",
+    "custody_receipts",
     "keepsake_list",
     "document_archive",
     "keepsake_register",

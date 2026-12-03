@@ -22,7 +22,7 @@ config :oneiroi, :components, [
   Oneiroi.Glitnir,
   Oneiroi.Ethos,
   Oneiroi.Xenia,
-  Oneiroi.Ladon
+  Oneiroi.Kvasir
 ]
 
 # One event log, Postgres in every environment (plan P0.2); named here
