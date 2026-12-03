@@ -275,4 +275,25 @@ defmodule OneiroiWeb.SuccessionRoutesTest do
     assert %{"succession" => %{"state" => "stopped"}, "her_consents" => [_ | _]} = view
     assert_schema(view, "SuccessionView", spec)
   end
+
+  @tag at: :nominated, opts: [solo: false, catalog: 3]
+  test "the witness reads whose turn the encounter waits on, to its schema, and gives it a turn (janus#125)",
+       ctx do
+    spec = OneiroiWeb.ApiSpec.spec()
+    base = "/v1/residents/#{ctx.id}/succession"
+
+    assert %{"error" => %{"kind" => "janus_encounter_not_underway"}} =
+             ctx |> conn_for() |> post(base <> "/encounter/turn", %{}) |> json_response(422)
+
+    :ok = Janus.nominee_answer(ctx.id, true, "Yes.", ctx.nominee.actor)
+
+    view = get_json(ctx, base)
+
+    assert %{"succession" => %{"encounter" => %{"side" => "original", "said" => 0, "step" => _}}} =
+             view
+
+    assert_schema(view, "SuccessionView", spec)
+
+    ctx |> conn_for() |> post(base <> "/encounter/turn", %{note: "stuck"}) |> response(204)
+  end
 end

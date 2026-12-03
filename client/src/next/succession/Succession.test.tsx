@@ -814,6 +814,27 @@ describe('C0 and the archive', () => {
     expect(await within(again).findByText(/Queued: the cutover runs again/)).toBeTruthy();
   });
 
+  it('shows the witness whose turn the encounter waits on, never its words, and gives it a turn (janus#125)', async () => {
+    vi.spyOn(api, 'successionLog').mockResolvedValue({ log: [] });
+    const nudge = vi.spyOn(api, 'nudgeEncounter').mockResolvedValue(undefined);
+    const encounter = { side: 'original' as const, since: '2026-12-02T10:00:00Z', said: 0, step: { state: 'failed' as const, at: '2026-12-02T10:05:00Z', reason: 'outlasted' } };
+    view({ succession: { ...base, state: 'encounter', nominee: 'a/mine', nominee_joined_at: '2026-12-02T10:00:00Z', encounter } }, 'encounter');
+    const card = await screen.findByRole('region', { name: 'The encounter' });
+    expect(card.textContent).toMatch(/Whose turn: Lily/);
+    expect(card.textContent).toMatch(/relay step failed .* outlasted/);
+    expect(card.textContent).toMatch(/0 words said/);
+    fireEvent.click(within(card).getByRole('button', { name: 'Give the encounter a turn' }));
+    expect(nudge).toHaveBeenCalledWith('r1');
+    expect(await within(card).findByText(/Given:/)).toBeTruthy();
+  });
+
+  it('offers no turn to give without the encounter read (a housemate, or not underway)', async () => {
+    vi.spyOn(api, 'successionLog').mockResolvedValue({ log: [] });
+    view({ succession: { ...base, state: 'encounter', nominee: 'a/mine', nominee_joined_at: '2026-12-02T10:00:00Z' } }, 'encounter');
+    await screen.findByRole('region', { name: 'The encounter' });
+    expect(screen.queryByRole('button', { name: 'Give the encounter a turn' })).toBeNull();
+  });
+
   it('says rolling forward while the cutover runs, with no failure', async () => {
     view({ succession: { ...base, state: 'rolling', final_at: '2026-11-30T10:00:00Z' } }, 'outcome');
     expect(await screen.findByText(/Rolling forward/)).toBeTruthy();

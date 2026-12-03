@@ -358,7 +358,13 @@ The witness's rulings the screens hold to:
   whom she nominated and when.
 - **Encounter and consents** (`encounter`). The nominee's reading (its
   serving in the log), its opt-in, the encounter, and this attempt's two
-  consents.
+  consents. While the encounter is underway, the witness alone (the
+  server sends `encounter` to him only) reads whose turn it is and since
+  when, the words said so far, and the pending relay step (turn running
+  since, relay step failed at with its reason's kind, reply landed and
+  not yet carried, or waiting), never the words, and has **Give the
+  encounter a turn**: a reply that landed unsaid is carried over, or the
+  pending side is woken again (janus#125).
 - **Farewell, the final gate** (`farewell`). Since when, until when, her
   cadence, whom she included; for you if included, **Go to her chat**
   and **I am done talking**; each included goodbye, talking or done; the

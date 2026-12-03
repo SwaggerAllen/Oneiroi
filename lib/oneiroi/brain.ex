@@ -580,6 +580,17 @@ defmodule Oneiroi.Brain do
     do: SuccessionWake.wake(resident_id, note, session)
   )
 
+  @doc "Whether a turn runs or waits in a session now (janus#125): a succession's wake that outlasted its wait runs on."
+  @spec succession_working?(String.t(), String.t()) :: boolean()
+  @impl Oneiroi.Janus.BrainPort
+  defexport(succession_working?(resident_id, session),
+    do:
+      case Session.working(resident_id, session) do
+        %{running: nil, queued: []} -> false
+        _working -> true
+      end
+  )
+
   @doc "The witness's preview of the next turn of a session (brain#41): the turn's own assembly as a dry run, every section in order with its tokens and reason and its words only where the witness already reads them elsewhere; nothing recorded, nothing billed, no model called."
   @spec preview(String.t(), String.t(), String.t(), Oneiroi.Actor.t()) ::
           {:ok, map()} | {:error, term()}

@@ -32,7 +32,8 @@ defmodule OneiroiWeb.SuccessionController do
     :pool_check,
     :log,
     :retry_fork,
-    :retry_cutover
+    :retry_cutover,
+    :nudge_encounter
   ]
   # A room post's fields, a correction's own among them (janus#121).
   @post_fields [
@@ -73,6 +74,13 @@ defmodule OneiroiWeb.SuccessionController do
       # The overview's steps and its words are the server's (janus#87).
       prep ->
         succession = Map.put(view(prep.succession), :progress, Janus.progress(prep))
+
+        # Where the encounter stands, her witness's alone (janus#125).
+        succession =
+          case witnesses?(conn, id) && Janus.encounter_status(id) do
+            status when is_map(status) -> Map.put(succession, :encounter, status)
+            _none -> succession
+          end
 
         # Her consents, every act of them, hers and her witness's to read
         # (janus#119).
@@ -404,6 +412,26 @@ defmodule OneiroiWeb.SuccessionController do
       end
 
     respond(conn, Janus.retry_cutover(id, note, actor(conn)))
+  end
+
+  operation(:nudge_encounter,
+    summary:
+      "Give the encounter a turn (janus#125), her witness's: the pending side's reply carried over when it landed unsaid, or that side woken again; refused outside the encounter, for anyone else, or with nothing pending",
+    parameters: [id: [in: :path, type: :string]],
+    request_body:
+      {"why, optional", "application/json",
+       %Schema{type: :object, properties: %{note: %Schema{type: :string}}}},
+    responses: [no_content: "given"]
+  )
+
+  def nudge_encounter(conn, %{"id" => id} = params) do
+    note =
+      case params["note"] do
+        note when is_binary(note) and note != "" -> note
+        _none -> "the encounter given a turn"
+      end
+
+    respond(conn, Janus.nudge_encounter(id, note, actor(conn)))
   end
 
   operation(:backup,

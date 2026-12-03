@@ -1338,6 +1338,8 @@ export interface Succession {
   deliberation_opened_at: string | null;
   deliberation_reason: string | null;
   dry_run: boolean;
+  /** Where the encounter stands, for her witness alone and its words never (janus#125): whose turn it is (`side`) and since when, how many words were said, the pending step. Absent outside the encounter or for a housemate. */
+  encounter?: { said: number; side: 'original' | 'nominee'; since: string | null; step: { at: string | null; reason: string | null; state: 'running' | 'failed' | 'landed' | 'waiting'; }; } | null;
   encounter_ended_at: string | null;
   ended_at: string | null;
   ended_note: string | null;

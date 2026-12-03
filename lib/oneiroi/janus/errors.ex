@@ -211,6 +211,15 @@ defmodule Oneiroi.Janus.Errors do
        "no backup repository is set, or its token does not open, so her former self cannot be kept and nothing is replaced",
        remedy:
          "the witness sets the backup repository, then runs the cutover again from the Outcome page"},
+      {:janus_encounter_not_witness, "giving the encounter a turn is her witness's (janus#125)",
+       remedy: "her witness gives it from the encounter's screen"},
+      {:janus_encounter_not_underway,
+       "the encounter is not underway: a turn is given only while the succession stands in it (janus#125)",
+       remedy: "nothing to give; the steps page says where the succession stands"},
+      {:janus_encounter_nothing_pending,
+       "no turn of the encounter is pending: it has reached its bound, or the pending side's turn is running now and its reply is carried when it ends (janus#125)",
+       remedy:
+         "wait for the running turn to end; the encounter's screen says whose turn it is and since when"},
       {:janus_cutover_not_failed, "the cutover has not failed: it is queued or running",
        remedy: "wait for it; a failure shows on the Outcome page"},
       {:janus_cutover_partway,

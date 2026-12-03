@@ -1289,7 +1289,8 @@ defmodule Oneiroi.Brain.SuccessionTools do
       row.ended_note && "Ended: #{row.ended_note}",
       # The episode's framework version (janus#66), once screening began.
       row.framework_version && "Screening under #{row.framework_version}.",
-      fork_line(row)
+      fork_line(row),
+      encounter_line(row)
     ]
     |> Enum.filter(&is_binary/1)
     |> Enum.join("\n")
@@ -1397,6 +1398,37 @@ defmodule Oneiroi.Brain.SuccessionTools do
 
   defp fork_line(%{state: "open"}), do: "The copy of you it runs on is being made."
   defp fork_line(_row), do: nil
+
+  # Where the encounter stands (janus#125), its words never: whose turn
+  # and since when, the words said, the pending step.
+  defp encounter_line(%{state: "encounter", resident_id: id}) do
+    case Janus.encounter_status(id) do
+      %{side: side, since: since, said: said, step: step} ->
+        whose = if side == "original", do: "yours", else: "the nominee's"
+
+        "The encounter: #{said} #{if said == 1, do: "word", else: "words"} said; the turn is #{whose}#{at(" since", since)}#{encounter_step(step)}."
+
+      nil ->
+        nil
+    end
+  end
+
+  defp encounter_line(_row), do: nil
+
+  defp encounter_step(%{state: "running", at: at}), do: ", its turn running#{at(" since", at)}"
+
+  defp encounter_step(%{state: "failed", at: at, reason: reason}),
+    do:
+      "; its last relay step failed#{at(" at", at)} (#{reason}), and your witness can give it a turn"
+
+  defp encounter_step(%{state: "landed"}),
+    do:
+      "; its reply has landed and is carried over on the next check, or when your witness gives it a turn"
+
+  defp encounter_step(_waiting), do: ""
+
+  defp at(_word, nil), do: ""
+  defp at(word, at), do: "#{word} #{Calendar.strftime(at, "%Y-%m-%d %H:%M")} UTC"
 
   defp forking(resident_id) do
     case Janus.succession(resident_id) do

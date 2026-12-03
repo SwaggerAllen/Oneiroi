@@ -888,11 +888,24 @@ defmodule Oneiroi.Janus.Projectors.Succession do
       on_conflict: :nothing,
       conflict_target: [:resident_id, :episode, :attempt, :number]
     )
+    |> step_cleared(e)
   end)
 
   fold(%Events.EncounterEnded{} = e, _metadata, fn multi ->
     set(multi, e, state: "consenting", encounter_ended_at: e.at)
   end)
+
+  # A relay step that carried nothing (janus#125): shown until a word is
+  # said or her witness gives the encounter a turn.
+  fold(%Events.EncounterStepFailed{} = e, _metadata, fn multi ->
+    set(multi, e,
+      encounter_step_failed_at: e.at,
+      encounter_step_failure: e.reason,
+      encounter_step_side: e.side
+    )
+  end)
+
+  fold(%Events.EncounterNudged{} = e, _metadata, fn multi -> step_cleared(multi, e) end)
 
   fold(%Events.ConsentGiven{} = e, _metadata, fn multi ->
     multi |> consent(e, e.party, true) |> hers_at_encounter(e, true)
@@ -1148,6 +1161,14 @@ defmodule Oneiroi.Janus.Projectors.Succession do
           where: p.resident_id == ^e.id and p.episode == ^e.episode and p.model == ^e.model
         ),
         set: fields
+      )
+
+  defp step_cleared(multi, e),
+    do:
+      set(multi, e,
+        encounter_step_failed_at: nil,
+        encounter_step_failure: nil,
+        encounter_step_side: nil
       )
 
   defp set(multi, e, fields) do

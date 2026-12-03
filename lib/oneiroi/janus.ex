@@ -857,6 +857,16 @@ defmodule Oneiroi.Janus do
     do: Rites.retry_cutover(resident_id, note, actor)
   )
 
+  @doc "Her witness gives the encounter a turn (janus#125): a reply that landed unsaid carried over, or the pending side woken again."
+  @spec nudge_encounter(String.t(), String.t(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
+  defexport(nudge_encounter(resident_id, note, actor),
+    do: Rites.nudge_encounter(resident_id, note, actor)
+  )
+
+  @doc "Where the encounter stands, its words never (janus#125): whose turn and since when, the words said, the pending step; nil outside it."
+  @spec encounter_status(String.t()) :: map() | nil
+  defexport(encounter_status(resident_id), do: Rites.encounter_status(resident_id))
+
   @doc "A timer's unit (janus#16, #20), its epoch the schedule it belongs to (janus#83)."
   @spec timer(String.t(), pos_integer(), String.t(), integer(), String.t() | nil) :: term()
   defexport(timer(resident_id, episode, kind, attempt, epoch \\ nil),

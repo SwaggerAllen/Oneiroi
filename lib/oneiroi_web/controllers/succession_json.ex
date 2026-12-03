@@ -242,7 +242,30 @@ defmodule OneiroiWeb.SuccessionJSON do
           progress: %Schema{
             allOf: [ref("SuccessionProgress")],
             description: "The steps and the words, worked out by the server."
-          }
+          },
+          encounter:
+            object(
+              ~w(side since said step)a,
+              %{
+                side: enum(~w(original nominee)),
+                since: nullable_instant(),
+                said: integer(),
+                step:
+                  object(
+                    ~w(state at reason)a,
+                    %{
+                      state: enum(~w(running failed landed waiting)),
+                      at: nullable_instant(),
+                      reason: nullable_string()
+                    },
+                    description:
+                      "The pending relay step: running since `at`, failed at `at` with its reason's kind (`outlasted`, `no_reply`, a refusal's kind), a reply landed and unsaid, or waiting."
+                  )
+              },
+              nullable: true,
+              description:
+                "Where the encounter stands, for her witness alone and its words never (janus#125): whose turn it is (`side`) and since when, how many words were said, the pending step. Absent outside the encounter or for a housemate."
+            )
         },
         description: "A succession as the screens read it; the backup's token never."
       )

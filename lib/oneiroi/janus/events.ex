@@ -672,6 +672,26 @@ defmodule Oneiroi.Janus.Events do
       export: false
   end
 
+  defmodule EncounterNudged do
+    # Her witness gives the encounter a turn (janus#125): the side whose
+    # turn was pending, its reply carried over if it landed unsaid, or
+    # that side woken again.
+    use Oneiroi.Event,
+      version: 1,
+      decision: true,
+      fields: [:id, :episode, :attempt, :side],
+      export: false
+  end
+
+  defmodule EncounterStepFailed do
+    # A relay step that ended without carrying a reply (janus#125), its
+    # reason a kind, never words: recorded, never silent.
+    use Oneiroi.Event,
+      version: 1,
+      fields: [:id, :episode, :attempt, :side, :reason],
+      export: false
+  end
+
   defmodule ConsentGiven do
     # `via`, where it was given, from version 2 (janus#119).
     use Oneiroi.Event,

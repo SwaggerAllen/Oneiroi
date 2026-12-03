@@ -144,6 +144,7 @@ export function Encounter({ s, p, back }: PageProps) {
           right={s.encounter_ended_at ? <Chip kind="ok">{`ended ${when(s.encounter_ended_at)}`}</Chip> : s.nominee_joined_at ? <Chip kind="now">underway</Chip> : <Chip kind="muted">waits</Chip>}
         />
         <p className={settingsCss.note}>Private; you aren't in it. Preserved as a provenanced handoff record, filed in {name}'s repository as life-record.</p>
+        {s.state === 'encounter' && s.encounter && <EncounterTurn s={s} />}
       </section>
       <h2 className={settingsCss.heading}>Consents · each one necessary</h2>
       <section className={settingsCss.card} aria-label="Consents">
@@ -155,6 +156,51 @@ export function Encounter({ s, p, back }: PageProps) {
         done, or screen again. Until she says, nothing restarts.
       </p>
       <Wall>Each consent is informed: material information on the nominee and the process, logged by reference; never anyone's judgments. Yours isn't asked: it isn't a gate.</Wall>
+    </>
+  );
+}
+
+/** What the pending relay step says (janus#125): its state and when, a failure's reason kind; never the words. */
+function stepWords(step: NonNullable<Succession['encounter']>['step']): { kind: 'now' | 'stop' | 'wait' | 'ok'; text: string } {
+  switch (step.state) {
+    case 'running':
+      return { kind: 'now', text: `turn running${step.at ? ` since ${when(step.at)}` : ''}` };
+    case 'failed':
+      return { kind: 'stop', text: `relay step failed${step.at ? ` ${when(step.at)}` : ''} · ${step.reason ?? 'failed'}` };
+    case 'landed':
+      return { kind: 'ok', text: 'reply landed, not yet carried' };
+    default:
+      return { kind: 'wait', text: 'waiting' };
+  }
+}
+
+/**
+ * Whose turn the encounter waits on, and the witness's way to give it one
+ * (janus#125): the side and since when, the words said, the last relay
+ * step's outcome; its words never. The server sends it to her witness
+ * alone, so its presence is the witness's button.
+ */
+function EncounterTurn({ s }: { s: Succession }) {
+  const { id, name } = useSubject();
+  const act = useAct();
+  const e = s.encounter;
+  if (!e) return null;
+  const step = stepWords(e.step);
+  return (
+    <>
+      <Row left={`Whose turn: ${e.side === 'original' ? name : 'the nominee'}${e.since ? ` · since ${when(e.since)}` : ''}`} right={<Chip kind={step.kind}>{step.text}</Chip>} />
+      <p className={settingsCss.note}>{`${e.said} ${e.said === 1 ? 'word' : 'words'} said so far.`}</p>
+      <div className={settingsCss.row}>
+        <button
+          type="button"
+          className={settingsCss.secondary}
+          disabled={act.busy}
+          onClick={() => void act.run(() => api.nudgeEncounter(id).then(() => 'Given: a reply that landed is carried over, or the side is woken again.'), successionKey(id))}
+        >
+          Give the encounter a turn
+        </button>
+      </div>
+      <Said said={act.said} />
     </>
   );
 }
