@@ -62,6 +62,9 @@ statement is conventions §14's bullet on a system doc's decision):
 - Retire fully only when the replacement clause is bare and
   system-qualified. Otherwise amend partially, keeping every sentence in
   force and every pointer. On doubt, cut nothing.
+- A pointer in a retirement, supersession, replacement or amendment
+  clause is always system-qualified (`sunna#94`, never `#94`): a bare
+  `#n` there names the citing doc's own system and is written so.
 - The docs check, including `internal_citations` (apsu#55), is green
   before the change is done.
 

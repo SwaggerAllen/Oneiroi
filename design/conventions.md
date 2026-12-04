@@ -492,7 +492,10 @@ reported when it covers nothing, and the first set is:
   id, title and complete replacement as one line, and a partly amended
   one keeps every sentence still in force. A standing doc reads in one
   voice, quotes nothing said inside the house except in its epigraph, and
-  cites only what resolves inside the repository.
+  cites only what resolves inside the repository. A pointer in a
+  retirement, supersession or amendment clause names its system
+  (`sunna#94`): a bare `#n` there is the citing doc's own, and is
+  written qualified.
 - **A convention change is a change to this file**, in a reviewed commit,
   with its rationale.
 

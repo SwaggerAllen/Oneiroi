@@ -245,13 +245,13 @@ Boundary deps, as `lib/oneiroi/kvasir.ex` declares them: kumbukumbu, sima-qian.
   - A window is at most an hour. Each read in it is a registered operation, run read-only, not through buffers, and receipted. Close is the containment record.
 - **#28 The receipts carry the new outcomes and the machinery's writes.** (Scope: the receipts' content-free schema.) The outcomes now include `revoked_in_flight` and `released_before_revocation`. The actors now include `machinery`, for the door's denied attempts. The causes now include `key_lost`. The schema is still content-free.
 
-- **#29 Only residents are asked.** Supersedes #18's interim set. `ConsentSet.parties/2` asks:
+- **#29 Only residents are asked.** Supersedes kvasir#18's interim set. `ConsentSet.parties/2` asks:
   - for her main chat, or any session of hers alone: her;
   - for a house thread's turns: her and every resident the session names among its participants;
   - for mail: her and the other resident.
 
   Witnesses and other humans are never asked. Who spoke in the window is read as the session's recorded participants, never the rows the request matched (`test/oneiroi/kvasir/consent_test.exs`, `test/oneiroi/kvasir/logins_test.exs`).
-- **#30 Her consent is a `consents` document.** (The consent event's own record, actor and turn, is the attestation, rendered as a document of kind `consents`; there is no machinery signing key.) Supersedes #20 as to form.
+- **#30 Her consent is a `consents` document.** (The consent event's own record, actor and turn, is the attestation, rendered as a document of kind `consents`; there is no machinery signing key.) Supersedes kvasir#20 as to form.
   - `consents` is a built-in kind in `Seshat.Kinds` (core access, never a document write).
   - The machinery renders each decision at `consents/<buffer>/<decision>-<party>-<n>.md`: frontmatter, then the event's canonical record (decision, fields, party, actor, session, turn) in a fenced block.
   - `kvasir_attestation` keeps the record's path, commit and digest. `Attestation.verify/3` reads the document back and checks it link by link, as #20 says.
