@@ -4,8 +4,9 @@ import { Dialog, Heading, Modal, ModalOverlay } from 'react-aria-components';
 import { api } from '../../api/client';
 import type { NeedsYouEntry } from '../../api/types';
 import { turnOn } from './push';
-import { HOUSE_SUBJECT, useSubject } from '../state/resident';
-import type { SettingsSection } from '../state/routes';
+import { HOUSE_SUBJECT, isResident, useSubject, WORK_SUBJECT } from '../state/resident';
+import { legacyPath, parsePlace, rootOf, type SettingsSection } from '../state/routes';
+import { useNav, usePlace, useTabHref } from '../state/nav';
 import { useShell } from '../state/store';
 import { isFailure } from './failures';
 import { useOperatorQueue } from './operatorQueue';
@@ -106,21 +107,26 @@ const HREF: Record<string, string> = {
   library: '#/records',
   chat: '#/chat/mail',
   inbox: '#/chat/mail',
-  work: '#/settings/queue',
-  queue: '#/settings/queue',
+  work: '#/work',
+  queue: '#/work',
   kinds: '#/settings/kinds',
   schedule: '#/time',
   settings: '#/settings/notifications',
 };
-const hrefFor = (screen: string, kind?: string) => (kind === 'plugin_proposal' ? '#/soul/plugins' : (HREF[screen] ?? '#/chat'));
+/** An entry's link in her workspace (client#30): the table's old-shape addresses, resolved as their redirects would. */
+const inHers = (hash: string, slug: string) => {
+  const path = hash.slice(1);
+  return `#${parsePlace(path) ? path : legacyPath(path, { resident: slug, home: '/' })}`;
+};
+const hrefFor = (screen: string, slug: string, kind?: string) => inHers(kind === 'plugin_proposal' ? '#/soul/plugins' : (HREF[screen] ?? '#/chat'), slug);
 
 /** What waits on you and on her: exported for its test, which renders it without the modal. */
 export function Bell() {
-  const { id, name, kind } = useSubject();
+  const { id, slug, name, kind } = useSubject();
   const setOverlay = useShell((s) => s.setOverlay);
-  // The house has no bell of its own: what waits on you waits in a
-  // resident's (screen:next-house).
-  const resident = kind !== 'house';
+  // The house and Work have no bell of their own: what waits on you waits
+  // in a resident's (screen:next-house).
+  const resident = isResident({ kind });
   const needs = useQuery({ queryKey: residentKey(id, 'bell'), queryFn: () => api.needsYou(id), enabled: resident });
   const hers = useQuery({ queryKey: residentKey(id, 'bell', 'hers'), queryFn: () => api.waitingOnHer(id), enabled: resident });
   const notifications = useNotificationsAsk();
@@ -185,7 +191,7 @@ export function Bell() {
             <Answer entry={e} onAnswered={keep(e)} />
           </details>
         ) : (
-          <a key={`${e.kind}-${e.ref}`} className={css.item} href={hrefFor(e.screen, e.kind)} onClick={() => setOverlay(null)}>
+          <a key={`${e.kind}-${e.ref}`} className={css.item} href={hrefFor(e.screen, slug, e.kind)} onClick={() => setOverlay(null)}>
             <span className={css.itemKind}>
               {WORDS[e.kind] ?? e.kind}
               {e.long ? ' · A WHILE' : ''}
@@ -201,7 +207,7 @@ export function Bell() {
       </h3>
       {theirs.length === 0 && <p className={css.note}>Nothing of yours waits on {name}.</p>}
       {theirs.map((e) => (
-        <a key={`${e.kind}-${e.ref}`} className={css.item} href={hrefFor(e.screen, e.kind)} onClick={() => setOverlay(null)}>
+        <a key={`${e.kind}-${e.ref}`} className={css.item} href={hrefFor(e.screen, slug, e.kind)} onClick={() => setOverlay(null)}>
           <span className={css.itemKind}>
             {HERS[e.kind] ?? e.kind}
             {e.long ? ' · A WHILE' : ''}
@@ -218,8 +224,9 @@ const keyOf = (e: NeedsYouEntry) => `${e.kind}-${e.ref}`;
 
 /** A part of her succession waiting on you: its few words, opening its page (screen:next-succession). */
 function SuccessionItem({ entry, onOpen }: { entry: NeedsYouEntry; onOpen: () => void }) {
+  const { slug } = useSubject();
   return (
-    <a className={css.item} href={needHref(entry)} onClick={onOpen}>
+    <a className={css.item} href={needHref(entry, slug)} onClick={onOpen}>
       <span className={css.itemKind}>
         {WORDS[entry.kind]}
         {entry.about.dry_run ? ' · DRY RUN' : ''}
@@ -400,7 +407,8 @@ function Row({ href, label, detail, onClick }: { href?: string; label: string; d
  */
 function Settings() {
   const setOverlay = useShell((s) => s.setOverlay);
-  const setPage = useShell((s) => s.setPage);
+  const { setPage } = useNav();
+  const href = useTabHref();
   const me = useQuery({ queryKey: meKey(), queryFn: api.me });
   const operator = (me.data?.roles ?? []).some((r) => r === 'super_admin' || r === 'admin');
   const { id, name, kind } = useSubject();
@@ -414,7 +422,7 @@ function Settings() {
 
   return (
     <div className={css.stack}>
-      {kind !== 'house' && (
+      {isResident({ kind }) && (
       <nav className={css.group} aria-label="This resident">
         <Row label="Theme" onClick={() => setOverlay('theme')} />
         <Row label="Ledger" onClick={open('ledger')} />
@@ -426,7 +434,7 @@ function Settings() {
         <Row label="Backups, imports and reports" onClick={open('backups')} />
         <Row label="Substack presence" onClick={open('presence')} />
         {unspoken && <Row label={`Delete ${name}`} onClick={open('delete')} />}
-        <Row href="#/chat/mail" label="Mail and correspondence" onClick={() => setOverlay(null)} />
+        <Row href={href({ tab: 'chat', path: 'mail' })} label="Mail and correspondence" onClick={() => setOverlay(null)} />
       </nav>
       )}
       <nav className={css.group} aria-label="You">
@@ -471,58 +479,46 @@ function MarkRead({ subject, name }: { subject: string; name: string }) {
 }
 
 export function SubjectSheet() {
-  const { id: shown } = useSubject();
-  // Work is the subject while its page is open (the witness, 2026-11-23).
-  const work = useShell((s) => s.page === 'queue');
-  const succession = useShell((s) => s.page === 'succession');
-  const setPage = useShell((s) => s.setPage);
-  const id = work ? null : shown;
+  const subject = useSubject();
+  const place = usePlace();
+  const nav = useNav();
+  // Which subject is shown, by its layout (client#30): a resident, the house, or Work.
+  const shown = subject.kind === 'work' ? WORK_SUBJECT : subject.id;
+  const succession = place?.at === 'succession';
   const setOverlay = useShell((s) => s.setOverlay);
-  const resetStacks = useShell((s) => s.resetStacks);
-  const choose = useSubjectChoice((s) => s.choose);
   const setWaking = useSubjectChoice((s) => s.setWaking);
   const residents = useQuery({ queryKey: residentsKey(), queryFn: api.residents });
   const me = useQuery({ queryKey: meKey(), queryFn: api.me });
   const unread = useUnread();
   const operator = (me.data?.roles ?? []).some((r) => r === 'super_admin' || r === 'admin');
+  // Choosing a subject goes to its root, the one shown included (client#30;
+  // Andrew, 2026-12-04: picking Lily again from her Records did nothing).
+  // Another subject fades out and in (switchSubject); the one shown just
+  // goes, and on her chat already, the chat is tapped again.
+  const choose = (id: string, root: string) => {
+    setOverlay(null);
+    if (id !== shown) return switchSubject(() => nav.open(root));
+    if (!succession && place && 'tab' in place && place.tab === 'chat') return nav.setTab('chat');
+    nav.open(root);
+  };
   return (
     <div className={css.stack}>
       <h3 className={css.heading}>THE HOUSEHOLD</h3>
       <nav className={css.group} aria-label="The household">
         <div className={css.rowWrap}>
-          <button
-            type="button"
-            className={css.rowIn}
-            aria-current={id === HOUSE_SUBJECT ? 'true' : undefined}
-            onClick={() => {
-              setOverlay(null);
-              if (id !== HOUSE_SUBJECT)
-                switchSubject(() => {
-                  resetStacks();
-                  choose(HOUSE_SUBJECT);
-                });
-            }}
-          >
+          <button type="button" className={css.rowIn} aria-current={shown === HOUSE_SUBJECT ? 'true' : undefined} onClick={() => choose(HOUSE_SUBJECT, rootOf({ kind: 'house' }))}>
             <span>The house</span>
             <span className={css.since}>
               {(unread[HOUSE_SUBJECT] ?? 0) > 0 ? `${unread[HOUSE_SUBJECT]} unread · ` : ''}
-              {id === HOUSE_SUBJECT ? '✓' : '›'}
+              {shown === HOUSE_SUBJECT ? '✓' : '›'}
             </span>
           </button>
           {(unread[HOUSE_SUBJECT] ?? 0) > 0 && <MarkRead subject={HOUSE_SUBJECT} name="the house" />}
         </div>
         {/* One Work item (lily:design/queue-ia §2.1): the house queue, every view a filter inside it. */}
-        <button
-          type="button"
-          className={css.rowIn}
-          aria-current={work ? 'true' : undefined}
-          onClick={() => {
-            setOverlay(null);
-            if (!work) switchSubject(() => (window.location.hash = '#/settings/queue'));
-          }}
-        >
+        <button type="button" className={css.rowIn} aria-current={shown === WORK_SUBJECT ? 'true' : undefined} onClick={() => choose(WORK_SUBJECT, rootOf({ kind: 'work' }))}>
           <span>Work</span>
-          <span className={css.since}>{work ? '✓' : '›'}</span>
+          <span className={css.since}>{shown === WORK_SUBJECT ? '✓' : '›'}</span>
         </button>
       </nav>
       <h3 className={css.heading}>RESIDENTS</h3>
@@ -533,28 +529,20 @@ export function SubjectSheet() {
             <button
               type="button"
               className={css.rowIn}
-              aria-current={r.id === id ? 'true' : undefined}
-              onClick={() => {
-                setOverlay(null);
-                if (r.id !== id)
-                  switchSubject(() => {
-                    resetStacks();
-                    choose(r.id);
-                  });
-                // Choosing her from her succession goes back to her chat (client#21).
-                else if (succession) setPage(null);
-              }}
+              aria-current={r.id === shown ? 'true' : undefined}
+              // Her chat, from anywhere, her succession included (client#21).
+              onClick={() => choose(r.id, rootOf({ kind: 'resident', slug: r.slug }))}
             >
               <span>{r.name}</span>
               <span className={css.since}>
                 {(unread[r.id] ?? 0) > 0 ? `${unread[r.id]} unread · ` : ''}
-                {r.id === id ? '✓' : '›'}
+                {r.id === shown ? '✓' : '›'}
               </span>
             </button>
             {(unread[r.id] ?? 0) > 0 && <MarkRead subject={r.id} name={r.name} />}
           </div>
           {/* Her succession, indented under her (client#21). */}
-          <SuccessionRow residentId={r.id} shown={r.id === id} />
+          <SuccessionRow residentId={r.id} slug={r.slug} shown={r.id === shown} />
           </Fragment>
         ))}
         <button
@@ -579,7 +567,9 @@ export function SubjectSheet() {
 }
 
 function Feedback() {
-  const tab = useShell((s) => s.tab);
+  const place = usePlace();
+  // Where it was sent from: the tab, the page, or the workspace.
+  const tab = !place ? 'chat' : 'tab' in place ? place.tab : place.at === 'settings' ? place.section : place.at;
   const setOverlay = useShell((s) => s.setOverlay);
   const [body, setBody] = useState('');
   const [kind, setKind] = useState<'bug' | 'feature_request'>('bug');
@@ -643,7 +633,7 @@ function WorkStoppedItem({ residentId, entry, onAnswered, onOpen }: { residentId
       </span>
       <span>{entry.about.words}</span>
       {task != null && (
-        <a className={css.since} href={`#/settings/queue/task/${task}${entry.about.act ? `/act/${entry.about.act}` : ''}`} onClick={onOpen}>
+        <a className={css.since} href={`#/work/task/${task}${entry.about.act ? `/act/${entry.about.act}` : ''}`} onClick={onOpen}>
           Task #{task}
           {entry.about.act ? ` · activity ${entry.about.act}` : ''} failed with the stop
         </a>

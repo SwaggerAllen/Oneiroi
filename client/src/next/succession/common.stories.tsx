@@ -43,9 +43,9 @@ export const HeadDryRunWithProtocol: Story = {
 };
 
 // Back and Next (client#19): a step reached, and one not yet.
-export const BarOnAStep: Story = { parameters: env({ api: reads(at('forked')), shell: { page: 'succession', pagePath: 'pool' } }), render: () => <PageNav s={at('forked')} /> };
-export const BarNextGreyed: Story = { parameters: env({ api: reads(at('forked')), shell: { page: 'succession', pagePath: 'c0' } }), render: () => <PageNav s={at('forked')} /> };
-export const BarAbout: Story = { parameters: env({ api: reads(at('forked')), shell: { page: 'succession', pagePath: '' } }), render: () => <PageNav s={at('forked')} /> };
+export const BarOnAStep: Story = { parameters: env({ api: reads(at('forked')), hash: '#/r/lily/succession/pool' }), render: () => <PageNav s={at('forked')} /> };
+export const BarNextGreyed: Story = { parameters: env({ api: reads(at('forked')), hash: '#/r/lily/succession/c0' }), render: () => <PageNav s={at('forked')} /> };
+export const BarAbout: Story = { parameters: env({ api: reads(at('forked')), hash: '#/r/lily/succession' }), render: () => <PageNav s={at('forked')} /> };
 
 export const SurfaceAndFolds: Story = {
   render: () => (

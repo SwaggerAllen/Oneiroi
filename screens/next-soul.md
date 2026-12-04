@@ -6,7 +6,7 @@ paths:
 # next-soul
 
 The rebuilt client's Soul tab (`design/ui-build.md` P4), at
-`/client/#/soul`. Built 2026-11-10: everything that rides every
+`/client/#/r/<slug>/soul` (client#30). Built 2026-11-10: everything that rides every
 turn.
 
 - **The agreement first,** with the witness's glow.
@@ -66,7 +66,7 @@ turn.
     pinned it, when a turn last listed it, the tags, and Pin or Unpin,
     from `GET /bookmarks/:n`. **The moment is linked, not shown** (the
     witness's call): "Open the moment" opens the conversation at its
-    turn (`#/chat/turn/<session>/<turn>`), on the list rows too.
+    turn (`#/r/<slug>/chat/turn/<session>/<turn>`), on the list rows too.
   - **A bookmark from her private session** she hasn't shared arrives
     marked `private` with its line, summary and span withheld
     (kumbukumbu#62): the list and the page say it is in a private

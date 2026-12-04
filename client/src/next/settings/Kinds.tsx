@@ -4,12 +4,12 @@ import { api } from '../../api/client';
 import type { KindsData, RoutesData } from '../../api/types';
 import { kindLine, NAME, routeLine, routeOk, settingsKey } from './logic';
 import { useSubject } from '../state/resident';
-import { useShell } from '../state/store';
 import { Card, Field, Said, Select, TextArea } from './common';
 import * as css from './settings.css';
 import { useAct } from './useAct';
 import { recordsKey } from '../records/keys';
 import { residentKey } from '../state/keys';
+import { useNav } from '../state/nav';
 
 /**
  * Kinds and routes (seshat#51, xenia#19): every kind of document her
@@ -74,7 +74,7 @@ function KindsCard({ id, name, data, noted, busy, note, run }: Part & { data: Ki
   const [cites, setCites] = useState(false);
   const [ask, setAsk] = useState('');
   const nameOk = NAME.test(kind) && !data.kinds.some((k) => k.kind === kind && !k.own);
-  const goFolder = useShell((s) => s.go);
+  const { go: goFolder } = useNav();
 
   return (
     <>
@@ -205,7 +205,7 @@ function KindsCard({ id, name, data, noted, busy, note, run }: Part & { data: Ki
 }
 
 function RoutesCard({ id, name, data, busy, note, run }: Part & { data: RoutesData }) {
-  const setPage = useShell((s) => s.setPage);
+  const { setPage } = useNav();
   const [key, setKey] = useState('');
   const [prompt, setPrompt] = useState('');
   const [profile, setProfile] = useState('');

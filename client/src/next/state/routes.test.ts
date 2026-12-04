@@ -1,133 +1,148 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { parseWorkPath } from '../house/workRoutes';
-import { formatHash, formatSettings, isTabHash, parseHash, parseSettings, parseSettingsPath } from './routes';
-import { topOf, useShell } from './store';
+import { stackOf, useNavMemory } from './nav';
+import { homePath, legacyPath, parsePlace, placeHref, placePath, rootOf, tabHref, tabPath } from './routes';
 
-describe('routes', () => {
-  it('parses and formats a tab with a path', () => {
-    const loc = parseHash('#/records/doc/etymologies/oneiric.md');
-    expect(loc).toEqual({ tab: 'records', path: 'doc/etymologies/oneiric.md' });
-    expect(formatHash(loc)).toBe('#/records/doc/etymologies/oneiric.md');
+// The address is where you are (client#30).
+
+describe('places', () => {
+  it('parses and formats a resident’s tab with a path', () => {
+    const place = parsePlace('/r/lily/records/doc/etymologies/oneiric.md');
+    expect(place).toEqual({ at: 'resident', slug: 'lily', tab: 'records', path: 'doc/etymologies/oneiric.md' });
+    expect(placePath(place!)).toBe('/r/lily/records/doc/etymologies/oneiric.md');
+    expect(placeHref({ at: 'resident', slug: 'lily', tab: 'chat', path: '' })).toBe('#/r/lily/chat');
   });
 
-  it('knows which hashes are the tabs', () => {
-    expect(isTabHash('#/records/doc/x')).toBe(true);
-    expect(isTabHash('')).toBe(true);
-    expect(isTabHash('#/operator')).toBe(false);
+  it('encodes each segment, and reads it back', () => {
+    const path = tabPath({ kind: 'resident', slug: 'lily' }, 'records', 'doc/notes/a lake.md');
+    expect(path).toBe('/r/lily/records/doc/notes/a%20lake.md');
+    expect(parsePlace(path)).toEqual({ at: 'resident', slug: 'lily', tab: 'records', path: 'doc/notes/a lake.md' });
   });
 
-  it('falls back to chat for an unknown or empty hash', () => {
-    expect(parseHash('')).toEqual({ tab: 'chat', path: '' });
-    expect(parseHash('#/nowhere/x')).toEqual({ tab: 'chat', path: '' });
-  });
-});
-
-describe('stacks', () => {
-  beforeEach(() => useShell.setState(useShell.getInitialState()));
-
-  it('keeps each tab where it was across switches', () => {
-    const s = useShell.getState();
-    s.setTab('records');
-    s.push('doc/a');
-    s.push('doc/b');
-    s.setTab('chat');
-    s.setTab('records');
-    expect(topOf(useShell.getState().stacks, 'records')).toBe('doc/b');
+  it('names the house’s tabs its own way, the soul tab its charter', () => {
+    expect(parsePlace('/house/charter')).toEqual({ at: 'house', tab: 'soul', path: '' });
+    expect(tabPath({ kind: 'house' }, 'soul')).toBe('/house/charter');
+    expect(parsePlace('/house/records/doc/threads/x.md')).toEqual({ at: 'house', tab: 'records', path: 'doc/threads/x.md' });
+    expect(parsePlace('/house/soul')).toBeNull();
   });
 
-  it('takes the tab you are on back to its root when tapped again (2026-11-23)', () => {
-    const s = useShell.getState();
-    s.setTab('records');
-    s.push('doc/a');
-    s.setTab('records');
-    expect(useShell.getState().stacks.records).toEqual(['']);
+  it('reads her succession, Work, a settings page and the operator', () => {
+    expect(parsePlace('/r/lily/succession/judge/12')).toEqual({ at: 'succession', slug: 'lily', path: 'judge/12' });
+    expect(parsePlace('/r/lily/succession')).toEqual({ at: 'succession', slug: 'lily', path: '' });
+    expect(parsePlace('/work/doc/lily:design/x.md@4e1c9a2')).toEqual({ at: 'work', path: 'doc/lily:design/x.md@4e1c9a2' });
+    expect(parsePlace('/work')).toEqual({ at: 'work', path: '' });
+    expect(parsePlace('/settings/regression/catalog')).toEqual({ at: 'settings', section: 'regression', path: 'catalog' });
+    expect(parsePlace('/operator')).toEqual({ at: 'operator' });
   });
 
-  it('a new subject starts every tab at its root, the address too', () => {
-    window.history.replaceState(null, '', '#/records/doc/a');
-    const s = useShell.getState();
-    s.go({ tab: 'records', path: 'doc/a' });
-    s.resetStacks();
-    expect(window.location.hash).toBe('#/chat');
-    expect(useShell.getState().stacks.records).toEqual(['']);
-    expect(useShell.getState().tab).toBe('chat');
+  it('reads nothing it does not know as a place', () => {
+    for (const old of ['', '/', '/chat', '/records/doc/x', '/settings/queue/task/9', '/settings/succession', '/settings/nowhere', '/r/lily', '/r/lily/nowhere', '/welcome']) {
+      expect(parsePlace(old)).toBeNull();
+    }
   });
 
-  it('pops back within a tab, never past its root', () => {
-    const s = useShell.getState();
-    s.setTab('time');
-    s.push('day/2026-11-09');
-    s.back();
-    s.back();
-    expect(useShell.getState().stacks.time).toEqual(['']);
-  });
-
-  it('cuts the stack back when the URL goes back to a path on it', () => {
-    const s = useShell.getState();
-    s.go({ tab: 'records', path: 'doc/a' });
-    s.go({ tab: 'records', path: 'doc/b' });
-    s.go({ tab: 'records', path: 'doc/a' });
-    expect(useShell.getState().stacks.records).toEqual(['', 'doc/a']);
-  });
-
-  it('notes when the connection was first lost', () => {
-    const s = useShell.getState();
-    s.setConnection('offline', 1000);
-    s.setConnection('connecting', 5000);
-    expect(useShell.getState().offlineSince).toBe(1000);
-    s.setConnection('connected', 9000);
-    expect(useShell.getState().offlineSince).toBeNull();
-  });
-});
-
-describe('settings pages', () => {
-  beforeEach(() => useShell.setState(useShell.getInitialState()));
-
-  it('reads and writes a section, and nothing else as one', () => {
-    expect(parseSettings('#/settings/ledger')).toBe('ledger');
-    // The retired Work queue page opens the house queue (sunna#106).
-    expect(parseSettings('#/settings/work')).toBe('queue');
-    expect(parseSettings(formatSettings('regression'))).toBe('regression');
-    expect(parseSettings('#/settings/nowhere')).toBeNull();
-    expect(parseSettings('#/records/doc/x')).toBeNull();
-    expect(isTabHash('#/settings/ledger')).toBe(false);
-  });
-
-  it('closes over the tab it was opened from, which comes back as it was', () => {
-    const s = useShell.getState();
-    s.setTab('records');
-    s.push('doc/a');
-    s.setPage('ledger');
-    expect(useShell.getState().page).toBe('ledger');
-    useShell.getState().setPage(null);
-    expect(useShell.getState().tab).toBe('records');
-    expect(topOf(useShell.getState().stacks, 'records')).toBe('doc/a');
-  });
-
-  it('closes when a tab is tapped or the URL goes to a tab', () => {
-    useShell.getState().setPage('ledger');
-    useShell.getState().setTab('time');
-    expect(useShell.getState().page).toBeNull();
-    useShell.getState().setPage('ledger');
-    useShell.getState().go({ tab: 'records', path: 'folder/notes' });
-    expect(useShell.getState().page).toBeNull();
-  });
-
-  it("keeps the place inside a page: the house queue's task, activity and document", () => {
-    const hash = formatSettings('queue', 'doc/lily:design/x.md@4e1c9a2');
-    expect(parseSettings(hash)).toBe('queue');
-    expect(parseSettingsPath(hash)).toBe('doc/lily:design/x.md@4e1c9a2');
-    expect(parseSettingsPath('#/settings/queue')).toBe('');
-    expect(parseWorkPath(parseSettingsPath(hash))).toEqual({ page: 'doc', citation: 'lily:design/x.md@4e1c9a2' });
+  it('keeps the place inside Work: the house queue’s task, activity and document', () => {
+    const place = parsePlace(placePath({ at: 'work', path: 'doc/lily:design/x.md@4e1c9a2' }));
+    expect(place).toEqual({ at: 'work', path: 'doc/lily:design/x.md@4e1c9a2' });
+    expect(parseWorkPath('doc/lily:design/x.md@4e1c9a2')).toEqual({ page: 'doc', citation: 'lily:design/x.md@4e1c9a2' });
     expect(parseWorkPath('task/9')).toEqual({ page: 'task', number: 9 });
     expect(parseWorkPath('task/9/act/9.2')).toEqual({ page: 'activity', number: 9, act: '9.2' });
     expect(parseWorkPath('task/9/new')).toEqual({ page: 'new-activity', number: 9 });
     expect(parseWorkPath('new/house/strut:doc/a.md')).toEqual({ page: 'new-task', citation: 'house/strut:doc/a.md' });
     expect(parseWorkPath('template/doc-to-pr/act/2.1')).toEqual({ page: 'template-activity', name: 'doc-to-pr', at: '2.1' });
     expect(parseWorkPath('task/zero')).toEqual({ page: 'list' });
-    useShell.getState().setPage('queue', 'task/9');
-    expect(useShell.getState().pagePath).toBe('task/9');
-    useShell.getState().setTab('records');
-    expect(useShell.getState().pagePath).toBe('');
+  });
+
+  it('links a tab in a workspace, and in the old shape from Work', () => {
+    expect(tabHref({ kind: 'resident', slug: 'lily' }, { tab: 'chat', path: 'turn/s1/t2' })).toBe('#/r/lily/chat/turn/s1/t2');
+    expect(tabHref({ kind: 'house' }, { tab: 'records', path: 'doc/x.md' })).toBe('#/house/records/doc/x.md');
+    expect(tabHref(null, { tab: 'records', path: 'doc/x.md' })).toBe('#/records/doc/x.md');
+  });
+});
+
+describe('roots', () => {
+  const residents = [
+    { id: 'r1', slug: 'lily' },
+    { id: 'r2', slug: 'ada' },
+  ];
+
+  it('a subject’s root is her chat, the house’s chat, or Work', () => {
+    expect(rootOf({ kind: 'resident', slug: 'ada' })).toBe('/r/ada/chat');
+    expect(rootOf({ kind: 'house' })).toBe('/house/chat');
+    expect(rootOf({ kind: 'work' })).toBe('/work');
+  });
+
+  it('an empty address goes to the last subject’s root, else the first resident’s', () => {
+    expect(homePath('r2', residents)).toBe('/r/ada/chat');
+    expect(homePath('house', residents)).toBe('/house/chat');
+    expect(homePath('work', residents)).toBe('/work');
+    expect(homePath(null, residents)).toBe('/r/lily/chat');
+    expect(homePath('gone', residents)).toBe('/r/lily/chat');
+  });
+});
+
+describe('old addresses (client#30)', () => {
+  const ctx = { resident: 'lily', home: '/house/chat' };
+
+  it('a tab’s old address opens that tab of the last resident, at the same place', () => {
+    expect(legacyPath('/chat', ctx)).toBe('/r/lily/chat');
+    expect(legacyPath('/chat/turn/s1/t2', ctx)).toBe('/r/lily/chat/turn/s1/t2');
+    expect(legacyPath('/time/day/2026-11-09', ctx)).toBe('/r/lily/time/day/2026-11-09');
+    expect(legacyPath('/records/doc/notes/a%20lake.md', ctx)).toBe('/r/lily/records/doc/notes/a%20lake.md');
+    expect(legacyPath('/soul/agreement', ctx)).toBe('/r/lily/soul/agreement');
+    expect(legacyPath('/records', { resident: null, home: '/house/chat' })).toBe('/house/chat');
+  });
+
+  it('the house queue’s old addresses open Work, at the same place', () => {
+    expect(legacyPath('/settings/queue', ctx)).toBe('/work');
+    expect(legacyPath('/settings/queue/task/12/act/12.1', ctx)).toBe('/work/task/12/act/12.1');
+    // The retired Work queue page opens the house queue (sunna#106).
+    expect(legacyPath('/settings/work', ctx)).toBe('/work');
+  });
+
+  it('her succession’s old address opens it under her', () => {
+    expect(legacyPath('/settings/succession', ctx)).toBe('/r/lily/succession');
+    expect(legacyPath('/settings/succession/judge/3', ctx)).toBe('/r/lily/succession/judge/3');
+  });
+
+  it('a bare workspace opens its chat; empty, welcome and unknown go to the last subject’s root', () => {
+    expect(legacyPath('/r/ada', ctx)).toBe('/r/ada/chat');
+    expect(legacyPath('/r/ada/nowhere', ctx)).toBe('/r/ada/chat');
+    expect(legacyPath('/house', ctx)).toBe('/house/chat');
+    expect(legacyPath('/house/soul', ctx)).toBe('/house/chat');
+    expect(legacyPath('', ctx)).toBe('/house/chat');
+    expect(legacyPath('/', ctx)).toBe('/house/chat');
+    expect(legacyPath('/welcome', ctx)).toBe('/house/chat');
+    expect(legacyPath('/settings/nowhere', ctx)).toBe('/house/chat');
+  });
+
+  it('every redirect lands on a place', () => {
+    for (const old of ['/chat/mail', '/settings/queue/task/9', '/settings/work', '/settings/succession/pool', '/r/ada', '/house']) {
+      expect(parsePlace(legacyPath(old, ctx))).not.toBeNull();
+    }
+  });
+});
+
+describe('the tabs’ memory', () => {
+  beforeEach(() => useNavMemory.setState(useNavMemory.getInitialState(), true));
+  const lily = { kind: 'resident' as const, slug: 'lily' };
+
+  it('pushes a new place on the tab’s stack, and cuts back to one already on it', () => {
+    const m = useNavMemory.getState();
+    m.visit(lily, 'records', 'doc/a');
+    m.visit(lily, 'records', 'doc/b');
+    expect(stackOf(useNavMemory.getState(), lily, 'records')).toEqual(['', 'doc/a', 'doc/b']);
+    m.visit(lily, 'records', 'doc/a');
+    expect(stackOf(useNavMemory.getState(), lily, 'records')).toEqual(['', 'doc/a']);
+    m.visit(lily, 'records', '');
+    expect(stackOf(useNavMemory.getState(), lily, 'records')).toEqual(['']);
+  });
+
+  it('keeps each workspace’s tabs apart, and the tab each was last on', () => {
+    const m = useNavMemory.getState();
+    m.visit(lily, 'records', 'doc/a');
+    m.visit({ kind: 'resident', slug: 'ada' }, 'time', 'day/2026-11-09');
+    expect(stackOf(useNavMemory.getState(), { kind: 'resident', slug: 'ada' }, 'records')).toEqual(['']);
+    expect(useNavMemory.getState().lastTab).toEqual({ '/r/lily': 'records', '/r/ada': 'time' });
   });
 });

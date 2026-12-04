@@ -2,7 +2,7 @@ import { useEffect, type ReactNode } from 'react';
 import type { Preparation, Succession } from '../../api/types';
 import { ScrollArea } from '../shell/ScrollArea';
 import * as settingsCss from '../settings/settings.css';
-import { useShell } from '../state/store';
+import { usePagePath } from '../state/nav';
 import { About, Configuration } from './About';
 import { PageNav } from './common';
 import { Deliberation } from './Deliberation';
@@ -21,7 +21,7 @@ const BEFORE_THE_FORK = ['', 'config', 'overview', 'log', 'hers'];
 
 /**
  * Her succession (screen:next-succession), a workspace of hers at
- * `#/settings/succession/<page>`, reached from the Subjects sheet under
+ * `#/r/<slug>/succession/<page>` (client#30), reached from the Subjects sheet under
  * her row (client#21), which lands on the Overview tab of the step now
  * (client#24). About, then Configuration, then a page a step, each with
  * its Chat, Overview and Step tabs (client#20), which every page here
@@ -32,7 +32,7 @@ const BEFORE_THE_FORK = ['', 'config', 'overview', 'log', 'hers'];
  * pause control here.
  */
 export function SuccessionPage() {
-  const path = useShell((x) => x.pagePath);
+  const path = usePagePath();
   const go = useGo();
   const q = useSuccession();
   const s = q.data?.succession ?? null;
@@ -42,12 +42,12 @@ export function SuccessionPage() {
   // page reached by link or hash goes to About.
   const shut = !q.isPending && !BEFORE_THE_FORK.includes(page) && page !== 'workspace' && page !== NOW && (!s || locked(s));
   useEffect(() => {
-    if (shut) go('');
+    if (shut) go('', { replace: true });
   }, [shut, go]);
   // `now` lands on the Overview tab of the step now (client#24): the bell's way in.
   const landing = !q.isPending && page === NOW;
   useEffect(() => {
-    if (landing) go(overviewPath(s));
+    if (landing) go(overviewPath(s), { replace: true });
   }, [landing, s, go]);
 
   if (q.isPending) return <Framed>{<p className={settingsCss.note}>Reading…</p>}</Framed>;

@@ -21,6 +21,6 @@ export const SubjectsRow: Story = {
   parameters: env({
     api: reads(at('encounter'), undefined, { needsYou: [{ kind: 'succession_room', about: { page: 'encounter', words: 'Her turn has run 25 minutes' }, long: false, ref: 1, screen: 'succession', since: '2026-12-03T14:02:00Z' }] }),
   }),
-  render: () => <SuccessionRow residentId="r1" shown />,
+  render: () => <SuccessionRow residentId="r1" slug="lily" shown />,
 };
-export const SubjectsRowNothing: Story = { parameters: env({ api: reads(null) }), render: () => <SuccessionRow residentId="r1" shown /> };
+export const SubjectsRowNothing: Story = { parameters: env({ api: reads(null) }), render: () => <SuccessionRow residentId="r1" slug="lily" shown /> };

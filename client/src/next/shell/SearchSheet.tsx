@@ -3,7 +3,8 @@ import { useEffect, useState } from 'react';
 import { Dialog, Heading, Input, Modal, ModalOverlay, SearchField, ToggleButton, ToggleButtonGroup } from 'react-aria-components';
 import { api, type SearchResult } from '../../api/client';
 import { Retag } from '../chat/TurnTools';
-import { formatHash } from '../state/routes';
+import { useTabHref } from '../state/nav';
+import type { Location } from '../state/routes';
 import { activeCount, CONVERSATIONS, FILTERED, listsWithoutWords, NO_FILTERS, sorts, toParams, type Filters } from './searchFilters';
 import { useShell } from '../state/store';
 import * as css from './search.css';
@@ -29,6 +30,7 @@ const LABEL: Record<Scope, string> = {
  * everything. Each opens where it lives.
  */
 export function SearchSheet({ residentId, residentName }: { residentId: string; residentName: string }) {
+  const linkTo = useTabHref();
   const open = useShell((s) => s.searchOpen);
   const setOpen = useShell((s) => s.setSearchOpen);
   const [q, setQ] = useState('');
@@ -315,7 +317,7 @@ export function SearchSheet({ residentId, residentName }: { residentId: string; 
             {searchable && hits?.length === 0 && <p className={css.note}>Nothing found.</p>}
             {hits?.map((hit, i) => (
               <div key={`${hit.type}:${i}`}>
-                <a className={css.hit} href={hrefOf(hit)} onClick={() => setOpen(false)}>
+                <a className={css.hit} href={hrefOf(hit, linkTo)} onClick={() => setOpen(false)}>
                   <span className={css.hitPath}>
                     {KIND[hit.type]} · {hit.title}
                     {hit.at ? ` · ${hit.at.slice(0, 10)}` : ''}
@@ -371,17 +373,17 @@ function HitDomain({ residentId, sessionKey, turnRef }: { residentId: string; se
 const KIND: Record<SearchResult['type'], string> = { transcript: 'Transcript', document: 'Record', bookmark: 'Bookmark', scene: 'Scene', letter: 'Letter' };
 
 /** Where a result lives: a turn in the conversation, a document, a bookmark. */
-function hrefOf(hit: SearchResult): string {
+function hrefOf(hit: SearchResult, linkTo: (to: Location) => string): string {
   switch (hit.type) {
     case 'transcript':
-      return formatHash({ tab: 'chat', path: `turn/${hit.ref.session_key}/${hit.ref.turn_ref}` });
+      return linkTo({ tab: 'chat', path: `turn/${hit.ref.session_key}/${hit.ref.turn_ref}` });
     case 'bookmark':
-      return formatHash({ tab: 'records', path: `cite/bookmark/${hit.ref.number}` });
+      return linkTo({ tab: 'records', path: `cite/bookmark/${hit.ref.number}` });
     case 'document':
     case 'scene':
-      return formatHash({ tab: 'records', path: `doc/${hit.ref.path}` });
+      return linkTo({ tab: 'records', path: `doc/${hit.ref.path}` });
     case 'letter':
       // Letters live in the chat's Mail view, where the house letters are read.
-      return formatHash({ tab: 'chat', path: 'mail' });
+      return linkTo({ tab: 'chat', path: 'mail' });
   }
 }

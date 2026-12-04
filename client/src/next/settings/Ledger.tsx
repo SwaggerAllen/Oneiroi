@@ -4,11 +4,11 @@ import { api } from '../../api/client';
 import type { BudgetLine, SpendRow } from '../../api/types';
 import { capLine, day, settingsKey } from './logic';
 import { useSubject } from '../state/resident';
-import { useShell } from '../state/store';
 import { Card, Field, Said, Select } from './common';
 import * as css from './settings.css';
 import { Subscription } from './Subscription';
 import { useAct } from './useAct';
+import { useNav } from '../state/nav';
 
 /**
  * The ledger (spec §10): budget lines per purpose, each editable, with
@@ -17,7 +17,7 @@ import { useAct } from './useAct';
  */
 export function Ledger() {
   const { id } = useSubject();
-  const setPage = useShell((s) => s.setPage);
+  const { setPage } = useNav();
   const ledger = useQuery({
     queryKey: settingsKey(id, 'ledger'),
     queryFn: () => api.ledger(id),

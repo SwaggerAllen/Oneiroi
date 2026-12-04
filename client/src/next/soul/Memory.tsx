@@ -3,9 +3,8 @@ import { useState } from 'react';
 import { api } from '../../api/client';
 import type { Bookmark, RetrievalCount } from '../../api/types';
 import { ScrollArea } from '../shell/ScrollArea';
-import { formatHash } from '../state/routes';
+import { useNav, useTabHref } from '../state/nav';
 import { useSubject } from '../state/resident';
-import { useShell } from '../state/store';
 import { activeTags, filterBookmarks, listedBookmarks, spanWords, who, type MemoryView } from './bookmarks';
 import * as mcss from './memory.css';
 import { PageHead } from './NoteAction';
@@ -134,7 +133,7 @@ export function Memory({ onBack }: { onBack: () => void }) {
 
 function Row({ b, inIndex }: { b: Bookmark; inIndex: boolean }) {
   const { name } = useSubject();
-  const push = useShell((s) => s.push);
+  const { push } = useNav();
   return (
     <div className={b.pinned_at ? css.cardHers : css.card}>
       <p className={css.meta}>
@@ -164,8 +163,9 @@ function Row({ b, inIndex }: { b: Bookmark; inIndex: boolean }) {
 
 /** The moment itself, in the conversation at its turn: linked, not shown (the witness's call). */
 function MomentLink({ b }: { b: Bookmark }) {
+  const linkTo = useTabHref();
   return (
-    <a className={css.secondary} style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }} href={formatHash({ tab: 'chat', path: `turn/${b.session_key}/${b.anchor_ref}` })}>
+    <a className={css.secondary} style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }} href={linkTo({ tab: 'chat', path: `turn/${b.session_key}/${b.anchor_ref}` })}>
       Open the moment ›
     </a>
   );

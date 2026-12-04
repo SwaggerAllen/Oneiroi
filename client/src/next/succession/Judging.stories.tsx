@@ -20,19 +20,19 @@ export const CountsLine: Story = { render: () => <Counts c={{ observed: 12, deve
 export const PanelProgress: Story = { parameters: env({ api: reads(s) }), render: () => <JudgingProgress /> };
 export const PanelProgressLoading: Story = { parameters: env({ api: reads(s, undefined, { successionJudgingProgress: PENDING }) }), render: () => <JudgingProgress /> };
 
-export const UnitBlind: Story = { parameters: env({ api: reads(s), shell: { page: 'succession', pagePath: 'judge/1' } }), render: () => <JudgeUnit s={s} p={undefined} question={1} /> };
+export const UnitBlind: Story = { parameters: env({ api: reads(s), hash: '#/r/lily/succession/judge/1' }), render: () => <JudgeUnit s={s} p={undefined} question={1} /> };
 export const UnitAllJudged: Story = {
-  parameters: env({ api: reads(s, undefined, { judging: { judging: { ...revealed, revealed: false, ready_at: null } } }), shell: { page: 'succession', pagePath: 'judge' } }),
+  parameters: env({ api: reads(s, undefined, { judging: { judging: { ...revealed, revealed: false, ready_at: null } } }), hash: '#/r/lily/succession/judge' }),
   render: () => <JudgeUnit s={s} p={undefined} question={null} />,
 };
 export const UnitEvidenceFailed: Story = {
-  parameters: env({ api: reads(s, undefined, { judgingEvidence: fail(503, 'Her record could not be searched just now.') }), shell: { page: 'succession', pagePath: 'judge/1' } }),
+  parameters: env({ api: reads(s, undefined, { judgingEvidence: fail(503, 'Her record could not be searched just now.') }), hash: '#/r/lily/succession/judge/1' }),
   render: () => <JudgeUnit s={s} p={undefined} question={1} />,
 };
 export const UnitLongAnswerNarrow: Story = {
   parameters: env({
     api: reads(s, undefined, { judging: { judging: { ...blind, units: [{ ...blind.units[0], question_text: LONG, answers: blind.units[0].answers.map((a) => ({ ...a, content: `${LONG}\n\n${LONG}` })) }] } } }),
-    shell: { page: 'succession', pagePath: 'judge/1' },
+    hash: '#/r/lily/succession/judge/1',
     width: 'narrow',
   }),
   render: () => <JudgeUnit s={s} p={undefined} question={1} />,

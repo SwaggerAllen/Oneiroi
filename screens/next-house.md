@@ -17,7 +17,9 @@ server.
 - The subject menu (screen:next-shell) opens with **The household · The
   house** above the residents. Choosing it fades over like any subject
   switch and keeps the choice on this device (subject id `house`).
-  Listed once anyone in the household is awake.
+  Listed once anyone in the household is awake. Its address is
+  `#/house/<tab>/<path>` (client#30), its tabs `chat`, `time`, `records`
+  and `charter`; its layout puts on the house colours and its header.
 - The same shell: the header (named "The house", no search, since there
   are no records of a resident to search; the bell keeps the operator's
   queue and nothing of its own), the four tabs, settings over them. The
@@ -219,10 +221,11 @@ resident's work line stay the house's.
 
 Built 2026-11-22 (sunna#80 to #84, lily:design/queue-ia rev 5 §2) and
 redesigned 2026-11-23 from the witness's queue mocks (design canvas "House
-queue redesign"; sunna#90, #91, seshat#106 to #110), at `#/settings/queue`:
-a page over the tabs, opened from the subject menu's **Work** row under The
-household and from a bell entry of kind `activity` (brain#112). It is the
-household's, whichever subject is open. Each page under it is a path the
+queue redesign"; sunna#90, #91, seshat#106 to #110), at `#/work` (client#30;
+`#/settings/queue` before, which still opens it): a workspace of its own,
+opened from the subject menu's **Work** row under The household and from a
+bell entry of kind `activity` (brain#112). It is the household's: it wears
+the house colours and its own header whichever subject was open before. Each page under it is a path the
 browser's back steps through: `task/<n>`, `task/<n>/act/<id>`,
 `task/<n>/new`, `new` (or `new/<citation>`), `template/<name>`,
 `template/<name>/act/<position>` and `doc/<citation>`.
@@ -352,7 +355,7 @@ browser's back steps through: `task/<n>`, `task/<n>/act/<id>`,
 ## The document screen
 
 One screen for a document (design/document-threads.md §5), reached from
-a task's documents and cards (`#/settings/queue/doc/<citation>`), from a
+a task's documents and cards (`#/work/doc/<citation>`), from a
 review (**Review it**), and from Records: the resident's viewer and the
 house's records show the same task line and thread bar (their own tools,
 history and edit stay theirs).
@@ -395,12 +398,12 @@ detaching a slot's document; the deeper "…" back navigation.
 
 ## Navigation (2026-11-23, the witness's asks)
 
-- **Work is a subject.** On the house queue (`#/settings/queue`) the header names "Work", the tab bar is gone, and the subject menu shows Work ticked; choosing a resident or the house from there leaves it. Its top has no Back.
+- **Work is a subject.** On the house queue (`#/work`) the header names "Work", the tab bar is gone, the house colours are on (never the resident's who was open before, client#30), and the subject menu shows Work ticked; choosing a resident or the house from there leaves it, and choosing Work again opens its list. Its top has no Back.
 - **Whose work.** The list's first row is Everyone (the default), Mine and each other member by name: the backlog, whole or narrowed to that person (2026-11-29; it replaced Mine, members, Everyone and Backlog as separate lists).
 - **Mechanical steps** (sunna#104, #105): a resident's promote-to-house step is never a run; it finishes on its own once it is ready (once its review approves, when its template puts one in front of it; a promotion needs none), the card going from ready to done, and only a promotion the library refuses shows as hers and active, for her next run.
 - **Backlog** (sunna#103; the queue mocks' Backlog board). The house's open work in priority order: each entry a numbered batch (its tasks ranked 1.1, 1.2, …) or a task in no batch, with an Open/Closed pill, the top reading "Open · top" and locked. Each row shows its current step, whose it is and where it stands. A witness drags a row by its handle (pointer events, so touch drags too; dropping on a task in a batch joins that batch before it, on a task in no batch stands before it), or uses its ⋯ menu (Top, Up, Down, Bottom; Batch 1…n or No batch); a batch moves with its own Top, Up, Down and Bottom; New batch takes an optional name, its tasks, at the top or the bottom, and whether it opens now. Every change sends the whole arrangement. A resident sees the list without handles, menus or pills to press. Finished lists below, newest first: tasks done or dropped (and their batch) and whole batches.
-- **A new subject starts at its root.** Choosing another subject resets every tab and rewrites the address to `#/chat`, so the new subject never opens the old one's record.
-- **Tapping the tab you are on** takes it back to its root (on a record, Records is the file view again; in sessions, Chat is the chat).
+- **A subject opens at its root.** Choosing a subject, the one shown included, opens its root (`#/r/<slug>/chat`, `#/house/chat`, `#/work`; client#30), so it never opens the old one's record.
+- **Tapping the tab you are on** takes it back to its root and starts it over (on a record, Records is the file view again; in sessions, Chat is the chat; client#30).
 - **The queue's one switch** (sunna#94): Work says whether the queue is running or paused (and since when); a witness pauses or resumes it for every resident, with an optional note. There is no per-resident arming on the house queue; a resident's old work page says her line runs with it.
 - **A template's holders are members** (sunna#93): "Held by" lists each member, the Claude Code of each resident who has one attached, and not known yet; an implement lists only those Claude Codes and not known yet (sunna#117), on a template, a task's activity and Assign to alike, its present holder kept in the list. A step still held by an old role says so until one is chosen. The deliver pairing (Assign both) is gone with the deliver step.
 - **A task's document can be changed** (sunna#95): Change on a document row takes the citation it should be; pending activities move to it, started work keeps what it worked on. A citation that names no file is refused, naming the house's copy when there is one.

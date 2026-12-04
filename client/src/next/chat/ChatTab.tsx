@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ToggleButton, ToggleButtonGroup } from 'react-aria-components';
-import { useShell } from '../state/store';
+import { useNav } from '../state/nav';
 import { Mail } from '../inbox/Mail';
 import { Chat } from './Chat';
 import * as css from './chatTab.css';
@@ -13,8 +13,7 @@ import { SuccessionBanner } from '../succession/Touches';
 export function ChatTab({ residentId, residentName, path }: { residentId: string; residentName: string; path: string }) {
   const [view, setView] = useState<'conversation' | 'sessions' | 'mail'>(() => (path === 'mail' ? 'mail' : 'conversation'));
   const [peek, setPeek] = useState<Citation | null>(null);
-  const setTab = useShell((s) => s.setTab);
-  const push = useShell((s) => s.push);
+  const { go } = useNav();
   // `turn/<session>/<turn>` (from search): the conversation, at that turn.
   const [, session, turn] = path.startsWith('turn/') ? path.split('/') : [];
   const jump = session && turn ? { session, turn } : null;
@@ -25,9 +24,8 @@ export function ChatTab({ residentId, residentName, path }: { residentId: string
 
   const openFully = (c: Citation) => {
     setPeek(null);
-    setTab('records');
     const path = documentPath(c);
-    push(path ? `doc/${path}` : `cite/${c.kind}/${c.ref}`);
+    go({ tab: 'records', path: path ? `doc/${path}` : `cite/${c.kind}/${c.ref}` });
   };
 
   return (

@@ -4,7 +4,6 @@ import { api, type ContractVersion } from '../../api/client';
 import { Markdown } from '../chat/Markdown';
 import { ScrollArea } from '../shell/ScrollArea';
 import { useSubject } from '../state/resident';
-import { useShell } from '../state/store';
 import { AgreementPage } from './AgreementPage';
 import { Proposals, Revisions, Tags } from './Between';
 import { Commitments, Habits, Letters, Positions, Predictions, Seeds, SoulLines } from './Character';
@@ -18,6 +17,7 @@ import { memoryKey } from '../records/keys';
 import { soulKey } from './keys';
 import { residentsKey } from '../state/keys';
 import { useAction } from '../state/useAction';
+import { useNav } from '../state/nav';
 
 /**
  * Soul (ui-structures.md D): everything that rides every turn. The
@@ -28,7 +28,7 @@ import { useAction } from '../state/useAction';
  * page (`agreement`, `edit/SOUL.md`, `habits`, …; soul.ts).
  */
 export function SoulTab({ path }: { path: string }) {
-  const back = useShell((s) => s.back);
+  const { back } = useNav();
   const at = soulPage(path);
   switch (at.page) {
     case 'root':
@@ -68,7 +68,7 @@ export function SoulTab({ path }: { path: string }) {
 
 function Root() {
   const { id, name } = useSubject();
-  const push = useShell((s) => s.push);
+  const { push } = useNav();
   const agreement = useQuery({ queryKey: soulKey(id, 'agreement'), queryFn: () => api.agreement(id) });
   const files = useQuery({ queryKey: soulKey(id, 'files'), queryFn: () => api.files(id) });
   const bookmarks = useQuery({ queryKey: memoryKey(id, 'bookmarks'), queryFn: () => api.bookmarks(id) });

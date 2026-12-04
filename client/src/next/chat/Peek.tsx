@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Dialog, Heading, Modal, ModalOverlay } from 'react-aria-components';
 import { api } from '../../api/client';
 import { useWide } from '../shell/useWide';
-import { formatHash } from '../state/routes';
+import { useTabHref } from '../state/nav';
 import { documentPath, type Citation } from './cite';
 import { Markdown } from './Markdown';
 import * as css from './peek.css';
@@ -47,6 +47,7 @@ export function Peek(props: PeekProps) {
 }
 
 function PeekBody({ residentId, citation, onClose, onOpenFully, onCite }: PeekProps & { citation: Citation }) {
+  const linkTo = useTabHref();
   const path = documentPath(citation);
   const doc = useQuery({
     queryKey: recordsKey(residentId, 'doc', path),
@@ -112,7 +113,7 @@ function PeekBody({ residentId, citation, onClose, onOpenFully, onCite }: PeekPr
           // turn, with Read on past it (kumbukumbu#96, #99).
           bookmark.data &&
           !bookmark.data.private && (
-            <a className={css.primary} style={{ textDecoration: 'none', textAlign: 'center' }} href={formatHash({ tab: 'chat', path: `turn/${bookmark.data.session_key}/${bookmark.data.anchor_ref}` })} onClick={onClose}>
+            <a className={css.primary} style={{ textDecoration: 'none', textAlign: 'center' }} href={linkTo({ tab: 'chat', path: `turn/${bookmark.data.session_key}/${bookmark.data.anchor_ref}` })} onClick={onClose}>
               Read it in the conversation ›
             </a>
           )

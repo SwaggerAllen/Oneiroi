@@ -13,26 +13,30 @@ links to.
 
 ## Where they live
 
-A section is a full page over the tabs, inside the house shell, at
-`#/settings/<section>`: `ledger`, `kinds`, `connections`,
-`notifications`, `regression`, `work`, `backups`, `presence`, `delete`,
-`succession` (her succession's pages, screen:next-succession).
+A section is a full page over the last resident's tabs, inside her
+shell, at `#/settings/<section>` (client#30): `ledger`, `kinds`,
+`connections`, `notifications`, `regression`, `backups`, `presence`,
+`delete`. Her succession and the house queue were sections once and are
+workspaces of their own now, at `#/r/<slug>/succession/…`
+(screen:next-succession) and `#/work/…` (screen:next-house); their old
+addresses (`#/settings/succession/…`, `#/settings/queue/…`,
+`#/settings/work`) still open them.
 The house's clock and check-ins, here until 2026-11-16, moved to the
 house's own Time tab (screen:next-house).
 
 - The Settings sheet's row closes the sheet and opens the page.
 - The header and the tab bar stay; the four tabs stay mounted under it,
   hidden and inert, so nothing they hold is lost.
-- "‹ Back" closes the page and the URL returns to the tab's own hash;
-  so does tapping any tab, the browser's back, or any link to a tab's
+- "‹ Back" closes the page and the address returns to the tab's own
+  place (the browser's back, when the entry before is that place); so
+  does tapping any tab, the browser's back, or any link to a tab's
   path (Folder settings, a research answer in Records).
-- A settings hash loads straight into its page.
+- A settings address loads straight into its page, over the last
+  resident's tabs.
 
-Why this shape: the shell already keeps the URL and the per-tab stacks
-in step, and `#/operator` showed a second kind of hash living beside
-the tabs. A page in the shell's store (`page`), read from and written to
-the hash by the same sync, needs no fifth tab and no push onto a tab's
-stack. Pushed onto a tab, a settings page would change what that tab's
+Why this shape: the address is where you are (client#30), and a page is
+an address of its own beside the tabs, as `#/operator` is. It needs no
+fifth tab and no push onto a tab's stack. Pushed onto a tab, a settings page would change what that tab's
 back means, and leave the tab bar pointing at a tab it does not belong
 to; as its own shell, like Operator, it would lose the header and the
 bell. While a page is open the tab bar still marks the tab underneath,

@@ -31,7 +31,7 @@ export function Operator() {
       <header className={css.header}>
         <span className={css.badge}>OPERATOR</span>
         <span className={css.brand}>Oneiroi</span>
-        <a className={css.home} href="#/chat">
+        <a className={css.home} href="#/">
           Back to the house ›
         </a>
       </header>

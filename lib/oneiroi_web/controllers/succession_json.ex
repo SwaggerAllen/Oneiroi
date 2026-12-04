@@ -122,7 +122,7 @@ defmodule OneiroiWeb.SuccessionJSON do
           page: %Schema{
             type: :string,
             nullable: true,
-            description: "The page under `#/settings/succession/`, or null for a step with none."
+            description: "The page under `#/r/<slug>/succession/`, or null for a step with none."
           },
           kind: ref("StepKind")
         },

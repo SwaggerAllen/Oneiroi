@@ -1,4 +1,5 @@
-import { useShell } from '../state/store';
+import { useNav, useStack } from '../state/nav';
+import { subjectBase, useSubject } from '../state/resident';
 import * as css from './records.css';
 
 /**
@@ -9,8 +10,8 @@ import * as css from './records.css';
  * the light version first, without the "…" of further steps.
  */
 export function BackBar({ onBack }: { onBack: () => void }) {
-  const stack = useShell((s) => s.stacks.records);
-  const go = useShell((s) => s.go);
+  const stack = useStack(subjectBase(useSubject()), 'records');
+  const { go } = useNav();
   const previous = stack.length > 1 ? stack[stack.length - 2] : '';
 
   return (

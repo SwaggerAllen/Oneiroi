@@ -8,8 +8,9 @@ paths:
 The rebuilt client's operator shell (`design/ui-build.md` P7), at
 `/client/#/operator`: its own shell and tabs, in a fixed steel
 accent so it never feels like the companion app. Settings shows
-Operator to platform roles (super_admin, admin). The house's URL sync
-leaves `#/operator` alone. Built 2026-11-10.
+Operator to platform roles (super_admin, admin). It is a route of its
+own (client#30), over the last resident (its heartbeats are hers);
+"Back to the house" opens the last subject's root. Built 2026-11-10.
 
 - **Status:** the subject resident's heartbeats, each marked LATE when
   late; the failure ring (apsu#23) and any discarded jobs; the latest

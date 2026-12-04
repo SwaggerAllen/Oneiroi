@@ -2,8 +2,10 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '../../api/client';
 import * as overlayCss from '../shell/overlays.css';
 import { PUSHED_FALLBACK_MS } from '../live/notices';
+import { useNav, usePlace } from '../state/nav';
+import { placePath } from '../state/routes';
 import { useShell } from '../state/store';
-import { switchSubject, useSubjectChoice } from '../state/subject';
+import { switchSubject } from '../state/subject';
 import { Chip } from './common';
 import { bellKey, successionKey } from './hooks';
 import { isSuccessionNeed, overviewPath } from './logic';
@@ -17,12 +19,10 @@ import * as css from './succession.css';
  * on the Overview tab of the step now (client#24); choosing her goes back
  * to her chat.
  */
-export function SuccessionRow({ residentId, shown }: { residentId: string; shown: boolean }) {
-  const page = useShell((x) => x.page);
-  const setPage = useShell((x) => x.setPage);
+export function SuccessionRow({ residentId, slug, shown }: { residentId: string; slug: string; shown: boolean }) {
+  const place = usePlace();
+  const nav = useNav();
   const setOverlay = useShell((x) => x.setOverlay);
-  const resetStacks = useShell((x) => x.resetStacks);
-  const choose = useSubjectChoice((x) => x.choose);
   const q = useQuery({ queryKey: successionKey(residentId), queryFn: () => api.succession(residentId), refetchInterval: PUSHED_FALLBACK_MS, retry: false });
   const s = q.data?.succession;
   const bell = useQuery({ queryKey: bellKey(residentId), queryFn: () => api.needsYou(residentId), enabled: !!s, retry: false });
@@ -30,16 +30,13 @@ export function SuccessionRow({ residentId, shown }: { residentId: string; shown
   const needs = (bell.data ?? []).filter(isSuccessionNeed).length;
   const now = s.progress.steps.find((x) => x.kind === 'now');
   const meta = now ? `Step ${now.n} · ${now.name}` : s.progress.words;
-  const here = shown && page === 'succession';
+  const here = shown && place?.at === 'succession';
   const open = () => {
     setOverlay(null);
-    // Lands on the Overview tab of the step now (client#24).
-    if (shown) return setPage('succession', overviewPath(s));
-    switchSubject(() => {
-      resetStacks();
-      choose(residentId);
-      setPage('succession', overviewPath(s));
-    });
+    // Lands on the Overview tab of the step now (client#24), at `#/r/<slug>/succession/…` (client#30).
+    const to = placePath({ at: 'succession', slug, path: overviewPath(s) });
+    if (shown) return nav.open(to);
+    switchSubject(() => nav.open(to));
   };
   return (
     <button type="button" className={overlayCss.row} aria-current={here ? 'true' : undefined} onClick={open} aria-label={`Succession: ${meta}${needs ? `, needs you, ${needs}` : ''}`}>

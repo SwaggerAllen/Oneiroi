@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '../../api/client';
 import type { NeedsYouEntry } from '../../api/types';
-import { formatHash } from '../state/routes';
+import { useTabHref } from '../state/nav';
 import { useSubject } from '../state/resident';
 import { useShell } from '../state/store';
 import * as css from './inbox.css';
@@ -185,6 +185,7 @@ function ReplyAnswer({ number, onAnswered }: { number: number; onAnswered?: OnAn
 
 function PieceAnswer({ path, onAnswered }: { path: string; onAnswered?: OnAnswered }) {
   const { id, name } = useSubject();
+  const linkTo = useTabHref();
   const done = useDone(onAnswered);
   const setOverlay = useShell((s) => s.setOverlay);
   const pieces = useQuery({ queryKey: mailKey(id, 'pieces'), queryFn: () => api.pieces(id) });
@@ -195,7 +196,7 @@ function PieceAnswer({ path, onAnswered }: { path: string; onAnswered?: OnAnswer
   const decide = (d: 'approve' | 'decline') =>
     void act.run(() => api.reviewPiece(id, path, d, note.trim()).then(() => done({ word: d === 'approve' ? 'APPROVED' : 'DECLINED', yes: d === 'approve', note: note.trim() })));
   const read = (
-    <a className={css.link} href={formatHash({ tab: 'records', path: `doc/${path}` })} onClick={() => setOverlay(null)}>
+    <a className={css.link} href={linkTo({ tab: 'records', path: `doc/${path}` })} onClick={() => setOverlay(null)}>
       Read it in Records ›
     </a>
   );

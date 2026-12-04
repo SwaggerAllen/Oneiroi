@@ -5,13 +5,13 @@ import type { Grade, RegressionCard, RegressionResult, RegressionRun, Regression
 import { useLive } from '../live/context';
 import { byTrial } from './deck';
 import { Catalog } from './Catalog';
-import { useShell } from '../state/store';
 import { argumentsText, plural, saidOf, settingsKey, trialCount, withCard } from './logic';
 import { useSubject } from '../state/resident';
 import { Card, Said, TextArea } from './common';
 import * as css from './settings.css';
 import { useAct } from './useAct';
 import { residentsKey } from '../state/keys';
+import { usePagePath } from '../state/nav';
 
 const BLANK: TestTexts = { prompt: '', passes_if: '', fails_if: '' };
 
@@ -25,7 +25,7 @@ const BLANK: TestTexts = { prompt: '', passes_if: '', fails_if: '' };
 export function Regression() {
   const { id } = useSubject();
   // `#/settings/regression/catalog` opens on the catalog (the succession's pool links here).
-  const opening = useShell((s) => s.pagePath);
+  const opening = usePagePath();
   const [view, setView] = useState<'trials' | 'runs' | 'catalog'>(opening === 'catalog' ? 'catalog' : 'trials');
   const [open, setOpen] = useState<string | null>(null);
   const tests = useQuery({

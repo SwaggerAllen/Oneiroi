@@ -5,7 +5,6 @@ import type { QueueOverview } from '../../api/types';
 import { Card, Field, Said, Select, TextArea } from '../settings/common';
 import * as css from '../settings/settings.css';
 import { useAct } from '../settings/useAct';
-import { useShell } from '../state/store';
 import { DocumentScreen } from './DocumentScreen';
 import { BackfillPanel } from './BackfillPanel';
 import { Backlog } from './Backlog';
@@ -18,11 +17,12 @@ import { HOUSE_SPACE, useWorkspaceLive, type Space } from './space';
 import { parseWorkPath, useHouseLive, useWorkNav, workPath } from './workRoutes';
 import { settingsKey } from '../settings/keys';
 import { useAction } from '../state/useAction';
+import { usePagePath } from '../state/nav';
 
 /**
  * Work (screen:next-house, sunna#80, #90, #91; the queue mocks of
  * 2026-11-23): the house queue as its tasks, each page a path under
- * `#/settings/queue/` the browser's back steps through: the task list,
+ * `#/work/` (client#30) the browser's back steps through: the task list,
  * a task, an activity, a new activity, a new task, a template and its
  * activities, and the one document screen. Live on the household's
  * channel, never a timer (sunna#87).
@@ -47,7 +47,7 @@ function WorkPages({ path: given }: { path?: string }) {
   // The house's channel for the house; a succession's workspace's own.
   useHouseLive(space.kind === 'house' ? overview.data?.household_id : null);
   useWorkspaceLive(space);
-  const shellPath = useShell((s) => s.pagePath);
+  const shellPath = usePagePath();
   const path = given ?? shellPath;
   const nav = useWorkNav();
 

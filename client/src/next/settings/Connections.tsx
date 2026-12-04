@@ -13,6 +13,7 @@ import * as css from './settings.css';
 import { useAct } from './useAct';
 import { recordsKey } from '../records/keys';
 import { meKey } from '../state/keys';
+import { useTabHref } from '../state/nav';
 
 // The roles an adapter's token holds (spec §8, xenia#11), in words.
 const ROLES: Array<{ id: string; words: (name: string) => string }> = [
@@ -481,6 +482,7 @@ function ReaderForm({ reader }: { reader: ReaderSites }) {
 
 function Research() {
   const { id, name } = useSubject();
+  const linkTo = useTabHref();
   const research = useQuery({
     queryKey: settingsKey(id, 'research'),
     queryFn: () => api.research(id),
@@ -504,7 +506,7 @@ function Research() {
               {r.status === 'answered' && r.path ? (
                 <>
                   {' · in Records at '}
-                  <a className={css.link} href={`#/records/doc/${r.path}/task.md`}>
+                  <a className={css.link} href={linkTo({ tab: 'records', path: `doc/${r.path}/task.md` })}>
                     {r.path}/task.md
                   </a>
                 </>

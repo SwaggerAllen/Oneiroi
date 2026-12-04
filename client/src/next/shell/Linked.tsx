@@ -1,8 +1,9 @@
+import { subjectBase, useSubject } from '../state/resident';
 import { pieces } from './paths';
 
 /** An ask's words with the repo paths it names as links (brain#90). */
 export function Linked({ text, className, onOpen }: { text: string; className?: string; onOpen?: () => void }) {
-  const parts = pieces(text);
+  const parts = pieces(text, subjectBase(useSubject()));
   // No path named: the words as they are, one text node.
   if (!parts.some((p) => 'path' in p)) return <>{text}</>;
   return (

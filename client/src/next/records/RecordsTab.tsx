@@ -2,7 +2,7 @@ import { Peek } from '../chat/Peek';
 import { documentPath, type Citation } from '../chat/cite';
 import { useWide } from '../shell/useWide';
 import { useSubject } from '../state/resident';
-import { useShell } from '../state/store';
+import { useNav } from '../state/nav';
 import { AddDocument } from './AddDocument';
 import { Editor } from './Editor';
 import { FolderSettings } from './FolderSettings';
@@ -23,9 +23,7 @@ import { Viewer } from './Viewer';
  * and Back pops the stack.
  */
 export function RecordsTab({ residentId, path }: { residentId: string; path: string }) {
-  const push = useShell((s) => s.push);
-  const back = useShell((s) => s.back);
-  const go = useShell((s) => s.go);
+  const { push, back, go } = useNav();
   const { slug } = useSubject();
   const wide = useWide();
 

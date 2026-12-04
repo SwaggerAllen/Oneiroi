@@ -28,7 +28,7 @@ the switch to the new client). Built 2026-11-10.
     without you).
   Answering refreshes the bell and the mail. Work, plugin and kind-gate
   entries still link out to where they are decided.
-- **Chat → Mail** (`#/chat/mail`, beside Conversation and Sessions):
+- **Chat → Mail** (`#/r/<slug>/chat/mail`, beside Conversation and Sessions):
   - the letters between her conversations (kumbukumbu#44), grouped as
     threads (the witness, 2026-11-19: as a shared-workspace thread), open
     threads first or all: each thread a card, its first line and how many

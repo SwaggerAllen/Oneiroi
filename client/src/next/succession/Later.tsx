@@ -6,12 +6,12 @@ import { Confirm, Field, Said, TextArea } from '../settings/common';
 import * as settingsCss from '../settings/settings.css';
 import { useAct } from '../settings/useAct';
 import { useSubject } from '../state/resident';
-import { useShell } from '../state/store';
 import { AboutText, Chip, Fold, PageHead, Row, Surface, WhoReads } from './common';
 import { TagNames } from './Tags';
 import { archiveByModel, cutoverFailure, isHers, isMine, short, underway, when } from './logic';
 import * as css from './succession.css';
 import { successionKey, useGo, useLog, usePartyName, useRoom, useSuccession } from './hooks';
+import { useNav } from '../state/nav';
 
 interface PageProps {
   s: Succession;
@@ -269,7 +269,7 @@ function EncounterTurn({ s }: { s: Succession }) {
 export function Farewell({ s, p }: PageProps) {
   const { id, name } = useSubject();
   const who = usePartyName();
-  const setTab = useShell((x) => x.setTab);
+  const { setTab } = useNav();
   const act = useAct();
   const included = (s.farewell_includes ?? []).filter((party) => !isHers(party, id));
   const done = (party: string) => (p?.goodbyes ?? []).find((g) => g.party === party);

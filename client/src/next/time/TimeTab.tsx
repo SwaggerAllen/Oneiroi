@@ -5,12 +5,12 @@ import { api } from '../../api/client';
 import { ScrollArea } from '../shell/ScrollArea';
 import { useNow } from '../shell/presence';
 import { useSubject } from '../state/resident';
-import { useShell } from '../state/store';
 import { MONTHS, monthCells, shiftMonth } from './calendar';
 import { Journal } from './Journal';
 import { Rhythm } from './Rhythm';
 import * as css from './time.css';
 import { timeKey } from './keys';
+import { useNav } from '../state/nav';
 
 /**
  * Time (ui-structures.md D): a telescoping calendar, and Rhythm, which
@@ -56,7 +56,7 @@ function useToday(): string | undefined {
 
 function Month() {
   const { id } = useSubject();
-  const push = useShell((s) => s.push);
+  const { push } = useNav();
   const now = useNow(false);
   const today = useToday() ?? new Date(now).toISOString().slice(0, 10);
   const [shown, setShown] = useState(() => ({ year: Number(today.slice(0, 4)), month: Number(today.slice(5, 7)) }));
@@ -132,7 +132,7 @@ const heldWords = (s: { messages: number | null }) => s.messages !== 0;
 
 function Day({ day }: { day: string }) {
   const { id, name } = useSubject();
-  const back = useShell((s) => s.back);
+  const { back } = useNav();
   const today = useToday();
   const one = useQuery({ queryKey: timeKey(id, 'day', day), queryFn: () => api.days(id, day, day).then((r) => r.days[0]) });
   // Her entries in full, only for a day the range says she wrote in.

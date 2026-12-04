@@ -1668,7 +1668,7 @@ export interface SuccessionStep {
   kind: StepKind;
   n: number;
   name: string;
-  /** The page under `#/settings/succession/`, or null for a step with none. */
+  /** The page under `#/r/<slug>/succession/`, or null for a step with none. */
   page: string | null;
 }
 

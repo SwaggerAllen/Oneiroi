@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '../../api/client';
-import { formatHash } from '../state/routes';
+import { useTabHref } from '../state/nav';
 import { useShell } from '../state/store';
 import * as css from './firstDay.css';
 import { soulKey } from '../soul/keys';
@@ -28,6 +28,7 @@ const dismissed = (id: string) => {
  */
 export function FirstDay({ residentId, residentName }: { residentId: string; residentName: string }) {
   const setOverlay = useShell((s) => s.setOverlay);
+  const linkTo = useTabHref();
   const [closed, setClosed] = useState(() => dismissed(residentId));
   const residents = useQuery({ queryKey: residentsKey(), queryFn: api.residents });
   const me = residents.data?.find((r) => r.id === residentId);
@@ -39,8 +40,8 @@ export function FirstDay({ residentId, residentName }: { residentId: string; res
   if (closed || !early || !schedule.data || !agreement.data || !push.data) return null;
 
   const items = [
-    { done: schedule.data.free_times.length > 0, label: `Set ${residentName}'s free time`, href: formatHash({ tab: 'time', path: '' }), hint: 'Time › Rhythm' },
-    { done: agreement.data.contract.in_force !== null, label: 'Read your agreement together', href: formatHash({ tab: 'soul', path: 'agreement' }) },
+    { done: schedule.data.free_times.length > 0, label: `Set ${residentName}'s free time`, href: linkTo({ tab: 'time', path: '' }), hint: 'Time › Rhythm' },
+    { done: agreement.data.contract.in_force !== null, label: 'Read your agreement together', href: linkTo({ tab: 'soul', path: 'agreement' }) },
     { done: push.data.answered !== null, label: 'Turn on notifications', onClick: () => setOverlay('push') },
   ];
   const count = items.filter((i) => i.done).length;

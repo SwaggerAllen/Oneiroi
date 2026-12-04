@@ -10,9 +10,9 @@ import { Notifications } from './Notifications';
 import { Presence } from './Presence';
 import { Regression } from './Regression';
 import * as css from './settings.css';
-import { useShell } from '../state/store';
 import { HouseWork } from '../house/Work';
 import { SuccessionPage } from '../succession/Succession';
+import { usePagePath } from '../state/nav';
 
 const TITLES: Record<SettingsSection, string> = {
   ledger: 'Ledger',
@@ -35,7 +35,7 @@ const TITLES: Record<SettingsSection, string> = {
 export function SettingsPage({ section, onBack }: { section: SettingsSection; onBack: () => void }) {
   const { id, name } = useSubject();
   // The house queue draws its own heads (screen:next-house): its list says Work, and each page under it has its own way back.
-  const pagePath = useShell((s) => s.pagePath);
+  const pagePath = usePagePath();
   // Work is a subject, left by the subject menu: no Back at its top either.
   const inQueue = section === 'queue';
   const lede: Record<SettingsSection, string> = {

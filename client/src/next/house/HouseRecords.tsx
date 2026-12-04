@@ -7,7 +7,7 @@ import * as css from '../records/records.css';
 import { Tree } from '../records/Tree';
 import { ScrollArea } from '../shell/ScrollArea';
 import { useWide } from '../shell/useWide';
-import { useShell } from '../state/store';
+import { useNav } from '../state/nav';
 import { DocumentTasks, ThreadBar } from './DocumentScreen';
 import { HOUSE } from './keys';
 import { filesKey, HOUSE_SPACE, spaceApi, threadKeyIn, useWorkspaceLive, type Space } from './space';
@@ -28,10 +28,9 @@ import { useAction } from '../state/useAction';
  * editing and the house queue's task lines are the house's.
  */
 export function HouseRecords({ path, space = HOUSE_SPACE, nav }: { path: string; space?: Space; nav?: { push: (path: string) => void; back: () => void } }) {
-  const shellPush = useShell((s) => s.push);
-  const shellBack = useShell((s) => s.back);
-  const push = nav?.push ?? shellPush;
-  const back = nav?.back ?? shellBack;
+  const shell = useNav();
+  const push = nav?.push ?? shell.push;
+  const back = nav?.back ?? shell.back;
   const wide = useWide();
   const house = space.kind === 'house';
   useWorkspaceLive(space);

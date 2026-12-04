@@ -3,9 +3,11 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '../../api/client';
 import type { Party, ThreadRead } from '../../api/types';
 import { CONTRACT } from '../house/keys';
-import { HOUSE_SUBJECT, useSubject } from '../state/resident';
-import { switchSubject, useSubjectChoice } from '../state/subject';
-import { useShell } from '../state/store';
+import { useNavigate } from 'react-router';
+import { useSubject } from '../state/resident';
+import { switchSubject } from '../state/subject';
+import { useNav } from '../state/nav';
+import { placePath, tabPath } from '../state/routes';
 import { isSuccessionNeed, needPage, partyName, placeOf, stepOf, type StepKind } from './logic';
 import { PUSHED_FALLBACK_MS } from '../live/notices';
 import { meKey, residentKey } from '../state/keys';
@@ -39,11 +41,16 @@ export function usePartyName() {
   };
 }
 
-/** Opens a page of the succession: `''` its steps, else `pool`, `judge/12`, … */
+/**
+ * Opens a page of her succession (`#/r/<slug>/succession/<page>`, client#30):
+ * `''` About, else `pool`, `judge/12`, … `replace` for a page that only
+ * resolves to another (`now`, a shut step), so Back never lands on it again.
+ */
 export function useGo() {
-  const setPage = useShell((s) => s.setPage);
+  const { slug } = useSubject();
+  const navigate = useNavigate();
   // Stable, so an effect that leaves a shut page runs once (2026-11-26).
-  return useCallback((path: string) => setPage('succession', path), [setPage]);
+  return useCallback((path: string, opts?: { replace?: boolean }) => void navigate(placePath({ at: 'succession', slug, path }), opts), [navigate, slug]);
 }
 
 export const STEP_CHIP: Record<StepKind, 'ok' | 'now' | 'muted'> = { done: 'ok', now: 'now', waits: 'muted', stopped: 'muted' };
@@ -102,18 +109,13 @@ export function useJudgingEvidence(question: number, enabled = true) {
  */
 export function useOpenCited(citation: string) {
   const { slug } = useSubject();
-  const go = useShell((x) => x.go);
-  const resetStacks = useShell((x) => x.resetStacks);
-  const choose = useSubjectChoice((x) => x.choose);
+  const nav = useNav();
   const place = placeOf(citation, slug);
   const open = () => {
     if (!('to' in place)) return;
-    if (!place.house) return go(place.to);
-    switchSubject(() => {
-      resetStacks();
-      choose(HOUSE_SUBJECT);
-      go(place.to);
-    });
+    if (!place.house) return nav.go(place.to);
+    const { tab, path } = place.to;
+    switchSubject(() => nav.open(tabPath({ kind: 'house' }, tab, path)));
   };
   return { place, open };
 }
