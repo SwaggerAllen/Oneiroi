@@ -13,7 +13,7 @@ The rebuilt client's Time tab (`design/ui-build.md` P3), at
   Rhythm at `/rhythm`; Time tapped again opens the month. A check-in's
   words being changed are a draft, its form opening on them again.
 - **The month:**
-  - Sunday first, arrows across months and years.
+  - Sunday first, arrows across months and years. The month shown is in the address (`time/month/YYYY-MM`, this month at the root, client#32), so Time tapped again comes back to this month and Back steps through the months paged.
   - Today in the witness's colour.
   - Past days are raised. Under each date, from one read of the month
     (`GET …/days`, sunna#48): a lilac dot if she wrote in her journal, a

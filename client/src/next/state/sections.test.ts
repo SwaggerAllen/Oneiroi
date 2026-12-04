@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chatPath, chatView, operatorPath, operatorSection, regressionPath, regressionPlace, timePath, timeView } from './sections';
+import { chatPath, chatView, monthPath, operatorPath, operatorSection, regressionPath, regressionPlace, timeMonth, timePath, timeView } from './sections';
 
 // The sections a tab or page keeps in its address (client#31): each read
 // back from the path it writes, its default the root.
@@ -18,6 +18,18 @@ describe('sections in the address', () => {
     expect(timeView('day/2026-12-04')).toBe('calendar');
     expect(timeView('rhythm')).toBe('rhythm');
     expect(timePath('calendar')).toBe('');
+  });
+
+  it('Time: this month at the root, another at month/YYYY-MM (client#32)', () => {
+    const now = { year: 2026, month: 12 };
+    expect(timeMonth('')).toBeNull();
+    expect(timeMonth('month/2026-11')).toEqual({ year: 2026, month: 11 });
+    expect(timeMonth('month/2026-13')).toBeNull();
+    expect(timeMonth('day/2026-11-04')).toBeNull();
+    expect(timeView('month/2026-11')).toBe('calendar');
+    expect(monthPath({ year: 2026, month: 12 }, now)).toBe('');
+    expect(monthPath({ year: 2026, month: 3 }, now)).toBe('month/2026-03');
+    expect(monthPath({ year: 2027, month: 1 }, now)).toBe('month/2027-01');
   });
 
   it('Regression: trials at the root, the runs, one run, the catalog', () => {
