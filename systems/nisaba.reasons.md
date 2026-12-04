@@ -21,6 +21,8 @@ an id and write its own stream. The export question is left open rather
 than answered by omission because answering it means deciding what a
 resident's repository says about money.
 
+A ledger writes a row per model call, the resident's own volume. The records bookkeeping of P0 sits on the resident stream because it is a few events a night; the ledger's are not.
+
 ## #10
 `0.0000195` is a cost OpenRouter reports; a cent cannot hold it and a
 float in a replayed event is a number that depends on the machine
@@ -31,20 +33,28 @@ A refusal on every call until a line exists was tried in thought and
 rejected: the threshold collects the key before anything is drafted
 (spec §6.2), and the means are a gift the flow asks for, not a gate.
 
+Before the lines are set, a witness spending their own key with no line set is spending on their own silence, and refusing every call until a line exists would make the first conversation a settings page.
+
 ## #12
 Conventions §8. The record failing after the spend is the case the
 ordering in `Oneiroi.Nisaba.Ledgers` exists for, and reporting it as a
 success would be the ledger not explaining a call it made.
+
+A model call the ledger cannot explain is the one thing `non-asks.md` forbids.
 
 ## #13
 A list price typed from a page is a measurement nobody took on the
 calls this ledger records, and a wrong figure in a ledger is worse than
 a marked zero.
 
+Spec §6.11 allows a list-price estimate, but a price list is a measurement this codebase has not taken, and a guess in the ledger is money the witness cannot explain.
+
 ## #14
 The check that exempted itself by tag would have a second
 implementation of its own rule one ticket later; a path prefix is one
 line and visible.
+
+An escape tag on the port would be the port excusing itself.
 
 ## #15
 Spec §3.1 and F53: "one per resident, started at the threshold"; §6.11:
@@ -127,6 +137,8 @@ An estimate at list prices says what a pace would cost on a model; what it does 
 
 ## #28
 A strong dispatch waits on every strong handler there is, not on the ones that read what it wrote, so a metered call was as slow as the slowest projection in the platform, and under a loaded database one of forty was always slow. The ledger's only reader of its own events is its projection; waiting on that keeps the guarantee the next budget check needs and drops the forty-handler wait nobody needed. Snapshots are the same fix for the load side: a stream that gains an event for every call never stops growing, and a restart should not replay a resident's whole spending history before her next call.
+
+A dispatch under strong consistency returns once every strong handler in the platform has acknowledged its events, the house queue's release manager (sunna#125) among them, whichever stream the events are on. The aggregate's stream holds every call she has made, and an aggregate started after a deploy read all of them before the first call could be recorded. Waiting on one projection takes the ledger off the slowest handler's clock; it does not make the database faster.
 
 ## #29
 "Not recorded" was false: the event was in the log, so the cost was never lost, and failing the call threw away a reply the witness had paid for. A failure line that says neither which call nor what it waited on sends whoever reads it to the database to find out, which is the read the line exists to spare. Sending a record again is only safe when a second copy cannot count twice, so the aggregate remembers the refs it has recorded.

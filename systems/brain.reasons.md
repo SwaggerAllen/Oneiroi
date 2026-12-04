@@ -565,6 +565,12 @@ stamps all through them, the cheap and honest move is to return to the
 last transcript known to work, behind a switch, and decide a second try
 on purpose rather than in the middle of the damage.
 
+The link between the stamps and the degenerated turns is a correlation,
+not a proof: with every message stamped, the model began opening its
+replies with mangled stamps, where the turns before the stamps were
+clean. The ways left to try again, deliberately, are another model, or
+stamps on the witness's messages alone.
+
 ## #60
 A summary is a second author: it rewrites what was said in a register
 nobody chose, and this month it was where the record broke. Truncation
@@ -984,6 +990,9 @@ A view that comes back mid-turn knew nothing of the turn until its next
 event, which might be the end; asking the session what runs, at the
 moment of joining, costs one call and closes the gap.
 
+## #115
+A check-in's waiting part is built from every kind on his list, so a kind it has no label for must not raise: one note that cannot be built ended the loop over the house's residents, and no resident was woken. Naming an unlabelled kind by its kind keeps a new kind from silencing every check-in, and building each note before its manifest means a note that fails leaves no wake recorded that was never sent.
+
 ## #117
 A take moves a card from ready to active and says nothing; refusing it because the room once held a private domain made the gate stop work the policy never meant to touch, with no words to show anyone. Limiting the pass to queue moves keeps the rule where its premise is checked: their candidate names every field that carries words.
 
@@ -1065,6 +1074,8 @@ A failure that cannot say which turn it came from leaves the reader matching tim
 ## #143
 Two views of one fact that can be acted on separately become two facts: whichever was acted on second either ran a turn the first had already run, or told him nothing had happened. Settling the record from both, and refusing a second run in words rather than running it, makes the click he uses to clear a notice safe to use for that. Settling the failures one turn answers with it follows #89's credits rule, each purpose once; a wake per failed line of the same chat was a duplicate turn for each line he cleared.
 
+Two lists computed at once on a loaded database can finish out of order, and the older one, pushed last, would bring back a failure he had just settled; numbering each computation and pushing only the newest keeps the bell from undoing his act.
+
 
 ## #144
 A judge on her panel works in her succession's workspace with the same
@@ -1084,6 +1095,8 @@ stop being told that anything moved there.
 
 ## #146
 The witness's word was that the house's code carries a succession's weight whole cloth, and the queue is the house's largest piece of code; a second queue for a workspace would have been a second set of guards to keep in step. So the tools, the heads and the moves take the key they already took and learn what a workspace's key means: a citation of its own, a repository of its own, a promotion of its own. The house's calls are left exactly as they were, which is how the house's tests stay the proof.
+
+A queue that works in a workspace of its own is wanted beyond succession: social workspaces will need it too.
 
 ## #147
 A tool description is the only place a model learns what an argument means; "by its number" did not say which list the number is from, and the status showed numbers that read as something else. Naming the label in both places makes the description and the status point at each other.

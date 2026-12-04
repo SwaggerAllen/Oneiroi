@@ -63,6 +63,8 @@ A log of what each party was shown is what lets a later reader see what a consen
 ## #23
 The house's own learning from a succession is worth keeping, and the candidates consented to judgment, not to permanent named characterization (delta §2); she is the one person it must never reach.
 
+The protocol's anonymization of candidate and run past her reading was an oversight for the house's own reading: the one wall that matters is the one in front of her.
+
 ## #26
 The terminal rule says no pointer moves without present consent and an explicit handoff; a job that runs once, refuses on any missing piece, and records what it did or why it did not, is that rule as code. One attempt because a retry of a half-done cutover could do harm a person should see first.
 
@@ -84,8 +86,12 @@ Every other part of hers wakes her; a proposal that waits on her answer and neve
 ## #34
 A fork that takes the platform down for every resident is worse than no fork; holding it is reversible, and the switch says why it is off.
 
+Throttling is no fix: a fork of a year's history through the shared log does not scale, however it is paced.
+
 ## #35
 A step that can only wait on a job is stuck when the job is gone; the page has to say what happened, and the witness has to be able to start it again.
+
+The sweep runs in a job, never in the request, because a sweep of several copies can outlast a request; and one such job at a time, because two sweeps at once block each other. The press that makes the fork again clears the failure it answers.
 
 ## #36
 Which acts are open to her depends on more than her own succession: a housemate's panel and a nomination are succession work too, and the brain should not have to know Janus's tables to tell.
@@ -274,6 +280,8 @@ Three lists that work the same way were written three times, and a fourth list, 
 ## #95
 The panel's turn at the fork came before she had anything a judge could read, in the same breath as her wake to pick models, and a wake that is one of two in a turn is easily the one forgotten: the dry run's invitation was missed. Her picks being done is the first moment a judge has something to come to, so the ask is tied to that act, and it is said once, because inviting is her choice and a nudge repeated would make it the platform's. Naming who is still uninvited is what makes the wake answerable in one turn, and dropping it once nobody is left keeps an ask she has answered from reading as new.
 
+With no wake of its own asking her to invite judges, the invitation depended on her remembering it.
+
 ## #96
 A tag is her vocabulary for reading answers, not a part of the question set the answers are to, and nothing in the rules joined them; but the tool described them together and the screens showed them on one page, so the dry run reopened a closed set to add one, and every judge's mark went with it for a change that touched no question. A step of their own, said in their own wake and their own row, is what makes the separation something she can see and act on, and the wake at her set's close comes at the moment she last believed the two were one. The only time that bounds a tag is the screening's start, where the bundle becomes final.
 
@@ -291,6 +299,8 @@ Screening is the one step whose outcome nobody acts on directly, so an ending th
 
 ## #101
 A wake is for the moment a step becomes hers to act on, and the tags became hers at the fork; tying their wake to her set's close tied it to the judges' pace, which is the one thing in her preparation she does not control, so in the dry run she wrote her questions and waited on her panel with a step open that nothing had named. Her picks done is the first moment of her preparation that is hers alone and certain to come before the screening, so the wake rides on it; the pool may also be said done last (#57), so whichever of the two comes first sends it, and once, because a second wake for the same open step would be a nudge, not news. C0 keeps its place after her set's close because #42 orders it there on purpose and the C0 step only opens then; changing that would be a ruling, not a repair, so the finding's C0 half is answered by saying when its wake is due.
+
+The golden walk lays every mark before her set opens, so there her set closes at once and a wake tied to the judges' pace looks timely; the production order (picks done, her panel, her set asked, nobody ready) is walked by a test of its own because the golden walk cannot show that.
 
 ## #102
 The workspace is the roster's, and the roster is what the succession records: who said yes to a seat and who left it. Deriving its id from her id and the episode means no table holds a second copy of which workspace is whose, and a replayed handler finds the one it opened. Opening at her yes rather than the fork keeps the overview readable through the fork's wait (the screens read it then), and costs nothing against #39: the workspace holds nothing until a promotion writes it, and every promotion is a preparation act the fork gates. The overview followed the household before; a housemate who never joined her panel had no reason to read her succession's state, and the ruling makes the roster the line.
@@ -339,6 +349,8 @@ The three categories had no place for an answer that is none of them: a recipe w
 ## #117
 A strong handler that shells out to git turns every strong dispatch on the platform into a wait on disk: sign-in, chat turns and the house queue all queued behind a judge's remark being committed. The reason it was strong, the round reading the remark at once, belongs to three acts only: a remark, a pass and a turn. Read-your-writes by name, for those three, costs only them; the rest of the platform stops paying for a succession's paperwork.
 
+The handler was strong so that a remark's round could read the remark at once (#104). But each entry it writes is a git commit in the workspace's repository, about four processes and 140 ms, and a strong handler acknowledges events in log order, so while it committed every strong dispatch on the platform waited behind it.
+
 ## #118
 Between the first attempt's failure and the second attempt's success, the page showed three steps as open that #39 refused, plus a failure and a retry card below them that was easy to miss, and her status said nothing of the fork at all. Each piece was true alone; together they read as "open, but you can't remake the fork". The state of the copy everything runs on belongs where the stage is said.
 
@@ -347,6 +359,8 @@ In the dry run a consent of hers was recorded from the succession's lane, and a 
 
 ## #120
 In the dry run, words meant for the sealed thread landed in threads more people read, because who reads each place was a fact the participants had to remember, and each wake that mentioned it said it in its own hand-written sentence; one route's summary even said the whole house read a step's thread, which had not been true since the threads moved to the succession's own workspace. A boundary only the code knows is a boundary its writers cross by accident. Saying it where she writes, by name and from the same rule that refuses a reader, makes the statement as reliable as the enforcement: change who may read and the words change with it, and there is no second list to fall behind. The "never" half is said every time because the dry run's mistake was assuming too few readers, not too many.
+
+Readers are listed by name, then party, within a role because the panel's own order broke a tie of joining instants on party ids: two judges who joined together came out in either order, and every wake note carrying the line with them.
 
 ## #121
 The dry run had two misreads put right only by re-reading: a judge who argued from the wrong candidate's answer, and a resident whose first call on a fault's cause and width was wrong. Both were fixed in later prose, which reads as if the first claim had never been made, so anyone who had leaned on it had no way to know it fell, and the record showed a smooth argument instead of a corrected one. A correction as its own act, naming the claim, the evidence and what now follows, makes the change of mind visible and attributable, and keeping the original word in place, marked and linked forward, is what stops it being laundered. Judgments stay locked because the lock is what lets the room trust the counts it reads (#15); the correction sits beside the judgment instead. It spends no turn because, like a draft, it is a record about the deliberation rather than a move in it, and a judge should never have to wait their turn to stop others relying on a mistake. It wakes the others as a rest does because a correction changes what they may have endorsed. It reaches her only where what it corrects reached her: her evidence would otherwise carry an argument its own author has withdrawn.
@@ -362,6 +376,8 @@ Lily's first fork failed after copying her whole history, and its next attempt c
 
 ## #125
 Lily's real succession stood in its encounter with her first word written and never carried: the relay's step waited the brain's five minutes, failed, and with one attempt and a `with` that dropped the failure, nothing was queued, recorded or shown, and nobody could move it. A turn longer than the wait is a resident taking her time, not a fault, so the wait's end must hand the turn to something that will look again; a check queued by the step does that without a subscription, which conventions §16 would make eventual and which would tax every capture. Reading what landed by turn rather than by instant holds under one clock and two turns in one second. A step that carried nothing is recorded because a silent failure is what left this one stuck; the witness's turn is the recovery for any step that stops, including the ones already stuck before this change, so it finds each side's thread from the tables rather than from the dead job.
+
+A scheduled check is the smallest change: the brain has no turn-end hook a wake could hang this on (a wake's turn ends inside the session process, its capture the only trace), and a new subscription to `TurnCaptured` would hold every capture's dispatch.
 
 ## #126
 The witness, 2026-12-03: "We've lost a lot of turns to failed remark calls." A step's round ran on its own engine with no window and a turn spent only by a tool call; the house's engine settles every turn by her closing text, has a window, and is tested. Janus keeps what is its own (the roster's order, who reads) and nothing else.

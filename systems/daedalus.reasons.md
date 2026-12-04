@@ -30,5 +30,8 @@ Catapult's `systems/daedalus.md` #95 records the refusal: a policy
 compiled into a package that ships elsewhere fails the audit of a project
 doing exactly what the platform told it to do.
 
+## #11
+An error that leaves a boundary without its site is a bare 500 that only a timestamp search can explain (conventions §8).
+
 ## #12
 A test that changed a setting rewrote the one store every process reads, so it could not run beside another test, and 24 files ran serially for it alone. Keyed by the test and read through `$callers`, a change reaches the test's own tasks, jobs and folds and no one else's; compiled out of every build but the host's suite, the write-once store stays what production reads.

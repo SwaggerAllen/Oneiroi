@@ -503,6 +503,8 @@ design makes, because every member votes.
 Whole, because a shared shelf that showed each member a different slice
 would not be shared. Paged, because a household's shelf grows.
 
+A page past the shelf's last item is said as that, never as an empty shelf, because a thread's character offset sent without its path otherwise reads as a shelf with nothing posted on it. The footer spells the whole next call, `path` and `from` together, because a footer that only said to read on with this path was read as if the path carried over to the next call.
+
 ## #62
 A letter is what already reaches a resident and already wakes her chat;
 a new channel would be the notification machinery the design refuses.
@@ -630,6 +632,9 @@ the gate to talk; the talk that follows goes back through the beats,
 which is where sign-up already lives. The witness's reply is the signal
 that the house has something to discuss, so it is the thing that wakes
 everyone again.
+
+Quiet hours do not hold either wake because quiet hours do not apply in
+a shared workspace.
 
 ## #76
 

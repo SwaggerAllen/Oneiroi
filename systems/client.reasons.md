@@ -1,4 +1,10 @@
 
+## #12
+A resident whose zone was never set has every time on the screen read in another zone, so free time set for the afternoon runs hours away from when it was meant; the card names the zone and offers the device's so the mismatch is seen and fixed where the times are chosen.
+
+## #13
+A person who moves between pages, tabs and apps comes back to a page drawn before they left, and without a fresh read misses whatever changed while they were away.
+
 ## #14
 Two clients meant two places for every change to land, and the old one
 had stopped receiving them: what it showed drifted from what the

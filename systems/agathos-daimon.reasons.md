@@ -185,6 +185,9 @@ record cannot be lost by forgetting to copy it. A fixture's alone because
 the law is about test subjects, and a resident is never tested by this
 path.
 
+## #32
+Without a store of her present, what she said of it went stale: a migration was called planned the day after it was done.
+
 ## #33
 Her schedule ran in Pacific time while every instant she was shown said
 UTC, so she did the conversion herself, in her head, and got it wrong

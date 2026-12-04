@@ -164,6 +164,8 @@ The confirmation was always about the days the pattern showed, and
 citing on the day was how that was measured; a backfill separates the
 two, and the moment's day is the one that means something.
 
+A seed confirmed across five days is five days of the life, whenever she cited them: the backfill (sunna#59) cites many past days in one night.
+
 ## #24
 
 Five days held a person out until the file was nearly redundant, and a

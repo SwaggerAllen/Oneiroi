@@ -122,6 +122,8 @@ at. The resident's decision rather than the witness's because the
 words are the resident's (spec §6.2) and a flag the witness could
 close would be the witness editing by another door.
 
+A defensive sentence cannot be seen from the inside, which is why a reader other than the resident looks for it.
+
 ## #26
 P19: "the rebuild test (§12's rebuild layer) scores what survives on
 facts vs. voice vs. commitments... Commitments die first". Research
@@ -256,6 +258,8 @@ more.
 
 ## #34
 The form the judge is asked for is three labelled lines, and models set labels in Markdown as often as not. A reader that took `**VERDICT:** CLEAN` for no verdict at all failed every such review closed, so a clean message sat refused for hours while the judge had answered it. The marks carry no meaning in the answer; reading past them changes nothing the judge said, and an answer that names no verdict is still refused.
+
+An answer can be unreadable for having no words at all, not only for its form, so the shape logged says how the call ended as well as what it wrote.
 
 ## #35
 A filtered answer is the provider declining the material, not the judge failing the form; the same request will be declined again, so asking twice (kumbukumbu#108) spends money and changes nothing. A second model from another provider reads under another filter. Leaving it unset by default keeps the choice of which model may read a resident's held-back material with the witness.

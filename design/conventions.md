@@ -486,6 +486,13 @@ reported when it covers nothing, and the first set is:
   the tree before repeating "not built yet".
 - **Reasoning is never deleted from a design doc on the premise that it
   now lives in code.** The exception is the reason; a changelog is not.
+- **A system doc's decision is its id and its rule.** Its reason belongs
+  in the `.reasons.md` sibling. The story of how it was arrived at is not
+  kept in the docs, since git holds it. A fully retired decision keeps its
+  id, title and complete replacement as one line, and a partly amended
+  one keeps every sentence still in force. A standing doc reads in one
+  voice, quotes nothing said inside the house except in its epigraph, and
+  cites only what resolves inside the repository.
 - **A convention change is a change to this file**, in a reviewed commit,
   with its rationale.
 

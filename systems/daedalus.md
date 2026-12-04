@@ -70,9 +70,7 @@ two words meet.
   and checks the prefix when an error is built. Whether the refusal
   raises, warns or does nothing is the project's setting
   (`unsited_errors`, default off), and the static check that sites are
-  literal and unique is Oneiroi's policy, registered by Apsu (#8). The
-  2026-11-01 import answered a bare 500 that only a timestamp search
-  could explain (conventions §8).
+  literal and unique is Oneiroi's policy, registered by Apsu (#8).
 - **#12 A test's settings are its own.** Compiled in only when the
   host's test config says `config :oneiroi_daedalus, config_overrides:
   true`: `Oneiroi.Config.fetch!/2` merges the values a test set for

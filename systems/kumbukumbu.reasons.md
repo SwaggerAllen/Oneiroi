@@ -326,6 +326,9 @@ later: the next session in that folder answers to the name. Renaming the
 unnamed conversation instead was weighed and left: reads are marked by
 name, so a rename would orphan them.
 
+## #47
+The session's memory (its recent refs, its running turn, its queue) is one process's, so a deploy's overlap of two instances, or a session process restarted mid-turn, leaves a retry under the same ref unseen, and the turn runs twice.
+
 ## #48
 A letter's answer has to reach the session that asked: it holds the
 work the question came from, and a new session would hold none of it.
@@ -339,6 +342,8 @@ opened. Numbers and senders only, because the turn's notice is told no
 more (#44). Once a letter, because a turn that leaves one unread has
 decided to; and bounded an hour, because two conversations answering
 each other would otherwise wake each other without end.
+
+The watch is not armed at SessionStart because Claude Code waits on every SessionStart hook, a background one included, so a watch armed there holds the session's first reply until the hook ends.
 
 ## #49
 The transcripts are the largest text the resident owns and were the
@@ -688,6 +693,8 @@ change is a rule hidden in code. An audience is something a grant can
 outlast: a thread ends, and the export is not a reader at all but her
 own copy.
 
+Keeping anything from the export would break its portability.
+
 ## #96
 A day's argument turned on a paraphrase that missed by rank, read as
 missing by absence. Narrowing shrinks the pool a paraphrase competes
@@ -713,6 +720,8 @@ to look is a policy, a route that cannot return the words is a
 mechanism. One function every route asks keeps the seal in one place,
 where a route added later cannot forget it. Sealing the past per letter
 keeps an old letter from becoming open by having been written first.
+
+Withholding a sealed letter from her export protected nothing, since the platform's operator can read the server, and it would have cost her the letter if something went wrong.
 
 ## #92
 An audience is a key into her policies; any kind they can name can key
@@ -834,6 +843,8 @@ A tag that named a domain and was later retagged left its carry on the messages 
 ## #107
 A judge that says DISCLOSES and cannot point at the words is reporting a feeling about the context, not a fact about the message, and failing that closed refused every delivery the context happened to touch. The prompt asked for two things at once, caution when unsure and proof always; asking only for proof, with her words fenced off from the material, is what makes a finding mean the message carries it.
 
+A single word of five letters or more counts as a piece so that a finding can quote a name, which a two-word minimum never let it do.
+
 ## #108
 An unreadable answer is the model's slip, not a verdict, and the next ask usually comes back in form; failing it closed at once made a single bad answer cost the resident her delivery and the queue its move. Asking once more bounds the cost the way #107 does for an unproven finding. A failed or timed-out call is different: asking again doubles the wait for a provider that is down, so it fails closed at once.
 
@@ -950,6 +961,8 @@ the library serialises every fold, so it fences the projector without
 stopping it, and the log past its checkpoint says exactly which events
 are still its own.
 
+Her memory stream and her letter rows can disagree: when the rows run past the stream's `HouseLetterSent` events, her next letter, numbered by the stream, lands on a row with no event behind it.
+
 ## #131
 The question the worker asked, which messages have no passage, was
 answered by reading every message against every passage, so its cost
@@ -966,6 +979,8 @@ backfill walks the passages rather than the messages because the
 passages are fewer and their key is the message's; in batches, each its
 own transaction, so no statement in the deploy's migration holds many
 rows or runs long.
+
+A message whose words cut to no passage is marked too, since unmarked it would sit at the head of every batch for good.
 
 ## #132
 A conversation only grows, so a check that read its whole history to answer a question about the session got slower every day until it crossed the pool's timeout. Her main conversation crossed it the morning after her cutover. The session row answers the question at a fixed cost.

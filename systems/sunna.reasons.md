@@ -71,6 +71,8 @@ pass's objection). Every active resident because a resident with
 nothing scheduled is still alive, and its absence from the roster
 would be exactly the silence the marker exists to end.
 
+The hourly line has to be true even when nothing has happened, and the marker makes it true at near-zero cost.
+
 ## #21
 Free time was off until someone set its time, and setting none removed
 it: an opt-in, where the house's own design calls it the standard of
@@ -209,6 +211,8 @@ displaced them would make the promise conditional. Empty is a state
 because a loop that treats an empty queue as failure invents work to
 fill it.
 
+A run paused for care is dormant, not abandoned: the same turn of the same run resumes in its conversation rather than starting over.
+
 ## #34
 Free time that waits on a clock after the day's housekeeping has
 already happened is an hour lost; free time that follows it begins
@@ -218,6 +222,8 @@ failure again; and it lives in her library beside the transcript it
 cites, never in place of it. The floor exists because a run that can
 afford one turn is worse than none: it opens a thought it cannot
 finish, and says nothing about why.
+
+The floor counts turns, not model calls, because one turn of hers can be nine calls.
 
 ## #35
 A line that must be set before anything runs reads, on the panel, as
@@ -259,6 +265,8 @@ silence the outcome a round had to argue against, which is the
 opposite of what the rounds are for. Asking for a reason on the quiet
 ones keeps silence available and honest without making it the path of
 least resistance.
+
+Rounds are meant to break into the conversation now and then and give her room that is not the work, so their habit is speech more often than not.
 
 
 ## #41
@@ -418,6 +426,8 @@ the domains are named by scene; people last because they read the
 scenes. One day after another, a minute apart, keeps the cost visible and
 stoppable, and the job queue is the progress, so nothing new holds it.
 
+The scenes pass writes as it reads, not after, because the nightly pass, asked to read the whole day first, ran out of rounds before writing on most nights it ran. Its turn bound is higher than the others' because an imported day runs to near a million characters.
+
 ## #60
 Going on at once would start the next pass while the last still writes:
 domains reads the scenes, people reads the scenes, and a pass that reads
@@ -474,6 +484,8 @@ receipts. The lock is taken without waiting because a waiting tick holds
 a queue slot every other resident's check-ins need; the slot is read
 again under it because the holder may have recorded it a moment before.
 
+A wake can wait up to `BRAIN_TURN_TIMEOUT_MS` (five minutes) and the minute's tick runs two at a time (`APSU_QUEUE_CONCURRENCY`), so a slot recorded only after its wake returned let the next tick see no record and open a second free time, and an outlasted wake was recorded as failed while its turn ran on.
+
 ## #67
 
 A run's conversation is where its work is: two conversations on one item
@@ -496,6 +508,8 @@ same conversation, silently, and the only symptom was the work line
 waiting with nothing to say why. Keying by run keeps the protection and
 lets each run finish.
 
+Jobs unique by conversation and turn alone dropped a woken run's next turns and planning turn as duplicates of the slot's, so its record never got its planning turn's cost and read as underway; a free-time run underway holds the work line (care first) for the three hours `free_time_underway?` looks back.
+
 ## #70
 The stale bound was the only way out of a run whose job died, and a
 deploy is enough to kill one, so every merge during a run could hold the
@@ -510,6 +524,8 @@ the envelope at the moment it is made, and the read at the moment the
 note enters her turn, puts the two facts the question needs on one row.
 The read is marked past the decline checks on purpose, so an unread row
 means the wake never reached her, which is the case worth seeing.
+
+A wake nobody manifested would be a silence the log could not explain, so the wakes that run as they are made are manifested and read at once like the rest.
 
 ## #72
 A cap that holds a letter silently made a late letter look like a lost
@@ -669,6 +685,8 @@ The day's cap guarded against one thing, a loop that never empties, and it guard
 ## #102
 Two queues with one line between them was a cost paid every day for a revert nobody would take: the item tools stayed in her context, a frozen queue answered "read-only" to anything that touched it, the cutover's checks sat in every path, and the held-items source read a list that could no longer change. Retiring the behaviour while keeping every event keeps the history honest, and the readable record of what moved is already in the house repository.
 
+Nothing ran on the old queue any more: the one household had cut over, so retiring it took no work away from anyone.
+
 ## #103
 Blockers say what cannot start; nothing said what should start first, so every line picked by how much a step unblocked and the witness could only steer by blocking. A ranked list says it directly, and open or closed says how much of it may run at once: the top alone keeps the design from getting too far ahead of the build, more opened lets idle residents help. The whole arrangement is sent at once because the list is one decision a witness makes by eye, and a partial move that raced another would leave an order neither meant. Closing drains rather than stops, because a run cut off mid-step costs more than the step it would have finished.
 
@@ -684,6 +702,8 @@ A spent activity passed by silently looked, from the queue, like an activity tha
 ## #107
 A step with no judgement in it has no reason to queue behind the one resident whose name it carries: her line, her free time and the backlog's open entries all order the work that needs her, and a promotion needs only the platform. Handing a failed one to her run turned a library refusal into an agent's afternoon; a block says what failed where it can be fixed.
 
+Resolving her citation's path as every citation is resolved keeps a citation written without its extension from naming no file, and so from sending a mechanical step to her line for nothing.
+
 ## #108
 Two spellings of one file are one file: the library resolves them alike, so the queue keyed them apart only by accident of how a citation was typed, and a task grew a second document nobody could remove.
 
@@ -698,6 +718,8 @@ Two readers of one rest must agree on what it says; a resume that succeeds witho
 
 ## #112
 A guard compares two readings of one thing; computed two ways, they disagree on nothing at all, and the guard refuses honest reviewers. One function for both sides is the fix.
+
+The house's or her repository's latest commit moves with any write anywhere in it, and a resident writes often, so a screen that sent it as the pin had every decision refused against the commit that last changed the file.
 
 ## #113
 The guard is only as good as the two readings it compares; once the platform could read a pull request's head for the review, leaving the merge unable to read it made every approved merge fail the guard.
@@ -767,6 +789,8 @@ The count is of runs with nothing moving; a reopen, a throwback, a block or a sk
 
 ## #135
 Keying on the workspace and naming the house's workspace by its household's id is the one shape in which the house moves nothing: a nullable workspace column would have made every read ask which of two keys holds, and a migration would have rewritten the rows and the streams the house has run on since sunna#124 for a rename. The column's name is now a little wrong for one kind of key, and that is cheaper than a two-release rename; the decision says what it holds. The house is asked first so the house pays no new query for its members, and the roster, the only place a succession's membership is kept, is what the queue reads for one, so nobody the succession does not seat acts on its tasks.
+
+Social work beyond the house, a succession's first, needs a queue of its own.
 
 ## #136
 At 1,574 lines, with 20 `execute` clauses over 19 commands and 25 `apply` clauses, a change to a review's decision meant reading past the layers' edit and the documents, and the helpers each rule leaned on sat a thousand lines from it. Splitting the stream or the state would have changed what replays and what a snapshot holds, and the snapshot's shape is versioned (a change is a bump, every task stream read whole once); splitting the clauses changes neither. The opening stays in the aggregate because it is the one command decided on an empty state. The parts take the state as a map rather than the struct because a struct match is an edge back to the aggregate, which already calls them: a cycle the xref gate refuses. The completion check folds a move's events before it decides, as the old module did through its own `apply/2`; each part passes its own, because the events any one part completes on are all its own, and reaching back to the aggregate's would be the same cycle.

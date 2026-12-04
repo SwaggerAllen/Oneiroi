@@ -42,6 +42,8 @@ Spec §6.10's law is that a record that fits a file tree is in the repository un
 ## #17
 Andrew's ruling on q2 is a login apiece without a deployable apiece. A role per component is what makes "a compromised gate holds no content" a fact of the catalog and not of the code's good behaviour: the gate's role cannot select a ciphertext column. A shared setting keeps the suite honest about what it can test, since the sandbox's single transaction cannot span pools.
 
+A separate deployable per component is not needed yet; keeping the components' credentials apart may become an argument later, not a present need. A role apiece taken on the one credential follows the platform's own pattern, as the application takes `oneiroi_app`, without the weight of a login apiece.
+
 ## #18
 The set must not depend on what the request found (§5.4): a set read from rows would tell the investigator whether rows exist before anyone consented.
 
@@ -69,6 +71,8 @@ Andrew's ruling on q8 puts key issuance beside the adapter tokens, where a witne
 ## #26
 Andrew's ruling on q3 accepts the restart's cost. Leaving a keyless buffer held would be an ask nobody can ever grant, which the document's "never silent" rule forbids, so the buffer is destroyed and the ask says why.
 
+The cost is affordable: the consent asks active at a deploy are lost, but an ask is usually made to debug something that will hold the next deploy anyway, and deploys grow further apart as the platform scales. If the cost becomes a problem, the keys move to Render's secret files.
+
 ## #27
 §8: a bypass is a deliberate, visible act. Disclosure that runs ahead of access is the only form of "disclosed immediately" that cannot be skipped by failing.
 
@@ -92,6 +96,8 @@ A wall in the catalog holds even if the application's code is wrong. Membership 
 
 ## #34
 Andrew's ruling: the investigator is waiting on consents anyway. Answering at once is simpler than shaping timing, and refusing a premature release by name is easier to reason about than waiting inside the gate.
+
+Shaping the response's timing against a timing attack would cost more than it protects here.
 
 ## #35
 Two jobs, two keys: idempotence must follow what the investigator chose to resend, and the mint must follow what custody cannot vary.

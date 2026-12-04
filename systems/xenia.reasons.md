@@ -91,6 +91,8 @@ instructions" is kept as a sentence and nothing more. A GitHub file is
 read at the commit its ref resolves to at that moment, so the commit
 the copy records is the one its words came from.
 
+Commissioning names the exact URL, and nothing on a page can make the fetch do anything else.
+
 ## #19
 The built-ins were already routes, hand-wired: each a read or a write,
 through one signed-in context, landing in or leaving from one kind.
