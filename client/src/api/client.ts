@@ -59,6 +59,8 @@ import type {
   ResearchQuestion,
   ResearchStatus,
   Resident,
+  ResidentRuntime,
+  ResidentRuntimeSet,
   RetrievalCount,
   ScheduleToday,
   Session,
@@ -625,6 +627,10 @@ export const api = {
   tokens: () => call<ApiToken[]>('GET', '/v1/tokens'),
   issueToken: (label: string, scope?: 'ops') => call<{ token: string; hash: string; label: string }>('POST', '/v1/tokens', scope ? { label, scope } : { label }),
   revokeToken: (hash: string) => call<void>('DELETE', `/v1/tokens/${encodeURIComponent(hash)}`),
+  // The investigator keys a witness registered (kvasir#25): whose signed requests custody accepts.
+  investigatorKeys: () => call<{ id: string; label: string; active: boolean; registered_at: string }[]>('GET', '/v1/investigator-keys'),
+  registerInvestigatorKey: (label: string, public_key: string) => call<{ id: string; label: string }>('POST', '/v1/investigator-keys', { label, public_key }),
+  retireInvestigatorKey: (id: string) => call<void>('DELETE', `/v1/investigator-keys/${encodeURIComponent(id)}`),
   signUp: (email: string, password: string, code: string | null) =>
     call<{ account_id: string; email: string }>('POST', '/v1/door/sign-up', { email, password, ...(code ? { code } : {}) }),
   me: () =>
@@ -1104,6 +1110,9 @@ export const api = {
     call<{ adapter: string; role: string; token: string }>('POST', `/v1/residents/${residentId}/adapters`, { adapter, role }),
   revokeAdapter: (residentId: string, adapter: string) =>
     call<void>('DELETE', `/v1/residents/${residentId}/adapters/${adapter}`),
+  // What her turns run on (brain#154, #158): the platform, or a runner on the witness's machine; the witness's alone.
+  runtime: (residentId: string) => call<ResidentRuntime>('GET', `/v1/residents/${residentId}/runtime`),
+  setRuntime: (residentId: string, set: ResidentRuntimeSet) => call<ResidentRuntime>('PUT', `/v1/residents/${residentId}/runtime`, set),
   reader: (residentId: string) => call<ReaderSites>('GET', `/v1/residents/${residentId}/reader`),
   setReader: (residentId: string, scrape: string[], research: string[]) =>
     call<ReaderSites>('PUT', `/v1/residents/${residentId}/reader`, { scrape, research }),

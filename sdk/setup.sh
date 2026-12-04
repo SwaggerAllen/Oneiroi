@@ -8,14 +8,18 @@
 #   bash <(curl -fsSL <oneiroi>/setup.sh) writer --slug <slug> --resident <id>
 #   bash <(curl -fsSL <oneiroi>/setup.sh) reader --slug <slug> --resident <id> \
 #     [--substack <handle>] [--email <address>]
+#   bash <(curl -fsSL <oneiroi>/setup.sh) runner --slug <slug> --resident <id>
 #
-# Downloads the kit (the Claude Code plugin, its marketplace, the reader)
-# from the same Oneiroi into ~/.oneiroi/kit, then runs the one asked for:
+# Downloads the kit (the Claude Code plugin, its marketplace, the reader,
+# the runner) from the same Oneiroi into ~/.oneiroi/kit, then runs the
+# one asked for:
 #
 #   writer  her writing room, ~/Oneiroi/<slug>-writing, under her own
 #           Claude Code configuration (~/.claude-<slug>): sdk/claude-code/writer.sh
 #   reader  her reader, ~/.oneiroi/readers/<slug>, with its own jobs:
 #           sdk/reader/install.sh
+#   runner  her runner, ~/.oneiroi/runners/<slug>, taking her turns on
+#           this Mac's Claude subscription (dioscuri#12): sdk/runner/install.sh
 #
 # The token is asked for without echo when it is needed (the one shown
 # on Connections), or taken from ONEIROI_TOKEN; never an argument.
@@ -42,7 +46,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-case "$what" in writer | reader) ;; *) die "say writer or reader first" ;; esac
+case "$what" in writer | reader | runner) ;; *) die "say writer, reader or runner first" ;; esac
 [ -n "$SLUG" ] && [ -n "$RESIDENT" ] || die "--slug and --resident are both needed"
 printf '%s' "$SLUG" | grep -Eq '^[a-z][a-z0-9-]{1,39}$' || die "--slug is the resident's slug"
 for tool in curl tar jq claude; do
@@ -67,5 +71,9 @@ case "$what" in
   reader)
     exec bash "$KIT/sdk/reader/install.sh" --name "$SLUG" --url "$URL" --resident "$RESIDENT" \
       --substack "$SUBSTACK" --email "$EMAIL"
+    ;;
+  runner)
+    [ -f "$KIT/sdk/runner/install.sh" ] || die "the kit from $URL has no runner yet"
+    exec bash "$KIT/sdk/runner/install.sh" --name "$SLUG" --url "$URL" --resident "$RESIDENT"
     ;;
 esac

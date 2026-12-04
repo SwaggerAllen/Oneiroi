@@ -7,7 +7,9 @@ defmodule OneiroiWeb.ResidentChannel do
   to replay. After that each projected change arrives as a `notice`:
   `{kind, stream, ref, position}`, never the record itself; and the bell's
   list, computed once a burst of them, arrives whole as `needs_you`
-  (brain#94), so the client never reads it again for a notice.
+  (brain#94), so the client never reads it again for a notice. Her
+  runner going online or offline arrives as `runner`, `{online,
+  last_seen_at}` (brain#158).
   """
   use Phoenix.Channel
 
@@ -22,6 +24,7 @@ defmodule OneiroiWeb.ResidentChannel do
     if resident_id in Oneiroi.Gaia.witnessed_residents(account_id) do
       :ok = PubSub.subscribe(:apsu, :notices)
       :ok = PubSub.subscribe(:brain, :needs_you)
+      :ok = PubSub.subscribe(:brain, :runner)
       :ok = Oneiroi.Brain.watch_needs_you(resident_id)
       if is_integer(params["since"]), do: send(self(), {:replay, params["since"]})
       # The client build served (apsu#35): a page that hears another than
@@ -46,9 +49,11 @@ defmodule OneiroiWeb.ResidentChannel do
   def handle_info({:oneiroi, topic, _payload, _trace} = envelope, socket) do
     resident_id = socket.assigns.resident_id
     bell? = topic == PubSub.topic(:brain, :needs_you)
+    runner? = topic == PubSub.topic(:brain, :runner)
 
     case PubSub.receive(envelope) do
       {^resident_id, entries} when bell? -> push(socket, "needs_you", %{entries: entries})
+      {^resident_id, state} when runner? -> push(socket, "runner", state)
       {^resident_id, notice} -> push(socket, "notice", notice)
       _another_resident -> :ok
     end

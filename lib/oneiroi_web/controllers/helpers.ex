@@ -57,6 +57,11 @@ defmodule OneiroiWeb.Controllers.Helpers do
   # part of this list until it was gathered here, every status as it was.
   @statuses %{
     agathos_daimon_not_witnessed: 404,
+    brain_runner_lease_lapsed: 409,
+    brain_runner_no_such_turn: 404,
+    brain_runner_not_runner: 403,
+    brain_runner_offline: 409,
+    brain_runner_turn_stopped: 409,
     ethos_no_such_commitment: 404,
     ethos_no_such_habit: 404,
     eunomia_no_such_card: 404,

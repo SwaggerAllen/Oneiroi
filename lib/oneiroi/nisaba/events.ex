@@ -17,8 +17,12 @@ defmodule Oneiroi.Nisaba.Events do
     # `estimated` marks a cost the provider did not report (spec §6.11:
     # "or the list-price estimate, marked"); `ref` is the call's own id,
     # minted at the command edge, so a record is one row and never two.
+    # `runtime`, what ran the turn, from version 2 (brain#159): `runner`
+    # for a turn a runner answered on her witness's machine, priced at the
+    # catalog's API price and counted as any call (brain#160); nil on an
+    # older line, which was the platform's.
     use Oneiroi.Event,
-      version: 1,
+      version: 2,
       fields: [
         :id,
         :ref,
@@ -27,8 +31,10 @@ defmodule Oneiroi.Nisaba.Events do
         :prompt_tokens,
         :completion_tokens,
         :cost_nanos,
-        :estimated
-      ]
+        :estimated,
+        :runtime
+      ],
+      added: [:runtime]
   end
 
   defmodule BudgetExceeded do

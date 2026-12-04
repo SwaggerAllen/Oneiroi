@@ -19,7 +19,14 @@ is reported too. Names only; where each goes is in the steps below.
 ```oneiroi:required-env
 APSU_SECRET_KEY_BASE   # the endpoint's cookie-signing secret, 64 bytes or more
 APSU_VAULT_KEY         # 32 random bytes, base64: what secrets at rest are encrypted under
+KVASIR_CUSTODY_DATABASE_URL    # custody's own login, role kvasir_custody (kvasir#17), or shared
+KVASIR_GATE_DATABASE_URL       # the release gate's own login, role kvasir_gate, or shared
+KVASIR_MAILBOX_DATABASE_URL    # the mailbox system's own login, role kvasir_mailbox, or shared
+KVASIR_MINT_DATABASE_URL       # the mint authority's own login, role kvasir_mint, or shared
+KVASIR_REGISTRY_DATABASE_URL   # the credential registry's own login, role kvasir_registry, or shared
 ```
+
+Each `KVASIR_*_DATABASE_URL` is a login the migration `20261204000300_kvasir_logins` creates without a password: set one with `ALTER ROLE kvasir_<component> PASSWORD '...'` as the owner, then give its URL on the same host and database as `DATABASE_URL` (`systems/kvasir.md`, the ops steps). `shared` keeps a component on the application's own pool, as dev and the suite do.
 
 `DATABASE_URL` and `RENDER_EXTERNAL_URL` are deliberately absent: both
 are declared `external: true` because Render supplies them under names

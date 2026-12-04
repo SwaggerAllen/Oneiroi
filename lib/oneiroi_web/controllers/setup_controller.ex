@@ -16,7 +16,13 @@ defmodule OneiroiWeb.SetupController do
 
   # What the kit carries, relative to the source root: the plugin, its
   # marketplace listing, the reader and the bootstrap itself.
-  @kit ["sdk/claude-code", "sdk/reader", "sdk/setup.sh", ".claude-plugin/marketplace.json"]
+  @kit [
+    "sdk/claude-code",
+    "sdk/reader",
+    "sdk/runner",
+    "sdk/setup.sh",
+    ".claude-plugin/marketplace.json"
+  ]
   @skipped ~r{(^|/)(__pycache__|node_modules|fixtures|log|state|work)(/|$)|\.pyc$}
 
   operation(:script,

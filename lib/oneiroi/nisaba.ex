@@ -315,6 +315,17 @@ defmodule Oneiroi.Nisaba do
     do: Ledgers.call(resident_id, purpose, request, actor)
   )
 
+  @doc "A runner's turn on the ledger (brain#159, #160): the exact model that ran, the tokens its backend reported, priced at the catalog's API price, runtime `runner`."
+  @spec record_runner(String.t(), atom(), String.t(), map(), non_neg_integer(), Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(record_runner(resident_id, purpose, model, usage, cost_nanos, actor),
+    do: Ledgers.record_runner(resident_id, purpose, model, usage, cost_nanos, actor)
+  )
+
+  @doc "Whether a turn under `purpose` may run now, by her budget line or the lapse's policy: `:ok` or the budget's stop."
+  @spec check_budget(String.t(), atom()) :: :ok | {:error, term()}
+  defexport(check_budget(resident_id, purpose), do: Ledgers.check_budget(resident_id, purpose))
+
   @doc "The same call, streaming each delta of the reply to `sink` before the recorded result returns."
   @spec stream(
           String.t(),

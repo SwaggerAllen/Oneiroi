@@ -259,3 +259,22 @@ export const unreadDot = style({
 
 /** A workspace's name under hers in the header (her succession, client#22): the presence line's face. */
 export const workspaceLine = style({ font: `500 10px ${font.mono}`, letterSpacing: '0.03em', color: vars.color.textFaint, textTransform: 'uppercase' });
+
+// Her runner's chip (brain#158, dioscuri#12): online, offline since when,
+// or at its plan's limit, with what it holds; the presence line's size.
+export const runnerChip = style({
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: 5,
+  font: `500 10px ${font.mono}`,
+  letterSpacing: '0.03em',
+  color: vars.color.textMuted,
+  textTransform: 'uppercase',
+  whiteSpace: 'nowrap',
+});
+
+export const runnerDot = styleVariants({
+  online: { width: 6, height: 6, borderRadius: radius.pill, background: status.ok, flex: 'none' },
+  limited: { width: 6, height: 6, borderRadius: radius.pill, background: status.warn, flex: 'none' },
+  offline: { width: 6, height: 6, borderRadius: radius.pill, background: status.error, flex: 'none' },
+});

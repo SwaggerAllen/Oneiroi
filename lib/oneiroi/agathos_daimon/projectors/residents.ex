@@ -84,6 +84,7 @@ defmodule Oneiroi.AgathosDaimon.Projectors.Residents do
   fold(%Events.ModelPinChanged{} = e, m, &Runtime.fold(&1, e, m))
   fold(%Events.ModelChangeTold{} = e, m, &Runtime.fold(&1, e, m))
   fold(%Events.TimezoneSet{} = e, m, &Runtime.fold(&1, e, m))
+  fold(%Events.RuntimeSet{} = e, m, &Runtime.fold(&1, e, m))
   fold(%Events.AdapterRegistered{} = e, m, &Runtime.fold(&1, e, m))
   fold(%Events.AdapterRevoked{} = e, m, &Runtime.fold(&1, e, m))
 

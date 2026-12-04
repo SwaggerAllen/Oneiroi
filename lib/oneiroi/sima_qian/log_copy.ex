@@ -506,9 +506,13 @@ defmodule Oneiroi.SimaQian.LogCopy do
   @doc "Every resident table: those whose row policy reads `oneiroi.resident_id`."
   @spec resident_tables() :: [String.t()]
   def resident_tables do
+    # Kvasir's tables are walled off from the application (kvasir#33):
+    # none is event-sourced, so a fork holds no row of them, and the
+    # application could not clear one if it did.
     Scope.platform(fn ->
       rq(
-        "SELECT DISTINCT tablename FROM pg_policies WHERE qual LIKE '%oneiroi.resident_id%' ORDER BY tablename",
+        "SELECT DISTINCT tablename FROM pg_policies WHERE qual LIKE '%oneiroi.resident_id%' " <>
+          "AND tablename NOT LIKE 'kvasir\\_%' ORDER BY tablename",
         []
       ).rows
     end)

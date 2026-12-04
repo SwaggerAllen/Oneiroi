@@ -21,7 +21,8 @@ config :oneiroi, :components, [
   Oneiroi.Seshat,
   Oneiroi.Glitnir,
   Oneiroi.Ethos,
-  Oneiroi.Xenia
+  Oneiroi.Xenia,
+  Oneiroi.Kvasir
 ]
 
 # One event log, Postgres in every environment (plan P0.2); named here

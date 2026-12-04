@@ -16,6 +16,7 @@ import { TabBar } from './TabBar';
 import { SuccessionTabs } from '../succession/Tabs';
 import { SuccessionHeaderEnd } from '../succession/Menu';
 import { useWide } from './useWide';
+import { runnerChip, useRuntime } from './runner';
 
 export interface ShellProps {
   residentId: string;
@@ -81,6 +82,8 @@ export function Shell({ residentId, residentName, waiting, failing = false, onRe
   // a push changes one pane, not the view: only the narrow layout slides.
   const [active, setActive] = useState<HTMLElement | null>(null);
   usePushSlide(active, stacks[tab].length, !wide);
+  // Her runner, when her turns run on one (brain#158): never the house's.
+  const runtime = useRuntime(house ? null : residentId);
 
   return (
     <div className={css.root}>
@@ -92,6 +95,7 @@ export function Shell({ residentId, residentName, waiting, failing = false, onRe
         onSubject={() => setOverlay('subject')}
         onBell={() => setOverlay('bell')}
         onSettings={() => setOverlay('settings')}
+        runner={work ? null : runnerChip(runtime.data)}
         // Her succession is a workspace of hers (client#22): its own line and its own menu.
         workspace={page === 'succession' ? { line: 'Succession', end: <SuccessionHeaderEnd /> } : undefined}
       />

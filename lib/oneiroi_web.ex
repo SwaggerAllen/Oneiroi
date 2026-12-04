@@ -16,6 +16,7 @@ defmodule OneiroiWeb do
       Oneiroi.Brain,
       Oneiroi.Eunomia,
       Oneiroi.Glitnir,
+      Oneiroi.Kvasir,
       Oneiroi.Seshat,
       Oneiroi.HuginnMuninn,
       Oneiroi.Janus,

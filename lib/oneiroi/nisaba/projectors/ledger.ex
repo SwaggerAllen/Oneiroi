@@ -50,6 +50,7 @@ defmodule Oneiroi.Nisaba.Projectors.Ledger do
         completion_tokens: e.completion_tokens,
         cost_nanos: e.cost_nanos,
         estimated: e.estimated,
+        runtime: e.runtime || "platform",
         at: e.at
       },
       on_conflict: :nothing,

@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# A fake claude for the runner's test: `--version` prints one; any other
+# run records its arguments, stdin, folder and CLAUDE_CONFIG_DIR under
+# $FAKE_CLAUDE_OUT, then plays $FAKE_CLAUDE_STREAM a line at a time (a
+# line `#sleep N` waits), writes $FAKE_CLAUDE_STDERR to stderr and exits
+# with $FAKE_CLAUDE_EXIT.
+set -u
+if [ "${1:-}" = --version ]; then
+  echo "9.9.9 (Claude Code)"
+  exit 0
+fi
+printf '%s\n' "$@" > "$FAKE_CLAUDE_OUT/args"
+cat > "$FAKE_CLAUDE_OUT/stdin"
+pwd > "$FAKE_CLAUDE_OUT/cwd"
+printf '%s' "${CLAUDE_CONFIG_DIR:-}" > "$FAKE_CLAUDE_OUT/config_dir"
+prev=""
+for a in "$@"; do
+  [ "$prev" = --system-prompt-file ] && cp "$a" "$FAKE_CLAUDE_OUT/system"
+  prev="$a"
+done
+while IFS= read -r line; do
+  case "$line" in
+    "#sleep "*) sleep "${line#\#sleep }" ;;
+    *) printf '%s\n' "$line" ;;
+  esac
+done < "$FAKE_CLAUDE_STREAM"
+touch "$FAKE_CLAUDE_OUT/finished"
+[ -n "${FAKE_CLAUDE_STDERR:-}" ] && printf '%s\n' "$FAKE_CLAUDE_STDERR" >&2
+exit "${FAKE_CLAUDE_EXIT:-0}"

@@ -104,7 +104,22 @@ clipboard, or "Couldn't copy; select it" when the browser refuses
     never the token, which the script asks for), then what to do once it
     has run. The reader takes her Substack handle and address,
     optional, into its command. One already set up says since when and
-    offers to set it up again, which replaces its token;
+    offers to set it up again, which replaces its token. A third, the
+    **Runner** (dioscuri#12, brain#155), the same way: `runner` as the
+    runner role, `setup.sh runner …`, then sign in to Claude once in the
+    runner's own configuration and load its job;
+  - **Where her turns run** (brain#154, #158), her witness's alone
+    (`runtime`, `setRuntime`; a refused read shows nothing): the
+    platform or the runner on your Mac, as two radio buttons, the
+    runner disabled with the server's reason when her model is not
+    Anthropic's; the runner's state in words (online, offline since
+    when, holding N, limited until when); the backend (Claude Code;
+    ChatGPT shown, not yet offered); and what happens while the runner
+    is offline, one of two (the witness, 2026-12-03): **Don't accept**
+    (her chat takes no messages and her turns wait) or **Fall back to
+    the platform**. Not built: spend shows runner turns' equivalent
+    cost as the subscription's on the Ledger, which reads the server's
+    lines as they come;
   - what holds a token for her (xenia#11): connected adapters with their
     role in words, revoke on a second tap; "Connect something new" with
     a name and a role (brain, reader, worker) issues a token shown once
@@ -225,6 +240,7 @@ clipboard, or "Couldn't copy; select it" when the browser refuses
 | Routes | `setProfile`, `revokeProfile`, `restoreProfile` | Profiles, keys and connections |
 | Connections | `adapters`, `registerAdapter`, `revokeAdapter` | Profiles, keys and connections |
 | On your Mac | `adapters`, `registerAdapter` | Profiles, keys and connections |
+| Where her turns run | `runtime`, `setRuntime` | Profiles, keys and connections |
 | Connections | `reader`, `setReader`, `research`, `askResearch` | Profiles, keys and connections |
 | Your name | `me` (name, folder), `nameWitness` | Profiles, keys and connections |
 | GitHub token | `me` (github), `storeGithubToken`, `revokeGithubToken` | Profiles, keys and connections |

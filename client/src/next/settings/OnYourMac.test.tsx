@@ -35,6 +35,19 @@ describe('on your Mac (dioscuri#8)', () => {
     expect(command).not.toContain('tok-123');
   });
 
+  it("makes the runner its own token, of the runner's role, and gives the runner's command (dioscuri#12)", async () => {
+    vi.spyOn(api, 'adapters').mockResolvedValue([]);
+    const register = vi.spyOn(api, 'registerAdapter').mockResolvedValue({ adapter: 'runner', role: 'runner', token: 'tok-run' });
+    card('wren', 'r9');
+    const runner = await screen.findByRole('region', { name: 'Runner' });
+    fireEvent.click(within(runner).getByRole('button', { name: 'Set up the runner' }));
+    await waitFor(() => expect(register).toHaveBeenCalledWith('r9', 'runner', 'runner'));
+    const command = within(runner).getByLabelText('Runner command').textContent ?? '';
+    expect(command).toBe(`bash <(curl -fsSL ${window.location.origin}/setup.sh) runner --slug wren --resident r9`);
+    expect(command).not.toContain('tok-run');
+    expect(within(runner).getByText(/sign in to Claude once in its own configuration/)).toBeTruthy();
+  });
+
   it("the reader's command carries her handle; one already set up says so and offers to set it up again", async () => {
     vi.spyOn(api, 'adapters').mockResolvedValue([{ adapter: 'scrape', role: 'reader', registered_at: '2026-11-04T10:00:00Z', revoked_at: null }]);
     const register = vi.spyOn(api, 'registerAdapter').mockResolvedValue({ adapter: 'scrape', role: 'reader', token: 'tok-r' });
