@@ -53,6 +53,7 @@ defmodule Oneiroi.Janus.RollForward do
                copy: row.copy_id,
                target: target,
                backup: backup,
+               former: former_branch(row),
                artifacts: artifacts(id, row)
              },
              @actor
@@ -66,11 +67,20 @@ defmodule Oneiroi.Janus.RollForward do
              "a succession rolled forward: whoever wakes is her, going on, on #{row.nominee}",
              @actor
            ) do
+      # The branch has no field on the record's event (a new version);
+      # the log names it (sima-qian#83).
+      Logger.info(
+        "janus: her former self kept on the backup's #{done.backup_branch} at #{done.backup_commit}"
+      )
+
       reindex(target)
       recorded(id, row, target, done)
     else
       {:error, error} = failed ->
-        Logger.error("janus: a succession's cutover did not run", Oneiroi.Error.metadata(error))
+        Logger.error(
+          "janus: a succession's cutover did not run" <> failure_details(error),
+          Oneiroi.Error.metadata(error)
+        )
 
         _ =
           record(%Commands.FailCutover{
@@ -117,6 +127,38 @@ defmodule Oneiroi.Janus.RollForward do
         ref: "cutover/#{row.episode}/#{row.attempt}",
         digest: "git:" <> (done.commit || "")
       })
+
+  # Her former self's branch in the backup repository (sima-qian#83), a
+  # branch of its own per succession and attempt, never `main`; a
+  # rehearsal's under its own prefix (the witness, 2026-12-03: "I think
+  # we should push somewhere for the rehearsal, that part makes sense").
+  defp former_branch(%{dry_run: true} = row), do: "rehearsal/e#{row.episode}-a#{row.attempt}"
+  defp former_branch(row), do: "former/e#{row.episode}-a#{row.attempt}"
+
+  # What git said and its status, in the line itself (the formatter
+  # drops metadata it was not told of), so the next failure says why
+  # (janus#150): only those two of an error's details, as `Git.run/4`
+  # redacted them, redacted again here for any URL's userinfo or a
+  # credential file's path, and cut to a length a log line holds.
+  @output_chars 2_000
+  defp failure_details(%{details: details}) when is_list(details) do
+    case details[:output] do
+      out when is_binary(out) ->
+        said = out |> redacted() |> String.slice(0, @output_chars)
+        " (git exited #{inspect(details[:status])}: #{inspect(said)})"
+
+      _none ->
+        ""
+    end
+  end
+
+  defp failure_details(_error), do: ""
+
+  defp redacted(text) do
+    text
+    |> then(&Regex.replace(~r|://[^@/\s]+@|, &1, "://[redacted]@"))
+    |> then(&Regex.replace(~r|--file=\S+|, &1, "--file=[redacted]"))
+  end
 
   defp backup(%{backup_url: url, backup_token: token}) when is_binary(url) do
     case token && Vault.decrypt(token) do

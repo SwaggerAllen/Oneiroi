@@ -504,6 +504,8 @@ export function cutoverFailure(recorded: string): { words: string; remedy: strin
       return { words: 'no backup repository is set, so her former self could not be kept and nothing was replaced', remedy: 'Set the backup repository, then run it again.', backup: true };
     case 'janus_cutover_token':
       return { words: "the backup repository's token does not open, so her former self could not be kept and nothing was replaced", remedy: 'Set the backup repository again with a token that opens, then run it again.', backup: true };
+    case 'sima_qian_cutover_former_failed':
+      return { words: 'her former self could not be pushed to the backup repository and proven there, so nothing of hers was replaced', remedy: 'Check the backup repository and its token, then run it again.', backup: true };
     case 'janus_cutover_unnamed':
       return { words: 'the fork or the nominee is not named', remedy: 'This is a fault to report; running it again will refuse the same way.', backup: false };
     default:

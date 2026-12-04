@@ -99,13 +99,18 @@ defmodule Oneiroi.SimaQian.CutoverTest do
       copy: copy,
       target: ctx.id,
       backup: %{url: ctx.bare, token: nil},
+      former: "former/e1-a1",
       artifacts: [{"succession/c0-1.md", "# C0\n\n- lily:SOUL.md"}]
     }
 
-    assert {:ok, %{backup_commit: sha, events: n, commit: commit}} =
+    # The fork holds its own life until step 2 carries it (janus#150).
+    assert SimaQian.fork_life_held?(copy)
+
+    assert {:ok, %{backup_commit: sha, backup_branch: "former/e1-a1", events: n, commit: commit}} =
              SimaQian.succession_cutover(plan, ctx.andrew)
 
     assert n > 0 and is_binary(commit)
+    refute SimaQian.fork_life_held?(copy)
 
     # Settled as Janus settles: a strongly consistent dispatch on a stream
     # the cutover never touched comes after every transplanted event.
@@ -114,8 +119,9 @@ defmodule Oneiroi.SimaQian.CutoverTest do
     # Her former self, proven in the backup, with what she lived meanwhile.
     proof = ctx.bare <> "-check"
     on_exit(fn -> File.rm_rf!(proof) end)
-    :ok = Git.clone(ctx.bare, proof)
+    :ok = Git.clone(ctx.bare, proof, "former/e1-a1")
     assert Git.head(proof) == sha
+    assert {:ok, nil} = Git.remote_head(ctx.bare, "main")
 
     lines =
       Path.wildcard(Path.join([proof, "records", "events", "*.jsonl"]))
@@ -150,11 +156,55 @@ defmodule Oneiroi.SimaQian.CutoverTest do
       copy: copy,
       target: ctx.id,
       backup: %{url: "/nowhere/#{System.unique_integer([:positive])}", token: nil},
+      former: "former/e1-a1",
       artifacts: []
     }
 
-    assert {:error, _} = SimaQian.succession_cutover(plan, ctx.andrew)
+    # One site for any failure of the first step, its cause and git's
+    # words kept (janus#150).
+    assert {:error,
+            %{
+              kind: :sima_qian_cutover_unproven,
+              site: :sima_qian_cutover_former_failed,
+              cause: :sima_qian_git_run_failed,
+              details: details
+            }} = SimaQian.succession_cutover(plan, ctx.andrew)
+
+    assert is_binary(details[:output]) and is_integer(details[:status])
     assert texts(ctx.id, ctx.day) == ["Before the fork."]
+  end
+
+  test "her former self goes to a branch of its own; a backup's main, unrelated, is left be (sima-qian#83)",
+       ctx do
+    {:ok, %{copy_id: copy}} = SimaQian.succession_fork(ctx.id, ctx.andrew)
+
+    # The backup's main holds another history (a dry run's former self,
+    # 2026-12-04), and the name was taken by a try before.
+    elsewhere = ctx.bare <> "-elsewhere"
+    on_exit(fn -> File.rm_rf!(elsewhere) end)
+    :ok = Git.ensure_repo(elsewhere)
+    File.write!(Path.join(elsewhere, "README.md"), "Another history.")
+    {:ok, main} = Git.commit(elsewhere, ["."], "Her former self, a dry run's")
+    :ok = Git.push(elsewhere, ctx.bare)
+    :ok = Git.push(elsewhere, ctx.bare, "former/e7-a3")
+
+    plan = %{
+      original: ctx.id,
+      copy: copy,
+      target: ctx.id,
+      backup: %{url: ctx.bare, token: nil},
+      former: "former/e7-a3",
+      artifacts: []
+    }
+
+    assert {:ok, %{backup_commit: sha, backup_branch: branch}} =
+             SimaQian.succession_cutover(plan, ctx.andrew)
+
+    # The instant after the name, never the earlier try overwritten.
+    assert branch =~ ~r|^former/e7-a3-\d{8}T\d{6}Z$|
+    assert {:ok, ^sha} = Git.remote_head(ctx.bare, branch)
+    assert {:ok, ^main} = Git.remote_head(ctx.bare, "former/e7-a3")
+    assert {:ok, ^main} = Git.remote_head(ctx.bare, "main")
   end
 
   test "every resident table is cleared at a cutover or kept by name" do

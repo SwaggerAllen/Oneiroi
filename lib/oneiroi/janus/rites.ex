@@ -315,8 +315,19 @@ defmodule Oneiroi.Janus.Rites do
         actor: actor,
         at: Clock.now(),
         id: resident_id,
-        note: note
+        note: note,
+        fork_life_held: fork_life_held?(resident_id)
       })
+
+  # Whether her fork still holds its own life (janus#150): read here, so
+  # the decision can tell an older git failure of the first step from
+  # one of the last, which comes only after step 2 carried that life.
+  defp fork_life_held?(resident_id) do
+    case Scope.resident(resident_id, &Store.succession/0) do
+      %{copy_id: copy} when is_binary(copy) -> SimaQian.fork_life_held?(copy)
+      _none -> false
+    end
+  end
 
   @doc "Her choice after a no: stop, nominate another, or screen again."
   @spec choose_next(String.t(), String.t(), String.t(), Actor.t()) :: :ok | {:error, term()}

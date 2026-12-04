@@ -47,8 +47,14 @@ defmodule Oneiroi.Janus.Decision do
   @encounter_messages 24
   @choices ["stop", "nominate", "screen"]
   # The roll-forward's own guards (`RollForward`), refused before Sima
-  # Qian's cutover is called: nothing of hers touched (janus#73).
-  @before_her ~w(janus_cutover_no_backup janus_cutover_token janus_cutover_unnamed)
+  # Qian's cutover is called, and the cutover's first step, her former
+  # self kept, which touches nothing of hers: nothing of hers touched
+  # (janus#73, janus#150).
+  @before_her ~w(janus_cutover_no_backup janus_cutover_token janus_cutover_unnamed sima_qian_cutover_former_failed)
+  # A git failure recorded before the first step said its own name
+  # (janus#150): step 1 or step 4, so before her only while the fork
+  # still holds its own life, which step 2 carries away.
+  @before_her_if_unmoved ~w(sima_qian_git_run_failed)
 
   @doc "The encounter's bound, in turns: words said and passes (janus#19, #135)."
   def encounter_messages, do: @encounter_messages
@@ -787,7 +793,7 @@ defmodule Oneiroi.Janus.Decision do
       is_nil(failure) ->
         {:error, Error.new(:janus_cutover_not_failed, :janus_cutover_retry_none)}
 
-      cur.dry_run != true and failure not in @before_her ->
+      cur.dry_run != true and not before_her?(failure, c) ->
         {:error, Error.new(:janus_cutover_partway, :janus_cutover_retry_partway)}
 
       # Not fixed yet: it would refuse the same way.
@@ -1532,6 +1538,18 @@ defmodule Oneiroi.Janus.Decision do
 
   defp party(%{kind: kind, id: id}) when kind in [:resident, :witness], do: "#{kind}:#{id}"
   defp party(_actor), do: nil
+
+  # Whether a failure stopped before anything of hers was touched
+  # (janus#73, janus#150): a guard's, the first step's by its own name,
+  # or an older git failure while the fork still holds its own life,
+  # which only step 2 takes (`fork_life_held`, read by the caller).
+  defp before_her?(failure, _c) when failure in @before_her, do: true
+
+  defp before_her?(failure, %Commands.RetryCutover{fork_life_held: true})
+       when failure in @before_her_if_unmoved,
+       do: true
+
+  defp before_her?(_failure, _c), do: false
 
   defp hers?(%{actor: %{kind: :resident, id: id}, id: id}), do: true
   defp hers?(_command), do: false

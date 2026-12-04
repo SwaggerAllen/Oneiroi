@@ -410,8 +410,10 @@ defmodule Oneiroi.Janus.Commands do
     use Oneiroi.Command, fields: [:id, :reason]
   end
 
+  # `fork_life_held` is read, never asked: whether the fork still holds
+  # its own life, so a cutover's step 2 never ran (janus#150).
   defmodule RetryCutover do
-    use Oneiroi.Command, decision: true, fields: [:id]
+    use Oneiroi.Command, decision: true, fields: [:id, :fork_life_held]
   end
 
   defmodule RecordDiscard do
