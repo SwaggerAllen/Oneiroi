@@ -121,33 +121,7 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Memory do
     )
   end)
 
-  fold(%Events.HouseLetterSent{} = e, _metadata, fn multi ->
-    Multi.insert(
-      multi,
-      :house_letter,
-      %HouseLetter{
-        resident_id: e.id,
-        number: e.number,
-        from_name: e.from,
-        from_session: e.from_session,
-        to_name: e.to,
-        to_session: Map.get(e, :to_session),
-        in_reply_to: e.in_reply_to,
-        text: e.text,
-        keepsake: e.keepsake,
-        link: Map.get(e, :link),
-        turn_ref: Map.get(e, :turn_ref),
-        labels: Map.get(e, :labels),
-        sealed: Map.get(e, :sealed) == true,
-        parties: Map.get(e, :parties),
-        quiet: Map.get(e, :quiet) == true,
-        by_kind: actor_field(e.actor, :kind),
-        sent_at: e.at
-      },
-      on_conflict: :nothing,
-      conflict_target: [:resident_id, :number]
-    )
-  end)
+  fold(%Events.HouseLetterSent{} = e, _metadata, fn multi -> letter_sent(multi, e) end)
 
   # A derivation replaces the record's derived row, never the copy its
   # own event kept (kumbukumbu#101).
@@ -206,24 +180,7 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Memory do
     )
   end)
 
-  # A read adds the reader's name to each letter's list and keeps the
-  # first instant any conversation read it.
-  fold(%Events.HouseLettersRead{} = e, _metadata, fn multi ->
-    Multi.update_all(
-      multi,
-      :house_letters_read,
-      from(l in HouseLetter,
-        where: l.resident_id == ^e.id and l.number in ^e.numbers,
-        update: [
-          set: [
-            read_by: fragment("array_append(?, ?)", l.read_by, ^e.by),
-            read_at: fragment("coalesce(?, ?)", l.read_at, ^e.at)
-          ]
-        ]
-      ),
-      []
-    )
-  end)
+  fold(%Events.HouseLettersRead{} = e, _metadata, fn multi -> letters_read(multi, e) end)
 
   fold(%Events.RevisionDeclined{} = e, _metadata, fn multi ->
     Multi.update_all(
@@ -285,6 +242,68 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Memory do
       )
     )
   end)
+
+  # ---- house letters (kumbukumbu#44), the fold's own steps ----
+
+  @doc """
+  The row a `HouseLetterSent` folds to, added to `multi` under `key`: the
+  fold above, and the operator's re-fold of one resident's letters from
+  her memory stream (`LetterRepair`, kumbukumbu#130), so the two write
+  exactly the same row.
+  """
+  @spec letter_sent(Multi.t(), struct(), term()) :: Multi.t()
+  def letter_sent(multi, %Events.HouseLetterSent{} = e, key \\ :house_letter) do
+    Multi.insert(
+      multi,
+      key,
+      %HouseLetter{
+        resident_id: e.id,
+        number: e.number,
+        from_name: e.from,
+        from_session: e.from_session,
+        to_name: e.to,
+        to_session: Map.get(e, :to_session),
+        in_reply_to: e.in_reply_to,
+        text: e.text,
+        keepsake: e.keepsake,
+        link: Map.get(e, :link),
+        turn_ref: Map.get(e, :turn_ref),
+        labels: Map.get(e, :labels),
+        sealed: Map.get(e, :sealed) == true,
+        parties: Map.get(e, :parties),
+        quiet: Map.get(e, :quiet) == true,
+        by_kind: actor_field(e.actor, :kind),
+        sent_at: e.at
+      },
+      on_conflict: :nothing,
+      conflict_target: [:resident_id, :number]
+    )
+  end
+
+  @doc """
+  A `HouseLettersRead`, added to `multi` under `key`: the reader's name
+  appended to each letter's list, and the first instant any conversation
+  read it kept. Not idempotent (folded twice, the name is there twice),
+  which is why the re-fold leaves to this projector every event it has
+  not folded yet (kumbukumbu#130).
+  """
+  @spec letters_read(Multi.t(), struct(), term()) :: Multi.t()
+  def letters_read(multi, %Events.HouseLettersRead{} = e, key \\ :house_letters_read) do
+    Multi.update_all(
+      multi,
+      key,
+      from(l in HouseLetter,
+        where: l.resident_id == ^e.id and l.number in ^e.numbers,
+        update: [
+          set: [
+            read_by: fragment("array_append(?, ?)", l.read_by, ^e.by),
+            read_at: fragment("coalesce(?, ?)", l.read_at, ^e.at)
+          ]
+        ]
+      ),
+      []
+    )
+  end
 
   defp accept_proposal(multi, %{proposal_ref: nil}), do: multi
 

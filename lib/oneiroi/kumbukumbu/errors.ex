@@ -129,6 +129,9 @@ defmodule Oneiroi.Kumbukumbu.Errors do
        "a react is one emoji, or a short run of them, on the other party's message in a turn, a house letter that exists, or a document of the library (kumbukumbu#61)",
        remedy:
          "name the conversation and turn, the letter's number, or the document's path, and give an emoji"},
+      {:kumbukumbu_letters_unread,
+       "her memory stream, or the log past the letters projection, could not be read, so her letters were neither verified nor rebuilt; nothing was written (kumbukumbu#130)",
+       remedy: "the platform's; read the cause on the log line and run it again"},
       {:kumbukumbu_dispatch_failed,
        "the command did not complete: the event store failed, or a projection did not catch up in time",
        remedy: "the platform's; retry, and read the cause on the log line"}

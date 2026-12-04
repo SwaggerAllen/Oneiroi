@@ -2,9 +2,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, type Invite, type Platform } from '../../api/client';
-import type { FeedbackReport, SnapshotVerify } from '../../api/types';
+import type { FeedbackReport, LetterRepair, SnapshotVerify } from '../../api/types';
 import { SubjectContext } from '../state/resident';
-import { draftOf, foldLine, matchLine, rebuildLine, skuOf, snapshotLine, standing } from './logic';
+import { draftOf, foldLine, letterLines, matchLine, numberRuns, rebuildLine, skuOf, snapshotLine, standing } from './logic';
 import { Operator } from './Operator';
 
 const platform: Platform = {
@@ -329,6 +329,54 @@ describe('operator logic', () => {
       fireEvent.click(await screen.findByRole('button', { name: 'Rebuild snapshot' }));
       fireEvent.click(screen.getByRole('button', { name: "Rebuild Mira's snapshot" }));
       expect((await screen.findByRole('status')).textContent).toContain('not snapshotted');
+    });
+
+    // apsu#54, kumbukumbu#130: her letters against her memory stream.
+    const letters: LetterRepair = {
+      resident_id: 'r1',
+      mode: 'verify',
+      letters: 2326,
+      reads: 410,
+      left_to_projector: 0,
+      rows_before: 2390,
+      rows_after: 2326,
+      stale: Array.from({ length: 64 }, (_, i) => 2327 + i),
+      missing: [],
+      differing: [],
+      matches: false,
+      ms: 900,
+    };
+
+    it('verifies her letters, naming the rows with no event as runs', async () => {
+      const call = vi.spyOn(api, 'verifyLetters').mockResolvedValue(letters);
+      mount();
+      tab('Residents');
+      fireEvent.click(await screen.findByRole('button', { name: 'Verify letters' }));
+      const shown = await screen.findByRole('status', { name: 'Letters verified' });
+      expect(call).toHaveBeenCalledWith('r1');
+      expect(shown.textContent).toContain('Verified, nothing written: 2390 rows before, 2326 from her memory stream');
+      expect(shown.textContent).toContain('Rows with no event: #2327–#2390');
+      expect(shown.textContent).toContain('2326 letters and 410 reads folded in 900 ms');
+    });
+
+    it('rebuilds her letters only on the second press', async () => {
+      const call = vi.spyOn(api, 'rebuildLetters').mockResolvedValue({ ...letters, mode: 'rebuild' });
+      mount();
+      tab('Residents');
+      fireEvent.click(await screen.findByRole('button', { name: 'Rebuild letters' }));
+      expect(call).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: "Rebuild Mira's letters" }));
+      const shown = await screen.findByRole('status', { name: 'Letters rebuilt' });
+      expect(call).toHaveBeenCalledWith('r1');
+      expect(shown.textContent).toContain('Rebuilt: 2390 rows before');
+    });
+
+    it('says letter numbers as runs, and a clean fold plainly', () => {
+      expect(numberRuns([9, 4, 5, 6, 2])).toBe('#2, #4–#6, #9');
+      expect(numberRuns([])).toBe('none');
+      const clean = letterLines({ ...letters, rows_before: 3, rows_after: 3, stale: [], matches: true, letters: 1, reads: 1, left_to_projector: 1 });
+      expect(clean).toContain('Her rows are her memory stream’s letters');
+      expect(clean[clean.length - 1]).toBe('1 letter and 1 read folded in 900 ms; 1 not yet projected, left to the projector');
     });
 
     it('says each shape in words', () => {

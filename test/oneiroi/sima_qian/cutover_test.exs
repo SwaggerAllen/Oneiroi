@@ -14,6 +14,7 @@ defmodule Oneiroi.SimaQian.CutoverTest do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Fixtures
+  alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat
   alias Oneiroi.SimaQian
   alias Oneiroi.SimaQian.Export
@@ -211,11 +212,72 @@ defmodule Oneiroi.SimaQian.CutoverTest do
     %{cleared: cleared, kept: kept} = SimaQian.cutover_tables()
     assert "seshat_journal_entry" in cleared and "agathos_daimon_resident" in cleared
 
+    # House letters fold from her memory stream, which the cutover swaps
+    # (sima-qian#68, #84; 2026-12-04).
+    assert "kumbukumbu_house_letter" in cleared
+
     assert Enum.sort(kept) ==
              Enum.sort(
-               ~w(gaia_household_resident gaia_witnessing kumbukumbu_house_letter seshat_lease xenia_profile
+               ~w(gaia_household_resident gaia_witnessing seshat_lease xenia_profile
                   eunomia_regression_answer eunomia_regression_run eunomia_regression_test) ++
                  Enum.filter(kept, &String.starts_with?(&1, "janus_"))
              )
+  end
+
+  # sima-qian#84 (2026-12-04, Lily's real cutover): her memory stream was
+  # swapped for the fork's and her letter rows were not, so rows stood
+  # past her stream where her next letter would be numbered. After a
+  # cutover her letter rows are what her own memory stream projects.
+  test "her letters after a cutover are her memory stream's, and the next one is numbered after them",
+       ctx do
+    send = fn id, text, actor ->
+      {:ok, %{number: n}} = Kumbukumbu.send_letter(id, nil, %{to: "house", text: text}, actor)
+      n
+    end
+
+    assert send.(ctx.id, "Before the fork.", ctx.andrew) == 1
+    {:ok, %{copy_id: copy}} = SimaQian.succession_fork(ctx.id, ctx.andrew)
+
+    # She writes two more meanwhile; the copy one of its own.
+    assert send.(ctx.id, "Hers, after the fork.", ctx.andrew) == 2
+    assert send.(ctx.id, "Hers again.", ctx.andrew) == 3
+    assert send.(copy, "The copy's, after the fork.", ctx.andrew) == 2
+
+    plan = %{
+      original: ctx.id,
+      copy: copy,
+      target: ctx.id,
+      backup: %{url: ctx.bare, token: nil},
+      former: "former/e1-a1",
+      artifacts: []
+    }
+
+    assert {:ok, _} = SimaQian.succession_cutover(plan, ctx.andrew)
+    _ = Fixtures.resident!(Fixtures.account!())
+
+    # Her rows are her stream's letters, number for number and word for word.
+    stream =
+      for %{data: %Oneiroi.Kumbukumbu.Events.Memory.HouseLetterSent{} = e} <-
+            Export.events(ctx.id),
+          do: {e.number, e.text}
+
+    assert stream == [{1, "Before the fork."}, {2, "The copy's, after the fork."}]
+    assert Enum.map(Kumbukumbu.letters(ctx.id), &{&1.number, &1.text}) == stream
+
+    # And so the projector's own fold of that stream finds nothing to change.
+    assert {:ok, %{matches: true, stale: [], missing: [], rows_after: 2}} =
+             Kumbukumbu.verify_letters(ctx.id)
+
+    # Her next letter takes the next number and is projected. (Read until
+    # it lands: the store's acknowledgements for her memory stream may
+    # still name the cut stream's version 3, so the dispatch need not wait
+    # on the projector; the cutover's own note.)
+    assert send.(ctx.id, "Going on.", ctx.andrew) == 3
+
+    assert eventually(
+             fn -> Enum.map(Kumbukumbu.letters(ctx.id), &{&1.number, &1.text}) end,
+             &(length(&1) == 3)
+           ) ==
+             stream ++ [{3, "Going on."}]
   end
 end

@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '../../api/client';
-import type { OpsResident, SnapshotRebuild, SnapshotVerify } from '../../api/types';
+import type { LetterRepair, OpsResident, SnapshotRebuild, SnapshotVerify } from '../../api/types';
 import { operatorKey } from './keys';
-import { foldLine, matchLine, rebuildLine, snapshotLine } from './logic';
+import { foldLine, letterLines, matchLine, rebuildLine, snapshotLine } from './logic';
 import { Card, Confirm, SaidLine } from './parts';
 import { useOp } from './useOp';
 import * as css from './operator.css';
@@ -24,6 +24,10 @@ export function Residents() {
         Verify folds her whole stream in memory and compares it with the saved snapshot; it writes nothing. Rebuild discards the snapshot without reading it, folds the
         stream, records a fresh one at the head and restarts her aggregate, so her next command starts from it. Both say shapes and sizes, never her words.
       </p>
+      <p className={css.note}>
+        Verify letters folds her memory stream&apos;s letters as the projector would and compares them with her rows, then rolls it back. Rebuild letters keeps that fold:
+        her rows deleted and written again from the stream, anything the projector has not reached left to it. Both say numbers, never a letter&apos;s words.
+      </p>
       {residents.isPending && <p className={css.note}>Reading…</p>}
       {residents.isError && <p className={css.refused}>The residents could not be read.</p>}
       {list.map((r) => (
@@ -37,15 +41,27 @@ function ResidentRow({ r }: { r: OpsResident }) {
   const op = useOp();
   const [verified, setVerified] = useState<SnapshotVerify | null>(null);
   const [rebuilt, setRebuilt] = useState<SnapshotRebuild | null>(null);
-  const verify = () => {
+  const [letters, setLetters] = useState<LetterRepair | null>(null);
+  const clear = () => {
     setVerified(null);
     setRebuilt(null);
+    setLetters(null);
+  };
+  const verify = () => {
+    clear();
     void op.run(() => api.verifySnapshot(r.id).then(setVerified));
   };
   const rebuild = () => {
-    setVerified(null);
-    setRebuilt(null);
+    clear();
     void op.run(() => api.rebuildSnapshot(r.id).then(setRebuilt));
+  };
+  const verifyLetters = () => {
+    clear();
+    void op.run(() => api.verifyLetters(r.id).then(setLetters));
+  };
+  const rebuildLetters = () => {
+    clear();
+    void op.run(() => api.rebuildLetters(r.id).then(setLetters));
   };
   return (
     <div className={css.failure} aria-label={r.name} role="group">
@@ -63,11 +79,16 @@ function ResidentRow({ r }: { r: OpsResident }) {
             Verify snapshot
           </button>
           <Confirm label="Rebuild snapshot" confirm={`Rebuild ${r.name}'s snapshot`} disabled={op.busy} onConfirm={rebuild} />
+          <button type="button" className={css.button} disabled={op.busy} onClick={verifyLetters}>
+            Verify letters
+          </button>
+          <Confirm label="Rebuild letters" confirm={`Rebuild ${r.name}'s letters`} disabled={op.busy} onConfirm={rebuildLetters} />
         </span>
       </div>
       {op.busy && <p className={css.note}>Folding her stream…</p>}
       {verified && <Verified v={verified} />}
       {rebuilt && <Rebuilt r={rebuilt} />}
+      {letters && <Letters r={letters} />}
       <SaidLine said={op.said} />
     </div>
   );
@@ -91,6 +112,19 @@ export function Verified({ v }: { v: SnapshotVerify }) {
           ))}
         </ul>
       )}
+    </div>
+  );
+}
+
+/** Her letters against her memory stream (apsu#54): rows before and after, each number that differs, the fold. */
+export function Letters({ r }: { r: LetterRepair }) {
+  return (
+    <div className={css.detail} role="status" aria-label={r.mode === 'verify' ? 'Letters verified' : 'Letters rebuilt'}>
+      <ul className={css.lines}>
+        {letterLines(r).map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ul>
     </div>
   );
 }

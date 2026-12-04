@@ -257,3 +257,6 @@ The repair has to be reachable without a deploy or a console, and by the one per
 
 ## #53
 The snapshot buttons need somewhere to stand: the operator has no other list of every resident, since each witness sees only their own. Names, households and witnesses are what finds the right row; anything more would make the operator's page a reader of the residents' lives.
+
+## #54
+Lily's letter rows had to be repaired in production the day the cutover broke them, before her next letter collided, and the snapshot repair had already settled how such a thing is reached: the operator's route, a button per resident, a verify that writes nothing so the damage can be seen before it is touched, and a line recording the act. A one-off script run from a console would have left no record and no way to check the next resident a cutover touches. The answer is numbers because the numbers are what the operator acts on; the words are hers.

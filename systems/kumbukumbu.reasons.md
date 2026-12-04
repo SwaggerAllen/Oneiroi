@@ -936,3 +936,33 @@ a subscription that does not exist cannot start by accident. The pacing
 is where the framework lets it be: the event store's batch sizes, and a
 pause outside the fold's transaction, so the replay never holds a
 connection while it waits.
+
+## #130
+Replaying the memory projection to repair one resident would refold
+every resident's bookmarks, tags and letters (#129 is what that costs),
+and hand-written SQL would be a second copy of the fold that drifts from
+the first. Folding her stream through the projector's own steps writes
+exactly what the projector would, and is small enough for one
+transaction. The danger is the live projector: an event it has not
+reached yet would be folded by the repair and again by it, and a read is
+not idempotent. Locking the projection's version row is the one place
+the library serialises every fold, so it fences the projector without
+stopping it, and the log past its checkpoint says exactly which events
+are still its own.
+
+## #131
+The question the worker asked, which messages have no passage, was
+answered by reading every message against every passage, so its cost
+grew with her whole history while the answer stayed a handful of new
+turns. A mark on the message makes the answer a range of an index that
+holds only what waits, the same size whether she has a thousand
+messages or a million. Marked in the transaction that puts the
+passages, so a mark never stands without them and a failed embed leaves
+nothing marked. The passage check on the few a run reads keeps the old
+rule's one virtue, that whatever has passages is never embedded again,
+without its cost: the marks live on a projection that can be rebuilt
+from the log, and the passages, model output paid for once, do not. The
+backfill walks the passages rather than the messages because the
+passages are fewer and their key is the message's; in batches, each its
+own transaction, so no statement in the deploy's migration holds many
+rows or runs long.

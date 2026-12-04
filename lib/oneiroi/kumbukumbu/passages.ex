@@ -8,7 +8,8 @@ defmodule Oneiroi.Kumbukumbu.Passages do
   nearest passages within the conversations her phrase search may read
   (the room's, spec §6.3, P23). The rows are a cache of model output,
   derived from the messages and rebuilt from them, as the madeleine's
-  are; a message's words never change, so a message embedded is done.
+  are; a message's words never change, so a message embedded is done,
+  and marked so on its own row (`embedded_at`, kumbukumbu#131).
   """
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
@@ -22,14 +23,26 @@ defmodule Oneiroi.Kumbukumbu.Passages do
   # Inputs to one embedding request.
   @per_call 100
 
-  @doc "Embeds the next messages that have no passages, oldest first, up to `KUMBUKUMBU_PASSAGE_BATCH`; how many, and whether more wait."
+  @doc "Embeds the next messages not yet marked embedded, oldest first, up to `KUMBUKUMBU_PASSAGE_BATCH`; how many, and whether more wait."
   @spec refresh(String.t(), Actor.t()) ::
           {:ok, %{messages: non_neg_integer(), passages: non_neg_integer(), more: boolean()}}
           | {:error, term()}
   def refresh(resident_id, %Actor{} = actor) do
     batch = Config.fetch!(:kumbukumbu, :passage_batch)
     model = Config.fetch!(:kumbukumbu, :embedding_model)
-    waiting = Scope.resident(resident_id, fn -> Store.unembedded_messages(batch) end)
+    now = Clock.now()
+
+    # The unmarked messages (kumbukumbu#131). One whose first passage is
+    # already put (a projection rebuilt, a copy taken mid-run) is marked
+    # here and never embedded again.
+    {read, waiting} =
+      Scope.resident(resident_id, fn ->
+        unmarked = Store.unembedded_messages(resident_id, batch)
+        passaged = Store.passaged(resident_id, unmarked)
+        {done, waiting} = Enum.split_with(unmarked, &MapSet.member?(passaged, key(&1)))
+        Store.mark_embedded(resident_id, done, now)
+        {length(unmarked), waiting}
+      end)
 
     # Every part of a message is embedded, however long (kumbukumbu#96;
     # the witness, 2026-11-21: "what is the reason that we even need the
@@ -39,8 +52,6 @@ defmodule Oneiroi.Kumbukumbu.Passages do
     {messages, parts} = within_budget(waiting, Config.fetch!(:kumbukumbu, :passage_parts))
 
     with {:ok, vectors} <- embed(resident_id, model, Enum.map(parts, &elem(&1, 2)), actor) do
-      now = Clock.now()
-
       rows =
         Enum.zip_with(parts, vectors, fn {m, part, text}, vector ->
           %{
@@ -58,16 +69,26 @@ defmodule Oneiroi.Kumbukumbu.Passages do
           }
         end)
 
-      Scope.resident(resident_id, fn -> Store.put_passages(rows) end)
+      # The passages and the marks in one transaction: a message is marked
+      # only with its passages put, and every message taken is marked,
+      # one whose words cut to no passage too, so it never holds a place
+      # at the head of the batch again. A failed embed puts and marks
+      # nothing, and they wait for the next run.
+      Scope.resident(resident_id, fn ->
+        Store.put_passages(rows)
+        Store.mark_embedded(resident_id, messages, now)
+      end)
 
       {:ok,
        %{
          messages: length(messages),
          passages: length(rows),
-         more: length(messages) < length(waiting) or length(waiting) == batch
+         more: length(messages) < length(waiting) or read == batch
        }}
     end
   end
+
+  defp key(m), do: {m.session_key, m.sent_at, m.hash}
 
   defp within_budget(waiting, budget) do
     waiting

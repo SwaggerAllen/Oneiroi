@@ -42,6 +42,9 @@ defmodule OneiroiWeb.OpsController do
   # (apsu#52, #53), refused by the contract's kind.
   plug(:snapshot_operator when action in [:residents, :verify_snapshot, :rebuild_snapshot])
 
+  # A resident's letters folded again are the operator's too (apsu#54).
+  plug(:letters_operator when action in [:verify_letters, :rebuild_letters])
+
   # Closing is the operator's own act: an ops token raises, never closes.
   plug(:by_hand when action in [:close_item])
 
@@ -330,6 +333,97 @@ defmodule OneiroiWeb.OpsController do
         :ops_not_operator,
         :web_ops_snapshot_not_operator,
         "only a super admin verifies or rebuilds a resident's snapshot"
+      )
+      |> halt()
+
+  operation(:verify_letters,
+    summary:
+      "Verify a resident's house letters (apsu#54, kumbukumbu#130): her letter rows against her memory stream's letters, folded by the projector's own steps in a transaction rolled back, nothing written; the rows with no event, the events with no row and the rows the fold writes otherwise, by number, never a letter's words. Refusals: ops_not_operator, ops_no_such_resident, kumbukumbu_letters_unread",
+    parameters: [id: [in: :path, type: :string]],
+    responses: [
+      ok:
+        {"the verify", "application/json",
+         %OpenApiSpex.Reference{"$ref": "#/components/schemas/LetterRepair"}}
+    ]
+  )
+
+  def verify_letters(conn, %{"id" => id}) do
+    with :ok <- letters_resident(id),
+         {:ok, v} <- Oneiroi.Kumbukumbu.verify_letters(id) do
+      json(conn, OneiroiWeb.OpsJSON.letters(v))
+    else
+      refused -> letters_refused(conn, refused)
+    end
+  end
+
+  operation(:rebuild_letters,
+    summary:
+      "Rebuild a resident's house letters (apsu#54, kumbukumbu#130): her letter rows deleted and her memory stream's letters folded again by the projector's own steps, in one transaction, every event the projector has not folded yet left to it; an ops line records who, whom and the counts. Refusals: ops_not_operator, ops_no_such_resident, kumbukumbu_letters_unread",
+    parameters: [id: [in: :path, type: :string]],
+    responses: [
+      ok:
+        {"the rebuild", "application/json",
+         %OpenApiSpex.Reference{"$ref": "#/components/schemas/LetterRepair"}}
+    ]
+  )
+
+  def rebuild_letters(%{assigns: %{principal: p}} = conn, %{"id" => id}) do
+    with :ok <- letters_resident(id),
+         {:ok, r} <- Oneiroi.Kumbukumbu.rebuild_letters(id) do
+      :ok =
+        Oneiroi.Apsu.record_ops_action(
+          "letters_rebuilt",
+          id,
+          %{
+            rows_before: r.rows_before,
+            rows_after: r.rows_after,
+            stale: r.stale,
+            missing: r.missing,
+            differing: r.differing,
+            letters: r.letters,
+            reads: r.reads,
+            left_to_projector: r.left_to_projector,
+            ms: r.ms
+          },
+          p.account_id
+        )
+
+      json(conn, OneiroiWeb.OpsJSON.letters(r))
+    else
+      refused -> letters_refused(conn, refused)
+    end
+  end
+
+  defp letters_resident(id),
+    do: if(AgathosDaimon.fetch(id) == :error, do: :no_such_resident, else: :ok)
+
+  defp letters_refused(conn, :no_such_resident),
+    do:
+      problem(
+        conn,
+        404,
+        :ops_no_such_resident,
+        :web_ops_letters_no_resident,
+        "no resident stands on that id"
+      )
+
+  defp letters_refused(conn, {:error, e}), do: error(conn, 503, e)
+
+  defp letters_operator(%{assigns: %{principal: %{account_id: id}}} = conn, _opts)
+       when is_binary(id) do
+    if Oneiroi.Gaia.operator?(id), do: conn, else: letters_not_operator(conn)
+  end
+
+  defp letters_operator(conn, _opts), do: letters_not_operator(conn)
+
+  defp letters_not_operator(conn),
+    do:
+      conn
+      |> problem(
+        403,
+        :ops_not_operator,
+        :web_ops_letters_not_operator,
+        "only a super admin verifies or rebuilds a resident's letters"
       )
       |> halt()
 

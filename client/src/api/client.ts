@@ -71,6 +71,7 @@ import type {
   SendTo,
   StepEntry,
   OpsResident,
+  LetterRepair,
   SnapshotRebuild,
   SnapshotVerify,
   StepThreadAnswer,
@@ -700,6 +701,10 @@ export const api = {
   opsResidents: () => call<{ residents: OpsResident[] }>('GET', '/v1/ops/residents'),
   verifySnapshot: (residentId: string) => call<SnapshotVerify>('POST', `/v1/ops/residents/${residentId}/snapshot/verify`),
   rebuildSnapshot: (residentId: string) => call<SnapshotRebuild>('POST', `/v1/ops/residents/${residentId}/snapshot/rebuild`),
+  // Her house letters against her memory stream (apsu#54, kumbukumbu#130):
+  // verify folds them in a transaction rolled back; rebuild keeps the fold.
+  verifyLetters: (residentId: string) => call<LetterRepair>('POST', `/v1/ops/residents/${residentId}/letters/verify`),
+  rebuildLetters: (residentId: string) => call<LetterRepair>('POST', `/v1/ops/residents/${residentId}/letters/rebuild`),
   // The short first door (F3): begin someone new, or bring someone from a repository.
   // The creation flow (agathos-daimon#36): the gifts, and the identity files they write.
   gifts: () => call<Gift[]>('GET', '/v1/creation/gifts'),

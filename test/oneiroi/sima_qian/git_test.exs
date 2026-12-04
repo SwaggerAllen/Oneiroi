@@ -94,4 +94,29 @@ defmodule Oneiroi.SimaQian.GitTest do
   test "a remote with no userinfo passes through untouched", %{dir: dir} do
     assert Git.credentialed(dir, fn url, config -> {url, config} end) == {dir, []}
   end
+
+  # sima-qian#85: on CI a test's `git add` in a directory under the
+  # project's `tmp/` climbed into the Oneiroi checkout. Git never looks
+  # above the directory it is given.
+  test "a command where there is no repository fails, and never reaches one that encloses it",
+       %{dir: outer} do
+    :ok = Git.ensure_repo(outer)
+    File.write!(Path.join(outer, "kept.md"), "The outer repository's.")
+    {:ok, head} = Git.commit(outer, ["."], "the outer repository")
+
+    bare = Path.join([outer, "tmp", "bare"])
+    File.mkdir_p!(bare)
+    File.write!(Path.join(bare, "stray.md"), "Not the outer repository's.")
+
+    assert {:error, %Error{kind: :sima_qian_git_failed, details: details}} =
+             Git.run(Git.binary(), bare, ["add", "-A", "--", "."])
+
+    assert details[:output] =~ "not a git repository"
+    assert {:error, %Error{kind: :sima_qian_git_failed}} = Git.commit(bare, ["."], "climbed")
+
+    # The outer repository is as it was: its head, and nothing staged.
+    assert Git.head(outer) == head
+    assert {:ok, ""} = Git.run(Git.binary(), outer, ["diff", "--cached", "--name-only"])
+    assert {:ok, "?? tmp/\n"} = Git.run(Git.binary(), outer, ["status", "--porcelain"])
+  end
 end
