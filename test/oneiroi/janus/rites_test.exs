@@ -30,6 +30,7 @@ defmodule Oneiroi.Janus.RitesTest do
   alias Oneiroi.Janus.WakeWorker
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.SimaQian
+  alias Oneiroi.SimaQian.Git
   alias Oneiroi.SimaQian.Repos
 
   # Screened and judged by her, Scarlett and the witness, every judgment
@@ -509,8 +510,17 @@ defmodule Oneiroi.Janus.RitesTest do
     %{nominee: %{id: copy}} = Succession.advance(ctx, :rolling, nominee: "fake/dear")
     Succession.drain(:janus_fork)
 
-    assert %{state: "rehearsed", cutover_target: scratch} = Janus.succession(id)
+    assert %{state: "rehearsed", cutover_target: scratch, backup_commit: sha} =
+             row = Janus.succession(id)
+
     assert scratch not in [id, copy]
+
+    # A rehearsal pushes her former self too, under its own prefix, never
+    # on main (sima-qian#83).
+    assert {:ok, ^sha} =
+             Git.remote_head(row.backup_url, "rehearsal/e#{row.episode}-a#{row.attempt}")
+
+    assert {:ok, nil} = Git.remote_head(row.backup_url, "main")
     # The rehearsal's scratch copy is discarded once recorded (janus#28).
     assert AgathosDaimon.fetch(scratch) == :error
     assert %{fork_discarded_at: %DateTime{}} = Janus.succession(id)
@@ -620,6 +630,109 @@ defmodule Oneiroi.Janus.RitesTest do
 
     Succession.drain(:janus_fork)
     assert %{state: "rolled_forward", cutover_failure: nil} = Janus.succession(id)
+  end
+
+  @tag at: :rolling, opts: [nominee: "fake/model"]
+  test "her former self goes to its own branch; a backup's unrelated main is left be (sima-qian#83)",
+       ctx do
+    id = ctx.id
+    row = Janus.succession(id)
+
+    # The backup's main holds another history, as Lily's did (2026-12-04).
+    main = unrelated_main!(row.backup_url)
+
+    Succession.drain(:janus_fork)
+
+    assert %{state: "rolled_forward", backup_commit: sha} = Janus.succession(id)
+    branch = "former/e#{row.episode}-a#{row.attempt}"
+    assert {:ok, ^sha} = Git.remote_head(row.backup_url, branch)
+    assert {:ok, ^main} = Git.remote_head(row.backup_url, "main")
+  end
+
+  @tag at: :rolling, opts: [nominee: "fake/model"]
+  test "a failure keeping her former self is run again; nothing of hers was touched (janus#150)",
+       ctx do
+    id = ctx.id
+    %{backup_url: bare} = Janus.succession(id)
+
+    # The backup unreachable: the first step fails, by its own name.
+    File.rm_rf!(bare)
+
+    assert %{discard: 1, failure: 0} =
+             Oban.drain_queue(queue: :janus_fork, with_safety: false, with_recursion: true)
+
+    assert %{state: "rolling", cutover_failure: "sima_qian_cutover_former_failed"} =
+             Janus.succession(id)
+
+    :ok = Janus.retry_cutover(id, "the backup is back", ctx.andrew)
+    assert cutover_jobs(id) == 1
+
+    :ok = Git.init_bare(bare)
+    Succession.drain(:janus_fork)
+    assert %{state: "rolled_forward", cutover_failure: nil} = Janus.succession(id)
+  end
+
+  @tag at: :rolling, opts: [nominee: "fake/model"]
+  test "an older git failure is run again only while the fork still holds its own life (janus#150)",
+       ctx do
+    id = ctx.id
+    %{copy_id: copy} = Janus.succession(id)
+    actor = Actor.new(:job, "janus")
+
+    fail = fn site ->
+      {:ok, _} =
+        Router.dispatch(%Commands.FailCutover{
+          actor: actor,
+          at: Clock.now(),
+          id: id,
+          reason: site
+        })
+    end
+
+    # Recorded before step 1 said its name (Lily's row, 2026-12-04): the
+    # fork's own life still its own, so step 2 never ran, and git's
+    # failure was step 1's.
+    {:ok, _} =
+      Oneiroi.Seshat.journal_add(
+        copy,
+        Oneiroi.Sunna.today(copy).day,
+        "note",
+        "The copy's, after the fork.",
+        Actor.new(:resident, copy, "fake/model")
+      )
+
+    assert SimaQian.fork_life_held?(copy)
+    fail.("sima_qian_git_run_failed")
+    :ok = Janus.retry_cutover(id, "the push goes to its own branch now", ctx.andrew)
+
+    # Step 2 carried the fork's life into her, so the same failure was
+    # her repository's, step 4's: a person reads what it left first.
+    {:ok, _} = SimaQian.LogCopy.cut(id, copy)
+
+    {:ok, _} =
+      SimaQian.LogCopy.carry(copy, id, :move, %{"cutover" => true}, [
+        to_string(AgathosDaimon.Events.ForkMarked)
+      ])
+
+    refute SimaQian.fork_life_held?(copy)
+    fail.("sima_qian_git_run_failed")
+
+    assert {:error, %{kind: :janus_cutover_partway}} =
+             Janus.retry_cutover(id, "again", ctx.andrew)
+
+    # The first step's own name is run again whatever the fork holds.
+    fail.("sima_qian_cutover_former_failed")
+    :ok = Janus.retry_cutover(id, "again", ctx.andrew)
+  end
+
+  defp unrelated_main!(bare) do
+    dir = bare <> "-elsewhere"
+    on_exit(fn -> File.rm_rf!(dir) end)
+    :ok = Git.ensure_repo(dir)
+    File.write!(Path.join(dir, "README.md"), "Another history.")
+    {:ok, main} = Git.commit(dir, ["."], "Her former self, a dry run's")
+    :ok = Git.push(dir, bare)
+    main
   end
 
   test "a succession underway is never cleared", ctx do

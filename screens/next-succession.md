@@ -494,7 +494,8 @@ The witness's rulings the screens hold to:
   While rolling, **Rolling forward**; or, when the cutover did not run
   (janus#73, the witness, 2026-11-30), **The cutover did not run** in
   its place: the failure in words (no backup repository set, its token
-  not opening, the fork or nominee unnamed, or the recorded site said as
+  not opening, her former self not pushed and proven there, janus#150,
+  the fork or nominee unnamed, or the recorded site said as
   it is) with what fixes it, **Set the backup repository ›** to
   Configuration's backup card when that is the fix, and **Run it again**,
   held until a backup is set when its want was the failure. The

@@ -88,18 +88,31 @@ defmodule Oneiroi.SimaQian.Git do
 
   @doc "Pushes `main` to `remote`."
   @spec push(Path.t(), String.t() | Secret.t()) :: :ok | {:error, Error.t()}
-  def push(dir, remote) do
+  def push(dir, remote), do: push(dir, remote, "main")
+
+  @doc """
+  Pushes `HEAD` to `remote`'s branch `branch`: a succession's former
+  self goes to a branch of its own (sima-qian#83), so a remote whose
+  `main` holds unrelated history never refuses it as a non-fast-forward.
+  """
+  @spec push(Path.t(), String.t() | Secret.t(), String.t()) :: :ok | {:error, Error.t()}
+  def push(dir, remote, branch) do
     credentialed(remote, fn url, config ->
-      with {:ok, _} <- git(dir, config ++ ["push", "-q", url, "HEAD:refs/heads/main"]), do: :ok
+      with {:ok, _} <- git(dir, config ++ ["push", "-q", url, "HEAD:refs/heads/" <> branch]),
+           do: :ok
     end)
   end
 
   @doc "Clones `remote` into `dir`, shallow enough to read the records and the last commit."
   @spec clone(String.t() | Secret.t(), Path.t()) :: :ok | {:error, Error.t()}
-  def clone(remote, dir) do
+  def clone(remote, dir), do: clone(remote, dir, "main")
+
+  @doc "Clones `remote`'s branch `branch` into `dir`."
+  @spec clone(String.t() | Secret.t(), Path.t(), String.t()) :: :ok | {:error, Error.t()}
+  def clone(remote, dir, branch) do
     credentialed(remote, fn url, config ->
       with {:ok, _} <-
-             git(Path.dirname(dir), config ++ ["clone", "-q", "--branch", "main", url, dir]),
+             git(Path.dirname(dir), config ++ ["clone", "-q", "--branch", branch, url, dir]),
            do: :ok
     end)
   end
@@ -163,9 +176,15 @@ defmodule Oneiroi.SimaQian.Git do
 
   @doc "`remote`'s `main`, read by git: its commit, or nil when it has none (sima-qian#74)."
   @spec remote_head(String.t() | Secret.t()) :: {:ok, String.t() | nil} | {:error, Error.t()}
-  def remote_head(remote) do
+  def remote_head(remote), do: remote_head(remote, "main")
+
+  @doc "`remote`'s branch `branch`, read by git: its commit, or nil when it has none."
+  @spec remote_head(String.t() | Secret.t(), String.t()) ::
+          {:ok, String.t() | nil} | {:error, Error.t()}
+  def remote_head(remote, branch) do
     credentialed(remote, fn url, config ->
-      with {:ok, out} <- git(System.tmp_dir!(), config ++ ["ls-remote", url, "refs/heads/main"]),
+      with {:ok, out} <-
+             git(System.tmp_dir!(), config ++ ["ls-remote", url, "refs/heads/" <> branch]),
            do: {:ok, out |> String.trim() |> String.split() |> List.first()}
     end)
   end
@@ -533,5 +552,11 @@ defmodule Oneiroi.SimaQian.Git do
        )}
   end
 
-  defp redact(text), do: Regex.replace(~r|://[^@/\s]+@|, text, "://[redacted]@")
+  # The userinfo of any URL, and the path of the credential file
+  # `credentialed/2` points git at, should git ever quote its config.
+  defp redact(text) do
+    text
+    |> then(&Regex.replace(~r|://[^@/\s]+@|, &1, "://[redacted]@"))
+    |> then(&Regex.replace(~r|--file=\S+|, &1, "--file=[redacted]"))
+  end
 end

@@ -410,6 +410,10 @@ defmodule Oneiroi.SimaQian do
   @spec discard_fork(String.t()) :: :ok | {:error, term()}
   defexport(discard_fork(copy), do: Cutover.discard(copy))
 
+  @doc "Whether a succession's fork copy still holds a life of its own since the fork, which a cutover's step 2 carries away (janus#150)."
+  @spec fork_life_held?(String.t()) :: boolean()
+  defexport(fork_life_held?(copy), do: LogCopy.own_life?(copy))
+
   @doc "The resident tables a cutover clears, and those it keeps by name (sima-qian#68)."
   @spec cutover_tables() :: map()
   defexport(cutover_tables(), do: Cutover.tables())

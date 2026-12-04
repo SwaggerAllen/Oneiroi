@@ -667,6 +667,41 @@ defmodule Oneiroi.SimaQian.LogCopy do
     end)
   end
 
+  @doc """
+  Whether `copy` still holds an event of its own life since the fork
+  (an `$all`-linked event besides its `ForkMarked`): a cutover's
+  `carry/5` by `:move` takes every one, so a copy that holds one was
+  never carried into her (janus#150). A copy that never lived after its
+  mark holds none either way, and reads `false`.
+  """
+  @spec own_life?(String.t()) :: boolean()
+  def own_life?(copy) do
+    s = schema()
+
+    {:ok, held} =
+      transaction(fn conn ->
+        %{rows: [[held]]} =
+          q(
+            conn,
+            """
+            SELECT EXISTS (
+              SELECT 1 FROM #{s}.streams cs
+              JOIN #{s}.stream_events se ON se.stream_id = cs.stream_id AND se.original_stream_id = cs.stream_id
+              JOIN #{s}.events e ON e.event_id = se.event_id
+              WHERE cs.stream_uuid = ANY($1::text[])
+                AND EXISTS (SELECT 1 FROM #{s}.stream_events a WHERE a.stream_id = 0 AND a.event_id = se.event_id)
+                AND e.event_type <> $2
+            )
+            """,
+            [Export.stream_uuids(copy), to_string(Oneiroi.AgathosDaimon.Events.ForkMarked)]
+          )
+
+        held
+      end)
+
+    held
+  end
+
   # Per stream of the copy, named as the target's would be (the copy's
   # id written as `$1`, the target's), the last version it copied: its
   # events that `$all` does not link.

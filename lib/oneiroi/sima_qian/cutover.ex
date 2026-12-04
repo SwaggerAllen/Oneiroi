@@ -9,8 +9,13 @@ defmodule Oneiroi.SimaQian.Cutover do
   In order, each step refusing to start unless the one before held:
 
   1. **Her former self is kept.** The whole of her, as she stands, is
-     exported and pushed to the backup repository the witness set, and
-     the push is proven by cloning it back and finding the same commit.
+     exported and pushed to a branch of its own in the backup repository
+     the witness set (`former`, `former/e<episode>-a<attempt>`, with the
+     instant after it when a try before took that name; sima-qian#83),
+     and the push is proven by cloning that branch back and finding the
+     same commit. Any failure here is `sima_qian_cutover_former_failed`,
+     its cause and git's words kept: nothing of hers was touched, so her
+     witness may run it again (janus#150).
   2. **Her life past the fork is replaced, in the database**
      (`LogCopy`, sima-qian#72). Every live aggregate on hers and the
      fork's is stopped; what she lived since the fork is cut from her
@@ -34,6 +39,7 @@ defmodule Oneiroi.SimaQian.Cutover do
 
   alias Commanded.Aggregates.Aggregate
   alias Oneiroi.Actor
+  alias Oneiroi.Apsu.Clock
   alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.SimaQian.Error
@@ -52,9 +58,10 @@ defmodule Oneiroi.SimaQian.Cutover do
   @kept_prefixes ~w(janus_ eunomia_regression_)
   @kept ~w(xenia_profile seshat_lease gaia_household_resident gaia_witnessing kumbukumbu_house_letter)
 
-  @typedoc "What the cutover did: the backup's commit, the events moved, the repository's new head."
+  @typedoc "What the cutover did: the backup's commit and branch, the events moved, the repository's new head."
   @type t :: %{
           backup_commit: String.t(),
+          backup_branch: String.t(),
           events: non_neg_integer(),
           commit: String.t() | nil
         }
@@ -62,18 +69,27 @@ defmodule Oneiroi.SimaQian.Cutover do
   @doc """
   Replaces `target` (her id, or a scratch copy's for a rehearsal) with
   `copy`, after exporting `original` whole to `backup` (`%{url, token}`,
-  the token in the clear, never logged). `artifacts` are `{path,
-  content}` filed in the target's repository after.
+  the token in the clear, never logged) on the branch `former` names
+  (sima-qian#83). `artifacts` are `{path, content}` filed in the
+  target's repository after.
   """
   @spec run(map(), Actor.t()) :: {:ok, t()} | {:error, term()}
   def run(
-        %{original: original, copy: copy, target: target, backup: backup, artifacts: artifacts},
+        %{
+          original: original,
+          copy: copy,
+          target: target,
+          backup: backup,
+          former: former,
+          artifacts: artifacts
+        },
         %Actor{} = actor
       ) do
-    with {:ok, backup_commit} <- keep_former(original, backup),
+    with {:ok, {backup_commit, branch}} <- keep_former(original, backup, former),
          {:ok, carried} <- replace_life(target, copy, original),
          {:ok, commit} <- replace_repository(target, copy, artifacts, actor) do
-      {:ok, %{backup_commit: backup_commit, events: carried, commit: commit}}
+      {:ok,
+       %{backup_commit: backup_commit, backup_branch: branch, events: carried, commit: commit}}
     end
   end
 
@@ -132,21 +148,53 @@ defmodule Oneiroi.SimaQian.Cutover do
 
   # ---- 1. her former self, kept and proven ----
 
+  # On a branch of its own (sima-qian#83): a backup repository's `main`
+  # may hold anything (a dry run's former self, her nightly backup), and
+  # an unrelated history pushed over it is refused as a non-fast-forward
+  # (2026-12-04, succession 7). Every failure is one site, its cause and
+  # git's words kept, so the roll-forward records a failure her witness
+  # may run again: nothing of hers is touched before this step holds
+  # (janus#150).
+  defp keep_former(original, backup, former) do
+    case former_kept(original, backup, former) do
+      {:ok, _kept} = kept ->
+        kept
+
+      {:error, error} ->
+        {:error,
+         Error.caught(
+           :sima_qian_cutover_unproven,
+           :sima_qian_cutover_former_failed,
+           error,
+           former_details(error)
+         )}
+    end
+  end
+
+  # git's words and status, as `Git.run/4` redacted them; nothing else of
+  # a cause's details, which may name the remote.
+  defp former_details(%{details: details}) when is_list(details),
+    do: Keyword.take(details, [:output, :status])
+
+  defp former_details(_cause), do: []
+
   # sobelow_skip ["Traversal.FileModule"]
-  defp keep_former(original, %{url: url} = backup) when is_binary(url) do
+  defp former_kept(original, %{url: url} = backup, former)
+       when is_binary(url) and is_binary(former) do
     dir = Path.join(System.tmp_dir!(), "oneiroi-former-#{System.unique_integer([:positive])}")
     proof = dir <> "-proof"
     remote = remote(url, backup[:token])
 
     try do
-      with :ok <- Git.ensure_repo(dir),
+      with {:ok, branch} <- free_branch(remote, former),
+           :ok <- Git.ensure_repo(dir),
            {:ok, _} <- Export.write(original, dir, cutoff: :now),
            {:ok, sha} when is_binary(sha) <-
              Git.commit(dir, ["."], "Her former self, kept before a succession's cutover"),
-           :ok <- Git.push(dir, remote),
-           :ok <- Git.clone(remote, proof),
+           :ok <- Git.push(dir, remote, branch),
+           :ok <- Git.clone(remote, proof, branch),
            ^sha <- Git.head(proof) do
-        {:ok, sha}
+        {:ok, {sha, branch}}
       else
         {:ok, :nothing} ->
           {:error, Error.new(:sima_qian_cutover_unproven, :sima_qian_cutover_former_empty)}
@@ -163,8 +211,18 @@ defmodule Oneiroi.SimaQian.Cutover do
     end
   end
 
-  defp keep_former(_original, _backup),
+  defp former_kept(_original, _backup, _former),
     do: {:error, Error.new(:sima_qian_cutover_unproven, :sima_qian_cutover_no_backup)}
+
+  # The branch named, or, when a try before took it, the name with this
+  # instant after it: a former self already pushed is never overwritten.
+  defp free_branch(remote, former) do
+    case Git.remote_head(remote, former) do
+      {:ok, nil} -> {:ok, former}
+      {:ok, _taken} -> {:ok, former <> "-" <> Calendar.strftime(Clock.now(), "%Y%m%dT%H%M%SZ")}
+      {:error, _} = failed -> failed
+    end
+  end
 
   defp remote(url, token) when is_binary(token) and token != "" do
     case url do
