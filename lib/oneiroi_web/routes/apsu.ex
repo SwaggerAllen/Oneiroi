@@ -27,6 +27,10 @@ defmodule OneiroiWeb.Routes.Apsu do
       {:witness, :get, "/ops/residents", :OpsController, :residents},
       {:witness, :post, "/ops/residents/:id/snapshot/verify", :OpsController, :verify_snapshot},
       {:witness, :post, "/ops/residents/:id/snapshot/rebuild", :OpsController, :rebuild_snapshot},
+      # Her house letters, folded again from her memory stream (apsu#54,
+      # kumbukumbu#130).
+      {:witness, :post, "/ops/residents/:id/letters/verify", :OpsController, :verify_letters},
+      {:witness, :post, "/ops/residents/:id/letters/rebuild", :OpsController, :rebuild_letters},
       {:witness, :get, "/residents/:id/ops/heartbeats", :OpsController, :heartbeats}
     ]
   end

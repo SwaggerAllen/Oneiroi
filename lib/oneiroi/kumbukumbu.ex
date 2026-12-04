@@ -90,6 +90,7 @@ defmodule Oneiroi.Kumbukumbu do
   alias Oneiroi.Kumbukumbu.Domains
   alias Oneiroi.Kumbukumbu.EdgeTables
   alias Oneiroi.Kumbukumbu.Ledger
+  alias Oneiroi.Kumbukumbu.LetterRepair
   alias Oneiroi.Kumbukumbu.Madeleine
   alias Oneiroi.Kumbukumbu.Memories
   alias Oneiroi.Kumbukumbu.Passages
@@ -1347,6 +1348,14 @@ defmodule Oneiroi.Kumbukumbu do
   @doc "Every house letter, oldest first, with the conversations that read each."
   @spec letters(String.t()) :: [Oneiroi.Kumbukumbu.Store.HouseLetter.t()]
   defexport(letters(resident_id), do: Memories.letters(resident_id))
+
+  @doc "What folding her letters again from her memory stream would change, writing nothing (kumbukumbu#130): rows with no event, events with no row, rows that differ, by number."
+  @spec verify_letters(String.t()) :: {:ok, map()} | {:error, term()}
+  defexport(verify_letters(resident_id), do: LetterRepair.verify(resident_id))
+
+  @doc "Her letter rows deleted and folded again from her memory stream, in one transaction, by the projector's own steps (kumbukumbu#130)."
+  @spec rebuild_letters(String.t()) :: {:ok, map()} | {:error, term()}
+  defexport(rebuild_letters(resident_id), do: LetterRepair.rebuild(resident_id))
 
   @doc "Her tool calls in `[from, to)` counted by model (kumbukumbu#114): `%{model, calls, failed}`, a call failed when its answer begins with one of `failures`; no words leave."
   @spec tool_call_counts(String.t(), DateTime.t(), DateTime.t(), [String.t()]) :: [map()]

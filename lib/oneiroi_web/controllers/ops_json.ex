@@ -4,8 +4,9 @@ defmodule OneiroiWeb.OpsJSON do
   platform-wide (apsu#53), and a verify of a resident's snapshot and its
   rebuild (apsu#52, agathos-daimon#70, #71), as `OneiroiWeb.OpsController` renders them. Facts about the
   snapshot (versions, counts, milliseconds, which field differs and by
-  how much), never a resident's words. The client's types are generated
-  from these.
+  how much), never a resident's words; and a verify or rebuild of her
+  house letters (apsu#54, kumbukumbu#130), numbers and counts alone. The
+  client's types are generated from these.
   """
 
   alias OpenApiSpex.{Reference, Schema}
@@ -19,9 +20,19 @@ defmodule OneiroiWeb.OpsJSON do
       "SnapshotVerify" => verify_schema(),
       "SnapshotRebuild" => rebuild_schema(),
       "OpsResident" => resident_schema(),
-      "OpsResidents" => residents_schema()
+      "OpsResidents" => residents_schema(),
+      "LetterRepair" => letters_schema()
     }
   end
+
+  @doc "A verify or rebuild of her house letters (apsu#54, kumbukumbu#130), as the route renders it."
+  @spec letters(map()) :: map()
+  def letters(r),
+    do:
+      Map.take(
+        r,
+        ~w(resident_id mode letters reads left_to_projector rows_before rows_after stale missing differing matches ms)a
+      )
 
   @doc "A verify's answer, as the route renders it."
   @spec verify(map()) :: map()
@@ -110,6 +121,30 @@ defmodule OneiroiWeb.OpsJSON do
       %{residents: %Schema{type: :array, items: ref("OpsResident")}},
       "OpsResidents",
       "Every resident on the platform, by household then name (apsu#53)."
+    )
+  end
+
+  defp letters_schema do
+    numbers = %Schema{type: :array, items: integer()}
+
+    object(
+      ~w(resident_id mode letters reads left_to_projector rows_before rows_after stale missing differing matches ms)a,
+      %{
+        resident_id: string(),
+        mode: %Schema{type: :string, enum: ["verify", "rebuild"]},
+        letters: integer(),
+        reads: integer(),
+        left_to_projector: integer(),
+        rows_before: integer(),
+        rows_after: integer(),
+        stale: numbers,
+        missing: numbers,
+        differing: numbers,
+        matches: boolean(),
+        ms: integer()
+      },
+      "LetterRepair",
+      "Her house letters folded again from her memory stream (kumbukumbu#130): the letters and reads folded, the events left to the projector that had not folded them yet, her rows before and after, the rows with no event (`stale`), the events with no row (`missing`) and the rows the fold writes otherwise (`differing`), by number; `matches` when all three are empty. A verify rolls the fold back and writes nothing; a rebuild keeps it. Numbers and counts, never a letter's words."
     )
   end
 

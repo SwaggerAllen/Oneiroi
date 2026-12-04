@@ -532,7 +532,7 @@ defmodule Oneiroi.SimaQian.Git do
   @spec run(String.t(), Path.t(), [String.t()], boolean()) ::
           {:ok, String.t()} | {:error, Error.t()}
   def run(binary, dir, args, merge_stderr \\ true) do
-    case System.cmd(binary, args, cd: dir, env: @env, stderr_to_stdout: merge_stderr) do
+    case System.cmd(binary, args, cd: dir, env: env(dir), stderr_to_stdout: merge_stderr) do
       {out, 0} ->
         {:ok, out}
 
@@ -551,6 +551,13 @@ defmodule Oneiroi.SimaQian.Git do
          reason: Oneiroi.Error.describe(e.original)
        )}
   end
+
+  # Git never looks above `dir` for a repository (sima-qian#85): with
+  # `dir`'s parent its ceiling, a command run where there is no `.git`
+  # fails, instead of finding a repository that encloses it and acting
+  # on that. On CI a test's `git add` in a directory under the project's
+  # `tmp/` once climbed into the Oneiroi checkout itself.
+  defp env(dir), do: [{"GIT_CEILING_DIRECTORIES", Path.dirname(Path.expand(dir))} | @env]
 
   # The userinfo of any URL, and the path of the credential file
   # `credentialed/2` points git at, should git ever quote its config.

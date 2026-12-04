@@ -1,6 +1,6 @@
 // The operator shell's logic, apart from its components (screens/next-operator.md).
 import type { Invite, InviteDefaults, InviteRequest, PlatformRole } from '../../api/client';
-import type { SnapshotFound, SnapshotRebuild, SnapshotVerify } from '../../api/types';
+import type { LetterRepair, SnapshotFound, SnapshotRebuild, SnapshotVerify } from '../../api/types';
 
 export const dollars = (nanos: number) => `$${(nanos / 1_000_000_000).toFixed(2).replace(/\.00$/, '')}`;
 
@@ -97,4 +97,39 @@ export function rebuildLine(r: Pick<SnapshotRebuild, 'previous' | 'recorded_vers
   const before = r.previous.present ? `version ${r.previous.version ?? '?'}${r.previous.decodes ? '' : ' (did not decode)'}` : 'no snapshot';
   const after = r.recorded_version == null ? 'none recorded (not snapshotted, or an empty stream)' : `version ${r.recorded_version}`;
   return `${before} → ${after}`;
+}
+
+// ---- A resident's house letters (apsu#54, kumbukumbu#130) ----
+
+/** Letter numbers as runs: `#4–#6, #9`. */
+export function numberRuns(numbers: number[]): string {
+  const sorted = [...numbers].sort((a, b) => a - b);
+  if (sorted.length === 0) return 'none';
+  const runs: string[] = [];
+  let start = sorted[0];
+  let end = start;
+  for (const n of sorted.slice(1)) {
+    if (n === end + 1) {
+      end = n;
+    } else {
+      runs.push(start === end ? `#${start}` : `#${start}–#${end}`);
+      start = n;
+      end = n;
+    }
+  }
+  runs.push(start === end ? `#${start}` : `#${start}–#${end}`);
+  return runs.join(', ');
+}
+
+/** A letters verify's or rebuild's finding, a line each: her rows before and after, what differs, the fold. */
+export function letterLines(r: LetterRepair): string[] {
+  const did = r.mode === 'verify' ? 'Verified, nothing written' : 'Rebuilt';
+  const lines = [`${did}: ${r.rows_before} ${r.rows_before === 1 ? 'row' : 'rows'} before, ${r.rows_after} from her memory stream`];
+  if (r.matches) lines.push('Her rows are her memory stream’s letters');
+  if (r.stale.length > 0) lines.push(`Rows with no event: ${numberRuns(r.stale)}`);
+  if (r.missing.length > 0) lines.push(`Events with no row: ${numberRuns(r.missing)}`);
+  if (r.differing.length > 0) lines.push(`Rows the fold writes otherwise: ${numberRuns(r.differing)}`);
+  const left = r.left_to_projector > 0 ? `; ${r.left_to_projector} not yet projected, left to the projector` : '';
+  lines.push(`${r.letters} ${r.letters === 1 ? 'letter' : 'letters'} and ${r.reads} ${r.reads === 1 ? 'read' : 'reads'} folded in ${r.ms} ms${left}`);
+  return lines;
 }

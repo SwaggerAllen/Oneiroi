@@ -32,7 +32,17 @@ leaves `#/operator` alone. Built 2026-11-10.
   and then shows the previous version → the recorded one (none, when
   she is not snapshotted or her stream is empty), the events folded and
   the time. A refusal (`ops_not_operator`, `ops_no_such_resident`,
-  `ops_snapshot_not_snapshotted`) shows on the row.
+  `ops_snapshot_not_snapshotted`) shows on the row. Beside them,
+  **Verify letters** and **Rebuild letters** (apsu#54,
+  kumbukumbu#130): Verify (`POST /v1/ops/residents/:id/letters/verify`)
+  shows her rows before and the rows her memory stream folds to, "Her
+  rows are her memory stream's letters" when they match, else the rows
+  with no event, the events with no row and the rows the fold writes
+  otherwise, each as number runs ("#2327–#2390"), then the letters and
+  reads folded, the ms, and any not yet projected that were left to the
+  projector; it writes nothing. Rebuild (`.../letters/rebuild`) asks once
+  more ("Rebuild Lily's letters") and shows the same for what it changed.
+  Numbers only, never a letter's words.
 - **Spans** (apsu#26, #28): what the collector keeps, "Keep every unit"
   or "Sample" with the slow floor in ms and the sample percent, set with
   a recorded note, and the last five changes; then the slowest units of

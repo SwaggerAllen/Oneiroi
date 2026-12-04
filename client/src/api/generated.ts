@@ -503,6 +503,22 @@ export interface Ledger {
   spend: { by_actor: SpendRow[]; by_model: SpendRow[]; by_purpose: SpendRow[]; since: string; };
 }
 
+/** Her house letters folded again from her memory stream (kumbukumbu#130): the letters and reads folded, the events left to the projector that had not folded them yet, her rows before and after, the rows with no event (`stale`), the events with no row (`missing`) and the rows the fold writes otherwise (`differing`), by number; `matches` when all three are empty. A verify rolls the fold back and writes nothing; a rebuild keeps it. Numbers and counts, never a letter's words. */
+export interface LetterRepair {
+  differing: number[];
+  left_to_projector: number;
+  letters: number;
+  matches: boolean;
+  missing: number[];
+  mode: 'verify' | 'rebuild';
+  ms: number;
+  reads: number;
+  resident_id: string;
+  rows_after: number;
+  rows_before: number;
+  stale: number[];
+}
+
 /** A document the library holds (seshat): its path says its kind. A resident's carries its origin, index and publication and her classification; a house file's (seshat#76) does not. */
 export interface LibraryDocument {
   bytes: number | null;
