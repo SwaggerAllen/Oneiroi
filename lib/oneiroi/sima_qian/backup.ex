@@ -34,8 +34,7 @@ defmodule Oneiroi.SimaQian.Backup do
   alias Oneiroi.SimaQian.Export
   alias Oneiroi.SimaQian.Git
   alias Oneiroi.SimaQian.Household
-  alias Oneiroi.SimaQian.Merkle
-  alias Oneiroi.SimaQian.RecordFiles
+  alias Oneiroi.SimaQian.Leaves
   alias Oneiroi.SimaQian.Remote
   alias Oneiroi.SimaQian.Repos
 
@@ -205,7 +204,7 @@ defmodule Oneiroi.SimaQian.Backup do
            :ok <- Oneiroi.AgathosDaimon.letters_exported(resident_id, Export.cutoff(), actor),
            :ok <- Household.travel(resident_id, staging),
            changes = changes(head, staging, owned(), export.kept),
-           {:ok, root} <- root(repo, head, changes, row),
+           {:ok, root} <- root(resident_id, head, changes),
            {:ok, commits} <- commit_changes(repo, changes, export.through, root),
            :ok <- push(repo, row),
            {:ok, _} <- record_backup(resident_id, export, root, commits, actor) do
@@ -275,20 +274,14 @@ defmodule Oneiroi.SimaQian.Backup do
   end
 
   # The Merkle root over the repository's `records/` as it stands
-  # (sima-qian#57), its files through the blob cache.
+  # (sima-qian#57), through the kept leaves (sima-qian#82): a file whose
+  # blob is the one its leaf was taken from is not read again, and a file
+  # changed by any hand has a new blob and is. The per-record files are
+  # written between runs and never part of what a run attests (#78).
   defp records_root(resident_id) do
-    repo = {:resident, resident_id}
-
-    with {:ok, files} <- Repos.snapshot(repo) do
-      {:ok,
-       files
-       |> Repos.under("records")
-       # The export's root: the per-record files are written between
-       # runs, and are never part of what a run attests (sima-qian#78).
-       |> Enum.reject(&RecordFiles.per_item?/1)
-       |> Enum.map(&{String.replace_prefix(&1, "records/", ""), Repos.at(repo, files, &1)})
-       |> Merkle.root_of()}
-    end
+    with {:ok, files} <- Repos.snapshot({:resident, resident_id}),
+         {:ok, root, _read} <- Leaves.root(resident_id, files),
+         do: {:ok, root}
   end
 
   @doc """
@@ -461,45 +454,21 @@ defmodule Oneiroi.SimaQian.Backup do
   end
 
   # The Merkle root over `records/` as the repository will hold it once
-  # the changes land (spec §6.10, #6): the staged bytes for what changes,
-  # the repository's own for what does not, read by blob through the
-  # cache, one at a time and let go. The per-record files are never in it
-  # (#78). A run with nothing to change commits nothing, and its root is
-  # the one the last backup recorded, the repository's `records/` being
-  # as that run left them.
-  defp root(_repo, _head, [], row), do: {:ok, row && row.last_backup_root}
-
-  defp root(repo, head, changes, _row) do
+  # the changes land (spec §6.10, #6), through the kept leaves
+  # (`Leaves`, sima-qian#82): the staged bytes for what changes, the kept
+  # leaf for a file whose blob is the one it was taken from, and a read
+  # by blob only for a file whose blob moved otherwise. The per-record
+  # files are never in it (#78).
+  defp root(resident_id, head, changes) do
     gone = for {:delete, path, _base} <- changes, into: MapSet.new(), do: path
     put = for {:put, path, bytes, _base} <- changes, into: %{}, do: {path, bytes}
 
-    head
-    |> Map.keys()
-    |> Enum.concat(Map.keys(put))
-    |> Enum.uniq()
-    |> Enum.filter(&String.starts_with?(&1, "records/"))
-    |> Enum.reject(&(MapSet.member?(gone, &1) or RecordFiles.per_item?(&1)))
-    |> Enum.reduce_while({:ok, []}, fn path, {:ok, leaves} ->
-      case leaf_bytes(repo, head, put, path) do
-        {:ok, bytes} ->
-          rel = String.replace_prefix(path, "records/", "")
-          {:cont, {:ok, [Merkle.leaf(rel, bytes) | leaves]}}
+    files =
+      head
+      |> Map.drop(MapSet.to_list(gone))
+      |> Map.merge(Map.new(put, fn {path, bytes} -> {path, Repos.Local.sha(bytes)} end))
 
-        {:error, _} = failed ->
-          {:halt, failed}
-      end
-    end)
-    |> case do
-      {:ok, leaves} -> {:ok, Merkle.root_of_leaves(leaves)}
-      failed -> failed
-    end
-  end
-
-  defp leaf_bytes(repo, head, put, path) do
-    case Map.fetch(put, path) do
-      {:ok, bytes} -> {:ok, bytes}
-      :error -> Repos.blob(repo, Map.fetch!(head, path))
-    end
+    with {:ok, root, _read} <- Leaves.root(resident_id, files, put), do: {:ok, root}
   end
 
   # Committed class by class with the run's trailers (#7), and a class's

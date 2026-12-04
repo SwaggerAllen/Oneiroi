@@ -18,6 +18,7 @@ defmodule Oneiroi.SimaQian.BackupIncrementalTest do
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.SimaQian.Backup
+  alias Oneiroi.SimaQian.Leaves
   alias Oneiroi.SimaQian.Merkle
   alias Oneiroi.SimaQian.RecordFiles
   alias Oneiroi.SimaQian.Repos
@@ -109,6 +110,29 @@ defmodule Oneiroi.SimaQian.BackupIncrementalTest do
     Clock.Fake.advance(120)
     assert {:ok, %{commits: [{"machine", _}]}} = Oneiroi.SimaQian.backup(r.id, actor)
     assert Repos.text(repo, @day1) == bytes
+  end
+
+  test "a file the backup removes takes its kept leaf with it", %{
+    r: r,
+    actor: actor,
+    repo: repo
+  } do
+    assert {:ok, _} = Oneiroi.SimaQian.backup(r.id, actor)
+
+    {:ok, _} =
+      Repos.write(repo, [{:create, "records/stray.md", "by hand\n"}], "stray", Repos.platform())
+
+    assert {:ok, :mismatch} = Oneiroi.SimaQian.attest(r.id, actor)
+    assert Map.has_key?(Leaves.cached(r.id), "records/stray.md")
+
+    Clock.Fake.advance(120)
+    assert {:ok, %{root: root}} = Oneiroi.SimaQian.backup(r.id, actor)
+    refute Repos.exists?(repo, "records/stray.md")
+    refute Map.has_key?(Leaves.cached(r.id), "records/stray.md")
+    assert Map.has_key?(Leaves.cached(r.id), @day1)
+    assert {:ok, :held} = Oneiroi.SimaQian.attest(r.id, actor)
+    assert {:ok, snapshot} = Repos.snapshot(repo)
+    assert {:ok, ^root, []} = Leaves.root(r.id, snapshot)
   end
 
   test "a watermark that no longer names the same lines writes every day again", %{
@@ -315,6 +339,17 @@ defmodule Oneiroi.SimaQian.BackupIncrementalTest do
 
     defp requests(state), do: Agent.get(state, & &1.requests)
 
+    defp blob_reads(state),
+      do: state |> requests() |> Enum.count(fn {m, p} -> m == "GET" and p =~ ~r{/git/blobs/} end)
+
+    defp records_root(state),
+      do:
+        state
+        |> held()
+        |> Enum.filter(fn {p, _} -> String.starts_with?(p, "records/") end)
+        |> Enum.map(fn {p, b} -> {String.replace_prefix(p, "records/", ""), b} end)
+        |> Merkle.root_of()
+
     # Every file the server holds, whichever repository.
     defp held(state),
       do: Agent.get(state, fn s -> s.repos |> Map.values() |> Enum.reduce(%{}, &Map.merge/2) end)
@@ -335,6 +370,36 @@ defmodule Oneiroi.SimaQian.BackupIncrementalTest do
       next_day!(wren, actor)
       assert {:ok, %{commits: [{"machine", _}]}} = Backup.run(wren.id, actor)
       assert Agent.get(state, & &1.sent) == [[@day2]]
+      refute read_contents?(requests(state))
+    end
+
+    test "a warm cache reads only the files another hand changed, and the root is attestation's",
+         %{wren: wren, actor: actor, state: state} do
+      assert {:ok, _} = Backup.run(wren.id, actor)
+
+      # A push from outside rewrites a past day.
+      Agent.update(state, fn s ->
+        repos =
+          Map.new(s.repos, fn {name, files} ->
+            {name, if(Map.has_key?(files, @day1), do: Map.put(files, @day1, "{}\n"), else: files)}
+          end)
+
+        %{s | repos: repos, requests: []}
+      end)
+
+      next_day!(wren, actor)
+      assert {:ok, %{root: root}} = Backup.run(wren.id, actor)
+      assert blob_reads(state) == 1
+      assert root == records_root(state)
+
+      Agent.update(state, &%{&1 | requests: []})
+      assert {:ok, :held} = Oneiroi.SimaQian.attest(wren.id, actor)
+      next_day!(wren, actor)
+      assert {:ok, %{root: root}} = Backup.run(wren.id, actor)
+      assert blob_reads(state) == 0
+      assert root == records_root(state)
+      assert {:ok, :held} = Oneiroi.SimaQian.attest(wren.id, actor)
+      assert blob_reads(state) == 0
       refute read_contents?(requests(state))
     end
 
