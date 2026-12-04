@@ -527,3 +527,6 @@ The kept list was written from what a table is about (house letters are the hous
 
 ## #85
 Git searches upward for a repository by design, which is right for a person in a shell and wrong for a port that names the directory it means: a directory that should have been a repository and was not became, silently, the checkout around it. Failing there is the only answer that cannot touch someone else's repository; the ceiling is git's own switch for it, set per command so nothing else in the process changes.
+
+## #86
+`git init` makes `.git` before it has written `HEAD`, and `ensure_repo/1` takes a `.git` directory as a made repository. Two writers to a new repository could interleave there: the second skipped the init, took the lock first, and ran `git add` in a directory git does not yet recognise. Made inside the lock, the init is finished before any writer stages a file.

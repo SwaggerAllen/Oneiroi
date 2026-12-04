@@ -105,10 +105,15 @@ defmodule Oneiroi.SimaQian.Repos.Local do
       else: write_in(repo, dir, changes, message, author)
   end
 
+  # The repository is made inside the lock (sima-qian#86): made outside
+  # it, a second writer saw the first's half-made `.git` while `git init`
+  # was still writing it, and its `git add` found no repository (and,
+  # before sima-qian#85, climbed into the checkout above).
   defp write_in(repo, dir, changes, message, author) do
-    :ok = Git.ensure_repo(dir)
-
-    :global.trans({{__MODULE__, dir}, self()}, fn -> held(repo, dir, changes, message, author) end)
+    :global.trans({{__MODULE__, dir}, self()}, fn ->
+      :ok = Git.ensure_repo(dir)
+      held(repo, dir, changes, message, author)
+    end)
   end
 
   # sobelow_skip ["Traversal.FileModule"]
@@ -169,8 +174,12 @@ defmodule Oneiroi.SimaQian.Repos.Local do
   # sobelow_skip ["Traversal.FileModule"]
   def archive(repo) do
     dir = dir(repo)
-    :ok = Git.ensure_repo(dir)
-    File.write!(Path.join([dir, ".git", @archived]), "")
+
+    :global.trans({{__MODULE__, dir}, self()}, fn ->
+      :ok = Git.ensure_repo(dir)
+      File.write!(Path.join([dir, ".git", @archived]), "")
+    end)
+
     :ok
   end
 
