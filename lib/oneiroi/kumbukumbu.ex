@@ -1214,7 +1214,7 @@ defmodule Oneiroi.Kumbukumbu do
   @spec index(String.t(), String.t() | nil) :: Oneiroi.Kumbukumbu.Index.built()
   defexport(index(resident_id, session_key), do: Memories.index(resident_id, session_key))
 
-  @doc "Embeds the next captured messages that have no passages yet (kumbukumbu#49); how many, and whether more wait."
+  @doc "Embeds the next captured messages not yet marked embedded (kumbukumbu#49, #130); how many, and whether more wait."
   @spec refresh_passages(String.t(), Oneiroi.Actor.t()) :: {:ok, map()} | {:error, term()}
   defexport(refresh_passages(resident_id, actor),
     do: Passages.refresh(resident_id, actor)

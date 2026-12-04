@@ -9,12 +9,20 @@ defmodule Oneiroi.Kumbukumbu.PassagesTest do
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
+  import Ecto.Query, only: [from: 2]
+
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Brain.Uses
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Kumbukumbu.Passages
+  alias Oneiroi.Kumbukumbu.PassageWorker
+  alias Oneiroi.Kumbukumbu.Store
+  alias Oneiroi.Kumbukumbu.Store.{Message, Passage}
   alias Oneiroi.Nisaba.Provider.Fake
+  alias Oneiroi.Repo
+  alias Oneiroi.Scope
+  alias Oneiroi.SimaQian.LogCopy
 
   setup do
     witness = Fixtures.account!()
@@ -180,5 +188,157 @@ defmodule Oneiroi.Kumbukumbu.PassagesTest do
 
     assert {:ok, %{messages: 1, passages: 1, more: false}} =
              Kumbukumbu.refresh_passages(ctx.id, ctx.actor)
+  end
+
+  # kumbukumbu#130: a message marks itself embedded, and the worker reads
+  # the unmarked alone, never every message against every passage.
+  describe "the embedded mark" do
+    test "the worker takes only the unmarked, and a refresh marks what it embedded", ctx do
+      ctx.say.("t-old", :user, "Already embedded words.")
+      ctx.say.("t-new", :assistant, "Words still waiting.")
+
+      Scope.resident(ctx.id, fn ->
+        Store.mark_embedded(ctx.id, turn(ctx.id, "t-old"), Clock.now())
+      end)
+
+      assert [%{turn_ref: "t-new"}] = unmarked(ctx.id)
+
+      assert :ok = PassageWorker.run(%{})
+      assert marks(ctx.id) == [{"t-old", true}, {"t-new", true}]
+      # The marked one was never embedded: only the waiting one's passage.
+      assert passages(ctx.id) == 1
+      assert [] = unmarked(ctx.id)
+      assert {:ok, %{messages: 0, passages: 0}} = Kumbukumbu.refresh_passages(ctx.id, ctx.actor)
+    end
+
+    test "a failed embed marks nothing, and the messages wait for the next run", ctx do
+      ctx.say.("t-1", :user, "Words that wait for a working provider.")
+      :ok = Fake.embed_fail(:transport)
+      assert {:error, _} = Kumbukumbu.refresh_passages(ctx.id, ctx.actor)
+      assert marks(ctx.id) == [{"t-1", false}]
+      assert passages(ctx.id) == 0
+
+      Fake.clear()
+      assert {:ok, %{messages: 1, passages: 1}} = Kumbukumbu.refresh_passages(ctx.id, ctx.actor)
+      assert marks(ctx.id) == [{"t-1", true}]
+    end
+
+    test "empty words are never embedded nor marked; words that cut to nothing are marked", ctx do
+      ctx.say.("t-empty", :user, "")
+      ctx.say.("t-blank", :assistant, "\n\n  \n\n")
+      ctx.say.("t-words", :user, "Real words.")
+
+      assert {:ok, %{messages: 2, passages: 1, more: false}} =
+               Kumbukumbu.refresh_passages(ctx.id, ctx.actor)
+
+      assert marks(ctx.id) == [{"t-empty", false}, {"t-blank", true}, {"t-words", true}]
+      assert {:ok, %{messages: 0}} = Kumbukumbu.refresh_passages(ctx.id, ctx.actor)
+    end
+
+    test "a message whose passages are already put is marked, never embedded again", ctx do
+      ctx.say.("t-1", :user, "Embedded before its mark was lost.")
+      {:ok, %{messages: 1}} = Kumbukumbu.refresh_passages(ctx.id, ctx.actor)
+      # As a projection rebuilt from the log would leave it.
+      unmark(ctx.id)
+      :ok = Fake.embed_fail(:transport)
+
+      # No embedding is asked for, so the failing provider is never reached.
+      assert {:ok, %{messages: 0, passages: 0}} = Kumbukumbu.refresh_passages(ctx.id, ctx.actor)
+      assert marks(ctx.id) == [{"t-1", true}]
+    end
+
+    test "the backfill marks every message whose first passage is put", ctx do
+      for n <- 1..3, do: ctx.say.("t-#{n}", :user, "Words number #{n}.")
+      {:ok, %{messages: 3}} = Kumbukumbu.refresh_passages(ctx.id, ctx.actor)
+      ctx.say.("t-4", :assistant, "Never embedded.")
+      unmark(ctx.id)
+
+      # A batch of one passage at a time, so the cursor walks.
+      assert Scope.platform(fn -> migration().backfill(Repo, 1) end) >= 3
+
+      assert marks(ctx.id) == [{"t-1", true}, {"t-2", true}, {"t-3", true}, {"t-4", false}]
+
+      # Run again, it marks nothing new.
+      before = marks(ctx.id)
+      Scope.platform(fn -> migration().backfill(Repo) end)
+      assert marks(ctx.id) == before
+    end
+
+    test "a copy of her rows keeps the marks with the passages they came with", ctx do
+      ctx.say.("t-1", :user, "Embedded and copied.")
+      {:ok, %{messages: 1}} = Kumbukumbu.refresh_passages(ctx.id, ctx.actor)
+      ctx.say.("t-2", :assistant, "Waiting and copied.")
+      tables = ["kumbukumbu_message", "kumbukumbu_passage"]
+
+      # A cutover's copy, table by table.
+      copy = Ecto.UUID.generate()
+      :ok = LogCopy.rows(ctx.id, copy, tables, %{}, {:all, copy})
+      assert marks(copy) == [{"t-1", true}, {"t-2", false}]
+      assert passages(copy) == 1
+      assert [%{turn_ref: "t-2"}] = unmarked(copy)
+
+      # A fork's, a row at a time.
+      chunked = Ecto.UUID.generate()
+
+      for table <- tables do
+        Enum.reduce_while(Stream.cycle([nil]), nil, fn _, cursor ->
+          result =
+            LogCopy.table_chunk(table, ctx.id, chunked, %{}, {:all, chunked}, %{
+              cursor: cursor,
+              size: 1,
+              landed: fn _ -> :ok end
+            })
+
+          if result["done"], do: {:halt, :ok}, else: {:cont, result["cursor"]}
+        end)
+      end
+
+      assert marks(chunked) == marks(ctx.id)
+      assert passages(chunked) == 1
+    end
+  end
+
+  defp marks(id) do
+    Scope.platform(fn ->
+      Repo.all(
+        from(m in Message,
+          where: m.resident_id == ^id,
+          order_by: m.sent_at,
+          select: {m.turn_ref, not is_nil(m.embedded_at)}
+        )
+      )
+    end)
+  end
+
+  defp unmarked(id), do: Scope.resident(id, fn -> Store.unembedded_messages(id, 10) end)
+
+  defp turn(id, ref) do
+    Scope.platform(fn ->
+      Repo.all(from(m in Message, where: m.resident_id == ^id and m.turn_ref == ^ref))
+    end)
+  end
+
+  defp unmark(id) do
+    Scope.platform(fn ->
+      Repo.update_all(from(m in Message, where: m.resident_id == ^id), set: [embedded_at: nil])
+    end)
+  end
+
+  defp passages(id) do
+    Scope.platform(fn ->
+      Repo.aggregate(from(p in Passage, where: p.resident_id == ^id), :count)
+    end)
+  end
+
+  defp migration do
+    module = Oneiroi.Repo.Migrations.KumbukumbuMessageEmbeddedAt
+
+    unless Code.ensure_loaded?(module),
+      do:
+        Code.require_file(
+          "priv/repo/migrations/20261204040000_kumbukumbu_message_embedded_at.exs"
+        )
+
+    module
   end
 end

@@ -65,6 +65,10 @@ defmodule Oneiroi.Kumbukumbu.Store.Message do
     # Its turn answers a sealed letter (kumbukumbu#95): its words are the
     # letter's parties', and a witness reads that it was said, never what.
     field(:sealed, :boolean, default: false)
+    # When its passages were put (kumbukumbu#130), nil while it waits:
+    # the passage worker reads the unmarked alone, never the whole
+    # history against `kumbukumbu_passage`.
+    field(:embedded_at, :utc_datetime_usec)
   end
 
   @type t :: %__MODULE__{}

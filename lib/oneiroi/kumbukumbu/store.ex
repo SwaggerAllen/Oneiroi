@@ -1065,20 +1065,79 @@ defmodule Oneiroi.Kumbukumbu.Store do
     )
   end
 
-  @doc "The oldest messages with words that have no passages yet: the user's and the resident's, never a tool's or a note."
-  @spec unembedded_messages(pos_integer()) :: [Message.t()]
-  def unembedded_messages(limit) do
+  @doc """
+  The resident's oldest messages with words not yet embedded
+  (kumbukumbu#130): the user's and the resident's, never a tool's or a
+  note. Read off the partial index of the unmarked alone
+  (`kumbukumbu_message_unembedded_index`), never against her passages.
+  """
+  @spec unembedded_messages(String.t(), pos_integer()) :: [Message.t()]
+  def unembedded_messages(resident_id, limit) do
     Repo.all(
       from(m in Message,
-        left_join: p in Passage,
-        on:
-          p.resident_id == m.resident_id and p.session_key == m.session_key and
-            p.sent_at == m.sent_at and p.hash == m.hash and p.part == 0,
-        where: is_nil(p.hash) and m.role in ["user", "assistant"] and m.content != "",
+        where:
+          m.resident_id == ^resident_id and is_nil(m.embedded_at) and
+            m.role in ["user", "assistant"] and m.content != "",
         order_by: [asc: m.sent_at],
         limit: ^limit
       )
     )
+  end
+
+  @doc "Which of these messages of the resident's already have passages (their first part), as `{session_key, sent_at, hash}`."
+  @spec passaged(String.t(), [Message.t()]) :: MapSet.t()
+  def passaged(_resident_id, []), do: MapSet.new()
+
+  def passaged(resident_id, messages) do
+    {keys, sents, hashes} = keyed(messages)
+
+    from(p in Passage,
+      join:
+        k in fragment(
+          "SELECT * FROM unnest(?::text[], ?, ?::text[]) AS k(session_key, sent_at, hash)",
+          ^keys,
+          type(^sents, {:array, :utc_datetime_usec}),
+          ^hashes
+        ),
+      on: p.session_key == k.session_key and p.sent_at == k.sent_at and p.hash == k.hash,
+      where: p.resident_id == ^resident_id and p.part == 0,
+      select: {p.session_key, p.sent_at, p.hash}
+    )
+    |> Repo.all()
+    |> MapSet.new()
+  end
+
+  @doc "Marks these messages of the resident's embedded at `at` (kumbukumbu#130); one already marked keeps its instant."
+  @spec mark_embedded(String.t(), [Message.t()], DateTime.t()) :: non_neg_integer()
+  def mark_embedded(_resident_id, [], _at), do: 0
+
+  def mark_embedded(resident_id, messages, at) do
+    {keys, sents, hashes} = keyed(messages)
+
+    {n, _} =
+      Repo.update_all(
+        from(m in Message,
+          join:
+            k in fragment(
+              "SELECT * FROM unnest(?::text[], ?, ?::text[]) AS k(session_key, sent_at, hash)",
+              ^keys,
+              type(^sents, {:array, :utc_datetime_usec}),
+              ^hashes
+            ),
+          on: m.session_key == k.session_key and m.sent_at == k.sent_at and m.hash == k.hash,
+          where: m.resident_id == ^resident_id and is_nil(m.embedded_at)
+        ),
+        set: [embedded_at: at]
+      )
+
+    n
+  end
+
+  # Messages' keys as three arrays, unnested back into rows in one
+  # statement however many there are (`passaged/2`, `mark_embedded/3`).
+  defp keyed(messages) do
+    {Enum.map(messages, & &1.session_key), Enum.map(messages, & &1.sent_at),
+     Enum.map(messages, & &1.hash)}
   end
 
   @doc "Puts passages, a message's parts at once."
