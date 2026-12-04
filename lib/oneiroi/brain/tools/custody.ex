@@ -19,7 +19,7 @@ defmodule Oneiroi.Brain.Tools.Custody do
     [
       spec(
         "custody_answer",
-        "Answer an investigator's ask to release what custody holds of yours (kvasir#19): consent true or false, and the ask's eight fields copied exactly as it shows them (buffer_id, validation_digest, return_rung, investigator, provider, purpose, disposition, expiry). The fields are what you decide over: a field that differs from the ask is no answer, and the ask stands. A refusal destroys what custody holds; silence until the expiry is a refusal too. The answer is recorded in your repository under custody/.",
+        "Answer an investigator's ask to release what custody holds of yours (kvasir#19): consent true or false, and the ask's eight fields copied exactly as it shows them (buffer_id, validation_digest, return_rung, investigator, provider, purpose, disposition, expiry). The fields are what you decide over: a field that differs from the ask is no answer, and the ask stands. A refusal destroys what custody holds; silence until the expiry is a refusal too. The answer is recorded in your repository under consents/.",
         Map.merge(
           %{consent: %{type: "boolean"}},
           Map.new(@fields, &{&1, %{type: "string"}})
@@ -43,6 +43,9 @@ defmodule Oneiroi.Brain.Tools.Custody do
       )
     ]
   end
+
+  @doc "A trial's answer (eunomia#10): a write answered as on success, never run."
+  def answered(_name, _args, turn), do: {text(:ok), turn}
 
   def call("custody_answer", args, turn) do
     fields = Map.new(@fields, &{Atom.to_string(&1), args[Atom.to_string(&1)]})

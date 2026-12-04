@@ -305,6 +305,20 @@ defmodule Oneiroi.Brain.TrialTest do
   ]
 
   @done [
+    # Her custody answer and revocation (kvasir#19, #24): answered, never run.
+    {"custody_answer",
+     %{
+       consent: false,
+       buffer_id: "b",
+       validation_digest: "d",
+       return_rung: "full",
+       investigator: "i",
+       provider: "p",
+       purpose: "debug",
+       disposition: "delete",
+       expiry: "2026-12-04T00:00:00Z"
+     }},
+    {"custody_revoke", %{buffer_id: "b"}},
     # The house queue's writes (sunna#80): answered, never run.
     {"queue_project_open", %{slug: "q", name: "Q"}},
     {"queue_task_open", %{project: "q", slug: "t", title: "T", outcome: "done"}},

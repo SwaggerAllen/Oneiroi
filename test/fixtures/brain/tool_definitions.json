@@ -3730,7 +3730,7 @@
     },
     {
       "function": {
-        "description": "Answer an investigator's ask to release what custody holds of yours (kvasir#19): consent true or false, and the ask's eight fields copied exactly as it shows them (buffer_id, validation_digest, return_rung, investigator, provider, purpose, disposition, expiry). The fields are what you decide over: a field that differs from the ask is no answer, and the ask stands. A refusal destroys what custody holds; silence until the expiry is a refusal too. The answer is recorded in your repository under custody/.",
+        "description": "Answer an investigator's ask to release what custody holds of yours (kvasir#19): consent true or false, and the ask's eight fields copied exactly as it shows them (buffer_id, validation_digest, return_rung, investigator, provider, purpose, disposition, expiry). The fields are what you decide over: a field that differs from the ask is no answer, and the ask stands. A refusal destroys what custody holds; silence until the expiry is a refusal too. The answer is recorded in your repository under consents/.",
         "name": "custody_answer",
         "parameters": {
           "properties": {
