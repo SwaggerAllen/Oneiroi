@@ -121,6 +121,16 @@ defmodule Oneiroi.Sunna.Events.Queue do
     use Oneiroi.Event, version: 1, fields: [:id, :task, :slot, :artifact, :acts]
   end
 
+  defmodule PrAttached do
+    # A pull request attached to a merge's review (sunna#139): `to` its
+    # citation, `from` what the review named before; `acts` the review
+    # and the unfinished activities that named the same with it; `pin`,
+    # for a review approved and waiting on its merge, the pull request's
+    # head as read when it was attached, the revision its merge settles
+    # at (nil otherwise).
+    use Oneiroi.Event, version: 1, fields: [:id, :task, :act, :from, :to, :acts, :pin]
+  end
+
   defmodule DocumentAttached do
     # A document attached to a task (sunna#91): its citation and its role,
     # a slot name or `source`.

@@ -776,3 +776,15 @@ The house's rounds and the letters each had their own copy of "the last thing sh
 
 ## #138
 A succession's turn is the succession's cost and audience, not the house's: its words reach the workspace's roster, never the house beyond it.
+
+## #139
+The merge watch can only see a pull request, and a review that names a document has nothing for it to watch: approved, it waits for ever, and the approval's 200 tells the witness it worked. A slot was the only way a PR reached a review, and a slot is filled only while it is still a slot, so a review given the wrong citation had no way back but editing the layers, which a started review refuses. Attaching from the review itself covers the open slot, the bare word and the wrong document with one move, where the screen used to offer the slot. Before the decision the build's holder is the one who knows the PR, as she filled the slot before; after it, the PR is what the approval stands for, so only those who may decide on the task's behalf may change it, and the head read then is what the merge is held to, keeping #118's rule that what merges is what was approved. `github:pr/<n>` is the form people write; reading it as the platform's own repository is the one meaning the watch can give it.
+
+## #140
+Refusing up front costs a reviewer one round trip and names the fix; accepting the approval costs a task that hangs silently until someone reads the rows. The check runs before the pin's because a reviewer told the revision moved would read it again and approve again, into the same refusal. A review with its merge step after it does not wait on GitHub, so nothing hangs there, and old tasks shaped that way keep working.
+
+## #141
+The build is the one moment the PR is in hand, and the person or agent finishing it is already giving a `result`; reading it there spares a second move nobody remembered to make on task #12. A finish is not refused for a result that is no PR, because an implement can build something that is not a pull request, and the review's own prompt (#140) asks for it where it is needed.
+
+## #142
+The throwback is the template's answer to "back to where", and a review without one still has an answer the reviewer knows; asking for it by name, and naming the choices when it is missing, turns a refusal that recited the rule into one that says what to send. A screen that sends a refusal it knows will be refused teaches the reviewer that refusing is broken, so the screen never sends one.

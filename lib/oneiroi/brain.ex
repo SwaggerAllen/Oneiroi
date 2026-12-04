@@ -495,6 +495,13 @@ defmodule Oneiroi.Brain do
     do: HouseQueue.decide(household_id, task, act, attrs, actor)
   )
 
+  @doc "Attaches a pull request to a merge's review (sunna#139), its head read now; one approved and waiting settles at once when it has merged."
+  @spec queue_attach_pr(String.t(), pos_integer(), String.t(), String.t(), Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(queue_attach_pr(household_id, task, act, artifact, actor),
+    do: HouseQueue.attach_pr(household_id, task, act, artifact, actor)
+  )
+
   @doc "Registers the calling process as watching the resident's bell (brain#94): its list is computed once a burst of notices and broadcast on the `needs_you` topic as `{resident_id, entries}`."
   @spec watch_needs_you(String.t()) :: :ok
   defexport(watch_needs_you(resident_id), do: NeedsYou.Live.watch(resident_id))

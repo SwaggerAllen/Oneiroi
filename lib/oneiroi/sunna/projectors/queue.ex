@@ -282,6 +282,30 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
     end)
   end)
 
+  # A pull request attached to a merge's review (sunna#139); a review
+  # approved and waiting stands for its head as read then.
+  fold(%E.PrAttached{} = e, _metadata, fn multi ->
+    acts = List.wrap(e.acts)
+
+    multi
+    |> Multi.update_all(
+      :attached,
+      # oneiroi:allow projector_scope: the household's id is unique across the store, and every row is within it
+      from(a in S.Activity, where: a.household_id == ^e.id and a.act_id in ^acts),
+      set: [artifact: e.to, updated_at: e.at]
+    )
+    |> Multi.update_all(
+      :attached_pin,
+      # oneiroi:allow projector_scope: the household's id is unique across the store, and every row is within it
+      from(a in S.Activity,
+        where: a.household_id == ^e.id and a.act_id == ^e.act and a.awaiting_merge == true
+      ),
+      set: [approved_pin: e.pin]
+    )
+    |> history(e, e.act, "pr attached", nil, e.pin, "#{e.to}, in place of #{e.from || "nothing"}")
+    |> refresh(e.id, e.task, e.at)
+  end)
+
   fold(%E.ActivityFailed{} = e, _metadata, fn multi ->
     multi
     |> act(e, status: "failed", reason: e.what)

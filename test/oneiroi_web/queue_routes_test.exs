@@ -474,4 +474,178 @@ defmodule OneiroiWeb.QueueRoutesTest do
     assert %{"projects" => []} =
              stranger |> signed_in() |> get("/v1/household/queue") |> json_response(200)
   end
+
+  # A doc-to-pr task brought to its build, handed off: `{n, move, named}`,
+  # `move` posting a move and answering its JSON and status.
+  defp to_the_build(ctx, slug) do
+    conn = ctx.conn
+    h = ctx.account.id
+    scarlett = Actor.new(:resident, ctx.scarlett.id)
+    post(conn, "/v1/household/queue/templates", %{name: "doc-to-pr", from: "doc-to-pr"})
+    post(conn, "/v1/household/queue/projects", %{slug: "m", name: "M"})
+    {:ok, _} = Oneiroi.Seshat.write(ctx.lily.id, "design/#{slug}.md", "X.", ctx.lily_actor)
+
+    %{"number" => n} =
+      conn
+      |> post("/v1/household/queue/tasks", %{
+        project: "m",
+        slug: slug,
+        title: slug,
+        outcome: "built",
+        owner: "resident:#{ctx.lily.id}",
+        template: "doc-to-pr",
+        slots: %{"design" => "#{ctx.lily.slug}:design/#{slug}.md"}
+      })
+      |> json_response(200)
+
+    move = fn act, what, body ->
+      r = post(conn, "/v1/household/queue/tasks/#{n}/activities/#{act}/#{what}", body)
+      {r.status, Jason.decode!(r.resp_body)}
+    end
+
+    named = fn name ->
+      %{layers: layers} = Oneiroi.Sunna.queue_task(h, n)
+      Enum.find(List.flatten(layers), &(&1.name == name))
+    end
+
+    :ok = Oneiroi.Sunna.queue_finish(h, n, named.("Draft the design").act_id, %{}, ctx.lily_actor)
+
+    {200, _} =
+      move.(named.("Witness review").act_id, "decide", %{outcome: "approved", note: "ok"})
+
+    :ok =
+      Oneiroi.Sunna.queue_skip(h, n, named.("Share with the house").act_id, "no", ctx.lily_actor)
+
+    peer = named.("Peer review")
+
+    reviewer =
+      if peer.assignee == "resident:#{ctx.scarlett.id}", do: scarlett, else: ctx.lily_actor
+
+    :ok =
+      Oneiroi.Brain.queue_decide(h, n, peer.act_id, %{outcome: "approved", note: "ok"}, reviewer)
+
+    {200, _} = move.(named.("Build it").act_id, "hand_off", %{note: "letter"})
+    {n, move, named}
+  end
+
+  # Task #12, 2026-12-04 (sunna#139, #140): its PR review named a design
+  # document, was approved four times, and waited on a merge that never
+  # comes. Now the approval is refused, naming the remedy, before anything
+  # is recorded; the PR is attached from the activity; and attached to a
+  # review approved and waiting, a merged PR settles it at once.
+  test "a merge's review is of a pull request: refused without one, attached, settled", ctx do
+    alias Oneiroi.Brain.Pulls.Fake, as: Pulls
+
+    h = ctx.account.id
+    Pulls.put(77, %{"number" => 77, "head" => %{"sha" => "aaaa1111bbbb"}}, [])
+    Pulls.put(78, %{"number" => 78, "merged" => true, "head" => %{"sha" => "eeee5555ffff"}}, [])
+    on_exit(fn -> Pulls.clear() end)
+
+    {n, move, named} = to_the_build(ctx, "twelve")
+    doc = "#{ctx.lily.slug}:design/twelve.md"
+    :ok = Oneiroi.Sunna.queue_fill_slot(h, n, "pr", doc, Actor.new(:witness, h))
+    {200, _} = move.(named.("Build it").act_id, "finish", %{})
+    review = named.("PR review").act_id
+
+    assert {422, %{"error" => e}} =
+             move.(review, "decide", %{outcome: "approved", note: "ship", pin: "abc1234"})
+
+    assert %{"kind" => "sunna_queue_pr_required", "site" => "sunna_queue_decide_not_a_pr"} = e
+    assert e["meaning"] =~ "#{review} lets a pull request merge, and #{doc} is not one: "
+    assert e["remedy"] =~ "attach the PR first"
+    assert %{status: "pending", awaiting_merge: false, approved_pin: nil} = named.("PR review")
+
+    refute Enum.any?(
+             Oneiroi.Sunna.queue_task(h, n).history,
+             &(&1.act_id == review and &1.what == "decided")
+           )
+
+    # Something that is not a pull request is refused by name.
+    assert {422, %{"error" => %{"site" => "sunna_queue_attach_pr_invalid"}}} =
+             move.(review, "attach_pr", %{artifact: "lily:design/other.md"})
+
+    assert {200, _} = move.(review, "attach_pr", %{artifact: "github:pr/77"})
+    assert %{artifact: "github:pr/77"} = named.("PR review")
+
+    assert {200, _} =
+             move.(review, "decide", %{outcome: "approved", note: "ship", pin: "aaaa1111bbbb"})
+
+    assert %{status: "active", awaiting_merge: true, approved_pin: "aaaa1111bbbb"} =
+             named.("PR review")
+
+    # The right PR, merged already, attached to the waiting review: done.
+    assert {200, _} = move.(review, "attach_pr", %{artifact: "github:pr/78"})
+
+    assert %{status: "done", awaiting_merge: false, artifact: "github:pr/78"} =
+             named.("PR review")
+
+    assert %{task: %{status: "complete"}} = Oneiroi.Sunna.queue_task(h, n)
+  end
+
+  # sunna#141: the build's finish carries its PR to the review of its
+  # merge; a result that is no PR finishes all the same and fills nothing.
+  test "an implement finished with its pull request fills the merge review's slot", ctx do
+    {n, move, named} = to_the_build(ctx, "carry")
+    pr = "https://github.com/SwaggerAllen/Oneiroi/pull/90"
+    assert {200, _} = move.(named.("Build it").act_id, "finish", %{result: pr})
+    assert %{artifact: ^pr, view: "ready"} = named.("PR review")
+    assert %{status: "done", result: ^pr} = named.("Build it")
+    _ = n
+
+    {_n, move, named} = to_the_build(ctx, "nocarry")
+    assert {200, _} = move.(named.("Build it").act_id, "finish", %{result: "lily:notes/x.md"})
+    assert %{artifact: "slot:pr"} = named.("PR review")
+    assert %{status: "done"} = named.("Build it")
+  end
+
+  # sunna#142: a refusal goes back to the review's throwback, reopening
+  # it and resetting the review; a review without one goes back to the
+  # activity named, and is refused by name only when none is.
+  test "a refusal goes back to its throwback, or to the activity named", ctx do
+    h = ctx.account.id
+    {_n, move, named} = to_the_build(ctx, "back")
+    pr = "https://github.com/SwaggerAllen/Oneiroi/pull/91"
+    {200, _} = move.(named.("Build it").act_id, "finish", %{result: pr})
+    review = named.("PR review").act_id
+
+    assert {200, _} = move.(review, "decide", %{outcome: "declined", note: "not this"})
+    assert %{status: "pending", view: "ready"} = named.("Build it")
+    assert %{status: "pending", view: "waiting", approved_pin: nil} = named.("PR review")
+
+    lily = "resident:#{ctx.lily.id}"
+    :ok = Oneiroi.Sunna.queue_open_project(h, %{slug: "nb", name: "NB"}, ctx.lily_actor)
+
+    {:ok, n} =
+      Oneiroi.Sunna.queue_open_task(
+        h,
+        %{
+          project: "nb",
+          slug: "t",
+          title: "T",
+          outcome: "done",
+          layers: [
+            [%{name: "One", type: "draft", assignee: lily}],
+            [%{name: "Two", type: "review", assignee: "witness:#{h}"}]
+          ]
+        },
+        ctx.lily_actor
+      )
+
+    :ok = Oneiroi.Sunna.queue_finish(h, n, "#{n}.1", %{}, ctx.lily_actor)
+    path = "/v1/household/queue/tasks/#{n}/activities/#{n}.2/decide"
+
+    assert %{"error" => %{"site" => "sunna_queue_decide_return", "meaning" => meaning}} =
+             ctx.conn |> post(path, %{outcome: "changes", note: "redo"}) |> json_response(422)
+
+    assert meaning =~ "#{n}.2 has no throwback and none was named; it can go back to #{n}.1"
+
+    assert %{"ok" => true} =
+             ctx.conn
+             |> post(path, %{outcome: "changes", note: "redo", return_to: "#{n}.1"})
+             |> json_response(200)
+
+    %{layers: [[one], [two]]} = Oneiroi.Sunna.queue_task(h, n)
+    assert %{status: "pending", view: "ready"} = one
+    assert %{status: "pending", view: "waiting"} = two
+  end
 end
