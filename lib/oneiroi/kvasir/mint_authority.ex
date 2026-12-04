@@ -120,6 +120,6 @@ defmodule Oneiroi.Kvasir.MintAuthority do
     end
   end
 
-  # The mint authority's own login (kvasir#17).
+  # The mint authority's own role and pool (kvasir#17).
   defp minted(fun), do: Independence.as(:mint, fn -> Scope.platform(fun) end)
 end

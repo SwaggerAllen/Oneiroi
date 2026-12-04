@@ -29,7 +29,8 @@ defmodule Oneiroi.Kvasir.LoginsTest do
       %{rows: [[login, bypass]]} =
         Repo.query!("SELECT rolcanlogin, rolbypassrls FROM pg_roles WHERE rolname = $1", [role])
 
-      assert login and not bypass, role
+      # NOLOGIN: taken by SET ROLE on the one credential (kvasir#17, as revised).
+      assert not login and not bypass, role
     end
 
     # The mint reaches its log and nothing of custody's.
@@ -66,18 +67,29 @@ defmodule Oneiroi.Kvasir.LoginsTest do
       refute can?("oneiroi_app", t, p), "oneiroi_app holds #{p} on #{t}"
     end
 
-    # It may become a component's role (shared mode), and inherits none of it.
-    for role <- ~w(kvasir_custody kvasir_gate kvasir_mailbox kvasir_mint kvasir_registry) do
-      %{rows: [[set, inherit]]} =
-        Repo.query!(
-          "SELECT m.set_option, m.inherit_option FROM pg_auth_members m " <>
-            "JOIN pg_roles r ON r.oid = m.roleid JOIN pg_roles u ON u.oid = m.member " <>
-            "WHERE r.rolname = $1 AND u.rolname = 'oneiroi_app'",
-          [role]
-        )
+    # Nor is it a member of any component's role (kvasir#17, as revised):
+    # the application reaches Kvasir only through the component pools.
+    %{rows: [[n]]} =
+      Repo.query!(
+        "SELECT count(*) FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.roleid " <>
+          "JOIN pg_roles u ON u.oid = m.member " <>
+          "WHERE r.rolname LIKE 'kvasir\\_%' AND u.rolname = 'oneiroi_app'"
+      )
 
-      assert set and not inherit, role
-    end
+    assert n == 0
+
+    # Each component's pool: DATABASE_URL, then its role on connect.
+    assert [
+             {Repo, [name: :kvasir_pool_custody, kvasir_role: "kvasir_custody"]},
+             {Repo, [name: :kvasir_pool_gate, kvasir_role: "kvasir_gate"]},
+             {Repo, [name: :kvasir_pool_mailbox, kvasir_role: "kvasir_mailbox"]},
+             {Repo, [name: :kvasir_pool_mint, kvasir_role: "kvasir_mint"]},
+             {Repo, [name: :kvasir_pool_registry, kvasir_role: "kvasir_registry"]}
+           ] =
+             Enum.map(
+               Independence.pool_specs(),
+               &(&1.start |> then(fn {_m, :start_link, [arg]} -> {Repo, arg} end))
+             )
 
     # And the application's own reads, through a component, still work.
     assert Oneiroi.Kvasir.receipts(Ecto.UUID.generate()) == []

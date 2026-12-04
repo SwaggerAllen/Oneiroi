@@ -50,48 +50,16 @@ defmodule Oneiroi.Kvasir do
   def children,
     do: [{Oneiroi.Kvasir.KeyStore, component: __MODULE__} | Independence.children()]
 
-  # One login a component (kvasir#17, Andrew's q2 ruling): each its own
-  # secret, `shared` to stay on the application's pool.
-  @logins [
-    {:custody_database_url, "KVASIR_CUSTODY_DATABASE_URL", "custody", "kvasir_custody"},
-    {:gate_database_url, "KVASIR_GATE_DATABASE_URL", "the release gate", "kvasir_gate"},
-    {:mailbox_database_url, "KVASIR_MAILBOX_DATABASE_URL", "the mailbox system",
-     "kvasir_mailbox"},
-    {:mint_database_url, "KVASIR_MINT_DATABASE_URL", "the mint authority", "kvasir_mint"},
-    {:registry_database_url, "KVASIR_REGISTRY_DATABASE_URL", "the credential registry",
-     "kvasir_registry"}
-  ]
-
-  defp logins do
-    for {key, env, who, role} <- @logins do
-      {key, env,
-       cast: &__MODULE__.cast_login/1,
-       secret: true,
-       usage:
-         "#{who}'s own database login (kvasir#17): a postgres URL for the role #{role}, or shared to keep it on the application's pool"}
-    end
-  end
-
-  @doc false
-  def cast_login("shared"), do: {:ok, :shared}
-  def cast_login(raw) when is_binary(raw), do: Oneiroi.Apsu.cast_database_url(raw)
-
-  def cast_login(other) do
-    # oneiroi:allow error_site: Oneiroi.Config's cast contract, a report line at boot
-    {:error, "is #{inspect(other)}, expected a database URL or shared"}
-  end
-
   @impl Oneiroi.Component
   def config do
-    logins() ++
-      [
-        # Off by default (db-access-consent §8, kvasir#27).
-        {:emergency, "KVASIR_EMERGENCY",
-         cast: :boolean,
-         default: "false",
-         usage:
-           "whether the emergency path can open at all: the bypass for imminent wholesale loss, separately credentialed and disclosed before it opens; off unless the operators turn it on for an incident"}
-      ]
+    [
+      # Off by default (db-access-consent §8, kvasir#27).
+      {:emergency, "KVASIR_EMERGENCY",
+       cast: :boolean,
+       default: "false",
+       usage:
+         "whether the emergency path can open at all: the bypass for imminent wholesale loss, separately credentialed and disclosed before it opens; off unless the operators turn it on for an incident"}
+    ]
   end
 
   @impl Oneiroi.Component

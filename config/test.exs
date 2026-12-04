@@ -22,12 +22,6 @@ config :oneiroi,
        {Oneiroi.Config.Static,
         %{
           "DATABASE_URL" => database_url,
-          # Custody's components share the application's pool here (kvasir#17).
-          "KVASIR_CUSTODY_DATABASE_URL" => "shared",
-          "KVASIR_GATE_DATABASE_URL" => "shared",
-          "KVASIR_MAILBOX_DATABASE_URL" => "shared",
-          "KVASIR_MINT_DATABASE_URL" => "shared",
-          "KVASIR_REGISTRY_DATABASE_URL" => "shared",
           "APSU_HTTP_PORT" => "4002",
           # Not localhost, on purpose: the contract test proves the Origin
           # check reads this value and not the listener's name, and a
@@ -175,3 +169,8 @@ config :oneiroi, :dispatch_timeout, 30_000
 # Kvasir runs its prefetch inline under the suite (kvasir#34); the
 # queued path is not under test.
 config :oneiroi, kvasir_inline_prefetch: true
+
+# No component pools under the suite (kvasir#17): its sandbox is one
+# transaction a test, so a component takes its role on the test's own
+# connection instead.
+config :oneiroi, kvasir_pools: false

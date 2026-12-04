@@ -39,7 +39,7 @@ The build is in three phases (§10 of the document):
 - `kvasir_gate_ledger`, `kvasir_acceptance`, `kvasir_mailbox_item`
 - `kvasir_emergency` (platform)
 
-Its roles are `kvasir_reader` and the five logins `kvasir_custody`, `kvasir_gate`, `kvasir_mailbox`, `kvasir_mint` and `kvasir_registry` (kvasir#17). Its processes are `:kvasir_keys` and one pool a login. Its queue is `kvasir_reaper`. Its settings are `KVASIR_EMERGENCY` and the five logins: `KVASIR_CUSTODY_DATABASE_URL`, `KVASIR_GATE_DATABASE_URL`, `KVASIR_MAILBOX_DATABASE_URL`, `KVASIR_MINT_DATABASE_URL` and `KVASIR_REGISTRY_DATABASE_URL`. It reads `kumbukumbu_message` through its operations, as `kvasir_reader`, and through nothing else.
+Its roles are `kvasir_reader` and the five NOLOGIN component roles `kvasir_custody`, `kvasir_gate`, `kvasir_mailbox`, `kvasir_mint` and `kvasir_registry` (kvasir#17). Its processes are `:kvasir_keys` and one pool a login. Its queue is `kvasir_reaper`. Its setting is `KVASIR_EMERGENCY`. It reads `kumbukumbu_message` through its operations, as `kvasir_reader`, and through nothing else.
 
 Its surfaces:
 - **The investigator's:** `Oneiroi.Kvasir.submit/1`, `submit_batch/1`, `release/2` and `read_mailbox/4`.
@@ -180,15 +180,14 @@ Boundary deps, as `lib/oneiroi/kvasir.ex` declares them: kumbukumbu, sima-qian.
 
 ## Phases 2 and 3
 
-- **#17 Each component has its own database login and pool.** (Andrew, 2026-12-03, q2: "I don't think this needs a separate deployable per component, at least for now. Eventually there could be an argument for separate components to keep the credentials apart.")
-  - Custody, the gate, the mailbox, the mint authority and the credential registry each log in as their own role, configured by their own secret, `KVASIR_<COMPONENT>_DATABASE_URL`.
-  - Migration `20261204000300_kvasir_logins` creates the roles: LOGIN, NOBYPASSRLS, no password. Each holds what its component touches and no more:
+- **#17 Each component takes its own role on its own pool, on the one credential.** (Andrew, 2026-12-03, q2: "I don't think this needs a separate deployable per component, at least for now. Eventually there could be an argument for separate components to keep the credentials apart." Revised the same day, from logins of their own to the platform's own pattern: "yeah, lets do that, I'd wondered if that was overkill".)
+  - Custody, the gate, the mailbox, the mint authority and the credential registry each have a NOLOGIN role without BYPASSRLS, holding exactly what the component touches (migrations `20261204000300_kvasir_logins`, `…0400_kvasir_wall`, `…0500_kvasir_nologin`):
     - The gate and the mailbox read a buffer's `buffer_id` and `content_digest` columns, never its ciphertext.
     - Custody cannot insert a mint, a token or an acceptance.
     - Only the registry writes credentials.
-  - `Kvasir.Independence.as/2` points the process's `Oneiroi.Repo` at the component's pool (`put_dynamic_repo/1`) for the call. Row-level security still applies, under each role.
-  - A URL of `shared` keeps a component on the application's pool. The suite and dev do that, since the sandbox cannot span pools, and `LoginsTest` checks the roles' reach from the catalog.
-  - The conversation machinery and the emergency path stay on the application's role.
+  - Each component has its own one-connection pool, an `Oneiroi.Repo` that opens with `DATABASE_URL` and takes the component's role by `SET ROLE` on connect, as `Oneiroi.Repo` takes `oneiroi_app`. The migrator is granted each role so it may. There are no passwords and no per-component secrets.
+  - `Kvasir.Independence.as/2` points the process at the component's pool for the call. Separate pools are separate transactions, so each component's write-ahead receipt commits on its own.
+  - The suite starts no component pools (`kvasir_pools: false`): its sandbox is one transaction a test, so a component takes its role with a local `SET ROLE` on the test's own connection. Per-pool transactions are therefore not under test.
 - **#18 The consent set is the scope's, never the rows'.** (§5.4, T-C3.) `ConsentSet.parties/2` reads the session alone. kvasir#14 open (q4): today the set is the session's resident, which every candidate answer includes.
 - **#19 The ask is the door's: admitted, reconstructed, sent once.** (§3, T-C4, T-C14, T-E1.)
   - `Kvasir.Door`, the conversation machinery's side, admits a held submission's ask only after it has done all of these:
@@ -243,12 +242,11 @@ Boundary deps, as `lib/oneiroi/kvasir.ex` declares them: kumbukumbu, sima-qian.
 - **#32 Her receipts are rendered into her repository by another writer.** (Andrew, q7: content-free receipts, rendered on write like the journal, by a writer other than custody.)
   - Each receipt queues one `ReceiptsRender` job a resident, five seconds out. The job reads the feed as the gate, which holds no content, and writes `receipts/custody.md` (kind `receipts`) through Sima Qian's repository as the application.
   - Custody's egress still excludes her repository. The `custody` db-only entry no longer covers the receipts.
-- **#33 Kvasir's tables are walled off from the application.** (Andrew, 2026-12-03.) Migration `20261204000400_kvasir_wall` revokes every privilege `oneiroi_app` held on every `kvasir_*` table. Only the five logins and `kvasir_reader` reach them, each with exactly its grants.
-  - `oneiroi_app` is a member of each component role `WITH INHERIT FALSE, SET TRUE`. So `shared` keeps working: `Independence.as/2` takes the component's role with a local `SET ROLE` on the application's pool and gives it back after. `shared` is not refused.
+- **#33 Kvasir's tables are walled off from the application.** (Andrew, 2026-12-03.) Migration `20261204000400_kvasir_wall` revokes every privilege `oneiroi_app` held on every `kvasir_*` table. Only the five component roles and `kvasir_reader` reach them, each with exactly its grants (#17).
+  - `oneiroi_app` is no member of any `kvasir_*` role (`20261204000500_kvasir_nologin` retires the memberships `…0400` made): the application reaches Kvasir only through the component pools.
   - The machinery's and the emergency path's table work runs as custody. Their writes elsewhere (her repository, her letters, the job queue) run as the application through `as(:app, …)`.
   - Sima Qian's fork sweeps skip `kvasir_*` tables: none is event-sourced, so a fork holds no row.
   - `LoginsTest` reads the catalog and proves `oneiroi_app` holds no privilege on any `kvasir_*` table.
-  - In `shared` mode one transaction holds a whole act, so an act that raises takes its intent receipt with it. Real logins keep receipts in their own commits.
 - **#34 Custody answers at once; the prefetch runs in the background; timing is out of scope.** (Andrew, q10: "we should just have the response come back immediately, the investigator is going to be waiting for consents anyway, trying to prevent a timing attack is excessive for this.")
   - Custody answers `held` with the buffer id once the prefetch intent is receipted.
   - `Kvasir.Prefetch`, an Oban job on `kvasir_prefetch` running as custody, runs the operation, stores the buffer and receipts the outcome.
@@ -272,10 +270,10 @@ Boundary deps, as `lib/oneiroi/kvasir.ex` declares them: kumbukumbu, sima-qian.
 1. Deploy runs these migrations, which need a credential with CREATEROLE, as `oneiroi_app`'s did:
    - `20261204000100_kvasir` creates `kvasir_reader`.
    - `20261204000300_kvasir_logins` creates `kvasir_custody`, `kvasir_gate`, `kvasir_mailbox`, `kvasir_mint` and `kvasir_registry`, with no password.
-2. Before that deploy, set a password for each of the five logins: `ALTER ROLE kvasir_<component> PASSWORD '...'`, as the owner, once the roles exist. Then put each login's URL in `KVASIR_<COMPONENT>_DATABASE_URL`, on the same host and database as `DATABASE_URL`. All five are required. `shared` keeps a component on the application's pool.
+2. Nothing to set: the component pools open with `DATABASE_URL`, and the migrator is granted each role by `20261204000500_kvasir_nologin`.
 3. `KVASIR_EMERGENCY` stays false. An emergency credential is registered by hand with `register_credential(id, who, key, "emergency")`.
 4. Investigators' keys are registered by their witness in Settings (kvasir#25).
-5. Migration `20261204000400_kvasir_wall` revokes the application role's privileges on every `kvasir_*` table and makes it a member of each component role WITH INHERIT FALSE, SET TRUE (Postgres 16). A Kvasir table added later must revoke them too, since the application's default privileges grant them.
+5. Migration `20261204000400_kvasir_wall` revokes the application role's privileges on every `kvasir_*` table. A Kvasir table added later must revoke them too, since the application's default privileges grant them.
 
 ## Not built
 
