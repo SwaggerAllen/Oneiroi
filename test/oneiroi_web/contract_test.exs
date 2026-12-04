@@ -57,7 +57,14 @@ defmodule OneiroiWeb.ContractTest do
     {:post, "/v1/household/replies", %{anonymous: 401, session: 422, token: 422}},
     {:get, "/v1/household/beats", %{anonymous: 401, session: 200, token: 200}},
     {:put, "/v1/household/beats/profile", %{anonymous: 401, session: 422, token: 422}},
-    {:delete, "/v1/session", %{anonymous: 204, session: 204, token: 204}}
+    {:delete, "/v1/session", %{anonymous: 204, session: 204, token: 204}},
+    # Kvasir's investigator surface (kvasir#37): no principal opens it, the
+    # signature alone does, so every principal is answered alike.
+    {:post, "/v1/kvasir/submissions", %{anonymous: 400, session: 400, token: 400}},
+    {:post, "/v1/kvasir/submissions/batch", %{anonymous: 400, session: 400, token: 400}},
+    {:post, "/v1/kvasir/submissions/status", %{anonymous: 400, session: 400, token: 400}},
+    {:post, "/v1/kvasir/buffers/B/release", %{anonymous: 400, session: 400, token: 400}},
+    {:post, "/v1/kvasir/mailbox/read", %{anonymous: 400, session: 400, token: 400}}
   ]
 
   for {method, path, expected} <- @table, {principal, status} <- expected do

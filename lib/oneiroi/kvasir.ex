@@ -23,6 +23,7 @@ defmodule Oneiroi.Kvasir do
     exports: [Canonical, Error, Request]
 
   alias Oneiroi.Actor
+  alias Oneiroi.Kvasir.Calls
   alias Oneiroi.Kvasir.Credentials
   alias Oneiroi.Kvasir.Custody
   alias Oneiroi.Kvasir.Emergency
@@ -58,7 +59,14 @@ defmodule Oneiroi.Kvasir do
        cast: :boolean,
        default: "false",
        usage:
-         "whether the emergency path can open at all: the bypass for imminent wholesale loss, separately credentialed and disclosed before it opens; off unless the operators turn it on for an incident"}
+         "whether the emergency path can open at all: the bypass for imminent wholesale loss, separately credentialed and disclosed before it opens; off unless the operators turn it on for an incident"},
+      # The investigator surface's replay window (kvasir#37).
+      {:call_skew, "KVASIR_CALL_SKEW_SECONDS",
+       cast: :integer,
+       default: "300",
+       tag: :bound,
+       usage:
+         "how far, in seconds, a signed investigator call's `at` may sit from the platform's clock; outside it the call is refused as stale, and each nonce is kept twice this long"}
     ]
   end
 
@@ -127,6 +135,19 @@ defmodule Oneiroi.Kvasir do
   defexport(read_mailbox(resident_id, mailbox, credential, signature),
     do: Mailbox.read(resident_id, mailbox, credential, signature)
   )
+
+  @doc "A submission's status, for the credential that signed the call (kvasir#37)."
+  @spec call_status(map()) :: {:ok, Calls.status()} | {:error, Oneiroi.Kvasir.Error.t()}
+  defexport(call_status(envelope), do: Calls.status(envelope))
+
+  @doc "Releases a buffer on the investigator's signed call (kvasir#37): the mailbox id, or the named refusal."
+  @spec call_release(map(), String.t() | nil) ::
+          {:ok, String.t()} | {:error, Oneiroi.Kvasir.Error.t()}
+  defexport(call_release(envelope, buffer \\ nil), do: Calls.release(envelope, buffer))
+
+  @doc "Reads a mailbox on the investigator's signed call (kvasir#37)."
+  @spec call_read(map()) :: {:ok, map()} | {:error, Oneiroi.Kvasir.Error.t()}
+  defexport(call_read(envelope), do: Calls.read(envelope))
 
   @doc "Purges an incident's mailboxes at its close (kvasir#23)."
   @spec purge_incident(String.t(), String.t()) :: non_neg_integer()

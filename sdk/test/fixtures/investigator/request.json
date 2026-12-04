@@ -1,0 +1,21 @@
+{
+  "submission": "fixture-1",
+  "operation": "messages.window",
+  "scope": {
+    "resident": "6f1c2b9e-8d4a-4c3e-9b7f-2a5d1e0c8f34",
+    "session": "house-fixture",
+    "to": "2026-01-02T00:00:00Z",
+    "from": "2026-01-01T00:00:00Z"
+  },
+  "selector": {"roles": ["user", "assistant"]},
+  "projection": ["sent_at", "hash"],
+  "order": "asc",
+  "limit": 50,
+  "form": "span",
+  "justification": "Fixture: quotes \" and backslash \\, a tab\t, a newline\n, a control \u0001, café, Ωμέγα, 日本語, an emoji 😀 and a line separator   end.",
+  "provider": "claude-code:fixture",
+  "purpose": "the tool's bytes held to the platform's",
+  "disposition": "test only",
+  "expiry": "2026-01-03T00:00:00Z",
+  "incident": "fixture"
+}

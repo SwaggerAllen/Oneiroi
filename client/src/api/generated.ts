@@ -425,6 +425,76 @@ export interface KindsData {
   proposals: KindGateProposal[];
 }
 
+/** One answer a submission, in the batch's order: its state, or its refusal. */
+export interface KvasirBatchResult {
+  results: ({ error?: unknown; ok?: KvasirSubmissionState; })[];
+}
+
+/** The released content, in the form granted (kvasir#36): a status and the rows, a span's pointers or a boolean's bit. */
+export interface KvasirMailboxContent {
+  /** the buffer's payload as granted */
+  content: unknown;
+  /** the mailbox read */
+  mailbox: string;
+}
+
+/** A release accepted by the mailbox (kvasir#23): read it from there. */
+export interface KvasirReleased {
+  /** the buffer released */
+  buffer_id: string;
+  /** its mailbox id */
+  mailbox: string;
+}
+
+/** A signed call (kvasir#37): status, release or a mailbox's read. The signature is over the bytes `kvasir-call:` followed by the call's canonical bytes; `at` within KVASIR_CALL_SKEW_SECONDS of the platform's clock, the nonce accepted once a credential. */
+export interface KvasirSignedCall {
+  call: { action: 'status' | 'release' | 'mailbox.read'; at: number; buffer?: string; mailbox?: string; nonce: string; resident: string; submission?: string; };
+  /** the credential id the Settings card shows for the key */
+  credential: string;
+  /** mailbox.read only: Ed25519 over `kvasir-mailbox:<mailbox>`, base64url, as the mailbox checks it (kvasir#23) */
+  mailbox_signature?: string;
+  /** Ed25519 by the registered key, base64url without padding; what it is over is said per shape */
+  signature: string;
+}
+
+/** A request in the closed request language (kvasir#4), signed by the investigator's registered key over its canonical bytes (Kvasir.Canonical: keys sorted, no whitespace, integers only, strings NFC). Idempotent by credential and the request's `submission` id (kvasir#8): no nonce. */
+export interface KvasirSignedSubmission {
+  /** the credential id the Settings card shows for the key */
+  credential: string;
+  /** the fourteen fields: submission, operation, scope, selector, projection, order, limit, form, justification, provider, purpose, disposition, expiry, incident */
+  request: unknown;
+  /** Ed25519 by the registered key, base64url without padding; what it is over is said per shape */
+  signature: string;
+}
+
+/** A submission's recorded state and its consent's progress (kvasir#37): never anything the buffer holds. */
+export interface KvasirStatus {
+  buffer_id: string | null;
+  /** none: no ask went out; pending; granted; refused or revoked by a party; expired unanswered */
+  consent: 'none' | 'pending' | 'granted' | 'refused' | 'revoked' | 'expired' | null;
+  /** the mailbox accepted its release */
+  released: boolean;
+  /** refused: the validation rule's kind */
+  rule?: string | null;
+  state: 'held' | 'refused';
+  /** the request's submission id */
+  submission: string;
+}
+
+/** Several signed submissions, each taken alone: its own submission, buffer, ask and receipts. The batch is packaging, never consent (T-C10). */
+export interface KvasirSubmissionBatch {
+  submissions: KvasirSignedSubmission[];
+}
+
+/** What custody answers a submission with: the same whatever the evaluation holds (kvasir#3). */
+export interface KvasirSubmissionState {
+  /** the minted buffer id the ask, the release and the mailbox name */
+  buffer_id: string;
+  state: 'held';
+  /** the request's own submission id */
+  submission: string;
+}
+
 /** The resident's ledger: the key's status, every budget line with this period's spend, and spend by purpose, model and actor since the start of the month. */
 export interface Ledger {
   budgets: BudgetLine[];

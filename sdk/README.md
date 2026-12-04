@@ -24,3 +24,11 @@ audit's globs are rooted at the working directory.
   MCP server, scripts, a shell installer and the setup guide. See its
   README. `test/oneiroi/sdk/claude_code_plugin_test.exs` holds the
   plugin's files to what Claude Code reads.
+
+## Tools shipped
+
+- `investigator/`: Kvasir's investigator (kvasir#37), a command line and
+  a local MCP server that keep an Ed25519 key on the investigator's
+  machine and sign every call to `/v1/kvasir/` there. See its README.
+  `test/oneiroi/sdk/investigator_test.exs` holds its canonical bytes to
+  the committed fixture the platform's own test verifies.

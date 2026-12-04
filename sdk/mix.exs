@@ -36,7 +36,9 @@ defmodule Oneiroi.SDK.MixProject do
   end
 
   def application do
-    [extra_applications: [:logger]]
+    # crypto, inets, ssl and public_key: the investigator's signing and its
+    # HTTPS calls to Kvasir (kvasir#37), from OTP alone.
+    [extra_applications: [:logger, :crypto, :inets, :ssl, :public_key]]
   end
 
   defp deps do
