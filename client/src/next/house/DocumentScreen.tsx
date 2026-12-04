@@ -8,7 +8,8 @@ import { Markdown } from '../chat/Markdown';
 import { DOC_CONTEXT } from '../live/notices';
 import * as css from '../settings/settings.css';
 import { HOUSE, thread as houseThreadKey, when } from './keys';
-import { actName, pinOf, placeOf, postKind, roleChoices, unpinned, withMd, type Place } from './queueText';
+import { actName, mergeWait, pinOf, placeOf, postKind, returnTargets, roleChoices, unpinned, wantsPr, withMd, type Place } from './queueText';
+import { AttachPr, MergeWaiting } from './AttachPr';
 import * as w from './work.css';
 import { useHouseLive, useWorkNav, workPath } from './workRoutes';
 import { recordsKey } from '../records/keys';
@@ -268,14 +269,29 @@ function ReviewControls({ context, overview }: { context: DocumentContext; overv
   // The review note is a draft by task and act (client#31), kept until the decision goes through.
   const [note, setNote] = useDraft(draftKey('work', 'review', r.task, r.act));
   const decision = useAction([...HOUSE], ['resident']);
+  // Where a refusal goes (sunna#142): the throwback, or the earlier
+  // activity picked here, the nearest earlier non-review one by default.
+  const page = useQuery({ queryKey: [...QUEUE, 'task', r.task], queryFn: () => api.queueTask(r.task), retry: false });
+  const targets = returnTargets(page.data?.layers ?? [], r.act, r.throwback);
+  const [back, setBack] = useState<string | null>(null);
+  const returnTo = back ?? targets.initial;
+  // A refusal is sent only when it can go somewhere: the server would refuse one that cannot.
+  const mayRefuse = !!r.throwback || !!returnTo;
   // An approval names the revision it approved, its pin (sunna#110): the one this screen shows.
   const decide = (outcome: 'approved' | 'changes' | 'declined') =>
-    void decision.run(() => api.queueMove(r.task, r.act, 'decide', { outcome, note, pin: context.revision ?? undefined }).then(() => setNote('')));
+    void decision.run(() =>
+      api
+        .queueMove(r.task, r.act, 'decide', { outcome, note, pin: context.revision ?? undefined, return_to: outcome === 'approved' || r.throwback ? undefined : (returnTo ?? undefined) })
+        .then(() => setNote('')),
+    );
   const task = overview?.tasks.find((t) => t.number === r.task);
   const [open, setOpen] = useState(false);
+  // A merge's review naming no pull request is refused an approval (sunna#140); one approved waits on its merge (sunna#118).
+  const noPr = wantsPr(r) && !r.awaiting_merge;
+  const waiting = mergeWait(r);
   const line = (
     <span className={w.reviewLine}>
-      {actName(r)} is yours · {r.view}
+      {actName(r)} is yours · {waiting ?? r.view}
       {task ? ` · task #${task.number}` : ''}
     </span>
   );
@@ -304,15 +320,35 @@ function ReviewControls({ context, overview }: { context: DocumentContext; overv
             ? 'The revision shown here could not be read, so it cannot be approved from this screen; ask for changes or decline, or try again.'
             : null}
       </span>
+      {waiting && <MergeWaiting task={r.task} a={{ ...r, act_id: r.act }} />}
+      {noPr && (
+        <>
+          <span className={css.refused}>It names no pull request, so it cannot be approved yet: attach the PR first.</span>
+          <AttachPr task={r.task} a={{ ...r, act_id: r.act }} />
+        </>
+      )}
       <textarea className={w.replyBox} rows={2} placeholder="Your note (it posts to the thread)" aria-label="Your note" value={note} onChange={(e) => setNote(e.target.value)} />
+      {!r.throwback && targets.choices.length > 0 && (
+        <label className={w.meta}>
+          A refusal goes back to{' '}
+          <select className={w.select} aria-label="A refusal goes back to" value={returnTo ?? ''} onChange={(e) => setBack(e.target.value)}>
+            {targets.choices.map((x) => (
+              <option key={x.act_id} value={x.act_id}>
+                {x.act_id} · {actName(x)}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {!mayRefuse && !page.isPending && <span className={w.meta}>Nothing comes before it in the task, so it cannot be sent back.</span>}
       <div className={css.row}>
-        <button type="button" className={css.primary} disabled={decision.busy || !note.trim() || (!!r.artifact && !context.revision)} onClick={() => decide('approved')}>
+        <button type="button" className={css.primary} disabled={decision.busy || !note.trim() || (!!r.artifact && !context.revision) || wantsPr(r)} onClick={() => decide('approved')}>
           Approve
         </button>
-        <button type="button" className={css.secondary} disabled={decision.busy || !note.trim()} onClick={() => decide('changes')}>
+        <button type="button" className={css.secondary} disabled={decision.busy || !note.trim() || !mayRefuse} onClick={() => decide('changes')}>
           Ask for changes
         </button>
-        <button type="button" className={css.quiet} disabled={decision.busy || !note.trim()} onClick={() => decide('declined')}>
+        <button type="button" className={css.quiet} disabled={decision.busy || !note.trim() || !mayRefuse} onClick={() => decide('declined')}>
           Decline
         </button>
       </div>

@@ -40,6 +40,18 @@ defmodule Oneiroi.Sunna.QueueRules do
   def blank_nil(v) when is_binary(v), do: if(String.trim(v) == "", do: nil, else: String.trim(v))
   def blank_nil(v), do: v
 
+  @doc """
+  Whether a citation names a pull request, in a form the merge watch reads
+  (sunna#139): `https://github.com/<owner>/<repo>/pull/<n>`, or
+  `github:pr/<n>` for one of the platform's own repository.
+  """
+  def pr_citation?(citation) when is_binary(citation),
+    do:
+      Regex.match?(~r{\Ahttps://github\.com/[^/\s]+/[^/\s]+/pull/\d+/?\z}, citation) or
+        Regex.match?(~r{\Agithub:pr/\d+\z}, citation)
+
+  def pr_citation?(_none), do: false
+
   # ---- a task's head and layers ----
 
   @doc "Whether a task's slug, title, outcome and owner are well formed."

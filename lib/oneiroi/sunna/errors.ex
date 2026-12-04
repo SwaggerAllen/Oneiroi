@@ -114,6 +114,13 @@ defmodule Oneiroi.Sunna.Errors do
       {:sunna_queue_slot_open,
        "the review's artifact is still a template's open slot: there is nothing to read yet",
        remedy: "fill the slot with the artifact's citation first"},
+      {:sunna_queue_pr_required,
+       "a merge's review is of a pull request, and what it names is not one: approved, it would wait on a merge the platform can never see (sunna#140)",
+       remedy:
+         "attach the PR first: the activity's Attach the PR, or the attach_pr move, with github:pr/<n> or the pull request's address"},
+      {:sunna_queue_not_a_merge_review,
+       "a pull request is attached only to a review whose approval lets a merge (sunna#139)",
+       remedy: "attach it to the task's merge review, or attach it to the task as a document"},
       {:sunna_queue_promote_by_promotion,
        "a promotion to the house is finished by promoting (Scarlett's second guard): the library checks its audience then, whatever the review approved",
        remedy:

@@ -6,7 +6,8 @@ import * as css from '../settings/settings.css';
 import { useAct } from '../settings/useAct';
 import { useAction } from '../state/useAction';
 import { dropBefore, flip, moveEntry, moveTask, toArranged, toBatch, type Entries, type Move } from './backlogMoves';
-import { actName, backlogFor, holdersOf, nameOf, standingOf, type Names, type ShownEntry } from './queueText';
+import { actName, backlogFor, holdersOf, isPrCitation, mergeWait, nameOf, standingOf, type Names, type ShownEntry } from './queueText';
+import { AttachPr } from './AttachPr';
 import * as w from './work.css';
 import { useQueueSpace } from './queueSpace';
 import { useWorkNav, workPath } from './workRoutes';
@@ -155,7 +156,8 @@ function Rows({
     const t = tasks.get(n);
     const now = cards.filter((c) => c.task === n && t && c.layer === t.open_layer && (c.view === 'ready' || c.view === 'active' || c.view === 'blocked'));
     const step = now[0];
-    const status = step ? `${actName(step)} · ${nameOf(names, step.assignee)} · ${step.view}` : 'between steps';
+    // An approved merge's review says what it waits on (sunna#118, #140).
+    const status = step ? `${actName(step)} · ${nameOf(names, step.assignee)} · ${mergeWait(step) ?? step.view}` : 'between steps';
     // A person's view says where they stand in it.
     const standing = person ? standingOf(t, cards, holdersOf(whose)) : null;
     const theirs = person === 'you' ? 'Your' : `${person}'s`;
@@ -169,6 +171,8 @@ function Rows({
             #{n} · {t?.project ?? ''}
           </span>
           <span className={css.note}>{status}</span>
+          {/* Waiting on a merge it cannot see (sunna#140): the attach right here. */}
+          {step?.awaiting_merge && !isPrCitation(step.artifact) && <AttachPr task={n} a={{ ...step, act_id: step.act }} />}
           {standing && <span className={standing === 'move' ? w.standingMove : w.standingLater}>{standing === 'move' ? `${theirs} move` : `${theirs} later`}</span>}
           {menu === n && witness && <Menu n={n} entries={entries} batches={batches} inBatch={loose === null} onChange={onChange} />}
         </div>

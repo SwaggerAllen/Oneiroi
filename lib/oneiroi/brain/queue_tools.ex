@@ -122,7 +122,7 @@ defmodule Oneiroi.Brain.QueueTools do
       ),
       spec(
         "queue_move",
-        "Move an activity of the house queue (task and act, as 12 and \"12.3\"): take (you are on it), finish (with note; result a citation of what it made, a PR say), skip (explicitly, with note: an optional activity, or any in a task you own; never a review in front of a gated activity still to run), block (reason, and waits_on a task number when it waits on that task's completion: it clears by itself when that task is done or dropped), reopen (a blocked or failed one, or a done or skipped one while nothing in a later layer has finished or been decided, with note: what was taken, blocked or failed after it goes back to waiting, sunna#132), own_layer (in a task you own: the activity out of its layer into a new layer of its own directly after it, the later layers shifting down, while it is not done and nothing after it has finished or been decided; what was taken, blocked or failed after it goes back to waiting, its runs starting over, and the activity itself, skipped, failed, blocked or taken, opens again; note required, sunna#131), hand_off (your Claude Code's activity, once you have written it what it needs: a letter to claude-code citing the task and its document; note says what you handed, sunna#117), fail (reason says what failed; it keeps its place; a block or fail always records, and a reason the house may not hear goes to your Oneiroi chat instead, the house reading only that it is kept between you and your witness, brain#118) or assign (assignee: a member, a resident's Claude Code as claude-code:<her id>, or unknown; an implement goes only to the Claude Code of a resident who has one attached). A promote-to-house activity finishes by household_promote with its task and act, never here. Reviews are decided with queue_decide.",
+        "Move an activity of the house queue (task and act, as 12 and \"12.3\"): take (you are on it), finish (with note; result a citation of what it made: an implement's pull request, github:pr/<n> or its address, is attached to the merge review after it that names none, sunna#141), skip (explicitly, with note: an optional activity, or any in a task you own; never a review in front of a gated activity still to run), block (reason, and waits_on a task number when it waits on that task's completion: it clears by itself when that task is done or dropped), reopen (a blocked or failed one, or a done or skipped one while nothing in a later layer has finished or been decided, with note: what was taken, blocked or failed after it goes back to waiting, sunna#132), own_layer (in a task you own: the activity out of its layer into a new layer of its own directly after it, the later layers shifting down, while it is not done and nothing after it has finished or been decided; what was taken, blocked or failed after it goes back to waiting, its runs starting over, and the activity itself, skipped, failed, blocked or taken, opens again; note required, sunna#131), hand_off (your Claude Code's activity, once you have written it what it needs: a letter to claude-code citing the task and its document; note says what you handed, sunna#117), fail (reason says what failed; it keeps its place; a block or fail always records, and a reason the house may not hear goes to your Oneiroi chat instead, the house reading only that it is kept between you and your witness, brain#118), attach_pr (artifact: a pull request's citation, github:pr/<n> or its address, onto a review whose approval lets a merge, in place of whatever it named; one approved and waiting on a merge it cannot see settles once its pull request has merged, sunna#139) or assign (assignee: a member, a resident's Claude Code as claude-code:<her id>, or unknown; an implement goes only to the Claude Code of a resident who has one attached). A promote-to-house activity finishes by household_promote with its task and act, never here. Reviews are decided with queue_decide.",
         Map.merge(act, %{
           move: %{
             type: "string",
@@ -135,6 +135,7 @@ defmodule Oneiroi.Brain.QueueTools do
               "own_layer",
               "hand_off",
               "fail",
+              "attach_pr",
               "assign"
             ]
           },
@@ -142,6 +143,7 @@ defmodule Oneiroi.Brain.QueueTools do
           reason: %{type: "string"},
           waits_on: %{type: "integer"},
           result: %{type: "string"},
+          artifact: %{type: "string"},
           assignee: %{type: "string"}
         }),
         [:task, :act, :move],
@@ -486,12 +488,15 @@ defmodule Oneiroi.Brain.QueueTools do
   defp move("fail", args, {h, task, act}, actor),
     do: Sunna.queue_fail(h, task, act, args["reason"] || args["note"], actor)
 
+  defp move("attach_pr", args, {h, task, act}, actor),
+    do: HouseQueue.attach_pr(h, task, act, trimmed(args["artifact"] || args["result"]), actor)
+
   defp move("assign", args, {h, task, act}, actor),
     do: Sunna.queue_assign(h, task, act, args["assignee"], trimmed(args["note"]), actor)
 
   defp move(other, _args, _where, _actor) do
     not_done() <>
-      "#{inspect(other)} is not a move: take, finish, skip, block, reopen, own_layer, hand_off, fail or assign."
+      "#{inspect(other)} is not a move: take, finish, skip, block, reopen, own_layer, hand_off, fail, attach_pr or assign."
   end
 
   defp task_text(%{task: t, layers: layers, history: history, waiting: waiting}, names, docs, h) do

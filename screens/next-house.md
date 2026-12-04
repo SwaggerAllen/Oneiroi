@@ -238,7 +238,10 @@ browser's back steps through: `task/<n>`, `task/<n>/act/<id>`,
   view always be the backlog view defaulted to everyone, with the filters
   showing the backlog filtered for the particular person"). Whose work:
   **Everyone** (the default), **Mine** and each other member; **Project**
-  narrows too. Everyone's is the whole backlog below. A person's is the
+  narrows too. Everyone's is the whole backlog below; a row's step line
+  says an approved review's wait for its merge ("Approved · waiting for
+  … to merge", or "Approved, but waiting on a merge it can't see: attach
+  the PR" with **Attach the PR** on the row, sunna#139, #140). A person's is the
   same batches in the same order, holding only the tasks where they have
   unfinished work (a resident's Claude Code counting as hers), each row
   saying "Your move" or "<name>'s move" (an activity of theirs in the open
@@ -260,7 +263,9 @@ browser's back steps through: `task/<n>`, `task/<n>/act/<id>`,
   layer done, open now, "opens when layer N is done" or later, its
   activities as boxes (glyph and type, its slot, gated, its name, who
   holds it, its state, coloured by state); a box opens the activity.
-  **New activity** (the owner or a witness). What waits on the task, its
+  **New activity** (the owner or a witness). Under the layers, each
+  approved review waiting on its merge, with its line and, when what it
+  waits on is no pull request, **Attach the PR** (sunna#139, #140). What waits on the task, its
   history (open while one of its activities runs, and ending then with a
   line per running activity: how long the run has gone, when its turn
   began, what it is doing and for how long, its rounds and tool calls;
@@ -294,8 +299,21 @@ browser's back steps through: `task/<n>`, `task/<n>/act/<id>`,
   beside it. A Claude Code's ready step says it
   waits on its resident's handoff, or that she has handed it over; a
   witness may **Hand it over for her** (sunna#117). An approved PR review
-  says it is done when the pull request merges at that revision, and its
-  status reads "approved; waiting on the merge" (sunna#118). **The activity**: its name read-only ("Named in
+  says it is done when the pull request merges at that revision, and
+  reads "Approved · waiting for <its PR> to merge" (sunna#118); one
+  approved on something that is no pull request (task #12's 12.7, from
+  before sunna#140) reads "Approved, but waiting on a merge it can't see:
+  attach the PR", in the refusal's colour, with the attach right there.
+  A merge's review that names no pull request yet says it cannot be
+  approved until one is attached. Under **More moves** a merge's review,
+  until it is done or skipped, has **Attach the PR** (sunna#139): a
+  field taking `github:pr/<n>` or the pull request's address (the button
+  stays off for anything else, saying so), **Replace the PR** when it
+  names one; attached to a waiting review, a PR that has merged settles
+  it at once. An implement followed by a merge's review that names no
+  PR asks, above **Finish**, for "Its pull request, for <the review>",
+  saying it will be attached, or that what was given is no PR and the
+  finish goes through anyway (sunna#141). **The activity**: its name read-only ("Named in
   the template", with a link to the template), then type, held by, layer
   (the open layer on, or a new layer), works on (the task's documents, or
   another citation), and for a review what approving lets happen, its
@@ -376,9 +394,16 @@ history and edit stay theirs).
   for you, "<name> is yours" with **Review**: what approving lets happen,
   "Reviewing the revision at <sha>" (the context's revision, which an
   approval names as its pin, sunna#110), a note (it posts to the thread,
-  seshat#110), **Approve** (off, with why, when no revision can be read),
-  **Ask for changes**, **Decline**; a refusal goes back to the template's
-  throwback.
+  seshat#110), **Approve** (off, with why, when no revision can be read,
+  and off for a merge's review that names no pull request, with **Attach
+  the PR** beside it, sunna#140), **Ask for changes**, **Decline**. A
+  refusal goes back to the review's throwback; a review without one
+  shows "A refusal goes back to" with the task's earlier activities, the
+  nearest earlier one that is not a review chosen first, and sends it as
+  `return_to`; with nothing before it, both refusals are off, saying so
+  (sunna#142). An approved review waiting on its merge says so on the
+  line ("<name> is yours · Approved · waiting for … to merge"), so an
+  approval visibly lands.
 - **The thread sheet:** the document's one thread as bubbles, yours on
   the right, hers (or another member's) on the left, the platform's lines
   (a review's decision) apart; a reply box. A resident's document has

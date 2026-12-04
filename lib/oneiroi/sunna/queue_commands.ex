@@ -132,6 +132,14 @@ defmodule Oneiroi.Sunna.QueueCommands do
     use Oneiroi.Command, fields: [:id, :task, :slot, :artifact], bounds: [slot: 64, artifact: 300]
   end
 
+  # A pull request attached to a review whose approval lets it merge
+  # (sunna#139): `artifact` its citation, replacing whatever the review
+  # named; `head` the pull request's head read now, the revision an
+  # approval already given stands for.
+  defmodule AttachPr do
+    use Oneiroi.Command, fields: [:id, :task, :act, :artifact, :head], bounds: [artifact: 300]
+  end
+
   # A task's layers edited after it is open (the witness, 2026-11-22):
   # `layers` is the whole new arrangement, each entry an existing
   # activity by `id` (with any fields to change while it is pending) or a

@@ -70,6 +70,7 @@ defmodule Oneiroi.Sunna do
       QueueCommands.DropTask,
       QueueCommands.ArchiveTask,
       QueueCommands.FillSlot,
+      QueueCommands.AttachPr,
       QueueCommands.AttachDocument,
       QueueCommands.DetachDocument,
       QueueCommands.EditLayers,
@@ -98,6 +99,7 @@ defmodule Oneiroi.Sunna do
   alias Oneiroi.Sunna.ClosingText
   alias Oneiroi.Sunna.Firings
   alias Oneiroi.Sunna.QueueReads
+  alias Oneiroi.Sunna.QueueRules
   alias Oneiroi.Sunna.Queues
   alias Oneiroi.Sunna.QueueSpace
   alias Oneiroi.Sunna.QueueTemplates
@@ -596,6 +598,23 @@ defmodule Oneiroi.Sunna do
           :ok | {:error, term()}
   defexport(queue_fill_slot(household_id, task, slot, artifact, actor),
     do: Queues.fill_slot(household_id, task, slot, artifact, actor)
+  )
+
+  @doc "Whether a citation names a pull request in a form the merge watch reads (sunna#139)."
+  @spec queue_pr_citation?(term()) :: boolean()
+  defexport(queue_pr_citation?(citation), do: QueueRules.pr_citation?(citation))
+
+  @doc "Attaches a pull request to a merge's review (sunna#139), `head` its head read now."
+  @spec queue_attach_pr(
+          String.t(),
+          pos_integer(),
+          String.t(),
+          String.t(),
+          String.t() | nil,
+          Oneiroi.Actor.t()
+        ) :: :ok | {:error, term()}
+  defexport(queue_attach_pr(household_id, task, act, artifact, head, actor),
+    do: Queues.attach_pr(household_id, task, act, artifact, head, actor)
   )
 
   @doc "Attaches a document to a task (sunna#91): role a slot name or source."
