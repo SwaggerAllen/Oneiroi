@@ -11,12 +11,15 @@ defmodule Oneiroi.Kvasir.Executor do
   """
 
   alias Oneiroi.Kvasir.Error
+  alias Oneiroi.Kvasir.Independence
   alias Oneiroi.Repo
   alias Oneiroi.Scope
 
   @doc "Whether the application can take the reader's role: checked at validation, before any mint."
   @spec reader?() :: boolean()
-  def reader? do
+  def reader?, do: Independence.within(:custody, &checked/0)
+
+  defp checked do
     Scope.platform(fn ->
       case Repo.query(
              "SELECT pg_has_role(current_user, 'kvasir_reader', 'MEMBER') " <>

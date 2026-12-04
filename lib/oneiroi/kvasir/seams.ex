@@ -37,11 +37,11 @@ end
 
 defmodule Oneiroi.Kvasir.Independence do
   @moduledoc """
-  Each independent component's own database login (kvasir#17, #33;
+  Each independent component's own role and pool (kvasir#17, #33;
   db-access-consent §4.2, §4.4, §5.2). Andrew's ruling, 2026-12-03 (q2):
   "I don't think this needs a separate deployable per component, at
   least for now. Eventually there could be an argument for separate
-  components to keep the credentials apart." So these get a login each:
+  components to keep the credentials apart." So these are kept apart:
   - custody
   - the gate
   - the mailbox
@@ -51,27 +51,25 @@ defmodule Oneiroi.Kvasir.Independence do
   Kvasir's tables are walled off from the application role (kvasir#33):
   only these five roles and `kvasir_reader` reach them.
 
-  Each component runs one of two ways:
-  - **Its own login:** a URL in `KVASIR_<COMPONENT>_DATABASE_URL` gives
-    the component its own one-connection pool, an `Oneiroi.Repo` started
-    under its name, and `as/2` points the process at it.
-  - **`shared`:** the component stays on the application's pool and
-    takes its role with `SET LOCAL ROLE` inside a transaction.
-    `oneiroi_app` is a member of each component role with `INHERIT
-    FALSE`: it can become the role, and holds none of its privileges as
-    itself.
+  Andrew revised it (2026-12-03): "yeah, lets do that, I'd wondered if
+  that was overkill". So there are no logins of their own: one
+  credential, `DATABASE_URL`, and a NOLOGIN role a component, taken by
+  `SET ROLE` on connect of the component's own one-connection pool, the
+  way `Oneiroi.Repo` takes `oneiroi_app`. `as/2` points the process at
+  the pool. Separate pools are separate transactions, so a component's
+  write-ahead receipt commits on its own.
+
+  The suite cannot span pools (its sandbox is one transaction a test), so
+  under it (`kvasir_pools: false`) a component takes its role with a
+  local `SET ROLE` on the test's own connection instead.
 
   The conversation machinery's and the emergency path's table work runs
   as custody. Their own writes outside Kvasir run as the application
   again through `as(:app, fun)`: her repository, her letters, her
   sessions.
 
-  In `shared` mode one transaction holds a whole act, so an act that
-  raises takes its intent receipt with it; real logins keep receipts
-  write-ahead in their own commits.
   """
 
-  alias Oneiroi.Config.Secret
   alias Oneiroi.Repo
 
   @components [:custody, :gate, :mailbox, :mint, :registry]
@@ -79,7 +77,7 @@ defmodule Oneiroi.Kvasir.Independence do
   @type component ::
           :custody | :mint | :machinery | :gate | :mailbox | :registry | :emergency | :app
 
-  @doc "The components with a login of their own."
+  @doc "The components with a role and pool of their own."
   @spec components() :: [atom()]
   def components, do: @components
 
@@ -172,13 +170,23 @@ defmodule Oneiroi.Kvasir.Independence do
   # Every role here is one of this module's literals or `current_user`.
   defp set(role), do: Repo.query!("SELECT set_config('role', $1, true)", [role])
 
-  @doc "The pools to start: one `Oneiroi.Repo` under each component's login that is not shared."
+  @doc """
+  The pools to start: one `Oneiroi.Repo` a component, on the one
+  credential with its role taken on connect (kvasir#17). None under the
+  suite (`kvasir_pools: false`), whose sandbox cannot span pools.
+  """
   @spec children() :: [Supervisor.child_spec()]
-  def children do
-    for c <- @components, login = login(c), login != :shared do
-      Supervisor.child_spec({Repo, name: name(c), kvasir_login: login}, id: name(c))
-    end
-  end
+  def children,
+    do: if(Application.get_env(:oneiroi, :kvasir_pools, true), do: pool_specs(), else: [])
+
+  @doc "One pool spec a component."
+  @spec pool_specs() :: [Supervisor.child_spec()]
+  def pool_specs,
+    do:
+      for(
+        c <- @components,
+        do: Supervisor.child_spec({Repo, name: name(c), kvasir_role: role(c)}, id: name(c))
+      )
 
   @doc "The registered name of a component's pool."
   @spec name(atom()) :: atom()
@@ -206,15 +214,6 @@ defmodule Oneiroi.Kvasir.Independence do
   end
 
   defp pool(:app), do: Repo
-
-  defp login(:custody), do: open(Oneiroi.Config.fetch!(:kvasir, :custody_database_url))
-  defp login(:gate), do: open(Oneiroi.Config.fetch!(:kvasir, :gate_database_url))
-  defp login(:mailbox), do: open(Oneiroi.Config.fetch!(:kvasir, :mailbox_database_url))
-  defp login(:mint), do: open(Oneiroi.Config.fetch!(:kvasir, :mint_database_url))
-  defp login(:registry), do: open(Oneiroi.Config.fetch!(:kvasir, :registry_database_url))
-
-  defp open(%Secret{} = secret), do: Secret.unwrap(secret)
-  defp open(plain), do: plain
 end
 
 defmodule Oneiroi.Kvasir.Letters do

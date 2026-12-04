@@ -169,6 +169,6 @@ defmodule Oneiroi.Kvasir.Credentials do
 
   defp key(_other, _role), do: nil
 
-  # The registry's own login (kvasir#17).
+  # The registry's own role and pool (kvasir#17).
   defp reg(fun), do: Independence.as(:registry, fn -> Scope.platform(fun) end)
 end

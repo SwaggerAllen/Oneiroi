@@ -4,7 +4,7 @@ defmodule Oneiroi.Kvasir.Destruction do
   behind its intent receipt, the key first, then the record, then the
   outcome receipt with its cause. The cause is one of `refused`,
   `expired`, `revoked`, `consumed` or `key_lost`. It runs on custody's
-  own login (kvasir#17). It is its own module so the grant, the release,
+  own role and pool (kvasir#17). It is its own module so the grant, the release,
   revocation and the reaper all destroy the same way, without a call back
   into the submission path.
   """

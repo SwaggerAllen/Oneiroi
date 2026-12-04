@@ -84,7 +84,7 @@ defmodule Oneiroi.Kvasir.Grants do
     {:ok, fields, view} = Door.reconstruct(resident, submission_id)
 
     # Custody enforces unanimity and records the grant (§4.2), on its
-    # own login (kvasir#17).
+    # own role and pool (kvasir#17).
     Independence.as(:custody, fn ->
       Scope.resident(resident, fn ->
         Repo.insert_all(
