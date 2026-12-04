@@ -355,6 +355,8 @@ her day, so the beats knock there. Her quiet hours win because they are
 hers and the household's tempo is the household's: a turn she sleeps
 through is a missed chance, counted, and the beat goes on.
 
+The chat is also where she carries her own memory of the house and where her witness sees what woke her; a household session of its own would be a second place to look for one conversation, and its own billing purpose a line the ledger does not have.
+
 ## #52
 A failing item is first in the queue, so an immediate check starts it
 again and it fails the same way: on 2026-11-11 a crashing tool spent
@@ -759,6 +761,8 @@ One stream for the whole queue made every move on every task wait behind every o
 
 ## #125
 A release crosses tasks, and an aggregate writes only to its own stream; something that sees every task's events in order has to carry the release from one to the other. A process manager is that, with its own durable state of who waits on what, so it does not ask the projection, which may be a step behind the event it is handling, and miss a block made in the same instant as the completion. Keeping it strong and its releases waited on keeps what a person sees unchanged: the move that completes a task still returns with its waiters released. The release checks that its activity is still waiting before it writes, so a release asked twice, or after someone moved the activity, is nothing rather than a second move.
+
+A release waits on the queue's projection and never on the manager, because the manager is still busy with the event that caused the release: waiting on it would wait on itself.
 
 ## #126
 Events are immutable contracts, so the old stream cannot be cut into pieces: it stays whole and the task streams are built beside it. Copying the events as themselves would put each move in the log twice, and every projection, notice and handler would act on it again, a second history row for every move the house ever made; a copy wrapped as its own event type is read by the one thing that needs it and passed over by everything else. The mark comes first because during a deploy the old code still runs for a while and would otherwise keep writing to the stream the copy has already been taken from; an event it cannot read stops it there. The manager's state is written last so that a move cut short is never taken for a whole one. Moving on the first touch rather than by an operator means a resident never meets a task that is not there yet, whatever time the deploy lands.
