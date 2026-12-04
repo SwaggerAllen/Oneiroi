@@ -175,7 +175,15 @@ defmodule Oneiroi.AgathosDaimon.Events do
   end
 
   defmodule BackupCommitted do
-    use Oneiroi.Event, version: 1, fields: [:id, :sequence, :root, :commit], export: false
+    # `lines` and `digest`, from version 2 (sima-qian#82): the export's
+    # watermark, how many lines it held and which events they are, so
+    # the next backup writes only the days after it. Nil on an older
+    # one, whose next backup writes every day once.
+    use Oneiroi.Event,
+      version: 2,
+      fields: [:id, :sequence, :root, :commit, :lines, :digest],
+      added: [:lines, :digest],
+      export: false
   end
 
   defmodule RootMismatchDetected do

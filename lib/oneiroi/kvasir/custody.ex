@@ -292,24 +292,63 @@ defmodule Oneiroi.Kvasir.Custody do
     :ok
   end
 
-  # The same credential and submission id seen before (T-C9).
-  defp recorded(resident, s) do
-    ref = s.request["submission"]
+  @doc """
+  The state recorded for a credential's submission id under a resident,
+  read only (kvasir#37): `%{submission, state, rule, buffer}`, the
+  validation rule when it was refused, or `:none`. What the submission
+  path answers a repeat with (kvasir#8), with nothing re-run.
+  """
+  @spec state(String.t(), String.t(), String.t()) ::
+          %{
+            submission: String.t(),
+            state: String.t(),
+            rule: String.t() | nil,
+            buffer: String.t() | nil
+          }
+          | :none
+  def state(resident, credential, ref) do
+    Independence.as(:custody, fn ->
+      case lookup(resident, credential, ref) do
+        nil -> :none
+        found -> %{submission: ref, state: found.state, rule: found.rule, buffer: found.buffer}
+      end
+    end)
+  end
 
-    found =
+  @doc "Whether `buffer` was held for one of `credential`'s submissions under `resident` (kvasir#37)."
+  @spec held_for?(String.t(), String.t(), String.t()) :: boolean()
+  def held_for?(resident, credential, buffer) do
+    Independence.as(:custody, fn ->
       Scope.resident(resident, fn ->
-        Repo.one(
+        Repo.exists?(
           from(x in "kvasir_submission",
-            where: x.credential_id == ^s.credential and x.submission_ref == ^ref,
-            select: %{
-              canonical: x.canonical,
-              state: x.state,
-              rule: x.rule_kind,
-              buffer: x.buffer_id
-            }
+            where: x.credential_id == ^credential and x.buffer_id == ^buffer
           )
         )
       end)
+    end)
+  end
+
+  defp lookup(resident, credential, ref) do
+    Scope.resident(resident, fn ->
+      Repo.one(
+        from(x in "kvasir_submission",
+          where: x.credential_id == ^credential and x.submission_ref == ^ref,
+          select: %{
+            canonical: x.canonical,
+            state: x.state,
+            rule: x.rule_kind,
+            buffer: x.buffer_id
+          }
+        )
+      )
+    end)
+  end
+
+  # The same credential and submission id seen before (T-C9).
+  defp recorded(resident, s) do
+    ref = s.request["submission"]
+    found = lookup(resident, s.credential, ref)
 
     cond do
       is_nil(found) ->

@@ -24,3 +24,7 @@ oneiroi_sdk-*.tar
 
 # Temporary files, for example, from tests.
 /tmp/
+
+# Under iCloud the build is _build.nosync, _build a symlink to it (CLAUDE.md).
+/_build
+/_build.nosync/

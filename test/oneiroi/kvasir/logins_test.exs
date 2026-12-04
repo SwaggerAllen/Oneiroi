@@ -42,6 +42,16 @@ defmodule Oneiroi.Kvasir.LoginsTest do
     assert can?("kvasir_registry", "kvasir_credential", "UPDATE")
     refute can?("kvasir_custody", "kvasir_credential", "INSERT")
 
+    # And the only role that reaches the signed calls' nonces (kvasir#37).
+    assert can?("kvasir_registry", "kvasir_nonce", "INSERT")
+    assert can?("kvasir_registry", "kvasir_nonce", "DELETE")
+    refute can?("kvasir_registry", "kvasir_nonce", "UPDATE")
+
+    for role <- ~w(kvasir_custody kvasir_gate kvasir_mailbox kvasir_mint kvasir_reader),
+        p <- ~w(SELECT INSERT DELETE) do
+      refute can?(role, "kvasir_nonce", p), "#{role} holds #{p} on kvasir_nonce"
+    end
+
     # The gate and the mailbox read a buffer's binding, never its ciphertext (§5.3).
     for role <- ~w(kvasir_gate kvasir_mailbox) do
       assert column?(role, "kvasir_buffer", "content_digest")

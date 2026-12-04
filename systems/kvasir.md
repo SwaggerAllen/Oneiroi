@@ -9,6 +9,15 @@ paths:
   - lib/oneiroi_web/routes/kvasir.ex
   - lib/oneiroi_web/controllers/investigator_key_controller.ex
   - test/oneiroi_web/investigator_keys_test.exs
+  - lib/oneiroi_web/controllers/kvasir_controller.ex
+  - lib/oneiroi_web/controllers/kvasir_json.ex
+  - test/oneiroi_web/kvasir_surface_test.exs
+  - sdk/investigator/**
+  - sdk/lib/oneiroi/sdk/investigator.ex
+  - sdk/lib/oneiroi/sdk/investigator/**
+  - sdk/lib/mix/tasks/oneiroi.investigator.ex
+  - sdk/test/oneiroi/sdk/investigator_test.exs
+  - sdk/test/fixtures/investigator/**
 ---
 
 # kvasir
@@ -38,11 +47,18 @@ The build is in three phases (§10 of the document):
 - `kvasir_ask`, `kvasir_attestation`, `kvasir_grant`
 - `kvasir_gate_ledger`, `kvasir_acceptance`, `kvasir_mailbox_item`
 - `kvasir_emergency` (platform)
+- `kvasir_nonce` (platform): the investigator surface's replay guard (kvasir#37)
 
-Its roles are `kvasir_reader` and the five NOLOGIN component roles `kvasir_custody`, `kvasir_gate`, `kvasir_mailbox`, `kvasir_mint` and `kvasir_registry` (kvasir#17). Its processes are `:kvasir_keys` and one pool a login. Its queue is `kvasir_reaper`. Its setting is `KVASIR_EMERGENCY`. It reads `kumbukumbu_message` through its operations, as `kvasir_reader`, and through nothing else.
+Its roles are `kvasir_reader` and the five NOLOGIN component roles `kvasir_custody`, `kvasir_gate`, `kvasir_mailbox`, `kvasir_mint` and `kvasir_registry` (kvasir#17). Its processes are `:kvasir_keys` and one pool a login. Its queue is `kvasir_reaper`. Its settings are `KVASIR_EMERGENCY` and `KVASIR_CALL_SKEW_SECONDS` (kvasir#37). It reads `kumbukumbu_message` through its operations, as `kvasir_reader`, and through nothing else.
 
 Its surfaces:
-- **The investigator's:** `Oneiroi.Kvasir.submit/1`, `submit_batch/1`, `release/2` and `read_mailbox/4`.
+- **The investigator's:** the routes under `/v1/kvasir/` (kvasir#37), signed by the registered key and nothing else:
+  - `POST /submissions` and `POST /submissions/batch`, over `submit/1` and `submit_batch/1`;
+  - `POST /submissions/status`, over `call_status/1`;
+  - `POST /buffers/:buffer_id/release`, over `call_release/2`;
+  - `POST /mailbox/read`, over `call_read/1`.
+
+  Its tool is `sdk/investigator/`: a command line and a local MCP server that keep the key on the investigator's machine and sign there. `release/2` and `read_mailbox/4` remain for the operators, by hand.
 - **The resident's:** the tools `custody_answer`, `custody_revoke` and `custody_receipts` (`Brain.Tools.Custody`), over `answer/6`, `revoke/4` and `receipts/1`.
 - **The witness's:** `revoke/4` for her side, and the investigator keys in Settings (`/v1/investigator-keys`, kvasir#25).
 - **The operators':** `register_credential/4`, `retire_credential/1`, `purge_incident/2` and the emergency path.
@@ -265,6 +281,19 @@ Boundary deps, as `lib/oneiroi/kvasir.ex` declares them: kumbukumbu, sima-qian.
 
   Span is pointers because every access is a fresh, narrow ask (§2). Span over a window, then full on exactly those ids, is a smaller second ask than a full window. Both lower rungs read only `hash` and `sent_at`, and a boolean reads every named message whatever the limit, so its bit is honest. The form is inside the canonical bytes and so inside the validation digest. `kvasir_form_unbuilt` is retired.
 
+- **#37 The investigator reaches Kvasir over HTTP, signed by the registered key alone.** (Andrew, 2026-12-03: an investigator on his laptop had no way to reach it; and the local MCP server, approved the same day.)
+  - The routes are in the router's `webhook` group: no session, no bearer and no Origin check. The registered Ed25519 key's signature is the authentication, checked by Kvasir itself.
+  - A submission is signed over its canonical bytes as before (kvasir#4) and carries no nonce: it is idempotent by credential and submission id (kvasir#8). A batch is each request alone (kvasir#3).
+  - Every later call (`Kvasir.Calls`) is `{credential, signature, call}`. The call names its `action`, the `resident`, `at` in Unix seconds, a `nonce` and the action's own fields. It is signed over `kvasir-call:` and its canonical bytes, so a call's signature never verifies as a request's or a mailbox's.
+  - Checked in order, each refusal named: the shape (`kvasir_call_malformed`), the signature (`kvasir_credential_unknown`, `kvasir_signature_invalid`), `at` within `KVASIR_CALL_SKEW_SECONDS` of the clock, 300 by default (`kvasir_call_stale`), and the nonce unseen for this credential (`kvasir_nonce_replayed`).
+  - The nonces are in `kvasir_nonce` (migration `20261204000600_kvasir_nonce`), written by the registry's role alone, with the application's privileges revoked (kvasir#33). The registry drops a credential's nonces older than twice the skew as it records the next.
+  - The status is the submission's recorded state (`Custody.state/3`, what a repeat answers with) and the consent's progress: `none`, `pending`, `granted`, `refused`, `revoked` or `expired`, and whether the mailbox accepted the release. Nothing the buffer holds.
+  - A release with no grant says why by the consent's progress: `kvasir_consent_pending`, `kvasir_consent_refused`, `kvasir_revoked` or `kvasir_expired`. A grant not yet filled stays `kvasir_buffer_pending` (kvasir#34).
+  - A submission or buffer that is not the calling credential's answers as one that does not exist: `kvasir_submission_unknown`, `kvasir_buffer_unknown`.
+  - The mailbox's read carries the call and the mailbox's own signature over `kvasir-mailbox:<mailbox>`, which `Mailbox.read/4` checks as before (kvasir#23).
+  - The tool's canonical bytes are written from this description, not copied (the SDK is Apache-2.0). A committed fixture, a test key pair and its signed request and call, is checked by the SDK's test and by the platform's, so the two cannot drift apart unnoticed.
+  - The MCP server is local and stdio. It is never the Oneiroi plugin's remote `/mcp`, which acts as a resident with her brain token. The private key is never an argument or a result.
+
 ## Ops steps
 
 1. Deploy runs these migrations, which need a credential with CREATEROLE, as `oneiroi_app`'s did:
@@ -272,7 +301,7 @@ Boundary deps, as `lib/oneiroi/kvasir.ex` declares them: kumbukumbu, sima-qian.
    - `20261204000300_kvasir_logins` creates `kvasir_custody`, `kvasir_gate`, `kvasir_mailbox`, `kvasir_mint` and `kvasir_registry`, with no password.
 2. Nothing to set: the component pools open with `DATABASE_URL`, and the migrator is granted each role by `20261204000500_kvasir_nologin`.
 3. `KVASIR_EMERGENCY` stays false. An emergency credential is registered by hand with `register_credential(id, who, key, "emergency")`.
-4. Investigators' keys are registered by their witness in Settings (kvasir#25).
+4. Investigators' keys are registered by their witness in Settings (kvasir#25). The investigator's machine makes the key and uses it with `sdk/investigator/` (kvasir#37).
 5. Migration `20261204000400_kvasir_wall` revokes the application role's privileges on every `kvasir_*` table. A Kvasir table added later must revoke them too, since the application's default privileges grant them.
 
 ## Not built

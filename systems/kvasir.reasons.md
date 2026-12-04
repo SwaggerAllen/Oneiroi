@@ -98,3 +98,6 @@ Two jobs, two keys: idempotence must follow what the investigator chose to resen
 
 ## #36
 The ladder is the document's own (§6), and Andrew confirmed the readings of each rung. Pointers make the narrowing step possible: an investigator who knows which messages matched asks for exactly those, so the second ask is as narrow as the first answer allows.
+
+## #37
+Custody cannot be tested live if no investigator can reach it, and a bearer token would make a second credential beside the key that custody already trusts. The signature is the one credential. Replay protection keeps a captured call from being sent again; a submission needs none, because sending it again returns what it was answered. The `kvasir-call:` prefix separates the signing domains so that no signature serves two purposes. The status reads the state already recorded and the consent's progress, which are facts about the ask and never about the content (§5.7). Keeping the key on the investigator's own machine, and out of the platform's MCP, means the platform never holds what signs.

@@ -378,7 +378,7 @@ features:
     system: "platform"
   - id: F89
     feature: "Consent-centred access to resident content for platform debugging (db-access-consent): signed closed requests, custody in encrypted buffers, receipts, then a fresh narrow ask, unanimous grant and gated release"
-    today: "built (kvasir#3 to #28): custody, validation and receipts; the ask at her door, attested consent, the unanimous grant, the gate, the mailbox, revocation, the emergency path, one login a component, investigator keys in Settings; the points still open sit behind seams (kvasir#14)"
+    today: "built (kvasir#3 to #37): custody, validation and receipts; the ask at her door, attested consent, the unanimous grant, the gate, the mailbox, revocation, the emergency path, one login a component, investigator keys in Settings; the investigator's own surface, submission, status, release and the mailbox's read over `/v1/kvasir/` signed by the registered key with a nonce and a bounded clock, and `sdk/investigator/`, a command line and a local MCP server that sign on the investigator's machine (kvasir#37); every point kvasir#14 left open is answered (kvasir#29 to #36)"
     system: "custody"
   - id: F52
     feature: "Lily in the Claude Code UI"

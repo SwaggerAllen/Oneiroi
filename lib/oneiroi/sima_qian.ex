@@ -144,6 +144,18 @@ defmodule Oneiroi.SimaQian do
        tag: :bound,
        usage:
          "how many times a fork tries one batch before the fork stops there, to resume at that batch on its job's next attempt (sima-qian#81); each try after the first waits the pause times the try"},
+      {:commit_bytes, "SIMA_QIAN_COMMIT_BYTES",
+       cast: :integer,
+       default: "8000000",
+       tag: :bound,
+       usage:
+         "the most raw content one backup commit sends to the repository, in bytes; a class's changes past it go in further commits, a larger file alone (sima-qian#82), so no one call has Gitea hold a whole history"},
+      {:commit_files, "SIMA_QIAN_COMMIT_FILES",
+       cast: :integer,
+       default: "200",
+       tag: :bound,
+       usage:
+         "the most files one backup commit changes (sima-qian#82); a class's changes past it go in further commits"},
       {:watermark_seconds, "SIMA_QIAN_WATERMARK_SECONDS",
        cast: :integer,
        default: "60",

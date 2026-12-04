@@ -34,6 +34,22 @@ defmodule Oneiroi.SimaQian.Merkle do
     |> Base.encode16(case: :lower)
   end
 
+  @doc "One file's leaf, `{relative path, leaf hash}`, so a caller can let its bytes go (sima-qian#82)."
+  @spec leaf(String.t(), binary()) :: {String.t(), binary()}
+  def leaf(rel, bytes), do: {rel, hash(rel <> <<0>> <> bytes)}
+
+  @doc "The root over leaves made by `leaf/2`, in any order: the same root `root_of/1` gives for their files."
+  @spec root_of_leaves([{String.t(), binary()}]) :: String.t()
+  def root_of_leaves(leaves) do
+    leaves
+    |> Enum.sort_by(&elem(&1, 0))
+    |> case do
+      [] -> hash("")
+      sorted -> reduce(sorted)
+    end
+    |> Base.encode16(case: :lower)
+  end
+
   @doc "The leaves, in path order: `{relative path, leaf hash}`."
   @spec leaves(Path.t()) :: [{String.t(), binary()}]
   # Sobelow reads a `File` call on a built path as a traversal; every path
