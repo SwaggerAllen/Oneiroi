@@ -1399,7 +1399,10 @@ Owns `lib/oneiroi/sima_qian/**`.
   positions, disputes, predictions, judgement nights, feeds (urls redacted
   by David's rules), discussions, and **`records/events/<day>.jsonl`**, the
   event log itself. Keys and rows in a fixed order, so an unchanged store
-  exports identical bytes; a watermark a minute behind capture. Built so
+  exports identical bytes; a watermark a minute behind capture. A night's
+  backup writes only the days with something new, and a past day keeps
+  the lines it was written with, so an event's new version never
+  rewrites history (sima-qian#82). Built so
   far: the event log, and beside it reading copies rendered from its
   lines on every run, `records/conversations/<day>.md` (each session's
   turns that day, who spoke and when, refusals and failed captures as

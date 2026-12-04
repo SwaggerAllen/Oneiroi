@@ -230,7 +230,9 @@ defmodule Oneiroi.SimaQian.Repos.Gitea do
     do: why =~ "already exists" or why =~ "sha does not match" or why =~ "does not exist"
 
   # Each change as Gitea takes it. `:any` reads the path's sha now, so the
-  # write is an update when there is a file and a create when there is not.
+  # write is an update when there is a file and a create when there is not;
+  # a caller holding the blob already (the backup's snapshot,
+  # sima-qian#82) names it, and nothing is read.
   defp files(repo, changes) do
     Enum.reduce_while(changes, {:ok, []}, fn change, {:ok, acc} ->
       case file(repo, change) do

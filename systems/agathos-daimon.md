@@ -116,7 +116,9 @@ The asks' table, `agathos_daimon_ask`, and the asks' and the plugins' controller
   exported.** `ExportWritten` and `BackupCommitted` are `export: false`:
   facts about the repository, kept for the dashboard and the next run,
   and exporting them meant every nightly backup changed the export it
-  had just made. `RecordsRemoteSet` is exported with its token redacted;
+  had just made. `BackupCommitted` version 2 adds `lines` and `digest`,
+  the export's watermark the next backup starts from (sima-qian#82),
+  nil on an older one. `RecordsRemoteSet` is exported with its token redacted;
   `RootMismatchDetected` and `Imported` are the resident's history and
   are exported.
 - **#7 An imported stream is a new resident with a derived slug and no

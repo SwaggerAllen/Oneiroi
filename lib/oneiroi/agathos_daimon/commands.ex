@@ -135,7 +135,7 @@ defmodule Oneiroi.AgathosDaimon.Commands do
   end
 
   defmodule RecordBackup do
-    use Oneiroi.Command, fields: [:id, :sequence, :root, :commit]
+    use Oneiroi.Command, fields: [:id, :sequence, :root, :commit, :lines, :digest]
   end
 
   defmodule RecordMismatch do

@@ -51,7 +51,9 @@ defmodule Oneiroi.AgathosDaimon.Resident.Records do
       id: c.id,
       sequence: c.sequence,
       root: c.root,
-      commit: c.commit
+      commit: c.commit,
+      lines: c.lines,
+      digest: c.digest
     }
 
   def execute(%{}, %Commands.RecordMismatch{} = c),

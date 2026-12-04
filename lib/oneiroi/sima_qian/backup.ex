@@ -7,7 +7,9 @@ defmodule Oneiroi.SimaQian.Backup do
   through the repositories' port (sima-qian#57), class by class as
   David's backup does (the soul alone, machine state together), each
   class only what changed; what a run's export no longer writes is
-  removed. The library's files are not the backup's: each was committed
+  removed. Only the days with something new are staged, each change
+  carries the blob it replaces, and a class goes in commits capped by
+  size (sima-qian#82). The library's files are not the backup's: each was committed
   when it was written.
 
   Honcho's memory of the resident was written under `honcho/` before
@@ -192,16 +194,21 @@ defmodule Oneiroi.SimaQian.Backup do
 
     try do
       with :ok <- fresh_if_foreign(resident_id, dir(resident_id), row),
-           {:ok, export} <- Export.write(resident_id, staging),
+           {:ok, head} <- Repos.snapshot(repo),
+           # Only the days with something new (sima-qian#82): the
+           # repository's paths tell the export which days it already has.
+           {:ok, export} <-
+             Export.write(resident_id, staging, present: MapSet.new(Map.keys(head))),
            {:ok, _} <- record_export(resident_id, export, actor),
            # The letters the export carried for the first time get their
            # receipt (agathos-daimon#28): the words left the house.
            :ok <- Oneiroi.AgathosDaimon.letters_exported(resident_id, Export.cutoff(), actor),
-           root = Merkle.root(Path.join(staging, "records")),
            :ok <- Household.travel(resident_id, staging),
-           {:ok, commits} <- commit_staged(repo, staging, owned(), export.through, root),
+           changes = changes(head, staging, owned(), export.kept),
+           {:ok, root} <- root(repo, head, changes, row),
+           {:ok, commits} <- commit_changes(repo, changes, export.through, root),
            :ok <- push(repo, row),
-           {:ok, _} <- record_backup(resident_id, export.through, root, commits, actor) do
+           {:ok, _} <- record_backup(resident_id, export, root, commits, actor) do
         :telemetry.execute([:oneiroi, :sima_qian, :backup], %{through: export.through}, %{
           resident_id: resident_id
         })
@@ -423,47 +430,142 @@ defmodule Oneiroi.SimaQian.Backup do
 
   defp library, do: Config.fetch!(:sima_qian, :library)
 
-  # The staged export committed through the repositories' port
-  # (sima-qian#57), class by class with the run's trailers, each class
-  # only what changed: a file whose blob is the repository's already is
-  # no change, and an owned file the run no longer wrote is removed. The
-  # household's copy is owned when it travelled this run.
-  defp commit_staged(repo, staging, owned, through, root) do
-    message = fn class ->
-      "Records: #{class} through sequence #{through}\n\nOneiroi-Sequence: #{through}\nOneiroi-Root: #{root}\n"
-    end
+  # The staged export as changes to the repository (sima-qian#57, #82):
+  # a file whose blob is the repository's already is no change, and each
+  # put carries the blob it replaces, read off the snapshot, so the write
+  # never asks the repository for it (nil where the path is new). An
+  # owned file the run no longer wrote is removed, unless the export kept
+  # it as it stands (a day it did not write). The household's copy is
+  # owned when it travelled this run.
+  defp changes(head, staging, owned, kept) do
+    staged = staged(staging)
+    kept = MapSet.new(kept)
 
-    with {:ok, head} <- Repos.snapshot(repo) do
-      staged = staged(staging)
+    owned =
+      if File.dir?(Path.join(staging, "household")), do: [~r{\Ahousehold/} | owned], else: owned
 
-      owned =
-        if File.dir?(Path.join(staging, "household")), do: [~r{\Ahousehold/} | owned], else: owned
+    puts =
+      Enum.flat_map(staged, fn {path, bytes} ->
+        base = Map.get(head, path)
+        if base == Repos.Local.sha(bytes), do: [], else: [{:put, path, bytes, base}]
+      end)
 
-      puts =
-        for {path, bytes} <- staged,
-            Map.get(head, path) != Repos.Local.sha(bytes),
-            do: {:put, path, bytes, :any}
+    deletes =
+      for path <- Map.keys(head),
+          not Map.has_key?(staged, path),
+          not MapSet.member?(kept, path),
+          Enum.any?(owned, &Regex.match?(&1, path)),
+          do: {:delete, path, Map.fetch!(head, path)}
 
-      deletes =
-        for path <- Map.keys(head),
-            not Map.has_key?(staged, path),
-            Enum.any?(owned, &Regex.match?(&1, path)),
-            do: {:delete, path, Map.fetch!(head, path)}
+    puts ++ deletes
+  end
 
-      (puts ++ deletes)
-      |> Enum.group_by(&class_of(elem(&1, 1)))
-      |> Enum.sort_by(fn {class, _} -> Enum.find_index(class_order(), &(&1 == class)) end)
-      |> Enum.reduce_while({:ok, []}, &commit_class(repo, message, &1, &2))
+  # The Merkle root over `records/` as the repository will hold it once
+  # the changes land (spec §6.10, #6): the staged bytes for what changes,
+  # the repository's own for what does not, read by blob through the
+  # cache, one at a time and let go. The per-record files are never in it
+  # (#78). A run with nothing to change commits nothing, and its root is
+  # the one the last backup recorded, the repository's `records/` being
+  # as that run left them.
+  defp root(_repo, _head, [], row), do: {:ok, row && row.last_backup_root}
+
+  defp root(repo, head, changes, _row) do
+    gone = for {:delete, path, _base} <- changes, into: MapSet.new(), do: path
+    put = for {:put, path, bytes, _base} <- changes, into: %{}, do: {path, bytes}
+
+    head
+    |> Map.keys()
+    |> Enum.concat(Map.keys(put))
+    |> Enum.uniq()
+    |> Enum.filter(&String.starts_with?(&1, "records/"))
+    |> Enum.reject(&(MapSet.member?(gone, &1) or RecordFiles.per_item?(&1)))
+    |> Enum.reduce_while({:ok, []}, fn path, {:ok, leaves} ->
+      case leaf_bytes(repo, head, put, path) do
+        {:ok, bytes} ->
+          rel = String.replace_prefix(path, "records/", "")
+          {:cont, {:ok, [Merkle.leaf(rel, bytes) | leaves]}}
+
+        {:error, _} = failed ->
+          {:halt, failed}
+      end
+    end)
+    |> case do
+      {:ok, leaves} -> {:ok, Merkle.root_of_leaves(leaves)}
+      failed -> failed
     end
   end
 
-  defp commit_class(repo, message, {class, changes}, {:ok, acc}) do
-    case Repos.write(repo, changes, message.(class), Repos.platform()) do
+  defp leaf_bytes(repo, head, put, path) do
+    case Map.fetch(put, path) do
+      {:ok, bytes} -> {:ok, bytes}
+      :error -> Repos.blob(repo, Map.fetch!(head, path))
+    end
+  end
+
+  # Committed class by class with the run's trailers (#7), and a class's
+  # changes in as many commits as their size needs (sima-qian#82): each
+  # commit at most `SIMA_QIAN_COMMIT_BYTES` of content and
+  # `SIMA_QIAN_COMMIT_FILES` files, a file larger than that alone. A
+  # failure leaves the commits before it landed; the next run's snapshot
+  # holds them, so it sends only what is left.
+  defp commit_changes(repo, changes, through, root) do
+    changes
+    |> Enum.group_by(&class_of(elem(&1, 1)))
+    |> Enum.sort_by(fn {class, _} -> Enum.find_index(class_order(), &(&1 == class)) end)
+    |> Enum.flat_map(fn {class, class_changes} ->
+      parts = chunks(class_changes)
+      n = length(parts)
+
+      parts
+      |> Enum.with_index(1)
+      |> Enum.map(fn {part, i} -> {class, message(class, {i, n}, through, root), part} end)
+    end)
+    |> Enum.reduce_while({:ok, []}, &commit_part(repo, &1, &2))
+  end
+
+  defp message(class, {i, n}, through, root) do
+    part = if n > 1, do: " (part #{i} of #{n})", else: ""
+
+    "Records: #{class} through sequence #{through}#{part}\n\nOneiroi-Sequence: #{through}\nOneiroi-Root: #{root}\n"
+  end
+
+  defp commit_part(repo, {class, message, changes}, {:ok, acc}) do
+    case Repos.write(repo, changes, message, Repos.platform()) do
       {:ok, :nothing} -> {:cont, {:ok, acc}}
       {:ok, sha} -> {:cont, {:ok, acc ++ [{class, sha}]}}
       {:error, _} = failed -> {:halt, failed}
     end
   end
+
+  @doc """
+  A class's changes split into commits (sima-qian#82): in order, each
+  part at most `bytes` of content and `files` changes, a change larger
+  than `bytes` a part of its own. A removal carries no content.
+  """
+  @spec chunks([Repos.change()], pos_integer(), pos_integer()) :: [[Repos.change()]]
+  def chunks(
+        changes,
+        bytes \\ Config.fetch!(:sima_qian, :commit_bytes),
+        files \\ Config.fetch!(:sima_qian, :commit_files)
+      ) do
+    changes
+    |> Enum.reduce({[], [], 0}, fn change, {parts, part, size} ->
+      weight = weight(change)
+
+      if part != [] and (size + weight > bytes or length(part) >= files),
+        do: {[Enum.reverse(part) | parts], [change], weight},
+        else: {parts, [change | part], size + weight}
+    end)
+    |> then(fn
+      {parts, [], _size} -> parts
+      {parts, part, _size} -> [Enum.reverse(part) | parts]
+    end)
+    |> Enum.reverse()
+  end
+
+  defp weight({:put, _path, content, _base}), do: IO.iodata_length(content)
+  defp weight({:create, _path, content}), do: IO.iodata_length(content)
+  defp weight({:delete, _path, _base}), do: 0
 
   defp class_order, do: Enum.map(@classes, &elem(&1, 0)) ++ ["other"]
 
@@ -506,18 +608,23 @@ defmodule Oneiroi.SimaQian.Backup do
     end
   end
 
-  defp record_backup(_resident_id, _through, _root, [], _actor), do: {:ok, []}
+  defp record_backup(_resident_id, _export, _root, [], _actor), do: {:ok, []}
 
-  defp record_backup(resident_id, through, root, commits, actor) do
+  # The last commit is the run's, and the export's watermark rides with
+  # it (sima-qian#82): recorded only once every commit landed, so a run
+  # that failed part-way is never a watermark.
+  defp record_backup(resident_id, export, root, commits, actor) do
     {_class, sha} = List.last(commits)
 
     Router.dispatch_sited(%Commands.RecordBackup{
       actor: actor,
       at: Clock.now(),
       id: resident_id,
-      sequence: through,
+      sequence: export.through,
       root: root,
-      commit: sha
+      commit: sha,
+      lines: export.lines,
+      digest: export.digest
     })
   end
 end

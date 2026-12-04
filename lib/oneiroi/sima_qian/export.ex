@@ -9,9 +9,11 @@ defmodule Oneiroi.SimaQian.Export do
 
   One line per event, keys in a fixed order (`sequence`, `stream`,
   `type`, `version`, `at`, `actor`, `data`), data keys sorted, days by
-  the event's own instant in UTC, and every day file rewritten whole on
-  each run, so an unchanged store exports identical bytes and a change
-  shows as exactly the lines it touched. The resident's own uuid never
+  the event's own instant in UTC, and a day file written whole whenever
+  it is written, so an unchanged store exports identical bytes and a
+  change shows as exactly the lines it touched. The backup's run writes
+  only the days with a line past its last watermark (sima-qian#82); a
+  day it leaves keeps the lines, and the versions, it was written with. The resident's own uuid never
   appears: every occurrence is written as `$self`, which is what lets a
   rebuild be a new resident and still re-export byte for byte (plan
   P0.7). Fields an event declares `redact:` are written as null, and an
@@ -43,6 +45,7 @@ defmodule Oneiroi.SimaQian.Export do
   alias Oneiroi.SimaQian.Readable
 
   @self "$self"
+  @backup Oneiroi.AgathosDaimon.Events.BackupCommitted
   # A read's size in events: a turn can carry megabytes (Lily's largest
   # captured turn is 2.5 MB), so a chunk is small enough that a run holds
   # a few of them, never a stream (sima-qian#54).
@@ -140,11 +143,20 @@ defmodule Oneiroi.SimaQian.Export do
   @spec exceptions() :: %{String.t() => String.t()}
   def exceptions, do: Map.new(@not_exported, fn {name, {_what, why}} -> {name, why} end)
 
-  @typedoc "What a run wrote, and the session keys whose words stay the resident's (`Readable.private_sessions/1`)."
+  @typedoc """
+  What a run wrote (`files`), the paths it left as the repository has
+  them (`kept`, sima-qian#82), the session keys whose words stay the
+  resident's (`Readable.private_sessions/1`), and the watermark the next
+  run starts from: how many lines the export holds (`lines`) and a digest
+  of which events they are, in order (`digest`).
+  """
   @type result :: %{
           through: non_neg_integer(),
           files: [String.t()],
-          private: MapSet.t(String.t())
+          kept: [String.t()],
+          private: MapSet.t(String.t()),
+          lines: non_neg_integer(),
+          digest: String.t()
         }
 
   @doc """
@@ -153,6 +165,12 @@ defmodule Oneiroi.SimaQian.Export do
   recorded so far rather than stopping at the watermark: a succession's
   fork is the resident as she stands at that instant (janus#4), and
   the watermark exists for a backup that races the projectors.
+
+  `present:` (the backup's, sima-qian#82), the paths the repository
+  holds, makes the run incremental: only the days with a line past the
+  last backup's watermark, or with no file in the repository, are
+  written, and the rest are named in `kept`, left as they stand. Without
+  it every day is written, as a rebuild's check and a fork's need.
   """
   @spec write(String.t(), Path.t(), keyword()) :: {:ok, result()}
   # Sobelow reads a `File` call on a built path as a traversal; every path
@@ -164,6 +182,7 @@ defmodule Oneiroi.SimaQian.Export do
     cut = if opts[:cutoff] == :now, do: Clock.now(), else: cutoff()
     index = index(resident_id, cut)
     exported = index |> Enum.filter(& &1.exported?) |> Enum.with_index(1)
+    plan = plan(index, exported, opts[:present])
 
     root = Path.join(dir, "records")
     File.mkdir_p!(Path.join(root, "events"))
@@ -176,16 +195,19 @@ defmodule Oneiroi.SimaQian.Export do
 
     private = Readable.private_sessions(whole)
     opened = Readable.openings(whole)
+    days = exported |> Enum.group_by(fn {entry, _ordinal} -> entry.day end) |> Enum.sort()
 
-    # A day at a time (sima-qian#54): read, write, render, let go.
+    # A day at a time (sima-qian#54): read, write, render, let go; only
+    # the days this run writes (sima-qian#82).
     {files, conversations} =
-      exported
-      |> Enum.group_by(fn {entry, _ordinal} -> entry.day end)
-      |> Enum.sort()
+      days
+      |> Enum.filter(fn {day, _entries} -> plan.render?.(day) end)
       |> Enum.reduce({[], []}, fn {day, entries}, {files, conversations} ->
-        {file, conversation} = write_day(resident_id, dir, day, entries, opened, private)
+        {file, conversation} =
+          write_day(resident_id, dir, {day, plan.events?.(day)}, entries, opened, private)
+
         :erlang.garbage_collect()
-        {[file | files], List.wrap(conversation) ++ conversations}
+        {List.wrap(file) ++ files, List.wrap(conversation) ++ conversations}
       end)
 
     File.write!(Path.join(root, "README.md"), readme())
@@ -203,8 +225,80 @@ defmodule Oneiroi.SimaQian.Export do
      %{
        through: through,
        files: identity ++ ["records/README.md" | Enum.reverse(files)] ++ readable,
-       private: private
+       kept: kept(days, plan),
+       private: private,
+       lines: length(exported),
+       digest: digest(exported)
      }}
+  end
+
+  # Which days a run writes (sima-qian#82). Whole, without `present`: every
+  # day's lines and conversations. Incremental: a day's lines when it has
+  # one past the watermark or the repository has no file for it, and its
+  # conversations then too, or when a session it shows changed its
+  # privacy since (a private session's words leave every day it spoke on,
+  # and come back on every day once it is shared).
+  defp plan(_index, _exported, nil),
+    do: %{render?: fn _day -> true end, events?: fn _day -> true end}
+
+  defp plan(index, exported, present) do
+    since = since(index, exported)
+    fresh = for {e, ordinal} <- exported, ordinal > since, into: MapSet.new(), do: e.day
+
+    missing =
+      for {e, _ordinal} <- exported,
+          not MapSet.member?(present, day_path(e.day)),
+          into: MapSet.new(),
+          do: e.day
+
+    events = MapSet.union(fresh, missing)
+
+    turned =
+      for {%{privacy?: true} = e, ordinal} <- exported,
+          ordinal > since,
+          into: MapSet.new(),
+          do: e.name
+
+    shown =
+      for {e, _ordinal} <- exported, MapSet.member?(turned, e.name), into: MapSet.new(), do: e.day
+
+    render = MapSet.union(events, shown)
+    %{render?: &MapSet.member?(render, &1), events?: &MapSet.member?(events, &1)}
+  end
+
+  defp day_path(day), do: Path.join(["records", "events", day <> ".jsonl"])
+
+  # The last backup's watermark (sima-qian#82): the lines its export held,
+  # trusted only when the same events are still those lines in the same
+  # order. A stream newly exported, or an event no longer exported, moves
+  # every ordinal after it, and then every day is written again.
+  defp since(index, exported) do
+    case index |> Enum.map(& &1.mark) |> Enum.reject(&is_nil/1) |> List.last() do
+      {lines, digest} when lines <= length(exported) ->
+        if digest(Enum.take(exported, lines)) == digest, do: lines, else: 0
+
+      _none ->
+        0
+    end
+  end
+
+  # The events a run's lines are, in order, as one hash: each line's
+  # stream, named without the resident's id, and version.
+  defp digest(exported) do
+    exported
+    |> Enum.map(fn {e, _ordinal} -> [e.name, ?:, Integer.to_string(e.stream_version), ?\n] end)
+    |> then(&:crypto.hash(:sha256, &1))
+    |> Base.encode16(case: :lower)
+  end
+
+  # The paths of the days a run did not write, which the repository keeps
+  # as they stand.
+  defp kept(days, plan) do
+    Enum.flat_map(days, fn {day, _entries} ->
+      events = if plan.events?.(day), do: [], else: [day_path(day)]
+      conversations = if plan.render?.(day), do: [], else: [Readable.path({:day, day})]
+      events ++ conversations
+    end)
   end
 
   # The run's index: one small entry an event, merged across the streams
@@ -228,21 +322,40 @@ defmodule Oneiroi.SimaQian.Export do
     whole? =
       exported? and Readable.whole?(type(module), name(recorded.stream_uuid, resident_id))
 
+    name = name(recorded.stream_uuid, resident_id)
+
     %{
       order: order(recorded, resident_id),
       stream_uuid: recorded.stream_uuid,
       stream_version: recorded.stream_version,
+      name: name,
       at: recorded.data.at,
       day: Date.to_iso8601(DateTime.to_date(recorded.data.at)),
       exported?: exported?,
+      privacy?: exported? and privacy?(type(module), name),
+      mark: mark(recorded.data),
       keep: if(whole?, do: recorded)
     }
   end
 
+  defp privacy?(type, "conversation-" <> _key),
+    do: String.ends_with?(type, [".SessionMadePrivate", ".SessionShared"])
+
+  defp privacy?(_type, _name), do: false
+
+  # A backup's watermark (sima-qian#82), on its `BackupCommitted` from
+  # version 2; an older one carries none.
+  defp mark(%{__struct__: @backup, lines: lines, digest: digest})
+       when is_integer(lines) and is_binary(digest),
+       do: {lines, digest}
+
+  defp mark(_event), do: nil
+
   # One day's lines, read back from the store by stream and version, in
-  # sequence order: its file written whole and its conversations rendered.
+  # sequence order: its file written whole, unless only its conversations
+  # are this run's to write (sima-qian#82), and its conversations rendered.
   # sobelow_skip ["Traversal.FileModule"]
-  defp write_day(resident_id, dir, day, entries, opened, private) do
+  defp write_day(resident_id, dir, {day, events?}, entries, opened, private) do
     recorded =
       entries
       |> Enum.group_by(fn {e, _} -> e.stream_uuid end, fn {e, _} -> e.stream_version end)
@@ -253,8 +366,8 @@ defmodule Oneiroi.SimaQian.Export do
       for {e, ordinal} <- entries,
           do: line(Map.fetch!(recorded, {e.stream_uuid, e.stream_version}), ordinal, resident_id)
 
-    path = Path.join(["records", "events", day <> ".jsonl"])
-    File.write!(Path.join(dir, path), Enum.map(lines, &[&1, "\n"]))
+    path = if events?, do: day_path(day)
+    if path, do: File.write!(Path.join(dir, path), Enum.map(lines, &[&1, "\n"]))
 
     conversation =
       with {conversation_path, content} <-
