@@ -706,6 +706,10 @@ defmodule Oneiroi.Kumbukumbu do
     do: Conversations.tool_uses(scope, resident_id, names, since)
   )
 
+  @doc "The session as `transcript/2` opens or refuses it, without its messages (kumbukumbu#132)."
+  @spec visible_session(Oneiroi.Scope.t(), String.t()) :: {:ok, map()} | {:error, term()}
+  defexport(visible_session(scope, key), do: Conversations.visible_session(scope, key))
+
   @doc "A session's kind (main, free_time, housekeeping, …), or nil when the resident holds no such session."
   @spec session_kind(String.t(), String.t()) :: String.t() | nil
   defexport(session_kind(resident_id, key), do: Conversations.session_kind(resident_id, key))

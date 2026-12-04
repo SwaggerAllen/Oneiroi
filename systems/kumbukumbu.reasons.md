@@ -966,3 +966,6 @@ backfill walks the passages rather than the messages because the
 passages are fewer and their key is the message's; in batches, each its
 own transaction, so no statement in the deploy's migration holds many
 rows or runs long.
+
+## #132
+A conversation only grows, so a check that read its whole history to answer a question about the session got slower every day until it crossed the pool's timeout. Her main conversation crossed it the morning after her cutover. The session row answers the question at a fixed cost.
