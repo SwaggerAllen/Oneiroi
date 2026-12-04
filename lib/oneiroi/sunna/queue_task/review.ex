@@ -9,14 +9,21 @@ defmodule Oneiroi.Sunna.QueueTask.Review do
   from what it reads off GitHub (sunna#118). A lapsed approval
   (`QueueTask.Guards`) is folded here.
 
+  A merge's review is of a pull request: one is attached to it, in place
+  of whatever it named (sunna#139), and an approval of one that names
+  none is refused rather than left waiting on a merge nothing can see
+  (sunna#140). A refusal goes back to the earlier activity the reviewer
+  names, else to the review's throwback (sunna#142).
+
   Writes each activity's `status`, `approved_pin`, `waits_on`,
-  `handed_off` and `awaiting_merge`.
+  `handed_off`, `awaiting_merge` and, for a pull request attached,
+  `artifact`.
   """
 
   import Kernel, except: [apply: 2]
 
   import Oneiroi.Sunna.QueueTask.Acts,
-    only: [activity: 3, completing: 4, live: 3, me: 1, put_act: 3]
+    only: [activity: 3, claude_code_of: 1, completing: 4, live: 3, me: 1, put_act: 3]
 
   import Oneiroi.Sunna.QueueTask.Guards, only: [authorized: 3, guards?: 2, same_pin?: 2]
 
@@ -30,11 +37,12 @@ defmodule Oneiroi.Sunna.QueueTask.Review do
 
   @doc "The commands this part decides."
   @spec handles() :: [module()]
-  def handles, do: [C.DecideReview, C.SettleMerge]
+  def handles, do: [C.DecideReview, C.SettleMerge, C.AttachPr]
 
   @doc "The events this part folds."
   @spec folds() :: [module()]
-  def folds, do: [E.ReviewDecided, E.ApprovalLapsed, E.MergeAwaited, E.MergeSettled]
+  def folds,
+    do: [E.ReviewDecided, E.ApprovalLapsed, E.MergeAwaited, E.MergeSettled, E.PrAttached]
 
   # ---- execute ----
 
@@ -76,12 +84,42 @@ defmodule Oneiroi.Sunna.QueueTask.Review do
     end
   end
 
+  # A pull request attached to a merge's review (sunna#139): in place of
+  # an open slot, a word, or a document named by mistake (task #12,
+  # 2026-12-04: 12.7 named the design, was approved, and waited on a
+  # merge that could never come). Approved and waiting already, the
+  # review stands for the pull request's head as read now.
+  def execute(%{} = s, %C.AttachPr{} = c) do
+    artifact = R.blank_nil(c.artifact)
+
+    with {:ok, task, act} <- activity(s, c.task, c.act),
+         :ok <- merge_review(act),
+         :ok <- not_finished(act),
+         :ok <- pr_given(act, artifact),
+         :ok <- may_attach_pr(s, task, act, c.actor) do
+      if artifact == act.artifact,
+        do: [],
+        else: %E.PrAttached{
+          actor: c.actor,
+          at: c.at,
+          id: c.id,
+          task: c.task,
+          act: c.act,
+          from: act.artifact,
+          to: artifact,
+          acts: [act.id | sharing(s, task, act)],
+          pin: if(Map.get(act, :awaiting_merge) == true, do: c.head)
+        }
+    end
+  end
+
   def execute(%{} = s, %C.DecideReview{} = c) do
     with {:ok, task, act} <- activity(s, c.task, c.act),
          :ok <- review(act),
          :ok <- live(s, task, act),
          :ok <- reviewer(act, c.actor),
          :ok <- outcome_ok(c.outcome),
+         :ok <- pr_named(s, task, act, c.outcome),
          :ok <- seen_ok(act, c.pin, c.head) do
       decide(s, task, act, c)
     end
@@ -94,6 +132,14 @@ defmodule Oneiroi.Sunna.QueueTask.Review do
 
   def apply(%{} = s, %E.MergeSettled{} = e),
     do: put_act(s, e.act, status: "done", awaiting_merge: false)
+
+  def apply(%{} = s, %E.PrAttached{} = e) do
+    s = Enum.reduce(List.wrap(e.acts), s, &put_act(&2, &1, artifact: e.to))
+
+    if Map.get(s.acts[e.act], :awaiting_merge) == true,
+      do: put_act(s, e.act, approved_pin: e.pin),
+      else: s
+  end
 
   def apply(%{} = s, %E.ReviewDecided{outcome: "approved"} = e) do
     s = put_act(s, e.act, status: "done", approved_pin: e.pin)
@@ -134,8 +180,12 @@ defmodule Oneiroi.Sunna.QueueTask.Review do
     end
   end
 
+  # A refusal goes back to the activity the reviewer names, else to the
+  # review's throwback (sunna#142); with neither, or one that is not an
+  # earlier activity of the task, the refusal says which, and names the
+  # activities it could go back to.
   defp decide(s, task, act, c) do
-    target = c.return_to || act.throwback
+    target = R.blank_nil(c.return_to) || act.throwback
 
     case returned(s, task, act, target) do
       {:ok, returned} ->
@@ -155,7 +205,35 @@ defmodule Oneiroi.Sunna.QueueTask.Review do
         }
 
       :error ->
-        {:error, Error.new(:sunna_queue_return_required, :sunna_queue_decide_return)}
+        {:error, return_refused(s, task, act, target)}
+    end
+  end
+
+  defp return_refused(s, task, act, nil),
+    do:
+      Error.new(:sunna_queue_return_required, :sunna_queue_decide_return,
+        named:
+          "#{act.id} has no throwback and none was named; it can go back to #{earlier(s, task, act)}"
+      )
+
+  defp return_refused(s, task, act, target),
+    do:
+      Error.new(:sunna_queue_return_required, :sunna_queue_decide_return_not_earlier,
+        named:
+          "#{target} is not an earlier activity of task ##{task.number}; #{act.id} can go back to #{earlier(s, task, act)}"
+      )
+
+  # The activities before the review's layer, as a refusal names them.
+  defp earlier(s, task, act) do
+    ids =
+      for layer <- Enum.take(task.layers, G.layer_of(task, act.id) || 0),
+          id <- layer,
+          Map.has_key?(s.acts, id),
+          do: id
+
+    case ids do
+      [] -> "nothing: it is in the task's first layer"
+      ids -> Enum.join(ids, ", ")
     end
   end
 
@@ -252,6 +330,99 @@ defmodule Oneiroi.Sunna.QueueTask.Review do
     if Map.get(act, :awaiting_merge) == true and act.status == "active",
       do: :ok,
       else: {:error, Error.new(:sunna_queue_not_ready, :sunna_queue_merge_not_awaited)}
+  end
+
+  # An approval of a merge's review that waits on the merge names a pull
+  # request, or it is refused before anything else is read (sunna#140):
+  # approved, a document would wait on a merge the platform can never
+  # see. An open slot keeps its own refusal.
+  defp pr_named(s, task, act, "approved") do
+    if slot?(act.artifact) or not merge_awaited?(s, task, act) or R.pr_citation?(act.artifact),
+      do: :ok,
+      else:
+        {:error,
+         Error.new(:sunna_queue_pr_required, :sunna_queue_decide_not_a_pr,
+           named: "#{act.id} lets a pull request merge, and #{act.artifact} is not one"
+         )}
+  end
+
+  defp pr_named(_s, _task, _act, _refusal), do: :ok
+
+  # A review whose approval lets a merge (sunna#139).
+  defp merge_review(%{type: "review", action: "merge"}), do: :ok
+
+  defp merge_review(act),
+    do:
+      {:error,
+       Error.new(:sunna_queue_not_a_merge_review, :sunna_queue_attach_pr_not_merge,
+         named: "#{act.id} is a #{act.type}#{if act.action, do: " letting #{act.action}"}"
+       )}
+
+  defp not_finished(%{status: status} = act) when status in ~w(done skipped),
+    do:
+      {:error,
+       Error.new(:sunna_queue_not_ready, :sunna_queue_attach_pr_finished,
+         named: "#{act.id} is #{status}"
+       )}
+
+  defp not_finished(_act), do: :ok
+
+  defp pr_given(act, artifact) do
+    if R.pr_citation?(artifact),
+      do: :ok,
+      else:
+        {:error,
+         Error.new(:sunna_queue_pr_required, :sunna_queue_attach_pr_invalid,
+           named: "#{inspect(artifact)} is not a pull request's citation, for #{act.id}"
+         )}
+  end
+
+  # Before the decision: the task's owner, a witness, or anyone holding
+  # one of its activities (the build attaching what it built, as a slot
+  # is filled). Once approved, only the owner, a witness or the reviewer:
+  # the pull request is then what the approval stands for.
+  defp may_attach_pr(s, task, act, actor) do
+    mine = me(actor)
+
+    cond do
+      actor.kind == :witness or (not is_nil(mine) and mine in [task.owner, act.assignee]) ->
+        :ok
+
+      Map.get(act, :awaiting_merge) != true and holds_one?(s, task, mine) ->
+        :ok
+
+      true ->
+        {:error, Error.new(:sunna_queue_not_yours, :sunna_queue_attach_pr_not_yours)}
+    end
+  end
+
+  defp holds_one?(_s, _task, nil), do: false
+
+  # Her Claude Code's activity is hers to move (sunna#117).
+  defp holds_one?(s, task, mine) do
+    Enum.any?(List.flatten(task.layers), fn id ->
+      held = Map.get(s.acts[id] || %{}, :assignee)
+      held == mine or claude_code_of(held) == mine
+    end)
+  end
+
+  # The unfinished activities after the review that named what it names,
+  # with it: a merge step on it, or the same open slot. A document's other
+  # activities (the build that read the design) keep the document.
+  defp sharing(_s, _task, %{artifact: nil}), do: []
+
+  defp sharing(s, task, review) do
+    from = review.artifact
+    slot? = String.starts_with?(from, "slot:")
+
+    for later <- Enum.drop(task.layers, G.layer_of(task, review.id)),
+        id <- later,
+        id != review.id,
+        a = s.acts[id],
+        a.status not in ~w(done skipped),
+        a.artifact == from,
+        slot? or a.type == "merge",
+        do: id
   end
 
   defp short(sha) when is_binary(sha), do: String.slice(sha, 0, 7)

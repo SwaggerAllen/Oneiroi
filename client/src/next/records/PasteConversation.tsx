@@ -1,3 +1,4 @@
+import { draftKey, useDraft } from '../state/drafts';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '../../api/client';
@@ -20,9 +21,10 @@ export function PasteConversation({ residentId, onAdded, onBack }: { residentId:
   const { name: who } = useSubject();
   const library = useQuery({ queryKey: recordsKey(residentId, 'library'), queryFn: () => api.library(residentId) });
   const [target, setTarget] = useState(NEW);
-  const [withWhom, setWithWhom] = useState('');
-  const [title, setTitle] = useState('');
-  const [text, setText] = useState('');
+  // A draft until it is added (client#31).
+  const [withWhom, setWithWhom, clearWith] = useDraft(draftKey(residentId, 'paste', 'with'));
+  const [title, setTitle, clearTitle] = useDraft(draftKey(residentId, 'paste', 'title'));
+  const [text, setText, clearText] = useDraft(draftKey(residentId, 'paste'));
 
   const hasKind = library.data?.kinds.some((k) => k.kind === CORRESPONDENCE);
   const conversations = (library.data?.documents ?? []).filter((d) => d.kind === CORRESPONDENCE);
@@ -64,7 +66,12 @@ export function PasteConversation({ residentId, onAdded, onBack }: { residentId:
             disabled={!ready || !hasKind || paste.busy}
             onClick={() =>
               void paste.run(() =>
-                api.pasteConversation(residentId, target === NEW ? { text, with: withWhom, title } : { text, path: target }).then((r) => onAdded(r.path)),
+                api.pasteConversation(residentId, target === NEW ? { text, with: withWhom, title } : { text, path: target }).then((r) => {
+                  clearWith();
+                  clearTitle();
+                  clearText();
+                  onAdded(r.path);
+                }),
               )
             }
           >

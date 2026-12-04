@@ -1,3 +1,4 @@
+import { draftKey, useDraft } from '../state/drafts';
 import { useState } from 'react';
 import { useSubject } from '../state/resident';
 import * as css from './soul.css';
@@ -17,6 +18,7 @@ export function NoteAction({
   area,
   primary = false,
   optional = false,
+  item,
 }: {
   label: string;
   confirm: string;
@@ -27,10 +29,13 @@ export function NoteAction({
   primary?: boolean;
   /** A note the route does not require. */
   optional?: boolean;
+  /** Which of a list's items it acts on, for its draft (client#31): the label and area name the rest. */
+  item?: string | number;
 }) {
   const { id } = useSubject();
-  const [open, setOpen] = useState(false);
-  const [note, setNote] = useState('');
+  // The note is a draft (client#31): open again on one, cleared once it went through.
+  const [note, setNote] = useDraft(draftKey(id, 'note', ...area, label, item ?? ''));
+  const [open, setOpen] = useState(note !== '');
   const act = useAction(residentKey(id, ...area));
   const go = () =>
     void act.run(() =>
@@ -52,7 +57,14 @@ export function NoteAction({
         <button type="button" className={css.primary} disabled={(!optional && !note.trim()) || act.busy} onClick={go}>
           {confirm}
         </button>
-        <button type="button" className={css.secondary} onClick={() => setOpen(false)}>
+        <button
+          type="button"
+          className={css.secondary}
+          onClick={() => {
+            setOpen(false);
+            setNote('');
+          }}
+        >
           Cancel
         </button>
       </div>

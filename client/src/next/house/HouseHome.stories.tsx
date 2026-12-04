@@ -10,6 +10,6 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Threads: Story = { parameters: env({ subject: HOUSE, api: houseApi, shell: { connection: 'connected' } }) };
-export const Charter: Story = { parameters: env({ subject: HOUSE, api: houseApi, shell: { connection: 'connected', tab: 'soul' } }) };
-export const Time: Story = { parameters: env({ subject: HOUSE, api: houseApi, shell: { connection: 'connected', tab: 'time' } }) };
+export const Charter: Story = { parameters: env({ subject: HOUSE, api: houseApi, shell: { connection: 'connected' }, hash: '#/house/charter' }) };
+export const Time: Story = { parameters: env({ subject: HOUSE, api: houseApi, shell: { connection: 'connected' }, hash: '#/house/time' }) };
 export const Offline: Story = { parameters: env({ subject: HOUSE, api: houseApi, shell: { connection: 'offline', offlineSince: Date.now() - 30_000 } }) };

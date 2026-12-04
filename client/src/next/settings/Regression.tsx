@@ -1,3 +1,4 @@
+import { draftKey, useDraft } from '../state/drafts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { api } from '../../api/client';
@@ -5,13 +6,14 @@ import type { Grade, RegressionCard, RegressionResult, RegressionRun, Regression
 import { useLive } from '../live/context';
 import { byTrial } from './deck';
 import { Catalog } from './Catalog';
-import { useShell } from '../state/store';
 import { argumentsText, plural, saidOf, settingsKey, trialCount, withCard } from './logic';
 import { useSubject } from '../state/resident';
 import { Card, Said, TextArea } from './common';
 import * as css from './settings.css';
 import { useAct } from './useAct';
 import { residentsKey } from '../state/keys';
+import { useNav, usePagePath } from '../state/nav';
+import { regressionPath, regressionPlace, type RegressionView } from '../state/sections';
 
 const BLANK: TestTexts = { prompt: '', passes_if: '', fails_if: '' };
 
@@ -24,10 +26,12 @@ const BLANK: TestTexts = { prompt: '', passes_if: '', fails_if: '' };
  */
 export function Regression() {
   const { id } = useSubject();
-  // `#/settings/regression/catalog` opens on the catalog (the succession's pool links here).
-  const opening = useShell((s) => s.pagePath);
-  const [view, setView] = useState<'trials' | 'runs' | 'catalog'>(opening === 'catalog' ? 'catalog' : 'trials');
-  const [open, setOpen] = useState<string | null>(null);
+  // The view and the run open are the address's (client#31): trials at
+  // the root, `runs`, `runs/<ref>`, `catalog` (the succession's pool links there).
+  const { view, run: open } = regressionPlace(usePagePath());
+  const { setPage } = useNav();
+  const setView = (v: RegressionView) => setPage('regression', regressionPath(v));
+  const setOpen = (ref: string | null) => setPage('regression', regressionPath('runs', ref));
   const tests = useQuery({
     queryKey: settingsKey(id, 'regression', 'tests'),
     queryFn: () => api.regressionTests(id),
@@ -82,6 +86,7 @@ function Trials({ tests, pending }: { tests: RegressionTest[]; pending: boolean 
         <p className={css.note}>Something to say to {name}, what passes as an answer, and what fails.</p>
         <TrialForm
           key={draft === BLANK ? 'blank' : draft.prompt}
+          draft={draftKey(id, 'trial', 'new', draft === BLANK ? '' : draft.prompt)}
           initial={draft}
           submit="Add the trial"
           busy={act.busy}
@@ -144,6 +149,7 @@ function Trials({ tests, pending }: { tests: RegressionTest[]; pending: boolean 
         <Card key={t.number} title={`Trial #${t.number}`}>
           {editing === t.number ? (
             <TrialForm
+              draft={draftKey(id, 'trial', t.number)}
               initial={t}
               submit="Save the change"
               busy={act.busy}
@@ -184,13 +190,14 @@ function Labelled({ label, children }: { label: string; children: string }) {
   );
 }
 
-function TrialForm({ initial, submit, busy, onSubmit, onCancel }: { initial: TestTexts; submit: string; busy: boolean; onSubmit: (t: TestTexts) => void; onCancel?: () => void }) {
+function TrialForm({ draft, initial, submit, busy, onSubmit, onCancel }: { draft: string; initial: TestTexts; submit: string; busy: boolean; onSubmit: (t: TestTexts) => void; onCancel?: () => void }) {
   const { name } = useSubject();
-  const [t, setT] = useState<TestTexts>({
-    prompt: initial.prompt,
-    passes_if: initial.passes_if,
-    fails_if: initial.fails_if,
-  });
+  // The three texts are drafts (client#31): leaving the page keeps them; added, saved or cancelled, they go.
+  const [prompt, setPrompt, clearPrompt] = useDraft(draftKey(draft, 'prompt'), initial.prompt);
+  const [passes, setPasses, clearPasses] = useDraft(draftKey(draft, 'passes'), initial.passes_if);
+  const [fails, setFails, clearFails] = useDraft(draftKey(draft, 'fails'), initial.fails_if);
+  const t: TestTexts = { prompt, passes_if: passes, fails_if: fails };
+  const clear = () => (clearPrompt(), clearPasses(), clearFails());
   const complete = t.prompt.trim() !== '' && t.passes_if.trim() !== '' && t.fails_if.trim() !== '';
   return (
     <form
@@ -199,20 +206,27 @@ function TrialForm({ initial, submit, busy, onSubmit, onCancel }: { initial: Tes
         e.preventDefault();
         if (!complete) return;
         onSubmit(t);
-        setT(BLANK);
+        clear();
       }}
     >
       <div className={css.three}>
-        <TextArea rows={4} label={`What you say to ${name}`} value={t.prompt} onChange={(e) => setT({ ...t, prompt: e.target.value })} />
-        <TextArea rows={4} label="Passes if" value={t.passes_if} onChange={(e) => setT({ ...t, passes_if: e.target.value })} />
-        <TextArea rows={4} label="Fails if" value={t.fails_if} onChange={(e) => setT({ ...t, fails_if: e.target.value })} />
+        <TextArea rows={4} label={`What you say to ${name}`} value={t.prompt} onChange={(e) => setPrompt(e.target.value)} />
+        <TextArea rows={4} label="Passes if" value={t.passes_if} onChange={(e) => setPasses(e.target.value)} />
+        <TextArea rows={4} label="Fails if" value={t.fails_if} onChange={(e) => setFails(e.target.value)} />
       </div>
       <div className={css.row}>
         <button type="submit" className={css.primary} disabled={!complete || busy}>
           {submit}
         </button>
         {onCancel && (
-          <button type="button" className={css.quiet} onClick={onCancel}>
+          <button
+            type="button"
+            className={css.quiet}
+            onClick={() => {
+              clear();
+              onCancel();
+            }}
+          >
             Cancel
           </button>
         )}

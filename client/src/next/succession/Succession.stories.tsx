@@ -7,7 +7,7 @@ import { archive, at, emptyPrep, prep, reads, revealed } from './storyData';
 import { base } from './fixtures';
 
 // Her succession as a page (screen:next-succession), one story per state
-// and per page: the page reads `pagePath` from the store, so each story
+// and per page: the page reads its path from the address, so each story
 // opens at its path with the reads that page makes answered.
 const meta: Meta<typeof SuccessionPage> = {
   title: 'Succession/Page',
@@ -16,8 +16,8 @@ const meta: Meta<typeof SuccessionPage> = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const page = (path: string, api: StoryEnv['api'], more: Omit<StoryEnv, 'api' | 'shell'> = {}) =>
-  env({ api, shell: { page: 'succession', pagePath: path }, ...more });
+const page = (path: string, api: StoryEnv['api'], more: Omit<StoryEnv, 'api' | 'hash'> = {}) =>
+  env({ api, hash: `#/r/lily/succession${path ? `/${path}` : ''}`, ...more });
 
 const forked = at('forked');
 

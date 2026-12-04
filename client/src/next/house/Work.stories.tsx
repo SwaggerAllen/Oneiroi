@@ -4,13 +4,13 @@ import { PENDING, fail } from '../../stories/mockApi';
 import { overview, queueApi } from './storyData';
 import { HouseWork } from './Work';
 
-// Work, the house queue (#/settings/queue/…): each page is a path under
+// Work, the house queue (#/work/…, client#30): each page is a path under
 // it, set here as the store's pagePath, so every route has its story.
 const meta = { title: 'House/Work', component: HouseWork } satisfies Meta<typeof HouseWork>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const at = (pagePath: string, api = queueApi, width?: 'narrow') => env({ subject: HOUSE, api, width, shell: { page: 'queue', pagePath } });
+const at = (pagePath: string, api = queueApi, width?: 'narrow') => env({ subject: HOUSE, api, width, hash: `#/work/${pagePath}` });
 
 export const TaskList: Story = { parameters: at('') };
 export const ATask: Story = { parameters: at('task/1') };

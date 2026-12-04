@@ -24,5 +24,7 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     include: ['src/**/*.test.{ts,tsx}'],
+    // A router under every rendered screen (client#30).
+    setupFiles: ['src/test-setup.tsx'],
   },
 });

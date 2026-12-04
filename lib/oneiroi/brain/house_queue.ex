@@ -26,11 +26,66 @@ defmodule Oneiroi.Brain.HouseQueue do
   def take(household_id, task, act, %Actor{} = actor),
     do: Sunna.queue_take(household_id, task, act, actor, head: head(household_id, task, act))
 
-  @doc "Finishes an activity, its artifact's head read now; `pin` defaults to that head."
+  @doc """
+  Finishes an activity, its artifact's head read now; `pin` defaults to
+  that head. An implement finished with a pull request's citation as its
+  `result` carries it to the merge reviews after it that name none
+  (sunna#141); a result that is no pull request finishes all the same.
+  """
   def finish(household_id, task, act, attrs, %Actor{} = actor) do
     head = head(household_id, task, act)
     attrs = attrs |> Map.put(:head, head) |> Map.put_new(:pin, head)
-    Sunna.queue_finish(household_id, task, act, Map.drop(attrs, [:promoted, :cited]), actor)
+
+    with :ok <-
+           Sunna.queue_finish(
+             household_id,
+             task,
+             act,
+             Map.drop(attrs, [:promoted, :cited]),
+             actor
+           ) do
+      carry_pr(household_id, task, act, attrs[:result], actor)
+    end
+  end
+
+  # The build's pull request onto the reviews of its merge (sunna#141).
+  # The finish stands whatever the attach answers: a review that refuses
+  # it shows its own attach prompt (sunna#139).
+  defp carry_pr(household_id, task, act, result, actor) do
+    result = if is_binary(result), do: String.trim(result)
+
+    with true <- Sunna.queue_pr_citation?(result),
+         %{layers: layers} <- Sunna.queue_task(household_id, task),
+         i when is_integer(i) <-
+           Enum.find_index(layers, fn l -> Enum.any?(l, &(&1.act_id == act)) end),
+         %{type: "implement"} <- Enum.find(Enum.at(layers, i), &(&1.act_id == act)) do
+      for later <- Enum.drop(layers, i + 1),
+          a <- later,
+          a.type == "review" and a.action == "merge",
+          a.status not in ~w(done skipped),
+          not Sunna.queue_pr_citation?(a.artifact) do
+        attach_pr(household_id, task, a.act_id, result, actor)
+      end
+
+      :ok
+    else
+      _no_pr -> :ok
+    end
+  end
+
+  @doc """
+  Attaches a pull request to a merge's review (sunna#139), its head read
+  now; a review approved and waiting on its merge settles at once when
+  the pull request has merged already (sunna#118).
+  """
+  def attach_pr(household_id, task, act, artifact, %Actor{} = actor) do
+    artifact = if is_binary(artifact), do: String.trim(artifact), else: artifact
+    head = if Sunna.queue_pr_citation?(artifact), do: QueueHeads.head(household_id, artifact)
+
+    with :ok <- Sunna.queue_attach_pr(household_id, task, act, artifact, head, actor) do
+      _ = merged_already(household_id, task, act)
+      :ok
+    end
   end
 
   @doc """

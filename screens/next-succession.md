@@ -36,7 +36,8 @@ The witness's rulings the screens hold to:
 
 ## Where it lives
 
-- A workspace of hers (client#21), at `#/settings/succession/<page>`,
+- A workspace of hers (client#21), at `#/r/<slug>/succession/<page>` (client#30;
+  `#/settings/succession/<page>` before, which still opens it),
   listed in the Subjects sheet indented under her row while one is
   underway or has an outcome to read: "Succession", the step it is on
   ("Step 10 · Encounter and consents", or the server's words), and

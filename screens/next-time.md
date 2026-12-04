@@ -6,11 +6,14 @@ paths:
 # next-time
 
 The rebuilt client's Time tab (`design/ui-build.md` P3), at
-`/client/#/time`. Built 2026-11-10.
+`/client/#/r/<slug>/time` (client#30). Built 2026-11-10.
 
-- **Calendar | Rhythm,** both mounted.
+- **Calendar | Rhythm,** both mounted, the view in the address
+  (client#31): the month at `#/r/<slug>/time`, a day at `/day/<date>`,
+  Rhythm at `/rhythm`; Time tapped again opens the month. A check-in's
+  words being changed are a draft, its form opening on them again.
 - **The month:**
-  - Sunday first, arrows across months and years.
+  - Sunday first, arrows across months and years. The month shown is in the address (`time/month/YYYY-MM`, this month at the root, client#32), so Time tapped again comes back to this month and Back steps through the months paged.
   - Today in the witness's colour.
   - Past days are raised. Under each date, from one read of the month
     (`GET …/days`, sunna#48): a lilac dot if she wrote in her journal, a

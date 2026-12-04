@@ -1,3 +1,4 @@
+import { draftKey, useDraft } from '../state/drafts';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '../../api/client';
@@ -5,8 +6,9 @@ import type { QueueActivity, QueueEditEntry, QueueMove, QueueOverview, QueueTask
 import { Confirm, Field, Said, Select, TextArea } from '../settings/common';
 import * as css from '../settings/settings.css';
 import { useAct } from '../settings/useAct';
-import { actName, documentRows, outOfRuns, runNowLine, drawLayers, forkNote, fromLine, GATED, glyph, LETS, holderChoices, nameOf, pin, rearranged, replacedDocument, roleChoices, since, TYPES, type DrawnLayer, type Names } from './queueText';
+import { actName, documentRows, outOfRuns, runNowLine, drawLayers, forkNote, fromLine, GATED, glyph, isPrCitation, LETS, holderChoices, nameOf, pin, prReviewsAfter, rearranged, replacedDocument, roleChoices, since, takesPr, TYPES, wantsPr, type DrawnLayer, type Names } from './queueText';
 import { OwnLayerMove, ReopenFinished } from './OwnLayer';
+import { AttachPr, MergeWaiting } from './AttachPr';
 import * as w from './work.css';
 import { useQueueSpace } from './queueSpace';
 import { useWorkNav, workPath } from './workRoutes';
@@ -87,7 +89,7 @@ export function TaskPage({ number, names, overview }: { number: number; names: N
   const nav = useWorkNav();
   const page = useTaskPage(number);
   const act = useAct();
-  const [note, setNote] = useState('');
+  const [note, setNote] = useDraft(draftKey('work', 'task', number, 'note'));
   if (!page.data) return page.isError ? <p className={css.refused}>Task #{number} was not found.</p> : <p className={css.note}>Reading…</p>;
   const { task, layers, waiting, history }: QueueTaskPage = page.data;
   const mine = task.owner === overview.me || overview.me.startsWith('witness:');
@@ -120,6 +122,18 @@ export function TaskPage({ number, names, overview }: { number: number; names: N
         </div>
         <LayersDrawn layers={drawLayers(layers, task.open_layer)} names={names} me={overview.me} onOpen={(id) => nav(workPath.activity(task.number, id))} />
         {waiting.length > 0 && <p className={css.meta}>Waiting on this task: {waiting.map((a) => `${actName(a)} (#${a.task})`).join(', ')}</p>}
+        {/* An approved merge's review waiting (sunna#118, #140), said here, with the attach when it can't see what it waits for. */}
+        {layers
+          .flat()
+          .filter((a) => a.awaiting_merge)
+          .map((a) => (
+            <div key={a.act_id} aria-label={`${actName(a)} waiting on its merge`}>
+              <span className={w.meta}>
+                {a.act_id} · {actName(a)}
+              </span>
+              <MergeWaiting task={task.number} a={a} />
+            </div>
+          ))}
       </section>
       <details className={css.card} open={layers.flat().some((a) => a.view === 'active')}>
         <summary className={css.heading}>History · {history.length}</summary>
@@ -134,13 +148,13 @@ export function TaskPage({ number, names, overview }: { number: number; names: N
       {mayArchive && (
         <div className={css.row}>
           <Field label={mayEdit ? 'Why it is dropped or archived' : 'Why it is archived'} value={note} onChange={(e) => setNote(e.target.value)} />
-          {mayEdit && <Confirm label="Drop the task" confirm="Drop it? What waits on it is released." disabled={act.busy || !note.trim()} onConfirm={() => void act.run(() => qa.queueDrop(task.number, note).then(() => `Task #${task.number} dropped.`), QUEUE)} />}
+          {mayEdit && <Confirm label="Drop the task" confirm="Drop it? What waits on it is released." disabled={act.busy || !note.trim()} onConfirm={() => void act.run(() => qa.queueDrop(task.number, note).then(() => (setNote(''), `Task #${task.number} dropped.`)), QUEUE)} />}
           {/* Archive (sunna#120): for a task made by mistake; dropped first if open, then out of every list. */}
           <Confirm
             label="Archive"
             confirm={task.status === 'open' ? 'Archive it as made by mistake? It is dropped, what waits on it is released, and it leaves every list.' : 'Archive it as made by mistake? It leaves every list.'}
             disabled={act.busy || !note.trim()}
-            onConfirm={() => void act.run(() => qa.queueArchive(task.number, note).then(() => `Task #${task.number} archived.`), QUEUE)}
+            onConfirm={() => void act.run(() => qa.queueArchive(task.number, note).then(() => (setNote(''), `Task #${task.number} archived.`)), QUEUE)}
           />
         </div>
       )}
@@ -355,9 +369,12 @@ export function ActivityPage({ number, actId, names, overview }: { number: numbe
             Approving authorizes {a.artifact}
             {pin(a.approved_pin ?? a.pin)}
             {a.action ? ` for ${a.action}` : ''}
-            {a.destination ? ` to ${a.destination}` : ''}. {a.awaiting_merge ? 'Approved: it is done when the pull request merges at that revision.' : a.action === 'merge' ? 'Approving waits for the merge on GitHub, and is done when it merges at the revision approved.' : 'If it changes after you approve, this opens again.'}
+            {a.destination ? ` to ${a.destination}` : ''}. {a.awaiting_merge ? (isPrCitation(a.artifact) ? 'Approved: it is done when the pull request merges at that revision.' : '') : a.action === 'merge' ? 'Approving waits for the merge on GitHub, and is done when it merges at the revision approved.' : 'If it changes after you approve, this opens again.'}
           </p>
         )}
+        <MergeWaiting task={number} a={a} />
+        {/* A merge's review that names no pull request is refused an approval (sunna#140): said before anyone tries. */}
+        {!a.awaiting_merge && wantsPr(a) && <p className={css.refused}>It names no pull request, so it cannot be approved yet: attach the PR (More moves).</p>}
         {(a.reason || a.note) && <p className={css.meta}>{a.reason ?? a.note}</p>}
         {a.type === 'review' && live && mine && a.artifact && !a.artifact.startsWith('slot:') && (
           <div>
@@ -572,11 +589,26 @@ function handoffLine(a: QueueActivity, names: Names): string | null {
 function Moves({ task, a, names, overview, layers, mayReopen, taskOpen }: { task: number; a: QueueActivity; names: Names; overview: QueueOverview; layers: QueueActivity[][]; mayReopen: boolean; taskOpen: boolean }) {
   const { key: QUEUE, api: qa } = useQueueSpace();
   const act = useAct();
-  const [open, setOpen] = useState(false);
-  const [note, setNote] = useState('');
-  const [waitsOn, setWaitsOn] = useState('');
+  // A move's note is a draft by its step (client#31); its form opens on one.
+  const [note, setNote] = useDraft(draftKey('work', 'move', task, a.act_id));
+  const [open, setOpen] = useState(note !== '');
+  const [waitsOn, setWaitsOn] = useDraft(draftKey('work', 'move', task, a.act_id, 'waits-on'));
   const [assignee, setAssignee] = useState(a.assignee);
-  const move = (m: QueueMove, fields: Record<string, unknown> = {}, said = `${actName(a)}: ${m}.`) => void act.run(() => qa.queueMove(task, a.act_id, m, fields).then(() => said), QUEUE);
+  // An implement's finish carries its PR to the merge reviews after it that name none (sunna#141); a draft like the note (client#31).
+  const [result, setResult] = useDraft(draftKey('work', 'move', task, a.act_id, 'result'));
+  const carriesTo = a.type === 'implement' ? prReviewsAfter(layers, a.act_id) : [];
+  // A move that went through clears its note (client#31).
+  const move = (m: QueueMove, fields: Record<string, unknown> = {}, said = `${actName(a)}: ${m}.`) =>
+    void act.run(
+      () =>
+        qa.queueMove(task, a.act_id, m, fields).then(() => {
+          setNote('');
+          setWaitsOn('');
+          setResult('');
+          return said;
+        }),
+      QUEUE,
+    );
   const live = a.view === 'ready' || a.view === 'active';
   const stuck = a.view === 'blocked' || a.view === 'failed';
   const assign = () => move('assign', { assignee, note: note || undefined }, `${actName(a)} is ${nameOf(names, assignee)}'s.`);
@@ -622,12 +654,24 @@ function Moves({ task, a, names, overview, layers, mayReopen, taskOpen }: { task
       {open && (
         <div className={css.column}>
           <TextArea label="Note, or the reason" value={note} onChange={(e) => setNote(e.target.value)} />
+          {live && a.type !== 'review' && carriesTo.length > 0 && (
+            <div className={css.column}>
+              <Field label={`Its pull request, for ${carriesTo.join(', ')} (github:pr/<n> or its address)`} value={result} onChange={(e) => setResult(e.target.value)} placeholder="github:pr/179" />
+              <span className={css.meta}>
+                {result.trim() === ''
+                  ? `${carriesTo.join(', ')} reviews the merge and names no pull request yet: give it here, or attach it there later.`
+                  : isPrCitation(result.trim())
+                    ? `Finishing attaches ${result.trim()} to ${carriesTo.join(', ')}.`
+                    : `That is not a pull request: it finishes all the same, and ${carriesTo.join(', ')} will ask for the PR.`}
+              </span>
+            </div>
+          )}
           {live && a.type !== 'review' && (
             <div className={css.row}>
               {a.type === 'promote-to-house' ? (
                 <span className={css.note}>A promotion finishes when it is promoted.</span>
               ) : (
-                <button type="button" className={css.primary} disabled={act.busy} onClick={() => move('finish', { note: note || undefined }, `${actName(a)} is done.`)}>
+                <button type="button" className={css.primary} disabled={act.busy} onClick={() => move('finish', { note: note || undefined, result: result.trim() || undefined }, `${actName(a)} is done.`)}>
                   Finish
                 </button>
               )}
@@ -661,6 +705,8 @@ function Moves({ task, a, names, overview, layers, mayReopen, taskOpen }: { task
           {overview.me.startsWith('witness:') && a.assignee.startsWith('resident:') && (
             <RunsBack residentId={a.assignee.slice('resident:'.length)} a={a} busy={act.busy} onGive={() => move('runs_back', { note: note || undefined }, `${actName(a)} has its runs back${outOfRuns(a) ? ' and is open again' : ''}.`)} />
           )}
+          {/* The PR attached to a merge's review, or replaced (sunna#139): where a slot used to be filled. */}
+          {takesPr(a) && <AttachPr task={task} a={a} />}
           {ownLayer}
           <div className={css.row}>
             <Confirm label="Skip" confirm="Skip it, with the note?" disabled={act.busy || !note.trim()} onConfirm={() => move('skip', { note }, `${actName(a)} skipped.`)} />

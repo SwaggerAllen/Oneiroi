@@ -13,7 +13,7 @@ function mount(props: Partial<Parameters<typeof Composer>[0]> = {}) {
   const send = vi.fn().mockResolvedValue(undefined);
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <Composer label="Send" wordsLabel="Your message" sendLabel="Send it" placeholder={(to) => (to ? `To ${to.name}, in the pool` : 'Say something in the pool')} send={send} {...props} />
+      <Composer label="Send" wordsLabel="Your message" sendLabel="Send it" placeholder={(to) => (to ? `To ${to.name}, in the pool` : 'Say something in the pool')} send={send} draft="test|thread" {...props} />
     </QueryClientProvider>,
   );
   return send;

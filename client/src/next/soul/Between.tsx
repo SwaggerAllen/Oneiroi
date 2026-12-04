@@ -1,3 +1,4 @@
+import { draftKey, useDraft } from '../state/drafts';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api, type SoulEdit } from '../../api/client';
@@ -33,8 +34,8 @@ export function Tags({ onBack }: { onBack: () => void }) {
             </p>
             {t.note && <p className={css.words}>“{t.note}”</p>}
             <div className={css.buttons}>
-              <NoteAction label="Approve" primary confirm="Approve with this note" placeholder={`For ${name} to read`} run={(note) => api.decideTag(id, t.slug, 'approve', note)} area={['soul', 'tags']} />
-              <NoteAction label="Decline" confirm="Decline with this note" placeholder={`Why, for ${name} to read`} run={(note) => api.decideTag(id, t.slug, 'reject', note)} area={['soul', 'tags']} />
+              <NoteAction label="Approve" primary confirm="Approve with this note" placeholder={`For ${name} to read`} run={(note) => api.decideTag(id, t.slug, 'approve', note)} area={['soul', 'tags']} item={t.slug} />
+              <NoteAction label="Decline" confirm="Decline with this note" placeholder={`Why, for ${name} to read`} run={(note) => api.decideTag(id, t.slug, 'reject', note)} area={['soul', 'tags']} item={t.slug} />
             </div>
           </div>
         ))}
@@ -93,12 +94,13 @@ export function Revisions({ onBack }: { onBack: () => void }) {
 
 function Revise() {
   const { id, name } = useSubject();
-  const [open, setOpen] = useState(false);
+  // The revision's words are drafts (client#31): the form opens again on them, and goes once it went through.
+  const [targetId, setTargetId] = useDraft(draftKey(id, 'revise', 'target'));
+  const [text, setText] = useDraft(draftKey(id, 'revise'));
+  const [note, setNote] = useDraft(draftKey(id, 'revise', 'note'));
+  const [open, setOpen] = useState(text !== '' || note !== '' || targetId !== '');
   const [target, setTarget] = useState<string>('bookmark');
-  const [targetId, setTargetId] = useState('');
   const [kind, setKind] = useState<'fact' | 'stance'>('stance');
-  const [text, setText] = useState('');
-  const [note, setNote] = useState('');
   const revise = useAction(soulKey(id, 'revisions'));
   const reviseIt = () =>
     void revise.run(() =>
@@ -236,8 +238,8 @@ export function Proposals({ onBack }: { onBack: () => void }) {
 
 function EditProposal({ e, name }: { e: SoulEdit; name: string }) {
   const { id } = useSubject();
-  const [withdrawing, setWithdrawing] = useState(false);
-  const [note, setNote] = useState('');
+  const [note, setNote] = useDraft(draftKey(id, 'withdraw', e.ref));
+  const [withdrawing, setWithdrawing] = useState(note !== '');
   const withdraw = useAction(soulKey(id));
   const status = e.withdrawn
     ? `WITHDRAWN ${day(e.withdrawn.at)}`
@@ -260,7 +262,7 @@ function EditProposal({ e, name }: { e: SoulEdit; name: string }) {
         (withdrawing ? (
           <div className={css.buttons}>
             <input id={`withdraw-${e.ref}`} className={css.input} value={note} onChange={(ev) => setNote(ev.target.value)} placeholder="Why (she reads it)" aria-label="Why you withdraw it" />
-            <button type="button" className={css.secondary} disabled={!note.trim() || withdraw.busy} onClick={() => void withdraw.run(() => api.withdrawSoulEdit(id, e.ref, note.trim()).then(() => undefined))}>
+            <button type="button" className={css.secondary} disabled={!note.trim() || withdraw.busy} onClick={() => void withdraw.run(() => api.withdrawSoulEdit(id, e.ref, note.trim()).then(() => (setNote(''), undefined)))}>
               Withdraw it
             </button>
           </div>

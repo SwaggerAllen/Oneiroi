@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Dialog, Heading, Input, Modal, ModalOverlay, SearchField, ToggleButton, ToggleButtonGroup } from 'react-aria-components';
 import { api, type HouseHit } from '../../api/client';
-import { formatHash } from '../state/routes';
+import { tabHref } from '../state/routes';
 import { useShell } from '../state/store';
 import * as css from './search.css';
 
@@ -73,7 +73,7 @@ export function HouseSearchSheet() {
             {searchable && results.error && <p className={css.note}>{(results.error as Error).message}</p>}
             {searchable && hits?.length === 0 && <p className={css.note}>Nothing found.</p>}
             {hits?.map((hit) => (
-              <a key={hit.path} className={css.hit} href={formatHash({ tab: 'records', path: `doc/${hit.path}` })} onClick={() => setOpen(false)}>
+              <a key={hit.path} className={css.hit} href={tabHref({ kind: 'house' }, { tab: 'records', path: `doc/${hit.path}` })} onClick={() => setOpen(false)}>
                 <span className={css.hitPath}>
                   {KIND[hit.type]} · {hit.title ?? hit.path}
                   {hit.at ? ` · ${hit.at.slice(0, 10)}` : ''}

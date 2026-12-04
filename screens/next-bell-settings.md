@@ -25,7 +25,7 @@ header's bell and gear. Built 2026-11-10.
     "· the room", "· her question", "· your goodbye", "· your envelope",
     "· her backup repository", with "DRY RUN" on a dry run's. The line
     is the entry's few words ("4 to judge", "The room is open", "She asked");
-    each opens the step's own page it names (`#/settings/succession/<page>`,
+    each opens the step's own page it names (`#/r/<slug>/succession/<page>`,
     the entry's `about.page`; the room's, deliberation's own page), the
     exception to opening on the Overview (client#24; Andrew, 2026-12-03:
     "it should drop you right onto that step's page"); one naming no step
@@ -46,7 +46,8 @@ header's bell and gear. Built 2026-11-10.
     releases it with a note, or moves it done or dropped. A repo path
     the ask names is a link (brain#90; the witness, 2026-11-13): a file
     opens in Records' viewer, a folder (`…/`) opens Records' tree with
-    it expanded (`#/records/dir/<path>`), a web address (a GitHub URL for
+    it expanded (`#/r/<slug>/records/dir/<path>`; from Work, which has no
+    Records, the last resident's, client#30), a web address (a GitHub URL for
     a file outside her tree) opens in a new tab, and the card's "Open in Work ›"
     opens the Work page. The Work page's held line links the same way.
   - **A turn that failed** (brain#88; the witness, 2026-11-13): every

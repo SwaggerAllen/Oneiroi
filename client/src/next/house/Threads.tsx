@@ -1,3 +1,4 @@
+import { draftKey, useDraft } from '../state/drafts';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Fragment, useEffect, useRef, useState, type RefObject } from 'react';
 import { api, RequestFailed, type HouseDoc, type HousePost, type HouseRoundThread, type HouseThreadSummary, type HouseWorking } from '../../api/client';
@@ -422,7 +423,9 @@ function Vote({ path }: { path: string }) {
  * succession's alone.
  */
 function HouseComposer({ opened, onPosted, onClose, space }: { opened: HouseThreadSummary | null; onPosted: (path: string) => void; onClose: () => void; space: Space }) {
-  const [title, setTitle] = useState('');
+  // Drafts by space and thread (client#31): a reply waits in its thread, a new thread's words and title in the space.
+  const where = space.kind === 'house' ? 'house' : space.residentId;
+  const [title, setTitle] = useDraft(draftKey(where, 'thread-title'));
   const writes = spaceApi(space);
   const send = (words: string) =>
     (opened ? writes.reply(opened.path, words).then(() => opened.path) : writes.post({ title: title.trim(), content: words }).then((p) => p.path)).then((path) => {
@@ -438,6 +441,7 @@ function HouseComposer({ opened, onPosted, onClose, space }: { opened: HouseThre
       send={send}
       keys={[[...spaceRoot(space)]]}
       ready={opened !== null || title.trim() !== ''}
+      draft={draftKey(where, 'thread', opened?.path ?? 'new')}
       head={
         !opened && (
           <input className={chat.input} style={{ minHeight: 40, padding: '9px 14px' }} value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} placeholder="A new thread's title" aria-label="A new thread's title" />

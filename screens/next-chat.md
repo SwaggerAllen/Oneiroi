@@ -6,10 +6,16 @@ paths:
 # next-chat
 
 The rebuilt client's Chat tab (`design/ui-build.md` P1), at
-`/client/#/chat`. Built 2026-11-10.
+`/client/#/r/<slug>/chat` (client#30). Built 2026-11-10.
 
-- **Conversation | Sessions** switch. Both stay mounted, so the
-  conversation keeps its place and its draft.
+- **Conversation | Sessions | Mail** switch, each in the address
+  (client#31): the conversation at `#/r/<slug>/chat`, then `/sessions`
+  and `/mail`; each a navigation, so Back returns from it and Chat
+  tapped again opens the conversation. Conversation and Sessions stay
+  mounted, so the conversation keeps its place; the unsent message is a
+  draft kept by her (client#31), so it outlives the tab, another
+  resident, a re-tap and a reload, and goes once sent. A letter in Mail
+  is a draft too, its card opening on it.
 - **The succession banner** (screen:next-succession, 2026-11-25): while a
   succession of hers is underway, a banner under the switch, its words
   following the state ("Succession · her farewell is open"), the dry run

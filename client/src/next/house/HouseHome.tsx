@@ -1,8 +1,6 @@
-import { useEffect } from 'react';
 import { useLive } from '../live/context';
 import { Shell } from '../shell/Shell';
-import { useShell } from '../state/store';
-import { DEFAULT_SEEDS } from '../theme/derive';
+import { useHouseTheme } from '../theme/useResidentTheme';
 import { Charter } from './Charter';
 import { HouseRecords } from './HouseRecords';
 import { HouseTime } from './HouseTime';
@@ -14,8 +12,7 @@ import { Threads } from './Threads';
  * tab its charter. The house's own theme, nobody's in particular.
  */
 export function HouseHome() {
-  const setSeeds = useShell((s) => s.setSeeds);
-  useEffect(() => setSeeds(DEFAULT_SEEDS), [setSeeds]);
+  useHouseTheme();
   // The app's one socket (App's SignedIn): the Work page joins the
   // household's channel on it (sunna#87).
   const live = useLive();

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import type { Readers, Succession } from '../../api/types';
 import * as settingsCss from '../settings/settings.css';
 import * as css from './succession.css';
-import { useShell } from '../state/store';
+import { usePagePath } from '../state/nav';
 import { useGo } from './hooks';
 import { backOf, nextOf, walkLabel } from './logic';
 
@@ -44,7 +44,7 @@ export function ProtocolLine({ s }: { s: Succession | null | undefined }) {
  */
 export function PageNav({ s }: { s: Succession | null | undefined }) {
   const go = useGo();
-  const path = useShell((x) => x.pagePath);
+  const path = usePagePath();
   const back = backOf(path, s);
   const next = nextOf(path, s);
   return (

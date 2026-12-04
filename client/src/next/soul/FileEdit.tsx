@@ -1,5 +1,5 @@
+import { draftKey, useDraft } from '../state/drafts';
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
 import { api } from '../../api/client';
 import { ScrollArea } from '../shell/ScrollArea';
 import { useSubject } from '../state/resident';
@@ -20,10 +20,10 @@ export function FileEdit({ file, onDone }: { file: string; onDone: () => void })
   const files = useQuery({ queryKey: soulKey(id, 'files'), queryFn: () => api.files(id) });
   // A file not written yet starts empty.
   const current = files.data ? (files.data.find((f) => f.name === file)?.content ?? '') : undefined;
-  const [text, setText] = useState<string | null>(null);
-  const [note, setNote] = useState('');
-  // Your words once you type; until then, the file as it stands.
-  const value = text ?? current ?? null;
+  // Your words are a draft (client#31), kept until proposed or discarded; until you type, the file as it stands.
+  const [text, setText, clearText] = useDraft(draftKey(id, 'soul-edit', file), current ?? '');
+  const [note, setNote, clearNote] = useDraft(draftKey(id, 'soul-edit', file, 'note'));
+  const value = current === undefined ? null : text;
   const propose = useAction(soulKey(id));
   // Once it has gone through, the page says what came of it and offers only the way back.
   const said = propose.said && !propose.said.refused ? propose.said.text : null;
@@ -65,13 +65,21 @@ export function FileEdit({ file, onDone }: { file: string; onDone: () => void })
                   void propose.run(() =>
                     api
                       .proposeFile(id, file, value ?? '', note.trim())
-                      .then((r) => (r?.ref ? `Proposed to ${name}. Until she answers, ${file} stays as it is.` : `${file} is written.`)),
+                      .then((r) => (clearText(), clearNote(), r?.ref ? `Proposed to ${name}. Until she answers, ${file} stays as it is.` : `${file} is written.`)),
                   )
                 }
               >
                 Propose to {name}
               </button>
-              <button type="button" className={css.secondary} onClick={onDone}>
+              <button
+                type="button"
+                className={css.secondary}
+                onClick={() => {
+                  clearText();
+                  clearNote();
+                  onDone();
+                }}
+              >
                 {changed ? 'Discard' : 'Close'}
               </button>
             </div>

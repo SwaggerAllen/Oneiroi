@@ -483,3 +483,52 @@ export function laterWorkWords(layers: Placed[][], id: string): string {
   const back = returnedAfter(layers, id);
   return back.length ? `Later work returns to waiting: ${back.join(', ')}.` : 'Later work returns to waiting.';
 }
+
+// ---- a merge's review and its pull request (sunna#139–#142) ----
+
+/** Whether a citation names a pull request the merge watch reads, as the server's `pr_citation?/1`: its address, or `github:pr/<n>`. */
+export const isPrCitation = (c: string | null | undefined): boolean => !!c && (/^https:\/\/github\.com\/[^/\s]+\/[^/\s]+\/pull\/\d+\/?$/.test(c) || /^github:pr\/\d+$/.test(c));
+
+type Reviewish = { type: string; action: string | null; status: string; artifact: string | null; awaiting_merge?: boolean };
+
+/** A review whose approval lets a merge, not yet finished: a pull request may be attached to it (sunna#139). */
+export const takesPr = (a: Reviewish) => a.type === 'review' && a.action === 'merge' && a.status !== 'done' && a.status !== 'skipped';
+
+/** A merge's review that names no pull request: what its approval would wait on, the platform could never see (sunna#140). */
+export const wantsPr = (a: Reviewish) => takesPr(a) && !isPrCitation(a.artifact);
+
+/**
+ * An approved review waiting on its merge, in words (sunna#118, #140):
+ * the pull request it waits for, or, when what it names is no pull
+ * request, that it is waiting on a merge it cannot see. Null otherwise.
+ */
+export function mergeWait(a: { artifact: string | null; awaiting_merge?: boolean }): string | null {
+  if (!a.awaiting_merge) return null;
+  return isPrCitation(a.artifact) ? `Approved · waiting for ${a.artifact} to merge` : "Approved, but waiting on a merge it can't see: attach the PR";
+}
+
+/** The merge reviews after an implement that name no pull request yet: what its finish carries its PR to (sunna#141). */
+export function prReviewsAfter<T extends Reviewish & { act_id: string }>(layers: T[][], id: string): string[] {
+  const at = layers.findIndex((l) => l.some((a) => a.act_id === id));
+  if (at < 0) return [];
+  return layers
+    .slice(at + 1)
+    .flat()
+    .filter(wantsPr)
+    .map((a) => a.act_id);
+}
+
+/**
+ * Where a refusal of a review can send the work (sunna#142): the
+ * activities in the layers before it, and the default, its throwback, or
+ * else the nearest earlier activity that is not itself a review. An
+ * empty list is a refusal the server would refuse: the screen does not
+ * send it.
+ */
+export function returnTargets<T extends { act_id: string; type: string }>(layers: T[][], id: string, throwback: string | null): { choices: T[]; initial: string | null } {
+  const at = layers.findIndex((l) => l.some((a) => a.act_id === id));
+  const choices = at < 0 ? [] : layers.slice(0, at).flat();
+  if (throwback && choices.some((a) => a.act_id === throwback)) return { choices, initial: throwback };
+  const nearest = [...choices].reverse().find((a) => a.type !== 'review') ?? choices[choices.length - 1];
+  return { choices, initial: nearest?.act_id ?? null };
+}

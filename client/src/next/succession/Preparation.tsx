@@ -5,13 +5,13 @@ import { Field, Said, TextArea } from '../settings/common';
 import * as settingsCss from '../settings/settings.css';
 import { useAct } from '../settings/useAct';
 import { useSubject } from '../state/resident';
-import { useShell } from '../state/store';
 import { AboutText, Chip, Fold, PageHead, Row, Surface } from './common';
 import { TagsSection } from './Tags';
 import { Gate } from './Thread';
 import { isHers, isMine, lapseWarning, poolNote, preparing, price, tokens, underway, when } from './logic';
 import * as css from './succession.css';
 import { successionKey, useGo, useOpenCited, usePartyName } from './hooks';
+import { useNav } from '../state/nav';
 
 interface PageProps {
   s: Succession;
@@ -25,7 +25,7 @@ const STATE_WORD = { in: 'in', proposed: 'waiting on her', declined: 'declined',
 export function Pool({ s, p }: PageProps) {
   const { id, name } = useSubject();
   const who = usePartyName();
-  const setPage = useShell((x) => x.setPage);
+  const { setPage } = useNav();
   const open = preparing(s);
   const entries = p?.pool ?? [];
   const live = entries.filter((e) => !e.removed_at);
@@ -353,7 +353,7 @@ function OpenCopy({ copy }: { copy: string }) {
 export function C0({ s, p }: PageProps) {
   const { id, name } = useSubject();
   const who = usePartyName();
-  const setTab = useShell((x) => x.setTab);
+  const { setTab } = useNav();
   const act = useAct();
   const items = p?.c0 ?? [];
   const inC0 = items.filter((c) => c.state === 'in').sort((a, b) => (a.kind === b.kind ? a.number - b.number : a.kind === 'raw' ? -1 : 1));

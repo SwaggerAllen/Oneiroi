@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../../api/client';
 import type { NeedsYouEntry } from '../../api/types';
 import { SubjectContext } from '../state/resident';
+import { here, startAt } from '../state/testing';
 import { useShell } from '../state/store';
 import { Bell, SubjectSheet } from './Overlays';
 
@@ -74,7 +75,7 @@ describe('the bell', () => {
     );
 
     expect(await screen.findByText('Her work line rests: she stopped its run with her safe word')).toBeTruthy();
-    expect(screen.getByText(/Task #12/).closest('a')?.getAttribute('href')).toBe('#/settings/queue/task/12/act/12.1');
+    expect(screen.getByText(/Task #12/).closest('a')?.getAttribute('href')).toBe('#/work/task/12/act/12.1');
     fireEvent.click(screen.getByRole('button', { name: 'Resume her work line' }));
     await waitFor(() => expect(resume).toHaveBeenCalledWith('r1', 'resumed from the bell'));
   });
@@ -104,7 +105,7 @@ describe('the bell', () => {
     );
     const link = (await screen.findByText('4 to judge')).closest('a') as HTMLAnchorElement;
     // It opens the step's own page, the exception to landing on the Overview (client#24).
-    expect(link.getAttribute('href')).toBe('#/settings/succession/judge');
+    expect(link.getAttribute('href')).toBe('#/r/mira/succession/judge');
     expect(link.textContent).toContain('Succession · runs to judge · DRY RUN');
     // Above the older ask, though the ask has waited longer.
     const ask = screen.getByText('A tool');
@@ -144,7 +145,8 @@ describe('the bell', () => {
     const steps = [{ n: 10, key: 'encounter', name: 'Encounter and consents', page: 'encounter', kind: 'now' as const }];
     vi.spyOn(api, 'succession').mockResolvedValue({ succession: { state: 'encounter', dry_run: false, forked_at: '2026-11-23T09:01:00Z', progress: { words: 'the encounter', steps } } as never, preparation: undefined as never });
     vi.spyOn(api, 'needsYou').mockResolvedValue([{ kind: 'succession_room', about: { page: 'encounter', words: 'Her turn has run long' }, long: false, ref: 1, screen: 'succession', since: '2026-12-03T14:00:00Z' }] as NeedsYouEntry[]);
-    useShell.setState({ overlay: 'subject', page: null, pagePath: '' });
+    useShell.setState({ overlay: 'subject' });
+    startAt('#/r/mira/chat');
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
         <SubjectContext.Provider value={{ id: 'r1', slug: 'mira', name: 'Mira' }}>
@@ -155,10 +157,9 @@ describe('the bell', () => {
     const row = await screen.findByRole('button', { name: /^Succession: Step 10 · Encounter and consents, needs you, 1/ });
     expect(await screen.findByText('Needs you · 1')).toBeTruthy();
     fireEvent.click(row);
-    expect(useShell.getState().page).toBe('succession');
-    expect(useShell.getState().pagePath).toBe('encounter/overview');
+    expect(here()).toEqual({ at: 'succession', slug: 'mira', path: 'encounter/overview' });
     // Choosing her, from her succession, goes back to her chat.
     fireEvent.click(screen.getByText('Mira'));
-    expect(useShell.getState().page).toBeNull();
+    expect(here()).toEqual({ at: 'resident', slug: 'mira', tab: 'chat', path: '' });
   });
 });

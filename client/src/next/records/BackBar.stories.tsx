@@ -6,7 +6,7 @@ const meta = { title: 'Records/BackBar', component: BackBar, args: { onBack: () 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const records = (stack: string[]) => env({ shell: { stacks: { chat: [''], time: [''], records: stack, soul: [''] } } });
+const records = (stack: string[]) => env({ hash: `#/r/lily/records/${stack[stack.length - 1]}`, stacks: { '/r/lily|records': stack } });
 
 /** One step up from a record opened at the tree: Back alone. */
 export const FromTheTree: Story = { parameters: records(['', 'doc/notes/the-lake.md']) };

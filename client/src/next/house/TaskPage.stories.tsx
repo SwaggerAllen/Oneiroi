@@ -11,7 +11,7 @@ const meta = { title: 'House/Task', component: TaskPage, args: { number: 1, name
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const on = (api = queueApi, width?: 'narrow') => env({ subject: HOUSE, api, width, shell: { page: 'queue', pagePath: 'task/1' } });
+const on = (api = queueApi, width?: 'narrow') => env({ subject: HOUSE, api, width, hash: '#/work/task/1' });
 
 export const Typical: Story = { parameters: on() };
 export const Complete: Story = { parameters: on({ ...queueApi, queueTask: { ...taskPage, task: { ...taskPage.task, status: 'complete', open_layer: null, completed_at: '2026-11-30T09:00:00Z' } } }) };

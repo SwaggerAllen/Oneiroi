@@ -1,3 +1,4 @@
+import { draftKey, useDraft } from '../state/drafts';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '../../api/client';
@@ -36,7 +37,7 @@ export function Habits({ onBack }: { onBack: () => void }) {
             <p className={css.meta}>
               CITED {h.citations}× ON {h.days} DAYS · AFFIRMED {h.affirmations}× · NAMED BY {h.defined_by.kind === 'witness' ? 'YOU' : name.toUpperCase()} {day(h.defined_at)}
             </p>
-            <NoteAction label="Affirm" confirm="Affirm with this note" placeholder={`What you see in it, for ${name} to read`} run={(note) => api.affirmHabit(id, h.number, note)} area={['soul', 'habits']} />
+            <NoteAction label="Affirm" confirm="Affirm with this note" placeholder={`What you see in it, for ${name} to read`} run={(note) => api.affirmHabit(id, h.number, note)} area={['soul', 'habits']} item={h.number} />
           </div>
         ))}
       </div>
@@ -91,7 +92,7 @@ export function Commitments({ onBack }: { onBack: () => void }) {
               #{c.number} · TO {c.to.toUpperCase()} · {day(c.made_at)}
             </p>
             <p className={css.words}>{c.text}</p>
-            <NoteAction label="Release her" confirm="Release with this note" placeholder={`Why, for ${name} to read`} run={(note) => api.releaseCommitment(id, c.number, note)} area={['soul', 'commitments']} />
+            <NoteAction label="Release her" confirm="Release with this note" placeholder={`Why, for ${name} to read`} run={(note) => api.releaseCommitment(id, c.number, note)} area={['soul', 'commitments']} item={c.number} />
           </div>
         ))}
         {closed.length > 0 && <h2 className={css.heading}>CLOSED · {closed.length}</h2>}
@@ -176,8 +177,8 @@ export function Predictions({ onBack }: { onBack: () => void }) {
 
 function Resolve({ number }: { number: number }) {
   const { id, name } = useSubject();
-  const [outcome, setOutcome] = useState<'right' | 'wrong' | 'void' | null>(null);
-  const [note, setNote] = useState('');
+  const [note, setNote] = useDraft(draftKey(id, 'resolve', number));
+  const [outcome, setOutcome] = useDraft(draftKey(id, 'resolve', number, 'outcome'));
   const resolve = useAction(soulKey(id, 'predictions'));
   return (
     <div className={css.decision}>
@@ -196,7 +197,7 @@ function Resolve({ number }: { number: number }) {
               type="button"
               className={css.primary}
               disabled={!note.trim() || resolve.busy}
-              onClick={() => void resolve.run(() => api.resolvePrediction(id, number, outcome, note.trim()).then(() => undefined))}
+              onClick={() => void resolve.run(() => api.resolvePrediction(id, number, outcome as 'right' | 'wrong' | 'void', note.trim()).then(() => (setNote(''), setOutcome(''), undefined)))}
             >
               Resolve {outcome}
             </button>

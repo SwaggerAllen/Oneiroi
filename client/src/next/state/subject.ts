@@ -2,35 +2,51 @@ import { create } from 'zustand';
 import { TIMING } from '../shell/motion';
 import { queries } from './queries';
 
-// Which resident the house is showing (ui-structures.md D: the subject
-// dropdown), kept on this device; and whether someone new is being woken.
+// Which subject this device last showed (client#30): memory only, never
+// where you are. The address says that; this answers an empty or old
+// address (`#/`, `#/chat/…`), which goes to the last subject's root or
+// the last resident's tab. And whether someone new is being woken.
 const KEY = 'oneiroi.subject';
+const RESIDENT_KEY = 'oneiroi.resident';
 
-const read = (): string | null => {
+const read = (key: string): string | null => {
   try {
-    return localStorage.getItem(KEY);
+    return localStorage.getItem(key);
   } catch {
     return null;
   }
 };
 
+const write = (key: string, value: string) => {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // kept for this visit
+  }
+};
+
 interface SubjectState {
+  /** The last subject shown: a resident's id, `house` or `work`. */
   id: string | null;
+  /** The last resident shown, for an old tab address and the settings pages. */
+  resident: string | null;
   waking: boolean;
-  choose: (id: string) => void;
+  /** A workspace's layout says it is showing, on mount and when its subject changes. */
+  remember: (id: string, resident?: boolean) => void;
   setWaking: (w: boolean) => void;
 }
 
+const lastSubject = read(KEY);
+
 export const useSubjectChoice = create<SubjectState>((set) => ({
-  id: read(),
+  id: lastSubject,
+  // Before the resident was kept apart, the subject was her id unless it was the house.
+  resident: read(RESIDENT_KEY) ?? (lastSubject && lastSubject !== 'house' && lastSubject !== 'work' ? lastSubject : null),
   waking: false,
-  choose: (id) => {
-    try {
-      localStorage.setItem(KEY, id);
-    } catch {
-      // kept for this visit
-    }
-    set({ id, waking: false });
+  remember: (id, resident = false) => {
+    write(KEY, id);
+    if (resident) write(RESIDENT_KEY, id);
+    set((s) => (s.id === id && (!resident || s.resident === id) ? {} : { id, ...(resident ? { resident: id } : {}) }));
   },
   setWaking: (waking) => set({ waking }),
 }));

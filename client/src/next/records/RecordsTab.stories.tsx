@@ -25,7 +25,7 @@ const all: ApiMocks = {
   reactVocabulary: [],
   documentContext: docContext,
 };
-const at = (path: string): Story => ({ args: { path }, parameters: env({ api: all, shell: { tab: 'records', stacks: { chat: [''], time: [''], records: ['', path], soul: [''] } } }) });
+const at = (path: string): Story => ({ args: { path }, parameters: env({ api: all, hash: `#/r/lily/records/${path}` }) });
 
 export const TheTree: Story = { parameters: env({ api: all }) };
 export const ARecord = at('doc/notes/the-lake.md');

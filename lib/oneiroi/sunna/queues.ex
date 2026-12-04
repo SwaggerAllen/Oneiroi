@@ -341,6 +341,23 @@ defmodule Oneiroi.Sunna.Queues do
       })
 
   @doc """
+  Attaches a pull request to a merge's review (sunna#139), in place of
+  what it named; `head` the pull request's head read now, which an
+  approval already given then stands for.
+  """
+  def attach_pr(household_id, task, act, artifact, head, %Actor{} = actor),
+    do:
+      on_task(household_id, actor, %C.AttachPr{
+        actor: actor,
+        at: Clock.now(),
+        id: household_id,
+        task: task,
+        act: act,
+        artifact: artifact,
+        head: head
+      })
+
+  @doc """
   Edits an open task's layers (sunna#85): `layers` the whole new
   arrangement, each entry an existing activity by `id` (with fields to
   change while it is pending) or a new activity's spec; the owner's or a

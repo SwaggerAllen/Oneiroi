@@ -11,8 +11,10 @@ export interface StoryEnv {
   shell?: Partial<ReturnType<(typeof useShell)['getState']>>;
   subject?: Subject;
   width?: keyof typeof WIDTHS;
-  /** The location hash the story starts at, for screens that read it. */
+  /** The address the story starts at (`#/r/lily/records/doc/x.md`), for screens that read it (client#30). */
   hash?: string;
+  /** Tabs' stacks remembered before the story, keyed `<base>|<tab>` (`/r/lily|records`), for screens that read them. */
+  stacks?: Record<string, string[]>;
 }
 
 export const LILY: Subject = { id: 'r1', slug: 'lily', name: 'Lily' };

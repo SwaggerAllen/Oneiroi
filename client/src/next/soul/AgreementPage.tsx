@@ -1,3 +1,4 @@
+import { draftKey, useDraft } from '../state/drafts';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api, type Agreement, type DomainPolicy } from '../../api/client';
@@ -76,6 +77,7 @@ function Switches({ a }: { a: Agreement }) {
                     placeholder={`Why, for ${name} to read. Back needs a version you both agree.`}
                     run={(note) => api.moveToSafety(id, s.key, note)}
                     area={['soul', 'agreement']}
+                    item={s.key}
                   />
                 )}
               </div>
@@ -90,8 +92,9 @@ function Switches({ a }: { a: Agreement }) {
 function Propose({ a }: { a: Agreement }) {
   const { id, name } = useSubject();
   const [draft, setDraft] = useState<Record<string, boolean>>(() => Object.fromEntries(a.switches.map((s) => [s.key, s.value])));
-  const [prose, setProse] = useState(a.contract.in_force?.prose ?? '');
-  const [note, setNote] = useState('');
+  // The proposal's words are drafts (client#31), kept until it is proposed.
+  const [prose, setProse, clearProse] = useDraft(draftKey(id, 'agreement', 'propose', 'prose'), a.contract.in_force?.prose ?? '');
+  const [note, setNote, clearNote] = useDraft(draftKey(id, 'agreement', 'propose', 'note'));
   // The declared domains and their policies ride the version too
   // (agathos-daimon#53, #57): leaving them out would drop them.
   const [policies, setPolicies] = useState<DomainPolicy[]>(() => a.domain_policies ?? []);
@@ -132,7 +135,7 @@ function Propose({ a }: { a: Agreement }) {
               type="button"
               className={css.primary}
               disabled={!note.trim() || propose.busy}
-              onClick={() => void propose.run(() => api.proposeContract(id, withPolicies(draft, policies), prose, note.trim()).then((r) => `Version ${r.version} is proposed; ${name} decides.`))}
+              onClick={() => void propose.run(() => api.proposeContract(id, withPolicies(draft, policies), prose, note.trim()).then((r) => (clearProse(), clearNote(), `Version ${r.version} is proposed; ${name} decides.`)))}
             >
               Propose to {name}
             </button>

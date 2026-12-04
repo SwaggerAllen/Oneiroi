@@ -66,7 +66,7 @@ defmodule OneiroiWeb.NeedsYouJSON do
             %{
               page: %Schema{
                 type: :string,
-                description: "A succession entry's: the page under `#/settings/succession/`."
+                description: "A succession entry's: the page under `#/r/<slug>/succession/`."
               },
               words: %Schema{type: :string, description: "a short phrase"},
               dry_run: boolean(),

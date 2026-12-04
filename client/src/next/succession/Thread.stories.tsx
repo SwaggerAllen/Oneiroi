@@ -10,7 +10,7 @@ const meta: Meta<typeof StepChat> = {
   title: 'Succession/Thread',
   component: StepChat,
   args: { step: 'questions', s: at('forked') },
-  parameters: env({ api: reads(at('forked')), shell: { page: 'succession', pagePath: 'questions/chat' } }),
+  parameters: env({ api: reads(at('forked')), hash: '#/r/lily/succession/questions/chat' }),
 };
 export default meta;
 type Story = StoryObj<typeof meta>;

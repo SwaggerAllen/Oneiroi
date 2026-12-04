@@ -1,3 +1,4 @@
+import { draftKey, useDraft } from '../state/drafts';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '../../api/client';
@@ -29,8 +30,10 @@ export function AddDocument({
 }) {
   const { name: who } = useSubject();
   const me = useQuery({ queryKey: meKey(), queryFn: api.me });
-  const [name, setName] = useState('');
-  const [content, setContent] = useState('');
+  // A draft until it is added (client#31), in the house's records or hers.
+  const owner = house ? 'house' : residentId;
+  const [name, setName, clearName] = useDraft(draftKey(owner, 'new', 'name'));
+  const [content, setContent, clearContent] = useDraft(draftKey(owner, 'new'));
   const folder = me.data?.folder ?? null;
   const path = folder ? humanPath(name, folder) : null;
   const add = useAction(house ? ['household', 'files'] : recordsKey(residentId));
@@ -62,9 +65,11 @@ export function AddDocument({
                 disabled={!path || !content.trim() || add.busy}
                 onClick={() =>
                   void add.run(() =>
-                    (house ? api.householdPost({ kind: 'human', path: path as string, content }) : api.writeDocument(residentId, path as string, content)).then(() =>
-                      onAdded(path as string),
-                    ),
+                    (house ? api.householdPost({ kind: 'human', path: path as string, content }) : api.writeDocument(residentId, path as string, content)).then(() => {
+                      clearName();
+                      clearContent();
+                      onAdded(path as string);
+                    }),
                   )
                 }
               >

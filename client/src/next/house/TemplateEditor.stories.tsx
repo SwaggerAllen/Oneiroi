@@ -8,7 +8,7 @@ const meta = { title: 'House/Template', component: TemplateEditor, args: { name:
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const parameters = env({ subject: HOUSE, api: queueApi, shell: { page: 'queue', pagePath: 'template/essay' } });
+const parameters = env({ subject: HOUSE, api: queueApi, hash: '#/work/template/essay' });
 
 export const Typical: Story = { parameters };
 export const Unknown: Story = { args: { name: 'nothing-by-this-name' }, parameters };

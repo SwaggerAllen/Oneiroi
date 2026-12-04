@@ -28,6 +28,6 @@ export const Panel: Story = { args: { path: 'deliberation/panel' } };
 export const Narrow: Story = { parameters: env({ api: reads(s), width: 'narrow' }) };
 
 export const Tabs: Story = {
-  parameters: env({ shell: { page: 'succession', pagePath: 'deliberation/recommendation' } }),
+  parameters: env({ hash: '#/r/lily/succession/deliberation/recommendation' }),
   render: () => <DeliberationTabs path="deliberation/recommendation" />,
 };

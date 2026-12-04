@@ -17,7 +17,9 @@ server.
 - The subject menu (screen:next-shell) opens with **The household · The
   house** above the residents. Choosing it fades over like any subject
   switch and keeps the choice on this device (subject id `house`).
-  Listed once anyone in the household is awake.
+  Listed once anyone in the household is awake. Its address is
+  `#/house/<tab>/<path>` (client#30), its tabs `chat`, `time`, `records`
+  and `charter`; its layout puts on the house colours and its header.
 - The same shell: the header (named "The house", no search, since there
   are no records of a resident to search; the bell keeps the operator's
   queue and nothing of its own), the four tabs, settings over them. The
@@ -92,7 +94,11 @@ resident's work line stay the house's.
     composer (`house/Composer.tsx`, client#18), shared with a
     succession's step threads; here it has no "Send to": sending to one
     resident is a succession's alone, and the house's threads render it
-    exactly as before.
+    exactly as before. What is written is a draft (client#31): a reply
+    by its thread, a new thread's title and words by the space, a step
+    thread's by its step, kept through any move until it is sent. So
+    are a ballot's words, a vote's, the founding charter's, a house
+    document being edited, the queue's notes and a new task's fields.
   - Your posts keep the household's rules (seshat#68, #69): a refusal
     shows above the composer.
 - **Time, laid out as a resident's Rhythm** (the witness, 2026-11-16).
@@ -219,10 +225,11 @@ resident's work line stay the house's.
 
 Built 2026-11-22 (sunna#80 to #84, lily:design/queue-ia rev 5 §2) and
 redesigned 2026-11-23 from the witness's queue mocks (design canvas "House
-queue redesign"; sunna#90, #91, seshat#106 to #110), at `#/settings/queue`:
-a page over the tabs, opened from the subject menu's **Work** row under The
-household and from a bell entry of kind `activity` (brain#112). It is the
-household's, whichever subject is open. Each page under it is a path the
+queue redesign"; sunna#90, #91, seshat#106 to #110), at `#/work` (client#30;
+`#/settings/queue` before, which still opens it): a workspace of its own,
+opened from the subject menu's **Work** row under The household and from a
+bell entry of kind `activity` (brain#112). It is the household's: it wears
+the house colours and its own header whichever subject was open before. Each page under it is a path the
 browser's back steps through: `task/<n>`, `task/<n>/act/<id>`,
 `task/<n>/new`, `new` (or `new/<citation>`), `template/<name>`,
 `template/<name>/act/<position>` and `doc/<citation>`.
@@ -231,7 +238,10 @@ browser's back steps through: `task/<n>`, `task/<n>/act/<id>`,
   view always be the backlog view defaulted to everyone, with the filters
   showing the backlog filtered for the particular person"). Whose work:
   **Everyone** (the default), **Mine** and each other member; **Project**
-  narrows too. Everyone's is the whole backlog below. A person's is the
+  narrows too. Everyone's is the whole backlog below; a row's step line
+  says an approved review's wait for its merge ("Approved · waiting for
+  … to merge", or "Approved, but waiting on a merge it can't see: attach
+  the PR" with **Attach the PR** on the row, sunna#139, #140). A person's is the
   same batches in the same order, holding only the tasks where they have
   unfinished work (a resident's Claude Code counting as hers), each row
   saying "Your move" or "<name>'s move" (an activity of theirs in the open
@@ -253,7 +263,9 @@ browser's back steps through: `task/<n>`, `task/<n>/act/<id>`,
   layer done, open now, "opens when layer N is done" or later, its
   activities as boxes (glyph and type, its slot, gated, its name, who
   holds it, its state, coloured by state); a box opens the activity.
-  **New activity** (the owner or a witness). What waits on the task, its
+  **New activity** (the owner or a witness). Under the layers, each
+  approved review waiting on its merge, with its line and, when what it
+  waits on is no pull request, **Attach the PR** (sunna#139, #140). What waits on the task, its
   history (open while one of its activities runs, and ending then with a
   line per running activity: how long the run has gone, when its turn
   began, what it is doing and for how long, its rounds and tool calls;
@@ -287,8 +299,21 @@ browser's back steps through: `task/<n>`, `task/<n>/act/<id>`,
   beside it. A Claude Code's ready step says it
   waits on its resident's handoff, or that she has handed it over; a
   witness may **Hand it over for her** (sunna#117). An approved PR review
-  says it is done when the pull request merges at that revision, and its
-  status reads "approved; waiting on the merge" (sunna#118). **The activity**: its name read-only ("Named in
+  says it is done when the pull request merges at that revision, and
+  reads "Approved · waiting for <its PR> to merge" (sunna#118); one
+  approved on something that is no pull request (task #12's 12.7, from
+  before sunna#140) reads "Approved, but waiting on a merge it can't see:
+  attach the PR", in the refusal's colour, with the attach right there.
+  A merge's review that names no pull request yet says it cannot be
+  approved until one is attached. Under **More moves** a merge's review,
+  until it is done or skipped, has **Attach the PR** (sunna#139): a
+  field taking `github:pr/<n>` or the pull request's address (the button
+  stays off for anything else, saying so), **Replace the PR** when it
+  names one; attached to a waiting review, a PR that has merged settles
+  it at once. An implement followed by a merge's review that names no
+  PR asks, above **Finish**, for "Its pull request, for <the review>",
+  saying it will be attached, or that what was given is no PR and the
+  finish goes through anyway (sunna#141). **The activity**: its name read-only ("Named in
   the template", with a link to the template), then type, held by, layer
   (the open layer on, or a new layer), works on (the task's documents, or
   another citation), and for a review what approving lets happen, its
@@ -352,7 +377,7 @@ browser's back steps through: `task/<n>`, `task/<n>/act/<id>`,
 ## The document screen
 
 One screen for a document (design/document-threads.md §5), reached from
-a task's documents and cards (`#/settings/queue/doc/<citation>`), from a
+a task's documents and cards (`#/work/doc/<citation>`), from a
 review (**Review it**), and from Records: the resident's viewer and the
 house's records show the same task line and thread bar (their own tools,
 history and edit stay theirs).
@@ -369,9 +394,16 @@ history and edit stay theirs).
   for you, "<name> is yours" with **Review**: what approving lets happen,
   "Reviewing the revision at <sha>" (the context's revision, which an
   approval names as its pin, sunna#110), a note (it posts to the thread,
-  seshat#110), **Approve** (off, with why, when no revision can be read),
-  **Ask for changes**, **Decline**; a refusal goes back to the template's
-  throwback.
+  seshat#110), **Approve** (off, with why, when no revision can be read,
+  and off for a merge's review that names no pull request, with **Attach
+  the PR** beside it, sunna#140), **Ask for changes**, **Decline**. A
+  refusal goes back to the review's throwback; a review without one
+  shows "A refusal goes back to" with the task's earlier activities, the
+  nearest earlier one that is not a review chosen first, and sends it as
+  `return_to`; with nothing before it, both refusals are off, saying so
+  (sunna#142). An approved review waiting on its merge says so on the
+  line ("<name> is yours · Approved · waiting for … to merge"), so an
+  approval visibly lands.
 - **The thread sheet:** the document's one thread as bubbles, yours on
   the right, hers (or another member's) on the left, the platform's lines
   (a review's decision) apart; a reply box. A resident's document has
@@ -395,12 +427,12 @@ detaching a slot's document; the deeper "…" back navigation.
 
 ## Navigation (2026-11-23, the witness's asks)
 
-- **Work is a subject.** On the house queue (`#/settings/queue`) the header names "Work", the tab bar is gone, and the subject menu shows Work ticked; choosing a resident or the house from there leaves it. Its top has no Back.
+- **Work is a subject.** On the house queue (`#/work`) the header names "Work", the tab bar is gone, the house colours are on (never the resident's who was open before, client#30), and the subject menu shows Work ticked; choosing a resident or the house from there leaves it, and choosing Work again opens its list. Its top has no Back.
 - **Whose work.** The list's first row is Everyone (the default), Mine and each other member by name: the backlog, whole or narrowed to that person (2026-11-29; it replaced Mine, members, Everyone and Backlog as separate lists).
 - **Mechanical steps** (sunna#104, #105): a resident's promote-to-house step is never a run; it finishes on its own once it is ready (once its review approves, when its template puts one in front of it; a promotion needs none), the card going from ready to done, and only a promotion the library refuses shows as hers and active, for her next run.
 - **Backlog** (sunna#103; the queue mocks' Backlog board). The house's open work in priority order: each entry a numbered batch (its tasks ranked 1.1, 1.2, …) or a task in no batch, with an Open/Closed pill, the top reading "Open · top" and locked. Each row shows its current step, whose it is and where it stands. A witness drags a row by its handle (pointer events, so touch drags too; dropping on a task in a batch joins that batch before it, on a task in no batch stands before it), or uses its ⋯ menu (Top, Up, Down, Bottom; Batch 1…n or No batch); a batch moves with its own Top, Up, Down and Bottom; New batch takes an optional name, its tasks, at the top or the bottom, and whether it opens now. Every change sends the whole arrangement. A resident sees the list without handles, menus or pills to press. Finished lists below, newest first: tasks done or dropped (and their batch) and whole batches.
-- **A new subject starts at its root.** Choosing another subject resets every tab and rewrites the address to `#/chat`, so the new subject never opens the old one's record.
-- **Tapping the tab you are on** takes it back to its root (on a record, Records is the file view again; in sessions, Chat is the chat).
+- **A subject opens at its root.** Choosing a subject, the one shown included, opens its root (`#/r/<slug>/chat`, `#/house/chat`, `#/work`; client#30), so it never opens the old one's record.
+- **Tapping the tab you are on** takes it back to its root and starts it over (on a record, Records is the file view again; in sessions, Chat is the chat; client#30).
 - **The queue's one switch** (sunna#94): Work says whether the queue is running or paused (and since when); a witness pauses or resumes it for every resident, with an optional note. There is no per-resident arming on the house queue; a resident's old work page says her line runs with it.
 - **A template's holders are members** (sunna#93): "Held by" lists each member, the Claude Code of each resident who has one attached, and not known yet; an implement lists only those Claude Codes and not known yet (sunna#117), on a template, a task's activity and Assign to alike, its present holder kept in the list. A step still held by an old role says so until one is chosen. The deliver pairing (Assign both) is gone with the deliver step.
 - **A task's document can be changed** (sunna#95): Change on a document row takes the citation it should be; pending activities move to it, started work keeps what it worked on. A citation that names no file is refused, naming the house's copy when there is one.

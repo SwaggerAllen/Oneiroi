@@ -4,8 +4,8 @@ import type { CatalogModel } from '../../api/types';
 import { Said } from '../settings/common';
 import * as settingsCss from '../settings/settings.css';
 import { useAct } from '../settings/useAct';
-import { useSubject } from '../state/resident';
-import { useShell } from '../state/store';
+import { isResident, useSubject } from '../state/resident';
+import { useNav } from '../state/nav';
 import { Chip, DryMark } from './common';
 import { isHers, isSuccessionNeed, overviewPath, preparing, underway } from './logic';
 import * as css from './succession.css';
@@ -24,10 +24,10 @@ import { residentKey } from '../state/keys';
  */
 export function SuccessionBanner() {
   const { id, kind } = useSubject();
-  const setPage = useShell((x) => x.setPage);
-  const q = useSuccession(kind !== 'house');
+  const { setPage } = useNav();
+  const q = useSuccession(isResident({ kind }));
   // The bell's own read, shared: its succession entries come first.
-  const bell = useQuery({ queryKey: residentKey(id, 'bell'), queryFn: () => api.needsYou(id), enabled: kind !== 'house' && underway(q.data?.succession) });
+  const bell = useQuery({ queryKey: residentKey(id, 'bell'), queryFn: () => api.needsYou(id), enabled: isResident({ kind }) && underway(q.data?.succession) });
   const s = q.data?.succession;
   if (!underway(s)) return null;
   const need = (bell.data ?? []).find(isSuccessionNeed);
@@ -87,7 +87,7 @@ export function PoolButton({ model }: { model: CatalogModel }) {
  */
 export function ProposeForC0({ citation }: { citation: string }) {
   const { id, name, kind } = useSubject();
-  const q = useSuccession(kind !== 'house');
+  const q = useSuccession(isResident({ kind }));
   const act = useAct();
   const s = q.data?.succession;
   if (!preparing(s) || q.data?.preparation?.c0_frozen_at) return null;

@@ -20,7 +20,7 @@ export const queueKey = (space: Space): unknown[] => [...spaceRoot(space), 'queu
 
 /**
  * Which queue the Work screens show, and how they move between their
- * pages: the house's by default, at `#/settings/queue/…`; a succession's
+ * pages: the house's by default, at `#/work/…` (client#30); a succession's
  * workspace's when its screen mounts them with its own space and paths.
  */
 export type QueueSpace = { space: Space; api: QueueApi; key: unknown[]; nav?: (path: string) => void };

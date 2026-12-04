@@ -185,6 +185,10 @@ defmodule Oneiroi.Brain.Pulls do
 
   defp names(_other), do: {:error, Error.new(:brain_pulls_invalid, :brain_pulls_files_invalid)}
 
+  @doc "The platform's own repository, `owner/name` (`BRAIN_PULLS_REPO`): what `github:pr/<n>` names a pull request of (sunna#139)."
+  @spec own_repo() :: String.t()
+  def own_repo, do: repo()
+
   defp repo, do: Config.fetch!(:brain, :pulls_repo)
 
   # The witness's token first (gaia#24), the platform's after, else none.

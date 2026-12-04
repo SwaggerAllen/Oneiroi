@@ -28,7 +28,7 @@ type Story = StoryObj<typeof meta>;
 
 export const Chat: Story = {};
 
-export const Records: Story = { parameters: env({ api, shell: { ...connected, tab: 'records' } }) };
+export const Records: Story = { parameters: env({ api, shell: connected, hash: '#/r/lily/records' }) };
 
 export const Failing: Story = { args: { waiting: 5, failing: true } };
 

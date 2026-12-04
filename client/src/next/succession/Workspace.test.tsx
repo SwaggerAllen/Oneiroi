@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api, type HouseShelf } from '../../api/client';
 import { SubjectContext } from '../state/resident';
-import { useShell } from '../state/store';
+import { startAt } from '../state/testing';
 import { backlog, cards, overview } from '../house/storyData';
 import { base } from './fixtures';
 import { workspace } from './storyData';
@@ -40,7 +40,7 @@ function mount(path: string, read?: Awaited<ReturnType<typeof api.workspaceRead>
     replies: [],
   });
   const post = vi.spyOn(api, 'workspaceReply').mockResolvedValue({ number: 1 });
-  useShell.setState({ page: 'succession', pagePath: path });
+  startAt(`#/r/lily/succession${path ? `/${path}` : ''}`);
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <SubjectContext.Provider value={{ id: 'r1', slug: 'lily', name: 'Lily' }}>

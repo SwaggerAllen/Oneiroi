@@ -1,6 +1,6 @@
 import type { Category, StepNoThread, StepThreadAnswer, ThreadRead, JudgingAnswer, JudgingUnit, ModelCounts, NeedsYouEntry, SuccessionArchive, Party, Preparation, Room, RoomJudgment, ScreeningCounts, Succession, SuccessionState } from '../../api/types';
 import { documentPath, RECORD_KINDS } from '../chat/cite';
-import { formatSettings, type Location } from '../state/routes';
+import { placeHref, type Location } from '../state/routes';
 
 // What the succession's screens work out (screen:next-succession): whose
 // a party is, counts for a witness. The step list and the state in words
@@ -429,10 +429,10 @@ export const isSuccessionNeed = (e: Pick<NeedsYouEntry, 'kind'>) => e.kind.start
  * the step now (`now`, which the page resolves). The backup's opens
  * Configuration, where the backup lives (client#21).
  */
-export const needHref = (e: Pick<NeedsYouEntry, 'about'> & { kind?: string }) => {
+export const needHref = (e: Pick<NeedsYouEntry, 'about'> & { kind?: string }, slug: string) => {
   const page = needPage(e);
-  if (page === 'config') return formatSettings('succession', 'config');
-  return formatSettings('succession', page && STEP_PAGES.includes(stepOf(page)) ? page : NOW);
+  if (page === 'config') return placeHref({ at: 'succession', slug, path: 'config' });
+  return placeHref({ at: 'succession', slug, path: page && STEP_PAGES.includes(stepOf(page)) ? page : NOW });
 };
 
 /** The path that lands on the Overview tab of the step now (client#24), resolved by the page once the succession is read. */

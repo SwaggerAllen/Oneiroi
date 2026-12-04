@@ -1,3 +1,4 @@
+import { draftKey, useDraft } from '../state/drafts';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '../../api/client';
@@ -106,8 +107,9 @@ function HousePrompt({
   catalog: CheckinPart[];
 }) {
   const { id, name } = useSubject();
-  const [editing, setEditing] = useState(false);
-  const [text, setText] = useState(prompt);
+  // Your words are a draft (client#31): the form opens again on one; saved or cancelled, it goes.
+  const [text, setText, clearText] = useDraft(draftKey(id, 'rhythm', 'house-prompt', keyName), prompt);
+  const [editing, setEditing] = useState(text !== prompt);
   const [chosen, setChosen] = useState<string[]>(parts);
   const save = useAction(timeKey(id, 'house'));
   const carries = catalog.filter((p) => parts.includes(p.key)).map((p) => p.label);
@@ -134,7 +136,10 @@ function HousePrompt({
                   text,
                   catalog.map((p) => p.key).filter((k) => chosen.includes(k)),
                 )
-                .then(() => setEditing(false)),
+                .then(() => {
+                  clearText();
+                  setEditing(false);
+                }),
             );
           }}
         >
@@ -163,7 +168,14 @@ function HousePrompt({
             <button type="submit" className={css.addButton} disabled={save.busy}>
               Save
             </button>
-            <button type="button" className={css.quiet} onClick={() => setEditing(false)}>
+            <button
+              type="button"
+              className={css.quiet}
+              onClick={() => {
+                clearText();
+                setEditing(false);
+              }}
+            >
               Cancel
             </button>
           </div>
@@ -217,11 +229,11 @@ function Checkins({ s }: { s: ScheduleToday }) {
 
 function Checkin({ c, today, catalog }: { c: ScheduleCheckin; today: string | null; catalog: CheckinPart[] }) {
   const { id, name } = useSubject();
-  const [editing, setEditing] = useState(false);
+  const [prompt, setPrompt, clearPrompt] = useDraft(draftKey(id, 'rhythm', 'checkin', c.key), c.prompt ?? '');
+  const [editing, setEditing] = useState(prompt !== (c.prompt ?? ''));
   const [confirming, setConfirming] = useState(false);
   const [label, setLabel] = useState(c.label);
   const [time, setTime] = useState(c.time);
-  const [prompt, setPrompt] = useState(c.prompt ?? '');
   const [parts, setParts] = useState<string[]>(c.parts ?? ['dates']);
   const save = useWrite(
     () =>
@@ -250,7 +262,10 @@ function Checkin({ c, today, catalog }: { c: ScheduleCheckin; today: string | nu
           aria-label={`Change ${c.label}`}
           onSubmit={(e) => {
             e.preventDefault();
-            save.write(undefined, () => setEditing(false));
+            save.write(undefined, () => {
+              clearPrompt();
+              setEditing(false);
+            });
           }}
         >
           <div className={css.addRow}>
@@ -282,7 +297,14 @@ function Checkin({ c, today, catalog }: { c: ScheduleCheckin; today: string | nu
             <button type="submit" className={css.addButton} disabled={!label.trim() || !isTime(time) || save.busy}>
               Save
             </button>
-            <button type="button" className={css.quiet} onClick={() => setEditing(false)}>
+            <button
+              type="button"
+              className={css.quiet}
+              onClick={() => {
+                clearPrompt();
+                setEditing(false);
+              }}
+            >
               Cancel
             </button>
           </div>

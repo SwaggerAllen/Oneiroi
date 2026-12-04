@@ -6,9 +6,14 @@ paths:
 # next-soul
 
 The rebuilt client's Soul tab (`design/ui-build.md` P4), at
-`/client/#/soul`. Built 2026-11-10: everything that rides every
+`/client/#/r/<slug>/soul` (client#30). Built 2026-11-10: everything that rides every
 turn.
 
+- **Words in progress are drafts** (client#31): an identity file's
+  proposed edit and its note, an answer or amendment to an open version,
+  a version being proposed, a revision, a withdrawal, a prediction's
+  resolution and every consent note keep through any move, their form
+  open again on them, until sent or cancelled.
 - **The agreement first,** with the witness's glow.
   - It shows the version in force (with its renewal due) or the open
     one: who proposed it, whom it waits on, and that the version in
@@ -66,7 +71,7 @@ turn.
     pinned it, when a turn last listed it, the tags, and Pin or Unpin,
     from `GET /bookmarks/:n`. **The moment is linked, not shown** (the
     witness's call): "Open the moment" opens the conversation at its
-    turn (`#/chat/turn/<session>/<turn>`), on the list rows too.
+    turn (`#/r/<slug>/chat/turn/<session>/<turn>`), on the list rows too.
   - **A bookmark from her private session** she hasn't shared arrives
     marked `private` with its line, summary and span withheld
     (kumbukumbu#62): the list and the page say it is in a private

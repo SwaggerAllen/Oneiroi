@@ -23,6 +23,7 @@ import { declaredDomains, domainBreaks } from './domains';
 import { mailKey } from '../inbox/keys';
 import { soulKey } from '../soul/keys';
 import { composerRefusal, useRuntime } from '../shell/runner';
+import { draftKey, useDraft } from '../state/drafts';
 
 const READ_KEY = 'oneiroi.next.read.';
 
@@ -67,7 +68,8 @@ export function Chat({
   const [atTop, setAtTop] = useState(false);
   const [readMarkAt, setReadMarkAt] = useState<string | null>(null);
   const [opened, setOpened] = useState(false);
-  const [draft, setDraft] = useState('');
+  // The unsent message outlives the tab and the subject (client#31): kept by her id.
+  const [draft, setDraft] = useDraft(draftKey(residentId, 'chat'));
   const heightBefore = useRef<number | null>(null);
   const [placeAt, setPlaceAt] = useState<string | null>(null);
   const jumpTarget = useRef<string | null>(null);

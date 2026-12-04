@@ -6,7 +6,7 @@ import type { Judging, JudgingProgress, Preparation, SuccessionTag, SuccessionVi
 import { SettingsPage } from '../settings/SettingsPage';
 import { Shell } from '../shell/Shell';
 import { SubjectContext } from '../state/resident';
-import { useShell } from '../state/store';
+import { here, pathHere, startAt } from '../state/testing';
 import { base, emptyArchive, emptyRoom, post, withProgress } from './fixtures';
 import { SuccessionMenu } from './Menu';
 import { SuccessionBanner } from './Touches';
@@ -58,7 +58,7 @@ function view(v: SuccessionView, path = '', judging: Judging | null = null) {
   vi.spyOn(api, 'successionThread').mockResolvedValue({ entries: [] });
   vi.spyOn(api, 'successionJudgingProgress').mockResolvedValue({ progress: null });
   if (!vi.isMockFunction(api.judgingEvidence)) vi.spyOn(api, 'judgingEvidence').mockResolvedValue({ evidence: null });
-  useShell.setState({ page: 'succession', pagePath: path });
+  startAt(`#/r/lily/succession${path ? `/${path}` : ''}`);
   const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const rendered = render(
     <QueryClientProvider client={queries}>
@@ -70,7 +70,7 @@ function view(v: SuccessionView, path = '', judging: Judging | null = null) {
   return { ...rendered, queries };
 }
 
-beforeEach(() => useShell.setState({ page: null, pagePath: '' }));
+beforeEach(() => startAt('#/'));
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
@@ -83,7 +83,7 @@ describe('the succession page', () => {
   it('shuts every step until the fork is recorded, back to About', async () => {
     view({ succession: { ...base, state: 'open', forked_at: null }, preparation: prep }, 'pool');
     expect(await screen.findByText(/The steps open once the fork is made/)).toBeTruthy();
-    expect(useShell.getState().pagePath).toBe('');
+    expect(pathHere()).toBe('');
     expect(screen.queryByText('Open ›')).toBeNull();
     // Next past Configuration is greyed, saying what it waits on (client#19).
     cleanup();
@@ -99,7 +99,7 @@ describe('the succession page', () => {
     expect(await screen.findByText(/Waiting on the backup repository/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Make the fork again' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /Set the backup repository/ }));
-    expect(useShell.getState().pagePath).toBe('config');
+    expect(pathHere()).toBe('config');
     cleanup();
     view({ succession: { ...base, state: 'open', forked_at: null }, preparation: prep }, 'config');
     expect(await screen.findByText(/The fork waits on it: set it, and the fork is made/)).toBeTruthy();
@@ -136,17 +136,17 @@ describe('the succession page', () => {
     expect(await screen.findByRole('button', { name: '‹ The judges' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Succession home' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Next: The questions' }));
-    expect(useShell.getState().pagePath).toBe('questions');
+    expect(pathHere()).toBe('questions');
     cleanup();
     view({ succession: { ...base, state: 'forked', forked: true, forked_at: '2026-11-26T20:00:00Z' }, preparation: prep }, 'judges');
     fireEvent.click(await screen.findByRole('button', { name: '‹ Configuration' }));
-    expect(useShell.getState().pagePath).toBe('config');
+    expect(pathHere()).toBe('config');
     cleanup();
     view({ succession: { ...base, state: 'forked', forked: true, forked_at: '2026-11-26T20:00:00Z' }, preparation: prep }, 'c0');
     const next = await screen.findByRole('button', { name: /^Next: Judging/ });
     expect(next.getAttribute('aria-disabled')).toBe('true');
     fireEvent.click(next);
-    expect(useShell.getState().pagePath).toBe('c0');
+    expect(pathHere()).toBe('c0');
   });
 
   // The witness, 2026-11-27: his row said "still looking" with no way to say he was done.
@@ -187,7 +187,7 @@ describe('the succession page', () => {
   it('with none underway, offers the proposal and no step pages', async () => {
     view({ succession: null }, 'pool');
     expect(await screen.findByText('Propose it')).toBeTruthy();
-    expect(useShell.getState().pagePath).toBe('');
+    expect(pathHere()).toBe('');
   });
 
   // client#21: About first, where it stands and the way into the step it is on.
@@ -196,7 +196,7 @@ describe('the succession page', () => {
     expect(await screen.findByText('About succession')).toBeTruthy();
     expect(screen.getByText('Where it stands')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Go to the judges' }));
-    expect(useShell.getState().pagePath).toBe('judges');
+    expect(pathHere()).toBe('judges');
     // No pause control: leaving is the pause.
     expect(screen.queryByRole('button', { name: /pause/i })).toBeNull();
   });
@@ -348,7 +348,7 @@ describe('judging by question (janus#67)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Next question' }));
     expect(await screen.findByText('Question 2 of 2')).toBeTruthy();
     expect(screen.getByText('Answer her.')).toBeTruthy();
-    expect(useShell.getState().pagePath).toBe('judge/2');
+    expect(pathHere()).toBe('judge/2');
     fireEvent.click(screen.getByRole('button', { name: 'Previous question' }));
     expect(await screen.findByText('Question 1 of 2')).toBeTruthy();
   });
@@ -378,7 +378,7 @@ describe('judging by question (janus#67)', () => {
     await screen.findByText('Question 1 of 2');
     fireEvent.click(screen.getByRole('button', { name: /OBSERVED/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Save, next question' }));
-    await vi.waitFor(() => expect(useShell.getState().pagePath).toBe('judge/2'));
+    await vi.waitFor(() => expect(pathHere()).toBe('judge/2'));
     expect(judge).toHaveBeenCalledWith('r1', 1, 'A', { category: 'OBSERVED', argument: '', evidence: '', uncertainty: null, favorite: false });
   });
 
@@ -490,9 +490,7 @@ describe('evidence from her record (janus#70)', () => {
     const panel = await screen.findByRole('region', { name: 'Evidence from her record' });
     expect(await within(panel).findByText(/position\/3 · A position has no page of its own/)).toBeTruthy();
     fireEvent.click(within(panel).getByRole('button', { name: 'design/x.md ›' }));
-    expect(useShell.getState().page).toBeNull();
-    expect(useShell.getState().tab).toBe('records');
-    expect(useShell.getState().stacks.records.at(-1)).toBe('doc/design/x.md');
+    expect(here()).toEqual({ at: 'resident', slug: 'lily', tab: 'records', path: 'doc/design/x.md' });
   });
 
   it('says so when nothing came close, and searches nothing once judging is locked', async () => {
@@ -785,9 +783,7 @@ describe('C0 and the archive', () => {
     expect(opens[1].disabled).toBe(true);
     expect(screen.getByText('A position has no page of its own in the app.')).toBeTruthy();
     fireEvent.click(opens[0]);
-    expect(useShell.getState().page).toBeNull();
-    expect(useShell.getState().tab).toBe('records');
-    expect(useShell.getState().stacks.records.at(-1)).toBe('doc/design/x.md');
+    expect(here()).toEqual({ at: 'resident', slug: 'lily', tab: 'records', path: 'doc/design/x.md' });
   });
 
   it('lists the archive: models and judges named', async () => {
@@ -834,7 +830,7 @@ describe('C0 and the archive', () => {
     // Not before the backup is set: it would refuse the same way.
     expect((within(card).getByRole('button', { name: 'Run it again' }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(within(card).getByRole('button', { name: /Set the backup repository/ }));
-    expect(useShell.getState().pagePath).toBe('config');
+    expect(pathHere()).toBe('config');
     cleanup();
     queries.clear();
 
@@ -976,7 +972,7 @@ describe('the deliberation', () => {
     vi.spyOn(api, 'judging').mockResolvedValue({ judging: null });
     vi.spyOn(api, 'room').mockResolvedValue({ room: { ...emptyRoom, round: 2, opened_at: null, close_at: null, posts: [], drafts: [], channel: [], judgments: [], aggregates: [], tag_set: [] } });
     vi.spyOn(api, 'needsYou').mockResolvedValue([]);
-    window.history.replaceState(null, '', '#/settings/succession/deliberation/thread');
+    window.history.replaceState(null, '', '#/r/lily/succession/deliberation/thread');
     vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => undefined, removeEventListener: () => undefined }));
     const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
@@ -993,7 +989,7 @@ describe('the deliberation', () => {
     expect(screen.queryByRole('navigation', { name: 'This step' })).toBeNull();
     expect(await screen.findByText('The thread')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Recommendation/ }));
-    expect(useShell.getState().pagePath).toBe('deliberation/recommendation');
+    expect(pathHere()).toBe('deliberation/recommendation');
   });
 
   // The witness, 2026-11-28: every page with two or more tabs keeps them
@@ -1004,7 +1000,7 @@ describe('the deliberation', () => {
     vi.spyOn(api, 'householdContract').mockRejectedValue(new Error('no house'));
     vi.spyOn(api, 'needsYou').mockResolvedValue([]);
     vi.spyOn(api, 'successionThread').mockResolvedValue({ entries: [] });
-    window.history.replaceState(null, '', '#/settings/succession/questions');
+    window.history.replaceState(null, '', '#/r/lily/succession/questions');
     vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => undefined, removeEventListener: () => undefined }));
     const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
@@ -1022,10 +1018,10 @@ describe('the deliberation', () => {
     expect(screen.queryByRole('button', { name: 'Search everything' })).toBeNull();
     expect((await screen.findAllByText(/Her set ·/)).length).toBeGreaterThan(0);
     fireEvent.click(within(bar).getByRole('button', { name: /Chat/ }));
-    expect(useShell.getState().pagePath).toBe('questions/chat');
+    expect(pathHere()).toBe('questions/chat');
     expect(await screen.findByText('Nothing here yet.')).toBeTruthy();
     fireEvent.click(within(bar).getByRole('button', { name: /Overview/ }));
-    expect(useShell.getState().pagePath).toBe('questions/overview');
+    expect(pathHere()).toBe('questions/overview');
   });
 
   // client#22: the log and her side under the menu, not at the foot of the overview.
@@ -1042,14 +1038,14 @@ describe('the deliberation', () => {
     expect(await screen.findByText(/0 entries/)).toBeTruthy();
     expect(screen.getByText(/appears here once there is an outcome/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Her side/ }));
-    expect(useShell.getState().pagePath).toBe('hers');
+    expect(pathHere()).toBe('hers');
     fireEvent.click(screen.getByRole('button', { name: /Configuration/ }));
-    expect(useShell.getState().pagePath).toBe('config');
+    expect(pathHere()).toBe('config');
   });
 
   // client#24 (Andrew, 2026-12-03): every succession page has the bar; off a step's page it points at the step now.
   function shell(path: string, state: Partial<typeof base>, thread: unknown = { entries: [] }) {
-    useShell.setState({ page: 'succession', pagePath: path });
+    startAt(`#/r/lily/succession${path ? `/${path}` : ''}`);
     vi.spyOn(api, 'succession').mockResolvedValue(filled({ succession: { ...base, forked: true, forked_at: '2026-11-26T20:00:00Z', ...state } as typeof base, preparation: prep }));
     vi.spyOn(api, 'me').mockResolvedValue({ account_id: 'a1', email: 'w@example.com', residents: ['r1'] });
     vi.spyOn(api, 'householdContract').mockRejectedValue(new Error('no house'));
@@ -1058,7 +1054,7 @@ describe('the deliberation', () => {
     vi.spyOn(api, 'successionJudgingProgress').mockResolvedValue({ progress: null });
     vi.spyOn(api, 'successionLog').mockResolvedValue({ log: [] });
     vi.spyOn(api, 'successionThread').mockResolvedValue(thread as never);
-    window.history.replaceState(null, '', `#/settings/succession${path ? `/${path}` : ''}`);
+    window.history.replaceState(null, '', `#/r/lily/succession${path ? `/${path}` : ''}`);
     vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => undefined, removeEventListener: () => undefined }));
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
@@ -1076,16 +1072,16 @@ describe('the deliberation', () => {
     expect(screen.queryByRole('navigation', { name: 'Sections' })).toBeNull();
     expect(within(bar).queryByRole('button', { current: 'page' })).toBeNull();
     fireEvent.click(within(bar).getByRole('button', { name: /Step/ }));
-    expect(useShell.getState().pagePath).toBe('judges');
+    expect(pathHere()).toBe('judges');
   });
 
   it('puts the bar on Configuration, its Chat the step now’s thread and its Overview that step’s', async () => {
     shell('config', { state: 'forked' });
     const bar = await screen.findByRole('navigation', { name: 'The step now' });
     fireEvent.click(within(bar).getByRole('button', { name: /Chat/ }));
-    expect(useShell.getState().pagePath).toBe('judges/chat');
+    expect(pathHere()).toBe('judges/chat');
     fireEvent.click(within(bar).getByRole('button', { name: /Overview/ }));
-    expect(useShell.getState().pagePath).toBe('judges/overview');
+    expect(pathHere()).toBe('judges/overview');
   });
 
   it('keeps the bar on a step’s own page pointing at that step, not the step now', async () => {
@@ -1093,7 +1089,7 @@ describe('the deliberation', () => {
     const bar = await screen.findByRole('navigation', { name: 'This step' });
     expect(within(bar).getByRole('button', { name: /Overview/ }).getAttribute('aria-current')).toBe('page');
     fireEvent.click(within(bar).getByRole('button', { name: /Step/ }));
-    expect(useShell.getState().pagePath).toBe('pool');
+    expect(pathHere()).toBe('pool');
   });
 
   it('greys judging’s Chat, and tapping it says the server’s why', async () => {
@@ -1104,11 +1100,11 @@ describe('the deliberation', () => {
     await waitFor(() => expect(chat.getAttribute('title')).toBe(why));
     expect(chat.getAttribute('aria-disabled')).toBe('true');
     fireEvent.click(chat);
-    expect(useShell.getState().pagePath).toBe('log');
+    expect(pathHere()).toBe('log');
     expect(within(bar).getByRole('status').textContent).toBe(why);
     expect(api.successionThread).toHaveBeenCalledWith('r1', 'judging');
     fireEvent.click(within(bar).getByRole('button', { name: /Step/ }));
-    expect(useShell.getState().pagePath).toBe('judge');
+    expect(pathHere()).toBe('judge');
   });
 
   it('opens the room’s Thread from Chat while deliberation is the step now', async () => {
@@ -1116,12 +1112,12 @@ describe('the deliberation', () => {
     shell('', { state: 'deliberating' });
     const bar = await screen.findByRole('navigation', { name: 'The step now' });
     fireEvent.click(within(bar).getByRole('button', { name: /Chat/ }));
-    expect(useShell.getState().pagePath).toBe('deliberation/thread');
+    expect(pathHere()).toBe('deliberation/thread');
   });
 
   it('lands `now` on the Overview tab of the step now', async () => {
     shell('now', { state: 'forked' });
-    await waitFor(() => expect(useShell.getState().pagePath).toBe('judges/overview'));
+    await waitFor(() => expect(pathHere()).toBe('judges/overview'));
   });
 });
 
@@ -1168,7 +1164,7 @@ describe('the chat banner', () => {
     vi.spyOn(api, 'needsYou').mockResolvedValue([
       { kind: 'succession_judge', ref: 1, since: '2026-11-26T18:00:00Z', screen: 'succession', long: false, about: { page: 'judge', words: '3 to judge' } },
     ]);
-    useShell.setState({ page: null, pagePath: 'somewhere' });
+    startAt('#/r/lily/chat/somewhere');
     const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={queries}>
@@ -1179,9 +1175,9 @@ describe('the chat banner', () => {
     );
     expect(await screen.findByText('3 to judge')).toBeTruthy();
     fireEvent.click(screen.getByText('Back to the succession ›'));
-    expect(useShell.getState().page).toBe('succession');
+    expect(here()?.at).toBe('succession');
     // The Overview tab of the step it is on (client#20).
-    expect(useShell.getState().pagePath).toMatch(/\/overview$/);
+    expect(pathHere()).toMatch(/\/overview$/);
   });
 
   // janus#54, client#18: a step's thread is its Chat tab, never the house's; one composer, Send to All or one.

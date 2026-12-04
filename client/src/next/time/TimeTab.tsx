@@ -1,24 +1,28 @@
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { monthPath, timeMonth, timePath, timeView, type TimeView } from '../state/sections';
 import { ToggleButton, ToggleButtonGroup } from 'react-aria-components';
 import { api } from '../../api/client';
 import { ScrollArea } from '../shell/ScrollArea';
 import { useNow } from '../shell/presence';
 import { useSubject } from '../state/resident';
-import { useShell } from '../state/store';
 import { MONTHS, monthCells, shiftMonth } from './calendar';
 import { Journal } from './Journal';
 import { Rhythm } from './Rhythm';
 import * as css from './time.css';
 import { timeKey } from './keys';
+import { useNav } from '../state/nav';
 
 /**
  * Time (ui-structures.md D): a telescoping calendar, and Rhythm, which
- * holds the rules. The stack's top says which day is open
- * (`day/YYYY-MM-DD`); the month is the root.
+ * holds the rules. The address says which (client#31): this month at the
+ * root, another at `month/YYYY-MM`, a day at `day/YYYY-MM-DD`, Rhythm at
+ * `rhythm`. Both stay mounted, so a form begun keeps while the other is
+ * open.
  */
 export function TimeTab({ path }: { path: string }) {
-  const [view, setView] = useState<'calendar' | 'rhythm'>('calendar');
+  const view = timeView(path);
+  const { go } = useNav();
+  const setView = (v: TimeView) => go({ tab: 'time', path: timePath(v) });
   return (
     <div className={css.tab}>
       <ToggleButtonGroup
@@ -26,7 +30,7 @@ export function TimeTab({ path }: { path: string }) {
         selectionMode="single"
         disallowEmptySelection
         selectedKeys={[view]}
-        onSelectionChange={(keys) => setView([...keys][0] as 'calendar' | 'rhythm')}
+        onSelectionChange={(keys) => setView([...keys][0] as TimeView)}
         className={css.switcher}
       >
         <ToggleButton id="calendar" className={css.option}>
@@ -38,7 +42,7 @@ export function TimeTab({ path }: { path: string }) {
       </ToggleButtonGroup>
       <div className={css.body}>
         <div className={css.pane} hidden={view !== 'calendar'}>
-          {path.startsWith('day/') ? <Day day={path.slice(4)} /> : <Month />}
+          {path.startsWith('day/') ? <Day day={path.slice(4)} /> : <Month path={path} />}
         </div>
         <div className={css.pane} hidden={view !== 'rhythm'}>
           <Rhythm />
@@ -54,12 +58,15 @@ function useToday(): string | undefined {
   return schedule.data?.day;
 }
 
-function Month() {
+function Month({ path }: { path: string }) {
   const { id } = useSubject();
-  const push = useShell((s) => s.push);
+  const { push, go } = useNav();
   const now = useNow(false);
   const today = useToday() ?? new Date(now).toISOString().slice(0, 10);
-  const [shown, setShown] = useState(() => ({ year: Number(today.slice(0, 4)), month: Number(today.slice(5, 7)) }));
+  const current = { year: Number(today.slice(0, 4)), month: Number(today.slice(5, 7)) };
+  // The month shown is the address's (client#32): this month at the root.
+  const shown = timeMonth(path) ?? current;
+  const setShown = (next: { year: number; month: number }) => go({ tab: 'time', path: monthPath(next, current) });
   const cells = monthCells(shown.year, shown.month);
   const from = cells.find((c) => c.day)?.day as string;
   const to = [...cells].reverse().find((c) => c.day)?.day as string;
@@ -71,14 +78,14 @@ function Month() {
     <ScrollArea label="Calendar">
       <div className={css.page}>
         <div className={css.monthHead}>
-          <button type="button" className={css.nav} aria-label="Previous month" onClick={() => setShown((s) => shiftMonth(s.year, s.month, -1))}>
+          <button type="button" className={css.nav} aria-label="Previous month" onClick={() => setShown(shiftMonth(shown.year, shown.month, -1))}>
             ‹
           </button>
           <div className={css.monthTitle}>
             <span className={css.monthName}>{MONTHS[shown.month - 1]}</span>
             <span className={css.meta}>{shown.year}</span>
           </div>
-          <button type="button" className={css.nav} aria-label="Next month" onClick={() => setShown((s) => shiftMonth(s.year, s.month, 1))}>
+          <button type="button" className={css.nav} aria-label="Next month" onClick={() => setShown(shiftMonth(shown.year, shown.month, 1))}>
             ›
           </button>
         </div>
@@ -132,7 +139,7 @@ const heldWords = (s: { messages: number | null }) => s.messages !== 0;
 
 function Day({ day }: { day: string }) {
   const { id, name } = useSubject();
-  const back = useShell((s) => s.back);
+  const { back } = useNav();
   const today = useToday();
   const one = useQuery({ queryKey: timeKey(id, 'day', day), queryFn: () => api.days(id, day, day).then((r) => r.days[0]) });
   // Her entries in full, only for a day the range says she wrote in.

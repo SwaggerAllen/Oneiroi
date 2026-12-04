@@ -115,7 +115,7 @@ describe('Soul › Memory', () => {
     expect(screen.getByText('by the water')).toBeTruthy();
     expect(screen.queryByText(/words from a private session/)).toBeNull();
     // The moment is linked, not shown (the witness's call).
-    expect(screen.getByRole('link', { name: /Open the moment/ }).getAttribute('href')).toMatch(/^#\/chat\/turn\//);
+    expect(screen.getByRole('link', { name: /Open the moment/ }).getAttribute('href')).toMatch(/^#\/r\/mira\/chat\/turn\//);
     fireEvent.click(screen.getByRole('button', { name: 'Unpin' }));
     await waitFor(() => expect(unpin).toHaveBeenCalledWith('r1', 1));
   });

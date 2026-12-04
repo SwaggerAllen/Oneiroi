@@ -1,4 +1,4 @@
-import { formatHash } from '../state/routes';
+import { tabHref, type Base } from '../state/routes';
 
 /**
  * The repo paths an ask names, found so they can be links (brain#90; the
@@ -15,26 +15,30 @@ export type Piece = { text: string } | { path: string; href: string; external?: 
 // GitHub URL). Trailing punctuation is the sentence's, not the URL's.
 const URL_RE = /https?:\/\/[^\s<>"]+[^\s<>".,;:!?)\]]/g;
 
-/** Where a path opens: a file in Records' viewer, a folder in Records' tree with it opened. */
-export function hrefOf(path: string): string {
-  return path.endsWith('/') ? formatHash({ tab: 'records', path: `dir/${path.slice(0, -1)}` }) : formatHash({ tab: 'records', path: `doc/${path}` });
+/**
+ * Where a path opens: a file in Records' viewer, a folder in Records' tree
+ * with it opened, in the workspace shown; from Work, which has no Records,
+ * the old address, which opens the last resident's (client#30).
+ */
+export function hrefOf(path: string, base: Base | null = null): string {
+  return path.endsWith('/') ? tabHref(base, { tab: 'records', path: `dir/${path.slice(0, -1)}` }) : tabHref(base, { tab: 'records', path: `doc/${path}` });
 }
 
 /** The text cut into plain runs, web addresses and repo paths; a "path" with no extension that doesn't end in `/` stays text. */
-export function pieces(text: string): Piece[] {
+export function pieces(text: string, base: Base | null = null): Piece[] {
   const out: Piece[] = [];
   let at = 0;
   for (const m of text.matchAll(URL_RE)) {
     const start = m.index ?? 0;
-    if (start > at) out.push(...repoPaths(text.slice(at, start)));
+    if (start > at) out.push(...repoPaths(text.slice(at, start), base));
     out.push({ path: m[0], href: m[0], external: true });
     at = start + m[0].length;
   }
-  if (at < text.length) out.push(...repoPaths(text.slice(at)));
+  if (at < text.length) out.push(...repoPaths(text.slice(at), base));
   return out;
 }
 
-function repoPaths(text: string): Piece[] {
+function repoPaths(text: string, base: Base | null): Piece[] {
   const out: Piece[] = [];
   let last = 0;
   for (const m of text.matchAll(PATH)) {
@@ -44,7 +48,7 @@ function repoPaths(text: string): Piece[] {
     if (!isFolder && !isFile) continue;
     const at = m.index ?? 0;
     if (at > last) out.push({ text: text.slice(last, at) });
-    out.push({ path, href: hrefOf(path) });
+    out.push({ path, href: hrefOf(path, base) });
     last = at + path.length;
   }
   if (last < text.length) out.push({ text: text.slice(last) });

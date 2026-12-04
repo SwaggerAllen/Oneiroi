@@ -42,13 +42,53 @@ The rebuilt client's shell (`design/ui-build.md`, phase P0), served at
       "Succession" line, the dry-run mark and the succession's ⋯ menu in
       place of search, the bell and settings.
   - Four tabs: a bottom bar on a phone, a left rail at 900px and up.
-  - Every tab stays mounted, with its own stack. The URL hash tracks the
-    active tab's top (`#/records/doc/…`), and switching tabs keeps each
-    tab where it was.
+  - **The address is where you are** (client#30). React Router reads the
+    hash (`createHashRouter`, `App.tsx`; `state/routes.ts` has the
+    shapes), and every move is a navigation (`state/nav.ts`'s `useNav`,
+    or a link):
+
+    | Address | What it opens |
+    | --- | --- |
+    | `#/r/<slug>/<tab>/<path>` | her tab (`chat`, `time`, `records`, `soul`) at that place |
+    | `#/r/<slug>/succession/<page>` | her succession (screen:next-succession) |
+    | `#/house/<tab>/<path>` | the house (`chat`, `time`, `records`, `charter`; screen:next-house) |
+    | `#/work/<path>` | Work, the house queue (screen:next-house) |
+    | `#/settings/<section>/<path>` | a settings page, over the last resident's tabs (`screens/next-settings.md`) |
+    | `#/operator` | the operator's shell (`screens/next-operator.md`) |
+    | `#/hour`, `#/welcome` | the public hour; the sign-in door |
+
+    An empty address opens the last subject's root. Old addresses are
+    sent on, replacing themselves: `#/chat/…`, `#/time/…`, `#/records/…`
+    and `#/soul/…` to the last resident's (else the first's) same tab and
+    place; `#/settings/queue/…` and `#/settings/work/…` to `#/work/…`;
+    `#/settings/succession/…` to hers; `#/r/<slug>` and an unknown tab to
+    her chat; `#/house` to its chat; `#/welcome` once signed in, and
+    anything unknown, to the last subject's root.
+  - **The layouts own who is shown** (client#30). A resident's reads
+    `:slug`, finds her, and puts on her theme and header; the house's and
+    Work's put on the house colours and their own header. Each sets its
+    theme on mount, so nothing of the subject before stays. The last
+    subject and the last resident are remembered on this device, only to
+    answer an empty or old address.
+  - Every tab stays mounted. Each keeps a stack of where it has been, per
+    workspace, in memory (`state/nav.ts`): a tab tapped opens where it
+    was left, and Back inside a tab steps to the page it came from, as
+    the browser's back when the entry before is that page. The tab you
+    are on, tapped again, goes to its root by the address alone, without
+    a remount (client#31): every section a person goes to is in the path
+    (Chat's `sessions` and `mail`, Time's `rhythm`, Records' and Soul's
+    pages), so its root is the conversation, the month, the tree, Soul's
+    list. Switching tabs keeps each where it was, scroll included.
+  - Nothing typed is lost to a move (client#31): what is written and not
+    yet sent or saved is a draft in `state/drafts.ts`, kept by its
+    subject, surface and conversation or record, in this tab's session
+    storage. A tab re-tapped, a page left, another subject chosen and
+    this one again, or a reload, finds it; sending or saving clears it,
+    and so does Cancel or Discard.
   - A settings page (`#/settings/<section>`, `screens/next-settings.md`) sits
-    over the tabs inside the same shell: the header and tab bar stay, the
-    tabs stay mounted underneath, and Back, a tab, or the browser's back
-    returns to the tab as it was. Every page of her succession
+    over the last resident's tabs inside her shell: the header and tab bar
+    stay, the tabs stay mounted underneath, and Back, a tab, or the
+    browser's back returns to the tab as it was. Every page of her succession
     (screen:next-succession, client#19–#21, #24) puts its own tabs in
     the bar's place, the same fixed bar (`BottomTabs`): Chat, Overview
     and Step (deliberation keeps its own Thread, Recommendation, Yours
@@ -101,7 +141,7 @@ The rebuilt client's shell (`design/ui-build.md`, phase P0), served at
   It answers from the cross-kind search (kumbukumbu#59): every scope,
   typed results with their kind, title, day and snippet. A record or a
   scene opens in Records, a bookmark as its citation, and a transcript hit opens
-  the conversation at that turn (`#/chat/turn/<session>/<turn>`); a turn
+  the conversation at that turn (`#/r/<slug>/chat/turn/<session>/<turn>`); a turn
   in another session switches to Conversation but cannot open there yet,
   because no transcript reader for other sessions is built. Transcripts
   page by 50 with Newer and Next page buttons (kumbukumbu#67). Their
@@ -140,13 +180,18 @@ The rebuilt client's shell (`design/ui-build.md`, phase P0), served at
 **The theme** (P8, seshat#56): the screen wears the subject's seeds,
 in this order: a try-on (from the theme sheet or her proposal in the
 bell), else this device's own seeds, else her THEME.md, else the house
-colours. Before a subject opens, the house colours.
+colours. Before a subject opens, the house colours. The house and Work
+wear the house colours, set by their layouts (client#30).
 
 **The subject menu** (the header's name and chevron; the canvas's
-Subject board): every resident you look after, the one shown ticked.
+Subject board): the house, Work and every resident you look after,
+the one shown ticked. Choosing one opens its root (her chat, the
+house's chat, Work), the one already shown included (client#30); her
+chat, already open, is its tab tapped again.
 A resident with a succession underway, or one with an outcome to
 read, has it as a row indented under her, with its step and "Needs
-you · n" (client#19); choosing it opens its About page.
+you · n" (client#19); choosing it opens the Overview tab of the step
+now (client#24), at `#/r/<slug>/succession/…`.
 Each workspace, the house and every resident, shows "N unread" beside it
 when anything waits there (gaia#58, seshat#96; the witness, 2026-11-19),
 and the header shows a dot by the chevron while another workspace has
@@ -163,9 +208,9 @@ records and connection, waits under the ground until the new view's
 reads have settled (nothing fetching for three frames, at most four
 seconds; the witness, 2026-11-23), and fades in, at the tab dissolve's
 lengths (220 ms out, 300 ms in) (decided: a subject
-switch carries the theme, so it gets the pause); every tab returns to its root, since
-the old paths were the other resident's. The choice is kept on this
-device. "Wake someone new" opens creation over the house, with Back to
+switch carries the theme, so it gets the pause); the new subject opens
+at its root, and its other tabs where they were last left in this
+visit. The last subject is kept on this device, for an empty address. "Wake someone new" opens creation over the house, with Back to
 return; Operator is listed for platform roles. Above the residents,
 **The house**: the household as a subject in the same shell, its soul
 tab its charter (screen:next-house).
