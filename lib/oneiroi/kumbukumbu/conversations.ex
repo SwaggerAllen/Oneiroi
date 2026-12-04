@@ -613,6 +613,15 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
   end
 
   # The session as `transcript/2` lets a scope see it, without its messages.
+  @doc """
+  The session alone, as `transcript/2` would refuse or open it, without
+  its messages (kumbukumbu#132): a check that needs the session's kind or
+  owner never reads a conversation's whole history to learn it.
+  """
+  def visible_session(scope, key) do
+    with {:ok, session, _} <- visible(scope, key), do: {:ok, session}
+  end
+
   defp visible(scope, key) do
     Scope.run(scope, fn ->
       case {scope, Store.session(key)} do

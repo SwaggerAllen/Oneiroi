@@ -294,8 +294,10 @@ defmodule OneiroiWeb.ConversationController do
   # platform's brain answering in it would put the Oneiroi chat's turn in
   # a Claude Code conversation, the confusion the kind exists to end.
   defp read_only(%{account_id: account_id}, key) do
-    case Kumbukumbu.transcript({:account, account_id}, key) do
-      {:ok, s, _messages} -> if Kumbukumbu.Conversation.writable?(s.kind), do: nil, else: s
+    # The session alone (kumbukumbu#132): her main conversation's whole
+    # history read here held a connection past the pool's timeout.
+    case Kumbukumbu.visible_session({:account, account_id}, key) do
+      {:ok, s} -> if Kumbukumbu.Conversation.writable?(s.kind), do: nil, else: s
       {:error, _e} -> nil
     end
   end
@@ -625,12 +627,12 @@ defmodule OneiroiWeb.ConversationController do
   def preview(%{assigns: %{principal: p}} = conn, %{"id" => id, "key" => key} = params) do
     text = if is_binary(params["text"]), do: params["text"], else: ""
 
-    with {:ok, %{resident_id: ^id}, _messages} <-
-           Kumbukumbu.transcript({:account, p.account_id}, key),
+    with {:ok, %{resident_id: ^id}} <-
+           Kumbukumbu.visible_session({:account, p.account_id}, key),
          {:ok, preview} <- Oneiroi.Brain.preview(id, key, text, actor(conn)) do
       json(conn, preview)
     else
-      {:ok, _elsewhere, _messages} ->
+      {:ok, _elsewhere} ->
         problem(
           conn,
           404,
@@ -656,12 +658,12 @@ defmodule OneiroiWeb.ConversationController do
 
   # Witness-only, on a session this account reads, as the preview is.
   def stop(%{assigns: %{principal: p}} = conn, %{"id" => id, "key" => key}) do
-    with {:ok, %{resident_id: ^id}, _messages} <-
-           Kumbukumbu.transcript({:account, p.account_id}, key),
+    with {:ok, %{resident_id: ^id}} <-
+           Kumbukumbu.visible_session({:account, p.account_id}, key),
          :ok <- Oneiroi.Brain.stop(id, key, :witness) do
       send_resp(conn, 204, "")
     else
-      {:ok, _elsewhere, _messages} ->
+      {:ok, _elsewhere} ->
         problem(
           conn,
           404,
