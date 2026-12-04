@@ -1,5 +1,5 @@
+import { draftKey, useDraft, useDrafts } from '../state/drafts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
 import { api } from '../../api/client';
 import type { NeedsYouEntry } from '../../api/types';
 import { useTabHref } from '../state/nav';
@@ -31,10 +31,12 @@ export interface Answered {
 
 type OnAnswered = (a: Answered) => void;
 
-function useDone(onAnswered?: OnAnswered) {
+/** An answer that went through: told, its notes' drafts forgotten (client#31), the bell and mail read again. */
+function useDone(onAnswered?: OnAnswered, ...drafts: string[]) {
   const qc = useQueryClient();
   const { id } = useSubject();
   return (a: Answered) => {
+    for (const key of drafts) useDrafts.getState().put(key, null);
     onAnswered?.(a);
     void qc.invalidateQueries({ queryKey: residentKey(id, 'bell') });
     void qc.invalidateQueries({ queryKey: mailKey(id) });
@@ -62,10 +64,10 @@ const ASK_WORDS = { approve: 'APPROVED', decline: 'DECLINED', noted: 'NOTED' } a
 
 function AskAnswer({ number, onAnswered }: { number: number; onAnswered?: OnAnswered }) {
   const { id, name } = useSubject();
-  const done = useDone(onAnswered);
+  const done = useDone(onAnswered, draftKey(id, 'bell', 'ask', number));
   const asks = useQuery({ queryKey: mailKey(id, 'asks'), queryFn: () => api.asks(id) });
   const ask = asks.data?.find((a) => a.number === number);
-  const [note, setNote] = useState('');
+  const [note, setNote] = useDraft(draftKey(id, 'bell', 'ask', number));
   const answer = useAction();
   const answerIt = (decision: 'approve' | 'decline' | 'noted') =>
     void answer.run(() => api.answerAsk(id, number, decision, note.trim()).then(() => done({ word: ASK_WORDS[decision], yes: decision !== 'decline', note: note.trim() })));
@@ -104,10 +106,10 @@ function AskAnswer({ number, onAnswered }: { number: number; onAnswered?: OnAnsw
 /** A plugin slot change she proposed (brain#68): agree or decline, with a note, as the Plugins page does. */
 function PluginAnswer({ number, onAnswered }: { number: number; onAnswered?: OnAnswered }) {
   const { id, name } = useSubject();
-  const done = useDone(onAnswered);
+  const done = useDone(onAnswered, draftKey(id, 'bell', 'plugin', number));
   const plugins = useQuery({ queryKey: soulKey(id, 'plugins'), queryFn: () => api.plugins(id) });
   const proposal = plugins.data?.proposals.find((p) => p.number === number);
-  const [note, setNote] = useState('');
+  const [note, setNote] = useDraft(draftKey(id, 'bell', 'plugin', number));
   const answer = useAction(soulKey(id, 'plugins'));
   const answerIt = (agree: boolean) =>
     void answer.run(() => api.answerPlugin(id, number, agree, note.trim()).then(() => done({ word: agree ? 'AGREED' : 'DECLINED', yes: agree, note: note.trim() })));
@@ -135,11 +137,11 @@ function PluginAnswer({ number, onAnswered }: { number: number; onAnswered?: OnA
 
 function ReplyAnswer({ number, onAnswered }: { number: number; onAnswered?: OnAnswered }) {
   const { id, name } = useSubject();
-  const done = useDone(onAnswered);
+  const done = useDone(onAnswered, draftKey(id, 'bell', 'reply', number), draftKey(id, 'bell', 'reply', number, 'url'));
   const replies = useQuery({ queryKey: mailKey(id, 'replies'), queryFn: () => api.replies(id) });
   const reply = replies.data?.find((r) => r.number === number);
-  const [note, setNote] = useState('');
-  const [url, setUrl] = useState('');
+  const [note, setNote] = useDraft(draftKey(id, 'bell', 'reply', number));
+  const [url, setUrl] = useDraft(draftKey(id, 'bell', 'reply', number, 'url'));
   // Deciding and marking sent are one action: the line under them is the last one's refusal.
   const act = useAction();
   const decide = (approve: boolean) =>
@@ -186,12 +188,12 @@ function ReplyAnswer({ number, onAnswered }: { number: number; onAnswered?: OnAn
 function PieceAnswer({ path, onAnswered }: { path: string; onAnswered?: OnAnswered }) {
   const { id, name } = useSubject();
   const linkTo = useTabHref();
-  const done = useDone(onAnswered);
+  const done = useDone(onAnswered, draftKey(id, 'bell', 'piece', path));
   const setOverlay = useShell((s) => s.setOverlay);
   const pieces = useQuery({ queryKey: mailKey(id, 'pieces'), queryFn: () => api.pieces(id) });
   const review = pieces.data?.for_review.find((p) => p.path === path);
   const drafted = pieces.data?.drafted.find((p) => p.path === path) ?? pieces.data?.approved.find((p) => p.path === path);
-  const [note, setNote] = useState('');
+  const [note, setNote] = useDraft(draftKey(id, 'bell', 'piece', path));
   const act = useAction();
   const decide = (d: 'approve' | 'decline') =>
     void act.run(() => api.reviewPiece(id, path, d, note.trim()).then(() => done({ word: d === 'approve' ? 'APPROVED' : 'DECLINED', yes: d === 'approve', note: note.trim() })));

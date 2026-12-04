@@ -1,10 +1,10 @@
-import { Fragment, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { SettingsPage } from '../settings/SettingsPage';
 import { isTabPlace, TABS, type SettingsSection, type Tab } from '../state/routes';
 import { useShell } from '../state/store';
-import { stackOf, topOf, useLastTab, useNav, useNavMemory, usePlace, useRetaps, useStack } from '../state/nav';
-import { subjectBase, useSubject, type Subject } from '../state/resident';
+import { stackOf, topOf, useLastTab, useNav, useNavMemory, usePlace, useStack } from '../state/nav';
+import { subjectBase, useSubject } from '../state/resident';
 import { elsewhere, useUnread } from './unread';
 import { Header } from './Header';
 import { usePushSlide, useTabDissolve } from './motion';
@@ -38,12 +38,6 @@ function pageOf(place: ReturnType<typeof usePlace>): { page: SettingsSection | n
   if (place?.at === 'work') return { page: 'queue', pagePath: place.path };
   if (place?.at === 'succession') return { page: 'succession', pagePath: place.path };
   return { page: null, pagePath: '' };
-}
-
-/** A tab's panel content, keyed by its re-taps: the tab open now, tapped again, remounts (client#30). */
-function TabContent({ subject, tab, path, render }: { subject: Subject; tab: Tab; path: string; render: (tab: Tab, path: string) => ReactNode }) {
-  const retaps = useRetaps(subjectBase(subject), tab);
-  return <Fragment key={retaps}>{render(tab, path)}</Fragment>;
 }
 
 /**
@@ -109,7 +103,7 @@ export function Shell({ residentId, residentName, waiting, failing = false, onRe
             aria-label={t}
             inert={page !== null || t !== tab}
           >
-            <TabContent subject={subject} tab={t} path={pathOf(t)} render={renderTab} />
+            {renderTab(t, pathOf(t))}
           </section>
         ))}
         {page && (

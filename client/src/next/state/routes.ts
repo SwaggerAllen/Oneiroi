@@ -10,7 +10,7 @@
 //   #/house/<tab>/<path>           the house (chat, time, records, charter)
 //   #/work/<path>                  the house queue (screen:next-house)
 //   #/settings/<section>/<path>    a settings page, over the last resident
-//   #/operator                     the operator's own shell
+//   #/operator/<section>           the operator's own shell
 //   #/hour, #/welcome              the public hour; the sign-in door
 //
 // Anything else is an old address, sent on by `legacyPath`.
@@ -48,7 +48,7 @@ export type Place =
   | { at: 'house'; tab: Tab; path: string }
   | { at: 'work'; path: string }
   | { at: 'settings'; section: SettingsSection; path: string }
-  | { at: 'operator' };
+  | { at: 'operator'; path: string };
 
 const decode = (s: string) => {
   try {
@@ -88,7 +88,7 @@ export function placePath(p: Place): string {
     case 'settings':
       return `/settings/${p.section}${encodePath(p.path)}`;
     case 'operator':
-      return '/operator';
+      return `/operator${encodePath(p.path)}`;
   }
 }
 
@@ -121,7 +121,7 @@ export function parsePlace(pathname: string): Place | null {
   }
   if (first === 'work') return { at: 'work', path: rest(parts.slice(1)) };
   if (first === 'settings' && SETTINGS_PAGES.includes(second as SettingsSection)) return { at: 'settings', section: second as SettingsSection, path: rest(parts.slice(2)) };
-  if (first === 'operator') return { at: 'operator' };
+  if (first === 'operator') return { at: 'operator', path: rest(parts.slice(1)) };
   return null;
 }
 

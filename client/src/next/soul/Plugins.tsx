@@ -41,8 +41,8 @@ export function Plugins({ onBack }: { onBack: () => void }) {
             {p.note && <p className={p.proposed_by === 'resident' ? css.words : css.plain}>“{p.note}”</p>}
             {p.proposed_by === 'resident' ? (
               <div className={css.buttons}>
-                <NoteAction label="Agree" primary confirm="Agree with this note" placeholder={`For ${name} to read`} run={(note) => api.answerPlugin(id, p.number, true, note)} area={area} />
-                <NoteAction label="Decline" confirm="Decline with this note" placeholder={`Why, for ${name} to read`} run={(note) => api.answerPlugin(id, p.number, false, note)} area={area} />
+                <NoteAction label="Agree" primary confirm="Agree with this note" placeholder={`For ${name} to read`} run={(note) => api.answerPlugin(id, p.number, true, note)} area={area} item={p.number} />
+                <NoteAction label="Decline" confirm="Decline with this note" placeholder={`Why, for ${name} to read`} run={(note) => api.answerPlugin(id, p.number, false, note)} area={area} item={p.number} />
               </div>
             ) : (
               <p className={css.note}>Waiting on {name}.</p>
@@ -73,9 +73,9 @@ export function Plugins({ onBack }: { onBack: () => void }) {
               <div className={css.buttons}>
                 {pluginActions(p, false).map((a) =>
                   a.kind === 'off' ? (
-                    <NoteAction key="off" label={a.label} confirm="Switch off with this note" placeholder={`Why, for ${name} to read`} run={(note) => api.pluginOff(id, p.key, note)} area={area} />
+                    <NoteAction key="off" label={a.label} confirm="Switch off with this note" placeholder={`Why, for ${name} to read`} run={(note) => api.pluginOff(id, p.key, note)} area={area} item={p.key} />
                   ) : (
-                    <NoteAction key={a.change} label={a.label} confirm="Propose with this note" placeholder={`Why, for ${name} to read`} run={(note) => api.proposePlugin(id, p.key, a.change, note)} area={area} />
+                    <NoteAction key={a.change} label={a.label} confirm="Propose with this note" placeholder={`Why, for ${name} to read`} run={(note) => api.proposePlugin(id, p.key, a.change, note)} area={area} item={p.key} />
                   ),
                 )}
               </div>

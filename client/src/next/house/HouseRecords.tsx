@@ -1,5 +1,5 @@
+import { draftKey, useDrafts } from '../state/drafts';
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
 import { api, RequestFailed, type HouseDoc as HouseDocument } from '../../api/client';
 import { Markdown } from '../chat/Markdown';
 import { AddDocument } from '../records/AddDocument';
@@ -133,7 +133,11 @@ function HouseDoc({ path, onBack }: { path: string; onBack: () => void }) {
  */
 function Sharing({ path, doc }: { path: string; doc: HouseDocument }) {
   const me = useQuery({ queryKey: meKey(), queryFn: api.me });
-  const [draft, setDraft] = useState<string | null>(null);
+  // Editing is a draft (client#31): open while one is kept, so leaving and coming back finds it; saved or cancelled, it goes.
+  const key = draftKey('house', 'edit', path);
+  const draft = useDrafts((s) => s.drafts[key] ?? null);
+  const put = useDrafts((s) => s.put);
+  const setDraft = (text: string | null) => put(key, text);
   const sharing = doc.sharing!;
   const mine = !!me.data?.account_id && sharing.owner_id === me.data.account_id;
   const editable = mine || sharing.mode === 'open';

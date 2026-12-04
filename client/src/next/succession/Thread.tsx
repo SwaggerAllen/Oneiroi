@@ -1,3 +1,4 @@
+import { draftKey } from '../state/drafts';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../api/client';
 import type { Preparation, Seat, StepEntry, Succession, ThreadRead, ThreadStep } from '../../api/types';
@@ -118,6 +119,7 @@ function ThreadChat({ step }: { step: ThreadStep }) {
             recipients={view.recipients ?? []}
             send={(words, to) => api.successionMessage(id, step, words, to).then(() => undefined)}
             keys={[successionKey(id, 'thread', step), successionKey(id, 'workspace')]}
+            draft={draftKey(id, 'succession-thread', step)}
           />
         )}
         {view && !open && <p className={chat.system} style={{ padding: '8px 16px 12px' }}>This thread is closed: it takes no more messages.</p>}

@@ -147,7 +147,10 @@ clipboard, or "Couldn't copy; select it" when the browser refuses
     not yet) with its date; while unanswered, "No thanks, on every
     device" answers it.
 - **Regression** (spec §6.4, eunomia#30, #31):
-  - Trials | Runs | Catalog (2026-11-25);
+  - Trials | Runs | Catalog (2026-11-25), in the address (client#31):
+    trials at `#/settings/regression`, then `/runs`, one run at
+    `/runs/<ref>`, `/catalog`; a trial being written or changed is a
+    draft;
   - the catalog (`GET /v1/catalog`, screen:next-succession): each model as
     last fetched from OpenRouter, its prices a million tokens, context,
     the provider's blurb said to be the provider's, and its tool calls on

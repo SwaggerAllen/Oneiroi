@@ -95,7 +95,11 @@ at `/client/#/r/<slug>/records` (client#30). Built 2026-11-10.
   opening, renews it with the draft each minute while you type, and
   releases it on save or close. The bar says when she is waiting on the
   file, and if her write took the lease, that the draft is kept in your
-  own folder; the editor then stops taking input.
+  own folder; the editor then stops taking input. What you wrote is a
+  draft (client#31): leaving the editor, the tab or her and coming back
+  finds it over the file as saved; Save or Discard clears it. A
+  document being added or a conversation being pasted keeps its words
+  the same way.
 - **Reacts on the record** (kumbukumbu#61), from the shared vocabulary,
   and a note when the file is open in an editor or she is waiting on it.
 

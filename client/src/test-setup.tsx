@@ -1,5 +1,6 @@
 import type { ComponentType, ReactNode } from 'react';
-import { vi } from 'vitest';
+import { afterEach, vi } from 'vitest';
+import { useDrafts } from './next/state/drafts';
 
 // Every screen moves by navigating (client#30), so a screen rendered on
 // its own in a test needs a router, as it has in the app and in a story.
@@ -17,4 +18,14 @@ vi.mock('@testing-library/react', async (importOriginal) => {
     return rtl.render(ui, { ...options, wrapper });
   }) as typeof rtl.render;
   return { ...rtl, render };
+});
+
+// Drafts outlive a screen on purpose (client#31); a test starts with none.
+afterEach(() => {
+  useDrafts.setState({ drafts: {} });
+  try {
+    sessionStorage.clear();
+  } catch {
+    // no storage here
+  }
 });

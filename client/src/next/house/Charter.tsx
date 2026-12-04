@@ -1,3 +1,4 @@
+import { draftKey, useDraft } from '../state/drafts';
 import { useQuery } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { api, type BallotItem, type HouseBallot, type HouseContract, type HouseSetting, type HouseVersion } from '../../api/client';
@@ -178,9 +179,9 @@ function Ballots({ ballots }: { ballots: HouseBallot[] }) {
 }
 
 function Ballot({ b }: { b: HouseBallot }) {
-  const [words, setWords] = useState('');
+  const [words, setWords] = useDraft(draftKey('house', 'vote', b.number));
   const act = useAct();
-  const vote = (v: 'yes' | 'no') => void act.run(() => api.householdVote(b.thread, v, words.trim()).then(() => `You voted ${v}.`), [...HOUSE]);
+  const vote = (v: 'yes' | 'no') => void act.run(() => api.householdVote(b.thread, v, words.trim()).then(() => (setWords(''), `You voted ${v}.`)), [...HOUSE]);
   return (
     <article className={css.item} aria-label={`Ballot #${b.number}`}>
       <p className={css.text}>
@@ -309,12 +310,13 @@ function Remove({ onClick, what }: { onClick: () => void; what: string }) {
  * carries closes at once (gaia#54).
  */
 function Propose({ catalog, items, setItems, current }: { catalog: HouseSetting[]; items: Draft[]; setItems: (d: Draft[]) => void; current: Record<string, unknown> }) {
-  const [title, setTitle] = useState('');
-  const [why, setWhy] = useState('');
+  // The ballot's words are drafts (client#31), kept until it opens.
+  const [title, setTitle] = useDraft(draftKey('house', 'ballot', 'title'));
+  const [why, setWhy] = useDraft(draftKey('house', 'ballot', 'why'));
   const labels = items.flatMap((d) => (d.kind === 'setting' && d.setting ? [catalog.find((k) => k.key === d.setting)?.label ?? d.setting] : []));
   const suggested = labels.length > 0 ? `Change: ${labels.join(', ')}` : '';
   const [days, setDays] = useState('7');
-  const [note, setNote] = useState('');
+  const [note, setNote] = useDraft(draftKey('house', 'ballot', 'note'));
   const act = useAct();
   const bundle = toBundle(items);
   return (
@@ -402,8 +404,9 @@ function Name() {
  * by ballot.
  */
 function Found({ catalog }: { catalog: HouseSetting[] }) {
-  const [prose, setProse] = useState('');
-  const [note, setNote] = useState('');
+  // The founding words are drafts (client#31), kept until it is proposed.
+  const [prose, setProse] = useDraft(draftKey('house', 'charter', 'prose'));
+  const [note, setNote] = useDraft(draftKey('house', 'charter', 'note'));
   const [items, setItems] = useState<Draft[]>([]);
   const act = useAct();
   return (
@@ -417,7 +420,7 @@ function Found({ catalog }: { catalog: HouseSetting[] }) {
           type="button"
           className={css.primary}
           disabled={act.busy || !prose.trim() || !note.trim()}
-          onClick={() => void act.run(() => api.householdProposeCharter(prose.trim(), note.trim(), toBundle(items)).then(() => 'Founded.'), [...HOUSE])}
+          onClick={() => void act.run(() => api.householdProposeCharter(prose.trim(), note.trim(), toBundle(items)).then(() => (setProse(''), setNote(''), 'Founded.')), [...HOUSE])}
         >
           Propose version 1
         </button>

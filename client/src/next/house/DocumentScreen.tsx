@@ -1,3 +1,4 @@
+import { draftKey, useDraft } from '../state/drafts';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -264,7 +265,8 @@ export function ThreadBar({ citation }: { citation: string }) {
  */
 function ReviewControls({ context, overview }: { context: DocumentContext; overview?: QueueOverview }) {
   const r = context.review!;
-  const [note, setNote] = useState('');
+  // The review note is a draft by task and act (client#31), kept until the decision goes through.
+  const [note, setNote] = useDraft(draftKey('work', 'review', r.task, r.act));
   const decision = useAction([...HOUSE], ['resident']);
   // An approval names the revision it approved, its pin (sunna#110): the one this screen shows.
   const decide = (outcome: 'approved' | 'changes' | 'declined') =>
@@ -396,7 +398,8 @@ export function ThreadSheet({ citation, onClose }: { citation: string; onClose: 
 }
 
 function Reply({ citation, place, context, space }: { citation: string; place: Place | null; context?: DocumentContext; space: Space }) {
-  const [words, setWords] = useState('');
+  // A reply is a draft by document and thread (client#31).
+  const [words, setWords] = useDraft(draftKey('doc-reply', space, unpinned(citation)));
   const send = useAction(DOC_CONTEXT, [...HOUSE, 'thread']);
   const post = async () => {
     const content = words.trim();

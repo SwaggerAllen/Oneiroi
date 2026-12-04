@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useDraft } from '../state/drafts';
 import type { SendTo } from '../../api/types';
 import { sendHint, type Recipient } from './sendTo';
 import * as chat from '../chat/chat.css';
@@ -30,7 +31,10 @@ export function Composer({
   head,
   ready = true,
   aside,
+  draft,
 }: {
+  /** The draft's identity (client#31): what is written stays there until it is sent, whatever is navigated. */
+  draft: string;
   /** The form's name, for a screen reader. */
   label: string;
   /** The box's name, for a screen reader. */
@@ -51,7 +55,7 @@ export function Composer({
   /** Beside the refusal line, over the form: the house's way to close a thread. */
   aside?: ReactNode;
 }) {
-  const [words, setWords] = useState('');
+  const [words, setWords] = useDraft(draft);
   const [to, setTo] = useState<SendTo>('all');
   const act = useAction(...keys);
   // A recipient chosen and then gone from the list (a judge left) falls back to All.

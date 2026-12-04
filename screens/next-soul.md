@@ -9,6 +9,11 @@ The rebuilt client's Soul tab (`design/ui-build.md` P4), at
 `/client/#/r/<slug>/soul` (client#30). Built 2026-11-10: everything that rides every
 turn.
 
+- **Words in progress are drafts** (client#31): an identity file's
+  proposed edit and its note, an answer or amendment to an open version,
+  a version being proposed, a revision, a withdrawal, a prediction's
+  resolution and every consent note keep through any move, their form
+  open again on them, until sent or cancelled.
 - **The agreement first,** with the witness's glow.
   - It shows the version in force (with its renewal due) or the open
     one: who proposed it, whom it waits on, and that the version in

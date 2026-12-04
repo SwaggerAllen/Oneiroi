@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { ToggleButton, ToggleButtonGroup } from 'react-aria-components';
 import { useNav } from '../state/nav';
+import { chatPath, chatView, type ChatView } from '../state/sections';
 import { Mail } from '../inbox/Mail';
 import { Chat } from './Chat';
 import * as css from './chatTab.css';
@@ -9,18 +10,20 @@ import { Peek } from './Peek';
 import { Sessions } from './Sessions';
 import { SuccessionBanner } from '../succession/Touches';
 
-/** The Chat tab (ui-structures.md D): Conversation | Sessions | Mail, and the peek. */
+/**
+ * The Chat tab (ui-structures.md D): Conversation | Sessions | Mail, and
+ * the peek. The view is the address's (client#31): the conversation at
+ * the tab's root, `sessions`, `mail`; each a navigation, so Back returns
+ * from it and the tab tapped again opens the conversation.
+ */
 export function ChatTab({ residentId, residentName, path }: { residentId: string; residentName: string; path: string }) {
-  const [view, setView] = useState<'conversation' | 'sessions' | 'mail'>(() => (path === 'mail' ? 'mail' : 'conversation'));
+  const view = chatView(path);
   const [peek, setPeek] = useState<Citation | null>(null);
   const { go } = useNav();
+  const setView = (v: ChatView) => go({ tab: 'chat', path: chatPath(v) });
   // `turn/<session>/<turn>` (from search): the conversation, at that turn.
   const [, session, turn] = path.startsWith('turn/') ? path.split('/') : [];
   const jump = session && turn ? { session, turn } : null;
-  useEffect(() => {
-    if (path.startsWith('turn/')) setView('conversation');
-    if (path === 'mail') setView('mail');
-  }, [path]);
 
   const openFully = (c: Citation) => {
     setPeek(null);
@@ -35,7 +38,7 @@ export function ChatTab({ residentId, residentName, path }: { residentId: string
         selectionMode="single"
         disallowEmptySelection
         selectedKeys={[view]}
-        onSelectionChange={(keys) => setView([...keys][0] as 'conversation' | 'sessions' | 'mail')}
+        onSelectionChange={(keys) => setView([...keys][0] as ChatView)}
         className={css.switcher}
       >
         <ToggleButton id="conversation" className={css.option}>

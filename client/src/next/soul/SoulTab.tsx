@@ -1,3 +1,4 @@
+import { draftKey, useDraft } from '../state/drafts';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api, type ContractVersion } from '../../api/client';
@@ -239,9 +240,12 @@ function VersionBody({ v }: { v: ContractVersion }) {
 
 function OpenVersion({ v, name, inForce }: { v: ContractVersion; name: string; inForce: ContractVersion | null }) {
   const { id } = useSubject();
-  const [mode, setMode] = useState<'read' | 'agree' | 'decline' | 'amend'>('read');
-  const [note, setNote] = useState('');
-  const [prose, setProse] = useState(v.prose);
+  // An answer or an amendment under way is a draft of this version (client#31): its form, its words and its note.
+  const [form, setForm] = useDraft(draftKey(id, 'agreement', v.version, 'form'));
+  const mode = (['agree', 'decline', 'amend'].includes(form) ? form : 'read') as 'read' | 'agree' | 'decline' | 'amend';
+  const setMode = (m: typeof mode) => setForm(m === 'read' ? '' : m);
+  const [note, setNote] = useDraft(draftKey(id, 'agreement', v.version, 'note'));
+  const [prose, setProse, clearProse] = useDraft(draftKey(id, 'agreement', v.version, 'prose'), v.prose);
   // Answering and amending are one action: the line under them is the last one's.
   const act = useAction(soulKey(id, 'agreement'));
   // The answer closes the editor at once, whether or not the refreshed
@@ -249,6 +253,7 @@ function OpenVersion({ v, name, inForce }: { v: ContractVersion; name: string; i
   const done = (words: string) => {
     setMode('read');
     setNote('');
+    clearProse();
     return words;
   };
   const decide = (d: 'agree' | 'decline') =>

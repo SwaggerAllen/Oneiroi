@@ -8,7 +8,10 @@ paths:
 The rebuilt client's Time tab (`design/ui-build.md` P3), at
 `/client/#/r/<slug>/time` (client#30). Built 2026-11-10.
 
-- **Calendar | Rhythm,** both mounted.
+- **Calendar | Rhythm,** both mounted, the view in the address
+  (client#31): the month at `#/r/<slug>/time`, a day at `/day/<date>`,
+  Rhythm at `/rhythm`; Time tapped again opens the month. A check-in's
+  words being changed are a draft, its form opening on them again.
 - **The month:**
   - Sunday first, arrows across months and years.
   - Today in the witness's colour.

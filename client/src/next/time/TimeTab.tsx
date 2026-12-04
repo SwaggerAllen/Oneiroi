@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
+import { timePath, timeView, type TimeView } from '../state/sections';
 import { ToggleButton, ToggleButtonGroup } from 'react-aria-components';
 import { api } from '../../api/client';
 import { ScrollArea } from '../shell/ScrollArea';
@@ -14,11 +15,15 @@ import { useNav } from '../state/nav';
 
 /**
  * Time (ui-structures.md D): a telescoping calendar, and Rhythm, which
- * holds the rules. The stack's top says which day is open
- * (`day/YYYY-MM-DD`); the month is the root.
+ * holds the rules. The address says which (client#31): the month at the
+ * root, a day at `day/YYYY-MM-DD`, Rhythm at `rhythm`. Both stay
+ * mounted, so the month shown and a form begun keep while the other is
+ * open.
  */
 export function TimeTab({ path }: { path: string }) {
-  const [view, setView] = useState<'calendar' | 'rhythm'>('calendar');
+  const view = timeView(path);
+  const { go } = useNav();
+  const setView = (v: TimeView) => go({ tab: 'time', path: timePath(v) });
   return (
     <div className={css.tab}>
       <ToggleButtonGroup
@@ -26,7 +31,7 @@ export function TimeTab({ path }: { path: string }) {
         selectionMode="single"
         disallowEmptySelection
         selectedKeys={[view]}
-        onSelectionChange={(keys) => setView([...keys][0] as 'calendar' | 'rhythm')}
+        onSelectionChange={(keys) => setView([...keys][0] as TimeView)}
         className={css.switcher}
       >
         <ToggleButton id="calendar" className={css.option}>

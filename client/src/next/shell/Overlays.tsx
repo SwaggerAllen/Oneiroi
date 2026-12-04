@@ -1,3 +1,4 @@
+import { draftKey, useDraft } from '../state/drafts';
 import { useQuery } from '@tanstack/react-query';
 import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import { Dialog, Heading, Modal, ModalOverlay } from 'react-aria-components';
@@ -571,7 +572,8 @@ function Feedback() {
   // Where it was sent from: the tab, the page, or the workspace.
   const tab = !place ? 'chat' : 'tab' in place ? place.tab : place.at === 'settings' ? place.section : place.at;
   const setOverlay = useShell((s) => s.setOverlay);
-  const [body, setBody] = useState('');
+  // Unsent feedback is a draft (client#31): closing the sheet or moving on keeps it.
+  const [body, setBody] = useDraft(draftKey('feedback'));
   const [kind, setKind] = useState<'bug' | 'feature_request'>('bug');
   const send = useAction();
   return (
@@ -597,7 +599,7 @@ function Feedback() {
         type="button"
         className={css.primary}
         disabled={!body.trim() || send.busy}
-        onClick={() => void send.run(() => api.fileFeedback({ kind, surface: `next/${tab}`, body, trace_id: null }).then(() => setOverlay(null)))}
+        onClick={() => void send.run(() => api.fileFeedback({ kind, surface: `next/${tab}`, body, trace_id: null }).then(() => (setBody(''), setOverlay(null))))}
       >
         Send
       </button>

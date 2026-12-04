@@ -32,7 +32,9 @@ describe('places', () => {
     expect(parsePlace('/work/doc/lily:design/x.md@4e1c9a2')).toEqual({ at: 'work', path: 'doc/lily:design/x.md@4e1c9a2' });
     expect(parsePlace('/work')).toEqual({ at: 'work', path: '' });
     expect(parsePlace('/settings/regression/catalog')).toEqual({ at: 'settings', section: 'regression', path: 'catalog' });
-    expect(parsePlace('/operator')).toEqual({ at: 'operator' });
+    expect(parsePlace('/operator')).toEqual({ at: 'operator', path: '' });
+    expect(parsePlace('/operator/triage')).toEqual({ at: 'operator', path: 'triage' });
+    expect(placePath({ at: 'operator', path: 'spans' })).toBe('/operator/spans');
   });
 
   it('reads nothing it does not know as a place', () => {

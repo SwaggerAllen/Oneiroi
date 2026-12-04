@@ -1,3 +1,4 @@
+import { draftKey, useDraft } from '../state/drafts';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '../../api/client';
@@ -87,7 +88,7 @@ export function TaskPage({ number, names, overview }: { number: number; names: N
   const nav = useWorkNav();
   const page = useTaskPage(number);
   const act = useAct();
-  const [note, setNote] = useState('');
+  const [note, setNote] = useDraft(draftKey('work', 'task', number, 'note'));
   if (!page.data) return page.isError ? <p className={css.refused}>Task #{number} was not found.</p> : <p className={css.note}>Reading…</p>;
   const { task, layers, waiting, history }: QueueTaskPage = page.data;
   const mine = task.owner === overview.me || overview.me.startsWith('witness:');
@@ -134,13 +135,13 @@ export function TaskPage({ number, names, overview }: { number: number; names: N
       {mayArchive && (
         <div className={css.row}>
           <Field label={mayEdit ? 'Why it is dropped or archived' : 'Why it is archived'} value={note} onChange={(e) => setNote(e.target.value)} />
-          {mayEdit && <Confirm label="Drop the task" confirm="Drop it? What waits on it is released." disabled={act.busy || !note.trim()} onConfirm={() => void act.run(() => qa.queueDrop(task.number, note).then(() => `Task #${task.number} dropped.`), QUEUE)} />}
+          {mayEdit && <Confirm label="Drop the task" confirm="Drop it? What waits on it is released." disabled={act.busy || !note.trim()} onConfirm={() => void act.run(() => qa.queueDrop(task.number, note).then(() => (setNote(''), `Task #${task.number} dropped.`)), QUEUE)} />}
           {/* Archive (sunna#120): for a task made by mistake; dropped first if open, then out of every list. */}
           <Confirm
             label="Archive"
             confirm={task.status === 'open' ? 'Archive it as made by mistake? It is dropped, what waits on it is released, and it leaves every list.' : 'Archive it as made by mistake? It leaves every list.'}
             disabled={act.busy || !note.trim()}
-            onConfirm={() => void act.run(() => qa.queueArchive(task.number, note).then(() => `Task #${task.number} archived.`), QUEUE)}
+            onConfirm={() => void act.run(() => qa.queueArchive(task.number, note).then(() => (setNote(''), `Task #${task.number} archived.`)), QUEUE)}
           />
         </div>
       )}
@@ -572,11 +573,22 @@ function handoffLine(a: QueueActivity, names: Names): string | null {
 function Moves({ task, a, names, overview, layers, mayReopen, taskOpen }: { task: number; a: QueueActivity; names: Names; overview: QueueOverview; layers: QueueActivity[][]; mayReopen: boolean; taskOpen: boolean }) {
   const { key: QUEUE, api: qa } = useQueueSpace();
   const act = useAct();
-  const [open, setOpen] = useState(false);
-  const [note, setNote] = useState('');
-  const [waitsOn, setWaitsOn] = useState('');
+  // A move's note is a draft by its step (client#31); its form opens on one.
+  const [note, setNote] = useDraft(draftKey('work', 'move', task, a.act_id));
+  const [open, setOpen] = useState(note !== '');
+  const [waitsOn, setWaitsOn] = useDraft(draftKey('work', 'move', task, a.act_id, 'waits-on'));
   const [assignee, setAssignee] = useState(a.assignee);
-  const move = (m: QueueMove, fields: Record<string, unknown> = {}, said = `${actName(a)}: ${m}.`) => void act.run(() => qa.queueMove(task, a.act_id, m, fields).then(() => said), QUEUE);
+  // A move that went through clears its note (client#31).
+  const move = (m: QueueMove, fields: Record<string, unknown> = {}, said = `${actName(a)}: ${m}.`) =>
+    void act.run(
+      () =>
+        qa.queueMove(task, a.act_id, m, fields).then(() => {
+          setNote('');
+          setWaitsOn('');
+          return said;
+        }),
+      QUEUE,
+    );
   const live = a.view === 'ready' || a.view === 'active';
   const stuck = a.view === 'blocked' || a.view === 'failed';
   const assign = () => move('assign', { assignee, note: note || undefined }, `${actName(a)} is ${nameOf(names, assignee)}'s.`);

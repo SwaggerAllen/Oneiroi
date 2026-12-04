@@ -74,11 +74,17 @@ The rebuilt client's shell (`design/ui-build.md`, phase P0), served at
     workspace, in memory (`state/nav.ts`): a tab tapped opens where it
     was left, and Back inside a tab steps to the page it came from, as
     the browser's back when the entry before is that page. The tab you
-    are on, tapped again, goes to its root and remounts, so a section the
-    tab keeps in its own state (Time's calendar or rhythm, Chat's
-    Conversation, Sessions or Mail) starts over too; a draft in it goes
-    with it. Switching tabs keeps each where it was, scroll and drafts
-    included.
+    are on, tapped again, goes to its root by the address alone, without
+    a remount (client#31): every section a person goes to is in the path
+    (Chat's `sessions` and `mail`, Time's `rhythm`, Records' and Soul's
+    pages), so its root is the conversation, the month, the tree, Soul's
+    list. Switching tabs keeps each where it was, scroll included.
+  - Nothing typed is lost to a move (client#31): what is written and not
+    yet sent or saved is a draft in `state/drafts.ts`, kept by its
+    subject, surface and conversation or record, in this tab's session
+    storage. A tab re-tapped, a page left, another subject chosen and
+    this one again, or a reload, finds it; sending or saving clears it,
+    and so does Cancel or Discard.
   - A settings page (`#/settings/<section>`, `screens/next-settings.md`) sits
     over the last resident's tabs inside her shell: the header and tab bar
     stay, the tabs stay mounted underneath, and Back, a tab, or the

@@ -4,6 +4,9 @@ import { ToggleButton, ToggleButtonGroup } from 'react-aria-components';
 import { api, type GateState } from '../../api/client';
 import { ScrollArea } from '../shell/ScrollArea';
 import { useSubject } from '../state/resident';
+import { useNav, usePlace } from '../state/nav';
+import { placePath } from '../state/routes';
+import { OPERATOR_SECTIONS, operatorPath, operatorSection, type OperatorSection } from '../state/sections';
 import { Invites } from './Invites';
 import { Field, SaidLine } from './parts';
 import { Queue } from './Queue';
@@ -15,8 +18,8 @@ import { useOp } from './useOp';
 import * as css from './operator.css';
 import { operatorKey } from './keys';
 
-type Tab = 'queue' | 'status' | 'residents' | 'spans' | 'door' | 'roles' | 'invites' | 'triage';
-const TABS: Tab[] = ['queue', 'status', 'residents', 'spans', 'door', 'roles', 'invites', 'triage'];
+type Tab = OperatorSection;
+const TABS = OPERATOR_SECTIONS;
 
 /**
  * The operator shell (ui-structures.md D: a separate shell at its own
@@ -25,7 +28,11 @@ const TABS: Tab[] = ['queue', 'status', 'residents', 'spans', 'door', 'roles', '
  * the rest.
  */
 export function Operator() {
-  const [tab, setTab] = useState<Tab>('queue');
+  // The section is the address's (client#31): `#/operator` the queue, `#/operator/<section>` the rest.
+  const place = usePlace();
+  const tab = operatorSection(place?.at === 'operator' ? place.path : '');
+  const { open } = useNav();
+  const setTab = (t: Tab) => open(placePath({ at: 'operator', path: operatorPath(t) }));
   return (
     <div className={css.root}>
       <header className={css.header}>

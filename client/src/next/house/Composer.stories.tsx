@@ -13,6 +13,7 @@ const meta: Meta<typeof Composer> = {
     placeholder: 'Reply in “The herons”',
     sendLabel: 'Reply',
     send: () => Promise.resolve(),
+    draft: 'story|thread',
   },
   parameters: env({}),
 };

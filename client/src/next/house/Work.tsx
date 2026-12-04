@@ -1,3 +1,4 @@
+import { draftKey, useDraft } from '../state/drafts';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { api } from '../../api/client';
@@ -143,7 +144,7 @@ function TaskList({ overview: q, names }: { overview: QueueOverview; names: Name
  */
 function QueueSwitch({ overview: q }: { overview: QueueOverview }) {
   const { key: QUEUE, api: qa } = useQueueSpace();
-  const [note, setNote] = useState('');
+  const [note, setNote] = useDraft(draftKey('work', 'switch'));
   // Its refusal is not shown, as before: the switch reads the queue again either way.
   const flip = useAction(QUEUE);
   const flipIt = () =>
@@ -178,7 +179,7 @@ function QueueSwitch({ overview: q }: { overview: QueueOverview }) {
  */
 function LineStatus({ residentId, name, witness }: { residentId: string; name: string; witness: boolean }) {
   const line = useQuery({ queryKey: settingsKey(residentId, 'work'), queryFn: () => api.work(residentId), refetchOnWindowFocus: true });
-  const [note, setNote] = useState('');
+  const [note, setNote] = useDraft(draftKey(residentId, 'work-ahead'));
   const act = useAct();
   if (!line.data) return null;
   const q = line.data;
@@ -250,15 +251,17 @@ function NewTask({ overview, citation, onBack }: { overview: QueueOverview; cita
   const nav = useWorkNav();
   const act = useAct();
   const [project, setProject] = useState(overview.projects[0]?.slug ?? '');
-  const [newProject, setNewProject] = useState('');
+  // The new task's words are drafts (client#31): kept until it opens.
+  const draft = (field: string) => draftKey('work', 'new-task', field);
+  const [newProject, setNewProject, clearNewProject] = useDraft(draft('project'));
   const [template, setTemplate] = useState(overview.templates[0]?.name ?? '');
-  const [title, setTitle] = useState('');
-  const [slug, setSlug] = useState('');
-  const [outcome, setOutcome] = useState('');
-  const [design, setDesign] = useState(citation ?? '');
+  const [title, setTitle, clearTitle] = useDraft(draft('title'));
+  const [slug, setSlug, clearSlug] = useDraft(draft('slug'));
+  const [outcome, setOutcome, clearOutcome] = useDraft(draft('outcome'));
+  const [design, setDesign, clearDesign] = useDraft(draft(`design:${citation ?? ''}`), citation ?? '');
   const [as, setAs] = useState<'design' | 'source'>('design');
   const [start, setStart] = useState('1');
-  const [links, setLinks] = useState('');
+  const [links, setLinks, clearLinks] = useDraft(draft('links'));
   const chosen = overview.templates.find((t) => t.name === template);
   const open = () =>
     void act.run(async () => {
@@ -277,11 +280,12 @@ function NewTask({ overview, citation, onBack }: { overview: QueueOverview; cita
         start_layer: Number(start) > 1 ? Number(start) : undefined,
         links: [...(links.trim() ? links.split(/[\s,]+/).filter(Boolean) : []), ...(design.trim() && as === 'source' ? [design.trim()] : [])],
       });
-      setTitle('');
-      setSlug('');
-      setOutcome('');
-      setDesign('');
-      setLinks('');
+      clearNewProject();
+      clearTitle();
+      clearSlug();
+      clearOutcome();
+      clearDesign();
+      clearLinks();
       nav(workPath.task(number));
       return `Opened task #${number}.`;
     }, QUEUE);

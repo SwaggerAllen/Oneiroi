@@ -5,7 +5,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { installApi } from '../../stories/mockApi';
 import { WorkHome } from '../App';
 import { HouseHome } from '../house/HouseHome';
-import { useNavMemory } from '../state/nav';
+import { draftKey, useDraft } from '../state/drafts';
+import { useNav, useNavMemory } from '../state/nav';
+import { timeView } from '../state/sections';
 import { SubjectContext, type Subject } from '../state/resident';
 import type { Tab } from '../state/routes';
 import { useShell } from '../state/store';
@@ -72,17 +74,27 @@ describe('bug 1: choosing the subject already shown', () => {
   });
 });
 
-/** A tab whose sub-section is the component's own state, as Time's calendar and rhythm are. */
+/**
+ * A tab with a section in its address, as Time's Rhythm and Chat's Mail
+ * are (client#31), a mark kept in its own state, and a draft.
+ */
 function Sections({ tab, path }: { tab: Tab; path: string }) {
-  const [view, setView] = useState('calendar');
+  const { go } = useNav();
+  const [marked, setMarked] = useState(false);
+  const [draft, setDraft] = useDraft(draftKey('r1', 'test', tab));
   return (
     <div>
       <p>
-        {tab}: {view} at {path || 'root'}
+        {tab}: {timeView(path)} at {path || 'root'}
+        {marked ? ' · marked' : ''}
       </p>
-      <button type="button" onClick={() => setView('rhythm')}>
+      <button type="button" onClick={() => go({ tab, path: 'rhythm' })}>
         {tab} rhythm
       </button>
+      <button type="button" onClick={() => setMarked(true)}>
+        {tab} mark
+      </button>
+      <textarea aria-label={`${tab} draft`} value={draft} onChange={(e) => setDraft(e.target.value)} />
     </div>
   );
 }
@@ -91,14 +103,39 @@ const shell = () => frame(MIRA, <Shell residentId="r1" residentName="Mira" waiti
 const tabButton = (name: string) => screen.getByRole('button', { name: new RegExp(`^${name}$`) });
 
 describe('bug 2: the tab you are on, tapped again', () => {
-  it('resets a sub-section kept in the tab’s own state', async () => {
+  it('goes to the root from a section kept in the address (client#31)', async () => {
     startAt('#/r/mira/time');
     render(shell());
     fireEvent.click(screen.getByRole('button', { name: 'time rhythm' }));
-    expect(screen.getByText('time: rhythm at root')).toBeTruthy();
+    await waitFor(() => expect(here()).toEqual({ at: 'resident', slug: 'mira', tab: 'time', path: 'rhythm' }));
+    expect(screen.getByText('time: rhythm at rhythm')).toBeTruthy();
     fireEvent.click(tabButton('Time'));
     await waitFor(() => expect(screen.getByText('time: calendar at root')).toBeTruthy());
     expect(here()).toEqual({ at: 'resident', slug: 'mira', tab: 'time', path: '' });
+  });
+
+  it('keeps what was typed: no remount, and a draft outlives the screen (client#31)', async () => {
+    startAt('#/r/mira/chat/mail');
+    render(shell());
+    fireEvent.change(screen.getByLabelText('chat draft'), { target: { value: 'half a thought' } });
+    fireEvent.click(tabButton('Chat'));
+    await waitFor(() => expect(here()).toEqual({ at: 'resident', slug: 'mira', tab: 'chat', path: '' }));
+    expect((screen.getByLabelText('chat draft') as HTMLTextAreaElement).value).toBe('half a thought');
+    // Gone and back, as a subject switch unmounts her workspace.
+    cleanup();
+    render(shell());
+    expect((screen.getByLabelText('chat draft') as HTMLTextAreaElement).value).toBe('half a thought');
+  });
+
+  it('steps back out of a section with the browser’s Back, and in again with Forward', async () => {
+    startAt('#/r/mira/time');
+    render(shell());
+    fireEvent.click(screen.getByRole('button', { name: 'time rhythm' }));
+    await waitFor(() => expect(here()).toEqual({ at: 'resident', slug: 'mira', tab: 'time', path: 'rhythm' }));
+    act(() => window.history.back());
+    await waitFor(() => expect(screen.getByText('time: calendar at root')).toBeTruthy());
+    act(() => window.history.forward());
+    await waitFor(() => expect(screen.getByText('time: rhythm at rhythm')).toBeTruthy());
   });
 
   it('goes back to the tab’s root from a page under it', async () => {
@@ -113,12 +150,12 @@ describe('bug 2: the tab you are on, tapped again', () => {
   it('keeps another tab where it was, its state too, when you switch to it and back', async () => {
     startAt('#/r/mira/records/doc/a.md');
     render(shell());
-    fireEvent.click(screen.getByRole('button', { name: 'records rhythm' }));
+    fireEvent.click(screen.getByRole('button', { name: 'records mark' }));
     fireEvent.click(tabButton('Chat'));
     await waitFor(() => expect(here()).toEqual({ at: 'resident', slug: 'mira', tab: 'chat', path: '' }));
     fireEvent.click(tabButton('Records'));
     await waitFor(() => expect(here()).toEqual({ at: 'resident', slug: 'mira', tab: 'records', path: 'doc/a.md' }));
-    expect(screen.getByText('records: rhythm at doc/a.md')).toBeTruthy();
+    expect(screen.getByText('records: calendar at doc/a.md · marked')).toBeTruthy();
   });
 });
 

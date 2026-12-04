@@ -10,8 +10,7 @@ import { baseOf, basePath, isTabPlace, parsePlace, placePath, tabHref, tabPath, 
 // tab's stack of places, per workspace and tab (so a tab tapped comes back
 // where it was, and Back inside a tab steps to the page it came from);
 // which tab each workspace was last on (the tab under a settings page);
-// how many times each active tab was tapped again (its remount key); and
-// which address each history entry holds, so Back can be the browser's
+// and which address each history entry holds, so Back can be the browser's
 // own back when the entry before is the place Back means.
 
 const keyOf = (base: Base, tab: Tab) => `${basePath(base)}|${tab}`;
@@ -21,20 +20,16 @@ interface NavMemory {
   stacks: Record<string, string[]>;
   /** The tab each workspace (by its base path) was last on. */
   lastTab: Record<string, Tab>;
-  /** How many times each tab was tapped while it was the one open: its subtree's key. */
-  retaps: Record<string, number>;
   /** The address each history entry (React Router's `idx`) was last seen holding. */
   entries: Record<number, string>;
   /** The address arrived at a tab's place: its stack is cut back to it if it is on it, else it is pushed. */
   visit: (base: Base, tab: Tab, path: string) => void;
-  retap: (base: Base, tab: Tab) => void;
   saw: (idx: number, pathname: string) => void;
 }
 
 export const useNavMemory = create<NavMemory>((set) => ({
   stacks: {},
   lastTab: {},
-  retaps: {},
   entries: {},
   visit: (base, tab, path) =>
     set((s) => {
@@ -47,11 +42,6 @@ export const useNavMemory = create<NavMemory>((set) => ({
       if (same && s.lastTab[b] === tab && s.stacks[key]) return {};
       return { stacks: { ...s.stacks, [key]: next }, lastTab: { ...s.lastTab, [b]: tab } };
     }),
-  retap: (base, tab) =>
-    set((s) => {
-      const key = keyOf(base, tab);
-      return { retaps: { ...s.retaps, [key]: (s.retaps[key] ?? 0) + 1 } };
-    }),
   saw: (idx, pathname) => set((s) => (s.entries[idx] === pathname ? {} : { entries: { ...s.entries, [idx]: pathname } })),
 }));
 
@@ -59,8 +49,6 @@ export const useNavMemory = create<NavMemory>((set) => ({
 export const stackOf = (m: Pick<NavMemory, 'stacks'>, base: Base, tab: Tab): string[] => m.stacks[keyOf(base, tab)] ?? [''];
 export const topOf = (stack: string[]) => stack[stack.length - 1] ?? '';
 
-/** A tab's remount key: bumped each time the tab is tapped while open (client#30). */
-export const useRetaps = (base: Base | null, tab: Tab) => useNavMemory((m) => (base ? (m.retaps[keyOf(base, tab)] ?? 0) : 0));
 
 /** The tab a workspace was last on, or chat. */
 export const useLastTab = (base: Base | null): Tab => useNavMemory((m) => (base ? m.lastTab[basePath(base)] : undefined) ?? 'chat');
@@ -108,7 +96,7 @@ export interface Nav {
   push: (path: string) => void;
   /** Back within the tab open now: the browser's back when the entry before is the page this came from, else that page; never past the tab's root. */
   back: () => void;
-  /** A tab tapped: the tab where it was; the tab open now, tapped again, to its root with its state reset. */
+  /** A tab tapped: the tab where it was; the tab open now, tapped again, to its root. */
   setTab: (tab: Tab) => void;
   /** A settings page, Work (`queue`) or her succession (`succession`); null closes a page, back to the tab under it. */
   setPage: (section: SettingsSection | null, path?: string) => void;
@@ -154,10 +142,8 @@ export function useNav(): Nav {
       },
       setTab: (tab) => {
         if (!base) return;
-        if (isTabPlace(place) && place.tab === tab) {
-          mem().retap(base, tab);
-          return open(url(tab, ''));
-        }
+        // The tab open now, tapped again: its root, by the address alone (client#31); every section is in the path.
+        if (isTabPlace(place) && place.tab === tab) return open(url(tab, ''));
         open(url(tab, topOf(stackOf(mem(), base, tab))));
       },
       setPage: (section, path = '') => {

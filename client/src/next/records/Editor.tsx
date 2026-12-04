@@ -1,3 +1,4 @@
+import { draftKey, useDraft, useDrafts } from '../state/drafts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { api, RequestFailed, type Lease } from '../../api/client';
@@ -19,18 +20,18 @@ export function Editor({ residentId, path, onDone }: { residentId: string; path:
   const { name } = useSubject();
   const qc = useQueryClient();
   const read = useQuery({ queryKey: recordsKey(residentId, 'doc', path, 'full'), queryFn: () => api.documentRead(residentId, path) });
-  const [text, setText] = useState<string | null>(null);
-  const [note, setNote] = useState('');
+  // What you wrote is a draft (client#31): leaving the editor, the tab or her keeps it; saving or discarding clears it.
+  const key = draftKey(residentId, 'edit', path);
+  const loaded = read.data !== undefined;
+  const [text, setText, clearText] = useDraft(key, read.data?.content ?? '');
+  const [note, setNote, clearNote] = useDraft(draftKey(residentId, 'edit', path, 'note'));
+  const forget = () => (clearText(), clearNote());
   const [lease, setLease] = useState<Lease | null>(null);
   const [said, setSaid] = useState<string | null>(null);
   const [taken, setTaken] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const typed = useRef(Date.now());
-  const draft = useRef<string | null>(null);
-
-  useEffect(() => {
-    if (text === null && read.data) setText(read.data.content);
-  }, [read.data, text]);
+  const draft = useRef<string | null>(useDrafts.getState().drafts[key] ?? null);
 
   // Hold the lease while the editor is open; renew while writing.
   useEffect(() => {
@@ -59,19 +60,20 @@ export function Editor({ residentId, path, onDone }: { residentId: string; path:
   }, [residentId, path]);
 
   const save = () => {
-    if (text === null) return;
+    if (!loaded) return;
     setSaving(true);
     api
       .writeDocument(residentId, path, text, note.trim() || undefined)
       .then(() => {
         void qc.invalidateQueries({ queryKey: recordsKey(residentId) });
+        forget();
         onDone();
       })
       .catch((e: unknown) => setSaid(e instanceof Error ? e.message : 'That did not save.'))
       .finally(() => setSaving(false));
   };
 
-  const changed = text !== null && read.data !== undefined && text !== read.data.content;
+  const changed = loaded && text !== read.data.content;
 
   return (
     <ScrollArea label={`Editing ${path}`}>
@@ -93,8 +95,8 @@ export function Editor({ residentId, path, onDone }: { residentId: string; path:
         <textarea
           id="editor-text"
           className={css.editor}
-          value={text ?? ''}
-          disabled={text === null || taken !== null}
+          value={text}
+          disabled={!loaded || taken !== null}
           onChange={(e) => {
             setText(e.target.value);
             draft.current = e.target.value;
@@ -107,7 +109,14 @@ export function Editor({ residentId, path, onDone }: { residentId: string; path:
           <button type="button" className={css.action} disabled={!changed || saving || taken !== null} onClick={save}>
             Save
           </button>
-          <button type="button" className={css.quiet} onClick={onDone}>
+          <button
+            type="button"
+            className={css.quiet}
+            onClick={() => {
+              forget();
+              onDone();
+            }}
+          >
             {changed ? 'Discard' : 'Close'}
           </button>
         </div>

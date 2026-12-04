@@ -6,7 +6,8 @@ paths:
 # next-operator
 
 The rebuilt client's operator shell (`design/ui-build.md` P7), at
-`/client/#/operator`: its own shell and tabs, in a fixed steel
+`/client/#/operator`: its own shell and tabs, each tab in the address
+(`#/operator/<section>`, the queue at the root; client#31), in a fixed steel
 accent so it never feels like the companion app. Settings shows
 Operator to platform roles (super_admin, admin). It is a route of its
 own (client#30), over the last resident (its heartbeats are hers);

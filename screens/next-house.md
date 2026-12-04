@@ -94,7 +94,11 @@ resident's work line stay the house's.
     composer (`house/Composer.tsx`, client#18), shared with a
     succession's step threads; here it has no "Send to": sending to one
     resident is a succession's alone, and the house's threads render it
-    exactly as before.
+    exactly as before. What is written is a draft (client#31): a reply
+    by its thread, a new thread's title and words by the space, a step
+    thread's by its step, kept through any move until it is sent. So
+    are a ballot's words, a vote's, the founding charter's, a house
+    document being edited, the queue's notes and a new task's fields.
   - Your posts keep the household's rules (seshat#68, #69): a refusal
     shows above the composer.
 - **Time, laid out as a resident's Rhythm** (the witness, 2026-11-16).

@@ -1,3 +1,4 @@
+import { draftKey, useDraft } from '../state/drafts';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '../../api/client';
@@ -111,14 +112,16 @@ function WriteLetter({ name }: { name: string }) {
   const { id } = useSubject();
   const addresses = useQuery({ queryKey: mailKey(id, 'addresses'), queryFn: () => api.letterAddresses(id) });
   const list = addresses.data ?? [];
-  const [to, setTo] = useState<string | null>(null);
-  const [text, setText] = useState('');
-  const chosen = to ?? (list.includes('Free time') ? 'Free time' : list[0]);
+  // The letter and its address are drafts (client#31): kept until sent, and the card opens on one.
+  const [to, setTo] = useDraft(draftKey(id, 'letter', 'to'));
+  const [text, setText] = useDraft(draftKey(id, 'letter'));
+  const [unfinished] = useState(text !== '');
+  const chosen = (to && list.includes(to) ? to : null) ?? (list.includes('Free time') ? 'Free time' : list[0]);
   const send = useAction(mailKey(id, 'letters'));
   if (list.length === 0) return null;
   const label = (a: string) => (a === 'house' ? `house (any of ${name}'s conversations)` : a === 'Free time' ? `Free time (${name}'s next free time)` : a);
   return (
-    <details className={css.card}>
+    <details className={css.card} open={unfinished || undefined}>
       <summary className={css.summary}>Write a letter</summary>
       <div className={css.panel} style={{ borderTop: 'none' }}>
         <select id="letter-to" className={css.input} value={chosen} onChange={(e) => setTo(e.target.value)} aria-label="To">
@@ -134,7 +137,7 @@ function WriteLetter({ name }: { name: string }) {
             type="button"
             className={css.primary}
             disabled={!text.trim() || send.busy}
-            onClick={() => void send.run(() => api.sendLetter(id, chosen, text.trim()).then(() => (setText(''), 'Sent.')))}
+            onClick={() => void send.run(() => api.sendLetter(id, chosen, text.trim()).then(() => (setText(''), setTo(''), 'Sent.')))}
           >
             Send the letter
           </button>

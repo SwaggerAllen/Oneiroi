@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../../api/client';
 import type { RegressionCard, RegressionRun } from '../../api/types';
 import { SubjectContext } from '../state/resident';
+import { startAt } from '../state/testing';
 import { SettingsPage } from './SettingsPage';
 
 const run: RegressionRun = {
@@ -39,7 +40,9 @@ const results = [
   { model: 'b/two', graded: 2, passed: 1, pass_rate: 0.5, favourites: 0, fidelity: { facts: null, voice: null, commitments: null } },
 ];
 
-function page() {
+function page(at = '#/settings/regression') {
+  // The view and the run open are the address's (client#31): each test starts on the trials.
+  startAt(at);
   const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queries}>
