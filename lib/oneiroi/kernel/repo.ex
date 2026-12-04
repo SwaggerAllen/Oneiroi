@@ -29,20 +29,28 @@ defmodule Oneiroi.Repo do
   def init(_context, config) do
     Oneiroi.Boot.load!()
 
-    case Keyword.pop(config, :kvasir_login) do
+    case Keyword.pop(config, :kvasir_role) do
       {nil, config} -> {:ok, app(config)}
-      # A custody component's own pool (kvasir#17): its own login, which
-      # is its role, so no SET ROLE; the same types and tenancy rules.
-      {login, config} -> {:ok, login(config, login)}
+      # A custody component's own pool (kvasir#17): the one credential,
+      # then its NOLOGIN role on connect, as the application takes its own.
+      {role, config} -> {:ok, component(config, role)}
     end
   end
 
-  defp login(config, login) do
+  @kvasir_roles ~w(kvasir_custody kvasir_gate kvasir_mailbox kvasir_mint kvasir_registry)
+
+  defp component(config, role) when role in @kvasir_roles do
     config
-    |> Keyword.merge(login)
+    |> app()
     |> Keyword.put(:pool_size, 1)
-    |> Keyword.delete(:after_connect)
-    |> Keyword.put(:types, Oneiroi.PostgrexTypes)
+    |> Keyword.put(:after_connect, {__MODULE__, :set_component_role, [role]})
+  end
+
+  @doc "Takes a custody component's role on a fresh connection of its pool (kvasir#17)."
+  @spec set_component_role(pid(), String.t()) :: :ok
+  def set_component_role(conn, role) when role in @kvasir_roles do
+    Postgrex.query!(conn, "SET ROLE #{role}", [])
+    :ok
   end
 
   defp app(config) do

@@ -6,7 +6,7 @@ defmodule Oneiroi.Kvasir.Prefetch do
   attack is excessive for this").
 
   Custody answers `held` once the prefetch intent is receipted, then this
-  job runs as custody's login. It does three things:
+  job runs as custody, on its pool. It does three things:
   - runs the operation read-only;
   - encrypts the outcome (rows, or the named evaluation failure) into
     the write-once buffer;

@@ -265,7 +265,7 @@ defmodule Oneiroi.Kvasir.Mailbox do
     bin
   end
 
-  # The mailbox system's own login (kvasir#17).
+  # The mailbox system's own role and pool (kvasir#17).
   defp boxed(resident, fun),
     do: Independence.as(:mailbox, fn -> Scope.resident(resident, fun) end)
 end

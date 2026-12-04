@@ -10,12 +10,6 @@ config :oneiroi,
        {Oneiroi.Config.Static,
         %{
           "DATABASE_URL" => "ecto://oneiroi:oneiroi@localhost/oneiroi_dev",
-          # Custody's components share the application's pool here (kvasir#17).
-          "KVASIR_CUSTODY_DATABASE_URL" => "shared",
-          "KVASIR_GATE_DATABASE_URL" => "shared",
-          "KVASIR_MAILBOX_DATABASE_URL" => "shared",
-          "KVASIR_MINT_DATABASE_URL" => "shared",
-          "KVASIR_REGISTRY_DATABASE_URL" => "shared",
           "APSU_HTTP_PORT" => "4000",
           # Render's name for the service's own origin (Oneiroi.Apsu); in
           # dev the listener is it.

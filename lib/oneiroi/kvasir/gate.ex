@@ -193,6 +193,6 @@ defmodule Oneiroi.Kvasir.Gate do
     bin
   end
 
-  # The gate's own login (kvasir#17).
+  # The gate's own role and pool (kvasir#17).
   defp gated(resident, fun), do: Independence.as(:gate, fn -> Scope.resident(resident, fun) end)
 end

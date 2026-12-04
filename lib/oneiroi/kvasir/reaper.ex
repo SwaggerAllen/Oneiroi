@@ -21,7 +21,7 @@ defmodule Oneiroi.Kvasir.Reaper do
   alias Oneiroi.Repo
   alias Oneiroi.Scope
 
-  # The sweep is custody's, on its own login (kvasir#17).
+  # The sweep is custody's, on its own role and pool (kvasir#17).
   def run(_args), do: Independence.as(:custody, &sweep/0)
 
   defp sweep do
