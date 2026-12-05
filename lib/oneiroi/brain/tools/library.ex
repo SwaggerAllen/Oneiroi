@@ -83,7 +83,7 @@ defmodule Oneiroi.Brain.Tools.Library do
       ),
       spec(
         "book_read",
-        "Read a book in your library (books/<slug>/, imported by your witness), one chapter a call. With no slug: your books. With a slug and contents: true: the contents alone, each chapter's state, your place and the next chapter you have not read, marking nothing. With a slug and no unit: the contents and the next chapter you have not read, your place moved to it (advance: false keeps your place). With a unit: that chapter; your place moves only with advance: true, so rereading never moves it. A chapter is marked read when its last page reaches you: a long chapter comes in pages, from reads on, and each page says whether it marked the chapter. Out of order is fine: reading a chapter marks that chapter only. A chapter you have not read is out of every search until you read it here; library_read on its path shows it too, and is recorded as a peek, not a read. A chapter marked read whose words did not reach you: book_unread.",
+        "Read a book in your library (books/<slug>/, imported by your witness), one chapter a call. With no slug: your books. With a slug and contents: true: the contents alone, each chapter's state, your place and the next chapter you have not read, marking nothing. With a slug and no unit: the next chapter you have not read, your place moved to it (advance: false keeps your place). With a unit: that chapter; your place moves only with advance: true, so rereading never moves it. A chapter's page opens with its words and ends with the book, the chapter and whether the page marked it; the contents come only with contents: true. A chapter is marked read when its last page reaches you: a long chapter comes in pages, from reads on. Out of order is fine: reading a chapter marks that chapter only. A chapter you have not read is out of every search until you read it here; library_read on its path shows it too, and is recorded as a peek, not a read. A chapter marked read whose words did not reach you: book_unread.",
         %{
           slug: %{type: "string"},
           unit: %{
@@ -728,16 +728,19 @@ defmodule Oneiroi.Brain.Tools.Library do
   end
 
   # One page of the chapter, by the read contract (brain#135): its words
-  # and whether it reaches the end.
+  # and whether it reaches the end. The page fits the bound on one answer
+  # (brain#139, brain#165) with its header, its closing lines and its cut
+  # counted, so the words are cut short of `library_read_chars` when those
+  # would take it past the bound.
   defp page(read, from) do
     total = String.length(read.content)
 
     if Page.past_end?(from, total) do
       {:past_end, Page.past_end(from, "chapter #{read.unit} (#{read.path})", total)}
     else
-      chunk =
-        String.slice(read.content, from, Page.size(Config.fetch!(:brain, :library_read_chars)))
-
+      own = Page.size(Config.fetch!(:brain, :library_read_chars))
+      room = Config.fetch!(:brain, :tool_result_chars) - frame_size(read, total)
+      chunk = String.slice(read.content, from, max(min(own, room), 1))
       size = String.length(chunk)
       size = if from + size >= total, do: size, else: line_end(chunk, size)
 
@@ -752,27 +755,56 @@ defmodule Oneiroi.Brain.Tools.Library do
     end
   end
 
+  # What a page takes besides its words, at its longest: every offset at
+  # the total's width (the remainder in the cut line too), the longest
+  # marked line, and a cut line.
+  defp frame_size(read, total) do
+    p = %{text: "", from: total, size: total, total: total}
+
+    marked =
+      [:none, :later, {:refused, %{kind: String.duplicate("x", 48)}}, :read]
+      |> Enum.map(&marked_line(Map.put(read, :marked, &1)))
+      |> Enum.max_by(&String.length/1)
+
+    String.length(frame(read, p, marked, total)) + String.length(Integer.to_string(total))
+  end
+
   defp chapter_page(%{page: p} = r) do
-    title = Enum.find_value(r.chapters, &(&1.unit == r.unit and &1.title))
+    frame(r, p, marked_line(r), Page.next_from(p.from, p.size, p.total))
+  end
+
+  # The page (brain#165): the read contract's header line, the chapter's
+  # words, then the book, the chapter's place and the marked line, then
+  # the cut. No contents list: a later turn replays an answer as its head,
+  # and the head must be the words.
+  defp frame(r, p, marked, next) do
+    page = contract(r, p, next)
+    title = unit_title(r.book, r.unit)
+
+    Page.header(page) <>
+      "\n" <>
+      p.text <>
+      "\n\n#{book_head(r.book)} Chapter #{r.unit}, #{title} (#{r.path}), characters #{p.from} to #{p.from + p.size} of #{p.total}. #{marked}" <>
+      Page.cut(page)
+  end
+
+  defp contract(r, p, next) do
     # A read that advances carries it to the next page, so the last page
     # moves her place.
     advance = if r.advance, do: [{"advance", true}], else: []
 
-    # The read contract (brain#135): the header first, the cut last.
-    page = %{
+    %{
       tool: "book_read",
       path: r.path,
       from: p.from,
-      next: Page.next_from(p.from, p.size, p.total),
+      next: next,
       total: p.total,
       call: [{"slug", r.book.slug}, {"unit", r.unit}] ++ advance
     }
-
-    Page.header(page) <>
-      "\n#{book_head(r.book)}\n#{contents_lines(r.chapters)}\n\n" <>
-      "Chapter #{r.unit}, #{title} (#{r.path}), characters #{p.from} to #{p.from + p.size} of #{p.total}. #{marked_line(r)}\n\n" <>
-      p.text <> Page.cut(page)
   end
+
+  defp unit_title(book, unit),
+    do: book.units |> Enum.zip(book.titles) |> Enum.find_value(fn {u, t} -> u == unit && t end)
 
   defp marked_line(%{marked: :none}), do: "Nothing marked by this page."
 

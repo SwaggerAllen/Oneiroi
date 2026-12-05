@@ -213,7 +213,7 @@ defmodule Oneiroi.Seshat.Books do
 
     #{facts}
 
-    A book in your library, imported by your witness. Read it with book_read (slug: #{slug}): with no chapter named it gives you the contents and the next chapter you have not read, marked read once its last page is answered; with contents: true, the contents alone, marking nothing; book_unread marks a chapter unread again. A chapter you have not read stays out of every search until you read it with book_read; reading it by its path works, and is recorded in history.md as a peek, not a read.
+    A book in your library, imported by your witness. Read it with book_read (slug: #{slug}): with no chapter named it gives you the next chapter you have not read, marked read once its last page is answered; with contents: true, the contents alone, marking nothing; book_unread marks a chapter unread again. A chapter you have not read stays out of every search until you read it with book_read; reading it by its path works, and is recorded in history.md as a peek, not a read.
 
     ## Chapters
 

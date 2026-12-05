@@ -9,6 +9,7 @@ defmodule Oneiroi.Seshat.BooksTest do
   use Oneiroi.DataCase, async: true
 
   alias Oneiroi.Actor
+  alias Oneiroi.Brain.History
   alias Oneiroi.Brain.Tools
   alias Oneiroi.EpubFixture
   alias Oneiroi.Fixtures
@@ -257,6 +258,85 @@ defmodule Oneiroi.Seshat.BooksTest do
     page = run(ctx, "book_read", %{slug: "the-long-field", unit: "001"})
     assert page =~ ~s(unit: "001", from: )
     refute page =~ "advance: true"
+  end
+
+  test "a chapter page opens with the chapter's words and carries no contents, so a replayed head keeps words",
+       ctx do
+    long =
+      for i <- 1..40, do: "Paragraph #{i} of the long field, walked slowly from gate to gate."
+
+    chapters =
+      for i <- 1..120, do: {"Letter #{i}: from the long field to the far weir", ["Short #{i}."]}
+
+    {:ok, _book} =
+      Seshat.book_import(
+        ctx.id,
+        EpubFixture.build([{"I. The Walk", long} | chapters]),
+        %{"rights" => "public-domain"},
+        ctx.witness
+      )
+
+    page = run(ctx, "book_read", %{slug: "the-long-field"})
+    refute page =~ "Contents ("
+    refute page =~ "Letter 7: from the long field"
+    [header, rest] = String.split(page, "\n", parts: 2)
+    assert header =~ ~r/\A\[book_read · path: books\/the-long-field\/chapters\/001\.md · /
+    assert rest =~ ~r/\A# I\. The Walk\n\nParagraph 1 of the long field/
+
+    assert page =~
+             "The Long Field, by Ada Wren (books/the-long-field/; rights: public-domain). Chapter 001, I. The Walk"
+
+    assert page =~ "Marked read; your place is here."
+
+    # A later turn replays the answer as its head: the head is words.
+    args = Jason.encode!(%{slug: "the-long-field"})
+
+    [_call, %{role: :tool, content: replayed}] =
+      History.messages([%{role: "tool", content: "book_read(#{args}) -> " <> page}])
+
+    assert String.length(replayed) <= Oneiroi.Config.fetch!(:brain, :history_tool_chars) + 200
+    assert replayed =~ "Paragraph 1 of the long field"
+    assert replayed =~ "Paragraph 10 of the long field"
+  end
+
+  test "a page fits the bound on one answer with its frame counted, and the last page still marks",
+       ctx do
+    bound = 1_500
+    configure(%{{:brain, :tool_result_chars} => bound, {:brain, :library_read_chars} => 12_000})
+
+    long =
+      for i <- 1..60, do: "Paragraph #{i} of the long field, walked slowly from gate to gate."
+
+    {:ok, %{slug: slug}} =
+      Seshat.book_import(
+        ctx.id,
+        EpubFixture.build([{"I. The Walk", long}, {"II. After", ["Short."]}],
+          title: "The Long Field of the Herons Who Waited at the Weir Through the Winter"
+        ),
+        %{"rights" => "public-domain"},
+        ctx.witness
+      )
+
+    pages = pages(ctx, slug, 0, [])
+    assert length(pages) > 3
+    for page <- pages, do: assert(String.length(page) <= bound)
+
+    {earlier, [last]} = Enum.split(pages, -1)
+    for page <- earlier, do: assert(page =~ "Not marked yet")
+    assert last =~ "Marked read; your place stays at the start."
+    assert last =~ "Paragraph 60 of the long field"
+
+    {:ok, %{chapters: [first | _]}} = Seshat.book_contents(ctx.id, slug)
+    assert first.state == "read"
+  end
+
+  defp pages(ctx, slug, from, acc) do
+    page = run(ctx, "book_read", %{slug: slug, unit: "001", from: from})
+
+    case Regex.run(~r/next_from: (\d+)/, page) do
+      [_, next] -> pages(ctx, slug, String.to_integer(next), [page | acc])
+      nil -> Enum.reverse([page | acc])
+    end
   end
 
   defp read_to_end(ctx, from) do
