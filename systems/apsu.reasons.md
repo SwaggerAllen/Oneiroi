@@ -276,3 +276,6 @@ The standing docs are loaded by every agent session that touches the code and re
 
 ## #56
 The system docs run to a hundred thousand characters, and a session planning a change needs one decision and the few that touch it: loading the doc spends its context on the rest, and a grep finds the id but not the decisions that amend it, the sibling's reason or the code that cites it. The graph is already written in the docs' own forms, so reading it off them is a tool, not a second record that could drift.
+
+## #57
+A screen that needs to say which step or document a refusal named had only the words, and words change. Details already ride on every component error; the envelope dropped them because most hold context no reader should see, so only a site that chose them for its reader sends them.

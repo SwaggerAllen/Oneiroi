@@ -816,3 +816,24 @@ The build is the one moment the PR is in hand, and the person or agent finishing
 
 ## #142
 The throwback is the template's answer to "back to where", and a review without one still has an answer the reviewer knows; asking for it by name, and naming the choices when it is missing, turns a refusal that recited the rule into one that says what to send. A screen that sends a refusal it knows will be refused teaches the reviewer that refusing is broken, so the screen never sends one.
+
+## #143
+The backlog is the house's priority, set by the witness by eye, and each resident should work her highest-priority step that nothing holds back. The weight it replaces counted the next layer's rows and the steps waiting on the task: an accident of how a task was laid out, its second half nearly always zero, and a second order every surface could grow from. Reading only fields that are already there leaves nothing to explain but the fields. Closing an entry is the witness's judgment about what should start, and taking a step is a person's; neither waits on the other, so active work in a closed entry happens, and finishing it costs less than stopping it (#103's drain).
+
+## #144
+A dependency means the whole task cannot start: one step blocked on another task while its siblings ran was never what waiting meant (#81's reason already called it one bit). The wait is information for the order and the selection, not a lock: the people and agents working the queue know things the wait does not, and a move refused because of a wait would turn a priority into a gate nobody chose.
+
+## #145
+A block waiting on a task was the old shape of #144. Making a task wait out of an activity's block would widen one step's stop into the whole task's, so nothing is converted: the few that lived are released as before.
+
+## #146
+`complete (dropped)` read as success; a drop is not a completion, though it releases what waited as one.
+
+## #147
+"What happened to this task" cost a reader five history rows when one line would answer it. The task's own note is overwritten by an archive, so it cannot say why a task was dropped before; each event wrote its own row, and the line reads those.
+
+## #148
+A list that says ready while another holds the step invites a take the queue refuses. Tenure from the take, liveness from the line, each from its own row, keeps a card from claiming what its source cannot know.
+
+## #149
+A screen that parses a refusal's words breaks when the words improve, and a refusal reciting the rule names no check. The kind and site already identify the check; the details let a screen say it its own way without a second parser. The foreign-slug reading is left as it was, the witness to decide.

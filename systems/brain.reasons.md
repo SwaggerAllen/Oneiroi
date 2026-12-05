@@ -1139,3 +1139,9 @@ A fresh run each turn keeps her context in one place, the platform's, the same w
 
 ## #160
 Each question changed what the build would do, and none was the builder's to settle. Answered by the witness the same afternoon: one offline setting because he means to run without fallbacks and a third value was a choice nobody wanted; the exact version because a floating alias let the model change under her without a pin change, which the pin exists to prevent; the usage kept because spend should be legible; and free time priced as an equivalent because a subscription turn costing the ledger nothing would have left her free time unbounded, the one thing its budget line is for.
+
+## #161
+A witness reading the bell asks what to do next, and for the queue the backlog already answers: in its order, the same whoever's bell he opens. Pushes and the check-in count are the rings, and ringing once is #112's rule still.
+
+## #162
+The tools follow the queue's moves: waiting is a task's now, and a field the queue refuses is refused by name rather than dropped, so a resident who sends it learns the move that replaced it.
