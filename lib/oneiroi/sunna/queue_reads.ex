@@ -620,9 +620,11 @@ defmodule Oneiroi.Sunna.QueueReads do
         "complete" ->
           "complete: every layer done or skipped"
 
+        # One archive of an open task wrote both, with one note at one
+        # instant (sunna#120).
         "dropped"
         when not is_nil(archived) and not is_nil(dropped) and
-               dropped.at == archived.at ->
+               dropped.at == archived.at and dropped.note == archived.note ->
           "dropped at archiving: #{dropped.note}"
 
         "dropped" ->

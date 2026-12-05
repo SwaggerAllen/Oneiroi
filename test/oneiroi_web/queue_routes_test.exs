@@ -523,6 +523,33 @@ defmodule OneiroiWeb.QueueRoutesTest do
 
     assert %{"projects" => []} =
              stranger |> signed_in() |> get("/v1/household/queue") |> json_response(200)
+
+    # A refusal to someone outside the household names nothing of this
+    # one's tasks (sunna#149): their own queue has no such task, and the
+    # answer carries no details.
+    {:ok, n} =
+      Oneiroi.Sunna.queue_open_task(
+        ctx.account.id,
+        %{
+          project: "p",
+          slug: "secret",
+          title: "A secret title",
+          outcome: "x",
+          layers: [[%{type: "draft", assignee: "resident:#{ctx.lily.id}", artifact: "design"}]]
+        },
+        ctx.lily_actor
+      )
+
+    for {path, body} <- [
+          {"/v1/household/queue/tasks/#{n}/wait", %{on: n, reason: "x"}},
+          {"/v1/household/queue/tasks/#{n}/activities/#{n}.1/block", %{reason: "x", waits_on: 1}},
+          {"/v1/household/queue/tasks/#{n}/activities/#{n}.1/take", %{}}
+        ] do
+      error = stranger |> signed_in() |> post(path, body) |> json_response(422)
+      refute Map.has_key?(error["error"], "details")
+      refute inspect(error) =~ "secret"
+      refute inspect(error) =~ "design"
+    end
   end
 
   # A doc-to-pr task brought to its build, handed off: `{n, move, named}`,
