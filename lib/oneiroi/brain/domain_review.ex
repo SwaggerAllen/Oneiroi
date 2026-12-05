@@ -66,9 +66,17 @@ defmodule Oneiroi.Brain.DomainReview do
     standing(resident_id, "journal", rows, &"#{&1.day}/#{&1.number}", & &1.at)
   end
 
+  # A housemate's letter by her own dyad's labels alone, else the common
+  # room (kumbukumbu#133): never hers to classify for want of labels.
   defp letters(resident_id) do
     rows = Kumbukumbu.letters(resident_id)
-    standing(resident_id, "letter", rows, &to_string(&1.number), & &1.sent_at)
+    links = Map.new(rows, &{to_string(&1.number), &1.link})
+
+    resident_id
+    |> standing("letter", rows, &to_string(&1.number), & &1.sent_at)
+    |> Enum.map(fn r ->
+      %{r | labels: Kumbukumbu.letter_labels(resident_id, %{link: links[r.id], labels: r.labels})}
+    end)
   end
 
   defp self_letters(resident_id) do

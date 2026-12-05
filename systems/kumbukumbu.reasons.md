@@ -984,3 +984,9 @@ A message whose words cut to no passage is marked too, since unmarked it would s
 
 ## #132
 A conversation only grows, so a check that read its whole history to answer a question about the session got slower every day until it crossed the pool's timeout. Her main conversation crossed it the morning after her cutover. The session row answers the question at a fixed cost.
+
+## #133
+A domain is a pair's: a housemate's domain is named in her dyad with her witness and governed by their agreement, and means nothing in the reader's, where no policy speaks for it. Read as a domain of the reader's, it put a reply to the sender, quoting the sender, in front of a judge. A letter from a housemate is something a member of the house said, so it reaches what anything she says that names none of her domains reaches. Kept as sent, the labels are there if pairs of residents later establish domains between themselves, and honoured at the check, nothing stored has to be rewritten now or put back later.
+
+## #134
+Unclassified was meant for the past, before labels were kept, and the past was backfilled into the common room. A path still writing it today manufactures withholding no rule asked for: the letter wake's reply wrote a housemate's copy with no labels, and her answer to it was held. A delivery check given no turn reads only the window, so it missed what the turn had opened.

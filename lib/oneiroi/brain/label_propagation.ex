@@ -227,11 +227,19 @@ defmodule Oneiroi.Brain.LabelPropagation do
   defp letters(resident_id, from, to) do
     # A sibling's arriving copy is derived too (Scarlett's report #26: a
     # received letter left unclassified taints every reply in its
-    # context): what it kept, the sender's labels, read against the
-    # receiver's agreement, a domain hers does not declare the common room.
+    # context): by her own dyad's labels among those it was sent with,
+    # else the common room (kumbukumbu#133); no turn of hers wrote it.
     for l <- Kumbukumbu.letters(resident_id),
         within?(l.sent_at, from, to),
-        do: letter(l)
+        do: letter(resident_id, l)
+  end
+
+  defp letter(resident_id, l) do
+    base = letter(l)
+
+    if Kumbukumbu.from_sibling?(l),
+      do: Map.put(base, :arriving, Kumbukumbu.letter_labels(resident_id, l)),
+      else: base
   end
 
   defp letter(l),
@@ -277,7 +285,11 @@ defmodule Oneiroi.Brain.LabelPropagation do
 
   defp needle(_none), do: nil
 
-  # A record's direct labels and edges.
+  # A record's direct labels and edges. A housemate's letter as it
+  # counts in her dyad (kumbukumbu#133): no turn of hers, nothing cited.
+  defp base(%{arriving: labels} = r, _ctx),
+    do: %{at: r.at, turn: nil, labels: labels, edges: [], kept: r.kept}
+
   defp base(%{by: by} = r, ctx) when by in ["witness", "platform"],
     do: %{at: r.at, turn: r.turn_ref, labels: [@common], edges: cites(r, ctx), kept: r.kept}
 

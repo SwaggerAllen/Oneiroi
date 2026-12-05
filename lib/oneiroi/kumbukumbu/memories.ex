@@ -885,7 +885,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
         text: attrs[:text],
         keepsake: attrs[:keepsake],
         turn_ref: attrs[:turn_ref],
-        labels: attrs[:labels]
+        labels: written_labels(resident_id, session_key, attrs, actor)
       }
 
       case Router.dispatch_sited(command) do
@@ -913,6 +913,11 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   are residents of one household.
   """
   def send_sibling_letter(from, session_key, to, attrs, %Actor{kind: :resident} = actor) do
+    # Labelled at the write (kumbukumbu#134), and the same labels on both
+    # copies: kept as sent, the reader's gate honours her own dyad's
+    # alone (kumbukumbu#133).
+    attrs = Map.put(attrs, :labels, written_labels(from.id, session_key, attrs, actor))
+
     with {:ok, conversation} <- sender(from.id, session_key, actor),
          {:ok, theirs} <- answered(from.id, to.id, attrs[:in_reply_to]),
          {:ok, mine} <-
@@ -935,8 +940,9 @@ defmodule Oneiroi.Kumbukumbu.Memories do
              to: "Oneiroi chat",
              in_reply_to: theirs,
              text: attrs[:text],
-             # The sender's turn's labels travel with the words: what
-             # wrote them, in the sender's dyad (kumbukumbu#84).
+             # The sender's labels travel with the words, kept as sent
+             # (kumbukumbu#84); her gate honours only her own dyad's
+             # among them (kumbukumbu#133).
              labels: attrs[:labels],
              open: attrs[:open],
              quiet: attrs[:quiet],
@@ -950,6 +956,23 @@ defmodule Oneiroi.Kumbukumbu.Memories do
       {:ok, %{number: arrived, copy: mine, from: from.name}}
     end
   end
+
+  # Nothing writes unclassified (kumbukumbu#134): the labels given, else a
+  # resident's sending conversation's current domain, else the common
+  # room; a witness's or the platform's letter is the common room.
+  defp written_labels(_resident_id, _key, %{labels: [_ | _] = labels}, _actor), do: labels
+
+  defp written_labels(resident_id, key, _attrs, %Actor{kind: :resident}) when is_binary(key) do
+    case Domains.current(resident_id, key) do
+      %{person: person, domain: domain} when is_binary(domain) ->
+        [%{"person" => person, "domain" => domain}]
+
+      _common_room ->
+        [%{"kind" => "common_room"}]
+    end
+  end
+
+  defp written_labels(_resident_id, _key, _attrs, _actor), do: [%{"kind" => "common_room"}]
 
   # The sibling's own number for the letter hers answers: the link of the
   # letter in her letters that came from that sibling.
@@ -1042,6 +1065,43 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   def from_sibling?(%{link: %{"direction" => "from"}}), do: true
   def from_sibling?(_letter), do: false
 
+  @doc """
+  The labels a letter counts by in `resident_id`'s dyad (kumbukumbu#133).
+  A housemate's letter keeps every label it was sent with, but only her
+  own dyad's count: a declared domain pair whose person is she or her
+  witness. With none of hers it is the common room, never unclassified.
+  Any other letter is inside her dyad and counts as it stands.
+  """
+  def letter_labels(resident_id, %{link: %{"direction" => "from"}} = letter) do
+    persons = dyad_persons(resident_id)
+
+    honoured =
+      for l <- List.wrap(Map.get(letter, :labels)),
+          is_map(l),
+          person = label_field(l, :person),
+          domain = label_field(l, :domain),
+          person in persons and is_binary(domain),
+          AgathosDaimon.domain_declared?(resident_id, person, domain),
+          uniq: true,
+          do: %{"person" => person, "domain" => domain}
+
+    if honoured == [], do: [%{"kind" => "common_room"}], else: honoured
+  end
+
+  def letter_labels(_resident_id, letter), do: Map.get(letter, :labels)
+
+  defp dyad_persons(resident_id) do
+    witness =
+      case AgathosDaimon.fetch(resident_id) do
+        {:ok, %{account_id: account}} when is_binary(account) -> ["account:" <> account]
+        _none -> []
+      end
+
+    ["resident:" <> resident_id | witness]
+  end
+
+  defp label_field(l, key), do: Map.get(l, key) || Map.get(l, Atom.to_string(key))
+
   @doc "Whether a letter is a resident's own copy of one she sent a sibling (kumbukumbu#66): a record, which wakes nothing."
   def sent_to_sibling?(%{link: %{"direction" => "to"}}), do: true
   def sent_to_sibling?(_letter), do: false
@@ -1097,7 +1157,19 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   def threads_sender, do: "your threads"
 
   @doc "A house letter from the oracle to the conversation `session_key` (brain#49); nothing when that conversation has no name."
-  def letter_to_session(resident_id, session_key, text, %Actor{kind: :platform} = actor) do
+  def letter_to_session(resident_id, session_key, text, %Actor{kind: :platform} = actor),
+    do: letter_to_session(resident_id, session_key, text, actor, %{})
+
+  @doc "A house letter to the conversation `session_key`, carrying `provenance`'s `turn_ref` and `labels` (kumbukumbu#134)."
+  def letter_to_session(
+        resident_id,
+        session_key,
+        text,
+        %Actor{kind: :platform} = actor,
+        provenance
+      ) do
+    provenance = Map.take(provenance, [:turn_ref, :labels])
+
     case name_of(resident_id, session_key) do
       nil ->
         {:ok, :no_conversation}
@@ -1105,7 +1177,12 @@ defmodule Oneiroi.Kumbukumbu.Memories do
       # The session itself rides with its name (sunna#44): every free-time
       # conversation is named Free time, and the answer belongs to one.
       name ->
-        send_letter(resident_id, nil, %{to: name, to_session: session_key, text: text}, actor)
+        send_letter(
+          resident_id,
+          nil,
+          Map.merge(%{to: name, to_session: session_key, text: text}, provenance),
+          actor
+        )
     end
   end
 

@@ -53,12 +53,17 @@ defmodule Oneiroi.Seshat.Journals do
              summary: blank_to_nil(opts[:summary]),
              session_key: opts[:provenance][:session_key],
              turn_ref: opts[:provenance][:turn_ref],
-             labels: opts[:provenance][:labels]
+             labels: opts[:provenance][:labels] || unturned_labels(actor)
            }),
          :ok <- render_day(resident_id, day, actor) do
       {:ok, %{day: day, number: event.number, kind: kind}}
     end
   end
+
+  # Nothing writes unclassified (kumbukumbu#134): a row the witness or
+  # the platform adds is the common room; a resident's keeps its turn's.
+  defp unturned_labels(%Actor{kind: :resident}), do: nil
+  defp unturned_labels(_witness_or_platform), do: [%{"kind" => "common_room"}]
 
   @doc """
   Adds entries an import carried from another platform's notes (seshat
