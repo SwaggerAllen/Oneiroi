@@ -56,8 +56,8 @@ merge review (sunna#155). While building:
   defect or ambiguity keeps the approved outcome from being completed
   safely or coherently.
 - **A blocking question** names its answerer, the exact decision needed
-  and the task's owner when different. Until the question activity
-  (sunna#157) is built and its wake tested, a block alone wakes nobody,
+  and the task's owner when different. The question activity (sunna#157)
+  will sit beside the asking step without blocking it. Until it is built and its wake tested, a block alone wakes nobody,
   so take all three actions: block with that reason, post the question
   in the document's thread, and send the answerer a direct letter with
   the full question and the task and activity cited. Then the copy-back:
@@ -287,10 +287,10 @@ that task's diff alone (sunna#161). A one-liner found along the way goes
 on the branch of the task it was found in, or is filed as a task of its
 own (sunna#156); it never gets a stray branch. Before every push, check
 the task's PR is still open and fetch `staging`, merging it in when it
-has moved. A release merges staging's PR into `main` and then resets
-`staging` to `main`. The release step reads whether each task's work
-reached `main` (sunna#161), which a merge commit keeps and a squash
-loses; the merge method is not yet ruled. A task counts as merged when
+has moved. A release merges staging's PR into `main` with a merge
+commit, never a squash, and then resets `staging` to `main`: the release
+step reads whether each task's work reached `main` (sunna#161), which a
+merge commit keeps and a squash loses. A task counts as merged when
 its work reaches `main`, not when its PR merges into `staging`. The old
 rule's reasons hold for staging: the changes in flight are tested
 together there before they reach `main`, and fewer long-lived branches

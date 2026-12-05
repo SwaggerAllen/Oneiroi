@@ -390,10 +390,10 @@ browser's back steps through: `task/<n>`, `task/<n>/act/<id>`,
   opening, the reviewing resident chosen there (sunna#150); a task's page
   naming its frozen proposal's pin and the successor documents
   (sunna#152) and a migrated task's class note (sunna#159); an
-  activity's way to ask a blocking question, for its holder, the owner
-  or a witness, naming the answerer and the decision needed, and the
-  question's answer as its finish, sent to the blocked activity's
-  holder (sunna#157); a task's release step,
+  activity's way to ask a question, for its holder, the owner or a
+  witness, naming the answerer and the decision needed, the step left as
+  it was, and the answer as the question's finish, sent back to the
+  asking step's holder and onto its record (sunna#157); a task's release step,
   saying it waits on the release until main contains its work
   (sunna#161), and a review's destination offering staging.
 
