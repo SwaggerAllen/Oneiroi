@@ -851,22 +851,22 @@ An approval pins a revision, and an edit after it moves the head past that revis
 Overloading `deliver` hid the transfer's purpose from the prompt and the screens, and a generic prompt tells the preparer nothing about freezing the pin or where translation discrepancies go. The transfer produces a pull request, so it needs a holder with the repository's tools, which is why it follows the Claude Code handoff. Keeping translation discrepancies out of the system docs keeps those docs one voice and lets the pointer run from proposal to repository, never back.
 
 ## #154
-Two maintained accounts of one feature drift apart, and a reader cannot tell which governs. Once the reviewed documents carry the rules, the frozen proposal is evidence of why, not a second authority.
+Two maintained accounts of one feature drift apart, and a reader cannot tell which governs. The transfer review is not the merge's review, so the build's commits after it leave its approval as it was: it approved the contract, not the code. Once the reviewed documents carry the rules, the frozen proposal is evidence of why, not a second authority.
 
 ## #155
-The transfer diff is written before anything exists, so it is a plan; only the documents in the merged build may claim behavior. Reviewing code and documents together is what keeps the documents honest about what was built.
+The transfer diff is written before anything exists, so it is a plan; only the documents in the merged build may claim behavior. Reviewing code and documents together is what keeps the documents honest about what was built. Making it the merge's review rather than a review beside it keeps one approval at one head: two reviews of one pull request would each settle differently on a merge, and either could be taken for the other.
 
 ## #156
 Asking permission to write down a discovery costs a round trip and usually loses the discovery. A filed task authorizes nothing because the backlog's closed entry and the task's own reviews still stand between it and any build; enlarging the open outcome instead would change what the approval covered.
 
 ## #157
-A block records a stuck step but tells nobody, so a question asked only by blocking waits until someone happens to look. An activity held by the answerer puts the question where her work line, his bell and the queue's own order already look, and makes the answer a recorded move rather than a chat reply nobody can cite.
+A block records a stuck step but tells nobody, so a question asked only by blocking waits until someone happens to look. An activity held by the answerer puts the question where her work line, his bell and the queue's own order already look, and makes the answer a recorded move rather than a chat reply nobody can cite. The answer leaves the block in place because whoever reopens the work should read the answer first; reopening on its own would restart a run that had not seen it.
 
 ## #158
-In source, a block carries a reason and notifies no one but its own holder's count, so until the question activity exists the wake has to be a letter. The copy-back keeps the answer on the task where the work is, and marking it open to the decider's correction stops a builder's paraphrase from becoming the authorization by itself.
+In source, a block carries a reason and notifies no one but its own holder's count, so until the question activity exists the wake has to be a letter. The thread post keeps the question beside the document for everyone reading it, and the letter is the one of the three actions that wakes the answerer. The copy-back keeps the answer on the task where the work is, and marking it open to the decider's correction stops a builder's paraphrase from becoming the authorization by itself.
 
 ## #159
-Each class has a different safe move: work already building would be harmed by a new gate, approved work needs only the transfer, and work still in design can adopt the form cheaply. One note naming the class makes the choice visible without rewriting anyone's work; the owner makes it because she knows where her task stands.
+Each class has a different safe move: work already building would be harmed by a new gate, approved work needs only the transfer, and work still in design can adopt the form cheaply. One note naming the class makes the choice visible without rewriting anyone's work; the owner makes it because she knows where her task stands. An unchanged layer edit would record the note but mark the task forked, which says its layers left its template when they did not, so the note gets a move of its own.
 
 ## #160
 The flow is a guess about what reduces review rounds and builder questions. Measuring a few tasks against recent ones decides whether to keep it, and keeping the numbers off any person keeps them about the process.

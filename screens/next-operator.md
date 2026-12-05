@@ -95,4 +95,4 @@ Not built:
 - Triage's conversion of an opened report into a triage candidate:
   a disposition (duplicate, already delivered, needs investigation,
   accepted as a task), what it names and a note (gaia#66; proposed by
-  task #23's decision transfer).
+  the decision transfer in PR #187).

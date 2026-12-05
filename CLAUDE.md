@@ -56,10 +56,11 @@ code and documents together (sunna#155). While building:
   safely or coherently.
 - **A blocking question** names its answerer, the exact decision needed
   and the task's owner when different. Until the question activity
-  (sunna#157) is built and its wake tested, a block alone wakes nobody:
-  block with that reason, post the question in the document's thread,
-  and send the answerer a direct letter with the full question and the
-  task and activity cited. Copy a letter's answer back onto the task,
+  (sunna#157) is built and its wake tested, a block alone wakes nobody,
+  so take all three actions: block with that reason, post the question
+  in the document's thread, and send the answerer a direct letter with
+  the full question and the task and activity cited. Then the copy-back:
+  copy a letter's answer back onto the task,
   quoted or faithfully summarized with its citation, marked `recorded by
   the builder; subject to the decider's correction`, naming the
   maintained documents it changes; a material correction blocks the work
