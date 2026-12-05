@@ -217,6 +217,37 @@ defmodule Oneiroi.Kumbukumbu.HouseLetterDyadTest do
              )
   end
 
+  test "a letter read whole by its number in the list is noted, and a reply quoting it is checked",
+       ctx do
+    {:ok, free} =
+      Kumbukumbu.open_session(ctx.lily.id, "free_time", "brain", [ctx.witness.id], ctx.andrew)
+
+    say(ctx, ctx.lily, free, "t-rec", "The meeting at noon.", "recovery")
+
+    Tools.run(
+      "letter_send",
+      Jason.encode!(%{to: "Oneiroi chat", text: "Noon, the meeting."}),
+      %{resident_id: ctx.lily.id, session_key: free, turn_ref: "t-x", resident: ctx.lily.actor}
+    )
+
+    own = Enum.find(Kumbukumbu.letters(ctx.lily.id), &(&1.text == "Noon, the meeting."))
+    assert [%{"domain" => "recovery"}] = own.labels
+
+    # Read by its number, not through the inbox (kumbukumbu#134).
+    assert run(ctx.lily, "letter_list", %{number: own.number}, "t-list") =~ "Noon, the meeting."
+
+    assert {:error, %{kind: :kumbukumbu_withheld_by_policy}} =
+             Kumbukumbu.delivery_check(
+               ctx.lily.id,
+               nil,
+               "t-list",
+               Kumbukumbu.audience("person", "resident:" <> ctx.iris.id)
+             )
+
+    run(ctx.lily, "letter_send", %{to: "Iris", text: "Noon, the meeting, as I wrote."}, "t-list")
+    refute Enum.any?(Kumbukumbu.letters(ctx.iris.id), &(&1.text =~ "as I wrote"))
+  end
+
   test "a letter wake's automatic reply carries labels and its turn", ctx do
     run(ctx.iris, "letter_send", %{to: "Lily", text: "Are you coming on Sunday?"}, "t-ask")
     Fake.calls([%{name: "letter_inbox", arguments: %{}}], "Yes, Sunday.", for: ctx.lily.id)

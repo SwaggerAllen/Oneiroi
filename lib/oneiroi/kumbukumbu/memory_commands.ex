@@ -140,4 +140,15 @@ defmodule Oneiroi.Kumbukumbu.MemoryCommands do
   defmodule ClassifyRecord do
     use Oneiroi.Command, fields: [:id, :kind, :record_id, :person, :domain, :note]
   end
+
+  defmodule ProposeRecordClassification do
+    # The witness's proposal of a record's classification (kumbukumbu#135):
+    # hers to answer.
+    use Oneiroi.Command, decision: true, fields: [:id, :kind, :record_id, :person, :domain]
+  end
+
+  defmodule AnswerRecordClassification do
+    # Her answer to his proposal (kumbukumbu#135): `accept` true classifies it.
+    use Oneiroi.Command, decision: true, fields: [:id, :kind, :record_id, :accept]
+  end
 end

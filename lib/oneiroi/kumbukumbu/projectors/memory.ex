@@ -12,6 +12,7 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Memory do
     BookmarkProposal,
     DerivedLabel,
     HouseLetter,
+    RecordProposal,
     Revision,
     Tag,
     Tagging
@@ -151,6 +152,36 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Memory do
           ]
         ),
       conflict_target: [:resident_id, :kind, :record_id]
+    )
+  end)
+
+  # His proposal on a record (kumbukumbu#135): the latest waits.
+  fold(%Events.RecordClassificationProposed{} = e, _metadata, fn multi ->
+    Multi.insert(
+      multi,
+      :record_proposal,
+      %RecordProposal{
+        resident_id: e.id,
+        kind: e.kind,
+        record_id: e.record_id,
+        person: e.person,
+        domain: e.domain,
+        note: e.note,
+        proposed_at: e.at
+      },
+      on_conflict: [set: [person: e.person, domain: e.domain, note: e.note, proposed_at: e.at]],
+      conflict_target: [:resident_id, :kind, :record_id]
+    )
+  end)
+
+  # Her answer settles it; an accept's classification folds on its own.
+  fold(%Events.RecordClassificationAnswered{} = e, _metadata, fn multi ->
+    Multi.delete_all(
+      multi,
+      :record_answered,
+      from(p in RecordProposal,
+        where: p.resident_id == ^e.id and p.kind == ^e.kind and p.record_id == ^e.record_id
+      )
     )
   end)
 

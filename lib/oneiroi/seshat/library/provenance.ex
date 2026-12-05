@@ -4,13 +4,16 @@ defmodule Oneiroi.Seshat.Provenance do
   kumbukumbu#83): what a delivery of the file is decided against. The
   version is found by the words' SHA-256 among the path's written
   versions, so the words delivered are the words the provenance speaks
-  for; a version written before provenance was kept, adopted, moved or
-  written by no turn has none, and its delivery is unproven.
+  for; a version her turn wrote before provenance was kept, or a moved
+  one, has none, and its delivery is unproven. An adopted version, which
+  no turn of hers wrote, is the common room, and a journal day is its
+  rows' labels as they stand (kumbukumbu#134).
   """
 
   alias Oneiroi.Scope
   alias Oneiroi.Seshat.Documents
   alias Oneiroi.Seshat.Error
+  alias Oneiroi.Seshat.Journals
   alias Oneiroi.Seshat.Kinds
   alias Oneiroi.Seshat.Store
   alias Oneiroi.SimaQian.Repos
@@ -63,12 +66,32 @@ defmodule Oneiroi.Seshat.Provenance do
   end
 
   # The written version, its ledger the derived labels' where they were
-  # derived again (kumbukumbu#101): the birth a delivery decides on.
+  # derived again (kumbukumbu#101): the birth a delivery decides on. Two
+  # are read otherwise (kumbukumbu#134): a journal day is its rows'
+  # labels as they stand, so a row reclassified reclassifies its day;
+  # and words no version wrote, only adopted (a file found in her
+  # repository, an import's, a source's originals), are the common room,
+  # no turn of hers having written them.
   defp written(resident_id, path, hash) do
-    resident_id
-    |> Scope.resident(fn -> Store.versions(path) end)
-    |> Enum.find(&(&1.act == "written" and &1.hash == hash))
-    |> derived(resident_id)
+    versions = Scope.resident(resident_id, fn -> Store.versions(path) end)
+
+    version =
+      case Enum.find(versions, &(&1.act == "written" and &1.hash == hash)) do
+        nil -> adopted(versions, hash)
+        written -> derived(written, resident_id)
+      end
+
+    case Journals.day_of(path) do
+      {:ok, day} when version != nil -> %{version | ledger: Journals.day_ledger(resident_id, day)}
+      _other -> version
+    end
+  end
+
+  defp adopted(versions, hash) do
+    case Enum.find(versions, &(&1.act == "adopted" and &1.hash == hash)) do
+      nil -> nil
+      version -> %{version | ledger: Documents.common_room_ledger()}
+    end
   end
 
   defp derived(nil, _resident_id), do: nil

@@ -26,6 +26,11 @@ defmodule Oneiroi.Seshat.Journals do
   # A day's file is rendered from its rows (`Oneiroi.SimaQian.RowsFile`).
   @behaviour Oneiroi.SimaQian.RowsFile
 
+  # Nothing writes unclassified (kumbukumbu#134): a row with no turn to
+  # label from (the witness's, the platform's, an import's, or hers with
+  # none given) is the common room; a resident's tool gives its turn's.
+  @common_room [%{"kind" => "common_room"}]
+
   @headings %{"plan" => "Plan", "note" => "Notes", "todo" => "To do", "wrap" => "Wrap"}
 
   @doc "Adds an entry to a day (today in the resident's zone when nil); opens the day row if the schedule has not; renders the day's file."
@@ -53,17 +58,12 @@ defmodule Oneiroi.Seshat.Journals do
              summary: blank_to_nil(opts[:summary]),
              session_key: opts[:provenance][:session_key],
              turn_ref: opts[:provenance][:turn_ref],
-             labels: opts[:provenance][:labels] || unturned_labels(actor)
+             labels: opts[:provenance][:labels] || @common_room
            }),
          :ok <- render_day(resident_id, day, actor) do
       {:ok, %{day: day, number: event.number, kind: kind}}
     end
   end
-
-  # Nothing writes unclassified (kumbukumbu#134): a row the witness or
-  # the platform adds is the common room; a resident's keeps its turn's.
-  defp unturned_labels(%Actor{kind: :resident}), do: nil
-  defp unturned_labels(_witness_or_platform), do: [%{"kind" => "common_room"}]
 
   @doc """
   Adds entries an import carried from another platform's notes (seshat
@@ -91,7 +91,10 @@ defmodule Oneiroi.Seshat.Journals do
       kind: entry.kind,
       text: entry.text,
       register: nil,
-      imported: true
+      imported: true,
+      # Nothing writes unclassified (kumbukumbu#134): no turn of hers
+      # wrote it, and she or her witness classifies it after.
+      labels: @common_room
     }
 
     with {:ok, _} <- Router.dispatch_sited(command), do: :ok
@@ -465,6 +468,42 @@ defmodule Oneiroi.Seshat.Journals do
 
   defp tail(_day, count, count), do: ""
   defp tail(day, n, _count), do: "\nThe day goes on in `#{part_path(day, n + 1)}`.\n"
+
+  @doc "The day a journal day file (or one of its parts) holds, `{:ok, day}`, or `:error` for any other path."
+  @spec day_of(String.t()) :: {:ok, String.t()} | :error
+  def day_of(path) do
+    case Regex.run(~r"\Ajournal/(\d{4}-\d{2}-\d{2})(?:-\d+)?\.md\z", to_string(path)) do
+      [_, day] -> {:ok, day}
+      _other -> :error
+    end
+  end
+
+  @doc """
+  A day file's labels as a kept ledger (kumbukumbu#134): the union of its
+  rows' labels as they stand (her classification, else the labels
+  pass's, else as kept), read at the check, so a row reclassified
+  reclassifies its day; a row with none is unclassified, and an empty
+  day the common room. The file holds their words, so it holds theirs.
+  """
+  @spec day_ledger(String.t(), String.t()) :: [map()]
+  def day_ledger(resident_id, day) do
+    labels =
+      resident_id
+      |> Oneiroi.Kumbukumbu.with_derived(
+        "journal",
+        Scope.resident(resident_id, fn -> Store.journal_entries(day) end),
+        &"#{&1.day}/#{&1.number}"
+      )
+      |> Enum.flat_map(fn e ->
+        case e.labels do
+          [_ | _] = labels -> labels
+          _none -> [%{"kind" => "unclassified"}]
+        end
+      end)
+      |> Enum.uniq()
+
+    Oneiroi.Kumbukumbu.labels_ledger(if labels == [], do: @common_room, else: labels)
+  end
 
   defp part_path(day, 1), do: Ref.document_path("journal", day)
   defp part_path(day, n), do: "journal/#{day}-#{n}.md"

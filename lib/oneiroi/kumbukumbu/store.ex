@@ -34,6 +34,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
     Message,
     Passage,
     React,
+    RecordProposal,
     RetrievalCount,
     RetrievalUse,
     Revision,
@@ -360,6 +361,11 @@ defmodule Oneiroi.Kumbukumbu.Store do
           select: {d.record_id, d.labels}
         )
       )
+
+  @doc "The witness's classification proposals on her records waiting on her (kumbukumbu#135), oldest first."
+  @spec record_proposals() :: [RecordProposal.t()]
+  def record_proposals,
+    do: Repo.all(from(p in RecordProposal, order_by: [asc: p.proposed_at, asc: p.record_id]))
 
   @doc "The newest `limit` letters' envelopes (kumbukumbu#74): who to whom, when, read by whom; never the words."
   @spec letter_envelopes(pos_integer()) :: [map()]

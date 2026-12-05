@@ -1419,6 +1419,36 @@ defmodule Oneiroi.Kumbukumbu do
     do: Memories.classify_record(resident_id, kind, record_id, class, note, actor)
   )
 
+  @doc "The witness's proposal of a record's classification (kumbukumbu#135); `{person, domain}`, domain nil for the common room."
+  @spec propose_record_classification(
+          String.t(),
+          String.t(),
+          String.t() | integer(),
+          {String.t() | nil, String.t() | nil},
+          String.t() | nil,
+          Oneiroi.Actor.t()
+        ) :: {:ok, map()} | {:error, term()}
+  defexport(propose_record_classification(resident_id, kind, record_id, class, note, actor),
+    do: Memories.propose_record_classification(resident_id, kind, record_id, class, note, actor)
+  )
+
+  @doc "Her answer to his proposal on a record (kumbukumbu#135): accepted, it is her classification."
+  @spec answer_record_classification(
+          String.t(),
+          String.t(),
+          String.t() | integer(),
+          boolean(),
+          String.t() | nil,
+          Oneiroi.Actor.t()
+        ) :: {:ok, map()} | {:error, term()}
+  defexport(answer_record_classification(resident_id, kind, record_id, accept, note, actor),
+    do: Memories.answer_record_classification(resident_id, kind, record_id, accept, note, actor)
+  )
+
+  @doc "The witness's proposals on her records waiting on her (kumbukumbu#135), oldest first."
+  @spec record_proposals(String.t()) :: [map()]
+  defexport(record_proposals(resident_id), do: Memories.record_proposals(resident_id))
+
   @doc "Each domain her messages are in (kumbukumbu#110): `%{person, domain, messages, sessions, first_at, last_at}`."
   @spec domain_pairs(String.t()) :: [map()]
   defexport(domain_pairs(resident_id), do: Memories.domain_pairs(resident_id))

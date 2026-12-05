@@ -175,3 +175,20 @@ defmodule Oneiroi.Kumbukumbu.Store.DerivedLabel do
 
   @type t :: %__MODULE__{}
 end
+
+defmodule Oneiroi.Kumbukumbu.Store.RecordProposal do
+  @moduledoc "The witness's classification proposal on one of her records, waiting on her answer (kumbukumbu#135)."
+  use Ecto.Schema
+  @primary_key false
+  schema "kumbukumbu_record_proposal" do
+    field(:resident_id, :binary_id, primary_key: true)
+    field(:kind, :string, primary_key: true)
+    field(:record_id, :string, primary_key: true)
+    field(:person, :string)
+    field(:domain, :string)
+    field(:note, :string)
+    field(:proposed_at, :utc_datetime_usec)
+  end
+
+  @type t :: %__MODULE__{}
+end

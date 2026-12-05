@@ -65,6 +65,14 @@ defmodule Oneiroi.Kumbukumbu.Errors do
        "a record classified here is a journal row (`<day>/<n>`), a letter or a letter to her next self (its number), and one she has (kumbukumbu#110)",
        remedy:
          "name journal, letter or self_letter and its id; a file is classified with document_classify, a turn's messages with domain_tag"},
+      {:kumbukumbu_record_proposal_invalid,
+       "a record's classification is hers (kumbukumbu#110): the witness proposes one, she answers (kumbukumbu#135)",
+       remedy: "propose from the witness's side; answer from her own turn"},
+      {:kumbukumbu_no_record_proposal,
+       "no classification proposal is waiting on that record (kumbukumbu#135)",
+       remedy: "list what waits with classification_list"},
+      {:kumbukumbu_no_such_record, "she has no record of that kind with that id (kumbukumbu#135)",
+       remedy: "read the id off the record: a journal row as <day>/<n>, a letter by its number"},
       {:kumbukumbu_domain_declared,
        "only a domain the agreement does not declare is recategorized whole (kumbukumbu#110): a declared one moves by agreement",
        remedy:

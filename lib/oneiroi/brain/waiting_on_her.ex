@@ -180,7 +180,8 @@ defmodule Oneiroi.Brain.WaitingOnHer do
     end
   end
 
-  # His proposed classifications of her documents (seshat#103).
+  # His proposed classifications of her documents (seshat#103) and of
+  # her records (kumbukumbu#135).
   defp classifications(resident_id) do
     for d <- Seshat.classification_proposals(resident_id) do
       %Entry{
@@ -191,7 +192,19 @@ defmodule Oneiroi.Brain.WaitingOnHer do
         screen: "library",
         about: %{path: d.path, domain: d.proposed_domain, person: d.proposed_person}
       }
-    end
+    end ++
+      for p <- Kumbukumbu.record_proposals(resident_id) do
+        # His proposed classifications of her records (kumbukumbu#135).
+        %Entry{
+          kind: "classification_proposal",
+          ref: "#{p.kind}/#{p.record_id}",
+          title:
+            "Classify #{String.replace(p.kind, "_", "-")} #{p.record_id} as #{p.domain || "the common room"}",
+          since: p.proposed_at,
+          screen: "memory",
+          about: %{kind: p.kind, id: p.record_id, domain: p.domain, person: p.person}
+        }
+      end
   end
 
   # His house letters no conversation of hers has read: one to a

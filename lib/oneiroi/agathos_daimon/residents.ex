@@ -179,7 +179,9 @@ defmodule Oneiroi.AgathosDaimon.Residents do
       text: text,
       session_key: provenance[:session_key],
       turn_ref: provenance[:turn_ref],
-      labels: provenance[:labels]
+      # Nothing writes unclassified (kumbukumbu#134): with no turn's
+      # labels given, the common room, hers to classify after.
+      labels: provenance[:labels] || [%{"kind" => "common_room"}]
     }
 
     with {:ok, events} <- Router.dispatch_sited(command),

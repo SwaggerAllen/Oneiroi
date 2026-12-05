@@ -119,16 +119,22 @@ defmodule Oneiroi.Brain.Tools.Library do
       ),
       spec(
         "classification_list",
-        "The classifications your witness has proposed for your documents and you have not answered (seshat#103): each path, the domain he proposes (or the common room) and whose life, his note, and when. A proposal classifies nothing until you accept it.",
+        "The classifications your witness has proposed and you have not answered: for your documents (seshat#103), each path, and for your records (kumbukumbu#135: a journal row, a letter, a letter to your next self), each kind and id; the domain he proposes (or the common room) and whose life, his note, and when. A proposal classifies nothing until you accept it.",
         %{},
         [],
         kind: :read
       ),
       spec(
         "classification_answer",
-        "Answer your witness's proposed classification of a document of yours (seshat#103): accept: true makes it your classification, your act, exactly as document_classify would; false declines it and the document stays as it is. note says why, in your words; every answer is kept.",
-        %{path: %{type: "string"}, accept: %{type: "boolean"}, note: %{type: "string"}},
-        [:path, :accept],
+        "Answer your witness's proposed classification of a document of yours (path; seshat#103) or of a record of yours (kind journal, letter or self_letter, and id, as classification_list names it; kumbukumbu#135): accept: true makes it your classification, your act, exactly as document_classify or record_classify would; false declines it and it stays as it is. note says why, in your words; every answer is kept.",
+        %{
+          path: %{type: "string"},
+          kind: %{type: "string", enum: ["journal", "letter", "self_letter"]},
+          id: %{type: "string"},
+          accept: %{type: "boolean"},
+          note: %{type: "string"}
+        },
+        [:accept],
         kind: :write
       )
     ]
@@ -324,13 +330,43 @@ defmodule Oneiroi.Brain.Tools.Library do
 
   # His proposals waiting on her (seshat#103).
   def call("classification_list", _args, turn) do
-    case Seshat.classification_proposals(turn.resident_id) do
+    lines =
+      Enum.map(Seshat.classification_proposals(turn.resident_id), &proposal_line/1) ++
+        Enum.map(Kumbukumbu.record_proposals(turn.resident_id), &record_proposal_line/1)
+
+    case lines do
       [] -> "No classification proposal is waiting on you."
-      rows -> Enum.map_join(rows, "\n", &proposal_line/1)
+      lines -> Enum.join(lines, "\n")
     end
   end
 
-  def call("classification_answer", args, turn) do
+  # A record's proposal (kumbukumbu#135): by its kind and id.
+  def call("classification_answer", %{"kind" => kind} = args, turn)
+      when is_binary(kind) and kind != "" do
+    accept = args["accept"] == true
+    id = args["id"] |> to_string() |> String.trim()
+
+    case Kumbukumbu.answer_record_classification(
+           turn.resident_id,
+           kind,
+           id,
+           accept,
+           args["note"],
+           turn.resident
+         ) do
+      {:ok, %{accepted: true, domain: domain}} ->
+        "Accepted. " <> record_classified_words(kind, id, domain)
+
+      {:ok, _declined} ->
+        "Declined: #{record_words(kind, id)} stays as it was."
+
+      other ->
+        other
+    end
+  end
+
+  def call("classification_answer", %{"path" => path} = args, turn)
+      when is_binary(path) and path != "" do
     accept = args["accept"] == true
 
     case Seshat.answer_classification(
@@ -351,7 +387,30 @@ defmodule Oneiroi.Brain.Tools.Library do
     end
   end
 
+  def call("classification_answer", _args, _turn),
+    do:
+      not_done() <>
+        "name what you answer: path for a document, or kind and id for a record, as classification_list names it."
+
   @doc "A trial's answer to one of its writes: as on success, with nothing run (`Oneiroi.Brain.Tools.trial/3`)."
+  def answered("classification_answer", %{"kind" => kind} = args, turn)
+      when is_binary(kind) and kind != "" do
+    id = args["id"] |> to_string() |> String.trim()
+
+    waiting =
+      Enum.find(
+        Kumbukumbu.record_proposals(turn.resident_id),
+        &(&1.kind == kind and &1.record_id == id)
+      )
+
+    words =
+      if args["accept"] == true,
+        do: "Accepted. " <> record_classified_words(kind, id, waiting && waiting.domain),
+        else: "Declined: #{record_words(kind, id)} stays as it was."
+
+    {words, turn}
+  end
+
   def answered("classification_answer", args, turn) do
     path = library_path(args["path"])
     waiting = Enum.find(Seshat.classification_proposals(turn.resident_id), &(&1.path == path))
@@ -478,6 +537,23 @@ defmodule Oneiroi.Brain.Tools.Library do
   defp marks(%{mode: :trial}), do: [mark: false]
 
   defp marks(_turn), do: []
+
+  defp record_proposal_line(p) do
+    whose = if(String.starts_with?(p.person || "", "resident:"), do: "yours", else: "his")
+    domain = if p.domain, do: "#{p.domain} (#{whose})", else: "the common room"
+    note = if p.note, do: ": \"#{p.note}\"", else: ""
+
+    "#{record_words(p.kind, p.record_id)} (kind #{p.kind}, id #{p.record_id}) → #{domain}, proposed #{local_day(p.proposed_at)}#{note}"
+  end
+
+  defp record_words("journal", id), do: "journal row #{id}"
+  defp record_words("letter", id), do: "letter ##{id}"
+  defp record_words("self_letter", id), do: "letter to your next self ##{id}"
+  defp record_words(kind, id), do: "#{kind} #{id}"
+
+  defp record_classified_words(kind, id, domain),
+    do:
+      "Classified #{record_words(kind, id)} as #{domain || "the common room"}: a delivery of its words, and every record that cites it, is decided by that domain from now on."
 
   defp proposal_line(d) do
     whose =

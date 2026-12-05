@@ -157,6 +157,9 @@ defmodule Oneiroi.Brain.Tools.Letters do
               turn.resident
             )
 
+        # Read whole, so noted into the turn's ledger as the inbox notes
+        # it (kumbukumbu#134), by her own dyad's labels (kumbukumbu#133).
+        read_letters(turn, [letter])
         letter_whole(letter)
     end
   end

@@ -64,7 +64,7 @@ defmodule Oneiroi.Brain.Tools.Documents do
       ),
       spec(
         "document_classify",
-        "Say which domain a document of yours is in: a part of someone's life, as a slug (recovery, business, family), or none for the common room; whose: the witness's life or yours (mine), the witness's by default. A promotion, a publish or a copy of the file to the house is decided by its domain alone (kumbukumbu#85): yours when you have classified it, else the union of what the turn that wrote it held, else unclassified, which no audience past you and your witness takes. Classify an older file as you touch it, and correct one born in a restricted room whose words are not. note says why, in your words; every classification is kept.",
+        "Say which domain a document of yours is in: a part of someone's life, as a slug (recovery, business, family), or none for the common room; whose: the witness's life or yours (mine), the witness's by default. A promotion, a publish or a copy of the file to the house is decided by its domain alone (kumbukumbu#85): yours when you have classified it, else the union of what the turn that wrote it held (the common room for one no turn of yours wrote: your witness's, the platform's, an adopted file; a journal day is its rows'), else unclassified, which no audience past you and your witness takes. Classify an older file as you touch it, and correct one born in a restricted room whose words are not. note says why, in your words; every classification is kept.",
         %{
           path: %{type: "string"},
           domain: %{type: "string"},

@@ -2713,7 +2713,7 @@
     },
     {
       "function": {
-        "description": "Say which domain a document of yours is in: a part of someone's life, as a slug (recovery, business, family), or none for the common room; whose: the witness's life or yours (mine), the witness's by default. A promotion, a publish or a copy of the file to the house is decided by its domain alone (kumbukumbu#85): yours when you have classified it, else the union of what the turn that wrote it held, else unclassified, which no audience past you and your witness takes. Classify an older file as you touch it, and correct one born in a restricted room whose words are not. note says why, in your words; every classification is kept.",
+        "description": "Say which domain a document of yours is in: a part of someone's life, as a slug (recovery, business, family), or none for the common room; whose: the witness's life or yours (mine), the witness's by default. A promotion, a publish or a copy of the file to the house is decided by its domain alone (kumbukumbu#85): yours when you have classified it, else the union of what the turn that wrote it held (the common room for one no turn of yours wrote: your witness's, the platform's, an adopted file; a journal day is its rows'), else unclassified, which no audience past you and your witness takes. Classify an older file as you touch it, and correct one born in a restricted room whose words are not. note says why, in your words; every classification is kept.",
         "name": "document_classify",
         "parameters": {
           "properties": {
@@ -2745,7 +2745,7 @@
     },
     {
       "function": {
-        "description": "The classifications your witness has proposed for your documents and you have not answered (seshat#103): each path, the domain he proposes (or the common room) and whose life, his note, and when. A proposal classifies nothing until you accept it.",
+        "description": "The classifications your witness has proposed and you have not answered: for your documents (seshat#103), each path, and for your records (kumbukumbu#135: a journal row, a letter, a letter to your next self), each kind and id; the domain he proposes (or the common room) and whose life, his note, and when. A proposal classifies nothing until you accept it.",
         "name": "classification_list",
         "parameters": {
           "properties": {},
@@ -2757,12 +2757,23 @@
     },
     {
       "function": {
-        "description": "Answer your witness's proposed classification of a document of yours (seshat#103): accept: true makes it your classification, your act, exactly as document_classify would; false declines it and the document stays as it is. note says why, in your words; every answer is kept.",
+        "description": "Answer your witness's proposed classification of a document of yours (path; seshat#103) or of a record of yours (kind journal, letter or self_letter, and id, as classification_list names it; kumbukumbu#135): accept: true makes it your classification, your act, exactly as document_classify or record_classify would; false declines it and it stays as it is. note says why, in your words; every answer is kept.",
         "name": "classification_answer",
         "parameters": {
           "properties": {
             "accept": {
               "type": "boolean"
+            },
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "journal",
+                "letter",
+                "self_letter"
+              ],
+              "type": "string"
             },
             "note": {
               "type": "string"
@@ -2772,7 +2783,6 @@
             }
           },
           "required": [
-            "path",
             "accept"
           ],
           "type": "object"

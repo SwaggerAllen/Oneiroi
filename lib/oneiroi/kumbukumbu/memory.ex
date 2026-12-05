@@ -31,6 +31,9 @@ defmodule Oneiroi.Kumbukumbu.Memory do
     revision_count: 0,
     letters: %{},
     letter_reads: MapSet.new(),
+    # The witness's classification proposals waiting on her, by
+    # `{kind, record_id}` (kumbukumbu#135).
+    record_proposals: %{},
     # The library's bookmark citations by source (kumbukumbu#53).
     citations: %{}
   ]
@@ -584,6 +587,88 @@ defmodule Oneiroi.Kumbukumbu.Memory do
     end
   end
 
+  # His proposal of a record's classification (kumbukumbu#135): the
+  # witness's alone; the service edge asks whether the record exists.
+  def execute(%__MODULE__{}, %Commands.ProposeRecordClassification{} = c) do
+    cond do
+      c.actor.kind != :witness ->
+        {:error,
+         Error.new(:kumbukumbu_record_proposal_invalid, :kumbukumbu_memory_propose_not_witness,
+           kind: c.kind
+         )}
+
+      c.kind not in Kinds.classifiable() or not is_binary(c.record_id) or c.record_id == "" ->
+        {:error,
+         Error.new(:kumbukumbu_record_kind_invalid, :kumbukumbu_memory_propose_kind, kind: c.kind)}
+
+      not target_ok?(c.person, c.domain) ->
+        {:error,
+         Error.new(:kumbukumbu_domain_invalid, :kumbukumbu_memory_propose_domain,
+           domain: c.domain
+         )}
+
+      true ->
+        %Events.RecordClassificationProposed{
+          actor: c.actor,
+          at: c.at,
+          id: c.id,
+          kind: c.kind,
+          record_id: c.record_id,
+          person: c.domain && c.person,
+          domain: c.domain,
+          note: c.note
+        }
+    end
+  end
+
+  # Her answer (kumbukumbu#135): accepting is her classification, her act.
+  def execute(
+        %__MODULE__{record_proposals: proposals},
+        %Commands.AnswerRecordClassification{} = c
+      ) do
+    case {c.actor.kind, Map.get(proposals, {c.kind, c.record_id})} do
+      {kind, _proposal} when kind != :resident ->
+        {:error,
+         Error.new(:kumbukumbu_record_proposal_invalid, :kumbukumbu_memory_answer_not_resident,
+           kind: c.kind
+         )}
+
+      {_kind, nil} ->
+        {:error,
+         Error.new(:kumbukumbu_no_record_proposal, :kumbukumbu_memory_answer_none,
+           kind: c.kind,
+           record_id: c.record_id
+         )}
+
+      {_kind, proposal} ->
+        answered = %Events.RecordClassificationAnswered{
+          actor: c.actor,
+          at: c.at,
+          id: c.id,
+          kind: c.kind,
+          record_id: c.record_id,
+          accepted: c.accept == true,
+          note: c.note
+        }
+
+        if c.accept == true,
+          do: [
+            answered,
+            %Events.RecordClassified{
+              actor: c.actor,
+              at: c.at,
+              id: c.id,
+              kind: c.kind,
+              record_id: c.record_id,
+              person: proposal.person,
+              domain: proposal.domain,
+              note: c.note
+            }
+          ],
+          else: answered
+    end
+  end
+
   def execute(%__MODULE__{revisions: revisions}, %Commands.AcceptRevision{} = c) do
     case Map.get(revisions, c.number) do
       %{state: :proposed} = r ->
@@ -683,6 +768,17 @@ defmodule Oneiroi.Kumbukumbu.Memory do
   def apply(%__MODULE__{} = m, %Events.UndeclaredDomainsCleared{} = e), do: %{m | id: e.id}
   def apply(%__MODULE__{} = m, %Events.DomainRecategorized{} = e), do: %{m | id: e.id}
   def apply(%__MODULE__{} = m, %Events.RecordClassified{} = e), do: %{m | id: e.id}
+
+  def apply(%__MODULE__{} = m, %Events.RecordClassificationProposed{} = e),
+    do: %{
+      m
+      | id: e.id,
+        record_proposals:
+          Map.put(m.record_proposals, {e.kind, e.record_id}, %{person: e.person, domain: e.domain})
+    }
+
+  def apply(%__MODULE__{} = m, %Events.RecordClassificationAnswered{} = e),
+    do: %{m | record_proposals: Map.delete(m.record_proposals, {e.kind, e.record_id})}
 
   def apply(%__MODULE__{} = m, %Events.RevisionDeclined{} = e),
     do: %{m | revisions: Map.update!(m.revisions, e.number, &%{&1 | state: :declined})}

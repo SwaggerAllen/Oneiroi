@@ -419,6 +419,88 @@ defmodule OneiroiWeb.MemoryController do
         "session_key, anchor_ref, line and note are required"
       )
 
+  operation(:record_classification_proposals,
+    summary:
+      "The witness's classification proposals on her records waiting on her answer (kumbukumbu#135), oldest first: each record's kind and id, the proposed domain (null: the common room) and whose life, his note and when; ids and domains only, never the words",
+    parameters: [id: [in: :path, type: :string]],
+    responses: [
+      ok:
+        {"the proposals waiting", "application/json",
+         %Schema{
+           type: :array,
+           items: %Schema{
+             type: :object,
+             additionalProperties: false,
+             required: [:kind, :id, :domain, :person, :note, :proposed_at],
+             properties: %{
+               kind: %Schema{type: :string, enum: ["journal", "letter", "self_letter"]},
+               id: %Schema{type: :string},
+               domain: %Schema{type: :string, nullable: true},
+               person: %Schema{type: :string, nullable: true},
+               note: %Schema{type: :string, nullable: true},
+               proposed_at: %Schema{type: :string, format: :"date-time"}
+             }
+           }
+         }}
+    ]
+  )
+
+  def record_classification_proposals(conn, %{"id" => id}) do
+    proposals =
+      for p <- Kumbukumbu.record_proposals(id),
+          do: %{
+            kind: p.kind,
+            id: p.record_id,
+            domain: p.domain,
+            person: p.person,
+            note: p.note,
+            proposed_at: p.proposed_at
+          }
+
+    json(conn, proposals)
+  end
+
+  operation(:propose_record_classification,
+    summary:
+      "The witness proposes a classification of one of her records (kumbukumbu#135): a journal row (id `<day>/<n>`), a letter or a letter to her next self (its number); a declared domain, or none for the common room; whose life, his (witness) by default or hers (resident). It classifies nothing until she accepts; the latest proposal for a record replaces the one waiting",
+    parameters: [id: [in: :path, type: :string]],
+    request_body:
+      {"the proposal", "application/json",
+       %Schema{
+         type: :object,
+         required: [:kind, :record_id],
+         properties: %{
+           kind: %Schema{type: :string, enum: ["journal", "letter", "self_letter"]},
+           record_id: %Schema{type: :string},
+           domain: %Schema{type: :string, nullable: true},
+           whose: %Schema{type: :string, enum: ["witness", "resident"]},
+           note: %Schema{type: :string}
+         }
+       }},
+    responses: [ok: {"what was proposed", "application/json", %Schema{type: :object}}]
+  )
+
+  def propose_record_classification(conn, %{"id" => id} = params) do
+    actor = actor(conn)
+    domain = params["domain"] |> to_string() |> String.trim()
+    domain = if domain in ["", "none"], do: nil, else: domain
+
+    person =
+      if params["whose"] == "resident", do: "resident:" <> id, else: "account:" <> actor.id
+
+    case Kumbukumbu.propose_record_classification(
+           id,
+           to_string(params["kind"] || ""),
+           params["record_id"] |> to_string() |> String.trim(),
+           {person, domain},
+           params["note"],
+           actor
+         ) do
+      {:ok, result} -> json(conn, result)
+      other -> respond(conn, other)
+    end
+  end
+
   operation(:tags,
     summary: "The tag set: active, proposed and retired",
     parameters: [id: [in: :path, type: :string]],

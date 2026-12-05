@@ -1327,6 +1327,128 @@ defmodule Oneiroi.Kumbukumbu.Memories do
     end
   end
 
+  @doc """
+  The witness's proposal of a record's classification (kumbukumbu#135):
+  a journal row (`<day>/<n>`), a letter or a letter to her next self,
+  whose life and a declared domain, or the common room (`domain` nil),
+  with his note. It classifies nothing until she accepts.
+  """
+  def propose_record_classification(
+        resident_id,
+        kind,
+        record_id,
+        {person, domain},
+        note,
+        %Actor{} = actor
+      ) do
+    record_id = to_string(record_id)
+
+    with :ok <- declared_target(resident_id, person, domain),
+         :ok <- record_exists(resident_id, kind, record_id),
+         {:ok, _events} <-
+           Router.dispatch_sited(%Commands.ProposeRecordClassification{
+             actor: actor,
+             at: Clock.now(),
+             id: resident_id,
+             kind: kind,
+             record_id: record_id,
+             person: domain && person,
+             domain: domain,
+             note: blank_note(note) || "proposed"
+           }) do
+      {:ok, %{kind: kind, record_id: record_id, person: domain && person, domain: domain}}
+    end
+  end
+
+  @doc "Her answer to his proposal on a record (kumbukumbu#135): accepted, the classification is hers (#110)."
+  def answer_record_classification(resident_id, kind, record_id, accept, note, %Actor{} = actor) do
+    record_id = to_string(record_id)
+
+    waiting =
+      Enum.find(record_proposals(resident_id), &(&1.kind == kind and &1.record_id == record_id))
+
+    with {:ok, _events} <-
+           Router.dispatch_sited(%Commands.AnswerRecordClassification{
+             actor: actor,
+             at: Clock.now(),
+             id: resident_id,
+             kind: kind,
+             record_id: record_id,
+             accept: accept == true,
+             note: blank_note(note) || if(accept == true, do: "accepted", else: "declined")
+           }) do
+      {:ok,
+       %{
+         kind: kind,
+         record_id: record_id,
+         accepted: accept == true,
+         domain: waiting && waiting.domain
+       }}
+    end
+  end
+
+  @doc "The witness's proposals on her records waiting on her (kumbukumbu#135), oldest first."
+  def record_proposals(resident_id),
+    do: Scope.resident(resident_id, fn -> Store.record_proposals() end)
+
+  defp declared_target(_resident_id, _person, nil), do: :ok
+
+  defp declared_target(resident_id, person, domain) do
+    if AgathosDaimon.domain_declared?(resident_id, person, domain),
+      do: :ok,
+      else:
+        {:error,
+         Error.new(:kumbukumbu_domain_undeclared, :kumbukumbu_memories_propose_undeclared,
+           domain: domain,
+           declared: Enum.map(AgathosDaimon.declared_domains(resident_id), & &1.domain)
+         )}
+  end
+
+  # The record a proposal names is hers: a letter is memory's own, a
+  # letter to her next self her aggregate's, a journal row the library's
+  # through the records port (kumbukumbu#127).
+  defp record_exists(resident_id, "letter", id) do
+    if Enum.any?(letters(resident_id), &(to_string(&1.number) == id)),
+      do: :ok,
+      else: no_record("letter", id)
+  end
+
+  defp record_exists(resident_id, "self_letter", id) do
+    if Enum.any?(AgathosDaimon.self_letters(resident_id), &(to_string(&1.number) == id)),
+      do: :ok,
+      else: no_record("self_letter", id)
+  end
+
+  defp record_exists(resident_id, "journal", id) do
+    with [_day, n] <- String.split(id, "/"),
+         {_number, ""} <- Integer.parse(n),
+         :ok <- Config.fetch!(:kumbukumbu, :records).exists(resident_id, "journal", id) do
+      :ok
+    else
+      _absent -> no_record("journal", id)
+    end
+  end
+
+  # Another kind is refused by the aggregate, by name.
+  defp record_exists(_resident_id, _kind, _id), do: :ok
+
+  defp no_record(kind, id),
+    do:
+      {:error,
+       Error.new(:kumbukumbu_no_such_record, :kumbukumbu_memories_propose_record_absent,
+         kind: kind,
+         id: id
+       )}
+
+  defp blank_note(note) when is_binary(note) do
+    case String.trim(note) do
+      "" -> nil
+      trimmed -> trimmed
+    end
+  end
+
+  defp blank_note(_none), do: nil
+
   @doc "The bookmarks a turn's feedback said it used (kumbukumbu#112), by number."
   def feedback_used(resident_id, turn_ref) do
     for "bookmark/" <> n <-
