@@ -275,17 +275,26 @@ way before trusting a local green.
   Oneiroi, or a socket that cannot be had), and keep a slow poll as the
   fallback for a dropped socket.
 
-## One staging branch, one open PR
+## Staging: a pull request per task, one branch for what is in flight
 
-Every change goes on the one open branch and its PR, treated as staging
-(the witness, 2026-11-02, restated 2026-11-27 after three PRs had opened
-at once and two conflicted): never a branch or a PR per feature or per
-fix, a one-liner found along the way included. Separate PRs make merge
-conflicts nobody needs, and each tests its change alone; the staging
-branch tests every change together. Start a new branch, off the latest
-`main`, only once that PR has merged, and grow its description as work
-lands. Before every push, check the PR is still open and fetch `main`,
-merging it in when it has moved.
+The witness's rule (2026-12-05), replacing the one-open-PR rule of
+2026-11-02 and 2026-11-27: `staging` is a branch with one open pull
+request into `main`, always `main` plus the tasks in flight, and never
+long-lived. Each task's work goes on its own branch cut from `staging`
+and opens its pull request into `staging`, so the task's review sees
+that task's diff alone (sunna#161). A one-liner found along the way goes
+on the branch of the task it was found in, or is filed as a task of its
+own (sunna#156); it never gets a stray branch. Before every push, check
+the task's PR is still open and fetch `staging`, merging it in when it
+has moved. A release merges staging's PR into `main` with a merge
+commit, so each task's work can be seen to reach `main`, and then
+`staging` is reset to `main`. A task counts as merged when its work
+reaches `main`, not when its PR merges into `staging`. The old rule's
+reasons hold for staging: the changes in flight are tested together
+there before they reach `main`, and fewer long-lived branches make
+fewer merge conflicts nobody needs. How much work runs in parallel is
+not yet ruled: until it is, one task PR is open into `staging` at a
+time, beside staging's own PR into `main`.
 
 ## Where things actually run
 

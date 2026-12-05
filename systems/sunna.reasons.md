@@ -870,3 +870,6 @@ Each class has a different safe move: work already building would be harmed by a
 
 ## #160
 The flow is a guess about what reduces review rounds and builder questions. Measuring a few tasks against recent ones decides whether to keep it, and keeping the numbers off any person keeps them about the process.
+
+## #161
+One open pull request for everything in flight meant a reviewer of one task read every other task's diff with it. A pull request per task into staging gives each review its own diff, and staging still tests the tasks in flight together before they reach main. Reaching staging is not shipping: a task merged there can still be held back from a release, so the task stays open until main contains its work. Reachability is what GitHub can answer without anyone claiming it, and it holds only when the release keeps the task's commits, which a merge commit does and a squash does not. The release step authorizes nothing (the person merging the release on GitHub does), so it needs no review in front of it and the shape rule is not stretched to fit it.

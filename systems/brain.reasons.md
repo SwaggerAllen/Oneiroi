@@ -1148,3 +1148,6 @@ The tools follow the queue's moves: waiting is a task's now, and a field the que
 
 ## #163
 A question and a conversion are moves on records the platform owns, so they go through the same tools as every other queue or triage move, with refusals that name their check; the triage resident still files nothing, because filing and triaging her own reports would close the loop brain#70 keeps open.
+
+## #164
+The release happens on GitHub between two branches, so whether a task's work is in main is a question only GitHub can answer; asking it each minute, beside the merge watch's existing question, settles the step without a person reporting it. A review named for staging settled by a merge into another base would call a task released that never went through staging.
