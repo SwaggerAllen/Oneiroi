@@ -114,7 +114,15 @@ at `/client/#/r/<slug>/records` (client#30). Built 2026-11-10.
   birth decides, and a proposal of yours waiting on her. Propose a domain
   opens a dropdown of the declared domains and the common room (never
   free text, kumbukumbu#90), whose life when a domain is picked, and a
-  note she reads; it waits on her answer.
+  note she reads; it waits on her answer. A refusal is the server's
+  line, by its check. The same form proposes a classification of a
+  journal row, a letter or a letter to her next self (kumbukumbu#135),
+  under each on the time tab's day, in Mail and the chat's letter
+  wakes, and in her letters to her next self (screen:next-time,
+  screen:next-mail, screen:next-soul); those show the proposal waiting
+  and no classification, since the records do not carry one to the
+  client. None of the three is a record in this tab: a journal day file
+  here is a document, classified as one.
 - **Add a document of yours** (`new`, top of the tree): a name and its
   words, written in your folder, human/<your name>/ (seshat#81), which
   she reads and never edits. The first time, it asks the name you go by

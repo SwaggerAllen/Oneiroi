@@ -37,7 +37,8 @@ The rebuilt client's Chat tab (`design/ui-build.md` P1), at
     wraps, and a wide code block or table scrolls sideways inside its
     message. A letter wake's note shows as the mail threads it carried,
     the same cards as Mail's (kumbukumbu#76, #77; the witness,
-    2026-11-19), her answer in the thread under them. A system line (a wake's note) breaks a long link rather
+    2026-11-19), her answer in the thread under them, each open letter
+    with your classification proposal as in Mail (kumbukumbu#135). A system line (a wake's note) breaks a long link rather
     than widening the conversation.
   - Tool calls collapse to one line.
   - A turn under way shows its step (thinking, or the tool's name) and

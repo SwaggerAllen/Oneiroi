@@ -96,7 +96,10 @@ turn.
     the tally. The row counts those to resolve.
   - Letters to her next self (`letters`): nothing is fetched until you
     choose to; the page says first that reading leaves a receipt she
-    sees, then shows the letters and every receipt.
+    sees, then shows the letters and every receipt. Under each letter, a
+    proposal of yours on its classification (kumbukumbu#135): the one
+    waiting on her, if one is, and Propose a domain, the document
+    viewer's form (screen:next-records).
 - **Between you** (her memory's consents; ui-parity.md's consent
   table). Here rather than Records because these are proposals and
   answers between the two of you about what she holds, not documents,
