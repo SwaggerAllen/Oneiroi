@@ -533,6 +533,27 @@ defmodule Oneiroi.Seshat.Projectors.Library do
       else: multi
   end)
 
+  # A chapter marked unread again (seshat#127): a history row of its own,
+  # the read it takes back kept; her place untouched.
+  fold(%Events.BookUnitUnread{} = e, metadata, fn multi ->
+    Multi.insert(
+      multi,
+      {:book_unread, e.slug},
+      %BookRead{
+        resident_id: e.id,
+        sequence: Map.get(metadata, :event_number, 0),
+        slug: e.slug,
+        unit: e.unit,
+        mode: "unread",
+        advanced: false,
+        via: e.via,
+        at: e.at
+      },
+      on_conflict: :nothing,
+      conflict_target: [:resident_id, :sequence]
+    )
+  end)
+
   fold(%Events.DigestAsked{} = e, _metadata, fn multi ->
     Multi.insert(
       multi,

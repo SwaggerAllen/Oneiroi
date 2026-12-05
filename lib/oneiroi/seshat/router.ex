@@ -5,7 +5,7 @@ defmodule Oneiroi.Seshat.Router do
     prefix: "library-",
     commands: "Oneiroi.Seshat.Commands",
     dispatching:
-      ~w(WriteDocument PublishDocument RegisterKeepsake ArchiveDocument MoveDocument ClassifyDocument ProposeClassification AnswerClassification RemoveDocument AdoptDocument PublishPiece OpenDiscussion NoteKeepsake DispatchOracle AskResearch AnswerResearch FailResearch CommissionExternal AskExternalFetch RecordExternalFetch FailExternalFetch AnswerOracle FailOracle AskDigest AnswerDigest FailDigest ImportBook ReadBookUnit)
+      ~w(WriteDocument PublishDocument RegisterKeepsake ArchiveDocument MoveDocument ClassifyDocument ProposeClassification AnswerClassification RemoveDocument AdoptDocument PublishPiece OpenDiscussion NoteKeepsake DispatchOracle AskResearch AnswerResearch FailResearch CommissionExternal AskExternalFetch RecordExternalFetch FailExternalFetch AnswerOracle FailOracle AskDigest AnswerDigest FailDigest ImportBook ReadBookUnit UnreadBookUnit)
 
   alias Oneiroi.Seshat.Error
 

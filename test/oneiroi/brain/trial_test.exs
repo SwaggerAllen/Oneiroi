@@ -427,6 +427,8 @@ defmodule Oneiroi.Brain.TrialTest do
     {"document_publish", %{path: "writing/herons.md", note: "for the house"}},
     {"household_mute", %{muted: true}},
     {"household_reply", %{thread: "threads/2026-10-26-herons", content: "And again."}},
+    # Her taking a read back (seshat#127): answered, never run.
+    {"book_unread", %{slug: "the-long-field", unit: "001"}},
     {"household_watch", %{thread: "threads/2026-10-26-herons", hours: 24}},
     {"household_sign", %{}},
     {"household_register", %{}},

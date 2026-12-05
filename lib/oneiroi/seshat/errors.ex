@@ -317,6 +317,9 @@ defmodule Oneiroi.Seshat.Errors do
        remedy: "it is at the path named; she reads it with book_read"},
       {:seshat_book_no_such, "no such book, or no such chapter in it (seshat#98)",
        remedy: "book_read with only the book's slug shows its contents and her place in it"},
+      {:seshat_book_not_read,
+       "that chapter is not read on her record, so there is no read to take back (seshat#127)",
+       remedy: "book_read with contents: true shows each chapter's state"},
       {:seshat_book_private,
        "a book and her reading of it stay in her library: no chapter, manifest or history is published or copied to the house; the book itself is shared only by promotion, not built yet (seshat#98)",
        remedy:

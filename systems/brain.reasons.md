@@ -1151,3 +1151,5 @@ A question and a conversion are moves on records the platform owns, so they go t
 
 ## #164
 The release happens on GitHub between two branches, so whether a task's work is in main is a question only GitHub can answer; asking it each minute, beside the merge watch's existing question, settles the step without a person reporting it. A review named for staging settled by a merge into another base would call a task released that never went through staging.
+## #165
+The tool is where the words leave the platform, so it is where the mark can wait for them: a page is the unit a reply carries, and the last page is the first moment the whole chapter has been answered. The next call carries the advance because otherwise a paged chapter read with no unit named would never move her place. Taking a read back is a write of hers, so it is its own tool and a trial does not record it.

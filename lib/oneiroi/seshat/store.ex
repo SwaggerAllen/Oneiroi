@@ -197,7 +197,7 @@ defmodule Oneiroi.Seshat.Store do
   @spec book(String.t()) :: Book.t() | nil
   def book(slug), do: Repo.one(from(b in Book, where: b.slug == ^slug))
 
-  @doc "A book's history, oldest first: every chapter reached, read or peeked at."
+  @doc "A book's history, oldest first: every chapter reached, read or peeked at, or marked unread again."
   @spec book_reads(String.t()) :: [BookRead.t()]
   def book_reads(slug),
     do: Repo.all(from(r in BookRead, where: r.slug == ^slug, order_by: r.sequence))
@@ -205,14 +205,24 @@ defmodule Oneiroi.Seshat.Store do
   @doc """
   Every chapter of hers not read yet, by path (seshat#98, the unread
   floor): what the index keeps out of every search until she reads it.
-  A peek (an exposure row) leaves a chapter dark; only a read lights it.
+  A peek (an exposure row) leaves a chapter dark; only a read lights it,
+  and marking it unread again darkens it (seshat#127): its latest read or
+  unread row decides.
   """
   @spec dark_chapters() :: MapSet.t(String.t())
   def dark_chapters do
     read =
-      Repo.all(
-        from(r in BookRead, where: r.mode == "read", distinct: true, select: {r.slug, r.unit})
+      from(r in BookRead,
+        where: r.mode in ["read", "unread"],
+        order_by: r.sequence,
+        select: {r.slug, r.unit, r.mode}
       )
+      |> Repo.all()
+      |> Enum.reduce(%{}, fn {slug, unit, mode}, latest -> Map.put(latest, {slug, unit}, mode) end)
+      |> Enum.flat_map(fn
+        {key, "read"} -> [key]
+        _unread -> []
+      end)
       |> MapSet.new()
 
     for b <- Repo.all(from(b in Book, select: %{slug: b.slug, units: b.units})),
