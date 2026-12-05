@@ -227,6 +227,12 @@ defmodule Oneiroi.Gaia.Commands do
     use Oneiroi.Command, fields: [:id, :number, :status, :note]
   end
 
+  # A report into a triage candidate (gaia#66).
+  defmodule ConvertFeedback do
+    use Oneiroi.Command,
+      fields: [:id, :number, :disposition, :duplicate_of, :delivered_by, :task, :note]
+  end
+
   # House check-ins (gaia#41, the witness 2026-11-16): the workspace's own
   # clock, the check-ins it keeps, and each day's firing.
   # A house's name for citations (gaia#44): set once, by a witness.

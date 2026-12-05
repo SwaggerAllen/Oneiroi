@@ -361,6 +361,7 @@ defmodule Oneiroi.Brain.TrialTest do
     {"presence_stage", %{item: "p-1", kind: "like"}},
     {"platform_report", %{kind: "bug", body: "the herons tool froze"}},
     {"triage_move", %{number: 1, status: "resolved", note: "fixed"}},
+    {"triage_convert", %{number: 1, disposition: "needs_investigation", note: "looking"}},
     {"oracle_ask", %{questions: [%{question: "the herons?"}]}},
     {"research_ask", %{question: "When do herons fish?"}},
     {"digest_ask", %{}},

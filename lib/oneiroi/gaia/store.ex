@@ -484,7 +484,7 @@ defmodule Oneiroi.Gaia.Store do
   end
 
   defmodule Feedback do
-    @moduledoc "A platform report (gaia#20): a bug or a feature request, its reporter, its words, its status."
+    @moduledoc "A platform report (gaia#20): a bug or a feature request, its reporter, its words, its status, and its triage candidate (gaia#66)."
     use Ecto.Schema
     @primary_key {:id, :string, autogenerate: false}
     schema "gaia_feedback" do
@@ -503,6 +503,14 @@ defmodule Oneiroi.Gaia.Store do
       field(:filed_at, :utc_datetime_usec)
       field(:moved_at, :utc_datetime_usec)
       field(:moved_by, :string)
+      # Its triage candidate (gaia#66), if converted: the latest.
+      field(:candidate_disposition, :string)
+      field(:candidate_duplicate_of, :integer)
+      field(:candidate_delivered_by, :string)
+      field(:candidate_task, :integer)
+      field(:candidate_note, :string)
+      field(:candidate_by, :string)
+      field(:candidate_at, :utc_datetime_usec)
     end
   end
 

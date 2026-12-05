@@ -104,7 +104,7 @@ defmodule OneiroiWeb.FeedbackTest do
     assert_schema(moved, "FeedbackReport", spec)
 
     for row <- ctx.op |> as() |> get("/v1/platform/feedback") |> json_response(200),
-        do: assert_schema(row, "FeedbackReport", spec)
+        do: assert_schema(row, "TriagedReport", spec)
   end
 
   test "a resident files with platform_report; only the triage resident sees and moves the list",
@@ -157,5 +157,130 @@ defmodule OneiroiWeb.FeedbackTest do
            ) =~ "is resolved"
 
     assert Tools.run("platform_report_list", "{}", other) =~ "resolved (built)"
+  end
+
+  # gaia#66: the operator converts a report into a triage candidate; the
+  # operator's reads carry it, the reporter's own list does not.
+  test "the operator converts a report into a triage candidate, read where the report is read",
+       ctx do
+    assert %{"number" => n} =
+             ctx.stranger
+             |> as()
+             |> post("/v1/feedback", %{kind: "bug", body: "The herons card froze."})
+             |> json_response(201)
+
+    convert = fn token, body ->
+      token |> as() |> post("/v1/platform/feedback/#{n}/candidate", body)
+    end
+
+    assert convert.(ctx.stranger, %{disposition: "needs_investigation", note: "x"})
+           |> json_response(403)
+
+    assert %{"error" => %{"kind" => "gaia_triage_delivery_required"}} =
+             convert.(ctx.op, %{disposition: "already_delivered", note: "shipped"})
+             |> json_response(422)
+
+    assert %{"error" => %{"kind" => "gaia_triage_disposition_unknown"}} =
+             convert.(ctx.op, %{disposition: "wontfix", note: "no"}) |> json_response(422)
+
+    assert ctx.op
+           |> as()
+           |> post("/v1/platform/feedback/9999/candidate", %{
+             disposition: "needs_investigation",
+             note: "?"
+           })
+           |> json_response(404)
+
+    assert convert.(ctx.op, %{
+             disposition: "already_delivered",
+             delivered_by: "#187",
+             note: "shipped"
+           })
+           |> response(204)
+
+    spec = OneiroiWeb.ApiSpec.spec()
+
+    assert %{
+             "status" => "new",
+             "candidate" =>
+               %{
+                 "source" => ^n,
+                 "disposition" => "already_delivered",
+                 "delivered_by" => "#187",
+                 "duplicate_of" => nil,
+                 "task" => nil,
+                 "note" => "shipped",
+                 "by" => "witness:" <> _
+               } = candidate
+           } = shown = ctx.op |> as() |> get("/v1/platform/feedback/#{n}") |> json_response(200)
+
+    assert_schema(Map.delete(shown, "failures"), "TriagedReport", spec)
+    refute Enum.any?(Map.values(candidate), &(is_binary(&1) and &1 =~ "herons"))
+
+    for row <- ctx.op |> as() |> get("/v1/platform/feedback") |> json_response(200) do
+      assert_schema(row, "TriagedReport", spec)
+      if row["number"] == n, do: assert(row["candidate"]["disposition"] == "already_delivered")
+    end
+
+    # The reporter's own list does not carry it (reporter visibility is not built).
+    assert [mine] = ctx.stranger |> as() |> get("/v1/me/feedback") |> json_response(200)
+    refute Map.has_key?(mine, "candidate")
+    assert_schema(mine, "FeedbackReport", spec)
+  end
+
+  test "the triage resident converts with triage_convert; every refusal names its check", ctx do
+    other = ctx.turn.(ctx.other.id)
+    lily = ctx.turn.(ctx.lily.id)
+
+    names = fn id -> for %{function: f} <- Tools.definitions_for(id), do: f.name end
+    refute "triage_convert" in names.(ctx.other.id)
+    assert "triage_convert" in names.(ctx.lily.id)
+
+    for body <- ["The herons card froze.", "It froze again."] do
+      assert Tools.run("platform_report", Jason.encode!(%{kind: "bug", body: body}), other) =~
+               "Filed as platform report #"
+    end
+
+    [%{number: second}, %{number: first}] = Oneiroi.Gaia.feedback(%{})
+    run = fn args, turn -> Tools.run("triage_convert", Jason.encode!(args), turn) end
+
+    refused = run.(%{number: first, disposition: "needs_investigation", note: "x"}, other)
+    assert refused =~ "Not done"
+    assert refused =~ "whoever moves reports converts one"
+
+    for {args, says} <- [
+          {%{disposition: "duplicate"}, "no number was given"},
+          {%{disposition: "duplicate", duplicate_of: second}, "Report ##{second} is this one"},
+          {%{disposition: "duplicate", duplicate_of: 999}, "No report #999"},
+          {%{disposition: "already_delivered"}, "the pull request or decision"},
+          {%{disposition: "already_delivered", delivered_by: "last week"},
+           "a pull request (#187 or PR #187) or a decision"},
+          {%{disposition: "accepted_as_task"}, "the house queue task opened for it"},
+          {%{disposition: "fixed"}, "\"fixed\" is no disposition"},
+          {%{disposition: "needs_investigation", task: 3},
+           "Task is not what needs_investigation names"}
+        ] do
+      said = run.(Map.merge(args, %{number: second, note: "why"}), lily)
+      assert said =~ "Not done"
+      assert said =~ says
+    end
+
+    assert run.(
+             %{number: second, disposition: "duplicate", duplicate_of: first, note: "same"},
+             lily
+           ) =~
+             "Report ##{second} is a triage candidate: a duplicate of ##{first}"
+
+    assert run.(
+             %{number: first, disposition: "accepted_as_task", task: "#23", note: "ours"},
+             lily
+           ) =~
+             "accepted as task #23"
+
+    assert %{status: "new", candidate_task: 23} = Oneiroi.Gaia.feedback_report(first)
+
+    listed = Tools.run("triage_list", "{}", lily)
+    assert listed =~ "(triage candidate: a duplicate of ##{first}, by resident:#{ctx.lily.id}"
+    assert listed =~ "(triage candidate: accepted as task #23"
   end
 end
