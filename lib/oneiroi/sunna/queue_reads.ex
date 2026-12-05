@@ -54,28 +54,57 @@ defmodule Oneiroi.Sunna.QueueReads do
   # ---- waiting across tasks (sunna#124) ----
 
   @doc """
-  The house's tasks and what each waits on, for a block's cycle check:
-  `%{known: [number], waits: %{number => [number]}}`, every task's live
-  blocks naming another task, dropped and archived tasks' included, as
-  the household's queue read them before the split.
+  The house's tasks and what each waits on, for a task wait's cycle check
+  (sunna#144): `%{known: [number], waits: %{number => [number]}}`, every
+  task's waits, dropped and archived tasks' included.
   """
   def waits(household_id) do
     Scope.platform(fn ->
       known =
         Repo.all(from(t in S.Task, where: t.household_id == ^household_id, select: t.number))
 
-      blocks =
+      task_waits =
         Repo.all(
-          from(a in S.Activity,
-            where:
-              a.household_id == ^household_id and a.status == "blocked" and
-                not is_nil(a.waits_on),
-            distinct: true,
-            select: {a.task, a.waits_on}
+          from(w in S.TaskWait,
+            where: w.household_id == ^household_id,
+            select: {w.task, w.waits_on}
           )
         )
 
-      %{known: known, waits: Enum.group_by(blocks, &elem(&1, 0), &elem(&1, 1))}
+      %{
+        known: known,
+        waits: Enum.group_by(task_waits, &elem(&1, 0), &elem(&1, 1))
+      }
+    end)
+  end
+
+  @doc """
+  What each task waits on (sunna#144): task number → `[%{number, title,
+  reason, set_by, set_at}]`, for the tasks given, or every task's.
+  """
+  def task_waits(household_id, numbers \\ nil) do
+    Scope.platform(fn ->
+      query =
+        from(w in S.TaskWait,
+          join: t in S.Task,
+          on: t.household_id == w.household_id and t.number == w.waits_on,
+          where: w.household_id == ^household_id,
+          order_by: [w.task, w.waits_on],
+          select:
+            {w.task,
+             %{
+               number: w.waits_on,
+               title: t.title,
+               reason: w.reason,
+               set_by: w.set_by,
+               set_at: w.set_at
+             }}
+        )
+
+      query =
+        if is_list(numbers), do: from([w, _t] in query, where: w.task in ^numbers), else: query
+
+      query |> Repo.all() |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
     end)
   end
 
@@ -328,22 +357,10 @@ defmodule Oneiroi.Sunna.QueueReads do
   end
 
   @doc """
-  Where each open task stands for the lines (sunna#103): task number to
-  `{entry, place in its batch}`, only for entries that are open (the top
-  always is). A line works these in that order.
-  """
-  def open_order(household_id) do
-    for {e, i} <- Enum.with_index(backlog(household_id).entries),
-        e.open,
-        {t, j} <- Enum.with_index(if(e.kind == "batch", do: e.tasks, else: [e.number])),
-        into: %{},
-        do: {t, {i, j}}
-  end
-
-  @doc """
   One task as its page reads it (§2.4): the task, its layers of
-  activities in order, its history oldest first, and what waits on it
-  (activities in other tasks blocked on its completion). Nil when none.
+  activities in order, its history oldest first, its closed line
+  (sunna#147, nil while open), what it waits on and the tasks waiting on
+  it (sunna#144). Nil when none.
   """
   def task(household_id, number) do
     Scope.platform(fn ->
@@ -368,12 +385,14 @@ defmodule Oneiroi.Sunna.QueueReads do
               )
             )
 
-          waiting =
+          waiting_tasks =
             Repo.all(
-              from(a in S.Activity,
-                where:
-                  a.household_id == ^household_id and a.waits_on == ^number and
-                    a.status == "blocked"
+              from(w in S.TaskWait,
+                join: t in S.Task,
+                on: t.household_id == w.household_id and t.number == w.task,
+                where: w.household_id == ^household_id and w.waits_on == ^number,
+                order_by: w.task,
+                select: %{number: w.task, title: t.title, reason: w.reason, set_at: w.set_at}
               )
             )
 
@@ -381,7 +400,9 @@ defmodule Oneiroi.Sunna.QueueReads do
             task: task,
             layers: acts |> Enum.group_by(& &1.layer) |> Enum.sort() |> Enum.map(&elem(&1, 1)),
             history: history,
-            waiting: waiting
+            closed: closed_line(task, history),
+            waits_on: Map.get(task_waits(household_id, [number]), number, []),
+            waiting_tasks: waiting_tasks
           }
       end
     end)
@@ -391,8 +412,10 @@ defmodule Oneiroi.Sunna.QueueReads do
   The activities matching a filter (§2.1): `who` an assignee, "anyone" or
   "unknown"; `views` a list of views (ready, waiting, active, blocked,
   failed, done, skipped); `project` a slug. Each with its task's title,
-  project and number, and, when blocked on a task, that task's title, its
-  next action and whose it is (Scarlett's guard: blockers shown plainly).
+  project and number, grouped by task, layer and position (a list grouped
+  by task makes no claim of order); each carrying its place in the one
+  order and the words for it (sunna#143), what its task waits on
+  (sunna#144), when it was taken (sunna#148) and its holder's line.
   """
   def activities(household_id, filter \\ %{}) do
     Scope.platform(fn ->
@@ -412,14 +435,24 @@ defmodule Oneiroi.Sunna.QueueReads do
         |> by_project(filter[:project])
 
       rows = Repo.all(query)
-      blockers = blockers(household_id, rows)
       lines = lines(rows)
-      Enum.map(rows, fn {a, t} -> card(a, t, blockers) |> Map.put(:line, line_of(a, lines)) end)
+      tasks = rows |> Enum.map(&elem(&1, 0).task) |> Enum.uniq()
+      places = places(household_id)
+      waits = if tasks == [], do: %{}, else: task_waits(household_id, tasks)
+      taken = taken_at(household_id, tasks)
+
+      Enum.map(rows, fn {a, t} ->
+        a
+        |> card(t, Map.get(waits, a.task, []), taken[a.act_id])
+        |> Map.put(:line, line_of(a, lines))
+        |> placed(places)
+      end)
     end)
   end
 
   defp by_who(query, nil), do: query
   defp by_who(query, "anyone"), do: query
+  defp by_who(query, who) when is_list(who), do: from([a, _t] in query, where: a.assignee in ^who)
   defp by_who(query, who), do: from([a, _t] in query, where: a.assignee == ^who)
 
   defp by_views(query, views) when is_list(views) and views != [],
@@ -430,60 +463,127 @@ defmodule Oneiroi.Sunna.QueueReads do
   defp by_project(query, nil), do: query
   defp by_project(query, slug), do: from([_a, t] in query, where: t.project == ^slug)
 
+  # ---- the one order (sunna#143) ----
+
   @doc """
-  **Waiting on me** (§2.2): the viewer's ready activities, reviews among
-  them, ordered blocking-most first (what the next layer holds behind it
-  plus what other tasks wait on its task), then oldest ready first; and,
-  collapsed below, the viewer's not ready (later layer or blocked, each
-  naming what it waits on), and the tasks the viewer owns with their next
-  action.
+  The one order of these cards (sunna#143), as `activities/2` gives them:
+  the ready and active ones a line may be offered, by backlog position,
+  place in the batch, layer, position, oldest ready (none last) and
+  activity id, an active one whose entry is closed after every open entry
+  by the same keys (it drains); the ready ones whose entry is closed,
+  `not_scheduled`, after; and the ready ones whose task waits on another
+  (sunna#144), `waiting`, offered to nobody. Cards in no other view are
+  left out. The filters that choose the cards are the caller's; the order
+  is this alone.
+  """
+  def queue_order(cards) when is_list(cards) do
+    live = Enum.filter(cards, &(&1.view in ["ready", "active"]))
+    {waiting, live} = Enum.split_with(live, &(&1.view == "ready" and &1.task_waits != []))
+    {scheduled, not_scheduled} = Enum.split_with(live, &(&1.order.open or &1.view == "active"))
+
+    %{
+      scheduled: Enum.sort_by(scheduled, &order_key/1),
+      not_scheduled: Enum.sort_by(not_scheduled, &order_key/1),
+      waiting: Enum.sort_by(waiting, &order_key/1)
+    }
+  end
+
+  @doc "`queue_order/1` of the activities a filter gives (`activities/2`)."
+  def queue_order(household_id, filter), do: queue_order(activities(household_id, filter))
+
+  # Open entries first; then, draining, the closed ones' active work; by
+  # the backlog's own position over the whole backlog, a task in no entry
+  # (never seen) last.
+  defp order_key(%{order: o} = c) do
+    {if(o.open, do: 0, else: 1), o.entry || 1_000_000, o.batch_place || 0, c.layer, c.position,
+     ready_key(c.ready_at), act_key(c.act)}
+  end
+
+  defp ready_key(nil), do: {1, 0}
+  defp ready_key(%DateTime{} = at), do: {0, DateTime.to_unix(at, :microsecond)}
+
+  defp act_key(act) do
+    case act |> to_string() |> String.split(".") |> Enum.map(&Integer.parse/1) do
+      [{t, ""}, {k, ""}] -> {t, k}
+      _other -> {0, act}
+    end
+  end
+
+  # Every task's place in the backlog (sunna#103): its entry's index over
+  # the whole backlog, open or closed, its place in its batch (nil when
+  # loose), and whether the entry is open.
+  defp places(household_id) do
+    for {e, i} <- Enum.with_index(backlog(household_id).entries),
+        {t, j} <- Enum.with_index(if(e.kind == "batch", do: e.tasks, else: [e.number])),
+        into: %{},
+        do: {t, %{entry: i, batch_place: if(e.kind == "batch", do: j), open: e.open}}
+  end
+
+  defp placed(c, places) do
+    o = Map.get(places, c.task, %{entry: nil, batch_place: nil, open: false})
+    order = Map.merge(o, %{layer: c.layer, position: c.position})
+    Map.merge(c, %{order: order, explanation: explanation(c, order)})
+  end
+
+  @doc false
+  def explanation(%{view: "ready", task_waits: [_ | _] = on}, _order),
+    do: "waits on " <> Enum.map_join(on, ", ", &"task ##{&1.number}")
+
+  def explanation(%{view: "ready"}, %{open: false}),
+    do: "not scheduled — its backlog entry is closed"
+
+  def explanation(%{view: view}, %{entry: i} = o) when view in ["ready", "active"] do
+    entry = if is_integer(i), do: "backlog ##{i + 1}", else: "not in the backlog"
+    closed = if o.open, do: "", else: " (closed, finishing what is taken)"
+    batch = if is_integer(o.batch_place), do: " · batch place #{o.batch_place + 1}", else: ""
+    "#{entry}#{closed}#{batch} · layer #{o.layer + 1}"
+  end
+
+  def explanation(_card, _order), do: nil
+
+  # When each act was last taken (sunna#148): its latest take row, for
+  # this household and these tasks, unless a reopen, a release or a
+  # return came after it (the take it records is over).
+  defp taken_at(_household_id, []), do: %{}
+
+  defp taken_at(household_id, tasks) do
+    rows =
+      Repo.all(
+        from(h in S.History,
+          where:
+            h.household_id == ^household_id and h.task in ^tasks and not is_nil(h.act_id) and
+              h.what in ["taken", "reopened", "released", "returned to waiting"],
+          order_by: [h.at, h.id],
+          select: {h.act_id, h.what, h.at}
+        )
+      )
+
+    Enum.reduce(rows, %{}, fn
+      {act, "taken", at}, acc -> Map.put(acc, act, at)
+      {act, _over, _at}, acc -> Map.delete(acc, act)
+    end)
+  end
+
+  @doc """
+  **Waiting on me** (§2.2): the viewer's ready and active activities in
+  the one order (sunna#143), reviews among them; then the ready ones whose
+  backlog entry is closed, not scheduled; and, collapsed below, the
+  viewer's not ready (later layer, its task waiting on another, blocked or
+  failed), and the tasks the viewer owns with their next action.
   """
   def waiting_on(household_id, who) do
     mine = activities(household_id, %{who: who})
-    {ready, rest} = Enum.split_with(mine, &(&1.view in ["ready", "active"]))
+    order = queue_order(mine)
 
-    weights = weights(household_id)
-
-    ready =
-      Enum.sort_by(ready, fn c ->
-        {-Map.get(weights, {c.task, c.layer}, 0), c.ready_at || ~U[2100-01-01 00:00:00Z]}
-      end)
-
-    later = Enum.filter(rest, &(&1.view in ["waiting", "blocked", "failed"]))
+    later =
+      Enum.filter(mine, &(&1.view in ["waiting", "blocked", "failed"])) ++ order.waiting
 
     owned =
       for t <- tasks(household_id), t.status == "open", t.owner == who do
         %{task: t, next: next_action(household_id, t)}
       end
 
-    %{ready: ready, later: later, owned: owned}
-  end
-
-  # How much stands behind an activity: the next layer's size, plus the
-  # activities in other tasks blocked on its task.
-  defp weights(household_id) do
-    Scope.platform(fn ->
-      acts =
-        Repo.all(
-          from(a in S.Activity,
-            join: t in S.Task,
-            on: t.household_id == a.household_id and t.number == a.task,
-            where: a.household_id == ^household_id and t.status == "open",
-            select: %{task: a.task, layer: a.layer, waits_on: a.waits_on, status: a.status}
-          )
-        )
-
-      per_layer = Enum.frequencies_by(acts, &{&1.task, &1.layer})
-
-      waits =
-        acts
-        |> Enum.filter(&(&1.status == "blocked" and is_integer(&1.waits_on)))
-        |> Enum.frequencies_by(& &1.waits_on)
-
-      for {{task, layer}, _} <- per_layer, into: %{} do
-        {{task, layer}, Map.get(per_layer, {task, layer + 1}, 0) + Map.get(waits, task, 0)}
-      end
-    end)
+    %{ready: order.scheduled, not_scheduled: order.not_scheduled, later: later, owned: owned}
   end
 
   @doc "A task's next action: the first ready or active activity of its open layer, with whose it is; nil when none."
@@ -501,39 +601,69 @@ defmodule Oneiroi.Sunna.QueueReads do
     end)
   end
 
-  defp blockers(household_id, rows) do
-    numbers =
-      for {a, _t} <- rows,
-          a.status == "blocked",
-          is_integer(a.waits_on),
-          uniq: true,
-          do: a.waits_on
+  # ---- the closed line (sunna#147) ----
 
-    for n <- numbers, t = Repo.get_by(S.Task, household_id: household_id, number: n), into: %{} do
-      {n,
-       %{
-         number: n,
-         title: t.title,
-         project: t.project,
-         status: t.status,
-         next: plain(next_action(household_id, t))
-       }}
+  @doc """
+  A closed task's line (sunna#147), nil while it is open: its outcome,
+  then its archive, each note read from the history row its own event
+  wrote, never the task's latest note (which an archive overwrites).
+  """
+  def closed_line(%{status: "open", archived_at: nil}, _history), do: nil
+
+  def closed_line(%{} = t, history) do
+    latest = fn what -> history |> Enum.filter(&(&1.what == what)) |> List.last() end
+    dropped = latest.("dropped")
+    archived = latest.("archived")
+
+    outcome =
+      case t.status do
+        "complete" ->
+          "complete: every layer done or skipped"
+
+        "dropped"
+        when not is_nil(archived) and not is_nil(dropped) and
+               dropped.at == archived.at ->
+          "dropped at archiving: #{dropped.note}"
+
+        "dropped" ->
+          "dropped: #{dropped && dropped.note}"
+
+        _open ->
+          "open"
+      end
+
+    if archived && t.archived_at,
+      do: "#{outcome} · archived: #{archived.note}",
+      else: outcome
+  end
+
+  @doc "The closed lines of these tasks (sunna#147), by number; none for an open one."
+  def closed_lines(household_id, tasks) do
+    closed = Enum.reject(tasks, &(&1.status == "open" and is_nil(&1.archived_at)))
+
+    if closed == [] do
+      %{}
+    else
+      numbers = Enum.map(closed, & &1.number)
+
+      history =
+        Scope.platform(fn ->
+          Repo.all(
+            from(h in S.History,
+              where:
+                h.household_id == ^household_id and h.task in ^numbers and is_nil(h.act_id) and
+                  h.what in ["dropped", "archived", "completed"],
+              order_by: [h.at, h.id]
+            )
+          )
+        end)
+        |> Enum.group_by(& &1.task)
+
+      for t <- closed, into: %{}, do: {t.number, closed_line(t, Map.get(history, t.number, []))}
     end
   end
 
-  # The blocker's next action as an activity reads everywhere else
-  # (apsu#49): the row's fields, its household left out, and whether its
-  # type is gated.
-  defp plain(nil), do: nil
-
-  defp plain(row),
-    do:
-      row
-      |> Map.from_struct()
-      |> Map.drop([:__meta__, :household_id])
-      |> Map.put(:gated, row.type in QueueGraph.gated_types())
-
-  defp card(a, t, blockers) do
+  defp card(a, t, waits, taken_at) do
     %{
       act: a.act_id,
       task: a.task,
@@ -550,8 +680,7 @@ defmodule Oneiroi.Sunna.QueueReads do
       action: a.action,
       optional: a.optional,
       throwback: a.throwback,
-      waits_on: a.waits_on,
-      blocker: a.waits_on && blockers[a.waits_on],
+      task_waits: Enum.map(waits, &Map.take(&1, [:number, :title])),
       reason: a.reason,
       pin: a.pin,
       approved_pin: a.approved_pin,
@@ -559,6 +688,7 @@ defmodule Oneiroi.Sunna.QueueReads do
       awaiting_merge: a.awaiting_merge,
       note: a.note,
       ready_at: a.ready_at,
+      taken_at: if(a.status == "active", do: taken_at),
       updated_at: a.updated_at,
       task_title: t.title,
       project: t.project,
@@ -603,10 +733,5 @@ defmodule Oneiroi.Sunna.QueueReads do
       q ->
         %{state: "resting", reason: q.rested_reason, since: q.rested_at}
     end
-  end
-
-  @doc "The activities assigned to an assignee that are ready or hold a review for them, for the bell (§2.5)."
-  def for_bell(household_id, who) do
-    activities(household_id, %{who: who, views: ["ready"]})
   end
 end

@@ -170,6 +170,22 @@ defmodule Oneiroi.Sunna.QueueStore do
     @type t :: %__MODULE__{}
   end
 
+  defmodule TaskWait do
+    @moduledoc "A task waiting on another task (sunna#144): the task, the task it waits on, the reason, who set it and when."
+    use Ecto.Schema
+    @primary_key false
+    schema "sunna_queue_task_wait" do
+      field(:household_id, :binary_id, primary_key: true)
+      field(:task, :integer, primary_key: true)
+      field(:waits_on, :integer, primary_key: true)
+      field(:reason, :string)
+      field(:set_by, :string)
+      field(:set_at, :utc_datetime_usec)
+    end
+
+    @type t :: %__MODULE__{}
+  end
+
   defmodule State do
     @moduledoc "The queue's own state: whether the household has cut over (§6.2), and at which commit."
     use Ecto.Schema

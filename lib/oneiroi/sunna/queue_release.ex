@@ -1,39 +1,40 @@
 defmodule Oneiroi.Sunna.QueueRelease do
   @moduledoc """
   What waits on a house queue task is released when it is complete
-  (sunna#125; §1): one process for each household, reading its tasks'
+  (sunna#125, #144): one process for each household, reading its tasks'
   streams (`task-<household_id>-<number>`) in the log's order.
 
-  It keeps what each task's stream cannot see of the others: every
-  activity blocked waiting on another task, and which tasks are complete
-  (done, or dropped, which counts as complete). When a task completes or
-  is dropped it releases every activity waiting on it, in the order of
-  their ids, each on its own task's stream (`ReleaseActivity`, an
-  `ActivityReopened` with `released`, its actor and instant the
-  completion's); and a block naming a task already complete is released
-  at once, its actor and instant the block's. This is what the one
-  aggregate did inside the completing command until the split (#124):
-  the same events, in the same order, after the event that caused them
-  rather than beside it.
+  It keeps what each task's stream cannot see of the others: every task
+  waiting on other tasks, and which tasks are complete (done, or
+  dropped, which counts as complete). When a task completes or is
+  dropped it clears every task's wait on it, in the order of their
+  numbers, each on its own task's stream (`ClearTaskWait`, its actor and
+  instant the completion's); and a wait naming a task already complete
+  is cleared at once, its actor and instant the wait's.
+
+  Blocks recorded naming a task before sunna#145 were released here too
+  (`ReleaseActivity`); none was live at the cutover (0, counted
+  2026-12-04), so that path is gone. Their events still fold on replay
+  in the task's aggregate and the projection, and a stored state of this
+  process that still holds `waiting` decodes with it left out.
 
   Strong, as the projections are: a move returns once this process has
-  handled it, and it handles a completion by dispatching the releases
+  handled it, and it handles a completion by dispatching the clearings
   through `TaskRouter` (the application has no router of its own to
   dispatch returned commands through, `Oneiroi.Commanded`), each waiting
   for the queue's projection (`TaskRouter`'s `consistency_of`), so the
-  move's caller reads the released rows. The releases wait on the
+  move's caller reads the cleared rows. The clearings wait on the
   projection alone, never on this process, which is busy handling the
   event that caused them.
 
   It reads the task streams alone, from the log's start (`start_from:
   :origin`, as every projection does: whenever its subscription is first
-  made, no task event can fall before it and be missed; before the split
-  there were no task streams, so the first read passes over the old log
-  and writes nothing). A household's waits from before the split,
-  on its household stream, are given to it as its starting state when
-  that household's queue is moved to task streams (`QueueRestream`,
-  sunna#126). Its state is written after every event, as Commanded
-  writes a process manager's, and read back on start.
+  made, no task event can fall before it and be missed). A household's
+  completions from before the split, on its household stream, are given
+  to it as its starting state when that household's queue is moved to
+  task streams (`QueueRestream`, sunna#126). Its state is written after
+  every event, as Commanded writes a process manager's, and read back on
+  start.
   """
   # The checkpoint's cadence, as every subscription's (`Oneiroi.Projection`).
   @oneiroi_subscription_opts Application.compile_env(:oneiroi, :subscription_opts, [])
@@ -49,19 +50,19 @@ defmodule Oneiroi.Sunna.QueueRelease do
 
   alias Oneiroi.Sunna.Events.Queue, as: E
   alias Oneiroi.Sunna.QueueCommands, as: C
+  alias Oneiroi.Sunna.QueueGraph
   alias Oneiroi.Sunna.TaskRouter
 
-  # `waiting`: act id → %{task, on}, every activity blocked waiting on
-  # another task; `completed` and `dropped`: the tasks complete each way.
-  defstruct waiting: %{}, completed: [], dropped: []
+  # `task_waits`: task → the tasks it waits on (sunna#144); `completed`
+  # and `dropped`: the tasks complete each way.
+  defstruct task_waits: %{}, completed: [], dropped: []
 
   @followed [
-    E.ActivityBlocked,
     E.ActivityReopened,
-    E.ActivitySkipped,
-    E.ActivitiesReturned,
     E.TaskCompleted,
-    E.TaskDropped
+    E.TaskDropped,
+    E.TaskWaitSet,
+    E.TaskWaitCleared
   ]
 
   @doc "The name its state is kept under in the store, for a household (`QueueRestream`)."
@@ -87,25 +88,28 @@ defmodule Oneiroi.Sunna.QueueRelease do
   end
 
   @doc """
-  The releases an event causes, in order, as commands: a completion's or
-  a drop's every waiter, by act id; a block naming a task already
-  complete, at once (§1).
+  The clearings an event causes, in order, as commands: a completion's or
+  a drop's every waiting task, by number; a wait naming a task already
+  complete, at once (sunna#144).
   """
-  def releases(%__MODULE__{} = s, %E.TaskCompleted{task: n} = e), do: waiters(s, n, "done", e)
-  def releases(%__MODULE__{} = s, %E.TaskDropped{task: n} = e), do: waiters(s, n, "dropped", e)
+  def releases(%__MODULE__{} = s, %E.TaskCompleted{task: n} = e),
+    do: waiting_tasks(s, n, "done", e)
 
-  def releases(%__MODULE__{} = s, %E.ActivityBlocked{waits_on: on} = e) when is_integer(on) do
+  def releases(%__MODULE__{} = s, %E.TaskDropped{task: n} = e),
+    do: waiting_tasks(s, n, "dropped", e)
+
+  def releases(%__MODULE__{} = s, %E.TaskWaitSet{on: on} = e) do
     case how(s, on) do
       nil -> []
-      how -> [release(e.id, e.task, e.act, on, how, e)]
+      how -> [clear(e.id, e.task, on, how, e)]
     end
   end
 
   def releases(%__MODULE__{}, _event), do: []
 
   # Through the task's router itself: the application has no router to
-  # dispatch a returned command through (`Oneiroi.Commanded`). A release
-  # refused, or a dispatch that failed, is passed over so the releases
+  # dispatch a returned command through (`Oneiroi.Commanded`). A clearing
+  # refused, or a dispatch that failed, is passed over so the clearings
   # after it still go, and raised (`failed/2`).
   defp dispatch(command) do
     case TaskRouter.dispatch_sited(command) do
@@ -115,25 +119,25 @@ defmodule Oneiroi.Sunna.QueueRelease do
   end
 
   @doc """
-  A release that was not written (sunna#129): logged, and raised on the
-  operator's queue (apsu#31), once while it is open, keyed by the
-  activity and the task it waited on, saying what still waits and how to
+  A clearing that was not written (sunna#129): logged, and raised on the
+  operator's queue (apsu#31), once while it is open, keyed by the waiting
+  task and the task it waited on, saying what still waits and how to
   free it. Ids only, never content.
   """
   @spec failed(struct(), struct()) :: :ok
-  def failed(command, e) do
+  def failed(%C.ClearTaskWait{} = command, e) do
     Logger.warning(
-      "sunna: a release was not written for #{command.act}",
+      "sunna: a task wait was not cleared for task #{command.task}",
       Oneiroi.Error.metadata(e)
     )
 
     Oneiroi.Apsu.raise_operator_item(
       %{
         what:
-          "A house queue release was not written: activity #{command.act} still waits on task ##{command.of}",
+          "A house queue task wait was not cleared: task ##{command.task} still waits on task ##{command.on}",
         why:
-          "Task ##{command.of} is complete (#{command.how}) in household #{command.id}, and the release manager could not release activity #{command.act} of task ##{command.task} (#{error_kind(e)}). It stays blocked until a person reopens it on its task (sunna#125, #129).",
-        key: "sunna-release-#{command.id}-#{command.act}-#{command.of}"
+          "Task ##{command.on} is complete (#{command.how}) in household #{command.id}, and the release manager could not clear task ##{command.task}'s wait on it (#{error_kind(e)}). It stays waiting until its owner or a witness removes the wait (sunna#144, #129).",
+        key: "sunna-release-wait-#{command.id}-#{command.task}-#{command.on}"
       },
       "platform"
     )
@@ -145,24 +149,20 @@ defmodule Oneiroi.Sunna.QueueRelease do
   defp error_kind(_e), do: "an error"
 
   @impl Commanded.ProcessManagers.ProcessManager
-  def apply(%__MODULE__{} = s, %E.ActivityBlocked{act: act, task: task, waits_on: on})
-      when is_integer(on),
-      do: %{s | waiting: Map.put(s.waiting, act, %{task: task, on: on})}
+  # A finished activity reopened in a completed task opens the task again
+  # (sunna#116).
+  def apply(%__MODULE__{} = s, %E.ActivityReopened{task: task}),
+    do: %{s | completed: List.delete(s.completed, task)}
 
-  def apply(%__MODULE__{} = s, %E.ActivityBlocked{act: act}),
-    do: %{s | waiting: Map.delete(s.waiting, act)}
+  def apply(%__MODULE__{} = s, %E.TaskWaitSet{task: task, on: on}),
+    do: %{s | task_waits: Map.update(s.task_waits, task, [on], &Enum.uniq(&1 ++ [on]))}
 
-  # A reopened activity waits no more; one reopened in a completed task
-  # opens the task again (sunna#116).
-  def apply(%__MODULE__{} = s, %E.ActivityReopened{act: act, task: task}),
-    do: %{s | waiting: Map.delete(s.waiting, act), completed: List.delete(s.completed, task)}
-
-  def apply(%__MODULE__{} = s, %E.ActivitySkipped{act: act}),
-    do: %{s | waiting: Map.delete(s.waiting, act)}
-
-  # Later work back to waiting (sunna#131, #132) waits on no task any more.
-  def apply(%__MODULE__{} = s, %E.ActivitiesReturned{acts: acts}),
-    do: %{s | waiting: Map.drop(s.waiting, List.wrap(acts))}
+  def apply(%__MODULE__{} = s, %E.TaskWaitCleared{task: task, on: on}) do
+    case List.delete(Map.get(s.task_waits, task, []), on) do
+      [] -> %{s | task_waits: Map.delete(s.task_waits, task)}
+      left -> %{s | task_waits: Map.put(s.task_waits, task, left)}
+    end
+  end
 
   def apply(%__MODULE__{} = s, %E.TaskCompleted{task: n}),
     do: %{s | completed: Enum.uniq([n | s.completed])}
@@ -181,30 +181,29 @@ defmodule Oneiroi.Sunna.QueueRelease do
     end
   end
 
-  defp waiters(s, n, how, e) do
-    for {act, %{task: task, on: ^n}} <- Enum.sort(s.waiting),
-        do: release(e.id, task, act, n, how, e)
+  defp waiting_tasks(s, n, how, e) do
+    for {task, ons} <- Enum.sort(s.task_waits), n in ons, do: clear(e.id, task, n, how, e)
   end
 
-  defp release(household_id, task, act, n, how, e),
-    do: %C.ReleaseActivity{
+  defp clear(household_id, task, on, how, e),
+    do: %C.ClearTaskWait{
       actor: e.actor,
       at: e.at,
       id: household_id,
       task: task,
-      act: act,
-      of: n,
-      how: how
+      on: on,
+      how: how,
+      note: QueueGraph.wait_cleared_words(on, task, how)
     }
 end
 
 defimpl Jason.Encoder, for: Oneiroi.Sunna.QueueRelease do
-  # The waits as a list, so no act id becomes an atom on the way back
-  # (`Oneiroi.Sunna.QueueSnapshot`).
+  # The waits as a list, so no task number becomes a key the store reads
+  # back as an atom (`Oneiroi.Sunna.QueueSnapshot`).
   def encode(s, opts) do
     Jason.Encode.map(
       %{
-        waiting: for({act, w} <- Enum.sort(s.waiting), do: Map.put(w, :act, act)),
+        task_waits: for({task, ons} <- Enum.sort(s.task_waits), do: %{task: task, on: ons}),
         completed: Enum.sort(s.completed),
         dropped: Enum.sort(s.dropped)
       },
@@ -214,6 +213,7 @@ defimpl Jason.Encoder, for: Oneiroi.Sunna.QueueRelease do
 end
 
 defimpl Commanded.Serialization.JsonDecoder, for: Oneiroi.Sunna.QueueRelease do
-  def decode(s),
-    do: %{s | waiting: Map.new(s.waiting, &{&1.act, %{task: &1.task, on: &1.on}})}
+  # A state written before sunna#144 has no `task_waits` (and a `waiting`
+  # nothing reads now, sunna#145).
+  def decode(s), do: %{s | task_waits: Map.new(s.task_waits || [], &{&1.task, &1.on})}
 end

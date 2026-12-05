@@ -824,10 +824,10 @@ The backlog is the house's priority, set by the witness by eye, and each residen
 A dependency means the whole task cannot start: one step blocked on another task while its siblings ran was never what waiting meant (#81's reason already called it one bit). The wait is information for the order and the selection, not a lock: the people and agents working the queue know things the wait does not, and a move refused because of a wait would turn a priority into a gate nobody chose.
 
 ## #145
-A block waiting on a task was the old shape of #144. Making a task wait out of an activity's block would widen one step's stop into the whole task's, so nothing is converted: the few that lived are released as before.
+A block waiting on a task was the old shape of #144. Making a task wait out of an activity's block would widen one step's stop into the whole task's, so nothing is converted. The witness counted the live ones in production before the build (0 live at cutover, counted 2026-12-04), so the cutover is hard: keeping a release path, a screen and a second cycle input for rows that do not exist would be code nobody can test against the real thing.
 
 ## #146
-`complete (dropped)` read as success; a drop is not a completion, though it releases what waited as one.
+`complete (dropped)` read as success; a drop is not a completion, though it releases what waited as one. The old words stay where they were written: the record is not edited.
 
 ## #147
 "What happened to this task" cost a reader five history rows when one line would answer it. The task's own note is overwritten by an archive, so it cannot say why a task was dropped before; each event wrote its own row, and the line reads those.

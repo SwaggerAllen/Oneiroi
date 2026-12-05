@@ -75,14 +75,24 @@ defmodule Oneiroi.Sunna.QueueCommands do
   # `waits`: the house's tasks and what each waits on, as the caller read
   # them (`%{known: [n], waits: %{n => [m]}}`, sunna#124), against which a
   # block naming another task is checked for cycles.
+  # A block is a stuck step with its reason; `waits_on` is carried only to
+  # be refused by name (sunna#145).
   defmodule BlockActivity do
-    use Oneiroi.Command, fields: [:id, :task, :act, :reason, :waits_on, :waits]
+    use Oneiroi.Command, fields: [:id, :task, :act, :reason, :waits_on]
   end
 
-  # What waited on task `of`, released by its completion (`how`, done or
-  # dropped): `QueueRelease`'s alone (sunna#125).
-  defmodule ReleaseActivity do
-    use Oneiroi.Command, fields: [:id, :task, :act, :of, :how]
+  # A task set waiting on another task (sunna#144), its owner's or a
+  # witness's, with a reason; `waits` the house's waits as the caller
+  # read them, for the cycle check (sunna#127).
+  defmodule SetTaskWait do
+    use Oneiroi.Command, fields: [:id, :task, :on, :reason, :waits]
+  end
+
+  # A task's wait cleared: by a person (`how` "removed", with a note), or
+  # by the release manager when the task waited on completes or is
+  # dropped (`how` "done" or "dropped").
+  defmodule ClearTaskWait do
+    use Oneiroi.Command, fields: [:id, :task, :on, :how], decision: true
   end
 
   defmodule ReopenActivity do

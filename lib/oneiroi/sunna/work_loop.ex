@@ -409,20 +409,18 @@ defmodule Oneiroi.Sunna.WorkLoop do
   defp mechanical_cards(resident_id) do
     case Oneiroi.Gaia.resident_household(resident_id) do
       %{id: h} ->
-        order = QueueReads.open_order(h)
-
-        h
-        |> QueueReads.waiting_on(her(resident_id))
-        |> Map.fetch!(:ready)
         # Active too: one taken for her line before this (a refusal then
         # handed it to her run) is the platform's again, unless her line
-        # is running it now.
-        |> Enum.filter(&(&1.type == "promote-to-house" and &1.view in ["ready", "active"]))
+        # is running it now. What is open, in the one order (sunna#103,
+        # #143): the backlog decides what moves, a mechanical step as
+        # much as any (the witness, 2026-11-25: "I don't want to promote
+        # regardless of batch").
+        h
+        |> QueueReads.activities(%{who: her(resident_id), views: ["ready", "active"]})
+        |> Enum.filter(&(&1.type == "promote-to-house"))
         |> Enum.reject(&(slot?(&1.artifact) or &1.act == running_act(resident_id)))
-        # What is open, in its order (sunna#103): the backlog decides
-        # what moves, a mechanical step as much as any (the witness,
-        # 2026-11-25: "I don't want to promote regardless of batch").
-        |> in_backlog_order(order)
+        |> QueueReads.queue_order()
+        |> Map.fetch!(:scheduled)
         |> Enum.map(&Map.put(&1, :household, h))
 
       _none ->
@@ -542,22 +540,21 @@ defmodule Oneiroi.Sunna.WorkLoop do
         bound = Config.fetch!(:sunna, :work_runs_an_activity)
         runs = Scope.resident(resident_id, fn -> Store.work_activity_runs() end)
 
-        order = QueueReads.open_order(h)
-
-        # Hers, and her Claude Code's waiting on her handoff (sunna#117).
-        handoffs =
-          h
-          |> QueueReads.waiting_on(Assignee.print(Assignee.claude_code(resident_id)))
-          |> Map.fetch!(:ready)
-          |> Enum.filter(&handoff?(resident_id, &1))
+        # Hers, and her Claude Code's waiting on her handoff (sunna#117),
+        # in the one order (sunna#143): open entries only, a step of hers
+        # already active in a closed one after them (the queue drains), a
+        # step of a task waiting on another never offered (sunna#144).
+        cards =
+          QueueReads.activities(h, %{
+            who: [her(resident_id), Assignee.print(Assignee.claude_code(resident_id))],
+            views: ["ready", "active"]
+          })
 
         {spent, left} =
-          h
-          |> QueueReads.waiting_on(her(resident_id))
-          |> Map.fetch!(:ready)
-          |> Enum.filter(&(&1.view in ["ready", "active"]))
-          |> Kernel.++(handoffs)
-          |> in_backlog_order(order)
+          cards
+          |> Enum.filter(&(&1.assignee == her(resident_id) or handoff?(resident_id, &1)))
+          |> QueueReads.queue_order()
+          |> Map.fetch!(:scheduled)
           |> Enum.split_with(&(Map.get(runs, &1.act, 0) >= bound))
 
         card = List.first(left)
@@ -566,18 +563,6 @@ defmodule Oneiroi.Sunna.WorkLoop do
       _none ->
         {nil, []}
     end
-  end
-
-  # The backlog decides (sunna#103): she works only what is open, in its
-  # order; a step already hers and active on a task since closed finishes
-  # (the queue drains), after the open ones. Ties keep the queue's own
-  # order (blocking-most, then oldest ready).
-  defp in_backlog_order(cards, order) do
-    cards
-    |> Enum.filter(&(Map.has_key?(order, &1.task) or &1.view == "active"))
-    |> Enum.with_index()
-    |> Enum.sort_by(fn {c, i} -> {Map.get(order, c.task, {:closed, 0}), i} end)
-    |> Enum.map(&elem(&1, 0))
   end
 
   # The work session named for what proc'd it (sunna#109): the task by

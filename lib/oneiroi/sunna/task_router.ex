@@ -9,12 +9,13 @@ defmodule Oneiroi.Sunna.TaskRouter do
     aggregate: "Oneiroi.Sunna.QueueTask",
     prefix: "task-",
     by: :identity,
-    # A release is the release manager's (sunna#125): it waits for the
-    # queue's projection alone, never for the manager dispatching it.
-    consistency_of: [{"ReleaseActivity", ["sunna_queue"]}],
+    # A task wait's clearing is the release manager's (sunna#125, #144):
+    # it waits for the queue's projection alone, never for the manager
+    # dispatching it.
+    consistency_of: [{"ClearTaskWait", ["sunna_queue"]}],
     commands: "Oneiroi.Sunna.QueueCommands",
     dispatching:
-      ~w(OpenTask TakeActivity FinishActivity SkipActivity BlockActivity ReopenActivity HandOffActivity SettleMerge FailActivity AssignActivity DecideReview DropTask ArchiveTask FillSlot AttachDocument DetachDocument EditLayers ReleaseActivity MoveToOwnLayer AttachPr)
+      ~w(OpenTask TakeActivity FinishActivity SkipActivity BlockActivity ReopenActivity HandOffActivity SettleMerge FailActivity AssignActivity DecideReview DropTask ArchiveTask FillSlot AttachDocument DetachDocument EditLayers MoveToOwnLayer AttachPr SetTaskWait ClearTaskWait)
 
   alias Oneiroi.Sunna.Error
 

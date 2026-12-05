@@ -196,9 +196,13 @@ defmodule Oneiroi.Sunna.Queues do
         note: note
       })
 
-  @doc "Blocks an activity with a reason, waiting on another task's completion when `waits_on` names it."
-  def block(household_id, task, act, reason, waits_on, %Actor{} = actor) do
-    command = fn ->
+  @doc """
+  Blocks an activity with a reason (sunna#145): a stuck step, cleared by
+  a reopen. A `waits_on` given is carried to be refused by name: a task
+  waits on whole tasks (`set_task_wait/6`).
+  """
+  def block(household_id, task, act, reason, waits_on, %Actor{} = actor),
+    do:
       on_task(household_id, actor, %C.BlockActivity{
         actor: actor,
         at: Clock.now(),
@@ -206,21 +210,43 @@ defmodule Oneiroi.Sunna.Queues do
         task: task,
         act: act,
         reason: reason,
-        waits_on: waits_on,
+        waits_on: waits_on
+      })
+
+  @doc """
+  Sets a task waiting on another task's completion (sunna#144), its
+  owner's or a witness's, with a reason. The house's waits are read and
+  the wait written as one step, one household's at a time across the
+  cluster (sunna#127): two waits set at once that would close a loop are
+  checked one after the other, and the second is refused. The read sees
+  the first: a dispatch returns once the projection has folded it.
+  """
+  def set_task_wait(household_id, task, on, reason, %Actor{} = actor) do
+    :global.trans({{__MODULE__, :waits, household_id}, self()}, fn ->
+      on_task(household_id, actor, %C.SetTaskWait{
+        actor: actor,
+        at: Clock.now(),
+        id: household_id,
+        task: task,
+        on: on,
+        reason: reason,
         waits: QueueReads.waits(household_id)
       })
-    end
-
-    # A block naming another task reads the house's waits and writes its
-    # own as one step, one household's at a time across the cluster
-    # (sunna#127): two blocks made at once that would close a loop are
-    # checked one after the other, and the second is refused, as the one
-    # stream refused it. The read sees the first: a dispatch returns once
-    # the projection has folded it.
-    if is_integer(waits_on),
-      do: :global.trans({{__MODULE__, :waits, household_id}, self()}, command),
-      else: command.()
+    end)
   end
+
+  @doc "Removes a task's wait on another task (sunna#144), its owner's or a witness's, with a note."
+  def clear_task_wait(household_id, task, on, note, %Actor{} = actor),
+    do:
+      on_task(household_id, actor, %C.ClearTaskWait{
+        actor: actor,
+        at: Clock.now(),
+        id: household_id,
+        task: task,
+        on: on,
+        how: "removed",
+        note: note
+      })
 
   @doc "Reopens a blocked or failed activity, or a finished one nothing after has moved past (sunna#116), with a note."
   def reopen(household_id, task, act, note, %Actor{} = actor),

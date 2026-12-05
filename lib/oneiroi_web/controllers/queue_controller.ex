@@ -57,7 +57,7 @@ defmodule OneiroiWeb.QueueController do
           {name, t} <- Sunna.queue_starters(),
           do: %{name: name, title: t.title, layers: t.layers}
         ),
-      tasks: with_documents(h, Enum.map(Sunna.queue_tasks(h), &task/1))
+      tasks: with_documents(h, tasks_with_lines(h, Sunna.queue_tasks(h)))
     })
   end
 
@@ -68,7 +68,7 @@ defmodule OneiroiWeb.QueueController do
 
   operation(:waiting,
     summary:
-      "Waiting on me (§2.2): who's ready activities, reviews among them, blocking-most first and then oldest ready; the later and blocked ones, each naming what it waits on; and the tasks who owns with their next action. `who` defaults to the caller",
+      "Waiting on me (§2.2): who's ready and active activities, reviews among them, in the one order (sunna#143) with each one's place in words; those ready in a closed backlog entry, not scheduled; the later ones, those of a task waiting on another (sunna#144) and the blocked ones; and the tasks who owns with their next action. `who` defaults to the caller",
     parameters: [who: [in: :query, type: :string]],
     responses: [
       ok:
@@ -84,8 +84,9 @@ defmodule OneiroiWeb.QueueController do
     json(conn, %{
       who: who,
       ready: w.ready,
+      not_scheduled: w.not_scheduled,
       later: w.later,
-      owned: Enum.map(w.owned, &%{task: task(&1.task), next: activity(&1.next)})
+      owned: Enum.map(w.owned, &%{task: task(&1.task, %{}), next: activity(&1.next)})
     })
   end
 
@@ -138,9 +139,15 @@ defmodule OneiroiWeb.QueueController do
 
       page ->
         json(conn, %{
-          task: hd(with_documents(conn.assigns.household_id, [task(page.task)])),
+          task:
+            hd(
+              with_documents(conn.assigns.household_id, [
+                task(page.task, %{page.task.number => page.closed})
+              ])
+            ),
           layers: Enum.map(page.layers, fn l -> Enum.map(l, &activity/1) end),
-          waiting: Enum.map(page.waiting, &activity/1),
+          waits_on: Enum.map(page.waits_on, &Map.take(&1, [:number, :title, :reason])),
+          waiting_tasks: Enum.map(page.waiting_tasks, &Map.take(&1, [:number, :title, :reason])),
           history: Enum.map(page.history, &history/1)
         })
     end
@@ -227,7 +234,7 @@ defmodule OneiroiWeb.QueueController do
 
   operation(:move,
     summary:
-      "Moves an activity: take, finish (note, result: an implement's pull request is attached to the merge review after it, sunna#141), skip (note), block (reason, waits_on), reopen (note), own_layer (note: the activity into a new layer of its own directly after it, sunna#131), hand_off (note: a resident's Claude Code activity handed to it, by her or a witness, sunna#117), fail (reason), attach_pr (artifact: a pull request's citation, github:pr/<n> or its address, onto a review whose approval lets a merge, sunna#139), runs_back (note: the witness gives a resident's activity its runs back, sunna#106), assign (assignee, note), or decide a review (outcome approved, changes or declined; pin, return_to, withhold, note)",
+      "Moves an activity: take, finish (note, result: an implement's pull request is attached to the merge review after it, sunna#141), skip (note), block (reason: a stuck step; a task waits on a task by its own wait, sunna#145), reopen (note), own_layer (note: the activity into a new layer of its own directly after it, sunna#131), hand_off (note: a resident's Claude Code activity handed to it, by her or a witness, sunna#117), fail (reason), attach_pr (artifact: a pull request's citation, github:pr/<n> or its address, onto a review whose approval lets a merge, sunna#139), runs_back (note: the witness gives a resident's activity its runs back, sunna#106), assign (assignee, note), or decide a review (outcome approved, changes or declined; pin, return_to, withhold, note)",
     parameters: [
       number: [in: :path, type: :integer],
       act: [in: :path, type: :string],
@@ -347,6 +354,48 @@ defmodule OneiroiWeb.QueueController do
     done(conn, Sunna.queue_drop(conn.assigns.household_id, int(number), p["note"], actor(conn)))
   end
 
+  operation(:task_wait,
+    summary:
+      "Sets the task waiting on another task's completion (sunna#144), its owner's or a witness's: `on` the task and `reason`. While it waits its steps not yet started are offered by no line; it clears by itself when that task is complete or dropped",
+    parameters: [number: [in: :path, type: :integer]],
+    request_body: {"the wait", "application/json", %Schema{type: :object}},
+    responses: [ok: {"done", "application/json", %Schema{type: :object}}]
+  )
+
+  def task_wait(conn, %{"number" => number} = p),
+    do:
+      done(
+        conn,
+        Sunna.queue_task_wait(
+          conn.assigns.household_id,
+          int(number),
+          int(p["on"]),
+          p["reason"],
+          actor(conn)
+        )
+      )
+
+  operation(:task_unwait,
+    summary:
+      "Removes the task's wait on another task (sunna#144), its owner's or a witness's: `on` the task and a `note`",
+    parameters: [number: [in: :path, type: :integer]],
+    request_body: {"the wait", "application/json", %Schema{type: :object}},
+    responses: [ok: {"done", "application/json", %Schema{type: :object}}]
+  )
+
+  def task_unwait(conn, %{"number" => number} = p),
+    do:
+      done(
+        conn,
+        Sunna.queue_task_unwait(
+          conn.assigns.household_id,
+          int(number),
+          int(p["on"]),
+          p["note"],
+          actor(conn)
+        )
+      )
+
   operation(:archive,
     summary:
       "Archives a task made by mistake (sunna#120), with a note: dropped first if open, then out of the backlog, what finished and the task lists",
@@ -455,6 +504,7 @@ defmodule OneiroiWeb.QueueController do
 
   defp apply_move("skip", p, {h, n, act}, a), do: Sunna.queue_skip(h, n, act, p["note"], a)
 
+  # A `waits_on` sent is passed on to be refused by name (sunna#145).
   defp apply_move("block", p, {h, n, act}, a),
     do: Sunna.queue_block(h, n, act, p["reason"], int(p["waits_on"]), a)
 
@@ -520,9 +570,16 @@ defmodule OneiroiWeb.QueueController do
   defp template(t),
     do: %{name: t.name, title: t.title, layers: t.layers["layers"], defined_at: t.defined_at}
 
-  defp task(t),
+  # The tasks with their closed lines (sunna#147).
+  defp tasks_with_lines(h, tasks) do
+    lines = Sunna.queue_closed_lines(h, tasks)
+    Enum.map(tasks, &task(&1, lines))
+  end
+
+  defp task(t, lines),
     do:
-      Map.take(t, [
+      t
+      |> Map.take([
         :number,
         :project,
         :slug,
@@ -542,6 +599,7 @@ defmodule OneiroiWeb.QueueController do
         :archived_at,
         :note
       ])
+      |> Map.put(:closed, Map.get(lines, t.number))
 
   defp activity(nil), do: nil
 
@@ -565,7 +623,6 @@ defmodule OneiroiWeb.QueueController do
         :optional,
         :throwback,
         :imported,
-        :waits_on,
         :reason,
         :pin,
         :approved_pin,

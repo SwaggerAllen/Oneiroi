@@ -47,65 +47,59 @@ defmodule Oneiroi.Sunna.QueueGraphTest do
     end
   end
 
-  describe "blocks across tasks" do
+  describe "waits across tasks (sunna#144)" do
     setup do
-      tasks = %{1 => task(1, [["a"]]), 2 => task(2, [["b"]]), 3 => task(3, [["c"]])}
-
-      acts = %{
-        "a" => act("a", 1, "pending"),
-        "b" => act("b", 2, "pending"),
-        "c" => act("c", 3, "pending")
+      %{
+        tasks: %{1 => task(1, [["a"]]), 2 => task(2, [["b"]]), 3 => task(3, [["c"]])},
+        acts: %{
+          "a" => act("a", 1, "pending"),
+          "b" => act("b", 2, "pending"),
+          "c" => act("c", 3, "pending")
+        }
       }
-
-      %{tasks: tasks, acts: acts}
     end
 
-    test "a block may not name its own task or one that doesn't exist", ctx do
+    defp waiting(tasks, n, on), do: Map.update!(tasks, n, &Map.put(&1, :waits_on, on))
+
+    test "a wait may not name its own task or one that doesn't exist", ctx do
       assert G.block_ok?(ctx.tasks, ctx.acts, 1, 1) == :self
       assert G.block_ok?(ctx.tasks, ctx.acts, 1, 99) == :no_such_task
       assert G.block_ok?(ctx.tasks, ctx.acts, 1, 2) == :ok
     end
 
     test "a two-way loop is refused", ctx do
-      acts = Map.put(ctx.acts, "b", act("b", 2, "blocked", %{waits_on: 1}))
-      assert G.block_ok?(ctx.tasks, acts, 1, 2) == :cycle
+      assert G.block_ok?(waiting(ctx.tasks, 2, [1]), ctx.acts, 1, 2) == :cycle
     end
 
     test "a transitive loop a→b→c→a is refused, at any length", ctx do
-      acts =
-        ctx.acts
-        |> Map.put("b", act("b", 2, "blocked", %{waits_on: 3}))
-        |> Map.put("c", act("c", 3, "blocked", %{waits_on: 1}))
-
-      assert G.block_ok?(ctx.tasks, acts, 1, 2) == :cycle
+      tasks = ctx.tasks |> waiting(2, [3]) |> waiting(3, [1])
+      assert G.block_ok?(tasks, ctx.acts, 1, 2) == :cycle
       # The chain without its last link is fine.
-      acts = Map.put(acts, "c", act("c", 3, "pending"))
+      assert G.block_ok?(waiting(tasks, 3, []), ctx.acts, 1, 2) == :ok
+    end
+
+    test "a block recorded naming a task before sunna#145 is no edge", ctx do
+      acts = Map.put(ctx.acts, "b", act("b", 2, "blocked", %{waits_on: 1}))
       assert G.block_ok?(ctx.tasks, acts, 1, 2) == :ok
     end
 
-    test "completion releases every waiter; dropped releases too", ctx do
-      acts =
-        ctx.acts
-        |> Map.put("b", act("b", 2, "blocked", %{waits_on: 1}))
-        |> Map.put("c", act("c", 3, "blocked", %{waits_on: 1}))
-
-      assert Enum.sort(G.releases(acts, 1)) == ["b", "c"]
-      assert G.releases(acts, 2) == []
-      assert G.complete?(task(1, [["a"]], "dropped"), acts)
+    test "a waiting task's view is still its layers': the wait governs no move", ctx do
+      t = Map.put(task(2, [["b"]]), :waits_on, [1])
+      assert G.task_waits?(t)
+      refute G.task_waits?(task(2, [["b"]]))
+      assert G.view(ctx.acts["b"], t, ctx.acts) == :ready
     end
 
-    test "repeated block and release leaves no stale wait behind", ctx do
-      blocked = Map.put(ctx.acts, "b", act("b", 2, "blocked", %{waits_on: 1}))
-      assert G.releases(blocked, 1) == ["b"]
-      released = Map.put(blocked, "b", act("b", 2, "pending"))
-      assert G.releases(released, 1) == []
-      # Blocked again on the same task, then on another: only the live wait counts.
-      again = Map.put(released, "b", act("b", 2, "blocked", %{waits_on: 3}))
-      assert G.releases(again, 1) == []
-      assert G.releases(again, 3) == ["b"]
-      # And the old edge no longer counts toward a cycle.
-      assert G.block_ok?(ctx.tasks, again, 1, 2) == :ok
-      assert G.block_ok?(ctx.tasks, again, 3, 2) == :cycle
+    test "dropped counts as complete", ctx do
+      assert G.complete?(task(1, [["a"]], "dropped"), ctx.acts)
+    end
+
+    test "a wait's clearing names task numbers alone, and says a drop as a drop" do
+      assert G.wait_cleared_words(1, 2, "done") ==
+               "Task #1 is complete (done), so task #2 no longer waits on it."
+
+      assert G.wait_cleared_words(1, 2, "dropped") ==
+               "Task #1 was dropped, so task #2 no longer waits on it."
     end
   end
 

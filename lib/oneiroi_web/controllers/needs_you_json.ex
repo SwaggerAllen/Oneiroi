@@ -60,6 +60,13 @@ defmodule OneiroiWeb.NeedsYouJSON do
         ref: ref(),
         since: instant(),
         screen: %Schema{type: :string, enum: @needs_you_screens},
+        section: %Schema{
+          type: :string,
+          enum: ["backlog"],
+          nullable: true,
+          description:
+            "The house queue's backlog section (brain#161), in the queue's own order after the time-sorted entries; null for those."
+        },
         long: boolean(),
         about:
           about(
@@ -112,7 +119,18 @@ defmodule OneiroiWeb.NeedsYouJSON do
               task_title: string(),
               project: string(),
               type: string(),
-              artifact: nullable_string()
+              artifact: nullable_string(),
+              place: %Schema{
+                type: :string,
+                nullable: true,
+                description:
+                  "A backlog step's place in the queue's one order, in words (sunna#143)."
+              },
+              rings: %Schema{
+                type: :boolean,
+                description:
+                  "A backlog step's: whether it rings this resident's bell (brain#112, #161); the house's section is on every bell, a step rings on one."
+              }
             },
             "What its kind's source says of it; each key on some kinds alone."
           )

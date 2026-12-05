@@ -109,7 +109,8 @@ defmodule Oneiroi.Brain.Tools do
     contract_safe trial_list trial_account revision_add revision_list revision_accept
     revision_decline report_file queue_list queue_task queue_templates queue_template_define
     queue_project_open queue_task_open queue_task_edit queue_move queue_decide queue_fill_slot
-    queue_task_document queue_drop queue_archive succession_status succession_propose
+    queue_task_document queue_drop queue_archive queue_task_wait succession_status
+    succession_propose
     succession_open succession_decline succession_stop succession_catalog succession_pool
     succession_question succession_tag succession_c0 succession_workspace succession_packet
     succession_panel succession_screen succession_judge succession_results succession_room

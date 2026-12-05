@@ -55,6 +55,8 @@ defmodule Oneiroi.Brain.NeedsYouPushWorker do
         entries =
           for e <- NeedsYou.list(resident_id),
               e.kind != NeedsYou.Notifications.kind(),
+              # A backlog step rings once in the house (brain#161).
+              NeedsYou.Queue.rings?(e),
               do: %{"kind" => e.kind, "ref" => to_string(e.ref)}
 
         Gaia.push_needs_you(account_id, resident_id, entries)

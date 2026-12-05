@@ -40,7 +40,9 @@ defmodule Oneiroi.Seshat.QueueIndex do
   end
 
   @doc false
-  def text(%{task: t, layers: layers, waiting: waiting, history: history}, names) do
+  def text(%{task: t, layers: layers, history: history} = page, names) do
+    closed = Map.get(page, :closed)
+
     """
     ---
     title: #{yaml(t.title)}
@@ -60,12 +62,12 @@ defmodule Oneiroi.Seshat.QueueIndex do
 
     **Done when:** #{t.outcome}
 
-    Project `#{t.project}` · owner #{name(t.owner, names)} · #{t.status}#{open(t)}
-
+    Project `#{t.project}` · owner #{name(t.owner, names)} · #{closed || t.status}#{open(t)}
+    #{waits_text(Map.get(page, :waits_on, []))}
     #{links(t.links)}## Layers
 
     #{Enum.with_index(layers, 1) |> Enum.map_join("\n", &layer(&1, t, names))}
-    #{waiting_text(waiting)}
+    #{waiting_text(Map.get(page, :waiting_tasks, []))}
     ## History
 
     #{Enum.map_join(history, "\n", &history_line(&1, names))}
@@ -100,11 +102,18 @@ defmodule Oneiroi.Seshat.QueueIndex do
   defp pin_text(false), do: ""
   defp pin_text(pin), do: "@#{short(pin)}"
 
+  # What the task waits on, and the tasks waiting on it (sunna#144).
+  defp waits_text([]), do: ""
+
+  defp waits_text(on),
+    do: "\n**Waits on:** " <> Enum.map_join(on, "; ", &"task ##{&1.number} #{&1.title}") <> "\n"
+
   defp waiting_text([]), do: ""
 
   defp waiting_text(waiting),
     do:
-      "\n## Waiting on this task\n\n" <> Enum.map_join(waiting, "\n", &"- `#{&1.act_id}`") <> "\n"
+      "\n## Waiting on this task\n\n" <>
+        Enum.map_join(waiting, "\n", &"- task ##{&1.number} #{&1.title}") <> "\n"
 
   defp history_line(h, names) do
     who = name("#{h.actor_kind}:#{h.actor_id}", names)

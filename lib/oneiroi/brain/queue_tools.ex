@@ -36,7 +36,7 @@ defmodule Oneiroi.Brain.QueueTools do
     [
       spec(
         "queue_list",
-        "The house queue (sunna#80): what waits on you, ready first (reviews among them), ordered by how much stands behind each, then what is yours in a later layer or blocked (each naming what it waits on), then the tasks you own with their next action. who widens it: \"anyone\", \"unknown\", or a member as resident:<id> / witness:<id>; status narrows it (ready, waiting, active, blocked, failed); project one project's. Your witness reads the same queue on his Work screen.",
+        "The house queue (sunna#80): what waits on you, ready first (reviews among them), in the queue's one order (sunna#143: backlog position, place in its batch, layer, position, oldest ready), each saying its place; then what is ready in a closed backlog entry, not scheduled; then what is yours in a later layer, in a task waiting on another task, or blocked (each naming what it waits on); then the tasks you own with their next action. who widens it: \"anyone\", \"unknown\", or a member as resident:<id> / witness:<id>; status narrows it (ready, waiting, active, blocked, failed); project one project's. Your witness reads the same queue on his Work screen.",
         %{
           who: %{type: "string"},
           status: %{type: "string"},
@@ -48,7 +48,7 @@ defmodule Oneiroi.Brain.QueueTools do
       ),
       spec(
         "queue_task",
-        "One task of the house queue: its outcome, owner and index document, its layers in order (each activity's id, verb, assignee, status, artifact and pins, the open layer marked), what waits on it, and its history.",
+        "One task of the house queue: what happened to it when it is closed (sunna#147), its outcome, owner and index document, the tasks it waits on and the tasks waiting on it (sunna#144), its layers in order (each activity's id, verb, assignee, status, artifact and pins, the open layer marked), and its history.",
         %{task: %{type: "integer"}},
         [:task],
         kind: :read,
@@ -122,7 +122,7 @@ defmodule Oneiroi.Brain.QueueTools do
       ),
       spec(
         "queue_move",
-        "Move an activity of the house queue (task and act, as 12 and \"12.3\"): take (you are on it), finish (with note; result a citation of what it made: an implement's pull request, github:pr/<n> or its address, is attached to the merge review after it that names none, sunna#141), skip (explicitly, with note: an optional activity, or any in a task you own; never a review in front of a gated activity still to run), block (reason, and waits_on a task number when it waits on that task's completion: it clears by itself when that task is done or dropped), reopen (a blocked or failed one, or a done or skipped one while nothing in a later layer has finished or been decided, with note: what was taken, blocked or failed after it goes back to waiting, sunna#132), own_layer (in a task you own: the activity out of its layer into a new layer of its own directly after it, the later layers shifting down, while it is not done and nothing after it has finished or been decided; what was taken, blocked or failed after it goes back to waiting, its runs starting over, and the activity itself, skipped, failed, blocked or taken, opens again; note required, sunna#131), hand_off (your Claude Code's activity, once you have written it what it needs: a letter to claude-code citing the task and its document; note says what you handed, sunna#117), fail (reason says what failed; it keeps its place; a block or fail always records, and a reason the house may not hear goes to your Oneiroi chat instead, the house reading only that it is kept between you and your witness, brain#118), attach_pr (artifact: a pull request's citation, github:pr/<n> or its address, onto a review whose approval lets a merge, in place of whatever it named; one approved and waiting on a merge it cannot see settles once its pull request has merged, sunna#139) or assign (assignee: a member, a resident's Claude Code as claude-code:<her id>, or unknown; an implement goes only to the Claude Code of a resident who has one attached). A promote-to-house activity finishes by household_promote with its task and act, never here. Reviews are decided with queue_decide.",
+        "Move an activity of the house queue (task and act, as 12 and \"12.3\"): take (you are on it), finish (with note; result a citation of what it made: an implement's pull request, github:pr/<n> or its address, is attached to the merge review after it that names none, sunna#141), skip (explicitly, with note: an optional activity, or any in a task you own; never a review in front of a gated activity still to run), block (reason: a stuck step, cleared by a reopen; a task waiting on another task is queue_task_wait, never a block, sunna#145), reopen (a blocked or failed one, or a done or skipped one while nothing in a later layer has finished or been decided, with note: what was taken, blocked or failed after it goes back to waiting, sunna#132), own_layer (in a task you own: the activity out of its layer into a new layer of its own directly after it, the later layers shifting down, while it is not done and nothing after it has finished or been decided; what was taken, blocked or failed after it goes back to waiting, its runs starting over, and the activity itself, skipped, failed, blocked or taken, opens again; note required, sunna#131), hand_off (your Claude Code's activity, once you have written it what it needs: a letter to claude-code citing the task and its document; note says what you handed, sunna#117), fail (reason says what failed; it keeps its place; a block's or a fail's reason meets the house's policies as any write does, and one the house may not hear refuses the move as withheld: say it in words the house may read, or in your Oneiroi chat, brain#126), attach_pr (artifact: a pull request's citation, github:pr/<n> or its address, onto a review whose approval lets a merge, in place of whatever it named; one approved and waiting on a merge it cannot see settles once its pull request has merged, sunna#139) or assign (assignee: a member, a resident's Claude Code as claude-code:<her id>, or unknown; an implement goes only to the Claude Code of a resident who has one attached). A promote-to-house activity finishes by household_promote with its task and act, never here. Reviews are decided with queue_decide.",
         Map.merge(act, %{
           move: %{
             type: "string",
@@ -141,7 +141,6 @@ defmodule Oneiroi.Brain.QueueTools do
           },
           note: %{type: "string"},
           reason: %{type: "string"},
-          waits_on: %{type: "integer"},
           result: %{type: "string"},
           artifact: %{type: "string"},
           assignee: %{type: "string"}
@@ -194,6 +193,21 @@ defmodule Oneiroi.Brain.QueueTools do
         "Drop a task you own, with a note: it counts as complete, so whatever waits on it is released.",
         %{task: %{type: "integer"}, note: %{type: "string"}},
         [:task, :note],
+        kind: :write,
+        holds: :house,
+        audience: :house
+      ),
+      spec(
+        "queue_task_wait",
+        "Set a task you own waiting on another task's completion (sunna#144), with a reason: task, on (the task it waits on) and reason. While it waits, its steps not yet started are offered by no line and read waits on task #on; started work goes on, and anyone may still move its steps by hand. It clears by itself when that task is complete or dropped. With clear: true, removes its wait on that task (note says why). A wait on itself, on a task that does not exist, or one that closes a loop of waits is refused. The reason reaches the house.",
+        %{
+          task: %{type: "integer"},
+          on: %{type: "integer"},
+          reason: %{type: "string"},
+          clear: %{type: "boolean"},
+          note: %{type: "string"}
+        },
+        [:task, :on],
         kind: :write,
         holds: :house,
         audience: :house
@@ -392,6 +406,19 @@ defmodule Oneiroi.Brain.QueueTools do
          do: "Task ##{args["task"]} archived: out of the backlog and every list."
   end
 
+  defp run("queue_task_wait", args, h, actor, _me) do
+    task = numbered(args["task"])
+    on = numbered(args["on"])
+
+    if args["clear"] == true do
+      with :ok <- Sunna.queue_task_unwait(h, task, on, to_string(args["note"] || ""), actor),
+           do: "Task ##{task} no longer waits on task ##{on}.\n\n" <> page_text(h, task)
+    else
+      with :ok <- Sunna.queue_task_wait(h, task, on, to_string(args["reason"] || ""), actor),
+           do: "Task ##{task} waits on task ##{on}.\n\n" <> page_text(h, task)
+    end
+  end
+
   defp run("queue_drop", args, h, actor, _me) do
     with :ok <- Sunna.queue_drop(h, numbered(args["task"]), to_string(args["note"] || ""), actor),
          do: "Task ##{args["task"]} dropped; what waited on it is released."
@@ -410,11 +437,12 @@ defmodule Oneiroi.Brain.QueueTools do
 
   # ---- text ----
 
-  defp waiting_text(%{ready: ready, later: later, owned: owned}, h) do
+  defp waiting_text(%{ready: ready, later: later, owned: owned} = w, h) do
     names = names(h)
 
     [
       section("Waiting on you", ready, &card_line(&1, names, h)),
+      section("Ready, not scheduled", Map.get(w, :not_scheduled, []), &card_line(&1, names, h)),
       section("Yours, not ready yet", later, &card_line(&1, names, h)),
       section("Tasks you own", owned, fn %{task: t, next: next} ->
         "##{t.number} #{t.title} (#{t.project}): next #{next_text(next, names)}"
@@ -436,17 +464,16 @@ defmodule Oneiroi.Brain.QueueTools do
     base =
       "#{c.act} #{c.type}#{if c.gated, do: " (gated)", else: ""}#{art} · #{c.task_title} › #{c.project} · #{c.view} · #{name_of(c.assignee, names)}"
 
-    base <> waits(c, names)
+    base <> place(c) <> waits(c)
   end
 
-  defp waits(%{view: "blocked", blocker: %{} = b}, names),
-    do:
-      "\n    blocked on ##{b.number} #{b.title} · next: #{next_text(b.next, names)}" <>
-        if(b.status != "open", do: " (#{b.status})", else: "")
+  # Its place in the one order, in the order's own words (sunna#143).
+  defp place(%{explanation: words}) when is_binary(words), do: "\n    #{words}"
+  defp place(_card), do: ""
 
-  defp waits(%{view: "blocked", reason: reason}, _names), do: "\n    blocked: #{reason}"
-  defp waits(%{view: "failed", reason: reason}, _names), do: "\n    failed: #{reason}"
-  defp waits(_card, _names), do: ""
+  defp waits(%{view: "blocked", reason: reason}), do: "\n    blocked: #{reason}"
+  defp waits(%{view: "failed", reason: reason}), do: "\n    failed: #{reason}"
+  defp waits(_card), do: ""
 
   defp next_text(nil, _names), do: "nothing open"
   defp next_text(a, names), do: "#{a.type} (#{a.act_id}), #{name_of(a.assignee, names)}"
@@ -499,7 +526,7 @@ defmodule Oneiroi.Brain.QueueTools do
       "#{inspect(other)} is not a move: take, finish, skip, block, reopen, own_layer, hand_off, fail, attach_pr or assign."
   end
 
-  defp task_text(%{task: t, layers: layers, history: history, waiting: waiting}, names, docs, h) do
+  defp task_text(%{task: t, layers: layers, history: history} = page, names, docs, h) do
     from =
       cond do
         is_nil(t.template) -> ""
@@ -507,9 +534,12 @@ defmodule Oneiroi.Brain.QueueTools do
         true -> " · from #{t.template}"
       end
 
+    # A closed task says what happened first (sunna#147).
+    closed = if page[:closed], do: "#{page.closed}\n", else: ""
+
     head =
-      "##{t.number} #{t.title} · #{t.project} · #{t.status} · owner #{name_of(t.owner, names)}#{from}\nOutcome: #{t.outcome}\nIndex: #{t.index_doc}" <>
-        docs_line(docs)
+      "#{closed}##{t.number} #{t.title} · #{t.project} · #{t.status} · owner #{name_of(t.owner, names)}#{from}\nOutcome: #{t.outcome}\nIndex: #{t.index_doc}" <>
+        docs_line(docs) <> waits_on_line(Map.get(page, :waits_on, []))
 
     layer_lines =
       layers
@@ -517,9 +547,13 @@ defmodule Oneiroi.Brain.QueueTools do
       |> Enum.map_join("\n", fn {layer, i} -> layer_line(layer, i, t, names, h) end)
 
     waiting_line =
-      case waiting do
-        [] -> ""
-        ws -> "\nWaiting on this task: " <> Enum.map_join(ws, ", ", & &1.act_id)
+      case Map.get(page, :waiting_tasks, []) do
+        [] ->
+          ""
+
+        ws ->
+          "\nTasks waiting on this: " <>
+            Enum.map_join(ws, "; ", &"##{&1.number} #{&1.title} (#{&1.reason})")
       end
 
     history_lines =
@@ -541,6 +575,13 @@ defmodule Oneiroi.Brain.QueueTools do
     page = Sunna.queue_task(h, n)
     task_text(page, names(h), Map.get(Sunna.queue_documents(h, [n]), n, []), h)
   end
+
+  # What the task waits on (sunna#144), each with its reason.
+  defp waits_on_line([]), do: ""
+
+  defp waits_on_line(on),
+    do:
+      "\nWaits on: " <> Enum.map_join(on, "; ", &"task ##{&1.number} #{&1.title} (#{&1.reason})")
 
   # Its documents (sunna#91): each by its role, an unfilled slot said so.
   defp docs_line([]), do: ""
@@ -579,8 +620,7 @@ defmodule Oneiroi.Brain.QueueTools do
     "  #{Calendar.strftime(h.at, "%Y-%m-%d %H:%MZ")} #{what} (#{h.actor_kind})#{note}"
   end
 
-  defp extra(%{view: "blocked"} = a),
-    do: " (#{a.reason}#{if a.waits_on, do: "; waits on ##{a.waits_on}", else: ""})"
+  defp extra(%{view: "blocked"} = a), do: " (#{a.reason})"
 
   defp extra(%{view: "failed"} = a), do: " (#{a.reason})"
   defp extra(%{imported: true}), do: " (imported)"

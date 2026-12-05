@@ -107,7 +107,11 @@ defmodule Oneiroi.Brain.HouseQueue do
   def reviews_reading(%Actor{} = actor, path) do
     case household_of(actor) do
       %{id: h} ->
-        for c <- Sunna.queue_waiting_on(h, "#{actor.kind}:#{actor.id}").ready,
+        for c <-
+              Sunna.queue_activities(h, %{
+                who: "#{actor.kind}:#{actor.id}",
+                views: ["ready", "active"]
+              }),
             c.type == "review",
             is_binary(c.artifact),
             reads?(c.artifact, path),
@@ -435,7 +439,8 @@ defmodule Oneiroi.Brain.HouseQueue do
           nil ->
             {:error,
              Sunna.Error.new(:sunna_queue_no_such_activity, :sunna_queue_promote_no_activity,
-               named: "task ##{task} has no activity #{act}"
+               named: "task ##{task} has no activity #{act}",
+               shown: %{task: task, act: act}
              )}
 
           a ->
@@ -445,7 +450,8 @@ defmodule Oneiroi.Brain.HouseQueue do
       _none ->
         {:error,
          Sunna.Error.new(:sunna_queue_no_such_task, :sunna_queue_promote_no_task,
-           named: "there is no task ##{task}"
+           named: "there is no task ##{task}",
+           shown: %{task: task}
          )}
     end
   end
@@ -454,18 +460,20 @@ defmodule Oneiroi.Brain.HouseQueue do
   # word that is no citation (a task opened without a template names its
   # document so), the document attached to the task with that word as its
   # role, else the one document of hers attached to it.
-  defp document(_resident_id, _h, _task, %{act_id: act, artifact: nil}),
+  defp document(_resident_id, _h, task, %{act_id: act, artifact: nil}),
     do:
       {:error,
        Sunna.Error.new(:sunna_queue_artifact_required, :sunna_queue_promote_no_artifact,
-         named: "#{act} names no document to share"
+         named: "#{act} names no document to share",
+         shown: %{task: task, act: act}
        )}
 
-  defp document(_resident_id, _h, _task, %{act_id: act, artifact: "slot:" <> slot}),
+  defp document(_resident_id, _h, task, %{act_id: act, artifact: "slot:" <> slot}),
     do:
       {:error,
        Sunna.Error.new(:sunna_queue_slot_open, :sunna_queue_promote_slot_open,
-         named: "#{act}'s document is the template's slot #{slot}, still unfilled"
+         named: "#{act}'s document is the template's slot #{slot}, still unfilled",
+         shown: %{task: task, act: act, slot: slot}
        )}
 
   defp document(resident_id, household_id, task, %{act_id: act, artifact: artifact}) do
@@ -501,7 +509,13 @@ defmodule Oneiroi.Brain.HouseQueue do
         {:error,
          Sunna.Error.new(:sunna_queue_promote_unresolved, :sunna_queue_promote_unresolved,
            named:
-             "#{act} names its document \"#{word}\", which is no citation, and task ##{task}'s attached documents do not settle it (#{listed}); attach the document with role \"#{word}\" (queue_task_document), or give #{act} its citation"
+             "#{act} names its document \"#{word}\", which is no citation, and task ##{task}'s attached documents do not settle it (#{listed}); attach the document with role \"#{word}\" (queue_task_document), or give #{act} its citation",
+           shown: %{
+             task: task,
+             act: act,
+             word: word,
+             attached: Enum.map(docs, &%{citation: &1.citation, role: &1.role})
+           }
          )}
     end
   end
@@ -513,7 +527,7 @@ defmodule Oneiroi.Brain.HouseQueue do
     end
   end
 
-  defp promotable(%{act_id: act}, citation) do
+  defp promotable(%{act_id: act, task: task}, citation) do
     case own_path(citation) do
       {:ok, path} ->
         {:ok, path}
@@ -522,7 +536,8 @@ defmodule Oneiroi.Brain.HouseQueue do
         {:error,
          Sunna.Error.new(:sunna_queue_promote_unresolved, :sunna_queue_promote_not_hers,
            named:
-             "#{act}'s document #{citation} is not a document of a resident's own to promote (a house document is in the house already)"
+             "#{act}'s document #{citation} is not a document of a resident's own to promote (a house document is in the house already)",
+           shown: %{task: task, act: act, citation: citation}
          )}
     end
   end

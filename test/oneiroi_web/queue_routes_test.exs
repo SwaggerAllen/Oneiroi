@@ -357,16 +357,26 @@ defmodule OneiroiWeb.QueueRoutesTest do
              |> post("/v1/household/queue/tasks/#{n}/activities/#{n}.3/take", %{})
              |> json_response(422)
 
-    # Her redraft puts the review back on his bell, on her own (she owns the task).
+    # Her redraft puts the review back on his bell: the house's backlog,
+    # on every resident's bell, ringing on her own (she owns the task;
+    # brain#112, #161).
     :ok = Oneiroi.Sunna.queue_finish(ctx.account.id, n, "#{n}.1", %{}, ctx.lily_actor)
 
-    assert [%{"kind" => "activity", "ref" => ^review, "screen" => "queue"}] =
+    assert [
+             %{
+               "kind" => "activity",
+               "ref" => ^review,
+               "screen" => "queue",
+               "section" => "backlog",
+               "about" => %{"rings" => true, "place" => "backlog #1 · layer 2"}
+             }
+           ] =
              conn
              |> get("/v1/residents/#{ctx.lily.id}/needs_you")
              |> json_response(200)
              |> Enum.filter(&(&1["kind"] == "activity"))
 
-    assert [] =
+    assert [%{"ref" => ^review, "section" => "backlog", "about" => %{"rings" => false}}] =
              conn
              |> get("/v1/residents/#{ctx.scarlett.id}/needs_you")
              |> json_response(200)
@@ -374,8 +384,10 @@ defmodule OneiroiWeb.QueueRoutesTest do
   end
 
   # apsu#49: every read answers in the shape its schema names, the
-  # client's types generated from them; a blocked card names its blocker,
-  # a batch and a dropped task stand in the backlog.
+  # client's types generated from them; a card of a waiting task names
+  # what it waits on (sunna#144), a closed task its line (sunna#147), a
+  # batch and a dropped task stand in the backlog, and a refusal carries
+  # what it names as details (apsu#57).
   test "the queue's reads answer in their schemas", ctx do
     spec = OneiroiWeb.ApiSpec.spec()
     conn = ctx.conn
@@ -405,7 +417,27 @@ defmodule OneiroiWeb.QueueRoutesTest do
     end
 
     [a, b, c] = Enum.map(~w(a b c), open)
-    :ok = Oneiroi.Sunna.queue_block(h, b, "#{b}.1", "after a", a, ctx.lily_actor)
+
+    assert %{"ok" => true} =
+             conn
+             |> post("/v1/household/queue/tasks/#{b}/wait", %{on: a, reason: "after a"})
+             |> json_response(200)
+
+    assert %{"error" => %{"kind" => "sunna_queue_activity_wait_retired", "details" => details}} =
+             conn
+             |> post("/v1/household/queue/tasks/#{b}/activities/#{b}.1/block", %{
+               reason: "after a",
+               waits_on: a
+             })
+             |> json_response(422)
+
+    assert details == %{"waits_on" => a}
+
+    assert %{"error" => %{"site" => "sunna_queue_wait_self", "details" => %{"task" => ^b}}} =
+             conn
+             |> post("/v1/household/queue/tasks/#{b}/wait", %{on: b, reason: "itself"})
+             |> json_response(422)
+
     :ok = Oneiroi.Sunna.queue_drop(h, c, "not now", Oneiroi.Actor.new(:witness, h))
 
     assert %{"number" => batch} =
@@ -427,8 +459,14 @@ defmodule OneiroiWeb.QueueRoutesTest do
     waiting = get_json.("/v1/household/queue/waiting", %{who: lily})
     assert_schema(waiting, "QueueWaiting", spec)
 
-    assert %{"later" => [%{"blocker" => %{"number" => ^a, "next" => %{"gated" => false}}}]} =
+    assert %{"later" => [%{"task_waits" => [%{"number" => ^a}], "explanation" => words}]} =
              waiting
+
+    assert words == "waits on task ##{a}"
+    assert %{"ready" => [%{"explanation" => "backlog #1 · batch place 1 · layer 1"}]} = waiting
+
+    assert [%{"closed" => "dropped: not now"}] =
+             Enum.filter(overview["tasks"], &(&1["number"] == c))
 
     assert [_ | _] = waiting["owned"]
 
@@ -436,7 +474,19 @@ defmodule OneiroiWeb.QueueRoutesTest do
     assert [_ | _] = cards
     Enum.each(cards, &assert_schema(&1, "QueueCard", spec))
 
-    assert_schema(get_json.("/v1/household/queue/tasks/#{b}", %{}), "QueueTaskPage", spec)
+    page = get_json.("/v1/household/queue/tasks/#{b}", %{})
+    assert_schema(page, "QueueTaskPage", spec)
+    assert %{"waits_on" => [%{"number" => ^a, "reason" => "after a"}]} = page
+
+    assert %{"waiting_tasks" => [%{"number" => ^b}]} =
+             get_json.("/v1/household/queue/tasks/#{a}", %{})
+
+    assert %{"ok" => true} =
+             conn
+             |> post("/v1/household/queue/tasks/#{b}/unwait", %{on: a, note: "not after all"})
+             |> json_response(200)
+
+    assert %{"waits_on" => []} = get_json.("/v1/household/queue/tasks/#{b}", %{})
 
     backlog = get_json.("/v1/household/queue/backlog", %{})
     assert_schema(backlog, "QueueBacklog", spec)

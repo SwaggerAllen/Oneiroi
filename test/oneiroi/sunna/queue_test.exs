@@ -4,7 +4,7 @@ defmodule Oneiroi.Sunna.QueueTest do
   lily:design/queue-ia rev 5): the doc-to-pr template made a task, the
   review as the authorization, Scarlett's guards (the pin re-read at
   execution, imports carrying no approvals, cycles at any length), the
-  refusal that returns the work, and completion releasing its waiters.
+  refusal that returns the work, and completion clearing what waits on it.
   """
   use Oneiroi.DataCase, async: false
 
@@ -285,36 +285,43 @@ defmodule Oneiroi.Sunna.QueueTest do
     assert act(ctx, n, "#{n}.2").approved_pin == nil
   end
 
-  test "blocks wait on a task's completion, refuse loops at any length, and release on drop",
-       ctx do
+  # sunna#144, #145: a task waits on whole tasks; a block names none.
+  test "a task waits on tasks, refuses loops at any length, and is cleared by a drop", ctx do
     {:ok, a} = doc_to_pr(ctx, slug: "a")
     {:ok, b} = doc_to_pr(ctx, slug: "b")
     {:ok, c} = doc_to_pr(ctx, slug: "c")
 
-    :ok = Queues.block(ctx.h, b, "#{b}.1", "needs a first", a, ctx.lily)
-    :ok = Queues.block(ctx.h, c, "#{c}.1", "needs b first", b, ctx.lily)
+    :ok = Queues.set_task_wait(ctx.h, b, a, "needs a first", ctx.lily)
+    :ok = Queues.set_task_wait(ctx.h, c, b, "needs b first", ctx.lily)
 
-    assert {:error, %{kind: :sunna_queue_block_refused}} =
+    assert {:error, %{kind: :sunna_queue_wait_refused, site: :sunna_queue_wait_cycle}} =
+             Queues.set_task_wait(ctx.h, a, c, "loop", ctx.lily)
+
+    assert {:error, %{kind: :sunna_queue_wait_refused, site: :sunna_queue_wait_self}} =
+             Queues.set_task_wait(ctx.h, a, a, "self", ctx.lily)
+
+    # A block naming a task is refused by name (sunna#145).
+    assert {:error, %{kind: :sunna_queue_activity_wait_retired}} =
              Queues.block(ctx.h, a, "#{a}.1", "loop", c, ctx.lily)
 
-    assert {:error, %{kind: :sunna_queue_block_refused}} =
-             Queues.block(ctx.h, a, "#{a}.1", "self", a, ctx.lily)
-
-    # Shown plainly: the blocker's title and its next action.
+    # Its pending step stays ready by its layer, says what it waits on,
+    # and is offered to no one.
     [card] =
-      QueueReads.activities(ctx.h, %{who: ctx.a_lily, views: ["blocked"], project: "queue"})
+      QueueReads.activities(ctx.h, %{who: ctx.a_lily, views: ["ready"], project: "queue"})
       |> Enum.filter(&(&1.task == b))
 
-    assert card.blocker.number == a
-    assert card.blocker.next.act_id == "#{a}.1"
+    assert [%{number: ^a}] = card.task_waits
+    assert card.explanation == "waits on task ##{a}"
+    refute Enum.any?(QueueReads.waiting_on(ctx.h, ctx.a_lily).ready, &(&1.task == b))
 
     :ok = Queues.drop(ctx.h, a, "not needed after all", ctx.lily)
-    assert act(ctx, b, "#{b}.1").view == "ready"
-    assert act(ctx, c, "#{c}.1").view == "blocked"
+    assert QueueReads.task(ctx.h, b).waits_on == []
+    assert [%{number: ^b}] = QueueReads.task(ctx.h, c).waits_on
 
     assert Enum.any?(
              QueueReads.task(ctx.h, b).history,
-             &(&1.what == "released" and &1.note =~ "Task ##{a} is complete (dropped)")
+             &(&1.what == "no longer waits" and
+                 &1.note == "Task ##{a} was dropped, so task ##{b} no longer waits on it.")
            )
   end
 
@@ -324,14 +331,14 @@ defmodule Oneiroi.Sunna.QueueTest do
     {:ok, a} = doc_to_pr(ctx, slug: "oops")
     {:ok, b} = doc_to_pr(ctx, slug: "waits")
     {:ok, c} = doc_to_pr(ctx, slug: "done-with")
-    :ok = Queues.block(ctx.h, b, "#{b}.1", "needs the mistake", a, ctx.lily)
+    :ok = Queues.set_task_wait(ctx.h, b, a, "needs the mistake", ctx.lily)
     :ok = Queues.drop(ctx.h, c, "not needed", ctx.lily)
 
     assert {:error, %{kind: :sunna_queue_not_yours}} =
              Queues.archive(ctx.h, a, "mine?", ctx.scarlett)
 
     :ok = Queues.archive(ctx.h, a, "made by mistake", ctx.lily)
-    assert act(ctx, b, "#{b}.1").view == "ready"
+    assert QueueReads.task(ctx.h, b).waits_on == []
 
     assert %{task: %{status: "dropped", archived_at: %DateTime{}}, history: history} =
              QueueReads.task(ctx.h, a)
