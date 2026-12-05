@@ -34,6 +34,8 @@ import type {
   RouteDefinition,
   RoutesData,
   FeedbackReport,
+  TriagedReport,
+  TriageCandidate,
   Pieces,
   ApiError,
   Bookmark,
@@ -121,6 +123,15 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 
 /** A book in her library (seshat#98): its place and how far she has read. */
 /** What a backup remote's host says it is (sima-qian#65). */
+/** A conversion's request (gaia#66): one disposition, the one thing it names, and a note. */
+export interface CandidateRequest {
+  disposition: TriageCandidate['disposition'];
+  duplicate_of?: number;
+  delivered_by?: string;
+  task?: number;
+  note: string;
+}
+
 export interface RemoteCheck {
   visibility: 'private' | 'public' | 'unknown';
   push: 'yes' | 'no' | 'unknown';
@@ -1192,9 +1203,11 @@ export const api = {
   fileFeedback: (r: { kind: string; surface: string; body: string; trace_id: string | null }) =>
     call<{ number: number }>('POST', '/v1/feedback', r),
   myFeedback: () => call<FeedbackReport[]>('GET', '/v1/me/feedback'),
-  allFeedback: () => call<FeedbackReport[]>('GET', '/v1/platform/feedback'),
-  feedbackReport: (n: number) => call<FeedbackReport & { failures: { at: string; level: string; component: string | null; error_kind: string | null; error_site: string | null; message: string }[] }>('GET', `/v1/platform/feedback/${n}`),
+  allFeedback: () => call<TriagedReport[]>('GET', '/v1/platform/feedback'),
+  feedbackReport: (n: number) => call<TriagedReport & { failures: { at: string; level: string; component: string | null; error_kind: string | null; error_site: string | null; message: string }[] }>('GET', `/v1/platform/feedback/${n}`),
   moveFeedback: (n: number, status: string, note: string) => call<void>('POST', `/v1/platform/feedback/${n}/status`, { status, note }),
+  /** A report into a triage candidate (gaia#66): opens no task and leaves its status. */
+  convertFeedback: (n: number, c: CandidateRequest) => call<void>('POST', `/v1/platform/feedback/${n}/candidate`, c),
   stopTurn: (residentId: string, sessionKey: string) => call<void>('POST', `/v1/residents/${residentId}/sessions/${sessionKey}/stop`),
   work: (residentId: string) => call<WorkQueue>('GET', `/v1/residents/${residentId}/work`),
   needsYou: (residentId: string) => call<NeedsYouEntry[]>('GET', `/v1/residents/${residentId}/needs_you`),

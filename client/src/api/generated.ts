@@ -1789,6 +1789,43 @@ export interface Transcript {
   session: Session;
 }
 
+/** A report converted into a triage candidate (gaia#66): its source is the report's own number; one disposition, with the one thing it names; a note; who converted it and when. It carries none of the report's words, opens no task and moves no status. */
+export interface TriageCandidate {
+  at: string;
+  /** who converted it, kind:id */
+  by: string;
+  /** already delivered's: the pull request (#187) or decision (gaia#20) */
+  delivered_by: string | null;
+  disposition: 'duplicate' | 'already_delivered' | 'needs_investigation' | 'accepted_as_task';
+  /** a duplicate's: the report it repeats */
+  duplicate_of: number | null;
+  note: string;
+  /** the report's own number, its citation */
+  source: number;
+  /** accepted as a task's: the house queue task opened for it */
+  task: number | null;
+}
+
+/** A platform report as the operator reads it (gaia#20): the report, and its triage candidate if it has been converted (gaia#66). */
+export interface TriagedReport {
+  account_id: string;
+  author_id: string | null;
+  author_kind: string;
+  body: string;
+  candidate: TriageCandidate | null;
+  filed_at: string;
+  kind: 'bug' | 'feature_request';
+  moved_at: string | null;
+  moved_by: string | null;
+  /** the operator's note on its last move, which the reporter reads */
+  note: string | null;
+  number: number;
+  resident_id: string | null;
+  status: 'new' | 'in_work' | 'resolved' | 'closed';
+  surface: string | null;
+  trace_id: string | null;
+}
+
 /** A turn sent and waited for, as captured: its messages and how many things it drew on. Stopped by a budget (402), `stopped` says why and what to do. */
 export interface Turn {
   drew_on: number;
