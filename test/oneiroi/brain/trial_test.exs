@@ -328,6 +328,7 @@ defmodule Oneiroi.Brain.TrialTest do
     {"queue_task_document", %{task: 1, citation: "lily:design/x.md"}},
     {"queue_drop", %{task: 1, note: "no"}},
     {"queue_archive", %{task: 1, note: "a mistake"}},
+    {"queue_task_wait", %{task: 1, on: 2, reason: "needs its order"}},
     # A succession is never started, answered or stopped from a trial (janus#3).
     {"succession_propose", %{note: "herons"}},
     {"succession_open", %{note: "yes"}},
