@@ -1145,3 +1145,6 @@ A witness reading the bell asks what to do next, and for the queue the backlog a
 
 ## #162
 The tools follow the queue's moves: waiting is a task's now, and a field the queue refuses is refused by name rather than dropped, so a resident who sends it learns the move that replaced it.
+
+## #163
+A question and a conversion are moves on records the platform owns, so they go through the same tools as every other queue or triage move, with refusals that name their check; the triage resident still files nothing, because filing and triaging her own reports would close the loop brain#70 keeps open.

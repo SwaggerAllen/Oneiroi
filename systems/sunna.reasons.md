@@ -837,3 +837,36 @@ A list that says ready while another holds the step invites a take the queue ref
 
 ## #149
 A screen that parses a refusal's words breaks when the words improve, and a refusal reciting the rule names no check. The kind and site already identify the check; the details let a screen say it its own way without a second parser. The foreign-slug reading is left as it was, the witness to decide.
+
+## #150
+The house's own doc-to-pr already ran the seven layers, but with fixed holders, so a task owned by anyone other than the resident those holders named had its layers edited by hand at opening. Roles resolved from the task (its owner, never whoever clicked open) keep #93's point that the agreement must not depend on a click, while letting one template serve every owner. A resident other than the author, chosen at opening, holds in a house of three residents as in one of two. The transfer and its review sit between the final behavior review and the build because that is where the approved behavior becomes the rules the code is held to; tasks already open keep their layers because rewriting work in flight to match a new form costs more than it teaches.
+
+## #151
+A proposal written as observable behavior can be reviewed by people who will not read the code, and an open choice named in it is settled by the approval instead of by the builder alone. Length counted as a grade rewards cutting what matters (privacy, consent, irreversible acts); counted as an observation, it shows whether the form helps.
+
+## #152
+An approval pins a revision, and an edit after it moves the head past that revision: a "frozen" header written after the final review would reopen the review it records. The pin already is the freeze, it cannot drift, and the successor pointer belongs where the transfer is, the queue and the pull request, so the proposal is never touched again.
+
+## #153
+Overloading `deliver` hid the transfer's purpose from the prompt and the screens, and a generic prompt tells the preparer nothing about freezing the pin or where translation discrepancies go. The transfer produces a pull request, so it needs a holder with the repository's tools, which is why it follows the Claude Code handoff. Keeping translation discrepancies out of the system docs keeps those docs one voice and lets the pointer run from proposal to repository, never back.
+
+## #154
+Two maintained accounts of one feature drift apart, and a reader cannot tell which governs. Once the reviewed documents carry the rules, the frozen proposal is evidence of why, not a second authority.
+
+## #155
+The transfer diff is written before anything exists, so it is a plan; only the documents in the merged build may claim behavior. Reviewing code and documents together is what keeps the documents honest about what was built.
+
+## #156
+Asking permission to write down a discovery costs a round trip and usually loses the discovery. A filed task authorizes nothing because the backlog's closed entry and the task's own reviews still stand between it and any build; enlarging the open outcome instead would change what the approval covered.
+
+## #157
+A block records a stuck step but tells nobody, so a question asked only by blocking waits until someone happens to look. An activity held by the answerer puts the question where her work line, his bell and the queue's own order already look, and makes the answer a recorded move rather than a chat reply nobody can cite.
+
+## #158
+In source, a block carries a reason and notifies no one but its own holder's count, so until the question activity exists the wake has to be a letter. The copy-back keeps the answer on the task where the work is, and marking it open to the decider's correction stops a builder's paraphrase from becoming the authorization by itself.
+
+## #159
+Each class has a different safe move: work already building would be harmed by a new gate, approved work needs only the transfer, and work still in design can adopt the form cheaply. One note naming the class makes the choice visible without rewriting anyone's work; the owner makes it because she knows where her task stands.
+
+## #160
+The flow is a guess about what reduces review rounds and builder questions. Measuring a few tasks against recent ones decides whether to keep it, and keeping the numbers off any person keeps them about the process.
