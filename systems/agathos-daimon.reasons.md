@@ -31,6 +31,7 @@ origin (authored, drafted with the model and prompt, uploaded), so the
 resident can read its own becoming." Whole content rather than a diff
 because the export writes the file as last written and a rebuild should
 not have to apply patches to get there.
+The 64,000-byte bound is a guess, generous for prose, not a measure.
 
 ## #12
 Spec §6.2: "Before first contact the files are given; after it they are

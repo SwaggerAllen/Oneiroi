@@ -278,6 +278,8 @@ A beat's record is closed once, from the aggregate, so who was passed
 over is decided in one place and counted once; writing nothing for an
 idle beat keeps a quiet household's stream quiet.
 
+The close still carries a list of registrations carried over, always empty since a registration became one beat's alone, so that the event's shape does not change.
+
 ## #39
 An empty beat with time left is a floor nobody is using; letting a
 resident who has not spoken in it take it costs nobody a turn. While
