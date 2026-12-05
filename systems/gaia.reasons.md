@@ -472,3 +472,6 @@ A succession's step threads ran a second, weaker copy of the house's rounds: no 
 
 ## #65
 Sending to one resident is a turn of its own, not a round's: a round started by it would wake everyone after her, which is not what "send to Lily" means. Round 0 on its spend is how the engine and its callers tell it apart without a second event for the spend; the column lets a reply find her live single turn without reading the stream.
+
+## #66
+A report is evidence that something may be wrong, not a decision to build: turning it straight into authorized work would skip every review the queue exists for. Recording a disposition with the report's citation answers the reporter's real question (is this known, done, being looked at, or taken on) and keeps a trail from the task back to its report. A household's task carries the citation and a member's own words rather than the report's, because a report is platform-scoped and its reporter may be outside the household.

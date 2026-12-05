@@ -32,6 +32,41 @@ and its neighbours with `mix oneiroi.decision <system>` (the index) and
 changes, what changes it, what cites it and the code citing it; apsu#56)
 instead of loading whole docs.
 
+**Frozen proposals and maintained docs** (a pilot, sunna#150 to
+sunna#160; proposed, its queue parts not built yet). Where the work comes
+from a house behavior proposal, the decision changes above are made
+before any code, by a decision transfer: its own pull request, reviewed,
+holding a proposed diff to the maintained documents (the system docs and
+reasons, the spec's rows, the screen docs, this file) and no code
+(sunna#153). The proposal is frozen at its final review's approved pin
+and never edited again; it is evidence of why, never an authority
+(sunna#152). The maintained documents are the only maintained account of
+behavior: once the transfer review approves, every later change, product
+ones included, amends them (sunna#154). In the transfer, existing rules
+stay as they are and each new or changed rule is marked proposed and not
+built; an approved decision that does not survive translation goes in
+the PR description with its reason, never in `systems/*.md`. The build's
+PR brings the documents to what was actually built, and its review reads
+code and documents together (sunna#155). While building:
+
+- **Adjacent work** found along the way is filed at once as a linked task
+  carrying where it was found; it needs no permission and authorizes
+  nothing, and the approved work goes on (sunna#156). Stop only when a
+  defect or ambiguity keeps the approved outcome from being completed
+  safely or coherently.
+- **A blocking question** names its answerer, the exact decision needed
+  and the task's owner when different. Until the question activity
+  (sunna#157) is built and its wake tested, a block alone wakes nobody,
+  so take all three actions: block with that reason, post the question
+  in the document's thread, and send the answerer a direct letter with
+  the full question and the task and activity cited. Then the copy-back:
+  copy a letter's answer back onto the task,
+  quoted or faithfully summarized with its citation, marked `recorded by
+  the builder; subject to the decider's correction`, naming the
+  maintained documents it changes; a material correction blocks the work
+  again (sunna#158). A chat reply alone never settles a contested product
+  rule.
+
 A change is not done until the documents that describe it say what it
 does, in the same PR:
 

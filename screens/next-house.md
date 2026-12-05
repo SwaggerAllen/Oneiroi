@@ -384,6 +384,15 @@ browser's back steps through: `task/<n>`, `task/<n>/act/<id>`,
   polls but a running backfill's status (sunna#87).
 - A resident's Work card in Settings shows her line (what it runs, why
   it rests, its runs, care) and links here (sunna#86, #102).
+- **Not built yet** (proposed by the decision transfer in PR #187): the
+  template editor's types gaining `decision-transfer` (sunna#153) and
+  `question` (sunna#157), and its holders offered as roles resolved at
+  opening, the reviewing resident chosen there (sunna#150); a task's page
+  naming its frozen proposal's pin and the successor documents
+  (sunna#152) and a migrated task's class note (sunna#159); an
+  activity's way to ask a blocking question, for its holder, the owner
+  or a witness, naming the answerer and the decision needed, and the
+  question's answer as its finish (sunna#157).
 
 ## The document screen
 
