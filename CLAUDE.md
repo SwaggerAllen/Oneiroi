@@ -287,15 +287,24 @@ that task's diff alone (sunna#161). A one-liner found along the way goes
 on the branch of the task it was found in, or is filed as a task of its
 own (sunna#156); it never gets a stray branch. Before every push, check
 the task's PR is still open and fetch `staging`, merging it in when it
-has moved. A release merges staging's PR into `main` with a merge
-commit, so each task's work can be seen to reach `main`, and then
-`staging` is reset to `main`. A task counts as merged when its work
-reaches `main`, not when its PR merges into `staging`. The old rule's
-reasons hold for staging: the changes in flight are tested together
-there before they reach `main`, and fewer long-lived branches make
-fewer merge conflicts nobody needs. How much work runs in parallel is
-not yet ruled: until it is, one task PR is open into `staging` at a
-time, beside staging's own PR into `main`.
+has moved. A release merges staging's PR into `main` and then resets
+`staging` to `main`. The release step reads whether each task's work
+reached `main` (sunna#161), which a merge commit keeps and a squash
+loses; the merge method is not yet ruled. A task counts as merged when
+its work reaches `main`, not when its PR merges into `staging`. The old
+rule's reasons hold for staging: the changes in flight are tested
+together there before they reach `main`, and fewer long-lived branches
+make fewer merge conflicts nobody needs. `staging` has no branch
+protection, since it is reset to `main` by force after every release
+and protection would refuse that; checks gate on the task PRs into
+`staging` (CI runs on both bases) and on the release PR into `main`,
+whose protection and required `ci` check stand. Render previews only
+the release PR: `render.yaml`'s `previews` are automatic, and Render
+makes them for pull requests into the branch the Blueprint is linked
+to, which is `main` (set in Render's dashboard, not in the file), so a
+task PR into `staging` gets none. How much work runs in parallel is not
+yet ruled: until it is, one task PR is open into `staging` at a time,
+beside staging's own PR into `main`.
 
 ## Where things actually run
 
