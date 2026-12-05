@@ -94,6 +94,7 @@
     "library_search",
     "library_read",
     "book_read",
+    "book_unread",
     "library_cited_by",
     "writing_get",
     "writing_discuss",
@@ -2510,11 +2511,14 @@
     },
     {
       "function": {
-        "description": "Read a book in your library (books/<slug>/, imported by your witness), one chapter a call. With no slug: your books. With a slug and no unit: the contents with your place marked, and the next chapter you have not read, marked read, your place moved to it (advance: false keeps your place). With a unit: that chapter, marked read; your place moves only with advance: true, so rereading never moves it. A long chapter comes in pages: from reads on, and marks nothing more. Out of order is fine: reading a chapter marks that chapter only. A chapter you have not read is out of every search until you read it here; library_read on its path shows it too, and is recorded as a peek, not a read.",
+        "description": "Read a book in your library (books/<slug>/, imported by your witness), one chapter a call. With no slug: your books. With a slug and contents: true: the contents alone, each chapter's state, your place and the next chapter you have not read, marking nothing. With a slug and no unit: the contents and the next chapter you have not read, your place moved to it (advance: false keeps your place). With a unit: that chapter; your place moves only with advance: true, so rereading never moves it. A chapter is marked read when its last page reaches you: a long chapter comes in pages, from reads on, and each page says whether it marked the chapter. Out of order is fine: reading a chapter marks that chapter only. A chapter you have not read is out of every search until you read it here; library_read on its path shows it too, and is recorded as a peek, not a read. A chapter marked read whose words did not reach you: book_unread.",
         "name": "book_read",
         "parameters": {
           "properties": {
             "advance": {
+              "type": "boolean"
+            },
+            "contents": {
               "type": "boolean"
             },
             "from": {
@@ -2530,6 +2534,29 @@
             }
           },
           "required": [],
+          "type": "object"
+        }
+      },
+      "type": "function"
+    },
+    {
+      "function": {
+        "description": "Mark a chapter you read unread again, when its words did not reach you or you want it back unread: the history keeps the read and records this beside it, your place does not move, and the chapter is out of every search again until book_read reads it.",
+        "name": "book_unread",
+        "parameters": {
+          "properties": {
+            "slug": {
+              "type": "string"
+            },
+            "unit": {
+              "description": "The chapter's unit, as the contents list it (001, 002…).",
+              "type": "string"
+            }
+          },
+          "required": [
+            "slug",
+            "unit"
+          ],
           "type": "object"
         }
       },
@@ -5796,6 +5823,7 @@
     "library_search",
     "library_read",
     "book_read",
+    "book_unread",
     "library_cited_by",
     "writing_get",
     "writing_discuss",
@@ -5952,6 +5980,7 @@
     "library_search",
     "library_read",
     "book_read",
+    "book_unread",
     "library_cited_by",
     "writing_get",
     "writing_discuss",
@@ -6139,6 +6168,7 @@
     "library_search",
     "library_read",
     "book_read",
+    "book_unread",
     "library_cited_by",
     "writing_get",
     "writing_discuss",
