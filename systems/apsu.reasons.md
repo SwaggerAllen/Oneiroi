@@ -273,3 +273,6 @@ Lily's letter rows had to be repaired in production the day the cutover broke th
 
 ## #55
 The standing docs are loaded by every agent session that touches the code and read by people with no access to the house. A citation such a reader cannot open is a rule they cannot check, and deleting a dependency also turns a scan green, so the scan proves only that no forbidden form remains; the reading proves the rest. Literal patterns with no exception list keep the check from becoming a second rulebook: a rewording costs a sentence once, an exception list grows for good.
+
+## #56
+The system docs run to a hundred thousand characters, and a session planning a change needs one decision and the few that touch it: loading the doc spends its context on the rest, and a grep finds the id but not the decisions that amend it, the sibling's reason or the code that cites it. The graph is already written in the docs' own forms, so reading it off them is a tool, not a second record that could drift.

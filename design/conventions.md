@@ -486,7 +486,11 @@ reported when it covers nothing, and the first set is:
   the tree before repeating "not built yet".
 - **Reasoning is never deleted from a design doc on the premise that it
   now lives in code.** The exception is the reason; a changelog is not.
-- **A system doc's decision is its id and its rule.** Its reason belongs
+- **A system doc's decision is its id and its rule.** The rule says
+  enough to characterize and plan a change from the docs diff and never
+  restates in prose what the code says better: names, error codes,
+  payload fields and call sequences stay in the code unless the rule is
+  about them, and the doc's head says where that code lives. Its reason belongs
   in the `.reasons.md` sibling. The story of how it was arrived at is not
   kept in the docs, since git holds it. A fully retired decision keeps its
   id, title and complete replacement as one line, and a partly amended

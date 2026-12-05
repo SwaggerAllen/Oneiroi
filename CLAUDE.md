@@ -26,7 +26,11 @@ reasons (the `.reasons.md` siblings), and write down the decision
 changes the work makes: each one added, amended, superseded or retired,
 with why. A contradiction between the spec, a decision, a reason and the
 code is raised before building, never settled silently in the code. The
-PR description leads with that list of decision changes.
+PR description leads with that list of decision changes. Read a decision
+and its neighbours with `mix oneiroi.decision <system>` (the index) and
+`mix oneiroi.decision <system>#<n> [--chain]` (its text, reason, what it
+changes, what changes it, what cites it and the code citing it; apsu#56)
+instead of loading whole docs.
 
 A change is not done until the documents that describe it say what it
 does, in the same PR:
@@ -52,6 +56,13 @@ statement is conventions §14's bullet on a system doc's decision):
 
 - A new or changed decision is its id and its rule. No actor, no date,
   no story of how it came about.
+- The rule holds enough to characterize and plan a change from the docs
+  diff, and no more: it never restates in prose what the code says
+  better. Module, function, event and route names, error codes, payload
+  fields and call sequences stay in the code unless the rule is about
+  them; behaviour, who may act, edge cases, invariants and timing stay
+  in the doc. The doc's head names where the system's code and prompts
+  live. The docs pass plans a change; it never replaces reading the code.
 - Its reason, if it has one, goes in the `.reasons.md` sibling under the
   same id.
 - No quotations of anything said inside the house. State the rule in
