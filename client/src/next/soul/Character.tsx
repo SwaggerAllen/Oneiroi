@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { api } from '../../api/client';
 import { ScrollArea } from '../shell/ScrollArea';
 import { useSubject } from '../state/resident';
+import { RecordClass } from '../records/ProposeClass';
 import { NoteAction, PageHead } from './NoteAction';
 import { day, tallyLine } from './soul';
 import * as css from './soul.css';
@@ -244,6 +245,8 @@ export function Letters({ onBack }: { onBack: () => void }) {
                   {l.delivered_at ? ` · DELIVERED ${day(l.delivered_at)}${l.delivered_to ? ` TO ${l.delivered_to.toUpperCase()}` : ''}` : ' · NOT YET DELIVERED'}
                 </p>
                 <p className={css.words}>{l.text}</p>
+                {/* His classification proposal on her letter (kumbukumbu#135). */}
+                <RecordClass residentId={id} kind="self_letter" id={String(l.number)} name={name} />
               </div>
             ))}
             {(letters.data?.receipts.length ?? 0) > 0 && <h2 className={css.heading}>RECEIPTS · WHO READ THEM</h2>}

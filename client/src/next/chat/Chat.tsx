@@ -536,7 +536,7 @@ function WokeMail({ numbers, fallback }: { numbers: number[]; fallback: string }
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }} aria-label="Letters this wake carried">
       {threads.map((t) => (
-        <MailThreadCard key={t.root} thread={t} all={letters.data} />
+        <MailThreadCard key={t.root} thread={t} all={letters.data} classify />
       ))}
     </div>
   );

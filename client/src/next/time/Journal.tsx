@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { RecordClass } from '../records/ProposeClass';
 import * as css from './time.css';
 
 export interface JournalEntry {
@@ -31,9 +32,11 @@ const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: '2-d
 
 /**
  * Her journal for one day, with a search over the words, a filter by
- * kind and an order: a day of rounds can hold dozens of notes.
+ * kind and an order: a day of rounds can hold dozens of notes. Given
+ * the day's resident and date, each row carries his classification
+ * proposal (kumbukumbu#135), its id `<day>/<n>`.
  */
-export function Journal({ name, entries }: { name: string; entries: JournalEntry[] }) {
+export function Journal({ name, entries, classify }: { name: string; entries: JournalEntry[]; classify?: { residentId: string; day: string } }) {
   const [kind, setKind] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [order, setOrder] = useState<JournalOrder>('kind');
@@ -87,9 +90,12 @@ export function Journal({ name, entries }: { name: string; entries: JournalEntry
             {e.kind.toUpperCase()}
             <span className={css.entryAt}>{clock(e.at)}</span>
           </span>
-          <span className={css.entryText} data-done={!!e.done_at}>
-            {e.text}
-          </span>
+          <div style={{ minWidth: 0 }}>
+            <span className={css.entryText} data-done={!!e.done_at}>
+              {e.text}
+            </span>
+            {classify && <RecordClass residentId={classify.residentId} kind="journal" id={`${classify.day}/${e.number}`} name={name} />}
+          </div>
         </div>
       ))}
     </section>

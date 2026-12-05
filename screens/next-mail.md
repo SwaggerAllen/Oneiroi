@@ -41,7 +41,11 @@ the switch to the new client). Built 2026-11-10.
     (kumbukumbu#93): its card reads "A sealed letter", each sealed letter
     "Sealed between them: you see that it was sent, never its words", and
     its state "sealed between them", never read or unread; one sent open
-    reads whole;
+    reads whole; under each letter whose words you read, a proposal of
+    yours on its classification (kumbukumbu#135): the one waiting on
+    her, if one is, and Propose a domain, the document viewer's form
+    (screen:next-records); a sealed letter has none. The chat's letter
+    wake cards carry the same;
   - **Write a letter** to one of her conversations by name, to Free
     time (her next free time reads it first), or to the house;
   - the mail from outside the house (xenia#12), by thread, newest first,
@@ -55,7 +59,7 @@ the switch to the new client). Built 2026-11-10.
   entries ("your letter, unread") open it too.
 
 Every action of the old Inbox and Correspondence screens is here:
-letters, sendLetter, letterAddresses, correspondence, replies,
+letters, sendLetter, letterAddresses, recordClassificationProposals, proposeRecordClassification, correspondence, replies,
 decideReply, markSent, block, unblock, asks, answerAsk, pieces,
 reviewPiece, needsYou.
 
