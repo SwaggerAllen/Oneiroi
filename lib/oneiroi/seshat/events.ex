@@ -219,6 +219,13 @@ defmodule Oneiroi.Seshat.Events do
     use Oneiroi.Event, version: 1, fields: [:id, :slug, :unit, :mode, :advanced, :via]
   end
 
+  defmodule BookUnitUnread do
+    # A chapter she had read marked unread again (seshat#127): her act,
+    # beside the read it takes back, which stays in the history. It moves
+    # her place never; `via` the tool.
+    use Oneiroi.Event, version: 1, fields: [:id, :slug, :unit, :via]
+  end
+
   defmodule DigestAsked do
     # A digest asked of the reader (seshat#40): what reached the
     # resident's streams (her mail's newsletters and posts) since `since`,

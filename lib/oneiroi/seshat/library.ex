@@ -664,6 +664,25 @@ defmodule Oneiroi.Seshat.Library do
     end
   end
 
+  def execute(%__MODULE__{books: books}, %Commands.UnreadBookUnit{} = c) do
+    case Map.get(books, c.slug) do
+      %{units: units} ->
+        if c.unit in units,
+          do: %Events.BookUnitUnread{
+            actor: c.actor,
+            at: c.at,
+            id: c.id,
+            slug: c.slug,
+            unit: c.unit,
+            via: c.via
+          },
+          else: {:error, Error.new(:seshat_book_no_such, :seshat_unread_book_unit_absent)}
+
+      _absent ->
+        {:error, Error.new(:seshat_book_no_such, :seshat_unread_book_absent)}
+    end
+  end
+
   def execute(%__MODULE__{digests: digests}, %Commands.AskDigest{} = c) do
     cond do
       not match?(%DateTime{}, c.since) ->
@@ -728,6 +747,8 @@ defmodule Oneiroi.Seshat.Library do
     do: %{l | books: Map.put(l.books, e.slug, %{identifier: e.identifier, units: e.units})}
 
   def apply(%__MODULE__{} = l, %Events.BookUnitRead{}), do: l
+
+  def apply(%__MODULE__{} = l, %Events.BookUnitUnread{}), do: l
 
   def apply(%__MODULE__{} = l, %Events.DigestAsked{} = e),
     do: %{l | id: e.id, digests: Map.put(l.digests, e.number, :open)}

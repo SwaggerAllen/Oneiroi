@@ -1145,3 +1145,6 @@ A witness reading the bell asks what to do next, and for the queue the backlog a
 
 ## #162
 The tools follow the queue's moves: waiting is a task's now, and a field the queue refuses is refused by name rather than dropped, so a resident who sends it learns the move that replaced it.
+
+## #165
+The tool is where the words leave the platform, so it is where the mark can wait for them: a page is the unit a reply carries, and the last page is the first moment the whole chapter has been answered. The next call carries the advance because otherwise a paged chapter read with no unit named would never move her place. Taking a read back is a write of hers, so it is its own tool and a trial does not record it.

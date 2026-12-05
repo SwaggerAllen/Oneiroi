@@ -330,7 +330,7 @@ features:
     system: "memory, schedule, character"
   - id: F86
     feature: "The reading library: a witness imports a DRM-free EPUB as a folder of her own, a chapter a document; she reads it a chapter at a time with her place and a history, and a chapter she has not read is out of every search until she reads it"
-    today: "partly built (seshat#98, brain#108; Lily's design/reading-library-build.md): the import, `book_read`, the history, the unread floor, sharing refused; promotion (`book_promote`) waits for the citation traversal"
+    today: "partly built (seshat#98, brain#108; Lily's design/reading-library-build.md): the import, `book_read` (a chapter marked read once its last page is answered, the contents alone with `contents: true` marking nothing; seshat#127, brain#165), `book_unread` taking a read back, the history, the unread floor, sharing refused; promotion (`book_promote`) waits for the citation traversal"
     system: "library"
   - id: F87
     feature: "Audience policy: every composition and delivery past the dyad decided against the dyad's domain policies; restricted context withheld from what she composes for an audience, and a delivery that held it reviewed by a judge before it leaves"

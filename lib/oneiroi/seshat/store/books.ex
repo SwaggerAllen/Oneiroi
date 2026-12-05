@@ -23,7 +23,7 @@ defmodule Oneiroi.Seshat.Store.Book do
 end
 
 defmodule Oneiroi.Seshat.Store.BookRead do
-  @moduledoc "A chapter reached (seshat#98): read with book_read, or peeked at by its path."
+  @moduledoc "A chapter reached (seshat#98): read with book_read, or peeked at by its path; or marked unread again (seshat#127)."
   use Ecto.Schema
   @primary_key false
   schema "seshat_book_read" do
