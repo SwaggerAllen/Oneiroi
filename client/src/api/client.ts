@@ -22,7 +22,6 @@ import type {
   BacklogArranged,
   QueueSpec,
   QueueTaskPage,
-  QueueWaiting,
   Ask,
   WorkQueue,
   NeedsYouEntry,
@@ -586,7 +585,6 @@ export function queueRoutes(base: string) {
     queueBacklog: () => call<QueueBacklog>('GET', `${base}/backlog`),
     queueArrange: (entries: BacklogArranged[]) => call<{ ok: true }>('PUT', `${base}/backlog`, { entries }),
     queueMakeBatch: (name: string | null) => call<{ number: number }>('POST', `${base}/batches`, { name }),
-    queueWaiting: (who?: string) => call<QueueWaiting>('GET', `${base}/waiting${who ? `?who=${encodeURIComponent(who)}` : ''}`),
     queueActivities: (filter: { who?: string; view?: string[]; project?: string }) => {
       const q = new URLSearchParams();
       if (filter.who) q.set('who', filter.who);
@@ -621,6 +619,10 @@ export function queueRoutes(base: string) {
     queueDrop: (task: number, note: string) => call<{ ok: true }>('POST', `${base}/tasks/${task}/drop`, { note }),
     /** Archives a task made by mistake (sunna#120): dropped first if open, then out of every list. */
     queueArchive: (task: number, note: string) => call<{ ok: true }>('POST', `${base}/tasks/${task}/archive`, { note }),
+    /** The task set waiting on another task's completion (sunna#144), with a reason: its owner's or a witness's. */
+    queueTaskWait: (task: number, on: number, reason: string) => call<{ ok: true }>('POST', `${base}/tasks/${task}/wait`, { on, reason }),
+    /** The task's wait on another task removed (sunna#144), with a note. */
+    queueTaskUnwait: (task: number, on: number, note: string) => call<{ ok: true }>('POST', `${base}/tasks/${task}/unwait`, { on, note }),
     queuePause: (note: string) => call<{ ok: true }>('POST', `${base}/pause`, { note }),
     queueResume: (note: string) => call<{ ok: true }>('POST', `${base}/resume`, { note }),
   };

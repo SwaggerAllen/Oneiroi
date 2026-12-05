@@ -6,7 +6,7 @@ import * as css from '../settings/settings.css';
 import { useAct } from '../settings/useAct';
 import { useAction } from '../state/useAction';
 import { dropBefore, flip, moveEntry, moveTask, toArranged, toBatch, type Entries, type Move } from './backlogMoves';
-import { actName, backlogFor, holdersOf, isPrCitation, mergeWait, nameOf, standingOf, type Names, type ShownEntry } from './queueText';
+import { actName, backlogFor, holdersOf, isPrCitation, mergeWait, nameOf, standingOf, stepStatus, type Names, type ShownEntry } from './queueText';
 import { AttachPr } from './AttachPr';
 import * as w from './work.css';
 import { useQueueSpace } from './queueSpace';
@@ -157,7 +157,7 @@ function Rows({
     const now = cards.filter((c) => c.task === n && t && c.layer === t.open_layer && (c.view === 'ready' || c.view === 'active' || c.view === 'blocked'));
     const step = now[0];
     // An approved merge's review says what it waits on (sunna#118, #140).
-    const status = step ? `${actName(step)} · ${nameOf(names, step.assignee)} · ${mergeWait(step) ?? step.view}` : 'between steps';
+    const status = step ? `${actName(step)} · ${nameOf(names, step.assignee)} · ${mergeWait(step) ?? stepStatus(step)}` : 'between steps';
     // A person's view says where they stand in it.
     const standing = person ? standingOf(t, cards, holdersOf(whose)) : null;
     const theirs = person === 'you' ? 'Your' : `${person}'s`;
@@ -171,6 +171,8 @@ function Rows({
             #{n} · {t?.project ?? ''}
           </span>
           <span className={css.note}>{status}</span>
+          {/* Its place in the one order, in the order's own words (sunna#143). */}
+          {step?.explanation && <span className={w.meta}>{step.explanation}</span>}
           {/* Waiting on a merge it cannot see (sunna#140): the attach right here. */}
           {step?.awaiting_merge && !isPrCitation(step.artifact) && <AttachPr task={n} a={{ ...step, act_id: step.act }} />}
           {standing && <span className={standing === 'move' ? w.standingMove : w.standingLater}>{standing === 'move' ? `${theirs} move` : `${theirs} later`}</span>}
@@ -336,6 +338,12 @@ function NewBatch({ entries, tasks, onMade, act }: { entries: Entries; tasks: Ma
   );
 }
 
+/** What happened to a finished task (sunna#147): its closed line, else its status. */
+function closedWords(t: QueueTask | undefined, status: string | undefined): string {
+  if (t?.closed) return ` · ${t.closed}`;
+  return status === 'dropped' ? ' (dropped)' : '';
+}
+
 function Finished({ finished, tasks }: { finished: BacklogFinished[]; tasks: Map<number, QueueTask> }) {
   if (finished.length === 0) return null;
   return (
@@ -347,7 +355,7 @@ function Finished({ finished, tasks }: { finished: BacklogFinished[]; tasks: Map
           <span>
             {f.kind === 'batch'
               ? `Batch ${f.number}${f.name ? ` · ${f.name}` : ''}, all its tasks`
-              : `#${f.number} ${tasks.get(f.number)?.title ?? ''}${f.status === 'dropped' ? ' (dropped)' : ''}${f.batch ? ` · in Batch ${f.batch}` : ''}`}
+              : `#${f.number} ${tasks.get(f.number)?.title ?? ''}${closedWords(tasks.get(f.number), f.status)}${f.batch ? ` · in Batch ${f.batch}` : ''}`}
           </span>
         </div>
       ))}

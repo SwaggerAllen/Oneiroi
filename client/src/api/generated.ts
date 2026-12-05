@@ -22,6 +22,8 @@ export interface Adapter {
 
 /** The error envelope (conventions §8): what went wrong in words (`meaning`), what to do (`remedy`), the reference that leads to the line that said so (`site`) and to the request's log lines (`request_id`). */
 export interface ApiError {
+  /** What the refusing site named, as data, for its reader (apsu#57): set by the house queue's refusals (sunna#149), absent elsewhere. A screen reads the check from kind and site and what it names from here, never from meaning's words. */
+  details?: unknown;
   kind: string;
   meaning: string;
   /** a component's error carries one, null where it names none; absent on a problem found at the edge and on a route Phoenix answered */
@@ -603,11 +605,13 @@ export interface ModelCounts {
 /** One entry of what waits on the witness (spec §5 `needs_you`, brain#65): oldest first from the server, a succession's first, each naming the screen it is decided on. It only shows; `long` is a mark past two days, and nothing more. */
 export interface NeedsYouEntry {
   /** What its kind's source says of it; each key on some kinds alone. */
-  about: { account?: string; act?: string | null; approvable?: boolean; artifact?: string | null; ask?: string | null; by?: string | null; change?: string; conversation?: string | null; dry_run?: boolean; failures?: ({ failed_at: string; session_key: string; turn_ref: string; })[]; household?: string | null; key?: string; kind?: string; note?: string | null; page?: string; platform?: string; project?: string; reason?: string; retry?: string; seeds?: { ground: string; resident: string; witness: string; }; session_key?: string | null; subject?: string; task?: number | null; task_title?: string; title?: string | null; to?: string; type?: string; what?: string; words?: string; };
+  about: { account?: string; act?: string | null; approvable?: boolean; artifact?: string | null; ask?: string | null; by?: string | null; change?: string; conversation?: string | null; dry_run?: boolean; failures?: ({ failed_at: string; session_key: string; turn_ref: string; })[]; household?: string | null; key?: string; kind?: string; note?: string | null; page?: string; place?: string | null; platform?: string; project?: string; reason?: string; retry?: string; rings?: boolean; seeds?: { ground: string; resident: string; witness: string; }; session_key?: string | null; subject?: string; task?: number | null; task_title?: string; title?: string | null; to?: string; type?: string; what?: string; words?: string; };
   kind: 'reply_to_approve' | 'reply_to_send' | 'ask' | 'piece_to_review' | 'piece_to_publish' | 'plugin_proposal' | 'kind_gate_proposal' | 'theme_proposal' | 'notifications' | 'provider_credits' | 'turn_failed' | 'contract_to_answer' | 'remote_public' | 'activity' | 'work_stopped' | 'succession_envelope' | 'succession_backup' | 'succession_ready' | 'succession_judge' | 'succession_results' | 'succession_room' | 'succession_question' | 'succession_goodbye' | 'succession_screening_failed' | 'runner';
   long: boolean;
   ref: number | string;
   screen: 'inbox' | 'agreement' | 'kinds' | 'theme' | 'settings' | 'chat' | 'queue' | 'succession';
+  /** The house queue's backlog section (brain#161), in the queue's own order after the time-sorted entries; null for those. */
+  section?: 'backlog' | null;
   since: string;
 }
 
@@ -814,7 +818,6 @@ export interface QueueActivity {
   type: string;
   updated_at: string;
   view: QueueView;
-  waits_on: number | null;
 }
 
 /** The backlog (sunna#103): the open entries in priority order, and what finished, newest first. */
@@ -823,7 +826,7 @@ export interface QueueBacklog {
   finished: BacklogFinished[];
 }
 
-/** An activity as a card: its own fields plus its task's, its blocker named (Scarlett's guard), and its holder's work line. */
+/** An activity as a card: its own fields plus its task's, its place in the one order (sunna#143), what its task waits on (sunna#144), when it was taken (sunna#148), and its holder's work line. */
 export interface QueueCard {
   act: string;
   action: string | null;
@@ -832,9 +835,9 @@ export interface QueueCard {
   assignee: string;
   /** An approved pull request review waiting on its merge (sunna#118). */
   awaiting_merge: boolean;
-  /** The task it is blocked on, named plainly (Scarlett's guard), with its next action. */
-  blocker: { next: QueueActivity | null; number: number; project: string; status: string; title: string; } | null;
   destination: string | null;
+  /** Its place in the one order in words (sunna#143), as `backlog #2 · batch place 1 · layer 2`, `not scheduled — its backlog entry is closed` or `waits on task #4`; null for a step not ready or active. */
+  explanation: string | null;
   gated: boolean;
   /** A Claude Code activity handed to it by its resident (sunna#117). */
   handed_off: boolean;
@@ -845,6 +848,8 @@ export interface QueueCard {
   name: string | null;
   note: string | null;
   optional: boolean;
+  /** Its place in the one order (sunna#143): its task's backlog entry (0-based over the whole backlog; null when in none), its place in a batch (null when loose), whether the entry is open, and its layer and position. */
+  order: { batch_place: number | null; entry: number | null; layer: number; open: boolean; position: number; };
   owner: string;
   pin: string | null;
   position: number;
@@ -852,13 +857,16 @@ export interface QueueCard {
   ready_at: string | null;
   reason: string | null;
   status: string;
+  /** When an active step was last taken (sunna#148): its latest take, never a reopen; null when it was not taken (active since it was ready) or is not active. */
+  taken_at: string | null;
   task: number;
   task_title: string;
+  /** The tasks its task waits on (sunna#144): a ready step of a task that waits is offered by no line, and reads waits on task #n. */
+  task_waits: ({ number: number; title: string; })[];
   throwback: string | null;
   type: string;
   updated_at: string;
   view: QueueView;
-  waits_on: number | null;
 }
 
 /** One of a task's documents (sunna#91): its role is a slot's name, `source`, or `worked on`. */
@@ -919,6 +927,8 @@ export interface QueueSpec {
 export interface QueueTask {
   /** Archived as made by mistake (sunna#120): out of every list, read still by its number. */
   archived_at: string | null;
+  /** A closed task's line (sunna#147), each note from its own event: `complete: every layer done or skipped`, `dropped: <note>`, `dropped at archiving: <note>`, each with ` · archived: <note>` when archived; null while open. */
+  closed: string | null;
   completed_at: string | null;
   /** What it works on and what is attached (sunna#91): an unfilled slot has no citation. On the overview and its page; not on waiting's owned tasks. */
   documents?: QueueDocument[];
@@ -941,12 +951,13 @@ export interface QueueTask {
   title: string;
 }
 
-/** One task's page (§2.4): the task, its layers of activities in order, what waits on it, and its history oldest first. */
+/** One task's page (§2.4): the task (its closed line, sunna#147), its layers of activities in order, the tasks it waits on and those waiting on it (sunna#144), and its history oldest first. */
 export interface QueueTaskPage {
   history: ({ act_id: string | null; actor_id: string | null; actor_kind: string; at: string; note: string | null; outcome: string | null; pin: string | null; what: string; })[];
   layers: QueueActivity[][];
   task: QueueTask;
-  waiting: QueueActivity[];
+  waiting_tasks: QueueTaskWait[];
+  waits_on: QueueTaskWait[];
 }
 
 /** A task a document belongs to (sunna#91), open first. */
@@ -957,12 +968,20 @@ export interface QueueTaskRef {
   title: string;
 }
 
+/** A task wait (sunna#144): on a task's page, a task it waits on, or one waiting on it, with the wait's reason. */
+export interface QueueTaskWait {
+  number: number;
+  reason: string | null;
+  title: string;
+}
+
 /** An activity's view as the screens read it: ready or waiting (pending, by its layer), or its own status. */
 export type QueueView = 'ready' | 'waiting' | 'active' | 'blocked' | 'failed' | 'done' | 'skipped';
 
-/** Waiting on me (§2.2): who's ready activities, blocking-most first; the later and blocked ones; and the tasks who owns with their next action. */
+/** Waiting on me (§2.2): who's ready and active activities in the one order (sunna#143); those ready in a closed backlog entry, not scheduled; the later ones, those of a task waiting on another (sunna#144) and the blocked ones; and the tasks who owns with their next action. */
 export interface QueueWaiting {
   later: QueueCard[];
+  not_scheduled: QueueCard[];
   owned: ({ next: QueueActivity | null; task: QueueTask; })[];
   ready: QueueCard[];
   who: string;

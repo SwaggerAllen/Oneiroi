@@ -136,16 +136,27 @@ defmodule Oneiroi.Sunna.QueueTask.Waits do
   # Read against the house's waits as the caller read them (sunna#127):
   # `waits` is `%{known: [n], waits: %{n => [m]}}`.
   defp verdict(task, on, %{known: known, waits: waits}) when is_integer(on) do
+    shown = [shown: %{task: task.number, on: on}]
+
     case G.block_verdict(known, waits, task.number, on) do
-      :ok -> :ok
-      :self -> refused(:sunna_queue_wait_self, task, on)
-      :cycle -> refused(:sunna_queue_wait_cycle, task, on)
-      :no_such_task -> refused(:sunna_queue_wait_missing, task, on)
+      :ok ->
+        :ok
+
+      :self ->
+        {:error, Error.new(:sunna_queue_wait_refused, :sunna_queue_wait_self, shown)}
+
+      :cycle ->
+        {:error, Error.new(:sunna_queue_wait_refused, :sunna_queue_wait_cycle, shown)}
+
+      :no_such_task ->
+        {:error, Error.new(:sunna_queue_wait_refused, :sunna_queue_wait_missing, shown)}
     end
   end
 
-  defp verdict(task, on, _waits), do: refused(:sunna_queue_wait_not_a_task, task, on)
-
-  defp refused(site, task, on),
-    do: {:error, Error.new(:sunna_queue_wait_refused, site, shown: %{task: task.number, on: on})}
+  defp verdict(task, on, _waits),
+    do:
+      {:error,
+       Error.new(:sunna_queue_wait_refused, :sunna_queue_wait_not_a_task,
+         shown: %{task: task.number, on: on}
+       )}
 end

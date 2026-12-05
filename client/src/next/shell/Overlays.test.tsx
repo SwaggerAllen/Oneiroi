@@ -112,6 +112,42 @@ describe('the bell', () => {
     expect(link.compareDocumentPosition(ask) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  // brain#161 (the witness, 2026-12-04): the house queue's steps are a
+  // backlog section of their own, in the queue's order, after the rest.
+  it("shows the house's backlog as its own section, in the server's order, with each place", async () => {
+    const ask: NeedsYouEntry = { kind: 'ask', ref: 3, since: '2026-12-02T09:00:00Z', screen: 'inbox', long: false, about: { subject: 'A tool' } };
+    const step = (ref: string, since: string, place: string): NeedsYouEntry => ({
+      kind: 'activity',
+      ref,
+      since,
+      screen: 'queue',
+      long: false,
+      section: 'backlog',
+      about: { subject: `Review · Task ${ref}`, place, rings: true },
+    });
+    // The newer first: the backlog's order, not the time's.
+    const first = step('7.2', '2026-12-03T09:00:00Z', 'backlog #1 · layer 2');
+    const second = step('4.1', '2026-11-20T09:00:00Z', 'backlog #2 · layer 1');
+    vi.spyOn(api, 'needsYou').mockResolvedValue([ask, first, second]);
+    vi.spyOn(api, 'waitingOnHer').mockResolvedValue([]);
+    vi.spyOn(api, 'pushConfig').mockRejectedValue(new Error('none'));
+    useShell.setState({ overlay: 'bell' });
+    const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={queries}>
+        <SubjectContext.Provider value={{ id: 'r1', slug: 'mira', name: 'Mira' }}>
+          <Bell />
+        </SubjectContext.Provider>
+      </QueryClientProvider>,
+    );
+    const heading = await screen.findByText("THE HOUSE'S BACKLOG · 2");
+    expect(screen.getByText('WAITING ON YOU · 1')).toBeTruthy();
+    const one = screen.getByText('backlog #1 · layer 2');
+    const two = screen.getByText('backlog #2 · layer 1');
+    expect(heading.compareDocumentPosition(one) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(one.compareDocumentPosition(two) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   // gaia#58 (the witness, 2026-11-19): an unread count by every workspace.
   it('shows each workspace with its unread count', async () => {
     vi.spyOn(api, 'residents').mockResolvedValue([{ id: 'r1', name: 'Mira', slug: 'mira' }] as never);

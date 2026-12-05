@@ -2,7 +2,7 @@ import { draftKey, useDraft } from '../state/drafts';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '../../api/client';
-import type { QueueActivity, QueueEditEntry, QueueMove, QueueOverview, QueueTaskPage } from '../../api/types';
+import type { QueueActivity, QueueEditEntry, QueueMove, QueueOverview, QueueTaskPage, QueueTaskWait } from '../../api/types';
 import { Confirm, Field, Said, Select, TextArea } from '../settings/common';
 import * as css from '../settings/settings.css';
 import { useAct } from '../settings/useAct';
@@ -91,7 +91,7 @@ export function TaskPage({ number, names, overview }: { number: number; names: N
   const act = useAct();
   const [note, setNote] = useDraft(draftKey('work', 'task', number, 'note'));
   if (!page.data) return page.isError ? <p className={css.refused}>Task #{number} was not found.</p> : <p className={css.note}>Reading…</p>;
-  const { task, layers, waiting, history }: QueueTaskPage = page.data;
+  const { task, layers, waits_on: waitsOn, waiting_tasks: waitingTasks, history }: QueueTaskPage = page.data;
   const mine = task.owner === overview.me || overview.me.startsWith('witness:');
   const mayEdit = task.status === 'open' && mine;
   const mayArchive = mine && !task.archived_at;
@@ -102,14 +102,16 @@ export function TaskPage({ number, names, overview }: { number: number; names: N
       </button>
       <span className={w.meta}>
         #{task.number} · {task.project}
-        {task.status !== 'open' ? ` · ${task.status}` : ''}
-        {task.archived_at ? ' · archived' : ''}
+        {task.status !== 'open' && !task.closed ? ` · ${task.status}` : ''}
       </span>
       <h1 className={w.pageTitle}>{task.title}</h1>
+      {/* What happened to it, each note from its own event (sunna#147). */}
+      {task.closed && <p className={css.text}>{task.closed}</p>}
       <p className={css.text}>{task.outcome}</p>
       <p className={css.meta}>
         Owner {nameOf(names, task.owner)} · {fromLine(task)}
       </p>
+      <TaskWaits task={task.number} waitsOn={waitsOn} overview={overview} mayWait={mayEdit} />
       <TaskDocuments number={task.number} documents={task.documents ?? []} layers={layers} mayEdit={task.status === 'open'} />
       <section className={css.card} aria-label="Layers">
         <div className={w.top}>
@@ -121,7 +123,11 @@ export function TaskPage({ number, names, overview }: { number: number; names: N
           )}
         </div>
         <LayersDrawn layers={drawLayers(layers, task.open_layer)} names={names} me={overview.me} onOpen={(id) => nav(workPath.activity(task.number, id))} />
-        {waiting.length > 0 && <p className={css.meta}>Waiting on this task: {waiting.map((a) => `${actName(a)} (#${a.task})`).join(', ')}</p>}
+        {waitingTasks.length > 0 && (
+          <p className={css.meta}>
+            Tasks waiting on this: {waitingTasks.map((t) => `#${t.number} ${t.title}${t.reason ? ` (${t.reason})` : ''}`).join('; ')}
+          </p>
+        )}
         {/* An approved merge's review waiting (sunna#118, #140), said here, with the attach when it can't see what it waits for. */}
         {layers
           .flat()
@@ -579,6 +585,63 @@ export function NewActivityPage({ number, names, overview }: { number: number; n
  * reopen, skip, assign, and for the owner and a witness a move to its own
  * layer (sunna#131); a review's decision is on its document's screen.
  */
+/** Whether the viewer may take a ready step (sunna#80): its holder, anyone for an unknown one, her own Claude Code's, or the owner or a witness. */
+function mayTake(a: QueueActivity, me: string, ownerOrWitness: boolean): boolean {
+  return ownerOrWitness || a.assignee === me || a.assignee === 'unknown' || (me.startsWith('resident:') && a.assignee === `claude-code:${me.slice('resident:'.length)}`);
+}
+
+/**
+ * What the task waits on (sunna#144), each with its reason, and for its
+ * owner or a witness the wait set or removed: while it waits, its steps
+ * not yet started are offered to no line; anyone may still move them.
+ */
+function TaskWaits({ task, waitsOn, overview, mayWait }: { task: number; waitsOn: QueueTaskWait[]; overview: QueueOverview; mayWait: boolean }) {
+  const { key: QUEUE, api: qa } = useQueueSpace();
+  const act = useAct();
+  const [on, setOn] = useDraft(draftKey('work', 'task', task, 'waits-on'));
+  const [reason, setReason] = useDraft(draftKey('work', 'task', task, 'wait-reason'));
+  if (waitsOn.length === 0 && !mayWait) return null;
+  const choices = overview.tasks.filter((t) => t.number !== task && t.status === 'open' && !waitsOn.some((w) => w.number === t.number));
+  return (
+    <section className={css.card} aria-label="Waits on">
+      <h2 className={css.heading}>Waits on</h2>
+      {waitsOn.length === 0 && <p className={css.note}>No other task: its steps are offered as the backlog orders them.</p>}
+      {waitsOn.map((t) => (
+        <div key={t.number} className={css.row}>
+          <span className={css.text}>
+            Waits on task #{t.number} {t.title}
+            {t.reason ? `: ${t.reason}` : ''}
+          </span>
+          {mayWait && (
+            <button type="button" className={css.secondary} disabled={act.busy || !reason.trim()} onClick={() => void act.run(() => qa.queueTaskUnwait(task, t.number, reason).then(() => (setReason(''), `Task #${task} no longer waits on task #${t.number}.`)), QUEUE)}>
+              Stop waiting
+            </button>
+          )}
+        </div>
+      ))}
+      {mayWait && (
+        <div className={css.column}>
+          <Select label="Wait on task" value={on} onChange={setOn}>
+            <option value="">Choose a task</option>
+            {choices.map((t) => (
+              <option key={t.number} value={String(t.number)}>
+                #{t.number} {t.title}
+              </option>
+            ))}
+          </Select>
+          <TextArea label="Why it waits, or why it no longer does" value={reason} onChange={(e) => setReason(e.target.value)} />
+          <div className={css.row}>
+            <button type="button" className={css.secondary} disabled={act.busy || !on || !reason.trim()} onClick={() => void act.run(() => qa.queueTaskWait(task, Number(on), reason).then(() => (setOn(''), setReason(''), `Task #${task} waits on task #${on}.`)), QUEUE)}>
+              Wait on it
+            </button>
+          </div>
+        </div>
+      )}
+      <Said said={act.said} />
+    </section>
+  );
+}
+
 /** Where a Claude Code's step stands between its resident and it (sunna#117), or null. */
 function handoffLine(a: QueueActivity, names: Names): string | null {
   if (!a.assignee.startsWith('claude-code:') || a.view !== 'ready') return null;
@@ -592,7 +655,6 @@ function Moves({ task, a, names, overview, layers, mayReopen, taskOpen }: { task
   // A move's note is a draft by its step (client#31); its form opens on one.
   const [note, setNote] = useDraft(draftKey('work', 'move', task, a.act_id));
   const [open, setOpen] = useState(note !== '');
-  const [waitsOn, setWaitsOn] = useDraft(draftKey('work', 'move', task, a.act_id, 'waits-on'));
   const [assignee, setAssignee] = useState(a.assignee);
   // An implement's finish carries its PR to the merge reviews after it that name none (sunna#141); a draft like the note (client#31).
   const [result, setResult] = useDraft(draftKey('work', 'move', task, a.act_id, 'result'));
@@ -603,7 +665,6 @@ function Moves({ task, a, names, overview, layers, mayReopen, taskOpen }: { task
       () =>
         qa.queueMove(task, a.act_id, m, fields).then(() => {
           setNote('');
-          setWaitsOn('');
           setResult('');
           return said;
         }),
@@ -642,7 +703,8 @@ function Moves({ task, a, names, overview, layers, mayReopen, taskOpen }: { task
   return (
     <>
       <div className={css.row}>
-        {a.view === 'ready' && a.type !== 'review' && (
+        {/* Another's step offers no take (sunna#148); the server's refusal stays the floor. */}
+        {a.view === 'ready' && a.type !== 'review' && mayTake(a, overview.me, mayReopen) && (
           <button type="button" className={css.primary} disabled={act.busy} onClick={() => move('take', {}, `${actName(a)} is yours, active.`)}>
             Take
           </button>
@@ -680,19 +742,10 @@ function Moves({ task, a, names, overview, layers, mayReopen, taskOpen }: { task
               </button>
             </div>
           )}
+          {/* A block is a stuck step with its reason; a task waiting on a task is the task's own wait (sunna#144, #145). */}
           {!stuck && (
             <div className={css.row}>
-              <Select label="Waits on task" value={waitsOn} onChange={setWaitsOn}>
-                <option value="">No task (a person clears it)</option>
-                {overview.tasks
-                  .filter((t) => t.number !== task && t.status === 'open')
-                  .map((t) => (
-                    <option key={t.number} value={String(t.number)}>
-                      #{t.number} {t.title}
-                    </option>
-                  ))}
-              </Select>
-              <button type="button" className={css.secondary} disabled={act.busy || !note.trim()} onClick={() => move('block', { reason: note, waits_on: waitsOn ? Number(waitsOn) : null }, `${actName(a)} is blocked.`)}>
+              <button type="button" className={css.secondary} disabled={act.busy || !note.trim()} onClick={() => move('block', { reason: note }, `${actName(a)} is blocked.`)}>
                 Block
               </button>
             </div>

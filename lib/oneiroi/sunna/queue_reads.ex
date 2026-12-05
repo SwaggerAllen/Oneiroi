@@ -612,32 +612,26 @@ defmodule Oneiroi.Sunna.QueueReads do
 
   def closed_line(%{} = t, history) do
     latest = fn what -> history |> Enum.filter(&(&1.what == what)) |> List.last() end
-    dropped = latest.("dropped")
     archived = latest.("archived")
-
-    outcome =
-      case t.status do
-        "complete" ->
-          "complete: every layer done or skipped"
-
-        # One archive of an open task wrote both, with one note at one
-        # instant (sunna#120).
-        "dropped"
-        when not is_nil(archived) and not is_nil(dropped) and
-               dropped.at == archived.at and dropped.note == archived.note ->
-          "dropped at archiving: #{dropped.note}"
-
-        "dropped" ->
-          "dropped: #{dropped && dropped.note}"
-
-        _open ->
-          "open"
-      end
+    outcome = outcome(t.status, latest.("dropped"), archived)
 
     if archived && t.archived_at,
       do: "#{outcome} · archived: #{archived.note}",
       else: outcome
   end
+
+  defp outcome("complete", _dropped, _archived), do: "complete: every layer done or skipped"
+  defp outcome("dropped", nil, _archived), do: "dropped"
+
+  defp outcome("dropped", dropped, archived) do
+    # One archive of an open task wrote both, with one note at one
+    # instant (sunna#120).
+    if archived && dropped.at == archived.at && dropped.note == archived.note,
+      do: "dropped at archiving: #{dropped.note}",
+      else: "dropped: #{dropped.note}"
+  end
+
+  defp outcome(_open, _dropped, _archived), do: "open"
 
   @doc "The closed lines of these tasks (sunna#147), by number; none for an open one."
   def closed_lines(household_id, tasks) do

@@ -9,6 +9,7 @@ defmodule Oneiroi.Sunna.QueueReleaseTest do
   # Sync: reads or writes the event store across streams, one log for every test, never rolled back.
   use Oneiroi.DataCase, async: false
 
+  alias Commanded.Serialization.JsonDecoder
   alias Oneiroi.Actor
   alias Oneiroi.Apsu
   alias Oneiroi.Apsu.Clock
@@ -53,9 +54,7 @@ defmodule Oneiroi.Sunna.QueueReleaseTest do
 
   test "a state stored before task waits decodes, its old waits left out" do
     s =
-      Commanded.Serialization.JsonDecoder.decode(
-        struct(QueueRelease, %{completed: [1], dropped: [2]})
-      )
+      JsonDecoder.decode(struct(QueueRelease, %{completed: [1], dropped: [2]}))
 
     assert s.task_waits == %{}
     assert QueueRelease.how(s, 1) == "done"

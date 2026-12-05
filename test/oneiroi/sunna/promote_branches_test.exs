@@ -14,6 +14,7 @@ defmodule Oneiroi.Sunna.PromoteBranchesTest do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Brain.HouseQueue
+  alias Oneiroi.Brain.QueueHeads
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
   alias Oneiroi.Seshat
@@ -128,7 +129,7 @@ defmodule Oneiroi.Sunna.PromoteBranchesTest do
 
   test "a citation is used as given, and its pin is the revision", ctx do
     write!(ctx, "design/pinned.md", "First words.")
-    first = Oneiroi.Brain.QueueHeads.head(ctx.h, "#{ctx.slug}:design/pinned.md")
+    first = QueueHeads.head(ctx.h, "#{ctx.slug}:design/pinned.md")
     assert is_binary(first)
     write!(ctx, "design/pinned.md", "Second words.")
 
