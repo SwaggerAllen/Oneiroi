@@ -392,7 +392,8 @@ browser's back steps through: `task/<n>`, `task/<n>/act/<id>`,
   (sunna#152) and a migrated task's class note (sunna#159); an
   activity's way to ask a blocking question, for its holder, the owner
   or a witness, naming the answerer and the decision needed, and the
-  question's answer as its finish (sunna#157); a task's release step,
+  question's answer as its finish, sent to the blocked activity's
+  holder (sunna#157); a task's release step,
   saying it waits on the release until main contains its work
   (sunna#161), and a review's destination offering staging.
 

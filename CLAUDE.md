@@ -46,8 +46,9 @@ ones included, amends them (sunna#154). In the transfer, existing rules
 stay as they are and each new or changed rule is marked proposed and not
 built; an approved decision that does not survive translation goes in
 the PR description with its reason, never in `systems/*.md`. The build's
-PR brings the documents to what was actually built, and its review reads
-code and documents together (sunna#155). While building:
+PR brings the documents to what was actually built; the author's
+as-built review checks it does what she proposed, beside the witness's
+merge review (sunna#155). While building:
 
 - **Adjacent work** found along the way is filed at once as a linked task
   carrying where it was found; it needs no permission and authorizes
