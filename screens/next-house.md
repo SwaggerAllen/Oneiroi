@@ -252,7 +252,10 @@ browser's back steps through: `task/<n>`, `task/<n>/act/<id>`,
   project. The Your move, later and Under way elsewhere sections and the
   task cards are gone. **New task** at the top; the templates and the
   witness's setup below.
-- **A task's page.** Number, project, title, done when, owner and where it
+- **A task's page.** Number, project, title, and, closed, what happened
+  to it (sunna#147: `complete: every layer done or skipped`, `dropped:
+  <note>`, `dropped at archiving: <note>`, each followed by `archived:
+  <note>` when archived, each note from its own event), done when, owner and where it
   came from ("from the doc-to-pr template", or "forked from doc-to-pr"
   once its layers were edited). **Documents** first: each with its role
   (a slot's name, `source`, or `worked on`), an empty slot as "not yet",
@@ -265,7 +268,13 @@ browser's back steps through: `task/<n>`, `task/<n>/act/<id>`,
   holds it, its state, coloured by state); a box opens the activity.
   **New activity** (the owner or a witness). Under the layers, each
   approved review waiting on its merge, with its line and, when what it
-  waits on is no pull request, **Attach the PR** (sunna#139, #140). What waits on the task, its
+  waits on is no pull request, **Attach the PR** (sunna#139, #140).
+  **Waits on** (sunna#144): each task it waits on with the reason, and
+  for its owner or a witness **Wait on it** (a task and a reason) and
+  **Stop waiting** (with a note); while it waits its steps not yet
+  started are offered to no line and read "waits on task #n", and anyone
+  may still move them. The tasks waiting on this one, with their reasons;
+  its
   history (open while one of its activities runs, and ending then with a
   line per running activity: how long the run has gone, when its turn
   began, what it is doing and for how long, its rounds and tool calls;
@@ -280,8 +289,10 @@ browser's back steps through: `task/<n>`, `task/<n>/act/<id>`,
 - **An activity.** Its id and layer, glyph and type, its name; where it
   stands (Ready for you, since when, the authorization line on a review)
   with **Review it** on a review of yours (it opens the document screen)
-  and the other moves under **More moves** (take, finish, failed, block,
-  reopen, skip, assign; for a witness on a resident's activity, how many
+  and the other moves under **More moves** (take, finish, failed, block
+  with its reason alone, a task wait being the task's own (sunna#145),
+  reopen, skip, assign; take only on a step the viewer may take, never
+  another's (sunna#148); for a witness on a resident's activity, how many
   runs it has had since it last moved and **Give the runs back**, which
   starts its count over and opens it again when running out is what
   blocked it, sunna#106; Reopen is not offered for that block). For the
@@ -437,4 +448,4 @@ detaching a slot's document; the deeper "…" back navigation.
 - **A template's holders are members** (sunna#93): "Held by" lists each member, the Claude Code of each resident who has one attached, and not known yet; an implement lists only those Claude Codes and not known yet (sunna#117), on a template, a task's activity and Assign to alike, its present holder kept in the list. A step still held by an old role says so until one is chosen. The deliver pairing (Assign both) is gone with the deliver step.
 - **A task's document can be changed** (sunna#95): Change on a document row takes the citation it should be; pending activities move to it, started work keeps what it worked on. A citation that names no file is refused, naming the house's copy when there is one.
 - **A resident's line** (sunna#96): her view of the queue says what her line runs, or why it rests (her free time, nothing ready, paused); while it waits on her free time a witness has "Start work now" with a note she reads (sunna#76), here since her Work queue page is retired (sunna#106).
-- **Each card says where its step stands** (2026-11-23): under each in-progress step, its state in words and since when (ready, ready for review, being worked, taken, blocked or failed with the reason, waiting on an earlier layer); for a resident's step, what her line is doing about it: starting it, after another step, or resting and why (her free time, paused). The activity read carries each card's `line`.
+- **Each card says where its step stands** (2026-11-23; sunna#148): under each in-progress step, its state in words and since when (ready, ready for review, `running since` only from its holder's line, `taken` from its latest take, `active since` when nothing took it, `resting: <reason>` while her line rests, `awaiting merge`, blocked or failed with the reason, waiting on an earlier layer, `waits on task #n` while its task waits, sunna#144); for a resident's step, what her line is doing about it: starting it, after another step, or resting and why (her free time, paused). Under it, its place in the one order in the order's own words (`backlog #2 · batch place 1 · layer 2`, sunna#143). The activity read carries each card's `line`, `explanation`, `order`, `task_waits` and `taken_at`. Finished rows carry the closed line (sunna#147).

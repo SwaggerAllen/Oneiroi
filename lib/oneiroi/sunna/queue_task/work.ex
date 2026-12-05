@@ -45,7 +45,6 @@ defmodule Oneiroi.Sunna.QueueTask.Work do
   @spec handles() :: [module()]
   def handles,
     do: [
-      C.ReleaseActivity,
       C.TakeActivity,
       C.FinishActivity,
       C.SkipActivity,
@@ -69,28 +68,6 @@ defmodule Oneiroi.Sunna.QueueTask.Work do
     ]
 
   # ---- execute ----
-
-  # What waited on another task, released by its completion (sunna#125):
-  # only while it is still blocked waiting on that task; anything else is
-  # nothing, so a release asked twice, or after a person moved it, writes
-  # nothing.
-  def execute(%{} = s, %C.ReleaseActivity{} = c) do
-    case s.acts[c.act] do
-      %{status: "blocked", waits_on: on} when on == c.of ->
-        %E.ActivityReopened{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          task: c.task,
-          act: c.act,
-          released: true,
-          note: "Task ##{c.of} is complete (#{c.how}), so this is no longer blocked."
-        }
-
-      _other ->
-        []
-    end
-  end
 
   def execute(%{} = s, %C.TakeActivity{} = c) do
     with {:ok, task, act} <- activity(s, c.task, c.act),
@@ -133,10 +110,8 @@ defmodule Oneiroi.Sunna.QueueTask.Work do
     with {:ok, task, act} <- activity(s, c.task, c.act),
          :ok <- blockable(act),
          :ok <- may_work(task, act, c.actor),
-         :ok <- reason_ok(c.reason),
-         :ok <- block_ok(task, c.waits_on, c.waits) do
-      # A target already complete clears the block at once (§1): the
-      # release is `QueueRelease`'s (sunna#125).
+         :ok <- no_task_named(c.waits_on),
+         :ok <- reason_ok(c.reason) do
       %E.ActivityBlocked{
         actor: c.actor,
         at: c.at,
@@ -144,7 +119,7 @@ defmodule Oneiroi.Sunna.QueueTask.Work do
         task: c.task,
         act: c.act,
         reason: String.trim(c.reason),
-        waits_on: c.waits_on
+        waits_on: nil
       }
     end
   end
@@ -412,22 +387,17 @@ defmodule Oneiroi.Sunna.QueueTask.Work do
     end
   end
 
-  # A block waiting on another task, read against the house's waits as
-  # the caller read them (sunna#124): `waits` is `%{known: [n], waits:
-  # %{n => [m]}}`.
-  defp block_ok(_task, nil, _waits), do: :ok
+  # A block no longer waits on a task (sunna#145): a task waits on whole
+  # tasks, set on the task (sunna#144). One naming a task is refused by
+  # name, never dropped silently.
+  defp no_task_named(nil), do: :ok
 
-  defp block_ok(task, waits_on, %{known: known, waits: waits}) when is_integer(waits_on) do
-    case G.block_verdict(known, waits, task.number, waits_on) do
-      :ok -> :ok
-      :self -> {:error, Error.new(:sunna_queue_block_refused, :sunna_queue_block_self)}
-      :cycle -> {:error, Error.new(:sunna_queue_block_refused, :sunna_queue_block_cycle)}
-      :no_such_task -> {:error, Error.new(:sunna_queue_block_refused, :sunna_queue_block_missing)}
-    end
-  end
-
-  defp block_ok(_task, _other, _waits),
-    do: {:error, Error.new(:sunna_queue_block_refused, :sunna_queue_block_not_a_task)}
+  defp no_task_named(waits_on),
+    do:
+      {:error,
+       Error.new(:sunna_queue_activity_wait_retired, :sunna_queue_activity_wait_retired,
+         shown: %{waits_on: waits_on}
+       )}
 
   defp reason_ok(text) do
     if R.words?(text, 500),

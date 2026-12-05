@@ -34,7 +34,7 @@ const act = (act_id: string, layer: number, more: Partial<QueueActivity>): Queue
     optional: false,
     throwback: null,
     imported: false,
-    waits_on: null,
+
     reason: null,
     pin: null,
     approved_pin: null,
@@ -48,7 +48,7 @@ const act = (act_id: string, layer: number, more: Partial<QueueActivity>): Queue
     ...more,
   }) as QueueActivity;
 
-const task: QueueTask = { number: 12, project: 'oneiroi', slug: 'db', title: 'db-access consent build', outcome: 'built', owner: 'witness:a', index_doc: '', template: null, template_version: null, forked: false, links: [], status: 'open', open_layer: 1, opened_by: '', opened_at: '', completed_at: null, archived_at: null, note: null };
+const task: QueueTask = { number: 12, project: 'oneiroi', slug: 'db', title: 'db-access consent build', outcome: 'built', owner: 'witness:a', index_doc: '', template: null, template_version: null, forked: false, links: [], status: 'open', open_layer: 1, opened_by: '', opened_at: '', completed_at: null, archived_at: null, note: null, closed: null };
 
 const build = (more: Partial<QueueActivity> = {}) => act('12.6', 0, { name: 'Build it', type: 'implement', assignee: 'claude-code:l', status: 'done', view: 'done', ...more });
 const prReview = (more: Partial<QueueActivity> = {}) => act('12.7', 1, { name: 'PR review', type: 'review', slot: 'pr', action: 'merge', destination: 'main', throwback: '12.6', status: 'active', view: 'active', ...more });
@@ -77,7 +77,7 @@ function withQueries(ui: ReactNode) {
 }
 
 function taskPage(layers: QueueActivity[][]) {
-  vi.spyOn(api, 'queueTask').mockResolvedValue({ task, layers, waiting: [], history: [] } as QueueTaskPage);
+  vi.spyOn(api, 'queueTask').mockResolvedValue({ task, layers, waits_on: [], waiting_tasks: [], history: [] } as QueueTaskPage);
   return vi.spyOn(api, 'queueMove').mockResolvedValue({ ok: true });
 }
 
@@ -130,7 +130,7 @@ describe("a merge's review and its pull request", () => {
 
   it('says the wait in the queue list, with the attach on the row', async () => {
     vi.spyOn(api, 'queueBacklog').mockResolvedValue({ entries: [{ kind: 'task', number: 12, open: true, top: true }], finished: [] });
-    const card = { ...stuck, act: '12.7', task_title: task.title, project: 'oneiroi', owner: 'witness:a', blocker: null, line: null } as unknown as QueueCard;
+    const card = { ...stuck, act: '12.7', task_title: task.title, project: 'oneiroi', owner: 'witness:a', task_waits: [], line: null } as unknown as QueueCard;
     withQueries(<Backlog overview={overview} names={names} cards={[card]} />);
     expect(await screen.findByText(/PR review · you · Approved, but waiting on a merge it can't see: attach the PR/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Attach the PR' })).toBeTruthy();
@@ -148,7 +148,7 @@ describe("a merge's review and its pull request", () => {
 });
 
 describe('a refusal and where it goes (sunna#142)', () => {
-  const card = (more: Partial<QueueCard>) => ({ ...prReview({ status: 'pending', view: 'ready' }), act: '12.7', task_title: task.title, project: 'oneiroi', owner: 'witness:a', blocker: null, artifact: 'house/rook:doc/plans/week.md', action: null, ...more }) as unknown as QueueCard;
+  const card = (more: Partial<QueueCard>) => ({ ...prReview({ status: 'pending', view: 'ready' }), act: '12.7', task_title: task.title, project: 'oneiroi', owner: 'witness:a', task_waits: [], artifact: 'house/rook:doc/plans/week.md', action: null, ...more }) as unknown as QueueCard;
 
   function screenFor(review: QueueCard, layers: QueueActivity[][]) {
     vi.spyOn(api, 'documentContext').mockResolvedValue({ citation: 'house/rook:doc/plans/week.md', resident_id: null, mine: null, house: null, tasks: [], review, revision: 'abc1234' } as DocumentContext);

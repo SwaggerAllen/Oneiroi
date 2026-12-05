@@ -20,6 +20,18 @@ carrying a file map; the reason behind each numbered rule is in the
 
 ## Docs move with the code
 
+**Decisions first.** Before code, read the spec section the change
+touches, then the decisions it touches (`systems/*.md`), then their
+reasons (the `.reasons.md` siblings), and write down the decision
+changes the work makes: each one added, amended, superseded or retired,
+with why. A contradiction between the spec, a decision, a reason and the
+code is raised before building, never settled silently in the code. The
+PR description leads with that list of decision changes. Read a decision
+and its neighbours with `mix oneiroi.decision <system>` (the index) and
+`mix oneiroi.decision <system>#<n> [--chain]` (its text, reason, what it
+changes, what changes it, what cites it and the code citing it; apsu#56)
+instead of loading whole docs.
+
 A change is not done until the documents that describe it say what it
 does, in the same PR:
 
@@ -38,6 +50,34 @@ does, in the same PR:
   a superseded decision says so and points to what replaced it.
 - **The screen docs** (`screens/<name>.md`): what is built and what is
   not, as the client now has it.
+
+Every session touching a system doc keeps its shape (the full
+statement is conventions §14's bullet on a system doc's decision):
+
+- A new or changed decision is its id and its rule. No actor, no date,
+  no story of how it came about.
+- The rule holds enough to characterize and plan a change from the docs
+  diff, and no more: it never restates in prose what the code says
+  better. Module, function, event and route names, error codes, payload
+  fields and call sequences stay in the code unless the rule is about
+  them; behaviour, who may act, edge cases, invariants and timing stay
+  in the doc. The doc's head names where the system's code and prompts
+  live. The docs pass plans a change; it never replaces reading the code.
+- Its reason, if it has one, goes in the `.reasons.md` sibling under the
+  same id.
+- No quotations of anything said inside the house. State the rule in
+  the doc's own voice. The epigraph is the one exception.
+- Cite only decision ids, repository files and pull requests. Never a
+  letter, a thread, a reply, a workspace or a resident's library. If a
+  rule depends on such a source, restate what it needs.
+- Retire fully only when the replacement clause is bare and
+  system-qualified. Otherwise amend partially, keeping every sentence in
+  force and every pointer. On doubt, cut nothing.
+- A pointer in a retirement, supersession, replacement or amendment
+  clause is always system-qualified (`sunna#94`, never `#94`): a bare
+  `#n` there names the citing doc's own system and is written so.
+- The docs check, including `internal_citations` (apsu#55), is green
+  before the change is done.
 
 A decision is cited as `name#17`, no space (`kumbukumbu#48`, and
 `system:` or `screen:` in front when a name is both); a spec section as

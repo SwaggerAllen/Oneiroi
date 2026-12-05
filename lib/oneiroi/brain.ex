@@ -625,6 +625,12 @@ defmodule Oneiroi.Brain do
   defexport(backfill_left(resident_id, day), do: BackfillNotes.left(resident_id, day))
 
   @impl Oneiroi.Sunna.Wake
+  @doc "The labels a record her turn wrote carries (kumbukumbu#112, #134): its turn's domain, its citations and its feedback; a letter wake's reply is written with them."
+  defexport(written_labels(resident_id, session_key, turn_ref, text),
+    do: LabelPropagation.written(resident_id, session_key, turn_ref, text)
+  )
+
+  @impl Oneiroi.Sunna.Wake
   @doc "The backfill's labels pass over a range of past days (kumbukumbu#101): its records labelled again from their turns and their citations, deterministically; `{:ok, changed}`."
   defexport(backfill_labels(resident_id, from_day, to_day),
     do: LabelPropagation.run(resident_id, from_day, to_day)

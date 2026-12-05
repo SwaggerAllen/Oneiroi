@@ -47,7 +47,7 @@ defmodule Oneiroi.Sunna.QueueSnapshotTest do
 
     {:ok, a} = open.("a")
     {:ok, b} = open.("b")
-    :ok = Queues.block(h, b, "#{b}.1", "after a", a, l)
+    :ok = Queues.set_task_wait(h, b, a, "after a", l)
     :ok = Queues.attach_document(h, a, "lily:design/x", nil, l)
     :ok = Queues.take(h, a, "#{a}.1", l)
     {:ok, batch} = Queues.make_batch(h, "First", andrew)
@@ -75,6 +75,14 @@ defmodule Oneiroi.Sunna.QueueSnapshotTest do
     json = JsonSerializer.serialize(task)
     refute json =~ ~s("lily:design/x.md":)
     assert JsonSerializer.deserialize(json, type: Atom.to_string(QueueTask)) == task
+
+    # A task's waits (sunna#144) round-trip too.
+    waiting = task(ctx.h, ctx.b)
+    assert waiting.tasks[ctx.b].waits_on == [ctx.a]
+
+    assert JsonSerializer.deserialize(JsonSerializer.serialize(waiting),
+             type: Atom.to_string(QueueTask)
+           ) == waiting
   end
 
   test "a stopped aggregate starts again from its snapshot, in the state it had", ctx do
@@ -100,6 +108,6 @@ defmodule Oneiroi.Sunna.QueueSnapshotTest do
     # And it goes on from there.
     :ok = Queues.drop(ctx.h, ctx.a, "not needed", ctx.l)
     assert task(ctx.h, ctx.a).tasks[ctx.a].status == "dropped"
-    assert task(ctx.h, ctx.b).acts["#{ctx.b}.1"].status == "pending"
+    assert task(ctx.h, ctx.b).tasks[ctx.b].waits_on == []
   end
 end

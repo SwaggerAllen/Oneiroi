@@ -31,13 +31,11 @@ export function sentence(c: QueueCard, names: Names): string {
   return `${c.type[0].toUpperCase()}${c.type.slice(1)}${c.gated ? ' (gated)' : ''}${art} · ${c.task_title} › ${c.project} · ${state} · ${nameOf(names, c.assignee)}`;
 }
 
-/** The blocked card's second line, plainly (§1). */
-export function blockerLine(c: QueueCard, names: Names): string | null {
+/** The stuck card's second line, plainly (§1): a block is a stuck step with its reason (sunna#145). */
+export function blockerLine(c: QueueCard): string | null {
   if (c.view === 'failed') return `failed: ${c.reason ?? ''}`;
-  if (c.view !== 'blocked') return null;
-  if (!c.blocker) return `blocked: ${c.reason ?? ''}`;
-  const next = c.blocker.next ? `${c.blocker.next.type}, ${nameOf(names, c.blocker.next.assignee)}` : 'nothing open';
-  return `blocked on ${c.blocker.project} › ${c.blocker.title} · next: ${next}`;
+  if (c.view === 'blocked') return `blocked: ${c.reason ?? ''}`;
+  return null;
 }
 
 export const slugify = (s: string) =>
@@ -275,11 +273,9 @@ export function holdersOf(assignee: string): string[] {
   return assignee.startsWith('resident:') ? [assignee, `claude-code:${assignee.slice('resident:'.length)}`] : [assignee];
 }
 
-/** A blocked task's line: "Blocked on #12 Domain system rework · next: Draft the design, Lily". */
-export function blockedLine(c: QueueCard, names: Names): string {
-  if (!c.blocker) return `Blocked: ${c.reason ?? ''}`;
-  const next = c.blocker.next ? `${actName(c.blocker.next)}, ${nameOf(names, c.blocker.next.assignee)}` : 'nothing open';
-  return `Blocked on #${c.blocker.number} ${c.blocker.title} · next: ${next}`;
+/** A blocked step's line: "Blocked: waiting on a word from Andrew". */
+export function blockedLine(c: QueueCard): string {
+  return `Blocked: ${c.reason ?? ''}`;
 }
 
 /** A citation's pin, if it has one: `lily:design/x.md@4e1c9a2` is pinned at 4e1c9a2. */
@@ -389,10 +385,12 @@ export function replacedDocument(layers: { act_id: string; artifact: string | nu
  * show the current status of the current activity"): its view in words,
  * since when, and for a resident's step what her line is doing about it.
  */
-export function stepStatus(c: Pick<QueueCard, 'view' | 'reason' | 'ready_at' | 'updated_at' | 'line' | 'type'> & Partial<Pick<QueueCard, 'awaiting_merge' | 'handed_off' | 'assignee'>>, now = Date.now()): string {
+export function stepStatus(c: Pick<QueueCard, 'view' | 'reason' | 'ready_at' | 'updated_at' | 'line' | 'type'> & Partial<Pick<QueueCard, 'awaiting_merge' | 'handed_off' | 'assignee' | 'task_waits' | 'taken_at'>>, now = Date.now()): string {
   const ago = (iso: string | null | undefined) => (iso ? ` ${since(iso, now)} ago` : '');
-  // An approved PR review waits on its merge (sunna#118).
-  if (c.awaiting_merge) return `approved; waiting on the merge${ago(c.updated_at)}`;
+  // An approved PR review waits on its merge (sunna#118, #148).
+  if (c.awaiting_merge) return `awaiting merge${ago(c.updated_at)}`;
+  // Its task waits on another (sunna#144): information, never a lock.
+  if (c.view === 'ready' && c.task_waits && c.task_waits.length > 0) return `waits on ${c.task_waits.map((t) => `task #${t.number}`).join(', ')}`;
   // A Claude Code's step waits on its resident's handoff, then on it (sunna#117).
   if (c.view === 'ready' && c.assignee?.startsWith('claude-code:')) return c.handed_off ? `handed over${ago(c.updated_at)}; waiting on her Claude Code` : `ready${ago(c.ready_at)} · waiting on her handoff`;
   switch (c.view) {
@@ -402,9 +400,13 @@ export function stepStatus(c: Pick<QueueCard, 'view' | 'reason' | 'ready_at' | '
       return `failed${c.reason ? `: ${c.reason}` : ''}`;
     case 'waiting':
       return 'waiting on an earlier layer';
-    case 'active':
-      if (c.line?.state === 'running') return `being worked, started${ago(c.line.since)}`;
-      return `taken${ago(c.updated_at)}`;
+    case 'active': {
+      // Tenure from its latest take, liveness from the line alone (sunna#148).
+      if (c.line?.state === 'running') return `running since${ago(c.line.since)}`;
+      const held = c.taken_at ? `taken${ago(c.taken_at)}` : `active since${ago(c.ready_at)}`;
+      if (c.line?.state === 'resting') return `${held} · resting${c.line.reason ? `: ${c.line.reason}` : ''}`;
+      return held;
+    }
     case 'ready': {
       const head = c.type === 'review' ? `ready for review${ago(c.ready_at)}` : `ready${ago(c.ready_at)}`;
       if (!c.line) return head;

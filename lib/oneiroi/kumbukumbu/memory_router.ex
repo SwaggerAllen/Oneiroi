@@ -5,7 +5,7 @@ defmodule Oneiroi.Kumbukumbu.MemoryRouter do
     prefix: "memory-",
     commands: "Oneiroi.Kumbukumbu.MemoryCommands",
     dispatching:
-      ~w(AddBookmark ExtendBookmark PinBookmark WeighBookmark RecordCitations UnpinBookmark ProposeBookmark DeclineBookmarkProposal ProposeTag ApproveTag RejectTag CreateTag RetireTag ApplyTag RemoveTagging Revise AcceptRevision DeclineRevision SendHouseLetter ReadHouseLetters DeriveLabels ClearUndeclaredDomains RecategorizeDomain ClassifyRecord)
+      ~w(AddBookmark ExtendBookmark PinBookmark WeighBookmark RecordCitations UnpinBookmark ProposeBookmark DeclineBookmarkProposal ProposeTag ApproveTag RejectTag CreateTag RetireTag ApplyTag RemoveTagging Revise AcceptRevision DeclineRevision SendHouseLetter ReadHouseLetters DeriveLabels ClearUndeclaredDomains RecategorizeDomain ClassifyRecord ProposeRecordClassification AnswerRecordClassification)
 
   alias Oneiroi.Kumbukumbu.Error
 

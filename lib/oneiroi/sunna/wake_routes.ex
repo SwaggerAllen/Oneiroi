@@ -276,17 +276,39 @@ defmodule Oneiroi.Sunna.WakeRoutes do
   defp answer_letters(_resident_id, _key, nil, _answer, _since), do: :ok
 
   defp answer_letters(resident_id, key, target, answer, since) do
+    # The wake's own turn (kumbukumbu#134): its ledger, reads included, is
+    # what the delivery check reads, and its labels are the letter's.
+    ref = wake_turn(answer)
+
     _ =
       ClosingText.settle(answer, %{
         already?: fn ->
           replied_in_thread?(resident_id, key, target, since) or
             rested_in_thread?(resident_id, key, target, since)
         end,
-        post: &send_reply(resident_id, key, target, &1),
-        refused: &reply_refused(resident_id, key, target, &1, &2)
+        post: &send_reply(resident_id, key, target, written(resident_id, key, ref, &1)),
+        refused: &reply_refused(resident_id, key, target, written(resident_id, key, ref, &1), &2)
       })
 
     :ok
+  end
+
+  defp wake_turn({:ok, %{turn_ref: ref}}) when is_binary(ref), do: ref
+  defp wake_turn(_answer), do: nil
+
+  # Her words with the labels her turn writes them under (kumbukumbu#112,
+  # #134), by the wake port's reading of the turn; a port that cannot
+  # read it leaves them to the write's default, her conversation's
+  # current domain or the common room. Never none.
+  defp written(resident_id, key, ref, text) do
+    port = Config.fetch!(:sunna, :wake)
+
+    labels =
+      if is_binary(ref) and Code.ensure_loaded?(port) and
+           function_exported?(port, :written_labels, 4),
+         do: port.written_labels(resident_id, key, ref, text)
+
+    %{text: text, turn_ref: ref, labels: labels}
   end
 
   defp replied_in_thread?(resident_id, key, target, since) do
@@ -317,16 +339,16 @@ defmodule Oneiroi.Sunna.WakeRoutes do
     end)
   end
 
-  defp send_reply(resident_id, key, %{kind: "own", letter: l}, text),
+  defp send_reply(resident_id, key, %{kind: "own", letter: l}, words),
     do:
       Kumbukumbu.send_letter(
         resident_id,
         key,
-        %{to: l.from_name, text: text, in_reply_to: l.number},
+        Map.merge(words, %{to: l.from_name, in_reply_to: l.number}),
         Actor.new(:resident, resident_id)
       )
 
-  defp send_reply(resident_id, key, %{kind: "housemate", letter: l}, text) do
+  defp send_reply(resident_id, key, %{kind: "housemate", letter: l}, %{text: text} = words) do
     with {:ok, me} <- AgathosDaimon.fetch(resident_id),
          {:ok, sibling} <- AgathosDaimon.fetch(l.link["resident_id"]),
          # Her answer leaves the dyad: the turn's context is asked first
@@ -335,7 +357,7 @@ defmodule Oneiroi.Sunna.WakeRoutes do
            Kumbukumbu.delivery_check(
              resident_id,
              key,
-             nil,
+             words.turn_ref,
              Kumbukumbu.audience("person", "resident:" <> sibling.id),
              # Held back, her words are reviewed (kumbukumbu#82).
              text
@@ -344,7 +366,7 @@ defmodule Oneiroi.Sunna.WakeRoutes do
         me,
         key,
         sibling,
-        %{text: text, in_reply_to: l.number},
+        Map.put(words, :in_reply_to, l.number),
         Actor.new(:resident, resident_id)
       )
     else
@@ -353,7 +375,7 @@ defmodule Oneiroi.Sunna.WakeRoutes do
     end
   end
 
-  defp reply_refused(resident_id, key, %{letter: l}, text, error) do
+  defp reply_refused(resident_id, key, %{letter: l}, %{text: text} = words, error) do
     # The kind's meaning says what a letter must be; its remedy is about
     # addressing, which is not what a reply's refusal is ever about.
     why = Map.get(error, :meaning) || Map.get(error, :remedy) || "it was refused"
@@ -362,14 +384,18 @@ defmodule Oneiroi.Sunna.WakeRoutes do
       "Your answer to letter ##{l.number} could not be sent as its reply: #{String.trim_trailing(why, ".")}. " <>
         "letter_send with in_reply_to: #{l.number} sends it yourself."
 
-    # Her words ride along; words too long for a letter (the likeliest
-    # refusal) would sink it too, so then it names where they are kept.
+    # Her words ride along, with their labels (kumbukumbu#134); words too
+    # long for a letter (the likeliest refusal) would sink it too, so then
+    # it names where they are kept.
+    provenance = Map.take(words, [:turn_ref, :labels])
+
     with {:error, _} <-
            Kumbukumbu.letter_to_session(
              resident_id,
              key,
              head <> " What you said, kept here so it is not lost:\n\n" <> text,
-             Actor.platform()
+             Actor.platform(),
+             provenance
            ),
          do:
            Kumbukumbu.letter_to_session(
@@ -377,7 +403,8 @@ defmodule Oneiroi.Sunna.WakeRoutes do
              key,
              head <>
                " What you said is too long to copy here; it is your last message in this chat.",
-             Actor.platform()
+             Actor.platform(),
+             provenance
            )
   end
 

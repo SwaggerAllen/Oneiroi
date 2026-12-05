@@ -138,7 +138,7 @@ config :phoenix, :plug_init_mode, :runtime
 config :oneiroi, Oneiroi.Commanded,
   snapshotting: %{
     Oneiroi.Sunna.Queue => [snapshot_every: 3, snapshot_version: 3],
-    Oneiroi.Sunna.QueueTask => [snapshot_every: 3, snapshot_version: 1],
+    Oneiroi.Sunna.QueueTask => [snapshot_every: 3, snapshot_version: 2],
     Oneiroi.Nisaba.Ledger => [snapshot_every: 3, snapshot_version: 1],
     Oneiroi.AgathosDaimon.Resident => [snapshot_every: 3, snapshot_version: 1]
   }

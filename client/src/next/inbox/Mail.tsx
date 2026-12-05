@@ -7,7 +7,8 @@ import { isOpen, letterState, stateLine } from './letters';
 import { fromLine, mailThreads, type MailThread } from './mailThreads';
 import { threads } from './threads';
 import { ScrollArea } from '../shell/ScrollArea';
-import { useSubject } from '../state/resident';
+import { isResident, useSubject } from '../state/resident';
+import { RecordClass } from '../records/ProposeClass';
 import * as css from './inbox.css';
 import { mailKey } from './keys';
 import { useAction } from '../state/useAction';
@@ -64,7 +65,7 @@ function Letters({ name, letters, pending }: { name: string; letters: HouseLette
       {pending && <p className={css.note}>Reading the letters…</p>}
       {!pending && shown.length === 0 && <p className={css.note}>{letters.length === 0 ? 'No letters yet.' : 'Every letter has been answered.'}</p>}
       {shown.map((t) => (
-        <MailThreadCard key={t.root} thread={t} all={letters} />
+        <MailThreadCard key={t.root} thread={t} all={letters} classify />
       ))}
     </section>
   );
@@ -73,9 +74,13 @@ function Letters({ name, letters, pending }: { name: string; letters: HouseLette
 /**
  * One mail thread as a card (the chat tab shows the same card for a
  * letter wake): its letters oldest first, each saying plainly who it is
- * from, her own marked as hers (report #22), and where it stands.
+ * from, her own marked as hers (report #22), and where it stands. With
+ * `classify`, each letter whose words he reads carries his
+ * classification proposal (kumbukumbu#135); a sealed one does not.
  */
-export function MailThreadCard({ thread, all, open: startOpen = false }: { thread: MailThread; all: HouseLetter[]; open?: boolean }) {
+export function MailThreadCard({ thread, all, open: startOpen = false, classify = false }: { thread: MailThread; all: HouseLetter[]; open?: boolean; classify?: boolean }) {
+  const subject = useSubject();
+  const proposes = classify && isResident(subject);
   const last = thread.letters[thread.letters.length - 1];
   const state = letterState(last, all);
   const others = [...new Set(thread.letters.filter((l) => l.origin !== 'own').map(fromLine))];
@@ -98,6 +103,7 @@ export function MailThreadCard({ thread, all, open: startOpen = false }: { threa
               </p>
               {l.text === null ? <p className={css.note}>Sealed between them: you see that it was sent, never its words.</p> : <p className={css.text}>{l.text}</p>}
               {l.keepsake && <p className={css.note}>With a keepsake: {l.keepsake}</p>}
+              {proposes && l.text !== null && <RecordClass residentId={subject.id} kind="letter" id={String(l.number)} name={subject.name} />}
             </div>
           ))}
         </div>

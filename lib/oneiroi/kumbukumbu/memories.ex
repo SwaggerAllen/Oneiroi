@@ -885,7 +885,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
         text: attrs[:text],
         keepsake: attrs[:keepsake],
         turn_ref: attrs[:turn_ref],
-        labels: attrs[:labels]
+        labels: written_labels(resident_id, session_key, attrs, actor)
       }
 
       case Router.dispatch_sited(command) do
@@ -913,6 +913,11 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   are residents of one household.
   """
   def send_sibling_letter(from, session_key, to, attrs, %Actor{kind: :resident} = actor) do
+    # Labelled at the write (kumbukumbu#134), and the same labels on both
+    # copies: kept as sent, the reader's gate honours her own dyad's
+    # alone (kumbukumbu#133).
+    attrs = Map.put(attrs, :labels, written_labels(from.id, session_key, attrs, actor))
+
     with {:ok, conversation} <- sender(from.id, session_key, actor),
          {:ok, theirs} <- answered(from.id, to.id, attrs[:in_reply_to]),
          {:ok, mine} <-
@@ -935,8 +940,9 @@ defmodule Oneiroi.Kumbukumbu.Memories do
              to: "Oneiroi chat",
              in_reply_to: theirs,
              text: attrs[:text],
-             # The sender's turn's labels travel with the words: what
-             # wrote them, in the sender's dyad (kumbukumbu#84).
+             # The sender's labels travel with the words, kept as sent
+             # (kumbukumbu#84); her gate honours only her own dyad's
+             # among them (kumbukumbu#133).
              labels: attrs[:labels],
              open: attrs[:open],
              quiet: attrs[:quiet],
@@ -950,6 +956,23 @@ defmodule Oneiroi.Kumbukumbu.Memories do
       {:ok, %{number: arrived, copy: mine, from: from.name}}
     end
   end
+
+  # Nothing writes unclassified (kumbukumbu#134): the labels given, else a
+  # resident's sending conversation's current domain, else the common
+  # room; a witness's or the platform's letter is the common room.
+  defp written_labels(_resident_id, _key, %{labels: [_ | _] = labels}, _actor), do: labels
+
+  defp written_labels(resident_id, key, _attrs, %Actor{kind: :resident}) when is_binary(key) do
+    case Domains.current(resident_id, key) do
+      %{person: person, domain: domain} when is_binary(domain) ->
+        [%{"person" => person, "domain" => domain}]
+
+      _common_room ->
+        [%{"kind" => "common_room"}]
+    end
+  end
+
+  defp written_labels(_resident_id, _key, _attrs, _actor), do: [%{"kind" => "common_room"}]
 
   # The sibling's own number for the letter hers answers: the link of the
   # letter in her letters that came from that sibling.
@@ -1042,6 +1065,43 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   def from_sibling?(%{link: %{"direction" => "from"}}), do: true
   def from_sibling?(_letter), do: false
 
+  @doc """
+  The labels a letter counts by in `resident_id`'s dyad (kumbukumbu#133).
+  A housemate's letter keeps every label it was sent with, but only her
+  own dyad's count: a declared domain pair whose person is she or her
+  witness. With none of hers it is the common room, never unclassified.
+  Any other letter is inside her dyad and counts as it stands.
+  """
+  def letter_labels(resident_id, %{link: %{"direction" => "from"}} = letter) do
+    persons = dyad_persons(resident_id)
+
+    honoured =
+      for l <- List.wrap(Map.get(letter, :labels)),
+          is_map(l),
+          person = label_field(l, :person),
+          domain = label_field(l, :domain),
+          person in persons and is_binary(domain),
+          AgathosDaimon.domain_declared?(resident_id, person, domain),
+          uniq: true,
+          do: %{"person" => person, "domain" => domain}
+
+    if honoured == [], do: [%{"kind" => "common_room"}], else: honoured
+  end
+
+  def letter_labels(_resident_id, letter), do: Map.get(letter, :labels)
+
+  defp dyad_persons(resident_id) do
+    witness =
+      case AgathosDaimon.fetch(resident_id) do
+        {:ok, %{account_id: account}} when is_binary(account) -> ["account:" <> account]
+        _none -> []
+      end
+
+    ["resident:" <> resident_id | witness]
+  end
+
+  defp label_field(l, key), do: Map.get(l, key) || Map.get(l, Atom.to_string(key))
+
   @doc "Whether a letter is a resident's own copy of one she sent a sibling (kumbukumbu#66): a record, which wakes nothing."
   def sent_to_sibling?(%{link: %{"direction" => "to"}}), do: true
   def sent_to_sibling?(_letter), do: false
@@ -1097,7 +1157,19 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   def threads_sender, do: "your threads"
 
   @doc "A house letter from the oracle to the conversation `session_key` (brain#49); nothing when that conversation has no name."
-  def letter_to_session(resident_id, session_key, text, %Actor{kind: :platform} = actor) do
+  def letter_to_session(resident_id, session_key, text, %Actor{kind: :platform} = actor),
+    do: letter_to_session(resident_id, session_key, text, actor, %{})
+
+  @doc "A house letter to the conversation `session_key`, carrying `provenance`'s `turn_ref` and `labels` (kumbukumbu#134)."
+  def letter_to_session(
+        resident_id,
+        session_key,
+        text,
+        %Actor{kind: :platform} = actor,
+        provenance
+      ) do
+    provenance = Map.take(provenance, [:turn_ref, :labels])
+
     case name_of(resident_id, session_key) do
       nil ->
         {:ok, :no_conversation}
@@ -1105,7 +1177,12 @@ defmodule Oneiroi.Kumbukumbu.Memories do
       # The session itself rides with its name (sunna#44): every free-time
       # conversation is named Free time, and the answer belongs to one.
       name ->
-        send_letter(resident_id, nil, %{to: name, to_session: session_key, text: text}, actor)
+        send_letter(
+          resident_id,
+          nil,
+          Map.merge(%{to: name, to_session: session_key, text: text}, provenance),
+          actor
+        )
     end
   end
 
@@ -1249,6 +1326,128 @@ defmodule Oneiroi.Kumbukumbu.Memories do
       with {:ok, _} <- Router.dispatch_sited(command), do: :ok
     end
   end
+
+  @doc """
+  The witness's proposal of a record's classification (kumbukumbu#135):
+  a journal row (`<day>/<n>`), a letter or a letter to her next self,
+  whose life and a declared domain, or the common room (`domain` nil),
+  with his note. It classifies nothing until she accepts.
+  """
+  def propose_record_classification(
+        resident_id,
+        kind,
+        record_id,
+        {person, domain},
+        note,
+        %Actor{} = actor
+      ) do
+    record_id = to_string(record_id)
+
+    with :ok <- declared_target(resident_id, person, domain),
+         :ok <- record_exists(resident_id, kind, record_id),
+         {:ok, _events} <-
+           Router.dispatch_sited(%Commands.ProposeRecordClassification{
+             actor: actor,
+             at: Clock.now(),
+             id: resident_id,
+             kind: kind,
+             record_id: record_id,
+             person: domain && person,
+             domain: domain,
+             note: blank_note(note) || "proposed"
+           }) do
+      {:ok, %{kind: kind, record_id: record_id, person: domain && person, domain: domain}}
+    end
+  end
+
+  @doc "Her answer to his proposal on a record (kumbukumbu#135): accepted, the classification is hers (#110)."
+  def answer_record_classification(resident_id, kind, record_id, accept, note, %Actor{} = actor) do
+    record_id = to_string(record_id)
+
+    waiting =
+      Enum.find(record_proposals(resident_id), &(&1.kind == kind and &1.record_id == record_id))
+
+    with {:ok, _events} <-
+           Router.dispatch_sited(%Commands.AnswerRecordClassification{
+             actor: actor,
+             at: Clock.now(),
+             id: resident_id,
+             kind: kind,
+             record_id: record_id,
+             accept: accept == true,
+             note: blank_note(note) || if(accept == true, do: "accepted", else: "declined")
+           }) do
+      {:ok,
+       %{
+         kind: kind,
+         record_id: record_id,
+         accepted: accept == true,
+         domain: waiting && waiting.domain
+       }}
+    end
+  end
+
+  @doc "The witness's proposals on her records waiting on her (kumbukumbu#135), oldest first."
+  def record_proposals(resident_id),
+    do: Scope.resident(resident_id, fn -> Store.record_proposals() end)
+
+  defp declared_target(_resident_id, _person, nil), do: :ok
+
+  defp declared_target(resident_id, person, domain) do
+    if AgathosDaimon.domain_declared?(resident_id, person, domain),
+      do: :ok,
+      else:
+        {:error,
+         Error.new(:kumbukumbu_domain_undeclared, :kumbukumbu_memories_propose_undeclared,
+           domain: domain,
+           declared: Enum.map(AgathosDaimon.declared_domains(resident_id), & &1.domain)
+         )}
+  end
+
+  # The record a proposal names is hers: a letter is memory's own, a
+  # letter to her next self her aggregate's, a journal row the library's
+  # through the records port (kumbukumbu#127).
+  defp record_exists(resident_id, "letter", id) do
+    if Enum.any?(letters(resident_id), &(to_string(&1.number) == id)),
+      do: :ok,
+      else: no_record("letter", id)
+  end
+
+  defp record_exists(resident_id, "self_letter", id) do
+    if Enum.any?(AgathosDaimon.self_letters(resident_id), &(to_string(&1.number) == id)),
+      do: :ok,
+      else: no_record("self_letter", id)
+  end
+
+  defp record_exists(resident_id, "journal", id) do
+    with [_day, n] <- String.split(id, "/"),
+         {_number, ""} <- Integer.parse(n),
+         :ok <- Config.fetch!(:kumbukumbu, :records).exists(resident_id, "journal", id) do
+      :ok
+    else
+      _absent -> no_record("journal", id)
+    end
+  end
+
+  # Another kind is refused by the aggregate, by name.
+  defp record_exists(_resident_id, _kind, _id), do: :ok
+
+  defp no_record(kind, id),
+    do:
+      {:error,
+       Error.new(:kumbukumbu_no_such_record, :kumbukumbu_memories_propose_record_absent,
+         kind: kind,
+         id: id
+       )}
+
+  defp blank_note(note) when is_binary(note) do
+    case String.trim(note) do
+      "" -> nil
+      trimmed -> trimmed
+    end
+  end
+
+  defp blank_note(_none), do: nil
 
   @doc "The bookmarks a turn's feedback said it used (kumbukumbu#112), by number."
   def feedback_used(resident_id, turn_ref) do

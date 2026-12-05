@@ -32,7 +32,7 @@ defmodule Oneiroi.Seshat.Researches do
   @doc "Asks the reader's research pass a named question, with the pages to start from; its number."
   def ask(resident_id, session_key, question, urls, %Actor{} = actor, ledger \\ nil) do
     command = %Commands.AskResearch{
-      ledger: ledger,
+      ledger: ledger || unturned_ledger(actor),
       actor: actor,
       at: Clock.now(),
       id: resident_id,
@@ -43,6 +43,13 @@ defmodule Oneiroi.Seshat.Researches do
 
     with {:ok, [event]} <- Router.dispatch_sited(command), do: {:ok, event.number}
   end
+
+  # Nothing writes unclassified (kumbukumbu#134): a question the witness
+  # asks is the common room, and so is every note of its answer.
+  defp unturned_ledger(%Actor{kind: :resident}), do: nil
+
+  defp unturned_ledger(_witness_or_platform),
+    do: Kumbukumbu.labels_ledger([%{"kind" => "common_room"}])
 
   @doc """
   Writes the notes for question `number` (`%{summary, sources: [%{url,

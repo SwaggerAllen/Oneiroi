@@ -516,6 +516,39 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
     |> history(e, nil, "archived", nil, nil, e.note)
   end)
 
+  # A task waiting on whole tasks (sunna#144): a row a wait, and its
+  # history. The activities' views stay the layers' (the wait governs
+  # what is offered, never a move), so nothing is read again.
+  fold(%E.TaskWaitSet{} = e, _metadata, fn multi ->
+    multi
+    |> Multi.insert(
+      :task_wait,
+      %S.TaskWait{
+        household_id: e.id,
+        task: e.task,
+        waits_on: e.on,
+        reason: e.reason,
+        set_by: who(e.actor),
+        set_at: e.at
+      },
+      on_conflict: {:replace, [:reason, :set_by, :set_at]},
+      conflict_target: [:household_id, :task, :waits_on]
+    )
+    |> history(e, nil, "waits on", to_string(e.on), nil, e.reason)
+  end)
+
+  fold(%E.TaskWaitCleared{} = e, _metadata, fn multi ->
+    multi
+    |> Multi.delete_all(
+      :task_wait,
+      # oneiroi:allow projector_scope: the household's id is unique across the store, and every row is within it
+      from(w in S.TaskWait,
+        where: w.household_id == ^e.id and w.task == ^e.task and w.waits_on == ^e.on
+      )
+    )
+    |> history(e, nil, "no longer waits", to_string(e.on), nil, e.note)
+  end)
+
   fold(%E.CutOver{} = e, _metadata, fn multi ->
     state(multi, e.id, cut_over: true, cut_at: e.at, commit: e.commit, note: e.note)
   end)

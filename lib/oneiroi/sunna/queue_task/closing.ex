@@ -17,6 +17,7 @@ defmodule Oneiroi.Sunna.QueueTask.Closing do
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
   alias Oneiroi.Sunna.QueueCommands, as: C
+  alias Oneiroi.Sunna.QueueGraph, as: G
 
   @doc "The commands this part decides."
   @spec handles() :: [module()]
@@ -44,7 +45,10 @@ defmodule Oneiroi.Sunna.QueueTask.Closing do
          :ok <- owner_or_witness(task, c.actor) do
       archived = %E.TaskArchived{actor: c.actor, at: c.at, id: c.id, task: c.task, note: c.note}
 
-      if task.status == "open" do
+      # Open is not yet complete: a completed task keeps "open" in this
+      # state (its completion is the event), and archiving it drops
+      # nothing (sunna#147; it had dropped it).
+      if task.status == "open" and not G.complete?(task, s.acts) do
         dropped = %E.TaskDropped{actor: c.actor, at: c.at, id: c.id, task: c.task, note: c.note}
         [dropped, archived]
       else

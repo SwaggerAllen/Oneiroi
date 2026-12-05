@@ -4,7 +4,8 @@ defmodule Oneiroi.Seshat.RowsFiles do
   (`Oneiroi.SimaQian.RowsFile`): each file the renderer gives for the
   key goes through the library's core write (the kind is the
   platform's, seshat#13), registered and indexed like any document, in
-  order, stopping at the first the write refuses. The journal's days,
+  order, stopping at the first the write refuses; its labels are its
+  rows' (`rows: true`, kumbukumbu#134), never a default. The journal's days,
   the scenes' days, a digest and a book's reading history write here.
   """
 
@@ -18,7 +19,7 @@ defmodule Oneiroi.Seshat.RowsFiles do
     renderer
     |> RowsFile.files(key, rows)
     |> Enum.reduce_while(:ok, fn {path, content}, :ok ->
-      case Documents.write(resident_id, path, content, actor, core: true) do
+      case Documents.write(resident_id, path, content, actor, core: true, rows: true) do
         {:ok, _} -> {:cont, :ok}
         other -> {:halt, other}
       end

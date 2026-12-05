@@ -25,12 +25,13 @@ defmodule Oneiroi.Sunna.QueueTask do
   lapses the approval (1); a task imported part-way carries no approval,
   so it cannot start at a gated layer (3); blocks refuse cycles at any
   length (4), read across the house's tasks by the caller (`waits` on
-  `BlockActivity`, sunna#124). Promotion's own audience check (2) is the
+  `SetTaskWait`, sunna#124, #144). Promotion's own audience check (2) is the
   library's, run by the caller before it finishes a `promote-to-house`.
 
-  A task's completion, or its drop, releases what waits on it in other
-  tasks; that is not this stream's to write, and
-  `Oneiroi.Sunna.QueueRelease` does it (`ReleaseActivity`, sunna#125).
+  A task's completion, or its drop, clears the waits of the tasks that
+  wait on it; that is not this stream's to write, and
+  `Oneiroi.Sunna.QueueRelease` does it (`ClearTaskWait`, sunna#125,
+  #144).
 
   The state keeps the shape the household's queue had before the split,
   `tasks` (this one, by its number) and `acts` (its activities), so every
@@ -51,7 +52,9 @@ defmodule Oneiroi.Sunna.QueueTask do
   - `QueueTask.Layers`: the layers edited, an activity moved to a layer
     of its own;
   - `QueueTask.Documents`: documents attached and detached, a slot filled;
-  - `QueueTask.Closing`: the task dropped, archived or completed.
+  - `QueueTask.Closing`: the task dropped, archived or completed;
+  - `QueueTask.Waits`: the task set waiting on other tasks, and the
+    wait cleared (sunna#144).
 
   Each part names what it handles (`handles/0`, `folds/0`), and
   `QueueTask.Acts` and `QueueTask.Guards` are what they share. The parts
@@ -72,13 +75,14 @@ defmodule Oneiroi.Sunna.QueueTask do
   alias Oneiroi.Sunna.QueueTask.Holders
   alias Oneiroi.Sunna.QueueTask.Layers
   alias Oneiroi.Sunna.QueueTask.Review
+  alias Oneiroi.Sunna.QueueTask.Waits
   alias Oneiroi.Sunna.QueueTask.Work
 
   defstruct tasks: %{}, acts: %{}
 
   # The parts, in no order that matters: each command and each event
   # belongs to exactly one (`test/oneiroi/sunna/queue_task_parts_test.exs`).
-  @parts [Work, Holders, Review, Layers, Documents, Closing]
+  @parts [Work, Holders, Review, Layers, Documents, Closing, Waits]
 
   @doc "The parts the aggregate's clauses are split into (sunna#136)."
   @spec parts() :: [module()]

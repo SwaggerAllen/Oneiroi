@@ -145,7 +145,11 @@ defmodule Oneiroi.Brain.Checkin do
   defp needs_you(resident_id) do
     head = "# Waiting on the person who looks after you\n\n"
 
-    case Enum.reject(NeedsYou.list(resident_id), &(&1.kind == NeedsYou.Notifications.kind())) do
+    # A backlog step is counted once in the house (brain#161).
+    case Enum.filter(
+           NeedsYou.list(resident_id),
+           &(&1.kind != NeedsYou.Notifications.kind() and NeedsYou.Queue.rings?(&1))
+         ) do
       [] ->
         head <> "Nothing."
 

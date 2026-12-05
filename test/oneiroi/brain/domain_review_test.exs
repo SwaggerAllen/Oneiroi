@@ -129,9 +129,23 @@ defmodule Oneiroi.Brain.DomainReviewTest do
 
   test "an unclassified record is listed, classified by her, and the labels pass leaves it",
        ctx do
-    # Written before labels were kept: no turn, nothing kept.
-    {:ok, _} = Seshat.journal_add(ctx.id, ctx.day, "note", "Long day.", ctx.brain)
-    [row] = Seshat.journal_day(ctx.id, ctx.day).entries
+    # Written before labels were kept: no turn, nothing kept. Every write
+    # labels now (kumbukumbu#134), so the row is stored as one was then:
+    # the day opened by a labelled row, then the command with none.
+    {:ok, _} = Seshat.journal_add(ctx.id, ctx.day, "note", "Short day.", ctx.brain)
+
+    {:ok, _} =
+      Seshat.JournalRouter.dispatch_sited(%Seshat.JournalCommands.AddJournalEntry{
+        actor: ctx.brain,
+        at: Clock.now(),
+        id: ctx.id,
+        day: ctx.day,
+        kind: "note",
+        text: "Long day.",
+        labels: nil
+      })
+
+    row = Enum.find(Seshat.journal_day(ctx.id, ctx.day).entries, &(&1.text == "Long day."))
     id = "#{ctx.day}/#{row.number}"
 
     assert run(ctx, "domain_review", %{which: "records"}) =~ "- journal #{id} ("

@@ -28,11 +28,23 @@ defmodule Oneiroi.Apsu.Policies.Docs do
     * **Dependencies.** A system doc's "Depends on" carries the line
       `Boundary deps, as ... declares them: a, b.`, and it lists exactly
       the systems its export module's `use Boundary, deps:` names.
+    * **Internal citations** (`internal_citations`, apsu#55). A standing
+      system doc (`systems/*.md` but the `.reasons.md` siblings), head,
+      epigraph and heading prose included, cites only what resolves
+      inside the repository: no house letter or reply by number, no
+      household, succession-workspace or dated thread path, no resident
+      library citation, no oracle or research note by number, no
+      numbered decision or test id of a house document, no `§` pointer
+      into a document that is not the spec, the conventions or a file
+      git tracks, and no `design/` path git does not track. The patterns
+      are literal; a form that is not a citation is reworded, never
+      excepted. The siblings are not scanned.
 
   What it leaves alone, because no rule reads it with certainty: prose
   claims, Owns lists beyond their tables, screens' words against the
-  client, and a feature row's status (`spec_features` holds the rows'
-  form).
+  client, a feature row's status (`spec_features` holds the rows'
+  form), and a quotation of something said inside the house, which has
+  no token form and is caught by review.
 
   No `oneiroi:allow` escape: a doc is fixed by editing the doc, and a
   retired setting has its own list with the decision that retired it.
@@ -51,6 +63,25 @@ defmodule Oneiroi.Apsu.Policies.Docs do
   @spec_citation ~r/\bspec\s+§\s?(\d+(?:\.\d+)*)/
   @setting ~r/(?<![A-Za-z0-9_])[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+(?![A-Za-z0-9_])/
   @deps_line ~r/^Boundary deps, as `[^`]+` declares them: (.*)\.$/m
+
+  # The internal families (apsu#55), each literal. A form that is not a
+  # citation and matches is reworded in the doc, never excepted here.
+  @internal [
+    {"a house letter", ~r/\bletters? #\d+/i},
+    {"a thread reply", ~r/\brepl(?:y|ies) #\d+/i},
+    {"a household path", ~r/\bhouse\/[a-z0-9][a-z0-9-]*:[a-z]+\/[^\s`)"\]>,;]*/},
+    {"a succession workspace path", ~r/\bsuccession\/[a-z0-9][a-z0-9-]*:[a-z]+\/[^\s`)"\]>,;]*/},
+    {"a thread path", ~r/\bthreads?\/\d{4}-\d{2}-\d{2}-[^\s`)"\]>,;]*/},
+    {"a resident library citation",
+     ~r/(?<![\w\/.<>-])(?!(?:system|screen):)[a-z][a-z0-9-]*:[a-z]+\/[A-Za-z0-9][^\s`)"\]>,;]*/},
+    {"an oracle or research note", ~r/\b(?:oracle|research)s? #\d+/i},
+    {"a numbered decision of a house document", ~r/\bdecisions? \d{1,3}\b(?![-\d])/i},
+    {"a test id of a house document", ~r/\bT-[A-Z]{1,3}\d+\b/}
+  ]
+  @section_pointer ~r/§\s?\d+(?:\.\d+)*/u
+  @section_qualifier ~r/(?:\b(?:spec|conventions)|([A-Za-z0-9_.\/-]+\.md))`?\s*$/iu
+  @section_connector ~r/^\s*(?:,|and|or|–|-|to)\s*$/u
+  @design_path ~r/(?<![\w:\/.-])design\/[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)*/
 
   @typedoc "A system as the check knows it: its doc's name, its slug, its export module and its settings."
   @type system :: %{doc: String.t(), slug: String.t(), module: module(), settings: [String.t()]}
@@ -119,7 +150,8 @@ defmodule Oneiroi.Apsu.Policies.Docs do
       citations(root, docs, tracked) ++
       settings(root, docs, tracked, systems) ++
       tables(root, docs, systems) ++
-      dependencies(root, docs, systems)
+      dependencies(root, docs, systems) ++
+      internal_citations(docs, tracked)
   end
 
   ## Reading
@@ -392,6 +424,94 @@ defmodule Oneiroi.Apsu.Policies.Docs do
       end)
 
     acc
+  end
+
+  ## Internal citations
+
+  defp internal_citations(docs, tracked) do
+    files = MapSet.new(tracked)
+    readme = if docs.readme, do: [%{path: @readme, text: docs.readme}], else: []
+
+    for %{path: path, text: text} <- Enum.sort_by(Map.values(docs.systems) ++ readme, & &1.path),
+        {n, cited, family} <- internal_citations_in(text, files) do
+      problem(
+        path,
+        n,
+        "#{cited} is #{family}; a standing doc cites only decision ids, repository files and pull requests (apsu#55)"
+      )
+    end
+  end
+
+  @doc """
+  The internal citations in a doc's text (apsu#55), each as `{line, the
+  cited text, its family}`, given the files git tracks. The `docs` check
+  runs it on the standing system docs; it is public so the `.reasons.md`
+  siblings, which the check does not scan, can be counted.
+  """
+  @spec internal_citations_in(String.t(), MapSet.t(String.t())) ::
+          [{pos_integer(), String.t(), String.t()}]
+  def internal_citations_in(text, tracked) do
+    for {line, n} <- Tree.lines(text),
+        {cited, family} <- line_internal(line, tracked) do
+      {n, cited, family}
+    end
+  end
+
+  defp line_internal(line, tracked) do
+    literal =
+      for {family, regex} <- @internal,
+          [cited] <- Regex.scan(regex, line),
+          do: {String.replace(cited, ~r/[.:]+$/, ""), family}
+
+    literal ++ section_pointers(line, tracked) ++ design_paths(line, tracked)
+  end
+
+  # A `§` pointer stands only on the spec, the conventions or a file git
+  # tracks, or continues a list that one of those opened (`spec §6.3 and
+  # §6.4`).
+  defp section_pointers(line, tracked) do
+    {found, _allowed_end} =
+      @section_pointer
+      |> Regex.scan(line, return: :index)
+      |> Enum.reduce({[], nil}, fn [{start, length}], {found, allowed_end} ->
+        if section_allowed?(line, start, allowed_end, tracked) do
+          {found, start + length}
+        else
+          {[
+             {binary_part(line, start, length),
+              "a section pointer into a document outside the repository"}
+             | found
+           ], nil}
+        end
+      end)
+
+    Enum.reverse(found)
+  end
+
+  defp section_allowed?(line, start, allowed_end, tracked) do
+    case Regex.run(@section_qualifier, binary_part(line, 0, start)) do
+      [_qualifier] ->
+        true
+
+      [_qualifier, path] ->
+        MapSet.member?(tracked, path)
+
+      nil ->
+        allowed_end != nil and
+          Regex.match?(@section_connector, binary_part(line, allowed_end, start - allowed_end))
+    end
+  end
+
+  defp design_paths(line, tracked) do
+    for [path] <- Regex.scan(@design_path, line),
+        path = String.trim_trailing(path, "."),
+        not design_tracked?(path, tracked),
+        do: {path, "a design path git does not track"}
+  end
+
+  defp design_tracked?(path, tracked) do
+    MapSet.member?(tracked, path) or MapSet.member?(tracked, path <> ".md") or
+      Enum.any?(tracked, &String.starts_with?(&1, path <> "/"))
   end
 
   ## Dependencies

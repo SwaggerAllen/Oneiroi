@@ -79,6 +79,8 @@ defmodule Oneiroi do
       Apsu.Clock.Fake,
       # The feature table's converter, for `mix oneiroi.spec` (apsu#38).
       Apsu.Docs.Features,
+      # The decision graph's reader, for `mix oneiroi.decision` (apsu#56).
+      Apsu.Docs.Graph,
       Apsu.HealthPlug,
       Apsu.Jobs,
       Apsu.Notices,

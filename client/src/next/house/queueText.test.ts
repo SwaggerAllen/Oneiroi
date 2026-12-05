@@ -21,8 +21,10 @@ const card = (over: Partial<QueueCard> = {}): QueueCard => ({
   action: 'promote-to-house',
   optional: false,
   throwback: '3.1',
-  waits_on: null,
-  blocker: null,
+  task_waits: [],
+  order: { entry: 0, batch_place: null, open: true, layer: 1, position: 0 },
+  explanation: 'backlog #1 · layer 2',
+  taken_at: null,
   reason: null,
   pin: null,
   approved_pin: null,
@@ -42,15 +44,10 @@ describe('the house queue as words (lily:design/queue-ia §2.3)', () => {
     expect(sentence(card(), names)).toBe('Review · lily:design/queue-ia · Queue IA › Outreach · ready 2h · Andrew');
   });
 
-  it('names a blocker plainly: its task, its next action and whose it is', () => {
-    const blocked = card({
-      view: 'blocked',
-      waits_on: 7,
-      blocker: { number: 7, title: 'Research list', project: 'Outreach', status: 'open', next: { type: 'draft', assignee: 'resident:l' } as never },
-    });
-    expect(blockerLine(blocked, names)).toBe('blocked on Outreach › Research list · next: draft, Lily');
-    expect(blockerLine(card({ view: 'blocked', reason: 'his word' }), names)).toBe('blocked: his word');
-    expect(blockerLine(card(), names)).toBeNull();
+  it('names a stuck step plainly by its reason: a block names no task (sunna#145)', () => {
+    expect(blockerLine(card({ view: 'blocked', reason: 'his word' }))).toBe('blocked: his word');
+    expect(blockerLine(card({ view: 'failed', reason: 'the build broke' }))).toBe('failed: the build broke');
+    expect(blockerLine(card())).toBeNull();
   });
 
   it("says who holds it: a resident's Claude Code as hers, and unknown", () => {
@@ -132,7 +129,7 @@ describe('a task drawn (the queue mocks)', () => {
 });
 
 describe('the task list', () => {
-  const task = (number: number, open_layer: number | null) => ({ number, project: 'privacy', slug: 's', title: `T${number}`, outcome: '', owner: 'resident:l', index_doc: '', template: 'doc-to-pr', template_version: 1, forked: false, links: [], status: 'open' as const, open_layer, opened_by: '', opened_at: '', completed_at: null, archived_at: null, note: null });
+  const task = (number: number, open_layer: number | null) => ({ number, project: 'privacy', slug: 's', title: `T${number}`, outcome: '', owner: 'resident:l', index_doc: '', template: 'doc-to-pr', template_version: 1, forked: false, links: [], status: 'open' as const, open_layer, opened_by: '', opened_at: '', completed_at: null, archived_at: null, note: null, closed: null });
 
   it("knows a person's place in a task: their move, later, or none; her Claude Code's counts as hers", () => {
     const cards = [
@@ -167,9 +164,8 @@ describe('the task list', () => {
     expect(ranks(backlogFor(entries, tasks, cards, 'witness:a', ''))).toEqual([['1', ['1.1']]]);
   });
 
-  it("names a blocked task's blocker and its next action by name", () => {
-    const blocked = card({ view: 'blocked', blocker: { number: 12, title: 'Domain system rework', project: 'memory', status: 'open', next: act({ name: 'Draft the design', assignee: 'resident:l' }) } });
-    expect(blockedLine(blocked, names)).toBe('Blocked on #12 Domain system rework · next: Draft the design, Lily');
+  it('says a blocked step by its reason', () => {
+    expect(blockedLine(card({ view: 'blocked', reason: 'a word from Andrew' }))).toBe('Blocked: a word from Andrew');
   });
 });
 
@@ -239,7 +235,7 @@ describe("a Claude Code's step and a PR review's merge (sunna#117, #118)", () =>
     expect(stepStatus({ ...base, assignee: 'claude-code:l', handed_off: true }, now)).toBe('handed over 30m ago; waiting on her Claude Code');
   });
   it('says an approved PR review waits on the merge', () => {
-    expect(stepStatus({ ...base, view: 'active', type: 'review', awaiting_merge: true }, now)).toBe('approved; waiting on the merge 30m ago');
+    expect(stepStatus({ ...base, view: 'active', type: 'review', awaiting_merge: true }, now)).toBe('awaiting merge 30m ago');
   });
 });
 
@@ -277,9 +273,27 @@ describe("a card's step, where it stands (2026-11-23)", () => {
   });
 
   it('says a step being worked, and a blocked or failed one with its reason', () => {
-    expect(stepStatus({ ...base, view: 'active', line: { state: 'running', since: '2026-11-23T17:48:00Z' } }, now)).toBe('being worked, started 12m ago');
+    expect(stepStatus({ ...base, view: 'active', line: { state: 'running', since: '2026-11-23T17:48:00Z' } }, now)).toBe('running since 12m ago');
     expect(stepStatus({ ...base, view: 'blocked', reason: 'waits on #12' }, now)).toBe('blocked: waits on #12');
     expect(stepStatus({ ...base, view: 'failed', reason: 'the build broke' }, now)).toBe('failed: the build broke');
+  });
+});
+
+describe('who holds a step and since when (sunna#148), and a waiting task (sunna#144)', () => {
+  const now = Date.parse('2026-11-23T18:00:00Z');
+  const base = { type: 'draft', reason: null, ready_at: '2026-11-23T16:00:00Z', updated_at: '2026-11-23T17:00:00Z', line: null };
+
+  it('says taken from its latest take, never as liveness; resting with its reason', () => {
+    expect(stepStatus({ ...base, view: 'active', taken_at: '2026-11-23T17:30:00Z' }, now)).toBe('taken 30m ago');
+    expect(stepStatus({ ...base, view: 'active', taken_at: '2026-11-23T17:30:00Z', line: { state: 'resting', reason: 'paused', since: null } }, now)).toBe('taken 30m ago · resting: paused');
+  });
+
+  it('says active since it was ready when nothing took it, never running', () => {
+    expect(stepStatus({ ...base, view: 'active', taken_at: null }, now)).toBe('active since 2h ago');
+  });
+
+  it("says a waiting task's ready step waits on it, as information", () => {
+    expect(stepStatus({ ...base, view: 'ready', task_waits: [{ number: 4, title: 'Four' }] }, now)).toBe('waits on task #4');
   });
 });
 

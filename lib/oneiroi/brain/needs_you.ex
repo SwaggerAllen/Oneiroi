@@ -2,7 +2,8 @@ defmodule Oneiroi.Brain.NeedsYou do
   @moduledoc """
   `needs_you` (spec §5, brain#65, brain#72): everything waiting on the
   witness's decision across the systems, one list, oldest first, each
-  entry naming the screen its decision is made on.
+  entry naming the screen its decision is made on; then the house queue's
+  backlog section in the queue's own order (brain#161).
 
   One projection over registered sources (brain#72, the queue
   abstraction, design/queue-abstraction.md): each source declares the
@@ -82,12 +83,16 @@ defmodule Oneiroi.Brain.NeedsYou do
 
     slow(System.monotonic_time(:millisecond) - started, timed)
 
-    timed
-    |> Enum.flat_map(&elem(&1, 2))
+    # The house queue's backlog keeps its own order, after the rest
+    # (brain#161); the rest are oldest first.
+    {backlog, timely} = timed |> Enum.flat_map(&elem(&1, 2)) |> Enum.split_with(& &1.section)
+
+    timely
     |> Enum.sort_by(& &1.since, DateTime)
     # A succession's alerts go to the top (the witness, 2026-11-26), in
     # their own order; the rest stay oldest first.
     |> Enum.sort_by(&if(String.starts_with?(&1.kind, "succession_"), do: 0, else: 1))
+    |> Kernel.++(backlog)
     |> Enum.map(
       &(&1
         |> Map.from_struct()

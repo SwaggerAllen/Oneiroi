@@ -22,7 +22,6 @@ import type {
   BacklogArranged,
   QueueSpec,
   QueueTaskPage,
-  QueueWaiting,
   Ask,
   WorkQueue,
   NeedsYouEntry,
@@ -146,6 +145,19 @@ export interface Book {
   current: string | null;
   read_at: string | null;
   imported_at: string;
+}
+
+/** A record her classification reaches (kumbukumbu#110). */
+export type RecordClassKind = 'journal' | 'letter' | 'self_letter';
+
+/** The witness's classification proposal on one of her records, waiting on her (kumbukumbu#135). */
+export interface RecordClassProposal {
+  kind: RecordClassKind;
+  id: string;
+  domain: string | null;
+  person: string | null;
+  note: string | null;
+  proposed_at: string;
 }
 
 export interface DocumentVersion {
@@ -573,7 +585,6 @@ export function queueRoutes(base: string) {
     queueBacklog: () => call<QueueBacklog>('GET', `${base}/backlog`),
     queueArrange: (entries: BacklogArranged[]) => call<{ ok: true }>('PUT', `${base}/backlog`, { entries }),
     queueMakeBatch: (name: string | null) => call<{ number: number }>('POST', `${base}/batches`, { name }),
-    queueWaiting: (who?: string) => call<QueueWaiting>('GET', `${base}/waiting${who ? `?who=${encodeURIComponent(who)}` : ''}`),
     queueActivities: (filter: { who?: string; view?: string[]; project?: string }) => {
       const q = new URLSearchParams();
       if (filter.who) q.set('who', filter.who);
@@ -608,6 +619,10 @@ export function queueRoutes(base: string) {
     queueDrop: (task: number, note: string) => call<{ ok: true }>('POST', `${base}/tasks/${task}/drop`, { note }),
     /** Archives a task made by mistake (sunna#120): dropped first if open, then out of every list. */
     queueArchive: (task: number, note: string) => call<{ ok: true }>('POST', `${base}/tasks/${task}/archive`, { note }),
+    /** The task set waiting on another task's completion (sunna#144), with a reason: its owner's or a witness's. */
+    queueTaskWait: (task: number, on: number, reason: string) => call<{ ok: true }>('POST', `${base}/tasks/${task}/wait`, { on, reason }),
+    /** The task's wait on another task removed (sunna#144), with a note. */
+    queueTaskUnwait: (task: number, on: number, note: string) => call<{ ok: true }>('POST', `${base}/tasks/${task}/unwait`, { on, note }),
     queuePause: (note: string) => call<{ ok: true }>('POST', `${base}/pause`, { note }),
     queueResume: (note: string) => call<{ ok: true }>('POST', `${base}/resume`, { note }),
   };
@@ -1106,6 +1121,23 @@ export const api = {
   // The witness proposes a classification; it waits on her (seshat#103).
   proposeClassification: (residentId: string, path: string, domain: string | null, whose: 'witness' | 'resident', note: string) =>
     call<{ path: string; domain: string | null }>('POST', `/v1/residents/${residentId}/library/classification-proposals`, { path, domain, whose, note }),
+  // The same for one of her records, a journal row (`<day>/<n>`), a letter
+  // or a letter to her next self; it waits on her (kumbukumbu#135).
+  proposeRecordClassification: (
+    residentId: string,
+    kind: RecordClassKind,
+    recordId: string,
+    domain: string | null,
+    whose: 'witness' | 'resident',
+    note: string,
+  ) =>
+    call<{ kind: RecordClassKind; record_id: string; domain: string | null }>(
+      'POST',
+      `/v1/residents/${residentId}/record-classification-proposals`,
+      { kind, record_id: recordId, domain, whose, note },
+    ),
+  recordClassificationProposals: (residentId: string) =>
+    call<RecordClassProposal[]>('GET', `/v1/residents/${residentId}/record-classification-proposals`),
   moveDocument: (residentId: string, from: string, to: string) =>
     call<{ from: string; to: string; kind: string }>('POST', `/v1/residents/${residentId}/library/move`, { from, to }),
   removeDocument: (residentId: string, path: string) =>

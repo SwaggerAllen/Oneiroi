@@ -268,4 +268,21 @@ defmodule Oneiroi.Kumbukumbu.Events.Memory do
     # stands over what the labels pass derives, which never overwrites it.
     use Oneiroi.Event, version: 1, fields: [:id, :kind, :record_id, :person, :domain, :note]
   end
+
+  defmodule RecordClassificationProposed do
+    # The witness's proposal of a record's classification (kumbukumbu#135):
+    # a journal row, a letter or a letter to her next self, whose life and
+    # which domain, or the common room (`domain` nil), with his note. It
+    # classifies nothing; a later proposal for the same record replaces it.
+    use Oneiroi.Event,
+      version: 1,
+      decision: true,
+      fields: [:id, :kind, :record_id, :person, :domain]
+  end
+
+  defmodule RecordClassificationAnswered do
+    # Her answer to his proposal (kumbukumbu#135), with her note: accepted,
+    # a `RecordClassified` of hers follows in the same commit.
+    use Oneiroi.Event, version: 1, decision: true, fields: [:id, :kind, :record_id, :accepted]
+  end
 end

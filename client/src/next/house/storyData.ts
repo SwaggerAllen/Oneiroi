@@ -150,6 +150,7 @@ export const task = (number: number, title: string, extra: Partial<QueueTask> = 
   completed_at: null,
   archived_at: null,
   note: null,
+  closed: null,
   documents: [{ role: 'draft', citation: 'lily:doc/essays/rivers.md', key: 'draft', attached: false }],
   ...extra,
 });
@@ -171,8 +172,10 @@ export const card = (taskN: number, title: string, assignee: string, view: Queue
   action: null,
   optional: false,
   throwback: null,
-  waits_on: null,
-  blocker: null,
+  task_waits: [],
+  order: { entry: taskN - 1, batch_place: null, open: true, layer, position: 0 },
+  explanation: view === 'ready' || view === 'active' ? `backlog #${taskN} · layer ${layer + 1}` : null,
+  taken_at: view === 'active' ? '2026-11-29T11:00:00Z' : null,
   reason: null,
   pin: null,
   approved_pin: null,
@@ -241,7 +244,6 @@ export const activity = (layer: number, extra: Partial<QueueActivity> = {}): Que
   optional: false,
   throwback: null,
   imported: false,
-  waits_on: null,
   reason: null,
   pin: null,
   approved_pin: null,
@@ -258,7 +260,8 @@ export const activity = (layer: number, extra: Partial<QueueActivity> = {}): Que
 export const taskPage: QueueTaskPage = {
   task: { ...task(1, 'On rivers'), open_layer: 1 },
   layers: [[activity(0)], [activity(1)]],
-  waiting: [],
+  waits_on: [{ number: 2, title: 'On lakes', reason: 'the lakes essay sets the frame' }],
+  waiting_tasks: [],
   history: [
     { act_id: '1.1', what: 'done', outcome: 'done', pin: 'abc1234', note: 'First full draft.', actor_kind: 'resident', actor_id: 'r1', at: '2026-11-29T10:00:00Z' },
     { act_id: null, what: 'opened', outcome: null, pin: null, note: null, actor_kind: 'witness', actor_id: 'a1', at: '2026-11-20T10:00:00Z' },

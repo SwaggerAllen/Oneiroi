@@ -57,6 +57,8 @@ Conventions §9: a test that asserts the state at the end sees nothing
 of a handler that never matched; the witnessing list is what the
 routes read, so the custody suite asserts it.
 
+Matching the tuple form against the wire strings matches nothing, so no transfer would end the old witnessing or start the new one, and the old witness's routes would keep working on a resident it no longer held.
+
 ## #15
 He knew the check-ins were coming and still missed them, because the
 page only tells you what happened when you are looking at it. A push is
@@ -143,6 +145,8 @@ commits, they can be checked rather than guessed. Same-commit restarts
 are told too: a restart still cuts off a turn, and the witness's word
 was no exception.
 
+Without a record of every start, where memory, model and code meet at a given moment is not clear, so no restart is an exception.
+
 ## #22
 The founding rule picks the earliest account, and the earliest account
 on a real deployment can be a test sign-up or an address the operator no
@@ -195,6 +199,8 @@ are named the way the house names them because the contract and the
 repository are read by everyone in it and travel with each resident's
 records, where an email would be one person's address handed to all.
 
+The household contract is the dyad contract's pattern at the household's scale.
+
 ## #28
 A signature recorded beside the join is what makes "every member
 signed" checkable from the membership alone; a separate list would
@@ -240,6 +246,8 @@ restart or a second node cannot move a household's beat-tops; spreading
 them is what keeps every household from waking its residents in the same
 minute.
 
+One stable, deterministic phase per household is the root of its whole wake schedule. A hash was chosen over first-free-lane because it needs no registry of lanes and no assignment at creation.
+
 ## #35
 Starvation counted in chances missed rather than time waited is the
 kickaround's point: a resident the cap left out did nothing wrong, and
@@ -269,6 +277,8 @@ witness has nothing to set but self.
 A beat's record is closed once, from the aggregate, so who was passed
 over is decided in one place and counted once; writing nothing for an
 idle beat keeps a quiet household's stream quiet.
+
+The close still carries a list of registrations carried over, always empty since a registration became one beat's alone, so that the event's shape does not change.
 
 ## #39
 An empty beat with time left is a floor nobody is using; letting a
@@ -320,6 +330,8 @@ citation makes it load-bearing. Unique among houses only: the marked form
 keeps houses and residents apart, so a house called what a resident is
 called collides with nothing.
 
+Citations must say which house because a resident can move houses.
+
 ## #45
 A folder named for a person needs the person's name, and the platform
 had none: the household called its witness "Lily and Scarlett's
@@ -344,6 +356,8 @@ is the fair one, letting the witness speak again exactly when nobody
 is waiting to; and unbounded is for a household small enough that
 contention never arises. A ballot chooses, because how a house shares
 its floor is the house's to decide, not the platform's.
+
+The beats are a throttle for contention, not a leash on the person who built the house.
 
 ## #49
 A setting that can only be changed by spelling its key is a setting
@@ -407,6 +421,8 @@ reads, not in the record. Normalizing at apply keeps every execute
 clause matching one shape, whether the state was built in this process
 or replayed after a deploy, which is the only difference a test running
 in one process could not see.
+
+Commanded's deserializer makes a stored event's nested keys atoms, and every match on `"setting"` and `"rule"` in the aggregate then found nothing, so a ballot opened before a restart and closed after it carried its rules and settings as empty.
 
 ## #57
 These are the two moments the house itself has news a witness cannot get

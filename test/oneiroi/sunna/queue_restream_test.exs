@@ -5,9 +5,9 @@ defmodule Oneiroi.Sunna.QueueRestreamTest do
   old stream replayed, then moved, then the projections rebuilt from the
   new streams alone come out row for row as the old stream folded them;
   every task's aggregate, read from its copies, is the one its original
-  events fold to; the move is idempotent, a dry run writes nothing, and
-  the release manager picks up, from its starting state, a wait the old
-  stream left open.
+  events fold to; the move is idempotent, a dry run writes nothing, and a
+  block the old stream left naming a task folds as written and is a
+  person's to reopen (sunna#145).
   """
   # Sync: reads or writes the event store across streams, one log for every test, never rolled back.
   use Oneiroi.DataCase, async: false
@@ -196,7 +196,8 @@ defmodule Oneiroi.Sunna.QueueRestreamTest do
     end)
   end
 
-  test "moved twice writes nothing more; the release manager picks up a wait left open", ctx do
+  test "moved twice writes nothing more; a block left naming a task folds and is a person's",
+       ctx do
     replay_old(ctx)
     {:ok, _report} = QueueRestream.run(ctx.h)
     lengths = Map.new(numbers(ctx), &{&1, length(read("task-#{ctx.h}-#{&1}"))})
@@ -207,16 +208,19 @@ defmodule Oneiroi.Sunna.QueueRestreamTest do
     assert Map.new(numbers(ctx), &{&1, length(read("task-#{ctx.h}-#{&1}"))}) == lengths
     assert length(read("queue-" <> ctx.h)) == house
 
-    # In the log, c.1 waits on b, whose b.1 a's completion released; b is
-    # open. Finished now, on its copied stream, b releases c.1.
+    # In the log, c.1 waits on b, a block recorded naming a task before
+    # sunna#145: it folds as written. None was live at the cutover, so
+    # nothing releases it any more: b finished, c.1 stays blocked for a
+    # person to reopen.
     [b, c] = [2, 3]
     assert %{status: "blocked", waits_on: ^b} = act(ctx, c, "#{c}.1")
 
     :ok = Queues.finish(ctx.h, b, "#{b}.1", %{}, ctx.l)
     :ok = Queues.decide(ctx.h, b, "#{b}.2", %{outcome: "approved", note: "fine"}, ctx.s)
 
-    assert %{view: "ready", note: note} = act(ctx, c, "#{c}.1")
-    assert note == "Task ##{b} is complete (done), so this is no longer blocked."
+    assert %{view: "blocked"} = act(ctx, c, "#{c}.1")
+    :ok = Queues.reopen(ctx.h, c, "#{c}.1", "b is done", ctx.l)
+    assert %{view: "ready"} = act(ctx, c, "#{c}.1")
   end
 
   test "the first move on a task after the deploy moves its household first", ctx do

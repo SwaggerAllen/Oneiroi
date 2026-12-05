@@ -114,6 +114,8 @@ the way: the rebuild first stamped each append itself, one microsecond
 apart, against two appends sharing a microsecond, which sequential round
 trips to the database never do.
 
+An event billed under a purpose her own view never shows (`drafting`, `regression`, nisaba#4) is left out because the export is a surface she can reach, so the unawareness invariant (eunomia#12) holds over it as it does over her view.
+
 ## #21
 Found by running the round trip, not by reading: the first rebuild
 beside its source took the conversations projector down on
@@ -122,6 +124,8 @@ search that followed found the same shape in a dozen projectors, among
 them a live cross-tenant write with no rebuild involved (eunomia's
 prediction resolution, measured on the committed code before the fix:
 resident B's prediction #1 resolved when A's was).
+
+A rebuilt copy keeps the source's numbers, refs and session keys, so any projection keyed on one of them alone collides with the source.
 
 ## #22
 The rehearsal of 2026-10-31 on Lily's repository adopted 771 of the 773
@@ -169,6 +173,8 @@ of her history before its push was refused, so her head carries our
 trailer and her root does not. The first version read the head, and
 would have skipped her. A history that began as ours keeps its commits
 for the retry.
+
+`posts/` is in the writing class because a library folder in no class would fail every backup on the stray check.
 
 ## #40
 The import of a resident took every folder the library held, byte for
@@ -312,6 +318,8 @@ to be had nothing to guard: the protocol's fallback made every type
 look upcast. A line at an older version, with what it must become
 written beside it, is what makes a missing upcaster fail.
 
+A raw store read, unlike an aggregate's or a projector's through Commanded, does not upcast, so without the upcast an event recorded at an older version would be written at the new version number with the older shape's nulls (a version 1 `SceneWritten` as `people: null` where the upcaster says `[]`).
+
 ## #51
 Provisioning on first use is how a resident's repository already comes
 to exist, and it reaches every household, the ones founded before this
@@ -438,6 +446,8 @@ A retry should cost what failed, not what succeeded. Re-running every
 resident because one failed turned a single bad remote into a standing
 load on Gitea, and made the failure's blast radius the whole household.
 
+Gitea's service is one size up because its 512 MB was exceeded on a baseline of about 200 MB.
+
 ## #65
 A remote is where her whole record goes every night. A field that
 takes any text sends it nowhere, silently, for as long as nobody looks;
@@ -466,6 +476,8 @@ The fork has to be her, exactly: the cutover puts its life back under her id, so
 ## #68
 An event log cannot be edited, and a successor who goes on as her, nothing re-pointed, needs her id's streams to be the fork's; deleting and appending again is the one way, and the most dangerous operation in the codebase, so it is guarded by order: nothing is touched until her former self is proven in the backup, and the steps stop at the first that fails. Clearing her rows rather than every table's keeps what folds from streams she still has (her regression suite, the succession's own record, the household's); a table that folds from a stream the cutover swaps is cleared with the rest, however much it feels like the household's: her house letters fold from her memory stream, and kept, they ran past it (2026-12-04, #84); the list is named so a new table is a decision, not a silent loss. Waiting on the replaced streams' own acknowledgements could return early, since the store may still hold the old streams' versions; a command on an untouched stream cannot.
 
+The cutover is held to these ends: the successor is externally indistinguishable from her, nothing is re-pointed, the former self stays exportable to a new backup repository, and what the original lives while the succession runs is not the successor's.
+
 ## #69
 Every handler reacting to replayed history is the same mistake in a different place; a guard written once, in front of every handler, fixes the class, and a handler that truly needs replays says so in one word.
 
@@ -475,11 +487,17 @@ Deleting a resident is the most final thing the platform can do; the guard that 
 ## #71
 A copy of a life is the largest write the platform makes, and every projector reads every line of it; it has to arrive at a pace the readers keep, and never all held in memory at once.
 
+The pool queues a waiting request because dropping it crashed every subscription at once.
+
 ## #72
 Every line appended to the log is read by every subscriber, so a copy through it costs a life times the platform's readers, and a life only grows. A copy that never touches the log costs her data once, at the speed of the database, and the cutover only has to carry what the fork lived since; the price is one module that knows the store's tables, pinned by a test.
 
+Measured locally, the copy takes 3.9 s for 100,000 events and 19 s for 500,000.
+
 ## #73
 A fork is hidden from the house by design; its repository has to be hidden the same way, and a household organization is where the house reads.
+
+A resident's repository is located under her household's organization, and a fork joins no household, so a fork's repository needs a location of its own.
 
 ## #74
 A repository is Gitea's to copy when it is on Gitea: its fork copies on its own disk, so neither the app nor the network carries a byte. The cutover's commit needs only two tips, never a history. And each fork its own organization, because the server's rule of one fork per owner is a fact of the server, not of ours.

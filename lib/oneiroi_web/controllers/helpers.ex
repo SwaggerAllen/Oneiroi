@@ -17,20 +17,36 @@ defmodule OneiroiWeb.Controllers.Helpers do
   request id the log files this request under. A reader with a response
   greps the site and lands on the line; with the request id they find
   the log. Neither carries anything the error's own details did not.
+
+  `details` (apsu#57) is what the refusing site chose for its reader, the
+  `shown` map among the error's details (the house queue's refusals,
+  sunna#149), and absent when the site chose none: the rest of an error's
+  details are context for the log, never the reader.
   """
-  def error(conn, status, %{kind: kind, site: site, meaning: meaning, remedy: remedy}) do
-    conn
-    |> put_status(status)
-    |> json(%{
-      error: %{
+  def error(conn, status, %{kind: kind, site: site, meaning: meaning, remedy: remedy} = e) do
+    body =
+      %{
         kind: Atom.to_string(kind),
         site: Atom.to_string(site),
         meaning: meaning,
         remedy: remedy,
         request_id: request_id()
       }
-    })
+      |> with_shown(Map.get(e, :details))
+
+    conn
+    |> put_status(status)
+    |> json(%{error: body})
   end
+
+  defp with_shown(body, details) when is_list(details) do
+    case Keyword.get(details, :shown) do
+      %{} = shown -> Map.put(body, :details, shown)
+      _none -> body
+    end
+  end
+
+  defp with_shown(body, _details), do: body
 
   @doc """
   Renders a problem with the request itself, found here at the edge

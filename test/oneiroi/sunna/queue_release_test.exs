@@ -1,110 +1,44 @@
 defmodule Oneiroi.Sunna.QueueReleaseTest do
   @moduledoc """
-  Releases across tasks after the split (sunna#124, #125): the walk that
-  recorded the one-stream queue's log (`test/fixtures/sima_qian/queue/`)
-  run again writes, task by task, the events the one stream wrote, the
-  releases among them in the same place, with the same actor, instant
-  and words, and across the house in the same order; and the release
-  manager's own cases, the cross-task ones the one aggregate decided in
-  a single command.
+  What waits across tasks is a whole task's (sunna#144), cleared by the
+  release manager (sunna#125) when the task waited on completes or is
+  dropped, each on its own stream, with its words (sunna#146); a block
+  naming a task is refused (sunna#145), and one recorded before folds as
+  written and is released by nothing.
   """
   # Sync: reads or writes the event store across streams, one log for every test, never rolled back.
   use Oneiroi.DataCase, async: false
 
+  alias Commanded.Serialization.JsonDecoder
   alias Oneiroi.Actor
   alias Oneiroi.Apsu
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Fixtures
-  alias Oneiroi.Fixtures.QueueScenario
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
-  alias Oneiroi.Sunna.QueueCommands.ReleaseActivity
+  alias Oneiroi.Sunna.QueueCommands.ClearTaskWait
   alias Oneiroi.Sunna.QueueReads
   alias Oneiroi.Sunna.QueueRelease
   alias Oneiroi.Sunna.Queues
-
-  @fixture Path.expand("../../fixtures/sima_qian/queue/events.jsonl", __DIR__)
-
-  # An event as a plain map, its ids as the recording wrote them.
-  defp plain(event, ids) do
-    json = Jason.encode!(%{"type" => inspect(event.__struct__), "data" => event})
-    json = Enum.reduce(ids, json, fn {id, name}, json -> String.replace(json, id, name) end)
-    Jason.decode!(json)
-  end
-
-  defp fixture,
-    do: @fixture |> File.read!() |> String.split("\n", trim: true) |> Enum.map(&Jason.decode!/1)
-
-  defp key(%{"type" => type, "data" => data}) do
-    cond do
-      type == inspect(E.TaskOpened) -> data["number"]
-      is_integer(data["task"]) -> data["task"]
-      true -> :house
-    end
-  end
 
   defp read(stream) do
     {:ok, events} = Oneiroi.EventStore.read_stream_forward(stream, 0, 10_000)
     events
   end
 
-  defp released?(%{"type" => type, "data" => data}),
-    do: type == inspect(E.ActivityReopened) and data["released"] == true
-
-  test "the walk writes, task by task, what the one stream wrote, releases in place and order" do
-    %{h: h, ids: ids} = QueueScenario.run()
-    old = Enum.map(fixture(), &Map.take(&1, ["type", "data"]))
-
-    house =
-      for r <- read("queue-" <> h),
-          not match?(%E.TaskNumbered{}, r.data),
-          not match?(%E.QueueRestreamed{}, r.data),
-          do: plain(r.data, ids)
-
-    numbers = old |> Enum.map(&key/1) |> Enum.filter(&is_integer/1) |> Enum.uniq()
-
-    tasks =
-      Map.new(numbers, fn n -> {n, Enum.map(read("task-#{h}-#{n}"), &plain(&1.data, ids))} end)
-
-    expected = Enum.group_by(old, &key/1)
-    assert length(numbers) == 10
-    assert length(house) == 11
-    assert house == expected[:house]
-
-    for n <- numbers do
-      assert tasks[n] == expected[n], "task #{n}'s stream differs from the one stream's"
-    end
-
-    # Across the house, the releases come in the order the one stream
-    # wrote them: by the event that caused each, then by act id.
-    ours = "task-#{h}-"
-
-    releases =
-      -1
-      |> Oneiroi.EventStore.stream_all_backward(read_batch_size: 500)
-      |> Enum.take(2_000)
-      |> Enum.filter(&String.starts_with?(&1.stream_uuid, ours))
-      |> Enum.reverse()
-      |> Enum.map(&plain(&1.data, ids))
-      |> Enum.filter(&released?/1)
-
-    assert releases == Enum.filter(old, &released?/1)
-    assert length(releases) == 4
-  end
-
-  # sunna#129: a release the manager could not write is the operator's
+  # sunna#129: a clearing the manager could not write is the operator's
   # to see, once, not only the log's.
-  test "a release not written is raised on the operator's queue, once while open" do
+  test "a clearing not written is raised on the operator's queue, once while open" do
     h = Ecto.UUID.generate()
 
-    command = %ReleaseActivity{
+    command = %ClearTaskWait{
       actor: Actor.platform(),
       at: Clock.now(),
       id: h,
       task: 4,
-      act: "4.1",
-      of: 2,
-      how: "done"
+      on: 2,
+      how: "done",
+      note: "Task #2 is complete (done), so task #4 no longer waits on it."
     }
 
     e = Error.new(:sunna_queue_dispatch_failed, :sunna_task_router_dispatch)
@@ -112,16 +46,26 @@ defmodule Oneiroi.Sunna.QueueReleaseTest do
     :ok = QueueRelease.failed(command, e)
 
     raised =
-      Enum.filter(Apsu.operator_queue().open, &(&1.key == "sunna-release-#{h}-4.1-2"))
+      Enum.filter(Apsu.operator_queue().open, &(&1.key == "sunna-release-wait-#{h}-4-2"))
 
     assert [%{what: what, raised_by: "platform"}] = raised
-    assert what =~ "activity 4.1 still waits on task #2"
+    assert what =~ "task #4 still waits on task #2"
+  end
+
+  test "a state stored before task waits decodes, its old waits left out" do
+    s =
+      JsonDecoder.decode(struct(QueueRelease, %{completed: [1], dropped: [2]}))
+
+    assert s.task_waits == %{}
+    assert QueueRelease.how(s, 1) == "done"
+    assert QueueRelease.how(s, 2) == "dropped"
   end
 
   describe "across tasks" do
     setup do
       witness = Fixtures.account!()
       lily = Fixtures.resident!(witness)
+      scarlett = Fixtures.resident!(witness)
       h = witness.id
       l = Actor.new(:resident, lily.id)
       :ok = Queues.open_project(h, %{slug: "q", name: "Q"}, l)
@@ -146,7 +90,14 @@ defmodule Oneiroi.Sunna.QueueReleaseTest do
         n
       end
 
-      %{h: h, l: l, open: open}
+      %{
+        h: h,
+        l: l,
+        s: Actor.new(:resident, scarlett.id),
+        w: Actor.new(:witness, witness.id),
+        a_lily: "resident:#{lily.id}",
+        open: open
+      }
     end
 
     defp act(h, n, id),
@@ -157,103 +108,187 @@ defmodule Oneiroi.Sunna.QueueReleaseTest do
       :ok = Queues.finish(ctx.h, n, "#{n}.2", %{}, ctx.l)
     end
 
-    test "a completion releases every waiter in every task, each on its own stream", ctx do
+    defp cleared(ctx, n),
+      do: for(r <- read("task-#{ctx.h}-#{n}"), match?(%E.TaskWaitCleared{}, r.data), do: r.data)
+
+    # Offered: scheduled, or ready in a closed entry (sunna#143), never
+    # held back by a wait (sunna#144).
+    defp offered?(ctx, n) do
+      w = QueueReads.waiting_on(ctx.h, ctx.a_lily)
+      Enum.any?(w.ready ++ w.not_scheduled, &(&1.task == n))
+    end
+
+    test "the owner and a witness set a wait; anyone else is refused", ctx do
+      [a, b] = Enum.map(~w(a b), ctx.open)
+
+      assert {:error, %{kind: :sunna_queue_not_yours, site: :sunna_queue_wait_not_yours}} =
+               Queues.set_task_wait(ctx.h, b, a, "after a", ctx.s)
+
+      :ok = Queues.set_task_wait(ctx.h, b, a, "after a", ctx.w)
+
+      assert [%{number: ^a, reason: "after a"}] = QueueReads.task(ctx.h, b).waits_on
+      assert [%{number: ^b, reason: "after a"}] = QueueReads.task(ctx.h, a).waiting_tasks
+
+      assert {:error, %{kind: :sunna_queue_not_yours}} =
+               Queues.clear_task_wait(ctx.h, b, a, "mine?", ctx.s)
+
+      :ok = Queues.clear_task_wait(ctx.h, b, a, "not after all", ctx.l)
+      assert QueueReads.task(ctx.h, b).waits_on == []
+      assert [%E.TaskWaitCleared{how: "removed", note: "not after all"}] = cleared(ctx, b)
+
+      assert {:error, %{kind: :sunna_queue_not_waiting}} =
+               Queues.clear_task_wait(ctx.h, b, a, "again", ctx.l)
+    end
+
+    test "a missing task, the task itself and a loop are refused, each by its check", ctx do
       [a, b, c] = Enum.map(~w(a b c), ctx.open)
-      :ok = Queues.block(ctx.h, b, "#{b}.1", "after a", a, ctx.l)
-      :ok = Queues.block(ctx.h, c, "#{c}.1", "after a", a, ctx.l)
-      :ok = Queues.block(ctx.h, c, "#{c}.2", "a word", nil, ctx.l)
+      :ok = Queues.set_task_wait(ctx.h, b, a, "after a", ctx.l)
+      :ok = Queues.set_task_wait(ctx.h, c, b, "after b", ctx.l)
+
+      assert {:error, %{kind: :sunna_queue_wait_refused, site: :sunna_queue_wait_cycle} = e} =
+               Queues.set_task_wait(ctx.h, a, c, "after c", ctx.l)
+
+      assert e.details[:shown] == %{task: a, on: c}
+
+      assert {:error, %{site: :sunna_queue_wait_self}} =
+               Queues.set_task_wait(ctx.h, a, a, "after itself", ctx.l)
+
+      assert {:error, %{site: :sunna_queue_wait_missing}} =
+               Queues.set_task_wait(ctx.h, a, 99, "after none", ctx.l)
+    end
+
+    test "a completion clears every task waiting on it, each on its own stream", ctx do
+      [a, b, c] = Enum.map(~w(a b c), ctx.open)
+      :ok = Queues.set_task_wait(ctx.h, b, a, "after a", ctx.l)
+      :ok = Queues.set_task_wait(ctx.h, c, a, "after a", ctx.l)
+      refute offered?(ctx, b) or offered?(ctx, c)
 
       finish_all(ctx, a)
 
-      # Read at once: the move returns once the releases are folded.
-      assert act(ctx.h, b, "#{b}.1").view == "ready"
-      assert act(ctx.h, c, "#{c}.1").view == "ready"
-      assert act(ctx.h, c, "#{c}.2").view == "blocked"
-
+      # Read at once: the move returns once the clearings are folded.
       for n <- [b, c] do
-        assert [%E.ActivityReopened{released: true, note: note, actor: actor}] =
-                 for(
-                   r <- read("task-#{ctx.h}-#{n}"),
-                   match?(%E.ActivityReopened{}, r.data),
-                   do: r.data
-                 )
+        assert QueueReads.task(ctx.h, n).waits_on == []
+        assert offered?(ctx, n)
 
-        assert note == "Task ##{a} is complete (done), so this is no longer blocked."
+        assert [%E.TaskWaitCleared{how: "done", note: note, actor: actor}] = cleared(ctx, n)
+        assert note == "Task ##{a} is complete (done), so task ##{n} no longer waits on it."
         assert actor == ctx.l
       end
     end
 
-    test "a block on a task already complete, or dropped, is released at once", ctx do
+    test "a drop clears, saying it was dropped; a wait on a task already closed clears at once",
+         ctx do
+      [a, b, c, d] = Enum.map(~w(a b c d), ctx.open)
+      :ok = Queues.set_task_wait(ctx.h, b, a, "after a", ctx.l)
+      :ok = Queues.drop(ctx.h, a, "not needed", ctx.l)
+
+      assert [%E.TaskWaitCleared{how: "dropped", note: note}] = cleared(ctx, b)
+      assert note == "Task ##{a} was dropped, so task ##{b} no longer waits on it."
+
+      finish_all(ctx, c)
+      :ok = Queues.set_task_wait(ctx.h, d, c, "after c", ctx.l)
+      assert QueueReads.task(ctx.h, d).waits_on == []
+
+      :ok = Queues.set_task_wait(ctx.h, d, a, "after a", ctx.l)
+      assert QueueReads.task(ctx.h, d).waits_on == []
+
+      assert Enum.map(cleared(ctx, d), &{&1.on, &1.how}) == [{c, "done"}, {a, "dropped"}]
+    end
+
+    test "with two waits a task waits until both clear", ctx do
       [a, b, c] = Enum.map(~w(a b c), ctx.open)
+      :ok = Queues.set_task_wait(ctx.h, c, a, "after a", ctx.l)
+      :ok = Queues.set_task_wait(ctx.h, c, b, "after b", ctx.l)
+
       finish_all(ctx, a)
+      assert [%{number: ^b}] = QueueReads.task(ctx.h, c).waits_on
+      refute offered?(ctx, c)
+
       :ok = Queues.drop(ctx.h, b, "not needed", ctx.l)
-
-      :ok = Queues.block(ctx.h, c, "#{c}.1", "after a", a, ctx.l)
-      assert act(ctx.h, c, "#{c}.1").view == "ready"
-
-      :ok = Queues.block(ctx.h, c, "#{c}.1", "after b", b, ctx.l)
-      assert %{view: "ready", note: note} = act(ctx.h, c, "#{c}.1")
-      assert note == "Task ##{b} is complete (dropped), so this is no longer blocked."
+      assert QueueReads.task(ctx.h, c).waits_on == []
+      assert offered?(ctx, c)
     end
 
-    test "a waiter a person moved first is not released again", ctx do
-      [a, b] = Enum.map(~w(a b), ctx.open)
-      :ok = Queues.block(ctx.h, b, "#{b}.1", "after a", a, ctx.l)
-      :ok = Queues.reopen(ctx.h, b, "#{b}.1", "not waiting after all", ctx.l)
-      :ok = Queues.take(ctx.h, b, "#{b}.1", ctx.l)
-
-      finish_all(ctx, a)
-
-      assert act(ctx.h, b, "#{b}.1").status == "active"
-
-      refute Enum.any?(
-               read("task-#{ctx.h}-#{b}"),
-               &match?(%E.ActivityReopened{released: true}, &1.data)
-             )
-    end
-
-    test "a task reopened is waited on again, and its next completion releases", ctx do
+    test "a task reopened is waited on again, and its next completion clears", ctx do
       [a, b] = Enum.map(~w(a b), ctx.open)
       finish_all(ctx, a)
       :ok = Queues.reopen(ctx.h, a, "#{a}.2", "one more pass", ctx.l)
 
-      :ok = Queues.block(ctx.h, b, "#{b}.1", "after a again", a, ctx.l)
-      assert act(ctx.h, b, "#{b}.1").view == "blocked"
+      :ok = Queues.set_task_wait(ctx.h, b, a, "after a again", ctx.l)
+      assert [%{number: ^a}] = QueueReads.task(ctx.h, b).waits_on
 
       :ok = Queues.finish(ctx.h, a, "#{a}.2", %{}, ctx.l)
-      assert act(ctx.h, b, "#{b}.1").view == "ready"
+      assert QueueReads.task(ctx.h, b).waits_on == []
     end
 
-    # sunna#127: one stream refused the second of two blocks closing a
-    # loop, whenever they came; across streams they are checked in turn.
-    test "two blocks made at once that close a loop: one stands, the other is refused", ctx do
+    # sunna#127: two waits set at once that close a loop are checked in
+    # turn, across streams.
+    test "two waits set at once that close a loop: one stands, the other is refused", ctx do
       for round <- 1..5 do
         [a, b] = Enum.map(~w(a#{round} b#{round}), ctx.open)
 
         results =
           [{a, b}, {b, a}]
           |> Enum.map(fn {from, on} ->
-            Task.async(fn -> Queues.block(ctx.h, from, "#{from}.1", "loop", on, ctx.l) end)
+            Task.async(fn -> Queues.set_task_wait(ctx.h, from, on, "loop", ctx.l) end)
           end)
           |> Task.await_many(30_000)
 
         assert Enum.count(results, &(&1 == :ok)) == 1
 
-        assert [{:error, %{kind: :sunna_queue_block_refused, site: :sunna_queue_block_cycle}}] =
+        assert [{:error, %{kind: :sunna_queue_wait_refused, site: :sunna_queue_wait_cycle}}] =
                  Enum.reject(results, &(&1 == :ok))
       end
     end
 
-    test "a loop across three tasks is still refused, read across their streams", ctx do
-      [a, b, c] = Enum.map(~w(a b c), ctx.open)
-      :ok = Queues.block(ctx.h, b, "#{b}.1", "after a", a, ctx.l)
-      :ok = Queues.block(ctx.h, c, "#{c}.1", "after b", b, ctx.l)
+    # sunna#145: a hard cutover. A block naming a task is refused by name;
+    # one recorded before folds as written, and nothing releases it.
+    test "a block naming a task is refused; one recorded before folds and is released by nothing",
+         ctx do
+      [a, b] = Enum.map(~w(a b), ctx.open)
 
-      assert {:error, %{kind: :sunna_queue_block_refused, site: :sunna_queue_block_cycle}} =
-               Queues.block(ctx.h, a, "#{a}.1", "after c", c, ctx.l)
+      assert {:error, %{kind: :sunna_queue_activity_wait_retired} = e} =
+               Queues.block(ctx.h, b, "#{b}.1", "after a", a, ctx.l)
 
-      assert {:error, %{site: :sunna_queue_block_missing}} =
-               Queues.block(ctx.h, a, "#{a}.1", "after none", 99, ctx.l)
+      assert e.details[:shown] == %{waits_on: a}
+      assert act(ctx.h, b, "#{b}.1").status == "pending"
+
+      :ok = Queues.block(ctx.h, b, "#{b}.2", "a word", nil, ctx.l)
+      assert act(ctx.h, b, "#{b}.2").status == "blocked"
+
+      # A block as recorded before the cutover, appended as it was written.
+      :ok =
+        Oneiroi.EventStore.append_to_stream(
+          "task-#{ctx.h}-#{b}",
+          :any_version,
+          [
+            %EventStore.EventData{
+              event_type: Atom.to_string(E.ActivityBlocked),
+              data: %E.ActivityBlocked{
+                actor: ctx.l,
+                at: Clock.now(),
+                id: ctx.h,
+                task: b,
+                act: "#{b}.1",
+                reason: "after a",
+                waits_on: a
+              },
+              metadata: %{}
+            }
+          ]
+        )
+
+      assert %{status: "blocked", waits_on: ^a} =
+               eventually(fn -> act(ctx.h, b, "#{b}.1") end, &(&1.status == "blocked"))
+
+      finish_all(ctx, a)
+
+      assert %{status: "blocked", waits_on: ^a} = act(ctx.h, b, "#{b}.1")
+
+      refute Enum.any?(
+               read("task-#{ctx.h}-#{b}"),
+               &match?(%E.ActivityReopened{released: true}, &1.data)
+             )
     end
   end
 end

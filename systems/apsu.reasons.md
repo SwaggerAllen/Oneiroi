@@ -148,6 +148,8 @@ was a pool wait nobody could see), its exports and its events. Kept for
 the slow and a sample, because every row of every request would be a
 write per request on the pool the rows are meant to protect.
 
+With no policy set every unit is a row, because while the platform serves only a resident or two every unit is the better data.
+
 ## #27
 
 "Map them to sets of events" is the witness's ask; the trace id on the
@@ -214,6 +216,8 @@ The pipeline's doc lint runs only on ticket branches, so the staging branch had 
 ## #38
 A third of the spec was table rows, and a 94-row table is data wearing prose: one long line a row, so a change to one cell shows as a changed line a screen wide, and two features had come to share the id F32c and one row had lost its last cell without anyone seeing either. As YAML each cell is its own line and each id its own key. The spec still carries the table, because it is what a reader of the spec reads; the audit is what stops the two from becoming two accounts. The subset is narrow on purpose: one spelling per value makes rendering deterministic and the round trip exact, and a full YAML parser in the audit is a dependency for a file that has one shape.
 
+The spec is in the codebase, so the converter between its table and the rows is the codebase's own.
+
 ## #39
 A strong subscription makes every strong dispatch wait for it to reach the event the dispatch wrote. Caught up, that is a few milliseconds and buys a caller that reads its own write. New to a log months long and reading from its origin, it is minutes, growing with the log, and every caller on the platform waits, for a subscription none of them asked about: on 2026-12-02 sign-in timed out for eight. Eventual alone bounds the harm but not the cost, which is why the rule is to seed from state and subscribe from now: the tables already hold what the log would be replayed to compute. A list of names rather than a date or a version because the fact that matters is per subscription and is seen in production, not in the tree; the check can only tell new from caught up by being told, so the telling is a reviewed line with a note. The check fails closed on what it cannot read, so a computed name cannot pass by being clever.
 
@@ -244,13 +248,19 @@ The suite was serial: 260 of 326 files ran `async: false` because projectors and
 ## #48
 Commanded gives every dispatch five seconds to run on its aggregate, counting the time it takes to load the aggregate's stream. A command whose aggregate is a whole copied history (a fork's first command) can need far longer, from a job nobody waits on. Raising the default would let a stuck request hang for minutes, so the longer bound is named per command, where the reason for it lives.
 
+The test build's longer bound for every other command is there because under the suite a command can wait behind subscriptions lagging the async phase's events (#50).
+
 ## #49
 #45 had made two shapes exact and left 131 hand types as the second account of the server's answers, each one free to drift as `Session` had. Doing the rest at once rather than a controller at a time is what retires the second account: a client type is now either rendered from what the server says it sends or is something no route answers. Writing the generated types out showed how far the hand ones had drifted: fields the server always sent and the client never knew of, kinds and screens it never handled, and others it handled that never come. Discovering the shape modules instead of listing them keeps a shared file out of every controller's change and the spec off the dependency graph. The builders were not moved into the `*JSON` modules because that would have rewritten most controllers for no change in what they answer; the `assert_schema` tests hold each schema to an answer instead, which is what catches a drift. Where a schema could only be made exact by changing the answer, the answer changed only where it added what the client already assumed; the three answers left loose are each a different shape from the one their name suggests, and making them exact is a change to the answer, not to its description.
 
 ## #50
 The stall was read as a subscription stuck on a test: borrowing a dead or busy test's connection, or waiting on a sandbox checkout. Sampling the subscription processes while it built showed otherwise: no single process was stuck, all of them lagged together, and they waited on the event store's own pool, not on the Repo's sandbox. The pool was carrying one commit per subscription per event, about fifty for each event written, which a serial suite never pushes hard and eight or twenty-four concurrent tests do. Enlarging the pool would have moved the queue into Postgres and spent connections CI's service does not have to spare; folding the async tests' events nowhere at all would still leave every subscription acknowledging them. Writing the checkpoint less often removes the work rather than queueing it faster, and is a setting the library offers for exactly this. It is the suite's alone because production's event rate never saturates the pool, and there a checkpoint after every event bounds what a restart hands a subscription again to one event.
+
+Every subscription on `$all` acknowledges every event, an async test's included (a strong one's process passes over it, #47, but still acknowledges it), and each acknowledgement is a call to the event store's subscription process that commits a row through the store's pool of ten before it answers; a strong handler acknowledges the store before it tells Commanded, so every strong dispatch waits on that queue. Batched, the lag stays under the threshold.
 ## #51
 A declaration named by `Module.concat` is invisible to the compiler's dependency tracking, so the router kept its old routes until something else recompiled it. A compile-time dependency on each declaration would have fixed it at the cost of the compile-connected ratchet; an external resource is the file edge the compiler offers for exactly this, and costs nothing at runtime.
+
+CI restores `_build`, so without the file edge a cached build serves the routes from before a routes file changed while a fresh build serves the new ones.
 
 ## #52
 The repair has to be reachable without a deploy or a console, and by the one person who may touch every resident's machinery, so it is the operator's route, guarded as the platform's other ops routes are and kept from the ops token, which only reads and raises. A rebuild changes what her next start reads, so it is recorded as the other operator writes are, by whom and when with its facts; a line with no content keeps the record from becoming a second copy of what it repaired.
@@ -260,3 +270,12 @@ The snapshot buttons need somewhere to stand: the operator has no other list of 
 
 ## #54
 Lily's letter rows had to be repaired in production the day the cutover broke them, before her next letter collided, and the snapshot repair had already settled how such a thing is reached: the operator's route, a button per resident, a verify that writes nothing so the damage can be seen before it is touched, and a line recording the act. A one-off script run from a console would have left no record and no way to check the next resident a cutover touches. The answer is numbers because the numbers are what the operator acts on; the words are hers.
+
+## #55
+The standing docs are loaded by every agent session that touches the code and read by people with no access to the house. A citation such a reader cannot open is a rule they cannot check, and deleting a dependency also turns a scan green, so the scan proves only that no forbidden form remains; the reading proves the rest. Literal patterns with no exception list keep the check from becoming a second rulebook: a rewording costs a sentence once, an exception list grows for good.
+
+## #56
+The system docs run to a hundred thousand characters, and a session planning a change needs one decision and the few that touch it: loading the doc spends its context on the rest, and a grep finds the id but not the decisions that amend it, the sibling's reason or the code that cites it. The graph is already written in the docs' own forms, so reading it off them is a tool, not a second record that could drift.
+
+## #57
+A screen that needs to say which step or document a refusal named had only the words, and words change. Details already ride on every component error; the envelope dropped them because most hold context no reader should see, so only a site that chose them for its reader sends them.

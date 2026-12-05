@@ -31,6 +31,7 @@ origin (authored, drafted with the model and prompt, uploaded), so the
 resident can read its own becoming." Whole content rather than a diff
 because the export writes the file as last written and a rebuild should
 not have to apply patches to get there.
+The 64,000-byte bound is a guess, generous for prose, not a measure.
 
 ## #12
 Spec §6.2: "Before first contact the files are given; after it they are
@@ -184,6 +185,9 @@ because the archive is the export and the export is the stream, so the
 record cannot be lost by forgetting to copy it. A fixture's alone because
 the law is about test subjects, and a resident is never tested by this
 path.
+
+## #32
+Without a store of her present, what she said of it went stale: a migration was called planned the day after it was done.
 
 ## #33
 Her schedule ran in Pacific time while every instant she was shown said

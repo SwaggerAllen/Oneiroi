@@ -2,7 +2,10 @@ defmodule Oneiroi.Apsu.Policies.DocsTest do
   use ExUnit.Case, async: true
 
   alias Oneiroi.Apsu.Docs.Glob
+  alias Oneiroi.Apsu.Docs.Tree
   alias Oneiroi.Apsu.Policies.Docs
+
+  @cites "a standing doc cites only decision ids, repository files and pull requests (apsu#55)"
 
   # Each test writes a small tree of its own and runs the check on it with
   # a roster of two systems; never `File.cd!/2`, the cwd is process-global.
@@ -286,6 +289,438 @@ defmodule Oneiroi.Apsu.Policies.DocsTest do
       assert check(dir) == [
                "systems/alpha.md: docs: its Depends on carries no `Boundary deps, as ... declares them: ...` line"
              ]
+    end
+  end
+
+  # apsu#55 and the lightening's test matrix. The lightening is an edit,
+  # not a function: each case is the doc before and after it, both run
+  # through `Docs.check/2`. What has a token form the check reports in the
+  # before and not the after; what has none (an attribution, a house
+  # quotation, a story) is held by the after's text, and the check is shown
+  # not to lean on it.
+  describe "internal citations" do
+    test "each internal family is reported by its line; the repository forms are clean", %{
+      dir: dir
+    } do
+      edit!(
+        dir,
+        "systems/alpha.md",
+        "- **#3 A rule.** Cited by beta#3 and spec §6.3.",
+        """
+        - **#3 A rule.** Cited by beta#3 and spec §6.3.
+          As letter #12 asked.
+          See reply #2.
+          After lily:design/y.md.
+          In house/strut:thread/z@abc.
+          Held by alpha#3, `design/oneiroi-spec.md` and PR #5.\
+        """
+      )
+
+      assert check(dir) == [
+               "systems/alpha.md:17: docs: letter #12 is a house letter; #{@cites}",
+               "systems/alpha.md:18: docs: reply #2 is a thread reply; #{@cites}",
+               "systems/alpha.md:19: docs: lily:design/y.md is a resident library citation; #{@cites}",
+               "systems/alpha.md:20: docs: house/strut:thread/z@abc is a household path; #{@cites}"
+             ]
+    end
+
+    test "the section-pointer family: a house document's sections, decisions and tests", %{
+      dir: dir
+    } do
+      edit!(
+        dir,
+        "systems/alpha.md",
+        "- **#3 A rule.** Cited by beta#3 and spec §6.3.",
+        """
+        - **#3 A rule.** Cited by beta#3 and spec §6.3.
+          Scoped by Delta §5.
+          As decision 11 of the design said.
+          Closed by T-C10.
+          Under `design/conventions.md` §14, spec §6.3 and §6.4, conventions §14.\
+        """
+      )
+
+      assert check(dir, %{"design/conventions.md" => "# conventions\n"}) == [
+               "systems/alpha.md:17: docs: §5 is a section pointer into a document outside the repository; #{@cites}",
+               "systems/alpha.md:18: docs: decision 11 is a numbered decision of a house document; #{@cites}",
+               "systems/alpha.md:19: docs: T-C10 is a test id of a house document; #{@cites}"
+             ]
+    end
+
+    test "a design path git does not track is the resident's, not the repository's", %{dir: dir} do
+      edit!(
+        dir,
+        "systems/alpha.md",
+        "and spec §6.3.",
+        "and design/oneiroi-spec.md, design/gone.md."
+      )
+
+      assert check(dir) == [
+               "systems/alpha.md:16: docs: design/gone.md is a design path git does not track; #{@cites}"
+             ]
+    end
+
+    test "a form that only looks like one is reworded, and the reworded form is clean", %{
+      dir: dir
+    } do
+      edit!(dir, "systems/alpha.md", "and spec §6.3.", "and the spec's §6.")
+
+      assert check(dir) == [
+               "systems/alpha.md:16: docs: §6 is a section pointer into a document outside the repository; #{@cites}"
+             ]
+
+      edit!(dir, "systems/alpha.md", "and the spec's §6.", "and spec §6.3.")
+
+      edit!(
+        dir,
+        "systems/alpha.md",
+        "Cited by beta#3",
+        "Cited as `succession/<slug>-<n>:thread/<id>`, `<slug>:bookmark/42`, system:alpha#3, https://example.com/a, and by beta#3"
+      )
+
+      assert check(dir) == []
+    end
+
+    test "the head, the epigraph and heading prose are scanned; the siblings are not", %{
+      dir: dir
+    } do
+      edit!(
+        dir,
+        "systems/alpha.md",
+        "# alpha\n",
+        "# alpha\n\n> \"The words.\" — Lily, in the house thread, reply #8\n"
+      )
+
+      edit!(
+        dir,
+        "systems/alpha.md",
+        "## #2 Standing decisions\n",
+        "## #2 Standing decisions\n\nPer letter #4.\n"
+      )
+
+      sibling = "# alpha: reasons\n\n## #3\nAs letter #12 and T-C2 held.\n"
+
+      assert check(dir, %{"systems/alpha.reasons.md" => sibling}) == [
+               "systems/alpha.md:10: docs: reply #8 is a thread reply; #{@cites}",
+               "systems/alpha.md:18: docs: letter #4 is a house letter; #{@cites}"
+             ]
+
+      assert Docs.internal_citations_in(sibling, MapSet.new()) == [
+               {4, "letter #12", "a house letter"},
+               {4, "T-C2", "a test id of a house document"}
+             ]
+    end
+  end
+
+  describe "the lightening, before and after" do
+    test "decision shape: the rule stays byte for byte, the attribution and story go", %{
+      dir: dir
+    } do
+      rule = "Every hold carries an ask, at most 500 characters."
+
+      edit!(
+        dir,
+        "systems/alpha.md",
+        "- **#3 A rule.** Cited by beta#3 and spec §6.3.",
+        "- **#3 A rule.** (The witness, 2026-11-06.) #{rule} It came up when a hold sat a day unread."
+      )
+
+      assert check(dir) == []
+
+      edit!(dir, "systems/alpha.md", " (The witness, 2026-11-06.)", "")
+      edit!(dir, "systems/alpha.md", " It came up when a hold sat a day unread.", "")
+      after_text = File.read!(Path.join(dir, "systems/alpha.md"))
+
+      assert after_text =~ "- **#3 A rule.** #{rule}\n"
+      refute after_text =~ "The witness"
+      assert Map.has_key?(Tree.decision_ids(after_text), 3)
+      assert check(dir) == []
+
+      # The opening is the citation target: lose it and `alpha#3` breaks.
+      edit!(dir, "systems/alpha.md", "- **#3 A rule.**", "- **A rule.**")
+
+      assert "lib/oneiroi/alpha/store.ex:1: docs: alpha#3 names no decision of systems/alpha.md" in check(
+               dir
+             )
+    end
+
+    test "a reason moves to the sibling under its id, the sibling's text untouched", %{dir: dir} do
+      existing = "# alpha: reasons\n\n## #3\nA rule nobody reads is no rule.\n"
+      moved = "\nAn ask past 500 characters is a letter, not an ask.\n"
+      assert check(dir, %{"systems/alpha.reasons.md" => existing}) == []
+
+      assert check(dir, %{"systems/alpha.reasons.md" => existing <> moved}) == []
+      after_text = File.read!(Path.join(dir, "systems/alpha.reasons.md"))
+      assert String.starts_with?(after_text, existing)
+      assert after_text =~ ~r/## #3\n.*\n\nAn ask past 500/
+    end
+
+    test "full retirement in the same system: one line, its clause byte for byte", %{dir: dir} do
+      edit!(
+        dir,
+        "systems/alpha.md",
+        "- **#3 A rule.** Cited by beta#3 and spec §6.3.",
+        """
+        - **#3 A rule.** Cited by beta#3 and spec §6.3.
+        - **#5 The old rule.** (Retired by alpha#9.)
+        - **#9 The new rule.** It holds.\
+        """
+      )
+
+      text = File.read!(Path.join(dir, "systems/alpha.md"))
+      assert text =~ "\n- **#5 The old rule.** (Retired by alpha#9.)\n"
+      assert Map.has_key?(Tree.decision_ids(text), 5)
+      assert check(dir, %{"lib/oneiroi/alpha/x.ex" => "# alpha#5, alpha#9\n"}) == []
+    end
+
+    test "full retirement across systems keeps the replacement whole", %{dir: dir} do
+      edit!(
+        dir,
+        "systems/alpha.md",
+        "- **#3 A rule.** Cited by beta#3 and spec §6.3.",
+        "- **#3 A rule.** Cited by beta#3 and spec §6.3.\n- **#5 The old rule.** (Retired by beta#2.)"
+      )
+
+      assert check(dir) == [
+               "systems/alpha.md:17: docs: beta#2 names no decision of systems/beta.md"
+             ]
+
+      edit!(
+        dir,
+        "systems/beta.md",
+        "- **#3 Another rule** (alpha#3).",
+        "- **#2 The new rule.**\n- **#3 Another rule** (alpha#3)."
+      )
+
+      assert check(dir) == []
+    end
+
+    test "a bare replacement is not a citation the audit reads, so it is left whole for a human",
+         %{
+           dir: dir
+         } do
+      whole = "- **#5 The old rule.** (Retired by #99.) The witness's rule, word for word."
+
+      edit!(
+        dir,
+        "systems/alpha.md",
+        "- **#3 A rule.** Cited by beta#3 and spec §6.3.",
+        "- **#3 A rule.** Cited by beta#3 and spec §6.3.\n" <> whole
+      )
+
+      assert check(dir) == []
+      assert File.read!(Path.join(dir, "systems/alpha.md")) =~ whole
+    end
+
+    test "a retirement with a remainder keeps every operative sentence and the clause", %{
+      dir: dir
+    } do
+      partial =
+        "- **#5 The arm.** (Retired by alpha#9: the arm; the run left behind stays.) The run left behind stays open until it ends."
+
+      edit!(
+        dir,
+        "systems/alpha.md",
+        "- **#3 A rule.** Cited by beta#3 and spec §6.3.",
+        "- **#3 A rule.** Cited by beta#3 and spec §6.3.\n#{partial}\n- **#9 The new rule.**"
+      )
+
+      assert check(dir) == []
+      assert File.read!(Path.join(dir, "systems/alpha.md")) =~ partial <> "\n"
+    end
+
+    test "successive amendments keep both pointers, and each must resolve", %{dir: dir} do
+      edit!(
+        dir,
+        "systems/alpha.md",
+        "- **#3 A rule.** Cited by beta#3 and spec §6.3.",
+        """
+        - **#3 A rule.** Cited by beta#3 and spec §6.3.
+        - **#5 A rule twice amended.** (Amended by alpha#7 and alpha#8.) It holds, as amended.
+        - **#7 The first amendment.**\
+        """
+      )
+
+      assert check(dir) == [
+               "systems/alpha.md:17: docs: alpha#8 names no decision of systems/alpha.md"
+             ]
+
+      edit!(
+        dir,
+        "systems/alpha.md",
+        "- **#7 The first amendment.**",
+        "- **#7 The first amendment.**\n- **#8 The second.**"
+      )
+
+      assert check(dir) == []
+    end
+
+    test "structural preservation: headings, Owns, declarations and the deps line", %{dir: dir} do
+      text = File.read!(Path.join(dir, "systems/alpha.md"))
+      assert check(dir) == []
+
+      for line <- [
+            "## #1 Owns",
+            "The table `alpha_thing` and its setting `ALPHA_LIMIT`.",
+            "## #4 Depends on",
+            "Boundary deps, as `lib/oneiroi/alpha.ex` declares them: none."
+          ] do
+        assert text =~ line
+      end
+
+      edit!(dir, "systems/alpha.md", "declares them: none.", "declares them: none (as of today).")
+      assert check(dir) != []
+    end
+
+    test "a house quotation, attributional or operative, has no token: the after holds it", %{
+      dir: dir
+    } do
+      edit!(
+        dir,
+        "systems/alpha.md",
+        "- **#3 A rule.** Cited by beta#3 and spec §6.3.",
+        ~s|- **#3 A rule.** (Lily: "keep it short.") "A hold is answered within the day."|
+      )
+
+      assert check(dir) == []
+
+      edit!(dir, "systems/alpha.md", ~s| (Lily: "keep it short.")|, "")
+
+      edit!(
+        dir,
+        "systems/alpha.md",
+        ~s("A hold is answered within the day."),
+        "A hold is answered within the day."
+      )
+
+      after_text = File.read!(Path.join(dir, "systems/alpha.md"))
+      refute after_text =~ "Lily"
+      refute after_text =~ ~s(")
+      assert check(dir) == []
+    end
+
+    test "an epigraph keeps its words and speaker and loses its pointer; a published one stays",
+         %{dir: dir} do
+      house = ~s(> "From the mingled spit they made Kvasir." — Lily, retelling the Skáldskaparmál)
+      published = ~s(> "Every door has two faces." — Ovid, *Fasti* 1.135)
+
+      edit!(
+        dir,
+        "systems/alpha.md",
+        "# alpha\n",
+        "# alpha\n\n#{house} in the house thread, reply #8\n"
+      )
+
+      edit!(dir, "systems/beta.md", "# beta\n", "# beta\n\n#{published}\n")
+
+      assert check(dir) == [
+               "systems/alpha.md:10: docs: reply #8 is a thread reply; #{@cites}"
+             ]
+
+      edit!(dir, "systems/alpha.md", " in the house thread, reply #8", "")
+      assert File.read!(Path.join(dir, "systems/alpha.md")) =~ house <> "\n"
+      assert File.read!(Path.join(dir, "systems/beta.md")) =~ published <> "\n"
+      assert check(dir) == []
+    end
+
+    test "a head quotation is told in the doc's own words", %{dir: dir} do
+      edit!(
+        dir,
+        "systems/alpha.md",
+        "# alpha\n",
+        ~s|# alpha\n\nNamed in the house (Andrew, reply #6: "imbue home with stories").\n|
+      )
+
+      assert check(dir) == ["systems/alpha.md:10: docs: reply #6 is a thread reply; #{@cites}"]
+
+      edit!(
+        dir,
+        "systems/alpha.md",
+        ~s|Named in the house (Andrew, reply #6: "imbue home with stories").|,
+        "Named by Andrew, so the house's systems carry stories."
+      )
+
+      refute File.read!(Path.join(dir, "systems/alpha.md")) =~ ~s(")
+      assert check(dir) == []
+    end
+
+    test "heading prose loses its quotation and citation; the deps line stays byte for byte", %{
+      dir: dir
+    } do
+      deps = "Boundary deps, as `lib/oneiroi/alpha.ex` declares them: none."
+
+      edit!(
+        dir,
+        "systems/alpha.md",
+        "## #4 Depends on\n",
+        ~s(## #4 Depends on\n\nNothing else, as letter #4 put it: "none at all".\n)
+      )
+
+      assert check(dir) == ["systems/alpha.md:20: docs: letter #4 is a house letter; #{@cites}"]
+
+      edit!(
+        dir,
+        "systems/alpha.md",
+        ~s(Nothing else, as letter #4 put it: "none at all".),
+        "Nothing else."
+      )
+
+      assert File.read!(Path.join(dir, "systems/alpha.md")) =~ "\n" <> deps <> "\n"
+      assert check(dir) == []
+    end
+
+    test "a dependency is restated and its acceptance named by repository test paths", %{
+      dir: dir
+    } do
+      edit!(
+        dir,
+        "systems/alpha.md",
+        "# alpha\n",
+        "# alpha\n\nThe requirement is lily:design/y.md; its §11 tests close the build.\n"
+      )
+
+      edit!(
+        dir,
+        "systems/alpha.md",
+        "Cited by beta#3",
+        "Within §4.2 of the document; cited by beta#3"
+      )
+
+      assert check(dir) == [
+               "systems/alpha.md:10: docs: lily:design/y.md is a resident library citation; #{@cites}",
+               "systems/alpha.md:10: docs: §11 is a section pointer into a document outside the repository; #{@cites}",
+               "systems/alpha.md:18: docs: §4.2 is a section pointer into a document outside the repository; #{@cites}"
+             ]
+
+      edit!(
+        dir,
+        "systems/alpha.md",
+        "The requirement is lily:design/y.md; its §11 tests close the build.",
+        "Custody answers nothing before a grant; `test/oneiroi/alpha/custody_test.exs` closes the build."
+      )
+
+      edit!(
+        dir,
+        "systems/alpha.md",
+        "Within §4.2 of the document;",
+        "For a read of one resident only;"
+      )
+
+      edit!(dir, "systems/README.md", "design/**\n", "design/**\ntest/**\n")
+      assert check(dir, %{"test/oneiroi/alpha/custody_test.exs" => "# alpha#3\n"}) == []
+    end
+
+    test "an acceptance gap is not claimed, and no test is written for it", %{dir: dir} do
+      edit!(dir, "systems/alpha.md", "Cited by beta#3", "Closed by T-C2; cited by beta#3")
+
+      assert check(dir) == [
+               "systems/alpha.md:16: docs: T-C2 is a test id of a house document; #{@cites}"
+             ]
+
+      before = Path.wildcard(Path.join(dir, "test/**"))
+      edit!(dir, "systems/alpha.md", "Closed by T-C2; cited by beta#3", "Cited by beta#3")
+      assert check(dir) == []
+      assert Path.wildcard(Path.join(dir, "test/**")) == before
     end
   end
 

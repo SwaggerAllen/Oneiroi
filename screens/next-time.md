@@ -26,6 +26,12 @@ The rebuilt client's Time tab (`design/ui-build.md` P3), at
     struck. With more than three entries: a search over the words and
     a filter by kind with each kind's count, and the heading says how
     many of how many show. A long word or path wraps inside the entry.
+    Under each entry, a proposal of yours on its classification
+    (kumbukumbu#135, the row as `<day>/<n>`): the one waiting on her,
+    if one is, and Propose a domain, the document viewer's form
+    (screen:next-records). Her answer takes it off the line; the route
+    lists only what waits, and a row does not carry its classification,
+    so an accept or a decline is not shown here.
   - Ahead (today's rest, or any later day as it stands): the check-ins
     (moved past quiet hours when they fall in them), her free time and
     one-offs, and how many rounds of her own the day holds.

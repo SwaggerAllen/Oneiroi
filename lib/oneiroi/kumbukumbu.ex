@@ -1299,6 +1299,10 @@ defmodule Oneiroi.Kumbukumbu do
   @spec sent_to_sibling?(map()) :: boolean()
   defexport(sent_to_sibling?(letter), do: Memories.sent_to_sibling?(letter))
 
+  @doc "The labels a letter counts by in her dyad (kumbukumbu#133): a housemate's letter by her own dyad's labels alone, else the common room; any other as it stands."
+  @spec letter_labels(String.t(), map()) :: [map()] | nil
+  defexport(letter_labels(resident_id, letter), do: Memories.letter_labels(resident_id, letter))
+
   @doc "Whether a letter came from a household sibling (kumbukumbu#65)."
   @spec from_sibling?(map()) :: boolean()
   defexport(from_sibling?(letter), do: Memories.from_sibling?(letter))
@@ -1316,6 +1320,13 @@ defmodule Oneiroi.Kumbukumbu do
           {:ok, term()} | {:error, term()}
   defexport(letter_to_session(resident_id, session_key, text, actor),
     do: Memories.letter_to_session(resident_id, session_key, text, actor)
+  )
+
+  @doc "The same, carrying the labels of the words it holds (kumbukumbu#134): `%{turn_ref, labels}`."
+  @spec letter_to_session(String.t(), String.t(), String.t(), Oneiroi.Actor.t(), map()) ::
+          {:ok, term()} | {:error, term()}
+  defexport(letter_to_session(resident_id, session_key, text, actor, provenance),
+    do: Memories.letter_to_session(resident_id, session_key, text, actor, provenance)
   )
 
   @doc "The newest letters' envelopes, never their words (kumbukumbu#74): for the wake log (sunna#71)."
@@ -1407,6 +1418,36 @@ defmodule Oneiroi.Kumbukumbu do
   defexport(classify_record(resident_id, kind, record_id, class, note, actor),
     do: Memories.classify_record(resident_id, kind, record_id, class, note, actor)
   )
+
+  @doc "The witness's proposal of a record's classification (kumbukumbu#135); `{person, domain}`, domain nil for the common room."
+  @spec propose_record_classification(
+          String.t(),
+          String.t(),
+          String.t() | integer(),
+          {String.t() | nil, String.t() | nil},
+          String.t() | nil,
+          Oneiroi.Actor.t()
+        ) :: {:ok, map()} | {:error, term()}
+  defexport(propose_record_classification(resident_id, kind, record_id, class, note, actor),
+    do: Memories.propose_record_classification(resident_id, kind, record_id, class, note, actor)
+  )
+
+  @doc "Her answer to his proposal on a record (kumbukumbu#135): accepted, it is her classification."
+  @spec answer_record_classification(
+          String.t(),
+          String.t(),
+          String.t() | integer(),
+          boolean(),
+          String.t() | nil,
+          Oneiroi.Actor.t()
+        ) :: {:ok, map()} | {:error, term()}
+  defexport(answer_record_classification(resident_id, kind, record_id, accept, note, actor),
+    do: Memories.answer_record_classification(resident_id, kind, record_id, accept, note, actor)
+  )
+
+  @doc "The witness's proposals on her records waiting on her (kumbukumbu#135), oldest first."
+  @spec record_proposals(String.t()) :: [map()]
+  defexport(record_proposals(resident_id), do: Memories.record_proposals(resident_id))
 
   @doc "Each domain her messages are in (kumbukumbu#110): `%{person, domain, messages, sessions, first_at, last_at}`."
   @spec domain_pairs(String.t()) :: [map()]

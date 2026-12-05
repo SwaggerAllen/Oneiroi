@@ -53,7 +53,13 @@ defmodule OneiroiWeb.ErrorJSON do
           type: :string,
           description: "the atom of the line that built it; absent where Phoenix answered"
         },
-        request_id: %Schema{type: :string}
+        request_id: %Schema{type: :string},
+        details: %Schema{
+          type: :object,
+          additionalProperties: true,
+          description:
+            "What the refusing site named, as data, for its reader (apsu#57): set by the house queue's refusals (sunna#149), absent elsewhere. A screen reads the check from kind and site and what it names from here, never from meaning's words."
+        }
       }
     }
   end

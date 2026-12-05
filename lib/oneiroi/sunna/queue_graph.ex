@@ -23,11 +23,12 @@ defmodule Oneiroi.Sunna.QueueGraph do
   dropped. Dropped counts as completion, so an abandoned blocker releases
   its waiters, as sunna#42's `release/4` does.
 
-  **Waiting across tasks** is on a task's completion, never on one of its
-  activities. A block that would make a task wait on itself, directly or
-  through any chain (a→b→c→a), is refused. So is a block naming a task that
-  doesn't exist. Today's `blocker/3` refuses only self-blocks and two-way
-  loops; this is the stronger check Scarlett's fourth guard asks for.
+  **Waiting across tasks** is a whole task's, on another task's
+  completion (sunna#144): a task's `waits_on` lists the tasks it waits
+  on. A wait that would make a task wait on itself, directly or through
+  any chain (a→b→c→a), is refused, and so is one naming a task that
+  doesn't exist. Blocks recorded before sunna#145 may name a task; none
+  was live at the cutover, and nothing reads them now.
   """
 
   @finished ~w(done skipped)
@@ -104,18 +105,9 @@ defmodule Oneiroi.Sunna.QueueGraph do
     end
   end
 
-  @doc "Each task's live blocks, as the tasks they wait on: task → [task]."
-  def waits(tasks, acts) do
-    for {n, task} <- tasks, into: %{} do
-      on =
-        for layer <- task.layers,
-            id <- layer,
-            %{status: "blocked", waits_on: on} when is_integer(on) <- [acts[id]],
-            uniq: true,
-            do: on
-
-      {n, on}
-    end
+  @doc "Each task's waits (sunna#144), as the tasks they wait on: task → [task]."
+  def waits(tasks, _acts) do
+    for {n, task} <- tasks, into: %{}, do: {n, List.wrap(Map.get(task, :waits_on))}
   end
 
   # Whether `from` waits, through any chain of live blocks, on `to`.
@@ -132,13 +124,22 @@ defmodule Oneiroi.Sunna.QueueGraph do
   end
 
   @doc """
-  The activities a task's completion releases: every activity blocked
-  waiting on it. Each returns to pending, and its own layer decides
-  whether that reads as ready.
+  Whether a task waits on other tasks (sunna#144): its pending steps are
+  offered by no line and read `waits on task #n`. Never a move's check:
+  a person may still move them (`view/3` stays the layers' alone).
   """
-  def releases(acts, completed) do
-    for {id, %{status: "blocked", waits_on: ^completed}} <- acts, do: id
-  end
+  def task_waits?(%{waits_on: [_ | _]}), do: true
+  def task_waits?(_task), do: false
+
+  @doc "The words a task wait's clearing says (sunna#144), task numbers alone."
+  def wait_cleared_words(on, task, "dropped"),
+    do: "Task ##{on} was dropped, so task ##{task} no longer waits on it."
+
+  def wait_cleared_words(on, task, "done"),
+    do: "Task ##{on} is complete (done), so task ##{task} no longer waits on it."
+
+  def wait_cleared_words(on, task, _removed),
+    do: "Task ##{task} no longer waits on task ##{on}."
 
   @doc """
   The shape rule (§6.1) over a task's layers as proposed: a gated activity

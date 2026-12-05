@@ -181,6 +181,7 @@
     "queue_task_document",
     "queue_drop",
     "queue_archive",
+    "queue_task_wait",
     "succession_status",
     "succession_propose"
   ],
@@ -2713,7 +2714,7 @@
     },
     {
       "function": {
-        "description": "Say which domain a document of yours is in: a part of someone's life, as a slug (recovery, business, family), or none for the common room; whose: the witness's life or yours (mine), the witness's by default. A promotion, a publish or a copy of the file to the house is decided by its domain alone (kumbukumbu#85): yours when you have classified it, else the union of what the turn that wrote it held, else unclassified, which no audience past you and your witness takes. Classify an older file as you touch it, and correct one born in a restricted room whose words are not. note says why, in your words; every classification is kept.",
+        "description": "Say which domain a document of yours is in: a part of someone's life, as a slug (recovery, business, family), or none for the common room; whose: the witness's life or yours (mine), the witness's by default. A promotion, a publish or a copy of the file to the house is decided by its domain alone (kumbukumbu#85): yours when you have classified it, else the union of what the turn that wrote it held (the common room for one no turn of yours wrote: your witness's, the platform's, an adopted file; a journal day is its rows'), else unclassified, which no audience past you and your witness takes. Classify an older file as you touch it, and correct one born in a restricted room whose words are not. note says why, in your words; every classification is kept.",
         "name": "document_classify",
         "parameters": {
           "properties": {
@@ -2745,7 +2746,7 @@
     },
     {
       "function": {
-        "description": "The classifications your witness has proposed for your documents and you have not answered (seshat#103): each path, the domain he proposes (or the common room) and whose life, his note, and when. A proposal classifies nothing until you accept it.",
+        "description": "The classifications your witness has proposed and you have not answered: for your documents (seshat#103), each path, and for your records (kumbukumbu#135: a journal row, a letter, a letter to your next self), each kind and id; the domain he proposes (or the common room) and whose life, his note, and when. A proposal classifies nothing until you accept it.",
         "name": "classification_list",
         "parameters": {
           "properties": {},
@@ -2757,12 +2758,23 @@
     },
     {
       "function": {
-        "description": "Answer your witness's proposed classification of a document of yours (seshat#103): accept: true makes it your classification, your act, exactly as document_classify would; false declines it and the document stays as it is. note says why, in your words; every answer is kept.",
+        "description": "Answer your witness's proposed classification of a document of yours (path; seshat#103) or of a record of yours (kind journal, letter or self_letter, and id, as classification_list names it; kumbukumbu#135): accept: true makes it your classification, your act, exactly as document_classify or record_classify would; false declines it and it stays as it is. note says why, in your words; every answer is kept.",
         "name": "classification_answer",
         "parameters": {
           "properties": {
             "accept": {
               "type": "boolean"
+            },
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "journal",
+                "letter",
+                "self_letter"
+              ],
+              "type": "string"
             },
             "note": {
               "type": "string"
@@ -2772,7 +2784,6 @@
             }
           },
           "required": [
-            "path",
             "accept"
           ],
           "type": "object"
@@ -4324,7 +4335,7 @@
     },
     {
       "function": {
-        "description": "The house queue (sunna#80): what waits on you, ready first (reviews among them), ordered by how much stands behind each, then what is yours in a later layer or blocked (each naming what it waits on), then the tasks you own with their next action. who widens it: \"anyone\", \"unknown\", or a member as resident:<id> / witness:<id>; status narrows it (ready, waiting, active, blocked, failed); project one project's. Your witness reads the same queue on his Work screen. With space: succession (resident naming whose), the queue of a succession's workspace instead.",
+        "description": "The house queue (sunna#80): what waits on you, ready first (reviews among them), in the queue's one order (sunna#143: backlog position, place in its batch, layer, position, oldest ready), each saying its place; then what is ready in a closed backlog entry, not scheduled; then what is yours in a later layer, in a task waiting on another task, or blocked (each naming what it waits on); then the tasks you own with their next action. who widens it: \"anyone\", \"unknown\", or a member as resident:<id> / witness:<id>; status narrows it (ready, waiting, active, blocked, failed); project one project's. Your witness reads the same queue on his Work screen. With space: succession (resident naming whose), the queue of a succession's workspace instead.",
         "name": "queue_list",
         "parameters": {
           "properties": {
@@ -4358,7 +4369,7 @@
     },
     {
       "function": {
-        "description": "One task of the house queue: its outcome, owner and index document, its layers in order (each activity's id, verb, assignee, status, artifact and pins, the open layer marked), what waits on it, and its history. With space: succession (resident naming whose), the queue of a succession's workspace instead.",
+        "description": "One task of the house queue: what happened to it when it is closed (sunna#147), its outcome, owner and index document, the tasks it waits on and the tasks waiting on it (sunna#144), its layers in order (each activity's id, verb, assignee, status, artifact and pins, the open layer marked), and its history. With space: succession (resident naming whose), the queue of a succession's workspace instead.",
         "name": "queue_task",
         "parameters": {
           "properties": {
@@ -4612,7 +4623,7 @@
     },
     {
       "function": {
-        "description": "Move an activity of the house queue (task and act, as 12 and \"12.3\"): take (you are on it), finish (with note; result a citation of what it made: an implement's pull request, github:pr/<n> or its address, is attached to the merge review after it that names none, sunna#141), skip (explicitly, with note: an optional activity, or any in a task you own; never a review in front of a gated activity still to run), block (reason, and waits_on a task number when it waits on that task's completion: it clears by itself when that task is done or dropped), reopen (a blocked or failed one, or a done or skipped one while nothing in a later layer has finished or been decided, with note: what was taken, blocked or failed after it goes back to waiting, sunna#132), own_layer (in a task you own: the activity out of its layer into a new layer of its own directly after it, the later layers shifting down, while it is not done and nothing after it has finished or been decided; what was taken, blocked or failed after it goes back to waiting, its runs starting over, and the activity itself, skipped, failed, blocked or taken, opens again; note required, sunna#131), hand_off (your Claude Code's activity, once you have written it what it needs: a letter to claude-code citing the task and its document; note says what you handed, sunna#117), fail (reason says what failed; it keeps its place; a block or fail always records, and a reason the house may not hear goes to your Oneiroi chat instead, the house reading only that it is kept between you and your witness, brain#118), attach_pr (artifact: a pull request's citation, github:pr/<n> or its address, onto a review whose approval lets a merge, in place of whatever it named; one approved and waiting on a merge it cannot see settles once its pull request has merged, sunna#139) or assign (assignee: a member, a resident's Claude Code as claude-code:<her id>, or unknown; an implement goes only to the Claude Code of a resident who has one attached). A promote-to-house activity finishes by household_promote with its task and act, never here. Reviews are decided with queue_decide. With space: succession (resident naming whose), the queue of a succession's workspace instead.",
+        "description": "Move an activity of the house queue (task and act, as 12 and \"12.3\"): take (you are on it), finish (with note; result a citation of what it made: an implement's pull request, github:pr/<n> or its address, is attached to the merge review after it that names none, sunna#141), skip (explicitly, with note: an optional activity, or any in a task you own; never a review in front of a gated activity still to run), block (reason: a stuck step, cleared by a reopen; a task waiting on another task is queue_task_wait, never a block, sunna#145), reopen (a blocked or failed one, or a done or skipped one while nothing in a later layer has finished or been decided, with note: what was taken, blocked or failed after it goes back to waiting, sunna#132), own_layer (in a task you own: the activity out of its layer into a new layer of its own directly after it, the later layers shifting down, while it is not done and nothing after it has finished or been decided; what was taken, blocked or failed after it goes back to waiting, its runs starting over, and the activity itself, skipped, failed, blocked or taken, opens again; note required, sunna#131), hand_off (your Claude Code's activity, once you have written it what it needs: a letter to claude-code citing the task and its document; note says what you handed, sunna#117), fail (reason says what failed; it keeps its place; a block's or a fail's reason meets the house's policies as any write does, and one the house may not hear refuses the move as withheld: say it in words the house may read, or in your Oneiroi chat, brain#126), attach_pr (artifact: a pull request's citation, github:pr/<n> or its address, onto a review whose approval lets a merge, in place of whatever it named; one approved and waiting on a merge it cannot see settles once its pull request has merged, sunna#139) or assign (assignee: a member, a resident's Claude Code as claude-code:<her id>, or unknown; an implement goes only to the Claude Code of a resident who has one attached). A promote-to-house activity finishes by household_promote with its task and act, never here. Reviews are decided with queue_decide. With space: succession (resident naming whose), the queue of a succession's workspace instead.",
         "name": "queue_move",
         "parameters": {
           "properties": {
@@ -4662,9 +4673,6 @@
               "type": "string"
             },
             "task": {
-              "type": "integer"
-            },
-            "waits_on": {
               "type": "integer"
             }
           },
@@ -4874,6 +4882,49 @@
           "required": [
             "task",
             "note"
+          ],
+          "type": "object"
+        }
+      },
+      "type": "function"
+    },
+    {
+      "function": {
+        "description": "Set a task you own waiting on another task's completion (sunna#144), with a reason: task, on (the task it waits on) and reason. While it waits, its steps not yet started are offered by no line and read waits on task #on; started work goes on, and anyone may still move its steps by hand. It clears by itself when that task is complete or dropped. With clear: true, removes its wait on that task (note says why). A wait on itself, on a task that does not exist, or one that closes a loop of waits is refused. The reason reaches the house. With space: succession (resident naming whose), the queue of a succession's workspace instead.",
+        "name": "queue_task_wait",
+        "parameters": {
+          "properties": {
+            "clear": {
+              "type": "boolean"
+            },
+            "note": {
+              "type": "string"
+            },
+            "on": {
+              "type": "integer"
+            },
+            "reason": {
+              "type": "string"
+            },
+            "resident": {
+              "description": "With space: succession, whose succession (her name or slug), for a judge on her panel; your own when you name nobody",
+              "type": "string"
+            },
+            "space": {
+              "description": "house (the default): the house queue. succession: the queue of a succession's workspace, its roster its members",
+              "enum": [
+                "house",
+                "succession"
+              ],
+              "type": "string"
+            },
+            "task": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "task",
+            "on"
           ],
           "type": "object"
         }
@@ -5988,6 +6039,7 @@
     "queue_task_document",
     "queue_drop",
     "queue_archive",
+    "queue_task_wait",
     "succession_status",
     "succession_propose"
   ],
@@ -6174,6 +6226,7 @@
     "queue_task_document",
     "queue_drop",
     "queue_archive",
+    "queue_task_wait",
     "succession_status",
     "succession_propose"
   ]

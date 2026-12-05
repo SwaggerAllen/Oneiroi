@@ -108,7 +108,20 @@ defmodule Oneiroi.Sunna.Wake do
               act :: String.t()
             ) :: :ok | {:error, term()}
 
+  @doc """
+  The labels a letter her woken turn wrote carries (kumbukumbu#112,
+  #134): the turn's domain, what the words cite and what its feedback
+  used. A letter wake's automatic reply is written with them.
+  """
+  @callback written_labels(
+              resident_id :: String.t(),
+              session_key :: String.t(),
+              turn_ref :: String.t(),
+              text :: String.t()
+            ) :: [map()]
+
   @optional_callbacks wake_for: 5,
+                      written_labels: 4,
                       promote_activity: 4,
                       backfill_left: 2,
                       backfill_labels: 3,

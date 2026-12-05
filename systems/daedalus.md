@@ -19,6 +19,8 @@ audit task and its check registry, health, the injected clock, the
 seeds runner. Its own mix project, Apache-2.0, consumed by the core and
 by the SDK as a path dependency.
 
+Its code is `components/daedalus/`, a mix project of its own.
+
 ## #1 Owns
 
 Everything under `components/daedalus/`. In the spec's vocabulary a
@@ -45,9 +47,9 @@ two words meet.
   `Oneiroi.System` as a namespace would shadow nothing but would make
   every `alias` of it a hazard beside Elixir's own `System`.
 - **#6 Oneiroi's additions are two config opts and one check.** `usage:`
-  and `tag:` on a declaration (typed by the config layer), and
-  `Oneiroi.Audit.Declarations.settings/2`, which judges only the tree
-  that declares (conventions §13). Everything else is Catapult's
+  and `tag:` on a declaration (typed by the config layer), and the
+  settings check, which judges only the tree that declares
+  (conventions §13). Everything else is Catapult's
   substrate as it was, with its own tests, which are the probes already
   run against each guard.
 - **#7 The task is layout-ignorant and the invoker lives in the root.**
@@ -63,21 +65,18 @@ two words meet.
   the license check was designed against.
 
 - **#11 Every error carries its site, and the policy is the project's.**
-  `Oneiroi.Error` builds errors with a `site`, an atom with the
-  component's prefix written at one line, and `caught/4` keeps a
-  foreign failure's class as its `cause`. `defexport` can refuse an
-  unsited `{:error, _}` leaving a boundary. The substrate owns the shape
+  An error is built with its site, an atom with the component's prefix
+  written at one line, and a caught foreign failure keeps its class as
+  its cause. `defexport` can refuse an unsited error leaving a
+  boundary. The substrate owns the shape
   and checks the prefix when an error is built. Whether the refusal
   raises, warns or does nothing is the project's setting
   (`unsited_errors`, default off), and the static check that sites are
-  literal and unique is Oneiroi's policy, registered by Apsu (#8). The
-  2026-11-01 import answered a bare 500 that only a timestamp search
-  could explain (conventions §8).
+  literal and unique is Oneiroi's policy, registered by Apsu (#8).
 - **#12 A test's settings are its own.** Compiled in only when the
   host's test config says `config :oneiroi_daedalus, config_overrides:
-  true`: `Oneiroi.Config.fetch!/2` merges the values a test set for
-  itself (`override/2`, a table keyed by the test's pid) over the
-  store, for the test and the processes working for it (`$callers`).
+  true`: a setting's read merges the values a test set for itself over
+  the store, for the test and the processes working for it.
   The store stays write-once; in every other build the overrides are
   compiled out.
 

@@ -19,6 +19,13 @@ header's bell and gear. Built 2026-11-10.
   number.
   - Each entry names what it is, what it concerns, and how long it has
     waited.
+  - **The house's backlog** (brain#161): the house queue's steps waiting
+    on him are a section of their own after the rest, "The house's
+    backlog", in the queue's one order (sunna#143), each with its place
+    in words; the same section on every resident's bell in the house. A
+    step counts toward the number only on the bell it rings on (its
+    task's owner's, or the house's first resident's for a witness's
+    task; `about.rings`), as the push and the check-in count it.
   - **Her succession's entries** (screen:next-succession, 2026-11-26)
     come first, above failures and the notifications question, as the
     server sorts them: "Succession · runs to judge", "· your results",

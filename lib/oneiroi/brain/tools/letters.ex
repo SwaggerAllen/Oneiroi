@@ -157,6 +157,9 @@ defmodule Oneiroi.Brain.Tools.Letters do
               turn.resident
             )
 
+        # Read whole, so noted into the turn's ledger as the inbox notes
+        # it (kumbukumbu#134), by her own dyad's labels (kumbukumbu#133).
+        read_letters(turn, [letter])
         letter_whole(letter)
     end
   end
@@ -228,8 +231,13 @@ defmodule Oneiroi.Brain.Tools.Letters do
   end
 
   defp read_letters(turn, letters) do
-    # Their labels as derived again where they were (kumbukumbu#101).
-    letters = Kumbukumbu.with_derived(turn.resident_id, "letter", letters, & &1.number)
+    # Their labels as derived again where they were (kumbukumbu#101); a
+    # housemate's by her own dyad's labels alone, else the common room
+    # (kumbukumbu#133).
+    letters =
+      turn.resident_id
+      |> Kumbukumbu.with_derived("letter", letters, & &1.number)
+      |> Enum.map(&Map.put(&1, :labels, Kumbukumbu.letter_labels(turn.resident_id, &1)))
 
     for l <- letters,
         do:

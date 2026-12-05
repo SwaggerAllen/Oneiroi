@@ -1,4 +1,10 @@
 
+## #12
+A resident whose zone was never set has every time on the screen read in another zone, so free time set for the afternoon runs hours away from when it was meant; the card names the zone and offers the device's so the mismatch is seen and fixed where the times are chosen.
+
+## #13
+A person who moves between pages, tabs and apps comes back to a page drawn before they left, and without a fresh read misses whatever changed while they were away.
+
 ## #14
 Two clients meant two places for every change to land, and the old one
 had stopped receiving them: what it showed drifted from what the
@@ -17,6 +23,8 @@ Twenty-eight components each carried their own pending flag, their own error lin
 
 ## #18
 Two boxes said the same kind of thing in a step's thread, a remark that started a round and a turn given to one, each with its own call, its own card and a checkbox for words only she read; the house had a third box for its own threads. A remark that failed stalled its round for good, and the private turn hid from the thread the very words it answered. Andrew's ruling made it one message with one choice, where it goes: the house's composer already did the writing part, so it became the one part with an optional dropdown. The dropdown is a succession's alone because sending to one resident is a succession mechanism; showing it on a household thread would offer something the server refuses there.
+
+The 2026-12-03 amendment: the box had stopped growing because the form sat in a second flex row and the chat input's `flex: 1` set its height; with the form no second row and the box kept at `flex: none` in its column, it grows as the resident's does.
 
 ## #19
 The pages were reached from Succession home and left by a Back that sometimes meant the previous step and sometimes the overview, and the bar scrolled away with the page. A walk in one fixed order, About to the outcome, with both directions always in view, means the process is read like a document: you always know where you are and what comes next, and a greyed Next says what the next step waits on instead of hiding it.

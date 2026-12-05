@@ -28,6 +28,7 @@ defmodule OneiroiWeb.QueueJSON do
       "QueueBacklog" => backlog(),
       "QueueWaiting" => waiting(),
       "QueueTaskPage" => task_page(),
+      "QueueTaskWait" => task_wait(),
       "QueueTaskRef" => task_ref()
     }
   end
@@ -86,7 +87,6 @@ defmodule OneiroiWeb.QueueJSON do
       action: %Schema{type: :string, nullable: true},
       optional: %Schema{type: :boolean},
       throwback: %Schema{type: :string, nullable: true},
-      waits_on: %Schema{type: :integer, nullable: true},
       reason: %Schema{type: :string, nullable: true},
       pin: %Schema{type: :string, nullable: true},
       approved_pin: %Schema{type: :string, nullable: true},
@@ -154,20 +154,43 @@ defmodule OneiroiWeb.QueueJSON do
           description:
             "The holder's work line, for a resident's (or her Claude Code's) step; null for a witness's."
         },
-        blocker: %Schema{
+        task_waits: %Schema{
+          type: :array,
+          description:
+            "The tasks its task waits on (sunna#144): a ready step of a task that waits is offered by no line, and reads waits on task #n.",
+          items: %Schema{
+            type: :object,
+            additionalProperties: false,
+            required: [:number, :title],
+            properties: %{number: %Schema{type: :integer}, title: %Schema{type: :string}}
+          }
+        },
+        order: %Schema{
           type: :object,
-          nullable: true,
           additionalProperties: false,
           description:
-            "The task it is blocked on, named plainly (Scarlett's guard), with its next action.",
-          required: [:number, :title, :project, :status, :next],
+            "Its place in the one order (sunna#143): its task's backlog entry (0-based over the whole backlog; null when in none), its place in a batch (null when loose), whether the entry is open, and its layer and position.",
+          required: [:entry, :batch_place, :open, :layer, :position],
           properties: %{
-            number: %Schema{type: :integer},
-            title: %Schema{type: :string},
-            project: %Schema{type: :string},
-            status: %Schema{type: :string},
-            next: %Schema{allOf: [ref("QueueActivity")], nullable: true}
+            entry: %Schema{type: :integer, nullable: true},
+            batch_place: %Schema{type: :integer, nullable: true},
+            open: %Schema{type: :boolean},
+            layer: %Schema{type: :integer},
+            position: %Schema{type: :integer}
           }
+        },
+        explanation: %Schema{
+          type: :string,
+          nullable: true,
+          description:
+            "Its place in the one order in words (sunna#143), as `backlog #2 · batch place 1 · layer 2`, `not scheduled — its backlog entry is closed` or `waits on task #4`; null for a step not ready or active."
+        },
+        taken_at: %Schema{
+          type: :string,
+          format: :"date-time",
+          nullable: true,
+          description:
+            "When an active step was last taken (sunna#148): its latest take, never a reopen; null when it was not taken (active since it was ready) or is not active."
         },
         task_title: %Schema{type: :string},
         project: %Schema{type: :string},
@@ -177,7 +200,7 @@ defmodule OneiroiWeb.QueueJSON do
     %Schema{
       title: "QueueCard",
       description:
-        "An activity as a card: its own fields plus its task's, its blocker named (Scarlett's guard), and its holder's work line.",
+        "An activity as a card: its own fields plus its task's, its place in the one order (sunna#143), what its task waits on (sunna#144), when it was taken (sunna#148), and its holder's work line.",
       type: :object,
       additionalProperties: false,
       required: Map.keys(props),
@@ -193,7 +216,7 @@ defmodule OneiroiWeb.QueueJSON do
       additionalProperties: false,
       required:
         ~w(number project slug title outcome owner index_doc template template_version forked links
-           status open_layer opened_by opened_at completed_at archived_at note)a,
+           status open_layer opened_by opened_at completed_at archived_at note closed)a,
       properties: %{
         number: %Schema{type: :integer},
         project: %Schema{type: :string},
@@ -228,7 +251,13 @@ defmodule OneiroiWeb.QueueJSON do
           description:
             "Archived as made by mistake (sunna#120): out of every list, read still by its number."
         },
-        note: %Schema{type: :string, nullable: true}
+        note: %Schema{type: :string, nullable: true},
+        closed: %Schema{
+          type: :string,
+          nullable: true,
+          description:
+            "A closed task's line (sunna#147), each note from its own event: `complete: every layer done or skipped`, `dropped: <note>`, `dropped at archiving: <note>`, each with ` · archived: <note>` when archived; null while open."
+        }
       }
     }
   end
@@ -427,13 +456,14 @@ defmodule OneiroiWeb.QueueJSON do
     %Schema{
       title: "QueueWaiting",
       description:
-        "Waiting on me (§2.2): who's ready activities, blocking-most first; the later and blocked ones; and the tasks who owns with their next action.",
+        "Waiting on me (§2.2): who's ready and active activities in the one order (sunna#143); those ready in a closed backlog entry, not scheduled; the later ones, those of a task waiting on another (sunna#144) and the blocked ones; and the tasks who owns with their next action.",
       type: :object,
       additionalProperties: false,
-      required: [:who, :ready, :later, :owned],
+      required: [:who, :ready, :not_scheduled, :later, :owned],
       properties: %{
         who: %Schema{type: :string},
         ready: %Schema{type: :array, items: ref("QueueCard")},
+        not_scheduled: %Schema{type: :array, items: ref("QueueCard")},
         later: %Schema{type: :array, items: ref("QueueCard")},
         owned: %Schema{
           type: :array,
@@ -455,14 +485,15 @@ defmodule OneiroiWeb.QueueJSON do
     %Schema{
       title: "QueueTaskPage",
       description:
-        "One task's page (§2.4): the task, its layers of activities in order, what waits on it, and its history oldest first.",
+        "One task's page (§2.4): the task (its closed line, sunna#147), its layers of activities in order, the tasks it waits on and those waiting on it (sunna#144), and its history oldest first.",
       type: :object,
       additionalProperties: false,
-      required: [:task, :layers, :waiting, :history],
+      required: [:task, :layers, :waits_on, :waiting_tasks, :history],
       properties: %{
         task: ref("QueueTask"),
         layers: %Schema{type: :array, items: %Schema{type: :array, items: ref("QueueActivity")}},
-        waiting: %Schema{type: :array, items: ref("QueueActivity")},
+        waits_on: %Schema{type: :array, items: ref("QueueTaskWait")},
+        waiting_tasks: %Schema{type: :array, items: ref("QueueTaskWait")},
         history: %Schema{
           type: :array,
           items: %Schema{
@@ -481,6 +512,22 @@ defmodule OneiroiWeb.QueueJSON do
             }
           }
         }
+      }
+    }
+  end
+
+  defp task_wait do
+    %Schema{
+      title: "QueueTaskWait",
+      description:
+        "A task wait (sunna#144): on a task's page, a task it waits on, or one waiting on it, with the wait's reason.",
+      type: :object,
+      additionalProperties: false,
+      required: [:number, :title, :reason],
+      properties: %{
+        number: %Schema{type: :integer},
+        title: %Schema{type: :string},
+        reason: %Schema{type: :string, nullable: true}
       }
     }
   end

@@ -245,6 +245,7 @@
     "queue_task_document",
     "queue_drop",
     "queue_archive",
+    "queue_task_wait",
     "succession_status",
     "succession_propose"
   ]

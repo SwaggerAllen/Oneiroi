@@ -139,7 +139,11 @@ export function Bell() {
   const [answered, setAnswered] = useState<Map<string, { entry: NeedsYouEntry; answer: Answered }>>(() => new Map());
   const keep = (entry: NeedsYouEntry) => (answer: Answered) => setAnswered((m) => new Map(m).set(keyOf(entry), { entry, answer }));
   // The server lists the notifications question too; it shows as its own item.
-  const listed = (needs.data ?? []).filter((e) => e.kind !== 'notifications');
+  const everything = (needs.data ?? []).filter((e) => e.kind !== 'notifications');
+  // The house queue's backlog is a section of its own, in the queue's one
+  // order, the same on every resident's bell (brain#161).
+  const backlog = everything.filter((e) => e.section === 'backlog');
+  const listed = everything.filter((e) => e.section !== 'backlog');
   const gone = [...answered.values()].filter((a) => !listed.some((e) => keyOf(e) === keyOf(a.entry))).map((a) => a.entry);
   // Her succession's entries at the top (the server sorts them first too),
   // then failures (brain#89): they need him to act; then the rest, oldest first.
@@ -203,6 +207,21 @@ export function Bell() {
         ),
       ])}
       {notifications.ask && all.every(ahead) && <NotificationsAsk name={name} onOpen={() => setOverlay('push')} />}
+      {backlog.length > 0 && (
+        <>
+          <h3 className={css.heading}>THE HOUSE&apos;S BACKLOG · {backlog.length}</h3>
+          {backlog.map((e) => (
+            <a key={`${e.kind}-${e.ref}`} className={css.item} href={hrefFor(e.screen, slug, e.kind)} onClick={() => setOverlay(null)}>
+              <span className={css.itemKind}>
+                {WORDS[e.kind] ?? e.kind}
+                {e.long ? ' · A WHILE' : ''}
+              </span>
+              <span>{titleOf(e)}</span>
+              {e.about.place && <span className={css.since}>{e.about.place}</span>}
+            </a>
+          ))}
+        </>
+      )}
       <h3 className={css.heading}>
         WAITING ON {name.toUpperCase()} · {theirs.length}
       </h3>

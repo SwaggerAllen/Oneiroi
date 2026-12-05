@@ -166,7 +166,7 @@ function Day({ day }: { day: string }) {
           {label}
           {day === today && <span className={css.todayTag}> TODAY</span>}
         </h1>
-        <Journal key={day} name={name} entries={journal.data?.entries ?? []} />
+        <Journal key={day} name={name} entries={journal.data?.entries ?? []} classify={{ residentId: id, day }} />
         {ahead && ahead.entries.length > 0 && (
           <section className={css.section}>
             <h2 className={css.heading}>{day === today ? 'STILL TO COME' : 'AS IT STANDS'}</h2>

@@ -61,7 +61,7 @@ defmodule Oneiroi.Seshat.Documents do
              # The writing turn (seshat#100): its words inherit its taint.
              session_key: provenance(opts)[:session_key],
              turn_ref: provenance(opts)[:turn_ref],
-             ledger: provenance(opts)[:ledger],
+             ledger: ledger(opts, actor),
              composed_for: provenance(opts)[:composed_for]
            }) do
       # The record first, as the aggregate may refuse; then the file,
@@ -117,7 +117,8 @@ defmodule Oneiroi.Seshat.Documents do
              kind: kind.kind,
              hash: hash(content),
              bytes: byte_size(content),
-             note: nil
+             note: nil,
+             ledger: ledger([], actor)
            }) do
         {:ok, _events} -> {:cont, :ok}
         refused -> {:halt, refused}
@@ -742,6 +743,24 @@ defmodule Oneiroi.Seshat.Documents do
   defp name_folder(_kind, _path, _current, _actor, _kept), do: :ok
 
   defp provenance(opts), do: Keyword.get(opts, :provenance) || %{}
+
+  # Nothing writes unclassified (kumbukumbu#134): a version no turn of
+  # hers wrote (the witness's, the platform's) is the common room, hers
+  # or his to classify after (seshat#102, #103). A file rendered from
+  # rows (`rows: true`) is its rows' to label, and a resident's write
+  # with no ledger keeps none, as before labels were kept.
+  defp ledger(opts, %Actor{kind: kind}) do
+    case provenance(opts)[:ledger] do
+      nil when kind != :resident ->
+        if Keyword.get(opts, :rows, false), do: nil, else: common_room_ledger()
+
+      ledger ->
+        ledger
+    end
+  end
+
+  @doc "The common room as a kept ledger (kumbukumbu#134): a version no turn of hers wrote."
+  def common_room_ledger, do: Oneiroi.Kumbukumbu.labels_ledger([%{"kind" => "common_room"}])
 
   @doc "The SHA-256 of a file's bytes, hex, lower case: what decides a re-embed."
   @spec hash(binary()) :: String.t()

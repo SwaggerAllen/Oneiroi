@@ -521,7 +521,7 @@ defmodule Oneiroi.Sunna do
     do: Queues.skip(household_id, task, act, note, actor)
   )
 
-  @doc "Blocks an activity with a reason, waiting on a task's completion when `waits_on` names one."
+  @doc "Blocks an activity with a reason (sunna#145); a `waits_on` given is refused by name."
   @spec queue_block(
           String.t(),
           pos_integer(),
@@ -532,6 +532,20 @@ defmodule Oneiroi.Sunna do
         ) :: :ok | {:error, term()}
   defexport(queue_block(household_id, task, act, reason, waits_on, actor),
     do: Queues.block(household_id, task, act, reason, waits_on, actor)
+  )
+
+  @doc "Sets a task waiting on another task's completion (sunna#144), with a reason: its owner's or a witness's."
+  @spec queue_task_wait(String.t(), pos_integer(), term(), String.t(), Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(queue_task_wait(household_id, task, on, reason, actor),
+    do: Queues.set_task_wait(household_id, task, on, reason, actor)
+  )
+
+  @doc "Removes a task's wait on another task (sunna#144), with a note: its owner's or a witness's."
+  @spec queue_task_unwait(String.t(), pos_integer(), term(), String.t(), Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(queue_task_unwait(household_id, task, on, note, actor),
+    do: Queues.clear_task_wait(household_id, task, on, note, actor)
   )
 
   @doc "Moves an activity out of its layer into a new layer of its own, directly after it (sunna#131): the owner's or a witness's, with a note."
@@ -730,6 +744,16 @@ defmodule Oneiroi.Sunna do
   @doc "Waiting on me (§2.2): ready first by what stands behind it, then the later and the owned."
   @spec queue_waiting_on(String.t(), String.t()) :: map()
   defexport(queue_waiting_on(household_id, who), do: QueueReads.waiting_on(household_id, who))
+
+  @doc "The one order (sunna#143) of the activities a filter gives: `%{scheduled, not_scheduled, waiting}`."
+  @spec queue_order(String.t(), map()) :: map()
+  defexport(queue_order(household_id, filter), do: QueueReads.queue_order(household_id, filter))
+
+  @doc "The closed lines of these tasks (sunna#147), by number."
+  @spec queue_closed_lines(String.t(), [map()]) :: map()
+  defexport(queue_closed_lines(household_id, tasks),
+    do: QueueReads.closed_lines(household_id, tasks)
+  )
 
   @doc "A task's next action, or nil."
   @spec queue_next_action(String.t(), Oneiroi.Sunna.QueueStore.Task.t()) :: map() | nil
