@@ -1,6 +1,6 @@
 defmodule Oneiroi.Sunna.WorkRest do
   @moduledoc """
-  Why her work line rests (sunna#33, #75, #92, #94, #109): each reason a
+  Why her work line rests (sunna#33, #75, #92, #94, #109, #174): each reason a
   term the loop decides on, rendered here, and only here, to the words
   her line records (`WorkRested.reason`) and both parties read. The words
   are the record and stay as they are; the terms are the code's.
@@ -13,6 +13,7 @@ defmodule Oneiroi.Sunna.WorkRest do
   @typedoc "A rest the loop decides on."
   @type reason ::
           :care
+          | {:quiet, String.t(), boolean()}
           | :paused
           | :nothing_ready
           | :stopped
@@ -24,6 +25,12 @@ defmodule Oneiroi.Sunna.WorkRest do
   @spec text(reason()) :: String.t()
   def text(:care),
     do: "waiting: a free-time pass is underway, and care comes first; work resumes when it closes"
+
+  # Her quiet hours, with her work in quiet hours held (sunna#173, #174):
+  # their local end named, and her free time beside them while it is
+  # live, neither taken to lift the other.
+  def text({:quiet, until, false}), do: "waiting: quiet hours, until #{until}"
+  def text({:quiet, until, true}), do: "waiting: quiet hours, until #{until}; and her free time"
 
   def text(:paused), do: "paused: the house queue is paused"
   def text(:nothing_ready), do: "running, holding: nothing of yours is ready in what is open"

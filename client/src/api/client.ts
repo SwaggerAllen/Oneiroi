@@ -1275,6 +1275,9 @@ export const api = {
     call<void>('PUT', `/v1/residents/${residentId}/schedule/rounds`, { every_hours: everyHours, waking }),
   setQuietHours: (residentId: string, from: string | null, to: string | null) =>
     call<void>('PUT', `/v1/residents/${residentId}/schedule/quiet-hours`, { from, to }),
+  // Work in quiet hours (sunna#173): on or held, the witness's alone.
+  setWorkInQuietHours: (residentId: string, setting: 'on' | 'held') =>
+    call<void>('PUT', `/v1/residents/${residentId}/schedule/work-in-quiet-hours`, { setting }),
   // Important dates (spec §6.7): a title, the instant, a kind; countdowns derived now.
   dates: (residentId: string) => call<ScheduleDate[]>('GET', `/v1/residents/${residentId}/dates`),
   addDate: (residentId: string, d: { title: string; on: string; kind: string }) =>

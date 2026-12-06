@@ -347,6 +347,8 @@ export const twoRuns: WorkLine = {
   runs_a_day: 6,
   runs_an_activity: 20,
   runs_today: 3,
+  work_in_quiet_hours: 'on',
+  held: null,
   runs: [workRun(1, '1.2'), workRun(2, '2.1', { since: '2026-11-29T10:00:00Z', state: 'paused', paused_at: '2026-11-29T10:30:00Z', stale: true, turn: 4 })],
   parallel: { n: 2, ceiling: 4, m: 3, household_live: 3 },
   money: { overrun_nanos: 0 },

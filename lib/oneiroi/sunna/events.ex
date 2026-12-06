@@ -114,6 +114,13 @@ defmodule Oneiroi.Sunna.Events do
     use Oneiroi.Event, version: 1, fields: [:id, :from, :to]
   end
 
+  defmodule WorkInQuietHoursSet do
+    # Work in quiet hours (sunna#173): her witness's setting, `on` (her
+    # line runs through her quiet hours, sunna#77) or `held` (it is held
+    # inside them). A setting recorded with its actor; no note.
+    use Oneiroi.Event, version: 1, fields: [:id, :setting]
+  end
+
   defmodule DateSet do
     # An important date is a row, never prose (spec §6.7, F56): the number
     # is the resident's sequence, so `lily:date/3` is citeable.
@@ -365,6 +372,29 @@ defmodule Oneiroi.Sunna.Events do
     # free-time pass begun before this instant no longer holds the work
     # line; quiet hours, and any pass begun after, still do.
     use Oneiroi.Event, version: 1, decision: true, fields: [:id]
+  end
+
+  defmodule QuietHoldOpened do
+    # A step of her run first put off for quiet hours (sunna#175, #176):
+    # the hold begins at `at`, and `until` is the end it computed.
+    use Oneiroi.Event, version: 1, fields: [:id, :act, :until], instants: [:until]
+  end
+
+  defmodule QuietHoldMoved do
+    # The held step put off again to a different end (sunna#176, #177):
+    # only the end moves; the hold's start stays where it was.
+    use Oneiroi.Event, version: 1, fields: [:id, :act, :until], instants: [:until]
+  end
+
+  defmodule QuietHoldClosed do
+    # The hold closed (sunna#176): at the first execution of the held step
+    # that found quiet hours not holding, or as the run ended. `since` is
+    # when it began; `held_seconds`, the time from then to `at`, is added
+    # to the run's held time once, here.
+    use Oneiroi.Event,
+      version: 1,
+      fields: [:id, :act, :since, :held_seconds],
+      instants: [:since]
   end
 
   defmodule WorkRested do

@@ -328,6 +328,8 @@ const twoRuns = {
   running_task: 23,
   rested: null,
   progress: { started_at: '2026-12-06T11:50:00Z', doing: 'tool', tool: 'document_write', since: '2026-12-06T11:55:00Z', rounds: 2, calls: 4, turn_ref: 't1' },
+  work_in_quiet_hours: 'on' as const,
+  held: null,
   runs: [
     { run_id: 'work:a', key: 'work:a', title: 'Work · #23', space: 'house', household: 'h1', task: 23, task_title: 'Rivers', act: '23.4', since: '2026-12-06T10:00:00Z', turn: 2, state: 'running' as const, paused_at: null, stale: false },
     { run_id: 'work:b', key: 'work:b', title: 'Work · #27', space: 'house', household: 'h1', task: 27, task_title: 'Parallel', act: '27.1', since: '2026-12-06T09:00:00Z', turn: 5, state: 'paused' as const, paused_at: '2026-12-06T11:00:00Z', stale: true },

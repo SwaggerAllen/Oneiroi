@@ -17,6 +17,8 @@ const queue = (over: Partial<WorkLine> = {}): WorkLine => ({
   runs_an_activity: 3,
   cut: null,
   budget: null,
+  work_in_quiet_hours: 'on',
+  held: null,
   ...over,
 });
 

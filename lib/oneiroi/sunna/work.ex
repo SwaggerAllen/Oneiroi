@@ -3,9 +3,10 @@ defmodule Oneiroi.Sunna.Work do
   The work line's aggregate, on `work-<resident_id>` (sunna#33, #86): her
   live runs, each claimed once by its run id and ended once (sunna#162,
   #163), paused by a stop on another and taken up by the resume
-  (sunna#165); the loop's rest and its reason, said once per reason; and
-  the witness's levers (her N, the runs given back, the free-time wait
-  skipped).
+  (sunna#165), each with its own quiet hold (sunna#175, #176: when it
+  opened, the end it waits for, and its close, once); the loop's rest and
+  its reason, said once per reason; and the witness's levers (her N, the
+  runs given back, the free-time wait skipped).
 
   The old work queue's items lived here too, until it retired (sunna#102):
   nothing records an item, an arm or an item run any more, and their
@@ -18,7 +19,9 @@ defmodule Oneiroi.Sunna.Work do
   alias Oneiroi.Sunna.WorkRest
 
   # `runs`: her live runs by run id (sunna#163, #169), each its queue's
-  # key, task, activity and state (`:running` or `:paused`, sunna#165);
+  # key, task, activity and state (`:running` or `:paused`, sunna#165),
+  # and its quiet hold's start and end (`held_since`, `held_until`,
+  # sunna#176);
   # `parallel`: her N (sunna#162); `run_day` and `day_runs`: the day's
   # runs, counted at each claim (sunna#163).
   defstruct rested: nil, runs: %{}, parallel: 1, run_day: nil, day_runs: 0, seq: 0
@@ -73,9 +76,9 @@ defmodule Oneiroi.Sunna.Work do
           failure: c.failure
         }
 
-        if c.stopped == true,
-          do: [ended | pauses(s, run_id, c)],
-          else: ended
+        # A run's end by any path closes its quiet hold first (sunna#176).
+        closed(run, c) ++
+          if c.stopped == true, do: [ended | pauses(s, run_id, c)], else: [ended]
     end
   end
 
@@ -128,6 +131,38 @@ defmodule Oneiroi.Sunna.Work do
 
   def execute(%__MODULE__{}, %Commands.SetWorkParallel{}),
     do: {:error, Error.new(:sunna_work_not_a_party, :sunna_work_parallel_witness_only)}
+
+  # A run's step put off for quiet hours (sunna#175, #176): the hold
+  # opens at the first, and a later one records only a moved end.
+  def execute(%__MODULE__{} = s, %Commands.HoldForQuiet{} = c) do
+    case live(s, c) do
+      {_id, %{held_since: nil} = run} ->
+        %Events.QuietHoldOpened{actor: c.actor, at: c.at, id: c.id, act: run.act, until: c.until}
+
+      {_id, run} ->
+        if same_instant?(run.held_until, c.until),
+          do: [],
+          else: %Events.QuietHoldMoved{
+            actor: c.actor,
+            at: c.at,
+            id: c.id,
+            act: run.act,
+            until: c.until
+          }
+
+      nil ->
+        []
+    end
+  end
+
+  # The held step found quiet hours not holding (sunna#176): the hold
+  # closes, its time counted once.
+  def execute(%__MODULE__{} = s, %Commands.LiftQuietHold{} = c) do
+    case live(s, c) do
+      {_id, run} -> closed(run, c)
+      nil -> []
+    end
+  end
 
   # The day's runs given back (sunna#53): the witness's, with a note.
   def execute(%__MODULE__{}, %Commands.ResetWorkRuns{actor: %{kind: :witness}} = c),
@@ -224,7 +259,9 @@ defmodule Oneiroi.Sunna.Work do
       task: e.task,
       key: e.session_key,
       state: :running,
-      n: s.seq + 1
+      n: s.seq + 1,
+      held_since: nil,
+      held_until: nil
     }
 
     %{
@@ -261,6 +298,17 @@ defmodule Oneiroi.Sunna.Work do
   def apply(%__MODULE__{} = s, %Events.ActivityRunTurned{}), do: s
   def apply(%__MODULE__{} = s, %Events.ActivityRunHeld{}), do: s
   def apply(%__MODULE__{} = s, %Events.WorkParallelSet{runs: n}), do: %{s | parallel: n}
+
+  # A run's quiet hold (sunna#176), on the live run of its activity: the
+  # events name the activity, and a run holds its activity alone.
+  def apply(%__MODULE__{} = s, %Events.QuietHoldOpened{} = e),
+    do: hold(s, e.act, held_since: e.at, held_until: e.until)
+
+  def apply(%__MODULE__{} = s, %Events.QuietHoldMoved{} = e),
+    do: hold(s, e.act, held_until: e.until)
+
+  def apply(%__MODULE__{} = s, %Events.QuietHoldClosed{} = e),
+    do: hold(s, e.act, held_since: nil, held_until: nil)
 
   # The count lives in the projection; the stream keeps the act and its note.
   def apply(%__MODULE__{} = s, %Events.WorkRunsReset{}), do: %{s | day_runs: 0}
@@ -354,6 +402,32 @@ defmodule Oneiroi.Sunna.Work do
 
   # Runs in the order they were claimed.
   defp oldest(runs), do: Enum.sort_by(runs, fn {_id, r} -> r.n end)
+
+  defp hold(s, act, set) do
+    case live(s, %{act: act}) do
+      {id, run} -> %{s | runs: Map.put(s.runs, id, Map.merge(run, Map.new(set)))}
+      nil -> s
+    end
+  end
+
+  defp closed(%{held_since: nil}, _c), do: []
+
+  defp closed(%{held_since: %DateTime{} = since, act: act}, c),
+    do: [
+      %Events.QuietHoldClosed{
+        actor: c.actor,
+        at: c.at,
+        id: c.id,
+        act: act,
+        since: since,
+        held_seconds: max(DateTime.diff(c.at, since, :second), 0)
+      }
+    ]
+
+  defp closed(_run, _c), do: []
+
+  defp same_instant?(%DateTime{} = a, %DateTime{} = b), do: DateTime.compare(a, b) == :eq
+  defp same_instant?(_a, _b), do: false
 
   defp words?(text, max),
     do: is_binary(text) and String.trim(text) != "" and String.length(text) <= max

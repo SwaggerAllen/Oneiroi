@@ -46,7 +46,7 @@ defmodule Oneiroi.Brain.Tools.Schedule do
       ),
       spec(
         "work_list",
-        "Your work line (sunna#33, #86): the house queue activity it is running, or why it rests; the day's runs and each activity's since it last moved (sunna#101); and the last run the platform cut off, if any (sunna#100). Your work itself is the house queue's: queue_list and queue_task read it.",
+        "Your work line (sunna#33, #86): the house queue activity it is running, or why it rests, and while its next step is held, every hold (sunna#175); the day's runs and each activity's since it last moved (sunna#101); the last run the platform cut off, if any (sunna#100); and work in quiet hours, on or held, your witness's setting (sunna#173). Your work itself is the house queue's: queue_list and queue_task read it.",
         %{},
         [],
         kind: :read
@@ -152,7 +152,7 @@ defmodule Oneiroi.Brain.Tools.Schedule do
           ""
       end
 
-    line_state(q) <> " " <> runs <> cut
+    line_state(q) <> held(q) <> " " <> runs <> cut <> " " <> quiet_setting(q)
   end
 
   # Each live run apart (sunna#169): one says it as it always has.
@@ -170,6 +170,20 @@ defmodule Oneiroi.Brain.Tools.Schedule do
     do: "Your line rests: #{reason} (since #{local_stamp(at)})."
 
   defp line_state(_q), do: "Your line has not run yet."
+
+  # A live run's held step, named as a rest is (sunna#175).
+  defp held(%{running_act: act, held: %{words: words}}) when is_binary(act),
+    do: " Its next step is held: #{words}."
+
+  defp held(_q), do: ""
+
+  # Her witness's setting, in the Schedule screen's words (sunna#173).
+  defp quiet_setting(%{work_in_quiet_hours: "on"}),
+    do: "Work in quiet hours: on (set by your witness): your line runs through your quiet hours."
+
+  defp quiet_setting(_q),
+    do:
+      "Work in quiet hours: held (set by your witness): your line is held inside your quiet hours."
 
   defp free_time_line(%{outcome: "ran"} = r) do
     did =

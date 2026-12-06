@@ -2,7 +2,8 @@ defmodule Oneiroi.Sunna.Projectors.Work do
   @moduledoc """
   Folds the work streams (sunna#33) into her live runs, each by its run
   id (sunna#169), one row of the line's state and her runs of each
-  activity. The line's `running_*` are the oldest live run, kept for the
+  activity, each run's quiet hold and held time with it (sunna#176). The
+  line's `running_*` and `held_*` are the oldest live run, kept for the
   clients of before. The retired items' events (sunna#102) are folded no
   more (sunna#122): their rows stay as they were written.
 
@@ -106,12 +107,29 @@ defmodule Oneiroi.Sunna.Projectors.Work do
 
   # Taken up by the resume (sunna#165): its stale clock starts again.
   fold(%Events.ActivityRunResumed{} = e, _metadata, fn multi ->
-    run(multi, e, state: "running", paused_at: nil, clock_at: e.at)
+    run(multi, e, state: "running", paused_at: nil, clock_at: e.at, held_seconds: 0)
   end)
 
   # Her N (sunna#162).
   fold(%Events.WorkParallelSet{} = e, _metadata, fn multi ->
     queue(multi, e.id, parallel: e.runs)
+  end)
+
+  # A run's quiet hold (sunna#176): opened, its end moved, and closed,
+  # its time added to the run's held time once, at the close. The events
+  # name the activity, and a run holds its activity alone.
+  fold(%Events.QuietHoldOpened{} = e, _metadata, fn multi ->
+    multi |> held(e, set: [held_since: e.at, held_until: e.until]) |> running(e.id)
+  end)
+
+  fold(%Events.QuietHoldMoved{} = e, _metadata, fn multi ->
+    multi |> held(e, set: [held_until: e.until]) |> running(e.id)
+  end)
+
+  fold(%Events.QuietHoldClosed{} = e, _metadata, fn multi ->
+    multi
+    |> held(e, set: [held_since: nil, held_until: nil], inc: [held_seconds: e.held_seconds])
+    |> running(e.id)
   end)
 
   # The runs given back (sunna#53), each activity's with the day's (#101).
@@ -294,7 +312,8 @@ defmodule Oneiroi.Sunna.Projectors.Work do
   end
 
   # The line's single running run is the oldest live one (sunna#169), for
-  # the views of before; nil when none lives.
+  # the views of before, its quiet hold with it (sunna#176); nil when none
+  # lives, the last run's held time kept until the next starts.
   defp running(multi, resident_id) do
     Multi.run(multi, :running, fn repo, _ ->
       oldest =
@@ -306,14 +325,29 @@ defmodule Oneiroi.Sunna.Projectors.Work do
           )
         )
 
-      upsert(repo, resident_id,
-        running_act: oldest && oldest.act,
-        running_task: oldest && oldest.task,
-        running_household: oldest && oldest.household,
-        running_key: oldest && oldest.key,
-        running_since: oldest && oldest.since
+      upsert(
+        repo,
+        resident_id,
+        [
+          running_act: oldest && oldest.act,
+          running_task: oldest && oldest.task,
+          running_household: oldest && oldest.household,
+          running_key: oldest && oldest.key,
+          running_since: oldest && oldest.since,
+          held_since: oldest && oldest.held_since,
+          held_until: oldest && oldest.held_until
+        ] ++ if(oldest, do: [held_seconds: oldest.held_seconds || 0], else: [])
       )
     end)
+  end
+
+  defp held(multi, e, updates) do
+    Multi.update_all(
+      multi,
+      :held,
+      from(r in WorkRun, where: r.resident_id == ^e.id and r.act == ^e.act),
+      updates
+    )
   end
 
   defp row_of(repo, id), do: repo.one(from(q in WorkLine, where: q.resident_id == ^id))
