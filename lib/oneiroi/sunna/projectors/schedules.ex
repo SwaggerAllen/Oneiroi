@@ -1,5 +1,5 @@
 defmodule Oneiroi.Sunna.Projectors.Schedules do
-  @moduledoc "Folds the schedule streams into check-ins, firings, days, dates and the settings row."
+  @moduledoc "Folds the schedule streams into check-ins, firings, days, dates and the settings row (work in quiet hours on it, sunna#173)."
   use Oneiroi.Projection, name: "sunna_schedules"
 
   import Ecto.Query, only: [from: 2]
@@ -183,6 +183,11 @@ defmodule Oneiroi.Sunna.Projectors.Schedules do
 
   fold(%Events.QuietHoursSet{} = e, _metadata, fn multi ->
     settings(multi, e.id, quiet_from: e.from, quiet_to: e.to)
+  end)
+
+  # Work in quiet hours (sunna#173): her witness's setting, on or held.
+  fold(%Events.WorkInQuietHoursSet{} = e, _metadata, fn multi ->
+    settings(multi, e.id, work_in_quiet_hours: e.setting)
   end)
 
   fold(%Events.DateSet{} = e, _metadata, fn multi ->

@@ -175,21 +175,26 @@ function QueueSwitch({ overview: q }: { overview: QueueOverview }) {
  * rests. The queue's one switch is above; a line waiting on her free time
  * can go ahead by the witness's hand, with a note (sunna#76), here since
  * her own Work queue page is retired (sunna#106). An activity's runs are
- * given back on its task.
+ * given back on its task. Her work in quiet hours, on or held, in the
+ * Schedule screen's words (sunna#173); while a live run's next step is
+ * held, every hold, as a rest names them (sunna#175). "Start work now"
+ * lifts her free time alone, so it is offered only while that alone holds
+ * the line, never on a quiet hold (sunna#174).
  */
-function LineStatus({ residentId, name, witness }: { residentId: string; name: string; witness: boolean }) {
+export function LineStatus({ residentId, name, witness }: { residentId: string; name: string; witness: boolean }) {
   const line = useQuery({ queryKey: settingsKey(residentId, 'work'), queryFn: () => api.work(residentId), refetchOnWindowFocus: true });
   const [note, setNote] = useDraft(draftKey(residentId, 'work-ahead'));
   const act = useAct();
   if (!line.data) return null;
   const q = line.data;
-  const now = q.running_act ? `running ${q.running_act}${q.running_task ? ` of task #${q.running_task}` : ''}` : (q.rested ?? 'idle');
+  const now = q.running_act ? `running ${q.running_act}${q.running_task ? ` of task #${q.running_task}` : ''}${q.held ? `; its next step held, ${q.held.words}` : ''}` : (q.rested ?? 'idle');
   const waiting = !q.running_act && (q.rested ?? '').startsWith('waiting: a free-time pass');
   return (
     <div className={css.column}>
       <p className={css.note}>
         {name}'s line: {now}
       </p>
+      <p className={css.note}>{q.work_in_quiet_hours === 'on' ? 'Work in quiet hours: on.' : 'Work in quiet hours: held.'}</p>
       {witness && waiting && (
         <div className={w.segmented} role="group" aria-label="Work ahead of free time">
           <input className={w.select} aria-label="Why work goes ahead (she reads it)" placeholder="Why work goes ahead (she reads it)" value={note} onChange={(e) => setNote(e.target.value)} />

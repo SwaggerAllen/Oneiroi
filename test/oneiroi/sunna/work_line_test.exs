@@ -77,6 +77,16 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     %{id: resident.id, h: h, n: n, act: "#{n}.1", me: me, andrew: andrew}
   end
 
+  # Work in quiet hours (sunna#173): a resident made now starts held; a
+  # test tagged on runs with her witness's setting on, as every resident
+  # existing at the deploy reads.
+  setup ctx do
+    if ctx[:work_in_quiet_hours] == "on",
+      do: :ok = Sunna.set_work_in_quiet_hours(ctx.id, "on", ctx.andrew)
+
+    :ok
+  end
+
   defp jobs(id) do
     Oneiroi.Scope.platform(fn ->
       Oneiroi.Repo.all(
@@ -168,6 +178,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
   end
 
   # sunna#77: quiet hours guard wakes that want him, not the line.
+  @tag work_in_quiet_hours: "on"
   test "quiet hours do not hold the work line; a check-in inside them still defers", ctx do
     # The suite's clock is 12:00 in her zone: quiet from 11:00 to 13:30.
     :ok = Sunna.set_quiet_hours(ctx.id, "11:00", "13:30", ctx.andrew)

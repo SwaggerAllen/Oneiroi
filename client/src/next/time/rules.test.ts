@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { allZones, canAddSlot, isHours, isTime, isWindow, moveSlot } from './rules';
+import { allZones, canAddSlot, isHours, isTime, isWindow, moveSlot, workInQuietWords } from './rules';
 
 describe('rhythm rules', () => {
   it('reads times and windows', () => {
@@ -29,5 +29,11 @@ describe('rhythm rules', () => {
   it('offers the current zone and the device zone first among the known', () => {
     expect(allZones('Etc/UTC', 'America/Los_Angeles', ['Europe/Paris'])).toEqual(['America/Los_Angeles', 'Etc/UTC', 'Europe/Paris']);
     expect(allZones('Etc/UTC', null, ['Etc/UTC'])).toEqual(['Etc/UTC']);
+  });
+  it('says work in quiet hours in one set of words, and that it has no effect with no quiet hours (sunna#173)', () => {
+    expect(workInQuietWords('Lily', 'on', true)).toBe("Work in quiet hours: on. Lily's work line runs through her quiet hours.");
+    expect(workInQuietWords('Lily', 'held', false)).toBe(
+      "Work in quiet hours: held. Lily's work line is held inside her quiet hours: it starts nothing, and a run's next step waits for their end. With no quiet hours set, it has no effect.",
+    );
   });
 });

@@ -153,7 +153,7 @@ defmodule OneiroiWeb.ScheduleJSON do
   defp today_schema do
     object(
       ~w(day now timezone checkins firings last next free_times free_time_once free_time_last
-         quiet rounds dates checkin_parts)a,
+         quiet work_in_quiet_hours rounds dates checkin_parts)a,
       %{
         day: string(),
         now: instant(),
@@ -188,6 +188,12 @@ defmodule OneiroiWeb.ScheduleJSON do
         free_time_last:
           object([:day, :outcome], %{day: string(), outcome: string()}, nullable: true),
         quiet: object([:from, :to], %{from: string(), to: string()}, nullable: true),
+        work_in_quiet_hours: %Schema{
+          type: :string,
+          enum: ~w(on held),
+          description:
+            "work in quiet hours (sunna#173), her witness's: `on`, her work line runs through her quiet hours; `held`, it is held inside them; no effect with no quiet hours"
+        },
         rounds:
           object(
             ~w(every_hours every_default waking waking_default waking_from_quiet today last_at)a,

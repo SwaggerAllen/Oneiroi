@@ -59,7 +59,7 @@ defmodule OneiroiWeb.WorkJSON do
   defp queue_schema do
     object(
       ~w(running_since running_act running_task running_key progress rested rested_at runs_today
-         runs_a_day activity_runs runs_an_activity cut budget)a,
+         runs_a_day activity_runs runs_an_activity cut budget work_in_quiet_hours held)a,
       %{
         running_since: nullable_instant(),
         running_act: %Schema{
@@ -106,6 +106,28 @@ defmodule OneiroiWeb.WorkJSON do
             %{cap: integer(), spent: integer(), left: integer(), period: string()},
             nullable: true,
             description: "The work purpose's budget, in nanos, when it has a cap."
+          ),
+        work_in_quiet_hours: %Schema{
+          type: :string,
+          enum: ~w(on held),
+          description:
+            "Work in quiet hours (sunna#173), her witness's setting, in the Schedule screen's words."
+        },
+        held:
+          object(
+            [:words, :quiet_until, :free_time],
+            %{
+              words: string(),
+              quiet_until: %Schema{
+                type: :string,
+                nullable: true,
+                description: "HH:MM in her zone: when the quiet hold ends, while one is open"
+              },
+              free_time: %Schema{type: :boolean, description: "her free time holds it too"}
+            },
+            nullable: true,
+            description:
+              "While a step of the live run is held (sunna#175): every hold that applies, named as a rest names them."
           )
       },
       title: "WorkQueue",
