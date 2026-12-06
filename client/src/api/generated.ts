@@ -605,7 +605,7 @@ export interface ModelCounts {
 /** One entry of what waits on the witness (spec §5 `needs_you`, brain#65): oldest first from the server, a succession's first, each naming the screen it is decided on. It only shows; `long` is a mark past two days, and nothing more. */
 export interface NeedsYouEntry {
   /** What its kind's source says of it; each key on some kinds alone. */
-  about: { account?: string; act?: string | null; approvable?: boolean; artifact?: string | null; ask?: string | null; by?: string | null; change?: string; conversation?: string | null; dry_run?: boolean; failures?: ({ failed_at: string; session_key: string; turn_ref: string; })[]; household?: string | null; key?: string; kind?: string; note?: string | null; page?: string; place?: string | null; platform?: string; project?: string; reason?: string; retry?: string; rings?: boolean; seeds?: { ground: string; resident: string; witness: string; }; session_key?: string | null; subject?: string; task?: number | null; task_title?: string; title?: string | null; to?: string; type?: string; what?: string; words?: string; };
+  about: { account?: string; act?: string | null; approvable?: boolean; artifact?: string | null; ask?: string | null; by?: string | null; change?: string; conversation?: string | null; dry_run?: boolean; failures?: ({ failed_at: string; session_key: string; turn_ref: string; })[]; household?: string | null; key?: string; kind?: string; note?: string | null; page?: string; place?: string | null; platform?: string; project?: string; reason?: string; retry?: string; rings?: boolean; runs?: ({ act: string; task: number | null; title: string; })[]; seeds?: { ground: string; resident: string; witness: string; }; session_key?: string | null; stopped?: ({ act: string | null; by: string | null; task: number | null; title: string; })[]; subject?: string; task?: number | null; task_title?: string; title?: string | null; to?: string; type?: string; what?: string; words?: string; };
   kind: 'reply_to_approve' | 'reply_to_send' | 'ask' | 'piece_to_review' | 'piece_to_publish' | 'plugin_proposal' | 'kind_gate_proposal' | 'theme_proposal' | 'notifications' | 'provider_credits' | 'turn_failed' | 'contract_to_answer' | 'remote_public' | 'activity' | 'work_stopped' | 'succession_envelope' | 'succession_backup' | 'succession_ready' | 'succession_judge' | 'succession_results' | 'succession_room' | 'succession_question' | 'succession_goodbye' | 'succession_screening_failed' | 'runner';
   long: boolean;
   ref: number | string;
@@ -894,6 +894,8 @@ export interface QueueLine {
   /** busy: the act it runs instead */
   other?: string;
   reason?: string | null;
+  /** running: the run's id, its conversation's key (sunna#169) */
+  run_id?: string;
   since?: string | null;
   state: 'running' | 'busy' | 'resting';
 }
@@ -1871,6 +1873,18 @@ export interface WaitingOnHerEntry {
   title: string;
 }
 
+/** Her N and its limits (sunna#162). */
+export interface WorkParallel {
+  /** The platform's ceiling on N (SUNNA_WORK_PARALLEL_RUNS). */
+  ceiling: number;
+  /** The household's live runs now, across its residents. */
+  household_live: number;
+  /** Her household's M, set by billing; null when unset. */
+  m: number | null;
+  /** Her N: how many of her activities run at once, the witness's (sunna#162). */
+  n: number;
+}
+
 /** A resident's work line (sunna#33, #86): what runs on it from the house queue, why it rests, and its runs. The old queue's items are retired (sunna#102). */
 export interface WorkQueue {
   /** Her runs of each house queue activity since it last moved (sunna#101). */
@@ -1879,6 +1893,9 @@ export interface WorkQueue {
   budget: { cap: number; left: number; period: string; spent: number; } | null;
   /** The last run the platform ended rather than she (sunna#100). */
   cut: { act: string; at: string | null; key: string | null; since: string | null; } | null;
+  /** The overrun past the cap, as recorded (sunna#166); 0 when none. */
+  money: { overrun_nanos: number; };
+  parallel: WorkParallel;
   /** Where its turn is (brain#119): receipts, never words. */
   progress: RunProgress | null;
   /** why the line rests */
@@ -1888,12 +1905,41 @@ export interface WorkQueue {
   running_act: string | null;
   /** The run's conversation (brain#119). */
   running_key: string | null;
+  /** The oldest live run's (sunna#169); `runs` has each. */
   running_since: string | null;
   /** and its task */
   running_task: number | null;
+  /** Her live runs, oldest first (sunna#169); `running_*` is the first. */
+  runs: WorkRun[];
   runs_a_day: number;
   runs_an_activity: number;
   runs_today: number;
+}
+
+/** One live run of her work line (sunna#169), oldest first. */
+export interface WorkRun {
+  act: string;
+  /** The queue's key. */
+  household: string | null;
+  /** The same value, named for the conversation. */
+  key: string;
+  paused_at: string | null;
+  /** Where its turn is (brain#119): receipts, never words; null between turns. */
+  progress: RunProgress | null;
+  /** The run's id, its conversation's key (sunna#163, #169). */
+  run_id: string;
+  since: string;
+  /** `house`, or `succession:<her slug>-<episode>` (sunna#163). */
+  space: string;
+  /** Paused past the stale bound (sunna#165): it keeps its place, and its stale clock starts again at the resume. */
+  stale: boolean;
+  state: 'running' | 'paused';
+  task: number | null;
+  task_title: string | null;
+  /** Its conversation's title for people (kumbukumbu#136), never an address: `Work · #<task>`, a succession workspace's carrying its space. */
+  title: string;
+  /** The turn now or last; null before its first, or at its closing turn. */
+  turn: number | null;
 }
 
 /** Her succession's workspace overview as you may read it (janus#49, #54). */

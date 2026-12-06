@@ -17,7 +17,9 @@ import type {
   ThreadRound,
   SnapshotState,
   StepNoThread,
+  WorkParallel,
   WorkQueue,
+  WorkRun,
 } from './generated';
 
 // A regression test's three texts, the body that writes or changes one.
@@ -133,46 +135,22 @@ export type SendTo = 'all' | string;
 export type SnapshotFound = SnapshotState;
 
 // ---- Her work line's parallel runs (house task #27: sunna#162, #165, #166, #169) ----
-// Written by hand until the server's work-line schema carries them and
-// `generated.ts` is rendered again; every one optional, since a server
-// from before the deploy sends none and the line then reads its
-// `running_*` fields (the oldest live run) alone.
+// The server's schema carries them (`generated.ts`); these names stay
+// for the screens that read them.
 
 /** One live run on her line (sunna#169): oldest first; its run id is its conversation's key. */
-export interface WorkLineRun {
-  run_id: string;
-  key: string;
-  /** Its conversation's title, `Work · #23` (kumbukumbu#136); a succession workspace's carries its space. */
-  title: string;
-  /** `house`, or a succession workspace's `succession:<slug>-<n>`. */
-  space: string;
-  household: string;
-  task: number;
-  task_title: string | null;
-  act: string;
-  since: string;
-  /** Its turn now, or its last. */
-  turn: number;
-  state: 'running' | 'paused';
-  paused_at: string | null;
-  /** Paused long enough that its next turn rereads before going on (sunna#165). */
-  stale: boolean;
-}
+export type WorkLineRun = Omit<WorkRun, 'progress'> & { progress?: WorkRun['progress'] };
 
-/** How many runs her line may hold at once (sunna#162): her N, the platform's ceiling, her household's M (null unset) and what the household runs now. */
-export interface WorkLineParallel {
-  n: number;
-  ceiling: number;
-  m: number | null;
-  household_live: number;
-}
+/** How many runs her line may hold at once (sunna#162). */
+export type WorkLineParallel = WorkParallel;
 
-/** Her work line as `GET /v1/residents/:id/work` answers it, with task 27's fields where the server sends them. */
-export type WorkLine = WorkQueue & {
+/** Her work line as `GET /v1/residents/:id/work` answers it; task 27's
+ * fields optional, since a server from before the deploy sends none and
+ * the line then reads its `running_*` fields (the oldest live run) alone. */
+export type WorkLine = Omit<WorkQueue, 'runs' | 'parallel' | 'money'> & {
   runs?: WorkLineRun[];
-  parallel?: WorkLineParallel;
-  /** An overrun past the cap (sunna#166), in nanos; 0 when none. */
-  money?: { overrun_nanos: number };
+  parallel?: WorkParallel;
+  money?: WorkQueue['money'];
 };
 
 /** A run a stop paused, as the bell's work-stopped entry lists it (brain#167). */

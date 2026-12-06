@@ -1242,7 +1242,6 @@ defmodule Oneiroi.Sunna.WorkLoop do
   defp failure_words({:error, other}), do: inspect(other, limit: 5)
   defp failure_words(_ok), do: nil
 
-
   defp activity_note(resident_id, h, task, act, 1, left) do
     page = QueueReads.task(h, task)
     a = Enum.find(List.flatten(page.layers), &(&1.act_id == act))

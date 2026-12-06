@@ -477,6 +477,34 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     assert Enum.any?(jobs(ctx.id), &(&1.args["session_key"] == kb and &1.args["turn"] == 1))
   end
 
+  # sunna#172 with sunna#163: a run that raised before reaching her is
+  # ended by its run id alone, gives back its own run and counts its own
+  # failure; the other run carries on, its count untouched.
+  test "two at once, one crashes before reaching her: it alone ends and gives its run back",
+       ctx do
+    parallel!(ctx, 2)
+    m = task!(ctx, "second")
+    a = ctx.act
+    b = "#{m}.1"
+
+    assert {:started, [^a, ^b]} = WorkLoop.check(ctx.id)
+    [%{run_id: ka}, %{run_id: kb}] = runs(ctx.id)
+    clear_jobs()
+
+    assert :ok = WorkLoop.turn_crashed(ctx.id, kb, b, "boom")
+
+    assert [%{run_id: ^ka, act: ^a, state: :running}] = runs(ctx.id)
+    assert %{runs_today: 1, activity_runs: act_runs} = Sunna.work_line(ctx.id)
+    assert %{runs: 1} = Enum.find(act_runs, &(&1.act == a))
+    assert Enum.all?(act_runs, &(&1.act != b or &1.runs == 0))
+
+    # A crash named for a run that is not live, or for another activity
+    # than its own, ends nothing.
+    assert :ok = WorkLoop.turn_crashed(ctx.id, kb, b, "again")
+    assert :ok = WorkLoop.turn_crashed(ctx.id, ka, b, "wrong act")
+    assert [%{run_id: ^ka}] = runs(ctx.id)
+  end
+
   # Example 2.
   test "the layer rule: two ready steps of one task, the second passed over for the next task",
        ctx do
