@@ -74,8 +74,16 @@ defmodule Oneiroi.Brain.Tools.Spec do
       function: %{
         name: spec.name,
         description: spec.description,
-        parameters: %{type: "object", properties: spec.params, required: spec.required}
+        parameters: %{type: "object", properties: offered(spec), required: spec.required}
       }
     }
   end
+
+  # A read with no `from` of its own is paged past the bound by one
+  # (brain#139), so it is offered among its parameters: the call a cut
+  # names is one its schema takes (brain#168).
+  defp offered(%__MODULE__{kind: :read, params: params}) when not is_map_key(params, :from),
+    do: Map.put(params, :from, %{type: "integer", minimum: 0})
+
+  defp offered(%__MODULE__{params: params}), do: params
 end
