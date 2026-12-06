@@ -17,6 +17,43 @@ defmodule OneiroiWeb.ScheduleTest do
     {:ok, conn: conn, account: account, id: resident.id}
   end
 
+  # sunna#173: her witness sets it, on or held; today and her line's read
+  # carry it in the same words.
+  test "work in quiet hours: the witness sets it beside her quiet hours, and both reads carry it",
+       %{conn: conn, id: id} do
+    spec = OneiroiWeb.ApiSpec.spec()
+
+    assert %{"work_in_quiet_hours" => "held", "quiet" => nil} =
+             today = conn |> get("/v1/residents/#{id}/schedule") |> json_response(200)
+
+    assert_schema(today, "ScheduleToday", spec)
+
+    assert conn
+           |> put("/v1/residents/#{id}/schedule/work-in-quiet-hours", %{setting: "on"})
+           |> response(204)
+
+    assert %{"work_in_quiet_hours" => "on"} =
+             conn |> get("/v1/residents/#{id}/schedule") |> json_response(200)
+
+    assert %{"work_in_quiet_hours" => "on", "held" => nil} =
+             line = conn |> get("/v1/residents/#{id}/work") |> json_response(200)
+
+    assert_schema(line, "WorkQueue", spec)
+
+    assert %{"error" => %{"kind" => "sunna_work_quiet_invalid"}} =
+             conn
+             |> put("/v1/residents/#{id}/schedule/work-in-quiet-hours", %{setting: "maybe"})
+             |> json_response(422)
+  end
+
+  test "work in quiet hours is refused to anyone but her witness", %{id: id} do
+    other = Fixtures.account!()
+
+    assert login(other)
+           |> put("/v1/residents/#{id}/schedule/work-in-quiet-hours", %{setting: "on"})
+           |> response(404)
+  end
+
   test "the whole schedule, set and read by its witness", %{conn: conn, id: id} do
     assert conn
            |> put("/v1/residents/#{id}/timezone", %{timezone: "Europe/London"})

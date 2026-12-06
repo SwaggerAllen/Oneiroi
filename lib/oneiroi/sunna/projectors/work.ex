@@ -1,8 +1,9 @@
 defmodule Oneiroi.Sunna.Projectors.Work do
   @moduledoc """
   Folds the work streams (sunna#33) into one row of the line's state and
-  her runs of each activity. The retired items' events (sunna#102) are
-  folded no more (sunna#122): their rows stay as they were written.
+  her runs of each activity, a run's quiet hold and held time with them
+  (sunna#176). The retired items' events (sunna#102) are folded no more
+  (sunna#122): their rows stay as they were written.
   """
   use Oneiroi.Projection, name: "sunna_work"
 
@@ -37,7 +38,10 @@ defmodule Oneiroi.Sunna.Projectors.Work do
         rested_reason: nil,
         rested_at: nil,
         run_day: e.day,
-        runs_on_day: runs
+        runs_on_day: runs,
+        held_since: nil,
+        held_until: nil,
+        held_seconds: 0
       )
     end)
   end)
@@ -66,7 +70,9 @@ defmodule Oneiroi.Sunna.Projectors.Work do
           running_task: nil,
           running_household: nil,
           running_key: nil,
-          running_since: nil
+          running_since: nil,
+          held_since: nil,
+          held_until: nil
         ] ++
           cut ++
           if(e.stopped,
@@ -75,6 +81,26 @@ defmodule Oneiroi.Sunna.Projectors.Work do
                 stopped(e, row_of(repo, e.id)),
             else: []
           )
+      )
+    end)
+  end)
+
+  # A run's quiet hold (sunna#176): opened, its end moved, and closed,
+  # its time added to the run's held time once, at the close.
+  fold(%Events.QuietHoldOpened{} = e, _metadata, fn multi ->
+    queue(multi, e.id, held_since: e.at, held_until: e.until)
+  end)
+
+  fold(%Events.QuietHoldMoved{} = e, _metadata, fn multi ->
+    queue(multi, e.id, held_until: e.until)
+  end)
+
+  fold(%Events.QuietHoldClosed{} = e, _metadata, fn multi ->
+    Multi.run(multi, :queue, fn repo, _ ->
+      upsert(repo, e.id,
+        held_since: nil,
+        held_until: nil,
+        held_seconds: held_seconds(row_of(repo, e.id)) + e.held_seconds
       )
     end)
   end)
@@ -139,6 +165,9 @@ defmodule Oneiroi.Sunna.Projectors.Work do
     ]
 
   defp stopped(e, nil), do: [stopped_act: e.act, stopped_by: e.stopped_by]
+
+  defp held_seconds(%WorkLine{held_seconds: held}) when is_integer(held), do: held
+  defp held_seconds(_row), do: 0
 
   defp row_of(repo, id), do: repo.one(from(q in WorkLine, where: q.resident_id == ^id))
 

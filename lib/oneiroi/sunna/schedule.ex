@@ -18,6 +18,7 @@ defmodule Oneiroi.Sunna.Schedule do
     free_time_days: %{},
     free_time_once: MapSet.new(),
     quiet: nil,
+    work_in_quiet_hours: nil,
     dates: %{},
     days: MapSet.new(),
     hours: MapSet.new(),
@@ -33,6 +34,8 @@ defmodule Oneiroi.Sunna.Schedule do
   @hour ~r/\A\d{4}-\d{2}-\d{2}T([01]\d|2[0-3])\z/
 
   @time ~r/\A([01]\d|2[0-3]):[0-5]\d\z/
+  # Work in quiet hours' two settings (sunna#173).
+  @work_in_quiet_hours ~w(on held)
   @date_kinds ~w(deadline anniversary window recurring)
   @label_limit 60
   # A bound (sunna#22): free time is one to this many slots a day, so a
@@ -443,6 +446,26 @@ defmodule Oneiroi.Sunna.Schedule do
     end
   end
 
+  # Work in quiet hours (sunna#173): her witness's alone, she included in
+  # everyone else refused, and no note asked; the same setting again is
+  # nothing.
+  def execute(%__MODULE__{}, %Commands.SetWorkInQuietHours{actor: %{kind: k}})
+      when k != :witness,
+      do: {:error, Error.new(:sunna_work_quiet_witness_only, :sunna_work_quiet_party)}
+
+  def execute(%__MODULE__{work_in_quiet_hours: now}, %Commands.SetWorkInQuietHours{} = c) do
+    cond do
+      c.setting not in @work_in_quiet_hours ->
+        {:error, Error.new(:sunna_work_quiet_invalid, :sunna_work_quiet_setting_invalid)}
+
+      now == c.setting ->
+        []
+
+      true ->
+        %Events.WorkInQuietHoursSet{actor: c.actor, at: c.at, id: c.id, setting: c.setting}
+    end
+  end
+
   def execute(%__MODULE__{dates: dates}, %Commands.SetDate{} = c) do
     cond do
       not label_ok?(c.title) ->
@@ -619,6 +642,9 @@ defmodule Oneiroi.Sunna.Schedule do
 
   def apply(%__MODULE__{} = s, %Events.QuietHoursSet{} = e),
     do: %{s | id: e.id, quiet: quiet_of(e)}
+
+  def apply(%__MODULE__{} = s, %Events.WorkInQuietHoursSet{} = e),
+    do: %{s | id: e.id, work_in_quiet_hours: e.setting}
 
   def apply(%__MODULE__{} = s, %Events.DateSet{} = e),
     do: %{s | id: e.id, dates: Map.put(s.dates, e.number, date_of(e))}

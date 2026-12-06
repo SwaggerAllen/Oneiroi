@@ -3,7 +3,14 @@ defmodule Oneiroi.Sunna.WorkWorker do
   The work line's jobs (sunna#33, #86), on the `sunna_work` queue, one
   turn a job so a long run never holds the minute tick: the check that
   starts the next activity, each turn of a run, and the run's closing
-  turn. A turn put off for care is snoozed and tried again.
+  turn. A run's next turn or closing turn is its held step while a hold
+  applies (sunna#175): the same job snoozed, never a second one. Held by
+  her quiet hours (her work in quiet hours held, sunna#173) it is put off
+  to their end, read afresh from her settings each time it runs; held
+  by her free time alone, ten minutes at a time; it goes on only when
+  neither holds. A change to her setting or her quiet hours moves a
+  quiet-held job to now (sunna#177); the uniqueness on the run's
+  conversation and turn keeps it one job throughout.
   """
   use Oneiroi.Worker, queue: :sunna_work, max_attempts: 1
 
