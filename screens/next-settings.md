@@ -112,7 +112,7 @@ clipboard, or "Couldn't copy; select it" when the browser refuses
     **Runner** (dioscuri#12, brain#155), the same way: `runner` as the
     runner role, `setup.sh runner …`, then sign in to Claude once in the
     runner's own configuration and load its job. Not built (proposed by
-    the decision transfer in PR #188, dioscuri#13): the card is titled
+    the decision transfer in PR #189, dioscuri#13): the card is titled
     **On your computer**, and says in one line that the same command
     works in a WSL2 shell on Windows, and its step saying where to run
     the command names neither machine; the command does not change;

@@ -142,7 +142,7 @@ pinned toolchain is the only supported one.
 
 ## Development machines: a Mac, or WSL2 on Windows
 
-(Proposed by the decision transfer in PR #188; not verified yet: the
+(Proposed by the decision transfer in PR #189; not verified yet: the
 gate block passing on a fresh WSL2 machine set up from this section
 alone, and still passing on the Mac, is the build's acceptance check.)
 Both are supported, and the gate block is the same on both. Native
@@ -393,7 +393,7 @@ beside staging's own PR into `main`.
   the suite against another agent's database, or builds in another
   agent's checkout. On the Mac the worktree gets the `_build.nosync`
   symlink before its first compile. (Proposed by the decision transfer
-  in PR #188; nothing of it to build, but until apsu#58 is built a
+  in PR #189; nothing of it to build, but until apsu#58 is built a
   changed name still means a fresh build.)
 - **CI runs the suite in four partitions,** a job and a Postgres each
   (`MIX_TEST_PARTITION`, `MIX_TEST_PARTITIONS=4`), the other gates once,
