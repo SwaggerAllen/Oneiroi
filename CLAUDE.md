@@ -140,6 +140,31 @@ Pinned in `.tool-versions` (Erlang 28.5.0.5, Elixir 1.19.5-otp-28, Node
 22); CI reads the same file strictly, and `mix.exs` floors match. The
 pinned toolchain is the only supported one.
 
+## Development machines: a Mac, or WSL2 on Windows
+
+(Proposed by the decision transfer in PR #188; not verified yet: the
+gate block passing on a fresh WSL2 machine set up from this section
+alone, and still passing on the Mac, is the build's acceptance check.)
+Both are supported, and the gate block is the same on both. Native
+Windows without WSL is not.
+
+- **On the Mac:** the toolchain from `.tool-versions`, a local Postgres
+  16 with pgvector (below), and the `_build.nosync` symlink in every
+  checkout under iCloud (below). Nothing here changes.
+- **Under WSL2:** the repository on the WSL filesystem (`~/…`), never
+  under `/mnt/c/…`; the toolchain from `.tool-versions` inside the
+  distro; Docker running CI's own image, `pgvector/pgvector:pg16`, on
+  `localhost:5432` with the credentials the suite defaults to
+  (`oneiroi`/`oneiroi`), through Docker Desktop's WSL integration or
+  Docker Engine in the distro, either will do; no `_build.nosync`
+  symlink, since there is no iCloud.
+- **On both:** one worktree and one database per agent (below).
+- **The SDK's jobs under WSL2** (dioscuri#14) run only while the distro
+  is up with systemd on (`[boot] systemd=true` in `/etc/wsl.conf`), and
+  without a session open only after `loginctl enable-linger`. Keeping
+  WSL up is Windows' own setting; nothing in the repository reaches into
+  Windows.
+
 ## Layout
 
 - `lib/oneiroi/` — the core, one system per directory (spec §6), each a
@@ -355,7 +380,21 @@ beside staging's own PR into `main`.
 - **The test database's name is compiled in.** `PGDATABASE` changes the
   compile-time config, so a second database means a second build: an
   agent that needs its own database works in its own worktree, never
-  beside another agent's build in the same checkout.
+  beside another agent's build in the same checkout. (Proposed
+  replacement by apsu#58, not built: the suite reads `PGUSER`,
+  `PGPASSWORD`, `PGHOST` and `PGDATABASE` when it boots, so a worktree
+  whose database changes, between agents or between runs, keeps its
+  build; a build still belongs to its own worktree and is never shared
+  between two.)
+- **One worktree and one database per agent.** An agent working beside
+  others works in its own git worktree, against its own test database,
+  named `oneiroi_test_<worktree>` and given as `PGDATABASE`; the suite
+  creates it when it is missing, as it does the default. No agent runs
+  the suite against another agent's database, or builds in another
+  agent's checkout. On the Mac the worktree gets the `_build.nosync`
+  symlink before its first compile. (Proposed by the decision transfer
+  in PR #188; nothing of it to build, but until apsu#58 is built a
+  changed name still means a fresh build.)
 - **CI runs the suite in four partitions,** a job and a Postgres each
   (`MIX_TEST_PARTITION`, `MIX_TEST_PARTITIONS=4`), the other gates once,
   on the first; one job named `ci` is green only when all are. Locally
@@ -376,7 +415,8 @@ beside staging's own PR into `main`.
   day the async suite was off). A subscription that does not adopt
   `Oneiroi.Handler` or `Oneiroi.Projection` passes the setting itself.
 - **The build directory is `_build.nosync`, with `_build` a symlink to
-  it, in every checkout under iCloud.** iCloud's duplicates (`foo 2.beam`)
+  it, in every checkout under iCloud** (the Mac's alone; a WSL2
+  checkout has none). iCloud's duplicates (`foo 2.beam`)
   and evicted files stalled the compiler idle in its verify pass for
   good on 2026-12-02; a fresh worktree gets the symlink before its first
   compile.

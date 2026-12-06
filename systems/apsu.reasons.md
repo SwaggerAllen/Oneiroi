@@ -279,3 +279,6 @@ The system docs run to a hundred thousand characters, and a session planning a c
 
 ## #57
 A screen that needs to say which step or document a refusal named had only the words, and words change. Details already ride on every component error; the envelope dropped them because most hold context no reader should see, so only a site that chose them for its reader sends them.
+
+## #58
+Agents work in parallel, each in its own worktree with its own database, and a name compiled into the config makes every change of database a full build. Reading the four connection values at boot gives one build many databases. A wrapper source keeps the substrate's config layer the one reader of what a deployment differs on: `config/runtime.exs` stays free of environment reads, which a test-only branch there would contradict in the file that states the reason, and naming one key keeps the exception from becoming a second, wider reader.

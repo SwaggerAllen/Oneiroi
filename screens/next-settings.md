@@ -111,10 +111,16 @@ clipboard, or "Couldn't copy; select it" when the browser refuses
     offers to set it up again, which replaces its token. A third, the
     **Runner** (dioscuri#12, brain#155), the same way: `runner` as the
     runner role, `setup.sh runner …`, then sign in to Claude once in the
-    runner's own configuration and load its job;
+    runner's own configuration and load its job. Not built (proposed by
+    the decision transfer in PR #188, dioscuri#13): the card is titled
+    **On your computer**, and says in one line that the same command
+    works in a WSL2 shell on Windows, and its step saying where to run
+    the command names neither machine; the command does not change;
   - **Where her turns run** (brain#154, #158), her witness's alone
     (`runtime`, `setRuntime`; a refused read shows nothing): the
-    platform or the runner on your Mac, as two radio buttons, the
+    platform or the runner on your Mac (not built, with the card above:
+    on your computer, its empty state naming the renamed card), as two
+    radio buttons, the
     runner disabled with the server's reason when her model is not
     Anthropic's; the runner's state in words (online, offline since
     when, holding N, limited until when); the backend (Claude Code;

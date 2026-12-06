@@ -314,6 +314,14 @@ to a human, so a flaky suite defeats the automation.
   why, on its `use` line. Projectors, handlers and settings are no
   reason any more (§17).
 - **Injected clock, seeded randomness, no reliance on id ordering.**
+- **No test reads the environment through the config layer.** The suite
+  loads its values from the static seed `config/test.exs` builds, so a
+  test's settings are what the test build says, never what a shell
+  happened to export; a test changes a setting through `configure/1`
+  (§17). (Proposed amendment by apsu#58, not built: the suite's config
+  source may read the four connection values, `PGUSER`, `PGPASSWORD`,
+  `PGHOST` and `PGDATABASE`, at boot to build `DATABASE_URL`, and
+  nothing else, so one build serves many databases.)
 - **Test at the boundary**; internal tests are exceptional and justified.
 - **Structural coverage, not line coverage:** every boundary export has at
   least one test referencing it, audit-checked. No percentage gates; they
