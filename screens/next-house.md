@@ -415,8 +415,11 @@ browser's back steps through: `task/<n>`, `task/<n>/act/<id>`,
   the questions asked beside it with their answers, and its holder, the
   task's owner or a witness asks one there while it is in the open layer,
   naming the answerer and the decision needed (sunna#157). A question's
-  page says what it asks and that its answerer finishes it with the
-  answer as its note; a release's says it waits on the release into main
+  page says what it asks, and while it is open its answerer answers it
+  there, in a box of its own: "Answer" finishes it with the answer as its
+  note, and More moves offers no Finish for it. Anyone else reads who
+  answers it, and the task's owner or a witness may "Answer it myself",
+  which assigns it to them; a release's says it waits on the release into main
   and is never finished by hand, and its card reads "waits on the release
   into main" (sunna#161).
 - **Not built:** a migrated task's class as a choice rather than a note's

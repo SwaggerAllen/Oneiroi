@@ -9,7 +9,7 @@ import { useAct } from '../settings/useAct';
 import { actName, documentRows, outOfRuns, runNowLine, drawLayers, forkNote, fromLine, GATED, glyph, isPrCitation, LETS, holderChoices, mayAsk, nameOf, pin, prReviewsAfter, questionsFor, stepWords, rearranged, replacedDocument, roleChoices, since, takesPr, TYPES, wantsPr, type DrawnLayer, type Names } from './queueText';
 import { OwnLayerMove, ReopenFinished } from './OwnLayer';
 import { AttachPr, MergeWaiting } from './AttachPr';
-import { AskQuestion, Lineage, NoteTask, QuestionsBeside } from './Questions';
+import { AnswerQuestion, AskQuestion, Lineage, NoteTask, QuestionsBeside } from './Questions';
 import * as w from './work.css';
 import { useQueueSpace } from './queueSpace';
 import { useWorkNav, workPath } from './workRoutes';
@@ -350,6 +350,8 @@ export function ActivityPage({ number, actId, names, overview }: { number: numbe
   const page = useTaskPage(number);
   const { key: QUEUE, api: qa } = useQueueSpace();
   const ask = useAct();
+  const answering = useAct();
+  const [answer, setAnswer] = useDraft(draftKey('work', 'answer', number, actId));
   if (!page.data) return page.isError ? <p className={css.refused}>Task #{number} was not found.</p> : <p className={css.note}>Reading…</p>;
   const { task, layers, history } = page.data;
   const layer = layers.findIndex((l) => l.some((a) => a.act_id === actId));
@@ -395,6 +397,22 @@ export function ActivityPage({ number, actId, names, overview }: { number: numbe
               Review it
             </button>
           </div>
+        )}
+        {/* A question is answered here (sunna#157): its finish, the answer its note. */}
+        {a.type === 'question' && live && (
+          <>
+            <AnswerQuestion
+              answerer={nameOf(names, a.assignee)}
+              mine={mine}
+              mayTakeOver={task.owner === overview.me || overview.me.startsWith('witness:')}
+              busy={answering.busy}
+              answer={answer}
+              onAnswerChange={setAnswer}
+              onAnswer={(text) => void answering.run(() => qa.queueMove(number, a.act_id, 'finish', { note: text }).then(() => (setAnswer(''), `${a.act_id} is answered; the answer goes back to ${a.asks ?? 'the step that asked'}.`)), QUEUE)}
+              onTakeOver={() => void answering.run(() => qa.queueMove(number, a.act_id, 'assign', { assignee: overview.me, note: 'to answer it myself' }).then(() => `${a.act_id} is yours to answer.`), QUEUE)}
+            />
+            <Said said={answering.said} />
+          </>
         )}
         <Moves task={number} a={a} names={names} overview={overview} layers={layers} mayReopen={task.owner === overview.me || overview.me.startsWith('witness:')} taskOpen={task.status === 'open'} />
       </section>
@@ -753,6 +771,8 @@ function Moves({ task, a, names, overview, layers, mayReopen, taskOpen }: { task
             <div className={css.row}>
               {a.type === 'promote-to-house' ? (
                 <span className={css.note}>A promotion finishes when it is promoted.</span>
+              ) : a.type === 'question' ? (
+                <span className={css.note}>A question finishes by its answer, above.</span>
               ) : (
                 <button type="button" className={css.primary} disabled={act.busy} onClick={() => move('finish', { note: note || undefined, result: result.trim() || undefined }, `${actName(a)} is done.`)}>
                   Finish

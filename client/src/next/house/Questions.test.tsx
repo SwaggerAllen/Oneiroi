@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { AskQuestion, Lineage, NoteTask, QuestionsBeside } from './Questions';
+import { AnswerQuestion, AskQuestion, Lineage, NoteTask, QuestionsBeside } from './Questions';
 import { lineageLines, mayAsk, questionsFor, stepStatus, stepWords } from './queueText';
 
 afterEach(cleanup);
@@ -43,6 +43,33 @@ describe('a question beside its step (sunna#157)', () => {
     fireEvent.change(screen.getByLabelText('The exact decision needed'), { target: { value: 'Keep the name?' } });
     fireEvent.click(button);
     expect(onAsk).toHaveBeenCalledWith('witness:andrew', 'Keep the name?');
+  });
+
+  it('is answered on its page by its answerer, the answer its note, and waits for words', () => {
+    const onAnswer = vi.fn();
+    const onAnswerChange = vi.fn();
+    const props = { answerer: 'Andrew', mine: true, mayTakeOver: true, busy: false, onAnswerChange, onAnswer, onTakeOver: vi.fn() };
+    const { rerender } = render(<AnswerQuestion {...props} answer="" />);
+    const button = screen.getByRole('button', { name: 'Answer' }) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('Your answer'), { target: { value: 'Yes' } });
+    expect(onAnswerChange).toHaveBeenCalledWith('Yes');
+    rerender(<AnswerQuestion {...props} answer="  Yes; no documents change. " />);
+    fireEvent.click(screen.getByRole('button', { name: 'Answer' }));
+    expect(onAnswer).toHaveBeenCalledWith('Yes; no documents change.');
+    expect(screen.queryByRole('button', { name: 'Answer it myself' })).toBeNull();
+  });
+
+  it("names its answerer to anyone else, and lets the owner or a witness take it over", () => {
+    const onTakeOver = vi.fn();
+    const props = { answerer: 'Lily', mine: false, busy: false, answer: '', onAnswerChange: vi.fn(), onAnswer: vi.fn(), onTakeOver };
+    const { rerender } = render(<AnswerQuestion {...props} mayTakeOver={false} />);
+    expect(screen.getByText('Lily answers it.')).toBeTruthy();
+    expect(screen.queryByLabelText('Your answer')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Answer it myself' })).toBeNull();
+    rerender(<AnswerQuestion {...props} mayTakeOver />);
+    fireEvent.click(screen.getByRole('button', { name: 'Answer it myself' }));
+    expect(onTakeOver).toHaveBeenCalled();
   });
 
   it("says what a question's page and a release's are", () => {
