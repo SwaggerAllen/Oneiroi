@@ -113,8 +113,18 @@ defmodule Oneiroi.Kumbukumbu.WorkLettersTest do
     assert %{"key" => ^two, "run_id" => ^two, "task" => 12, "act" => "12.1"} = run
   end
 
+  # Her chat's letter wakes, as the minute tick makes them: the notes.
+  defp chat_wakes(ctx) do
+    :ok = Oneiroi.Sunna.tick(ctx.id)
+    {:ok, _session, messages} = Kumbukumbu.transcript({:account, ctx.witness.id}, ctx.chat)
+    Enum.filter(messages, &(&1.role == "system" and &1.content =~ "letters came for you here"))
+  end
+
   test "after a run ends its platform answer stays its own, and a new letter to it goes to her chat",
        ctx do
+    :ok = Gaia.store_key(ctx.witness.id, "sk-or-test", ctx.actor)
+    Oneiroi.Nisaba.Provider.Fake.reply("Noted.", for: ctx.id)
+    on_exit(fn -> Oneiroi.Nisaba.Provider.Fake.clear(for: ctx.id) end)
     a = run!(ctx, 27, "27.1")
     assert Kumbukumbu.conversation_name(ctx.id, a) == "Work · #27"
 
@@ -137,6 +147,8 @@ defmodule Oneiroi.Kumbukumbu.WorkLettersTest do
     assert answer in numbers(Kumbukumbu.inbox(ctx.id, a))
     refute answer in numbers(Kumbukumbu.inbox(ctx.id, ctx.chat))
     refute WorkLetters.held?(letter(ctx, answer))
+    # It wakes no chat.
+    assert chat_wakes(ctx) == []
 
     # Her housemate's answer to A's letter reaches her chat as the
     # housemate's, citing the task and activity it was meant for.
@@ -145,7 +157,8 @@ defmodule Oneiroi.Kumbukumbu.WorkLettersTest do
         ctx.iris,
         ctx.iris_chat,
         ctx.lily,
-        %{text: "Checked.", in_reply_to: theirs},
+        # Open, so the witness reads the wake's note.
+        %{text: "Checked.", in_reply_to: theirs, open: true},
         Actor.new(:resident, ctx.iris.id)
       )
 
@@ -157,6 +170,14 @@ defmodule Oneiroi.Kumbukumbu.WorkLettersTest do
     assert Kumbukumbu.letter_meant_for(mine) =~ "task #27, activity 27.1"
     assert arrived in numbers(Kumbukumbu.inbox(ctx.id, ctx.chat))
     refute WorkLetters.held?(mine)
+
+    # It wakes her chat as a housemate's letter does (no letter wake in
+    # the last minute, so spacing lets it go), and the wake's note cites
+    # what it was meant for.
+    Clock.Fake.advance(60)
+    assert [note] = chat_wakes(ctx)
+    assert note.content =~ "##{arrived} from your housemate"
+    assert note.content =~ "task #27, activity 27.1"
 
     # A letter from her chat to the title while no run of it is live goes
     # to her chat as well, citing it.

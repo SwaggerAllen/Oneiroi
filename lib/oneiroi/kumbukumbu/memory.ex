@@ -490,25 +490,15 @@ defmodule Oneiroi.Kumbukumbu.Memory do
       when is_binary(key) do
     wanted = c.numbers |> List.wrap() |> Enum.uniq() |> Enum.sort()
 
-    pick = fn read?, mark ->
-      Enum.filter(wanted, fn n ->
-        case Map.get(m.letters, n) do
-          %{} = l ->
-            read?.(l) and Map.get(l, :from_session) != key and
-              not MapSet.member?(m.letter_reads, {n, mark})
-
-          nil ->
-            false
-        end
-      end)
-    end
-
-    keyed = pick.(&(Map.get(&1, :to_session) == key), {:session, key})
+    keyed = unread(m, wanted, key, {:session, key}, &(Map.get(&1, :to_session) == key))
 
     house =
-      pick.(
-        &(&1.to == "house" or (&1.to == @work and is_nil(Map.get(&1, :to_session)))),
-        @work
+      unread(
+        m,
+        wanted,
+        key,
+        @work,
+        &(&1.to == "house" or (&1.to == @work and is_nil(Map.get(&1, :to_session))))
       )
 
     [{house, @work, nil}, {keyed, c.by, key}]
@@ -1044,6 +1034,17 @@ defmodule Oneiroi.Kumbukumbu.Memory do
   # A target: a pair, or nil for the common room.
   defp target_ok?(_person, nil), do: true
   defp target_ok?(person, domain), do: pair_ok?(person, domain)
+
+  # Of `numbers`, the letters `read?` takes that the run `key` did not
+  # send and that are not yet read under `mark`.
+  defp unread(m, numbers, key, mark, read?) do
+    Enum.filter(numbers, fn n ->
+      l = Map.get(m.letters, n)
+
+      is_map(l) and read?.(l) and Map.get(l, :from_session) != key and
+        not MapSet.member?(m.letter_reads, {n, mark})
+    end)
+  end
 
   # A read by a work run's key is its key's alone (kumbukumbu#137); any
   # other read is by name.
