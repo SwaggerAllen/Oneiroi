@@ -99,8 +99,11 @@ clipboard, or "Couldn't copy; select it" when the browser refuses
     hidden from everyone else: the live ones by label with revoke on a
     second tap, and "Make a token" with a label, the token shown once
     with Copy and "I've saved it";
-  - **On your Mac** (dioscuri#8): her writing room and her reader, the
-    same two steps for every resident. "Set up the writing room" or
+  - **On your computer** (dioscuri#8, dioscuri#13): her writing room
+    and her reader, the same two steps for every resident, and one line
+    saying the same command works on a Mac and in a WSL2 shell on
+    Windows; the step saying where to run the command names neither
+    machine (a terminal), and the command does not change. "Set up the writing room" or
     "Set up the reader" registers the token (`writing-room` as brain,
     `scrape` as reader), shows it once with "Copy the token", then the
     one command with "Copy the command" (`bash <(curl -fsSL
@@ -111,15 +114,11 @@ clipboard, or "Couldn't copy; select it" when the browser refuses
     offers to set it up again, which replaces its token. A third, the
     **Runner** (dioscuri#12, brain#155), the same way: `runner` as the
     runner role, `setup.sh runner …`, then sign in to Claude once in the
-    runner's own configuration and load its job. Not built (proposed by
-    the decision transfer in PR #189, dioscuri#13): the card is titled
-    **On your computer**, and says in one line that the same command
-    works in a WSL2 shell on Windows, and its step saying where to run
-    the command names neither machine; the command does not change;
+    runner's own configuration and load its job;
   - **Where her turns run** (brain#154, #158), her witness's alone
     (`runtime`, `setRuntime`; a refused read shows nothing): the
-    platform or the runner on your Mac (not built, with the card above:
-    on your computer, its empty state naming the renamed card), as two
+    platform or the runner on your computer, its empty state, with no
+    runner heard from yet, pointing to the card above, as two
     radio buttons, the
     runner disabled with the server's reason when her model is not
     Anthropic's; the runner's state in words (online, offline since

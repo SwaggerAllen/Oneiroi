@@ -136,8 +136,9 @@ export function loopLine(name: string, q: WorkQueue, nowMs: number = Date.now())
 }
 
 /**
- * The one command that sets a resident up on a Mac (dioscuri#8): the
- * same for any resident and either setup, her slug and id in it and
+ * The one command that sets a resident up on a Mac or under WSL2
+ * (dioscuri#8, dioscuri#13): the same for any resident, either setup and
+ * either machine, her slug and id in it and
  * never a token, which the script asks for. Single-quoted where a value
  * came from a person, so a shell reads it as written.
  */
