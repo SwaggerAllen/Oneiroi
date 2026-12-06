@@ -234,7 +234,12 @@
         "description": "The positions you hold now, with their numbers.",
         "name": "position_list",
         "parameters": {
-          "properties": {},
+          "properties": {
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
           "required": [],
           "type": "object"
         }
@@ -345,7 +350,12 @@
         "description": "Your predictions: open soonest first, then resolved.",
         "name": "prediction_list",
         "parameters": {
-          "properties": {},
+          "properties": {
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
           "required": [],
           "type": "object"
         }
@@ -357,7 +367,12 @@
         "description": "The figures: counters your witness defined, with their values counted from every increment, and countdowns to dates.",
         "name": "figure_list",
         "parameters": {
-          "properties": {},
+          "properties": {
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
           "required": [],
           "type": "object"
         }
@@ -479,6 +494,10 @@
         "name": "bookmark_open",
         "parameters": {
           "properties": {
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            },
             "number": {
               "type": "integer"
             }
@@ -497,6 +516,10 @@
         "name": "memory_use",
         "parameters": {
           "properties": {
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            },
             "kind": {
               "type": "string"
             },
@@ -609,7 +632,12 @@
         "description": "How the platform has run over the last hour (apsu#29), the same page anyone can read: each unit of work (a route, a job, a turn) with its count, failures, p50 and p95 and its mean time in queries and waiting for a connection; the twelve five-minute buckets' trend; jobs waiting and failures by kind. Refreshed every five minutes; counts under five read \"few\", so nobody's activity shows through.",
         "name": "platform_health",
         "parameters": {
-          "properties": {},
+          "properties": {
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
           "required": [],
           "type": "object"
         }
@@ -794,7 +822,12 @@
         "description": "The tag set: active tags you may apply, and proposals awaiting your witness.",
         "name": "tag_list",
         "parameters": {
-          "properties": {},
+          "properties": {
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
           "required": [],
           "type": "object"
         }
@@ -1089,7 +1122,12 @@
         "description": "The wash pass's open flags on your identity files (spec §6.13): each a judge's proposal that an entry is expired, a contradiction, tense or defensive, with its reason. Yours to decide; nobody clears them for you.",
         "name": "wash_list",
         "parameters": {
-          "properties": {},
+          "properties": {
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
           "required": [],
           "type": "object"
         }
@@ -1131,7 +1169,12 @@
         "description": "Your witness's open proposals to edit your identity files, each with its note.",
         "name": "soul_edit_list",
         "parameters": {
-          "properties": {},
+          "properties": {
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
           "required": [],
           "type": "object"
         }
@@ -1279,7 +1322,12 @@
         "description": "Your habits with their habit and connection scores and how many days they were cited on.",
         "name": "habit_list",
         "parameters": {
-          "properties": {},
+          "properties": {
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
           "required": [],
           "type": "object"
         }
@@ -1357,7 +1405,12 @@
         "description": "Your commitments, open and closed, with their numbers.",
         "name": "commitment_list",
         "parameters": {
-          "properties": {},
+          "properties": {
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
           "required": [],
           "type": "object"
         }
@@ -1424,6 +1477,10 @@
             "asked_by": {
               "type": "string"
             },
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            },
             "limit": {
               "minimum": 1,
               "type": "integer"
@@ -1461,6 +1518,10 @@
         "name": "free_time_list",
         "parameters": {
           "properties": {
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            },
             "limit": {
               "maximum": 30,
               "minimum": 1,
@@ -1479,6 +1540,10 @@
         "name": "round_list",
         "parameters": {
           "properties": {
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            },
             "limit": {
               "maximum": 30,
               "minimum": 1,
@@ -1514,7 +1579,12 @@
         "description": "The plugins your context is assembled from (every memory slot is one) and any others you could hold: each one's key, what it is, its tier, whether it is installed and on, and whether it was carried over from before plugins; and every proposal to change one, open or answered. Plugins are contract material: a memory slot moves only when one of you proposes and the other agrees; an installable plugin switches off at either word.",
         "name": "plugin_list",
         "parameters": {
-          "properties": {},
+          "properties": {
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
           "required": [],
           "type": "object"
         }
@@ -1607,7 +1677,12 @@
         "description": "Your document kinds (seshat#51): every kind your library has, the system's and your own, each with its folder, whether a document of it waits on your witness at status: review, and who defined it; then the gate proposals, open and answered.",
         "name": "kind_list",
         "parameters": {
-          "properties": {},
+          "properties": {
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
           "required": [],
           "type": "object"
         }
@@ -1742,7 +1817,12 @@
         "description": "Every route into and out of the house (xenia#19): the built-ins (correspondence and mail in and out, digests, research, external sources, writing to a Substack draft) and your own, each with its direction, the profile it reads through, the kind it lands in, and whether it can fire or why not; then the profiles, each with its origin and the routes bound to it (never a credential); then your routes' runs.",
         "name": "route_list",
         "parameters": {
-          "properties": {},
+          "properties": {
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
           "required": [],
           "type": "object"
         }
@@ -1812,7 +1892,12 @@
         "description": "Your budget lines, read precisely (brain#64): for each, its cap and period, what is spent and what is left this period to the hundredth of a cent, and whether it is spent; and the lines with no cap, with what they have spent. For planning, at midnight above all; every turn already shows what is left.",
         "name": "budget_read",
         "parameters": {
-          "properties": {},
+          "properties": {
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
           "required": [],
           "type": "object"
         }
@@ -1825,6 +1910,10 @@
         "name": "message_times",
         "parameters": {
           "properties": {
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            },
             "limit": {
               "maximum": 60,
               "minimum": 1,
@@ -1842,7 +1931,12 @@
         "description": "Your work line (sunna#33, #86): the house queue activity it is running, or why it rests; the day's runs and each activity's since it last moved (sunna#101); and the last run the platform cut off, if any (sunna#100). Your work itself is the house queue's: queue_list and queue_task read it.",
         "name": "work_list",
         "parameters": {
-          "properties": {},
+          "properties": {
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
           "required": [],
           "type": "object"
         }
@@ -1898,7 +1992,12 @@
         "description": "Your asks of your witness, newest first: each tool or act, why, and his answer when he has given one.",
         "name": "ask_list",
         "parameters": {
-          "properties": {},
+          "properties": {
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
           "required": [],
           "type": "object"
         }
@@ -1942,7 +2041,12 @@
         "description": "Your platform reports, newest first: each with its number, kind, status and the note on its last move.",
         "name": "platform_report_list",
         "parameters": {
-          "properties": {},
+          "properties": {
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
           "required": [],
           "type": "object"
         }
@@ -1955,6 +2059,10 @@
         "name": "triage_list",
         "parameters": {
           "properties": {
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            },
             "status": {
               "type": "string"
             }
@@ -2099,6 +2207,10 @@
         "name": "digest_list",
         "parameters": {
           "properties": {
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            },
             "status": {
               "enum": [
                 "open",
@@ -2138,6 +2250,10 @@
         "name": "external_list",
         "parameters": {
           "properties": {
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            },
             "status": {
               "enum": [
                 "asked",
@@ -2202,6 +2318,10 @@
         "name": "research_list",
         "parameters": {
           "properties": {
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            },
             "status": {
               "enum": [
                 "open",
@@ -2301,7 +2421,12 @@
         "description": "Your letters to your next self, with whether each was delivered and to which model, and every receipt: who read the channel and when. Your own reading leaves none.",
         "name": "self_letter_list",
         "parameters": {
-          "properties": {},
+          "properties": {
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
           "required": [],
           "type": "object"
         }
@@ -2505,7 +2630,12 @@
         "description": "Your seeds, open and closed, with how many days each was cited on.",
         "name": "seed_list",
         "parameters": {
-          "properties": {},
+          "properties": {
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
           "required": [],
           "type": "object"
         }
@@ -2518,6 +2648,10 @@
         "name": "library_search",
         "parameters": {
           "properties": {
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            },
             "q": {
               "type": "string"
             }
@@ -2611,6 +2745,10 @@
         "name": "library_cited_by",
         "parameters": {
           "properties": {
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            },
             "target": {
               "type": "string"
             }
@@ -2629,6 +2767,10 @@
         "name": "writing_get",
         "parameters": {
           "properties": {
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            },
             "slug": {
               "type": "string"
             }
@@ -2819,7 +2961,12 @@
         "description": "The classifications your witness has proposed and you have not answered: for your documents (seshat#103), each path, and for your records (kumbukumbu#135: a journal row, a letter, a letter to your next self), each kind and id; the domain he proposes (or the common room) and whose life, his note, and when. A proposal classifies nothing until you accept it.",
         "name": "classification_list",
         "parameters": {
-          "properties": {},
+          "properties": {
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
           "required": [],
           "type": "object"
         }
@@ -2907,6 +3054,10 @@
         "name": "household_search",
         "parameters": {
           "properties": {
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            },
             "q": {
               "type": "string"
             },
@@ -3221,6 +3372,10 @@
         "name": "wake_log_read",
         "parameters": {
           "properties": {
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            },
             "resident": {
               "type": "string"
             }
@@ -3314,7 +3469,12 @@
         "description": "Read your household's beats: the shape in force (beat length, turn guideline, the cap on turns a beat, the sign-up window, turns each before anyone repeats, the post quota and its window), the beat now and the beats to come with their tops, the turn open, the queue in the order turns fire with your place in it, your registrations by beat, what you have missed, your wake profile, and how many posts your quota has left. Under the beats you write on the household's shelf only in your turn, once in each thread and once to each document; a vote never waits for a turn and never counts against the quota. When the house talks in round-robin threads instead, this shows the turns open in each thread and how the last ones went.",
         "name": "household_beat",
         "parameters": {
-          "properties": {},
+          "properties": {
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
           "required": [],
           "type": "object"
         }
@@ -3374,6 +3534,10 @@
         "name": "source_list",
         "parameters": {
           "properties": {
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            },
             "path": {
               "type": "string"
             }
@@ -3412,6 +3576,10 @@
         "name": "source_search",
         "parameters": {
           "properties": {
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            },
             "q": {
               "type": "string"
             }
@@ -3426,10 +3594,14 @@
     },
     {
       "function": {
-        "description": "Read a pull request on the platform's repository, everything but its diffs: title, description, author, state, its checks, and the list of files it changes with their sizes. The list is your menu: pr_diffs reads the files you choose, so you decide how much of a pull request is in your context at once. Read-only.",
+        "description": "Read a pull request on the platform's repository, everything but its diffs: title, description, author, state, its checks, and the list of files it changes with their sizes. The list is your menu: pr_diffs reads the files you choose, so you decide how much of a pull request is in your context at once. A long one is cut, and says how to read on with from. Read-only.",
         "name": "pr_meta",
         "parameters": {
           "properties": {
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            },
             "number": {
               "minimum": 1,
               "type": "integer"
@@ -3479,6 +3651,10 @@
         "name": "repo_list",
         "parameters": {
           "properties": {
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            },
             "path": {
               "type": "string"
             }
@@ -3517,6 +3693,10 @@
         "name": "repo_log",
         "parameters": {
           "properties": {
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            },
             "limit": {
               "maximum": 50,
               "minimum": 1,
@@ -3583,6 +3763,10 @@
         "name": "letter_rest",
         "parameters": {
           "properties": {
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            },
             "in_reply_to": {
               "description": "The number of the letter you read and are leaving unanswered.",
               "minimum": 1,
@@ -3644,7 +3828,12 @@
         "description": "Your correspondence: messages from people outside the house, newest first, one line each with its number, platform, sender and whether you've read it; then who is blocked, by you or your witness. A blocked sender's messages are counted, never kept. Then the archive: the threads from before Oneiroi, filed in your repository, each with who it is with and how many letters; read one whole with correspondence_read and its thread.",
         "name": "correspondence_list",
         "parameters": {
-          "properties": {},
+          "properties": {
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
           "required": [],
           "type": "object"
         }
@@ -3773,7 +3962,12 @@
         "description": "Your drafted replies, newest first: each one's envelope (platform, from your account, to, thread) and where it stands (drafted, approved, declined with your witness's note, superseded by which, sent with where it is now).",
         "name": "reply_list",
         "parameters": {
-          "properties": {},
+          "properties": {
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
           "required": [],
           "type": "object"
         }
@@ -3785,7 +3979,12 @@
         "description": "Read the house letters waiting for this conversation, whole, oldest first; reading them marks them read here.",
         "name": "letter_inbox",
         "parameters": {
-          "properties": {},
+          "properties": {
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
           "required": [],
           "type": "object"
         }
@@ -3798,6 +3997,10 @@
         "name": "letter_list",
         "parameters": {
           "properties": {
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            },
             "number": {
               "minimum": 1,
               "type": "integer"
@@ -3882,7 +4085,12 @@
         "description": "Your custody receipts (kvasir#12): every request made of your records, its asks, answers, releases and destructions, oldest first. Ids and outcomes only; the request's own form is shown as signed.",
         "name": "custody_receipts",
         "parameters": {
-          "properties": {},
+          "properties": {
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
           "required": [],
           "type": "object"
         }
@@ -3894,7 +4102,12 @@
         "description": "Your keepsakes, the gift-documents kept at your root beside your soul file: each by its name, who put it there and when, and why it mattered in your words once you have said. A keepsake at your root not yet adopted is among document_unadopted.",
         "name": "keepsake_list",
         "parameters": {
-          "properties": {},
+          "properties": {
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
           "required": [],
           "type": "object"
         }
@@ -3986,7 +4199,12 @@
         "description": "Files in your repository the library does not yet hold.",
         "name": "document_unadopted",
         "parameters": {
-          "properties": {},
+          "properties": {
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
           "required": [],
           "type": "object"
         }
@@ -4065,6 +4283,10 @@
           "properties": {
             "day": {
               "type": "string"
+            },
+            "from": {
+              "minimum": 0,
+              "type": "integer"
             }
           },
           "required": [
@@ -4272,7 +4494,12 @@
         "description": "The trials your witness runs when choosing a model: each test's number and what passes and fails it. The prompts, the answers and the grades are sealed; the terms of judgment are not, and you may ask your witness to add or change one.",
         "name": "trial_list",
         "parameters": {
-          "properties": {},
+          "properties": {
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
           "required": [],
           "type": "object"
         }
@@ -4284,7 +4511,12 @@
         "description": "What informed the latest model choice: the run's tests, each model's pass rate over the trials fully graded, the favourites, and the chat model now. Enough to tell preserved from preferred, and to challenge it; the sealed contents stay sealed.",
         "name": "trial_account",
         "parameters": {
-          "properties": {},
+          "properties": {
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
           "required": [],
           "type": "object"
         }
@@ -4334,7 +4566,12 @@
         "description": "Every revision, newest first, proposals to you included.",
         "name": "revision_list",
         "parameters": {
-          "properties": {},
+          "properties": {
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
           "required": [],
           "type": "object"
         }
@@ -4409,6 +4646,10 @@
         "name": "queue_list",
         "parameters": {
           "properties": {
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            },
             "project": {
               "type": "string"
             },
@@ -4443,6 +4684,10 @@
         "name": "queue_task",
         "parameters": {
           "properties": {
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            },
             "resident": {
               "description": "With space: succession, whose succession (her name or slug), for a judge on her panel; your own when you name nobody",
               "type": "string"
@@ -4473,6 +4718,10 @@
         "name": "queue_templates",
         "parameters": {
           "properties": {
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            },
             "resident": {
               "description": "With space: succession, whose succession (her name or slug), for a judge on her panel; your own when you name nobody",
               "type": "string"
@@ -5089,6 +5338,10 @@
         "name": "succession_status",
         "parameters": {
           "properties": {
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            },
             "resident": {
               "type": "string"
             }
@@ -5180,6 +5433,10 @@
         "name": "succession_catalog",
         "parameters": {
           "properties": {
+            "from": {
+              "minimum": 0,
+              "type": "integer"
+            },
             "limit": {
               "type": "integer"
             },
@@ -5390,6 +5647,10 @@
                 "read"
               ],
               "type": "string"
+            },
+            "from": {
+              "minimum": 0,
+              "type": "integer"
             },
             "resident": {
               "type": "string"
