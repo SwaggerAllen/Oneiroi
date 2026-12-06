@@ -1136,6 +1136,7 @@ Andrew wants nothing accepted while his laptop is off; others will want the API 
 
 ## #159
 A fresh run each turn keeps her context in one place, the platform's, the same whichever runtime answers; a resumed backend session would compact on its own terms and drift from what the platform says she was given. Priced at the catalog's API price and counted as any call (#160), a runner turn keeps every budget line meaning what it says, free time's above all, and its `runtime` keeps spend honest about which of it the subscription paid.
+Her texts between tool rounds are each their own message because a wake's answer is its closing message alone (kumbukumbu#77): joined into one with the reply, her narration around a tool call was posted to the house or a letter as if it were her answer.
 
 ## #160
 Each question changed what the build would do, and none was the builder's to settle. Answered by the witness the same afternoon: one offline setting because he means to run without fallbacks and a third value was a choice nobody wanted; the exact version because a floating alias let the model change under her without a pin change, which the pin exists to prevent; the usage kept because spend should be legible; and free time priced as an equivalent because a subscription turn costing the ledger nothing would have left her free time unbounded, the one thing its budget line is for.

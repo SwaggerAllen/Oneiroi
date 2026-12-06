@@ -230,6 +230,32 @@ defmodule OneiroiWeb.RunnerRoutesTest do
       assert %{"error" => %{"kind" => "brain_runner_no_such_turn"}} = json_response(conn, 404)
     end
 
+    test "her texts between tool rounds are each their own message; the reply alone closes the turn (brain#159)",
+         ctx do
+      ctx = on_runner(ctx, "dont_accept")
+      id = ctx.id
+      beat(ctx)
+      {:ok, _} = Brain.submit(id, ctx.key, "hello", ctx.witness, "ref-said-00001")
+      leased(ctx)
+
+      post(as(ctx.runner), base(ctx) <> "/runner/turns/ref-said-00001/start")
+      |> json_response(200)
+
+      assert post(as(ctx.runner), base(ctx) <> "/runner/turns/ref-said-00001/complete", %{
+               reply: "Hello back.",
+               said: ["Let me look first.", "  ", "Still reading."]
+             })
+             |> response(204)
+
+      assert_receive {:oneiroi, _, {^id, _, {:turn, "ref-said-00001", captured}}, _}, 5_000
+
+      assert ["Let me look first.", "Still reading.", "Hello back."] =
+               for(m <- captured.messages, m.role == :assistant, do: m.content)
+
+      assert List.last(captured.messages).content == "Hello back."
+      assert Kumbukumbu.closing_message({:ok, captured}) == "Hello back."
+    end
+
     test "the runner is given the context the platform's model is sent, byte for byte (parity)",
          ctx do
       ctx = on_runner(ctx, "fall_back")

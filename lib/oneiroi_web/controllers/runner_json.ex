@@ -203,7 +203,8 @@ defmodule OneiroiWeb.RunnerJSON do
         said: %Schema{
           type: :array,
           items: %Schema{type: :string},
-          description: "her earlier texts in the turn, between tool rounds, in order"
+          description:
+            "her earlier texts in the turn, between tool rounds, in order, each captured as a message of its own before the reply (brain#159)"
         },
         stopped: %Schema{
           type: :string,
