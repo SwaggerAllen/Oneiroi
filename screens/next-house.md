@@ -384,18 +384,24 @@ browser's back steps through: `task/<n>`, `task/<n>/act/<id>`,
   polls but a running backfill's status (sunna#87).
 - A resident's Work card in Settings shows her line (what it runs, why
   it rests, its runs, care) and links here (sunna#86, #102).
-- **Not built yet** (proposed by the decision transfer in PR #187): the
-  template editor's types gaining `decision-transfer` (sunna#153) and
-  `question` (sunna#157), and its holders offered as roles resolved at
-  opening, the reviewing resident chosen there (sunna#150); a task's page
-  naming its frozen proposal's pin and the successor documents
-  (sunna#152) and a migrated task's class note (sunna#159); an
-  activity's way to ask a question, for its holder, the owner or a
-  witness, naming the answerer and the decision needed, the step left as
-  it was, and the answer as the question's finish, sent back to the
-  asking step's holder and onto its record (sunna#157); a task's release step,
-  saying it waits on the release until main contains its work
-  (sunna#161), and a review's destination offering staging.
+- **The behavior-led flow** (sunna#150 to sunna#161): the template
+  editor offers `decision-transfer` and `release` among its types, and a
+  role still to choose reads as the role the task resolves at opening
+  (the reviewing resident: a resident other than the author, chosen
+  there). A task's page names its frozen proposal's pin and the successor
+  documents once the transfer is done, and where an adjacent task was
+  found (sunna#152, #156); its owner or a witness adds a note to it under
+  its history, which moves nothing (sunna#159). An activity's page lists
+  the questions asked beside it with their answers, and its holder, the
+  task's owner or a witness asks one there while it is in the open layer,
+  naming the answerer and the decision needed (sunna#157). A question's
+  page says what it asks and that its answerer finishes it with the
+  answer as its note; a release's says it waits on the release into main
+  and is never finished by hand, and its card reads "waits on the release
+  into main" (sunna#161).
+- **Not built:** choosing the reviewing resident and the other roles in a
+  form at opening (the API takes `roles`; the open-task form passes none);
+  a migrated task's class as a choice rather than a note's words.
 
 ## The document screen
 

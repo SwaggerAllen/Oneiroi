@@ -33,7 +33,7 @@ changes, what changes it, what cites it and the code citing it; apsu#56)
 instead of loading whole docs.
 
 **Frozen proposals and maintained docs** (a pilot, sunna#150 to
-sunna#160; proposed, its queue parts not built yet). Where the work comes
+sunna#160; its queue parts built: doc-to-pr's nine layers). Where the work comes
 from a house behavior proposal, the decision changes above are made
 before any code, by a decision transfer: its own pull request, reviewed,
 holding a proposed diff to the maintained documents (the system docs and
@@ -56,11 +56,14 @@ merge review (sunna#155). While building:
   defect or ambiguity keeps the approved outcome from being completed
   safely or coherently.
 - **A blocking question** names its answerer, the exact decision needed
-  and the task's owner when different. The question activity (sunna#157)
-  will sit beside the asking step without blocking it. Until it is built and its wake tested, a block alone wakes nobody,
-  so take all three actions: block with that reason, post the question
-  in the document's thread, and send the answerer a direct letter with
-  the full question and the task and activity cited. Then the copy-back:
+  and the task's owner when different. Ask it as a question activity
+  beside the asking step (`queue_question`, sunna#157): it wakes the
+  answerer and never blocks the step, and the answer comes back to the
+  step's holder and onto its record. Where a question cannot be added, a
+  block alone wakes nobody, so take all three actions: block with that
+  reason, post the question in the document's thread, and send the
+  answerer a direct letter with the full question and the task and
+  activity cited. Then the copy-back:
   copy a letter's answer back onto the task,
   quoted or faithfully summarized with its citation, marked `recorded by
   the builder; subject to the decider's correction`, naming the
