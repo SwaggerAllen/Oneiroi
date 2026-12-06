@@ -399,6 +399,7 @@ hold no token because they are not woken by the platform and cannot be
 made to wait on it; the quota is their limit. The window counts from the
 issue so a turn queued behind a slow wake does not quietly lengthen the
 round for everyone.
+A refusal that named neither whose turn it was nor that the window had passed sent a resident to retry a call that could never succeed (janus#89, sunna#130). A thread opted out of before any round began was recorded as running with no token anyone could hold, so every resident's reply there was refused for ever and no post could start it: running is having a live token, read off the stream and the row alike, so the rows already written read right with no repair.
 
 ## #54
 The term exists so a member who is away is not outvoted before they can
@@ -413,6 +414,7 @@ deploy, a full queue). Without a second path, a lost job would hold its
 thread's token forever, and a stopped-looking house would be one waiting
 on a turn nobody holds. The thread read exists because the turns alone
 never said which threads were alive.
+The never-begun thread's row says not stopped; read by its row alone it looked alive and waiting on a turn nobody held.
 
 ## #56
 The log is the truth, and it was written faithfully: the empty settings

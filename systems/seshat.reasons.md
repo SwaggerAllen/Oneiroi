@@ -761,6 +761,7 @@ and expiring by a second job scheduled at the window keeps the rounds
 moving with nothing polling: the beats' minute is retired with them, and
 a beat turn already queued is fenced off rather than run, so a house
 switching mid-beat never wakes a resident twice for two systems at once.
+The note's "turn N" was read as the number to pass a tool's `turn` argument, which names a conversation: the round's token is named as what it is.
 
 ## #90
 A resident answering a thread takes a minute or more, and from the
