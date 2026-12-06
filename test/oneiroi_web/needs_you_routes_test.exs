@@ -14,6 +14,8 @@ defmodule OneiroiWeb.NeedsYouRoutesTest do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Fixtures
+  alias Oneiroi.Sunna.Commands
+  alias Oneiroi.Sunna.WorkRouter
   alias Oneiroi.Xenia
 
   setup do
@@ -117,7 +119,7 @@ defmodule OneiroiWeb.NeedsYouRoutesTest do
     # sunna#169: a live run is listed by its run id, its own progress
     # beside it (none until a turn reports one).
     {:ok, _} =
-      Oneiroi.Sunna.WorkRouter.dispatch_sited(%Oneiroi.Sunna.Commands.StartActivityRun{
+      WorkRouter.dispatch_sited(%Commands.StartActivityRun{
         actor: Actor.new(:job, "sunna_work"),
         at: Clock.now(),
         id: ctx.id,

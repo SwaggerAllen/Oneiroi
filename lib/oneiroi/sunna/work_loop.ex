@@ -33,6 +33,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events
   alias Oneiroi.Sunna.FreeTimeRuns
+  alias Oneiroi.Sunna.Projectors
   alias Oneiroi.Sunna.QueueGuidance
   alias Oneiroi.Sunna.QueueReads
   alias Oneiroi.Sunna.Queues
@@ -463,20 +464,29 @@ defmodule Oneiroi.Sunna.WorkLoop do
 
     case WorkDecision.decide(facts(resident_id, state, live, passed)) do
       {:start, card} ->
-        case start_or_pass(resident_id, card) do
-          {:started, act} -> fill(resident_id, passed, started ++ [act])
-          {:passed, _act} = passed_on when started == [] -> passed_on
-          {:passed, _act} -> fill(resident_id, passed, started)
-          :next -> fill(resident_id, MapSet.put(passed, card.act), started)
-          {:refused, reason} -> settle(resident_id, {:rest, reason}, live, started)
-          other when started == [] -> other
-          _other -> claimed(started)
-        end
+        filled(resident_id, card, start_or_pass(resident_id, card), live, passed, started)
 
       action ->
         settle(resident_id, action, live, started)
     end
   end
+
+  # One claim's outcome: the next place filled, the activity passed over,
+  # or the check settled.
+  defp filled(id, _card, {:started, act}, _live, passed, started),
+    do: fill(id, passed, started ++ [act])
+
+  defp filled(_id, _card, {:passed, _act} = passed_on, _live, _passed, []), do: passed_on
+  defp filled(id, _card, {:passed, _act}, _live, passed, started), do: fill(id, passed, started)
+
+  defp filled(id, card, :next, _live, passed, started),
+    do: fill(id, MapSet.put(passed, card.act), started)
+
+  defp filled(id, _card, {:refused, reason}, live, _passed, started),
+    do: settle(id, {:rest, reason}, live, started)
+
+  defp filled(_id, _card, other, _live, _passed, []), do: other
+  defp filled(_id, _card, _other, _live, _passed, started), do: claimed(started)
 
   defp claimed([act]), do: {:started, act}
   defp claimed(acts), do: {:started, acts}
@@ -1214,7 +1224,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
     state = Scope.resident(resident_id, fn -> Store.work_line() end)
     cuts = (state && state.cuts) || %{}
 
-    case cuts[Oneiroi.Sunna.Projectors.Work.cut_key(h, act)] do
+    case cuts[Projectors.Work.cut_key(h, act)] do
       %{"key" => key, "since" => since, "at" => at} when is_binary(key) ->
         cut_words(key, instant(since), instant(at))
 

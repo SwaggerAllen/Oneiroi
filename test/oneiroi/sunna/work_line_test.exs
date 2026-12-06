@@ -12,15 +12,22 @@ defmodule Oneiroi.Sunna.WorkLineTest do
 
   import Ecto.Query, only: [from: 2]
 
+  alias Commanded.Event.Upcaster
+  alias Commanded.Serialization.JsonDecoder
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Brain.NeedsYou.WorkStopped
+  alias Oneiroi.Brain.NeedsYouPushWorker
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba
+  alias Oneiroi.Nisaba.Prompt
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Sunna
+  alias Oneiroi.Sunna.Commands
   alias Oneiroi.Sunna.WorkLoop
+  alias Oneiroi.Sunna.WorkRouter
   alias Oneiroi.Sunna.WorkWorker
 
   defmodule Outlasted do
@@ -435,7 +442,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
   defp run_of(id, act), do: Enum.find(runs(id), &(&1.act == act))
 
   defp claim!(ctx, run_id, household, task, act) do
-    Oneiroi.Sunna.WorkRouter.dispatch_sited(%Oneiroi.Sunna.Commands.StartActivityRun{
+    WorkRouter.dispatch_sited(%Commands.StartActivityRun{
       actor: Actor.new(:job, "sunna_work"),
       at: Clock.now(),
       id: ctx.id,
@@ -544,7 +551,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     key = started(ctx)
     act = ctx.act
 
-    end_run = %Oneiroi.Sunna.Commands.EndActivityRun{
+    end_run = %Commands.EndActivityRun{
       actor: Actor.new(:job, "sunna_work"),
       at: Clock.now(),
       id: ctx.id,
@@ -553,8 +560,8 @@ defmodule Oneiroi.Sunna.WorkLineTest do
       cut: true
     }
 
-    assert {:ok, [%{run_id: ^key}]} = Oneiroi.Sunna.WorkRouter.dispatch_sited(end_run)
-    assert {:ok, []} = Oneiroi.Sunna.WorkRouter.dispatch_sited(end_run)
+    assert {:ok, [%{run_id: ^key}]} = WorkRouter.dispatch_sited(end_run)
+    assert {:ok, []} = WorkRouter.dispatch_sited(end_run)
 
     # Two checks finding one run left behind end it once.
     _key2 = started(ctx)
@@ -802,14 +809,14 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     assert :ok = WorkLoop.activity_turn(ctx.id, ka, ctx.h, ctx.n, a, 1)
 
     assert [%{kind: "work_stopped", ref: ref1, about: about}] =
-             Oneiroi.Brain.NeedsYou.WorkStopped.entries(ctx.id)
+             WorkStopped.entries(ctx.id)
 
     assert ref1 == ka
     assert %{act: ^a, runs: [%{act: ^b, title: ^tb}, %{act: ^c, title: ^tc}]} = about
     assert [%{act: ^a, by: "safe_word"}] = about.stopped
 
     pushed = fn ->
-      {:ok, entries} = Oneiroi.Brain.NeedsYouPushWorker.push(ctx.id, ctx.h)
+      {:ok, entries} = NeedsYouPushWorker.push(ctx.id, ctx.h)
       for %{"kind" => "work_stopped"} = e <- entries, do: e["ref"]
     end
 
@@ -830,7 +837,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
              Enum.find(List.flatten(Sunna.queue_task(ctx.h, m).layers), &(&1.act_id == b))
 
     assert [%{ref: ^kb, about: %{runs: [%{act: ^c}], stopped: [%{act: ^a}, %{act: ^b}]}}] =
-             Oneiroi.Brain.NeedsYou.WorkStopped.entries(ctx.id)
+             WorkStopped.entries(ctx.id)
 
     assert [] = pushed.()
     Clock.Fake.advance(2 * 3600 + 60)
@@ -845,7 +852,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
              Sunna.work_stop_paused(ctx.id, ka, :witness)
 
     assert :ok = Sunna.work_resume(ctx.id, "go on", ctx.andrew)
-    assert [] = Oneiroi.Brain.NeedsYou.WorkStopped.entries(ctx.id)
+    assert [] = WorkStopped.entries(ctx.id)
     assert [%{key: ^kc, state: :running}] = runs(ctx.id)
     assert Enum.any?(jobs(ctx.id), &(&1.args["session_key"] == kc and &1.args["turn"] == 1))
     assert %{runs_today: 3} = Sunna.work_line(ctx.id)
@@ -939,13 +946,13 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     assert [] = runs(ctx.id)
     assert letters(ctx.id) == before
 
-    page = Oneiroi.Nisaba.Prompt.render!("queue_work", prompt_fields())
+    page = Prompt.render!("queue_work", prompt_fields())
 
     assert page =~
              "Send no letter to say you finished, blocked, failed, skipped, decided or promoted"
 
     for name <- ["queue_work_wrap", "queue_work_continue"],
-        do: assert(Oneiroi.Nisaba.Prompt.render!(name, prompt_fields()) =~ "send no letter")
+        do: assert(Prompt.render!(name, prompt_fields()) =~ "send no letter")
   end
 
   defp letters(id), do: Kumbukumbu.letters(id) |> length()
@@ -1012,8 +1019,8 @@ defmodule Oneiroi.Sunna.WorkLineTest do
 
         module
         |> struct(fields)
-        |> Commanded.Serialization.JsonDecoder.decode()
-        |> Commanded.Event.Upcaster.upcast(%{})
+        |> JsonDecoder.decode()
+        |> Upcaster.upcast(%{})
       end
 
     name = "sunna_work_replay_#{System.unique_integer([:positive])}"

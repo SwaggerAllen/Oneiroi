@@ -30,26 +30,8 @@ defmodule Oneiroi.Sunna.Work do
   # claims one is refused; the household's count is taken under its lock
   # at the command's edge (`WorkLoop`).
   def execute(%__MODULE__{} = s, %Commands.StartActivityRun{} = c) do
-    cond do
-      Enum.any?(s.runs, fn {_id, r} -> r.household == c.household and r.act == c.act end) ->
-        {:error, Error.new(:sunna_work_claim_activity_live, :sunna_work_claim_activity_live)}
-
-      Enum.any?(s.runs, fn {_id, r} -> r.household == c.household and r.task == c.task end) ->
-        {:error, Error.new(:sunna_work_claim_task_live, :sunna_work_claim_task_live)}
-
-      map_size(s.runs) >= places(s, c.ceiling) ->
-        {:error, Error.new(:sunna_work_claim_runs_full, :sunna_work_claim_runs_full)}
-
-      is_integer(c.household_max) and (c.household_live || 0) >= c.household_max ->
-        {:error,
-         Error.new(:sunna_work_claim_household_full, :sunna_work_claim_household_full,
-           household_max: c.household_max
-         )}
-
-      is_integer(c.day_cap) and s.run_day == c.day and s.day_runs >= c.day_cap ->
-        {:error, Error.new(:sunna_work_claim_day_spent, :sunna_work_claim_day_spent)}
-
-      true ->
+    case claim_refusal(s, c) do
+      nil ->
         %Events.ActivityRunStarted{
           actor: c.actor,
           at: c.at,
@@ -61,6 +43,9 @@ defmodule Oneiroi.Sunna.Work do
           session_key: c.session_key,
           day: c.day
         }
+
+      %Error{} = error ->
+        {:error, error}
     end
   end
 
@@ -274,6 +259,43 @@ defmodule Oneiroi.Sunna.Work do
   def apply(%__MODULE__{} = s, %Events.WorkResumed{}), do: %{s | rested: nil}
 
   # Her places (sunna#162): her N, never above the platform's ceiling.
+  # The check that refuses a claim, in order, or nil.
+  defp claim_refusal(s, c) do
+    cond do
+      holds?(s, c, :act) ->
+        Error.new(:sunna_work_claim_activity_live, :sunna_work_claim_activity_live)
+
+      holds?(s, c, :task) ->
+        Error.new(:sunna_work_claim_task_live, :sunna_work_claim_task_live)
+
+      map_size(s.runs) >= places(s, c.ceiling) ->
+        Error.new(:sunna_work_claim_runs_full, :sunna_work_claim_runs_full)
+
+      household_full?(c) ->
+        Error.new(:sunna_work_claim_household_full, :sunna_work_claim_household_full,
+          household_max: c.household_max
+        )
+
+      day_spent?(s, c) ->
+        Error.new(:sunna_work_claim_day_spent, :sunna_work_claim_day_spent)
+
+      true ->
+        nil
+    end
+  end
+
+  defp holds?(s, c, field),
+    do:
+      Enum.any?(s.runs, fn {_id, r} ->
+        r.household == c.household and Map.get(r, field) == Map.get(c, field)
+      end)
+
+  defp household_full?(c),
+    do: is_integer(c.household_max) and (c.household_live || 0) >= c.household_max
+
+  defp day_spent?(s, c),
+    do: is_integer(c.day_cap) and s.run_day == c.day and s.day_runs >= c.day_cap
+
   defp places(%__MODULE__{parallel: n}, ceiling) when is_integer(ceiling), do: min(n, ceiling)
   defp places(%__MODULE__{parallel: n}, _ceiling), do: n
 
