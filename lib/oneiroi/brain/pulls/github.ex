@@ -2,7 +2,9 @@ defmodule Oneiroi.Brain.Pulls.GitHub do
   @moduledoc """
   The pull requests port on GitHub's REST API (brain#71): reads only,
   with the token it is handed (the witness's, gaia#24, else `BRAIN_GITHUB_TOKEN`) (a higher rate limit; the platform's
-  repository is public, so none is needed).
+  repository is public, so none is needed). A failed read is refused by
+  what GitHub said (brain#168): the token refused, the rate limit with
+  its reset, no answer, or the status named.
   """
   @behaviour Oneiroi.Brain.Pulls
 
@@ -56,19 +58,76 @@ defmodule Oneiroi.Brain.Pulls.GitHub do
            retry: false,
            receive_timeout: 15_000
          ) do
-      {:ok, %{status: 200, body: body}} ->
-        {:ok, body}
-
-      {:ok, %{status: 404}} ->
-        {:error, Error.new(:brain_pulls_absent, :brain_pulls_github_not_found)}
-
-      {:ok, %{status: status}} ->
-        {:error, Error.new(:brain_pulls_failed, :brain_pulls_github_status, status: status)}
-
-      {:error, exception} ->
-        {:error, Error.caught(:brain_pulls_failed, :brain_pulls_github_transport, exception)}
+      {:ok, %{status: 200, body: body}} -> {:ok, body}
+      {:ok, response} -> {:error, refusal(response, token)}
+      {:error, exception} -> {:error, unanswered(exception)}
     end
   end
+
+  @doc false
+  # Public for the fake and the test: what GitHub's answer says failed
+  # (brain#168), one kind a check, so the refusal names it.
+  def refusal(%{status: 404}, _token),
+    do: Error.new(:brain_pulls_absent, :brain_pulls_github_not_found)
+
+  def refusal(%{status: 401}, token) do
+    if token?(token),
+      do: Error.new(:brain_pulls_token_refused, :brain_pulls_github_unauthorized, status: 401),
+      else:
+        Error.new(:brain_pulls_status, :brain_pulls_github_unauthorized_anonymous, status: 401)
+  end
+
+  def refusal(%{status: status} = response, token) when status in [403, 429] do
+    if rate_limited?(response) do
+      Error.new(:brain_pulls_rate_limited, :brain_pulls_github_rate_limited,
+        status: status,
+        reset: reset(response),
+        anonymous: not token?(token)
+      )
+    else
+      Error.new(:brain_pulls_status, :brain_pulls_github_forbidden, status: status)
+    end
+  end
+
+  def refusal(%{status: status}, _token),
+    do: Error.new(:brain_pulls_status, :brain_pulls_github_status, status: status)
+
+  @doc false
+  # Public for the fake: no answer at all, the connection or the wait.
+  def unanswered(exception),
+    do: Error.caught(:brain_pulls_failed, :brain_pulls_github_transport, exception)
+
+  # GitHub's primary limit says none remain; its secondary limit says so
+  # in its message, sometimes with a retry-after instead.
+  defp rate_limited?(response) do
+    header(response, "x-ratelimit-remaining") == "0" or
+      header(response, "retry-after") != nil or
+      String.contains?(String.downcase(message(response)), "rate limit")
+  end
+
+  defp reset(response) do
+    with value when is_binary(value) <- header(response, "x-ratelimit-reset"),
+         {seconds, ""} <- Integer.parse(value),
+         {:ok, at} <- DateTime.from_unix(seconds) do
+      DateTime.to_iso8601(at)
+    else
+      _none -> nil
+    end
+  end
+
+  defp header(%{headers: headers}, name) when is_map(headers),
+    do: headers |> Map.get(name, []) |> List.wrap() |> List.first()
+
+  defp header(_response, _name), do: nil
+
+  defp message(%{body: %{"message" => message}}) when is_binary(message), do: message
+  defp message(_response), do: ""
+
+  defp token?(token), do: match?(value when is_binary(value) and value != "", unwrapped(token))
+
+  defp unwrapped(%Secret{} = token), do: Secret.unwrap(token)
+  defp unwrapped(token) when is_binary(token), do: token
+  defp unwrapped(_none), do: nil
 
   @doc false
   # Public for its test: an unset token reads anonymously (brain#85).
@@ -81,7 +140,7 @@ defmodule Oneiroi.Brain.Pulls.GitHub do
 
     # An unset optional secret arrives wrapped around nothing: a read with
     # no token is an anonymous read, never a crash (brain#85).
-    case token && Secret.unwrap(token) do
+    case unwrapped(token) do
       value when is_binary(value) and value != "" ->
         [{"authorization", "Bearer " <> value} | base]
 

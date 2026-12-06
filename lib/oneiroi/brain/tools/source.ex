@@ -40,8 +40,8 @@ defmodule Oneiroi.Brain.Tools.Source do
       ),
       spec(
         "pr_meta",
-        "Read a pull request on the platform's repository, everything but its diffs: title, description, author, state, its checks, and the list of files it changes with their sizes. The list is your menu: pr_diffs reads the files you choose, so you decide how much of a pull request is in your context at once. Read-only.",
-        %{number: %{type: "integer", minimum: 1}},
+        "Read a pull request on the platform's repository, everything but its diffs: title, description, author, state, its checks, and the list of files it changes with their sizes. The list is your menu: pr_diffs reads the files you choose, so you decide how much of a pull request is in your context at once. A long one is cut, and says how to read on with from. Read-only.",
+        %{number: %{type: "integer", minimum: 1}, from: %{type: "integer", minimum: 0}},
         [:number],
         kind: :read
       ),
@@ -94,7 +94,9 @@ defmodule Oneiroi.Brain.Tools.Source do
   # The platform's pull requests (brain#71): the meta and its file list,
   # then only the diffs she names.
   def call("pr_meta", args, turn) do
-    with {:ok, text} <- Pulls.meta(args["number"], witness_github(turn.resident_id)), do: text
+    with {:ok, from} <- offset(args["from"]),
+         {:ok, text} <- Pulls.meta(args["number"], from, witness_github(turn.resident_id)),
+         do: text
   end
 
   def call("pr_diffs", args, turn) do

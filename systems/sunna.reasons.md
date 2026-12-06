@@ -897,3 +897,9 @@ Several runs each writing to her chat would wake her for every letter, under gua
 
 ## #169
 A view that reads one running run would show two runs as one, or one task's earlier run as its later one, and a lever that acts on the line's one run would act on the wrong run. Naming each run by its id wherever it is shown or acted on is what keeps several apart. Replaying old streams as the one run they were keeps the history whole and the deploy quiet.
+
+## #170
+A run is there to move its activity, and a decision is that move, but the line learned the activity had moved only when the turn that decided it ended. Inside that turn the line still said it ran the review, the review itself had gone back to waiting, and a finish of it was refused: a reviewer told the run was live and her review not finishable reasonably tried to close it another way, and a block was the one move left, which outlived the rework and kept her second review from opening. Ending the run where the decision is recorded makes the line and the queue agree at once, and saying in the tool's answer that the decision is the whole move removes the reason to reach for anything after it. The count is of runs with nothing moving, and a decision moves the review, so its count starts over wherever it is made. A block stays a person's word through the rework, because the platform cannot tell whether its reason still holds; a reopen is one move for whoever reads it.
+
+## #171
+A review approved and awaiting its merge stays active so the house can see what it waits on, but nothing its holder can do settles it: the merge is a person's on GitHub and the platform reads it. Run as hers, every run ended where it began, her finish refused, until the line blocked it out of runs.

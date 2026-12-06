@@ -172,4 +172,174 @@ defmodule Oneiroi.Brain.PullsTest do
 
     assert log =~ "brain_tools_run_raised" or log =~ "raised before it ran"
   end
+
+  describe "a failed read names what failed, and a refused witness token falls back (brain#168)" do
+    alias Oneiroi.Config.Secret
+
+    defp logged(fun), do: ExUnit.CaptureLog.with_log([level: :warning], fun)
+
+    test "each failure is its own refusal, logged with its status and site, never the token" do
+      # GitHub's primary limit: none remain, the reset in epoch seconds.
+      Fake.fail(70, %{
+        status: 403,
+        headers: %{"x-ratelimit-remaining" => ["0"], "x-ratelimit-reset" => ["1796601600"]},
+        body: %{"message" => "API rate limit exceeded for 203.0.113.7."}
+      })
+
+      {out, log} = logged(fn -> run("pr_meta", %{number: 70}) end)
+
+      assert out =~
+               "Not done: GitHub rate-limited this anonymous read (status 403), until 2026-12-"
+
+      assert out =~ "GitHub's rate limit refused the pull request read"
+      assert out =~ "raises it to 5,000"
+      assert log =~ "brain_pulls_rate_limited"
+      assert log =~ "brain_pulls_github_rate_limited"
+      assert log =~ "status 403"
+
+      # The secondary limit says so in its message alone; 429 is a limit too.
+      Fake.clear()
+
+      Fake.fail(70, %{
+        status: 403,
+        headers: %{},
+        body: %{"message" => "You have exceeded a secondary rate limit."}
+      })
+
+      assert run("pr_diffs", %{number: 70, files: ["a.ex"]}) =~
+               "GitHub rate-limited this anonymous read (status 403)."
+
+      Fake.clear()
+      Fake.fail(70, %{status: 429, headers: %{"retry-after" => ["60"]}, body: ""})
+
+      assert run("pr_meta", %{number: 70}) =~
+               "GitHub rate-limited this anonymous read (status 429)."
+
+      # A 403 that is no limit, and any other status, are named.
+      Fake.clear()
+      Fake.fail(70, %{status: 403, headers: %{}, body: %{"message" => "Resource not accessible"}})
+      assert run("pr_meta", %{number: 70}) =~ "Not done: GitHub answered status 403."
+
+      Fake.clear()
+      Fake.fail(70, %{status: 502, headers: %{}, body: ""})
+      {out, log} = logged(fn -> run("pr_meta", %{number: 70}) end)
+
+      assert out =~
+               "Not done: GitHub answered status 502. GitHub answered the pull request read with a status"
+
+      assert log =~ "brain_pulls_status" and log =~ "status 502"
+
+      # No answer at all.
+      Fake.clear()
+      Fake.fail(70, :timeout)
+      {out, log} = logged(fn -> run("pr_meta", %{number: 70}) end)
+
+      assert out =~
+               "Not done: GitHub did not answer the pull request read: the connection failed or timed out"
+
+      assert log =~ "brain_pulls_github_transport" and log =~ "status none"
+
+      # The platform's own token refused: named as the platform's, and
+      # nothing else to fall back on.
+      Fake.clear()
+      put_pull()
+      configure(%{{:brain, :github_token} => Secret.wrap("ghp_platform")})
+      Fake.refuse("ghp_platform")
+      {out, log} = logged(fn -> run("pr_meta", %{number: 70}) end)
+      assert out =~ "Not done: GitHub refused the platform's BRAIN_GITHUB_TOKEN (status 401)."
+      assert out =~ "The witness replaces his GitHub read token in settings"
+      assert log =~ "brain_pulls_token_refused" and log =~ "the platform's BRAIN_GITHUB_TOKEN"
+      refute log =~ "ghp_platform"
+    end
+
+    test "a refused witness token reads again without it, once, and the answer says so" do
+      witness = Process.get(:witness)
+      me = Oneiroi.Actor.new(:witness, witness.id)
+      :ok = Oneiroi.Gaia.store_github_token(witness.id, "ghp_expired", me)
+      Fake.refuse("ghp_expired")
+
+      {out, log} = logged(fn -> run("pr_meta", %{number: 70}) end)
+      assert out =~ "Pull request #70: House 30: the library by address"
+
+      assert out =~
+               "(GitHub refused the witness's GitHub read token, so this was read anonymously. He can replace it in settings, under Connections.)"
+
+      # Refused once, then the rest of the call without it.
+      assert Fake.tokens() == ["ghp_expired", nil, nil, nil]
+      assert log =~ "brain_pulls_token_refused" and log =~ "the witness's GitHub read token"
+      refute log =~ "ghp_expired"
+
+      # With the platform's token set, the read falls back to it.
+      Fake.clear()
+      put_pull()
+      Fake.refuse("ghp_expired")
+      configure(%{{:brain, :github_token} => Secret.wrap("ghp_platform")})
+
+      out = run("pr_diffs", %{number: 70, files: ["client/src/screens/library/Library.tsx"]})
+      assert out =~ "@@ client @@"
+      assert out =~ "so this was read with the platform's token."
+      assert Fake.tokens() == ["ghp_expired", "ghp_platform"]
+
+      # The fallback refused too: the refusal names the platform's token.
+      Fake.refuse("ghp_platform")
+
+      assert run("pr_meta", %{number: 70}) =~
+               "Not done: GitHub refused the platform's BRAIN_GITHUB_TOKEN"
+    end
+  end
+
+  describe "pr_meta pages by its own from (brain#168, brain#135)" do
+    test "a long meta is cut with the call that reads on, and a from past the end is refused" do
+      whole = run("pr_meta", %{number: 70})
+      [header, _] = String.split(whole, "\n", parts: 2)
+      "[pr_meta · from: 0 · next_from: end · total: " <> total = header
+      total = total |> String.trim_trailing(" characters]") |> String.to_integer()
+
+      configure(%{{:brain, :pulls_diff_chars} => 50})
+
+      first = run("pr_meta", %{number: 70})
+      assert first =~ "[pr_meta · from: 0 · next_from: 50 · total: #{total} characters]"
+      assert first =~ "Pull request #70"
+      refute first =~ "logo.png"
+      assert first =~ "The next page: pr_meta with number: 70, from: 50.)"
+
+      last = run("pr_meta", %{number: 70, from: total - 30})
+
+      assert last =~
+               "[pr_meta · from: #{total - 30} · next_from: end · total: #{total} characters]"
+
+      assert last =~ "logo.png"
+      refute last =~ "Not the end"
+
+      assert run("pr_meta", %{number: 70, from: total}) =~
+               "Not done: from #{total} is past the end of pull request #70's meta: it has #{total} characters"
+
+      assert run("pr_meta", %{number: 70, from: -1}) =~ "Not done: from -1 is not an offset"
+    end
+
+    test "every read the bound pages is offered the from its cut names" do
+      by_name = Map.new(Tools.definitions(), &{&1.function.name, &1.function.parameters})
+
+      for name <- ["pr_meta", "source_list", "queue_list", "repo_log"] do
+        assert %{from: %{type: "integer", minimum: 0}} = by_name[name].properties, name
+      end
+
+      # A write is offered no from it does not take.
+      refute Map.has_key?(by_name["letter_send"].properties, :from)
+    end
+  end
+
+  defp put_pull do
+    Fake.put(
+      70,
+      %{"title" => "t", "head" => %{"sha" => "abc"}},
+      [
+        %{
+          "filename" => "client/src/screens/library/Library.tsx",
+          "status" => "modified",
+          "patch" => "@@ client @@"
+        }
+      ]
+    )
+  end
 end
