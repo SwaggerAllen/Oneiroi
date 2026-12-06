@@ -11,13 +11,21 @@ defmodule Oneiroi.SimaQian.Repos.Gitea do
   is `sima_qian_gitea_unavailable`, and the write is refused (the
   witness, 2026-11-16). A repository missing on its first write is made
   (its organization, its readers) and the write tried once more.
+
+  A repository takes one write at a time from this node, and a write
+  Gitea refused only because its branch moved under it is sent again,
+  its files computed anew (sima-qian#87): Gitea pushes each change-files
+  call against the head it read as the call began, so two at once raced
+  and the slower was refused (2026-12-06).
   """
   @behaviour Oneiroi.SimaQian.Repos.Adapter
 
+  alias Oneiroi.Config
   alias Oneiroi.SimaQian.Error
   alias Oneiroi.SimaQian.Git
   alias Oneiroi.SimaQian.Gitea
   alias Oneiroi.SimaQian.GiteaQueue
+  alias Oneiroi.SimaQian.Repos.WriteLock
 
   @branch "main"
   @tree_page 1000
@@ -167,9 +175,10 @@ defmodule Oneiroi.SimaQian.Repos.Gitea do
   @impl true
   def graft(target, source, message, author) do
     with :ok <- moved(),
+         {:ok, located} <- Gitea.locate(target),
          {:ok, into} <- remote(target),
          {:ok, from} <- remote(source),
-         do: Git.graft(into, from, message, author)
+         do: locked(located, fn -> Git.graft(into, from, message, author) end)
   end
 
   defp remote(repo), do: Gitea.remote(repo)
@@ -177,8 +186,28 @@ defmodule Oneiroi.SimaQian.Repos.Gitea do
   @impl true
   def write(repo, changes, message, author) do
     with :ok <- moved(),
-         {:ok, {inst, org, name}} <- Gitea.locate(repo),
-         {:ok, files} <- files(repo, changes) do
+         {:ok, located} <- Gitea.locate(repo),
+         do:
+           locked(located, fn ->
+             write_held(repo, located, {changes, message, author}, 1, false)
+           end)
+  end
+
+  # One write at a time per repository from this node (sima-qian#87): the
+  # reads an `:any` change makes, the call, and a missing repository's
+  # making all inside, so the head the call is sent on is the one read.
+  defp locked(located, fun) do
+    case WriteLock.hold(located, Config.fetch!(:sima_qian, :write_wait_ms), fun) do
+      :busy -> {:error, Error.new(:sima_qian_repos_busy, :sima_qian_repos_gitea_write_wait)}
+      result -> result
+    end
+  end
+
+  # Each try computes its files anew: an `:any` change reads the path's
+  # sha on the head as it is now; a create or a named blob keeps its
+  # condition, which Gitea holds against the new head (sima-qian#87).
+  defp write_held(repo, {inst, org, name} = located, {changes, message, author} = w, try, made?) do
+    with {:ok, files} <- files(repo, changes) do
       body = %{
         branch: @branch,
         message: message,
@@ -187,11 +216,27 @@ defmodule Oneiroi.SimaQian.Repos.Gitea do
         files: files
       }
 
-      case committed(post(inst, "/repos/#{org}/#{name}/contents", body)) do
+      case {committed(post(inst, "/repos/#{org}/#{name}/contents", body)), made?} do
         # Not made yet: made, then the write once more.
-        :missing -> again(repo, inst, org, name, body)
-        result -> result
+        {:missing, false} -> again(repo, located, w, try)
+        {:missing, true} -> failed(:missing)
+        {:head_moved, _} -> head_moved(repo, located, w, try)
+        {result, _} -> result
       end
+    end
+  end
+
+  defp again(repo, located, w, try) do
+    with :ok <- Gitea.ensure(repo), do: write_held(repo, located, w, try, true)
+  end
+
+  defp head_moved(repo, located, w, try) do
+    if try < Config.fetch!(:sima_qian, :head_tries) do
+      Process.sleep(Config.fetch!(:sima_qian, :head_backoff_ms) * try)
+      write_held(repo, located, w, try + 1, true)
+    else
+      {:error,
+       Error.new(:sima_qian_repos_head_moved, :sima_qian_repos_gitea_head_moved, tries: try)}
     end
   end
 
@@ -203,15 +248,6 @@ defmodule Oneiroi.SimaQian.Repos.Gitea do
       else: :ok
   end
 
-  defp again(repo, inst, org, name, body) do
-    with :ok <- Gitea.ensure(repo) do
-      case committed(post(inst, "/repos/#{org}/#{name}/contents", body)) do
-        :missing -> failed(:missing)
-        result -> result
-      end
-    end
-  end
-
   defp committed({:ok, 201, %{"commit" => %{"sha" => sha}}}), do: {:ok, sha}
   defp committed({:ok, 404, _}), do: :missing
 
@@ -220,6 +256,16 @@ defmodule Oneiroi.SimaQian.Repos.Gitea do
       if(conflict?(why),
         do:
           {:error, Error.new(:sima_qian_repos_conflict, :sima_qian_repos_gitea_refused_condition)},
+        else: failed(refused)
+      )
+
+  # The push Gitea makes was rejected because the branch moved between
+  # its read of the head and its push (sima-qian#87): its 500 says so,
+  # in the words of git's refusal, to an admin's token. Nothing landed.
+  defp committed({:ok, 500, %{"message" => why}} = refused) when is_binary(why),
+    do:
+      if(why =~ "cannot lock ref" or why =~ "PushRejected",
+        do: :head_moved,
         else: failed(refused)
       )
 
