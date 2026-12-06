@@ -156,8 +156,11 @@ defmodule Oneiroi.Sunna.Events do
 
   defmodule LettersWoke do
     # A letter's wake (sunna#24): the Oneiroi chat woken for these
-    # letters, each once, before the wake runs.
-    use Oneiroi.Event, version: 1, fields: [:id, :numbers]
+    # letters, each once, before the wake runs. Version 2 adds `batch`
+    # (sunna#168): the highest number of the work runs' held letters it
+    # carries, the batch's name and its key, so a batch is woken once;
+    # nil when it carries none, and on version 1.
+    use Oneiroi.Event, version: 2, fields: [:id, :numbers, :batch], added: [:batch]
   end
 
   defmodule DateRemoved do

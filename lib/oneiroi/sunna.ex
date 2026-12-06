@@ -110,6 +110,7 @@ defmodule Oneiroi.Sunna do
   alias Oneiroi.Sunna.WakeCall
   alias Oneiroi.Sunna.WakeRoutes
   alias Oneiroi.Sunna.Wakes
+  alias Oneiroi.Sunna.WorkLetters
   alias Oneiroi.Sunna.WorkLoop
 
   @impl Oneiroi.Component
@@ -147,6 +148,12 @@ defmodule Oneiroi.Sunna do
        tag: :bound,
        usage:
          "the least time between two wakes of the Oneiroi chat for letters (sunna#73): the first letter after a quiet spell wakes it at once, and letters landing within this of the last wake wait for it to pass and go in one wake (the witness, 2026-11-19)"},
+      {:work_letter_batch_seconds, "SUNNA_WORK_LETTER_BATCH_SECONDS",
+       cast: :integer,
+       default: "600",
+       tag: :bound,
+       usage:
+         "how long a work run's held letter to her Oneiroi chat waits, at most, before its batch is due while her runs still have turns running (sunna#168): twice the brain's five-minute turn timeout, so the bound outlasts one turn; a chain of turns longer than it is flushed mid-burst by design"},
       {:rounds_every_hours, "SUNNA_ROUNDS_EVERY_HOURS",
        cast: :integer,
        default: "3",
@@ -486,6 +493,10 @@ defmodule Oneiroi.Sunna do
   """
   @spec work_runs(String.t()) :: [map()]
   defexport(work_runs(resident_id), do: WorkLoop.runs(resident_id))
+
+  @doc "Holds a work run's letter to her chat as it is sent (sunna#168): its hold on her schedule, once per number; any other letter is no hold."
+  @spec hold_work_letter(String.t(), pos_integer()) :: :ok | {:error, term()}
+  defexport(hold_work_letter(resident_id, number), do: WorkLetters.hold(resident_id, number))
 
   @doc "The work line: what runs, why it rests, and its runs (sunna#33, #102); both parties' read."
   @spec work_line(String.t()) :: map()

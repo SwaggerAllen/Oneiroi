@@ -151,7 +151,14 @@ defmodule Oneiroi.Kumbukumbu.Store.HouseLetter do
     field(:by_kind, :string)
     field(:sent_at, :utc_datetime_usec)
     field(:read_by, {:array, :string}, default: [])
+    # The work runs' keys that read it (kumbukumbu#137): a letter to a run
+    # is read for its key alone.
+    field(:read_sessions, {:array, :string}, default: [])
     field(:read_at, :utc_datetime_usec)
+    # The work run it came from, or the ended run it was meant for
+    # (kumbukumbu#136, #138); nil on every other letter.
+    field(:run, :map)
+    field(:meant_for, :map)
   end
 
   @type t :: %__MODULE__{}

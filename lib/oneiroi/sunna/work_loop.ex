@@ -45,6 +45,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
   alias Oneiroi.Sunna.WorkDecision
   alias Oneiroi.Sunna.WorkRest
   alias Oneiroi.Sunna.WorkRouter
+  alias Oneiroi.Sunna.WorkTitle
 
   @actor Actor.new(:job, "sunna_work")
 
@@ -219,12 +220,12 @@ defmodule Oneiroi.Sunna.WorkLoop do
         session_key: s.stopped_key,
         by: s.stopped_by,
         at: s.rested_at,
-        stops: Enum.map(s.stops || [], &stop(resident_id, &1)),
+        stops: Enum.map(s.stops || [], &stop/1),
         paused: for(%{state: :paused} = r <- runs(resident_id), do: r)
       }
   end
 
-  defp stop(resident_id, stop) do
+  defp stop(stop) do
     %{
       run_id: stop["run_id"],
       key: stop["key"],
@@ -232,7 +233,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
       task: stop["task"],
       household: stop["household"],
       by: stop["by"],
-      title: title(space(resident_id, stop["household"]), stop["task"])
+      title: WorkTitle.title(stop["household"], stop["task"])
     }
   end
 
@@ -351,7 +352,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
         task: r.task,
         act: r.act,
         space: space,
-        title: title(space, r.task),
+        title: WorkTitle.title(r.household, r.task),
         task_title: page && page.task.title,
         since: r.since,
         turn: turn(r.turn),
@@ -374,14 +375,6 @@ defmodule Oneiroi.Sunna.WorkLoop do
       _wrap -> nil
     end
   end
-
-  @doc """
-  A work run's title for people (kumbukumbu#136): `Work · #<task>`, a
-  succession workspace's task carrying its space; display, never an
-  address.
-  """
-  def title("succession:" <> space, task), do: "Work · #{space} ##{task}"
-  def title(_house, task), do: "Work · ##{task}"
 
   defp live_runs(resident_id), do: Scope.resident(resident_id, fn -> Store.work_runs() end)
 
@@ -876,7 +869,8 @@ defmodule Oneiroi.Sunna.WorkLoop do
              "brain",
              List.wrap(row.account_id),
              @actor,
-             label: run_label(card)
+             label: run_label(card),
+             work: WorkTitle.session_work(card)
            ),
          {:ok, [_started]} <- claim(resident_id, card, key) do
       worker().enqueue_activity(resident_id, key, card, 1)

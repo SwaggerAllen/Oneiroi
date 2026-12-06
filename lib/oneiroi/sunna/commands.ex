@@ -91,7 +91,12 @@ defmodule Oneiroi.Sunna.Commands do
     # conversations (sunna#72): only those can wake each other in a loop.
     # `spacing`: no two letter wakes closer than this many seconds
     # (sunna#73), the first after a quiet spell at once.
-    use Oneiroi.Command, fields: [:id, :numbers, :limit, :capped, :spacing]
+    # `held` (sunna#168): her work runs' held letters to her chat, each
+    # `%{number, at}`, at their send; they join the set when their batch
+    # is due (`quiet_line`, no run of hers with a turn running, or the
+    # oldest held `bound` seconds) or when another letter is in it.
+    use Oneiroi.Command,
+      fields: [:id, :numbers, :limit, :capped, :spacing, :held, :quiet_line, :bound]
   end
 
   defmodule RemoveDate do
