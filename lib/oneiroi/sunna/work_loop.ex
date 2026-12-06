@@ -163,6 +163,31 @@ defmodule Oneiroi.Sunna.WorkLoop do
     :ok
   end
 
+  @doc """
+  Her live runs (sunna#169), oldest first, each by its run id: today's
+  one `running_*` run, its run id its conversation key.
+  """
+  def runs(resident_id) do
+    case Scope.resident(resident_id, fn -> Store.work_line() end) do
+      %{running_act: act, running_key: key} = s when is_binary(act) and is_binary(key) ->
+        [
+          %{
+            run_id: key,
+            key: key,
+            household: s.running_household,
+            task: s.running_task,
+            act: act,
+            space: s.running_household,
+            since: s.running_since,
+            state: :running
+          }
+        ]
+
+      _none ->
+        []
+    end
+  end
+
   @doc "The run a stop ended, while it rests her line (sunna#109); nil otherwise."
   def stopped(resident_id) do
     s = Scope.resident(resident_id, fn -> Store.work_line() end)
