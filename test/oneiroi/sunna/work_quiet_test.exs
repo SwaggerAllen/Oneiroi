@@ -20,6 +20,7 @@ defmodule Oneiroi.Sunna.WorkQuietTest do
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Kumbukumbu.Store.Session
   alias Oneiroi.Nisaba
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Repo
@@ -40,8 +41,17 @@ defmodule Oneiroi.Sunna.WorkQuietTest do
     # wake told to the test; a work turn carries on (its rounds spent)
     # unless the test says `:carry` is off; a turn may run until an
     # instant the test names (`:runs_until`), as a turn in flight does.
-    def wake(_resident_id, key, note, purpose) do
+    def wake(resident_id, key, note, purpose) do
       send(self(), {:woke, key, purpose, note})
+
+      # A wake that lands is a turn of hers begun in the conversation, as
+      # a real one records it: the run reached her (sunna#172).
+      Scope.resident(resident_id, fn ->
+        Repo.update_all(
+          from(s in Session, where: s.key == ^key),
+          set: [last_turn_at: Clock.now()]
+        )
+      end)
 
       case Process.delete(:runs_until) do
         %DateTime{} = until -> Clock.Fake.put(until)

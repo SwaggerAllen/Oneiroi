@@ -129,7 +129,8 @@ defmodule Oneiroi.Sunna.Commands do
   end
 
   defmodule EndActivityRun do
-    use Oneiroi.Command, fields: [:id, :act, :stopped, :cut, :moved, :stopped_by]
+    use Oneiroi.Command,
+      fields: [:id, :act, :stopped, :cut, :moved, :stopped_by, :touched, :failure]
   end
 
   defmodule ResetWorkRuns do

@@ -19,6 +19,7 @@ defmodule Oneiroi.Sunna.ActivityRunTest do
   alias Oneiroi.Sunna.Commands
   alias Oneiroi.Sunna.WorkLoop
   alias Oneiroi.Sunna.WorkRouter
+  alias Oneiroi.Sunna.WorkWorker
 
   setup do
     witness = Fixtures.account!()
@@ -315,6 +316,69 @@ defmodule Oneiroi.Sunna.ActivityRunTest do
     # A run that ends with the activity moved starts its count over.
     end_run(ctx.id, act, true)
     assert %{activity_runs: []} = Sunna.work_line(ctx.id)
+  end
+
+  # sunna#172 (the witness, 2026-12-06: "up to three retries before
+  # blocking and don't consume a run unless the resident actually touches
+  # it"; 25.9 spent its twenty runs twice on a prompt that raised before
+  # any turn reached her): a run that never reached her costs nothing,
+  # and the platform's fourth failure blocks the activity, naming it.
+  test "a run that never reached her costs no run; past three retries its failure blocks it",
+       ctx do
+    n = ctx.n
+    act = "#{n}.1"
+    clear_jobs()
+
+    for i <- 1..4 do
+      assert {:started, ^act} = WorkLoop.check(ctx.id)
+      [%{"session_key" => key}] = jobs(ctx.id)
+      clear_jobs()
+      refute Kumbukumbu.session_started?(ctx.id, key)
+
+      # The guard's end of a turn that raised: the run ends at once, a
+      # check waits the retry delay, and the run is given back.
+      assert :ok = WorkLoop.turn_crashed(ctx.id, key, act, "boom #{i}")
+      assert [%{"turn" => "check"}] = jobs(ctx.id)
+      clear_jobs()
+
+      assert %{running_act: nil, activity_runs: runs, runs_today: 0} = Sunna.work_line(ctx.id)
+      assert Enum.all?(runs, &(&1.runs == 0))
+    end
+
+    # The fourth failure is past the three retries: blocked, said why.
+    assert :blocked_spent = WorkLoop.check(ctx.id)
+    blocked = Enum.find(List.flatten(Sunna.queue_task(ctx.h, n).layers), &(&1.act_id == act))
+    assert blocked.status == "blocked"
+    assert blocked.reason =~ "failed 4 runs"
+    assert blocked.reason =~ "3 retries"
+    assert blocked.reason =~ "boom 4"
+
+    # A reopen starts its count over, and the line takes it again.
+    :ok = Sunna.queue_reopen(ctx.h, n, act, "fixed", ctx.andrew)
+    clear_jobs()
+    assert {:started, ^act} = WorkLoop.check(ctx.id)
+
+    # A run that reaches her is hers: her turn began in its conversation.
+    [%{"session_key" => key}] = jobs(ctx.id)
+    assert :ok = WorkLoop.activity_turn(ctx.id, key, ctx.h, n, act, 1)
+    assert Kumbukumbu.session_started?(ctx.id, key)
+  end
+
+  # A turn that raises, through its job (sunna#172): the run is ended by
+  # the guard, with the exception's words, and the job still fails.
+  test "a work turn that raises ends its run through the guard", ctx do
+    n = ctx.n
+    act = "#{n}.1"
+    clear_jobs()
+    assert {:started, ^act} = WorkLoop.check(ctx.id)
+    [%{"session_key" => key} = args] = jobs(ctx.id)
+
+    assert_raise Ecto.Query.CastError, fn ->
+      WorkWorker.run(Map.put(args, "household", "not a household"))
+    end
+
+    assert %{running_act: nil, activity_runs: [%{act: ^act, runs: 0}]} = Sunna.work_line(ctx.id)
+    refute Kumbukumbu.session_started?(ctx.id, key)
   end
 
   # sunna#135 (task #21, 2026-12-01: 21.1, thrown back by a review's

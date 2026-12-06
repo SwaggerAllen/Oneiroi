@@ -413,7 +413,9 @@ defmodule Oneiroi.Sunna.WorkLoop do
            at: Clock.now(),
            id: resident_id,
            act: act,
-           cut: true
+           cut: true,
+           touched: touched?(resident_id),
+           failure: "its turn ended without finishing the run (a restart or a crash)"
          }) do
       # The run's end, after its quiet hold's close when one was open (sunna#176).
       {:ok, [_ | _]} ->
@@ -553,6 +555,29 @@ defmodule Oneiroi.Sunna.WorkLoop do
 
   defp start_or_pass(resident_id, card), do: start_activity(resident_id, card)
 
+  # Past its retries (sunna#172): how many times the platform failed it,
+  # and the last failure's words; nil while it has retries left.
+  defp failed_out(failures, act, retries) do
+    case Map.get(failures, act) do
+      {n, words} when n > retries -> {n, words}
+      _left -> nil
+    end
+  end
+
+  # The platform failed its runs past the retries (sunna#172): blocked,
+  # the failure named, for a person to reopen once it is fixed; a reopen
+  # starts its count over.
+  defp block_spent(resident_id, %{failed: {n, words}} = card) do
+    Queues.block(
+      card.household,
+      card.task,
+      card.act,
+      "the platform failed #{n} runs of this before any reached its holder (#{n - 1} retries): #{words || "no failure recorded"}. Reopen it once that is fixed",
+      nil,
+      Actor.new(:resident, resident_id)
+    )
+  end
+
   defp block_spent(resident_id, card) do
     bound = Config.fetch!(:sunna, :work_runs_an_activity)
 
@@ -584,7 +609,12 @@ defmodule Oneiroi.Sunna.WorkLoop do
     case Oneiroi.Gaia.resident_household(resident_id) do
       %{id: h} ->
         bound = Config.fetch!(:sunna, :work_runs_an_activity)
-        runs = Scope.resident(resident_id, fn -> Store.work_activity_runs() end)
+        retries = Config.fetch!(:sunna, :work_run_retries)
+
+        {runs, failures} =
+          Scope.resident(resident_id, fn ->
+            {Store.work_activity_runs(), Store.work_activity_failures()}
+          end)
 
         # Hers, and her Claude Code's waiting on her handoff (sunna#117),
         # in the one order (sunna#143): open entries only, a step of hers
@@ -606,7 +636,8 @@ defmodule Oneiroi.Sunna.WorkLoop do
           |> Enum.filter(&(&1.assignee == her(resident_id) or handoff?(resident_id, &1)))
           |> QueueReads.queue_order()
           |> Map.fetch!(:scheduled)
-          |> Enum.split_with(&(Map.get(runs, &1.act, 0) >= bound))
+          |> Enum.map(&Map.put(&1, :failed, failed_out(failures, &1.act, retries)))
+          |> Enum.split_with(&(Map.get(runs, &1.act, 0) >= bound or &1.failed != nil))
 
         card = List.first(left)
         {card && Map.put(card, :household, h), Enum.map(spent, &Map.put(&1, :household, h))}
@@ -817,7 +848,9 @@ defmodule Oneiroi.Sunna.WorkLoop do
         at: Clock.now(),
         id: resident_id,
         act: act,
-        moved: moved?(resident_id, act)
+        moved: moved?(resident_id, act),
+        touched: touched?(resident_id),
+        failure: failure_words(result)
       })
 
     if waits?(result),
@@ -830,6 +863,47 @@ defmodule Oneiroi.Sunna.WorkLoop do
       {_ok, failed} -> failed
     end
   end
+
+  @doc """
+  A turn of an activity's run raised (sunna#172): the run ends at once,
+  the failure in its words, rather than waiting for the check to find
+  it gone; one that never reached her gives its run back and counts
+  toward the activity's retries. The line checks again after the
+  retry wait.
+  """
+  def turn_crashed(resident_id, key, act, words) do
+    if running_act?(resident_id, act, key) do
+      _ =
+        WorkRouter.dispatch_sited(%Commands.EndActivityRun{
+          actor: @actor,
+          at: Clock.now(),
+          id: resident_id,
+          act: act,
+          moved: moved?(resident_id, act),
+          touched: touched?(resident_id),
+          failure: words
+        })
+
+      worker().enqueue_check(resident_id, Config.fetch!(:sunna, :work_retry_seconds))
+    end
+
+    :ok
+  end
+
+  # Whether the live run reached her (sunna#172): a turn of hers began in
+  # its conversation.
+  defp touched?(resident_id) do
+    case Scope.resident(resident_id, fn -> Store.work_line() end) do
+      %{running_key: key} when is_binary(key) -> Kumbukumbu.session_started?(resident_id, key)
+      _none -> true
+    end
+  end
+
+  # The platform's failure that ended a run, in words (sunna#172).
+  defp failure_words({:error, %{meaning: meaning}}) when is_binary(meaning), do: meaning
+  defp failure_words({:error, %{kind: kind}}), do: to_string(kind)
+  defp failure_words({:error, other}), do: inspect(other, limit: 5)
+  defp failure_words(_ok), do: nil
 
   defp running_act?(resident_id, act, key) do
     match?(

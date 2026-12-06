@@ -260,6 +260,8 @@ defmodule Oneiroi.Sunna.Store do
       field(:resident_id, :binary_id, primary_key: true)
       field(:act, :string, primary_key: true)
       field(:runs, :integer, default: 0)
+      field(:failures, :integer, default: 0)
+      field(:last_failure, :string)
     end
 
     @type t :: %__MODULE__{}
@@ -357,6 +359,19 @@ defmodule Oneiroi.Sunna.Store do
   @spec work_activity_runs() :: %{String.t() => non_neg_integer()}
   def work_activity_runs,
     do: Map.new(Repo.all(from(r in WorkActivityRuns, select: {r.act, r.runs})))
+
+  @doc "The platform's failures of each activity's runs that never reached her (sunna#172), with the last one's words, by activity id; only those with one."
+  @spec work_activity_failures() :: %{String.t() => {pos_integer(), String.t() | nil}}
+  def work_activity_failures,
+    do:
+      Map.new(
+        Repo.all(
+          from(r in WorkActivityRuns,
+            where: r.failures > 0,
+            select: {r.act, {r.failures, r.last_failure}}
+          )
+        )
+      )
 
   @doc "The conversations of free-time runs since `since` with no closing turn recorded (sunna#96)."
   @spec free_time_unclosed(DateTime.t()) :: [{String.t(), DateTime.t()}]

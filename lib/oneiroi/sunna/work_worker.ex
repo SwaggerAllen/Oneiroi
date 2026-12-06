@@ -24,15 +24,31 @@ defmodule Oneiroi.Sunna.WorkWorker do
     end
   end
 
-  # A house queue activity's run (sunna#86).
+  # A house queue activity's run (sunna#86). A turn that raises ends its
+  # run then and there, the failure in its words (sunna#172), and raises
+  # on so the job's failure is kept where the operator reads them.
   def run(%{"resident_id" => id, "session_key" => key, "act" => act, "turn" => "wrap"} = a),
-    do: WorkLoop.activity_wrap(id, key, a["household"], a["task"], act)
+    do:
+      guarded(id, key, act, fn ->
+        WorkLoop.activity_wrap(id, key, a["household"], a["task"], act)
+      end)
 
   def run(%{"resident_id" => id, "session_key" => key, "act" => act, "turn" => n} = a),
-    do: WorkLoop.activity_turn(id, key, a["household"], a["task"], act, n)
+    do:
+      guarded(id, key, act, fn ->
+        WorkLoop.activity_turn(id, key, a["household"], a["task"], act, n)
+      end)
 
   # An old item run's job (retired, sunna#102): nothing to do.
   def run(%{"number" => _number}), do: :ok
+
+  defp guarded(id, key, act, turn) do
+    turn.()
+  rescue
+    e ->
+      _ = WorkLoop.turn_crashed(id, key, act, Exception.message(e) |> String.slice(0, 300))
+      reraise e, __STACKTRACE__
+  end
 
   @doc "Asks for a queue check, at most one waiting a resident."
   def enqueue_check(resident_id),
