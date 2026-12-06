@@ -15,3 +15,7 @@ export const Unknown: Story = { args: { name: 'nothing-by-this-name' }, paramete
 export const Narrow: Story = { parameters: env({ subject: HOUSE, api: queueApi, width: 'narrow' }) };
 export const Activity: Story = { parameters, render: (a) => <TemplateActivity name={a.name} at="2.1" overview={a.overview} /> };
 export const NewActivity: Story = { parameters, render: (a) => <TemplateActivity name={a.name} at="new" overview={a.overview} /> };
+
+// The house's essay behind a starter of that name: Reset to the starter shows the starter's layers.
+const starter = { name: 'essay', title: 'An essay, reviewed twice', layers: [[{ name: 'Draft', type: 'draft', role: 'author', artifact: 'draft' }], [{ name: 'Review', type: 'review', role: 'peer', artifact: 'draft' }], [{ name: 'Final review', type: 'review', role: 'witness', artifact: 'draft' }]] };
+export const BehindItsStarter: Story = { args: { overview: { ...overview, starters: [starter] } }, parameters };
