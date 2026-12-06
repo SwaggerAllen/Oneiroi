@@ -151,8 +151,13 @@ clipboard, or "Couldn't copy; select it" when the browser refuses
     device" answers it.
   - Not built (proposed by a decision transfer, gaia#68): your account's
     devices listed one by one, each with the origin it was turned on
-    from (or that its origin was not recorded), when, and "this device"
-    on the one that made it; each has its own "Turn off", which works
+    from (or that its origin was not recorded) and when; "this device"
+    on the row whose endpoint is exactly the endpoint of this browser's
+    own subscription, as its service worker holds it, and on no row when
+    this browser holds none; a second browser on the same origin, and
+    this browser's subscription made on the other origin, are never
+    marked, since an origin names no device; the label is drawn here
+    alone and decides nothing. Each has its own "Turn off", which works
     from any origin the endpoint accepts and stops pushes to that
     subscription alone. Turning one on never turns another off, so a
     browser turned on at two origins shows twice, and is told twice,
