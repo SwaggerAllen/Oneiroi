@@ -135,9 +135,10 @@ defmodule Oneiroi.Sunna.QueueCommands do
   end
 
   # The platform saw the pull request a review approved merged (sunna#118):
-  # `sha` the head it merged at.
+  # `sha` the head it merged at, `base` the branch it merged into
+  # (sunna#161), nil when it could not be read.
   defmodule SettleMerge do
-    use Oneiroi.Command, fields: [:id, :task, :act, :sha]
+    use Oneiroi.Command, fields: [:id, :task, :act, :sha, :base]
   end
 
   defmodule FailActivity do

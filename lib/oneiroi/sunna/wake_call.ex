@@ -29,9 +29,11 @@ defmodule Oneiroi.Sunna.WakeCall do
   def wake(resident_id, key, note, purpose, opts \\ []) do
     port = Config.fetch!(:sunna, :wake)
 
+    # An audience, a seal, a late settle or a window (brain#166) rides
+    # on `wake_for/5`.
     called =
-      if (opts[:audience] || opts[:sealed]) && Code.ensure_loaded?(port) &&
-           function_exported?(port, :wake_for, 5),
+      if Keyword.take(opts, [:audience, :sealed, :late, :answer_by]) != [] &&
+           Code.ensure_loaded?(port) && function_exported?(port, :wake_for, 5),
          do: port.wake_for(resident_id, key, note, purpose, opts),
          else: port.wake(resident_id, key, note, purpose)
 

@@ -209,10 +209,16 @@ defmodule Oneiroi.Brain.Runner do
 
   # Her reply through the platform's own endings, her tool calls as the
   # MCP server recorded them, and the turn on the ledger under the exact
-  # version that ran, priced at the catalog's API price (brain#160).
+  # version that ran, priced at the catalog's API price (brain#160). Each
+  # of her texts between tool rounds is its own message, before the
+  # reply, which comes last and alone (brain#159): a wake's closing
+  # message (kumbukumbu#77) is the reply, never her narration before it.
   defp complete({turn, _messages}, entry, done) do
-    turn = %{turn | tools: turn.tools ++ Map.get(done, :tools, []), model: entry.model}
-    text = Enum.join(Map.get(done, :said, []) ++ [done.reply], "\n\n")
+    said =
+      for text <- Map.get(done, :said, []), String.trim(text) != "", do: spoke(turn, entry, text)
+
+    turn = %{turn | tools: turn.tools ++ Map.get(done, :tools, []) ++ said, model: entry.model}
+    text = done.reply
     usage = Map.get(done, :usage) || %{}
 
     case Nisaba.record_runner(
@@ -241,6 +247,15 @@ defmodule Oneiroi.Brain.Runner do
 
     Capture.conclude({ending, turn}, turn)
   end
+
+  defp spoke(turn, entry, text),
+    do: %{
+      role: :assistant,
+      content: text,
+      sent_at: Clock.now(),
+      actor: Oneiroi.Actor.new(:resident, turn.resident_id, entry.model),
+      refusal: false
+    }
 
   @doc "A runner turn's equivalent cost: its reported tokens at the catalog's API price for the version that ran (brain#160)."
   @spec priced(map(), map()) :: non_neg_integer()

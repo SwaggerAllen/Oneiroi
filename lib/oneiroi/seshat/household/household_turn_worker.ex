@@ -41,7 +41,9 @@ defmodule Oneiroi.Seshat.HouseholdTurnWorker do
     HouseWorking.during(household_id, turn && turn.resident_id, turn && turn.thread, fn ->
       case HouseholdRounds.run_turn(household_id, turn_id, args["wake_id"], %{
              post: &post_answer(household_id, &1, &2, &3),
-             refused: &refused(household_id, &1, &2, &3, &4)
+             refused: &refused(household_id, &1, &2, &3, &4),
+             # An answer kept after the wait (brain#166) is told the same way.
+             kept: &Household.answer_kept(household_id, &1, &2)
            }) do
         # The window closed under her answer (brain#149): kept, and she is told.
         {:kept, turn, text} -> Household.answer_kept(household_id, turn, text)

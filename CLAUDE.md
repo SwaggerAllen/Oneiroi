@@ -305,9 +305,10 @@ whose protection and required `ci` check stand. Render previews only
 the release PR: `render.yaml`'s `previews` are automatic, and Render
 makes them for pull requests into the branch the Blueprint is linked
 to, which is `main` (set in Render's dashboard, not in the file), so a
-task PR into `staging` gets none. How much work runs in parallel is not
-yet ruled: until it is, one task PR is open into `staging` at a time,
-beside staging's own PR into `main`.
+task PR into `staging` gets none. Any number of PRs may be open into
+`staging` at once, task PRs and unticketed fixes alike, each its own
+branch and its own diff; only one release PR, `staging` into `main`, is
+open at a time (the witness, 2026-12-05).
 
 ## Where things actually run
 
@@ -362,6 +363,10 @@ beside staging's own PR into `main`.
   the gate line runs one partition, the whole suite. A partition never
   gets its own database name through `config/test.exs`: the config is
   compiled in, and a shared build would refuse the other partitions.
+  Which files each runs is `test/partitions.txt`'s (apsu#58): the first
+  partition, which carries every other gate, runs only the heavy files
+  pinned to it, and the rest are dealt over the other three; rebalance
+  it from the jobs' `--slowest-modules` lines.
 - **Most of the suite runs async** (conventions §17, apsu#47): an async
   test's events fold on its own connection, its dispatch folds its
   strong subscriptions and the handlers it awaits itself, and a setting

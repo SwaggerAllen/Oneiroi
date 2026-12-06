@@ -18,6 +18,7 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
   alias Oneiroi.Brain
   alias Oneiroi.Brain.MergeWatchWorker
   alias Oneiroi.Brain.NeedsYou
+  alias Oneiroi.Brain.NeedsYouPushWorker
   alias Oneiroi.Brain.Pulls.Fake, as: Pulls
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
@@ -128,6 +129,21 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
         %{outcome: outcome, pin: pin, note: "#{outcome} by the test"},
         by
       )
+
+  # The task brought to its as-built layer: the transfer and the build
+  # finished on the pull request into staging, the transfer reviewed.
+  defp to_as_built(ctx, n) do
+    to_transfer(ctx, n)
+    pr_into("staging")
+    transfer = named(ctx, n, "Prepare the decision transfer").act_id
+    :ok = Queues.hand_off(ctx.h, n, transfer, "letter", ctx.lily)
+    :ok = Brain.queue_finish(ctx.h, n, transfer, %{result: @pr, note: "successors"}, ctx.lily)
+    :ok = decide(ctx, n, "Resident transfer review", ctx.scarlett, "approved")
+    :ok = decide(ctx, n, "Witness transfer review", ctx.andrew, "approved")
+    build = named(ctx, n, "Implement with maintained docs").act_id
+    :ok = Queues.hand_off(ctx.h, n, build, "letter", ctx.lily)
+    :ok = Brain.queue_finish(ctx.h, n, build, %{result: @pr, note: "built"}, ctx.lily)
+  end
 
   defp pr_into(base, opts \\ []) do
     Pulls.put(
@@ -280,16 +296,7 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
   test "the as-built review settles on approval, the PR review on its merge into staging, and the release when main contains it",
        ctx do
     {:ok, n} = open(ctx, %{}, ctx.lily)
-    to_transfer(ctx, n)
-    pr_into("staging")
-    transfer = named(ctx, n, "Prepare the decision transfer").act_id
-    :ok = Queues.hand_off(ctx.h, n, transfer, "letter", ctx.lily)
-    :ok = Brain.queue_finish(ctx.h, n, transfer, %{result: @pr, note: "successors"}, ctx.lily)
-    :ok = decide(ctx, n, "Resident transfer review", ctx.scarlett, "approved")
-    :ok = decide(ctx, n, "Witness transfer review", ctx.andrew, "approved")
-    build = named(ctx, n, "Implement with maintained docs").act_id
-    :ok = Queues.hand_off(ctx.h, n, build, "letter", ctx.lily)
-    :ok = Brain.queue_finish(ctx.h, n, build, %{result: @pr, note: "built"}, ctx.lily)
+    to_as_built(ctx, n)
 
     # The author's approval settles hers at once; the PR review waits.
     :ok = decide(ctx, n, "As-built review", ctx.lily, "approved")
@@ -301,11 +308,6 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
 
     waiting = Enum.find(Sunna.queue_awaiting_merge(), &(&1.act == review.act_id))
     assert waiting.destination == "staging"
-
-    # Merged into another branch, nothing settles (brain#164).
-    pr_into("main", merged: true, commit: "c0ffee")
-    assert {:other_base, "main"} = MergeWatchWorker.settle(waiting)
-    assert %{awaiting_merge: true} = named(ctx, n, "PR review")
 
     # Merged into staging at the approved head: done, the task still open.
     pr_into("staging", merged: true, commit: "5ta9e01")
@@ -331,6 +333,32 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
     assert :ok = MergeWatchWorker.release(step)
     assert %{status: "done", pin: "5ta9e01"} = named(ctx, n, "Release")
     assert QueueReads.task(ctx.h, n).task.status == "complete"
+  end
+
+  test "a review whose pull request merged into another branch than its destination is blocked, saying both",
+       ctx do
+    {:ok, n} = open(ctx, %{}, ctx.lily)
+    to_as_built(ctx, n)
+    :ok = decide(ctx, n, "PR review", ctx.andrew, "approved", "feed501aaaa")
+    review = named(ctx, n, "PR review").act_id
+    waiting = Enum.find(Sunna.queue_awaiting_merge(), &(&1.act == review))
+
+    # Merged at the approved head, but into main, not staging: a pull
+    # request merges once, so the review could never settle (sunna#161).
+    pr_into("main", merged: true, commit: "c0ffee")
+    assert :ok = MergeWatchWorker.settle(waiting)
+    assert %{status: "blocked", reason: reason} = named(ctx, n, "PR review")
+    assert reason =~ "merged into main, not into staging"
+    assert reason =~ "attach a pull request into staging, or skip it"
+
+    # Blocked, it no longer waits: the next minute reads nothing again.
+    refute Enum.any?(Sunna.queue_awaiting_merge(), &(&1.act == review))
+    assert %{status: "pending"} = named(ctx, n, "Release")
+    assert QueueReads.task(ctx.h, n).task.status == "open"
+
+    # A person settles it: reopened, the review waits on a new approval.
+    :ok = Queues.reopen(ctx.h, n, review, "merged into main by mistake", ctx.andrew)
+    assert %{status: "pending", awaiting_merge: false} = named(ctx, n, "PR review")
   end
 
   test "a pull request into another branch than its review's destination is refused at its attach",
@@ -437,7 +465,7 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
              "#{q1} to #{ctx.a_andrew}: Which rule wins? — answered: The first."
   end
 
-  test "a question wakes a resident answerer's chat once, and a witness's bell with a push; the answer reaches her Claude Code",
+  test "a question wakes a resident answerer's chat once, and a witness's bell with one push; the answer reaches her Claude Code",
        ctx do
     {:ok, n} = open(ctx, %{}, ctx.lily)
     to_transfer(ctx, n)
@@ -483,8 +511,16 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
     assert letter.text =~ "Yes; changes no documents."
     assert letter.text =~ "Keep the old name?"
 
-    # A witness answerer: his bell lists it, and a push goes.
+    # A witness answerer: his bell lists it, and one push goes for it.
     :ok = Gaia.subscribe_push(ctx.h, @apple, ctx.andrew)
+    # Whatever was on the bell before is pushed for first, so the push
+    # counted below is the question's alone.
+    case NeedsYouPushWorker.push(ctx.lily_id, ctx.h) do
+      {:ok, []} -> :ok
+      {:ok, _before} -> assert eventually(fn -> Push.sent() != [] end)
+    end
+
+    Push.clear()
 
     {:ok, q2} =
       Queues.add_question(
@@ -498,7 +534,16 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
     asked2 = %{"direction" => "asked", "household_id" => ctx.h, "task" => n, "act" => q2}
     assert_enqueued([worker: QuestionWorker, args: asked2], 2_000)
     assert :ok = perform_job(QuestionWorker, asked2)
+    assert {:ok, :bell} = QuestionRoutes.asked(ctx.h, n, q2)
+
+    # The bell's minute pushes for the new entry, once (brain#77); the
+    # question's own route sent none, so that is his one push for it.
+    assert {:ok, [%{"kind" => "activity", "ref" => ^q2}]} =
+             NeedsYouPushWorker.push(ctx.lily_id, ctx.h)
+
     assert eventually(&Push.sent/0) == [@apple]
+    assert {:ok, []} = NeedsYouPushWorker.push(ctx.lily_id, ctx.h)
+    assert Push.sent() == [@apple]
   end
 
   # ---- sunna#156: adjacent tasks ----

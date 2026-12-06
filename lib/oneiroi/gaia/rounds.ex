@@ -73,8 +73,10 @@ defmodule Oneiroi.Gaia.Rounds do
       (c.order || "least_recent") not in @orders ->
         {:error, Error.new(:gaia_rounds_invalid, :gaia_rounds_start_order)}
 
-      # Running already: a post outside a turn is not a start.
-      t != nil and not t.stopped ->
+      # Running already: a post outside a turn is not a start. A thread
+      # runs only while it holds a live token (gaia#53): one never begun,
+      # its row made by an opt-out, starts here.
+      running?(t) ->
         []
 
       true ->
@@ -124,6 +126,10 @@ defmodule Oneiroi.Gaia.Rounds do
     end
   end
 
+  # Each refusal names the check that fired (gaia#53): whose the live
+  # turn is and until when (`holder:` for the caller to name her), no
+  # round running, or her round turn closed. A reply where no round runs
+  # spends nothing: the write starts the rounds.
   defp spend_turn(r, c) do
     {turn_id, live} = hers(r, c.thread, c.resident_id)
 
@@ -132,15 +138,55 @@ defmodule Oneiroi.Gaia.Rounds do
         {:error, Error.new(:gaia_rounds_invalid, :gaia_rounds_spend_how)}
 
       is_nil(live) ->
-        {:error, Error.new(:gaia_rounds_not_your_turn, :gaia_rounds_spend_not_yours)}
+        none_hers(r, c, Map.get(r.threads, c.thread))
 
       DateTime.compare(c.at, live.expires_at) != :lt ->
-        {:error, Error.new(:gaia_rounds_not_your_turn, :gaia_rounds_spend_expired)}
+        {:error,
+         Error.new(:gaia_rounds_not_your_turn, :gaia_rounds_spend_expired,
+           thread: c.thread,
+           turn_id: turn_id,
+           named: "your round turn #{turn_id} closed at #{iso(live.expires_at)}"
+         )}
 
       true ->
         r |> spend(c, turn_id, c.how) |> events()
     end
   end
+
+  # No live token of hers: a reply where no round runs spends nothing;
+  # anything else is refused, naming no round or whose turn it is.
+  defp none_hers(r, c, t) do
+    cond do
+      running?(t) ->
+        holder = Map.get(r.live, t.live)
+
+        {:error,
+         Error.new(:gaia_rounds_not_your_turn, :gaia_rounds_spend_not_yours,
+           thread: c.thread,
+           holder: holder.resident_id,
+           until: holder.expires_at,
+           named:
+             "another resident holds the live turn in #{c.thread} until #{iso(holder.expires_at)}"
+         )}
+
+      c.how == "posted" ->
+        []
+
+      true ->
+        {:error,
+         Error.new(:gaia_rounds_not_your_turn, :gaia_rounds_spend_no_round,
+           thread: c.thread,
+           named: "no round is running in #{c.thread}"
+         )}
+    end
+  end
+
+  # A thread runs while it holds a live token (gaia#53): never begun (a
+  # row made by an opt-out alone) or stopped, it does not.
+  defp running?(nil), do: false
+  defp running?(t), do: not t.stopped and is_binary(t.live)
+
+  defp iso(%DateTime{} = at), do: at |> DateTime.truncate(:second) |> DateTime.to_iso8601()
 
   # Her live token on the thread: the round's when it is hers, else the
   # oldest single turn of hers there (gaia#65); `{nil, nil}` for none.

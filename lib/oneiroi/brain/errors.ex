@@ -73,7 +73,7 @@ defmodule Oneiroi.Brain.Errors do
       {:brain_wake_outlasted,
        "the wake's turn ran past the wait (BRAIN_TURN_TIMEOUT_MS) and is still running in its session",
        remedy:
-         "nothing to do: the turn finishes and is captured as any other; what waited on it went on"},
+         "nothing to do: the turn finishes and is captured as any other; what waited on it went on, and settles its answer when it ends if it said how (brain#166)"},
       {:brain_turn_crashed, "the turn's process stopped before it answered",
        remedy: "send the message again; the session's next message still runs"},
       {:brain_budget_stopped,

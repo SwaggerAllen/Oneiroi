@@ -95,7 +95,12 @@ defmodule Oneiroi.Brain.Session do
       %{running: nil, queued: []}
   end
 
-  @doc "Runs a wake on the session's process: the core's note, answered under its purpose."
+  @doc """
+  Runs a wake on the session's process: the core's note, answered under
+  its purpose. `late`, a function of the answer, is the caller's settle
+  for an answer that comes after it stopped waiting (brain#166);
+  `answer_by`, the window the caller holds for it, told to a runner.
+  """
   @spec wake(String.t(), String.t(), String.t(), atom(), keyword()) ::
           {:ok, map()} | {:error, term()}
   def wake(resident_id, session_key, note, purpose, opts \\ []) do
@@ -105,25 +110,59 @@ defmodule Oneiroi.Brain.Session do
         ref: nil,
         text: note,
         actor: Actor.platform(),
-        opts: [as: :note, purpose: purpose] ++ Keyword.take(opts, [:audience, :sealed])
+        opts:
+          [as: :note, purpose: purpose] ++ Keyword.take(opts, [:audience, :sealed, :answer_by])
       }
 
-      # A wake that outlasts the wait is still her turn, running on in its
-      # session (brain#97): the caller hears so and goes on. On 2026-11-14
-      # the backfill's people pass wrote portraits for longer than five
-      # minutes, the exit crashed its job, and the backfill stopped after
-      # its first day; a night's scene pass had ended its free time the
-      # same way on 2026-11-12.
-      try do
-        GenServer.call(pid, {:run, item}, Config.fetch!(:brain, :turn_timeout_ms))
-      catch
-        :exit, {:timeout, _call} ->
-          {:error,
-           Error.new(:brain_wake_outlasted, :brain_session_wake_outlasted,
-             session_key: session_key
-           )}
-      end
+      waited(pid, item, Keyword.get(opts, :late), session_key)
     end
+  end
+
+  # A wake that outlasts the wait is still her turn, running on in its
+  # session (brain#97): the caller hears so and goes on. On 2026-11-14
+  # the backfill's people pass wrote portraits for longer than five
+  # minutes, the exit crashed its job, and the backfill stopped after
+  # its first day; a night's scene pass had ended its free time the
+  # same way on 2026-11-12. Its answer, when it comes, goes to the
+  # caller's `late` (brain#166): the caller leaves by a call the session
+  # answers in its own order, so either the answer was sent first (and
+  # is in the mailbox) or the session holds `late` for it, never both.
+  defp waited(pid, item, late, session_key) do
+    tag = make_ref()
+    monitor = Process.monitor(pid)
+    :ok = GenServer.call(pid, {:wake, item, {self(), tag}})
+
+    receive do
+      {^tag, result} ->
+        Process.demonitor(monitor, [:flush])
+        result
+
+      {:DOWN, ^monitor, :process, _pid, reason} ->
+        {:error, Error.caught(:brain_turn_crashed, :brain_session_wake_gone, reason)}
+    after
+      Config.fetch!(:brain, :turn_timeout_ms) ->
+        leave(pid, tag, monitor, late, session_key)
+    end
+  end
+
+  defp leave(pid, tag, monitor, late, session_key) do
+    settle = if late, do: {late, Oneiroi.Scope.current()}
+
+    case GenServer.call(pid, {:left, tag, settle}) do
+      :left ->
+        Process.demonitor(monitor, [:flush])
+
+        {:error,
+         Error.new(:brain_wake_outlasted, :brain_session_wake_outlasted, session_key: session_key)}
+
+      :answered ->
+        Process.demonitor(monitor, [:flush])
+        receive do: ({^tag, result} -> result)
+    end
+  catch
+    :exit, gone ->
+      Process.demonitor(monitor, [:flush])
+      {:error, Error.caught(:brain_turn_crashed, :brain_session_wake_gone_leaving, gone)}
   end
 
   def start_link({resident_id, session_key}) do
@@ -148,6 +187,37 @@ defmodule Oneiroi.Brain.Session do
   def handle_call({:run, item}, from, state) do
     item = %{item | ref: item.ref || Kumbukumbu.turn_ref()}
     {:noreply, enqueue(state, Map.put(item, :from, from))}
+  end
+
+  # A wake taken: answered at once, its turn's answer sent to `waiter`
+  # when it ends (`waited/4`).
+  def handle_call({:wake, item, waiter}, _from, state) do
+    item = %{item | ref: item.ref || Kumbukumbu.turn_ref()}
+    {:reply, :ok, enqueue(state, Map.put(item, :from, waiter))}
+  end
+
+  # Its caller stopped waiting (brain#166): the turn's answer goes to
+  # `settle` instead, or, sent already, it is the caller's to read.
+  def handle_call({:left, tag, settle}, _from, state) do
+    left = fn item -> %{Map.put(item, :late, settle) | from: nil} end
+    waited_on? = &match?(%{from: {_pid, ^tag}}, &1)
+
+    cond do
+      state.running != nil and waited_on?.(state.running) ->
+        {:reply, :left, %{state | running: left.(state.running)}}
+
+      Enum.any?(:queue.to_list(state.queue), waited_on?) ->
+        queue =
+          :queue.filter(
+            fn item -> [if(waited_on?.(item), do: left.(item), else: item)] end,
+            state.queue
+          )
+
+        {:reply, :left, %{state | queue: queue}}
+
+      true ->
+        {:reply, :answered, state}
+    end
   end
 
   def handle_call(:working, _from, state) do
@@ -244,16 +314,15 @@ defmodule Oneiroi.Brain.Session do
   end
 
   # A caller waiting on the turn stops waiting at the turn timeout: a
-  # runner is told when (brain#156, `answer_by`).
-  defp answered(opts, %{from: nil}), do: opts
+  # runner is told when (brain#156, `answer_by`), or the window the
+  # caller holds for it as it is (a round's turn, brain#166).
+  defp answered(opts, %{from: nil} = item) when not is_map_key(item, :late), do: opts
 
   defp answered(opts, _item),
     do:
-      Keyword.put(
-        opts,
-        :answer_by,
+      Keyword.put_new_lazy(opts, :answer_by, fn ->
         DateTime.add(Clock.now(), Config.fetch!(:brain, :turn_timeout_ms), :millisecond)
-      )
+      end)
 
   # A turn is a unit of work the span collector times (apsu#26).
   defp timed_turn(id, key, item, last, opts, domain) do
@@ -346,9 +415,27 @@ defmodule Oneiroi.Brain.Session do
   end
 
   defp done(%{running: item} = state, result) do
-    if item.from, do: GenServer.reply(item.from, result)
+    cond do
+      item.from -> GenServer.reply(item.from, result)
+      Map.get(item, :late) -> settle_late(item.late, result)
+      true -> :ok
+    end
+
     recent = Enum.take(Enum.map(Map.get(item, :batch, [item]), & &1.ref) ++ state.recent, @recent)
     next(%{state | running: nil, recent: recent})
+  end
+
+  # The answer of a wake its caller stopped waiting for, handed to the
+  # caller's settle off this process (brain#166), under the caller's
+  # scope, so the next turn is not held behind it.
+  defp settle_late({late, scope}, result) do
+    {:ok, _pid} =
+      Task.Supervisor.start_child(@tasks, fn ->
+        if scope, do: Oneiroi.Scope.put(scope)
+        late.(result)
+      end)
+
+    :ok
   end
 
   # The claim on the stream (kumbukumbu#47): what this process's memory

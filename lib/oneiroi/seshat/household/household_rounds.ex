@@ -92,9 +92,12 @@ defmodule Oneiroi.Seshat.HouseholdRounds do
   def spend_for_reply(%Actor{kind: :resident, id: id}, household_id, thread) do
     # Her single turn there is spent by her reply too (gaia#65), whether
     # or not the thread's rounds run.
-    if running?(household_id, thread) or Gaia.round_direct_turn(household_id, thread, id),
-      do: Gaia.spend_round_turn(household_id, thread, id, "posted", @actor),
-      else: {:ok, []}
+    if running?(household_id, thread) or Gaia.round_direct_turn(household_id, thread, id) do
+      with {:error, error} <- Gaia.spend_round_turn(household_id, thread, id, "posted", @actor),
+           do: {:error, holder_named(error)}
+    else
+      {:ok, []}
+    end
   end
 
   def spend_for_reply(%Actor{}, _household_id, _thread), do: {:ok, []}
@@ -209,11 +212,32 @@ defmodule Oneiroi.Seshat.HouseholdRounds do
 
   @doc "A resident skips her live turn in a thread: spent as `skipped`, and the next woken."
   def skip(%Actor{kind: :resident, id: id}, household_id, thread) do
-    with {:ok, events} <- Gaia.spend_round_turn(household_id, thread, id, "skipped", @actor) do
-      wake_issued(household_id, events)
-      {:ok, Gaia.round_thread(household_id, thread)}
+    case Gaia.spend_round_turn(household_id, thread, id, "skipped", @actor) do
+      {:ok, events} ->
+        wake_issued(household_id, events)
+        {:ok, Gaia.round_thread(household_id, thread)}
+
+      {:error, error} ->
+        {:error, holder_named(error)}
     end
   end
+
+  # The refusal names whose the live turn is (gaia#53): the stream knows
+  # her id, the house her name.
+  defp holder_named(%{details: details} = error) when is_list(details) do
+    case {Keyword.get(details, :holder), Keyword.get(details, :until)} do
+      {holder, %DateTime{} = until} when is_binary(holder) ->
+        named =
+          "#{name_of(holder)} holds the live turn in #{details[:thread]} until #{iso(until)}"
+
+        %{error | details: Keyword.put(details, :named, named)}
+
+      _no_holder ->
+        error
+    end
+  end
+
+  defp holder_named(error), do: error
 
   @doc "A resident opts out of a thread's rounds (her live turn there ends with it) or back in."
   def opt(%Actor{kind: :resident, id: id}, household_id, thread, out?) do
@@ -241,12 +265,15 @@ defmodule Oneiroi.Seshat.HouseholdRounds do
     end
   end
 
-  defp running?(household_id, thread) do
-    case Gaia.round_thread(household_id, thread) do
-      %{stopped: false} -> true
-      _stopped_or_never -> false
-    end
-  end
+  defp running?(household_id, thread), do: running?(Gaia.round_thread(household_id, thread))
+
+  @doc """
+  Whether a thread's row is running (gaia#53, #55): not stopped and
+  holding a live token. A row an opt-out made before any round began
+  says not stopped and holds none: never begun, so not running.
+  """
+  def running?(%{stopped: false, live_turn: live}) when is_binary(live), do: true
+  def running?(_stopped_or_never), do: false
 
   @doc false
   # Two jobs for each turn issued: the wake now, the expiry at its window.
@@ -316,7 +343,8 @@ defmodule Oneiroi.Seshat.HouseholdRounds do
       %{
         thread: t.thread,
         round: t.round,
-        stopped: t.stopped,
+        # Never begun reads as not running (gaia#55), whatever the row says.
+        stopped: not running?(t),
         live: live_of(household_id, t, names),
         # Who is still in (the witness, 2026-11-20: "an indicator of who's
         # still opted in to a thread"): the house's residents, less those out.
@@ -388,14 +416,35 @@ defmodule Oneiroi.Seshat.HouseholdRounds do
   wake keeps what it composed (brain#149) and answers `{:kept, turn,
   text}` for the caller to tell her. A turn spent, ended or past its
   window wakes nobody.
+
+  A wake that outlasts the wait (brain#97) is settled the same way when
+  its turn ends (brain#166): its answer posted while the window is open,
+  else kept, and then told by `kept.(turn, text)` when the caller gives
+  one.
   """
   def run_turn(household_id, turn_id, wake_id, handlers) do
     if live?(household_id, turn_id) do
       turn = Gaia.round_turn(household_id, turn_id)
-      answer = wake(household_id, turn, wake_id)
+      answer = wake(household_id, turn, wake_id, late: &late(household_id, turn, &1, handlers))
       ran(household_id, turn, Gaia.round_turn(household_id, turn_id), answer, handlers)
     else
       :ok
+    end
+  end
+
+  # The answer of a wake that outlasted the wait, at its turn's end
+  # (brain#166): the turn read again, then the same end an answer in time
+  # takes.
+  defp late(household_id, turn, answer, handlers) do
+    case ran(household_id, turn, Gaia.round_turn(household_id, turn.turn_id), answer, handlers) do
+      {:kept, kept_turn, text} ->
+        case Map.get(handlers, :kept) do
+          nil -> {:kept, kept_turn, text}
+          tell -> tell.(kept_turn, text)
+        end
+
+      other ->
+        other
     end
   end
 
@@ -436,16 +485,17 @@ defmodule Oneiroi.Seshat.HouseholdRounds do
 
   # Her wake: a house's turn her chat for the house; a succession's her
   # main chat as a succession's wake, for its workspace's audience
-  # (sunna#138).
-  defp wake(household_id, turn, wake_id) do
+  # (sunna#138). Its window is the answer-by a runner is told (brain#166).
+  defp wake(household_id, turn, wake_id, opts) do
     note = note(household_id, turn)
+    opts = Keyword.put(opts, :answer_by, turn.expires_at)
 
     case succession(household_id) do
       %Workspace{audience: audience} ->
-        Sunna.wake_for_succession(turn.resident_id, note, audience, @actor, wake_id)
+        Sunna.wake_for_succession(turn.resident_id, note, audience, @actor, wake_id, opts)
 
       nil ->
-        Sunna.wake_for_household(turn.resident_id, note, @actor, wake_id)
+        Sunna.wake_for_household(turn.resident_id, note, @actor, wake_id, opts)
     end
   end
 
@@ -501,7 +551,7 @@ defmodule Oneiroi.Seshat.HouseholdRounds do
       live ->
         "The turn there is now #{name_of(live.resident_id)}'s, until #{iso(live.expires_at)}."
 
-      t.stopped ->
+      not running?(t) ->
         "The thread's rounds have stopped: nobody holds a turn there, and a post there starts them again."
 
       true ->
@@ -670,8 +720,8 @@ defmodule Oneiroi.Seshat.HouseholdRounds do
     what =
       if Map.get(turn, :direct),
         do:
-          "A message in #{lines.where} was sent to you alone: a single turn (#{turn.turn_id}), outside its rounds; answering it starts no round.",
-        else: "Your turn in #{lines.where}: round #{turn.round}, turn #{turn.turn_id}."
+          "A message in #{lines.where} was sent to you alone: a single turn (round turn #{turn.turn_id}), outside its rounds; answering it starts no round.",
+        else: "Your turn in #{lines.where}: round #{turn.round}, round turn #{turn.turn_id}."
 
     """
     #{what} household_read with #{tools} reads it whole.
@@ -688,7 +738,7 @@ defmodule Oneiroi.Seshat.HouseholdRounds do
     others = Enum.reject((t && t.order) || [], &(&1 == turn.resident_id))
 
     """
-    Your turn in the household thread #{turn.thread}: round #{turn.round}, turn #{turn.turn_id}. household_read with that path reads it whole.
+    Your turn in the household thread #{turn.thread}: round #{turn.round}, round turn #{turn.turn_id}. household_read with that path reads it whole.
 
     The turn is yours until #{iso(turn.expires_at)}, about #{minutes} minutes. Your answer to this wake is your reply in the thread: your last message of this wake, and only it, is posted there under your name and spends the turn. Not posted by this: anything you say before it, what you write while calling tools, tools' output, and anything after this wake. A household tool is a post of its own: what you send with household_reply or household_post goes to the house as you send it, never kept private. To post your answer yourself instead, household_reply; household_skip passes the turn with nothing said; household_opt_out leaves the thread's rounds (household_opt_in comes back). A turn you let pass ends on its own, and the round goes on without you. #{others_line(others)}
 

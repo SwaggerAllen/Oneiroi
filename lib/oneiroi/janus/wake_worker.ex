@@ -17,24 +17,42 @@ defmodule Oneiroi.Janus.WakeWorker do
   # still stands where it was sent for. A judging turn that ended (not
   # one still running past the wait) hands back what it left unjudged
   # (janus#59).
+  # A turn that outlasted the wait ends the same way when it ends
+  # (brain#166), while what it was sent for still stands.
   def run(%{"for" => for, "of" => owner} = args) do
     if Successions.still?(owner, for) do
-      args |> Map.drop(["for", "of"]) |> turn() |> ended(for, owner, args)
+      args
+      |> Map.drop(["for", "of"])
+      |> turn(&late(&1, for, owner, args))
+      |> ended(for, owner, args)
     else
       :ok
     end
   end
 
-  def run(args), do: args |> turn() |> done()
+  def run(args), do: args |> turn(nil) |> done()
+
+  defp late(answer, for, owner, args) do
+    if Successions.still?(owner, for), do: answer |> ran() |> ended(for, owner, args)
+  end
 
   # A wake in a session named (her sealed packet or judging thread,
   # janus#44, #59), or in her main conversation.
-  defp turn(%{"resident_id" => resident_id, "note" => note, "session" => key})
-       when is_binary(key),
-       do: ran(BrainPort.impl().succession_wake(resident_id, note, key))
+  defp turn(%{"resident_id" => resident_id, "note" => note} = args, late) do
+    port = BrainPort.impl()
+    key = if is_binary(args["session"]), do: args["session"]
 
-  defp turn(%{"resident_id" => resident_id, "note" => note}),
-    do: ran(BrainPort.impl().succession_wake(resident_id, note))
+    cond do
+      late && Code.ensure_loaded?(port) && function_exported?(port, :succession_wake, 4) ->
+        ran(port.succession_wake(resident_id, note, key, late: late))
+
+      key ->
+        ran(port.succession_wake(resident_id, note, key))
+
+      true ->
+        ran(port.succession_wake(resident_id, note))
+    end
+  end
 
   defp ran({:ok, _answer}), do: :ended
   defp ran({:error, %{kind: :brain_wake_outlasted}}), do: :running
