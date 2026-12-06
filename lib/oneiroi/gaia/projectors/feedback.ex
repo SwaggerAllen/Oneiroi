@@ -1,5 +1,5 @@
 defmodule Oneiroi.Gaia.Projectors.Feedback do
-  @moduledoc "Folds the platform reports (gaia#20) into a row a report."
+  @moduledoc "Folds the platform reports (gaia#20) into a row a report, with its triage candidate (gaia#66)."
   use Oneiroi.Projection, name: "gaia_feedback"
 
   import Ecto.Query, only: [from: 2]
@@ -38,6 +38,23 @@ defmodule Oneiroi.Gaia.Projectors.Feedback do
       :moved,
       from(f in Feedback, where: f.id == ^"#{e.id}:#{e.number}"),
       set: [status: e.status, note: e.note, moved_at: e.at, moved_by: by(e.actor)]
+    )
+  end)
+
+  fold(%Events.FeedbackConverted{} = e, _metadata, fn multi ->
+    Multi.update_all(
+      multi,
+      :converted,
+      from(f in Feedback, where: f.id == ^"#{e.id}:#{e.number}"),
+      set: [
+        candidate_disposition: e.disposition,
+        candidate_duplicate_of: e.duplicate_of,
+        candidate_delivered_by: e.delivered_by,
+        candidate_task: e.task,
+        candidate_note: e.note,
+        candidate_by: by(e.actor),
+        candidate_at: e.at
+      ]
     )
   end)
 

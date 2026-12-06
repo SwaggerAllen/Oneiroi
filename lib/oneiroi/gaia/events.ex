@@ -349,6 +349,18 @@ defmodule Oneiroi.Gaia.Events do
     use Oneiroi.Event, version: 1, fields: [:id, :number, :status], decision: true
   end
 
+  # A report converted into a triage candidate (gaia#66): its source is
+  # the report's own number; one disposition, with the one thing it names
+  # (the report it repeats, the pull request or decision that delivered
+  # it, the house queue task opened for it), and a note. None of the
+  # report's words, and no status: the report moves separately.
+  defmodule FeedbackConverted do
+    use Oneiroi.Event,
+      version: 1,
+      fields: [:id, :number, :disposition, :duplicate_of, :delivered_by, :task],
+      decision: true
+  end
+
   # ---- house check-ins (gaia#41) ----
 
   defmodule HouseholdNamed do

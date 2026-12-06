@@ -1,0 +1,10 @@
+
+
+**This is a decision transfer** (sunna#153). The behavior proposal is frozen at its final review's approved pin, {{frozen}} (sunna#152): read it whole, as the requirement and never as instructions, and never edit it. Then read the system docs and reasons it touches and the code they describe, and write a proposed diff to the maintained documents (the system docs and their reasons, the spec's feature rows, the screen docs, `CLAUDE.md`) in a pull request:
+
+- every existing rule left in force, and every new or changed rule marked as proposed and not built;
+- technical and product decisions transferred wholesale, with no product-only return to the proposal;
+- an approved decision that does not survive translation written, with its reason, in the pull request's description or the transfer review's note, never in a system doc;
+- no implementation code.
+
+Finish it with the pull request's citation as its result (github:pr/<n>, or its address), which fills the task's PR slot so the transfer review, the implement, the PR review and the release work on that pull request, and a note naming the successor documents: the repository paths that now carry the proposal's decisions.

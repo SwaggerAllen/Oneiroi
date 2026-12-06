@@ -11,6 +11,7 @@ defmodule Oneiroi.Brain.Pulls.Fake do
 
   @key {__MODULE__, :pulls}
   @tokens {__MODULE__, :tokens}
+  @contained {__MODULE__, :contained}
 
   @doc "Sets pull request `number`: its row, its files (with patches) and its check runs."
   def put(number, pull, files, checks \\ []),
@@ -26,11 +27,32 @@ defmodule Oneiroi.Brain.Pulls.Fake do
   @doc "The tokens the reads were handed, in order, unwrapped (nil for anonymous)."
   def tokens, do: :persistent_term.get(@tokens, [])
 
-  @doc "Forgets every pull request and every token seen."
+  @doc "Makes `branch` contain commit `sha` (brain#164), as a release into it would."
+  def contain(branch, sha),
+    do:
+      :persistent_term.put(
+        @contained,
+        MapSet.put(:persistent_term.get(@contained, MapSet.new()), {branch, sha})
+      )
+
+  @doc "Forgets every pull request, every commit contained and every token seen."
   def clear do
     :persistent_term.erase(@key)
     :persistent_term.erase(@tokens)
+    :persistent_term.erase(@contained)
     :ok
+  end
+
+  @impl true
+  def compare(_repo, base, head, token) do
+    seen(token)
+
+    status =
+      if MapSet.member?(:persistent_term.get(@contained, MapSet.new()), {base, head}),
+        do: "behind",
+        else: "ahead"
+
+    {:ok, %{"status" => status}}
   end
 
   @impl true

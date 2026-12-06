@@ -299,7 +299,8 @@ defmodule Oneiroi.Sunna do
       Oneiroi.Sunna.Projectors.Work,
       Oneiroi.Sunna.Projectors.Wakes,
       Oneiroi.Sunna.Projectors.Queue,
-      Oneiroi.Sunna.QueueRelease
+      Oneiroi.Sunna.QueueRelease,
+      Oneiroi.Sunna.QuestionWakes
     ]
 
   @doc "What a resident reports when the house checks in (sunna#65), by the house check-in's key; nil when not set."
@@ -580,6 +581,35 @@ defmodule Oneiroi.Sunna do
   @spec queue_awaiting_merge() :: [map()]
   defexport(queue_awaiting_merge(), do: QueueReads.awaiting_merge())
 
+  @doc "A task page's lineage in words (sunna#152, #156): the frozen proposal, the successor documents, where it was found."
+  @spec queue_lineage(map()) :: [String.t()]
+  defexport(queue_lineage(page), do: QueueReads.lineage(page))
+
+  @doc "Release steps waiting on main, across households (sunna#161), for the platform's watch (brain#164)."
+  @spec queue_awaiting_release() :: [map()]
+  defexport(queue_awaiting_release(), do: QueueReads.awaiting_release())
+
+  @doc "Settles a release step (sunna#161): main contains `sha`, the commit that merged its pull request into staging."
+  @spec queue_settle_release(String.t(), pos_integer(), String.t(), String.t(), Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(queue_settle_release(household_id, task, act, sha, actor),
+    do: Queues.settle_release(household_id, task, act, sha, actor)
+  )
+
+  @doc "Adds a question beside the step that asks it (sunna#157): attrs asks, answerer, decision; answers its id."
+  @spec queue_add_question(String.t(), pos_integer(), map(), Oneiroi.Actor.t()) ::
+          {:ok, String.t()} | {:error, term()}
+  defexport(queue_add_question(household_id, task, attrs, actor),
+    do: Queues.add_question(household_id, task, attrs, actor)
+  )
+
+  @doc "A note-only move on a task (sunna#159), its owner's or a witness's."
+  @spec queue_note_task(String.t(), pos_integer(), String.t(), Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(queue_note_task(household_id, task, note, actor),
+    do: Queues.note_task(household_id, task, note, actor)
+  )
+
   @doc "Marks an activity failed, saying what failed."
   @spec queue_fail(String.t(), pos_integer(), String.t(), String.t(), Oneiroi.Actor.t()) ::
           :ok | {:error, term()}
@@ -608,10 +638,16 @@ defmodule Oneiroi.Sunna do
   )
 
   @doc "Fills a template's open artifact slot with its citation."
-  @spec queue_fill_slot(String.t(), pos_integer(), String.t(), String.t(), Oneiroi.Actor.t()) ::
-          :ok | {:error, term()}
-  defexport(queue_fill_slot(household_id, task, slot, artifact, actor),
-    do: Queues.fill_slot(household_id, task, slot, artifact, actor)
+  @spec queue_fill_slot(
+          String.t(),
+          pos_integer(),
+          String.t(),
+          String.t(),
+          Oneiroi.Actor.t(),
+          keyword()
+        ) :: :ok | {:error, term()}
+  defexport(queue_fill_slot(household_id, task, slot, artifact, actor, opts \\ []),
+    do: Queues.fill_slot(household_id, task, slot, artifact, actor, opts)
   )
 
   @doc "Whether a citation names a pull request in a form the merge watch reads (sunna#139)."
@@ -625,10 +661,11 @@ defmodule Oneiroi.Sunna do
           String.t(),
           String.t(),
           String.t() | nil,
-          Oneiroi.Actor.t()
+          Oneiroi.Actor.t(),
+          keyword()
         ) :: :ok | {:error, term()}
-  defexport(queue_attach_pr(household_id, task, act, artifact, head, actor),
-    do: Queues.attach_pr(household_id, task, act, artifact, head, actor)
+  defexport(queue_attach_pr(household_id, task, act, artifact, head, actor, opts \\ []),
+    do: Queues.attach_pr(household_id, task, act, artifact, head, actor, opts)
   )
 
   @doc "Attaches a document to a task (sunna#91): role a slot name or source."

@@ -51,6 +51,10 @@ defmodule Oneiroi.Sunna.QueueStore do
       field(:open, :boolean, default: false)
       # Archived as made by mistake (sunna#120): out of every list.
       field(:archived_at, :utc_datetime_usec)
+      # An adjacent discovery's source (sunna#156): the task and activity
+      # it was found in.
+      field(:source_task, :integer)
+      field(:source_act, :string)
     end
 
     @type t :: %__MODULE__{}
@@ -90,6 +94,11 @@ defmodule Oneiroi.Sunna.QueueStore do
       field(:approved_pin, :string)
       field(:handed_off, :boolean, default: false)
       field(:awaiting_merge, :boolean, default: false)
+      # A release step waiting on main (sunna#161).
+      field(:awaiting_release, :boolean, default: false)
+      # A question's asking step and the decision it needs (sunna#157).
+      field(:asks, :string)
+      field(:decision, :string)
       field(:result, :string)
       field(:note, :string)
       field(:ready_at, :utc_datetime_usec)

@@ -1,0 +1,97 @@
+defmodule Oneiroi.Sunna.QueueGuidance do
+  @moduledoc """
+  What a work-line run's prompt says beyond the activity itself
+  (sunna#151 to sunna#158): the guidance its type takes in a task with a
+  decision transfer, the questions asked beside it with their answers,
+  and the rules for work found beside the outcome and for asking.
+
+  - a draft in a task with a decision transfer is a behavior proposal
+    (`queue_behavior_proposal`, sunna#151);
+  - a decision transfer reads the frozen pin and proposes the documents
+    (`queue_decision_transfer`, sunna#153);
+  - a review of the transfer's pull request checks the proposed
+    documents (`queue_transfer_review`, sunna#154);
+  - the implement after a transfer brings the documents to what it built
+    (`queue_implement_docs`, sunna#155), and the author's review beside
+    the PR review is the as-built review (`queue_as_built`);
+  - every run carries the adjacent-task rule, the question and its
+    fallback, and the copy-back (`queue_asking`, sunna#156 to sunna#158).
+
+  Pure over a task's page as `QueueReads.task/2` reads it.
+  """
+
+  alias Oneiroi.Nisaba.Prompt
+
+  @doc "The type's guidance for activity `a` of the task `page`, or \"\"."
+  @spec guidance(map(), map()) :: String.t()
+  def guidance(page, a) do
+    acts = List.flatten(page.layers)
+
+    case kind(acts, a) do
+      nil -> ""
+      name -> Prompt.render!(name, %{frozen: frozen_words(page)})
+    end
+  end
+
+  @doc "The questions asked beside activity `a`, each with its answer or open, or \"\"."
+  @spec questions(map(), map()) :: String.t()
+  def questions(page, a) do
+    case Enum.filter(List.flatten(page.layers), &(&1.type == "question" and &1.asks == a.act_id)) do
+      [] ->
+        ""
+
+      qs ->
+        "\n\n**Questions asked beside it** (sunna#157), each with its answer once given:\n\n" <>
+          Enum.map_join(qs, "\n", &question_line/1)
+    end
+  end
+
+  @doc "The rules for work found beside the outcome and for asking (sunna#156 to sunna#158)."
+  @spec asking(pos_integer(), String.t()) :: String.t()
+  def asking(task, act), do: Prompt.render!("queue_asking", %{task: task, act: act})
+
+  defp question_line(q) do
+    answer =
+      case q.status do
+        "done" -> "answered: #{q.note}"
+        "skipped" -> "withdrawn#{if q.note, do: ": #{q.note}", else: ""}"
+        _open -> "open, with #{q.assignee}"
+      end
+
+    "- #{q.act_id} to #{q.assignee}: #{q.decision} — #{answer}"
+  end
+
+  # Which guidance an activity takes: only in a task with a decision
+  # transfer.
+  defp kind(acts, a) do
+    transfer = Enum.find(acts, &(&1.type == "decision-transfer"))
+
+    cond do
+      is_nil(transfer) -> nil
+      a.type == "decision-transfer" -> "queue_decision_transfer"
+      a.type == "draft" and a.layer < transfer.layer -> "queue_behavior_proposal"
+      a.type == "implement" and a.layer > transfer.layer -> "queue_implement_docs"
+      a.type == "review" -> review_kind(acts, a, transfer)
+      true -> nil
+    end
+  end
+
+  # A review thrown back to the transfer reviews it (sunna#154); one thrown
+  # back to the implement after it, naming no merge, is the as-built
+  # review (sunna#155).
+  defp review_kind(acts, a, transfer) do
+    back = Enum.find(acts, &(&1.act_id == a.throwback))
+
+    cond do
+      a.throwback == transfer.act_id -> "queue_transfer_review"
+      a.action == "merge" -> nil
+      (back && back.type == "implement") and back.layer > transfer.layer -> "queue_as_built"
+      true -> nil
+    end
+  end
+
+  defp frozen_words(%{frozen: %{artifact: artifact, pin: pin}}) when is_binary(pin),
+    do: "#{artifact}@#{String.slice(pin, 0, 12)}"
+
+  defp frozen_words(_page), do: "its final behavior review's approved pin"
+end

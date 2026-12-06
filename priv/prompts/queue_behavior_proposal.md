@@ -1,0 +1,3 @@
+
+
+**This draft is a behavior proposal** (sunna#151), since the task carries a decision transfer. It states the observable outcomes, the actors, the boundaries, the dependencies, the non-goals and acceptance examples, and names each unresolved choice rather than concealing it; approval settles each one or expressly delegates a bounded implementation choice. Its length is measured, never graded, and its acceptance examples are counted apart from the prose. It is no second maintained account of behavior: once its final review approves it, it is frozen at that pin and never edited again (sunna#152), and the decision transfer carries what survives into the maintained documents.

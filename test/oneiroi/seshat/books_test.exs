@@ -9,6 +9,7 @@ defmodule Oneiroi.Seshat.BooksTest do
   use Oneiroi.DataCase, async: true
 
   alias Oneiroi.Actor
+  alias Oneiroi.Brain.History
   alias Oneiroi.Brain.Tools
   alias Oneiroi.EpubFixture
   alias Oneiroi.Fixtures
@@ -158,6 +159,244 @@ defmodule Oneiroi.Seshat.BooksTest do
     history = File.read!(Path.join(ctx.dir, "books/the-long-field/history.md"))
     assert history =~ "Your place: 002. II. The Field"
     assert history =~ "Read: 3 of 3 chapters."
+  end
+
+  # seshat#127, brain#165: the stamp waits for the words.
+
+  test "the contents read marks nothing and leaves her place", ctx do
+    import!(ctx)
+    run(ctx, "book_read", %{slug: "the-long-field"})
+    history = File.read!(Path.join(ctx.dir, "books/the-long-field/history.md"))
+
+    contents = run(ctx, "book_read", %{slug: "the-long-field", contents: true, advance: false})
+    assert contents =~ "Your place: 001. Next unread: 002 II. The Field"
+    assert contents =~ "Nothing marked by this read."
+    assert contents =~ "▸ ✓ 001 I. The Gate"
+    refute contents =~ "Marrowfield lay under frost"
+
+    {:ok, %{book: book, chapters: chapters}} = Seshat.book_contents(ctx.id, "the-long-field")
+    assert book.current == "001"
+    assert Enum.map(chapters, & &1.state) == ["read", "unread", "unread"]
+    assert File.read!(Path.join(ctx.dir, "books/the-long-field/history.md")) == history
+
+    assert run(ctx, "book_read", %{slug: "the-long-field", contents: true, unit: "002"}) =~
+             "Not done: contents: true reads the contents alone"
+  end
+
+  test "a read is stamped only after its words are built: a failure between them marks nothing",
+       ctx do
+    import!(ctx)
+
+    assert_raise RuntimeError, fn ->
+      Seshat.book_read(ctx.id, "the-long-field", nil, nil, ctx.her,
+        page: fn _read -> raise "the page failed" end
+      )
+    end
+
+    assert {:refused, :no_page} =
+             Seshat.book_read(ctx.id, "the-long-field", "002", true, ctx.her,
+               page: fn _read -> {:refused, :no_page} end
+             )
+
+    {:ok, %{book: book, chapters: chapters}} = Seshat.book_contents(ctx.id, "the-long-field")
+    assert book.current == nil
+    assert Enum.map(chapters, & &1.state) == ["unread", "unread", "unread"]
+
+    assert File.read!(Path.join(ctx.dir, "books/the-long-field/history.md")) =~
+             "Nothing read yet."
+
+    refute found?(ctx, "The heron stood at the weir", "books/the-long-field/chapters/001.md")
+
+    # Built, it is stamped, and the answer carries the words with it.
+    assert {:ok, %{marked: :read, content: content, page: %{last: true}}} =
+             Seshat.book_read(ctx.id, "the-long-field", nil, nil, ctx.her)
+
+    assert content =~ "The heron stood at the weir"
+  end
+
+  test "a chapter that pages is marked by its last page, and an advancing read carries advance to it",
+       ctx do
+    long =
+      for i <- 1..40, do: "Paragraph #{i} of the long field, walked slowly from gate to gate."
+
+    configure(%{{:brain, :library_read_chars} => 1_000})
+
+    {:ok, _book} =
+      Seshat.book_import(
+        ctx.id,
+        EpubFixture.build([{"I. The Walk", long}, {"II. After", ["Short."]}]),
+        %{"rights" => "public-domain"},
+        ctx.witness
+      )
+
+    first = run(ctx, "book_read", %{slug: "the-long-field"})
+
+    assert first =~
+             "Not marked yet: the chapter's last page marks it read and moves your place here."
+
+    [_, next] = Regex.run(~r/next_from: (\d+)/, first)
+
+    assert first =~
+             ~s(The next page: book_read with slug: "the-long-field", unit: "001", advance: true, from: #{next}.)
+
+    {:ok, %{book: book, chapters: chapters}} = Seshat.book_contents(ctx.id, "the-long-field")
+    assert book.current == nil
+    assert Enum.map(chapters, & &1.state) == ["unread", "unread"]
+
+    # Asked again with no unit, the same chapter: it has not reached her yet.
+    assert run(ctx, "book_read", %{slug: "the-long-field"}) =~ "Chapter 001, I. The Walk"
+
+    last = read_to_end(ctx, String.to_integer(next))
+    assert last =~ "Marked read; your place is here."
+    assert last =~ "Paragraph 40 of the long field"
+
+    {:ok, %{book: book, chapters: chapters}} = Seshat.book_contents(ctx.id, "the-long-field")
+    assert book.current == "001"
+    assert Enum.map(chapters, & &1.state) == ["read", "unread"]
+
+    # A unit read without advance names no advance on its next page.
+    page = run(ctx, "book_read", %{slug: "the-long-field", unit: "001"})
+    assert page =~ ~s(unit: "001", from: )
+    refute page =~ "advance: true"
+  end
+
+  test "a chapter page opens with the chapter's words and carries no contents, so a replayed head keeps words",
+       ctx do
+    long =
+      for i <- 1..40, do: "Paragraph #{i} of the long field, walked slowly from gate to gate."
+
+    chapters =
+      for i <- 1..120, do: {"Letter #{i}: from the long field to the far weir", ["Short #{i}."]}
+
+    {:ok, _book} =
+      Seshat.book_import(
+        ctx.id,
+        EpubFixture.build([{"I. The Walk", long} | chapters]),
+        %{"rights" => "public-domain"},
+        ctx.witness
+      )
+
+    page = run(ctx, "book_read", %{slug: "the-long-field"})
+    refute page =~ "Contents ("
+    refute page =~ "Letter 7: from the long field"
+    [header, rest] = String.split(page, "\n", parts: 2)
+    assert header =~ ~r/\A\[book_read · path: books\/the-long-field\/chapters\/001\.md · /
+    assert rest =~ ~r/\A# I\. The Walk\n\nParagraph 1 of the long field/
+
+    assert page =~
+             "The Long Field, by Ada Wren (books/the-long-field/; rights: public-domain). Chapter 001, I. The Walk"
+
+    assert page =~ "Marked read; your place is here."
+
+    # A later turn replays the answer as its head: the head is words.
+    args = Jason.encode!(%{slug: "the-long-field"})
+
+    [_call, %{role: :tool, content: replayed}] =
+      History.messages([%{role: "tool", content: "book_read(#{args}) -> " <> page}])
+
+    assert String.length(replayed) <= Oneiroi.Config.fetch!(:brain, :history_tool_chars) + 200
+    assert replayed =~ "Paragraph 1 of the long field"
+    assert replayed =~ "Paragraph 10 of the long field"
+  end
+
+  test "a page fits the bound on one answer with its frame counted, and the last page still marks",
+       ctx do
+    bound = 1_500
+    configure(%{{:brain, :tool_result_chars} => bound, {:brain, :library_read_chars} => 12_000})
+
+    long =
+      for i <- 1..60, do: "Paragraph #{i} of the long field, walked slowly from gate to gate."
+
+    {:ok, %{slug: slug}} =
+      Seshat.book_import(
+        ctx.id,
+        EpubFixture.build([{"I. The Walk", long}, {"II. After", ["Short."]}],
+          title: "The Long Field of the Herons Who Waited at the Weir Through the Winter"
+        ),
+        %{"rights" => "public-domain"},
+        ctx.witness
+      )
+
+    pages = pages(ctx, slug, 0, [])
+    assert length(pages) > 3
+    for page <- pages, do: assert(String.length(page) <= bound)
+
+    {earlier, [last]} = Enum.split(pages, -1)
+    for page <- earlier, do: assert(page =~ "Not marked yet")
+    assert last =~ "Marked read; your place stays at the start."
+    assert last =~ "Paragraph 60 of the long field"
+
+    {:ok, %{chapters: [first | _]}} = Seshat.book_contents(ctx.id, slug)
+    assert first.state == "read"
+  end
+
+  defp pages(ctx, slug, from, acc) do
+    page = run(ctx, "book_read", %{slug: slug, unit: "001", from: from})
+
+    case Regex.run(~r/next_from: (\d+)/, page) do
+      [_, next] -> pages(ctx, slug, String.to_integer(next), [page | acc])
+      nil -> Enum.reverse([page | acc])
+    end
+  end
+
+  defp read_to_end(ctx, from) do
+    page =
+      run(ctx, "book_read", %{slug: "the-long-field", unit: "001", advance: true, from: from})
+
+    case Regex.run(~r/next_from: (\d+)/, page) do
+      [_, next] ->
+        assert page =~ "Not marked yet"
+        read_to_end(ctx, String.to_integer(next))
+
+      nil ->
+        page
+    end
+  end
+
+  test "book_unread records her taking a read back: the history keeps both, her place stays, the chapter is dark again",
+       ctx do
+    import!(ctx)
+    ending = "books/the-long-field/chapters/003.md"
+    words = "The lighthouse keeper was the thief all along."
+
+    run(ctx, "book_read", %{slug: "the-long-field"})
+    run(ctx, "book_read", %{slug: "the-long-field", unit: "003"})
+    assert found?(ctx, words, ending)
+
+    assert run(ctx, "book_unread", %{slug: "the-long-field", unit: "002"}) =~
+             "Not done: that chapter is not read on her record"
+
+    answer = run(ctx, "book_unread", %{slug: "the-long-field", unit: "003"})
+    assert answer =~ "Marked unread: chapter 003 is unread again"
+    assert answer =~ "your place stays at 001"
+
+    {:ok, %{book: book, chapters: chapters}} = Seshat.book_contents(ctx.id, "the-long-field")
+    assert book.current == "001"
+    assert Enum.map(chapters, & &1.state) == ["read", "unread", "unread"]
+    refute found?(ctx, words, ending)
+
+    history = File.read!(Path.join(ctx.dir, "books/the-long-field/history.md"))
+    assert history =~ "| 2 | "
+    assert history =~ "| 003 | III. The End | read |"
+    assert history =~ "| 003 | III. The End | marked unread again (out of search until read) |"
+    assert history =~ "Read: 1 of 3 chapters."
+
+    # Her place's own chapter, taken back, is the next a read gives.
+    run(ctx, "book_unread", %{slug: "the-long-field", unit: "001"})
+    assert run(ctx, "book_read", %{slug: "the-long-field"}) =~ "Chapter 001, I. The Gate"
+
+    # Read again, it is read and lit again.
+    run(ctx, "book_read", %{slug: "the-long-field", unit: "003"})
+    assert found?(ctx, words, ending)
+
+    # A trial records nothing.
+    trial = Map.put(ctx.turn, :mode, :trial)
+
+    {_words, _turn} =
+      Tools.trial("book_unread", ~s({"slug":"the-long-field","unit":"003"}), trial)
+
+    {:ok, %{chapters: chapters}} = Seshat.book_contents(ctx.id, "the-long-field")
+    assert Enum.at(chapters, 2).state == "read"
   end
 
   test "her books listed; a book and her reading of it are never published or copied to the house",

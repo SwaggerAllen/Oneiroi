@@ -30,6 +30,9 @@ const card = (over: Partial<QueueCard> = {}): QueueCard => ({
   approved_pin: null,
   handed_off: false,
   awaiting_merge: false,
+  awaiting_release: false,
+  asks: null,
+  decision: null,
   note: null,
   ready_at: new Date(Date.now() - 2 * 3600 * 1000).toISOString(),
   updated_at: new Date().toISOString(),
@@ -129,7 +132,7 @@ describe('a task drawn (the queue mocks)', () => {
 });
 
 describe('the task list', () => {
-  const task = (number: number, open_layer: number | null) => ({ number, project: 'privacy', slug: 's', title: `T${number}`, outcome: '', owner: 'resident:l', index_doc: '', template: 'doc-to-pr', template_version: 1, forked: false, links: [], status: 'open' as const, open_layer, opened_by: '', opened_at: '', completed_at: null, archived_at: null, note: null, closed: null });
+  const task = (number: number, open_layer: number | null) => ({ number, project: 'privacy', slug: 's', title: `T${number}`, outcome: '', owner: 'resident:l', index_doc: '', template: 'doc-to-pr', template_version: 1, forked: false, links: [], status: 'open' as const, open_layer, opened_by: '', opened_at: '', completed_at: null, archived_at: null, note: null, closed: null, source_task: null, source_act: null });
 
   it("knows a person's place in a task: their move, later, or none; her Claude Code's counts as hers", () => {
     const cards = [
@@ -245,7 +248,7 @@ describe('who holds an activity (sunna#93, #117)', () => {
     expect(holderChoices(members).map((h) => h.label)).toEqual(['Andrew', 'Lily', 'Scarlett', "Lily's Claude Code", 'not known yet']);
     // An implement only by an attached Claude Code, or nobody yet.
     expect(holderChoices(members, 'implement').map((h) => h.label)).toEqual(["Lily's Claude Code", 'not known yet']);
-    expect(holderWords({ role: 'author' }, {})).toBe('by role: the task owner (choose a member)');
+    expect(holderWords({ role: 'author' }, {})).toBe('by role: the task owner, resolved when a task opens');
   });
 });
 

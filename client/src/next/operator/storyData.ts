@@ -1,5 +1,5 @@
 import type { Invite, InviteDefaults, OperatorItem, Platform, SpanRow } from '../../api/client';
-import type { FeedbackReport, OpsResident, SnapshotRebuild, SnapshotVerify } from '../../api/types';
+import type { OpsResident, TriagedReport, SnapshotRebuild, SnapshotVerify } from '../../api/types';
 import { LONG } from '../../stories/data';
 
 // The operator's stories' data: shapes from Operator.test.tsx, grown a little.
@@ -46,7 +46,7 @@ export const invites: Invite[] = [
   { ...invite, id: 'i3', note: 'old code', revoked_at: '2026-11-10T00:00:00Z', revoke_note: 'not needed' },
 ];
 
-export const report: FeedbackReport = {
+export const report: TriagedReport = {
   number: 7,
   kind: 'bug',
   surface: 'chat',
@@ -61,11 +61,30 @@ export const report: FeedbackReport = {
   filed_at: '2026-11-09T00:00:00Z',
   moved_at: null,
   moved_by: null,
+  candidate: null,
 };
 
-export const reports: FeedbackReport[] = [
+export const reports: TriagedReport[] = [
   report,
-  { ...report, number: 8, kind: 'feature_request', surface: 'records', body: 'Let me sort by date.', status: 'in_work', note: 'looking' },
+  {
+    ...report,
+    number: 8,
+    kind: 'feature_request',
+    surface: 'records',
+    body: 'Let me sort by date.',
+    status: 'in_work',
+    note: 'looking',
+    candidate: {
+      source: 8,
+      disposition: 'accepted_as_task',
+      duplicate_of: null,
+      delivered_by: null,
+      task: 23,
+      note: 'the records sort is ours to build',
+      by: 'resident:r1',
+      at: '2026-11-10T00:00:00Z',
+    },
+  },
   { ...report, number: 9, body: LONG, status: 'resolved', note: 'fixed in #120' },
 ];
 

@@ -36,6 +36,7 @@ defmodule OneiroiWeb.Routes.Gaia do
       {:witness, :get, "/platform/feedback", :FeedbackController, :index},
       {:witness, :get, "/platform/feedback/:number", :FeedbackController, :show},
       {:witness, :post, "/platform/feedback/:number/status", :FeedbackController, :move},
+      {:witness, :post, "/platform/feedback/:number/candidate", :FeedbackController, :convert},
       {:witness, :get, "/platform", :OperatorController, :show},
       {:witness, :put, "/platform/gate", :OperatorController, :set_gate},
       {:witness, :put, "/platform/span-policy", :OperatorController, :set_span_policy},

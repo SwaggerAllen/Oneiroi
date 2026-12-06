@@ -362,8 +362,35 @@ defmodule Oneiroi.Sunna.QueueRules do
   """
   def opening(c, n) do
     with {:ok, layers} <- task_layers(n, c.layers),
+         :ok <- no_questions(layers),
          :ok <- task_shape_ok(layers, c.start_layer),
          :ok <- task_builders(List.flatten(layers), c.builders, c.template),
          do: {:ok, layers}
+  end
+
+  @doc """
+  The first step that is a question, named; nil when none is. A question
+  is added beside the step that asks it by its own move (sunna#157),
+  never opened with a task or written into a template.
+  """
+  def question_fault(specs) do
+    case Enum.find(List.flatten(specs), &(get(&1, :type) == "question")) do
+      nil ->
+        nil
+
+      q ->
+        "#{step(q)} is a question: a question is added beside the step that asks it, once the task is open"
+    end
+  end
+
+  defp no_questions(layers) do
+    case question_fault(layers) do
+      nil ->
+        :ok
+
+      named ->
+        {:error,
+         Error.new(:sunna_queue_question_refused, :sunna_queue_task_question, named: named)}
+    end
   end
 end

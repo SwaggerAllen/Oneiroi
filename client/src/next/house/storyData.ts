@@ -151,6 +151,8 @@ export const task = (number: number, title: string, extra: Partial<QueueTask> = 
   archived_at: null,
   note: null,
   closed: null,
+  source_task: null,
+  source_act: null,
   documents: [{ role: 'draft', citation: 'lily:doc/essays/rivers.md', key: 'draft', attached: false }],
   ...extra,
 });
@@ -181,6 +183,9 @@ export const card = (taskN: number, title: string, assignee: string, view: Queue
   approved_pin: null,
   handed_off: false,
   awaiting_merge: false,
+  awaiting_release: false,
+  asks: null,
+  decision: null,
   note: null,
   ready_at: '2026-11-29T10:00:00Z',
   updated_at: '2026-11-29T10:00:00Z',
@@ -249,6 +254,9 @@ export const activity = (layer: number, extra: Partial<QueueActivity> = {}): Que
   approved_pin: null,
   handed_off: false,
   awaiting_merge: false,
+  awaiting_release: false,
+  asks: null,
+  decision: null,
   result: null,
   note: null,
   ready_at: '2026-11-29T10:00:00Z',
@@ -259,6 +267,8 @@ export const activity = (layer: number, extra: Partial<QueueActivity> = {}): Que
 
 export const taskPage: QueueTaskPage = {
   task: { ...task(1, 'On rivers'), open_layer: 1 },
+  frozen: null,
+  successors: null,
   layers: [[activity(0)], [activity(1)]],
   waits_on: [{ number: 2, title: 'On lakes', reason: 'the lakes essay sets the frame' }],
   waiting_tasks: [],

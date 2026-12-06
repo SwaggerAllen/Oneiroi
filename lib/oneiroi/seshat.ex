@@ -1024,13 +1024,13 @@ defmodule Oneiroi.Seshat do
   @spec books(String.t()) :: [Book.t()]
   defexport(books(resident_id), do: Books.list(resident_id))
 
-  @doc "A book's chapters with their states and her place (seshat#98)."
+  @doc "A book's chapters with their states, her place and the next unread (seshat#98); records nothing."
   @spec book_contents(String.t(), String.t()) :: {:ok, map()} | {:error, term()}
   defexport(book_contents(resident_id, slug),
     do: Books.contents(resident_id, slug)
   )
 
-  @doc "book_read (seshat#98): a chapter, the read stamped unless `stamp: false`."
+  @doc "book_read (seshat#98, seshat#127): a chapter, its page built by `page:` before the read is stamped, and stamped only on its last page unless `stamp: false`."
   @spec book_read(
           String.t(),
           String.t(),
@@ -1042,6 +1042,13 @@ defmodule Oneiroi.Seshat do
           {:ok, map()} | {:error, term()}
   defexport(book_read(resident_id, slug, unit, advance, actor, opts \\ []),
     do: Books.read(resident_id, slug, unit, advance, actor, opts)
+  )
+
+  @doc "A chapter she read marked unread again (seshat#127): recorded, her place unmoved, the chapter dark until read."
+  @spec book_unread(String.t(), String.t(), String.t(), Oneiroi.Actor.t()) ::
+          {:ok, map()} | {:error, term()}
+  defexport(book_unread(resident_id, slug, unit, actor),
+    do: Books.unread(resident_id, slug, unit, actor)
   )
 
   @doc "A peek at a chapter she has not read, by its path (seshat#98): recorded as exposure, nothing else."

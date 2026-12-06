@@ -329,6 +329,8 @@ defmodule Oneiroi.Brain.TrialTest do
     {"queue_drop", %{task: 1, note: "no"}},
     {"queue_archive", %{task: 1, note: "a mistake"}},
     {"queue_task_wait", %{task: 1, on: 2, reason: "needs its order"}},
+    {"queue_question", %{task: 1, asks: "1.1", answerer: "witness:w", decision: "which?"}},
+    {"queue_task_note", %{task: 1, note: "predates the pilot"}},
     # A succession is never started, answered or stopped from a trial (janus#3).
     {"succession_propose", %{note: "herons"}},
     {"succession_open", %{note: "yes"}},
@@ -361,6 +363,7 @@ defmodule Oneiroi.Brain.TrialTest do
     {"presence_stage", %{item: "p-1", kind: "like"}},
     {"platform_report", %{kind: "bug", body: "the herons tool froze"}},
     {"triage_move", %{number: 1, status: "resolved", note: "fixed"}},
+    {"triage_convert", %{number: 1, disposition: "needs_investigation", note: "looking"}},
     {"oracle_ask", %{questions: [%{question: "the herons?"}]}},
     {"research_ask", %{question: "When do herons fish?"}},
     {"digest_ask", %{}},
@@ -427,6 +430,8 @@ defmodule Oneiroi.Brain.TrialTest do
     {"document_publish", %{path: "writing/herons.md", note: "for the house"}},
     {"household_mute", %{muted: true}},
     {"household_reply", %{thread: "threads/2026-10-26-herons", content: "And again."}},
+    # Her taking a read back (seshat#127): answered, never run.
+    {"book_unread", %{slug: "the-long-field", unit: "001"}},
     {"household_watch", %{thread: "threads/2026-10-26-herons", hours: 24}},
     {"household_sign", %{}},
     {"household_register", %{}},

@@ -1,6 +1,6 @@
 // The operator shell's logic, apart from its components (screens/next-operator.md).
-import type { Invite, InviteDefaults, InviteRequest, PlatformRole } from '../../api/client';
-import type { LetterRepair, SnapshotFound, SnapshotRebuild, SnapshotVerify } from '../../api/types';
+import type { CandidateRequest, Invite, InviteDefaults, InviteRequest, PlatformRole } from '../../api/client';
+import type { LetterRepair, SnapshotFound, SnapshotRebuild, SnapshotVerify, TriageCandidate } from '../../api/types';
 
 export const dollars = (nanos: number) => `$${(nanos / 1_000_000_000).toFixed(2).replace(/\.00$/, '')}`;
 
@@ -66,6 +66,50 @@ export function skuOf(d: InviteDraft): InviteRequest | null {
 
 export const REPORT_STATUSES = ['new', 'in_work', 'resolved', 'closed'] as const;
 export const statusWord = (s: string) => s.replace('_', ' ');
+
+/** A triage candidate's dispositions (gaia#66), and what each names. */
+export const DISPOSITIONS = ['duplicate', 'already_delivered', 'needs_investigation', 'accepted_as_task'] as const;
+export const dispositionWord = (d: string) => d.replace(/_/g, ' ');
+export const NAMES: Record<TriageCandidate['disposition'], string | null> = {
+  duplicate: 'The report it repeats (number)',
+  already_delivered: 'The pull request or decision (#187, gaia#20)',
+  needs_investigation: null,
+  accepted_as_task: 'The house queue task opened for it (number)',
+};
+
+/** A candidate in a line: its disposition, what it names, the note, who and when. */
+export function candidateLine(c: TriageCandidate): string {
+  const named =
+    c.disposition === 'duplicate'
+      ? ` of #${c.duplicate_of}`
+      : c.disposition === 'already_delivered'
+        ? ` by ${c.delivered_by}`
+        : c.disposition === 'accepted_as_task'
+          ? ` as task #${c.task}`
+          : '';
+  return `${dispositionWord(c.disposition)}${named}: ${c.note} (${c.by}, ${new Date(c.at).toLocaleString()})`;
+}
+
+/**
+ * The conversion's request from the form, or null while it lacks what the
+ * disposition names or a note. A number is a whole number, `#12` read as 12;
+ * the server holds every other check and says which.
+ */
+export function candidateRequest(disposition: TriageCandidate['disposition'], named: string, note: string): CandidateRequest | null {
+  if (!note.trim()) return null;
+  const text = named.trim();
+  const number = /^#?[1-9][0-9]*$/.test(text) ? Number(text.replace('#', '')) : null;
+  switch (disposition) {
+    case 'needs_investigation':
+      return { disposition, note: note.trim() };
+    case 'already_delivered':
+      return text ? { disposition, delivered_by: text, note: note.trim() } : null;
+    case 'duplicate':
+      return number ? { disposition, duplicate_of: number, note: note.trim() } : null;
+    case 'accepted_as_task':
+      return number ? { disposition, task: number, note: note.trim() } : null;
+  }
+}
 
 export const ROLE_NAMES: Record<PlatformRole, string> = {
   super_admin: 'Super admin',

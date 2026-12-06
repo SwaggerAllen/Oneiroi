@@ -9,15 +9,24 @@ defmodule Oneiroi.Seshat.Books do
 
   **Three states, from the history, never from her place.** A chapter is
   unread (no row), exposed (a peek: `library_read` by its path) or read
-  (`book_read`). Her place (`current`) moves only when a read advances
-  it, in either direction, and says where she is, not what she has read:
-  reading chapter 40 out of order marks chapter 40 and nothing else.
+  (`book_read`); its latest read or unread row decides read, so a
+  chapter she marks unread again (`unread/4`, seshat#127) is unread, or
+  exposed when a peek is on record. Her place (`current`) moves only when
+  a read advances it, in either direction, and says where she is, not
+  what she has read: reading chapter 40 out of order marks chapter 40 and
+  nothing else.
+
+  **The stamp is last** (seshat#127). A read builds its answer's words
+  first (`read/6`'s `page:`) and records the read after, so words that
+  fail to build mark nothing and a mark the record refuses still answers
+  the words; a chapter that pages is marked by the page reaching its end.
 
   **The unread floor.** A chapter not read is dark to every search: the
   index embeds it nowhere (`Store.dark_chapters/0`), so no search, recall
   or citation hands it to her. Reading it by its path always works and is
   recorded as exposure, which leaves it dark. `book_read` lights it: the
-  read row, then the index again. The repository carries every chapter
+  read row, then the index again; marking it unread darkens it the same
+  way. The repository carries every chapter
   whatever its state, so the export does too.
 
   **Hers.** Nothing under `books/` is published or copied to the house
@@ -39,6 +48,8 @@ defmodule Oneiroi.Seshat.Books do
   alias Oneiroi.Seshat.Router
   alias Oneiroi.Seshat.RowsFiles
   alias Oneiroi.Seshat.Store
+
+  require Logger
 
   @rights ~w(public-domain house-shareable purchased-drm-free)
 
@@ -202,7 +213,7 @@ defmodule Oneiroi.Seshat.Books do
 
     #{facts}
 
-    A book in your library, imported by your witness. Read it with book_read (slug: #{slug}): with no chapter named it gives you the contents and the next chapter you have not read, and marks it read. A chapter you have not read stays out of every search until you read it with book_read; reading it by its path works, and is recorded in history.md as a peek, not a read.
+    A book in your library, imported by your witness. Read it with book_read (slug: #{slug}): with no chapter named it gives you the next chapter you have not read, marked read once its last page is answered; with contents: true, the contents alone, marking nothing; book_unread marks a chapter unread again. A chapter you have not read stays out of every search until you read it with book_read; reading it by its path works, and is recorded in history.md as a peek, not a read.
 
     ## Chapters
 
@@ -220,23 +231,37 @@ defmodule Oneiroi.Seshat.Books do
 
   @doc """
   A book's contents and her place in it: each chapter with its title,
-  path and state (`read`, `exposed`, `unread`), the one she is at marked.
+  path and state (`read`, `exposed`, `unread`), the one she is at marked,
+  and `next`, the chapter a read with no unit named would give (nil when
+  every chapter is read). Records nothing (seshat#127's contents read).
   """
   def contents(resident_id, slug) do
     with {:ok, book} <- fetch(resident_id, slug) do
-      {:ok, %{book: book, chapters: toc(book, reads(resident_id, slug))}}
+      rows = reads(resident_id, slug)
+      {:ok, %{book: book, chapters: toc(book, rows), next: next_unread(book, rows)}}
     end
   end
 
   @doc """
-  `book_read` (seshat#98): a chapter of a book, and the read stamped.
-  With no unit, the next unread chapter after her place (else the first
-  unread), and her place moves to it unless `advance` is false. With a
-  unit, that chapter, and her place moves only when `advance` is true.
-  `stamp: false` (a trial, or a later page of the same chapter) reads
-  without recording anything. Answers the chapter's words with the
-  contents as they stand after the read, or `done` when nothing is left
-  unread and no unit was named.
+  `book_read` (seshat#98, seshat#127): a chapter of a book, and the read
+  stamped once its words are built. With no unit, the next unread chapter
+  from her place (else the first unread), and her place moves to it
+  unless `advance` is false. With a unit, that chapter, and her place
+  moves only when `advance` is true.
+
+  `page:` builds the answer's words from the chapter, before anything is
+  recorded: a function of the read (`book`, `unit`, `path`, `content`,
+  `advance`) answering `{:ok, page}`, where `page.last` says whether it
+  reaches the chapter's end; anything else is answered as it stands and
+  marks nothing, and so does a raise. The default is the whole chapter,
+  last. Only a last page is stamped. `stamp: false` (a trial) records
+  nothing.
+
+  Answers the read with `page`, `marked` (`:read`; `:later`, a page short
+  of the end; `:none`, not stamping; or `{:refused, error}`, the record
+  refused the mark, the words answered all the same) and the contents as
+  they stand after it; or `done` when nothing is left unread and no unit
+  was named.
   """
   def read(resident_id, slug, unit, advance, %Actor{} = actor, opts \\ []) do
     with {:ok, book} <- fetch(resident_id, slug) do
@@ -254,34 +279,114 @@ defmodule Oneiroi.Seshat.Books do
            Error.new(:seshat_book_no_such, :seshat_books_read_unit, path: "books/#{slug}")}
 
         true ->
-          stamp(resident_id, book, unit, advance, before, actor, Keyword.get(opts, :stamp, true))
+          deliver(resident_id, book, unit, advance, before, actor, opts)
       end
     end
   end
 
-  defp stamp(resident_id, book, unit, advance, before, actor, stamp?) do
+  # The words first, the stamp last (seshat#127): the page is built from
+  # the chapter before anything is recorded, and only a last page, built,
+  # is stamped.
+  defp deliver(resident_id, book, unit, advance, before, actor, opts) do
     path = chapter_path(book.slug, unit)
+    page_of = Keyword.get(opts, :page, &whole/1)
 
     with {:ok, %{content: content}} <- Documents.read(resident_id, path),
-         :ok <-
-           if(stamp?,
-             do: record(resident_id, book, unit, "read", advance, "book_read", before, actor),
-             else: :ok
-           ) do
+         read = %{book: book, unit: unit, path: path, content: content, advance: advance},
+         {:ok, page} <- page_of.(read) do
+      marked =
+        cond do
+          not Keyword.get(opts, :stamp, true) -> :none
+          not page.last -> :later
+          true -> mark(resident_id, book, unit, advance, before, actor)
+        end
+
       book =
-        if stamp?, do: Scope.resident(resident_id, fn -> Store.book(book.slug) end), else: book
+        if marked == :read,
+          do: Scope.resident(resident_id, fn -> Store.book(book.slug) end),
+          else: book
 
       {:ok,
-       %{
+       Map.merge(read, %{
          book: book,
-         unit: unit,
-         path: path,
-         content: content,
+         page: page,
+         marked: marked,
          chapters: toc(book, reads(resident_id, book.slug)),
          done: false
-       }}
+       })}
     end
   end
+
+  defp whole(read), do: {:ok, %{text: read.content, last: true}}
+
+  # The mark, after the words: a refusal or a raise of the read's record
+  # is answered beside them, never in their place.
+  defp mark(resident_id, book, unit, advance, before, actor) do
+    case record(resident_id, book, unit, "read", advance, "book_read", before, actor) do
+      :ok -> :read
+      {:error, e} -> {:refused, e}
+    end
+  rescue
+    exception ->
+      {:refused,
+       Error.caught(:seshat_dispatch_failed, :seshat_books_mark_raised, exception,
+         path: chapter_path(book.slug, unit)
+       )}
+  end
+
+  @doc """
+  Marks a chapter she read unread again (seshat#127): her act, recorded as
+  its own event and a history row, never a row removed. It moves her
+  place never; the chapter is unread again (exposed when a peek is on
+  record) and dark to search until she reads it. A chapter not read is
+  refused by name. Answers the contents as they stand after.
+  """
+  def unread(resident_id, slug, unit, %Actor{} = actor) do
+    with {:ok, book} <- fetch(resident_id, slug),
+         :ok <- in_book(book, unit),
+         before = reads(resident_id, slug),
+         :ok <- was_read(before, book, unit),
+         {:ok, _events} <-
+           Router.dispatch_sited(%Commands.UnreadBookUnit{
+             actor: actor,
+             at: Clock.now(),
+             id: resident_id,
+             slug: slug,
+             unit: unit,
+             via: "book_unread"
+           }),
+         _ = darken(resident_id, book, unit),
+         :ok <- history(resident_id, slug, actor) do
+      contents(resident_id, slug)
+    end
+  end
+
+  defp in_book(book, unit) do
+    if unit in book.units,
+      do: :ok,
+      else:
+        {:error,
+         Error.new(:seshat_book_no_such, :seshat_books_unread_unit, path: "books/#{book.slug}")}
+  end
+
+  defp was_read(rows, book, unit) do
+    if read?(rows, unit),
+      do: :ok,
+      else:
+        {:error,
+         Error.new(:seshat_book_not_read, :seshat_books_unread_not_read,
+           path: chapter_path(book.slug, unit)
+         )}
+  end
+
+  # Unread again, the chapter goes back under the floor: its index row
+  # cleared, so the next run (the history's write) finds it dark and
+  # keeps no chunk of it.
+  defp darken(resident_id, book, unit),
+    do:
+      Scope.resident(resident_id, fn ->
+        Store.update_document(chapter_path(book.slug, unit), indexed_at: nil)
+      end)
 
   @doc """
   A peek (seshat#98): her `library_read` of a chapter she has not read is
@@ -318,8 +423,41 @@ defmodule Oneiroi.Seshat.Books do
              via: via
            }) do
       _ = light(resident_id, book, unit, mode, before)
-      render_history(resident_id, book.slug, actor)
+      history(resident_id, book.slug, actor)
     end
+  end
+
+  # The history file follows the rows (seshat#127): once the reading is
+  # recorded, a write of the file that fails is logged and caught up by
+  # the next reading's render, never answered in the reading's place.
+  defp history(resident_id, slug, actor) do
+    case render_history(resident_id, slug, actor) do
+      {:error, reason} ->
+        Logger.warning(
+          "seshat: books/#{slug}/history.md was not written after a reading",
+          [component: "seshat"] ++ Oneiroi.Error.metadata(reason)
+        )
+
+        :ok
+
+      _written ->
+        :ok
+    end
+  rescue
+    exception ->
+      failure =
+        Error.caught(:seshat_dispatch_failed, :seshat_books_history_raised, exception,
+          path: path(slug)
+        )
+
+      Logger.error(
+        "seshat: books/#{slug}/history.md was not written after a reading: " <>
+          Exception.format(:error, exception, __STACKTRACE__),
+        error_kind: failure.kind,
+        error_site: failure.site
+      )
+
+      :ok
   end
 
   # A first read clears the chapter's embedding, so the next index run
@@ -353,7 +491,7 @@ defmodule Oneiroi.Seshat.Books do
 
   defp history_text(title, book, units, rows) do
     titles = Map.new(units)
-    read = rows |> Enum.filter(&(&1.mode == "read")) |> MapSet.new(& &1.unit)
+    read = units |> Enum.map(&elem(&1, 0)) |> Enum.filter(&read?(rows, &1)) |> MapSet.new()
 
     place =
       case book do
@@ -378,6 +516,9 @@ defmodule Oneiroi.Seshat.Books do
 
             %{mode: "exposure"} ->
               "peeked at by its path (exposure: not read, still out of search)"
+
+            %{mode: "unread"} ->
+              "marked unread again (out of search until read)"
           end
 
         "| #{i} | #{day(r.at)} | #{r.unit} | #{titles[r.unit]} | #{what} |"
@@ -418,12 +559,24 @@ defmodule Oneiroi.Seshat.Books do
 
   defp reads(resident_id, slug), do: Scope.resident(resident_id, fn -> Store.book_reads(slug) end)
 
-  defp read?(rows, unit), do: Enum.any?(rows, &(&1.unit == unit and &1.mode == "read"))
+  # Read when its latest read or unread row is a read (seshat#127).
+  defp read?(rows, unit) do
+    rows
+    |> Enum.filter(&(&1.unit == unit and &1.mode in ["read", "unread"]))
+    |> List.last()
+    |> case do
+      %{mode: "read"} -> true
+      _never_or_unread -> false
+    end
+  end
+
   defp exposed?(rows, unit), do: Enum.any?(rows, &(&1.unit == unit and &1.mode == "exposure"))
 
+  # From her place, its own chapter included: it is unread only when she
+  # has marked it so (seshat#127), and then it is the one to read.
   defp next_unread(book, rows) do
-    at = Enum.find_index(book.units, &(&1 == book.current)) || -1
-    {_before, after_place} = Enum.split(book.units, at + 1)
+    at = Enum.find_index(book.units, &(&1 == book.current)) || 0
+    {_before, after_place} = Enum.split(book.units, at)
 
     Enum.find(after_place, &(not read?(rows, &1))) ||
       Enum.find(book.units, &(not read?(rows, &1)))

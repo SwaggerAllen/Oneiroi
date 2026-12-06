@@ -83,7 +83,7 @@ defmodule Oneiroi.Brain.Tools.Library do
       ),
       spec(
         "book_read",
-        "Read a book in your library (books/<slug>/, imported by your witness), one chapter a call. With no slug: your books. With a slug and no unit: the contents with your place marked, and the next chapter you have not read, marked read, your place moved to it (advance: false keeps your place). With a unit: that chapter, marked read; your place moves only with advance: true, so rereading never moves it. A long chapter comes in pages: from reads on, and marks nothing more. Out of order is fine: reading a chapter marks that chapter only. A chapter you have not read is out of every search until you read it here; library_read on its path shows it too, and is recorded as a peek, not a read.",
+        "Read a book in your library (books/<slug>/, imported by your witness), one chapter a call. With no slug: your books. With a slug and contents: true: the contents alone, each chapter's state, your place and the next chapter you have not read, marking nothing. With a slug and no unit: the next chapter you have not read, your place moved to it (advance: false keeps your place). With a unit: that chapter; your place moves only with advance: true, so rereading never moves it. A chapter's page opens with its words and ends with the book, the chapter and whether the page marked it; the contents come only with contents: true. A chapter is marked read when its last page reaches you: a long chapter comes in pages, from reads on. Out of order is fine: reading a chapter marks that chapter only. A chapter you have not read is out of every search until you read it here; library_read on its path shows it too, and is recorded as a peek, not a read. A chapter marked read whose words did not reach you: book_unread.",
         %{
           slug: %{type: "string"},
           unit: %{
@@ -91,10 +91,24 @@ defmodule Oneiroi.Brain.Tools.Library do
             description: "A chapter's unit, as the contents list it (001, 002…)."
           },
           advance: %{type: "boolean"},
+          contents: %{type: "boolean"},
           from: %{type: "integer", minimum: 0}
         },
         [],
         kind: :read
+      ),
+      spec(
+        "book_unread",
+        "Mark a chapter you read unread again, when its words did not reach you or you want it back unread: the history keeps the read and records this beside it, your place does not move, and the chapter is out of every search again until book_read reads it.",
+        %{
+          slug: %{type: "string"},
+          unit: %{
+            type: "string",
+            description: "The chapter's unit, as the contents list it (001, 002…)."
+          }
+        },
+        [:slug, :unit],
+        kind: :write
       ),
       spec(
         "library_cited_by",
@@ -275,12 +289,38 @@ defmodule Oneiroi.Brain.Tools.Library do
         is_nil(slug) ->
           shelf_of_books(turn)
 
+        args["contents"] == true and not is_nil(unit) ->
+          not_done() <>
+            "contents: true reads the contents alone; leave unit out, or leave contents out to read the chapter."
+
+        args["contents"] == true ->
+          book_contents(turn, slug)
+
         from > 0 and is_nil(unit) ->
           not_done() <> "from reads on in a chapter: name its unit too."
 
         true ->
           read_book(turn, slug, unit, args["advance"], from)
       end
+    end
+  end
+
+  def call("book_unread", args, turn) do
+    slug = blank(args["slug"])
+    unit = blank(args["unit"])
+
+    cond do
+      is_nil(slug) ->
+        not_done() <> "name the book's slug."
+
+      is_nil(unit) ->
+        not_done() <> "name the chapter's unit, as the contents list it."
+
+      true ->
+        with {:ok, r} <- Seshat.book_unread(turn.resident_id, slug, unit, turn.resident) do
+          "Marked unread: chapter #{unit} is unread again and out of search until you read it; your place stays at #{r.book.current || "the start"}.\n\n" <>
+            contents_lines(r.chapters)
+        end
     end
   end
 
@@ -643,59 +683,145 @@ defmodule Oneiroi.Brain.Tools.Library do
     "#{b.slug}: #{b.title}#{by}; #{length(b.units)} chapters#{place}"
   end
 
+  # The contents read (seshat#127): the contents, her place and the next
+  # unread by name; nothing recorded.
+  defp book_contents(turn, slug) do
+    with {:ok, r} <- Seshat.book_contents(turn.resident_id, slug) do
+      next =
+        case r.next do
+          nil ->
+            "You have read every chapter."
+
+          unit ->
+            title = Enum.find_value(r.chapters, &(&1.unit == unit and &1.title))
+            "Next unread: #{unit} #{title} (book_read with no unit reads it)."
+        end
+
+      "#{book_head(r.book)}\nYour place: #{r.book.current || "not started"}. #{next} Nothing marked by this read.\n\n" <>
+        contents_lines(r.chapters)
+    end
+  end
+
+  # The page is cut before the read is marked (seshat#127): Seshat builds
+  # it with `page/2` first, and stamps only a last page it built.
   defp read_book(turn, slug, unit, advance, from) do
     advance = if is_boolean(advance), do: advance
-    stamp = from == 0 and Map.get(turn, :mode) != :trial
+    stamp = Map.get(turn, :mode) != :trial
 
-    case Seshat.book_read(turn.resident_id, slug, unit, advance, turn.resident, stamp: stamp) do
+    case Seshat.book_read(turn.resident_id, slug, unit, advance, turn.resident,
+           stamp: stamp,
+           page: &page(&1, from)
+         ) do
       {:ok, %{done: true} = r} ->
         "#{book_head(r.book)}\nYou have read every chapter. Rereading one: book_read with its unit.\n\n" <>
           contents_lines(r.chapters)
 
       {:ok, r} ->
-        chapter_page(r, from, stamp)
+        chapter_page(r)
+
+      {:past_end, words} ->
+        words
 
       other ->
         other
     end
   end
 
-  defp chapter_page(r, from, stamp) do
-    total = String.length(r.content)
+  # One page of the chapter, by the read contract (brain#135): its words
+  # and whether it reaches the end. The page fits the bound on one answer
+  # (brain#139, brain#165) with its header, its closing lines and its cut
+  # counted, so the words are cut short of `library_read_chars` when those
+  # would take it past the bound.
+  defp page(read, from) do
+    total = String.length(read.content)
 
     if Page.past_end?(from, total) do
-      Page.past_end(from, "chapter #{r.unit} (#{r.path})", total)
+      {:past_end, Page.past_end(from, "chapter #{read.unit} (#{read.path})", total)}
     else
-      chunk = String.slice(r.content, from, Page.size(Config.fetch!(:brain, :library_read_chars)))
+      own = Page.size(Config.fetch!(:brain, :library_read_chars))
+      room = Config.fetch!(:brain, :tool_result_chars) - frame_size(read, total)
+      chunk = String.slice(read.content, from, max(min(own, room), 1))
       size = String.length(chunk)
       size = if from + size >= total, do: size, else: line_end(chunk, size)
-      title = Enum.find_value(r.chapters, &(&1.unit == r.unit and &1.title))
 
-      marked = marked_line(r, stamp)
-
-      # The read contract (brain#135): the header first, the cut last.
-      page = %{
-        tool: "book_read",
-        path: r.path,
-        from: from,
-        next: Page.next_from(from, size, total),
-        total: total,
-        call: [{"slug", r.book.slug}, {"unit", r.unit}]
-      }
-
-      Page.header(page) <>
-        "\n#{book_head(r.book)}\n#{contents_lines(r.chapters)}\n\n" <>
-        "Chapter #{r.unit}, #{title} (#{r.path}), characters #{from} to #{from + size} of #{total}. #{marked}\n\n" <>
-        String.slice(chunk, 0, size) <> Page.cut(page)
+      {:ok,
+       %{
+         text: String.slice(chunk, 0, size),
+         from: from,
+         size: size,
+         total: total,
+         last: from + size >= total
+       }}
     end
   end
 
-  defp marked_line(_r, false), do: "Nothing marked by this page."
+  # What a page takes besides its words, at its longest: every offset at
+  # the total's width (the remainder in the cut line too), the longest
+  # marked line, and a cut line.
+  defp frame_size(read, total) do
+    p = %{text: "", from: total, size: total, total: total}
 
-  defp marked_line(%{book: %{current: unit}, unit: unit}, true),
+    marked =
+      [:none, :later, {:refused, %{kind: String.duplicate("x", 48)}}, :read]
+      |> Enum.map(&marked_line(Map.put(read, :marked, &1)))
+      |> Enum.max_by(&String.length/1)
+
+    String.length(frame(read, p, marked, total)) + String.length(Integer.to_string(total))
+  end
+
+  defp chapter_page(%{page: p} = r) do
+    frame(r, p, marked_line(r), Page.next_from(p.from, p.size, p.total))
+  end
+
+  # The page (brain#165): the read contract's header line, the chapter's
+  # words, then the book, the chapter's place and the marked line, then
+  # the cut. No contents list: a later turn replays an answer as its head,
+  # and the head must be the words.
+  defp frame(r, p, marked, next) do
+    page = contract(r, p, next)
+    title = unit_title(r.book, r.unit)
+
+    Page.header(page) <>
+      "\n" <>
+      p.text <>
+      "\n\n#{book_head(r.book)} Chapter #{r.unit}, #{title} (#{r.path}), characters #{p.from} to #{p.from + p.size} of #{p.total}. #{marked}" <>
+      Page.cut(page)
+  end
+
+  defp contract(r, p, next) do
+    # A read that advances carries it to the next page, so the last page
+    # moves her place.
+    advance = if r.advance, do: [{"advance", true}], else: []
+
+    %{
+      tool: "book_read",
+      path: r.path,
+      from: p.from,
+      next: next,
+      total: p.total,
+      call: [{"slug", r.book.slug}, {"unit", r.unit}] ++ advance
+    }
+  end
+
+  defp unit_title(book, unit),
+    do: book.units |> Enum.zip(book.titles) |> Enum.find_value(fn {u, t} -> u == unit && t end)
+
+  defp marked_line(%{marked: :none}), do: "Nothing marked by this page."
+
+  defp marked_line(%{marked: :later, advance: true}),
+    do: "Not marked yet: the chapter's last page marks it read and moves your place here."
+
+  defp marked_line(%{marked: :later}),
+    do: "Not marked yet: the chapter's last page marks it read."
+
+  defp marked_line(%{marked: {:refused, e}} = r),
+    do:
+      "Not marked read: the record refused the mark (#{e.kind}), so your place stays at #{r.book.current || "the start"}; reading this page again marks it."
+
+  defp marked_line(%{marked: :read, book: %{current: unit}, unit: unit}),
     do: "Marked read; your place is here."
 
-  defp marked_line(r, true),
+  defp marked_line(%{marked: :read} = r),
     do: "Marked read; your place stays at #{r.book.current || "the start"}."
 
   defp book_head(b),

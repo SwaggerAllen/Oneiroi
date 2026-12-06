@@ -966,3 +966,6 @@ The seq dedupe (Janus merging two lists by a number the projection and the files
 
 ## #126
 The allowlist is where the house's code meets the succession's rules, so the new threads are named there rather than opened by any path; and the two steps whose talk would break a seal are refused at the write itself, beneath Janus's check, as the room is.
+
+## #127
+A read is a fact about what reached her, so the record must not run ahead of the words: a stamp written before the answer was built left a chapter read whose words never came, and the next read moved past it. Building the words first closes that within the call. It cannot close what follows the call (an answer lost on its way to a runtime, or a past answer replayed only as its head in a later turn), so the history is hers to correct, by an act on the record rather than an edit of it; and a chapter she never had goes back under the floor, because the floor keeps out what she has not read, whatever the record once said. A look at the contents is not a reading, so it records nothing. The words lead because what survives of an answer after its turn is its head; contents there left a later turn holding none of the chapter.

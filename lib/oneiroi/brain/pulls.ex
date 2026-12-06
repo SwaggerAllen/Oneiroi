@@ -26,6 +26,10 @@ defmodule Oneiroi.Brain.Pulls do
               {:ok, [map()]} | {:error, term()}
   @callback checks(repo :: String.t(), sha :: String.t(), token :: term()) ::
               {:ok, [map()]} | {:error, term()}
+  # Whether `base` contains `head` (brain#164): GitHub's comparison of the
+  # two, its `status` "behind" or "identical" when it does.
+  @callback compare(repo :: String.t(), base :: String.t(), head :: String.t(), token :: term()) ::
+              {:ok, map()} | {:error, term()}
 
   @doc "A pull request's title, description, author, state, its checks, and the files it changes, one line each, no diff."
   @spec meta(term(), term()) :: {:ok, String.t()} | {:error, Error.t()}
@@ -65,22 +69,47 @@ defmodule Oneiroi.Brain.Pulls do
   end
 
   @doc """
-  Whether a pull request has merged, and the head it merged at (sunna#118):
-  `{:ok, %{merged: boolean, head: sha}}` for the platform's own repository,
-  `:other` for any other.
+  Whether a pull request has merged, and the head it merged at (sunna#118),
+  with the branch it goes into and the commit its merge made (sunna#161):
+  `{:ok, %{merged: boolean, head: sha, base: branch, merge_commit: sha}}`
+  for the platform's own repository, `:other` for any other.
   """
   @spec merged(String.t(), term(), term()) ::
           {:ok, %{merged: boolean(), head: String.t() | nil}} | :other | {:error, Error.t()}
   def merged(repo, number, token \\ nil) do
-    if String.downcase(repo) == String.downcase(repo()) do
+    if own?(repo) do
       with {:ok, n} <- number(number),
            {:ok, %{} = pr} <- call(:pull, [repo(), n, token(token)]) do
-        {:ok, %{merged: pr["merged"] == true, head: get_in(pr, ["head", "sha"])}}
+        {:ok,
+         %{
+           merged: pr["merged"] == true,
+           head: get_in(pr, ["head", "sha"]),
+           base: get_in(pr, ["base", "ref"]),
+           merge_commit: pr["merge_commit_sha"]
+         }}
       end
     else
       :other
     end
   end
+
+  @doc """
+  Whether `branch` contains commit `sha` in the platform's own repository
+  (brain#164): `{:ok, boolean}`, `:other` for any other repository. A
+  branch contains a commit it is identical to or ahead of.
+  """
+  @spec contains(String.t(), String.t(), String.t(), term()) ::
+          {:ok, boolean()} | :other | {:error, Error.t()}
+  def contains(repo, branch, sha, token \\ nil) do
+    if own?(repo) do
+      with {:ok, %{} = c} <- call(:compare, [repo(), branch, sha, token(token)]),
+           do: {:ok, c["status"] in ["behind", "identical"]}
+    else
+      :other
+    end
+  end
+
+  defp own?(repo), do: String.downcase(repo) == String.downcase(repo())
 
   @doc "The diffs of the files named in a pull request, exactly those, each cut at `BRAIN_PULLS_DIFF_CHARS` from `from` with the way on said."
   @spec diffs(term(), term(), term(), term()) :: {:ok, String.t()} | {:error, Error.t()}

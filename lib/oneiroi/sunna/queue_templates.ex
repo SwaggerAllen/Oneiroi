@@ -2,11 +2,14 @@ defmodule Oneiroi.Sunna.QueueTemplates do
   @moduledoc """
   The house queue's templates (sunna#80, §7): the starters the platform
   ships, a starter's roles made the house's members as it is defined
-  (sunna#93), and a template made a task's layers as it opens: each role
-  made a member (author the task's owner, witness the household's first
-  witness, peer the one other resident, builder the owner's Claude Code,
-  unknown as written), each artifact slot made the citation given or
-  left as `slot:<name>` until it is filled.
+  when they are named (sunna#93), and a template made a task's layers as
+  it opens, its roles resolved from the task's own roles (sunna#150):
+  author the task's owner, witness the household's first witness, peer
+  (the reviewing resident) a resident other than the author, chosen at
+  opening, the one other resident by default when there is exactly one,
+  builder the owner's attached Claude Code, unknown as written; and each
+  artifact slot made the citation given or left as `slot:<name>` until
+  it is filled.
   """
 
   alias Oneiroi.Sunna.Assignee
@@ -26,50 +29,104 @@ defmodule Oneiroi.Sunna.QueueTemplates do
   """
   def starters do
     %{
+      # A behavior proposal, a decision transfer, a build and its release,
+      # in nine layers (sunna#150), every holder a role the task resolves
+      # as it opens.
       "doc-to-pr" => %{
-        title: "A design, reviewed, built",
+        title: "A behavior proposal, transferred, built and released",
         layers: [
-          [%{name: "Draft the design", type: "draft", role: "author", artifact: "design"}],
           [
             %{
-              name: "Witness review",
-              type: "review",
-              role: "witness",
-              artifact: "design",
-              destination: "house",
-              action: "promote-to-house",
-              throwback: "1.1"
+              name: "Draft the behavior proposal",
+              type: "draft",
+              role: "author",
+              artifact: "design"
             }
           ],
           [
             %{
-              name: "Share with the house",
+              name: "Promote it to the house",
               type: "promote-to-house",
               role: "author",
               artifact: "design",
-              destination: "house",
-              optional: true
+              destination: "house"
             }
           ],
           [
             %{
-              name: "Peer review",
+              name: "Resident behavior review",
               type: "review",
               role: "peer",
               artifact: "design",
               throwback: "1.1"
             }
           ],
-          [%{name: "Build it", type: "implement", role: "builder", artifact: "design"}],
           [
+            %{
+              name: "Final behavior review",
+              type: "review",
+              role: "witness",
+              artifact: "design",
+              throwback: "1.1"
+            }
+          ],
+          [
+            %{
+              name: "Prepare the decision transfer",
+              type: "decision-transfer",
+              role: "builder",
+              artifact: "pr"
+            }
+          ],
+          [
+            %{
+              name: "Resident transfer review",
+              type: "review",
+              role: "peer",
+              artifact: "pr",
+              throwback: "5.1"
+            },
+            %{
+              name: "Witness transfer review",
+              type: "review",
+              role: "witness",
+              artifact: "pr",
+              throwback: "5.1"
+            }
+          ],
+          [
+            %{
+              name: "Implement with maintained docs",
+              type: "implement",
+              role: "builder",
+              artifact: "pr"
+            }
+          ],
+          [
+            %{
+              name: "As-built review",
+              type: "review",
+              role: "author",
+              artifact: "pr",
+              throwback: "7.1"
+            },
             %{
               name: "PR review",
               type: "review",
               role: "witness",
               artifact: "pr",
-              destination: "main",
+              destination: "staging",
               action: "merge",
-              throwback: "5.1"
+              throwback: "7.1"
+            }
+          ],
+          [
+            %{
+              name: "Release",
+              type: "release",
+              role: "witness",
+              artifact: "pr",
+              destination: "main"
             }
           ]
         ]

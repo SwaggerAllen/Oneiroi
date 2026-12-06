@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '../../api/client';
-import { REPORT_STATUSES, statusWord } from './logic';
+import type { TriageCandidate } from '../../api/types';
+import { DISPOSITIONS, NAMES, REPORT_STATUSES, candidateLine, candidateRequest, dispositionWord, statusWord } from './logic';
 import { Card, Field, SaidLine } from './parts';
 import { useOp } from './useOp';
 import * as css from './operator.css';
@@ -10,7 +11,7 @@ import { operatorKey } from './keys';
 const PLATFORM = operatorKey('platform');
 const FEEDBACK = operatorKey('feedback');
 
-/** Triage: who holds the desk (gaia#23), then the platform's reports (gaia#20). */
+/** Triage: who holds the desk (gaia#23), then the platform's reports (gaia#20) and their triage candidates (gaia#66). */
 export function Triage() {
   return (
     <>
@@ -79,8 +80,9 @@ function Desk() {
 
 /**
  * Every platform report, narrowed by status; one open with the failure
- * ring's entries for its trace id beside the reporter's words, and a
- * move with a note the reporter reads.
+ * ring's entries for its trace id beside the reporter's words, a move
+ * with a note the reporter reads, and its conversion into a triage
+ * candidate (gaia#66).
  */
 function Reports() {
   const reports = useQuery({ queryKey: FEEDBACK, queryFn: api.allFeedback });
@@ -105,6 +107,7 @@ function Reports() {
           <button type="button" className={css.link} aria-expanded={open === r.number} onClick={() => setOpen(open === r.number ? null : r.number)}>
             #{r.number} {r.kind === 'bug' ? 'problem' : 'feature'}
             {r.surface ? ` · ${r.surface}` : ''} · {r.author_kind} · {statusWord(r.status)}
+            {r.candidate ? ` · ${dispositionWord(r.candidate.disposition)}` : ''}
           </button>
           <span className={css.mono}>{new Date(r.filed_at).toLocaleString()}</span>
           {open === r.number ? <Report n={r.number} /> : <span className={css.clip}>{r.body}</span>}
@@ -160,6 +163,62 @@ function Report({ n }: { n: number }) {
         ))}
       </div>
       <SaidLine said={op.said} />
+      <Convert n={n} candidate={d.candidate} />
     </div>
+  );
+}
+
+/**
+ * The report's triage candidate (gaia#66), if converted, and the
+ * conversion: one disposition, what it names, a note. It opens no task
+ * and leaves the report's status; converting again replaces it.
+ */
+function Convert({ n, candidate }: { n: number; candidate: TriageCandidate | null }) {
+  const op = useOp();
+  const [disposition, setDisposition] = useState<TriageCandidate['disposition']>('needs_investigation');
+  const [named, setNamed] = useState('');
+  const [note, setNote] = useState('');
+  const request = candidateRequest(disposition, named, note);
+  const names = NAMES[disposition];
+  return (
+    <form
+      className={css.form}
+      aria-label={`Triage candidate for report ${n}`}
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!request) return;
+        void op
+          .run(() => api.convertFeedback(n, request).then(() => `#${n} is a triage candidate: ${dispositionWord(disposition)}.`), FEEDBACK)
+          .then((ok) => {
+            if (!ok) return;
+            setNamed('');
+            setNote('');
+          });
+      }}
+    >
+      <p className={css.note}>
+        {candidate ? `Triage candidate from #${candidate.source}: ${candidateLine(candidate)}` : 'Not converted into a triage candidate.'}
+      </p>
+      <div className={css.grid}>
+        <label className={css.field}>
+          <span>Disposition</span>
+          <select className={css.input} value={disposition} onChange={(e) => setDisposition(e.target.value as TriageCandidate['disposition'])}>
+            {DISPOSITIONS.map((d) => (
+              <option key={d} value={d}>
+                {dispositionWord(d)}
+              </option>
+            ))}
+          </select>
+        </label>
+        {names && <Field label={names} value={named} onChange={(e) => setNamed(e.target.value)} />}
+        <Field label="Why this disposition (required)" value={note} onChange={(e) => setNote(e.target.value)} />
+      </div>
+      <div className={css.buttons}>
+        <button type="submit" className={css.button} disabled={op.busy || !request}>
+          {candidate ? 'Convert again' : 'Convert'}
+        </button>
+      </div>
+      <SaidLine said={op.said} />
+    </form>
   );
 }

@@ -90,11 +90,11 @@ defmodule Oneiroi.Brain.Tools do
     free_time_plan plugin_list plugin_propose plugin_answer plugin_off kind_list kind_define
     kind_gate kind_gate_answer theme_propose route_list route_define route_ask budget_read
     message_times work_list tool_request approval_request ask_list platform_report
-    platform_report_list triage_list triage_move transcript_read research_ask digest_ask
+    platform_report_list triage_list triage_move triage_convert transcript_read research_ask digest_ask
     digest_list external_add external_list external_read external_fetch research_list
     memory_feedback state_set state_clear self_letter_write self_letter_list seed_plant seed_cite
     soul_cite seed_wilt seed_graduate presence_read presence_stage seed_list library_search
-    library_read book_read library_cited_by writing_get writing_discuss document_write
+    library_read book_read book_unread library_cited_by writing_get writing_discuss document_write
     document_edit document_publish document_remove document_move document_classify
     classification_list classification_answer household_read household_search household_mute household_edit
     household_post household_reply household_promote household_unpromote household_watch
@@ -109,7 +109,8 @@ defmodule Oneiroi.Brain.Tools do
     contract_safe trial_list trial_account revision_add revision_list revision_accept
     revision_decline report_file queue_list queue_task queue_templates queue_template_define
     queue_project_open queue_task_open queue_task_edit queue_move queue_decide queue_fill_slot
-    queue_task_document queue_drop queue_archive queue_task_wait succession_status
+    queue_task_document queue_drop queue_archive queue_task_wait queue_question queue_task_note
+    succession_status
     succession_propose
     succession_open succession_decline succession_stop succession_catalog succession_pool
     succession_question succession_tag succession_c0 succession_workspace succession_packet

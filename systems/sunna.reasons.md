@@ -837,3 +837,39 @@ A list that says ready while another holds the step invites a take the queue ref
 
 ## #149
 A screen that parses a refusal's words breaks when the words improve, and a refusal reciting the rule names no check. The kind and site already identify the check; the details let a screen say it its own way without a second parser. The foreign-slug reading is left as it was, the witness to decide.
+
+## #150
+The house's own doc-to-pr already ran seven layers, but with fixed holders, so a task owned by anyone other than the resident those holders named had its layers edited by hand at opening. Roles resolved from the task (its owner, never whoever clicked open) keep #93's point that the agreement must not depend on a click, while letting one template serve every owner. A resident other than the author, chosen at opening, holds in a house of three residents as in one of two. The transfer and its review sit between the final behavior review and the build because that is where the approved behavior becomes the rules the code is held to. The final review follows the resident's in a layer of its own so the witness decides on a proposal the resident review has already shaped; the two only ran in parallel while adding a layer in between was awkward. A resident reviews the transfer beside the witness for the same reason she reviews the behavior: the household's other voice on whether the rules say what was approved; tasks already open keep their layers because rewriting work in flight to match a new form costs more than it teaches.
+
+## #151
+A proposal written as observable behavior can be reviewed by people who will not read the code, and an open choice named in it is settled by the approval instead of by the builder alone. Length counted as a grade rewards cutting what matters (privacy, consent, irreversible acts); counted as an observation, it shows whether the form helps.
+
+## #152
+An approval pins a revision, and an edit after it moves the head past that revision: a "frozen" header written after the final review would reopen the review it records. The pin already is the freeze, it cannot drift, and the successor pointer belongs where the transfer is, the queue and the pull request, so the proposal is never touched again.
+
+## #153
+Overloading `deliver` hid the transfer's purpose from the prompt and the screens, and a generic prompt tells the preparer nothing about freezing the pin or where translation discrepancies go. The transfer produces a pull request, so it needs a holder with the repository's tools, which is why it follows the Claude Code handoff. Keeping translation discrepancies out of the system docs keeps those docs one voice and lets the pointer run from proposal to repository, never back.
+
+## #154
+Two maintained accounts of one feature drift apart, and a reader cannot tell which governs. The transfer review is not the merge's review, so the build's commits after it leave its approval as it was: it approved the contract, not the code. Once the reviewed documents carry the rules, the frozen proposal is evidence of why, not a second authority.
+
+## #155
+The transfer diff is written before anything exists, so it is a plan; only the documents in the merged build may claim behavior. The author knows best what her proposal meant, so she checks that the build does it; the witness authorizes the merge. Two reviews in one layer keep each settling its own way, the as-built on approval and the merge's on the merge, so neither stands in for the other. Reviewing code and documents together is what keeps the documents honest about what was built.
+
+## #156
+Asking permission to write down a discovery costs a round trip and usually loses the discovery. A filed task authorizes nothing because the backlog's closed entry and the task's own reviews still stand between it and any build; enlarging the open outcome instead would change what the approval covered.
+
+## #157
+A block records a stuck step but tells nobody, so a question asked only by blocking waits until someone happens to look. An activity held by the answerer puts the question where her work line, his bell and the queue's own order already look, and makes the answer a recorded move rather than a chat reply nobody can cite. The question never blocks the step that asks it: a block is the stuck-step state, and since the queue's waiting moved to tasks waiting on tasks (sunna#144), a question that looked like either would be read as one. Beside the asking step, the question keeps the layer open and the exchange inside the work it is about, so builder and answerer can go back and forth; the answer returns to the step that asked, onto its record, so its next run starts from it without anyone reopening anything.
+
+## #158
+In source, a block carries a reason and notifies no one but its own holder's count, so until the question activity exists the wake has to be a letter. The block stays in the fallback only because it is the one queue-visible state a stuck step has today; the question activity replaces it. The thread post keeps the question beside the document for everyone reading it, and the letter is the one of the three actions that wakes the answerer. The copy-back keeps the answer on the task where the work is, and marking it open to the decider's correction stops a builder's paraphrase from becoming the authorization by itself.
+
+## #159
+Each class has a different safe move: work already building would be harmed by a new gate, approved work needs only the transfer, and work still in design can adopt the form cheaply. One note naming the class makes the choice visible without rewriting anyone's work; the owner makes it because she knows where her task stands. An unchanged layer edit would record the note but mark the task forked, which says its layers left its template when they did not, so the note gets a move of its own.
+
+## #160
+The flow is a guess about what reduces review rounds and builder questions. Measuring a few tasks against recent ones decides whether to keep it, and keeping the numbers off any person keeps them about the process.
+
+## #161
+One open pull request for everything in flight meant a reviewer of one task read every other task's diff with it. A pull request per task into staging gives each review its own diff, and staging still tests the tasks in flight together before they reach main. Reaching staging is not shipping: a task merged there can still be held back from a release, so the task stays open until main contains its work. Reachability is what GitHub can answer without anyone claiming it, and it holds only when the release keeps the task's commits, which a merge commit does and a squash does not: so a release is always a merge commit. The release step authorizes nothing (the person merging the release on GitHub does), so it needs no review in front of it and the shape rule is not stretched to fit it.

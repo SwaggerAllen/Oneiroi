@@ -501,3 +501,6 @@ A snapshot is a cache of her state, and on 2026-12-03 a cache that would not dec
 
 ## #71
 The stream is the truth and the snapshot only a shortcut, so the safe repair is to throw the shortcut away and fold again. Deleting without decoding is the point: the snapshot being repaired may be the one that will not decode. Stopping the running process matters as much as the new row, because Commanded keeps state in memory and would otherwise go on from whatever it held, or crash again reading the old row on its next start.
+
+## #72
+The builder reads `AGENTS.md` on every turn; the rules about filing adjacent work and asking blocking questions are the ones a builder most needs at the moment she would otherwise stop or guess, and a rendered template reaches every resident the day it changes.

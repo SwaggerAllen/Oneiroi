@@ -792,9 +792,15 @@ export interface QueueActivity {
   action: string | null;
   approved_pin: string | null;
   artifact: string | null;
+  /** A question's asking step, beside which it sits (sunna#157); null otherwise. */
+  asks: string | null;
   assignee: string;
   /** An approved pull request review waiting on its merge (sunna#118). */
   awaiting_merge: boolean;
+  /** A release step waiting on main to contain the commit that merged its pull request into staging (sunna#161); the platform alone settles it. */
+  awaiting_release: boolean;
+  /** The exact decision a question needs (sunna#157); null otherwise. */
+  decision: string | null;
   destination: string | null;
   gated: boolean;
   /** A Claude Code activity handed to it by its resident (sunna#117). */
@@ -832,9 +838,15 @@ export interface QueueCard {
   action: string | null;
   approved_pin: string | null;
   artifact: string | null;
+  /** A question's asking step, beside which it sits (sunna#157); null otherwise. */
+  asks: string | null;
   assignee: string;
   /** An approved pull request review waiting on its merge (sunna#118). */
   awaiting_merge: boolean;
+  /** A release step waiting on main to contain the commit that merged its pull request into staging (sunna#161); the platform alone settles it. */
+  awaiting_release: boolean;
+  /** The exact decision a question needs (sunna#157); null otherwise. */
+  decision: string | null;
   destination: string | null;
   /** Its place in the one order in words (sunna#143), as `backlog #2 · batch place 1 · layer 2`, `not scheduled — its backlog entry is closed` or `waits on task #4`; null for a step not ready or active. */
   explanation: string | null;
@@ -945,6 +957,10 @@ export interface QueueTask {
   owner: string;
   project: string;
   slug: string;
+  /** The activity it was found in (sunna#156), or null. */
+  source_act: string | null;
+  /** The task an adjacent discovery was found in (sunna#156), or null. */
+  source_task: number | null;
   status: 'open' | 'complete' | 'dropped';
   template: string | null;
   template_version: number | null;
@@ -953,8 +969,12 @@ export interface QueueTask {
 
 /** One task's page (§2.4): the task (its closed line, sunna#147), its layers of activities in order, the tasks it waits on and those waiting on it (sunna#144), and its history oldest first. */
 export interface QueueTaskPage {
+  /** A task with a decision transfer: its frozen proposal (sunna#152), the approval nearest before the transfer, its review, document and pin; null when there is none yet. */
+  frozen: { act: string; artifact: string | null; pin: string; } | null;
   history: ({ act_id: string | null; actor_id: string | null; actor_kind: string; at: string; note: string | null; outcome: string | null; pin: string | null; what: string; })[];
   layers: QueueActivity[][];
+  /** Its decision transfer's successor documents (sunna#152): the transfer's finish note naming them and its pull request; null until the transfer is done. */
+  successors: { act: string; note: string | null; pr: string | null; } | null;
   task: QueueTask;
   waiting_tasks: QueueTaskWait[];
   waits_on: QueueTaskWait[];
@@ -1787,6 +1807,43 @@ export interface Transcript {
   /** the window's: whether earlier messages remain */
   more_before?: boolean;
   session: Session;
+}
+
+/** A report converted into a triage candidate (gaia#66): its source is the report's own number; one disposition, with the one thing it names; a note; who converted it and when. It carries none of the report's words, opens no task and moves no status. */
+export interface TriageCandidate {
+  at: string;
+  /** who converted it, kind:id */
+  by: string;
+  /** already delivered's: the pull request (#187) or decision (gaia#20) */
+  delivered_by: string | null;
+  disposition: 'duplicate' | 'already_delivered' | 'needs_investigation' | 'accepted_as_task';
+  /** a duplicate's: the report it repeats */
+  duplicate_of: number | null;
+  note: string;
+  /** the report's own number, its citation */
+  source: number;
+  /** accepted as a task's: the house queue task opened for it */
+  task: number | null;
+}
+
+/** A platform report as the operator reads it (gaia#20): the report, and its triage candidate if it has been converted (gaia#66). */
+export interface TriagedReport {
+  account_id: string;
+  author_id: string | null;
+  author_kind: string;
+  body: string;
+  candidate: TriageCandidate | null;
+  filed_at: string;
+  kind: 'bug' | 'feature_request';
+  moved_at: string | null;
+  moved_by: string | null;
+  /** the operator's note on its last move, which the reporter reads */
+  note: string | null;
+  number: number;
+  resident_id: string | null;
+  status: 'new' | 'in_work' | 'resolved' | 'closed';
+  surface: string | null;
+  trace_id: string | null;
 }
 
 /** A turn sent and waited for, as captured: its messages and how many things it drew on. Stopped by a budget (402), `stopped` says why and what to do. */

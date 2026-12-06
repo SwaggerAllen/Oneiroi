@@ -12,6 +12,7 @@ defmodule Oneiroi.Brain.QueueToolsTest do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures
+  alias Oneiroi.Fixtures.LegacyDocToPr
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Sunna
 
@@ -31,7 +32,13 @@ defmodule Oneiroi.Brain.QueueToolsTest do
       resident: Actor.new(:resident, lily.id, "fake/model")
     }
 
-    :ok = Sunna.queue_define_template(witness.id, "doc-to-pr", %{from: "doc-to-pr"}, andrew)
+    :ok =
+      Sunna.queue_define_template(
+        witness.id,
+        "doc-to-pr",
+        LegacyDocToPr.attrs(),
+        andrew
+      )
 
     %{h: witness.id, andrew: andrew, lily: lily, scarlett: scarlett, turn: turn}
   end

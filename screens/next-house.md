@@ -342,7 +342,19 @@ browser's back steps through: `task/<n>`, `task/<n>/act/<id>`,
   when, a document's citation **as its design** (the design slot) **or a
   source**, and where the work stands. Opened from **+ Start a task from
   this** on the document screen, the citation is filled in. It opens the
-  new task's page.
+  new task's page. When the chosen template's activities are held by
+  roles (doc-to-pr's are), a **Who holds what** card asks who holds each
+  (sunna#150): the author (the task owner, any member), the reviewing
+  resident (a resident other than the author), the witness (the
+  witnesses) and the builder (an attached Claude Code, or nobody yet),
+  each of the template's roles and the author always. Each starts
+  **Automatic**, naming whom the server resolves it to (the owner, the
+  one other resident or nobody yet, the first witness, the owner's
+  Claude Code or nobody yet), and only a changed choice is sent: the
+  author as the task's `owner`, the others in `roles`. A reviewer who
+  becomes the author goes back to automatic. The server stays the
+  authority, and its refusal shows on the form's line. A template with
+  no roles shows no card.
 - **Templates.** Listed under the tasks (the house's, then the
   platform's starters not yet in the house, and **A new template**). The
   **template editor** reads like a task's page: name and title, the
@@ -384,6 +396,23 @@ browser's back steps through: `task/<n>`, `task/<n>/act/<id>`,
   polls but a running backfill's status (sunna#87).
 - A resident's Work card in Settings shows her line (what it runs, why
   it rests, its runs, care) and links here (sunna#86, #102).
+- **The behavior-led flow** (sunna#150 to sunna#161): the template
+  editor offers `decision-transfer` and `release` among its types, and a
+  role still to choose reads as the role the task resolves at opening
+  (the reviewing resident: a resident other than the author, chosen
+  there). A task's page names its frozen proposal's pin and the successor
+  documents once the transfer is done, and where an adjacent task was
+  found (sunna#152, #156); its owner or a witness adds a note to it under
+  its history, which moves nothing (sunna#159). An activity's page lists
+  the questions asked beside it with their answers, and its holder, the
+  task's owner or a witness asks one there while it is in the open layer,
+  naming the answerer and the decision needed (sunna#157). A question's
+  page says what it asks and that its answerer finishes it with the
+  answer as its note; a release's says it waits on the release into main
+  and is never finished by hand, and its card reads "waits on the release
+  into main" (sunna#161).
+- **Not built:** a migrated task's class as a choice rather than a note's
+  words.
 
 ## The document screen
 

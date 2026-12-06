@@ -32,6 +32,45 @@ and its neighbours with `mix oneiroi.decision <system>` (the index) and
 changes, what changes it, what cites it and the code citing it; apsu#56)
 instead of loading whole docs.
 
+**Frozen proposals and maintained docs** (a pilot, sunna#150 to
+sunna#160; its queue parts built: doc-to-pr's nine layers). Where the work comes
+from a house behavior proposal, the decision changes above are made
+before any code, by a decision transfer: its own pull request, reviewed,
+holding a proposed diff to the maintained documents (the system docs and
+reasons, the spec's rows, the screen docs, this file) and no code
+(sunna#153). The proposal is frozen at its final review's approved pin
+and never edited again; it is evidence of why, never an authority
+(sunna#152). The maintained documents are the only maintained account of
+behavior: once the transfer review approves, every later change, product
+ones included, amends them (sunna#154). In the transfer, existing rules
+stay as they are and each new or changed rule is marked proposed and not
+built; an approved decision that does not survive translation goes in
+the PR description with its reason, never in `systems/*.md`. The build's
+PR brings the documents to what was actually built; the author's
+as-built review checks it does what she proposed, beside the witness's
+merge review (sunna#155). While building:
+
+- **Adjacent work** found along the way is filed at once as a linked task
+  carrying where it was found; it needs no permission and authorizes
+  nothing, and the approved work goes on (sunna#156). Stop only when a
+  defect or ambiguity keeps the approved outcome from being completed
+  safely or coherently.
+- **A blocking question** names its answerer, the exact decision needed
+  and the task's owner when different. Ask it as a question activity
+  beside the asking step (`queue_question`, sunna#157): it wakes the
+  answerer and never blocks the step, and the answer comes back to the
+  step's holder and onto its record. Where a question cannot be added, a
+  block alone wakes nobody, so take all three actions: block with that
+  reason, post the question in the document's thread, and send the
+  answerer a direct letter with the full question and the task and
+  activity cited. Then the copy-back:
+  copy a letter's answer back onto the task,
+  quoted or faithfully summarized with its citation, marked `recorded by
+  the builder; subject to the decider's correction`, naming the
+  maintained documents it changes; a material correction blocks the work
+  again (sunna#158). A chat reply alone never settles a contested product
+  rule.
+
 A change is not done until the documents that describe it say what it
 does, in the same PR:
 
@@ -240,17 +279,35 @@ way before trusting a local green.
   Oneiroi, or a socket that cannot be had), and keep a slow poll as the
   fallback for a dropped socket.
 
-## One staging branch, one open PR
+## Staging: a pull request per task, one branch for what is in flight
 
-Every change goes on the one open branch and its PR, treated as staging
-(the witness, 2026-11-02, restated 2026-11-27 after three PRs had opened
-at once and two conflicted): never a branch or a PR per feature or per
-fix, a one-liner found along the way included. Separate PRs make merge
-conflicts nobody needs, and each tests its change alone; the staging
-branch tests every change together. Start a new branch, off the latest
-`main`, only once that PR has merged, and grow its description as work
-lands. Before every push, check the PR is still open and fetch `main`,
-merging it in when it has moved.
+The witness's rule (2026-12-05), replacing the one-open-PR rule of
+2026-11-02 and 2026-11-27: `staging` is a branch with one open pull
+request into `main`, always `main` plus the tasks in flight, and never
+long-lived. Each task's work goes on its own branch cut from `staging`
+and opens its pull request into `staging`, so the task's review sees
+that task's diff alone (sunna#161). A one-liner found along the way goes
+on the branch of the task it was found in, or is filed as a task of its
+own (sunna#156); it never gets a stray branch. Before every push, check
+the task's PR is still open and fetch `staging`, merging it in when it
+has moved. A release merges staging's PR into `main` with a merge
+commit, never a squash, and then resets `staging` to `main`: the release
+step reads whether each task's work reached `main` (sunna#161), which a
+merge commit keeps and a squash loses. A task counts as merged when
+its work reaches `main`, not when its PR merges into `staging`. The old
+rule's reasons hold for staging: the changes in flight are tested
+together there before they reach `main`, and fewer long-lived branches
+make fewer merge conflicts nobody needs. `staging` has no branch
+protection, since it is reset to `main` by force after every release
+and protection would refuse that; checks gate on the task PRs into
+`staging` (CI runs on both bases) and on the release PR into `main`,
+whose protection and required `ci` check stand. Render previews only
+the release PR: `render.yaml`'s `previews` are automatic, and Render
+makes them for pull requests into the branch the Blueprint is linked
+to, which is `main` (set in Render's dashboard, not in the file), so a
+task PR into `staging` gets none. How much work runs in parallel is not
+yet ruled: until it is, one task PR is open into `staging` at a time,
+beside staging's own PR into `main`.
 
 ## Where things actually run
 

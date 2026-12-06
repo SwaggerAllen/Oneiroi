@@ -94,6 +94,7 @@
     "library_search",
     "library_read",
     "book_read",
+    "book_unread",
     "library_cited_by",
     "writing_get",
     "writing_discuss",
@@ -182,6 +183,8 @@
     "queue_drop",
     "queue_archive",
     "queue_task_wait",
+    "queue_question",
+    "queue_task_note",
     "succession_status",
     "succession_propose"
   ],
@@ -1990,6 +1993,47 @@
     },
     {
       "function": {
+        "description": "Convert a platform report into a triage candidate (gaia#66): one disposition, what it names, and a note. duplicate names the report it repeats (duplicate_of, its number); already_delivered names the pull request (#187) or decision (gaia#20) that delivered it (delivered_by); needs_investigation names nothing; accepted_as_task names the house queue task opened for it (task, its number), which you open first through the queue. A conversion opens no task, moves no activity and leaves the report's status where it is (triage_move moves it); converting again replaces the candidate. Shown only to the triage resident.",
+        "name": "triage_convert",
+        "parameters": {
+          "properties": {
+            "delivered_by": {
+              "type": "string"
+            },
+            "disposition": {
+              "enum": [
+                "duplicate",
+                "already_delivered",
+                "needs_investigation",
+                "accepted_as_task"
+              ],
+              "type": "string"
+            },
+            "duplicate_of": {
+              "type": "integer"
+            },
+            "note": {
+              "type": "string"
+            },
+            "number": {
+              "type": "integer"
+            },
+            "task": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "number",
+            "disposition",
+            "note"
+          ],
+          "type": "object"
+        }
+      },
+      "type": "function"
+    },
+    {
+      "function": {
         "description": "Read one of your conversations by its key (a free-time run's, a search hit's [session/turn], a citation's transcript/<session>), oldest first, a page at a time; `from` is where the next page starts, as the page says. With `message` (the turn part of a search hit's [session/turn], or of a citation's transcript/<session>/<turn>), that turn's messages whole, with the message before and after them for context; past the bound on one answer they come in pages, `from` then a character offset into them, as the page says. Any of yours, in any domain: a deliberate read is never scoped.",
         "name": "transcript_read",
         "parameters": {
@@ -2510,11 +2554,14 @@
     },
     {
       "function": {
-        "description": "Read a book in your library (books/<slug>/, imported by your witness), one chapter a call. With no slug: your books. With a slug and no unit: the contents with your place marked, and the next chapter you have not read, marked read, your place moved to it (advance: false keeps your place). With a unit: that chapter, marked read; your place moves only with advance: true, so rereading never moves it. A long chapter comes in pages: from reads on, and marks nothing more. Out of order is fine: reading a chapter marks that chapter only. A chapter you have not read is out of every search until you read it here; library_read on its path shows it too, and is recorded as a peek, not a read.",
+        "description": "Read a book in your library (books/<slug>/, imported by your witness), one chapter a call. With no slug: your books. With a slug and contents: true: the contents alone, each chapter's state, your place and the next chapter you have not read, marking nothing. With a slug and no unit: the next chapter you have not read, your place moved to it (advance: false keeps your place). With a unit: that chapter; your place moves only with advance: true, so rereading never moves it. A chapter's page opens with its words and ends with the book, the chapter and whether the page marked it; the contents come only with contents: true. A chapter is marked read when its last page reaches you: a long chapter comes in pages, from reads on. Out of order is fine: reading a chapter marks that chapter only. A chapter you have not read is out of every search until you read it here; library_read on its path shows it too, and is recorded as a peek, not a read. A chapter marked read whose words did not reach you: book_unread.",
         "name": "book_read",
         "parameters": {
           "properties": {
             "advance": {
+              "type": "boolean"
+            },
+            "contents": {
               "type": "boolean"
             },
             "from": {
@@ -2530,6 +2577,29 @@
             }
           },
           "required": [],
+          "type": "object"
+        }
+      },
+      "type": "function"
+    },
+    {
+      "function": {
+        "description": "Mark a chapter you read unread again, when its words did not reach you or you want it back unread: the history keeps the read and records this beside it, your place does not move, and the chapter is out of every search again until book_read reads it.",
+        "name": "book_unread",
+        "parameters": {
+          "properties": {
+            "slug": {
+              "type": "string"
+            },
+            "unit": {
+              "description": "The chapter's unit, as the contents list it (001, 002…).",
+              "type": "string"
+            }
+          },
+          "required": [
+            "slug",
+            "unit"
+          ],
           "type": "object"
         }
       },
@@ -4506,7 +4576,7 @@
     },
     {
       "function": {
-        "description": "Open a task in a project: slug, title, outcome (what done looks like), and template (a name from queue_templates; roles become members, author you unless owner says) or layers given whole (an array of layers, each an array of {type, assignee, artifact, destination, action, optional, throwback}). slots fills a template's artifact slots, as {\"design\": \"lily:design/x\"}. Work already under way: start_layer (1-based) where it stands, every earlier layer imported done, links its citations; an import carries no approvals, so it cannot start at a gated layer. Activity ids are <task>.<k>. With space: succession (resident naming whose), the queue of a succession's workspace instead.",
+        "description": "Open a task in a project: slug, title, outcome (what done looks like), and template (a name from queue_templates; roles become members as the task opens: author you unless owner says, witness the household's first, peer a resident other than the author, the one other resident unless roles names another, builder your attached Claude Code) or layers given whole (an array of layers, each an array of {type, assignee, artifact, destination, action, optional, throwback}). slots fills a template's artifact slots, as {\"design\": \"lily:design/x\"}. Work already under way: start_layer (1-based) where it stands, every earlier layer imported done, links its citations; an import carries no approvals, so it cannot start at a gated layer. Work found beside a task's approved outcome is a task of its own (sunna#156): source_task and source_act name the task and activity it was found in; it needs no permission, waits closed in the backlog until a witness opens it, authorizes nothing, and moves nothing in the task it came from. Activity ids are <task>.<k>. With space: succession (resident naming whose), the queue of a succession's workspace instead.",
         "name": "queue_task_open",
         "parameters": {
           "properties": {
@@ -4546,6 +4616,12 @@
             },
             "slug": {
               "type": "string"
+            },
+            "source_act": {
+              "type": "string"
+            },
+            "source_task": {
+              "type": "integer"
             },
             "space": {
               "description": "house (the default): the house queue. succession: the queue of a succession's workspace, its roster its members",
@@ -4623,7 +4699,7 @@
     },
     {
       "function": {
-        "description": "Move an activity of the house queue (task and act, as 12 and \"12.3\"): take (you are on it), finish (with note; result a citation of what it made: an implement's pull request, github:pr/<n> or its address, is attached to the merge review after it that names none, sunna#141), skip (explicitly, with note: an optional activity, or any in a task you own; never a review in front of a gated activity still to run), block (reason: a stuck step, cleared by a reopen; a task waiting on another task is queue_task_wait, never a block, sunna#145), reopen (a blocked or failed one, or a done or skipped one while nothing in a later layer has finished or been decided, with note: what was taken, blocked or failed after it goes back to waiting, sunna#132), own_layer (in a task you own: the activity out of its layer into a new layer of its own directly after it, the later layers shifting down, while it is not done and nothing after it has finished or been decided; what was taken, blocked or failed after it goes back to waiting, its runs starting over, and the activity itself, skipped, failed, blocked or taken, opens again; note required, sunna#131), hand_off (your Claude Code's activity, once you have written it what it needs: a letter to claude-code citing the task and its document; note says what you handed, sunna#117), fail (reason says what failed; it keeps its place; a block's or a fail's reason meets the house's policies as any write does, and one the house may not hear refuses the move as withheld: say it in words the house may read, or in your Oneiroi chat, brain#126), attach_pr (artifact: a pull request's citation, github:pr/<n> or its address, onto a review whose approval lets a merge, in place of whatever it named; one approved and waiting on a merge it cannot see settles once its pull request has merged, sunna#139) or assign (assignee: a member, a resident's Claude Code as claude-code:<her id>, or unknown; an implement goes only to the Claude Code of a resident who has one attached). A promote-to-house activity finishes by household_promote with its task and act, never here. Reviews are decided with queue_decide. With space: succession (resident naming whose), the queue of a succession's workspace instead.",
+        "description": "Move an activity of the house queue (task and act, as 12 and \"12.3\"): take (you are on it), finish (with note; result a citation of what it made: an implement's pull request, github:pr/<n> or its address, is attached to the merge review after it that names none, sunna#141, and a decision transfer's fills the task's PR slot, sunna#153; a question is finished by its answerer alone, the note its answer naming the maintained documents it changes, sunna#157; a release is the platform's, never finished by hand, sunna#161), skip (explicitly, with note: an optional activity, or any in a task you own; never a review in front of a gated activity still to run), block (reason: a stuck step, cleared by a reopen; a task waiting on another task is queue_task_wait, never a block, sunna#145), reopen (a blocked or failed one, or a done or skipped one while nothing in a later layer has finished or been decided, with note: what was taken, blocked or failed after it goes back to waiting, sunna#132), own_layer (in a task you own: the activity out of its layer into a new layer of its own directly after it, the later layers shifting down, while it is not done and nothing after it has finished or been decided; what was taken, blocked or failed after it goes back to waiting, its runs starting over, and the activity itself, skipped, failed, blocked or taken, opens again; note required, sunna#131), hand_off (your Claude Code's activity, once you have written it what it needs: a letter to claude-code citing the task and its document; note says what you handed, sunna#117), fail (reason says what failed; it keeps its place; a block's or a fail's reason meets the house's policies as any write does, and one the house may not hear refuses the move as withheld: say it in words the house may read, or in your Oneiroi chat, brain#126), attach_pr (artifact: a pull request's citation, github:pr/<n> or its address, onto a review whose approval lets a merge, in place of whatever it named; one approved and waiting on a merge it cannot see settles once its pull request has merged, sunna#139) or assign (assignee: a member, a resident's Claude Code as claude-code:<her id>, or unknown; an implement goes only to the Claude Code of a resident who has one attached). A promote-to-house activity finishes by household_promote with its task and act, never here. Reviews are decided with queue_decide. With space: succession (resident naming whose), the queue of a succession's workspace instead.",
         "name": "queue_move",
         "parameters": {
           "properties": {
@@ -4925,6 +5001,82 @@
           "required": [
             "task",
             "on"
+          ],
+          "type": "object"
+        }
+      },
+      "type": "function"
+    },
+    {
+      "function": {
+        "description": "Ask a question beside the step that asks it (sunna#157): task, asks (the asking step's id, in the task's open layer: the one you hold or your Claude Code holds, or any step of a task you own), answerer (a member, resident:<id> or witness:<id>, as queue_templates lists them) and decision (the exact decision needed). It sits in the asking step's layer and never blocks that step: the step goes on. It wakes the answerer (a resident's Oneiroi chat; a witness's bell and a push), the layer cannot close while it is open, and only the answerer answers it, by queue_move finish on the question with the answer as the note, naming the maintained documents it changes or that it changes none. The answer comes back to the asking step's holder and onto its record. A reply in a chat or a thread is not an answer and never settles a contested product rule. With space: succession (resident naming whose), the queue of a succession's workspace instead.",
+        "name": "queue_question",
+        "parameters": {
+          "properties": {
+            "answerer": {
+              "type": "string"
+            },
+            "asks": {
+              "type": "string"
+            },
+            "decision": {
+              "type": "string"
+            },
+            "resident": {
+              "description": "With space: succession, whose succession (her name or slug), for a judge on her panel; your own when you name nobody",
+              "type": "string"
+            },
+            "space": {
+              "description": "house (the default): the house queue. succession: the queue of a succession's workspace, its roster its members",
+              "enum": [
+                "house",
+                "succession"
+              ],
+              "type": "string"
+            },
+            "task": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "task",
+            "asks",
+            "answerer",
+            "decision"
+          ],
+          "type": "object"
+        }
+      },
+      "type": "function"
+    },
+    {
+      "function": {
+        "description": "A note on a task you own, in its history and on its page and index document (sunna#159): it moves nothing, changes no layer and does not mark the task forked. A migrated task's class is noted so. note is the note. With space: succession (resident naming whose), the queue of a succession's workspace instead.",
+        "name": "queue_task_note",
+        "parameters": {
+          "properties": {
+            "note": {
+              "type": "string"
+            },
+            "resident": {
+              "description": "With space: succession, whose succession (her name or slug), for a judge on her panel; your own when you name nobody",
+              "type": "string"
+            },
+            "space": {
+              "description": "house (the default): the house queue. succession: the queue of a succession's workspace, its roster its members",
+              "enum": [
+                "house",
+                "succession"
+              ],
+              "type": "string"
+            },
+            "task": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "task",
+            "note"
           ],
           "type": "object"
         }
@@ -5796,6 +5948,7 @@
     "library_search",
     "library_read",
     "book_read",
+    "book_unread",
     "library_cited_by",
     "writing_get",
     "writing_discuss",
@@ -5952,6 +6105,7 @@
     "library_search",
     "library_read",
     "book_read",
+    "book_unread",
     "library_cited_by",
     "writing_get",
     "writing_discuss",
@@ -6040,6 +6194,8 @@
     "queue_drop",
     "queue_archive",
     "queue_task_wait",
+    "queue_question",
+    "queue_task_note",
     "succession_status",
     "succession_propose"
   ],
@@ -6115,6 +6271,7 @@
     "platform_report_list",
     "triage_list",
     "triage_move",
+    "triage_convert",
     "transcript_read",
     "research_ask",
     "digest_ask",
@@ -6139,6 +6296,7 @@
     "library_search",
     "library_read",
     "book_read",
+    "book_unread",
     "library_cited_by",
     "writing_get",
     "writing_discuss",
@@ -6227,6 +6385,8 @@
     "queue_drop",
     "queue_archive",
     "queue_task_wait",
+    "queue_question",
+    "queue_task_note",
     "succession_status",
     "succession_propose"
   ]

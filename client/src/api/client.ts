@@ -34,6 +34,8 @@ import type {
   RouteDefinition,
   RoutesData,
   FeedbackReport,
+  TriagedReport,
+  TriageCandidate,
   Pieces,
   ApiError,
   Bookmark,
@@ -121,6 +123,15 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 
 /** A book in her library (seshat#98): its place and how far she has read. */
 /** What a backup remote's host says it is (sima-qian#65). */
+/** A conversion's request (gaia#66): one disposition, the one thing it names, and a note. */
+export interface CandidateRequest {
+  disposition: TriageCandidate['disposition'];
+  duplicate_of?: number;
+  delivered_by?: string;
+  task?: number;
+  note: string;
+}
+
 export interface RemoteCheck {
   visibility: 'private' | 'public' | 'unknown';
   push: 'yes' | 'no' | 'unknown';
@@ -604,6 +615,8 @@ export function queueRoutes(base: string) {
       outcome: string;
       template?: string;
       owner?: string;
+      /** Holders for the template's roles (sunna#150): author, witness, peer, builder → an assignee; a role left out resolves by default. */
+      roles?: Record<string, string>;
       slots?: Record<string, string>;
       start_layer?: number;
       links?: string[];
@@ -619,6 +632,10 @@ export function queueRoutes(base: string) {
     queueDrop: (task: number, note: string) => call<{ ok: true }>('POST', `${base}/tasks/${task}/drop`, { note }),
     /** Archives a task made by mistake (sunna#120): dropped first if open, then out of every list. */
     queueArchive: (task: number, note: string) => call<{ ok: true }>('POST', `${base}/tasks/${task}/archive`, { note }),
+    /** A question beside the step that asks it (sunna#157): the asking step, a member to answer it, the decision needed. Answers its id. */
+    queueQuestion: (task: number, asks: string, answerer: string, decision: string) => call<{ act: string }>('POST', `${base}/tasks/${task}/questions`, { asks, answerer, decision }),
+    /** A note-only move on the task (sunna#159), its owner's or a witness's. */
+    queueNote: (task: number, note: string) => call<{ ok: true }>('POST', `${base}/tasks/${task}/notes`, { note }),
     /** The task set waiting on another task's completion (sunna#144), with a reason: its owner's or a witness's. */
     queueTaskWait: (task: number, on: number, reason: string) => call<{ ok: true }>('POST', `${base}/tasks/${task}/wait`, { on, reason }),
     /** The task's wait on another task removed (sunna#144), with a note. */
@@ -1192,9 +1209,11 @@ export const api = {
   fileFeedback: (r: { kind: string; surface: string; body: string; trace_id: string | null }) =>
     call<{ number: number }>('POST', '/v1/feedback', r),
   myFeedback: () => call<FeedbackReport[]>('GET', '/v1/me/feedback'),
-  allFeedback: () => call<FeedbackReport[]>('GET', '/v1/platform/feedback'),
-  feedbackReport: (n: number) => call<FeedbackReport & { failures: { at: string; level: string; component: string | null; error_kind: string | null; error_site: string | null; message: string }[] }>('GET', `/v1/platform/feedback/${n}`),
+  allFeedback: () => call<TriagedReport[]>('GET', '/v1/platform/feedback'),
+  feedbackReport: (n: number) => call<TriagedReport & { failures: { at: string; level: string; component: string | null; error_kind: string | null; error_site: string | null; message: string }[] }>('GET', `/v1/platform/feedback/${n}`),
   moveFeedback: (n: number, status: string, note: string) => call<void>('POST', `/v1/platform/feedback/${n}/status`, { status, note }),
+  /** A report into a triage candidate (gaia#66): opens no task and leaves its status. */
+  convertFeedback: (n: number, c: CandidateRequest) => call<void>('POST', `/v1/platform/feedback/${n}/candidate`, c),
   stopTurn: (residentId: string, sessionKey: string) => call<void>('POST', `/v1/residents/${residentId}/sessions/${sessionKey}/stop`),
   work: (residentId: string) => call<WorkQueue>('GET', `/v1/residents/${residentId}/work`),
   needsYou: (residentId: string) => call<NeedsYouEntry[]>('GET', `/v1/residents/${residentId}/needs_you`),

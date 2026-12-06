@@ -10,6 +10,7 @@ defmodule Oneiroi.Sunna.QueueTest do
 
   alias Oneiroi.Actor
   alias Oneiroi.Fixtures
+  alias Oneiroi.Fixtures.LegacyDocToPr
   alias Oneiroi.Sunna.QueueReads
   alias Oneiroi.Sunna.Queues
 
@@ -42,7 +43,7 @@ defmodule Oneiroi.Sunna.QueueTest do
   end
 
   defp doc_to_pr(ctx, opts \\ []) do
-    :ok = Queues.define_template(ctx.h, "doc-to-pr", %{from: "doc-to-pr"}, ctx.andrew)
+    :ok = Queues.define_template(ctx.h, "doc-to-pr", LegacyDocToPr.attrs(), ctx.andrew)
 
     case Queues.open_project(ctx.h, %{slug: "queue", name: "The house queue"}, ctx.lily) do
       :ok -> :ok
@@ -565,7 +566,7 @@ defmodule Oneiroi.Sunna.QueueTest do
 
     assert %{forked: true} = QueueReads.task(ctx.h, n).task
     # Redefining the template moves its version, never the open task.
-    :ok = Queues.define_template(ctx.h, "doc-to-pr", %{from: "doc-to-pr"}, ctx.andrew)
+    :ok = Queues.define_template(ctx.h, "doc-to-pr", LegacyDocToPr.attrs(), ctx.andrew)
     assert %{template_version: 1} = QueueReads.task(ctx.h, n).task
     assert %{version: 2} = QueueReads.template(ctx.h, "doc-to-pr")
   end
@@ -588,10 +589,10 @@ defmodule Oneiroi.Sunna.QueueTest do
       )
 
     holders = Enum.map(acts(ctx, n), &{&1.name, &1.assignee})
-    assert {"Draft the design", ctx.a_lily} in holders
-    assert {"Peer review", ctx.a_scarlett} in holders
-    assert {"Build it", "claude-code:#{ctx.lily.id}"} in holders
-    assert {"Witness review", ctx.a_andrew} in holders
+    assert {"Draft the behavior proposal", ctx.a_lily} in holders
+    assert {"Resident behavior review", ctx.a_scarlett} in holders
+    assert {"Implement with maintained docs", "claude-code:#{ctx.lily.id}"} in holders
+    assert {"Final behavior review", ctx.a_andrew} in holders
 
     %{layers: %{"layers" => layers}} = QueueReads.template(ctx.h, "doc-to-pr")
     assert Enum.all?(List.flatten(layers), &(&1["assignee"] && is_nil(&1["role"])))

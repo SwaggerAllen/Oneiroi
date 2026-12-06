@@ -71,7 +71,14 @@ own (client#30), over the last resident (its heartbeats are hers);
   detail: the reporter's words, its status and note, and the failure
   ring's entries for its trace id. A move to another status carries a
   note the reporter reads; the opened report stays in view after the
-  move takes it out of the filter.
+  move takes it out of the filter. The opened report also converts into
+  a triage candidate (gaia#66): a disposition (duplicate, already
+  delivered, needs investigation, accepted as a task), what it names
+  (the report it repeats, the pull request or decision, the task's
+  number) and a note, sent only once both are filled; it shows the
+  candidate it holds, with who converted it and when, and converting
+  again replaces it. A converted report's row in the list names its
+  disposition.
 
 Every change shows what it did, or the server's refusal, on its card,
 and keeps what was typed when refused.
@@ -92,3 +99,5 @@ The old client's operator calls, each in this shell:
 
 Not built:
 - the per-house view of every resident (later).
+- the reporter's sight of a report's disposition (gaia#66 leaves it to
+  a separate task).
