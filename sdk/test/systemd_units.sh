@@ -13,7 +13,7 @@
 # Ubuntu 24.04 with no session), and CI's runner cannot be counted on to
 # have one. The offline form loads the same unit parser with no manager.
 # It exits 0 on a setting it cannot parse, printing a warning and ignoring
-# the line, so any output at all is a refusal here.
+# the line, so any output about these files is a refusal here.
 #
 # The check is proven by breaking it (conventions §9): a unit with a
 # setting systemd cannot parse and a calendar line it cannot read must
@@ -26,6 +26,7 @@ SDK="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 command -v systemd-analyze > /dev/null || { echo "systemd-analyze is not on PATH" >&2; exit 2; }
 command -v jq > /dev/null || { echo "jq is not on PATH" >&2; exit 2; }
 
+systemd-analyze --version | head -1
 ROOT="$(mktemp -d)"
 trap 'rm -rf "$ROOT"' EXIT
 HOME_DIR="$ROOT/home"
@@ -51,7 +52,15 @@ found="$(cd "$UNITS" && ls | sort | tr '\n' ' ' | sed 's/ $//')"
 [ "$found" = "$expected" ] || { echo "units written: $found; expected: $expected" >&2; exit 1; }
 if grep -rq "$TOKEN" "$UNITS"; then echo "the token is in a unit" >&2; exit 1; fi
 
-verify() { (cd "$1" && systemd-analyze verify --man=no ./*.service ./*.timer) 2>&1; }
+# Only what verify says of these files counts: it loads the host's own
+# units too, and CI's image warns of some of them (`CPUAccounting=` on
+# 2026-12-06), which says nothing of ours. Its exit status counts whole.
+verify() {
+  local out rc=0
+  out="$(cd "$1" && systemd-analyze verify --man=no ./*.service ./*.timer 2>&1)" || rc=$?
+  printf '%s\n' "$out" | grep -F -e "$1/" -e "oneiroi-" || true
+  return "$rc"
+}
 
 calendars() {
   local ok=0 line
