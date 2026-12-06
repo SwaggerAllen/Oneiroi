@@ -113,5 +113,26 @@ defmodule OneiroiWeb.NeedsYouRoutesTest do
              line = ctx.token |> as() |> get("/v1/residents/#{ctx.id}/work") |> json_response(200)
 
     assert_schema(line, "WorkQueue", spec)
+
+    # sunna#169: a live run is listed by its run id, its own progress
+    # beside it (none until a turn reports one).
+    {:ok, _} =
+      Oneiroi.Sunna.WorkRouter.dispatch_sited(%Oneiroi.Sunna.Commands.StartActivityRun{
+        actor: Actor.new(:job, "sunna_work"),
+        at: Clock.now(),
+        id: ctx.id,
+        run_id: "work-run-1",
+        household: Ecto.UUID.generate(),
+        task: 7,
+        act: "7.1",
+        session_key: "work-run-1",
+        day: "2026-10-26",
+        ceiling: 1
+      })
+
+    assert %{"runs" => [%{"run_id" => "work-run-1", "act" => "7.1", "progress" => nil}]} =
+             line = ctx.token |> as() |> get("/v1/residents/#{ctx.id}/work") |> json_response(200)
+
+    assert_schema(line, "WorkQueue", spec)
   end
 end

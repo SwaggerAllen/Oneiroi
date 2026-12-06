@@ -19,8 +19,8 @@ defmodule Oneiroi.Repo.Migrations.SunnaWorkRuns do
       add(:clock_at, :utc_datetime_usec, null: false)
       add(:state, :string, null: false, default: "running")
       add(:paused_at, :utc_datetime_usec)
-      add(:turn, :string)
-      add(:held_turn, :string)
+      add(:turn, :text)
+      add(:held_turn, :text)
       add(:seq, :bigint, null: false, default: 0)
     end
 

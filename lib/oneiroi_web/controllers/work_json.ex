@@ -64,7 +64,8 @@ defmodule OneiroiWeb.WorkJSON do
 
   defp run_schema do
     object(
-      ~w(run_id key title space household task task_title act since turn state paused_at stale)a,
+      ~w(run_id key title space household task task_title act since turn state paused_at stale
+         progress)a,
       %{
         run_id: %Schema{
           type: :string,
@@ -92,6 +93,11 @@ defmodule OneiroiWeb.WorkJSON do
         },
         state: %Schema{type: :string, enum: ["running", "paused"]},
         paused_at: nullable_instant(),
+        progress: %Schema{
+          allOf: [%Reference{"$ref": "#/components/schemas/RunProgress"}],
+          nullable: true,
+          description: "Where its turn is (brain#119): receipts, never words; null between turns."
+        },
         stale: %Schema{
           type: :boolean,
           description:

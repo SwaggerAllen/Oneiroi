@@ -25,8 +25,16 @@ defmodule OneiroiWeb.WorkController do
 
   def index(conn, %{"id" => id}) do
     q = Sunna.work_line(id)
-    # Where the running turn is (brain#119): receipts, never words.
-    json(conn, Map.put(q, :progress, q.running_key && Oneiroi.Brain.progress(id, q.running_key)))
+    # Where each run's turn is (brain#119, sunna#169): receipts, never
+    # words; `progress` is the oldest run's, as before.
+    runs = Enum.map(q.runs, &Map.put(&1, :progress, Oneiroi.Brain.progress(id, &1.key)))
+
+    json(
+      conn,
+      q
+      |> Map.put(:runs, runs)
+      |> Map.put(:progress, q.running_key && Oneiroi.Brain.progress(id, q.running_key))
+    )
   end
 
   operation(:reset_runs,
