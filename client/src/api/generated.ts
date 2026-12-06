@@ -1481,6 +1481,8 @@ export interface ScheduleToday {
   /** her thinking rounds (sunna#29, #30): the cadence and window in effect, whether each is her own or the default, how many today, and when the last one started; never their times or what they did */
   rounds: { every_default: boolean; every_hours: number; last_at: string | null; today: number; waking: string | null; waking_default: boolean; waking_from_quiet: boolean; };
   timezone: string;
+  /** work in quiet hours (sunna#173), her witness's: `on`, her work line runs through her quiet hours; `held`, it is held inside them; no effect with no quiet hours */
+  work_in_quiet_hours: 'on' | 'held';
 }
 
 /** Screening's progress, counted as each answer lands (janus#58). */
@@ -1883,6 +1885,8 @@ export interface WorkQueue {
   budget: { cap: number; left: number; period: string; spent: number; } | null;
   /** The last run the platform ended rather than she (sunna#100). */
   cut: { act: string; at: string | null; key: string | null; since: string | null; } | null;
+  /** While a step of the live run is held (sunna#175): every hold that applies, named as a rest names them. */
+  held: { free_time: boolean; quiet_until: string | null; words: string; } | null;
   /** Where its turn is (brain#119): receipts, never words. */
   progress: RunProgress | null;
   /** why the line rests */
@@ -1898,6 +1902,8 @@ export interface WorkQueue {
   runs_a_day: number;
   runs_an_activity: number;
   runs_today: number;
+  /** Work in quiet hours (sunna#173), her witness's setting, in the Schedule screen's words. */
+  work_in_quiet_hours: 'on' | 'held';
 }
 
 /** Her succession's workspace overview as you may read it (janus#49, #54). */

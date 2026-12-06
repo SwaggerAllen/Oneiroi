@@ -116,6 +116,30 @@ defmodule Oneiroi.Sunna.MechanicalTest do
              String.starts_with?(approved, pin)
   end
 
+  # sunna#174 (C6): her quiet hours hold her line's agent steps, never a
+  # mechanical one.
+  test "A26: held inside her quiet hours, her line starts nothing, and the platform still promotes at once",
+       ctx do
+    {:ok, _} =
+      Seshat.write(
+        ctx.id,
+        "design/night.md",
+        "---\ntitle: A night note\n---\n\nWritten before the quiet.\n",
+        ctx.wren
+      )
+
+    # The suite's clock is 12:00 in her zone; a resident made now is held.
+    :ok = Sunna.set_quiet_hours(ctx.id, "11:00", "13:30", ctx.andrew)
+    n = ctx.open.("design/night.md")
+    :ok = HouseQueue.decide(ctx.h, n, "#{n}.1", %{outcome: "approved", note: "good"}, ctx.andrew)
+
+    assert WorkLoop.due?(ctx.id)
+    _ = WorkLoop.check(ctx.id)
+
+    assert %{status: "done"} = act(ctx, n, "#{n}.2")
+    assert Enum.filter(Kumbukumbu.sessions({:resident, ctx.id}), &(&1.kind == "work")) == []
+  end
+
   test "a promotion the platform cannot do is blocked with why, never handed to her line", ctx do
     n = ctx.open.("design/missing.md")
 

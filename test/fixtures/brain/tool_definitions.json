@@ -1928,7 +1928,7 @@
     },
     {
       "function": {
-        "description": "Your work line (sunna#33, #86): the house queue activity it is running, or why it rests; the day's runs and each activity's since it last moved (sunna#101); and the last run the platform cut off, if any (sunna#100). Your work itself is the house queue's: queue_list and queue_task read it.",
+        "description": "Your work line (sunna#33, #86): the house queue activity it is running, or why it rests, and while its next step is held, every hold (sunna#175); the day's runs and each activity's since it last moved (sunna#101); the last run the platform cut off, if any (sunna#100); and work in quiet hours, on or held, your witness's setting (sunna#173). Your work itself is the house queue's: queue_list and queue_task read it.",
         "name": "work_list",
         "parameters": {
           "properties": {

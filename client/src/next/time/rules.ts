@@ -43,3 +43,12 @@ export function allZones(current: string, device: string | null, known?: string[
   }
   return [...new Set([current, ...(device ? [device] : []), ...list])].sort();
 }
+
+/** Work in quiet hours in words (sunna#173): on or held, and with no quiet hours set, that it has no effect. */
+export function workInQuietWords(name: string, work: 'on' | 'held', hasQuiet: boolean): string {
+  const said =
+    work === 'on'
+      ? `Work in quiet hours: on. ${name}'s work line runs through her quiet hours.`
+      : `Work in quiet hours: held. ${name}'s work line is held inside her quiet hours: it starts nothing, and a run's next step waits for their end.`;
+  return hasQuiet ? said : `${said} With no quiet hours set, it has no effect.`;
+}
