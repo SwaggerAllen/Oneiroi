@@ -305,9 +305,10 @@ whose protection and required `ci` check stand. Render previews only
 the release PR: `render.yaml`'s `previews` are automatic, and Render
 makes them for pull requests into the branch the Blueprint is linked
 to, which is `main` (set in Render's dashboard, not in the file), so a
-task PR into `staging` gets none. How much work runs in parallel is not
-yet ruled: until it is, one task PR is open into `staging` at a time,
-beside staging's own PR into `main`.
+task PR into `staging` gets none. Any number of PRs may be open into
+`staging` at once, task PRs and unticketed fixes alike, each its own
+branch and its own diff; only one release PR, `staging` into `main`, is
+open at a time (the witness, 2026-12-05).
 
 ## Where things actually run
 
