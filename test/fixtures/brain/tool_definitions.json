@@ -4764,7 +4764,7 @@
     },
     {
       "function": {
-        "description": "Decide a review assigned to you (§7): approved, changes or declined, with a note. Approval authorizes exactly this revision, this destination, this action: pin is the commit you read (the artifact's head now if you leave it out), and a head that moved after you approve lapses the approval. withhold approves keeping it where it is (\"keep private\"), skipping the gated step it would authorize. changes and declined send the work back to return_to (an earlier activity's id; the template's default when it has one), with your note, and this review opens again for the revision. With space: succession (resident naming whose), the queue of a succession's workspace instead.",
+        "description": "Decide a review assigned to you (§7): approved, changes or declined, with a note. Approval authorizes exactly this revision, this destination, this action: pin is the commit you read (the artifact's head now if you leave it out), and a head that moved after you approve lapses the approval. withhold approves keeping it where it is (\"keep private\"), skipping the gated step it would authorize. changes and declined send the work back to return_to (an earlier activity's id; the template's default when it has one), with your note, and this review opens again for the revision. The decision is the whole move: it ends your work line's run on the review, and nothing more is recorded on it (sunna#170). With space: succession (resident naming whose), the queue of a succession's workspace instead.",
         "name": "queue_decide",
         "parameters": {
           "properties": {

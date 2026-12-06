@@ -1,5 +1,6 @@
 This run of activity {{act}} (task #{{task}}) has ended. Record where it stands now, while you still know:
 
+- **decided** (a review): nothing more; the decision was the whole move, and a review sent back waits for the revision without a finish or a block;
 - **finished**: queue_move with move `finish` and a note (a result citation if it made one);
 - **stuck**: queue_move with move `block` and the reason; a task waiting on another task's completion is queue_task_wait, never a block (sunna#145);
 - **broken**: queue_move with move `fail`, saying what failed;
