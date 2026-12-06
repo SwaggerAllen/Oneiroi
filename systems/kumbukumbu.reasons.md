@@ -995,3 +995,12 @@ A record she or her witness can classify afterwards loses nothing by starting in
 
 ## #135
 A default is only fair if it can be undone: a record nobody but her could reclassify would make the common room a one-way door for whatever she has not looked at. He reads her records from outside and can notice what she missed; a proposal lets him say so without his word becoming the gate, as seshat#103 does for her files, and keeps a classification her act.
+
+## #136
+"Work" alone made every run's conversation one name, so letters, wakes and the bell could not tell two runs apart, and a letter to one reached all. A title that names the task tells people which run they are reading; an address must also tell an earlier run of a task from a later one, which only the key can, so the title stays display.
+
+## #137
+Read marks by name made a read in any work conversation a read in all of them, which was harmless while only one ran and is wrong once several do or once one task runs twice. Keeping a platform answer with the session that asked keeps it with the thought it continues. House letters are the exception because per-run reading would hand every new run the house's whole backlog, and sharing one reading name is what the runs do today.
+
+## #138
+A letter to a run that has ended has nobody to read it there, and waiting for the task's next run has no bound: a task may never run again, and a question would wait with nobody told. Her chat is where she is always reachable, and citing the task keeps what the letter was for.
