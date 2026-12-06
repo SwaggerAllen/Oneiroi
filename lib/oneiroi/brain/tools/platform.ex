@@ -1,7 +1,7 @@
 defmodule Oneiroi.Brain.Tools.Platform do
   @moduledoc """
   How the platform runs, the reports filed about it, and the triage
-  desk's own list (apsu#29, gaia#20).
+  desk's own list, moves and conversions (apsu#29, gaia#20, gaia#66).
   """
 
   alias Oneiroi.Brain.Tools.Spec
@@ -65,6 +65,24 @@ defmodule Oneiroi.Brain.Tools.Platform do
         [:number, :status, :note],
         kind: :write,
         triage: :only
+      ),
+      spec(
+        "triage_convert",
+        "Convert a platform report into a triage candidate (gaia#66): one disposition, what it names, and a note. duplicate names the report it repeats (duplicate_of, its number); already_delivered names the pull request (#187) or decision (gaia#20) that delivered it (delivered_by); needs_investigation names nothing; accepted_as_task names the house queue task opened for it (task, its number), which you open first through the queue. A conversion opens no task, moves no activity and leaves the report's status where it is (triage_move moves it); converting again replaces the candidate. Shown only to the triage resident.",
+        %{
+          number: %{type: "integer"},
+          disposition: %{
+            type: "string",
+            enum: ["duplicate", "already_delivered", "needs_investigation", "accepted_as_task"]
+          },
+          duplicate_of: %{type: "integer"},
+          delivered_by: %{type: "string"},
+          task: %{type: "integer"},
+          note: %{type: "string"}
+        },
+        [:number, :disposition, :note],
+        kind: :write,
+        triage: :only
       )
     ]
   end
@@ -105,6 +123,20 @@ defmodule Oneiroi.Brain.Tools.Platform do
          do: "Report ##{args["number"]} is #{args["status"]}; the reporter reads your note."
   end
 
+  def call("triage_convert", args, turn) do
+    attrs = %{
+      disposition: args["disposition"],
+      duplicate_of: given_number(args["duplicate_of"]),
+      delivered_by: args["delivered_by"],
+      task: given_number(args["task"]),
+      note: args["note"]
+    }
+
+    with :ok <- Oneiroi.Gaia.convert_feedback(integer(args["number"]), attrs, turn.resident),
+         do:
+           "Report ##{args["number"]} is a triage candidate: #{candidate_text(attrs)}. Its status is where it was."
+  end
+
   def call("platform_health", _args, _turn) do
     commit =
       case Oneiroi.Gaia.restarts(1) do
@@ -127,7 +159,35 @@ defmodule Oneiroi.Brain.Tools.Platform do
     do:
       "##{f.number} #{f.kind}, #{f.status}, from #{f.author_kind} #{f.author_id}, on #{f.surface || "the platform"}" <>
         if(f.trace_id, do: ", trace #{f.trace_id}", else: "") <>
-        ":\n#{f.body}" <> if(f.note, do: "\n(last note: #{f.note})", else: "")
+        ":\n#{f.body}" <>
+        if(f.note, do: "\n(last note: #{f.note})", else: "") <> candidate_line(f)
+
+  # A number as given, `#12` read as 12; anything else passed on as it
+  # came, for the conversion to refuse by name.
+  defp given_number(nil), do: nil
+  defp given_number(value), do: numbered(value) || value
+
+  defp candidate_text(%{disposition: "duplicate", duplicate_of: n}), do: "a duplicate of ##{n}"
+
+  defp candidate_text(%{disposition: "already_delivered", delivered_by: by}),
+    do: "already delivered by #{by}"
+
+  defp candidate_text(%{disposition: "accepted_as_task", task: task}),
+    do: "accepted as task ##{task}"
+
+  defp candidate_text(%{disposition: d}), do: String.replace(to_string(d), "_", " ")
+
+  defp candidate_line(%{candidate_disposition: nil}), do: ""
+
+  defp candidate_line(f),
+    do:
+      "\n(triage candidate: " <>
+        candidate_text(%{
+          disposition: f.candidate_disposition,
+          duplicate_of: f.candidate_duplicate_of,
+          delivered_by: f.candidate_delivered_by,
+          task: f.candidate_task
+        }) <> ", by #{f.candidate_by} at #{f.candidate_at}: #{f.candidate_note})"
 
   defp file_platform_report(args, turn) do
     attrs = %{

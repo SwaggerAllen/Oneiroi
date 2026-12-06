@@ -891,6 +891,10 @@ defmodule Oneiroi.Gaia do
     do: Feedbacks.move(number, status, note, actor)
   )
 
+  @doc "Converts a report into a triage candidate with its disposition (gaia#66): the operator's or the triage resident's."
+  @spec convert_feedback(pos_integer(), map(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
+  defexport(convert_feedback(number, attrs, actor), do: Feedbacks.convert(number, attrs, actor))
+
   @doc "Every platform report, newest first, narrowed by kind and status."
   @spec feedback(map()) :: [map()]
   defexport(feedback(filters), do: Feedbacks.list(filters))

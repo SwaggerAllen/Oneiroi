@@ -3,12 +3,15 @@ defmodule OneiroiWeb.FeedbackController do
   Platform reports (gaia#20): a person files one and follows their own;
   the operator lists, reads and moves them, a report's trace id pulling
   the matching entries from the failure ring (apsu#23) into the same
-  view, so the reporter's words and the platform's facts sit together.
+  view, so the reporter's words and the platform's facts sit together;
+  and converts one into a triage candidate (gaia#66), which the
+  operator's reads carry and the reporter's own list does not.
   """
   use OneiroiWeb, :controller
 
   alias Oneiroi.Apsu.Ops
   alias Oneiroi.Gaia
+  alias OneiroiWeb.FeedbackJSON
   alias OneiroiWeb.Params
   alias OpenApiSpex.{Reference, Schema}
 
@@ -17,7 +20,7 @@ defmodule OneiroiWeb.FeedbackController do
   plug(
     OneiroiWeb.Plugs.Operator,
     [site: :web_feedback_not_operator, meaning: "only a super admin reads the triage list"]
-    when action in [:index, :show, :move]
+    when action in [:index, :show, :move, :convert]
   )
 
   operation(:create,
@@ -66,12 +69,13 @@ defmodule OneiroiWeb.FeedbackController do
     do: json(conn, Enum.map(Gaia.feedback_for_account(p.account_id), &row/1))
 
   operation(:index,
-    summary: "Every platform report, newest first, narrowed by kind and status (the operator's)",
+    summary:
+      "Every platform report, newest first, narrowed by kind and status, each with its triage candidate (the operator's)",
     parameters: [kind: [in: :query, type: :string], status: [in: :query, type: :string]],
     responses: [
       ok:
         {"reports", "application/json",
-         %Schema{type: :array, items: %Reference{"$ref": "#/components/schemas/FeedbackReport"}}}
+         %Schema{type: :array, items: %Reference{"$ref": "#/components/schemas/TriagedReport"}}}
     ]
   )
 
@@ -79,11 +83,12 @@ defmodule OneiroiWeb.FeedbackController do
     do:
       json(
         conn,
-        Enum.map(Gaia.feedback(%{kind: params["kind"], status: params["status"]}), &row/1)
+        Enum.map(Gaia.feedback(%{kind: params["kind"], status: params["status"]}), &triaged/1)
       )
 
   operation(:show,
-    summary: "One platform report, with the failure ring's entries for its trace id",
+    summary:
+      "One platform report, with its triage candidate and the failure ring's entries for its trace id",
     parameters: [number: [in: :path, type: :integer]],
     responses: [ok: {"the report", "application/json", %Schema{type: :object}}]
   )
@@ -101,7 +106,7 @@ defmodule OneiroiWeb.FeedbackController do
 
       f ->
         failures = if f.trace_id, do: Ops.failures(%{trace_id: f.trace_id}), else: []
-        json(conn, Map.put(row(f), :failures, failures))
+        json(conn, Map.put(triaged(f), :failures, failures))
     end
   end
 
@@ -126,6 +131,56 @@ defmodule OneiroiWeb.FeedbackController do
       {:error, e} -> error(conn, 422, e)
     end
   end
+
+  operation(:convert,
+    summary:
+      "Convert a platform report into a triage candidate (gaia#66): one disposition, what it names, and a note. Opens no task and moves no status.",
+    parameters: [number: [in: :path, type: :integer]],
+    request_body:
+      {"the candidate", "application/json",
+       %Schema{
+         type: :object,
+         required: [:disposition, :note],
+         properties: %{
+           disposition: %Schema{
+             type: :string,
+             enum: ~w(duplicate already_delivered needs_investigation accepted_as_task)
+           },
+           duplicate_of: %Schema{
+             type: :integer,
+             description: "a duplicate's: the report it repeats"
+           },
+           delivered_by: %Schema{
+             type: :string,
+             description: "already delivered's: a pull request (#187) or a decision (gaia#20)"
+           },
+           task: %Schema{
+             type: :integer,
+             description: "accepted as a task's: the house queue task opened for it"
+           },
+           note: %Schema{type: :string}
+         }
+       }},
+    responses: [no_content: "converted"]
+  )
+
+  def convert(conn, %{"number" => number} = params) do
+    attrs = %{
+      disposition: params["disposition"],
+      duplicate_of: params["duplicate_of"],
+      delivered_by: params["delivered_by"],
+      task: params["task"],
+      note: params["note"]
+    }
+
+    case Gaia.convert_feedback(integer(number), attrs, actor(conn)) do
+      :ok -> send_resp(conn, 204, "")
+      {:error, %{kind: :gaia_no_such_feedback} = e} -> error(conn, 404, e)
+      {:error, e} -> error(conn, 422, e)
+    end
+  end
+
+  defp triaged(f), do: Map.put(row(f), :candidate, FeedbackJSON.candidate(f))
 
   defp row(f),
     do:

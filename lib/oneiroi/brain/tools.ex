@@ -90,7 +90,7 @@ defmodule Oneiroi.Brain.Tools do
     free_time_plan plugin_list plugin_propose plugin_answer plugin_off kind_list kind_define
     kind_gate kind_gate_answer theme_propose route_list route_define route_ask budget_read
     message_times work_list tool_request approval_request ask_list platform_report
-    platform_report_list triage_list triage_move transcript_read research_ask digest_ask
+    platform_report_list triage_list triage_move triage_convert transcript_read research_ask digest_ask
     digest_list external_add external_list external_read external_fetch research_list
     memory_feedback state_set state_clear self_letter_write self_letter_list seed_plant seed_cite
     soul_cite seed_wilt seed_graduate presence_read presence_stage seed_list library_search

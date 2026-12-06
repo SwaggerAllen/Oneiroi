@@ -1,8 +1,9 @@
 defmodule Oneiroi.Gaia.Feedbacks do
   @moduledoc """
   Platform reports' service (gaia#20): filing, by a person or a resident;
-  moving, by the operator or the triage resident; and the reads, each
-  party's own and the operator's whole list.
+  moving and converting into a triage candidate (gaia#66), by the
+  operator or the triage resident; and the reads, each party's own and
+  the operator's whole list.
 
   A report is the platform's to triage and the reporter's to follow:
   stored under the platform scope, read whole by the operator and the
@@ -82,6 +83,40 @@ defmodule Oneiroi.Gaia.Feedbacks do
         {:error, reason} ->
           {:error,
            Error.caught(:gaia_dispatch_failed, :gaia_feedback_move_dispatch_failed, reason)}
+      end
+    end
+  end
+
+  @doc """
+  Converts a report into a triage candidate (gaia#66): one disposition,
+  what it names (`duplicate_of`, `delivered_by` or `task`) and a note; the
+  operator's, or the triage resident's. Opens no task, moves no activity
+  and leaves the report's status where it is.
+  """
+  def convert(number, attrs, %Actor{} = actor) do
+    with :ok <- may_convert(actor) do
+      command = %Commands.ConvertFeedback{
+        actor: actor,
+        at: Clock.now(),
+        id: stream(),
+        number: number,
+        disposition: trimmed(attrs[:disposition]),
+        duplicate_of: attrs[:duplicate_of],
+        delivered_by: trimmed(attrs[:delivered_by]),
+        task: attrs[:task],
+        note: attrs[:note]
+      }
+
+      case FeedbackRouter.dispatch(command) do
+        {:ok, _} ->
+          :ok
+
+        {:error, %Error{}} = refused ->
+          refused
+
+        {:error, reason} ->
+          {:error,
+           Error.caught(:gaia_dispatch_failed, :gaia_feedback_convert_dispatch_failed, reason)}
       end
     end
   end
@@ -202,4 +237,24 @@ defmodule Oneiroi.Gaia.Feedbacks do
 
   defp may_move(%Actor{}),
     do: {:error, Error.new(:gaia_not_an_operator, :gaia_feedback_move_no_party)}
+
+  defp may_convert(%Actor{kind: :witness, id: id}) do
+    if Door.operator?(id),
+      do: :ok,
+      else: {:error, Error.new(:gaia_triage_not_yours, :gaia_feedback_convert_not_operator)}
+  end
+
+  defp may_convert(%Actor{kind: :resident, id: id}) do
+    if triage?(id),
+      do: :ok,
+      else: {:error, Error.new(:gaia_triage_not_yours, :gaia_feedback_convert_not_triage)}
+  end
+
+  defp may_convert(%Actor{}),
+    do: {:error, Error.new(:gaia_triage_not_yours, :gaia_feedback_convert_no_party)}
+
+  defp trimmed(text) when is_binary(text),
+    do: if(String.trim(text) == "", do: nil, else: String.trim(text))
+
+  defp trimmed(other), do: other
 end

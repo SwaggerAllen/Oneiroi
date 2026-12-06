@@ -2,9 +2,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, type Invite, type Platform } from '../../api/client';
-import type { FeedbackReport, LetterRepair, SnapshotVerify } from '../../api/types';
+import type { LetterRepair, SnapshotVerify, TriagedReport } from '../../api/types';
 import { SubjectContext } from '../state/resident';
-import { draftOf, foldLine, letterLines, matchLine, numberRuns, rebuildLine, skuOf, snapshotLine, standing } from './logic';
+import { candidateRequest, draftOf, foldLine, letterLines, matchLine, numberRuns, rebuildLine, skuOf, snapshotLine, standing } from './logic';
 import { Operator } from './Operator';
 
 const platform: Platform = {
@@ -60,7 +60,7 @@ const invite: Invite = {
   revoked_at: null,
   revoke_note: null,
 };
-const report: FeedbackReport = {
+const report: TriagedReport = {
   number: 7,
   kind: 'bug',
   surface: 'chat',
@@ -75,6 +75,7 @@ const report: FeedbackReport = {
   filed_at: '2026-11-09T00:00:00Z',
   moved_at: null,
   moved_by: null,
+  candidate: null,
 };
 
 function mount() {
@@ -240,9 +241,63 @@ describe('next Operator', () => {
     fireEvent.click(mark);
     await waitFor(() => expect(move).toHaveBeenCalledWith(7, 'in_work', 'looking'));
   });
+
+  // gaia#66: a report converts into a triage candidate, shown where the report is read.
+  it('converts an opened report into a triage candidate with what it names and a note, and shows it', async () => {
+    vi.spyOn(api, 'feedbackReport').mockResolvedValue({ ...report, failures: [] });
+    const convert = vi.spyOn(api, 'convertFeedback').mockResolvedValue(undefined);
+    const move = vi.spyOn(api, 'moveFeedback');
+    mount();
+    tab('Triage');
+    fireEvent.click(await screen.findByRole('button', { name: /#7 problem/ }));
+    const form = await screen.findByRole('form', { name: 'Triage candidate for report 7' });
+    expect(form.textContent).toContain('Not converted into a triage candidate.');
+    const submit = within(form).getByRole('button', { name: 'Convert' }) as HTMLButtonElement;
+    fireEvent.change(within(form).getByLabelText('Disposition'), { target: { value: 'duplicate' } });
+    fireEvent.change(within(form).getByLabelText('Why this disposition (required)'), { target: { value: 'same freeze' } });
+    // A duplicate names the report it repeats before it can be sent.
+    expect(submit.disabled).toBe(true);
+    fireEvent.change(within(form).getByLabelText('The report it repeats (number)'), { target: { value: '#3' } });
+    expect(submit.disabled).toBe(false);
+    fireEvent.click(submit);
+    await waitFor(() => expect(convert).toHaveBeenCalledWith(7, { disposition: 'duplicate', duplicate_of: 3, note: 'same freeze' }));
+    expect(move).not.toHaveBeenCalled();
+  });
+
+  it('shows a converted report its candidate in the list and when opened', async () => {
+    const candidate = {
+      source: 7,
+      disposition: 'already_delivered' as const,
+      duplicate_of: null,
+      delivered_by: '#187',
+      task: null,
+      note: 'shipped',
+      by: 'witness:a1',
+      at: '2026-11-10T00:00:00Z',
+    };
+    vi.mocked(api.allFeedback).mockResolvedValue([{ ...report, candidate }]);
+    vi.spyOn(api, 'feedbackReport').mockResolvedValue({ ...report, candidate, failures: [] });
+    mount();
+    tab('Triage');
+    fireEvent.click(await screen.findByRole('button', { name: /#7 problem.*already delivered/ }));
+    const form = await screen.findByRole('form', { name: 'Triage candidate for report 7' });
+    expect(form.textContent).toContain('Triage candidate from #7: already delivered by #187: shipped');
+    expect(within(form).getByRole('button', { name: 'Convert again' })).toBeTruthy();
+  });
 });
 
 describe('operator logic', () => {
+  it('builds a conversion only with what its disposition names and a note', () => {
+    expect(candidateRequest('needs_investigation', '', 'looking')).toEqual({ disposition: 'needs_investigation', note: 'looking' });
+    expect(candidateRequest('needs_investigation', '', ' ')).toBeNull();
+    expect(candidateRequest('duplicate', 'three', 'same')).toBeNull();
+    expect(candidateRequest('duplicate', '#3', 'same')).toEqual({ disposition: 'duplicate', duplicate_of: 3, note: 'same' });
+    expect(candidateRequest('already_delivered', '', 'done')).toBeNull();
+    expect(candidateRequest('already_delivered', ' gaia#20 ', 'done')).toEqual({ disposition: 'already_delivered', delivered_by: 'gaia#20', note: 'done' });
+    expect(candidateRequest('accepted_as_task', '0', 'ours')).toBeNull();
+    expect(candidateRequest('accepted_as_task', '23', 'ours')).toEqual({ disposition: 'accepted_as_task', task: 23, note: 'ours' });
+  });
+
   it('builds the request from a draft, and refuses one without a note or with a bad number', () => {
     const d = draftOf(defaults);
     expect(skuOf(d)).toBeNull();

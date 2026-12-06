@@ -72,7 +72,7 @@ defmodule Oneiroi.Brain.Triage do
 
     #{e.body}
 
-    triage_list reads it with the rest; triage_move moves it with a note the reporter reads.
+    triage_list reads it with the rest; triage_move moves it with a note the reporter reads; triage_convert records its triage candidate, a disposition and a note.
     """
   end
 end
