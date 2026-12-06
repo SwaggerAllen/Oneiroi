@@ -245,7 +245,7 @@ describe('who holds an activity (sunna#93, #117)', () => {
     expect(holderChoices(members).map((h) => h.label)).toEqual(['Andrew', 'Lily', 'Scarlett', "Lily's Claude Code", 'not known yet']);
     // An implement only by an attached Claude Code, or nobody yet.
     expect(holderChoices(members, 'implement').map((h) => h.label)).toEqual(["Lily's Claude Code", 'not known yet']);
-    expect(holderWords({ role: 'author' }, {})).toBe('by role: the task owner (choose a member)');
+    expect(holderWords({ role: 'author' }, {})).toBe('by role: the task owner, resolved when a task opens');
   });
 });
 

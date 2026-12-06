@@ -619,6 +619,10 @@ export function queueRoutes(base: string) {
     queueDrop: (task: number, note: string) => call<{ ok: true }>('POST', `${base}/tasks/${task}/drop`, { note }),
     /** Archives a task made by mistake (sunna#120): dropped first if open, then out of every list. */
     queueArchive: (task: number, note: string) => call<{ ok: true }>('POST', `${base}/tasks/${task}/archive`, { note }),
+    /** A question beside the step that asks it (sunna#157): the asking step, a member to answer it, the decision needed. Answers its id. */
+    queueQuestion: (task: number, asks: string, answerer: string, decision: string) => call<{ act: string }>('POST', `${base}/tasks/${task}/questions`, { asks, answerer, decision }),
+    /** A note-only move on the task (sunna#159), its owner's or a witness's. */
+    queueNote: (task: number, note: string) => call<{ ok: true }>('POST', `${base}/tasks/${task}/notes`, { note }),
     /** The task set waiting on another task's completion (sunna#144), with a reason: its owner's or a witness's. */
     queueTaskWait: (task: number, on: number, reason: string) => call<{ ok: true }>('POST', `${base}/tasks/${task}/wait`, { on, reason }),
     /** The task's wait on another task removed (sunna#144), with a note. */

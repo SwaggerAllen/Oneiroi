@@ -6,9 +6,10 @@ import type { QueueActivity, QueueEditEntry, QueueMove, QueueOverview, QueueTask
 import { Confirm, Field, Said, Select, TextArea } from '../settings/common';
 import * as css from '../settings/settings.css';
 import { useAct } from '../settings/useAct';
-import { actName, documentRows, outOfRuns, runNowLine, drawLayers, forkNote, fromLine, GATED, glyph, isPrCitation, LETS, holderChoices, nameOf, pin, prReviewsAfter, rearranged, replacedDocument, roleChoices, since, takesPr, TYPES, wantsPr, type DrawnLayer, type Names } from './queueText';
+import { actName, documentRows, outOfRuns, runNowLine, drawLayers, forkNote, fromLine, GATED, glyph, isPrCitation, LETS, holderChoices, mayAsk, nameOf, pin, prReviewsAfter, questionsFor, rearranged, replacedDocument, roleChoices, since, takesPr, TYPES, wantsPr, type DrawnLayer, type Names } from './queueText';
 import { OwnLayerMove, ReopenFinished } from './OwnLayer';
 import { AttachPr, MergeWaiting } from './AttachPr';
+import { AskQuestion, Lineage, NoteTask, QuestionsBeside, stepWords } from './Questions';
 import * as w from './work.css';
 import { useQueueSpace } from './queueSpace';
 import { useWorkNav, workPath } from './workRoutes';
@@ -111,6 +112,7 @@ export function TaskPage({ number, names, overview }: { number: number; names: N
       <p className={css.meta}>
         Owner {nameOf(names, task.owner)} · {fromLine(task)}
       </p>
+      <Lineage page={page.data} />
       <TaskWaits task={task.number} waitsOn={waitsOn} overview={overview} mayWait={mayEdit} />
       <TaskDocuments number={task.number} documents={task.documents ?? []} layers={layers} mayEdit={task.status === 'open'} />
       <section className={css.card} aria-label="Layers">
@@ -144,6 +146,8 @@ export function TaskPage({ number, names, overview }: { number: number; names: N
       <details className={css.card} open={layers.flat().some((a) => a.view === 'active')}>
         <summary className={css.heading}>History · {history.length}</summary>
         <History rows={history} names={names} />
+        {/* A note-only move (sunna#159): the owner's or a witness's, moving nothing. */}
+        {mayEdit && <NoteTask busy={act.busy} onNote={(n) => void act.run(() => qa.queueNote(task.number, n).then(() => `Noted on task #${task.number}.`), QUEUE)} />}
         {layers
           .flat()
           .filter((a) => a.view === 'active' && a.assignee.startsWith('resident:'))
@@ -344,6 +348,8 @@ const blank = (open: number): Fields => ({ type: '', assignee: '', artifact: '',
 export function ActivityPage({ number, actId, names, overview }: { number: number; actId: string; names: Names; overview: QueueOverview }) {
   const nav = useWorkNav();
   const page = useTaskPage(number);
+  const { key: QUEUE, api: qa } = useQueueSpace();
+  const ask = useAct();
   if (!page.data) return page.isError ? <p className={css.refused}>Task #{number} was not found.</p> : <p className={css.note}>Reading…</p>;
   const { task, layers, history } = page.data;
   const layer = layers.findIndex((l) => l.some((a) => a.act_id === actId));
@@ -370,6 +376,7 @@ export function ActivityPage({ number, actId, names, overview }: { number: numbe
           <span className={css.meta}> · {nameOf(names, a.assignee)}{a.ready_at && live ? ` · ready ${since(a.ready_at)} ago` : ''}</span>
         </p>
         {handoffLine(a, names) && <p className={css.note}>{handoffLine(a, names)}</p>}
+        {stepWords(a, names) && <p className={css.note}>{stepWords(a, names)}</p>}
         {a.type === 'review' && a.artifact && !a.artifact.startsWith('slot:') && (
           <p className={css.note}>
             Approving authorizes {a.artifact}
@@ -391,6 +398,20 @@ export function ActivityPage({ number, actId, names, overview }: { number: numbe
         )}
         <Moves task={number} a={a} names={names} overview={overview} layers={layers} mayReopen={task.owner === overview.me || overview.me.startsWith('witness:')} taskOpen={task.status === 'open'} />
       </section>
+      {/* Questions beside it, and asking one (sunna#157). */}
+      {(questionsFor(layers, a.act_id).length > 0 || mayAsk(a, task, overview.me)) && (
+        <section className={css.card} aria-label="Questions">
+          <QuestionsBeside questions={questionsFor(layers, a.act_id)} names={names} />
+          {mayAsk(a, task, overview.me) && (
+            <AskQuestion
+              members={overview.members}
+              busy={ask.busy}
+              onAsk={(answerer, decision) => void ask.run(() => qa.queueQuestion(number, a.act_id, answerer, decision).then((r) => `Asked as ${r.act}, beside ${a.act_id}.`), QUEUE)}
+            />
+          )}
+          <Said said={ask.said} />
+        </section>
+      )}
       {mayEdit && <ActivityForm key={a.act_id} task={task} layers={layers} a={a} layer={layer} names={names} overview={overview} />}
       <section className={css.card} aria-label="History">
         <h2 className={css.heading}>History</h2>

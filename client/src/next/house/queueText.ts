@@ -89,7 +89,7 @@ export interface TemplateSpec {
   type: string;
   /** Who holds it in every task made from the template (sunna#93): a member, a Claude Code, or unknown. */
   assignee?: string | null;
-  /** A holder by role, on a template written before sunna#93; resolved as it was until a member is chosen. */
+  /** A holder by role (sunna#150): resolved from the task's roles as it opens. */
   role?: string | null;
   artifact?: string | null;
   destination?: string | null;
@@ -151,6 +151,9 @@ const GLYPHS: Record<string, string> = {
   send: '✉',
   publish: '⇪',
   spend: '¤',
+  'decision-transfer': '⇄',
+  question: '?',
+  release: '⇡',
 };
 export const glyph = (type: string) => GLYPHS[type] ?? '•';
 
@@ -169,23 +172,23 @@ export function holderChoices(members: { assignee: string; kind: string; name: s
   return [...people, ...builders, { value: 'unknown', label: 'not known yet' }];
 }
 
-/** A template activity's holder in words: its member, or the old role it still holds by. */
+/** A template activity's holder in words: its member, or the role a task resolves as it opens (sunna#150). */
 export function holderWords(s: { assignee?: string | null; role?: string | null }, names: Names): string {
   if (s.assignee) return nameOf(names, s.assignee);
-  return `by role: ${ROLE_WORDS[s.role ?? 'unknown'] ?? s.role} (choose a member)`;
+  return `by role: ${ROLE_WORDS[s.role ?? 'unknown'] ?? s.role}, resolved when a task opens`;
 }
 
 /** A template's roles in words, as the editor offers them. */
 export const ROLE_WORDS: Record<string, string> = {
   author: 'the task owner',
   witness: 'the witness',
-  peer: 'the other resident',
-  builder: "the owner's Claude Code",
+  peer: 'a resident other than the author, chosen at opening',
+  builder: "the owner's attached Claude Code",
   unknown: 'not known yet',
 };
 
 /** The types offered when an activity is written; whatever else a task holds stays as it is. */
-export const TYPES = ['draft', 'review', 'implement', 'deliver', 'promote-to-house', 'merge', 'send', 'publish'];
+export const TYPES = ['draft', 'review', 'decision-transfer', 'implement', 'deliver', 'promote-to-house', 'merge', 'send', 'publish', 'release'];
 
 export type LayerState = 'done' | 'open' | 'later';
 
@@ -385,10 +388,12 @@ export function replacedDocument(layers: { act_id: string; artifact: string | nu
  * show the current status of the current activity"): its view in words,
  * since when, and for a resident's step what her line is doing about it.
  */
-export function stepStatus(c: Pick<QueueCard, 'view' | 'reason' | 'ready_at' | 'updated_at' | 'line' | 'type'> & Partial<Pick<QueueCard, 'awaiting_merge' | 'handed_off' | 'assignee' | 'task_waits' | 'taken_at'>>, now = Date.now()): string {
+export function stepStatus(c: Pick<QueueCard, 'view' | 'reason' | 'ready_at' | 'updated_at' | 'line' | 'type'> & Partial<Pick<QueueCard, 'awaiting_merge' | 'awaiting_release' | 'handed_off' | 'assignee' | 'task_waits' | 'taken_at'>>, now = Date.now()): string {
   const ago = (iso: string | null | undefined) => (iso ? ` ${since(iso, now)} ago` : '');
   // An approved PR review waits on its merge (sunna#118, #148).
   if (c.awaiting_merge) return `awaiting merge${ago(c.updated_at)}`;
+  // A release waits on main (sunna#161): the platform settles it.
+  if (c.awaiting_release) return `waits on the release into main${ago(c.updated_at)}`;
   // Its task waits on another (sunna#144): information, never a lock.
   if (c.view === 'ready' && c.task_waits && c.task_waits.length > 0) return `waits on ${c.task_waits.map((t) => `task #${t.number}`).join(', ')}`;
   // A Claude Code's step waits on its resident's handoff, then on it (sunna#117).
@@ -533,4 +538,40 @@ export function returnTargets<T extends { act_id: string; type: string }>(layers
   if (throwback && choices.some((a) => a.act_id === throwback)) return { choices, initial: throwback };
   const nearest = [...choices].reverse().find((a) => a.type !== 'review') ?? choices[choices.length - 1];
   return { choices, initial: nearest?.act_id ?? null };
+}
+
+/** The questions asked beside a step (sunna#157), in the order asked. */
+export function questionsFor<A extends { type: string; asks?: string | null }>(layers: A[][], actId: string): A[] {
+  return layers.flat().filter((a) => a.type === 'question' && a.asks === actId);
+}
+
+/** A question in words: to whom, the decision, and its answer or that it is open (sunna#157). */
+export function questionLine(q: { act_id: string; assignee: string; decision?: string | null; status: string; note?: string | null }, names: Names): string {
+  const answer = q.status === 'done' ? `answered: ${q.note ?? ''}` : q.status === 'skipped' ? 'withdrawn' : `open, with ${nameOf(names, q.assignee)}`;
+  return `${q.act_id} to ${nameOf(names, q.assignee)}: ${q.decision ?? ''} — ${answer}`;
+}
+
+/**
+ * Whether a question may be asked beside a step (sunna#157), as the server
+ * checks it: the step is no question, sits in the task's open layer, and
+ * the asker holds it (her Claude Code's counting as hers), owns the task
+ * or is a witness.
+ */
+export function mayAsk(a: { type: string; layer: number; assignee: string }, task: { status: string; owner: string; open_layer: number | null }, me: string): boolean {
+  if (task.status !== 'open' || a.type === 'question' || a.layer !== task.open_layer) return false;
+  const hers = me.startsWith('resident:') ? `claude-code:${me.slice('resident:'.length)}` : null;
+  return me.startsWith('witness:') || me === task.owner || me === a.assignee || hers === a.assignee;
+}
+
+/** A task's lineage in words (sunna#152, #156): its frozen proposal, its successor documents, where it was found. */
+export function lineageLines(page: {
+  frozen?: { act: string; artifact: string | null; pin: string } | null;
+  successors?: { act: string; note: string | null; pr: string | null } | null;
+  task: { source_task?: number | null; source_act?: string | null };
+}): string[] {
+  const lines: string[] = [];
+  if (page.frozen) lines.push(`Frozen proposal: ${page.frozen.artifact ?? 'its document'} at ${page.frozen.pin.slice(0, 12)}, approved by ${page.frozen.act}.`);
+  if (page.successors) lines.push(`Successor documents (${page.successors.act}${page.successors.pr ? `, ${page.successors.pr}` : ''}): ${page.successors.note ?? 'its finish named none'}.`);
+  if (page.task.source_task != null) lines.push(`Found while working on task #${page.task.source_task}${page.task.source_act ? `, ${page.task.source_act}` : ''}.`);
+  return lines;
 }
