@@ -161,7 +161,7 @@ defmodule Oneiroi.Brain.QueueTools do
       ),
       spec(
         "queue_decide",
-        "Decide a review assigned to you (§7): approved, changes or declined, with a note. Approval authorizes exactly this revision, this destination, this action: pin is the commit you read (the artifact's head now if you leave it out), and a head that moved after you approve lapses the approval. withhold approves keeping it where it is (\"keep private\"), skipping the gated step it would authorize. changes and declined send the work back to return_to (an earlier activity's id; the template's default when it has one), with your note, and this review opens again for the revision.",
+        "Decide a review assigned to you (§7): approved, changes or declined, with a note. Approval authorizes exactly this revision, this destination, this action: pin is the commit you read (the artifact's head now if you leave it out), and a head that moved after you approve lapses the approval. withhold approves keeping it where it is (\"keep private\"), skipping the gated step it would authorize. changes and declined send the work back to return_to (an earlier activity's id; the template's default when it has one), with your note, and this review opens again for the revision. The decision is the whole move: it ends your work line's run on the review, and nothing more is recorded on it (sunna#170).",
         Map.merge(act, %{
           outcome: %{type: "string", enum: ["approved", "changes", "declined"]},
           note: %{type: "string"},
@@ -387,7 +387,8 @@ defmodule Oneiroi.Brain.QueueTools do
     }
 
     with :ok <- HouseQueue.decide(h, task, act, attrs, actor),
-         do: "#{act}: #{args["outcome"]}.#{next_line(h, task)}"
+         do:
+           "#{act}: #{args["outcome"]}. #{decided_words(act, args["outcome"])}#{next_line(h, task)}"
   end
 
   defp run("queue_task_document", %{"detach" => true} = args, h, actor, _me) do
@@ -716,6 +717,17 @@ defmodule Oneiroi.Brain.QueueTools do
     named = if get.(:name), do: "#{get.(:name)}: ", else: ""
     "#{named}#{get.(:type)} (#{get.(:assignee) || "by role: #{get.(:role)}"})#{gated}"
   end
+
+  # The decision is the whole move (sunna#170): it ends a run of her line
+  # on the review, and nothing more is recorded on it; a finish or a block
+  # after it is what left 29.3 blocked (task #29, 2026-12-06).
+  defp decided_words(act, "approved"),
+    do:
+      "The decision is the whole move: any run of your work line on #{act} has ended with it, and there is nothing more to record on #{act}."
+
+  defp decided_words(act, _sent_back),
+    do:
+      "The decision is the whole move: any run of your work line on #{act} has ended with it, and there is nothing more to record on #{act} (no finish, no block). It waits for the revision, and opens for your review again once the work it went back to is done."
 
   defp next_line(h, task) do
     case Sunna.queue_task(h, task) do

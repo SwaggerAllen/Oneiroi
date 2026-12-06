@@ -555,10 +555,12 @@ defmodule Oneiroi.Sunna.WorkLoop do
           })
 
         # A question wakes her chat, never her line (sunna#157), and a
-        # release is the platform's to settle (sunna#161): neither is run.
+        # release is the platform's to settle (sunna#161): neither is run;
+        # nor a review approved and awaiting its merge (sunna#171), which
+        # the platform settles too.
         {spent, left} =
           cards
-          |> Enum.reject(&(&1.type in @not_run))
+          |> Enum.reject(&(&1.type in @not_run or settling?(&1)))
           |> Enum.filter(&(&1.assignee == her(resident_id) or handoff?(resident_id, &1)))
           |> QueueReads.queue_order()
           |> Map.fetch!(:scheduled)
@@ -706,16 +708,22 @@ defmodule Oneiroi.Sunna.WorkLoop do
     end
   end
 
-  # Whether the activity is still hers to work: assigned to her and live.
+  # Whether the activity is still hers to work: assigned to her and live,
+  # and not waiting on the platform to settle it (sunna#171).
   defp still_hers?(resident_id, h, task, act) do
     with %{layers: layers} <- QueueReads.task(h, task),
          %{} = a <- Enum.find(List.flatten(layers), &(&1.act_id == act)) do
-      (a.assignee == her(resident_id) and a.view in ["ready", "active"]) or
+      (a.assignee == her(resident_id) and a.view in ["ready", "active"] and not settling?(a)) or
         handoff?(resident_id, a)
     else
       _gone -> false
     end
   end
+
+  # Approved and awaiting its pull request's merge, or a release awaiting
+  # main (sunna#118, #161): the platform's to settle, nobody's to work.
+  defp settling?(a),
+    do: Map.get(a, :awaiting_merge) == true or Map.get(a, :awaiting_release) == true
 
   # Her Claude Code's ready activity not yet handed to it (sunna#117; the
   # witness, 2026-11-27: "the hand off should automatically go through the

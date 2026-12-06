@@ -620,7 +620,9 @@ defmodule Oneiroi.Sunna.Queues do
     with :ok <- member(household_id, actor),
          :ok <- QueueRestream.ensure(household_id),
          {:ok, events} <- TaskRouter.dispatch_sited(command) do
-      renew_runs(household_id, events)
+      holders = holders(household_id, events)
+      renew_runs(household_id, events, holders)
+      end_decided_runs(events, holders)
       outcome(events)
     end
   end
@@ -634,23 +636,42 @@ defmodule Oneiroi.Sunna.Queues do
   # runs with nothing moving. The block the line itself sets for spent
   # runs is not a new round: the count is what it reports, until the
   # witness gives it back.
-  defp renew_runs(household_id, events) do
+  defp renew_runs(household_id, events, holders) do
     renewed = Enum.flat_map(events, &renewed/1) |> Enum.uniq_by(&elem(&1, 1))
 
-    if renewed != [] do
-      holders = holders(household_id, events)
+    for {task, act, moved} <- renewed, resident_id = holders[act], is_binary(resident_id) do
+      WorkRouter.dispatch_sited(%Commands.RenewActivityRuns{
+        actor: Actor.platform(),
+        at: Clock.now(),
+        id: resident_id,
+        act: act,
+        household: household_id,
+        task: task,
+        moved: moved
+      })
+    end
 
-      for {task, act, moved} <- renewed, resident_id = holders[act], is_binary(resident_id) do
-        WorkRouter.dispatch_sited(%Commands.RenewActivityRuns{
-          actor: Actor.platform(),
-          at: Clock.now(),
-          id: resident_id,
-          act: act,
-          household: household_id,
-          task: task,
-          moved: moved
-        })
-      end
+    :ok
+  end
+
+  # A review decided ends its holder's run on it at once (sunna#170), of
+  # any outcome and wherever the decision is made: the decision is the
+  # whole move. Before, the run went on to the end of the turn that
+  # decided it, the line said it still ran the review, and its reviewer,
+  # refused a finish, blocked it to close the run (task #29, 2026-12-06:
+  # 29.3 left blocked once its layer opened again). A line running
+  # something else is left as it is.
+  defp end_decided_runs(events, holders) do
+    for %E.ReviewDecided{act: act} <- events,
+        resident_id = holders[act],
+        is_binary(resident_id) do
+      WorkRouter.dispatch_sited(%Commands.EndActivityRun{
+        actor: Actor.platform(),
+        at: Clock.now(),
+        id: resident_id,
+        act: act,
+        moved: true
+      })
     end
 
     :ok
@@ -668,9 +689,12 @@ defmodule Oneiroi.Sunna.Queues do
   defp renewed(%E.ActivitiesReturned{task: t} = e),
     do: Enum.map(List.wrap(e.acts), &{t, &1, "returned to waiting"})
 
+  # The review itself too (sunna#170): a decision of any outcome moves it,
+  # in a run or out of one, and one sent back runs its next round afresh.
   defp renewed(%E.ReviewDecided{task: t} = e),
     do:
-      Enum.map(List.wrap(e.returned), &{t, &1, "thrown back"}) ++
+      [{t, e.act, "decided #{e.outcome}"}] ++
+        Enum.map(List.wrap(e.returned), &{t, &1, "thrown back"}) ++
         Enum.map(List.wrap(e.skipped), &{t, &1, "skipped"})
 
   defp renewed(_event), do: []
@@ -678,7 +702,8 @@ defmodule Oneiroi.Sunna.Queues do
   # Each activity's resident whose line runs it: hers, or her Claude
   # Code's handoff, which her line runs.
   defp holders(household_id, events) do
-    tasks = events |> Enum.map(&Map.get(&1, :task)) |> Enum.uniq()
+    tasks =
+      events |> Enum.filter(&moves_a_holder?/1) |> Enum.map(&Map.get(&1, :task)) |> Enum.uniq()
 
     for n <- tasks,
         %{layers: layers} <- [QueueReads.task(household_id, n)],
@@ -686,6 +711,10 @@ defmodule Oneiroi.Sunna.Queues do
         into: %{},
         do: {a.act_id, resident_of(a.assignee)}
   end
+
+  # Only a move that renews a count or ends a run needs the task read.
+  defp moves_a_holder?(%E.ReviewDecided{}), do: true
+  defp moves_a_holder?(event), do: renewed(event) != []
 
   defp resident_of(assignee) do
     case Assignee.parse(assignee) do
