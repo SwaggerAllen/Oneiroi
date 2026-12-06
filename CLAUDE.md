@@ -362,6 +362,10 @@ beside staging's own PR into `main`.
   the gate line runs one partition, the whole suite. A partition never
   gets its own database name through `config/test.exs`: the config is
   compiled in, and a shared build would refuse the other partitions.
+  Which files each runs is `test/partitions.txt`'s (apsu#58): the first
+  partition, which carries every other gate, runs only the heavy files
+  pinned to it, and the rest are dealt over the other three; rebalance
+  it from the jobs' `--slowest-modules` lines.
 - **Most of the suite runs async** (conventions §17, apsu#47): an async
   test's events fold on its own connection, its dispatch folds its
   strong subscriptions and the handlers it awaits itself, and a setting
