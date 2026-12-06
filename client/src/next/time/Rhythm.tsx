@@ -5,7 +5,7 @@ import { api } from '../../api/client';
 import type { CheckinPart, ScheduleCheckin, ScheduleToday } from '../../api/types';
 import { ScrollArea } from '../shell/ScrollArea';
 import { useSubject } from '../state/resident';
-import { allZones, canAddSlot, deviceZone, isHours, isTime, isWindow, moveSlot, SLOTS } from './rules';
+import { allZones, canAddSlot, deviceZone, isHours, isTime, isWindow, moveSlot, SLOTS, workInQuietWords } from './rules';
 import * as css from './time.css';
 import { timeKey } from './keys';
 import { useAction, type Said } from '../state/useAction';
@@ -35,7 +35,7 @@ export function Rhythm() {
             <HouseCheckins catalog={s.checkin_parts ?? []} />
             <FreeTime s={s} />
             {s.rounds && <Rounds rounds={s.rounds} />}
-            <Quiet quiet={s.quiet} />
+            <Quiet quiet={s.quiet} work={s.work_in_quiet_hours} name={name} />
             <Dates dates={s.dates} />
             <Zone timezone={s.timezone} />
           </>
@@ -446,15 +446,27 @@ function Rounds({ rounds }: { rounds: NonNullable<ScheduleToday['rounds']> }) {
   );
 }
 
-function Quiet({ quiet }: { quiet: ScheduleToday['quiet'] }) {
+function Quiet({ quiet, work, name }: { quiet: ScheduleToday['quiet']; work: ScheduleToday['work_in_quiet_hours']; name: string }) {
   const { id } = useSubject();
   const [from, setFrom] = useState(quiet?.from ?? '');
   const [to, setTo] = useState(quiet?.to ?? '');
   const set = useWrite(({ f, t }: { f: string | null; t: string | null }) => api.setQuietHours(id, f, t));
+  const setWork = useWrite((setting: 'on' | 'held') => api.setWorkInQuietHours(id, setting));
   return (
     <section className={css.section} aria-label="Quiet hours">
       <h2 className={css.heading}>QUIET HOURS</h2>
       <p className={css.note}>{quiet ? `${quiet.from} to ${quiet.to}: check-ins wait until they end. Free time doesn't.` : 'None: a check-in fires at its time.'}</p>
+      {/* Work in quiet hours (sunna#173): the witness's alone, in the words her line's read uses; shown with no quiet hours too. */}
+      <div className={css.addRow} role="group" aria-label="Work in quiet hours">
+        <span className={css.note}>{workInQuietWords(name, work, quiet !== null)}</span>
+        <button type="button" className={work === 'on' ? css.addButton : css.quiet} aria-pressed={work === 'on'} disabled={setWork.busy || work === 'on'} onClick={() => setWork.write('on')}>
+          On
+        </button>
+        <button type="button" className={work === 'held' ? css.addButton : css.quiet} aria-pressed={work === 'held'} disabled={setWork.busy || work === 'held'} onClick={() => setWork.write('held')}>
+          Held
+        </button>
+      </div>
+      <Failed said={setWork.said} />
       <form
         className={css.addRow}
         aria-label="Set quiet hours"
