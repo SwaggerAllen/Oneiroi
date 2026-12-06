@@ -389,7 +389,9 @@ beside staging's own PR into `main`.
 - **One worktree and one database per agent.** An agent working beside
   others works in its own git worktree, against its own test database,
   named `oneiroi_test_<worktree>` and given as `PGDATABASE`; the suite
-  creates it when it is missing, as it does the default. No agent runs
+  creates and migrates it when it is missing, as it does the default,
+  and the `mix test` alias's drop, create and migrate reach that same
+  database (apsu#59). No agent runs
   the suite against another agent's database, or builds in another
   agent's checkout. On the Mac the worktree gets the `_build.nosync`
   symlink before its first compile. (Proposed by the decision transfer

@@ -140,7 +140,9 @@ proposed, not built yet: today the installer writes plists to
 Mac's Chrome). Run the same command in a WSL2 shell. It says which
 platform it found, needs systemd on in the distro (`[boot]
 systemd=true` in `/etc/wsl.conf`), and refuses without a user session.
-It writes two systemd user services, each with its timer, under
+It writes two systemd user services, each with its timer (the wait
+timer at once on enable and every 300 seconds after, the scrape timer
+at 13:30 and 21:30 and persistent), under
 `~/.config/systemd/user` (or `ONEIROI_JOB_DIR`), and starts nothing.
 Chrome for Linux has to be installed in the distro: the sign-in opens
 it through WSLg on her profile, and you close the window when signed
