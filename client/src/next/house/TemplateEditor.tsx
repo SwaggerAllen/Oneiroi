@@ -4,7 +4,7 @@ import type { QueueOverview, QueueSpec } from '../../api/types';
 import { Field, Said, Select } from '../settings/common';
 import * as css from '../settings/settings.css';
 import { useAct } from '../settings/useAct';
-import { GATED, glyph, holderChoices, holderWords, LETS, position, slugify, templateProblems, TYPES, type DrawnLayer, type Names, type TemplateSpec } from './queueText';
+import { differsFromStarter, GATED, glyph, holderChoices, holderWords, LETS, position, slugify, templateProblems, TYPES, type DrawnLayer, type Names, type TemplateSpec } from './queueText';
 import { LayersDrawn } from './TaskPage';
 import * as w from './work.css';
 import { useQueueSpace } from './queueSpace';
@@ -82,9 +82,14 @@ function useDraft(name: string, q: QueueOverview): [Draft, (d: Draft) => void, (
   const kept = useDrafts((s) => s.drafts[name]);
   const put = useDrafts((s) => s.put);
   const drop = useDrafts((s) => s.drop);
-  const from = q.templates.find((t) => t.name === name) ?? q.starters.find((s) => s.name === name);
-  const [initial] = useState<Draft>(() => (from ? { name: from.name, title: from.title, layers: draftsOf(from.layers), slots: [] } : { name: '', title: '', layers: [], slots: [] }));
-  return [kept ?? initial, (d) => put(name, d), () => drop(name)];
+  const house = q.templates.find((t) => t.name === name);
+  const from = house ?? q.starters.find((s) => s.name === name);
+  const make = (): Draft => (from ? { name: from.name, title: from.title, layers: draftsOf(from.layers), slots: [] } : { name: '', title: '', layers: [], slots: [] });
+  // Drawn again when the house's template of that name is defined anew (reset to its starter, saved elsewhere).
+  const stamp = house ? `house@${house.defined_at}` : from ? 'starter' : 'blank';
+  const [initial, setInitial] = useState<{ stamp: string; draft: Draft }>(() => ({ stamp, draft: make() }));
+  if (initial.stamp !== stamp) setInitial({ stamp, draft: make() });
+  return [kept ?? initial.draft, (d) => put(name, d), () => drop(name)];
 }
 
 const slotsOf = (d: Draft) => [...new Set([...d.layers.flat().flatMap((s) => (s.artifact ? [s.artifact] : [])), ...d.slots])];
@@ -224,8 +229,77 @@ export function TemplateEditor({ name, overview: q }: { name: string; overview: 
         </button>
       </div>
       <span className={css.meta}>Tasks already open keep the layers they started with.</span>
+      {inHouse && <ResetToStarter name={name} overview={q} act={act} onReset={drop} />}
       <Said said={act.said} />
     </>
+  );
+}
+
+const layersWord = (n: number) => (n === 1 ? '1 layer' : `${n} layers`);
+
+/**
+ * Reset to the starter: a house template that shares its name with a
+ * platform starter is defined again from it (`from`, no roles, so the
+ * starter's role holders stay as it names them). Shows the starter's
+ * layers, asks on the page, and says that tasks already open keep their
+ * layers (sunna#150). It runs on the editor's action, so a refusal shows
+ * on the editor's line.
+ */
+export function ResetToStarter({ name, overview: q, act, onReset }: { name: string; overview: QueueOverview; act: ReturnType<typeof useAct>; onReset: () => void }) {
+  const { key: QUEUE, api: qa } = useQueueSpace();
+  const [asking, setAsking] = useState(false);
+  const starter = q.starters.find((s) => s.name === name);
+  const house = q.templates.find((t) => t.name === name);
+  if (!starter || !house) return null;
+  const differs = differsFromStarter(house, starter);
+  const names = namesOf(q);
+  const reset = () =>
+    void act.run(
+      () =>
+        qa.queueDefineTemplate(name, name).then(() => {
+          setAsking(false);
+          onReset();
+          return `${name} is the platform's starter again.`;
+        }),
+      QUEUE,
+    );
+  return (
+    <section className={css.card} aria-label="The platform's starter">
+      <h2 className={css.heading}>The platform's starter</h2>
+      <p className={css.note}>
+        {differs
+          ? `The starter ${name} differs from the house's: it has ${layersWord(starter.layers.length)}, the house's ${layersWord(house.layers.length)}.`
+          : `The house's ${name} has the starter's ${layersWord(starter.layers.length)}.`}
+      </p>
+      <ol className={css.list} aria-label="The starter's layers">
+        {starter.layers.map((l, i) => (
+          <li key={i} className={css.meta}>
+            {i + 1} · {l.map((s) => `${s.name || s.type} (${s.type}, ${holderWords(s, names)})`).join('; ')}
+          </li>
+        ))}
+      </ol>
+      {asking ? (
+        <div className={css.column}>
+          <p className={css.warn}>
+            This replaces the house's {name} with the starter's {layersWord(starter.layers.length)}, unsaved changes here included. Tasks already open keep the layers they started with.
+          </p>
+          <div className={css.row}>
+            <button type="button" className={css.primary} disabled={act.busy} onClick={reset}>
+              Replace it with the starter
+            </button>
+            <button type="button" className={css.quiet} onClick={() => setAsking(false)}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div>
+          <button type="button" className={css.secondary} disabled={act.busy} onClick={() => setAsking(true)}>
+            Reset to the starter
+          </button>
+        </div>
+      )}
+    </section>
   );
 }
 

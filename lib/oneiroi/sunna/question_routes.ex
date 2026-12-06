@@ -6,9 +6,10 @@ defmodule Oneiroi.Sunna.QuestionRoutes do
   manifested wake (sunna#71, channel `question`) whose note carries the
   question with its task and step (`queue_question`), her quiet hours
   aside as a house check-in's are (sunna#65); a witness by his bell, where
-  the question is an activity of his (brain#112), its push sent by the
-  bell's push for every new entry (brain#77), and a notice that refreshes
-  the bell at once.
+  the question is an activity of his (brain#112), refreshed at once by
+  the queue's own notice (brain#94), and pushed for by the bell's push
+  for every new entry (brain#77), once: this route sends no push of its
+  own, which would be his second for one question.
 
   An answer goes back to the asking step's holder by the same channels
   (`queue_answer`): her Claude Code by a letter from the house queue to
@@ -64,8 +65,9 @@ defmodule Oneiroi.Sunna.QuestionRoutes do
             asks: q.asks
           })
 
-        {:ok, %Assignee{kind: :witness, id: id}} ->
-          Gaia.notify(id)
+        # His bell lists it and pushes for it (brain#77); a push here too
+        # would be a second for the same question.
+        {:ok, %Assignee{kind: :witness}} ->
           {:ok, :bell}
 
         _other ->

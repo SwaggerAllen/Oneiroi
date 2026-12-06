@@ -16,6 +16,7 @@ defmodule Oneiroi.Seshat.Household.Mentions do
   alias Oneiroi.Seshat.Household.Core
   alias Oneiroi.Seshat.Household.Files
   alias Oneiroi.Seshat.Household.Wakes
+  alias Oneiroi.Seshat.HouseholdRounds
   alias Oneiroi.Seshat.Workspace
 
   @house_wake_worker :"Elixir.Oneiroi.Seshat.HouseholdTurnWorker"
@@ -68,7 +69,8 @@ defmodule Oneiroi.Seshat.Household.Mentions do
   # with no turn still hears the mention.
   defp taking_turns(household_id, thread) do
     with "round_robin" <- Gaia.household_beat_shape(household_id).conversation,
-         %{stopped: false} = t <- Gaia.round_thread(household_id, thread) do
+         %{} = t <- Gaia.round_thread(household_id, thread),
+         true <- HouseholdRounds.running?(t) do
       live = t.live_turn && Gaia.round_turn(household_id, t.live_turn)
 
       for %{kind: "resident", id: id} <- Gaia.household_members(household_id),

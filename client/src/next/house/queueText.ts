@@ -636,3 +636,17 @@ export function stepWords(a: { type: string; asks?: string | null; decision?: st
       : 'Once the PR review settles on the merge into staging, this waits on the release into main, and the platform settles it.';
   return null;
 }
+
+type Shaped = { layers: { name?: string | null; type: string; artifact?: string | null; destination?: string | null; action?: string | null; optional?: boolean; throwback?: string | null }[][] };
+
+/**
+ * Whether a house template's layers differ from its starter's: each
+ * activity's name, type, slot, destination, action, optional flag and
+ * throwback, layer by layer. Holders are left out, since a house may
+ * name its members where the starter names roles (sunna#93, #150).
+ */
+export function differsFromStarter(house: Shaped, starter: Shaped): boolean {
+  const shape = (t: Shaped) =>
+    JSON.stringify(t.layers.map((l) => l.map((s) => [s.name ?? '', s.type, s.artifact ?? null, s.destination ?? null, s.action ?? null, s.optional === true, s.throwback ?? null])));
+  return shape(house) !== shape(starter);
+}

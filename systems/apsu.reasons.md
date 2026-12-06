@@ -279,3 +279,6 @@ The system docs run to a hundred thousand characters, and a session planning a c
 
 ## #57
 A screen that needs to say which step or document a refusal named had only the words, and words change. Details already ride on every component error; the envelope dropped them because most hold context no reader should see, so only a site that chose them for its reader sends them.
+
+## #58
+Mix deals the suite's files round-robin over their sorted names, so the few heavy files land wherever their names fall and move whenever a file is added before them, and the first job also runs every other gate, about two and a half minutes more than the others: on PR #187's last three runs it took 336 to 444 seconds, the other three 206 to 347. Splitting a heavy file would not help, since its halves are dealt by name too. Pinning the few that decide a partition's time, and keeping the first partition to what is pinned to it, balances the jobs without changing the gate line, which three files hold identical.
