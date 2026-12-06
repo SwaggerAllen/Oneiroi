@@ -174,7 +174,9 @@ defmodule Oneiroi.MixProject do
       # reset per test run) and recorded in design/p0-plan.md.
       "ecto.setup": ["ecto.create", "ecto.migrate"],
       "ecto.reset": ["ecto.drop", "ecto.setup"],
-      test: ["ecto.drop --quiet", "ecto.create --quiet", "ecto.migrate --quiet", "test"],
+      # `oneiroi.test` is `test`, its heavy files placed by
+      # test/partitions.txt when CI splits the suite (apsu#58).
+      test: ["ecto.drop --quiet", "ecto.create --quiet", "ecto.migrate --quiet", "oneiroi.test"],
       # The audit's globs are rooted at the working directory, so the
       # invoker that knows this repo has three mix projects lives here
       # and nowhere the shipped task could know a layout. It exits 1

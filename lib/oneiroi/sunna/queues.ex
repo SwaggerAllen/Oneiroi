@@ -403,8 +403,12 @@ defmodule Oneiroi.Sunna.Queues do
         sha: sha
       })
 
-  @doc "Settles a review awaiting its pull request's merge (sunna#118): `sha` the head it merged at."
-  def settle_merge(household_id, task, act, sha, %Actor{} = actor),
+  @doc """
+  Settles a review awaiting its pull request's merge (sunna#118): `sha`
+  the head it merged at, `base` the branch it merged into (sunna#161),
+  nil when unread.
+  """
+  def settle_merge(household_id, task, act, sha, %Actor{} = actor, base \\ nil),
     do:
       on_task(household_id, actor, %C.SettleMerge{
         actor: actor,
@@ -412,7 +416,8 @@ defmodule Oneiroi.Sunna.Queues do
         id: household_id,
         task: task,
         act: act,
-        sha: sha
+        sha: sha,
+        base: base
       })
 
   @doc """

@@ -56,38 +56,28 @@ defmodule Oneiroi.Sunna.QueueTask.Review do
 
   # The pull request merged (sunna#118): at the approved head the review
   # is done; at another, what merged was never approved, and the review
-  # is blocked for a person to settle.
+  # is blocked for a person to settle. Into another branch than the
+  # review's destination (sunna#161), it can never settle, since a pull
+  # request merges once: blocked, saying both branches.
   def execute(%{} = s, %C.SettleMerge{} = c) do
     with {:ok, _task, act} <- activity(s, c.task, c.act),
          :ok <- platform_only(c.actor),
          :ok <- awaiting_merge(act) do
-      if is_binary(c.sha) and is_binary(act.approved_pin) and same_pin?(c.sha, act.approved_pin) do
-        completing(
-          s,
-          [
-            %E.MergeSettled{
-              actor: c.actor,
-              at: c.at,
-              id: c.id,
-              task: c.task,
-              act: c.act,
-              sha: c.sha
-            }
-          ],
-          c,
-          &apply/2
-        )
-      else
-        %E.ActivityBlocked{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          task: c.task,
-          act: c.act,
-          reason:
-            "the pull request merged at #{short(c.sha)}, not at #{short(act.approved_pin)}, the revision approved; reopen the review to approve what merged, or skip it",
-          waits_on: nil
-        }
+      cond do
+        other_base?(act, c.base) ->
+          blocked(
+            c,
+            "the pull request merged into #{c.base}, not into #{act.destination}, the branch this review expects; reopen the review and attach a pull request into #{act.destination}, or skip it"
+          )
+
+        is_binary(c.sha) and is_binary(act.approved_pin) and same_pin?(c.sha, act.approved_pin) ->
+          settled(s, c)
+
+        true ->
+          blocked(
+            c,
+            "the pull request merged at #{short(c.sha)}, not at #{short(act.approved_pin)}, the revision approved; reopen the review to approve what merged, or skip it"
+          )
       end
     end
   end
@@ -501,6 +491,43 @@ defmodule Oneiroi.Sunna.QueueTask.Review do
   # layer as a decision: a refusal beside it in its layer sends it back too
   # (sunna#114, #155).
   defp awaiting_merge?(act), do: Map.get(act, :awaiting_merge) == true
+
+  # A pull request's base names a branch the review does not (sunna#161).
+  # A review naming no destination, or a base unread, checks nothing.
+  defp other_base?(%{destination: dest}, base)
+       when is_binary(dest) and is_binary(base),
+       do: dest != base
+
+  defp other_base?(_act, _base), do: false
+
+  defp settled(s, c),
+    do:
+      completing(
+        s,
+        [
+          %E.MergeSettled{
+            actor: c.actor,
+            at: c.at,
+            id: c.id,
+            task: c.task,
+            act: c.act,
+            sha: c.sha
+          }
+        ],
+        c,
+        &apply/2
+      )
+
+  defp blocked(c, reason),
+    do: %E.ActivityBlocked{
+      actor: c.actor,
+      at: c.at,
+      id: c.id,
+      task: c.task,
+      act: c.act,
+      reason: reason,
+      waits_on: nil
+    }
 
   defp short(sha) when is_binary(sha), do: String.slice(sha, 0, 7)
   defp short(_none), do: "an unknown head"

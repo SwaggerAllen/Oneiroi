@@ -157,6 +157,30 @@ defmodule OneiroiWeb.FeedbackTest do
            ) =~ "is resolved"
 
     assert Tools.run("platform_report_list", "{}", other) =~ "resolved (built)"
+
+    # Anyone else's move is refused naming the check that fired: neither
+    # the operator nor the triage resident, never the gate's wording.
+    refused =
+      Tools.run("triage_move", ~s({"number": #{n}, "status": "closed", "note": "x"}), other)
+
+    assert refused =~ "Not done"
+    assert refused =~ "a resident who is not the triage resident"
+    refute refused =~ "super admin"
+
+    stranger = Actor.new(:witness, Fixtures.account!().id)
+
+    for {actor, caller} <- [
+          {stranger, "a witness who is not the operator"},
+          {Actor.new(:job, "x"), "neither a witness nor a resident"}
+        ] do
+      assert {:error, %{kind: :gaia_triage_not_yours, details: details}} =
+               Oneiroi.Gaia.move_feedback(n, "closed", "x", actor)
+
+      assert details[:named] =~ caller
+      assert details[:named] =~ "the operator or the triage resident"
+    end
+
+    assert Tools.run("platform_report_list", "{}", other) =~ "resolved (built)"
   end
 
   # gaia#66: the operator converts a report into a triage candidate; the
