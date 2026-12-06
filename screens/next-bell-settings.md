@@ -42,7 +42,7 @@ header's bell and gear. Built 2026-11-10.
     "Work · her line rests after a stop", who stopped it, a link to the
     task and activity the stop failed, and **Resume her work line**,
     the only thing that takes it up again. Not built (proposed by the
-    decision transfer in PR #PRNUM, brain#167, sunna#165): the entry also
+    decision transfer in PR #191, brain#167, sunna#165): the entry also
     lists every run the stop paused, each by its title and activity
     (`Work · #27`, 27.1); its one Resume takes them all up, with no
     resume per run; a later stop while the line rests adds its failed

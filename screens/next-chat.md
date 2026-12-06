@@ -131,7 +131,7 @@ The rebuilt client's Chat tab (`design/ui-build.md` P1), at
   - Today's other conversations.
   - A work run's session shows its task and activity beside "Work"
     (`Work · #12 The brief · review`, sunna#109). Not built (proposed
-    by the decision transfer in PR #PRNUM, kumbukumbu#136): the session
+    by the decision transfer in PR #191, kumbukumbu#136): the session
     is titled for its task, `Work · #12`, the label beside it, and
     two runs live at once are two sessions running now.
 
