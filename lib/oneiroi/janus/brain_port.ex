@@ -42,10 +42,23 @@ defmodule Oneiroi.Janus.BrainPort do
   @callback succession_wake(resident_id :: String.t(), note :: String.t(), session :: String.t()) ::
               {:ok, map()} | {:error, term()}
 
+  @doc """
+  A wake as `succession_wake/2` or `/3` (`session` nil for her main
+  conversation), with `late:`, the caller's settle for an answer that
+  outlasts the wait, called with that answer when the turn ends
+  (brain#166). A port without it wakes by `/2` or `/3`.
+  """
+  @callback succession_wake(
+              resident_id :: String.t(),
+              note :: String.t(),
+              session :: String.t() | nil,
+              opts :: keyword()
+            ) :: {:ok, map()} | {:error, term()}
+
   @doc "Whether a turn runs or waits in the thread `session` now (the encounter's, janus#125): a wake that outlasted its wait runs on."
   @callback succession_working?(resident_id :: String.t(), session :: String.t()) :: boolean()
   # Optional: a port without it answers that nothing runs (janus#125).
-  @optional_callbacks succession_working?: 2
+  @optional_callbacks succession_working?: 2, succession_wake: 4
 
   @doc "The implementation `JANUS_BRAIN` names."
   @spec impl() :: module()

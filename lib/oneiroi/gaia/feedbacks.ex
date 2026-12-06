@@ -223,20 +223,39 @@ defmodule Oneiroi.Gaia.Feedbacks do
 
   defp parties(_actor), do: {nil, nil}
 
+  # Whoever moves a report is the operator or the triage resident (gaia#20):
+  # the refusal names that check and which side the caller failed, never
+  # the gate's and roles' wording (CLAUDE.md, a refusal names its check).
   defp may_move(%Actor{kind: :witness, id: id}) do
     if Door.operator?(id),
       do: :ok,
-      else: {:error, Error.new(:gaia_not_an_operator, :gaia_feedback_move_not_operator)}
+      else:
+        {:error,
+         Error.new(:gaia_triage_not_yours, :gaia_feedback_move_not_operator,
+           named: mover("a witness who is not the operator")
+         )}
   end
 
   defp may_move(%Actor{kind: :resident, id: id}) do
     if triage?(id),
       do: :ok,
-      else: {:error, Error.new(:gaia_not_an_operator, :gaia_feedback_move_not_triage)}
+      else:
+        {:error,
+         Error.new(:gaia_triage_not_yours, :gaia_feedback_move_not_triage,
+           named: mover("a resident who is not the triage resident")
+         )}
   end
 
   defp may_move(%Actor{}),
-    do: {:error, Error.new(:gaia_not_an_operator, :gaia_feedback_move_no_party)}
+    do:
+      {:error,
+       Error.new(:gaia_triage_not_yours, :gaia_feedback_move_no_party,
+         named: mover("neither a witness nor a resident")
+       )}
+
+  defp mover(caller),
+    do:
+      "the caller is #{caller}: a report's status is moved by the operator or the triage resident alone"
 
   defp may_convert(%Actor{kind: :witness, id: id}) do
     if Door.operator?(id),

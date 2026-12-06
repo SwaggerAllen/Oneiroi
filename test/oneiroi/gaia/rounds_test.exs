@@ -61,6 +61,44 @@ defmodule Oneiroi.Gaia.RoundsTest do
              spend(r, "b", "posted", DateTime.add(@at, 600))
   end
 
+  test "each refusal names its check: whose turn until when, no round running, her round turn closed" do
+    {_, {:error, %{details: none}}} = spend(%Rounds{}, "a", "skipped")
+    assert none[:named] == "no round is running in threads/t"
+
+    {r, _} = start(%Rounds{}, "a")
+
+    assert {_, {:error, %{site: :gaia_rounds_spend_not_yours, details: held}}} =
+             spend(r, "c", "posted")
+
+    assert held[:holder] == "b"
+    assert held[:until] == DateTime.add(@at, 600)
+    assert held[:named] =~ "holds the live turn in threads/t until 2026-11-18T12:10:00Z"
+
+    assert {_, {:error, %{site: :gaia_rounds_spend_expired, details: closed}}} =
+             spend(r, "b", "posted", DateTime.add(@at, 600))
+
+    assert closed[:named] == "your round turn 1 closed at 2026-11-18T12:10:00Z"
+  end
+
+  test "a thread opted out of before its rounds began is not running: a reply spends nothing, a start begins it" do
+    {r, _} =
+      run(%Rounds{}, %Commands.OptOutOfRounds{
+        actor: @actor,
+        at: @at,
+        id: "h",
+        thread: "threads/t",
+        resident_id: "c"
+      })
+
+    assert %{stopped: false, live: nil, round: 0} = r.threads["threads/t"]
+    assert {_, []} = spend(r, "a", "posted")
+
+    {r, events} = start(r, "a")
+    assert [%Events.RoundStarted{round: 1}] = for(%Events.RoundStarted{} = e <- events, do: e)
+    assert issued(events) == ["b"]
+    assert r.threads["threads/t"].live
+  end
+
   test "a round with output starts the next; a silent round stops; a start resumes" do
     {r, _} = start(%Rounds{}, "a")
     {r, _} = spend(r, "b", "skipped")

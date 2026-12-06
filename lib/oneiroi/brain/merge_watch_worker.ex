@@ -4,9 +4,11 @@ defmodule Oneiroi.Brain.MergeWatchWorker do
   2026-11-27: "the conclusion of the pr review is the merge"). An approved
   review of a PR with no merge step after it waits; each minute this reads
   every one that waits, and settles those whose pull request has merged
-  into the branch the review names (brain#164): at the approved head the
-  review is done, at another it is blocked. A merge into another branch
-  settles nothing.
+  (brain#164): into the branch the review names at the approved head the
+  review is done, at another head it is blocked; into another branch it
+  is blocked too, naming the branch it merged into and the one the review
+  expected (sunna#161), since a pull request merges once and the review
+  could never settle.
 
   Beside them, every release step waiting on main (sunna#161, brain#164):
   once its pull request has merged, this asks GitHub whether the release
@@ -41,19 +43,15 @@ defmodule Oneiroi.Brain.MergeWatchWorker do
   end
 
   @doc """
-  Settles one waiting review when its pull request has merged into the
-  branch the review names; the result of the settle, or
-  `:open`/`:unknown`/`{:other_base, base}`.
+  Settles one waiting review once its pull request has merged, with the
+  head it merged at and the branch it merged into, the queue deciding
+  done or blocked (sunna#118, sunna#161); the result of the settle, or
+  `:open`/`:unknown`.
   """
-  def settle(%{household: h, task: task, act: act, artifact: artifact} = review) do
+  def settle(%{household: h, task: task, act: act, artifact: artifact}) do
     case QueueHeads.merge(artifact) do
-      {:merged, sha, base, _commit} ->
-        if into_destination?(Map.get(review, :destination), base),
-          do: Sunna.queue_settle_merge(h, task, act, sha, @actor),
-          else: {:other_base, base}
-
-      other ->
-        other
+      {:merged, sha, base, _commit} -> Sunna.queue_settle_merge(h, task, act, sha, @actor, base)
+      other -> other
     end
   end
 
@@ -72,12 +70,4 @@ defmodule Oneiroi.Brain.MergeWatchWorker do
       other -> other
     end
   end
-
-  # A review naming its destination settles only on a merge into that
-  # branch; one naming none, or a base that could not be read, as before.
-  defp into_destination?(destination, base)
-       when is_binary(destination) and is_binary(base),
-       do: destination == base
-
-  defp into_destination?(_destination, _base), do: true
 end

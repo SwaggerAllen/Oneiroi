@@ -9,7 +9,7 @@ import { useAct } from '../settings/useAct';
 import { DocumentScreen } from './DocumentScreen';
 import { BackfillPanel } from './BackfillPanel';
 import { Backlog } from './Backlog';
-import { chosenRoles, defaultHolders, nameOf, openingChoices, since, slugify, templateRoles, type Names, type OpeningRole } from './queueText';
+import { chosenRoles, defaultHolders, differsFromStarter, nameOf, openingChoices, since, slugify, templateRoles, type Names, type OpeningRole } from './queueText';
 import { ActivityPage, NewActivityPage, TaskPage } from './TaskPage';
 import { TemplateActivity, TemplateEditor } from './TemplateEditor';
 import * as w from './work.css';
@@ -213,7 +213,7 @@ function LineStatus({ residentId, name, witness }: { residentId: string; name: s
   );
 }
 
-/** The house's templates: each opens in the template editor; a starter not in the house yet opens to be saved there; or a blank one. */
+/** The house's templates: each opens in the template editor, one whose layers differ from its starter's marked; a starter not in the house yet opens to be saved there; or a blank one. */
 function Templates({ overview: q }: { overview: QueueOverview }) {
   const nav = useWorkNav();
   const starters = q.starters.filter((s) => !q.templates.some((t) => t.name === s.name));
@@ -221,11 +221,15 @@ function Templates({ overview: q }: { overview: QueueOverview }) {
     <Card title={`Templates · ${q.templates.length}`}>
       {q.templates.length === 0 && <p className={css.note}>None in the house yet.</p>}
       <div className={css.column}>
-        {q.templates.map((t) => (
-          <button key={t.name} type="button" className={css.linkButton} onClick={() => nav(workPath.template(t.name))}>
-            {t.name}: {t.title} ›
-          </button>
-        ))}
+        {q.templates.map((t) => {
+          const starter = q.starters.find((s) => s.name === t.name);
+          return (
+            <button key={t.name} type="button" className={css.linkButton} onClick={() => nav(workPath.template(t.name))}>
+              {t.name}: {t.title}
+              {starter && differsFromStarter(t, starter) ? ' (differs from the starter)' : ''} ›
+            </button>
+          );
+        })}
         {starters.map((t) => (
           <button key={t.name} type="button" className={css.linkButton} onClick={() => nav(workPath.template(t.name))}>
             {t.name}: {t.title} (the platform's starter) ›

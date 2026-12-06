@@ -1311,10 +1311,13 @@ defmodule Oneiroi.Brain.Tools.Household do
 
   defp rounds_line(nil), do: ""
 
-  defp rounds_line(%{stopped: true}),
-    do: " The thread's rounds have stopped; a post there starts them again."
+  # Running is holding a live token (gaia#53): a thread never begun reads
+  # as stopped.
+  defp rounds_line(%{stopped: false, live_turn: live} = r) when is_binary(live),
+    do: " The thread is in round #{r.round}."
 
-  defp rounds_line(r), do: " The thread is in round #{r.round}."
+  defp rounds_line(_stopped_or_never),
+    do: " The thread's rounds have stopped; a post there starts them again."
 
   # How many turns a member takes in a beat (gaia#35, #42).
   defp share_words(1), do: "one each"

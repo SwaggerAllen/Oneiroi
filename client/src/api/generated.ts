@@ -1355,7 +1355,7 @@ export interface RunnerAlive {
 export interface RunnerComplete {
   /** her last message's text, cut at OUROBOROS when she said it */
   reply: string;
-  /** her earlier texts in the turn, between tool rounds, in order */
+  /** her earlier texts in the turn, between tool rounds, in order, each captured as a message of its own before the reply (brain#159) */
   said?: string[];
   /** the daemon ended the run at her safe word */
   stopped?: 'ouroboros' | null;

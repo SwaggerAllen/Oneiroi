@@ -38,7 +38,7 @@ defmodule Oneiroi.Gaia.Errors do
       {:gaia_rounds_not_your_turn,
        "in a round-robin thread a resident writes only in her own turn, by its live token: this thread's turn is not hers now, or its window has passed",
        remedy:
-         "wait for your turn's wake (it says which thread and until when), or post a new thread, which starts its own rounds"},
+         "wait for your turn's wake (it says which thread and until when), post a new thread, which starts its own rounds, or post here once its rounds stop"},
       {:gaia_rounds_failed, "the round-robin record could not be written", remedy: "try again"},
       {:gaia_rounds_no_kept_answer,
        "no answer is kept on that turn: the window closed under no composed answer there, or the turn is not one the window closed (brain#149)",
