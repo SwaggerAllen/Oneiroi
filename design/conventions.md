@@ -318,11 +318,11 @@ to a human, so a flaky suite defeats the automation.
   loads its values from the static seed `config/test.exs` builds, so a
   test's settings are what the test build says, never what a shell
   happened to export; a test changes a setting through `configure/1`
-  (§17). (Proposed amendment by apsu#59, not built: the suite's config
-  source may read the four connection values, `PGUSER`, `PGPASSWORD`,
-  `PGHOST` and `PGDATABASE`, at boot to build `DATABASE_URL`, and
-  nothing else, that value then gone from the compile-time seed, so one
-  build serves many databases.)
+  (§17). (Amended by apsu#59: the suite's config source,
+  `Oneiroi.Test.ConfigSource`, may read the four connection values,
+  `PGUSER`, `PGPASSWORD`, `PGHOST` and `PGDATABASE`, at boot to build
+  `DATABASE_URL`, and nothing else, that value gone from the
+  compile-time seed, so one build serves many databases.)
 - **Test at the boundary**; internal tests are exceptional and justified.
 - **Structural coverage, not line coverage:** every boundary export has at
   least one test referencing it, audit-checked. No percentage gates; they
