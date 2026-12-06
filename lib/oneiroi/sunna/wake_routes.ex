@@ -26,6 +26,7 @@ defmodule Oneiroi.Sunna.WakeRoutes do
   alias Oneiroi.Sunna.Ticks
   alias Oneiroi.Sunna.WakeCall
   alias Oneiroi.Sunna.Wakes
+  alias Oneiroi.Sunna.WorkLetters
 
   @doc """
   Wakes the Oneiroi chat for the letters another of the resident's
@@ -47,6 +48,9 @@ defmodule Oneiroi.Sunna.WakeRoutes do
            |> Enum.filter(&(&1.to_name == name and wakes?(&1))),
          {:ok, [%Events.LettersWoke{numbers: numbers} | _]} <-
            letters_woke(resident_id, letters, actor),
+         # What was delivered, held work letters that joined included and
+         # any the fallback left held excluded (sunna#168): the note, the
+         # reply target and the seal are read over it alone.
          _ <- Wakes.run(resident_id, "letter", letter_causes(numbers)),
          target = reply_target(resident_id, letters, numbers),
          since = Clock.now(),
@@ -166,11 +170,26 @@ defmodule Oneiroi.Sunna.WakeRoutes do
   # The letters' wake recorded (sunna#24, #72): the hourly bound counts
   # a wake carrying a letter from another of her conversations, the only
   # kind that can loop; held by it, the platform's and the house's
-  # letters among them still wake her on their own.
+  # letters among them still wake her on their own. Her work runs' held
+  # letters (sunna#168) join the set by the batch rule, in the schedule's
+  # one evaluation; they name a sending conversation, so the fallback,
+  # which goes by `from_session` as before, never takes one.
   defp letters_woke(resident_id, letters, actor) do
-    {conversations, others} = Enum.split_with(letters, &is_binary(&1.from_session))
+    {held, today} = Enum.split_with(letters, &WorkLetters.held?/1)
+    {conversations, others} = Enum.split_with(today, &is_binary(&1.from_session))
+    command = letters_command(resident_id, today, conversations != [], actor)
 
-    case Router.dispatch_sited(letters_command(resident_id, letters, conversations != [], actor)) do
+    command =
+      if held == [],
+        do: command,
+        else: %{
+          command
+          | held: Enum.map(held, &%{number: &1.number, at: &1.sent_at}),
+            quiet_line: not WorkLetters.turn_running?(resident_id),
+            bound: Config.fetch!(:sunna, :work_letter_batch_seconds)
+        }
+
+    case Router.dispatch_sited(command) do
       {:ok, [%Events.LettersWoke{} | _]} = woke ->
         woke
 
