@@ -17,6 +17,7 @@ import type {
   ThreadRound,
   SnapshotState,
   StepNoThread,
+  WorkQueue,
 } from './generated';
 
 // A regression test's three texts, the body that writes or changes one.
@@ -130,3 +131,53 @@ export type SendTo = 'all' | string;
 // ---- A resident's snapshot, and the platform's residents (client#25) ----
 // The server's schemas (agathos-daimon#70, #71, apsu#53), generated.
 export type SnapshotFound = SnapshotState;
+
+// ---- Her work line's parallel runs (house task #27: sunna#162, #165, #166, #169) ----
+// Written by hand until the server's work-line schema carries them and
+// `generated.ts` is rendered again; every one optional, since a server
+// from before the deploy sends none and the line then reads its
+// `running_*` fields (the oldest live run) alone.
+
+/** One live run on her line (sunna#169): oldest first; its run id is its conversation's key. */
+export interface WorkLineRun {
+  run_id: string;
+  key: string;
+  /** Its conversation's title, `Work · #23` (kumbukumbu#136); a succession workspace's carries its space. */
+  title: string;
+  /** `house`, or a succession workspace's `succession:<slug>-<n>`. */
+  space: string;
+  household: string;
+  task: number;
+  task_title: string | null;
+  act: string;
+  since: string;
+  /** Its turn now, or its last. */
+  turn: number;
+  state: 'running' | 'paused';
+  paused_at: string | null;
+  /** Paused long enough that its next turn rereads before going on (sunna#165). */
+  stale: boolean;
+}
+
+/** How many runs her line may hold at once (sunna#162): her N, the platform's ceiling, her household's M (null unset) and what the household runs now. */
+export interface WorkLineParallel {
+  n: number;
+  ceiling: number;
+  m: number | null;
+  household_live: number;
+}
+
+/** Her work line as `GET /v1/residents/:id/work` answers it, with task 27's fields where the server sends them. */
+export type WorkLine = WorkQueue & {
+  runs?: WorkLineRun[];
+  parallel?: WorkLineParallel;
+  /** An overrun past the cap (sunna#166), in nanos; 0 when none. */
+  money?: { overrun_nanos: number };
+};
+
+/** A run a stop paused, as the bell's work-stopped entry lists it (brain#167). */
+export interface PausedWorkRun {
+  task: number;
+  act: string;
+  title: string;
+}

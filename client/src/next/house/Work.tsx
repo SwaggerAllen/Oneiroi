@@ -2,14 +2,14 @@ import { draftKey, useDraft } from '../state/drafts';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { api } from '../../api/client';
-import type { QueueOverview } from '../../api/types';
+import type { QueueOverview, WorkLine } from '../../api/types';
 import { Card, Field, Said, Select, TextArea } from '../settings/common';
 import * as css from '../settings/settings.css';
 import { useAct } from '../settings/useAct';
 import { DocumentScreen } from './DocumentScreen';
 import { BackfillPanel } from './BackfillPanel';
 import { Backlog } from './Backlog';
-import { chosenRoles, defaultHolders, differsFromStarter, nameOf, openingChoices, since, slugify, templateRoles, type Names, type OpeningRole } from './queueText';
+import { chosenRoles, defaultHolders, differsFromStarter, liveRuns, nameOf, openingChoices, runLine, since, slugify, templateRoles, type Names, type OpeningRole } from './queueText';
 import { ActivityPage, NewActivityPage, TaskPage } from './TaskPage';
 import { TemplateActivity, TemplateEditor } from './TemplateEditor';
 import * as w from './work.css';
@@ -17,6 +17,7 @@ import { queueApi, queueKey, QueueSpaceContext, useQueueSpace } from './queueSpa
 import { HOUSE_SPACE, useWorkspaceLive, type Space } from './space';
 import { parseWorkPath, useHouseLive, useWorkNav, workPath } from './workRoutes';
 import { settingsKey } from '../settings/keys';
+import { overrunLine, parallelLine, parallelOk } from '../settings/logic';
 import { useAction } from '../state/useAction';
 import { usePagePath } from '../state/nav';
 
@@ -176,20 +177,44 @@ function QueueSwitch({ overview: q }: { overview: QueueOverview }) {
  * can go ahead by the witness's hand, with a note (sunna#76), here since
  * her own Work queue page is retired (sunna#106). An activity's runs are
  * given back on its task.
+ *
+ * Each live run is its own line (sunna#169), by its title, activity and
+ * since when, a paused one marked so; how many runs her line may hold at
+ * once, with her household's limit beside it, set here by a witness
+ * (sunna#162); and an overrun past the cap as recorded (sunna#166). From
+ * a server before these, the one run its `running_*` fields name.
  */
-function LineStatus({ residentId, name, witness }: { residentId: string; name: string; witness: boolean }) {
+export function LineStatus({ residentId, name, witness }: { residentId: string; name: string; witness: boolean }) {
   const line = useQuery({ queryKey: settingsKey(residentId, 'work'), queryFn: () => api.work(residentId), refetchOnWindowFocus: true });
   const [note, setNote] = useDraft(draftKey(residentId, 'work-ahead'));
   const act = useAct();
   if (!line.data) return null;
   const q = line.data;
-  const now = q.running_act ? `running ${q.running_act}${q.running_task ? ` of task #${q.running_task}` : ''}` : (q.rested ?? 'idle');
-  const waiting = !q.running_act && (q.rested ?? '').startsWith('waiting: a free-time pass');
+  const runs = liveRuns(q);
+  const waiting = runs.length === 0 && (q.rested ?? '').startsWith('waiting: a free-time pass');
+  const over = overrunLine(q);
   return (
     <div className={css.column}>
-      <p className={css.note}>
-        {name}'s line: {now}
-      </p>
+      {runs.length <= 1 ? (
+        <p className={css.note}>
+          {name}'s line: {runs.length === 1 ? runLine(runs[0]) : (q.rested ?? 'idle')}
+        </p>
+      ) : (
+        <>
+          <p className={css.note}>
+            {name}'s line: {runs.length} runs live
+          </p>
+          <ul className={css.column} aria-label={`${name}'s live runs`}>
+            {runs.map((r) => (
+              <li key={r.key ?? r.act} className={css.note}>
+                {runLine(r)}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {over && <p className={css.note}>{over}</p>}
+      {q.parallel && <Parallel key={q.parallel.n} residentId={residentId} parallel={q.parallel} witness={witness} />}
       {witness && waiting && (
         <div className={w.segmented} role="group" aria-label="Work ahead of free time">
           <input className={w.select} aria-label="Why work goes ahead (she reads it)" placeholder="Why work goes ahead (she reads it)" value={note} onChange={(e) => setNote(e.target.value)} />
@@ -210,6 +235,43 @@ function LineStatus({ residentId, name, witness }: { residentId: string; name: s
       )}
       <Said said={act.said} />
     </div>
+  );
+}
+
+/**
+ * How many runs her line may hold at once (sunna#162): her N, the
+ * platform's ceiling and her household's M, for anyone; a witness sets N
+ * with a note. An N above the ceiling or M is the server's to refuse, and
+ * its refusal is shown as it says it.
+ */
+function Parallel({ residentId, parallel, witness }: { residentId: string; parallel: NonNullable<WorkLine['parallel']>; witness: boolean }) {
+  const [n, setN] = useState(String(parallel.n));
+  const [note, setNote] = useDraft(draftKey(residentId, 'work-parallel'));
+  const act = useAct();
+  return (
+    <>
+      <p className={css.note}>{parallelLine(parallel)}</p>
+      {witness && (
+        <div className={w.segmented} role="group" aria-label="Runs at once">
+          <input className={w.select} type="number" min={1} inputMode="numeric" aria-label="Runs at once (N)" value={n} onChange={(e) => setN(e.target.value)} />
+          <input className={w.select} aria-label="Why (a note)" placeholder="Why (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
+          <button
+            type="button"
+            className={css.secondary}
+            disabled={act.busy || !parallelOk(n) || Number(n) === parallel.n}
+            onClick={() =>
+              void act.run(
+                () => api.setWorkParallel(residentId, Number(n), note.trim()).then(() => (setNote(''), `Her line may hold ${n} at once.`)),
+                settingsKey(residentId, 'work'),
+              )
+            }
+          >
+            Set
+          </button>
+          <Said said={act.said} />
+        </div>
+      )}
+    </>
   );
 }
 

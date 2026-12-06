@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { RequestFailed } from '../../api/client';
-import type { RegressionCard, RegressionRunDetail, RoutesData, WorkQueue } from '../../api/types';
-import { answerLine, argumentsText, capLine, lines, loopLine, routeOk, saidOf, setupCommand, span, withCard } from './logic';
+import type { RegressionCard, RegressionRunDetail, RoutesData, WorkLine } from '../../api/types';
+import { answerLine, argumentsText, capLine, lines, loopLine, overrunLine, parallelLine, parallelOk, routeOk, saidOf, setupCommand, span, withCard } from './logic';
 
-const queue = (over: Partial<WorkQueue> = {}): WorkQueue => ({
+const queue = (over: Partial<WorkLine> = {}): WorkLine => ({
   running_since: null,
   running_act: null,
   running_task: null,
@@ -27,6 +27,39 @@ describe('the work line', () => {
     expect(loopLine('Mira', running, now)).toBe('Running activity 12.1 of task #12, for 1h 30m. 1 of 6 runs today; work budget: $4.00 left of $5.00 a day.');
     expect(loopLine('Mira', queue({ rested: 'holding: nothing is ready' }))).toBe('Resting: holding: nothing is ready. 1 of 6 runs today; work budget: no cap.');
     expect(loopLine('Mira', queue())).toBe("Mira's line has not run yet. 1 of 6 runs today; work budget: no cap.");
+  });
+
+  it('says each live run apart, a paused one marked so, and an overrun past the cap (sunna#166, #169)', () => {
+    const now = Date.parse('2026-12-06T12:00:00Z');
+    const run = { household: 'h1', space: 'house', turn: 1, task_title: null };
+    const two = queue({
+      running_act: '23.4',
+      running_task: 23,
+      running_since: '2026-12-06T11:00:00Z',
+      runs: [
+        { ...run, run_id: 'work:a', key: 'work:a', title: 'Work · #23', task: 23, act: '23.4', since: '2026-12-06T11:00:00Z', state: 'running', paused_at: null, stale: false },
+        { ...run, run_id: 'work:b', key: 'work:b', title: 'Work · #27', task: 27, act: '27.1', since: '2026-12-06T10:00:00Z', state: 'paused', paused_at: '2026-12-06T11:30:00Z', stale: true },
+      ],
+      money: { overrun_nanos: 120_000_000 },
+    });
+    expect(loopLine('Mira', two, now)).toBe(
+      'Running 2 runs: Work · #23 · 23.4, running for 1h 0m; Work · #27 · 27.1, paused for 30m; stale: its next turn rereads before going on. 1 of 6 runs today; work budget: no cap. Overrun past the cap: $0.12.',
+    );
+    expect(overrunLine(two)).toBe('Overrun past the cap: $0.12.');
+    expect(overrunLine(queue({ money: { overrun_nanos: 0 } }))).toBeNull();
+    // An older server sends no runs, no money: the line reads as before.
+    expect(overrunLine(queue())).toBeNull();
+    expect(loopLine('Mira', queue({ running_act: '23.4', running_task: 23, running_since: '2026-12-06T11:00:00Z' }), now)).toBe('Running activity 23.4 of task #23, for 1h. 1 of 6 runs today; work budget: no cap.');
+    expect(loopLine('Mira', queue({ runs: [], rested: 'holding: nothing is ready' }), now)).toBe('Resting: holding: nothing is ready. 1 of 6 runs today; work budget: no cap.');
+  });
+
+  it('says N, the ceiling and the household\'s M (sunna#162)', () => {
+    expect(parallelLine({ n: 2, ceiling: 4, m: 3, household_live: 2 })).toBe("Up to 2 runs at once (the platform's ceiling is 4); the household's limit is 3, 2 live across the household now.");
+    expect(parallelLine({ n: 1, ceiling: 1, m: null, household_live: 0 })).toBe("Up to 1 run at once (the platform's ceiling is 1); no household limit set, 0 live across the household now.");
+    expect(parallelOk('2')).toBe(true);
+    expect(parallelOk('0')).toBe(false);
+    expect(parallelOk('1.5')).toBe(false);
+    expect(parallelOk('')).toBe(false);
   });
 
   it('says a span in its largest two units', () => {

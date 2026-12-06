@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { env, HOUSE } from '../../stories/env';
 import { PENDING, fail } from '../../stories/mockApi';
-import { overview, queueApi } from './storyData';
+import { oldServer, overview, pausedHere, queueApi, taskPageRunning, twoRuns } from './storyData';
 import { HouseWork } from './Work';
 
 // Work, the house queue (#/work/…, client#30): each page is a path under
@@ -41,3 +41,8 @@ export const Paused: Story = { parameters: at('', { ...queueApi, queue: { ...ove
 export const Loading: Story = { parameters: at('', { queue: PENDING }) };
 export const Unreadable: Story = { parameters: at('', { queue: fail(500, 'The house queue could not be read.') }) };
 export const TaskListNarrow: Story = { parameters: at('', queueApi, 'narrow') };
+// Her line holding two runs (sunna#169): the task page names the run that holds its step by its title.
+export const ATaskTwoRunsLive: Story = { parameters: at('task/1', { ...queueApi, queueTask: taskPageRunning, work: twoRuns }) };
+export const ATaskItsRunPausedStale: Story = { parameters: at('task/1', { ...queueApi, queueTask: taskPageRunning, work: pausedHere }) };
+// A server from before task 27: its one run from `running_*`.
+export const ATaskOldServer: Story = { parameters: at('task/1', { ...queueApi, queueTask: taskPageRunning, work: oldServer }) };
