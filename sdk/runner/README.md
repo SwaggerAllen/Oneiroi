@@ -17,18 +17,18 @@ launchctl load -w ~/Library/LaunchAgents/io.oneiroi.runner.<slug>.plist
 ```
 
 That is the Mac. **Under WSL2 on Windows** (dioscuri#13, dioscuri#14;
-proposed, not built yet: today the installer writes a plist wherever it
-runs), the same first two lines, then the systemd user unit it writes
-under `~/.config/systemd/user` (or `ONEIROI_JOB_DIR`) in place of the
-plist:
+built, not yet run on a real WSL2 machine), the same first two lines,
+then the systemd user unit it writes under `~/.config/systemd/user` (or
+`ONEIROI_JOB_DIR`) in place of the plist:
 
 ```
 systemctl --user daemon-reload
 systemctl --user enable --now oneiroi-runner-<slug>.service
 ```
 
-The installer says which platform it found, writes the job and starts
-nothing; under WSL2 it needs systemd on in the distro (`[boot]
+Setup says which platform it found; the installer writes the job, on
+either machine to `ONEIROI_JOB_DIR` when it is set (else
+`ONEIROI_LAUNCH_AGENTS`, as before), and starts nothing; under WSL2 it needs systemd on in the distro (`[boot]
 systemd=true` in `/etc/wsl.conf`) and refuses without a user session.
 The runner runs only while WSL is up, and without an open shell only
 after `loginctl enable-linger`. Keeping WSL up when you are not using
@@ -50,8 +50,8 @@ heartbeats.
 ## Contract
 
 **One daemon per resident**, a launchd job (`KeepAlive`) under her slug
-(under WSL2 a systemd user service restarted always, dioscuri#14,
-proposed),
+(under WSL2 a systemd user service restarted always, 30 seconds after
+it stops, dioscuri#14),
 installed by `setup.sh runner --slug <slug> --resident <id>` beside
 `writer` and `reader` (dioscuri#8). It holds her `runner` token
 (brain#155) in its own configuration, read by the daemon, never put

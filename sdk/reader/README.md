@@ -44,8 +44,8 @@ Inside the reader, the same line again:
   Claude Code plugin's letter watch uses.
 - **`scrape`, at 13:30 and 21:30.** Substack announces nothing, so reading
   is on a schedule. launchd runs a missed one when the Mac wakes; under
-  WSL2 (proposed, not built yet) a persistent systemd timer runs one
-  missed while WSL was down when it comes back up (dioscuri#14).
+  WSL2 a persistent systemd timer runs one missed while WSL was down
+  when it comes back up (dioscuri#14).
 
 - **Research, when asked.** The resident asks with `research_ask`, or the
   witness from Connections (seshat#38). The same five-minute check sees
@@ -134,10 +134,11 @@ Then, as it prints: sign in to Substack as her once
 (`~/.oneiroi/readers/<slug>/bin/reader.sh login`, then quit that Chrome
 with Cmd-Q), and load the two jobs with the `launchctl load -w` lines.
 
-**Under WSL2 on Windows** (dioscuri#13, dioscuri#14, xenia#21;
-proposed, not built yet: today the installer writes plists to
-`~/Library/LaunchAgents` wherever it runs and the sign-in opens the
-Mac's Chrome). Run the same command in a WSL2 shell. It says which
+The jobs go to `ONEIROI_JOB_DIR` when it is set, on either machine.
+
+**Under WSL2 on Windows** (dioscuri#13, dioscuri#14, xenia#21; built,
+not yet run on a real WSL2 machine). Run the same command in a WSL2
+shell. It says which
 platform it found, needs systemd on in the distro (`[boot]
 systemd=true` in `/etc/wsl.conf`), and refuses without a user session.
 It writes two systemd user services, each with its timer (the wait
@@ -145,8 +146,8 @@ timer at once on enable and every 300 seconds after, the scrape timer
 at 13:30 and 21:30 and persistent), under
 `~/.config/systemd/user` (or `ONEIROI_JOB_DIR`), and starts nothing.
 Chrome for Linux has to be installed in the distro: the sign-in opens
-it through WSLg on her profile, and you close the window when signed
-in; the headless runs use the same Chrome. Then enable the two timers
+it through WSLg on her profile, waits while you sign in, and you close
+the window when signed in; the headless runs use the same Chrome. Then enable the two timers
 with the `systemctl --user daemon-reload` and `systemctl --user enable
 --now …` lines it prints. The reader runs only while WSL is up, and
 without an open shell only after `loginctl enable-linger`. Keeping WSL

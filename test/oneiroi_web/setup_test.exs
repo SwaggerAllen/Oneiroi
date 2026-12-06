@@ -1,10 +1,14 @@
 defmodule OneiroiWeb.SetupTest do
   @moduledoc """
-  Setting a resident up on a Mac (dioscuri#8): the bootstrap served with
-  this platform's address, the kit it downloads, and the whole of it run
-  as a witness runs it, the same steps for any resident: a writing room
-  and a reader, each under her own slug, the token asked for and never
-  an argument. `claude` is a shim; nothing reaches the network.
+  Setting a resident up on a Mac or under WSL2 (dioscuri#8, dioscuri#13,
+  dioscuri#14): the bootstrap served with this platform's address, the
+  kit it downloads, and the whole of it run as a witness runs it, the
+  same steps for any resident: a writing room and a reader, each under
+  her own slug, the token asked for and never an argument; the platform
+  found and said, or refused by name before anything is downloaded or
+  written, and the jobs written in that platform's shape and started by
+  nobody. `claude`, `uname` and `systemctl` are shims; nothing reaches
+  the network.
   """
   use OneiroiWeb.ConnCase, async: true
 
@@ -59,13 +63,16 @@ defmodule OneiroiWeb.SetupTest do
     File.write!(script, response(get(build_conn(), "/setup.sh"), 200))
 
     home = Path.join(ctx.root, "home")
+    jobs = Path.join(ctx.root, "jobs")
     bin = shims(ctx.root)
 
     env = [
       {"HOME", home},
       {"PATH", bin <> ":" <> System.get_env("PATH")},
       {"ONEIROI_URL", "file://" <> served},
-      {"ONEIROI_TOKEN", @token}
+      {"ONEIROI_TOKEN", @token},
+      {"ONEIROI_PLATFORM", "mac"},
+      {"ONEIROI_JOB_DIR", jobs}
     ]
 
     for slug <- ~w(wren finch) do
@@ -91,10 +98,13 @@ defmodule OneiroiWeb.SetupTest do
       assert File.read!(Path.join(cfg, "reader.conf")) =~ "ONEIROI_RESIDENT=id-#{slug}"
       assert %{"token" => @token} = Jason.decode!(File.read!(Path.join(cfg, "reader.json")))
 
-      assert File.exists?(
-               Path.join([home, "Library/LaunchAgents", "io.oneiroi.reader.#{slug}.wait.plist"])
-             )
+      assert out =~ "platform: mac (launchd), from ONEIROI_PLATFORM"
+      assert File.exists?(Path.join(jobs, "io.oneiroi.reader.#{slug}.wait.plist"))
+      refute File.read!(Path.join(jobs, "io.oneiroi.reader.#{slug}.wait.plist")) =~ @token
     end
+
+    refute File.exists?(Path.join(home, "Library"))
+    refute File.exists?(Path.join(ctx.root, "started"))
 
     # Each claude command ran under its own resident's configuration.
     configs =
@@ -108,6 +118,195 @@ defmodule OneiroiWeb.SetupTest do
     # The legacy single install's places are never written.
     refute File.exists?(Path.join(home, ".config/oneiroi/reader.json"))
     refute File.exists?(Path.join(home, ".oneiroi/reader"))
+  end
+
+  # The served bootstrap and kit, a fake home, the shims, and the
+  # environment a run starts from: no platform named, no WSL marker, an
+  # empty binfmt folder, unless the test says.
+  defp served!(ctx) do
+    served = Path.join(ctx.root, "served")
+    File.mkdir_p!(Path.join(served, "setup"))
+
+    File.write!(
+      Path.join(served, "setup/kit.tar.gz"),
+      response(get(build_conn(), "/setup/kit.tar.gz"), 200)
+    )
+
+    script = Path.join(ctx.root, "setup.sh")
+    File.write!(script, response(get(build_conn(), "/setup.sh"), 200))
+    home = Path.join(ctx.root, "home")
+    File.mkdir_p!(home)
+    binfmt = Path.join(ctx.root, "binfmt")
+    File.mkdir_p!(binfmt)
+
+    env = [
+      {"HOME", home},
+      {"PATH", shims(ctx.root) <> ":" <> System.get_env("PATH")},
+      {"ONEIROI_URL", "file://" <> served},
+      {"ONEIROI_TOKEN", @token},
+      {"ONEIROI_PLATFORM", nil},
+      {"ONEIROI_JOB_DIR", nil},
+      {"WSL_DISTRO_NAME", nil},
+      {"ONEIROI_BINFMT_DIR", binfmt}
+    ]
+
+    %{script: script, home: home, env: env, binfmt: binfmt}
+  end
+
+  defp setup!(s, mode, env) do
+    System.cmd("bash", [s.script, mode, "--slug", "wren", "--resident", "id-wren"],
+      env: s.env ++ env,
+      stderr_to_stdout: true
+    )
+  end
+
+  defp started(ctx) do
+    case File.read(Path.join(ctx.root, "started")) do
+      {:ok, text} -> String.split(text, "\n", trim: true)
+      {:error, :enoent} -> []
+    end
+  end
+
+  @wsl2 "5.15.167.4-microsoft-standard-WSL2"
+  @wsl [{"FAKE_UNAME_S", "Linux"}, {"FAKE_UNAME_R", @wsl2}, {"WSL_DISTRO_NAME", "Ubuntu"}]
+
+  test "under WSL2 the reader and the runner are systemd user units, the token in none, started by nobody",
+       ctx do
+    s = served!(ctx)
+    jobs = Path.join(ctx.root, "jobs")
+    env = [{"ONEIROI_PLATFORM", "wsl"}, {"ONEIROI_JOB_DIR", jobs}]
+
+    for mode <- ~w(reader runner) do
+      {out, 0} = setup!(s, mode, env)
+      assert out =~ "platform: wsl2 (systemd --user), from ONEIROI_PLATFORM"
+      assert out =~ "session check skipped: ONEIROI_PLATFORM=wsl"
+      assert out =~ "systemctl --user daemon-reload"
+      refute out =~ @token
+    end
+
+    assert Enum.sort(File.ls!(jobs)) == [
+             "oneiroi-reader-wren-scrape.service",
+             "oneiroi-reader-wren-scrape.timer",
+             "oneiroi-reader-wren-wait.service",
+             "oneiroi-reader-wren-wait.timer",
+             "oneiroi-runner-wren.service"
+           ]
+
+    for f <- File.ls!(jobs), do: refute(File.read!(Path.join(jobs, f)) =~ @token, f)
+
+    dir = Path.join(s.home, ".oneiroi/readers/wren")
+    wait = File.read!(Path.join(jobs, "oneiroi-reader-wren-wait.timer"))
+    assert wait =~ "\nUnit=oneiroi-reader-wren-wait.service\nOnActiveSec=0\nOnUnitActiveSec=300\n"
+    assert wait =~ "\n[Install]\nWantedBy=timers.target\n"
+
+    scrape = File.read!(Path.join(jobs, "oneiroi-reader-wren-scrape.timer"))
+
+    assert scrape =~
+             "\nOnCalendar=*-*-* 13:30:00\nOnCalendar=*-*-* 21:30:00\nPersistent=true\n"
+
+    for mode <- ~w(wait scrape) do
+      service = File.read!(Path.join(jobs, "oneiroi-reader-wren-#{mode}.service"))
+      assert service =~ "\nType=oneshot\n"
+      assert service =~ ~s(ExecStart=/bin/bash "#{dir}/bin/reader.sh" #{mode}\n)
+      assert service =~ "\nStandardOutput=append:#{dir}/log/#{mode}.log\n"
+      assert service =~ ~s("ONEIROI_READER_CONFIG=#{s.home}/.config/oneiroi/readers/wren")
+    end
+
+    runner = File.read!(Path.join(jobs, "oneiroi-runner-wren.service"))
+    assert runner =~ "\nRestart=always\nRestartSec=30\n"
+
+    refute File.exists?(Path.join(s.home, "Library"))
+    assert started(ctx) == []
+  end
+
+  test "WSL2 is found by its marker and its kernel, said, and its session checked before a reader installs",
+       ctx do
+    s = served!(ctx)
+    {out, 0} = setup!(s, "reader", @wsl)
+    assert out =~ "platform: wsl2 (systemd --user)\n"
+    refute out =~ "session check skipped"
+    assert started(ctx) == ["systemctl --user show-environment"]
+
+    assert File.exists?(Path.join(s.home, ".config/systemd/user/oneiroi-reader-wren-wait.timer"))
+  end
+
+  test "the WSL interop entry is a marker as WSL_DISTRO_NAME is", ctx do
+    s = served!(ctx)
+    File.write!(Path.join(s.binfmt, "WSLInterop"), "enabled\n")
+
+    {out, 0} =
+      setup!(s, "runner", [{"FAKE_UNAME_S", "Linux"}, {"FAKE_UNAME_R", @wsl2}])
+
+    assert out =~ "platform: wsl2 (systemd --user)\n"
+
+    assert File.exists?(Path.join(s.home, ".config/systemd/user/oneiroi-runner-wren.service"))
+  end
+
+  # A4: no systemd user session under WSL2 refuses a reader and a runner,
+  # before the kit is downloaded or a file is written.
+  test "under WSL2 with no systemd user session, a reader and a runner are refused before anything is written",
+       ctx do
+    s = served!(ctx)
+
+    for mode <- ~w(reader runner) do
+      {out, 2} = setup!(s, mode, [{"FAKE_SYSTEMCTL_EXIT", "1"} | @wsl])
+      assert out =~ "no systemd user session"
+      assert out =~ "[boot] systemd=true in /etc/wsl.conf"
+      assert File.ls!(s.home) == []
+    end
+  end
+
+  # A11: the writer installs no job, so it needs no session.
+  test "under WSL2 with no session the writer installs as on a Mac, checking no session and writing no job",
+       ctx do
+    s = served!(ctx)
+    {out, 0} = setup!(s, "writer", [{"FAKE_SYSTEMCTL_EXIT", "1"} | @wsl])
+    assert out =~ "platform: wsl2 (systemd --user)\n"
+    assert out =~ ~s(CLAUDE_CONFIG_DIR="#{s.home}/.claude-wren")
+    assert File.exists?(Path.join(s.home, "Oneiroi/wren-writing/CLAUDE.md"))
+    assert started(ctx) == []
+    refute File.exists?(Path.join(s.home, ".config/systemd"))
+    refute File.exists?(Path.join(s.home, "Library"))
+  end
+
+  test "a Darwin kernel is a Mac, said, with no session checked", ctx do
+    s = served!(ctx)
+    {out, 0} = setup!(s, "runner", [{"FAKE_UNAME_S", "Darwin"}, {"FAKE_UNAME_R", "25.6.0"}])
+    assert out =~ "platform: mac (launchd)\n"
+    assert started(ctx) == []
+    assert File.exists?(Path.join(s.home, "Library/LaunchAgents/io.oneiroi.runner.wren.plist"))
+  end
+
+  test "WSL1, a kernel without WSL2, Linux outside WSL, native Windows and an unknown override are refused by name before anything is written",
+       ctx do
+    s = served!(ctx)
+
+    cases = [
+      {[
+         {"FAKE_UNAME_S", "Linux"},
+         {"FAKE_UNAME_R", "4.4.0-19041-Microsoft"},
+         {"WSL_DISTRO_NAME", "Ubuntu"}
+       ], "WSL1 found (kernel 4.4.0-19041-Microsoft); WSL2 is required"},
+      {[
+         {"FAKE_UNAME_S", "Linux"},
+         {"FAKE_UNAME_R", "6.6.36-custom"},
+         {"WSL_DISTRO_NAME", "Ubuntu"}
+       ], "set ONEIROI_PLATFORM=wsl"},
+      {[{"FAKE_UNAME_S", "Linux"}, {"FAKE_UNAME_R", "6.8.0-1017-azure"}],
+       "Linux outside WSL found (kernel 6.8.0-1017-azure)"},
+      {[{"FAKE_UNAME_S", "MINGW64_NT-10.0-19045"}],
+       "native Windows found (MINGW64_NT-10.0-19045): run this in a WSL2 shell"},
+      {[{"ONEIROI_PLATFORM", "windows"}], "ONEIROI_PLATFORM is mac or wsl, not windows"}
+    ]
+
+    for {env, words} <- cases, mode <- ~w(writer reader runner) do
+      {out, 2} = setup!(s, mode, env)
+      assert out =~ words, "#{mode} #{inspect(env)}: #{out}"
+      refute out =~ "platform:"
+      assert File.ls!(s.home) == []
+    end
+
+    assert started(ctx) == []
   end
 
   defp kit!(root) do
@@ -143,7 +342,31 @@ defmodule OneiroiWeb.SetupTest do
     """)
 
     File.write!(Path.join(bin, "npm"), "#!/bin/sh\nexit 1\n")
-    for name <- ~w(claude npm), do: File.chmod!(Path.join(bin, name), 0o755)
+
+    # The kernel as a test names it (FAKE_UNAME_S, FAKE_UNAME_R), else
+    # this machine's; a session that answers unless FAKE_SYSTEMCTL_EXIT
+    # says otherwise; every call to systemctl or launchctl recorded, so a
+    # job started or a session checked shows.
+    File.write!(Path.join(bin, "uname"), """
+    #!/bin/sh
+    case "$1" in
+      -s) [ -n "${FAKE_UNAME_S:-}" ] && { echo "$FAKE_UNAME_S"; exit 0; } ;;
+      -r) [ -n "${FAKE_UNAME_R:-}" ] && { echo "$FAKE_UNAME_R"; exit 0; } ;;
+    esac
+    PATH=/usr/bin:/bin exec uname "$@"
+    """)
+
+    for name <- ~w(systemctl launchctl) do
+      File.write!(Path.join(bin, name), """
+      #!/bin/sh
+      echo "#{name} $*" >> "#{root}/started"
+      exit "${FAKE_SYSTEMCTL_EXIT:-0}"
+      """)
+    end
+
+    for name <- ~w(claude npm uname systemctl launchctl),
+        do: File.chmod!(Path.join(bin, name), 0o755)
+
     bin
   end
 end

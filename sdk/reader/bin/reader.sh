@@ -19,7 +19,8 @@
 #   reader.sh route     does the runs asked of the resident's own routes
 #                       (xenia#19): read-only, through the route's profile
 #   reader.sh login [profile]  opens a profile's browser, visible, to sign
-#                     in once: Substack as the resident unless named
+#                     in once: Substack as the resident unless named; under
+#                     WSL2, Chrome for Linux through WSLg (xenia#21)
 #
 # What to do comes from Oneiroi's route registry (xenia#19): every route
 # with its runner, its profile and whether it can fire. A profile the
@@ -615,8 +616,22 @@ login() {
     [ -n "$origin" ] && [ "$profile" != "$READER/" ] || { say "no profile $key with an origin on Oneiroi"; exit 0; }
   fi
   mkdir -p "$profile"
-  say "opening Chrome on the $key profile: sign in, then quit Chrome (Cmd-Q)"
-  open -na "Google Chrome" --args --user-data-dir="$profile" --no-first-run "$origin"
+  # Under WSL2 it is Chrome for Linux in the distro, shown through WSLg,
+  # the one the headless runs use; Windows' Chrome is never driven
+  # (xenia#21). ONEIROI_PLATFORM names the shape, else the kernel does.
+  local platform="${ONEIROI_PLATFORM:-}"
+  [ -n "$platform" ] || { [ "$(uname -s)" = Darwin ] && platform=mac || platform=wsl; }
+  if [ "$platform" = mac ]; then
+    say "opening Chrome on the $key profile: sign in, then quit Chrome (Cmd-Q)"
+    open -na "Google Chrome" --args --user-data-dir="$profile" --no-first-run "$origin"
+  else
+    local chrome
+    chrome="$(command -v google-chrome || command -v google-chrome-stable || true)"
+    [ -n "$chrome" ] || { say "Chrome for Linux is not installed in this distro; the reader's runs need it too: install google-chrome-stable"; exit 2; }
+    say "opening Chrome on the $key profile through WSLg: sign in, then close the window"
+    "$chrome" --user-data-dir="$profile" --no-first-run "$origin" > /dev/null 2>&1
+    say "the window is closed; the $key profile keeps the sign-in"
+  fi
 }
 
 case "${1:-}" in

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Installs Oneiroi's runner on a Mac for one resident (dioscuri#12; see
-# README.md). Oneiroi's setup.sh runs it for you:
+# Installs Oneiroi's runner on a Mac or under WSL2 for one resident
+# (dioscuri#12, dioscuri#14; see README.md). Oneiroi's setup.sh runs it
+# for you:
 #
 #   setup.sh runner --slug <her slug> --resident <id>
 #   install.sh --name <her slug> --url https://oneiroi.onrender.com --resident <id> [--dir <folder>]
@@ -20,9 +21,13 @@
 #   ~/.claude-<slug>-runner          the runner's own Claude Code
 #                                    configuration: no plugin, no hook
 #
-# and one launch agent, kept alive, which it does not load: the last
-# lines it prints are the command that does, and the one-time sign-in
-# that puts the witness's subscription in that configuration.
+# and one job, kept alive, which it does not start: a launch agent on a
+# Mac, a systemd user service under WSL2, written to ONEIROI_JOB_DIR
+# (ONEIROI_LAUNCH_AGENTS when that is unset; by default ~/Library/LaunchAgents
+# or ~/.config/systemd/user). The last lines it prints are the commands
+# that start it, and the one-time sign-in that puts the witness's
+# subscription in that configuration. The shape is ONEIROI_PLATFORM's
+# (mac or wsl; setup.sh passes the one it found), else the kernel's.
 set -euo pipefail
 
 KIT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -48,8 +53,21 @@ URL="${URL%/}"
 DIR="${DIR:-${ONEIROI_RUNNERS_DIR:-$HOME/.oneiroi/runners}/$NAME}"
 CFG="${ONEIROI_RUNNER_CONFIG_ROOT:-$HOME/.config/oneiroi/runners}/$NAME"
 CLAUDE_CFG="${ONEIROI_RUNNER_CLAUDE_CONFIG:-$HOME/.claude-$NAME-runner}"
-AGENTS="${ONEIROI_LAUNCH_AGENTS:-$HOME/Library/LaunchAgents}"
+case "${ONEIROI_PLATFORM:-}" in
+  mac | wsl) PLATFORM="$ONEIROI_PLATFORM" ;;
+  "")
+    case "$(uname -s)" in
+      Darwin) PLATFORM=mac ;;
+      Linux) PLATFORM=wsl ;;
+      *) echo "$(uname -s) is neither a Mac nor WSL2; set ONEIROI_PLATFORM=mac or wsl" >&2; exit 2 ;;
+    esac
+    ;;
+  *) echo "ONEIROI_PLATFORM is mac or wsl, not $ONEIROI_PLATFORM" >&2; exit 2 ;;
+esac
+if [ "$PLATFORM" = mac ]; then DEFAULT_JOBS="$HOME/Library/LaunchAgents"; else DEFAULT_JOBS="$HOME/.config/systemd/user"; fi
+AGENTS="${ONEIROI_JOB_DIR:-${ONEIROI_LAUNCH_AGENTS:-$DEFAULT_JOBS}}"
 LABEL="io.oneiroi.runner.$NAME"
+UNIT="oneiroi-runner-$NAME.service"
 command -v jq > /dev/null || { echo "jq is not on PATH" >&2; exit 2; }
 command -v claude > /dev/null || { echo "claude is not on PATH" >&2; exit 2; }
 
@@ -102,6 +120,40 @@ jq -n '{enabledPlugins: {"oneiroi@oneiroi": false},
 
 # launchd runs with a bare PATH: give it the one claude and jq are on.
 PATHS="$(dirname "$(command -v claude)"):$(dirname "$(command -v jq)"):/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+
+if [ "$PLATFORM" = wsl ]; then
+  # The plist's shape as a systemd user service (dioscuri#14): always
+  # restarted, 30 seconds after it stops, its output appended to the same
+  # log. systemd reads % as a specifier, so a path's own is doubled.
+  sd() { printf '%s' "${1//%/%%}"; }
+  cat > "$AGENTS/$UNIT" <<EOF
+[Unit]
+Description=Oneiroi runner for $NAME (dioscuri#12)
+
+[Service]
+Type=simple
+ExecStart=/bin/bash "$(sd "$DIR/bin/runner.sh")" run
+Environment="PATH=$(sd "$PATHS")" "HOME=$(sd "$HOME")" "ONEIROI_RUNNER_CONFIG=$(sd "$CFG")"
+Restart=always
+RestartSec=30
+StandardOutput=append:$(sd "$DIR/log/runner.log")
+StandardError=append:$(sd "$DIR/log/runner.log")
+
+[Install]
+WantedBy=default.target
+EOF
+  # A folder of your own is not on systemd's search path: enable names it.
+  if [ "$AGENTS" = "$DEFAULT_JOBS" ]; then enable="$UNIT"; else enable="$AGENTS/$UNIT"; fi
+  echo "Installed the runner in $DIR."
+  echo "Next: sign in once with the subscription her turns will use:"
+  echo "  CLAUDE_CONFIG_DIR=$CLAUDE_CFG claude /login"
+  echo "Then start the job:"
+  echo "  systemctl --user daemon-reload"
+  echo "  systemctl --user enable --now $enable"
+  echo "It runs while WSL is up; to keep it running with no shell open:  loginctl enable-linger"
+  echo "Her runtime is set to the runner on her settings page; until then the runner only heartbeats."
+  exit 0
+fi
 
 cat > "$AGENTS/$LABEL.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
