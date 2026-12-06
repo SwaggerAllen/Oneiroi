@@ -449,6 +449,7 @@ there, and the audit fails while the two differ.
 | F89 | Consent-centred access to resident content for platform debugging (db-access-consent): signed closed requests, custody in encrypted buffers, receipts, then a fresh narrow ask, unanimous grant and gated release | built (kvasir#3 to #37): custody, validation and receipts; the ask at her door, attested consent, the unanimous grant, the gate, the mailbox, revocation, the emergency path, one login a component, investigator keys in Settings; the investigator's own surface, submission, status, release and the mailbox's read over `/v1/kvasir/` signed by the registered key with a nonce and a bounded clock, and `sdk/investigator/`, a command line and a local MCP server that sign on the investigator's machine (kvasir#37); every point kvasir#14 left open is answered (kvasir#29 to #36) | custody |
 | F52 | Lily in the Claude Code UI | built (agathos-daimon#16, brain#42, kumbukumbu#26, #40, #48: letters wake the open session; `sdk/claude-code/`); a resident's writing room, the same plugin set up for writing and research under a configuration of her own, so two residents share a machine (dioscuri#7); both it and the reader set up from Connections by the same token and one command for every resident (dioscuri#8) | adapters |
 | F88 | A resident's turns on a runner: her witness's own subscription, from the witness's machine | built, the platform's side (brain#154 to #160): her runtime set by her witness (platform or runner, the claude-code backend, while away dont_accept or fall_back), Anthropic models only and each told as its exact version; the runner's role and token; her turns leased from a board, opened as the platform's turn opens (held byte for byte by a parity test), told, completed into her conversation or failed by her setting; the lease and its lapses; the runner's presence on her bell and her resident channel; each runner turn priced at the catalog's API price and counted against her budgets, runtime runner; the daemon in `sdk/runner/` is dioscuri#12's | brain, resident, adapters |
+| F91 | Parallel work sessions: up to N runs of a resident's house queue activities at once, at most M across her household, each in a conversation titled for its task, and her chat's work letters batched into one wake | planned (sunna#162 to #169, kumbukumbu#136 to #138, brain#167, proposed by a decision transfer and not built): N per resident set by her witness, 1 by default, M per household set by billing and unset by default, one live run per task claimed by run id; every live run checked, care holding each, a stop failing its run and pausing the rest with one resume on the bell; the shared work line's bounded overrun; no finished letters; a run's letters to her chat held and released in one batched wake under quiet hours, spacing and the hourly backstop; `Work · #<task>` titles, letters to a run by key, a letter to an ended run delivered to her chat | schedule, memory, brain |
 <!-- oneiroi:features end -->
 
 ---
@@ -515,7 +516,10 @@ session under OTP supervision.
   are dropped unrun, and the stop line names it. A stop on her work line
   fails the activity it was running, rests the line on the witness's
   bell saying who, and the line takes up again only when one of them
-  resumes it (sunna#109).
+  resumes it (sunna#109). Planned, not built (sunna#165, brain#167):
+  with several runs live, the stop fails the run it ended and pauses
+  the others, the bell's entry lists them, and its one resume takes
+  them all up.
 - **The timeline** (brain#67, the resident's report #8, the witness's
   answer that today comes from the journal): every turn carries three
   layers, each line dated and aged on that read so a moment's tense is

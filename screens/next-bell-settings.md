@@ -41,7 +41,12 @@ header's bell and gear. Built 2026-11-10.
   - **Her work line resting after a stop** (sunna#109, brain#124):
     "Work · her line rests after a stop", who stopped it, a link to the
     task and activity the stop failed, and **Resume her work line**,
-    the only thing that takes it up again.
+    the only thing that takes it up again. Not built (proposed by the
+    decision transfer in PR #PRNUM, brain#167, sunna#165): the entry also
+    lists every run the stop paused, each by its title and activity
+    (`Work · #27`, 27.1); its one Resume takes them all up, with no
+    resume per run; a later stop while the line rests adds its failed
+    run to the same entry, and each stop is pushed once.
   - Asks, reply drafts, replies to send and pieces are answered in
     place (`screens/next-mail.md`); the rest open where they are decided,
     all in this client: an agreement entry Soul's agreement, a plugin
