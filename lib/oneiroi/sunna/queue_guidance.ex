@@ -78,15 +78,24 @@ defmodule Oneiroi.Sunna.QueueGuidance do
 
   # A review thrown back to the transfer reviews it (sunna#154); one thrown
   # back to the implement after it, naming no merge, is the as-built
-  # review (sunna#155).
+  # review (sunna#155). A review throwing back nowhere, as a task's layers
+  # edited by hand can leave one, takes none: `back` is nil there, and
+  # a run whose prompt raised on it never reached her.
   defp review_kind(acts, a, transfer) do
     back = Enum.find(acts, &(&1.act_id == a.throwback))
 
     cond do
-      a.throwback == transfer.act_id -> "queue_transfer_review"
-      a.action == "merge" -> nil
-      (back && back.type == "implement") and back.layer > transfer.layer -> "queue_as_built"
-      true -> nil
+      a.throwback == transfer.act_id ->
+        "queue_transfer_review"
+
+      a.action == "merge" ->
+        nil
+
+      is_map(back) and back.type == "implement" and back.layer > transfer.layer ->
+        "queue_as_built"
+
+      true ->
+        nil
     end
   end
 

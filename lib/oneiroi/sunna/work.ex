@@ -44,7 +44,9 @@ defmodule Oneiroi.Sunna.Work do
         stopped: c.stopped == true,
         cut: c.cut == true,
         moved: c.moved == true,
-        stopped_by: if(c.stopped == true, do: c.stopped_by && to_string(c.stopped_by))
+        stopped_by: if(c.stopped == true, do: c.stopped_by && to_string(c.stopped_by)),
+        touched: c.touched != false,
+        failure: c.failure
       }
 
   def execute(%__MODULE__{}, %Commands.EndActivityRun{}), do: []
