@@ -318,7 +318,7 @@ to a human, so a flaky suite defeats the automation.
   loads its values from the static seed `config/test.exs` builds, so a
   test's settings are what the test build says, never what a shell
   happened to export; a test changes a setting through `configure/1`
-  (§17). (Proposed amendment by apsu#58, not built: the suite's config
+  (§17). (Proposed amendment by apsu#59, not built: the suite's config
   source may read the four connection values, `PGUSER`, `PGPASSWORD`,
   `PGHOST` and `PGDATABASE`, at boot to build `DATABASE_URL`, and
   nothing else, so one build serves many databases.)

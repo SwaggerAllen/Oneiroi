@@ -394,5 +394,5 @@ features:
     system: "brain, resident, adapters"
   - id: F90
     feature: "The SDK and development on a Mac or under WSL2 on Windows: one setup command, the platform detected, launchd agents or systemd user units; one worktree and one test database per agent, the database read at boot"
-    today: "planned (dioscuri#13, #14, xenia#21, apsu#58, proposed by a decision transfer and not built): setup detecting mac or WSL2 and refusing elsewhere, the platform and job-folder overrides, the runner and reader as systemd user units under WSL2 and checked by systemd in CI, the reader's sign-in through WSLg, the investigator unchanged and jobless, the suite's connection read at boot; the Connections card On your computer"
+    today: "planned (dioscuri#13, #14, xenia#21, apsu#59, proposed by a decision transfer and not built): setup detecting mac or WSL2 and refusing elsewhere, the platform and job-folder overrides, the runner and reader as systemd user units under WSL2 and checked by systemd in CI, the reader's sign-in through WSLg, the investigator unchanged and jobless, the suite's connection read at boot; the Connections card On your computer"
     system: "adapters, inbound, platform"

@@ -381,7 +381,7 @@ beside staging's own PR into `main`.
   compile-time config, so a second database means a second build: an
   agent that needs its own database works in its own worktree, never
   beside another agent's build in the same checkout. (Proposed
-  replacement by apsu#58, not built: the suite reads `PGUSER`,
+  replacement by apsu#59, not built: the suite reads `PGUSER`,
   `PGPASSWORD`, `PGHOST` and `PGDATABASE` when it boots, so a worktree
   whose database changes, between agents or between runs, keeps its
   build; a build still belongs to its own worktree and is never shared
@@ -393,7 +393,7 @@ beside staging's own PR into `main`.
   the suite against another agent's database, or builds in another
   agent's checkout. On the Mac the worktree gets the `_build.nosync`
   symlink before its first compile. (Proposed by the decision transfer
-  in PR #189; nothing of it to build, but until apsu#58 is built a
+  in PR #189; nothing of it to build, but until apsu#59 is built a
   changed name still means a fresh build.)
 - **CI runs the suite in four partitions,** a job and a Postgres each
   (`MIX_TEST_PARTITION`, `MIX_TEST_PARTITIONS=4`), the other gates once,
