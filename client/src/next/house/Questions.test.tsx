@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { AskQuestion, Lineage, NoteTask, QuestionsBeside, stepWords } from './Questions';
-import { lineageLines, mayAsk, questionsFor, stepStatus } from './queueText';
+import { AskQuestion, Lineage, NoteTask, QuestionsBeside } from './Questions';
+import { lineageLines, mayAsk, questionsFor, stepStatus, stepWords } from './queueText';
 
 afterEach(cleanup);
 
@@ -12,7 +12,7 @@ const members = [
 ];
 
 describe('a question beside its step (sunna#157)', () => {
-  const step = { act_id: '23.7', type: 'implement', asks: null, layer: 6, assignee: 'claude-code:lily' };
+  const step = { act_id: '23.7', type: 'implement', asks: null, layer: 6, assignee: 'claude-code:lily', status: 'active' };
   const q = (act_id: string, status: string, note: string | null = null) => ({ act_id, type: 'question', asks: '23.7', assignee: 'witness:andrew', decision: 'Keep the name?', status, note, layer: 6 });
 
   it('lists the questions beside a step, each with its answer or open', () => {

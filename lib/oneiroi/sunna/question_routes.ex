@@ -28,6 +28,7 @@ defmodule Oneiroi.Sunna.QuestionRoutes do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba.Prompt
   alias Oneiroi.Sunna.Assignee
+  alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.QueueReads
   alias Oneiroi.Sunna.WakeRoutes
   alias Oneiroi.Sunna.Wakes
@@ -137,9 +138,7 @@ defmodule Oneiroi.Sunna.QuestionRoutes do
   defp wake(household_id, resident_id, note, cause) do
     with {:ok, wake_id} <-
            Wakes.manifest(resident_id, "question", [cause], household_id: household_id),
-         {:ok, :woken} <- WakeRoutes.wake_for_house(resident_id, note, @actor, wake_id) do
-      {:ok, :woken}
-    end
+         do: WakeRoutes.wake_for_house(resident_id, note, @actor, wake_id)
   end
 
   # The conversation her Claude Code's letters go to: the newest of hers
@@ -155,7 +154,11 @@ defmodule Oneiroi.Sunna.QuestionRoutes do
          %{type: "question"} = q <- Enum.find(List.flatten(layers), &(&1.act_id == question)) do
       {:ok, page, q}
     else
-      _none -> {:error, :question_absent}
+      _none ->
+        {:error,
+         Error.new(:sunna_queue_no_such_activity, :sunna_question_route_absent,
+           named: "task ##{task} has no question #{question}"
+         )}
     end
   end
 

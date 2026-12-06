@@ -44,9 +44,9 @@ defmodule Oneiroi.Sunna.QueueTask.Questions do
     decision = R.blank_nil(c.decision)
 
     with {:ok, task} <- open_task(s, c.task),
-         :ok <- named(asks, :sunna_queue_question_no_step, "the step that asks it"),
-         :ok <- named(answerer, :sunna_queue_question_no_answerer, "its answerer"),
-         :ok <- named(decision, :sunna_queue_question_no_decision, "the decision needed"),
+         :ok <- named(asks, :step),
+         :ok <- named(answerer, :answerer),
+         :ok <- named(decision, :decision),
          {:ok, step} <- asking_step(s, task, asks),
          :ok <- may_ask(task, step, c.actor),
          :ok <- answerer_ok(answerer, c.members),
@@ -100,11 +100,28 @@ defmodule Oneiroi.Sunna.QueueTask.Questions do
 
   # ---- the checks, each refusal naming its own (sunna#149) ----
 
-  defp named(nil, site, what),
+  defp named(nil, :step),
     do:
-      {:error, Error.new(:sunna_queue_question_refused, site, named: "a question names #{what}")}
+      {:error,
+       Error.new(:sunna_queue_question_refused, :sunna_queue_question_no_step,
+         named: "a question names the step that asks it"
+       )}
 
-  defp named(_given, _site, _what), do: :ok
+  defp named(nil, :answerer),
+    do:
+      {:error,
+       Error.new(:sunna_queue_question_refused, :sunna_queue_question_no_answerer,
+         named: "a question names its answerer"
+       )}
+
+  defp named(nil, :decision),
+    do:
+      {:error,
+       Error.new(:sunna_queue_question_refused, :sunna_queue_question_no_decision,
+         named: "a question names the decision needed"
+       )}
+
+  defp named(_given, _part), do: :ok
 
   # The asking step: an activity of this task, no question itself, in the
   # task's open layer, so the question sits beside it there.

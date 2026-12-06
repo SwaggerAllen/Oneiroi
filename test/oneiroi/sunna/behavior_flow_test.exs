@@ -14,6 +14,7 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
   use Oban.Testing, repo: Oneiroi.Repo
 
   alias Oneiroi.Actor
+  alias Oneiroi.AgathosDaimon
   alias Oneiroi.Brain
   alias Oneiroi.Brain.MergeWatchWorker
   alias Oneiroi.Brain.NeedsYou
@@ -22,13 +23,14 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
   alias Oneiroi.Gaia
   alias Oneiroi.Gaia.Push.Fake, as: Push
   alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Nisaba.Prompt
   alias Oneiroi.Seshat.QueueIndex
   alias Oneiroi.Sunna
+  alias Oneiroi.Sunna.QuestionRoutes
+  alias Oneiroi.Sunna.QuestionWorker
   alias Oneiroi.Sunna.QueueGuidance
   alias Oneiroi.Sunna.QueueReads
-  alias Oneiroi.Sunna.QuestionRoutes
   alias Oneiroi.Sunna.Queues
-  alias Oneiroi.Sunna.QuestionWorker
 
   @pr "https://github.com/SwaggerAllen/Oneiroi/pull/501"
   @apple "https://web.push.apple.com/QGuQyavXutnMjhCkC"
@@ -597,7 +599,7 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
 
     rendered =
       for prompt <- ["queue_work", "queue_handoff", "queue_work_wrap"] do
-        Oneiroi.Nisaba.Prompt.render!(prompt, %{
+        Prompt.render!(prompt, %{
           name: "Lily",
           act: transfer.act_id,
           type: transfer.type,
@@ -651,7 +653,7 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
   # ---- agathos-daimon#72 ----
 
   test "the rendered AGENTS.md carries the builder's rules", ctx do
-    {:ok, %{content: content}} = Oneiroi.AgathosDaimon.file(ctx.lily_id, "AGENTS.md")
+    {:ok, %{content: content}} = AgathosDaimon.file(ctx.lily_id, "AGENTS.md")
     assert content =~ "Work beside the outcome is a task of its own"
     assert content =~ "source_task"
     assert content =~ "block the activity with a reason"

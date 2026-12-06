@@ -91,43 +91,52 @@ defmodule Oneiroi.Sunna.QueueTask.Documents do
             s.acts[id].artifact in [slot, bare_word(c.slot)],
             do: id
 
-      mine = me(c.actor)
-
-      cond do
-        held == [] ->
-          {:error, Error.new(:sunna_queue_no_such_activity, :sunna_queue_fill_no_slot)}
-
-        not R.words?(c.artifact, 300) or String.starts_with?(c.artifact, "slot:") ->
-          {:error, Error.new(:sunna_queue_invalid, :sunna_queue_fill_invalid)}
-
-        # Her Claude Code's activity is hers to move (sunna#117).
-        c.actor.kind != :witness and mine != task.owner and
-            not Enum.any?(
-              held,
-              &(s.acts[&1].assignee == mine or claude_code_of(s.acts[&1].assignee) == mine)
-            ) ->
-          {:error, Error.new(:sunna_queue_not_yours, :sunna_queue_fill_not_yours)}
-
-        # A pull request goes into the branch its merge's review names
-        # (sunna#161), whichever way it reaches the review.
-        named = wrong_base(s, held, c.base) ->
-          {:error,
-           Error.new(:sunna_queue_pr_base, :sunna_queue_fill_pr_base,
-             named: "#{String.trim(c.artifact)} goes into #{c.base}, and #{named}"
-           )}
-
-        true ->
-          %E.SlotFilled{
-            actor: c.actor,
-            at: c.at,
-            id: c.id,
-            task: c.task,
-            slot: c.slot,
-            artifact: String.trim(c.artifact),
-            acts: held
-          }
-      end
+      fill(s, task, held, c)
     end
+  end
+
+  defp fill(s, task, held, c) do
+    cond do
+      held == [] ->
+        {:error, Error.new(:sunna_queue_no_such_activity, :sunna_queue_fill_no_slot)}
+
+      not R.words?(c.artifact, 300) or String.starts_with?(c.artifact, "slot:") ->
+        {:error, Error.new(:sunna_queue_invalid, :sunna_queue_fill_invalid)}
+
+      not may_fill?(s, task, held, c.actor) ->
+        {:error, Error.new(:sunna_queue_not_yours, :sunna_queue_fill_not_yours)}
+
+      # A pull request goes into the branch its merge's review names
+      # (sunna#161), whichever way it reaches the review.
+      named = wrong_base(s, held, c.base) ->
+        {:error,
+         Error.new(:sunna_queue_pr_base, :sunna_queue_fill_pr_base,
+           named: "#{String.trim(c.artifact)} goes into #{c.base}, and #{named}"
+         )}
+
+      true ->
+        %E.SlotFilled{
+          actor: c.actor,
+          at: c.at,
+          id: c.id,
+          task: c.task,
+          slot: c.slot,
+          artifact: String.trim(c.artifact),
+          acts: held
+        }
+    end
+  end
+
+  # The task's owner, a witness, or the holder of an activity on the slot,
+  # her Claude Code's counting as hers (sunna#117).
+  defp may_fill?(s, task, held, actor) do
+    mine = me(actor)
+
+    actor.kind == :witness or mine == task.owner or
+      Enum.any?(
+        held,
+        &(s.acts[&1].assignee == mine or claude_code_of(s.acts[&1].assignee) == mine)
+      )
   end
 
   # ---- apply ----

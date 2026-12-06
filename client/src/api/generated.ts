@@ -792,9 +792,15 @@ export interface QueueActivity {
   action: string | null;
   approved_pin: string | null;
   artifact: string | null;
+  /** A question's asking step, beside which it sits (sunna#157); null otherwise. */
+  asks: string | null;
   assignee: string;
   /** An approved pull request review waiting on its merge (sunna#118). */
   awaiting_merge: boolean;
+  /** A release step waiting on main to contain the commit that merged its pull request into staging (sunna#161); the platform alone settles it. */
+  awaiting_release: boolean;
+  /** The exact decision a question needs (sunna#157); null otherwise. */
+  decision: string | null;
   destination: string | null;
   gated: boolean;
   /** A Claude Code activity handed to it by its resident (sunna#117). */
@@ -832,9 +838,15 @@ export interface QueueCard {
   action: string | null;
   approved_pin: string | null;
   artifact: string | null;
+  /** A question's asking step, beside which it sits (sunna#157); null otherwise. */
+  asks: string | null;
   assignee: string;
   /** An approved pull request review waiting on its merge (sunna#118). */
   awaiting_merge: boolean;
+  /** A release step waiting on main to contain the commit that merged its pull request into staging (sunna#161); the platform alone settles it. */
+  awaiting_release: boolean;
+  /** The exact decision a question needs (sunna#157); null otherwise. */
+  decision: string | null;
   destination: string | null;
   /** Its place in the one order in words (sunna#143), as `backlog #2 · batch place 1 · layer 2`, `not scheduled — its backlog entry is closed` or `waits on task #4`; null for a step not ready or active. */
   explanation: string | null;
@@ -945,6 +957,10 @@ export interface QueueTask {
   owner: string;
   project: string;
   slug: string;
+  /** The activity it was found in (sunna#156), or null. */
+  source_act: string | null;
+  /** The task an adjacent discovery was found in (sunna#156), or null. */
+  source_task: number | null;
   status: 'open' | 'complete' | 'dropped';
   template: string | null;
   template_version: number | null;
@@ -953,8 +969,12 @@ export interface QueueTask {
 
 /** One task's page (§2.4): the task (its closed line, sunna#147), its layers of activities in order, the tasks it waits on and those waiting on it (sunna#144), and its history oldest first. */
 export interface QueueTaskPage {
+  /** A task with a decision transfer: its frozen proposal (sunna#152), the approval nearest before the transfer, its review, document and pin; null when there is none yet. */
+  frozen: { act: string; artifact: string | null; pin: string; } | null;
   history: ({ act_id: string | null; actor_id: string | null; actor_kind: string; at: string; note: string | null; outcome: string | null; pin: string | null; what: string; })[];
   layers: QueueActivity[][];
+  /** Its decision transfer's successor documents (sunna#152): the transfer's finish note naming them and its pull request; null until the transfer is done. */
+  successors: { act: string; note: string | null; pr: string | null; } | null;
   task: QueueTask;
   waiting_tasks: QueueTaskWait[];
   waits_on: QueueTaskWait[];

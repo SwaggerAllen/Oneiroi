@@ -12,6 +12,7 @@ defmodule Oneiroi.Brain.QueueToolsTest do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures
+  alias Oneiroi.Fixtures.LegacyDocToPr
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Sunna
 
@@ -35,7 +36,7 @@ defmodule Oneiroi.Brain.QueueToolsTest do
       Sunna.queue_define_template(
         witness.id,
         "doc-to-pr",
-        Oneiroi.Fixtures.LegacyDocToPr.attrs(),
+        LegacyDocToPr.attrs(),
         andrew
       )
 

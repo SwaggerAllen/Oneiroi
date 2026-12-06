@@ -308,34 +308,45 @@ defmodule Oneiroi.Sunna.QueueTask.Layers do
   # edit keeps each in its asking step's layer.
   defp questions_placed(s, layers) do
     at = for {l, i} <- Enum.with_index(layers), a <- l, into: %{}, do: {a.id, i}
-
-    Enum.find_value(List.flatten(layers), :ok, fn a ->
-      old = s.acts[a.id]
-
-      cond do
-        a.type == "question" and is_nil(old) ->
-          question_refused(
-            :sunna_queue_edit_question,
-            "#{a.id} is a question: a question is added beside the step that asks it with its own move, never by an edit"
-          )
-
-        not is_nil(old) and old.type == "question" and a.type != "question" ->
-          question_refused(:sunna_queue_edit_question, "#{a.id} is a question and stays one")
-
-        not is_nil(old) and old.type == "question" and at[old.asks] != at[a.id] ->
-          question_refused(
-            :sunna_queue_question_layer,
-            "#{a.id} asks for #{old.asks} and sits in its layer; #{if at[old.asks], do: "the edit puts them in different layers", else: "the edit removes #{old.asks}"}"
-          )
-
-        true ->
-          nil
-      end
-    end)
+    Enum.find_value(List.flatten(layers), :ok, &question_fault(s.acts[&1.id], &1, at))
   end
 
-  defp question_refused(site, named),
-    do: {:error, Error.new(:sunna_queue_question_refused, site, named: named)}
+  defp question_fault(nil, %{type: "question"} = a, _at),
+    do:
+      {:error,
+       Error.new(:sunna_queue_question_refused, :sunna_queue_edit_question,
+         named:
+           "#{a.id} is a question: a question is added beside the step that asks it with its own move, never by an edit"
+       )}
+
+  defp question_fault(%{type: "question"}, %{type: type} = a, _at) when type != "question",
+    do:
+      {:error,
+       Error.new(:sunna_queue_question_refused, :sunna_queue_edit_question_type,
+         named: "#{a.id} is a question and stays one"
+       )}
+
+  defp question_fault(%{type: "question", asks: asks}, a, at) do
+    cond do
+      at[asks] == at[a.id] ->
+        nil
+
+      is_nil(at[asks]) ->
+        {:error,
+         Error.new(:sunna_queue_question_refused, :sunna_queue_question_layer_removed,
+           named: "#{a.id} asks for #{asks} and sits in its layer; the edit removes #{asks}"
+         )}
+
+      true ->
+        {:error,
+         Error.new(:sunna_queue_question_refused, :sunna_queue_question_layer,
+           named:
+             "#{a.id} asks for #{asks} and sits in its layer; the edit puts them in different layers"
+         )}
+    end
+  end
+
+  defp question_fault(_old, _a, _at), do: nil
 
   # ---- its own layer (sunna#131) ----
 
@@ -343,10 +354,10 @@ defmodule Oneiroi.Sunna.QueueTask.Layers do
   # open questions beside it (sunna#157).
   defp own_layer_no_question(_s, _task, %{type: "question"} = act),
     do:
-      question_refused(
-        :sunna_queue_own_layer_question,
-        "#{act.id} is a question and stays beside the step that asks it"
-      )
+      {:error,
+       Error.new(:sunna_queue_question_refused, :sunna_queue_own_layer_question,
+         named: "#{act.id} is a question and stays beside the step that asks it"
+       )}
 
   defp own_layer_no_question(s, task, act) do
     open =
@@ -359,10 +370,11 @@ defmodule Oneiroi.Sunna.QueueTask.Layers do
     if open == [],
       do: :ok,
       else:
-        question_refused(
-          :sunna_queue_own_layer_question,
-          "#{act.id} has open questions beside it (#{Enum.join(open, ", ")}): answer or skip them first"
-        )
+        {:error,
+         Error.new(:sunna_queue_question_refused, :sunna_queue_own_layer_asking,
+           named:
+             "#{act.id} has open questions beside it (#{Enum.join(open, ", ")}): answer or skip them first"
+         )}
   end
 
   defp own_layer_mover(task, act, actor) do

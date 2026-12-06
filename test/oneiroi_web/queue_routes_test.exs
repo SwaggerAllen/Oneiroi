@@ -14,6 +14,7 @@ defmodule OneiroiWeb.QueueRoutesTest do
   alias Oneiroi.Actor
   alias Oneiroi.Brain.MergeWatchWorker
   alias Oneiroi.Fixtures
+  alias Oneiroi.Fixtures.LegacyDocToPr
 
   setup do
     account = Fixtures.account!()
@@ -49,7 +50,7 @@ defmodule OneiroiWeb.QueueRoutesTest do
 
   # The six-layer doc-to-pr of before sunna#150, written whole.
   defp legacy,
-    do: Map.put(Oneiroi.Fixtures.LegacyDocToPr.attrs(), :name, "doc-to-pr")
+    do: Map.put(LegacyDocToPr.attrs(), :name, "doc-to-pr")
 
   test "a document's context: its tasks, the review open for him, its documents", ctx do
     conn = ctx.conn

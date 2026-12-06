@@ -12,6 +12,7 @@ defmodule Oneiroi.Seshat.ReviewThreadTest do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.HouseQueue
   alias Oneiroi.Fixtures
+  alias Oneiroi.Fixtures.LegacyDocToPr
   alias Oneiroi.Gaia
   alias Oneiroi.Seshat
   alias Oneiroi.Seshat.ReviewThreadWorker
@@ -169,7 +170,7 @@ defmodule Oneiroi.Seshat.ReviewThreadTest do
       Queues.define_template(
         ctx.h,
         "doc-to-pr",
-        Oneiroi.Fixtures.LegacyDocToPr.attrs(),
+        LegacyDocToPr.attrs(),
         ctx.andrew
       )
 

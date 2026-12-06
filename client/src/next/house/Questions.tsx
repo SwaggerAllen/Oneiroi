@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Select, TextArea } from '../settings/common';
 import * as css from '../settings/settings.css';
-import { lineageLines, type Names, nameOf, questionLine } from './queueText';
+import { lineageLines, type Names, questionLine } from './queueText';
 
 type Member = { assignee: string; name: string; kind: string };
 type Question = { act_id: string; assignee: string; decision?: string | null; status: string; note?: string | null };
@@ -80,16 +80,6 @@ export function AskQuestion({ members, busy, onAsk }: { members: Member[]; busy:
       </div>
     </div>
   );
-}
-
-/** What a question's or a release's page says of it (sunna#157, #161), or null. */
-export function stepWords(a: { type: string; asks?: string | null; decision?: string | null; awaiting_release?: boolean; assignee: string }, names: Names): string | null {
-  if (a.type === 'question') return `Asked beside ${a.asks ?? 'a step'}: ${a.decision ?? ''} ${nameOf(names, a.assignee)} answers it by finishing it, the answer the note, naming the maintained documents it changes or that it changes none.`;
-  if (a.type === 'release')
-    return a.awaiting_release
-      ? 'Waits on the release: it is done by the platform once main contains the commit that merged its pull request into staging (a squashed release never does). Skip it with a note; it is never finished by hand.'
-      : 'Once the PR review settles on the merge into staging, this waits on the release into main, and the platform settles it.';
-  return null;
 }
 
 /**

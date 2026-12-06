@@ -465,33 +465,30 @@ defmodule Oneiroi.Sunna.QueueReads do
   when there is nothing to say.
   """
   def lineage(%{task: t} = page) do
-    frozen =
-      case page[:frozen] do
-        %{artifact: a, pin: pin, act: act} ->
-          "Frozen proposal: #{a} at #{String.slice(pin, 0, 12)}, approved by #{act} (sunna#152)"
-
-        _none ->
-          nil
-      end
-
-    successors =
-      case page[:successors] do
-        %{act: act, note: note, pr: pr} ->
-          "Successor documents (#{act}, #{pr || "no pull request"}): #{note || "its finish named none"}"
-
-        _none ->
-          nil
-      end
-
-    source =
-      case {Map.get(t, :source_task), Map.get(t, :source_act)} do
-        {nil, _act} -> nil
-        {n, nil} -> "Found while working on task ##{n} (sunna#156)"
-        {n, act} -> "Found while working on task ##{n}, #{act} (sunna#156)"
-      end
-
-    Enum.reject([frozen, successors, source], &is_nil/1)
+    Enum.reject(
+      [
+        frozen_line(page[:frozen]),
+        successors_line(page[:successors]),
+        source_line(Map.get(t, :source_task), Map.get(t, :source_act))
+      ],
+      &is_nil/1
+    )
   end
+
+  defp frozen_line(%{artifact: a, pin: pin, act: act}),
+    do: "Frozen proposal: #{a} at #{String.slice(pin, 0, 12)}, approved by #{act} (sunna#152)"
+
+  defp frozen_line(_none), do: nil
+
+  defp successors_line(%{act: act, note: note, pr: pr}),
+    do:
+      "Successor documents (#{act}, #{pr || "no pull request"}): #{note || "its finish named none"}"
+
+  defp successors_line(_none), do: nil
+
+  defp source_line(nil, _act), do: nil
+  defp source_line(n, nil), do: "Found while working on task ##{n} (sunna#156)"
+  defp source_line(n, act), do: "Found while working on task ##{n}, #{act} (sunna#156)"
 
   @doc """
   The successor documents of a task's decision transfer (sunna#152): its
