@@ -873,3 +873,27 @@ The flow is a guess about what reduces review rounds and builder questions. Meas
 
 ## #161
 One open pull request for everything in flight meant a reviewer of one task read every other task's diff with it. A pull request per task into staging gives each review its own diff, and staging still tests the tasks in flight together before they reach main. Reaching staging is not shipping: a task merged there can still be held back from a release, so the task stays open until main contains its work. Reachability is what GitHub can answer without anyone claiming it, and it holds only when the release keeps the task's commits, which a merge commit does and a squash does not: so a release is always a merge commit. The release step authorizes nothing (the person merging the release on GitHub does), so it needs no review in front of it and the shape rule is not stretched to fit it. A review whose pull request merged into another branch can never settle, since a pull request merges once: left waiting unsaid, its task stalled with nobody told, so it is blocked, saying where the merge went and where it was expected, for a person to act.
+
+## #162
+One run at a time made every resident's line as slow as its longest step, while steps of different tasks wait on nothing of each other. A limit per resident lets her witness decide how much of her attention runs at once, starting at today's one; a limit per household exists because concurrency is what a household's plan would be charged for, so it belongs to billing and not to the witness, and leaving it unset until a fee exists means the deploy changes nothing. The first claim takes a freed household place because a cap is not a scheduler: an order across residents would need a household arbiter that per-resident checks do not have, and is the repair to file if one line is ever seen to starve. Counting the household with the claim, atomically, is what makes the cap a cap when two residents' checks race.
+
+## #163
+Two runs on one task would each see the other's work as someone else's, and only a task's open layer has steps to run, so one live run per task is the whole collision rule. A claim that names its run id and is decided on her one stream makes racing checks harmless: one wins, the other moves on. A run id rather than an activity is what tells an earlier run's leftovers from a later run of the same step, as #67 did with the conversation when only one run could live. Counting the day's runs at each claim keeps the backstop exact under N places, and a resume is the same run, so it costs nothing again.
+
+## #164
+With several runs live, a check that looked only while a place was free would never look at a stuck run once every place was full, and the line would look busy for good. Checking each run for its own edges, and ending one without touching the others, keeps each run's fate its own. Care holds runs rather than ending them because her free time is a pause in the work, not a verdict on it.
+
+## #165
+A safe word means this is too much: runs carrying on would talk over it, and failing work nobody stopped would put a price on using it. Pausing the others keeps their work and their places without running past the stop, and a pause is not a stall, so the left-behind checks skip it. One resume for every paused run keeps the witness from restarting them one by one, and queuing each paused run's next turn before any new claim lets the work that was interrupted finish first.
+
+## #166
+No estimate of a turn's cost has been measured, so a reserve would be an invented number; an overrun bounded by the turns in flight, and shown, is honest where a reserve would only look careful. Wraps bill planning so the run that found the line empty can still record where it stands without spending further past the cap.
+
+## #167
+The queue move and its note are already the record of a finish, read where the task is read; a letter saying the same thing only wakes her chat to read it twice. The platform cannot tell a finished note from a question without judging what a letter says, which nothing in the house does, so the guard is the prompt, and a note sent against it is treated honestly as the ordinary letter it is.
+
+## #168
+Several runs each writing to her chat would wake her for every letter, under guards made for one conversation's pace. Holding a run's letters and releasing them together when the line goes quiet, or after a bound, turns a burst into one wake, and the bound keeps a real question from waiting on a long chain of turns. Recording the hold at send makes it durable through a restart, and keeping every guard on the one per-tick evaluation, applied to the combined set by origin, means no carrier, retry or restart can deliver a work letter around quiet hours, spacing or the hourly backstop. #74 is kept exactly because one run can write two unrelated letters, and an answer to two threads cannot be split honestly.
+
+## #169
+A view that reads one running run would show two runs as one, or one task's earlier run as its later one, and a lever that acts on the line's one run would act on the wrong run. Naming each run by its id wherever it is shown or acted on is what keeps several apart. Replaying old streams as the one run they were keeps the history whole and the deploy quiet.
