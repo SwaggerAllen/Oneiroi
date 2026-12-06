@@ -615,6 +615,8 @@ export function queueRoutes(base: string) {
       outcome: string;
       template?: string;
       owner?: string;
+      /** Holders for the template's roles (sunna#150): author, witness, peer, builder → an assignee; a role left out resolves by default. */
+      roles?: Record<string, string>;
       slots?: Record<string, string>;
       start_layer?: number;
       links?: string[];

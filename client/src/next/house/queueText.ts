@@ -187,6 +187,57 @@ export const ROLE_WORDS: Record<string, string> = {
   unknown: 'not known yet',
 };
 
+/** The roles a new task's form chooses holders for (sunna#150), in the order it asks. */
+export const OPENING_ROLES = ['author', 'peer', 'witness', 'builder'] as const;
+export type OpeningRole = (typeof OPENING_ROLES)[number];
+
+type Member = { assignee: string; kind: string; name: string; builder?: boolean };
+
+/** The roles a template's activities are held by: those with no member named, the task resolving them as it opens (sunna#150). */
+export function templateRoles(layers: { assignee?: string | null; role?: string | null }[][]): OpeningRole[] {
+  const used = new Set(layers.flat().filter((s) => !s.assignee && s.role).map((s) => s.role));
+  return OPENING_ROLES.filter((r) => used.has(r));
+}
+
+/**
+ * Who each role resolves to when nothing is chosen, as the server does
+ * (sunna#150, QueueTemplates.resolve): the author the owner; the witness
+ * the household's first witness; the reviewing resident the one resident
+ * other than the author, unknown when there are none or several; the
+ * builder the owner's attached Claude Code, unknown otherwise. The server
+ * resolves; this only names its default on the form.
+ */
+export function defaultHolders(members: Member[], owner: string): Record<OpeningRole, string> {
+  const others = members.filter((m) => m.kind === 'resident' && m.assignee !== owner);
+  const own = members.find((m) => m.assignee === owner);
+  return {
+    author: owner,
+    peer: others.length === 1 ? others[0].assignee : 'unknown',
+    witness: members.find((m) => m.kind === 'witness')?.assignee ?? 'unknown',
+    builder: own && own.kind === 'resident' && own.builder ? `claude-code:${own.assignee.slice('resident:'.length)}` : 'unknown',
+  };
+}
+
+/** The holders a role may be given at opening: members for the author, residents other than the author to review, the witnesses, and attached Claude Codes or nobody yet to build. */
+export function openingChoices(role: OpeningRole, members: Member[], author: string): { value: string; label: string }[] {
+  switch (role) {
+    case 'author':
+      return members.map((m) => ({ value: m.assignee, label: m.name }));
+    case 'peer':
+      return members.filter((m) => m.kind === 'resident' && m.assignee !== author).map((m) => ({ value: m.assignee, label: m.name }));
+    case 'witness':
+      return members.filter((m) => m.kind === 'witness').map((m) => ({ value: m.assignee, label: m.name }));
+    case 'builder':
+      return [...holderChoices(members, 'implement').filter((c) => c.value !== 'unknown'), { value: 'unknown', label: 'nobody yet' }];
+  }
+}
+
+/** The roles a new task sends: only those changed from automatic (sunna#150); none when nothing changed. */
+export function chosenRoles(chosen: Partial<Record<OpeningRole, string>>): Record<string, string> | undefined {
+  const picked = Object.entries(chosen).filter(([role, v]) => role !== 'author' && v);
+  return picked.length ? Object.fromEntries(picked) : undefined;
+}
+
 /** The types offered when an activity is written; whatever else a task holds stays as it is. */
 export const TYPES = ['draft', 'review', 'decision-transfer', 'implement', 'deliver', 'promote-to-house', 'merge', 'send', 'publish', 'release'];
 

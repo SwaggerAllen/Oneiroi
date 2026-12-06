@@ -9,7 +9,7 @@ import { useAct } from '../settings/useAct';
 import { DocumentScreen } from './DocumentScreen';
 import { BackfillPanel } from './BackfillPanel';
 import { Backlog } from './Backlog';
-import { nameOf, since, slugify, type Names } from './queueText';
+import { chosenRoles, defaultHolders, nameOf, openingChoices, since, slugify, templateRoles, type Names, type OpeningRole } from './queueText';
 import { ActivityPage, NewActivityPage, TaskPage } from './TaskPage';
 import { TemplateActivity, TemplateEditor } from './TemplateEditor';
 import * as w from './work.css';
@@ -246,7 +246,7 @@ function Templates({ overview: q }: { overview: QueueOverview }) {
  * already under way starts at the layer it stands at, every earlier one
  * imported done with its links, and carrying no approvals.
  */
-function NewTask({ overview, citation, onBack }: { overview: QueueOverview; citation: string | null; onBack: () => void }) {
+export function NewTask({ overview, citation, onBack }: { overview: QueueOverview; citation: string | null; onBack: () => void }) {
   const { key: QUEUE, api: qa } = useQueueSpace();
   const nav = useWorkNav();
   const act = useAct();
@@ -263,6 +263,10 @@ function NewTask({ overview, citation, onBack }: { overview: QueueOverview; cita
   const [start, setStart] = useState('1');
   const [links, setLinks, clearLinks] = useDraft(draft('links'));
   const chosen = overview.templates.find((t) => t.name === template);
+  // Who holds what (sunna#150): empty is automatic, so only a change is sent.
+  const [owner, setOwner] = useState('');
+  const [held, setHeld] = useState<Partial<Record<OpeningRole, string>>>({});
+  const roles = templateRoles(chosen?.layers ?? []);
   const open = () =>
     void act.run(async () => {
       let p = project;
@@ -276,6 +280,8 @@ function NewTask({ overview, citation, onBack }: { overview: QueueOverview; cita
         title: title.trim(),
         outcome: outcome.trim(),
         template,
+        owner: roles.length && owner ? owner : undefined,
+        roles: roles.length ? chosenRoles(Object.fromEntries(roles.map((r) => [r, held[r] ?? '']))) : undefined,
         slots: design.trim() && as === 'design' ? { design: design.trim() } : undefined,
         start_layer: Number(start) > 1 ? Number(start) : undefined,
         links: [...(links.trim() ? links.split(/[\s,]+/).filter(Boolean) : []), ...(design.trim() && as === 'source' ? [design.trim()] : [])],
@@ -340,7 +346,61 @@ function NewTask({ overview, citation, onBack }: { overview: QueueOverview; cita
       </div>
       <Said said={act.said} />
     </Card>
+    {roles.length > 0 && (
+      <WhoHolds
+        members={overview.members}
+        me={overview.me}
+        roles={roles}
+        owner={owner}
+        held={held}
+        onOwner={(o) => {
+          setOwner(o);
+          // A reviewer who would now be the author goes back to automatic.
+          if (held.peer && held.peer === (o || overview.me)) setHeld({ ...held, peer: '' });
+        }}
+        onHeld={(r, v) => setHeld({ ...held, [r]: v })}
+      />
+    )}
     </>
+  );
+}
+
+const ROLE_LABELS: Record<OpeningRole, string> = { author: 'Author (the task owner)', peer: 'Reviewing resident', witness: 'Witness', builder: 'Builder' };
+
+/**
+ * Who holds what (sunna#150): one choice for each role the template's
+ * activities are held by, the owner (its author) always. Each starts
+ * Automatic, naming who the server resolves it to, and sends nothing
+ * unless changed; the server stays the authority, and its refusal shows
+ * on the line above.
+ */
+function WhoHolds({ members, me, roles, owner, held, onOwner, onHeld }: {
+  members: QueueOverview['members'];
+  me: string;
+  roles: OpeningRole[];
+  owner: string;
+  held: Partial<Record<OpeningRole, string>>;
+  onOwner: (owner: string) => void;
+  onHeld: (role: OpeningRole, holder: string) => void;
+}) {
+  const names: Names = { ...Object.fromEntries(members.map((m) => [m.assignee, m.name])), [me]: 'you' };
+  const author = owner || me;
+  const auto = defaultHolders(members, author);
+  const word = (a: string) => (a === 'unknown' ? 'nobody yet' : me.startsWith('resident:') && a === `claude-code:${me.slice('resident:'.length)}` ? 'your Claude Code' : nameOf(names, a));
+  const shown: OpeningRole[] = ['author', ...roles.filter((r) => r !== 'author')];
+  return (
+    <Card title="Who holds what">
+      {shown.map((r) => (
+        <Select key={r} label={ROLE_LABELS[r]} value={r === 'author' ? owner : (held[r] ?? '')} onChange={(v) => (r === 'author' ? onOwner(v) : onHeld(r, v))}>
+          <option value="">Automatic ({r === 'author' ? word(me) : word(auto[r])})</option>
+          {openingChoices(r, members, author).map((c) => (
+            <option key={c.value} value={c.value}>
+              {c.label}
+            </option>
+          ))}
+        </Select>
+      ))}
+    </Card>
   );
 }
 

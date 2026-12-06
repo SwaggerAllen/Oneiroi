@@ -17,6 +17,19 @@ export const ATask: Story = { parameters: at('task/1') };
 export const AnActivity: Story = { parameters: at('task/1/act/1.2') };
 export const NewActivity: Story = { parameters: at('task/1/new') };
 export const NewTask: Story = { parameters: at('new') };
+// Who holds what (sunna#150): a template held by roles, each choice Automatic until changed.
+const byRoles = {
+  name: 'doc-to-pr',
+  title: 'A document to a pull request',
+  defined_at: '2026-12-01T10:00:00Z',
+  layers: [
+    [{ name: 'Draft the behavior proposal', type: 'draft', role: 'author', artifact: 'design' }],
+    [{ name: 'Resident behavior review', type: 'review', role: 'peer', artifact: 'design' }],
+    [{ name: 'Final behavior review', type: 'review', role: 'witness', artifact: 'design' }],
+    [{ name: 'Implement with maintained docs', type: 'implement', role: 'builder', artifact: 'pr' }],
+  ],
+};
+export const NewTaskWhoHoldsWhat: Story = { parameters: at('new', { ...queueApi, queue: { ...overview, me: 'resident:r1', templates: [byRoles, ...overview.templates] } }) };
 export const ATemplate: Story = { parameters: at('template/essay') };
 export const ATemplateActivity: Story = { parameters: at('template/essay/act/2.1') };
 export const TheDocumentScreen: Story = { parameters: at('doc/house/rookery:doc/plans/week.md') };
