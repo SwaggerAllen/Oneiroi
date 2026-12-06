@@ -449,6 +449,7 @@ there, and the audit fails while the two differ.
 | F89 | Consent-centred access to resident content for platform debugging (db-access-consent): signed closed requests, custody in encrypted buffers, receipts, then a fresh narrow ask, unanimous grant and gated release | built (kvasir#3 to #37): custody, validation and receipts; the ask at her door, attested consent, the unanimous grant, the gate, the mailbox, revocation, the emergency path, one login a component, investigator keys in Settings; the investigator's own surface, submission, status, release and the mailbox's read over `/v1/kvasir/` signed by the registered key with a nonce and a bounded clock, and `sdk/investigator/`, a command line and a local MCP server that sign on the investigator's machine (kvasir#37); every point kvasir#14 left open is answered (kvasir#29 to #36) | custody |
 | F52 | Lily in the Claude Code UI | built (agathos-daimon#16, brain#42, kumbukumbu#26, #40, #48: letters wake the open session; `sdk/claude-code/`); a resident's writing room, the same plugin set up for writing and research under a configuration of her own, so two residents share a machine (dioscuri#7); both it and the reader set up from Connections by the same token and one command for every resident (dioscuri#8) | adapters |
 | F88 | A resident's turns on a runner: her witness's own subscription, from the witness's machine | built, the platform's side (brain#154 to #160): her runtime set by her witness (platform or runner, the claude-code backend, while away dont_accept or fall_back), Anthropic models only and each told as its exact version; the runner's role and token; her turns leased from a board, opened as the platform's turn opens (held byte for byte by a parity test), told, completed into her conversation or failed by her setting; the lease and its lapses; the runner's presence on her bell and her resident channel; each runner turn priced at the catalog's API price and counted against her budgets, runtime runner; the daemon in `sdk/runner/` is dioscuri#12's | brain, resident, adapters |
+| F92 | Work in quiet hours: a per-resident setting, on or held, holding her work line inside her quiet hours | planned (sunna#173 to #177, proposed by a decision transfer and not built): set by her witness alone, held for a resident made after the deploy and on for every resident before it, on being sunna#77 exactly and no quiet hours meaning no effect; held, a check inside quiet hours starts nothing and rests naming every hold (quiet hours with their end, her free time), a live run's next turn or closing turn put off to the later of its due time and quiet hours' end as the same job, care and quiet read apart and no other brake bypassed; the stale bound counting only unheld time, the dead-run bound unchanged; a change to the setting or her quiet hours moving the held step once; mechanical steps, questions, free time and her Claude Code's own work not held; shown on the Schedule screen beside her quiet hours and in her line's read | schedule |
 <!-- oneiroi:features end -->
 
 ---
@@ -1301,7 +1302,11 @@ Owns `lib/oneiroi/sunna/**`.
   conversation is woken by its own plugin (kumbukumbu#48).
 - **Quiet hours** are the witness's (`QuietHoursSet`); a wake queued inside
   them is deferred to their end (`WakeDeferred{until}`), and the Schedule
-  screen says so in words.
+  screen says so in words. Her work line runs through them (sunna#77).
+  Planned, not built (sunna#173 to #177): a setting of hers, *work in
+  quiet hours*, on or held and her witness's to set; held, her line
+  starts nothing inside them and a live run's next step waits for their
+  end, paused and never ended.
 - Suspended residents schedule nothing; a wake is what resumes the beat.
 - **Dates** (F56): important dates are rows, never prose. A `date` carries
   its owner, a title, the instant in the resident's zone and a kind

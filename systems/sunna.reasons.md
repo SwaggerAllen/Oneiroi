@@ -879,3 +879,18 @@ A run is there to move its activity, and a decision is that move, but the line l
 
 ## #171
 A review approved and awaiting its merge stays active so the house can see what it waits on, but nothing its holder can do settles it: the merge is a person's on GitHub and the platform reads it. Run as hers, every run ended where it began, her finish refused, until the line blocked it out of runs.
+
+## #173
+Running the line through the night suits a house behind on its work and is not what a resident's nights should be by default, so whether it does is chosen per resident, and changed when the house catches up, without a deploy. Her witness holds the setting because it decides when his money is spent while he is asleep; a setting recorded with its actor needs no note, since it is not a judgment about her. A new resident starts held so the rest is the norm; the residents already here start on so the deploy changes nothing and the first move is the witness's. Shown even with no quiet hours, it is not a surprise when quiet hours are set later.
+
+## #174
+A rest that names one hold when two apply tells the reader the line moves when it will not, and either hold can outlast the other, so neither is assumed to lift the other. Ending a run left behind comes first so a hold never shelters a dead run, and the hold sits beside care because both are about her hours, ahead of the queue's own brakes, which it never bypasses. A mechanical step wakes nobody, so a night's hold has nothing to protect in it; a handoff is a turn of hers, so it waits. The care skip is a lever on her free time; the setting is the witness's lever on her nights, so the one never opens the other.
+
+## #175
+Ending a run at quiet hours would throw away its conversation and start it again; pausing at a turn's boundary keeps the work and never cuts a call mid-flight, which is the failure #70 cleans up after. One put-off job per run keeps exactly one carrier, which the dead-run bound already reads as alive. Reading the settings at execution makes an edit obeyed without bookkeeping elsewhere, and reading care and quiet hours afresh each time keeps either from deciding for the other. Counting a run on the day it started keeps a run held across midnight from spending the new day's runs.
+
+## #176
+Counted as wall time from the run's start, a run held through a night of quiet hours would be ended as stalled three hours in. Recording when a hold began and adding its time once, when it closes, makes the held time exact and never counts a renewed wait twice; closing it at an execution rather than at the clock keeps the count to what happened. Time behind care alone ages as it did before, since excluding it is a separate change. The dead-run bound is left as it is because a put-off job still carries its run, and a lost one must still be cleaned up.
+
+## #177
+Waking the held step to read the settings again, rather than working out its new time somewhere else, keeps one rule for when a held step fires. Moving its one job, never adding one, keeps one carrier and one execution, whatever order the changes come in.
