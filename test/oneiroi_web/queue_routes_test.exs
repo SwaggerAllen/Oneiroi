@@ -301,6 +301,65 @@ defmodule OneiroiWeb.QueueRoutesTest do
     assert meaning =~ "#{n}.2 is alone in its layer already: "
   end
 
+  # sunna#178: a question passed to a witness, by route; its refusal
+  # names the check, and the page shows her note.
+  test "a question is routed by its resident answerer; the page carries her note", ctx do
+    h = ctx.account.id
+    lily = "resident:#{ctx.lily.id}"
+    witness = "witness:#{ctx.account.id}"
+    :ok = Oneiroi.Sunna.queue_open_project(h, %{slug: "r", name: "R"}, ctx.lily_actor)
+
+    {:ok, n} =
+      Oneiroi.Sunna.queue_open_task(
+        h,
+        %{
+          project: "r",
+          slug: "t",
+          title: "T",
+          outcome: "done",
+          layers: [[%{name: "Draft", type: "draft", assignee: lily}]]
+        },
+        ctx.lily_actor
+      )
+
+    {:ok, q} =
+      Oneiroi.Sunna.queue_add_question(
+        h,
+        n,
+        %{asks: "#{n}.1", answerer: lily, decision: "Ship it?"},
+        ctx.lily_actor
+      )
+
+    path = "/v1/household/queue/tasks/#{n}/activities/#{q}/route"
+
+    # He is not its answerer, so he does not route it.
+    assert %{"error" => %{"site" => "sunna_queue_question_route_not_answerer"}} =
+             ctx.conn
+             |> post(path, %{assignee: witness, note: "mine"})
+             |> json_response(422)
+
+    :ok =
+      Oneiroi.Sunna.queue_route_question(
+        h,
+        n,
+        q,
+        witness,
+        "His release; I recommend yes.",
+        ctx.lily_actor
+      )
+
+    page = ctx.conn |> get("/v1/household/queue/tasks/#{n}") |> json_response(200)
+    assert_schema(page, "QueueTaskPage", OneiroiWeb.ApiSpec.spec())
+
+    routed = page["layers"] |> List.flatten() |> Enum.find(&(&1["act_id"] == q))
+
+    assert %{
+             "assignee" => ^witness,
+             "routed" => %{"from" => ^lily, "note" => "His release; I recommend yes."}
+           } =
+             routed
+  end
+
   test "set up, a task opened from doc-to-pr, its review decided, and his bell", ctx do
     conn = ctx.conn
     lily = "resident:#{ctx.lily.id}"

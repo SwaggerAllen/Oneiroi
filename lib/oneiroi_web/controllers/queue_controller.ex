@@ -559,6 +559,10 @@ defmodule OneiroiWeb.QueueController do
   defp apply_move("assign", p, {h, n, act}, a),
     do: Sunna.queue_assign(h, n, act, p["assignee"], blank(p["note"]), a)
 
+  # A question passed by its resident answerer to a witness (sunna#178).
+  defp apply_move("route", p, {h, n, act}, a),
+    do: Sunna.queue_route_question(h, n, act, blank(p["assignee"]), p["note"], a)
+
   defp apply_move("attach_pr", p, {h, n, act}, a),
     do: Brain.queue_attach_pr(h, n, act, blank(p["artifact"]), a)
 
@@ -674,6 +678,7 @@ defmodule OneiroiWeb.QueueController do
         :updated_at
       ])
       |> Map.put(:gated, a.type in QueueGraph.gated_types())
+      |> Map.put(:routed, Sunna.queue_routed(a))
 
   defp history(h),
     do: Map.take(h, [:act_id, :what, :outcome, :pin, :note, :actor_kind, :actor_id, :at])
