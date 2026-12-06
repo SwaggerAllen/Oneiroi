@@ -6,7 +6,7 @@ import type { QueueActivity, QueueEditEntry, QueueMove, QueueOverview, QueueTask
 import { Confirm, Field, Said, Select, TextArea } from '../settings/common';
 import * as css from '../settings/settings.css';
 import { useAct } from '../settings/useAct';
-import { actName, documentRows, outOfRuns, runNowLine, drawLayers, forkNote, fromLine, GATED, glyph, isPrCitation, LETS, holderChoices, mayAsk, nameOf, pin, prReviewsAfter, questionsFor, stepWords, rearranged, replacedDocument, roleChoices, since, takesPr, TYPES, wantsPr, type DrawnLayer, type Names } from './queueText';
+import { actName, documentRows, outOfRuns, runNowLine, drawLayers, forkNote, fromLine, GATED, glyph, isPrCitation, LETS, holderChoices, mayAsk, nameOf, pin, preferredAnswerer, prReviewsAfter, questionsFor, stepWords, rearranged, replacedDocument, roleChoices, since, takesPr, TYPES, wantsPr, type DrawnLayer, type Names } from './queueText';
 import { OwnLayerMove, ReopenFinished } from './OwnLayer';
 import { AttachPr, MergeWaiting } from './AttachPr';
 import { AnswerQuestion, AskQuestion, Lineage, NoteTask, QuestionsBeside } from './Questions';
@@ -410,6 +410,10 @@ export function ActivityPage({ number, actId, names, overview }: { number: numbe
               onAnswerChange={setAnswer}
               onAnswer={(text) => void answering.run(() => qa.queueMove(number, a.act_id, 'finish', { note: text }).then(() => (setAnswer(''), `${a.act_id} is answered; the answer goes back to ${a.asks ?? 'the step that asked'}.`)), QUEUE)}
               onTakeOver={() => void answering.run(() => qa.queueMove(number, a.act_id, 'assign', { assignee: overview.me, note: 'to answer it myself' }).then(() => `${a.act_id} is yours to answer.`), QUEUE)}
+              // A resident answerer passes it to a witness (sunna#178); he sees her note.
+              witnesses={a.assignee.startsWith('resident:') ? overview.members.filter((m) => m.kind === 'witness') : []}
+              onPass={(witness, note) => void answering.run(() => qa.queueMove(number, a.act_id, 'route', { assignee: witness, note }).then(() => `${a.act_id} is with ${nameOf(names, witness)} now.`), QUEUE)}
+              routed={a.routed ? { by: nameOf(names, a.routed.from), note: a.routed.note } : null}
             />
             <Said said={answering.said} />
           </>
@@ -423,6 +427,7 @@ export function ActivityPage({ number, actId, names, overview }: { number: numbe
           {mayAsk(a, task, overview.me) && (
             <AskQuestion
               members={overview.members}
+              preferred={preferredAnswerer(a.assignee, task.owner, overview.members)}
               busy={ask.busy}
               onAsk={(answerer, decision) => void ask.run(() => qa.queueQuestion(number, a.act_id, answerer, decision).then((r) => `Asked as ${r.act}, beside ${a.act_id}.`), QUEUE)}
             />

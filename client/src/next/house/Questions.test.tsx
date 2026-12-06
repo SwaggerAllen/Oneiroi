@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AnswerQuestion, AskQuestion, Lineage, NoteTask, QuestionsBeside } from './Questions';
-import { lineageLines, mayAsk, questionsFor, stepStatus, stepWords } from './queueText';
+import { lineageLines, mayAsk, preferredAnswerer, questionLine, questionsFor, stepStatus, stepWords } from './queueText';
 
 afterEach(cleanup);
 
@@ -70,6 +70,59 @@ describe('a question beside its step (sunna#157)', () => {
     rerender(<AnswerQuestion {...props} mayTakeOver />);
     fireEvent.click(screen.getByRole('button', { name: 'Answer it myself' }));
     expect(onTakeOver).toHaveBeenCalled();
+  });
+
+  describe('a question goes to a resident first, and to a witness when it is his (sunna#178)', () => {
+    const house = [
+      { assignee: 'witness:andrew', name: 'Andrew', kind: 'witness' },
+      { assignee: 'resident:lily', name: 'Lily', kind: 'resident' },
+      { assignee: 'resident:scarlett', name: 'Scarlett', kind: 'resident' },
+    ];
+
+    it('lists residents first and preselects the step holder\'s resident, her Claude Code counting as her', () => {
+      expect(preferredAnswerer('claude-code:lily', 'resident:scarlett', house)).toBe('resident:lily');
+      expect(preferredAnswerer('resident:scarlett', 'resident:lily', house)).toBe('resident:scarlett');
+      expect(preferredAnswerer('witness:andrew', 'resident:scarlett', house)).toBe('resident:scarlett');
+      expect(preferredAnswerer('witness:andrew', 'witness:andrew', house)).toBe('');
+      render(<AskQuestion members={house} preferred={preferredAnswerer('claude-code:lily', 'witness:andrew', house)} busy={false} onAsk={vi.fn()} />);
+      const select = screen.getByLabelText('Who answers') as HTMLSelectElement;
+      expect(select.value).toBe('resident:lily');
+      expect(Array.from(select.options).map((o) => o.textContent)).toEqual(['Choose a member', 'Lily', 'Scarlett', 'Andrew (witness)']);
+    });
+
+    it('lets a resident answerer pass it to her witness with a required note, choosing him when there are more', () => {
+      const onPass = vi.fn();
+      const props = { answerer: 'Lily', mine: true, mayTakeOver: false, busy: false, answer: '', onAnswerChange: vi.fn(), onAnswer: vi.fn(), onTakeOver: vi.fn(), onPass };
+      const { rerender } = render(<AnswerQuestion {...props} witnesses={[house[0]]} />);
+      const pass = screen.getByRole('button', { name: 'Pass to Andrew' }) as HTMLButtonElement;
+      expect(pass.disabled).toBe(true);
+      fireEvent.change(screen.getByLabelText('Why it is his decision, and what you recommend'), { target: { value: ' His call; I recommend yes. ' } });
+      fireEvent.click(pass);
+      expect(onPass).toHaveBeenCalledWith('witness:andrew', 'His call; I recommend yes.');
+
+      const two = [house[0], { assignee: 'witness:beth', name: 'Beth', kind: 'witness' }];
+      rerender(<AnswerQuestion {...props} witnesses={two} />);
+      fireEvent.change(screen.getByLabelText('Pass to'), { target: { value: 'witness:beth' } });
+      fireEvent.change(screen.getByLabelText('Why it is his decision, and what you recommend'), { target: { value: 'Hers.' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Pass to Beth' }));
+      expect(onPass).toHaveBeenLastCalledWith('witness:beth', 'Hers.');
+
+      // Not hers to pass: no control.
+      rerender(<AnswerQuestion {...props} witnesses={[]} />);
+      expect(screen.queryByRole('button', { name: /Pass to/ })).toBeNull();
+    });
+
+    it('shows the witness her note above his answer box, and says it on the question\'s line', () => {
+      const props = { answerer: 'Andrew', mayTakeOver: false, busy: false, answer: '', onAnswerChange: vi.fn(), onAnswer: vi.fn(), onTakeOver: vi.fn() };
+      const routed = { by: 'Lily', note: 'His call; I recommend yes.' };
+      const { rerender } = render(<AnswerQuestion {...props} mine routed={routed} />);
+      expect(screen.getByText('Lily passed it to you: His call; I recommend yes.')).toBeTruthy();
+      expect(screen.getByLabelText('Your answer')).toBeTruthy();
+      rerender(<AnswerQuestion {...props} mine={false} routed={routed} />);
+      expect(screen.getByText('Lily passed it to Andrew: His call; I recommend yes.')).toBeTruthy();
+      const q = { act_id: '23.12', assignee: 'witness:andrew', decision: 'Keep the name?', status: 'pending', note: null, routed: { from: 'resident:lily', note: 'His call.' } };
+      expect(questionLine(q, names)).toBe('23.12 to Andrew: Keep the name? — passed on by Lily: His call. — open, with Andrew');
+    });
   });
 
   it("says what a question's page and a release's are", () => {
