@@ -452,6 +452,15 @@ defmodule Oneiroi.Sunna do
   @spec work_stopped(String.t()) :: map() | nil
   defexport(work_stopped(resident_id), do: WorkLoop.stopped(resident_id))
 
+  @doc """
+  Her live work runs, oldest first (sunna#169): each a map of `run_id`
+  (its conversation key), `key`, `household` (the queue's key), `task`,
+  `act`, `space` (`house` or `succession:<slug>-<episode>`), `since` and
+  `state` (`:running` or `:paused`).
+  """
+  @spec work_runs(String.t()) :: [map()]
+  defexport(work_runs(resident_id), do: WorkLoop.runs(resident_id))
+
   @doc "The work line: what runs, why it rests, and its runs (sunna#33, #102); both parties' read."
   @spec work_line(String.t()) :: map()
   defexport(work_line(resident_id), do: WorkLoop.line(resident_id))

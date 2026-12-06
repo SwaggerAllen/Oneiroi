@@ -198,6 +198,57 @@ defmodule Oneiroi.Sunna.WorkLoop do
     |> Map.merge(line_state(state))
   end
 
+  @doc """
+  Her live work runs, oldest first (sunna#169): each by its run id, which
+  is its conversation key, with its queue space and task, its activity,
+  since when it runs and whether it is running or paused (sunna#165).
+  """
+  def runs(resident_id) do
+    case Scope.resident(resident_id, fn -> Store.work_line() end) do
+      %{running_act: act, running_key: key} = s when is_binary(act) and is_binary(key) ->
+        [
+          %{
+            run_id: key,
+            key: key,
+            household: s.running_household,
+            task: s.running_task,
+            act: act,
+            space: space(resident_id, s.running_household),
+            since: s.running_since,
+            state: :running
+          }
+        ]
+
+      _none ->
+        []
+    end
+  end
+
+  @doc """
+  A queue key as a run names its space (sunna#163, kumbukumbu#136): `house`
+  for her household's queue, `succession:<her slug>-<episode>` for a
+  succession workspace's, the key itself for anything else.
+  """
+  def space(resident_id, key) when is_binary(key) do
+    case Oneiroi.Gaia.resident_household(resident_id) do
+      %{id: ^key} -> "house"
+      _other -> succession_space(key)
+    end
+  end
+
+  def space(_resident_id, key), do: key
+
+  defp succession_space(key) do
+    with {:ok, _uuid} <- Ecto.UUID.cast(key),
+         %{kind: "succession", episode: episode, resident_id: owner} <-
+           Oneiroi.Gaia.workspace(key),
+         {:ok, %{slug: slug}} when is_binary(slug) <- AgathosDaimon.fetch(owner) do
+      "succession:#{slug}-#{episode}"
+    else
+      _other -> key
+    end
+  end
+
   defp line_state(nil),
     do: %{
       running_since: nil,

@@ -361,6 +361,28 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     assert %{running_act: nil} = Sunna.work_line(ctx.id)
   end
 
+  # sunna#169: her live runs, each by its run id, for the letters' routing.
+  test "work_runs lists her live runs by run id, the conversation's key", ctx do
+    assert [] = Sunna.work_runs(ctx.id)
+    key = started(ctx)
+    act = ctx.act
+    h = ctx.h
+    n = ctx.n
+
+    assert [
+             %{
+               run_id: ^key,
+               key: ^key,
+               household: ^h,
+               task: ^n,
+               act: ^act,
+               space: "house",
+               state: :running,
+               since: %DateTime{}
+             }
+           ] = Sunna.work_runs(ctx.id)
+  end
+
   test "work_list reads her line: what runs or why it rests, and its runs", ctx do
     turn = %{resident_id: ctx.id, session_key: "k", turn_ref: "t", resident: ctx.me}
     assert Tools.run("work_list", "{}", turn) =~ "Your line has not run yet. Runs today: 0 of"
