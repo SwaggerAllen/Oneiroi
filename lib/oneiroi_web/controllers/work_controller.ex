@@ -63,9 +63,34 @@ defmodule OneiroiWeb.WorkController do
     end
   end
 
+  operation(:parallel,
+    summary:
+      "Set her N (sunna#162): how many of her activities her work line runs at once; the witness's, with a note; refused above the platform's ceiling (`sunna_work_parallel_above_ceiling`) or her household's M (`sunna_work_parallel_above_household`). Answers her N and its limits",
+    parameters: [id: [in: :path, type: :string]],
+    request_body:
+      {"N and the note", "application/json",
+       %Schema{
+         type: :object,
+         required: [:n, :note],
+         properties: %{n: %Schema{type: :integer, minimum: 1}, note: %Schema{type: :string}}
+       }},
+    responses: [
+      ok:
+        {"her N and its limits", "application/json",
+         %Reference{"$ref": "#/components/schemas/WorkParallel"}}
+    ]
+  )
+
+  def parallel(conn, %{"id" => id} = params) do
+    case Sunna.work_set_parallel(id, params["n"], params["note"], actor(conn)) do
+      {:ok, parallel} -> json(conn, parallel)
+      {:error, e} -> error(conn, 422, e)
+    end
+  end
+
   operation(:resume,
     summary:
-      "Take up her work line after a stopped run (sunna#109): the stop rests it until resumed; the witness's, with a note",
+      "Take up her work line after a stopped run (sunna#109): the stop rests it until resumed, and every run it paused is taken up with it (sunna#165); the witness's, with a note",
     parameters: [id: [in: :path, type: :string]],
     request_body:
       {"the note", "application/json",

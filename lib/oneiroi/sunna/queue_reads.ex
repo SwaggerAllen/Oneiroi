@@ -801,30 +801,42 @@ defmodule Oneiroi.Sunna.QueueReads do
           uniq: true,
           do: id
 
-    if ids == [],
-      do: %{},
-      else:
-        Repo.all(from(q in Oneiroi.Sunna.Store.WorkLine, where: q.resident_id in ^ids))
-        |> Map.new(&{&1.resident_id, &1})
+    if ids == [] do
+      %{}
+    else
+      runs =
+        Repo.all(from(r in Oneiroi.Sunna.Store.WorkRun, where: r.resident_id in ^ids))
+        |> Enum.group_by(& &1.resident_id)
+
+      Repo.all(from(q in Oneiroi.Sunna.Store.WorkLine, where: q.resident_id in ^ids))
+      |> Map.new(
+        &{&1.resident_id,
+         {&1, Enum.sort_by(Map.get(runs, &1.resident_id, []), fn r -> r.seq end)}}
+      )
+    end
   end
 
   defp resident_of(assignee), do: Assignee.resident_id(assignee)
 
-  # A card's line: running this step (and since when), running another,
-  # or resting with its reason; nil for a witness's step.
+  # A card's line: running this step (and since when, by its run,
+  # sunna#169), running others, or resting with its reason; nil for a
+  # witness's step.
   defp line_of(a, lines) do
     case lines[resident_of(a.assignee)] do
       nil ->
         nil
 
-      %{running_act: act, running_since: since} when act == a.act_id ->
-        %{state: "running", since: since}
+      {q, runs} ->
+        case Enum.find(runs, &(&1.household == a.household_id and &1.act == a.act_id)) do
+          %{} = run ->
+            %{state: "running", since: run.since, run_id: run.run_id}
 
-      %{running_act: act} when is_binary(act) ->
-        %{state: "busy", other: act}
+          nil when runs != [] ->
+            %{state: "busy", other: hd(runs).act}
 
-      q ->
-        %{state: "resting", reason: q.rested_reason, since: q.rested_at}
+          nil ->
+            %{state: "resting", reason: q.rested_reason, since: q.rested_at}
+        end
     end
   end
 end

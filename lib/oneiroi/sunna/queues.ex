@@ -590,6 +590,23 @@ defmodule Oneiroi.Sunna.Queues do
         note: note
       })
 
+  @doc """
+  Sets the household's M (sunna#162): the most work runs live at once
+  across its residents; nil unsets it. The platform's billing alone, with
+  a note; lowering it ends no run.
+  """
+  def set_household_runs(household_id, runs, note, %Actor{} = actor) do
+    command = %C.SetHouseholdRuns{
+      actor: actor,
+      at: Clock.now(),
+      id: household_id,
+      runs: runs,
+      note: note
+    }
+
+    with {:ok, _} <- QueueRouter.dispatch_sited(command), do: :ok
+  end
+
   @doc "Lets the house queue run again (sunna#94); each resident's line checks at once."
   def resume(household_id, note, %Actor{} = actor) do
     with :ok <-

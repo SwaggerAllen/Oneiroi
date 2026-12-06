@@ -254,6 +254,13 @@ defmodule Oneiroi.Sunna.Events.Queue do
     use Oneiroi.Event, version: 1, decision: true, fields: [:id]
   end
 
+  defmodule HouseholdRunsSet do
+    # The household's M (sunna#162): the most work runs live at once across
+    # its residents, set by the platform's billing alone, with a note; nil
+    # unsets it, which is no household limit beyond each resident's N.
+    use Oneiroi.Event, version: 1, decision: true, fields: [:id, :runs]
+  end
+
   # The backlog (sunna#103): a numbered batch made, with an optional name.
   defmodule BatchMade do
     use Oneiroi.Event, version: 1, fields: [:id, :number, :name]

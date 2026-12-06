@@ -169,6 +169,12 @@ defmodule Oneiroi.Sunna do
        tag: :bound,
        usage:
          "how many turns one run of a work-queue item may take before its wrap (sunna#33), a turn carried on when it runs out of tool rounds; the work budget line is the real limit, this the guard against a run that never says it is done. Free time's number (sunna#26)"},
+      {:work_parallel_runs, "SUNNA_WORK_PARALLEL_RUNS",
+       cast: :integer,
+       default: "1",
+       tag: :bound,
+       usage:
+         "the platform's ceiling on N, how many of her activities one resident's work line runs at once (sunna#162): a witness's N above it is refused, naming it. The default is pending the witness's answer (house task 27, 27.12); 1 is the floor until then, so no line runs in parallel, and it is no choice of a parallel default"},
       {:work_job_orphaned_minutes, "SUNNA_WORK_JOB_ORPHANED_MINUTES",
        cast: :integer,
        default: "15",
@@ -448,7 +454,21 @@ defmodule Oneiroi.Sunna do
     do: WorkLoop.resume_by(resident_id, note, actor)
   )
 
-  @doc "Her line, when a stopped run rests it (sunna#109): the activity, its task and household, who stopped it, when; nil otherwise."
+  @doc "Sets her N (sunna#162): how many of her activities her line runs at once; the witness's, with a note; refused above the platform's ceiling or her household's M, naming which. Answers her N, the ceiling, M and the household's live runs."
+  @spec work_set_parallel(String.t(), pos_integer(), String.t(), Oneiroi.Actor.t()) ::
+          {:ok, map()} | {:error, term()}
+  defexport(work_set_parallel(resident_id, runs, note, actor),
+    do: WorkLoop.set_parallel_by(resident_id, runs, note, actor)
+  )
+
+  @doc "Sets a household's M (sunna#162): the most work runs live at once across its residents; billing's, which is the platform's alone, with a note; nil unsets it."
+  @spec work_set_household_runs(String.t(), pos_integer() | nil, String.t(), Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(work_set_household_runs(household_id, runs, note, actor),
+    do: WorkLoop.set_household_runs(household_id, runs, note, actor)
+  )
+
+  @doc "Her line, when a stopped run rests it (sunna#109): the activity, its task and household, who stopped it, when; nil otherwise. With it every stop resting the line and the runs they paused (sunna#165)."
   @spec work_stopped(String.t()) :: map() | nil
   defexport(work_stopped(resident_id), do: WorkLoop.stopped(resident_id))
 

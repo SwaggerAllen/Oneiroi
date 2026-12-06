@@ -119,12 +119,48 @@ defmodule Oneiroi.Sunna.Commands do
 
   # A run of a house queue activity on her work line (sunna#86): the
   # household, the task and the activity, in its conversation, on her day.
+  # A run's claim (sunna#162, #163): its run id and what it runs, with
+  # what the claim is held to, read at the command's edge: the platform's
+  # ceiling on N, the day's cap, and the household's M and its live runs,
+  # counted under the household's lock.
   defmodule StartActivityRun do
-    use Oneiroi.Command, fields: [:id, :household, :task, :act, :session_key, :day]
+    use Oneiroi.Command,
+      fields: [
+        :id,
+        :run_id,
+        :household,
+        :task,
+        :act,
+        :session_key,
+        :day,
+        :ceiling,
+        :day_cap,
+        :household_max,
+        :household_live
+      ]
   end
 
+  # A run's end, by its run id (sunna#163); by its activity (and queue)
+  # where the caller holds no run id, as a review's decision does (sunna#170).
   defmodule EndActivityRun do
-    use Oneiroi.Command, fields: [:id, :act, :stopped, :cut, :moved, :stopped_by]
+    use Oneiroi.Command,
+      fields: [:id, :run_id, :household, :act, :stopped, :cut, :moved, :stopped_by]
+  end
+
+  # A live run's turn begun (sunna#163): nothing unless the run is live.
+  defmodule TurnActivityRun do
+    use Oneiroi.Command, fields: [:id, :run_id, :turn]
+  end
+
+  # The turn a paused run waits to take (sunna#165): nothing unless paused.
+  defmodule HoldActivityRun do
+    use Oneiroi.Command, fields: [:id, :run_id, :turn]
+  end
+
+  # Her N (sunna#162): the witness's, with a note, held to the platform's
+  # ceiling and her household's M, read at the command's edge.
+  defmodule SetWorkParallel do
+    use Oneiroi.Command, fields: [:id, :runs, :ceiling, :household_max], decision: true
   end
 
   defmodule ResetWorkRuns do

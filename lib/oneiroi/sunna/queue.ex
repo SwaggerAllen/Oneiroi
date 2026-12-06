@@ -210,6 +210,19 @@ defmodule Oneiroi.Sunna.Queue do
   def execute(%__MODULE__{}, %C.PauseQueue{}),
     do: {:error, Error.new(:sunna_queue_not_yours, :sunna_queue_pause_witness_only)}
 
+  # The household's M (sunna#162): billing's, which is the platform's
+  # alone, never a witness's or a resident's; a whole number of runs, or
+  # nil to unset it.
+  def execute(%__MODULE__{}, %C.SetHouseholdRuns{actor: %{kind: :platform}, runs: runs} = c)
+      when is_nil(runs) or (is_integer(runs) and runs >= 1),
+      do: %E.HouseholdRunsSet{actor: c.actor, at: c.at, id: c.id, runs: runs, note: c.note}
+
+  def execute(%__MODULE__{}, %C.SetHouseholdRuns{actor: %{kind: :platform}}),
+    do: {:error, Error.new(:sunna_work_invalid, :sunna_queue_household_runs_invalid)}
+
+  def execute(%__MODULE__{}, %C.SetHouseholdRuns{}),
+    do: {:error, Error.new(:sunna_queue_not_yours, :sunna_queue_household_runs_platform_only)}
+
   def execute(%__MODULE__{}, %C.ResumeQueue{}),
     do: {:error, Error.new(:sunna_queue_not_yours, :sunna_queue_resume_witness_only)}
 
@@ -248,6 +261,7 @@ defmodule Oneiroi.Sunna.Queue do
 
   def apply(%__MODULE__{} = s, %E.QueuePaused{}), do: %{s | paused: true}
   def apply(%__MODULE__{} = s, %E.QueueResumed{}), do: %{s | paused: false}
+  def apply(%__MODULE__{} = s, %E.HouseholdRunsSet{}), do: s
 
   defp numbered(s, n, project, slug),
     do: %{

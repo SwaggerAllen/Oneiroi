@@ -155,6 +155,14 @@ defmodule Oneiroi.Brain.Tools.Schedule do
     line_state(q) <> " " <> runs <> cut
   end
 
+  # Each live run apart (sunna#169): one says it as it always has.
+  defp line_state(%{runs: [_, _ | _] = runs}),
+    do:
+      "Your line is running " <>
+        Enum.map_join(runs, "; ", fn r ->
+          "activity #{r.act} of task ##{r.task} (#{r.title}#{if r.state == :paused, do: ", paused"})"
+        end) <> "."
+
   defp line_state(%{running_act: act, running_task: task}) when is_binary(act),
     do: "Your line is running activity #{act} of task ##{task}."
 

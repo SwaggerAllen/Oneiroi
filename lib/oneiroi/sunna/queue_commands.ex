@@ -220,6 +220,11 @@ defmodule Oneiroi.Sunna.QueueCommands do
     use Oneiroi.Command, fields: [:id], decision: true
   end
 
+  # The household's M (sunna#162): the platform's billing alone.
+  defmodule SetHouseholdRuns do
+    use Oneiroi.Command, fields: [:id, :runs], decision: true
+  end
+
   defmodule MakeBatch do
     use Oneiroi.Command, fields: [:id, :name], bounds: [name: 80]
   end

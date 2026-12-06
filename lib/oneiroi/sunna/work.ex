@@ -1,10 +1,11 @@
 defmodule Oneiroi.Sunna.Work do
   @moduledoc """
-  The work line's aggregate, on `work-<resident_id>` (sunna#33, #86): a
-  house queue activity's run claimed and ended (one at a time, so two
-  checks cannot start two), the loop's rest and its reason, said once
-  per reason, and the witness's levers (the runs given back, the
-  free-time wait skipped).
+  The work line's aggregate, on `work-<resident_id>` (sunna#33, #86): her
+  live runs, each claimed once by its run id and ended once (sunna#162,
+  #163), paused by a stop on another and taken up by the resume
+  (sunna#165); the loop's rest and its reason, said once per reason; and
+  the witness's levers (her N, the runs given back, the free-time wait
+  skipped).
 
   The old work queue's items lived here too, until it retired (sunna#102):
   nothing records an item, an arm or an item run any more, and their
@@ -16,38 +17,130 @@ defmodule Oneiroi.Sunna.Work do
   alias Oneiroi.Sunna.Events
   alias Oneiroi.Sunna.WorkRest
 
-  defstruct rested: nil, running_act: nil
+  # `runs`: her live runs by run id (sunna#163, #169), each its queue's
+  # key, task, activity and state (`:running` or `:paused`, sunna#165);
+  # `parallel`: her N (sunna#162); `run_day` and `day_runs`: the day's
+  # runs, counted at each claim (sunna#163).
+  defstruct rested: nil, runs: %{}, parallel: 1, run_day: nil, day_runs: 0, seq: 0
 
-  # A house queue activity's run (sunna#86): a claim, only when nothing
-  # else runs on her line.
-  def execute(%__MODULE__{running_act: nil}, %Commands.StartActivityRun{} = c),
-    do: %Events.ActivityRunStarted{
-      actor: c.actor,
-      at: c.at,
-      id: c.id,
-      household: c.household,
-      task: c.task,
-      act: c.act,
-      session_key: c.session_key,
-      day: c.day
-    }
+  # A run's claim (sunna#162, #163): one command, refused by name when a
+  # live run of hers holds the activity or its task, when her N places
+  # are full, when her household's M are, or when the day's runs are
+  # spent. Her stream takes one command at a time, so of two racing
+  # claims one is refused; the household's count is taken under its lock
+  # at the command's edge (`WorkLoop`).
+  def execute(%__MODULE__{} = s, %Commands.StartActivityRun{} = c) do
+    cond do
+      Enum.any?(s.runs, fn {_id, r} -> r.household == c.household and r.act == c.act end) ->
+        {:error, Error.new(:sunna_work_claim_activity_live, :sunna_work_claim_activity_live)}
 
-  def execute(%__MODULE__{}, %Commands.StartActivityRun{}), do: []
+      Enum.any?(s.runs, fn {_id, r} -> r.household == c.household and r.task == c.task end) ->
+        {:error, Error.new(:sunna_work_claim_task_live, :sunna_work_claim_task_live)}
 
-  def execute(%__MODULE__{running_act: act}, %Commands.EndActivityRun{act: act} = c)
-      when not is_nil(act),
-      do: %Events.ActivityRunEnded{
-        actor: c.actor,
-        at: c.at,
-        id: c.id,
-        act: act,
-        stopped: c.stopped == true,
-        cut: c.cut == true,
-        moved: c.moved == true,
-        stopped_by: if(c.stopped == true, do: c.stopped_by && to_string(c.stopped_by))
-      }
+      map_size(s.runs) >= places(s, c.ceiling) ->
+        {:error, Error.new(:sunna_work_claim_runs_full, :sunna_work_claim_runs_full)}
 
-  def execute(%__MODULE__{}, %Commands.EndActivityRun{}), do: []
+      is_integer(c.household_max) and (c.household_live || 0) >= c.household_max ->
+        {:error,
+         Error.new(:sunna_work_claim_household_full, :sunna_work_claim_household_full,
+           household_max: c.household_max
+         )}
+
+      is_integer(c.day_cap) and s.run_day == c.day and s.day_runs >= c.day_cap ->
+        {:error, Error.new(:sunna_work_claim_day_spent, :sunna_work_claim_day_spent)}
+
+      true ->
+        %Events.ActivityRunStarted{
+          actor: c.actor,
+          at: c.at,
+          id: c.id,
+          run_id: c.run_id || c.session_key,
+          household: c.household,
+          task: c.task,
+          act: c.act,
+          session_key: c.session_key,
+          day: c.day
+        }
+    end
+  end
+
+  # A run's end (sunna#163): once. Named by its run id, or, where the
+  # caller holds none, by its activity (and queue); a second end of an
+  # ended run is nothing. A stop's end pauses every other running run of
+  # hers (sunna#165): the stopped run alone ends.
+  def execute(%__MODULE__{} = s, %Commands.EndActivityRun{} = c) do
+    case live(s, c) do
+      nil ->
+        []
+
+      {run_id, run} ->
+        ended = %Events.ActivityRunEnded{
+          actor: c.actor,
+          at: c.at,
+          id: c.id,
+          run_id: run_id,
+          act: run.act,
+          stopped: c.stopped == true,
+          cut: c.cut == true,
+          moved: c.moved == true,
+          stopped_by: if(c.stopped == true, do: c.stopped_by && to_string(c.stopped_by))
+        }
+
+        if c.stopped == true,
+          do: [ended | pauses(s, run_id, c)],
+          else: ended
+    end
+  end
+
+  # A live, running run's turn begun (sunna#163, brain#119).
+  def execute(%__MODULE__{runs: runs}, %Commands.TurnActivityRun{run_id: id} = c) do
+    case runs do
+      %{^id => %{state: :running}} ->
+        %Events.ActivityRunTurned{actor: c.actor, at: c.at, id: c.id, run_id: id, turn: c.turn}
+
+      _not_running ->
+        []
+    end
+  end
+
+  # The turn a paused run waits to take (sunna#165).
+  def execute(%__MODULE__{runs: runs}, %Commands.HoldActivityRun{run_id: id} = c) do
+    case runs do
+      %{^id => %{state: :paused}} ->
+        %Events.ActivityRunHeld{actor: c.actor, at: c.at, id: c.id, run_id: id, turn: c.turn}
+
+      _not_paused ->
+        []
+    end
+  end
+
+  # Her N (sunna#162): the witness's, a whole number of runs from 1, never
+  # above the platform's ceiling nor her household's M, each refused by
+  # name. Lowering it ends no live run.
+  def execute(%__MODULE__{}, %Commands.SetWorkParallel{actor: %{kind: :witness}} = c) do
+    cond do
+      not (is_integer(c.runs) and c.runs >= 1) ->
+        {:error, Error.new(:sunna_work_invalid, :sunna_work_parallel_invalid)}
+
+      is_integer(c.ceiling) and c.runs > c.ceiling ->
+        {:error,
+         Error.new(:sunna_work_parallel_above_ceiling, :sunna_work_parallel_above_ceiling,
+           ceiling: c.ceiling
+         )}
+
+      is_integer(c.household_max) and c.runs > c.household_max ->
+        {:error,
+         Error.new(:sunna_work_parallel_above_household, :sunna_work_parallel_above_household,
+           household_max: c.household_max
+         )}
+
+      true ->
+        %Events.WorkParallelSet{actor: c.actor, at: c.at, id: c.id, runs: c.runs, note: c.note}
+    end
+  end
+
+  def execute(%__MODULE__{}, %Commands.SetWorkParallel{}),
+    do: {:error, Error.new(:sunna_work_not_a_party, :sunna_work_parallel_witness_only)}
 
   # The day's runs given back (sunna#53): the witness's, with a note.
   def execute(%__MODULE__{}, %Commands.ResetWorkRuns{actor: %{kind: :witness}} = c),
@@ -91,10 +184,18 @@ defmodule Oneiroi.Sunna.Work do
   # note, and only while a stop rests it, read as the loop reads it
   # (`WorkRest.stopped?/1`, sunna#111): a line a stop rested under
   # earlier words was refused nothing and resumed nothing.
-  def execute(%__MODULE__{rested: rested}, %Commands.ResumeWork{actor: %{kind: kind}} = c)
+  # Every run the stop paused is taken up with it (sunna#165): there is no
+  # resume of one run alone.
+  def execute(%__MODULE__{rested: rested} = s, %Commands.ResumeWork{actor: %{kind: kind}} = c)
       when kind in [:witness, :resident] do
     if WorkRest.stopped?(rested),
-      do: %Events.WorkResumed{actor: c.actor, at: c.at, id: c.id, note: c.note},
+      do: [
+        %Events.WorkResumed{actor: c.actor, at: c.at, id: c.id, note: c.note}
+        | for(
+            {run_id, %{state: :paused}} <- oldest(s.runs),
+            do: %Events.ActivityRunResumed{actor: c.actor, at: c.at, id: c.id, run_id: run_id}
+          )
+      ],
       else: []
   end
 
@@ -129,22 +230,97 @@ defmodule Oneiroi.Sunna.Work do
 
   def apply(%__MODULE__{} = s, %Events.WorkRested{reason: reason}), do: %{s | rested: reason}
 
-  def apply(%__MODULE__{} = s, %Events.ActivityRunStarted{act: act}),
-    do: %{s | running_act: act, rested: nil}
-
-  def apply(%__MODULE__{} = s, %Events.ActivityRunEnded{} = e),
-    do: %{
-      s
-      | running_act: nil,
-        rested: if(e.stopped, do: WorkRest.text(:stopped), else: s.rested)
+  def apply(%__MODULE__{} = s, %Events.ActivityRunStarted{} = e) do
+    run = %{
+      act: e.act,
+      household: e.household,
+      task: e.task,
+      key: e.session_key,
+      state: :running,
+      n: s.seq + 1
     }
 
+    %{
+      s
+      | runs: Map.put(s.runs, e.run_id || e.session_key, run),
+        rested: nil,
+        seq: s.seq + 1,
+        run_day: e.day,
+        day_runs: if(s.run_day == e.day, do: s.day_runs + 1, else: 1)
+    }
+  end
+
+  def apply(%__MODULE__{} = s, %Events.ActivityRunEnded{} = e) do
+    runs =
+      case ended_id(s, e) do
+        nil -> s.runs
+        id -> Map.delete(s.runs, id)
+      end
+
+    %{s | runs: runs, rested: if(e.stopped, do: WorkRest.text(:stopped), else: s.rested)}
+  end
+
+  def apply(%__MODULE__{} = s, %Events.ActivityRunPaused{run_id: id}), do: state(s, id, :paused)
+  def apply(%__MODULE__{} = s, %Events.ActivityRunResumed{run_id: id}), do: state(s, id, :running)
+  def apply(%__MODULE__{} = s, %Events.ActivityRunTurned{}), do: s
+  def apply(%__MODULE__{} = s, %Events.ActivityRunHeld{}), do: s
+  def apply(%__MODULE__{} = s, %Events.WorkParallelSet{runs: n}), do: %{s | parallel: n}
+
   # The count lives in the projection; the stream keeps the act and its note.
-  def apply(%__MODULE__{} = s, %Events.WorkRunsReset{}), do: s
+  def apply(%__MODULE__{} = s, %Events.WorkRunsReset{}), do: %{s | day_runs: 0}
   def apply(%__MODULE__{} = s, %Events.ActivityRunsReset{}), do: s
   def apply(%__MODULE__{} = s, %Events.ActivityRunsRenewed{}), do: s
   def apply(%__MODULE__{} = s, %Events.WorkCareSkipped{}), do: %{s | rested: nil}
   def apply(%__MODULE__{} = s, %Events.WorkResumed{}), do: %{s | rested: nil}
+
+  # Her places (sunna#162): her N, never above the platform's ceiling.
+  defp places(%__MODULE__{parallel: n}, ceiling) when is_integer(ceiling), do: min(n, ceiling)
+  defp places(%__MODULE__{parallel: n}, _ceiling), do: n
+
+  # The live run an end names: by its run id, else by its activity (and
+  # queue, when named); an end from before run ids named its activity
+  # alone, with one run live (sunna#169).
+  defp live(%__MODULE__{runs: runs}, %{run_id: id}) when is_binary(id) do
+    case runs do
+      %{^id => run} -> {id, run}
+      _ended -> nil
+    end
+  end
+
+  defp live(%__MODULE__{runs: runs}, %{act: act} = c) when is_binary(act) do
+    Enum.find(oldest(runs), fn {_id, r} ->
+      r.act == act and (is_nil(Map.get(c, :household)) or r.household == c.household)
+    end)
+  end
+
+  defp live(_s, _c), do: nil
+
+  defp ended_id(%__MODULE__{runs: runs}, %{run_id: id}) when is_binary(id),
+    do: if(Map.has_key?(runs, id), do: id)
+
+  defp ended_id(s, %{act: act}) do
+    case live(s, %{act: act}) do
+      {id, _run} -> id
+      nil -> nil
+    end
+  end
+
+  # Every other running run of hers, paused by a stop (sunna#165).
+  defp pauses(s, stopped_id, c) do
+    for {id, %{state: :running}} <- oldest(s.runs),
+        id != stopped_id,
+        do: %Events.ActivityRunPaused{actor: c.actor, at: c.at, id: c.id, run_id: id}
+  end
+
+  defp state(%__MODULE__{runs: runs} = s, id, to) do
+    case runs do
+      %{^id => run} -> %{s | runs: Map.put(runs, id, %{run | state: to})}
+      _gone -> s
+    end
+  end
+
+  # Runs in the order they were claimed.
+  defp oldest(runs), do: Enum.sort_by(runs, fn {_id, r} -> r.n end)
 
   defp words?(text, max),
     do: is_binary(text) and String.trim(text) != "" and String.length(text) <= max

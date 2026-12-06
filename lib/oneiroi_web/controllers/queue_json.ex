@@ -154,6 +154,10 @@ defmodule OneiroiWeb.QueueJSON do
         state: %Schema{type: :string, enum: ["running", "busy", "resting"]},
         since: %Schema{type: :string, format: :"date-time", nullable: true},
         other: %Schema{type: :string, description: "busy: the act it runs instead"},
+        run_id: %Schema{
+          type: :string,
+          description: "running: the run's id, its conversation's key (sunna#169)"
+        },
         reason: %Schema{type: :string, nullable: true}
       }
     }
