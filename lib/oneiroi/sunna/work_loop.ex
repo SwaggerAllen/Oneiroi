@@ -235,6 +235,21 @@ defmodule Oneiroi.Sunna.WorkLoop do
     }
   end
 
+  @doc """
+  A stop on a paused run (sunna#165, brain#167): no turn runs in it to
+  stop, so the stop ends it here, failed as a stopped run is, joining the
+  stops that rest her line. Nothing when the key is no paused run of hers.
+  """
+  def stop_paused(resident_id, key, by) do
+    case live_run(resident_id, key) do
+      %{state: "paused", household: h, task: task, act: act} ->
+        activity_carry_on(resident_id, key, {h, task, act}, nil, %{stopped: by})
+
+      _not_paused ->
+        {:error, Error.new(:sunna_work_not_paused, :sunna_work_stop_not_paused)}
+    end
+  end
+
   @doc "Sets her N (sunna#162): the witness's, with a note; refused above the ceiling or her household's M, naming which. The loop checks at once."
   def set_parallel_by(resident_id, runs, note, %Actor{} = actor) do
     command = %Commands.SetWorkParallel{

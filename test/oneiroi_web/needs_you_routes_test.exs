@@ -94,4 +94,24 @@ defmodule OneiroiWeb.NeedsYouRoutesTest do
 
     assert_schema(line, "WorkQueue", spec)
   end
+
+  # sunna#162: the witness sets her N; above the platform's ceiling (1
+  # by default, pending its answer) it is refused by name.
+  test "the witness sets her N on the work line, refused above the ceiling", ctx do
+    spec = OneiroiWeb.ApiSpec.spec()
+    put_n = &(ctx.token |> as() |> put("/v1/residents/#{ctx.id}/work/parallel", &1))
+
+    assert %{"error" => %{"kind" => "sunna_work_parallel_above_ceiling"}} =
+             put_n.(%{n: 2, note: "two at once"}) |> json_response(422)
+
+    assert %{"n" => 1, "ceiling" => 1, "m" => nil, "household_live" => 0} =
+             parallel = put_n.(%{n: 1, note: "one"}) |> json_response(200)
+
+    assert_schema(parallel, "WorkParallel", spec)
+
+    assert %{"runs" => [], "parallel" => %{"n" => 1}, "money" => %{"overrun_nanos" => 0}} =
+             line = ctx.token |> as() |> get("/v1/residents/#{ctx.id}/work") |> json_response(200)
+
+    assert_schema(line, "WorkQueue", spec)
+  end
 end

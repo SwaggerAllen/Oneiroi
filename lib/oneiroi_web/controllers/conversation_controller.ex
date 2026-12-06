@@ -656,11 +656,13 @@ defmodule OneiroiWeb.ConversationController do
     responses: [no_content: "stopped", conflict: "nothing was running"]
   )
 
-  # Witness-only, on a session this account reads, as the preview is.
+  # Witness-only, on a session this account reads, as the preview is. A
+  # paused work run has no turn to stop, so its stop ends the run on her
+  # line (sunna#165); nothing running elsewhere is refused as before.
   def stop(%{assigns: %{principal: p}} = conn, %{"id" => id, "key" => key}) do
     with {:ok, %{resident_id: ^id}} <-
            Kumbukumbu.visible_session({:account, p.account_id}, key),
-         :ok <- Oneiroi.Brain.stop(id, key, :witness) do
+         :ok <- stop_turn_or_paused_run(id, key) do
       send_resp(conn, 204, "")
     else
       {:ok, _elsewhere} ->
@@ -677,6 +679,20 @@ defmodule OneiroiWeb.ConversationController do
 
       {:error, e} ->
         error(conn, 409, e)
+    end
+  end
+
+  defp stop_turn_or_paused_run(id, key) do
+    case Oneiroi.Brain.stop(id, key, :witness) do
+      {:error, %{kind: :brain_nothing_running}} = nothing ->
+        case Oneiroi.Sunna.work_stop_paused(id, key, :witness) do
+          :ok -> :ok
+          {:error, %{kind: :sunna_work_not_paused}} -> nothing
+          {:error, _} = failed -> failed
+        end
+
+      stopped ->
+        stopped
     end
   end
 

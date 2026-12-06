@@ -461,6 +461,12 @@ defmodule Oneiroi.Sunna do
     do: WorkLoop.set_parallel_by(resident_id, runs, note, actor)
   )
 
+  @doc "Stops a paused work run (sunna#165): it has no turn running to stop, so it ends here, failed and joining the stops resting her line (brain#167); refused when the key is no paused run of hers."
+  @spec work_stop_paused(String.t(), String.t(), atom()) :: :ok | {:error, term()}
+  defexport(work_stop_paused(resident_id, key, by),
+    do: WorkLoop.stop_paused(resident_id, key, by)
+  )
+
   @doc "Sets a household's M (sunna#162): the most work runs live at once across its residents; billing's, which is the platform's alone, with a note; nil unsets it."
   @spec work_set_household_runs(String.t(), pos_integer() | nil, String.t(), Oneiroi.Actor.t()) ::
           :ok | {:error, term()}

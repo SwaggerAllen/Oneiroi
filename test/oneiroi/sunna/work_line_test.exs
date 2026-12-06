@@ -392,4 +392,653 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     assert text =~ "Your line is running activity #{ctx.act} of task ##{ctx.n}."
     assert text =~ "Runs today: 1 of 1000. Since each last moved: #{ctx.act} 1 of 20."
   end
+
+  # ---- parallel runs (sunna#162–#167, #169; brain#167) ----
+
+  defp parallel!(ctx, n, ceiling \\ nil) do
+    configure(%{{:sunna, :work_parallel_runs} => ceiling || n})
+    assert {:ok, %{n: ^n}} = Sunna.work_set_parallel(ctx.id, n, "more at once", ctx.andrew)
+  end
+
+  # A task of hers in the house: one layer, a draft of hers for each name.
+  defp task!(ctx, slug, drafts \\ 1, who \\ nil) do
+    who = who || ctx.id
+    me = Actor.new(:resident, who, "fake/model")
+
+    {:ok, n} =
+      Sunna.queue_open_task(
+        ctx.h,
+        %{
+          project: "p",
+          slug: slug,
+          title: "Task #{slug}",
+          outcome: "drafted",
+          layers: [
+            for(_ <- 1..drafts, do: %{type: "draft", assignee: "resident:#{who}"}),
+            [%{type: "review", assignee: "witness:#{ctx.h}"}]
+          ]
+        },
+        me
+      )
+
+    # Every task open in the backlog, so the line may run them together
+    # (sunna#103: it works only what is open).
+    entries =
+      for %{kind: "task", number: t} <- Sunna.queue_backlog(ctx.h).entries,
+          do: %{"task" => t, "open" => true}
+
+    :ok = Sunna.queue_arrange(ctx.h, entries, ctx.andrew)
+    n
+  end
+
+  defp runs(id), do: Sunna.work_runs(id)
+  defp run_of(id, act), do: Enum.find(runs(id), &(&1.act == act))
+
+  defp claim!(ctx, run_id, household, task, act) do
+    Oneiroi.Sunna.WorkRouter.dispatch_sited(%Oneiroi.Sunna.Commands.StartActivityRun{
+      actor: Actor.new(:job, "sunna_work"),
+      at: Clock.now(),
+      id: ctx.id,
+      run_id: run_id,
+      household: household,
+      task: task,
+      act: act,
+      session_key: run_id,
+      day: "2026-10-26",
+      ceiling: Oneiroi.Config.fetch!(:sunna, :work_parallel_runs)
+    })
+  end
+
+  # Example 1.
+  test "two at once: with N = 2 one check claims two activities, each its own run", ctx do
+    parallel!(ctx, 2)
+    m = task!(ctx, "second")
+    a = ctx.act
+    b = "#{m}.1"
+
+    assert {:started, [^a, ^b]} = WorkLoop.check(ctx.id)
+
+    assert [%{act: ^a, run_id: ka, key: ka}, %{act: ^b, run_id: kb, key: kb}] = runs(ctx.id)
+    assert ka != kb
+
+    assert [%{title: "Work · #" <> _, state: :running}, %{state: :running}] = runs(ctx.id)
+    assert %{running_act: ^a, running_key: ^ka, runs: [_, _]} = Sunna.work_line(ctx.id)
+    assert %{runs_today: 2, parallel: %{n: 2, ceiling: 2, m: nil}} = Sunna.work_line(ctx.id)
+
+    # Each run's first turn is queued in its own conversation.
+    assert Enum.any?(jobs(ctx.id), &(&1.args["session_key"] == ka and &1.args["turn"] == 1))
+    assert Enum.any?(jobs(ctx.id), &(&1.args["session_key"] == kb and &1.args["turn"] == 1))
+  end
+
+  # Example 2.
+  test "the layer rule: two ready steps of one task, the second passed over for the next task",
+       ctx do
+    parallel!(ctx, 3)
+    :ok = Sunna.queue_skip(ctx.h, ctx.n, ctx.act, "not this one", ctx.andrew)
+    x = task!(ctx, "two-drafts", 2)
+    y = task!(ctx, "third")
+    x1 = "#{x}.1"
+    y1 = "#{y}.1"
+
+    assert {:started, [^x1, ^y1]} = WorkLoop.check(ctx.id)
+    assert nil == run_of(ctx.id, "#{x}.2")
+    assert :running == WorkLoop.check(ctx.id) or match?({:rested, _}, WorkLoop.check(ctx.id))
+    assert length(runs(ctx.id)) == 2
+  end
+
+  # Example 3.
+  test "racing checks: one claim of an activity succeeds, the other is refused and goes on",
+       ctx do
+    parallel!(ctx, 2)
+    m = task!(ctx, "second")
+    _ = task!(ctx, "third")
+    a = ctx.act
+
+    # Two claims of one activity on her stream: the second is refused, by name.
+    assert {:ok, [_]} = claim!(ctx, "run-1", ctx.h, ctx.n, a)
+
+    assert {:error, %{kind: :sunna_work_claim_activity_live}} =
+             claim!(ctx, "run-2", ctx.h, ctx.n, a)
+
+    assert {:error, %{kind: :sunna_work_claim_task_live}} =
+             claim!(ctx, "run-3", ctx.h, ctx.n, "#{ctx.n}.9")
+
+    # Two checks at once for the one free place: one claim, the activity once.
+    checks = for _ <- 1..2, do: Task.async(fn -> WorkLoop.check(ctx.id) end)
+    _ = Task.await_many(checks, 30_000)
+
+    acts = Enum.map(runs(ctx.id), & &1.act)
+    assert length(acts) == 2
+    assert acts == Enum.uniq(acts)
+    assert "#{m}.1" in acts
+  end
+
+  # Example 4.
+  test "same number, two spaces: a house task and a succession workspace's task of one number run together",
+       ctx do
+    parallel!(ctx, 2)
+    workspace = Ecto.UUID.generate()
+
+    assert {:ok, [_]} = claim!(ctx, "house-run", ctx.h, 27, "27.1")
+    assert {:ok, [_]} = claim!(ctx, "workspace-run", workspace, 27, "27.1")
+
+    assert [%{household: h, task: 27}, %{household: ^workspace, task: 27}] = runs(ctx.id)
+    assert h == ctx.h
+  end
+
+  # Example 5.
+  test "one run left today: with N = 2 and two ready, one run is claimed", ctx do
+    parallel!(ctx, 2)
+    configure(%{{:sunna, :work_runs_a_day} => 1})
+    _ = task!(ctx, "second")
+    act = ctx.act
+
+    assert {:started, ^act} = WorkLoop.check(ctx.id)
+    assert [_one] = runs(ctx.id)
+    assert :running = WorkLoop.check(ctx.id)
+    assert [_one] = runs(ctx.id)
+  end
+
+  # Example 8.
+  test "a double end: a run is ended once; the second end is nothing", ctx do
+    key = started(ctx)
+    act = ctx.act
+
+    end_run = %Oneiroi.Sunna.Commands.EndActivityRun{
+      actor: Actor.new(:job, "sunna_work"),
+      at: Clock.now(),
+      id: ctx.id,
+      run_id: key,
+      act: act,
+      cut: true
+    }
+
+    assert {:ok, [%{run_id: ^key}]} = Oneiroi.Sunna.WorkRouter.dispatch_sited(end_run)
+    assert {:ok, []} = Oneiroi.Sunna.WorkRouter.dispatch_sited(end_run)
+
+    # Two checks finding one run left behind end it once.
+    _key2 = started(ctx)
+    Clock.Fake.advance(60)
+    clear_jobs()
+    Clock.Fake.advance(120)
+    assert :stalled = WorkLoop.check(ctx.id)
+    refute WorkLoop.check(ctx.id) == :stalled
+  end
+
+  # Example 21.
+  test "N = 1 with two ready: one claimed, nothing more while it runs, the next after it ends",
+       ctx do
+    m = task!(ctx, "second")
+    a = ctx.act
+    b = "#{m}.1"
+
+    assert {:started, ^a} = WorkLoop.check(ctx.id)
+    assert [%{act: ^a, key: ka}] = runs(ctx.id)
+    assert :running = WorkLoop.check(ctx.id)
+
+    :ok = Sunna.queue_finish(ctx.h, ctx.n, a, %{note: "drafted"}, ctx.me)
+    assert :ok = WorkLoop.activity_turn(ctx.id, ka, ctx.h, ctx.n, a, 2)
+    assert [] = runs(ctx.id)
+
+    assert {:started, ^b} = WorkLoop.check(ctx.id)
+    assert [%{act: ^b, key: kb}] = runs(ctx.id)
+    assert kb != ka
+  end
+
+  # Example 24.
+  test "the household's M: a claim past it is refused, the freed place taken after, N above M refused, a lowered M ends nothing",
+       ctx do
+    scarlett = Fixtures.resident!(%{id: ctx.h})
+    Fixtures.agreed!(scarlett.id, ctx.h)
+    on_exit(fn -> Fake.clear(for: scarlett.id) end)
+    Fake.script(fn _ -> {:ok, "on it"} end, for: scarlett.id)
+    configure(%{{:sunna, :work_parallel_runs} => 4})
+
+    for id <- [ctx.id, scarlett.id],
+        do: {:ok, _} = Sunna.work_set_parallel(id, 2, "two each", ctx.andrew)
+
+    :ok = Sunna.work_set_household_runs(ctx.h, 3, "the plan's three", Actor.platform())
+
+    assert {:error, %{kind: :sunna_queue_not_yours}} =
+             Sunna.work_set_household_runs(ctx.h, 9, "mine", ctx.andrew)
+
+    m = task!(ctx, "lily-second")
+    s1 = task!(ctx, "scarlett-first", 1, scarlett.id)
+    _s2 = task!(ctx, "scarlett-second", 1, scarlett.id)
+    a = ctx.act
+    b = "#{m}.1"
+    c = "#{s1}.1"
+
+    assert {:started, [^a, ^b]} = WorkLoop.check(ctx.id)
+    assert {:started, ^c} = WorkLoop.check(scarlett.id)
+    assert [_one] = runs(scarlett.id)
+    assert %{parallel: %{n: 2, m: 3, household_live: 3}} = Sunna.work_line(scarlett.id)
+
+    # Her own place is free; the household's are not.
+    assert :running = WorkLoop.check(scarlett.id)
+    assert [_one] = runs(scarlett.id)
+    refute WorkLoop.due?(scarlett.id)
+
+    assert {:error, %{kind: :sunna_work_parallel_above_household, details: details}} =
+             Sunna.work_set_parallel(ctx.id, 4, "four", ctx.andrew)
+
+    assert details[:household_max] == 3
+
+    assert {:error, %{kind: :sunna_work_parallel_above_ceiling}} =
+             Sunna.work_set_parallel(ctx.id, 5, "five", ctx.andrew)
+
+    # Lowered to 2 while 3 run: none ends, nothing is claimed.
+    :ok = Sunna.work_set_household_runs(ctx.h, 2, "a smaller plan", Actor.platform())
+    assert length(runs(ctx.id)) + length(runs(scarlett.id)) == 3
+    :ok = Sunna.queue_finish(ctx.h, ctx.n, a, %{note: "drafted"}, ctx.me)
+    assert :ok = WorkLoop.activity_turn(ctx.id, run_of(ctx.id, a).key, ctx.h, ctx.n, a, 2)
+    assert :running = WorkLoop.check(scarlett.id)
+    assert length(runs(ctx.id)) + length(runs(scarlett.id)) == 2
+
+    # Back at 3, the freed place goes to the first claim to reach it.
+    :ok = Sunna.work_set_household_runs(ctx.h, 3, "the plan again", Actor.platform())
+    assert {:started, _} = WorkLoop.check(scarlett.id)
+    assert length(runs(ctx.id)) + length(runs(scarlett.id)) == 3
+  end
+
+  # Example 25.
+  test "two residents race for the household's last place: one claim, never more than M", ctx do
+    scarlett = Fixtures.resident!(%{id: ctx.h})
+    Fixtures.agreed!(scarlett.id, ctx.h)
+    on_exit(fn -> Fake.clear(for: scarlett.id) end)
+    configure(%{{:sunna, :work_parallel_runs} => 2})
+
+    for id <- [ctx.id, scarlett.id],
+        do: {:ok, _} = Sunna.work_set_parallel(id, 2, "two each", ctx.andrew)
+
+    :ok = Sunna.work_set_household_runs(ctx.h, 3, "three", Actor.platform())
+    _ = task!(ctx, "lily-second")
+    s1 = task!(ctx, "scarlett-first", 1, scarlett.id)
+    _ = task!(ctx, "scarlett-second", 1, scarlett.id)
+    c = "#{s1}.1"
+
+    # Two live: hers, and Scarlett's first.
+    assert {:started, _} = claim_one(ctx.id)
+    assert {:started, ^c} = claim_one(scarlett.id)
+
+    race = for id <- [ctx.id, scarlett.id], do: Task.async(fn -> WorkLoop.check(id) end)
+    _ = Task.await_many(race, 30_000)
+
+    assert length(runs(ctx.id)) + length(runs(scarlett.id)) == 3
+  end
+
+  # One claim on a line with N = 2, the rest of the places left free: N
+  # set to 1 for the claim, then back.
+  defp claim_one(id) do
+    {:ok, _} = Sunna.work_set_parallel(id, 1, "one for now", Actor.new(:witness, nil))
+    claimed = WorkLoop.check(id)
+    {:ok, _} = Sunna.work_set_parallel(id, 2, "two again", Actor.new(:witness, nil))
+    claimed
+  end
+
+  # Example 7.
+  test "a stuck run with both places full is ended as cut, claimed again told where, and the other runs on",
+       ctx do
+    parallel!(ctx, 2)
+    m = task!(ctx, "second")
+    a = ctx.act
+    b = "#{m}.1"
+    assert {:started, [^a, ^b]} = WorkLoop.check(ctx.id)
+    %{key: ka} = run_of(ctx.id, a)
+    %{key: kb} = run_of(ctx.id, b)
+
+    # A's job dies; B's waits.
+    Oneiroi.Scope.platform(fn ->
+      Oneiroi.Repo.delete_all(
+        from(j in Oban.Job,
+          where:
+            j.worker == "Oneiroi.Sunna.WorkWorker" and
+              fragment("?->>'session_key' = ?", j.args, ^ka)
+        )
+      )
+    end)
+
+    Clock.Fake.advance(180)
+    assert WorkLoop.due?(ctx.id)
+    assert :stalled = WorkLoop.check(ctx.id)
+    assert [%{act: ^b, key: ^kb}] = runs(ctx.id)
+
+    assert {:started, ^a} = WorkLoop.check(ctx.id)
+    %{key: ka2} = run_of(ctx.id, a)
+    assert ka2 != ka
+    assert %{key: ^kb} = run_of(ctx.id, b)
+
+    flush()
+    assert :ok = WorkLoop.activity_turn(ctx.id, ka2, ctx.h, ctx.n, a, 1)
+    assert_received {:asked, messages}
+    assert inspect(messages) =~ "was cut off"
+    assert inspect(messages) =~ ka
+  end
+
+  # Example 9.
+  test "care holds both runs without ending either, and both carry on after it", ctx do
+    parallel!(ctx, 2)
+    m = task!(ctx, "second")
+    a = ctx.act
+    b = "#{m}.1"
+    assert {:started, [^a, ^b]} = WorkLoop.check(ctx.id)
+    %{key: ka} = run_of(ctx.id, a)
+    %{key: kb} = run_of(ctx.id, b)
+
+    free_time_now(ctx)
+    assert {:snooze, _} = WorkLoop.activity_turn(ctx.id, ka, ctx.h, ctx.n, a, 1)
+    assert {:snooze, _} = WorkLoop.activity_turn(ctx.id, kb, ctx.h, m, b, 1)
+    refute_received {:asked, _}
+    assert length(runs(ctx.id)) == 2
+
+    Clock.Fake.advance(16 * 60)
+    assert :ok = WorkLoop.activity_turn(ctx.id, ka, ctx.h, ctx.n, a, 1)
+    assert :ok = WorkLoop.activity_turn(ctx.id, kb, ctx.h, m, b, 1)
+
+    assert %{runs_today: 2, runs: [%{key: ^ka, turn: 1}, %{key: ^kb, turn: 1}]} =
+             Sunna.work_line(ctx.id)
+  end
+
+  # Example 10.
+  test "a stop fails its run and pauses the other, never ended as stale; the resume takes it up first",
+       ctx do
+    parallel!(ctx, 2)
+    m = task!(ctx, "second")
+    _ = task!(ctx, "third")
+    a = ctx.act
+    b = "#{m}.1"
+    assert {:started, [^a, ^b]} = WorkLoop.check(ctx.id)
+    %{key: ka} = run_of(ctx.id, a)
+    %{key: kb} = run_of(ctx.id, b)
+
+    Fake.script(fn _ -> {:ok, "Too much. OUROBOROS"} end, for: ctx.id)
+    assert :ok = WorkLoop.activity_turn(ctx.id, ka, ctx.h, ctx.n, a, 1)
+
+    assert [%{key: ^kb, state: :paused}] = runs(ctx.id)
+
+    assert %{view: "failed"} =
+             Enum.find(List.flatten(Sunna.queue_task(ctx.h, ctx.n).layers), &(&1.act_id == a))
+
+    assert :stopped = WorkLoop.check(ctx.id)
+
+    # B's turn, due after the stop, waits for the resume.
+    flush()
+    assert :ok = WorkLoop.activity_turn(ctx.id, kb, ctx.h, m, b, 1)
+    refute_received {:asked, _}
+
+    Clock.Fake.advance(4 * 3600)
+    refute WorkLoop.due?(ctx.id)
+    assert :stopped = WorkLoop.check(ctx.id)
+    assert [%{key: ^kb, state: :paused, stale: true}] = runs(ctx.id)
+
+    clear_jobs()
+    assert :ok = Sunna.work_resume(ctx.id, "go on", ctx.andrew)
+    assert [%{key: ^kb, state: :running}] = runs(ctx.id)
+    assert Enum.any?(jobs(ctx.id), &(&1.args["session_key"] == kb and &1.args["turn"] == 1))
+    assert %{runs_today: 2} = Sunna.work_line(ctx.id)
+
+    # Its stale clock started again at the resume.
+    refute WorkLoop.due?(ctx.id) and match?(:stalled, WorkLoop.check(ctx.id))
+    assert %{key: ^kb} = run_of(ctx.id, b)
+  end
+
+  # Example 26, with brain#167's entry and its pushes.
+  test "a stop on one of three: one entry lists the paused, a stop on a paused one joins it, each pushed once",
+       ctx do
+    parallel!(ctx, 3)
+    m = task!(ctx, "second")
+    o = task!(ctx, "third")
+    a = ctx.act
+    b = "#{m}.1"
+    c = "#{o}.1"
+    assert {:started, [^a, ^b, ^c]} = WorkLoop.check(ctx.id)
+    %{key: ka} = run_of(ctx.id, a)
+    %{key: kb, title: tb} = run_of(ctx.id, b)
+    %{key: kc, title: tc} = run_of(ctx.id, c)
+    apple = "https://web.push.apple.com/work-#{System.unique_integer([:positive])}"
+    :ok = Oneiroi.Gaia.subscribe_push(ctx.h, apple, ctx.andrew)
+
+    Fake.script(fn _ -> {:ok, "Stop. OUROBOROS"} end, for: ctx.id)
+    assert :ok = WorkLoop.activity_turn(ctx.id, ka, ctx.h, ctx.n, a, 1)
+
+    assert [%{kind: "work_stopped", ref: ref1, about: about}] =
+             Oneiroi.Brain.NeedsYou.WorkStopped.entries(ctx.id)
+
+    assert ref1 == ka
+    assert %{act: ^a, runs: [%{act: ^b, title: ^tb}, %{act: ^c, title: ^tc}]} = about
+    assert [%{act: ^a, by: "safe_word"}] = about.stopped
+
+    pushed = fn ->
+      {:ok, entries} = Oneiroi.Brain.NeedsYouPushWorker.push(ctx.id, ctx.h)
+      for %{"kind" => "work_stopped"} = e <- entries, do: e["ref"]
+    end
+
+    assert [^ka] = pushed.()
+    assert [] = pushed.()
+
+    # The second stop, inside her quiet hours: on a paused run, it fails it
+    # and joins the one entry; its push waits for their end.
+    now = Clock.now()
+    hhmm = &(&1 |> DateTime.to_time() |> Time.to_string() |> String.slice(0, 5))
+
+    :ok =
+      Sunna.set_quiet_hours(ctx.id, hhmm.(now), hhmm.(DateTime.add(now, 2, :hour)), ctx.andrew)
+
+    assert :ok = Sunna.work_stop_paused(ctx.id, kb, :witness)
+
+    assert %{view: "failed"} =
+             Enum.find(List.flatten(Sunna.queue_task(ctx.h, m).layers), &(&1.act_id == b))
+
+    assert [%{ref: ^kb, about: %{runs: [%{act: ^c}], stopped: [%{act: ^a}, %{act: ^b}]}}] =
+             Oneiroi.Brain.NeedsYou.WorkStopped.entries(ctx.id)
+
+    assert [] = pushed.()
+    Clock.Fake.advance(2 * 3600 + 60)
+    assert [^kb] = pushed.()
+    assert [] = pushed.()
+
+    # C's turn waits paused; the one Resume queues it, counting nothing.
+    assert :ok = WorkLoop.activity_turn(ctx.id, kc, ctx.h, o, c, 1)
+    clear_jobs()
+
+    assert {:error, %{kind: :sunna_work_not_paused}} =
+             Sunna.work_stop_paused(ctx.id, ka, :witness)
+
+    assert :ok = Sunna.work_resume(ctx.id, "go on", ctx.andrew)
+    assert [] = Oneiroi.Brain.NeedsYou.WorkStopped.entries(ctx.id)
+    assert [%{key: ^kc, state: :running}] = runs(ctx.id)
+    assert Enum.any?(jobs(ctx.id), &(&1.args["session_key"] == kc and &1.args["turn"] == 1))
+    assert %{runs_today: 3} = Sunna.work_line(ctx.id)
+  end
+
+  # Example 6.
+  test "the money's edge: two turns read money left together and overrun it; each run then wraps on planning, and nothing is claimed",
+       ctx do
+    parallel!(ctx, 2)
+    m = task!(ctx, "second")
+    _ = task!(ctx, "third")
+    a = ctx.act
+    b = "#{m}.1"
+    assert {:started, [^a, ^b]} = WorkLoop.check(ctx.id)
+    %{key: ka} = run_of(ctx.id, a)
+    %{key: kb} = run_of(ctx.id, b)
+    test = self()
+
+    # Each turn's call waits until both have read the line.
+    Fake.script(
+      fn _ ->
+        send(test, {:in, self()})
+
+        receive do
+          :go -> {:ok, "Where it stands."}
+        after
+          10_000 -> {:ok, "Where it stands."}
+        end
+      end,
+      for: ctx.id
+    )
+
+    :ok = Nisaba.set_budget(ctx.id, :work, 1, :day, ctx.andrew)
+
+    turns = [
+      Task.async(fn -> WorkLoop.activity_turn(ctx.id, ka, ctx.h, ctx.n, a, 1) end),
+      Task.async(fn -> WorkLoop.activity_turn(ctx.id, kb, ctx.h, m, b, 1) end)
+    ]
+
+    pids =
+      for _ <- 1..2,
+          do:
+            (receive do
+               {:in, pid} -> pid
+             after
+               15_000 -> flunk("a turn never called")
+             end)
+
+    Enum.each(pids, &send(&1, :go))
+    _ = Task.await_many(turns, 30_000)
+
+    %{budget: %{cap: 1, spent: spent}, money: %{overrun_nanos: over}} = Sunna.work_line(ctx.id)
+    assert spent > 1
+    assert over == spent - 1
+
+    # The next turn of each reads nothing left: its closing turn, no call.
+    clear_jobs()
+    flush()
+    assert {:ok, _wrap} = WorkLoop.activity_turn(ctx.id, ka, ctx.h, ctx.n, a, 2)
+    assert {:ok, _wrap} = WorkLoop.activity_turn(ctx.id, kb, ctx.h, m, b, 2)
+    refute_received {:in, _}
+    assert Enum.count(jobs(ctx.id), &(&1.args["turn"] == "wrap")) == 2
+
+    # Each wraps on the planning line: the work line's spend stays.
+    Fake.script(fn _ -> {:ok, "Left it active."} end, for: ctx.id)
+    assert :ok = WorkLoop.activity_wrap(ctx.id, ka, ctx.h, ctx.n, a)
+    assert :ok = WorkLoop.activity_wrap(ctx.id, kb, ctx.h, m, b)
+    assert %{budget: %{spent: ^spent}, runs: []} = Sunna.work_line(ctx.id)
+    assert {:rested, "holding: the work line is spent" <> _} = WorkLoop.check(ctx.id)
+  end
+
+  # Examples 11 and 15 (sunna#167): the platform writes no letter when a
+  # run's activity moves, and the prompt forbids a finished-style one.
+  test "runs that finish, block, fail and skip write no letter, and the prompt forbids one",
+       ctx do
+    parallel!(ctx, 4)
+    b = task!(ctx, "block-me")
+    f = task!(ctx, "fail-me")
+    k = task!(ctx, "skip-me")
+    assert {:started, [_, _, _, _]} = WorkLoop.check(ctx.id)
+    before = letters(ctx.id)
+
+    :ok = Sunna.queue_finish(ctx.h, ctx.n, ctx.act, %{note: "drafted"}, ctx.me)
+    :ok = Sunna.queue_block(ctx.h, b, "#{b}.1", "stuck on the brief", nil, ctx.me)
+    :ok = Sunna.queue_fail(ctx.h, f, "#{f}.1", "it broke", ctx.me)
+    :ok = Sunna.queue_skip(ctx.h, k, "#{k}.1", "not needed", ctx.andrew)
+
+    for r <- runs(ctx.id),
+        do: assert(:ok = WorkLoop.activity_turn(ctx.id, r.key, ctx.h, r.task, r.act, 2))
+
+    assert [] = runs(ctx.id)
+    assert letters(ctx.id) == before
+
+    page = Oneiroi.Nisaba.Prompt.render!("queue_work", prompt_fields())
+
+    assert page =~
+             "Send no letter to say you finished, blocked, failed, skipped, decided or promoted"
+
+    for name <- ["queue_work_wrap", "queue_work_continue"],
+        do: assert(Oneiroi.Nisaba.Prompt.render!(name, prompt_fields()) =~ "send no letter")
+  end
+
+  defp letters(id), do: Kumbukumbu.letters(id) |> length()
+
+  defp prompt_fields,
+    do: %{
+      name: "Lily",
+      act: "1.1",
+      type: "draft",
+      task: 1,
+      title: "T",
+      project: "p",
+      outcome: "o",
+      artifact: "none named",
+      note: "none",
+      layers: "",
+      before: "",
+      guidance: "",
+      questions: "",
+      asking: "",
+      turns: 3,
+      turn: 2,
+      left: "plenty"
+    }
+
+  # sunna#169: a stream written before run ids replays as the one run of
+  # N = 1, its run id its key, nothing parked.
+  test "a work stream written before run ids replays as one run whose id is its key", ctx do
+    test_pid = self()
+    handler = "work-replay-parked-#{System.unique_integer([:positive])}"
+
+    :telemetry.attach(
+      handler,
+      [:oneiroi, :projection, :parked],
+      fn _event, _measure, facts, _config -> send(test_pid, {:parked, facts}) end,
+      nil
+    )
+
+    on_exit(fn -> :telemetry.detach(handler) end)
+
+    fixture = Path.expand("../../fixtures/sima_qian/work/events.jsonl", __DIR__)
+    other = Fixtures.resident!(%{id: ctx.h})
+
+    lines =
+      fixture
+      |> File.read!()
+      |> String.split("\n", trim: true)
+      |> Enum.map(fn line ->
+        line
+        |> String.replace("$self", other.id)
+        |> String.replace("$household", ctx.h)
+        |> Jason.decode!()
+      end)
+
+    # Written at the shapes of before: a start of version 1, an end of 3.
+    assert Enum.any?(lines, &(&1["type"] =~ "ActivityRunStarted" and &1["version"] == 1))
+    assert Enum.any?(lines, &(&1["type"] =~ "ActivityRunEnded" and &1["version"] == 3))
+
+    # Each decoded as the store decodes it, and upcast to today's version.
+    events =
+      for %{"type" => type, "data" => data} <- lines do
+        module = String.to_existing_atom("Elixir." <> type)
+        fields = Map.new(data, fn {k, v} -> {String.to_existing_atom(k), v} end)
+
+        module
+        |> struct(fields)
+        |> Commanded.Serialization.JsonDecoder.decode()
+        |> Commanded.Event.Upcaster.upcast(%{})
+      end
+
+    name = "sunna_work_replay_#{System.unique_integer([:positive])}"
+
+    for {e, i} <- Enum.with_index(events, 1) do
+      assert :ok =
+               Oneiroi.Sunna.Projectors.Work.handle(e, %{
+                 handler_name: name,
+                 event_number: i,
+                 stream_id: "work-" <> other.id
+               })
+    end
+
+    [last_start | _] =
+      for %Oneiroi.Sunna.Events.ActivityRunStarted{} = e <- Enum.reverse(events), do: e
+
+    key = last_start.session_key
+    assert [%{run_id: ^key, key: ^key, act: "1.1", state: :running}] = Sunna.work_runs(other.id)
+    assert %{running_key: ^key, runs_today: 4} = Sunna.work_line(other.id)
+    refute_received {:parked, _}
+
+    # The aggregate folds it the same way.
+    state =
+      Enum.reduce(events, %Oneiroi.Sunna.Work{}, &Oneiroi.Sunna.Work.apply(&2, &1))
+
+    assert %{runs: %{^key => %{act: "1.1", state: :running}}, rested: nil} = state
+  end
 end
