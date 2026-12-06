@@ -48,15 +48,7 @@ defmodule Oneiroi.Sunna.Projectors.Work do
       row = repo.one(from(q in WorkLine, where: q.resident_id == ^e.id))
       {:ok, cut(e, row)}
     end)
-    |> Multi.run(:act_runs, fn repo, _ ->
-      if e.moved,
-        do:
-          {:ok,
-           repo.delete_all(
-             from(r in WorkActivityRuns, where: r.resident_id == ^e.id and r.act == ^e.act)
-           )},
-        else: {:ok, nil}
-    end)
+    |> Multi.run(:act_runs, fn repo, _ -> {:ok, act_runs(repo, e)} end)
     |> Multi.run(:queue, fn repo, %{cut: cut} ->
       upsert(
         repo,
@@ -69,6 +61,7 @@ defmodule Oneiroi.Sunna.Projectors.Work do
           running_since: nil
         ] ++
           cut ++
+          given_back(e, row_of(repo, e.id)) ++
           if(e.stopped,
             do:
               [rested_reason: WorkRest.text(:stopped), rested_at: e.at] ++
@@ -118,6 +111,50 @@ defmodule Oneiroi.Sunna.Projectors.Work do
   fold(%Events.WorkRested{} = e, _metadata, fn multi ->
     queue(multi, e.id, rested_reason: e.reason, rested_at: e.at)
   end)
+
+  # One activity's count as a run ends (sunna#101, #172): from zero once
+  # the activity moved; a run that never reached her gives back the run
+  # its start counted and adds the platform's failure, if one ended it,
+  # to the activity's failures; a run that reached her clears them.
+  defp act_runs(repo, %{moved: true} = e),
+    do:
+      repo.delete_all(
+        from(r in WorkActivityRuns, where: r.resident_id == ^e.id and r.act == ^e.act)
+      )
+
+  defp act_runs(repo, %{touched: false} = e) do
+    failed = if is_binary(e.failure), do: 1, else: 0
+
+    repo.update_all(
+      from(r in WorkActivityRuns,
+        where: r.resident_id == ^e.id and r.act == ^e.act,
+        update: [
+          set: [
+            runs: fragment("GREATEST(? - 1, 0)", r.runs),
+            failures: r.failures + ^failed,
+            last_failure: fragment("COALESCE(?, ?)", ^e.failure, r.last_failure)
+          ]
+        ]
+      ),
+      []
+    )
+  end
+
+  defp act_runs(repo, e),
+    do:
+      repo.update_all(
+        from(r in WorkActivityRuns,
+          where: r.resident_id == ^e.id and r.act == ^e.act,
+          update: [set: [failures: 0, last_failure: nil]]
+        ),
+        []
+      )
+
+  # The day's run given back by a run that never reached her (sunna#172).
+  defp given_back(%{touched: false}, %WorkLine{runs_on_day: n}) when is_integer(n) and n > 0,
+    do: [runs_on_day: n - 1]
+
+  defp given_back(_ended, _row), do: []
 
   # The run the check ended, kept until a run of hers ends on its own
   # (sunna#100): its activity, its conversation and since when it ran,
