@@ -821,6 +821,17 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
     do: Scope.run(scope, fn -> Store.tool_uses(resident_id, names, since) end)
 
   @doc "A session's kind, or nil when the resident holds no such session."
+  def session_started?(resident_id, key) do
+    Scope.resident(resident_id, fn ->
+      case Store.session(key) do
+        %{turns: turns} when is_integer(turns) and turns > 0 -> true
+        %{open_turn_ref: ref} when is_binary(ref) -> true
+        %{last_turn_at: %DateTime{}} -> true
+        _none -> false
+      end
+    end)
+  end
+
   def session_kind(resident_id, key) do
     Scope.resident(resident_id, fn ->
       case Store.session(key) do

@@ -68,7 +68,9 @@ defmodule Oneiroi.Sunna.Work do
           stopped: c.stopped == true,
           cut: c.cut == true,
           moved: c.moved == true,
-          stopped_by: if(c.stopped == true, do: c.stopped_by && to_string(c.stopped_by))
+          stopped_by: if(c.stopped == true, do: c.stopped_by && to_string(c.stopped_by)),
+          touched: c.touched != false,
+          failure: c.failure
         }
 
         if c.stopped == true,
@@ -242,7 +244,16 @@ defmodule Oneiroi.Sunna.Work do
         id -> Map.delete(s.runs, id)
       end
 
-    %{s | runs: runs, rested: if(e.stopped, do: WorkRest.text(:stopped), else: s.rested)}
+    # A run that never reached her gives the day's run back (sunna#172).
+    day_runs =
+      if e.touched == false and s.day_runs > 0, do: s.day_runs - 1, else: s.day_runs
+
+    %{
+      s
+      | runs: runs,
+        day_runs: day_runs,
+        rested: if(e.stopped, do: WorkRest.text(:stopped), else: s.rested)
+    }
   end
 
   def apply(%__MODULE__{} = s, %Events.ActivityRunPaused{run_id: id}), do: state(s, id, :paused)

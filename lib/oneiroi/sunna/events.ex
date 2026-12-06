@@ -259,15 +259,24 @@ defmodule Oneiroi.Sunna.Events do
     # `witness` or `safe_word`, nil before it was kept. Version 4 adds
     # `run_id` (sunna#163): the run it ends. Before it, one run was live at
     # a time, so an end with none ends the live run of its activity
-    # (sunna#169).
+    # (sunna#169). Version 5 adds `touched` and `failure` (sunna#172):
+    # whether a turn of hers began in the run's conversation, a run that
+    # never reached her giving its run back; and the platform's failure
+    # that ended it, in words. Before version 5 every run counted, so an
+    # older one reads as touched.
     use Oneiroi.Event,
-      version: 4,
-      fields: [:id, :run_id, :act, :stopped, :cut, :moved, :stopped_by]
+      version: 5,
+      fields: [:id, :run_id, :act, :stopped, :cut, :moved, :stopped_by, :touched, :failure]
   end
 
   defimpl Commanded.Event.Upcaster, for: ActivityRunEnded do
     def upcast(event, _metadata),
-      do: %{event | cut: event.cut == true, moved: event.moved == true}
+      do: %{
+        event
+        | cut: event.cut == true,
+          moved: event.moved == true,
+          touched: event.touched != false
+      }
   end
 
   defmodule ActivityRunTurned do

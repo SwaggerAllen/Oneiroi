@@ -206,6 +206,12 @@ defmodule Oneiroi.Sunna do
        tag: :bound,
        usage:
          "how many runs one house queue activity may take with nothing moving it (sunna#101; the witness, 2026-11-24: \"20 per work item to stop runaway loops\"): the count starts over whenever a run ends with the activity no longer hers to work, and the witness's give-back resets it; at the bound the line passes that activity by, saying so"},
+      {:work_run_retries, "SUNNA_WORK_RUN_RETRIES",
+       cast: :integer,
+       default: "3",
+       tag: :bound,
+       usage:
+         "how many times the line tries an activity again after the platform failed its run before the run reached her (sunna#172; the witness, 2026-12-06: \"up to three retries before blocking\"): one failure more blocks the activity, the last failure named, for a person to reopen once it is fixed"},
       {:work_retry_seconds, "SUNNA_WORK_RETRY_SECONDS",
        cast: :integer,
        default: "900",

@@ -149,7 +149,18 @@ defmodule Oneiroi.Sunna.Commands do
   # where the caller holds no run id, as a review's decision does (sunna#170).
   defmodule EndActivityRun do
     use Oneiroi.Command,
-      fields: [:id, :run_id, :household, :act, :stopped, :cut, :moved, :stopped_by]
+      fields: [
+        :id,
+        :run_id,
+        :household,
+        :act,
+        :stopped,
+        :cut,
+        :moved,
+        :stopped_by,
+        :touched,
+        :failure
+      ]
   end
 
   # A live run's turn begun (sunna#163): nothing unless the run is live.
