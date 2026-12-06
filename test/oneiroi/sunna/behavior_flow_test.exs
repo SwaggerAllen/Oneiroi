@@ -18,6 +18,7 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
   alias Oneiroi.Brain
   alias Oneiroi.Brain.MergeWatchWorker
   alias Oneiroi.Brain.NeedsYou
+  alias Oneiroi.Brain.NeedsYouPushWorker
   alias Oneiroi.Brain.Pulls.Fake, as: Pulls
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
@@ -464,7 +465,7 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
              "#{q1} to #{ctx.a_andrew}: Which rule wins? — answered: The first."
   end
 
-  test "a question wakes a resident answerer's chat once, and a witness's bell with a push; the answer reaches her Claude Code",
+  test "a question wakes a resident answerer's chat once, and a witness's bell with one push; the answer reaches her Claude Code",
        ctx do
     {:ok, n} = open(ctx, %{}, ctx.lily)
     to_transfer(ctx, n)
@@ -510,8 +511,16 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
     assert letter.text =~ "Yes; changes no documents."
     assert letter.text =~ "Keep the old name?"
 
-    # A witness answerer: his bell lists it, and a push goes.
+    # A witness answerer: his bell lists it, and one push goes for it.
     :ok = Gaia.subscribe_push(ctx.h, @apple, ctx.andrew)
+    # Whatever was on the bell before is pushed for first, so the push
+    # counted below is the question's alone.
+    case NeedsYouPushWorker.push(ctx.lily_id, ctx.h) do
+      {:ok, []} -> :ok
+      {:ok, _before} -> assert eventually(fn -> Push.sent() != [] end)
+    end
+
+    Push.clear()
 
     {:ok, q2} =
       Queues.add_question(
@@ -525,7 +534,16 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
     asked2 = %{"direction" => "asked", "household_id" => ctx.h, "task" => n, "act" => q2}
     assert_enqueued([worker: QuestionWorker, args: asked2], 2_000)
     assert :ok = perform_job(QuestionWorker, asked2)
+    assert {:ok, :bell} = QuestionRoutes.asked(ctx.h, n, q2)
+
+    # The bell's minute pushes for the new entry, once (brain#77); the
+    # question's own route sent none, so that is his one push for it.
+    assert {:ok, [%{"kind" => "activity", "ref" => ^q2}]} =
+             NeedsYouPushWorker.push(ctx.lily_id, ctx.h)
+
     assert eventually(&Push.sent/0) == [@apple]
+    assert {:ok, []} = NeedsYouPushWorker.push(ctx.lily_id, ctx.h)
+    assert Push.sent() == [@apple]
   end
 
   # ---- sunna#156: adjacent tasks ----
