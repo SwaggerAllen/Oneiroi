@@ -243,13 +243,24 @@ defmodule Oneiroi.Sunna.Events do
     # ended, so its runs count from zero again. A version 1 event reads as
     # a run that ended on its own, the activity not known to have moved.
     # Version 3 adds `stopped_by` (sunna#109): who stopped a stopped run,
-    # `witness` or `safe_word`, nil before it was kept.
-    use Oneiroi.Event, version: 3, fields: [:id, :act, :stopped, :cut, :moved, :stopped_by]
+    # `witness` or `safe_word`, nil before it was kept. Version 4 adds
+    # `touched` and `failure` (sunna#172): whether a turn of hers began in
+    # the run's conversation, a run that never reached her giving its run
+    # back; and the platform's failure that ended it, in words. Before
+    # version 4 every run counted, so an older one reads as touched.
+    use Oneiroi.Event,
+      version: 4,
+      fields: [:id, :act, :stopped, :cut, :moved, :stopped_by, :touched, :failure]
   end
 
   defimpl Commanded.Event.Upcaster, for: ActivityRunEnded do
     def upcast(event, _metadata),
-      do: %{event | cut: event.cut == true, moved: event.moved == true}
+      do: %{
+        event
+        | cut: event.cut == true,
+          moved: event.moved == true,
+          touched: event.touched != false
+      }
   end
 
   defmodule WorkStarted do
