@@ -63,12 +63,12 @@ The rebuilt client's Time tab (`design/ui-build.md` P3), at
     set every N hours (0 is off) and the waking window, or **Back to the
     default** (`PUT /schedule/rounds`).
   - **Quiet hours:** set from and to, or clear
-    (`PUT /schedule/quiet-hours`). Not built (proposed by a decision
-    transfer, sunna#173, sunna#177): beside them, **Work in quiet
-    hours**, on or held, in the words her line's read uses, set by the
-    witness alone; with no quiet hours set it says the setting has no
-    effect and is still shown; a change asks her line at once and moves
-    a step held for quiet hours.
+    (`PUT /schedule/quiet-hours`). Beside them, **Work in quiet hours**
+    (sunna#173, #177), On or Held, in the words her line's read uses,
+    set by the witness alone (`PUT /schedule/work-in-quiet-hours`); with
+    no quiet hours set it says the setting has no effect and is still
+    shown; a change asks her line at once and moves a step held for
+    quiet hours.
   - **Time zone:** every zone the browser knows, and "Use <device
     zone>" when the device is elsewhere (`PUT /timezone`).
   - **House check-ins** (sunna#65, #68): each of the house's check-ins
