@@ -42,6 +42,10 @@ defmodule Oneiroi.Kumbukumbu.Memory do
   # title or `house`, and a letter is a working note, whole up to here.
   @name_limit 120
   @letter_limit 20_000
+  # The one name every work run reads the house's letters under
+  # (kumbukumbu#137), as every work conversation was called before runs
+  # were titled for their tasks.
+  @work "Work"
 
   @revision_kinds ~w(fact stance)
   @revision_limit 2_000
@@ -471,9 +475,54 @@ defmodule Oneiroi.Kumbukumbu.Memory do
           labels: letter_labels(c),
           sealed: sealed?(c),
           parties: parties(c),
-          quiet: c.quiet == true
+          quiet: c.quiet == true,
+          run: c.run,
+          meant_for: c.meant_for
         }
     end
+  end
+
+  # A work run reads by its key (kumbukumbu#137): the letters addressed
+  # to its key, marked read for that key alone, and the house's (and any
+  # addressed to the name `Work` before runs were titled), marked under
+  # the one name `Work` that every run shares. Neither one it sent.
+  def execute(%__MODULE__{} = m, %Commands.ReadHouseLetters{session: key} = c)
+      when is_binary(key) do
+    wanted = c.numbers |> List.wrap() |> Enum.uniq() |> Enum.sort()
+
+    pick = fn read?, mark ->
+      Enum.filter(wanted, fn n ->
+        case Map.get(m.letters, n) do
+          %{} = l ->
+            read?.(l) and Map.get(l, :from_session) != key and
+              not MapSet.member?(m.letter_reads, {n, mark})
+
+          nil ->
+            false
+        end
+      end)
+    end
+
+    keyed = pick.(&(Map.get(&1, :to_session) == key), {:session, key})
+
+    house =
+      pick.(
+        &(&1.to == "house" or (&1.to == @work and is_nil(Map.get(&1, :to_session)))),
+        @work
+      )
+
+    [{house, @work, nil}, {keyed, c.by, key}]
+    |> Enum.reject(fn {numbers, _by, _session} -> numbers == [] end)
+    |> Enum.map(fn {numbers, by, session} ->
+      %Events.HouseLettersRead{
+        actor: c.actor,
+        at: c.at,
+        id: c.id,
+        numbers: numbers,
+        by: by,
+        session: session
+      }
+    end)
   end
 
   # A conversation reads the letters addressed to it or to the house that
@@ -759,10 +808,23 @@ defmodule Oneiroi.Kumbukumbu.Memory do
     do: put_revision(m, e, :applied)
 
   def apply(%__MODULE__{} = m, %Events.HouseLetterSent{} = e),
-    do: %{m | id: e.id, letters: Map.put(m.letters, e.number, %{to: e.to, from: e.from})}
+    do: %{
+      m
+      | id: e.id,
+        letters:
+          Map.put(m.letters, e.number, %{
+            to: e.to,
+            from: e.from,
+            to_session: Map.get(e, :to_session),
+            from_session: Map.get(e, :from_session)
+          })
+    }
 
   def apply(%__MODULE__{} = m, %Events.HouseLettersRead{} = e),
-    do: %{m | letter_reads: Enum.reduce(e.numbers, m.letter_reads, &MapSet.put(&2, {&1, e.by}))}
+    do: %{
+      m
+      | letter_reads: Enum.reduce(e.numbers, m.letter_reads, &MapSet.put(&2, {&1, read_mark(e)}))
+    }
 
   def apply(%__MODULE__{} = m, %Events.LabelsDerived{} = e), do: %{m | id: e.id}
   def apply(%__MODULE__{} = m, %Events.UndeclaredDomainsCleared{} = e), do: %{m | id: e.id}
@@ -982,4 +1044,9 @@ defmodule Oneiroi.Kumbukumbu.Memory do
   # A target: a pair, or nil for the common room.
   defp target_ok?(_person, nil), do: true
   defp target_ok?(person, domain), do: pair_ok?(person, domain)
+
+  # A read by a work run's key is its key's alone (kumbukumbu#137); any
+  # other read is by name.
+  defp read_mark(%{session: key}) when is_binary(key), do: {:session, key}
+  defp read_mark(e), do: e.by
 end

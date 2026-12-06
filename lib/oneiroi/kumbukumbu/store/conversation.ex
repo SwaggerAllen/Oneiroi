@@ -16,6 +16,12 @@ defmodule Oneiroi.Kumbukumbu.Store.Session do
     field(:domain, :string)
     field(:label, :string)
     field(:runtime, :string)
+    # A work run's task, activity and queue space (kumbukumbu#136); nil
+    # on every other session and on a work session opened before.
+    field(:task, :integer)
+    field(:act, :string)
+    field(:space, :string)
+    field(:space_name, :string)
     field(:shared, :boolean, default: false)
     field(:private, :boolean, default: false)
     field(:opened_at, :utc_datetime_usec)

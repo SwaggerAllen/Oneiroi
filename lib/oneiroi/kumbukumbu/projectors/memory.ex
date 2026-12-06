@@ -303,6 +303,8 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Memory do
         sealed: Map.get(e, :sealed) == true,
         parties: Map.get(e, :parties),
         quiet: Map.get(e, :quiet) == true,
+        run: Map.get(e, :run),
+        meant_for: Map.get(e, :meant_for),
         by_kind: actor_field(e.actor, :kind),
         sent_at: e.at
       },
@@ -320,6 +322,14 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Memory do
   """
   @spec letters_read(Multi.t(), struct(), term()) :: Multi.t()
   def letters_read(multi, %Events.HouseLettersRead{} = e, key \\ :house_letters_read) do
+    # A work run's read by key (kumbukumbu#137) is kept by its key too:
+    # what marks the letter read for that key alone.
+    sessions =
+      case Map.get(e, :session) do
+        session when is_binary(session) -> [session]
+        _by_name -> []
+      end
+
     Multi.update_all(
       multi,
       key,
@@ -328,6 +338,7 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Memory do
         update: [
           set: [
             read_by: fragment("array_append(?, ?)", l.read_by, ^e.by),
+            read_sessions: fragment("? || ?::text[]", l.read_sessions, ^sessions),
             read_at: fragment("coalesce(?, ?)", l.read_at, ^e.at)
           ]
         ]

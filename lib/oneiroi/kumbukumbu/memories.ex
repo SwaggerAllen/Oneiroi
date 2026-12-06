@@ -35,6 +35,10 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   alias Oneiroi.Ref.Kinds
   alias Oneiroi.Scope
 
+  # The one name the work runs read the house's letters under
+  # (kumbukumbu#137).
+  @work "Work"
+
   # ---- bookmarks ----
 
   @doc """
@@ -872,6 +876,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   """
   def send_letter(resident_id, session_key, attrs, %Actor{} = actor) when is_map(attrs) do
     with {:ok, from} <- sender(resident_id, session_key, actor),
+         attrs = routed(resident_id, attrs, actor),
          :ok <- addressed(resident_id, attrs[:to]) do
       command = %Commands.SendHouseLetter{
         actor: actor,
@@ -885,13 +890,129 @@ defmodule Oneiroi.Kumbukumbu.Memories do
         text: attrs[:text],
         keepsake: attrs[:keepsake],
         turn_ref: attrs[:turn_ref],
-        labels: written_labels(resident_id, session_key, attrs, actor)
+        labels: written_labels(resident_id, session_key, attrs, actor),
+        run: from_run(resident_id, session_key),
+        meant_for: attrs[:meant_for]
       }
 
       case Router.dispatch_sited(command) do
         {:ok, [%Events.HouseLetterSent{number: n, from: from}]} -> {:ok, %{number: n, from: from}}
         other -> other
       end
+    end
+  end
+
+  # ---- work runs' letters (kumbukumbu#136, #137, #138) ----
+
+  # Where a letter goes, decided as it is sent. A platform answer keeps
+  # the session it answers, a work run's included, even after the run
+  # has ended (#137). A letter addressed by a work run's title goes to
+  # the key of that task's live run (#136); one to a work run's key, or
+  # to a work title, while no run of it is live goes to her Oneiroi chat
+  # from its sender, carrying the run it was meant for (#138). Any other
+  # letter is addressed as it was.
+  defp routed(_resident_id, attrs, %Actor{kind: :platform}), do: attrs
+
+  defp routed(resident_id, %{to_session: key} = attrs, _actor) when is_binary(key) do
+    case work_session(resident_id, key) do
+      nil -> attrs
+      session -> to_run(resident_id, attrs, [session])
+    end
+  end
+
+  defp routed(resident_id, %{to: to} = attrs, _actor) when is_binary(to) do
+    case titled(resident_id, String.trim(to)) do
+      [] -> attrs
+      sessions -> to_run(resident_id, attrs, sessions)
+    end
+  end
+
+  defp routed(_resident_id, attrs, _actor), do: attrs
+
+  # The live run among `sessions` (newest first), by its exact key; else
+  # her chat, citing the newest of them.
+  defp to_run(resident_id, attrs, [newest | _] = sessions) do
+    live = MapSet.new(work_runs(resident_id), & &1.key)
+
+    case Enum.find(sessions, &MapSet.member?(live, &1.key)) do
+      %{} = run ->
+        Map.merge(attrs, %{to: Conversation.title(run), to_session: run.key})
+
+      nil ->
+        Map.merge(attrs, %{
+          to: Conversation.title(%{kind: "main"}),
+          to_session: nil,
+          meant_for: %{
+            "title" => Conversation.title(newest),
+            "key" => newest.key,
+            "task" => newest.task,
+            "act" => newest.act
+          }
+        })
+    end
+  end
+
+  # Her work runs' conversations titled `title`, newest first: none for a
+  # title that is no work run's, nor for `Work` alone, the name every
+  # work conversation had before runs were titled for their tasks.
+  defp titled(resident_id, title) do
+    resident_id
+    |> sessions()
+    |> Enum.filter(
+      &(&1.kind == "work" and is_integer(&1.task) and Conversation.title(&1) == title)
+    )
+  end
+
+  defp sessions(resident_id), do: Scope.resident(resident_id, fn -> Store.sessions() end)
+
+  defp work_session(resident_id, key) do
+    case Scope.resident(resident_id, fn -> Store.session(key) end) do
+      %{kind: "work"} = session -> session
+      _other -> nil
+    end
+  end
+
+  # Her live work runs, from the system that runs them, through the port
+  # (`KUMBUKUMBU_WORK_RUNS`): the work line reads memory, so a call back
+  # would be a cycle.
+  defp work_runs(resident_id), do: Config.fetch!(:kumbukumbu, :work_runs).work_runs(resident_id)
+
+  # The run a letter came from (#136): its key, run id, task, activity
+  # and queue space; nil for a letter from any other conversation.
+  defp from_run(_resident_id, nil), do: nil
+
+  defp from_run(resident_id, key) do
+    case work_session(resident_id, key) do
+      nil ->
+        nil
+
+      session ->
+        run_id =
+          resident_id
+          |> work_runs()
+          |> Enum.find_value(key, &(&1.key == key && &1.run_id))
+
+        %{
+          "key" => key,
+          "run_id" => run_id,
+          "task" => session.task,
+          "act" => session.act,
+          "space" => session.space
+        }
+    end
+  end
+
+  # A housemate's letter answering one her work run sent (#137, #138):
+  # it goes to that run's key while the run is live, and to her chat,
+  # carrying the run it was meant for, once it has ended. Any other
+  # arrives in her chat as it always has.
+  defp arriving(resident_id, theirs, attrs) do
+    with n when is_integer(n) <- theirs,
+         %{run: %{"key" => key}} <- Enum.find(letters(resident_id), &(&1.number == n)),
+         %{} = session <- work_session(resident_id, key) do
+      to_run(resident_id, attrs, [session])
+    else
+      _not_a_run -> attrs
     end
   end
 
@@ -924,6 +1045,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
            record(from.id, actor, %{
              from: conversation,
              from_session: session_key,
+             run: from_run(from.id, session_key),
              to: to.name,
              in_reply_to: attrs[:in_reply_to],
              text: attrs[:text],
@@ -933,11 +1055,14 @@ defmodule Oneiroi.Kumbukumbu.Memories do
              # Open or sealed, fixed at send, the same on both copies.
              open: attrs[:open]
            }),
+         arrival = arriving(to.id, theirs, %{to: "Oneiroi chat", to_session: nil}),
          {:ok, arrived} <-
            record(to.id, actor, %{
              from: from.name,
              from_session: nil,
-             to: "Oneiroi chat",
+             to: arrival.to,
+             to_session: arrival.to_session,
+             meant_for: arrival[:meant_for],
              in_reply_to: theirs,
              text: attrs[:text],
              # The sender's labels travel with the words, kept as sent
@@ -1007,11 +1132,13 @@ defmodule Oneiroi.Kumbukumbu.Memories do
       from: attrs.from,
       from_session: attrs.from_session,
       to: attrs.to,
-      to_session: nil,
+      to_session: attrs[:to_session],
       in_reply_to: attrs.in_reply_to,
       text: attrs.text,
       keepsake: nil,
       link: attrs.link,
+      meant_for: attrs[:meant_for],
+      run: attrs[:run],
       turn_ref: attrs[:turn_ref],
       labels: attrs[:labels],
       open: attrs[:open] == true,
@@ -1136,6 +1263,26 @@ defmodule Oneiroi.Kumbukumbu.Memories do
         {"platform", "the platform (#{l.from_name})"}
     end
   end
+
+  @doc """
+  What a letter delivered to her chat was meant for (kumbukumbu#138):
+  `meant for “Work · #27” (task #27, activity 27.1), which had ended`;
+  nil for a letter addressed where it went.
+  """
+  def meant_for(%{meant_for: %{} = m}) do
+    title = m["title"] || m[:title]
+    task = m["task"] || m[:task]
+    act = m["act"] || m[:act]
+
+    what =
+      [task && "task ##{task}", act && "activity #{act}"]
+      |> Enum.reject(&is_nil/1)
+      |> Enum.join(", ")
+
+    "meant for “#{title}”" <> if(what == "", do: "", else: " (#{what})") <> ", which had ended"
+  end
+
+  def meant_for(_letter), do: nil
 
   @doc "A wake's closing message (kumbukumbu#77): the very last message, when hers and not empty."
   def closing_message({:ok, %{messages: messages}}) when is_list(messages) do
@@ -1510,30 +1657,58 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   def letter_envelopes(resident_id, limit),
     do: Scope.resident(resident_id, fn -> Store.letter_envelopes(limit) end)
 
-  @doc "The letters for the conversation `session_key` names, to it or to the house, that it did not send and has not read."
+  @doc """
+  The letters for the conversation `session_key` names, to it or to the
+  house, that it did not send and has not read. A work run's are by its
+  key (kumbukumbu#137): the letters addressed to its key and unread
+  there, and the house's unread under the one name `Work`.
+  """
   def inbox(resident_id, session_key) do
-    case name_of(resident_id, session_key) do
+    case reader(resident_id, session_key) do
       nil -> []
-      name -> resident_id |> letters() |> Enum.filter(&unread_by?(&1, name))
+      reader -> resident_id |> letters() |> Enum.filter(&unread_by?(&1, reader))
     end
   end
 
-  @doc "The conversation `session_key` names reads these letters: each one for it is marked read by its name."
+  @doc """
+  The conversation `session_key` names reads these letters: each one for
+  it is marked read by its name, or for a work run by its key, and the
+  house's under `Work` (kumbukumbu#137).
+  """
   def read_letters(resident_id, session_key, numbers, %Actor{} = actor) do
-    case name_of(resident_id, session_key) do
+    case reader(resident_id, session_key) do
       nil ->
         :ok
 
-      name ->
+      reader ->
+        {name, session} =
+          case reader do
+            {:work, key, title} -> {title, key}
+            name -> {name, nil}
+          end
+
         command = %Commands.ReadHouseLetters{
           actor: actor,
           at: Clock.now(),
           id: resident_id,
           numbers: numbers,
-          by: name
+          by: name,
+          session: session
         }
 
         with {:ok, _} <- Router.dispatch_sited(command), do: :ok
+    end
+  end
+
+  # Who reads (kumbukumbu#137): a work run by its key, with its title;
+  # any other conversation by its name; nil for no session.
+  defp reader(_resident_id, nil), do: nil
+
+  defp reader(resident_id, session_key) do
+    case Scope.resident(resident_id, fn -> Store.session(session_key) end) do
+      nil -> nil
+      %{kind: "work"} = s -> {:work, session_key, Conversation.title(s)}
+      s -> Conversation.title(s)
     end
   end
 
@@ -1547,10 +1722,29 @@ defmodule Oneiroi.Kumbukumbu.Memories do
     end
   end
 
+  # A work run's (kumbukumbu#137): a letter to its key, unread for that
+  # key, and the house's unread under `Work` and sent by no work run, as
+  # every work conversation read them before; never one it sent.
+  defp unread_by?(letter, {:work, key, _title}) do
+    cond do
+      letter.from_session == key -> false
+      letter.to_session == key -> key not in (Map.get(letter, :read_sessions) || [])
+      work_house?(letter) -> @work not in letter.read_by
+      true -> false
+    end
+  end
+
   defp unread_by?(letter, name),
     do:
       (letter.to_name == name or letter.to_name == "house") and letter.from_name != name and
         name not in letter.read_by
+
+  # The house's letters as the work runs share them: to the house, or to
+  # the name `Work` before runs were titled, and from no work run.
+  defp work_house?(letter),
+    do:
+      (letter.to_name == "house" or (letter.to_name == @work and is_nil(letter.to_session))) and
+        letter.from_name != @work and is_nil(Map.get(letter, :run))
 
   # A name no conversation answers to is refused before the letter is
   # sent: on 2026-11-02 a Claude Code conversation that opened before the

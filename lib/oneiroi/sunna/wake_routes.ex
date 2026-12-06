@@ -422,13 +422,23 @@ defmodule Oneiroi.Sunna.WakeRoutes do
     "\n\nYour answer here is your reply to letter ##{l.number} (from #{from}), sent in its thread under your name: your last message of this wake, and only it. Not sent by this: anything before it, what you write while calling tools, tools' output. A letter_send of your own goes as you send it; send one in this thread yourself and nothing here is sent. To leave the thread without a reply, letter_rest with in_reply_to: #{l.number}: nothing is sent, and what you say stays here."
   end
 
+  # A letter to a run that had ended, delivered here (kumbukumbu#138),
+  # cites the task and activity it was meant for.
+  defp meant_for(l) do
+    case Kumbukumbu.letter_meant_for(l) do
+      nil -> ""
+      words -> ", " <> words
+    end
+  end
+
   defp letters_note(letters, numbers) do
     listed =
       letters
       |> Enum.filter(&(&1.number in numbers))
       |> Enum.map_join(", ", fn l ->
         "##{l.number} from #{elem(Kumbukumbu.letter_origin(l), 1)}" <>
-          if(l.in_reply_to, do: " (in reply to ##{l.in_reply_to})", else: "")
+          if(l.in_reply_to, do: " (in reply to ##{l.in_reply_to})", else: "") <>
+          meant_for(l)
       end)
 
     Prompt.render!("letters_wake", %{letters: listed})

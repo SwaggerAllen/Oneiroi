@@ -23,7 +23,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
   alias Oneiroi.Kumbukumbu.Store
   alias Oneiroi.Scope
 
-  @doc "Opens a session of `kind` for the resident with the accounts party to it (`private: true` under a contract that keeps solo sessions private); returns its key. A `domain:` is refused: domains are per message (P23-R1, kumbukumbu#72)."
+  @doc "Opens a session of `kind` for the resident with the accounts party to it (`private: true` under a contract that keeps solo sessions private; `work:` a work run's `%{task, act, space, space_name}`, kumbukumbu#136); returns its key. A `domain:` is refused: domains are per message (P23-R1, kumbukumbu#72)."
   def open_session(resident_id, kind, adapter, participants, %Actor{} = actor, opts \\ [])
       when is_list(participants) do
     key = 16 |> :crypto.strong_rand_bytes() |> Base.url_encode64(padding: false)
@@ -61,7 +61,8 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
                  participants,
                  private?,
                  label,
-                 actor
+                 actor,
+                 work(kind, Keyword.get(opts, :work))
                ),
              do: {:ok, key}
     end
@@ -896,7 +897,29 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
 
   defp session_label(_none), do: nil
 
-  defp dispatch_open(resident_id, key, kind, adapter, participants, private?, label, actor) do
+  # A work run's task, activity and queue space (kumbukumbu#136): the
+  # work loop's, given when it opens the run's conversation.
+  defp work("work", %{task: task} = w) when is_integer(task),
+    do: %{
+      "task" => task,
+      "act" => Map.get(w, :act),
+      "space" => Map.get(w, :space),
+      "space_name" => Map.get(w, :space_name)
+    }
+
+  defp work(_kind, _none), do: nil
+
+  defp dispatch_open(
+         resident_id,
+         key,
+         kind,
+         adapter,
+         participants,
+         private?,
+         label,
+         actor,
+         work \\ nil
+       ) do
     command = %Commands.OpenSession{
       actor: actor,
       at: Clock.now(),
@@ -908,7 +931,8 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
       participants: participants,
       private: private?,
       domain: nil,
-      label: label
+      label: label,
+      work: work
     }
 
     with {:ok, _} <- Router.dispatch_sited(command), do: :ok

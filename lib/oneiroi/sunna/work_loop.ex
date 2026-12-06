@@ -43,6 +43,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
   alias Oneiroi.Sunna.WorkDecision
   alias Oneiroi.Sunna.WorkRest
   alias Oneiroi.Sunna.WorkRouter
+  alias Oneiroi.Sunna.WorkTitle
 
   @actor Actor.new(:job, "sunna_work")
 
@@ -616,7 +617,8 @@ defmodule Oneiroi.Sunna.WorkLoop do
              "brain",
              List.wrap(row.account_id),
              @actor,
-             label: run_label(card)
+             label: run_label(card),
+             work: WorkTitle.session_work(card)
            ),
          {:ok, [_started]} <-
            WorkRouter.dispatch_sited(%Commands.StartActivityRun{

@@ -116,12 +116,18 @@ defmodule Oneiroi.Kumbukumbu.MemoryCommands do
         # A letter to a sibling sent open, the sender's act (kumbukumbu#93).
         :open,
         # A letter that wakes nobody (kumbukumbu#98).
-        :quiet
+        :quiet,
+        # The work run a letter came from, and the ended run a letter
+        # delivered to her chat was meant for (kumbukumbu#136, #138).
+        :run,
+        :meant_for
       ]
   end
 
   defmodule ReadHouseLetters do
-    use Oneiroi.Command, fields: [:id, :numbers, :by]
+    # `session`: a work run's key, whose letters are read by key
+    # (kumbukumbu#137); nil for a read by name.
+    use Oneiroi.Command, fields: [:id, :numbers, :by, :session]
   end
 
   defmodule ClearUndeclaredDomains do

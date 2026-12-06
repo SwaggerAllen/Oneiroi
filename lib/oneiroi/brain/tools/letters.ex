@@ -256,7 +256,15 @@ defmodule Oneiroi.Brain.Tools.Letters do
 
     {_kind, from} = Kumbukumbu.letter_origin(l)
 
-    "##{l.number} from #{from}, to #{l.to_name}#{linked(Map.get(l, :link))}, " <>
+    # A letter to a run that had ended says what it was meant for
+    # (kumbukumbu#138).
+    meant =
+      case Kumbukumbu.letter_meant_for(l) do
+        nil -> ""
+        words -> " (#{words})"
+      end
+
+    "##{l.number} from #{from}, to #{l.to_name}#{meant}#{linked(Map.get(l, :link))}, " <>
       "#{local_stamp(l.sent_at)}#{reply}"
   end
 

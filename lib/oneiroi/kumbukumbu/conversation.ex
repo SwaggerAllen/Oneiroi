@@ -84,6 +84,17 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
   def title(%{kind: "main"}), do: "Oneiroi chat"
   def title(%{kind: "free_time"}), do: "Free time"
   def title(%{kind: "round"}), do: "A round"
+  # A work run's conversation is titled for its task (kumbukumbu#136),
+  # and a succession workspace's task carries its space, so a house #27
+  # and two workspaces' #27 are three titles. One opened before runs
+  # named their task is `Work`, as it always was.
+  def title(%{kind: "work", task: task} = s) when is_integer(task) do
+    case Map.get(s, :space_name) do
+      name when is_binary(name) and name != "" -> "Work · #{name} · ##{task}"
+      _house -> "Work · ##{task}"
+    end
+  end
+
   def title(%{kind: "work"}), do: "Work"
   def title(%{kind: "housekeeping"}), do: "Housekeeping"
   def title(%{kind: "hands"}), do: "Hands"
@@ -384,7 +395,8 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
       participants: c.participants,
       domain: c.domain,
       label: c.label,
-      runtime: c.runtime
+      runtime: c.runtime,
+      work: if(c.kind == "work", do: c.work)
     }
 
     if c.private == true,
