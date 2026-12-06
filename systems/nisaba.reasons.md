@@ -145,3 +145,6 @@ A dispatch under strong consistency returns once every strong handler in the pla
 
 ## #30
 A 402 is not a malformed request: nothing about the request was wrong, and the remedy is the witness's (add credits), not a fix to the code. Read as `nisaba_request_refused`, the reading wake's failure looked like a bad request and told nobody what to do. Its own kind lets every reader name the cause and the remedy in plain words.
+
+## #31
+A session cookie belongs to the one host that set it, so a witness sent back to another origin than the one he paid from lands signed out, in the middle of paying. Returning to his own origin keeps him signed in, and checking it against the accepted set first keeps the address from being anything a request could name: a return URL built from whatever arrived would send a witness, after paying, wherever a forged request pointed.

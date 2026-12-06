@@ -63,7 +63,10 @@ clipboard, or "Couldn't copy; select it" when the browser refuses
     **Subscribe · $20 a month** while there is no paid one (and not
     after a cancellation) sends the browser to Stripe's checkout; once
     paying, **Card, invoices and cancelling ›** sends it to Stripe's own
-    page. Both come back to this page;
+    page. Both come back to this page. Not built (proposed by a decision
+    transfer, nisaba#31): both come back to this page on the origin the
+    witness left from when it is one the endpoint accepts, so he returns
+    signed in, and to the primary origin otherwise;
   - your key's state, with "Rotate it" / "Store one" opening
     Profiles, keys and connections, where the key is kept;
   - budget lines per purpose, with spent of cap ("no limit" when it has
@@ -146,6 +149,15 @@ clipboard, or "Couldn't copy; select it" when the browser refuses
     with what each said, and the account's answer (yes, no thanks, or
     not yet) with its date; while unanswered, "No thanks, on every
     device" answers it.
+  - Not built (proposed by a decision transfer, gaia#68): your account's
+    devices listed one by one, each with the origin it was turned on
+    from (or that its origin was not recorded), when, and "this device"
+    on the one that made it; each has its own "Turn off", which works
+    from any origin the endpoint accepts and stops pushes to that
+    subscription alone. Turning one on never turns another off, so a
+    browser turned on at two origins shows twice, and is told twice,
+    until one is turned off; "Send a test" says how each went under the
+    same labels.
 - **Regression** (spec §6.4, eunomia#30, #31):
   - Trials | Runs | Catalog (2026-11-25), in the address (client#31):
     trials at `#/settings/regression`, then `/runs`, one run at

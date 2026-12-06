@@ -477,3 +477,9 @@ Sending to one resident is a turn of its own, not a round's: a round started by 
 
 ## #66
 A report is evidence that something may be wrong, not a decision to build: turning it straight into authorized work would skip every review the queue exists for. Recording a disposition with the report's citation answers the reporter's real question (is this known, done, being looked at, or taken on) and keeps a trail from the task back to its report. A household's task carries the citation and a member's own words rather than the report's, because a report is platform-scoped and its reporter may be outside the household.
+
+## #67
+The contact in a VAPID token is how a push service reaches whoever sends the pushes, so it should reach a person, and an address does that through every change of host; a host written into the code goes stale the day the platform moves. Following the primary when unset keeps the fallback true without a code change at each move. The key is what every subscription was made against, so changing it would silently end every device's notifications; the subject is not, and the one claim about push services that cannot be proved from the code, that they ignore a changed subject, is checked live rather than taken on reading.
+
+## #68
+A subscription arrives with an endpoint and nothing that ties it to the same browser's subscription on another origin: each origin has its own service worker and its own session, so any link the server drew would be a guess, and a wrong guess silently switches off a working device with no record of why. Recording the origin and giving each subscription its own off switch keeps the duplicate visible and one tap from fixed, and nothing is removed unless the witness removes it.

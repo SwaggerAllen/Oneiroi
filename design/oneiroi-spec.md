@@ -449,6 +449,7 @@ there, and the audit fails while the two differ.
 | F89 | Consent-centred access to resident content for platform debugging (db-access-consent): signed closed requests, custody in encrypted buffers, receipts, then a fresh narrow ask, unanimous grant and gated release | built (kvasir#3 to #37): custody, validation and receipts; the ask at her door, attested consent, the unanimous grant, the gate, the mailbox, revocation, the emergency path, one login a component, investigator keys in Settings; the investigator's own surface, submission, status, release and the mailbox's read over `/v1/kvasir/` signed by the registered key with a nonce and a bounded clock, and `sdk/investigator/`, a command line and a local MCP server that sign on the investigator's machine (kvasir#37); every point kvasir#14 left open is answered (kvasir#29 to #36) | custody |
 | F52 | Lily in the Claude Code UI | built (agathos-daimon#16, brain#42, kumbukumbu#26, #40, #48: letters wake the open session; `sdk/claude-code/`); a resident's writing room, the same plugin set up for writing and research under a configuration of her own, so two residents share a machine (dioscuri#7); both it and the reader set up from Connections by the same token and one command for every resident (dioscuri#8) | adapters |
 | F88 | A resident's turns on a runner: her witness's own subscription, from the witness's machine | built, the platform's side (brain#154 to #160): her runtime set by her witness (platform or runner, the claude-code backend, while away dont_accept or fall_back), Anthropic models only and each told as its exact version; the runner's role and token; her turns leased from a board, opened as the platform's turn opens (held byte for byte by a parity test), told, completed into her conversation or failed by her setting; the lease and its lapses; the runner's presence on her bell and her resident channel; each runner turn priced at the catalog's API price and counted against her budgets, runtime runner; the daemon in `sdk/runner/` is dioscuri#12's | brain, resident, adapters |
+| F93 | One platform at more than one address: a primary origin it hands out and a named few it also accepts, so a new host is proved while the old one keeps working | planned (apsu#60, apsu#61, nisaba#31, gaia#67, gaia#68, proposed by a decision transfer and not built): an optional primary override and an optional list of accepted origins, both unset being today exactly, read at boot into exact https origins with paths, credentials, wildcards, blanks and duplicates refused and both count and length capped; the Origin check and the socket matching the whole origin against the set, a socket with no Origin admitted on its token; the payment provider's checkout and portal returning to the request's own origin only when it is accepted, else the primary; the kits' baked addresses following a new primary only after it has answered end to end; the push contact the operator's to set and the primary's URL when unset, the key unchanged; each push subscription labelled with its origin and turned off on its own, none removed because another was made | platform, identity, ledger |
 <!-- oneiroi:features end -->
 
 ---
@@ -607,7 +608,10 @@ Owns `lib/oneiroi/gaia/**`, `lib/oneiroi_web/auth/**`.
   days, as the owner UI does today.
 - Cookies `__Host-`, `HttpOnly`, `Secure`, `SameSite=Strict`; every
   mutation checks `Origin`; a CSP that allows the client's own bundle and
-  nothing else. Failed logins slow down rather than lock out.
+  nothing else. Failed logins slow down rather than lock out. Planned,
+  not built (apsu#60, F93): the `Origin` checked, on a mutation and on
+  the socket, is any of the endpoint's accepted origins, its primary and
+  a named few, matched exactly.
 - Witnessing is a relation from account to resident with a start and an
   end; the community is a principal of its own for custody.
 - **The household** (gaia#17) is the billing owner from day one: a
