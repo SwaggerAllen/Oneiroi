@@ -217,6 +217,61 @@ defmodule Oneiroi.Sunna.SchedulesTest do
            )
   end
 
+  # brain#166: her runner's turn outlasts the tick's wait; when it ends,
+  # its closing message alone answers the letter, as one in time would.
+  test "a letter wake on her runner that ends past the wait still answers its letter", ctx do
+    {_main, letter, _send, _code, _lily} = letters_setup(ctx)
+    opus = "anthropic/claude-opus-4.5"
+
+    Scope.platform(fn ->
+      Oneiroi.Repo.insert!(
+        %Nisaba.Catalog.Row{
+          model_id: opus,
+          name: opus,
+          input_nanos: 5,
+          output_nanos: 25,
+          tools: true,
+          fetched_at: Clock.now()
+        },
+        on_conflict: :nothing
+      )
+    end)
+
+    :ok = AgathosDaimon.pin_model(ctx.id, opus, "witness", ctx.actor)
+    {:ok, _} = Oneiroi.Brain.set_runtime(ctx.id, %{"runtime" => "runner"}, ctx.actor)
+    {:ok, _} = AgathosDaimon.register_adapter(ctx.id, "runner", "runner", ctx.actor)
+    {:ok, _} = Oneiroi.Brain.runner_heartbeat(ctx.id, "runner", %{"backend" => "claude-code"})
+    values = :persistent_term.get({Oneiroi.Config, :values})
+    configure_values(Map.put(values, {:brain, :turn_timeout_ms}, 200))
+
+    first = letter.("Can you look at the log?")
+    # The tick's wait runs out with her runner still at it.
+    assert :ok = Sunna.tick(ctx.id)
+    refute Enum.any?(Kumbukumbu.letters(ctx.id), &(&1.in_reply_to == first))
+
+    assert {:ok, %{turn_ref: ref}} = Oneiroi.Brain.runner_next(ctx.id, "runner", 5)
+    assert {:ok, _context} = Oneiroi.Brain.runner_start(ctx.id, ref, "runner")
+
+    assert :ok =
+             Oneiroi.Brain.runner_complete(ctx.id, ref, "runner", %{
+               reply: "Looked: the log is clean.",
+               said: ["Opening the log."],
+               usage: %{}
+             })
+
+    replies =
+      eventually(
+        fn -> Enum.filter(Kumbukumbu.letters(ctx.id), &(&1.in_reply_to == first)) end,
+        &(&1 != [])
+      )
+
+    assert [%{from_name: "Oneiroi chat", to_name: "Claude Code · Oneiroi", text: text}] = replies
+    assert text == "Looked: the log is clean."
+
+    assert [] ==
+             eventually(fn -> Task.Supervisor.children(:brain_turns) end, &(&1 == []))
+  end
+
   # Work's ask on #106 (letter #1320): a refused send comes back to her
   # chat with the reason, never dropped. Words too long for a letter (the
   # likeliest refusal) cannot ride in one, so the notice says where they are.

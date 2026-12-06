@@ -67,8 +67,10 @@ defmodule Oneiroi.Sunna.Wake do
   @doc """
   A wake whose answer goes past the dyad (kumbukumbu#81): the same as
   `wake/4`, with the audience the answer reaches (`audience:`), so her
-  context for it is assembled for that audience. An implementation
-  without it is woken by `wake/4`.
+  context for it is assembled for that audience; `late:`, the caller's
+  settle for an answer that outlasts the wait, and `answer_by:`, the
+  window it holds (brain#166). An implementation without it is woken by
+  `wake/4`.
   """
   @callback wake_for(
               resident_id :: String.t(),

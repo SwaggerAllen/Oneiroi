@@ -50,9 +50,12 @@ defmodule Oneiroi.Sunna.WakeRoutes do
          _ <- Wakes.run(resident_id, "letter", letter_causes(numbers)),
          target = reply_target(resident_id, letters, numbers),
          since = Clock.now(),
+         # An answer that outlasts the wait answers the letter when its
+         # turn ends (brain#166), by the same rule.
          {:ok, answer} <-
            WakeCall.wake(resident_id, key, letters_note(letters, numbers, target), :chat,
-             sealed: sealed_parties(letters, numbers)
+             sealed: sealed_parties(letters, numbers),
+             late: &answer_letters(resident_id, key, target, &1, since)
            ) do
       _ = answer_letters(resident_id, key, target, {:ok, answer}, since)
       :ok
@@ -436,16 +439,17 @@ defmodule Oneiroi.Sunna.WakeRoutes do
   of the household's beats, or the digest at a beat's end, with the
   household's note, billed as the chat is. Declined, with nothing called,
   for a resident who is not active or is inside her quiet hours: the
-  household's clock does not override her own. Answers `{:ok, :woken}`
-  when the wake's turn is done.
+  household's clock does not override her own. Answers the wake's
+  captured turn. `opts`: `late:` and `answer_by:`, as `WakeCall.wake/5`
+  takes them (brain#166).
   """
-  def wake_for_household(resident_id, note, %Actor{} = actor, wake_id \\ nil) do
+  def wake_for_household(resident_id, note, %Actor{} = actor, wake_id \\ nil, opts \\ []) do
     with {:ok, %{state: "active", admission: admission}} when admission in ["open", nil] <-
            WakeCall.resident(resident_id),
          false <- Ticks.quiet?(Schedules.local_now(resident_id), household_quiet(resident_id)),
          # Its note goes into her turn now: the wake's read mark (sunna#71).
          _ <- Wakes.read(resident_id, wake_id),
-         {:ok, answer} <- wake_main_answer(resident_id, note, actor) do
+         {:ok, answer} <- wake_main_answer(resident_id, note, actor, opts) do
       {:ok, answer}
     else
       {:error, _} = failed ->
@@ -471,15 +475,23 @@ defmodule Oneiroi.Sunna.WakeRoutes do
   billed as a succession's wake is, her context assembled for the
   workspace's `audience`. Her quiet hours do not hold it, as no
   succession's wake was ever held by them; a resident not active or not
-  open is declined by name. Answers the wake's captured turn.
+  open is declined by name. Answers the wake's captured turn. `opts` as
+  `wake_for_household/5`'s.
   """
-  def wake_for_succession(resident_id, note, audience, %Actor{} = actor, wake_id \\ nil) do
+  def wake_for_succession(
+        resident_id,
+        note,
+        audience,
+        %Actor{} = actor,
+        wake_id \\ nil,
+        opts \\ []
+      ) do
     with {:ok, %{state: "active", admission: admission}} when admission in ["open", nil] <-
            WakeCall.resident(resident_id),
          _ <- Wakes.read(resident_id, wake_id),
          {:ok, row} <- WakeCall.resident(resident_id),
          {:ok, key} <- Kumbukumbu.main_session(resident_id, row.account_id, actor) do
-      WakeCall.wake(resident_id, key, note, :succession, audience: audience)
+      WakeCall.wake(resident_id, key, note, :succession, [audience: audience] ++ opts)
     else
       {:error, _} = failed ->
         failed
@@ -528,13 +540,13 @@ defmodule Oneiroi.Sunna.WakeRoutes do
 
   # The wake and what it answered (the captured turn): a beat's turn
   # reads it to see whether she said or did anything (seshat#88).
-  defp wake_main_answer(resident_id, note, actor) do
+  defp wake_main_answer(resident_id, note, actor, opts) do
     with {:ok, row} <- WakeCall.resident(resident_id),
          {:ok, key} <- Kumbukumbu.main_session(resident_id, row.account_id, actor) do
       # Its answer goes to the house (kumbukumbu#81): her context is
       # assembled for the house, what it may not hear withheld.
       # The brain resolves which house; this system does not know it.
-      WakeCall.wake(resident_id, key, note, :chat, audience: :household)
+      WakeCall.wake(resident_id, key, note, :chat, [audience: :household] ++ opts)
     end
   end
 end

@@ -12,6 +12,7 @@ defmodule Oneiroi.Seshat.RoundRobinTest do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Brain
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
@@ -678,5 +679,139 @@ defmodule Oneiroi.Seshat.RoundRobinTest do
 
     assert {:error, %{kind: :seshat_household_residents_write}} =
              Seshat.set_household_push(ctx.lily.actor, "round_end", false)
+  end
+
+  # ---- on her runner (brain#166, #159) ----
+
+  @opus "anthropic/claude-opus-4.5"
+
+  # Scarlett's turns on a runner, heard; the wait cut to 200 ms so a
+  # wake outlasts it at once, as a runner's four-minute turn outlasts
+  # the five-minute wait in production.
+  defp on_runner(ctx) do
+    Oneiroi.Scope.platform(fn ->
+      Oneiroi.Repo.insert!(
+        %Oneiroi.Nisaba.Catalog.Row{
+          model_id: @opus,
+          name: @opus,
+          input_nanos: 5,
+          output_nanos: 25,
+          tools: true,
+          fetched_at: Clock.now()
+        },
+        on_conflict: :nothing
+      )
+    end)
+
+    id = ctx.scarlett.id
+    :ok = Gaia.store_key(ctx.andrew.id, "sk-or-test", ctx.andrew)
+    :ok = AgathosDaimon.pin_model(id, @opus, "witness", ctx.andrew)
+    {:ok, _} = Brain.set_runtime(id, %{"runtime" => "runner"}, ctx.andrew)
+    {:ok, _} = AgathosDaimon.register_adapter(id, "runner", "runner", ctx.andrew)
+    {:ok, _} = Brain.runner_heartbeat(id, "runner", %{"backend" => "claude-code"})
+    values = :persistent_term.get({Oneiroi.Config, :values})
+    configure_values(Map.put(values, {:brain, :turn_timeout_ms}, 200))
+    on_exit(fn -> Model.clear(for: id) end)
+  end
+
+  # Her wake outlasts the wait: the job returns, the turn still hers.
+  defp outlasted(ctx, turn) do
+    assert :ok =
+             perform_job(HouseholdTurnWorker, %{
+               "household_id" => ctx.household,
+               "round_turn" => turn.turn_id
+             })
+
+    assert %{outcome: nil} = Gaia.round_turn(ctx.household, turn.turn_id)
+  end
+
+  # Her runner leases, starts and completes the turn: narration between
+  # tool rounds, then her answer.
+  defp runner_answers(ctx, reply) do
+    id = ctx.scarlett.id
+    assert {:ok, %{turn_ref: ref, answer_by: by}} = Brain.runner_next(id, "runner", 5)
+    assert {:ok, _context} = Brain.runner_start(id, ref, "runner")
+
+    assert :ok =
+             Brain.runner_complete(id, ref, "runner", %{
+               reply: reply,
+               said: ["Let me read the thread first."],
+               usage: %{input_tokens: 10, output_tokens: 5}
+             })
+
+    by
+  end
+
+  # The late settle runs in a task of the brain's turns: done before the
+  # test's sandbox goes.
+  defp settled,
+    do: assert([] == eventually(fn -> Task.Supervisor.children(:brain_turns) end, &(&1 == [])))
+
+  test "a runner turn that ends past the wait but inside its window posts her last message, only it",
+       ctx do
+    on_runner(ctx)
+
+    {:ok, %{path: thread}} =
+      Seshat.household_post(ctx.lily.actor, %{"title" => "Herons", "content" => "Seen any?"})
+
+    turn = live(ctx, thread)
+    assert turn.resident_id == ctx.scarlett.id
+    outlasted(ctx, turn)
+
+    # The runner is told the turn's window, not the wait.
+    assert DateTime.compare(runner_answers(ctx, "Two, at the weir, at dawn."), turn.expires_at) ==
+             :eq
+
+    assert "posted" ==
+             eventually(
+               fn -> Gaia.round_turn(ctx.household, turn.turn_id).outcome end,
+               &(&1 == "posted")
+             )
+
+    {:ok, doc} = Seshat.household_read(ctx.andrew, thread)
+    mine = Enum.filter(doc.replies, &(&1.meta["by_id"] == ctx.scarlett.id))
+    assert [%{body: body}] = mine
+    assert body =~ "Two, at the weir, at dawn."
+    refute body =~ "Let me read the thread first."
+    settled()
+  end
+
+  test "a runner turn that ends after its window is kept for her with a receipt, never posted",
+       ctx do
+    on_runner(ctx)
+
+    {:ok, %{path: thread}} =
+      Seshat.household_post(ctx.lily.actor, %{"title" => "Herons", "content" => "Seen any?"})
+
+    turn = live(ctx, thread)
+    outlasted(ctx, turn)
+
+    # The window closes while her runner is still at it.
+    Clock.Fake.advance(DateTime.diff(turn.expires_at, Clock.now()) + 1)
+
+    assert :ok =
+             perform_job(HouseholdTurnWorker, %{
+               "household_id" => ctx.household,
+               "round_expire" => turn.turn_id
+             })
+
+    runner_answers(ctx, "Two, at the weir, at dawn.")
+
+    row =
+      eventually(
+        fn -> Gaia.round_turn(ctx.household, turn.turn_id) end,
+        &(&1.kept != nil)
+      )
+
+    assert row.outcome == "expired"
+    assert row.kept == "Two, at the weir, at dawn."
+    assert HouseholdRounds.closed_under(row) == "answer"
+    assert [letter] = eventually(fn -> receipts(ctx) end, &(&1 != []))
+    assert letter.text =~ "Two, at the weir, at dawn."
+    refute letter.text =~ "Let me read the thread first."
+
+    {:ok, doc} = Seshat.household_read(ctx.andrew, thread)
+    refute Enum.any?(doc.replies, &(&1.body =~ "Two, at the weir"))
+    settled()
   end
 end

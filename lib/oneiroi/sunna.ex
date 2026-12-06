@@ -880,18 +880,24 @@ defmodule Oneiroi.Sunna do
   @spec tick(String.t()) :: :ok | :skipped
   defexport(tick(resident_id), do: TickWorker.tick(resident_id))
 
-  @doc "Wakes a resident's Oneiroi chat for her household's beats, with the household's note (sunna#51)."
-  @spec wake_for_household(String.t(), String.t(), Oneiroi.Actor.t(), String.t() | nil) ::
-          {:ok, :woken} | {:error, term()}
-  defexport(wake_for_household(resident_id, note, actor, wake_id \\ nil),
-    do: WakeRoutes.wake_for_household(resident_id, note, actor, wake_id)
+  @doc "Wakes a resident's Oneiroi chat for her household's beats, with the household's note (sunna#51); `opts` carries `late:` and `answer_by:` (brain#166)."
+  @spec wake_for_household(String.t(), String.t(), Oneiroi.Actor.t(), String.t() | nil, keyword()) ::
+          {:ok, map()} | {:error, term()}
+  defexport(wake_for_household(resident_id, note, actor, wake_id \\ nil, opts \\ []),
+    do: WakeRoutes.wake_for_household(resident_id, note, actor, wake_id, opts)
   )
 
   @doc "Wakes a resident's main chat for her turn on a succession workspace's thread, billed as a succession's, her context for the workspace's audience, quiet hours aside (sunna#138); answers the captured turn."
-  @spec wake_for_succession(String.t(), String.t(), map(), Oneiroi.Actor.t(), String.t() | nil) ::
-          {:ok, map()} | {:error, term()}
-  defexport(wake_for_succession(resident_id, note, audience, actor, wake_id \\ nil),
-    do: WakeRoutes.wake_for_succession(resident_id, note, audience, actor, wake_id)
+  @spec wake_for_succession(
+          String.t(),
+          String.t(),
+          map(),
+          Oneiroi.Actor.t(),
+          String.t() | nil,
+          keyword()
+        ) :: {:ok, map()} | {:error, term()}
+  defexport(wake_for_succession(resident_id, note, audience, actor, wake_id \\ nil, opts \\ []),
+    do: WakeRoutes.wake_for_succession(resident_id, note, audience, actor, wake_id, opts)
   )
 
   @doc "Settles a woken turn's answer by the one closing-text rule (sunna#137): `:already`, `:passed` (blank), `:posted`, or `{:refused, error}`; each end the caller's."

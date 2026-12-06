@@ -567,7 +567,7 @@ defmodule Oneiroi.Brain do
     do: wake_admitted(resident_id, session_key, note, purpose, [])
   )
 
-  @doc "A wake whose answer reaches an audience past the dyad (kumbukumbu#81): her context assembled for it."
+  @doc "A wake whose answer reaches an audience past the dyad (kumbukumbu#81): her context assembled for it; `late` settles an answer that outlasts the wait (brain#166)."
   @impl Oneiroi.Sunna.Wake
   defexport(wake_for(resident_id, session_key, note, purpose, opts),
     do:
@@ -576,7 +576,7 @@ defmodule Oneiroi.Brain do
         session_key,
         note,
         purpose,
-        Keyword.take(opts, [:audience, :sealed])
+        Keyword.take(opts, [:audience, :sealed, :late, :answer_by])
       )
   )
 
@@ -706,6 +706,14 @@ defmodule Oneiroi.Brain do
   @impl Oneiroi.Janus.BrainPort
   defexport(succession_wake(resident_id, note, session),
     do: SuccessionWake.wake(resident_id, note, session)
+  )
+
+  @doc "A succession's wake with `late:`, its caller's settle for an answer that outlasts the wait (brain#166); in her main conversation when `session` is nil."
+  @spec succession_wake(String.t(), String.t(), String.t() | nil, keyword()) ::
+          {:ok, map()} | {:error, term()}
+  @impl Oneiroi.Janus.BrainPort
+  defexport(succession_wake(resident_id, note, session, opts),
+    do: SuccessionWake.wake(resident_id, note, session, opts)
   )
 
   @doc "Whether a turn runs or waits in a session now (janus#125): a succession's wake that outlasted its wait runs on."

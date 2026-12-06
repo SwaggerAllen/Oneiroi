@@ -388,14 +388,35 @@ defmodule Oneiroi.Seshat.HouseholdRounds do
   wake keeps what it composed (brain#149) and answers `{:kept, turn,
   text}` for the caller to tell her. A turn spent, ended or past its
   window wakes nobody.
+
+  A wake that outlasts the wait (brain#97) is settled the same way when
+  its turn ends (brain#166): its answer posted while the window is open,
+  else kept, and then told by `kept.(turn, text)` when the caller gives
+  one.
   """
   def run_turn(household_id, turn_id, wake_id, handlers) do
     if live?(household_id, turn_id) do
       turn = Gaia.round_turn(household_id, turn_id)
-      answer = wake(household_id, turn, wake_id)
+      answer = wake(household_id, turn, wake_id, late: &late(household_id, turn, &1, handlers))
       ran(household_id, turn, Gaia.round_turn(household_id, turn_id), answer, handlers)
     else
       :ok
+    end
+  end
+
+  # The answer of a wake that outlasted the wait, at its turn's end
+  # (brain#166): the turn read again, then the same end an answer in time
+  # takes.
+  defp late(household_id, turn, answer, handlers) do
+    case ran(household_id, turn, Gaia.round_turn(household_id, turn.turn_id), answer, handlers) do
+      {:kept, kept_turn, text} ->
+        case Map.get(handlers, :kept) do
+          nil -> {:kept, kept_turn, text}
+          tell -> tell.(kept_turn, text)
+        end
+
+      other ->
+        other
     end
   end
 
@@ -436,16 +457,17 @@ defmodule Oneiroi.Seshat.HouseholdRounds do
 
   # Her wake: a house's turn her chat for the house; a succession's her
   # main chat as a succession's wake, for its workspace's audience
-  # (sunna#138).
-  defp wake(household_id, turn, wake_id) do
+  # (sunna#138). Its window is the answer-by a runner is told (brain#166).
+  defp wake(household_id, turn, wake_id, opts) do
     note = note(household_id, turn)
+    opts = Keyword.put(opts, :answer_by, turn.expires_at)
 
     case succession(household_id) do
       %Workspace{audience: audience} ->
-        Sunna.wake_for_succession(turn.resident_id, note, audience, @actor, wake_id)
+        Sunna.wake_for_succession(turn.resident_id, note, audience, @actor, wake_id, opts)
 
       nil ->
-        Sunna.wake_for_household(turn.resident_id, note, @actor, wake_id)
+        Sunna.wake_for_household(turn.resident_id, note, @actor, wake_id, opts)
     end
   end
 
