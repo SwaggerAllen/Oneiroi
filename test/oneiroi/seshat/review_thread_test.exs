@@ -164,7 +164,15 @@ defmodule Oneiroi.Seshat.ReviewThreadTest do
 
   test "a review's decision is posted into the document's thread, in her own threads", ctx do
     {:ok, _} = Seshat.write(ctx.id, "design/plan.md", "A plan.", ctx.wren)
-    :ok = Queues.define_template(ctx.h, "doc-to-pr", %{from: "doc-to-pr"}, ctx.andrew)
+
+    :ok =
+      Queues.define_template(
+        ctx.h,
+        "doc-to-pr",
+        Oneiroi.Fixtures.LegacyDocToPr.attrs(),
+        ctx.andrew
+      )
+
     :ok = Queues.open_project(ctx.h, %{slug: "p", name: "P"}, ctx.wren)
 
     {:ok, n} =

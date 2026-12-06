@@ -27,6 +27,15 @@ defmodule Oneiroi.Brain.Pulls.GitHub do
          do: {:ok, runs}
   end
 
+  @impl true
+  def compare(repo, base, head, token),
+    do:
+      get(
+        "/repos/#{repo}/compare/#{URI.encode(base, &URI.char_unreserved?/1)}...#{URI.encode(head, &URI.char_unreserved?/1)}",
+        [per_page: 1],
+        token
+      )
+
   defp pages(path, page, acc, token) do
     case get(path, [per_page: @per_page, page: page], token) do
       {:ok, batch} when is_list(batch) and length(batch) == @per_page and page < @max_pages ->

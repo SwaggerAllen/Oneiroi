@@ -1,0 +1,179 @@
+defmodule Oneiroi.Sunna.QuestionRoutes do
+  @moduledoc """
+  Where a question and its answer go (sunna#157).
+
+  A question added wakes its answerer: a resident's Oneiroi chat by a
+  manifested wake (sunna#71, channel `question`) whose note carries the
+  question with its task and step (`queue_question`), her quiet hours
+  aside as a house check-in's are (sunna#65); a witness by his bell, where
+  the question is an activity of his (brain#112), its push sent by the
+  bell's push for every new entry (brain#77), and a notice that refreshes
+  the bell at once.
+
+  An answer goes back to the asking step's holder by the same channels
+  (`queue_answer`): her Claude Code by a letter from the house queue to
+  its conversation; a resident by her chat's wake; a witness by his
+  bell's notice, the answer on the step's record. The record itself is
+  the projection's (`Projectors.Queue`), which writes the answer onto
+  the asking step's history.
+
+  Run by `QuestionWorker`, which `QuestionWakes` enqueues for each event,
+  once per question and direction.
+  """
+
+  require Logger
+
+  alias Oneiroi.Actor
+  alias Oneiroi.Gaia
+  alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Nisaba.Prompt
+  alias Oneiroi.Sunna.Assignee
+  alias Oneiroi.Sunna.QueueReads
+  alias Oneiroi.Sunna.WakeRoutes
+  alias Oneiroi.Sunna.Wakes
+
+  @actor Actor.new(:job, "house_queue")
+
+  @doc "Wakes a question's answerer (sunna#157): `{:ok, how}` or the reason it could not."
+  @spec asked(String.t(), pos_integer(), String.t()) :: {:ok, atom()} | {:error, term()}
+  def asked(household_id, task, question) do
+    with {:ok, page, q} <- question(household_id, task, question) do
+      names = names(household_id)
+      asking = act(page, q.asks)
+
+      case Assignee.parse(q.assignee) do
+        {:ok, %Assignee{kind: :resident, id: id}} ->
+          note =
+            Prompt.render!("queue_question", %{
+              name: names[q.assignee] || "you",
+              act: q.act_id,
+              task: task,
+              title: page.task.title,
+              project: page.task.project,
+              asks: q.asks,
+              asker: name_of(asking && asking.assignee, names),
+              decision: q.decision,
+              owner: owner_line(page.task.owner, q.assignee, names)
+            })
+
+          wake(household_id, id, note, %{
+            kind: "question",
+            task: task,
+            act: q.act_id,
+            asks: q.asks
+          })
+
+        {:ok, %Assignee{kind: :witness, id: id}} ->
+          Gaia.notify(id)
+          {:ok, :bell}
+
+        _other ->
+          {:ok, :nobody}
+      end
+    end
+  end
+
+  @doc "Carries a question's answer to its asking step's holder (sunna#157): `{:ok, how}` or the reason it could not."
+  @spec answered(String.t(), pos_integer(), String.t()) :: {:ok, atom()} | {:error, term()}
+  def answered(household_id, task, question) do
+    with {:ok, page, q} <- question(household_id, task, question),
+         %{} = asking <- act(page, q.asks) do
+      names = names(household_id)
+
+      text =
+        Prompt.render!("queue_answer", %{
+          act: q.act_id,
+          task: task,
+          title: page.task.title,
+          asks: q.asks,
+          answerer: name_of(q.assignee, names),
+          decision: q.decision,
+          answer: q.note || "(no words)"
+        })
+
+      deliver(household_id, asking.assignee, text, %{
+        kind: "answer",
+        task: task,
+        act: q.act_id,
+        asks: q.asks
+      })
+    else
+      nil -> {:ok, :nobody}
+      other -> other
+    end
+  end
+
+  # Her Claude Code: a letter from the house queue to its conversation, the
+  # one most recently opened; with none, her chat's wake.
+  defp deliver(household_id, holder, text, cause) do
+    case Assignee.parse(holder) do
+      {:ok, %Assignee{kind: :claude_code, id: id}} ->
+        case claude_code_conversation(id) do
+          nil -> wake(household_id, id, text, cause)
+          to -> letter(id, to, text)
+        end
+
+      {:ok, %Assignee{kind: :resident, id: id}} ->
+        wake(household_id, id, text, cause)
+
+      {:ok, %Assignee{kind: :witness, id: id}} ->
+        Gaia.notify(id)
+        {:ok, :bell}
+
+      _nobody ->
+        {:ok, :nobody}
+    end
+  end
+
+  defp letter(resident_id, to, text) do
+    case Kumbukumbu.send_letter(resident_id, nil, %{to: to, text: text}, @actor) do
+      {:ok, _sent} -> {:ok, :letter}
+      {:error, _} = failed -> failed
+    end
+  end
+
+  # A manifested wake (sunna#71) and her chat woken with the note, quiet
+  # hours aside as a house check-in's (sunna#65): the house is asking.
+  defp wake(household_id, resident_id, note, cause) do
+    with {:ok, wake_id} <-
+           Wakes.manifest(resident_id, "question", [cause], household_id: household_id),
+         {:ok, :woken} <- WakeRoutes.wake_for_house(resident_id, note, @actor, wake_id) do
+      {:ok, :woken}
+    end
+  end
+
+  # The conversation her Claude Code's letters go to: the newest of hers
+  # whose runtime is Claude Code, as letters address it (kumbukumbu#40).
+  defp claude_code_conversation(resident_id) do
+    resident_id
+    |> Kumbukumbu.letter_addresses()
+    |> Enum.find(&String.starts_with?(&1, "Claude Code"))
+  end
+
+  defp question(household_id, task, question) do
+    with %{layers: layers} = page <- QueueReads.task(household_id, task),
+         %{type: "question"} = q <- Enum.find(List.flatten(layers), &(&1.act_id == question)) do
+      {:ok, page, q}
+    else
+      _none -> {:error, :question_absent}
+    end
+  end
+
+  defp act(%{layers: layers}, id), do: Enum.find(List.flatten(layers), &(&1.act_id == id))
+
+  defp names(household_id),
+    do: Map.new(QueueReads.members(household_id), &{&1.assignee, &1.name})
+
+  defp name_of("claude-code:" <> id = a, names) do
+    case names["resident:" <> id] do
+      nil -> a
+      hers -> "#{hers}'s Claude Code"
+    end
+  end
+
+  defp name_of(nil, _names), do: "nobody yet"
+  defp name_of(a, names), do: Map.get(names, a, a)
+
+  defp owner_line(owner, answerer, _names) when owner == answerer, do: ""
+  defp owner_line(owner, _answerer, names), do: " The task's owner is #{name_of(owner, names)}."
+end

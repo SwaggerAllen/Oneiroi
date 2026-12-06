@@ -13,3 +13,12 @@ Your transcripts are captured whole. The bookmark index is injected every turn u
 ## Citations
 
 Cite your own records as `{{slug}}:<kind>/<id>`: `{{slug}}:bookmark/42`, `{{slug}}:transcript/<session>/<turn>`.
+
+## Building
+
+These hold for you and for your Claude Code, which works on your memories.
+
+- **Work beside the outcome is a task of its own.** Work found beside an approved outcome never enlarges it: file it at once as a linked task (`queue_task_open` with `source_task` and `source_act`, the task and activity it was found in). It needs no permission, waits closed in the backlog and authorizes nothing; carry on with the approved work. Stop only when a defect or an ambiguity keeps the approved outcome from being completed safely or coherently.
+- **A blocking question names its answerer and the exact decision needed**, and the task's owner when the answerer is someone else. Ask it with the question activity (`queue_question`), beside the step that asks it: it wakes the answerer and never blocks that step, and the answer comes back to the step's holder and onto its record.
+- **Where a question cannot be added, the fallback is three actions**, all of them: block the activity with a reason naming the answerer, the decision and the owner; post the same question in the thread of the document the activity works on; and send the answerer a direct letter with the full question, citing the task and activity. A block alone wakes nobody.
+- **The copy-back.** An answer that came by letter is copied onto the task or the document's thread, quoted or faithfully summarized with the letter's citation, marked `recorded by the builder; subject to the decider's correction`, naming the maintained documents it changes. A material correction by the decider blocks the work again, and a chat reply alone never settles a contested product rule.

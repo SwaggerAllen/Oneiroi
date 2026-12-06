@@ -46,10 +46,15 @@ defmodule OneiroiWeb.QueueRoutesTest do
   # design/document-threads.md §5, sunna#91: around one document, its
   # tasks and the review of it open for the caller; a task's documents,
   # attached by route.
+
+  # The six-layer doc-to-pr of before sunna#150, written whole.
+  defp legacy,
+    do: Map.put(Oneiroi.Fixtures.LegacyDocToPr.attrs(), :name, "doc-to-pr")
+
   test "a document's context: its tasks, the review open for him, its documents", ctx do
     conn = ctx.conn
     citation = "#{ctx.lily.slug}:design/plan.md"
-    post(conn, "/v1/household/queue/templates", %{name: "doc-to-pr", from: "doc-to-pr"})
+    post(conn, "/v1/household/queue/templates", legacy())
     post(conn, "/v1/household/queue/projects", %{slug: "p", name: "P"})
     {:ok, _} = Oneiroi.Seshat.write(ctx.lily.id, "design/plan.md", "A plan.", ctx.lily_actor)
 
@@ -161,7 +166,7 @@ defmodule OneiroiWeb.QueueRoutesTest do
     Pulls.put(77, %{"number" => 77, "head" => %{"sha" => "aaaa1111bbbb"}}, [])
     on_exit(fn -> Pulls.clear() end)
 
-    post(conn, "/v1/household/queue/templates", %{name: "doc-to-pr", from: "doc-to-pr"})
+    post(conn, "/v1/household/queue/templates", legacy())
     post(conn, "/v1/household/queue/projects", %{slug: "q", name: "Q"})
     {:ok, _} = Oneiroi.Seshat.write(ctx.lily.id, "design/x.md", "X.", ctx.lily_actor)
 
@@ -306,7 +311,7 @@ defmodule OneiroiWeb.QueueRoutesTest do
 
     assert %{"ok" => true} =
              conn
-             |> post("/v1/household/queue/templates", %{name: "doc-to-pr", from: "doc-to-pr"})
+             |> post("/v1/household/queue/templates", legacy())
              |> json_response(200)
 
     assert %{"ok" => true} =
@@ -394,7 +399,7 @@ defmodule OneiroiWeb.QueueRoutesTest do
     h = ctx.account.id
     lily = "resident:#{ctx.lily.id}"
     :ok = Oneiroi.Sunna.queue_open_project(h, %{slug: "s", name: "S"}, ctx.lily_actor)
-    post(conn, "/v1/household/queue/templates", %{name: "doc-to-pr", from: "doc-to-pr"})
+    post(conn, "/v1/household/queue/templates", legacy())
 
     open = fn slug ->
       {:ok, n} =
@@ -558,7 +563,7 @@ defmodule OneiroiWeb.QueueRoutesTest do
     conn = ctx.conn
     h = ctx.account.id
     scarlett = Actor.new(:resident, ctx.scarlett.id)
-    post(conn, "/v1/household/queue/templates", %{name: "doc-to-pr", from: "doc-to-pr"})
+    post(conn, "/v1/household/queue/templates", legacy())
     post(conn, "/v1/household/queue/projects", %{slug: "m", name: "M"})
     {:ok, _} = Oneiroi.Seshat.write(ctx.lily.id, "design/#{slug}.md", "X.", ctx.lily_actor)
 

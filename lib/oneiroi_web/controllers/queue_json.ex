@@ -98,6 +98,21 @@ defmodule OneiroiWeb.QueueJSON do
         type: :boolean,
         description: "An approved pull request review waiting on its merge (sunna#118)."
       },
+      awaiting_release: %Schema{
+        type: :boolean,
+        description:
+          "A release step waiting on main to contain the commit that merged its pull request into staging (sunna#161); the platform alone settles it."
+      },
+      asks: %Schema{
+        type: :string,
+        nullable: true,
+        description: "A question's asking step, beside which it sits (sunna#157); null otherwise."
+      },
+      decision: %Schema{
+        type: :string,
+        nullable: true,
+        description: "The exact decision a question needs (sunna#157); null otherwise."
+      },
       note: %Schema{type: :string, nullable: true},
       ready_at: %Schema{type: :string, format: :"date-time", nullable: true},
       updated_at: %Schema{type: :string, format: :"date-time"}
@@ -216,7 +231,8 @@ defmodule OneiroiWeb.QueueJSON do
       additionalProperties: false,
       required:
         ~w(number project slug title outcome owner index_doc template template_version forked links
-           status open_layer opened_by opened_at completed_at archived_at note closed)a,
+           status open_layer opened_by opened_at completed_at archived_at note closed source_task
+           source_act)a,
       properties: %{
         number: %Schema{type: :integer},
         project: %Schema{type: :string},
@@ -252,6 +268,16 @@ defmodule OneiroiWeb.QueueJSON do
             "Archived as made by mistake (sunna#120): out of every list, read still by its number."
         },
         note: %Schema{type: :string, nullable: true},
+        source_task: %Schema{
+          type: :integer,
+          nullable: true,
+          description: "The task an adjacent discovery was found in (sunna#156), or null."
+        },
+        source_act: %Schema{
+          type: :string,
+          nullable: true,
+          description: "The activity it was found in (sunna#156), or null."
+        },
         closed: %Schema{
           type: :string,
           nullable: true,
@@ -488,9 +514,35 @@ defmodule OneiroiWeb.QueueJSON do
         "One task's page (§2.4): the task (its closed line, sunna#147), its layers of activities in order, the tasks it waits on and those waiting on it (sunna#144), and its history oldest first.",
       type: :object,
       additionalProperties: false,
-      required: [:task, :layers, :waits_on, :waiting_tasks, :history],
+      required: [:task, :layers, :waits_on, :waiting_tasks, :history, :frozen, :successors],
       properties: %{
         task: ref("QueueTask"),
+        frozen: %Schema{
+          type: :object,
+          nullable: true,
+          description:
+            "A task with a decision transfer: its frozen proposal (sunna#152), the approval nearest before the transfer, its review, document and pin; null when there is none yet.",
+          additionalProperties: false,
+          required: [:act, :artifact, :pin],
+          properties: %{
+            act: %Schema{type: :string},
+            artifact: %Schema{type: :string, nullable: true},
+            pin: %Schema{type: :string}
+          }
+        },
+        successors: %Schema{
+          type: :object,
+          nullable: true,
+          description:
+            "Its decision transfer's successor documents (sunna#152): the transfer's finish note naming them and its pull request; null until the transfer is done.",
+          additionalProperties: false,
+          required: [:act, :note, :pr],
+          properties: %{
+            act: %Schema{type: :string},
+            note: %Schema{type: :string, nullable: true},
+            pr: %Schema{type: :string, nullable: true}
+          }
+        },
         layers: %Schema{type: :array, items: %Schema{type: :array, items: ref("QueueActivity")}},
         waits_on: %Schema{type: :array, items: ref("QueueTaskWait")},
         waiting_tasks: %Schema{type: :array, items: ref("QueueTaskWait")},

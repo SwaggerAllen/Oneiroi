@@ -14,7 +14,7 @@ defmodule Oneiroi.Sunna.Errors do
        "a letter wake's answer could not be sent as the thread's reply (kumbukumbu#77): the housemate it answers is gone",
        remedy: "the answer comes back to her chat with her words; letter_send sends it herself"},
       {:sunna_wake_invalid,
-       "a wake's manifest names its wake, its channel (turn, mention, checkin, letter, free_time, digest, night_pass or work) and what it carried (sunna#71)",
+       "a wake's manifest names its wake, its channel (turn, mention, checkin, letter, free_time, digest, night_pass, work or question) and what it carried (sunna#71)",
        remedy: "give the wake id, a channel from the list, and its causes as a list"},
       {:sunna_free_time_required,
        "free time is part of the standard of care: it moves, and it is never removed",
@@ -158,6 +158,21 @@ defmodule Oneiroi.Sunna.Errors do
        "a block no longer waits on a task (sunna#145): a task waits on whole tasks, set on the task itself (sunna#144)",
        remedy:
          "block with a reason alone, or set the task waiting on the other task (queue_task_wait; on the task page, Waits on)"},
+      {:sunna_queue_question_refused,
+       "a question is added beside a step of the open layer by that step's holder, the task's owner or a witness, names the step, a member to answer it and the exact decision needed, stays in its asking step's layer, and is answered by its note (sunna#157)",
+       remedy:
+         "name the asking step (in the open layer), the answerer (resident:<id> or witness:<id>) and the decision; answer it with a note naming the documents it changes"},
+      {:sunna_queue_release_by_platform,
+       "a release step is done by the platform alone, once main contains the commit that merged its pull request into staging (sunna#161)",
+       remedy:
+         "release staging into main with a merge commit; or skip the release step with a note"},
+      {:sunna_queue_pr_base,
+       "a pull request goes into the branch its merge's review names as its destination (sunna#161)",
+       remedy:
+         "open the pull request into that branch (or change its base), or have the review name the branch it goes into"},
+      {:sunna_queue_source_absent,
+       "an adjacent task's source is an activity of a task in this house (sunna#156)",
+       remedy: "name the task and the activity it was found in, as queue_task reads them"},
       {:sunna_queue_wait_refused,
        "a task waits on other tasks that exist, never on itself, and never closing a loop of waits at any length (sunna#144)",
        remedy: "name a different task, or leave the task unwaiting"},

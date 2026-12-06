@@ -31,7 +31,13 @@ defmodule Oneiroi.Brain.QueueToolsTest do
       resident: Actor.new(:resident, lily.id, "fake/model")
     }
 
-    :ok = Sunna.queue_define_template(witness.id, "doc-to-pr", %{from: "doc-to-pr"}, andrew)
+    :ok =
+      Sunna.queue_define_template(
+        witness.id,
+        "doc-to-pr",
+        Oneiroi.Fixtures.LegacyDocToPr.attrs(),
+        andrew
+      )
 
     %{h: witness.id, andrew: andrew, lily: lily, scarlett: scarlett, turn: turn}
   end

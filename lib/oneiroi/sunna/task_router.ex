@@ -15,7 +15,7 @@ defmodule Oneiroi.Sunna.TaskRouter do
     consistency_of: [{"ClearTaskWait", ["sunna_queue"]}],
     commands: "Oneiroi.Sunna.QueueCommands",
     dispatching:
-      ~w(OpenTask TakeActivity FinishActivity SkipActivity BlockActivity ReopenActivity HandOffActivity SettleMerge FailActivity AssignActivity DecideReview DropTask ArchiveTask FillSlot AttachDocument DetachDocument EditLayers MoveToOwnLayer AttachPr SetTaskWait ClearTaskWait)
+      ~w(OpenTask TakeActivity FinishActivity SkipActivity BlockActivity ReopenActivity HandOffActivity SettleMerge FailActivity AssignActivity DecideReview DropTask ArchiveTask FillSlot AttachDocument DetachDocument EditLayers MoveToOwnLayer AttachPr SetTaskWait ClearTaskWait AddQuestion SettleRelease NoteTask)
 
   alias Oneiroi.Sunna.Error
 

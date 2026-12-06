@@ -220,7 +220,34 @@ defmodule Oneiroi.Sunna.QueueReads do
             task: a.task,
             act: a.act_id,
             artifact: a.artifact,
-            pin: a.approved_pin
+            pin: a.approved_pin,
+            destination: a.destination
+          }
+        )
+      )
+    end)
+  end
+
+  @doc """
+  Every release step waiting on main (sunna#161), in every household, for
+  the platform's watch (brain#164): household, task, act, the pull
+  request's citation and the branch it is released into.
+  """
+  def awaiting_release do
+    Scope.platform(fn ->
+      Repo.all(
+        from(a in S.Activity,
+          join: t in S.Task,
+          on: t.household_id == a.household_id and t.number == a.task,
+          where:
+            a.awaiting_release and a.status == "active" and a.type == "release" and
+              t.status == "open",
+          select: %{
+            household: a.household_id,
+            task: a.task,
+            act: a.act_id,
+            artifact: a.artifact,
+            destination: a.destination
           }
         )
       )
@@ -399,6 +426,8 @@ defmodule Oneiroi.Sunna.QueueReads do
           %{
             task: task,
             layers: acts |> Enum.group_by(& &1.layer) |> Enum.sort() |> Enum.map(&elem(&1, 1)),
+            frozen: frozen(acts),
+            successors: successors(acts),
             history: history,
             closed: closed_line(task, history),
             waits_on: Map.get(task_waits(household_id, [number]), number, []),
@@ -406,6 +435,74 @@ defmodule Oneiroi.Sunna.QueueReads do
           }
       end
     end)
+  end
+
+  @doc """
+  The frozen proposal of a task with a decision transfer (sunna#152): the
+  approval nearest before the transfer's layer, its review, the document
+  it approved and the pin, which is the proposal frozen. Nil when the
+  task has no transfer, or no approval before it yet.
+  """
+  def frozen(acts) do
+    with %{layer: l} <- Enum.find(acts, &(&1.type == "decision-transfer")),
+         %{} = r <-
+           acts
+           |> Enum.filter(
+             &(&1.layer < l and &1.type == "review" and &1.status == "done" and
+                 is_binary(&1.approved_pin))
+           )
+           |> Enum.max_by(&{&1.layer, &1.position}, fn -> nil end) do
+      %{act: r.act_id, artifact: r.artifact, pin: r.approved_pin}
+    else
+      _none -> nil
+    end
+  end
+
+  @doc """
+  A task's lineage in words, for its page's readers (the tools, its index
+  document): the frozen proposal and the successor documents (sunna#152)
+  and where an adjacent task was found (sunna#156). One line each, none
+  when there is nothing to say.
+  """
+  def lineage(%{task: t} = page) do
+    frozen =
+      case page[:frozen] do
+        %{artifact: a, pin: pin, act: act} ->
+          "Frozen proposal: #{a} at #{String.slice(pin, 0, 12)}, approved by #{act} (sunna#152)"
+
+        _none ->
+          nil
+      end
+
+    successors =
+      case page[:successors] do
+        %{act: act, note: note, pr: pr} ->
+          "Successor documents (#{act}, #{pr || "no pull request"}): #{note || "its finish named none"}"
+
+        _none ->
+          nil
+      end
+
+    source =
+      case {Map.get(t, :source_task), Map.get(t, :source_act)} do
+        {nil, _act} -> nil
+        {n, nil} -> "Found while working on task ##{n} (sunna#156)"
+        {n, act} -> "Found while working on task ##{n}, #{act} (sunna#156)"
+      end
+
+    Enum.reject([frozen, successors, source], &is_nil/1)
+  end
+
+  @doc """
+  The successor documents of a task's decision transfer (sunna#152): its
+  finish note naming them and the pull request it finished with. Nil
+  until the transfer is done.
+  """
+  def successors(acts) do
+    case Enum.find(acts, &(&1.type == "decision-transfer" and &1.status == "done")) do
+      nil -> nil
+      t -> %{act: t.act_id, note: t.note, pr: t.result || t.artifact}
+    end
   end
 
   @doc """
@@ -682,6 +779,9 @@ defmodule Oneiroi.Sunna.QueueReads do
       approved_pin: a.approved_pin,
       handed_off: a.handed_off,
       awaiting_merge: a.awaiting_merge,
+      awaiting_release: a.awaiting_release,
+      asks: a.asks,
+      decision: a.decision,
       note: a.note,
       ready_at: a.ready_at,
       taken_at: if(a.status == "active", do: taken_at),

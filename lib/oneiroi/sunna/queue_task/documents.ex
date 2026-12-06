@@ -12,7 +12,8 @@ defmodule Oneiroi.Sunna.QueueTask.Documents do
 
   import Kernel, except: [apply: 2]
 
-  import Oneiroi.Sunna.QueueTask.Acts, only: [doc_key: 1, get: 2, me: 1, open_task: 2, put_act: 3]
+  import Oneiroi.Sunna.QueueTask.Acts,
+    only: [claude_code_of: 1, doc_key: 1, get: 2, me: 1, open_task: 2, put_act: 3]
 
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
@@ -99,9 +100,21 @@ defmodule Oneiroi.Sunna.QueueTask.Documents do
         not R.words?(c.artifact, 300) or String.starts_with?(c.artifact, "slot:") ->
           {:error, Error.new(:sunna_queue_invalid, :sunna_queue_fill_invalid)}
 
+        # Her Claude Code's activity is hers to move (sunna#117).
         c.actor.kind != :witness and mine != task.owner and
-            not Enum.any?(held, &(s.acts[&1].assignee == mine)) ->
+            not Enum.any?(
+              held,
+              &(s.acts[&1].assignee == mine or claude_code_of(s.acts[&1].assignee) == mine)
+            ) ->
           {:error, Error.new(:sunna_queue_not_yours, :sunna_queue_fill_not_yours)}
+
+        # A pull request goes into the branch its merge's review names
+        # (sunna#161), whichever way it reaches the review.
+        named = wrong_base(s, held, c.base) ->
+          {:error,
+           Error.new(:sunna_queue_pr_base, :sunna_queue_fill_pr_base,
+             named: "#{String.trim(c.artifact)} goes into #{c.base}, and #{named}"
+           )}
 
         true ->
           %E.SlotFilled{
@@ -166,4 +179,19 @@ defmodule Oneiroi.Sunna.QueueTask.Documents do
   end
 
   defp bare_word(_word), do: nil
+
+  # The first merge's review on the slot naming another destination than
+  # the pull request's base, in words; nil when none does or the base is
+  # not known.
+  defp wrong_base(_s, _held, base) when not is_binary(base), do: nil
+
+  defp wrong_base(s, held, base) do
+    Enum.find_value(held, fn id ->
+      a = s.acts[id]
+
+      if a.type == "review" and a.action == "merge" and is_binary(a.destination) and
+           a.destination != base,
+         do: "#{id} names #{a.destination} as its destination"
+    end)
+  end
 end

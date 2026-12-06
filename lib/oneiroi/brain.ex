@@ -495,6 +495,13 @@ defmodule Oneiroi.Brain do
     do: HouseQueue.decide(household_id, task, act, attrs, actor)
   )
 
+  @doc "Fills a task's open slot with its citation; a pull request's base is read now and checked against the merge's reviews on the slot (sunna#161)."
+  @spec queue_fill_slot(String.t(), pos_integer(), String.t(), String.t(), Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(queue_fill_slot(household_id, task, slot, artifact, actor),
+    do: HouseQueue.fill_slot(household_id, task, slot, artifact, actor)
+  )
+
   @doc "Attaches a pull request to a merge's review (sunna#139), its head read now; one approved and waiting settles at once when it has merged."
   @spec queue_attach_pr(String.t(), pos_integer(), String.t(), String.t(), Oneiroi.Actor.t()) ::
           :ok | {:error, term()}

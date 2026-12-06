@@ -1,0 +1,3 @@
+
+
+**This review is of a decision transfer** (sunna#154): its pull request proposes a diff to the maintained documents, built from the proposal frozen at {{frozen}}. Check that the proposed documents keep the approved behavior, give a sound contract to build from, and stand on their own without the proposal. Your approval covers the revision you approve; it is no merge's review, so it settles on approval, and the implement's later commits do not reopen it. Changes or a decline send the work back to the transfer. Once both transfer reviews approve, the maintained documents are the one account of the feature's rules: every later change, a product change included, amends them, never the proposal.

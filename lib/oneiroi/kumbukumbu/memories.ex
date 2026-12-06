@@ -1580,6 +1580,11 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   defp sender(_resident_id, nil, %Actor{kind: :job, id: "platform_reports"}),
     do: {:ok, "a platform report"}
 
+  # The house queue's answer to a question her Claude Code asked
+  # (sunna#157), carried to its conversation.
+  defp sender(_resident_id, nil, %Actor{kind: :job, id: "house_queue"}),
+    do: {:ok, "the house queue"}
+
   # A household thread's watch (seshat#62): the poke names the thread and
   # the reply, and the tick wakes the chat for it (sunna#49).
   defp sender(_resident_id, nil, %Actor{kind: :job, id: "household_watch"}),

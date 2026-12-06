@@ -48,9 +48,12 @@ defmodule Oneiroi.Brain.HouseQueue do
     end
   end
 
-  # The build's pull request onto the reviews of its merge (sunna#141).
-  # The finish stands whatever the attach answers: a review that refuses
-  # it shows its own attach prompt (sunna#139).
+  # The build's pull request onto the reviews of its merge (sunna#141),
+  # and a decision transfer's onto the task's PR slot first (sunna#153), so
+  # the transfer's review, the implement, the merge's review and the
+  # release work on it. The finish stands whatever the fill or the attach
+  # answers: a review that refuses it shows its own attach prompt
+  # (sunna#139).
   defp carry_pr(household_id, task, act, result, actor) do
     result = if is_binary(result), do: String.trim(result)
 
@@ -58,7 +61,11 @@ defmodule Oneiroi.Brain.HouseQueue do
          %{layers: layers} <- Sunna.queue_task(household_id, task),
          i when is_integer(i) <-
            Enum.find_index(layers, fn l -> Enum.any?(l, &(&1.act_id == act)) end),
-         %{type: "implement"} <- Enum.find(Enum.at(layers, i), &(&1.act_id == act)) do
+         %{type: type} = a when type in ["implement", "decision-transfer"] <-
+           Enum.find(Enum.at(layers, i), &(&1.act_id == act)) do
+      _ = fill_own_slot(household_id, task, a, result, actor)
+      layers = Sunna.queue_task(household_id, task).layers
+
       for later <- Enum.drop(layers, i + 1),
           a <- later,
           a.type == "review" and a.action == "merge",
@@ -73,6 +80,26 @@ defmodule Oneiroi.Brain.HouseQueue do
     end
   end
 
+  # The transfer's own slot, still open on the task (sunna#153): filled
+  # with its pull request, the base read for the merge's review on it
+  # (sunna#161).
+  defp fill_own_slot(household_id, task, %{type: "decision-transfer", slot: slot}, pr, actor)
+       when is_binary(slot),
+       do: fill_slot(household_id, task, slot, pr, actor)
+
+  defp fill_own_slot(_household_id, _task, _act, _pr, _actor), do: :ok
+
+  @doc """
+  Fills a task's open slot with its citation (sunna#80); a pull request's
+  base is read now and checked against the merge's reviews on the slot
+  (sunna#161).
+  """
+  def fill_slot(household_id, task, slot, artifact, %Actor{} = actor) do
+    artifact = if is_binary(artifact), do: String.trim(artifact), else: artifact
+    base = if Sunna.queue_pr_citation?(artifact), do: QueueHeads.base(artifact)
+    Sunna.queue_fill_slot(household_id, task, slot, artifact, actor, base: base)
+  end
+
   @doc """
   Attaches a pull request to a merge's review (sunna#139), its head read
   now; a review approved and waiting on its merge settles at once when
@@ -80,9 +107,11 @@ defmodule Oneiroi.Brain.HouseQueue do
   """
   def attach_pr(household_id, task, act, artifact, %Actor{} = actor) do
     artifact = if is_binary(artifact), do: String.trim(artifact), else: artifact
-    head = if Sunna.queue_pr_citation?(artifact), do: QueueHeads.head(household_id, artifact)
+    pr? = Sunna.queue_pr_citation?(artifact)
+    head = if pr?, do: QueueHeads.head(household_id, artifact)
+    base = if pr?, do: QueueHeads.base(artifact)
 
-    with :ok <- Sunna.queue_attach_pr(household_id, task, act, artifact, head, actor) do
+    with :ok <- Sunna.queue_attach_pr(household_id, task, act, artifact, head, actor, base: base) do
       _ = merged_already(household_id, task, act)
       :ok
     end
@@ -171,13 +200,14 @@ defmodule Oneiroi.Brain.HouseQueue do
   # (sunna#118), rather than at the watch's next minute.
   defp merged_already(household_id, task, act) do
     with %{layers: layers} <- Sunna.queue_task(household_id, task),
-         %{awaiting_merge: true, artifact: artifact} <-
+         %{awaiting_merge: true, artifact: artifact} = a <-
            Enum.find(List.flatten(layers), &(&1.act_id == act)) do
       MergeWatchWorker.settle(%{
         household: household_id,
         task: task,
         act: act,
-        artifact: artifact
+        artifact: artifact,
+        destination: a.destination
       })
     end
   end

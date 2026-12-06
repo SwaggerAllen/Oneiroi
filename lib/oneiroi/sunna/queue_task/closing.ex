@@ -7,6 +7,9 @@ defmodule Oneiroi.Sunna.QueueTask.Closing do
   this part folds. What a completion or a drop releases in other tasks
   is `QueueRelease`'s (sunna#125).
 
+  A note-only move (sunna#159) is here too: the task's owner's or a
+  witness's note, in its history, moving nothing.
+
   Writes the task's `status` and `archived`.
   """
 
@@ -21,11 +24,11 @@ defmodule Oneiroi.Sunna.QueueTask.Closing do
 
   @doc "The commands this part decides."
   @spec handles() :: [module()]
-  def handles, do: [C.DropTask, C.ArchiveTask]
+  def handles, do: [C.DropTask, C.ArchiveTask, C.NoteTask]
 
   @doc "The events this part folds."
   @spec folds() :: [module()]
-  def folds, do: [E.TaskCompleted, E.TaskDropped, E.TaskArchived]
+  def folds, do: [E.TaskCompleted, E.TaskDropped, E.TaskArchived, E.TaskNoted]
 
   # ---- execute ----
 
@@ -57,7 +60,19 @@ defmodule Oneiroi.Sunna.QueueTask.Closing do
     end
   end
 
+  # A note-only move (sunna#159): the owner's or a witness's note on an
+  # open task, in its history; no layer changes and the task is not
+  # forked.
+  def execute(%{} = s, %C.NoteTask{} = c) do
+    with {:ok, task} <- open_task(s, c.task),
+         :ok <- may_note(task, c.actor) do
+      %E.TaskNoted{actor: c.actor, at: c.at, id: c.id, task: c.task, note: c.note}
+    end
+  end
+
   # ---- apply ----
+
+  def apply(%{} = s, %E.TaskNoted{}), do: s
 
   def apply(%{} = s, %E.TaskCompleted{}), do: s
 
@@ -75,6 +90,16 @@ defmodule Oneiroi.Sunna.QueueTask.Closing do
       %{archived: true} -> {:error, Error.new(:sunna_queue_archived, :sunna_queue_archive_twice)}
       task -> {:ok, task}
     end
+  end
+
+  defp may_note(task, actor) do
+    if actor.kind == :witness or me(actor) == task.owner,
+      do: :ok,
+      else:
+        {:error,
+         Error.new(:sunna_queue_not_yours, :sunna_queue_note_not_yours,
+           named: "a note on task ##{task.number} is its owner's or a witness's"
+         )}
   end
 
   defp owner_or_witness(task, actor) do

@@ -32,6 +32,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
   alias Oneiroi.Sunna.Commands
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.FreeTimeRuns
+  alias Oneiroi.Sunna.QueueGuidance
   alias Oneiroi.Sunna.QueueReads
   alias Oneiroi.Sunna.Queues
   alias Oneiroi.Sunna.QueueState
@@ -54,6 +55,9 @@ defmodule Oneiroi.Sunna.WorkLoop do
   @care_wait 600
   # What an activity blocked for its runs says (sunna#106).
   @out_of_runs "out of runs"
+
+  # The steps no work line runs (sunna#157, #161).
+  @not_run ~w(question release)
 
   # ---- the witness's levers ----
 
@@ -550,8 +554,11 @@ defmodule Oneiroi.Sunna.WorkLoop do
             views: ["ready", "active"]
           })
 
+        # A question wakes her chat, never her line (sunna#157), and a
+        # release is the platform's to settle (sunna#161): neither is run.
         {spent, left} =
           cards
+          |> Enum.reject(&(&1.type in @not_run))
           |> Enum.filter(&(&1.assignee == her(resident_id) or handoff?(resident_id, &1)))
           |> QueueReads.queue_order()
           |> Map.fetch!(:scheduled)
@@ -735,7 +742,11 @@ defmodule Oneiroi.Sunna.WorkLoop do
           case wake(
                  resident_id,
                  key,
-                 Prompt.render!("queue_work_wrap", %{act: act, task: task}),
+                 Prompt.render!("queue_work_wrap", %{
+                   act: act,
+                   task: task,
+                   asking: QueueGuidance.asking(task, act)
+                 }),
                  :planning
                ) do
             {:error, %{kind: :brain_wake_outlasted}} -> {:ok, :outlasted}
@@ -796,6 +807,9 @@ defmodule Oneiroi.Sunna.WorkLoop do
       note: a.note || "none",
       layers: Enum.map_join(Enum.with_index(page.layers, 1), "\n", &layer_line/1),
       before: cut_line(resident_id, act),
+      guidance: QueueGuidance.guidance(page, a),
+      questions: QueueGuidance.questions(page, a),
+      asking: QueueGuidance.asking(task, act),
       turns: Config.fetch!(:sunna, :work_turns),
       left: left
     })

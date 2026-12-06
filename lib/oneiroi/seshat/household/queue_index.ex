@@ -63,7 +63,7 @@ defmodule Oneiroi.Seshat.QueueIndex do
     **Done when:** #{t.outcome}
 
     Project `#{t.project}` · owner #{name(t.owner, names)} · #{closed || t.status}#{open(t)}
-    #{waits_text(Map.get(page, :waits_on, []))}
+    #{waits_text(Map.get(page, :waits_on, []))}#{lineage(page)}
     #{links(t.links)}## Layers
 
     #{Enum.with_index(layers, 1) |> Enum.map_join("\n", &layer(&1, t, names))}
@@ -82,6 +82,15 @@ defmodule Oneiroi.Seshat.QueueIndex do
   defp open(%{status: "open", open_layer: i}) when is_integer(i), do: ", layer #{i + 1} open"
   defp open(_t), do: ""
 
+  # The frozen proposal and its successor documents (sunna#152), and where
+  # an adjacent task was found (sunna#156).
+  defp lineage(page) do
+    case Sunna.queue_lineage(page) do
+      [] -> ""
+      lines -> "\n" <> Enum.map_join(lines, "\n", &"**#{&1}**") <> "\n"
+    end
+  end
+
   defp links([]), do: ""
   defp links(links), do: "## Links\n\n" <> Enum.map_join(links, "\n", &"- #{&1}") <> "\n\n"
 
@@ -95,8 +104,14 @@ defmodule Oneiroi.Seshat.QueueIndex do
     pin = a.approved_pin || a.pin
     art = if a.artifact, do: " on #{a.artifact}#{pin_text(pin)}", else: ""
     imported = if a.imported, do: ", imported", else: ""
-    "`#{a.act_id}` #{a.type}#{art}, #{name(a.assignee, names)}, #{a.view}#{imported}"
+    "`#{a.act_id}` #{a.type}#{art}, #{name(a.assignee, names)}, #{a.view}#{imported}#{asked(a)}"
   end
+
+  # A question names the step it asks for and the decision (sunna#157).
+  defp asked(%{type: "question", asks: asks, decision: decision}),
+    do: ", asking for `#{asks}`: #{decision}"
+
+  defp asked(_a), do: ""
 
   defp pin_text(nil), do: ""
   defp pin_text(false), do: ""

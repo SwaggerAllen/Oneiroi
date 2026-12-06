@@ -48,13 +48,16 @@ defmodule Oneiroi.Sunna.QueueTask do
   - `QueueTask.Holders`: an activity assigned, or handed off to Claude
     Code;
   - `QueueTask.Review`: a review decided, a lapsed approval, a merge
-    awaited and settled;
+    awaited and settled, a release awaited and settled (sunna#161);
   - `QueueTask.Layers`: the layers edited, an activity moved to a layer
     of its own;
   - `QueueTask.Documents`: documents attached and detached, a slot filled;
-  - `QueueTask.Closing`: the task dropped, archived or completed;
+  - `QueueTask.Closing`: the task dropped, archived, completed or
+    noted (sunna#159);
   - `QueueTask.Waits`: the task set waiting on other tasks, and the
-    wait cleared (sunna#144).
+    wait cleared (sunna#144);
+  - `QueueTask.Questions`: a question added beside the step that asks
+    it (sunna#157).
 
   Each part names what it handles (`handles/0`, `folds/0`), and
   `QueueTask.Acts` and `QueueTask.Guards` are what they share. The parts
@@ -74,6 +77,7 @@ defmodule Oneiroi.Sunna.QueueTask do
   alias Oneiroi.Sunna.QueueTask.Documents
   alias Oneiroi.Sunna.QueueTask.Holders
   alias Oneiroi.Sunna.QueueTask.Layers
+  alias Oneiroi.Sunna.QueueTask.Questions
   alias Oneiroi.Sunna.QueueTask.Review
   alias Oneiroi.Sunna.QueueTask.Waits
   alias Oneiroi.Sunna.QueueTask.Work
@@ -82,7 +86,7 @@ defmodule Oneiroi.Sunna.QueueTask do
 
   # The parts, in no order that matters: each command and each event
   # belongs to exactly one (`test/oneiroi/sunna/queue_task_parts_test.exs`).
-  @parts [Work, Holders, Review, Layers, Documents, Closing, Waits]
+  @parts [Work, Holders, Review, Layers, Documents, Closing, Waits, Questions]
 
   @doc "The parts the aggregate's clauses are split into (sunna#136)."
   @spec parts() :: [module()]
@@ -111,7 +115,8 @@ defmodule Oneiroi.Sunna.QueueTask do
         template: c.template,
         layers: layers,
         start_layer: c.start_layer || 0,
-        links: List.wrap(c.links)
+        links: List.wrap(c.links),
+        source: c.source
       }
     end
   end

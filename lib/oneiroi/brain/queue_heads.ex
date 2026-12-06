@@ -86,6 +86,54 @@ defmodule Oneiroi.Brain.QueueHeads do
 
   def merge_state(_none), do: :unknown
 
+  @doc """
+  A pull request's merge as the staging flow reads it (sunna#161,
+  brain#164): `{:merged, head, base, merge_commit}` once merged, the head
+  it merged at, the branch it merged into and the commit its merge made;
+  `:open`; or `:unknown` when the platform cannot read it.
+  """
+  @spec merge(String.t() | nil) ::
+          {:merged, String.t(), String.t() | nil, String.t() | nil} | :open | :unknown
+  def merge(citation) when is_binary(citation) do
+    with [_all, repo, number] <- pull_of(citation),
+         {:ok, %{merged: merged, head: sha} = pr} <- Pulls.merged(repo, number) do
+      if merged and is_binary(sha),
+        do: {:merged, sha, pr[:base], pr[:merge_commit]},
+        else: :open
+    else
+      _cannot_read -> :unknown
+    end
+  end
+
+  def merge(_none), do: :unknown
+
+  @doc "The branch a pull request goes into (sunna#161), or nil when it cannot be read."
+  @spec base(String.t() | nil) :: String.t() | nil
+  def base(citation) when is_binary(citation) do
+    with [_all, repo, number] <- pull_of(citation),
+         {:ok, %{base: base}} when is_binary(base) <- Pulls.merged(repo, number) do
+      base
+    else
+      _cannot_read -> nil
+    end
+  end
+
+  def base(_none), do: nil
+
+  @doc """
+  Whether `branch` of the repository a pull request's citation names
+  contains `sha` (brain#164): `{:ok, boolean}`, or `:unknown`.
+  """
+  @spec contains(String.t(), String.t(), String.t()) :: {:ok, boolean()} | :unknown
+  def contains(citation, branch, sha) do
+    with [_all, repo, _number] <- pull_of(citation),
+         {:ok, contained} <- Pulls.contains(repo, branch, sha) do
+      {:ok, contained}
+    else
+      _cannot_read -> :unknown
+    end
+  end
+
   # A pull request a citation names, as `[citation, repo, number]`: by its
   # address, or by number in the platform's own repository (sunna#139).
   defp pull_of(citation) do

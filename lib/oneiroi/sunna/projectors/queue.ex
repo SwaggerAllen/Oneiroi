@@ -107,6 +107,8 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
         index_doc: e.index,
         template: e.template,
         links: List.wrap(e.links),
+        source_task: source(e, :task),
+        source_act: source(e, :act),
         status: "open",
         opened_by: who(e.actor),
         opened_at: e.at
@@ -154,7 +156,7 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
       on_conflict: :nothing,
       conflict_target: [:household_id, :task, :key]
     )
-    |> history(e, nil, "opened", nil, nil, imported_note(start))
+    |> history(e, nil, "opened", nil, nil, opened_note(start, e))
     |> refresh(e.id, e.number, e.at)
   end)
 
@@ -202,6 +204,7 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
       approved_pin: nil,
       handed_off: false,
       awaiting_merge: false,
+      awaiting_release: false,
       note: e.note
     )
     # A finished activity reopened reopens a completed task (sunna#116).
@@ -254,6 +257,7 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
         waits_on: nil,
         reason: nil,
         awaiting_merge: false,
+        awaiting_release: false,
         note: note,
         updated_at: e.at
       ]
@@ -377,11 +381,96 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
         reason: nil,
         approved_pin: nil,
         handed_off: false,
+        awaiting_merge: false,
         note: e.note,
         updated_at: e.at
       ]
     )
     |> refresh(e.id, e.task, e.at)
+  end)
+
+  # A question beside the step that asks it (sunna#157), in that step's
+  # layer after its last activity; the asking step's record says it was
+  # asked, and nothing else on it changes.
+  fold(%E.QuestionAdded{} = e, _metadata, fn multi ->
+    owner = if e.owner, do: "; the task's owner is #{e.owner}", else: ""
+
+    multi
+    |> Multi.run(:question, fn repo, _ ->
+      %{layer: layer} =
+        repo.get_by!(S.Activity, household_id: e.id, act_id: e.asks)
+
+      position =
+        repo.one(
+          # oneiroi:allow projector_scope: the household's id is unique across the store, and every row is within it
+          from(a in S.Activity,
+            where: a.household_id == ^e.id and a.task == ^e.task and a.layer == ^layer,
+            select: max(a.position)
+          )
+        ) || 0
+
+      repo.insert(
+        %S.Activity{
+          household_id: e.id,
+          act_id: e.act,
+          task: e.task,
+          layer: layer,
+          position: position + 1,
+          name: e.name,
+          type: "question",
+          assignee: e.answerer,
+          status: "pending",
+          view: "waiting",
+          asks: e.asks,
+          decision: e.decision,
+          updated_at: e.at
+        },
+        on_conflict: :nothing,
+        conflict_target: [:household_id, :act_id]
+      )
+    end)
+    |> history(e, e.act, "asked", nil, nil, "for #{e.answerer}: #{e.decision}")
+    |> history(
+      e,
+      e.asks,
+      "question asked",
+      nil,
+      nil,
+      "#{e.act} to #{e.answerer}: #{e.decision}#{owner}"
+    )
+    |> refresh(e.id, e.task, e.at)
+  end)
+
+  # The answer onto the asking step's record (sunna#157), so its next run
+  # reads it; the question's own row is done by its `ActivityDone`.
+  fold(%E.QuestionAnswered{} = e, _metadata, fn multi ->
+    history(multi, e, e.asks, "answered", nil, nil, "#{e.act}: #{e.answer}")
+  end)
+
+  # A release step whose layer opened (sunna#161): active, waiting on main.
+  fold(%E.ReleaseAwaited{} = e, _metadata, fn multi ->
+    multi
+    |> act(e, status: "active", awaiting_release: true)
+    |> refresh(e.id, e.task, e.at)
+  end)
+
+  fold(%E.ReleaseSettled{} = e, _metadata, fn multi ->
+    multi
+    |> act(e, status: "done", awaiting_release: false, pin: e.sha)
+    |> history(
+      e,
+      e.act,
+      "released",
+      nil,
+      e.sha,
+      "Main contains the commit that merged the pull request into staging."
+    )
+    |> refresh(e.id, e.task, e.at)
+  end)
+
+  # A note-only move (sunna#159): in the history, nothing else.
+  fold(%E.TaskNoted{} = e, _metadata, fn multi ->
+    history(multi, e, nil, "noted", nil, nil, e.note)
   end)
 
   fold(%E.ApprovalLapsed{} = e, _metadata, fn multi ->
@@ -731,6 +820,24 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
 
   defp imported_note(0), do: nil
   defp imported_note(start), do: "Imported with layers 1–#{start} done, carrying no approvals."
+
+  # Its import, and where an adjacent task was found (sunna#156).
+  defp opened_note(start, e) do
+    found =
+      case {source(e, :task), source(e, :act)} do
+        {nil, _act} -> nil
+        {n, nil} -> "Found while working on task ##{n}."
+        {n, act} -> "Found while working on task ##{n}, #{act}."
+      end
+
+    case Enum.reject([imported_note(start), found], &is_nil/1) do
+      [] -> nil
+      lines -> Enum.join(lines, " ")
+    end
+  end
+
+  defp source(%{source: %{} = source}, key), do: Queue.get(source, key)
+  defp source(_e, _key), do: nil
 
   defp stringify(layers),
     do: Enum.map(layers, fn layer -> Enum.map(layer, &stringify_spec/1) end)

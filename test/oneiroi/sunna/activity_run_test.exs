@@ -57,7 +57,9 @@ defmodule Oneiroi.Sunna.ActivityRunTest do
         send(test, {:asked, request.messages})
         last = List.last(request.messages)[:content] || ""
 
-        if request.tool_choice == "none" or last =~ "recorded" do
+        # The tool's answer, never the prompt's words about recording an
+        # answer (sunna#158's copy-back mark).
+        if request.tool_choice == "none" or last =~ "finish recorded" do
           {:ok, "Drafted and recorded."}
         else
           {:calls,

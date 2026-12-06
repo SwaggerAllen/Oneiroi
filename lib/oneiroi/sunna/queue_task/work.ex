@@ -64,7 +64,8 @@ defmodule Oneiroi.Sunna.QueueTask.Work do
       E.ActivityReopened,
       E.ActivitiesReturned,
       E.ArtifactRepointed,
-      E.ActivityFailed
+      E.ActivityFailed,
+      E.QuestionAnswered
     ]
 
   # ---- execute ----
@@ -81,8 +82,10 @@ defmodule Oneiroi.Sunna.QueueTask.Work do
     with {:ok, task, act} <- activity(s, c.task, c.act),
          :ok <- live(s, task, act),
          :ok <- not_review(act),
+         :ok <- not_release(act),
          :ok <- promoted(act, c.promoted),
-         :ok <- may_work(task, act, c.actor),
+         :ok <- may_finish(task, act, c.actor),
+         :ok <- answer_ok(act, c.note),
          :ok <- optional_words(c.note) do
       unless_lapsed(lapsed(s, task, act, c.head, c), fn -> finished(s, task, act, c) end)
     end
@@ -182,7 +185,8 @@ defmodule Oneiroi.Sunna.QueueTask.Work do
         waits_on: nil,
         approved_pin: nil,
         handed_off: false,
-        awaiting_merge: false
+        awaiting_merge: false,
+        awaiting_release: false
       )
 
   def apply(%{} = s, %E.ActivitiesReturned{} = e),
@@ -190,8 +194,19 @@ defmodule Oneiroi.Sunna.QueueTask.Work do
       Enum.reduce(
         List.wrap(e.acts),
         s,
-        &put_act(&2, &1, status: "pending", waits_on: nil, awaiting_merge: false)
+        &put_act(&2, &1,
+          status: "pending",
+          waits_on: nil,
+          awaiting_merge: false,
+          awaiting_release: false
+        )
       )
+
+  # The answer goes back to the step that asked (sunna#157): nothing on
+  # that step changes, so the aggregate keeps nothing of it; the
+  # projection writes it onto the step's record and the delivery carries
+  # it to its holder.
+  def apply(%{} = s, %E.QuestionAnswered{}), do: s
 
   def apply(%{} = s, %E.ArtifactRepointed{} = e),
     do: Enum.reduce(List.wrap(e.acts), s, &put_act(&2, &1, artifact: e.to))
@@ -227,9 +242,26 @@ defmodule Oneiroi.Sunna.QueueTask.Work do
         note: c.note && String.trim(c.note)
       }
 
-      completing(s, [done | repointed(s, task, act, c)], c, &apply/2)
+      completing(s, [done | answered(act, c) ++ repointed(s, task, act, c)], c, &apply/2)
     end
   end
+
+  # A question's finish is its answer (sunna#157), carried back to the
+  # step that asked it.
+  defp answered(%{type: "question"} = act, c),
+    do: [
+      %E.QuestionAnswered{
+        actor: c.actor,
+        at: c.at,
+        id: c.id,
+        task: c.task,
+        act: act.id,
+        asks: act.asks,
+        answer: String.trim(c.note)
+      }
+    ]
+
+  defp answered(_act, _c), do: []
 
   # A promotion finished repoints the later activities on the document it
   # shared to the house copy (sunna#133): what follows a promotion works
@@ -341,6 +373,48 @@ defmodule Oneiroi.Sunna.QueueTask.Work do
     do: {:error, Error.new(:sunna_queue_review_decides, :sunna_queue_finish_review)}
 
   defp not_review(_act), do: :ok
+
+  # A release is done by the platform alone, when main contains the
+  # commit that merged its pull request into staging (sunna#161); a
+  # person skips it with a note, never finishes it.
+  defp not_release(%{type: "release"} = act),
+    do:
+      {:error,
+       Error.new(:sunna_queue_release_by_platform, :sunna_queue_finish_release,
+         named:
+           "#{act.id} is a release: the platform settles it once main contains the commit that merged its pull request; skip it with a note instead"
+       )}
+
+  defp not_release(_act), do: :ok
+
+  # A question is answered by its answerer alone (sunna#157): the answer
+  # is the decision it asked for.
+  defp may_finish(_task, %{type: "question"} = act, actor) do
+    if me(actor) == act.assignee,
+      do: :ok,
+      else:
+        {:error,
+         Error.new(:sunna_queue_not_yours, :sunna_queue_question_not_answerer,
+           named: "#{act.id} is answered by #{act.assignee} alone"
+         )}
+  end
+
+  defp may_finish(task, act, actor), do: may_work(task, act, actor)
+
+  # Its note is the answer, naming the maintained documents it changes or
+  # saying it changes none (sunna#157).
+  defp answer_ok(%{type: "question"} = act, note) do
+    if R.words?(note, R.words()),
+      do: :ok,
+      else:
+        {:error,
+         Error.new(:sunna_queue_question_refused, :sunna_queue_question_answer_required,
+           named:
+             "#{act.id}'s answer is its note: the decision, and the maintained documents it changes or that it changes none"
+         )}
+  end
+
+  defp answer_ok(_act, _note), do: :ok
 
   # Scarlett's second guard: a promotion to the house is finished only by
   # the promotion, which runs the library's audience check on its own.

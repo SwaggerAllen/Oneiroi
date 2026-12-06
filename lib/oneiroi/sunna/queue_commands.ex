@@ -47,9 +47,32 @@ defmodule Oneiroi.Sunna.QueueCommands do
         :layers,
         :start_layer,
         :links,
-        :builders
+        :builders,
+        :source
       ],
       bounds: [slug: 64, title: 200, template: 64]
+  end
+
+  # A question beside the step that asks it (sunna#157): `asks` the
+  # asking step's id, `answerer` a member, `decision` the exact decision
+  # needed; `members` the household's assignees as the caller read them,
+  # against which the answerer is checked.
+  defmodule AddQuestion do
+    use Oneiroi.Command,
+      fields: [:id, :task, :asks, :answerer, :decision, :members],
+      bounds: [asks: 32, answerer: 120]
+  end
+
+  # A release step settled by the platform (sunna#161, brain#164): `sha`
+  # the merge commit main contains.
+  defmodule SettleRelease do
+    use Oneiroi.Command, fields: [:id, :task, :act, :sha]
+  end
+
+  # A note-only move on a task (sunna#159): the owner's or a witness's,
+  # with its note.
+  defmodule NoteTask do
+    use Oneiroi.Command, fields: [:id, :task], decision: true
   end
 
   defmodule TakeActivity do
@@ -138,16 +161,26 @@ defmodule Oneiroi.Sunna.QueueCommands do
 
   # An artifact slot a template left open (`slot:pr`) filled with its
   # citation, on every activity of the task holding it.
+  # `base`, for a pull request's citation, its base branch read now (nil
+  # when it cannot be read): a merge's review on the slot naming another
+  # destination refuses it (sunna#161).
   defmodule FillSlot do
-    use Oneiroi.Command, fields: [:id, :task, :slot, :artifact], bounds: [slot: 64, artifact: 300]
+    use Oneiroi.Command,
+      fields: [:id, :task, :slot, :artifact, :base],
+      bounds: [slot: 64, artifact: 300]
   end
 
   # A pull request attached to a review whose approval lets it merge
   # (sunna#139): `artifact` its citation, replacing whatever the review
   # named; `head` the pull request's head read now, the revision an
   # approval already given stands for.
+  # `base` the pull request's base branch read now, or nil when it cannot
+  # be read: a review naming a destination refuses a pull request into
+  # another (sunna#161).
   defmodule AttachPr do
-    use Oneiroi.Command, fields: [:id, :task, :act, :artifact, :head], bounds: [artifact: 300]
+    use Oneiroi.Command,
+      fields: [:id, :task, :act, :artifact, :head, :base],
+      bounds: [artifact: 300]
   end
 
   # A task's layers edited after it is open (the witness, 2026-11-22):

@@ -37,12 +37,20 @@ defmodule Oneiroi.Sunna.QueueTask.Review do
 
   @doc "The commands this part decides."
   @spec handles() :: [module()]
-  def handles, do: [C.DecideReview, C.SettleMerge, C.AttachPr]
+  def handles, do: [C.DecideReview, C.SettleMerge, C.AttachPr, C.SettleRelease]
 
   @doc "The events this part folds."
   @spec folds() :: [module()]
   def folds,
-    do: [E.ReviewDecided, E.ApprovalLapsed, E.MergeAwaited, E.MergeSettled, E.PrAttached]
+    do: [
+      E.ReviewDecided,
+      E.ApprovalLapsed,
+      E.MergeAwaited,
+      E.MergeSettled,
+      E.PrAttached,
+      E.ReleaseAwaited,
+      E.ReleaseSettled
+    ]
 
   # ---- execute ----
 
@@ -96,6 +104,7 @@ defmodule Oneiroi.Sunna.QueueTask.Review do
          :ok <- merge_review(act),
          :ok <- not_finished(act),
          :ok <- pr_given(act, artifact),
+         :ok <- base_ok(act, artifact, c.base),
          :ok <- may_attach_pr(s, task, act, c.actor) do
       if artifact == act.artifact,
         do: [],
@@ -110,6 +119,31 @@ defmodule Oneiroi.Sunna.QueueTask.Review do
           acts: [act.id | sharing(s, task, act)],
           pin: if(Map.get(act, :awaiting_merge) == true, do: c.head)
         }
+    end
+  end
+
+  # Main contains the commit that merged the task's pull request into
+  # staging (sunna#161, brain#164): the release is done, by the platform
+  # alone, completing its task as any last activity does.
+  def execute(%{} = s, %C.SettleRelease{} = c) do
+    with {:ok, _task, act} <- activity(s, c.task, c.act),
+         :ok <- platform_settles_release(c.actor),
+         :ok <- awaiting_release(act) do
+      completing(
+        s,
+        [
+          %E.ReleaseSettled{
+            actor: c.actor,
+            at: c.at,
+            id: c.id,
+            task: c.task,
+            act: c.act,
+            sha: c.sha
+          }
+        ],
+        c,
+        &apply/2
+      )
     end
   end
 
@@ -133,6 +167,12 @@ defmodule Oneiroi.Sunna.QueueTask.Review do
   def apply(%{} = s, %E.MergeSettled{} = e),
     do: put_act(s, e.act, status: "done", awaiting_merge: false)
 
+  def apply(%{} = s, %E.ReleaseAwaited{} = e),
+    do: put_act(s, e.act, status: "active", awaiting_release: true)
+
+  def apply(%{} = s, %E.ReleaseSettled{} = e),
+    do: put_act(s, e.act, status: "done", awaiting_release: false)
+
   def apply(%{} = s, %E.PrAttached{} = e) do
     s = Enum.reduce(List.wrap(e.acts), s, &put_act(&2, &1, artifact: e.to))
 
@@ -155,7 +195,13 @@ defmodule Oneiroi.Sunna.QueueTask.Review do
       s,
       # Work sent back is handed off again, with what the review asked
       # (sunna#117).
-      &put_act(&2, &1, status: "pending", waits_on: nil, approved_pin: nil, handed_off: false)
+      &put_act(&2, &1,
+        status: "pending",
+        waits_on: nil,
+        approved_pin: nil,
+        handed_off: false,
+        awaiting_merge: false
+      )
     )
   end
 
@@ -308,7 +354,7 @@ defmodule Oneiroi.Sunna.QueueTask.Review do
         for i <- (from + 1)..to//1,
             id <- Enum.at(task.layers, i),
             id != act.id,
-            s.acts[id].status in ~w(done skipped),
+            s.acts[id].status in ~w(done skipped) or awaiting_merge?(s.acts[id]),
             do: id
 
       {:ok, [target | between]}
@@ -325,6 +371,32 @@ defmodule Oneiroi.Sunna.QueueTask.Review do
 
   defp platform_only(_actor),
     do: {:error, Error.new(:sunna_queue_not_yours, :sunna_queue_merge_settle_not_yours)}
+
+  defp platform_settles_release(%{kind: kind}) when kind in [:job, :platform], do: :ok
+
+  defp platform_settles_release(_actor),
+    do:
+      {:error, Error.new(:sunna_queue_release_by_platform, :sunna_queue_release_settle_not_yours)}
+
+  defp awaiting_release(act) do
+    if Map.get(act, :awaiting_release) == true and act.status == "active",
+      do: :ok,
+      else: {:error, Error.new(:sunna_queue_not_ready, :sunna_queue_release_not_awaited)}
+  end
+
+  # A pull request goes into the branch its review names (sunna#161): one
+  # whose base is another is refused at its attach, naming both. A base
+  # that cannot be read, or a review naming no destination, checks
+  # nothing.
+  defp base_ok(%{destination: dest} = act, artifact, base)
+       when is_binary(dest) and is_binary(base) and base != dest,
+       do:
+         {:error,
+          Error.new(:sunna_queue_pr_base, :sunna_queue_attach_pr_base,
+            named: "#{artifact} goes into #{base}, and #{act.id} names #{dest} as its destination"
+          )}
+
+  defp base_ok(_act, _artifact, _base), do: :ok
 
   defp awaiting_merge(act) do
     if Map.get(act, :awaiting_merge) == true and act.status == "active",
@@ -421,9 +493,14 @@ defmodule Oneiroi.Sunna.QueueTask.Review do
         a = s.acts[id],
         a.status not in ~w(done skipped),
         a.artifact == from,
-        slot? or a.type == "merge",
+        slot? or a.type in ["merge", "release"],
         do: id
   end
+
+  # A merge's review approved and waiting on its merge has moved past its
+  # layer as a decision: a refusal beside it in its layer sends it back too
+  # (sunna#114, #155).
+  defp awaiting_merge?(act), do: Map.get(act, :awaiting_merge) == true
 
   defp short(sha) when is_binary(sha), do: String.slice(sha, 0, 7)
   defp short(_none), do: "an unknown head"

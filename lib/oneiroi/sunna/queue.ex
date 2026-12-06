@@ -110,6 +110,14 @@ defmodule Oneiroi.Sunna.Queue do
             {:error,
              Error.new(:sunna_queue_builder_required, :sunna_queue_template_builder, named: named)}
 
+          # A question is asked beside a step of a task, never written into
+          # a template (sunna#157).
+          named = R.question_fault(R.template_holders(layers)) ->
+            {:error,
+             Error.new(:sunna_queue_question_refused, :sunna_queue_template_question,
+               named: named
+             )}
+
           true ->
             %E.TemplateDefined{
               actor: c.actor,

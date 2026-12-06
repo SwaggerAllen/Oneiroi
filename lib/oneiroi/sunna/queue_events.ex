@@ -30,9 +30,12 @@ defmodule Oneiroi.Sunna.Events.Queue do
   defmodule TaskOpened do
     # `layers` are arrays of activity maps, each with its id; the
     # activities before `start_layer` are imported done, carrying no
-    # approval (Scarlett's third guard).
+    # approval (Scarlett's third guard). Version 2 adds `source`
+    # (sunna#156): the task and activity an adjacent discovery was found
+    # in, `%{task, act}`, or nil, as every version 1 task was.
     use Oneiroi.Event,
-      version: 1,
+      version: 2,
+      added: [:source],
       fields: [
         :id,
         :number,
@@ -45,7 +48,8 @@ defmodule Oneiroi.Sunna.Events.Queue do
         :template,
         :layers,
         :start_layer,
-        :links
+        :links,
+        :source
       ]
   end
 
@@ -89,6 +93,42 @@ defmodule Oneiroi.Sunna.Events.Queue do
     # The pull request merged at the head its review approved (sunna#118):
     # the review is done.
     use Oneiroi.Event, version: 1, fields: [:id, :task, :act, :sha]
+  end
+
+  # A question beside the step that asks it (sunna#157), in that step's
+  # layer: `act` the question's own id, `asks` the asking step,
+  # `answerer` the member who answers it, `decision` the exact decision
+  # needed, `owner` the task's owner when the answerer is someone else
+  # (nil otherwise). It changes nothing on the asking step.
+  defmodule QuestionAdded do
+    use Oneiroi.Event,
+      version: 1,
+      fields: [:id, :task, :act, :asks, :answerer, :decision, :owner, :name]
+  end
+
+  # A question answered (sunna#157): its finish by the answerer, `answer`
+  # its note, carried back to the asking step (`asks`) and its holder.
+  defmodule QuestionAnswered do
+    use Oneiroi.Event, version: 1, fields: [:id, :task, :act, :asks, :answer]
+  end
+
+  # A release step whose layer has opened (sunna#161): active, waiting on
+  # main to contain the commit that merged its pull request into staging.
+  defmodule ReleaseAwaited do
+    use Oneiroi.Event, version: 1, fields: [:id, :task, :act]
+  end
+
+  # The platform read main containing that commit (brain#164): `sha`, the
+  # merge commit main contains. The release step is done.
+  defmodule ReleaseSettled do
+    use Oneiroi.Event, version: 1, fields: [:id, :task, :act, :sha]
+  end
+
+  # A note-only move (sunna#159): the owner's or a witness's decision with
+  # its note, written to the task's history, changing no layer and never
+  # marking the task forked.
+  defmodule TaskNoted do
+    use Oneiroi.Event, version: 1, decision: true, fields: [:id, :task]
   end
 
   defmodule ActivityFailed do

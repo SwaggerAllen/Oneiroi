@@ -33,7 +33,7 @@ defmodule Oneiroi.Sunna.Queues do
   # the household whose activity it was running.
   defp member(_household_id, %Actor{kind: :job, id: "sunna_work"}), do: :ok
   # The platform's merge watch (sunna#118), settling a review by what
-  # GitHub says.
+  # GitHub says, and a release by what main contains (sunna#161).
   defp member(_household_id, %Actor{kind: :job, id: "brain_merge_watch"}), do: :ok
 
   # The queue's workspace's membership (sunna#135): the household's for
@@ -100,13 +100,16 @@ defmodule Oneiroi.Sunna.Queues do
     whole (a template modified, or none);
   - `roles`: overrides, role → assignee; `slots`: artifact slot → citation;
   - `start_layer` (1-based, as the screens count) and `links`, for work
-    moved in part-way (§6.2): every earlier layer imported done.
+    moved in part-way (§6.2): every earlier layer imported done;
+  - `source`: `%{task, act}`, the task and activity an adjacent discovery
+    was found in (sunna#156); it moves nothing there.
   """
   def open_task(household_id, attrs, %Actor{} = actor) do
     owner = attrs[:owner] || Queue.me(actor)
 
     with :ok <- member(household_id, actor),
          :ok <- QueueRestream.ensure(household_id),
+         {:ok, source} <- source(household_id, attrs[:source]),
          {:ok, layers} <- QueueTemplates.layers_for(household_id, attrs, owner) do
       command = %C.OpenTask{
         actor: actor,
@@ -122,7 +125,8 @@ defmodule Oneiroi.Sunna.Queues do
         layers: layers,
         start_layer: start(attrs[:start_layer], layers),
         links: List.wrap(attrs[:links]),
-        builders: QueueReads.builders(household_id)
+        builders: QueueReads.builders(household_id),
+        source: source
       }
 
       # Numbered by the household, then opened on its own stream
@@ -136,6 +140,34 @@ defmodule Oneiroi.Sunna.Queues do
       end
     end
   end
+
+  # An adjacent discovery's source (sunna#156): an activity of a task of
+  # this house, `%{task, act}`, the act optional; nil for none.
+  defp source(_household_id, nil), do: {:ok, nil}
+
+  defp source(household_id, given) when is_map(given) do
+    task = given[:task] || given["task"]
+    act = given[:act] || given["act"]
+
+    with %{layers: layers} <- is_integer(task) && QueueReads.task(household_id, task),
+         true <- is_nil(act) or Enum.any?(List.flatten(layers), &(&1.act_id == act)) do
+      {:ok, %{task: task, act: act}}
+    else
+      _absent ->
+        {:error,
+         Error.new(:sunna_queue_source_absent, :sunna_queue_task_source_absent,
+           named:
+             "the source names task ##{inspect(task)}#{if act, do: ", activity #{act}", else: ""}, which this house has no record of"
+         )}
+    end
+  end
+
+  defp source(_household_id, _other),
+    do:
+      {:error,
+       Error.new(:sunna_queue_source_absent, :sunna_queue_task_source_invalid,
+         named: "a source is the task's number and the activity's id"
+       )}
 
   # The start layer as the screens count it, 1-based, moved past the
   # deliver layers this module inserted in front of claude-code's.
@@ -320,6 +352,57 @@ defmodule Oneiroi.Sunna.Queues do
         note: note
       })
 
+  @doc """
+  Adds a question beside the step that asks it (sunna#157): `asks` the
+  asking step, `answerer` a member, `decision` the exact decision needed.
+  Its holder's, the task's owner's or a witness's. Answers the
+  question's id.
+  """
+  def add_question(household_id, task, attrs, %Actor{} = actor) do
+    command = %C.AddQuestion{
+      actor: actor,
+      at: Clock.now(),
+      id: household_id,
+      task: task,
+      asks: attrs[:asks],
+      answerer: attrs[:answerer],
+      decision: attrs[:decision],
+      members: Enum.map(QueueReads.members(household_id), & &1.assignee)
+    }
+
+    with :ok <- member(household_id, actor),
+         :ok <- QueueRestream.ensure(household_id),
+         {:ok, events} <- TaskRouter.dispatch_sited(command) do
+      case Enum.find(events, &match?(%E.QuestionAdded{}, &1)) do
+        %E.QuestionAdded{act: id} -> {:ok, id}
+        _none -> {:error, Error.new(:sunna_queue_invalid, :sunna_queue_question_not_added)}
+      end
+    end
+  end
+
+  @doc "A note-only move on a task (sunna#159): the owner's or a witness's note, in its history; no layer changes."
+  def note_task(household_id, task, note, %Actor{} = actor),
+    do:
+      on_task(household_id, actor, %C.NoteTask{
+        actor: actor,
+        at: Clock.now(),
+        id: household_id,
+        task: task,
+        note: note
+      })
+
+  @doc "Settles a release step (sunna#161): main contains `sha`, the commit that merged its pull request into staging. The platform's alone."
+  def settle_release(household_id, task, act, sha, %Actor{} = actor),
+    do:
+      on_task(household_id, actor, %C.SettleRelease{
+        actor: actor,
+        at: Clock.now(),
+        id: household_id,
+        task: task,
+        act: act,
+        sha: sha
+      })
+
   @doc "Settles a review awaiting its pull request's merge (sunna#118): `sha` the head it merged at."
   def settle_merge(household_id, task, act, sha, %Actor{} = actor),
     do:
@@ -354,8 +437,13 @@ defmodule Oneiroi.Sunna.Queues do
         note: attrs[:note]
       })
 
-  @doc "Fills an artifact slot a template left open (`slot:<name>`) with its citation, on every activity holding it."
-  def fill_slot(household_id, task, slot, artifact, %Actor{} = actor),
+  @doc """
+  Fills an artifact slot a template left open (`slot:<name>`) with its
+  citation, on every activity holding it; `base:` a pull request's base
+  branch read now, checked against the merge's reviews on the slot
+  (sunna#161).
+  """
+  def fill_slot(household_id, task, slot, artifact, %Actor{} = actor, opts \\ []),
     do:
       on_task(household_id, actor, %C.FillSlot{
         actor: actor,
@@ -363,7 +451,8 @@ defmodule Oneiroi.Sunna.Queues do
         id: household_id,
         task: task,
         slot: slot,
-        artifact: artifact
+        artifact: artifact,
+        base: opts[:base]
       })
 
   @doc """
@@ -371,7 +460,7 @@ defmodule Oneiroi.Sunna.Queues do
   what it named; `head` the pull request's head read now, which an
   approval already given then stands for.
   """
-  def attach_pr(household_id, task, act, artifact, head, %Actor{} = actor),
+  def attach_pr(household_id, task, act, artifact, head, %Actor{} = actor, opts \\ []),
     do:
       on_task(household_id, actor, %C.AttachPr{
         actor: actor,
@@ -380,7 +469,8 @@ defmodule Oneiroi.Sunna.Queues do
         task: task,
         act: act,
         artifact: artifact,
-        head: head
+        head: head,
+        base: opts[:base]
       })
 
   @doc """

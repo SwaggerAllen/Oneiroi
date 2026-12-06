@@ -40,17 +40,39 @@ defmodule Oneiroi.Sunna.QueueTask.Acts do
   @doc """
   The events, then the task's completion when the events complete it;
   what that releases in other tasks is `QueueRelease`'s (sunna#125).
-  `fold` is the calling part's own `apply/2`: every event a part
-  completes on is its own.
+  Short of completion, a release step whose layer the events opened
+  starts waiting on its release (sunna#161): it is active from then, and
+  the platform alone settles it. `fold` is the calling part's own
+  `apply/2`: every event a part completes on is its own.
   """
   @spec completing(map(), [struct()], map(), (map(), struct() -> map())) :: [struct()]
   def completing(s, events, c, fold) do
     after_s = Enum.reduce(events, s, &fold.(&2, &1))
     task = after_s.tasks[c.task]
 
-    if task.status == "open" and G.complete?(task, after_s.acts),
-      do: events ++ [%E.TaskCompleted{actor: c.actor, at: c.at, id: c.id, task: c.task}],
-      else: events
+    cond do
+      task.status == "open" and G.complete?(task, after_s.acts) ->
+        events ++ [%E.TaskCompleted{actor: c.actor, at: c.at, id: c.id, task: c.task}]
+
+      task.status == "open" ->
+        events ++ releases_opened(after_s, task, c)
+
+      true ->
+        events
+    end
+  end
+
+  # The release steps pending in the open layer (sunna#161).
+  defp releases_opened(s, task, c) do
+    case G.open_layer(task, s.acts) do
+      nil ->
+        []
+
+      i ->
+        for id <- Enum.at(task.layers, i),
+            %{type: "release", status: "pending"} <- [s.acts[id]],
+            do: %E.ReleaseAwaited{actor: c.actor, at: c.at, id: c.id, task: c.task, act: id}
+    end
   end
 
   # ---- the task and its activities ----
@@ -75,7 +97,10 @@ defmodule Oneiroi.Sunna.QueueTask.Acts do
       waits_on: nil,
       approved_pin: nil,
       handed_off: false,
-      awaiting_merge: false
+      awaiting_merge: false,
+      awaiting_release: false,
+      asks: get(spec, :asks),
+      decision: get(spec, :decision)
     }
   end
 

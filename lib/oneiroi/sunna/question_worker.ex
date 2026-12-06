@@ -1,0 +1,31 @@
+defmodule Oneiroi.Sunna.QuestionWorker do
+  @moduledoc """
+  Wakes a question's answerer, or carries its answer to the asking step's
+  holder (sunna#157, `QuestionRoutes`). A wake declined (she is not
+  active, or not yet open to the house) is logged and not tried again:
+  the question stays on the queue and her bell, and its answer on the
+  step's record.
+  """
+  use Oneiroi.Worker, queue: :sunna_work
+
+  require Logger
+
+  alias Oneiroi.Sunna.QuestionRoutes
+
+  def run(%{"direction" => direction, "household_id" => h, "task" => task, "act" => act}) do
+    result =
+      case direction do
+        "asked" -> QuestionRoutes.asked(h, task, act)
+        "answered" -> QuestionRoutes.answered(h, task, act)
+      end
+
+    case result do
+      {:ok, _how} ->
+        :ok
+
+      {:error, reason} ->
+        Logger.warning("question #{act} not delivered (#{direction}): #{inspect(reason)}")
+        :ok
+    end
+  end
+end

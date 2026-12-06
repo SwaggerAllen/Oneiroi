@@ -148,6 +148,8 @@ defmodule OneiroiWeb.QueueController do
           layers: Enum.map(page.layers, fn l -> Enum.map(l, &activity/1) end),
           waits_on: Enum.map(page.waits_on, &Map.take(&1, [:number, :title, :reason])),
           waiting_tasks: Enum.map(page.waiting_tasks, &Map.take(&1, [:number, :title, :reason])),
+          frozen: page.frozen,
+          successors: page.successors,
           history: Enum.map(page.history, &history/1)
         })
     end
@@ -218,7 +220,8 @@ defmodule OneiroiWeb.QueueController do
       roles: params["roles"],
       slots: params["slots"],
       start_layer: int(params["start_layer"]),
-      links: params["links"]
+      links: params["links"],
+      source: source(params)
     }
 
     h = conn.assigns.household_id
@@ -264,7 +267,7 @@ defmodule OneiroiWeb.QueueController do
 
     result =
       with :ok <- Brain.queue_document_check(h, [p["artifact"]]),
-           do: Sunna.queue_fill_slot(h, int(number), p["slot"], p["artifact"], actor(conn))
+           do: Brain.queue_fill_slot(h, int(number), p["slot"], p["artifact"], actor(conn))
 
     done(conn, result)
   end
@@ -342,6 +345,38 @@ defmodule OneiroiWeb.QueueController do
 
     done(conn, result)
   end
+
+  operation(:question,
+    summary:
+      "Asks a question beside the step that asks it (sunna#157): `asks` the asking step (in the open layer), `answerer` a member, `decision` the exact decision needed. Its holder's, the owner's or a witness's; it never blocks that step. Answers the question's id",
+    parameters: [number: [in: :path, type: :integer]],
+    request_body: {"the question", "application/json", %Schema{type: :object}},
+    responses: [ok: {"its id", "application/json", %Schema{type: :object}}]
+  )
+
+  def question(conn, %{"number" => number} = p) do
+    attrs = %{asks: blank(p["asks"]), answerer: blank(p["answerer"]), decision: p["decision"]}
+
+    case Sunna.queue_add_question(conn.assigns.household_id, int(number), attrs, actor(conn)) do
+      {:ok, act} -> json(conn, %{act: act})
+      refused -> done(conn, refused)
+    end
+  end
+
+  operation(:note,
+    summary:
+      "A note-only move on a task (sunna#159), its owner's or a witness's: in its history, on its page and index document; no layer changes and the task is not forked",
+    parameters: [number: [in: :path, type: :integer]],
+    request_body: {"the note", "application/json", %Schema{type: :object}},
+    responses: [ok: {"done", "application/json", %Schema{type: :object}}]
+  )
+
+  def note(conn, %{"number" => number} = p),
+    do:
+      done(
+        conn,
+        Sunna.queue_note_task(conn.assigns.household_id, int(number), p["note"], actor(conn))
+      )
 
   operation(:drop,
     summary: "Drops a task, with a note; what waits on it is released",
@@ -597,7 +632,9 @@ defmodule OneiroiWeb.QueueController do
         :opened_at,
         :completed_at,
         :archived_at,
-        :note
+        :note,
+        :source_task,
+        :source_act
       ])
       |> Map.put(:closed, Map.get(lines, t.number))
 
@@ -628,6 +665,9 @@ defmodule OneiroiWeb.QueueController do
         :approved_pin,
         :handed_off,
         :awaiting_merge,
+        :awaiting_release,
+        :asks,
+        :decision,
         :result,
         :note,
         :ready_at,
@@ -637,6 +677,13 @@ defmodule OneiroiWeb.QueueController do
 
   defp history(h),
     do: Map.take(h, [:act_id, :what, :outcome, :pin, :note, :actor_kind, :actor_id, :at])
+
+  # An adjacent task's source (sunna#156): the task and activity it was
+  # found in.
+  defp source(%{"source_task" => task} = p) when not is_nil(task),
+    do: %{task: int(task), act: blank(p["source_act"])}
+
+  defp source(_p), do: nil
 
   defp blank(v) when is_binary(v), do: if(String.trim(v) == "", do: nil, else: String.trim(v))
   defp blank(_v), do: nil
