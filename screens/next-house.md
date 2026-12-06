@@ -372,7 +372,15 @@ browser's back steps through: `task/<n>`, `task/<n>/act/<id>`,
   with no slot (a promotion needs no review, sunna#105), and an
   implement held by a member rather than a resident's Claude Code or
   not known yet (sunna#121; its holder list offers only those); tasks
-  already open keep their layers.
+  already open keep their layers. A house template named as a platform
+  starter has **Reset to the starter** below (sunna#88, #150): it lists
+  the starter's layers and says whether the house's differs (the layer
+  counts when it does), asks on the page that this replaces the house's
+  template and that tasks already open keep their layers, then defines
+  it again from the starter with no roles, so the starter's role holders
+  stay; a refusal shows on the editor's line. In the list, a house
+  template whose layers differ from its starter's (holders aside) says
+  so.
 - **Setting up** (witnesses only): the starter templates to add. The
   cutover from the old work queues and its revert are retired with them
   (sunna#102); the house queue runs unless paused.
