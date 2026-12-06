@@ -96,6 +96,13 @@ defmodule Oneiroi.SimaQian.Errors do
       {:sima_qian_repos_conflict,
        "the file changed, or appeared, since it was read: nothing of the write landed (sima-qian#57)",
        remedy: "read it again and write on what is there now"},
+      {:sima_qian_repos_busy,
+       "the repository's earlier writes held it past the wait, so this write was not sent (sima-qian#87)",
+       remedy: "nothing was written; try again in a moment"},
+      {:sima_qian_repos_head_moved,
+       "Gitea refused the write on every try because the repository's branch moved under it (sima-qian#87); nothing of it landed",
+       remedy:
+         "nothing was written; try again, and if it keeps happening something else is writing to the repository without pause"},
       {:sima_qian_gitea_unavailable,
        "the repositories' server did not answer, so the write was refused (sima-qian#57)",
        remedy: "nothing was written; try again once Gitea is back"},
