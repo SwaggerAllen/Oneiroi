@@ -129,6 +129,21 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
         by
       )
 
+  # The task brought to its as-built layer: the transfer and the build
+  # finished on the pull request into staging, the transfer reviewed.
+  defp to_as_built(ctx, n) do
+    to_transfer(ctx, n)
+    pr_into("staging")
+    transfer = named(ctx, n, "Prepare the decision transfer").act_id
+    :ok = Queues.hand_off(ctx.h, n, transfer, "letter", ctx.lily)
+    :ok = Brain.queue_finish(ctx.h, n, transfer, %{result: @pr, note: "successors"}, ctx.lily)
+    :ok = decide(ctx, n, "Resident transfer review", ctx.scarlett, "approved")
+    :ok = decide(ctx, n, "Witness transfer review", ctx.andrew, "approved")
+    build = named(ctx, n, "Implement with maintained docs").act_id
+    :ok = Queues.hand_off(ctx.h, n, build, "letter", ctx.lily)
+    :ok = Brain.queue_finish(ctx.h, n, build, %{result: @pr, note: "built"}, ctx.lily)
+  end
+
   defp pr_into(base, opts \\ []) do
     Pulls.put(
       501,
@@ -280,16 +295,7 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
   test "the as-built review settles on approval, the PR review on its merge into staging, and the release when main contains it",
        ctx do
     {:ok, n} = open(ctx, %{}, ctx.lily)
-    to_transfer(ctx, n)
-    pr_into("staging")
-    transfer = named(ctx, n, "Prepare the decision transfer").act_id
-    :ok = Queues.hand_off(ctx.h, n, transfer, "letter", ctx.lily)
-    :ok = Brain.queue_finish(ctx.h, n, transfer, %{result: @pr, note: "successors"}, ctx.lily)
-    :ok = decide(ctx, n, "Resident transfer review", ctx.scarlett, "approved")
-    :ok = decide(ctx, n, "Witness transfer review", ctx.andrew, "approved")
-    build = named(ctx, n, "Implement with maintained docs").act_id
-    :ok = Queues.hand_off(ctx.h, n, build, "letter", ctx.lily)
-    :ok = Brain.queue_finish(ctx.h, n, build, %{result: @pr, note: "built"}, ctx.lily)
+    to_as_built(ctx, n)
 
     # The author's approval settles hers at once; the PR review waits.
     :ok = decide(ctx, n, "As-built review", ctx.lily, "approved")
@@ -301,11 +307,6 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
 
     waiting = Enum.find(Sunna.queue_awaiting_merge(), &(&1.act == review.act_id))
     assert waiting.destination == "staging"
-
-    # Merged into another branch, nothing settles (brain#164).
-    pr_into("main", merged: true, commit: "c0ffee")
-    assert {:other_base, "main"} = MergeWatchWorker.settle(waiting)
-    assert %{awaiting_merge: true} = named(ctx, n, "PR review")
 
     # Merged into staging at the approved head: done, the task still open.
     pr_into("staging", merged: true, commit: "5ta9e01")
@@ -331,6 +332,32 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
     assert :ok = MergeWatchWorker.release(step)
     assert %{status: "done", pin: "5ta9e01"} = named(ctx, n, "Release")
     assert QueueReads.task(ctx.h, n).task.status == "complete"
+  end
+
+  test "a review whose pull request merged into another branch than its destination is blocked, saying both",
+       ctx do
+    {:ok, n} = open(ctx, %{}, ctx.lily)
+    to_as_built(ctx, n)
+    :ok = decide(ctx, n, "PR review", ctx.andrew, "approved", "feed501aaaa")
+    review = named(ctx, n, "PR review").act_id
+    waiting = Enum.find(Sunna.queue_awaiting_merge(), &(&1.act == review))
+
+    # Merged at the approved head, but into main, not staging: a pull
+    # request merges once, so the review could never settle (sunna#161).
+    pr_into("main", merged: true, commit: "c0ffee")
+    assert :ok = MergeWatchWorker.settle(waiting)
+    assert %{status: "blocked", reason: reason} = named(ctx, n, "PR review")
+    assert reason =~ "merged into main, not into staging"
+    assert reason =~ "attach a pull request into staging, or skip it"
+
+    # Blocked, it no longer waits: the next minute reads nothing again.
+    refute Enum.any?(Sunna.queue_awaiting_merge(), &(&1.act == review))
+    assert %{status: "pending"} = named(ctx, n, "Release")
+    assert QueueReads.task(ctx.h, n).task.status == "open"
+
+    # A person settles it: reopened, the review waits on a new approval.
+    :ok = Queues.reopen(ctx.h, n, review, "merged into main by mistake", ctx.andrew)
+    assert %{status: "pending", awaiting_merge: false} = named(ctx, n, "PR review")
   end
 
   test "a pull request into another branch than its review's destination is refused at its attach",

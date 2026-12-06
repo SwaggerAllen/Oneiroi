@@ -570,11 +570,22 @@ defmodule Oneiroi.Sunna do
     do: Queues.hand_off(household_id, task, act, note, actor)
   )
 
-  @doc "Settles a review awaiting its pull request's merge (sunna#118): `sha` the head it merged at."
-  @spec queue_settle_merge(String.t(), pos_integer(), String.t(), String.t(), Oneiroi.Actor.t()) ::
-          :ok | {:error, term()}
-  defexport(queue_settle_merge(household_id, task, act, sha, actor),
-    do: Queues.settle_merge(household_id, task, act, sha, actor)
+  @doc """
+  Settles a review awaiting its pull request's merge (sunna#118): `sha`
+  the head it merged at, `base` the branch it merged into (sunna#161):
+  into another branch than the review's destination, the review is
+  blocked, saying both.
+  """
+  @spec queue_settle_merge(
+          String.t(),
+          pos_integer(),
+          String.t(),
+          String.t(),
+          Oneiroi.Actor.t(),
+          String.t() | nil
+        ) :: :ok | {:error, term()}
+  defexport(queue_settle_merge(household_id, task, act, sha, actor, base \\ nil),
+    do: Queues.settle_merge(household_id, task, act, sha, actor, base)
   )
 
   @doc "Reviews awaiting their pull request's merge, across households (sunna#118), for the platform's watch."
