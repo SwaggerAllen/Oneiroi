@@ -605,6 +605,10 @@ defmodule Oneiroi.Sunna.WorkLoop do
     }
   end
 
+  @doc "Her places (sunna#162): her N under the ceiling in force (sunna#179), read for her runner's slots (brain#171)."
+  def places_of(resident_id),
+    do: places(resident_id, Scope.resident(resident_id, fn -> Store.work_line() end))
+
   # Her places (sunna#162): her N, never above the ceiling in force, her
   # household's M or the platform's default (sunna#179).
   defp places(resident_id, %{parallel: n}) when is_integer(n), do: min(n, ceiling(resident_id))

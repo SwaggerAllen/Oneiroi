@@ -1,29 +1,58 @@
 #!/usr/bin/env bash
 # A fake claude for the runner's test: `--version` prints one; any other
-# run records its arguments, stdin, folder and CLAUDE_CONFIG_DIR under
-# $FAKE_CLAUDE_OUT, then plays $FAKE_CLAUDE_STREAM a line at a time (a
-# line `#sleep N` waits), writes $FAKE_CLAUDE_STDERR to stderr and exits
-# with $FAKE_CLAUDE_EXIT.
+# run records its arguments, stdin, folder, CLAUDE_CONFIG_DIR and the MCP
+# config it was given under $FAKE_CLAUDE_OUT (under its own folder there,
+# named by the config's X-Oneiroi-Turn, when $FAKE_CLAUDE_PER_TURN is
+# set), then plays $FAKE_CLAUDE_STREAM a line at a time (a line
+# `#sleep N` waits), writes $FAKE_CLAUDE_STDERR to stderr and exits with
+# $FAKE_CLAUDE_EXIT. With $FAKE_CLAUDE_MEET (a folder) it first marks
+# itself there and waits, five seconds at most, for $FAKE_CLAUDE_MEET_COUNT
+# runs to have marked it, writing `met` or `alone` to its `meet`: two runs
+# that meet ran at once.
 set -u
 if [ "${1:-}" = --version ]; then
   echo "9.9.9 (Claude Code)"
   exit 0
 fi
-printf '%s\n' "$@" > "$FAKE_CLAUDE_OUT/args"
-cat > "$FAKE_CLAUDE_OUT/stdin"
-pwd > "$FAKE_CLAUDE_OUT/cwd"
-printf '%s' "${CLAUDE_CONFIG_DIR:-}" > "$FAKE_CLAUDE_OUT/config_dir"
-prev=""
+prev="" mcp=""
 for a in "$@"; do
-  [ "$prev" = --system-prompt-file ] && cp "$a" "$FAKE_CLAUDE_OUT/system"
+  [ "$prev" = --mcp-config ] && mcp="$a"
   prev="$a"
 done
+out="$FAKE_CLAUDE_OUT"
+turn="$(jq -r '[.mcpServers[]?.headers["X-Oneiroi-Turn"] // empty] | first // ""' "$mcp" 2>/dev/null)"
+if [ -n "${FAKE_CLAUDE_PER_TURN:-}" ]; then
+  out="$FAKE_CLAUDE_OUT/${turn:-none}"
+  mkdir -p "$out"
+fi
+printf '%s\n' "$@" > "$out/args"
+cat > "$out/stdin"
+pwd > "$out/cwd"
+printf '%s' "${CLAUDE_CONFIG_DIR:-}" > "$out/config_dir"
+[ -n "$mcp" ] && cp "$mcp" "$out/mcp.json"
+prev=""
+for a in "$@"; do
+  [ "$prev" = --system-prompt-file ] && cp "$a" "$out/system"
+  prev="$a"
+done
+if [ -n "${FAKE_CLAUDE_MEET:-}" ]; then
+  touch "$FAKE_CLAUDE_MEET/${turn:-none}"
+  said=alone
+  for _ in $(seq 1 50); do
+    if [ "$(ls "$FAKE_CLAUDE_MEET" | wc -l | tr -d ' ')" -ge "${FAKE_CLAUDE_MEET_COUNT:-2}" ]; then
+      said=met
+      break
+    fi
+    sleep 0.1
+  done
+  echo "$said" > "$out/meet"
+fi
 while IFS= read -r line; do
   case "$line" in
     "#sleep "*) sleep "${line#\#sleep }" ;;
     *) printf '%s\n' "$line" ;;
   esac
 done < "$FAKE_CLAUDE_STREAM"
-touch "$FAKE_CLAUDE_OUT/finished"
+touch "$out/finished"
 [ -n "${FAKE_CLAUDE_STDERR:-}" ] && printf '%s\n' "$FAKE_CLAUDE_STDERR" >&2
 exit "${FAKE_CLAUDE_EXIT:-0}"

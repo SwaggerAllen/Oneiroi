@@ -8,7 +8,10 @@ defmodule Oneiroi.SDK.RunnerTest do
   word ends the run in the message it is said in; a rate limit fails the
   turn with when it resets; a setting that routes her turns elsewhere
   leases nothing; the token is never an argument, to curl or to claude.
-  The installer writes her configuration out of a run's reach.
+  Up to the slots the heartbeat names (brain#171), turns run at once,
+  each with an MCP config of its own naming its turn (brain#172); one at
+  a time when none is named. The installer writes her configuration out
+  of a run's reach.
   """
   use ExUnit.Case, async: true
 
@@ -36,7 +39,11 @@ defmodule Oneiroi.SDK.RunnerTest do
     """)
 
     File.write!(Path.join(cfg, "runner.json"), ~s({"token":"#{@token}"}))
-    File.write!(Path.join(cfg, "mcp.json"), "{}")
+
+    File.write!(
+      Path.join(cfg, "mcp.json"),
+      ~s({"mcpServers":{"oneiroi":{"type":"http","url":"https://oneiroi.test/mcp","headers":{"Authorization":"Bearer #{@token}"}}}})
+    )
 
     route(routes, "POST_heartbeat", 200, ~s({"every_seconds":30,"runtime":"runner"}))
 
@@ -139,8 +146,24 @@ defmodule Oneiroi.SDK.RunnerTest do
     assert "stream-json" == Enum.at(args, Enum.find_index(args, &(&1 == "--output-format")) + 1)
     assert "--strict-mcp-config" in args
 
-    assert Path.join(ctx.cfg, "mcp.json") ==
-             Enum.at(args, Enum.find_index(args, &(&1 == "--mcp-config")) + 1)
+    # The run's own MCP config: the platform's server, pinned to its turn
+    # (brain#172), in its turn's folder rather than the shared one.
+    given = Enum.at(args, Enum.find_index(args, &(&1 == "--mcp-config")) + 1)
+    refute given == Path.join(ctx.cfg, "mcp.json")
+
+    assert %{
+             "mcpServers" => %{
+               "oneiroi" => %{
+                 "url" => "https://oneiroi.test/mcp",
+                 "headers" => %{
+                   "Authorization" => "Bearer " <> @token,
+                   "X-Oneiroi-Turn" => "tr-1"
+                 }
+               }
+             }
+           } = ctx.out |> Path.join("mcp.json") |> File.read!() |> :json.decode()
+
+    refute File.exists?(given), "the turn's folder outlived its turn"
 
     assert "mcp__oneiroi__*" ==
              Enum.at(args, Enum.find_index(args, &(&1 == "--allowedTools")) + 1)
@@ -225,6 +248,106 @@ defmodule Oneiroi.SDK.RunnerTest do
     once(ctx, "stream_ok.jsonl")
     assert calls(ctx) == [{"POST", base("heartbeat")}, {"GET", base("next")}]
     refute File.exists?(Path.join(ctx.out, "args"))
+  end
+
+  # Two turns leased: tr-1 and tr-2 answered in order, then none.
+  defp two_waiting(ctx, n \\ 2) do
+    queue = Path.join(ctx.routes, "GET_next.d")
+    File.mkdir_p!(queue)
+
+    for i <- 1..n do
+      route(
+        queue,
+        "#{i}",
+        200,
+        ~s({"turn_ref":"tr-#{i}","kind":"chat","purpose":"chat","session_key":"s-#{i}","model":"anthropic/claude-opus-4.1","backend_model":"claude-opus-4-1","lease_expires_at":"2026-12-03T22:00:00Z","answer_by":null})
+      )
+
+      route(
+        ctx.routes,
+        "POST_tr-#{i}_start",
+        200,
+        ~s({"turn_ref":"tr-#{i}","system":"You are Lily.","opening":[{"text":"Turn #{i}.","at":"2026-12-03T21:00:00Z"}]})
+      )
+    end
+
+    route(ctx.routes, "GET_next", 204, "")
+    meet = Path.join(ctx.root, "meet")
+    File.mkdir_p!(meet)
+
+    [
+      {"FAKE_CLAUDE_PER_TURN", "1"},
+      {"FAKE_CLAUDE_MEET", meet},
+      {"FAKE_CLAUDE_MEET_COUNT", "2"}
+    ]
+  end
+
+  defp nexts(ctx), do: Enum.count(calls(ctx), &(&1 == {"GET", base("next")}))
+
+  test "with two slots named, two turns are leased and run at once, each pinned to its own turn",
+       ctx do
+    route(
+      ctx.routes,
+      "POST_heartbeat",
+      200,
+      ~s({"every_seconds":30,"runtime":"runner","slots":2})
+    )
+
+    once(ctx, "stream_ok.jsonl", two_waiting(ctx))
+
+    # Two asks, both answered; no third with both slots busy.
+    assert nexts(ctx) == 2
+
+    givens =
+      for ref <- ~w(tr-1 tr-2) do
+        out = Path.join(ctx.out, ref)
+        # Each run waited for the other to start: they ran at once.
+        assert File.read!(Path.join(out, "meet")) == "met\n", ref
+
+        args = out |> Path.join("args") |> File.read!() |> String.split("\n", trim: true)
+        given = Enum.at(args, Enum.find_index(args, &(&1 == "--mcp-config")) + 1)
+
+        assert %{"mcpServers" => %{"oneiroi" => %{"headers" => %{"X-Oneiroi-Turn" => ^ref}}}} =
+                 out |> Path.join("mcp.json") |> File.read!() |> :json.decode()
+
+        assert File.read!(Path.join(out, "stdin")) == "Turn #{String.last(ref)}.\n"
+        assert %{"reply" => "Kept, and here I am."} = body(ctx, base("turns/#{ref}/complete"))
+        given
+      end
+
+    assert length(Enum.uniq(givens)) == 2, "two runs shared one MCP config"
+
+    # Each turn's status went to its own turn.
+    for ref <- ~w(tr-1 tr-2) do
+      assert [_ | _] =
+               for(r <- requests(ctx), r["path"] == base("turns/#{ref}/status"), do: r["body"])
+    end
+  end
+
+  test "the slots named bound the asks; none named, it runs one at a time", ctx do
+    route(
+      ctx.routes,
+      "POST_heartbeat",
+      200,
+      ~s({"every_seconds":30,"runtime":"runner","slots":2})
+    )
+
+    env = two_waiting(ctx, 3)
+    once(ctx, "stream_ok.jsonl", env ++ [{"FAKE_CLAUDE_MEET_COUNT", "1"}])
+    assert nexts(ctx) == 2
+    refute body(ctx, base("turns/tr-3/start"))
+
+    # A platform from before slots: one turn, and one ask.
+    File.rm!(ctx.log)
+    File.rm_rf!(Path.join(ctx.routes, "GET_next.d"))
+    File.rm_rf!(ctx.out)
+    File.mkdir_p!(ctx.out)
+    route(ctx.routes, "POST_heartbeat", 200, ~s({"every_seconds":30,"runtime":"runner"}))
+    env = two_waiting(ctx)
+    once(ctx, "stream_ok.jsonl", env ++ [{"FAKE_CLAUDE_MEET_COUNT", "1"}])
+    assert nexts(ctx) == 1
+    assert body(ctx, base("turns/tr-1/complete"))
+    refute body(ctx, base("turns/tr-2/start"))
   end
 
   # The installer as the witness's machine runs it (dioscuri#12, #14), the

@@ -512,6 +512,10 @@ defmodule Oneiroi.Sunna do
     do: WorkLoop.set_household_runs(household_id, runs, note, actor)
   )
 
+  @doc "Her work line's places (sunna#162): her N, never above the ceiling in force (her household's M when set, else the platform's default, sunna#179). Her runner runs this many work turns at once beside her chat (brain#171)."
+  @spec work_places(String.t()) :: pos_integer()
+  defexport(work_places(resident_id), do: WorkLoop.places_of(resident_id))
+
   @doc "A household's M and its bounds (sunna#162, #179): M (nil when unset), the platform's default, its resident count, the most M may be, and its live runs now."
   @spec work_household_parallel(String.t()) :: map()
   defexport(work_household_parallel(household_id), do: WorkLoop.household_parallel(household_id))

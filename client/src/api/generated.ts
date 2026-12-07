@@ -1365,10 +1365,12 @@ export interface RunProgress {
 /** A run answers in the background (eunomia#30): running until it ends, finished or failed. */
 export type RunState = 'running' | 'finished' | 'failed';
 
-/** The heartbeat's answer: how often to send the next, and whether the setting still routes her turns here. */
+/** The heartbeat's answer: how often to send the next, whether the setting still routes her turns here, and how many of her turns the runner may run at once (brain#171). A runner that reads no `slots` runs one at a time. */
 export interface RunnerAlive {
   every_seconds: number;
   runtime: 'platform' | 'runner';
+  /** her work line's places and one more for her chat, never above BRAIN_RUNNER_SLOTS_MAX; the board leases one runner no more at once (brain#173) */
+  slots: number;
 }
 
 /** The turn's end (brain#159): her closing words, captured into the turn's conversation and settled by the closing-text rule (sunna#137) as the platform's turn is. Her tool calls were recorded by the MCP server as they ran. */
