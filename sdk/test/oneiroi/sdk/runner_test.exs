@@ -227,9 +227,22 @@ defmodule Oneiroi.SDK.RunnerTest do
     refute File.exists?(Path.join(ctx.out, "args"))
   end
 
-  test "the installer keeps the token and the MCP config out of the folder runs work in, and denies her run every tool but hers",
-       ctx do
+  # The installer as the witness's machine runs it (dioscuri#12, #14), the
+  # shape named by ONEIROI_PLATFORM: `systemctl` and `launchctl` are shims
+  # that record any call, so a job started by the installer shows.
+  defp install!(ctx, env) do
     home = Path.join(ctx.root, "home")
+    shims = Path.join(ctx.root, "shims")
+    File.mkdir_p!(shims)
+
+    for name <- ~w(systemctl launchctl) do
+      File.write!(
+        Path.join(shims, name),
+        "#!/bin/sh\necho \"#{name} $*\" >> \"#{ctx.root}/started\"\n"
+      )
+
+      File.chmod!(Path.join(shims, name), 0o755)
+    end
 
     {output, 0} =
       System.cmd(
@@ -243,13 +256,24 @@ defmodule Oneiroi.SDK.RunnerTest do
           "--resident",
           @resident
         ],
-        env: [
-          {"HOME", home},
-          {"ONEIROI_TOKEN", @token},
-          {"PATH", "#{Path.join(@fixtures, "bin")}:#{System.get_env("PATH")}"}
-        ],
+        env:
+          [
+            {"HOME", home},
+            {"ONEIROI_TOKEN", @token},
+            {"ONEIROI_JOB_DIR", nil},
+            {"ONEIROI_LAUNCH_AGENTS", nil},
+            {"PATH", "#{shims}:#{Path.join(@fixtures, "bin")}:#{System.get_env("PATH")}"}
+          ] ++ env,
         stderr_to_stdout: true
       )
+
+    refute File.exists?(Path.join(ctx.root, "started")), "the installer started a job"
+    {home, output}
+  end
+
+  test "the installer keeps the token and the MCP config out of the folder runs work in, and denies her run every tool but hers",
+       ctx do
+    {home, output} = install!(ctx, [{"ONEIROI_PLATFORM", "mac"}])
 
     dir = Path.join(home, ".oneiroi/runners/lily")
     cfg = Path.join(home, ".config/oneiroi/runners/lily")
@@ -284,10 +308,116 @@ defmodule Oneiroi.SDK.RunnerTest do
     assert settings["enabledPlugins"] == %{"oneiroi@oneiroi" => false}
     assert settings["disableAllHooks"] == true
     assert "Read" in settings["permissions"]["deny"]
+  end
 
-    plist = File.read!(Path.join(home, "Library/LaunchAgents/io.oneiroi.runner.lily.plist"))
-    assert plist =~ "<key>KeepAlive</key><true/>"
-    assert plist =~ "#{dir}/bin/runner.sh"
+  # A2: on a Mac the plist is the one written before WSL2 was a shape,
+  # byte for byte, and so are the lines that follow it.
+  test "on a Mac the job is the launch agent it always was, kept alive, loaded by nobody but the witness",
+       ctx do
+    {home, output} = install!(ctx, [{"ONEIROI_PLATFORM", "mac"}])
+    dir = Path.join(home, ".oneiroi/runners/lily")
+    cfg = Path.join(home, ".config/oneiroi/runners/lily")
+    agents = Path.join(home, "Library/LaunchAgents")
+    plist = File.read!(Path.join(agents, "io.oneiroi.runner.lily.plist"))
+
+    [paths] =
+      Regex.run(~r{<key>PATH</key><string>([^<]*)</string>}, plist, capture: :all_but_first)
+
+    assert plist == """
+           <?xml version="1.0" encoding="UTF-8"?>
+           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+           <plist version="1.0">
+           <dict>
+             <key>Label</key><string>io.oneiroi.runner.lily</string>
+             <key>ProgramArguments</key>
+             <array><string>/bin/bash</string><string>#{dir}/bin/runner.sh</string><string>run</string></array>
+             <key>EnvironmentVariables</key>
+             <dict><key>PATH</key><string>#{paths}</string><key>HOME</key><string>#{home}</string><key>ONEIROI_RUNNER_CONFIG</key><string>#{cfg}</string></dict>
+             <key>RunAtLoad</key><true/>
+             <key>KeepAlive</key><true/>
+             <key>ThrottleInterval</key><integer>30</integer>
+             <key>StandardOutPath</key><string>#{dir}/log/runner.log</string>
+             <key>StandardErrorPath</key><string>#{dir}/log/runner.log</string>
+           </dict>
+           </plist>
+           """
+
+    assert String.ends_with?(
+             paths,
+             ":/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+           )
+
     refute plist =~ @token
+    assert File.ls!(agents) == ["io.oneiroi.runner.lily.plist"]
+    refute File.exists?(Path.join(home, ".config/systemd"))
+
+    assert output
+           |> String.split("\n", trim: true)
+           |> Enum.take(-5) == [
+             "Next: sign in once with the subscription her turns will use:",
+             "  CLAUDE_CONFIG_DIR=#{home}/.claude-lily-runner claude /login",
+             "Then load the job:",
+             "  launchctl load -w #{agents}/io.oneiroi.runner.lily.plist",
+             "Her runtime is set to the runner on her settings page; until then the runner only heartbeats."
+           ]
+  end
+
+  test "under WSL2 the job is a systemd user service, always restarted 30 seconds after it stops, started by nobody but the witness",
+       ctx do
+    {home, output} = install!(ctx, [{"ONEIROI_PLATFORM", "wsl"}])
+    dir = Path.join(home, ".oneiroi/runners/lily")
+    cfg = Path.join(home, ".config/oneiroi/runners/lily")
+    units = Path.join(home, ".config/systemd/user")
+    assert File.ls!(units) == ["oneiroi-runner-lily.service"]
+    refute File.exists?(Path.join(home, "Library"))
+    unit = File.read!(Path.join(units, "oneiroi-runner-lily.service"))
+
+    assert unit =~ ~s(ExecStart=/bin/bash "#{dir}/bin/runner.sh" run\n)
+    assert unit =~ "\nRestart=always\n"
+    assert unit =~ "\nRestartSec=30\n"
+    assert unit =~ "\n[Install]\nWantedBy=default.target\n"
+    assert unit =~ ~s("HOME=#{home}" "ONEIROI_RUNNER_CONFIG=#{cfg}")
+    assert unit =~ "\nStandardOutput=append:#{dir}/log/runner.log\n"
+    assert unit =~ "\nStandardError=append:#{dir}/log/runner.log\n"
+    refute unit =~ @token
+
+    # The same configuration as on a Mac: only the job differs.
+    assert %{"token" => @token} =
+             cfg |> Path.join("runner.json") |> File.read!() |> :json.decode()
+
+    assert File.read!(Path.join(cfg, "runner.conf")) =~ "RUNNER_WORK=#{dir}/work"
+
+    assert output =~ "CLAUDE_CONFIG_DIR=#{home}/.claude-lily-runner claude /login"
+    assert output =~ "  systemctl --user daemon-reload\n"
+    assert output =~ "  systemctl --user enable --now oneiroi-runner-lily.service\n"
+    assert output =~ "loginctl enable-linger"
+    refute output =~ "launchctl"
+  end
+
+  test "the job's folder is ONEIROI_JOB_DIR's, else ONEIROI_LAUNCH_AGENTS', on either machine",
+       ctx do
+    named = Path.join(ctx.root, "jobs")
+    legacy = Path.join(ctx.root, "agents")
+
+    {_home, out} =
+      install!(ctx, [
+        {"ONEIROI_PLATFORM", "mac"},
+        {"ONEIROI_JOB_DIR", named},
+        {"ONEIROI_LAUNCH_AGENTS", legacy}
+      ])
+
+    assert File.ls!(named) == ["io.oneiroi.runner.lily.plist"]
+    refute File.exists?(legacy)
+    assert out =~ "launchctl load -w #{named}/io.oneiroi.runner.lily.plist"
+
+    {_home, _out} =
+      install!(ctx, [{"ONEIROI_PLATFORM", "mac"}, {"ONEIROI_LAUNCH_AGENTS", legacy}])
+
+    assert File.ls!(legacy) == ["io.oneiroi.runner.lily.plist"]
+
+    {_home, out} = install!(ctx, [{"ONEIROI_PLATFORM", "wsl"}, {"ONEIROI_JOB_DIR", named}])
+    assert "oneiroi-runner-lily.service" in File.ls!(named)
+    # Outside systemd's search path, the enable line names the file.
+    assert out =~ "systemctl --user enable --now #{named}/oneiroi-runner-lily.service"
   end
 end

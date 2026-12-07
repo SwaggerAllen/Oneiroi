@@ -1,6 +1,7 @@
 defmodule OneiroiWeb.SetupController do
   @moduledoc """
-  Setting a resident up on a Mac (dioscuri#8): the bootstrap script, with
+  Setting a resident up on a Mac or under WSL2 on Windows (dioscuri#8,
+  dioscuri#13): the bootstrap script, the same on both, with
   this platform's own address in it, and the kit it downloads (the Claude
   Code plugin with its marketplace, the reader, the script), taken from
   the platform's own source (`BRAIN_SOURCE_DIR`, which the image fills).
@@ -27,7 +28,7 @@ defmodule OneiroiWeb.SetupController do
 
   operation(:script,
     summary:
-      "The bootstrap for a resident on a Mac (dioscuri#8): `bash <(curl -fsSL <here>/setup.sh) writer|reader --slug <slug> --resident <id>`, with this platform's address filled in",
+      "The bootstrap for a resident on a Mac or under WSL2 on Windows, the same command on both (dioscuri#8, dioscuri#13): `bash <(curl -fsSL <here>/setup.sh) writer|reader|runner --slug <slug> --resident <id>`, with this platform's address filled in",
     responses: [ok: {"the script", "text/x-shellscript", %Schema{type: :string}}]
   )
 

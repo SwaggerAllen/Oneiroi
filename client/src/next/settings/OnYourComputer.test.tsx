@@ -3,23 +3,35 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../../api/client';
 import { SubjectContext } from '../state/resident';
-import { OnYourMac } from './OnYourMac';
+import { OnYourComputer } from './OnYourComputer';
 
 function card(slug: string, id: string) {
   const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queries}>
       <SubjectContext.Provider value={{ id, slug, name: 'Wren' }}>
-        <OnYourMac />
+        <OnYourComputer />
       </SubjectContext.Provider>
     </QueryClientProvider>,
   );
 }
 
-describe('on your Mac (dioscuri#8)', () => {
+describe('on your computer (dioscuri#8, dioscuri#13)', () => {
   afterEach(() => {
     cleanup();
     vi.restoreAllMocks();
+  });
+
+  it('is titled for either machine, says the command works under WSL2, and names neither where to run it', async () => {
+    vi.spyOn(api, 'adapters').mockResolvedValue([]);
+    vi.spyOn(api, 'registerAdapter').mockResolvedValue({ adapter: 'writing-room', role: 'brain', token: 'tok-1' });
+    card('wren', 'r9');
+    expect(await screen.findByRole('heading', { name: 'On your computer' })).toBeTruthy();
+    expect(screen.getByText('The same command works on a Mac and in a WSL2 shell on Windows.')).toBeTruthy();
+    const room = await screen.findByRole('region', { name: 'Writing room' });
+    fireEvent.click(within(room).getByRole('button', { name: 'Set up the writing room' }));
+    expect(await within(room).findByText('2. Run this in a terminal, and paste the token when it asks:')).toBeTruthy();
+    expect(screen.queryByText(/your Mac|Terminal on/)).toBeNull();
   });
 
   it('makes the writing room its token and gives the one command, her slug and id in it and never the token', async () => {

@@ -99,8 +99,11 @@ clipboard, or "Couldn't copy; select it" when the browser refuses
     hidden from everyone else: the live ones by label with revoke on a
     second tap, and "Make a token" with a label, the token shown once
     with Copy and "I've saved it";
-  - **On your Mac** (dioscuri#8): her writing room and her reader, the
-    same two steps for every resident. "Set up the writing room" or
+  - **On your computer** (dioscuri#8, dioscuri#13): her writing room
+    and her reader, the same two steps for every resident, and one line
+    saying the same command works on a Mac and in a WSL2 shell on
+    Windows; the step saying where to run the command names neither
+    machine (a terminal), and the command does not change. "Set up the writing room" or
     "Set up the reader" registers the token (`writing-room` as brain,
     `scrape` as reader), shows it once with "Copy the token", then the
     one command with "Copy the command" (`bash <(curl -fsSL
@@ -114,7 +117,9 @@ clipboard, or "Couldn't copy; select it" when the browser refuses
     runner's own configuration and load its job;
   - **Where her turns run** (brain#154, #158), her witness's alone
     (`runtime`, `setRuntime`; a refused read shows nothing): the
-    platform or the runner on your Mac, as two radio buttons, the
+    platform or the runner on your computer, its empty state, with no
+    runner heard from yet, pointing to the card above, as two
+    radio buttons, the
     runner disabled with the server's reason when her model is not
     Anthropic's; the runner's state in words (online, offline since
     when, holding N, limited until when); the backend (Claude Code;

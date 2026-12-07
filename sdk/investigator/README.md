@@ -23,6 +23,14 @@ request is asked, granted and released on its own.
 
 ## Install
 
+It runs the same on a Mac and under WSL2 on Windows (dioscuri#14;
+nothing in it differs by machine, and under WSL2 it is not yet run on a
+real machine: `keygen` writing the key at 0600 in a 0700 folder, and
+the MCP server, added below, listing its tools in `/mcp`): a checkout
+on the WSL filesystem, Elixir inside the distro, the key in the
+distro's home. It is no daemon, so there is no job to install on
+either machine: Claude Code starts its MCP server when it needs it.
+
 You need Elixir (the repository's `.tool-versions`). The wrapper,
 `bin/investigator.sh`, builds the SDK's mix project on first use. Its
 build goes to `~/.cache/oneiroi/investigator/_build`, outside iCloud.

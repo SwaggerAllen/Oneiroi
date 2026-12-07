@@ -140,6 +140,33 @@ Pinned in `.tool-versions` (Erlang 28.5.0.5, Elixir 1.19.5-otp-28, Node
 22); CI reads the same file strictly, and `mix.exs` floors match. The
 pinned toolchain is the only supported one.
 
+## Development machines: a Mac, or WSL2 on Windows
+
+(From PR #189. Passing on the Mac; unrun on a real WSL2 machine: the
+gate block passing on a fresh WSL2 machine set up from this section
+alone is its acceptance check, A9.) Both are supported, and the gate
+block is the same on both. Native Windows without WSL is not.
+
+- **On the Mac:** the toolchain from `.tool-versions`, a local Postgres
+  16 with pgvector (below), and the `_build.nosync` symlink in every
+  checkout under iCloud (below). Nothing here changes.
+- **Under WSL2:** the repository on the WSL filesystem (`~/…`), never
+  under `/mnt/c/…`; the toolchain from `.tool-versions` inside the
+  distro; Docker running CI's own image, `pgvector/pgvector:pg16`, on
+  `localhost:5432` with the credentials the suite defaults to
+  (`oneiroi`/`oneiroi`), through Docker Desktop's WSL integration or
+  Docker Engine in the distro, either will do; no `_build.nosync`
+  symlink, since there is no iCloud.
+- **On both:** one worktree and one database per agent (below).
+- **The SDK's jobs under WSL2** (dioscuri#14) run only while the distro
+  is up with systemd on (`[boot] systemd=true` in `/etc/wsl.conf`), and
+  without a session open only after `loginctl enable-linger`. Keeping
+  WSL up is Windows' own setting; nothing in the repository reaches into
+  Windows. CI checks those jobs with systemd itself
+  (`sdk/test/systemd_units.sh`), a step after the gate block rather than
+  in it, since it needs systemd and the Mac has none; a WSL2 machine
+  can run it by hand.
+
 ## Layout
 
 - `lib/oneiroi/` — the core, one system per directory (spec §6), each a
@@ -353,16 +380,30 @@ open at a time (the witness, 2026-12-05).
   `refute_enqueued` given time before it trusts an empty queue; never
   `Process.sleep`, and never an assertion that the handler's write has
   already landed when the call returns.
-- **The test database's name is compiled in.** `PGDATABASE` changes the
-  compile-time config, so a second database means a second build: an
-  agent that needs its own database works in its own worktree, never
-  beside another agent's build in the same checkout.
+- **The test database is chosen when the suite boots** (apsu#59). The
+  suite's config source, `Oneiroi.Test.ConfigSource`, builds
+  `DATABASE_URL` from `PGUSER`, `PGPASSWORD`, `PGHOST` and `PGDATABASE`
+  each time a `mix test` (or a `mix ecto.*` under `MIX_ENV=test`)
+  starts, and the compiled seed in `config/test.exs` names no database,
+  so a worktree whose database changes, between agents or between runs,
+  keeps its build: a second name recompiles nothing. A build still
+  belongs to its own worktree and is never shared between two. A new
+  value in `config/test.exs` itself is still a build.
+- **One worktree and one database per agent.** An agent working beside
+  others works in its own git worktree, against its own test database,
+  named `oneiroi_test_<worktree>` and given as `PGDATABASE`; the suite
+  creates and migrates it when it is missing, as it does the default,
+  and the `mix test` alias's drop, create and migrate reach that same
+  database (apsu#59). No agent runs
+  the suite against another agent's database, or builds in another
+  agent's checkout. On the Mac the worktree gets the `_build.nosync`
+  symlink before its first compile.
 - **CI runs the suite in four partitions,** a job and a Postgres each
   (`MIX_TEST_PARTITION`, `MIX_TEST_PARTITIONS=4`), the other gates once,
   on the first; one job named `ci` is green only when all are. Locally
   the gate line runs one partition, the whole suite. A partition never
-  gets its own database name through `config/test.exs`: the config is
-  compiled in, and a shared build would refuse the other partitions.
+  gets its own database name: each job has a Postgres of its own, so one
+  name serves all four, and per-partition names are no part of apsu#59.
   Which files each runs is `test/partitions.txt`'s (apsu#58): the first
   partition, which carries every other gate, runs only the heavy files
   pinned to it, and the rest are dealt over the other three; rebalance
@@ -381,7 +422,8 @@ open at a time (the witness, 2026-12-05).
   day the async suite was off). A subscription that does not adopt
   `Oneiroi.Handler` or `Oneiroi.Projection` passes the setting itself.
 - **The build directory is `_build.nosync`, with `_build` a symlink to
-  it, in every checkout under iCloud.** iCloud's duplicates (`foo 2.beam`)
+  it, in every checkout under iCloud** (the Mac's alone; a WSL2
+  checkout has none). iCloud's duplicates (`foo 2.beam`)
   and evicted files stalled the compiler idle in its verify pass for
   good on 2026-12-02; a fresh worktree gets the symlink before its first
   compile.
