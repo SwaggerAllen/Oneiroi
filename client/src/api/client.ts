@@ -23,7 +23,7 @@ import type {
   QueueSpec,
   QueueTaskPage,
   Ask,
-  WorkQueue,
+  WorkLine,
   NeedsYouEntry,
   ScheduleDate,
   WaitingOnHerEntry,
@@ -1215,7 +1215,11 @@ export const api = {
   /** A report into a triage candidate (gaia#66): opens no task and leaves its status. */
   convertFeedback: (n: number, c: CandidateRequest) => call<void>('POST', `/v1/platform/feedback/${n}/candidate`, c),
   stopTurn: (residentId: string, sessionKey: string) => call<void>('POST', `/v1/residents/${residentId}/sessions/${sessionKey}/stop`),
-  work: (residentId: string) => call<WorkQueue>('GET', `/v1/residents/${residentId}/work`),
+  work: (residentId: string) => call<WorkLine>('GET', `/v1/residents/${residentId}/work`),
+  /** How many runs her line may hold at once (sunna#162): the witness's alone, refused above the platform's ceiling or her household's M. */
+  setWorkParallel: (residentId: string, n: number, note: string) => call<void>('PUT', `/v1/residents/${residentId}/work/parallel`, { n, note }),
+  // A house's own ceiling on N (sunna#179): a witness of the household's; null clears it.
+  setHouseholdRuns: (householdId: string, runs: number | null, note: string) => call<void>('PUT', `/v1/households/${householdId}/work/parallel`, { runs, note }),
   needsYou: (residentId: string) => call<NeedsYouEntry[]>('GET', `/v1/residents/${residentId}/needs_you`),
   waitingOnHer: (residentId: string) => call<WaitingOnHerEntry[]>('GET', `/v1/residents/${residentId}/waiting_on_her`),
   // Her theme (seshat#56): the witness's three seeds in THEME.md, and her proposals.
@@ -1273,6 +1277,9 @@ export const api = {
     call<void>('PUT', `/v1/residents/${residentId}/schedule/rounds`, { every_hours: everyHours, waking }),
   setQuietHours: (residentId: string, from: string | null, to: string | null) =>
     call<void>('PUT', `/v1/residents/${residentId}/schedule/quiet-hours`, { from, to }),
+  // Work in quiet hours (sunna#173): on or held, the witness's alone.
+  setWorkInQuietHours: (residentId: string, setting: 'on' | 'held') =>
+    call<void>('PUT', `/v1/residents/${residentId}/schedule/work-in-quiet-hours`, { setting }),
   // Important dates (spec §6.7): a title, the instant, a kind; countdowns derived now.
   dates: (residentId: string) => call<ScheduleDate[]>('GET', `/v1/residents/${residentId}/dates`),
   addDate: (residentId: string, d: { title: string; on: string; kind: string }) =>

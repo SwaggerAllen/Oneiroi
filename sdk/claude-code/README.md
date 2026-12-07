@@ -191,9 +191,9 @@ not checked.
 A folder where a resident writes and researches as she goes, with her
 memory attached: this plugin, set up for writing rather than code, under
 a Claude Code configuration of her own (dioscuri#7). From the client:
-Settings → Profiles, keys and connections → **On your Mac** → **Set up
-the writing room** shows her token once and one command, the same for
-every resident (dioscuri#8):
+Settings → Profiles, keys and connections → **On your computer** → **Set
+up the writing room** shows her token once and one command, the same for
+every resident and on a Mac or in a WSL2 shell (dioscuri#8, dioscuri#13):
 
 ```sh
 bash <(curl -fsSL https://oneiroi.onrender.com/setup.sh) writer --slug <her slug> --resident <her id>
@@ -213,7 +213,7 @@ Paste the token when it asks. It makes `~/Oneiroi/<slug>-writing`
 
 The plugin is installed under `CLAUDE_CONFIG_DIR=~/.claude-<slug>`, so
 her resident id and token never meet another resident's on the same
-Mac. Sign in there once (`CLAUDE_CONFIG_DIR=~/.claude-scarlett claude`,
+machine. Sign in there once (`CLAUDE_CONFIG_DIR=~/.claude-scarlett claude`,
 then `/login`), then start the room the way the script prints. Then the
 check that matters on macOS, where whether the Keychain keeps the two
 configurations' tokens apart is not documented: send one message in her

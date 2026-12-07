@@ -78,7 +78,13 @@ defmodule Oneiroi.Seshat.Researches do
              path: dir,
              sources: Enum.map(notes, & &1.url)
            }) do
-      tell(resident_id, row, "answered: #{dir}/task.md, #{length(notes)} source(s) read.")
+      tell(
+        resident_id,
+        row,
+        "answered: #{dir}/task.md, #{length(notes)} source(s) read.",
+        "#{dir}/task.md"
+      )
+
       {:ok, dir}
     else
       %Store.Research{} -> {:error, settled(number)}
@@ -153,16 +159,20 @@ defmodule Oneiroi.Seshat.Researches do
 
   # The asking conversation is told by a house letter, as the oracle's is;
   # a question nobody asked from a conversation tells nobody.
-  defp tell(_resident_id, %{session_key: nil}, _what), do: :ok
-  defp tell(_resident_id, nil, _what), do: :ok
+  # The answer's kind is recorded as it is written (kumbukumbu#140), so a
+  # late one is known for what it is without reading its words.
+  defp tell(resident_id, row, what, path \\ nil)
+  defp tell(_resident_id, %{session_key: nil}, _what, _path), do: :ok
+  defp tell(_resident_id, nil, _what, _path), do: :ok
 
-  defp tell(resident_id, row, what) do
+  defp tell(resident_id, row, what, path) do
     _ =
       Kumbukumbu.letter_to_session(
         resident_id,
         row.session_key,
         "The reader, on research ##{row.number} (#{row.question}): #{what}",
-        Actor.platform()
+        Actor.platform(),
+        %{answer: %{kind: "research", number: row.number, path: path}}
       )
 
     :ok

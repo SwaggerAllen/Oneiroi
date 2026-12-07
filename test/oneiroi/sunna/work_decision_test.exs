@@ -39,6 +39,28 @@ defmodule Oneiroi.Sunna.WorkDecisionTest do
     end
   end
 
+  # sunna#174: the quiet hold after a run left behind, a run going on and
+  # a stopped line, beside care, before the paused queue.
+  test "the quiet hold sits after left behind, running and stopped, and before the paused queue" do
+    assert decide(left_behind?: true, quiet: "13:30") == :end_stalled
+    assert decide(running?: true, quiet: "13:30") == :running
+    assert decide(stopped?: true, quiet: "13:30") == :stopped
+    assert decide(quiet: "13:30", house_running?: false) == {:rest, {:quiet, "13:30", false}}
+    assert decide(quiet: "13:30", spent: [%{act: "2.1"}]) == {:rest, {:quiet, "13:30", false}}
+    assert decide(quiet: "13:30", runs_today: 9) == {:rest, {:quiet, "13:30", false}}
+    assert decide(quiet: nil) == {:start, @card}
+  end
+
+  test "quiet and care together name both holds, neither lifting the other" do
+    assert decide(quiet: "13:30", care?: true) == {:rest, {:quiet, "13:30", true}}
+    assert decide(quiet: nil, care?: true) == {:rest, :care}
+
+    assert WorkRest.text({:quiet, "13:30", false}) == "waiting: quiet hours, until 13:30"
+
+    assert WorkRest.text({:quiet, "13:30", true}) ==
+             "waiting: quiet hours, until 13:30; and her free time"
+  end
+
   test "activities out of runs are blocked before anything else of the queue's is read" do
     spent = [%{act: "2.1"}]
     assert decide(spent: spent, card: nil, runs_today: 9) == {:block_spent, spent}
@@ -78,5 +100,15 @@ defmodule Oneiroi.Sunna.WorkDecisionTest do
     assert WorkRest.stopped?("stopped: the last run was stopped")
     refute WorkRest.stopped?(WorkRest.text(:paused))
     refute WorkRest.stopped?(nil)
+  end
+
+  # sunna#162: her household's M full claims nothing, after the pause.
+  test "a full household rests the check, after a paused house queue" do
+    assert decide(household_full: 3) == {:rest, {:household_full, 3}}
+    assert decide(household_full: 3, house_running?: false) == {:rest, :paused}
+    assert decide(household_full: nil) == {:start, @card}
+
+    assert WorkRest.text({:household_full, 3}) ==
+             "holding: the household's 3 runs at once are all live; claiming when one ends"
   end
 end

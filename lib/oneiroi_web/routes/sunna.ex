@@ -113,6 +113,8 @@ defmodule OneiroiWeb.Routes.Sunna do
        :add_free_time_once},
       {:witness, :put, "/residents/:id/schedule/quiet-hours", :ScheduleController,
        :set_quiet_hours},
+      {:witness, :put, "/residents/:id/schedule/work-in-quiet-hours", :ScheduleController,
+       :set_work_in_quiet_hours},
       {:witness, :put, "/residents/:id/schedule/rounds", :ScheduleController, :set_rounds},
       {:witness, :get, "/residents/:id/dates", :ScheduleController, :dates},
       {:witness, :post, "/residents/:id/dates", :ScheduleController, :set_date},
@@ -124,7 +126,10 @@ defmodule OneiroiWeb.Routes.Sunna do
       {:witness, :delete, "/residents/:id/backfill", :BackfillController, :stop},
       {:witness, :post, "/residents/:id/work/reset-runs", :WorkController, :reset_runs},
       {:witness, :post, "/residents/:id/work/skip-care", :WorkController, :skip_care},
-      {:witness, :post, "/residents/:id/work/resume", :WorkController, :resume}
+      {:witness, :post, "/residents/:id/work/resume", :WorkController, :resume},
+      {:witness, :put, "/residents/:id/work/parallel", :WorkController, :parallel},
+      # The household's M (sunna#162, #179): a witness of the household's.
+      {:witness, :put, "/households/:id/work/parallel", :HouseParallelController, :update}
     ]
   end
 end

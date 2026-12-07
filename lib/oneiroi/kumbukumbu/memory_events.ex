@@ -180,8 +180,22 @@ defmodule Oneiroi.Kumbukumbu.Events.Memory do
     # Version 6 adds `quiet` (kumbukumbu#98): a letter that wakes nobody,
     # a forward's receipt to the sealed exchange's other party; false on
     # every earlier letter.
+    # Version 7 adds `run` and `meant_for` (kumbukumbu#136, #138): on a
+    # letter a work run sent, the run it came from (`key`, `run_id`,
+    # `task`, `act`, `space`); on a letter to a work run that had ended,
+    # delivered to her chat instead, the run it was meant for (`title`,
+    # `key`, `task`, `act`). Nil on every other letter and on earlier
+    # versions.
+    # Version 8 adds `answer` and `notice_of` (kumbukumbu#140, #141): on
+    # a platform answer one of the four senders wrote (research, oracle,
+    # external, digest), its kind, its own request's number and its
+    # library path, recorded at write, never read from its words; on a
+    # late answer's notice, the number of the answer it reports. Nil on
+    # every other letter and on earlier versions, which the upcaster
+    # leaves as they are: a letter written before recorded no kind, so it
+    # is never a late answer, and no notice was written before.
     use Oneiroi.Event,
-      version: 6,
+      version: 8,
       fields: [
         :id,
         :number,
@@ -197,7 +211,11 @@ defmodule Oneiroi.Kumbukumbu.Events.Memory do
         :labels,
         :sealed,
         :parties,
-        :quiet
+        :quiet,
+        :run,
+        :meant_for,
+        :answer,
+        :notice_of
       ]
   end
 
@@ -228,8 +246,11 @@ defmodule Oneiroi.Kumbukumbu.Events.Memory do
 
   defmodule HouseLettersRead do
     # The letters a conversation read, by its name: what an inbox, and an
-    # unread count, is the rest of.
-    use Oneiroi.Event, version: 1, fields: [:id, :numbers, :by]
+    # unread count, is the rest of. Version 2 adds `session`
+    # (kumbukumbu#137): letters addressed to a work run are read by its
+    # exact key, named here, `by` its title; nil on a read by name and on
+    # version 1.
+    use Oneiroi.Event, version: 2, fields: [:id, :numbers, :by, :session], added: [:session]
   end
 
   defmodule UndeclaredDomainsCleared do

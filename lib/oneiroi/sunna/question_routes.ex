@@ -9,7 +9,9 @@ defmodule Oneiroi.Sunna.QuestionRoutes do
   the question is an activity of his (brain#112), refreshed at once by
   the queue's own notice (brain#94), and pushed for by the bell's push
   for every new entry (brain#77), once: this route sends no push of its
-  own, which would be his second for one question.
+  own, which would be his second for one question. A question its
+  resident answerer passed to a witness (sunna#178) wakes him the same
+  way, read off its holder now.
 
   An answer goes back to the asking step's holder by the same channels
   (`queue_answer`): her Claude Code by a letter from the house queue to
@@ -55,7 +57,8 @@ defmodule Oneiroi.Sunna.QuestionRoutes do
               asks: q.asks,
               asker: name_of(asking && asking.assignee, names),
               decision: q.decision,
-              owner: owner_line(page.task.owner, q.assignee, names)
+              owner: owner_line(page.task.owner, q.assignee, names),
+              witnesses: witnesses(household_id)
             })
 
           wake(household_id, id, note, %{
@@ -165,6 +168,15 @@ defmodule Oneiroi.Sunna.QuestionRoutes do
   end
 
   defp act(%{layers: layers}, id), do: Enum.find(List.flatten(layers), &(&1.act_id == id))
+
+  # The house's witnesses, to whom she may pass a question that is his
+  # decision (sunna#178), by name and as she names them in the move.
+  defp witnesses(household_id) do
+    case for(m <- QueueReads.members(household_id), to_string(m.kind) == "witness", do: m) do
+      [] -> "no witness"
+      ws -> Enum.map_join(ws, " or ", &"#{&1.name} (`#{&1.assignee}`)")
+    end
+  end
 
   defp names(household_id),
     do: Map.new(QueueReads.members(household_id), &{&1.assignee, &1.name})

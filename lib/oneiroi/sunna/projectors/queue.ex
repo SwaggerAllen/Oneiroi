@@ -205,6 +205,8 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
       handed_off: false,
       awaiting_merge: false,
       awaiting_release: false,
+      waived_by: nil,
+      waived_from: nil,
       note: e.note
     )
     # A finished activity reopened reopens a completed task (sunna#116).
@@ -350,6 +352,44 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
     |> refresh(e.id, e.task, e.at)
   end)
 
+  # A review waived by its assignee (sunna#180), or under her standing
+  # waiver (sunna#181): done, or a merge's review waiting on its merge,
+  # with no revision approved.
+  fold(%E.ReviewWaived{} = e, _metadata, fn multi ->
+    state =
+      if e.awaiting == true,
+        do: [status: "active", awaiting_merge: true],
+        else: [status: "done"]
+
+    multi
+    |> act(
+      e,
+      state ++
+        [approved_pin: nil, pin: nil, waived_by: e.by, waived_from: e.from, note: e.note]
+    )
+    |> history(e, e.act, "waived", "waived", nil, e.note)
+    |> refresh(e.id, e.task, e.at)
+  end)
+
+  fold(%E.WaiverStood{} = e, _metadata, fn multi ->
+    history(multi, e, e.act, "standing waiver", e.by, nil, e.note)
+  end)
+
+  # The platform merged the task's pull request into staging (sunna#182):
+  # the merge's review is done, saying what let it.
+  fold(%E.MergedByPlatform{} = e, _metadata, fn multi ->
+    multi
+    |> act(e, status: "done", awaiting_merge: false, pin: e.sha, merge_gate: nil)
+    |> history(e, e.act, "merged by the platform", nil, e.sha, e.gate)
+    |> refresh(e.id, e.task, e.at)
+  end)
+
+  fold(%E.AutoMergeHeld{} = e, _metadata, fn multi ->
+    multi
+    |> act(e, merge_gate: e.line)
+    |> history(e, e.act, "auto-merge held", e.kind, nil, e.line)
+  end)
+
   fold(%E.ReviewDecided{outcome: "approved"} = e, _metadata, fn multi ->
     skipped = List.wrap(e.skipped)
 
@@ -369,7 +409,15 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
     returned = List.wrap(e.returned)
 
     multi
-    |> act(e, status: "pending", approved_pin: nil, pin: nil, awaiting_merge: false, note: e.note)
+    |> act(e,
+      status: "pending",
+      approved_pin: nil,
+      pin: nil,
+      awaiting_merge: false,
+      waived_by: nil,
+      waived_from: nil,
+      note: e.note
+    )
     |> history(e, e.act, "decided", e.outcome, e.pin, e.note)
     |> Multi.update_all(
       :returned,
@@ -382,6 +430,8 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
         approved_pin: nil,
         handed_off: false,
         awaiting_merge: false,
+        waived_by: nil,
+        waived_from: nil,
         note: e.note,
         updated_at: e.at
       ]
@@ -445,6 +495,20 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
   # reads it; the question's own row is done by its `ActivityDone`.
   fold(%E.QuestionAnswered{} = e, _metadata, fn multi ->
     history(multi, e, e.asks, "answered", nil, nil, "#{e.act}: #{e.answer}")
+  end)
+
+  # A question passed to a witness by its resident answerer (sunna#178):
+  # he holds it now, her note kept on it and in its history.
+  fold(%E.QuestionRouted{} = e, _metadata, fn multi ->
+    multi
+    |> act(e,
+      assignee: e.to,
+      handed_off: false,
+      routed_from: e.from,
+      routed_note: e.note,
+      routed_at: e.at
+    )
+    |> history(e, e.act, "routed", e.to, nil, e.note)
   end)
 
   # A release step whose layer opened (sunna#161): active, waiting on main.
@@ -671,6 +735,12 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
 
   fold(%E.QueueResumed{} = e, _metadata, fn multi ->
     state(multi, e.id, paused: false, paused_at: nil, note: e.note)
+  end)
+
+  # The household's M (sunna#162, #179), read at every claim and every N
+  # set of its residents.
+  fold(%E.HouseholdRunsSet{} = e, _metadata, fn multi ->
+    state(multi, e.id, work_runs: e.runs)
   end)
 
   defp place(repo, e, spec, i, j) do

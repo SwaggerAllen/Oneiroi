@@ -44,7 +44,7 @@ config :oneiroi, Oneiroi.Commanded,
   # and a snapshot of another shape is ignored and the stream read whole.
   # The cadence is a guess, not measured.
   snapshotting: %{
-    Oneiroi.Sunna.Queue => [snapshot_every: 50, snapshot_version: 3],
+    Oneiroi.Sunna.Queue => [snapshot_every: 50, snapshot_version: 4],
     Oneiroi.Sunna.QueueTask => [snapshot_every: 50, snapshot_version: 2],
     Oneiroi.Nisaba.Ledger => [snapshot_every: 200, snapshot_version: 1],
     Oneiroi.AgathosDaimon.Resident => [snapshot_every: 100, snapshot_version: 1]

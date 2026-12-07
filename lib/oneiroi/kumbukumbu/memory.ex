@@ -31,6 +31,9 @@ defmodule Oneiroi.Kumbukumbu.Memory do
     revision_count: 0,
     letters: %{},
     letter_reads: MapSet.new(),
+    # The late answers a notice has reported, by letter number
+    # (kumbukumbu#141): one notice an answer, whatever asks again.
+    noticed: MapSet.new(),
     # The witness's classification proposals waiting on her, by
     # `{kind, record_id}` (kumbukumbu#135).
     record_proposals: %{},
@@ -42,6 +45,10 @@ defmodule Oneiroi.Kumbukumbu.Memory do
   # title or `house`, and a letter is a working note, whole up to here.
   @name_limit 120
   @letter_limit 20_000
+  # The one name every work run reads the house's letters under
+  # (kumbukumbu#137), as every work conversation was called before runs
+  # were titled for their tasks.
+  @work "Work"
 
   @revision_kinds ~w(fact stance)
   @revision_limit 2_000
@@ -435,45 +442,45 @@ defmodule Oneiroi.Kumbukumbu.Memory do
     end
   end
 
-  def execute(%__MODULE__{letters: letters}, %Commands.SendHouseLetter{} = c) do
-    cond do
-      not name_ok?(c.from) or not name_ok?(c.to) ->
-        {:error, Error.new(:kumbukumbu_letter_invalid, :kumbukumbu_memory_send_letter_name)}
+  # A late answer's notice (kumbukumbu#141): one an answer. A second,
+  # from the other trigger, a retry, a replay or a restart, is nothing.
+  def execute(%__MODULE__{noticed: noticed} = m, %Commands.SendHouseLetter{notice_of: n} = c)
+      when is_integer(n),
+      do: if(MapSet.member?(noticed, n), do: [], else: letter_sent(m, c))
 
-      not (is_binary(c.text) and String.trim(c.text) != "" and
-               String.length(c.text) <= @letter_limit) ->
-        {:error,
-         Error.new(:kumbukumbu_letter_invalid, :kumbukumbu_memory_send_letter_text,
-           limit: @letter_limit
-         )}
+  def execute(%__MODULE__{} = m, %Commands.SendHouseLetter{} = c), do: letter_sent(m, c)
 
-      c.in_reply_to != nil and not Map.has_key?(letters, c.in_reply_to) ->
-        {:error,
-         Error.new(:kumbukumbu_no_such_letter, :kumbukumbu_memory_send_letter_reply_absent,
-           number: c.in_reply_to
-         )}
+  # A work run reads by its key (kumbukumbu#137): the letters addressed
+  # to its key, marked read for that key alone, and the house's (and any
+  # addressed to the name `Work` before runs were titled), marked under
+  # the one name `Work` that every run shares. Neither one it sent.
+  def execute(%__MODULE__{} = m, %Commands.ReadHouseLetters{session: key} = c)
+      when is_binary(key) do
+    wanted = c.numbers |> List.wrap() |> Enum.uniq() |> Enum.sort()
 
-      true ->
-        %Events.HouseLetterSent{
-          actor: c.actor,
-          at: c.at,
-          id: c.id,
-          number: map_size(letters) + 1,
-          from: String.trim(c.from),
-          from_session: c.from_session,
-          to: String.trim(c.to),
-          to_session: c.to_session,
-          in_reply_to: c.in_reply_to,
-          text: c.text,
-          keepsake: c.keepsake,
-          link: c.link,
-          turn_ref: c.turn_ref,
-          labels: letter_labels(c),
-          sealed: sealed?(c),
-          parties: parties(c),
-          quiet: c.quiet == true
-        }
-    end
+    keyed = unread(m, wanted, key, {:session, key}, &(Map.get(&1, :to_session) == key))
+
+    house =
+      unread(
+        m,
+        wanted,
+        key,
+        @work,
+        &(&1.to == "house" or (&1.to == @work and is_nil(Map.get(&1, :to_session))))
+      )
+
+    [{house, @work, nil}, {keyed, c.by, key}]
+    |> Enum.reject(fn {numbers, _by, _session} -> numbers == [] end)
+    |> Enum.map(fn {numbers, by, session} ->
+      %Events.HouseLettersRead{
+        actor: c.actor,
+        at: c.at,
+        id: c.id,
+        numbers: numbers,
+        by: by,
+        session: session
+      }
+    end)
   end
 
   # A conversation reads the letters addressed to it or to the house that
@@ -711,6 +718,52 @@ defmodule Oneiroi.Kumbukumbu.Memory do
     end
   end
 
+  # A letter's event (kumbukumbu#44), once the notice's key is passed.
+  defp letter_sent(%__MODULE__{letters: letters}, %Commands.SendHouseLetter{} = c) do
+    cond do
+      not name_ok?(c.from) or not name_ok?(c.to) ->
+        {:error, Error.new(:kumbukumbu_letter_invalid, :kumbukumbu_memory_send_letter_name)}
+
+      not (is_binary(c.text) and String.trim(c.text) != "" and
+               String.length(c.text) <= @letter_limit) ->
+        {:error,
+         Error.new(:kumbukumbu_letter_invalid, :kumbukumbu_memory_send_letter_text,
+           limit: @letter_limit
+         )}
+
+      c.in_reply_to != nil and not Map.has_key?(letters, c.in_reply_to) ->
+        {:error,
+         Error.new(:kumbukumbu_no_such_letter, :kumbukumbu_memory_send_letter_reply_absent,
+           number: c.in_reply_to
+         )}
+
+      true ->
+        %Events.HouseLetterSent{
+          actor: c.actor,
+          at: c.at,
+          id: c.id,
+          number: map_size(letters) + 1,
+          from: String.trim(c.from),
+          from_session: c.from_session,
+          to: String.trim(c.to),
+          to_session: c.to_session,
+          in_reply_to: c.in_reply_to,
+          text: c.text,
+          keepsake: c.keepsake,
+          link: c.link,
+          turn_ref: c.turn_ref,
+          labels: letter_labels(c),
+          sealed: sealed?(c),
+          parties: parties(c),
+          quiet: c.quiet == true,
+          run: c.run,
+          meant_for: c.meant_for,
+          answer: c.answer,
+          notice_of: c.notice_of
+        }
+    end
+  end
+
   # ---- apply ----
 
   def apply(%__MODULE__{} = m, %Events.BookmarkAdded{} = e) do
@@ -759,10 +812,28 @@ defmodule Oneiroi.Kumbukumbu.Memory do
     do: put_revision(m, e, :applied)
 
   def apply(%__MODULE__{} = m, %Events.HouseLetterSent{} = e),
-    do: %{m | id: e.id, letters: Map.put(m.letters, e.number, %{to: e.to, from: e.from})}
+    do: %{
+      m
+      | id: e.id,
+        letters:
+          Map.put(m.letters, e.number, %{
+            to: e.to,
+            from: e.from,
+            to_session: Map.get(e, :to_session),
+            from_session: Map.get(e, :from_session)
+          }),
+        noticed:
+          case Map.get(e, :notice_of) do
+            n when is_integer(n) -> MapSet.put(m.noticed, n)
+            _none -> m.noticed
+          end
+    }
 
   def apply(%__MODULE__{} = m, %Events.HouseLettersRead{} = e),
-    do: %{m | letter_reads: Enum.reduce(e.numbers, m.letter_reads, &MapSet.put(&2, {&1, e.by}))}
+    do: %{
+      m
+      | letter_reads: Enum.reduce(e.numbers, m.letter_reads, &MapSet.put(&2, {&1, read_mark(e)}))
+    }
 
   def apply(%__MODULE__{} = m, %Events.LabelsDerived{} = e), do: %{m | id: e.id}
   def apply(%__MODULE__{} = m, %Events.UndeclaredDomainsCleared{} = e), do: %{m | id: e.id}
@@ -982,4 +1053,20 @@ defmodule Oneiroi.Kumbukumbu.Memory do
   # A target: a pair, or nil for the common room.
   defp target_ok?(_person, nil), do: true
   defp target_ok?(person, domain), do: pair_ok?(person, domain)
+
+  # Of `numbers`, the letters `read?` takes that the run `key` did not
+  # send and that are not yet read under `mark`.
+  defp unread(m, numbers, key, mark, read?) do
+    Enum.filter(numbers, fn n ->
+      l = Map.get(m.letters, n)
+
+      is_map(l) and read?.(l) and Map.get(l, :from_session) != key and
+        not MapSet.member?(m.letter_reads, {n, mark})
+    end)
+  end
+
+  # A read by a work run's key is its key's alone (kumbukumbu#137); any
+  # other read is by name.
+  defp read_mark(%{session: key}) when is_binary(key), do: {:session, key}
+  defp read_mark(e), do: e.by
 end

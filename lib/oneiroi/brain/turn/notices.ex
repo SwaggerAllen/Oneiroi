@@ -210,7 +210,7 @@ defmodule Oneiroi.Brain.Turn.Notices do
     do: [%{role: :system, content: line, sent_at: Clock.now(), actor: Actor.platform()}]
 
   def restart_notice(resident_id, session_key) do
-    with {[last], _total} <- Kumbukumbu.latest(resident_id, session_key, 1),
+    with [last] <- Kumbukumbu.latest_messages(resident_id, session_key, 1),
          [_ | _] = boots <- Boots.since(last.sent_at) do
       zone = Local.zone(resident_id)
 

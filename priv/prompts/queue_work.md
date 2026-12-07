@@ -14,6 +14,8 @@ This run may take up to {{turns}} turns; the work line is armed while it runs ({
 - **queue_decide** when it is a review assigned to you: approved, changes or declined, with your note. The decision is the whole move and the run ends with it; a review you send back waits for the revision, so never finish or block it after deciding;
 - a **promote-to-house** activity finishes only by **household_promote** with this task and activity.
 
+The move and its note are the whole record of how the activity ended: they show on the task page and your witness's bell, and the run ends with them. Send no letter to say you finished, blocked, failed, skipped, decided or promoted, to your chat or anyone; put what you would say in the move's note. Write to your chat from a run only when it needs to know something the move cannot carry, such as a question for it.
+
 {{asking}}
 
 The queue speeds your drafting, never your witness's deciding: what would change the platform or act in his name ends as a draft for his read, or a review in front of it, never as the act. End a turn with words and no tool calls when this run has done what it can.

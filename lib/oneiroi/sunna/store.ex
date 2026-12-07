@@ -207,7 +207,8 @@ defmodule Oneiroi.Sunna.Store do
     Her work line's state (sunna#33, #86), in `sunna_work_queue`: the
     activity running, its task, household and conversation, and since
     when; the rest and its reason; the day's runs; the last run the check
-    cut off (#100) and the run a stop ended (#109). `running` and the
+    cut off (#100), the run a stop ended (#109) and the run's quiet hold
+    and held time (#176). `running` and the
     `armed` columns are the retired items' and arm's (sunna#102, #122),
     kept as written and set by nothing.
     """
@@ -241,6 +242,54 @@ defmodule Oneiroi.Sunna.Store do
       field(:stopped_household, :binary_id)
       field(:stopped_key, :string)
       field(:stopped_by, :string)
+      # Her N (sunna#162): how many of her activities run at once.
+      field(:parallel, :integer, default: 1)
+      # The stops resting her line, each its run's id, key, activity,
+      # task, queue, who and when, oldest first (sunna#165, brain#167).
+      field(:stops, {:array, :map}, default: [])
+      # Each activity's last cut run, by `<queue>/<act>` (sunna#100, #164).
+      field(:cuts, :map, default: %{})
+      # The oldest live run's quiet hold (sunna#176), kept as `running_*`
+      # is: open since when, until when, and its held time closed so far,
+      # in seconds. Each run's own is on its row in `sunna_work_runs`.
+      field(:held_since, :utc_datetime_usec)
+      field(:held_until, :utc_datetime_usec)
+      field(:held_seconds, :integer, default: 0)
+    end
+
+    @type t :: %__MODULE__{}
+  end
+
+  defmodule WorkRun do
+    @moduledoc """
+    One live run of her work line (sunna#163, #169), in `sunna_work_runs`:
+    its run id (its conversation's key), its queue's key, task and
+    activity, since when it runs, whether it is running or paused
+    (sunna#165) and since when, when its stale clock starts (its start or
+    its resume, sunna#164), its last turn and the turn it waits to take.
+    The row goes when the run ends.
+    """
+    use Ecto.Schema
+    @primary_key false
+    schema "sunna_work_runs" do
+      field(:resident_id, :binary_id, primary_key: true)
+      field(:run_id, :string, primary_key: true)
+      field(:key, :string)
+      field(:household, :binary_id)
+      field(:task, :integer)
+      field(:act, :string)
+      field(:since, :utc_datetime_usec)
+      field(:clock_at, :utc_datetime_usec)
+      field(:state, :string, default: "running")
+      field(:paused_at, :utc_datetime_usec)
+      field(:turn, :string)
+      field(:held_turn, :string)
+      field(:seq, :integer, default: 0)
+      # Its quiet hold (sunna#176): open since when, until when, and its
+      # held time closed so far, in seconds.
+      field(:held_since, :utc_datetime_usec)
+      field(:held_until, :utc_datetime_usec)
+      field(:held_seconds, :integer, default: 0)
     end
 
     @type t :: %__MODULE__{}
@@ -262,7 +311,7 @@ defmodule Oneiroi.Sunna.Store do
   end
 
   defmodule Settings do
-    @moduledoc "The resident's one schedule row: free time, quiet hours, the last free-time run."
+    @moduledoc "The resident's one schedule row: free time, quiet hours, work in quiet hours, the last free-time run."
     use Ecto.Schema
     @primary_key false
     schema "sunna_schedule" do
@@ -279,6 +328,8 @@ defmodule Oneiroi.Sunna.Store do
       field(:last_round_at, :utc_datetime_usec)
       field(:free_time_plan, :string)
       field(:free_time_planned_at, :utc_datetime_usec)
+      # Work in quiet hours (sunna#173): "on" or "held"; nil reads held.
+      field(:work_in_quiet_hours, :string)
     end
 
     @type t :: %__MODULE__{}
@@ -346,6 +397,30 @@ defmodule Oneiroi.Sunna.Store do
   @doc "Her work line's state, or nil before it ever ran or rested."
   @spec work_line() :: WorkLine.t() | nil
   def work_line, do: Repo.one(from(q in WorkLine, limit: 1))
+
+  @doc "Her live work runs, oldest first (sunna#169)."
+  @spec work_runs() :: [WorkRun.t()]
+  def work_runs, do: Repo.all(from(r in WorkRun, order_by: [r.seq, r.since]))
+
+  @doc "The live runs of these residents, under the caller's scope (sunna#162): a household's count."
+  @spec work_runs_of([String.t()]) :: [WorkRun.t()]
+  def work_runs_of(resident_ids),
+    do: Repo.all(from(r in WorkRun, where: r.resident_id in ^resident_ids))
+
+  @doc """
+  Takes the household's claim lock for the rest of the caller's
+  transaction (sunna#162): a Postgres advisory lock, so two residents'
+  claims count the household's live runs one after the other.
+  """
+  @spec lock_household(String.t()) :: :ok
+  def lock_household(household_id) do
+    _ =
+      Repo.query!("SELECT pg_advisory_xact_lock($1)", [
+        :erlang.phash2({:sunna_work_household, household_id}, 2_147_483_647)
+      ])
+
+    :ok
+  end
 
   @doc "Her runs of each activity since it last moved (sunna#101), by activity id."
   @spec work_activity_runs() :: %{String.t() => non_neg_integer()}

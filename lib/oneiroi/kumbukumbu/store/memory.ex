@@ -151,7 +151,23 @@ defmodule Oneiroi.Kumbukumbu.Store.HouseLetter do
     field(:by_kind, :string)
     field(:sent_at, :utc_datetime_usec)
     field(:read_by, {:array, :string}, default: [])
+    # The work runs' keys that read it (kumbukumbu#137): a letter to a run
+    # is read for its key alone.
+    field(:read_sessions, {:array, :string}, default: [])
     field(:read_at, :utc_datetime_usec)
+    # The work run it came from, or the ended run it was meant for
+    # (kumbukumbu#136, #138); nil on every other letter.
+    field(:run, :map)
+    field(:meant_for, :map)
+    # The answer one of the four senders wrote (kumbukumbu#140):
+    # `%{"kind", "number", "path"}`, recorded at write; nil on every other
+    # letter. On a notice (kumbukumbu#141), the number of the late answer
+    # it reports.
+    field(:answer, :map)
+    field(:notice_of, :integer)
+    # The notice that reported this letter as a late answer
+    # (kumbukumbu#142), read from the notices when the letters are read.
+    field(:noticed_as, :integer, virtual: true)
   end
 
   @type t :: %__MODULE__{}

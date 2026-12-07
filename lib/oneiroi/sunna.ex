@@ -98,6 +98,7 @@ defmodule Oneiroi.Sunna do
   alias Oneiroi.Sunna.Calendar
   alias Oneiroi.Sunna.ClosingText
   alias Oneiroi.Sunna.Firings
+  alias Oneiroi.Sunna.QueueAutoMerge
   alias Oneiroi.Sunna.QueueReads
   alias Oneiroi.Sunna.QueueRules
   alias Oneiroi.Sunna.Queues
@@ -110,6 +111,7 @@ defmodule Oneiroi.Sunna do
   alias Oneiroi.Sunna.WakeCall
   alias Oneiroi.Sunna.WakeRoutes
   alias Oneiroi.Sunna.Wakes
+  alias Oneiroi.Sunna.WorkLetters
   alias Oneiroi.Sunna.WorkLoop
 
   @impl Oneiroi.Component
@@ -147,6 +149,12 @@ defmodule Oneiroi.Sunna do
        tag: :bound,
        usage:
          "the least time between two wakes of the Oneiroi chat for letters (sunna#73): the first letter after a quiet spell wakes it at once, and letters landing within this of the last wake wait for it to pass and go in one wake (the witness, 2026-11-19)"},
+      {:work_letter_batch_seconds, "SUNNA_WORK_LETTER_BATCH_SECONDS",
+       cast: :integer,
+       default: "600",
+       tag: :bound,
+       usage:
+         "how long a work run's held letter to her Oneiroi chat waits, at most, before its batch is due while her runs still have turns running (sunna#168): twice the brain's five-minute turn timeout, so the bound outlasts one turn; a chain of turns longer than it is flushed mid-burst by design"},
       {:rounds_every_hours, "SUNNA_ROUNDS_EVERY_HOURS",
        cast: :integer,
        default: "3",
@@ -169,6 +177,18 @@ defmodule Oneiroi.Sunna do
        tag: :bound,
        usage:
          "how many turns one run of a work-queue item may take before its wrap (sunna#33), a turn carried on when it runs out of tool rounds; the work budget line is the real limit, this the guard against a run that never says it is done. Free time's number (sunna#26)"},
+      {:work_parallel_runs, "SUNNA_WORK_PARALLEL_RUNS",
+       cast: :integer,
+       default: "1",
+       tag: :bound,
+       usage:
+         "the platform's default for how many of her activities one resident's work line runs at once (sunna#162, #179): the ceiling on each resident's N while her household's M is unset, and the least a household's witness may set M to. 1 (the witness, house task 27, 27.12, 27.13): no house runs anything in parallel until its witness sets its M"},
+      {:work_parallel_runs_house_max, "SUNNA_WORK_PARALLEL_RUNS_HOUSE_MAX",
+       cast: :integer,
+       default: "4",
+       tag: :bound,
+       usage:
+         "the most a household's M may be, the runs live at once across all its residents (sunna#179): its witness sets M up to this, so the shared work money, which every turn in flight spends (sunna#166), stays a few turns from its edge; 4 is the builder's choice, not measured"},
       {:work_job_orphaned_minutes, "SUNNA_WORK_JOB_ORPHANED_MINUTES",
        cast: :integer,
        default: "15",
@@ -261,9 +281,26 @@ defmodule Oneiroi.Sunna do
        cast: &__MODULE__.cast_wake/1,
        default: "brain",
        usage:
-         "which wake port implementation answers a check-in or free time (`Oneiroi.Sunna.Wake`): brain, the in-core agent loop, in every build so far"}
+         "which wake port implementation answers a check-in or free time (`Oneiroi.Sunna.Wake`): brain, the in-core agent loop, in every build so far"},
+      {:auto_merge_staging, "SUNNA_AUTO_MERGE_STAGING",
+       cast: &__MODULE__.cast_on_off/1,
+       default: "on",
+       usage:
+         "whether the platform merges a task's pull request into staging once its gate holds (sunna#182, brain#169): on or off. Off is the flow before it exactly: a person merges and the merge watch settles the review (sunna#118)"},
+      {:auto_merge_check_seconds, "SUNNA_AUTO_MERGE_CHECK_SECONDS",
+       cast: :integer,
+       default: "120",
+       tag: :measured,
+       usage:
+         "how often the platform checks again a merge's review into staging whose pull request it has not merged yet, CI's end among what it waits on (sunna#182, brain#169): GitHub tells nothing here, so it asks. Rounded up to whole minutes by the tick that carries it. CI's runs take minutes, so two is soon enough and a rate limit away from trouble"}
     ]
   end
+
+  @doc false
+  def cast_on_off("on"), do: {:ok, true}
+  def cast_on_off("off"), do: {:ok, false}
+  # oneiroi:allow error_site: a config cast's contract is Oneiroi.Config's {:error, message}
+  def cast_on_off(other), do: {:error, "is #{inspect(other)}, expected on or off"}
 
   # The module as an atom rather than an alias, as `Oneiroi.Router` names
   # its application: the brain depends on this system for the dates it
@@ -306,7 +343,8 @@ defmodule Oneiroi.Sunna do
       Oneiroi.Sunna.Projectors.Wakes,
       Oneiroi.Sunna.Projectors.Queue,
       Oneiroi.Sunna.QueueRelease,
-      Oneiroi.Sunna.QuestionWakes
+      Oneiroi.Sunna.QuestionWakes,
+      Oneiroi.Sunna.LateAnswerWakes
     ]
 
   @doc "What a resident reports when the house checks in (sunna#65), by the house check-in's key; nil when not set."
@@ -454,9 +492,46 @@ defmodule Oneiroi.Sunna do
     do: WorkLoop.resume_by(resident_id, note, actor)
   )
 
-  @doc "Her line, when a stopped run rests it (sunna#109): the activity, its task and household, who stopped it, when; nil otherwise."
+  @doc "Sets her N (sunna#162): how many of her activities her line runs at once; the witness's, with a note; refused above the ceiling in force (her household's M when its witness set it, else the platform's default, sunna#179), naming which. Answers her N, the ceiling in force, the platform's default, M and the household's live runs."
+  @spec work_set_parallel(String.t(), pos_integer(), String.t(), Oneiroi.Actor.t()) ::
+          {:ok, map()} | {:error, term()}
+  defexport(work_set_parallel(resident_id, runs, note, actor),
+    do: WorkLoop.set_parallel_by(resident_id, runs, note, actor)
+  )
+
+  @doc "Stops a paused work run (sunna#165): it has no turn running to stop, so it ends here, failed and joining the stops resting her line (brain#167); refused when the key is no paused run of hers."
+  @spec work_stop_paused(String.t(), String.t(), atom()) :: :ok | {:error, term()}
+  defexport(work_stop_paused(resident_id, key, by),
+    do: WorkLoop.stop_paused(resident_id, key, by)
+  )
+
+  @doc "Sets a household's M (sunna#162, #179): the most work runs live at once across its residents, and the ceiling on each one's N while set; a witness of the household's, with a note, a whole number from the larger of `SUNNA_WORK_PARALLEL_RUNS` and its resident count to `SUNNA_WORK_PARALLEL_RUNS_HOUSE_MAX`, each bound refused by name; nil clears it. The same value again records nothing."
+  @spec work_set_household_runs(String.t(), pos_integer() | nil, String.t(), Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(work_set_household_runs(household_id, runs, note, actor),
+    do: WorkLoop.set_household_runs(household_id, runs, note, actor)
+  )
+
+  @doc "A household's M and its bounds (sunna#162, #179): M (nil when unset), the platform's default, its resident count, the most M may be, and its live runs now."
+  @spec work_household_parallel(String.t()) :: map()
+  defexport(work_household_parallel(household_id), do: WorkLoop.household_parallel(household_id))
+
+  @doc "Her line, when a stopped run rests it (sunna#109): the activity, its task and household, who stopped it, when; nil otherwise. With it every stop resting the line and the runs they paused (sunna#165)."
   @spec work_stopped(String.t()) :: map() | nil
   defexport(work_stopped(resident_id), do: WorkLoop.stopped(resident_id))
+
+  @doc """
+  Her live work runs, oldest first (sunna#169): each a map of `run_id`
+  (its conversation key), `key`, `household` (the queue's key), `task`,
+  `act`, `space` (`house` or `succession:<slug>-<episode>`), `since` and
+  `state` (`:running` or `:paused`).
+  """
+  @spec work_runs(String.t()) :: [map()]
+  defexport(work_runs(resident_id), do: WorkLoop.runs(resident_id))
+
+  @doc "Holds a work run's letter to her chat as it is sent (sunna#168): its hold on her schedule, once per number; any other letter is no hold."
+  @spec hold_work_letter(String.t(), pos_integer()) :: :ok | {:error, term()}
+  defexport(hold_work_letter(resident_id, number), do: WorkLetters.hold(resident_id, number))
 
   @doc "The work line: what runs, why it rests, and its runs (sunna#33, #102); both parties' read."
   @spec work_line(String.t()) :: map()
@@ -594,6 +669,57 @@ defmodule Oneiroi.Sunna do
     do: Queues.settle_merge(household_id, task, act, sha, actor, base)
   )
 
+  @doc "Whether the platform merges a task's pull request into staging (sunna#182, `SUNNA_AUTO_MERGE_STAGING`)."
+  @spec queue_auto_merge?() :: boolean()
+  defexport(queue_auto_merge?(), do: Oneiroi.Config.fetch!(:sunna, :auto_merge_staging))
+
+  @doc "How often the platform checks a merge's review into staging again (sunna#182), in seconds."
+  @spec queue_auto_merge_check_seconds() :: pos_integer()
+  defexport(queue_auto_merge_check_seconds(),
+    do: Oneiroi.Config.fetch!(:sunna, :auto_merge_check_seconds)
+  )
+
+  @doc "Every ready or active merge's review into staging of a pull request, across households (sunna#182)."
+  @spec queue_auto_merge_candidates() :: [map()]
+  defexport(queue_auto_merge_candidates(), do: QueueAutoMerge.candidates())
+
+  @doc """
+  A merge's review into staging read against sunna#182's gate (a) and
+  (b): `{:ok, gate}` with the pull request and the pins its approvals
+  hold, `{:held, kind, line}`, or `:none` when it is not one.
+  """
+  @spec queue_auto_merge_gate(String.t(), pos_integer(), String.t()) ::
+          {:ok, map()} | {:held, String.t(), String.t()} | :none
+  defexport(queue_auto_merge_gate(household_id, task, act),
+    do: QueueAutoMerge.gate(household_id, task, act)
+  )
+
+  @doc "Settles a merge's review into staging the platform merged (sunna#182)."
+  @spec queue_settle_auto_merge(
+          String.t(),
+          pos_integer(),
+          String.t(),
+          String.t(),
+          String.t(),
+          Oneiroi.Actor.t()
+        ) :: :ok | {:error, term()}
+  defexport(queue_settle_auto_merge(household_id, task, act, sha, gate, actor),
+    do: Queues.settle_auto_merge(household_id, task, act, sha, gate, actor)
+  )
+
+  @doc "Records why the platform has not merged a task's pull request into staging yet (sunna#182)."
+  @spec queue_hold_auto_merge(
+          String.t(),
+          pos_integer(),
+          String.t(),
+          String.t(),
+          String.t(),
+          Oneiroi.Actor.t()
+        ) :: :ok | {:error, term()}
+  defexport(queue_hold_auto_merge(household_id, task, act, kind, line, actor),
+    do: Queues.hold_auto_merge(household_id, task, act, kind, line, actor)
+  )
+
   @doc "Reviews awaiting their pull request's merge, across households (sunna#118), for the platform's watch."
   @spec queue_awaiting_merge() :: [map()]
   defexport(queue_awaiting_merge(), do: QueueReads.awaiting_merge())
@@ -619,6 +745,23 @@ defmodule Oneiroi.Sunna do
   defexport(queue_add_question(household_id, task, attrs, actor),
     do: Queues.add_question(household_id, task, attrs, actor)
   )
+
+  @doc "Passes a question from its resident answerer to a witness of the house (sunna#178), with her note: why it is his, and what she recommends."
+  @spec queue_route_question(
+          String.t(),
+          pos_integer(),
+          String.t(),
+          String.t() | nil,
+          String.t() | nil,
+          Oneiroi.Actor.t()
+        ) :: :ok | {:error, term()}
+  defexport(queue_route_question(household_id, task, act, assignee, note, actor),
+    do: Queues.route_question(household_id, task, act, assignee, note, actor)
+  )
+
+  @doc "A routed question's route (sunna#178), off its row: who passed it, her note and when; nil otherwise."
+  @spec queue_routed(map()) :: map() | nil
+  defexport(queue_routed(activity), do: QueueReads.routed(activity))
 
   @doc "A note-only move on a task (sunna#159), its owner's or a witness's."
   @spec queue_note_task(String.t(), pos_integer(), String.t(), Oneiroi.Actor.t()) ::
@@ -813,11 +956,34 @@ defmodule Oneiroi.Sunna do
   @spec queue_next_action(String.t(), Oneiroi.Sunna.QueueStore.Task.t()) :: map() | nil
   defexport(queue_next_action(household_id, task), do: QueueReads.next_action(household_id, task))
 
-  @doc "Sets quiet hours from HH:MM to HH:MM (may cross midnight), or both nil to clear."
+  @doc """
+  Sets quiet hours from HH:MM to HH:MM (may cross midnight), or both nil
+  to clear. Her work line is asked at once, and a step of hers held for
+  quiet hours reads them again (sunna#177).
+  """
   @spec set_quiet_hours(String.t(), String.t() | nil, String.t() | nil, Oneiroi.Actor.t()) ::
           :ok | {:error, term()}
   defexport(set_quiet_hours(resident_id, from, to, actor),
-    do: Schedules.set_quiet_hours(resident_id, from, to, actor)
+    do:
+      with(
+        :ok <- Schedules.set_quiet_hours(resident_id, from, to, actor),
+        do: WorkLoop.schedule_changed(resident_id)
+      )
+  )
+
+  @doc """
+  Sets her work in quiet hours (sunna#173), `on` or `held`: her
+  witness's alone, no note. Her work line is asked at once, and a step
+  of hers held for quiet hours reads the setting again (sunna#177).
+  """
+  @spec set_work_in_quiet_hours(String.t(), String.t(), Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(set_work_in_quiet_hours(resident_id, setting, actor),
+    do:
+      with(
+        :ok <- Schedules.set_work_in_quiet_hours(resident_id, setting, actor),
+        do: WorkLoop.schedule_changed(resident_id)
+      )
   )
 
   @doc "Whether the resident's quiet hours hold now, in her zone."

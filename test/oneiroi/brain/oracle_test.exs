@@ -145,6 +145,12 @@ defmodule Oneiroi.Brain.OracleTest do
              &(&1.from_name == "the oracle" and &1.text =~ "answered: #{path}")
            )
 
+    # Its kind recorded as it was written (kumbukumbu#140).
+    assert Enum.any?(
+             Kumbukumbu.letters(ctx.id),
+             &match?(%{"kind" => "oracle", "path" => ^path}, &1.answer)
+           )
+
     # Read and used, as retrieval keeps them: searchable by either, and
     # counted on the asking conversation through `oracle`.
     assert [%{read: read, used: ["bookmark/1"]}] = Seshat.oracles(ctx.id, used: "bookmark/1")

@@ -18,6 +18,7 @@ const today: ScheduleToday = {
   free_time_once: [],
   free_time_last: null,
   quiet: null,
+  work_in_quiet_hours: 'held',
   rounds: { every_hours: 4, every_default: true, waking: '08:00-22:00', waking_default: true, waking_from_quiet: false, today: 2, last_at: null },
   dates: [],
   checkin_parts: [{ key: 'dates', label: 'Dates', about: 'what comes up' }],
@@ -90,5 +91,23 @@ describe('Rhythm', () => {
     fireEvent.click(within(screen.getByRole('form', { name: "Mira's part in Morning" })).getByRole('checkbox', { name: /Dates/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(set).toHaveBeenCalledWith('r1', 'morning', 'The trials she ran.', ['dates']));
+  });
+  // sunna#173: beside her quiet hours, the witness's setting, shown with none set.
+  it('shows work in quiet hours beside her quiet hours and sets it, saying it has no effect with none set', async () => {
+    vi.spyOn(api, 'schedule').mockResolvedValue(today);
+    const set = vi.spyOn(api, 'setWorkInQuietHours').mockResolvedValue(undefined);
+    mount();
+    const group = await screen.findByRole('group', { name: 'Work in quiet hours' });
+    expect(within(group).getByText(/^Work in quiet hours: held\. Mira's work line is held inside her quiet hours.*With no quiet hours set, it has no effect\.$/)).toBeTruthy();
+    expect((within(group).getByRole('button', { name: 'Held' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(within(group).getByRole('button', { name: 'On' }));
+    await waitFor(() => expect(set).toHaveBeenCalledWith('r1', 'on'));
+  });
+
+  it('says work in quiet hours is on in the words her line uses, with quiet hours set', async () => {
+    vi.spyOn(api, 'schedule').mockResolvedValue({ ...today, quiet: { from: '23:00', to: '07:00' }, work_in_quiet_hours: 'on' });
+    mount();
+    const group = await screen.findByRole('group', { name: 'Work in quiet hours' });
+    expect(within(group).getByText("Work in quiet hours: on. Mira's work line runs through her quiet hours.")).toBeTruthy();
   });
 });

@@ -18,10 +18,12 @@ defmodule Oneiroi.Sunna.Schedule do
     free_time_days: %{},
     free_time_once: MapSet.new(),
     quiet: nil,
+    work_in_quiet_hours: nil,
     dates: %{},
     days: MapSet.new(),
     hours: MapSet.new(),
     letters_woken: MapSet.new(),
+    batches_woken: MapSet.new(),
     wakes: MapSet.new(),
     wakes_read: MapSet.new(),
     letter_wakes: [],
@@ -33,6 +35,8 @@ defmodule Oneiroi.Sunna.Schedule do
   @hour ~r/\A\d{4}-\d{2}-\d{2}T([01]\d|2[0-3])\z/
 
   @time ~r/\A([01]\d|2[0-3]):[0-5]\d\z/
+  # Work in quiet hours' two settings (sunna#173).
+  @work_in_quiet_hours ~w(on held)
   @date_kinds ~w(deadline anniversary window recurring)
   @label_limit 60
   # A bound (sunna#22): free time is one to this many slots a day, so a
@@ -233,16 +237,36 @@ defmodule Oneiroi.Sunna.Schedule do
       else: []
   end
 
+  # The one evaluation a tick (sunna#168): the letters today's rule
+  # wakes, and her work runs' held letters joining them when their batch
+  # is due or another letter is there to carry them. The guards then
+  # apply to the combined set: spacing to all of it, and the hourly
+  # bound to it as capped once a held letter is in it, since a work run
+  # is another of her conversations. A deferral reserves nothing.
   def execute(%__MODULE__{} = s, %Commands.WakeForLetters{} = c) do
     fresh = c.numbers |> Enum.reject(&MapSet.member?(s.letters_woken, &1)) |> Enum.sort()
+    batch = batch(s, c, fresh)
+    numbers = Enum.sort(fresh ++ batch)
+    capped = c.capped != false or batch != []
     hour_ago = DateTime.add(c.at, -3600, :second)
     recent = Enum.count(s.letter_wakes, &(DateTime.compare(&1, hour_ago) == :gt))
+    name = List.last(batch)
 
     cond do
-      fresh == [] -> []
-      too_soon?(s, c) -> []
-      c.capped != false and recent >= c.limit -> held(s, c, fresh)
-      true -> %Events.LettersWoke{actor: c.actor, at: c.at, id: c.id, numbers: fresh}
+      numbers == [] ->
+        []
+
+      name != nil and MapSet.member?(s.batches_woken, name) ->
+        []
+
+      too_soon?(s, c) ->
+        []
+
+      capped and recent >= c.limit ->
+        held(s, c, numbers)
+
+      true ->
+        %Events.LettersWoke{actor: c.actor, at: c.at, id: c.id, numbers: numbers, batch: name}
     end
   end
 
@@ -443,6 +467,26 @@ defmodule Oneiroi.Sunna.Schedule do
     end
   end
 
+  # Work in quiet hours (sunna#173): her witness's alone, she included in
+  # everyone else refused, and no note asked; the same setting again is
+  # nothing.
+  def execute(%__MODULE__{}, %Commands.SetWorkInQuietHours{actor: %{kind: k}})
+      when k != :witness,
+      do: {:error, Error.new(:sunna_work_quiet_witness_only, :sunna_work_quiet_party)}
+
+  def execute(%__MODULE__{work_in_quiet_hours: now}, %Commands.SetWorkInQuietHours{} = c) do
+    cond do
+      c.setting not in @work_in_quiet_hours ->
+        {:error, Error.new(:sunna_work_quiet_invalid, :sunna_work_quiet_setting_invalid)}
+
+      now == c.setting ->
+        []
+
+      true ->
+        %Events.WorkInQuietHoursSet{actor: c.actor, at: c.at, id: c.id, setting: c.setting}
+    end
+  end
+
   def execute(%__MODULE__{dates: dates}, %Commands.SetDate{} = c) do
     cond do
       not label_ok?(c.title) ->
@@ -497,6 +541,27 @@ defmodule Oneiroi.Sunna.Schedule do
     spacing = c.spacing || 0
     since = DateTime.add(c.at, -spacing, :second)
     spacing > 0 and Enum.any?(s.letter_wakes, &(DateTime.compare(&1, since) == :gt))
+  end
+
+  # The held work letters that join this tick's set (sunna#168): every
+  # one not yet woken, up to the highest held now, when the batch is due
+  # (the line quiet, or the oldest held past the bound) or the set
+  # already holds a letter to carry them; none otherwise.
+  defp batch(s, c, fresh) do
+    held =
+      c.held
+      |> List.wrap()
+      |> Enum.reject(&MapSet.member?(s.letters_woken, &1.number))
+      |> Enum.sort_by(& &1.number)
+
+    oldest = held |> Enum.map(& &1.at) |> Enum.min(DateTime, fn -> nil end)
+
+    due =
+      held != [] and
+        (c.quiet_line == true or
+           DateTime.diff(c.at, oldest, :second) >= (c.bound || 0))
+
+    if due or (held != [] and fresh != []), do: Enum.map(held, & &1.number), else: []
   end
 
   # Held by the hourly bound (sunna#72): recorded once for the letters it
@@ -580,6 +645,11 @@ defmodule Oneiroi.Sunna.Schedule do
       s
       | id: e.id,
         letters_woken: MapSet.union(s.letters_woken, MapSet.new(e.numbers)),
+        batches_woken:
+          if(is_integer(Map.get(e, :batch)),
+            do: MapSet.put(s.batches_woken, e.batch),
+            else: s.batches_woken
+          ),
         letter_wakes: [
           e.at | Enum.filter(s.letter_wakes, &(DateTime.compare(&1, hour_ago) == :gt))
         ]
@@ -619,6 +689,9 @@ defmodule Oneiroi.Sunna.Schedule do
 
   def apply(%__MODULE__{} = s, %Events.QuietHoursSet{} = e),
     do: %{s | id: e.id, quiet: quiet_of(e)}
+
+  def apply(%__MODULE__{} = s, %Events.WorkInQuietHoursSet{} = e),
+    do: %{s | id: e.id, work_in_quiet_hours: e.setting}
 
   def apply(%__MODULE__{} = s, %Events.DateSet{} = e),
     do: %{s | id: e.id, dates: Map.put(s.dates, e.number, date_of(e))}

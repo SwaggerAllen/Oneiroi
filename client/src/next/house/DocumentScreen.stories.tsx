@@ -15,6 +15,10 @@ type Story = StoryObj<typeof meta>;
 const api = { ...queueApi, me, householdRead: weekDoc, documentContext: docContext };
 
 export const UnderReview: Story = { parameters: env({ subject: HOUSE, api }) };
+// A merge's review the platform has not merged yet, with its reason (sunna#182).
+export const MergeHeld: Story = {
+  parameters: env({ subject: HOUSE, api: { ...api, documentContext: { ...docContext, review: docContext.review && { ...docContext.review, action: 'merge', artifact: 'github:pr/201', merge_gate: 'Waiting on a resident review by someone other than Lily.' } } } }),
+};
 export const InNoTask: Story = { parameters: env({ subject: HOUSE, api: { ...api, documentContext: { ...docContext, tasks: [], review: null, house: null } } }) };
 export const Loading: Story = { parameters: env({ subject: HOUSE, api: { ...api, documentContext: PENDING, householdRead: PENDING } }) };
 export const Unreadable: Story = { parameters: env({ subject: HOUSE, api: { ...api, householdRead: fail(404, 'No such record.') } }) };

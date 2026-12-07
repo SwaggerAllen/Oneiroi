@@ -288,6 +288,23 @@ defmodule OneiroiWeb.ScheduleController do
   def set_quiet_hours(conn, %{"id" => id} = params),
     do: respond(conn, Sunna.set_quiet_hours(id, params["from"], params["to"], actor(conn)))
 
+  operation(:set_work_in_quiet_hours,
+    summary:
+      "Set work in quiet hours (sunna#173): `on`, her work line runs through her quiet hours, or `held`, it is held inside them; her witness's alone, no note. Her line is asked at once, and a step held for quiet hours reads it again (sunna#177)",
+    parameters: [id: [in: :path, type: :string]],
+    request_body:
+      {"the setting", "application/json",
+       %Schema{
+         type: :object,
+         required: [:setting],
+         properties: %{setting: %Schema{type: :string, enum: ~w(on held)}}
+       }},
+    responses: [no_content: "set"]
+  )
+
+  def set_work_in_quiet_hours(conn, %{"id" => id} = params),
+    do: respond(conn, Sunna.set_work_in_quiet_hours(id, params["setting"], actor(conn)))
+
   operation(:dates,
     summary: "The important dates with their countdowns derived now",
     parameters: [id: [in: :path, type: :string]],
@@ -359,6 +376,7 @@ defmodule OneiroiWeb.ScheduleController do
       free_times: today.free_times,
       free_time_last: free_time_last(today.free_time_last),
       quiet: today.quiet,
+      work_in_quiet_hours: today.work_in_quiet_hours,
       rounds: today.rounds,
       dates: Enum.map(today.dates, &date_json/1),
       checkin_parts: Sunna.CheckinParts.all()

@@ -217,6 +217,11 @@ defmodule Oneiroi.Kumbukumbu do
        default: "seshat",
        usage:
          "which records port implementation says whether a row a tag or a revision targets exists, for the taggable kinds memory does not own (`Oneiroi.Kumbukumbu.Records`, kumbukumbu#127): seshat, the library, in every build so far"},
+      {:work_runs, "KUMBUKUMBU_WORK_RUNS",
+       cast: &__MODULE__.cast_work_runs/1,
+       default: "sunna",
+       usage:
+         "which work runs port implementation names a resident's live work runs, so a letter to a run's title reaches its key and one to an ended run her chat (`Oneiroi.Kumbukumbu.WorkRuns`, kumbukumbu#136, #138): sunna, the schedule, in every build so far"},
       {:embedding_model, "KUMBUKUMBU_EMBEDDING_MODEL",
        default: "openai/text-embedding-3-small",
        usage:
@@ -332,6 +337,13 @@ defmodule Oneiroi.Kumbukumbu do
 
   # oneiroi:allow error_site: a config cast's contract is {:error, report_line}, printed at boot (Oneiroi.Config)
   def cast_records(other), do: {:error, "is #{inspect(other)}, expected \"seshat\""}
+
+  @doc false
+  # As the records': the module as an atom, since the schedule reads memory.
+  def cast_work_runs("sunna"), do: {:ok, :"Elixir.Oneiroi.Sunna"}
+
+  # oneiroi:allow error_site: a config cast's contract is {:error, report_line}, printed at boot (Oneiroi.Config)
+  def cast_work_runs(other), do: {:error, "is #{inspect(other)}, expected \"sunna\""}
 
   @impl Oneiroi.Component
   defdelegate errors, to: Oneiroi.Kumbukumbu.Errors, as: :all
@@ -836,6 +848,13 @@ defmodule Oneiroi.Kumbukumbu do
   @spec latest(String.t(), String.t(), pos_integer()) ::
           {[Oneiroi.Kumbukumbu.Store.Message.t()], non_neg_integer()}
   defexport(latest(resident_id, key, count), do: Conversations.latest(resident_id, key, count))
+
+  @doc "The last `count` messages of a session whatever any compaction covered, without the count `latest/3` pays for (kumbukumbu#139)."
+  @spec latest_messages(String.t(), String.t(), pos_integer()) ::
+          [Oneiroi.Kumbukumbu.Store.Message.t()]
+  defexport(latest_messages(resident_id, key, count),
+    do: Conversations.latest_messages(resident_id, key, count)
+  )
 
   @doc "Messages holding `text`, newest first, unweighted."
   @spec search(Oneiroi.Scope.t(), String.t(), pos_integer()) :: [
@@ -1366,9 +1385,25 @@ defmodule Oneiroi.Kumbukumbu do
   @spec letter_origin(map()) :: {String.t(), String.t()}
   defexport(letter_origin(letter), do: Memories.origin(letter))
 
+  @doc "What a letter delivered to her chat was meant for, said plainly (kumbukumbu#138): the ended work run's title, task and activity; nil for any other letter."
+  @spec letter_meant_for(map()) :: String.t() | nil
+  defexport(letter_meant_for(letter), do: Memories.meant_for(letter))
+
   @doc "Every house letter, oldest first, with the conversations that read each."
   @spec letters(String.t()) :: [Oneiroi.Kumbukumbu.Store.HouseLetter.t()]
   defexport(letters(resident_id), do: Memories.letters(resident_id))
+
+  @doc "The late answers at an ended work run's key (kumbukumbu#140): the four kinds' answers to it, unread for it and not yet noticed."
+  @spec late_answers(String.t(), String.t()) :: [Oneiroi.Kumbukumbu.Store.HouseLetter.t()]
+  defexport(late_answers(resident_id, key), do: Memories.late_answers(resident_id, key))
+
+  @doc "One house letter by number, with the notice that reported it (kumbukumbu#142); nil when none."
+  @spec letter(String.t(), integer()) :: Oneiroi.Kumbukumbu.Store.HouseLetter.t() | nil
+  defexport(letter(resident_id, number), do: Memories.letter(resident_id, number))
+
+  @doc "Whether a letter is a late answer at `key` not yet noticed (kumbukumbu#140, #141)."
+  @spec late_answer?(map(), String.t()) :: boolean()
+  defexport(late_answer?(letter, key), do: Memories.late?(letter, key))
 
   @doc "What folding her letters again from her memory stream would change, writing nothing (kumbukumbu#130): rows with no event, events with no row, rows that differ, by number."
   @spec verify_letters(String.t()) :: {:ok, map()} | {:error, term()}

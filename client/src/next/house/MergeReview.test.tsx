@@ -60,6 +60,7 @@ const overview: QueueOverview = {
   me: 'witness:a',
   paused: false,
   paused_at: null,
+  parallel: null,
   members: [
     { assignee: 'witness:a', kind: 'witness', name: 'Andrew' },
     { assignee: 'resident:l', kind: 'resident', name: 'Lily' },
@@ -198,5 +199,108 @@ describe('a refusal and where it goes (sunna#142)', () => {
     expect(screen.getByText(/It names no pull request, so it cannot be approved yet: attach the PR first/)).toBeTruthy();
     expect((screen.getByRole('button', { name: 'Approve' }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByRole('button', { name: 'Attach the PR' })).toBeTruthy();
+  });
+});
+
+describe('a review waived, never approved (sunna#180–#182)', () => {
+  const card = (more: Partial<QueueCard>) => ({ ...prReview({ status: 'pending', view: 'ready' }), act: '12.7', task_title: task.title, project: 'oneiroi', owner: 'witness:a', task_waits: [], artifact: 'house/rook:doc/plans/week.md', action: null, throwback: '12.6', ...more }) as unknown as QueueCard;
+
+  function screenFor(review: QueueCard) {
+    vi.spyOn(api, 'documentContext').mockResolvedValue({ citation: 'house/rook:doc/plans/week.md', resident_id: null, mine: null, house: null, tasks: [], review, revision: 'abc1234' } as DocumentContext);
+    vi.spyOn(api, 'queue').mockRejectedValue(new Error('no queue'));
+    vi.spyOn(api, 'householdRead').mockResolvedValue({ path: 'plans/week.md', title: 'Week', content: 'Plans.' } as never);
+    const move = taskPage([[build()], [prReview()]]);
+    withQueries(<DocumentScreen citation="house/rook:doc/plans/week.md" onBack={() => undefined} />);
+    return move;
+  }
+
+  it('Waive sends outcome waived, with no note needed and no pin', async () => {
+    const move = screenFor(card({}));
+    fireEvent.click(await screen.findByRole('button', { name: 'Review' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Waive' }));
+    await waitFor(() => expect(move).toHaveBeenCalledWith(12, '12.7', 'decide', { outcome: 'waived', note: '', waive_rest: undefined }));
+  });
+
+  it('the later-reviews box sends waive_rest with Approve', async () => {
+    const move = screenFor(card({}));
+    fireEvent.click(await screen.findByRole('button', { name: 'Review' }));
+    fireEvent.change(screen.getByLabelText('Your note'), { target: { value: 'Good.' } });
+    fireEvent.click(screen.getByLabelText('and waive my later reviews on this task'));
+    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    await waitFor(() => expect(move).toHaveBeenCalledWith(12, '12.7', 'decide', { outcome: 'approved', note: 'Good.', pin: 'abc1234', return_to: undefined, waive_rest: true }));
+  });
+
+  it('the later-reviews box sends waive_rest with Waive', async () => {
+    const move = screenFor(card({}));
+    fireEvent.click(await screen.findByRole('button', { name: 'Review' }));
+    fireEvent.change(screen.getByLabelText('Your note'), { target: { value: 'Trusting it.' } });
+    fireEvent.click(screen.getByLabelText('and waive my later reviews on this task'));
+    fireEvent.click(screen.getByRole('button', { name: 'Waive' }));
+    await waitFor(() => expect(move).toHaveBeenCalledWith(12, '12.7', 'decide', { outcome: 'waived', note: 'Trusting it.', waive_rest: true }));
+  });
+
+  it("shows the merge gate on the document screen's review line", async () => {
+    screenFor(card({ action: 'merge', artifact: 'github:pr/179', merge_gate: 'Waiting on CI: 2 pending, 0 failed.' }));
+    expect(await screen.findByText('Waiting on CI: 2 pending, 0 failed.')).toBeTruthy();
+  });
+
+  it("waives from the review's activity page, with the later reviews too", async () => {
+    const move = taskPage([[build()], [prReview({ assignee: 'witness:a', artifact: 'github:pr/179' })]]);
+    withQueries(<ActivityPage number={12} actId="12.7" names={names} overview={overview} />);
+    fireEvent.change(await screen.findByLabelText('A note for the waiver (optional)'), { target: { value: 'Fine by me.' } });
+    fireEvent.click(screen.getByLabelText('and waive my later reviews on this task'));
+    fireEvent.click(screen.getByRole('button', { name: 'Waive' }));
+    await waitFor(() => expect(move).toHaveBeenCalledWith(12, '12.7', 'decide', { outcome: 'waived', note: 'Fine by me.', waive_rest: true }));
+  });
+
+  it("offers no Waive on another's review", async () => {
+    taskPage([[build()], [prReview({ assignee: 'resident:l', artifact: 'github:pr/179' })]]);
+    withQueries(<ActivityPage number={12} actId="12.7" names={names} overview={overview} />);
+    await screen.findByRole('heading', { name: 'PR review' });
+    expect(screen.queryByRole('button', { name: 'Waive' })).toBeNull();
+  });
+
+  it('says a waived review was waived by whom, under which standing waiver, never approved', async () => {
+    taskPage([[build()], [prReview({ assignee: 'resident:l', status: 'done', view: 'done', waived_by: 'resident:l', waived_from: '12.3' })]]);
+    withQueries(<ActivityPage number={12} actId="12.7" names={names} overview={overview} />);
+    expect(await screen.findByText('Waived by Lily under the standing waiver from 12.3.')).toBeTruthy();
+    expect(screen.queryByText(/^Approved/)).toBeNull();
+  });
+
+  it("shows a waived merge's review waiting on its merge, and the gate, on the activity page", async () => {
+    taskPage([[build()], [prReview({ assignee: 'resident:l', artifact: 'github:pr/179', awaiting_merge: true, waived_by: 'resident:l', merge_gate: 'Waiting on a resident review by someone other than Lily.' })]]);
+    withQueries(<ActivityPage number={12} actId="12.7" names={names} overview={overview} />);
+    expect(await screen.findByText('Waived by Lily · waiting for github:pr/179 to merge')).toBeTruthy();
+    expect(screen.getByText('Waiting on a resident review by someone other than Lily.')).toBeTruthy();
+    expect(screen.queryByText(/Approved/)).toBeNull();
+  });
+
+  it('says the waiver and the gate on the queue list row', async () => {
+    vi.spyOn(api, 'queueBacklog').mockResolvedValue({ entries: [{ kind: 'task', number: 12, open: true, top: true }], finished: [] });
+    const row = { ...prReview({ assignee: 'resident:l', artifact: 'github:pr/179', awaiting_merge: true, waived_by: 'resident:l', merge_gate: 'Waiting on CI: 1 pending, 0 failed.' }), act: '12.7', task_title: task.title, project: 'oneiroi', owner: 'witness:a', task_waits: [], line: null } as unknown as QueueCard;
+    withQueries(<Backlog overview={overview} names={names} cards={[row]} />);
+    expect(await screen.findByText(/PR review · Lily · Waived by Lily · waiting for github:pr\/179 to merge/)).toBeTruthy();
+    expect(screen.getByText('Waiting on CI: 1 pending, 0 failed.')).toBeTruthy();
+  });
+
+  it('writes the waiver rows in the history', async () => {
+    vi.spyOn(api, 'queueTask').mockResolvedValue({
+      task,
+      layers: [[build()], [prReview({ status: 'done', view: 'done', waived_by: 'resident:l' })]],
+      waits_on: [],
+      waiting_tasks: [],
+      history: [
+        { act_id: '12.7', what: 'waived', outcome: 'waived', pin: null, note: 'Waived without a note.', actor_kind: 'resident', actor_id: 'l', at: '2026-12-06T10:00:00Z' },
+        { act_id: '12.3', what: 'standing waiver', outcome: 'resident:l', pin: null, note: 'She waives her later reviews on this task.', actor_kind: 'resident', actor_id: 'l', at: '2026-12-06T09:00:00Z' },
+        { act_id: '12.8', what: 'auto-merge held', outcome: 'ci_pending', pin: null, note: 'Waiting on CI.', actor_kind: 'platform', actor_id: null, at: '2026-12-06T11:00:00Z' },
+      ],
+      frozen: null,
+      successors: null,
+    } as QueueTaskPage);
+    withQueries(<TaskPage number={12} names={names} overview={overview} />);
+    expect(await screen.findByText(/12\.7 waived · Lily: Waived without a note\./)).toBeTruthy();
+    expect(screen.getByText(/12\.3 standing waiver for Lily · Lily: She waives/)).toBeTruthy();
+    expect(screen.getByText(/12\.8 auto-merge held \(ci pending\) · platform: Waiting on CI\./)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'PR review, review, done' }).textContent).toContain('waived');
   });
 });

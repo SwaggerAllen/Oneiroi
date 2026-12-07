@@ -2,14 +2,14 @@ import { draftKey, useDraft } from '../state/drafts';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { api } from '../../api/client';
-import type { QueueOverview } from '../../api/types';
+import type { QueueOverview, WorkLine } from '../../api/types';
 import { Card, Field, Said, Select, TextArea } from '../settings/common';
 import * as css from '../settings/settings.css';
 import { useAct } from '../settings/useAct';
 import { DocumentScreen } from './DocumentScreen';
 import { BackfillPanel } from './BackfillPanel';
 import { Backlog } from './Backlog';
-import { chosenRoles, defaultHolders, differsFromStarter, nameOf, openingChoices, since, slugify, templateRoles, type Names, type OpeningRole } from './queueText';
+import { chosenRoles, defaultHolders, differsFromStarter, liveRuns, nameOf, openingChoices, runLine, since, slugify, templateRoles, type Names, type OpeningRole } from './queueText';
 import { ActivityPage, NewActivityPage, TaskPage } from './TaskPage';
 import { TemplateActivity, TemplateEditor } from './TemplateEditor';
 import * as w from './work.css';
@@ -17,6 +17,7 @@ import { queueApi, queueKey, QueueSpaceContext, useQueueSpace } from './queueSpa
 import { HOUSE_SPACE, useWorkspaceLive, type Space } from './space';
 import { parseWorkPath, useHouseLive, useWorkNav, workPath } from './workRoutes';
 import { settingsKey } from '../settings/keys';
+import { householdRunsFloor, householdRunsLine, householdRunsOk, overrunLine, parallelLine, parallelOk, type HouseholdParallel } from '../settings/logic';
 import { useAction } from '../state/useAction';
 import { usePagePath } from '../state/nav';
 
@@ -87,7 +88,7 @@ function WorkPages({ path: given }: { path?: string }) {
  * Your move and later are said on each row, never sections of their own.
  */
 function TaskList({ overview: q, names }: { overview: QueueOverview; names: Names }) {
-  const { key: QUEUE, api: qa } = useQueueSpace();
+  const { key: QUEUE, api: qa, space } = useQueueSpace();
   const nav = useWorkNav();
   const cards = useQuery({ queryKey: [...QUEUE, 'activities', 'anyone'], queryFn: () => qa.queueActivities({ who: 'anyone' }) });
   const [whose, setWhose] = useState<string>('all');
@@ -127,6 +128,7 @@ function TaskList({ overview: q, names }: { overview: QueueOverview; names: Name
         </select>
       </div>
       <QueueSwitch overview={q} />
+      {space.kind === 'house' && q.parallel && <HouseholdRuns key={String(q.parallel.m)} householdId={q.household_id} parallel={q.parallel} witness={q.me.startsWith('witness:')} />}
       {whose.startsWith('resident:') && <LineStatus residentId={whose.slice('resident:'.length)} name={nameOf(names, whose)} witness={q.me.startsWith('witness:')} />}
       {cards.isPending && <p className={css.note}>Reading…</p>}
       {cards.data && <Backlog overview={q} names={names} cards={cards.data} whose={whose} project={project} />}
@@ -170,26 +172,100 @@ function QueueSwitch({ overview: q }: { overview: QueueOverview }) {
 }
 
 /**
+ * The household's M (sunna#162, #179): the most work runs live at once
+ * across all its residents, and each one's ceiling on N while set. Unset,
+ * each resident's line runs on its own under the platform's default. A
+ * witness of the household sets it, from the larger of the platform's
+ * default and the resident count up to the platform's bound, or clears
+ * it, each with a note he must give; the server's refusal is shown as it
+ * says it, naming the bound.
+ */
+export function HouseholdRuns({ householdId, parallel, witness }: { householdId: string; parallel: HouseholdParallel; witness: boolean }) {
+  const { key: QUEUE } = useQueueSpace();
+  const floor = householdRunsFloor(parallel);
+  const [runs, setRuns] = useState(String(parallel.m ?? floor));
+  const [note, setNote] = useDraft(draftKey(householdId, 'household-runs'));
+  // Every resident's line reads M as its ceiling, so theirs are read again too.
+  const act = useAction(QUEUE, ['resident']);
+  const send = (to: number | null, said: string) => void act.run(() => api.setHouseholdRuns(householdId, to, note.trim()).then(() => (setNote(''), said)));
+  return (
+    <div className={w.segmented} role="group" aria-label="Runs at once across the house">
+      <span className={css.note}>{householdRunsLine(parallel)}</span>
+      {witness && (
+        <>
+          <input className={w.select} type="number" min={floor} max={parallel.house_max} inputMode="numeric" aria-label="Runs at once across the house (M)" value={runs} onChange={(e) => setRuns(e.target.value)} />
+          <input className={w.select} aria-label="Why M (a note)" placeholder="Why (required)" value={note} onChange={(e) => setNote(e.target.value)} />
+          <button type="button" className={css.secondary} disabled={act.busy || !parallelOk(runs) || note.trim() === '' || Number(runs) === parallel.m} onClick={() => send(Number(runs), `The house runs at most ${runs} at once.`)}>
+            Set M
+          </button>
+          {parallel.m !== null && (
+            <button type="button" className={css.secondary} disabled={act.busy || note.trim() === ''} onClick={() => send(null, "Each resident's line runs on its own again.")}>
+              Clear M
+            </button>
+          )}
+          {parallelOk(runs) && !householdRunsOk(runs, parallel) && (
+            <span className={css.note}>
+              From {floor} to {parallel.house_max}.
+            </span>
+          )}
+        </>
+      )}
+      <Said said={act.said} />
+    </div>
+  );
+}
+
+/**
  * Where a resident's line stands (the witness, 2026-11-23: steps that
  * looked stalled were waiting on her free time): what it runs, or why it
  * rests. The queue's one switch is above; a line waiting on her free time
  * can go ahead by the witness's hand, with a note (sunna#76), here since
  * her own Work queue page is retired (sunna#106). An activity's runs are
- * given back on its task.
+ * given back on its task. Her work in quiet hours, on or held, in the
+ * Schedule screen's words (sunna#173); while a live run's next step is
+ * held, every hold, as a rest names them (sunna#175). "Start work now"
+ * lifts her free time alone, so it is offered only while that alone holds
+ * the line, never on a quiet hold (sunna#174).
+ *
+ * Each live run is its own line (sunna#169), by its title, activity and
+ * since when, a paused one marked so; how many runs her line may hold at
+ * once, with her household's limit beside it, set here by a witness
+ * (sunna#162); and an overrun past the cap as recorded (sunna#166). From
+ * a server before these, the one run its `running_*` fields name.
  */
-function LineStatus({ residentId, name, witness }: { residentId: string; name: string; witness: boolean }) {
+export function LineStatus({ residentId, name, witness }: { residentId: string; name: string; witness: boolean }) {
   const line = useQuery({ queryKey: settingsKey(residentId, 'work'), queryFn: () => api.work(residentId), refetchOnWindowFocus: true });
   const [note, setNote] = useDraft(draftKey(residentId, 'work-ahead'));
   const act = useAct();
   if (!line.data) return null;
   const q = line.data;
-  const now = q.running_act ? `running ${q.running_act}${q.running_task ? ` of task #${q.running_task}` : ''}` : (q.rested ?? 'idle');
-  const waiting = !q.running_act && (q.rested ?? '').startsWith('waiting: a free-time pass');
+  const runs = liveRuns(q);
+  const waiting = runs.length === 0 && (q.rested ?? '').startsWith('waiting: a free-time pass');
+  const over = overrunLine(q);
   return (
     <div className={css.column}>
-      <p className={css.note}>
-        {name}'s line: {now}
-      </p>
+      {runs.length <= 1 ? (
+        <p className={css.note}>
+          {name}'s line: {runs.length === 1 ? `${runLine(runs[0])}${q.held ? `; its next step held, ${q.held.words}` : ''}` : (q.rested ?? 'idle')}
+        </p>
+      ) : (
+        <>
+          <p className={css.note}>
+            {name}'s line: {runs.length} runs live
+          </p>
+          <ul className={css.column} aria-label={`${name}'s live runs`}>
+            {runs.map((r) => (
+              <li key={r.key ?? r.act} className={css.note}>
+                {runLine(r)}
+              </li>
+            ))}
+          </ul>
+          {q.held && <p className={css.note}>Their next steps held, {q.held.words}</p>}
+        </>
+      )}
+      <p className={css.note}>{q.work_in_quiet_hours === 'on' ? 'Work in quiet hours: on.' : 'Work in quiet hours: held.'}</p>
+      {over && <p className={css.note}>{over}</p>}
+      {q.parallel && <Parallel key={`${q.parallel.n}/${q.parallel.ceiling}`} residentId={residentId} parallel={q.parallel} witness={witness} />}
       {witness && waiting && (
         <div className={w.segmented} role="group" aria-label="Work ahead of free time">
           <input className={w.select} aria-label="Why work goes ahead (she reads it)" placeholder="Why work goes ahead (she reads it)" value={note} onChange={(e) => setNote(e.target.value)} />
@@ -210,6 +286,45 @@ function LineStatus({ residentId, name, witness }: { residentId: string; name: s
       )}
       <Said said={act.said} />
     </div>
+  );
+}
+
+/**
+ * How many runs her line may hold at once (sunna#162): her N, the ceiling
+ * in force on it (her household's M when its witness set it, else the
+ * platform's default, sunna#179) and M, for anyone; a witness sets N with
+ * a note, its field's maximum the ceiling in force. An N above it is the
+ * server's to refuse, and its refusal is shown as it says it. M itself is
+ * set above, for the whole house (`HouseholdRuns`).
+ */
+function Parallel({ residentId, parallel, witness }: { residentId: string; parallel: NonNullable<WorkLine['parallel']>; witness: boolean }) {
+  const [n, setN] = useState(String(parallel.n));
+  const [note, setNote] = useDraft(draftKey(residentId, 'work-parallel'));
+  const act = useAct();
+  return (
+    <>
+      <p className={css.note}>{parallelLine(parallel)}</p>
+      {witness && (
+        <div className={w.segmented} role="group" aria-label="Runs at once">
+          <input className={w.select} type="number" min={1} max={parallel.ceiling} inputMode="numeric" aria-label="Runs at once (N)" value={n} onChange={(e) => setN(e.target.value)} />
+          <input className={w.select} aria-label="Why (a note)" placeholder="Why (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
+          <button
+            type="button"
+            className={css.secondary}
+            disabled={act.busy || !parallelOk(n) || Number(n) === parallel.n}
+            onClick={() =>
+              void act.run(
+                () => api.setWorkParallel(residentId, Number(n), note.trim()).then(() => (setNote(''), `Her line may hold ${n} at once.`)),
+                settingsKey(residentId, 'work'),
+              )
+            }
+          >
+            Set
+          </button>
+          <Said said={act.said} />
+        </div>
+      )}
+    </>
   );
 }
 

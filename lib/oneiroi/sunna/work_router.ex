@@ -6,7 +6,7 @@ defmodule Oneiroi.Sunna.WorkRouter do
     prefix: "work-",
     commands: "Oneiroi.Sunna.Commands",
     dispatching:
-      ~w(RestWork ResetWorkRuns ResetActivityRuns RenewActivityRuns SkipCareWait ResumeWork StartActivityRun EndActivityRun)
+      ~w(RestWork ResetWorkRuns ResetActivityRuns RenewActivityRuns SkipCareWait ResumeWork StartActivityRun EndActivityRun TurnActivityRun HoldActivityRun SetWorkParallel HoldForQuiet LiftQuietHold)
 
   alias Oneiroi.Sunna.Error
 

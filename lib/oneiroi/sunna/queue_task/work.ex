@@ -186,7 +186,9 @@ defmodule Oneiroi.Sunna.QueueTask.Work do
         approved_pin: nil,
         handed_off: false,
         awaiting_merge: false,
-        awaiting_release: false
+        awaiting_release: false,
+        waived_by: nil,
+        waived_from: nil
       )
 
   def apply(%{} = s, %E.ActivitiesReturned{} = e),

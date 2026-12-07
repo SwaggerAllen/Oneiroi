@@ -10,12 +10,15 @@ defmodule Oneiroi.Sunna.SchedulesTest do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba
   alias Oneiroi.Nisaba.Provider.Fake
+  alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.Sunna
   alias Oneiroi.Sunna.Firings
   alias Oneiroi.Sunna.Schedules
   alias Oneiroi.Sunna.Ticks
   alias Oneiroi.Sunna.TickWorker
+
+  import Ecto.Query
 
   @since ~U[2026-10-01 00:00:00.000000Z]
   # The fake clock's epoch, 2026-10-26 12:00Z, is 08:00 in New York that day.
@@ -929,5 +932,665 @@ defmodule Oneiroi.Sunna.SchedulesTest do
     # 12:00Z is 01:00 the next day in Auckland.
     assert :ok = AgathosDaimon.set_timezone(ctx.id, "Pacific/Auckland", ctx.actor)
     assert %{day: "2026-10-27", timezone: "Pacific/Auckland"} = Sunna.today(ctx.id)
+  end
+
+  # ---- a work run's letters to her chat, held and batched (sunna#168) ----
+
+  # Her chat, two work runs' conversations titled for their tasks, the
+  # first live on her line (the second ended, its letters held the same).
+  defp work_setup(ctx) do
+    her = Actor.new(:resident, ctx.id)
+    {:ok, main} = Kumbukumbu.main_session(ctx.id, ctx.witness.id, ctx.actor)
+    a = work_session(ctx, 23, "23.1")
+
+    {:ok, [_]} =
+      Sunna.WorkRouter.dispatch(%Sunna.Commands.StartActivityRun{
+        actor: Actor.platform(),
+        at: Clock.now(),
+        id: ctx.id,
+        household: ctx.witness.id,
+        task: 23,
+        act: "23.1",
+        session_key: a,
+        day: "2026-10-26"
+      })
+
+    %{main: main, a: a, b: work_session(ctx, 27, "27.1"), her: her}
+  end
+
+  defp work_session(ctx, task, act) do
+    {:ok, key} =
+      Kumbukumbu.open_session(ctx.id, "work", "brain", [ctx.witness.id], Actor.platform(),
+        label: "##{task} · #{act}",
+        work: %{task: task, act: act, space: ctx.witness.id, space_name: nil}
+      )
+
+    key
+  end
+
+  # A run's letter to her chat, sent as a run sends it: held as it is sent.
+  defp work_letter(ctx, w, key, text, extra \\ %{}) do
+    turn = %{resident_id: ctx.id, session_key: key, turn_ref: "t-#{key}", resident: w.her}
+
+    sent =
+      Tools.run(
+        "letter_send",
+        Jason.encode!(Map.merge(%{to: "Oneiroi chat", text: text}, extra)),
+        turn
+      )
+
+    [_, n] = Regex.run(~r/Sent letter #(\d+)/, sent)
+    String.to_integer(n)
+  end
+
+  # Whether a turn of the live run is running: its work job executing.
+  defp turning(ctx, key, on?) do
+    Scope.resident(ctx.id, fn ->
+      Oneiroi.Repo.delete_all(
+        from(j in Oban.Job, where: fragment("? @> ?", j.args, ^%{"session_key" => key}))
+      )
+
+      if on? do
+        %{"resident_id" => ctx.id, "session_key" => key, "turn" => 1}
+        |> Oban.Job.new(worker: "Oneiroi.Sunna.WorkWorker", queue: "sunna_work")
+        |> Oneiroi.Repo.insert!()
+        |> Ecto.Changeset.change(state: "executing", attempted_at: Clock.now())
+        |> Oneiroi.Repo.update!()
+      end
+    end)
+
+    :ok
+  end
+
+  defp letter_wakes(ctx, main),
+    do:
+      ctx
+      |> transcript(main)
+      |> Enum.filter(&(&1.role == "system" and &1.content =~ "letters came for you here"))
+
+  defp carries?(note, n), do: note.content =~ "##{n} from"
+
+  defp work_holds(ctx),
+    do:
+      Enum.filter(
+        Sunna.wakes([ctx.id], 500),
+        &(not &1.delivered and Enum.any?(&1.causes, fn c -> c["held"] == "work" end))
+      )
+
+  defp tick_at(ctx, seconds) do
+    Clock.Fake.advance(seconds)
+    assert :ok = Sunna.tick(ctx.id)
+  end
+
+  # Thirty letter wakes, one a minute: the hour's backstop reached.
+  defp fill_hour(ctx) do
+    {_main, letter, _send, _code, _lily} = letters_setup(ctx)
+
+    for _ <- 1..30 do
+      letter.("again")
+      tick_at(ctx, 60)
+    end
+  end
+
+  defp housemate(ctx) do
+    iris = Fixtures.resident!(ctx.witness)
+    {:ok, chat} = Kumbukumbu.main_session(iris.id, ctx.witness.id, ctx.actor)
+    %{id: iris.id, name: "Iris", chat: chat, actor: Actor.new(:resident, iris.id)}
+  end
+
+  defp from_housemate(ctx, iris, text, in_reply_to \\ nil) do
+    {:ok, %{number: n}} =
+      Kumbukumbu.send_sibling_letter(
+        %{id: iris.id, name: iris.name},
+        iris.chat,
+        %{id: ctx.id, name: "Lily"},
+        # Open, so the witness reads the wake's note in her transcript.
+        %{text: text, in_reply_to: in_reply_to, open: true},
+        iris.actor
+      )
+
+    n
+  end
+
+  # The done-test's half that is this one's: several letters from her
+  # work runs give one batched wake, not several; and example 12.
+  test "two runs' letters are held while turns run and flushed by the bound in one wake, once",
+       ctx do
+    w = work_setup(ctx)
+    :ok = turning(ctx, w.a, true)
+    a = work_letter(ctx, w, w.a, "a question from #23")
+    assert [%{causes: [%{"number" => ^a}]}] = work_holds(ctx)
+
+    tick_at(ctx, 60)
+    assert letter_wakes(ctx, w.main) == []
+
+    Clock.Fake.advance(3 * 60)
+    b = work_letter(ctx, w, w.b, "a question from #27")
+    a2 = work_letter(ctx, w, w.a, "and another from #23")
+
+    for _ <- 1..5 do
+      :ok = turning(ctx, w.a, true)
+      tick_at(ctx, 60)
+    end
+
+    assert letter_wakes(ctx, w.main) == []
+
+    # Ten minutes after the first: due by the bound, one wake for all three.
+    :ok = turning(ctx, w.a, true)
+    tick_at(ctx, 60)
+    assert [note] = letter_wakes(ctx, w.main)
+    assert carries?(note, a) and carries?(note, b) and carries?(note, a2)
+    assert note.content =~ "“Work · #23”" and note.content =~ "“Work · #27”"
+    refute note.content =~ "a question"
+
+    # The tick run twice, and a retry of the wake: nothing more.
+    assert :ok = Sunna.tick(ctx.id)
+
+    assert :ok =
+             Sunna.WakeRoutes.wake_for_letters(
+               ctx.id,
+               Schedules.local_now(ctx.id),
+               nil,
+               Actor.platform()
+             )
+
+    tick_at(ctx, 60)
+    assert [_one] = letter_wakes(ctx, w.main)
+    assert length(work_holds(ctx)) == 3
+
+    # One delivered letter wake, carrying the three.
+    assert [%{causes: causes}] =
+             Enum.filter(Sunna.wakes([ctx.id], 500), &(&1.channel == "letter" and &1.delivered))
+
+    assert Enum.sort(Enum.map(causes, & &1["number"])) == Enum.sort([a, b, a2])
+  end
+
+  test "a held letter goes at once when the line is quiet", ctx do
+    w = work_setup(ctx)
+    :ok = turning(ctx, w.a, false)
+    a = work_letter(ctx, w, w.a, "done with the draft, one question")
+    tick_at(ctx, 60)
+    assert [note] = letter_wakes(ctx, w.main)
+    assert carries?(note, a)
+  end
+
+  # Example 13: another letter carries the held one.
+  test "a housemate's letter carries a held one; the next run's letter starts the next batch",
+       ctx do
+    w = work_setup(ctx)
+    iris = housemate(ctx)
+    :ok = turning(ctx, w.a, true)
+    a = work_letter(ctx, w, w.a, "from #23")
+
+    tick_at(ctx, 60)
+    Clock.Fake.advance(60)
+    s = from_housemate(ctx, iris, "a note from Iris")
+    :ok = turning(ctx, w.a, true)
+    tick_at(ctx, 1)
+    assert [first] = letter_wakes(ctx, w.main)
+    assert carries?(first, s) and carries?(first, a)
+
+    Clock.Fake.advance(2 * 60)
+    b = work_letter(ctx, w, w.b, "from #27")
+
+    for _ <- 1..9 do
+      :ok = turning(ctx, w.a, true)
+      tick_at(ctx, 60)
+    end
+
+    assert [_] = letter_wakes(ctx, w.main)
+    :ok = turning(ctx, w.a, true)
+    tick_at(ctx, 60)
+    assert [_, second] = letter_wakes(ctx, w.main)
+    assert carries?(second, b) and not carries?(second, a)
+  end
+
+  # Example 14: sunna#74 exactly.
+  test "one run's two letters of two threads capture nothing; its one letter is answered",
+       ctx do
+    w = work_setup(ctx)
+    :ok = turning(ctx, w.a, false)
+
+    {:ok, %{number: ask}} =
+      Kumbukumbu.send_letter(ctx.id, w.main, %{to: "Work · #23", text: "where is it?"}, w.her)
+
+    assert %{to_session: key} = Enum.find(Kumbukumbu.letters(ctx.id), &(&1.number == ask))
+    assert key == w.a
+    Kumbukumbu.read_letters(ctx.id, w.a, [ask], w.her)
+
+    :ok = turning(ctx, w.a, true)
+    work_letter(ctx, w, w.a, "here it is", %{in_reply_to: ask})
+    work_letter(ctx, w, w.a, "and something new")
+    before = length(Kumbukumbu.letters(ctx.id))
+    :ok = turning(ctx, w.a, false)
+    tick_at(ctx, 60)
+    assert [_] = letter_wakes(ctx, w.main)
+    assert length(Kumbukumbu.letters(ctx.id)) == before
+
+    one = work_letter(ctx, w, w.a, "one more")
+    tick_at(ctx, 120)
+    assert [_, _] = letter_wakes(ctx, w.main)
+
+    # Her closing message replies to it, to the run's key while it is live.
+    assert %{to_session: ^key, from_name: "Oneiroi chat"} =
+             Enum.find(Kumbukumbu.letters(ctx.id), &(&1.in_reply_to == one))
+  end
+
+  # Example 17: quiet hours hold the batch; a restart loses nothing.
+  test "letters held through quiet hours and a restart go in one wake at their end", ctx do
+    :ok = Sunna.set_quiet_hours(ctx.id, "22:00", "07:00", ctx.actor)
+    w = work_setup(ctx)
+    # 08:00 to 21:55.
+    Clock.Fake.advance(13 * 3600 + 55 * 60)
+    :ok = turning(ctx, w.a, true)
+    a = work_letter(ctx, w, w.a, "from #23 at 21:55")
+    tick_at(ctx, 60)
+    Clock.Fake.advance(2 * 60)
+    b = work_letter(ctx, w, w.b, "from #27 at 21:58")
+    tick_at(ctx, 60)
+    assert letter_wakes(ctx, w.main) == []
+
+    # 22:05, the bound passed inside quiet hours: nothing evaluates.
+    tick_at(ctx, 6 * 60)
+    # 23:30: a third run's letter is held as it is sent.
+    Clock.Fake.advance(85 * 60)
+    c = work_letter(ctx, w, w.a, "from #23 at 23:30")
+    assert length(work_holds(ctx)) == 3
+    tick_at(ctx, 60)
+    # 02:00, after a restart, and 06:59: the holds are there, nothing goes.
+    tick_at(ctx, 149 * 60)
+    tick_at(ctx, 4 * 3600 + 59 * 60)
+    assert letter_wakes(ctx, w.main) == []
+
+    :ok = turning(ctx, w.a, false)
+    tick_at(ctx, 60)
+    assert [note] = letter_wakes(ctx, w.main)
+    assert carries?(note, a) and carries?(note, b) and carries?(note, c)
+    tick_at(ctx, 60)
+    assert [_] = letter_wakes(ctx, w.main)
+    assert length(work_holds(ctx)) == 3
+
+    assert [_] =
+             Enum.filter(
+               Sunna.wakes([ctx.id], 500),
+               &(&1.channel == "letter" and &1.delivered and
+                   Enum.any?(&1.causes, fn x -> x["number"] == c end))
+             )
+  end
+
+  # Example 18: the hourly backstop holds the batch, once, and it retries.
+  test "the hourly bound holds a due batch, recorded once, and it goes when the count falls",
+       ctx do
+    fill_hour(ctx)
+    w = work_setup(ctx)
+    count = fn -> length(letter_wakes(ctx, w.main)) end
+    filled = count.()
+    :ok = turning(ctx, w.a, true)
+    a = work_letter(ctx, w, w.a, "from #23")
+
+    # Due by the bound ten minutes on, and held by the hour.
+    tick_at(ctx, 10 * 60)
+    tick_at(ctx, 60)
+    assert count.() == filled
+    Clock.Fake.advance(9 * 60)
+    b = work_letter(ctx, w, w.b, "from #27")
+    tick_at(ctx, 60)
+    tick_at(ctx, 60)
+    assert count.() == filled
+
+    held =
+      Enum.filter(Sunna.wakes([ctx.id], 500), &String.starts_with?(&1.wake_id || "", "held-"))
+
+    assert Enum.count(held, &(&1.wake_id == "held-#{a}")) == 1
+    assert Enum.count(held, &(&1.wake_id == "held-#{a}-#{b}")) == 1
+
+    # The first of the thirty leaves the trailing hour: one wake for both.
+    tick_at(ctx, 30 * 60)
+    assert count.() == filled + 1
+    assert carries?(List.last(letter_wakes(ctx, w.main)), a)
+    assert carries?(List.last(letter_wakes(ctx, w.main)), b)
+
+    # A retry finds them woken and wakes nothing.
+    assert :ok =
+             Sunna.WakeRoutes.wake_for_letters(
+               ctx.id,
+               Schedules.local_now(ctx.id),
+               nil,
+               Actor.platform()
+             )
+
+    tick_at(ctx, 60)
+    assert count.() == filled + 1
+  end
+
+  # Example 19: spacing applies to the whole set.
+  test "spacing defers the batch with its carrier's wake, and both runs' letters go together",
+       ctx do
+    w = work_setup(ctx)
+    iris = housemate(ctx)
+    from_housemate(ctx, iris, "a note")
+    tick_at(ctx, 60)
+    assert [_] = letter_wakes(ctx, w.main)
+
+    :ok = turning(ctx, w.a, true)
+    Clock.Fake.advance(10)
+    a = work_letter(ctx, w, w.a, "from #23")
+    Clock.Fake.advance(5)
+    b = work_letter(ctx, w, w.b, "from #27")
+    # The line quiet, the batch due, the set too soon: nothing, recorded nothing.
+    :ok = turning(ctx, w.a, false)
+    tick_at(ctx, 25)
+    assert [_] = letter_wakes(ctx, w.main)
+    tick_at(ctx, 20)
+    assert [_, note] = letter_wakes(ctx, w.main)
+    assert carries?(note, a) and carries?(note, b)
+  end
+
+  # Example 20: a deferred carrier carries nothing early.
+  test "a carrier deferred by spacing takes the held letter with it at the next tick", ctx do
+    w = work_setup(ctx)
+    iris = housemate(ctx)
+    from_housemate(ctx, iris, "first")
+    tick_at(ctx, 60)
+    assert [_] = letter_wakes(ctx, w.main)
+
+    :ok = turning(ctx, w.a, true)
+    Clock.Fake.advance(5)
+    a = work_letter(ctx, w, w.a, "from #23")
+    Clock.Fake.advance(15)
+    s = from_housemate(ctx, iris, "second")
+    tick_at(ctx, 10)
+    assert [_] = letter_wakes(ctx, w.main)
+    :ok = turning(ctx, w.a, true)
+    tick_at(ctx, 30)
+    assert [_, note] = letter_wakes(ctx, w.main)
+    assert carries?(note, a) and carries?(note, s)
+  end
+
+  # Example 22: an uncapped carrier cannot launder a capped letter.
+  test "at the hourly cap the platform's answer goes alone and the work letter stays held",
+       ctx do
+    fill_hour(ctx)
+    w = work_setup(ctx)
+    filled = length(letter_wakes(ctx, w.main))
+    :ok = turning(ctx, w.a, true)
+    a = work_letter(ctx, w, w.a, "from #23")
+    tick_at(ctx, 10 * 60)
+    assert length(letter_wakes(ctx, w.main)) == filled
+
+    {:ok, %{number: answer}} =
+      Kumbukumbu.letter_to_session(
+        ctx.id,
+        w.main,
+        "The reader, on research #2.",
+        Actor.platform()
+      )
+
+    tick_at(ctx, 60)
+    assert [note] = Enum.drop(letter_wakes(ctx, w.main), filled)
+    assert carries?(note, answer) and not carries?(note, a)
+
+    # Twenty minutes on, the trailing hour still holds the limit, the
+    # answer's wake among them; once two have left it, the held letter
+    # goes, alone, once.
+    tick_at(ctx, 19 * 60)
+    assert [_] = Enum.drop(letter_wakes(ctx, w.main), filled)
+    tick_at(ctx, 3 * 60)
+    assert [_, later] = Enum.drop(letter_wakes(ctx, w.main), filled)
+    assert carries?(later, a) and not carries?(later, answer)
+    tick_at(ctx, 60)
+    assert [_, _] = Enum.drop(letter_wakes(ctx, w.main), filled)
+  end
+
+  # Example 23: joined roots leave no reply target; at the cap, the
+  # fallback delivers the housemate's letter alone, as its reply target.
+  test "a held letter joining a housemate's reply leaves no reply target", ctx do
+    w = work_setup(ctx)
+    iris = housemate(ctx)
+
+    {:ok, %{number: theirs}} =
+      Kumbukumbu.send_sibling_letter(
+        %{id: ctx.id, name: "Lily"},
+        w.main,
+        %{id: iris.id, name: "Iris"},
+        %{text: "a question for you", open: true},
+        w.her
+      )
+
+    :ok = turning(ctx, w.a, true)
+    tick_at(ctx, 60)
+    reply = from_housemate(ctx, iris, "an answer", theirs)
+    held = work_letter(ctx, w, w.a, "a new thing from #23")
+    tick_at(ctx, 60)
+    assert [note] = letter_wakes(ctx, w.main)
+    assert carries?(note, reply) and carries?(note, held)
+    refute note.content =~ "your reply to letter"
+  end
+
+  test "at the hourly cap the housemate's reply goes alone as the reply target, the work letter held",
+       ctx do
+    fill_hour(ctx)
+    w = work_setup(ctx)
+    iris = housemate(ctx)
+    filled = length(letter_wakes(ctx, w.main))
+
+    {:ok, %{number: theirs}} =
+      Kumbukumbu.send_sibling_letter(
+        %{id: ctx.id, name: "Lily"},
+        w.main,
+        %{id: iris.id, name: "Iris"},
+        %{text: "a question for you", open: true},
+        w.her
+      )
+
+    :ok = turning(ctx, w.a, true)
+    reply = from_housemate(ctx, iris, "an answer", theirs)
+    held = work_letter(ctx, w, w.a, "a new thing from #23")
+    tick_at(ctx, 60)
+    assert [note] = Enum.drop(letter_wakes(ctx, w.main), filled)
+    assert carries?(note, reply) and not carries?(note, held)
+    assert note.content =~ "your reply to letter ##{reply}"
+  end
+
+  # ---- a late answer's notice wakes her chat as a platform answer does (sunna#183) ----
+
+  # A run of #28 claimed and ended, before any other run of hers.
+  defp ended_run!(ctx) do
+    key = work_session(ctx, 28, "28.1")
+
+    {:ok, [_]} =
+      Sunna.WorkRouter.dispatch(%Sunna.Commands.StartActivityRun{
+        actor: Actor.platform(),
+        at: Clock.now(),
+        id: ctx.id,
+        run_id: key,
+        household: ctx.witness.id,
+        task: 28,
+        act: "28.1",
+        session_key: key,
+        day: "2026-10-26"
+      })
+
+    {:ok, _} =
+      Sunna.WorkRouter.dispatch(%Sunna.Commands.EndActivityRun{
+        actor: Actor.platform(),
+        at: Clock.now(),
+        id: ctx.id,
+        run_id: key
+      })
+
+    key
+  end
+
+  # An answer of one of the four kinds landing at the ended run's key,
+  # and its notice: the notice's number.
+  defp late!(ctx, key, number) do
+    {:ok, %{number: n}} =
+      Kumbukumbu.letter_to_session(
+        ctx.id,
+        key,
+        "The reader, on external source ##{number}: fetched.",
+        Actor.platform(),
+        %{answer: %{kind: "external", number: number}}
+      )
+
+    :ok = Sunna.LateAnswers.landed(ctx.id, n)
+    %{number: notice} = Enum.find(Kumbukumbu.letters(ctx.id), &(&1.notice_of == n))
+    notice
+  end
+
+  # Example 7.
+  test "three notices waiting at one tick go in one wake, and no reply is captured", ctx do
+    {:ok, main} = Kumbukumbu.main_session(ctx.id, ctx.witness.id, ctx.actor)
+    key = ended_run!(ctx)
+    notices = for n <- [940, 941, 942], do: late!(ctx, key, n)
+    before = length(Kumbukumbu.letters(ctx.id))
+
+    tick_at(ctx, 60)
+    assert [note] = letter_wakes(ctx, main)
+    assert Enum.all?(notices, &carries?(note, &1))
+    refute note.content =~ "fetched"
+
+    # Its origin is the platform: her closing words are sent as no reply.
+    assert length(Kumbukumbu.letters(ctx.id)) == before
+    tick_at(ctx, 60)
+    assert [_] = letter_wakes(ctx, main)
+  end
+
+  # Example 8.
+  test "a notice written in quiet hours waits, unevaluated, for the first wake after them", ctx do
+    :ok = Sunna.set_quiet_hours(ctx.id, "07:00", "09:00", ctx.actor)
+    {:ok, main} = Kumbukumbu.main_session(ctx.id, ctx.witness.id, ctx.actor)
+    key = ended_run!(ctx)
+    notice = late!(ctx, key, 950)
+
+    tick_at(ctx, 60)
+    assert letter_wakes(ctx, main) == []
+
+    Clock.Fake.advance(60 * 60)
+    assert :ok = Sunna.tick(ctx.id)
+    assert [note] = letter_wakes(ctx, main)
+    assert carries?(note, notice)
+  end
+
+  # Example 9, at the limit.
+  test "at the hourly cap a notice goes alone by the fallback and the work letter stays held",
+       ctx do
+    fill_hour(ctx)
+    key = ended_run!(ctx)
+    w = work_setup(ctx)
+    filled = length(letter_wakes(ctx, w.main))
+    :ok = turning(ctx, w.a, true)
+    held = work_letter(ctx, w, w.a, "from #23")
+    tick_at(ctx, 10 * 60)
+    assert length(letter_wakes(ctx, w.main)) == filled
+
+    notice = late!(ctx, key, 951)
+    tick_at(ctx, 60)
+    assert [note] = Enum.drop(letter_wakes(ctx, w.main), filled)
+    assert carries?(note, notice) and not carries?(note, held)
+    assert [_ | _] = work_holds(ctx)
+  end
+
+  # Example 9, below the limit.
+  test "below the hourly cap a notice and a held work letter go in one wake, once each", ctx do
+    key = ended_run!(ctx)
+    w = work_setup(ctx)
+    :ok = turning(ctx, w.a, true)
+    held = work_letter(ctx, w, w.a, "from #23")
+    notice = late!(ctx, key, 952)
+
+    tick_at(ctx, 60)
+    assert [note] = letter_wakes(ctx, w.main)
+    assert carries?(note, notice) and carries?(note, held)
+
+    tick_at(ctx, 60)
+    assert [_] = letter_wakes(ctx, w.main)
+  end
+
+  # ---- work in quiet hours (sunna#173) ----
+
+  defp quiet_migration do
+    module = Oneiroi.Repo.Migrations.SunnaWorkQuietHours
+
+    unless Code.ensure_loaded?(module),
+      do: Code.require_file("priv/repo/migrations/20261206000100_sunna_work_quiet_hours.exs")
+
+    module
+  end
+
+  defp work_in_quiet_hours(id), do: Sunna.today(id).work_in_quiet_hours
+
+  test "A4: a resident made after the deploy starts held; every one existing at it reads on, settings row or not",
+       ctx do
+    # Made now, after the deploy: held, with no settings row yet.
+    assert Schedules.settings(ctx.id) == nil
+    assert work_in_quiet_hours(ctx.id) == "held"
+
+    # Another with a settings row from before (her quiet hours set).
+    other = Fixtures.resident!(ctx.witness)
+    :ok = Sunna.set_quiet_hours(other.id, "23:00", "07:00", ctx.actor)
+    assert work_in_quiet_hours(other.id) == "held"
+
+    # As production stood at the deploy: the migration's seed reads both on.
+    Scope.platform(fn -> Repo.query!(quiet_migration().backfill(), []) end)
+    assert work_in_quiet_hours(ctx.id) == "on"
+    assert work_in_quiet_hours(other.id) == "on"
+    assert %{quiet_from: "23:00", quiet_to: "07:00"} = Schedules.settings(other.id)
+
+    # One made after it starts held.
+    later = Fixtures.resident!(ctx.witness)
+    assert work_in_quiet_hours(later.id) == "held"
+  end
+
+  test "A5: her witness sets it, on and held, with his actor and no note; she and everyone else are refused, the check named",
+       ctx do
+    her = Actor.new(:resident, ctx.id, "fake/model")
+
+    assert {:error, %{kind: :sunna_work_quiet_witness_only}} =
+             Sunna.set_work_in_quiet_hours(ctx.id, "on", her)
+
+    assert {:error, %{kind: :sunna_work_quiet_witness_only}} =
+             Sunna.set_work_in_quiet_hours(ctx.id, "on", Actor.platform())
+
+    assert work_in_quiet_hours(ctx.id) == "held"
+
+    assert {:error, %{kind: :sunna_work_quiet_invalid}} =
+             Sunna.set_work_in_quiet_hours(ctx.id, "sometimes", ctx.actor)
+
+    assert :ok = Sunna.set_work_in_quiet_hours(ctx.id, "on", ctx.actor)
+    assert work_in_quiet_hours(ctx.id) == "on"
+    assert :ok = Sunna.set_work_in_quiet_hours(ctx.id, "held", ctx.actor)
+    assert work_in_quiet_hours(ctx.id) == "held"
+    # The same again records nothing.
+    assert :ok = Sunna.set_work_in_quiet_hours(ctx.id, "held", ctx.actor)
+
+    {:ok, events} = Oneiroi.EventStore.read_stream_forward("schedule-" <> ctx.id, 0, 100)
+    witness = ctx.witness.id
+
+    assert [
+             %Sunna.Events.WorkInQuietHoursSet{
+               setting: "on",
+               actor: %{kind: :witness, id: ^witness}
+             },
+             %Sunna.Events.WorkInQuietHoursSet{setting: "held", actor: %{kind: :witness}}
+           ] = for(%{data: %Sunna.Events.WorkInQuietHoursSet{} = e} <- events, do: e)
+  end
+
+  test "A3: with no quiet hours, or a start equal to the end, the setting held holds nothing",
+       ctx do
+    # 08:00 in her zone.
+    assert work_in_quiet_hours(ctx.id) == "held"
+    assert Schedules.quiet_hold_until(ctx.id) == nil
+
+    :ok = Sunna.set_quiet_hours(ctx.id, "08:00", "08:00", ctx.actor)
+    assert Schedules.quiet_hold_until(ctx.id) == nil
+
+    :ok = Sunna.set_quiet_hours(ctx.id, "07:00", "09:30", ctx.actor)
+    assert %DateTime{} = until = Schedules.quiet_hold_until(ctx.id)
+    assert Ticks.now_hhmm(until) == "09:30"
+
+    :ok = Sunna.set_work_in_quiet_hours(ctx.id, "on", ctx.actor)
+    assert Schedules.quiet_hold_until(ctx.id) == nil
   end
 end

@@ -19,6 +19,7 @@ export const today: ScheduleToday = {
   free_time_once: [{ day: '2026-12-02', time: '11:00', added_by: 'resident' }],
   free_time_last: { day: '2026-11-29', outcome: 'read' },
   quiet: { from: '23:00', to: '07:00' },
+  work_in_quiet_hours: 'held',
   rounds: { every_hours: 4, every_default: true, waking: '08:00-22:00', waking_default: true, waking_from_quiet: false, today: 2, last_at: '2026-11-30T10:00:00Z' },
   dates: [],
   checkin_parts: [{ key: 'dates', label: 'Dates', about: 'what comes up' }],

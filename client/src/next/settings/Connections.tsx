@@ -6,7 +6,7 @@ import { useSubject } from '../state/resident';
 import { Card, Confirm, Field, Said, TextArea } from './common';
 import { ADAPTER, day, lines, NAME, ORIGIN, profileLine, settingsKey } from './logic';
 import { InvestigatorKeys } from './InvestigatorKeys';
-import { OnYourMac } from './OnYourMac';
+import { OnYourComputer } from './OnYourComputer';
 import { Runtime } from './Runtime';
 import { CopyButton } from '../CopyButton';
 import * as css from './settings.css';
@@ -42,7 +42,7 @@ export function Connections() {
       <GithubToken />
       <OpsTokens />
       <InvestigatorKeys />
-      <OnYourMac />
+      <OnYourComputer />
       <Runtime />
       <Adapters />
       <Profiles />
