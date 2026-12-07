@@ -63,10 +63,9 @@ clipboard, or "Couldn't copy; select it" when the browser refuses
     **Subscribe · $20 a month** while there is no paid one (and not
     after a cancellation) sends the browser to Stripe's checkout; once
     paying, **Card, invoices and cancelling ›** sends it to Stripe's own
-    page. Both come back to this page. Not built (proposed by a decision
-    transfer, nisaba#31): both come back to this page on the origin the
-    witness left from when it is one the endpoint accepts, so he returns
-    signed in, and to the primary origin otherwise;
+    page. Both come back to this page on the origin the witness left
+    from when it is one the endpoint accepts, so he returns signed in,
+    and to the primary origin otherwise (nisaba#31);
   - your key's state, with "Rotate it" / "Store one" opening
     Profiles, keys and connections, where the key is kept;
   - budget lines per purpose, with spent of cap ("no limit" when it has
@@ -149,10 +148,9 @@ clipboard, or "Couldn't copy; select it" when the browser refuses
     with what each said, and the account's answer (yes, no thanks, or
     not yet) with its date; while unanswered, "No thanks, on every
     device" answers it.
-  - Not built (proposed by a decision transfer, gaia#68): your account's
-    devices listed one by one, each with the origin it was turned on
-    from (or that its origin was not recorded) and when; "this device"
-    on the row whose endpoint is exactly the endpoint of this browser's
+  - your account's devices listed one by one (gaia#68), each with the
+    origin it was turned on from (or that its origin was not recorded)
+    and when; "this device" on the row whose endpoint is exactly the endpoint of this browser's
     own subscription, as its service worker holds it, and on no row when
     this browser holds none; a second browser on the same origin, and
     this browser's subscription made on the other origin, are never
