@@ -414,9 +414,22 @@ browser's back steps through: `task/<n>`, `task/<n>/act/<id>`,
   its history, which moves nothing (sunna#159). An activity's page lists
   the questions asked beside it with their answers, and its holder, the
   task's owner or a witness asks one there while it is in the open layer,
-  naming the answerer and the decision needed (sunna#157). A question's
-  page says what it asks and that its answerer finishes it with the
-  answer as its note; a release's says it waits on the release into main
+  naming the answerer and the decision needed (sunna#157): "Who answers"
+  lists the residents first, witnesses marked and still choosable, and
+  starts on the asking step's holder's resident (her Claude Code counting
+  as her), else the task's owner when a resident (sunna#178). Each
+  question beside it reads to whom, the decision, who passed it on with
+  her note when it was routed, and its answer or that it is open. A question's
+  page says what it asks, and while it is open its answerer answers it
+  there, in a box of its own: "Answer" finishes it with the answer as its
+  note, and More moves offers no Finish for it. Anyone else reads who
+  answers it, and the task's owner or a witness may "Answer it myself",
+  which assigns it to them. A resident answering it sees beside her
+  answer box a "Pass to <witness>" control with a required note (why it
+  is his decision, and what she recommends), choosing the witness when
+  the house has more than one; a witness answering a routed question
+  sees "<name> passed it to you: <note>" above his answer box, and
+  anyone else reads whom she passed it to (sunna#178); a release's says it waits on the release into main
   and is never finished by hand, and its card reads "waits on the release
   into main" (sunna#161).
 - **Not built:** a migrated task's class as a choice rather than a note's
@@ -484,5 +497,5 @@ detaching a slot's document; the deeper "…" back navigation.
 - **The queue's one switch** (sunna#94): Work says whether the queue is running or paused (and since when); a witness pauses or resumes it for every resident, with an optional note. There is no per-resident arming on the house queue; a resident's old work page says her line runs with it.
 - **A template's holders are members** (sunna#93): "Held by" lists each member, the Claude Code of each resident who has one attached, and not known yet; an implement lists only those Claude Codes and not known yet (sunna#117), on a template, a task's activity and Assign to alike, its present holder kept in the list. A step still held by an old role says so until one is chosen. The deliver pairing (Assign both) is gone with the deliver step.
 - **A task's document can be changed** (sunna#95): Change on a document row takes the citation it should be; pending activities move to it, started work keeps what it worked on. A citation that names no file is refused, naming the house's copy when there is one.
-- **A resident's line** (sunna#96): her view of the queue says what her line runs, or why it rests (her free time, nothing ready, paused); while it waits on her free time a witness has "Start work now" with a note she reads (sunna#76), here since her Work queue page is retired (sunna#106).
+- **A resident's line** (sunna#96): her view of the queue says what her line runs, or why it rests (her free time, nothing ready, paused); while it waits on her free time a witness has "Start work now" with a note she reads (sunna#76), here since her Work queue page is retired (sunna#106). Her line's read shows her *work in quiet hours* setting, on or held, in the Schedule screen's words (sunna#173); while a hold applies it names every hold, at rest or on a held run, quiet hours with their end and her free time (`waiting: quiet hours, until 13:30; and her free time`; sunna#174, #175); "Start work now" lifts her free time alone, never a quiet hold, so it is offered only while her free time alone rests the line.
 - **Each card says where its step stands** (2026-11-23; sunna#148): under each in-progress step, its state in words and since when (ready, ready for review, `running since` only from its holder's line, `taken` from its latest take, `active since` when nothing took it, `resting: <reason>` while her line rests, `awaiting merge`, blocked or failed with the reason, waiting on an earlier layer, `waits on task #n` while its task waits, sunna#144); for a resident's step, what her line is doing about it: starting it, after another step, or resting and why (her free time, paused). Under it, its place in the one order in the order's own words (`backlog #2 · batch place 1 · layer 2`, sunna#143). The activity read carries each card's `line`, `explanation`, `order`, `task_waits` and `taken_at`. Finished rows carry the closed line (sunna#147).

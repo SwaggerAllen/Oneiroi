@@ -99,6 +99,11 @@ defmodule Oneiroi.Sunna.QueueStore do
       # A question's asking step and the decision it needs (sunna#157).
       field(:asks, :string)
       field(:decision, :string)
+      # A question passed by its resident answerer to a witness
+      # (sunna#178): who passed it, her note and when.
+      field(:routed_from, :string)
+      field(:routed_note, :string)
+      field(:routed_at, :utc_datetime_usec)
       field(:result, :string)
       field(:note, :string)
       field(:ready_at, :utc_datetime_usec)

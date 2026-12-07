@@ -620,6 +620,23 @@ defmodule Oneiroi.Sunna do
     do: Queues.add_question(household_id, task, attrs, actor)
   )
 
+  @doc "Passes a question from its resident answerer to a witness of the house (sunna#178), with her note: why it is his, and what she recommends."
+  @spec queue_route_question(
+          String.t(),
+          pos_integer(),
+          String.t(),
+          String.t() | nil,
+          String.t() | nil,
+          Oneiroi.Actor.t()
+        ) :: :ok | {:error, term()}
+  defexport(queue_route_question(household_id, task, act, assignee, note, actor),
+    do: Queues.route_question(household_id, task, act, assignee, note, actor)
+  )
+
+  @doc "A routed question's route (sunna#178), off its row: who passed it, her note and when; nil otherwise."
+  @spec queue_routed(map()) :: map() | nil
+  defexport(queue_routed(activity), do: QueueReads.routed(activity))
+
   @doc "A note-only move on a task (sunna#159), its owner's or a witness's."
   @spec queue_note_task(String.t(), pos_integer(), String.t(), Oneiroi.Actor.t()) ::
           :ok | {:error, term()}
@@ -813,11 +830,34 @@ defmodule Oneiroi.Sunna do
   @spec queue_next_action(String.t(), Oneiroi.Sunna.QueueStore.Task.t()) :: map() | nil
   defexport(queue_next_action(household_id, task), do: QueueReads.next_action(household_id, task))
 
-  @doc "Sets quiet hours from HH:MM to HH:MM (may cross midnight), or both nil to clear."
+  @doc """
+  Sets quiet hours from HH:MM to HH:MM (may cross midnight), or both nil
+  to clear. Her work line is asked at once, and a step of hers held for
+  quiet hours reads them again (sunna#177).
+  """
   @spec set_quiet_hours(String.t(), String.t() | nil, String.t() | nil, Oneiroi.Actor.t()) ::
           :ok | {:error, term()}
   defexport(set_quiet_hours(resident_id, from, to, actor),
-    do: Schedules.set_quiet_hours(resident_id, from, to, actor)
+    do:
+      with(
+        :ok <- Schedules.set_quiet_hours(resident_id, from, to, actor),
+        do: WorkLoop.schedule_changed(resident_id)
+      )
+  )
+
+  @doc """
+  Sets her work in quiet hours (sunna#173), `on` or `held`: her
+  witness's alone, no note. Her work line is asked at once, and a step
+  of hers held for quiet hours reads the setting again (sunna#177).
+  """
+  @spec set_work_in_quiet_hours(String.t(), String.t(), Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(set_work_in_quiet_hours(resident_id, setting, actor),
+    do:
+      with(
+        :ok <- Schedules.set_work_in_quiet_hours(resident_id, setting, actor),
+        do: WorkLoop.schedule_changed(resident_id)
+      )
   )
 
   @doc "Whether the resident's quiet hours hold now, in her zone."

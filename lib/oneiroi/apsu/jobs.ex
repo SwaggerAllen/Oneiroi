@@ -70,6 +70,30 @@ defmodule Oneiroi.Apsu.Jobs do
   end
 
   @doc """
+  Moves `worker`'s scheduled jobs whose args contain `args` to `at`: the
+  same jobs, never a new insert, so a job put off (a snooze) runs once,
+  as soon as Oban's stager finds it due (sunna#177). Only a job still
+  scheduled is moved, in the same statement, so one that started
+  meanwhile is never run twice. Returns how many moved. Called under the
+  caller's scope.
+  """
+  @spec wake_scheduled(module(), map(), DateTime.t()) :: non_neg_integer()
+  def wake_scheduled(worker, args, %DateTime{} = at) when is_atom(worker) and is_map(args) do
+    name = worker |> Module.split() |> Enum.join(".")
+
+    {moved, _} =
+      Oneiroi.Repo.update_all(
+        from(j in Oban.Job,
+          where:
+            j.worker == ^name and j.state == "scheduled" and fragment("? @> ?", j.args, ^args)
+        ),
+        set: [scheduled_at: at]
+      )
+
+    moved
+  end
+
+  @doc """
   Each of `worker`'s jobs whose args contain `args`, newest first, with
   its state, its args, when it was enqueued and when last attempted: a
   succession's judging wakes, read for what each handed a judge and how

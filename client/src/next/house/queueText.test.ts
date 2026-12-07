@@ -33,6 +33,7 @@ const card = (over: Partial<QueueCard> = {}): QueueCard => ({
   awaiting_release: false,
   asks: null,
   decision: null,
+  routed: null,
   note: null,
   ready_at: new Date(Date.now() - 2 * 3600 * 1000).toISOString(),
   updated_at: new Date().toISOString(),

@@ -1,7 +1,8 @@
 defmodule Oneiroi.Sunna.QuestionWorker do
   @moduledoc """
   Wakes a question's answerer, or carries its answer to the asking step's
-  holder (sunna#157, `QuestionRoutes`). A wake declined (she is not
+  holder (sunna#157, `QuestionRoutes`); a question passed to a witness
+  (sunna#178) wakes him as one asked of him does. A wake declined (she is not
   active, or not yet open to the house) is logged and not tried again:
   the question stays on the queue and her bell, and its answer on the
   step's record.
@@ -16,6 +17,7 @@ defmodule Oneiroi.Sunna.QuestionWorker do
     result =
       case direction do
         "asked" -> QuestionRoutes.asked(h, task, act)
+        "routed" -> QuestionRoutes.asked(h, task, act)
         "answered" -> QuestionRoutes.answered(h, task, act)
       end
 
