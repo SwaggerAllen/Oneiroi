@@ -23,6 +23,7 @@ paths:
   - test/oneiroi/household_turns_given_test.exs
   - test/oneiroi_web/feedback_test.exs
   - test/oneiroi_web/invite_routes_test.exs
+  - test/oneiroi_web/push_routes_test.exs
   - test/oneiroi_web/sign_up_test.exs
   - test/oneiroi_web/unread_test.exs
 ---
