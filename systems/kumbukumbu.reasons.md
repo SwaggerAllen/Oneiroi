@@ -1004,3 +1004,6 @@ Read marks by name made a read in any work conversation a read in all of them, w
 
 ## #138
 A letter to a run that has ended has nobody to read it there, and waiting for the task's next run has no bound: a task may never run again, and a question would wait with nobody told. Her chat is where she is always reachable, and citing the task keeps what the letter was for.
+
+## #139
+A conversation only grows, and its count was read at the start of every turn. The order index found the session's rows, but the policy needs each row's resident and account, which that index did not hold, so every row's page was read to check them: on a main chat of ~134k messages in production, 14,488 heap blocks and 4.4 s with the platform quiet. Under load it passed the pool's 15 s ownership timeout, the query was cancelled and the turn stopped on a fault before it answered, some thirty times from 2026-12-02, all on that one conversation. Holding the policy's columns in the index lets the count read the index alone. The restart notice wanted only the last message and paid for the whole count besides; a read that never asks for the total never pays for it.

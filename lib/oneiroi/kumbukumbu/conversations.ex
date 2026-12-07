@@ -692,6 +692,10 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
         {Store.latest_messages(key, count), Store.message_count(key)}
       end)
 
+  @doc "The last `count` messages of a session whatever any compaction covered, without counting the session (kumbukumbu#139)."
+  def latest_messages(resident_id, key, count),
+    do: Scope.resident(resident_id, fn -> Store.latest_messages(key, count) end)
+
   @doc "The session and what compaction has not covered: the count of messages after it, and those messages."
   def uncompacted(resident_id, key) do
     Scope.resident(resident_id, fn ->

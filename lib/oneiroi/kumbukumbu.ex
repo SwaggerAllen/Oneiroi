@@ -849,6 +849,13 @@ defmodule Oneiroi.Kumbukumbu do
           {[Oneiroi.Kumbukumbu.Store.Message.t()], non_neg_integer()}
   defexport(latest(resident_id, key, count), do: Conversations.latest(resident_id, key, count))
 
+  @doc "The last `count` messages of a session whatever any compaction covered, without the count `latest/3` pays for (kumbukumbu#139)."
+  @spec latest_messages(String.t(), String.t(), pos_integer()) ::
+          [Oneiroi.Kumbukumbu.Store.Message.t()]
+  defexport(latest_messages(resident_id, key, count),
+    do: Conversations.latest_messages(resident_id, key, count)
+  )
+
   @doc "Messages holding `text`, newest first, unweighted."
   @spec search(Oneiroi.Scope.t(), String.t(), pos_integer()) :: [
           Oneiroi.Kumbukumbu.Store.Message.t()
