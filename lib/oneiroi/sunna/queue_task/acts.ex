@@ -18,6 +18,7 @@ defmodule Oneiroi.Sunna.QueueTask.Acts do
   alias Oneiroi.Sunna.Queue
   alias Oneiroi.Sunna.QueueGraph, as: G
   alias Oneiroi.Sunna.QueueRules, as: R
+  alias Oneiroi.Sunna.QueueTask.Guards
 
   @spec_fields [
     :name,
@@ -55,11 +56,73 @@ defmodule Oneiroi.Sunna.QueueTask.Acts do
         events ++ [%E.TaskCompleted{actor: c.actor, at: c.at, id: c.id, task: c.task}]
 
       task.status == "open" ->
-        events ++ releases_opened(after_s, task, c)
+        case standing_waived(after_s, task, c) do
+          [] -> events ++ releases_opened(after_s, task, c)
+          waived -> events ++ completing(after_s, waived, c, &fold_waived/2)
+        end
 
       true ->
         events
     end
+  end
+
+  # Her later reviews waived as they become ready, under her standing
+  # waiver on the task (sunna#181): a waiver may open the next layer, so
+  # completion is read again after them.
+  defp fold_waived(s, %E.ReviewWaived{} = e), do: waived(s, e)
+
+  @doc """
+  The reviews ready in the task's open layer that a standing waiver
+  waives (sunna#181): pending, assigned to a reviewer holding one, and
+  waivable (sunna#180). One event each, naming the decision it came from.
+  """
+  @spec standing_waived(map(), map(), map()) :: [struct()]
+  def standing_waived(s, task, c) do
+    waivers = Map.get(task, :waivers) || %{}
+
+    case {map_size(waivers), G.open_layer(task, s.acts)} do
+      {0, _} ->
+        []
+
+      {_, nil} ->
+        []
+
+      {_, i} ->
+        for id <- Enum.at(task.layers, i),
+            %{type: "review", status: "pending"} = act <- [s.acts[id]],
+            from = Map.get(waivers, act.assignee),
+            is_binary(from),
+            Guards.waivable(s, task, act) == :ok,
+            do: standing_waiver(s, task, act, from, c)
+    end
+  end
+
+  @doc "One review waived by its assignee under her standing waiver from `from` (sunna#181)."
+  @spec standing_waiver(map(), map(), map(), String.t(), map()) :: struct()
+  def standing_waiver(s, task, act, from, c),
+    do: %E.ReviewWaived{
+      actor: c.actor,
+      at: c.at,
+      id: c.id,
+      task: task.number,
+      act: act.id,
+      by: act.assignee,
+      from: from,
+      awaiting: Guards.merge_awaited?(s, task, act),
+      note: "Waived under the standing waiver from #{from}."
+    }
+
+  @doc """
+  A review waived (sunna#180): done with no revision pinned, or, a
+  merge's review, active and waiting on its merge (sunna#118).
+  """
+  @spec waived(map(), struct()) :: map()
+  def waived(s, %E.ReviewWaived{} = e) do
+    fields = [approved_pin: nil, waived_by: e.by, waived_from: e.from]
+
+    if e.awaiting == true,
+      do: put_act(s, e.act, [status: "active", awaiting_merge: true] ++ fields),
+      else: put_act(s, e.act, [status: "done"] ++ fields)
   end
 
   # The release steps pending in the open layer (sunna#161).
@@ -99,6 +162,9 @@ defmodule Oneiroi.Sunna.QueueTask.Acts do
       handed_off: false,
       awaiting_merge: false,
       awaiting_release: false,
+      waived_by: nil,
+      waived_from: nil,
+      merge_gate: nil,
       asks: get(spec, :asks),
       decision: get(spec, :decision)
     }

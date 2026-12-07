@@ -206,6 +206,45 @@ defmodule Oneiroi.Sunna.Schedules do
     with {:ok, _} <- Router.dispatch_sited(command), do: :ok
   end
 
+  @doc """
+  Sets work in quiet hours (sunna#173), `on` or `held`: her witness's
+  alone, recorded with its actor, no note.
+  """
+  def set_work_in_quiet_hours(resident_id, setting, %Actor{} = actor) do
+    command = %Commands.SetWorkInQuietHours{
+      actor: actor,
+      at: Clock.now(),
+      id: resident_id,
+      setting: setting
+    }
+
+    with {:ok, _} <- Router.dispatch_sited(command), do: :ok
+  end
+
+  @doc """
+  Work in quiet hours off her settings row (sunna#173): `on` or `held`.
+  A resident with no row, or a row the setting was never written on,
+  reads held: every resident existing at the deploy had it written on.
+  """
+  def work_in_quiet_hours_of(%{work_in_quiet_hours: "on"}), do: "on"
+  def work_in_quiet_hours_of(_settings), do: "held"
+
+  @doc """
+  When the quiet hold on her work line ends, as a local instant, while one
+  holds now (sunna#174, #175): her setting held and now inside her quiet
+  hours, read from the settings as they stand; nil otherwise, which is
+  always so with the setting on, with no quiet hours, or with quiet
+  hours whose start is their end.
+  """
+  def quiet_hold_until(resident_id) do
+    settings = settings(resident_id)
+    quiet = Ticks.quiet_of(settings)
+    local = local_now(resident_id)
+
+    if work_in_quiet_hours_of(settings) == "held" and Ticks.quiet?(local, quiet),
+      do: Ticks.quiet_end(local, quiet)
+  end
+
   # ---- dates ----
 
   @doc "Sets a date: a new row (number minted) when `number` is nil; returns the number."
@@ -307,6 +346,7 @@ defmodule Oneiroi.Sunna.Schedules do
           Enum.map(free_times_of(settings), &%{time: &1, today: Map.get(ran, &1, ran[nil])}),
         free_time_last: settings && {settings.free_time_day, settings.free_time_outcome},
         quiet: Ticks.quiet_of(settings),
+        work_in_quiet_hours: work_in_quiet_hours_of(settings),
         rounds: rounds(resident_id, settings, Ticks.quiet_of(settings), day),
         dates: Enum.map(Store.dates(), &date_with_countdown(&1, now))
       }

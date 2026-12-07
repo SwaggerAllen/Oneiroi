@@ -241,7 +241,11 @@ browser's back steps through: `task/<n>`, `task/<n>/act/<id>`,
   narrows too. Everyone's is the whole backlog below; a row's step line
   says an approved review's wait for its merge ("Approved · waiting for
   … to merge", or "Approved, but waiting on a merge it can't see: attach
-  the PR" with **Attach the PR** on the row, sunna#139, #140). A person's is the
+  the PR" with **Attach the PR** on the row, sunna#139, #140); a waived
+  one says "Waived by <name> · waiting for … to merge" instead, never
+  "Approved" (sunna#180), and a merge's review into staging that is ready
+  or active carries the platform's line for why its PR is not merged yet
+  under it ("Waiting on CI: 2 pending, 0 failed.", sunna#182). A person's is the
   same batches in the same order, holding only the tasks where they have
   unfinished work (a resident's Claude Code counting as hers), each row
   saying "Your move" or "<name>'s move" (an activity of theirs in the open
@@ -278,7 +282,10 @@ browser's back steps through: `task/<n>`, `task/<n>/act/<id>`,
   history (open while one of its activities runs, and ending then with a
   line per running activity: how long the run has gone, when its turn
   began, what it is doing and for how long, its rounds and tool calls;
-  receipts, never words, brain#119), Drop (asks twice, an open task)
+  receipts, never words, brain#119; a waiver reads "<act> waived", a
+  standing waiver "<act> standing waiver for <name>", the platform's
+  auto-merge "merged by the platform" with the head it merged and
+  "auto-merge held (<kind>)" with its line, sunna#180–#182), Drop (asks twice, an open task)
   and Archive (asks twice, any task not archived; sunna#120: a task
   made by mistake, dropped first if open, then off the backlog, what
   finished and the task lists, its page still reached by its number and
@@ -315,6 +322,18 @@ browser's back steps through: `task/<n>`, `task/<n>/act/<id>`,
   approved on something that is no pull request (task #12's 12.7, from
   before sunna#140) reads "Approved, but waiting on a merge it can't see:
   attach the PR", in the refusal's colour, with the attach right there.
+  A waived review says "Waived by <name>" (with "under the standing
+  waiver from <act>" when a standing waiver waived it), never
+  "Approved", its box on the layers reading "waived" for "done ✓"; a
+  waived merge's review waiting on its merge reads "Waived by <name> ·
+  waiting for <its PR> to merge" (sunna#180, #181). A merge's review
+  into staging, ready or active, shows the platform's line for why its
+  PR is not merged yet (sunna#182). A review's holder, while it is ready
+  or active and undecided, has **Waive** under **Review it**: an
+  optional note and "and waive my later reviews on this task", sending
+  the decide move with `outcome: "waived"` (and `waive_rest`); a waiver
+  approves nothing, and the approval stays on the document's screen
+  (sunna#180, #181).
   A merge's review that names no pull request yet says it cannot be
   approved until one is attached. Under **More moves** a merge's review,
   until it is done or skipped, has **Attach the PR** (sunna#139): a
@@ -414,9 +433,22 @@ browser's back steps through: `task/<n>`, `task/<n>/act/<id>`,
   its history, which moves nothing (sunna#159). An activity's page lists
   the questions asked beside it with their answers, and its holder, the
   task's owner or a witness asks one there while it is in the open layer,
-  naming the answerer and the decision needed (sunna#157). A question's
-  page says what it asks and that its answerer finishes it with the
-  answer as its note; a release's says it waits on the release into main
+  naming the answerer and the decision needed (sunna#157): "Who answers"
+  lists the residents first, witnesses marked and still choosable, and
+  starts on the asking step's holder's resident (her Claude Code counting
+  as her), else the task's owner when a resident (sunna#178). Each
+  question beside it reads to whom, the decision, who passed it on with
+  her note when it was routed, and its answer or that it is open. A question's
+  page says what it asks, and while it is open its answerer answers it
+  there, in a box of its own: "Answer" finishes it with the answer as its
+  note, and More moves offers no Finish for it. Anyone else reads who
+  answers it, and the task's owner or a witness may "Answer it myself",
+  which assigns it to them. A resident answering it sees beside her
+  answer box a "Pass to <witness>" control with a required note (why it
+  is his decision, and what she recommends), choosing the witness when
+  the house has more than one; a witness answering a routed question
+  sees "<name> passed it to you: <note>" above his answer box, and
+  anyone else reads whom she passed it to (sunna#178); a release's says it waits on the release into main
   and is never finished by hand, and its card reads "waits on the release
   into main" (sunna#161).
 - **Not built:** a migrated task's class as a choice rather than a note's
@@ -444,14 +476,19 @@ history and edit stay theirs).
   approval names as its pin, sunna#110), a note (it posts to the thread,
   seshat#110), **Approve** (off, with why, when no revision can be read,
   and off for a merge's review that names no pull request, with **Attach
-  the PR** beside it, sunna#140), **Ask for changes**, **Decline**. A
+  the PR** beside it, sunna#140), **Waive** (no note needed, no pin
+  named: a waiver approves nothing, sunna#180), **Ask for changes**,
+  **Decline**; above them "and waive my later reviews on this task",
+  sent as `waive_rest` with Approve or Waive alone (sunna#181). A
   refusal goes back to the review's throwback; a review without one
   shows "A refusal goes back to" with the task's earlier activities, the
   nearest earlier one that is not a review chosen first, and sends it as
   `return_to`; with nothing before it, both refusals are off, saying so
   (sunna#142). An approved review waiting on its merge says so on the
-  line ("<name> is yours · Approved · waiting for … to merge"), so an
-  approval visibly lands.
+  line ("<name> is yours · Approved · waiting for … to merge", or
+  "Waived by you · waiting for … to merge" when waived, sunna#180), so an
+  approval visibly lands; a merge's review into staging the platform
+  holds says why under the line (sunna#182).
 - **The thread sheet:** the document's one thread as bubbles, yours on
   the right, hers (or another member's) on the left, the platform's lines
   (a review's decision) apart; a reply box. A resident's document has
@@ -484,5 +521,5 @@ detaching a slot's document; the deeper "…" back navigation.
 - **The queue's one switch** (sunna#94): Work says whether the queue is running or paused (and since when); a witness pauses or resumes it for every resident, with an optional note. There is no per-resident arming on the house queue; a resident's old work page says her line runs with it.
 - **A template's holders are members** (sunna#93): "Held by" lists each member, the Claude Code of each resident who has one attached, and not known yet; an implement lists only those Claude Codes and not known yet (sunna#117), on a template, a task's activity and Assign to alike, its present holder kept in the list. A step still held by an old role says so until one is chosen. The deliver pairing (Assign both) is gone with the deliver step.
 - **A task's document can be changed** (sunna#95): Change on a document row takes the citation it should be; pending activities move to it, started work keeps what it worked on. A citation that names no file is refused, naming the house's copy when there is one.
-- **A resident's line** (sunna#96): her view of the queue says what her line runs, or why it rests (her free time, nothing ready, paused); while it waits on her free time a witness has "Start work now" with a note she reads (sunna#76), here since her Work queue page is retired (sunna#106).
+- **A resident's line** (sunna#96): her view of the queue says what her line runs, or why it rests (her free time, nothing ready, paused); while it waits on her free time a witness has "Start work now" with a note she reads (sunna#76), here since her Work queue page is retired (sunna#106). Her line's read shows her *work in quiet hours* setting, on or held, in the Schedule screen's words (sunna#173); while a hold applies it names every hold, at rest or on a held run, quiet hours with their end and her free time (`waiting: quiet hours, until 13:30; and her free time`; sunna#174, #175); "Start work now" lifts her free time alone, never a quiet hold, so it is offered only while her free time alone rests the line.
 - **Each card says where its step stands** (2026-11-23; sunna#148): under each in-progress step, its state in words and since when (ready, ready for review, `running since` only from its holder's line, `taken` from its latest take, `active since` when nothing took it, `resting: <reason>` while her line rests, `awaiting merge`, blocked or failed with the reason, waiting on an earlier layer, `waits on task #n` while its task waits, sunna#144); for a resident's step, what her line is doing about it: starting it, after another step, or resting and why (her free time, paused). Under it, its place in the one order in the order's own words (`backlog #2 · batch place 1 · layer 2`, sunna#143). The activity read carries each card's `line`, `explanation`, `order`, `task_waits` and `taken_at`. Finished rows carry the closed line (sunna#147).

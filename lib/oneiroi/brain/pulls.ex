@@ -12,11 +12,18 @@ defmodule Oneiroi.Brain.Pulls do
   reached through the port (`BRAIN_PULLS_CLIENT`), so no test crosses
   the network (conventions §9). Nothing posts, comments, approves or
   merges.
+
+  A failed read names what failed (brain#168), and a witness's token
+  GitHub refuses is let go for the rest of the call: the read runs once
+  more with the platform's token, or anonymously, and says so.
   """
+
+  require Logger
 
   alias Oneiroi.Brain.Error
   alias Oneiroi.Brain.Page
   alias Oneiroi.Config
+  alias Oneiroi.Config.Secret
 
   # `token` is the witness's GitHub read token (gaia#24), else the
   # platform's `BRAIN_GITHUB_TOKEN`, else nil for an anonymous read.
@@ -31,19 +38,63 @@ defmodule Oneiroi.Brain.Pulls do
   @callback compare(repo :: String.t(), base :: String.t(), head :: String.t(), token :: term()) ::
               {:ok, map()} | {:error, term()}
 
-  @doc "A pull request's title, description, author, state, its checks, and the files it changes, one line each, no diff."
-  @spec meta(term(), term()) :: {:ok, String.t()} | {:error, Error.t()}
-  def meta(number, token \\ nil) do
+  # The three writes (brain#169, #170), with the witness's token alone:
+  # a merge with a merge commit at `sha`, GitHub refusing when the head
+  # moved; a pull request opened; the open ones from `head` into `base`.
+  @callback merge(repo :: String.t(), number :: pos_integer(), sha :: String.t(), token :: term()) ::
+              {:ok, map()} | {:error, term()}
+  @callback create(repo :: String.t(), fields :: map(), token :: term()) ::
+              {:ok, map()} | {:error, term()}
+  @callback open_pulls(
+              repo :: String.t(),
+              head :: String.t(),
+              base :: String.t(),
+              token :: term()
+            ) ::
+              {:ok, [map()]} | {:error, term()}
+
+  @doc """
+  A pull request's title, description, author, state, its checks, and
+  the files it changes, one line each, no diff: a page of it from `from`
+  by the read contract (brain#135, brain#168).
+  """
+  @spec meta(term(), non_neg_integer(), term()) :: {:ok, String.t()} | {:error, Error.t()}
+  def meta(number, from \\ 0, token \\ nil) do
     with {:ok, n} <- number(number),
-         {:ok, pr} <- call(:pull, [repo(), n, token(token)]),
-         {:ok, files} <- call(:files, [repo(), n, token(token)]) do
-      checks =
-        case call(:checks, [repo(), pr["head"]["sha"] || "", token(token)]) do
-          {:ok, runs} -> runs
-          {:error, _} -> :unknown
+         {{:ok, pr}, who} <- read(:pull, [repo(), n], whom(token)),
+         {{:ok, files}, who} <- read(:files, [repo(), n], who) do
+      {checks, who} =
+        case read(:checks, [repo(), get_in(pr, ["head", "sha"]) || ""], who) do
+          {{:ok, runs}, who} -> {runs, who}
+          {{:error, _}, who} -> {:unknown, who}
         end
 
-      {:ok, meta_text(n, pr, files, checks)}
+      {:ok, meta_page(n, meta_text(n, pr, files, checks), from) <> notice(who)}
+    else
+      {{:error, _} = failed, _who} -> failed
+      {:error, _} = failed -> failed
+    end
+  end
+
+  # The meta a page at a time (brain#168), as pr_diffs pages a diff: the
+  # header, the page, and short of the end the whole call that reads on.
+  defp meta_page(n, text, from) do
+    total = String.length(text)
+
+    if Page.past_end?(from, total) do
+      Page.past_end(from, "pull request ##{n}'s meta", total)
+    else
+      page = String.slice(text, from, Page.size(Config.fetch!(:brain, :pulls_diff_chars)))
+
+      paged = %{
+        tool: "pr_meta",
+        from: from,
+        next: Page.next_from(from, String.length(page), total),
+        total: total,
+        call: [{"number", n}]
+      }
+
+      Page.header(paged) <> "\n" <> page <> Page.cut(paged)
     end
   end
 
@@ -57,7 +108,7 @@ defmodule Oneiroi.Brain.Pulls do
     if String.downcase(repo) == String.downcase(repo()) do
       with {:ok, n} <- number(number),
            {:ok, %{"head" => %{"sha" => sha}}} when is_binary(sha) <-
-             call(:pull, [repo(), n, token(token)]) do
+             fetch(:pull, [repo(), n], token) do
         {:ok, sha}
       else
         {:error, _} = failed -> failed
@@ -79,7 +130,7 @@ defmodule Oneiroi.Brain.Pulls do
   def merged(repo, number, token \\ nil) do
     if own?(repo) do
       with {:ok, n} <- number(number),
-           {:ok, %{} = pr} <- call(:pull, [repo(), n, token(token)]) do
+           {:ok, %{} = pr} <- fetch(:pull, [repo(), n], token) do
         {:ok,
          %{
            merged: pr["merged"] == true,
@@ -102,7 +153,7 @@ defmodule Oneiroi.Brain.Pulls do
           {:ok, boolean()} | :other | {:error, Error.t()}
   def contains(repo, branch, sha, token \\ nil) do
     if own?(repo) do
-      with {:ok, %{} = c} <- call(:compare, [repo(), branch, sha, token(token)]),
+      with {:ok, %{} = c} <- fetch(:compare, [repo(), branch, sha], token),
            do: {:ok, c["status"] in ["behind", "identical"]}
     else
       :other
@@ -111,15 +162,76 @@ defmodule Oneiroi.Brain.Pulls do
 
   defp own?(repo), do: String.downcase(repo) == String.downcase(repo())
 
+  # ---- the writes (brain#169, #170) ----
+
+  @doc """
+  A pull request of the platform's own repository as the merge gate
+  reads it (sunna#182), with the witness's token: its state, head, base
+  and whether GitHub says it can merge, and its check runs on that head.
+  """
+  @spec gate_read(term(), term()) :: {:ok, map()} | {:error, Error.t()}
+  def gate_read(number, token) do
+    with {:ok, n} <- number(number),
+         {:ok, pr} <- call(:pull, [repo(), n, token]),
+         head = get_in(pr, ["head", "sha"]),
+         {:ok, runs} <- call(:checks, [repo(), head || "", token]) do
+      {:ok,
+       %{
+         number: n,
+         state: pr["state"],
+         merged: pr["merged"] == true,
+         draft: pr["draft"] == true,
+         head: head,
+         base: get_in(pr, ["base", "ref"]),
+         mergeable: pr["mergeable"],
+         checks: runs
+       }}
+    end
+  end
+
+  @doc "Merges pull request `number` with a merge commit at `sha` (brain#169), with the witness's token."
+  @spec merge(term(), String.t(), term()) :: {:ok, map()} | {:error, Error.t()}
+  def merge(number, sha, token) do
+    with {:ok, n} <- number(number), do: call(:merge, [repo(), n, sha, token])
+  end
+
+  @doc "How many commits `head` is ahead of `base` in the platform's own repository (brain#170)."
+  @spec ahead_by(String.t(), String.t(), term()) :: {:ok, non_neg_integer()} | {:error, Error.t()}
+  def ahead_by(base, head, token) do
+    with {:ok, %{} = c} <- call(:compare, [repo(), base, head, token]) do
+      case c do
+        %{"ahead_by" => n} when is_integer(n) -> {:ok, n}
+        %{"status" => status} when status in ["ahead", "diverged"] -> {:ok, 1}
+        _behind -> {:ok, 0}
+      end
+    end
+  end
+
+  @doc "The open pull requests from `head` into `base` in the platform's own repository (brain#170)."
+  @spec open_pulls(String.t(), String.t(), term()) :: {:ok, [map()]} | {:error, Error.t()}
+  def open_pulls(head, base, token), do: call(:open_pulls, [repo(), head, base, token])
+
+  @doc "Opens a pull request from `head` into `base` (brain#170), with the witness's token."
+  @spec open_pull(String.t(), String.t(), String.t(), String.t(), term()) ::
+          {:ok, map()} | {:error, Error.t()}
+  def open_pull(head, base, title, body, token),
+    do: call(:create, [repo(), %{head: head, base: base, title: title, body: body}, token])
+
   @doc "The diffs of the files named in a pull request, exactly those, each cut at `BRAIN_PULLS_DIFF_CHARS` from `from` with the way on said."
   @spec diffs(term(), term(), term(), term()) :: {:ok, String.t()} | {:error, Error.t()}
   def diffs(number, names, from \\ 0, token \\ nil) do
     with {:ok, n} <- number(number),
          {:ok, names} <- names(names),
-         {:ok, files} <- call(:files, [repo(), n, token(token)]) do
+         {{:ok, files}, who} <- read(:files, [repo(), n], whom(token)) do
       by_name = Map.new(files, &{&1["filename"], &1})
       from = if is_integer(from) and from > 0, do: from, else: 0
-      {:ok, Enum.map_join(names, "\n\n", &diff_text(n, &1, by_name[&1], from, length(names)))}
+
+      {:ok,
+       Enum.map_join(names, "\n\n", &diff_text(n, &1, by_name[&1], from, length(names))) <>
+         notice(who)}
+    else
+      {{:error, _} = failed, _who} -> failed
+      {:error, _} = failed -> failed
     end
   end
 
@@ -220,9 +332,92 @@ defmodule Oneiroi.Brain.Pulls do
 
   defp repo, do: Config.fetch!(:brain, :pulls_repo)
 
-  # The witness's token first (gaia#24), the platform's after, else none.
-  defp token(nil), do: Config.fetch!(:brain, :github_token)
-  defp token(witness_token), do: witness_token
+  # Whose token a read carries: the witness's first (gaia#24), the
+  # platform's after, else none (brain#85); once GitHub refuses the
+  # witness's, the platform's or none for the rest of the call (brain#168).
+  defp whom(nil), do: platform()
+  defp whom(witness_token), do: {:witness, witness_token}
+
+  defp platform do
+    token = Config.fetch!(:brain, :github_token)
+    if present?(token), do: {:platform, token}, else: {:anonymous, nil}
+  end
+
+  defp present?(%Secret{} = token), do: present?(Secret.unwrap(token))
+  defp present?(token), do: is_binary(token) and token != ""
+
+  defp token_of({:fallback, who}), do: token_of(who)
+  defp token_of({_whose, token}), do: token
+
+  # One read with the token `who` carries; a witness's token refused is
+  # read again once without it (brain#168). Returns the result and whose
+  # token the call's later reads carry.
+  defp read(fun, args, who) do
+    case call(fun, args ++ [token_of(who)]) do
+      {:error, %Error{kind: :brain_pulls_token_refused} = refused}
+      when elem(who, 0) == :witness ->
+        _ = failed(fun, refused, who)
+        fallback = {:fallback, platform()}
+        {named(call(fun, args ++ [token_of(fallback)]), fun, fallback), fallback}
+
+      result ->
+        {named(result, fun, who), who}
+    end
+  end
+
+  defp fetch(fun, args, token), do: read(fun, args, whom(token)) |> elem(0)
+
+  @logged ~w(brain_pulls_failed brain_pulls_token_refused brain_pulls_rate_limited brain_pulls_status)a
+
+  # A failure named for the resident and logged once for the platform
+  # (brain#168): its status, its site and whose token, never the token.
+  defp named({:error, %Error{kind: kind} = e}, fun, who) when kind in @logged,
+    do: {:error, failed(fun, e, who)}
+
+  defp named(result, _fun, _who), do: result
+
+  defp failed(fun, %Error{} = e, who) do
+    status = Keyword.get(e.details, :status)
+
+    Logger.warning(
+      "brain: the pull request read #{fun} failed: #{e.kind} at #{e.site}, status #{status || "none"}, #{whose(who)}",
+      error_kind: e.kind,
+      error_site: e.site
+    )
+
+    case named_words(e, who) do
+      nil -> e
+      words -> %{e | details: Keyword.put(e.details, :named, words)}
+    end
+  end
+
+  defp named_words(%Error{kind: :brain_pulls_token_refused}, who),
+    do: "GitHub refused #{whose(who)} (status 401)"
+
+  defp named_words(%Error{kind: :brain_pulls_rate_limited, details: d}, who) do
+    read = if d[:anonymous], do: "this anonymous read", else: "this read, made with #{whose(who)}"
+    until = if d[:reset], do: ", until #{d[:reset]}", else: ""
+    "GitHub rate-limited #{read} (status #{d[:status]})#{until}"
+  end
+
+  defp named_words(%Error{kind: :brain_pulls_status, details: d}, _who),
+    do: "GitHub answered status #{d[:status]}"
+
+  defp named_words(_e, _who), do: nil
+
+  defp whose({:witness, _}), do: "the witness's GitHub read token"
+  defp whose({:platform, _}), do: "the platform's BRAIN_GITHUB_TOKEN"
+  defp whose({:anonymous, _}), do: "no token"
+  defp whose({:fallback, who}), do: whose(who)
+
+  # What the answer says when the witness's token was let go (brain#168).
+  defp notice({:fallback, who}) do
+    how = if elem(who, 0) == :platform, do: "with the platform's token", else: "anonymously"
+
+    "\n\n(GitHub refused the witness's GitHub read token, so this was read #{how}. He can replace it in settings, under Connections.)"
+  end
+
+  defp notice(_who), do: ""
 
   defp call(fun, args) do
     case apply(Config.fetch!(:brain, :pulls_client), fun, args) do

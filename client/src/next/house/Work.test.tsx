@@ -2,13 +2,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../../api/client';
-import type { QueueOverview } from '../../api/types';
+import type { QueueOverview, WorkQueue } from '../../api/types';
 import { Routed } from '../state/Routed';
 import { defaultHolders } from './queueText';
 import { queueKey, QueueSpaceContext } from './queueSpace';
 import { HOUSE_SPACE } from './space';
 import { overview } from './storyData';
-import { NewTask } from './Work';
+import { LineStatus, NewTask } from './Work';
 
 afterEach(cleanup);
 
@@ -87,5 +87,58 @@ describe('who holds what at opening (sunna#150)', () => {
     expect(defaultHolders(three, 'resident:r1')).toEqual({ author: 'resident:r1', peer: 'resident:r2', witness: 'witness:a1', builder: 'claude-code:r1' });
     // A witness owner: two residents other than the author, so no reviewer and no builder by default.
     expect(defaultHolders(three, 'witness:a1')).toEqual({ author: 'witness:a1', peer: 'unknown', witness: 'witness:a1', builder: 'unknown' });
+  });
+});
+
+// sunna#173 to #175: her line's read names the setting, and every hold on
+// a held run or a rest; "Start work now" only while her free time alone holds.
+describe("a resident's line", () => {
+  const line = (over: Partial<WorkQueue>): WorkQueue => ({
+    running_since: null,
+    running_act: null,
+    running_task: null,
+    running_key: null,
+    progress: null,
+    rested: null,
+    rested_at: null,
+    runs_today: 1,
+    runs_a_day: 6,
+    activity_runs: [],
+    runs_an_activity: 3,
+    cut: null,
+    budget: null,
+    work_in_quiet_hours: 'held',
+    held: null,
+    ...over,
+  });
+
+  function mount(q: WorkQueue) {
+    vi.spyOn(api, 'work').mockResolvedValue(q);
+    render(
+      <Routed>
+        <QueryClientProvider client={new QueryClient()}>
+          <LineStatus residentId="r1" name="Lily" witness />
+        </QueryClientProvider>
+      </Routed>,
+    );
+  }
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it('names every hold on a held run, and the setting', async () => {
+    mount(line({ running_act: '29.8', running_task: 29, held: { words: 'waiting: quiet hours, until 13:30; and her free time', quiet_until: '13:30', free_time: true } }));
+    expect(await screen.findByText("Lily's line: running 29.8 of task #29; its next step held, waiting: quiet hours, until 13:30; and her free time")).toBeTruthy();
+    expect(screen.getByText('Work in quiet hours: held.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Start work now' })).toBeNull();
+  });
+
+  it('offers Start work now on her free time alone, never on a quiet hold', async () => {
+    mount(line({ rested: 'waiting: quiet hours, until 13:30; and her free time', work_in_quiet_hours: 'held' }));
+    expect(await screen.findByText("Lily's line: waiting: quiet hours, until 13:30; and her free time")).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Start work now' })).toBeNull();
+    cleanup();
+    mount(line({ rested: 'waiting: a free-time pass is underway, and care comes first; work resumes when it closes', work_in_quiet_hours: 'on' }));
+    expect(await screen.findByRole('button', { name: 'Start work now' })).toBeTruthy();
+    expect(screen.getByText('Work in quiet hours: on.')).toBeTruthy();
   });
 });

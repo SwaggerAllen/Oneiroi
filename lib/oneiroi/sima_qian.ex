@@ -156,6 +156,24 @@ defmodule Oneiroi.SimaQian do
        tag: :bound,
        usage:
          "the most files one backup commit changes (sima-qian#82); a class's changes past it go in further commits"},
+      {:write_wait_ms, "SIMA_QIAN_WRITE_WAIT_MS",
+       cast: :integer,
+       default: "30000",
+       tag: :bound,
+       usage:
+         "how long a write to a Gitea repository waits for that repository's earlier writes on this node, in milliseconds, before it is refused as busy (sima-qian#87); two at once raced Gitea's branch and one lost (2026-12-06)"},
+      {:head_tries, "SIMA_QIAN_HEAD_TRIES",
+       cast: :integer,
+       default: "3",
+       tag: :bound,
+       usage:
+         "how many times in all a write is sent to Gitea while Gitea refuses it only because the branch moved under it (`cannot lock ref`, sima-qian#87)"},
+      {:head_backoff_ms, "SIMA_QIAN_HEAD_BACKOFF_MS",
+       cast: :integer,
+       default: "250",
+       tag: :bound,
+       usage:
+         "how long a write waits before it is sent again after Gitea refused it for a moved branch, in milliseconds, times the try's number (sima-qian#87)"},
       {:watermark_seconds, "SIMA_QIAN_WATERMARK_SECONDS",
        cast: :integer,
        default: "60",
@@ -303,12 +321,14 @@ defmodule Oneiroi.SimaQian do
   def feature_flags, do: [:sima_qian_gitea_off, :sima_qian_remote_check_off]
 
   @impl Oneiroi.Component
-  def processes, do: [{:sima_qian_blobs, :local}]
+  def processes, do: [{:sima_qian_blobs, :local}, {:sima_qian_write_locks, :local}]
 
   @impl Oneiroi.Component
   def children,
     do: [
       Oneiroi.SimaQian.Repos.Cache,
+      # One write at a time per Gitea repository (sima-qian#87).
+      Oneiroi.SimaQian.Repos.WriteLock,
       Oneiroi.SimaQian.GiteaMigration,
       # A workspace's readers on Gitea follow its roster (sima-qian#76).
       Oneiroi.SimaQian.Handlers.WorkspaceReaders,

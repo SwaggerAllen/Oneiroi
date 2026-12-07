@@ -222,13 +222,13 @@ defmodule Oneiroi.Brain do
        secret: true,
        required: false,
        usage:
-         "a GitHub token for reading pull requests (brain#71), for a higher rate limit than anonymous reads; read-only scope is enough, and the platform's public repository needs none"},
+         "a GitHub token for reading pull requests (brain#71), for a higher rate limit than anonymous reads, and what a read falls back to when GitHub refuses the witness's own (brain#168); read-only scope is enough, and the platform's public repository needs none"},
       {:pulls_diff_chars, "BRAIN_PULLS_DIFF_CHARS",
        cast: :integer,
        default: "20000",
        tag: :bound,
        usage:
-         "how much of one file's diff one pr_diffs read returns before saying how to read on (brain#71); a bound on one read's share of a turn, a guess"},
+         "how much of one file's diff one pr_diffs read, or of a pull request's meta one pr_meta read, returns before saying how to read on (brain#71, brain#168); a bound on one read's share of a turn, a guess"},
       {:runner_lease_seconds, "BRAIN_RUNNER_LEASE_SECONDS",
        cast: :integer,
        default: "120",
@@ -305,7 +305,12 @@ defmodule Oneiroi.Brain do
       {:brain_forward, []},
       {:brain_needs_you, cron: [{"* * * * *", Oneiroi.Brain.NeedsYouPushWorker}]},
       # A PR review settled by its merge on GitHub (sunna#118).
-      {:brain_merge_watch, cron: [{"* * * * *", Oneiroi.Brain.MergeWatchWorker}]}
+      {:brain_merge_watch, cron: [{"* * * * *", Oneiroi.Brain.MergeWatchWorker}]},
+      # A task's pull request merged into staging once its gate holds
+      # (sunna#182, brain#169), and the release pull request kept open
+      # (brain#170): asked after decisions, and on the slow tick.
+      {:brain_auto_merge, []},
+      {:brain_auto_merge_tick, cron: [{"* * * * *", Oneiroi.Brain.AutoMergeTickWorker}]}
     ]
 
   @impl Oneiroi.Component

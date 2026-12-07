@@ -96,9 +96,21 @@ defmodule Oneiroi.Sunna.QueueStore do
       field(:awaiting_merge, :boolean, default: false)
       # A release step waiting on main (sunna#161).
       field(:awaiting_release, :boolean, default: false)
+      # A review waived (sunna#180): by whom, and the decision whose
+      # standing waiver it came under (sunna#181), nil for her own.
+      field(:waived_by, :string)
+      field(:waived_from, :string)
+      # Why the platform has not merged its pull request into staging yet
+      # (sunna#182), on a merge's review.
+      field(:merge_gate, :string)
       # A question's asking step and the decision it needs (sunna#157).
       field(:asks, :string)
       field(:decision, :string)
+      # A question passed by its resident answerer to a witness
+      # (sunna#178): who passed it, her note and when.
+      field(:routed_from, :string)
+      field(:routed_note, :string)
+      field(:routed_at, :utc_datetime_usec)
       field(:result, :string)
       field(:note, :string)
       field(:ready_at, :utc_datetime_usec)

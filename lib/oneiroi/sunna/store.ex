@@ -207,7 +207,8 @@ defmodule Oneiroi.Sunna.Store do
     Her work line's state (sunna#33, #86), in `sunna_work_queue`: the
     activity running, its task, household and conversation, and since
     when; the rest and its reason; the day's runs; the last run the check
-    cut off (#100) and the run a stop ended (#109). `running` and the
+    cut off (#100), the run a stop ended (#109) and the run's quiet hold
+    and held time (#176). `running` and the
     `armed` columns are the retired items' and arm's (sunna#102, #122),
     kept as written and set by nothing.
     """
@@ -241,6 +242,11 @@ defmodule Oneiroi.Sunna.Store do
       field(:stopped_household, :binary_id)
       field(:stopped_key, :string)
       field(:stopped_by, :string)
+      # The run's quiet hold (sunna#176): open since when, until when,
+      # and the run's held time closed so far, in seconds.
+      field(:held_since, :utc_datetime_usec)
+      field(:held_until, :utc_datetime_usec)
+      field(:held_seconds, :integer, default: 0)
     end
 
     @type t :: %__MODULE__{}
@@ -254,13 +260,15 @@ defmodule Oneiroi.Sunna.Store do
       field(:resident_id, :binary_id, primary_key: true)
       field(:act, :string, primary_key: true)
       field(:runs, :integer, default: 0)
+      field(:failures, :integer, default: 0)
+      field(:last_failure, :string)
     end
 
     @type t :: %__MODULE__{}
   end
 
   defmodule Settings do
-    @moduledoc "The resident's one schedule row: free time, quiet hours, the last free-time run."
+    @moduledoc "The resident's one schedule row: free time, quiet hours, work in quiet hours, the last free-time run."
     use Ecto.Schema
     @primary_key false
     schema "sunna_schedule" do
@@ -277,6 +285,8 @@ defmodule Oneiroi.Sunna.Store do
       field(:last_round_at, :utc_datetime_usec)
       field(:free_time_plan, :string)
       field(:free_time_planned_at, :utc_datetime_usec)
+      # Work in quiet hours (sunna#173): "on" or "held"; nil reads held.
+      field(:work_in_quiet_hours, :string)
     end
 
     @type t :: %__MODULE__{}
@@ -349,6 +359,19 @@ defmodule Oneiroi.Sunna.Store do
   @spec work_activity_runs() :: %{String.t() => non_neg_integer()}
   def work_activity_runs,
     do: Map.new(Repo.all(from(r in WorkActivityRuns, select: {r.act, r.runs})))
+
+  @doc "The platform's failures of each activity's runs that never reached her (sunna#172), with the last one's words, by activity id; only those with one."
+  @spec work_activity_failures() :: %{String.t() => {pos_integer(), String.t() | nil}}
+  def work_activity_failures,
+    do:
+      Map.new(
+        Repo.all(
+          from(r in WorkActivityRuns,
+            where: r.failures > 0,
+            select: {r.act, {r.failures, r.last_failure}}
+          )
+        )
+      )
 
   @doc "The conversations of free-time runs since `since` with no closing turn recorded (sunna#96)."
   @spec free_time_unclosed(DateTime.t()) :: [{String.t(), DateTime.t()}]

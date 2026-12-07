@@ -25,7 +25,10 @@ header's bell and gear. Built 2026-11-10.
     in words; the same section on every resident's bell in the house. A
     step counts toward the number only on the bell it rings on (its
     task's owner's, or the house's first resident's for a witness's
-    task; `about.rings`), as the push and the check-in count it.
+    task; `about.rings`), as the push and the check-in count it. A
+    merge's review into staging the platform has not merged yet carries
+    its line under the entry (`about.merge_gate`: "Waiting on CI: 2
+    pending, 0 failed.", sunna#182), in this section and in his own.
   - **Her succession's entries** (screen:next-succession, 2026-11-26)
     come first, above failures and the notifications question, as the
     server sorts them: "Succession · runs to judge", "· your results",

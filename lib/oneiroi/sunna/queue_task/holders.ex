@@ -16,18 +16,23 @@ defmodule Oneiroi.Sunna.QueueTask.Holders do
     only: [
       activity: 3,
       claude_code_of: 1,
+      completing: 4,
       me: 1,
       optional_words: 1,
       put_act: 3,
       ready: 3,
-      unfinished: 1
+      standing_waiver: 5,
+      unfinished: 1,
+      waived: 2
     ]
 
   alias Oneiroi.Sunna.Assignee
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
   alias Oneiroi.Sunna.QueueCommands, as: C
+  alias Oneiroi.Sunna.QueueGraph, as: G
   alias Oneiroi.Sunna.QueueRules, as: R
+  alias Oneiroi.Sunna.QueueTask.Guards
 
   @doc "The commands this part decides."
   @spec handles() :: [module()]
@@ -45,15 +50,18 @@ defmodule Oneiroi.Sunna.QueueTask.Holders do
          :ok <- may_assign(task, act, c.actor),
          :ok <- assignee_ok(act, c.assignee, c.builders),
          :ok <- optional_words(c.note) do
-      %E.ActivityAssigned{
-        actor: c.actor,
-        at: c.at,
-        id: c.id,
-        task: c.task,
-        act: c.act,
-        assignee: c.assignee,
-        note: c.note && String.trim(c.note)
-      }
+      [
+        %E.ActivityAssigned{
+          actor: c.actor,
+          at: c.at,
+          id: c.id,
+          task: c.task,
+          act: c.act,
+          assignee: c.assignee,
+          note: c.note && String.trim(c.note)
+        }
+        | waived_on_assign(s, task, act, c)
+      ]
     end
   end
 
@@ -79,6 +87,20 @@ defmodule Oneiroi.Sunna.QueueTask.Holders do
   # A new holder starts from her own handoff (sunna#117).
   def apply(%{} = s, %E.ActivityAssigned{} = e),
     do: put_act(s, e.act, assignee: e.assignee, handed_off: false)
+
+  # A ready review given to a reviewer holding a standing waiver on the
+  # task is waived under it at once (sunna#181); one given away from her
+  # is not. A waiver may open the next layer, so completion is read after.
+  defp waived_on_assign(s, task, act, c) do
+    s = put_act(s, act.id, assignee: c.assignee)
+    act = s.acts[act.id]
+    from = Map.get(Map.get(task, :waivers) || %{}, c.assignee)
+
+    if act.type == "review" and is_binary(from) and G.view(act, task, s.acts) == :ready and
+         Guards.waivable(s, task, act) == :ok,
+       do: completing(s, [standing_waiver(s, task, act, from, c)], c, &waived/2),
+       else: []
+  end
 
   # ---- the checks ----
 

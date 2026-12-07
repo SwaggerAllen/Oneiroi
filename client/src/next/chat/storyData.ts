@@ -79,6 +79,7 @@ export const schedule = (filled = true): ScheduleToday => ({
   free_time_once: [],
   free_time_last: null,
   quiet: null,
+  work_in_quiet_hours: 'on',
   rounds: { every_hours: 4, every_default: true, waking: '08:00-22:00', waking_default: true, waking_from_quiet: false, today: 2, last_at: null },
   dates: [],
   checkin_parts: [],

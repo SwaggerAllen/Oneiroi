@@ -6,10 +6,10 @@ import type { QueueActivity, QueueEditEntry, QueueMove, QueueOverview, QueueTask
 import { Confirm, Field, Said, Select, TextArea } from '../settings/common';
 import * as css from '../settings/settings.css';
 import { useAct } from '../settings/useAct';
-import { actName, documentRows, outOfRuns, runNowLine, drawLayers, forkNote, fromLine, GATED, glyph, isPrCitation, LETS, holderChoices, mayAsk, nameOf, pin, prReviewsAfter, questionsFor, stepWords, rearranged, replacedDocument, roleChoices, since, takesPr, TYPES, wantsPr, type DrawnLayer, type Names } from './queueText';
+import { actName, historyLine, mergeGate, waivedLine, documentRows, outOfRuns, runNowLine, drawLayers, forkNote, fromLine, GATED, glyph, isPrCitation, LETS, holderChoices, mayAsk, nameOf, pin, preferredAnswerer, prReviewsAfter, questionsFor, stepWords, rearranged, replacedDocument, roleChoices, since, takesPr, TYPES, wantsPr, type DrawnLayer, type Names } from './queueText';
 import { OwnLayerMove, ReopenFinished } from './OwnLayer';
 import { AttachPr, MergeWaiting } from './AttachPr';
-import { AskQuestion, Lineage, NoteTask, QuestionsBeside } from './Questions';
+import { AnswerQuestion, AskQuestion, Lineage, NoteTask, QuestionsBeside } from './Questions';
 import * as w from './work.css';
 import { useQueueSpace } from './queueSpace';
 import { useWorkNav, workPath } from './workRoutes';
@@ -27,7 +27,8 @@ export function Who({ assignee, names, me }: { assignee: string; names: Names; m
   return <span className={assignee === me ? w.whoMe : w.who}>{nameOf(names, assignee)}</span>;
 }
 
-const stateWord = (view: string) => (view === 'done' ? 'done ✓' : view);
+// A waived review is done, never approved (sunna#180): its box says waived.
+const stateWord = (view: string, waived?: boolean) => (view === 'done' ? (waived ? 'waived' : 'done ✓') : view);
 
 /**
  * The layers drawn (the queue mocks' Task page): each layer numbered on a
@@ -67,7 +68,7 @@ export function LayersDrawn({ layers, names, me, onOpen, hold }: { layers: Drawn
                   <span className={w.boxName}>{a.name}</span>
                   <span className={w.boxFoot}>
                     {hold ? <span className={w.meta}>{hold(a)}</span> : <Who assignee={a.assignee} names={names} me={me} />}
-                    {a.view && <span className={w.stateWord[a.view as keyof typeof w.stateWord] ?? w.meta}>{stateWord(a.view)}</span>}
+                    {a.view && <span className={w.stateWord[a.view as keyof typeof w.stateWord] ?? w.meta}>{stateWord(a.view, a.waived)}</span>}
                   </span>
                 </button>
               ))}
@@ -139,7 +140,7 @@ export function TaskPage({ number, names, overview }: { number: number; names: N
               <span className={w.meta}>
                 {a.act_id} · {actName(a)}
               </span>
-              <MergeWaiting task={task.number} a={a} />
+              <MergeWaiting task={task.number} a={a} names={names} />
             </div>
           ))}
       </section>
@@ -179,9 +180,7 @@ function History({ rows, names }: { rows: QueueTaskPage['history']; names: Names
     <ul className={css.list}>
       {rows.map((h, i) => (
         <li key={i} className={css.meta} style={{ padding: '4px 0' }}>
-          {new Date(h.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} · {[h.act_id, h.what, h.outcome].filter(Boolean).join(' ')}
-          {h.pin ? ` ${pin(h.pin)}` : ''} · {h.actor_id ? nameOf(names, `${h.actor_kind}:${h.actor_id}`) : h.actor_kind}
-          {h.note ? `: ${h.note}` : ''}
+          {new Date(h.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} · {historyLine(h, names)}
         </li>
       ))}
     </ul>
@@ -350,6 +349,8 @@ export function ActivityPage({ number, actId, names, overview }: { number: numbe
   const page = useTaskPage(number);
   const { key: QUEUE, api: qa } = useQueueSpace();
   const ask = useAct();
+  const answering = useAct();
+  const [answer, setAnswer] = useDraft(draftKey('work', 'answer', number, actId));
   if (!page.data) return page.isError ? <p className={css.refused}>Task #{number} was not found.</p> : <p className={css.note}>Reading…</p>;
   const { task, layers, history } = page.data;
   const layer = layers.findIndex((l) => l.some((a) => a.act_id === actId));
@@ -382,10 +383,15 @@ export function ActivityPage({ number, actId, names, overview }: { number: numbe
             Approving authorizes {a.artifact}
             {pin(a.approved_pin ?? a.pin)}
             {a.action ? ` for ${a.action}` : ''}
-            {a.destination ? ` to ${a.destination}` : ''}. {a.awaiting_merge ? (isPrCitation(a.artifact) ? 'Approved: it is done when the pull request merges at that revision.' : '') : a.action === 'merge' ? 'Approving waits for the merge on GitHub, and is done when it merges at the revision approved.' : 'If it changes after you approve, this opens again.'}
+            {a.destination ? ` to ${a.destination}` : ''}. {a.awaiting_merge ? (isPrCitation(a.artifact) ? (a.waived_by ? 'Waived: it is done when the pull request merges.' : 'Approved: it is done when the pull request merges at that revision.') : '') : a.action === 'merge' ? 'Approving waits for the merge on GitHub, and is done when it merges at the revision approved.' : 'If it changes after you approve, this opens again.'}
           </p>
         )}
-        <MergeWaiting task={number} a={a} />
+        {/* A waiver approves nothing (sunna#180): said as a waiver, apart from the merge it may wait on. */}
+        {waivedLine(a, names) && !a.awaiting_merge && <p className={css.note}>{waivedLine(a, names)}.</p>}
+        {a.awaiting_merge && a.waived_from && <p className={css.note}>{waivedLine(a, names)}.</p>}
+        <MergeWaiting task={number} a={a} names={names} />
+        {/* Why the platform has not merged its pull request yet (sunna#182). */}
+        {mergeGate(a) && <p className={css.note}>{mergeGate(a)}</p>}
         {/* A merge's review that names no pull request is refused an approval (sunna#140): said before anyone tries. */}
         {!a.awaiting_merge && wantsPr(a) && <p className={css.refused}>It names no pull request, so it cannot be approved yet: attach the PR (More moves).</p>}
         {(a.reason || a.note) && <p className={css.meta}>{a.reason ?? a.note}</p>}
@@ -396,6 +402,28 @@ export function ActivityPage({ number, actId, names, overview }: { number: numbe
             </button>
           </div>
         )}
+        {/* Her own review, waived from here (sunna#180, #181); approving stays on its document's screen. */}
+        {a.type === 'review' && live && mine && !a.awaiting_merge && <WaiveReview task={number} a={a} />}
+        {/* A question is answered here (sunna#157): its finish, the answer its note. */}
+        {a.type === 'question' && live && (
+          <>
+            <AnswerQuestion
+              answerer={nameOf(names, a.assignee)}
+              mine={mine}
+              mayTakeOver={task.owner === overview.me || overview.me.startsWith('witness:')}
+              busy={answering.busy}
+              answer={answer}
+              onAnswerChange={setAnswer}
+              onAnswer={(text) => void answering.run(() => qa.queueMove(number, a.act_id, 'finish', { note: text }).then(() => (setAnswer(''), `${a.act_id} is answered; the answer goes back to ${a.asks ?? 'the step that asked'}.`)), QUEUE)}
+              onTakeOver={() => void answering.run(() => qa.queueMove(number, a.act_id, 'assign', { assignee: overview.me, note: 'to answer it myself' }).then(() => `${a.act_id} is yours to answer.`), QUEUE)}
+              // A resident answerer passes it to a witness (sunna#178); he sees her note.
+              witnesses={a.assignee.startsWith('resident:') ? overview.members.filter((m) => m.kind === 'witness') : []}
+              onPass={(witness, note) => void answering.run(() => qa.queueMove(number, a.act_id, 'route', { assignee: witness, note }).then(() => `${a.act_id} is with ${nameOf(names, witness)} now.`), QUEUE)}
+              routed={a.routed ? { by: nameOf(names, a.routed.from), note: a.routed.note } : null}
+            />
+            <Said said={answering.said} />
+          </>
+        )}
         <Moves task={number} a={a} names={names} overview={overview} layers={layers} mayReopen={task.owner === overview.me || overview.me.startsWith('witness:')} taskOpen={task.status === 'open'} />
       </section>
       {/* Questions beside it, and asking one (sunna#157). */}
@@ -405,6 +433,7 @@ export function ActivityPage({ number, actId, names, overview }: { number: numbe
           {mayAsk(a, task, overview.me) && (
             <AskQuestion
               members={overview.members}
+              preferred={preferredAnswerer(a.assignee, task.owner, overview.members)}
               busy={ask.busy}
               onAsk={(answerer, decision) => void ask.run(() => qa.queueQuestion(number, a.act_id, answerer, decision).then((r) => `Asked as ${r.act}, beside ${a.act_id}.`), QUEUE)}
             />
@@ -753,6 +782,8 @@ function Moves({ task, a, names, overview, layers, mayReopen, taskOpen }: { task
             <div className={css.row}>
               {a.type === 'promote-to-house' ? (
                 <span className={css.note}>A promotion finishes when it is promoted.</span>
+              ) : a.type === 'question' ? (
+                <span className={css.note}>A question finishes by its answer, above.</span>
               ) : (
                 <button type="button" className={css.primary} disabled={act.busy} onClick={() => move('finish', { note: note || undefined, result: result.trim() || undefined }, `${actName(a)} is done.`)}>
                   Finish
@@ -838,4 +869,41 @@ function RunNow({ a, names }: { a: QueueActivity; names: Names }) {
   const q = line.data;
   if (!q || q.running_act !== a.act_id) return null;
   return <p className={w.runNow}>{runNowLine(q, nameOf(names, a.assignee))}</p>;
+}
+
+/**
+ * Waive (sunna#180): the review's holder lets it go without approving
+ * anything, with a note if she has one; ticked, she waives her later
+ * reviews on this task too (sunna#181). The approval, which names the
+ * revision it approves, is on the document's screen.
+ */
+function WaiveReview({ task, a }: { task: number; a: QueueActivity }) {
+  const { key: QUEUE, api: qa } = useQueueSpace();
+  const act = useAct();
+  const [note, setNote] = useDraft(draftKey('work', 'waive', task, a.act_id));
+  const [rest, setRest] = useState(false);
+  const waive = () =>
+    void act.run(
+      () =>
+        qa.queueMove(task, a.act_id, 'decide', { outcome: 'waived', note, waive_rest: rest || undefined }).then(() => {
+          setNote('');
+          return `${actName(a)} is waived${rest ? ', and your later reviews on this task with it' : ''}.`;
+        }),
+      QUEUE,
+    );
+  return (
+    <div className={css.column}>
+      <TextArea label="A note for the waiver (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
+      <label className={css.check}>
+        <input type="checkbox" checked={rest} onChange={(e) => setRest(e.target.checked)} /> and waive my later reviews on this task
+      </label>
+      <div className={css.row}>
+        <button type="button" className={css.secondary} disabled={act.busy} onClick={waive}>
+          Waive
+        </button>
+        <span className={css.meta}>A waiver approves nothing: it lets the review go.</span>
+      </div>
+      <Said said={act.said} />
+    </div>
+  );
 }

@@ -35,6 +35,8 @@ defmodule Oneiroi.Sunna.Queues do
   # The platform's merge watch (sunna#118), settling a review by what
   # GitHub says, and a release by what main contains (sunna#161).
   defp member(_household_id, %Actor{kind: :job, id: "brain_merge_watch"}), do: :ok
+  # The platform's merge of a task's pull request into staging (sunna#182).
+  defp member(_household_id, %Actor{kind: :job, id: "brain_auto_merge"}), do: :ok
 
   # The queue's workspace's membership (sunna#135): the household's for
   # the house, a succession workspace's roster for its own.
@@ -380,6 +382,25 @@ defmodule Oneiroi.Sunna.Queues do
     end
   end
 
+  @doc """
+  Passes a question to a witness of the house (sunna#178): its resident
+  answerer's alone, while it is open, `assignee` the witness and `note`
+  why it is his decision and what she recommends. He is woken as a
+  question asked of him is (`QuestionWakes`).
+  """
+  def route_question(household_id, task, act, assignee, note, %Actor{} = actor),
+    do:
+      on_task(household_id, actor, %C.RouteQuestion{
+        actor: actor,
+        at: Clock.now(),
+        id: household_id,
+        task: task,
+        act: act,
+        assignee: assignee,
+        note: note,
+        members: Enum.map(QueueReads.members(household_id), & &1.assignee)
+      })
+
   @doc "A note-only move on a task (sunna#159): the owner's or a witness's note, in its history; no layer changes."
   def note_task(household_id, task, note, %Actor{} = actor),
     do:
@@ -439,7 +460,48 @@ defmodule Oneiroi.Sunna.Queues do
         head: attrs[:head],
         return_to: attrs[:return_to],
         withhold: attrs[:withhold] == true,
-        note: attrs[:note]
+        waive_rest: attrs[:waive_rest] == true,
+        note: decision_note(attrs[:outcome], attrs[:note])
+      })
+
+  # A waiver's note may be left out (sunna#180); the record carries one
+  # saying so, as every decision carries its note.
+  defp decision_note("waived", note) do
+    case is_binary(note) and String.trim(note) do
+      text when is_binary(text) and text != "" -> text
+      _blank -> "Waived without a note."
+    end
+  end
+
+  defp decision_note(_outcome, note), do: note
+
+  @doc """
+  Settles a merge's review into staging the platform merged (sunna#182):
+  `sha` the head merged, `gate` the words naming what let it.
+  """
+  def settle_auto_merge(household_id, task, act, sha, gate, %Actor{} = actor),
+    do:
+      on_task(household_id, actor, %C.SettleAutoMerge{
+        actor: actor,
+        at: Clock.now(),
+        id: household_id,
+        task: task,
+        act: act,
+        sha: sha,
+        gate: gate
+      })
+
+  @doc "Records why the platform has not merged a task's pull request into staging yet (sunna#182)."
+  def hold_auto_merge(household_id, task, act, kind, line, %Actor{} = actor),
+    do:
+      on_task(household_id, actor, %C.HoldAutoMerge{
+        actor: actor,
+        at: Clock.now(),
+        id: household_id,
+        task: task,
+        act: act,
+        kind: kind,
+        line: line
       })
 
   @doc """
@@ -620,7 +682,9 @@ defmodule Oneiroi.Sunna.Queues do
     with :ok <- member(household_id, actor),
          :ok <- QueueRestream.ensure(household_id),
          {:ok, events} <- TaskRouter.dispatch_sited(command) do
-      renew_runs(household_id, events)
+      holders = holders(household_id, events)
+      renew_runs(household_id, events, holders)
+      end_decided_runs(events, holders)
       outcome(events)
     end
   end
@@ -634,23 +698,44 @@ defmodule Oneiroi.Sunna.Queues do
   # runs with nothing moving. The block the line itself sets for spent
   # runs is not a new round: the count is what it reports, until the
   # witness gives it back.
-  defp renew_runs(household_id, events) do
+  defp renew_runs(household_id, events, holders) do
     renewed = Enum.flat_map(events, &renewed/1) |> Enum.uniq_by(&elem(&1, 1))
 
-    if renewed != [] do
-      holders = holders(household_id, events)
+    for {task, act, moved} <- renewed, resident_id = holders[act], is_binary(resident_id) do
+      WorkRouter.dispatch_sited(%Commands.RenewActivityRuns{
+        actor: Actor.platform(),
+        at: Clock.now(),
+        id: resident_id,
+        act: act,
+        household: household_id,
+        task: task,
+        moved: moved
+      })
+    end
 
-      for {task, act, moved} <- renewed, resident_id = holders[act], is_binary(resident_id) do
-        WorkRouter.dispatch_sited(%Commands.RenewActivityRuns{
-          actor: Actor.platform(),
-          at: Clock.now(),
-          id: resident_id,
-          act: act,
-          household: household_id,
-          task: task,
-          moved: moved
-        })
-      end
+    :ok
+  end
+
+  # A review decided ends its holder's run on it at once (sunna#170), of
+  # any outcome and wherever the decision is made: the decision is the
+  # whole move. Before, the run went on to the end of the turn that
+  # decided it, the line said it still ran the review, and its reviewer,
+  # refused a finish, blocked it to close the run (task #29, 2026-12-06:
+  # 29.3 left blocked once its layer opened again). A line running
+  # something else is left as it is.
+  defp end_decided_runs(events, holders) do
+    # A waiver is a decision too (sunna#180).
+    for %{__struct__: kind, act: act} <- events,
+        kind in [E.ReviewDecided, E.ReviewWaived],
+        resident_id = holders[act],
+        is_binary(resident_id) do
+      WorkRouter.dispatch_sited(%Commands.EndActivityRun{
+        actor: Actor.platform(),
+        at: Clock.now(),
+        id: resident_id,
+        act: act,
+        moved: true
+      })
     end
 
     :ok
@@ -668,17 +753,24 @@ defmodule Oneiroi.Sunna.Queues do
   defp renewed(%E.ActivitiesReturned{task: t} = e),
     do: Enum.map(List.wrap(e.acts), &{t, &1, "returned to waiting"})
 
+  # The review itself too (sunna#170): a decision of any outcome moves it,
+  # in a run or out of one, and one sent back runs its next round afresh.
   defp renewed(%E.ReviewDecided{task: t} = e),
     do:
-      Enum.map(List.wrap(e.returned), &{t, &1, "thrown back"}) ++
+      [{t, e.act, "decided #{e.outcome}"}] ++
+        Enum.map(List.wrap(e.returned), &{t, &1, "thrown back"}) ++
         Enum.map(List.wrap(e.skipped), &{t, &1, "skipped"})
+
+  # A waived review is moved as a decided one is (sunna#180).
+  defp renewed(%E.ReviewWaived{task: t, act: a}), do: [{t, a, "waived"}]
 
   defp renewed(_event), do: []
 
   # Each activity's resident whose line runs it: hers, or her Claude
   # Code's handoff, which her line runs.
   defp holders(household_id, events) do
-    tasks = events |> Enum.map(&Map.get(&1, :task)) |> Enum.uniq()
+    tasks =
+      events |> Enum.filter(&moves_a_holder?/1) |> Enum.map(&Map.get(&1, :task)) |> Enum.uniq()
 
     for n <- tasks,
         %{layers: layers} <- [QueueReads.task(household_id, n)],
@@ -686,6 +778,11 @@ defmodule Oneiroi.Sunna.Queues do
         into: %{},
         do: {a.act_id, resident_of(a.assignee)}
   end
+
+  # Only a move that renews a count or ends a run needs the task read.
+  defp moves_a_holder?(%E.ReviewDecided{}), do: true
+  defp moves_a_holder?(%E.ReviewWaived{}), do: true
+  defp moves_a_holder?(event), do: renewed(event) != []
 
   defp resident_of(assignee) do
     case Assignee.parse(assignee) do

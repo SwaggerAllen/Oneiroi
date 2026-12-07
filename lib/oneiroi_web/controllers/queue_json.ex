@@ -103,6 +103,24 @@ defmodule OneiroiWeb.QueueJSON do
         description:
           "A release step waiting on main to contain the commit that merged its pull request into staging (sunna#161); the platform alone settles it."
       },
+      waived_by: %Schema{
+        type: :string,
+        nullable: true,
+        description:
+          "The reviewer who waived this review (sunna#180), an assignee string; null when it was not waived. A waived review approves nothing: its approved_pin is null."
+      },
+      waived_from: %Schema{
+        type: :string,
+        nullable: true,
+        description:
+          "The activity whose decision set the standing waiver this review was waived under (sunna#181); null for the reviewer's own waiver."
+      },
+      merge_gate: %Schema{
+        type: :string,
+        nullable: true,
+        description:
+          "On a merge's review into staging, why the platform has not merged its pull request yet (sunna#182, brain#169), in words; null when nothing is held."
+      },
       asks: %Schema{
         type: :string,
         nullable: true,
@@ -112,6 +130,19 @@ defmodule OneiroiWeb.QueueJSON do
         type: :string,
         nullable: true,
         description: "The exact decision a question needs (sunna#157); null otherwise."
+      },
+      routed: %Schema{
+        type: :object,
+        nullable: true,
+        description:
+          "A question its resident answerer passed to a witness (sunna#178): who passed it, her note (why it is his decision, and what she recommends) and when; null otherwise.",
+        additionalProperties: false,
+        required: [:from, :note, :at],
+        properties: %{
+          from: %Schema{type: :string},
+          note: %Schema{type: :string, nullable: true},
+          at: %Schema{type: :string, format: :"date-time"}
+        }
       },
       note: %Schema{type: :string, nullable: true},
       ready_at: %Schema{type: :string, format: :"date-time", nullable: true},

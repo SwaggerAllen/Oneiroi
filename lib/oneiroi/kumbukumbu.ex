@@ -714,6 +714,12 @@ defmodule Oneiroi.Kumbukumbu do
   @spec session_kind(String.t(), String.t()) :: String.t() | nil
   defexport(session_kind(resident_id, key), do: Conversations.session_kind(resident_id, key))
 
+  @doc "Whether a turn of hers began in the session (sunna#172): one captured, or one started and not yet captured."
+  @spec session_started?(String.t(), String.t()) :: boolean()
+  defexport(session_started?(resident_id, key),
+    do: Conversations.session_started?(resident_id, key)
+  )
+
   @doc "A session and its messages in order, under a scope."
   @spec transcript(Oneiroi.Scope.t(), String.t()) ::
           {:ok, Oneiroi.Kumbukumbu.Store.Session.t(), [Oneiroi.Kumbukumbu.Store.Message.t()]}

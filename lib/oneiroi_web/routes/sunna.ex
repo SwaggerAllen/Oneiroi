@@ -113,6 +113,8 @@ defmodule OneiroiWeb.Routes.Sunna do
        :add_free_time_once},
       {:witness, :put, "/residents/:id/schedule/quiet-hours", :ScheduleController,
        :set_quiet_hours},
+      {:witness, :put, "/residents/:id/schedule/work-in-quiet-hours", :ScheduleController,
+       :set_work_in_quiet_hours},
       {:witness, :put, "/residents/:id/schedule/rounds", :ScheduleController, :set_rounds},
       {:witness, :get, "/residents/:id/dates", :ScheduleController, :dates},
       {:witness, :post, "/residents/:id/dates", :ScheduleController, :set_date},

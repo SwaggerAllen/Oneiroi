@@ -10,6 +10,7 @@ defmodule Oneiroi.Sunna.SchedulesTest do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba
   alias Oneiroi.Nisaba.Provider.Fake
+  alias Oneiroi.Repo
   alias Oneiroi.Scope
   alias Oneiroi.Sunna
   alias Oneiroi.Sunna.Firings
@@ -929,5 +930,91 @@ defmodule Oneiroi.Sunna.SchedulesTest do
     # 12:00Z is 01:00 the next day in Auckland.
     assert :ok = AgathosDaimon.set_timezone(ctx.id, "Pacific/Auckland", ctx.actor)
     assert %{day: "2026-10-27", timezone: "Pacific/Auckland"} = Sunna.today(ctx.id)
+  end
+
+  # ---- work in quiet hours (sunna#173) ----
+
+  defp quiet_migration do
+    module = Oneiroi.Repo.Migrations.SunnaWorkQuietHours
+
+    unless Code.ensure_loaded?(module),
+      do: Code.require_file("priv/repo/migrations/20261206000100_sunna_work_quiet_hours.exs")
+
+    module
+  end
+
+  defp work_in_quiet_hours(id), do: Sunna.today(id).work_in_quiet_hours
+
+  test "A4: a resident made after the deploy starts held; every one existing at it reads on, settings row or not",
+       ctx do
+    # Made now, after the deploy: held, with no settings row yet.
+    assert Schedules.settings(ctx.id) == nil
+    assert work_in_quiet_hours(ctx.id) == "held"
+
+    # Another with a settings row from before (her quiet hours set).
+    other = Fixtures.resident!(ctx.witness)
+    :ok = Sunna.set_quiet_hours(other.id, "23:00", "07:00", ctx.actor)
+    assert work_in_quiet_hours(other.id) == "held"
+
+    # As production stood at the deploy: the migration's seed reads both on.
+    Scope.platform(fn -> Repo.query!(quiet_migration().backfill(), []) end)
+    assert work_in_quiet_hours(ctx.id) == "on"
+    assert work_in_quiet_hours(other.id) == "on"
+    assert %{quiet_from: "23:00", quiet_to: "07:00"} = Schedules.settings(other.id)
+
+    # One made after it starts held.
+    later = Fixtures.resident!(ctx.witness)
+    assert work_in_quiet_hours(later.id) == "held"
+  end
+
+  test "A5: her witness sets it, on and held, with his actor and no note; she and everyone else are refused, the check named",
+       ctx do
+    her = Actor.new(:resident, ctx.id, "fake/model")
+
+    assert {:error, %{kind: :sunna_work_quiet_witness_only}} =
+             Sunna.set_work_in_quiet_hours(ctx.id, "on", her)
+
+    assert {:error, %{kind: :sunna_work_quiet_witness_only}} =
+             Sunna.set_work_in_quiet_hours(ctx.id, "on", Actor.platform())
+
+    assert work_in_quiet_hours(ctx.id) == "held"
+
+    assert {:error, %{kind: :sunna_work_quiet_invalid}} =
+             Sunna.set_work_in_quiet_hours(ctx.id, "sometimes", ctx.actor)
+
+    assert :ok = Sunna.set_work_in_quiet_hours(ctx.id, "on", ctx.actor)
+    assert work_in_quiet_hours(ctx.id) == "on"
+    assert :ok = Sunna.set_work_in_quiet_hours(ctx.id, "held", ctx.actor)
+    assert work_in_quiet_hours(ctx.id) == "held"
+    # The same again records nothing.
+    assert :ok = Sunna.set_work_in_quiet_hours(ctx.id, "held", ctx.actor)
+
+    {:ok, events} = Oneiroi.EventStore.read_stream_forward("schedule-" <> ctx.id, 0, 100)
+    witness = ctx.witness.id
+
+    assert [
+             %Sunna.Events.WorkInQuietHoursSet{
+               setting: "on",
+               actor: %{kind: :witness, id: ^witness}
+             },
+             %Sunna.Events.WorkInQuietHoursSet{setting: "held", actor: %{kind: :witness}}
+           ] = for(%{data: %Sunna.Events.WorkInQuietHoursSet{} = e} <- events, do: e)
+  end
+
+  test "A3: with no quiet hours, or a start equal to the end, the setting held holds nothing",
+       ctx do
+    # 08:00 in her zone.
+    assert work_in_quiet_hours(ctx.id) == "held"
+    assert Schedules.quiet_hold_until(ctx.id) == nil
+
+    :ok = Sunna.set_quiet_hours(ctx.id, "08:00", "08:00", ctx.actor)
+    assert Schedules.quiet_hold_until(ctx.id) == nil
+
+    :ok = Sunna.set_quiet_hours(ctx.id, "07:00", "09:30", ctx.actor)
+    assert %DateTime{} = until = Schedules.quiet_hold_until(ctx.id)
+    assert Ticks.now_hhmm(until) == "09:30"
+
+    :ok = Sunna.set_work_in_quiet_hours(ctx.id, "on", ctx.actor)
+    assert Schedules.quiet_hold_until(ctx.id) == nil
   end
 end

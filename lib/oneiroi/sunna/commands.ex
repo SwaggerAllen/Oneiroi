@@ -64,6 +64,11 @@ defmodule Oneiroi.Sunna.Commands do
     use Oneiroi.Command, fields: [:id, :from, :to]
   end
 
+  defmodule SetWorkInQuietHours do
+    # `setting`: "on" or "held" (sunna#173).
+    use Oneiroi.Command, fields: [:id, :setting]
+  end
+
   defmodule SetDate do
     use Oneiroi.Command, fields: [:id, :number, :title, :on, :kind]
   end
@@ -124,7 +129,8 @@ defmodule Oneiroi.Sunna.Commands do
   end
 
   defmodule EndActivityRun do
-    use Oneiroi.Command, fields: [:id, :act, :stopped, :cut, :moved, :stopped_by]
+    use Oneiroi.Command,
+      fields: [:id, :act, :stopped, :cut, :moved, :stopped_by, :touched, :failure]
   end
 
   defmodule ResetWorkRuns do
@@ -150,6 +156,16 @@ defmodule Oneiroi.Sunna.Commands do
   # The witness skips the free-time wait (sunna#76), with a note.
   defmodule SkipCareWait do
     use Oneiroi.Command, fields: [:id], decision: true
+  end
+
+  defmodule HoldForQuiet do
+    # The held step put off to `until`, quiet hours' end (sunna#175, #176).
+    use Oneiroi.Command, fields: [:id, :act, :until]
+  end
+
+  defmodule LiftQuietHold do
+    # The held step found quiet hours not holding (sunna#176).
+    use Oneiroi.Command, fields: [:id, :act]
   end
 
   defmodule RestWork do

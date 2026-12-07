@@ -98,6 +98,7 @@ defmodule Oneiroi.Sunna do
   alias Oneiroi.Sunna.Calendar
   alias Oneiroi.Sunna.ClosingText
   alias Oneiroi.Sunna.Firings
+  alias Oneiroi.Sunna.QueueAutoMerge
   alias Oneiroi.Sunna.QueueReads
   alias Oneiroi.Sunna.QueueRules
   alias Oneiroi.Sunna.Queues
@@ -193,6 +194,12 @@ defmodule Oneiroi.Sunna do
        tag: :bound,
        usage:
          "how many runs one house queue activity may take with nothing moving it (sunna#101; the witness, 2026-11-24: \"20 per work item to stop runaway loops\"): the count starts over whenever a run ends with the activity no longer hers to work, and the witness's give-back resets it; at the bound the line passes that activity by, saying so"},
+      {:work_run_retries, "SUNNA_WORK_RUN_RETRIES",
+       cast: :integer,
+       default: "3",
+       tag: :bound,
+       usage:
+         "how many times the line tries an activity again after the platform failed its run before the run reached her (sunna#172; the witness, 2026-12-06: \"up to three retries before blocking\"): one failure more blocks the activity, the last failure named, for a person to reopen once it is fixed"},
       {:work_retry_seconds, "SUNNA_WORK_RETRY_SECONDS",
        cast: :integer,
        default: "900",
@@ -255,9 +262,26 @@ defmodule Oneiroi.Sunna do
        cast: &__MODULE__.cast_wake/1,
        default: "brain",
        usage:
-         "which wake port implementation answers a check-in or free time (`Oneiroi.Sunna.Wake`): brain, the in-core agent loop, in every build so far"}
+         "which wake port implementation answers a check-in or free time (`Oneiroi.Sunna.Wake`): brain, the in-core agent loop, in every build so far"},
+      {:auto_merge_staging, "SUNNA_AUTO_MERGE_STAGING",
+       cast: &__MODULE__.cast_on_off/1,
+       default: "on",
+       usage:
+         "whether the platform merges a task's pull request into staging once its gate holds (sunna#182, brain#169): on or off. Off is the flow before it exactly: a person merges and the merge watch settles the review (sunna#118)"},
+      {:auto_merge_check_seconds, "SUNNA_AUTO_MERGE_CHECK_SECONDS",
+       cast: :integer,
+       default: "120",
+       tag: :measured,
+       usage:
+         "how often the platform checks again a merge's review into staging whose pull request it has not merged yet, CI's end among what it waits on (sunna#182, brain#169): GitHub tells nothing here, so it asks. Rounded up to whole minutes by the tick that carries it. CI's runs take minutes, so two is soon enough and a rate limit away from trouble"}
     ]
   end
+
+  @doc false
+  def cast_on_off("on"), do: {:ok, true}
+  def cast_on_off("off"), do: {:ok, false}
+  # oneiroi:allow error_site: a config cast's contract is Oneiroi.Config's {:error, message}
+  def cast_on_off(other), do: {:error, "is #{inspect(other)}, expected on or off"}
 
   # The module as an atom rather than an alias, as `Oneiroi.Router` names
   # its application: the brain depends on this system for the dates it
@@ -588,6 +612,57 @@ defmodule Oneiroi.Sunna do
     do: Queues.settle_merge(household_id, task, act, sha, actor, base)
   )
 
+  @doc "Whether the platform merges a task's pull request into staging (sunna#182, `SUNNA_AUTO_MERGE_STAGING`)."
+  @spec queue_auto_merge?() :: boolean()
+  defexport(queue_auto_merge?(), do: Oneiroi.Config.fetch!(:sunna, :auto_merge_staging))
+
+  @doc "How often the platform checks a merge's review into staging again (sunna#182), in seconds."
+  @spec queue_auto_merge_check_seconds() :: pos_integer()
+  defexport(queue_auto_merge_check_seconds(),
+    do: Oneiroi.Config.fetch!(:sunna, :auto_merge_check_seconds)
+  )
+
+  @doc "Every ready or active merge's review into staging of a pull request, across households (sunna#182)."
+  @spec queue_auto_merge_candidates() :: [map()]
+  defexport(queue_auto_merge_candidates(), do: QueueAutoMerge.candidates())
+
+  @doc """
+  A merge's review into staging read against sunna#182's gate (a) and
+  (b): `{:ok, gate}` with the pull request and the pins its approvals
+  hold, `{:held, kind, line}`, or `:none` when it is not one.
+  """
+  @spec queue_auto_merge_gate(String.t(), pos_integer(), String.t()) ::
+          {:ok, map()} | {:held, String.t(), String.t()} | :none
+  defexport(queue_auto_merge_gate(household_id, task, act),
+    do: QueueAutoMerge.gate(household_id, task, act)
+  )
+
+  @doc "Settles a merge's review into staging the platform merged (sunna#182)."
+  @spec queue_settle_auto_merge(
+          String.t(),
+          pos_integer(),
+          String.t(),
+          String.t(),
+          String.t(),
+          Oneiroi.Actor.t()
+        ) :: :ok | {:error, term()}
+  defexport(queue_settle_auto_merge(household_id, task, act, sha, gate, actor),
+    do: Queues.settle_auto_merge(household_id, task, act, sha, gate, actor)
+  )
+
+  @doc "Records why the platform has not merged a task's pull request into staging yet (sunna#182)."
+  @spec queue_hold_auto_merge(
+          String.t(),
+          pos_integer(),
+          String.t(),
+          String.t(),
+          String.t(),
+          Oneiroi.Actor.t()
+        ) :: :ok | {:error, term()}
+  defexport(queue_hold_auto_merge(household_id, task, act, kind, line, actor),
+    do: Queues.hold_auto_merge(household_id, task, act, kind, line, actor)
+  )
+
   @doc "Reviews awaiting their pull request's merge, across households (sunna#118), for the platform's watch."
   @spec queue_awaiting_merge() :: [map()]
   defexport(queue_awaiting_merge(), do: QueueReads.awaiting_merge())
@@ -613,6 +688,23 @@ defmodule Oneiroi.Sunna do
   defexport(queue_add_question(household_id, task, attrs, actor),
     do: Queues.add_question(household_id, task, attrs, actor)
   )
+
+  @doc "Passes a question from its resident answerer to a witness of the house (sunna#178), with her note: why it is his, and what she recommends."
+  @spec queue_route_question(
+          String.t(),
+          pos_integer(),
+          String.t(),
+          String.t() | nil,
+          String.t() | nil,
+          Oneiroi.Actor.t()
+        ) :: :ok | {:error, term()}
+  defexport(queue_route_question(household_id, task, act, assignee, note, actor),
+    do: Queues.route_question(household_id, task, act, assignee, note, actor)
+  )
+
+  @doc "A routed question's route (sunna#178), off its row: who passed it, her note and when; nil otherwise."
+  @spec queue_routed(map()) :: map() | nil
+  defexport(queue_routed(activity), do: QueueReads.routed(activity))
 
   @doc "A note-only move on a task (sunna#159), its owner's or a witness's."
   @spec queue_note_task(String.t(), pos_integer(), String.t(), Oneiroi.Actor.t()) ::
@@ -807,11 +899,34 @@ defmodule Oneiroi.Sunna do
   @spec queue_next_action(String.t(), Oneiroi.Sunna.QueueStore.Task.t()) :: map() | nil
   defexport(queue_next_action(household_id, task), do: QueueReads.next_action(household_id, task))
 
-  @doc "Sets quiet hours from HH:MM to HH:MM (may cross midnight), or both nil to clear."
+  @doc """
+  Sets quiet hours from HH:MM to HH:MM (may cross midnight), or both nil
+  to clear. Her work line is asked at once, and a step of hers held for
+  quiet hours reads them again (sunna#177).
+  """
   @spec set_quiet_hours(String.t(), String.t() | nil, String.t() | nil, Oneiroi.Actor.t()) ::
           :ok | {:error, term()}
   defexport(set_quiet_hours(resident_id, from, to, actor),
-    do: Schedules.set_quiet_hours(resident_id, from, to, actor)
+    do:
+      with(
+        :ok <- Schedules.set_quiet_hours(resident_id, from, to, actor),
+        do: WorkLoop.schedule_changed(resident_id)
+      )
+  )
+
+  @doc """
+  Sets her work in quiet hours (sunna#173), `on` or `held`: her
+  witness's alone, no note. Her work line is asked at once, and a step
+  of hers held for quiet hours reads the setting again (sunna#177).
+  """
+  @spec set_work_in_quiet_hours(String.t(), String.t(), Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(set_work_in_quiet_hours(resident_id, setting, actor),
+    do:
+      with(
+        :ok <- Schedules.set_work_in_quiet_hours(resident_id, setting, actor),
+        do: WorkLoop.schedule_changed(resident_id)
+      )
   )
 
   @doc "Whether the resident's quiet hours hold now, in her zone."

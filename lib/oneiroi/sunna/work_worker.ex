@@ -3,7 +3,14 @@ defmodule Oneiroi.Sunna.WorkWorker do
   The work line's jobs (sunna#33, #86), on the `sunna_work` queue, one
   turn a job so a long run never holds the minute tick: the check that
   starts the next activity, each turn of a run, and the run's closing
-  turn. A turn put off for care is snoozed and tried again.
+  turn. A run's next turn or closing turn is its held step while a hold
+  applies (sunna#175): the same job snoozed, never a second one. Held by
+  her quiet hours (her work in quiet hours held, sunna#173) it is put off
+  to their end, read afresh from her settings each time it runs; held
+  by her free time alone, ten minutes at a time; it goes on only when
+  neither holds. A change to her setting or her quiet hours moves a
+  quiet-held job to now (sunna#177); the uniqueness on the run's
+  conversation and turn keeps it one job throughout.
   """
   use Oneiroi.Worker, queue: :sunna_work, max_attempts: 1
 
@@ -17,15 +24,31 @@ defmodule Oneiroi.Sunna.WorkWorker do
     end
   end
 
-  # A house queue activity's run (sunna#86).
+  # A house queue activity's run (sunna#86). A turn that raises ends its
+  # run then and there, the failure in its words (sunna#172), and raises
+  # on so the job's failure is kept where the operator reads them.
   def run(%{"resident_id" => id, "session_key" => key, "act" => act, "turn" => "wrap"} = a),
-    do: WorkLoop.activity_wrap(id, key, a["household"], a["task"], act)
+    do:
+      guarded(id, key, act, fn ->
+        WorkLoop.activity_wrap(id, key, a["household"], a["task"], act)
+      end)
 
   def run(%{"resident_id" => id, "session_key" => key, "act" => act, "turn" => n} = a),
-    do: WorkLoop.activity_turn(id, key, a["household"], a["task"], act, n)
+    do:
+      guarded(id, key, act, fn ->
+        WorkLoop.activity_turn(id, key, a["household"], a["task"], act, n)
+      end)
 
   # An old item run's job (retired, sunna#102): nothing to do.
   def run(%{"number" => _number}), do: :ok
+
+  defp guarded(id, key, act, turn) do
+    turn.()
+  rescue
+    e ->
+      _ = WorkLoop.turn_crashed(id, key, act, Exception.message(e) |> String.slice(0, 300))
+      reraise e, __STACKTRACE__
+  end
 
   @doc "Asks for a queue check, at most one waiting a resident."
   def enqueue_check(resident_id),

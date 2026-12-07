@@ -637,6 +637,11 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
     assert QueueGuidance.guidance(page, a.("As-built review")) =~ "This is the as-built review"
     assert QueueGuidance.guidance(page, a.("PR review")) == ""
 
+    # A review throwing back nowhere, as hand-edited layers leave one
+    # (the 25.9 crash, 12-06): no guidance, and no raise.
+    loose = a.("Resident behavior review") |> Map.merge(%{throwback: nil, action: nil})
+    assert QueueGuidance.guidance(page, loose) == ""
+
     assert QueueGuidance.guidance(page, a.("Implement with maintained docs")) =~
              "This build carries its documents"
 

@@ -13,10 +13,24 @@ defmodule Oneiroi.Sunna.WorkLoop do
   check at once, and the minute tick checks too, so a loop paused for
   care resumes after it.
 
-  Care outranks work: no work turn starts while a free-time pass is
-  underway; one that would is put off and tried again. The house queue
-  speeds her drafting, never the witness's deciding: the run's note says
-  so, and nothing here acts on the platform.
+  Her hours come before work, two holds read apart, each fresh every time
+  (sunna#174, #175): her quiet hours, while her witness has her work in
+  quiet hours held (sunna#173), and her free time while a pass is live
+  (#75, #96). The check's order is `WorkDecision`'s: a run left behind
+  is ended, a run going on is left, a stopped line waits, then the holds,
+  then the paused queue and the rest of the brakes. A held check starts
+  nothing and rests once, naming every hold that applies. A live run's
+  turn in flight finishes; its next turn or closing turn is the held
+  step, the same job put off (`{:snooze, seconds}`), never a second job:
+  to quiet hours' end while they hold, ten minutes at a time while only
+  her free time does. The stale bound counts only the time not under a
+  quiet hold (#176); the dead-run bound is unchanged. A change to her
+  setting or her quiet hours asks the check at once and moves a
+  quiet-held step's job to now (#177). With the setting on, quiet hours
+  hold nothing and nothing of a hold is recorded (#77).
+
+  The house queue speeds her drafting, never the witness's deciding: the
+  run's note says so, and nothing here acts on the platform.
   """
 
   alias Oneiroi.Actor
@@ -178,11 +192,18 @@ defmodule Oneiroi.Sunna.WorkLoop do
       }
   end
 
-  @doc "The line as both parties read it: what runs, why it rests, and its runs."
+  @doc """
+  The line as both parties read it: what runs, why it rests, and its
+  runs; her work in quiet hours, on or held (sunna#173), and while a step
+  of a live run is held, the words naming every hold that applies
+  (sunna#175), as a rest names them.
+  """
   def line(resident_id) do
     state = Scope.resident(resident_id, fn -> Store.work_line() end)
 
     %{
+      work_in_quiet_hours: Schedules.work_in_quiet_hours_of(Schedules.settings(resident_id)),
+      held: held(resident_id, state),
       # The last run the check ended rather than she (sunna#100).
       cut: cut(state),
       runs_today: runs_today(resident_id, state),
@@ -247,6 +268,11 @@ defmodule Oneiroi.Sunna.WorkLoop do
         _ = rest(resident_id, :care)
         :care
 
+      # Held in her quiet hours (sunna#174): said once, naming every hold.
+      {:rest, {:quiet, _until, _care} = quiet} ->
+        _ = rest(resident_id, quiet)
+        :quiet
+
       {:rest, reason} ->
         rest(resident_id, reason)
 
@@ -277,6 +303,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
       left_behind?: left_behind?(state),
       running?: busy?(state),
       stopped?: stopped?(state),
+      quiet: quiet_words(resident_id),
       care?: care_first?(resident_id),
       house_running?: house_running?(resident_id),
       card: card,
@@ -315,13 +342,27 @@ defmodule Oneiroi.Sunna.WorkLoop do
   # A run whose end was never recorded (sunna#37): its job died (a deploy
   # restart, a crash past its one attempt), so nothing would ever end it
   # and the loop would say it runs forever. Past
-  # `SUNNA_WORK_RUN_STALE_MINUTES` the check ends it, and goes on.
-  defp stalled?(%{running_act: a, running_since: %DateTime{} = since}) when is_binary(a) do
+  # `SUNNA_WORK_RUN_STALE_MINUTES` the check ends it, and goes on. Only
+  # its time not under a quiet hold counts (sunna#176): the held time its
+  # closed holds recorded, and an open hold's time since it began, are
+  # taken off. Time behind care alone still counts.
+  defp stalled?(%{running_act: a, running_since: %DateTime{} = since} = state)
+       when is_binary(a) do
     stale = Config.fetch!(:sunna, :work_run_stale_minutes) * 60
-    DateTime.diff(Clock.now(), since, :second) > stale
+    now = Clock.now()
+    DateTime.diff(now, since, :second) - held_so_far(state, now) > stale
   end
 
   defp stalled?(_state), do: false
+
+  defp held_so_far(state, now) do
+    closed = Map.get(state, :held_seconds) || 0
+
+    case Map.get(state, :held_since) do
+      %DateTime{} = open -> closed + max(DateTime.diff(now, open, :second), 0)
+      nil -> closed
+    end
+  end
 
   # A run the check ends rather than waits on: stalled past the bound
   # (#37), or no job left to carry it (#70, #100).
@@ -372,9 +413,12 @@ defmodule Oneiroi.Sunna.WorkLoop do
            at: Clock.now(),
            id: resident_id,
            act: act,
-           cut: true
+           cut: true,
+           touched: touched?(resident_id),
+           failure: "its turn ended without finishing the run (a restart or a crash)"
          }) do
-      {:ok, [_ended]} ->
+      # The run's end, after its quiet hold's close when one was open (sunna#176).
+      {:ok, [_ | _]} ->
         worker().enqueue_check(resident_id)
         :stalled
 
@@ -511,6 +555,29 @@ defmodule Oneiroi.Sunna.WorkLoop do
 
   defp start_or_pass(resident_id, card), do: start_activity(resident_id, card)
 
+  # Past its retries (sunna#172): how many times the platform failed it,
+  # and the last failure's words; nil while it has retries left.
+  defp failed_out(failures, act, retries) do
+    case Map.get(failures, act) do
+      {n, words} when n > retries -> {n, words}
+      _left -> nil
+    end
+  end
+
+  # The platform failed its runs past the retries (sunna#172): blocked,
+  # the failure named, for a person to reopen once it is fixed; a reopen
+  # starts its count over.
+  defp block_spent(resident_id, %{failed: {n, words}} = card) do
+    Queues.block(
+      card.household,
+      card.task,
+      card.act,
+      "the platform failed #{n} runs of this before any reached its holder (#{n - 1} retries): #{words || "no failure recorded"}. Reopen it once that is fixed",
+      nil,
+      Actor.new(:resident, resident_id)
+    )
+  end
+
   defp block_spent(resident_id, card) do
     bound = Config.fetch!(:sunna, :work_runs_an_activity)
 
@@ -542,7 +609,12 @@ defmodule Oneiroi.Sunna.WorkLoop do
     case Oneiroi.Gaia.resident_household(resident_id) do
       %{id: h} ->
         bound = Config.fetch!(:sunna, :work_runs_an_activity)
-        runs = Scope.resident(resident_id, fn -> Store.work_activity_runs() end)
+        retries = Config.fetch!(:sunna, :work_run_retries)
+
+        {runs, failures} =
+          Scope.resident(resident_id, fn ->
+            {Store.work_activity_runs(), Store.work_activity_failures()}
+          end)
 
         # Hers, and her Claude Code's waiting on her handoff (sunna#117),
         # in the one order (sunna#143): open entries only, a step of hers
@@ -555,14 +627,17 @@ defmodule Oneiroi.Sunna.WorkLoop do
           })
 
         # A question wakes her chat, never her line (sunna#157), and a
-        # release is the platform's to settle (sunna#161): neither is run.
+        # release is the platform's to settle (sunna#161): neither is run;
+        # nor a review approved and awaiting its merge (sunna#171), which
+        # the platform settles too.
         {spent, left} =
           cards
-          |> Enum.reject(&(&1.type in @not_run))
+          |> Enum.reject(&(&1.type in @not_run or settling?(&1)))
           |> Enum.filter(&(&1.assignee == her(resident_id) or handoff?(resident_id, &1)))
           |> QueueReads.queue_order()
           |> Map.fetch!(:scheduled)
-          |> Enum.split_with(&(Map.get(runs, &1.act, 0) >= bound))
+          |> Enum.map(&Map.put(&1, :failed, failed_out(failures, &1.act, retries)))
+          |> Enum.split_with(&(Map.get(runs, &1.act, 0) >= bound or &1.failed != nil))
 
         card = List.first(left)
         {card && Map.put(card, :household, h), Enum.map(spent, &Map.put(&1, :household, h))}
@@ -630,7 +705,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
   """
   def activity_turn(resident_id, key, h, task, act, n) do
     with true <- running_act?(resident_id, act, key),
-         nil <- care_wait(resident_id),
+         nil <- hold_wait(resident_id, act),
          {:ok, left} <- allowance(resident_id),
          true <- n <= Config.fetch!(:sunna, :work_turns),
          _ <- Wakes.run(resident_id, "work", [%{kind: "activity", act: act, task: task, turn: n}]),
@@ -706,16 +781,22 @@ defmodule Oneiroi.Sunna.WorkLoop do
     end
   end
 
-  # Whether the activity is still hers to work: assigned to her and live.
+  # Whether the activity is still hers to work: assigned to her and live,
+  # and not waiting on the platform to settle it (sunna#171).
   defp still_hers?(resident_id, h, task, act) do
     with %{layers: layers} <- QueueReads.task(h, task),
          %{} = a <- Enum.find(List.flatten(layers), &(&1.act_id == act)) do
-      (a.assignee == her(resident_id) and a.view in ["ready", "active"]) or
+      (a.assignee == her(resident_id) and a.view in ["ready", "active"] and not settling?(a)) or
         handoff?(resident_id, a)
     else
       _gone -> false
     end
   end
+
+  # Approved and awaiting its pull request's merge, or a release awaiting
+  # main (sunna#118, #161): the platform's to settle, nobody's to work.
+  defp settling?(a),
+    do: Map.get(a, :awaiting_merge) == true or Map.get(a, :awaiting_release) == true
 
   # Her Claude Code's ready activity not yet handed to it (sunna#117; the
   # witness, 2026-11-27: "the hand off should automatically go through the
@@ -731,7 +812,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
 
   @doc "An activity run's closing turn (sunna#86): she records where it stands with her queue tools; then the run ends and the next check comes."
   def activity_wrap(resident_id, key, _h, task, act) do
-    case running_act?(resident_id, act, key) && care_wait(resident_id) do
+    case running_act?(resident_id, act, key) && hold_wait(resident_id, act) do
       false ->
         :ok
 
@@ -767,7 +848,9 @@ defmodule Oneiroi.Sunna.WorkLoop do
         at: Clock.now(),
         id: resident_id,
         act: act,
-        moved: moved?(resident_id, act)
+        moved: moved?(resident_id, act),
+        touched: touched?(resident_id),
+        failure: failure_words(result)
       })
 
     if waits?(result),
@@ -780,6 +863,47 @@ defmodule Oneiroi.Sunna.WorkLoop do
       {_ok, failed} -> failed
     end
   end
+
+  @doc """
+  A turn of an activity's run raised (sunna#172): the run ends at once,
+  the failure in its words, rather than waiting for the check to find
+  it gone; one that never reached her gives its run back and counts
+  toward the activity's retries. The line checks again after the
+  retry wait.
+  """
+  def turn_crashed(resident_id, key, act, words) do
+    if running_act?(resident_id, act, key) do
+      _ =
+        WorkRouter.dispatch_sited(%Commands.EndActivityRun{
+          actor: @actor,
+          at: Clock.now(),
+          id: resident_id,
+          act: act,
+          moved: moved?(resident_id, act),
+          touched: touched?(resident_id),
+          failure: words
+        })
+
+      worker().enqueue_check(resident_id, Config.fetch!(:sunna, :work_retry_seconds))
+    end
+
+    :ok
+  end
+
+  # Whether the live run reached her (sunna#172): a turn of hers began in
+  # its conversation.
+  defp touched?(resident_id) do
+    case Scope.resident(resident_id, fn -> Store.work_line() end) do
+      %{running_key: key} when is_binary(key) -> Kumbukumbu.session_started?(resident_id, key)
+      _none -> true
+    end
+  end
+
+  # The platform's failure that ended a run, in words (sunna#172).
+  defp failure_words({:error, %{meaning: meaning}}) when is_binary(meaning), do: meaning
+  defp failure_words({:error, %{kind: kind}}), do: to_string(kind)
+  defp failure_words({:error, other}), do: inspect(other, limit: 5)
+  defp failure_words(_ok), do: nil
 
   defp running_act?(resident_id, act, key) do
     match?(
@@ -855,17 +979,122 @@ defmodule Oneiroi.Sunna.WorkLoop do
 
   # ---- care, budget, state ----
 
-  # How long a run's next turn waits for care, or nil when it may go on.
-  # Paused, never restarted (her ask, letter #185: dormant is not
-  # abandoned): the same turn of the same run in the same conversation
-  # runs when care is done. Inside quiet hours it waits until they end;
-  # behind a free-time pass, ten minutes at a time until its planning
-  # turn closes it.
-  # Care first is her free time alone (sunna#77; the witness, 2026-11-19:
-  # "the runs-a-day cap is the brake"): quiet hours guard wakes that want
-  # him, and the queue wants nobody, so they no longer hold it.
-  defp care_wait(resident_id) do
-    if care_first?(resident_id), do: @care_wait, else: nil
+  # How long a run's next turn or closing turn waits, or nil when it may
+  # go on: the held step (sunna#175), paused, never restarted. The same
+  # turn of the same run in the same conversation runs once the holds are
+  # gone, carried by its one job, snoozed: never a second job, never none.
+  # Two holds, each read afresh on every execution, neither lifting the
+  # other:
+  #
+  # - her quiet hours, only while her witness has her work in quiet hours
+  #   held (sunna#173): read from her settings as they stand now, the step
+  #   waits to their end, from now, whether or not her free time also
+  #   holds. The first such wait opens the run's quiet hold; a later one
+  #   records only a moved end (sunna#176).
+  # - her free time while a pass is live (sunna#96): ten minutes at a time
+  #   until its planning turn closes it or it goes quiet.
+  #
+  # An execution that finds quiet hours not holding closes an open quiet
+  # hold first, whatever care then decides (sunna#176). With the setting
+  # on, quiet hours hold nothing (sunna#77: they guard the wakes that
+  # want him, and the queue wants nobody), and nothing of a hold is
+  # recorded.
+  defp hold_wait(resident_id, act) do
+    case Schedules.quiet_hold_until(resident_id) do
+      %DateTime{} = until ->
+        _ = hold_for_quiet(resident_id, act, until)
+        max(DateTime.diff(until, Clock.now(), :second), 1)
+
+      nil ->
+        _ = lift_quiet_hold(resident_id, act)
+        if care_first?(resident_id), do: @care_wait, else: nil
+    end
+  end
+
+  defp hold_for_quiet(resident_id, act, until),
+    do:
+      WorkRouter.dispatch_sited(%Commands.HoldForQuiet{
+        actor: @actor,
+        at: Clock.now(),
+        id: resident_id,
+        act: act,
+        until: DateTime.shift_zone!(until, "Etc/UTC")
+      })
+
+  # Only a line with a hold open dispatches: with the setting on, or no
+  # hold ever opened, the step writes nothing.
+  defp lift_quiet_hold(resident_id, act) do
+    case Scope.resident(resident_id, fn -> Store.work_line() end) do
+      %{held_since: %DateTime{}} ->
+        WorkRouter.dispatch_sited(%Commands.LiftQuietHold{
+          actor: @actor,
+          at: Clock.now(),
+          id: resident_id,
+          act: act
+        })
+
+      _not_held ->
+        :ok
+    end
+  end
+
+  # The quiet hold's end in her zone's words, `HH:MM`, while it holds the
+  # check (sunna#174); nil otherwise.
+  defp quiet_words(resident_id) do
+    case Schedules.quiet_hold_until(resident_id) do
+      %DateTime{} = until -> Ticks.now_hhmm(until)
+      nil -> nil
+    end
+  end
+
+  # A live run's holds, named as a rest names them (sunna#175): its open
+  # quiet hold with the end it waits for, and her free time while a pass
+  # is live. Nil when nothing runs or nothing holds it.
+  defp held(resident_id, %{running_act: act} = state) when is_binary(act) do
+    quiet =
+      case state.held_until do
+        %DateTime{} = until ->
+          zone = Schedules.local_now(resident_id).time_zone
+          until |> DateTime.shift_zone!(zone) |> Ticks.now_hhmm()
+
+        nil ->
+          nil
+      end
+
+    care = care_first?(resident_id)
+
+    cond do
+      quiet -> held_words({:quiet, quiet, care}, quiet, care)
+      care -> held_words(:care, nil, true)
+      true -> nil
+    end
+  end
+
+  defp held(_resident_id, _state), do: nil
+
+  defp held_words(reason, quiet, care),
+    do: %{words: WorkRest.text(reason), quiet_until: quiet, free_time: care}
+
+  @doc """
+  Her work in quiet hours or her quiet hours changed (sunna#177): the
+  loop is asked at once, and a step held for quiet hours has its one job
+  moved to now, to read the settings again (sunna#175). A job already
+  running, or a step held by her free time alone, is left as it is.
+  """
+  def schedule_changed(resident_id) do
+    _ =
+      case Scope.resident(resident_id, fn -> Store.work_line() end) do
+        %{running_key: key, held_since: %DateTime{}} when is_binary(key) ->
+          Scope.resident(resident_id, fn ->
+            Jobs.wake_scheduled(worker(), %{"session_key" => key}, Clock.now())
+          end)
+
+        _not_held ->
+          0
+      end
+
+    worker().enqueue_check(resident_id)
+    :ok
   end
 
   # The free-time passes that hold the line: begun within the window, and
