@@ -21,7 +21,10 @@ destination, opened in place of More under a top bar with its title
 
 **Kinds** opens the kinds page (screen:kinds, seshat#51).
 
-**Notifications** (`Notifications.tsx`, gaia#15), its own page: on
+**Notifications** (Superseded: the current account of notifications is
+`screens/next-settings.md`, its Notifications section; this paragraph is
+the first client's, kept as the record.) (`Notifications.tsx`, gaia#15),
+its own page: on
 this device, whether notifications can be had and how. An iPhone or iPad
 not running from the Home Screen is told to add Oneiroi there first (only
 the Home Screen app may ask); a blocked device and a server with no VAPID
