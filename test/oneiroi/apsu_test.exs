@@ -58,6 +58,22 @@ defmodule Oneiroi.ApsuTest do
     end
   end
 
+  test "the public URL refuses credentials by its own check, naming no part of them" do
+    for bad <- [
+          "https://lily:hunter2-secret@oneiroi.test",
+          "https://lily@oneiroi.test",
+          "https://:hunter2-secret@oneiroi.test",
+          # URI.parse/1 reads a bare @ as no userinfo; it is still no origin.
+          "https://@oneiroi.test"
+        ] do
+      assert {:error, reason} = Apsu.cast_public_url(bad)
+      assert reason =~ "is not an origin"
+      assert reason =~ "credentials"
+      refute reason =~ "lily"
+      refute reason =~ "hunter2-secret"
+    end
+  end
+
   test "Render's generated value, base64 of 32 bytes, derives a stable 64-byte secret" do
     # What `generateValue: true` produces (render.yaml): 44 characters,
     # short of Plug's floor in length and not in entropy.
