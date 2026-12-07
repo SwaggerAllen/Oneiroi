@@ -95,6 +95,38 @@ defmodule Oneiroi.Sunna.Events.Queue do
     use Oneiroi.Event, version: 1, fields: [:id, :task, :act, :sha]
   end
 
+  # A review waived by its assignee (sunna#180): done, approving nothing,
+  # no revision pinned. `by` the assignee who waived it; `from` the
+  # activity whose decision set the standing waiver it came under
+  # (sunna#181), nil for her own waiver; `awaiting` true for a merge's
+  # review that waits on its merge (sunna#118) rather than being done.
+  defmodule ReviewWaived do
+    use Oneiroi.Event,
+      version: 1,
+      decision: true,
+      fields: [:id, :task, :act, :by, :from, :awaiting]
+  end
+
+  # A standing waiver (sunna#181): `by` waives every later review assigned
+  # to her on the task, from the decision on `act`.
+  defmodule WaiverStood do
+    use Oneiroi.Event, version: 1, decision: true, fields: [:id, :task, :act, :by]
+  end
+
+  # The platform merged the task's pull request into staging (sunna#182,
+  # brain#169): `pr` its citation, `sha` the head merged, `gate` the
+  # words naming what let it. The merge's review is settled by it, done.
+  defmodule MergedByPlatform do
+    use Oneiroi.Event, version: 1, fields: [:id, :task, :act, :pr, :sha, :gate]
+  end
+
+  # Why the platform has not merged the task's pull request into staging
+  # yet (sunna#182): `kind` the check that holds it, `line` its words,
+  # recorded only when the line changes.
+  defmodule AutoMergeHeld do
+    use Oneiroi.Event, version: 1, fields: [:id, :task, :act, :kind, :line]
+  end
+
   # A question beside the step that asks it (sunna#157), in that step's
   # layer: `act` the question's own id, `asks` the asking step,
   # `answerer` the member who answers it, `decision` the exact decision

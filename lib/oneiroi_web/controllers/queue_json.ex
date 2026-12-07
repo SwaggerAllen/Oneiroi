@@ -103,6 +103,24 @@ defmodule OneiroiWeb.QueueJSON do
         description:
           "A release step waiting on main to contain the commit that merged its pull request into staging (sunna#161); the platform alone settles it."
       },
+      waived_by: %Schema{
+        type: :string,
+        nullable: true,
+        description:
+          "The reviewer who waived this review (sunna#180), an assignee string; null when it was not waived. A waived review approves nothing: its approved_pin is null."
+      },
+      waived_from: %Schema{
+        type: :string,
+        nullable: true,
+        description:
+          "The activity whose decision set the standing waiver this review was waived under (sunna#181); null for the reviewer's own waiver."
+      },
+      merge_gate: %Schema{
+        type: :string,
+        nullable: true,
+        description:
+          "On a merge's review into staging, why the platform has not merged its pull request yet (sunna#182, brain#169), in words; null when nothing is held."
+      },
       asks: %Schema{
         type: :string,
         nullable: true,

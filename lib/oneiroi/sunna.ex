@@ -98,6 +98,7 @@ defmodule Oneiroi.Sunna do
   alias Oneiroi.Sunna.Calendar
   alias Oneiroi.Sunna.ClosingText
   alias Oneiroi.Sunna.Firings
+  alias Oneiroi.Sunna.QueueAutoMerge
   alias Oneiroi.Sunna.QueueReads
   alias Oneiroi.Sunna.QueueRules
   alias Oneiroi.Sunna.Queues
@@ -261,9 +262,26 @@ defmodule Oneiroi.Sunna do
        cast: &__MODULE__.cast_wake/1,
        default: "brain",
        usage:
-         "which wake port implementation answers a check-in or free time (`Oneiroi.Sunna.Wake`): brain, the in-core agent loop, in every build so far"}
+         "which wake port implementation answers a check-in or free time (`Oneiroi.Sunna.Wake`): brain, the in-core agent loop, in every build so far"},
+      {:auto_merge_staging, "SUNNA_AUTO_MERGE_STAGING",
+       cast: &__MODULE__.cast_on_off/1,
+       default: "on",
+       usage:
+         "whether the platform merges a task's pull request into staging once its gate holds (sunna#182, brain#169): on or off. Off is the flow before it exactly: a person merges and the merge watch settles the review (sunna#118)"},
+      {:auto_merge_check_seconds, "SUNNA_AUTO_MERGE_CHECK_SECONDS",
+       cast: :integer,
+       default: "120",
+       tag: :measured,
+       usage:
+         "how often the platform checks again a merge's review into staging whose pull request it has not merged yet, CI's end among what it waits on (sunna#182, brain#169): GitHub tells nothing here, so it asks. Rounded up to whole minutes by the tick that carries it. CI's runs take minutes, so two is soon enough and a rate limit away from trouble"}
     ]
   end
+
+  @doc false
+  def cast_on_off("on"), do: {:ok, true}
+  def cast_on_off("off"), do: {:ok, false}
+  # oneiroi:allow error_site: a config cast's contract is Oneiroi.Config's {:error, message}
+  def cast_on_off(other), do: {:error, "is #{inspect(other)}, expected on or off"}
 
   # The module as an atom rather than an alias, as `Oneiroi.Router` names
   # its application: the brain depends on this system for the dates it
@@ -592,6 +610,57 @@ defmodule Oneiroi.Sunna do
         ) :: :ok | {:error, term()}
   defexport(queue_settle_merge(household_id, task, act, sha, actor, base \\ nil),
     do: Queues.settle_merge(household_id, task, act, sha, actor, base)
+  )
+
+  @doc "Whether the platform merges a task's pull request into staging (sunna#182, `SUNNA_AUTO_MERGE_STAGING`)."
+  @spec queue_auto_merge?() :: boolean()
+  defexport(queue_auto_merge?(), do: Oneiroi.Config.fetch!(:sunna, :auto_merge_staging))
+
+  @doc "How often the platform checks a merge's review into staging again (sunna#182), in seconds."
+  @spec queue_auto_merge_check_seconds() :: pos_integer()
+  defexport(queue_auto_merge_check_seconds(),
+    do: Oneiroi.Config.fetch!(:sunna, :auto_merge_check_seconds)
+  )
+
+  @doc "Every ready or active merge's review into staging of a pull request, across households (sunna#182)."
+  @spec queue_auto_merge_candidates() :: [map()]
+  defexport(queue_auto_merge_candidates(), do: QueueAutoMerge.candidates())
+
+  @doc """
+  A merge's review into staging read against sunna#182's gate (a) and
+  (b): `{:ok, gate}` with the pull request and the pins its approvals
+  hold, `{:held, kind, line}`, or `:none` when it is not one.
+  """
+  @spec queue_auto_merge_gate(String.t(), pos_integer(), String.t()) ::
+          {:ok, map()} | {:held, String.t(), String.t()} | :none
+  defexport(queue_auto_merge_gate(household_id, task, act),
+    do: QueueAutoMerge.gate(household_id, task, act)
+  )
+
+  @doc "Settles a merge's review into staging the platform merged (sunna#182)."
+  @spec queue_settle_auto_merge(
+          String.t(),
+          pos_integer(),
+          String.t(),
+          String.t(),
+          String.t(),
+          Oneiroi.Actor.t()
+        ) :: :ok | {:error, term()}
+  defexport(queue_settle_auto_merge(household_id, task, act, sha, gate, actor),
+    do: Queues.settle_auto_merge(household_id, task, act, sha, gate, actor)
+  )
+
+  @doc "Records why the platform has not merged a task's pull request into staging yet (sunna#182)."
+  @spec queue_hold_auto_merge(
+          String.t(),
+          pos_integer(),
+          String.t(),
+          String.t(),
+          String.t(),
+          Oneiroi.Actor.t()
+        ) :: :ok | {:error, term()}
+  defexport(queue_hold_auto_merge(household_id, task, act, kind, line, actor),
+    do: Queues.hold_auto_merge(household_id, task, act, kind, line, actor)
   )
 
   @doc "Reviews awaiting their pull request's merge, across households (sunna#118), for the platform's watch."

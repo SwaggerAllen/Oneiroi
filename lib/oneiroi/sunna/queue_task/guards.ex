@@ -13,6 +13,7 @@ defmodule Oneiroi.Sunna.QueueTask.Guards do
   alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.Events.Queue, as: E
   alias Oneiroi.Sunna.QueueGraph, as: G
+  alias Oneiroi.Sunna.QueueRules, as: R
 
   @doc """
   The gated activities a review authorizes (§6.1): in the layer after
@@ -132,4 +133,50 @@ defmodule Oneiroi.Sunna.QueueTask.Guards do
   end
 
   def not_guarding(_s, _task, _act), do: :ok
+
+  @doc """
+  A pull request's review with no merge step after it is the merge
+  (sunna#118): approving it, or waiving it (sunna#180), waits for the
+  merge. A task that still has its merge step keeps it.
+  """
+  @spec merge_awaited?(map(), map(), map()) :: boolean()
+  def merge_awaited?(s, task, review) do
+    i = G.layer_of(task, review.id)
+
+    review.action == "merge" and is_binary(review.artifact) and
+      not Enum.any?(
+        Enum.at(task.layers, i + 1) || [],
+        &(s.acts[&1].type == "merge" and guards?(review, s.acts[&1]))
+      )
+  end
+
+  @doc """
+  Whether a review may be waived (sunna#180): never one in front of a
+  gated activity still to run, which runs only on an approval, and a
+  merge's review that waits on its merge names a pull request first, as
+  its approval does (sunna#140). Each refusal names what it guards.
+  """
+  @spec waivable(map(), map(), map()) :: :ok | {:error, Error.t()}
+  def waivable(s, task, review) do
+    gated = authorized(s, task, review)
+
+    cond do
+      gated != [] ->
+        {:error,
+         Error.new(:sunna_queue_review_required, :sunna_queue_waive_gated,
+           named:
+             "#{review.id} stands in front of #{Enum.join(gated, ", ")}, which runs only on its approval, so it cannot be waived"
+         )}
+
+      merge_awaited?(s, task, review) and not R.pr_citation?(review.artifact) ->
+        {:error,
+         Error.new(:sunna_queue_pr_required, :sunna_queue_waive_not_a_pr,
+           named:
+             "#{review.id} lets a pull request merge, and #{review.artifact} is not one; attach it first"
+         )}
+
+      true ->
+        :ok
+    end
+  end
 end

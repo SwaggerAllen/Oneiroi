@@ -35,6 +35,8 @@ defmodule Oneiroi.Sunna.Queues do
   # The platform's merge watch (sunna#118), settling a review by what
   # GitHub says, and a release by what main contains (sunna#161).
   defp member(_household_id, %Actor{kind: :job, id: "brain_merge_watch"}), do: :ok
+  # The platform's merge of a task's pull request into staging (sunna#182).
+  defp member(_household_id, %Actor{kind: :job, id: "brain_auto_merge"}), do: :ok
 
   # The queue's workspace's membership (sunna#135): the household's for
   # the house, a succession workspace's roster for its own.
@@ -439,7 +441,48 @@ defmodule Oneiroi.Sunna.Queues do
         head: attrs[:head],
         return_to: attrs[:return_to],
         withhold: attrs[:withhold] == true,
-        note: attrs[:note]
+        waive_rest: attrs[:waive_rest] == true,
+        note: decision_note(attrs[:outcome], attrs[:note])
+      })
+
+  # A waiver's note may be left out (sunna#180); the record carries one
+  # saying so, as every decision carries its note.
+  defp decision_note("waived", note) do
+    case is_binary(note) and String.trim(note) do
+      text when is_binary(text) and text != "" -> text
+      _blank -> "Waived without a note."
+    end
+  end
+
+  defp decision_note(_outcome, note), do: note
+
+  @doc """
+  Settles a merge's review into staging the platform merged (sunna#182):
+  `sha` the head merged, `gate` the words naming what let it.
+  """
+  def settle_auto_merge(household_id, task, act, sha, gate, %Actor{} = actor),
+    do:
+      on_task(household_id, actor, %C.SettleAutoMerge{
+        actor: actor,
+        at: Clock.now(),
+        id: household_id,
+        task: task,
+        act: act,
+        sha: sha,
+        gate: gate
+      })
+
+  @doc "Records why the platform has not merged a task's pull request into staging yet (sunna#182)."
+  def hold_auto_merge(household_id, task, act, kind, line, %Actor{} = actor),
+    do:
+      on_task(household_id, actor, %C.HoldAutoMerge{
+        actor: actor,
+        at: Clock.now(),
+        id: household_id,
+        task: task,
+        act: act,
+        kind: kind,
+        line: line
       })
 
   @doc """
@@ -662,7 +705,9 @@ defmodule Oneiroi.Sunna.Queues do
   # 29.3 left blocked once its layer opened again). A line running
   # something else is left as it is.
   defp end_decided_runs(events, holders) do
-    for %E.ReviewDecided{act: act} <- events,
+    # A waiver is a decision too (sunna#180).
+    for %{__struct__: kind, act: act} <- events,
+        kind in [E.ReviewDecided, E.ReviewWaived],
         resident_id = holders[act],
         is_binary(resident_id) do
       WorkRouter.dispatch_sited(%Commands.EndActivityRun{
@@ -697,6 +742,9 @@ defmodule Oneiroi.Sunna.Queues do
         Enum.map(List.wrap(e.returned), &{t, &1, "thrown back"}) ++
         Enum.map(List.wrap(e.skipped), &{t, &1, "skipped"})
 
+  # A waived review is moved as a decided one is (sunna#180).
+  defp renewed(%E.ReviewWaived{task: t, act: a}), do: [{t, a, "waived"}]
+
   defp renewed(_event), do: []
 
   # Each activity's resident whose line runs it: hers, or her Claude
@@ -714,6 +762,7 @@ defmodule Oneiroi.Sunna.Queues do
 
   # Only a move that renews a count or ends a run needs the task read.
   defp moves_a_holder?(%E.ReviewDecided{}), do: true
+  defp moves_a_holder?(%E.ReviewWaived{}), do: true
   defp moves_a_holder?(event), do: renewed(event) != []
 
   defp resident_of(assignee) do
