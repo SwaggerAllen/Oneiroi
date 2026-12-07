@@ -3,9 +3,9 @@ import { Field, Said } from '../settings/common';
 import * as css from '../settings/settings.css';
 import { useAction } from '../state/useAction';
 import { useQueueSpace } from './queueSpace';
-import { isPrCitation, mergeWait } from './queueText';
+import { isPrCitation, mergeWait, type Names } from './queueText';
 
-type Review = { act_id: string; artifact: string | null; awaiting_merge?: boolean; status: string; type: string; action: string | null };
+type Review = { act_id: string; artifact: string | null; awaiting_merge?: boolean; waived_by?: string | null; status: string; type: string; action: string | null };
 
 /**
  * A pull request attached to a merge's review (sunna#139): in place of
@@ -44,9 +44,9 @@ export function AttachPr({ task, a }: { task: number; a: Review }) {
   );
 }
 
-/** An approved merge's review waiting (sunna#118, #140): the line, and the attach right there when it can't see what it waits for. */
-export function MergeWaiting({ task, a }: { task: number; a: Review }) {
-  const line = mergeWait(a);
+/** An approved (or waived, sunna#180) merge's review waiting (sunna#118, #140): the line, and the attach right there when it can't see what it waits for. */
+export function MergeWaiting({ task, a, names }: { task: number; a: Review; names?: Names }) {
+  const line = mergeWait(a, names);
   if (!line) return null;
   return (
     <div className={css.column}>

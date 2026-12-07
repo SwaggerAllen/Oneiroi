@@ -184,6 +184,9 @@ export const card = (taskN: number, title: string, assignee: string, view: Queue
   handed_off: false,
   awaiting_merge: false,
   awaiting_release: false,
+  merge_gate: null,
+  waived_by: null,
+  waived_from: null,
   asks: null,
   decision: null,
   note: null,
@@ -255,6 +258,9 @@ export const activity = (layer: number, extra: Partial<QueueActivity> = {}): Que
   handed_off: false,
   awaiting_merge: false,
   awaiting_release: false,
+  merge_gate: null,
+  waived_by: null,
+  waived_from: null,
   asks: null,
   decision: null,
   result: null,
@@ -275,6 +281,23 @@ export const taskPage: QueueTaskPage = {
   history: [
     { act_id: '1.1', what: 'done', outcome: 'done', pin: 'abc1234', note: 'First full draft.', actor_kind: 'resident', actor_id: 'r1', at: '2026-11-29T10:00:00Z' },
     { act_id: null, what: 'opened', outcome: null, pin: null, note: null, actor_kind: 'witness', actor_id: 'a1', at: '2026-11-20T10:00:00Z' },
+  ],
+};
+
+/** A review waived, not approved (sunna#180, #181), and a merge's review the platform holds (sunna#182). */
+export const waivedTaskPage: QueueTaskPage = {
+  ...taskPage,
+  task: { ...taskPage.task, open_layer: 2 },
+  layers: [
+    [activity(0)],
+    [activity(1, { assignee: 'resident:r1', status: 'done', view: 'done', waived_by: 'resident:r1', waived_from: '1.1' })],
+    [activity(2, { act_id: '1.3', name: 'PR review', type: 'review', assignee: 'resident:r2', status: 'active', view: 'active', action: 'merge', destination: 'staging', artifact: 'github:pr/201', merge_gate: 'Waiting on CI: 2 pending, 0 failed.' })],
+  ],
+  history: [
+    { act_id: '1.3', what: 'auto-merge held', outcome: 'ci_pending', pin: null, note: 'Waiting on CI: 2 pending, 0 failed.', actor_kind: 'platform', actor_id: null, at: '2026-11-29T12:00:00Z' },
+    { act_id: '1.2', what: 'waived', outcome: 'waived', pin: null, note: 'Waived under the standing waiver from 1.1.', actor_kind: 'resident', actor_id: 'r1', at: '2026-11-29T11:00:00Z' },
+    { act_id: '1.1', what: 'standing waiver', outcome: 'resident:r1', pin: null, note: 'Lily waives her later reviews on this task.', actor_kind: 'resident', actor_id: 'r1', at: '2026-11-29T10:00:00Z' },
+    ...taskPage.history,
   ],
 };
 

@@ -8,7 +8,7 @@ import { Markdown } from '../chat/Markdown';
 import { DOC_CONTEXT } from '../live/notices';
 import * as css from '../settings/settings.css';
 import { HOUSE, thread as houseThreadKey, when } from './keys';
-import { actName, mergeWait, pinOf, placeOf, postKind, returnTargets, roleChoices, unpinned, wantsPr, withMd, type Place } from './queueText';
+import { actName, mergeGate, mergeWait, pinOf, placeOf, postKind, returnTargets, roleChoices, unpinned, wantsPr, withMd, type Names, type Place } from './queueText';
 import { AttachPr, MergeWaiting } from './AttachPr';
 import * as w from './work.css';
 import { useHouseLive, useWorkNav, workPath } from './workRoutes';
@@ -261,8 +261,9 @@ export function ThreadBar({ citation }: { citation: string }) {
 
 /**
  * A review of this document open for you (the existing decide route):
- * a note, then Approve, Ask for changes or Decline. A refusal goes back
- * to the template's throwback.
+ * a note, then Approve, Waive (sunna#180), Ask for changes or Decline,
+ * with Approve and Waive able to waive her later reviews on the task too
+ * (sunna#181). A refusal goes back to the template's throwback.
  */
 function ReviewControls({ context, overview }: { context: DocumentContext; overview?: QueueOverview }) {
   const r = context.review!;
@@ -277,28 +278,42 @@ function ReviewControls({ context, overview }: { context: DocumentContext; overv
   const returnTo = back ?? targets.initial;
   // A refusal is sent only when it can go somewhere: the server would refuse one that cannot.
   const mayRefuse = !!r.throwback || !!returnTo;
-  // An approval names the revision it approved, its pin (sunna#110): the one this screen shows.
-  const decide = (outcome: 'approved' | 'changes' | 'declined') =>
+  // Her later reviews on the task waived with this one (sunna#181): sent with Approve or Waive alone.
+  const [rest, setRest] = useState(false);
+  // An approval names the revision it approved, its pin (sunna#110): the one this screen shows. A waiver approves nothing, so names none (sunna#180).
+  const decide = (outcome: 'approved' | 'waived' | 'changes' | 'declined') =>
     void decision.run(() =>
       api
-        .queueMove(r.task, r.act, 'decide', { outcome, note, pin: context.revision ?? undefined, return_to: outcome === 'approved' || r.throwback ? undefined : (returnTo ?? undefined) })
+        .queueMove(
+          r.task,
+          r.act,
+          'decide',
+          outcome === 'waived'
+            ? { outcome, note, waive_rest: rest || undefined }
+            : { outcome, note, pin: context.revision ?? undefined, return_to: outcome === 'approved' || r.throwback ? undefined : (returnTo ?? undefined), waive_rest: outcome === 'approved' && rest ? true : undefined },
+        )
         .then(() => setNote('')),
     );
   const task = overview?.tasks.find((t) => t.number === r.task);
+  const names: Names = overview ? { ...Object.fromEntries(overview.members.map((m) => [m.assignee, m.name])), [overview.me]: 'you' } : {};
   const [open, setOpen] = useState(false);
   // A merge's review naming no pull request is refused an approval (sunna#140); one approved waits on its merge (sunna#118).
   const noPr = wantsPr(r) && !r.awaiting_merge;
-  const waiting = mergeWait(r);
+  const waiting = mergeWait(r, names);
+  const gate = mergeGate(r);
   const line = (
     <span className={w.reviewLine}>
       {actName(r)} is yours · {waiting ?? r.view}
       {task ? ` · task #${task.number}` : ''}
     </span>
   );
+  // Why the platform has not merged its pull request yet (sunna#182).
+  const gateLine = gate && <span className={w.meta}>{gate}</span>;
   if (!open)
     return (
       <div className={w.top}>
         {line}
+        {gateLine}
         <button type="button" className={css.primary} onClick={() => setOpen(true)}>
           Review
         </button>
@@ -307,6 +322,7 @@ function ReviewControls({ context, overview }: { context: DocumentContext; overv
   return (
     <div className={css.column}>
       {line}
+      {gateLine}
       {r.action && (
         <span className={w.meta}>
           Approving lets {r.action}
@@ -320,7 +336,7 @@ function ReviewControls({ context, overview }: { context: DocumentContext; overv
             ? 'The revision shown here could not be read, so it cannot be approved from this screen; ask for changes or decline, or try again.'
             : null}
       </span>
-      {waiting && <MergeWaiting task={r.task} a={{ ...r, act_id: r.act }} />}
+      {waiting && <MergeWaiting task={r.task} a={{ ...r, act_id: r.act }} names={names} />}
       {noPr && (
         <>
           <span className={css.refused}>It names no pull request, so it cannot be approved yet: attach the PR first.</span>
@@ -341,9 +357,16 @@ function ReviewControls({ context, overview }: { context: DocumentContext; overv
         </label>
       )}
       {!mayRefuse && !page.isPending && <span className={w.meta}>Nothing comes before it in the task, so it cannot be sent back.</span>}
+      <label className={css.check}>
+        <input type="checkbox" checked={rest} onChange={(e) => setRest(e.target.checked)} /> and waive my later reviews on this task
+      </label>
       <div className={css.row}>
         <button type="button" className={css.primary} disabled={decision.busy || !note.trim() || (!!r.artifact && !context.revision) || wantsPr(r)} onClick={() => decide('approved')}>
           Approve
+        </button>
+        {/* A waiver approves nothing and needs no note (sunna#180). */}
+        <button type="button" className={css.secondary} disabled={decision.busy || !!r.awaiting_merge} onClick={() => decide('waived')}>
+          Waive
         </button>
         <button type="button" className={css.secondary} disabled={decision.busy || !note.trim() || !mayRefuse} onClick={() => decide('changes')}>
           Ask for changes
