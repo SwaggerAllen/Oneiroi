@@ -28,7 +28,8 @@ defmodule OneiroiWeb.Endpoint do
   ]
 
   # The streamed conversation (spec §5). Origin is checked against the
-  # endpoint's own host by default, which is the socket's CSRF defence;
+  # endpoint's accepted origins (apsu#60, the `check_origin` the
+  # application starts the endpoint with), the socket's CSRF defence;
   # the principal comes from a `token` param (`OneiroiWeb.UserSocket`).
   socket "/socket", OneiroiWeb.UserSocket, websocket: true, longpoll: false
 

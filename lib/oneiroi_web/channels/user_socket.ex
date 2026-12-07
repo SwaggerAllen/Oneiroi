@@ -5,8 +5,11 @@ defmodule OneiroiWeb.UserSocket do
   client, or an API token for a script. The cookie is not read here on
   purpose: Phoenix's session on a socket wants a CSRF token this app
   does not keep (its CSRF defence is the Origin check, `systems/gaia.md`
-  #5), and `check_origin`, on by default against the endpoint's own
-  host, is the socket's equivalent.
+  #5), and `check_origin` is the socket's equivalent: an upgrade's
+  Origin, compared on scheme, host and port, must be one of the
+  endpoint's accepted origins (apsu#60, set on the endpoint at boot by
+  `Oneiroi.Application`), and one with no Origin, a script's, is
+  admitted on its token.
   """
   use Phoenix.Socket
 

@@ -46,6 +46,12 @@ defmodule Oneiroi.ApsuTest do
     assert {:ok, [scheme: "https", host: "oneiroi.test", port: 443]} =
              Apsu.cast_public_url("https://oneiroi.test/")
 
+    # The new host reads as RENDER_EXTERNAL_URL would carry it on a
+    # service answering there (apsu#60's override reads it strictly,
+    # `Oneiroi.Apsu.OriginsTest`).
+    assert {:ok, [scheme: "https", host: "oneiroi.ai", port: 443]} =
+             Apsu.cast_public_url("https://oneiroi.ai")
+
     for bad <- [
           "oneiroi.onrender.com",
           "https://oneiroi.test/v1",

@@ -90,11 +90,19 @@ defmodule Oneiroi.Application do
       # The one unwrap in the tree today: the secret is declared
       # `secret: true`, and reaching its contents is a word a reviewer sees.
       secret_key_base: Secret.unwrap(Config.fetch!(:apsu, :secret_key_base)),
-      # The origin the endpoint answers as. Without this line Phoenix
-      # keeps its default localhost and the Origin check holds a browser
-      # to the listener's name, which production did for a day (the
-      # `public_url` declaration in Oneiroi.Apsu has the measurement).
-      url: Config.fetch!(:apsu, :public_url),
+      # The origin the endpoint answers as, its primary (apsu#60). Without
+      # this line Phoenix keeps its default localhost and the Origin check
+      # holds a browser to the listener's name, which production did for a
+      # day (the `public_url` declaration in Oneiroi.Apsu has the
+      # measurement). Reading it also checks the accepted list against
+      # the primary, so a list repeating it stops the boot.
+      url: Oneiroi.Apsu.endpoint_url!(),
+      # The socket's CSRF defence: an upgrade's Origin, compared on
+      # scheme, host and port, must be one of the accepted origins
+      # (apsu#60, brain#6); Phoenix passes one with no Origin, a script's,
+      # on its token. A build's own config may lay `check_origin: false`
+      # over this (config/dev.exs), as it lays every endpoint key.
+      check_origin: {Oneiroi.Apsu, :accepted_origin?, []},
       http: [ip: {0, 0, 0, 0}, port: Config.fetch!(:apsu, :http_port)]
     ]
 

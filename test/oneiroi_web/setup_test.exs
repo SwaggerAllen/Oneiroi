@@ -24,6 +24,22 @@ defmodule OneiroiWeb.SetupTest do
     refute body =~ "__ONEIROI_URL__"
   end
 
+  # apsu#61: what the platform hands out names its primary, whichever
+  # accepted origin the script was fetched from.
+  test "a bootstrap fetched from a listed origin carries the primary" do
+    configure(%{{:apsu, :also_accept_origins} => ["https://oneiroi.ai"]})
+    assert Oneiroi.Apsu.primary_origin() == OneiroiWeb.Endpoint.url()
+
+    body =
+      build_conn()
+      |> put_req_header("origin", "https://oneiroi.ai")
+      |> get("/setup.sh")
+      |> response(200)
+
+    assert body =~ ~s(URL="${ONEIROI_URL:-#{Oneiroi.Apsu.primary_origin()}}")
+    refute body =~ "oneiroi.ai"
+  end
+
   test "the kit holds the plugin, its marketplace, the reader and the bootstrap, executable where they run",
        ctx do
     names = kit!(ctx.root)

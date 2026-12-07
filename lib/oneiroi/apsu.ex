@@ -19,6 +19,7 @@ defmodule Oneiroi.Apsu do
   alias Oneiroi.Apsu.Health
   alias Oneiroi.Apsu.Notices
   alias Oneiroi.Apsu.OpsActions
+  alias Oneiroi.Apsu.Origins
   alias Oneiroi.Apsu.Queue
   alias Oneiroi.Apsu.SpanReads
   alias Oneiroi.Apsu.Spans
@@ -95,7 +96,20 @@ defmodule Oneiroi.Apsu do
        cast: &__MODULE__.cast_public_url/1,
        external: true,
        usage:
-         "the origin the endpoint answers as (its url: at boot), which every browser mutation's Origin is checked against"},
+         "the origin the endpoint answers as (its url: at boot), which every browser mutation's Origin is checked against, while APSU_PUBLIC_URL is unset (apsu#60)"},
+      # The endpoint's primary and the origins it accepts beside it
+      # (apsu#60, `Oneiroi.Apsu.Origins`): both unset is the one origin
+      # above, exactly as before they existed.
+      {:primary_url, "APSU_PUBLIC_URL",
+       cast: &Origins.cast_primary/1,
+       required: false,
+       usage:
+         "the endpoint's primary origin (apsu#60), set before RENDER_EXTERNAL_URL: what it answers as and hands out (its url:, the setup script's address, the payment provider's fallback return); an exact https origin, refused at boot otherwise; it is accepted, and so trusted with every browser mutation and the socket; unset or empty, RENDER_EXTERNAL_URL is the primary"},
+      {:also_accept_origins, "APSU_ALSO_ACCEPT_ORIGINS",
+       cast: &Origins.cast_also/1,
+       required: false,
+       usage:
+         "origins the endpoint accepts beside its primary (apsu#60), comma-separated, at most 8 of at most 256 characters each, each an exact https origin; every entry is trusted exactly as the primary is, with every browser mutation and the socket; a malformed, blank or duplicate entry, or the primary repeated, is refused at boot; unset or empty, the primary alone"},
       {:secret_key_base, "APSU_SECRET_KEY_BASE",
        cast: &__MODULE__.cast_secret_key_base/1,
        secret: true,
@@ -365,6 +379,22 @@ defmodule Oneiroi.Apsu do
       entries -> [{Oban.Plugins.Cron, crontab: entries}, lifeline]
     end
   end
+
+  @doc "The endpoint's primary origin (apsu#60): what it answers as and hands out."
+  @spec primary_origin() :: String.t()
+  defexport(primary_origin(), do: Origins.primary())
+
+  @doc "The origins the endpoint accepts (apsu#60): the primary first, then the list."
+  @spec accepted_origins() :: [String.t()]
+  defexport(accepted_origins(), do: Origins.accepted())
+
+  @doc "Whether an origin is exactly one the endpoint accepts (apsu#60): an `Origin` header as it arrived, or the URI the socket parsed it into; the socket's `check_origin`."
+  @spec accepted_origin?(String.t() | URI.t() | nil) :: boolean()
+  defexport(accepted_origin?(origin), do: Origins.accepted?(origin))
+
+  @doc "The endpoint's `url:` from the primary, after the boot check of the list against it (apsu#60)."
+  @spec endpoint_url!() :: keyword()
+  defexport(endpoint_url!(), do: Origins.endpoint_url!())
 
   @doc "Every stream name a change notice can carry (apsu#46), for the client's table held to it."
   @spec notice_streams() :: [String.t()]
