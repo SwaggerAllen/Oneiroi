@@ -1218,6 +1218,8 @@ export const api = {
   work: (residentId: string) => call<WorkLine>('GET', `/v1/residents/${residentId}/work`),
   /** How many runs her line may hold at once (sunna#162): the witness's alone, refused above the platform's ceiling or her household's M. */
   setWorkParallel: (residentId: string, n: number, note: string) => call<void>('PUT', `/v1/residents/${residentId}/work/parallel`, { n, note }),
+  // A house's own ceiling on N (sunna#179): a witness of the household's; null clears it.
+  setHouseParallel: (householdId: string, runs: number | null, note: string) => call<void>('PUT', `/v1/households/${householdId}/work/parallel`, { runs, note }),
   needsYou: (residentId: string) => call<NeedsYouEntry[]>('GET', `/v1/residents/${residentId}/needs_you`),
   waitingOnHer: (residentId: string) => call<WaitingOnHerEntry[]>('GET', `/v1/residents/${residentId}/waiting_on_her`),
   // Her theme (seshat#56): the witness's three seeds in THEME.md, and her proposals.

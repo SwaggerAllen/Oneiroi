@@ -1875,16 +1875,22 @@ export interface WaitingOnHerEntry {
   title: string;
 }
 
-/** Her N and its limits (sunna#162). */
+/** Her N and its limits (sunna#162, #179). */
 export interface WorkParallel {
-  /** The platform's ceiling on N (SUNNA_WORK_PARALLEL_RUNS). */
+  /** The ceiling on N in force: her house's own when its witness set one, else the platform's default (sunna#179). */
   ceiling: number;
+  /** Her house's own ceiling on N, its witness's (sunna#179); null when unset, and the platform's default holds. */
+  house_ceiling: number | null;
+  /** The most a house's own ceiling may be (SUNNA_WORK_PARALLEL_RUNS_HOUSE_MAX, sunna#179). */
+  house_max: number;
   /** The household's live runs now, across its residents. */
   household_live: number;
   /** Her household's M, set by billing; null when unset. */
   m: number | null;
   /** Her N: how many of her activities run at once, the witness's (sunna#162). */
   n: number;
+  /** The platform's default ceiling on N (SUNNA_WORK_PARALLEL_RUNS). */
+  platform_ceiling: number;
 }
 
 /** A resident's work line (sunna#33, #86): what runs on it from the house queue, why it rests, and its runs. The old queue's items are retired (sunna#102). */

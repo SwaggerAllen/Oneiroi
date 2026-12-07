@@ -325,21 +325,32 @@ defmodule Oneiroi.Sunna.Projectors.Work do
           )
         )
 
-      upsert(
-        repo,
-        resident_id,
-        [
-          running_act: oldest && oldest.act,
-          running_task: oldest && oldest.task,
-          running_household: oldest && oldest.household,
-          running_key: oldest && oldest.key,
-          running_since: oldest && oldest.since,
-          held_since: oldest && oldest.held_since,
-          held_until: oldest && oldest.held_until
-        ] ++ if(oldest, do: [held_seconds: oldest.held_seconds || 0], else: [])
-      )
+      upsert(repo, resident_id, mirror(oldest))
     end)
   end
+
+  defp mirror(nil),
+    do: [
+      running_act: nil,
+      running_task: nil,
+      running_household: nil,
+      running_key: nil,
+      running_since: nil,
+      held_since: nil,
+      held_until: nil
+    ]
+
+  defp mirror(%WorkRun{} = run),
+    do: [
+      running_act: run.act,
+      running_task: run.task,
+      running_household: run.household,
+      running_key: run.key,
+      running_since: run.since,
+      held_since: run.held_since,
+      held_until: run.held_until,
+      held_seconds: run.held_seconds || 0
+    ]
 
   defp held(multi, e, updates) do
     Multi.update_all(

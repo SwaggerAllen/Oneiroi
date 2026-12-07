@@ -17,7 +17,7 @@ import { queueApi, queueKey, QueueSpaceContext, useQueueSpace } from './queueSpa
 import { HOUSE_SPACE, useWorkspaceLive, type Space } from './space';
 import { parseWorkPath, useHouseLive, useWorkNav, workPath } from './workRoutes';
 import { settingsKey } from '../settings/keys';
-import { overrunLine, parallelLine, parallelOk } from '../settings/logic';
+import { houseCeilingLine, houseCeilingOk, overrunLine, parallelLine, parallelOk } from '../settings/logic';
 import { useAction } from '../state/useAction';
 import { usePagePath } from '../state/nav';
 
@@ -88,7 +88,7 @@ function WorkPages({ path: given }: { path?: string }) {
  * Your move and later are said on each row, never sections of their own.
  */
 function TaskList({ overview: q, names }: { overview: QueueOverview; names: Names }) {
-  const { key: QUEUE, api: qa } = useQueueSpace();
+  const { key: QUEUE, api: qa, space } = useQueueSpace();
   const nav = useWorkNav();
   const cards = useQuery({ queryKey: [...QUEUE, 'activities', 'anyone'], queryFn: () => qa.queueActivities({ who: 'anyone' }) });
   const [whose, setWhose] = useState<string>('all');
@@ -128,7 +128,7 @@ function TaskList({ overview: q, names }: { overview: QueueOverview; names: Name
         </select>
       </div>
       <QueueSwitch overview={q} />
-      {whose.startsWith('resident:') && <LineStatus residentId={whose.slice('resident:'.length)} name={nameOf(names, whose)} witness={q.me.startsWith('witness:')} />}
+      {whose.startsWith('resident:') && <LineStatus residentId={whose.slice('resident:'.length)} name={nameOf(names, whose)} witness={q.me.startsWith('witness:')} householdId={space.kind === 'house' ? q.household_id : null} />}
       {cards.isPending && <p className={css.note}>Reading…</p>}
       {cards.data && <Backlog overview={q} names={names} cards={cards.data} whose={whose} project={project} />}
       <Templates overview={q} />
@@ -188,7 +188,7 @@ function QueueSwitch({ overview: q }: { overview: QueueOverview }) {
  * (sunna#162); and an overrun past the cap as recorded (sunna#166). From
  * a server before these, the one run its `running_*` fields name.
  */
-export function LineStatus({ residentId, name, witness }: { residentId: string; name: string; witness: boolean }) {
+export function LineStatus({ residentId, name, witness, householdId = null }: { residentId: string; name: string; witness: boolean; householdId?: string | null }) {
   const line = useQuery({ queryKey: settingsKey(residentId, 'work'), queryFn: () => api.work(residentId), refetchOnWindowFocus: true });
   const [note, setNote] = useDraft(draftKey(residentId, 'work-ahead'));
   const act = useAct();
@@ -220,7 +220,7 @@ export function LineStatus({ residentId, name, witness }: { residentId: string; 
       )}
       <p className={css.note}>{q.work_in_quiet_hours === 'on' ? 'Work in quiet hours: on.' : 'Work in quiet hours: held.'}</p>
       {over && <p className={css.note}>{over}</p>}
-      {q.parallel && <Parallel key={q.parallel.n} residentId={residentId} parallel={q.parallel} witness={witness} />}
+      {q.parallel && <Parallel key={`${q.parallel.n}/${q.parallel.ceiling}`} residentId={residentId} parallel={q.parallel} witness={witness} householdId={householdId} />}
       {witness && waiting && (
         <div className={w.segmented} role="group" aria-label="Work ahead of free time">
           <input className={w.select} aria-label="Why work goes ahead (she reads it)" placeholder="Why work goes ahead (she reads it)" value={note} onChange={(e) => setNote(e.target.value)} />
@@ -245,12 +245,15 @@ export function LineStatus({ residentId, name, witness }: { residentId: string; 
 }
 
 /**
- * How many runs her line may hold at once (sunna#162): her N, the
- * platform's ceiling and her household's M, for anyone; a witness sets N
- * with a note. An N above the ceiling or M is the server's to refuse, and
- * its refusal is shown as it says it.
+ * How many runs her line may hold at once (sunna#162): her N, the ceiling
+ * in force on it (the house's own, or the platform's default, sunna#179)
+ * and her household's M, for anyone; a witness sets N with a note, its
+ * field's maximum the ceiling in force. An N above the ceiling or M is the
+ * server's to refuse, and its refusal is shown as it says it. On the
+ * house's queue a witness of the household also sets the house's own
+ * ceiling, or clears it back to the platform's default, with a note.
  */
-function Parallel({ residentId, parallel, witness }: { residentId: string; parallel: NonNullable<WorkLine['parallel']>; witness: boolean }) {
+function Parallel({ residentId, parallel, witness, householdId }: { residentId: string; parallel: NonNullable<WorkLine['parallel']>; witness: boolean; householdId: string | null }) {
   const [n, setN] = useState(String(parallel.n));
   const [note, setNote] = useDraft(draftKey(residentId, 'work-parallel'));
   const act = useAct();
@@ -259,7 +262,7 @@ function Parallel({ residentId, parallel, witness }: { residentId: string; paral
       <p className={css.note}>{parallelLine(parallel)}</p>
       {witness && (
         <div className={w.segmented} role="group" aria-label="Runs at once">
-          <input className={w.select} type="number" min={1} inputMode="numeric" aria-label="Runs at once (N)" value={n} onChange={(e) => setN(e.target.value)} />
+          <input className={w.select} type="number" min={1} max={parallel.ceiling} inputMode="numeric" aria-label="Runs at once (N)" value={n} onChange={(e) => setN(e.target.value)} />
           <input className={w.select} aria-label="Why (a note)" placeholder="Why (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
           <button
             type="button"
@@ -277,7 +280,37 @@ function Parallel({ residentId, parallel, witness }: { residentId: string; paral
           <Said said={act.said} />
         </div>
       )}
+      {witness && householdId && parallel.house_ceiling !== undefined && <HouseCeiling residentId={residentId} householdId={householdId} parallel={parallel} />}
     </>
+  );
+}
+
+/**
+ * The house's own ceiling on N (sunna#179), for a witness of the household:
+ * its value or the platform's default, set from 1 to the platform's bound
+ * or cleared, each with a note she must give.
+ */
+function HouseCeiling({ residentId, householdId, parallel }: { residentId: string; householdId: string; parallel: NonNullable<WorkLine['parallel']> }) {
+  const [runs, setRuns] = useState(String(parallel.house_ceiling ?? parallel.platform_ceiling));
+  const [note, setNote] = useDraft(draftKey(householdId, 'house-parallel'));
+  const act = useAct();
+  const send = (to: number | null, said: string) =>
+    void act.run(() => api.setHouseParallel(householdId, to, note.trim()).then(() => (setNote(''), said)), settingsKey(residentId, 'work'));
+  return (
+    <div className={w.segmented} role="group" aria-label="The house's ceiling">
+      <span className={css.note}>{houseCeilingLine(parallel)}</span>
+      <input className={w.select} type="number" min={1} max={parallel.house_max} inputMode="numeric" aria-label="The house's ceiling on N" value={runs} onChange={(e) => setRuns(e.target.value)} />
+      <input className={w.select} aria-label="Why the house's ceiling (a note)" placeholder="Why (required)" value={note} onChange={(e) => setNote(e.target.value)} />
+      <button type="button" className={css.secondary} disabled={act.busy || !houseCeilingOk(runs, parallel.house_max) || note.trim() === '' || Number(runs) === parallel.house_ceiling} onClick={() => send(Number(runs), `The house's ceiling is ${runs}.`)}>
+        Set the house's
+      </button>
+      {parallel.house_ceiling !== null && (
+        <button type="button" className={css.secondary} disabled={act.busy || note.trim() === ''} onClick={() => send(null, `The house follows the platform's default, ${parallel.platform_ceiling}.`)}>
+          Use the platform's default
+        </button>
+      )}
+      <Said said={act.said} />
+    </div>
   );
 }
 

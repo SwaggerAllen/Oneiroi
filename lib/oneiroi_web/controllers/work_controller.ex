@@ -73,7 +73,7 @@ defmodule OneiroiWeb.WorkController do
 
   operation(:parallel,
     summary:
-      "Set her N (sunna#162): how many of her activities her work line runs at once; the witness's, with a note; refused above the platform's ceiling (`sunna_work_parallel_above_ceiling`) or her household's M (`sunna_work_parallel_above_household`). Answers her N and its limits",
+      "Set her N (sunna#162): how many of her activities her work line runs at once; the witness's, with a note; refused above her house's own ceiling (`sunna_work_parallel_above_house_ceiling`), or with none set above the platform's default (`sunna_work_parallel_above_ceiling`), or above her household's M (`sunna_work_parallel_above_household`). Answers her N and its limits",
     parameters: [id: [in: :path, type: :string]],
     request_body:
       {"N and the note", "application/json",

@@ -102,6 +102,8 @@ defmodule Oneiroi.Sunna.QueueRestreamTest do
     replay_old(ctx)
     before = rows(ctx.h)
     assert length(before[S.Task]) == 10
+    # The house's own ceiling on N, the log's last line (sunna#179).
+    assert [%{work_parallel: 2}] = before[S.State]
     assert length(before[S.History]) > 40
 
     old = read("queue-" <> ctx.h)

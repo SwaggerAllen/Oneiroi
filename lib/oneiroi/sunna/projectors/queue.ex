@@ -678,6 +678,12 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
     state(multi, e.id, work_runs: e.runs)
   end)
 
+  # The house's own ceiling on N (sunna#179), read at every claim and every
+  # N set of its residents.
+  fold(%E.HouseholdParallelSet{} = e, _metadata, fn multi ->
+    state(multi, e.id, work_parallel: e.runs)
+  end)
+
   defp place(repo, e, spec, i, j) do
     id = Queue.get(spec, :id)
 

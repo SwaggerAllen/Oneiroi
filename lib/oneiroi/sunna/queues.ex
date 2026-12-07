@@ -12,6 +12,7 @@ defmodule Oneiroi.Sunna.Queues do
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Config
   alias Oneiroi.Sunna.Assignee
   alias Oneiroi.Sunna.Commands
   alias Oneiroi.Sunna.Error
@@ -605,6 +606,43 @@ defmodule Oneiroi.Sunna.Queues do
     }
 
     with {:ok, _} <- QueueRouter.dispatch_sited(command), do: :ok
+  end
+
+  @doc """
+  Sets the house's own ceiling on N (sunna#179): a witness of the
+  household, with a note, a whole number from 1 to
+  `SUNNA_WORK_PARALLEL_RUNS_HOUSE_MAX`, or nil to go back to the platform's
+  default. Lowering it ends no run; each resident's line checks at once.
+  """
+  def set_household_parallel(household_id, runs, note, %Actor{} = actor) do
+    with :ok <- household_member(household_id, actor),
+         {:ok, events} <-
+           QueueRouter.dispatch_sited(%C.SetHouseholdParallel{
+             actor: actor,
+             at: Clock.now(),
+             id: household_id,
+             runs: runs,
+             max: Config.fetch!(:sunna, :work_parallel_runs_house_max),
+             note: note
+           }),
+         :ok <- outcome(events) do
+      for %{kind: "resident", id: id} <- QueueReads.members(household_id),
+          do: work_worker().enqueue_check(id)
+
+      :ok
+    end
+  end
+
+  # A household's own member, never a succession workspace's roster: a
+  # house's ceiling is its household's alone (sunna#179).
+  defp household_member(household_id, actor) do
+    with {:ok, h} <- Ecto.UUID.cast(household_id),
+         true <- Oneiroi.Gaia.household_member?(h, actor) do
+      :ok
+    else
+      _no ->
+        {:error, Error.new(:sunna_queue_not_a_member, :sunna_work_house_ceiling_not_a_member)}
+    end
   end
 
   @doc "Lets the house queue run again (sunna#94); each resident's line checks at once."

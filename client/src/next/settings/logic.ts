@@ -150,16 +150,27 @@ export function overrunLine(q: Pick<WorkLine, 'money'>): string | null {
 
 /**
  * How many runs her line may hold at once (sunna#162), in words: her N,
- * the platform's ceiling, and her household's M beside it, or that
- * billing has set none, with what the household runs now.
+ * the ceiling in force (the house's own, or the platform's default,
+ * sunna#179; an older server's is the platform's), and her household's M
+ * beside it, or that billing has set none, with what the household runs
+ * now.
  */
 export function parallelLine(p: WorkLineParallel): string {
   const household = p.m === null ? 'no household limit set' : `the household's limit is ${p.m}`;
-  return `Up to ${plural(p.n, 'run')} at once (the platform's ceiling is ${p.ceiling}); ${household}, ${p.household_live} live across the household now.`;
+  const ceiling = p.house_ceiling != null ? `the house's ceiling is ${p.ceiling}` : `the platform's ceiling is ${p.ceiling}`;
+  return `Up to ${plural(p.n, 'run')} at once (${ceiling}); ${household}, ${p.household_live} live across the household now.`;
+}
+
+/** The house's own ceiling on N (sunna#179), in words: its value, or the platform's default it follows. */
+export function houseCeilingLine(p: WorkLineParallel): string {
+  return p.house_ceiling != null ? `The house's ceiling on N: ${p.house_ceiling} (up to ${p.house_max}).` : `The house's ceiling on N: the platform default, ${p.platform_ceiling}.`;
 }
 
 /** Whether a drafted N may be sent: a whole number from 1. The ceiling and M are the server's to refuse, naming them. */
 export const parallelOk = (draft: string) => /^[1-9][0-9]*$/.test(draft.trim());
+
+/** Whether a drafted house ceiling may be sent: a whole number from 1 to the platform's bound (sunna#179). */
+export const houseCeilingOk = (draft: string, max: number) => parallelOk(draft) && Number(draft) <= max;
 
 /**
  * The one command that sets a resident up on a Mac (dioscuri#8): the

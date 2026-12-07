@@ -7,7 +7,7 @@ import { Routed } from '../state/Routed';
 import { defaultHolders } from './queueText';
 import { queueKey, QueueSpaceContext } from './queueSpace';
 import { HOUSE_SPACE } from './space';
-import { oldServer, overview, overrun, twoRuns } from './storyData';
+import { houseCeiling, oldServer, overview, overrun, twoRuns } from './storyData';
 import { LineStatus, NewTask } from './Work';
 import { RequestFailed } from '../../api/client';
 import type { WorkLine } from '../../api/types';
@@ -93,11 +93,11 @@ describe('who holds what at opening (sunna#150)', () => {
 });
 
 // Her line on the house queue with two runs (sunna#162, #166, #169).
-function line(work: WorkLine, witness = true) {
+function line(work: WorkLine, witness = true, householdId: string | null = null) {
   vi.spyOn(api, 'work').mockResolvedValue(work);
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <LineStatus residentId="r1" name="Lily" witness={witness} />
+      <LineStatus residentId="r1" name="Lily" witness={witness} householdId={householdId} />
     </QueryClientProvider>,
   );
 }
@@ -143,6 +143,48 @@ describe("her line's runs (sunna#169)", () => {
     line(twoRuns, false);
     await screen.findByText(/Up to 2 runs at once/);
     expect(screen.queryByLabelText('Runs at once (N)')).toBeNull();
+  });
+
+  it("lets a witness of the household set the house's ceiling with a note, or clear it (sunna#179)", async () => {
+    const set = vi.spyOn(api, 'setHouseParallel').mockResolvedValue(undefined);
+    line(twoRuns, true, 'h1');
+    expect(await screen.findByText("The house's ceiling on N: the platform default, 4.")).toBeTruthy();
+    expect(screen.queryByRole('button', { name: "Use the platform's default" })).toBeNull();
+    const group = screen.getByRole('group', { name: "The house's ceiling" });
+    const field = within(group).getByLabelText("The house's ceiling on N");
+    expect(field.getAttribute('max')).toBe('4');
+    const button = within(group).getByRole('button', { name: "Set the house's" });
+    fireEvent.change(field, { target: { value: '2' } });
+    // A note is required.
+    expect((button as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(within(group).getByLabelText("Why the house's ceiling (a note)"), { target: { value: 'our house at two' } });
+    expect((button as HTMLButtonElement).disabled).toBe(false);
+    // Past the platform's bound it is not sent.
+    fireEvent.change(field, { target: { value: '5' } });
+    expect((button as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(field, { target: { value: '2' } });
+    fireEvent.click(button);
+    await waitFor(() => expect(set).toHaveBeenCalledWith('h1', 2, 'our house at two'));
+    cleanup();
+
+    line(houseCeiling, true, 'h1');
+    expect(await screen.findByText("The house's ceiling on N: 2 (up to 4).")).toBeTruthy();
+    expect(screen.getByText(/the house's ceiling is 2/)).toBeTruthy();
+    expect(screen.getByLabelText('Runs at once (N)').getAttribute('max')).toBe('2');
+    const g = screen.getByRole('group', { name: "The house's ceiling" });
+    fireEvent.change(within(g).getByLabelText("Why the house's ceiling (a note)"), { target: { value: 'back to one' } });
+    fireEvent.click(within(g).getByRole('button', { name: "Use the platform's default" }));
+    await waitFor(() => expect(set).toHaveBeenCalledWith('h1', null, 'back to one'));
+  });
+
+  it("shows no house ceiling control to a resident, or off the house's queue", async () => {
+    line(twoRuns, false, 'h1');
+    await screen.findByText(/Up to 2 runs at once/);
+    expect(screen.queryByRole('group', { name: "The house's ceiling" })).toBeNull();
+    cleanup();
+    line(twoRuns, true, null);
+    await screen.findByText(/Up to 2 runs at once/);
+    expect(screen.queryByRole('group', { name: "The house's ceiling" })).toBeNull();
   });
 
   it("shows the server's refusal as it says it, naming the limit", async () => {

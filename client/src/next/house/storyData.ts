@@ -350,7 +350,7 @@ export const twoRuns: WorkLine = {
   work_in_quiet_hours: 'on',
   held: null,
   runs: [workRun(1, '1.2'), workRun(2, '2.1', { since: '2026-11-29T10:00:00Z', state: 'paused', paused_at: '2026-11-29T10:30:00Z', stale: true, turn: 4 })],
-  parallel: { n: 2, ceiling: 4, m: 3, household_live: 3 },
+  parallel: { n: 2, ceiling: 4, house_ceiling: null, platform_ceiling: 4, house_max: 4, m: 3, household_live: 3 },
   money: { overrun_nanos: 0 },
 };
 
@@ -364,9 +364,12 @@ export const pausedHere: WorkLine = {
 };
 
 /** Two runs with an overrun past the cap recorded (sunna#166), and no household limit set. */
-export const overrun: WorkLine = { ...twoRuns, budget: { cap: 5e9, left: 0, period: 'day', spent: 5e9 }, parallel: { n: 2, ceiling: 4, m: null, household_live: 2 }, money: { overrun_nanos: 120_000_000 } };
+export const overrun: WorkLine = { ...twoRuns, budget: { cap: 5e9, left: 0, period: 'day', spent: 5e9 }, parallel: { n: 2, ceiling: 4, house_ceiling: null, platform_ceiling: 4, house_max: 4, m: null, household_live: 2 }, money: { overrun_nanos: 120_000_000 } };
 
 /** A server from before task 27: no runs, N or money; its one run is `running_*`. */
+/** Her house at its own ceiling of 2 over the platform's default of 1 (sunna#179). */
+export const houseCeiling: WorkLine = { ...twoRuns, parallel: { n: 2, ceiling: 2, house_ceiling: 2, platform_ceiling: 1, house_max: 4, m: null, household_live: 2 } };
+
 export const oldServer: WorkLine = (({ runs: _r, parallel: _p, money: _m, ...rest }) => rest)(twoRuns);
 
 /** Task 1's page with its second step held by Lily's line. */

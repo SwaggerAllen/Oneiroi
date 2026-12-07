@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { RequestFailed } from '../../api/client';
 import type { RegressionCard, RegressionRunDetail, RoutesData, WorkLine } from '../../api/types';
-import { answerLine, argumentsText, capLine, lines, loopLine, overrunLine, parallelLine, parallelOk, routeOk, saidOf, setupCommand, span, withCard } from './logic';
+import { answerLine, argumentsText, capLine, houseCeilingLine, houseCeilingOk, lines, loopLine, overrunLine, parallelLine, parallelOk, routeOk, saidOf, setupCommand, span, withCard } from './logic';
 
 const queue = (over: Partial<WorkLine> = {}): WorkLine => ({
   running_since: null,
@@ -56,8 +56,16 @@ describe('the work line', () => {
   });
 
   it('says N, the ceiling and the household\'s M (sunna#162)', () => {
-    expect(parallelLine({ n: 2, ceiling: 4, m: 3, household_live: 2 })).toBe("Up to 2 runs at once (the platform's ceiling is 4); the household's limit is 3, 2 live across the household now.");
-    expect(parallelLine({ n: 1, ceiling: 1, m: null, household_live: 0 })).toBe("Up to 1 run at once (the platform's ceiling is 1); no household limit set, 0 live across the household now.");
+    const p = { n: 2, ceiling: 4, house_ceiling: null, platform_ceiling: 4, house_max: 4, m: 3, household_live: 2 };
+    expect(parallelLine(p)).toBe("Up to 2 runs at once (the platform's ceiling is 4); the household's limit is 3, 2 live across the household now.");
+    expect(parallelLine({ ...p, n: 1, ceiling: 1, platform_ceiling: 1, m: null, household_live: 0 })).toBe("Up to 1 run at once (the platform's ceiling is 1); no household limit set, 0 live across the household now.");
+    // The house's own ceiling in force (sunna#179), and in its own words.
+    expect(parallelLine({ ...p, ceiling: 2, house_ceiling: 2, platform_ceiling: 1 })).toBe("Up to 2 runs at once (the house's ceiling is 2); the household's limit is 3, 2 live across the household now.");
+    expect(houseCeilingLine({ ...p, ceiling: 2, house_ceiling: 2, platform_ceiling: 1 })).toBe("The house's ceiling on N: 2 (up to 4).");
+    expect(houseCeilingLine({ ...p, ceiling: 1, platform_ceiling: 1 })).toBe("The house's ceiling on N: the platform default, 1.");
+    expect(houseCeilingOk('4', 4)).toBe(true);
+    expect(houseCeilingOk('5', 4)).toBe(false);
+    expect(houseCeilingOk('0', 4)).toBe(false);
     expect(parallelOk('2')).toBe(true);
     expect(parallelOk('0')).toBe(false);
     expect(parallelOk('1.5')).toBe(false);

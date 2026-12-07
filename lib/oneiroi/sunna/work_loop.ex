@@ -266,15 +266,19 @@ defmodule Oneiroi.Sunna.WorkLoop do
     end
   end
 
-  @doc "Sets her N (sunna#162): the witness's, with a note; refused above the ceiling or her household's M, naming which. The loop checks at once."
+  @doc "Sets her N (sunna#162): the witness's, with a note; refused above the ceiling in force (her house's own or the platform's default, sunna#179) or her household's M, naming which. The loop checks at once."
   def set_parallel_by(resident_id, runs, note, %Actor{} = actor) do
+    h = home(resident_id)
+    {ceiling, of} = ceiling_of(h)
+
     command = %Commands.SetWorkParallel{
       actor: actor,
       at: Clock.now(),
       id: resident_id,
       runs: runs,
-      ceiling: ceiling(),
-      household_max: QueueState.work_runs(home(resident_id)),
+      ceiling: ceiling,
+      ceiling_of: of,
+      household_max: QueueState.work_runs(h),
       note: note
     }
 
@@ -288,7 +292,16 @@ defmodule Oneiroi.Sunna.WorkLoop do
   def set_household_runs(household_id, runs, note, %Actor{} = actor),
     do: Queues.set_household_runs(household_id, runs, note, actor)
 
-  @doc "Her N, the platform's ceiling, her household's M and its live runs now (sunna#162)."
+  @doc "Sets the house's own ceiling on N (sunna#179): a witness of the household's, with a note; nil clears it."
+  def set_house_parallel(household_id, runs, note, %Actor{} = actor),
+    do: Queues.set_household_parallel(household_id, runs, note, actor)
+
+  @doc """
+  Her N, the ceiling in force on it (her house's own when its witness set
+  one, else the platform's default, sunna#179), the house's own (nil when
+  unset), the platform's default and the bound a house's may reach, her
+  household's M and its live runs now (sunna#162).
+  """
   def parallel(resident_id) do
     h = home(resident_id)
 
@@ -298,10 +311,29 @@ defmodule Oneiroi.Sunna.WorkLoop do
         _none -> 1
       end
 
-    %{n: n, ceiling: ceiling(), m: QueueState.work_runs(h), household_live: household_live(h)}
+    %{
+      n: n,
+      ceiling: ceiling(resident_id),
+      house_ceiling: QueueState.work_parallel(h),
+      platform_ceiling: platform_ceiling(),
+      house_max: Config.fetch!(:sunna, :work_parallel_runs_house_max),
+      m: QueueState.work_runs(h),
+      household_live: household_live(h)
+    }
   end
 
-  defp ceiling, do: Config.fetch!(:sunna, :work_parallel_runs)
+  # The ceiling on her N in force (sunna#179): her house's own when its
+  # witness set one, else the platform's default.
+  defp ceiling(resident_id), do: resident_id |> home() |> ceiling_of() |> elem(0)
+
+  defp ceiling_of(h) do
+    case QueueState.work_parallel(h) do
+      n when is_integer(n) -> {n, :house}
+      nil -> {platform_ceiling(), :platform}
+    end
+  end
+
+  defp platform_ceiling, do: Config.fetch!(:sunna, :work_parallel_runs)
 
   # Her household's id: whose M she is held to.
   defp home(resident_id) do
@@ -552,7 +584,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
 
     %{
       left_behind?: false,
-      running?: length(live) >= places(state),
+      running?: length(live) >= places(resident_id, state),
       stopped?: stopped?(state),
       quiet: quiet_words(resident_id),
       care?: care_first?(resident_id),
@@ -566,9 +598,10 @@ defmodule Oneiroi.Sunna.WorkLoop do
     }
   end
 
-  # Her places (sunna#162): her N, never above the platform's ceiling.
-  defp places(%{parallel: n}) when is_integer(n), do: min(n, ceiling())
-  defp places(_state), do: min(1, ceiling())
+  # Her places (sunna#162): her N, never above the ceiling in force, her
+  # house's own or the platform's default (sunna#179).
+  defp places(resident_id, %{parallel: n}) when is_integer(n), do: min(n, ceiling(resident_id))
+  defp places(resident_id, _state), do: min(1, ceiling(resident_id))
 
   defp waits?({:error, _}), do: true
   defp waits?({:ok, :outlasted}), do: true
@@ -583,7 +616,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
       # A run left behind is asked about whatever else holds (sunna#41,
       # #164): the check is the only place that ends it.
       Enum.any?(live, &left_behind?/1) or mechanical_waiting?(resident_id) or
-        (house_running?(resident_id) and length(live) < places(state) and
+        (house_running?(resident_id) and length(live) < places(resident_id, state) and
            not stopped?(state) and not household_full?(resident_id) and
            activity_waiting?(resident_id, live))
     end)
@@ -985,7 +1018,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
       act: card.act,
       session_key: key,
       day: Ticks.local_day(Schedules.local_now(resident_id)),
-      ceiling: ceiling(),
+      ceiling: ceiling(resident_id),
       day_cap: Config.fetch!(:sunna, :work_runs_a_day)
     }
 

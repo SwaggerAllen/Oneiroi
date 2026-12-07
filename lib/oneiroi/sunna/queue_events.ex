@@ -261,6 +261,14 @@ defmodule Oneiroi.Sunna.Events.Queue do
     use Oneiroi.Event, version: 1, decision: true, fields: [:id, :runs]
   end
 
+  defmodule HouseholdParallelSet do
+    # The house's own ceiling on N (sunna#179): set by a witness of the
+    # household, with a note, replacing the platform's default
+    # (SUNNA_WORK_PARALLEL_RUNS) for its residents; nil clears it, back to
+    # the default.
+    use Oneiroi.Event, version: 1, decision: true, fields: [:id, :runs]
+  end
+
   # The backlog (sunna#103): a numbered batch made, with an optional name.
   defmodule BatchMade do
     use Oneiroi.Event, version: 1, fields: [:id, :number, :name]

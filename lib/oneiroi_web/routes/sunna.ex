@@ -127,7 +127,9 @@ defmodule OneiroiWeb.Routes.Sunna do
       {:witness, :post, "/residents/:id/work/reset-runs", :WorkController, :reset_runs},
       {:witness, :post, "/residents/:id/work/skip-care", :WorkController, :skip_care},
       {:witness, :post, "/residents/:id/work/resume", :WorkController, :resume},
-      {:witness, :put, "/residents/:id/work/parallel", :WorkController, :parallel}
+      {:witness, :put, "/residents/:id/work/parallel", :WorkController, :parallel},
+      # A house's own ceiling on N (sunna#179): a witness of the household's.
+      {:witness, :put, "/households/:id/work/parallel", :HouseParallelController, :update}
     ]
   end
 end

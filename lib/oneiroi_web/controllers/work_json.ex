@@ -111,7 +111,7 @@ defmodule OneiroiWeb.WorkJSON do
 
   defp parallel_schema do
     object(
-      ~w(n ceiling m household_live)a,
+      ~w(n ceiling house_ceiling platform_ceiling house_max m household_live)a,
       %{
         n: %Schema{
           type: :integer,
@@ -119,7 +119,23 @@ defmodule OneiroiWeb.WorkJSON do
         },
         ceiling: %Schema{
           type: :integer,
-          description: "The platform's ceiling on N (SUNNA_WORK_PARALLEL_RUNS)."
+          description:
+            "The ceiling on N in force: her house's own when its witness set one, else the platform's default (sunna#179)."
+        },
+        house_ceiling: %Schema{
+          type: :integer,
+          nullable: true,
+          description:
+            "Her house's own ceiling on N, its witness's (sunna#179); null when unset, and the platform's default holds."
+        },
+        platform_ceiling: %Schema{
+          type: :integer,
+          description: "The platform's default ceiling on N (SUNNA_WORK_PARALLEL_RUNS)."
+        },
+        house_max: %Schema{
+          type: :integer,
+          description:
+            "The most a house's own ceiling may be (SUNNA_WORK_PARALLEL_RUNS_HOUSE_MAX, sunna#179)."
         },
         m: %Schema{
           type: :integer,
@@ -132,7 +148,7 @@ defmodule OneiroiWeb.WorkJSON do
         }
       },
       title: "WorkParallel",
-      description: "Her N and its limits (sunna#162)."
+      description: "Her N and its limits (sunna#162, #179)."
     )
   end
 

@@ -225,6 +225,12 @@ defmodule Oneiroi.Sunna.QueueCommands do
     use Oneiroi.Command, fields: [:id, :runs], decision: true
   end
 
+  # The house's own ceiling on N (sunna#179): a witness of the household,
+  # held to `max` (SUNNA_WORK_PARALLEL_RUNS_HOUSE_MAX), read at the edge.
+  defmodule SetHouseholdParallel do
+    use Oneiroi.Command, fields: [:id, :runs, :max], decision: true
+  end
+
   defmodule MakeBatch do
     use Oneiroi.Command, fields: [:id, :name], bounds: [name: 80]
   end

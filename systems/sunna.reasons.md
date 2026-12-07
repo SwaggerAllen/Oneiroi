@@ -921,3 +921,6 @@ Counted as wall time from the run's start, a run held through a night of quiet h
 
 ## #177
 Waking the held step to read the settings again, rather than working out its new time somewhere else, keeps one rule for when a held step fires. Moving its one job, never adding one, keeps one carrier and one execution, whatever order the changes come in.
+
+## #179
+The platform's default keeps parallel runs off until a house is ready for them: at 1, the deploy changes no house's line. A house that is ready turns them on for itself, without changing every house, by a setting its own witness holds, since the witness is the one who keeps the line beside her. The bound keeps a house's setting from outrunning the shared money: every turn in flight can spend past the work line's cap before it reads the edge (#166), so a ceiling a few turns wide keeps that overrun a few turns deep. Clearing rather than setting the default keeps a house that never chose a number following the platform's when it changes.

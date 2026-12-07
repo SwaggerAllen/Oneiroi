@@ -687,6 +687,107 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     assert length(runs(ctx.id)) + length(runs(scarlett.id)) == 3
   end
 
+  # ---- a house's own ceiling on N (sunna#179) ----
+
+  defp house_ceilings(h) do
+    {:ok, events} = Oneiroi.EventStore.read_stream_forward("queue-" <> h, 0, 10_000)
+    for %{data: %Oneiroi.Sunna.Events.Queue.HouseholdParallelSet{} = e} <- events, do: e
+  end
+
+  test "a house's own ceiling of 2 lets N = 2 under the platform's default of 1, and two run",
+       ctx do
+    configure(%{{:sunna, :work_parallel_runs} => 1})
+
+    assert {:error, %{kind: :sunna_work_parallel_above_ceiling, details: details}} =
+             Sunna.work_set_parallel(ctx.id, 2, "two at once", ctx.andrew)
+
+    assert details[:ceiling] == 1
+
+    assert :ok = Sunna.work_set_house_parallel(ctx.h, 2, "our house at two", ctx.andrew)
+
+    assert %{ceiling: 2, house_ceiling: 2, platform_ceiling: 1, house_max: 4} =
+             WorkLoop.parallel(ctx.id)
+
+    assert {:ok, %{n: 2, ceiling: 2}} =
+             Sunna.work_set_parallel(ctx.id, 2, "two at once", ctx.andrew)
+
+    # Above the house's own ceiling, refused naming it as the house's.
+    assert {:error, %{kind: :sunna_work_parallel_above_house_ceiling, details: details}} =
+             Sunna.work_set_parallel(ctx.id, 3, "three", ctx.andrew)
+
+    assert details[:ceiling] == 2
+
+    m = task!(ctx, "second")
+    a = ctx.act
+    b = "#{m}.1"
+    assert {:started, [^a, ^b]} = WorkLoop.check(ctx.id)
+    assert [_, _] = runs(ctx.id)
+    assert %{parallel: %{n: 2, ceiling: 2, house_ceiling: 2}} = Sunna.work_line(ctx.id)
+
+    # The same value again records nothing.
+    assert :ok = Sunna.work_set_house_parallel(ctx.h, 2, "still two", ctx.andrew)
+    assert [%{runs: 2, note: "our house at two"}] = house_ceilings(ctx.h)
+  end
+
+  test "a house's ceiling cleared falls back to the platform's default and ends no run", ctx do
+    configure(%{{:sunna, :work_parallel_runs} => 1})
+    :ok = Sunna.work_set_house_parallel(ctx.h, 2, "our house at two", ctx.andrew)
+    {:ok, _} = Sunna.work_set_parallel(ctx.id, 2, "two at once", ctx.andrew)
+    _ = task!(ctx, "second")
+    _ = task!(ctx, "third")
+    assert {:started, [_, _]} = WorkLoop.check(ctx.id)
+
+    assert :ok = Sunna.work_set_house_parallel(ctx.h, nil, "back to the default", ctx.andrew)
+
+    assert %{n: 2, ceiling: 1, house_ceiling: nil, platform_ceiling: 1} =
+             WorkLoop.parallel(ctx.id)
+
+    assert [%{runs: 2}, %{runs: nil, note: "back to the default"}] = house_ceilings(ctx.h)
+
+    # Her N stands, held to min(N, ceiling): both runs go on, nothing new
+    # is claimed, and N = 2 is refused at a new set.
+    assert [_, _] = runs(ctx.id)
+    assert :running = WorkLoop.check(ctx.id)
+    assert [_, _] = runs(ctx.id)
+    refute WorkLoop.due?(ctx.id)
+
+    assert {:error, %{kind: :sunna_work_parallel_above_ceiling}} =
+             Sunna.work_set_parallel(ctx.id, 2, "two again", ctx.andrew)
+
+    # Clearing what is clear records nothing.
+    assert :ok = Sunna.work_set_house_parallel(ctx.h, nil, "again", ctx.andrew)
+    assert [_, _] = house_ceilings(ctx.h)
+  end
+
+  test "a house's ceiling is its witness's alone, within the platform's bound", ctx do
+    assert {:error, %{kind: :sunna_work_house_ceiling_witness_only}} =
+             Sunna.work_set_house_parallel(ctx.h, 2, "mine", ctx.me)
+
+    other = Fixtures.account!()
+
+    assert {:error, %{kind: :sunna_queue_not_a_member}} =
+             Sunna.work_set_house_parallel(
+               ctx.h,
+               2,
+               "theirs",
+               Actor.new(:witness, other.id)
+             )
+
+    assert {:error, %{kind: :sunna_queue_not_a_member}} =
+             Sunna.work_set_house_parallel("not-a-household", 2, "no", ctx.andrew)
+
+    for runs <- [0, 5, -1, 2.5, "2"] do
+      assert {:error, %{kind: :sunna_work_house_ceiling_out_of_range, details: details}} =
+               Sunna.work_set_house_parallel(ctx.h, runs, "out", ctx.andrew)
+
+      assert details[:max] == 4
+    end
+
+    configure(%{{:sunna, :work_parallel_runs_house_max} => 6})
+    assert :ok = Sunna.work_set_house_parallel(ctx.h, 5, "within the raised bound", ctx.andrew)
+    assert [%{runs: 5}] = house_ceilings(ctx.h)
+  end
+
   # Example 25.
   test "two residents race for the household's last place: one claim, never more than M", ctx do
     scarlett = Fixtures.resident!(%{id: ctx.h})

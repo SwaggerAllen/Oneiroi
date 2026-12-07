@@ -105,27 +105,17 @@ defmodule Oneiroi.Sunna.Work do
   end
 
   # Her N (sunna#162): the witness's, a whole number of runs from 1, never
-  # above the platform's ceiling nor her household's M, each refused by
-  # name. Lowering it ends no live run.
+  # above the ceiling in force nor her household's M, each refused by
+  # name; the ceiling is her house's own when its witness set one, else
+  # the platform's default, and the refusal says which (sunna#179).
+  # Lowering it ends no live run.
   def execute(%__MODULE__{}, %Commands.SetWorkParallel{actor: %{kind: :witness}} = c) do
-    cond do
-      not (is_integer(c.runs) and c.runs >= 1) ->
-        {:error, Error.new(:sunna_work_invalid, :sunna_work_parallel_invalid)}
-
-      is_integer(c.ceiling) and c.runs > c.ceiling ->
-        {:error,
-         Error.new(:sunna_work_parallel_above_ceiling, :sunna_work_parallel_above_ceiling,
-           ceiling: c.ceiling
-         )}
-
-      is_integer(c.household_max) and c.runs > c.household_max ->
-        {:error,
-         Error.new(:sunna_work_parallel_above_household, :sunna_work_parallel_above_household,
-           household_max: c.household_max
-         )}
-
-      true ->
+    case parallel_refusal(c) do
+      nil ->
         %Events.WorkParallelSet{actor: c.actor, at: c.at, id: c.id, runs: c.runs, note: c.note}
+
+      %Error{} = error ->
+        {:error, error}
     end
   end
 
@@ -317,7 +307,8 @@ defmodule Oneiroi.Sunna.Work do
   def apply(%__MODULE__{} = s, %Events.WorkCareSkipped{}), do: %{s | rested: nil}
   def apply(%__MODULE__{} = s, %Events.WorkResumed{}), do: %{s | rested: nil}
 
-  # Her places (sunna#162): her N, never above the platform's ceiling.
+  # Her places (sunna#162): her N, never above the ceiling in force, her
+  # house's own or the platform's default (sunna#179).
   # The check that refuses a claim, in order, or nil.
   defp claim_refusal(s, c) do
     cond do
@@ -342,6 +333,36 @@ defmodule Oneiroi.Sunna.Work do
         nil
     end
   end
+
+  # The check that refuses her N, in order, or nil.
+  defp parallel_refusal(c) do
+    cond do
+      not (is_integer(c.runs) and c.runs >= 1) ->
+        Error.new(:sunna_work_invalid, :sunna_work_parallel_invalid)
+
+      above?(c.runs, c.ceiling) and c.ceiling_of == :house ->
+        Error.new(
+          :sunna_work_parallel_above_house_ceiling,
+          :sunna_work_parallel_above_house_ceiling,
+          ceiling: c.ceiling
+        )
+
+      above?(c.runs, c.ceiling) ->
+        Error.new(:sunna_work_parallel_above_ceiling, :sunna_work_parallel_above_ceiling,
+          ceiling: c.ceiling
+        )
+
+      above?(c.runs, c.household_max) ->
+        Error.new(:sunna_work_parallel_above_household, :sunna_work_parallel_above_household,
+          household_max: c.household_max
+        )
+
+      true ->
+        nil
+    end
+  end
+
+  defp above?(runs, limit), do: is_integer(limit) and runs > limit
 
   defp holds?(s, c, field),
     do:

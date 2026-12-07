@@ -20,6 +20,10 @@ defmodule Oneiroi.Sunna.QueueState do
   def work_runs(nil), do: nil
   def work_runs(household_id), do: get(household_id).work_runs
 
+  @doc "The house's own ceiling on N (sunna#179): its witness's; nil when none is set, and the platform's default holds."
+  def work_parallel(nil), do: nil
+  def work_parallel(household_id), do: get(household_id).work_parallel
+
   @doc "Whether the house queue runs (sunna#94, #102): unless paused."
   def running?(nil), do: false
   def running?(household_id), do: get(household_id).paused != true
