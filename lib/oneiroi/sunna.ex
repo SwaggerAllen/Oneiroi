@@ -181,13 +181,13 @@ defmodule Oneiroi.Sunna do
        default: "1",
        tag: :bound,
        usage:
-         "the platform's default ceiling on N, how many of her activities one resident's work line runs at once (sunna#162, #179): every house's ceiling until its witness sets the house's own, and a witness's N above the ceiling in force is refused, naming it. 1 (the witness, house task 27, 27.12): no house runs anything in parallel until it is configured"},
+         "the platform's default for how many of her activities one resident's work line runs at once (sunna#162, #179): the ceiling on each resident's N while her household's M is unset, and the least a household's witness may set M to. 1 (the witness, house task 27, 27.12, 27.13): no house runs anything in parallel until its witness sets its M"},
       {:work_parallel_runs_house_max, "SUNNA_WORK_PARALLEL_RUNS_HOUSE_MAX",
        cast: :integer,
        default: "4",
        tag: :bound,
        usage:
-         "the most a house's own ceiling on N may be (sunna#179): a witness sets her house's ceiling from 1 to this, so the shared work money, which every turn in flight spends (sunna#166), stays a few turns from its edge; 4 is the builder's choice, not measured"},
+         "the most a household's M may be, the runs live at once across all its residents (sunna#179): its witness sets M up to this, so the shared work money, which every turn in flight spends (sunna#166), stays a few turns from its edge; 4 is the builder's choice, not measured"},
       {:work_job_orphaned_minutes, "SUNNA_WORK_JOB_ORPHANED_MINUTES",
        cast: :integer,
        default: "15",
@@ -473,7 +473,7 @@ defmodule Oneiroi.Sunna do
     do: WorkLoop.resume_by(resident_id, note, actor)
   )
 
-  @doc "Sets her N (sunna#162): how many of her activities her line runs at once; the witness's, with a note; refused above the ceiling in force (her house's own, or the platform's default, sunna#179) or her household's M, naming which. Answers her N, the ceilings, M and the household's live runs."
+  @doc "Sets her N (sunna#162): how many of her activities her line runs at once; the witness's, with a note; refused above the ceiling in force (her household's M when its witness set it, else the platform's default, sunna#179), naming which. Answers her N, the ceiling in force, the platform's default, M and the household's live runs."
   @spec work_set_parallel(String.t(), pos_integer(), String.t(), Oneiroi.Actor.t()) ::
           {:ok, map()} | {:error, term()}
   defexport(work_set_parallel(resident_id, runs, note, actor),
@@ -486,19 +486,16 @@ defmodule Oneiroi.Sunna do
     do: WorkLoop.stop_paused(resident_id, key, by)
   )
 
-  @doc "Sets a household's M (sunna#162): the most work runs live at once across its residents; billing's, which is the platform's alone, with a note; nil unsets it."
+  @doc "Sets a household's M (sunna#162, #179): the most work runs live at once across its residents, and the ceiling on each one's N while set; a witness of the household's, with a note, a whole number from the larger of `SUNNA_WORK_PARALLEL_RUNS` and its resident count to `SUNNA_WORK_PARALLEL_RUNS_HOUSE_MAX`, each bound refused by name; nil clears it. The same value again records nothing."
   @spec work_set_household_runs(String.t(), pos_integer() | nil, String.t(), Oneiroi.Actor.t()) ::
           :ok | {:error, term()}
   defexport(work_set_household_runs(household_id, runs, note, actor),
     do: WorkLoop.set_household_runs(household_id, runs, note, actor)
   )
 
-  @doc "Sets a household's own ceiling on N (sunna#179): a witness of the household's, with a note, a whole number from 1 to `SUNNA_WORK_PARALLEL_RUNS_HOUSE_MAX`; nil clears it, back to the platform's default. The same value again records nothing."
-  @spec work_set_house_parallel(String.t(), pos_integer() | nil, String.t(), Oneiroi.Actor.t()) ::
-          :ok | {:error, term()}
-  defexport(work_set_house_parallel(household_id, runs, note, actor),
-    do: WorkLoop.set_house_parallel(household_id, runs, note, actor)
-  )
+  @doc "A household's M and its bounds (sunna#162, #179): M (nil when unset), the platform's default, its resident count, the most M may be, and its live runs now."
+  @spec work_household_parallel(String.t()) :: map()
+  defexport(work_household_parallel(household_id), do: WorkLoop.household_parallel(household_id))
 
   @doc "Her line, when a stopped run rests it (sunna#109): the activity, its task and household, who stopped it, when; nil otherwise. With it every stop resting the line and the runs they paused (sunna#165)."
   @spec work_stopped(String.t()) :: map() | nil

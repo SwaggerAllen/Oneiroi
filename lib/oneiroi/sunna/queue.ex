@@ -40,7 +40,7 @@ defmodule Oneiroi.Sunna.Queue do
             next_batch: 1,
             opened_here: [],
             restreamed: false,
-            house_parallel: nil
+            work_runs: nil
 
   # A task's events, on this stream from before the split (sunna#124):
   # folded by the task's own aggregate now, passed through here.
@@ -211,47 +211,29 @@ defmodule Oneiroi.Sunna.Queue do
   def execute(%__MODULE__{}, %C.PauseQueue{}),
     do: {:error, Error.new(:sunna_queue_not_yours, :sunna_queue_pause_witness_only)}
 
-  # The household's M (sunna#162): billing's, which is the platform's
-  # alone, never a witness's or a resident's; a whole number of runs, or
-  # nil to unset it.
-  def execute(%__MODULE__{}, %C.SetHouseholdRuns{actor: %{kind: :platform}, runs: runs} = c)
-      when is_nil(runs) or (is_integer(runs) and runs >= 1),
-      do: %E.HouseholdRunsSet{actor: c.actor, at: c.at, id: c.id, runs: runs, note: c.note}
-
-  def execute(%__MODULE__{}, %C.SetHouseholdRuns{actor: %{kind: :platform}}),
-    do: {:error, Error.new(:sunna_work_invalid, :sunna_queue_household_runs_invalid)}
-
-  def execute(%__MODULE__{}, %C.SetHouseholdRuns{}),
-    do: {:error, Error.new(:sunna_queue_not_yours, :sunna_queue_household_runs_platform_only)}
-
-  def execute(%__MODULE__{}, %C.ResumeQueue{}),
-    do: {:error, Error.new(:sunna_queue_not_yours, :sunna_queue_resume_witness_only)}
-
-  # The house's own ceiling on N (sunna#179): a witness of the household's
-  # (its membership is checked before the dispatch), a whole number from 1
-  # to the platform's bound, or nil to clear it; the same value again is
-  # nothing.
-  def execute(%__MODULE__{house_parallel: same}, %C.SetHouseholdParallel{
+  # The household's M (sunna#162, #179): a witness of the household's
+  # (its membership is checked before the dispatch), a whole number within
+  # its bounds, or nil to clear it; the same value again is nothing.
+  def execute(%__MODULE__{work_runs: same}, %C.SetHouseholdRuns{
         actor: %{kind: :witness},
         runs: same
       }),
       do: []
 
-  def execute(%__MODULE__{}, %C.SetHouseholdParallel{actor: %{kind: :witness}, runs: runs} = c)
-      when is_nil(runs) or (is_integer(runs) and runs >= 1 and runs <= c.max),
-      do: %E.HouseholdParallelSet{actor: c.actor, at: c.at, id: c.id, runs: runs, note: c.note}
+  def execute(%__MODULE__{}, %C.SetHouseholdRuns{actor: %{kind: :witness}} = c) do
+    case household_runs_refusal(c) do
+      nil -> %E.HouseholdRunsSet{actor: c.actor, at: c.at, id: c.id, runs: c.runs, note: c.note}
+      %Error{} = error -> {:error, error}
+    end
+  end
 
-  def execute(%__MODULE__{}, %C.SetHouseholdParallel{actor: %{kind: :witness}} = c),
+  def execute(%__MODULE__{}, %C.SetHouseholdRuns{}),
     do:
       {:error,
-       Error.new(:sunna_work_house_ceiling_out_of_range, :sunna_work_house_ceiling_out_of_range,
-         max: c.max
-       )}
+       Error.new(:sunna_work_household_runs_witness_only, :sunna_work_household_runs_witness_only)}
 
-  def execute(%__MODULE__{}, %C.SetHouseholdParallel{}),
-    do:
-      {:error,
-       Error.new(:sunna_work_house_ceiling_witness_only, :sunna_work_house_ceiling_witness_only)}
+  def execute(%__MODULE__{}, %C.ResumeQueue{}),
+    do: {:error, Error.new(:sunna_queue_not_yours, :sunna_queue_resume_witness_only)}
 
   # ---- apply ----
 
@@ -288,10 +270,42 @@ defmodule Oneiroi.Sunna.Queue do
 
   def apply(%__MODULE__{} = s, %E.QueuePaused{}), do: %{s | paused: true}
   def apply(%__MODULE__{} = s, %E.QueueResumed{}), do: %{s | paused: false}
-  def apply(%__MODULE__{} = s, %E.HouseholdRunsSet{}), do: s
+  def apply(%__MODULE__{} = s, %E.HouseholdRunsSet{runs: runs}), do: %{s | work_runs: runs}
 
-  def apply(%__MODULE__{} = s, %E.HouseholdParallelSet{runs: runs}),
-    do: %{s | house_parallel: runs}
+  # The check that refuses a household's M, in order, or nil: nil clears
+  # it; a value is a whole number, at most the platform's bound, at least
+  # the platform's default and the household's resident count, each named
+  # (sunna#179).
+  defp household_runs_refusal(%C.SetHouseholdRuns{runs: nil}), do: nil
+
+  defp household_runs_refusal(%C.SetHouseholdRuns{runs: runs} = c) do
+    cond do
+      not is_integer(runs) ->
+        Error.new(:sunna_work_household_runs_invalid, :sunna_work_household_runs_invalid)
+
+      runs > c.max ->
+        Error.new(:sunna_work_household_runs_above_max, :sunna_work_household_runs_above_max,
+          max: c.max
+        )
+
+      runs < c.floor ->
+        Error.new(
+          :sunna_work_household_runs_below_default,
+          :sunna_work_household_runs_below_default,
+          floor: c.floor
+        )
+
+      runs < c.residents ->
+        Error.new(
+          :sunna_work_household_runs_below_residents,
+          :sunna_work_household_runs_below_residents,
+          residents: c.residents
+        )
+
+      true ->
+        nil
+    end
+  end
 
   defp numbered(s, n, project, slug),
     do: %{

@@ -35,7 +35,7 @@ defmodule Oneiroi.Repo.Migrations.SunnaWorkRuns do
       add(:cuts, :map, null: false, default: %{})
     end
 
-    # The household's M (sunna#162): billing's; null is unset.
+    # The household's M (sunna#162, #179): its witness's; null is unset.
     alter table(:sunna_queue_state) do
       add(:work_runs, :integer)
     end

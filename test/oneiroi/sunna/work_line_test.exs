@@ -631,22 +631,77 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     assert kb != ka
   end
 
-  # Example 24.
-  test "the household's M: a claim past it is refused, the freed place taken after, N above M refused, a lowered M ends nothing",
-       ctx do
+  # ---- the household's M, its witness's (sunna#162, #179) ----
+
+  defp scarlett!(ctx) do
     scarlett = Fixtures.resident!(%{id: ctx.h})
     Fixtures.agreed!(scarlett.id, ctx.h)
     on_exit(fn -> Fake.clear(for: scarlett.id) end)
     Fake.script(fn _ -> {:ok, "on it"} end, for: scarlett.id)
-    configure(%{{:sunna, :work_parallel_runs} => 4})
+    scarlett
+  end
+
+  defp household_runs(h) do
+    {:ok, events} = Oneiroi.EventStore.read_stream_forward("queue-" <> h, 0, 10_000)
+    for %{data: %Oneiroi.Sunna.Events.Queue.HouseholdRunsSet{} = e} <- events, do: e
+  end
+
+  defp live(ids), do: ids |> Enum.map(&length(runs(&1))) |> Enum.sum()
+
+  test "M unset: each resident runs her own line, two residents one each at once, N held to the platform's default",
+       ctx do
+    configure(%{{:sunna, :work_parallel_runs} => 1})
+    scarlett = scarlett!(ctx)
+    s1 = task!(ctx, "scarlett-first", 1, scarlett.id)
+    _ = task!(ctx, "lily-second")
+
+    assert {:started, a} = WorkLoop.check(ctx.id)
+    assert a == ctx.act
+    assert {:started, c} = WorkLoop.check(scarlett.id)
+    assert c == "#{s1}.1"
+    assert live([ctx.id, scarlett.id]) == 2
+    assert :running = WorkLoop.check(ctx.id)
+
+    assert %{parallel: %{n: 1, ceiling: 1, m: nil, household_live: 2}} =
+             Sunna.work_line(ctx.id)
+
+    assert {:error, %{kind: :sunna_work_parallel_above_ceiling, details: details}} =
+             Sunna.work_set_parallel(ctx.id, 2, "two at once", ctx.andrew)
+
+    assert details[:ceiling] == 1
+    assert [] = household_runs(ctx.h)
+  end
+
+  test "M set to 2 with two residents, N = 1 each: both run, and the overview reads M and its bounds",
+       ctx do
+    configure(%{{:sunna, :work_parallel_runs} => 1})
+    scarlett = scarlett!(ctx)
+    _ = task!(ctx, "scarlett-first", 1, scarlett.id)
+
+    assert :ok = Sunna.work_set_household_runs(ctx.h, 2, "two across the house", ctx.andrew)
+
+    assert %{m: 2, platform_ceiling: 1, residents: 2, house_max: 4, household_live: 0} =
+             Sunna.work_household_parallel(ctx.h)
+
+    assert {:started, _} = WorkLoop.check(ctx.id)
+    assert {:started, _} = WorkLoop.check(scarlett.id)
+    assert live([ctx.id, scarlett.id]) == 2
+    assert %{parallel: %{n: 1, ceiling: 2, m: 2, household_live: 2}} = Sunna.work_line(ctx.id)
+
+    # The same value again records nothing.
+    assert :ok = Sunna.work_set_household_runs(ctx.h, 2, "still two", ctx.andrew)
+    assert [%{runs: 2, note: "two across the house"}] = household_runs(ctx.h)
+  end
+
+  # Example 24.
+  test "M of 3 with N = 2 for one resident caps the household at 3; N above M refused; a lowered M ends nothing",
+       ctx do
+    configure(%{{:sunna, :work_parallel_runs} => 1})
+    scarlett = scarlett!(ctx)
+    :ok = Sunna.work_set_household_runs(ctx.h, 3, "three across the house", ctx.andrew)
 
     for id <- [ctx.id, scarlett.id],
         do: {:ok, _} = Sunna.work_set_parallel(id, 2, "two each", ctx.andrew)
-
-    :ok = Sunna.work_set_household_runs(ctx.h, 3, "the plan's three", Actor.platform())
-
-    assert {:error, %{kind: :sunna_queue_not_yours}} =
-             Sunna.work_set_household_runs(ctx.h, 9, "mine", ctx.andrew)
 
     m = task!(ctx, "lily-second")
     s1 = task!(ctx, "scarlett-first", 1, scarlett.id)
@@ -665,84 +720,38 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     assert [_one] = runs(scarlett.id)
     refute WorkLoop.due?(scarlett.id)
 
+    # N above M, refused naming M as the household's.
     assert {:error, %{kind: :sunna_work_parallel_above_household, details: details}} =
              Sunna.work_set_parallel(ctx.id, 4, "four", ctx.andrew)
 
     assert details[:household_max] == 3
 
-    assert {:error, %{kind: :sunna_work_parallel_above_ceiling}} =
-             Sunna.work_set_parallel(ctx.id, 5, "five", ctx.andrew)
-
     # Lowered to 2 while 3 run: none ends, nothing is claimed.
-    :ok = Sunna.work_set_household_runs(ctx.h, 2, "a smaller plan", Actor.platform())
-    assert length(runs(ctx.id)) + length(runs(scarlett.id)) == 3
+    :ok = Sunna.work_set_household_runs(ctx.h, 2, "a smaller house", ctx.andrew)
+    assert live([ctx.id, scarlett.id]) == 3
     :ok = Sunna.queue_finish(ctx.h, ctx.n, a, %{note: "drafted"}, ctx.me)
     assert :ok = WorkLoop.activity_turn(ctx.id, run_of(ctx.id, a).key, ctx.h, ctx.n, a, 2)
     assert :running = WorkLoop.check(scarlett.id)
-    assert length(runs(ctx.id)) + length(runs(scarlett.id)) == 2
+    assert live([ctx.id, scarlett.id]) == 2
 
     # Back at 3, the freed place goes to the first claim to reach it.
-    :ok = Sunna.work_set_household_runs(ctx.h, 3, "the plan again", Actor.platform())
+    :ok = Sunna.work_set_household_runs(ctx.h, 3, "three again", ctx.andrew)
     assert {:started, _} = WorkLoop.check(scarlett.id)
-    assert length(runs(ctx.id)) + length(runs(scarlett.id)) == 3
+    assert live([ctx.id, scarlett.id]) == 3
   end
 
-  # ---- a house's own ceiling on N (sunna#179) ----
-
-  defp house_ceilings(h) do
-    {:ok, events} = Oneiroi.EventStore.read_stream_forward("queue-" <> h, 0, 10_000)
-    for %{data: %Oneiroi.Sunna.Events.Queue.HouseholdParallelSet{} = e} <- events, do: e
-  end
-
-  test "a house's own ceiling of 2 lets N = 2 under the platform's default of 1, and two run",
+  test "M cleared: back to each line on its own, N held to the platform's default, no run ended",
        ctx do
     configure(%{{:sunna, :work_parallel_runs} => 1})
-
-    assert {:error, %{kind: :sunna_work_parallel_above_ceiling, details: details}} =
-             Sunna.work_set_parallel(ctx.id, 2, "two at once", ctx.andrew)
-
-    assert details[:ceiling] == 1
-
-    assert :ok = Sunna.work_set_house_parallel(ctx.h, 2, "our house at two", ctx.andrew)
-
-    assert %{ceiling: 2, house_ceiling: 2, platform_ceiling: 1, house_max: 4} =
-             WorkLoop.parallel(ctx.id)
-
-    assert {:ok, %{n: 2, ceiling: 2}} =
-             Sunna.work_set_parallel(ctx.id, 2, "two at once", ctx.andrew)
-
-    # Above the house's own ceiling, refused naming it as the house's.
-    assert {:error, %{kind: :sunna_work_parallel_above_house_ceiling, details: details}} =
-             Sunna.work_set_parallel(ctx.id, 3, "three", ctx.andrew)
-
-    assert details[:ceiling] == 2
-
-    m = task!(ctx, "second")
-    a = ctx.act
-    b = "#{m}.1"
-    assert {:started, [^a, ^b]} = WorkLoop.check(ctx.id)
-    assert [_, _] = runs(ctx.id)
-    assert %{parallel: %{n: 2, ceiling: 2, house_ceiling: 2}} = Sunna.work_line(ctx.id)
-
-    # The same value again records nothing.
-    assert :ok = Sunna.work_set_house_parallel(ctx.h, 2, "still two", ctx.andrew)
-    assert [%{runs: 2, note: "our house at two"}] = house_ceilings(ctx.h)
-  end
-
-  test "a house's ceiling cleared falls back to the platform's default and ends no run", ctx do
-    configure(%{{:sunna, :work_parallel_runs} => 1})
-    :ok = Sunna.work_set_house_parallel(ctx.h, 2, "our house at two", ctx.andrew)
+    :ok = Sunna.work_set_household_runs(ctx.h, 2, "our house at two", ctx.andrew)
     {:ok, _} = Sunna.work_set_parallel(ctx.id, 2, "two at once", ctx.andrew)
     _ = task!(ctx, "second")
     _ = task!(ctx, "third")
     assert {:started, [_, _]} = WorkLoop.check(ctx.id)
 
-    assert :ok = Sunna.work_set_house_parallel(ctx.h, nil, "back to the default", ctx.andrew)
-
-    assert %{n: 2, ceiling: 1, house_ceiling: nil, platform_ceiling: 1} =
-             WorkLoop.parallel(ctx.id)
-
-    assert [%{runs: 2}, %{runs: nil, note: "back to the default"}] = house_ceilings(ctx.h)
+    assert :ok = Sunna.work_set_household_runs(ctx.h, nil, "back to the default", ctx.andrew)
+    assert %{n: 2, ceiling: 1, m: nil, platform_ceiling: 1} = WorkLoop.parallel(ctx.id)
+    assert [%{runs: 2}, %{runs: nil, note: "back to the default"}] = household_runs(ctx.h)
 
     # Her N stands, held to min(N, ceiling): both runs go on, nothing new
     # is claimed, and N = 2 is refused at a new set.
@@ -755,50 +764,72 @@ defmodule Oneiroi.Sunna.WorkLineTest do
              Sunna.work_set_parallel(ctx.id, 2, "two again", ctx.andrew)
 
     # Clearing what is clear records nothing.
-    assert :ok = Sunna.work_set_house_parallel(ctx.h, nil, "again", ctx.andrew)
-    assert [_, _] = house_ceilings(ctx.h)
+    assert :ok = Sunna.work_set_household_runs(ctx.h, nil, "again", ctx.andrew)
+    assert [_, _] = household_runs(ctx.h)
   end
 
-  test "a house's ceiling is its witness's alone, within the platform's bound", ctx do
-    assert {:error, %{kind: :sunna_work_house_ceiling_witness_only}} =
-             Sunna.work_set_house_parallel(ctx.h, 2, "mine", ctx.me)
+  test "M is a witness of the household's alone, within its bounds, each refused by name", ctx do
+    assert {:error, %{kind: :sunna_work_household_runs_witness_only}} =
+             Sunna.work_set_household_runs(ctx.h, 2, "mine", ctx.me)
+
+    # Billing's M is retired: the platform is no member of the household.
+    assert {:error, %{kind: :sunna_queue_not_a_member}} =
+             Sunna.work_set_household_runs(ctx.h, 2, "billing", Actor.platform())
 
     other = Fixtures.account!()
 
     assert {:error, %{kind: :sunna_queue_not_a_member}} =
-             Sunna.work_set_house_parallel(
-               ctx.h,
-               2,
-               "theirs",
-               Actor.new(:witness, other.id)
-             )
+             Sunna.work_set_household_runs(ctx.h, 2, "theirs", Actor.new(:witness, other.id))
 
     assert {:error, %{kind: :sunna_queue_not_a_member}} =
-             Sunna.work_set_house_parallel("not-a-household", 2, "no", ctx.andrew)
+             Sunna.work_set_household_runs("not-a-household", 2, "no", ctx.andrew)
 
-    for runs <- [0, 5, -1, 2.5, "2"] do
-      assert {:error, %{kind: :sunna_work_house_ceiling_out_of_range, details: details}} =
-               Sunna.work_set_house_parallel(ctx.h, runs, "out", ctx.andrew)
+    # Above the platform's bound.
+    assert {:error, %{kind: :sunna_work_household_runs_above_max, details: details}} =
+             Sunna.work_set_household_runs(ctx.h, 5, "five", ctx.andrew)
 
-      assert details[:max] == 4
+    assert details[:max] == 4
+
+    for runs <- [2.5, "2"] do
+      assert {:error, %{kind: :sunna_work_household_runs_invalid}} =
+               Sunna.work_set_household_runs(ctx.h, runs, "odd", ctx.andrew)
     end
 
+    # Below the platform's default.
+    configure(%{{:sunna, :work_parallel_runs} => 3})
+
+    for runs <- [2, 0, -1] do
+      assert {:error, %{kind: :sunna_work_household_runs_below_default, details: details}} =
+               Sunna.work_set_household_runs(ctx.h, runs, "two", ctx.andrew)
+
+      assert details[:floor] == 3
+    end
+
+    # Below the resident count: three residents, the default 1.
+    configure(%{{:sunna, :work_parallel_runs} => 1})
+    _ = scarlett!(ctx)
+    _ = scarlett!(ctx)
+
+    assert {:error, %{kind: :sunna_work_household_runs_below_residents, details: details}} =
+             Sunna.work_set_household_runs(ctx.h, 2, "two for three", ctx.andrew)
+
+    assert details[:residents] == 3
+    assert [] = household_runs(ctx.h)
+
     configure(%{{:sunna, :work_parallel_runs_house_max} => 6})
-    assert :ok = Sunna.work_set_house_parallel(ctx.h, 5, "within the raised bound", ctx.andrew)
-    assert [%{runs: 5}] = house_ceilings(ctx.h)
+    assert :ok = Sunna.work_set_household_runs(ctx.h, 5, "within the raised bound", ctx.andrew)
+    assert [%{runs: 5}] = household_runs(ctx.h)
   end
 
   # Example 25.
   test "two residents race for the household's last place: one claim, never more than M", ctx do
-    scarlett = Fixtures.resident!(%{id: ctx.h})
-    Fixtures.agreed!(scarlett.id, ctx.h)
-    on_exit(fn -> Fake.clear(for: scarlett.id) end)
+    scarlett = scarlett!(ctx)
     configure(%{{:sunna, :work_parallel_runs} => 2})
+    :ok = Sunna.work_set_household_runs(ctx.h, 3, "three", ctx.andrew)
 
     for id <- [ctx.id, scarlett.id],
         do: {:ok, _} = Sunna.work_set_parallel(id, 2, "two each", ctx.andrew)
 
-    :ok = Sunna.work_set_household_runs(ctx.h, 3, "three", Actor.platform())
     _ = task!(ctx, "lily-second")
     s1 = task!(ctx, "scarlett-first", 1, scarlett.id)
     _ = task!(ctx, "scarlett-second", 1, scarlett.id)
@@ -811,7 +842,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     race = for id <- [ctx.id, scarlett.id], do: Task.async(fn -> WorkLoop.check(id) end)
     _ = Task.await_many(race, 30_000)
 
-    assert length(runs(ctx.id)) + length(runs(scarlett.id)) == 3
+    assert live([ctx.id, scarlett.id]) == 3
   end
 
   # One claim on a line with N = 2, the rest of the places left free: N

@@ -232,15 +232,12 @@ defmodule Oneiroi.Sunna.QueueCommands do
     use Oneiroi.Command, fields: [:id], decision: true
   end
 
-  # The household's M (sunna#162): the platform's billing alone.
+  # The household's M (sunna#162, #179): a witness of the household's,
+  # held to its bounds, read at the edge: never below `floor`
+  # (SUNNA_WORK_PARALLEL_RUNS) nor `residents` (its resident count), never
+  # above `max` (SUNNA_WORK_PARALLEL_RUNS_HOUSE_MAX).
   defmodule SetHouseholdRuns do
-    use Oneiroi.Command, fields: [:id, :runs], decision: true
-  end
-
-  # The house's own ceiling on N (sunna#179): a witness of the household,
-  # held to `max` (SUNNA_WORK_PARALLEL_RUNS_HOUSE_MAX), read at the edge.
-  defmodule SetHouseholdParallel do
-    use Oneiroi.Command, fields: [:id, :runs, :max], decision: true
+    use Oneiroi.Command, fields: [:id, :runs, :floor, :residents, :max], decision: true
   end
 
   defmodule MakeBatch do

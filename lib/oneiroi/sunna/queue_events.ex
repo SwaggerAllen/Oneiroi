@@ -264,17 +264,10 @@ defmodule Oneiroi.Sunna.Events.Queue do
   end
 
   defmodule HouseholdRunsSet do
-    # The household's M (sunna#162): the most work runs live at once across
-    # its residents, set by the platform's billing alone, with a note; nil
-    # unsets it, which is no household limit beyond each resident's N.
-    use Oneiroi.Event, version: 1, decision: true, fields: [:id, :runs]
-  end
-
-  defmodule HouseholdParallelSet do
-    # The house's own ceiling on N (sunna#179): set by a witness of the
-    # household, with a note, replacing the platform's default
-    # (SUNNA_WORK_PARALLEL_RUNS) for its residents; nil clears it, back to
-    # the default.
+    # The household's M (sunna#162, #179): the most work runs live at once
+    # across its residents, set by a witness of the household, with a note,
+    # and the ceiling on each resident's N while set; nil clears it, which
+    # is no household limit beyond each resident's N.
     use Oneiroi.Event, version: 1, decision: true, fields: [:id, :runs]
   end
 

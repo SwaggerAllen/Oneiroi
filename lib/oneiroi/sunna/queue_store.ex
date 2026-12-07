@@ -210,11 +210,8 @@ defmodule Oneiroi.Sunna.QueueStore do
       # The house queue's one switch (sunna#94).
       field(:paused, :boolean, default: false)
       field(:paused_at, :utc_datetime_usec)
-      # The household's M (sunna#162): billing's; nil is unset.
+      # The household's M (sunna#162, #179): its witness's; nil is unset.
       field(:work_runs, :integer)
-      # The house's own ceiling on N (sunna#179): its witness's; nil is the
-      # platform's default.
-      field(:work_parallel, :integer)
       field(:cut_at, :utc_datetime_usec)
       field(:commit, :string)
       field(:note, :string)

@@ -611,56 +611,45 @@ defmodule Oneiroi.Sunna.Queues do
       })
 
   @doc """
-  Sets the household's M (sunna#162): the most work runs live at once
-  across its residents; nil unsets it. The platform's billing alone, with
-  a note; lowering it ends no run.
+  Sets the household's M (sunna#162, #179): the most work runs live at
+  once across its residents, and the ceiling on each one's N while set.
+  A witness of the household, with a note, a whole number from the
+  larger of the platform's default (`SUNNA_WORK_PARALLEL_RUNS`) and its
+  resident count up to `SUNNA_WORK_PARALLEL_RUNS_HOUSE_MAX`, or nil to
+  clear it. Lowering it ends no run; each resident's line checks at once.
   """
   def set_household_runs(household_id, runs, note, %Actor{} = actor) do
-    command = %C.SetHouseholdRuns{
-      actor: actor,
-      at: Clock.now(),
-      id: household_id,
-      runs: runs,
-      note: note
-    }
-
-    with {:ok, _} <- QueueRouter.dispatch_sited(command), do: :ok
-  end
-
-  @doc """
-  Sets the house's own ceiling on N (sunna#179): a witness of the
-  household, with a note, a whole number from 1 to
-  `SUNNA_WORK_PARALLEL_RUNS_HOUSE_MAX`, or nil to go back to the platform's
-  default. Lowering it ends no run; each resident's line checks at once.
-  """
-  def set_household_parallel(household_id, runs, note, %Actor{} = actor) do
     with :ok <- household_member(household_id, actor),
          {:ok, events} <-
-           QueueRouter.dispatch_sited(%C.SetHouseholdParallel{
+           QueueRouter.dispatch_sited(%C.SetHouseholdRuns{
              actor: actor,
              at: Clock.now(),
              id: household_id,
              runs: runs,
+             floor: Config.fetch!(:sunna, :work_parallel_runs),
+             residents: length(household_residents(household_id)),
              max: Config.fetch!(:sunna, :work_parallel_runs_house_max),
              note: note
            }),
          :ok <- outcome(events) do
-      for %{kind: "resident", id: id} <- QueueReads.members(household_id),
-          do: work_worker().enqueue_check(id)
-
+      for id <- household_residents(household_id), do: work_worker().enqueue_check(id)
       :ok
     end
   end
 
+  @doc "A household's residents, by id: who its M is shared by (sunna#179)."
+  def household_residents(household_id),
+    do: for(%{kind: "resident", id: id} <- Oneiroi.Gaia.household_members(household_id), do: id)
+
   # A household's own member, never a succession workspace's roster: a
-  # house's ceiling is its household's alone (sunna#179).
+  # household's M is its household's alone (sunna#179).
   defp household_member(household_id, actor) do
     with {:ok, h} <- Ecto.UUID.cast(household_id),
          true <- Oneiroi.Gaia.household_member?(h, actor) do
       :ok
     else
       _no ->
-        {:error, Error.new(:sunna_queue_not_a_member, :sunna_work_house_ceiling_not_a_member)}
+        {:error, Error.new(:sunna_queue_not_a_member, :sunna_work_household_runs_not_a_member)}
     end
   end
 

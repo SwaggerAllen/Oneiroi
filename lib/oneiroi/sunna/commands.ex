@@ -179,12 +179,11 @@ defmodule Oneiroi.Sunna.Commands do
   end
 
   # Her N (sunna#162): the witness's, with a note, held to the ceiling in
-  # force and her household's M, read at the command's edge; `ceiling_of`
-  # says whose the ceiling is, `:house` or `:platform` (sunna#179).
+  # force, read at the command's edge; `ceiling_of` says whose the ceiling
+  # is, her household's M (`:house`) or the platform's default
+  # (`:platform`, sunna#179).
   defmodule SetWorkParallel do
-    use Oneiroi.Command,
-      fields: [:id, :runs, :ceiling, :ceiling_of, :household_max],
-      decision: true
+    use Oneiroi.Command, fields: [:id, :runs, :ceiling, :ceiling_of], decision: true
   end
 
   defmodule ResetWorkRuns do

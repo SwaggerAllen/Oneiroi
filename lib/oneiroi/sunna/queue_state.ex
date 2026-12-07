@@ -16,13 +16,9 @@ defmodule Oneiroi.Sunna.QueueState do
       %State{household_id: household_id, cut_over: false}
   end
 
-  @doc "The household's M (sunna#162): the most work runs live at once across its residents; nil when billing set none."
+  @doc "The household's M (sunna#162, #179): the most work runs live at once across its residents, its witness's; nil when unset."
   def work_runs(nil), do: nil
   def work_runs(household_id), do: get(household_id).work_runs
-
-  @doc "The house's own ceiling on N (sunna#179): its witness's; nil when none is set, and the platform's default holds."
-  def work_parallel(nil), do: nil
-  def work_parallel(household_id), do: get(household_id).work_parallel
 
   @doc "Whether the house queue runs (sunna#94, #102): unless paused."
   def running?(nil), do: false

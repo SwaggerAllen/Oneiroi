@@ -266,10 +266,9 @@ defmodule Oneiroi.Sunna.WorkLoop do
     end
   end
 
-  @doc "Sets her N (sunna#162): the witness's, with a note; refused above the ceiling in force (her house's own or the platform's default, sunna#179) or her household's M, naming which. The loop checks at once."
+  @doc "Sets her N (sunna#162): the witness's, with a note; refused above the ceiling in force (her household's M when its witness set it, else the platform's default, sunna#179), naming which. The loop checks at once."
   def set_parallel_by(resident_id, runs, note, %Actor{} = actor) do
-    h = home(resident_id)
-    {ceiling, of} = ceiling_of(h)
+    {ceiling, of} = ceiling_of(home(resident_id))
 
     command = %Commands.SetWorkParallel{
       actor: actor,
@@ -278,7 +277,6 @@ defmodule Oneiroi.Sunna.WorkLoop do
       runs: runs,
       ceiling: ceiling,
       ceiling_of: of,
-      household_max: QueueState.work_runs(h),
       note: note
     }
 
@@ -288,19 +286,14 @@ defmodule Oneiroi.Sunna.WorkLoop do
     end
   end
 
-  @doc "Sets her household's M (sunna#162): the platform's billing alone, with a note; nil unsets it."
+  @doc "Sets her household's M (sunna#162, #179): a witness of the household's, with a note, within its bounds; nil clears it."
   def set_household_runs(household_id, runs, note, %Actor{} = actor),
     do: Queues.set_household_runs(household_id, runs, note, actor)
 
-  @doc "Sets the house's own ceiling on N (sunna#179): a witness of the household's, with a note; nil clears it."
-  def set_house_parallel(household_id, runs, note, %Actor{} = actor),
-    do: Queues.set_household_parallel(household_id, runs, note, actor)
-
   @doc """
-  Her N, the ceiling in force on it (her house's own when its witness set
-  one, else the platform's default, sunna#179), the house's own (nil when
-  unset), the platform's default and the bound a house's may reach, her
-  household's M and its live runs now (sunna#162).
+  Her N, the ceiling in force on it (her household's M when its witness
+  set it, else the platform's default, sunna#179), the platform's default,
+  her household's M (nil when unset) and its live runs now (sunna#162).
   """
   def parallel(resident_id) do
     h = home(resident_id)
@@ -314,21 +307,35 @@ defmodule Oneiroi.Sunna.WorkLoop do
     %{
       n: n,
       ceiling: ceiling(resident_id),
-      house_ceiling: QueueState.work_parallel(h),
       platform_ceiling: platform_ceiling(),
-      house_max: Config.fetch!(:sunna, :work_parallel_runs_house_max),
       m: QueueState.work_runs(h),
       household_live: household_live(h)
     }
   end
 
-  # The ceiling on her N in force (sunna#179): her house's own when its
-  # witness set one, else the platform's default.
+  @doc """
+  A household's M and its bounds (sunna#162, #179): M (nil when unset),
+  the platform's default (the least M may be, and the ceiling on N while
+  M is unset), its resident count (the least M may be too), the most M
+  may be, and its live runs now.
+  """
+  def household_parallel(household_id) do
+    %{
+      m: QueueState.work_runs(household_id),
+      platform_ceiling: platform_ceiling(),
+      residents: length(Queues.household_residents(household_id)),
+      house_max: Config.fetch!(:sunna, :work_parallel_runs_house_max),
+      household_live: household_live(household_id)
+    }
+  end
+
+  # The ceiling on her N in force (sunna#179): her household's M when its
+  # witness set it, else the platform's default.
   defp ceiling(resident_id), do: resident_id |> home() |> ceiling_of() |> elem(0)
 
   defp ceiling_of(h) do
-    case QueueState.work_parallel(h) do
-      n when is_integer(n) -> {n, :house}
+    case QueueState.work_runs(h) do
+      m when is_integer(m) -> {m, :house}
       nil -> {platform_ceiling(), :platform}
     end
   end
@@ -599,7 +606,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
   end
 
   # Her places (sunna#162): her N, never above the ceiling in force, her
-  # house's own or the platform's default (sunna#179).
+  # household's M or the platform's default (sunna#179).
   defp places(resident_id, %{parallel: n}) when is_integer(n), do: min(n, ceiling(resident_id))
   defp places(resident_id, _state), do: min(1, ceiling(resident_id))
 
@@ -1000,7 +1007,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
   end
 
   # The claim, with her household's live runs counted under its lock when
-  # billing set its M (sunna#162, D3): a transaction-scoped advisory lock
+  # its witness set its M (sunna#162, #179, D3): a transaction-scoped advisory lock
   # on the household, so two residents' claims for its last place take
   # turns, and the second counts the first's run, which the strong
   # projection has written before the first's dispatch returns. With M

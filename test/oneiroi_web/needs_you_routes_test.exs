@@ -97,28 +97,37 @@ defmodule OneiroiWeb.NeedsYouRoutesTest do
     assert_schema(line, "WorkQueue", spec)
   end
 
-  # sunna#179: a witness of the household sets its own ceiling on N, which
-  # her N then reads; out of range refused by name; another account's
-  # household is not found.
-  test "the witness sets the house's ceiling on N, and another household is not found", ctx do
+  # sunna#179: a witness of the household sets its M on its Work screen,
+  # which her N then reads as its ceiling and the queue's overview shows;
+  # out of range refused by name; another account's household is not found.
+  test "the witness sets the household's M, and another household is not found", ctx do
     spec = OneiroiWeb.ApiSpec.spec()
     h = ctx.me.id
     put_house = &(ctx.token |> as() |> put("/v1/households/#{&1}/work/parallel", &2))
     put_n = &(ctx.token |> as() |> put("/v1/residents/#{ctx.id}/work/parallel", &1))
+    overview = fn -> ctx.token |> as() |> get("/v1/household/queue") |> json_response(200) end
 
-    assert %{"error" => %{"kind" => "sunna_work_house_ceiling_out_of_range"}} =
+    assert %{"parallel" => %{"m" => nil, "platform_ceiling" => 1, "residents" => 1}} =
+             unset = overview.()
+
+    assert_schema(unset, "QueueOverview", spec)
+
+    assert %{"error" => %{"kind" => "sunna_work_household_runs_above_max"}} =
              put_house.(h, %{runs: 9, note: "too many"}) |> json_response(422)
 
     assert put_house.(h, %{runs: 2, note: "our house at two"}) |> response(204)
 
-    assert %{"n" => 2, "ceiling" => 2, "house_ceiling" => 2, "platform_ceiling" => 1} =
+    assert %{"parallel" => %{"m" => 2, "house_max" => 4}} = set = overview.()
+    assert_schema(set, "QueueOverview", spec)
+
+    assert %{"n" => 2, "ceiling" => 2, "m" => 2, "platform_ceiling" => 1} =
              parallel = put_n.(%{n: 2, note: "two at once"}) |> json_response(200)
 
     assert_schema(parallel, "WorkParallel", spec)
 
     assert put_house.(h, %{runs: nil, note: "back to the default"}) |> response(204)
 
-    assert %{"parallel" => %{"n" => 2, "ceiling" => 1, "house_ceiling" => nil}} =
+    assert %{"parallel" => %{"n" => 2, "ceiling" => 1, "m" => nil}} =
              ctx.token |> as() |> get("/v1/residents/#{ctx.id}/work") |> json_response(200)
 
     other = Fixtures.account!()
