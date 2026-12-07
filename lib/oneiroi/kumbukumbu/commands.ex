@@ -16,7 +16,9 @@ defmodule Oneiroi.Kumbukumbu.Commands do
         :private,
         :domain,
         :label,
-        :runtime
+        :runtime,
+        # A work run's task, activity and queue space (kumbukumbu#136).
+        :work
       ]
   end
 

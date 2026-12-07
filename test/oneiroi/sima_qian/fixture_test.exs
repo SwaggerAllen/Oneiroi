@@ -177,8 +177,10 @@ defmodule Oneiroi.SimaQian.FixtureTest do
 
     # Her work stream folds too: the retired items pass through (sunna#122),
     # and the rest after them is what the line holds.
-    assert %Work{rested: "holding: item 2 waits on the witness", running_act: nil} =
+    assert %Work{rested: "holding: item 2 waits on the witness", runs: runs} =
              Aggregate.aggregate_state(Oneiroi.Commanded, Work, "work-" <> id)
+
+    assert runs == %{}
 
     assert imported["data"]["attestation"] == "none"
     assert imported["data"]["source"] == repo

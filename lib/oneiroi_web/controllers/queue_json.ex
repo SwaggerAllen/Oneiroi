@@ -185,6 +185,10 @@ defmodule OneiroiWeb.QueueJSON do
         state: %Schema{type: :string, enum: ["running", "busy", "resting"]},
         since: %Schema{type: :string, format: :"date-time", nullable: true},
         other: %Schema{type: :string, description: "busy: the act it runs instead"},
+        run_id: %Schema{
+          type: :string,
+          description: "running: the run's id, its conversation's key (sunna#169)"
+        },
         reason: %Schema{type: :string, nullable: true}
       }
     }
@@ -368,7 +372,8 @@ defmodule OneiroiWeb.QueueJSON do
         "The house queue's overview: whether it is paused, the members, the projects, the templates (and the starters the platform ships), and the tasks open first.",
       type: :object,
       additionalProperties: false,
-      required: ~w(household_id me paused paused_at members projects templates starters tasks)a,
+      required:
+        ~w(household_id me paused paused_at parallel members projects templates starters tasks)a,
       properties: %{
         household_id: %Schema{type: :string},
         me: %Schema{type: :string},
@@ -377,6 +382,7 @@ defmodule OneiroiWeb.QueueJSON do
           description: "The house queue's one switch (sunna#94): it runs unless paused."
         },
         paused_at: %Schema{type: :string, format: :"date-time", nullable: true},
+        parallel: household_parallel(),
         members: %Schema{type: :array, items: ref("QueueMember")},
         projects: %Schema{
           type: :array,
@@ -423,6 +429,44 @@ defmodule OneiroiWeb.QueueJSON do
           }
         },
         tasks: %Schema{type: :array, items: ref("QueueTask")}
+      }
+    }
+  end
+
+  # The household's M and its bounds (sunna#162, #179); null on a
+  # succession workspace's queue, which has none.
+  defp household_parallel do
+    %Schema{
+      type: :object,
+      nullable: true,
+      additionalProperties: false,
+      required: ~w(m platform_ceiling residents house_max household_live)a,
+      description:
+        "The household's M, the most work runs live at once across its residents, with its bounds (sunna#162, #179); null on a succession workspace's queue.",
+      properties: %{
+        m: %Schema{
+          type: :integer,
+          nullable: true,
+          description:
+            "M, its witness's; null when unset, each resident's line running on its own."
+        },
+        platform_ceiling: %Schema{
+          type: :integer,
+          description:
+            "The platform's default (SUNNA_WORK_PARALLEL_RUNS): the least M may be, and the ceiling on N while M is unset."
+        },
+        residents: %Schema{
+          type: :integer,
+          description: "The household's resident count: the least M may be."
+        },
+        house_max: %Schema{
+          type: :integer,
+          description: "The most M may be (SUNNA_WORK_PARALLEL_RUNS_HOUSE_MAX)."
+        },
+        household_live: %Schema{
+          type: :integer,
+          description: "The household's live runs now, across its residents."
+        }
       }
     }
   end

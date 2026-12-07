@@ -163,8 +163,11 @@ defmodule Oneiroi.Sunna.Events do
 
   defmodule LettersWoke do
     # A letter's wake (sunna#24): the Oneiroi chat woken for these
-    # letters, each once, before the wake runs.
-    use Oneiroi.Event, version: 1, fields: [:id, :numbers]
+    # letters, each once, before the wake runs. Version 2 adds `batch`
+    # (sunna#168): the highest number of the work runs' held letters it
+    # carries, the batch's name and its key, so a batch is woken once;
+    # nil when it carries none, and on version 1.
+    use Oneiroi.Event, version: 2, fields: [:id, :numbers, :batch], added: [:batch]
   end
 
   defmodule DateRemoved do
@@ -236,9 +239,19 @@ defmodule Oneiroi.Sunna.Events do
 
   defmodule ActivityRunStarted do
     # A house queue activity's run claimed on her work line (sunna#86).
+    # Version 2 adds `run_id` (sunna#163): the run's identity, which is its
+    # conversation's key; a version 1 event reads its key as its run id
+    # (sunna#169), so an old stream replays as the one run it was.
+    # `household` is the queue's key: her household's, or a succession
+    # workspace's (sunna#135), so a task is that key and its number.
     use Oneiroi.Event,
-      version: 1,
-      fields: [:id, :household, :task, :act, :session_key, :day]
+      version: 2,
+      fields: [:id, :run_id, :household, :task, :act, :session_key, :day]
+  end
+
+  defimpl Commanded.Event.Upcaster, for: ActivityRunStarted do
+    def upcast(%{run_id: nil} = event, _metadata), do: %{event | run_id: event.session_key}
+    def upcast(event, _metadata), do: event
   end
 
   defmodule ActivityRunEnded do
@@ -251,13 +264,16 @@ defmodule Oneiroi.Sunna.Events do
     # a run that ended on its own, the activity not known to have moved.
     # Version 3 adds `stopped_by` (sunna#109): who stopped a stopped run,
     # `witness` or `safe_word`, nil before it was kept. Version 4 adds
-    # `touched` and `failure` (sunna#172): whether a turn of hers began in
-    # the run's conversation, a run that never reached her giving its run
-    # back; and the platform's failure that ended it, in words. Before
-    # version 4 every run counted, so an older one reads as touched.
+    # `run_id` (sunna#163): the run it ends. Before it, one run was live at
+    # a time, so an end with none ends the live run of its activity
+    # (sunna#169). Version 5 adds `touched` and `failure` (sunna#172):
+    # whether a turn of hers began in the run's conversation, a run that
+    # never reached her giving its run back; and the platform's failure
+    # that ended it, in words. Before version 5 every run counted, so an
+    # older one reads as touched.
     use Oneiroi.Event,
-      version: 4,
-      fields: [:id, :act, :stopped, :cut, :moved, :stopped_by, :touched, :failure]
+      version: 5,
+      fields: [:id, :run_id, :act, :stopped, :cut, :moved, :stopped_by, :touched, :failure]
   end
 
   defimpl Commanded.Event.Upcaster, for: ActivityRunEnded do
@@ -268,6 +284,37 @@ defmodule Oneiroi.Sunna.Events do
           moved: event.moved == true,
           touched: event.touched != false
       }
+  end
+
+  defmodule ActivityRunTurned do
+    # A turn of a live run begun (sunna#163, brain#119): its number, or
+    # `wrap` for its closing turn, so the line shows where each run is.
+    use Oneiroi.Event, version: 1, fields: [:id, :run_id, :turn]
+  end
+
+  defmodule ActivityRunPaused do
+    # A live run paused by a stop on another of her runs (sunna#165): its
+    # claim, conversation and place kept, its next turn not queued.
+    use Oneiroi.Event, version: 1, fields: [:id, :run_id]
+  end
+
+  defmodule ActivityRunHeld do
+    # The turn a paused run waits to take (sunna#165): the next it would
+    # have queued when its turn in flight finished, or `wrap`; the resume
+    # queues it in the run's own conversation.
+    use Oneiroi.Event, version: 1, fields: [:id, :run_id, :turn]
+  end
+
+  defmodule ActivityRunResumed do
+    # A paused run taken up by her line's resume (sunna#165): the same run,
+    # counting nothing again (sunna#163); its stale clock starts again.
+    use Oneiroi.Event, version: 1, fields: [:id, :run_id]
+  end
+
+  defmodule WorkParallelSet do
+    # How many of her activities her line runs at once, N (sunna#162): the
+    # witness's, with a note; 1 until he sets it.
+    use Oneiroi.Event, version: 1, decision: true, fields: [:id, :runs]
   end
 
   defmodule WorkStarted do

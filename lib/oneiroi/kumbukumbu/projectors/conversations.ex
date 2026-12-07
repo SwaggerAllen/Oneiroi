@@ -107,6 +107,10 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
         domain: Map.get(e, :domain),
         label: Map.get(e, :label),
         runtime: Map.get(e, :runtime),
+        task: work_field(e, "task"),
+        act: work_field(e, "act"),
+        space: work_field(e, "space"),
+        space_name: work_field(e, "space_name"),
         opened_at: e.at
       },
       on_conflict: :nothing,
@@ -645,4 +649,13 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
   defp to_string_or_nil(nil), do: nil
   defp to_string_or_nil(atom) when is_atom(atom), do: Atom.to_string(atom)
   defp to_string_or_nil(string) when is_binary(string), do: string
+
+  # A work run's field (kumbukumbu#136), read whichever way its map's
+  # keys came: atoms as dispatched, strings as decoded from the log.
+  defp work_field(e, key) do
+    case Map.get(e, :work) do
+      %{} = work -> Map.get(work, key) || Map.get(work, String.to_existing_atom(key))
+      _none -> nil
+    end
+  end
 end

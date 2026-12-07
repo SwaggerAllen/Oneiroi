@@ -246,6 +246,14 @@ defmodule Oneiroi.Sunna.QueueCommands do
     use Oneiroi.Command, fields: [:id], decision: true
   end
 
+  # The household's M (sunna#162, #179): a witness of the household's,
+  # held to its bounds, read at the edge: never below `floor`
+  # (SUNNA_WORK_PARALLEL_RUNS) nor `residents` (its resident count), never
+  # above `max` (SUNNA_WORK_PARALLEL_RUNS_HOUSE_MAX).
+  defmodule SetHouseholdRuns do
+    use Oneiroi.Command, fields: [:id, :runs, :floor, :residents, :max], decision: true
+  end
+
   defmodule MakeBatch do
     use Oneiroi.Command, fields: [:id, :name], bounds: [name: 80]
   end

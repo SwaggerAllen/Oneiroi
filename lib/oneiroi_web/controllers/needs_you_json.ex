@@ -117,6 +117,37 @@ defmodule OneiroiWeb.NeedsYouJSON do
                 properties: %{ground: string(), resident: string(), witness: string()}
               },
               task_title: string(),
+              runs: %Schema{
+                type: :array,
+                description:
+                  "A stop's entry (brain#167): every run the stops paused, each by its task, activity and title; its one Resume takes them all up.",
+                items: %Schema{
+                  type: :object,
+                  additionalProperties: false,
+                  required: [:task, :act, :title],
+                  properties: %{
+                    task: %Schema{type: :integer, nullable: true},
+                    act: string(),
+                    title: string()
+                  }
+                }
+              },
+              stopped: %Schema{
+                type: :array,
+                description:
+                  "A stop's entry (brain#167): every run a stop failed while the line rests, oldest first, a later stop joining the same entry.",
+                items: %Schema{
+                  type: :object,
+                  additionalProperties: false,
+                  required: [:task, :act, :title, :by],
+                  properties: %{
+                    task: %Schema{type: :integer, nullable: true},
+                    act: nullable_string(),
+                    title: string(),
+                    by: nullable_string()
+                  }
+                }
+              },
               project: string(),
               type: string(),
               artifact: nullable_string(),

@@ -6,7 +6,7 @@ import type { QueueActivity, QueueEditEntry, QueueMove, QueueOverview, QueueTask
 import { Confirm, Field, Said, Select, TextArea } from '../settings/common';
 import * as css from '../settings/settings.css';
 import { useAct } from '../settings/useAct';
-import { actName, historyLine, mergeGate, waivedLine, documentRows, outOfRuns, runNowLine, drawLayers, forkNote, fromLine, GATED, glyph, isPrCitation, LETS, holderChoices, mayAsk, nameOf, pin, preferredAnswerer, prReviewsAfter, questionsFor, stepWords, rearranged, replacedDocument, roleChoices, since, takesPr, TYPES, wantsPr, type DrawnLayer, type Names } from './queueText';
+import { actName, historyLine, mergeGate, waivedLine, documentRows, outOfRuns, runNowLine, runsHolding, drawLayers, forkNote, fromLine, GATED, glyph, isPrCitation, LETS, holderChoices, mayAsk, nameOf, pin, preferredAnswerer, prReviewsAfter, questionsFor, stepWords, rearranged, replacedDocument, roleChoices, since, takesPr, TYPES, wantsPr, type DrawnLayer, type Names } from './queueText';
 import { OwnLayerMove, ReopenFinished } from './OwnLayer';
 import { AttachPr, MergeWaiting } from './AttachPr';
 import { AnswerQuestion, AskQuestion, Lineage, NoteTask, QuestionsBeside } from './Questions';
@@ -857,18 +857,31 @@ function RunsBack({ residentId, a, busy, onGive }: { residentId: string; a: Queu
 }
 
 /**
- * Where a resident's run of this activity is now (brain#119; the witness,
+ * Where a resident's runs of this activity are now (brain#119; the witness,
  * 2026-11-25: "some kind of intermediate status report in history at the
- * bottom of the task page to see if something is hanging"): how long it
+ * bottom of the task page to see if something is hanging"): how long each
  * has run, its turn, what that turn is doing and for how long, its rounds
  * and tool calls. Receipts, never words; read again every 15 seconds.
+ * Each line names its run by its conversation's title (sunna#169), so two
+ * runs, or an earlier and a later run of one step, never read as one; a
+ * paused run says so.
  */
-function RunNow({ a, names }: { a: QueueActivity; names: Names }) {
+export function RunNow({ a, names }: { a: QueueActivity; names: Names }) {
+  const { space } = useQueueSpace();
   const residentId = a.assignee.slice('resident:'.length);
   const line = useQuery({ queryKey: settingsKey(residentId, 'work'), queryFn: () => api.work(residentId), refetchInterval: PUSHED_FALLBACK_MS });
   const q = line.data;
-  if (!q || q.running_act !== a.act_id) return null;
-  return <p className={w.runNow}>{runNowLine(q, nameOf(names, a.assignee))}</p>;
+  if (!q) return null;
+  const who = nameOf(names, a.assignee);
+  return (
+    <>
+      {runsHolding(q, a.act_id, space.kind === 'house').map(({ run, progress }) => (
+        <p key={run.key ?? run.act} className={w.runNow}>
+          {runNowLine(run, progress, who)}
+        </p>
+      ))}
+    </>
+  );
 }
 
 /**

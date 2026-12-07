@@ -25,8 +25,16 @@ defmodule OneiroiWeb.WorkController do
 
   def index(conn, %{"id" => id}) do
     q = Sunna.work_line(id)
-    # Where the running turn is (brain#119): receipts, never words.
-    json(conn, Map.put(q, :progress, q.running_key && Oneiroi.Brain.progress(id, q.running_key)))
+    # Where each run's turn is (brain#119, sunna#169): receipts, never
+    # words; `progress` is the oldest run's, as before.
+    runs = Enum.map(q.runs, &Map.put(&1, :progress, Oneiroi.Brain.progress(id, &1.key)))
+
+    json(
+      conn,
+      q
+      |> Map.put(:runs, runs)
+      |> Map.put(:progress, q.running_key && Oneiroi.Brain.progress(id, q.running_key))
+    )
   end
 
   operation(:reset_runs,
@@ -63,9 +71,34 @@ defmodule OneiroiWeb.WorkController do
     end
   end
 
+  operation(:parallel,
+    summary:
+      "Set her N (sunna#162): how many of her activities her work line runs at once; the witness's, with a note; refused above her household's M when its witness set it (`sunna_work_parallel_above_household`), or with none set above the platform's default (`sunna_work_parallel_above_ceiling`). Answers her N and its limits",
+    parameters: [id: [in: :path, type: :string]],
+    request_body:
+      {"N and the note", "application/json",
+       %Schema{
+         type: :object,
+         required: [:n, :note],
+         properties: %{n: %Schema{type: :integer, minimum: 1}, note: %Schema{type: :string}}
+       }},
+    responses: [
+      ok:
+        {"her N and its limits", "application/json",
+         %Reference{"$ref": "#/components/schemas/WorkParallel"}}
+    ]
+  )
+
+  def parallel(conn, %{"id" => id} = params) do
+    case Sunna.work_set_parallel(id, params["n"], params["note"], actor(conn)) do
+      {:ok, parallel} -> json(conn, parallel)
+      {:error, e} -> error(conn, 422, e)
+    end
+  end
+
   operation(:resume,
     summary:
-      "Take up her work line after a stopped run (sunna#109): the stop rests it until resumed; the witness's, with a note",
+      "Take up her work line after a stopped run (sunna#109): the stop rests it until resumed, and every run it paused is taken up with it (sunna#165); the witness's, with a note",
     parameters: [id: [in: :path, type: :string]],
     request_body:
       {"the note", "application/json",

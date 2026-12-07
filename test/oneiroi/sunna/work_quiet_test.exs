@@ -30,6 +30,7 @@ defmodule Oneiroi.Sunna.WorkQuietTest do
   alias Oneiroi.Sunna.Events
   alias Oneiroi.Sunna.Projectors
   alias Oneiroi.Sunna.Store.WorkLine
+  alias Oneiroi.Sunna.Store.WorkRun
   alias Oneiroi.Sunna.Ticks
   alias Oneiroi.Sunna.WorkLoop
   alias Oneiroi.Sunna.WorkRouter
@@ -710,8 +711,10 @@ defmodule Oneiroi.Sunna.WorkQuietTest do
 
     {:ok, recorded} = Oneiroi.EventStore.read_stream_forward("work-" <> ctx.id, 0, 10_000)
 
+    # The line's row and its runs' (sunna#169), as a replay starts.
     Scope.platform(fn ->
       Repo.delete_all(from(q in WorkLine, where: q.resident_id == ^ctx.id))
+      Repo.delete_all(from(r in WorkRun, where: r.resident_id == ^ctx.id))
     end)
 
     name = "sunna_work_replay_#{System.unique_integer([:positive])}"
@@ -734,8 +737,10 @@ defmodule Oneiroi.Sunna.WorkQuietTest do
     # And midway, the hold open: replayed to its opening, the row says so.
     opened = Enum.find_index(recorded, &match?(%{data: %Events.QuietHoldOpened{}}, &1))
 
+    # The line's row and its runs' (sunna#169), as a replay starts.
     Scope.platform(fn ->
       Repo.delete_all(from(q in WorkLine, where: q.resident_id == ^ctx.id))
+      Repo.delete_all(from(r in WorkRun, where: r.resident_id == ^ctx.id))
     end)
 
     name = name <> "_open"

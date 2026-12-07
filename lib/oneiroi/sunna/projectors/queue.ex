@@ -737,6 +737,12 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
     state(multi, e.id, paused: false, paused_at: nil, note: e.note)
   end)
 
+  # The household's M (sunna#162, #179), read at every claim and every N
+  # set of its residents.
+  fold(%E.HouseholdRunsSet{} = e, _metadata, fn multi ->
+    state(multi, e.id, work_runs: e.runs)
+  end)
+
   defp place(repo, e, spec, i, j) do
     id = Queue.get(spec, :id)
 

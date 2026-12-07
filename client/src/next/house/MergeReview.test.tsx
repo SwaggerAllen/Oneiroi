@@ -60,6 +60,7 @@ const overview: QueueOverview = {
   me: 'witness:a',
   paused: false,
   paused_at: null,
+  parallel: null,
   members: [
     { assignee: 'witness:a', kind: 'witness', name: 'Andrew' },
     { assignee: 'resident:l', kind: 'resident', name: 'Lily' },

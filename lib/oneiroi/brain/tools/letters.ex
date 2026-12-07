@@ -256,7 +256,15 @@ defmodule Oneiroi.Brain.Tools.Letters do
 
     {_kind, from} = Kumbukumbu.letter_origin(l)
 
-    "##{l.number} from #{from}, to #{l.to_name}#{linked(Map.get(l, :link))}, " <>
+    # A letter to a run that had ended says what it was meant for
+    # (kumbukumbu#138).
+    meant =
+      case Kumbukumbu.letter_meant_for(l) do
+        nil -> ""
+        words -> " (#{words})"
+      end
+
+    "##{l.number} from #{from}, to #{l.to_name}#{meant}#{linked(Map.get(l, :link))}, " <>
       "#{local_stamp(l.sent_at)}#{reply}"
   end
 
@@ -318,7 +326,10 @@ defmodule Oneiroi.Brain.Tools.Letters do
                letter_labels(turn, args["text"])
              ),
              turn.resident
-           ) do
+           ),
+         # A work run's letter to her chat is held as it is sent
+         # (sunna#168); any other is no hold.
+         :ok <- Oneiroi.Sunna.hold_work_letter(turn.resident_id, n) do
       "Sent letter ##{n} from #{from} to #{args["to"]}."
     else
       # The names travel with the refusal: the remedy says to pick one,

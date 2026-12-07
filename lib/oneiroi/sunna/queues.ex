@@ -12,6 +12,7 @@ defmodule Oneiroi.Sunna.Queues do
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Config
   alias Oneiroi.Sunna.Assignee
   alias Oneiroi.Sunna.Commands
   alias Oneiroi.Sunna.Error
@@ -651,6 +652,49 @@ defmodule Oneiroi.Sunna.Queues do
         id: household_id,
         note: note
       })
+
+  @doc """
+  Sets the household's M (sunna#162, #179): the most work runs live at
+  once across its residents, and the ceiling on each one's N while set.
+  A witness of the household, with a note, a whole number from the
+  larger of the platform's default (`SUNNA_WORK_PARALLEL_RUNS`) and its
+  resident count up to `SUNNA_WORK_PARALLEL_RUNS_HOUSE_MAX`, or nil to
+  clear it. Lowering it ends no run; each resident's line checks at once.
+  """
+  def set_household_runs(household_id, runs, note, %Actor{} = actor) do
+    with :ok <- household_member(household_id, actor),
+         {:ok, events} <-
+           QueueRouter.dispatch_sited(%C.SetHouseholdRuns{
+             actor: actor,
+             at: Clock.now(),
+             id: household_id,
+             runs: runs,
+             floor: Config.fetch!(:sunna, :work_parallel_runs),
+             residents: length(household_residents(household_id)),
+             max: Config.fetch!(:sunna, :work_parallel_runs_house_max),
+             note: note
+           }),
+         :ok <- outcome(events) do
+      for id <- household_residents(household_id), do: work_worker().enqueue_check(id)
+      :ok
+    end
+  end
+
+  @doc "A household's residents, by id: who its M is shared by (sunna#179)."
+  def household_residents(household_id),
+    do: for(%{kind: "resident", id: id} <- Oneiroi.Gaia.household_members(household_id), do: id)
+
+  # A household's own member, never a succession workspace's roster: a
+  # household's M is its household's alone (sunna#179).
+  defp household_member(household_id, actor) do
+    with {:ok, h} <- Ecto.UUID.cast(household_id),
+         true <- Oneiroi.Gaia.household_member?(h, actor) do
+      :ok
+    else
+      _no ->
+        {:error, Error.new(:sunna_queue_not_a_member, :sunna_work_household_runs_not_a_member)}
+    end
+  end
 
   @doc "Lets the house queue run again (sunna#94); each resident's line checks at once."
   def resume(household_id, note, %Actor{} = actor) do

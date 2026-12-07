@@ -996,5 +996,14 @@ A record she or her witness can classify afterwards loses nothing by starting in
 ## #135
 A default is only fair if it can be undone: a record nobody but her could reclassify would make the common room a one-way door for whatever she has not looked at. He reads her records from outside and can notice what she missed; a proposal lets him say so without his word becoming the gate, as seshat#103 does for her files, and keeps a classification her act.
 
+## #136
+"Work" alone made every run's conversation one name, so letters, wakes and the bell could not tell two runs apart, and a letter to one reached all. A title that names the task tells people which run they are reading; an address must also tell an earlier run of a task from a later one, which only the key can, so the title stays display. A succession workspace's run carries its space in its title because two workspaces can each have a task of the same number at once, and a title that named only the number, or only that it is a succession's, would read the same for both; the rendering is left open because the bound is what people need, not a syntax.
+
+## #137
+Read marks by name made a read in any work conversation a read in all of them, which was harmless while only one ran and is wrong once several do or once one task runs twice. Keeping a platform answer with the session that asked keeps it with the thought it continues. House letters are the exception because per-run reading would hand every new run the house's whole backlog, and sharing one reading name is what the runs do today.
+
+## #138
+A letter to a run that has ended has nobody to read it there, and waiting for the task's next run has no bound: a task may never run again, and a question would wait with nobody told. Her chat is where she is always reachable, and citing the task keeps what the letter was for.
+
 ## #139
 A conversation only grows, and its count was read at the start of every turn. The order index found the session's rows, but the policy needs each row's resident and account, which that index did not hold, so every row's page was read to check them: on a main chat of ~134k messages in production, 14,488 heap blocks and 4.4 s with the platform quiet. Under load it passed the pool's 15 s ownership timeout, the query was cancelled and the turn stopped on a fault before it answered, some thirty times from 2026-12-02, all on that one conversation. Holding the policy's columns in the index lets the count read the index alone. The restart notice wanted only the last message and paid for the whole count besides; a read that never asks for the total never pays for it.

@@ -1,9 +1,15 @@
 defmodule Oneiroi.Sunna.Projectors.Work do
   @moduledoc """
-  Folds the work streams (sunna#33) into one row of the line's state and
-  her runs of each activity, a run's quiet hold and held time with them
-  (sunna#176). The retired items' events (sunna#102) are folded no more
-  (sunna#122): their rows stay as they were written.
+  Folds the work streams (sunna#33) into her live runs, each by its run
+  id (sunna#169), one row of the line's state and her runs of each
+  activity, each run's quiet hold and held time with it (sunna#176). The
+  line's `running_*` and `held_*` are the oldest live run, kept for the
+  clients of before. The retired items' events (sunna#102) are folded no
+  more (sunna#122): their rows stay as they were written.
+
+  A stream written before run ids replays as the one run of N = 1: its
+  start's run id is its key (the event's upcaster), and an end that names
+  no run id ends the live run of its activity (sunna#169).
   """
   use Oneiroi.Projection, name: "sunna_work"
 
@@ -11,15 +17,15 @@ defmodule Oneiroi.Sunna.Projectors.Work do
 
   alias Ecto.Multi
   alias Oneiroi.Sunna.Events
-  alias Oneiroi.Sunna.Store.{WorkActivityRuns, WorkLine}
+  alias Oneiroi.Sunna.Store.{WorkActivityRuns, WorkLine, WorkRun}
   alias Oneiroi.Sunna.WorkRest
 
-  # A house queue activity's run on her line (sunna#86): counted in the
-  # day's runs, the loop's record naming the activity.
+  # A house queue activity's run on her line (sunna#86, #163): counted in
+  # the day's runs at its claim, its own row among her live runs.
   fold(%Events.ActivityRunStarted{} = e, _metadata, fn multi ->
     multi
     |> Multi.run(:day_runs, fn repo, _ ->
-      row = repo.one(from(q in WorkLine, where: q.resident_id == ^e.id))
+      row = row_of(repo, e.id)
       {:ok, if(row && row.run_day == e.day, do: row.runs_on_day + 1, else: 1)}
     end)
     |> Multi.run(:act_runs, fn repo, _ ->
@@ -28,74 +34,102 @@ defmodule Oneiroi.Sunna.Projectors.Work do
         conflict_target: [:resident_id, :act]
       )
     end)
-    |> Multi.run(:queue, fn repo, %{day_runs: runs} ->
-      upsert(repo, e.id,
-        running_act: e.act,
-        running_task: e.task,
-        running_household: e.household,
-        running_key: e.session_key,
-        running_since: e.at,
-        rested_reason: nil,
-        rested_at: nil,
-        run_day: e.day,
-        runs_on_day: runs,
-        held_since: nil,
-        held_until: nil,
-        held_seconds: 0
+    |> Multi.run(:run, fn repo, _ ->
+      seq =
+        repo.one(from(r in WorkRun, where: r.resident_id == ^e.id, select: max(r.seq))) || 0
+
+      repo.insert(
+        %WorkRun{
+          resident_id: e.id,
+          run_id: e.run_id || e.session_key,
+          key: e.session_key,
+          household: e.household,
+          task: e.task,
+          act: e.act,
+          since: e.at,
+          clock_at: e.at,
+          state: "running",
+          seq: seq + 1
+        },
+        on_conflict: :nothing,
+        conflict_target: [:resident_id, :run_id]
       )
     end)
+    |> Multi.run(:queue, fn repo, %{day_runs: runs} ->
+      upsert(repo, e.id, rested_reason: nil, rested_at: nil, run_day: e.day, runs_on_day: runs)
+    end)
+    |> running(e.id)
   end)
 
   fold(%Events.ActivityRunEnded{} = e, _metadata, fn multi ->
     multi
-    |> Multi.run(:cut, fn repo, _ ->
-      row = repo.one(from(q in WorkLine, where: q.resident_id == ^e.id))
-      {:ok, cut(e, row)}
+    |> Multi.run(:ended, fn repo, _ -> {:ok, ended(repo, e)} end)
+    |> Multi.run(:delete, fn repo, %{ended: run} ->
+      if run,
+        do:
+          {:ok,
+           repo.delete_all(
+             from(r in WorkRun, where: r.resident_id == ^e.id and r.run_id == ^run.run_id)
+           )},
+        else: {:ok, nil}
     end)
     |> Multi.run(:act_runs, fn repo, _ -> {:ok, act_runs(repo, e)} end)
-    |> Multi.run(:queue, fn repo, %{cut: cut} ->
+    |> Multi.run(:queue, fn repo, %{ended: run} ->
+      row = row_of(repo, e.id)
+
       upsert(
         repo,
         e.id,
-        [
-          running_act: nil,
-          running_task: nil,
-          running_household: nil,
-          running_key: nil,
-          running_since: nil,
-          held_since: nil,
-          held_until: nil
-        ] ++
-          cut ++
-          given_back(e, row_of(repo, e.id)) ++
+        cut(e, run, row) ++
+          given_back(e, row) ++
           if(e.stopped,
-            do:
-              [rested_reason: WorkRest.text(:stopped), rested_at: e.at] ++
-                stopped(e, row_of(repo, e.id)),
+            do: [rested_reason: WorkRest.text(:stopped), rested_at: e.at] ++ stopped(e, run, row),
             else: []
           )
       )
     end)
+    |> running(e.id)
+  end)
+
+  # A turn begun (brain#119): the run shows where it is.
+  fold(%Events.ActivityRunTurned{} = e, _metadata, fn multi ->
+    run(multi, e, turn: to_string(e.turn))
+  end)
+
+  # Paused by a stop on another run (sunna#165): its stale clock stops.
+  fold(%Events.ActivityRunPaused{} = e, _metadata, fn multi ->
+    run(multi, e, state: "paused", paused_at: e.at)
+  end)
+
+  fold(%Events.ActivityRunHeld{} = e, _metadata, fn multi ->
+    run(multi, e, held_turn: to_string(e.turn))
+  end)
+
+  # Taken up by the resume (sunna#165): its stale clock starts again.
+  fold(%Events.ActivityRunResumed{} = e, _metadata, fn multi ->
+    run(multi, e, state: "running", paused_at: nil, clock_at: e.at, held_seconds: 0)
+  end)
+
+  # Her N (sunna#162).
+  fold(%Events.WorkParallelSet{} = e, _metadata, fn multi ->
+    queue(multi, e.id, parallel: e.runs)
   end)
 
   # A run's quiet hold (sunna#176): opened, its end moved, and closed,
-  # its time added to the run's held time once, at the close.
+  # its time added to the run's held time once, at the close. The events
+  # name the activity, and a run holds its activity alone.
   fold(%Events.QuietHoldOpened{} = e, _metadata, fn multi ->
-    queue(multi, e.id, held_since: e.at, held_until: e.until)
+    multi |> held(e, set: [held_since: e.at, held_until: e.until]) |> running(e.id)
   end)
 
   fold(%Events.QuietHoldMoved{} = e, _metadata, fn multi ->
-    queue(multi, e.id, held_until: e.until)
+    multi |> held(e, set: [held_until: e.until]) |> running(e.id)
   end)
 
   fold(%Events.QuietHoldClosed{} = e, _metadata, fn multi ->
-    Multi.run(multi, :queue, fn repo, _ ->
-      upsert(repo, e.id,
-        held_since: nil,
-        held_until: nil,
-        held_seconds: held_seconds(row_of(repo, e.id)) + e.held_seconds
-      )
-    end)
+    multi
+    |> held(e, set: [held_since: nil, held_until: nil], inc: [held_seconds: e.held_seconds])
+    |> running(e.id)
   end)
 
   # The runs given back (sunna#53), each activity's with the day's (#101).
@@ -125,9 +159,10 @@ defmodule Oneiroi.Sunna.Projectors.Work do
     )
   end)
 
-  # A stopped line taken up again (sunna#109).
+  # A stopped line taken up again (sunna#109): its stops are over
+  # (brain#167); the runs it paused are taken up by their own events.
   fold(%Events.WorkResumed{} = e, _metadata, fn multi ->
-    queue(multi, e.id, rested_reason: nil, rested_at: nil)
+    queue(multi, e.id, rested_reason: nil, rested_at: nil, stops: [])
   end)
 
   fold(%Events.WorkCareSkipped{} = e, _metadata, fn multi ->
@@ -137,6 +172,21 @@ defmodule Oneiroi.Sunna.Projectors.Work do
   fold(%Events.WorkRested{} = e, _metadata, fn multi ->
     queue(multi, e.id, rested_reason: e.reason, rested_at: e.at)
   end)
+
+  # The run an end ends: by its run id, else (an end from before run ids)
+  # the live run of its activity, the oldest.
+  defp ended(repo, %{run_id: id} = e) when is_binary(id),
+    do: repo.one(from(r in WorkRun, where: r.resident_id == ^e.id and r.run_id == ^id))
+
+  defp ended(repo, e),
+    do:
+      repo.one(
+        from(r in WorkRun,
+          where: r.resident_id == ^e.id and r.act == ^e.act,
+          order_by: [r.seq, r.since],
+          limit: 1
+        )
+      )
 
   # One activity's count as a run ends (sunna#101, #172): from zero once
   # the activity moved; a run that never reached her gives back the run
@@ -184,27 +234,132 @@ defmodule Oneiroi.Sunna.Projectors.Work do
 
   # The run the check ended, kept until a run of hers ends on its own
   # (sunna#100): its activity, its conversation and since when it ran,
-  # for the next run of that activity to be told.
-  defp cut(%{cut: true} = e, %WorkLine{} = row),
-    do: [cut_act: e.act, cut_key: row.running_key, cut_since: row.running_since, cut_at: e.at]
-
-  defp cut(_ended, _row), do: [cut_act: nil, cut_key: nil, cut_since: nil, cut_at: nil]
-
-  # The run a stop ended (sunna#109), read off the line before the end
-  # clears it: its activity, task, household and conversation, and who.
-  defp stopped(e, %WorkLine{} = row),
+  # for the next run of that activity to be told. Each activity keeps its
+  # own (sunna#164), so a cut of one is not lost to the cut of another; a
+  # run ending on its own clears its activity's.
+  defp cut(%{cut: true} = e, %WorkRun{} = run, row),
     do: [
-      stopped_act: e.act,
-      stopped_task: row.running_task,
-      stopped_household: row.running_household,
-      stopped_key: row.running_key,
-      stopped_by: e.stopped_by
+      cut_act: e.act,
+      cut_key: run.key,
+      cut_since: run.since,
+      cut_at: e.at,
+      cuts:
+        Map.put(cuts(row), cut_key(run.household, e.act), %{
+          "key" => run.key,
+          "since" => DateTime.to_iso8601(run.since),
+          "at" => DateTime.to_iso8601(e.at)
+        })
     ]
 
-  defp stopped(e, nil), do: [stopped_act: e.act, stopped_by: e.stopped_by]
+  defp cut(%{cut: true} = e, nil, _row),
+    do: [cut_act: e.act, cut_key: nil, cut_since: nil, cut_at: e.at]
 
-  defp held_seconds(%WorkLine{held_seconds: held}) when is_integer(held), do: held
-  defp held_seconds(_row), do: 0
+  defp cut(%{stopped: true}, _run, _row), do: []
+
+  defp cut(e, run, row),
+    do: [
+      cut_act: nil,
+      cut_key: nil,
+      cut_since: nil,
+      cut_at: nil,
+      cuts: Map.delete(cuts(row), cut_key(run && run.household, e.act))
+    ]
+
+  defp cuts(%WorkLine{cuts: %{} = cuts}), do: cuts
+  defp cuts(_row), do: %{}
+
+  @doc false
+  def cut_key(household, act), do: "#{household}/#{act}"
+
+  # The run a stop ended (sunna#109), added to the stops resting her line
+  # (brain#167): its activity, task, queue and conversation, and who.
+  defp stopped(e, run, row) do
+    stop = %{
+      "run_id" => run && run.run_id,
+      "key" => run && run.key,
+      "act" => e.act,
+      "task" => run && run.task,
+      "household" => run && run.household,
+      "by" => e.stopped_by,
+      "at" => DateTime.to_iso8601(e.at)
+    }
+
+    [
+      stopped_act: e.act,
+      stopped_task: run && run.task,
+      stopped_household: run && run.household,
+      stopped_key: run && run.key,
+      stopped_by: e.stopped_by,
+      stops: stops(row) ++ [stop]
+    ]
+  end
+
+  # Stops already resting the line: a later stop joins them; a line no
+  # stop rests starts afresh.
+  defp stops(%WorkLine{stops: [_ | _] = stops, rested_reason: reason}) do
+    if WorkRest.stopped?(reason), do: stops, else: []
+  end
+
+  defp stops(_row), do: []
+
+  defp run(multi, e, set) do
+    Multi.update_all(
+      multi,
+      :run,
+      from(r in WorkRun, where: r.resident_id == ^e.id and r.run_id == ^e.run_id),
+      set: set
+    )
+  end
+
+  # The line's single running run is the oldest live one (sunna#169), for
+  # the views of before, its quiet hold with it (sunna#176); nil when none
+  # lives, the last run's held time kept until the next starts.
+  defp running(multi, resident_id) do
+    Multi.run(multi, :running, fn repo, _ ->
+      oldest =
+        repo.one(
+          from(r in WorkRun,
+            where: r.resident_id == ^resident_id,
+            order_by: [r.seq, r.since],
+            limit: 1
+          )
+        )
+
+      upsert(repo, resident_id, mirror(oldest))
+    end)
+  end
+
+  defp mirror(nil),
+    do: [
+      running_act: nil,
+      running_task: nil,
+      running_household: nil,
+      running_key: nil,
+      running_since: nil,
+      held_since: nil,
+      held_until: nil
+    ]
+
+  defp mirror(%WorkRun{} = run),
+    do: [
+      running_act: run.act,
+      running_task: run.task,
+      running_household: run.household,
+      running_key: run.key,
+      running_since: run.since,
+      held_since: run.held_since,
+      held_until: run.held_until,
+      held_seconds: run.held_seconds || 0
+    ]
+
+  defp held(multi, e, updates) do
+    Multi.update_all(
+      multi,
+      :held,
+      from(r in WorkRun, where: r.resident_id == ^e.id and r.act == ^e.act),
+      updates
+    )
+  end
 
   defp row_of(repo, id), do: repo.one(from(q in WorkLine, where: q.resident_id == ^id))
 

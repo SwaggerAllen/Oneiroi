@@ -4,6 +4,7 @@ import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import { Dialog, Heading, Modal, ModalOverlay } from 'react-aria-components';
 import { api } from '../../api/client';
 import type { NeedsYouEntry } from '../../api/types';
+import { pausedRuns, stoppedRuns } from '../house/queueText';
 import { turnOn } from './push';
 import { HOUSE_SUBJECT, isResident, useSubject, WORK_SUBJECT } from '../state/resident';
 import { legacyPath, parsePlace, rootOf, type SettingsSection } from '../state/routes';
@@ -643,11 +644,16 @@ const CONVERSATION: Record<string, string> = {
 /**
  * Her work line rested by a stopped run (sunna#109): who stopped it, the
  * task its activity failed on, and Resume, the only thing that takes the
- * line up again.
+ * line up again. Every run the stop paused is listed by its title and
+ * activity (brain#167, sunna#165), and the one Resume takes them all up:
+ * there is no resume per run. A later stop while the line rests joins the
+ * entry: every run the stops failed is listed, the latest linked above.
  */
 function WorkStoppedItem({ residentId, entry, onAnswered, onOpen }: { residentId: string; entry: NeedsYouEntry; onAnswered: (a: Answered) => void; onOpen: () => void }) {
   const resume = useAction(residentKey(residentId, 'bell'));
   const task = entry.about.task;
+  const paused = pausedRuns(entry);
+  const stopped = stoppedRuns(entry);
   return (
     <div className={css.itemFailed} role="group" aria-label={WORDS.work_stopped}>
       <span className={css.itemKindFailed}>
@@ -661,6 +667,26 @@ function WorkStoppedItem({ residentId, entry, onAnswered, onOpen }: { residentId
           Task #{task}
           {entry.about.act ? ` · activity ${entry.about.act}` : ''} failed with the stop
         </a>
+      )}
+      {stopped.length > 1 && (
+        <span role="list" aria-label="Failed by the stops" style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+          <span>Every run the stops failed while the line rests:</span>
+          {stopped.map((r) => (
+            <a key={`${r.task}-${r.act}`} role="listitem" className={css.since} href={`#/work/task/${r.task}/act/${r.act}`} onClick={onOpen}>
+              {r.title} · {r.act}
+            </a>
+          ))}
+        </span>
+      )}
+      {paused.length > 0 && (
+        <span role="list" aria-label="Paused by the stop" style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+          <span>Paused by the stop, each taken up again by Resume:</span>
+          {paused.map((r) => (
+            <a key={`${r.task}-${r.act}`} role="listitem" className={css.since} href={`#/work/task/${r.task}/act/${r.act}`} onClick={onOpen}>
+              {r.title} · {r.act}
+            </a>
+          ))}
+        </span>
       )}
       <span className={css.since}>since {new Date(entry.since).toLocaleString()}</span>
       <span style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>

@@ -26,9 +26,14 @@ defmodule Oneiroi.Kumbukumbu.Events do
     # which is the truth about it. The kind `adapter` arrived with it, a
     # value and not a shape: the upcaster gives a session an adapter
     # opened as `main` before it the kind one opened now gets, by the
-    # one rule in `Kinds.kind_for/2`.
+    # one rule in `Kinds.kind_for/2`. Version 4 adds `work`
+    # (kumbukumbu#136): on a work run's conversation, its task, activity
+    # and queue space (`task`, `act`, `space`, and `space_name`, the
+    # succession workspace's name for a title, nil for the house), so its
+    # title names its task; nil on every other session and on earlier
+    # versions, whose work sessions keep the title `Work`.
     use Oneiroi.Event,
-      version: 3,
+      version: 4,
       fields: [
         :id,
         :resident_id,
@@ -38,7 +43,8 @@ defmodule Oneiroi.Kumbukumbu.Events do
         :participants,
         :domain,
         :label,
-        :runtime
+        :runtime,
+        :work
       ]
   end
 

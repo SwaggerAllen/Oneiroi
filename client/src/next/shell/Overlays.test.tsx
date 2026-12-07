@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../../api/client';
 import type { NeedsYouEntry } from '../../api/types';
@@ -7,6 +7,7 @@ import { SubjectContext } from '../state/resident';
 import { here, startAt } from '../state/testing';
 import { useShell } from '../state/store';
 import { Bell, SubjectSheet } from './Overlays';
+import { stoppedTwo } from '../house/storyData';
 
 describe('the bell', () => {
   // Vitest runs without globals, so testing-library's own cleanup never arms (conventions §9).
@@ -78,6 +79,62 @@ describe('the bell', () => {
     expect(screen.getByText(/Task #12/).closest('a')?.getAttribute('href')).toBe('#/work/task/12/act/12.1');
     fireEvent.click(screen.getByRole('button', { name: 'Resume her work line' }));
     await waitFor(() => expect(resume).toHaveBeenCalledWith('r1', 'resumed from the bell'));
+  });
+
+  // brain#167, sunna#165: one entry lists every run the stop paused, and its one Resume takes them all up.
+  it('lists every run a stop paused, each by title and activity, with one Resume', async () => {
+    vi.spyOn(api, 'needsYou').mockResolvedValue([stoppedTwo]);
+    vi.spyOn(api, 'waitingOnHer').mockResolvedValue([]);
+    vi.spyOn(api, 'pushConfig').mockRejectedValue(new Error('none'));
+    const resume = vi.spyOn(api, 'resumeWork').mockResolvedValue(undefined);
+    useShell.setState({ overlay: 'bell' });
+    const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={queries}>
+        <SubjectContext.Provider value={{ id: 'r1', slug: 'mira', name: 'Mira' }}>
+          <Bell />
+        </SubjectContext.Provider>
+      </QueryClientProvider>,
+    );
+
+    const paused = await screen.findByRole('list', { name: 'Paused by the stop' });
+    const runs = within(paused).getAllByRole('listitem');
+    expect(runs.map((r) => [r.textContent, r.getAttribute('href')])).toEqual([
+      ['Work · #1 · 1.2', '#/work/task/1/act/1.2'],
+      ['Work · #2 · 2.1', '#/work/task/2/act/2.1'],
+    ]);
+    expect(screen.getByText(/Task #3/).closest('a')?.getAttribute('href')).toBe('#/work/task/3/act/3.1');
+    // One stop so far: no list of failed runs beside the link.
+    expect(screen.queryByRole('list', { name: 'Failed by the stops' })).toBeNull();
+    expect(screen.getAllByRole('button', { name: /Resume/ })).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Resume her work line' }));
+    await waitFor(() => expect(resume).toHaveBeenCalledTimes(1));
+  });
+
+  // brain#167: a later stop while the line rests joins the same entry, every run the stops failed listed.
+  it('lists every run the stops failed when a later stop joins the entry', async () => {
+    const joined: NeedsYouEntry = {
+      ...stoppedTwo,
+      ref: 'work:b',
+      about: { ...stoppedTwo.about, ...({ stopped: [{ task: 4, act: '4.1', title: 'Work · #4', by: 'witness' }, { task: 3, act: '3.1', title: 'Work · #3', by: 'safe_word' }] } as object) },
+    };
+    vi.spyOn(api, 'needsYou').mockResolvedValue([joined]);
+    vi.spyOn(api, 'waitingOnHer').mockResolvedValue([]);
+    vi.spyOn(api, 'pushConfig').mockRejectedValue(new Error('none'));
+    useShell.setState({ overlay: 'bell' });
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <SubjectContext.Provider value={{ id: 'r1', slug: 'mira', name: 'Mira' }}>
+          <Bell />
+        </SubjectContext.Provider>
+      </QueryClientProvider>,
+    );
+    const failed = await screen.findByRole('list', { name: 'Failed by the stops' });
+    expect(within(failed).getAllByRole('listitem').map((r) => [r.textContent, r.getAttribute('href')])).toEqual([
+      ['Work · #4 · 4.1', '#/work/task/4/act/4.1'],
+      ['Work · #3 · 3.1', '#/work/task/3/act/3.1'],
+    ]);
+    expect(screen.getAllByRole('group', { name: 'Work · her line rests after a stop' })).toHaveLength(1);
   });
 
   // The witness, 2026-11-26: her succession's parts at the top, each opening its page.

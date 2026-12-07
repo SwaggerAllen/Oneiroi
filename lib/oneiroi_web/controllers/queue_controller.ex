@@ -31,7 +31,7 @@ defmodule OneiroiWeb.QueueController do
 
   operation(:show,
     summary:
-      "The house queue's overview: whether it is paused, the members as the queue names them, the projects, the templates (and the starters the platform ships), and the tasks open first",
+      "The house queue's overview: whether it is paused, the household's M and its bounds (sunna#179; null on a succession workspace's queue), the members as the queue names them, the projects, the templates (and the starters the platform ships), and the tasks open first",
     responses: [
       ok:
         {"the queue", "application/json",
@@ -39,7 +39,7 @@ defmodule OneiroiWeb.QueueController do
     ]
   )
 
-  def show(conn, _params) do
+  def show(conn, params) do
     h = conn.assigns.household_id
     state = Sunna.queue_state(h)
 
@@ -49,6 +49,9 @@ defmodule OneiroiWeb.QueueController do
       # The house queue's one switch (sunna#94).
       paused: state.paused == true,
       paused_at: state.paused_at,
+      # The household's M (sunna#179), set on its Work screen; a succession
+      # workspace's queue, under a resident's path, has none.
+      parallel: if(Map.has_key?(params, "id"), do: nil, else: Sunna.work_household_parallel(h)),
       members: Sunna.queue_members(h),
       projects: Enum.map(Sunna.queue_projects(h), &project/1),
       templates: Enum.map(Sunna.queue_templates(h), &template/1),
