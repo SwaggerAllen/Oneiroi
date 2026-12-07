@@ -63,6 +63,18 @@ defmodule Oneiroi.Sunna.QueueCommands do
       bounds: [asks: 32, answerer: 120]
   end
 
+  # A question passed by its resident answerer to a witness (sunna#178):
+  # `assignee` the witness, `note` why it is his decision and what she
+  # recommends; `members` the household's assignees as the caller read
+  # them, against which the witness is checked. The note is the
+  # aggregate's to refuse by name, so this is no decision command, whose
+  # missing note the middleware would refuse first.
+  defmodule RouteQuestion do
+    use Oneiroi.Command,
+      fields: [:id, :task, :act, :assignee, :note, :members],
+      bounds: [assignee: 120]
+  end
+
   # A release step settled by the platform (sunna#161, brain#164): `sha`
   # the merge commit main contains.
   defmodule SettleRelease do

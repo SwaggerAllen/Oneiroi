@@ -447,6 +447,20 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
     history(multi, e, e.asks, "answered", nil, nil, "#{e.act}: #{e.answer}")
   end)
 
+  # A question passed to a witness by its resident answerer (sunna#178):
+  # he holds it now, her note kept on it and in its history.
+  fold(%E.QuestionRouted{} = e, _metadata, fn multi ->
+    multi
+    |> act(e,
+      assignee: e.to,
+      handed_off: false,
+      routed_from: e.from,
+      routed_note: e.note,
+      routed_at: e.at
+    )
+    |> history(e, e.act, "routed", e.to, nil, e.note)
+  end)
+
   # A release step whose layer opened (sunna#161): active, waiting on main.
   fold(%E.ReleaseAwaited{} = e, _metadata, fn multi ->
     multi

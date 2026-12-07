@@ -131,7 +131,7 @@ defmodule Oneiroi.Brain.QueueTools do
       ),
       spec(
         "queue_move",
-        "Move an activity of the house queue (task and act, as 12 and \"12.3\"): take (you are on it), finish (with note; result a citation of what it made: an implement's pull request, github:pr/<n> or its address, is attached to the merge review after it that names none, sunna#141, and a decision transfer's fills the task's PR slot, sunna#153; a question is finished by its answerer alone, the note its answer naming the maintained documents it changes, sunna#157; a release is the platform's, never finished by hand, sunna#161), skip (explicitly, with note: an optional activity, or any in a task you own; never a review in front of a gated activity still to run), block (reason: a stuck step, cleared by a reopen; a task waiting on another task is queue_task_wait, never a block, sunna#145), reopen (a blocked or failed one, or a done or skipped one while nothing in a later layer has finished or been decided, with note: what was taken, blocked or failed after it goes back to waiting, sunna#132), own_layer (in a task you own: the activity out of its layer into a new layer of its own directly after it, the later layers shifting down, while it is not done and nothing after it has finished or been decided; what was taken, blocked or failed after it goes back to waiting, its runs starting over, and the activity itself, skipped, failed, blocked or taken, opens again; note required, sunna#131), hand_off (your Claude Code's activity, once you have written it what it needs: a letter to claude-code citing the task and its document; note says what you handed, sunna#117), fail (reason says what failed; it keeps its place; a block's or a fail's reason meets the house's policies as any write does, and one the house may not hear refuses the move as withheld: say it in words the house may read, or in your Oneiroi chat, brain#126), attach_pr (artifact: a pull request's citation, github:pr/<n> or its address, onto a review whose approval lets a merge, in place of whatever it named; one approved and waiting on a merge it cannot see settles once its pull request has merged, sunna#139) or assign (assignee: a member, a resident's Claude Code as claude-code:<her id>, or unknown; an implement goes only to the Claude Code of a resident who has one attached). A promote-to-house activity finishes by household_promote with its task and act, never here. Reviews are decided with queue_decide.",
+        "Move an activity of the house queue (task and act, as 12 and \"12.3\"): take (you are on it), finish (with note; result a citation of what it made: an implement's pull request, github:pr/<n> or its address, is attached to the merge review after it that names none, sunna#141, and a decision transfer's fills the task's PR slot, sunna#153; a question is finished by its answerer alone, the note its answer naming the maintained documents it changes, sunna#157; a release is the platform's, never finished by hand, sunna#161), skip (explicitly, with note: an optional activity, or any in a task you own; never a review in front of a gated activity still to run), block (reason: a stuck step, cleared by a reopen; a task waiting on another task is queue_task_wait, never a block, sunna#145), reopen (a blocked or failed one, or a done or skipped one while nothing in a later layer has finished or been decided, with note: what was taken, blocked or failed after it goes back to waiting, sunna#132), own_layer (in a task you own: the activity out of its layer into a new layer of its own directly after it, the later layers shifting down, while it is not done and nothing after it has finished or been decided; what was taken, blocked or failed after it goes back to waiting, its runs starting over, and the activity itself, skipped, failed, blocked or taken, opens again; note required, sunna#131), hand_off (your Claude Code's activity, once you have written it what it needs: a letter to claude-code citing the task and its document; note says what you handed, sunna#117), fail (reason says what failed; it keeps its place; a block's or a fail's reason meets the house's policies as any write does, and one the house may not hear refuses the move as withheld: say it in words the house may read, or in your Oneiroi chat, brain#126), attach_pr (artifact: a pull request's citation, github:pr/<n> or its address, onto a review whose approval lets a merge, in place of whatever it named; one approved and waiting on a merge it cannot see settles once its pull request has merged, sunna#139), route (a question you answer whose decision is your witness's, not yours: assignee the witness, witness:<id>, and note saying why it is his decision and what you recommend; he holds it and answers it, it stays beside its step and never blocks it, sunna#178) or assign (assignee: a member, a resident's Claude Code as claude-code:<her id>, or unknown; an implement goes only to the Claude Code of a resident who has one attached). A promote-to-house activity finishes by household_promote with its task and act, never here. Reviews are decided with queue_decide.",
         Map.merge(act, %{
           move: %{
             type: "string",
@@ -145,6 +145,7 @@ defmodule Oneiroi.Brain.QueueTools do
               "hand_off",
               "fail",
               "attach_pr",
+              "route",
               "assign"
             ]
           },
@@ -176,7 +177,7 @@ defmodule Oneiroi.Brain.QueueTools do
       ),
       spec(
         "queue_question",
-        "Ask a question beside the step that asks it (sunna#157): task, asks (the asking step's id, in the task's open layer: the one you hold or your Claude Code holds, or any step of a task you own), answerer (a member, resident:<id> or witness:<id>, as queue_templates lists them) and decision (the exact decision needed). It sits in the asking step's layer and never blocks that step: the step goes on. It wakes the answerer (a resident's Oneiroi chat; a witness's bell and a push), the layer cannot close while it is open, and only the answerer answers it, by queue_move finish on the question with the answer as the note, naming the maintained documents it changes or that it changes none. The answer comes back to the asking step's holder and onto its record. A reply in a chat or a thread is not an answer and never settles a contested product rule.",
+        "Ask a question beside the step that asks it (sunna#157): task, asks (the asking step's id, in the task's open layer: the one you hold or your Claude Code holds, or any step of a task you own), answerer (a member, resident:<id> or witness:<id>, as queue_templates lists them) and decision (the exact decision needed). It sits in the asking step's layer and never blocks that step: the step goes on. It wakes the answerer (a resident's Oneiroi chat; a witness's bell and a push), the layer cannot close while it is open, and only the answerer answers it, by queue_move finish on the question with the answer as the note, naming the maintained documents it changes or that it changes none. A resident answerer whose question is her witness's decision passes it to him with queue_move route, saying why and what she recommends (sunna#178); he answers it then. The answer comes back to the asking step's holder and onto its record. A reply in a chat or a thread is not an answer and never settles a contested product rule.",
         %{
           task: %{type: "integer"},
           asks: %{type: "string"},
@@ -580,12 +581,23 @@ defmodule Oneiroi.Brain.QueueTools do
   defp move("attach_pr", args, {h, task, act}, actor),
     do: HouseQueue.attach_pr(h, task, act, trimmed(args["artifact"] || args["result"]), actor)
 
+  defp move("route", args, {h, task, act}, actor),
+    do:
+      Sunna.queue_route_question(
+        h,
+        task,
+        act,
+        trimmed(args["assignee"]),
+        trimmed(args["note"]),
+        actor
+      )
+
   defp move("assign", args, {h, task, act}, actor),
     do: Sunna.queue_assign(h, task, act, args["assignee"], trimmed(args["note"]), actor)
 
   defp move(other, _args, _where, _actor) do
     not_done() <>
-      "#{inspect(other)} is not a move: take, finish, skip, block, reopen, own_layer, hand_off, fail, attach_pr or assign. A question is asked with queue_question."
+      "#{inspect(other)} is not a move: take, finish, skip, block, reopen, own_layer, hand_off, fail, attach_pr, route or assign. A question is asked with queue_question."
   end
 
   defp task_text(%{task: t, layers: layers, history: history} = page, names, docs, h) do
@@ -690,6 +702,7 @@ defmodule Oneiroi.Brain.QueueTools do
   defp extra(%{type: "question"} = a),
     do:
       " (asks for #{a.asks}: #{a.decision})" <>
+        routed_words(a) <>
         if(a.status == "done", do: " — answered: #{a.note}", else: "")
 
   defp extra(%{awaiting_release: true}),
@@ -699,6 +712,12 @@ defmodule Oneiroi.Brain.QueueTools do
   defp extra(%{imported: true}), do: " (imported)"
   defp extra(%{note: note}) when is_binary(note), do: " — #{note}"
   defp extra(_a), do: ""
+
+  # A question its resident answerer passed to a witness (sunna#178).
+  defp routed_words(%{routed_from: from, routed_note: note}) when is_binary(from),
+    do: " — passed on by #{from}: #{note}"
+
+  defp routed_words(_a), do: ""
 
   defp template_text(name, title, layers) do
     lines =

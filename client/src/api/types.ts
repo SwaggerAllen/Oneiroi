@@ -77,7 +77,7 @@ export interface QueueEditFields {
   throwback: string | null;
 }
 
-export type QueueMove = 'take' | 'finish' | 'skip' | 'block' | 'reopen' | 'own_layer' | 'hand_off' | 'fail' | 'assign' | 'decide' | 'runs_back' | 'attach_pr';
+export type QueueMove = 'take' | 'finish' | 'skip' | 'block' | 'reopen' | 'own_layer' | 'hand_off' | 'fail' | 'assign' | 'decide' | 'runs_back' | 'attach_pr' | 'route';
 
 // ---- Succession (janus#3 to #5, screen:next-succession) ----
 // The succession's answers are generated (apsu#49, OneiroiWeb.SuccessionJSON);

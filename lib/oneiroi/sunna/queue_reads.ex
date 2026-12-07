@@ -753,6 +753,15 @@ defmodule Oneiroi.Sunna.QueueReads do
     end
   end
 
+  @doc """
+  A question its resident answerer passed to a witness (sunna#178): who
+  passed it, her note and when; nil for any other activity.
+  """
+  def routed(%{routed_from: from} = a) when is_binary(from),
+    do: %{from: from, note: a.routed_note, at: a.routed_at}
+
+  def routed(_activity), do: nil
+
   defp card(a, t, waits, taken_at) do
     %{
       act: a.act_id,
@@ -779,6 +788,7 @@ defmodule Oneiroi.Sunna.QueueReads do
       awaiting_release: a.awaiting_release,
       asks: a.asks,
       decision: a.decision,
+      routed: routed(a),
       note: a.note,
       ready_at: a.ready_at,
       taken_at: if(a.status == "active", do: taken_at),

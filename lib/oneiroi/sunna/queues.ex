@@ -381,6 +381,25 @@ defmodule Oneiroi.Sunna.Queues do
     end
   end
 
+  @doc """
+  Passes a question to a witness of the house (sunna#178): its resident
+  answerer's alone, while it is open, `assignee` the witness and `note`
+  why it is his decision and what she recommends. He is woken as a
+  question asked of him is (`QuestionWakes`).
+  """
+  def route_question(household_id, task, act, assignee, note, %Actor{} = actor),
+    do:
+      on_task(household_id, actor, %C.RouteQuestion{
+        actor: actor,
+        at: Clock.now(),
+        id: household_id,
+        task: task,
+        act: act,
+        assignee: assignee,
+        note: note,
+        members: Enum.map(QueueReads.members(household_id), & &1.assignee)
+      })
+
   @doc "A note-only move on a task (sunna#159): the owner's or a witness's note, in its history; no layer changes."
   def note_task(household_id, task, note, %Actor{} = actor),
     do:

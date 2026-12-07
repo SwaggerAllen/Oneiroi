@@ -416,9 +416,22 @@ browser's back steps through: `task/<n>`, `task/<n>/act/<id>`,
   its history, which moves nothing (sunna#159). An activity's page lists
   the questions asked beside it with their answers, and its holder, the
   task's owner or a witness asks one there while it is in the open layer,
-  naming the answerer and the decision needed (sunna#157). A question's
-  page says what it asks and that its answerer finishes it with the
-  answer as its note; a release's says it waits on the release into main
+  naming the answerer and the decision needed (sunna#157): "Who answers"
+  lists the residents first, witnesses marked and still choosable, and
+  starts on the asking step's holder's resident (her Claude Code counting
+  as her), else the task's owner when a resident (sunna#178). Each
+  question beside it reads to whom, the decision, who passed it on with
+  her note when it was routed, and its answer or that it is open. A question's
+  page says what it asks, and while it is open its answerer answers it
+  there, in a box of its own: "Answer" finishes it with the answer as its
+  note, and More moves offers no Finish for it. Anyone else reads who
+  answers it, and the task's owner or a witness may "Answer it myself",
+  which assigns it to them. A resident answering it sees beside her
+  answer box a "Pass to <witness>" control with a required note (why it
+  is his decision, and what she recommends), choosing the witness when
+  the house has more than one; a witness answering a routed question
+  sees "<name> passed it to you: <note>" above his answer box, and
+  anyone else reads whom she passed it to (sunna#178); a release's says it waits on the release into main
   and is never finished by hand, and its card reads "waits on the release
   into main" (sunna#161).
 - **Not built:** a migrated task's class as a choice rather than a note's

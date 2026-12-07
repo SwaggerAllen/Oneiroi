@@ -816,6 +816,8 @@ export interface QueueActivity {
   ready_at: string | null;
   reason: string | null;
   result: string | null;
+  /** A question its resident answerer passed to a witness (sunna#178): who passed it, her note (why it is his decision, and what she recommends) and when; null otherwise. */
+  routed: { at: string; from: string; note: string | null; } | null;
   /** The template slot it works on (design, pr), or null. */
   slot: string | null;
   status: string;
@@ -868,6 +870,8 @@ export interface QueueCard {
   project: string;
   ready_at: string | null;
   reason: string | null;
+  /** A question its resident answerer passed to a witness (sunna#178): who passed it, her note (why it is his decision, and what she recommends) and when; null otherwise. */
+  routed: { at: string; from: string; note: string | null; } | null;
   status: string;
   /** When an active step was last taken (sunna#148): its latest take, never a reopen; null when it was not taken (active since it was ready) or is not active. */
   taken_at: string | null;

@@ -112,6 +112,15 @@ defmodule Oneiroi.Sunna.Events.Queue do
     use Oneiroi.Event, version: 1, fields: [:id, :task, :act, :asks, :answer]
   end
 
+  # A question passed by its resident answerer to a witness of the house
+  # (sunna#178): `from` the resident who held it, `to` the witness who
+  # answers it now, `note` why it is his decision and what she
+  # recommends. The question stays where it is, still never blocking its
+  # asking step.
+  defmodule QuestionRouted do
+    use Oneiroi.Event, version: 1, decision: true, fields: [:id, :task, :act, :from, :to]
+  end
+
   # A release step whose layer has opened (sunna#161): active, waiting on
   # main to contain the commit that merged its pull request into staging.
   defmodule ReleaseAwaited do
