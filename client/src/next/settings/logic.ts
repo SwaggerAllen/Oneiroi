@@ -65,6 +65,29 @@ export function profileLine(p: ProfileEntry): string {
 }
 
 /** The account's answer to the notifications question, in words (gaia#25). */
+/**
+ * A subscription's label by the origin it was turned on from (gaia#68):
+ * the origin's host, or that it was not recorded (one made before
+ * origins were).
+ */
+export function originLabel(origin: string | null | undefined): string {
+  if (!origin) return 'origin not recorded';
+  try {
+    return new URL(origin).host;
+  } catch {
+    return origin;
+  }
+}
+
+/**
+ * Whether a subscription is this device (gaia#68): exactly when its
+ * endpoint equals the one this browser's own service worker holds. A
+ * browser holding none is no row; the origin is never a device's
+ * identity, so a second browser on the same origin, and this browser's
+ * subscription on another origin, never match.
+ */
+export const isThisDevice = (endpoint: string, mine: string | null | undefined): boolean => !!mine && endpoint === mine;
+
 export function answerLine(answered: 'subscribed' | 'declined' | null | undefined, at: string | null | undefined): string {
   const when = at ? ` on ${new Date(at).toLocaleDateString()}` : '';
   if (answered === 'subscribed') return `You said yes${when}.`;

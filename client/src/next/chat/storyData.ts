@@ -167,7 +167,7 @@ export const chatApi = (over: ApiMocks = {}): ApiMocks => ({
   agreement: agreement(),
   residents: [],
   schedule: schedule(),
-  pushConfig: { enabled: true, public_key: null, devices: 1, answered: 'subscribed', answered_at: null },
+  pushConfig: { enabled: true, public_key: null, devices: 1, subscriptions: [], answered: 'subscribed', answered_at: null },
   scenes,
   bookmarksPage: { bookmarks: [bookmark(1), bookmark(2)], more: false },
   letters,

@@ -8,7 +8,7 @@ export const residents: Resident[] = [lily, { ...lily, id: 'r2', slug: 'mira', n
 
 export const unread = { residents: [{ id: 'r2', count: 4 }], house: { count: 2, threads: {} } };
 
-export const noPush = { enabled: false, public_key: null, devices: 0, answered: 'declined' as const, answered_at: '2026-11-01T09:00:00Z' };
+export const noPush = { enabled: false, public_key: null, devices: 0, subscriptions: [], answered: 'declined' as const, answered_at: '2026-11-01T09:00:00Z' };
 
 const entry = (e: Partial<NeedsYouEntry> & Pick<NeedsYouEntry, 'kind' | 'ref'>): NeedsYouEntry => ({
   since: '2026-11-29T18:00:00Z',
