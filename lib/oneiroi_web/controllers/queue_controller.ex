@@ -237,7 +237,7 @@ defmodule OneiroiWeb.QueueController do
 
   operation(:move,
     summary:
-      "Moves an activity: take, finish (note, result: an implement's pull request is attached to the merge review after it, sunna#141), skip (note), block (reason: a stuck step; a task waits on a task by its own wait, sunna#145), reopen (note), own_layer (note: the activity into a new layer of its own directly after it, sunna#131), hand_off (note: a resident's Claude Code activity handed to it, by her or a witness, sunna#117), fail (reason), attach_pr (artifact: a pull request's citation, github:pr/<n> or its address, onto a review whose approval lets a merge, sunna#139), runs_back (note: the witness gives a resident's activity its runs back, sunna#106), assign (assignee, note), or decide a review (outcome approved, changes or declined; pin, return_to, withhold, note)",
+      "Moves an activity: take, finish (note, result: an implement's pull request is attached to the merge review after it, sunna#141), skip (note), block (reason: a stuck step; a task waits on a task by its own wait, sunna#145), reopen (note), own_layer (note: the activity into a new layer of its own directly after it, sunna#131), hand_off (note: a resident's Claude Code activity handed to it, by her or a witness, sunna#117), fail (reason), attach_pr (artifact: a pull request's citation, github:pr/<n> or its address, onto a review whose approval lets a merge, sunna#139), runs_back (note: the witness gives a resident's activity its runs back, sunna#106), assign (assignee, note), or decide a review (outcome approved, changes, declined or waived, sunna#180; pin, return_to, withhold, note, the note optional for a waiver; waive_rest with approved or waived, sunna#181)",
     parameters: [
       number: [in: :path, type: :integer],
       act: [in: :path, type: :string],
@@ -576,6 +576,7 @@ defmodule OneiroiWeb.QueueController do
         pin: blank(p["pin"]),
         return_to: blank(p["return_to"]),
         withhold: p["withhold"] == true,
+        waive_rest: p["waive_rest"] == true,
         note: p["note"]
       },
       a
@@ -670,6 +671,9 @@ defmodule OneiroiWeb.QueueController do
         :handed_off,
         :awaiting_merge,
         :awaiting_release,
+        :waived_by,
+        :waived_from,
+        :merge_gate,
         :asks,
         :decision,
         :result,

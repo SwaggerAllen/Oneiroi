@@ -3,7 +3,7 @@ import { LONG } from '../../stories/data';
 import { env, HOUSE } from '../../stories/env';
 import { PENDING, fail } from '../../stories/mockApi';
 import { ActivityPage, NewActivityPage, TaskPage } from './TaskPage';
-import { overview, queueApi, taskPage } from './storyData';
+import { overview, queueApi, taskPage, waivedTaskPage } from './storyData';
 
 // A task's page, an activity's, and a new activity's.
 const names = { 'witness:a1': 'you', 'resident:r1': 'Lily', 'resident:r2': 'Scarlett' };
@@ -23,3 +23,8 @@ export const LongNarrow: Story = {
 
 export const Activity: Story = { parameters: on(), render: (a) => <ActivityPage {...a} actId="1.2" /> };
 export const NewActivity: Story = { parameters: on(), render: (a) => <NewActivityPage {...a} /> };
+
+// A review waived under a standing waiver (sunna#180, #181), and a merge's review the platform holds (sunna#182).
+export const Waived: Story = { parameters: on({ ...queueApi, queueTask: waivedTaskPage }) };
+export const WaivedActivity: Story = { parameters: on({ ...queueApi, queueTask: waivedTaskPage }), render: (a) => <ActivityPage {...a} actId="1.2" /> };
+export const MergeHeld: Story = { parameters: on({ ...queueApi, queueTask: waivedTaskPage }), render: (a) => <ActivityPage {...a} actId="1.3" /> };
