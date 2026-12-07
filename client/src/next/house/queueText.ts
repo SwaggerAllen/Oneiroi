@@ -145,6 +145,16 @@ export function pausedRuns(entry: NeedsYouEntry): PausedWorkRun[] {
   return Array.isArray(runs) ? (runs as PausedWorkRun[]) : [];
 }
 
+/**
+ * The runs the stops resting her line failed, oldest first, as the
+ * work-stopped entry lists them (brain#167): a later stop joins the entry
+ * rather than making another; an empty list from a server that sends none.
+ */
+export function stoppedRuns(entry: NeedsYouEntry): Array<PausedWorkRun & { by?: string | null }> {
+  const runs = (entry.about as { stopped?: unknown }).stopped;
+  return Array.isArray(runs) ? (runs as Array<PausedWorkRun & { by?: string | null }>) : [];
+}
+
 /** Whether an activity was blocked for running out of runs (sunna#106): its runs, given back on its task, open it again. */
 export const outOfRuns = (a: { view: string; reason: string | null }) => a.view === 'blocked' && (a.reason ?? '').startsWith('out of runs');
 

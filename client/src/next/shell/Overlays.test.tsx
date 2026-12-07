@@ -104,9 +104,37 @@ describe('the bell', () => {
       ['Work · #2 · 2.1', '#/work/task/2/act/2.1'],
     ]);
     expect(screen.getByText(/Task #3/).closest('a')?.getAttribute('href')).toBe('#/work/task/3/act/3.1');
+    // One stop so far: no list of failed runs beside the link.
+    expect(screen.queryByRole('list', { name: 'Failed by the stops' })).toBeNull();
     expect(screen.getAllByRole('button', { name: /Resume/ })).toHaveLength(1);
     fireEvent.click(screen.getByRole('button', { name: 'Resume her work line' }));
     await waitFor(() => expect(resume).toHaveBeenCalledTimes(1));
+  });
+
+  // brain#167: a later stop while the line rests joins the same entry, every run the stops failed listed.
+  it('lists every run the stops failed when a later stop joins the entry', async () => {
+    const joined: NeedsYouEntry = {
+      ...stoppedTwo,
+      ref: 'work:b',
+      about: { ...stoppedTwo.about, ...({ stopped: [{ task: 4, act: '4.1', title: 'Work · #4', by: 'witness' }, { task: 3, act: '3.1', title: 'Work · #3', by: 'safe_word' }] } as object) },
+    };
+    vi.spyOn(api, 'needsYou').mockResolvedValue([joined]);
+    vi.spyOn(api, 'waitingOnHer').mockResolvedValue([]);
+    vi.spyOn(api, 'pushConfig').mockRejectedValue(new Error('none'));
+    useShell.setState({ overlay: 'bell' });
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <SubjectContext.Provider value={{ id: 'r1', slug: 'mira', name: 'Mira' }}>
+          <Bell />
+        </SubjectContext.Provider>
+      </QueryClientProvider>,
+    );
+    const failed = await screen.findByRole('list', { name: 'Failed by the stops' });
+    expect(within(failed).getAllByRole('listitem').map((r) => [r.textContent, r.getAttribute('href')])).toEqual([
+      ['Work · #4 · 4.1', '#/work/task/4/act/4.1'],
+      ['Work · #3 · 3.1', '#/work/task/3/act/3.1'],
+    ]);
+    expect(screen.getAllByRole('group', { name: 'Work · her line rests after a stop' })).toHaveLength(1);
   });
 
   // The witness, 2026-11-26: her succession's parts at the top, each opening its page.

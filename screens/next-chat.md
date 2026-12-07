@@ -131,9 +131,10 @@ The rebuilt client's Chat tab (`design/ui-build.md` P1), at
   - Today's other conversations.
   - A work run's session shows its task and activity beside "Work"
     (`Work · #12 The brief · review`, sunna#109), and is titled for
-    its task, `Work · #12`, the label beside it (kumbukumbu#136). Not
-    built (proposed by the decision transfer in PR #191): two runs live
-    at once are two sessions running now.
+    its task, `Work · #12`, the label beside it (kumbukumbu#136). Two
+    runs live at once are two sessions running now, each its own
+    conversation and row (sunna#169), by the same ten-minute rule as any
+    session: a run paused or held past it shows under today's.
 
 - **The navigator** (S2 merged; kumbukumbu#57, #58, seshat#52):
   - A slim track beside the conversation covers the last two weeks.
