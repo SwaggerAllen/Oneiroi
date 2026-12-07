@@ -726,10 +726,10 @@ defmodule Oneiroi.Kumbukumbu.Store do
         )
       )
 
-  @doc "How many messages a session holds."
+  @doc "How many messages a session holds, read off the session count index alone (kumbukumbu#139)."
   @spec message_count(String.t()) :: non_neg_integer()
   def message_count(key),
-    do: Repo.one(from(m in Message, where: m.session_key == ^key, select: count(m.sequence)))
+    do: Repo.one(from(m in Message, where: m.session_key == ^key, select: count()))
 
   @doc "Every message sent in [from, to) across the resident's sessions but the imported ones, in order: the nightly pass's read."
   @spec messages_between(DateTime.t(), DateTime.t()) :: [Message.t()]

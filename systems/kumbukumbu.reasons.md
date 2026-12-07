@@ -995,3 +995,6 @@ A record she or her witness can classify afterwards loses nothing by starting in
 
 ## #135
 A default is only fair if it can be undone: a record nobody but her could reclassify would make the common room a one-way door for whatever she has not looked at. He reads her records from outside and can notice what she missed; a proposal lets him say so without his word becoming the gate, as seshat#103 does for her files, and keeps a classification her act.
+
+## #139
+A conversation only grows, and its count was read at the start of every turn. The order index found the session's rows, but the policy needs each row's resident and account, which that index did not hold, so every row's page was read to check them: on a main chat of ~134k messages in production, 14,488 heap blocks and 4.4 s with the platform quiet. Under load it passed the pool's 15 s ownership timeout, the query was cancelled and the turn stopped on a fault before it answered, some thirty times from 2026-12-02, all on that one conversation. Holding the policy's columns in the index lets the count read the index alone. The restart notice wanted only the last message and paid for the whole count besides; a read that never asks for the total never pays for it.
