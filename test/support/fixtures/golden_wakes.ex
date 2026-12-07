@@ -139,14 +139,28 @@ defmodule Oneiroi.Fixtures.GoldenWakes do
   end
 
   @doc "Where `got` departs from `want`, job by job, for the failure's message."
-  def diff(want, got) do
+  def diff(want, got, texts \\ []) do
     count = max(length(want), length(got))
 
     0..(count - 1)//1
     |> Enum.map(&{&1, Enum.at(want, &1), Enum.at(got, &1)})
     |> Enum.reject(fn {_i, w, g} -> w == g end)
     |> Enum.map_join("\n", fn {i, w, g} ->
-      "job #{i + 1}:\n  recorded: #{inspect(w)}\n  now:      #{inspect(g)}"
+      "job #{i + 1}:\n  recorded: #{inspect(w)}\n  now:      #{inspect(g)}" <>
+        case Enum.at(texts, i) do
+          nil -> ""
+          text -> "\n  now's note, whole: #{inspect(text)}"
+        end
     end)
+  end
+
+  @doc "Each captured job's note whole, its ids written as roles: what a failing diff shows, since the file keeps only digests."
+  def texts(ctx) do
+    ids = roles(ctx)
+
+    Oneiroi.Scope.platform(fn -> Oneiroi.Repo.all(Oban.Job) end)
+    |> Enum.filter(&(&1.worker in @workers))
+    |> Enum.sort_by(& &1.id)
+    |> Enum.map(&roled(&1.args["note"], ids))
   end
 end

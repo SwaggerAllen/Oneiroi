@@ -15,7 +15,8 @@ defmodule Oneiroi.Janus.GoldenWakesTest do
   alias Oneiroi.Fixtures.GoldenWakes
 
   test "a full walk enqueues the recorded wakes, timers and relays, in order" do
-    got = GoldenWakes.walk() |> GoldenWakes.capture()
+    ctx = GoldenWakes.walk()
+    got = GoldenWakes.capture(ctx)
 
     if System.get_env("GOLDEN_WAKES") == "record" do
       GoldenWakes.record!(got)
@@ -26,7 +27,7 @@ defmodule Oneiroi.Janus.GoldenWakesTest do
     assert want == got, """
     The walk's wakes departed from #{GoldenWakes.path()} (#{length(want)} recorded, #{length(got)} now):
 
-    #{GoldenWakes.diff(want, got)}
+    #{GoldenWakes.diff(want, got, if(want != got, do: GoldenWakes.texts(ctx), else: []))}
 
     If the change is meant to change what residents are woken with, record
     the file again and commit it with the change that meant it:
