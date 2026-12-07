@@ -161,15 +161,16 @@ defmodule Oneiroi.Brain.QueueTools do
       ),
       spec(
         "queue_decide",
-        "Decide a review assigned to you (§7): approved, changes or declined, with a note. Approval authorizes exactly this revision, this destination, this action: pin is the commit you read (the artifact's head now if you leave it out), and a head that moved after you approve lapses the approval. withhold approves keeping it where it is (\"keep private\"), skipping the gated step it would authorize. changes and declined send the work back to return_to (an earlier activity's id; the template's default when it has one), with your note, and this review opens again for the revision. The decision is the whole move: it ends your work line's run on the review, and nothing more is recorded on it (sunna#170).",
+        "Decide a review assigned to you (§7): approved, changes, declined or waived, with a note. Approval authorizes exactly this revision, this destination, this action: pin is the commit you read (the artifact's head now if you leave it out), and a head that moved after you approve lapses the approval. withhold approves keeping it where it is (\"keep private\"), skipping the gated step it would authorize. changes and declined send the work back to return_to (an earlier activity's id; the template's default when it has one), with your note, and this review opens again for the revision. waived lets your own review pass without approving it (sunna#180): the note may be left out, it pins no revision and authorizes nothing, so a review in front of a gated step is never waived; a merge's review waived still waits on its merge. waive_rest, with approved or waived, also waives your later reviews on this task as each becomes ready (sunna#181). The decision is the whole move: it ends your work line's run on the review, and nothing more is recorded on it (sunna#170).",
         Map.merge(act, %{
-          outcome: %{type: "string", enum: ["approved", "changes", "declined"]},
+          outcome: %{type: "string", enum: ["approved", "changes", "declined", "waived"]},
           note: %{type: "string"},
           pin: %{type: "string"},
           return_to: %{type: "string"},
-          withhold: %{type: "boolean"}
+          withhold: %{type: "boolean"},
+          waive_rest: %{type: "boolean"}
         }),
-        [:task, :act, :outcome, :note],
+        [:task, :act, :outcome],
         kind: :write,
         holds: :house,
         audience: :house
@@ -383,7 +384,8 @@ defmodule Oneiroi.Brain.QueueTools do
       note: args["note"],
       pin: trimmed(args["pin"]),
       return_to: trimmed(args["return_to"]),
-      withhold: args["withhold"] == true
+      withhold: args["withhold"] == true,
+      waive_rest: args["waive_rest"] == true
     }
 
     with :ok <- HouseQueue.decide(h, task, act, attrs, actor),
@@ -724,6 +726,10 @@ defmodule Oneiroi.Brain.QueueTools do
   defp decided_words(act, "approved"),
     do:
       "The decision is the whole move: any run of your work line on #{act} has ended with it, and there is nothing more to record on #{act}."
+
+  defp decided_words(act, "waived"),
+    do:
+      "Waived, never approved: it pins no revision. The decision is the whole move: any run of your work line on #{act} has ended with it, and there is nothing more to record on #{act}."
 
   defp decided_words(act, _sent_back),
     do:
