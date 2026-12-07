@@ -122,10 +122,13 @@ defmodule Oneiroi.Gaia do
        required: false,
        usage:
          "the slug of the resident who triages platform reports (gaia#20), read only until the operator first sets the desk on the Operator screen (gaia#23), which then decides: each report is a letter to their chat, and they may move a report's status; unset, reports wait for the operator alone"},
+      # No written default (gaia#67): unset, the subject is the primary
+      # origin's URL (apsu#60), read where the token is signed, so it
+      # follows the primary and no host is written into the code.
       {:vapid_subject, "GAIA_VAPID_SUBJECT",
-       default: "https://oneiroi.onrender.com",
+       required: false,
        usage:
-         "the contact a push service may reach the sender at, a mailto: or https: URL, carried in every VAPID JWT (RFC 8292)"}
+         "the contact a push service may reach the sender at, carried in every VAPID JWT (RFC 8292, gaia#67): the operator's to set, a mailto: URL under the operator's control preferred, or an https: URL; unset, the primary origin's URL (apsu#60); changing it leaves GAIA_VAPID_PRIVATE_KEY, and so every subscription, as it is"}
     ]
   end
 
@@ -304,10 +307,17 @@ defmodule Oneiroi.Gaia do
   @spec push_config() :: %{enabled: boolean(), public_key: String.t() | nil}
   defexport(push_config(), do: %{enabled: Push.configured?(), public_key: Push.public_key()})
 
-  @doc "Subscribes a device of the account's to content-free pushes (gaia#15)."
+  @doc "Subscribes a device of the account's to content-free pushes (gaia#15), its origin not recorded."
   @spec subscribe_push(String.t(), String.t(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
   defexport(subscribe_push(account_id, endpoint, actor),
-    do: Push.subscribe(account_id, endpoint, actor)
+    do: Push.subscribe(account_id, endpoint, nil, actor)
+  )
+
+  @doc "Subscribes a device of the account's to content-free pushes (gaia#15), recording the accepted origin its request carried (gaia#68)."
+  @spec subscribe_push(String.t(), String.t(), String.t() | nil, Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(subscribe_push(account_id, endpoint, origin, actor),
+    do: Push.subscribe(account_id, endpoint, origin, actor)
   )
 
   @doc "Unsubscribes a device of the account's."
@@ -315,6 +325,10 @@ defmodule Oneiroi.Gaia do
   defexport(unsubscribe_push(account_id, endpoint, actor),
     do: Push.unsubscribe(account_id, endpoint, "unsubscribed", actor)
   )
+
+  @doc "The account's subscriptions for its own reader (gaia#68): each one's endpoint, origin (nil, not recorded) and when, oldest first."
+  @spec push_devices(String.t()) :: [map()]
+  defexport(push_devices(account_id), do: Push.devices(account_id))
 
   @doc "The account's subscribed devices, by endpoint."
   @spec push_subscriptions(String.t()) :: [String.t()]

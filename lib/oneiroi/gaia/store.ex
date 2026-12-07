@@ -72,6 +72,8 @@ defmodule Oneiroi.Gaia.Store do
     schema "gaia_push_subscription" do
       field(:account_id, :binary_id, primary_key: true)
       field(:endpoint, :string, primary_key: true)
+      # The accepted origin it was made from (gaia#68); nil when not recorded.
+      field(:origin, :string)
       field(:subscribed_at, :utc_datetime_usec)
     end
   end

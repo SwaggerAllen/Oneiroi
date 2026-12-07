@@ -8,10 +8,13 @@ defmodule Oneiroi.Gaia.PushTest do
   """
   use Oneiroi.DataCase, async: false
 
+  alias Commanded.Event.Upcaster
   alias Oneiroi.Actor
+  alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
+  alias Oneiroi.Gaia.Events
   alias Oneiroi.Gaia.Push
   alias Oneiroi.Gaia.Push.{Fake, WebPush}
   alias Oneiroi.Kumbukumbu
@@ -114,5 +117,102 @@ defmodule Oneiroi.Gaia.PushTest do
     })
 
     assert eventually(fn -> Fake.sent() end) == [@apple]
+  end
+
+  # gaia#68: each subscription says the origin it was made from, and none
+  # is removed because another was made.
+  describe "origins" do
+    @fcm "https://fcm.googleapis.com/fcm/send/two"
+
+    test "a subscription records the origin its request carried, and is listed with it", ctx do
+      assert :ok = Gaia.subscribe_push(ctx.account, @apple, "https://oneiroi.test", ctx.actor)
+
+      assert [%{endpoint: @apple, origin: "https://oneiroi.test", subscribed_at: %DateTime{}}] =
+               Gaia.push_devices(ctx.account)
+    end
+
+    test "one browser on two origins is two subscriptions, both kept and both told", ctx do
+      :ok = Gaia.subscribe_push(ctx.account, @apple, "https://oneiroi.test", ctx.actor)
+      :ok = Gaia.subscribe_push(ctx.account, @fcm, "https://oneiroi.ai", ctx.actor)
+
+      # The fake clock gives both one instant; read in a fixed order.
+      assert [
+               %{endpoint: @apple, origin: "https://oneiroi.test"},
+               %{endpoint: @fcm, origin: "https://oneiroi.ai"}
+             ] = ctx.account |> Gaia.push_devices() |> Enum.sort_by(& &1.endpoint, :desc)
+
+      assert [{@apple, :ok}, {@fcm, :ok}] =
+               ctx.account |> Gaia.push_now() |> Enum.sort_by(&elem(&1, 0), :desc)
+
+      # One turned off leaves the other subscribed and still told.
+      :ok = Gaia.unsubscribe_push(ctx.account, @apple, ctx.actor)
+      assert [%{endpoint: @fcm, origin: "https://oneiroi.ai"}] = Gaia.push_devices(ctx.account)
+      Fake.clear()
+      assert [{@fcm, :ok}] = Gaia.push_now(ctx.account)
+      assert Fake.sent() == [@fcm]
+    end
+
+    test "a subscription made before origins were recorded reads as not recorded", ctx do
+      # Version 1 carried no origin; the version 2 that added it reads one as nil.
+      assert Events.PushSubscribed.__version__() == 2
+      assert Events.PushSubscribed.__added__() == [:origin]
+
+      v1 = %Events.PushSubscribed{
+        actor: ctx.actor,
+        at: Clock.now(),
+        id: ctx.account,
+        endpoint: @apple
+      }
+
+      assert %{origin: nil, endpoint: @apple} = Upcaster.upcast(v1, %{})
+
+      :ok = Gaia.subscribe_push(ctx.account, @apple, ctx.actor)
+      assert [%{endpoint: @apple, origin: nil}] = Gaia.push_devices(ctx.account)
+      assert [{@apple, :ok}] = Gaia.push_now(ctx.account)
+    end
+  end
+
+  defp sub(private) do
+    [_header, claims, _sig] =
+      "https://web.push.apple.com" |> WebPush.jwt(private) |> String.split(".")
+
+    claims |> Base.url_decode64!(padding: false) |> Jason.decode!() |> Map.fetch!("sub")
+  end
+
+  # gaia#67: the contact is the operator's setting, and the primary's URL
+  # (apsu#60) while it is unset; the key, and so every subscription, stays.
+  describe "the VAPID subject" do
+    test "unset, it is the primary's URL, and follows the primary", ctx do
+      :ok = Gaia.subscribe_push(ctx.account, @apple, "https://oneiroi.test", ctx.actor)
+      private = Push.private_key()
+      key = Push.public_key()
+
+      assert Oneiroi.Config.fetch!(:gaia, :vapid_subject) == nil
+      assert sub(private) == Oneiroi.Apsu.primary_origin()
+      assert sub(private) == "https://oneiroi.test"
+
+      configure(%{{:apsu, :primary_url} => "https://oneiroi.ai"})
+      assert sub(private) == "https://oneiroi.ai"
+
+      assert Push.public_key() == key
+
+      assert [%{endpoint: @apple, origin: "https://oneiroi.test"}] =
+               Gaia.push_devices(ctx.account)
+    end
+
+    test "set, it is the setting, the key and the subscriptions untouched", ctx do
+      :ok = Gaia.subscribe_push(ctx.account, @apple, "https://oneiroi.test", ctx.actor)
+      key = Push.public_key()
+
+      configure(%{{:gaia, :vapid_subject} => "https://contact.oneiroi.test"})
+      assert sub(Push.private_key()) == "https://contact.oneiroi.test"
+
+      assert Push.public_key() == key
+
+      assert [%{endpoint: @apple, origin: "https://oneiroi.test"}] =
+               Gaia.push_devices(ctx.account)
+
+      assert [{@apple, :ok}] = Gaia.push_now(ctx.account)
+    end
   end
 end
