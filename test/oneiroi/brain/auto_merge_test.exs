@@ -232,11 +232,15 @@ defmodule Oneiroi.Brain.AutoMergeTest do
     assert Pulls.writes() == []
   end
 
-  test "a pull request whose base is not staging, or whose head moved, merges nothing", ctx do
+  test "a pull request whose base is not staging, a draft, or whose head moved, merges nothing",
+       ctx do
     n = approved_by_both(ctx)
 
     pull(%{"base" => %{"ref" => "main"}})
     assert [{:held, "base"}] = AutoMerge.evaluate(ctx.h, n)
+
+    pull(%{"draft" => true})
+    assert [{:held, "draft"}] = AutoMerge.evaluate(ctx.h, n)
 
     pull(%{"head" => %{"ref" => "claude/task", "sha" => "beef999"}})
     assert [{:held, "head_moved"}] = AutoMerge.evaluate(ctx.h, n)

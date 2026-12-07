@@ -180,6 +180,7 @@ defmodule Oneiroi.Brain.Pulls do
          number: n,
          state: pr["state"],
          merged: pr["merged"] == true,
+         draft: pr["draft"] == true,
          head: head,
          base: get_in(pr, ["base", "ref"]),
          mergeable: pr["mergeable"],

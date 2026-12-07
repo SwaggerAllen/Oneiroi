@@ -162,6 +162,11 @@ defmodule Oneiroi.Brain.AutoMerge do
   defp open_into_staging(%{state: state}) when state != "open",
     do: {:held, "closed", "The pull request is closed without merging; nothing merges."}
 
+  defp open_into_staging(%{draft: true}),
+    do:
+      {:held, "draft",
+       "The pull request is a draft, which GitHub will not merge; once it is marked ready for review it merges at the next check."}
+
   defp open_into_staging(%{base: "staging"}), do: :ok
 
   defp open_into_staging(%{base: base}),
