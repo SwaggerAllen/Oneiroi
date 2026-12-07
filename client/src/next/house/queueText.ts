@@ -633,10 +633,27 @@ export function questionsFor<A extends { type: string; asks?: string | null }>(l
   return layers.flat().filter((a) => a.type === 'question' && a.asks === actId);
 }
 
-/** A question in words: to whom, the decision, and its answer or that it is open (sunna#157). */
-export function questionLine(q: { act_id: string; assignee: string; decision?: string | null; status: string; note?: string | null }, names: Names): string {
+/** A question in words: to whom, the decision, whether it was passed on (sunna#178), and its answer or that it is open (sunna#157). */
+export function questionLine(
+  q: { act_id: string; assignee: string; decision?: string | null; status: string; note?: string | null; routed?: { from: string; note: string | null } | null },
+  names: Names,
+): string {
   const answer = q.status === 'done' ? `answered: ${q.note ?? ''}` : q.status === 'skipped' ? 'withdrawn' : `open, with ${nameOf(names, q.assignee)}`;
-  return `${q.act_id} to ${nameOf(names, q.assignee)}: ${q.decision ?? ''} — ${answer}`;
+  const routed = q.routed ? ` — passed on by ${nameOf(names, q.routed.from)}: ${q.routed.note ?? ''}` : '';
+  return `${q.act_id} to ${nameOf(names, q.assignee)}: ${q.decision ?? ''}${routed} — ${answer}`;
+}
+
+/**
+ * Who a new question goes to first (sunna#178): the asking step's
+ * holder's resident (her Claude Code counting as her), else the task's
+ * owner when a resident; '' when neither is a resident of the house.
+ */
+export function preferredAnswerer(holder: string, owner: string, members: { assignee: string; kind: string }[]): string {
+  const residents = new Set(members.filter((m) => m.kind === 'resident').map((m) => m.assignee));
+  const hers = holder.startsWith('claude-code:') ? `resident:${holder.slice('claude-code:'.length)}` : holder;
+  if (residents.has(hers)) return hers;
+  if (residents.has(owner)) return owner;
+  return '';
 }
 
 /**

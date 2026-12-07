@@ -898,6 +898,9 @@ Counted as wall time from the run's start, a run held through a night of quiet h
 ## #177
 Waking the held step to read the settings again, rather than working out its new time somewhere else, keeps one rule for when a held step fires. Moving its one job, never adding one, keeps one carrier and one execution, whatever order the changes come in.
 
+## #178
+A question asked of the resident first keeps the witness's attention for what only he can decide, and the queue speeds her drafting, never his deciding. Routing it with her recommendation gives him the decision already framed: why it is his, and what she would choose, so he answers rather than starts over. Keeping it the same question in the same layer leaves the asking step's record, its layer and the answer's way back exactly as sunna#157 built them.
+
 ## #180
 A review that has nothing left to say for its reviewer still held its layer shut until she approved it, and approving what she had not read made the record say something false. A waiver says what happened: she let it pass without vouching for it. Only her own review is hers to waive, since the review is her authorization and nobody else's to give up. Because a waiver vouches for nothing, it can never stand where an approval is the authorization: a gated activity behind a review runs only on the revision approved, so a waiver there would either open a step that can never run or let one run on nobody's approval. The merge's review is the exception because what lets that merge happen is sunna#182's gate, which a waiver never satisfies; waived, it still waits on the merge so the task is not counted merged before it is. Done, rather than a status of its own, keeps every layer, completion and order rule reading a finished review as they already do, and the missing pin keeps every rule that needs an approval from reading a waiver as one.
 

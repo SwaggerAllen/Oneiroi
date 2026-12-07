@@ -131,6 +131,19 @@ defmodule OneiroiWeb.QueueJSON do
         nullable: true,
         description: "The exact decision a question needs (sunna#157); null otherwise."
       },
+      routed: %Schema{
+        type: :object,
+        nullable: true,
+        description:
+          "A question its resident answerer passed to a witness (sunna#178): who passed it, her note (why it is his decision, and what she recommends) and when; null otherwise.",
+        additionalProperties: false,
+        required: [:from, :note, :at],
+        properties: %{
+          from: %Schema{type: :string},
+          note: %Schema{type: :string, nullable: true},
+          at: %Schema{type: :string, format: :"date-time"}
+        }
+      },
       note: %Schema{type: :string, nullable: true},
       ready_at: %Schema{type: :string, format: :"date-time", nullable: true},
       updated_at: %Schema{type: :string, format: :"date-time"}

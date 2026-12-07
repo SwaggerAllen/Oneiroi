@@ -689,6 +689,23 @@ defmodule Oneiroi.Sunna do
     do: Queues.add_question(household_id, task, attrs, actor)
   )
 
+  @doc "Passes a question from its resident answerer to a witness of the house (sunna#178), with her note: why it is his, and what she recommends."
+  @spec queue_route_question(
+          String.t(),
+          pos_integer(),
+          String.t(),
+          String.t() | nil,
+          String.t() | nil,
+          Oneiroi.Actor.t()
+        ) :: :ok | {:error, term()}
+  defexport(queue_route_question(household_id, task, act, assignee, note, actor),
+    do: Queues.route_question(household_id, task, act, assignee, note, actor)
+  )
+
+  @doc "A routed question's route (sunna#178), off its row: who passed it, her note and when; nil otherwise."
+  @spec queue_routed(map()) :: map() | nil
+  defexport(queue_routed(activity), do: QueueReads.routed(activity))
+
   @doc "A note-only move on a task (sunna#159), its owner's or a witness's."
   @spec queue_note_task(String.t(), pos_integer(), String.t(), Oneiroi.Actor.t()) ::
           :ok | {:error, term()}
