@@ -159,6 +159,15 @@ defmodule Oneiroi.Kumbukumbu.Store.HouseLetter do
     # (kumbukumbu#136, #138); nil on every other letter.
     field(:run, :map)
     field(:meant_for, :map)
+    # The answer one of the four senders wrote (kumbukumbu#140):
+    # `%{"kind", "number", "path"}`, recorded at write; nil on every other
+    # letter. On a notice (kumbukumbu#141), the number of the late answer
+    # it reports.
+    field(:answer, :map)
+    field(:notice_of, :integer)
+    # The notice that reported this letter as a late answer
+    # (kumbukumbu#142), read from the notices when the letters are read.
+    field(:noticed_as, :integer, virtual: true)
   end
 
   @type t :: %__MODULE__{}

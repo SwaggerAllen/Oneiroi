@@ -73,7 +73,10 @@ defmodule Oneiroi.Sunna.Work do
           moved: c.moved == true,
           stopped_by: if(c.stopped == true, do: c.stopped_by && to_string(c.stopped_by)),
           touched: c.touched != false,
-          failure: c.failure
+          failure: c.failure,
+          session_key: run.key,
+          household: run.household,
+          task: run.task
         }
 
         # A run's end by any path closes its quiet hold first (sunna#176).

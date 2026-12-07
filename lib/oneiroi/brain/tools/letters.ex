@@ -264,7 +264,15 @@ defmodule Oneiroi.Brain.Tools.Letters do
         words -> " (#{words})"
       end
 
-    "##{l.number} from #{from}, to #{l.to_name}#{meant}#{linked(Map.get(l, :link))}, " <>
+    # A late answer says the notice that told her of it (kumbukumbu#142),
+    # so an unread state nobody will clear is never shown bare.
+    noticed =
+      case Map.get(l, :noticed_as) do
+        k when is_integer(k) -> " (to an ended run, noticed as ##{k})"
+        _none -> ""
+      end
+
+    "##{l.number} from #{from}, to #{l.to_name}#{meant}#{noticed}#{linked(Map.get(l, :link))}, " <>
       "#{local_stamp(l.sent_at)}#{reply}"
   end
 

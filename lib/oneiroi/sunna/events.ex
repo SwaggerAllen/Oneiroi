@@ -270,10 +270,29 @@ defmodule Oneiroi.Sunna.Events do
     # whether a turn of hers began in the run's conversation, a run that
     # never reached her giving its run back; and the platform's failure
     # that ended it, in words. Before version 5 every run counted, so an
-    # older one reads as touched.
+    # older one reads as touched. Version 6 adds `session_key`,
+    # `household` and `task` (sunna#183): the ended run's conversation
+    # key, queue and task as its claim recorded them, carried from the
+    # run's start, so the late answers at that key are found by it and
+    # never by a title or a name. Nil before version 6, which nothing
+    # looks for late answers by: the run-end trigger starts at the log's
+    # end.
     use Oneiroi.Event,
-      version: 5,
-      fields: [:id, :run_id, :act, :stopped, :cut, :moved, :stopped_by, :touched, :failure]
+      version: 6,
+      fields: [
+        :id,
+        :run_id,
+        :act,
+        :stopped,
+        :cut,
+        :moved,
+        :stopped_by,
+        :touched,
+        :failure,
+        :session_key,
+        :household,
+        :task
+      ]
   end
 
   defimpl Commanded.Event.Upcaster, for: ActivityRunEnded do
