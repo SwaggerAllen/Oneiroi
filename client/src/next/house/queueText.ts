@@ -336,6 +336,8 @@ export interface DrawnActivity {
   view: string;
   gated: boolean;
   slot: string | null;
+  /** A review waived, not approved (sunna#180): its box says so. */
+  waived?: boolean;
 }
 
 export interface DrawnLayer {
@@ -358,7 +360,7 @@ export function drawLayers(layers: QueueActivity[][], open: number | null): Draw
       n: i + 1,
       state,
       label,
-      acts: layer.map((a) => ({ id: a.act_id, name: actName(a), type: a.type, glyph: glyph(a.type), assignee: a.assignee, view: a.view, gated: a.gated, slot: a.slot })),
+      acts: layer.map((a) => ({ id: a.act_id, name: actName(a), type: a.type, glyph: glyph(a.type), assignee: a.assignee, view: a.view, gated: a.gated, slot: a.slot, waived: !!a.waived_by })),
     };
   });
 }
@@ -644,9 +646,44 @@ export const wantsPr = (a: Reviewish) => takesPr(a) && !isPrCitation(a.artifact)
  * the pull request it waits for, or, when what it names is no pull
  * request, that it is waiting on a merge it cannot see. Null otherwise.
  */
-export function mergeWait(a: { artifact: string | null; awaiting_merge?: boolean }): string | null {
+export function mergeWait(a: { artifact: string | null; awaiting_merge?: boolean; waived_by?: string | null }, names: Names = {}): string | null {
   if (!a.awaiting_merge) return null;
-  return isPrCitation(a.artifact) ? `Approved · waiting for ${a.artifact} to merge` : "Approved, but waiting on a merge it can't see: attach the PR";
+  // A waiver is never an approval (sunna#180): it waits on its merge all the same.
+  const head = a.waived_by ? `Waived by ${nameOf(names, a.waived_by)}` : 'Approved';
+  return isPrCitation(a.artifact) ? `${head} · waiting for ${a.artifact} to merge` : `${head}, but waiting on a merge it can't see: attach the PR`;
+}
+
+/**
+ * A waived review in words (sunna#180, #181): who waived it, and the
+ * decision whose standing waiver it came under. Never "Approved": a
+ * waiver approves nothing. Null when it was not waived.
+ */
+export function waivedLine(a: { waived_by?: string | null; waived_from?: string | null }, names: Names): string | null {
+  if (!a.waived_by) return null;
+  return `Waived by ${nameOf(names, a.waived_by)}${a.waived_from ? ` under the standing waiver from ${a.waived_from}` : ''}`;
+}
+
+/**
+ * The platform's line for why a merge's review into staging is not
+ * merged yet (sunna#182), while the review is ready or active; null
+ * otherwise.
+ */
+export const mergeGate = (a: { view: string; merge_gate?: string | null }): string | null => (a.view === 'ready' || a.view === 'active' ? (a.merge_gate ?? null) : null);
+
+type HistoryRow = { act_id: string | null; what: string; outcome: string | null; pin: string | null; note: string | null; actor_id: string | null; actor_kind: string };
+
+/**
+ * A task's history row in words: its activity, what happened and the
+ * outcome, the pin, who, and the note. A waiver's outcome is its own
+ * word (sunna#180); a standing waiver names the reviewer whose later
+ * reviews it waives (sunna#181); the platform's auto-merge says what
+ * held it or what it merged (sunna#182).
+ */
+export function historyLine(h: HistoryRow, names: Names): string {
+  const outcome = h.what === 'standing waiver' && h.outcome ? `for ${nameOf(names, h.outcome)}` : h.what === 'auto-merge held' && h.outcome ? `(${h.outcome.replace(/_/g, ' ')})` : h.outcome === h.what ? null : h.outcome;
+  const head = [h.act_id, h.what, outcome].filter(Boolean).join(' ');
+  const who = h.actor_id ? nameOf(names, `${h.actor_kind}:${h.actor_id}`) : h.actor_kind;
+  return `${head}${h.pin ? ` ${pin(h.pin)}` : ''} · ${who}${h.note ? `: ${h.note}` : ''}`;
 }
 
 /** The merge reviews after an implement that name no pull request yet: what its finish carries its PR to (sunna#141). */

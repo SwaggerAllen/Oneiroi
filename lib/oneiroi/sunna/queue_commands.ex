@@ -153,6 +153,18 @@ defmodule Oneiroi.Sunna.QueueCommands do
     use Oneiroi.Command, fields: [:id, :task, :act, :sha, :base]
   end
 
+  # The platform merged a task's pull request into staging (sunna#182):
+  # `sha` the head merged, `gate` the words naming what let it.
+  defmodule SettleAutoMerge do
+    use Oneiroi.Command, fields: [:id, :task, :act, :sha, :gate]
+  end
+
+  # Why the platform has not merged it yet (sunna#182): `kind` the check,
+  # `line` its words.
+  defmodule HoldAutoMerge do
+    use Oneiroi.Command, fields: [:id, :task, :act, :kind, :line]
+  end
+
   defmodule FailActivity do
     use Oneiroi.Command, fields: [:id, :task, :act, :what]
   end
@@ -161,13 +173,15 @@ defmodule Oneiroi.Sunna.QueueCommands do
     use Oneiroi.Command, fields: [:id, :task, :act, :assignee, :note, :builders]
   end
 
-  # `outcome` approved, changes or declined (§1, §7); `pin` the revision
-  # the reviewer saw, `head` the platform's read of it now; `return_to`
-  # the activity a refusal sends the work back to; `withhold` an approval
-  # that keeps the artifact where it is ("keep private", §7).
+  # `outcome` approved, changes, declined or waived (§1, §7, sunna#180);
+  # `pin` the revision the reviewer saw, `head` the platform's read of it
+  # now; `return_to` the activity a refusal sends the work back to;
+  # `withhold` an approval that keeps the artifact where it is ("keep
+  # private", §7); `waive_rest` an approval or waiver that also waives
+  # the reviewer's later reviews on the task (sunna#181).
   defmodule DecideReview do
     use Oneiroi.Command,
-      fields: [:id, :task, :act, :outcome, :pin, :head, :return_to, :withhold],
+      fields: [:id, :task, :act, :outcome, :pin, :head, :return_to, :withhold, :waive_rest],
       decision: true,
       bounds: [outcome: 16]
   end

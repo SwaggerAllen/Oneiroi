@@ -203,6 +203,8 @@ export function Bell() {
               {e.long ? ' · A WHILE' : ''}
             </span>
             <span>{e.about.title ?? e.about.subject ?? e.about.ask ?? e.about.what ?? e.about.change ?? String(e.ref)}</span>
+            {/* Why a merge's review into staging is not merged yet (sunna#182). */}
+            {e.about.merge_gate && <span className={css.since}>{e.about.merge_gate}</span>}
             <span className={css.since}>since {new Date(e.since).toLocaleString()}</span>
           </a>
         ),
@@ -219,6 +221,7 @@ export function Bell() {
               </span>
               <span>{titleOf(e)}</span>
               {e.about.place && <span className={css.since}>{e.about.place}</span>}
+              {e.about.merge_gate && <span className={css.since}>{e.about.merge_gate}</span>}
             </a>
           ))}
         </>

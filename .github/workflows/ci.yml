@@ -139,6 +139,15 @@ jobs:
         run: cd sdk && mix deps.get --check-locked && mix hex.audit && mix format --check-formatted && mix credo --strict && mix compile --warnings-as-errors && mix xref graph --format cycles --fail-above 0 && mix xref graph --label compile-connected --fail-above 0 && mix oneiroi.audit && mix test
       # oneiroi:gates end
 
+      # The WSL2 job shape, checked by systemd itself (dioscuri#14): every
+      # unit and timer the installers write, through `systemd-analyze`,
+      # with a malformed probe that must fail. Outside the gate block,
+      # which is the same on every development machine, because it needs
+      # systemd, which a Mac has not.
+      - name: systemd units
+        if: matrix.partition == 1
+        run: bash sdk/test/systemd_units.sh
+
       # The pipeline audit self-arms on a ticket key in the branch and the
       # pipeline token, and prints "skipped" otherwise, so a clean run on
       # an author branch never reads as those checks having passed.

@@ -305,7 +305,12 @@ defmodule Oneiroi.Brain do
       {:brain_forward, []},
       {:brain_needs_you, cron: [{"* * * * *", Oneiroi.Brain.NeedsYouPushWorker}]},
       # A PR review settled by its merge on GitHub (sunna#118).
-      {:brain_merge_watch, cron: [{"* * * * *", Oneiroi.Brain.MergeWatchWorker}]}
+      {:brain_merge_watch, cron: [{"* * * * *", Oneiroi.Brain.MergeWatchWorker}]},
+      # A task's pull request merged into staging once its gate holds
+      # (sunna#182, brain#169), and the release pull request kept open
+      # (brain#170): asked after decisions, and on the slow tick.
+      {:brain_auto_merge, []},
+      {:brain_auto_merge_tick, cron: [{"* * * * *", Oneiroi.Brain.AutoMergeTickWorker}]}
     ]
 
   @impl Oneiroi.Component

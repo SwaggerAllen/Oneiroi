@@ -205,6 +205,32 @@ describe('the bell', () => {
     expect(one.compareDocumentPosition(two) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  // sunna#182: a merge's review into staging says why its PR is not merged yet, on the bell too.
+  it("shows a merge review's gate line on its backlog entry", async () => {
+    const step: NeedsYouEntry = {
+      kind: 'activity',
+      ref: '12.7',
+      since: '2026-12-03T09:00:00Z',
+      screen: 'queue',
+      long: false,
+      section: 'backlog',
+      about: { subject: 'Review · Task 12', place: 'backlog #1 · layer 3', rings: true, merge_gate: 'Waiting on CI: 2 pending, 0 failed.' },
+    };
+    vi.spyOn(api, 'needsYou').mockResolvedValue([step]);
+    vi.spyOn(api, 'waitingOnHer').mockResolvedValue([]);
+    vi.spyOn(api, 'pushConfig').mockRejectedValue(new Error('none'));
+    useShell.setState({ overlay: 'bell' });
+    const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={queries}>
+        <SubjectContext.Provider value={{ id: 'r1', slug: 'mira', name: 'Mira' }}>
+          <Bell />
+        </SubjectContext.Provider>
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText('Waiting on CI: 2 pending, 0 failed.')).toBeTruthy();
+  });
+
   // gaia#58 (the witness, 2026-11-19): an unread count by every workspace.
   it('shows each workspace with its unread count', async () => {
     vi.spyOn(api, 'residents').mockResolvedValue([{ id: 'r1', name: 'Mira', slug: 'mira' }] as never);

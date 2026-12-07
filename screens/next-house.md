@@ -241,7 +241,11 @@ browser's back steps through: `task/<n>`, `task/<n>/act/<id>`,
   narrows too. Everyone's is the whole backlog below; a row's step line
   says an approved review's wait for its merge ("Approved · waiting for
   … to merge", or "Approved, but waiting on a merge it can't see: attach
-  the PR" with **Attach the PR** on the row, sunna#139, #140). A person's is the
+  the PR" with **Attach the PR** on the row, sunna#139, #140); a waived
+  one says "Waived by <name> · waiting for … to merge" instead, never
+  "Approved" (sunna#180), and a merge's review into staging that is ready
+  or active carries the platform's line for why its PR is not merged yet
+  under it ("Waiting on CI: 2 pending, 0 failed.", sunna#182). A person's is the
   same batches in the same order, holding only the tasks where they have
   unfinished work (a resident's Claude Code counting as hers), each row
   saying "Your move" or "<name>'s move" (an activity of theirs in the open
@@ -280,7 +284,10 @@ browser's back steps through: `task/<n>`, `task/<n>/act/<id>`,
   began, what it is doing and for how long, its rounds and tool calls;
   receipts, never words, brain#119; sunna#169: each line
   names its run by its conversation's title, so two runs, or an earlier
-  and a later run of one step, never read as one), Drop (asks twice, an open task)
+  and a later run of one step, never read as one; a waiver reads "<act> waived", a
+  standing waiver "<act> standing waiver for <name>", the platform's
+  auto-merge "merged by the platform" with the head it merged and
+  "auto-merge held (<kind>)" with its line, sunna#180–#182), Drop (asks twice, an open task)
   and Archive (asks twice, any task not archived; sunna#120: a task
   made by mistake, dropped first if open, then off the backlog, what
   finished and the task lists, its page still reached by its number and
@@ -317,6 +324,18 @@ browser's back steps through: `task/<n>`, `task/<n>/act/<id>`,
   approved on something that is no pull request (task #12's 12.7, from
   before sunna#140) reads "Approved, but waiting on a merge it can't see:
   attach the PR", in the refusal's colour, with the attach right there.
+  A waived review says "Waived by <name>" (with "under the standing
+  waiver from <act>" when a standing waiver waived it), never
+  "Approved", its box on the layers reading "waived" for "done ✓"; a
+  waived merge's review waiting on its merge reads "Waived by <name> ·
+  waiting for <its PR> to merge" (sunna#180, #181). A merge's review
+  into staging, ready or active, shows the platform's line for why its
+  PR is not merged yet (sunna#182). A review's holder, while it is ready
+  or active and undecided, has **Waive** under **Review it**: an
+  optional note and "and waive my later reviews on this task", sending
+  the decide move with `outcome: "waived"` (and `waive_rest`); a waiver
+  approves nothing, and the approval stays on the document's screen
+  (sunna#180, #181).
   A merge's review that names no pull request yet says it cannot be
   approved until one is attached. Under **More moves** a merge's review,
   until it is done or skipped, has **Attach the PR** (sunna#139): a
@@ -459,14 +478,19 @@ history and edit stay theirs).
   approval names as its pin, sunna#110), a note (it posts to the thread,
   seshat#110), **Approve** (off, with why, when no revision can be read,
   and off for a merge's review that names no pull request, with **Attach
-  the PR** beside it, sunna#140), **Ask for changes**, **Decline**. A
+  the PR** beside it, sunna#140), **Waive** (no note needed, no pin
+  named: a waiver approves nothing, sunna#180), **Ask for changes**,
+  **Decline**; above them "and waive my later reviews on this task",
+  sent as `waive_rest` with Approve or Waive alone (sunna#181). A
   refusal goes back to the review's throwback; a review without one
   shows "A refusal goes back to" with the task's earlier activities, the
   nearest earlier one that is not a review chosen first, and sends it as
   `return_to`; with nothing before it, both refusals are off, saying so
   (sunna#142). An approved review waiting on its merge says so on the
-  line ("<name> is yours · Approved · waiting for … to merge"), so an
-  approval visibly lands.
+  line ("<name> is yours · Approved · waiting for … to merge", or
+  "Waived by you · waiting for … to merge" when waived, sunna#180), so an
+  approval visibly lands; a merge's review into staging the platform
+  holds says why under the line (sunna#182).
 - **The thread sheet:** the document's one thread as bubbles, yours on
   the right, hers (or another member's) on the left, the platform's lines
   (a review's decision) apart; a reply box. A resident's document has

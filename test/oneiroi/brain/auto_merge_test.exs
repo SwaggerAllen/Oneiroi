@@ -1,0 +1,346 @@
+defmodule Oneiroi.Brain.AutoMergeTest do
+  @moduledoc """
+  The platform's merge of a task's pull request into staging (sunna#182,
+  brain#169) and the release pull request kept open (brain#170), through
+  the queue and the brain, GitHub behind the pull requests port's fake:
+  it merges when every review before it is approved or waived, a
+  resident who is not the author approved, CI is green, the pull request
+  goes into staging and its head is the one approved, with the
+  witness's token; and says which part is missing otherwise. Waivers go
+  through the decide path (sunna#180), and the task's stream replays to
+  the state the rows show (the queue's fixture log predates the task
+  streams, so the replay is read off the task's own stream here).
+  """
+  # Sync: the pull requests port's fake is process-global.
+  use Oneiroi.DataCase, async: false
+  use Oban.Testing, repo: Oneiroi.Repo
+
+  alias Oneiroi.Actor
+  alias Oneiroi.Brain
+  alias Oneiroi.Brain.AutoMerge
+  alias Oneiroi.Brain.AutoMergeWorker
+  alias Oneiroi.Brain.Pulls.Fake, as: Pulls
+  alias Oneiroi.Fixtures
+  alias Oneiroi.Gaia
+  alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Sunna.Events.Queue, as: E
+  alias Oneiroi.Sunna.QueueReads
+  alias Oneiroi.Sunna.Queues
+  alias Oneiroi.Sunna.QueueTask
+
+  @pr "https://github.com/SwaggerAllen/Oneiroi/pull/601"
+  @head "feed601aaaa"
+  @green [%{"name" => "ci", "status" => "completed", "conclusion" => "success"}]
+
+  setup do
+    Pulls.clear()
+    on_exit(&Pulls.clear/0)
+
+    witness = Fixtures.account!()
+    lily = Fixtures.resident!(witness)
+    scarlett = Fixtures.resident!(witness)
+
+    {:ok, _code} =
+      Kumbukumbu.open_adapter(
+        lily.id,
+        "laptop",
+        [witness.id],
+        Actor.new(:resident, lily.id),
+        runtime: "claude-code",
+        label: "Oneiroi"
+      )
+
+    andrew = Actor.new(:witness, witness.id)
+    :ok = Gaia.store_github_token(witness.id, "ghp_write", andrew)
+    pull()
+
+    %{
+      h: witness.id,
+      witness: witness,
+      andrew: andrew,
+      lily: Actor.new(:resident, lily.id),
+      scarlett: Actor.new(:resident, scarlett.id),
+      a_andrew: "witness:#{witness.id}",
+      a_lily: "resident:#{lily.id}",
+      a_scarlett: "resident:#{scarlett.id}",
+      cc_lily: "claude-code:#{lily.id}"
+    }
+  end
+
+  defp pull(extra \\ %{}, checks \\ @green) do
+    Pulls.put(
+      601,
+      Map.merge(
+        %{
+          "title" => "A task's build",
+          "state" => "open",
+          "merged" => false,
+          "mergeable" => true,
+          "head" => %{"ref" => "claude/task", "sha" => @head},
+          "base" => %{"ref" => "staging"}
+        },
+        extra
+      ),
+      [],
+      checks
+    )
+  end
+
+  # The build imported done; the as-built review (Lily's), the peer's
+  # review of the pull request (Scarlett's) and the witness's merge
+  # review in one layer; the release after.
+  defp open(ctx) do
+    :ok = Queues.open_project(ctx.h, %{slug: "q", name: "Q"}, ctx.andrew)
+
+    {:ok, n} =
+      Queues.open_task(
+        ctx.h,
+        %{
+          project: "q",
+          slug: "build",
+          title: "Build",
+          outcome: "merged",
+          owner: ctx.a_lily,
+          # The second layer, by its number: the build imported done.
+          start_layer: 2,
+          layers: [
+            [%{name: "Build it", type: "implement", assignee: ctx.cc_lily, artifact: @pr}],
+            [
+              %{name: "As-built", type: "review", assignee: ctx.a_lily, artifact: @pr},
+              %{name: "Peer PR review", type: "review", assignee: ctx.a_scarlett, artifact: @pr},
+              %{
+                name: "PR review",
+                type: "review",
+                assignee: ctx.a_andrew,
+                artifact: @pr,
+                destination: "staging",
+                action: "merge"
+              }
+            ],
+            [
+              %{
+                name: "Release",
+                type: "release",
+                assignee: ctx.a_andrew,
+                artifact: @pr,
+                destination: "main"
+              }
+            ]
+          ]
+        },
+        ctx.lily
+      )
+
+    n
+  end
+
+  defp act(ctx, n, name),
+    do:
+      ctx.h
+      |> QueueReads.task(n)
+      |> Map.fetch!(:layers)
+      |> List.flatten()
+      |> Enum.find(&(&1.name == name))
+
+  defp decide(ctx, n, name, outcome, by, extra \\ %{}) do
+    Brain.queue_decide(
+      ctx.h,
+      n,
+      act(ctx, n, name).act_id,
+      Map.merge(%{outcome: outcome, note: "#{outcome} by test"}, extra),
+      by
+    )
+  end
+
+  defp approved_by_both(ctx) do
+    n = open(ctx)
+    :ok = decide(ctx, n, "As-built", "approved", ctx.lily)
+    :ok = decide(ctx, n, "Peer PR review", "approved", ctx.scarlett)
+    n
+  end
+
+  defp merge_review(ctx, n), do: act(ctx, n, "PR review")
+
+  test "merges when every part holds, with a merge commit at the approved head and the witness's token, and settles the review naming the gate",
+       ctx do
+    n = approved_by_both(ctx)
+    # The witness's review waived: a waiver is never an approval, and the
+    # gate does not need his.
+    :ok = decide(ctx, n, "PR review", "waived", ctx.andrew, %{note: nil})
+    waived = merge_review(ctx, n)
+    assert %{waived_by: "witness:" <> _, approved_pin: nil, awaiting_merge: true} = waived
+
+    # The decision asked for an evaluation.
+    assert_enqueued(worker: AutoMergeWorker, args: %{"household_id" => ctx.h, "task" => n})
+
+    assert [:merged] = AutoMerge.evaluate(ctx.h, n)
+    assert {:merge, 601, @head, "ghp_write"} in Pulls.writes()
+
+    review = merge_review(ctx, n)
+    assert review.status == "done"
+    assert review.merge_gate == nil
+    assert act(ctx, n, "Release").status == "active"
+
+    page = QueueReads.task(ctx.h, n)
+    merged = Enum.find(page.history, &(&1.what == "merged by the platform"))
+    assert merged.note =~ "approved by"
+    assert merged.note =~ "CI green"
+    assert Enum.any?(page.history, &(&1.what == "waived" and &1.note == "Waived without a note."))
+  end
+
+  test "an undecided merge review is merged and settled as by the platform", ctx do
+    n = approved_by_both(ctx)
+    assert [:merged] = AutoMerge.evaluate(ctx.h, n)
+    assert merge_review(ctx, n).status == "done"
+  end
+
+  test "only the author's approval merges nothing, and the page says whose review it waits on",
+       ctx do
+    n = open(ctx)
+    :ok = decide(ctx, n, "As-built", "approved", ctx.lily)
+    :ok = decide(ctx, n, "Peer PR review", "waived", ctx.scarlett)
+
+    assert [{:held, "resident_review"}] = AutoMerge.evaluate(ctx.h, n)
+    assert Pulls.writes() == []
+    assert merge_review(ctx, n).merge_gate =~ "Waiting on a resident review by someone other than"
+  end
+
+  test "an earlier review still open merges nothing", ctx do
+    n = open(ctx)
+    :ok = decide(ctx, n, "Peer PR review", "approved", ctx.scarlett)
+    assert [{:held, "reviews_open"}] = AutoMerge.evaluate(ctx.h, n)
+    assert Pulls.writes() == []
+  end
+
+  test "CI pending or failed merges nothing, saying how many", ctx do
+    n = approved_by_both(ctx)
+
+    pull(%{}, [
+      %{"name" => "ci 1", "status" => "in_progress", "conclusion" => nil},
+      %{"name" => "ci 2", "status" => "completed", "conclusion" => "success"}
+    ])
+
+    assert [{:held, "ci_pending"}] = AutoMerge.evaluate(ctx.h, n)
+    assert merge_review(ctx, n).merge_gate == "Waiting on CI: 1 pending, 0 failed."
+
+    pull(%{}, [%{"name" => "ci", "status" => "completed", "conclusion" => "failure"}])
+    assert [{:held, "ci_failed"}] = AutoMerge.evaluate(ctx.h, n)
+    assert merge_review(ctx, n).merge_gate == "Waiting on CI: 0 pending, 1 failed."
+
+    pull(%{}, [])
+    assert [{:held, "ci_pending"}] = AutoMerge.evaluate(ctx.h, n)
+    assert Pulls.writes() == []
+  end
+
+  test "a pull request whose base is not staging, a draft, or whose head moved, merges nothing",
+       ctx do
+    n = approved_by_both(ctx)
+
+    pull(%{"base" => %{"ref" => "main"}})
+    assert [{:held, "base"}] = AutoMerge.evaluate(ctx.h, n)
+
+    pull(%{"draft" => true})
+    assert [{:held, "draft"}] = AutoMerge.evaluate(ctx.h, n)
+
+    pull(%{"head" => %{"ref" => "claude/task", "sha" => "beef999"}})
+    assert [{:held, "head_moved"}] = AutoMerge.evaluate(ctx.h, n)
+
+    pull(%{"mergeable" => false})
+    assert [{:held, "not_mergeable"}] = AutoMerge.evaluate(ctx.h, n)
+    assert Pulls.writes() == []
+  end
+
+  test "no token stored merges nothing and says so", ctx do
+    :ok = Gaia.revoke_github_token(ctx.witness.id, ctx.andrew)
+    n = approved_by_both(ctx)
+
+    assert [{:held, "brain_github_no_token"}] = AutoMerge.evaluate(ctx.h, n)
+    assert merge_review(ctx, n).merge_gate =~ "No GitHub token is stored"
+    assert Pulls.writes() == []
+  end
+
+  test "GitHub's refusal is named by its status", ctx do
+    n = approved_by_both(ctx)
+    Pulls.refuse_writes(405)
+
+    assert [{:held, "brain_github_write_not_allowed"}] = AutoMerge.evaluate(ctx.h, n)
+    assert merge_review(ctx, n).merge_gate =~ "status 405"
+    assert merge_review(ctx, n).status != "done"
+  end
+
+  test "the switch off is today's behaviour: nothing is asked, read or merged", ctx do
+    configure(%{{:sunna, :auto_merge_staging} => false})
+    n = approved_by_both(ctx)
+
+    refute_enqueued(worker: AutoMergeWorker)
+    assert [] = AutoMerge.evaluate(ctx.h, n)
+    assert Pulls.writes() == []
+    assert merge_review(ctx, n).merge_gate == nil
+  end
+
+  describe "the release pull request (brain#170)" do
+    test "opened once when staging is ahead of main and none is open", ctx do
+      Pulls.ahead("main", "staging", 3)
+      assert :opened = AutoMerge.release_pr(ctx.h)
+
+      assert [
+               {:create,
+                %{head: "staging", base: "main", title: "Release: staging into main"} = f,
+                "ghp_write"}
+             ] =
+               Pulls.writes()
+
+      assert f.body =~ "never a squash"
+      assert :open = AutoMerge.release_pr(ctx.h)
+      assert length(Pulls.writes()) == 1
+    end
+
+    test "not opened when staging is not ahead", ctx do
+      Pulls.ahead("main", "staging", 0)
+      assert :not_ahead = AutoMerge.release_pr(ctx.h)
+      assert Pulls.writes() == []
+    end
+
+    test "not opened when one is open already", ctx do
+      Pulls.ahead("main", "staging", 2)
+      Pulls.open("staging", "main")
+      assert :open = AutoMerge.release_pr(ctx.h)
+      assert Pulls.writes() == []
+    end
+
+    test "opened after the platform's merge", ctx do
+      Pulls.ahead("main", "staging", 1)
+      n = approved_by_both(ctx)
+      assert [:merged] = AutoMerge.evaluate(ctx.h, n)
+      assert Enum.any?(Pulls.writes(), &match?({:create, %{base: "main"}, _}, &1))
+    end
+  end
+
+  test "the task's stream replays waivers, standing waivers and the platform's merge to what the rows say",
+       ctx do
+    n = open(ctx)
+    :ok = decide(ctx, n, "As-built", "approved", ctx.lily, %{waive_rest: true})
+    :ok = decide(ctx, n, "Peer PR review", "approved", ctx.scarlett)
+    :ok = decide(ctx, n, "PR review", "waived", ctx.andrew, %{note: "the gate decides"})
+    assert [:merged] = AutoMerge.evaluate(ctx.h, n)
+
+    {:ok, recorded} = Oneiroi.EventStore.read_stream_forward("task-#{ctx.h}-#{n}", 0, 10_000)
+    events = Enum.map(recorded, & &1.data)
+
+    assert Enum.any?(events, &match?(%E.WaiverStood{}, &1))
+    assert Enum.any?(events, &match?(%E.ReviewWaived{awaiting: true}, &1))
+    assert Enum.any?(events, &match?(%E.MergedByPlatform{}, &1))
+
+    s = Enum.reduce(events, %QueueTask{}, &QueueTask.apply(&2, &1))
+    rows = ctx.h |> QueueReads.task(n) |> Map.fetch!(:layers) |> List.flatten()
+
+    for row <- rows do
+      a = s.acts[row.act_id]
+
+      assert {a.status, a.waived_by, a.approved_pin} ==
+               {row.status, row.waived_by, row.approved_pin}
+    end
+
+    assert Map.get(s.tasks[n], :waivers) == %{ctx.a_lily => act(ctx, n, "As-built").act_id}
+  end
+end

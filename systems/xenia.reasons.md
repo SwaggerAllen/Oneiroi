@@ -123,3 +123,6 @@ sends stay in his browser because the session that can act as him should
 have one home, and a script sends them because the words he approved
 should go out as he approved them. The release is jittered because a
 genuine interaction on a perfect period still looks engineered.
+
+## #21
+The sign-in has to happen where the headless runs will use the profile, and those run inside WSL, so the window is Chrome inside WSL; driving Windows' Chrome from Linux would put the profile on the other side of the boundary nothing in the kit crosses. Cmd-Q names a Mac key, so the wording follows the machine.

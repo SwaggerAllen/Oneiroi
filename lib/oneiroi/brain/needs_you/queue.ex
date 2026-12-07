@@ -55,6 +55,9 @@ defmodule Oneiroi.Brain.NeedsYou.Queue do
             project: c.project,
             type: c.type,
             artifact: c.artifact,
+            # Why the platform has not merged this review's pull request
+            # into staging yet (sunna#182), or nil.
+            merge_gate: Map.get(c, :merge_gate),
             subject: "#{String.capitalize(c.type)} · #{c.task_title}",
             place: c.explanation,
             rings: c.owner == me or (first? and c.owner not in residents)

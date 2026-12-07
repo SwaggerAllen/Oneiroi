@@ -151,6 +151,12 @@ defmodule OneiroiWeb.NeedsYouJSON do
               project: string(),
               type: string(),
               artifact: nullable_string(),
+              merge_gate: %Schema{
+                type: :string,
+                nullable: true,
+                description:
+                  "A merge's review into staging: why the platform has not merged its pull request yet (sunna#182), in words."
+              },
               place: %Schema{
                 type: :string,
                 nullable: true,

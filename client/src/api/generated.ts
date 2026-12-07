@@ -605,7 +605,7 @@ export interface ModelCounts {
 /** One entry of what waits on the witness (spec §5 `needs_you`, brain#65): oldest first from the server, a succession's first, each naming the screen it is decided on. It only shows; `long` is a mark past two days, and nothing more. */
 export interface NeedsYouEntry {
   /** What its kind's source says of it; each key on some kinds alone. */
-  about: { account?: string; act?: string | null; approvable?: boolean; artifact?: string | null; ask?: string | null; by?: string | null; change?: string; conversation?: string | null; dry_run?: boolean; failures?: ({ failed_at: string; session_key: string; turn_ref: string; })[]; household?: string | null; key?: string; kind?: string; note?: string | null; page?: string; place?: string | null; platform?: string; project?: string; reason?: string; retry?: string; rings?: boolean; runs?: ({ act: string; task: number | null; title: string; })[]; seeds?: { ground: string; resident: string; witness: string; }; session_key?: string | null; stopped?: ({ act: string | null; by: string | null; task: number | null; title: string; })[]; subject?: string; task?: number | null; task_title?: string; title?: string | null; to?: string; type?: string; what?: string; words?: string; };
+  about: { account?: string; act?: string | null; approvable?: boolean; artifact?: string | null; ask?: string | null; by?: string | null; change?: string; conversation?: string | null; dry_run?: boolean; failures?: ({ failed_at: string; session_key: string; turn_ref: string; })[]; household?: string | null; key?: string; kind?: string; merge_gate?: string | null; note?: string | null; page?: string; place?: string | null; platform?: string; project?: string; reason?: string; retry?: string; rings?: boolean; runs?: ({ act: string; task: number | null; title: string; })[]; seeds?: { ground: string; resident: string; witness: string; }; session_key?: string | null; stopped?: ({ act: string | null; by: string | null; task: number | null; title: string; })[]; subject?: string; task?: number | null; task_title?: string; title?: string | null; to?: string; type?: string; what?: string; words?: string; };
   kind: 'reply_to_approve' | 'reply_to_send' | 'ask' | 'piece_to_review' | 'piece_to_publish' | 'plugin_proposal' | 'kind_gate_proposal' | 'theme_proposal' | 'notifications' | 'provider_credits' | 'turn_failed' | 'contract_to_answer' | 'remote_public' | 'activity' | 'work_stopped' | 'succession_envelope' | 'succession_backup' | 'succession_ready' | 'succession_judge' | 'succession_results' | 'succession_room' | 'succession_question' | 'succession_goodbye' | 'succession_screening_failed' | 'runner';
   long: boolean;
   ref: number | string;
@@ -807,6 +807,8 @@ export interface QueueActivity {
   handed_off: boolean;
   imported: boolean;
   layer: number;
+  /** On a merge's review into staging, why the platform has not merged its pull request yet (sunna#182, brain#169), in words; null when nothing is held. */
+  merge_gate: string | null;
   /** Its name, from the template or the task's fork (sunna#90); null on a task opened before names. */
   name: string | null;
   note: string | null;
@@ -826,6 +828,10 @@ export interface QueueActivity {
   type: string;
   updated_at: string;
   view: QueueView;
+  /** The reviewer who waived this review (sunna#180), an assignee string; null when it was not waived. A waived review approves nothing: its approved_pin is null. */
+  waived_by: string | null;
+  /** The activity whose decision set the standing waiver this review was waived under (sunna#181); null for the reviewer's own waiver. */
+  waived_from: string | null;
 }
 
 /** The backlog (sunna#103): the open entries in priority order, and what finished, newest first. */
@@ -858,6 +864,8 @@ export interface QueueCard {
   layer: number;
   /** The holder's work line, for a resident's (or her Claude Code's) step; null for a witness's. */
   line: QueueLine | null;
+  /** On a merge's review into staging, why the platform has not merged its pull request yet (sunna#182, brain#169), in words; null when nothing is held. */
+  merge_gate: string | null;
   /** Its name, from the template or the task's fork (sunna#90); null on a task opened before names. */
   name: string | null;
   note: string | null;
@@ -883,6 +891,10 @@ export interface QueueCard {
   type: string;
   updated_at: string;
   view: QueueView;
+  /** The reviewer who waived this review (sunna#180), an assignee string; null when it was not waived. A waived review approves nothing: its approved_pin is null. */
+  waived_by: string | null;
+  /** The activity whose decision set the standing waiver this review was waived under (sunna#181); null for the reviewer's own waiver. */
+  waived_from: string | null;
 }
 
 /** One of a task's documents (sunna#91): its role is a slot's name, `source`, or `worked on`. */
@@ -919,6 +931,8 @@ export interface QueueOverview {
   household_id: string;
   me: string;
   members: QueueMember[];
+  /** The household's M, the most work runs live at once across its residents, with its bounds (sunna#162, #179); null on a succession workspace's queue. */
+  parallel: { house_max: number; household_live: number; m: number | null; platform_ceiling: number; residents: number; } | null;
   /** The house queue's one switch (sunna#94): it runs unless paused. */
   paused: boolean;
   paused_at: string | null;
@@ -1881,19 +1895,15 @@ export interface WaitingOnHerEntry {
 
 /** Her N and its limits (sunna#162, #179). */
 export interface WorkParallel {
-  /** The ceiling on N in force: her house's own when its witness set one, else the platform's default (sunna#179). */
+  /** The ceiling on N in force: her household's M when its witness set it, else the platform's default (sunna#179). */
   ceiling: number;
-  /** Her house's own ceiling on N, its witness's (sunna#179); null when unset, and the platform's default holds. */
-  house_ceiling: number | null;
-  /** The most a house's own ceiling may be (SUNNA_WORK_PARALLEL_RUNS_HOUSE_MAX, sunna#179). */
-  house_max: number;
   /** The household's live runs now, across its residents. */
   household_live: number;
-  /** Her household's M, set by billing; null when unset. */
+  /** Her household's M, the most runs live at once across its residents, its witness's (sunna#179); null when unset. */
   m: number | null;
   /** Her N: how many of her activities run at once, the witness's (sunna#162). */
   n: number;
-  /** The platform's default ceiling on N (SUNNA_WORK_PARALLEL_RUNS). */
+  /** The platform's default runs at once (SUNNA_WORK_PARALLEL_RUNS): the ceiling on N while M is unset. */
   platform_ceiling: number;
 }
 
