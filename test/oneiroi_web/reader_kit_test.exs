@@ -298,6 +298,15 @@ defmodule OneiroiWeb.ReaderKitTest do
     assert run_read("library_read", turn, %{path: path <> "/task.md"}) =~ "herons fish at dawn"
     assert Enum.any?(Kumbukumbu.inbox(ctx.id, key), &(&1.text =~ "research #1"))
 
+    # Its kind recorded as it was written (kumbukumbu#140).
+    assert Enum.any?(
+             Kumbukumbu.inbox(ctx.id, key),
+             &match?(
+               %{"kind" => "research", "number" => 1, "path" => "research/" <> _},
+               &1.answer
+             )
+           )
+
     # A pass that writes nothing is tried twice, then said failed.
     {:ok, 2} = Seshat.ask_research(ctx.id, key, "Nothing to find?", [], ctx.lily)
     {_out, 0} = reader(ctx, "wait", [{"FAKE_RESEARCH_NOTHING", "1"}])

@@ -1393,6 +1393,18 @@ defmodule Oneiroi.Kumbukumbu do
   @spec letters(String.t()) :: [Oneiroi.Kumbukumbu.Store.HouseLetter.t()]
   defexport(letters(resident_id), do: Memories.letters(resident_id))
 
+  @doc "The late answers at an ended work run's key (kumbukumbu#140): the four kinds' answers to it, unread for it and not yet noticed."
+  @spec late_answers(String.t(), String.t()) :: [Oneiroi.Kumbukumbu.Store.HouseLetter.t()]
+  defexport(late_answers(resident_id, key), do: Memories.late_answers(resident_id, key))
+
+  @doc "One house letter by number, with the notice that reported it (kumbukumbu#142); nil when none."
+  @spec letter(String.t(), integer()) :: Oneiroi.Kumbukumbu.Store.HouseLetter.t() | nil
+  defexport(letter(resident_id, number), do: Memories.letter(resident_id, number))
+
+  @doc "Whether a letter is a late answer at `key` not yet noticed (kumbukumbu#140, #141)."
+  @spec late_answer?(map(), String.t()) :: boolean()
+  defexport(late_answer?(letter, key), do: Memories.late?(letter, key))
+
   @doc "What folding her letters again from her memory stream would change, writing nothing (kumbukumbu#130): rows with no event, events with no row, rows that differ, by number."
   @spec verify_letters(String.t()) :: {:ok, map()} | {:error, term()}
   defexport(verify_letters(resident_id), do: LetterRepair.verify(resident_id))

@@ -130,8 +130,10 @@ defmodule Oneiroi.Seshat.ExternalsTest do
     assert content =~ "content_hash: sha256:"
     assert content =~ "Others are boxed and labelled"
 
-    assert [%{text: letter}] = Kumbukumbu.inbox(ctx.id, ctx.key)
+    assert [%{text: letter, answer: answer}] = Kumbukumbu.inbox(ctx.id, ctx.key)
     assert letter =~ "the first copy is kept at #{path}"
+    # Its kind recorded as it was written (kumbukumbu#140).
+    assert %{"kind" => "external", "number" => 1, "path" => ^path} = answer
 
     # A second copy without a fetch asked is no record.
     assert {:ok, :not_asked} =

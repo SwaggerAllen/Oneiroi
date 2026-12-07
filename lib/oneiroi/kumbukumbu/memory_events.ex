@@ -186,8 +186,16 @@ defmodule Oneiroi.Kumbukumbu.Events.Memory do
     # delivered to her chat instead, the run it was meant for (`title`,
     # `key`, `task`, `act`). Nil on every other letter and on earlier
     # versions.
+    # Version 8 adds `answer` and `notice_of` (kumbukumbu#140, #141): on
+    # a platform answer one of the four senders wrote (research, oracle,
+    # external, digest), its kind, its own request's number and its
+    # library path, recorded at write, never read from its words; on a
+    # late answer's notice, the number of the answer it reports. Nil on
+    # every other letter and on earlier versions, which the upcaster
+    # leaves as they are: a letter written before recorded no kind, so it
+    # is never a late answer, and no notice was written before.
     use Oneiroi.Event,
-      version: 7,
+      version: 8,
       fields: [
         :id,
         :number,
@@ -205,7 +213,9 @@ defmodule Oneiroi.Kumbukumbu.Events.Memory do
         :parties,
         :quiet,
         :run,
-        :meant_for
+        :meant_for,
+        :answer,
+        :notice_of
       ]
   end
 

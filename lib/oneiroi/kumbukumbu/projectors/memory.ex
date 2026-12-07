@@ -305,6 +305,8 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Memory do
         quiet: Map.get(e, :quiet) == true,
         run: Map.get(e, :run),
         meant_for: Map.get(e, :meant_for),
+        answer: Map.get(e, :answer),
+        notice_of: Map.get(e, :notice_of),
         by_kind: actor_field(e.actor, :kind),
         sent_at: e.at
       },

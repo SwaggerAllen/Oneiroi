@@ -94,7 +94,8 @@ defmodule Oneiroi.Seshat.Digests do
       tell(
         resident_id,
         row,
-        "compiled: #{path}, #{length(items)} item(s). library_read reads it."
+        "compiled: #{path}, #{length(items)} item(s). library_read reads it.",
+        path
       )
 
       {:ok, path}
@@ -179,13 +180,16 @@ defmodule Oneiroi.Seshat.Digests do
   defp blank("", fallback), do: fallback
   defp blank(value, _fallback), do: value
 
-  defp tell(_resident_id, nil, _what), do: :ok
+  # The answer's kind is recorded as it is written to the conversation
+  # that asked (kumbukumbu#140).
+  defp tell(resident_id, row, what, path \\ nil)
+  defp tell(_resident_id, nil, _what, _path), do: :ok
 
   # The check-in's own ask (a job's, seshat#73; Lily's design, the
   # witness's word 2026-11-14): its letter waits in her free time's inbox
   # for the day's first slot, so her reading it is a choice she makes
   # there, never a passage pressed on the chat the check-in woke.
-  defp tell(resident_id, %{asked_by: "job"} = row, what) do
+  defp tell(resident_id, %{asked_by: "job"} = row, what, _path) do
     _ =
       Kumbukumbu.send_letter(
         resident_id,
@@ -197,15 +201,16 @@ defmodule Oneiroi.Seshat.Digests do
     :ok
   end
 
-  defp tell(_resident_id, %{session_key: nil}, _what), do: :ok
+  defp tell(_resident_id, %{session_key: nil}, _what, _path), do: :ok
 
-  defp tell(resident_id, row, what) do
+  defp tell(resident_id, row, what, path) do
     _ =
       Kumbukumbu.letter_to_session(
         resident_id,
         row.session_key,
         "The reader, on digest ##{row.number}: #{what}",
-        Actor.platform()
+        Actor.platform(),
+        %{answer: %{kind: "digest", number: row.number, path: path}}
       )
 
     :ok

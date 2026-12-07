@@ -1392,6 +1392,122 @@ defmodule Oneiroi.Sunna.SchedulesTest do
     assert note.content =~ "your reply to letter ##{reply}"
   end
 
+  # ---- a late answer's notice wakes her chat as a platform answer does (sunna#183) ----
+
+  # A run of #28 claimed and ended, before any other run of hers.
+  defp ended_run!(ctx) do
+    key = work_session(ctx, 28, "28.1")
+
+    {:ok, [_]} =
+      Sunna.WorkRouter.dispatch(%Sunna.Commands.StartActivityRun{
+        actor: Actor.platform(),
+        at: Clock.now(),
+        id: ctx.id,
+        run_id: key,
+        household: ctx.witness.id,
+        task: 28,
+        act: "28.1",
+        session_key: key,
+        day: "2026-10-26"
+      })
+
+    {:ok, _} =
+      Sunna.WorkRouter.dispatch(%Sunna.Commands.EndActivityRun{
+        actor: Actor.platform(),
+        at: Clock.now(),
+        id: ctx.id,
+        run_id: key
+      })
+
+    key
+  end
+
+  # An answer of one of the four kinds landing at the ended run's key,
+  # and its notice: the notice's number.
+  defp late!(ctx, key, number) do
+    {:ok, %{number: n}} =
+      Kumbukumbu.letter_to_session(
+        ctx.id,
+        key,
+        "The reader, on external source ##{number}: fetched.",
+        Actor.platform(),
+        %{answer: %{kind: "external", number: number}}
+      )
+
+    :ok = Sunna.LateAnswers.landed(ctx.id, n)
+    %{number: notice} = Enum.find(Kumbukumbu.letters(ctx.id), &(&1.notice_of == n))
+    notice
+  end
+
+  # Example 7.
+  test "three notices waiting at one tick go in one wake, and no reply is captured", ctx do
+    {:ok, main} = Kumbukumbu.main_session(ctx.id, ctx.witness.id, ctx.actor)
+    key = ended_run!(ctx)
+    notices = for n <- [940, 941, 942], do: late!(ctx, key, n)
+    before = length(Kumbukumbu.letters(ctx.id))
+
+    tick_at(ctx, 60)
+    assert [note] = letter_wakes(ctx, main)
+    assert Enum.all?(notices, &carries?(note, &1))
+    refute note.content =~ "fetched"
+
+    # Its origin is the platform: her closing words are sent as no reply.
+    assert length(Kumbukumbu.letters(ctx.id)) == before
+    tick_at(ctx, 60)
+    assert [_] = letter_wakes(ctx, main)
+  end
+
+  # Example 8.
+  test "a notice written in quiet hours waits, unevaluated, for the first wake after them", ctx do
+    :ok = Sunna.set_quiet_hours(ctx.id, "07:00", "09:00", ctx.actor)
+    {:ok, main} = Kumbukumbu.main_session(ctx.id, ctx.witness.id, ctx.actor)
+    key = ended_run!(ctx)
+    notice = late!(ctx, key, 950)
+
+    tick_at(ctx, 60)
+    assert letter_wakes(ctx, main) == []
+
+    Clock.Fake.advance(60 * 60)
+    assert :ok = Sunna.tick(ctx.id)
+    assert [note] = letter_wakes(ctx, main)
+    assert carries?(note, notice)
+  end
+
+  # Example 9, at the limit.
+  test "at the hourly cap a notice goes alone by the fallback and the work letter stays held",
+       ctx do
+    fill_hour(ctx)
+    key = ended_run!(ctx)
+    w = work_setup(ctx)
+    filled = length(letter_wakes(ctx, w.main))
+    :ok = turning(ctx, w.a, true)
+    held = work_letter(ctx, w, w.a, "from #23")
+    tick_at(ctx, 10 * 60)
+    assert length(letter_wakes(ctx, w.main)) == filled
+
+    notice = late!(ctx, key, 951)
+    tick_at(ctx, 60)
+    assert [note] = Enum.drop(letter_wakes(ctx, w.main), filled)
+    assert carries?(note, notice) and not carries?(note, held)
+    assert [_ | _] = work_holds(ctx)
+  end
+
+  # Example 9, below the limit.
+  test "below the hourly cap a notice and a held work letter go in one wake, once each", ctx do
+    key = ended_run!(ctx)
+    w = work_setup(ctx)
+    :ok = turning(ctx, w.a, true)
+    held = work_letter(ctx, w, w.a, "from #23")
+    notice = late!(ctx, key, 952)
+
+    tick_at(ctx, 60)
+    assert [note] = letter_wakes(ctx, w.main)
+    assert carries?(note, notice) and carries?(note, held)
+
+    tick_at(ctx, 60)
+    assert [_] = letter_wakes(ctx, w.main)
+  end
+
   # ---- work in quiet hours (sunna#173) ----
 
   defp quiet_migration do

@@ -120,7 +120,11 @@ defmodule Oneiroi.Kumbukumbu.MemoryCommands do
         # The work run a letter came from, and the ended run a letter
         # delivered to her chat was meant for (kumbukumbu#136, #138).
         :run,
-        :meant_for
+        :meant_for,
+        # The answer a platform letter is, of the four kinds, and on a
+        # notice the late answer it reports (kumbukumbu#140, #141).
+        :answer,
+        :notice_of
       ]
   end
 

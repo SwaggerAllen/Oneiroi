@@ -192,7 +192,7 @@ defmodule Oneiroi.Seshat.Externals do
              commit: commit,
              bytes: byte_size(text)
            }) do
-      tell(resident_id, row, fetched_line(row, path, digest))
+      tell(resident_id, row, fetched_line(row, path, digest), path)
       {:ok, path}
     else
       %Store.External{} -> {:ok, :not_asked}
@@ -326,16 +326,19 @@ defmodule Oneiroi.Seshat.Externals do
 
   # The conversation that asked is told by a house letter, as research's
   # is; a fetch asked from no conversation tells nobody.
-  defp tell(_resident_id, nil, _what), do: :ok
-  defp tell(_resident_id, %{session_key: nil}, _what), do: :ok
+  # The answer's kind is recorded as it is written (kumbukumbu#140).
+  defp tell(resident_id, row, what, path \\ nil)
+  defp tell(_resident_id, nil, _what, _path), do: :ok
+  defp tell(_resident_id, %{session_key: nil}, _what, _path), do: :ok
 
-  defp tell(resident_id, row, what) do
+  defp tell(resident_id, row, what, path) do
     _ =
       Kumbukumbu.letter_to_session(
         resident_id,
         row.session_key,
         "The reader, on external source ##{row.number} (#{row.url}): #{what}",
-        Actor.platform()
+        Actor.platform(),
+        %{answer: %{kind: "external", number: row.number, path: path}}
       )
 
     :ok

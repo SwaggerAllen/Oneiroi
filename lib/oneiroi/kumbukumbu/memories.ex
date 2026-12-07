@@ -39,6 +39,10 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   # (kumbukumbu#137).
   @work "Work"
 
+  # The four kinds of platform answer a late answer can be
+  # (kumbukumbu#140): an allowlist, each recorded by its sender at write.
+  @answer_kinds ~w(research oracle external digest)
+
   # ---- bookmarks ----
 
   @doc """
@@ -892,7 +896,9 @@ defmodule Oneiroi.Kumbukumbu.Memories do
         turn_ref: attrs[:turn_ref],
         labels: written_labels(resident_id, session_key, attrs, actor),
         run: from_run(resident_id, session_key),
-        meant_for: attrs[:meant_for]
+        meant_for: attrs[:meant_for],
+        answer: platform(actor, attrs[:answer]),
+        notice_of: platform(actor, attrs[:notice_of])
       }
 
       case Router.dispatch_sited(command) do
@@ -901,6 +907,11 @@ defmodule Oneiroi.Kumbukumbu.Memories do
       end
     end
   end
+
+  # What only the platform records on a letter: the answer it is and the
+  # late answer a notice reports (kumbukumbu#140, #141).
+  defp platform(%Actor{kind: :platform}, value), do: value
+  defp platform(_actor, _value), do: nil
 
   # ---- work runs' letters (kumbukumbu#136, #137, #138) ----
 
@@ -1307,7 +1318,13 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   def letter_to_session(resident_id, session_key, text, %Actor{kind: :platform} = actor),
     do: letter_to_session(resident_id, session_key, text, actor, %{})
 
-  @doc "A house letter to the conversation `session_key`, carrying `provenance`'s `turn_ref` and `labels` (kumbukumbu#134)."
+  @doc """
+  A house letter to the conversation `session_key`, carrying
+  `provenance`'s `turn_ref` and `labels` (kumbukumbu#134), the `answer`
+  it is when one of the four senders writes it (`%{kind, number, path}`,
+  kumbukumbu#140: a kind not of the four records nothing), and on a
+  late answer's notice the `notice_of` it reports (kumbukumbu#141).
+  """
   def letter_to_session(
         resident_id,
         session_key,
@@ -1315,7 +1332,10 @@ defmodule Oneiroi.Kumbukumbu.Memories do
         %Actor{kind: :platform} = actor,
         provenance
       ) do
-    provenance = Map.take(provenance, [:turn_ref, :labels])
+    provenance =
+      provenance
+      |> Map.take([:turn_ref, :labels, :answer, :notice_of])
+      |> Map.update(:answer, nil, &answer/1)
 
     case name_of(resident_id, session_key) do
       nil ->
@@ -1333,6 +1353,16 @@ defmodule Oneiroi.Kumbukumbu.Memories do
     end
   end
 
+  @doc "The four kinds of platform answer a late answer can be (kumbukumbu#140), an allowlist."
+  def answer_kinds, do: @answer_kinds
+
+  # The answer recorded at write (kumbukumbu#140): its kind, one of the
+  # four, its own request's number and its library path when it has one.
+  defp answer(%{kind: kind, number: n} = a) when kind in @answer_kinds and is_integer(n),
+    do: %{"kind" => kind, "number" => n, "path" => Map.get(a, :path)}
+
+  defp answer(_none), do: nil
+
   @doc """
   The names a house letter can be addressed to (kumbukumbu#44): `house`,
   `Free time` and the Oneiroi chat, which are always there to be written
@@ -1348,7 +1378,43 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   end
 
   @doc "Every house letter, oldest first, each with the conversations that read it."
-  def letters(resident_id), do: Scope.resident(resident_id, fn -> Store.house_letters() end)
+  def letters(resident_id),
+    do: noticed(Scope.resident(resident_id, fn -> Store.house_letters() end))
+
+  # Each late answer with the notice that reported it (kumbukumbu#142),
+  # read from the notices: nothing on the answer's row says so.
+  defp noticed(letters) do
+    by_answer =
+      for %{notice_of: n, number: k} when is_integer(n) <- letters, into: %{}, do: {n, k}
+
+    if by_answer == %{},
+      do: letters,
+      else: Enum.map(letters, &%{&1 | noticed_as: by_answer[&1.number]})
+  end
+
+  @doc """
+  The late answers waiting at the work run key `key` when its run has
+  ended (kumbukumbu#140): letters to that key that one of the four
+  senders wrote, recorded so at write, still unread for that key and not
+  yet noticed. A key's read marks are its own (#137), so only a read in
+  that run's conversation keeps one off this list.
+  """
+  def late_answers(resident_id, key) when is_binary(key) do
+    resident_id
+    |> letters()
+    |> Enum.filter(&late?(&1, key))
+  end
+
+  @doc "One of her letters by number, with its notice (kumbukumbu#142); nil when none."
+  def letter(resident_id, number),
+    do: Enum.find(letters(resident_id), &(&1.number == number))
+
+  @doc "Whether `letter` is a late answer at `key`, not yet noticed (kumbukumbu#140, #141)."
+  def late?(letter, key) do
+    letter.to_session == key and is_nil(letter.from_session) and
+      match?(%{"kind" => kind} when kind in @answer_kinds, letter.answer) and
+      key not in (letter.read_sessions || []) and is_nil(letter.noticed_as)
+  end
 
   @doc "Her tool calls in `[from, to)` counted by model (kumbukumbu#114)."
   def tool_call_counts(resident_id, from_at, to_at, failures),
