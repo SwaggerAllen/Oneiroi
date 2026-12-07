@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { RequestFailed } from '../../api/client';
 import type { RegressionCard, RegressionRunDetail, RoutesData, WorkLine } from '../../api/types';
-import { answerLine, argumentsText, capLine, houseCeilingLine, houseCeilingOk, lines, loopLine, overrunLine, parallelLine, parallelOk, routeOk, saidOf, setupCommand, span, withCard } from './logic';
+import { answerLine, argumentsText, capLine, householdRunsFloor, householdRunsLine, householdRunsOk, lines, loopLine, overrunLine, parallelLine, parallelOk, routeOk, saidOf, setupCommand, span, withCard } from './logic';
 
 const queue = (over: Partial<WorkLine> = {}): WorkLine => ({
   running_since: null,
@@ -55,17 +55,18 @@ describe('the work line', () => {
     expect(loopLine('Mira', queue({ runs: [], rested: 'holding: nothing is ready' }), now)).toBe('Resting: holding: nothing is ready. 1 of 6 runs today; work budget: no cap.');
   });
 
-  it('says N, the ceiling and the household\'s M (sunna#162)', () => {
-    const p = { n: 2, ceiling: 4, house_ceiling: null, platform_ceiling: 4, house_max: 4, m: 3, household_live: 2 };
-    expect(parallelLine(p)).toBe("Up to 2 runs at once (the platform's ceiling is 4); the household's limit is 3, 2 live across the household now.");
-    expect(parallelLine({ ...p, n: 1, ceiling: 1, platform_ceiling: 1, m: null, household_live: 0 })).toBe("Up to 1 run at once (the platform's ceiling is 1); no household limit set, 0 live across the household now.");
-    // The house's own ceiling in force (sunna#179), and in its own words.
-    expect(parallelLine({ ...p, ceiling: 2, house_ceiling: 2, platform_ceiling: 1 })).toBe("Up to 2 runs at once (the house's ceiling is 2); the household's limit is 3, 2 live across the household now.");
-    expect(houseCeilingLine({ ...p, ceiling: 2, house_ceiling: 2, platform_ceiling: 1 })).toBe("The house's ceiling on N: 2 (up to 4).");
-    expect(houseCeilingLine({ ...p, ceiling: 1, platform_ceiling: 1 })).toBe("The house's ceiling on N: the platform default, 1.");
-    expect(houseCeilingOk('4', 4)).toBe(true);
-    expect(houseCeilingOk('5', 4)).toBe(false);
-    expect(houseCeilingOk('0', 4)).toBe(false);
+  it('says N, the ceiling and the household\'s M (sunna#162, #179)', () => {
+    const p = { n: 2, ceiling: 3, platform_ceiling: 1, m: 3, household_live: 2 };
+    expect(parallelLine(p)).toBe("Up to 2 runs at once (the household's limit is 3, across all its residents); 2 live across the household now.");
+    expect(parallelLine({ ...p, n: 1, ceiling: 1, m: null, household_live: 0 })).toBe("Up to 1 run at once (the platform's default is 1; no household limit set); 0 live across the household now.");
+    const h = { m: null, platform_ceiling: 1, residents: 3, house_max: 4, household_live: 1 };
+    expect(householdRunsFloor(h)).toBe(3);
+    expect(householdRunsFloor({ ...h, platform_ceiling: 4 })).toBe(4);
+    expect(householdRunsLine(h)).toBe("Runs at once across the house: not set, so each resident's line runs on its own, up to the platform's default of 1; 1 live now.");
+    expect(householdRunsLine({ ...h, m: 4 })).toBe("Runs at once across the house: 4, the most live across all its residents and each one's ceiling; 1 live now.");
+    expect(householdRunsOk('3', h)).toBe(true);
+    expect(householdRunsOk('2', h)).toBe(false);
+    expect(householdRunsOk('5', h)).toBe(false);
     expect(parallelOk('2')).toBe(true);
     expect(parallelOk('0')).toBe(false);
     expect(parallelOk('1.5')).toBe(false);

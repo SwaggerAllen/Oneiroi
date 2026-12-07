@@ -2,13 +2,13 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { env, HOUSE } from '../../stories/env';
 import type { WorkLine } from '../../api/types';
 import { fail, type ApiMocks } from '../../stories/mockApi';
-import { houseCeiling, oldServer, overrun, twoRuns } from './storyData';
+import { oldServer, overrun, twoRuns } from './storyData';
 import { LineStatus } from './Work';
 
 // A resident's line on the house queue (sunna#96, #162, #166, #169): each
 // live run apart, how many it may hold at once with the household's limit
-// beside it, a witness's setting of N, the house's own ceiling on N for a
-// witness of the household (sunna#179), and an overrun past the cap.
+// beside it (the ceiling on N while its witness has set it, sunna#179), a
+// witness's setting of N, and an overrun past the cap.
 const meta = { title: 'House/Work/Her line', component: LineStatus, args: { residentId: 'r1', name: 'Lily', witness: true } } satisfies Meta<typeof LineStatus>;
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -24,7 +24,3 @@ export const Resting: Story = { parameters: line({ ...twoRuns, runs: [], running
 export const OldServer: Story = { parameters: line(oldServer) };
 // Setting N is refused by the server, naming the limit; shown as it says it.
 export const SetRefused: Story = { parameters: line(twoRuns, { setWorkParallel: fail(422, 'Above the household limit: M is 3.') }) };
-// A witness of the household on the house's queue: the house's own ceiling
-// on N, set or cleared with a note (sunna#179).
-export const HouseCeilingUnset: Story = { args: { householdId: 'h1' }, parameters: line(twoRuns) };
-export const HouseCeilingSet: Story = { args: { householdId: 'h1' }, parameters: line(houseCeiling) };

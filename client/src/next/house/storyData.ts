@@ -203,6 +203,8 @@ export const overview: QueueOverview = {
   me: 'witness:a1',
   paused: false,
   paused_at: null,
+  // The household's M unset (sunna#179): each line on its own.
+  parallel: { m: null, platform_ceiling: 1, residents: 2, house_max: 4, household_live: 1 },
   members: [
     { assignee: 'witness:a1', kind: 'witness', id: 'a1', name: 'Andrew', builder: false },
     { assignee: 'resident:r1', kind: 'resident', id: 'r1', name: 'Lily', builder: true },
@@ -375,7 +377,7 @@ export const twoRuns: WorkLine = {
   work_in_quiet_hours: 'on',
   held: null,
   runs: [workRun(1, '1.2'), workRun(2, '2.1', { since: '2026-11-29T10:00:00Z', state: 'paused', paused_at: '2026-11-29T10:30:00Z', stale: true, turn: 4 })],
-  parallel: { n: 2, ceiling: 4, house_ceiling: null, platform_ceiling: 4, house_max: 4, m: 3, household_live: 3 },
+  parallel: { n: 2, ceiling: 3, platform_ceiling: 1, m: 3, household_live: 3 },
   money: { overrun_nanos: 0 },
 };
 
@@ -389,11 +391,12 @@ export const pausedHere: WorkLine = {
 };
 
 /** Two runs with an overrun past the cap recorded (sunna#166), and no household limit set. */
-export const overrun: WorkLine = { ...twoRuns, budget: { cap: 5e9, left: 0, period: 'day', spent: 5e9 }, parallel: { n: 2, ceiling: 4, house_ceiling: null, platform_ceiling: 4, house_max: 4, m: null, household_live: 2 }, money: { overrun_nanos: 120_000_000 } };
+export const overrun: WorkLine = { ...twoRuns, budget: { cap: 5e9, left: 0, period: 'day', spent: 5e9 }, parallel: { n: 2, ceiling: 2, platform_ceiling: 2, m: null, household_live: 2 }, money: { overrun_nanos: 120_000_000 } };
 
 /** A server from before task 27: no runs, N or money; its one run is `running_*`. */
 /** Her house at its own ceiling of 2 over the platform's default of 1 (sunna#179). */
-export const houseCeiling: WorkLine = { ...twoRuns, parallel: { n: 2, ceiling: 2, house_ceiling: 2, platform_ceiling: 1, house_max: 4, m: null, household_live: 2 } };
+/** The household's M set by its witness (sunna#179): 3 across its two residents, all three live. */
+export const householdRunsSet: QueueOverview = { ...overview, parallel: { m: 3, platform_ceiling: 1, residents: 2, house_max: 4, household_live: 3 } };
 
 export const oldServer: WorkLine = (({ runs: _r, parallel: _p, money: _m, ...rest }) => rest)(twoRuns);
 

@@ -1,6 +1,6 @@
 // The settings pages' logic, apart from their components (screens/next-settings.md).
 import { RequestFailed } from '../../api/client';
-import type { BudgetLine, KindEntry, ProfileEntry, RegressionCard, RegressionRun, RegressionRunDetail, RouteEntry, RoutesData, WorkLine, WorkLineParallel, WorkQueue } from '../../api/types';
+import type { BudgetLine, KindEntry, ProfileEntry, QueueOverview, RegressionCard, RegressionRun, RegressionRunDetail, RouteEntry, RoutesData, WorkLine, WorkLineParallel, WorkQueue } from '../../api/types';
 import { liveRuns, runLine } from '../house/queueText';
 import { sortCards } from './deck';
 
@@ -150,27 +150,35 @@ export function overrunLine(q: Pick<WorkLine, 'money'>): string | null {
 
 /**
  * How many runs her line may hold at once (sunna#162), in words: her N,
- * the ceiling in force (the house's own, or the platform's default,
- * sunna#179; an older server's is the platform's), and her household's M
- * beside it, or that billing has set none, with what the household runs
- * now.
+ * the ceiling in force (her household's M when its witness set it, else
+ * the platform's default, sunna#179; an older server's is the
+ * platform's), and her household's M beside it, or that none is set, with
+ * what the household runs now.
  */
 export function parallelLine(p: WorkLineParallel): string {
-  const household = p.m === null ? 'no household limit set' : `the household's limit is ${p.m}`;
-  const ceiling = p.house_ceiling != null ? `the house's ceiling is ${p.ceiling}` : `the platform's ceiling is ${p.ceiling}`;
-  return `Up to ${plural(p.n, 'run')} at once (${ceiling}); ${household}, ${p.household_live} live across the household now.`;
+  const limits = p.m === null ? `the platform's default is ${p.ceiling}; no household limit set` : `the household's limit is ${p.m}, across all its residents`;
+  return `Up to ${plural(p.n, 'run')} at once (${limits}); ${p.household_live} live across the household now.`;
 }
 
-/** The house's own ceiling on N (sunna#179), in words: its value, or the platform's default it follows. */
-export function houseCeilingLine(p: WorkLineParallel): string {
-  return p.house_ceiling != null ? `The house's ceiling on N: ${p.house_ceiling} (up to ${p.house_max}).` : `The house's ceiling on N: the platform default, ${p.platform_ceiling}.`;
+/** The household's M and its bounds (sunna#162, #179), as the house queue's overview gives them. */
+export type HouseholdParallel = NonNullable<QueueOverview['parallel']>;
+
+/** The least the household's M may be (sunna#179): the platform's default, and one place for each resident. */
+export const householdRunsFloor = (p: HouseholdParallel) => Math.max(p.platform_ceiling, p.residents);
+
+/** The household's M in words (sunna#179): set, or unset with each line on its own, and what runs now. */
+export function householdRunsLine(p: HouseholdParallel): string {
+  const live = `${p.household_live} live now`;
+  return p.m === null
+    ? `Runs at once across the house: not set, so each resident's line runs on its own, up to the platform's default of ${p.platform_ceiling}; ${live}.`
+    : `Runs at once across the house: ${p.m}, the most live across all its residents and each one's ceiling; ${live}.`;
 }
 
 /** Whether a drafted N may be sent: a whole number from 1. The ceiling and M are the server's to refuse, naming them. */
 export const parallelOk = (draft: string) => /^[1-9][0-9]*$/.test(draft.trim());
 
-/** Whether a drafted house ceiling may be sent: a whole number from 1 to the platform's bound (sunna#179). */
-export const houseCeilingOk = (draft: string, max: number) => parallelOk(draft) && Number(draft) <= max;
+/** Whether a drafted M may be sent: a whole number from its floor to the platform's bound (sunna#179). The server refuses the rest, naming the bound. */
+export const householdRunsOk = (draft: string, p: HouseholdParallel) => parallelOk(draft) && Number(draft) >= householdRunsFloor(p) && Number(draft) <= p.house_max;
 
 /**
  * The one command that sets a resident up on a Mac or under WSL2
