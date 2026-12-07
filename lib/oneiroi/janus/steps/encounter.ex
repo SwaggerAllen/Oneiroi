@@ -519,9 +519,8 @@ defmodule Oneiroi.Janus.Steps.Encounter do
 
   # Each captured turn's reply, its last assistant message, in order.
   defp replies(who, key) do
-    {messages, _count} = Kumbukumbu.latest(who, key, @messages)
-
-    messages
+    who
+    |> Kumbukumbu.latest_messages(key, @messages)
     |> Enum.filter(&(&1.role == "assistant"))
     |> Enum.chunk_by(& &1.turn_ref)
     |> Enum.map(&(List.last(&1).content || ""))
