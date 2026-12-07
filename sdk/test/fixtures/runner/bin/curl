@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
 # A fake curl for the runner's test: answers each request from
 # $FAKE_ROUTES/<METHOD>_<last path segment> (first line the status, the
-# rest the body; a missing file answers 404) and logs each request, one
-# JSON line, to $FAKE_LOG: method, path, body, whether the token came on
-# stdin, and every argument (so the test sees the token on none).
+# rest the body; a missing file answers 404), or, before it, the first
+# file left in the folder $FAKE_ROUTES/<METHOD>_<last segment>.d, taken
+# as it answers (a queue of answers), or <METHOD>_<segment before>_<last>
+# (a turn's own start), and logs each request, one JSON line, to
+# $FAKE_LOG: method, path, body, whether the token came on stdin, and
+# every argument (so the test sees the token on none).
 set -u
 method=GET out="" body="" url="" args=("$@")
 while [ $# -gt 0 ]; do
@@ -26,7 +29,22 @@ jq -cn --arg m "$method" --arg p "$path" --arg b "$data" --arg c "$config" \
   --arg a "$(printf '%s\n' "${args[@]}")" \
   '{method: $m, path: $p, body: (try ($b | fromjson) catch $b), auth_on_stdin: ($c | test("Authorization: Bearer ")), args: ($a | split("\n"))}' \
   >> "$FAKE_LOG"
+parent="${path%/*}"
+parent="${parent##*/}"
 f="$FAKE_ROUTES/${method}_$seg"
+[ -f "$FAKE_ROUTES/${method}_${parent}_$seg" ] && f="$FAKE_ROUTES/${method}_${parent}_$seg"
+queued=""
+if [ -d "$f.d" ]; then
+  # mkdir is atomic: one request at a time takes from the queue.
+  lock="$f.lock"
+  until mkdir "$lock" 2> /dev/null; do sleep 0.05; done
+  queued="$(ls "$f.d" | sort | head -1)"
+  if [ -n "$queued" ]; then
+    mv "$f.d/$queued" "$f.taken.$$"
+    f="$f.taken.$$"
+  fi
+  rmdir "$lock"
+fi
 if [ -f "$f" ]; then
   status="$(head -1 "$f")"
   tail -n +2 "$f" > "${out:-/dev/null}"
@@ -35,3 +53,4 @@ else
   : > "${out:-/dev/null}"
 fi
 printf '%s' "$status"
+if [ -n "$queued" ]; then rm -f "$f"; fi

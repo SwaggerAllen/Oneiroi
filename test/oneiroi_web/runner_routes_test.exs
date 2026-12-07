@@ -7,7 +7,10 @@ defmodule OneiroiWeb.RunnerRoutesTest do
   catalog's API price on the ledger under runtime `runner`; her two
   offline settings; a lapsed lease puts the turn back and too many fail
   it; a rate limit, a model the backend cannot run and her witness's Stop
-  each end as their decision says; MCP calls land on the held turn.
+  each end as their decision says; MCP calls land on the held turn, the
+  one a run's header pins first (brain#172); the heartbeat names her
+  runner's slots (brain#171) and the board leases one runner no more
+  than that at once (brain#173).
   """
   # Sync: her session's turn runs on its own process and waits on the
   # one board the platform has.
@@ -29,6 +32,7 @@ defmodule OneiroiWeb.RunnerRoutesTest do
   alias Oneiroi.Nisaba.Store.Usage
   alias Oneiroi.Repo
   alias Oneiroi.Scope
+  alias Oneiroi.Sunna
 
   @opus "anthropic/claude-opus-4.5"
 
@@ -422,6 +426,168 @@ defmodule OneiroiWeb.RunnerRoutesTest do
         conn = post(as(token), base(ctx) <> "/runner/heartbeat", %{backend: "claude-code"})
         assert conn.status in [401, 403], inspect(conn.status)
       end
+    end
+  end
+
+  describe "her turns at once (brain#171 to #173)" do
+    test "the heartbeat names her slots: her work places and one, never above the bound", ctx do
+      ctx = on_runner(ctx, "dont_accept")
+      assert %{"slots" => 2} = beat(ctx)
+
+      configure(%{{:sunna, :work_parallel_runs} => 3})
+      assert {:ok, %{n: 3}} = Sunna.work_set_parallel(ctx.id, 3, "three at once", ctx.witness)
+      assert %{"slots" => 4} = beat(ctx)
+
+      configure(%{{:brain, :runner_slots_max} => 2})
+      assert %{"slots" => 2} = beat(ctx)
+    end
+
+    test "a run's header pins its tool call to its turn; one naming a turn not held is refused by name, never sent elsewhere",
+         ctx do
+      ctx = on_runner(ctx, "dont_accept")
+      beat(ctx)
+      {:ok, _} = Brain.submit(ctx.id, ctx.key, "hello", ctx.witness, "ref-pinned-0001")
+      assert %{"turn_ref" => "ref-pinned-0001"} = leased(ctx)
+
+      # Another turn on the board, leased to another runner adapter.
+      other = spawn(fn -> Process.sleep(:infinity) end)
+      on_exit(fn -> Process.exit(other, :kill) end)
+
+      :ok =
+        Board.post(
+          %{
+            resident_id: ctx.id,
+            turn_ref: "ref-elsewhere-01",
+            session_key: "elsewhere",
+            kind: "wake",
+            purpose: "test",
+            model: @opus,
+            backend_model: "claude-opus-4-5",
+            offline: "dont_accept",
+            answer_by: nil
+          },
+          other,
+          Clock.now()
+        )
+
+      assert {:ok, %{turn_ref: "ref-elsewhere-01"}} =
+               Board.next(ctx.id, "another-runner", 0, Clock.now(), 1)
+
+      call = fn headers, arguments ->
+        conn =
+          Enum.reduce(headers, as(ctx.runner), fn {k, v}, c -> put_req_header(c, k, v) end)
+
+        post(conn, "/mcp", %{
+          jsonrpc: "2.0",
+          id: 1,
+          method: "tools/call",
+          params: %{name: "bookmark_list", arguments: arguments}
+        })
+        |> json_response(200)
+        |> Map.fetch!("result")
+      end
+
+      # The header first, whatever the argument says.
+      assert %{"_meta" => %{"oneiroi/turn" => %{"ref" => "ref-pinned-0001"}}} =
+               call.([{"x-oneiroi-turn", "ref-pinned-0001"}], %{turn: "ref-elsewhere-01"})
+
+      # The argument, with no header, as before.
+      assert %{"_meta" => %{"oneiroi/turn" => %{"ref" => "ref-pinned-0001"}}} =
+               call.([], %{turn: "ref-pinned-0001"})
+
+      # Neither: its newest held, as before.
+      assert %{"_meta" => %{"oneiroi/turn" => %{"ref" => "ref-pinned-0001"}}} = call.([], %{})
+
+      # A header naming a turn not on the board, or one another runner
+      # holds: refused by its check, and kept on no turn.
+      assert %{"isError" => true, "content" => [%{"text" => missing}]} =
+               call.([{"x-oneiroi-turn", "ref-nowhere-0001"}], %{})
+
+      assert missing =~ "ref-nowhere-0001"
+      assert missing =~ "not on the board"
+
+      assert %{"isError" => true, "content" => [%{"text" => lapsed}]} =
+               call.([{"x-oneiroi-turn", "ref-elsewhere-01"}], %{})
+
+      assert lapsed =~ "not leased to this runner"
+      refute Map.has_key?(call.([{"x-oneiroi-turn", "ref-nowhere-0001"}], %{}), "_meta")
+
+      assert post(as(ctx.runner), base(ctx) <> "/runner/turns/ref-pinned-0001/complete", %{
+               reply: "Done."
+             })
+             |> response(204)
+
+      id = ctx.id
+      assert_receive {:oneiroi, _, {^id, _, {:turn, "ref-pinned-0001", captured}}, _}, 5_000
+      # Three calls kept, each the pinned turn's; the refused ones nowhere.
+      assert 3 == Enum.count(captured.messages, &(&1.role == :tool))
+    end
+  end
+
+  describe "the board's places (brain#173)" do
+    # Turns on the board for a resident of no other test, each held by a
+    # task that waits.
+    defp on_board(n) do
+      id = Ecto.UUID.generate()
+      now = Clock.now()
+
+      for i <- 1..n do
+        pid = spawn(fn -> Process.sleep(:infinity) end)
+        on_exit(fn -> Process.exit(pid, :kill) end)
+
+        entry = %{
+          resident_id: id,
+          turn_ref: "ref-place-#{i}",
+          session_key: "s-#{i}",
+          kind: "wake",
+          purpose: "test",
+          model: @opus,
+          backend_model: "claude-opus-4-5",
+          offline: "dont_accept",
+          answer_by: nil
+        }
+
+        :ok = Board.post(entry, pid, DateTime.add(now, i, :millisecond))
+      end
+
+      id
+    end
+
+    test "one runner is leased no more turns at once than its slots" do
+      id = on_board(3)
+      now = Clock.now()
+
+      assert {:ok, %{turn_ref: "ref-place-1"}} = Board.next(id, "runner", 0, now, 2)
+      assert {:ok, %{turn_ref: "ref-place-2"}} = Board.next(id, "runner", 0, now, 2)
+      assert :none = Board.next(id, "runner", 0, now, 2)
+
+      # Another adapter has places of its own.
+      assert {:ok, %{turn_ref: "ref-place-3"}} = Board.next(id, "other", 0, now, 1)
+
+      # An old poll that names no slots: one at a time.
+      id = on_board(2)
+      assert {:ok, _} = Board.next(id, "runner", 0, now)
+      assert :none = Board.next(id, "runner", 0, now)
+    end
+
+    test "a poll past its places waits for one, and takes the next turn when a turn ends" do
+      id = on_board(2)
+      now = Clock.now()
+      assert {:ok, %{turn_ref: "ref-place-1"}} = Board.next(id, "runner", 0, now, 1)
+
+      waiting = Task.async(fn -> Board.next(id, "runner", 5_000, now, 1) end)
+      refute Task.yield(waiting, 200)
+
+      assert {:ok, _pid, _turn} = Board.take(id, "ref-place-1", "runner", now)
+      assert {:ok, %{turn_ref: "ref-place-2"}} = Task.await(waiting)
+    end
+
+    test "a poll past its places with nothing freed answers none at its wait's end" do
+      id = on_board(2)
+      now = Clock.now()
+      assert {:ok, _} = Board.next(id, "runner", 0, now, 1)
+      assert :none = Board.next(id, "runner", 100, now, 1)
+      assert %{held: 1} = Board.state(id, now)
     end
   end
 end

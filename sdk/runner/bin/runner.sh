@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
-# Oneiroi's runner (dioscuri#12, brain#154 to #160): a resident's turns,
-# run on her witness's machine through the witness's own subscription.
-# One daemon per resident, under her slug, a launchd job kept alive.
+# Oneiroi's runner (dioscuri#12, brain#154 to #160, #171 to #173): a
+# resident's turns, run on her witness's machine through the witness's
+# own subscription. One daemon per resident, under her slug, a launchd
+# job kept alive.
 #
-#   runner.sh run     the loop (launchd): heartbeat, ask for a turn, run
-#                     it, answer it, again
-#   runner.sh once    one pass of the loop: one heartbeat, one ask, at
-#                     most one turn (a check by hand, and the kit's test)
+#   runner.sh run     the loop (launchd): heartbeat, ask for a turn while
+#                     a slot is free, run each in the background, answer
+#                     it, again
+#   runner.sh once    one pass: one heartbeat, then an ask for each free
+#                     slot until none comes, and every turn leased run to
+#                     its end (a check by hand, and the kit's test)
 #   runner.sh status  what the platform says of her runtime, for a look
 #
 # The loop (sdk/runner/README.md, "Contract"): `GET …/runner/next` until
@@ -16,11 +19,24 @@
 # on the cadence the platform names, and while a turn runs it carries the
 # turn's ref, which keeps the lease.
 #
+# Slots (brain#171): the heartbeat's answer says how many of her turns
+# may run at once (`slots`, 1 until one is heard, and 1 from a platform
+# that names none). The loop asks for a turn only while fewer run, and
+# runs each in the background with its own folder, heartbeat and status
+# posts; a lower number takes no new turn until enough have ended, and
+# ends none. Each run is given an MCP config of its own, a copy of
+# `mcp.json` in its turn's folder whose server also sends
+# `X-Oneiroi-Turn: <turn_ref>` (brain#172), so every tool call lands on its
+# own turn whatever the model passes. What turns share (`$STATE`'s last
+# heartbeat answer and rate limit) is replaced whole, by a rename, never
+# written in place.
+#
 # The token is this script's, never the model's: every call to Oneiroi
 # is made here with the header read from a config on curl's stdin, and
 # the backend's MCP config, which carries it to `/mcp`, sits in the
-# runner's settings folder, outside the folder the run works in and
-# beyond the tools the run is denied (Read, Bash and the rest).
+# runner's settings folder, and each run's copy in its turn's own folder,
+# both outside the folder the run works in and beyond the tools the run
+# is denied (Read, Bash and the rest).
 #
 # Reads <config>/runner.conf (ONEIROI_URL, ONEIROI_RESIDENT, RUNNER_SLUG,
 # RUNNER_BACKEND, RUNNER_CLAUDE_CONFIG, RUNNER_WORK) and the token from
@@ -36,9 +52,18 @@ CONFIG="${ONEIROI_RUNNER_CONFIG:-$(cat "$KIT/.config-dir" 2>/dev/null || echo "$
 # built, a 5xx, nothing at all).
 WAIT="${ONEIROI_RUNNER_WAIT:-50}"
 REST="${ONEIROI_RUNNER_REST:-30}"
-# The heartbeat's cadence until the platform names one.
+# How often a loop with every slot busy looks for one that ended.
+TICK="${ONEIROI_RUNNER_TICK:-2}"
+# The heartbeat's cadence until the platform names one, and how many
+# turns run at once until it names that (brain#171).
 EVERY=30
 ROUTED=runner
+SLOTS=1
+# The turns running now, by their background process, and when the
+# loop's own heartbeat last went.
+PIDS=""
+RUNNING=0
+BEAT_AT=0
 
 say() { echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) runner $*"; }
 
@@ -91,26 +116,30 @@ backend_version() {
   esac
 }
 
-# The heartbeat (brain#158): TURN_REF or "". Leaves the answer's cadence
-# and routing in `$1.alive` for `alive` to read; prints the status.
+# The heartbeat (brain#158): TURN_REF or "". Leaves the answer in
+# `$STATE/alive` for `alive` to read, replaced whole by a rename, since a
+# turn's heartbeat and the loop's may answer at once; prints the status.
 heartbeat() {
   local f status
-  f="$(mktemp)"
+  f="$(mktemp "$STATE/beat.XXXXXX")"
   jq -cn --arg b "$RUNNER_BACKEND" --arg v "$VERSION" --arg t "${1:-}" \
     '{backend: $b} + (if $v == "" then {} else {backend_version: $v} end)
      + (if $t == "" then {} else {turn_ref: $t} end)' > "$f.body"
   status="$(api POST "$BASE/heartbeat" "$f.body" "$f")"
-  [ "$status" = 200 ] && cp "$f" "$STATE/alive"
-  rm -f "$f" "$f.body"
+  if [ "$status" = 200 ]; then mv -f "$f" "$STATE/alive"; else rm -f "$f"; fi
+  rm -f "$f.body"
   echo "$status"
 }
 
-# The last heartbeat's answer: EVERY and ROUTED ("runner" while her
-# setting still sends her turns here).
+# The last heartbeat's answer: EVERY, ROUTED ("runner" while her setting
+# still sends her turns here) and SLOTS (brain#171: 1 when it names none,
+# as a platform from before it does not).
 alive() {
   [ -s "$STATE/alive" ] || return 0
   EVERY="$(jq -r '.every_seconds // 30' "$STATE/alive" 2>/dev/null || echo 30)"
   ROUTED="$(jq -r '.runtime // "runner"' "$STATE/alive" 2>/dev/null || echo runner)"
+  SLOTS="$(jq -r 'if (.slots | type) == "number" and .slots >= 1 then .slots | floor else 1 end' \
+    "$STATE/alive" 2>/dev/null || echo 1)"
 }
 
 # While a turn runs, a heartbeat carrying its ref on the named cadence,
@@ -140,17 +169,29 @@ reset_of() {
   date -u -r "$epoch" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -d "@$epoch" +%Y-%m-%dT%H:%M:%SZ
 }
 
+# The run's own MCP config (brain#172): `mcp.json` with its server also
+# sending the turn's ref as `X-Oneiroi-Turn`, so each tool call lands on
+# this turn while others run beside it. Written in the turn's folder,
+# readable by the runner's user alone, as `mcp.json` is. REF DIR.
+mcp_config() {
+  (umask 077 && jq --arg t "$1" \
+    '.mcpServers |= ((. // {}) | with_entries(.value.headers = ((.value.headers // {}) + {"X-Oneiroi-Turn": $t})))' \
+    "$CONFIG/mcp.json" > "$2/mcp.json")
+}
+
 # The claude-code backend (README, "The claude-code backend"): one fresh
 # headless run in the work folder under the runner's own Claude Code
-# configuration, with the platform's MCP server and no other, her tools
-# alone allowed. TURN_FILE CONTEXT_FILE DIR. Leaves in DIR: `texts` (her
-# texts, one JSON string a line, in order), `cut` (her words cut at the
-# safe word, when she said it), `result` (the stream's result line) and
-# `err` (stderr). Posts status as the stream goes.
+# configuration, with the platform's MCP server and no other, pinned to
+# this turn, her tools alone allowed. TURN_FILE CONTEXT_FILE DIR. Leaves
+# in DIR: `texts` (her texts, one JSON string a line, in order), `cut`
+# (her words cut at the safe word, when she said it), `result` (the
+# stream's result line) and `err` (stderr). Posts status as the stream
+# goes.
 run_claude_code() {
   local turn="$1" ctx="$2" dir="$3" ref model pid line kind name delta current=""
   ref="$(jq -r '.turn_ref' "$turn")"
   model="$(jq -r '.backend_model' "$turn")"
+  mcp_config "$ref" "$dir"
   jq -r '.system' "$ctx" > "$dir/system"
   jq -r '[.opening[].text] | join("\n\n")' "$ctx" > "$dir/opening"
   : > "$dir/texts"
@@ -163,7 +204,7 @@ run_claude_code() {
       --system-prompt-file "$dir/system" \
       --model "$model" \
       --output-format stream-json --verbose --include-partial-messages \
-      --strict-mcp-config --mcp-config "$CONFIG/mcp.json" \
+      --strict-mcp-config --mcp-config "$dir/mcp.json" \
       --setting-sources user \
       --no-session-persistence \
       --permission-mode dontAsk \
@@ -213,7 +254,8 @@ run_claude_code() {
   return 0
 }
 
-# One turn, leased: start it, run it, answer it. TURN_FILE.
+# One turn, leased: start it, run it, answer it. TURN_FILE, which it
+# removes; run in the background, one a slot.
 take() {
   local turn="$1" ref dir status beat body texts n reason reset out
   ref="$(jq -r '.turn_ref' "$turn")"
@@ -221,10 +263,12 @@ take() {
   status="$(api POST "$BASE/turns/$ref/start" "" "$dir/context")"
   if [ "$status" != 200 ]; then
     say "the turn $ref did not start ($status)"
-    rm -rf "$dir"
+    rm -rf "$dir" "$turn"
     return 0
   fi
-  beating "$ref" &
+  # Its stderr dropped: the shell says "Terminated" of the sleep the
+  # kill below ends, and the log is no place for it.
+  beating "$ref" 2> /dev/null &
   beat=$!
   say "running $ref ($(jq -r '.kind + " " + .purpose' "$turn"))"
   case "$RUNNER_BACKEND" in
@@ -263,9 +307,75 @@ take() {
     status="$(api POST "$BASE/turns/$ref/failed" "$out.body" "$out")"
     say "failed $ref: $reason ($status, $(jq -r '.outcome // "?"' "$out" 2>/dev/null))"
     rm -f "$out" "$out.body"
-    [ "$reason" = rate_limited ] && printf '%s\n' "${reset:-unnamed}" > "$STATE/limited"
+    if [ "$reason" = rate_limited ]; then
+      printf '%s\n' "${reset:-unnamed}" > "$dir/limited"
+      mv -f "$dir/limited" "$STATE/limited"
+    fi
   fi
-  rm -rf "$dir"
+  rm -rf "$dir" "$turn"
+}
+
+# The turns still running: drops those that ended from PIDS and leaves
+# how many are left in RUNNING. Called in the loop's own shell, never in
+# a `$(…)`, whose subshell could neither change PIDS nor wait on them.
+reap() {
+  local pid left=""
+  RUNNING=0
+  for pid in $PIDS; do
+    if kill -0 "$pid" 2> /dev/null; then
+      left="$left $pid"
+      RUNNING=$((RUNNING + 1))
+    else
+      wait "$pid" 2> /dev/null
+    fi
+  done
+  PIDS="$left"
+  return 0
+}
+
+# Asks for one turn and, when one is leased, runs it in the background.
+# 0 a turn leased, 1 none came, 2 the platform did not answer as the
+# contract says.
+ask() {
+  local status f
+  f="$(mktemp)"
+  status="$(api GET "$BASE/next?wait=$WAIT" "" "$f" $((WAIT + 15)))"
+  case "$status" in
+    200)
+      take "$f" &
+      PIDS="$PIDS $!"
+      return 0
+      ;;
+    204)
+      rm -f "$f"
+      return 1
+      ;;
+    *)
+      say "the platform answered next $status"
+      rm -f "$f"
+      return 2
+      ;;
+  esac
+}
+
+# The loop's heartbeat: its answer read, and what it says of the token.
+# 0 heard, 2 the platform did not answer as the contract says, 3 the
+# token refused.
+beat() {
+  local status
+  status="$(heartbeat "")"
+  BEAT_AT="$(date +%s)"
+  case "$status" in
+    200) alive ;;
+    401 | 403)
+      say "the token was refused ($status)"
+      return 3
+      ;;
+    *)
+      say "the platform answered the heartbeat $status"
+      return 2
+      ;;
+  esac
 }
 
 # Rests until a reported rate limit resets (an hour at most, a minute at
@@ -285,38 +395,36 @@ rest_limited() {
   sleep "$secs"
 }
 
-# One pass: a heartbeat, then, while her turns are routed here, one ask.
-# 0 asked, 1 not routed here, 2 the platform did not answer as the
-# contract says, 3 the token refused, 4 rate limited.
+# One pass: a heartbeat, then, while her turns are routed here and a
+# slot is free, one ask. With every slot busy the heartbeat goes only on
+# its cadence (each running turn beats for itself meanwhile). 0 asked, 1
+# not routed here, 2 the platform did not answer as the contract says, 3
+# the token refused, 4 rate limited, 5 every slot busy.
 pass() {
-  local status f
-  status="$(heartbeat "")"
-  case "$status" in
-    200) alive ;;
-    401 | 403)
-      say "the token was refused ($status)"
-      return 3
-      ;;
-    *)
-      say "the platform answered the heartbeat $status"
-      return 2
-      ;;
-  esac
+  local code
+  reap
+  if [ "$RUNNING" -ge "$SLOTS" ] && [ $(($(date +%s) - BEAT_AT)) -lt "$EVERY" ]; then
+    return 5
+  fi
+  beat
+  code=$?
+  [ "$code" = 0 ] || return "$code"
   [ "$ROUTED" = runner ] || return 1
-  f="$(mktemp)"
-  status="$(api GET "$BASE/next?wait=$WAIT" "" "$f" $((WAIT + 15)))"
-  case "$status" in
-    200) take "$f" ;;
-    204) ;;
-    *)
-      say "the platform answered next $status"
-      rm -f "$f"
-      return 2
-      ;;
-  esac
-  rm -f "$f"
+  [ -s "$STATE/limited" ] && return 4
+  [ "$RUNNING" -lt "$SLOTS" ] || return 5
+  ask
+  [ $? = 2 ] && return 2
   [ -s "$STATE/limited" ] && return 4
   return 0
+}
+
+# The check by hand: one heartbeat, an ask for every free slot until none
+# comes, and every turn it leased run to its end.
+once() {
+  beat || return 0
+  [ "$ROUTED" = runner ] || return 0
+  while reap && [ "$RUNNING" -lt "$SLOTS" ] && ask; do :; done
+  wait
 }
 
 main() {
@@ -326,7 +434,7 @@ main() {
   VERSION="$(backend_version)"
   case "${1:-run}" in
     once)
-      pass
+      once
       exit 0
       ;;
     status)
@@ -346,6 +454,7 @@ main() {
           1) sleep "$EVERY" ;;
           3) sleep 300 ;;
           4) rest_limited ;;
+          5) sleep "$TICK" ;;
           *) sleep "$REST" ;;
         esac
       done

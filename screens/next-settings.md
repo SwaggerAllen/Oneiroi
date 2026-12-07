@@ -128,7 +128,9 @@ clipboard, or "Couldn't copy; select it" when the browser refuses
     (her chat takes no messages and her turns wait) or **Fall back to
     the platform**. Not built: spend shows runner turns' equivalent
     cost as the subscription's on the Ledger, which reads the server's
-    lines as they come;
+    lines as they come; the runner's slots (brain#171, how many of her
+    turns it runs at once) beside "holding N": the runtime read does
+    not carry them, and "holding N" stays the turns waiting for it;
   - what holds a token for her (xenia#11): connected adapters with their
     role in words, revoke on a second tap; "Connect something new" with
     a name and a role (brain, reader, worker) issues a token shown once
