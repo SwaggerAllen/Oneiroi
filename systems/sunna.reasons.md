@@ -897,3 +897,6 @@ Counted as wall time from the run's start, a run held through a night of quiet h
 
 ## #177
 Waking the held step to read the settings again, rather than working out its new time somewhere else, keeps one rule for when a held step fires. Moving its one job, never adding one, keeps one carrier and one execution, whatever order the changes come in.
+
+## #178
+A question asked of the resident first keeps the witness's attention for what only he can decide, and the queue speeds her drafting, never his deciding. Routing it with her recommendation gives him the decision already framed: why it is his, and what she would choose, so he answers rather than starts over. Keeping it the same question in the same layer leaves the asking step's record, its layer and the answer's way back exactly as sunna#157 built them.

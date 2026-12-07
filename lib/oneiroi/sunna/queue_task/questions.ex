@@ -13,13 +13,19 @@ defmodule Oneiroi.Sunna.QueueTask.Questions do
   layer closes when every activity in it is done or skipped. The answer
   is the question's finish, by the answerer alone (`QueueTask.Work`).
 
-  Writes the task's `layers` and `next_k`, and the question's activity.
+  A resident answerer may pass her open question to a witness of the
+  house, with a note saying why it is his decision and what she
+  recommends (sunna#178): he holds it then, in the same layer, and
+  answers it as any answerer does.
+
+  Writes the task's `layers` and `next_k`, and the question's activity
+  and its `assignee`.
   """
 
   import Kernel, except: [apply: 2]
 
   import Oneiroi.Sunna.QueueTask.Acts,
-    only: [activity_from: 3, claude_code_of: 1, me: 1, open_task: 2]
+    only: [activity: 3, activity_from: 3, claude_code_of: 1, me: 1, open_task: 2, put_act: 3]
 
   alias Oneiroi.Sunna.Assignee
   alias Oneiroi.Sunna.Error
@@ -30,11 +36,11 @@ defmodule Oneiroi.Sunna.QueueTask.Questions do
 
   @doc "The commands this part decides."
   @spec handles() :: [module()]
-  def handles, do: [C.AddQuestion]
+  def handles, do: [C.AddQuestion, C.RouteQuestion]
 
   @doc "The events this part folds."
   @spec folds() :: [module()]
-  def folds, do: [E.QuestionAdded]
+  def folds, do: [E.QuestionAdded, E.QuestionRouted]
 
   # ---- execute ----
 
@@ -68,6 +74,31 @@ defmodule Oneiroi.Sunna.QueueTask.Questions do
     end
   end
 
+  # A question passed to a witness by its resident answerer (sunna#178):
+  # open, hers alone to pass, to a witness of the house, with her note.
+  def execute(%{} = s, %C.RouteQuestion{} = c) do
+    to = R.blank_nil(c.assignee)
+
+    with {:ok, task, act} <- activity(s, c.task, c.act),
+         :ok <- a_question(act),
+         :ok <- open_question(s, task, act),
+         :ok <- the_answerer(act, c.actor),
+         :ok <- resident_answerer(act),
+         :ok <- witness_ok(to, c.members),
+         :ok <- route_note(act, c.note) do
+      %E.QuestionRouted{
+        actor: c.actor,
+        at: c.at,
+        id: c.id,
+        task: c.task,
+        act: c.act,
+        from: act.assignee,
+        to: to,
+        note: String.trim(c.note)
+      }
+    end
+  end
+
   # ---- apply ----
 
   def apply(%{} = s, %E.QuestionAdded{} = e) do
@@ -97,6 +128,9 @@ defmodule Oneiroi.Sunna.QueueTask.Questions do
 
     %{s | tasks: Map.put(s.tasks, e.task, task), acts: Map.put(s.acts, e.act, act)}
   end
+
+  # The witness holds it now (sunna#178); nothing else on it changes.
+  def apply(%{} = s, %E.QuestionRouted{} = e), do: put_act(s, e.act, assignee: e.to)
 
   # ---- the checks, each refusal naming its own (sunna#149) ----
 
@@ -197,6 +231,78 @@ defmodule Oneiroi.Sunna.QueueTask.Questions do
         {:error,
          Error.new(:sunna_queue_question_refused, :sunna_queue_question_decision_long,
            named: "the decision needed is at most #{R.words()} characters"
+         )}
+  end
+
+  # ---- routing to a witness, each refusal naming its own (sunna#178) ----
+
+  defp a_question(%{type: "question"}), do: :ok
+
+  defp a_question(act),
+    do:
+      {:error,
+       Error.new(:sunna_queue_question_refused, :sunna_queue_question_route_not_question,
+         named: "#{act.id} is a #{act.type}, not a question: only a question is routed"
+       )}
+
+  # Ready or active, as an answer needs it: a question finished, skipped
+  # or still waiting on its layer is not passed on.
+  defp open_question(s, task, act) do
+    if G.view(act, task, s.acts) in [:ready, :active],
+      do: :ok,
+      else:
+        {:error,
+         Error.new(:sunna_queue_not_ready, :sunna_queue_question_route_not_open,
+           named: "#{act.id} is #{act.status}: only an open question is routed"
+         )}
+  end
+
+  defp the_answerer(act, actor) do
+    if me(actor) == act.assignee,
+      do: :ok,
+      else:
+        {:error,
+         Error.new(:sunna_queue_not_yours, :sunna_queue_question_route_not_answerer,
+           named: "#{act.id} is routed by its answerer, #{act.assignee}, alone"
+         )}
+  end
+
+  defp resident_answerer(act) do
+    case Assignee.parse(act.assignee) do
+      {:ok, %Assignee{kind: :resident}} ->
+        :ok
+
+      _other ->
+        {:error,
+         Error.new(:sunna_queue_question_refused, :sunna_queue_question_route_not_resident,
+           named:
+             "#{act.id} is held by #{act.assignee}: a question is routed by a resident answerer, to a witness"
+         )}
+    end
+  end
+
+  defp witness_ok(to, members) do
+    witness? =
+      match?({:ok, %Assignee{kind: :witness}}, Assignee.parse(to)) and Assignee.member?(to) and
+        (not is_list(members) or to in members)
+
+    if witness?,
+      do: :ok,
+      else:
+        {:error,
+         Error.new(:sunna_queue_question_refused, :sunna_queue_question_route_not_witness,
+           named: "#{to || "nobody"} is not a witness of the house: a question is routed to one"
+         )}
+  end
+
+  defp route_note(act, note) do
+    if R.words?(note, R.words()),
+      do: :ok,
+      else:
+        {:error,
+         Error.new(:sunna_queue_question_refused, :sunna_queue_question_route_no_note,
+           named:
+             "#{act.id} is routed with a note of at most #{R.words()} characters: why it is the witness's decision, and what you recommend"
          )}
   end
 end
