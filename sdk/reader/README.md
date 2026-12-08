@@ -148,12 +148,16 @@ at 13:30 and 21:30 and persistent), under
 Chrome for Linux has to be installed in the distro: the sign-in opens
 it through WSLg on her profile, waits while you sign in, and you close
 the window when signed in; the headless runs use the same Chrome.
-Proposed, not built (xenia#21's amendment): when a Chrome already holds
-the profile, the sign-in opens no window, says a Chrome is already open
-on it and to close that Chrome and sign in again, and exits non-zero;
-with WSLg off (neither `DISPLAY` nor `WAYLAND_DISPLAY` set) it says
-WSLg cannot show a window, names what to check, and never starts
-Chrome, exiting non-zero too. Then enable the two timers
+It says the window is closed and the profile keeps whatever you signed
+in to only when the Chrome it opened held the profile and exited
+cleanly. When a Chrome already holds the profile, it opens no window,
+says a Chrome is already open on it and to close that Chrome and sign
+in again, and exits 3; with WSLg off (neither `DISPLAY` nor
+`WAYLAND_DISPLAY` set) it says WSLg cannot show a window, names what to
+check, and never starts Chrome, exiting 4, as it does when Chrome fails
+to open a window, showing Chrome's last lines. A Chrome that ends badly
+after the window opened exits 5, saying to sign in again to see what was
+kept; Chrome's output is in `work/login-<key>.log`. Then enable the two timers
 with the `systemctl --user daemon-reload` and `systemctl --user enable
 --now …` lines it prints. The reader runs only while WSL is up, and
 without an open shell only after `loginctl enable-linger`. Keeping WSL
