@@ -1,7 +1,10 @@
-import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { api } from '../../api/client';
 import type { HouseLetter } from '../../api/types';
-import { MailThreadCard } from './Mail';
+import { SubjectContext } from '../state/resident';
+import { Mail, MailThreadCard } from './Mail';
 import * as css from './inbox.css';
 import { mailThreads } from './mailThreads';
 
@@ -16,6 +19,7 @@ const letter = (n: number, reply: number | null, origin: HouseLetter['origin'], 
   sent_at: '2026-11-19T10:00:00Z',
   read_by: [],
   read_at: null,
+  noticed_as: null,
   origin,
   origin_words: words,
 });
@@ -43,5 +47,43 @@ describe('a mail thread card', () => {
     expect(screen.getByText(/you see that it was sent, never its words/)).toBeTruthy();
     expect(screen.getByText('sealed between them')).toBeTruthy();
     expect(screen.queryByText(/unread/)).toBeNull();
+  });
+});
+
+describe('the Mail tab', () => {
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+  });
+
+  // kumbukumbu#144, Ex 1: a noticed late answer is not open; its thread
+  // leaves Open and stays under All, its words on the letter's own line
+  // and the thread's state line.
+  it('keeps a noticed thread under All and not under Open', async () => {
+    const answer: HouseLetter = { ...letter(1, null, 'platform', 'the platform'), text: 'The oracle answers late.', to: '#37 a task · 37.8', noticed_as: 3 };
+    const waiting: HouseLetter = { ...letter(2, null, 'housemate', 'your housemate Scarlett'), text: 'Still waiting.' };
+    vi.spyOn(api, 'letters').mockResolvedValue([answer, waiting]);
+    vi.spyOn(api, 'correspondence').mockResolvedValue([]);
+    vi.spyOn(api, 'replies').mockResolvedValue([]);
+    vi.spyOn(api, 'blocks').mockResolvedValue([]);
+    vi.spyOn(api, 'letterAddresses').mockResolvedValue([]);
+    vi.spyOn(api, 'recordClassificationProposals').mockResolvedValue([]);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <SubjectContext.Provider value={{ id: 'r1', slug: 'lily', name: 'Lily' }}>
+          <Mail />
+        </SubjectContext.Provider>
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByRole('button', { name: 'Open · 1' })).toBeTruthy();
+    expect(screen.getByLabelText('Mail thread #2')).toBeTruthy();
+    expect(screen.queryByLabelText('Mail thread #1')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'All · 2' }));
+    const card = screen.getByLabelText('Mail thread #1');
+    expect(card.querySelector(`.${css.closed}`)?.textContent).toBe('to an ended run, noticed as #3');
+    expect(card.querySelector(`p.${css.meta}`)?.textContent).toMatch(/ · to an ended run, noticed as #3$/);
   });
 });

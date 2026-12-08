@@ -202,7 +202,7 @@ defmodule OneiroiWeb.MemoryController do
   )
 
   # A sealed letter he is not a party to is its envelope (kumbukumbu#93):
-  # from, to and when, no words, no read state.
+  # from, to and when, no words, no read state, no notice number (kumbukumbu#144).
   def letters(conn, %{"id" => id}) do
     viewer = viewer(conn)
 
@@ -223,6 +223,9 @@ defmodule OneiroiWeb.MemoryController do
           sent_at: l.sent_at,
           read_by: Enum.uniq(l.read_by),
           read_at: l.read_at,
+          # The notice that reported it, a late answer to an ended run
+          # (kumbukumbu#144): derived on read, null on an envelope.
+          noticed_as: l.noticed_as,
           # Who it is from, said plainly (kumbukumbu#76; report #22).
           origin: elem(Kumbukumbu.letter_origin(l), 0),
           origin_words: elem(Kumbukumbu.letter_origin(l), 1)
