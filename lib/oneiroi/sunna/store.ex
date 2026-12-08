@@ -249,7 +249,7 @@ defmodule Oneiroi.Sunna.Store do
       field(:stops, {:array, :map}, default: [])
       # Each activity's last cut run, by `<queue>/<act>` (sunna#100, #164).
       field(:cuts, :map, default: %{})
-      # The oldest live run's quiet hold (sunna#176), kept as `running_*`
+      # The oldest live run's hold (sunna#176, #186), kept as `running_*`
       # is: open since when, until when, and its held time closed so far,
       # in seconds. Each run's own is on its row in `sunna_work_runs`.
       field(:held_since, :utc_datetime_usec)
@@ -285,9 +285,12 @@ defmodule Oneiroi.Sunna.Store do
       field(:turn, :string)
       field(:held_turn, :string)
       field(:seq, :integer, default: 0)
-      # Its quiet hold (sunna#176): open since when, until when, and its
-      # held time closed so far, in seconds.
+      # Its one hold (sunna#176, #186): open since when (or since the
+      # resume that carried it), the holds that apply now (`"quiet"`,
+      # `"care"` or both; none while no hold is open), quiet hours' end
+      # while they apply, and its held time closed so far, in seconds.
       field(:held_since, :utc_datetime_usec)
+      field(:holds, {:array, :string}, default: [])
       field(:held_until, :utc_datetime_usec)
       field(:held_seconds, :integer, default: 0)
     end

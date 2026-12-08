@@ -326,7 +326,8 @@ defmodule Oneiroi.Sunna.Events do
 
   defmodule ActivityRunResumed do
     # A paused run taken up by her line's resume (sunna#165): the same run,
-    # counting nothing again (sunna#163); its stale clock starts again.
+    # counting nothing again (sunna#163); its stale clock starts again, and
+    # a hold open at the pause goes on from the resume's instant (sunna#186).
     use Oneiroi.Event, version: 1, fields: [:id, :run_id]
   end
 
@@ -394,22 +395,45 @@ defmodule Oneiroi.Sunna.Events do
   end
 
   defmodule QuietHoldOpened do
-    # A step of her run first put off for quiet hours (sunna#175, #176):
-    # the hold begins at `at`, and `until` is the end it computed.
-    use Oneiroi.Event, version: 1, fields: [:id, :act, :until], instants: [:until]
+    # The run's one hold opened (sunna#186, with #175 and #176): at the
+    # first execution of a step of her run that found her quiet hours or
+    # her free time holding, whichever came first; the hold begins at
+    # `at`. The name stays from when it held for quiet hours alone, since
+    # an event's stored type is its name. Version 2 adds `holds`, the
+    # holds that applied at that execution (`quiet`, `care` or both);
+    # `until` is the end quiet hours computed while they apply, nil when
+    # care alone holds. A version 1 event was a quiet hold, which the
+    # upcaster reads as `holds: ["quiet"]`.
+    use Oneiroi.Event, version: 2, fields: [:id, :act, :until, :holds], instants: [:until]
+  end
+
+  defimpl Commanded.Event.Upcaster, for: QuietHoldOpened do
+    def upcast(%{holds: nil} = event, _metadata), do: %{event | holds: ["quiet"]}
+    def upcast(event, _metadata), do: event
   end
 
   defmodule QuietHoldMoved do
-    # The held step put off again to a different end (sunna#176, #177):
-    # only the end moves; the hold's start stays where it was.
-    use Oneiroi.Event, version: 1, fields: [:id, :act, :until], instants: [:until]
+    # The open hold's execution found a different quiet end or different
+    # holds (sunna#177, #186): recorded only then, and only the end and
+    # the holds move; the hold's start stays where it was. A hold begun
+    # under quiet hours that care alone still holds becomes care-only
+    # here, `until` nil. Version 2 adds `holds`, as `QuietHoldOpened`'s;
+    # a version 1 event moved a quiet end, read as `holds: ["quiet"]`.
+    use Oneiroi.Event, version: 2, fields: [:id, :act, :until, :holds], instants: [:until]
+  end
+
+  defimpl Commanded.Event.Upcaster, for: QuietHoldMoved do
+    def upcast(%{holds: nil} = event, _metadata), do: %{event | holds: ["quiet"]}
+    def upcast(event, _metadata), do: event
   end
 
   defmodule QuietHoldClosed do
-    # The hold closed (sunna#176): at the first execution of the held step
-    # that found quiet hours not holding, or as the run ended. `since` is
-    # when it began; `held_seconds`, the time from then to `at`, is added
-    # to the run's held time once, here.
+    # The run's one hold closed, whatever held it (sunna#176, #186): at
+    # the first execution of the held step that found neither her quiet
+    # hours nor her free time holding, or as the run ended. `since` is
+    # when it began (or the resume that carried it, sunna#186);
+    # `held_seconds`, the time from then to `at`, is added to the run's
+    # held time once, here.
     use Oneiroi.Event,
       version: 1,
       fields: [:id, :act, :since, :held_seconds],
