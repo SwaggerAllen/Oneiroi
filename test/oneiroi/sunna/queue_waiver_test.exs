@@ -13,6 +13,7 @@ defmodule Oneiroi.Sunna.QueueWaiverTest do
   alias Oneiroi.Sunna.Events.Queue, as: E
   alias Oneiroi.Sunna.QueueCommands, as: C
   alias Oneiroi.Sunna.QueueGraph, as: G
+  alias Oneiroi.Sunna.QueueReads
   alias Oneiroi.Sunna.QueueTask
 
   @h "00000000-0000-4000-8000-0000000000a1"
@@ -451,7 +452,7 @@ defmodule Oneiroi.Sunna.QueueWaiverTest do
         %{what: "standing waiver withdrawn", outcome: "resident:a"}
       ]
 
-      assert Oneiroi.Sunna.QueueReads.waivers(rows) == ["resident:b"]
+      assert QueueReads.waivers(rows) == ["resident:b"]
     end
   end
 end

@@ -311,19 +311,7 @@ defmodule Oneiroi.Sunna.QueueTask.Review do
 
       cond do
         is_binary(Map.get(act, :waived_by)) ->
-          with :ok <- nothing_moved_past(s, task, act) do
-            reopened = %E.ActivityReopened{
-              actor: c.actor,
-              at: c.at,
-              id: c.id,
-              task: c.task,
-              act: act.id,
-              released: false,
-              note: R.blank_nil(c.note) || "Unwaived by its reviewer: hers to decide again."
-            }
-
-            withdrawn ++ [reopened | returned_after(s, task, act, c)]
-          end
+          unwaived(s, task, act, withdrawn, c)
 
         withdrawn != [] and act.status == "pending" ->
           withdrawn
@@ -334,6 +322,24 @@ defmodule Oneiroi.Sunna.QueueTask.Review do
              named: "#{act.id} is not waived"
            )}
       end
+    end
+  end
+
+  # A review she waived opens again for her, while nothing after it has
+  # moved past it.
+  defp unwaived(s, task, act, withdrawn, c) do
+    with :ok <- nothing_moved_past(s, task, act) do
+      reopened = %E.ActivityReopened{
+        actor: c.actor,
+        at: c.at,
+        id: c.id,
+        task: c.task,
+        act: act.id,
+        released: false,
+        note: R.blank_nil(c.note) || "Unwaived by its reviewer: hers to decide again."
+      }
+
+      withdrawn ++ [reopened | returned_after(s, task, act, c)]
     end
   end
 
