@@ -389,7 +389,7 @@ defmodule Oneiroi.Sunna.QueueTask.Review do
 
       gated ->
         {:error,
-         Error.new(:sunna_queue_review_required, :sunna_queue_waive_gated,
+         Error.new(:sunna_queue_review_required, :sunna_queue_waive_ahead_gated,
            named:
              "#{act.id} stands in front of #{Enum.join(gated, ", ")}, which runs only on its approval, so it cannot be waived"
          )}
