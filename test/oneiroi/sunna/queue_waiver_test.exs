@@ -346,7 +346,7 @@ defmodule Oneiroi.Sunna.QueueWaiverTest do
       assert Enum.map(waived, & &1.act) == ["30.1", "30.3"]
       assert Enum.all?(waived, &(&1.from == "30.4"))
       assert view(s, "30.4") == :waiting
-      assert %{"resident:" <> @lily => "30.4"} = s.tasks[30].waivers
+      assert %{("resident:" <> @lily) => "30.4"} = s.tasks[30].waivers
 
       {_e, s} = decide(s, "30.2", scarlett(), "approved")
       assert %{status: "done", waived_from: "30.4"} = s.acts["30.4"]
@@ -385,7 +385,7 @@ defmodule Oneiroi.Sunna.QueueWaiverTest do
       assert Enum.map(waived, & &1.act) == ["30.1", "30.3"]
       assert Enum.all?(waived, &(&1.from == "task"))
       assert view(s, "30.2") == :ready
-      assert %{"resident:" <> @lily => "task"} = s.tasks[30].waivers
+      assert %{("resident:" <> @lily) => "task"} = s.tasks[30].waivers
 
       {_e, s} = decide(s, "30.2", scarlett(), "approved")
       assert %{status: "done", waived_from: "task"} = s.acts["30.4"]
@@ -402,8 +402,10 @@ defmodule Oneiroi.Sunna.QueueWaiverTest do
       assert details[:moved] == ["30.3"]
 
       {events, s} = unwaive(s, "30.3", lily())
+
       assert [%E.WaiverWithdrawn{by: "resident:" <> @lily}, %E.ActivityReopened{act: "30.3"}] =
                events
+
       assert %{status: "pending", waived_by: nil} = s.acts["30.3"]
       assert view(s, "30.3") == :ready
       assert s.tasks[30].waivers == %{}
