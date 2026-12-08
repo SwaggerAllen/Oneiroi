@@ -93,3 +93,20 @@ PROTEUS_HONCHO_URL proteus#20
 SUNNA_LETTER_SETTLE_SECONDS sunna#73
 SUNNA_LETTER_SETTLE_MAX_SECONDS sunna#73
 ```
+
+## Settings proposed
+
+(Proposed by apsu#62, not built: until it is built the `docs` check
+does not read this block, and an entry here exempts nothing.) A setting
+a decision transfer names before any `config/0` declares it, with the
+decision that proposes it: one name and one citation a line, the form a
+retired entry has. The `docs` check takes a name listed here in a
+well-formed entry as no drift in any doc the settings rule reads, and
+reports, at the entry's line, an entry that is not one name and one
+citation, a name some `config/0` declares, a name also listed retired, a
+name no doc names outside these two lists, and a name that begins with
+no system's spine. The transfer adds each entry, and the build that
+declares the setting takes it off.
+
+```oneiroi:proposed-settings
+```

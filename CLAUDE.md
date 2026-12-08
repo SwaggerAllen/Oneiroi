@@ -48,7 +48,12 @@ built; an approved decision that does not survive translation goes in
 the PR description with its reason, never in `systems/*.md`. The build's
 PR brings the documents to what was actually built; the author's
 as-built review checks it does what she proposed, beside the witness's
-merge review (sunna#155). While building:
+merge review (sunna#155). A setting the transfer names that no
+`config/0` declares yet is listed in `systems/README.md`'s
+proposed-settings block with the decision that proposes it, and the
+build takes the entry off as it declares the setting (apsu#62, proposed
+and not built: until it is built the audit reads no such list). While
+building:
 
 - **Adjacent work** found along the way is filed at once as a linked task
   carrying where it was found; it needs no permission and authorizes
