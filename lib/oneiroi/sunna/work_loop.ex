@@ -1330,7 +1330,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
   defp failure_words(_ok), do: nil
 
   # Every turn's note and the wrap's carry the answers waiting at the
-  # run's key (sunna#184), read as the note is rendered: after the hold
+  # run's key (sunna#187), read as the note is rendered: after the hold
   # has let the step go, so a held step names what landed while it waited.
   defp activity_note(resident_id, key, {h, task, act}, 1, left) do
     page = QueueReads.task(h, task)

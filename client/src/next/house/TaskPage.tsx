@@ -13,6 +13,7 @@ import { AnswerQuestion, AskQuestion, Lineage, NoteTask, QuestionsBeside } from 
 import * as w from './work.css';
 import { useQueueSpace } from './queueSpace';
 import { useWorkNav, workPath } from './workRoutes';
+import { WorkBack } from './WorkBack';
 import { PUSHED_FALLBACK_MS } from '../live/notices';
 import { settingsKey } from '../settings/keys';
 
@@ -99,9 +100,7 @@ export function TaskPage({ number, names, overview }: { number: number; names: N
   const mayArchive = mine && !task.archived_at;
   return (
     <>
-      <button type="button" className={css.back} onClick={() => nav('')}>
-        ‹ Work
-      </button>
+      <WorkBack parent="" />
       <span className={w.meta}>
         #{task.number} · {task.project}
         {task.status !== 'open' && !task.closed ? ` · ${task.status}` : ''}
@@ -116,6 +115,10 @@ export function TaskPage({ number, names, overview }: { number: number; names: N
       <Lineage page={page.data} />
       <TaskWaits task={task.number} waitsOn={waitsOn} overview={overview} mayWait={mayEdit} />
       <TaskDocuments number={task.number} documents={task.documents ?? []} layers={layers} mayEdit={task.status === 'open'} />
+      {/* Waive all my reviews (sunna#184): shown to a holder of a review on the task while it is open. */}
+      {task.status === 'open' && layers.flat().some((a) => a.type === 'review' && a.assignee === overview.me) && (
+        <WaiveMine task={task.number} standing={(page.data.waivers ?? []).includes(overview.me)} />
+      )}
       <section className={css.card} aria-label="Layers">
         <div className={w.top}>
           <h2 className={css.heading}>Layers</h2>
@@ -358,12 +361,12 @@ export function ActivityPage({ number, actId, names, overview }: { number: numbe
   if (!a) return <p className={css.refused}>Task #{number} has no activity {actId}.</p>;
   const live = a.view === 'ready' || a.view === 'active';
   const mine = a.assignee === overview.me;
+  // Still waiting, under her standing waiver on the task (sunna#184): waived when it becomes ready.
+  const waivedAhead = a.type === 'review' && a.view === 'waiting' && !a.waived_by && (page.data.waivers ?? []).includes(a.assignee);
   const mayEdit = task.status === 'open' && (task.owner === overview.me || overview.me.startsWith('witness:'));
   return (
     <>
-      <button type="button" className={css.back} onClick={() => nav(workPath.task(number))}>
-        ‹ {task.title}
-      </button>
+      <WorkBack parent={workPath.task(number)} labels={{ [workPath.task(number)]: task.title }} />
       <span className={w.meta}>
         {a.act_id} · layer {layer + 1}
       </span>
@@ -402,8 +405,12 @@ export function ActivityPage({ number, actId, names, overview }: { number: numbe
             </button>
           </div>
         )}
-        {/* Her own review, waived from here (sunna#180, #181); approving stays on its document's screen. */}
-        {a.type === 'review' && live && mine && !a.awaiting_merge && <WaiveReview task={number} a={a} />}
+        {/* Her own review, waived from here, ahead too, and taken back (sunna#180, #181, #184); approving stays on its document's screen. */}
+        {a.type === 'review' && mine && task.status === 'open' && (a.waived_by || waivedAhead) ? (
+          <UnwaiveReview task={number} a={a} ahead={waivedAhead} />
+        ) : (
+          a.type === 'review' && mine && task.status === 'open' && (live || a.view === 'waiting') && !a.awaiting_merge && !a.approved_pin && <WaiveReview task={number} a={a} ahead={a.view === 'waiting'} />
+        )}
         {/* A question is answered here (sunna#157): its finish, the answer its note. */}
         {a.type === 'question' && live && (
           <>
@@ -614,15 +621,12 @@ export function ActivityForm({ task, layers, a, layer, names, overview }: { task
 
 /** A new activity on a task (the queue mocks' Activity · new). */
 export function NewActivityPage({ number, names, overview }: { number: number; names: Names; overview: QueueOverview }) {
-  const nav = useWorkNav();
   const page = useTaskPage(number);
   if (!page.data) return page.isError ? <p className={css.refused}>Task #{number} was not found.</p> : <p className={css.note}>Reading…</p>;
   const { task, layers } = page.data;
   return (
     <>
-      <button type="button" className={css.back} onClick={() => nav(workPath.task(number))}>
-        ‹ {task.title}
-      </button>
+      <WorkBack parent={workPath.task(number)} labels={{ [workPath.task(number)]: task.title }} />
       <span className={w.meta}>#{task.number} · new activity</span>
       <h1 className={w.pageTitle}>New activity</h1>
       <ActivityForm task={task} layers={layers} a={null} layer={task.open_layer ?? layers.length} names={names} overview={overview} />
@@ -885,38 +889,89 @@ export function RunNow({ a, names }: { a: QueueActivity; names: Names }) {
 }
 
 /**
- * Waive (sunna#180): the review's holder lets it go without approving
- * anything, with a note if she has one; ticked, she waives her later
- * reviews on this task too (sunna#181). The approval, which names the
- * revision it approves, is on the document's screen.
+ * Waive (sunna#180, #184): the review's holder lets it go without
+ * approving anything, with a note if she has one, and her later reviews
+ * on this task with it (sunna#181), always: there is no checkbox. A
+ * review still waiting is waived ahead, when it becomes ready. Unwaive
+ * takes it back. The approval, which names the revision it approves, is
+ * on the document's screen.
  */
-function WaiveReview({ task, a }: { task: number; a: QueueActivity }) {
+function WaiveReview({ task, a, ahead }: { task: number; a: QueueActivity; ahead: boolean }) {
   const { key: QUEUE, api: qa } = useQueueSpace();
   const act = useAct();
   const [note, setNote] = useDraft(draftKey('work', 'waive', task, a.act_id));
-  const [rest, setRest] = useState(false);
   const waive = () =>
     void act.run(
       () =>
-        qa.queueMove(task, a.act_id, 'decide', { outcome: 'waived', note, waive_rest: rest || undefined }).then(() => {
+        qa.queueMove(task, a.act_id, 'decide', { outcome: 'waived', note, waive_rest: true }).then(() => {
           setNote('');
-          return `${actName(a)} is waived${rest ? ', and your later reviews on this task with it' : ''}.`;
+          return ahead ? `${actName(a)} is waived ahead: it goes when it becomes ready, and your later reviews on this task with it.` : `${actName(a)} is waived, and your later reviews on this task with it.`;
         }),
       QUEUE,
     );
   return (
     <div className={css.column}>
       <TextArea label="A note for the waiver (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
-      <label className={css.check}>
-        <input type="checkbox" checked={rest} onChange={(e) => setRest(e.target.checked)} /> and waive my later reviews on this task
-      </label>
       <div className={css.row}>
         <button type="button" className={css.secondary} disabled={act.busy} onClick={waive}>
           Waive
         </button>
-        <span className={css.meta}>A waiver approves nothing: it lets the review go.</span>
+        <span className={css.meta}>{ahead ? 'Waived when it becomes ready, with your later reviews on this task.' : 'Waives this and your later reviews on this task.'} A waiver approves nothing; you can unwaive it.</span>
       </div>
       <Said said={act.said} />
     </div>
+  );
+}
+
+/**
+ * Unwaive (sunna#184): her waiver taken back. A waived review opens
+ * again for her to decide (refused, naming what, when later work has
+ * finished on it); one waived ahead just waits with no waiver; either
+ * way her later reviews on the task are no longer waived.
+ */
+function UnwaiveReview({ task, a, ahead }: { task: number; a: QueueActivity; ahead: boolean }) {
+  const { key: QUEUE, api: qa } = useQueueSpace();
+  const act = useAct();
+  const unwaive = () =>
+    void act.run(() => qa.queueMove(task, a.act_id, 'unwaive', {}).then(() => (ahead ? `${actName(a)} is no longer waived ahead.` : `${actName(a)} is unwaived: it is yours to decide again.`)), QUEUE);
+  return (
+    <div className={css.column}>
+      <div className={css.row}>
+        <button type="button" className={css.secondary} disabled={act.busy} onClick={unwaive}>
+          Unwaive
+        </button>
+        <span className={css.meta}>{ahead ? 'Waived ahead: it is waived when it becomes ready.' : 'Waived.'} Unwaive takes it back, and stops waiving your later reviews on this task.</span>
+      </div>
+      <Said said={act.said} />
+    </div>
+  );
+}
+
+/**
+ * Waive all my reviews (sunna#184): the viewer's standing waiver set from
+ * the task, every review of theirs on it waived now or as it becomes
+ * ready; held, Unwaive all withdraws it, leaving those already waived.
+ */
+function WaiveMine({ task, standing }: { task: number; standing: boolean }) {
+  const { key: QUEUE, api: qa } = useQueueSpace();
+  const act = useAct();
+  const toggle = () =>
+    void act.run(
+      () =>
+        standing
+          ? qa.queueWithdrawWaiver(task).then(() => 'Your later reviews on this task are no longer waived; those already waived stay waived, each unwaived on its own page.')
+          : qa.queueStandWaiver(task).then(() => 'Your reviews on this task are waived, now and as each becomes ready.'),
+      QUEUE,
+    );
+  return (
+    <section className={css.card} aria-label="Your reviews">
+      <div className={css.row}>
+        <button type="button" className={css.secondary} disabled={act.busy} onClick={toggle}>
+          {standing ? 'Unwaive all my reviews' : 'Waive all my reviews'}
+        </button>
+        <span className={css.meta}>{standing ? 'Your reviews on this task are waived as each becomes ready.' : 'Waives every review of yours on this task, now and as each becomes ready.'}</span>
+      </div>
+      <Said said={act.said} />
+    </section>
   );
 }

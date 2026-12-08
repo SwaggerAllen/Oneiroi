@@ -447,11 +447,30 @@ defmodule Oneiroi.Sunna.QueueReads do
             frozen: frozen(acts),
             successors: successors(acts),
             history: history,
+            waivers: waivers(history),
             closed: closed_line(task, history),
             waits_on: Map.get(task_waits(household_id, [number]), number, []),
             waiting_tasks: waiting_tasks
           }
       end
+    end)
+  end
+
+  @doc """
+  Who holds a standing waiver on a task (sunna#181, #184), read off its
+  history oldest first: each standing waiver's reviewer, less each one
+  withdrawn after it.
+  """
+  def waivers(history) do
+    Enum.reduce(history, [], fn
+      %{what: "standing waiver", outcome: by}, acc when is_binary(by) ->
+        if by in acc, do: acc, else: acc ++ [by]
+
+      %{what: "standing waiver withdrawn", outcome: by}, acc ->
+        List.delete(acc, by)
+
+      _other, acc ->
+        acc
     end)
   end
 

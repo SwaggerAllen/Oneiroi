@@ -1,7 +1,7 @@
 defmodule Oneiroi.Sunna.WaitingAnswersTest do
   @moduledoc """
   Every turn and wrap of a work run names the answers waiting at its key
-  (sunna#184, kumbukumbu#143), on the suite's clock. Each acceptance
+  (sunna#187, kumbukumbu#143), on the suite's clock. Each acceptance
   example is named by its number in the frozen proposal (task #38), as
   the decision transfer's contract maps them.
 

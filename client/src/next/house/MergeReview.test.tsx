@@ -77,8 +77,8 @@ function withQueries(ui: ReactNode) {
   return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>);
 }
 
-function taskPage(layers: QueueActivity[][]) {
-  vi.spyOn(api, 'queueTask').mockResolvedValue({ task, layers, waits_on: [], waiting_tasks: [], history: [], frozen: null, successors: null } as QueueTaskPage);
+function taskPage(layers: QueueActivity[][], waivers: string[] = []) {
+  vi.spyOn(api, 'queueTask').mockResolvedValue({ task, layers, waits_on: [], waiting_tasks: [], history: [], frozen: null, successors: null, waivers } as QueueTaskPage);
   return vi.spyOn(api, 'queueMove').mockResolvedValue({ ok: true });
 }
 
@@ -214,29 +214,28 @@ describe('a review waived, never approved (sunna#180–#182)', () => {
     return move;
   }
 
-  it('Waive sends outcome waived, with no note needed and no pin', async () => {
+  it('Waive sends outcome waived, with no note needed and no pin, always with the later reviews (sunna#184)', async () => {
     const move = screenFor(card({}));
     fireEvent.click(await screen.findByRole('button', { name: 'Review' }));
+    expect(screen.queryByLabelText('and waive my later reviews on this task')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Waive' }));
-    await waitFor(() => expect(move).toHaveBeenCalledWith(12, '12.7', 'decide', { outcome: 'waived', note: '', waive_rest: undefined }));
+    await waitFor(() => expect(move).toHaveBeenCalledWith(12, '12.7', 'decide', { outcome: 'waived', note: '', waive_rest: true }));
   });
 
-  it('the later-reviews box sends waive_rest with Approve', async () => {
+  it('Approve waives nothing else', async () => {
     const move = screenFor(card({}));
     fireEvent.click(await screen.findByRole('button', { name: 'Review' }));
     fireEvent.change(screen.getByLabelText('Your note'), { target: { value: 'Good.' } });
-    fireEvent.click(screen.getByLabelText('and waive my later reviews on this task'));
     fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
-    await waitFor(() => expect(move).toHaveBeenCalledWith(12, '12.7', 'decide', { outcome: 'approved', note: 'Good.', pin: 'abc1234', return_to: undefined, waive_rest: true }));
+    await waitFor(() => expect(move).toHaveBeenCalledWith(12, '12.7', 'decide', { outcome: 'approved', note: 'Good.', pin: 'abc1234', return_to: undefined }));
   });
 
-  it('the later-reviews box sends waive_rest with Waive', async () => {
-    const move = screenFor(card({}));
+  it('a waived review reads Unwaive on the document screen, which takes it back', async () => {
+    const move = screenFor(card({ awaiting_merge: true, waived_by: 'witness:a', action: 'merge', artifact: 'github:pr/179' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Review' }));
-    fireEvent.change(screen.getByLabelText('Your note'), { target: { value: 'Trusting it.' } });
-    fireEvent.click(screen.getByLabelText('and waive my later reviews on this task'));
-    fireEvent.click(screen.getByRole('button', { name: 'Waive' }));
-    await waitFor(() => expect(move).toHaveBeenCalledWith(12, '12.7', 'decide', { outcome: 'waived', note: 'Trusting it.', waive_rest: true }));
+    expect(screen.queryByRole('button', { name: 'Waive' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Unwaive' }));
+    await waitFor(() => expect(move).toHaveBeenCalledWith(12, '12.7', 'unwaive', {}));
   });
 
   it("shows the merge gate on the document screen's review line", async () => {
@@ -244,13 +243,57 @@ describe('a review waived, never approved (sunna#180–#182)', () => {
     expect(await screen.findByText('Waiting on CI: 2 pending, 0 failed.')).toBeTruthy();
   });
 
-  it("waives from the review's activity page, with the later reviews too", async () => {
+  it("waives from the review's activity page, with the later reviews too and no checkbox", async () => {
     const move = taskPage([[build()], [prReview({ assignee: 'witness:a', artifact: 'github:pr/179' })]]);
     withQueries(<ActivityPage number={12} actId="12.7" names={names} overview={overview} />);
     fireEvent.change(await screen.findByLabelText('A note for the waiver (optional)'), { target: { value: 'Fine by me.' } });
-    fireEvent.click(screen.getByLabelText('and waive my later reviews on this task'));
+    expect(screen.queryByLabelText('and waive my later reviews on this task')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Waive' }));
     await waitFor(() => expect(move).toHaveBeenCalledWith(12, '12.7', 'decide', { outcome: 'waived', note: 'Fine by me.', waive_rest: true }));
+  });
+
+  it('waives a review still waiting, ahead (sunna#184)', async () => {
+    const move = taskPage([[build({ status: 'active', view: 'active' })], [prReview({ assignee: 'witness:a', artifact: 'github:pr/179', status: 'pending', view: 'waiting' })]]);
+    withQueries(<ActivityPage number={12} actId="12.7" names={names} overview={overview} />);
+    expect(await screen.findByText(/Waived when it becomes ready/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Waive' }));
+    await waitFor(() => expect(move).toHaveBeenCalledWith(12, '12.7', 'decide', { outcome: 'waived', note: '', waive_rest: true }));
+  });
+
+  it('a review waived, or waived ahead, has Unwaive in place of Waive', async () => {
+    const move = taskPage([[build()], [prReview({ assignee: 'witness:a', status: 'done', view: 'done', waived_by: 'witness:a' })]]);
+    withQueries(<ActivityPage number={12} actId="12.7" names={names} overview={overview} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Unwaive' }));
+    expect(screen.queryByRole('button', { name: 'Waive' })).toBeNull();
+    await waitFor(() => expect(move).toHaveBeenCalledWith(12, '12.7', 'unwaive', {}));
+    cleanup();
+
+    taskPage([[build({ status: 'active', view: 'active' })], [prReview({ assignee: 'witness:a', status: 'pending', view: 'waiting' })]], ['witness:a']);
+    withQueries(<ActivityPage number={12} actId="12.7" names={names} overview={overview} />);
+    expect(await screen.findByText(/Waived ahead: it is waived when it becomes ready/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Unwaive' })).toBeTruthy();
+  });
+
+  it('the task page waives all my reviews, and unwaives them all when held', async () => {
+    taskPage([[build()], [prReview({ assignee: 'witness:a', artifact: 'github:pr/179' })]]);
+    const stand = vi.spyOn(api, 'queueStandWaiver').mockResolvedValue({ ok: true });
+    withQueries(<TaskPage number={12} names={names} overview={overview} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Waive all my reviews' }));
+    await waitFor(() => expect(stand).toHaveBeenCalledWith(12));
+    cleanup();
+
+    taskPage([[build()], [prReview({ assignee: 'witness:a', artifact: 'github:pr/179' })]], ['witness:a']);
+    const withdraw = vi.spyOn(api, 'queueWithdrawWaiver').mockResolvedValue({ ok: true });
+    withQueries(<TaskPage number={12} names={names} overview={overview} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Unwaive all my reviews' }));
+    await waitFor(() => expect(withdraw).toHaveBeenCalledWith(12));
+  });
+
+  it('the task page offers no waive-all to someone with no review on it', async () => {
+    taskPage([[build()], [prReview({ assignee: 'resident:l', artifact: 'github:pr/179' })]]);
+    withQueries(<TaskPage number={12} names={names} overview={overview} />);
+    await screen.findByRole('heading', { name: task.title });
+    expect(screen.queryByRole('button', { name: 'Waive all my reviews' })).toBeNull();
   });
 
   it("offers no Waive on another's review", async () => {
@@ -296,6 +339,7 @@ describe('a review waived, never approved (sunna#180–#182)', () => {
       ],
       frozen: null,
       successors: null,
+      waivers: [],
     } as QueueTaskPage);
     withQueries(<TaskPage number={12} names={names} overview={overview} />);
     expect(await screen.findByText(/12\.7 waived · Lily: Waived without a note\./)).toBeTruthy();

@@ -1,7 +1,7 @@
 defmodule Oneiroi.Sunna.WaitingAnswers do
   @moduledoc """
   The work line's note to its own run of the answers waiting at its key
-  (sunna#184, kumbukumbu#143): one short paragraph in each turn's and the
+  (sunna#187, kumbukumbu#143): one short paragraph in each turn's and the
   wrap's prompt, rendered after the hold lets the step go, naming each
   research, oracle, external or digest answer addressed to exactly the
   run's key and still unread there.

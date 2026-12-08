@@ -153,7 +153,8 @@ defmodule OneiroiWeb.QueueController do
           waiting_tasks: Enum.map(page.waiting_tasks, &Map.take(&1, [:number, :title, :reason])),
           frozen: page.frozen,
           successors: page.successors,
-          history: Enum.map(page.history, &history/1)
+          history: Enum.map(page.history, &history/1),
+          waivers: page.waivers
         })
     end
   end
@@ -240,7 +241,7 @@ defmodule OneiroiWeb.QueueController do
 
   operation(:move,
     summary:
-      "Moves an activity: take, finish (note, result: an implement's pull request is attached to the merge review after it, sunna#141), skip (note), block (reason: a stuck step; a task waits on a task by its own wait, sunna#145), reopen (note), own_layer (note: the activity into a new layer of its own directly after it, sunna#131), hand_off (note: a resident's Claude Code activity handed to it, by her or a witness, sunna#117), fail (reason), attach_pr (artifact: a pull request's citation, github:pr/<n> or its address, onto a review whose approval lets a merge, sunna#139), runs_back (note: the witness gives a resident's activity its runs back, sunna#106), assign (assignee, note), or decide a review (outcome approved, changes, declined or waived, sunna#180; pin, return_to, withhold, note, the note optional for a waiver; waive_rest with approved or waived, sunna#181)",
+      "Moves an activity: take, finish (note, result: an implement's pull request is attached to the merge review after it, sunna#141), skip (note), block (reason: a stuck step; a task waits on a task by its own wait, sunna#145), reopen (note), unwaive (note: the reviewer's waiver taken back, her standing waiver on the task withdrawn and a review she waived open again, sunna#184), own_layer (note: the activity into a new layer of its own directly after it, sunna#131), hand_off (note: a resident's Claude Code activity handed to it, by her or a witness, sunna#117), fail (reason), attach_pr (artifact: a pull request's citation, github:pr/<n> or its address, onto a review whose approval lets a merge, sunna#139), runs_back (note: the witness gives a resident's activity its runs back, sunna#106), assign (assignee, note), or decide a review (outcome approved, changes, declined or waived, sunna#180, a review still pending waived ahead, sunna#184; pin, return_to, withhold, note, the note optional for a waiver; waive_rest with approved or waived, sunna#181)",
     parameters: [
       number: [in: :path, type: :integer],
       act: [in: :path, type: :string],
@@ -379,6 +380,47 @@ defmodule OneiroiWeb.QueueController do
       done(
         conn,
         Sunna.queue_note_task(conn.assigns.household_id, int(number), p["note"], actor(conn))
+      )
+
+  operation(:stand_waiver,
+    summary:
+      "Waive all my reviews on a task (sunna#184): the caller's standing waiver set from the task, every review of hers live now waived and each later one as it becomes ready; note optional",
+    parameters: [number: [in: :path, type: :integer]],
+    request_body: {"the note", "application/json", %Schema{type: :object}},
+    responses: [ok: {"done", "application/json", %Schema{type: :object}}]
+  )
+
+  def stand_waiver(conn, %{"number" => number} = p),
+    do:
+      done(
+        conn,
+        Sunna.queue_stand_waiver(
+          conn.assigns.household_id,
+          int(number),
+          blank(p["note"]),
+          actor(conn)
+        )
+      )
+
+  operation(:withdraw_waiver,
+    summary:
+      "Unwaive all (sunna#184): the caller's standing waiver on a task withdrawn; reviews already waived stay waived, each unwaived on its own; note optional",
+    parameters: [number: [in: :path, type: :integer]],
+    request_body: {"the note", "application/json", %Schema{type: :object}},
+    responses: [ok: {"done", "application/json", %Schema{type: :object}}]
+  )
+
+  def withdraw_waiver(conn, %{"number" => number} = p),
+    do:
+      done(
+        conn,
+        Sunna.queue_withdraw_waiver(
+          conn.assigns.household_id,
+          int(number),
+          nil,
+          blank(p["note"]),
+          actor(conn)
+        )
       )
 
   operation(:drop,
@@ -547,6 +589,11 @@ defmodule OneiroiWeb.QueueController do
     do: Sunna.queue_block(h, n, act, p["reason"], int(p["waits_on"]), a)
 
   defp apply_move("reopen", p, {h, n, act}, a), do: Sunna.queue_reopen(h, n, act, p["note"], a)
+
+  # A waiver taken back (sunna#184): her standing waiver withdrawn, and
+  # the review open again when she had waived it.
+  defp apply_move("unwaive", p, {h, n, act}, a),
+    do: Sunna.queue_withdraw_waiver(h, n, act, blank(p["note"]), a)
 
   defp apply_move("own_layer", p, {h, n, act}, a),
     do: Sunna.queue_own_layer(h, n, act, p["note"], a)

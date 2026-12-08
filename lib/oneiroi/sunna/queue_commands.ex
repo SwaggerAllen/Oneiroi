@@ -191,6 +191,21 @@ defmodule Oneiroi.Sunna.QueueCommands do
   # `base`, for a pull request's citation, its base branch read now (nil
   # when it cannot be read): a merge's review on the slot naming another
   # destination refuses it (sunna#161).
+  # A reviewer's standing waiver set from the task itself (sunna#184):
+  # every review of hers on it waived, those live now and each as it
+  # becomes ready.
+  defmodule StandWaiver do
+    use Oneiroi.Command, fields: [:id, :task], decision: true
+  end
+
+  # A reviewer takes her waiver back (sunna#184): her standing waiver on
+  # the task withdrawn, and, `act` naming a review she waived, that review
+  # open again for her to decide; `act` nil withdraws the standing waiver
+  # alone.
+  defmodule WithdrawWaiver do
+    use Oneiroi.Command, fields: [:id, :task, :act], decision: true
+  end
+
   defmodule FillSlot do
     use Oneiroi.Command,
       fields: [:id, :task, :slot, :artifact, :base],

@@ -279,6 +279,7 @@ export const taskPage: QueueTaskPage = {
   task: { ...task(1, 'On rivers'), open_layer: 1 },
   frozen: null,
   successors: null,
+  waivers: [],
   layers: [[activity(0)], [activity(1)]],
   waits_on: [{ number: 2, title: 'On lakes', reason: 'the lakes essay sets the frame' }],
   waiting_tasks: [],
