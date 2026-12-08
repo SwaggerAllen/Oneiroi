@@ -40,7 +40,7 @@ The rebuilt client's Chat tab (`design/ui-build.md` P1), at
     2026-11-19), her answer in the thread under them, each open letter
     with your classification proposal as in Mail (kumbukumbu#135). A
     late answer's noticed line and closed state follow Mail's
-    (kumbukumbu#144; proposed, not built). A system line (a wake's note) breaks a long link rather
+    (kumbukumbu#144). A system line (a wake's note) breaks a long link rather
     than widening the conversation.
   - Tool calls collapse to one line.
   - A turn under way shows its step (thinking, or the tool's name) and
