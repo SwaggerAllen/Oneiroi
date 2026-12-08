@@ -115,7 +115,7 @@ export function TaskPage({ number, names, overview }: { number: number; names: N
       <Lineage page={page.data} />
       <TaskWaits task={task.number} waitsOn={waitsOn} overview={overview} mayWait={mayEdit} />
       <TaskDocuments number={task.number} documents={task.documents ?? []} layers={layers} mayEdit={task.status === 'open'} />
-      {/* Waive all my reviews (sunna#184): shown to a holder of a review on the task while it is open. */}
+      {/* Waive all my reviews (sunna#187): shown to a holder of a review on the task while it is open. */}
       {task.status === 'open' && layers.flat().some((a) => a.type === 'review' && a.assignee === overview.me) && (
         <WaiveMine task={task.number} standing={(page.data.waivers ?? []).includes(overview.me)} />
       )}
@@ -361,7 +361,7 @@ export function ActivityPage({ number, actId, names, overview }: { number: numbe
   if (!a) return <p className={css.refused}>Task #{number} has no activity {actId}.</p>;
   const live = a.view === 'ready' || a.view === 'active';
   const mine = a.assignee === overview.me;
-  // Still waiting, under her standing waiver on the task (sunna#184): waived when it becomes ready.
+  // Still waiting, under her standing waiver on the task (sunna#187): waived when it becomes ready.
   const waivedAhead = a.type === 'review' && a.view === 'waiting' && !a.waived_by && (page.data.waivers ?? []).includes(a.assignee);
   const mayEdit = task.status === 'open' && (task.owner === overview.me || overview.me.startsWith('witness:'));
   return (
@@ -405,7 +405,7 @@ export function ActivityPage({ number, actId, names, overview }: { number: numbe
             </button>
           </div>
         )}
-        {/* Her own review, waived from here, ahead too, and taken back (sunna#180, #181, #184); approving stays on its document's screen. */}
+        {/* Her own review, waived from here, ahead too, and taken back (sunna#180, #181, #187); approving stays on its document's screen. */}
         {a.type === 'review' && mine && task.status === 'open' && (a.waived_by || waivedAhead) ? (
           <UnwaiveReview task={number} a={a} ahead={waivedAhead} />
         ) : (
@@ -889,7 +889,7 @@ export function RunNow({ a, names }: { a: QueueActivity; names: Names }) {
 }
 
 /**
- * Waive (sunna#180, #184): the review's holder lets it go without
+ * Waive (sunna#180, #187): the review's holder lets it go without
  * approving anything, with a note if she has one, and her later reviews
  * on this task with it (sunna#181), always: there is no checkbox. A
  * review still waiting is waived ahead, when it becomes ready. Unwaive
@@ -924,7 +924,7 @@ function WaiveReview({ task, a, ahead }: { task: number; a: QueueActivity; ahead
 }
 
 /**
- * Unwaive (sunna#184): her waiver taken back. A waived review opens
+ * Unwaive (sunna#187): her waiver taken back. A waived review opens
  * again for her to decide (refused, naming what, when later work has
  * finished on it); one waived ahead just waits with no waiver; either
  * way her later reviews on the task are no longer waived.
@@ -948,7 +948,7 @@ function UnwaiveReview({ task, a, ahead }: { task: number; a: QueueActivity; ahe
 }
 
 /**
- * Waive all my reviews (sunna#184): the viewer's standing waiver set from
+ * Waive all my reviews (sunna#187): the viewer's standing waiver set from
  * the task, every review of theirs on it waived now or as it becomes
  * ready; held, Unwaive all withdraws it, leaving those already waived.
  */

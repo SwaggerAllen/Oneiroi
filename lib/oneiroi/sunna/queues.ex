@@ -403,7 +403,7 @@ defmodule Oneiroi.Sunna.Queues do
       })
 
   @doc """
-  Waive all my reviews on a task (sunna#184): the caller's standing
+  Waive all my reviews on a task (sunna#187): the caller's standing
   waiver set from the task, every review of hers live now waived and each
   later one as it becomes ready; `note` optional.
   """
@@ -418,7 +418,7 @@ defmodule Oneiroi.Sunna.Queues do
       })
 
   @doc """
-  Unwaive (sunna#184): the caller's standing waiver on a task withdrawn;
+  Unwaive (sunna#187): the caller's standing waiver on a task withdrawn;
   `act` naming a review she waived, that review open again for her to
   decide; nil, the standing waiver alone. `note` optional.
   """

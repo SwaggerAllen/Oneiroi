@@ -830,7 +830,7 @@ export interface QueueActivity {
   view: QueueView;
   /** The reviewer who waived this review (sunna#180), an assignee string; null when it was not waived. A waived review approves nothing: its approved_pin is null. */
   waived_by: string | null;
-  /** The activity whose decision set the standing waiver this review was waived under (sunna#181), or task when the reviewer set it from the task itself (sunna#184); null for the reviewer's own waiver. */
+  /** The activity whose decision set the standing waiver this review was waived under (sunna#181), or task when the reviewer set it from the task itself (sunna#187); null for the reviewer's own waiver. */
   waived_from: string | null;
 }
 
@@ -893,7 +893,7 @@ export interface QueueCard {
   view: QueueView;
   /** The reviewer who waived this review (sunna#180), an assignee string; null when it was not waived. A waived review approves nothing: its approved_pin is null. */
   waived_by: string | null;
-  /** The activity whose decision set the standing waiver this review was waived under (sunna#181), or task when the reviewer set it from the task itself (sunna#184); null for the reviewer's own waiver. */
+  /** The activity whose decision set the standing waiver this review was waived under (sunna#181), or task when the reviewer set it from the task itself (sunna#187); null for the reviewer's own waiver. */
   waived_from: string | null;
 }
 
@@ -998,7 +998,7 @@ export interface QueueTaskPage {
   task: QueueTask;
   waiting_tasks: QueueTaskWait[];
   waits_on: QueueTaskWait[];
-  /** Who holds a standing waiver on the task (sunna#181, #184): each reviewer whose reviews on it are waived as they become ready. */
+  /** Who holds a standing waiver on the task (sunna#181, #187): each reviewer whose reviews on it are waived as they become ready. */
   waivers: string[];
 }
 

@@ -333,7 +333,7 @@ defmodule Oneiroi.Sunna.QueueWaiverTest do
     end
   end
 
-  describe "waived ahead, from the task, and taken back (sunna#184)" do
+  describe "waived ahead, from the task, and taken back (sunna#187)" do
     defp stand(s, by),
       do: run(s, %C.StandWaiver{actor: by, at: @at, id: @h, task: 30, note: nil})
 

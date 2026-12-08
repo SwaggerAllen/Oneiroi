@@ -457,7 +457,7 @@ defmodule Oneiroi.Sunna.QueueReads do
   end
 
   @doc """
-  Who holds a standing waiver on a task (sunna#181, #184), read off its
+  Who holds a standing waiver on a task (sunna#181, #187), read off its
   history oldest first: each standing waiver's reviewer, less each one
   withdrawn after it.
   """

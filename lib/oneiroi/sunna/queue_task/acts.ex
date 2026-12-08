@@ -112,7 +112,7 @@ defmodule Oneiroi.Sunna.QueueTask.Acts do
       note: standing_words(from)
     }
 
-  # "task" when she set it from the task itself (sunna#184).
+  # "task" when she set it from the task itself (sunna#187).
   defp standing_words("task"), do: "Waived under her standing waiver on the task."
   defp standing_words(from), do: "Waived under the standing waiver from #{from}."
 

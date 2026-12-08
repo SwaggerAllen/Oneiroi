@@ -375,7 +375,7 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
     history(multi, e, e.act, "standing waiver", e.by, nil, e.note)
   end)
 
-  # A standing waiver withdrawn (sunna#184): its reviewer in `outcome`, as
+  # A standing waiver withdrawn (sunna#187): its reviewer in `outcome`, as
   # the standing waiver's own row names her, so the page reads who holds
   # one off the history alone.
   fold(%E.WaiverWithdrawn{} = e, _metadata, fn multi ->

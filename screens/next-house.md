@@ -343,18 +343,18 @@ it, straight to the list, unless the step back is already the list.
   optional note, and no checkbox, sending the decide move with
   `outcome: "waived"` and `waive_rest` always, so it waives this review
   and her later ones on the task; a review still waiting is waived
-  ahead, said as "Waived when it becomes ready" (sunna#184). Once
+  ahead, said as "Waived when it becomes ready" (sunna#187). Once
   waived, or waived ahead under her standing waiver, **Unwaive** stands
   in its place: the `unwaive` move, which opens a waived review again for
   her to decide (refused, naming what, when later work has finished on
   it) and stops waiving her later reviews. A waiver approves nothing,
   and the approval stays on the document's screen (sunna#180, #181,
-  #184). The task page has **Waive all my reviews** for a member holding
+  #187). The task page has **Waive all my reviews** for a member holding
   a review on it while it is open (`POST tasks/<n>/waiver`); while her
   standing waiver holds it reads **Unwaive all my reviews**
   (`POST tasks/<n>/waiver/withdraw`), which stops waiving her later
   reviews and leaves those already waived, each unwaived on its own page
-  (sunna#184). The task page names who holds a standing waiver
+  (sunna#187). The task page names who holds a standing waiver
   (`waivers`).
   A merge's review that names no pull request yet says it cannot be
   approved until one is attached. Under **More moves** a merge's review,
@@ -502,7 +502,7 @@ history and edit stay theirs).
   named: a waiver approves nothing, sunna#180), **Ask for changes**,
   **Decline**; Waive always sends `waive_rest`, waiving her later reviews
   on the task too, with no checkbox, and Approve never does; a review
-  she has waived reads **Unwaive** in Waive's place (sunna#181, #184). A
+  she has waived reads **Unwaive** in Waive's place (sunna#181, #187). A
   refusal goes back to the review's throwback; a review without one
   shows "A refusal goes back to" with the task's earlier activities, the
   nearest earlier one that is not a review chosen first, and sends it as

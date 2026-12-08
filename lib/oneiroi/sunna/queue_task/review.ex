@@ -221,7 +221,7 @@ defmodule Oneiroi.Sunna.QueueTask.Review do
   # A reviewer waives her own review (sunna#180): its assignee alone,
   # while it is undecided, never in front of a gated activity still to
   # run. Ready or active, it is waived now; still pending behind an
-  # earlier layer, it is waived ahead (sunna#184): her standing waiver
+  # earlier layer, it is waived ahead (sunna#187): her standing waiver
   # stands from it and waives it when it becomes ready.
   def execute(%{} = s, %C.DecideReview{outcome: "waived"} = c) do
     with {:ok, task, act} <- activity(s, c.task, c.act),
@@ -249,7 +249,7 @@ defmodule Oneiroi.Sunna.QueueTask.Review do
     end
   end
 
-  # Waive all my reviews, from the task (sunna#184): her standing waiver
+  # Waive all my reviews, from the task (sunna#187): her standing waiver
   # stands from the task itself; every review of hers live now and
   # undecided is waived at once, and each later one as it becomes ready
   # (sunna#181). One the waiver may not waive (sunna#180) waits for her.
@@ -282,7 +282,7 @@ defmodule Oneiroi.Sunna.QueueTask.Review do
     end
   end
 
-  # Unwaive (sunna#184): her standing waiver on the task withdrawn, from
+  # Unwaive (sunna#187): her standing waiver on the task withdrawn, from
   # the task or from one of her reviews; a review she waived opens again
   # for her to decide, as a reopen does, while nothing after it has moved
   # past it.
@@ -343,7 +343,7 @@ defmodule Oneiroi.Sunna.QueueTask.Review do
     end
   end
 
-  # ---- the waiver, now or ahead (sunna#180, #184) ----
+  # ---- the waiver, now or ahead (sunna#180, #187) ----
 
   defp waive_now(s, task, act, c) do
     with :ok <- waivable(s, task, act) do
@@ -364,7 +364,7 @@ defmodule Oneiroi.Sunna.QueueTask.Review do
     end
   end
 
-  # Pending behind a layer still to open (sunna#184): its standing waiver
+  # Pending behind a layer still to open (sunna#187): its standing waiver
   # stands from it, and waives it, and her others, as each becomes ready.
   # One in front of a gated activity is refused now, since its waiver
   # would never come; a merge's review needs its pull request only by
@@ -407,7 +407,7 @@ defmodule Oneiroi.Sunna.QueueTask.Review do
     end
   end
 
-  # Her standing waiver withdrawn, when she holds one (sunna#184).
+  # Her standing waiver withdrawn, when she holds one (sunna#187).
   defp withdrawn(task, by, act, c) do
     if Map.has_key?(Map.get(task, :waivers) || %{}, by),
       do: [
@@ -457,7 +457,7 @@ defmodule Oneiroi.Sunna.QueueTask.Review do
   def apply(%{} = s, %E.ReviewWaived{} = e), do: waived(s, e)
 
   # Her standing waiver on the task (sunna#181), from this decision; set
-  # from the task itself, from "task" (sunna#184).
+  # from the task itself, from "task" (sunna#187).
   def apply(%{} = s, %E.WaiverStood{} = e) do
     task = s.tasks[e.task]
     waivers = Map.put(Map.get(task, :waivers) || %{}, e.by, e.act || "task")

@@ -773,14 +773,14 @@ defmodule Oneiroi.Sunna do
   @spec queue_routed(map()) :: map() | nil
   defexport(queue_routed(activity), do: QueueReads.routed(activity))
 
-  @doc "Waive all my reviews on a task (sunna#184): the caller's standing waiver set from the task."
+  @doc "Waive all my reviews on a task (sunna#187): the caller's standing waiver set from the task."
   @spec queue_stand_waiver(String.t(), pos_integer(), String.t() | nil, Oneiroi.Actor.t()) ::
           :ok | {:error, term()}
   defexport(queue_stand_waiver(household_id, task, note, actor),
     do: Queues.stand_waiver(household_id, task, note, actor)
   )
 
-  @doc "Unwaive (sunna#184): the caller's standing waiver withdrawn, and a review she waived, named, open again."
+  @doc "Unwaive (sunna#187): the caller's standing waiver withdrawn, and a review she waived, named, open again."
   @spec queue_withdraw_waiver(
           String.t(),
           pos_integer(),

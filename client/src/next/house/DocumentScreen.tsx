@@ -262,7 +262,7 @@ export function ThreadBar({ citation }: { citation: string }) {
  * A review of this document open for you (the existing decide route):
  * a note, then Approve, Waive (sunna#180), Ask for changes or Decline.
  * Waive is always of this review and her later ones on the task
- * (sunna#181, #184), with no checkbox; waived, it reads Unwaive, which
+ * (sunna#181, #187), with no checkbox; waived, it reads Unwaive, which
  * takes it back. A refusal goes back to the template's throwback.
  */
 function ReviewControls({ context, overview }: { context: DocumentContext; overview?: QueueOverview }) {
@@ -286,14 +286,14 @@ function ReviewControls({ context, overview }: { context: DocumentContext; overv
           r.task,
           r.act,
           'decide',
-          // A waiver is always of her later reviews on the task too (sunna#184).
+          // A waiver is always of her later reviews on the task too (sunna#187).
           outcome === 'waived'
             ? { outcome, note, waive_rest: true }
             : { outcome, note, pin: context.revision ?? undefined, return_to: outcome === 'approved' || r.throwback ? undefined : (returnTo ?? undefined) },
         )
         .then(() => setNote('')),
     );
-  // A waiver taken back (sunna#184): the review hers to decide again, her later ones no longer waived.
+  // A waiver taken back (sunna#187): the review hers to decide again, her later ones no longer waived.
   const unwaive = () => void decision.run(() => api.queueMove(r.task, r.act, 'unwaive', {}).then(() => undefined));
   const task = overview?.tasks.find((t) => t.number === r.task);
   const names: Names = overview ? { ...Object.fromEntries(overview.members.map((m) => [m.assignee, m.name])), [overview.me]: 'you' } : {};
@@ -362,7 +362,7 @@ function ReviewControls({ context, overview }: { context: DocumentContext; overv
         <button type="button" className={css.primary} disabled={decision.busy || !note.trim() || (!!r.artifact && !context.revision) || wantsPr(r)} onClick={() => decide('approved')}>
           Approve
         </button>
-        {/* A waiver approves nothing and needs no note (sunna#180); waived, it is taken back here (sunna#184). */}
+        {/* A waiver approves nothing and needs no note (sunna#180); waived, it is taken back here (sunna#187). */}
         {r.waived_by ? (
           <button type="button" className={css.secondary} disabled={decision.busy} onClick={unwaive}>
             Unwaive

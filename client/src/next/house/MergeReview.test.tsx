@@ -214,7 +214,7 @@ describe('a review waived, never approved (sunna#180–#182)', () => {
     return move;
   }
 
-  it('Waive sends outcome waived, with no note needed and no pin, always with the later reviews (sunna#184)', async () => {
+  it('Waive sends outcome waived, with no note needed and no pin, always with the later reviews (sunna#187)', async () => {
     const move = screenFor(card({}));
     fireEvent.click(await screen.findByRole('button', { name: 'Review' }));
     expect(screen.queryByLabelText('and waive my later reviews on this task')).toBeNull();
@@ -252,7 +252,7 @@ describe('a review waived, never approved (sunna#180–#182)', () => {
     await waitFor(() => expect(move).toHaveBeenCalledWith(12, '12.7', 'decide', { outcome: 'waived', note: 'Fine by me.', waive_rest: true }));
   });
 
-  it('waives a review still waiting, ahead (sunna#184)', async () => {
+  it('waives a review still waiting, ahead (sunna#187)', async () => {
     const move = taskPage([[build({ status: 'active', view: 'active' })], [prReview({ assignee: 'witness:a', artifact: 'github:pr/179', status: 'pending', view: 'waiting' })]]);
     withQueries(<ActivityPage number={12} actId="12.7" names={names} overview={overview} />);
     expect(await screen.findByText(/Waived when it becomes ready/)).toBeTruthy();
