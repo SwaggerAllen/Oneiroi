@@ -1180,3 +1180,6 @@ Nothing Claude Code sends an HTTP MCP server says which run a call came from, an
 
 ## #173
 The daemon's slots are its own count; the board is the platform's record of what each runner holds, so the cap belongs there too. A daemon from before the slots, or one that misbehaves, then never holds more of her turns than her setting allows, and a turn it cannot run yet stays waiting for another runner rather than lapsing in a queue on a busy machine.
+
+## #174
+The bell is read as "this needs you". A count of steps that cannot be acted on yet could not be brought to zero, and reviews in later layers rang it days early. The later group stays visible in Work's waiting view (sunna#191), where it is dated by what has to happen first.

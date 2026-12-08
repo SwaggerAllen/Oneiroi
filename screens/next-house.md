@@ -101,6 +101,13 @@ resident's work line stay the house's.
     document being edited, the queue's notes and a new task's fields.
   - Your posts keep the household's rules (seshat#68, #69): a refusal
     shows above the composer.
+  - **Not built yet** (proposed by task #50's decision transfer, from
+    `lily:design/work-page-task-threads.md@17bf3d4`): Chat never lists a
+    task's thread or a work document thread, and no filter or setting
+    shows one; its list, unread counts and "N new" line hold house
+    threads and house document threads alone (seshat#128, seshat#129). A
+    round starts only from the witness or from a resident posting from
+    her main chat, never from a resident's work session (seshat#132).
 - **Time, laid out as a resident's Rhythm** (the witness, 2026-11-16).
   - "Every time here is the house's, in <zone>."
   - **House check-ins** (gaia#41, seshat#75): "Next: …", then each with
@@ -475,6 +482,59 @@ it, straight to the list, unless the step back is already the list.
   into main" (sunna#161).
 - **Not built:** a migrated task's class as a choice rather than a note's
   words.
+- **Not built yet: task threads under Work** (proposed by task #50's
+  decision transfer, from `lily:design/work-page-task-threads.md@17bf3d4`;
+  each item below is proposed and not built). Tags reading "pending 50.13"
+  wait on that open question's answer.
+  - **Four tabs** (client#33): Work gets a bottom tab bar, **Backlog**
+    (the task list above, unchanged), **Chat**, **Questions** and
+    **Records**. The bar is on every Work page, and on a task's page, an
+    activity's page and the document screen reached from a Work page (the
+    witness at 50.4, 2026-12-08 23:29Z: "the four tab bottom bar should be
+    present for all work pages, including tasks, activities and documents
+    that are reached from a work page"). It is the one further addition to
+    those three pages, every action and edit on them staying
+    (pending 50.13: this reading); reached from the house or by a direct address
+    they show no Work bar (pending 50.13).
+  - **Chat** (client#34, seshat#128 to seshat#130): each task's one task
+    thread and its work document threads, listed under the task, with the
+    house's thread view and composer; filters for task, project, whose
+    (Everyone, Mine, each member) and unread only. The task's thread
+    carries the platform's lines for the task (pin changes, review
+    decisions and receipts, draft changed, session claims and releases,
+    merges; seshat#131) and one link line for each person's post in its
+    work document threads (author, document, first words, a jump to the
+    post), never unread. A house document thread on a linked document adds
+    none (pending 50.13). The thread has no rounds. In it the witness's
+    composer offers no `@` and says "Ask with a queue question", linking
+    to the question form on the step (seshat#133).
+  - **Questions** (client#34): every queue question, filtered by
+    answerer, task and open or answered; each row the decision asked, who
+    answers it, its task and step and how long it has been open, opening
+    the question's page. Answered questions stay here.
+  - **Records** (client#35): each task's records grouped by slot,
+    *proposal under review* (`design`), *review evidence*, *PR /
+    implementation* (`pr`) and *other supporting records*, each led by
+    its operative pin, with its earlier pins collapsed beneath, each
+    marked *superseded by @<pin>*. An assignee filter (Everyone, Mine,
+    each member) matches what a member's ready or active open-layer steps
+    are on, a resident's Claude Code's counting as hers (pending 50.13:
+    whether later steps match too).
+  - **The task's page** (client#36): it gains **Chat**, **Records** and
+    **Questions** links, each opening that tab filtered to the task, and
+    loses its **Documents** card, which Records replaces. Chat carries
+    the viewer's unread count and Questions the task's open questions;
+    Records is a plain link (pending 50.13). Nothing else on it changes,
+    and it has no sessions view: each work session's claim and release is
+    a one-line receipt in the task's history (sunna#188).
+  - **An activity's page** does not change (client#36).
+  - **The waiting view** (sunna#191, brain#174): for any member, *Needs
+    my decision or action now* (open questions they answer, and their
+    ready or active steps in an open layer, a review only while it can be
+    decided), the only group the bell and any badge count, and *Will come
+    to me later* (steps in later layers and in tasks waiting on another
+    task), dated by the layer that opens first and never counted. The
+    backlog keeps its per-row words and does not become two sections.
 
 ## The document screen
 
@@ -520,6 +580,17 @@ history and edit stay theirs).
   too, *In the house*. A house document has its house thread (the first
   reply posts on the document and starts it). A reply written anywhere
   appears without a reload.
+- **Not built yet** (proposed by task #50's decision transfer): the sheet
+  lists each of the document's threads with its kind, **House** (a house
+  document thread, started outside any task) or **Work · task #n** (a
+  work document thread the task generated, such as its promote's thread
+  on the shared copy), a document carrying both at once; the kind is set
+  where the thread came from, fixed when it opens (pending 50.13), and a
+  task citing the document later never moves its house thread to Work
+  (seshat#129). The platform's lines (a review's decision, a draft
+  changed) go in the task's thread under Work, no longer in any document
+  thread (seshat#131). Reached from a Work page, the screen keeps Work's
+  bottom bar and everything it offers now (client#33; pending 50.13).
 
 Checked in a browser on the local server at 390 and 1280 px (no
 horizontal overflow): a doc-to-pr task's named layers, an activity's
@@ -535,7 +606,7 @@ detaching a slot's document; the deeper "…" back navigation.
 
 ## Navigation (2026-11-23, the witness's asks)
 
-- **Work is a subject.** On the house queue (`#/work`) the header names "Work", the tab bar is gone, the house colours are on (never the resident's who was open before, client#30), and the subject menu shows Work ticked; choosing a resident or the house from there leaves it, and choosing Work again opens its list. Its top has no Back.
+- **Work is a subject.** On the house queue (`#/work`) the header names "Work", the tab bar is gone, the house colours are on (never the resident's who was open before, client#30), and the subject menu shows Work ticked; choosing a resident or the house from there leaves it, and choosing Work again opens its list. Its top has no Back. (Proposed by task #50's decision transfer, not built: Work gains a bottom bar of its own four tabs, Backlog, Chat, Questions and Records, client#33.)
 - **Whose work.** The list's first row is Everyone (the default), Mine and each other member by name: the backlog, whole or narrowed to that person (2026-11-29; it replaced Mine, members, Everyone and Backlog as separate lists).
 - **Mechanical steps** (sunna#104, #105): a resident's promote-to-house step is never a run; it finishes on its own once it is ready (once its review approves, when its template puts one in front of it; a promotion needs none), the card going from ready to done, and only a promotion the library refuses shows as hers and active, for her next run.
 - **Backlog** (sunna#103; the queue mocks' Backlog board). The house's open work in priority order: each entry a numbered batch (its tasks ranked 1.1, 1.2, …) or a task in no batch, with an Open/Closed pill, the top reading "Open · top" and locked. Each row shows its current step, whose it is and where it stands. A witness drags a row by its handle (pointer events, so touch drags too; dropping on a task in a batch joins that batch before it, on a task in no batch stands before it), or uses its ⋯ menu (Top, Up, Down, Bottom; Batch 1…n or No batch); a batch moves with its own Top, Up, Down and Bottom; New batch takes an optional name, its tasks, at the top or the bottom, and whether it opens now. Every change sends the whole arrangement. A resident sees the list without handles, menus or pills to press. Finished lists below, newest first: tasks done or dropped (and their batch) and whole batches.

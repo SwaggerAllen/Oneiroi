@@ -61,3 +61,15 @@ Step 1 made the re-tap work by remounting the tab, which reset the sections the 
 
 ## #32
 With the remount gone, the month a person had paged to stayed after Time was tapped again, though the tab's root is meant to be where the tab begins. A month is also somewhere a person goes and comes back to from a day, which is #31's own test of a destination; held in the address, the root is this month and Back retraces the paging.
+
+## #33
+Work becomes a place with its own conversation, questions and records, so it gets the tabs a workspace has. A task, an activity or a document opened from Work is still Work, so the bar stays under it and a person never loses the way back to the other three tabs; the pages themselves keep everything they offer, since the bar is a way around them and takes nothing away.
+
+## #34
+Task threads leave the house, so they need a home with the house's thread view and the backlog's filters. Questions are the one way to need someone's decision on a task, so they get their own list; an answered question is history of a decision, not a record of the task's documents.
+
+## #35
+A task's records were a flat list of citations whose current pin was found by reading. Grouping by slot and leading with what is operative says what to read now; earlier pins stay one tap away. The assignee filter answers "what should this person be looking at now", which is why it matches what is ready or active in the open layer.
+
+## #36
+The task's page already holds the work's structure and moves; copying the tabs onto it would make two places to read one thing. Links filtered to the task reach the tabs, the Records link replaces the Documents card it duplicated, and the activity's page, where the actions are, is left as it is so nothing can be drawn away from it.

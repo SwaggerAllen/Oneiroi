@@ -41,6 +41,12 @@ The rebuilt client's Chat tab (`design/ui-build.md` P1), at
     with your classification proposal as in Mail (kumbukumbu#135). A system line (a wake's note) breaks a long link rather
     than widening the conversation.
   - Tool calls collapse to one line.
+  - **Not built yet** (proposed by task #50's decision transfer,
+    kumbukumbu#146): a reply that is also in a thread, in the house or
+    under Work (a round turn's answer among them), shows here already
+    read, one line per reply (its author, its thread and its first
+    words), opening in full on a tap; it is unread only in its thread
+    and never counts in her chat's unread.
   - A turn under way shows its step (thinking, or the tool's name) and
     a timer, in its own place under the message it answers (2026-11-17);
     a wake's, which answers no message, at the end. Her words are not

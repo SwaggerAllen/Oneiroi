@@ -1016,3 +1016,6 @@ Her chat is where she is always reached, and it is already where a new letter to
 
 ## #142
 Marking the answer read for the ended run's key, when she reads it from elsewhere or when the notice is written, would record a read nobody made in that conversation, and would break #137's rule that only a read in a run's own conversation marks a letter read for its key. Left unread, the answer would look forgotten forever; the line saying it was to an ended run and naming the notice that told her keeps that unread state from being shown bare.
+
+## #146
+A reply that showed unread both in the house and in her chat was read twice. The thread is where the conversation is, so it holds the unread; the chat keeps the reply as a line so that her turn still reads whole.
