@@ -147,7 +147,13 @@ at 13:30 and 21:30 and persistent), under
 `~/.config/systemd/user` (or `ONEIROI_JOB_DIR`), and starts nothing.
 Chrome for Linux has to be installed in the distro: the sign-in opens
 it through WSLg on her profile, waits while you sign in, and you close
-the window when signed in; the headless runs use the same Chrome. Then enable the two timers
+the window when signed in; the headless runs use the same Chrome.
+Proposed, not built (xenia#21's amendment): when a Chrome already holds
+the profile, the sign-in opens no window, says a Chrome is already open
+on it and to close that Chrome and sign in again, and exits non-zero;
+with WSLg off (neither `DISPLAY` nor `WAYLAND_DISPLAY` set) it says
+WSLg cannot show a window, names what to check, and never starts
+Chrome, exiting non-zero too. Then enable the two timers
 with the `systemctl --user daemon-reload` and `systemctl --user enable
 --now …` lines it prints. The reader runs only while WSL is up, and
 without an open shell only after `loginctl enable-linger`. Keeping WSL
