@@ -6,7 +6,7 @@ This run of activity {{act}} (task #{{task}}) has ended. Record where it stands 
 - **broken**: queue_move with move `fail`, saying what failed;
 - **not finished, still yours**: leave it active, and say in a journal row (journal_add) where you left it. Another run picks it up.
 
-The move and its note are the whole record: send no letter saying how it ended.
+The move and its note are the whole record: send no letter saying how it ended.{{waiting}}
 
 {{asking}}
 

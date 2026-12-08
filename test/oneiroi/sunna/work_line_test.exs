@@ -1141,6 +1141,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
       note: "none",
       layers: "",
       before: "",
+      waiting: "",
       guidance: "",
       questions: "",
       asking: "",

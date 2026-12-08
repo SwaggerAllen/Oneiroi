@@ -661,6 +661,7 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
           note: "none",
           layers: "",
           before: "",
+          waiting: "",
           turns: 3,
           left: "plenty",
           guidance: QueueGuidance.guidance(page, transfer),

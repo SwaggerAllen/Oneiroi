@@ -333,6 +333,11 @@ defmodule Oneiroi.Kumbukumbu.Store do
   @spec house_letters() :: [HouseLetter.t()]
   def house_letters, do: Repo.all(from(l in HouseLetter, order_by: l.number))
 
+  @doc "The house letters addressed to exactly the session `key`, oldest first (kumbukumbu#137, #143)."
+  @spec house_letters_to(String.t()) :: [HouseLetter.t()]
+  def house_letters_to(key),
+    do: Repo.all(from(l in HouseLetter, where: l.to_session == ^key, order_by: l.number))
+
   @doc "The derived labels of records of `kind` among `ids` (kumbukumbu#101), as `{record_id, labels}`."
   def derived_labels(kind, ids),
     do:

@@ -55,6 +55,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
   alias Oneiroi.Sunna.Schedules
   alias Oneiroi.Sunna.Store
   alias Oneiroi.Sunna.Ticks
+  alias Oneiroi.Sunna.WaitingAnswers
   alias Oneiroi.Sunna.Wakes
   alias Oneiroi.Sunna.WorkDecision
   alias Oneiroi.Sunna.WorkRest
@@ -1092,7 +1093,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
          _ <- turned(resident_id, key, n),
          _ <- Wakes.run(resident_id, "work", [%{kind: "activity", act: act, task: task, turn: n}]),
          {:ok, result} <-
-           wake(resident_id, key, activity_note(resident_id, h, task, act, n, left), :work) do
+           wake(resident_id, key, activity_note(resident_id, key, {h, task, act}, n, left), :work) do
       activity_carry_on(resident_id, key, {h, task, act}, n, result)
     else
       wait when is_integer(wait) ->
@@ -1247,7 +1248,8 @@ defmodule Oneiroi.Sunna.WorkLoop do
                  Prompt.render!("queue_work_wrap", %{
                    act: act,
                    task: task,
-                   asking: QueueGuidance.asking(task, act)
+                   asking: QueueGuidance.asking(task, act),
+                   waiting: WaitingAnswers.paragraph(resident_id, key)
                  }),
                  :planning
                ) do
@@ -1327,7 +1329,10 @@ defmodule Oneiroi.Sunna.WorkLoop do
   defp failure_words({:error, other}), do: inspect(other, limit: 5)
   defp failure_words(_ok), do: nil
 
-  defp activity_note(resident_id, h, task, act, 1, left) do
+  # Every turn's note and the wrap's carry the answers waiting at the
+  # run's key (sunna#184), read as the note is rendered: after the hold
+  # has let the step go, so a held step names what landed while it waited.
+  defp activity_note(resident_id, key, {h, task, act}, 1, left) do
     page = QueueReads.task(h, task)
     a = Enum.find(List.flatten(page.layers), &(&1.act_id == act))
 
@@ -1346,6 +1351,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
       note: a.note || "none",
       layers: Enum.map_join(Enum.with_index(page.layers, 1), "\n", &layer_line/1),
       before: cut_line(resident_id, h, act),
+      waiting: WaitingAnswers.paragraph(resident_id, key),
       guidance: QueueGuidance.guidance(page, a),
       questions: QueueGuidance.questions(page, a),
       asking: QueueGuidance.asking(task, act),
@@ -1354,14 +1360,15 @@ defmodule Oneiroi.Sunna.WorkLoop do
     })
   end
 
-  defp activity_note(_resident_id, _h, task, act, n, left),
+  defp activity_note(resident_id, key, {_h, task, act}, n, left),
     do:
       Prompt.render!("queue_work_continue", %{
         act: act,
         task: task,
         turn: n,
         turns: Config.fetch!(:sunna, :work_turns),
-        left: left
+        left: left,
+        waiting: WaitingAnswers.paragraph(resident_id, key)
       })
 
   defp cut(%{cut_act: act, cut_key: key} = state) when is_binary(act),

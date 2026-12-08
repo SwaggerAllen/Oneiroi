@@ -1405,6 +1405,10 @@ defmodule Oneiroi.Kumbukumbu do
   @spec late_answer?(map(), String.t()) :: boolean()
   defexport(late_answer?(letter, key), do: Memories.late?(letter, key))
 
+  @doc "The answers waiting at a live work run's key (kumbukumbu#143): the four kinds' answers to exactly that key, unread for it; a read that writes nothing."
+  @spec waiting_answers(String.t(), String.t()) :: [Oneiroi.Kumbukumbu.Store.HouseLetter.t()]
+  defexport(waiting_answers(resident_id, key), do: Memories.waiting_answers(resident_id, key))
+
   @doc "What folding her letters again from her memory stream would change, writing nothing (kumbukumbu#130): rows with no event, events with no row, rows that differ, by number."
   @spec verify_letters(String.t()) :: {:ok, map()} | {:error, term()}
   defexport(verify_letters(resident_id), do: LetterRepair.verify(resident_id))

@@ -1410,10 +1410,27 @@ defmodule Oneiroi.Kumbukumbu.Memories do
     do: Enum.find(letters(resident_id), &(&1.number == number))
 
   @doc "Whether `letter` is a late answer at `key`, not yet noticed (kumbukumbu#140, #141)."
-  def late?(letter, key) do
+  def late?(letter, key), do: waiting?(letter, key) and is_nil(letter.noticed_as)
+
+  @doc """
+  The answers waiting at the live work run key `key` (kumbukumbu#143):
+  letters addressed to exactly that key, from no conversation, carrying
+  one of the four kinds as recorded at write (#140), unread for that
+  key. The late answer's membership without its two conditions on the
+  run's end. A read alone: it writes nothing, marks nothing read and
+  reads no title or name.
+  """
+  def waiting_answers(resident_id, key) when is_binary(key) do
+    Scope.resident(resident_id, fn -> Store.house_letters_to(key) end)
+    |> Enum.filter(&waiting?(&1, key))
+  end
+
+  # kumbukumbu#140's membership, by the exact key: to it, from no
+  # conversation, a recorded kind of the four, unread for it.
+  defp waiting?(letter, key) do
     letter.to_session == key and is_nil(letter.from_session) and
       match?(%{"kind" => kind} when kind in @answer_kinds, letter.answer) and
-      key not in (letter.read_sessions || []) and is_nil(letter.noticed_as)
+      key not in (letter.read_sessions || [])
   end
 
   @doc "Her tool calls in `[from, to)` counted by model (kumbukumbu#114)."
