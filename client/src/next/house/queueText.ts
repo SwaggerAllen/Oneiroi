@@ -660,7 +660,8 @@ export function mergeWait(a: { artifact: string | null; awaiting_merge?: boolean
  */
 export function waivedLine(a: { waived_by?: string | null; waived_from?: string | null }, names: Names): string | null {
   if (!a.waived_by) return null;
-  return `Waived by ${nameOf(names, a.waived_by)}${a.waived_from ? ` under the standing waiver from ${a.waived_from}` : ''}`;
+  const from = a.waived_from === 'task' ? ' under the standing waiver on the task' : a.waived_from ? ` under the standing waiver from ${a.waived_from}` : '';
+  return `Waived by ${nameOf(names, a.waived_by)}${from}`;
 }
 
 /**
@@ -680,7 +681,7 @@ type HistoryRow = { act_id: string | null; what: string; outcome: string | null;
  * held it or what it merged (sunna#182).
  */
 export function historyLine(h: HistoryRow, names: Names): string {
-  const outcome = h.what === 'standing waiver' && h.outcome ? `for ${nameOf(names, h.outcome)}` : h.what === 'auto-merge held' && h.outcome ? `(${h.outcome.replace(/_/g, ' ')})` : h.outcome === h.what ? null : h.outcome;
+  const outcome = (h.what === 'standing waiver' || h.what === 'standing waiver withdrawn') && h.outcome ? `for ${nameOf(names, h.outcome)}` : h.what === 'auto-merge held' && h.outcome ? `(${h.outcome.replace(/_/g, ' ')})` : h.outcome === h.what ? null : h.outcome;
   const head = [h.act_id, h.what, outcome].filter(Boolean).join(' ');
   const who = h.actor_id ? nameOf(names, `${h.actor_kind}:${h.actor_id}`) : h.actor_kind;
   return `${head}${h.pin ? ` ${pin(h.pin)}` : ''} · ${who}${h.note ? `: ${h.note}` : ''}`;

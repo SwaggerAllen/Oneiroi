@@ -232,7 +232,15 @@ bell entry of kind `activity` (brain#112). It is the household's: it wears
 the house colours and its own header whichever subject was open before. Each page under it is a path the
 browser's back steps through: `task/<n>`, `task/<n>/act/<id>`,
 `task/<n>/new`, `new` (or `new/<citation>`), `template/<name>`,
-`template/<name>/act/<position>` and `doc/<citation>`.
+`template/<name>/act/<position>` and `doc/<citation>`. The task page,
+an activity's page, a new activity and the document screen each open
+on **the back bar**, which stays at the top as the page scrolls, as
+Records' does (the witness, 2026-12-08): "‹ <the page you came from>",
+the browser's own back when that was a Work page, named for it (Task
+#N, an activity's id, The document, a task by its title where the page
+knows it), else the page's parent (an activity's task; Work for a
+task), or Back on a document reached from Records; and **Work** beside
+it, straight to the list, unless the step back is already the list.
 
 - **The task list is the backlog** (the witness, 2026-11-29: "the queue
   view always be the backlog view defaulted to everyone, with the filters
@@ -330,12 +338,24 @@ browser's back steps through: `task/<n>`, `task/<n>/act/<id>`,
   waived merge's review waiting on its merge reads "Waived by <name> ·
   waiting for <its PR> to merge" (sunna#180, #181). A merge's review
   into staging, ready or active, shows the platform's line for why its
-  PR is not merged yet (sunna#182). A review's holder, while it is ready
-  or active and undecided, has **Waive** under **Review it**: an
-  optional note and "and waive my later reviews on this task", sending
-  the decide move with `outcome: "waived"` (and `waive_rest`); a waiver
-  approves nothing, and the approval stays on the document's screen
-  (sunna#180, #181).
+  PR is not merged yet (sunna#182). A review's holder, while it is
+  undecided and the task open, has **Waive** under **Review it**: an
+  optional note, and no checkbox, sending the decide move with
+  `outcome: "waived"` and `waive_rest` always, so it waives this review
+  and her later ones on the task; a review still waiting is waived
+  ahead, said as "Waived when it becomes ready" (sunna#184). Once
+  waived, or waived ahead under her standing waiver, **Unwaive** stands
+  in its place: the `unwaive` move, which opens a waived review again for
+  her to decide (refused, naming what, when later work has finished on
+  it) and stops waiving her later reviews. A waiver approves nothing,
+  and the approval stays on the document's screen (sunna#180, #181,
+  #184). The task page has **Waive all my reviews** for a member holding
+  a review on it while it is open (`POST tasks/<n>/waiver`); while her
+  standing waiver holds it reads **Unwaive all my reviews**
+  (`POST tasks/<n>/waiver/withdraw`), which stops waiving her later
+  reviews and leaves those already waived, each unwaived on its own page
+  (sunna#184). The task page names who holds a standing waiver
+  (`waivers`).
   A merge's review that names no pull request yet says it cannot be
   approved until one is attached. Under **More moves** a merge's review,
   until it is done or skipped, has **Attach the PR** (sunna#139): a
@@ -464,7 +484,7 @@ review (**Review it**), and from Records: the resident's viewer and the
 house's records show the same task line and thread bar (their own tools,
 history and edit stay theirs).
 
-- **Head:** ‹ Back, the citation at its pin, and **Part of task #N ·
+- **Head:** the back bar (below), the citation at its pin, and **Part of task #N ·
   title ›** for each task it belongs to (sunna#91). Belonging to none:
   **+ Start a task from this** (New task with it filled in) and **Add to
   task ▾**: search the open tasks, pick one, choose its role (an empty
@@ -480,8 +500,9 @@ history and edit stay theirs).
   and off for a merge's review that names no pull request, with **Attach
   the PR** beside it, sunna#140), **Waive** (no note needed, no pin
   named: a waiver approves nothing, sunna#180), **Ask for changes**,
-  **Decline**; above them "and waive my later reviews on this task",
-  sent as `waive_rest` with Approve or Waive alone (sunna#181). A
+  **Decline**; Waive always sends `waive_rest`, waiving her later reviews
+  on the task too, with no checkbox, and Approve never does; a review
+  she has waived reads **Unwaive** in Waive's place (sunna#181, #184). A
   refusal goes back to the review's throwback; a review without one
   shows "A refusal goes back to" with the task's earlier activities, the
   nearest earlier one that is not a review chosen first, and sends it as

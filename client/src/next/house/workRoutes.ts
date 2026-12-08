@@ -26,6 +26,27 @@ export const workPath = {
   doc: (citation: string) => `doc/${citation}`,
 };
 
+/** A queue page's name, as a back link says it. */
+export function workPageName(route: WorkRoute): string {
+  switch (route.page) {
+    case 'list':
+      return 'Work';
+    case 'task':
+      return `Task #${route.number}`;
+    case 'activity':
+      return route.act;
+    case 'new-activity':
+      return `New activity on #${route.number}`;
+    case 'new-task':
+      return 'New task';
+    case 'template':
+    case 'template-activity':
+      return `Template ${route.name}`;
+    case 'doc':
+      return 'The document';
+  }
+}
+
 /** A queue page's path to its route; anything unknown is the list. */
 export function parseWorkPath(path: string): WorkRoute {
   const parts = path.split('/');

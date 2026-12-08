@@ -113,7 +113,7 @@ defmodule OneiroiWeb.QueueJSON do
         type: :string,
         nullable: true,
         description:
-          "The activity whose decision set the standing waiver this review was waived under (sunna#181); null for the reviewer's own waiver."
+          "The activity whose decision set the standing waiver this review was waived under (sunna#181), or task when the reviewer set it from the task itself (sunna#184); null for the reviewer's own waiver."
       },
       merge_gate: %Schema{
         type: :string,
@@ -589,9 +589,24 @@ defmodule OneiroiWeb.QueueJSON do
         "One task's page (§2.4): the task (its closed line, sunna#147), its layers of activities in order, the tasks it waits on and those waiting on it (sunna#144), and its history oldest first.",
       type: :object,
       additionalProperties: false,
-      required: [:task, :layers, :waits_on, :waiting_tasks, :history, :frozen, :successors],
+      required: [
+        :task,
+        :layers,
+        :waits_on,
+        :waiting_tasks,
+        :history,
+        :frozen,
+        :successors,
+        :waivers
+      ],
       properties: %{
         task: ref("QueueTask"),
+        waivers: %Schema{
+          type: :array,
+          items: %Schema{type: :string},
+          description:
+            "Who holds a standing waiver on the task (sunna#181, #184): each reviewer whose reviews on it are waived as they become ready."
+        },
         frozen: %Schema{
           type: :object,
           nullable: true,

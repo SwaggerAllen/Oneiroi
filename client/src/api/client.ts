@@ -634,6 +634,10 @@ export function queueRoutes(base: string) {
     queueArchive: (task: number, note: string) => call<{ ok: true }>('POST', `${base}/tasks/${task}/archive`, { note }),
     /** A question beside the step that asks it (sunna#157): the asking step, a member to answer it, the decision needed. Answers its id. */
     queueQuestion: (task: number, asks: string, answerer: string, decision: string) => call<{ act: string }>('POST', `${base}/tasks/${task}/questions`, { asks, answerer, decision }),
+    /** Waive all my reviews on the task (sunna#184): my standing waiver set from the task, my reviews waived now and as each becomes ready. */
+    queueStandWaiver: (task: number, note?: string) => call<{ ok: true }>('POST', `${base}/tasks/${task}/waiver`, { note }),
+    /** Unwaive all (sunna#184): my standing waiver on the task withdrawn; reviews already waived stay waived. */
+    queueWithdrawWaiver: (task: number, note?: string) => call<{ ok: true }>('POST', `${base}/tasks/${task}/waiver/withdraw`, { note }),
     /** A note-only move on the task (sunna#159), its owner's or a witness's. */
     queueNote: (task: number, note: string) => call<{ ok: true }>('POST', `${base}/tasks/${task}/notes`, { note }),
     /** The task set waiting on another task's completion (sunna#144), with a reason: its owner's or a witness's. */
