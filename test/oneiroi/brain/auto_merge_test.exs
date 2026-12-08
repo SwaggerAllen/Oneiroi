@@ -18,6 +18,7 @@ defmodule Oneiroi.Brain.AutoMergeTest do
   alias Oneiroi.Actor
   alias Oneiroi.Brain
   alias Oneiroi.Brain.AutoMerge
+  alias Oneiroi.Brain.AutoMergeTickWorker
   alias Oneiroi.Brain.AutoMergeWorker
   alias Oneiroi.Brain.Pulls.Fake, as: Pulls
   alias Oneiroi.Fixtures
@@ -305,6 +306,22 @@ defmodule Oneiroi.Brain.AutoMergeTest do
       Pulls.ahead("main", "staging", 2)
       Pulls.open("staging", "main")
       assert :open = AutoMerge.release_pr(ctx.h)
+      assert Pulls.writes() == []
+    end
+
+    test "the tick opens one for a household whose release step is not waiting yet", ctx do
+      # Merged into staging by hand, its as-built review still open: the
+      # release step has not opened, and staging is ahead all the same.
+      _n = open(ctx)
+      Pulls.ahead("main", "staging", 2)
+      AutoMergeTickWorker.tick()
+
+      assert [{:create, %{head: "staging", base: "main"}, "ghp_write"}] = Pulls.writes()
+    end
+
+    test "the tick opens none for a household with no release step", _ctx do
+      Pulls.ahead("main", "staging", 2)
+      AutoMergeTickWorker.tick()
       assert Pulls.writes() == []
     end
 
