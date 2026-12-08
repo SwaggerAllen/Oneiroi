@@ -373,7 +373,7 @@ defmodule Oneiroi.Sunna.QueueWaiverTest do
           ])
         )
 
-      assert {{:error, %{site: :sunna_queue_waive_gated}}, _} =
+      assert {{:error, %{site: :sunna_queue_waive_ahead_gated}}, _} =
                decide(s, "30.2", lily(), "waived")
 
       assert {{:error, %{site: :sunna_queue_waive_not_reviewer}}, _} =
