@@ -736,6 +736,10 @@ defmodule Oneiroi.Sunna do
   @spec queue_awaiting_release() :: [map()]
   defexport(queue_awaiting_release(), do: QueueReads.awaiting_release())
 
+  @doc "Every household with a release step on any task, in any state, for the platform's release pull request (brain#170)."
+  @spec queue_release_households() :: [String.t()]
+  defexport(queue_release_households(), do: QueueReads.release_households())
+
   @doc "Settles a release step (sunna#161): main contains `sha`, the commit that merged its pull request into staging."
   @spec queue_settle_release(String.t(), pos_integer(), String.t(), String.t(), Oneiroi.Actor.t()) ::
           :ok | {:error, term()}

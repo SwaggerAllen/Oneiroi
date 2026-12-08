@@ -4,8 +4,9 @@ defmodule Oneiroi.Brain.AutoMergeTickWorker do
   every `SUNNA_AUTO_MERGE_CHECK_SECONDS`, rounded up to whole minutes, it
   asks for every live merge's review into staging to be evaluated again
   (CI's end among what they wait on), and opens the release pull request
-  for every household with a release step waiting when staging is ahead
-  of main and none is open.
+  for every household with a release step on any task, waiting or not,
+  when staging is ahead of main and none is open: a merge into staging
+  by hand, or with no task behind it, still gets one.
 
   A poll, with its reason (CLAUDE.md, "pages are pushed to"): GitHub
   calls no webhook here, so the platform learns that CI finished only by
@@ -31,9 +32,7 @@ defmodule Oneiroi.Brain.AutoMergeTickWorker do
     |> Enum.uniq_by(&{&1.household, &1.task})
     |> Enum.each(&AutoMergeWorker.ask(&1.household, &1.task))
 
-    Sunna.queue_awaiting_release()
-    |> Enum.map(& &1.household)
-    |> Enum.uniq()
+    Sunna.queue_release_households()
     |> Enum.each(&AutoMerge.release_pr/1)
   end
 
