@@ -337,6 +337,23 @@ task PR into `staging` gets none. Any number of PRs may be open into
 branch and its own diff; only one release PR, `staging` into `main`, is
 open at a time (the witness, 2026-12-05).
 
+**Pull requests open ready for review, never as drafts** (the witness,
+2026-12-06). The platform merges a task's PR into `staging` once its
+gate holds (sunna#182), and GitHub merges no draft, so a draft holds
+the PR by name until someone marks it ready by hand: `gh pr create`
+without `--draft`, and an agent briefed to open one is told the same.
+The review gate, not draft state, is what holds a PR back.
+
+**A PR's description is written from a file, and read back.** Write the
+body to a file named for its PR and its change (`pr206-288-body.md`,
+never a shared `body.md`), check the file is not empty, send it
+(`gh pr create --body-file`, or `gh api -X PATCH
+repos/SwaggerAllen/Oneiroi/pulls/<n> -F body=@<file>`), and read the
+PR's body back before saying it is done. An empty file once blanked a
+description (#158), and a stale file of another session's with the same
+name once replaced one (#206). A commit hash written there is copied
+from git's own output, never recalled.
+
 ## Where things actually run
 
 - **Agent runs have no BEAM**; the gates run in `ci.yml` on the PR.

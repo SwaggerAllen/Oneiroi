@@ -229,6 +229,24 @@ defmodule Oneiroi.Sunna.QueueReads do
   end
 
   @doc """
+  Every household with a release step on any task, in any state (brain#170):
+  the households whose work goes through staging into main, for the
+  platform's release pull request. Read whatever the steps' state, so a
+  merge into staging by hand or with no task behind it still gets one.
+  """
+  def release_households do
+    Scope.platform(fn ->
+      Repo.all(
+        from(a in S.Activity,
+          where: a.type == "release",
+          distinct: true,
+          select: a.household_id
+        )
+      )
+    end)
+  end
+
+  @doc """
   Every release step waiting on main (sunna#161), in every household, for
   the platform's watch (brain#164): household, task, act, the pull
   request's citation and the branch it is released into.
