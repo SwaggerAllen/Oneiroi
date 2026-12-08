@@ -402,6 +402,37 @@ defmodule Oneiroi.Sunna.Queues do
         members: Enum.map(QueueReads.members(household_id), & &1.assignee)
       })
 
+  @doc """
+  Waive all my reviews on a task (sunna#184): the caller's standing
+  waiver set from the task, every review of hers live now waived and each
+  later one as it becomes ready; `note` optional.
+  """
+  def stand_waiver(household_id, task, note, %Actor{} = actor),
+    do:
+      on_task(household_id, actor, %C.StandWaiver{
+        actor: actor,
+        at: Clock.now(),
+        id: household_id,
+        task: task,
+        note: note
+      })
+
+  @doc """
+  Unwaive (sunna#184): the caller's standing waiver on a task withdrawn;
+  `act` naming a review she waived, that review open again for her to
+  decide; nil, the standing waiver alone. `note` optional.
+  """
+  def withdraw_waiver(household_id, task, act, note, %Actor{} = actor),
+    do:
+      on_task(household_id, actor, %C.WithdrawWaiver{
+        actor: actor,
+        at: Clock.now(),
+        id: household_id,
+        task: task,
+        act: act,
+        note: note
+      })
+
   @doc "A note-only move on a task (sunna#159): the owner's or a witness's note, in its history; no layer changes."
   def note_task(household_id, task, note, %Actor{} = actor),
     do:

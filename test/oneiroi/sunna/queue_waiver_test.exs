@@ -112,14 +112,11 @@ defmodule Oneiroi.Sunna.QueueWaiverTest do
     end
   end
 
-  test "a decided review is not waived again, and one not ready is not waived" do
+  test "a decided review is not waived again" do
     {_e, s} = decide(reviews(), "30.1", lily(), "approved")
 
-    assert {{:error, %{site: :sunna_queue_activity_not_live}}, _} =
+    assert {{:error, %{site: :sunna_queue_waive_decided}}, _} =
              decide(s, "30.1", lily(), "waived")
-
-    assert {{:error, %{site: :sunna_queue_activity_not_live}}, _} =
-             decide(reviews(), "30.4", lily(), "waived")
   end
 
   test "a review in front of a gated step is never waived, and the refusal names the step" do
@@ -332,6 +329,127 @@ defmodule Oneiroi.Sunna.QueueWaiverTest do
 
       assert {[%E.AutoMergeHeld{}], s} = run(s, hold)
       assert {[], _s} = run(s, hold)
+    end
+  end
+
+  describe "waived ahead, from the task, and taken back (sunna#184)" do
+    defp stand(s, by),
+      do: run(s, %C.StandWaiver{actor: by, at: @at, id: @h, task: 30, note: nil})
+
+    defp unwaive(s, act, by),
+      do: run(s, %C.WithdrawWaiver{actor: by, at: @at, id: @h, task: 30, act: act, note: nil})
+
+    test "a review still pending is waived ahead: her standing waiver stands from it, her ready ones go now and it goes when ready" do
+      {events, s} = decide(reviews(), "30.4", lily(), "waived")
+
+      assert [%E.WaiverStood{act: "30.4", by: "resident:" <> @lily} | waived] = events
+      assert Enum.map(waived, & &1.act) == ["30.1", "30.3"]
+      assert Enum.all?(waived, &(&1.from == "30.4"))
+      assert view(s, "30.4") == :waiting
+      assert %{"resident:" <> @lily => "30.4"} = s.tasks[30].waivers
+
+      {_e, s} = decide(s, "30.2", scarlett(), "approved")
+      assert %{status: "done", waived_from: "30.4"} = s.acts["30.4"]
+    end
+
+    test "waived ahead is refused in front of a gated step, and for another's review" do
+      s =
+        fold(
+          %QueueTask{},
+          opened([
+            [review("30.1", "resident:#{@scarlett}")],
+            [review("30.2", "resident:#{@lily}", %{destination: "house", action: "publish"})],
+            [
+              %{
+                id: "30.3",
+                name: "Publish",
+                type: "publish",
+                assignee: "resident:#{@lily}",
+                artifact: "design",
+                destination: "house"
+              }
+            ]
+          ])
+        )
+
+      assert {{:error, %{site: :sunna_queue_waive_gated}}, _} =
+               decide(s, "30.2", lily(), "waived")
+
+      assert {{:error, %{site: :sunna_queue_waive_not_reviewer}}, _} =
+               decide(s, "30.2", scarlett(), "waived")
+    end
+
+    test "waive all my reviews, from the task: hers now and each as it becomes ready; another's wait" do
+      {[%E.WaiverStood{act: nil} | waived], s} = stand(reviews(), lily())
+
+      assert Enum.map(waived, & &1.act) == ["30.1", "30.3"]
+      assert Enum.all?(waived, &(&1.from == "task"))
+      assert view(s, "30.2") == :ready
+      assert %{"resident:" <> @lily => "task"} = s.tasks[30].waivers
+
+      {_e, s} = decide(s, "30.2", scarlett(), "approved")
+      assert %{status: "done", waived_from: "task"} = s.acts["30.4"]
+    end
+
+    test "unwaive: a waived review opens again for her, and her standing waiver goes with it" do
+      {_e, s} = decide(reviews(), "30.1", lily(), "waived", waive_rest: true)
+      assert s.acts["30.3"].waived_from == "30.1"
+
+      # 30.3, after it, was waived under it: 30.1 cannot open under it.
+      assert {{:error, %{site: :sunna_queue_unwaive_moved_on, details: details}}, _} =
+               unwaive(s, "30.1", lily())
+
+      assert details[:moved] == ["30.3"]
+
+      {events, s} = unwaive(s, "30.3", lily())
+      assert [%E.WaiverWithdrawn{by: "resident:" <> @lily}, %E.ActivityReopened{act: "30.3"}] =
+               events
+      assert %{status: "pending", waived_by: nil} = s.acts["30.3"]
+      assert view(s, "30.3") == :ready
+      assert s.tasks[30].waivers == %{}
+
+      # Waived again, it goes again.
+      {[%E.ReviewWaived{act: "30.3"} | _], _s} = decide(s, "30.3", lily(), "waived")
+    end
+
+    test "unwaive a review waived ahead withdraws the standing waiver alone" do
+      {_e, s} = decide(reviews(), "30.4", lily(), "waived")
+      {events, s} = unwaive(s, "30.4", lily())
+
+      assert [%E.WaiverWithdrawn{act: "30.4"}] = events
+      assert s.tasks[30].waivers == %{}
+      assert view(s, "30.4") == :waiting
+    end
+
+    test "unwaive is the reviewer's alone, of a review that is waived" do
+      {_e, s} = decide(reviews(), "30.1", lily(), "waived")
+
+      assert {{:error, %{site: :sunna_queue_waive_not_reviewer}}, _} =
+               unwaive(s, "30.1", andrew())
+
+      assert {{:error, %{site: :sunna_queue_unwaive_not_waived}}, _} =
+               unwaive(s, "30.2", scarlett())
+    end
+
+    test "unwaive all, from the task: her standing waiver withdrawn, or refused when she holds none" do
+      assert {{:error, %{site: :sunna_queue_unwaive_none}}, _} = unwaive(reviews(), nil, lily())
+
+      {_e, s} = stand(reviews(), lily())
+      {[%E.WaiverWithdrawn{act: nil}], s} = unwaive(s, nil, lily())
+      assert s.tasks[30].waivers == %{}
+      # What it waived stays waived.
+      assert s.acts["30.1"].waived_by == "resident:" <> @lily
+    end
+
+    test "the page reads who holds one off the history" do
+      rows = [
+        %{what: "standing waiver", outcome: "resident:a"},
+        %{what: "decided", outcome: "approved"},
+        %{what: "standing waiver", outcome: "resident:b"},
+        %{what: "standing waiver withdrawn", outcome: "resident:a"}
+      ]
+
+      assert Oneiroi.Sunna.QueueReads.waivers(rows) == ["resident:b"]
     end
   end
 end

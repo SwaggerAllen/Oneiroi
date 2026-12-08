@@ -67,6 +67,8 @@ defmodule Oneiroi.Sunna do
       QueueCommands.FailActivity,
       QueueCommands.AssignActivity,
       QueueCommands.DecideReview,
+      QueueCommands.StandWaiver,
+      QueueCommands.WithdrawWaiver,
       QueueCommands.DropTask,
       QueueCommands.ArchiveTask,
       QueueCommands.FillSlot,
@@ -766,6 +768,25 @@ defmodule Oneiroi.Sunna do
   @doc "A routed question's route (sunna#178), off its row: who passed it, her note and when; nil otherwise."
   @spec queue_routed(map()) :: map() | nil
   defexport(queue_routed(activity), do: QueueReads.routed(activity))
+
+  @doc "Waive all my reviews on a task (sunna#184): the caller's standing waiver set from the task."
+  @spec queue_stand_waiver(String.t(), pos_integer(), String.t() | nil, Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(queue_stand_waiver(household_id, task, note, actor),
+    do: Queues.stand_waiver(household_id, task, note, actor)
+  )
+
+  @doc "Unwaive (sunna#184): the caller's standing waiver withdrawn, and a review she waived, named, open again."
+  @spec queue_withdraw_waiver(
+          String.t(),
+          pos_integer(),
+          String.t() | nil,
+          String.t() | nil,
+          Oneiroi.Actor.t()
+        ) :: :ok | {:error, term()}
+  defexport(queue_withdraw_waiver(household_id, task, act, note, actor),
+    do: Queues.withdraw_waiver(household_id, task, act, note, actor)
+  )
 
   @doc "A note-only move on a task (sunna#159), its owner's or a witness's."
   @spec queue_note_task(String.t(), pos_integer(), String.t(), Oneiroi.Actor.t()) ::

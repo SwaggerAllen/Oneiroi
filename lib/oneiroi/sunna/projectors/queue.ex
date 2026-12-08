@@ -375,6 +375,13 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
     history(multi, e, e.act, "standing waiver", e.by, nil, e.note)
   end)
 
+  # A standing waiver withdrawn (sunna#184): its reviewer in `outcome`, as
+  # the standing waiver's own row names her, so the page reads who holds
+  # one off the history alone.
+  fold(%E.WaiverWithdrawn{} = e, _metadata, fn multi ->
+    history(multi, e, e.act, "standing waiver withdrawn", e.by, nil, e.note)
+  end)
+
   # The platform merged the task's pull request into staging (sunna#182):
   # the merge's review is done, saying what let it.
   fold(%E.MergedByPlatform{} = e, _metadata, fn multi ->
