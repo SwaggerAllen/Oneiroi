@@ -317,7 +317,11 @@ that task's diff alone (sunna#161). A one-liner found along the way goes
 on the branch of the task it was found in, or is filed as a task of its
 own (sunna#156); it never gets a stray branch. Before every push, check
 the task's PR is still open and fetch `staging`, merging it in when it
-has moved. A release merges staging's PR into `main` with a merge
+has moved. A merge of staging keeps the pull request's approvals
+(sunna#196); when it materially changes the implementation (a conflict
+resolved by rewriting reviewed code, or staging changing what the build
+relies on), raise a question beside the review or send the work back to
+review rather than push it in silently. A release merges staging's PR into `main` with a merge
 commit, never a squash, and then resets `staging` to `main`: the release
 step reads whether each task's work reached `main` (sunna#161), which a
 merge commit keeps and a squash loses. A task counts as merged when

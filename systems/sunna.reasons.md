@@ -959,3 +959,6 @@ A count that includes steps that cannot be acted on yet is a count nobody can br
 
 ## #192
 Status notes that repeat an unchanged state were the largest share of the noise. A note is worth a reader's attention only when something changed.
+
+## #196
+As #182 stood, no decision transfer's pull request could ever merge: its only resident review by someone other than the author approved the docs-only revision, which the build then moved on from, and a witness's waiver counted for nothing. The witness's sign-off is the waiver of the review he holds, so it stands in for one. A pin matters while its layer is open, as the thing the layer approves; after the task has moved past it, holding the merge to it asks a reviewer to approve work that was never hers to review. A merge of staging only keeps a pull request current, and asking every reviewer to approve again after each one made the platform's merge unreachable in practice; the judgement of whether a merge changed what was approved stays with the builder, who saw the conflict, and a question or a send-back is how she says it did.
