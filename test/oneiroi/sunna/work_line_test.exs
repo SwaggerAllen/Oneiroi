@@ -9,6 +9,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
   `work_list`.
   """
   use Oneiroi.DataCase, async: true
+  use Oban.Testing, repo: Oneiroi.Repo
 
   import Ecto.Query, only: [from: 2]
 
@@ -36,6 +37,14 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     # the wait: it runs on in its conversation, and the caller hears so.
     def wake(_resident_id, _key, _note, _purpose),
       do: {:error, %{kind: :brain_wake_outlasted, site: :brain_session_wake_outlasted}}
+  end
+
+  defmodule Busy do
+    @moduledoc false
+    # The wake port while her session still runs a turn that outlasted
+    # its wait (sunna#193): never woken then.
+    def wake(_resident_id, _key, _note, _purpose), do: raise("woken while her session was busy")
+    def session_working?(_resident_id, _key), do: true
   end
 
   setup do
@@ -109,6 +118,32 @@ defmodule Oneiroi.Sunna.WorkLineTest do
   defp clear_jobs do
     Oneiroi.Scope.platform(fn ->
       Oneiroi.Repo.delete_all(from(j in Oban.Job, where: j.worker == "Oneiroi.Sunna.WorkWorker"))
+    end)
+  end
+
+  # A run's step's jobs, oldest first, with their states: a job names its
+  # run by its run id (sunna#188).
+  defp step_jobs(run_id, turn) do
+    Oneiroi.Scope.platform(fn ->
+      Oneiroi.Repo.all(
+        from(j in Oban.Job,
+          where: j.worker == "Oneiroi.Sunna.WorkWorker",
+          order_by: j.id,
+          select: %{id: j.id, state: j.state, args: j.args}
+        )
+      )
+    end)
+    |> Enum.filter(&(&1.args["run_id"] == run_id and &1.args["turn"] == turn))
+  end
+
+  # What Oban does with a job whose run returned `:ok`.
+  defp complete_jobs(jobs) do
+    ids = Enum.map(jobs, & &1.id)
+
+    Oneiroi.Scope.platform(fn ->
+      Oneiroi.Repo.update_all(from(j in Oban.Job, where: j.id in ^ids),
+        set: [state: "completed", completed_at: DateTime.utc_now()]
+      )
     end)
   end
 
@@ -317,6 +352,32 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     assert [%{args: %{"turn" => "check"}, at: at}] = jobs(ctx.id)
     wait = Oneiroi.Config.fetch!(:sunna, :work_retry_seconds)
     assert DateTime.diff(at, DateTime.utc_now()) > wait - 60
+  end
+
+  # sunna#193 (task #54, platform reports #60 and #61): her session ran
+  # every "goes on" note queued behind a long turn, after she had blocked
+  # the activity.
+  test "a turn waits while her session runs one, and wakes nobody once the activity left her hands",
+       ctx do
+    key = started(ctx)
+    flush()
+
+    store = {Oneiroi.Config, :values}
+    values = :persistent_term.get(store)
+    configure_values(Map.put(values, {:sunna, :wake}, Busy))
+
+    assert {:snooze, 60} = WorkLoop.activity_turn(ctx.id, key, ctx.h, ctx.n, ctx.act, 2)
+    act = ctx.act
+    assert %{running_act: ^act} = Sunna.work_line(ctx.id)
+
+    # Her session free again, the activity blocked meanwhile: the run ends
+    # without waking her to carry it on.
+    configure(%{{:sunna, :wake} => Map.fetch!(values, {:sunna, :wake})})
+    :ok = Sunna.queue_block(ctx.h, ctx.n, ctx.act, "stuck on the brief", nil, ctx.me)
+
+    assert :ok = WorkLoop.activity_turn(ctx.id, key, ctx.h, ctx.n, ctx.act, 2)
+    refute_received {:asked, _}
+    assert %{running_act: nil} = Sunna.work_line(ctx.id)
   end
 
   test "a turn left from an earlier run of the same activity does nothing in the new run", ctx do
@@ -971,6 +1032,52 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     assert %{key: ^kb} = run_of(ctx.id, b)
   end
 
+  # Example 10 as Oban runs it: B's turn job, due in the pause, records the
+  # hold and completes; the resume's job for that turn is a new one, never
+  # the completed job standing in for it, and it runs the turn.
+  test "a held turn whose job completed in the pause is queued again at the resume, and runs",
+       ctx do
+    parallel!(ctx, 2)
+    m = task!(ctx, "second")
+    a = ctx.act
+    b = "#{m}.1"
+    assert {:started, [^a, ^b]} = WorkLoop.check(ctx.id)
+    %{key: ka} = run_of(ctx.id, a)
+    %{key: kb, run_id: rb} = run_of(ctx.id, b)
+
+    Fake.script(fn _ -> {:ok, "Too much. OUROBOROS"} end, for: ctx.id)
+    assert :ok = WorkLoop.activity_turn(ctx.id, ka, ctx.h, ctx.n, a, 1)
+    assert [%{key: ^kb, state: :paused}] = runs(ctx.id)
+
+    flush()
+    assert [%{state: "available"} = held] = step_jobs(rb, 1)
+    assert :ok = WorkLoop.activity_turn(ctx.id, kb, ctx.h, m, b, 1)
+    refute_received {:asked, _}
+    {1, _} = complete_jobs([held])
+
+    assert :ok = Sunna.work_resume(ctx.id, "go on", ctx.andrew)
+    assert [%{key: ^kb, state: :running}] = runs(ctx.id)
+    assert [%{state: "completed"}, %{state: "available"} = resumed] = step_jobs(rb, 1)
+
+    # A second resume, or any later enqueue of the step, is the same job.
+    assert {:ok, %{conflict?: true}} = WorkWorker.enqueue_held(ctx.id, rb, run_of(ctx.id, b), 1)
+
+    test = self()
+
+    Fake.script(
+      fn request ->
+        send(test, {:asked, request.messages})
+        {:ok, "Where it stands: still drafting."}
+      end,
+      for: ctx.id
+    )
+
+    assert :ok = perform_job(WorkWorker, resumed.args)
+    Process.delete(:oneiroi_scope)
+    assert_received {:asked, _}
+    assert %{key: ^kb, turn: 1} = run_of(ctx.id, b)
+  end
+
   # Example 26, with brain#167's entry and its pushes.
   test "a stop on one of three: one entry lists the paused, a stop on a paused one joins it, each pushed once",
        ctx do
@@ -1160,8 +1267,18 @@ defmodule Oneiroi.Sunna.WorkLineTest do
       left: "plenty"
     }
 
+  # The work fixture's lines frozen at an older version (sima-qian#50): its
+  # type and version, and the version and data fields its upcaster gives
+  # it. A quiet hold recorded before sunna#186 reads as a hold of quiet
+  # hours alone.
+  @upcast %{
+    {"Oneiroi.Sunna.Events.QuietHoldOpened", 1} => {2, %{holds: ["quiet"]}},
+    {"Oneiroi.Sunna.Events.QuietHoldMoved", 1} => {2, %{holds: ["quiet"]}}
+  }
+
   # sunna#169: a stream written before run ids replays as the one run of
-  # N = 1, its run id its key, nothing parked.
+  # N = 1, its run id its key, nothing parked. sunna#186: its version 1
+  # quiet holds fold as they did, the hold's numbers unchanged.
   test "a work stream written before run ids replays as one run whose id is its key", ctx do
     test_pid = self()
     handler = "work-replay-parked-#{System.unique_integer([:positive])}"
@@ -1189,20 +1306,40 @@ defmodule Oneiroi.Sunna.WorkLineTest do
         |> Jason.decode!()
       end)
 
-    # Written at the shapes of before: a start of version 1, an end of 3.
+    # Written at the shapes of before: a start of version 1, an end of 3,
+    # and a quiet hold's opening and move of version 1 (sunna#186).
     assert Enum.any?(lines, &(&1["type"] =~ "ActivityRunStarted" and &1["version"] == 1))
     assert Enum.any?(lines, &(&1["type"] =~ "ActivityRunEnded" and &1["version"] == 3))
 
+    for {type, version} <- Map.keys(@upcast) do
+      assert Enum.any?(lines, &(&1["type"] == type and &1["version"] == version)),
+             "the work fixture carries no #{type} v#{version}"
+    end
+
     # Each decoded as the store decodes it, and upcast to today's version.
     events =
-      for %{"type" => type, "data" => data} <- lines do
+      for %{"type" => type, "version" => version, "data" => data} <- lines do
         module = String.to_existing_atom("Elixir." <> type)
         fields = Map.new(data, fn {k, v} -> {String.to_existing_atom(k), v} end)
 
-        module
-        |> struct(fields)
-        |> JsonDecoder.decode()
-        |> Upcaster.upcast(%{})
+        upcast =
+          module
+          |> struct(fields)
+          |> JsonDecoder.decode()
+          |> Upcaster.upcast(%{})
+
+        # An older line has an upcaster of its own, and reads as its table says.
+        case @upcast[{type, version}] do
+          nil ->
+            :ok
+
+          {now, values} ->
+            assert Upcaster.impl_for(struct(module)) != Upcaster.Any
+            assert module.__version__() == now
+            assert Map.take(upcast, Map.keys(values)) == values
+        end
+
+        upcast
       end
 
     name = "sunna_work_replay_#{System.unique_integer([:positive])}"
@@ -1221,6 +1358,17 @@ defmodule Oneiroi.Sunna.WorkLineTest do
 
     key = last_start.session_key
     assert [%{run_id: ^key, key: ^key, act: "1.1", state: :running}] = Sunna.work_runs(other.id)
+
+    # Its quiet holds fold as they did: one closed with 6,600 s, one open
+    # from 14:30 to 15:00, a hold of quiet hours alone.
+    run =
+      Oneiroi.Scope.resident(other.id, fn ->
+        Oneiroi.Repo.get_by(Oneiroi.Sunna.Store.WorkRun, run_id: key)
+      end)
+
+    assert %{held_seconds: 6600, holds: ["quiet"]} = run
+    assert DateTime.compare(run.held_since, ~U[2026-10-26 14:30:00Z]) == :eq
+    assert DateTime.compare(run.held_until, ~U[2026-10-26 15:00:00Z]) == :eq
     assert %{running_key: ^key, runs_today: 4} = Sunna.work_line(other.id)
     refute_received {:parked, _}
 
@@ -1228,6 +1376,12 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     state =
       Enum.reduce(events, %Oneiroi.Sunna.Work{}, &Oneiroi.Sunna.Work.apply(&2, &1))
 
-    assert %{runs: %{^key => %{act: "1.1", state: :running}}, rested: nil} = state
+    assert %{
+             runs: %{^key => %{act: "1.1", state: :running, holds: ["quiet"]} = held},
+             rested: nil
+           } =
+             state
+
+    assert DateTime.compare(held.held_since, ~U[2026-10-26 14:30:00Z]) == :eq
   end
 end

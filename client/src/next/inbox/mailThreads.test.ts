@@ -13,6 +13,7 @@ const letter = (n: number, reply: number | null, origin: HouseLetter['origin'], 
   sent_at: at,
   read_by: [],
   read_at: null,
+  noticed_as: null,
   origin,
   origin_words: words,
 });

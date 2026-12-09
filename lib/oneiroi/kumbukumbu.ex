@@ -1552,7 +1552,7 @@ defmodule Oneiroi.Kumbukumbu do
   @doc "What a viewer may see of a letter (kumbukumbu#93): `:whole` or `:envelope`; the one rule every read route asks."
   defexport(letter_view(letter, viewer), do: Memories.letter_view(letter, viewer))
 
-  @doc "The letter as a viewer may have it (kumbukumbu#93): whole, or its envelope (from, to, when) with no words or read state."
+  @doc "The letter as a viewer may have it (kumbukumbu#93): whole, or its envelope (from, to, when) with no words, read state or notice number (kumbukumbu#144)."
   defexport(letter_for(letter, viewer), do: Memories.letter_for(letter, viewer))
 
   @doc """

@@ -179,12 +179,19 @@ defmodule Oneiroi.Kumbukumbu.WorkLettersTest do
     assert note.content =~ "##{arrived} from your housemate"
     assert note.content =~ "task #27, activity 27.1"
 
-    # A letter from her chat to the title while no run of it is live goes
-    # to her chat as well, citing it.
-    late = send(ctx, ctx.chat, "Work · #27", "one more thing")
+    # A letter from her chat to the title while no run of it is live would
+    # come back to the chat itself: refused at send (kumbukumbu#145).
+    before = length(Kumbukumbu.letters(ctx.id))
 
-    assert %{to_name: "Oneiroi chat", meant_for: %{"task" => 27, "act" => "27.1"}} =
-             letter(ctx, late)
+    assert {:error, %{kind: :kumbukumbu_letter_run_ended}} =
+             Kumbukumbu.send_letter(
+               ctx.id,
+               ctx.chat,
+               %{to: "Work · #27", text: "one more thing"},
+               ctx.her
+             )
+
+    assert length(Kumbukumbu.letters(ctx.id)) == before
 
     # 27.1 reopened: a new run of it, titled the same, is a new key.
     again = run!(ctx, 27, "27.1")

@@ -1,0 +1,122 @@
+# A merge into `staging` can leave another open PR into `staging`
+# conflicting. This marks each such PR with the `merge-conflict` label
+# and one comment; a Claude Code session subscribed to the PR's activity
+# wakes on the comment and resolves it. The standing rule, which the
+# comment states: change the unmerged PR, never the merged work.
+#
+# One comment per conflict episode: a PR already labelled gets nothing
+# more, and the label comes off (silently) once the PR merges cleanly
+# again, so the next conflict comments afresh. No @-mention anywhere: a
+# bare one could summon an app.
+#
+# The label also comes off when the fix lands: a push to a labelled PR's
+# own branch checks that PR alone, and that run only ever removes the
+# label (a conflict is announced by a staging push, never by the PR's).
+#
+# GitHub starts no workflow run from a push made with GITHUB_TOKEN, so a
+# merge made by a workflow under that token is caught by the next push
+# or a manual dispatch.
+name: conflict-alert
+
+on:
+  push:
+    branches: [staging]
+  pull_request:
+    branches: [staging]
+    types: [synchronize, reopened]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+
+# Queued, never parallel: two runs reading the same unlabelled PR would
+# both comment.
+concurrency:
+  group: conflict-alert
+  cancel-in-progress: false
+
+jobs:
+  alert:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      SHA: ${{ github.sha }}
+      LABEL: merge-conflict
+    steps:
+      - name: Clear the label from this PR once it merges cleanly
+        if: github.event_name == 'pull_request'
+        env:
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+
+          # GitHub computes `mergeable` lazily after a push: poll until
+          # it is known, under a two-minute budget.
+          deadline=$((SECONDS + 120))
+          while :; do
+            read -r state labelled < <(gh pr view "$PR" --json mergeable,labels \
+              --jq "\"\(.mergeable) \(any(.labels[]; .name == \"$LABEL\"))\"")
+            if [ "$state" != UNKNOWN ] || [ "$SECONDS" -ge "$deadline" ]; then break; fi
+            sleep 5
+          done
+
+          if [ "$state:$labelled" = MERGEABLE:true ]; then
+            gh api -X DELETE "repos/$GH_REPO/issues/$PR/labels/$LABEL" --silent
+            echo "#$PR: mergeable again, label removed"
+          else
+            echo "#$PR: $state (labelled: $labelled), nothing to do"
+          fi
+
+      - name: Label and comment on PRs into staging that now conflict
+        if: github.event_name != 'pull_request'
+        run: |
+          set -euo pipefail
+
+          merged=$(gh api "repos/$GH_REPO/commits/$SHA/pulls" \
+            --jq '[.[] | select(.merged_at != null and .base.ref == "staging")][0].number // empty')
+          landed="Commit $SHA just landed on \`staging\`"
+          [ -n "$merged" ] && landed="$landed (PR #$merged)"
+
+          gh label create "$LABEL" --force --color B60205 \
+            --description "Conflicts with staging; resolve in this PR, never in the merged work"
+
+          body=$(cat <<EOF
+          **Merge conflict with \`staging\`.** $landed, and this pull request no longer merges cleanly.
+
+          Resolve by merging \`staging\` into this branch and adjusting this PR's work (decision numbers, text, code) to fit what has merged; never change the merged work.
+
+          The \`$LABEL\` label comes off by itself once this PR merges cleanly again.
+          EOF
+          )
+
+          # Same-repo PRs only; drafts included.
+          prs=$(gh pr list --base staging --state open --limit 200 \
+            --json number,isCrossRepository --jq '.[] | select(.isCrossRepository | not) | .number')
+
+          # GitHub computes `mergeable` lazily: poll each PR until it is
+          # known, under one two-minute budget for the whole run.
+          deadline=$((SECONDS + 120))
+          for n in $prs; do
+            while :; do
+              read -r state labelled < <(gh pr view "$n" --json mergeable,labels \
+                --jq "\"\(.mergeable) \(any(.labels[]; .name == \"$LABEL\"))\"")
+              if [ "$state" != UNKNOWN ] || [ "$SECONDS" -ge "$deadline" ]; then break; fi
+              sleep 5
+            done
+
+            case "$state:$labelled" in
+              CONFLICTING:false)
+                gh pr edit "$n" --add-label "$LABEL"
+                gh pr comment "$n" --body "$body"
+                echo "#$n: conflicting, labelled and commented" ;;
+              MERGEABLE:true)
+                gh pr edit "$n" --remove-label "$LABEL"
+                echo "#$n: mergeable again, label removed" ;;
+              *)
+                echo "#$n: $state (labelled: $labelled), nothing to do" ;;
+            esac
+          done

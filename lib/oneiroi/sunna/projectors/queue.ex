@@ -463,8 +463,78 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
         updated_at: e.at
       ]
     )
+    |> kept(e, returned)
     |> refresh(e.id, e.task, e.at)
   end)
+
+  # The refusal's line naming the questions it kept (sunna#195): every
+  # finished question in the layers it sent back, after its target's, that
+  # is not on its returned list. Read off the rows as they stand, so a
+  # refusal recorded before #195, whose list held them, names none.
+  defp kept(multi, e, returned) do
+    Multi.run(multi, {:kept, e.act}, fn repo, _ ->
+      case kept_questions(repo, e, returned) do
+        [] ->
+          {:ok, nil}
+
+        kept ->
+          words = Enum.map_join(kept, ", ", &"#{&1.act_id} #{kept_word(&1.status)}")
+
+          repo.insert(%S.History{
+            household_id: e.id,
+            act_id: e.act,
+            task: e.task,
+            what: "kept",
+            note: words,
+            actor_kind: kind(e.actor),
+            actor_id: actor_id(e.actor),
+            at: e.at
+          })
+      end
+    end)
+  end
+
+  defp kept_questions(repo, e, returned) do
+    case kept_range(repo, e) do
+      {from, to} -> finished_questions(repo, e, from, to, returned)
+      nil -> []
+    end
+  end
+
+  # The layers a refusal sent back: after its target's, to its own.
+  defp kept_range(repo, e) do
+    layers =
+      repo.all(
+        # oneiroi:allow projector_scope: the household's id is unique across the store, and every row is within it
+        from(a in S.Activity,
+          where: a.household_id == ^e.id and a.task == ^e.task,
+          where: a.act_id in ^[e.act, e.return_to || ""],
+          select: {a.act_id, a.layer}
+        )
+      )
+      |> Map.new()
+
+    with from when is_integer(from) <- layers[e.return_to],
+         to when is_integer(to) and from < to <- layers[e.act],
+         do: {from, to},
+         else: (_none -> nil)
+  end
+
+  defp finished_questions(repo, e, from, to, returned) do
+    repo.all(
+      # oneiroi:allow projector_scope: the household's id is unique across the store, and every row is within it
+      from(a in S.Activity,
+        where: a.household_id == ^e.id and a.task == ^e.task and a.type == "question",
+        where: a.layer > ^from and a.layer <= ^to,
+        where: a.status in ["done", "skipped"] and a.act_id not in ^returned,
+        order_by: [a.layer, a.position],
+        select: %{act_id: a.act_id, status: a.status}
+      )
+    )
+  end
+
+  defp kept_word("done"), do: "answered"
+  defp kept_word(status), do: status
 
   # A question beside the step that asks it (sunna#157), in that step's
   # layer after its last activity; the asking step's record says it was

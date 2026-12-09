@@ -27,6 +27,7 @@ defmodule Oneiroi.Sunna.WakeRoutes do
   alias Oneiroi.Sunna.WakeCall
   alias Oneiroi.Sunna.Wakes
   alias Oneiroi.Sunna.WorkLetters
+  alias Oneiroi.Sunna.WorkLoop
 
   @doc """
   Wakes the Oneiroi chat for the letters another of the resident's
@@ -52,12 +53,19 @@ defmodule Oneiroi.Sunna.WakeRoutes do
          # any the fallback left held excluded (sunna#168): the note, the
          # reply target and the seal are read over it alone.
          _ <- Wakes.run(resident_id, "letter", letter_causes(numbers)),
-         target = reply_target(resident_id, letters, numbers),
+         # Decided once, here (sunna#185): a replay of the same sends,
+         # ends and ticks gives the same target.
+         answerable = answerable(resident_id, letters, numbers),
+         target = reply_target(resident_id, answerable),
          since = Clock.now(),
          # An answer that outlasts the wait answers the letter when its
          # turn ends (brain#166), by the same rule.
          {:ok, answer} <-
-           WakeCall.wake(resident_id, key, letters_note(letters, numbers, target), :chat,
+           WakeCall.wake(
+             resident_id,
+             key,
+             letters_note(letters, numbers, answerable, target),
+             :chat,
              sealed: sealed_parties(letters, numbers),
              late: &answer_letters(resident_id, key, target, &1, since)
            ) do
@@ -267,7 +275,7 @@ defmodule Oneiroi.Sunna.WakeRoutes do
   # is what her answer replies to. Letters of several threads, or from the
   # house, the platform or her witness (who is in this chat already), are
   # answered by her own letter_send or here.
-  defp reply_target(resident_id, letters, numbers) do
+  defp answerable(resident_id, letters, numbers) do
     all = Map.new(Kumbukumbu.letters(resident_id), &{&1.number, &1})
     woke = Enum.filter(letters, &(&1.number in numbers))
     roots = woke |> Enum.map(&thread_root(&1, all)) |> Enum.uniq()
@@ -281,6 +289,23 @@ defmodule Oneiroi.Sunna.WakeRoutes do
       _no_single_answerable_thread -> nil
     end
   end
+
+  # The reply target (sunna#74, as sunna#185 amends it): the answerable
+  # letter, unless a work run sent it and that run has ended, read
+  # against her live runs as the port kumbukumbu#136's routing reads
+  # answers them (`KUMBUKUMBU_WORK_RUNS`, `Oneiroi.Sunna.work_runs/1`),
+  # from its service module: a call to the export from inside is a cycle.
+  # A paused or quiet-held run is live. A letter with no run recorded,
+  # from any other sender or written before runs were recorded, is a
+  # target as before.
+  defp reply_target(_resident_id, nil), do: nil
+
+  defp reply_target(resident_id, %{letter: %{run: %{"key" => key}}} = answerable)
+       when is_binary(key) do
+    if Enum.any?(WorkLoop.runs(resident_id), &(&1.key == key)), do: answerable
+  end
+
+  defp reply_target(_resident_id, answerable), do: answerable
 
   defp thread_root(%{in_reply_to: n} = l, all) when is_integer(n) do
     case Map.get(all, n) do
@@ -408,8 +433,13 @@ defmodule Oneiroi.Sunna.WakeRoutes do
 
     # Her words ride along, with their labels (kumbukumbu#134); words too
     # long for a letter (the likeliest refusal) would sink it too, so then
-    # it names where they are kept.
-    provenance = Map.take(words, [:turn_ref, :labels])
+    # it names where they are kept. A reply refused because its run had
+    # ended (kumbukumbu#145) comes back quiet (sunna#185): her own words
+    # would otherwise wake her. Every other refusal wakes as it did.
+    provenance =
+      words
+      |> Map.take([:turn_ref, :labels])
+      |> Map.merge(quiet_return(error))
 
     with {:error, _} <-
            Kumbukumbu.letter_to_session(
@@ -430,8 +460,21 @@ defmodule Oneiroi.Sunna.WakeRoutes do
            )
   end
 
-  defp letters_note(letters, numbers, target),
-    do: letters_note(letters, numbers) <> reply_line(target)
+  defp quiet_return(%{kind: :kumbukumbu_letter_run_ended}), do: %{quiet: true}
+  defp quiet_return(_error), do: %{}
+
+  defp letters_note(letters, numbers, answerable, target),
+    do: letters_note(letters, numbers) <> reply_line(target) <> ended_line(answerable, target)
+
+  # The letter whose run has ended (sunna#185): named, with no reply line
+  # and no promise of a send.
+  defp ended_line(%{letter: l}, nil) do
+    {_kind, from} = Kumbukumbu.letter_origin(l)
+
+    "\n\nLetter ##{l.number} (from #{from}) came from a work run that has ended: your answer stays in this chat, and nothing you say here is sent to it."
+  end
+
+  defp ended_line(_answerable, _target), do: ""
 
   defp reply_line(nil), do: ""
 

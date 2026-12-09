@@ -79,7 +79,16 @@ defmodule Oneiroi.Sunna.WorkWorker do
   def enqueue_activity_wrap(resident_id, run_id, h, task, act),
     do: activity_job(resident_id, run_id, h, task, act, "wrap")
 
-  defp activity_job(resident_id, run_id, h, task, act, turn) do
+  @doc """
+  Enqueues a paused run's held step at its resume (sunna#165): turn `n`
+  or `"wrap"`. The step's own job ran while the run was paused, recorded
+  the hold and completed, so only a job still waiting is the same step:
+  a completed hold never stands in for the turn it held.
+  """
+  def enqueue_held(resident_id, run_id, %{household: h, task: task, act: act}, turn),
+    do: activity_job(resident_id, run_id, h, task, act, turn, states: [:available, :scheduled])
+
+  defp activity_job(resident_id, run_id, h, task, act, turn, unique \\ []) do
     Jobs.enqueue(
       __MODULE__,
       %{
@@ -93,7 +102,7 @@ defmodule Oneiroi.Sunna.WorkWorker do
         "act" => act,
         "turn" => turn
       },
-      unique: [period: :infinity, keys: [:run_id, :turn]]
+      unique: [period: :infinity, keys: [:run_id, :turn]] ++ unique
     )
   end
 end

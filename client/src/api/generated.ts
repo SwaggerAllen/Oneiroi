@@ -280,11 +280,13 @@ export interface HerConsent {
   yes: boolean;
 }
 
-/** A house letter (kumbukumbu#44): the work log between Lily's conversations, addressed by name; `read_by` names the conversations that read it. */
+/** A house letter (kumbukumbu#44): the work log between Lily's conversations, addressed by name; `read_by` names the conversations that read it; `noticed_as` is the number of the notice that reported it as a late answer to an ended run (kumbukumbu#144). */
 export interface HouseLetter {
   from: string;
   in_reply_to: number | null;
   keepsake: string | null;
+  /** The number of the notice that reported this late answer to an ended run, derived on each read from the notices; null before the notice, for every other letter and on a sealed letter's envelope (kumbukumbu#144). */
+  noticed_as: number | null;
   number: number;
   /** Who it is from, said plainly (kumbukumbu#76). */
   origin: 'own' | 'witness' | 'housemate' | 'house' | 'platform';
