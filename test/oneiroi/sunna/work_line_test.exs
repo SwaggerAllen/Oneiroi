@@ -9,6 +9,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
   `work_list`.
   """
   use Oneiroi.DataCase, async: true
+  use Oban.Testing, repo: Oneiroi.Repo
 
   import Ecto.Query, only: [from: 2]
 
@@ -109,6 +110,32 @@ defmodule Oneiroi.Sunna.WorkLineTest do
   defp clear_jobs do
     Oneiroi.Scope.platform(fn ->
       Oneiroi.Repo.delete_all(from(j in Oban.Job, where: j.worker == "Oneiroi.Sunna.WorkWorker"))
+    end)
+  end
+
+  # A run's step's jobs, oldest first, with their states: a job names its
+  # run by its run id (sunna#188).
+  defp step_jobs(run_id, turn) do
+    Oneiroi.Scope.platform(fn ->
+      Oneiroi.Repo.all(
+        from(j in Oban.Job,
+          where: j.worker == "Oneiroi.Sunna.WorkWorker",
+          order_by: j.id,
+          select: %{id: j.id, state: j.state, args: j.args}
+        )
+      )
+    end)
+    |> Enum.filter(&(&1.args["run_id"] == run_id and &1.args["turn"] == turn))
+  end
+
+  # What Oban does with a job whose run returned `:ok`.
+  defp complete_jobs(jobs) do
+    ids = Enum.map(jobs, & &1.id)
+
+    Oneiroi.Scope.platform(fn ->
+      Oneiroi.Repo.update_all(from(j in Oban.Job, where: j.id in ^ids),
+        set: [state: "completed", completed_at: DateTime.utc_now()]
+      )
     end)
   end
 
@@ -969,6 +996,52 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     # Its stale clock started again at the resume.
     refute WorkLoop.due?(ctx.id) and match?(:stalled, WorkLoop.check(ctx.id))
     assert %{key: ^kb} = run_of(ctx.id, b)
+  end
+
+  # Example 10 as Oban runs it: B's turn job, due in the pause, records the
+  # hold and completes; the resume's job for that turn is a new one, never
+  # the completed job standing in for it, and it runs the turn.
+  test "a held turn whose job completed in the pause is queued again at the resume, and runs",
+       ctx do
+    parallel!(ctx, 2)
+    m = task!(ctx, "second")
+    a = ctx.act
+    b = "#{m}.1"
+    assert {:started, [^a, ^b]} = WorkLoop.check(ctx.id)
+    %{key: ka} = run_of(ctx.id, a)
+    %{key: kb, run_id: rb} = run_of(ctx.id, b)
+
+    Fake.script(fn _ -> {:ok, "Too much. OUROBOROS"} end, for: ctx.id)
+    assert :ok = WorkLoop.activity_turn(ctx.id, ka, ctx.h, ctx.n, a, 1)
+    assert [%{key: ^kb, state: :paused}] = runs(ctx.id)
+
+    flush()
+    assert [%{state: "available"} = held] = step_jobs(rb, 1)
+    assert :ok = WorkLoop.activity_turn(ctx.id, kb, ctx.h, m, b, 1)
+    refute_received {:asked, _}
+    {1, _} = complete_jobs([held])
+
+    assert :ok = Sunna.work_resume(ctx.id, "go on", ctx.andrew)
+    assert [%{key: ^kb, state: :running}] = runs(ctx.id)
+    assert [%{state: "completed"}, %{state: "available"} = resumed] = step_jobs(rb, 1)
+
+    # A second resume, or any later enqueue of the step, is the same job.
+    assert {:ok, %{conflict?: true}} = WorkWorker.enqueue_held(ctx.id, rb, run_of(ctx.id, b), 1)
+
+    test = self()
+
+    Fake.script(
+      fn request ->
+        send(test, {:asked, request.messages})
+        {:ok, "Where it stands: still drafting."}
+      end,
+      for: ctx.id
+    )
+
+    assert :ok = perform_job(WorkWorker, resumed.args)
+    Process.delete(:oneiroi_scope)
+    assert_received {:asked, _}
+    assert %{key: ^kb, turn: 1} = run_of(ctx.id, b)
   end
 
   # Example 26, with brain#167's entry and its pushes.
