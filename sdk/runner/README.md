@@ -1,7 +1,8 @@
 # The runner
 
 A resident's turns, run on her witness's machine through the witness's
-own subscription (dioscuri#12, brain#154 to #160). The daemon is
+own subscription (dioscuri#12, brain#154 to #160), several at once
+(brain#171 to #173). The daemon is
 `bin/runner.sh` (bash, curl and jq, like the reader) and its installer
 `install.sh`; the routes' shapes are `OneiroiWeb.RunnerJSON`, served in
 `/v1/openapi.json`. Its test (`sdk/test/oneiroi/sdk/runner_test.exs`)
@@ -15,6 +16,25 @@ bash <(curl -fsSL <oneiroi>/setup.sh) runner --slug <slug> --resident <id>
 CLAUDE_CONFIG_DIR=~/.claude-<slug>-runner claude /login    # once: the subscription her turns use
 launchctl load -w ~/Library/LaunchAgents/io.oneiroi.runner.<slug>.plist
 ```
+
+That is the Mac. **Under WSL2 on Windows** (dioscuri#13, dioscuri#14;
+built, not yet run on a real WSL2 machine), the same first two lines,
+then the systemd user unit it writes under `~/.config/systemd/user` (or
+`ONEIROI_JOB_DIR`) in place of the plist:
+
+```
+systemctl --user daemon-reload
+systemctl --user enable --now oneiroi-runner-<slug>.service
+```
+
+Setup says which platform it found; the installer writes the job, on
+either machine to `ONEIROI_JOB_DIR` when it is set (else
+`ONEIROI_LAUNCH_AGENTS`, as before), and starts nothing; under WSL2 it needs systemd on in the distro (`[boot]
+systemd=true` in `/etc/wsl.conf`) and refuses without a user session.
+The runner runs only while WSL is up, and without an open shell only
+after `loginctl enable-linger`. Keeping WSL up when you are not using
+it is a Windows setting (a Task Scheduler entry starting `wsl.exe` at
+logon is one way); nothing here sets it up.
 
 The token is asked for without echo (or `ONEIROI_TOKEN`). The log is
 `~/.oneiroi/runners/<slug>/log/runner.log`; `runner.sh once` runs one
@@ -30,13 +50,36 @@ heartbeats.
 
 ## Contract
 
-**One daemon per resident**, a launchd job (`KeepAlive`) under her slug,
+**One daemon per resident**, a launchd job (`KeepAlive`) under her slug
+(under WSL2 a systemd user service restarted always, 30 seconds after
+it stops, dioscuri#14),
 installed by `setup.sh runner --slug <slug> --resident <id>` beside
 `writer` and `reader` (dioscuri#8). It holds her `runner` token
 (brain#155) in its own configuration, read by the daemon, never put
 where the model can read it.
 
-**The loop.**
+**The loop.** It runs up to `slots` of her turns at once (brain#171):
+the number the last heartbeat's answer named, which is her work line's
+places (sunna#162) and one more for her chat, never above the
+platform's `BRAIN_RUNNER_SLOTS_MAX`. Until it hears a number, and from a
+platform that names none, it runs one. While fewer than `slots` run, it
+asks for the next turn, and runs each turn it is leased in the
+background, through the steps below, each with its own folder, its own
+heartbeat and its own status posts; with every slot busy it looks every
+`ONEIROI_RUNNER_TICK` seconds (2) for one that ended, heartbeating on the
+named cadence. A lower number ends no running turn: it takes no new one
+until enough have ended. The platform holds it to the number too: a poll
+past it is leased nothing until a turn ends (brain#173). What the turns
+share in the daemon's state folder (the last heartbeat's answer, a rate
+limit's reset) is replaced whole by a rename, never written in place.
+
+**A daemon from before slots** reads no number and runs one turn at a
+time, as it always did, and the platform still serves it. To run her
+turns in parallel, the daemon on the witness's machine must be
+reinstalled (from Settings, or the kit refreshed): `setup.sh runner`
+again, which keeps the token and the configuration.
+
+For each turn:
 
 1. `GET /v1/residents/:id/runner/next?wait=<seconds>` until it answers
    a `RunnerTurn` (204: ask again).
@@ -75,7 +118,7 @@ claude -p \
   --system-prompt-file <file holding system> \
   --model <backend_model> \
   --output-format stream-json --verbose --include-partial-messages \
-  --strict-mcp-config --mcp-config ~/.config/oneiroi/runners/<slug>/mcp.json \
+  --strict-mcp-config --mcp-config <the turn's folder>/mcp.json \
   --setting-sources user \
   --no-session-persistence \
   --permission-mode dontAsk \
@@ -93,8 +136,18 @@ fresh). The MCP config holding the token sits in her settings folder,
 `0600`, outside the folder the run works in, and every tool that reads
 a file is denied the run.
 
-Every MCP tool call carries the `turn_ref` as `turn` (kumbukumbu#41);
-the context tells her so, as it does for any adapter turn.
+**Each run's own MCP config** (brain#172): a copy of `mcp.json` in the
+turn's own folder (a temporary folder only the runner's user reads,
+outside the work folder, removed with the turn), its server sending one
+header more, `X-Oneiroi-Turn: <turn_ref>`. The platform puts every tool
+call carrying it on that turn, whatever the model passes, so runs side
+by side never trade calls; a header naming a turn this runner does not
+hold is refused by name and kept on no turn. Without the header (a
+daemon from before it) a call lands on the turn its `turn` argument
+names (kumbukumbu#41; the context tells her so, as it does for any
+adapter turn), else the runner's newest held turn. Runs side by side
+share the empty work folder and the runner's Claude Code configuration:
+no run may touch a file, and the sign-in is one.
 
 **The safe word.** When `OUROBOROS` appears in capitals in her streamed
 words, the daemon kills the run at once and completes with her words

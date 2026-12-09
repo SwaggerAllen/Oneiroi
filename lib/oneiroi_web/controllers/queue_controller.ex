@@ -31,7 +31,7 @@ defmodule OneiroiWeb.QueueController do
 
   operation(:show,
     summary:
-      "The house queue's overview: whether it is paused, the members as the queue names them, the projects, the templates (and the starters the platform ships), and the tasks open first",
+      "The house queue's overview: whether it is paused, the household's M and its bounds (sunna#179; null on a succession workspace's queue), the members as the queue names them, the projects, the templates (and the starters the platform ships), and the tasks open first",
     responses: [
       ok:
         {"the queue", "application/json",
@@ -39,7 +39,7 @@ defmodule OneiroiWeb.QueueController do
     ]
   )
 
-  def show(conn, _params) do
+  def show(conn, params) do
     h = conn.assigns.household_id
     state = Sunna.queue_state(h)
 
@@ -49,6 +49,9 @@ defmodule OneiroiWeb.QueueController do
       # The house queue's one switch (sunna#94).
       paused: state.paused == true,
       paused_at: state.paused_at,
+      # The household's M (sunna#179), set on its Work screen; a succession
+      # workspace's queue, under a resident's path, has none.
+      parallel: if(Map.has_key?(params, "id"), do: nil, else: Sunna.work_household_parallel(h)),
       members: Sunna.queue_members(h),
       projects: Enum.map(Sunna.queue_projects(h), &project/1),
       templates: Enum.map(Sunna.queue_templates(h), &template/1),
@@ -68,7 +71,7 @@ defmodule OneiroiWeb.QueueController do
 
   operation(:waiting,
     summary:
-      "Waiting on me (§2.2): who's ready and active activities, reviews among them, in the one order (sunna#143) with each one's place in words; those ready in a closed backlog entry, not scheduled; the later ones, those of a task waiting on another (sunna#144) and the blocked ones; and the tasks who owns with their next action. `who` defaults to the caller",
+      "Waiting on me (§2.2, sunna#191): `now`, what needs who's decision or action now, the only group counted (open questions they answer, their ready or active steps in an open layer, a review only while it can be decided, a resident's Claude Code's counting as hers); `later`, what comes to them later, each `until` what opens it (later layers, a task waiting on another, sunna#144, and the blocked, failed and those waiting on a merge or a release). Kept until the screens move over: who's own ready and active activities in the one order (sunna#143), those ready in a closed backlog entry, not scheduled, and the tasks who owns with their next action. `who` defaults to the caller",
     parameters: [who: [in: :query, type: :string]],
     responses: [
       ok:
@@ -83,20 +86,23 @@ defmodule OneiroiWeb.QueueController do
 
     json(conn, %{
       who: who,
+      now: w.now,
+      later: w.later,
       ready: w.ready,
       not_scheduled: w.not_scheduled,
-      later: w.later,
       owned: Enum.map(w.owned, &%{task: task(&1.task, %{}), next: activity(&1.next)})
     })
   end
 
   operation(:activities,
     summary:
-      "Activities by filter (§2.1): `who` (an assignee, anyone, unknown), `view` (comma-separated: ready, waiting, active, blocked, failed, done, skipped), `project`; each with its task and, when blocked on a task, that task's title, next action and whose it is",
+      "Activities by filter (§2.1): `who` (an assignee, anyone, unknown), `view` (comma-separated: ready, waiting, active, blocked, failed, done, skipped), `project`, `type` (an activity type) and `task` (a number); each with its task and, when blocked on a task, that task's title, next action and whose it is. Work's Questions (client#34) is `type=question`: open is `view=ready,active`, answered `view=done`, each with `answered_at`, oldest ready first",
     parameters: [
       who: [in: :query, type: :string],
       view: [in: :query, type: :string],
-      project: [in: :query, type: :string]
+      project: [in: :query, type: :string],
+      type: [in: :query, type: :string],
+      task: [in: :query, type: :integer]
     ],
     responses: [
       ok:
@@ -117,14 +123,35 @@ defmodule OneiroiWeb.QueueController do
       Sunna.queue_activities(conn.assigns.household_id, %{
         who: blank(params["who"]),
         views: views,
-        project: blank(params["project"])
+        project: blank(params["project"]),
+        type: blank(params["type"]),
+        task: int(params["task"])
       })
     )
   end
 
+  operation(:records,
+    summary:
+      "Work's Records (client#35): each task's records grouped (proposal, the `design` slot; review evidence, each review's decisions at the pins they decided on; pr, the `pr` slot; supporting, sources and the rest), each led by its operative pin (an approved proposal's frozen pin, sunna#152; else the pin its open or latest decided step points at; else its current one) with the earlier pins superseded beneath. `task` scopes to one task, `who` to the records a member's ready or active open-layer steps are on (a resident's Claude Code's counting as hers); the two combine. `may_move`: the caller may add, change and detach the task's documents (sunna#91)",
+    parameters: [
+      task: [in: :query, type: :integer],
+      who: [in: :query, type: :string]
+    ],
+    responses: [
+      ok:
+        {"the records", "application/json",
+         %Reference{"$ref": "#/components/schemas/QueueRecords"}}
+    ]
+  )
+
+  def records(conn, params) do
+    filter = %{task: int(params["task"]), who: blank(params["who"])}
+    json(conn, %{tasks: Sunna.queue_records(conn.assigns.household_id, filter, actor(conn))})
+  end
+
   operation(:task_page,
     summary:
-      "One task's page (§2.4): the task, its layers of activities in order, what waits on it, and its history",
+      "One task's page (§2.4): the task, its layers of activities in order, what waits on it, its history, and the counts its links carry (client#36)",
     parameters: [number: [in: :path, type: :integer]],
     responses: [
       ok:
@@ -150,8 +177,32 @@ defmodule OneiroiWeb.QueueController do
           waiting_tasks: Enum.map(page.waiting_tasks, &Map.take(&1, [:number, :title, :reason])),
           frozen: page.frozen,
           successors: page.successors,
-          history: Enum.map(page.history, &history/1)
+          history: Enum.map(page.history, &history/1),
+          waivers: page.waivers,
+          counts: %{
+            # The viewer's unread in the task's threads (seshat#128, #129)
+            # is Seshat's, read here since Sunna cannot call Seshat.
+            chat_unread: chat_unread(conn, page.task.number),
+            open_questions: page.open_questions
+          },
+          thread: Seshat.task_thread_path(page.task.number)
         })
+    end
+  end
+
+  # The viewer's unread in a task's thread and its work document
+  # threads (client#36); 0 where the house has no threads to read.
+  defp chat_unread(conn, number) do
+    case Seshat.household_work_threads(actor(conn), %{task: number}) do
+      {:ok, %{tasks: tasks}} ->
+        tasks
+        |> Enum.filter(&(&1.number == number))
+        |> Enum.flat_map(&[&1.thread | &1.doc_threads])
+        |> Enum.map(&(&1.unread || 0))
+        |> Enum.sum()
+
+      _ ->
+        0
     end
   end
 
@@ -237,7 +288,7 @@ defmodule OneiroiWeb.QueueController do
 
   operation(:move,
     summary:
-      "Moves an activity: take, finish (note, result: an implement's pull request is attached to the merge review after it, sunna#141), skip (note), block (reason: a stuck step; a task waits on a task by its own wait, sunna#145), reopen (note), own_layer (note: the activity into a new layer of its own directly after it, sunna#131), hand_off (note: a resident's Claude Code activity handed to it, by her or a witness, sunna#117), fail (reason), attach_pr (artifact: a pull request's citation, github:pr/<n> or its address, onto a review whose approval lets a merge, sunna#139), runs_back (note: the witness gives a resident's activity its runs back, sunna#106), assign (assignee, note), or decide a review (outcome approved, changes or declined; pin, return_to, withhold, note)",
+      "Moves an activity: take, finish (note, result: an implement's pull request is attached to the merge review after it, sunna#141), skip (note), block (reason: a stuck step; a task waits on a task by its own wait, sunna#145), reopen (note), unwaive (note: the reviewer's waiver taken back, her standing waiver on the task withdrawn and a review she waived open again, sunna#184), own_layer (note: the activity into a new layer of its own directly after it, sunna#131), hand_off (note: a resident's Claude Code activity handed to it, by her or a witness, sunna#117), fail (reason), attach_pr (artifact: a pull request's citation, github:pr/<n> or its address, onto a review whose approval lets a merge, sunna#139), runs_back (note: the witness gives a resident's activity its runs back, sunna#106), assign (assignee, note), or decide a review (outcome approved, changes, declined or waived, sunna#180, a review still pending waived ahead, sunna#184; pin, return_to, withhold, note, the note optional for a waiver; waive_rest with approved or waived, sunna#181)",
     parameters: [
       number: [in: :path, type: :integer],
       act: [in: :path, type: :string],
@@ -376,6 +427,47 @@ defmodule OneiroiWeb.QueueController do
       done(
         conn,
         Sunna.queue_note_task(conn.assigns.household_id, int(number), p["note"], actor(conn))
+      )
+
+  operation(:stand_waiver,
+    summary:
+      "Waive all my reviews on a task (sunna#184): the caller's standing waiver set from the task, every review of hers live now waived and each later one as it becomes ready; note optional",
+    parameters: [number: [in: :path, type: :integer]],
+    request_body: {"the note", "application/json", %Schema{type: :object}},
+    responses: [ok: {"done", "application/json", %Schema{type: :object}}]
+  )
+
+  def stand_waiver(conn, %{"number" => number} = p),
+    do:
+      done(
+        conn,
+        Sunna.queue_stand_waiver(
+          conn.assigns.household_id,
+          int(number),
+          blank(p["note"]),
+          actor(conn)
+        )
+      )
+
+  operation(:withdraw_waiver,
+    summary:
+      "Unwaive all (sunna#184): the caller's standing waiver on a task withdrawn; reviews already waived stay waived, each unwaived on its own; note optional",
+    parameters: [number: [in: :path, type: :integer]],
+    request_body: {"the note", "application/json", %Schema{type: :object}},
+    responses: [ok: {"done", "application/json", %Schema{type: :object}}]
+  )
+
+  def withdraw_waiver(conn, %{"number" => number} = p),
+    do:
+      done(
+        conn,
+        Sunna.queue_withdraw_waiver(
+          conn.assigns.household_id,
+          int(number),
+          nil,
+          blank(p["note"]),
+          actor(conn)
+        )
       )
 
   operation(:drop,
@@ -545,6 +637,11 @@ defmodule OneiroiWeb.QueueController do
 
   defp apply_move("reopen", p, {h, n, act}, a), do: Sunna.queue_reopen(h, n, act, p["note"], a)
 
+  # A waiver taken back (sunna#184): her standing waiver withdrawn, and
+  # the review open again when she had waived it.
+  defp apply_move("unwaive", p, {h, n, act}, a),
+    do: Sunna.queue_withdraw_waiver(h, n, act, blank(p["note"]), a)
+
   defp apply_move("own_layer", p, {h, n, act}, a),
     do: Sunna.queue_own_layer(h, n, act, p["note"], a)
 
@@ -576,6 +673,7 @@ defmodule OneiroiWeb.QueueController do
         pin: blank(p["pin"]),
         return_to: blank(p["return_to"]),
         withhold: p["withhold"] == true,
+        waive_rest: p["waive_rest"] == true,
         note: p["note"]
       },
       a
@@ -670,6 +768,9 @@ defmodule OneiroiWeb.QueueController do
         :handed_off,
         :awaiting_merge,
         :awaiting_release,
+        :waived_by,
+        :waived_from,
+        :merge_gate,
         :asks,
         :decision,
         :result,

@@ -17,6 +17,9 @@ import type {
   ThreadRound,
   SnapshotState,
   StepNoThread,
+  WorkParallel,
+  WorkQueue,
+  WorkRun,
 } from './generated';
 
 // A regression test's three texts, the body that writes or changes one.
@@ -74,7 +77,7 @@ export interface QueueEditFields {
   throwback: string | null;
 }
 
-export type QueueMove = 'take' | 'finish' | 'skip' | 'block' | 'reopen' | 'own_layer' | 'hand_off' | 'fail' | 'assign' | 'decide' | 'runs_back' | 'attach_pr' | 'route';
+export type QueueMove = 'take' | 'finish' | 'skip' | 'block' | 'reopen' | 'own_layer' | 'hand_off' | 'fail' | 'assign' | 'decide' | 'runs_back' | 'attach_pr' | 'route' | 'unwaive';
 
 // ---- Succession (janus#3 to #5, screen:next-succession) ----
 // The succession's answers are generated (apsu#49, OneiroiWeb.SuccessionJSON);
@@ -130,3 +133,29 @@ export type SendTo = 'all' | string;
 // ---- A resident's snapshot, and the platform's residents (client#25) ----
 // The server's schemas (agathos-daimon#70, #71, apsu#53), generated.
 export type SnapshotFound = SnapshotState;
+
+// ---- Her work line's parallel runs (house task #27: sunna#162, #165, #166, #169) ----
+// The server's schema carries them (`generated.ts`); these names stay
+// for the screens that read them.
+
+/** One live run on her line (sunna#169): oldest first; its run id is its conversation's key. */
+export type WorkLineRun = Omit<WorkRun, 'progress'> & { progress?: WorkRun['progress'] };
+
+/** How many runs her line may hold at once (sunna#162). */
+export type WorkLineParallel = WorkParallel;
+
+/** Her work line as `GET /v1/residents/:id/work` answers it; task 27's
+ * fields optional, since a server from before the deploy sends none and
+ * the line then reads its `running_*` fields (the oldest live run) alone. */
+export type WorkLine = Omit<WorkQueue, 'runs' | 'parallel' | 'money'> & {
+  runs?: WorkLineRun[];
+  parallel?: WorkParallel;
+  money?: WorkQueue['money'];
+};
+
+/** A run a stop paused, as the bell's work-stopped entry lists it (brain#167). */
+export interface PausedWorkRun {
+  task: number;
+  act: string;
+  title: string;
+}

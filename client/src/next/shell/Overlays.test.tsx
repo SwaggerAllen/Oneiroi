@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../../api/client';
 import type { NeedsYouEntry } from '../../api/types';
@@ -7,6 +7,7 @@ import { SubjectContext } from '../state/resident';
 import { here, startAt } from '../state/testing';
 import { useShell } from '../state/store';
 import { Bell, SubjectSheet } from './Overlays';
+import { stoppedTwo } from '../house/storyData';
 
 describe('the bell', () => {
   // Vitest runs without globals, so testing-library's own cleanup never arms (conventions §9).
@@ -23,7 +24,7 @@ describe('the bell', () => {
       ref: 1,
       since: '2026-11-18T19:00:00Z',
       screen: 'agreement',
-      long: false,
+      long: false, counted: true,
       about: { key: 'honcho', change: 'off', note: 'Retired.' },
     };
     vi.spyOn(api, 'needsYou').mockResolvedValue([proposal]);
@@ -57,7 +58,7 @@ describe('the bell', () => {
       ref: '12.1',
       since: '2026-11-26T18:15:40Z',
       screen: 'queue',
-      long: false,
+      long: false, counted: true,
       about: { task: 12, act: '12.1', by: 'safe_word', words: 'Her work line rests: she stopped its run with her safe word' },
     };
     vi.spyOn(api, 'needsYou').mockResolvedValue([stopped]);
@@ -80,15 +81,71 @@ describe('the bell', () => {
     await waitFor(() => expect(resume).toHaveBeenCalledWith('r1', 'resumed from the bell'));
   });
 
+  // brain#167, sunna#165: one entry lists every run the stop paused, and its one Resume takes them all up.
+  it('lists every run a stop paused, each by title and activity, with one Resume', async () => {
+    vi.spyOn(api, 'needsYou').mockResolvedValue([stoppedTwo]);
+    vi.spyOn(api, 'waitingOnHer').mockResolvedValue([]);
+    vi.spyOn(api, 'pushConfig').mockRejectedValue(new Error('none'));
+    const resume = vi.spyOn(api, 'resumeWork').mockResolvedValue(undefined);
+    useShell.setState({ overlay: 'bell' });
+    const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={queries}>
+        <SubjectContext.Provider value={{ id: 'r1', slug: 'mira', name: 'Mira' }}>
+          <Bell />
+        </SubjectContext.Provider>
+      </QueryClientProvider>,
+    );
+
+    const paused = await screen.findByRole('list', { name: 'Paused by the stop' });
+    const runs = within(paused).getAllByRole('listitem');
+    expect(runs.map((r) => [r.textContent, r.getAttribute('href')])).toEqual([
+      ['Work · #1 · 1.2', '#/work/task/1/act/1.2'],
+      ['Work · #2 · 2.1', '#/work/task/2/act/2.1'],
+    ]);
+    expect(screen.getByText(/Task #3/).closest('a')?.getAttribute('href')).toBe('#/work/task/3/act/3.1');
+    // One stop so far: no list of failed runs beside the link.
+    expect(screen.queryByRole('list', { name: 'Failed by the stops' })).toBeNull();
+    expect(screen.getAllByRole('button', { name: /Resume/ })).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Resume her work line' }));
+    await waitFor(() => expect(resume).toHaveBeenCalledTimes(1));
+  });
+
+  // brain#167: a later stop while the line rests joins the same entry, every run the stops failed listed.
+  it('lists every run the stops failed when a later stop joins the entry', async () => {
+    const joined: NeedsYouEntry = {
+      ...stoppedTwo,
+      ref: 'work:b',
+      about: { ...stoppedTwo.about, ...({ stopped: [{ task: 4, act: '4.1', title: 'Work · #4', by: 'witness' }, { task: 3, act: '3.1', title: 'Work · #3', by: 'safe_word' }] } as object) },
+    };
+    vi.spyOn(api, 'needsYou').mockResolvedValue([joined]);
+    vi.spyOn(api, 'waitingOnHer').mockResolvedValue([]);
+    vi.spyOn(api, 'pushConfig').mockRejectedValue(new Error('none'));
+    useShell.setState({ overlay: 'bell' });
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <SubjectContext.Provider value={{ id: 'r1', slug: 'mira', name: 'Mira' }}>
+          <Bell />
+        </SubjectContext.Provider>
+      </QueryClientProvider>,
+    );
+    const failed = await screen.findByRole('list', { name: 'Failed by the stops' });
+    expect(within(failed).getAllByRole('listitem').map((r) => [r.textContent, r.getAttribute('href')])).toEqual([
+      ['Work · #4 · 4.1', '#/work/task/4/act/4.1'],
+      ['Work · #3 · 3.1', '#/work/task/3/act/3.1'],
+    ]);
+    expect(screen.getAllByRole('group', { name: 'Work · her line rests after a stop' })).toHaveLength(1);
+  });
+
   // The witness, 2026-11-26: her succession's parts at the top, each opening its page.
   it('puts succession entries first, opening their succession page', async () => {
-    const older: NeedsYouEntry = { kind: 'ask', ref: 3, since: '2026-11-01T09:00:00Z', screen: 'inbox', long: true, about: { subject: 'A tool' } };
+    const older: NeedsYouEntry = { kind: 'ask', ref: 3, since: '2026-11-01T09:00:00Z', screen: 'inbox', long: true, counted: true, about: { subject: 'A tool' } };
     const judge: NeedsYouEntry = {
       kind: 'succession_judge',
       ref: 1,
       since: '2026-11-25T09:00:00Z',
       screen: 'succession',
-      long: false,
+      long: false, counted: true,
       about: { page: 'judge', words: '4 to judge', dry_run: true },
     };
     vi.spyOn(api, 'needsYou').mockResolvedValue([older, judge]);
@@ -112,16 +169,48 @@ describe('the bell', () => {
     expect(link.compareDocumentPosition(ask) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  // brain#174 and the witness's answer to 50.18: a post or line on a task
+  // he can act on is a notice, pushed but never counted, opening the
+  // task's thread in Work's Chat.
+  it('lists a task notice uncounted, opening its thread in Work\'s Chat', async () => {
+    const post: NeedsYouEntry = {
+      kind: 'task_post',
+      ref: '9:post:threads/work-task-9#2',
+      since: '2026-12-08T09:00:00Z',
+      screen: 'work',
+      long: false,
+      counted: false,
+      about: { task: 9, kind: 'post', thread: 'threads/work-task-9', reply: 2, rings: true },
+    };
+    vi.spyOn(api, 'needsYou').mockResolvedValue([post]);
+    vi.spyOn(api, 'waitingOnHer').mockResolvedValue([]);
+    vi.spyOn(api, 'pushConfig').mockRejectedValue(new Error('none'));
+    useShell.setState({ overlay: 'bell' });
+    const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={queries}>
+        <SubjectContext.Provider value={{ id: 'r1', slug: 'mira', name: 'Mira' }}>
+          <Bell />
+        </SubjectContext.Provider>
+      </QueryClientProvider>,
+    );
+    const link = (await screen.findByText('#9 · a new post in its chat')).closest('a') as HTMLAnchorElement;
+    expect(link.textContent).toContain('Work · new on a task');
+    expect(link.getAttribute('href')).toContain('work/chat/threads/work-task-9');
+    expect(link.getAttribute('href')).toContain('task=9');
+    expect(screen.getByText('WAITING ON YOU · 0')).toBeTruthy();
+  });
+
   // brain#161 (the witness, 2026-12-04): the house queue's steps are a
   // backlog section of their own, in the queue's order, after the rest.
   it("shows the house's backlog as its own section, in the server's order, with each place", async () => {
-    const ask: NeedsYouEntry = { kind: 'ask', ref: 3, since: '2026-12-02T09:00:00Z', screen: 'inbox', long: false, about: { subject: 'A tool' } };
+    const ask: NeedsYouEntry = { kind: 'ask', ref: 3, since: '2026-12-02T09:00:00Z', screen: 'inbox', long: false, counted: true, about: { subject: 'A tool' } };
     const step = (ref: string, since: string, place: string): NeedsYouEntry => ({
       kind: 'activity',
       ref,
       since,
       screen: 'queue',
-      long: false,
+      long: false, counted: true,
       section: 'backlog',
       about: { subject: `Review · Task ${ref}`, place, rings: true },
     });
@@ -146,6 +235,32 @@ describe('the bell', () => {
     const two = screen.getByText('backlog #2 · layer 1');
     expect(heading.compareDocumentPosition(one) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(one.compareDocumentPosition(two) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  // sunna#182: a merge's review into staging says why its PR is not merged yet, on the bell too.
+  it("shows a merge review's gate line on its backlog entry", async () => {
+    const step: NeedsYouEntry = {
+      kind: 'activity',
+      ref: '12.7',
+      since: '2026-12-03T09:00:00Z',
+      screen: 'queue',
+      long: false, counted: true,
+      section: 'backlog',
+      about: { subject: 'Review · Task 12', place: 'backlog #1 · layer 3', rings: true, merge_gate: 'Waiting on CI: 2 pending, 0 failed.' },
+    };
+    vi.spyOn(api, 'needsYou').mockResolvedValue([step]);
+    vi.spyOn(api, 'waitingOnHer').mockResolvedValue([]);
+    vi.spyOn(api, 'pushConfig').mockRejectedValue(new Error('none'));
+    useShell.setState({ overlay: 'bell' });
+    const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={queries}>
+        <SubjectContext.Provider value={{ id: 'r1', slug: 'mira', name: 'Mira' }}>
+          <Bell />
+        </SubjectContext.Provider>
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText('Waiting on CI: 2 pending, 0 failed.')).toBeTruthy();
   });
 
   // gaia#58 (the witness, 2026-11-19): an unread count by every workspace.

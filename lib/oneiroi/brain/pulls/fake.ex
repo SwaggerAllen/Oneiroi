@@ -17,6 +17,11 @@ defmodule Oneiroi.Brain.Pulls.Fake do
   @contained {__MODULE__, :contained}
   @refused {__MODULE__, :refused}
   @failing {__MODULE__, :failing}
+  @writes {__MODULE__, :writes}
+  @write_refused {__MODULE__, :write_refused}
+  @ahead {__MODULE__, :ahead}
+  @open {__MODULE__, :open}
+  @commits {__MODULE__, :commits}
 
   @doc "Sets pull request `number`: its row, its files (with patches) and its check runs."
   def put(number, pull, files, checks \\ []),
@@ -60,8 +65,49 @@ defmodule Oneiroi.Brain.Pulls.Fake do
         MapSet.put(:persistent_term.get(@contained, MapSet.new()), {branch, sha})
       )
 
+  @doc "The writes made (brain#169, #170), in order: `{:merge, number, sha, token}` or `{:create, fields, token}`."
+  def writes, do: :persistent_term.get(@writes, [])
+
+  @doc "Makes every write refused as GitHub would with `status` (401, 403, 405, 409, 422), until `clear/0`."
+  def refuse_writes(status), do: :persistent_term.put(@write_refused, status)
+
+  @doc "Makes `head` ahead of `base` by `n` commits (brain#170)."
+  def ahead(base, head, n),
+    do: :persistent_term.put(@ahead, Map.put(:persistent_term.get(@ahead, %{}), {base, head}, n))
+
+  @doc """
+  Sets the commits `head` has that `base` lacks (sunna#196), each
+  `{sha, parents}`, parents a count. Unset, `head` alone, one parent.
+  """
+  def commits(base, head, list),
+    do:
+      :persistent_term.put(
+        @commits,
+        Map.put(
+          :persistent_term.get(@commits, %{}),
+          {base, head},
+          for(
+            {sha, parents} <- list,
+            do: %{"sha" => sha, "parents" => List.duplicate(%{}, parents)}
+          )
+        )
+      )
+
+  @doc "Opens a pull request from `head` into `base`, as one opened by hand would be (brain#170)."
+  def open(head, base),
+    do:
+      :persistent_term.put(
+        @open,
+        open_list() ++ [%{"head" => %{"ref" => head}, "base" => %{"ref" => base}}]
+      )
+
   @doc "Forgets every pull request, every commit contained and every token seen."
   def clear do
+    :persistent_term.erase(@writes)
+    :persistent_term.erase(@write_refused)
+    :persistent_term.erase(@ahead)
+    :persistent_term.erase(@open)
+    :persistent_term.erase(@commits)
     :persistent_term.erase(@key)
     :persistent_term.erase(@tokens)
     :persistent_term.erase(@contained)
@@ -77,13 +123,89 @@ defmodule Oneiroi.Brain.Pulls.Fake do
   end
 
   defp compared(base, head) do
-    status =
-      if MapSet.member?(:persistent_term.get(@contained, MapSet.new()), {base, head}),
-        do: "behind",
-        else: "ahead"
+    contained? = MapSet.member?(:persistent_term.get(@contained, MapSet.new()), {base, head})
 
-    {:ok, %{"status" => status}}
+    case Map.get(:persistent_term.get(@ahead, %{}), {base, head}) do
+      n when is_integer(n) ->
+        {:ok, %{"status" => if(n > 0, do: "ahead", else: "identical"), "ahead_by" => n}}
+
+      nil ->
+        {:ok, %{"status" => if(contained?, do: "behind", else: "ahead")}}
+    end
   end
+
+  @impl true
+  def commits(_repo, base, head, token) do
+    seen(token)
+
+    with :ok <- refused(token),
+         do:
+           {:ok,
+            Map.get(:persistent_term.get(@commits, %{}), {base, head}, [
+              %{"sha" => head, "parents" => [%{}]}
+            ])}
+  end
+
+  @impl true
+  def merge(_repo, number, sha, token) do
+    seen(token)
+
+    with :ok <- write_refused() do
+      wrote({:merge, number, sha, unwrap(token)})
+
+      case Map.get(all(), number) do
+        %{pull: pull} = p ->
+          merged =
+            Map.merge(pull, %{
+              "merged" => true,
+              "state" => "closed",
+              "merge_commit_sha" => "m" <> sha
+            })
+
+          :persistent_term.put(@key, Map.put(all(), number, %{p | pull: merged}))
+          {:ok, %{"merged" => true, "sha" => "m" <> sha}}
+
+        _none ->
+          {:error, Error.new(:brain_pulls_absent, :brain_pulls_fake_merge_absent)}
+      end
+    end
+  end
+
+  @impl true
+  def create(_repo, fields, token) do
+    seen(token)
+
+    with :ok <- write_refused() do
+      wrote({:create, fields, unwrap(token)})
+      open(fields.head, fields.base)
+      {:ok, %{"number" => 9000 + length(open_list())}}
+    end
+  end
+
+  @impl true
+  def open_pulls(_repo, head, base, token) do
+    seen(token)
+
+    {:ok,
+     Enum.filter(
+       open_list(),
+       &(get_in(&1, ["head", "ref"]) == head and get_in(&1, ["base", "ref"]) == base)
+     )}
+  end
+
+  defp open_list, do: :persistent_term.get(@open, [])
+
+  defp write_refused do
+    case :persistent_term.get(@write_refused, nil) do
+      nil -> :ok
+      status -> {:error, GitHub.write_refusal(%{status: status})}
+    end
+  end
+
+  defp wrote(write), do: :persistent_term.put(@writes, writes() ++ [write])
+
+  defp unwrap(nil), do: nil
+  defp unwrap(token), do: Secret.unwrap(token)
 
   @impl true
   def pull(_repo, number, token) do

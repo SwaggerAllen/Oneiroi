@@ -4,6 +4,7 @@ import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import { Dialog, Heading, Modal, ModalOverlay } from 'react-aria-components';
 import { api } from '../../api/client';
 import type { NeedsYouEntry } from '../../api/types';
+import { pausedRuns, stoppedRuns } from '../house/queueText';
 import { turnOn } from './push';
 import { HOUSE_SUBJECT, isResident, useSubject, WORK_SUBJECT } from '../state/resident';
 import { legacyPath, parsePlace, rootOf, type SettingsSection } from '../state/routes';
@@ -22,6 +23,7 @@ import { SuccessionMenu } from '../succession/Menu';
 import { SuccessionRow } from '../succession/Subjects';
 import { meKey, residentKey, residentsKey, unreadKey } from '../state/keys';
 import { useAction } from '../state/useAction';
+import { workHref, workPath } from '../house/workRoutes';
 
 /** The bell, its notifications explainer, Settings and Feedback: sheets over the shell. */
 export function Overlays() {
@@ -77,6 +79,8 @@ const WORDS: Record<NeedsYouEntry['kind'], string> = {
   remote_public: 'A public backup repository',
   activity: 'Work · yours to do',
   work_stopped: 'Work · her line rests after a stop',
+  // A post or platform line on a task he can act on (sunna#189, #190): pushed, never counted (brain#174).
+  task_post: 'Work · new on a task',
   // Her succession's parts that wait on you (screen:next-succession), first in the bell.
   succession_envelope: 'Succession · your envelope',
   succession_backup: 'Succession · her backup repository',
@@ -119,6 +123,8 @@ const inHers = (hash: string, slug: string) => {
   const path = hash.slice(1);
   return `#${parsePlace(path) ? path : legacyPath(path, { resident: slug, home: '/' })}`;
 };
+/** A task notice opens Work's Chat on its thread, filtered to the task (client#34). */
+const taskPostHref = (e: NeedsYouEntry) => workHref(workPath.chat(typeof e.about.thread === 'string' ? e.about.thread : null, { task: Number(e.about.task) }));
 const hrefFor = (screen: string, slug: string, kind?: string) => inHers(kind === 'plugin_proposal' ? '#/soul/plugins' : (HREF[screen] ?? '#/chat'), slug);
 
 /** What waits on you and on her: exported for its test, which renders it without the modal. */
@@ -168,7 +174,7 @@ export function Bell() {
           ))}
         </>
       )}
-      <h3 className={css.heading}>WAITING ON YOU · {open.length + (notifications.ask ? 1 : 0)}</h3>
+      <h3 className={css.heading}>WAITING ON YOU · {open.filter((e) => e.counted).length + (notifications.ask ? 1 : 0)}</h3>
       {open.length === 0 && !notifications.ask && <p className={css.note}>Nothing waits on you.</p>}
       {all.map((e, i) => [
         // The notifications question follows the succession's entries and the failures, which come first (brain#89).
@@ -196,12 +202,14 @@ export function Bell() {
             <Answer entry={e} onAnswered={keep(e)} />
           </details>
         ) : (
-          <a key={`${e.kind}-${e.ref}`} className={css.item} href={hrefFor(e.screen, slug, e.kind)} onClick={() => setOverlay(null)}>
+          <a key={`${e.kind}-${e.ref}`} className={css.item} href={e.kind === 'task_post' ? taskPostHref(e) : hrefFor(e.screen, slug, e.kind)} onClick={() => setOverlay(null)}>
             <span className={css.itemKind}>
               {WORDS[e.kind] ?? e.kind}
               {e.long ? ' · A WHILE' : ''}
             </span>
-            <span>{e.about.title ?? e.about.subject ?? e.about.ask ?? e.about.what ?? e.about.change ?? String(e.ref)}</span>
+            <span>{e.kind === 'task_post' ? taskPostWords(e) : (e.about.title ?? e.about.subject ?? e.about.ask ?? e.about.what ?? e.about.change ?? String(e.ref))}</span>
+            {/* Why a merge's review into staging is not merged yet (sunna#182). */}
+            {e.about.merge_gate && <span className={css.since}>{e.about.merge_gate}</span>}
             <span className={css.since}>since {new Date(e.since).toLocaleString()}</span>
           </a>
         ),
@@ -218,6 +226,7 @@ export function Bell() {
               </span>
               <span>{titleOf(e)}</span>
               {e.about.place && <span className={css.since}>{e.about.place}</span>}
+              {e.about.merge_gate && <span className={css.since}>{e.about.merge_gate}</span>}
             </a>
           ))}
         </>
@@ -241,6 +250,9 @@ export function Bell() {
 }
 
 const keyOf = (e: NeedsYouEntry) => `${e.kind}-${e.ref}`;
+
+/** A task notice's words: the platform line, or a post in its chat. */
+const taskPostWords = (e: NeedsYouEntry) => `#${String(e.about.task)} · ${e.about.line ?? 'a new post in its chat'}`;
 
 /** A part of her succession waiting on you: its few words, opening its page (screen:next-succession). */
 function SuccessionItem({ entry, onOpen }: { entry: NeedsYouEntry; onOpen: () => void }) {
@@ -640,11 +652,16 @@ const CONVERSATION: Record<string, string> = {
 /**
  * Her work line rested by a stopped run (sunna#109): who stopped it, the
  * task its activity failed on, and Resume, the only thing that takes the
- * line up again.
+ * line up again. Every run the stop paused is listed by its title and
+ * activity (brain#167, sunna#165), and the one Resume takes them all up:
+ * there is no resume per run. A later stop while the line rests joins the
+ * entry: every run the stops failed is listed, the latest linked above.
  */
 function WorkStoppedItem({ residentId, entry, onAnswered, onOpen }: { residentId: string; entry: NeedsYouEntry; onAnswered: (a: Answered) => void; onOpen: () => void }) {
   const resume = useAction(residentKey(residentId, 'bell'));
   const task = entry.about.task;
+  const paused = pausedRuns(entry);
+  const stopped = stoppedRuns(entry);
   return (
     <div className={css.itemFailed} role="group" aria-label={WORDS.work_stopped}>
       <span className={css.itemKindFailed}>
@@ -658,6 +675,26 @@ function WorkStoppedItem({ residentId, entry, onAnswered, onOpen }: { residentId
           Task #{task}
           {entry.about.act ? ` · activity ${entry.about.act}` : ''} failed with the stop
         </a>
+      )}
+      {stopped.length > 1 && (
+        <span role="list" aria-label="Failed by the stops" style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+          <span>Every run the stops failed while the line rests:</span>
+          {stopped.map((r) => (
+            <a key={`${r.task}-${r.act}`} role="listitem" className={css.since} href={`#/work/task/${r.task}/act/${r.act}`} onClick={onOpen}>
+              {r.title} · {r.act}
+            </a>
+          ))}
+        </span>
+      )}
+      {paused.length > 0 && (
+        <span role="list" aria-label="Paused by the stop" style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+          <span>Paused by the stop, each taken up again by Resume:</span>
+          {paused.map((r) => (
+            <a key={`${r.task}-${r.act}`} role="listitem" className={css.since} href={`#/work/task/${r.task}/act/${r.act}`} onClick={onOpen}>
+              {r.title} · {r.act}
+            </a>
+          ))}
+        </span>
       )}
       <span className={css.since}>since {new Date(entry.since).toLocaleString()}</span>
       <span style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>

@@ -3,23 +3,35 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../../api/client';
 import { SubjectContext } from '../state/resident';
-import { OnYourMac } from './OnYourMac';
+import { OnYourComputer } from './OnYourComputer';
 
 function card(slug: string, id: string) {
   const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queries}>
       <SubjectContext.Provider value={{ id, slug, name: 'Wren' }}>
-        <OnYourMac />
+        <OnYourComputer />
       </SubjectContext.Provider>
     </QueryClientProvider>,
   );
 }
 
-describe('on your Mac (dioscuri#8)', () => {
+describe('on your computer (dioscuri#8, dioscuri#13)', () => {
   afterEach(() => {
     cleanup();
     vi.restoreAllMocks();
+  });
+
+  it('is titled for either machine, says the command works under WSL2, and names neither where to run it', async () => {
+    vi.spyOn(api, 'adapters').mockResolvedValue([]);
+    vi.spyOn(api, 'registerAdapter').mockResolvedValue({ adapter: 'writing-room', role: 'brain', token: 'tok-1' });
+    card('wren', 'r9');
+    expect(await screen.findByRole('heading', { name: 'On your computer' })).toBeTruthy();
+    expect(screen.getByText('The same command works on a Mac and in a WSL2 shell on Windows.')).toBeTruthy();
+    const room = await screen.findByRole('region', { name: 'Writing room' });
+    fireEvent.click(within(room).getByRole('button', { name: 'Set up the writing room' }));
+    expect(await within(room).findByText('2. Run this in a terminal, and paste the token when it asks:')).toBeTruthy();
+    expect(screen.queryByText(/your Mac|Terminal on/)).toBeNull();
   });
 
   it('makes the writing room its token and gives the one command, her slug and id in it and never the token', async () => {
@@ -33,6 +45,19 @@ describe('on your Mac (dioscuri#8)', () => {
     const command = within(room).getByLabelText('Writing room command').textContent ?? '';
     expect(command).toBe(`bash <(curl -fsSL ${window.location.origin}/setup.sh) writer --slug wren --resident r9`);
     expect(command).not.toContain('tok-123');
+  });
+
+  it("makes the coding agent its own token, coding-agent as brain, and gives the coder's command (dioscuri#15)", async () => {
+    vi.spyOn(api, 'adapters').mockResolvedValue([]);
+    const register = vi.spyOn(api, 'registerAdapter').mockResolvedValue({ adapter: 'coding-agent', role: 'brain', token: 'tok-code' });
+    card('wren', 'r9');
+    const coder = await screen.findByRole('region', { name: 'Coding agent' });
+    fireEvent.click(within(coder).getByRole('button', { name: 'Set up the coding agent' }));
+    await waitFor(() => expect(register).toHaveBeenCalledWith('r9', 'coding-agent', 'brain'));
+    const command = within(coder).getByLabelText('Coding agent command').textContent ?? '';
+    expect(command).toBe(`bash <(curl -fsSL ${window.location.origin}/setup.sh) coder --slug wren --resident r9`);
+    expect(command).not.toContain('tok-code');
+    expect(within(coder).getByText(/clone the repositories it works on into its folder/)).toBeTruthy();
   });
 
   it("makes the runner its own token, of the runner's role, and gives the runner's command (dioscuri#12)", async () => {

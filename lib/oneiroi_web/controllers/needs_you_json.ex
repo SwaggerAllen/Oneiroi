@@ -23,8 +23,8 @@ defmodule OneiroiWeb.NeedsYouJSON do
                       provider_credits turn_failed contract_to_answer remote_public activity
                       work_stopped succession_envelope succession_backup succession_ready
                       succession_judge succession_results succession_room succession_question
-                      succession_goodbye succession_screening_failed runner)
-  @needs_you_screens ~w(inbox agreement kinds theme settings chat queue succession)
+                      succession_goodbye succession_screening_failed runner task_post)
+  @needs_you_screens ~w(inbox agreement kinds theme settings chat queue succession work)
 
   @waiting_kinds ~w(contract_proposal soul_edit bookmark_proposal revision plugin_proposal
                     classification_proposal letter lease_wait)
@@ -54,9 +54,14 @@ defmodule OneiroiWeb.NeedsYouJSON do
         "One entry of what waits on the witness (spec §5 `needs_you`, brain#65): oldest first from the server, a succession's first, each naming the screen it is decided on. It only shows; `long` is a mark past two days, and nothing more.",
       type: :object,
       additionalProperties: false,
-      required: ~w(kind ref since screen long about)a,
+      required: ~w(kind ref since screen long counted about)a,
       properties: %{
         kind: %Schema{type: :string, enum: @needs_you_kinds},
+        counted: %Schema{
+          type: :boolean,
+          description:
+            "Whether it counts toward the bell's badge (brain#174): false for a post's or platform line's notice on a task (sunna#189, #190), which is pushed and listed but never counted."
+        },
         ref: ref(),
         since: instant(),
         screen: %Schema{type: :string, enum: @needs_you_screens},
@@ -117,14 +122,65 @@ defmodule OneiroiWeb.NeedsYouJSON do
                 properties: %{ground: string(), resident: string(), witness: string()}
               },
               task_title: string(),
+              runs: %Schema{
+                type: :array,
+                description:
+                  "A stop's entry (brain#167): every run the stops paused, each by its task, activity and title; its one Resume takes them all up.",
+                items: %Schema{
+                  type: :object,
+                  additionalProperties: false,
+                  required: [:task, :act, :title],
+                  properties: %{
+                    task: %Schema{type: :integer, nullable: true},
+                    act: string(),
+                    title: string()
+                  }
+                }
+              },
+              stopped: %Schema{
+                type: :array,
+                description:
+                  "A stop's entry (brain#167): every run a stop failed while the line rests, oldest first, a later stop joining the same entry.",
+                items: %Schema{
+                  type: :object,
+                  additionalProperties: false,
+                  required: [:task, :act, :title, :by],
+                  properties: %{
+                    task: %Schema{type: :integer, nullable: true},
+                    act: nullable_string(),
+                    title: string(),
+                    by: nullable_string()
+                  }
+                }
+              },
               project: string(),
               type: string(),
               artifact: nullable_string(),
+              merge_gate: %Schema{
+                type: :string,
+                nullable: true,
+                description:
+                  "A merge's review into staging: why the platform has not merged its pull request yet (sunna#182), in words."
+              },
               place: %Schema{
                 type: :string,
                 nullable: true,
                 description:
                   "A backlog step's place in the queue's one order, in words (sunna#143)."
+              },
+              thread: %Schema{
+                type: :string,
+                description: "A task notice's: the thread the post is in (sunna#189)."
+              },
+              reply: %Schema{type: :integer, description: "A task notice's: the post's number."},
+              poster: %Schema{
+                type: :string,
+                nullable: true,
+                description: "A task notice's: who posted, as a member."
+              },
+              line: %Schema{
+                type: :string,
+                description: "A task notice's: a platform line's words (sunna#190)."
               },
               rings: %Schema{
                 type: :boolean,

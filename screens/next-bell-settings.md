@@ -25,7 +25,10 @@ header's bell and gear. Built 2026-11-10.
     in words; the same section on every resident's bell in the house. A
     step counts toward the number only on the bell it rings on (its
     task's owner's, or the house's first resident's for a witness's
-    task; `about.rings`), as the push and the check-in count it.
+    task; `about.rings`), as the push and the check-in count it. A
+    merge's review into staging the platform has not merged yet carries
+    its line under the entry (`about.merge_gate`: "Waiting on CI: 2
+    pending, 0 failed.", sunna#182), in this section and in his own.
   - **Her succession's entries** (screen:next-succession, 2026-11-26)
     come first, above failures and the notifications question, as the
     server sorts them: "Succession · runs to judge", "· your results",
@@ -41,7 +44,13 @@ header's bell and gear. Built 2026-11-10.
   - **Her work line resting after a stop** (sunna#109, brain#124):
     "Work · her line rests after a stop", who stopped it, a link to the
     task and activity the stop failed, and **Resume her work line**,
-    the only thing that takes it up again.
+    the only thing that takes it up again. The entry also lists every
+    run the stop paused, each by its title and activity (`Work · #27`,
+    27.1), linking to its activity; its one Resume takes them all up,
+    with no resume per run (brain#167, sunna#165). A later stop while
+    the line rests joins the same entry rather than making another: the
+    entry lists every run the stops failed, the latest linked, and each
+    stop is pushed once, under its own run's ref (brain#167, brain#77).
   - Asks, reply drafts, replies to send and pieces are answered in
     place (`screens/next-mail.md`); the rest open where they are decided,
     all in this client: an agreement entry Soul's agreement, a plugin

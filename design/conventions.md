@@ -314,6 +314,15 @@ to a human, so a flaky suite defeats the automation.
   why, on its `use` line. Projectors, handlers and settings are no
   reason any more (§17).
 - **Injected clock, seeded randomness, no reliance on id ordering.**
+- **No test reads the environment through the config layer.** The suite
+  loads its values from the static seed `config/test.exs` builds, so a
+  test's settings are what the test build says, never what a shell
+  happened to export; a test changes a setting through `configure/1`
+  (§17). (Amended by apsu#59: the suite's config source,
+  `Oneiroi.Test.ConfigSource`, may read the four connection values,
+  `PGUSER`, `PGPASSWORD`, `PGHOST` and `PGDATABASE`, at boot to build
+  `DATABASE_URL`, and nothing else, that value gone from the
+  compile-time seed, so one build serves many databases.)
 - **Test at the boundary**; internal tests are exceptional and justified.
 - **Structural coverage, not line coverage:** every boundary export has at
   least one test referencing it, audit-checked. No percentage gates; they
@@ -466,7 +475,7 @@ reported when it covers nothing, and the first set is:
 | `skips` | every `@tag :skip` names a ticket |
 | `prompts` | no system prompt as a string literal anywhere in `lib/`: a system message is `Oneiroi.Nisaba.Prompt.message/2` over a file under `priv/prompts/` |
 | `subscriptions` | no handler or projection is strong and starts from the log's origin unless `priv/subscriptions.lock` lists it as caught up in production; the lock lists only names the tree has, each with its note (§16, apsu#39) |
-| `docs` | the documents agree with the tree: every file map glob matches and every tracked file has one owner or is listed unowned; no doc numbers two rules alike; every `name#n` and `spec §n` resolves; settings named are declared (or listed retired) and every declared setting is named in its system's doc; every table is named in its system's doc; each system doc's Boundary deps line is its export module's (apsu#37) |
+| `docs` | the documents agree with the tree: every file map glob matches and every tracked file has one owner or is listed unowned; no doc numbers two rules alike; every `name#n` and `spec §n` resolves; settings named are declared (or listed proposed or retired) and every declared setting is named in its system's doc; every table is named in its system's doc; each system doc's Boundary deps line is its export module's (apsu#37) |
 | `spec_features` | the spec's feature table is exactly the one `design/features.yaml` renders, and the YAML's rows are well formed with no id twice (apsu#38) |
 
 ## 14. Docs and commits

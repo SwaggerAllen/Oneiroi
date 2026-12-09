@@ -96,6 +96,13 @@ defmodule Oneiroi.Sunna.QueueStore do
       field(:awaiting_merge, :boolean, default: false)
       # A release step waiting on main (sunna#161).
       field(:awaiting_release, :boolean, default: false)
+      # A review waived (sunna#180): by whom, and the decision whose
+      # standing waiver it came under (sunna#181), nil for her own.
+      field(:waived_by, :string)
+      field(:waived_from, :string)
+      # Why the platform has not merged its pull request into staging yet
+      # (sunna#182), on a merge's review.
+      field(:merge_gate, :string)
       # A question's asking step and the decision it needs (sunna#157).
       field(:asks, :string)
       field(:decision, :string)
@@ -127,6 +134,23 @@ defmodule Oneiroi.Sunna.QueueStore do
       field(:note, :string)
       field(:actor_kind, :string)
       field(:actor_id, :string)
+      field(:at, :utc_datetime_usec)
+    end
+
+    @type t :: %__MODULE__{}
+  end
+
+  defmodule Notice do
+    @moduledoc "A wake for a witness on a task (sunna#189, #190; brain#174): a pushed notice on his bell, never counted, naming the post or platform line."
+    use Ecto.Schema
+    @primary_key false
+    schema "sunna_queue_notice" do
+      field(:household_id, :binary_id, primary_key: true)
+      field(:task, :integer, primary_key: true)
+      field(:account_id, :binary_id, primary_key: true)
+      field(:ref, :string, primary_key: true)
+      field(:kind, :string)
+      field(:about, :map, default: %{})
       field(:at, :utc_datetime_usec)
     end
 
@@ -210,6 +234,8 @@ defmodule Oneiroi.Sunna.QueueStore do
       # The house queue's one switch (sunna#94).
       field(:paused, :boolean, default: false)
       field(:paused_at, :utc_datetime_usec)
+      # The household's M (sunna#162, #179): its witness's; nil is unset.
+      field(:work_runs, :integer)
       field(:cut_at, :utc_datetime_usec)
       field(:commit, :string)
       field(:note, :string)

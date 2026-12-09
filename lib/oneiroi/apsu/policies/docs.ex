@@ -21,8 +21,16 @@ defmodule Oneiroi.Apsu.Policies.Docs do
       screen docs, the spec, `CLAUDE.md` or `SETUP.md` is declared by
       some `config/0`, or listed retired in `systems/README.md`'s
       `oneiroi:retired-settings` block (and a retired one is not
-      declared again); every declared setting is named in its own
-      system's doc.
+      declared again), or listed proposed in its
+      `oneiroi:proposed-settings` block (apsu#62); every declared
+      setting is named in its own system's doc. A proposed entry is
+      exactly one setting name and one decision citation; one that is
+      not is reported at its line and exempts nothing. A well-formed
+      entry is reported at its line when some `config/0` declares its
+      name (the build takes it off), when the name is listed retired
+      too, when no setting doc names it outside the two blocks, or when
+      it begins with no system's spine. Its citation is the Citations
+      rule's, as a retired entry's is. A missing block is an empty list.
     * **Tables.** Every projection a migration makes and none drops is
       named in its system's doc.
     * **Dependencies.** A system doc's "Depends on" carries the line
@@ -46,8 +54,10 @@ defmodule Oneiroi.Apsu.Policies.Docs do
   form), and a quotation of something said inside the house, which has
   no token form and is caught by review.
 
-  No `oneiroi:allow` escape: a doc is fixed by editing the doc, and a
-  retired setting has its own list with the decision that retired it.
+  No `oneiroi:allow` escape: a doc is fixed by editing the doc, a
+  retired setting has its own list with the decision that retired it,
+  and a setting named before it is built has its own list with the
+  decision that proposes it. No prose mark exempts anything.
   """
 
   @behaviour Oneiroi.Audit.Check
@@ -326,6 +336,7 @@ defmodule Oneiroi.Apsu.Policies.Docs do
     declared = Map.new(for s <- systems, name <- s.settings, do: {name, s.doc})
     spines = Enum.map(systems, &(String.upcase(&1.slug) <> "_"))
     {retired, retired_problems} = retired(docs.readme, declared)
+    {proposed, malformed} = proposed(docs.readme)
 
     named =
       for path <- setting_docs(tracked),
@@ -339,11 +350,12 @@ defmodule Oneiroi.Apsu.Policies.Docs do
     undeclared =
       for {token, path, n} <- named,
           not Map.has_key?(declared, token),
-          not Map.has_key?(retired, token) do
+          not Map.has_key?(retired, token),
+          not Map.has_key?(proposed, token) do
         problem(
           path,
           n,
-          "#{token} is declared by no config/0 (named retired in #{@readme} if a decision retired it)"
+          "#{token} is declared by no config/0 (listed proposed in #{@readme} if a decision transfer proposes it, or retired if a decision retired it)"
         )
       end
 
@@ -355,7 +367,10 @@ defmodule Oneiroi.Apsu.Policies.Docs do
         problem(own.path, "names no #{name}, which #{doc}'s config/0 declares")
       end
 
-    retired_problems ++ undeclared ++ unnamed
+    listed = %{declared: declared, retired: retired, spines: spines, named: named}
+
+    retired_problems ++
+      malformed ++ proposed_problems(proposed, docs.readme, listed) ++ undeclared ++ unnamed
   end
 
   defp setting_docs(tracked) do
@@ -376,6 +391,97 @@ defmodule Oneiroi.Apsu.Policies.Docs do
          Map.has_key?(declared, name) do
        problem(@readme, n, "#{name} is listed retired and declared again")
      end}
+  end
+
+  # The proposed list (apsu#62): each well-formed entry as `name => line`,
+  # and a problem for every entry that is not one setting name and one
+  # decision citation. A malformed entry exempts nothing.
+  defp proposed(nil), do: {%{}, []}
+
+  defp proposed(text) do
+    entries = Tree.fenced(text, "oneiroi:proposed-settings") || []
+
+    Enum.reduce(entries, {%{}, []}, fn {entry, n}, {names, problems} ->
+      case proposed_name(entry) do
+        {:ok, name} -> {Map.put_new(names, name, n), problems}
+        :malformed -> {names, problems ++ [malformed(entry, n)]}
+      end
+    end)
+  end
+
+  # Exactly two tokens: one whole setting name, one whole decision citation.
+  defp proposed_name(entry) do
+    with [name, cited] <- String.split(entry),
+         true <- whole?(@setting, name) and whole?(@citation, cited) do
+      {:ok, name}
+    else
+      _malformed -> :malformed
+    end
+  end
+
+  defp whole?(regex, token), do: Regex.run(regex, token, capture: :first) == [token]
+
+  defp malformed(entry, n) do
+    problem(
+      @readme,
+      n,
+      "`#{entry}` is listed proposed but is not one setting name and one decision citation, so it exempts nothing"
+    )
+  end
+
+  defp proposed_problems(proposed, readme, listed) do
+    # The lines of both blocks: an entry never counts as naming its own
+    # name, and README prose outside the blocks counts as any doc's does.
+    blocks =
+      for info <- ["oneiroi:proposed-settings", "oneiroi:retired-settings"],
+          {_entry, n} <- Tree.fenced(readme || "", info) || [],
+          into: MapSet.new(),
+          do: n
+
+    for {name, n} <- Enum.sort_by(proposed, &elem(&1, 1)),
+        message <- proposed_entry(name, blocks, listed) do
+      problem(@readme, n, message)
+    end
+  end
+
+  defp proposed_entry(name, blocks, listed) do
+    if String.starts_with?(name, listed.spines) do
+      proposed_declared(name, listed) ++
+        proposed_retired(name, listed) ++ proposed_orphan(name, blocks, listed)
+    else
+      [
+        "#{name} is listed proposed and begins with no system's spine, so no doc's naming of it is read"
+      ]
+    end
+  end
+
+  defp proposed_declared(name, listed) do
+    case Map.fetch(listed.declared, name) do
+      {:ok, doc} ->
+        ["#{name} is listed proposed and #{doc}'s config/0 declares it; take the entry off"]
+
+      :error ->
+        []
+    end
+  end
+
+  defp proposed_retired(name, listed) do
+    if Map.has_key?(listed.retired, name),
+      do: ["#{name} is listed both proposed and retired"],
+      else: []
+  end
+
+  defp proposed_orphan(name, blocks, listed) do
+    named? =
+      Enum.any?(listed.named, fn {token, path, n} ->
+        token == name and not (path == @readme and MapSet.member?(blocks, n))
+      end)
+
+    if named?,
+      do: [],
+      else: [
+        "#{name} is listed proposed and no setting doc names it outside the proposed and retired lists"
+      ]
   end
 
   ## Tables

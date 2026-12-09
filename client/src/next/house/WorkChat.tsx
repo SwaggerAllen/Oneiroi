@@ -1,0 +1,188 @@
+import { useQuery } from '@tanstack/react-query';
+import { useSearchParams } from 'react-router';
+import { draftKey } from '../state/drafts';
+import { api, type WorkThreadSummary, type WorkThreads } from '../../api/client';
+import type { QueueOverview } from '../../api/types';
+import * as chat from '../chat/chat.css';
+import * as tabCss from '../chat/chatTab.css';
+import { ScrollArea } from '../shell/ScrollArea';
+import * as css from '../settings/settings.css';
+import { Composer } from './Composer';
+import { HOUSE, when, WORK_THREADS } from './keys';
+import { threadOf } from './queueText';
+import { useQueueSpace } from './queueSpace';
+import { HOUSE_SPACE } from './space';
+import * as threadCss from './threads.css';
+import { ThreadView } from './Threads';
+import * as w from './work.css';
+import { useWorkNav, workHref, workPath } from './workRoutes';
+
+/** Whose (client#34, #35): Everyone, Mine and each other member, as the backlog has it; null is everyone. */
+export function WhoseFilter({ overview: q, value, onChange }: { overview: QueueOverview; value: string | null; onChange: (who: string | null) => void }) {
+  const members = q.members.filter((m) => m.assignee !== q.me);
+  return (
+    <div className={w.segmented} role="group" aria-label="Whose">
+      <button type="button" className={w.segment} aria-pressed={value === null} onClick={() => onChange(null)}>
+        Everyone
+      </button>
+      <button type="button" className={w.segment} aria-pressed={value === q.me} onClick={() => onChange(q.me)}>
+        Mine
+      </button>
+      {members.map((m) => (
+        <button key={m.assignee} type="button" className={w.segment} aria-pressed={value === m.assignee} onClick={() => onChange(m.assignee)}>
+          {m.name}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Work's Chat (client#34; seshat#128 to #133): each task's one thread and
+ * its work document threads, listed under the task, narrowed by task,
+ * project, whose and unread only (the query holds them). A thread opens
+ * at `#/work/chat/<its path>` in the house's thread view, with the house's
+ * composer replying in it; its unread marks are Work's own. In a task's
+ * thread a mention wakes nobody: the composer says to ask with a queue
+ * question, linking to the step's question form.
+ */
+export function WorkChat({ overview: q, thread }: { overview: QueueOverview; thread: string | null }) {
+  const [params, setParams] = useSearchParams();
+  const nav = useWorkNav();
+  const filter = {
+    task: Number(params.get('task')) || null,
+    project: params.get('project') || null,
+    who: params.get('who') || null,
+    unread: params.get('unread') === '1',
+  };
+  const set = (k: string, v: string | null) => {
+    const next = new URLSearchParams(params);
+    if (v) next.set(k, v);
+    else next.delete(k);
+    setParams(next, { replace: true });
+  };
+  const threads = useQuery({ queryKey: [...WORK_THREADS, filter], queryFn: () => api.householdWorkThreads(filter) });
+  // The filters go with a thread opened, so its way back keeps them.
+  const query = params.toString() ? `?${params.toString()}` : '';
+  const open = (path: string) => nav(`${workPath.chat(path)}${query}`);
+  if (thread) return <OpenThread overview={q} path={thread} data={threads.data} onBack={() => nav(`chat${query}`)} onJump={open} />;
+  return (
+    <div className={tabCss.tab}>
+      <div className={chat.column}>
+        <ScrollArea label="Work's threads">
+          <div className={css.page} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <h1 className={w.pageTitle}>Chat</h1>
+            <WhoseFilter overview={q} value={filter.who} onChange={(v) => set('who', v)} />
+            <div className={w.segmented} role="group" aria-label="Filters">
+              <select className={w.select} aria-label="Task" value={filter.task ?? ''} onChange={(e) => set('task', e.target.value || null)}>
+                <option value="">Task: all</option>
+                {q.tasks
+                  .filter((t) => !t.archived_at)
+                  .map((t) => (
+                    <option key={t.number} value={t.number}>
+                      #{t.number} {t.title}
+                    </option>
+                  ))}
+              </select>
+              <select className={w.select} aria-label="Project" value={filter.project ?? ''} onChange={(e) => set('project', e.target.value || null)}>
+                <option value="">Project: all</option>
+                {q.projects.map((p) => (
+                  <option key={p.slug} value={p.slug}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+              <label className={w.meta}>
+                <input type="checkbox" checked={filter.unread} onChange={(e) => set('unread', e.target.checked ? '1' : null)} /> Unread only
+              </label>
+            </div>
+            {threads.isPending && <p className={chat.system}>Reading Work's threads…</p>}
+            {threads.isError && <p className={chat.system}>Work's threads could not be read.</p>}
+            {threads.data && threads.data.tasks.length === 0 && <p className={chat.system}>No task threads here.</p>}
+            {threads.data?.tasks.map((t) => (
+              <section key={t.number} className={css.card} aria-label={`Task #${t.number} threads`}>
+                <a className={w.taskLink} href={workHref(workPath.task(t.number))}>
+                  #{t.number} · {t.title} ›
+                </a>
+                <ul className={w.docs}>
+                  {[t.thread, ...t.doc_threads].map((th) => (
+                    <ThreadRow key={th.path} t={th} onOpen={() => open(th.path)} />
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </div>
+        </ScrollArea>
+      </div>
+    </div>
+  );
+}
+
+function ThreadRow({ t, onOpen }: { t: WorkThreadSummary; onOpen: () => void }) {
+  return (
+    <li className={w.docRow}>
+      <div className={w.docMain}>
+        <button type="button" className={css.linkButton} style={{ alignSelf: 'flex-start', textAlign: 'left' }} onClick={onOpen}>
+          {t.thread_kind === 'task' ? "The task's thread" : (t.doc ?? t.title)}
+        </button>
+        <span className={w.meta}>
+          {t.replies === 1 ? '1 post' : `${t.replies} posts`}
+          {t.last_at ? ` · ${when(t.last_at)}` : ''}
+        </span>
+      </div>
+      {t.unread > 0 && <span className={threadCss.badge}>{t.unread} new</span>}
+    </li>
+  );
+}
+
+function OpenThread({ overview: q, path, data, onBack, onJump }: { overview: QueueOverview; path: string; data?: WorkThreads; onBack: () => void; onJump: (thread: string) => void }) {
+  const at = threadOf(path, data);
+  return (
+    <div className={tabCss.tab}>
+      <div className={chat.column}>
+        <ScrollArea label={at.title}>
+          <div className={chat.list}>
+            <div className={w.top}>
+              <button type="button" className={css.back} onClick={onBack}>
+                ‹ Chat
+              </button>
+              {at.task && (
+                <a className={w.taskLink} href={workHref(workPath.task(at.task))}>
+                  {at.title} ›
+                </a>
+              )}
+            </div>
+            <ThreadView space={HOUSE_SPACE} path={path} work={{ household: q.household_id }} onJump={onJump} />
+          </div>
+        </ScrollArea>
+        <Composer
+          label="Reply in the thread"
+          wordsLabel="Your reply"
+          placeholder={`Reply in “${at.title}”`}
+          sendLabel="Reply"
+          // The first reply to a task's thread not yet opened opens it (seshat#128); a mention there wakes nobody, and the server says so.
+          send={(words) => api.householdReply(path, words).then((r) => r.note)}
+          keys={[[...HOUSE]]}
+          draft={draftKey('work', 'thread', path)}
+          aside={at.kind === 'task' && at.task ? <AskWithQuestion task={at.task} /> : undefined}
+        />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * In a task's thread (seshat#133): no mention, which would wake nobody;
+ * "Ask with a queue question" instead, linking to the question form on
+ * the task's step in its open layer (its page), else the task's page.
+ */
+export function AskWithQuestion({ task }: { task: number }) {
+  const { key: QUEUE, api: qa } = useQueueSpace();
+  const page = useQuery({ queryKey: [...QUEUE, 'task', task], queryFn: () => qa.queueTask(task) });
+  const step = page.data?.layers.flat().find((a) => a.type !== 'question' && (a.view === 'ready' || a.view === 'active'));
+  return (
+    <a className={chat.linkButton} href={workHref(step ? workPath.activity(task, step.act_id) : workPath.task(task))}>
+      Ask with a queue question
+    </a>
+  );
+}

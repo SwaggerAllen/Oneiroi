@@ -38,6 +38,76 @@ defmodule Oneiroi.Brain.Pulls.GitHub do
         token
       )
 
+  # GitHub lists at most 250 of a comparison's commits; the gate reads
+  # them for a pull request's own since its approval (sunna#196).
+  @impl true
+  def commits(repo, base, head, token) do
+    path =
+      "/repos/#{repo}/compare/#{URI.encode(base, &URI.char_unreserved?/1)}...#{URI.encode(head, &URI.char_unreserved?/1)}"
+
+    with {:ok, %{} = c} <- get(path, [per_page: 250], token), do: {:ok, c["commits"] || []}
+  end
+
+  @impl true
+  def merge(repo, number, sha, token),
+    do:
+      write(
+        :put,
+        "/repos/#{repo}/pulls/#{number}/merge",
+        %{merge_method: "merge", sha: sha},
+        token
+      )
+
+  @impl true
+  def create(repo, fields, token), do: write(:post, "/repos/#{repo}/pulls", fields, token)
+
+  @impl true
+  def open_pulls(repo, head, base, token) do
+    owner = repo |> String.split("/") |> hd()
+    get("/repos/#{repo}/pulls", [state: "open", head: "#{owner}:#{head}", base: base], token)
+  end
+
+  # A write (brain#169): refused by what GitHub said, each status its own
+  # kind, so the review names it.
+  defp write(method, path, body, token) do
+    # oneiroi:allow model_port: GitHub's REST API, never a model provider (brain#169)
+    case Req.request(
+           method: method,
+           url: @api <> path,
+           json: body,
+           headers: headers(token),
+           retry: false,
+           receive_timeout: 30_000
+         ) do
+      {:ok, %{status: status, body: body}} when status in 200..201 -> {:ok, body}
+      {:ok, response} -> {:error, write_refusal(response)}
+      {:error, exception} -> {:error, unanswered(exception)}
+    end
+  end
+
+  @doc false
+  # Public for the fake: a write GitHub refused, named by its status
+  # (brain#169).
+  def write_refusal(%{status: 401}),
+    do:
+      Error.new(:brain_github_write_token_refused, :brain_github_write_unauthorized, status: 401)
+
+  def write_refusal(%{status: 403}),
+    do: Error.new(:brain_github_write_forbidden, :brain_github_write_forbidden, status: 403)
+
+  def write_refusal(%{status: 405}),
+    do: Error.new(:brain_github_write_not_allowed, :brain_github_write_not_allowed, status: 405)
+
+  def write_refusal(%{status: 409}),
+    do: Error.new(:brain_github_write_head_moved, :brain_github_write_conflict, status: 409)
+
+  def write_refusal(%{status: 422}),
+    do:
+      Error.new(:brain_github_write_unprocessable, :brain_github_write_unprocessable, status: 422)
+
+  def write_refusal(%{status: status}),
+    do: Error.new(:brain_pulls_status, :brain_github_write_status, status: status)
+
   defp pages(path, page, acc, token) do
     case get(path, [per_page: @per_page, page: page], token) do
       {:ok, batch} when is_list(batch) and length(batch) == @per_page and page < @max_pages ->

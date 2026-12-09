@@ -8,7 +8,7 @@ import { Answer } from './Answers';
 
 // The bell answers in place: an ask, a reply to approve or send, a
 // piece for review or publishing, a plugin proposal.
-const entry = (kind: NeedsYouEntry['kind'], ref: number | string): NeedsYouEntry => ({ kind, ref, since: '2026-11-29T10:00:00Z', screen: 'inbox', long: false, about: {} });
+const entry = (kind: NeedsYouEntry['kind'], ref: number | string): NeedsYouEntry => ({ kind, ref, since: '2026-11-29T10:00:00Z', screen: 'inbox', long: false, counted: true, about: {} });
 
 const reply = (state: Reply['state']): Reply => ({
   number: 7,

@@ -86,6 +86,7 @@ defmodule Oneiroi.Seshat.HouseholdTurnWorker do
              space: space
            ) do
       _ = HouseholdRounds.settle(household_id, turn.turn_id)
+      _ = HouseholdRounds.mark_threaded(turn.resident_id, ref, posted)
       posted
     end
   end

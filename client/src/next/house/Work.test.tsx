@@ -2,13 +2,15 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../../api/client';
-import type { QueueOverview, WorkQueue } from '../../api/types';
+import type { QueueOverview } from '../../api/types';
 import { Routed } from '../state/Routed';
 import { defaultHolders } from './queueText';
 import { queueKey, QueueSpaceContext } from './queueSpace';
 import { HOUSE_SPACE } from './space';
-import { overview } from './storyData';
-import { LineStatus, NewTask } from './Work';
+import { householdRunsSet, oldServer, overview, overrun, twoRuns } from './storyData';
+import { HouseholdRuns, LineStatus, NewTask } from './Work';
+import { RequestFailed } from '../../api/client';
+import type { WorkLine } from '../../api/types';
 
 afterEach(cleanup);
 
@@ -90,10 +92,135 @@ describe('who holds what at opening (sunna#150)', () => {
   });
 });
 
+// Her line on the house queue with two runs (sunna#162, #166, #169).
+function line(work: WorkLine, witness = true) {
+  vi.spyOn(api, 'work').mockResolvedValue(work);
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <LineStatus residentId="r1" name="Lily" witness={witness} />
+    </QueryClientProvider>,
+  );
+}
+
+describe("her line's runs (sunna#169)", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('lists each live run apart, by title and activity, the paused one marked stale', async () => {
+    line(twoRuns);
+    const runs = await screen.findByRole('list', { name: "Lily's live runs" });
+    const items = within(runs).getAllByRole('listitem').map((li) => li.textContent);
+    expect(items).toHaveLength(2);
+    expect(items[0]).toMatch(/^Work · #1 · 1\.2, running for /);
+    expect(items[1]).toMatch(/^Work · #2 · 2\.1, paused for .*; stale: its next turn rereads before going on$/);
+    expect(screen.getByText("Lily's line: 2 runs live")).toBeTruthy();
+    expect(screen.getByText("Up to 2 runs at once (the household's limit is 3, across all its residents); 3 live across the household now.")).toBeTruthy();
+    expect(screen.queryByText(/Overrun/)).toBeNull();
+  });
+
+  it('shows an overrun past the cap when there is one (sunna#166)', async () => {
+    line(overrun);
+    expect(await screen.findByText('Overrun past the cap: $0.12.')).toBeTruthy();
+    expect(screen.getByText(/no household limit set/)).toBeTruthy();
+  });
+
+  it("reads an older server's one run from running_*, with no N to set", async () => {
+    line(oldServer);
+    expect(await screen.findByText(/^Lily's line: 1\.2 of task #1, running for /)).toBeTruthy();
+    expect(screen.queryByLabelText('Runs at once (N)')).toBeNull();
+  });
+
+  it('lets a witness set N with a note, and a resident only read it (sunna#162)', async () => {
+    const set = vi.spyOn(api, 'setWorkParallel').mockResolvedValue(undefined);
+    line(twoRuns);
+    const n = await screen.findByLabelText('Runs at once (N)');
+    const button = screen.getByRole('button', { name: 'Set' });
+    expect((button as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(n, { target: { value: '3' } });
+    fireEvent.change(within(screen.getByRole('group', { name: 'Runs at once' })).getByLabelText('Why (a note)'), { target: { value: 'two essays at once' } });
+    fireEvent.click(button);
+    await waitFor(() => expect(set).toHaveBeenCalledWith('r1', 3, 'two essays at once'));
+    cleanup();
+    line(twoRuns, false);
+    await screen.findByText(/Up to 2 runs at once/);
+    expect(screen.queryByLabelText('Runs at once (N)')).toBeNull();
+  });
+
+  it("shows the server's refusal as it says it, naming the limit", async () => {
+    vi.spyOn(api, 'setWorkParallel').mockRejectedValue(new RequestFailed(422, { kind: 'sunna_work_parallel_above_household', meaning: "Above her household's limit: M is 3.", request_id: 'x' }));
+    line(twoRuns);
+    fireEvent.change(await screen.findByLabelText('Runs at once (N)'), { target: { value: '4' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Set' }));
+    expect(await screen.findByText("Above her household's limit: M is 3.")).toBeTruthy();
+  });
+});
+
+// The household's M on the house's Work screen (sunna#162, #179).
+function houseRuns(q: QueueOverview, witness = true) {
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <QueueSpaceContext.Provider value={{ space: HOUSE_SPACE, api, key: queueKey(HOUSE_SPACE), nav: () => {} }}>
+        <HouseholdRuns householdId={q.household_id} parallel={q.parallel!} witness={witness} />
+      </QueueSpaceContext.Provider>
+    </QueryClientProvider>,
+  );
+}
+
+describe("the household's M (sunna#179)", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('lets a witness set M with a required note, from the floor up to the bound', async () => {
+    const set = vi.spyOn(api, 'setHouseholdRuns').mockResolvedValue(undefined);
+    houseRuns(overview);
+    expect(screen.getByText(/not set, so each resident's line runs on its own, up to the platform's default of 1/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Clear M' })).toBeNull();
+    const field = screen.getByLabelText('Runs at once across the house (M)');
+    // Two residents and a default of 1: the floor is 2, the bound 4.
+    expect(field.getAttribute('min')).toBe('2');
+    expect(field.getAttribute('max')).toBe('4');
+    const button = screen.getByRole('button', { name: 'Set M' });
+    fireEvent.change(field, { target: { value: '3' } });
+    // A note is required.
+    expect((button as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('Why M (a note)'), { target: { value: 'three across the house' } });
+    expect((button as HTMLButtonElement).disabled).toBe(false);
+    // Out of its bounds, said beside it; the server still names the bound.
+    fireEvent.change(field, { target: { value: '5' } });
+    expect(screen.getByText('From 2 to 4.')).toBeTruthy();
+    fireEvent.change(field, { target: { value: '3' } });
+    fireEvent.click(button);
+    await waitFor(() => expect(set).toHaveBeenCalledWith('h1', 3, 'three across the house'));
+    expect(await screen.findByText('The house runs at most 3 at once.')).toBeTruthy();
+  });
+
+  it('clears a set M with a note, back to each line on its own', async () => {
+    const set = vi.spyOn(api, 'setHouseholdRuns').mockResolvedValue(undefined);
+    houseRuns(householdRunsSet);
+    expect(screen.getByText(/Runs at once across the house: 3, the most live across all its residents/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Why M (a note)'), { target: { value: 'back to each her own' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Clear M' }));
+    await waitFor(() => expect(set).toHaveBeenCalledWith('h1', null, 'back to each her own'));
+  });
+
+  it("shows the server's refusal as it says it, naming the bound", async () => {
+    vi.spyOn(api, 'setHouseholdRuns').mockRejectedValue(new RequestFailed(422, { kind: 'sunna_work_household_runs_below_residents', meaning: "A household's M below its resident count: 2.", request_id: 'x' }));
+    houseRuns(overview);
+    fireEvent.change(screen.getByLabelText('Runs at once across the house (M)'), { target: { value: '1' } });
+    fireEvent.change(screen.getByLabelText('Why M (a note)'), { target: { value: 'one' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Set M' }));
+    expect(await screen.findByText("A household's M below its resident count: 2.")).toBeTruthy();
+  });
+
+  it('lets a resident read M but not set it', () => {
+    houseRuns(householdRunsSet, false);
+    expect(screen.getByText(/Runs at once across the house: 3/)).toBeTruthy();
+    expect(screen.queryByLabelText('Runs at once across the house (M)')).toBeNull();
+  });
+});
+
 // sunna#173 to #175: her line's read names the setting, and every hold on
 // a held run or a rest; "Start work now" only while her free time alone holds.
 describe("a resident's line", () => {
-  const line = (over: Partial<WorkQueue>): WorkQueue => ({
+  const line = (over: Partial<WorkLine>): WorkLine => ({
     running_since: null,
     running_act: null,
     running_task: null,
@@ -112,7 +239,7 @@ describe("a resident's line", () => {
     ...over,
   });
 
-  function mount(q: WorkQueue) {
+  function mount(q: WorkLine) {
     vi.spyOn(api, 'work').mockResolvedValue(q);
     render(
       <Routed>
@@ -127,7 +254,7 @@ describe("a resident's line", () => {
 
   it('names every hold on a held run, and the setting', async () => {
     mount(line({ running_act: '29.8', running_task: 29, held: { words: 'waiting: quiet hours, until 13:30; and her free time', quiet_until: '13:30', free_time: true } }));
-    expect(await screen.findByText("Lily's line: running 29.8 of task #29; its next step held, waiting: quiet hours, until 13:30; and her free time")).toBeTruthy();
+    expect(await screen.findByText("Lily's line: 29.8 of task #29, running; its next step held, waiting: quiet hours, until 13:30; and her free time")).toBeTruthy();
     expect(screen.getByText('Work in quiet hours: held.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Start work now' })).toBeNull();
   });

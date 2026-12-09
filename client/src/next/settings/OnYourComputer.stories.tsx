@@ -1,10 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { env } from '../../stories/env';
 import { fail, PENDING } from '../../stories/mockApi';
-import { OnYourMac } from './OnYourMac';
+import { OnYourComputer } from './OnYourComputer';
 import { adapters } from './storyData';
 
-const meta = { title: 'Settings/OnYourMac', component: OnYourMac } satisfies Meta<typeof OnYourMac>;
+const meta = { title: 'Settings/OnYourComputer', component: OnYourComputer } satisfies Meta<typeof OnYourComputer>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 

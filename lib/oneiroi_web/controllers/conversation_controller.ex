@@ -153,7 +153,7 @@ defmodule OneiroiWeb.ConversationController do
       {:ok, s, messages} ->
         json(conn, %{
           session: ConversationJSON.session(s),
-          messages: Enum.map(messages, &message/1),
+          messages: messages(p, key, messages),
           # Each turn's count for "drew on N things", so a reply read
           # later, or in a conversation the witness did not send in,
           # opens the same inspector a reply just sent does.
@@ -172,7 +172,7 @@ defmodule OneiroiWeb.ConversationController do
       {:ok, s, messages, more} ->
         json(conn, %{
           session: ConversationJSON.session(s),
-          messages: Enum.map(messages, &message/1),
+          messages: messages(p, key, messages),
           more: more,
           drew_on: drew_on(p, key, messages)
         })
@@ -196,7 +196,7 @@ defmodule OneiroiWeb.ConversationController do
       {:ok, s, window} ->
         json(conn, %{
           session: ConversationJSON.session(s),
-          messages: Enum.map(window.messages, &message/1),
+          messages: messages(p, key, window.messages),
           anchor: "#{window.anchor.sequence}:#{window.anchor.position}",
           more_before: window.more_before,
           more_after: window.more_after,
@@ -218,7 +218,7 @@ defmodule OneiroiWeb.ConversationController do
       {:ok, s, messages, more} ->
         json(conn, %{
           session: ConversationJSON.session(s),
-          messages: Enum.map(messages, &message/1),
+          messages: messages(p, key, messages),
           more: more,
           drew_on: drew_on(p, key, messages)
         })
@@ -656,11 +656,13 @@ defmodule OneiroiWeb.ConversationController do
     responses: [no_content: "stopped", conflict: "nothing was running"]
   )
 
-  # Witness-only, on a session this account reads, as the preview is.
+  # Witness-only, on a session this account reads, as the preview is. A
+  # paused work run has no turn to stop, so its stop ends the run on her
+  # line (sunna#165); nothing running elsewhere is refused as before.
   def stop(%{assigns: %{principal: p}} = conn, %{"id" => id, "key" => key}) do
     with {:ok, %{resident_id: ^id}} <-
            Kumbukumbu.visible_session({:account, p.account_id}, key),
-         :ok <- Oneiroi.Brain.stop(id, key, :witness) do
+         :ok <- stop_turn_or_paused_run(id, key) do
       send_resp(conn, 204, "")
     else
       {:ok, _elsewhere} ->
@@ -677,6 +679,20 @@ defmodule OneiroiWeb.ConversationController do
 
       {:error, e} ->
         error(conn, 409, e)
+    end
+  end
+
+  defp stop_turn_or_paused_run(id, key) do
+    case Oneiroi.Brain.stop(id, key, :witness) do
+      {:error, %{kind: :brain_nothing_running}} = nothing ->
+        case Oneiroi.Sunna.work_stop_paused(id, key, :witness) do
+          :ok -> :ok
+          {:error, %{kind: :sunna_work_not_paused}} -> nothing
+          {:error, _} = failed -> failed
+        end
+
+      stopped ->
+        stopped
     end
   end
 
@@ -991,6 +1007,19 @@ defmodule OneiroiWeb.ConversationController do
   defp cursor(_none), do: nil
 
   defp title(s), do: Kumbukumbu.Conversation.title(s)
+
+  # Each message with the thread its turn is a reply in, or nil
+  # (kumbukumbu#146): her chat shows such a reply read, minimized.
+  defp messages(p, key, messages) do
+    threads =
+      Kumbukumbu.thread_replies(
+        {:account, p.account_id},
+        key,
+        messages |> Enum.map(& &1.turn_ref) |> Enum.uniq()
+      )
+
+    Enum.map(messages, &Map.put(message(&1), :thread, Map.get(threads, &1.turn_ref)))
+  end
 
   defp message(m) do
     %{

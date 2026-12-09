@@ -41,6 +41,15 @@ The rebuilt client's Chat tab (`design/ui-build.md` P1), at
     with your classification proposal as in Mail (kumbukumbu#135). A system line (a wake's note) breaks a long link rather
     than widening the conversation.
   - Tool calls collapse to one line.
+  - A reply that is also in a thread (kumbukumbu#146), in the house or
+    under Work (a round turn's answer posted for her), shows here
+    already read, one line per reply (`↳ In <thread>: <first words>`,
+    the author being hers), opening in full on a tap; it is unread only
+    in its thread and never counts in her chat's unread nor draws the
+    NEW SINCE rule. Built: the transcript's `thread` on each such
+    message, tested by `client/src/next/chat/threadReply.test.tsx`. A
+    reply she writes with `household_reply` is a tool call, never a
+    message of her chat, so it needs no mark.
   - A turn under way shows its step (thinking, or the tool's name) and
     a timer, in its own place under the message it answers (2026-11-17);
     a wake's, which answers no message, at the end. Her words are not
@@ -130,7 +139,11 @@ The rebuilt client's Chat tab (`design/ui-build.md` P1), at
   - Planned: check-ins and free time still ahead today, plus one-offs.
   - Today's other conversations.
   - A work run's session shows its task and activity beside "Work"
-    (`Work · #12 The brief · review`, sunna#109).
+    (`Work · #12 The brief · review`, sunna#109), and is titled for
+    its task, `Work · #12`, the label beside it (kumbukumbu#136). Two
+    runs live at once are two sessions running now, each its own
+    conversation and row (sunna#169), by the same ten-minute rule as any
+    session: a run paused or held past it shows under today's.
 
 - **The navigator** (S2 merged; kumbukumbu#57, #58, seshat#52):
   - A slim track beside the conversation covers the last two weeks.

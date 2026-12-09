@@ -237,14 +237,14 @@ defmodule Oneiroi.Sunna.ActivityRunTest do
   # sunna#100 (the witness, 2026-11-24: "if the server restarts during a
   # work item run, have we handled restarting the work?"): a crash leaves
   # the turn's job executing; past any turn's length it is taken for
-  # orphaned, the run is ended as cut, and the activity runs again in a
-  # new conversation that is told where the cut-off run was.
+  # orphaned, the run is ended as cut, and the activity runs again, a new
+  # run in her task session (sunna#188), told where the cut-off run was.
   test "a run whose job a crash left executing is ended as cut, and the next run is told", ctx do
     n = ctx.n
     act = "#{n}.1"
     clear_jobs()
     assert {:started, ^act} = WorkLoop.check(ctx.id)
-    [%{"session_key" => first}] = jobs(ctx.id)
+    [%{"session_key" => first, "run_id" => first_run}] = jobs(ctx.id)
 
     # The crash: its turn's job says executing, and stays so.
     executing(first, Clock.now())
@@ -262,8 +262,10 @@ defmodule Oneiroi.Sunna.ActivityRunTest do
     # conversation, whose first turn names the cut-off one.
     clear_jobs()
     assert {:started, ^act} = WorkLoop.check(ctx.id)
-    [%{"session_key" => second}] = jobs(ctx.id)
-    assert second != first
+    # In the same task session (sunna#188), a new run of its own.
+    [%{"session_key" => second, "run_id" => second_run}] = jobs(ctx.id)
+    assert second == first
+    assert second_run != first_run
     assert :ok = WorkLoop.activity_turn(ctx.id, second, ctx.h, n, act, 1)
     assert_received {:asked, messages}
 

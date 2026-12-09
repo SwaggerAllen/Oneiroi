@@ -16,6 +16,8 @@ defmodule Oneiroi.Brain.HouseQueue do
   """
 
   alias Oneiroi.Actor
+
+  alias Oneiroi.Brain.AutoMergeWorker
   alias Oneiroi.Brain.MergeWatchWorker
   alias Oneiroi.Brain.QueueHeads
   alias Oneiroi.Gaia
@@ -180,6 +182,15 @@ defmodule Oneiroi.Brain.HouseQueue do
   end
 
   @doc "Decides a review on what the reviewer read: `pin` (the head now when not named), the head read now beside it."
+  # A waiver reads no revision: it pins none (sunna#180).
+  def decide(household_id, task, act, %{outcome: "waived"} = attrs, %Actor{} = actor) do
+    with :ok <- Sunna.queue_decide(household_id, task, act, attrs, actor) do
+      _ = merged_already(household_id, task, act)
+      _ = AutoMergeWorker.ask(household_id, task)
+      :ok
+    end
+  end
+
   def decide(household_id, task, act, attrs, %Actor{} = actor) do
     head = head(household_id, task, act)
     # A pinned citation names its revision (sunna#99; the witness,
@@ -192,6 +203,9 @@ defmodule Oneiroi.Brain.HouseQueue do
 
     with :ok <- Sunna.queue_decide(household_id, task, act, attrs, actor) do
       _ = merged_already(household_id, task, act)
+      # Every decision on a task asks whether its pull request merges
+      # into staging now (sunna#182, brain#169).
+      _ = AutoMergeWorker.ask(household_id, task)
       :ok
     end
   end
@@ -317,7 +331,10 @@ defmodule Oneiroi.Brain.HouseQueue do
   leaves the activity where it was.
   """
   def promote(%Actor{kind: :resident} = actor, path, household_id, task, act, attrs) do
-    with {:ok, p} <- promote_into(space(household_id), actor, path, attrs) do
+    # The promote is the task's step: its copy's thread is the task's work
+    # document thread (seshat#129; the witness's answer to queue question
+    # 50.19).
+    with {:ok, p} <- promote_into(space(household_id), actor, path, Map.put(attrs, "task", task)) do
       pin = p.source |> String.split("@") |> List.last()
       finish = fn -> finish_promoted(household_id, task, act, pin, p.path, actor) end
 

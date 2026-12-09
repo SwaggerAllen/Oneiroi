@@ -101,8 +101,11 @@ clipboard, or "Couldn't copy; select it" when the browser refuses
     hidden from everyone else: the live ones by label with revoke on a
     second tap, and "Make a token" with a label, the token shown once
     with Copy and "I've saved it";
-  - **On your Mac** (dioscuri#8): her writing room and her reader, the
-    same two steps for every resident. "Set up the writing room" or
+  - **On your computer** (dioscuri#8, dioscuri#13): her writing room
+    and her reader, the same two steps for every resident, and one line
+    saying the same command works on a Mac and in a WSL2 shell on
+    Windows; the step saying where to run the command names neither
+    machine (a terminal), and the command does not change. "Set up the writing room" or
     "Set up the reader" registers the token (`writing-room` as brain,
     `scrape` as reader), shows it once with "Copy the token", then the
     one command with "Copy the command" (`bash <(curl -fsSL
@@ -113,10 +116,16 @@ clipboard, or "Couldn't copy; select it" when the browser refuses
     offers to set it up again, which replaces its token. A third, the
     **Runner** (dioscuri#12, brain#155), the same way: `runner` as the
     runner role, `setup.sh runner …`, then sign in to Claude once in the
-    runner's own configuration and load its job;
+    runner's own configuration and load its job. And the **Coding agent**
+    (dioscuri#15), listed after the writing room, the same way:
+    `coding-agent` as brain, `setup.sh coder …`, then sign in to Claude
+    once in its own configuration, clone the repositories it works on
+    into its folder, and start it;
   - **Where her turns run** (brain#154, #158), her witness's alone
     (`runtime`, `setRuntime`; a refused read shows nothing): the
-    platform or the runner on your Mac, as two radio buttons, the
+    platform or the runner on your computer, its empty state, with no
+    runner heard from yet, pointing to the card above, as two
+    radio buttons, the
     runner disabled with the server's reason when her model is not
     Anthropic's; the runner's state in words (online, offline since
     when, holding N, limited until when); the backend (Claude Code;
@@ -125,7 +134,9 @@ clipboard, or "Couldn't copy; select it" when the browser refuses
     (her chat takes no messages and her turns wait) or **Fall back to
     the platform**. Not built: spend shows runner turns' equivalent
     cost as the subscription's on the Ledger, which reads the server's
-    lines as they come;
+    lines as they come; the runner's slots (brain#171, how many of her
+    turns it runs at once) beside "holding N": the runtime read does
+    not carry them, and "holding N" stays the turns waiting for it;
   - what holds a token for her (xenia#11): connected adapters with their
     role in words, revoke on a second tap; "Connect something new" with
     a name and a role (brain, reader, worker) issues a token shown once

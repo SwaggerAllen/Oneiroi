@@ -995,3 +995,27 @@ A record she or her witness can classify afterwards loses nothing by starting in
 
 ## #135
 A default is only fair if it can be undone: a record nobody but her could reclassify would make the common room a one-way door for whatever she has not looked at. He reads her records from outside and can notice what she missed; a proposal lets him say so without his word becoming the gate, as seshat#103 does for her files, and keeps a classification her act.
+
+## #136
+"Work" alone made every run's conversation one name, so letters, wakes and the bell could not tell two runs apart, and a letter to one reached all. A title that names the task tells people which run they are reading; an address must also tell an earlier run of a task from a later one, which only the key can, so the title stays display. A succession workspace's run carries its space in its title because two workspaces can each have a task of the same number at once, and a title that named only the number, or only that it is a succession's, would read the same for both; the rendering is left open because the bound is what people need, not a syntax.
+
+## #137
+Read marks by name made a read in any work conversation a read in all of them, which was harmless while only one ran and is wrong once several do or once one task runs twice. Keeping a platform answer with the session that asked keeps it with the thought it continues. House letters are the exception because per-run reading would hand every new run the house's whole backlog, and sharing one reading name is what the runs do today.
+
+## #138
+A letter to a run that has ended has nobody to read it there, and waiting for the task's next run has no bound: a task may never run again, and a question would wait with nobody told. Her chat is where she is always reachable, and citing the task keeps what the letter was for.
+
+## #139
+A conversation only grows, and its count was read at the start of every turn. The order index found the session's rows, but the policy needs each row's resident and account, which that index did not hold, so every row's page was read to check them: on a main chat of ~134k messages in production, 14,488 heap blocks and 4.4 s with the platform quiet. Under load it passed the pool's 15 s ownership timeout, the query was cancelled and the turn stopped on a fault before it answered, some thirty times from 2026-12-02, all on that one conversation. Holding the policy's columns in the index lets the count read the index alone. The restart notice wanted only the last message and paid for the whole count besides; a read that never asks for the total never pays for it.
+
+## #140
+The way a platform answer reaches a session also carries custody, consent and emergency-disclosure letters, a witness's agreement version and a letter wake's refused reply, some of them private and none of them an answer to something a run asked. Naming the four kinds that are answers, rather than describing the mechanism, keeps a notice from surfacing a kind nobody decided should be surfaced, and a new sender waits for a decision rather than qualifying by accident. The kind is recorded when it is written, because inferring it from a letter's words would be the platform judging letters by what they say. The answer itself is left alone so that what it was, and who it went to, stays the record; marking it or copying it elsewhere would rewrite it.
+
+## #141
+Her chat is where she is always reached, and it is already where a new letter to an ended run goes (#138), so there is one place to look. Waiting for the task's next run has no bound, since a task may never run again and a later run may be someone else's; the task page is visible to the household, and even the existence and kind of an answer can be private. One notice per answer, to the chat alone, keeps one rule: a copy for a live run of the same task would be a second letter per answer and would pick a run by task, which addressing by key (#137) stopped. Keying the notice by the answer's number makes its two triggers, and any replay, write it once. The wording and the storage are left to the build because the bounds are what the decision needs.
+
+## #142
+Marking the answer read for the ended run's key, when she reads it from elsewhere or when the notice is written, would record a read nobody made in that conversation, and would break #137's rule that only a read in a run's own conversation marks a letter read for its key. Left unread, the answer would look forgotten forever; the line saying it was to an ended run and naming the notice that told her keeps that unread state from being shown bare.
+
+## #146
+A reply that showed unread both in the house and in her chat was read twice. The thread is where the conversation is, so it holds the unread; the chat keeps the reply as a line so that her turn still reads whole.

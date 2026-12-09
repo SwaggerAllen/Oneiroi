@@ -1,4 +1,5 @@
-import type { BacklogEntry, QueueActivity, QueueCard, QueueDocument, QueueEditEntry, QueueTask } from '../../api/types';
+import type { QuestionCard, WorkThreads } from '../../api/client';
+import type { BacklogEntry, NeedsYouEntry, PausedWorkRun, QueueActivity, QueueCard, QueueDocument, QueueEditEntry, QueueTask, RunProgress, WorkLine } from '../../api/types';
 
 /** Assignee to the house's name for it. */
 export type Names = Record<string, string>;
@@ -55,20 +56,104 @@ const ago = (iso: string, now: number) => {
 };
 
 /**
- * A running activity's status line (brain#119): how long the run has
- * gone, its turn and what that turn is doing for how long, its rounds and
- * tool calls; receipts, never words.
+ * One live run as the line's views name it (sunna#169): from the line's
+ * `runs`, or, from a server before task 27, the one run its `running_*`
+ * fields carry, which has no title, space or pause of its own.
  */
-export function runNowLine(
-  q: { running_act: string | null; running_since: string | null; progress?: { started_at: string; doing: string; tool: string | null; since: string; rounds: number; calls: number } | null },
-  who: string,
-  now: number = Date.now(),
-): string {
-  const run = q.running_since ? `running on ${who}'s line for ${ago(q.running_since, now)}` : `running on ${who}'s line`;
-  const p = q.progress;
-  if (!p) return `Now: ${q.running_act} ${run}; its turn has not reported yet.`;
+export interface LineRun {
+  key: string | null;
+  /** Its conversation's title (kumbukumbu#136); null from an older server. */
+  title: string | null;
+  space: string | null;
+  task: number | null;
+  act: string;
+  since: string | null;
+  state: 'running' | 'paused';
+  paused_at: string | null;
+  stale: boolean;
+}
+
+/** Her line's live runs, oldest first: every one the server lists, or the one `running_*` names when it lists none (an older server). */
+export function liveRuns(q: Pick<WorkLine, 'runs' | 'running_act' | 'running_key' | 'running_since' | 'running_task'>): LineRun[] {
+  if (Array.isArray(q.runs))
+    return q.runs.map((r) => ({ key: r.key, title: r.title, space: r.space, task: r.task, act: r.act, since: r.since, state: r.state, paused_at: r.paused_at, stale: r.stale }));
+  if (!q.running_act) return [];
+  return [{ key: q.running_key, title: null, space: null, task: q.running_task, act: q.running_act, since: q.running_since, state: 'running', paused_at: null, stale: false }];
+}
+
+/** A run by its title and activity, so two runs, or two runs of one step, never read as one: "Work · #23 · 23.4"; from an older server, "23.4 of task #23". */
+export function runName(r: LineRun): string {
+  if (r.title) return `${r.title} · ${r.act}`;
+  return r.task != null ? `${r.act} of task #${r.task}` : r.act;
+}
+
+const STALE = 'stale: its next turn rereads before going on';
+
+/** A run's state and since when, after its name: "running for 1h 5m", "paused for 20m; stale: …". */
+export function runState(r: LineRun, now: number = Date.now()): string {
+  if (r.state === 'paused') return `paused${r.paused_at ? ` for ${ago(r.paused_at, now)}` : ''}${r.stale ? `; ${STALE}` : ''}`;
+  return r.since ? `running for ${ago(r.since, now)}` : 'running';
+}
+
+/** One run in a line of her line's view: its name, then its state and since when. */
+export const runLine = (r: LineRun, now: number = Date.now()) => `${runName(r)}, ${runState(r, now)}`;
+
+/** Her line in a sentence: each live run apart, or why it rests, or idle. */
+export function lineNow(q: Pick<WorkLine, 'runs' | 'running_act' | 'running_key' | 'running_since' | 'running_task' | 'rested'>, now: number = Date.now()): string {
+  const runs = liveRuns(q);
+  if (runs.length === 0) return q.rested ?? 'idle';
+  if (runs.length === 1) return runLine(runs[0], now);
+  return `${runs.length} runs: ${runs.map((r) => runLine(r, now)).join('; ')}`;
+}
+
+/**
+ * A running activity's status line (brain#119): how long the run has
+ * gone, its turn and what that turn is doing and for how long, its rounds
+ * and tool calls; receipts, never words. The run is named by its title
+ * (sunna#169), and a paused one says so and whether it is stale. The
+ * line's one `progress` is its oldest run's, so only that run is given it.
+ */
+export function runNowLine(r: LineRun, progress: Omit<RunProgress, 'turn_ref'> | null | undefined, who: string, now: number = Date.now()): string {
+  const name = r.title ? `${r.title} · ${r.act}` : r.act;
+  if (r.state === 'paused') return `Now: ${name} paused on ${who}'s line${r.paused_at ? ` for ${ago(r.paused_at, now)}` : ''}${r.stale ? `; ${STALE}` : ''}.`;
+  const run = r.since ? `running on ${who}'s line for ${ago(r.since, now)}` : `running on ${who}'s line`;
+  const p = progress;
+  if (!p) return `Now: ${name} ${run}; its turn has not reported yet.`;
   const doing = p.doing === 'tool' ? `running ${p.tool ?? 'a tool'}` : 'the model answering';
-  return `Now: ${q.running_act} ${run}. Its turn began ${ago(p.started_at, now)} ago: ${doing} for ${ago(p.since, now)}, ${p.rounds} round${p.rounds === 1 ? '' : 's'}, ${p.calls} tool call${p.calls === 1 ? '' : 's'}.`;
+  return `Now: ${name} ${run}. Its turn began ${ago(p.started_at, now)} ago: ${doing} for ${ago(p.since, now)}, ${p.rounds} round${p.rounds === 1 ? '' : 's'}, ${p.calls} tool call${p.calls === 1 ? '' : 's'}.`;
+}
+
+/**
+ * The live runs on her line holding one step (sunna#169), oldest first,
+ * each with the turn progress the line reports for it: the line's one
+ * `progress` is its oldest run's (`running_*`), so the others have none.
+ * A queue's own runs only: in the house a succession workspace's are left
+ * out, and the other way about; from an older server, the one run,
+ * matched by its activity alone.
+ */
+export function runsHolding(q: WorkLine, act: string, inHouse: boolean): { run: LineRun; progress: RunProgress | null }[] {
+  return liveRuns(q)
+    .map((run, i) => ({ run, progress: i === 0 ? (q.progress ?? null) : null }))
+    .filter(({ run }) => run.act === act && (run.space === null || (run.space === 'house') === inHouse));
+}
+
+/**
+ * The runs a stop paused, as the work-stopped entry lists them (brain#167):
+ * read where the server sends them, an empty list from one that sends none.
+ */
+export function pausedRuns(entry: NeedsYouEntry): PausedWorkRun[] {
+  const runs = (entry.about as { runs?: unknown }).runs;
+  return Array.isArray(runs) ? (runs as PausedWorkRun[]) : [];
+}
+
+/**
+ * The runs the stops resting her line failed, oldest first, as the
+ * work-stopped entry lists them (brain#167): a later stop joins the entry
+ * rather than making another; an empty list from a server that sends none.
+ */
+export function stoppedRuns(entry: NeedsYouEntry): Array<PausedWorkRun & { by?: string | null }> {
+  const runs = (entry.about as { stopped?: unknown }).stopped;
+  return Array.isArray(runs) ? (runs as Array<PausedWorkRun & { by?: string | null }>) : [];
 }
 
 /** Whether an activity was blocked for running out of runs (sunna#106): its runs, given back on its task, open it again. */
@@ -252,6 +337,8 @@ export interface DrawnActivity {
   view: string;
   gated: boolean;
   slot: string | null;
+  /** A review waived, not approved (sunna#180): its box says so. */
+  waived?: boolean;
 }
 
 export interface DrawnLayer {
@@ -274,7 +361,7 @@ export function drawLayers(layers: QueueActivity[][], open: number | null): Draw
       n: i + 1,
       state,
       label,
-      acts: layer.map((a) => ({ id: a.act_id, name: actName(a), type: a.type, glyph: glyph(a.type), assignee: a.assignee, view: a.view, gated: a.gated, slot: a.slot })),
+      acts: layer.map((a) => ({ id: a.act_id, name: actName(a), type: a.type, glyph: glyph(a.type), assignee: a.assignee, view: a.view, gated: a.gated, slot: a.slot, waived: !!a.waived_by })),
     };
   });
 }
@@ -560,9 +647,45 @@ export const wantsPr = (a: Reviewish) => takesPr(a) && !isPrCitation(a.artifact)
  * the pull request it waits for, or, when what it names is no pull
  * request, that it is waiting on a merge it cannot see. Null otherwise.
  */
-export function mergeWait(a: { artifact: string | null; awaiting_merge?: boolean }): string | null {
+export function mergeWait(a: { artifact: string | null; awaiting_merge?: boolean; waived_by?: string | null }, names: Names = {}): string | null {
   if (!a.awaiting_merge) return null;
-  return isPrCitation(a.artifact) ? `Approved · waiting for ${a.artifact} to merge` : "Approved, but waiting on a merge it can't see: attach the PR";
+  // A waiver is never an approval (sunna#180): it waits on its merge all the same.
+  const head = a.waived_by ? `Waived by ${nameOf(names, a.waived_by)}` : 'Approved';
+  return isPrCitation(a.artifact) ? `${head} · waiting for ${a.artifact} to merge` : `${head}, but waiting on a merge it can't see: attach the PR`;
+}
+
+/**
+ * A waived review in words (sunna#180, #181): who waived it, and the
+ * decision whose standing waiver it came under. Never "Approved": a
+ * waiver approves nothing. Null when it was not waived.
+ */
+export function waivedLine(a: { waived_by?: string | null; waived_from?: string | null }, names: Names): string | null {
+  if (!a.waived_by) return null;
+  const from = a.waived_from === 'task' ? ' under the standing waiver on the task' : a.waived_from ? ` under the standing waiver from ${a.waived_from}` : '';
+  return `Waived by ${nameOf(names, a.waived_by)}${from}`;
+}
+
+/**
+ * The platform's line for why a merge's review into staging is not
+ * merged yet (sunna#182), while the review is ready or active; null
+ * otherwise.
+ */
+export const mergeGate = (a: { view: string; merge_gate?: string | null }): string | null => (a.view === 'ready' || a.view === 'active' ? (a.merge_gate ?? null) : null);
+
+type HistoryRow = { act_id: string | null; what: string; outcome: string | null; pin: string | null; note: string | null; actor_id: string | null; actor_kind: string };
+
+/**
+ * A task's history row in words: its activity, what happened and the
+ * outcome, the pin, who, and the note. A waiver's outcome is its own
+ * word (sunna#180); a standing waiver names the reviewer whose later
+ * reviews it waives (sunna#181); the platform's auto-merge says what
+ * held it or what it merged (sunna#182).
+ */
+export function historyLine(h: HistoryRow, names: Names): string {
+  const outcome = (h.what === 'standing waiver' || h.what === 'standing waiver withdrawn') && h.outcome ? `for ${nameOf(names, h.outcome)}` : h.what === 'auto-merge held' && h.outcome ? `(${h.outcome.replace(/_/g, ' ')})` : h.outcome === h.what ? null : h.outcome;
+  const head = [h.act_id, h.what, outcome].filter(Boolean).join(' ');
+  const who = h.actor_id ? nameOf(names, `${h.actor_kind}:${h.actor_id}`) : h.actor_kind;
+  return `${head}${h.pin ? ` ${pin(h.pin)}` : ''} · ${who}${h.note ? `: ${h.note}` : ''}`;
 }
 
 /** The merge reviews after an implement that name no pull request yet: what its finish carries its PR to (sunna#141). */
@@ -666,4 +789,22 @@ export function differsFromStarter(house: Shaped, starter: Shaped): boolean {
   const shape = (t: Shaped) =>
     JSON.stringify(t.layers.map((l) => l.map((s) => [s.name ?? '', s.type, s.artifact ?? null, s.destination ?? null, s.action ?? null, s.optional === true, s.throwback ?? null])));
   return shape(house) !== shape(starter);
+}
+
+// ---- Work's tabs (client#34)
+
+const at = (c: QuestionCard) => Date.parse(c.ready_at ?? c.updated_at) || 0;
+
+/** Oldest open first (client#34): the longest a question has waited leads. */
+export const oldestFirst = (cards: QuestionCard[]) => [...cards].sort((a, b) => at(a) - at(b));
+
+/** Which task a thread is under, and its kind, from the list or its path (`threads/work-task-<n>`). */
+export function threadOf(path: string, data?: WorkThreads): { task: number | null; kind: 'task' | 'work_doc'; title: string } {
+  for (const t of data?.tasks ?? []) {
+    if (t.thread.path === path) return { task: t.number, kind: 'task', title: `#${t.number} · ${t.title}` };
+    const d = t.doc_threads.find((x) => x.path === path);
+    if (d) return { task: t.number, kind: 'work_doc', title: `#${t.number} · ${d.doc ?? d.title}` };
+  }
+  const m = /^threads\/work-task-(\d+)$/.exec(path);
+  return m ? { task: Number(m[1]), kind: 'task', title: `Task #${m[1]}` } : { task: null, kind: 'work_doc', title: path };
 }

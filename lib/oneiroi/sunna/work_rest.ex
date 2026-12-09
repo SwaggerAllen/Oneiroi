@@ -19,6 +19,7 @@ defmodule Oneiroi.Sunna.WorkRest do
           | :stopped
           | {:line_spent, %{spent: integer(), cap: integer(), period: term()}}
           | {:runs_spent, pos_integer()}
+          | {:household_full, pos_integer()}
 
   @doc "A reason's words, exactly as the line records them."
   @spec text(reason()) :: String.t()
@@ -40,6 +41,9 @@ defmodule Oneiroi.Sunna.WorkRest do
       "holding: the work line is spent, #{dollars(line.spent)} of #{dollars(line.cap)} this #{line.period}; resuming when the period turns or the witness raises it"
 
   def text({:runs_spent, cap}), do: "holding: today's #{cap} runs are spent"
+
+  def text({:household_full, m}),
+    do: "holding: the household's #{m} runs at once are all live; claiming when one ends"
 
   @doc "Whether recorded words are a stop's rest (sunna#109, #111)."
   @spec stopped?(String.t() | nil) :: boolean()

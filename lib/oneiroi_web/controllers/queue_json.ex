@@ -19,6 +19,8 @@ defmodule OneiroiWeb.QueueJSON do
       "QueueActivity" => activity(),
       "QueueLine" => line(),
       "QueueCard" => card(),
+      "QueueLaterCard" => later_card(),
+      "QueueRecords" => records(),
       "QueueTask" => task(),
       "QueueDocument" => document(),
       "QueueSpec" => spec(),
@@ -103,6 +105,24 @@ defmodule OneiroiWeb.QueueJSON do
         description:
           "A release step waiting on main to contain the commit that merged its pull request into staging (sunna#161); the platform alone settles it."
       },
+      waived_by: %Schema{
+        type: :string,
+        nullable: true,
+        description:
+          "The reviewer who waived this review (sunna#180), an assignee string; null when it was not waived. A waived review approves nothing: its approved_pin is null."
+      },
+      waived_from: %Schema{
+        type: :string,
+        nullable: true,
+        description:
+          "The activity whose decision set the standing waiver this review was waived under (sunna#181), or task when the reviewer set it from the task itself (sunna#184); null for the reviewer's own waiver."
+      },
+      merge_gate: %Schema{
+        type: :string,
+        nullable: true,
+        description:
+          "On a merge's review into staging, why the platform has not merged its pull request yet (sunna#182, brain#169), in words; null when nothing is held."
+      },
       asks: %Schema{
         type: :string,
         nullable: true,
@@ -167,13 +187,17 @@ defmodule OneiroiWeb.QueueJSON do
         state: %Schema{type: :string, enum: ["running", "busy", "resting"]},
         since: %Schema{type: :string, format: :"date-time", nullable: true},
         other: %Schema{type: :string, description: "busy: the act it runs instead"},
+        run_id: %Schema{
+          type: :string,
+          description: "running: the run's id, its conversation's key (sunna#169)"
+        },
         reason: %Schema{type: :string, nullable: true}
       }
     }
   end
 
-  defp card do
-    props =
+  defp card_fields,
+    do:
       Map.merge(step_fields(), %{
         act: %Schema{type: :string},
         line: %Schema{
@@ -220,19 +244,150 @@ defmodule OneiroiWeb.QueueJSON do
           description:
             "When an active step was last taken (sunna#148): its latest take, never a reopen; null when it was not taken (active since it was ready) or is not active."
         },
+        answered_at: %Schema{
+          type: :string,
+          format: :"date-time",
+          nullable: true,
+          description:
+            "When a question was answered (client#34): its finish, the answer (sunna#157); null for an open question and any other step."
+        },
         task_title: %Schema{type: :string},
         project: %Schema{type: :string},
         owner: %Schema{type: :string}
       })
 
+  defp card do
     %Schema{
       title: "QueueCard",
       description:
-        "An activity as a card: its own fields plus its task's, its place in the one order (sunna#143), what its task waits on (sunna#144), when it was taken (sunna#148), and its holder's work line.",
+        "An activity as a card: its own fields plus its task's, its place in the one order (sunna#143), what its task waits on (sunna#144), when it was taken (sunna#148), when a question was answered, and its holder's work line.",
+      type: :object,
+      additionalProperties: false,
+      required: Map.keys(card_fields()),
+      properties: card_fields()
+    }
+  end
+
+  defp later_card do
+    props =
+      Map.put(card_fields(), :until, %Schema{
+        type: :string,
+        description:
+          "What has to open or end first (sunna#191): `task #12's layer 3 opens`, `task #4 is complete (sunna#144)`, `its pull request merges`, `it is unblocked: <reason>`."
+      })
+
+    %Schema{
+      title: "QueueLaterCard",
+      description:
+        "A card that will come to the member later (sunna#191's second group), never counted, with what opens it.",
       type: :object,
       additionalProperties: false,
       required: Map.keys(props),
       properties: props
+    }
+  end
+
+  defp records do
+    pin = %Schema{
+      type: :object,
+      additionalProperties: false,
+      required: [:citation, :pin, :why],
+      properties: %{
+        citation: %Schema{type: :string, description: "The record at its operative pin."},
+        pin: %Schema{
+          type: :string,
+          nullable: true,
+          description: "Null when it names none: the head the open step reads, or its current."
+        },
+        why: %Schema{type: :string, description: "Why this pin is the operative one, in words."}
+      }
+    }
+
+    superseded = %Schema{
+      type: :object,
+      additionalProperties: false,
+      required: [:citation, :pin, :superseded_by],
+      properties: %{
+        citation: %Schema{type: :string},
+        pin: %Schema{type: :string},
+        superseded_by: %Schema{
+          type: :string,
+          description: "The pin after it (the operative one for the newest), or `the head`."
+        }
+      }
+    }
+
+    record = %Schema{
+      type: :object,
+      additionalProperties: false,
+      required: [:key, :slot, :role, :operative, :superseded, :attached, :matched_by],
+      properties: %{
+        key: %Schema{
+          type: :string,
+          description:
+            "The document's key, its path without the pin (sunna#108), or `slot:<name>` for a slot not yet filled."
+        },
+        slot: %Schema{type: :string, nullable: true},
+        role: %Schema{
+          type: :string,
+          nullable: true,
+          description:
+            "Its slot's name, an attached role (`source`), `worked on`, or `review` in review evidence."
+        },
+        operative: pin,
+        superseded: %Schema{
+          type: :array,
+          items: superseded,
+          description: "Its earlier pins, newest first."
+        },
+        attached: %Schema{type: :boolean, description: "Attached to the task (sunna#91)."},
+        matched_by: %Schema{
+          type: :array,
+          items: %Schema{type: :string},
+          description:
+            "The members holding a ready or active step on it in the task's open layer, a resident's Claude Code as her."
+        }
+      }
+    }
+
+    %Schema{
+      title: "QueueRecords",
+      description:
+        "Work's Records (client#35): each task's records by group, each led by its operative pin with its superseded pins beneath; `may_move` the caller's right to add, change and detach its documents (sunna#91).",
+      type: :object,
+      additionalProperties: false,
+      required: [:tasks],
+      properties: %{
+        tasks: %Schema{
+          type: :array,
+          items: %Schema{
+            type: :object,
+            additionalProperties: false,
+            required: [:number, :title, :owner, :may_move, :groups],
+            properties: %{
+              number: %Schema{type: :integer},
+              title: %Schema{type: :string},
+              owner: %Schema{type: :string},
+              may_move: %Schema{type: :boolean},
+              groups: %Schema{
+                type: :array,
+                items: %Schema{
+                  type: :object,
+                  additionalProperties: false,
+                  required: [:group, :records],
+                  properties: %{
+                    group: %Schema{
+                      type: :string,
+                      enum: ["proposal", "review_evidence", "pr", "supporting"]
+                    },
+                    records: %Schema{type: :array, items: record}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   end
 
@@ -350,7 +505,8 @@ defmodule OneiroiWeb.QueueJSON do
         "The house queue's overview: whether it is paused, the members, the projects, the templates (and the starters the platform ships), and the tasks open first.",
       type: :object,
       additionalProperties: false,
-      required: ~w(household_id me paused paused_at members projects templates starters tasks)a,
+      required:
+        ~w(household_id me paused paused_at parallel members projects templates starters tasks)a,
       properties: %{
         household_id: %Schema{type: :string},
         me: %Schema{type: :string},
@@ -359,6 +515,7 @@ defmodule OneiroiWeb.QueueJSON do
           description: "The house queue's one switch (sunna#94): it runs unless paused."
         },
         paused_at: %Schema{type: :string, format: :"date-time", nullable: true},
+        parallel: household_parallel(),
         members: %Schema{type: :array, items: ref("QueueMember")},
         projects: %Schema{
           type: :array,
@@ -405,6 +562,44 @@ defmodule OneiroiWeb.QueueJSON do
           }
         },
         tasks: %Schema{type: :array, items: ref("QueueTask")}
+      }
+    }
+  end
+
+  # The household's M and its bounds (sunna#162, #179); null on a
+  # succession workspace's queue, which has none.
+  defp household_parallel do
+    %Schema{
+      type: :object,
+      nullable: true,
+      additionalProperties: false,
+      required: ~w(m platform_ceiling residents house_max household_live)a,
+      description:
+        "The household's M, the most work runs live at once across its residents, with its bounds (sunna#162, #179); null on a succession workspace's queue.",
+      properties: %{
+        m: %Schema{
+          type: :integer,
+          nullable: true,
+          description:
+            "M, its witness's; null when unset, each resident's line running on its own."
+        },
+        platform_ceiling: %Schema{
+          type: :integer,
+          description:
+            "The platform's default (SUNNA_WORK_PARALLEL_RUNS): the least M may be, and the ceiling on N while M is unset."
+        },
+        residents: %Schema{
+          type: :integer,
+          description: "The household's resident count: the least M may be."
+        },
+        house_max: %Schema{
+          type: :integer,
+          description: "The most M may be (SUNNA_WORK_PARALLEL_RUNS_HOUSE_MAX)."
+        },
+        household_live: %Schema{
+          type: :integer,
+          description: "The household's live runs now, across its residents."
+        }
       }
     }
   end
@@ -498,12 +693,27 @@ defmodule OneiroiWeb.QueueJSON do
         "Waiting on me (§2.2): who's ready and active activities in the one order (sunna#143); those ready in a closed backlog entry, not scheduled; the later ones, those of a task waiting on another (sunna#144) and the blocked ones; and the tasks who owns with their next action.",
       type: :object,
       additionalProperties: false,
-      required: [:who, :ready, :not_scheduled, :later, :owned],
+      required: [:who, :now, :ready, :not_scheduled, :later, :owned],
       properties: %{
         who: %Schema{type: :string},
-        ready: %Schema{type: :array, items: ref("QueueCard")},
+        now: %Schema{
+          type: :array,
+          items: ref("QueueCard"),
+          description:
+            "Needs who's decision or action now (sunna#191), the only group counted: open questions they answer and their ready or active steps in an open layer, a review only while it can be decided, a resident's Claude Code's counting as hers; in the one order."
+        },
+        ready: %Schema{
+          type: :array,
+          items: ref("QueueCard"),
+          description: "Kept until the screens move to `now`: who's own ready and active steps."
+        },
         not_scheduled: %Schema{type: :array, items: ref("QueueCard")},
-        later: %Schema{type: :array, items: ref("QueueCard")},
+        later: %Schema{
+          type: :array,
+          items: ref("QueueLaterCard"),
+          description:
+            "Will come to who later (sunna#191), never counted: later layers, a task waiting on another (sunna#144), and the blocked, failed and those waiting on a merge or a release."
+        },
         owned: %Schema{
           type: :array,
           items: %Schema{
@@ -527,9 +737,42 @@ defmodule OneiroiWeb.QueueJSON do
         "One task's page (§2.4): the task (its closed line, sunna#147), its layers of activities in order, the tasks it waits on and those waiting on it (sunna#144), and its history oldest first.",
       type: :object,
       additionalProperties: false,
-      required: [:task, :layers, :waits_on, :waiting_tasks, :history, :frozen, :successors],
+      required: [
+        :task,
+        :layers,
+        :waits_on,
+        :waiting_tasks,
+        :history,
+        :frozen,
+        :successors,
+        :waivers,
+        :counts,
+        :thread
+      ],
       properties: %{
         task: ref("QueueTask"),
+        thread: %Schema{
+          type: :string,
+          description:
+            "The task's one thread's path (seshat#128), opened on its first reply when not yet."
+        },
+        counts: %Schema{
+          type: :object,
+          additionalProperties: false,
+          required: [:chat_unread, :open_questions],
+          description:
+            "What the task's links carry (client#36): the caller's unread in its threads, and its open questions.",
+          properties: %{
+            chat_unread: %Schema{type: :integer},
+            open_questions: %Schema{type: :integer}
+          }
+        },
+        waivers: %Schema{
+          type: :array,
+          items: %Schema{type: :string},
+          description:
+            "Who holds a standing waiver on the task (sunna#181, #184): each reviewer whose reviews on it are waived as they become ready."
+        },
         frozen: %Schema{
           type: :object,
           nullable: true,

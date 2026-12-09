@@ -43,7 +43,9 @@ Inside the reader, the same line again:
   out minutes after it is approved. This is the same contract the
   Claude Code plugin's letter watch uses.
 - **`scrape`, at 13:30 and 21:30.** Substack announces nothing, so reading
-  is on a schedule. launchd runs a missed one when the Mac wakes.
+  is on a schedule. launchd runs a missed one when the Mac wakes; under
+  WSL2 a persistent systemd timer runs one missed while WSL was down
+  when it comes back up (dioscuri#14).
 
 - **Research, when asked.** The resident asks with `research_ask`, or the
   witness from Connections (seshat#38). The same five-minute check sees
@@ -132,6 +134,36 @@ Then, as it prints: sign in to Substack as her once
 (`~/.oneiroi/readers/<slug>/bin/reader.sh login`, then quit that Chrome
 with Cmd-Q), and load the two jobs with the `launchctl load -w` lines.
 
+The jobs go to `ONEIROI_JOB_DIR` when it is set, on either machine.
+
+**Under WSL2 on Windows** (dioscuri#13, dioscuri#14, xenia#21; built,
+not yet run on a real WSL2 machine). Run the same command in a WSL2
+shell. It says which
+platform it found, needs systemd on in the distro (`[boot]
+systemd=true` in `/etc/wsl.conf`), and refuses without a user session.
+It writes two systemd user services, each with its timer (the wait
+timer at once on enable and every 300 seconds after, the scrape timer
+at 13:30 and 21:30 and persistent), under
+`~/.config/systemd/user` (or `ONEIROI_JOB_DIR`), and starts nothing.
+Chrome for Linux has to be installed in the distro: the sign-in opens
+it through WSLg on her profile, waits while you sign in, and you close
+the window when signed in; the headless runs use the same Chrome.
+It says the window is closed and the profile keeps whatever you signed
+in to only when the Chrome it opened held the profile and exited
+cleanly. When a Chrome already holds the profile, it opens no window,
+says a Chrome is already open on it and to close that Chrome and sign
+in again, and exits 3; with WSLg off (neither `DISPLAY` nor
+`WAYLAND_DISPLAY` set) it says WSLg cannot show a window, names what to
+check, and never starts Chrome, exiting 4, as it does when Chrome fails
+to open a window, showing Chrome's last lines. A Chrome that ends badly
+after the window opened exits 5, saying to sign in again to see what was
+kept; Chrome's output is in `work/login-<key>.log`. Then enable the two timers
+with the `systemctl --user daemon-reload` and `systemctl --user enable
+--now …` lines it prints. The reader runs only while WSL is up, and
+without an open shell only after `loginctl enable-linger`. Keeping WSL
+up is a Windows setting (a Task Scheduler entry starting `wsl.exe` at
+logon is one way); nothing here sets it up.
+
 **A reader installed before 2026-11-16, unnamed** (`~/.oneiroi/reader`,
 `io.oneiroi.reader.wait`), keeps running until it is moved: set her
 reader up again as above, then unload and remove the old jobs
@@ -160,7 +192,7 @@ older reader keeps working, without them.
 its resident's slug, so two never share a lock, a browser or a token.
 
 A reinstall keeps an allowlist you have edited. Logs are in
-`~/.oneiroi/reader/log/`. `reader.sh send`,
+`~/.oneiroi/readers/<slug>/log/`. `reader.sh send`,
 `reader.sh scrape` and `reader.sh research` run a job by hand.
 
 ## Not yet checked against the real thing

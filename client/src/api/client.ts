@@ -22,8 +22,11 @@ import type {
   BacklogArranged,
   QueueSpec,
   QueueTaskPage,
+  QueueRecords,
+  QueueWaiting,
+  WorkThreads,
   Ask,
-  WorkQueue,
+  WorkLine,
   NeedsYouEntry,
   ScheduleDate,
   WaitingOnHerEntry,
@@ -283,6 +286,10 @@ export interface HouseThreadSummary {
   replies: number;
   last_reply_at: string | null;
   ballot: HouseBallotSummary | null;
+  /** Task #50 (hand-written; replaced by the generated shape): which kind of thread, fixed at opening (seshat#128). Absent on an older server: a house thread. */
+  thread_kind?: ThreadKind;
+  task?: number | null;
+  doc?: string | null;
 }
 
 export interface HouseDocument {
@@ -318,6 +325,9 @@ export interface HousePost {
   path: string;
   meta: Record<string, string>;
   body: string;
+  /** Task #50 (hand-written; replaced by the generated shape): who wrote it, a link line for a post in a work document thread (seshat#130). */
+  by_kind?: ReplyByKind;
+  link?: ThreadLink;
 }
 
 export interface HouseDoc {
@@ -334,6 +344,9 @@ export interface HouseDoc {
   discussed?: { path: string; title: string; replies: number }[];
   /** A document post's document, at its latest draft (seshat#83). */
   doc?: { path: string; commit: string | null; content: string; present: boolean } | null;
+  /** Task #50 (hand-written; replaced by the generated shape): the thread's kind (seshat#128), its task and document. */
+  thread_kind?: ThreadKind;
+  task?: number | null;
 }
 
 /** Your mentions in the house (seshat#86): the house muted or heard, and each thread's own. */
@@ -591,6 +604,61 @@ export type SearchResult =
   | { type: 'scene'; ref: { day: string; id: string | null; path: string }; title: string; snippet: string; at: string | null; score: number | null }
   | { type: 'letter'; ref: { number: number }; title: string; snippet: string; at: string | null; score: number | null };
 
+// ---- Task #50 (client#33 to #37): hand-written to the build's shared
+// contract, to be replaced by the generated shapes (`mix
+// oneiroi.client_types` → ./generated.ts) once the server's schemas carry
+// them. Every field here is the contract's; optional ones are absent on a
+// server from before the build.
+
+/** A thread's kind, fixed when it opens (seshat#128): the house's, a task's one thread, or a work document thread. */
+export type ThreadKind = 'house' | 'task' | 'work_doc';
+
+/** Who wrote a reply: a link line is the platform's pointer to a post in a work document thread (seshat#130). */
+export type ReplyByKind = 'resident' | 'witness' | 'platform' | 'link';
+
+/** A link line's target: the post it points at, by its thread, reply number, document, author and first words. */
+export interface ThreadLink {
+  thread: string;
+  reply: number;
+  doc: string;
+  author: string;
+  first_words: string;
+}
+
+/** Work's Chat and a document's threads (seshat#128, #129), as the server's schemas generate them. */
+export type { WorkThreads, WorkThreadSummary, WorkThreadTask, DocThreadKind } from './types';
+
+export interface WorkThreadsFilter {
+  task?: number | null;
+  project?: string | null;
+  who?: string | null;
+  unread?: boolean;
+}
+
+/** Work's Records' slot groups (client#35). */
+export type RecordGroup = 'proposal' | 'review_evidence' | 'pr' | 'supporting';
+
+/** One record in Work's Records: its operative pin first, superseded ones beneath (the generated QueueRecords' row). */
+export type QueueRecord = QueueRecords['tasks'][number]['groups'][number]['records'][number];
+
+/** A question card (client#34): the generated QueueCard carries `answered_at`. */
+export type QuestionCard = QueueCard;
+
+/** Work's unread (gaia#58 as task #50 extends it): a subject of its own, `work:<household>`. */
+export interface WorkUnread {
+  count: number;
+  threads: Record<string, number>;
+  seen: Record<string, string>;
+}
+
+/** The reply's answer: in a task's thread, a note that a mention there wakes nobody (seshat#133). */
+export interface ReplyAnswer {
+  number: number;
+  note?: string;
+}
+
+// ---- end of task #50's hand-written shapes
+
 /**
  * The house queue's routes under a base (sunna#135): the house's own,
  * `/v1/household/queue`, or a succession workspace's,
@@ -603,14 +671,26 @@ export function queueRoutes(base: string) {
     queueBacklog: () => call<QueueBacklog>('GET', `${base}/backlog`),
     queueArrange: (entries: BacklogArranged[]) => call<{ ok: true }>('PUT', `${base}/backlog`, { entries }),
     queueMakeBatch: (name: string | null) => call<{ number: number }>('POST', `${base}/batches`, { name }),
-    queueActivities: (filter: { who?: string; view?: string[]; project?: string }) => {
+    queueActivities: (filter: { who?: string; view?: string[]; project?: string; type?: string; task?: number }) => {
       const q = new URLSearchParams();
       if (filter.who) q.set('who', filter.who);
       if (filter.view && filter.view.length) q.set('view', filter.view.join(','));
       if (filter.project) q.set('project', filter.project);
-      return call<QueueCard[]>('GET', `${base}/activities?${q.toString()}`);
+      // Task #50: questions alone (`type=question`) and one task's (client#34).
+      if (filter.type) q.set('type', filter.type);
+      if (filter.task) q.set('task', String(filter.task));
+      return call<QuestionCard[]>('GET', `${base}/activities?${q.toString()}`);
     },
     queueTask: (n: number) => call<QueueTaskPage>('GET', `${base}/tasks/${n}`),
+    /** Work's waiting view (sunna#191): what needs `who` now, the only group counted, and what comes to them later, each with its `until`. The house's queue alone. */
+    queueWaiting: (who: string) => call<QueueWaiting>('GET', `${base}/waiting?${new URLSearchParams({ who }).toString()}`),
+    /** Work's Records (client#35): each task's records by slot, for one task and one member's steps when given; the two combine. */
+    queueRecords: (filter: { task?: number | null; who?: string | null } = {}) => {
+      const q = new URLSearchParams();
+      if (filter.task) q.set('task', String(filter.task));
+      if (filter.who) q.set('who', filter.who);
+      return call<QueueRecords>('GET', `${base}/records?${q.toString()}`);
+    },
     queueOpenProject: (slug: string, name: string) => call<{ ok: true }>('POST', `${base}/projects`, { slug, name }),
     queueDefineTemplate: (name: string, from: string) => call<{ ok: true }>('POST', `${base}/templates`, { name, from }),
     /** A template written whole (sunna#88): its name, title and layers of specs; a later one of the same name replaces it. */
@@ -641,6 +721,10 @@ export function queueRoutes(base: string) {
     queueArchive: (task: number, note: string) => call<{ ok: true }>('POST', `${base}/tasks/${task}/archive`, { note }),
     /** A question beside the step that asks it (sunna#157): the asking step, a member to answer it, the decision needed. Answers its id. */
     queueQuestion: (task: number, asks: string, answerer: string, decision: string) => call<{ act: string }>('POST', `${base}/tasks/${task}/questions`, { asks, answerer, decision }),
+    /** Waive all my reviews on the task (sunna#184): my standing waiver set from the task, my reviews waived now and as each becomes ready. */
+    queueStandWaiver: (task: number, note?: string) => call<{ ok: true }>('POST', `${base}/tasks/${task}/waiver`, { note }),
+    /** Unwaive all (sunna#184): my standing waiver on the task withdrawn; reviews already waived stay waived. */
+    queueWithdrawWaiver: (task: number, note?: string) => call<{ ok: true }>('POST', `${base}/tasks/${task}/waiver/withdraw`, { note }),
     /** A note-only move on the task (sunna#159), its owner's or a witness's. */
     queueNote: (task: number, note: string) => call<{ ok: true }>('POST', `${base}/tasks/${task}/notes`, { note }),
     /** The task set waiting on another task's completion (sunna#144), with a reason: its owner's or a witness's. */
@@ -889,7 +973,16 @@ export const api = {
     call<{ path: string; mode: string; commit: string }>('PUT', '/v1/household/documents', { path, ...edit }),
   householdMentions: () => call<HouseMentions>('GET', '/v1/household/mentions'),
   householdMute: (thread: string | null, muted: boolean) => call<HouseMentions>('PUT', '/v1/household/mentions', { thread, muted }),
-  householdReply: (thread: string, content: string) => call<{ number: number }>('POST', '/v1/household/replies', { thread, content }),
+  householdReply: (thread: string, content: string) => call<ReplyAnswer>('POST', '/v1/household/replies', { thread, content }),
+  /** Work's Chat (client#34): each task's threads under it, narrowed by task, project, whose and unread only. */
+  householdWorkThreads: (filter: WorkThreadsFilter = {}) => {
+    const q = new URLSearchParams();
+    if (filter.task) q.set('task', String(filter.task));
+    if (filter.project) q.set('project', filter.project);
+    if (filter.who) q.set('who', filter.who);
+    if (filter.unread) q.set('unread', '1');
+    return call<WorkThreads>('GET', `/v1/household/work/threads?${q.toString()}`);
+  },
   // The house as its own subject (screen:next-house): the shelf, the
   // charter (the household contract), the beats, and posting in it.
   householdShelf: (from = 0) => call<HouseShelf>('GET', `/v1/household?from=${from}`),
@@ -902,7 +995,8 @@ export const api = {
   householdGrantTurn: (residentId: string) => call<HouseTurn>('POST', '/v1/household/beats/turns', { resident_id: residentId }),
   householdBeats: () => call<HouseBeats>('GET', '/v1/household/beats'),
   /** What the witness has not read, by workspace (gaia#58, seshat#96). */
-  unread: () => call<{ residents: { id: string; count: number }[]; house: { count: number; threads: Record<string, number>; seen?: Record<string, string> } | null }>('GET', '/v1/unread'),
+  unread: () =>
+    call<{ residents: { id: string; count: number }[]; house: { count: number; threads: Record<string, number>; seen?: Record<string, string> } | null; work?: WorkUnread | null }>('GET', '/v1/unread'),
   /** Read up to an instant: a resident's chat (her id), or a house thread. */
   markRead: (subject: string, at: string, thread?: string) => call<void>('PUT', '/v1/unread', { subject, at, ...(thread ? { thread } : {}) }),
   /** This witness's pushes from the house (seshat#95): a round's end, a thread's rounds running out. */
@@ -923,7 +1017,7 @@ export const api = {
   residentThread: (residentId: string, path: string) => call<ResidentThread>('GET', `/v1/residents/${residentId}/threads/read?path=${encodeURIComponent(path)}`),
   residentThreadPost: (residentId: string, post: { title?: string; content?: string; doc?: string }) => call<{ path: string }>('POST', `/v1/residents/${residentId}/threads`, post),
   residentThreadReply: (residentId: string, thread: string, content: string) => call<unknown>('POST', `/v1/residents/${residentId}/threads/replies`, { thread, content }),
-  householdPost: (post: { title?: string; content: string; kind?: string; path?: string; doc?: string; ballot?: { bundle: BallotItem[]; term_days: number; note: string } }) =>
+  householdPost: (post: { title?: string; content: string; kind?: string; path?: string; doc?: string; task?: number; ballot?: { bundle: BallotItem[]; term_days: number; note: string } }) =>
     call<{ path: string }>('POST', '/v1/household/posts', post),
   householdVote: (thread: string, vote: 'yes' | 'no', content: string) => call<{ number: number }>('POST', '/v1/household/votes', { thread, vote, content }),
   // The report ladder (F45): every report on this resident with its steps,
@@ -1230,7 +1324,11 @@ export const api = {
   /** A report into a triage candidate (gaia#66): opens no task and leaves its status. */
   convertFeedback: (n: number, c: CandidateRequest) => call<void>('POST', `/v1/platform/feedback/${n}/candidate`, c),
   stopTurn: (residentId: string, sessionKey: string) => call<void>('POST', `/v1/residents/${residentId}/sessions/${sessionKey}/stop`),
-  work: (residentId: string) => call<WorkQueue>('GET', `/v1/residents/${residentId}/work`),
+  work: (residentId: string) => call<WorkLine>('GET', `/v1/residents/${residentId}/work`),
+  /** How many runs her line may hold at once (sunna#162): the witness's alone, refused above the platform's ceiling or her household's M. */
+  setWorkParallel: (residentId: string, n: number, note: string) => call<void>('PUT', `/v1/residents/${residentId}/work/parallel`, { n, note }),
+  // A house's own ceiling on N (sunna#179): a witness of the household's; null clears it.
+  setHouseholdRuns: (householdId: string, runs: number | null, note: string) => call<void>('PUT', `/v1/households/${householdId}/work/parallel`, { runs, note }),
   needsYou: (residentId: string) => call<NeedsYouEntry[]>('GET', `/v1/residents/${residentId}/needs_you`),
   waitingOnHer: (residentId: string) => call<WaitingOnHerEntry[]>('GET', `/v1/residents/${residentId}/waiting_on_her`),
   // Her theme (seshat#56): the witness's three seeds in THEME.md, and her proposals.

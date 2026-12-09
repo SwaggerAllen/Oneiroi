@@ -23,7 +23,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
   alias Oneiroi.Kumbukumbu.Store
   alias Oneiroi.Scope
 
-  @doc "Opens a session of `kind` for the resident with the accounts party to it (`private: true` under a contract that keeps solo sessions private); returns its key. A `domain:` is refused: domains are per message (P23-R1, kumbukumbu#72)."
+  @doc "Opens a session of `kind` for the resident with the accounts party to it (`private: true` under a contract that keeps solo sessions private; `work:` a work run's `%{task, act, space, space_name}`, kumbukumbu#136); returns its key. A `domain:` is refused: domains are per message (P23-R1, kumbukumbu#72)."
   def open_session(resident_id, kind, adapter, participants, %Actor{} = actor, opts \\ [])
       when is_list(participants) do
     key = 16 |> :crypto.strong_rand_bytes() |> Base.url_encode64(padding: false)
@@ -53,15 +53,10 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
         label = opts |> Keyword.get(:label) |> session_label()
 
         with :ok <-
-               dispatch_open(
-                 resident_id,
-                 key,
-                 kind,
-                 adapter,
-                 participants,
-                 private?,
-                 label,
-                 actor
+               dispatch_open(resident_id, key, kind, adapter, participants, actor,
+                 private: private?,
+                 label: label,
+                 work: work(kind, Keyword.get(opts, :work))
                ),
              do: {:ok, key}
     end
@@ -78,7 +73,7 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
     key = 16 |> :crypto.strong_rand_bytes() |> Base.url_encode64(padding: false)
     kind = Conversation.imported()
 
-    with :ok <- dispatch_open(resident_id, key, kind, adapter, participants, false, nil, actor),
+    with :ok <- dispatch_open(resident_id, key, kind, adapter, participants, actor),
          do: {:ok, key}
   end
 
@@ -232,6 +227,33 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
       end
     end
   end
+
+  @doc """
+  Marks a turn of hers whose answer is also a reply in a thread
+  (kumbukumbu#146): a house thread, or a task's under Work. Unread in
+  that thread alone; the witness's count of her chat leaves it out. By
+  its ref, before or after the turn is captured.
+  """
+  def thread_message(resident_id, key, turn_ref, %{thread: thread} = at, %Actor{} = actor) do
+    Router.dispatch_sited(%Commands.ThreadMessage{
+      actor: actor,
+      at: Clock.now(),
+      id: stream(resident_id, key),
+      resident_id: resident_id,
+      session_key: key,
+      turn_ref: turn_ref,
+      thread: thread,
+      reply: Map.get(at, :reply)
+    })
+    |> case do
+      {:ok, _} -> :ok
+      error -> error
+    end
+  end
+
+  @doc "The threads a session's turns are replies in (kumbukumbu#146), by turn ref, under a scope."
+  def thread_replies(scope, key, turn_refs),
+    do: Scope.run(scope, fn -> Store.thread_replies(key, turn_refs) end)
 
   defp blank_nil(d) when is_binary(d), do: if(String.trim(d) == "", do: nil, else: String.trim(d))
   defp blank_nil(_d), do: nil
@@ -697,6 +719,10 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
         {Store.latest_messages(key, count), Store.message_count(key)}
       end)
 
+  @doc "The last `count` messages of a session whatever any compaction covered, without counting the session (kumbukumbu#139)."
+  def latest_messages(resident_id, key, count),
+    do: Scope.resident(resident_id, fn -> Store.latest_messages(key, count) end)
+
   @doc "The session and what compaction has not covered: the count of messages after it, and those messages."
   def uncompacted(resident_id, key) do
     Scope.resident(resident_id, fn ->
@@ -837,6 +863,21 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
     end)
   end
 
+  def session_started_since?(resident_id, key, %DateTime{} = since) do
+    Scope.resident(resident_id, fn ->
+      case Store.session(key) do
+        %{} = session ->
+          since?(session.open_turn_at, since) or since?(session.last_turn_at, since)
+
+        nil ->
+          false
+      end
+    end)
+  end
+
+  defp since?(%DateTime{} = at, since), do: DateTime.compare(at, since) != :lt
+  defp since?(_none, _since), do: false
+
   def session_kind(resident_id, key) do
     Scope.resident(resident_id, fn ->
       case Store.session(key) do
@@ -907,7 +948,20 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
 
   defp session_label(_none), do: nil
 
-  defp dispatch_open(resident_id, key, kind, adapter, participants, private?, label, actor) do
+  # A work run's task, activity and queue space (kumbukumbu#136): the
+  # work loop's, given when it opens the run's conversation.
+  defp work("work", %{task: task} = w) when is_integer(task),
+    do: %{
+      "task" => task,
+      "act" => Map.get(w, :act),
+      "space" => Map.get(w, :space),
+      "space_name" => Map.get(w, :space_name)
+    }
+
+  defp work(_kind, _none), do: nil
+
+  # `fields`: `private`, `label` and `work`, each absent when not given.
+  defp dispatch_open(resident_id, key, kind, adapter, participants, actor, fields \\ []) do
     command = %Commands.OpenSession{
       actor: actor,
       at: Clock.now(),
@@ -917,9 +971,10 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
       kind: kind,
       adapter: adapter,
       participants: participants,
-      private: private?,
+      private: Keyword.get(fields, :private, false),
       domain: nil,
-      label: label
+      label: Keyword.get(fields, :label),
+      work: Keyword.get(fields, :work)
     }
 
     with {:ok, _} <- Router.dispatch_sited(command), do: :ok

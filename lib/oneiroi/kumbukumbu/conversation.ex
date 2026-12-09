@@ -84,6 +84,17 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
   def title(%{kind: "main"}), do: "Oneiroi chat"
   def title(%{kind: "free_time"}), do: "Free time"
   def title(%{kind: "round"}), do: "A round"
+  # A work run's conversation is titled for its task (kumbukumbu#136),
+  # and a succession workspace's task carries its space, so a house #27
+  # and two workspaces' #27 are three titles. One opened before runs
+  # named their task is `Work`, as it always was.
+  def title(%{kind: "work", task: task} = s) when is_integer(task) do
+    case Map.get(s, :space_name) do
+      name when is_binary(name) and name != "" -> "Work · #{name} · ##{task}"
+      _house -> "Work · ##{task}"
+    end
+  end
+
   def title(%{kind: "work"}), do: "Work"
   def title(%{kind: "housekeeping"}), do: "Housekeeping"
   def title(%{kind: "hands"}), do: "Hands"
@@ -358,6 +369,27 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
     end
   end
 
+  def execute(%__MODULE__{}, %Commands.ThreadMessage{} = c) do
+    if is_binary(c.thread) and c.thread != "" and is_binary(c.turn_ref) and c.turn_ref != "" do
+      %Events.MessageThreaded{
+        actor: c.actor,
+        at: c.at,
+        id: c.id,
+        resident_id: c.resident_id,
+        session_key: c.session_key,
+        turn_ref: c.turn_ref,
+        thread: c.thread,
+        reply: c.reply
+      }
+    else
+      {:error,
+       Error.new(:kumbukumbu_thread_invalid, :kumbukumbu_conversation_thread_invalid,
+         thread: c.thread,
+         turn_ref: c.turn_ref
+       )}
+    end
+  end
+
   def execute(%__MODULE__{}, %Commands.ShareSession{} = c),
     do: %Events.SessionShared{
       actor: c.actor,
@@ -384,7 +416,8 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
       participants: c.participants,
       domain: c.domain,
       label: c.label,
-      runtime: c.runtime
+      runtime: c.runtime,
+      work: if(c.kind == "work", do: c.work)
     }
 
     if c.private == true,
@@ -437,6 +470,7 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
 
   def apply(%__MODULE__{} = s, %Events.SessionShared{}), do: s
   def apply(%__MODULE__{} = s, %Events.MessageDomainTagged{}), do: s
+  def apply(%__MODULE__{} = s, %Events.MessageThreaded{}), do: s
   def apply(%__MODULE__{} = s, %Events.SessionMadePrivate{}), do: s
 
   @doc "The idempotency key of a turn: when it started and the hash of its messages' hashes, in order."

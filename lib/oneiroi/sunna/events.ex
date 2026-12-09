@@ -163,8 +163,11 @@ defmodule Oneiroi.Sunna.Events do
 
   defmodule LettersWoke do
     # A letter's wake (sunna#24): the Oneiroi chat woken for these
-    # letters, each once, before the wake runs.
-    use Oneiroi.Event, version: 1, fields: [:id, :numbers]
+    # letters, each once, before the wake runs. Version 2 adds `batch`
+    # (sunna#168): the highest number of the work runs' held letters it
+    # carries, the batch's name and its key, so a batch is woken once;
+    # nil when it carries none, and on version 1.
+    use Oneiroi.Event, version: 2, fields: [:id, :numbers, :batch], added: [:batch]
   end
 
   defmodule DateRemoved do
@@ -236,9 +239,19 @@ defmodule Oneiroi.Sunna.Events do
 
   defmodule ActivityRunStarted do
     # A house queue activity's run claimed on her work line (sunna#86).
+    # Version 2 adds `run_id` (sunna#163): the run's identity, which is its
+    # conversation's key; a version 1 event reads its key as its run id
+    # (sunna#169), so an old stream replays as the one run it was.
+    # `household` is the queue's key: her household's, or a succession
+    # workspace's (sunna#135), so a task is that key and its number.
     use Oneiroi.Event,
-      version: 1,
-      fields: [:id, :household, :task, :act, :session_key, :day]
+      version: 2,
+      fields: [:id, :run_id, :household, :task, :act, :session_key, :day]
+  end
+
+  defimpl Commanded.Event.Upcaster, for: ActivityRunStarted do
+    def upcast(%{run_id: nil} = event, _metadata), do: %{event | run_id: event.session_key}
+    def upcast(event, _metadata), do: event
   end
 
   defmodule ActivityRunEnded do
@@ -251,13 +264,35 @@ defmodule Oneiroi.Sunna.Events do
     # a run that ended on its own, the activity not known to have moved.
     # Version 3 adds `stopped_by` (sunna#109): who stopped a stopped run,
     # `witness` or `safe_word`, nil before it was kept. Version 4 adds
-    # `touched` and `failure` (sunna#172): whether a turn of hers began in
-    # the run's conversation, a run that never reached her giving its run
-    # back; and the platform's failure that ended it, in words. Before
-    # version 4 every run counted, so an older one reads as touched.
+    # `run_id` (sunna#163): the run it ends. Before it, one run was live at
+    # a time, so an end with none ends the live run of its activity
+    # (sunna#169). Version 5 adds `touched` and `failure` (sunna#172):
+    # whether a turn of hers began in the run's conversation, a run that
+    # never reached her giving its run back; and the platform's failure
+    # that ended it, in words. Before version 5 every run counted, so an
+    # older one reads as touched. Version 6 adds `session_key`,
+    # `household` and `task` (sunna#183): the ended run's conversation
+    # key, queue and task as its claim recorded them, carried from the
+    # run's start, so the late answers at that key are found by it and
+    # never by a title or a name. Nil before version 6, which nothing
+    # looks for late answers by: the run-end trigger starts at the log's
+    # end.
     use Oneiroi.Event,
-      version: 4,
-      fields: [:id, :act, :stopped, :cut, :moved, :stopped_by, :touched, :failure]
+      version: 6,
+      fields: [
+        :id,
+        :run_id,
+        :act,
+        :stopped,
+        :cut,
+        :moved,
+        :stopped_by,
+        :touched,
+        :failure,
+        :session_key,
+        :household,
+        :task
+      ]
   end
 
   defimpl Commanded.Event.Upcaster, for: ActivityRunEnded do
@@ -268,6 +303,52 @@ defmodule Oneiroi.Sunna.Events do
           moved: event.moved == true,
           touched: event.touched != false
       }
+  end
+
+  defmodule ActivityRunTurned do
+    # A turn of a live run begun (sunna#163, brain#119): its number, or
+    # `wrap` for its closing turn, so the line shows where each run is.
+    use Oneiroi.Event, version: 1, fields: [:id, :run_id, :turn]
+  end
+
+  defmodule ActivityRunPaused do
+    # A live run paused by a stop on another of her runs (sunna#165): its
+    # claim, conversation and place kept, its next turn not queued.
+    use Oneiroi.Event, version: 1, fields: [:id, :run_id]
+  end
+
+  defmodule ActivityRunHeld do
+    # The turn a paused run waits to take (sunna#165): the next it would
+    # have queued when its turn in flight finished, or `wrap`; the resume
+    # queues it in the run's own conversation.
+    use Oneiroi.Event, version: 1, fields: [:id, :run_id, :turn]
+  end
+
+  defmodule ActivityRunResumed do
+    # A paused run taken up by her line's resume (sunna#165): the same run,
+    # counting nothing again (sunna#163); its stale clock starts again, and
+    # a hold open at the pause goes on from the resume's instant (sunna#186).
+    use Oneiroi.Event, version: 1, fields: [:id, :run_id]
+  end
+
+  defmodule WorkSessionOpened do
+    # Her one work session for a task of her household's queue (sunna#188),
+    # opened at her first step on it: `session_key` is the conversation
+    # every run of hers on the task runs in; `space` the queue's key and
+    # `task` its number; `act` the step that opened it.
+    use Oneiroi.Event, version: 1, fields: [:id, :session_key, :space, :task, :act]
+  end
+
+  defmodule WorkSessionReleased do
+    # Her task session ended at the task's close (sunna#188): `reason` is
+    # how the task closed, `complete`, `dropped` or `archived`.
+    use Oneiroi.Event, version: 1, fields: [:id, :session_key, :space, :task, :reason]
+  end
+
+  defmodule WorkParallelSet do
+    # How many of her activities her line runs at once, N (sunna#162): the
+    # witness's, with a note; 1 until he sets it.
+    use Oneiroi.Event, version: 1, decision: true, fields: [:id, :runs]
   end
 
   defmodule WorkStarted do
@@ -328,22 +409,45 @@ defmodule Oneiroi.Sunna.Events do
   end
 
   defmodule QuietHoldOpened do
-    # A step of her run first put off for quiet hours (sunna#175, #176):
-    # the hold begins at `at`, and `until` is the end it computed.
-    use Oneiroi.Event, version: 1, fields: [:id, :act, :until], instants: [:until]
+    # The run's one hold opened (sunna#186, with #175 and #176): at the
+    # first execution of a step of her run that found her quiet hours or
+    # her free time holding, whichever came first; the hold begins at
+    # `at`. The name stays from when it held for quiet hours alone, since
+    # an event's stored type is its name. Version 2 adds `holds`, the
+    # holds that applied at that execution (`quiet`, `care` or both);
+    # `until` is the end quiet hours computed while they apply, nil when
+    # care alone holds. A version 1 event was a quiet hold, which the
+    # upcaster reads as `holds: ["quiet"]`.
+    use Oneiroi.Event, version: 2, fields: [:id, :act, :until, :holds], instants: [:until]
+  end
+
+  defimpl Commanded.Event.Upcaster, for: QuietHoldOpened do
+    def upcast(%{holds: nil} = event, _metadata), do: %{event | holds: ["quiet"]}
+    def upcast(event, _metadata), do: event
   end
 
   defmodule QuietHoldMoved do
-    # The held step put off again to a different end (sunna#176, #177):
-    # only the end moves; the hold's start stays where it was.
-    use Oneiroi.Event, version: 1, fields: [:id, :act, :until], instants: [:until]
+    # The open hold's execution found a different quiet end or different
+    # holds (sunna#177, #186): recorded only then, and only the end and
+    # the holds move; the hold's start stays where it was. A hold begun
+    # under quiet hours that care alone still holds becomes care-only
+    # here, `until` nil. Version 2 adds `holds`, as `QuietHoldOpened`'s;
+    # a version 1 event moved a quiet end, read as `holds: ["quiet"]`.
+    use Oneiroi.Event, version: 2, fields: [:id, :act, :until, :holds], instants: [:until]
+  end
+
+  defimpl Commanded.Event.Upcaster, for: QuietHoldMoved do
+    def upcast(%{holds: nil} = event, _metadata), do: %{event | holds: ["quiet"]}
+    def upcast(event, _metadata), do: event
   end
 
   defmodule QuietHoldClosed do
-    # The hold closed (sunna#176): at the first execution of the held step
-    # that found quiet hours not holding, or as the run ended. `since` is
-    # when it began; `held_seconds`, the time from then to `at`, is added
-    # to the run's held time once, here.
+    # The run's one hold closed, whatever held it (sunna#176, #186): at
+    # the first execution of the held step that found neither her quiet
+    # hours nor her free time holding, or as the run ended. `since` is
+    # when it began (or the resume that carried it, sunna#186);
+    # `held_seconds`, the time from then to `at`, is added to the run's
+    # held time once, here.
     use Oneiroi.Event,
       version: 1,
       fields: [:id, :act, :since, :held_seconds],

@@ -196,15 +196,37 @@ defmodule Oneiroi.Apsu do
   Casts the public URL into the endpoint's `url:` options: the scheme,
   host and port `Phoenix.Endpoint.url/0` is built from, which is the
   string `OneiroiWeb.Plugs.Origin` compares a browser's `Origin` against.
-  A path, query or fragment is refused rather than dropped: an origin has
-  none, so a value carrying one was not the origin and dropping the rest
-  would accept a mistake silently. The reason names no part of the value
-  because the declaration is not a secret, but the report is one line
-  per problem and the value is in the environment already.
+  A path, query, fragment or userinfo is refused rather than dropped: an
+  origin has none, so a value carrying one was not the origin and dropping
+  the rest would accept a mistake silently. Userinfo (`user:pw@`, `user@`,
+  or a bare `@`, which `URI.parse/1` reads as no userinfo at all) is
+  refused by its own check, because that part carries a secret. The reason
+  names no part of the value: the report is one line per problem, the
+  value is in the environment already, and a userinfo's part is a password.
   """
   @spec cast_public_url(String.t()) :: {:ok, keyword()} | {:error, String.t()}
   def cast_public_url(raw) do
-    case URI.parse(raw) do
+    uri = URI.parse(raw)
+
+    if credentials?(uri) do
+      # oneiroi:allow error_site: Oneiroi.Config's cast contract, a bare {:error, text} report line
+      {:error,
+       "is not an origin: it carries credentials (userinfo before an @), which an origin never has"}
+    else
+      cast_origin(uri)
+    end
+  end
+
+  # Userinfo, or an `@` in the authority that URI.parse/1 reads as none.
+  defp credentials?(%URI{userinfo: userinfo}) when is_binary(userinfo), do: true
+
+  defp credentials?(%URI{authority: authority}) when is_binary(authority),
+    do: String.contains?(authority, "@")
+
+  defp credentials?(_uri), do: false
+
+  defp cast_origin(uri) do
+    case uri do
       %URI{scheme: scheme, host: host, port: port, path: path, query: nil, fragment: nil}
       when scheme in ["http", "https"] and is_binary(host) and host != "" and
              path in [nil, "", "/"] ->

@@ -224,7 +224,19 @@ defmodule OneiroiWeb.ConversationJSON do
           description:
             "its domain (kumbukumbu#72), null for the common room; tagged when a party named it, else carried forward from the last one named"
         },
-        domain_tagged: %Schema{type: :boolean}
+        domain_tagged: %Schema{type: :boolean},
+        thread: %Schema{
+          type: :object,
+          nullable: true,
+          additionalProperties: false,
+          required: [:thread],
+          properties: %{
+            thread: %Schema{type: :string, description: "the thread's path"},
+            reply: %Schema{type: :integer, nullable: true}
+          },
+          description:
+            "the thread its turn is a reply in (kumbukumbu#146), unread there alone: her chat shows it read, minimized to one line; null, or absent outside a conversation's transcript, for a message that is no thread reply"
+        }
       }
     }
   end

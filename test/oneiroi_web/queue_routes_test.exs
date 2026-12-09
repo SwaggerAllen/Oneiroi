@@ -790,4 +790,96 @@ defmodule OneiroiWeb.QueueRoutesTest do
     assert %{status: "pending", view: "ready"} = one
     assert %{status: "pending", view: "waiting"} = two
   end
+
+  # Task #50: what Work's tabs read. Questions by type and task, oldest
+  # first, answered apart (client#34); Records by slot with the picker
+  # and the assignee filter (client#35); the waiting view's two groups
+  # (sunna#191); a task page's counts (client#36). Each answer held to its
+  # schema.
+  test "Work's tabs: questions, records, the waiting view's groups and the task's counts",
+       ctx do
+    h = ctx.account.id
+    spec = OneiroiWeb.ApiSpec.spec()
+    lily = "resident:#{ctx.lily.id}"
+    witness = "witness:#{ctx.account.id}"
+    get_json = fn path, params -> ctx.conn |> get(path, params) |> json_response(200) end
+    :ok = Oneiroi.Sunna.queue_open_project(h, %{slug: "w", name: "W"}, ctx.lily_actor)
+
+    {:ok, n} =
+      Oneiroi.Sunna.queue_open_task(
+        h,
+        %{
+          project: "w",
+          slug: "t",
+          title: "T",
+          outcome: "done",
+          owner: lily,
+          layers: [
+            [%{type: "draft", assignee: lily, artifact: "lily:design/w.md", slot: "design"}],
+            [%{type: "review", assignee: witness, artifact: "lily:design/w.md", slot: "design"}]
+          ]
+        },
+        ctx.lily_actor
+      )
+
+    {:ok, q} =
+      Oneiroi.Sunna.queue_add_question(
+        h,
+        n,
+        %{asks: "#{n}.1", answerer: witness, decision: "Ship it?"},
+        ctx.lily_actor
+      )
+
+    questions =
+      get_json.("/v1/household/queue/activities", %{
+        type: "question",
+        task: n,
+        view: "ready,active"
+      })
+
+    assert [%{"act" => ^q, "answered_at" => nil}] = questions
+    Enum.each(questions, &assert_schema(&1, "QueueCard", spec))
+
+    waiting = get_json.("/v1/household/queue/waiting", %{who: witness})
+    assert_schema(waiting, "QueueWaiting", spec)
+    assert %{"now" => [%{"act" => ^q}], "later" => [%{"until" => until}]} = waiting
+    assert until == "task ##{n}'s layer 2 opens"
+
+    page = get_json.("/v1/household/queue/tasks/#{n}", %{})
+    assert_schema(page, "QueueTaskPage", spec)
+    assert %{"counts" => %{"chat_unread" => 0, "open_questions" => 1}} = page
+
+    records = get_json.("/v1/household/queue/records", %{task: n})
+    assert_schema(records, "QueueRecords", spec)
+
+    assert %{
+             "tasks" => [
+               %{
+                 "number" => ^n,
+                 "may_move" => true,
+                 "groups" => [
+                   %{
+                     "group" => "proposal",
+                     "records" => [
+                       %{"key" => "lily:design/w.md", "matched_by" => [^lily], "superseded" => []}
+                     ]
+                   }
+                 ]
+               }
+             ]
+           } = records
+
+    assert %{"tasks" => []} =
+             get_json.("/v1/household/queue/records", %{task: n, who: witness})
+
+    :ok = Oneiroi.Sunna.queue_finish(h, n, q, %{note: "Yes."}, Actor.new(:witness, h))
+
+    assert [%{"act" => ^q, "answered_at" => at}] =
+             get_json.("/v1/household/queue/activities", %{type: "question", view: "done"})
+
+    assert is_binary(at)
+
+    assert %{"counts" => %{"open_questions" => 0}} =
+             get_json.("/v1/household/queue/tasks/#{n}", %{})
+  end
 end

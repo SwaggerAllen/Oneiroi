@@ -8,8 +8,10 @@ defmodule Oneiroi.Brain.NeedsYou.Entry do
 
   @enforce_keys [:kind, :ref, :since, :screen, :about]
   # `section`: nil for the time-sorted list, "backlog" for the house
-  # queue's steps in the queue's own order (brain#161).
-  defstruct [:kind, :ref, :since, :screen, :about, section: nil]
+  # queue's steps in the queue's own order (brain#161). `counted`: whether
+  # it counts toward the bell's badge (brain#174); a task's post or line
+  # notice is listed and pushed, never counted.
+  defstruct [:kind, :ref, :since, :screen, :about, section: nil, counted: true]
 
   @type t :: %__MODULE__{
           kind: String.t(),
@@ -17,6 +19,7 @@ defmodule Oneiroi.Brain.NeedsYou.Entry do
           since: DateTime.t(),
           screen: String.t(),
           about: map(),
-          section: String.t() | nil
+          section: String.t() | nil,
+          counted: boolean()
         }
 end

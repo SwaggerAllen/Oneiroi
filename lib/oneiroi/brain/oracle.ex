@@ -68,7 +68,7 @@ defmodule Oneiroi.Brain.Oracle do
                }
              ) do
         measure(resident_id, q, read, used, actor)
-        tell(resident_id, q, "answered: #{path}, confidence #{confidence}.")
+        tell(resident_id, q, "answered: #{path}, confidence #{confidence}.", path)
       else
         {:error, reason} -> failed(resident_id, q, reason)
       end
@@ -493,14 +493,17 @@ defmodule Oneiroi.Brain.Oracle do
   # The asking conversation is told by a house letter (wake-on-complete
   # comes later, the witness's note). A conversation that has gone is
   # told nothing; the record says what happened either way.
-  defp tell(_resident_id, %{session_key: nil}, _what), do: :ok
+  # The answer's kind is recorded as it is written (kumbukumbu#140).
+  defp tell(resident_id, q, what, path \\ nil)
+  defp tell(_resident_id, %{session_key: nil}, _what, _path), do: :ok
 
-  defp tell(resident_id, q, what) do
+  defp tell(resident_id, q, what, path) do
     case Kumbukumbu.letter_to_session(
            resident_id,
            q.session_key,
            "The oracle, on question #{q.number} (#{q.question}): #{what}",
-           @platform
+           @platform,
+           %{answer: %{kind: "oracle", number: q.number, path: path}}
          ) do
       {:ok, _} ->
         :ok

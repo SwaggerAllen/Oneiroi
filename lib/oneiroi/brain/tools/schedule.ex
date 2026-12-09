@@ -155,6 +155,22 @@ defmodule Oneiroi.Brain.Tools.Schedule do
     line_state(q) <> held(q) <> " " <> runs <> cut <> " " <> quiet_setting(q)
   end
 
+  # Each live run apart (sunna#169): one says it as it always has.
+  defp line_state(%{runs: [_, _ | _] = runs}),
+    do:
+      "Your line is running " <>
+        Enum.map_join(runs, "; ", fn r ->
+          "activity #{r.act} of task ##{r.task} (#{r.title}#{if r.state == :paused, do: ", paused"})"
+        end) <> "."
+
+  defp line_state(%{running_act: act, running_task: task}) when is_binary(act),
+    do: "Your line is running activity #{act} of task ##{task}."
+
+  defp line_state(%{rested: reason, rested_at: at}) when is_binary(reason),
+    do: "Your line rests: #{reason} (since #{local_stamp(at)})."
+
+  defp line_state(_q), do: "Your line has not run yet."
+
   # A live run's held step, named as a rest is (sunna#175).
   defp held(%{running_act: act, held: %{words: words}}) when is_binary(act),
     do: " Its next step is held: #{words}."
@@ -168,14 +184,6 @@ defmodule Oneiroi.Brain.Tools.Schedule do
   defp quiet_setting(_q),
     do:
       "Work in quiet hours: held (set by your witness): your line is held inside your quiet hours."
-
-  defp line_state(%{running_act: act, running_task: task}) when is_binary(act),
-    do: "Your line is running activity #{act} of task ##{task}."
-
-  defp line_state(%{rested: reason, rested_at: at}) when is_binary(reason),
-    do: "Your line rests: #{reason} (since #{local_stamp(at)})."
-
-  defp line_state(_q), do: "Your line has not run yet."
 
   defp free_time_line(%{outcome: "ran"} = r) do
     did =

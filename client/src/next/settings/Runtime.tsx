@@ -8,7 +8,7 @@ import { useAct } from './useAct';
 
 /**
  * Where her turns run (brain#154, #158; screen:next-settings): the
- * platform, or a runner on your Mac through your own subscription; the
+ * platform, or a runner on your computer through your own subscription; the
  * runner's command-line runtime; and what happens while it is offline.
  * Her witness's alone: anyone else reads nothing here. The runner is
  * offered only for a model it can run, and says why when it cannot.
@@ -53,13 +53,13 @@ export function Runtime() {
           disabled={act.busy || (!rt.eligible.runner && rt.runtime !== 'runner')}
           onClick={() => rt.runtime !== 'runner' && set({ runtime: 'runner' })}
         >
-          The runner on your Mac
+          The runner on your computer
         </button>
       </div>
       {!rt.eligible.runner && <p className={css.note}>{rt.eligible.reason ?? `${name}'s model can't run on a runner.`}</p>}
       {chip && <p className={css.text}>{chip.text}.</p>}
       {rt.runtime === 'runner' && !rt.runner.last_seen_at && (
-        <p className={css.note}>No runner has been heard from yet: set it up under "On your Mac" above, and its first heartbeat shows here.</p>
+        <p className={css.note}>No runner has been heard from yet: set it up under "On your computer" above, and its first heartbeat shows here.</p>
       )}
       <Select label="The runner runs her turns with" value={rt.backend} onChange={(v) => set({ backend: v as ResidentRuntime['backend'] })}>
         <option value="claude-code">Claude Code</option>

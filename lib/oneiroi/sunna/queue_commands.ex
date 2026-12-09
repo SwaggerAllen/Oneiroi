@@ -87,6 +87,12 @@ defmodule Oneiroi.Sunna.QueueCommands do
     use Oneiroi.Command, fields: [:id, :task], decision: true
   end
 
+  # A pushed, uncounted notice on a witness's bell (sunna#189, #190),
+  # the platform's alone.
+  defmodule NoticeWitness do
+    use Oneiroi.Command, fields: [:id, :task, :account, :ref, :kind, :about]
+  end
+
   defmodule TakeActivity do
     use Oneiroi.Command, fields: [:id, :task, :act, :head]
   end
@@ -153,6 +159,18 @@ defmodule Oneiroi.Sunna.QueueCommands do
     use Oneiroi.Command, fields: [:id, :task, :act, :sha, :base]
   end
 
+  # The platform merged a task's pull request into staging (sunna#182):
+  # `sha` the head merged, `gate` the words naming what let it.
+  defmodule SettleAutoMerge do
+    use Oneiroi.Command, fields: [:id, :task, :act, :sha, :gate]
+  end
+
+  # Why the platform has not merged it yet (sunna#182): `kind` the check,
+  # `line` its words.
+  defmodule HoldAutoMerge do
+    use Oneiroi.Command, fields: [:id, :task, :act, :kind, :line]
+  end
+
   defmodule FailActivity do
     use Oneiroi.Command, fields: [:id, :task, :act, :what]
   end
@@ -161,13 +179,15 @@ defmodule Oneiroi.Sunna.QueueCommands do
     use Oneiroi.Command, fields: [:id, :task, :act, :assignee, :note, :builders]
   end
 
-  # `outcome` approved, changes or declined (§1, §7); `pin` the revision
-  # the reviewer saw, `head` the platform's read of it now; `return_to`
-  # the activity a refusal sends the work back to; `withhold` an approval
-  # that keeps the artifact where it is ("keep private", §7).
+  # `outcome` approved, changes, declined or waived (§1, §7, sunna#180);
+  # `pin` the revision the reviewer saw, `head` the platform's read of it
+  # now; `return_to` the activity a refusal sends the work back to;
+  # `withhold` an approval that keeps the artifact where it is ("keep
+  # private", §7); `waive_rest` an approval or waiver that also waives
+  # the reviewer's later reviews on the task (sunna#181).
   defmodule DecideReview do
     use Oneiroi.Command,
-      fields: [:id, :task, :act, :outcome, :pin, :head, :return_to, :withhold],
+      fields: [:id, :task, :act, :outcome, :pin, :head, :return_to, :withhold, :waive_rest],
       decision: true,
       bounds: [outcome: 16]
   end
@@ -177,6 +197,21 @@ defmodule Oneiroi.Sunna.QueueCommands do
   # `base`, for a pull request's citation, its base branch read now (nil
   # when it cannot be read): a merge's review on the slot naming another
   # destination refuses it (sunna#161).
+  # A reviewer's standing waiver set from the task itself (sunna#184):
+  # every review of hers on it waived, those live now and each as it
+  # becomes ready.
+  defmodule StandWaiver do
+    use Oneiroi.Command, fields: [:id, :task], decision: true
+  end
+
+  # A reviewer takes her waiver back (sunna#184): her standing waiver on
+  # the task withdrawn, and, `act` naming a review she waived, that review
+  # open again for her to decide; `act` nil withdraws the standing waiver
+  # alone.
+  defmodule WithdrawWaiver do
+    use Oneiroi.Command, fields: [:id, :task, :act], decision: true
+  end
+
   defmodule FillSlot do
     use Oneiroi.Command,
       fields: [:id, :task, :slot, :artifact, :base],
@@ -230,6 +265,14 @@ defmodule Oneiroi.Sunna.QueueCommands do
 
   defmodule ResumeQueue do
     use Oneiroi.Command, fields: [:id], decision: true
+  end
+
+  # The household's M (sunna#162, #179): a witness of the household's,
+  # held to its bounds, read at the edge: never below `floor`
+  # (SUNNA_WORK_PARALLEL_RUNS) nor `residents` (its resident count), never
+  # above `max` (SUNNA_WORK_PARALLEL_RUNS_HOUSE_MAX).
+  defmodule SetHouseholdRuns do
+    use Oneiroi.Command, fields: [:id, :runs, :floor, :residents, :max], decision: true
   end
 
   defmodule MakeBatch do

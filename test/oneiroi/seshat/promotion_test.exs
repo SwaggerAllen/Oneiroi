@@ -74,7 +74,9 @@ defmodule Oneiroi.Seshat.PromotionTest do
     assert still =~ "First words."
     refute still =~ "Second words."
 
-    # Promoted again: the same copy refreshed, its document post told.
+    # Promoted again: the same copy refreshed. Its draft-changed line goes
+    # in the thread of a task working on the copy, and here none is
+    # (seshat#131): the document post keeps its replies' drafts alone.
     assert {:ok, %{path: ^copy, new: false}} =
              Seshat.household_promote(ctx.wren, "design/note.md", %{"terms" => "may_reshare"})
 
@@ -85,7 +87,7 @@ defmodule Oneiroi.Seshat.PromotionTest do
     {:ok, shelf} = Seshat.household_shelf(ctx.andrew, 0)
     assert [%{path: thread}] = Enum.filter(shelf.threads, &(&1.title == "On A note"))
     {:ok, %{replies: replies}} = Seshat.household_read(ctx.andrew, thread)
-    assert Enum.any?(replies, &(&1.meta["draft"] == "changed"))
+    refute Enum.any?(replies, &(&1.meta["draft"] == "changed"))
 
     # Unpromoted: no longer current; the words stay.
     assert {:ok, %{path: ^copy}} = Seshat.household_unpromote(ctx.wren, "design/note.md")

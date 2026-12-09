@@ -95,6 +95,46 @@ defmodule Oneiroi.Sunna.Events.Queue do
     use Oneiroi.Event, version: 1, fields: [:id, :task, :act, :sha]
   end
 
+  # A review waived by its assignee (sunna#180): done, approving nothing,
+  # no revision pinned. `by` the assignee who waived it; `from` the
+  # activity whose decision set the standing waiver it came under
+  # (sunna#181), nil for her own waiver; `awaiting` true for a merge's
+  # review that waits on its merge (sunna#118) rather than being done.
+  defmodule ReviewWaived do
+    use Oneiroi.Event,
+      version: 1,
+      decision: true,
+      fields: [:id, :task, :act, :by, :from, :awaiting]
+  end
+
+  # A standing waiver (sunna#181): `by` waives every later review assigned
+  # to her on the task, from the decision on `act`; `act` nil when she set
+  # it from the task itself (sunna#184).
+  defmodule WaiverStood do
+    use Oneiroi.Event, version: 1, decision: true, fields: [:id, :task, :act, :by]
+  end
+
+  # A standing waiver withdrawn by its reviewer (sunna#184): `by` no longer
+  # waives her later reviews on the task. `act` the review whose unwaive
+  # withdrew it, nil when withdrawn from the task.
+  defmodule WaiverWithdrawn do
+    use Oneiroi.Event, version: 1, decision: true, fields: [:id, :task, :act, :by]
+  end
+
+  # The platform merged the task's pull request into staging (sunna#182,
+  # brain#169): `pr` its citation, `sha` the head merged, `gate` the
+  # words naming what let it. The merge's review is settled by it, done.
+  defmodule MergedByPlatform do
+    use Oneiroi.Event, version: 1, fields: [:id, :task, :act, :pr, :sha, :gate]
+  end
+
+  # Why the platform has not merged the task's pull request into staging
+  # yet (sunna#182): `kind` the check that holds it, `line` its words,
+  # recorded only when the line changes.
+  defmodule AutoMergeHeld do
+    use Oneiroi.Event, version: 1, fields: [:id, :task, :act, :kind, :line]
+  end
+
   # A question beside the step that asks it (sunna#157), in that step's
   # layer: `act` the question's own id, `asks` the asking step,
   # `answerer` the member who answers it, `decision` the exact decision
@@ -219,6 +259,16 @@ defmodule Oneiroi.Sunna.Events.Queue do
     use Oneiroi.Event, version: 1, fields: [:id, :task, :act, :from, :to, :acts]
   end
 
+  defmodule WitnessNoticed do
+    # A wake for a witness on a task (sunna#189, #190; brain#174): a person's
+    # post in the task's threads, or a platform line that concerns him,
+    # while he can act on the task now. A pushed notice on his bell, never
+    # counted. `account` is the witness's; `ref` names the post or line,
+    # once a witness; `kind` is `post` or `platform`; `about` what it
+    # names (`thread`, `reply`, `poster`, `line`).
+    use Oneiroi.Event, version: 1, fields: [:id, :task, :account, :ref, :kind, :about]
+  end
+
   defmodule TaskCompleted do
     use Oneiroi.Event, version: 1, fields: [:id, :task]
   end
@@ -261,6 +311,14 @@ defmodule Oneiroi.Sunna.Events.Queue do
 
   defmodule QueueResumed do
     use Oneiroi.Event, version: 1, decision: true, fields: [:id]
+  end
+
+  defmodule HouseholdRunsSet do
+    # The household's M (sunna#162, #179): the most work runs live at once
+    # across its residents, set by a witness of the household, with a note,
+    # and the ceiling on each resident's N while set; nil clears it, which
+    # is no household limit beyond each resident's N.
+    use Oneiroi.Event, version: 1, decision: true, fields: [:id, :runs]
   end
 
   # The backlog (sunna#103): a numbered batch made, with an optional name.

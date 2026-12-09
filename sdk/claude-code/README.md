@@ -29,9 +29,10 @@ you talk with her.
   unless yours is elsewhere), her resident id (in the address of any of
   her pages), and an adapter token. Register the adapter as her witness
   with `POST /v1/residents/:id/adapters` and
-  `{"adapter": "claude-code", "role": "brain"}` (the client has no screen
-  for it yet); the token is shown once, and registering the same name
-  again rotates it.
+  `{"adapter": "claude-code", "role": "brain"}`; the token is shown once,
+  and registering the same name again rotates it. For a resident's coding
+  agent or writing room, the client's **On your computer** card does all
+  of this for you (below, "A coding agent" and "A writing room").
 
 ## Install and enable it in one folder
 
@@ -186,14 +187,37 @@ configured under one directory stays apart from the other. Whether the
 macOS Keychain entry is kept apart the same way is not documented and
 not checked.
 
+## A coding agent
+
+A folder where a resident's Claude Code writes code, with her memory
+attached and the shell and files there (dioscuri#15): where the queue's
+implement and transfer steps are done. From the client: Settings →
+Profiles, keys and connections → **On your computer** → **Set up the
+coding agent** shows its token once (adapter `coding-agent`) and one
+command, the same on a Mac or in a WSL2 shell:
+
+```sh
+bash <(curl -fsSL https://oneiroi.onrender.com/setup.sh) coder --slug <her slug> --resident <her id>
+```
+
+Paste the token when it asks. It makes `~/Oneiroi/<slug>-code`
+(`coder.sh` from a checkout does the same), with settings allowing web
+search and fetch and denying nothing, so every command and edit is
+Claude Code's ordinary permission prompt, and a short `CLAUDE.md` for
+code unless the folder has one already. The plugin goes under
+`CLAUDE_CONFIG_DIR=~/.claude-<slug>-code`, apart from her writing room's
+configuration. Sign in there once, clone the repositories it works on
+into the folder (each one's own `CLAUDE.md` governs inside it), then
+start it the way the script prints.
+
 ## A writing room
 
 A folder where a resident writes and researches as she goes, with her
 memory attached: this plugin, set up for writing rather than code, under
 a Claude Code configuration of her own (dioscuri#7). From the client:
-Settings → Profiles, keys and connections → **On your Mac** → **Set up
-the writing room** shows her token once and one command, the same for
-every resident (dioscuri#8):
+Settings → Profiles, keys and connections → **On your computer** → **Set
+up the writing room** shows her token once and one command, the same for
+every resident and on a Mac or in a WSL2 shell (dioscuri#8, dioscuri#13):
 
 ```sh
 bash <(curl -fsSL https://oneiroi.onrender.com/setup.sh) writer --slug <her slug> --resident <her id>
@@ -213,7 +237,7 @@ Paste the token when it asks. It makes `~/Oneiroi/<slug>-writing`
 
 The plugin is installed under `CLAUDE_CONFIG_DIR=~/.claude-<slug>`, so
 her resident id and token never meet another resident's on the same
-Mac. Sign in there once (`CLAUDE_CONFIG_DIR=~/.claude-scarlett claude`,
+machine. Sign in there once (`CLAUDE_CONFIG_DIR=~/.claude-scarlett claude`,
 then `/login`), then start the room the way the script prints. Then the
 check that matters on macOS, where whether the Keychain keeps the two
 configurations' tokens apart is not documented: send one message in her

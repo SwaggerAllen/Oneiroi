@@ -1,13 +1,12 @@
 import Config
 
-# The suite reads its values through the static source (conventions §9:
-# no test reads the environment through the config layer), built from
-# the same PG* variables CI provides. Every declared value is loaded at
-# boot whether or not a test exercises it.
-database_url =
-  "ecto://#{System.get_env("PGUSER", "oneiroi")}:" <>
-    "#{System.get_env("PGPASSWORD", "oneiroi")}@" <>
-    "#{System.get_env("PGHOST", "localhost")}/#{System.get_env("PGDATABASE", "oneiroi_test")}"
+# The suite reads its values from the static seed below (conventions §9:
+# no test reads the environment through the config layer), through
+# `Oneiroi.Test.ConfigSource`, which adds the one exception: `DATABASE_URL`,
+# built at boot from `PGUSER`, `PGPASSWORD`, `PGHOST` and `PGDATABASE`
+# (apsu#59). It is not in the seed: `Oneiroi.Boot` compiles the seed in,
+# so a database named here would make every change of database a build.
+# Every declared value is loaded at boot whether or not a test exercises it.
 
 # Her model on a rehearsal run on OpenRouter (janus#27); the fake's
 # otherwise, an empty value included.
@@ -19,9 +18,8 @@ rehearse_model =
 
 config :oneiroi,
        :config_source,
-       {Oneiroi.Config.Static,
+       {Oneiroi.Test.ConfigSource,
         %{
-          "DATABASE_URL" => database_url,
           "APSU_HTTP_PORT" => "4002",
           # Not localhost, on purpose: the contract test proves the Origin
           # check reads this value and not the listener's name, and a
@@ -137,7 +135,7 @@ config :phoenix, :plug_init_mode, :runtime
 # so every queue and resident test writes them and an aggregate restarted mid-test loads through one.
 config :oneiroi, Oneiroi.Commanded,
   snapshotting: %{
-    Oneiroi.Sunna.Queue => [snapshot_every: 3, snapshot_version: 3],
+    Oneiroi.Sunna.Queue => [snapshot_every: 3, snapshot_version: 4],
     Oneiroi.Sunna.QueueTask => [snapshot_every: 3, snapshot_version: 2],
     Oneiroi.Nisaba.Ledger => [snapshot_every: 3, snapshot_version: 1],
     Oneiroi.AgathosDaimon.Resident => [snapshot_every: 3, snapshot_version: 1]

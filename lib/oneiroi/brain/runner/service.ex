@@ -13,6 +13,7 @@ defmodule Oneiroi.Brain.Runner.Service do
   alias Oneiroi.Brain.Runner.Board
   alias Oneiroi.Brain.Runner.Models
   alias Oneiroi.Config
+  alias Oneiroi.Sunna
 
   # How long a route waits on the turn's task: opening the turn runs the
   # assembly (retrieval, a compaction when due), and capture writes.
@@ -108,11 +109,23 @@ defmodule Oneiroi.Brain.Runner.Service do
     end
   end
 
-  @doc "The next turn for her runner, leased to `adapter`, or `:none` after `wait` seconds at most."
+  @doc "The next turn for her runner, leased to `adapter` while it holds fewer than her runner's places (brain#173), or `:none` after `wait` seconds at most."
   @spec next(String.t(), String.t(), integer() | nil) :: {:ok, map()} | :none
   def next(resident_id, adapter, wait) do
     seconds = min(max(wait || 0, 0), Config.fetch!(:brain, :runner_wait_seconds))
-    Board.next(resident_id, adapter, seconds * 1000, Clock.now())
+    Board.next(resident_id, adapter, seconds * 1000, Clock.now(), slots(resident_id))
+  end
+
+  @doc """
+  How many of her turns her runner runs at once (brain#171): her work
+  line's places (sunna#162, her N under the ceiling in force) and one more
+  for her chat and every other turn, never above `BRAIN_RUNNER_SLOTS_MAX`.
+  """
+  @spec slots(String.t()) :: pos_integer()
+  def slots(resident_id) do
+    (Sunna.work_places(resident_id) + 1)
+    |> min(Config.fetch!(:brain, :runner_slots_max))
+    |> max(1)
   end
 
   @doc "Starts a leased turn: its context, opened as the platform's turn opens."
@@ -133,7 +146,7 @@ defmodule Oneiroi.Brain.Runner.Service do
   @doc "Ends a leased turn with her words: captured into its conversation."
   @spec complete(String.t(), String.t(), String.t(), map()) :: :ok | {:error, term()}
   def complete(resident_id, ref, adapter, done) do
-    with {:ok, pid, turn} <- Board.take(resident_id, ref, adapter) do
+    with {:ok, pid, turn} <- Board.take(resident_id, ref, adapter, Clock.now()) do
       Runner.ask(pid, {:complete, Map.put(done, :tools, turn.tools)}, @ask_ms)
     end
   end
@@ -149,7 +162,7 @@ defmodule Oneiroi.Brain.Runner.Service do
     end
   end
 
-  @doc "The runner is alive: when to say so next, and whether her turns still run there."
+  @doc "The runner is alive: when to say so next, whether her turns still run there, and how many it may run at once (brain#171)."
   @spec heartbeat(String.t(), String.t(), map()) :: {:ok, map()} | {:error, term()}
   def heartbeat(resident_id, adapter, beat) do
     with {:ok, row} <- fetch(resident_id) do
@@ -158,14 +171,22 @@ defmodule Oneiroi.Brain.Runner.Service do
       {:ok,
        %{
          every_seconds: Config.fetch!(:brain, :runner_heartbeat_seconds),
-         runtime: Runner.setting(row).runtime
+         runtime: Runner.setting(row).runtime,
+         slots: slots(resident_id)
        }}
     end
   end
 
-  @doc "The runner turn an MCP call from `adapter` belongs to (kumbukumbu#41): the one it names, else its newest held."
-  @spec turn_for(String.t(), String.t(), String.t() | nil) :: map() | nil
-  def turn_for(resident_id, adapter, named), do: Board.held_turn(resident_id, adapter, named)
+  @doc """
+  The runner turn an MCP call from `adapter` belongs to (brain#172): the
+  one its run's MCP config pins, or a refusal by name when this adapter
+  does not hold it; without a pin, the one the call names (kumbukumbu#41),
+  else its newest held, nil when it holds none.
+  """
+  @spec turn_for(String.t(), String.t(), String.t() | nil, String.t() | nil) ::
+          {:ok, map()} | {:error, term()} | nil
+  def turn_for(resident_id, adapter, named, pinned),
+    do: Board.held_turn(resident_id, adapter, named, pinned)
 
   @doc "Keeps a tool call her runner turn made through MCP, captured with the turn as the platform's are."
   @spec tool_called(String.t(), String.t(), map()) :: :ok

@@ -13,7 +13,7 @@ export const noPush = { enabled: false, public_key: null, devices: 0, subscripti
 const entry = (e: Partial<NeedsYouEntry> & Pick<NeedsYouEntry, 'kind' | 'ref'>): NeedsYouEntry => ({
   since: '2026-11-29T18:00:00Z',
   screen: 'inbox',
-  long: false,
+  long: false, counted: true,
   about: {},
   ...e,
 });

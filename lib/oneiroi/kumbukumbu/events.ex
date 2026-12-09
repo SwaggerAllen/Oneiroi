@@ -26,9 +26,14 @@ defmodule Oneiroi.Kumbukumbu.Events do
     # which is the truth about it. The kind `adapter` arrived with it, a
     # value and not a shape: the upcaster gives a session an adapter
     # opened as `main` before it the kind one opened now gets, by the
-    # one rule in `Kinds.kind_for/2`.
+    # one rule in `Kinds.kind_for/2`. Version 4 adds `work`
+    # (kumbukumbu#136): on a work run's conversation, its task, activity
+    # and queue space (`task`, `act`, `space`, and `space_name`, the
+    # succession workspace's name for a title, nil for the house), so its
+    # title names its task; nil on every other session and on earlier
+    # versions, whose work sessions keep the title `Work`.
     use Oneiroi.Event,
-      version: 3,
+      version: 4,
       fields: [
         :id,
         :resident_id,
@@ -38,7 +43,8 @@ defmodule Oneiroi.Kumbukumbu.Events do
         :participants,
         :domain,
         :label,
-        :runtime
+        :runtime,
+        :work
       ]
   end
 
@@ -87,6 +93,16 @@ defmodule Oneiroi.Kumbukumbu.Events do
     use Oneiroi.Event,
       version: 1,
       fields: [:id, :resident_id, :session_key, :turn_ref, :person, :domain]
+  end
+
+  defmodule MessageThreaded do
+    # A turn whose answer is also a reply in a thread (kumbukumbu#146), a
+    # house thread or a task's under Work: `thread` its path, `reply` its
+    # number there. Unread in the thread alone: the witness's count of
+    # her chat (#75) leaves the turn's messages out.
+    use Oneiroi.Event,
+      version: 1,
+      fields: [:id, :resident_id, :session_key, :turn_ref, :thread, :reply]
   end
 
   defmodule ContextAssembled do

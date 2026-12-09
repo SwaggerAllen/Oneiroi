@@ -1,6 +1,7 @@
 // The settings pages' logic, apart from their components (screens/next-settings.md).
 import { RequestFailed } from '../../api/client';
-import type { BudgetLine, KindEntry, ProfileEntry, RegressionCard, RegressionRun, RegressionRunDetail, RouteEntry, RoutesData, WorkQueue } from '../../api/types';
+import type { BudgetLine, KindEntry, ProfileEntry, QueueOverview, RegressionCard, RegressionRun, RegressionRunDetail, RouteEntry, RoutesData, WorkLine, WorkLineParallel, WorkQueue } from '../../api/types';
+import { liveRuns, runLine } from '../house/queueText';
 import { sortCards } from './deck';
 
 /** What a refusal says: the server's meaning and remedy when it sent them, else the plain fact. */
@@ -120,7 +121,7 @@ export function argumentsText(raw: string): string {
   return raw.trim() === '' || raw.trim() === 'null' ? 'with nothing' : raw;
 }
 
-const dollars = (nano: number) => `$${(nano / 1e9).toFixed(2)}`;
+export const dollars = (nano: number) => `$${(nano / 1e9).toFixed(2)}`;
 
 /** A span in the largest two units that say it: "45m", "2h 10m", "3d 4h"; under a minute is "under a minute". */
 export function span(seconds: number): string {
@@ -145,11 +146,17 @@ export function runSeconds(q: Pick<WorkQueue, 'running_act' | 'running_since'>, 
 /**
  * The line in one line (sunna#86): the house queue activity it runs and
  * for how long, or why it rests; the day's runs and the work budget. The
- * old queue's items and its arming are retired (sunna#102).
+ * old queue's items and its arming are retired (sunna#102). With task
+ * 27's `runs` (sunna#169), each live run apart by its title, paused ones
+ * marked so; from an older server, its one `running_*` run as before.
+ * An overrun past the cap is said when there is one (sunna#166).
  */
-export function loopLine(name: string, q: WorkQueue, nowMs: number = Date.now()): string {
+export function loopLine(name: string, q: WorkLine, nowMs: number = Date.now()): string {
   const cap = q.budget ? `${dollars(q.budget.left)} left of ${dollars(q.budget.cap)} a ${q.budget.period}` : 'no cap';
-  const runs = `${q.runs_today} of ${q.runs_a_day} runs today; work budget: ${cap}.`;
+  const over = overrunLine(q);
+  const runs = `${q.runs_today} of ${q.runs_a_day} runs today; work budget: ${cap}.${over ? ` ${over}` : ''}`;
+  const live = liveRuns(q);
+  if (Array.isArray(q.runs) && live.length > 0) return `${live.length === 1 ? 'Running' : `Running ${plural(live.length, 'run')}`}: ${live.map((r) => runLine(r, nowMs)).join('; ')}. ${runs}`;
   if (q.running_act) {
     const run = runSeconds(q, nowMs);
     return `Running activity ${q.running_act} of task #${q.running_task}${run === null ? '' : `, for ${span(run)}`}. ${runs}`;
@@ -158,13 +165,52 @@ export function loopLine(name: string, q: WorkQueue, nowMs: number = Date.now())
   return `${name}'s line has not run yet. ${runs}`;
 }
 
+/** The work line's overrun past its cap (sunna#166), as recorded, or null when there is none (or an older server sends none). */
+export function overrunLine(q: Pick<WorkLine, 'money'>): string | null {
+  const over = q.money?.overrun_nanos ?? 0;
+  return over > 0 ? `Overrun past the cap: ${dollars(over)}.` : null;
+}
+
 /**
- * The one command that sets a resident up on a Mac (dioscuri#8): the
- * same for any resident and either setup, her slug and id in it and
+ * How many runs her line may hold at once (sunna#162), in words: her N,
+ * the ceiling in force (her household's M when its witness set it, else
+ * the platform's default, sunna#179; an older server's is the
+ * platform's), and her household's M beside it, or that none is set, with
+ * what the household runs now.
+ */
+export function parallelLine(p: WorkLineParallel): string {
+  const limits = p.m === null ? `the platform's default is ${p.ceiling}; no household limit set` : `the household's limit is ${p.m}, across all its residents`;
+  return `Up to ${plural(p.n, 'run')} at once (${limits}); ${p.household_live} live across the household now.`;
+}
+
+/** The household's M and its bounds (sunna#162, #179), as the house queue's overview gives them. */
+export type HouseholdParallel = NonNullable<QueueOverview['parallel']>;
+
+/** The least the household's M may be (sunna#179): the platform's default, and one place for each resident. */
+export const householdRunsFloor = (p: HouseholdParallel) => Math.max(p.platform_ceiling, p.residents);
+
+/** The household's M in words (sunna#179): set, or unset with each line on its own, and what runs now. */
+export function householdRunsLine(p: HouseholdParallel): string {
+  const live = `${p.household_live} live now`;
+  return p.m === null
+    ? `Runs at once across the house: not set, so each resident's line runs on its own, up to the platform's default of ${p.platform_ceiling}; ${live}.`
+    : `Runs at once across the house: ${p.m}, the most live across all its residents and each one's ceiling; ${live}.`;
+}
+
+/** Whether a drafted N may be sent: a whole number from 1. The ceiling and M are the server's to refuse, naming them. */
+export const parallelOk = (draft: string) => /^[1-9][0-9]*$/.test(draft.trim());
+
+/** Whether a drafted M may be sent: a whole number from its floor to the platform's bound (sunna#179). The server refuses the rest, naming the bound. */
+export const householdRunsOk = (draft: string, p: HouseholdParallel) => parallelOk(draft) && Number(draft) >= householdRunsFloor(p) && Number(draft) <= p.house_max;
+
+/**
+ * The one command that sets a resident up on a Mac or under WSL2
+ * (dioscuri#8, dioscuri#13): the same for any resident, either setup and
+ * either machine, her slug and id in it and
  * never a token, which the script asks for. Single-quoted where a value
  * came from a person, so a shell reads it as written.
  */
-export function setupCommand(origin: string, kind: 'writer' | 'reader' | 'runner', slug: string, residentId: string, extra: { substack?: string; email?: string } = {}): string {
+export function setupCommand(origin: string, kind: 'writer' | 'coder' | 'reader' | 'runner', slug: string, residentId: string, extra: { substack?: string; email?: string } = {}): string {
   const q = (v: string) => `'${v.replace(/'/g, `'\\''`)}'`;
   const parts = [`bash <(curl -fsSL ${origin.replace(/\/$/, '')}/setup.sh)`, kind, '--slug', slug, '--resident', residentId];
   if (kind === 'reader' && extra.substack?.trim()) parts.push('--substack', q(extra.substack.trim()));

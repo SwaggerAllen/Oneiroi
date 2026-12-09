@@ -16,7 +16,9 @@ defmodule Oneiroi.Kumbukumbu.Commands do
         :private,
         :domain,
         :label,
-        :runtime
+        :runtime,
+        # A work run's task, activity and queue space (kumbukumbu#136).
+        :work
       ]
   end
 
@@ -83,6 +85,12 @@ defmodule Oneiroi.Kumbukumbu.Commands do
   defmodule TagDomain do
     use Oneiroi.Command,
       fields: [:id, :resident_id, :session_key, :turn_ref, :person, :domain]
+  end
+
+  # A turn's answer posted as a thread reply too (kumbukumbu#146).
+  defmodule ThreadMessage do
+    use Oneiroi.Command,
+      fields: [:id, :resident_id, :session_key, :turn_ref, :thread, :reply]
   end
 
   defmodule ShareSession do

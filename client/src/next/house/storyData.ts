@@ -1,5 +1,5 @@
-import type { Agreement, BackfillStatus, HouseBeats, HouseCheckins, HouseContract, HouseDoc, HouseShelf } from '../../api/client';
-import type { DocumentContext, LibraryIndex, QueueActivity, QueueBacklog, QueueCard, QueueOverview, QueueTask, QueueTaskPage } from '../../api/types';
+import type { Agreement, BackfillStatus, HouseBeats, HouseCheckins, HouseContract, HouseDoc, HouseShelf, QuestionCard, WorkThreads } from '../../api/client';
+import type { DocumentContext, LibraryIndex, NeedsYouEntry, QueueActivity, QueueBacklog, QueueCard, QueueOverview, QueueRecords, QueueTask, QueueTaskPage, WorkLine, WorkLineRun } from '../../api/types';
 import { LONG, me } from '../../stories/data';
 import type { ApiMocks } from '../../stories/mockApi';
 
@@ -158,6 +158,7 @@ export const task = (number: number, title: string, extra: Partial<QueueTask> = 
 });
 
 export const card = (taskN: number, title: string, assignee: string, view: QueueCard['view'], layer = 0): QueueCard => ({
+  answered_at: null,
   act: `${taskN}.${layer + 1}`,
   task: taskN,
   layer,
@@ -184,6 +185,9 @@ export const card = (taskN: number, title: string, assignee: string, view: Queue
   handed_off: false,
   awaiting_merge: false,
   awaiting_release: false,
+  merge_gate: null,
+  waived_by: null,
+  waived_from: null,
   asks: null,
   decision: null,
   routed: null,
@@ -200,6 +204,8 @@ export const overview: QueueOverview = {
   me: 'witness:a1',
   paused: false,
   paused_at: null,
+  // The household's M unset (sunna#179): each line on its own.
+  parallel: { m: null, platform_ceiling: 1, residents: 2, house_max: 4, household_live: 1 },
   members: [
     { assignee: 'witness:a1', kind: 'witness', id: 'a1', name: 'Andrew', builder: false },
     { assignee: 'resident:r1', kind: 'resident', id: 'r1', name: 'Lily', builder: true },
@@ -256,6 +262,9 @@ export const activity = (layer: number, extra: Partial<QueueActivity> = {}): Que
   handed_off: false,
   awaiting_merge: false,
   awaiting_release: false,
+  merge_gate: null,
+  waived_by: null,
+  waived_from: null,
   asks: null,
   decision: null,
   routed: null,
@@ -268,9 +277,12 @@ export const activity = (layer: number, extra: Partial<QueueActivity> = {}): Que
 });
 
 export const taskPage: QueueTaskPage = {
+  counts: { chat_unread: 0, open_questions: 0 },
+  thread: 'threads/work-task-1',
   task: { ...task(1, 'On rivers'), open_layer: 1 },
   frozen: null,
   successors: null,
+  waivers: [],
   layers: [[activity(0)], [activity(1)]],
   waits_on: [{ number: 2, title: 'On lakes', reason: 'the lakes essay sets the frame' }],
   waiting_tasks: [],
@@ -280,7 +292,25 @@ export const taskPage: QueueTaskPage = {
   ],
 };
 
+/** A review waived, not approved (sunna#180, #181), and a merge's review the platform holds (sunna#182). */
+export const waivedTaskPage: QueueTaskPage = {
+  ...taskPage,
+  task: { ...taskPage.task, open_layer: 2 },
+  layers: [
+    [activity(0)],
+    [activity(1, { assignee: 'resident:r1', status: 'done', view: 'done', waived_by: 'resident:r1', waived_from: '1.1' })],
+    [activity(2, { act_id: '1.3', name: 'PR review', type: 'review', assignee: 'resident:r2', status: 'active', view: 'active', action: 'merge', destination: 'staging', artifact: 'github:pr/201', merge_gate: 'Waiting on CI: 2 pending, 0 failed.' })],
+  ],
+  history: [
+    { act_id: '1.3', what: 'auto-merge held', outcome: 'ci_pending', pin: null, note: 'Waiting on CI: 2 pending, 0 failed.', actor_kind: 'platform', actor_id: null, at: '2026-11-29T12:00:00Z' },
+    { act_id: '1.2', what: 'waived', outcome: 'waived', pin: null, note: 'Waived under the standing waiver from 1.1.', actor_kind: 'resident', actor_id: 'r1', at: '2026-11-29T11:00:00Z' },
+    { act_id: '1.1', what: 'standing waiver', outcome: 'resident:r1', pin: null, note: 'Lily waives her later reviews on this task.', actor_kind: 'resident', actor_id: 'r1', at: '2026-11-29T10:00:00Z' },
+    ...taskPage.history,
+  ],
+};
+
 export const docContext: DocumentContext = {
+  threads: [],
   citation: 'house/rookery:doc/plans/week.md',
   revision: '0123456789abcdef',
   resident_id: null,
@@ -302,15 +332,205 @@ export const agreement = {
   ],
 } as unknown as Agreement;
 
+// ---- Work's tabs (task #50, client#33 to #36) ----
+
+/** Two questions open (one routed to Andrew), one answered; across two tasks. */
+export const questions: QuestionCard[] = [
+  { ...card(1, 'On rivers', 'witness:a1', 'ready', 1), act: '1.3', type: 'question', name: 'Question', asks: '1.2', decision: 'Is the river essay one piece or two?', ready_at: '2026-11-28T09:00:00Z' },
+  { ...card(2, 'The herons', 'resident:r1', 'ready', 0), act: '2.2', type: 'question', name: 'Question', asks: '2.1', decision: 'Which heron colony does it follow?', ready_at: '2026-11-29T09:00:00Z' },
+  { ...card(1, 'On rivers', 'resident:r2', 'done', 0), act: '1.4', type: 'question', name: 'Question', asks: '1.1', decision: 'Keep the title?', status: 'done', answered_at: '2026-11-27T12:00:00Z' },
+];
+
+/** Work's Chat: task #1's thread with an unread post and its draft's work document thread; task #2's thread. */
+export const workThreads: WorkThreads = {
+  tasks: [
+    {
+      number: 1,
+      title: 'On rivers',
+      project: 'oneiroi',
+      owner: 'resident:r1',
+      members: ['resident:r1', 'witness:a1'],
+      thread: { path: 'threads/work-task-1', title: 'Task #1 · On rivers', thread_kind: 'task', doc: null, replies: 4, last_at: '2026-11-29T11:00:00Z', unread: 1, seen: '2026-11-29T10:00:00Z' },
+      doc_threads: [{ path: 'threads/work-doc-1-rivers', title: 'On rivers · the draft', thread_kind: 'work_doc', doc: 'lily:doc/essays/rivers.md', replies: 2, last_at: '2026-11-29T10:30:00Z', unread: 0, seen: null }],
+    },
+    {
+      number: 2,
+      title: 'The herons',
+      project: 'oneiroi',
+      owner: 'resident:r2',
+      members: ['resident:r2'],
+      thread: { path: 'threads/work-task-2', title: 'Task #2 · The herons', thread_kind: 'task', doc: null, replies: 1, last_at: '2026-11-28T09:00:00Z', unread: 0, seen: null },
+      doc_threads: [],
+    },
+  ],
+};
+
+/** A task's thread: the platform's lines, a person's post, and a link line to a post in its work document thread. */
+export const taskThread: HouseDoc = {
+  path: 'threads/work-task-1',
+  title: 'Task #1 · On rivers',
+  thread_kind: 'task',
+  task: 1,
+  content: '',
+  trunk: { path: 'threads/work-task-1/trunk.md', meta: { by: 'the platform', posted_at: '2026-11-20T10:00:00Z', thread_kind: 'task', task: '1' }, body: 'Task #1, On rivers, opened.' },
+  replies: [
+    { path: 'threads/work-task-1/replies/0001-platform.md', meta: { by: 'the platform', by_kind: 'platform', at: '2026-11-29T10:00:00Z' }, by_kind: 'platform', body: '1.1 Draft finished at abc1234.' },
+    { path: 'threads/work-task-1/replies/0002-lily.md', meta: { by: 'Lily', by_kind: 'resident', at: '2026-11-29T10:20:00Z' }, by_kind: 'resident', body: 'The draft is up; the middle section is the one I am least sure of.' },
+    {
+      path: 'threads/work-task-1/replies/0003-link.md',
+      meta: { by: 'the platform', by_kind: 'link', at: '2026-11-29T10:30:00Z' },
+      by_kind: 'link',
+      link: { thread: 'threads/work-doc-1-rivers', reply: 2, doc: 'lily:doc/essays/rivers.md', author: 'Scarlett', first_words: 'The second river reads as a' },
+      body: 'Scarlett in lily:doc/essays/rivers.md: The second river reads as a…',
+    },
+  ],
+};
+
+/** Work's Records for task #1: the design operative with two earlier pins, a review's evidence, a source; Andrew may move them. */
+export const records: QueueRecords = {
+  tasks: [
+    {
+      number: 1,
+      title: 'On rivers',
+      owner: 'resident:r1',
+      may_move: true,
+      groups: [
+        {
+          group: 'proposal',
+          records: [
+            {
+              key: 'slot:draft',
+              slot: 'draft',
+              role: 'draft',
+              operative: { citation: 'lily:doc/essays/rivers.md@c3c3c3c', pin: 'c3c3c3c3c3', why: 'the review open on it' },
+              superseded: [
+                { citation: 'lily:doc/essays/rivers.md@b2b2b2b', pin: 'b2b2b2b2b2', superseded_by: 'c3c3c3c3c3' },
+                { citation: 'lily:doc/essays/rivers.md@a1a1a1a', pin: 'a1a1a1a1a1', superseded_by: 'b2b2b2b2b2' },
+              ],
+              attached: false,
+              matched_by: ['witness:a1'],
+            },
+          ],
+        },
+        {
+          group: 'review_evidence',
+          records: [{ key: 'review:1.2', slot: null, role: 'review', operative: { citation: 'lily:doc/essays/rivers.md@b2b2b2b', pin: 'b2b2b2b2b2', why: '1.2 asked for changes' }, superseded: [], attached: false, matched_by: [] }],
+        },
+        {
+          group: 'supporting',
+          records: [{ key: 'source:lily:doc/notes/the-lake.md', slot: null, role: 'source', operative: { citation: 'lily:doc/notes/the-lake.md', pin: null, why: 'its current pin' }, superseded: [], attached: true, matched_by: [] }],
+        },
+      ],
+    },
+  ],
+};
+
+/** The task page with its counts (client#36). */
+export const taskPageCounted: QueueTaskPage = { ...taskPage, counts: { chat_unread: 1, open_questions: 2 }, thread: 'threads/work-task-1' };
+
 /** The queue's api, for the Work pages. */
 export const queueApi: ApiMocks = {
   me,
   queue: overview,
-  queueActivities: cards,
+  queueActivities: (filter) => (filter.type === 'question' ? questions.filter((q) => (filter.view ?? []).includes(q.view) && (!filter.task || q.task === filter.task)) : cards),
   queueBacklog: backlog,
-  queueTask: taskPage,
+  // Work's waiting view (sunna#191): a member's ready and active steps now; their waiting ones later.
+  queueWaiting: (who: string) => ({
+    who,
+    now: cards.filter((c) => c.assignee === who && (c.view === 'ready' || c.view === 'active')),
+    later: cards.filter((c) => c.assignee === who && c.view === 'waiting').map((c) => ({ ...c, until: `task #${c.task}'s layer ${c.layer + 1} opens` })),
+    ready: [],
+    not_scheduled: [],
+    owned: [],
+  }),
+  queueTask: taskPageCounted,
+  queueRecords: (filter) => (filter?.task && filter.task !== 1 ? { tasks: [] } : records),
+  householdWorkThreads: (filter) => ({ tasks: workThreads.tasks.filter((t) => (!filter?.task || t.number === filter.task) && (!filter?.unread || t.thread.unread + t.doc_threads.reduce((n, d) => n + d.unread, 0) > 0)) }),
+  householdRead: (path: string) => (path === 'threads/work-task-1' ? taskThread : weekDoc),
+  unread: { residents: [], house: { count: 0, threads: {}, seen: {} }, work: { count: 1, threads: { 'threads/work-task-1': 1 }, seen: { 'threads/work-task-1': '2026-11-29T10:00:00Z' } } },
   backfill: (id) => (id === 'r1' ? backfill : null),
   agreement,
-  documentContext: docContext,
-  householdRead: weekDoc,
+  documentContext: { ...docContext, threads: [
+    { path: 'threads/doc-plans-week', title: 'On the week', thread_kind: 'house', task: null },
+    { path: 'threads/work-doc-1-week', title: 'The week, for task #1', thread_kind: 'work_doc', task: 1 },
+  ] },
+};
+
+// ---- her work line's parallel runs (house task #27: sunna#162, #165, #166, #169) ----
+
+export const workRun = (task: number, act: string, extra: Partial<WorkLineRun> = {}): WorkLineRun => ({
+  run_id: `work:${act}`,
+  key: `work:${act}`,
+  title: `Work · #${task}`,
+  space: 'house',
+  household: 'h1',
+  task,
+  task_title: null,
+  act,
+  since: '2026-11-29T11:00:00Z',
+  turn: 2,
+  state: 'running',
+  paused_at: null,
+  stale: false,
+  ...extra,
+});
+
+/** Lily's line holding two runs: task 1's running, task 2's paused long enough to be stale. */
+export const twoRuns: WorkLine = {
+  activity_runs: [{ act: '1.2', runs: 2 }],
+  budget: { cap: 5e9, left: 1e9, period: 'day', spent: 4e9 },
+  cut: null,
+  progress: { started_at: '2026-11-29T11:40:00Z', doing: 'tool', tool: 'document_write', since: '2026-11-29T11:42:00Z', rounds: 3, calls: 5, turn_ref: 't1' },
+  rested: null,
+  rested_at: null,
+  running_act: '1.2',
+  running_key: 'work:1.2',
+  running_since: '2026-11-29T11:00:00Z',
+  running_task: 1,
+  runs_a_day: 6,
+  runs_an_activity: 20,
+  runs_today: 3,
+  work_in_quiet_hours: 'on',
+  held: null,
+  runs: [workRun(1, '1.2'), workRun(2, '2.1', { since: '2026-11-29T10:00:00Z', state: 'paused', paused_at: '2026-11-29T10:30:00Z', stale: true, turn: 4 })],
+  parallel: { n: 2, ceiling: 3, platform_ceiling: 1, m: 3, household_live: 3 },
+  money: { overrun_nanos: 0 },
+};
+
+/** The same line, its paused run being task 1's (a task has one live run at most). */
+export const pausedHere: WorkLine = {
+  ...twoRuns,
+  runs: [workRun(2, '2.1', { since: '2026-11-29T10:00:00Z' }), workRun(1, '1.2', { state: 'paused', paused_at: '2026-11-29T10:30:00Z', stale: true })],
+  running_act: '2.1',
+  running_key: 'work:2.1',
+  running_task: 2,
+};
+
+/** Two runs with an overrun past the cap recorded (sunna#166), and no household limit set. */
+export const overrun: WorkLine = { ...twoRuns, budget: { cap: 5e9, left: 0, period: 'day', spent: 5e9 }, parallel: { n: 2, ceiling: 2, platform_ceiling: 2, m: null, household_live: 2 }, money: { overrun_nanos: 120_000_000 } };
+
+/** A server from before task 27: no runs, N or money; its one run is `running_*`. */
+/** Her house at its own ceiling of 2 over the platform's default of 1 (sunna#179). */
+/** The household's M set by its witness (sunna#179): 3 across its two residents, all three live. */
+export const householdRunsSet: QueueOverview = { ...overview, parallel: { m: 3, platform_ceiling: 1, residents: 2, house_max: 4, household_live: 3 } };
+
+export const oldServer: WorkLine = (({ runs: _r, parallel: _p, money: _m, ...rest }) => rest)(twoRuns);
+
+/** Task 1's page with its second step held by Lily's line. */
+export const taskPageRunning: QueueTaskPage = { ...taskPage, layers: [[activity(0)], [activity(1, { assignee: 'resident:r1', view: 'active', gated: false })]] };
+
+/** The bell's entry for a stop that paused two runs (brain#167). */
+export const stoppedTwo: NeedsYouEntry = {
+  kind: 'work_stopped',
+  ref: '3.1',
+  since: '2026-11-29T11:50:00Z',
+  screen: 'queue',
+  long: false, counted: true,
+  about: {
+    task: 3,
+    act: '3.1',
+    by: 'witness',
+    words: 'Her work line rests: you stopped its run',
+    ...({ runs: [{ task: 1, act: '1.2', title: 'Work · #1' }, { task: 2, act: '2.1', title: 'Work · #2' }] } as object),
+  },
 };

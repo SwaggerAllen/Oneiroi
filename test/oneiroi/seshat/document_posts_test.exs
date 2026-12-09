@@ -4,8 +4,9 @@ defmodule Oneiroi.Seshat.DocumentPostsTest do
   answers of 2026-11-17): a thread whose trunk cites a household
   document reads as the document at its latest draft; each reply is
   stamped with the draft it answers, and one on an earlier draft says
-  so; an edit of the document adds a line to every thread on it saying
-  its draft changed; the document names where it is discussed. The
+  so, and an edit's draft-changed line goes to the tasks working on it
+  rather than here (seshat#131); the document names where it is
+  discussed. The
   in-memory provider; no network.
   """
   use Oneiroi.DataCase, async: true
@@ -87,13 +88,10 @@ defmodule Oneiroi.Seshat.DocumentPostsTest do
     assert {:ok, %{doc: %{commit: ^second, content: "Draft two." <> _}, replies: replies}} =
              Seshat.household_read(ctx.wren.actor, thread)
 
-    assert [%{meta: %{"doc_commit" => ^first}}, %{meta: %{"draft" => "changed"} = line} = changed] =
-             replies
-
-    assert line["doc_commit"] == second
-
-    assert changed.body =~
-             "Draft changed: #{String.slice(first, 0, 12)} → #{String.slice(second, 0, 12)}."
+    # The draft-changed line goes in the thread of each task working on
+    # the document, never in its document post (seshat#131): no task
+    # works on this one, so the post has its reply alone, still stamped.
+    assert [%{meta: %{"doc_commit" => ^first}}] = replies
 
     read = run("household_read", %{path: thread}, ctx.wren)
     assert read =~ "on an earlier draft (#{String.slice(first, 0, 12)})"

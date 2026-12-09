@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { QueueActivity, QueueCard, QueueDocument } from '../../api/types';
-import { actName, blockedLine, blockerLine, holderChoices, holdersOf, holderWords, outOfRuns, runNowLine, replacedDocument, stepStatus, documentRows, drawLayers, forkNote, fromLine, nameOf, placeOf, pinOf, postKind, rearranged, roleChoices, sentence, since, slugify, backlogFor, standingOf, templateProblems, unpinned, withMd } from './queueText';
+import { actName, blockedLine, blockerLine, holderChoices, holdersOf, holderWords, lineNow, liveRuns, outOfRuns, pausedRuns, runLine, runNowLine, runsHolding, replacedDocument, stepStatus, documentRows, drawLayers, forkNote, fromLine, nameOf, placeOf, pinOf, postKind, rearranged, roleChoices, sentence, since, slugify, backlogFor, standingOf, templateProblems, unpinned, withMd } from './queueText';
 
 const names = { 'resident:l': 'Lily', 'witness:a': 'Andrew' };
 
 const card = (over: Partial<QueueCard> = {}): QueueCard => ({
+  answered_at: null,
   act: '3.2',
   task: 3,
   layer: 1,
@@ -31,6 +32,9 @@ const card = (over: Partial<QueueCard> = {}): QueueCard => ({
   handed_off: false,
   awaiting_merge: false,
   awaiting_release: false,
+  merge_gate: null,
+  waived_by: null,
+  waived_from: null,
   asks: null,
   decision: null,
   routed: null,
@@ -312,13 +316,64 @@ describe('runs (sunna#106)', () => {
 describe('a run now (brain#119)', () => {
   it('says how long the run and its turn have gone, and what the turn is doing, never its words', () => {
     const now = Date.parse('2026-11-25T22:30:00Z');
-    const q = {
-      running_act: '12.1',
-      running_since: '2026-11-25T22:00:00Z',
-      progress: { started_at: '2026-11-25T22:18:00Z', doing: 'thinking', tool: null, since: '2026-11-25T22:19:00Z', rounds: 3, calls: 5 },
-    };
-    expect(runNowLine(q, 'Lily', now)).toBe("Now: 12.1 running on Lily's line for 30m. Its turn began 12m ago: the model answering for 11m, 3 rounds, 5 tool calls.");
-    expect(runNowLine({ ...q, progress: { ...q.progress, doing: 'tool', tool: 'document_write' } }, 'Lily', now)).toContain('running document_write for 11m');
-    expect(runNowLine({ ...q, progress: null }, 'Lily', now)).toBe("Now: 12.1 running on Lily's line for 30m; its turn has not reported yet.");
+    const [run] = liveRuns({ running_act: '12.1', running_since: '2026-11-25T22:00:00Z', running_key: 'work:12.1', running_task: 12 });
+    const progress = { started_at: '2026-11-25T22:18:00Z', doing: 'thinking', tool: null, since: '2026-11-25T22:19:00Z', rounds: 3, calls: 5 };
+    expect(runNowLine(run, progress, 'Lily', now)).toBe("Now: 12.1 running on Lily's line for 30m. Its turn began 12m ago: the model answering for 11m, 3 rounds, 5 tool calls.");
+    expect(runNowLine(run, { ...progress, doing: 'tool', tool: 'document_write' }, 'Lily', now)).toContain('running document_write for 11m');
+    expect(runNowLine(run, null, 'Lily', now)).toBe("Now: 12.1 running on Lily's line for 30m; its turn has not reported yet.");
+  });
+});
+
+// Two live runs (sunna#162, #169): one running, one paused long enough to be stale.
+const now = Date.parse('2026-12-06T12:00:00Z');
+const twoRuns = {
+  running_act: '23.4',
+  running_key: 'work:a',
+  running_since: '2026-12-06T10:00:00Z',
+  running_task: 23,
+  rested: null,
+  progress: { started_at: '2026-12-06T11:50:00Z', doing: 'tool', tool: 'document_write', since: '2026-12-06T11:55:00Z', rounds: 2, calls: 4, turn_ref: 't1' },
+  work_in_quiet_hours: 'on' as const,
+  held: null,
+  runs: [
+    { run_id: 'work:a', key: 'work:a', title: 'Work · #23', space: 'house', household: 'h1', task: 23, task_title: 'Rivers', act: '23.4', since: '2026-12-06T10:00:00Z', turn: 2, state: 'running' as const, paused_at: null, stale: false },
+    { run_id: 'work:b', key: 'work:b', title: 'Work · #27', space: 'house', household: 'h1', task: 27, task_title: 'Parallel', act: '27.1', since: '2026-12-06T09:00:00Z', turn: 5, state: 'paused' as const, paused_at: '2026-12-06T11:00:00Z', stale: true },
+  ],
+};
+
+describe("her line's live runs (sunna#169)", () => {
+  it('lists every run apart, by title and activity, a paused one marked so', () => {
+    const runs = liveRuns(twoRuns);
+    expect(runs.map((r) => runLine(r, now))).toEqual(['Work · #23 · 23.4, running for 2h 0m', 'Work · #27 · 27.1, paused for 1h 0m; stale: its next turn rereads before going on']);
+    expect(lineNow(twoRuns, now)).toBe('2 runs: Work · #23 · 23.4, running for 2h 0m; Work · #27 · 27.1, paused for 1h 0m; stale: its next turn rereads before going on');
+  });
+
+  it('reads an older server\'s one run from running_*, and none as rested or idle', () => {
+    const old = { ...twoRuns, runs: undefined };
+    expect(liveRuns(old)).toHaveLength(1);
+    expect(lineNow(old, now)).toBe('23.4 of task #23, running for 2h 0m');
+    expect(lineNow({ ...old, running_act: null, rested: 'holding: nothing is ready' }, now)).toBe('holding: nothing is ready');
+    expect(lineNow({ ...twoRuns, runs: [] }, now)).toBe('idle');
+  });
+
+  it('gives the task page the runs holding a step, the turn progress to the oldest alone', () => {
+    const line = { ...twoRuns, activity_runs: [], budget: null, cut: null, rested_at: null, runs_a_day: 6, runs_an_activity: 20, runs_today: 2 };
+    const held = runsHolding(line, '23.4', true);
+    expect(held).toHaveLength(1);
+    expect(runNowLine(held[0].run, held[0].progress, 'Lily', now)).toBe("Now: Work · #23 · 23.4 running on Lily's line for 2h 0m. Its turn began 10m ago: running document_write for 5m, 2 rounds, 4 tool calls.");
+    const paused = runsHolding(line, '27.1', true);
+    expect(paused[0].progress).toBeNull();
+    expect(runNowLine(paused[0].run, paused[0].progress, 'Lily', now)).toBe("Now: Work · #27 · 27.1 paused on Lily's line for 1h 0m; stale: its next turn rereads before going on.");
+    // A succession workspace's queue shows its own runs, never the house's.
+    expect(runsHolding(line, '23.4', false)).toEqual([]);
+    // An older server: the one run, by its activity alone.
+    expect(runsHolding({ ...line, runs: undefined }, '23.4', false)).toHaveLength(1);
+  });
+
+  it('reads the runs a stop paused from the bell entry, or none from an older server', () => {
+    const entry = { kind: 'work_stopped' as const, ref: '27.2', since: '2026-12-06T11:00:00Z', screen: 'queue' as const, long: false, counted: true, about: { task: 27, act: '27.2' } };
+    expect(pausedRuns(entry)).toEqual([]);
+    const runs = [{ task: 23, act: '23.4', title: 'Work · #23' }, { task: 27, act: '27.1', title: 'Work · #27' }];
+    expect(pausedRuns({ ...entry, about: { ...entry.about, runs } as typeof entry.about })).toEqual(runs);
   });
 });

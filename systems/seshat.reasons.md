@@ -970,3 +970,21 @@ The allowlist is where the house's code meets the succession's rules, so the new
 
 ## #127
 A read is a fact about what reached her, so the record must not run ahead of the words: a stamp written before the answer was built left a chapter read whose words never came, and the next read moved past it. Building the words first closes that within the call. It cannot close what follows the call (an answer lost on its way to a runtime, or a past answer replayed only as its head in a later turn), so the history is hers to correct, by an act on the record rather than an edit of it; and a chapter she never had goes back under the floor, because the floor keeps out what she has not read, whatever the record once said. A look at the contents is not a reading, so it records nothing. The words lead because what survives of an answer after its turn is its head; contents there left a later turn holding none of the chapter.
+
+## #128
+Machine lines, review receipts and round turns on task traffic filled the house's threads beside the conversation people meant to have there, and the same reply could be read twice. The work was fine; the noise was where it landed. A task's conversation has one home, its own thread, and it lives under Work so that the house's Chat, its unread and its counts are deliberate conversation only. No filter or setting brings a task's thread into the house, since one that could would bring the noise back.
+
+## #129
+A thread that moved between the house and Work whenever a task cited its document would change who it wakes and where it is listed under the people already in it. Kind by origin avoids that: what a task generated is the task's, what a person started outside a task is the house's, and a document may carry both. The link runs from the task to the document because the task is what cites; a document cited by several tasks over its life does not belong to any of them.
+
+## #130
+The task's thread is the record of the task, so a post in one of its document threads should be findable from it; but a second copy would be a second unread and a second wake. A link line points without being a post. A house document thread is deliberate house conversation, and a house thread that cites a task does not become task traffic; whoever wants it in the task's record links it by hand.
+
+## #131
+The platform's lines were landing in document threads and house threads, where round-robin turns fired on them and people answered them. Putting each in the task's thread alone keeps one place for what the platform did to a task, and keeps the document threads for people. A line about a document belongs to the task working on it now; a document no task is working on has no task to tell.
+
+## #132
+Rounds are for conversation a person chose to start. A work session's post is work, and when it started rounds in a house thread residents spent turns on it saying nothing new. A task's threads are event-driven: who needs to hear a post is known from the queue (sunna#189), so a round would only wake people who have nothing to do.
+
+## #133
+In a task's thread the way to need someone's decision is a queue question, which is counted, answered and recorded on the step. A mention there would be a second, unrecorded way to wake the witness; making it plain text and saying why keeps the one way.

@@ -101,6 +101,16 @@ resident's work line stay the house's.
     document being edited, the queue's notes and a new task's fields.
   - Your posts keep the household's rules (seshat#68, #69): a refusal
     shows above the composer.
+  - Chat never lists a task's thread or a work document thread, and no
+    filter or setting shows one; its list, unread counts and "N new" line
+    hold house threads and house document threads alone (seshat#128,
+    seshat#129; task #50's decision transfer, from
+    `lily:design/work-page-task-threads.md@17bf3d4`). Built in the
+    client: the server leaves them out of the shelf and the house's
+    unread, and the list drops any it is sent all the same; Work's unread
+    is a count of its own. Not built in the client, being the server's: a
+    round starts only from the witness or from a resident posting from
+    her main chat, never from a resident's work session (seshat#132).
 - **Time, laid out as a resident's Rhythm** (the witness, 2026-11-16).
   - "Every time here is the house's, in <zone>."
   - **House check-ins** (gaia#41, seshat#75): "Next: …", then each with
@@ -232,7 +242,15 @@ bell entry of kind `activity` (brain#112). It is the household's: it wears
 the house colours and its own header whichever subject was open before. Each page under it is a path the
 browser's back steps through: `task/<n>`, `task/<n>/act/<id>`,
 `task/<n>/new`, `new` (or `new/<citation>`), `template/<name>`,
-`template/<name>/act/<position>` and `doc/<citation>`.
+`template/<name>/act/<position>` and `doc/<citation>`. The task page,
+an activity's page, a new activity and the document screen each open
+on **the back bar**, which stays at the top as the page scrolls, as
+Records' does (the witness, 2026-12-08): "‹ <the page you came from>",
+the browser's own back when that was a Work page, named for it (Task
+#N, an activity's id, The document, a task by its title where the page
+knows it), else the page's parent (an activity's task; Work for a
+task), or Back on a document reached from Records; and **Work** beside
+it, straight to the list, unless the step back is already the list.
 
 - **The task list is the backlog** (the witness, 2026-11-29: "the queue
   view always be the backlog view defaulted to everyone, with the filters
@@ -241,7 +259,11 @@ browser's back steps through: `task/<n>`, `task/<n>/act/<id>`,
   narrows too. Everyone's is the whole backlog below; a row's step line
   says an approved review's wait for its merge ("Approved · waiting for
   … to merge", or "Approved, but waiting on a merge it can't see: attach
-  the PR" with **Attach the PR** on the row, sunna#139, #140). A person's is the
+  the PR" with **Attach the PR** on the row, sunna#139, #140); a waived
+  one says "Waived by <name> · waiting for … to merge" instead, never
+  "Approved" (sunna#180), and a merge's review into staging that is ready
+  or active carries the platform's line for why its PR is not merged yet
+  under it ("Waiting on CI: 2 pending, 0 failed.", sunna#182). A person's is the
   same batches in the same order, holding only the tasks where they have
   unfinished work (a resident's Claude Code counting as hers), each row
   saying "Your move" or "<name>'s move" (an activity of theirs in the open
@@ -278,7 +300,12 @@ browser's back steps through: `task/<n>`, `task/<n>/act/<id>`,
   history (open while one of its activities runs, and ending then with a
   line per running activity: how long the run has gone, when its turn
   began, what it is doing and for how long, its rounds and tool calls;
-  receipts, never words, brain#119), Drop (asks twice, an open task)
+  receipts, never words, brain#119; sunna#169: each line
+  names its run by its conversation's title, so two runs, or an earlier
+  and a later run of one step, never read as one; a waiver reads "<act> waived", a
+  standing waiver "<act> standing waiver for <name>", the platform's
+  auto-merge "merged by the platform" with the head it merged and
+  "auto-merge held (<kind>)" with its line, sunna#180–#182), Drop (asks twice, an open task)
   and Archive (asks twice, any task not archived; sunna#120: a task
   made by mistake, dropped first if open, then off the backlog, what
   finished and the task lists, its page still reached by its number and
@@ -315,6 +342,30 @@ browser's back steps through: `task/<n>`, `task/<n>/act/<id>`,
   approved on something that is no pull request (task #12's 12.7, from
   before sunna#140) reads "Approved, but waiting on a merge it can't see:
   attach the PR", in the refusal's colour, with the attach right there.
+  A waived review says "Waived by <name>" (with "under the standing
+  waiver from <act>" when a standing waiver waived it), never
+  "Approved", its box on the layers reading "waived" for "done ✓"; a
+  waived merge's review waiting on its merge reads "Waived by <name> ·
+  waiting for <its PR> to merge" (sunna#180, #181). A merge's review
+  into staging, ready or active, shows the platform's line for why its
+  PR is not merged yet (sunna#182). A review's holder, while it is
+  undecided and the task open, has **Waive** under **Review it**: an
+  optional note, and no checkbox, sending the decide move with
+  `outcome: "waived"` and `waive_rest` always, so it waives this review
+  and her later ones on the task; a review still waiting is waived
+  ahead, said as "Waived when it becomes ready" (sunna#184). Once
+  waived, or waived ahead under her standing waiver, **Unwaive** stands
+  in its place: the `unwaive` move, which opens a waived review again for
+  her to decide (refused, naming what, when later work has finished on
+  it) and stops waiving her later reviews. A waiver approves nothing,
+  and the approval stays on the document's screen (sunna#180, #181,
+  #184). The task page has **Waive all my reviews** for a member holding
+  a review on it while it is open (`POST tasks/<n>/waiver`); while her
+  standing waiver holds it reads **Unwaive all my reviews**
+  (`POST tasks/<n>/waiver/withdraw`), which stops waiving her later
+  reviews and leaves those already waived, each unwaived on its own page
+  (sunna#184). The task page names who holds a standing waiver
+  (`waivers`).
   A merge's review that names no pull request yet says it cannot be
   approved until one is attached. Under **More moves** a merge's review,
   until it is done or skipped, has **Attach the PR** (sunna#139): a
@@ -434,6 +485,119 @@ browser's back steps through: `task/<n>`, `task/<n>/act/<id>`,
   into main" (sunna#161).
 - **Not built:** a migrated task's class as a choice rather than a note's
   words.
+- **Task threads under Work** (task #50's decision transfer, from
+  `lily:design/work-page-task-threads.md@17bf3d4`; built in the client
+  2026-12-08 on the build's shared contract with the server, each item
+  below built unless it says otherwise; the server's side is its own
+  packages, and the API shapes are hand-written in `client/src/api/client.ts`
+  until the generated ones replace them). The witness's answer to
+  queue question 50.13 (2026-12-08) settled the proposal's four open
+  choices as it leaned ("yes all of those leans seem reasonable") and the
+  bar's reach, below.
+  - **Four tabs** (client#33; built): Work gets a bottom tab bar, **Backlog**
+    (the task list above, unchanged), **Chat**, **Questions** and
+    **Records**. The bar is on every Work page (the witness at 50.4,
+    2026-12-08 23:29Z: "the four tab bottom bar should be present for all
+    work pages, including tasks, activities and documents that are reached
+    from a work page"). Work's header and bar are the skeleton of its
+    pages, not a change to them, and every action and edit on them stays
+    (the witness, question 50.13: the "exactly two changes" and "no
+    changes" were "not including the page skeleton that should apply to
+    all work pages"). A task's page and an activity's page always show
+    Work's header and bar, however they are reached ("Tasks and activities
+    should always show the work ui"). A document takes the workspace it is
+    reached from: from Work, Work's version under Work's bar; from a
+    resident's Records, hers under her header and tab bar; from the house,
+    the house's ("if you're in a workspace, then we go to the workspace
+    version of the record, if we're in work we go to the work version of
+    the record").
+  - **The address decides the version** (client#37; proposed at 50.5,
+    standing after the witness's transfer review, 50.7; built in Work's
+    routes and `citationHref`, except her chat's citation chips, which
+    still link only her own citations into its peek; the
+    witness, 2026-12-08 16:07 PST: "I'm wondering if we should have the
+    work in the url for the work version of the page, that way direct
+    links from outside are either hitting the workspace url or the work
+    url and we can distinguish that way. Inside the app we can enforce
+    the different renderings by what gets linked to under a citation").
+    Work's version lives under Work's routes (`work/task/<n>`,
+    `work/task/<n>/act/<id>`, `work/doc/<citation>`), a workspace's under
+    its records route (`records/doc/<path>`); an address opened from
+    outside the app, the bell's and a push's included, opens the version
+    it names with that version's header and tab bar. Inside the app a
+    citation links by the screen showing it: on a Work screen to Work's
+    address, on a resident's Records or the house's to that workspace's;
+    a task's or an activity's citation always to Work's; content shown
+    from elsewhere (a letter in her chat citing a task's design) by the
+    screen showing it.
+  - **Chat** (client#34, seshat#128 to seshat#130; built at
+    `#/work/chat[/<thread>]`, its filters in the query, a thread's unread
+    marks Work's own and never the house's): each task's one task
+    thread and its work document threads, listed under the task, with the
+    house's thread view and composer; filters for task, project, whose
+    (Everyone, Mine, each member) and unread only. The task's thread
+    carries the platform's lines for the task (pin changes, review
+    decisions and receipts, draft changed, session claims and releases,
+    merges; seshat#131) and one link line for each person's post in its
+    work document threads (author, document, first words, a jump to the
+    post), never unread. A house document thread on a linked document adds
+    none. The thread has no rounds. In it the witness's
+    composer offers no `@` and says "Ask with a queue question", linking
+    to the question form on the step (seshat#133): the open layer's first
+    ready or active step's page, else the task's. A reply there that
+    mentions someone says the server's note under the box.
+  - **Questions** (client#34; built at `#/work/questions`): every queue question, filtered by
+    answerer, task and open or answered; each row the decision asked, who
+    answers it, its task and step and how long it has been open, opening
+    the question's page. Answered questions stay here.
+  - **Records** (client#35; built at `#/work/records`): each task's records grouped by slot,
+    *proposal under review* (`design`), *review evidence*, *PR /
+    implementation* (`pr`) and *other supporting records*, each led by
+    its operative pin, with its earlier pins collapsed beneath, each
+    marked *superseded by @<pin>*. An assignee filter (Everyone, Mine,
+    each member) matches what a member's ready or active open-layer steps
+    are on, a resident's Claude Code's counting as hers; steps in later
+    layers do not match. Records has a task picker beside the assignee
+    filter, the two combining (Lily's reading of the witness's approval at 50.7); reached from a
+    task's page, Records opens filtered to that task. Scoped to one task
+    either way, it carries its document moves (client#35, queue
+    question 50.14): **Add a document**, **Change** (pending activities
+    repointed, started work keeping its artifact, sunna#95) and
+    **Detach** (sunna#91), for the task's owner, a witness or an
+    activity's holder. Across tasks, the picker cleared, it offers none. A resident's or the house's Records gains none. A review's evidence offers no Change or Detach: it is no document of the task's.
+  - **The task's page** (client#36; built): it gains **Chat**, **Records** and
+    **Questions** links, each opening that tab filtered to the task, and
+    loses its **Documents** card, which Records replaces as the place to
+    read the task's documents and to add, change or detach them. Chat carries
+    the viewer's unread count and Questions the task's open questions;
+    Records is a plain link. Nothing else on it changes,
+    and it has no sessions view: each work session's claim and release is
+    a one-line receipt in the task's history (sunna#188).
+  - **An activity's page** does not change (client#36; built: only Work's
+    header and bar around it).
+  - **The waiting view** (sunna#191, brain#174): for any member, *Needs
+    my decision or action now* (open questions they answer, and their
+    ready or active steps in an open layer, a review only while it can be
+    decided), the only group the bell and any badge count, and *Will come
+    to me later* (steps in later layers and in tasks waiting on another
+    task), dated by the layer that opens first and never counted. The
+    backlog keeps its per-row words and does not become two sections.
+    Built (`client/src/next/house/WorkWaiting.tsx`, reading
+    `GET /v1/household/queue/waiting`'s `now` and `later`): it sits in
+    Backlog, above the backlog, whenever the whose-work filter names one
+    member (*Mine*, or a member by name), and Everyone shows none (a
+    reading of where it lives, raised in PR #224 for the witness). The
+    first group's heading carries its count (*Needs my decision or action
+    now · 1*), the later group's none; for a member by name the headings
+    say her name (*Needs Lily's decision or action now*, *Will come to
+    Lily later*). Each row is the step and its task, opening the step's
+    page; a later row says what it waits behind (*after task #50's layer
+    4 opens*, the server's `until`). Live on the household's channel as
+    Work is. Tested by `client/src/next/house/WorkWaiting.test.tsx`
+    (acceptance 3: at layer 1 his 50.4, 50.7, 50.10 and 50.11 later,
+    nothing now, none counted, under Work's four tabs; acceptance 4: 50.4
+    ready moving up to now, counted once and gone from later; a member's
+    groups named by her name).
 
 ## The document screen
 
@@ -443,7 +607,7 @@ review (**Review it**), and from Records: the resident's viewer and the
 house's records show the same task line and thread bar (their own tools,
 history and edit stay theirs).
 
-- **Head:** ‹ Back, the citation at its pin, and **Part of task #N ·
+- **Head:** the back bar (below), the citation at its pin, and **Part of task #N ·
   title ›** for each task it belongs to (sunna#91). Belonging to none:
   **+ Start a task from this** (New task with it filled in) and **Add to
   task ▾**: search the open tasks, pick one, choose its role (an empty
@@ -457,14 +621,20 @@ history and edit stay theirs).
   approval names as its pin, sunna#110), a note (it posts to the thread,
   seshat#110), **Approve** (off, with why, when no revision can be read,
   and off for a merge's review that names no pull request, with **Attach
-  the PR** beside it, sunna#140), **Ask for changes**, **Decline**. A
+  the PR** beside it, sunna#140), **Waive** (no note needed, no pin
+  named: a waiver approves nothing, sunna#180), **Ask for changes**,
+  **Decline**; Waive always sends `waive_rest`, waiving her later reviews
+  on the task too, with no checkbox, and Approve never does; a review
+  she has waived reads **Unwaive** in Waive's place (sunna#181, #184). A
   refusal goes back to the review's throwback; a review without one
   shows "A refusal goes back to" with the task's earlier activities, the
   nearest earlier one that is not a review chosen first, and sends it as
   `return_to`; with nothing before it, both refusals are off, saying so
   (sunna#142). An approved review waiting on its merge says so on the
-  line ("<name> is yours · Approved · waiting for … to merge"), so an
-  approval visibly lands.
+  line ("<name> is yours · Approved · waiting for … to merge", or
+  "Waived by you · waiting for … to merge" when waived, sunna#180), so an
+  approval visibly lands; a merge's review into staging the platform
+  holds says why under the line (sunna#182).
 - **The thread sheet:** the document's one thread as bubbles, yours on
   the right, hers (or another member's) on the left, the platform's lines
   (a review's decision) apart; a reply box. A resident's document has
@@ -473,6 +643,19 @@ history and edit stay theirs).
   too, *In the house*. A house document has its house thread (the first
   reply posts on the document and starts it). A reply written anywhere
   appears without a reload.
+- **Its threads' kinds** (task #50's decision transfer; built in the
+  client): the sheet lists each of the document's threads with its kind, **House** (a house
+  document thread, started outside any task) or **Work · task #n** (a
+  work document thread the task generated, such as its promote's thread
+  on the shared copy), a document carrying both at once; the kind is set
+  where the thread came from, fixed when it opens, and a
+  task citing the document later never moves its house thread to Work
+  (seshat#129); a Work one opens in Work's Chat. The platform's lines (a review's decision, a draft
+  changed) go in the task's thread under Work, no longer in any document
+  thread (seshat#131). Reached from Work, the screen is Work's version
+  under Work's header and bar; reached from a resident's Records or the
+  house's, it is that workspace's version under its own; everything it
+  offers now stays (client#33).
 
 Checked in a browser on the local server at 390 and 1280 px (no
 horizontal overflow): a doc-to-pr task's named layers, an activity's
@@ -488,14 +671,15 @@ detaching a slot's document; the deeper "…" back navigation.
 
 ## Navigation (2026-11-23, the witness's asks)
 
-- **Work is a subject.** On the house queue (`#/work`) the header names "Work", the tab bar is gone, the house colours are on (never the resident's who was open before, client#30), and the subject menu shows Work ticked; choosing a resident or the house from there leaves it, and choosing Work again opens its list. Its top has no Back.
+- **Work is a subject.** On the house queue (`#/work`) the header names "Work", a resident's tab bar is gone for Work's own four tabs (Backlog, Chat, Questions, Records; client#33), the house colours are on (never the resident's who was open before, client#30), and the subject menu shows Work ticked; choosing a resident or the house from there leaves it, and choosing Work again opens its list. Its top has no Back.
 - **Whose work.** The list's first row is Everyone (the default), Mine and each other member by name: the backlog, whole or narrowed to that person (2026-11-29; it replaced Mine, members, Everyone and Backlog as separate lists).
 - **Mechanical steps** (sunna#104, #105): a resident's promote-to-house step is never a run; it finishes on its own once it is ready (once its review approves, when its template puts one in front of it; a promotion needs none), the card going from ready to done, and only a promotion the library refuses shows as hers and active, for her next run.
 - **Backlog** (sunna#103; the queue mocks' Backlog board). The house's open work in priority order: each entry a numbered batch (its tasks ranked 1.1, 1.2, …) or a task in no batch, with an Open/Closed pill, the top reading "Open · top" and locked. Each row shows its current step, whose it is and where it stands. A witness drags a row by its handle (pointer events, so touch drags too; dropping on a task in a batch joins that batch before it, on a task in no batch stands before it), or uses its ⋯ menu (Top, Up, Down, Bottom; Batch 1…n or No batch); a batch moves with its own Top, Up, Down and Bottom; New batch takes an optional name, its tasks, at the top or the bottom, and whether it opens now. Every change sends the whole arrangement. A resident sees the list without handles, menus or pills to press. Finished lists below, newest first: tasks done or dropped (and their batch) and whole batches.
 - **A subject opens at its root.** Choosing a subject, the one shown included, opens its root (`#/r/<slug>/chat`, `#/house/chat`, `#/work`; client#30), so it never opens the old one's record.
 - **Tapping the tab you are on** takes it back to its root and starts it over (on a record, Records is the file view again; in sessions, Chat is the chat; client#30).
 - **The queue's one switch** (sunna#94): Work says whether the queue is running or paused (and since when); a witness pauses or resumes it for every resident, with an optional note. There is no per-resident arming on the house queue; a resident's old work page says her line runs with it.
+- **Runs at once across the house** (sunna#162, #179): beneath the switch, on the house's Work (never a succession workspace's), everyone reads the household's M, the most work runs live at once across all its residents, or that it is not set and each resident's line runs on its own up to the platform's default, with the runs live now. A witness of the household sets M (the field from the larger of the platform's default and the resident count up to the platform's bound, a value outside them said beside it) or clears it, a note required for either; a refusal is shown in the server's words, naming the bound.
 - **A template's holders are members** (sunna#93): "Held by" lists each member, the Claude Code of each resident who has one attached, and not known yet; an implement lists only those Claude Codes and not known yet (sunna#117), on a template, a task's activity and Assign to alike, its present holder kept in the list. A step still held by an old role says so until one is chosen. The deliver pairing (Assign both) is gone with the deliver step.
 - **A task's document can be changed** (sunna#95): Change on a document row takes the citation it should be; pending activities move to it, started work keeps what it worked on. A citation that names no file is refused, naming the house's copy when there is one.
-- **A resident's line** (sunna#96): her view of the queue says what her line runs, or why it rests (her free time, nothing ready, paused); while it waits on her free time a witness has "Start work now" with a note she reads (sunna#76), here since her Work queue page is retired (sunna#106). Her line's read shows her *work in quiet hours* setting, on or held, in the Schedule screen's words (sunna#173); while a hold applies it names every hold, at rest or on a held run, quiet hours with their end and her free time (`waiting: quiet hours, until 13:30; and her free time`; sunna#174, #175); "Start work now" lifts her free time alone, never a quiet hold, so it is offered only while her free time alone rests the line.
+- **A resident's line** (sunna#96): her view of the queue says what her line runs, or why it rests (her free time, nothing ready, paused); while it waits on her free time a witness has "Start work now" with a note she reads (sunna#76), here since her Work queue page is retired (sunna#106). Her line shows each live run apart (sunna#169), by its title, activity and since when, paused ones marked so and whether stale, never two as one; it shows how many runs her line may hold at once (N, 1 until a witness sets it, sunna#162), the ceiling in force (the household's M when set, else the platform's default, sunna#179) and the household's limit (M, or that none is set) beside it, and a witness sets N there with a note, the field's maximum the ceiling in force, an N above the ceiling refused in the server's words, naming the limit; the line's view shows an overrun of the work line as recorded (sunna#166). Her line's read shows her *work in quiet hours* setting, on or held, in the Schedule screen's words (sunna#173); while a hold applies it names every hold, at rest or on a held run (on each run's line when one runs, beneath the list when several do), quiet hours with their end and her free time (`waiting: quiet hours, until 13:30; and her free time`; sunna#174, #175); "Start work now" lifts her free time alone, never a quiet hold, so it is offered only while her free time alone rests the line.
 - **Each card says where its step stands** (2026-11-23; sunna#148): under each in-progress step, its state in words and since when (ready, ready for review, `running since` only from its holder's line, `taken` from its latest take, `active since` when nothing took it, `resting: <reason>` while her line rests, `awaiting merge`, blocked or failed with the reason, waiting on an earlier layer, `waits on task #n` while its task waits, sunna#144); for a resident's step, what her line is doing about it: starting it, after another step, or resting and why (her free time, paused). Under it, its place in the one order in the order's own words (`backlog #2 · batch place 1 · layer 2`, sunna#143). The activity read carries each card's `line`, `explanation`, `order`, `task_waits` and `taken_at`. Finished rows carry the closed line (sunna#147).

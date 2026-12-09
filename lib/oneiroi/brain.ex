@@ -265,6 +265,12 @@ defmodule Oneiroi.Brain do
        tag: :bound,
        usage:
          "how long a rate limit a runner reports without a reset time holds her turns (brain#158); a guess"},
+      {:runner_slots_max, "BRAIN_RUNNER_SLOTS_MAX",
+       cast: :integer,
+       default: "4",
+       tag: :bound,
+       usage:
+         "the most of one resident's turns her runner runs at once (brain#171, #173), whatever her work line's places: the slots her runner is told, and the leases the board gives one adapter, are her places and one more for her chat, never above this; a bound on one witness's machine and subscription, a guess"},
       {:runner_sweep_ms, "BRAIN_RUNNER_SWEEP_MS",
        cast: :integer,
        default: "5000",
@@ -305,7 +311,12 @@ defmodule Oneiroi.Brain do
       {:brain_forward, []},
       {:brain_needs_you, cron: [{"* * * * *", Oneiroi.Brain.NeedsYouPushWorker}]},
       # A PR review settled by its merge on GitHub (sunna#118).
-      {:brain_merge_watch, cron: [{"* * * * *", Oneiroi.Brain.MergeWatchWorker}]}
+      {:brain_merge_watch, cron: [{"* * * * *", Oneiroi.Brain.MergeWatchWorker}]},
+      # A task's pull request merged into staging once its gate holds
+      # (sunna#182, brain#169), and the release pull request kept open
+      # (brain#170): asked after decisions, and on the slow tick.
+      {:brain_auto_merge, []},
+      {:brain_auto_merge_tick, cron: [{"* * * * *", Oneiroi.Brain.AutoMergeTickWorker}]}
     ]
 
   @impl Oneiroi.Component
@@ -433,10 +444,11 @@ defmodule Oneiroi.Brain do
     do: RunnerService.heartbeat(resident_id, adapter, beat)
   )
 
-  @doc "The runner turn an MCP call belongs to (kumbukumbu#41, brain#155), nil when its adapter holds none."
-  @spec runner_turn(String.t(), String.t(), String.t() | nil) :: map() | nil
-  defexport(runner_turn(resident_id, adapter, named),
-    do: RunnerService.turn_for(resident_id, adapter, named)
+  @doc "The runner turn an MCP call belongs to (kumbukumbu#41, brain#155, #172): the one its run's MCP config pins, refused by name when its adapter does not hold it; else the one named, else its newest held; nil when it holds none."
+  @spec runner_turn(String.t(), String.t(), String.t() | nil, String.t() | nil) ::
+          {:ok, map()} | {:error, term()} | nil
+  defexport(runner_turn(resident_id, adapter, named, pinned),
+    do: RunnerService.turn_for(resident_id, adapter, named, pinned)
   )
 
   @doc "Keeps a tool call her runner turn made through MCP, for its capture (brain#159)."

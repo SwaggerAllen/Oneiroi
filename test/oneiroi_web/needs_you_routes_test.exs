@@ -14,6 +14,8 @@ defmodule OneiroiWeb.NeedsYouRoutesTest do
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Fixtures
+  alias Oneiroi.Sunna.Commands
+  alias Oneiroi.Sunna.WorkRouter
   alias Oneiroi.Xenia
 
   setup do
@@ -90,6 +92,89 @@ defmodule OneiroiWeb.NeedsYouRoutesTest do
     assert_schema(entry, "WaitingOnHerEntry", spec)
 
     assert %{"running_act" => nil, "progress" => nil, "cut" => nil} =
+             line = ctx.token |> as() |> get("/v1/residents/#{ctx.id}/work") |> json_response(200)
+
+    assert_schema(line, "WorkQueue", spec)
+  end
+
+  # sunna#179: a witness of the household sets its M on its Work screen,
+  # which her N then reads as its ceiling and the queue's overview shows;
+  # out of range refused by name; another account's household is not found.
+  test "the witness sets the household's M, and another household is not found", ctx do
+    spec = OneiroiWeb.ApiSpec.spec()
+    h = ctx.me.id
+    put_house = &(ctx.token |> as() |> put("/v1/households/#{&1}/work/parallel", &2))
+    put_n = &(ctx.token |> as() |> put("/v1/residents/#{ctx.id}/work/parallel", &1))
+    overview = fn -> ctx.token |> as() |> get("/v1/household/queue") |> json_response(200) end
+
+    assert %{"parallel" => %{"m" => nil, "platform_ceiling" => 1, "residents" => 1}} =
+             unset = overview.()
+
+    assert_schema(unset, "QueueOverview", spec)
+
+    assert %{"error" => %{"kind" => "sunna_work_household_runs_above_max"}} =
+             put_house.(h, %{runs: 9, note: "too many"}) |> json_response(422)
+
+    assert put_house.(h, %{runs: 2, note: "our house at two"}) |> response(204)
+
+    assert %{"parallel" => %{"m" => 2, "house_max" => 4}} = set = overview.()
+    assert_schema(set, "QueueOverview", spec)
+
+    assert %{"n" => 2, "ceiling" => 2, "m" => 2, "platform_ceiling" => 1} =
+             parallel = put_n.(%{n: 2, note: "two at once"}) |> json_response(200)
+
+    assert_schema(parallel, "WorkParallel", spec)
+
+    assert put_house.(h, %{runs: nil, note: "back to the default"}) |> response(204)
+
+    assert %{"parallel" => %{"n" => 2, "ceiling" => 1, "m" => nil}} =
+             ctx.token |> as() |> get("/v1/residents/#{ctx.id}/work") |> json_response(200)
+
+    other = Fixtures.account!()
+
+    assert %{"error" => %{"kind" => "sunna_queue_not_a_member"}} =
+             put_house.(other.id, %{runs: 2, note: "theirs"}) |> json_response(404)
+
+    assert %{"error" => %{"kind" => "sunna_queue_not_a_member"}} =
+             put_house.("nothing", %{runs: 2, note: "none"}) |> json_response(404)
+  end
+
+  # sunna#162: the witness sets her N; above the platform's ceiling (1
+  # by default, sunna#179) it is refused by name.
+  test "the witness sets her N on the work line, refused above the ceiling", ctx do
+    spec = OneiroiWeb.ApiSpec.spec()
+    put_n = &(ctx.token |> as() |> put("/v1/residents/#{ctx.id}/work/parallel", &1))
+
+    assert %{"error" => %{"kind" => "sunna_work_parallel_above_ceiling"}} =
+             put_n.(%{n: 2, note: "two at once"}) |> json_response(422)
+
+    assert %{"n" => 1, "ceiling" => 1, "m" => nil, "household_live" => 0} =
+             parallel = put_n.(%{n: 1, note: "one"}) |> json_response(200)
+
+    assert_schema(parallel, "WorkParallel", spec)
+
+    assert %{"runs" => [], "parallel" => %{"n" => 1}, "money" => %{"overrun_nanos" => 0}} =
+             line = ctx.token |> as() |> get("/v1/residents/#{ctx.id}/work") |> json_response(200)
+
+    assert_schema(line, "WorkQueue", spec)
+
+    # sunna#169: a live run is listed by its run id, its own progress
+    # beside it (none until a turn reports one).
+    {:ok, _} =
+      WorkRouter.dispatch_sited(%Commands.StartActivityRun{
+        actor: Actor.new(:job, "sunna_work"),
+        at: Clock.now(),
+        id: ctx.id,
+        run_id: "work-run-1",
+        household: Ecto.UUID.generate(),
+        task: 7,
+        act: "7.1",
+        session_key: "work-run-1",
+        day: "2026-10-26",
+        ceiling: 1
+      })
+
+    assert %{"runs" => [%{"run_id" => "work-run-1", "act" => "7.1", "progress" => nil}]} =
              line = ctx.token |> as() |> get("/v1/residents/#{ctx.id}/work") |> json_response(200)
 
     assert_schema(line, "WorkQueue", spec)

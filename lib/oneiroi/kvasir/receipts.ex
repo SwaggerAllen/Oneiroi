@@ -97,7 +97,18 @@ defmodule Oneiroi.Kvasir.Receipts do
         rows =
           Repo.all(
             from(r in "kvasir_receipt",
-              order_by: [asc: r.at, asc: r.phase],
+              # A tie at one instant breaks by the kind's place in the
+              # lifecycle (@kinds), so the feed reads the same every time.
+              order_by: [
+                asc: r.at,
+                asc: r.phase,
+                asc:
+                  fragment(
+                    "array_position(?, ?)",
+                    type(^@kinds, {:array, :string}),
+                    r.receipt_kind
+                  )
+              ],
               select: %{
                 id: type(r.id, :binary_id),
                 submission_id: type(r.submission_id, :binary_id),

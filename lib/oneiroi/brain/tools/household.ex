@@ -8,7 +8,9 @@ defmodule Oneiroi.Brain.Tools.Household do
   alias Oneiroi.Brain.Page
   alias Oneiroi.Brain.Tools.Spec
   alias Oneiroi.Config
+  alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat
+  alias Oneiroi.Sunna
 
   import Oneiroi.Brain.Tools.Args
   import Oneiroi.Brain.Tools.Common
@@ -392,13 +394,16 @@ defmodule Oneiroi.Brain.Tools.Household do
 
   def call("household_post", args, turn) do
     attrs = Map.take(args, ~w(title content path kind ballot mode owner doc from))
+    # On a document from inside a task's work session: that task's work
+    # document thread on it (seshat#129).
+    attrs = if is_binary(attrs["doc"]), do: promoting_task(attrs, turn), else: attrs
 
-    case Seshat.household_post(turn.resident, attrs) do
+    case Seshat.household_post(turn.resident, attrs, origin(turn)) do
       {:ok, %{ballot: %{ballot: n, closes_at: at}} = posted} ->
         "Posted #{posted.path}, ballot ##{n}: the bundle is fixed, and votes are open until #{at}."
 
       {:ok, posted} ->
-        "Posted #{posted.path}."
+        "Posted #{posted.path}." <> note(posted)
 
       other ->
         other
@@ -454,12 +459,17 @@ defmodule Oneiroi.Brain.Tools.Household do
     # house runs no single turns (seshat#121).
     attrs = Map.take(args, ~w(content vote in_reply_to to))
 
-    case Seshat.household_reply(turn.resident, to_string(args["thread"] || ""), attrs) do
+    case Seshat.household_reply(
+           turn.resident,
+           to_string(args["thread"] || ""),
+           attrs,
+           origin(turn)
+         ) do
       {:ok, %{vote: vote} = r} when is_binary(vote) ->
         "Replied in #{r.thread} as reply ##{r.number}, voting #{vote}."
 
       {:ok, r} ->
-        "Replied in #{r.thread} as reply ##{r.number}."
+        "Replied in #{r.thread} as reply ##{r.number}." <> note(r)
 
       other ->
         other
@@ -497,7 +507,7 @@ defmodule Oneiroi.Brain.Tools.Household do
   end
 
   def call("household_promote", args, turn) do
-    attrs = Map.take(args, ~w(commit terms note))
+    attrs = Map.take(args, ~w(commit terms note)) |> promoting_task(turn)
 
     case Seshat.household_promote(turn.resident, to_string(args["path"] || ""), attrs) do
       {:ok, p} ->
@@ -1329,4 +1339,38 @@ defmodule Oneiroi.Brain.Tools.Household do
 
   defp spec(name, description, params, required, rules),
     do: Spec.new(name, description, params, required, rules)
+
+  # Where she posts from (seshat#132): a work session's post starts no
+  # house round.
+  defp origin(turn) do
+    with id when is_binary(id) <- Map.get(turn, :resident_id),
+         key when is_binary(key) <- Map.get(turn, :session_key),
+         "work" <- Kumbukumbu.session_kind(id, key) do
+      [origin: :work]
+    else
+      _main_or_none -> []
+    end
+  end
+
+  # A mention in a task's thread wakes nobody (seshat#133): the answer says
+  # how to ask.
+  defp note(%{note: note}) when is_binary(note), do: " " <> note
+  defp note(_posted), do: ""
+
+  # A promote (or a document post) from inside a task's work session is
+  # the task's: its thread is that task's work document thread; one by
+  # hand from her main chat opens the house's (seshat#129; the witness's
+  # answer to queue question 50.19).
+  defp promoting_task(attrs, turn) do
+    with [origin: :work] <- origin(turn),
+         %{task: task} when is_integer(task) <-
+           Enum.find(
+             Sunna.work_runs(turn.resident_id),
+             &(&1.key == turn.session_key and &1.space == "house")
+           ) do
+      Map.put(attrs, "task", task)
+    else
+      _by_hand -> attrs
+    end
+  end
 end

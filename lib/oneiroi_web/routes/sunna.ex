@@ -15,6 +15,7 @@ defmodule OneiroiWeb.Routes.Sunna do
       {:witness, :get, "/household/queue", :QueueController, :show},
       {:witness, :get, "/household/queue/waiting", :QueueController, :waiting},
       {:witness, :get, "/household/queue/activities", :QueueController, :activities},
+      {:witness, :get, "/household/queue/records", :QueueController, :records},
       {:witness, :get, "/household/queue/tasks/:number", :QueueController, :task_page},
       {:witness, :post, "/household/queue/projects", :QueueController, :open_project},
       {:witness, :put, "/household/queue/projects/:slug/close", :QueueController, :close_project},
@@ -24,6 +25,9 @@ defmodule OneiroiWeb.Routes.Sunna do
       {:witness, :post, "/household/queue/tasks/:number/archive", :QueueController, :archive},
       {:witness, :post, "/household/queue/tasks/:number/questions", :QueueController, :question},
       {:witness, :post, "/household/queue/tasks/:number/notes", :QueueController, :note},
+      {:witness, :post, "/household/queue/tasks/:number/waiver", :QueueController, :stand_waiver},
+      {:witness, :post, "/household/queue/tasks/:number/waiver/withdraw", :QueueController,
+       :withdraw_waiver},
       {:witness, :post, "/household/queue/tasks/:number/wait", :QueueController, :task_wait},
       {:witness, :post, "/household/queue/tasks/:number/unwait", :QueueController, :task_unwait},
       {:witness, :put, "/household/queue/tasks/:number/layers", :QueueController, :edit_layers},
@@ -70,6 +74,10 @@ defmodule OneiroiWeb.Routes.Sunna do
        :QueueController, :question},
       {:witness, :post, "/residents/:id/succession/workspace/queue/tasks/:number/notes",
        :QueueController, :note},
+      {:witness, :post, "/residents/:id/succession/workspace/queue/tasks/:number/waiver",
+       :QueueController, :stand_waiver},
+      {:witness, :post, "/residents/:id/succession/workspace/queue/tasks/:number/waiver/withdraw",
+       :QueueController, :withdraw_waiver},
       {:witness, :put, "/residents/:id/succession/workspace/queue/tasks/:number/layers",
        :QueueController, :edit_layers},
       {:witness, :post, "/residents/:id/succession/workspace/queue/tasks/:number/slots",
@@ -126,7 +134,10 @@ defmodule OneiroiWeb.Routes.Sunna do
       {:witness, :delete, "/residents/:id/backfill", :BackfillController, :stop},
       {:witness, :post, "/residents/:id/work/reset-runs", :WorkController, :reset_runs},
       {:witness, :post, "/residents/:id/work/skip-care", :WorkController, :skip_care},
-      {:witness, :post, "/residents/:id/work/resume", :WorkController, :resume}
+      {:witness, :post, "/residents/:id/work/resume", :WorkController, :resume},
+      {:witness, :put, "/residents/:id/work/parallel", :WorkController, :parallel},
+      # The household's M (sunna#162, #179): a witness of the household's.
+      {:witness, :put, "/households/:id/work/parallel", :HouseParallelController, :update}
     ]
   end
 end

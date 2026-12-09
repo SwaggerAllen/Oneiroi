@@ -96,7 +96,12 @@ defmodule Oneiroi.Sunna.Commands do
     # conversations (sunna#72): only those can wake each other in a loop.
     # `spacing`: no two letter wakes closer than this many seconds
     # (sunna#73), the first after a quiet spell at once.
-    use Oneiroi.Command, fields: [:id, :numbers, :limit, :capped, :spacing]
+    # `held` (sunna#168): her work runs' held letters to her chat, each
+    # `%{number, at}`, at their send; they join the set when their batch
+    # is due (`quiet_line`, no run of hers with a turn running, or the
+    # oldest held `bound` seconds) or when another letter is in it.
+    use Oneiroi.Command,
+      fields: [:id, :numbers, :limit, :capped, :spacing, :held, :quiet_line, :bound]
   end
 
   defmodule RemoveDate do
@@ -124,13 +129,70 @@ defmodule Oneiroi.Sunna.Commands do
 
   # A run of a house queue activity on her work line (sunna#86): the
   # household, the task and the activity, in its conversation, on her day.
+  # A run's claim (sunna#162, #163): its run id and what it runs, with
+  # what the claim is held to, read at the command's edge: the ceiling on
+  # N in force (sunna#179), the day's cap, and the household's M and its live runs,
+  # counted under the household's lock.
   defmodule StartActivityRun do
-    use Oneiroi.Command, fields: [:id, :household, :task, :act, :session_key, :day]
+    use Oneiroi.Command,
+      fields: [
+        :id,
+        :run_id,
+        :household,
+        :task,
+        :act,
+        :session_key,
+        :day,
+        :ceiling,
+        :day_cap,
+        :household_max,
+        :household_live
+      ]
   end
 
+  # Her task session opened (sunna#188), and released at the task's close.
+  defmodule OpenWorkSession do
+    use Oneiroi.Command, fields: [:id, :session_key, :space, :task, :act]
+  end
+
+  defmodule ReleaseWorkSession do
+    use Oneiroi.Command, fields: [:id, :session_key, :space, :task, :reason]
+  end
+
+  # A run's end, by its run id (sunna#163); by its activity (and queue)
+  # where the caller holds no run id, as a review's decision does (sunna#170).
   defmodule EndActivityRun do
     use Oneiroi.Command,
-      fields: [:id, :act, :stopped, :cut, :moved, :stopped_by, :touched, :failure]
+      fields: [
+        :id,
+        :run_id,
+        :household,
+        :act,
+        :stopped,
+        :cut,
+        :moved,
+        :stopped_by,
+        :touched,
+        :failure
+      ]
+  end
+
+  # A live run's turn begun (sunna#163): nothing unless the run is live.
+  defmodule TurnActivityRun do
+    use Oneiroi.Command, fields: [:id, :run_id, :turn]
+  end
+
+  # The turn a paused run waits to take (sunna#165): nothing unless paused.
+  defmodule HoldActivityRun do
+    use Oneiroi.Command, fields: [:id, :run_id, :turn]
+  end
+
+  # Her N (sunna#162): the witness's, with a note, held to the ceiling in
+  # force, read at the command's edge; `ceiling_of` says whose the ceiling
+  # is, her household's M (`:house`) or the platform's default
+  # (`:platform`, sunna#179).
+  defmodule SetWorkParallel do
+    use Oneiroi.Command, fields: [:id, :runs, :ceiling, :ceiling_of], decision: true
   end
 
   defmodule ResetWorkRuns do
@@ -158,14 +220,17 @@ defmodule Oneiroi.Sunna.Commands do
     use Oneiroi.Command, fields: [:id], decision: true
   end
 
-  defmodule HoldForQuiet do
-    # The held step put off to `until`, quiet hours' end (sunna#175, #176).
-    use Oneiroi.Command, fields: [:id, :act, :until]
+  defmodule HoldRunStep do
+    # The held step of the run `run_id` (its activity `act`) found a hold
+    # (sunna#175, #186): `holds`, the ones that apply now (`"quiet"`,
+    # `"care"` or both), and `until`, quiet hours' end while they apply,
+    # nil otherwise.
+    use Oneiroi.Command, fields: [:id, :run_id, :act, :holds, :until]
   end
 
-  defmodule LiftQuietHold do
-    # The held step found quiet hours not holding (sunna#176).
-    use Oneiroi.Command, fields: [:id, :act]
+  defmodule LiftRunHold do
+    # The held step of the run `run_id` found neither hold (sunna#186).
+    use Oneiroi.Command, fields: [:id, :run_id, :act]
   end
 
   defmodule RestWork do

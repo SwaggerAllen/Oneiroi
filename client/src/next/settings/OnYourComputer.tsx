@@ -8,10 +8,12 @@ import { day, settingsKey, setupCommand } from './logic';
 import * as css from './settings.css';
 import { useAct } from './useAct';
 
-// The two things a resident has on the witness's Mac (dioscuri#8; the
-// witness, 2026-11-16: "setting up one resident vs setting up two would
-// ideally have identical steps"): each is one token and one command,
-// the same for every resident.
+// The things a resident has on the witness's computer, a Mac or WSL2 on
+// Windows (dioscuri#8, dioscuri#13; the witness, 2026-11-16: "setting up
+// one resident vs setting up two would ideally have identical steps"):
+// each is one token and one command, the same for every resident and on
+// either machine. The coding agent (dioscuri#15) is the writing room's
+// twin with the shell and files, under a configuration of its own.
 const SETUPS = [
   {
     kind: 'writer' as const,
@@ -19,6 +21,14 @@ const SETUPS = [
     role: 'brain',
     title: 'Writing room',
     words: (n: string) => `Claude Code with ${n}'s memory, for writing and research as she goes. Nothing in it can answer people, post or change who she is.`,
+  },
+  {
+    kind: 'coder' as const,
+    adapter: 'coding-agent',
+    role: 'brain',
+    title: 'Coding agent',
+    words: (n: string) =>
+      `Claude Code with ${n}'s memory and the shell and files of its own folder, where her Claude Code does the code steps the queue hands it. Claude Code asks you before each command or edit, as it always does.`,
   },
   {
     kind: 'reader' as const,
@@ -33,7 +43,7 @@ const SETUPS = [
     role: 'runner',
     title: 'Runner',
     words: (n: string) =>
-      `Runs ${n}'s turns on this Mac through your own Claude subscription, with her tools and nothing else. Her turns go to it once you choose the runner under "Where her turns run".`,
+      `Runs ${n}'s turns on this computer through your own Claude subscription, with her tools and nothing else. Her turns go to it once you choose the runner under "Where her turns run".`,
   },
 ];
 
@@ -42,11 +52,12 @@ type Kind = (typeof SETUPS)[number]['kind'];
 // What each installer prints last, in words.
 const LAST: Record<Kind, (name: string) => string> = {
   writer: () => 'sign in to Claude once, then start the room',
+  coder: () => 'sign in to Claude once in its own configuration, clone the repositories it works on into its folder, then start it',
   reader: (name) => `sign in to Substack as ${name} once, then load its two jobs`,
   runner: () => 'sign in to Claude once in its own configuration, with the subscription her turns will use, then load its job',
 };
 
-export function OnYourMac() {
+export function OnYourComputer() {
   const { id, slug, name } = useSubject();
   const adapters = useQuery({ queryKey: settingsKey(id, 'adapters'), queryFn: () => api.adapters(id) });
   const [issued, setIssued] = useState<{ kind: Kind; token: string } | null>(null);
@@ -57,11 +68,12 @@ export function OnYourMac() {
   const live = (a: string) => (adapters.data ?? []).find((x) => x.adapter === a && !x.revoked_at);
 
   return (
-    <Card title="On your Mac">
+    <Card title="On your computer">
       <p className={css.note}>
-        Each is set up the same way for any resident: make its token here, run the command in Terminal, and paste the token when it asks. Each resident gets her own,
+        Each is set up the same way for any resident: make its token here, run the command in a terminal, and paste the token when it asks. Each resident gets her own,
         so two never share a token or wait on each other.
       </p>
+      <p className={css.note}>The same command works on a Mac and in a WSL2 shell on Windows.</p>
       {SETUPS.map((s) => {
         const held = live(s.adapter);
         const open = issued?.kind === s.kind;
@@ -86,7 +98,7 @@ export function OnYourMac() {
                 <div className={css.row}>
                   <CopyButton className={css.secondary} text={issued.token} label="Copy the token" />
                 </div>
-                <p className={css.text}>2. Run this in Terminal on your Mac, and paste the token when it asks:</p>
+                <p className={css.text}>2. Run this in a terminal, and paste the token when it asks:</p>
                 <code aria-label={`${s.title} command`} className={css.token}>
                   {command}
                 </code>

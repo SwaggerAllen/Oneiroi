@@ -11,7 +11,13 @@ defmodule OneiroiWeb.WorkJSON do
 
   @doc "The named schemas this module's shapes are, for the document's `components`."
   @spec schemas() :: %{String.t() => Schema.t()}
-  def schemas, do: %{"RunProgress" => progress_schema(), "WorkQueue" => queue_schema()}
+  def schemas,
+    do: %{
+      "RunProgress" => progress_schema(),
+      "WorkQueue" => queue_schema(),
+      "WorkRun" => run_schema(),
+      "WorkParallel" => parallel_schema()
+    }
 
   defp string, do: %Schema{type: :string}
   defp nullable_string, do: %Schema{type: :string, nullable: true}
@@ -56,12 +62,99 @@ defmodule OneiroiWeb.WorkJSON do
     )
   end
 
+  defp run_schema do
+    object(
+      ~w(run_id key title space household task task_title act since turn state paused_at stale
+         progress)a,
+      %{
+        run_id: %Schema{
+          type: :string,
+          description: "The run's id, its conversation's key (sunna#163, #169)."
+        },
+        key: %Schema{type: :string, description: "The same value, named for the conversation."},
+        title: %Schema{
+          type: :string,
+          description:
+            "Its conversation's title for people (kumbukumbu#136), never an address: `Work · #<task>`, a succession workspace's carrying its space."
+        },
+        space: %Schema{
+          type: :string,
+          description: "`house`, or `succession:<her slug>-<episode>` (sunna#163)."
+        },
+        household: %Schema{type: :string, nullable: true, description: "The queue's key."},
+        task: %Schema{type: :integer, nullable: true},
+        task_title: nullable_string(),
+        act: string(),
+        since: instant(),
+        turn: %Schema{
+          type: :integer,
+          nullable: true,
+          description: "The turn now or last; null before its first, or at its closing turn."
+        },
+        state: %Schema{type: :string, enum: ["running", "paused"]},
+        paused_at: nullable_instant(),
+        progress: %Schema{
+          allOf: [%Reference{"$ref": "#/components/schemas/RunProgress"}],
+          nullable: true,
+          description: "Where its turn is (brain#119): receipts, never words; null between turns."
+        },
+        stale: %Schema{
+          type: :boolean,
+          description:
+            "Paused past the stale bound (sunna#165): it keeps its place, and its stale clock starts again at the resume."
+        }
+      },
+      title: "WorkRun",
+      description: "One live run of her work line (sunna#169), oldest first."
+    )
+  end
+
+  defp parallel_schema do
+    object(
+      ~w(n ceiling platform_ceiling m household_live)a,
+      %{
+        n: %Schema{
+          type: :integer,
+          description: "Her N: how many of her activities run at once, the witness's (sunna#162)."
+        },
+        ceiling: %Schema{
+          type: :integer,
+          description:
+            "The ceiling on N in force: her household's M when its witness set it, else the platform's default (sunna#179)."
+        },
+        platform_ceiling: %Schema{
+          type: :integer,
+          description:
+            "The platform's default runs at once (SUNNA_WORK_PARALLEL_RUNS): the ceiling on N while M is unset."
+        },
+        m: %Schema{
+          type: :integer,
+          nullable: true,
+          description:
+            "Her household's M, the most runs live at once across its residents, its witness's (sunna#179); null when unset."
+        },
+        household_live: %Schema{
+          type: :integer,
+          description: "The household's live runs now, across its residents."
+        }
+      },
+      title: "WorkParallel",
+      description: "Her N and its limits (sunna#162, #179)."
+    )
+  end
+
   defp queue_schema do
     object(
       ~w(running_since running_act running_task running_key progress rested rested_at runs_today
-         runs_a_day activity_runs runs_an_activity cut budget work_in_quiet_hours held)a,
+         runs_a_day activity_runs runs_an_activity cut budget runs parallel money
+         work_in_quiet_hours held)a,
       %{
-        running_since: nullable_instant(),
+        running_since: %Schema{
+          type: :string,
+          format: :"date-time",
+          nullable: true,
+          description: "The oldest live run's (sunna#169); `runs` has each."
+        },
         running_act: %Schema{
           type: :string,
           nullable: true,
@@ -107,6 +200,18 @@ defmodule OneiroiWeb.WorkJSON do
             nullable: true,
             description: "The work purpose's budget, in nanos, when it has a cap."
           ),
+        runs: %Schema{
+          type: :array,
+          description: "Her live runs, oldest first (sunna#169); `running_*` is the first.",
+          items: %Reference{"$ref": "#/components/schemas/WorkRun"}
+        },
+        parallel: %Reference{"$ref": "#/components/schemas/WorkParallel"},
+        money:
+          object(
+            [:overrun_nanos],
+            %{overrun_nanos: integer()},
+            description: "The overrun past the cap, as recorded (sunna#166); 0 when none."
+          ),
         work_in_quiet_hours: %Schema{
           type: :string,
           enum: ~w(on held),
@@ -127,7 +232,7 @@ defmodule OneiroiWeb.WorkJSON do
             },
             nullable: true,
             description:
-              "While a step of the live run is held (sunna#175): every hold that applies, named as a rest names them."
+              "While a step of a live run is held (sunna#175): every hold that applies, named as a rest names them."
           )
       },
       title: "WorkQueue",

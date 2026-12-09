@@ -5,6 +5,12 @@ defmodule Oneiroi.Brain.NeedsYou.WorkStopped do
   word: said here, on his bell, never on the house's record of the
   activity), and the conversation the run ran in. It stands until one of
   them resumes the line.
+
+  One entry for every stop while the line rests (brain#167): it lists
+  every run the stops paused (`runs`), each by its title and activity,
+  and every run they failed (`stopped`); its one Resume takes them all
+  up. A later stop joins the entry under a new ref, the stopped run's
+  id, so the push sends it once in its own right (brain#77).
   """
   @behaviour Oneiroi.Brain.NeedsYou.Source
 
@@ -25,7 +31,7 @@ defmodule Oneiroi.Brain.NeedsYou.WorkStopped do
         [
           %Entry{
             kind: kind(),
-            ref: s.act || "line",
+            ref: ref(s),
             since: s.at,
             screen: "queue",
             about: %{
@@ -34,7 +40,10 @@ defmodule Oneiroi.Brain.NeedsYou.WorkStopped do
               act: s.act,
               session_key: s.session_key,
               by: s.by,
-              words: words(s.by)
+              words: words(s.by),
+              runs: Enum.map(s.paused, &%{task: &1.task, act: &1.act, title: &1.title}),
+              stopped:
+                Enum.map(s.stops, &%{task: &1.task, act: &1.act, title: &1.title, by: &1.by})
             }
           }
         ]
@@ -43,6 +52,16 @@ defmodule Oneiroi.Brain.NeedsYou.WorkStopped do
         []
     end
   end
+
+  # The latest stop's run: a later stop is a new ref, pushed once.
+  defp ref(%{stops: [_ | _] = stops} = s) do
+    case List.last(stops) do
+      %{run_id: id} when is_binary(id) -> id
+      _unknown -> s.act || "line"
+    end
+  end
+
+  defp ref(s), do: s.act || "line"
 
   defp words("witness"), do: "Her work line rests: you stopped its run"
   defp words("safe_word"), do: "Her work line rests: she stopped its run with her safe word"
