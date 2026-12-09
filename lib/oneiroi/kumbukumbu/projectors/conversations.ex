@@ -16,7 +16,8 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
     Message,
     RetrievalCount,
     RetrievalUse,
-    Session
+    Session,
+    ThreadReply
   }
 
   # Undeclared domains back to the common room (kumbukumbu#106): every
@@ -390,6 +391,39 @@ defmodule Oneiroi.Kumbukumbu.Projectors.Conversations do
   # one; when none is named after it, it is the conversation's current
   # domain, which a turn not yet captured (the composer's tag arrives
   # first) takes as it lands.
+  # A turn's answer that is a thread reply too (kumbukumbu#146): kept by
+  # its ref, whether or not the turn is captured yet, so the witness's
+  # count of her chat leaves it out either way; under its session's
+  # account, as its messages are.
+  fold(%Events.MessageThreaded{} = e, _metadata, fn multi ->
+    Multi.run(multi, :threaded, fn repo, _changes ->
+      case repo.one(
+             from(s in Session,
+               where: s.resident_id == ^e.resident_id and s.key == ^e.session_key,
+               select: s.account_id
+             )
+           ) do
+        nil ->
+          {:ok, :no_account}
+
+        account_id ->
+          repo.insert(
+            %ThreadReply{
+              resident_id: e.resident_id,
+              account_id: account_id,
+              session_key: e.session_key,
+              turn_ref: e.turn_ref,
+              thread: e.thread,
+              reply: e.reply,
+              at: e.at
+            },
+            on_conflict: {:replace, [:thread, :reply, :at]},
+            conflict_target: [:resident_id, :session_key, :turn_ref]
+          )
+      end
+    end)
+  end)
+
   fold(%Events.MessageDomainTagged{} = e, _metadata, fn multi ->
     Multi.run(multi, :domain_tagged, fn repo, _changes ->
       {:ok, tag_domain(repo, e)}

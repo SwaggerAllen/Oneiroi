@@ -22,6 +22,10 @@ defmodule Oneiroi.Sunna.LateAnswerWorker do
       "ended_at" => DateTime.to_iso8601(e.at)
     }
 
+  @doc "The job for a task session's release (sunna#188)."
+  def released_args(e),
+    do: %{"trigger" => "released", "resident_id" => e.id, "key" => e.session_key}
+
   @doc "The job for an answer of the four kinds landing at a conversation (sunna#183)."
   def landed_args(e), do: %{"trigger" => "landed", "resident_id" => e.id, "number" => e.number}
 
@@ -37,6 +41,9 @@ defmodule Oneiroi.Sunna.LateAnswerWorker do
       ended_at: at
     })
   end
+
+  def run(%{"trigger" => "released", "resident_id" => id, "key" => key}),
+    do: LateAnswers.released(id, key)
 
   def run(%{"trigger" => "landed", "resident_id" => id, "number" => n}),
     do: LateAnswers.landed(id, n)

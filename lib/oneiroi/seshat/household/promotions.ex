@@ -67,7 +67,7 @@ defmodule Oneiroi.Seshat.Household.Promotions do
       }
 
       Files.locked(w, fn view -> mirror(actor, w, view, snapshot) end)
-      |> thread(actor, w, copy, title)
+      |> thread(actor, w, copy, {title, attrs["task"]})
     end
   end
 
@@ -281,9 +281,15 @@ defmodule Oneiroi.Seshat.Household.Promotions do
   end
 
   # The copy's one document post, opened at its first promotion; a later
-  # promotion is told in it by the draft-changed line instead.
-  defp thread({:ok, %{new: true} = p}, actor, w, copy, title) do
-    case Posts.post(actor, %{"doc" => copy, "title" => "On #{title}"}, space: Workspace.space(w)) do
+  # promotion is told by the draft-changed line instead. Promoted for a
+  # task (`task` given) it is that task's work document thread
+  # (seshat#129); else the house's.
+  defp thread({:ok, %{new: true} = p}, actor, w, copy, {title, task}) do
+    attrs =
+      %{"doc" => copy, "title" => "On #{title}"}
+      |> then(&if(task, do: Map.put(&1, "task", task), else: &1))
+
+    case Posts.post(actor, attrs, space: Workspace.space(w)) do
       {:ok, %{path: thread}} -> {:ok, Map.put(p, :thread, thread)}
       _refused -> {:ok, Map.put(p, :thread, nil)}
     end

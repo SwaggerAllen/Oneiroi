@@ -200,10 +200,12 @@ defmodule Oneiroi.Sunna.WorkCareHoldTest do
         )
       )
 
+  # A run's row by its conversation's key: its run id is its own since
+  # task sessions (sunna#188), one live run to a session.
   defp row(ctx, key),
     do:
       Scope.resident(ctx.id, fn ->
-        Repo.one(from(r in WorkRun, where: r.run_id == ^key))
+        Repo.one(from(r in WorkRun, where: r.run_id == ^key or r.key == ^key))
       end)
 
   # A free-time pass begun now, in a conversation with a turn open: it
@@ -322,7 +324,9 @@ defmodule Oneiroi.Sunna.WorkCareHoldTest do
     at!("16:01")
     act = ctx.act
     assert {:started, ^act} = WorkLoop.check(ctx.id)
-    [new_key] = work_keys(ctx) -- [key]
+    # The next run is a new run in her one session for the task (sunna#188).
+    assert [^key] = work_keys(ctx)
+    new_key = key
     assert :ok = run!(step(new_key))
     assert_received {:woke, ^new_key, :work, note}
     assert note =~ "Your last run of this activity was cut off."
@@ -623,7 +627,7 @@ defmodule Oneiroi.Sunna.WorkCareHoldTest do
 
     at!("14:20")
     assert {:started, [^a, ^b]} = WorkLoop.check(ctx.id)
-    %{key: ka} = Enum.find(Sunna.work_runs(ctx.id), &(&1.act == a))
+    %{key: ka, run_id: ra} = Enum.find(Sunna.work_runs(ctx.id), &(&1.act == a))
     %{key: kb} = Enum.find(Sunna.work_runs(ctx.id), &(&1.act == b))
     assert :ok = run!(step(ka))
     assert :ok = run!(step(kb))
@@ -657,12 +661,14 @@ defmodule Oneiroi.Sunna.WorkCareHoldTest do
              %Events.QuietHoldClosed{act: ^b, held_seconds: 5460}
            ] = holds(ctx)
 
-    # A's run ends; the run the check claims in its place starts with none.
-    assert {:ok, _} = end_run!(ctx, run_id: ka)
+    # A's run ends; the run the check claims in its place, in A's task
+    # session (sunna#188), starts with none.
+    assert {:ok, _} = end_run!(ctx, run_id: ra)
     before = work_keys(ctx)
     assert {:started, ^a} = WorkLoop.check(ctx.id)
-    [kc] = work_keys(ctx) -- before
-    assert %{held_seconds: 0, held_since: nil, holds: []} = row(ctx, kc)
+    assert work_keys(ctx) == before
+    assert %{held_seconds: 0, held_since: nil, holds: []} = row = row(ctx, ka)
+    assert row.run_id != ra
   end
 
   test "A13: a care-held run paused at 10:30 and resumed at 15:00 under a later pass: clock and hold both from 15:00, 40 minutes held, stalled only at 18:41",
@@ -801,7 +807,10 @@ defmodule Oneiroi.Sunna.WorkCareHoldTest do
     assert same?(rebuilt.clock_at, "15:00")
 
     state = Enum.reduce(recorded, %Sunna.Work{}, &Sunna.Work.apply(&2, &1.data))
-    assert %{runs: %{^key => %{state: :running, holds: ["care"], held_since: since}}} = state
+    # Runs are kept by run id (sunna#163); this one is in the session `key`.
+    assert [%{state: :running, holds: ["care"], held_since: since}] =
+             for({_id, %{key: ^key} = run} <- state.runs, do: run)
+
     assert same?(since, "15:00")
   end
 end

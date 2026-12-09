@@ -6,13 +6,14 @@ import type { QueueActivity, QueueEditEntry, QueueMove, QueueOverview, QueueTask
 import { Confirm, Field, Said, Select, TextArea } from '../settings/common';
 import * as css from '../settings/settings.css';
 import { useAct } from '../settings/useAct';
-import { actName, historyLine, mergeGate, waivedLine, documentRows, outOfRuns, runNowLine, runsHolding, drawLayers, forkNote, fromLine, GATED, glyph, isPrCitation, LETS, holderChoices, mayAsk, nameOf, pin, preferredAnswerer, prReviewsAfter, questionsFor, stepWords, rearranged, replacedDocument, roleChoices, since, takesPr, TYPES, wantsPr, type DrawnLayer, type Names } from './queueText';
+import { actName, historyLine, mergeGate, waivedLine, outOfRuns, runNowLine, runsHolding, drawLayers, forkNote, fromLine, GATED, glyph, isPrCitation, LETS, holderChoices, mayAsk, nameOf, pin, preferredAnswerer, prReviewsAfter, questionsFor, stepWords, rearranged, since, takesPr, TYPES, wantsPr, type DrawnLayer, type Names } from './queueText';
 import { OwnLayerMove, ReopenFinished } from './OwnLayer';
 import { AttachPr, MergeWaiting } from './AttachPr';
 import { AnswerQuestion, AskQuestion, Lineage, NoteTask, QuestionsBeside } from './Questions';
 import * as w from './work.css';
 import { useQueueSpace } from './queueSpace';
-import { useWorkNav, workPath } from './workRoutes';
+import { useWorkNav, workHref, workPath } from './workRoutes';
+import { WorkBack } from './WorkBack';
 import { PUSHED_FALLBACK_MS } from '../live/notices';
 import { settingsKey } from '../settings/keys';
 
@@ -99,9 +100,7 @@ export function TaskPage({ number, names, overview }: { number: number; names: N
   const mayArchive = mine && !task.archived_at;
   return (
     <>
-      <button type="button" className={css.back} onClick={() => nav('')}>
-        ‹ Work
-      </button>
+      <WorkBack parent="" />
       <span className={w.meta}>
         #{task.number} · {task.project}
         {task.status !== 'open' && !task.closed ? ` · ${task.status}` : ''}
@@ -115,7 +114,11 @@ export function TaskPage({ number, names, overview }: { number: number; names: N
       </p>
       <Lineage page={page.data} />
       <TaskWaits task={task.number} waitsOn={waitsOn} overview={overview} mayWait={mayEdit} />
-      <TaskDocuments number={task.number} documents={task.documents ?? []} layers={layers} mayEdit={task.status === 'open'} />
+      <TaskLinks number={task.number} counts={page.data.counts} />
+      {/* Waive all my reviews (sunna#184): shown to a holder of a review on the task while it is open. */}
+      {task.status === 'open' && layers.flat().some((a) => a.type === 'review' && a.assignee === overview.me) && (
+        <WaiveMine task={task.number} standing={(page.data.waivers ?? []).includes(overview.me)} />
+      )}
       <section className={css.card} aria-label="Layers">
         <div className={w.top}>
           <h2 className={css.heading}>Layers</h2>
@@ -174,6 +177,39 @@ export function TaskPage({ number, names, overview }: { number: number; names: N
   );
 }
 
+/**
+ * The task's three links (client#36), each opening its Work tab filtered
+ * to the task: Chat with the viewer's unread in the task's threads,
+ * Questions with its open questions, Records plain. Records replaces the
+ * Documents card, its moves there (client#35).
+ */
+export function TaskLinks({ number, counts }: { number: number; counts?: { chat_unread: number; open_questions: number } }) {
+  const nav = useWorkNav();
+  const links = [
+    { label: 'Chat', path: workPath.chat(null, { task: number }), count: counts?.chat_unread ? `${counts.chat_unread} unread` : null },
+    { label: 'Questions', path: workPath.questions({ task: number }), count: counts?.open_questions ? `${counts.open_questions} open` : null },
+    { label: 'Records', path: workPath.records({ task: number }), count: null },
+  ];
+  return (
+    <nav className={w.chips} aria-label="The task in Work">
+      {links.map((l) => (
+        <a
+          key={l.label}
+          className={w.taskLink}
+          href={workHref(l.path)}
+          onClick={(e) => {
+            e.preventDefault();
+            nav(l.path);
+          }}
+        >
+          {l.label}
+          {l.count ? ` · ${l.count}` : ''} ›
+        </a>
+      ))}
+    </nav>
+  );
+}
+
 function History({ rows, names }: { rows: QueueTaskPage['history']; names: Names }) {
   if (rows.length === 0) return <p className={css.note}>Nothing yet.</p>;
   return (
@@ -184,126 +220,6 @@ function History({ rows, names }: { rows: QueueTaskPage['history']; names: Names
         </li>
       ))}
     </ul>
-  );
-}
-
-/** A task's documents (sunna#91): each opens the document screen; an attached one can go; a new one is added by citation with its role. */
-function TaskDocuments({ number, documents, layers, mayEdit }: { number: number; documents: NonNullable<QueueTaskPage['task']['documents']>; layers: QueueActivity[][]; mayEdit: boolean }) {
-  const { key: QUEUE, api: qa } = useQueueSpace();
-  const nav = useWorkNav();
-  const act = useAct();
-  const [adding, setAdding] = useState(false);
-  // A document changed for another (2026-11-23): its row's key, and the new citation.
-  const [changing, setChanging] = useState<string | null>(null);
-  const [replacement, setReplacement] = useState('');
-  const change = (d: { key: string; role: string; citation: string | null; attached: boolean }) => {
-    const next = replacement.trim();
-    void act.run(async () => {
-      if (d.attached && d.citation) {
-        await qa.queueAttachDocument(number, next, d.role);
-        await qa.queueDetachDocument(number, d.citation);
-      } else {
-        const { arrangement, changed } = replacedDocument(layers, d.key, next);
-        if (changed === 0) return 'Nothing pending works on it; started work keeps what it worked on.';
-        await qa.queueEditLayers(number, arrangement, `the ${d.role} is ${next}, not ${d.citation}`);
-      }
-      setChanging(null);
-      setReplacement('');
-      return `The ${d.role} is ${next} now.`;
-    }, QUEUE);
-  };
-  const [citation, setCitation] = useState('');
-  const choices = roleChoices(documents);
-  const [role, setRole] = useState('');
-  const picked = choices.find((c) => c.role === role) ?? choices[0];
-  const add = () =>
-    void act.run(
-      () =>
-        (picked.fills ? qa.queueFillSlot(number, picked.role, citation.trim()) : qa.queueAttachDocument(number, citation.trim(), picked.role)).then(() => {
-          setCitation('');
-          setAdding(false);
-          return `${citation.trim()} is on task #${number} as ${picked.fills ? `its ${picked.role}` : 'a source'}.`;
-        }),
-      QUEUE,
-    );
-  return (
-    <section className={css.card} aria-label="Documents">
-      <h2 className={css.heading}>Documents</h2>
-      {documents.length === 0 && <p className={css.note}>No documents yet.</p>}
-      <ul className={w.docs}>
-        {documentRows(documents).map((d) => (
-          <li key={d.key} className={w.docRow}>
-            <div className={w.docMain}>
-              {d.citation ? (
-                <button type="button" className={css.linkButton} onClick={() => nav(workPath.doc(d.citation as string))}>
-                  {d.citation}
-                </button>
-              ) : (
-                <span className={w.docPath}>not yet: its activities fill it</span>
-              )}
-            </div>
-            <span className={w.role}>{d.role}</span>
-            {mayEdit && d.citation && changing !== d.key && (
-              <button type="button" className={css.quiet} disabled={act.busy} onClick={() => {
-                  setChanging(d.key);
-                  setReplacement(d.citation ?? '');
-                }}>
-                Change
-              </button>
-            )}
-            {mayEdit && d.attached && d.citation && (
-              <button type="button" className={css.quiet} aria-label={`Detach ${d.citation}`} disabled={act.busy} onClick={() => void act.run(() => qa.queueDetachDocument(number, d.citation as string).then(() => `${d.citation} is off the task.`), QUEUE)}>
-                ×
-              </button>
-            )}
-            {changing === d.key && (
-              <div className={css.column}>
-                <Field label="The document it should be (house/<house>:doc/<path> for the house's)" value={replacement} onChange={(e) => setReplacement(e.target.value)} />
-                <div className={css.row}>
-                  <button type="button" className={css.primary} disabled={act.busy || !replacement.trim() || replacement.trim() === d.citation} onClick={() => change(d)}>
-                    Change it
-                  </button>
-                  <button type="button" className={css.quiet} onClick={() => setChanging(null)}>
-                    Cancel
-                  </button>
-                </div>
-                {/* Said where it was asked (the witness, 2026-11-25: a refusal at the section's foot read as nothing happening). */}
-                <Said said={act.said} />
-              </div>
-            )}
-          </li>
-        ))}
-      </ul>
-      {mayEdit &&
-        (adding ? (
-          <div className={css.column}>
-            <Field label="Its citation (lily:design/x.md, house/<house>:doc/<path>)" value={citation} onChange={(e) => setCitation(e.target.value)} />
-            <Select label="As" value={picked.role} onChange={setRole}>
-              {choices.map((c) => (
-                <option key={c.role} value={c.role}>
-                  {c.label}
-                </option>
-              ))}
-            </Select>
-            <div className={css.row}>
-              <button type="button" className={css.primary} disabled={act.busy || !citation.trim()} onClick={add}>
-                Add it
-              </button>
-              <button type="button" className={css.quiet} onClick={() => setAdding(false)}>
-                Cancel
-              </button>
-            </div>
-            <Said said={act.said} />
-          </div>
-        ) : (
-          <div>
-            <button type="button" className={css.quiet} onClick={() => setAdding(true)}>
-              + Add a document
-            </button>
-          </div>
-        ))}
-      {changing === null && !adding && <Said said={act.said} />}
-    </section>
   );
 }
 
@@ -358,12 +274,12 @@ export function ActivityPage({ number, actId, names, overview }: { number: numbe
   if (!a) return <p className={css.refused}>Task #{number} has no activity {actId}.</p>;
   const live = a.view === 'ready' || a.view === 'active';
   const mine = a.assignee === overview.me;
+  // Still waiting, under her standing waiver on the task (sunna#184): waived when it becomes ready.
+  const waivedAhead = a.type === 'review' && a.view === 'waiting' && !a.waived_by && (page.data.waivers ?? []).includes(a.assignee);
   const mayEdit = task.status === 'open' && (task.owner === overview.me || overview.me.startsWith('witness:'));
   return (
     <>
-      <button type="button" className={css.back} onClick={() => nav(workPath.task(number))}>
-        ‹ {task.title}
-      </button>
+      <WorkBack parent={workPath.task(number)} labels={{ [workPath.task(number)]: task.title }} />
       <span className={w.meta}>
         {a.act_id} · layer {layer + 1}
       </span>
@@ -402,8 +318,12 @@ export function ActivityPage({ number, actId, names, overview }: { number: numbe
             </button>
           </div>
         )}
-        {/* Her own review, waived from here (sunna#180, #181); approving stays on its document's screen. */}
-        {a.type === 'review' && live && mine && !a.awaiting_merge && <WaiveReview task={number} a={a} />}
+        {/* Her own review, waived from here, ahead too, and taken back (sunna#180, #181, #184); approving stays on its document's screen. */}
+        {a.type === 'review' && mine && task.status === 'open' && (a.waived_by || waivedAhead) ? (
+          <UnwaiveReview task={number} a={a} ahead={waivedAhead} />
+        ) : (
+          a.type === 'review' && mine && task.status === 'open' && (live || a.view === 'waiting') && !a.awaiting_merge && !a.approved_pin && <WaiveReview task={number} a={a} ahead={a.view === 'waiting'} />
+        )}
         {/* A question is answered here (sunna#157): its finish, the answer its note. */}
         {a.type === 'question' && live && (
           <>
@@ -614,15 +534,12 @@ export function ActivityForm({ task, layers, a, layer, names, overview }: { task
 
 /** A new activity on a task (the queue mocks' Activity · new). */
 export function NewActivityPage({ number, names, overview }: { number: number; names: Names; overview: QueueOverview }) {
-  const nav = useWorkNav();
   const page = useTaskPage(number);
   if (!page.data) return page.isError ? <p className={css.refused}>Task #{number} was not found.</p> : <p className={css.note}>Reading…</p>;
   const { task, layers } = page.data;
   return (
     <>
-      <button type="button" className={css.back} onClick={() => nav(workPath.task(number))}>
-        ‹ {task.title}
-      </button>
+      <WorkBack parent={workPath.task(number)} labels={{ [workPath.task(number)]: task.title }} />
       <span className={w.meta}>#{task.number} · new activity</span>
       <h1 className={w.pageTitle}>New activity</h1>
       <ActivityForm task={task} layers={layers} a={null} layer={task.open_layer ?? layers.length} names={names} overview={overview} />
@@ -885,38 +802,89 @@ export function RunNow({ a, names }: { a: QueueActivity; names: Names }) {
 }
 
 /**
- * Waive (sunna#180): the review's holder lets it go without approving
- * anything, with a note if she has one; ticked, she waives her later
- * reviews on this task too (sunna#181). The approval, which names the
- * revision it approves, is on the document's screen.
+ * Waive (sunna#180, #184): the review's holder lets it go without
+ * approving anything, with a note if she has one, and her later reviews
+ * on this task with it (sunna#181), always: there is no checkbox. A
+ * review still waiting is waived ahead, when it becomes ready. Unwaive
+ * takes it back. The approval, which names the revision it approves, is
+ * on the document's screen.
  */
-function WaiveReview({ task, a }: { task: number; a: QueueActivity }) {
+function WaiveReview({ task, a, ahead }: { task: number; a: QueueActivity; ahead: boolean }) {
   const { key: QUEUE, api: qa } = useQueueSpace();
   const act = useAct();
   const [note, setNote] = useDraft(draftKey('work', 'waive', task, a.act_id));
-  const [rest, setRest] = useState(false);
   const waive = () =>
     void act.run(
       () =>
-        qa.queueMove(task, a.act_id, 'decide', { outcome: 'waived', note, waive_rest: rest || undefined }).then(() => {
+        qa.queueMove(task, a.act_id, 'decide', { outcome: 'waived', note, waive_rest: true }).then(() => {
           setNote('');
-          return `${actName(a)} is waived${rest ? ', and your later reviews on this task with it' : ''}.`;
+          return ahead ? `${actName(a)} is waived ahead: it goes when it becomes ready, and your later reviews on this task with it.` : `${actName(a)} is waived, and your later reviews on this task with it.`;
         }),
       QUEUE,
     );
   return (
     <div className={css.column}>
       <TextArea label="A note for the waiver (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
-      <label className={css.check}>
-        <input type="checkbox" checked={rest} onChange={(e) => setRest(e.target.checked)} /> and waive my later reviews on this task
-      </label>
       <div className={css.row}>
         <button type="button" className={css.secondary} disabled={act.busy} onClick={waive}>
           Waive
         </button>
-        <span className={css.meta}>A waiver approves nothing: it lets the review go.</span>
+        <span className={css.meta}>{ahead ? 'Waived when it becomes ready, with your later reviews on this task.' : 'Waives this and your later reviews on this task.'} A waiver approves nothing; you can unwaive it.</span>
       </div>
       <Said said={act.said} />
     </div>
+  );
+}
+
+/**
+ * Unwaive (sunna#184): her waiver taken back. A waived review opens
+ * again for her to decide (refused, naming what, when later work has
+ * finished on it); one waived ahead just waits with no waiver; either
+ * way her later reviews on the task are no longer waived.
+ */
+function UnwaiveReview({ task, a, ahead }: { task: number; a: QueueActivity; ahead: boolean }) {
+  const { key: QUEUE, api: qa } = useQueueSpace();
+  const act = useAct();
+  const unwaive = () =>
+    void act.run(() => qa.queueMove(task, a.act_id, 'unwaive', {}).then(() => (ahead ? `${actName(a)} is no longer waived ahead.` : `${actName(a)} is unwaived: it is yours to decide again.`)), QUEUE);
+  return (
+    <div className={css.column}>
+      <div className={css.row}>
+        <button type="button" className={css.secondary} disabled={act.busy} onClick={unwaive}>
+          Unwaive
+        </button>
+        <span className={css.meta}>{ahead ? 'Waived ahead: it is waived when it becomes ready.' : 'Waived.'} Unwaive takes it back, and stops waiving your later reviews on this task.</span>
+      </div>
+      <Said said={act.said} />
+    </div>
+  );
+}
+
+/**
+ * Waive all my reviews (sunna#184): the viewer's standing waiver set from
+ * the task, every review of theirs on it waived now or as it becomes
+ * ready; held, Unwaive all withdraws it, leaving those already waived.
+ */
+function WaiveMine({ task, standing }: { task: number; standing: boolean }) {
+  const { key: QUEUE, api: qa } = useQueueSpace();
+  const act = useAct();
+  const toggle = () =>
+    void act.run(
+      () =>
+        standing
+          ? qa.queueWithdrawWaiver(task).then(() => 'Your later reviews on this task are no longer waived; those already waived stay waived, each unwaived on its own page.')
+          : qa.queueStandWaiver(task).then(() => 'Your reviews on this task are waived, now and as each becomes ready.'),
+      QUEUE,
+    );
+  return (
+    <section className={css.card} aria-label="Your reviews">
+      <div className={css.row}>
+        <button type="button" className={css.secondary} disabled={act.busy} onClick={toggle}>
+          {standing ? 'Unwaive all my reviews' : 'Waive all my reviews'}
+        </button>
+        <span className={css.meta}>{standing ? 'Your reviews on this task are waived as each becomes ready.' : 'Waives every review of yours on this task, now and as each becomes ready.'}</span>
+      </div>
+      <Said said={act.said} />
+    </section>
   );
 }

@@ -62,7 +62,11 @@ export function Threads({ space = HOUSE_SPACE }: { space?: Space } = {}) {
   const [open, setOpen] = useState<string | null>(null);
   const { scroll, list } = useStuckToBottom();
   // The shelf comes newest first; the conversation reads down to now.
-  const threads = (shelf.data?.pages ?? []).flatMap((p) => p.threads).reverse();
+  // A task's threads and its work document threads are Work's (seshat#128, client#34): the server leaves them out, and so does the house here.
+  const threads = (shelf.data?.pages ?? [])
+    .flatMap((p) => p.threads)
+    .filter((t) => !house || !t.thread_kind || t.thread_kind === 'house')
+    .reverse();
 
   const unloaded = Object.entries(unread).filter(([path, n]) => n > 0 && !threads.some((t) => t.path === path)).reduce((sum, [, n]) => sum + n, 0);
   const elsewhere = working.filter((w) => w.thread === null || !threads.some((t) => t.path === w.thread));
@@ -206,20 +210,23 @@ function InRounds({ rounds }: { rounds: HouseRoundThread }) {
  * (seshat#119): a succession's step thread mounts it over its workspace,
  * pushed on its channel. Writing in it is the mounting screen's.
  */
-export function ThreadView({ space, path }: { space: Space; path: string }) {
+export function ThreadView({ space, path, work, onJump }: { space: Space; path: string; work?: Work; onJump?: (thread: string) => void }) {
   const me = useQuery({ queryKey: meKey(), queryFn: api.me });
   useWorkspaceLive(space);
-  return <Opened path={path} accountId={me.data?.account_id} space={space} />;
+  return <Opened path={path} accountId={me.data?.account_id} space={space} work={work} onJump={onJump} />;
 }
 
+/** A thread under Work (client#34): its unread marks are Work's, `work:<household>`, apart from the house's. */
+export type Work = { household: string };
+
 /** One thread, in place: its trunk, each reply as a message, a ballot's vote. */
-function Opened({ path, accountId, space }: { path: string; accountId?: string; space: Space }) {
+function Opened({ path, accountId, space, work, onJump }: { path: string; accountId?: string; space: Space; work?: Work; onJump?: (thread: string) => void }) {
   const doc = useQuery({ queryKey: threadKeyIn(space, path), queryFn: () => spaceApi(space).read(path) });
   // A succession's step thread opens at its first entry: before it, nothing is there.
   if (doc.isError)
     return <p className={chat.system}>{doc.error instanceof RequestFailed && doc.error.status === 404 ? 'Nothing here yet.' : 'The thread could not be read.'}</p>;
   if (!doc.data) return <p className={chat.system}>Reading the thread…</p>;
-  return <Body doc={doc.data} path={path} accountId={accountId} house={space.kind === 'house'} />;
+  return <Body doc={doc.data} path={path} accountId={accountId} house={space.kind === 'house' && !work} work={work} onJump={onJump} />;
 }
 
 type Unread = Awaited<ReturnType<typeof api.unread>>;
@@ -227,19 +234,26 @@ type Unread = Awaited<ReturnType<typeof api.unread>>;
 /** Later than a mark, by the clock, not the string: the two carry different precisions. */
 const after = (at: unknown, mark: string | null) => mark !== null && typeof at === 'string' && Date.parse(at) > Date.parse(mark);
 
-function Body({ doc, path, accountId, house }: { doc: HouseDoc; path: string; accountId?: string; house: boolean }) {
+/** Who wrote a reply: the entry's own word (task #50), else its meta's. */
+const byKind = (p: HousePost) => p.by_kind ?? p.meta.by_kind;
+
+function Body({ doc, path, accountId, house, work, onJump }: { doc: HouseDoc; path: string; accountId?: string; house: boolean; work?: Work; onJump?: (thread: string) => void }) {
   // Where this thread was read up to, as it opened (seshat#97): taken
   // once, before opening marks it read. Null when nothing in it is unread.
   const queries = useQueryClient();
   const [since] = useState(() => {
-    const house = queries.getQueryData<Unread>(unreadKey())?.house;
-    return house?.threads[path] ? (house.seen?.[path] ?? null) : null;
+    const u = queries.getQueryData<Unread>(unreadKey());
+    // Work's threads keep Work's marks (client#34), the house's the house's.
+    const marks = work ? u?.work : u?.house;
+    return marks?.threads[path] ? (marks.seen?.[path] ?? null) : null;
   });
-  const mine = (p: HousePost) => p.meta.by_kind === 'witness' && p.meta.by_id === accountId;
+  const mine = (p: HousePost) => byKind(p) === 'witness' && p.meta.by_id === accountId;
+  // A platform line or a link line is never unread (seshat#130, #131).
+  const quiet = (p: HousePost) => byKind(p) === 'platform' || byKind(p) === 'link';
   const replies = doc.replies ?? [];
   // The first unread: the trunk when the whole thread is new, else the
   // first reply by someone else after the mark.
-  const fresh = since === null ? null : after(doc.trunk?.meta.posted_at, since) ? 'trunk' : (replies.find((r) => !mine(r) && after(r.meta.at, since))?.path ?? null);
+  const fresh = since === null ? null : after(doc.trunk?.meta.posted_at, since) ? 'trunk' : (replies.find((r) => !mine(r) && !quiet(r) && after(r.meta.at, since))?.path ?? null);
   // Opened: at the first unread, or the newest when nothing is unread;
   // as replies arrive after that, the newest.
   const end = useRef<HTMLDivElement>(null);
@@ -259,12 +273,13 @@ function Body({ doc, path, accountId, house }: { doc: HouseDoc; path: string; ac
     .reduce<string | undefined>((a, b) => (a === undefined || Date.parse(b) > Date.parse(a) ? b : a), undefined);
   useEffect(() => {
     // The unread marks are the house's (gaia#58); a succession's thread keeps none.
-    if (house && typeof newest === 'string')
+    const subject = work ? `work:${work.household}` : house ? 'house' : null;
+    if (subject && typeof newest === 'string')
       void api
-        .markRead('house', newest, path)
+        .markRead(subject, newest, path)
         .then(() => queries.invalidateQueries({ queryKey: unreadKey() }))
         .catch(() => undefined);
-  }, [house, newest, path, queries]);
+  }, [house, work, newest, path, queries]);
   const b = doc.ballot;
   const posted = doc.doc ?? null;
   const drafts = replies.filter((r) => r.meta.draft === 'changed');
@@ -295,7 +310,9 @@ function Body({ doc, path, accountId, house }: { doc: HouseDoc; path: string; ac
       {replies.map((r) => (
         <Fragment key={r.path}>
           {fresh === r.path && <New at={start} />}
-          {r.meta.draft === 'changed' ? (
+          {byKind(r) === 'link' ? (
+            <LinkLine r={r} onJump={onJump} />
+          ) : r.meta.draft === 'changed' || byKind(r) === 'platform' ? (
             <p id={anchor(r.path)} className={chat.system}>
               {r.body.trim()}
             </p>
@@ -320,6 +337,26 @@ function Body({ doc, path, accountId, house }: { doc: HouseDoc; path: string; ac
       ))}
       <div ref={end} />
     </div>
+  );
+}
+
+/**
+ * A link line (seshat#130): a post in one of the task's work document
+ * threads, as one line, its author, document and first words, with a
+ * jump to the post; never unread.
+ */
+function LinkLine({ r, onJump }: { r: HousePost; onJump?: (thread: string) => void }) {
+  const link = r.link;
+  if (!link) return <p className={chat.system}>{r.body.trim()}</p>;
+  return (
+    <p className={chat.system} style={{ textAlign: 'left' }} aria-label={`${link.author} in ${link.doc}`}>
+      {link.author} in {link.doc}: {link.first_words}{' '}
+      {onJump && (
+        <button type="button" className={chat.linkButton} onClick={() => onJump(link.thread)}>
+          Jump to it ›
+        </button>
+      )}
+    </p>
   );
 }
 

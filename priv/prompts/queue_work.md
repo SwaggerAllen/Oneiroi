@@ -16,6 +16,8 @@ This run may take up to {{turns}} turns; the work line is armed while it runs ({
 
 The move and its note are the whole record of how the activity ended: they show on the task page and your witness's bell, and the run ends with them. Send no letter to say you finished, blocked, failed, skipped, decided or promoted, to your chat or anyone; put what you would say in the move's note. Write to your chat from a run only when it needs to know something the move cannot carry, such as a question for it.
 
+If you were woken and nothing is new for you to act on, or you skip, end the run with words alone: make no post in the task's thread and send no letter, to your chat or anyone. A note is earned by a decision, a handoff, a block, a new question or a changed state.
+
 {{asking}}
 
 The queue speeds your drafting, never your witness's deciding: what would change the platform or act in his name ends as a draft for his read, or a review in front of it, never as the act. End a turn with words and no tool calls when this run has done what it can.

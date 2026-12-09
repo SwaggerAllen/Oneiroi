@@ -298,6 +298,30 @@ defmodule Oneiroi.Sunna.Store do
     @type t :: %__MODULE__{}
   end
 
+  defmodule WorkSession do
+    @moduledoc """
+    Her work session for one task of her household's queue (sunna#188),
+    in `sunna_work_session`: the queue's key and the task's number, the
+    conversation every run of hers on it runs in, the step that opened
+    it, and when it opened and was released (nil while open), with how
+    the task closed.
+    """
+    use Ecto.Schema
+    @primary_key false
+    schema "sunna_work_session" do
+      field(:resident_id, :binary_id, primary_key: true)
+      field(:session_key, :string, primary_key: true)
+      field(:space, :binary_id)
+      field(:task, :integer)
+      field(:act, :string)
+      field(:opened_at, :utc_datetime_usec)
+      field(:released_at, :utc_datetime_usec)
+      field(:released_reason, :string)
+    end
+
+    @type t :: %__MODULE__{}
+  end
+
   defmodule WorkActivityRuns do
     @moduledoc "Her runs of one house queue activity since it last moved (sunna#101)."
     use Ecto.Schema
@@ -404,6 +428,33 @@ defmodule Oneiroi.Sunna.Store do
   @doc "Her live work runs, oldest first (sunna#169)."
   @spec work_runs() :: [WorkRun.t()]
   def work_runs, do: Repo.all(from(r in WorkRun, order_by: [r.seq, r.since]))
+
+  @doc "Her open work session for a task (sunna#188), or nil."
+  @spec work_session(String.t(), integer()) :: WorkSession.t() | nil
+  def work_session(space, task),
+    do:
+      Repo.one(
+        from(s in WorkSession,
+          where: s.space == ^space and s.task == ^task and is_nil(s.released_at),
+          limit: 1
+        )
+      )
+
+  @doc "Her work session by its conversation's key (sunna#188), open or released; nil when the key is no task session."
+  @spec work_session_by_key(String.t()) :: WorkSession.t() | nil
+  def work_session_by_key(key),
+    do: Repo.one(from(s in WorkSession, where: s.session_key == ^key, limit: 1))
+
+  @doc "Every open work session of a task, across residents, under the caller's (platform) scope (sunna#188)."
+  @spec open_work_sessions(String.t(), integer()) :: [WorkSession.t()]
+  def open_work_sessions(space, task),
+    do:
+      Repo.all(
+        from(s in WorkSession,
+          where: s.space == ^space and s.task == ^task and is_nil(s.released_at),
+          order_by: [s.opened_at]
+        )
+      )
 
   @doc "The live runs of these residents, under the caller's scope (sunna#162): a household's count."
   @spec work_runs_of([String.t()]) :: [WorkRun.t()]
