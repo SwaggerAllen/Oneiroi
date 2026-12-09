@@ -251,6 +251,92 @@ defmodule Oneiroi.Brain.AutoMergeTest do
     assert Pulls.writes() == []
   end
 
+  describe "the witness's sign-off, its own layer's pins, and staging merged in (sunna#196)" do
+    test "the merge's review waived by its reviewer is the sign-off when no resident other than the author approved",
+         ctx do
+      n = open(ctx)
+      :ok = decide(ctx, n, "As-built", "approved", ctx.lily)
+      :ok = decide(ctx, n, "Peer PR review", "waived", ctx.scarlett)
+      assert [{:held, "resident_review"}] = AutoMerge.evaluate(ctx.h, n)
+
+      :ok = decide(ctx, n, "PR review", "waived", ctx.andrew, %{note: nil})
+      assert [:merged] = AutoMerge.evaluate(ctx.h, n)
+      assert {:merge, 601, @head, "ghp_write"} in Pulls.writes()
+      assert merge_review(ctx, n).status == "done"
+    end
+
+    test "an approval in an earlier layer, of a revision since built on, does not hold the merge",
+         ctx do
+      :ok = Queues.open_project(ctx.h, %{slug: "q", name: "Q"}, ctx.andrew)
+
+      {:ok, n} =
+        Queues.open_task(
+          ctx.h,
+          %{
+            project: "q",
+            slug: "transfer",
+            title: "Transfer, then build",
+            outcome: "merged",
+            owner: ctx.a_lily,
+            layers: [
+              [
+                %{
+                  name: "Transfer review",
+                  type: "review",
+                  assignee: ctx.a_scarlett,
+                  artifact: @pr
+                }
+              ],
+              [
+                %{name: "As-built", type: "review", assignee: ctx.a_lily, artifact: @pr},
+                %{
+                  name: "PR review",
+                  type: "review",
+                  assignee: ctx.a_andrew,
+                  artifact: @pr,
+                  destination: "staging",
+                  action: "merge"
+                }
+              ]
+            ]
+          },
+          ctx.lily
+        )
+
+      # The transfer approved at the docs' head; the build moved it on.
+      pull(%{"head" => %{"ref" => "claude/task", "sha" => "d0c5aaa"}})
+      :ok = decide(ctx, n, "Transfer review", "approved", ctx.scarlett)
+      assert act(ctx, n, "Transfer review").approved_pin == "d0c5aaa"
+
+      pull()
+      :ok = decide(ctx, n, "As-built", "approved", ctx.lily)
+      :ok = decide(ctx, n, "PR review", "waived", ctx.andrew, %{note: nil})
+
+      assert [:merged] = AutoMerge.evaluate(ctx.h, n)
+      assert {:merge, 601, @head, "ghp_write"} in Pulls.writes()
+    end
+
+    test "a head moved by a merge of staging keeps the approvals; a commit of its own besides holds it",
+         ctx do
+      n = approved_by_both(ctx)
+
+      merged = "a1b2c3merge"
+      Pulls.commits("staging", @head, [{@head, 1}])
+      Pulls.commits("staging", merged, [{@head, 1}, {merged, 2}])
+
+      edited = "e4d5c6edit"
+      Pulls.commits("staging", edited, [{@head, 1}, {merged, 2}, {edited, 1}])
+
+      pull(%{"head" => %{"ref" => "claude/task", "sha" => edited}})
+      assert [{:held, "head_moved"}] = AutoMerge.evaluate(ctx.h, n)
+      assert merge_review(ctx, n).merge_gate =~ "by commits of its own besides merges"
+
+      pull(%{"head" => %{"ref" => "claude/task", "sha" => merged}})
+      assert [:merged] = AutoMerge.evaluate(ctx.h, n)
+      assert {:merge, 601, merged, "ghp_write"} in Pulls.writes()
+    end
+  end
+
   test "no token stored merges nothing and says so", ctx do
     :ok = Gaia.revoke_github_token(ctx.witness.id, ctx.andrew)
     n = approved_by_both(ctx)

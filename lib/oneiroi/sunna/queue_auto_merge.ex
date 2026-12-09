@@ -11,8 +11,12 @@ defmodule Oneiroi.Sunna.QueueAutoMerge do
   or imported done. (b) A review of the pull request is approved, not
   waived, by a resident who is not its author, the author being every
   resident whose implement comes before the review (her Claude Code
-  counting as her). What the approvals of the pull request pinned is
-  handed on, so the brain merges only at that head (d).
+  counting as her); or the merge's review itself is waived or approved
+  by its reviewer, the witness's sign-off (sunna#196). What the approvals
+  of the pull request in the review's own layer pinned is handed on, so
+  the brain merges only at that head, or at one that moved from it by
+  merges alone (d, sunna#196); an approval in an earlier layer pinned a
+  revision since built on, and its pin no longer matters.
   """
 
   import Ecto.Query, only: [from: 2]
@@ -67,7 +71,7 @@ defmodule Oneiroi.Sunna.QueueAutoMerge do
         {:ok,
          %{
            pr: review.artifact,
-           pins: pins(before, review),
+           pins: pins(Enum.at(layers, layer), review),
            approvers: approvers,
            authors: authors
          }}
@@ -115,7 +119,9 @@ defmodule Oneiroi.Sunna.QueueAutoMerge do
   end
 
   # (b) An approval of the pull request by a resident who is not its
-  # author; a waiver never counts, nor a witness's approval.
+  # author; else the merge's review itself waived or approved by its
+  # reviewer, the witness's sign-off (sunna#196). Another review's waiver
+  # never counts, nor a witness's approval of another review.
   defp approved_by_another(before, review, authors) do
     approvers =
       for a <- before,
@@ -127,9 +133,12 @@ defmodule Oneiroi.Sunna.QueueAutoMerge do
           do: a.assignee
 
     case approvers do
+      [] when is_binary(review.waived_by) or is_binary(review.approved_pin) ->
+        {:ok, [review.assignee]}
+
       [] ->
         {:held, "resident_review",
-         "Waiting on a resident review by someone other than #{author_words(authors)}."}
+         "Waiting on a resident review by someone other than #{author_words(authors)}, or on its own reviewer's sign-off."}
 
       found ->
         {:ok, Enum.uniq(found)}
@@ -138,11 +147,12 @@ defmodule Oneiroi.Sunna.QueueAutoMerge do
 
   defp approved?(a), do: is_binary(a.approved_pin) and is_nil(a.waived_by)
 
-  # (d) What every approval of the pull request pinned.
-  defp pins(before, review),
+  # (d) What every approval of the pull request in the review's own
+  # layer pinned (sunna#196).
+  defp pins(own_layer, review),
     do:
       for(
-        a <- before,
+        a <- own_layer,
         a.type == "review",
         a.artifact == review.artifact,
         approved?(a),
