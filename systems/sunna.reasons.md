@@ -959,3 +959,9 @@ A count that includes steps that cannot be acted on yet is a count nobody can br
 
 ## #192
 Status notes that repeat an unchanged state were the largest share of the noise. A note is worth a reader's attention only when something changed.
+
+## #193
+On task #54, Scarlett's review run had one long turn in her session. Every five minutes the next turn's job found the wait outlasted, counted it as rounds spent and queued another "your work goes on" note behind it. When the long turn ended, the session ran each queued note in a row, after she had blocked the activity; she spent turns and filed platform reports #60 and #61 against a loop she could not end. A note queued behind a running turn is stale by the time it runs, so the turn waits for the session instead, and reads the activity at the moment it would wake her, not when it was queued. Janus's wakes already waited this way (janus#125).
+
+## #194
+On task #54, a review decided without its note was refused by the command middleware, and the house queue's routers answered that refusal as "the house queue's command was not recorded. Try again; a repeat is a fault to report." Scarlett retried, the same refusal came back each time, and she filed platform reports #58 and #59 and blocked the review. Janus had the same fault and was fixed the same way (janus#89, Lily's letters #2276 and #2278). A refusal of what was sent names what was missing; only a fault of the store asks for a retry.

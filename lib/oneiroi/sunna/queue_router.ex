@@ -10,6 +10,20 @@ defmodule Oneiroi.Sunna.QueueRouter do
 
   alias Oneiroi.Sunna.Error
 
+  # The command edge's refusal (`Oneiroi.Commanded.Middleware.Actor`): a
+  # decision without its note, an actor or an instant missing, a name too
+  # long. Named as a refusal of the command's own fields, never the
+  # store's fault: a review decided without its note read "not recorded,
+  # try again", and the reviewer retried a call that could never succeed
+  # (task #54, platform reports #58 and #59).
+  defp failed({:refused, problems} = refusal, command) when is_list(problems),
+    do:
+      Error.caught(:sunna_queue_command_refused, :sunna_queue_router_refused, refusal,
+        command: command.__struct__,
+        problems: problems,
+        named: Enum.map_join(problems, "; ", &problem_words/1)
+      )
+
   # What the command bus answers besides events or a sited refusal,
   # built once for every caller (`Oneiroi.Router`, "The sited dispatch").
   defp failed(reason, command),
@@ -17,4 +31,9 @@ defmodule Oneiroi.Sunna.QueueRouter do
       Error.caught(:sunna_queue_dispatch_failed, :sunna_queue_router_dispatch, reason,
         command: command.__struct__
       )
+
+  defp problem_words(:note_required), do: "this decision carries your note, and none was given"
+  defp problem_words(:actor_required), do: "the command named no one acting"
+  defp problem_words(:at_required), do: "the command carried no instant"
+  defp problem_words(other), do: "the command was refused: #{other}"
 end
