@@ -881,6 +881,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   def send_letter(resident_id, session_key, attrs, %Actor{} = actor) when is_map(attrs) do
     with {:ok, from} <- sender(resident_id, session_key, actor),
          attrs = routed(resident_id, attrs, actor),
+         :ok <- not_back_to_sender(session_key, from, attrs),
          :ok <- addressed(resident_id, attrs[:to]) do
       command = %Commands.SendHouseLetter{
         actor: actor,
@@ -898,7 +899,10 @@ defmodule Oneiroi.Kumbukumbu.Memories do
         run: from_run(resident_id, session_key),
         meant_for: attrs[:meant_for],
         answer: platform(actor, attrs[:answer]),
-        notice_of: platform(actor, attrs[:notice_of])
+        notice_of: platform(actor, attrs[:notice_of]),
+        # A reply refused because its run had ended comes back quiet
+        # (sunna#185): the platform's choice alone, never a sender's.
+        quiet: platform(actor, attrs[:quiet])
       }
 
       case Router.dispatch_sited(command) do
@@ -939,6 +943,35 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   end
 
   defp routed(_resident_id, attrs, _actor), do: attrs
+
+  # Her chat's own letter to an ended run (#145): #138's redirect would
+  # deliver it to the very conversation sending it, which never reads
+  # what it sent (#44), so it is refused at send, naming the run, and
+  # nothing is written, held or woken. Decided on the redirect's
+  # destination being the sender's own name, never on a conversation's
+  # name as such; every other sender goes on as #138 says.
+  defp not_back_to_sender(session_key, from, %{meant_for: %{} = m, to: to, to_session: nil})
+       when is_binary(session_key) and is_binary(from) and from == to do
+    {:error,
+     Error.new(:kumbukumbu_letter_run_ended, :kumbukumbu_memories_letter_run_ended,
+       named: "“#{m["title"]}”#{run_of(m)} has ended",
+       title: m["title"],
+       task: m["task"],
+       act: m["act"]
+     )}
+  end
+
+  defp not_back_to_sender(_session_key, _from, _attrs), do: :ok
+
+  defp run_of(m) do
+    case Enum.reject(
+           [m["task"] && "task ##{m["task"]}", m["act"] && "activity #{m["act"]}"],
+           &is_nil/1
+         ) do
+      [] -> ""
+      what -> " (" <> Enum.join(what, ", ") <> ")"
+    end
+  end
 
   # The live run among `sessions` (newest first), by its exact key; else
   # her chat, citing the newest of them.
@@ -1322,8 +1355,10 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   A house letter to the conversation `session_key`, carrying
   `provenance`'s `turn_ref` and `labels` (kumbukumbu#134), the `answer`
   it is when one of the four senders writes it (`%{kind, number, path}`,
-  kumbukumbu#140: a kind not of the four records nothing), and on a
-  late answer's notice the `notice_of` it reports (kumbukumbu#141).
+  kumbukumbu#140: a kind not of the four records nothing), on a late
+  answer's notice the `notice_of` it reports (kumbukumbu#141), and
+  `quiet: true` for a letter that wakes nobody (kumbukumbu#98), as a
+  reply refused because its run had ended comes back (sunna#185).
   """
   def letter_to_session(
         resident_id,
@@ -1334,7 +1369,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
       ) do
     provenance =
       provenance
-      |> Map.take([:turn_ref, :labels, :answer, :notice_of])
+      |> Map.take([:turn_ref, :labels, :answer, :notice_of, :quiet])
       |> Map.update(:answer, nil, &answer/1)
 
     case name_of(resident_id, session_key) do
