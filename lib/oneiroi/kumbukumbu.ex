@@ -732,6 +732,12 @@ defmodule Oneiroi.Kumbukumbu do
     do: Conversations.session_started?(resident_id, key)
   )
 
+  @doc "Whether a turn of hers began in the session at or after `since` (sunna#172, #188): a work run in her task session, which her earlier runs share, reached her."
+  @spec session_started_since?(String.t(), String.t(), DateTime.t()) :: boolean()
+  defexport(session_started_since?(resident_id, key, since),
+    do: Conversations.session_started_since?(resident_id, key, since)
+  )
+
   @doc "A session and its messages in order, under a scope."
   @spec transcript(Oneiroi.Scope.t(), String.t()) ::
           {:ok, Oneiroi.Kumbukumbu.Store.Session.t(), [Oneiroi.Kumbukumbu.Store.Message.t()]}

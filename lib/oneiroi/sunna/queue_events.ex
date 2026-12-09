@@ -259,6 +259,16 @@ defmodule Oneiroi.Sunna.Events.Queue do
     use Oneiroi.Event, version: 1, fields: [:id, :task, :act, :from, :to, :acts]
   end
 
+  defmodule WitnessNoticed do
+    # A wake for a witness on a task (sunna#189, #190; brain#174): a person's
+    # post in the task's threads, or a platform line that concerns him,
+    # while he can act on the task now. A pushed notice on his bell, never
+    # counted. `account` is the witness's; `ref` names the post or line,
+    # once a witness; `kind` is `post` or `platform`; `about` what it
+    # names (`thread`, `reply`, `poster`, `line`).
+    use Oneiroi.Event, version: 1, fields: [:id, :task, :account, :ref, :kind, :about]
+  end
+
   defmodule TaskCompleted do
     use Oneiroi.Event, version: 1, fields: [:id, :task]
   end

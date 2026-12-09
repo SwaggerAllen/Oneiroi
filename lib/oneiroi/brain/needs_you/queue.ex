@@ -1,10 +1,19 @@
 defmodule Oneiroi.Brain.NeedsYou.Queue do
   @moduledoc """
-  The house queue (sunna#80, brain#161): every activity assigned to the
-  witness that is ready, reviews among them, in a task that waits on
-  nothing (sunna#144), as the bell's backlog section, in the queue's one
-  order (sunna#143) with each one's place in words: the scheduled ones,
-  then those whose backlog entry is closed, marked not scheduled.
+  The house queue (sunna#80, brain#161): what needs the witness now,
+  sunna#191's first group and nothing that comes later (brain#174): his
+  activities ready or active in an open layer, his open questions among
+  them, a review only while it can be decided (one approved and awaiting
+  its merge is the platform's), in a task that waits on nothing
+  (sunna#144), as the bell's backlog section, in the queue's one order
+  (sunna#143) with each one's place in words: the scheduled ones, then
+  those whose backlog entry is closed, marked not scheduled. A step of a
+  later layer is never listed, counted or pushed.
+
+  The first group is read here from the queue's activities
+  (`Sunna.queue_first_group/1`); the waiting view's own `now` group
+  (sunna#191) is the same set, and this reads it once that read is the
+  queue's one.
 
   The section is the house's: the same on every resident's bell in the
   household. A step rings once (brain#112): `about.rings` is true on the
@@ -40,7 +49,10 @@ defmodule Oneiroi.Brain.NeedsYou.Queue do
       first? = List.first(residents) == me
 
       order =
-        Sunna.queue_order(household_id, %{who: "witness:#{account_id}", views: ["ready"]})
+        household_id
+        |> Sunna.queue_activities(%{who: "witness:#{account_id}", views: ["ready", "active"]})
+        |> Sunna.queue_first_group()
+        |> Sunna.queue_order()
 
       for c <- order.scheduled ++ order.not_scheduled do
         %Entry{
@@ -69,8 +81,10 @@ defmodule Oneiroi.Brain.NeedsYou.Queue do
     end
   end
 
-  @doc "Whether an entry rings this resident's bell (brain#112): every entry but a backlog step another resident's bell rings for."
+  @doc "Whether an entry rings this resident's bell (brain#112): every entry but a house entry, a backlog step or a task's notice (brain#174), another resident's bell rings for."
   @spec rings?(map()) :: boolean()
-  def rings?(%{kind: "activity", about: %{rings: false}}), do: false
+  def rings?(%{kind: kind, about: %{rings: false}}) when kind in ["activity", "task_post"],
+    do: false
+
   def rings?(_entry), do: true
 end

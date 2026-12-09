@@ -836,6 +836,21 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
     end)
   end
 
+  def session_started_since?(resident_id, key, %DateTime{} = since) do
+    Scope.resident(resident_id, fn ->
+      case Store.session(key) do
+        %{} = session ->
+          since?(session.open_turn_at, since) or since?(session.last_turn_at, since)
+
+        nil ->
+          false
+      end
+    end)
+  end
+
+  defp since?(%DateTime{} = at, since), do: DateTime.compare(at, since) != :lt
+  defp since?(_none, _since), do: false
+
   def session_kind(resident_id, key) do
     Scope.resident(resident_id, fn ->
       case Store.session(key) do
