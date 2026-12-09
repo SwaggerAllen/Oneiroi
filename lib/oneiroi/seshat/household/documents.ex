@@ -19,10 +19,10 @@ defmodule Oneiroi.Seshat.Household.Documents do
   alias Oneiroi.Seshat.Household.Files
   alias Oneiroi.Seshat.Household.Gate
   alias Oneiroi.Seshat.Household.TaskThreads
-  alias Oneiroi.Sunna
   alias Oneiroi.Seshat.Kinds
   alias Oneiroi.Seshat.Workspace
   alias Oneiroi.SimaQian.Repos
+  alias Oneiroi.Sunna
 
   @platform %{name: "Oneiroi", email: "oneiroi@records.invalid"}
   # The closing job by name, as an atom: it calls back into this module,
