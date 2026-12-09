@@ -5,6 +5,7 @@ import { actName, blockedLine, blockerLine, holderChoices, holdersOf, holderWord
 const names = { 'resident:l': 'Lily', 'witness:a': 'Andrew' };
 
 const card = (over: Partial<QueueCard> = {}): QueueCard => ({
+  answered_at: null,
   act: '3.2',
   task: 3,
   layer: 1,

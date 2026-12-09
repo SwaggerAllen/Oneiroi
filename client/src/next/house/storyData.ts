@@ -1,5 +1,5 @@
-import type { Agreement, BackfillStatus, HouseBeats, HouseCheckins, HouseContract, HouseDoc, HouseShelf, QuestionCard, QueueRecords, TaskPageExtras, WorkThreads } from '../../api/client';
-import type { DocumentContext, LibraryIndex, NeedsYouEntry, QueueActivity, QueueBacklog, QueueCard, QueueOverview, QueueTask, QueueTaskPage, WorkLine, WorkLineRun } from '../../api/types';
+import type { Agreement, BackfillStatus, HouseBeats, HouseCheckins, HouseContract, HouseDoc, HouseShelf, QuestionCard, TaskPageExtras, WorkThreads } from '../../api/client';
+import type { DocumentContext, LibraryIndex, NeedsYouEntry, QueueActivity, QueueBacklog, QueueCard, QueueOverview, QueueRecords, QueueTask, QueueTaskPage, WorkLine, WorkLineRun } from '../../api/types';
 import { LONG, me } from '../../stories/data';
 import type { ApiMocks } from '../../stories/mockApi';
 
@@ -158,6 +158,7 @@ export const task = (number: number, title: string, extra: Partial<QueueTask> = 
 });
 
 export const card = (taskN: number, title: string, assignee: string, view: QueueCard['view'], layer = 0): QueueCard => ({
+  answered_at: null,
   act: `${taskN}.${layer + 1}`,
   task: taskN,
   layer,
@@ -276,6 +277,7 @@ export const activity = (layer: number, extra: Partial<QueueActivity> = {}): Que
 });
 
 export const taskPage: QueueTaskPage = {
+  counts: { chat_unread: 0, open_questions: 0 },
   task: { ...task(1, 'On rivers'), open_layer: 1 },
   frozen: null,
   successors: null,

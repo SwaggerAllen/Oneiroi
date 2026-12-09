@@ -78,7 +78,7 @@ function withQueries(ui: ReactNode) {
 }
 
 function taskPage(layers: QueueActivity[][], waivers: string[] = []) {
-  vi.spyOn(api, 'queueTask').mockResolvedValue({ task, layers, waits_on: [], waiting_tasks: [], history: [], frozen: null, successors: null, waivers } as QueueTaskPage);
+  vi.spyOn(api, 'queueTask').mockResolvedValue({ task, layers, waits_on: [], waiting_tasks: [], history: [], frozen: null, successors: null, waivers, counts: { chat_unread: 0, open_questions: 0 } } as QueueTaskPage);
   return vi.spyOn(api, 'queueMove').mockResolvedValue({ ok: true });
 }
 
@@ -337,6 +337,7 @@ describe('a review waived, never approved (sunna#180–#182)', () => {
         { act_id: '12.3', what: 'standing waiver', outcome: 'resident:l', pin: null, note: 'She waives her later reviews on this task.', actor_kind: 'resident', actor_id: 'l', at: '2026-12-06T09:00:00Z' },
         { act_id: '12.8', what: 'auto-merge held', outcome: 'ci_pending', pin: null, note: 'Waiting on CI.', actor_kind: 'platform', actor_id: null, at: '2026-12-06T11:00:00Z' },
       ],
+      counts: { chat_unread: 0, open_questions: 0 },
       frozen: null,
       successors: null,
       waivers: [],

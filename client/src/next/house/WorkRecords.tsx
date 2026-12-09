@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
-import type { QueueRecord, QueueRecords, RecordGroup } from '../../api/client';
+import type { QueueRecord, RecordGroup } from '../../api/client';
+import type { QueueRecords } from '../../api/types';
 import type { QueueActivity, QueueDocument, QueueOverview } from '../../api/types';
 import { Field, Said, Select } from '../settings/common';
 import * as css from '../settings/settings.css';

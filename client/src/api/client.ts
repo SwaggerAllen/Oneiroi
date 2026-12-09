@@ -22,6 +22,7 @@ import type {
   BacklogArranged,
   QueueSpec,
   QueueTaskPage,
+  QueueRecords,
   Ask,
   WorkLine,
   NeedsYouEntry,
@@ -650,36 +651,16 @@ export interface WorkThreadsFilter {
 /** Work's Records' slot groups (client#35). */
 export type RecordGroup = 'proposal' | 'review_evidence' | 'pr' | 'supporting';
 
-/** One record in Work's Records: its operative pin first, superseded ones beneath. */
-export interface QueueRecord {
-  key: string;
-  slot: string | null;
-  role: string | null;
-  operative: { citation: string; pin: string | null; why: string };
-  superseded: { citation: string; pin: string; superseded_by: string }[];
-  attached: boolean;
-  matched_by: string[];
-}
+/** One record in Work's Records: its operative pin first, superseded ones beneath (the generated QueueRecords' row). */
+export type QueueRecord = QueueRecords['tasks'][number]['groups'][number]['records'][number];
 
-/** Work's Records (`GET /v1/household/queue/records`): each task's records by slot; `may_move` when the viewer may add, change or detach (sunna#91). */
-export interface QueueRecords {
-  tasks: {
-    number: number;
-    title: string;
-    owner: string;
-    may_move: boolean;
-    groups: { group: RecordGroup; records: QueueRecord[] }[];
-  }[];
-}
-
-/** A task's page's extras (client#36): the viewer's unread in its threads, its open questions, and its thread's path. */
+/** A task's page's extra (client#36) not yet in the generated shape: its thread's path (seshat#128). Its counts are the generated QueueTaskPage's. */
 export interface TaskPageExtras {
-  counts?: { chat_unread: number; open_questions: number };
   thread?: string;
 }
 
-/** A question card's extra (client#34): when it was answered. */
-export type QuestionCard = QueueCard & { answered_at?: string | null };
+/** A question card (client#34): the generated QueueCard carries `answered_at`. */
+export type QuestionCard = QueueCard;
 
 /** A document's threads with their kinds (seshat#129). */
 export interface DocThreadKind {
