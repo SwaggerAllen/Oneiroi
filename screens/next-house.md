@@ -505,6 +505,23 @@ it, straight to the list, unless the step back is already the list.
     the house's ("if you're in a workspace, then we go to the workspace
     version of the record, if we're in work we go to the work version of
     the record").
+  - **The address decides the version** (client#37; proposed at 50.5 for
+    the witness to confirm or strike at his transfer review, 50.7; the
+    witness, 2026-12-08 16:07 PST: "I'm wondering if we should have the
+    work in the url for the work version of the page, that way direct
+    links from outside are either hitting the workspace url or the work
+    url and we can distinguish that way. Inside the app we can enforce
+    the different renderings by what gets linked to under a citation").
+    Work's version lives under Work's routes (`work/task/<n>`,
+    `work/task/<n>/act/<id>`, `work/doc/<citation>`), a workspace's under
+    its records route (`records/doc/<path>`); an address opened from
+    outside the app, the bell's and a push's included, opens the version
+    it names with that version's header and tab bar. Inside the app a
+    citation links by the screen showing it: on a Work screen to Work's
+    address, on a resident's Records or the house's to that workspace's;
+    a task's or an activity's citation always to Work's; content shown
+    from elsewhere (a letter in her chat citing a task's design) by the
+    screen showing it.
   - **Chat** (client#34, seshat#128 to seshat#130): each task's one task
     thread and its work document threads, listed under the task, with the
     house's thread view and composer; filters for task, project, whose

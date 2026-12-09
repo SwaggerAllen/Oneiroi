@@ -73,3 +73,6 @@ A task's records were a flat list of citations whose current pin was found by re
 
 ## #36
 The task's page already holds the work's structure and moves; copying the tabs onto it would make two places to read one thing. Links filtered to the task reach the tabs, the Records link replaces the Documents card it duplicated, and the activity's page, where the actions are, is left as it is so nothing can be drawn away from it.
+
+## #37
+A document has more than one version, Work's and each workspace's, so something has to say which one a link opens. The address already says where a person is (#30); letting it name the version means a link from outside the app opens exactly what it names, and a link made inside the app carries the frame of the screen it was on. Deciding by the showing screen rather than by the content's origin keeps a person in the place they are reading, and tasks and activities, which exist only in Work, always link there.
