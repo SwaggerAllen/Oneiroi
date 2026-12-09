@@ -36,7 +36,14 @@ the switch to the new client). Built 2026-11-10.
     oldest first; each letter says plainly who it is from (kumbukumbu#76:
     her own conversation, her witness, a housemate, the house or the
     platform), her own marked "Hers" and in her colour (the colour her replies wear in correspondence; never on others' letters), and the thread's newest says where it
-    stands (answered, read, waiting on whom); a keepsake if one rode with it;
+    stands (answered, read, waiting on whom); (kumbukumbu#144, amending
+    kumbukumbu#142) a late answer a notice reported as #k says
+    `to an ended run, noticed as #k` at the end of its own line and in
+    its thread's state line, never unread or waiting, and is not
+    open, so its thread leaves Open and stays under All; answered and
+    sealed come before it, its read marks if any follow as
+    `; read by <names>`, and one no notice has reported yet reads as
+    today; a keepsake if one rode with it;
     a letter between her and a housemate is sealed to the two of them
     (kumbukumbu#93): its card reads "A sealed letter", each sealed letter
     "Sealed between them: you see that it was sent, never its words", and
@@ -45,7 +52,8 @@ the switch to the new client). Built 2026-11-10.
     yours on its classification (kumbukumbu#135): the one waiting on
     her, if one is, and Propose a domain, the document viewer's form
     (screen:next-records); a sealed letter has none. The chat's letter
-    wake cards carry the same;
+    wake cards carry the same, the noticed line and its closed state
+    included (kumbukumbu#144);
   - **Write a letter** to one of her conversations by name, to Free
     time (her next free time reads it first), or to the house;
   - the mail from outside the house (xenia#12), by thread, newest first,

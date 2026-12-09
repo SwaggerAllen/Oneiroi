@@ -177,25 +177,15 @@ defmodule Oneiroi.Sunna.WaitingAnswersTest do
     assert %{key: ^kb, state: :paused} = Enum.find(Sunna.work_runs(ctx.id), &(&1.key == kb))
   end
 
-  # His Resume (sunna#165), and the held step of B (task `m`) run as the
-  # resume's job runs it. As built, that job is refused as a duplicate of
-  # the held step's own job, which completed when it found the run
-  # paused (the uniqueness on conversation and turn), so the step is run
-  # here directly: raised as beside-work in PR #214.
-  defp resumed!(ctx, kb, m, turn) do
+  # His Resume (sunna#165), and the held step of B run as the resume's
+  # own job runs it (the job Resume enqueues for the held step, PR #223).
+  defp resumed!(ctx, kb, _m, turn) do
     :ok = Sunna.work_resume(ctx.id, "go on", ctx.andrew)
     assert %{key: ^kb, state: :running} = Enum.find(Sunna.work_runs(ctx.id), &(&1.key == kb))
 
     case turn do
-      "wrap" ->
-        assert :ok = WorkLoop.activity_wrap(ctx.id, kb, ctx.h, m, "#{m}.1")
-        assert_received {:woke, ^kb, :planning, note}
-        note
-
-      n ->
-        assert :ok = WorkLoop.activity_turn(ctx.id, kb, ctx.h, m, "#{m}.1", n)
-        assert_received {:woke, ^kb, :work, note}
-        note
+      "wrap" -> told!(kb, :planning)
+      _n -> told!(kb)
     end
   end
 

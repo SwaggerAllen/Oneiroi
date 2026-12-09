@@ -101,6 +101,39 @@ defmodule OneiroiWeb.MailSealRoutesTest do
     assert Jason.encode!(letters(ctx.conn, ctx.lily)) =~ "the dyad one"
   end
 
+  # kumbukumbu#144: every letter carries `noticed_as` (Ex 9), the noticed
+  # one its notice's number, every other letter null (Ex 6, 8); and the
+  # guard (O6): a sealed letter's envelope reads null though its letter
+  # was noticed. No late answer is sealed today, so both notices are
+  # pointed by hand.
+  test "the letters route: noticed_as on every letter, null on a noticed sealed envelope", ctx do
+    spec = OneiroiWeb.ApiSpec.spec()
+    before = letters(ctx.conn, ctx.lily)
+    sealed = Enum.find(before, & &1["sealed"])["number"]
+    dyad = Enum.find(before, &(&1["text"] == "From him, the dyad one."))["number"]
+
+    notice = fn n ->
+      {:ok, %{number: k}} =
+        Kumbukumbu.letter_to_session(ctx.lily.id, ctx.lily.chat, "noticed", Actor.platform(), %{
+          notice_of: n
+        })
+
+      k
+    end
+
+    _ = notice.(sealed)
+    k = notice.(dyad)
+
+    rows = letters(ctx.conn, ctx.lily)
+    Enum.each(rows, &assert_schema(&1, "HouseLetter", spec))
+    assert Enum.all?(rows, &Map.has_key?(&1, "noticed_as"))
+
+    by_number = Map.new(rows, &{&1["number"], &1["noticed_as"]})
+    assert by_number[dyad] == k
+    assert by_number[sealed] == nil
+    assert by_number |> Map.delete(dyad) |> Map.values() |> Enum.all?(&is_nil/1)
+  end
+
   test "search never matches a sealed letter, not even as an envelope", ctx do
     for r <- [ctx.lily, ctx.iris] do
       assert found(ctx.conn, r, "sealed one") == []
