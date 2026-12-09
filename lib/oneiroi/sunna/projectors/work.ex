@@ -17,7 +17,8 @@ defmodule Oneiroi.Sunna.Projectors.Work do
 
   alias Ecto.Multi
   alias Oneiroi.Sunna.Events
-  alias Oneiroi.Sunna.Store.{WorkActivityRuns, WorkLine, WorkRun}
+  alias Oneiroi.Sunna.QueueStore
+  alias Oneiroi.Sunna.Store.{WorkActivityRuns, WorkLine, WorkRun, WorkSession}
   alias Oneiroi.Sunna.WorkRest
 
   # A house queue activity's run on her line (sunna#86, #163): counted in
@@ -89,6 +90,42 @@ defmodule Oneiroi.Sunna.Projectors.Work do
       )
     end)
     |> running(e.id)
+  end)
+
+  # Her task session (sunna#188): its row, and its claim's one-line
+  # receipt in the task's history, hers, beside every other receipt the
+  # witness reads there. Nothing goes to her chat.
+  fold(%Events.WorkSessionOpened{} = e, _metadata, fn multi ->
+    multi
+    |> Multi.insert(
+      :work_session,
+      %WorkSession{
+        resident_id: e.id,
+        session_key: e.session_key,
+        space: e.space,
+        task: e.task,
+        act: e.act,
+        opened_at: e.at
+      },
+      on_conflict: :nothing,
+      conflict_target: [:resident_id, :session_key]
+    )
+    |> session_receipt(e, e.act, "session claimed", nil)
+  end)
+
+  # Released at the task's close (sunna#188): the row kept, ended, and the
+  # release's receipt in the task's history.
+  fold(%Events.WorkSessionReleased{} = e, _metadata, fn multi ->
+    multi
+    |> Multi.update_all(
+      :work_session,
+      from(s in WorkSession,
+        where:
+          s.resident_id == ^e.id and s.session_key == ^e.session_key and is_nil(s.released_at)
+      ),
+      set: [released_at: e.at, released_reason: e.reason]
+    )
+    |> session_receipt(e, nil, "session released", e.reason)
   end)
 
   # A turn begun (brain#119): the run shows where it is.
@@ -371,5 +408,19 @@ defmodule Oneiroi.Sunna.Projectors.Work do
       on_conflict: [set: set],
       conflict_target: [:resident_id]
     )
+  end
+
+  # A session's receipt in the task's history (sunna#188), as hers.
+  defp session_receipt(multi, e, act, what, note) do
+    Multi.insert(multi, {:history, what}, %QueueStore.History{
+      household_id: e.space,
+      act_id: act,
+      task: e.task,
+      what: what,
+      note: note,
+      actor_kind: "resident",
+      actor_id: e.id,
+      at: e.at
+    })
   end
 end

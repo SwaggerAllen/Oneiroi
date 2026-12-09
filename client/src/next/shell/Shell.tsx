@@ -18,6 +18,7 @@ import { TabBar } from './TabBar';
 import { SuccessionTabs } from '../succession/Tabs';
 import { SuccessionHeaderEnd } from '../succession/Menu';
 import { useWide } from './useWide';
+import { WorkTabs } from '../house/WorkTabs';
 import { runnerChip, useRuntime } from './runner';
 
 export interface ShellProps {
@@ -26,7 +27,7 @@ export interface ShellProps {
   waiting: number;
   failing?: boolean;
   onReconnect: () => void;
-  /** Renders a tab at its place; every tab stays mounted. None for Work, which has no tabs. */
+  /** Renders a tab at its place; every tab stays mounted. None for Work, whose tabs are its pages (client#33). */
   renderTab?: (tab: Tab, path: string) => ReactNode;
   /** The house's shell (screen:next-house): its own tab names, its own search (seshat#80). */
   house?: boolean;
@@ -61,7 +62,7 @@ export function Shell({ residentId, residentName, waiting, failing = false, onRe
   const { page, pagePath } = pageOf(place);
   const { leaving, ref } = useTabDissolve(tab);
   // The house queue is a subject of its own (the witness, 2026-11-23): its
-  // name in the header, and no tabs under it.
+  // name in the header, and its own four tabs under it (client#33).
   const work = page === 'queue';
   const wide = useWide();
   // On a wide screen Records and Time show the list beside the page, so
@@ -113,7 +114,8 @@ export function Shell({ residentId, residentName, waiting, failing = false, onRe
         )}
       </main>
       {/* Her succession puts its own tabs in the bar's place on every page of it: Chat, Overview and Step (client#24), the workspace its three (screen:next-succession). */}
-      {!work && (page === 'succession' ? <SuccessionTabs path={pagePath} /> : <TabBar active={tab} onSelect={nav.setTab} house={house} />)}
+      {/* Work's own bar (client#33): Backlog, Chat, Questions and Records, on every Work page, the task's, an activity's and a document's too. */}
+      {work ? <WorkTabs path={pagePath} /> : page === 'succession' ? <SuccessionTabs path={pagePath} /> : <TabBar active={tab} onSelect={nav.setTab} house={house} />}
       {house || work ? <HouseSearchSheet /> : <SearchSheet residentId={residentId} residentName={residentName} />}
       <Overlays />
     </div>

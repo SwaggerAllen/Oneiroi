@@ -150,6 +150,15 @@ defmodule Oneiroi.Sunna.Commands do
       ]
   end
 
+  # Her task session opened (sunna#188), and released at the task's close.
+  defmodule OpenWorkSession do
+    use Oneiroi.Command, fields: [:id, :session_key, :space, :task, :act]
+  end
+
+  defmodule ReleaseWorkSession do
+    use Oneiroi.Command, fields: [:id, :session_key, :space, :task, :reason]
+  end
+
   # A run's end, by its run id (sunna#163); by its activity (and queue)
   # where the caller holds no run id, as a review's decision does (sunna#170).
   defmodule EndActivityRun do

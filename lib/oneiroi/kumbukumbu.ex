@@ -732,6 +732,12 @@ defmodule Oneiroi.Kumbukumbu do
     do: Conversations.session_started?(resident_id, key)
   )
 
+  @doc "Whether a turn of hers began in the session at or after `since` (sunna#172, #188): a work run in her task session, which her earlier runs share, reached her."
+  @spec session_started_since?(String.t(), String.t(), DateTime.t()) :: boolean()
+  defexport(session_started_since?(resident_id, key, since),
+    do: Conversations.session_started_since?(resident_id, key, since)
+  )
+
   @doc "A session and its messages in order, under a scope."
   @spec transcript(Oneiroi.Scope.t(), String.t()) ::
           {:ok, Oneiroi.Kumbukumbu.Store.Session.t(), [Oneiroi.Kumbukumbu.Store.Message.t()]}
@@ -1364,6 +1370,24 @@ defmodule Oneiroi.Kumbukumbu do
   @spec tool_calls_after(String.t(), String.t(), String.t(), DateTime.t()) :: [String.t()]
   defexport(tool_calls_after(resident_id, session_key, name, since),
     do: Memories.tool_calls_after(resident_id, session_key, name, since)
+  )
+
+  @doc """
+  Marks a turn of hers whose answer is also a reply in a thread
+  (kumbukumbu#146), `%{thread: path, reply: n}`: unread in that thread
+  alone, never in the witness's count of her chat (#75). By the turn's
+  ref, before or after it is captured; a mark again replaces the first.
+  """
+  @spec thread_message(String.t(), String.t(), String.t(), map(), Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(thread_message(resident_id, session_key, turn_ref, at, actor),
+    do: Conversations.thread_message(resident_id, session_key, turn_ref, at, actor)
+  )
+
+  @doc "The threads a session's turns are replies in (kumbukumbu#146), by turn ref: `%{thread, reply}` each."
+  @spec thread_replies(Oneiroi.Scope.t(), String.t(), [String.t()]) :: %{String.t() => map()}
+  defexport(thread_replies(scope, session_key, turn_refs),
+    do: Conversations.thread_replies(scope, session_key, turn_refs)
   )
 
   @doc "How many messages she wrote in a session after an instant (kumbukumbu#75): the witness's unread count of her chat."

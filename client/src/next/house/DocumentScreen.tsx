@@ -2,7 +2,7 @@ import { draftKey, useDraft } from '../state/drafts';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { api, RequestFailed, type HouseDoc } from '../../api/client';
+import { api, RequestFailed, type DocThreadKind, type HouseDoc } from '../../api/client';
 import type { DocumentContext, QueueOverview, ResidentThread } from '../../api/types';
 import { Markdown } from '../chat/Markdown';
 import { DOC_CONTEXT } from '../live/notices';
@@ -11,7 +11,8 @@ import { HOUSE, thread as houseThreadKey, when } from './keys';
 import { actName, mergeGate, mergeWait, pinOf, placeOf, postKind, returnTargets, roleChoices, unpinned, wantsPr, withMd, type Names, type Place } from './queueText';
 import { AttachPr, MergeWaiting } from './AttachPr';
 import * as w from './work.css';
-import { useHouseLive, useWorkNav, workPath } from './workRoutes';
+import { useHouseLive, useWorkNav, workHref, workPath } from './workRoutes';
+import { WorkBack } from './WorkBack';
 import { recordsKey } from '../records/keys';
 import { meKey, residentKey } from '../state/keys';
 import { useAction } from '../state/useAction';
@@ -64,9 +65,7 @@ export function DocumentScreen({ citation, onBack }: { citation: string; onBack:
   const title = words?.title ?? place?.path.split('/').pop()?.replace(/\.md$/, '') ?? citation;
   return (
     <div className={w.docScreen}>
-      <button type="button" className={css.back} onClick={onBack}>
-        ‹ Back
-      </button>
+      <WorkBack parent="" onPrevious={onBack} />
       <div className={w.citation}>
         {unpinned(citation)}
         {pin ? ` @${pin.slice(0, 7)}` : ''}
@@ -261,9 +260,10 @@ export function ThreadBar({ citation }: { citation: string }) {
 
 /**
  * A review of this document open for you (the existing decide route):
- * a note, then Approve, Waive (sunna#180), Ask for changes or Decline,
- * with Approve and Waive able to waive her later reviews on the task too
- * (sunna#181). A refusal goes back to the template's throwback.
+ * a note, then Approve, Waive (sunna#180), Ask for changes or Decline.
+ * Waive is always of this review and her later ones on the task
+ * (sunna#181, #184), with no checkbox; waived, it reads Unwaive, which
+ * takes it back. A refusal goes back to the template's throwback.
  */
 function ReviewControls({ context, overview }: { context: DocumentContext; overview?: QueueOverview }) {
   const r = context.review!;
@@ -278,8 +278,6 @@ function ReviewControls({ context, overview }: { context: DocumentContext; overv
   const returnTo = back ?? targets.initial;
   // A refusal is sent only when it can go somewhere: the server would refuse one that cannot.
   const mayRefuse = !!r.throwback || !!returnTo;
-  // Her later reviews on the task waived with this one (sunna#181): sent with Approve or Waive alone.
-  const [rest, setRest] = useState(false);
   // An approval names the revision it approved, its pin (sunna#110): the one this screen shows. A waiver approves nothing, so names none (sunna#180).
   const decide = (outcome: 'approved' | 'waived' | 'changes' | 'declined') =>
     void decision.run(() =>
@@ -288,12 +286,15 @@ function ReviewControls({ context, overview }: { context: DocumentContext; overv
           r.task,
           r.act,
           'decide',
+          // A waiver is always of her later reviews on the task too (sunna#184).
           outcome === 'waived'
-            ? { outcome, note, waive_rest: rest || undefined }
-            : { outcome, note, pin: context.revision ?? undefined, return_to: outcome === 'approved' || r.throwback ? undefined : (returnTo ?? undefined), waive_rest: outcome === 'approved' && rest ? true : undefined },
+            ? { outcome, note, waive_rest: true }
+            : { outcome, note, pin: context.revision ?? undefined, return_to: outcome === 'approved' || r.throwback ? undefined : (returnTo ?? undefined) },
         )
         .then(() => setNote('')),
     );
+  // A waiver taken back (sunna#184): the review hers to decide again, her later ones no longer waived.
+  const unwaive = () => void decision.run(() => api.queueMove(r.task, r.act, 'unwaive', {}).then(() => undefined));
   const task = overview?.tasks.find((t) => t.number === r.task);
   const names: Names = overview ? { ...Object.fromEntries(overview.members.map((m) => [m.assignee, m.name])), [overview.me]: 'you' } : {};
   const [open, setOpen] = useState(false);
@@ -357,17 +358,20 @@ function ReviewControls({ context, overview }: { context: DocumentContext; overv
         </label>
       )}
       {!mayRefuse && !page.isPending && <span className={w.meta}>Nothing comes before it in the task, so it cannot be sent back.</span>}
-      <label className={css.check}>
-        <input type="checkbox" checked={rest} onChange={(e) => setRest(e.target.checked)} /> and waive my later reviews on this task
-      </label>
       <div className={css.row}>
         <button type="button" className={css.primary} disabled={decision.busy || !note.trim() || (!!r.artifact && !context.revision) || wantsPr(r)} onClick={() => decide('approved')}>
           Approve
         </button>
-        {/* A waiver approves nothing and needs no note (sunna#180). */}
-        <button type="button" className={css.secondary} disabled={decision.busy || !!r.awaiting_merge} onClick={() => decide('waived')}>
-          Waive
-        </button>
+        {/* A waiver approves nothing and needs no note (sunna#180); waived, it is taken back here (sunna#184). */}
+        {r.waived_by ? (
+          <button type="button" className={css.secondary} disabled={decision.busy} onClick={unwaive}>
+            Unwaive
+          </button>
+        ) : (
+          <button type="button" className={css.secondary} disabled={decision.busy || !!r.awaiting_merge} onClick={() => decide('waived')} title="Waives this review and your later reviews on this task">
+            Waive
+          </button>
+        )}
         <button type="button" className={css.secondary} disabled={decision.busy || !note.trim() || !mayRefuse} onClick={() => decide('changes')}>
           Ask for changes
         </button>
@@ -425,6 +429,7 @@ export function ThreadSheet({ citation, onClose }: { citation: string; onClose: 
               </button>
             </div>
           )}
+          <DocThreadKinds threads={context?.threads} />
           <span className={w.meta}>{space === 'house' ? 'One thread per document: its post in the house; reviews post here.' : 'One thread per document: hers and yours, beside the document in her chat; reviews post here.'}</span>
         </div>
         <div className={w.messages}>
@@ -453,6 +458,31 @@ export function ThreadSheet({ citation, onClose }: { citation: string; onClose: 
       </div>
     </div>,
     document.body,
+  );
+}
+
+/**
+ * Each of the document's threads with its kind (seshat#129): House, a
+ * house document thread started outside any task, or Work · task #n, a
+ * work document thread its task made, which opens in Work's Chat. A
+ * document may carry both at once.
+ */
+export function DocThreadKinds({ threads }: { threads?: DocThreadKind[] }) {
+  if (!threads || threads.length === 0) return null;
+  return (
+    <ul className={w.docs} aria-label="Its threads">
+      {threads.map((t) => (
+        <li key={t.path} className={w.meta}>
+          {t.thread_kind === 'work_doc' ? (
+            <a className={css.linkButton} href={workHref(workPath.chat(t.path))}>
+              Work · task #{t.task} · {t.title} ›
+            </a>
+          ) : (
+            <>House · {t.title}</>
+          )}
+        </li>
+      ))}
+    </ul>
   );
 }
 

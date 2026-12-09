@@ -1,0 +1,1 @@
+You posted in task #{{task}} {{title}}'s thread `{{thread}}` (reply {{reply}}) from your Oneiroi chat (sunna#189). It is here so this session knows what you said there; it wakes nothing, and needs no answer.

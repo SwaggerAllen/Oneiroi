@@ -1,4 +1,6 @@
-import { tabHref, type Base } from '../state/routes';
+import { placeHref, tabHref, type Base } from '../state/routes';
+import { placeOf, withMd } from '../house/queueText';
+import { workPath } from '../house/workRoutes';
 
 /**
  * The repo paths an ask names, found so they can be links (brain#90; the
@@ -53,4 +55,33 @@ function repoPaths(text: string, base: Base | null): Piece[] {
   }
   if (last < text.length) out.push({ text: text.slice(last) });
   return out;
+}
+
+/**
+ * The screen a citation is shown on (client#37): a Work screen, or a
+ * workspace's, a resident's or the house's.
+ */
+export type ScreenKind = { kind: 'work' } | { kind: 'resident'; slug: string } | { kind: 'house' };
+
+/** What is cited: a task, an activity of one, or a document by its citation (`lily:design/x.md`, `house/<house>:doc/<path>`). */
+export type Cited = { task: number; act?: string } | { doc: string };
+
+/**
+ * Where a citation links, by the screen showing it (client#37): a task
+ * or an activity always to its Work address; a document on a Work screen
+ * to Work's version (`#/work/doc/<citation>`), on a workspace's screen to
+ * that workspace's records (`#/r/<slug>/records/doc/<path>`,
+ * `#/house/records/doc/<path>`). A house document shown on a resident's
+ * screen has no version of hers, so it links to the house's; another
+ * resident's to hers. Content shown from elsewhere links by the screen
+ * showing it, never by where it came from. Null for a citation naming no
+ * document.
+ */
+export function citationHref(screen: ScreenKind, cited: Cited): string | null {
+  if ('task' in cited) return placeHref({ at: 'work', path: cited.act ? workPath.activity(cited.task, cited.act) : workPath.task(cited.task) });
+  const place = placeOf(cited.doc);
+  if (!place) return null;
+  if (screen.kind === 'work') return placeHref({ at: 'work', path: workPath.doc(cited.doc) });
+  if (place.house) return placeHref({ at: 'house', tab: 'records', path: `doc/${place.path}` });
+  return placeHref({ at: 'resident', slug: place.slug, tab: 'records', path: `doc/${withMd(place.path)}` });
 }

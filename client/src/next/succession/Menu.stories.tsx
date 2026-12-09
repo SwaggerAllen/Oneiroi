@@ -19,7 +19,7 @@ export const Ended: Story = { parameters: env({ api: reads(at('rehearsed', { dry
 export const HeaderEnd: Story = { parameters: env({ api: reads(at('forked', { dry_run: true })) }), render: () => <SuccessionHeaderEnd /> };
 export const SubjectsRow: Story = {
   parameters: env({
-    api: reads(at('encounter'), undefined, { needsYou: [{ kind: 'succession_room', about: { page: 'encounter', words: 'Her turn has run 25 minutes' }, long: false, ref: 1, screen: 'succession', since: '2026-12-03T14:02:00Z' }] }),
+    api: reads(at('encounter'), undefined, { needsYou: [{ kind: 'succession_room', about: { page: 'encounter', words: 'Her turn has run 25 minutes' }, long: false, counted: true, ref: 1, screen: 'succession', since: '2026-12-03T14:02:00Z' }] }),
   }),
   render: () => <SuccessionRow residentId="r1" slug="lily" shown />,
 };

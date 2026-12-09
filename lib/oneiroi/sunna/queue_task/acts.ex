@@ -109,8 +109,12 @@ defmodule Oneiroi.Sunna.QueueTask.Acts do
       by: act.assignee,
       from: from,
       awaiting: Guards.merge_awaited?(s, task, act),
-      note: "Waived under the standing waiver from #{from}."
+      note: standing_words(from)
     }
+
+  # "task" when she set it from the task itself (sunna#184).
+  defp standing_words("task"), do: "Waived under her standing waiver on the task."
+  defp standing_words(from), do: "Waived under the standing waiver from #{from}."
 
   @doc """
   A review waived (sunna#180): done with no revision pinned, or, a
