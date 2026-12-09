@@ -8,6 +8,8 @@ defmodule Oneiroi.Sunna.QueueRouter do
     dispatching:
       ~w(OpenProject CloseProject DefineTemplate OpenTask PauseQueue SetHouseholdRuns MakeBatch ArrangeBacklog ResumeQueue RestreamQueue)
 
+  require Logger
+
   alias Oneiroi.Sunna.Error
 
   # The command edge's refusal (`Oneiroi.Commanded.Middleware.Actor`): a
@@ -26,11 +28,22 @@ defmodule Oneiroi.Sunna.QueueRouter do
 
   # What the command bus answers besides events or a sited refusal,
   # built once for every caller (`Oneiroi.Router`, "The sited dispatch").
-  defp failed(reason, command),
-    do:
+  # Logged with its cause's class (task #54, report #62: an approval
+  # with its note and pin came back "not recorded" twice, and nothing
+  # anywhere said why), so a repeat names what failed.
+  defp failed(reason, command) do
+    error =
       Error.caught(:sunna_queue_dispatch_failed, :sunna_queue_router_dispatch, reason,
         command: command.__struct__
       )
+
+    Logger.error(
+      "sunna: the queue's command was not recorded (#{inspect(command.__struct__)})",
+      [component: "sunna"] ++ Oneiroi.Error.metadata(error)
+    )
+
+    error
+  end
 
   defp problem_words(:note_required), do: "this decision carries your note, and none was given"
   defp problem_words(:actor_required), do: "the command named no one acting"
