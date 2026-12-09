@@ -277,8 +277,11 @@ defmodule Oneiroi.Seshat.Household.Reading do
          path: thread,
          kind: "thread",
          title: t.trunk.meta["title"],
+         # Its kind and task (seshat#128, #129), fixed at its opening.
+         thread_kind: Files.thread_kind(t),
+         task: Files.thread_task(t),
          trunk: t.trunk,
-         replies: t.replies,
+         replies: Enum.map(t.replies, &entry/1),
          ballot: ballot,
          doc: doc,
          content: Files.thread_text(thread, t, ballot, doc)
@@ -286,6 +289,35 @@ defmodule Oneiroi.Seshat.Household.Reading do
     else
       :hidden -> Files.no_thread(thread)
       other -> other
+    end
+  end
+
+  # A reply as Work and the house read it: who wrote it, by kind, and for
+  # a link line (seshat#130) the post it jumps to.
+  defp entry(%{meta: meta} = r) do
+    kind =
+      if meta["by_kind"] in ~w(resident witness platform link),
+        do: meta["by_kind"],
+        else: "platform"
+
+    r = Map.put(r, :by_kind, kind)
+
+    if kind == "link",
+      do:
+        Map.put(r, :link, %{
+          thread: meta["link_thread"],
+          reply: Files.integer(int(meta["link_reply"])) || 0,
+          doc: meta["doc"],
+          author: meta["link_author"],
+          first_words: r.body |> String.split(": ", parts: 2) |> List.last() |> String.trim()
+        }),
+      else: r
+  end
+
+  defp int(v) do
+    case Integer.parse(to_string(v || "")) do
+      {n, ""} -> n
+      _other -> nil
     end
   end
 

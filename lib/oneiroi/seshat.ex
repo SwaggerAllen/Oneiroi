@@ -506,10 +506,31 @@ defmodule Oneiroi.Seshat do
   @spec household_unread(Oneiroi.Actor.t()) :: {:ok, map()} | {:error, term()}
   defexport(household_unread(actor), do: Household.unread(actor))
 
-  @doc "The witness has read a house thread up to an instant (seshat#96), or with no thread the whole house."
-  @spec household_mark_seen(Oneiroi.Actor.t(), String.t() | nil, DateTime.t()) ::
+  @doc "The witness has read a house thread up to an instant (seshat#96), or with no thread the whole house; `of: :work` Work's threads (seshat#128)."
+  @spec household_mark_seen(Oneiroi.Actor.t(), String.t() | nil, DateTime.t(), :house | :work) ::
           :ok | {:error, term()}
-  defexport(household_mark_seen(actor, thread, at), do: Household.mark_seen(actor, thread, at))
+  defexport(household_mark_seen(actor, thread, at, of \\ :house),
+    do: Household.mark_seen(actor, thread, at, of)
+  )
+
+  @doc "A witness's unread under Work (seshat#128): task threads and work document threads, by thread."
+  @spec household_work_unread(Oneiroi.Actor.t()) :: {:ok, map()} | {:error, term()}
+  defexport(household_work_unread(actor), do: Household.work_unread(actor))
+
+  @doc "Work's threads (seshat#128, #129): each task with its thread and its work document threads; `filter` by task, project, who, unread."
+  @spec household_work_threads(Oneiroi.Actor.t(), map()) :: {:ok, map()} | {:error, term()}
+  defexport(household_work_threads(actor, filter \\ %{}),
+    do: Household.work_threads(actor, filter)
+  )
+
+  @doc "Every thread on a household document with its kind and task (seshat#129)."
+  @spec household_doc_threads(Oneiroi.Actor.t(), String.t()) ::
+          {:ok, [map()]} | {:error, term()}
+  defexport(household_doc_threads(actor, path), do: Household.doc_threads(actor, path))
+
+  @doc "A house queue task's one thread's path (seshat#128)."
+  @spec task_thread_path(pos_integer()) :: String.t()
+  defexport(task_thread_path(n), do: Oneiroi.Seshat.Household.TaskThreads.path(n))
 
   @doc "Who in the house is working now, and in which thread (seshat#90)."
   @spec household_working(Oneiroi.Actor.t()) :: {:ok, [map()]} | {:error, term()}

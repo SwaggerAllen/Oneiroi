@@ -176,6 +176,14 @@ export interface DisclosureEntry {
   what: string;
 }
 
+/** A thread on a document in the house, with its kind (seshat#129): House, or Work with its task. */
+export interface DocThreadKind {
+  path: string;
+  task: number | null;
+  thread_kind: 'house' | 'work_doc';
+  title: string | null;
+}
+
 /** A document's one thread (seshat#107, #109): its path, title and document; her own thread's carries its reply count. */
 export interface DocThreadSummary {
   doc: string;
@@ -196,6 +204,8 @@ export interface DocumentContext {
   /** The revision this screen shows: its pin, a pull request's head, the house's or her repository's commit; what an approval here names (sunna#110). */
   revision: string | null;
   tasks: QueueTaskRef[];
+  /** every thread on it in the house (seshat#129): the house document thread and each task's work document thread */
+  threads: DocThreadKind[];
 }
 
 /** A part of someone's life, by slug (P23-R1, kumbukumbu#72): `person` is whose, and `whose`, on a conversation's own reading, says it plainly; a message's domain carries no `whose`. */
@@ -1970,6 +1980,34 @@ export interface WorkRun {
   title: string;
   /** The turn now or last; null before its first, or at its closing turn. */
   turn: number | null;
+}
+
+/** A task's thread or one of its work document threads (seshat#128, #129): replies, its last post, and the witness's unread there and the mark it counts from. */
+export interface WorkThreadSummary {
+  doc: string | null;
+  last_at: string | null;
+  path: string;
+  replies: number;
+  seen: string | null;
+  thread_kind: 'task' | 'work_doc';
+  title: string;
+  unread: number;
+}
+
+/** One task under Work's Chat: its number, title, project, owner and members (its owner and every step's assignee), its thread and its work document threads. */
+export interface WorkThreadTask {
+  doc_threads: WorkThreadSummary[];
+  members: string[];
+  number: number;
+  owner: string;
+  project: string;
+  thread: WorkThreadSummary;
+  title: string;
+}
+
+/** Work's threads (seshat#128): each house queue task with its one thread and its work document threads. */
+export interface WorkThreads {
+  tasks: WorkThreadTask[];
 }
 
 /** Her succession's workspace overview as you may read it (janus#49, #54). */

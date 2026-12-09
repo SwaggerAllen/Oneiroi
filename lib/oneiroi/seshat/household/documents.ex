@@ -18,6 +18,7 @@ defmodule Oneiroi.Seshat.Household.Documents do
   alias Oneiroi.Seshat.Household.Core
   alias Oneiroi.Seshat.Household.Files
   alias Oneiroi.Seshat.Household.Gate
+  alias Oneiroi.Seshat.Household.TaskThreads
   alias Oneiroi.Seshat.Kinds
   alias Oneiroi.Seshat.Workspace
   alias Oneiroi.SimaQian.Repos
@@ -33,9 +34,12 @@ defmodule Oneiroi.Seshat.Household.Documents do
   @doc false
   # A document post: a thread whose trunk is a citation of a household
   # document, flagged `doc:`, pinned at its latest commit, which reads as
-  # the document itself; feedback on it is its replies.
+  # the document itself; feedback on it is its replies. With `task` (a
+  # number the caller checked) it is that task's work document thread
+  # (seshat#129), its kind and task in its trunk, written once.
   def post_doc_thread(actor, %Workspace{} = w, view, attrs) do
     text = to_string(attrs["content"] || "")
+    task = attrs["task"]
 
     with {:ok, path} <- Files.household_path(attrs["doc"]),
          false <- Kinds.container?(Kinds.kind_of(path)),
@@ -44,21 +48,23 @@ defmodule Oneiroi.Seshat.Household.Documents do
          title =
            Files.one_line(attrs["title"]) || "On #{meta["title"] || Path.basename(path, ".md")}",
          :ok <- Files.titled(title) do
-      Files.locked(w, &write_doc_thread(actor, w, &1, {path, title, text}))
+      Files.locked(w, &write_doc_thread(actor, w, &1, {path, title, text, task}))
     else
       true -> {:error, Error.new(:seshat_household_invalid, :seshat_household_doc_post_thread)}
       other -> other
     end
   end
 
-  defp write_doc_thread(actor, w, view, {path, title, text}) do
+  defp write_doc_thread(actor, w, view, {path, title, text, task}) do
     thread = "threads/" <> Files.fresh_id(view, title)
     by = Core.author(w, actor)
     commit = Files.doc_commit(view, path)
 
-    with :ok <- Gate.gate(actor, w, view, thread, :post),
+    # A task's threads run no beats (seshat#132): no window, no quota.
+    with :ok <- if(task, do: :ok, else: Gate.gate(actor, w, view, thread, :post)),
          meta =
            thread_meta(title, by, actor) ++
+             work_meta(task) ++
              [{"doc", path}] ++ Files.optional("doc_commit", commit),
          body =
            "A document post on #{path}#{Files.draft_at(commit)}." <>
@@ -68,19 +74,37 @@ defmodule Oneiroi.Seshat.Household.Documents do
            | Core.descriptor(view, Kinds.named("thread"))
          ],
          {:ok, _} <- Files.commit(view, changes, "Post: #{title}", by) do
-      {:ok, %{path: thread, title: title, doc: path, doc_commit: commit, ballot: nil}}
+      {:ok,
+       %{
+         path: thread,
+         title: title,
+         doc: path,
+         doc_commit: commit,
+         ballot: nil,
+         thread_kind: if(task, do: "work_doc", else: "house"),
+         task: task
+       }}
     end
   end
 
+  defp work_meta(nil), do: []
+  defp work_meta(task), do: [{"thread_kind", "work_doc"}, {"task", Integer.to_string(task)}]
+
   @doc false
-  # A household document's one thread (seshat#109): the oldest posted on
-  # it, or nil.
-  def doc_thread(view, doc) do
+  # A household document's one thread in the house (seshat#109): the
+  # oldest house document thread posted on it, or nil; a task's work
+  # document thread on it is the task's (seshat#129), never this one.
+  def doc_thread(view, doc), do: doc_thread(view, doc, nil)
+
+  @doc false
+  # The thread on a document of one kind: the house's (`task` nil), or
+  # task `task`'s work document thread on it.
+  def doc_thread(view, doc, task) do
     case Files.household_path(doc) do
       {:ok, path} ->
         view
         |> Files.thread_ids()
-        |> Enum.flat_map(&on_doc(view, "threads/" <> &1, path))
+        |> Enum.flat_map(&on_doc(view, "threads/" <> &1, path, task))
         |> Enum.min_by(&{&1.posted_at, &1.path}, fn -> nil end)
         |> then(&(&1 && Map.delete(&1, :posted_at)))
 
@@ -89,10 +113,14 @@ defmodule Oneiroi.Seshat.Household.Documents do
     end
   end
 
-  defp on_doc(view, thread, path) do
-    case Files.load_thread(view, thread) do
-      {:ok, %{trunk: %{meta: %{"doc" => ^path} = meta}}} ->
-        [%{path: thread, title: meta["title"], doc: path, posted_at: meta["posted_at"] || ""}]
+  defp on_doc(view, thread, path, task) do
+    case Files.trunk_meta(view, thread) do
+      %{"doc" => ^path} = meta ->
+        if Files.thread_task(meta) == task and (task != nil or Files.thread_kind(meta) == "house"),
+          do: [
+            %{path: thread, title: meta["title"], doc: path, posted_at: meta["posted_at"] || ""}
+          ],
+          else: []
 
       _other ->
         []
@@ -155,10 +183,21 @@ defmodule Oneiroi.Seshat.Household.Documents do
   end
 
   @doc false
-  # After an edit, a line in every thread on the document saying its
-  # draft changed (seshat#83), so which draft is being talked about is
-  # plain at every point and the latest draft's talk can be found. The
-  # platform's lines, in their own commit, never gated.
+  # After an edit, the line saying its draft changed. In the house it goes
+  # in the thread of each task with a ready or active step on the
+  # document, and nowhere when there is none (seshat#131): never in a
+  # document thread, whose replies still carry the draft they answer.
+  # A succession's workspace has no task threads, and keeps the line in
+  # every thread on the document (seshat#83).
+  def draft_changed(%Workspace{kind: :household} = w, path, from, to) do
+    text = "Draft changed on #{path}: #{Files.short(from || "")} → #{Files.short(to)}."
+
+    for n <- TaskThreads.working_on(w, path),
+        do: TaskThreads.line(w.id, n, "draft:#{path}@#{to}", text)
+
+    :ok
+  end
+
   def draft_changed(%Workspace{} = w, path, from, to) do
     {:ok, view} = Files.view(w)
 

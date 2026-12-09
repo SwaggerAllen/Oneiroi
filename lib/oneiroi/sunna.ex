@@ -889,6 +889,12 @@ defmodule Oneiroi.Sunna do
     do: QueueReads.tasks_for_document(household_id, citation)
   )
 
+  @doc "The open tasks with a ready or active step on a document (seshat#131), by its citation: task numbers."
+  @spec queue_tasks_working_on(String.t(), String.t()) :: [pos_integer()]
+  defexport(queue_tasks_working_on(household_id, citation),
+    do: QueueReads.tasks_working_on(household_id, citation)
+  )
+
   @doc "Edits an open task's layers (sunna#85): existing activities by id, new ones as specs, with a note."
   @spec queue_edit_layers(String.t(), pos_integer(), list(), String.t(), Oneiroi.Actor.t()) ::
           :ok | {:error, term()}

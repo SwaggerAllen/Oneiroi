@@ -1,0 +1,146 @@
+defmodule Oneiroi.Seshat.Household.Work do
+  @moduledoc """
+  Work's list of threads (seshat#128): each house queue task with its
+  one thread and its work document threads (seshat#129), each thread's
+  replies, last post and unread for the witness reading. The house's
+  shelf never lists these; this is where they are read.
+
+  Its public functions are reached through `Oneiroi.Seshat.Household`,
+  which carries their docs.
+  """
+
+  alias Oneiroi.Actor
+  alias Oneiroi.Seshat.Error
+  alias Oneiroi.Seshat.Household.Core
+  alias Oneiroi.Seshat.Household.Files
+  alias Oneiroi.Seshat.Household.Reading
+  alias Oneiroi.Seshat.Household.Rounds
+  alias Oneiroi.Seshat.Household.TaskThreads
+  alias Oneiroi.Seshat.Workspace
+  alias Oneiroi.Sunna
+
+  @doc false
+  # `filter`: `task` (a number), `project`, `who` (a member as the queue
+  # names one, `resident:<id>` or `witness:<id>`), `unread` (true: only
+  # tasks with something unread). With no `task`, the open tasks, and a
+  # closed one only while something in its threads is unread.
+  def threads(%Actor{} = actor, filter \\ %{}) do
+    with {:ok, %Workspace{kind: :household} = w} <- Core.workspace(actor),
+         {:ok, view} <- Core.provision(w),
+         {:ok, unread} <- Rounds.work_unread(actor) do
+      by_task =
+        view
+        |> Files.work_thread_ids()
+        |> Enum.map(&Files.thread_summary(view, &1, %{}))
+        |> Enum.filter(&(&1.task && Reading.visible?(actor, w, &1.ids)))
+        |> Enum.map(&summary(&1, unread))
+        |> Enum.group_by(& &1.task)
+
+      tasks =
+        w.id
+        |> candidates(filter[:task])
+        |> Enum.filter(&(&1.status == "open" or filter[:task] != nil or unread?(by_task, &1)))
+        |> Enum.filter(&(filter[:project] in [nil, ""] or &1.project == filter[:project]))
+        |> Enum.map(&task_row(w.id, &1, Map.get(by_task, &1.number, [])))
+        |> Enum.filter(&(filter[:who] in [nil, ""] or filter[:who] in &1.members))
+        |> Enum.filter(&(filter[:unread] != true or unread_total(&1) > 0))
+
+      {:ok, %{tasks: tasks}}
+    else
+      {:ok, %Workspace{}} ->
+        {:error, Error.new(:seshat_workspace_off, :seshat_workspace_no_task_threads)}
+
+      other ->
+        other
+    end
+  end
+
+  defp candidates(household_id, nil), do: Sunna.queue_tasks(household_id)
+
+  defp candidates(household_id, n) do
+    case Sunna.queue_task(household_id, n) do
+      %{task: task} -> [task]
+      nil -> []
+    end
+  end
+
+  defp unread?(by_task, task),
+    do: Enum.any?(Map.get(by_task, task.number, []), &(&1.unread > 0))
+
+  defp unread_total(row), do: row.thread.unread + Enum.sum(Enum.map(row.doc_threads, & &1.unread))
+
+  defp task_row(household_id, task, threads) do
+    {own, docs} = Enum.split_with(threads, &(&1.thread_kind == "task"))
+
+    %{
+      number: task.number,
+      title: task.title,
+      project: task.project,
+      owner: task.owner,
+      members: members(household_id, task),
+      thread: List.first(own) || unopened(task),
+      doc_threads:
+        docs
+        |> Enum.sort_by(&(&1.last_at || ""), :desc)
+        |> Enum.map(&Map.delete(&1, :task))
+    }
+    |> Map.update!(:thread, &Map.delete(&1, :task))
+  end
+
+  # Who works on the task: its owner and every activity's assignee.
+  defp members(household_id, task) do
+    assignees =
+      case Sunna.queue_task(household_id, task.number) do
+        %{layers: layers} -> layers |> List.flatten() |> Enum.map(& &1.assignee)
+        nil -> []
+      end
+
+    [task.owner | assignees] |> Enum.reject(&is_nil/1) |> Enum.uniq()
+  end
+
+  # A task opened before threads had kinds, whose thread no word has
+  # opened yet: its path, empty; the first reply there opens it.
+  defp unopened(task),
+    do: %{
+      path: TaskThreads.path(task.number),
+      title: "Task ##{task.number}: #{task.title}",
+      thread_kind: "task",
+      doc: nil,
+      replies: 0,
+      last_at: nil,
+      unread: 0,
+      seen: nil,
+      task: task.number
+    }
+
+  defp summary(s, unread),
+    do: %{
+      path: s.path,
+      title: s.title,
+      thread_kind: s.thread_kind,
+      doc: s.doc,
+      replies: s.replies,
+      last_at: s.last_reply_at || s.posted_at,
+      unread: Map.get(unread.threads, s.path, 0),
+      seen: seen(Map.get(unread.seen, s.path)),
+      task: s.task
+    }
+
+  defp seen(nil), do: nil
+  defp seen(at), do: Files.iso(at)
+
+  @doc false
+  # Every thread on a household document (seshat#129), each with its
+  # kind and its task: the house document thread and each task's work
+  # document thread on it, by path.
+  def doc_threads(%Actor{} = actor, path) do
+    with {:ok, w} <- Core.workspace(actor),
+         {:ok, view} <- Files.view(w) do
+      {:ok,
+       view
+       |> Files.discussed(path)
+       |> Enum.sort_by(& &1.path)
+       |> Enum.map(&Map.take(&1, [:path, :title, :thread_kind, :task]))}
+    end
+  end
+end
