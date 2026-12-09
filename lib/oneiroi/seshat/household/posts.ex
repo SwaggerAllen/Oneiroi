@@ -16,14 +16,19 @@ defmodule Oneiroi.Seshat.Household.Posts do
   alias Oneiroi.Seshat.Household.Gate
   alias Oneiroi.Seshat.Household.Mentions
   alias Oneiroi.Seshat.Household.Replies
+  alias Oneiroi.Seshat.Household.TaskThreads
   alias Oneiroi.Seshat.Kinds
   alias Oneiroi.Seshat.Workspace
+  alias Oneiroi.Sunna
 
   @trunk "trunk.md"
 
   @doc false
   # `space:` names the workspace (seshat#114): the house, the default, or
-  # `{:succession, id}`.
+  # `{:succession, id}`. `origin: :work` says a resident posts from a
+  # work session, whose post starts no round in a house thread
+  # (seshat#132). `task` with `doc` posts in that task's work document
+  # thread on the document (seshat#129), opening it the first time.
   def post(%Actor{} = actor, attrs, opts \\ []) when is_map(attrs) do
     attrs = Map.new(attrs, fn {k, v} -> {to_string(k), v} end)
 
@@ -35,11 +40,11 @@ defmodule Oneiroi.Seshat.Household.Posts do
         # A document has one thread in the house (seshat#109): a post on
         # one that has it is a reply there, or, with no words, the thread.
         {"thread", doc} when is_binary(doc) ->
-          doc_post(actor, w, view, attrs, Documents.doc_thread(view, doc))
+          on_doc(actor, w, view, {doc, attrs}, opts)
 
         {"thread", _none} ->
           post_thread(actor, w, view, attrs)
-          |> Replies.rounds_after(w, actor, attrs)
+          |> Replies.rounds_after(w, actor, attrs, opts)
           |> Mentions.mentioned(w, actor, attrs, nil)
 
         _document ->
@@ -48,13 +53,71 @@ defmodule Oneiroi.Seshat.Household.Posts do
     end
   end
 
-  defp doc_post(actor, w, view, attrs, nil) do
+  # The thread on a document a post answers or opens: the task's work
+  # document thread when `task` names one (seshat#129), else the house's.
+  defp on_doc(actor, w, view, {doc, attrs}, opts) do
+    with {:ok, task} <- task_context(w, attrs["task"]) do
+      attrs = Map.put(attrs, "task", task)
+      doc_post(actor, w, view, attrs, Documents.doc_thread(view, doc, task), opts)
+    end
+  end
+
+  # A house document thread: the house's rounds and mentions. A work
+  # document thread: none of either (seshat#132, #133), a link line in
+  # its task's thread for the words posted (seshat#130), and who it wakes
+  # is sunna#189's.
+  defp doc_post(actor, w, view, %{"task" => nil} = attrs, nil, opts) do
     Documents.post_doc_thread(actor, w, view, attrs)
-    |> Replies.rounds_after(w, actor, attrs)
+    |> Replies.rounds_after(w, actor, attrs, opts)
     |> Mentions.mentioned(w, actor, attrs, nil)
   end
 
-  defp doc_post(actor, w, _view, attrs, t), do: on_existing(actor, w, t, attrs)
+  defp doc_post(actor, w, view, %{"task" => task} = attrs, nil, _opts) do
+    with {:ok, posted} <- Documents.post_doc_thread(actor, w, view, attrs) do
+      text = to_string(attrs["content"] || "")
+
+      _ =
+        if String.trim(text) != "",
+          do:
+            TaskThreads.link(w.id, task, %{
+              thread: posted.path,
+              reply: 0,
+              doc: posted.doc,
+              author: Core.author(w, actor).name,
+              text: text
+            })
+
+      _ = TaskThreads.post_wakes(w.id, posted.path, actor)
+      {:ok, Mentions.task_note(posted, w, actor, attrs)}
+    end
+  end
+
+  defp doc_post(actor, w, _view, attrs, t, opts), do: on_existing(actor, w, t, attrs, opts)
+
+  # The task a document post is for (seshat#129): one of the house's
+  # queue, named by its number. A succession's workspace has no task
+  # threads.
+  defp task_context(_w, nil), do: {:ok, nil}
+
+  defp task_context(%Workspace{kind: :household} = w, task) do
+    with n when is_integer(n) <- Files.integer(task) || parsed(task),
+         %{} <- Sunna.queue_task(w.id, n) do
+      {:ok, n}
+    else
+      _unknown ->
+        {:error, Error.new(:seshat_household_invalid, :seshat_household_post_task_unknown)}
+    end
+  end
+
+  defp task_context(_w, _task),
+    do: {:error, Error.new(:seshat_workspace_off, :seshat_workspace_no_task_threads)}
+
+  defp parsed(task) do
+    case Integer.parse(to_string(task)) do
+      {n, ""} when n > 0 -> n
+      _other -> nil
+    end
+  end
 
   # A ballot is the house's (seshat#63); a succession's workspace runs
   # none (seshat#114).
@@ -66,15 +129,21 @@ defmodule Oneiroi.Seshat.Household.Posts do
       else: {:error, Error.new(:seshat_workspace_off, :seshat_workspace_no_ballots)}
   end
 
-  defp on_existing(actor, w, t, attrs) do
+  defp on_existing(actor, w, t, attrs, opts) do
     text = to_string(attrs["content"] || "")
 
     if String.trim(text) == "" do
       {:ok, Map.merge(t, %{existing: true, ballot: nil})}
     else
       with {:ok, r} <-
-             Replies.reply(actor, t.path, %{"content" => text}, space: Workspace.space(w)),
-           do: {:ok, Map.merge(t, %{existing: true, reply: r.number, ballot: nil})}
+             Replies.reply(actor, t.path, %{"content" => text},
+               space: Workspace.space(w),
+               origin: Keyword.get(opts, :origin)
+             ),
+           do:
+             {:ok,
+              Map.merge(t, Map.take(r, [:note]))
+              |> Map.merge(%{existing: true, reply: r.number, ballot: nil})}
     end
   end
 

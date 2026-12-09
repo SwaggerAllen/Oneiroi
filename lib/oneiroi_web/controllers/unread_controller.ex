@@ -38,12 +38,19 @@ defmodule OneiroiWeb.UnreadController do
         {:error, _} -> nil
       end
 
-    json(conn, %{residents: residents, house: house})
+    # Work's threads, apart from the house's (seshat#128).
+    work =
+      case Seshat.household_work_unread(actor) do
+        {:ok, w} -> w
+        {:error, _} -> nil
+      end
+
+    json(conn, %{residents: residents, house: house, work: work})
   end
 
   operation(:mark,
     summary:
-      "Mark read up to an instant (gaia#58): subject `house` with a thread, or a resident's id for her Oneiroi chat",
+      "Mark read up to an instant (gaia#58): subject `house` with a thread, `work:<household>` with a thread of Work's (seshat#128), or a resident's id for her Oneiroi chat",
     request_body:
       {"the mark", "application/json",
        %Schema{
@@ -72,6 +79,14 @@ defmodule OneiroiWeb.UnreadController do
 
   defp mark("house", thread, at, _account_id, actor),
     do: Seshat.household_mark_seen(actor, thread, at)
+
+  # Work's threads, a subject of their own (seshat#128): the caller's own
+  # household's alone.
+  defp mark("work:" <> household_id, thread, at, _account_id, actor) do
+    if Gaia.household_of(actor) == household_id,
+      do: Seshat.household_mark_seen(actor, thread, at, :work),
+      else: {:error, Gaia.Error.new(:gaia_seen_invalid, :gaia_web_unread_mark_work_household)}
+  end
 
   defp mark(resident_id, _thread, at, account_id, actor) when is_binary(resident_id) do
     with true <- Enum.any?(AgathosDaimon.for_witness(account_id), &(&1.id == resident_id)),

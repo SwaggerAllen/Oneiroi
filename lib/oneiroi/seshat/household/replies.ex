@@ -19,6 +19,7 @@ defmodule Oneiroi.Seshat.Household.Replies do
   alias Oneiroi.Seshat.Household.Gate
   alias Oneiroi.Seshat.Household.Mentions
   alias Oneiroi.Seshat.Household.StepThreads
+  alias Oneiroi.Seshat.Household.TaskThreads
   alias Oneiroi.Seshat.Household.Wakes
   alias Oneiroi.Seshat.HouseholdRounds
   alias Oneiroi.Seshat.Workspace
@@ -32,7 +33,8 @@ defmodule Oneiroi.Seshat.Household.Replies do
   # `{:succession, id}`, where the house's rounds and single turns run and
   # nothing else of its machinery (seshat#121). `to` (a resident's id)
   # sends the reply to her alone: a single turn, where the space runs them
-  # (seshat#124).
+  # (seshat#124). `origin: :work`: a resident's reply from a work session,
+  # which starts no round (seshat#132).
   def reply(%Actor{} = actor, thread_name, attrs, opts \\ []) when is_map(attrs) do
     attrs = Map.new(attrs, fn {k, v} -> {to_string(k), v} end)
     text = to_string(attrs["content"] || "")
@@ -48,6 +50,7 @@ defmodule Oneiroi.Seshat.Household.Replies do
          :ok <- HouseholdRounds.writable(w, thread),
          :ok <- if(to, do: HouseholdRounds.direct_check(w, thread, to), else: :ok),
          :ok <- step_thread(w, thread),
+         :ok <- task_thread(w, thread),
          {:ok, view} <- Core.provision(w),
          {:ok, t} <- Files.load_thread(view, thread),
          :ok <- cast(w, thread, vote, actor),
@@ -58,15 +61,21 @@ defmodule Oneiroi.Seshat.Household.Replies do
              write_reply(actor, w, view, {thread, t}, by, reply)
            end) do
       {rounds, written} = Map.pop(written, :rounds, :none)
+      house? = Files.house?(t)
 
       _ =
         with {:write, spent} <- rounds,
+             true <- house?,
              true <- Workspace.runs?(w, :rounds),
              true <- HouseholdRounds.on?(household_id),
-             do: after_reply(w, thread, actor, spent, {text, to})
+             do: after_reply(w, thread, actor, spent, {text, to}, Keyword.get(opts, :origin))
 
       _ = waive_term(household_id, thread, vote)
-      if Workspace.runs?(w, :watch), do: poke(household_id, thread, t, written, by, actor)
+
+      if Workspace.runs?(w, :watch) and house?,
+        do: poke(household_id, thread, t, written, by, actor)
+
+      written = if house?, do: written, else: work_post(w, actor, {thread, t}, written, by, attrs)
 
       _ =
         if Workspace.runs?(w, :checkins),
@@ -74,7 +83,7 @@ defmodule Oneiroi.Seshat.Household.Replies do
 
       _ =
         Mentions.mentioned(
-          {:ok, %{path: thread, title: t.trunk.meta["title"]}},
+          {:ok, %{path: thread, title: t.trunk.meta["title"], thread_kind: Files.thread_kind(t)}},
           w,
           actor,
           attrs,
@@ -86,12 +95,17 @@ defmodule Oneiroi.Seshat.Household.Replies do
   end
 
   # Sent to one: her single turn, and no round starts (seshat#124).
-  defp after_reply(w, thread, _actor, spent, {_text, to}) when is_binary(to) do
+  defp after_reply(w, thread, _actor, spent, {_text, to}, _origin) when is_binary(to) do
     HouseholdRounds.wake_issued(w.id, spent)
     HouseholdRounds.direct(w, thread, to)
   end
 
-  defp after_reply(w, thread, actor, spent, {text, nil}) do
+  # From a work session no round starts (seshat#132); a turn her reply
+  # spent still moves its round on.
+  defp after_reply(w, _thread, _actor, spent, _words, :work),
+    do: HouseholdRounds.wake_issued(w.id, spent)
+
+  defp after_reply(w, thread, actor, spent, {text, nil}, _origin) do
     first =
       if Workspace.runs?(w, :mentions),
         do: Mentions.first_in(w.id, text, actor, thread),
@@ -108,12 +122,54 @@ defmodule Oneiroi.Seshat.Household.Replies do
 
   defp step_thread(_w, _thread), do: :ok
 
+  # A house queue task's thread is opened by its first word, when the
+  # task's opening has not opened it yet (seshat#128).
+  defp task_thread(%Workspace{kind: :household} = w, thread) do
+    case TaskThreads.task_of(thread) do
+      nil ->
+        :ok
+
+      n ->
+        case TaskThreads.open(w.id, n) do
+          {:error, _} = failed -> failed
+          _opened_or_none -> :ok
+        end
+    end
+  end
+
+  defp task_thread(_w, _thread), do: :ok
+
+  # A person's words in a task's thread or a work document thread
+  # (seshat#130, #133): a work document thread's adds its link line to the
+  # task's thread; a mention in either is plain text, and the answer says
+  # how to ask; who it wakes is sunna#189's.
+  defp work_post(w, actor, {thread, t}, written, by, attrs) do
+    text = to_string(attrs["content"] || "")
+
+    _ =
+      if Files.thread_kind(t) == "work_doc" and String.trim(text) != "" and
+           is_nil(Files.blank(attrs["vote"])),
+         do:
+           TaskThreads.link(w.id, Files.thread_task(t), %{
+             thread: thread,
+             reply: written.number,
+             doc: t.trunk.meta["doc"],
+             author: by.name,
+             text: text
+           })
+
+    _ = TaskThreads.post_wakes(w.id, thread, actor)
+    Mentions.task_note(written, w, actor, attrs)
+  end
+
   defp write_reply(actor, w, view, {thread, t}, by, {text, vote, in_reply_to, to}) do
     # A vote is governance, never a post (seshat#67, #68): it waits on no
     # turn and spends no quota. A resident's answer to a house check-in is
     # the check-in's, not the beats' (seshat#75): her first reply there
     # waits on no turn either. Anything else goes through the beats.
-    exempt? = vote != nil or Wakes.checkin_answer?(actor, t)
+    # A task's threads run no beats and no rounds (seshat#132): no
+    # window, no quota, no token.
+    exempt? = vote != nil or Wakes.checkin_answer?(actor, t) or not Files.house?(t)
 
     with :ok <- if(exempt?, do: :ok, else: Gate.gate(actor, w, view, thread, :post)),
          {:ok, spent} <- reply_token(exempt?, actor, w, thread),
@@ -137,10 +193,16 @@ defmodule Oneiroi.Seshat.Household.Replies do
   # After a write, the thread's rounds start (or again, stopped) and every
   # turn issued is woken (seshat#89); nothing under the beats.
   # Its workspace's: a succession's runs no house rounds (seshat#114).
-  def rounds_after({:ok, %{path: thread}} = ok, %Workspace{} = w, actor, attrs) do
+  # A house round starts only from a person (seshat#132): never from a
+  # resident's work session, never in a task's threads.
+  def rounds_after(posted, w, actor, attrs, opts \\ [])
+
+  def rounds_after({:ok, %{path: thread} = posted} = ok, %Workspace{} = w, actor, attrs, opts) do
     household_id = w.id
 
-    if Workspace.runs?(w, :rounds) and HouseholdRounds.on?(household_id) do
+    if Workspace.runs?(w, :rounds) and HouseholdRounds.on?(household_id) and
+         Map.get(posted, :thread_kind, "house") == "house" and
+         Keyword.get(opts, :origin) != :work do
       text = "#{attrs["title"]}\n#{attrs["content"]}"
 
       first =
@@ -154,7 +216,7 @@ defmodule Oneiroi.Seshat.Household.Replies do
     ok
   end
 
-  def rounds_after(other, _w, _actor, _attrs), do: other
+  def rounds_after(other, _w, _actor, _attrs, _opts), do: other
 
   defp append_reply(actor, _household_id, view, {thread, t}, by, {text, vote, in_reply_to, to}) do
     number = Files.next_reply(view, thread)

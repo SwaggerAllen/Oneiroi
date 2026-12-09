@@ -7,6 +7,13 @@ defmodule Oneiroi.Seshat.Handlers.QueueIndex do
   `Oneiroi.Seshat.QueueIndexWorker` for a render a moment later, by
   which time the projection has the change; a burst of moves on one task
   is one render.
+
+  It also keeps each house queue task's one thread (seshat#128, #131):
+  opened on the task's opening, and the platform's line for a pin change
+  (a promotion repointing, a slot filled, a pull request attached), a
+  review's decision and a merge, each keyed by its event's number so a
+  replay writes it once. A succession's queue has no task threads; its
+  jobs write nothing.
   """
   use Oneiroi.Handler,
     application: Oneiroi.Commanded,
@@ -16,6 +23,7 @@ defmodule Oneiroi.Seshat.Handlers.QueueIndex do
   alias Oneiroi.Apsu.Jobs
   alias Oneiroi.Seshat.QueueIndexWorker
   alias Oneiroi.Seshat.ReviewThreadWorker
+  alias Oneiroi.Seshat.TaskThreadWorker
 
   @impl Commanded.Event.Handler
   def init(config) do
@@ -23,7 +31,8 @@ defmodule Oneiroi.Seshat.Handlers.QueueIndex do
     {:ok, config}
   end
 
-  # A review's decision goes into its document's thread too (seshat#110).
+  # A review's decision goes into its task's thread (seshat#131; a
+  # succession's queue, its document's thread, seshat#110).
   @impl Commanded.Event.Handler
   def handle(%Oneiroi.Sunna.Events.Queue.ReviewDecided{} = e, metadata) do
     Jobs.enqueue(ReviewThreadWorker, %{
@@ -34,13 +43,76 @@ defmodule Oneiroi.Seshat.Handlers.QueueIndex do
       "pin" => e.pin,
       "note" => e.note,
       "actor_kind" => to_string(field(e.actor, :kind)),
-      "actor_id" => field(e.actor, :id)
+      "actor_id" => field(e.actor, :id),
+      "event" => metadata[:event_number]
     })
 
     index(e, metadata)
   end
 
-  def handle(event, metadata), do: index(event, metadata)
+  def handle(%Oneiroi.Sunna.Events.Queue.TaskOpened{} = e, metadata) do
+    # A moment later, by which time the projection has the task's row.
+    Jobs.enqueue(
+      TaskThreadWorker,
+      %{"op" => "open", "household_id" => e.id, "task" => e.number},
+      schedule_in: 2
+    )
+
+    index(e, metadata)
+  end
+
+  def handle(event, metadata) do
+    case line(event) do
+      nil ->
+        :ok
+
+      text ->
+        Jobs.enqueue(
+          TaskThreadWorker,
+          %{
+            "op" => "line",
+            "household_id" => event.id,
+            "task" => event.task,
+            "key" => "event:#{metadata[:event_number]}",
+            "text" => text
+          },
+          schedule_in: 2
+        )
+    end
+
+    index(event, metadata)
+  end
+
+  # The platform's line for a task's pin change or merge (seshat#131).
+  defp line(%Oneiroi.Sunna.Events.Queue.ArtifactRepointed{} = e),
+    do: "Pin changed: #{e.act}'s promotion moved #{acts(e.acts)} from #{e.from} to #{e.to}."
+
+  defp line(%Oneiroi.Sunna.Events.Queue.SlotFilled{} = e),
+    do: "Pin changed: the #{e.slot} slot is filled with #{e.artifact}."
+
+  defp line(%Oneiroi.Sunna.Events.Queue.PrAttached{} = e),
+    do: "Pin changed: #{e.act} now names #{e.to}#{was(e.from)}#{at(e.pin)}."
+
+  defp line(%Oneiroi.Sunna.Events.Queue.MergedByPlatform{} = e),
+    do: "Merged by the platform: #{e.pr} at #{short(e.sha)}, for #{e.act}. #{e.gate}"
+
+  defp line(%Oneiroi.Sunna.Events.Queue.MergeSettled{} = e),
+    do: "Merged: #{e.act}'s pull request at #{short(e.sha)}."
+
+  defp line(_event), do: nil
+
+  defp acts([]), do: "no step"
+  defp acts(acts) when is_list(acts), do: Enum.join(acts, ", ")
+  defp acts(_none), do: "no step"
+
+  defp was(nil), do: ""
+  defp was(from), do: " (was #{from})"
+
+  defp at(nil), do: ""
+  defp at(pin), do: ", at #{short(pin)}"
+
+  defp short(nil), do: "an unknown head"
+  defp short(sha), do: String.slice(to_string(sha), 0, 12)
 
   defp index(%{__struct__: module, id: household_id} = event, _metadata) do
     case {queue_event?(module), task_of(event)} do

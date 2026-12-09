@@ -13,7 +13,11 @@ defmodule OneiroiWeb.DocumentContextJSON do
   @doc "The named schemas this module's shapes are, for the document's `components`."
   @spec schemas() :: %{String.t() => Schema.t()}
   def schemas do
-    %{"DocumentContext" => context(), "DocThreadSummary" => thread_summary()}
+    %{
+      "DocumentContext" => context(),
+      "DocThreadSummary" => thread_summary(),
+      "DocThreadKind" => thread_kind()
+    }
   end
 
   defp context do
@@ -23,7 +27,7 @@ defmodule OneiroiWeb.DocumentContextJSON do
         "Around one document (seshat#109, sunna#91): its thread in her own threads (mine) and in the house, the tasks it belongs to, and the review of it open for the caller.",
       type: :object,
       additionalProperties: false,
-      required: ~w(citation revision resident_id mine house tasks review)a,
+      required: ~w(citation revision resident_id mine house threads tasks review)a,
       properties: %{
         citation: %Schema{
           type: :string,
@@ -38,6 +42,12 @@ defmodule OneiroiWeb.DocumentContextJSON do
         resident_id: %Schema{type: :string, nullable: true},
         mine: nullable_ref("DocThreadSummary"),
         house: nullable_ref("DocThreadSummary"),
+        threads: %Schema{
+          type: :array,
+          items: ref("DocThreadKind"),
+          description:
+            "every thread on it in the house (seshat#129): the house document thread and each task's work document thread"
+        },
         tasks: %Schema{type: :array, items: ref("QueueTaskRef")},
         review: nullable_ref("QueueCard")
       }
@@ -57,6 +67,23 @@ defmodule OneiroiWeb.DocumentContextJSON do
         title: %Schema{type: :string, nullable: true},
         doc: %Schema{type: :string},
         replies: %Schema{type: :integer, description: "her own thread's alone"}
+      }
+    }
+  end
+
+  defp thread_kind do
+    %Schema{
+      title: "DocThreadKind",
+      description:
+        "A thread on a document in the house, with its kind (seshat#129): House, or Work with its task.",
+      type: :object,
+      additionalProperties: false,
+      required: [:path, :title, :thread_kind, :task],
+      properties: %{
+        path: %Schema{type: :string},
+        title: %Schema{type: :string, nullable: true},
+        thread_kind: %Schema{type: :string, enum: ["house", "work_doc"]},
+        task: %Schema{type: :integer, nullable: true}
       }
     }
   end
