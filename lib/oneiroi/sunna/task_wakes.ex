@@ -94,12 +94,7 @@ defmodule Oneiroi.Sunna.TaskWakes do
 
   @doc "sunna#191's first group of these cards (`QueueReads.activities/2`'s)."
   @spec first_group([map()]) :: [map()]
-  def first_group(cards) do
-    Enum.reject(cards, fn c ->
-      c.view not in ["ready", "active"] or c.task_waits != [] or
-        Map.get(c, :awaiting_merge) == true or Map.get(c, :awaiting_release) == true
-    end)
-  end
+  def first_group(cards), do: Enum.filter(cards, &QueueReads.now?/1)
 
   @doc "A step's holder as a member (sunna#188): her Claude Code's is hers; nil for nobody yet."
   @spec member_of(String.t() | nil) :: String.t() | nil

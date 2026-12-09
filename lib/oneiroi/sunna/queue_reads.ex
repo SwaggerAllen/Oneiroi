@@ -800,10 +800,11 @@ defmodule Oneiroi.Sunna.QueueReads do
         do: Map.put(c, :until, until(c))
   end
 
-  defp now?(%{awaiting_merge: true}), do: false
-  defp now?(%{awaiting_release: true}), do: false
-  defp now?(%{view: "ready", task_waits: [_ | _]}), do: false
-  defp now?(%{view: view}), do: view in ["ready", "active"]
+  @doc "Whether a card is in sunna#191's first group: the one test the waiting view, the bell and a post's wake all read."
+  def now?(%{awaiting_merge: true}), do: false
+  def now?(%{awaiting_release: true}), do: false
+  def now?(%{view: "ready", task_waits: [_ | _]}), do: false
+  def now?(%{view: view}), do: view in ["ready", "active"]
 
   defp until(%{task_waits: [_ | _] = on, view: view}) when view in ["ready", "waiting"],
     do: Enum.map_join(on, " and ", &"task ##{&1.number} is complete") <> " (sunna#144)"

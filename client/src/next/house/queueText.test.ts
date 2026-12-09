@@ -371,7 +371,7 @@ describe("her line's live runs (sunna#169)", () => {
   });
 
   it('reads the runs a stop paused from the bell entry, or none from an older server', () => {
-    const entry = { kind: 'work_stopped' as const, ref: '27.2', since: '2026-12-06T11:00:00Z', screen: 'queue' as const, long: false, about: { task: 27, act: '27.2' } };
+    const entry = { kind: 'work_stopped' as const, ref: '27.2', since: '2026-12-06T11:00:00Z', screen: 'queue' as const, long: false, counted: true, about: { task: 27, act: '27.2' } };
     expect(pausedRuns(entry)).toEqual([]);
     const runs = [{ task: 23, act: '23.4', title: 'Work · #23' }, { task: 27, act: '27.1', title: 'Work · #27' }];
     expect(pausedRuns({ ...entry, about: { ...entry.about, runs } as typeof entry.about })).toEqual(runs);

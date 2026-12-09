@@ -75,7 +75,10 @@ defmodule Oneiroi.Seshat.Household.Replies do
       if Workspace.runs?(w, :watch) and house?,
         do: poke(household_id, thread, t, written, by, actor)
 
-      written = if house?, do: written, else: work_post(w, actor, {thread, t}, written, by, attrs)
+      written =
+        if house?,
+          do: written,
+          else: work_post(w, actor, {thread, t}, written, {by, Keyword.get(opts, :origin)}, attrs)
 
       _ =
         if Workspace.runs?(w, :checkins),
@@ -143,7 +146,7 @@ defmodule Oneiroi.Seshat.Household.Replies do
   # (seshat#130, #133): a work document thread's adds its link line to the
   # task's thread; a mention in either is plain text, and the answer says
   # how to ask; who it wakes is sunna#189's.
-  defp work_post(w, actor, {thread, t}, written, by, attrs) do
+  defp work_post(w, actor, {thread, t}, written, {by, origin}, attrs) do
     text = to_string(attrs["content"] || "")
 
     _ =
@@ -158,7 +161,15 @@ defmodule Oneiroi.Seshat.Household.Replies do
              text: text
            })
 
-    _ = TaskThreads.post_wakes(w.id, thread, actor)
+    _ =
+      TaskThreads.post_wakes(
+        w.id,
+        Files.thread_task(t),
+        %{thread: thread, reply: written.number},
+        actor,
+        origin
+      )
+
     Mentions.task_note(written, w, actor, attrs)
   end
 

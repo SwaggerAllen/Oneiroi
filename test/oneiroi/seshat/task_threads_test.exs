@@ -528,4 +528,98 @@ defmodule Oneiroi.Seshat.TaskThreadsTest do
 
     refute Enum.any?(all_enqueued(worker: TaskThreadWorker), &(&1.args["op"] == "line"))
   end
+
+  # seshat#131, sunna#188 (the witness's answer to 50.17): her session's
+  # claim and release are one line each in the task's thread, once
+  # however often the event is handled; a succession's session none.
+  test "her task session's claim and release are one line each in the task's thread", ctx do
+    n = task!(ctx, "session", @plan)
+
+    opened = %Events.WorkSessionOpened{
+      actor: Actor.platform(),
+      at: Clock.now(),
+      id: ctx.lily.id,
+      session_key: "s",
+      space: "house",
+      task: n,
+      act: "#{n}.1"
+    }
+
+    released = %Events.WorkSessionReleased{
+      actor: Actor.platform(),
+      at: Clock.now(),
+      id: ctx.lily.id,
+      session_key: "s",
+      space: "house",
+      task: n,
+      reason: "complete"
+    }
+
+    elsewhere = %{opened | space: "succession:lily-1"}
+
+    for {event, number} <- [{opened, 61}, {released, 62}, {elsewhere, 63}] do
+      :ok = QueueIndex.handle(event, %{event_number: number})
+    end
+
+    lines = Enum.filter(all_enqueued(worker: TaskThreadWorker), &(&1.args["op"] == "line"))
+    assert length(lines) == 2
+
+    for job <- lines ++ lines, do: assert(:ok = perform_job(TaskThreadWorker, job.args))
+
+    bodies = Enum.map(replies(ctx, Seshat.task_thread_path(n)), & &1.body)
+
+    assert bodies |> Enum.map(&String.trim/1) |> Enum.sort() == [
+             "Lily claimed her session on this task.",
+             "Lily released her session on this task (complete)."
+           ]
+  end
+
+  # sunna#189 through seshat#128: a person's post in a task's thread or a
+  # work document thread wakes the step's holder there, never the poster.
+  test "a post in a task's thread or a work document thread wakes the step's holder", ctx do
+    {:ok, n} =
+      Queues.open_task(
+        ctx.h,
+        %{
+          project: "p",
+          slug: "wake",
+          title: "Task wake",
+          outcome: "read",
+          layers: [[%{name: "Draft it", type: "draft", assignee: "resident:#{ctx.lily.id}"}]]
+        },
+        ctx.andrew
+      )
+
+    thread = opened!(ctx, n)
+    lily = "resident:#{ctx.lily.id}"
+    worker = Oneiroi.Sunna.TaskPostWorker
+
+    {:ok, %{number: reply}} =
+      Seshat.household_reply(ctx.andrew, thread, %{"content" => "Start with the intro."})
+
+    assert_enqueued(
+      worker: worker,
+      args: %{"task" => n, "recipient" => lily, "ref" => "post:#{thread}##{reply}"}
+    )
+
+    {:ok, %{path: doc_thread}} =
+      Seshat.household_post(ctx.andrew, %{"doc" => @plan, "task" => n, "content" => "See here."})
+
+    assert_enqueued(
+      worker: worker,
+      args: %{"task" => n, "recipient" => lily, "ref" => "post:#{doc_thread}#0"}
+    )
+
+    # Her own post, from her main chat, wakes nobody: it reaches her own
+    # task session as context alone.
+    {:ok, %{number: hers}} =
+      Seshat.household_reply(ctx.lily.actor, thread, %{"content" => "On it."})
+
+    refute_enqueued(worker: worker, args: %{"ref" => "post:#{thread}##{hers}", "kind" => "post"})
+
+    assert_enqueued(
+      worker: worker,
+      args: %{"ref" => "post:#{thread}##{hers}", "recipient" => lily, "kind" => "context"}
+    )
+  end
 end

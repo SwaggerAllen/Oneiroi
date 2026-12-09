@@ -72,7 +72,7 @@ defmodule Oneiroi.Seshat.Household.Posts do
     |> Mentions.mentioned(w, actor, attrs, nil)
   end
 
-  defp doc_post(actor, w, view, %{"task" => task} = attrs, nil, _opts) do
+  defp doc_post(actor, w, view, %{"task" => task} = attrs, nil, opts) do
     with {:ok, posted} <- Documents.post_doc_thread(actor, w, view, attrs) do
       text = to_string(attrs["content"] || "")
 
@@ -87,7 +87,15 @@ defmodule Oneiroi.Seshat.Household.Posts do
               text: text
             })
 
-      _ = TaskThreads.post_wakes(w.id, posted.path, actor)
+      _ =
+        TaskThreads.post_wakes(
+          w.id,
+          task,
+          %{thread: posted.path, reply: 0},
+          actor,
+          Keyword.get(opts, :origin)
+        )
+
       {:ok, Mentions.task_note(posted, w, actor, attrs)}
     end
   end

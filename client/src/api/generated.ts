@@ -600,6 +600,8 @@ export interface Message {
   role: string;
   sent_at: string;
   session_key: string;
+  /** the thread its turn is a reply in (kumbukumbu#146), unread there alone: her chat shows it read, minimized to one line; null, or absent outside a conversation's transcript, for a message that is no thread reply */
+  thread?: { reply?: number | null; thread: string; } | null;
   turn_ref: string;
 }
 
@@ -615,11 +617,13 @@ export interface ModelCounts {
 /** One entry of what waits on the witness (spec §5 `needs_you`, brain#65): oldest first from the server, a succession's first, each naming the screen it is decided on. It only shows; `long` is a mark past two days, and nothing more. */
 export interface NeedsYouEntry {
   /** What its kind's source says of it; each key on some kinds alone. */
-  about: { account?: string; act?: string | null; approvable?: boolean; artifact?: string | null; ask?: string | null; by?: string | null; change?: string; conversation?: string | null; dry_run?: boolean; failures?: ({ failed_at: string; session_key: string; turn_ref: string; })[]; household?: string | null; key?: string; kind?: string; merge_gate?: string | null; note?: string | null; page?: string; place?: string | null; platform?: string; project?: string; reason?: string; retry?: string; rings?: boolean; runs?: ({ act: string; task: number | null; title: string; })[]; seeds?: { ground: string; resident: string; witness: string; }; session_key?: string | null; stopped?: ({ act: string | null; by: string | null; task: number | null; title: string; })[]; subject?: string; task?: number | null; task_title?: string; title?: string | null; to?: string; type?: string; what?: string; words?: string; };
-  kind: 'reply_to_approve' | 'reply_to_send' | 'ask' | 'piece_to_review' | 'piece_to_publish' | 'plugin_proposal' | 'kind_gate_proposal' | 'theme_proposal' | 'notifications' | 'provider_credits' | 'turn_failed' | 'contract_to_answer' | 'remote_public' | 'activity' | 'work_stopped' | 'succession_envelope' | 'succession_backup' | 'succession_ready' | 'succession_judge' | 'succession_results' | 'succession_room' | 'succession_question' | 'succession_goodbye' | 'succession_screening_failed' | 'runner';
+  about: { account?: string; act?: string | null; approvable?: boolean; artifact?: string | null; ask?: string | null; by?: string | null; change?: string; conversation?: string | null; dry_run?: boolean; failures?: ({ failed_at: string; session_key: string; turn_ref: string; })[]; household?: string | null; key?: string; kind?: string; line?: string; merge_gate?: string | null; note?: string | null; page?: string; place?: string | null; platform?: string; poster?: string | null; project?: string; reason?: string; reply?: number; retry?: string; rings?: boolean; runs?: ({ act: string; task: number | null; title: string; })[]; seeds?: { ground: string; resident: string; witness: string; }; session_key?: string | null; stopped?: ({ act: string | null; by: string | null; task: number | null; title: string; })[]; subject?: string; task?: number | null; task_title?: string; thread?: string; title?: string | null; to?: string; type?: string; what?: string; words?: string; };
+  /** Whether it counts toward the bell's badge (brain#174): false for a post's or platform line's notice on a task (sunna#189, #190), which is pushed and listed but never counted. */
+  counted: boolean;
+  kind: 'reply_to_approve' | 'reply_to_send' | 'ask' | 'piece_to_review' | 'piece_to_publish' | 'plugin_proposal' | 'kind_gate_proposal' | 'theme_proposal' | 'notifications' | 'provider_credits' | 'turn_failed' | 'contract_to_answer' | 'remote_public' | 'activity' | 'work_stopped' | 'succession_envelope' | 'succession_backup' | 'succession_ready' | 'succession_judge' | 'succession_results' | 'succession_room' | 'succession_question' | 'succession_goodbye' | 'succession_screening_failed' | 'runner' | 'task_post';
   long: boolean;
   ref: number | string;
-  screen: 'inbox' | 'agreement' | 'kinds' | 'theme' | 'settings' | 'chat' | 'queue' | 'succession';
+  screen: 'inbox' | 'agreement' | 'kinds' | 'theme' | 'settings' | 'chat' | 'queue' | 'succession' | 'work';
   /** The house queue's backlog section (brain#161), in the queue's own order after the time-sorted entries; null for those. */
   section?: 'backlog' | null;
   since: string;

@@ -518,7 +518,7 @@ defmodule Oneiroi.Sunna do
   @spec task_post_wake(String.t(), pos_integer(), %{
           required(:poster) => Oneiroi.Actor.t() | String.t(),
           required(:thread) => String.t(),
-          required(:reply) => pos_integer(),
+          required(:reply) => non_neg_integer(),
           optional(:origin) => String.t()
         }) :: {:ok, [String.t()]}
   defexport(task_post_wake(household_id, task, post),

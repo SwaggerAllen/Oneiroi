@@ -61,6 +61,15 @@ defmodule Oneiroi.Seshat.Handlers.QueueIndex do
     index(e, metadata)
   end
 
+  # Her task session's claim and release (sunna#188): one receipt each in
+  # the house task's thread, keyed by its event's number; a succession's
+  # queue has no task threads. Her runs write nothing there.
+  def handle(%Oneiroi.Sunna.Events.WorkSessionOpened{space: "house"} = e, metadata),
+    do: session_line(e, "claimed her session on this task", metadata)
+
+  def handle(%Oneiroi.Sunna.Events.WorkSessionReleased{space: "house"} = e, metadata),
+    do: session_line(e, "released her session on this task (#{e.reason})", metadata)
+
   def handle(event, metadata) do
     case line(event) do
       nil ->
@@ -81,6 +90,25 @@ defmodule Oneiroi.Seshat.Handlers.QueueIndex do
     end
 
     index(event, metadata)
+  end
+
+  defp session_line(e, words, metadata) do
+    with %{id: household_id} <- Oneiroi.Gaia.resident_household(e.id),
+         {:ok, %{name: name}} <- Oneiroi.AgathosDaimon.fetch(e.id) do
+      Jobs.enqueue(
+        TaskThreadWorker,
+        %{
+          "op" => "line",
+          "household_id" => household_id,
+          "task" => e.task,
+          "key" => "event:#{metadata[:event_number]}",
+          "text" => "#{name} #{words}."
+        },
+        schedule_in: 2
+      )
+    end
+
+    :ok
   end
 
   # The platform's line for a task's pin change or merge (seshat#131).

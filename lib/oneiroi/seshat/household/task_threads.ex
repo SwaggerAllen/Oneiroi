@@ -173,11 +173,31 @@ defmodule Oneiroi.Seshat.Household.TaskThreads do
 
   @doc """
   Who a person's post in a task's thread or a work document thread
-  wakes: sunna#189's, not decided yet. A seam that wakes nobody until
-  it is; the post itself is written and counted unread under Work.
+  wakes (sunna#189): Sunna's, handed the post. `origin` is where it was
+  written: `:work` a resident's task session, any other resident's post
+  her main chat, a person's the composer. `:none` for a thread no task
+  owns.
   """
-  @spec post_wakes(String.t(), String.t(), Oneiroi.Actor.t()) :: :ok
-  def post_wakes(_household_id, _thread, _actor), do: :ok
+  @spec post_wakes(String.t(), pos_integer() | nil, map(), Oneiroi.Actor.t(), atom() | nil) ::
+          :ok | :none
+  def post_wakes(household_id, task, %{thread: thread, reply: reply}, actor, origin)
+      when is_integer(task) do
+    {:ok, _woken} =
+      Sunna.task_post_wake(household_id, task, %{
+        poster: actor,
+        thread: thread,
+        reply: reply,
+        origin: origin_of(actor, origin)
+      })
+
+    :ok
+  end
+
+  def post_wakes(_household_id, _task, _post, _actor, _origin), do: :none
+
+  defp origin_of(%{kind: :resident}, :work), do: "session"
+  defp origin_of(%{kind: :resident}, _origin), do: "chat"
+  defp origin_of(_actor, _origin), do: "composer"
 
   @doc """
   The tasks whose thread a line about a house document goes in

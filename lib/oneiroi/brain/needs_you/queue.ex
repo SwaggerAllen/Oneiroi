@@ -11,9 +11,8 @@ defmodule Oneiroi.Brain.NeedsYou.Queue do
   later layer is never listed, counted or pushed.
 
   The first group is read here from the queue's activities
-  (`Sunna.queue_first_group/1`); the waiting view's own `now` group
-  (sunna#191) is the same set, and this reads it once that read is the
-  queue's one.
+  (`Sunna.queue_first_group/1`), by the same test as the waiting view's
+  `now` group (sunna#191), `QueueReads.now?/1`.
 
   The section is the house's: the same on every resident's bell in the
   household. A step rings once (brain#112): `about.rings` is true on the

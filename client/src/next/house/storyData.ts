@@ -516,7 +516,7 @@ export const stoppedTwo: NeedsYouEntry = {
   ref: '3.1',
   since: '2026-11-29T11:50:00Z',
   screen: 'queue',
-  long: false,
+  long: false, counted: true,
   about: {
     task: 3,
     act: '3.1',

@@ -19,6 +19,7 @@ defmodule Oneiroi.Seshat.Household.Documents do
   alias Oneiroi.Seshat.Household.Files
   alias Oneiroi.Seshat.Household.Gate
   alias Oneiroi.Seshat.Household.TaskThreads
+  alias Oneiroi.Sunna
   alias Oneiroi.Seshat.Kinds
   alias Oneiroi.Seshat.Workspace
   alias Oneiroi.SimaQian.Repos
@@ -192,8 +193,11 @@ defmodule Oneiroi.Seshat.Household.Documents do
   def draft_changed(%Workspace{kind: :household} = w, path, from, to) do
     text = "Draft changed on #{path}: #{Files.short(from || "")} → #{Files.short(to)}."
 
-    for n <- TaskThreads.working_on(w, path),
-        do: TaskThreads.line(w.id, n, "draft:#{path}@#{to}", text)
+    # Its undecided reviews are told too, once each (sunna#190).
+    for n <- TaskThreads.working_on(w, path) do
+      _ = TaskThreads.line(w.id, n, "draft:#{path}@#{to}", text)
+      Sunna.task_draft_changed(w.id, n, w.cite_prefix <> "doc/" <> path, to)
+    end
 
     :ok
   end
