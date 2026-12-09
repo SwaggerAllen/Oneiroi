@@ -1161,8 +1161,18 @@ defmodule Oneiroi.Sunna.WorkLineTest do
       left: "plenty"
     }
 
+  # The work fixture's lines frozen at an older version (sima-qian#50): its
+  # type and version, and the version and data fields its upcaster gives
+  # it. A quiet hold recorded before sunna#186 reads as a hold of quiet
+  # hours alone.
+  @upcast %{
+    {"Oneiroi.Sunna.Events.QuietHoldOpened", 1} => {2, %{holds: ["quiet"]}},
+    {"Oneiroi.Sunna.Events.QuietHoldMoved", 1} => {2, %{holds: ["quiet"]}}
+  }
+
   # sunna#169: a stream written before run ids replays as the one run of
-  # N = 1, its run id its key, nothing parked.
+  # N = 1, its run id its key, nothing parked. sunna#186: its version 1
+  # quiet holds fold as they did, the hold's numbers unchanged.
   test "a work stream written before run ids replays as one run whose id is its key", ctx do
     test_pid = self()
     handler = "work-replay-parked-#{System.unique_integer([:positive])}"
@@ -1190,20 +1200,40 @@ defmodule Oneiroi.Sunna.WorkLineTest do
         |> Jason.decode!()
       end)
 
-    # Written at the shapes of before: a start of version 1, an end of 3.
+    # Written at the shapes of before: a start of version 1, an end of 3,
+    # and a quiet hold's opening and move of version 1 (sunna#186).
     assert Enum.any?(lines, &(&1["type"] =~ "ActivityRunStarted" and &1["version"] == 1))
     assert Enum.any?(lines, &(&1["type"] =~ "ActivityRunEnded" and &1["version"] == 3))
 
+    for {type, version} <- Map.keys(@upcast) do
+      assert Enum.any?(lines, &(&1["type"] == type and &1["version"] == version)),
+             "the work fixture carries no #{type} v#{version}"
+    end
+
     # Each decoded as the store decodes it, and upcast to today's version.
     events =
-      for %{"type" => type, "data" => data} <- lines do
+      for %{"type" => type, "version" => version, "data" => data} <- lines do
         module = String.to_existing_atom("Elixir." <> type)
         fields = Map.new(data, fn {k, v} -> {String.to_existing_atom(k), v} end)
 
-        module
-        |> struct(fields)
-        |> JsonDecoder.decode()
-        |> Upcaster.upcast(%{})
+        upcast =
+          module
+          |> struct(fields)
+          |> JsonDecoder.decode()
+          |> Upcaster.upcast(%{})
+
+        # An older line has an upcaster of its own, and reads as its table says.
+        case @upcast[{type, version}] do
+          nil ->
+            :ok
+
+          {now, values} ->
+            assert Upcaster.impl_for(struct(module)) != Upcaster.Any
+            assert module.__version__() == now
+            assert Map.take(upcast, Map.keys(values)) == values
+        end
+
+        upcast
       end
 
     name = "sunna_work_replay_#{System.unique_integer([:positive])}"
@@ -1222,6 +1252,17 @@ defmodule Oneiroi.Sunna.WorkLineTest do
 
     key = last_start.session_key
     assert [%{run_id: ^key, key: ^key, act: "1.1", state: :running}] = Sunna.work_runs(other.id)
+
+    # Its quiet holds fold as they did: one closed with 6,600 s, one open
+    # from 14:30 to 15:00, a hold of quiet hours alone.
+    run =
+      Oneiroi.Scope.resident(other.id, fn ->
+        Oneiroi.Repo.get_by(Oneiroi.Sunna.Store.WorkRun, run_id: key)
+      end)
+
+    assert %{held_seconds: 6600, holds: ["quiet"]} = run
+    assert DateTime.compare(run.held_since, ~U[2026-10-26 14:30:00Z]) == :eq
+    assert DateTime.compare(run.held_until, ~U[2026-10-26 15:00:00Z]) == :eq
     assert %{running_key: ^key, runs_today: 4} = Sunna.work_line(other.id)
     refute_received {:parked, _}
 
@@ -1229,6 +1270,12 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     state =
       Enum.reduce(events, %Oneiroi.Sunna.Work{}, &Oneiroi.Sunna.Work.apply(&2, &1))
 
-    assert %{runs: %{^key => %{act: "1.1", state: :running}}, rested: nil} = state
+    assert %{
+             runs: %{^key => %{act: "1.1", state: :running, holds: ["quiet"]} = held},
+             rested: nil
+           } =
+             state
+
+    assert DateTime.compare(held.held_since, ~U[2026-10-26 14:30:00Z]) == :eq
   end
 end

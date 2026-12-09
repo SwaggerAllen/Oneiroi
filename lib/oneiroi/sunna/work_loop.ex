@@ -23,11 +23,14 @@ defmodule Oneiroi.Sunna.WorkLoop do
   turn in flight finishes; its next turn or closing turn is the held
   step, the same job put off (`{:snooze, seconds}`), never a second job:
   to quiet hours' end while they hold, ten minutes at a time while only
-  her free time does. The stale bound counts only the time not under a
-  quiet hold (#176); the dead-run bound is unchanged. A change to her
-  setting or her quiet hours asks the check at once and moves a
-  quiet-held step's job to now (#177). With the setting on, quiet hours
-  hold nothing and nothing of a hold is recorded (#77).
+  her free time does. The stale bound counts only the time not under the
+  run's one hold, opened by quiet hours or her free time, whichever comes
+  first, and closed when neither holds (#176, #186); the dead-run bound
+  is unchanged. A change to her setting or her quiet hours asks the check
+  at once and moves the job of a step whose hold currently includes
+  quiet hours to now (#177, #186). With the setting on, quiet hours hold
+  nothing and nothing of a quiet hold is recorded (#77); a care hold is
+  recorded under either setting (#186).
 
   The house queue speeds her drafting, never the witness's deciding: the
   run's note says so, and nothing here acts on the platform.
@@ -668,9 +671,10 @@ defmodule Oneiroi.Sunna.WorkLoop do
   # and the loop would say it runs forever. Past
   # `SUNNA_WORK_RUN_STALE_MINUTES` the check ends it, and goes on. Its
   # clock starts at its claim, or again at its resume (sunna#164). Only
-  # its time not under a quiet hold counts (sunna#176): the held time its
-  # closed holds recorded, and an open hold's time since it began, are
-  # taken off. Time behind care alone still counts.
+  # its time not under the run's one hold counts, quiet hours or her free
+  # time, whichever held it (sunna#176, #186): the held time its closed
+  # holds recorded, and an open hold's time since it began (or since the
+  # resume that carried it), are taken off.
   defp stalled?(%{clock_at: %DateTime{} = since} = run) do
     stale = Config.fetch!(:sunna, :work_run_stale_minutes) * 60
     now = Clock.now()
@@ -1569,47 +1573,61 @@ defmodule Oneiroi.Sunna.WorkLoop do
   # - her quiet hours, only while her witness has her work in quiet hours
   #   held (sunna#173): read from her settings as they stand now, the step
   #   waits to their end, from now, whether or not her free time also
-  #   holds. The first such wait opens the run's quiet hold; a later one
-  #   records only a moved end (sunna#176).
+  #   holds.
   # - her free time while a pass is live (sunna#96): ten minutes at a time
   #   until its planning turn closes it or it goes quiet.
   #
-  # An execution that finds quiet hours not holding closes an open quiet
-  # hold first, whatever care then decides (sunna#176). With the setting
-  # on, quiet hours hold nothing (sunna#77: they guard the wakes that
-  # want him, and the queue wants nobody), and nothing of a hold is
-  # recorded.
+  # The run has one hold for both (sunna#186): the first execution that
+  # finds either opens it, recording which hold applies and, while quiet
+  # hours do, their end; a later one records only a change of end or of
+  # holds, so a hold begun under quiet hours that care alone still holds
+  # becomes care-only, with the same start; the first execution that finds
+  # neither closes it, whatever the guards after the holds then decide.
+  # With the setting on, quiet hours hold nothing (sunna#77: they guard
+  # the wakes that want him, and the queue wants nobody), and nothing of
+  # a quiet hold is recorded; a care hold is recorded under either setting.
   #
   # Each run's hold is its own (sunna#163): named by its run id.
   defp hold_wait(resident_id, key, act) do
-    case Schedules.quiet_hold_until(resident_id) do
-      %DateTime{} = until ->
-        _ = hold_for_quiet(resident_id, key, act, until)
-        max(DateTime.diff(until, Clock.now(), :second), 1)
+    quiet = Schedules.quiet_hold_until(resident_id)
 
-      nil ->
-        _ = lift_quiet_hold(resident_id, key, act)
-        if care_first?(resident_id), do: @care_wait, else: nil
+    case holds(quiet, care_first?(resident_id)) do
+      [] ->
+        _ = lift_hold(resident_id, key, act)
+        nil
+
+      holds ->
+        _ = hold_step(resident_id, key, act, holds, quiet)
+        wait(quiet)
     end
   end
 
-  defp hold_for_quiet(resident_id, key, act, until),
+  defp holds(quiet, care),
+    do: if(quiet, do: ["quiet"], else: []) ++ if(care, do: ["care"], else: [])
+
+  # To quiet hours' end while they hold, ten minutes at a time while only
+  # her free time does.
+  defp wait(%DateTime{} = until), do: max(DateTime.diff(until, Clock.now(), :second), 1)
+  defp wait(nil), do: @care_wait
+
+  defp hold_step(resident_id, key, act, holds, until),
     do:
-      WorkRouter.dispatch_sited(%Commands.HoldForQuiet{
+      WorkRouter.dispatch_sited(%Commands.HoldRunStep{
         actor: @actor,
         at: Clock.now(),
         id: resident_id,
         run_id: key,
         act: act,
-        until: DateTime.shift_zone!(until, "Etc/UTC")
+        holds: holds,
+        until: until && DateTime.shift_zone!(until, "Etc/UTC")
       })
 
-  # Only a run with a hold open dispatches: with the setting on, or no
-  # hold ever opened, the step writes nothing.
-  defp lift_quiet_hold(resident_id, key, act) do
+  # Neither hold found: only a run with a hold open dispatches, so a step
+  # no hold ever held writes nothing (sunna#186).
+  defp lift_hold(resident_id, key, act) do
     case live_run(resident_id, key) do
       %{held_since: %DateTime{}} ->
-        WorkRouter.dispatch_sited(%Commands.LiftQuietHold{
+        WorkRouter.dispatch_sited(%Commands.LiftRunHold{
           actor: @actor,
           at: Clock.now(),
           id: resident_id,
@@ -1632,9 +1650,10 @@ defmodule Oneiroi.Sunna.WorkLoop do
   end
 
   # A live run's holds, named as a rest names them (sunna#175): an open
-  # quiet hold with the end it waits for (the soonest, when several runs
-  # wait), and her free time while a pass is live. Nil when nothing runs
-  # or nothing holds it.
+  # hold's quiet end while quiet hours are among its holds (the soonest,
+  # when several runs wait; a care-only hold has none, sunna#186), and her
+  # free time while a pass is live. Nil when nothing runs or nothing
+  # holds it.
   defp held(resident_id) do
     case live_runs(resident_id) do
       [] -> nil
@@ -1668,12 +1687,16 @@ defmodule Oneiroi.Sunna.WorkLoop do
   @doc """
   Her work in quiet hours or her quiet hours changed (sunna#177): the
   loop is asked at once, and a step held for quiet hours has its one job
-  moved to now, to read the settings again (sunna#175). A job already
-  running, or a step held by her free time alone, is left as it is.
+  moved to now, to read the settings again (sunna#175). A step is held
+  for quiet hours when its open hold currently includes them, as its last
+  execution found (sunna#186). A job already running, or a step held by
+  her free time alone, a hold begun under quiet hours and since become
+  care-only included, is left as it is.
   """
   def schedule_changed(resident_id) do
-    for %{run_id: run_id, key: key, held_since: %DateTime{}} when is_binary(run_id) <-
-          live_runs(resident_id) do
+    for %{run_id: run_id, key: key, holds: holds} when is_binary(run_id) <-
+          live_runs(resident_id),
+        "quiet" in (holds || []) do
       Scope.resident(resident_id, fn -> wake_held(run_id, key) end)
     end
 

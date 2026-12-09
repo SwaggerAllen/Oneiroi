@@ -21,6 +21,7 @@ defmodule Oneiroi.Brain.Pulls.Fake do
   @write_refused {__MODULE__, :write_refused}
   @ahead {__MODULE__, :ahead}
   @open {__MODULE__, :open}
+  @commits {__MODULE__, :commits}
 
   @doc "Sets pull request `number`: its row, its files (with patches) and its check runs."
   def put(number, pull, files, checks \\ []),
@@ -74,6 +75,24 @@ defmodule Oneiroi.Brain.Pulls.Fake do
   def ahead(base, head, n),
     do: :persistent_term.put(@ahead, Map.put(:persistent_term.get(@ahead, %{}), {base, head}, n))
 
+  @doc """
+  Sets the commits `head` has that `base` lacks (sunna#196), each
+  `{sha, parents}`, parents a count. Unset, `head` alone, one parent.
+  """
+  def commits(base, head, list),
+    do:
+      :persistent_term.put(
+        @commits,
+        Map.put(
+          :persistent_term.get(@commits, %{}),
+          {base, head},
+          for(
+            {sha, parents} <- list,
+            do: %{"sha" => sha, "parents" => List.duplicate(%{}, parents)}
+          )
+        )
+      )
+
   @doc "Opens a pull request from `head` into `base`, as one opened by hand would be (brain#170)."
   def open(head, base),
     do:
@@ -88,6 +107,7 @@ defmodule Oneiroi.Brain.Pulls.Fake do
     :persistent_term.erase(@write_refused)
     :persistent_term.erase(@ahead)
     :persistent_term.erase(@open)
+    :persistent_term.erase(@commits)
     :persistent_term.erase(@key)
     :persistent_term.erase(@tokens)
     :persistent_term.erase(@contained)
@@ -112,6 +132,18 @@ defmodule Oneiroi.Brain.Pulls.Fake do
       nil ->
         {:ok, %{"status" => if(contained?, do: "behind", else: "ahead")}}
     end
+  end
+
+  @impl true
+  def commits(_repo, base, head, token) do
+    seen(token)
+
+    with :ok <- refused(token),
+         do:
+           {:ok,
+            Map.get(:persistent_term.get(@commits, %{}), {base, head}, [
+              %{"sha" => head, "parents" => [%{}]}
+            ])}
   end
 
   @impl true

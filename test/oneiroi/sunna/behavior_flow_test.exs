@@ -645,6 +645,14 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
     assert QueueGuidance.guidance(page, a.("Implement with maintained docs")) =~
              "This build carries its documents"
 
+    # apsu#62: the transfer lists a setting it names before it is built,
+    # and the build takes the entry off.
+    assert QueueGuidance.guidance(page, a.("Prepare the decision transfer")) =~
+             "`oneiroi:proposed-settings` block, one name and the decision that proposes it"
+
+    assert QueueGuidance.guidance(page, a.("Implement with maintained docs")) =~
+             "off once a `config/0` declares its setting"
+
     transfer = a.("Prepare the decision transfer")
 
     rendered =
