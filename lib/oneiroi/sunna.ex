@@ -110,6 +110,7 @@ defmodule Oneiroi.Sunna do
   alias Oneiroi.Sunna.Schedule
   alias Oneiroi.Sunna.Schedules
   alias Oneiroi.Sunna.Store
+  alias Oneiroi.Sunna.TaskWakes
   alias Oneiroi.Sunna.TickWorker
   alias Oneiroi.Sunna.WakeCall
   alias Oneiroi.Sunna.WakeRoutes
@@ -347,7 +348,8 @@ defmodule Oneiroi.Sunna do
       Oneiroi.Sunna.Projectors.Queue,
       Oneiroi.Sunna.QueueRelease,
       Oneiroi.Sunna.QuestionWakes,
-      Oneiroi.Sunna.LateAnswerWakes
+      Oneiroi.Sunna.LateAnswerWakes,
+      Oneiroi.Sunna.TaskSessions
     ]
 
   @doc "What a resident reports when the house checks in (sunna#65), by the house check-in's key; nil when not set."
@@ -500,6 +502,53 @@ defmodule Oneiroi.Sunna do
           {:ok, map()} | {:error, term()}
   defexport(work_set_parallel(resident_id, runs, note, actor),
     do: WorkLoop.set_parallel_by(resident_id, runs, note, actor)
+  )
+
+  @doc """
+  A person's post in a task's thread or one of its work document threads
+  (sunna#189): wakes the task's actionable members, each once, the poster
+  never, by the one destination (a live task session's letter; else a run
+  of her task session started now; the witness's uncounted bell notice);
+  a resident's post from her main chat (`origin: "chat"`) reaches her own
+  task session as context that wakes nothing. Never for a link or
+  platform line. `poster` is the post's actor; `thread` its thread's
+  path; `reply` its number; `origin` `chat`, `session` or `composer`.
+  Returns the members woken.
+  """
+  @spec task_post_wake(String.t(), pos_integer(), %{
+          required(:poster) => Oneiroi.Actor.t() | String.t(),
+          required(:thread) => String.t(),
+          required(:reply) => pos_integer(),
+          optional(:origin) => String.t()
+        }) :: {:ok, [String.t()]}
+  defexport(task_post_wake(household_id, task, post),
+    do: TaskWakes.post(household_id, task, post)
+  )
+
+  @doc "A document's draft changed or its pin moved, as its platform line says in a task's thread (sunna#190): the task's ready or active, undecided reviews of it are notified once each, naming the pin."
+  @spec task_draft_changed(String.t(), pos_integer(), String.t(), String.t() | nil) :: :ok
+  defexport(task_draft_changed(household_id, task, doc, pin),
+    do: TaskWakes.draft_changed(household_id, task, doc, pin)
+  )
+
+  @doc "A witness's notices on a household's tasks (sunna#189, #190; brain#174): the newest of each task he can act on now, newest first; pushed, never counted."
+  @spec queue_witness_notices(String.t(), String.t()) :: [map()]
+  defexport(queue_witness_notices(household_id, account_id),
+    do: TaskWakes.witness_notices(household_id, account_id)
+  )
+
+  @doc "The steps of a household's queue in sunna#191's first group, as `queue_activities/2` gives them: ready or active in an open layer, open questions among them, a review only while it can be decided, none of a task waiting on another (brain#174)."
+  @spec queue_first_group([map()]) :: [map()]
+  defexport(queue_first_group(cards), do: TaskWakes.first_group(cards))
+
+  @doc "The one order (sunna#143) of these cards: `%{scheduled, not_scheduled, waiting}`."
+  @spec queue_order([map()]) :: map()
+  defexport(queue_order(cards), do: QueueReads.queue_order(cards))
+
+  @doc "Her open work session for a task (sunna#188), or nil."
+  @spec work_session(String.t(), String.t(), pos_integer()) :: map() | nil
+  defexport(work_session(resident_id, space, task),
+    do: WorkLoop.open_session(resident_id, space, task)
   )
 
   @doc "Stops a paused work run (sunna#165): it has no turn running to stop, so it ends here, failed and joining the stops resting her line (brain#167); refused when the key is no paused run of hers."

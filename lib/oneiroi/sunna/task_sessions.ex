@@ -1,0 +1,94 @@
+defmodule Oneiroi.Sunna.TaskSessions do
+  @moduledoc """
+  What a task's moves owe its members' sessions, asked of
+  `TaskSessionWorker`: a task's close releases every work session open
+  on it (sunna#188), complete, dropped or archived, each once; and a
+  platform line notifies only the people it concerns (sunna#190), by
+  sunna#189's one destination: a review decided with changes the step it
+  returns to, a repin or a draft change the ready, undecided reviews of
+  that document, a merge the review waiting on it.
+
+  Eventual, from the log's current end (conventions §16, apsu#39): new to
+  a long-lived log, it holds no dispatch and replays nothing; a task
+  closed before it has no session to release, since none was opened.
+  """
+  use Oneiroi.Handler,
+    application: Oneiroi.Commanded,
+    name: "sunna_task_sessions",
+    consistency: :eventual,
+    start_from: :current
+
+  alias Oneiroi.Apsu.Jobs
+  alias Oneiroi.Sunna.Assignee
+  alias Oneiroi.Sunna.Events.Queue, as: E
+  alias Oneiroi.Sunna.TaskSessionWorker
+
+  @impl Commanded.Event.Handler
+  def init(config) do
+    Oneiroi.Scope.put(:platform)
+    {:ok, config}
+  end
+
+  @impl Commanded.Event.Handler
+  def handle(%E.TaskCompleted{} = e, _metadata), do: release(e, "complete")
+  def handle(%E.TaskDropped{} = e, _metadata), do: release(e, "dropped")
+  def handle(%E.TaskArchived{} = e, _metadata), do: release(e, "archived")
+
+  # The platform lines that notify (sunna#190): a review's decision, a
+  # merge, and a step done that a review returned changes to.
+  def handle(%E.ReviewDecided{outcome: outcome} = e, metadata)
+      when outcome in ["approved", "changes"],
+      do:
+        line(e, metadata, "decided", %{
+          "outcome" => outcome,
+          "pin" => e.pin,
+          "to" => e.return_to || List.first(e.returned || []),
+          "by" => Assignee.of_actor(e.actor)
+        })
+
+  def handle(%E.MergeSettled{} = e, metadata), do: line(e, metadata, "merged", %{"sha" => e.sha})
+
+  def handle(%E.MergedByPlatform{} = e, metadata),
+    do: line(e, metadata, "merged", %{"sha" => e.sha})
+
+  def handle(%E.ActivityDone{} = e, metadata), do: line(e, metadata, "done", %{"pin" => e.pin})
+  def handle(_event, _metadata), do: :ok
+
+  # One job an event: its id, since two moves can share an instant.
+  defp line(e, metadata, step, about) do
+    _ =
+      Jobs.enqueue(
+        TaskSessionWorker,
+        Map.merge(about, %{
+          "step" => step,
+          "event" => metadata.event_id,
+          "household_id" => e.id,
+          "task" => e.task,
+          "act" => e.act,
+          "at" => DateTime.to_iso8601(e.at)
+        }),
+        unique: [
+          period: :infinity,
+          keys: [:event, :step],
+          states: [:available, :scheduled, :executing, :retryable, :completed]
+        ]
+      )
+
+    :ok
+  end
+
+  defp release(e, reason) do
+    _ =
+      Jobs.enqueue(
+        TaskSessionWorker,
+        %{"step" => "release", "household_id" => e.id, "task" => e.task, "reason" => reason},
+        unique: [
+          period: :infinity,
+          keys: [:step, :household_id, :task, :reason],
+          states: [:available, :scheduled, :executing, :retryable, :completed]
+        ]
+      )
+
+    :ok
+  end
+end

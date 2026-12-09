@@ -87,6 +87,12 @@ defmodule Oneiroi.Kumbukumbu.Commands do
       fields: [:id, :resident_id, :session_key, :turn_ref, :person, :domain]
   end
 
+  # A turn's answer posted as a thread reply too (kumbukumbu#146).
+  defmodule ThreadMessage do
+    use Oneiroi.Command,
+      fields: [:id, :resident_id, :session_key, :turn_ref, :thread, :reply]
+  end
+
   defmodule ShareSession do
     use Oneiroi.Command, decision: true, fields: [:id, :resident_id, :session_key]
   end
