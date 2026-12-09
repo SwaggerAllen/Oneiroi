@@ -38,6 +38,16 @@ defmodule Oneiroi.Brain.Pulls.GitHub do
         token
       )
 
+  # GitHub lists at most 250 of a comparison's commits; the gate reads
+  # them for a pull request's own since its approval (sunna#196).
+  @impl true
+  def commits(repo, base, head, token) do
+    path =
+      "/repos/#{repo}/compare/#{URI.encode(base, &URI.char_unreserved?/1)}...#{URI.encode(head, &URI.char_unreserved?/1)}"
+
+    with {:ok, %{} = c} <- get(path, [per_page: 250], token), do: {:ok, c["commits"] || []}
+  end
+
   @impl true
   def merge(repo, number, sha, token),
     do:

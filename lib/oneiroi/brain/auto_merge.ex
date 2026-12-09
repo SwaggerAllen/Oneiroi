@@ -73,7 +73,7 @@ defmodule Oneiroi.Brain.AutoMerge do
          {:ok, token} <- token(household_id),
          {:ok, pr} <- Pulls.gate_read(number, token),
          :ok <- open_into_staging(pr),
-         :ok <- head_approved(pr, gate),
+         :ok <- head_approved(pr, gate, token),
          :ok <- ci_green(pr),
          :ok <- mergeable(pr),
          {:ok, _merged} <- Pulls.merge(number, pr.head, token) do
@@ -174,15 +174,23 @@ defmodule Oneiroi.Brain.AutoMerge do
       {:held, "base",
        "The pull request goes into #{base}, not staging; the platform merges only into staging."}
 
-  defp head_approved(%{head: head}, %{pins: pins}) do
-    case Enum.reject(pins, &same?(&1, head)) do
+  # (d) Its head is what each approval in the merge's layer pinned, or
+  # moved from it by merges alone, staging merged in (sunna#196): a merge
+  # keeps the approvals, and one that changes what was approved is the
+  # builder's to raise or send back.
+  defp head_approved(%{head: head}, %{pins: pins}, token) do
+    case Enum.reject(pins, &(same?(&1, head) or merged_only?(&1, head, token))) do
       [] ->
         :ok
 
       [pin | _] ->
         {:held, "head_moved",
-         "Its head moved to #{short(head)} since it was approved at #{short(pin)}; nothing merges until the reviews approve the new head."}
+         "Its head moved to #{short(head)} since it was approved at #{short(pin)}, by commits of its own besides merges; nothing merges until the reviews approve the new head."}
     end
+  end
+
+  defp merged_only?(pin, head, token) do
+    match?({:ok, true}, Pulls.merges_only?("staging", pin, head, token))
   end
 
   defp ci_green(%{checks: []}),

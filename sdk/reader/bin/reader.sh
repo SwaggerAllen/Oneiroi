@@ -20,7 +20,10 @@
 #                       (xenia#19): read-only, through the route's profile
 #   reader.sh login [profile]  opens a profile's browser, visible, to sign
 #                     in once: Substack as the resident unless named; under
-#                     WSL2, Chrome for Linux through WSLg (xenia#21)
+#                     WSL2, Chrome for Linux through WSLg, saying the
+#                     window closed only once its own Chrome held the
+#                     profile and exited 0, and any other ending for
+#                     what it is (xenia#21)
 #
 # What to do comes from Oneiroi's route registry (xenia#19): every route
 # with its runner, its profile and whether it can fire. A profile the
@@ -625,13 +628,90 @@ login() {
     say "opening Chrome on the $key profile: sign in, then quit Chrome (Cmd-Q)"
     open -na "Google Chrome" --args --user-data-dir="$profile" --no-first-run "$origin"
   else
-    local chrome
-    chrome="$(command -v google-chrome || command -v google-chrome-stable || true)"
-    [ -n "$chrome" ] || { say "Chrome for Linux is not installed in this distro; the reader's runs need it too: install google-chrome-stable"; exit 2; }
-    say "opening Chrome on the $key profile through WSLg: sign in, then close the window"
-    "$chrome" --user-data-dir="$profile" --no-first-run "$origin" > /dev/null 2>&1
-    say "the window is closed; the $key profile keeps the sign-in"
+    login_wsl "$key" "$profile" "$origin"
   fi
+}
+
+# Who holds a profile, read off Chrome's own lock: `SingletonLock` is a
+# symlink to `<host>-<pid>` of the Chrome running on that folder. Prints
+# the pid when that Chrome is on this host and alive, else nothing. It
+# only reads: no signal to that process, and the lock is never removed.
+profile_holder() {
+  local lock pid
+  lock="$(readlink "$1/SingletonLock" 2>/dev/null)" || return 0
+  [ "${lock%-*}" = "$(uname -n)" ] || return 0
+  pid="${lock##*-}"
+  case "$pid" in '' | *[!0-9]*) return 0 ;; esac
+  alive "$pid" && echo "$pid"
+}
+
+# A process still running: listed, and not a zombie waiting to be reaped.
+alive() {
+  local stat
+  stat="$(ps -o stat= -p "$1" 2>/dev/null)"
+  [ -n "$stat" ] && [ "${stat#Z}" = "$stat" ]
+}
+
+# Under WSL2 the success line is printed only once the Chrome this
+# started held the profile itself and then exited 0 (xenia#21). Every
+# other ending is said for what it is, with its own exit: 2 no Chrome
+# for Linux, 3 a Chrome already on the profile, 4 no window from WSLg,
+# 5 its own Chrome ended badly, 6 its Chrome never seen holding the
+# profile. It takes no run lock and never touches a Chrome it did not
+# start. Chrome's output, both streams, is kept in work/login-<key>.log.
+login_wsl() {
+  local key="$1" profile="$2" origin="$3" chrome holder log child status
+  local check="check that DISPLAY or WAYLAND_DISPLAY is set, that GUI apps are not turned off in .wslconfig, and run wsl --update"
+  chrome="$(command -v google-chrome || command -v google-chrome-stable || true)"
+  [ -n "$chrome" ] || { say "Chrome for Linux is not installed in this distro; the reader's runs need it too: install google-chrome-stable"; exit 2; }
+  if [ -z "${DISPLAY:-}" ] && [ -z "${WAYLAND_DISPLAY:-}" ]; then
+    say "WSLg cannot show a window: neither DISPLAY nor WAYLAND_DISPLAY is set, so Chrome was not started; $check"
+    exit 4
+  fi
+  holder="$(profile_holder "$profile")"
+  if [ -n "$holder" ]; then
+    say "a Chrome is already open on the $key profile, so no new window was opened: close that Chrome and run login again"
+    exit 3
+  fi
+  mkdir -p "$READER/work"
+  log="$READER/work/login-$key.log"
+  say "opening Chrome on the $key profile through WSLg: sign in, then close the window"
+  "$chrome" --user-data-dir="$profile" --no-first-run "$origin" > "$log" 2>&1 &
+  child=$!
+  # Wait for its own Chrome to take hold of the profile, or to end first.
+  # A Chrome that ends first never held it: it handed the address to one
+  # already there, or it could not start.
+  local bound="${ONEIROI_READER_LOGIN_HOLD_SECONDS:-30}" ticks=0 held=""
+  while alive "$child"; do
+    [ "$(profile_holder "$profile")" = "$child" ] && { held=yes; break; }
+    ticks=$((ticks + 1))
+    [ "$ticks" -eq $((bound * 10)) ] &&
+      say "Chrome has not taken hold of the $key profile after ${bound}s, so login cannot tell its window is its own; it waits for it and claims nothing unless it does"
+    sleep 0.1
+  done
+  if [ -n "$held" ]; then
+    wait "$child"; status=$?
+    if [ "$status" -eq 0 ]; then
+      say "the window is closed; the $key profile keeps whatever you signed in to"
+      return 0
+    fi
+    say "Chrome ended with status $status; login cannot tell whether the sign-in was saved: run login again to see (Chrome's output is in $log)"
+    exit 5
+  fi
+  wait "$child"; status=$?
+  holder="$(profile_holder "$profile")"
+  if grep -q "Opening in existing browser session" "$log" 2>/dev/null || { [ -n "$holder" ] && [ "$holder" != "$child" ]; } ||
+    { [ "$status" -eq 0 ] && [ "$ticks" -lt $((bound * 10)) ]; }; then
+    say "a Chrome is already open on the $key profile, so no new window was opened: close that Chrome and run login again"
+    exit 3
+  fi
+  if [ "$ticks" -lt $((bound * 10)) ]; then
+    say "Chrome could not open a window (status $status); WSLg may not be showing windows: $check. The last lines Chrome wrote (all of it is in $log):"
+    tail -n 5 "$log" | sed 's/^/  /'
+    exit 4
+  fi
+  say "Chrome ended with status $status and login never saw it hold the $key profile; it cannot tell whether the sign-in was saved: run login again to see (Chrome's output is in $log)"
+  exit 6
 }
 
 case "${1:-}" in
