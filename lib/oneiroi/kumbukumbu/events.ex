@@ -95,6 +95,16 @@ defmodule Oneiroi.Kumbukumbu.Events do
       fields: [:id, :resident_id, :session_key, :turn_ref, :person, :domain]
   end
 
+  defmodule MessageThreaded do
+    # A turn whose answer is also a reply in a thread (kumbukumbu#146), a
+    # house thread or a task's under Work: `thread` its path, `reply` its
+    # number there. Unread in the thread alone: the witness's count of
+    # her chat (#75) leaves the turn's messages out.
+    use Oneiroi.Event,
+      version: 1,
+      fields: [:id, :resident_id, :session_key, :turn_ref, :thread, :reply]
+  end
+
   defmodule ContextAssembled do
     # What the memory agent put in front of the brain for a turn, each
     # blob with its reason (spec §5, F12): label, tokens, reason.

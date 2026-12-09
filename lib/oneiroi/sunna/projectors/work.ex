@@ -2,7 +2,8 @@ defmodule Oneiroi.Sunna.Projectors.Work do
   @moduledoc """
   Folds the work streams (sunna#33) into her live runs, each by its run
   id (sunna#169), one row of the line's state and her runs of each
-  activity, each run's quiet hold and held time with it (sunna#176). The
+  activity, each run's one hold and held time with it (sunna#176, #186:
+  quiet hours or her free time, whichever holds, and which hold now). The
   line's `running_*` and `held_*` are the oldest live run, kept for the
   clients of before. The retired items' events (sunna#102) are folded no
   more (sunna#122): their rows stay as they were written.
@@ -17,7 +18,8 @@ defmodule Oneiroi.Sunna.Projectors.Work do
 
   alias Ecto.Multi
   alias Oneiroi.Sunna.Events
-  alias Oneiroi.Sunna.Store.{WorkActivityRuns, WorkLine, WorkRun}
+  alias Oneiroi.Sunna.QueueStore
+  alias Oneiroi.Sunna.Store.{WorkActivityRuns, WorkLine, WorkRun, WorkSession}
   alias Oneiroi.Sunna.WorkRest
 
   # A house queue activity's run on her line (sunna#86, #163): counted in
@@ -91,6 +93,42 @@ defmodule Oneiroi.Sunna.Projectors.Work do
     |> running(e.id)
   end)
 
+  # Her task session (sunna#188): its row, and its claim's one-line
+  # receipt in the task's history, hers, beside every other receipt the
+  # witness reads there. Nothing goes to her chat.
+  fold(%Events.WorkSessionOpened{} = e, _metadata, fn multi ->
+    multi
+    |> Multi.insert(
+      :work_session,
+      %WorkSession{
+        resident_id: e.id,
+        session_key: e.session_key,
+        space: e.space,
+        task: e.task,
+        act: e.act,
+        opened_at: e.at
+      },
+      on_conflict: :nothing,
+      conflict_target: [:resident_id, :session_key]
+    )
+    |> session_receipt(e, e.act, "session claimed", nil)
+  end)
+
+  # Released at the task's close (sunna#188): the row kept, ended, and the
+  # release's receipt in the task's history.
+  fold(%Events.WorkSessionReleased{} = e, _metadata, fn multi ->
+    multi
+    |> Multi.update_all(
+      :work_session,
+      from(s in WorkSession,
+        where:
+          s.resident_id == ^e.id and s.session_key == ^e.session_key and is_nil(s.released_at)
+      ),
+      set: [released_at: e.at, released_reason: e.reason]
+    )
+    |> session_receipt(e, nil, "session released", e.reason)
+  end)
+
   # A turn begun (brain#119): the run shows where it is.
   fold(%Events.ActivityRunTurned{} = e, _metadata, fn multi ->
     run(multi, e, turn: to_string(e.turn))
@@ -105,9 +143,20 @@ defmodule Oneiroi.Sunna.Projectors.Work do
     run(multi, e, held_turn: to_string(e.turn))
   end)
 
-  # Taken up by the resume (sunna#165): its stale clock starts again.
+  # Taken up by the resume (sunna#165): its stale clock starts again, and
+  # a hold open at the pause goes on from the resume's instant: a fresh
+  # hold baseline (sunna#186).
   fold(%Events.ActivityRunResumed{} = e, _metadata, fn multi ->
-    run(multi, e, state: "running", paused_at: nil, clock_at: e.at, held_seconds: 0)
+    multi
+    |> run(e, state: "running", paused_at: nil, clock_at: e.at, held_seconds: 0)
+    |> Multi.update_all(
+      :rebased,
+      from(r in WorkRun,
+        where: r.resident_id == ^e.id and r.run_id == ^e.run_id and not is_nil(r.held_since)
+      ),
+      set: [held_since: e.at]
+    )
+    |> running(e.id)
   end)
 
   # Her N (sunna#162).
@@ -115,20 +164,26 @@ defmodule Oneiroi.Sunna.Projectors.Work do
     queue(multi, e.id, parallel: e.runs)
   end)
 
-  # A run's quiet hold (sunna#176): opened, its end moved, and closed,
-  # its time added to the run's held time once, at the close. The events
-  # name the activity, and a run holds its activity alone.
+  # A run's one hold (sunna#176, #186): opened, its quiet end or its
+  # holds moved, and closed, its time added to the run's held time once,
+  # at the close. The events name the activity, and a run holds its
+  # activity alone.
   fold(%Events.QuietHoldOpened{} = e, _metadata, fn multi ->
-    multi |> held(e, set: [held_since: e.at, held_until: e.until]) |> running(e.id)
+    multi
+    |> held(e, set: [held_since: e.at, held_until: e.until, holds: e.holds])
+    |> running(e.id)
   end)
 
   fold(%Events.QuietHoldMoved{} = e, _metadata, fn multi ->
-    multi |> held(e, set: [held_until: e.until]) |> running(e.id)
+    multi |> held(e, set: [held_until: e.until, holds: e.holds]) |> running(e.id)
   end)
 
   fold(%Events.QuietHoldClosed{} = e, _metadata, fn multi ->
     multi
-    |> held(e, set: [held_since: nil, held_until: nil], inc: [held_seconds: e.held_seconds])
+    |> held(e,
+      set: [held_since: nil, held_until: nil, holds: []],
+      inc: [held_seconds: e.held_seconds]
+    )
     |> running(e.id)
   end)
 
@@ -312,7 +367,7 @@ defmodule Oneiroi.Sunna.Projectors.Work do
   end
 
   # The line's single running run is the oldest live one (sunna#169), for
-  # the views of before, its quiet hold with it (sunna#176); nil when none
+  # the views of before, its hold with it (sunna#176); nil when none
   # lives, the last run's held time kept until the next starts.
   defp running(multi, resident_id) do
     Multi.run(multi, :running, fn repo, _ ->
@@ -371,5 +426,19 @@ defmodule Oneiroi.Sunna.Projectors.Work do
       on_conflict: [set: set],
       conflict_target: [:resident_id]
     )
+  end
+
+  # A session's receipt in the task's history (sunna#188), as hers.
+  defp session_receipt(multi, e, act, what, note) do
+    Multi.insert(multi, {:history, what}, %QueueStore.History{
+      household_id: e.space,
+      act_id: act,
+      task: e.task,
+      what: what,
+      note: note,
+      actor_kind: "resident",
+      actor_id: e.id,
+      at: e.at
+    })
   end
 end

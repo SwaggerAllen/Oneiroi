@@ -23,6 +23,7 @@ import { SuccessionMenu } from '../succession/Menu';
 import { SuccessionRow } from '../succession/Subjects';
 import { meKey, residentKey, residentsKey, unreadKey } from '../state/keys';
 import { useAction } from '../state/useAction';
+import { workHref, workPath } from '../house/workRoutes';
 
 /** The bell, its notifications explainer, Settings and Feedback: sheets over the shell. */
 export function Overlays() {
@@ -78,6 +79,8 @@ const WORDS: Record<NeedsYouEntry['kind'], string> = {
   remote_public: 'A public backup repository',
   activity: 'Work · yours to do',
   work_stopped: 'Work · her line rests after a stop',
+  // A post or platform line on a task he can act on (sunna#189, #190): pushed, never counted (brain#174).
+  task_post: 'Work · new on a task',
   // Her succession's parts that wait on you (screen:next-succession), first in the bell.
   succession_envelope: 'Succession · your envelope',
   succession_backup: 'Succession · her backup repository',
@@ -120,6 +123,8 @@ const inHers = (hash: string, slug: string) => {
   const path = hash.slice(1);
   return `#${parsePlace(path) ? path : legacyPath(path, { resident: slug, home: '/' })}`;
 };
+/** A task notice opens Work's Chat on its thread, filtered to the task (client#34). */
+const taskPostHref = (e: NeedsYouEntry) => workHref(workPath.chat(typeof e.about.thread === 'string' ? e.about.thread : null, { task: Number(e.about.task) }));
 const hrefFor = (screen: string, slug: string, kind?: string) => inHers(kind === 'plugin_proposal' ? '#/soul/plugins' : (HREF[screen] ?? '#/chat'), slug);
 
 /** What waits on you and on her: exported for its test, which renders it without the modal. */
@@ -169,7 +174,7 @@ export function Bell() {
           ))}
         </>
       )}
-      <h3 className={css.heading}>WAITING ON YOU · {open.length + (notifications.ask ? 1 : 0)}</h3>
+      <h3 className={css.heading}>WAITING ON YOU · {open.filter((e) => e.counted).length + (notifications.ask ? 1 : 0)}</h3>
       {open.length === 0 && !notifications.ask && <p className={css.note}>Nothing waits on you.</p>}
       {all.map((e, i) => [
         // The notifications question follows the succession's entries and the failures, which come first (brain#89).
@@ -197,12 +202,12 @@ export function Bell() {
             <Answer entry={e} onAnswered={keep(e)} />
           </details>
         ) : (
-          <a key={`${e.kind}-${e.ref}`} className={css.item} href={hrefFor(e.screen, slug, e.kind)} onClick={() => setOverlay(null)}>
+          <a key={`${e.kind}-${e.ref}`} className={css.item} href={e.kind === 'task_post' ? taskPostHref(e) : hrefFor(e.screen, slug, e.kind)} onClick={() => setOverlay(null)}>
             <span className={css.itemKind}>
               {WORDS[e.kind] ?? e.kind}
               {e.long ? ' · A WHILE' : ''}
             </span>
-            <span>{e.about.title ?? e.about.subject ?? e.about.ask ?? e.about.what ?? e.about.change ?? String(e.ref)}</span>
+            <span>{e.kind === 'task_post' ? taskPostWords(e) : (e.about.title ?? e.about.subject ?? e.about.ask ?? e.about.what ?? e.about.change ?? String(e.ref))}</span>
             {/* Why a merge's review into staging is not merged yet (sunna#182). */}
             {e.about.merge_gate && <span className={css.since}>{e.about.merge_gate}</span>}
             <span className={css.since}>since {new Date(e.since).toLocaleString()}</span>
@@ -245,6 +250,9 @@ export function Bell() {
 }
 
 const keyOf = (e: NeedsYouEntry) => `${e.kind}-${e.ref}`;
+
+/** A task notice's words: the platform line, or a post in its chat. */
+const taskPostWords = (e: NeedsYouEntry) => `#${String(e.about.task)} · ${e.about.line ?? 'a new post in its chat'}`;
 
 /** A part of her succession waiting on you: its few words, opening its page (screen:next-succession). */
 function SuccessionItem({ entry, onOpen }: { entry: NeedsYouEntry; onOpen: () => void }) {

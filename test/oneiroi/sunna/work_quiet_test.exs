@@ -628,6 +628,9 @@ defmodule Oneiroi.Sunna.WorkQuietTest do
     quiet!(ctx, "23:00", "07:00")
     key = started(ctx)
     assert :ok = run!(step(key))
+    # Its first turn's wake, taken now: the next run wakes the same task
+    # session (sunna#188).
+    assert_received {:woke, ^key, :work, _first}
     at!("23:05")
     %{id: job} = step(key)
     assert {:snooze, _} = run!(step(key))
@@ -642,19 +645,19 @@ defmodule Oneiroi.Sunna.WorkQuietTest do
     act = ctx.act
     assert {:started, ^act} = WorkLoop.check(ctx.id)
 
-    [new | _] =
-      Enum.filter(
-        Kumbukumbu.sessions({:resident, ctx.id}),
-        &(&1.kind == "work" and &1.key != key)
-      )
-
-    new_key = new.key
+    # A new run in her task session (sunna#188).
+    new_key = key
     assert :ok = run!(step(new_key))
     assert_received {:woke, ^new_key, :work, note}
     assert note =~ "Your last run of this activity was cut off."
   end
 
-  test "A30: a hold moved later closes at the execution that finds care holding, adding exactly its time",
+  # sunna#176's A30, rewritten for sunna#186 on purpose (its A5): the
+  # execution that finds care holding where quiet hours ended no longer
+  # closes the hold, and care-alone time after it no longer ages toward
+  # the bound. The hold goes on, care-only, from its quiet start, and
+  # closes at the first execution that finds neither.
+  test "A30 (sunna#186's A5): a hold moved later stays open, care-only, at the execution that finds care holding, and closes at the one that finds neither",
        ctx do
     key = live_run(ctx)
     at!("11:05")
@@ -674,25 +677,35 @@ defmodule Oneiroi.Sunna.WorkQuietTest do
     pass!(ctx)
     at!("15:00")
     assert {:snooze, 600} = run!(step(key))
-    assert %{held_seconds: 14_100, held_since: nil} = line(ctx)
+    assert %{held_seconds: 0, held_until: nil} = row = line(ctx)
+    assert DateTime.compare(row.held_since, utc("11:05")) == :eq
     assert %{id: ^job} = step(key)
+
+    # The pass is live until 15:13; the 15:10 execution records nothing.
+    at!("15:10")
+    assert {:snooze, 600} = run!(step(key))
+
+    at!("15:20")
+    assert :ok = run!(step(key))
+    assert_received {:woke, ^key, :work, _}
+    assert %{held_seconds: 15_300, held_since: nil} = line(ctx)
 
     assert [
              _opened,
-             %Events.QuietHoldMoved{until: until},
-             %Events.QuietHoldClosed{held_seconds: 14_100}
+             %Events.QuietHoldMoved{until: until, holds: ["quiet"]},
+             %Events.QuietHoldMoved{until: nil, holds: ["care"]},
+             %Events.QuietHoldClosed{held_seconds: 15_300}
            ] =
              holds(ctx)
 
     assert DateTime.compare(until, utc("15:00")) == :eq
 
-    # 15:00 on is behind care alone, and ages: 10:50 to 11:05 and 15:00 on
-    # are unheld, 15 minutes so far at 15:00. With a bound of 30, the run
-    # is stalled once 15:15 has passed.
+    # Only 10:50 to 11:05 and 15:20 on are unheld: 15 minutes at 15:20.
+    # With a bound of 30, the run is stalled once 15:35 has passed.
     configure(%{{:sunna, :work_run_stale_minutes} => 30})
-    at!("15:15")
+    at!("15:35")
     assert :running = WorkLoop.check(ctx.id)
-    at!("15:16")
+    at!("15:36")
     assert :stalled = WorkLoop.check(ctx.id)
   end
 
@@ -821,14 +834,17 @@ defmodule Oneiroi.Sunna.WorkQuietTest do
     assert [%{id: ^job, state: "completed"}] = for_turn(key, turn)
   end
 
-  test "A16: quiet hours cleared during a hold while her free time is live: the step waits for care",
+  # Under sunna#186 the hold no longer closes here: care still holds the
+  # step, so the one hold goes on, care-only, from its quiet start.
+  test "A16: quiet hours cleared during a hold while her free time is live: the step waits for care, its hold care-only",
        ctx do
     {key, job, _turn} = held_run(ctx)
     pass!(ctx)
     :ok = Sunna.set_quiet_hours(ctx.id, nil, nil, ctx.andrew)
     assert {:snooze, 600} = run!(step(key))
     assert %{id: ^job} = step(key)
-    assert [_opened, %Events.QuietHoldClosed{}] = holds(ctx)
+    assert [_opened, %Events.QuietHoldMoved{holds: ["care"], until: nil}] = holds(ctx)
+    assert DateTime.compare(line(ctx).held_since, utc("11:05")) == :eq
   end
 
   test "A17: quiet hours edited to end earlier: the held step fires at the new end", ctx do

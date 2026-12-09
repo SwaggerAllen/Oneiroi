@@ -150,6 +150,15 @@ defmodule Oneiroi.Sunna.Commands do
       ]
   end
 
+  # Her task session opened (sunna#188), and released at the task's close.
+  defmodule OpenWorkSession do
+    use Oneiroi.Command, fields: [:id, :session_key, :space, :task, :act]
+  end
+
+  defmodule ReleaseWorkSession do
+    use Oneiroi.Command, fields: [:id, :session_key, :space, :task, :reason]
+  end
+
   # A run's end, by its run id (sunna#163); by its activity (and queue)
   # where the caller holds no run id, as a review's decision does (sunna#170).
   defmodule EndActivityRun do
@@ -211,14 +220,16 @@ defmodule Oneiroi.Sunna.Commands do
     use Oneiroi.Command, fields: [:id], decision: true
   end
 
-  defmodule HoldForQuiet do
-    # The held step of the run `run_id` (its activity `act`) put off to
-    # `until`, quiet hours' end (sunna#175, #176).
-    use Oneiroi.Command, fields: [:id, :run_id, :act, :until]
+  defmodule HoldRunStep do
+    # The held step of the run `run_id` (its activity `act`) found a hold
+    # (sunna#175, #186): `holds`, the ones that apply now (`"quiet"`,
+    # `"care"` or both), and `until`, quiet hours' end while they apply,
+    # nil otherwise.
+    use Oneiroi.Command, fields: [:id, :run_id, :act, :holds, :until]
   end
 
-  defmodule LiftQuietHold do
-    # The held step of the run `run_id` found quiet hours not holding (sunna#176).
+  defmodule LiftRunHold do
+    # The held step of the run `run_id` found neither hold (sunna#186).
     use Oneiroi.Command, fields: [:id, :run_id, :act]
   end
 

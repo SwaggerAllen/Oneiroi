@@ -1,0 +1,103 @@
+defmodule Oneiroi.Sunna.TaskSessionWorker do
+  @moduledoc """
+  What a task's moves owe its members' sessions, asked by `TaskSessions`.
+
+  - **A task's close** releases every work session open on it
+    (sunna#188), each once with how the task closed; a release is its
+    session's late answers' one trigger (sunna#183, #188).
+  - **A platform line notifies only whom it concerns** (sunna#190), by
+    sunna#189's one destination (`TaskWakes.line/5`): a review's changes
+    asked, the step it returns to; a review approved, the steps it opens;
+    a merge, the review waiting on it, ready now; and a step done that a
+    review had returned changes to, that review once it is ready again.
+    Read off the task as it stands once the move is folded, so a review
+    in a later layer, or one that has returned changes and waits, is
+    told nothing until its own step reopens.
+  """
+  use Oneiroi.Worker, queue: :sunna_work
+
+  alias Oneiroi.Sunna.QueueReads
+  alias Oneiroi.Sunna.TaskWakes
+
+  def run(%{"step" => "release", "household_id" => h, "task" => task, "reason" => reason}),
+    do: TaskWakes.release(h, task, reason)
+
+  # Changes asked: the step it returns to, open again.
+  def run(%{"step" => "decided", "outcome" => "changes", "to" => to} = a) when is_binary(to) do
+    concerned = for c <- steps(a), c.act == to, do: c
+
+    words =
+      "review #{a["act"]} asked for changes#{at_pin(a["pin"])}; your step #{to} is open again"
+
+    TaskWakes.line(a["household_id"], a["task"], ref(a), recipients(concerned, a), words)
+  end
+
+  # Approved: the steps its decision opened.
+  def run(%{"step" => "decided", "outcome" => "approved"} = a) do
+    opened = opened(a)
+    words = "review #{a["act"]} approved#{at_pin(a["pin"])}; your step is ready now"
+    TaskWakes.line(a["household_id"], a["task"], ref(a), recipients(opened, a), words)
+  end
+
+  # A merge: the review waiting on it, ready now.
+  def run(%{"step" => "merged"} = a) do
+    reviews = for c <- opened(a), c.type == "review", do: c
+    words = "the pull request merged#{at_sha(a["sha"])}; your review is ready now"
+    TaskWakes.line(a["household_id"], a["task"], ref(a), recipients(reviews, a), words)
+  end
+
+  # A step done that a review had returned changes to: that review,
+  # ready again, learns of the revision now.
+  def run(%{"step" => "done"} = a) do
+    returned = returned_changes(a["household_id"], a["task"])
+    reviews = for c <- opened(a), c.type == "review", c.act in returned, do: c
+
+    words =
+      "step #{a["act"]} is done again#{at_pin(a["pin"])}, after your review asked for changes; your review is ready now on the new pin"
+
+    TaskWakes.line(a["household_id"], a["task"], ref(a), recipients(reviews, a), words)
+  end
+
+  def run(_args), do: :ok
+
+  defp steps(a), do: TaskWakes.first_group(a["household_id"], a["task"])
+
+  # The steps this move made ready: ready since its instant.
+  defp opened(a) do
+    {:ok, at, _} = DateTime.from_iso8601(a["at"])
+
+    for c <- steps(a),
+        c.view == "ready",
+        match?(%DateTime{}, c.ready_at),
+        DateTime.compare(c.ready_at, at) == :eq,
+        do: c
+  end
+
+  # Reviews that have asked for changes on the task.
+  defp returned_changes(h, task) do
+    case QueueReads.task(h, task) do
+      %{history: history} ->
+        for row <- history, row.what == "decided", row.outcome == "changes", do: row.act_id
+
+      nil ->
+        []
+    end
+  end
+
+  # Each concerned step's holder, never the one whose move it was.
+  defp recipients(cards, a) do
+    for c <- cards,
+        m = TaskWakes.member_of(c.assignee),
+        is_binary(m),
+        m != a["by"],
+        do: {m, c.act}
+  end
+
+  # The line's own name: its move's event, once a member.
+  defp ref(a), do: "line:#{a["step"]}:#{a["act"]}@#{a["event"] || a["at"]}"
+
+  defp at_pin(nil), do: ""
+  defp at_pin(pin), do: " at #{pin}"
+  defp at_sha(nil), do: ""
+  defp at_sha(sha), do: " at #{sha}"
+end

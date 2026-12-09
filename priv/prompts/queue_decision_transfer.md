@@ -5,6 +5,7 @@
 - every existing rule left in force, and every new or changed rule marked as proposed and not built;
 - technical and product decisions transferred wholesale, with no product-only return to the proposal;
 - an approved decision that does not survive translation written, with its reason, in the pull request's description or the transfer review's note, never in a system doc;
+- each new setting named by its exact name that no `config/0` declares yet listed in `systems/README.md`'s `oneiroi:proposed-settings` block, one name and the decision that proposes it a line (apsu#62);
 - no implementation code.
 
 Finish it with the pull request's citation as its result (github:pr/<n>, or its address), which fills the task's PR slot so the transfer review, the implement, the PR review and the release work on that pull request, and a note naming the successor documents: the repository paths that now carry the proposal's decisions.

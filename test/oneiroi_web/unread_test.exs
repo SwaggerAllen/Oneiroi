@@ -59,6 +59,57 @@ defmodule OneiroiWeb.UnreadTest do
     assert by.(ctx.conn |> get("/v1/unread") |> json_response(200)) == 0
   end
 
+  test "her answer that is also a thread reply is unread in its thread alone; her other answers count as before (kumbukumbu#146)",
+       ctx do
+    by = fn body -> Enum.find(body["residents"], &(&1["id"] == ctx.resident.id))["count"] end
+    earlier = Clock.now() |> DateTime.add(-60) |> DateTime.to_iso8601()
+
+    assert ctx.conn
+           |> put("/v1/unread", %{subject: ctx.resident.id, at: earlier})
+           |> response(204)
+
+    {:ok, key} = Kumbukumbu.main_session(ctx.resident.id, ctx.account.id, ctx.witness)
+    on_exit(fn -> Model.clear(for: ctx.resident.id) end)
+
+    # Her round turn's answer, posted as a reply in a house thread.
+    Model.reply("The herons are back.", for: ctx.resident.id)
+    {:ok, _} = Oneiroi.Brain.turn(ctx.resident.id, key, "your turn", ctx.witness)
+    assert by.(ctx.conn |> get("/v1/unread") |> json_response(200)) == 1
+
+    path = "/v1/residents/#{ctx.resident.id}/sessions/#{key}"
+
+    [%{"turn_ref" => ref} | _] =
+      ctx.conn |> get(path) |> json_response(200) |> Map.fetch!("messages")
+
+    :ok =
+      Kumbukumbu.thread_message(
+        ctx.resident.id,
+        key,
+        ref,
+        %{thread: "threads/herons", reply: 2},
+        Actor.platform()
+      )
+
+    assert by.(ctx.conn |> get("/v1/unread") |> json_response(200)) == 0
+
+    # Her chat's transcript names its thread, so it shows read, minimized.
+    messages = ctx.conn |> get(path) |> json_response(200) |> Map.fetch!("messages")
+
+    assert Enum.all?(
+             for(m <- messages, m["turn_ref"] == ref, do: m["thread"]),
+             &(&1 == %{"thread" => "threads/herons", "reply" => 2})
+           )
+
+    # A message of hers that is no thread reply counts as today.
+    Clock.Fake.advance(1)
+    Model.reply("And a kingfisher.", for: ctx.resident.id)
+    {:ok, _} = Oneiroi.Brain.turn(ctx.resident.id, key, "more?", ctx.witness)
+    assert by.(ctx.conn |> get("/v1/unread") |> json_response(200)) == 1
+
+    messages = ctx.conn |> get(path) |> json_response(200) |> Map.fetch!("messages")
+    assert Enum.any?(messages, &(&1["turn_ref"] != ref and is_nil(&1["thread"])))
+  end
+
   test "the house: another member's post counts by thread until that thread is marked", ctx do
     assert %{"house" => %{"count" => 0}} = ctx.conn |> get("/v1/unread") |> json_response(200)
 

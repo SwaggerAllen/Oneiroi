@@ -15,6 +15,7 @@ defmodule OneiroiWeb.Routes.Sunna do
       {:witness, :get, "/household/queue", :QueueController, :show},
       {:witness, :get, "/household/queue/waiting", :QueueController, :waiting},
       {:witness, :get, "/household/queue/activities", :QueueController, :activities},
+      {:witness, :get, "/household/queue/records", :QueueController, :records},
       {:witness, :get, "/household/queue/tasks/:number", :QueueController, :task_page},
       {:witness, :post, "/household/queue/projects", :QueueController, :open_project},
       {:witness, :put, "/household/queue/projects/:slug/close", :QueueController, :close_project},

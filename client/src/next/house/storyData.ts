@@ -1,5 +1,5 @@
-import type { Agreement, BackfillStatus, HouseBeats, HouseCheckins, HouseContract, HouseDoc, HouseShelf } from '../../api/client';
-import type { DocumentContext, LibraryIndex, NeedsYouEntry, QueueActivity, QueueBacklog, QueueCard, QueueOverview, QueueTask, QueueTaskPage, WorkLine, WorkLineRun } from '../../api/types';
+import type { Agreement, BackfillStatus, HouseBeats, HouseCheckins, HouseContract, HouseDoc, HouseShelf, QuestionCard, WorkThreads } from '../../api/client';
+import type { DocumentContext, LibraryIndex, NeedsYouEntry, QueueActivity, QueueBacklog, QueueCard, QueueOverview, QueueRecords, QueueTask, QueueTaskPage, WorkLine, WorkLineRun } from '../../api/types';
 import { LONG, me } from '../../stories/data';
 import type { ApiMocks } from '../../stories/mockApi';
 
@@ -158,6 +158,7 @@ export const task = (number: number, title: string, extra: Partial<QueueTask> = 
 });
 
 export const card = (taskN: number, title: string, assignee: string, view: QueueCard['view'], layer = 0): QueueCard => ({
+  answered_at: null,
   act: `${taskN}.${layer + 1}`,
   task: taskN,
   layer,
@@ -276,6 +277,8 @@ export const activity = (layer: number, extra: Partial<QueueActivity> = {}): Que
 });
 
 export const taskPage: QueueTaskPage = {
+  counts: { chat_unread: 0, open_questions: 0 },
+  thread: 'threads/work-task-1',
   task: { ...task(1, 'On rivers'), open_layer: 1 },
   frozen: null,
   successors: null,
@@ -307,6 +310,7 @@ export const waivedTaskPage: QueueTaskPage = {
 };
 
 export const docContext: DocumentContext = {
+  threads: [],
   citation: 'house/rookery:doc/plans/week.md',
   revision: '0123456789abcdef',
   resident_id: null,
@@ -328,17 +332,128 @@ export const agreement = {
   ],
 } as unknown as Agreement;
 
+// ---- Work's tabs (task #50, client#33 to #36) ----
+
+/** Two questions open (one routed to Andrew), one answered; across two tasks. */
+export const questions: QuestionCard[] = [
+  { ...card(1, 'On rivers', 'witness:a1', 'ready', 1), act: '1.3', type: 'question', name: 'Question', asks: '1.2', decision: 'Is the river essay one piece or two?', ready_at: '2026-11-28T09:00:00Z' },
+  { ...card(2, 'The herons', 'resident:r1', 'ready', 0), act: '2.2', type: 'question', name: 'Question', asks: '2.1', decision: 'Which heron colony does it follow?', ready_at: '2026-11-29T09:00:00Z' },
+  { ...card(1, 'On rivers', 'resident:r2', 'done', 0), act: '1.4', type: 'question', name: 'Question', asks: '1.1', decision: 'Keep the title?', status: 'done', answered_at: '2026-11-27T12:00:00Z' },
+];
+
+/** Work's Chat: task #1's thread with an unread post and its draft's work document thread; task #2's thread. */
+export const workThreads: WorkThreads = {
+  tasks: [
+    {
+      number: 1,
+      title: 'On rivers',
+      project: 'oneiroi',
+      owner: 'resident:r1',
+      members: ['resident:r1', 'witness:a1'],
+      thread: { path: 'threads/work-task-1', title: 'Task #1 · On rivers', thread_kind: 'task', doc: null, replies: 4, last_at: '2026-11-29T11:00:00Z', unread: 1, seen: '2026-11-29T10:00:00Z' },
+      doc_threads: [{ path: 'threads/work-doc-1-rivers', title: 'On rivers · the draft', thread_kind: 'work_doc', doc: 'lily:doc/essays/rivers.md', replies: 2, last_at: '2026-11-29T10:30:00Z', unread: 0, seen: null }],
+    },
+    {
+      number: 2,
+      title: 'The herons',
+      project: 'oneiroi',
+      owner: 'resident:r2',
+      members: ['resident:r2'],
+      thread: { path: 'threads/work-task-2', title: 'Task #2 · The herons', thread_kind: 'task', doc: null, replies: 1, last_at: '2026-11-28T09:00:00Z', unread: 0, seen: null },
+      doc_threads: [],
+    },
+  ],
+};
+
+/** A task's thread: the platform's lines, a person's post, and a link line to a post in its work document thread. */
+export const taskThread: HouseDoc = {
+  path: 'threads/work-task-1',
+  title: 'Task #1 · On rivers',
+  thread_kind: 'task',
+  task: 1,
+  content: '',
+  trunk: { path: 'threads/work-task-1/trunk.md', meta: { by: 'the platform', posted_at: '2026-11-20T10:00:00Z', thread_kind: 'task', task: '1' }, body: 'Task #1, On rivers, opened.' },
+  replies: [
+    { path: 'threads/work-task-1/replies/0001-platform.md', meta: { by: 'the platform', by_kind: 'platform', at: '2026-11-29T10:00:00Z' }, by_kind: 'platform', body: '1.1 Draft finished at abc1234.' },
+    { path: 'threads/work-task-1/replies/0002-lily.md', meta: { by: 'Lily', by_kind: 'resident', at: '2026-11-29T10:20:00Z' }, by_kind: 'resident', body: 'The draft is up; the middle section is the one I am least sure of.' },
+    {
+      path: 'threads/work-task-1/replies/0003-link.md',
+      meta: { by: 'the platform', by_kind: 'link', at: '2026-11-29T10:30:00Z' },
+      by_kind: 'link',
+      link: { thread: 'threads/work-doc-1-rivers', reply: 2, doc: 'lily:doc/essays/rivers.md', author: 'Scarlett', first_words: 'The second river reads as a' },
+      body: 'Scarlett in lily:doc/essays/rivers.md: The second river reads as a…',
+    },
+  ],
+};
+
+/** Work's Records for task #1: the design operative with two earlier pins, a review's evidence, a source; Andrew may move them. */
+export const records: QueueRecords = {
+  tasks: [
+    {
+      number: 1,
+      title: 'On rivers',
+      owner: 'resident:r1',
+      may_move: true,
+      groups: [
+        {
+          group: 'proposal',
+          records: [
+            {
+              key: 'slot:draft',
+              slot: 'draft',
+              role: 'draft',
+              operative: { citation: 'lily:doc/essays/rivers.md@c3c3c3c', pin: 'c3c3c3c3c3', why: 'the review open on it' },
+              superseded: [
+                { citation: 'lily:doc/essays/rivers.md@b2b2b2b', pin: 'b2b2b2b2b2', superseded_by: 'c3c3c3c3c3' },
+                { citation: 'lily:doc/essays/rivers.md@a1a1a1a', pin: 'a1a1a1a1a1', superseded_by: 'b2b2b2b2b2' },
+              ],
+              attached: false,
+              matched_by: ['witness:a1'],
+            },
+          ],
+        },
+        {
+          group: 'review_evidence',
+          records: [{ key: 'review:1.2', slot: null, role: 'review', operative: { citation: 'lily:doc/essays/rivers.md@b2b2b2b', pin: 'b2b2b2b2b2', why: '1.2 asked for changes' }, superseded: [], attached: false, matched_by: [] }],
+        },
+        {
+          group: 'supporting',
+          records: [{ key: 'source:lily:doc/notes/the-lake.md', slot: null, role: 'source', operative: { citation: 'lily:doc/notes/the-lake.md', pin: null, why: 'its current pin' }, superseded: [], attached: true, matched_by: [] }],
+        },
+      ],
+    },
+  ],
+};
+
+/** The task page with its counts (client#36). */
+export const taskPageCounted: QueueTaskPage = { ...taskPage, counts: { chat_unread: 1, open_questions: 2 }, thread: 'threads/work-task-1' };
+
 /** The queue's api, for the Work pages. */
 export const queueApi: ApiMocks = {
   me,
   queue: overview,
-  queueActivities: cards,
+  queueActivities: (filter) => (filter.type === 'question' ? questions.filter((q) => (filter.view ?? []).includes(q.view) && (!filter.task || q.task === filter.task)) : cards),
   queueBacklog: backlog,
-  queueTask: taskPage,
+  // Work's waiting view (sunna#191): a member's ready and active steps now; their waiting ones later.
+  queueWaiting: (who: string) => ({
+    who,
+    now: cards.filter((c) => c.assignee === who && (c.view === 'ready' || c.view === 'active')),
+    later: cards.filter((c) => c.assignee === who && c.view === 'waiting').map((c) => ({ ...c, until: `task #${c.task}'s layer ${c.layer + 1} opens` })),
+    ready: [],
+    not_scheduled: [],
+    owned: [],
+  }),
+  queueTask: taskPageCounted,
+  queueRecords: (filter) => (filter?.task && filter.task !== 1 ? { tasks: [] } : records),
+  householdWorkThreads: (filter) => ({ tasks: workThreads.tasks.filter((t) => (!filter?.task || t.number === filter.task) && (!filter?.unread || t.thread.unread + t.doc_threads.reduce((n, d) => n + d.unread, 0) > 0)) }),
+  householdRead: (path: string) => (path === 'threads/work-task-1' ? taskThread : weekDoc),
+  unread: { residents: [], house: { count: 0, threads: {}, seen: {} }, work: { count: 1, threads: { 'threads/work-task-1': 1 }, seen: { 'threads/work-task-1': '2026-11-29T10:00:00Z' } } },
   backfill: (id) => (id === 'r1' ? backfill : null),
   agreement,
-  documentContext: docContext,
-  householdRead: weekDoc,
+  documentContext: { ...docContext, threads: [
+    { path: 'threads/doc-plans-week', title: 'On the week', thread_kind: 'house', task: null },
+    { path: 'threads/work-doc-1-week', title: 'The week, for task #1', thread_kind: 'work_doc', task: 1 },
+  ] },
 };
 
 // ---- her work line's parallel runs (house task #27: sunna#162, #165, #166, #169) ----
@@ -410,7 +525,7 @@ export const stoppedTwo: NeedsYouEntry = {
   ref: '3.1',
   since: '2026-11-29T11:50:00Z',
   screen: 'queue',
-  long: false,
+  long: false, counted: true,
   about: {
     task: 3,
     act: '3.1',

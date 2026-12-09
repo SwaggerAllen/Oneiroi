@@ -5,6 +5,8 @@ defmodule Oneiroi.Apsu.Policies.DocsTest do
   alias Oneiroi.Apsu.Docs.Tree
   alias Oneiroi.Apsu.Policies.Docs
 
+  @undeclared "is declared by no config/0 (listed proposed in systems/README.md if a decision transfer proposes it, or retired if a decision retired it)"
+
   @cites "a standing doc cites only decision ids, repository files and pull requests (apsu#55)"
 
   # Each test writes a small tree of its own and runs the check on it with
@@ -110,7 +112,7 @@ defmodule Oneiroi.Apsu.Policies.DocsTest do
     end
   end
 
-  defp check(dir, overrides \\ %{}) do
+  defp check(dir, overrides \\ %{}, systems \\ @systems) do
     write_tree!(dir, overrides)
 
     tracked =
@@ -120,7 +122,7 @@ defmodule Oneiroi.Apsu.Policies.DocsTest do
       |> Enum.filter(&File.regular?/1)
       |> Enum.map(&Path.relative_to(&1, dir))
 
-    Docs.check(dir, %{tracked: tracked, systems: @systems})
+    Docs.check(dir, %{tracked: tracked, systems: systems})
   end
 
   defp edit!(dir, path, from, to) do
@@ -233,7 +235,7 @@ defmodule Oneiroi.Apsu.Policies.DocsTest do
       edit!(dir, "systems/alpha.md", "- **#3 A rule.**", "- **#3 A rule, `ALPHA_GONE`.**")
 
       assert check(dir) == [
-               "systems/alpha.md:16: docs: ALPHA_GONE is declared by no config/0 (named retired in systems/README.md if a decision retired it)"
+               "systems/alpha.md:16: docs: ALPHA_GONE #{@undeclared}"
              ]
     end
 
@@ -255,6 +257,157 @@ defmodule Oneiroi.Apsu.Policies.DocsTest do
 
       assert check(dir) == [
                "systems/alpha.md: docs: names no ALPHA_LIMIT, which alpha's config/0 declares"
+             ]
+    end
+
+    # apsu#62: the proposed list. The fixture's README ends at line 11, so
+    # an appended block's first entry is at line 14; alpha's line 16 is
+    # its #3 rule.
+    defp propose!(dir, entries) do
+      full = Path.join(dir, "systems/README.md")
+
+      File.write!(
+        full,
+        File.read!(full) <> "\n```oneiroi:proposed-settings\n" <> entries <> "```\n"
+      )
+    end
+
+    defp name_new!(dir),
+      do: edit!(dir, "systems/alpha.md", "- **#3 A rule.**", "- **#3 A rule, `ALPHA_NEW`.**")
+
+    @declaring [
+      %{
+        doc: "alpha",
+        slug: "alpha",
+        module: Oneiroi.Alpha,
+        settings: ["ALPHA_LIMIT", "ALPHA_NEW"]
+      },
+      %{doc: "beta", slug: "beta", module: Oneiroi.Beta, settings: []}
+    ]
+
+    test "a setting listed proposed by a well-formed entry may be named", %{dir: dir} do
+      name_new!(dir)
+      propose!(dir, "ALPHA_NEW alpha#3\n")
+      assert check(dir) == []
+    end
+
+    test "with no entry, the undeclared report names both lists", %{dir: dir} do
+      name_new!(dir)
+      assert [problem] = check(dir)
+      assert problem == "systems/alpha.md:16: docs: ALPHA_NEW #{@undeclared}"
+      assert problem =~ "listed proposed in systems/README.md"
+      assert problem =~ "or retired"
+    end
+
+    test "an entry whose setting a config/0 declares is reported, naming the system",
+         %{dir: dir} do
+      name_new!(dir)
+      propose!(dir, "ALPHA_NEW alpha#3\n")
+
+      assert check(dir, %{}, @declaring) == [
+               "systems/README.md:14: docs: ALPHA_NEW is listed proposed and alpha's config/0 declares it; take the entry off"
+             ]
+    end
+
+    test "with the entry taken off, the declared setting is held as any is", %{dir: dir} do
+      name_new!(dir)
+      assert check(dir, %{}, @declaring) == []
+
+      edit!(dir, "systems/alpha.md", "- **#3 A rule, `ALPHA_NEW`.**", "- **#3 A rule.**")
+
+      assert check(dir, %{}, @declaring) == [
+               "systems/alpha.md: docs: names no ALPHA_NEW, which alpha's config/0 declares"
+             ]
+    end
+
+    test "a name listed both proposed and retired is reported", %{dir: dir} do
+      edit!(dir, "systems/alpha.md", "- **#3 A rule.**", "- **#3 A rule, once `ALPHA_OLD`.**")
+      propose!(dir, "ALPHA_OLD alpha#3\n")
+
+      assert check(dir) == [
+               "systems/README.md:14: docs: ALPHA_OLD is listed both proposed and retired"
+             ]
+    end
+
+    test "an entry no setting doc names is an orphan", %{dir: dir} do
+      propose!(dir, "ALPHA_NEW alpha#3\n")
+
+      assert check(dir) == [
+               "systems/README.md:14: docs: ALPHA_NEW is listed proposed and no setting doc names it outside the proposed and retired lists"
+             ]
+    end
+
+    test "an entry beginning with no system's spine is reported", %{dir: dir} do
+      propose!(dir, "GAMMA_LIMIT alpha#3\n")
+
+      assert check(dir) == [
+               "systems/README.md:14: docs: GAMMA_LIMIT is listed proposed and begins with no system's spine, so no doc's naming of it is read"
+             ]
+    end
+
+    test "an entry citing no decision is the Citations rule's alone, and still exempts",
+         %{dir: dir} do
+      name_new!(dir)
+      propose!(dir, "ALPHA_NEW alpha#9\n")
+
+      assert check(dir) == [
+               "systems/README.md:14: docs: alpha#9 names no decision of systems/alpha.md"
+             ]
+    end
+
+    test "an entry exempts its name in a screen doc and the spec too", %{dir: dir} do
+      propose!(dir, "ALPHA_NEW alpha#3\n")
+
+      assert check(dir, %{
+               "screens/inbox.md" =>
+                 "---\npaths: []\n---\n\n# inbox\n\n## #1 Shows `ALPHA_NEW`\n",
+               "design/oneiroi-spec.md" =>
+                 "# spec\n\n## 6. Systems\n\n### 6.3 memory\n\nBounded by `ALPHA_NEW`.\n"
+             }) == []
+    end
+
+    test "a README with no proposed block reads as an empty list", %{dir: dir} do
+      name_new!(dir)
+      without = check(dir)
+      assert without == ["systems/alpha.md:16: docs: ALPHA_NEW #{@undeclared}"]
+
+      propose!(dir, "")
+      assert check(dir) == without
+    end
+
+    test "a transfer's tree and then its build's tree are clean", %{dir: dir} do
+      name_new!(dir)
+      propose!(dir, "ALPHA_NEW alpha#3\n")
+      assert check(dir) == []
+
+      assert [_entry_left_in] = check(dir, %{}, @declaring)
+
+      edit!(dir, "systems/README.md", "ALPHA_NEW alpha#3\n", "")
+      assert check(dir, %{}, @declaring) == []
+    end
+
+    test "README prose outside both blocks names an entry's setting", %{dir: dir} do
+      edit!(dir, "systems/README.md", "# Unowned\n", "# Unowned\n\nBounded by `ALPHA_NEW`.\n")
+      propose!(dir, "ALPHA_NEW alpha#3\n")
+      assert check(dir) == []
+    end
+
+    test "a malformed entry is reported at its line and exempts nothing", %{dir: dir} do
+      name_new!(dir)
+      propose!(dir, "ALPHA_NEW\nALPHA_NEW alpha#3 alpha#1\nALPHA_NEW ALPHA_OTHER\n")
+
+      malformed =
+        "is listed proposed but is not one setting name and one decision citation, so it exempts nothing"
+
+      assert check(dir) == [
+               "systems/README.md:14: docs: `ALPHA_NEW` #{malformed}",
+               "systems/README.md:15: docs: `ALPHA_NEW alpha#3 alpha#1` #{malformed}",
+               "systems/README.md:16: docs: `ALPHA_NEW ALPHA_OTHER` #{malformed}",
+               "systems/README.md:14: docs: ALPHA_NEW #{@undeclared}",
+               "systems/README.md:15: docs: ALPHA_NEW #{@undeclared}",
+               "systems/README.md:16: docs: ALPHA_NEW #{@undeclared}",
+               "systems/README.md:16: docs: ALPHA_OTHER #{@undeclared}",
+               "systems/alpha.md:16: docs: ALPHA_NEW #{@undeclared}"
              ]
     end
   end
