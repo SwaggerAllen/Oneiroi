@@ -2,7 +2,7 @@ import { draftKey, useDraft } from '../state/drafts';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { api, RequestFailed, type HouseDoc } from '../../api/client';
+import { api, RequestFailed, type DocThreadKind, type HouseDoc } from '../../api/client';
 import type { DocumentContext, QueueOverview, ResidentThread } from '../../api/types';
 import { Markdown } from '../chat/Markdown';
 import { DOC_CONTEXT } from '../live/notices';
@@ -11,7 +11,7 @@ import { HOUSE, thread as houseThreadKey, when } from './keys';
 import { actName, mergeGate, mergeWait, pinOf, placeOf, postKind, returnTargets, roleChoices, unpinned, wantsPr, withMd, type Names, type Place } from './queueText';
 import { AttachPr, MergeWaiting } from './AttachPr';
 import * as w from './work.css';
-import { useHouseLive, useWorkNav, workPath } from './workRoutes';
+import { useHouseLive, useWorkNav, workHref, workPath } from './workRoutes';
 import { WorkBack } from './WorkBack';
 import { recordsKey } from '../records/keys';
 import { meKey, residentKey } from '../state/keys';
@@ -429,6 +429,7 @@ export function ThreadSheet({ citation, onClose }: { citation: string; onClose: 
               </button>
             </div>
           )}
+          <DocThreadKinds threads={context?.threads} />
           <span className={w.meta}>{space === 'house' ? 'One thread per document: its post in the house; reviews post here.' : 'One thread per document: hers and yours, beside the document in her chat; reviews post here.'}</span>
         </div>
         <div className={w.messages}>
@@ -457,6 +458,31 @@ export function ThreadSheet({ citation, onClose }: { citation: string; onClose: 
       </div>
     </div>,
     document.body,
+  );
+}
+
+/**
+ * Each of the document's threads with its kind (seshat#129): House, a
+ * house document thread started outside any task, or Work · task #n, a
+ * work document thread its task made, which opens in Work's Chat. A
+ * document may carry both at once.
+ */
+export function DocThreadKinds({ threads }: { threads?: DocThreadKind[] }) {
+  if (!threads || threads.length === 0) return null;
+  return (
+    <ul className={w.docs} aria-label="Its threads">
+      {threads.map((t) => (
+        <li key={t.path} className={w.meta}>
+          {t.thread_kind === 'work_doc' ? (
+            <a className={css.linkButton} href={workHref(workPath.chat(t.path))}>
+              Work · task #{t.task} · {t.title} ›
+            </a>
+          ) : (
+            <>House · {t.title}</>
+          )}
+        </li>
+      ))}
+    </ul>
   );
 }
 

@@ -52,6 +52,8 @@ export function SettingsPage({ section, onBack }: { section: SettingsSection; on
   };
   // Her succession frames itself (client#19): Back and Next fixed under the header, its page scrolling under them.
   if (section === 'succession') return <SuccessionPage />;
+  // Work's Chat frames itself as the house's does (client#34): its threads scroll over a composer fixed at the foot.
+  if (inQueue && pagePath.split('/')[0] === 'chat') return <HouseWork />;
   return (
     // Each page under the queue opens at its top.
     <ScrollArea key={`${section}/${pagePath}`} label={TITLES[section]}>
