@@ -11,6 +11,8 @@ defmodule Oneiroi.Sunna.QueueWorkTabsTest do
   import Ecto.Query, only: [from: 2]
 
   alias Oneiroi.Actor
+  alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Apsu.Clock.Fake, as: FakeClock
   alias Oneiroi.Fixtures
   alias Oneiroi.Sunna
   alias Oneiroi.Sunna.QueueStore, as: S
@@ -167,9 +169,9 @@ defmodule Oneiroi.Sunna.QueueWorkTabsTest do
       q1 = ask.(b)
 
       # A minute on, the second.
-      now = Oneiroi.Apsu.Clock.now()
-      on_exit(fn -> Oneiroi.Apsu.Clock.Fake.put(now) end)
-      Oneiroi.Apsu.Clock.Fake.put(DateTime.add(now, 60))
+      now = Clock.now()
+      on_exit(fn -> FakeClock.put(now) end)
+      FakeClock.put(DateTime.add(now, 60))
       q2 = ask.(a)
 
       open_ones =
