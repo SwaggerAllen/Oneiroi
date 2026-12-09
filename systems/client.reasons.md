@@ -63,7 +63,7 @@ Step 1 made the re-tap work by remounting the tab, which reset the sections the 
 With the remount gone, the month a person had paged to stayed after Time was tapped again, though the tab's root is meant to be where the tab begins. A month is also somewhere a person goes and comes back to from a day, which is #31's own test of a destination; held in the address, the root is this month and Back retraces the paging.
 
 ## #33
-Work becomes a place with its own conversation, questions and records, so it gets the tabs a workspace has. A task, an activity or a document opened from Work is still Work, so the bar stays under it and a person never loses the way back to the other three tabs; the pages themselves keep everything they offer, since the bar is a way around them and takes nothing away.
+Work becomes a place with its own conversation, questions and records, so it gets the tabs a workspace has. Its header and bar are the frame of every page in it, not a change to a page, so the pages keep everything they offer. Tasks and activities exist only in Work, so they always open in it, wherever the link was. A document belongs to whichever workspace is reading it, a resident's records, the house or Work, so it opens in the workspace a person is in and keeps that workspace's frame.
 
 ## #34
 Task threads leave the house, so they need a home with the house's thread view and the backlog's filters. Questions are the one way to need someone's decision on a task, so they get their own list; an answered question is history of a decision, not a record of the task's documents.

@@ -484,18 +484,27 @@ it, straight to the list, unless the step back is already the list.
   words.
 - **Not built yet: task threads under Work** (proposed by task #50's
   decision transfer, from `lily:design/work-page-task-threads.md@17bf3d4`;
-  each item below is proposed and not built). Tags reading "pending 50.13"
-  wait on that open question's answer.
+  each item below is proposed and not built). The witness's answer to
+  queue question 50.13 (2026-12-08) settled the proposal's four open
+  choices as it leaned ("yes all of those leans seem reasonable") and the
+  bar's reach, below.
   - **Four tabs** (client#33): Work gets a bottom tab bar, **Backlog**
     (the task list above, unchanged), **Chat**, **Questions** and
-    **Records**. The bar is on every Work page, and on a task's page, an
-    activity's page and the document screen reached from a Work page (the
-    witness at 50.4, 2026-12-08 23:29Z: "the four tab bottom bar should be
-    present for all work pages, including tasks, activities and documents
-    that are reached from a work page"). It is the one further addition to
-    those three pages, every action and edit on them staying
-    (pending 50.13: this reading); reached from the house or by a direct address
-    they show no Work bar (pending 50.13).
+    **Records**. The bar is on every Work page (the witness at 50.4,
+    2026-12-08 23:29Z: "the four tab bottom bar should be present for all
+    work pages, including tasks, activities and documents that are reached
+    from a work page"). Work's header and bar are the skeleton of its
+    pages, not a change to them, and every action and edit on them stays
+    (the witness, question 50.13: the "exactly two changes" and "no
+    changes" were "not including the page skeleton that should apply to
+    all work pages"). A task's page and an activity's page always show
+    Work's header and bar, however they are reached ("Tasks and activities
+    should always show the work ui"). A document takes the workspace it is
+    reached from: from Work, Work's version under Work's bar; from a
+    resident's Records, hers under her header and tab bar; from the house,
+    the house's ("if you're in a workspace, then we go to the workspace
+    version of the record, if we're in work we go to the work version of
+    the record").
   - **Chat** (client#34, seshat#128 to seshat#130): each task's one task
     thread and its work document threads, listed under the task, with the
     house's thread view and composer; filters for task, project, whose
@@ -505,7 +514,7 @@ it, straight to the list, unless the step back is already the list.
     merges; seshat#131) and one link line for each person's post in its
     work document threads (author, document, first words, a jump to the
     post), never unread. A house document thread on a linked document adds
-    none (pending 50.13). The thread has no rounds. In it the witness's
+    none. The thread has no rounds. In it the witness's
     composer offers no `@` and says "Ask with a queue question", linking
     to the question form on the step (seshat#133).
   - **Questions** (client#34): every queue question, filtered by
@@ -518,13 +527,13 @@ it, straight to the list, unless the step back is already the list.
     its operative pin, with its earlier pins collapsed beneath, each
     marked *superseded by @<pin>*. An assignee filter (Everyone, Mine,
     each member) matches what a member's ready or active open-layer steps
-    are on, a resident's Claude Code's counting as hers (pending 50.13:
-    whether later steps match too).
+    are on, a resident's Claude Code's counting as hers; steps in later
+    layers do not match.
   - **The task's page** (client#36): it gains **Chat**, **Records** and
     **Questions** links, each opening that tab filtered to the task, and
     loses its **Documents** card, which Records replaces. Chat carries
     the viewer's unread count and Questions the task's open questions;
-    Records is a plain link (pending 50.13). Nothing else on it changes,
+    Records is a plain link. Nothing else on it changes,
     and it has no sessions view: each work session's claim and release is
     a one-line receipt in the task's history (sunna#188).
   - **An activity's page** does not change (client#36).
@@ -585,12 +594,14 @@ history and edit stay theirs).
   document thread, started outside any task) or **Work · task #n** (a
   work document thread the task generated, such as its promote's thread
   on the shared copy), a document carrying both at once; the kind is set
-  where the thread came from, fixed when it opens (pending 50.13), and a
+  where the thread came from, fixed when it opens, and a
   task citing the document later never moves its house thread to Work
   (seshat#129). The platform's lines (a review's decision, a draft
   changed) go in the task's thread under Work, no longer in any document
-  thread (seshat#131). Reached from a Work page, the screen keeps Work's
-  bottom bar and everything it offers now (client#33; pending 50.13).
+  thread (seshat#131). Reached from Work, the screen is Work's version
+  under Work's header and bar; reached from a resident's Records or the
+  house's, it is that workspace's version under its own; everything it
+  offers now stays (client#33).
 
 Checked in a browser on the local server at 390 and 1280 px (no
 horizontal overflow): a doc-to-pr task's named layers, an activity's
