@@ -32,13 +32,15 @@ defmodule OneiroiWeb.SetupTest do
        ctx do
     names = kit!(ctx.root)
 
-    for f <- ~w(sdk/claude-code/install.sh sdk/claude-code/writer.sh sdk/reader/install.sh
+    for f <- ~w(sdk/claude-code/install.sh sdk/claude-code/writer.sh sdk/claude-code/coder.sh
+               sdk/reader/install.sh
                sdk/reader/bin/reader.sh sdk/setup.sh .claude-plugin/marketplace.json
                sdk/claude-code/.claude-plugin/plugin.json),
         do: assert(f in names, f)
 
     refute Enum.any?(names, &String.contains?(&1, "__pycache__"))
     assert executable?(Path.join(ctx.root, "kit/sdk/claude-code/writer.sh"))
+    assert executable?(Path.join(ctx.root, "kit/sdk/claude-code/coder.sh"))
     assert executable?(Path.join(ctx.root, "kit/sdk/reader/bin/reader.sh"))
   end
 
@@ -269,6 +271,49 @@ defmodule OneiroiWeb.SetupTest do
     refute File.exists?(Path.join(s.home, "Library"))
   end
 
+  # dioscuri#15: the coding agent, the writing room's twin with the shell
+  # and files, in a folder and a configuration of its own, so its token
+  # never meets the writing room's; like the writer it installs no job.
+  test "the coding agent gets its own folder and configuration, the shell and files not denied, and no job",
+       ctx do
+    s = served!(ctx)
+    {_, 0} = setup!(s, "writer", [{"ONEIROI_PLATFORM", "mac"}])
+    {out, 0} = setup!(s, "coder", [{"FAKE_SYSTEMCTL_EXIT", "1"} | @wsl])
+    assert out =~ "platform: wsl2 (systemd --user)\n"
+    refute out =~ "session check"
+    refute out =~ @token
+    assert out =~ ~s(CLAUDE_CONFIG_DIR="#{s.home}/.claude-wren-code")
+    assert out =~ "git clone"
+
+    room = Path.join(s.home, "Oneiroi/wren-code")
+    assert File.read!(Path.join(room, "CLAUDE.md")) =~ "This folder is for code."
+
+    assert %{"permissions" => %{"allow" => ["WebSearch", "WebFetch"], "deny" => []}} =
+             Jason.decode!(File.read!(Path.join(room, ".claude/settings.json")))
+
+    # The writing room beside it keeps its shell denied and its own configuration.
+    writing =
+      Jason.decode!(File.read!(Path.join(s.home, "Oneiroi/wren-writing/.claude/settings.json")))
+
+    assert "Bash" in writing["permissions"]["deny"]
+
+    configs =
+      for "config " <> c <- String.split(File.read!(Path.join(ctx.root, "argv.log")), "\n"),
+          uniq: true,
+          do: c
+
+    assert Enum.sort(configs) ==
+             Enum.sort(["#{s.home}/.claude-wren", "#{s.home}/.claude-wren-code"])
+
+    assert started(ctx) == []
+    refute File.exists?(Path.join(s.home, ".config/systemd"))
+
+    # A CLAUDE.md already in the folder is kept.
+    File.write!(Path.join(room, "CLAUDE.md"), "mine\n")
+    {_, 0} = setup!(s, "coder", [{"ONEIROI_PLATFORM", "mac"}])
+    assert File.read!(Path.join(room, "CLAUDE.md")) == "mine\n"
+  end
+
   test "a Darwin kernel is a Mac, said, with no session checked", ctx do
     s = served!(ctx)
     {out, 0} = setup!(s, "runner", [{"FAKE_UNAME_S", "Darwin"}, {"FAKE_UNAME_R", "25.6.0"}])
@@ -299,7 +344,7 @@ defmodule OneiroiWeb.SetupTest do
       {[{"ONEIROI_PLATFORM", "windows"}], "ONEIROI_PLATFORM is mac or wsl, not windows"}
     ]
 
-    for {env, words} <- cases, mode <- ~w(writer reader runner) do
+    for {env, words} <- cases, mode <- ~w(writer coder reader runner) do
       {out, 2} = setup!(s, mode, env)
       assert out =~ words, "#{mode} #{inspect(env)}: #{out}"
       refute out =~ "platform:"

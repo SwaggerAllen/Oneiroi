@@ -140,6 +140,23 @@ defmodule Oneiroi.Sunna.QueueStore do
     @type t :: %__MODULE__{}
   end
 
+  defmodule Notice do
+    @moduledoc "A wake for a witness on a task (sunna#189, #190; brain#174): a pushed notice on his bell, never counted, naming the post or platform line."
+    use Ecto.Schema
+    @primary_key false
+    schema "sunna_queue_notice" do
+      field(:household_id, :binary_id, primary_key: true)
+      field(:task, :integer, primary_key: true)
+      field(:account_id, :binary_id, primary_key: true)
+      field(:ref, :string, primary_key: true)
+      field(:kind, :string)
+      field(:about, :map, default: %{})
+      field(:at, :utc_datetime_usec)
+    end
+
+    @type t :: %__MODULE__{}
+  end
+
   defmodule Template do
     @moduledoc "A template as data (§7): its title and layers, `%{\"layers\" => [[spec]]}`."
     use Ecto.Schema

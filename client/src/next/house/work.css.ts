@@ -289,3 +289,24 @@ export const runNow = style({ margin: '8px 0 0', paddingTop: 8, borderTop: `1px 
 const standing = style({ alignSelf: 'flex-start', padding: '2px 8px', borderRadius: 999, font: `500 11px ${font.mono}`, letterSpacing: '0.04em' });
 export const standingMove = style([standing, { background: vars.color.witness.surface, border: `1px solid ${vars.color.witness.border}`, color: vars.color.witness.text }]);
 export const standingLater = style([standing, { border: `1px solid ${vars.color.border}`, color: vars.color.textMuted }]);
+
+/**
+ * The queue pages' back bar (the witness, 2026-12-08): it stays at the
+ * top while the page scrolls under it, the page you came from and Work
+ * side by side.
+ */
+export const backBar = style({
+  position: 'sticky',
+  top: 0,
+  zIndex: 5,
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  gap: 8,
+  margin: '0 -8px',
+  padding: '0 8px',
+  background: vars.color.ground,
+  borderBottom: `1px solid ${vars.color.border}`,
+});
+/** Work itself, beside the page you came from: quieter, as Records' is (records.css `backRoot`). */
+export const backRoot = style({ flex: 'none', minHeight: 40, padding: '0 8px', border: 'none', background: 'none', color: vars.color.textMuted, font: `500 14px ${font.ui}`, cursor: 'pointer' });

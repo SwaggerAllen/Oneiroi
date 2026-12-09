@@ -10,6 +10,11 @@ defmodule Oneiroi.Seshat.ReviewThreadWorker do
   posted. A succession workspace's queue (sunna#135) posts in that
   workspace: its own documents (`succession/<slug>-<n>:doc/…`) and the
   copies promoted into it, its roster naming who decided.
+
+  A house queue task's decision goes in the task's thread and nowhere
+  else (seshat#131, amending #110): never its document's thread, the
+  house's or hers. `event`, when the handler gives it, keys the line so
+  a replayed handler writes it once.
   """
   use Oneiroi.Worker, queue: :seshat_household
 
@@ -18,6 +23,7 @@ defmodule Oneiroi.Seshat.ReviewThreadWorker do
   alias Oneiroi.Seshat.Citations
   alias Oneiroi.Seshat.Household.Documents
   alias Oneiroi.Seshat.Household.Files
+  alias Oneiroi.Seshat.Household.TaskThreads
   alias Oneiroi.Seshat.Threads
   alias Oneiroi.Seshat.Workspace
   alias Oneiroi.Sunna
@@ -30,7 +36,7 @@ defmodule Oneiroi.Seshat.ReviewThreadWorker do
     with %{layers: layers} <- Sunna.queue_task(h, n),
          %{} = act <- Enum.find(List.flatten(layers), &(&1.act_id == act_id)),
          citation when is_binary(citation) <- act.artifact do
-      post(w, citation, line(w, act, args))
+      in_thread(w, n, citation, line(w, act, args), args["event"])
     else
       _nothing -> :ok
     end
@@ -58,6 +64,15 @@ defmodule Oneiroi.Seshat.ReviewThreadWorker do
   end
 
   defp note(_text), do: ""
+
+  defp in_thread(%Workspace{kind: :household} = w, n, _citation, text, event) do
+    case TaskThreads.line(w.id, n, event && "review:#{event}", text) do
+      {:error, _} = failed -> failed
+      _written_or_none -> :ok
+    end
+  end
+
+  defp in_thread(w, _n, citation, text, _event), do: post(w, citation, text)
 
   defp post(w, citation, text) do
     case own_document(w, citation) do

@@ -1,3 +1,4 @@
+import type { QuestionCard, WorkThreads } from '../../api/client';
 import type { BacklogEntry, NeedsYouEntry, PausedWorkRun, QueueActivity, QueueCard, QueueDocument, QueueEditEntry, QueueTask, RunProgress, WorkLine } from '../../api/types';
 
 /** Assignee to the house's name for it. */
@@ -660,7 +661,8 @@ export function mergeWait(a: { artifact: string | null; awaiting_merge?: boolean
  */
 export function waivedLine(a: { waived_by?: string | null; waived_from?: string | null }, names: Names): string | null {
   if (!a.waived_by) return null;
-  return `Waived by ${nameOf(names, a.waived_by)}${a.waived_from ? ` under the standing waiver from ${a.waived_from}` : ''}`;
+  const from = a.waived_from === 'task' ? ' under the standing waiver on the task' : a.waived_from ? ` under the standing waiver from ${a.waived_from}` : '';
+  return `Waived by ${nameOf(names, a.waived_by)}${from}`;
 }
 
 /**
@@ -680,7 +682,7 @@ type HistoryRow = { act_id: string | null; what: string; outcome: string | null;
  * held it or what it merged (sunna#182).
  */
 export function historyLine(h: HistoryRow, names: Names): string {
-  const outcome = h.what === 'standing waiver' && h.outcome ? `for ${nameOf(names, h.outcome)}` : h.what === 'auto-merge held' && h.outcome ? `(${h.outcome.replace(/_/g, ' ')})` : h.outcome === h.what ? null : h.outcome;
+  const outcome = (h.what === 'standing waiver' || h.what === 'standing waiver withdrawn') && h.outcome ? `for ${nameOf(names, h.outcome)}` : h.what === 'auto-merge held' && h.outcome ? `(${h.outcome.replace(/_/g, ' ')})` : h.outcome === h.what ? null : h.outcome;
   const head = [h.act_id, h.what, outcome].filter(Boolean).join(' ');
   const who = h.actor_id ? nameOf(names, `${h.actor_kind}:${h.actor_id}`) : h.actor_kind;
   return `${head}${h.pin ? ` ${pin(h.pin)}` : ''} · ${who}${h.note ? `: ${h.note}` : ''}`;
@@ -787,4 +789,22 @@ export function differsFromStarter(house: Shaped, starter: Shaped): boolean {
   const shape = (t: Shaped) =>
     JSON.stringify(t.layers.map((l) => l.map((s) => [s.name ?? '', s.type, s.artifact ?? null, s.destination ?? null, s.action ?? null, s.optional === true, s.throwback ?? null])));
   return shape(house) !== shape(starter);
+}
+
+// ---- Work's tabs (client#34)
+
+const at = (c: QuestionCard) => Date.parse(c.ready_at ?? c.updated_at) || 0;
+
+/** Oldest open first (client#34): the longest a question has waited leads. */
+export const oldestFirst = (cards: QuestionCard[]) => [...cards].sort((a, b) => at(a) - at(b));
+
+/** Which task a thread is under, and its kind, from the list or its path (`threads/work-task-<n>`). */
+export function threadOf(path: string, data?: WorkThreads): { task: number | null; kind: 'task' | 'work_doc'; title: string } {
+  for (const t of data?.tasks ?? []) {
+    if (t.thread.path === path) return { task: t.number, kind: 'task', title: `#${t.number} · ${t.title}` };
+    const d = t.doc_threads.find((x) => x.path === path);
+    if (d) return { task: t.number, kind: 'work_doc', title: `#${t.number} · ${d.doc ?? d.title}` };
+  }
+  const m = /^threads\/work-task-(\d+)$/.exec(path);
+  return m ? { task: Number(m[1]), kind: 'task', title: `Task #${m[1]}` } : { task: null, kind: 'work_doc', title: path };
 }

@@ -48,6 +48,8 @@ defmodule OneiroiWeb.DocumentContextController do
       resident_id: resident,
       mine: mine,
       house: house_thread(actor, house_path),
+      # Every thread on it in the house, each with its kind (seshat#129).
+      threads: doc_threads(actor, house_path),
       tasks: if(household, do: tasks(household, key), else: []),
       review: open_review
     })
@@ -118,6 +120,15 @@ defmodule OneiroiWeb.DocumentContextController do
     case Seshat.household_doc_thread(actor, path) do
       {:ok, t} -> t
       _none -> nil
+    end
+  end
+
+  defp doc_threads(_actor, nil), do: []
+
+  defp doc_threads(actor, path) do
+    case Seshat.household_doc_threads(actor, path) do
+      {:ok, threads} -> threads
+      _none -> []
     end
   end
 

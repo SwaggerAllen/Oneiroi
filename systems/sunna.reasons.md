@@ -940,5 +940,25 @@ The witness merging every task's pull request into staging by hand was the slowe
 ## #183
 A platform answer that lands after its work run has ended is kept with that run's conversation (kumbukumbu#137), where nobody will read it, and before this nothing told anyone it had arrived. Free time's remedy, resuming the conversation that asked (#44), does not carry over: resuming an ended work run would be a turn outside any claimed run, escaping the one order, the day's run count and the queue's holder for the activity, so the run stays ended and the resident is told in her chat instead. An answer that lands in a run's last turn and is never read is as unseen as one that lands an hour later, so the run's end is a trigger as much as the landing is. The notice wakes because a quiet notice would repeat the unseen answer it reports; it wakes through the one evaluation the chat already has, because a bypass of its own would be a second rule for the platform's letters to keep in step with the first, and the guards that hold every other letter (quiet hours, spacing, the hourly backstop) are the ones that should hold this one.
 
+## #184
+The witness, 2026-12-08: a waiver was two choices made at the wrong time. A reviewer who knows she will waive a task's reviews had to wait for each to become ready, then come back and click again, and the checkbox beside Waive asked her to decide about the rest of the task every time, when the answer was always yes. Waiving ahead puts the choice where she makes it. It rides on the standing waiver rather than a mark on the review because #181 already waives a review at the moment it becomes ready, through the same guards; a second mechanism for the same moment would be a second set of guards to keep in step. The gated refusal is kept up front because a review that can never be waived should not look waived until its layer opens and then quietly wait.
+
+Unwaive exists because a waiver is a judgement made early, and an early judgement is the one most likely to change. It reopens rather than undoing in place because a reopen already says what may come back and what may not: nothing after the review may have finished on the strength of it (#116, #132), and the refusal names what did. It withdraws the standing waiver with it, since otherwise the next layer to open would waive the review again at once. Withdrawing from the task leaves past waivers alone because each may already have let later work open, and only the review's own unwaive can check that.
+
 ## #185
 A run's letters to her chat are usually flushed after the run has finished (#168), so the wake's reply target was often a run that could no longer read the reply: the note promised her answer would be sent in the thread, and the send then went to a letter nobody would read. Deciding once at the one evaluation, from the run recorded on the letter, keeps a replay's targets the same and needs no new read. The run can still end between that evaluation and the send; the refusal is then right (kumbukumbu#145), but the copy of her own last message that #74 returns would wake her chat with her own words, the outcome kumbukumbu#145 exists to prevent, so it comes back quiet, kept for her next read. Only that refusal is quiet, so every other refused reply still reaches her as it does today, and no other return loses its wake by accident.
+
+## #188
+A run per conversation meant every step of a resident on one task started cold, and status had to be carried between them in notes that repeated an unchanged state. One session per task keeps what she knows of the task where she works on it. Its receipts are history lines rather than a panel or a letter because the session is hers, the witness needs only to see that it ran, and a letter to her main chat was one more thing read twice.
+
+## #189
+Waking everyone on a task's thread produced turns that said nothing new. Who can act on a task now is known from the queue, so only they are woken; the rest see the post as unread when they come to it. One destination per wake keeps a resident from answering the same post in her session and her chat, and keeps the witness, who has no sessions, on his bell. The witness's post and a resident's main-chat post wake alike so that where someone happens to be writing from never changes who hears it.
+
+## #190
+A platform line is a fact about the task, not a request. Treating it as a post woke rounds of residents with nothing to do; telling only the step it concerns, once, keeps the fact moving without the noise, and a reviewer whose step is not open learns of a revision when it is.
+
+## #191
+A count that includes steps that cannot be acted on yet is a count nobody can bring to zero. Splitting what waits into now and later, and counting only now, makes the bell mean "this needs you" while still showing what is coming.
+
+## #192
+Status notes that repeat an unchanged state were the largest share of the noise. A note is worth a reader's attention only when something changed.

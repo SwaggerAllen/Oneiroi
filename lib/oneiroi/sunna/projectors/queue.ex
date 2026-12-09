@@ -63,6 +63,26 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
     )
   end)
 
+  # A witness's notice on a task (sunna#189, #190): once a witness and
+  # post or line.
+  fold(%E.WitnessNoticed{} = e, _metadata, fn multi ->
+    Multi.insert(
+      multi,
+      :notice,
+      %S.Notice{
+        household_id: e.id,
+        task: e.task,
+        account_id: e.account,
+        ref: e.ref,
+        kind: e.kind,
+        about: e.about || %{},
+        at: e.at
+      },
+      on_conflict: :nothing,
+      conflict_target: [:household_id, :task, :account_id, :ref]
+    )
+  end)
+
   fold(%E.TaskOpened{} = e, _metadata, fn multi ->
     start = e.start_layer || 0
 
@@ -373,6 +393,13 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
 
   fold(%E.WaiverStood{} = e, _metadata, fn multi ->
     history(multi, e, e.act, "standing waiver", e.by, nil, e.note)
+  end)
+
+  # A standing waiver withdrawn (sunna#184): its reviewer in `outcome`, as
+  # the standing waiver's own row names her, so the page reads who holds
+  # one off the history alone.
+  fold(%E.WaiverWithdrawn{} = e, _metadata, fn multi ->
+    history(multi, e, e.act, "standing waiver withdrawn", e.by, nil, e.note)
   end)
 
   # The platform merged the task's pull request into staging (sunna#182):

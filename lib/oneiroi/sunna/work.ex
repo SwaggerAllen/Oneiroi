@@ -23,8 +23,9 @@ defmodule Oneiroi.Sunna.Work do
   # and its quiet hold's start and end (`held_since`, `held_until`,
   # sunna#176);
   # `parallel`: her N (sunna#162); `run_day` and `day_runs`: the day's
-  # runs, counted at each claim (sunna#163).
-  defstruct rested: nil, runs: %{}, parallel: 1, run_day: nil, day_runs: 0, seq: 0
+  # runs, counted at each claim (sunna#163); `sessions`: her open task
+  # sessions, each `{space, task}` to its conversation's key (sunna#188).
+  defstruct rested: nil, runs: %{}, parallel: 1, run_day: nil, day_runs: 0, seq: 0, sessions: %{}
 
   # A run's claim (sunna#162, #163): one command, refused by name when a
   # live run of hers holds the activity or its task, when her N places
@@ -49,6 +50,47 @@ defmodule Oneiroi.Sunna.Work do
 
       %Error{} = error ->
         {:error, error}
+    end
+  end
+
+  # Her task session (sunna#188): one a task, opened at her first step on
+  # it; a second open of the same task is refused, naming the open one's
+  # key, so a racing caller runs in it.
+  def execute(%__MODULE__{sessions: sessions}, %Commands.OpenWorkSession{} = c) do
+    case Map.get(sessions, {c.space, c.task}) do
+      nil ->
+        %Events.WorkSessionOpened{
+          actor: c.actor,
+          at: c.at,
+          id: c.id,
+          session_key: c.session_key,
+          space: c.space,
+          task: c.task,
+          act: c.act
+        }
+
+      open ->
+        {:error, Error.new(:sunna_work_session_open, :sunna_work_session_open, session_key: open)}
+    end
+  end
+
+  # Released once, at the task's close (sunna#188): a session not open,
+  # or already released, releases nothing.
+  def execute(%__MODULE__{sessions: sessions}, %Commands.ReleaseWorkSession{} = c) do
+    case Map.get(sessions, {c.space, c.task}) do
+      key when is_binary(key) ->
+        %Events.WorkSessionReleased{
+          actor: c.actor,
+          at: c.at,
+          id: c.id,
+          session_key: key,
+          space: c.space,
+          task: c.task,
+          reason: c.reason
+        }
+
+      nil ->
+        []
     end
   end
 
@@ -290,6 +332,12 @@ defmodule Oneiroi.Sunna.Work do
   def apply(%__MODULE__{} = s, %Events.ActivityRunTurned{}), do: s
   def apply(%__MODULE__{} = s, %Events.ActivityRunHeld{}), do: s
   def apply(%__MODULE__{} = s, %Events.WorkParallelSet{runs: n}), do: %{s | parallel: n}
+
+  def apply(%__MODULE__{} = s, %Events.WorkSessionOpened{} = e),
+    do: %{s | sessions: Map.put(s.sessions, {e.space, e.task}, e.session_key)}
+
+  def apply(%__MODULE__{} = s, %Events.WorkSessionReleased{} = e),
+    do: %{s | sessions: Map.delete(s.sessions, {e.space, e.task})}
 
   # A run's quiet hold (sunna#176), on the live run of its activity: the
   # events name the activity, and a run holds its activity alone.

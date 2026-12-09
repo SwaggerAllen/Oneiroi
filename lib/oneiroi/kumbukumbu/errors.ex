@@ -28,6 +28,9 @@ defmodule Oneiroi.Kumbukumbu.Errors do
        "a message's domain is a slug (a letter, then letters, digits or hyphens, at most 32) of a person's life, the person an account or resident by id, on a turn by its ref",
        remedy:
          "name the domain as a slug (recovery, business, family), or none for the common room"},
+      {:kumbukumbu_thread_invalid,
+       "a turn marked a thread reply names its turn by ref and the thread by its path (kumbukumbu#146)",
+       remedy: "give the turn's ref and the thread's path, with the reply's number"},
       {:kumbukumbu_domain_per_message,
        "a conversation has no domain of its own: each message carries one (P23-R1, kumbukumbu#72)",
        remedy:

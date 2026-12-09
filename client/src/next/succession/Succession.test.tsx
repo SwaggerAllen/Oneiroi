@@ -1162,7 +1162,7 @@ describe('the chat banner', () => {
   it('always opens the overview', async () => {
     vi.spyOn(api, 'succession').mockResolvedValue(filled({ succession: { ...base, state: 'forked' }, preparation: prep }));
     vi.spyOn(api, 'needsYou').mockResolvedValue([
-      { kind: 'succession_judge', ref: 1, since: '2026-11-26T18:00:00Z', screen: 'succession', long: false, about: { page: 'judge', words: '3 to judge' } },
+      { kind: 'succession_judge', ref: 1, since: '2026-11-26T18:00:00Z', screen: 'succession', long: false, counted: true, about: { page: 'judge', words: '3 to judge' } },
     ]);
     startAt('#/r/lily/chat/somewhere');
     const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });

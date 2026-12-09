@@ -108,8 +108,16 @@ defmodule Oneiroi.Sunna.Events.Queue do
   end
 
   # A standing waiver (sunna#181): `by` waives every later review assigned
-  # to her on the task, from the decision on `act`.
+  # to her on the task, from the decision on `act`; `act` nil when she set
+  # it from the task itself (sunna#184).
   defmodule WaiverStood do
+    use Oneiroi.Event, version: 1, decision: true, fields: [:id, :task, :act, :by]
+  end
+
+  # A standing waiver withdrawn by its reviewer (sunna#184): `by` no longer
+  # waives her later reviews on the task. `act` the review whose unwaive
+  # withdrew it, nil when withdrawn from the task.
+  defmodule WaiverWithdrawn do
     use Oneiroi.Event, version: 1, decision: true, fields: [:id, :task, :act, :by]
   end
 
@@ -249,6 +257,16 @@ defmodule Oneiroi.Sunna.Events.Queue do
     # the document it shared (`from`, the promote's artifact) now work on
     # the house copy (`to`, its house citation); `act` the promote.
     use Oneiroi.Event, version: 1, fields: [:id, :task, :act, :from, :to, :acts]
+  end
+
+  defmodule WitnessNoticed do
+    # A wake for a witness on a task (sunna#189, #190; brain#174): a person's
+    # post in the task's threads, or a platform line that concerns him,
+    # while he can act on the task now. A pushed notice on his bell, never
+    # counted. `account` is the witness's; `ref` names the post or line,
+    # once a witness; `kind` is `post` or `platform`; `about` what it
+    # names (`thread`, `reply`, `poster`, `line`).
+    use Oneiroi.Event, version: 1, fields: [:id, :task, :account, :ref, :kind, :about]
   end
 
   defmodule TaskCompleted do

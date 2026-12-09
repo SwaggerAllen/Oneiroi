@@ -115,31 +115,45 @@ defmodule Oneiroi.Seshat.Household.Rounds do
   @doc false
   def unread(%Actor{kind: :witness} = actor) do
     with {:ok, ws} <- Core.workspace(actor),
-         household_id = ws.id,
-         {:ok, view} <- Core.provision(ws) do
-      subject = "house:" <> household_id
-      marks = Gaia.seen(actor.id, subject)
-      baseline = Map.get(marks, "*") || set_baseline(actor, subject)
-
-      mark = &later(Map.get(marks, &1), baseline)
-
-      threads =
-        for w <- Gate.writes(view),
-            w.kind in ["thread", "reply"],
-            w.by_id != actor.id,
-            DateTime.compare(w.at, mark.(w.target)) == :gt,
-            reduce: %{},
-            do: (acc -> Map.update(acc, w.target, 1, &(&1 + 1)))
-
-      # Where each thread with unread was read up to: a thread opens at
-      # the first post after it (seshat#97).
-      seen = Map.new(threads, fn {path, _n} -> {path, mark.(path)} end)
-
-      {:ok, %{count: threads |> Map.values() |> Enum.sum(), threads: threads, seen: seen}}
-    end
+         {:ok, view} <- Core.provision(ws),
+         do: {:ok, counted(actor, "house:" <> ws.id, Gate.writes(view))}
   end
 
   def unread(%Actor{}), do: {:ok, %{count: 0, threads: %{}, seen: %{}}}
+
+  @doc false
+  # Work's unread (seshat#128): the members' posts in the task's threads
+  # and work document threads after the witness's mark, under a subject
+  # of its own, `work:<household>`, so the house's and Work's are read
+  # apart. The platform's lines and link lines are never unread.
+  def work_unread(%Actor{kind: :witness} = actor) do
+    with {:ok, ws} <- Core.workspace(actor),
+         {:ok, view} <- Core.provision(ws),
+         do: {:ok, counted(actor, "work:" <> ws.id, Gate.work_writes(view))}
+  end
+
+  def work_unread(%Actor{}), do: {:ok, %{count: 0, threads: %{}, seen: %{}}}
+
+  defp counted(actor, subject, writes) do
+    marks = Gaia.seen(actor.id, subject)
+    baseline = Map.get(marks, "*") || set_baseline(actor, subject)
+
+    mark = &later(Map.get(marks, &1), baseline)
+
+    threads =
+      for w <- writes,
+          w.kind in ["thread", "reply"],
+          w.by_id != actor.id,
+          DateTime.compare(w.at, mark.(w.target)) == :gt,
+          reduce: %{},
+          do: (acc -> Map.update(acc, w.target, 1, &(&1 + 1)))
+
+    # Where each thread with unread was read up to: a thread opens at
+    # the first post after it (seshat#97).
+    seen = Map.new(threads, fn {path, _n} -> {path, mark.(path)} end)
+
+    %{count: threads |> Map.values() |> Enum.sum(), threads: threads, seen: seen}
+  end
 
   # A first look: everything before now counts as seen.
   defp set_baseline(actor, subject) do
@@ -157,16 +171,19 @@ defmodule Oneiroi.Seshat.Household.Rounds do
   # "a mark-all read button for each workspace"), its baseline moved on,
   # which every thread's unread counts from when it is later than the
   # thread's own mark.
-  def mark_seen(%Actor{kind: :witness} = actor, nil, %DateTime{} = at) do
+  # `of`: `:house`, the default, or `:work`, Work's own mark (seshat#128).
+  def mark_seen(actor, thread, at, of \\ :house)
+
+  def mark_seen(%Actor{kind: :witness} = actor, nil, %DateTime{} = at, of) do
     with {:ok, household_id} <- Core.household(actor),
-         do: Gaia.mark_seen(actor.id, "house:" <> household_id, "*", at, actor)
+         do: Gaia.mark_seen(actor.id, "#{of}:" <> household_id, "*", at, actor)
   end
 
-  def mark_seen(%Actor{kind: :witness} = actor, thread, %DateTime{} = at) do
+  def mark_seen(%Actor{kind: :witness} = actor, thread, %DateTime{} = at, of) do
     with {:ok, household_id} <- Core.household(actor),
          path when is_binary(path) <- Files.thread_path(thread) || Files.no_thread(thread),
-         do: Gaia.mark_seen(actor.id, "house:" <> household_id, path, at, actor)
+         do: Gaia.mark_seen(actor.id, "#{of}:" <> household_id, path, at, actor)
   end
 
-  def mark_seen(%Actor{}, _thread, _at), do: :ok
+  def mark_seen(%Actor{}, _thread, _at, _of), do: :ok
 end

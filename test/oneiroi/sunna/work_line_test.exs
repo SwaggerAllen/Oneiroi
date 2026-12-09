@@ -320,7 +320,10 @@ defmodule Oneiroi.Sunna.WorkLineTest do
   end
 
   test "a turn left from an earlier run of the same activity does nothing in the new run", ctx do
-    old = started(ctx)
+    key = started(ctx)
+    # Its jobs name it by its run id; the next run shares its task session
+    # (sunna#188), so the conversation alone would name the new run.
+    [%{run_id: old, key: ^key}] = runs(ctx.id)
     Clock.Fake.advance(60)
     clear_jobs()
     Clock.Fake.advance(120)
@@ -333,6 +336,8 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     refute_received {:asked, _}
     assert :ok = WorkLoop.activity_wrap(ctx.id, old, ctx.h, ctx.n, ctx.act)
     assert %{running_act: ^act} = Sunna.work_line(ctx.id)
+    assert [%{run_id: new, key: ^key}] = runs(ctx.id)
+    assert new != old
   end
 
   # sunna#117 (the witness, 2026-11-27: "the hand off should
@@ -380,7 +385,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
   end
 
   # sunna#169: her live runs, each by its run id, for the letters' routing.
-  test "work_runs lists her live runs by run id, the conversation's key", ctx do
+  test "work_runs lists her live runs by run id, each with its task session's key", ctx do
     assert [] = Sunna.work_runs(ctx.id)
     key = started(ctx)
     act = ctx.act
@@ -389,7 +394,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
 
     assert [
              %{
-               run_id: ^key,
+               run_id: run_id,
                key: ^key,
                household: ^h,
                task: ^n,
@@ -399,6 +404,9 @@ defmodule Oneiroi.Sunna.WorkLineTest do
                since: %DateTime{}
              }
            ] = Sunna.work_runs(ctx.id)
+
+    # A house task's run is its own run id in her task session (sunna#188).
+    assert run_id != key
   end
 
   test "work_list reads her line: what runs or why it rests, and its runs", ctx do
@@ -476,8 +484,9 @@ defmodule Oneiroi.Sunna.WorkLineTest do
 
     assert {:started, [^a, ^b]} = WorkLoop.check(ctx.id)
 
-    assert [%{act: ^a, run_id: ka, key: ka}, %{act: ^b, run_id: kb, key: kb}] = runs(ctx.id)
+    assert [%{act: ^a, run_id: ra, key: ka}, %{act: ^b, run_id: rb, key: kb}] = runs(ctx.id)
     assert ka != kb
+    assert ra != rb and ra != ka and rb != kb
 
     assert [%{title: "Work · #" <> _, state: :running}, %{state: :running}] = runs(ctx.id)
     assert %{running_act: ^a, running_key: ^ka, runs: [_, _]} = Sunna.work_line(ctx.id)
@@ -587,7 +596,8 @@ defmodule Oneiroi.Sunna.WorkLineTest do
 
   # Example 8.
   test "a double end: a run is ended once; the second end is nothing", ctx do
-    key = started(ctx)
+    _conversation = started(ctx)
+    [%{run_id: key}] = runs(ctx.id)
     act = ctx.act
 
     end_run = %Commands.EndActivityRun{
@@ -882,8 +892,9 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     assert [%{act: ^b, key: ^kb}] = runs(ctx.id)
 
     assert {:started, ^a} = WorkLoop.check(ctx.id)
+    # A new run in the same task session (sunna#188).
     %{key: ka2} = run_of(ctx.id, a)
-    assert ka2 != ka
+    assert ka2 == ka
     assert %{key: ^kb} = run_of(ctx.id, b)
 
     flush()
@@ -970,8 +981,8 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     b = "#{m}.1"
     c = "#{o}.1"
     assert {:started, [^a, ^b, ^c]} = WorkLoop.check(ctx.id)
-    %{key: ka} = run_of(ctx.id, a)
-    %{key: kb, title: tb} = run_of(ctx.id, b)
+    %{key: ka, run_id: ra} = run_of(ctx.id, a)
+    %{key: kb, run_id: rb, title: tb} = run_of(ctx.id, b)
     %{key: kc, title: tc} = run_of(ctx.id, c)
     apple = "https://web.push.apple.com/work-#{System.unique_integer([:positive])}"
     :ok = Oneiroi.Gaia.subscribe_push(ctx.h, apple, ctx.andrew)
@@ -982,7 +993,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     assert [%{kind: "work_stopped", ref: ref1, about: about}] =
              WorkStopped.entries(ctx.id)
 
-    assert ref1 == ka
+    assert ref1 == ra
     assert %{act: ^a, runs: [%{act: ^b, title: ^tb}, %{act: ^c, title: ^tc}]} = about
     assert [%{act: ^a, by: "safe_word"}] = about.stopped
 
@@ -991,7 +1002,7 @@ defmodule Oneiroi.Sunna.WorkLineTest do
       for %{"kind" => "work_stopped"} = e <- entries, do: e["ref"]
     end
 
-    assert [^ka] = pushed.()
+    assert [^ra] = pushed.()
     assert [] = pushed.()
 
     # The second stop, inside her quiet hours: on a paused run, it fails it
@@ -1007,12 +1018,12 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     assert %{view: "failed"} =
              Enum.find(List.flatten(Sunna.queue_task(ctx.h, m).layers), &(&1.act_id == b))
 
-    assert [%{ref: ^kb, about: %{runs: [%{act: ^c}], stopped: [%{act: ^a}, %{act: ^b}]}}] =
+    assert [%{ref: ^rb, about: %{runs: [%{act: ^c}], stopped: [%{act: ^a}, %{act: ^b}]}}] =
              WorkStopped.entries(ctx.id)
 
     assert [] = pushed.()
     Clock.Fake.advance(2 * 3600 + 60)
-    assert [^kb] = pushed.()
+    assert [^rb] = pushed.()
     assert [] = pushed.()
 
     # C's turn waits paused; the one Resume queues it, counting nothing.

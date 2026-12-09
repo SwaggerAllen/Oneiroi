@@ -628,6 +628,9 @@ defmodule Oneiroi.Sunna.WorkQuietTest do
     quiet!(ctx, "23:00", "07:00")
     key = started(ctx)
     assert :ok = run!(step(key))
+    # Its first turn's wake, taken now: the next run wakes the same task
+    # session (sunna#188).
+    assert_received {:woke, ^key, :work, _first}
     at!("23:05")
     %{id: job} = step(key)
     assert {:snooze, _} = run!(step(key))
@@ -642,13 +645,8 @@ defmodule Oneiroi.Sunna.WorkQuietTest do
     act = ctx.act
     assert {:started, ^act} = WorkLoop.check(ctx.id)
 
-    [new | _] =
-      Enum.filter(
-        Kumbukumbu.sessions({:resident, ctx.id}),
-        &(&1.kind == "work" and &1.key != key)
-      )
-
-    new_key = new.key
+    # A new run in her task session (sunna#188).
+    new_key = key
     assert :ok = run!(step(new_key))
     assert_received {:woke, ^new_key, :work, note}
     assert note =~ "Your last run of this activity was cut off."

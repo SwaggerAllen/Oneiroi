@@ -650,6 +650,30 @@ defmodule Oneiroi.Seshat.HouseholdRounds do
     end
   end
 
+  @doc """
+  Her round answer posted for her is a thread reply too (kumbukumbu#146):
+  its turn in her chat is marked with the thread and reply, so the
+  witness's unread of her chat leaves it out and her chat shows it read.
+  """
+  def mark_threaded(resident_id, ref, {:ok, %{path: path, number: number}})
+      when is_binary(ref) do
+    with {:ok, %{account_id: account}} when is_binary(account) <-
+           AgathosDaimon.fetch(resident_id),
+         {:ok, key} <- Kumbukumbu.main_session(resident_id, account, Actor.platform()) do
+      Kumbukumbu.thread_message(
+        resident_id,
+        key,
+        ref,
+        %{thread: path, reply: number},
+        Actor.platform()
+      )
+    else
+      _no_chat -> :ok
+    end
+  end
+
+  def mark_threaded(_resident_id, _ref, _posted), do: :ok
+
   @doc "After her answer was posted for her (seshat#94): a turn still live then, the post refused, ends `empty`."
   def settle(household_id, turn_id) do
     if live?(household_id, turn_id), do: end_turn(household_id, turn_id, "empty"), else: :ok
