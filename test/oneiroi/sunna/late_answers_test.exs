@@ -344,7 +344,9 @@ defmodule Oneiroi.Sunna.LateAnswersTest do
     assert n in numbers(Kumbukumbu.inbox(ctx.id, a))
 
     listed = letter_list(ctx, ctx.chat)
-    assert listed =~ ~r/##{n} from .*to an ended run, noticed as ##{notice.number}.*; unread/
+
+    assert listed =~
+             ~r/##{n} from .*to an ended run, noticed as ##{notice.number}.*; unread for its run: /
 
     # Example 11: 28.1 reopened, a later run of the task.
     again = run!(ctx, 28, "28.1")
