@@ -150,6 +150,19 @@ defmodule Oneiroi.Brain.QueueToolsTest do
              ctx.turn
            ) =~ "not yours"
 
+    # A decision without its note is refused at the command's edge, named
+    # as that, never the store's fault asking for a retry (task #54,
+    # platform reports #58 and #59).
+    assert {:error, %{kind: :sunna_queue_command_refused, details: details}} =
+             Sunna.queue_decide(ctx.h, 1, "1.2", %{outcome: "changes"}, ctx.andrew)
+
+    assert details[:problems] == [:note_required]
+
+    unnoted = run("queue_decide", %{task: 1, act: "1.2", outcome: "changes"}, ctx.turn)
+    assert unnoted =~ "Not done: This decision carries your note, and none was given."
+    refute unnoted =~ "not recorded"
+    refute unnoted =~ "Try again"
+
     :ok =
       Sunna.queue_decide(
         ctx.h,

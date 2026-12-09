@@ -98,6 +98,10 @@ defmodule Oneiroi.Kumbukumbu.Errors do
        "no conversation answers to that name, so the letter would never be read",
        remedy:
          "address it by a name from the list: house, Free time, the Oneiroi chat, or a conversation's name exactly as the list gives it"},
+      {:kumbukumbu_letter_run_ended,
+       "the work run it is addressed to has ended, and a letter from this chat to an ended run would come back to this chat unread, so no letter was sent (kumbukumbu#145)",
+       remedy:
+         "reach the task from here with queue_task_note (a note on its page and thread) or queue_question (a question on the task), or send the letter once a run of the task is live"},
       {:kumbukumbu_no_such_letter, "no house letter has that number",
        remedy: "list the letters; a reply answers one that was sent"},
       {:kumbukumbu_letter_not_from_sibling,

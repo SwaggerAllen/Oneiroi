@@ -728,6 +728,17 @@ defmodule Oneiroi.Brain do
     do: SuccessionWake.wake(resident_id, note, session, opts)
   )
 
+  @doc "Whether a turn runs or waits in a session now (sunna#193): a work turn's next waits for one that outlasted its wait."
+  @spec session_working?(String.t(), String.t()) :: boolean()
+  @impl Oneiroi.Sunna.Wake
+  defexport(session_working?(resident_id, session_key),
+    do:
+      case Session.working(resident_id, session_key) do
+        %{running: nil, queued: []} -> false
+        _working -> true
+      end
+  )
+
   @doc "Whether a turn runs or waits in a session now (janus#125): a succession's wake that outlasted its wait runs on."
   @spec succession_working?(String.t(), String.t()) :: boolean()
   @impl Oneiroi.Janus.BrainPort

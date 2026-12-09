@@ -39,6 +39,14 @@ defmodule Oneiroi.Sunna.WorkLineTest do
       do: {:error, %{kind: :brain_wake_outlasted, site: :brain_session_wake_outlasted}}
   end
 
+  defmodule Busy do
+    @moduledoc false
+    # The wake port while her session still runs a turn that outlasted
+    # its wait (sunna#193): never woken then.
+    def wake(_resident_id, _key, _note, _purpose), do: raise("woken while her session was busy")
+    def session_working?(_resident_id, _key), do: true
+  end
+
   setup do
     witness = Fixtures.account!()
     resident = Fixtures.resident!(witness)
@@ -344,6 +352,32 @@ defmodule Oneiroi.Sunna.WorkLineTest do
     assert [%{args: %{"turn" => "check"}, at: at}] = jobs(ctx.id)
     wait = Oneiroi.Config.fetch!(:sunna, :work_retry_seconds)
     assert DateTime.diff(at, DateTime.utc_now()) > wait - 60
+  end
+
+  # sunna#193 (task #54, platform reports #60 and #61): her session ran
+  # every "goes on" note queued behind a long turn, after she had blocked
+  # the activity.
+  test "a turn waits while her session runs one, and wakes nobody once the activity left her hands",
+       ctx do
+    key = started(ctx)
+    flush()
+
+    store = {Oneiroi.Config, :values}
+    values = :persistent_term.get(store)
+    configure_values(Map.put(values, {:sunna, :wake}, Busy))
+
+    assert {:snooze, 60} = WorkLoop.activity_turn(ctx.id, key, ctx.h, ctx.n, ctx.act, 2)
+    act = ctx.act
+    assert %{running_act: ^act} = Sunna.work_line(ctx.id)
+
+    # Her session free again, the activity blocked meanwhile: the run ends
+    # without waking her to carry it on.
+    configure(%{{:sunna, :wake} => Map.fetch!(values, {:sunna, :wake})})
+    :ok = Sunna.queue_block(ctx.h, ctx.n, ctx.act, "stuck on the brief", nil, ctx.me)
+
+    assert :ok = WorkLoop.activity_turn(ctx.id, key, ctx.h, ctx.n, ctx.act, 2)
+    refute_received {:asked, _}
+    assert %{running_act: nil} = Sunna.work_line(ctx.id)
   end
 
   test "a turn left from an earlier run of the same activity does nothing in the new run", ctx do

@@ -9,6 +9,10 @@
 # again, so the next conflict comments afresh. No @-mention anywhere: a
 # bare one could summon an app.
 #
+# The label also comes off when the fix lands: a push to a labelled PR's
+# own branch checks that PR alone, and that run only ever removes the
+# label (a conflict is announced by a staging push, never by the PR's).
+#
 # GitHub starts no workflow run from a push made with GITHUB_TOKEN, so a
 # merge made by a workflow under that token is caught by the next push
 # or a manual dispatch.
@@ -17,6 +21,9 @@ name: conflict-alert
 on:
   push:
     branches: [staging]
+  pull_request:
+    branches: [staging]
+    types: [synchronize, reopened]
   workflow_dispatch:
 
 permissions:
@@ -40,7 +47,32 @@ jobs:
       SHA: ${{ github.sha }}
       LABEL: merge-conflict
     steps:
+      - name: Clear the label from this PR once it merges cleanly
+        if: github.event_name == 'pull_request'
+        env:
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+
+          # GitHub computes `mergeable` lazily after a push: poll until
+          # it is known, under a two-minute budget.
+          deadline=$((SECONDS + 120))
+          while :; do
+            read -r state labelled < <(gh pr view "$PR" --json mergeable,labels \
+              --jq "\"\(.mergeable) \(any(.labels[]; .name == \"$LABEL\"))\"")
+            if [ "$state" != UNKNOWN ] || [ "$SECONDS" -ge "$deadline" ]; then break; fi
+            sleep 5
+          done
+
+          if [ "$state:$labelled" = MERGEABLE:true ]; then
+            gh api -X DELETE "repos/$GH_REPO/issues/$PR/labels/$LABEL" --silent
+            echo "#$PR: mergeable again, label removed"
+          else
+            echo "#$PR: $state (labelled: $labelled), nothing to do"
+          fi
+
       - name: Label and comment on PRs into staging that now conflict
+        if: github.event_name != 'pull_request'
         run: |
           set -euo pipefail
 
