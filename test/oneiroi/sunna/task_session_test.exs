@@ -16,15 +16,19 @@ defmodule Oneiroi.Sunna.TaskSessionTest do
   alias Commanded.Event.Upcaster
   alias Commanded.Serialization.JsonDecoder
   alias Oneiroi.Actor
+  alias Oneiroi.Apsu.Clock
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Sunna
+  alias Oneiroi.Sunna.Commands
   alias Oneiroi.Sunna.LateAnswerWorker
+  alias Oneiroi.Sunna.Store
   alias Oneiroi.Sunna.TaskPostWorker
   alias Oneiroi.Sunna.TaskSessionWorker
   alias Oneiroi.Sunna.TaskWakes
   alias Oneiroi.Sunna.WorkLoop
+  alias Oneiroi.Sunna.WorkRouter
 
   setup do
     witness = Fixtures.account!()
@@ -204,9 +208,9 @@ defmodule Oneiroi.Sunna.TaskSessionTest do
 
     # The run ends with it unread: no per-run notice.
     {:ok, [ended | _]} =
-      Oneiroi.Sunna.WorkRouter.dispatch(%Oneiroi.Sunna.Commands.EndActivityRun{
+      WorkRouter.dispatch(%Commands.EndActivityRun{
         actor: Actor.platform(),
-        at: Oneiroi.Apsu.Clock.now(),
+        at: Clock.now(),
         id: ctx.id,
         run_id: run_id,
         act: act
@@ -326,7 +330,7 @@ defmodule Oneiroi.Sunna.TaskSessionTest do
 
     assert %{released_reason: "complete", act: "7.1"} =
              Oneiroi.Scope.resident(other.id, fn ->
-               Oneiroi.Sunna.Store.work_session_by_key(key)
+               Store.work_session_by_key(key)
              end)
 
     # The aggregate holds it open, then not.

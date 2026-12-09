@@ -22,7 +22,6 @@ defmodule Oneiroi.Kumbukumbu.Store do
   # The schemas, one file an aggregate under `store/` (the no-impact
   # brief's E5); the queries over them stay here.
   alias Oneiroi.Kumbukumbu.Store.{
-    ThreadReply,
     Bookmark,
     BookmarkProposal,
     CaptureFailure,
@@ -42,6 +41,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
     Session,
     Tag,
     Tagging,
+    ThreadReply,
     Vector
   }
 

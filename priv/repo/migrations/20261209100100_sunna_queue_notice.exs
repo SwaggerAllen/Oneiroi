@@ -12,7 +12,7 @@ defmodule Oneiroi.Repo.Migrations.SunnaQueueNotice do
       add(:household_id, :binary_id, null: false)
       add(:task, :integer, null: false)
       add(:account_id, :binary_id, null: false)
-      add(:ref, :string, null: false)
+      add(:ref, :text, null: false)
       add(:kind, :string, null: false)
       add(:about, :map, null: false, default: %{})
       add(:at, :utc_datetime_usec, null: false)

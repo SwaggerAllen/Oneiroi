@@ -14,7 +14,7 @@ defmodule Oneiroi.Repo.Migrations.SunnaWorkSession do
       add(:act, :text)
       add(:opened_at, :utc_datetime_usec, null: false)
       add(:released_at, :utc_datetime_usec)
-      add(:released_reason, :string)
+      add(:released_reason, :text)
     end
 
     create(unique_index(:sunna_work_session, [:resident_id, :session_key]))

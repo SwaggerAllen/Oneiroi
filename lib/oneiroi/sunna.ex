@@ -109,6 +109,7 @@ defmodule Oneiroi.Sunna do
   alias Oneiroi.Sunna.Schedule
   alias Oneiroi.Sunna.Schedules
   alias Oneiroi.Sunna.Store
+  alias Oneiroi.Sunna.TaskWakes
   alias Oneiroi.Sunna.TickWorker
   alias Oneiroi.Sunna.WakeCall
   alias Oneiroi.Sunna.WakeRoutes
@@ -520,24 +521,24 @@ defmodule Oneiroi.Sunna do
           optional(:origin) => String.t()
         }) :: {:ok, [String.t()]}
   defexport(task_post_wake(household_id, task, post),
-    do: Oneiroi.Sunna.TaskWakes.post(household_id, task, post)
+    do: TaskWakes.post(household_id, task, post)
   )
 
   @doc "A document's draft changed or its pin moved, as its platform line says in a task's thread (sunna#190): the task's ready or active, undecided reviews of it are notified once each, naming the pin."
   @spec task_draft_changed(String.t(), pos_integer(), String.t(), String.t() | nil) :: :ok
   defexport(task_draft_changed(household_id, task, doc, pin),
-    do: Oneiroi.Sunna.TaskWakes.draft_changed(household_id, task, doc, pin)
+    do: TaskWakes.draft_changed(household_id, task, doc, pin)
   )
 
   @doc "A witness's notices on a household's tasks (sunna#189, #190; brain#174): the newest of each task he can act on now, newest first; pushed, never counted."
   @spec queue_witness_notices(String.t(), String.t()) :: [map()]
   defexport(queue_witness_notices(household_id, account_id),
-    do: Oneiroi.Sunna.TaskWakes.witness_notices(household_id, account_id)
+    do: TaskWakes.witness_notices(household_id, account_id)
   )
 
   @doc "The steps of a household's queue in sunna#191's first group, as `queue_activities/2` gives them: ready or active in an open layer, open questions among them, a review only while it can be decided, none of a task waiting on another (brain#174)."
   @spec queue_first_group([map()]) :: [map()]
-  defexport(queue_first_group(cards), do: Oneiroi.Sunna.TaskWakes.first_group(cards))
+  defexport(queue_first_group(cards), do: TaskWakes.first_group(cards))
 
   @doc "The one order (sunna#143) of these cards: `%{scheduled, not_scheduled, waiting}`."
   @spec queue_order([map()]) :: map()

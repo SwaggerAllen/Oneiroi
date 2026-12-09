@@ -46,6 +46,7 @@ defmodule Oneiroi.Sunna.TaskWakes do
   alias Oneiroi.Scope
   alias Oneiroi.Sunna.Assignee
   alias Oneiroi.Sunna.Commands
+  alias Oneiroi.Sunna.Error
   alias Oneiroi.Sunna.QueueCommands, as: C
   alias Oneiroi.Sunna.QueueReads
   alias Oneiroi.Sunna.QueueStore, as: S
@@ -270,11 +271,7 @@ defmodule Oneiroi.Sunna.TaskWakes do
         with {:ok, row} <- resident(id),
              {:ok, key} <- WorkLoop.task_session(id, row, card),
              {:ok, _} <- letter(id, key, text(w)) do
-          case WorkLoop.start_for_task(id, h, task) do
-            {:started, _} -> {:ok, :started}
-            {:held, why} -> {:ok, {:held, why}}
-            other -> {:ok, {:held, other}}
-          end
+          id |> WorkLoop.start_for_task(h, task) |> started()
         end
 
       _none ->
@@ -284,6 +281,10 @@ defmodule Oneiroi.Sunna.TaskWakes do
         end
     end
   end
+
+  defp started({:started, _}), do: {:ok, :started}
+  defp started({:held, why}), do: {:ok, {:held, why}}
+  defp started(other), do: {:ok, {:held, other}}
 
   # Her step on the task her line does not run now (its backlog entry
   # closed, or her Claude Code's, handed off): the letter waits in her
@@ -330,7 +331,7 @@ defmodule Oneiroi.Sunna.TaskWakes do
   defp resident(id) do
     case AgathosDaimon.fetch(id) do
       {:ok, row} -> {:ok, row}
-      :error -> {:error, :no_such_resident}
+      :error -> {:error, Error.new(:sunna_no_such_resident, :sunna_task_wake_resident_absent)}
     end
   end
 

@@ -972,8 +972,7 @@ defmodule Oneiroi.Sunna.WorkLoop do
         {spent, left} =
           cards
           |> Enum.reject(&(&1.type in @not_run or settling?(&1)))
-          |> Enum.filter(&(is_nil(only) or &1.task == only))
-          |> Enum.filter(&(&1.assignee == her(resident_id) or handoff?(resident_id, &1)))
+          |> Enum.filter(&(of_task?(&1, only) and line_runs?(resident_id, &1)))
           |> Enum.reject(&(live_task?(live, h, &1.task) or MapSet.member?(passed, &1.act)))
           |> QueueReads.queue_order()
           |> Map.fetch!(:scheduled)
@@ -987,6 +986,13 @@ defmodule Oneiroi.Sunna.WorkLoop do
         {nil, []}
     end
   end
+
+  # Every task's, or the one task's a post wakes her on (sunna#189).
+  defp of_task?(_card, nil), do: true
+  defp of_task?(card, only), do: card.task == only
+
+  defp line_runs?(resident_id, card),
+    do: card.assignee == her(resident_id) or handoff?(resident_id, card)
 
   @doc """
   Her step on one task of her household's queue her line would run now
@@ -1143,19 +1149,18 @@ defmodule Oneiroi.Sunna.WorkLoop do
             act: card.act
           }
 
-          case WorkRouter.dispatch_sited(command) do
-            {:ok, _} ->
-              {:ok, key}
-
-            {:error, %{kind: :sunna_work_session_open} = e} ->
-              {:ok, Keyword.fetch!(e.details, :session_key)}
-
-            failed ->
-              failed
-          end
+          command |> WorkRouter.dispatch_sited() |> session_opened(key)
         end
     end
   end
+
+  # Opened, or a racing run opened hers first: the key it holds.
+  defp session_opened({:ok, _}, key), do: {:ok, key}
+
+  defp session_opened({:error, %{kind: :sunna_work_session_open} = e}, _key),
+    do: {:ok, Keyword.fetch!(e.details, :session_key)}
+
+  defp session_opened(failed, _key), do: failed
 
   @doc "Her open work session for a task (sunna#188), or nil."
   def open_session(resident_id, space, task),
@@ -1662,17 +1667,19 @@ defmodule Oneiroi.Sunna.WorkLoop do
   def schedule_changed(resident_id) do
     for %{run_id: run_id, key: key, held_since: %DateTime{}} when is_binary(run_id) <-
           live_runs(resident_id) do
-      Scope.resident(resident_id, fn ->
-        Jobs.wake_scheduled(worker(), %{"run_id" => run_id}, Clock.now())
-
-        # A run from before task sessions: its jobs named its key alone.
-        if key == run_id,
-          do: Jobs.wake_scheduled(worker(), %{"session_key" => key}, Clock.now())
-      end)
+      Scope.resident(resident_id, fn -> wake_held(run_id, key) end)
     end
 
     worker().enqueue_check(resident_id)
     :ok
+  end
+
+  defp wake_held(run_id, key) do
+    Jobs.wake_scheduled(worker(), %{"run_id" => run_id}, Clock.now())
+
+    # A run from before task sessions: its jobs named its key alone.
+    if key == run_id,
+      do: Jobs.wake_scheduled(worker(), %{"session_key" => key}, Clock.now())
   end
 
   # The free-time passes that hold the line: begun within the window, and
