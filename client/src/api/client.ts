@@ -23,6 +23,7 @@ import type {
   QueueSpec,
   QueueTaskPage,
   QueueRecords,
+  WorkThreads,
   Ask,
   WorkLine,
   NeedsYouEntry,
@@ -616,30 +617,8 @@ export interface ThreadLink {
   first_words: string;
 }
 
-/** One thread in Work's Chat (client#34). */
-export interface WorkThreadSummary {
-  path: string;
-  title: string;
-  thread_kind: 'task' | 'work_doc';
-  doc: string | null;
-  replies: number;
-  last_at: string | null;
-  unread: number;
-  seen: string | null;
-}
-
-/** Work's Chat (`GET /v1/household/work/threads`): each task's thread and its work document threads, under the task. */
-export interface WorkThreads {
-  tasks: {
-    number: number;
-    title: string;
-    project: string;
-    owner: string;
-    members: string[];
-    thread: WorkThreadSummary;
-    doc_threads: WorkThreadSummary[];
-  }[];
-}
+/** Work's Chat and a document's threads (seshat#128, #129), as the server's schemas generate them. */
+export type { WorkThreads, WorkThreadSummary, WorkThreadTask, DocThreadKind } from './types';
 
 export interface WorkThreadsFilter {
   task?: number | null;
@@ -654,21 +633,8 @@ export type RecordGroup = 'proposal' | 'review_evidence' | 'pr' | 'supporting';
 /** One record in Work's Records: its operative pin first, superseded ones beneath (the generated QueueRecords' row). */
 export type QueueRecord = QueueRecords['tasks'][number]['groups'][number]['records'][number];
 
-/** A task's page's extra (client#36) not yet in the generated shape: its thread's path (seshat#128). Its counts are the generated QueueTaskPage's. */
-export interface TaskPageExtras {
-  thread?: string;
-}
-
 /** A question card (client#34): the generated QueueCard carries `answered_at`. */
 export type QuestionCard = QueueCard;
-
-/** A document's threads with their kinds (seshat#129). */
-export interface DocThreadKind {
-  path: string;
-  title: string;
-  thread_kind: 'house' | 'work_doc';
-  task: number | null;
-}
 
 /** Work's unread (gaia#58 as task #50 extends it): a subject of its own, `work:<household>`. */
 export interface WorkUnread {
@@ -707,7 +673,7 @@ export function queueRoutes(base: string) {
       if (filter.task) q.set('task', String(filter.task));
       return call<QuestionCard[]>('GET', `${base}/activities?${q.toString()}`);
     },
-    queueTask: (n: number) => call<QueueTaskPage & TaskPageExtras>('GET', `${base}/tasks/${n}`),
+    queueTask: (n: number) => call<QueueTaskPage>('GET', `${base}/tasks/${n}`),
     /** Work's Records (client#35): each task's records by slot, for one task and one member's steps when given; the two combine. */
     queueRecords: (filter: { task?: number | null; who?: string | null } = {}) => {
       const q = new URLSearchParams();
@@ -1036,7 +1002,7 @@ export const api = {
   // a succession workspace's own queue has the same routes (sunna#135, `queueApi`).
   ...queueRoutes('/v1/household/queue'),
   /** Around one document (the document screen): its threads, its tasks, and the review of it open for you. */
-  documentContext: (citation: string) => call<DocumentContext & { threads?: DocThreadKind[] }>('GET', `/v1/documents/context?citation=${encodeURIComponent(citation)}`),
+  documentContext: (citation: string) => call<DocumentContext>('GET', `/v1/documents/context?citation=${encodeURIComponent(citation)}`),
   // Her own threads (seshat#106, #107): the space she and her witness share.
   residentThread: (residentId: string, path: string) => call<ResidentThread>('GET', `/v1/residents/${residentId}/threads/read?path=${encodeURIComponent(path)}`),
   residentThreadPost: (residentId: string, post: { title?: string; content?: string; doc?: string }) => call<{ path: string }>('POST', `/v1/residents/${residentId}/threads`, post),

@@ -1076,6 +1076,8 @@ export interface QueueTaskPage {
   /** Its decision transfer's successor documents (sunna#152): the transfer's finish note naming them and its pull request; null until the transfer is done. */
   successors: { act: string; note: string | null; pr: string | null; } | null;
   task: QueueTask;
+  /** The task's one thread's path (seshat#128), opened on its first reply when not yet. */
+  thread: string;
   waiting_tasks: QueueTaskWait[];
   waits_on: QueueTaskWait[];
   /** Who holds a standing waiver on the task (sunna#181, #184): each reviewer whose reviews on it are waived as they become ready. */

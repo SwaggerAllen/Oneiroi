@@ -201,33 +201,6 @@ defmodule Oneiroi.Sunna.QueueReads do
     end)
   end
 
-  @doc """
-  The open tasks with a ready or active step on a document, by its
-  citation (seshat#131): where a line about the document goes. Task
-  numbers, ascending.
-  """
-  def tasks_working_on(household_id, citation) do
-    key = Queue.doc_key(to_string(citation))
-    bare = String.replace_suffix(key, ".md", "")
-
-    Scope.platform(fn ->
-      Repo.all(
-        from(a in S.Activity,
-          join: t in S.Task,
-          on: t.household_id == a.household_id and t.number == a.task,
-          where:
-            a.household_id == ^household_id and t.status == "open" and
-              a.view in ["ready", "active"] and
-              (a.artifact in ^[key, bare] or like(a.artifact, ^(key <> "@%")) or
-                 like(a.artifact, ^(bare <> "@%"))),
-          distinct: true,
-          order_by: a.task,
-          select: a.task
-        )
-      )
-    end)
-  end
-
   # ---- reads ----
 
   @doc """

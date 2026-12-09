@@ -746,10 +746,16 @@ defmodule OneiroiWeb.QueueJSON do
         :frozen,
         :successors,
         :waivers,
-        :counts
+        :counts,
+        :thread
       ],
       properties: %{
         task: ref("QueueTask"),
+        thread: %Schema{
+          type: :string,
+          description:
+            "The task's one thread's path (seshat#128), opened on its first reply when not yet."
+        },
         counts: %Schema{
           type: :object,
           additionalProperties: false,

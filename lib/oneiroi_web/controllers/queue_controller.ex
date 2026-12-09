@@ -180,15 +180,29 @@ defmodule OneiroiWeb.QueueController do
           history: Enum.map(page.history, &history/1),
           waivers: page.waivers,
           counts: %{
-            # A seam left open (task #50, package A): the viewer's unread in the task's
-            # threads (seshat#128, #129) is Seshat's, and Sunna cannot
-            # call Seshat; until the seam is joined (Seshat filling it in,
-            # or the client reading it from `GET /v1/unread`'s `work`),
-            # it reads 0.
-            chat_unread: 0,
+            # The viewer's unread in the task's threads (seshat#128, #129)
+            # is Seshat's, read here since Sunna cannot call Seshat.
+            chat_unread: chat_unread(conn, page.task.number),
             open_questions: page.open_questions
-          }
+          },
+          thread: Seshat.task_thread_path(page.task.number)
         })
+    end
+  end
+
+  # The viewer's unread in a task's thread and its work document
+  # threads (client#36); 0 where the house has no threads to read.
+  defp chat_unread(conn, number) do
+    case Seshat.household_work_threads(actor(conn), %{task: number}) do
+      {:ok, %{tasks: tasks}} ->
+        tasks
+        |> Enum.filter(&(&1.number == number))
+        |> Enum.flat_map(&[&1.thread | &1.doc_threads])
+        |> Enum.map(&(&1.unread || 0))
+        |> Enum.sum()
+
+      _ ->
+        0
     end
   end
 

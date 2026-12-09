@@ -188,7 +188,10 @@ defmodule Oneiroi.Seshat.Household.TaskThreads do
   @spec working_on(Workspace.t(), String.t()) :: [pos_integer()]
   def working_on(%Workspace{kind: :household, cite_prefix: prefix} = w, doc)
       when is_binary(prefix),
-      do: Sunna.queue_tasks_working_on(w.id, prefix <> "doc/" <> doc)
+      do:
+        w.id
+        |> Sunna.queue_tasks_working_on(prefix <> "doc/" <> doc)
+        |> Enum.map(& &1.number)
 
   def working_on(%Workspace{}, _doc), do: []
 
