@@ -101,11 +101,14 @@ resident's work line stay the house's.
     document being edited, the queue's notes and a new task's fields.
   - Your posts keep the household's rules (seshat#68, #69): a refusal
     shows above the composer.
-  - **Not built yet** (proposed by task #50's decision transfer, from
-    `lily:design/work-page-task-threads.md@17bf3d4`): Chat never lists a
-    task's thread or a work document thread, and no filter or setting
-    shows one; its list, unread counts and "N new" line hold house
-    threads and house document threads alone (seshat#128, seshat#129). A
+  - Chat never lists a task's thread or a work document thread, and no
+    filter or setting shows one; its list, unread counts and "N new" line
+    hold house threads and house document threads alone (seshat#128,
+    seshat#129; task #50's decision transfer, from
+    `lily:design/work-page-task-threads.md@17bf3d4`). Built in the
+    client: the server leaves them out of the shelf and the house's
+    unread, and the list drops any it is sent all the same; Work's unread
+    is a count of its own. Not built in the client, being the server's: a
     round starts only from the witness or from a resident posting from
     her main chat, never from a resident's work session (seshat#132).
 - **Time, laid out as a resident's Rhythm** (the witness, 2026-11-16).
@@ -482,13 +485,16 @@ it, straight to the list, unless the step back is already the list.
   into main" (sunna#161).
 - **Not built:** a migrated task's class as a choice rather than a note's
   words.
-- **Not built yet: task threads under Work** (proposed by task #50's
-  decision transfer, from `lily:design/work-page-task-threads.md@17bf3d4`;
-  each item below is proposed and not built). The witness's answer to
+- **Task threads under Work** (task #50's decision transfer, from
+  `lily:design/work-page-task-threads.md@17bf3d4`; built in the client
+  2026-12-08 on the build's shared contract with the server, each item
+  below built unless it says otherwise; the server's side is its own
+  packages, and the API shapes are hand-written in `client/src/api/client.ts`
+  until the generated ones replace them). The witness's answer to
   queue question 50.13 (2026-12-08) settled the proposal's four open
   choices as it leaned ("yes all of those leans seem reasonable") and the
   bar's reach, below.
-  - **Four tabs** (client#33): Work gets a bottom tab bar, **Backlog**
+  - **Four tabs** (client#33; built): Work gets a bottom tab bar, **Backlog**
     (the task list above, unchanged), **Chat**, **Questions** and
     **Records**. The bar is on every Work page (the witness at 50.4,
     2026-12-08 23:29Z: "the four tab bottom bar should be present for all
@@ -505,8 +511,10 @@ it, straight to the list, unless the step back is already the list.
     the house's ("if you're in a workspace, then we go to the workspace
     version of the record, if we're in work we go to the work version of
     the record").
-  - **The address decides the version** (client#37; proposed at 50.5 for
-    the witness to confirm or strike at his transfer review, 50.7; the
+  - **The address decides the version** (client#37; proposed at 50.5,
+    standing after the witness's transfer review, 50.7; built in Work's
+    routes and `citationHref`, except her chat's citation chips, which
+    still link only her own citations into its peek; the
     witness, 2026-12-08 16:07 PST: "I'm wondering if we should have the
     work in the url for the work version of the page, that way direct
     links from outside are either hitting the workspace url or the work
@@ -522,7 +530,9 @@ it, straight to the list, unless the step back is already the list.
     a task's or an activity's citation always to Work's; content shown
     from elsewhere (a letter in her chat citing a task's design) by the
     screen showing it.
-  - **Chat** (client#34, seshat#128 to seshat#130): each task's one task
+  - **Chat** (client#34, seshat#128 to seshat#130; built at
+    `#/work/chat[/<thread>]`, its filters in the query, a thread's unread
+    marks Work's own and never the house's): each task's one task
     thread and its work document threads, listed under the task, with the
     house's thread view and composer; filters for task, project, whose
     (Everyone, Mine, each member) and unread only. The task's thread
@@ -533,12 +543,14 @@ it, straight to the list, unless the step back is already the list.
     post), never unread. A house document thread on a linked document adds
     none. The thread has no rounds. In it the witness's
     composer offers no `@` and says "Ask with a queue question", linking
-    to the question form on the step (seshat#133).
-  - **Questions** (client#34): every queue question, filtered by
+    to the question form on the step (seshat#133): the open layer's first
+    ready or active step's page, else the task's. A reply there that
+    mentions someone says the server's note under the box.
+  - **Questions** (client#34; built at `#/work/questions`): every queue question, filtered by
     answerer, task and open or answered; each row the decision asked, who
     answers it, its task and step and how long it has been open, opening
     the question's page. Answered questions stay here.
-  - **Records** (client#35): each task's records grouped by slot,
+  - **Records** (client#35; built at `#/work/records`): each task's records grouped by slot,
     *proposal under review* (`design`), *review evidence*, *PR /
     implementation* (`pr`) and *other supporting records*, each led by
     its operative pin, with its earlier pins collapsed beneath, each
@@ -552,8 +564,8 @@ it, straight to the list, unless the step back is already the list.
     question 50.14): **Add a document**, **Change** (pending activities
     repointed, started work keeping its artifact, sunna#95) and
     **Detach** (sunna#91), for the task's owner, a witness or an
-    activity's holder. Across tasks, the picker cleared, it offers none. A resident's or the house's Records gains none.
-  - **The task's page** (client#36): it gains **Chat**, **Records** and
+    activity's holder. Across tasks, the picker cleared, it offers none. A resident's or the house's Records gains none. A review's evidence offers no Change or Detach: it is no document of the task's.
+  - **The task's page** (client#36; built): it gains **Chat**, **Records** and
     **Questions** links, each opening that tab filtered to the task, and
     loses its **Documents** card, which Records replaces as the place to
     read the task's documents and to add, change or detach them. Chat carries
@@ -561,8 +573,10 @@ it, straight to the list, unless the step back is already the list.
     Records is a plain link. Nothing else on it changes,
     and it has no sessions view: each work session's claim and release is
     a one-line receipt in the task's history (sunna#188).
-  - **An activity's page** does not change (client#36).
-  - **The waiting view** (sunna#191, brain#174): for any member, *Needs
+  - **An activity's page** does not change (client#36; built: only Work's
+    header and bar around it).
+  - **The waiting view** (sunna#191, brain#174; not built in the client,
+    which renders no waiting view): for any member, *Needs
     my decision or action now* (open questions they answer, and their
     ready or active steps in an open layer, a review only while it can be
     decided), the only group the bell and any badge count, and *Will come
@@ -614,14 +628,14 @@ history and edit stay theirs).
   too, *In the house*. A house document has its house thread (the first
   reply posts on the document and starts it). A reply written anywhere
   appears without a reload.
-- **Not built yet** (proposed by task #50's decision transfer): the sheet
-  lists each of the document's threads with its kind, **House** (a house
+- **Its threads' kinds** (task #50's decision transfer; built in the
+  client): the sheet lists each of the document's threads with its kind, **House** (a house
   document thread, started outside any task) or **Work · task #n** (a
   work document thread the task generated, such as its promote's thread
   on the shared copy), a document carrying both at once; the kind is set
   where the thread came from, fixed when it opens, and a
   task citing the document later never moves its house thread to Work
-  (seshat#129). The platform's lines (a review's decision, a draft
+  (seshat#129); a Work one opens in Work's Chat. The platform's lines (a review's decision, a draft
   changed) go in the task's thread under Work, no longer in any document
   thread (seshat#131). Reached from Work, the screen is Work's version
   under Work's header and bar; reached from a resident's Records or the
@@ -642,7 +656,7 @@ detaching a slot's document; the deeper "…" back navigation.
 
 ## Navigation (2026-11-23, the witness's asks)
 
-- **Work is a subject.** On the house queue (`#/work`) the header names "Work", the tab bar is gone, the house colours are on (never the resident's who was open before, client#30), and the subject menu shows Work ticked; choosing a resident or the house from there leaves it, and choosing Work again opens its list. Its top has no Back. (Proposed by task #50's decision transfer, not built: Work gains a bottom bar of its own four tabs, Backlog, Chat, Questions and Records, client#33.)
+- **Work is a subject.** On the house queue (`#/work`) the header names "Work", a resident's tab bar is gone for Work's own four tabs (Backlog, Chat, Questions, Records; client#33), the house colours are on (never the resident's who was open before, client#30), and the subject menu shows Work ticked; choosing a resident or the house from there leaves it, and choosing Work again opens its list. Its top has no Back.
 - **Whose work.** The list's first row is Everyone (the default), Mine and each other member by name: the backlog, whole or narrowed to that person (2026-11-29; it replaced Mine, members, Everyone and Backlog as separate lists).
 - **Mechanical steps** (sunna#104, #105): a resident's promote-to-house step is never a run; it finishes on its own once it is ready (once its review approves, when its template puts one in front of it; a promotion needs none), the card going from ready to done, and only a promotion the library refuses shows as hers and active, for her next run.
 - **Backlog** (sunna#103; the queue mocks' Backlog board). The house's open work in priority order: each entry a numbered batch (its tasks ranked 1.1, 1.2, …) or a task in no batch, with an Open/Closed pill, the top reading "Open · top" and locked. Each row shows its current step, whose it is and where it stands. A witness drags a row by its handle (pointer events, so touch drags too; dropping on a task in a batch joins that batch before it, on a task in no batch stands before it), or uses its ⋯ menu (Top, Up, Down, Bottom; Batch 1…n or No batch); a batch moves with its own Top, Up, Down and Bottom; New batch takes an optional name, its tasks, at the top or the bottom, and whether it opens now. Every change sends the whole arrangement. A resident sees the list without handles, menus or pills to press. Finished lists below, newest first: tasks done or dropped (and their batch) and whole batches.

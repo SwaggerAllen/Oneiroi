@@ -1,3 +1,4 @@
+import type { QuestionCard, WorkThreads } from '../../api/client';
 import type { BacklogEntry, NeedsYouEntry, PausedWorkRun, QueueActivity, QueueCard, QueueDocument, QueueEditEntry, QueueTask, RunProgress, WorkLine } from '../../api/types';
 
 /** Assignee to the house's name for it. */
@@ -788,4 +789,22 @@ export function differsFromStarter(house: Shaped, starter: Shaped): boolean {
   const shape = (t: Shaped) =>
     JSON.stringify(t.layers.map((l) => l.map((s) => [s.name ?? '', s.type, s.artifact ?? null, s.destination ?? null, s.action ?? null, s.optional === true, s.throwback ?? null])));
   return shape(house) !== shape(starter);
+}
+
+// ---- Work's tabs (client#34)
+
+const at = (c: QuestionCard) => Date.parse(c.ready_at ?? c.updated_at) || 0;
+
+/** Oldest open first (client#34): the longest a question has waited leads. */
+export const oldestFirst = (cards: QuestionCard[]) => [...cards].sort((a, b) => at(a) - at(b));
+
+/** Which task a thread is under, and its kind, from the list or its path (`threads/work-task-<n>`). */
+export function threadOf(path: string, data?: WorkThreads): { task: number | null; kind: 'task' | 'work_doc'; title: string } {
+  for (const t of data?.tasks ?? []) {
+    if (t.thread.path === path) return { task: t.number, kind: 'task', title: `#${t.number} · ${t.title}` };
+    const d = t.doc_threads.find((x) => x.path === path);
+    if (d) return { task: t.number, kind: 'work_doc', title: `#${t.number} · ${d.doc ?? d.title}` };
+  }
+  const m = /^threads\/work-task-(\d+)$/.exec(path);
+  return m ? { task: Number(m[1]), kind: 'task', title: `Task #${m[1]}` } : { task: null, kind: 'work_doc', title: path };
 }
