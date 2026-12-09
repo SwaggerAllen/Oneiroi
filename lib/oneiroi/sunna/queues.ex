@@ -414,7 +414,7 @@ defmodule Oneiroi.Sunna.Queues do
         at: Clock.now(),
         id: household_id,
         task: task,
-        note: note
+        note: waiver_note(note, "Waived all of their reviews on this task, without a note.")
       })
 
   @doc """
@@ -430,8 +430,19 @@ defmodule Oneiroi.Sunna.Queues do
         id: household_id,
         task: task,
         act: act,
-        note: note
+        note: waiver_note(note, "Unwaived without a note.")
       })
+
+  # A waiver's note, and an unwaive's, may be left out (sunna#180, #184);
+  # every decision carries its note (the command layer refuses one
+  # without), so a blank one is said for her (report on 2026-12-09:
+  # "Waive all my reviews" was refused as not recorded).
+  defp waiver_note(note, said) do
+    case is_binary(note) and String.trim(note) do
+      text when is_binary(text) and text != "" -> text
+      _blank -> said
+    end
+  end
 
   @doc "A note-only move on a task (sunna#159): the owner's or a witness's note, in its history; no layer changes."
   def note_task(household_id, task, note, %Actor{} = actor),
