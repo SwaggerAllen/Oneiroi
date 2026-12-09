@@ -19,6 +19,8 @@ defmodule OneiroiWeb.QueueJSON do
       "QueueActivity" => activity(),
       "QueueLine" => line(),
       "QueueCard" => card(),
+      "QueueLaterCard" => later_card(),
+      "QueueRecords" => records(),
       "QueueTask" => task(),
       "QueueDocument" => document(),
       "QueueSpec" => spec(),
@@ -194,8 +196,8 @@ defmodule OneiroiWeb.QueueJSON do
     }
   end
 
-  defp card do
-    props =
+  defp card_fields,
+    do:
       Map.merge(step_fields(), %{
         act: %Schema{type: :string},
         line: %Schema{
@@ -242,19 +244,150 @@ defmodule OneiroiWeb.QueueJSON do
           description:
             "When an active step was last taken (sunna#148): its latest take, never a reopen; null when it was not taken (active since it was ready) or is not active."
         },
+        answered_at: %Schema{
+          type: :string,
+          format: :"date-time",
+          nullable: true,
+          description:
+            "When a question was answered (client#34): its finish, the answer (sunna#157); null for an open question and any other step."
+        },
         task_title: %Schema{type: :string},
         project: %Schema{type: :string},
         owner: %Schema{type: :string}
       })
 
+  defp card do
     %Schema{
       title: "QueueCard",
       description:
-        "An activity as a card: its own fields plus its task's, its place in the one order (sunna#143), what its task waits on (sunna#144), when it was taken (sunna#148), and its holder's work line.",
+        "An activity as a card: its own fields plus its task's, its place in the one order (sunna#143), what its task waits on (sunna#144), when it was taken (sunna#148), when a question was answered, and its holder's work line.",
+      type: :object,
+      additionalProperties: false,
+      required: Map.keys(card_fields()),
+      properties: card_fields()
+    }
+  end
+
+  defp later_card do
+    props =
+      Map.put(card_fields(), :until, %Schema{
+        type: :string,
+        description:
+          "What has to open or end first (sunna#191): `task #12's layer 3 opens`, `task #4 is complete (sunna#144)`, `its pull request merges`, `it is unblocked: <reason>`."
+      })
+
+    %Schema{
+      title: "QueueLaterCard",
+      description:
+        "A card that will come to the member later (sunna#191's second group), never counted, with what opens it.",
       type: :object,
       additionalProperties: false,
       required: Map.keys(props),
       properties: props
+    }
+  end
+
+  defp records do
+    pin = %Schema{
+      type: :object,
+      additionalProperties: false,
+      required: [:citation, :pin, :why],
+      properties: %{
+        citation: %Schema{type: :string, description: "The record at its operative pin."},
+        pin: %Schema{
+          type: :string,
+          nullable: true,
+          description: "Null when it names none: the head the open step reads, or its current."
+        },
+        why: %Schema{type: :string, description: "Why this pin is the operative one, in words."}
+      }
+    }
+
+    superseded = %Schema{
+      type: :object,
+      additionalProperties: false,
+      required: [:citation, :pin, :superseded_by],
+      properties: %{
+        citation: %Schema{type: :string},
+        pin: %Schema{type: :string},
+        superseded_by: %Schema{
+          type: :string,
+          description: "The pin after it (the operative one for the newest), or `the head`."
+        }
+      }
+    }
+
+    record = %Schema{
+      type: :object,
+      additionalProperties: false,
+      required: [:key, :slot, :role, :operative, :superseded, :attached, :matched_by],
+      properties: %{
+        key: %Schema{
+          type: :string,
+          description:
+            "The document's key, its path without the pin (sunna#108), or `slot:<name>` for a slot not yet filled."
+        },
+        slot: %Schema{type: :string, nullable: true},
+        role: %Schema{
+          type: :string,
+          nullable: true,
+          description:
+            "Its slot's name, an attached role (`source`), `worked on`, or `review` in review evidence."
+        },
+        operative: pin,
+        superseded: %Schema{
+          type: :array,
+          items: superseded,
+          description: "Its earlier pins, newest first."
+        },
+        attached: %Schema{type: :boolean, description: "Attached to the task (sunna#91)."},
+        matched_by: %Schema{
+          type: :array,
+          items: %Schema{type: :string},
+          description:
+            "The members holding a ready or active step on it in the task's open layer, a resident's Claude Code as her."
+        }
+      }
+    }
+
+    %Schema{
+      title: "QueueRecords",
+      description:
+        "Work's Records (client#35): each task's records by group, each led by its operative pin with its superseded pins beneath; `may_move` the caller's right to add, change and detach its documents (sunna#91).",
+      type: :object,
+      additionalProperties: false,
+      required: [:tasks],
+      properties: %{
+        tasks: %Schema{
+          type: :array,
+          items: %Schema{
+            type: :object,
+            additionalProperties: false,
+            required: [:number, :title, :owner, :may_move, :groups],
+            properties: %{
+              number: %Schema{type: :integer},
+              title: %Schema{type: :string},
+              owner: %Schema{type: :string},
+              may_move: %Schema{type: :boolean},
+              groups: %Schema{
+                type: :array,
+                items: %Schema{
+                  type: :object,
+                  additionalProperties: false,
+                  required: [:group, :records],
+                  properties: %{
+                    group: %Schema{
+                      type: :string,
+                      enum: ["proposal", "review_evidence", "pr", "supporting"]
+                    },
+                    records: %Schema{type: :array, items: record}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   end
 
@@ -560,12 +693,27 @@ defmodule OneiroiWeb.QueueJSON do
         "Waiting on me (§2.2): who's ready and active activities in the one order (sunna#143); those ready in a closed backlog entry, not scheduled; the later ones, those of a task waiting on another (sunna#144) and the blocked ones; and the tasks who owns with their next action.",
       type: :object,
       additionalProperties: false,
-      required: [:who, :ready, :not_scheduled, :later, :owned],
+      required: [:who, :now, :ready, :not_scheduled, :later, :owned],
       properties: %{
         who: %Schema{type: :string},
-        ready: %Schema{type: :array, items: ref("QueueCard")},
+        now: %Schema{
+          type: :array,
+          items: ref("QueueCard"),
+          description:
+            "Needs who's decision or action now (sunna#191), the only group counted: open questions they answer and their ready or active steps in an open layer, a review only while it can be decided, a resident's Claude Code's counting as hers; in the one order."
+        },
+        ready: %Schema{
+          type: :array,
+          items: ref("QueueCard"),
+          description: "Kept until the screens move to `now`: who's own ready and active steps."
+        },
         not_scheduled: %Schema{type: :array, items: ref("QueueCard")},
-        later: %Schema{type: :array, items: ref("QueueCard")},
+        later: %Schema{
+          type: :array,
+          items: ref("QueueLaterCard"),
+          description:
+            "Will come to who later (sunna#191), never counted: later layers, a task waiting on another (sunna#144), and the blocked, failed and those waiting on a merge or a release."
+        },
         owned: %Schema{
           type: :array,
           items: %Schema{
@@ -597,10 +745,22 @@ defmodule OneiroiWeb.QueueJSON do
         :history,
         :frozen,
         :successors,
-        :waivers
+        :waivers,
+        :counts
       ],
       properties: %{
         task: ref("QueueTask"),
+        counts: %Schema{
+          type: :object,
+          additionalProperties: false,
+          required: [:chat_unread, :open_questions],
+          description:
+            "What the task's links carry (client#36): the caller's unread in its threads, and its open questions.",
+          properties: %{
+            chat_unread: %Schema{type: :integer},
+            open_questions: %Schema{type: :integer}
+          }
+        },
         waivers: %Schema{
           type: :array,
           items: %Schema{type: :string},

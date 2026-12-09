@@ -102,6 +102,7 @@ defmodule Oneiroi.Sunna do
   alias Oneiroi.Sunna.Firings
   alias Oneiroi.Sunna.QueueAutoMerge
   alias Oneiroi.Sunna.QueueReads
+  alias Oneiroi.Sunna.QueueRecords
   alias Oneiroi.Sunna.QueueRules
   alias Oneiroi.Sunna.Queues
   alias Oneiroi.Sunna.QueueSpace
@@ -961,7 +962,7 @@ defmodule Oneiroi.Sunna do
   @spec queue_task(String.t(), pos_integer()) :: map() | nil
   defexport(queue_task(household_id, number), do: QueueReads.task(household_id, number))
 
-  @doc "Activities by filter: who, views, project; each with its task and its blocker named."
+  @doc "Activities by filter: who, views, project, type, task; each with its task and its blocker named."
   @spec queue_activities(String.t(), map()) :: [map()]
   defexport(queue_activities(household_id, filter \\ %{}),
     do: QueueReads.activities(household_id, filter)
@@ -970,6 +971,42 @@ defmodule Oneiroi.Sunna do
   @doc "Waiting on me (§2.2): ready first by what stands behind it, then the later and the owned."
   @spec queue_waiting_on(String.t(), String.t()) :: map()
   defexport(queue_waiting_on(household_id, who), do: QueueReads.waiting_on(household_id, who))
+
+  @doc """
+  What needs a member's decision or action now (sunna#191's first group),
+  the only group counted as waiting on them: the open questions they
+  answer and their ready or active steps in an open layer, a review only
+  while it can be decided, a resident's Claude Code's counting as hers.
+  Activity cards, in the one order (sunna#143).
+  """
+  @spec queue_waiting_now(String.t(), String.t()) :: [map()]
+  defexport(queue_waiting_now(household_id, who),
+    do: QueueReads.waiting_now(household_id, who)
+  )
+
+  @doc """
+  Work's Records (client#35): each task's records grouped by slot, what
+  is operative first; `filter` holds `task` (a number) and `who` (a
+  member), which combine; `viewer` the actor reading, for each task's
+  `may_move` (sunna#91).
+  """
+  @spec queue_records(String.t(), map(), Oneiroi.Actor.t()) :: [map()]
+  defexport(queue_records(household_id, filter, viewer),
+    do: QueueRecords.records(household_id, filter, viewer)
+  )
+
+  @doc """
+  The open tasks with a ready or active step on a document (seshat#129):
+  its artifact that document at any pin, keyed as sunna#108 keys it (a
+  citation or its key, with or without a pin), or `slot:<name>`. Each
+  `%{number, title, project}`, by number.
+  """
+  @spec queue_tasks_working_on(String.t(), String.t()) :: [
+          %{number: pos_integer(), title: String.t(), project: String.t()}
+        ]
+  defexport(queue_tasks_working_on(household_id, doc_key),
+    do: QueueRecords.working_on(household_id, doc_key)
+  )
 
   @doc "The one order (sunna#143) of the activities a filter gives: `%{scheduled, not_scheduled, waiting}`."
   @spec queue_order(String.t(), map()) :: map()
