@@ -102,6 +102,7 @@ defmodule Oneiroi.Seshat do
   alias Oneiroi.Seshat.HouseCheckins
   alias Oneiroi.Seshat.Household
   alias Oneiroi.Seshat.Household.StepThreads
+  alias Oneiroi.Seshat.Household.TaskThreads
   alias Oneiroi.Seshat.HouseholdBeats
   alias Oneiroi.Seshat.Index
   alias Oneiroi.Seshat.IndexWorker
@@ -530,7 +531,7 @@ defmodule Oneiroi.Seshat do
 
   @doc "A house queue task's one thread's path (seshat#128)."
   @spec task_thread_path(pos_integer()) :: String.t()
-  defexport(task_thread_path(n), do: Oneiroi.Seshat.Household.TaskThreads.path(n))
+  defexport(task_thread_path(n), do: TaskThreads.path(n))
 
   @doc "Who in the house is working now, and in which thread (seshat#90)."
   @spec household_working(Oneiroi.Actor.t()) :: {:ok, [map()]} | {:error, term()}

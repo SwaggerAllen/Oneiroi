@@ -85,7 +85,7 @@ defmodule OneiroiWeb.UnreadController do
   defp mark("work:" <> household_id, thread, at, _account_id, actor) do
     if Gaia.household_of(actor) == household_id,
       do: Seshat.household_mark_seen(actor, thread, at, :work),
-      else: {:error, Gaia.Error.new(:gaia_seen_invalid, :gaia_web_unread_mark_subject)}
+      else: {:error, Gaia.Error.new(:gaia_seen_invalid, :gaia_web_unread_mark_work_household)}
   end
 
   defp mark(resident_id, _thread, at, account_id, actor) when is_binary(resident_id) do

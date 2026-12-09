@@ -394,6 +394,9 @@ defmodule Oneiroi.Brain.Tools.Household do
 
   def call("household_post", args, turn) do
     attrs = Map.take(args, ~w(title content path kind ballot mode owner doc from))
+    # On a document from inside a task's work session: that task's work
+    # document thread on it (seshat#129).
+    attrs = if is_binary(attrs["doc"]), do: promoting_task(attrs, turn), else: attrs
 
     case Seshat.household_post(turn.resident, attrs, origin(turn)) do
       {:ok, %{ballot: %{ballot: n, closes_at: at}} = posted} ->
@@ -1354,10 +1357,10 @@ defmodule Oneiroi.Brain.Tools.Household do
   defp note(%{note: note}) when is_binary(note), do: " " <> note
   defp note(_posted), do: ""
 
-  # A promote from inside a task's work session is the task's: its copy's
-  # thread is that task's work document thread; one by hand from her main
-  # chat opens the house's (seshat#129; the witness's answer to queue
-  # question 50.19).
+  # A promote (or a document post) from inside a task's work session is
+  # the task's: its thread is that task's work document thread; one by
+  # hand from her main chat opens the house's (seshat#129; the witness's
+  # answer to queue question 50.19).
   defp promoting_task(attrs, turn) do
     with [origin: :work] <- origin(turn),
          %{task: task} when is_integer(task) <-

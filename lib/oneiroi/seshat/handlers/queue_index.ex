@@ -75,7 +75,9 @@ defmodule Oneiroi.Seshat.Handlers.QueueIndex do
             "task" => event.task,
             "key" => "event:#{metadata[:event_number]}",
             "text" => text
-          }, schedule_in: 2)
+          },
+          schedule_in: 2
+        )
     end
 
     index(event, metadata)

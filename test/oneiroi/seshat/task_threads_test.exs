@@ -20,9 +20,11 @@ defmodule Oneiroi.Seshat.TaskThreadsTest do
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Seshat
   alias Oneiroi.Seshat.Handlers.QueueIndex
+  alias Oneiroi.Seshat.Household.Files
   alias Oneiroi.Seshat.HouseholdTurnWorker
   alias Oneiroi.Seshat.ReviewThreadWorker
   alias Oneiroi.Seshat.TaskThreadWorker
+  alias Oneiroi.Seshat.Workspace
   alias Oneiroi.SimaQian
   alias Oneiroi.Sunna.Commands
   alias Oneiroi.Sunna.Events
@@ -152,8 +154,8 @@ defmodule Oneiroi.Seshat.TaskThreadsTest do
     assert {:ok, %{thread_kind: "task", task: ^n, replies: []}} =
              Seshat.household_read(ctx.andrew, thread)
 
-    {:ok, view} = Seshat.Household.Files.view(Seshat.Workspace.house(ctx.h))
-    assert Seshat.Household.Files.work_thread_ids(view) == ["work-task-#{n}"]
+    {:ok, view} = Files.view(Workspace.house(ctx.h))
+    assert Files.work_thread_ids(view) == ["work-task-#{n}"]
   end
 
   # seshat#128
@@ -445,7 +447,7 @@ defmodule Oneiroi.Seshat.TaskThreadsTest do
   end
 
   # seshat#129, the witness's answer to queue question 50.19
-  test "a promote by the task's step opens its work document thread; by hand, the house's",
+  test "a promote or post by the task's step opens its work document thread; by hand, the house's",
        ctx do
     n = task!(ctx, "promote", @plan)
 
@@ -484,6 +486,14 @@ defmodule Oneiroi.Seshat.TaskThreadsTest do
     assert said =~ "Its document post is", said
     [_, from_session] = Regex.run(~r/Its document post is (threads\/[^.\s]+)/, said)
     assert kind_of(ctx, from_session) == {"work_doc", n}
+
+    # A document post from the same session answers the task's work
+    # document thread on it, outside any turn.
+    said =
+      run("household_post", %{doc: @notes, content: "From the step."}, %{ctx.lily | chat: key})
+
+    [_, posted] = Regex.run(~r/Posted (threads\/[^.\s]+)/, said)
+    assert kind_of(ctx, posted) == {"work_doc", n}
 
     # By hand, from her main chat, in a turn the witness granted her.
     {:ok, _} = Seshat.household_grant_turn(ctx.andrew, ctx.lily.id)

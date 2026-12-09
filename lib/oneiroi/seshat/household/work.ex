@@ -32,28 +32,39 @@ defmodule Oneiroi.Seshat.Household.Work do
         view
         |> Files.work_thread_ids()
         |> Enum.map(&Files.thread_summary(view, &1, %{}))
-        |> Enum.filter(&(&1.task && Reading.visible?(actor, w, &1.ids)))
-        |> Enum.map(&summary(&1, unread))
+        |> Enum.flat_map(
+          &if(&1.task && Reading.visible?(actor, w, &1.ids), do: [summary(&1, unread)], else: [])
+        )
         |> Enum.group_by(& &1.task)
 
       tasks =
         w.id
         |> candidates(filter[:task])
-        |> Enum.filter(&(&1.status == "open" or filter[:task] != nil or unread?(by_task, &1)))
-        |> Enum.filter(&(filter[:project] in [nil, ""] or &1.project == filter[:project]))
+        |> Enum.filter(&listed?(&1, filter, by_task))
         |> Enum.map(&task_row(w.id, &1, Map.get(by_task, &1.number, [])))
-        |> Enum.filter(&(filter[:who] in [nil, ""] or filter[:who] in &1.members))
-        |> Enum.filter(&(filter[:unread] != true or unread_total(&1) > 0))
+        |> Enum.filter(&wanted?(&1, filter))
 
       {:ok, %{tasks: tasks}}
     else
       {:ok, %Workspace{}} ->
-        {:error, Error.new(:seshat_workspace_off, :seshat_workspace_no_task_threads)}
+        {:error, Error.new(:seshat_workspace_off, :seshat_workspace_work_list_off)}
 
       other ->
         other
     end
   end
+
+  # Open, named, or with something unread; in the project asked for.
+  defp listed?(task, filter, by_task),
+    do:
+      (task.status == "open" or filter[:task] != nil or unread?(by_task, task)) and
+        (filter[:project] in [nil, ""] or task.project == filter[:project])
+
+  # The member asked for among its members; something unread when asked.
+  defp wanted?(row, filter),
+    do:
+      (filter[:who] in [nil, ""] or filter[:who] in row.members) and
+        (filter[:unread] != true or unread_total(row) > 0)
 
   defp candidates(household_id, nil), do: Sunna.queue_tasks(household_id)
 

@@ -138,17 +138,17 @@ defmodule Oneiroi.Seshat.Household.TaskThreads do
   defp append(household_id, n, key, meta, text) do
     with {:ok, w, task} <- house_task(household_id, n),
          {:ok, _view} <- Core.provision(w) do
-      Files.locked(w, fn view ->
-        thread = path(n)
-
-        opening =
-          if Files.has?(view, Path.join(thread, @trunk)), do: [], else: trunk(view, n, task)
-
-        if opening == [] and written?(view, thread, key),
-          do: :ok,
-          else: write_line(view, thread, opening, meta, text)
-      end)
+      Files.locked(w, &appended(&1, {n, task}, key, meta, text))
     end
+  end
+
+  defp appended(view, {n, task}, key, meta, text) do
+    thread = path(n)
+    opening = if Files.has?(view, Path.join(thread, @trunk)), do: [], else: trunk(view, n, task)
+
+    if opening == [] and written?(view, thread, key),
+      do: :ok,
+      else: write_line(view, thread, opening, meta, text)
   end
 
   defp write_line(view, thread, opening, meta, text) do

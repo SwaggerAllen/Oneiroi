@@ -40,10 +40,7 @@ defmodule Oneiroi.Seshat.Household.Posts do
         # A document has one thread in the house (seshat#109): a post on
         # one that has it is a reply there, or, with no words, the thread.
         {"thread", doc} when is_binary(doc) ->
-          with {:ok, task} <- task_context(w, attrs["task"]) do
-            attrs = Map.put(attrs, "task", task)
-            doc_post(actor, w, view, attrs, Documents.doc_thread(view, doc, task), opts)
-          end
+          on_doc(actor, w, view, {doc, attrs}, opts)
 
         {"thread", _none} ->
           post_thread(actor, w, view, attrs)
@@ -53,6 +50,15 @@ defmodule Oneiroi.Seshat.Household.Posts do
         _document ->
           Documents.post_document(actor, w, view, attrs)
       end
+    end
+  end
+
+  # The thread on a document a post answers or opens: the task's work
+  # document thread when `task` names one (seshat#129), else the house's.
+  defp on_doc(actor, w, view, {doc, attrs}, opts) do
+    with {:ok, task} <- task_context(w, attrs["task"]) do
+      attrs = Map.put(attrs, "task", task)
+      doc_post(actor, w, view, attrs, Documents.doc_thread(view, doc, task), opts)
     end
   end
 
