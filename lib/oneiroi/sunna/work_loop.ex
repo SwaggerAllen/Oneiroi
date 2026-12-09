@@ -73,6 +73,10 @@ defmodule Oneiroi.Sunna.WorkLoop do
   @free_time_window 3 * 3600
   # How long a work turn waits when care comes first.
   @care_wait 600
+  # How long a work turn waits while her session still runs or holds a
+  # turn (sunna#193): a turn that outlasted its wait runs on, and the
+  # next note waits for it rather than queuing behind it.
+  @busy_wait 60
   # What an activity blocked for its runs says (sunna#106).
   @out_of_runs "out of runs"
 
@@ -1229,6 +1233,8 @@ defmodule Oneiroi.Sunna.WorkLoop do
   # for a house task, sunna#188); everything else names the run.
   defp turn(resident_id, {run_id, key}, {h, task, act}, n) do
     with nil <- hold_wait(resident_id, run_id, act),
+         nil <- busy_wait(resident_id, key),
+         true <- still_hers?(resident_id, h, task, act) || :moved,
          {:ok, left} <- allowance(resident_id),
          true <- n <= Config.fetch!(:sunna, :work_turns),
          _ <- turned(resident_id, run_id, n),
@@ -1239,6 +1245,12 @@ defmodule Oneiroi.Sunna.WorkLoop do
     else
       wait when is_integer(wait) ->
         {:snooze, wait}
+
+      # Moved out of her hands while the turn waited (sunna#193): blocked,
+      # decided, finished or handed on. The run ends without waking her
+      # again to carry on work that is no longer hers.
+      :moved ->
+        activity_close(resident_id, run_id, act, {:ok, :recorded})
 
       {:error, %{kind: :brain_wake_outlasted}} ->
         activity_carry_on(resident_id, run_id, {h, task, act}, n, %{rounds_spent: true})
@@ -1588,6 +1600,20 @@ defmodule Oneiroi.Sunna.WorkLoop do
   # a quiet hold is recorded; a care hold is recorded under either setting.
   #
   # Each run's hold is its own (sunna#163): named by its run id.
+  # Her session still runs or holds a turn (sunna#193): a turn that
+  # outlasted its wait runs on, and the next note waits for it. Queued
+  # behind it instead, every note ran once the long turn ended, each one
+  # saying her work goes on, after she had blocked it (task #54, 54.3,
+  # platform reports #60 and #61). Nil when the port cannot say.
+  defp busy_wait(resident_id, key) do
+    port = Config.fetch!(:sunna, :wake)
+
+    if Code.ensure_loaded?(port) and function_exported?(port, :session_working?, 2) and
+         port.session_working?(resident_id, key),
+       do: @busy_wait,
+       else: nil
+  end
+
   defp hold_wait(resident_id, key, act) do
     quiet = Schedules.quiet_hold_until(resident_id)
 

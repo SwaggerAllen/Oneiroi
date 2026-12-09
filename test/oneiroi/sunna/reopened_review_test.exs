@@ -20,6 +20,7 @@ defmodule Oneiroi.Sunna.ReopenedReviewTest do
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
   alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Brain
   alias Oneiroi.Brain.HouseQueue
   alias Oneiroi.Fixtures
   alias Oneiroi.Gaia
@@ -28,6 +29,7 @@ defmodule Oneiroi.Sunna.ReopenedReviewTest do
   alias Oneiroi.SimaQian
   alias Oneiroi.Sunna
   alias Oneiroi.Sunna.Commands
+  alias Oneiroi.Sunna.Queues
   alias Oneiroi.Sunna.WorkLoop
   alias Oneiroi.Sunna.WorkRouter
 
@@ -172,6 +174,92 @@ defmodule Oneiroi.Sunna.ReopenedReviewTest do
 
       assert %{status: "pending", view: "waiting"} = act(ctx.h, ctx.n, rev)
     end
+  end
+
+  # Task #54 exactly (report #62): doc-to-pr, a peer resident's review
+  # sent back to the draft, the draft redone and promoted again, then
+  # approved on the copy's pin, the next layer's review opening.
+  test "doc-to-pr: the peer's review, sent back to the draft, is approved on the new copy", ctx do
+    witness_id = ctx.andrew.id
+
+    {:ok, scar_id} =
+      AgathosDaimon.create(
+        "Scar",
+        "scar-#{System.unique_integer([:positive])}",
+        witness_id,
+        ctx.andrew
+      )
+
+    Fixtures.agreed!(scar_id, witness_id)
+    scar = Actor.new(:resident, scar_id, "fake/model")
+    {:ok, sdir} = SimaQian.repository_dir(scar_id)
+    on_exit(fn -> File.rm_rf!(sdir) end)
+    end_any_run(ctx)
+
+    {:ok, _} = Seshat.write(ctx.id, "design/q.md", "---\ntitle: Q\n---\n\nDraft 1.\n", ctx.wren)
+
+    :ok =
+      Queues.define_template(ctx.h, "doc-to-pr", %{from: "doc-to-pr"}, ctx.andrew)
+
+    {:ok, n} =
+      Sunna.queue_open_task(
+        ctx.h,
+        %{
+          project: "p",
+          slug: "q#{System.unique_integer([:positive])}",
+          title: "Q",
+          outcome: "q",
+          template: "doc-to-pr",
+          roles: %{
+            "author" => "resident:#{ctx.id}",
+            "peer" => "resident:#{scar_id}",
+            "witness" => "witness:#{witness_id}"
+          },
+          slots: %{"design" => "#{elem(AgathosDaimon.fetch(ctx.id), 1).slug}:design/q.md"}
+        },
+        ctx.wren
+      )
+
+    :ok = Sunna.queue_take(ctx.h, n, "#{n}.1", ctx.wren)
+    :ok = Sunna.queue_finish(ctx.h, n, "#{n}.1", %{note: "draft 1"}, ctx.wren)
+    :ok = Brain.promote_activity(ctx.id, ctx.h, n, "#{n}.2")
+    assert %{status: "done"} = act(ctx.h, n, "#{n}.2")
+    rev = "#{n}.3"
+    :ok = Sunna.queue_take(ctx.h, n, rev, scar)
+
+    assert :ok =
+             HouseQueue.decide(
+               ctx.h,
+               n,
+               rev,
+               %{outcome: "changes", note: "two gaps", return_to: "#{n}.1"},
+               scar
+             )
+
+    end_any_run(ctx)
+    :ok = Sunna.queue_take(ctx.h, n, "#{n}.1", ctx.wren)
+    {:ok, _} = Seshat.write(ctx.id, "design/q.md", "---\ntitle: Q\n---\n\nDraft 2.\n", ctx.wren)
+    :ok = Sunna.queue_finish(ctx.h, n, "#{n}.1", %{note: "draft 2"}, ctx.wren)
+    :ok = Brain.promote_activity(ctx.id, ctx.h, n, "#{n}.2")
+    assert %{status: "done"} = act(ctx.h, n, "#{n}.2")
+    :ok = Sunna.queue_take(ctx.h, n, rev, scar)
+    {:ok, %{path: path}} = Seshat.house_citation(act(ctx.h, n, rev).artifact)
+    {:ok, now} = Seshat.household_read(scar, path)
+
+    assert :ok =
+             HouseQueue.decide(
+               ctx.h,
+               n,
+               rev,
+               %{
+                 outcome: "approved",
+                 note: "both resolved",
+                 pin: String.slice(now.commit, 0, 12)
+               },
+               scar
+             )
+
+    assert %{status: "done"} = act(ctx.h, n, rev)
   end
 
   test "the reopen starts its count over, whatever it held", ctx do
