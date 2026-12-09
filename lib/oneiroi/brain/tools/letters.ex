@@ -300,12 +300,20 @@ defmodule Oneiroi.Brain.Tools.Letters do
   end
 
   defp letter_line(l) do
-    read =
-      if l.read_by == [], do: "unread", else: "read by " <> Enum.join(Enum.uniq(l.read_by), ", ")
-
     first = l.text |> String.split("\n", parts: 2) |> hd() |> String.slice(0, 120)
-    "#{letter_head(l)}; #{read}: #{first}"
+    "#{letter_head(l)}; #{read_state(l)}: #{first}"
   end
+
+  # A noticed late answer with no marks says whose read is missing, the
+  # ended run's (kumbukumbu#142); a letter without a notice reads as before.
+  defp read_state(%{read_by: []} = l) do
+    case Map.get(l, :noticed_as) do
+      k when is_integer(k) -> "unread for its run"
+      _none -> "unread"
+    end
+  end
+
+  defp read_state(l), do: "read by " <> Enum.join(Enum.uniq(l.read_by), ", ")
 
   # A keepsake given in a letter is one registered at the root.
   defp given_keepsake(_resident_id, nil), do: :ok
