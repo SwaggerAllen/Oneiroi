@@ -1372,6 +1372,24 @@ defmodule Oneiroi.Kumbukumbu do
     do: Memories.tool_calls_after(resident_id, session_key, name, since)
   )
 
+  @doc """
+  Marks a turn of hers whose answer is also a reply in a thread
+  (kumbukumbu#146), `%{thread: path, reply: n}`: unread in that thread
+  alone, never in the witness's count of her chat (#75). By the turn's
+  ref, before or after it is captured; a mark again replaces the first.
+  """
+  @spec thread_message(String.t(), String.t(), String.t(), map(), Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(thread_message(resident_id, session_key, turn_ref, at, actor),
+    do: Conversations.thread_message(resident_id, session_key, turn_ref, at, actor)
+  )
+
+  @doc "The threads a session's turns are replies in (kumbukumbu#146), by turn ref: `%{thread, reply}` each."
+  @spec thread_replies(Oneiroi.Scope.t(), String.t(), [String.t()]) :: %{String.t() => map()}
+  defexport(thread_replies(scope, session_key, turn_refs),
+    do: Conversations.thread_replies(scope, session_key, turn_refs)
+  )
+
   @doc "How many messages she wrote in a session after an instant (kumbukumbu#75): the witness's unread count of her chat."
   @spec said_after(String.t(), String.t(), DateTime.t()) :: non_neg_integer()
   defexport(said_after(resident_id, session_key, since),
