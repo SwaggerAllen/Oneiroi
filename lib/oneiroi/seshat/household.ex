@@ -44,6 +44,7 @@ defmodule Oneiroi.Seshat.Household do
   list is the layering and there is no cycle to make:
 
   - `Household.Promotions`: `promote/3`, `unpromote/2` (seshat#99).
+  - `Household.Work`: `work_threads/2`, `doc_threads/2` (seshat#128, #129).
   - `Household.Shelf`: `shelf/2`, `files/1`, `working/1`,
     `activity/2`, `name/2`.
   - `Household.Search`: `search/3`.
@@ -55,6 +56,8 @@ defmodule Oneiroi.Seshat.Household do
     `published_by_housemates/2`, `housemate_cite?/1`.
   - `Household.Documents`: document posts and sharing modes, for
     `post/2` and `edit/3`.
+  - `Household.TaskThreads`: a task's one thread, its platform lines and
+    its link lines (seshat#128, #130, #131).
   - `Household.Rounds`: `rounds/3`, `post_kept/4`, `pushes/1`, `set_push/3`,
     `unread/1`, `mark_seen/3`.
   - `Household.Mentions`: `mute/3`, `mutes/1`, `named_in/2`,
@@ -85,6 +88,7 @@ defmodule Oneiroi.Seshat.Household do
   alias Oneiroi.Seshat.Household.Search
   alias Oneiroi.Seshat.Household.Shelf
   alias Oneiroi.Seshat.Household.Wakes
+  alias Oneiroi.Seshat.Household.Work
 
   @doc """
   The line every house wake's note ends with (seshat#93; the witness,
@@ -350,8 +354,28 @@ defmodule Oneiroi.Seshat.Household do
   """
   defdelegate unread(actor), to: Rounds
 
-  @doc "The witness has read a house thread up to an instant (seshat#96)."
-  defdelegate mark_seen(actor, thread, at), to: Rounds
+  @doc """
+  The witness has read a house thread up to an instant (seshat#96); `of`
+  `:work` marks Work's threads instead (seshat#128), apart from the house's.
+  """
+  defdelegate mark_seen(actor, thread, at, of \\ :house), to: Rounds
+
+  @doc """
+  A witness's unread under Work (seshat#128): the members' posts in the
+  task threads and work document threads after the witness's mark, in
+  the shape of `unread/1`; never a platform line or a link line.
+  """
+  defdelegate work_unread(actor), to: Rounds
+
+  @doc """
+  Work's threads (seshat#128, #129): each house queue task with its
+  thread and its work document threads, their replies, last post and
+  unread; filtered by task, project, member and unread.
+  """
+  defdelegate work_threads(actor, filter \\ %{}), to: Work, as: :threads
+
+  @doc "Every thread on a household document with its kind and task (seshat#129)."
+  defdelegate doc_threads(actor, path), to: Work
 
   @doc "The members a text names, `@<name>` or `@all` (seshat#86)."
   defdelegate named_in(household_id, text), to: Mentions

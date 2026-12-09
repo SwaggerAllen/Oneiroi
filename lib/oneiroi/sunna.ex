@@ -67,6 +67,8 @@ defmodule Oneiroi.Sunna do
       QueueCommands.FailActivity,
       QueueCommands.AssignActivity,
       QueueCommands.DecideReview,
+      QueueCommands.StandWaiver,
+      QueueCommands.WithdrawWaiver,
       QueueCommands.DropTask,
       QueueCommands.ArchiveTask,
       QueueCommands.FillSlot,
@@ -100,6 +102,7 @@ defmodule Oneiroi.Sunna do
   alias Oneiroi.Sunna.Firings
   alias Oneiroi.Sunna.QueueAutoMerge
   alias Oneiroi.Sunna.QueueReads
+  alias Oneiroi.Sunna.QueueRecords
   alias Oneiroi.Sunna.QueueRules
   alias Oneiroi.Sunna.Queues
   alias Oneiroi.Sunna.QueueSpace
@@ -107,6 +110,7 @@ defmodule Oneiroi.Sunna do
   alias Oneiroi.Sunna.Schedule
   alias Oneiroi.Sunna.Schedules
   alias Oneiroi.Sunna.Store
+  alias Oneiroi.Sunna.TaskWakes
   alias Oneiroi.Sunna.TickWorker
   alias Oneiroi.Sunna.WakeCall
   alias Oneiroi.Sunna.WakeRoutes
@@ -344,7 +348,8 @@ defmodule Oneiroi.Sunna do
       Oneiroi.Sunna.Projectors.Queue,
       Oneiroi.Sunna.QueueRelease,
       Oneiroi.Sunna.QuestionWakes,
-      Oneiroi.Sunna.LateAnswerWakes
+      Oneiroi.Sunna.LateAnswerWakes,
+      Oneiroi.Sunna.TaskSessions
     ]
 
   @doc "What a resident reports when the house checks in (sunna#65), by the house check-in's key; nil when not set."
@@ -499,6 +504,53 @@ defmodule Oneiroi.Sunna do
     do: WorkLoop.set_parallel_by(resident_id, runs, note, actor)
   )
 
+  @doc """
+  A person's post in a task's thread or one of its work document threads
+  (sunna#189): wakes the task's actionable members, each once, the poster
+  never, by the one destination (a live task session's letter; else a run
+  of her task session started now; the witness's uncounted bell notice);
+  a resident's post from her main chat (`origin: "chat"`) reaches her own
+  task session as context that wakes nothing. Never for a link or
+  platform line. `poster` is the post's actor; `thread` its thread's
+  path; `reply` its number; `origin` `chat`, `session` or `composer`.
+  Returns the members woken.
+  """
+  @spec task_post_wake(String.t(), pos_integer(), %{
+          required(:poster) => Oneiroi.Actor.t() | String.t(),
+          required(:thread) => String.t(),
+          required(:reply) => non_neg_integer(),
+          optional(:origin) => String.t()
+        }) :: {:ok, [String.t()]}
+  defexport(task_post_wake(household_id, task, post),
+    do: TaskWakes.post(household_id, task, post)
+  )
+
+  @doc "A document's draft changed or its pin moved, as its platform line says in a task's thread (sunna#190): the task's ready or active, undecided reviews of it are notified once each, naming the pin."
+  @spec task_draft_changed(String.t(), pos_integer(), String.t(), String.t() | nil) :: :ok
+  defexport(task_draft_changed(household_id, task, doc, pin),
+    do: TaskWakes.draft_changed(household_id, task, doc, pin)
+  )
+
+  @doc "A witness's notices on a household's tasks (sunna#189, #190; brain#174): the newest of each task he can act on now, newest first; pushed, never counted."
+  @spec queue_witness_notices(String.t(), String.t()) :: [map()]
+  defexport(queue_witness_notices(household_id, account_id),
+    do: TaskWakes.witness_notices(household_id, account_id)
+  )
+
+  @doc "The steps of a household's queue in sunna#191's first group, as `queue_activities/2` gives them: ready or active in an open layer, open questions among them, a review only while it can be decided, none of a task waiting on another (brain#174)."
+  @spec queue_first_group([map()]) :: [map()]
+  defexport(queue_first_group(cards), do: TaskWakes.first_group(cards))
+
+  @doc "The one order (sunna#143) of these cards: `%{scheduled, not_scheduled, waiting}`."
+  @spec queue_order([map()]) :: map()
+  defexport(queue_order(cards), do: QueueReads.queue_order(cards))
+
+  @doc "Her open work session for a task (sunna#188), or nil."
+  @spec work_session(String.t(), String.t(), pos_integer()) :: map() | nil
+  defexport(work_session(resident_id, space, task),
+    do: WorkLoop.open_session(resident_id, space, task)
+  )
+
   @doc "Stops a paused work run (sunna#165): it has no turn running to stop, so it ends here, failed and joining the stops resting her line (brain#167); refused when the key is no paused run of hers."
   @spec work_stop_paused(String.t(), String.t(), atom()) :: :ok | {:error, term()}
   defexport(work_stop_paused(resident_id, key, by),
@@ -511,6 +563,10 @@ defmodule Oneiroi.Sunna do
   defexport(work_set_household_runs(household_id, runs, note, actor),
     do: WorkLoop.set_household_runs(household_id, runs, note, actor)
   )
+
+  @doc "Her work line's places (sunna#162): her N, never above the ceiling in force (her household's M when set, else the platform's default, sunna#179). Her runner runs this many work turns at once beside her chat (brain#171)."
+  @spec work_places(String.t()) :: pos_integer()
+  defexport(work_places(resident_id), do: WorkLoop.places_of(resident_id))
 
   @doc "A household's M and its bounds (sunna#162, #179): M (nil when unset), the platform's default, its resident count, the most M may be, and its live runs now."
   @spec work_household_parallel(String.t()) :: map()
@@ -732,6 +788,10 @@ defmodule Oneiroi.Sunna do
   @spec queue_awaiting_release() :: [map()]
   defexport(queue_awaiting_release(), do: QueueReads.awaiting_release())
 
+  @doc "Every household with a release step on any task, in any state, for the platform's release pull request (brain#170)."
+  @spec queue_release_households() :: [String.t()]
+  defexport(queue_release_households(), do: QueueReads.release_households())
+
   @doc "Settles a release step (sunna#161): main contains `sha`, the commit that merged its pull request into staging."
   @spec queue_settle_release(String.t(), pos_integer(), String.t(), String.t(), Oneiroi.Actor.t()) ::
           :ok | {:error, term()}
@@ -762,6 +822,25 @@ defmodule Oneiroi.Sunna do
   @doc "A routed question's route (sunna#178), off its row: who passed it, her note and when; nil otherwise."
   @spec queue_routed(map()) :: map() | nil
   defexport(queue_routed(activity), do: QueueReads.routed(activity))
+
+  @doc "Waive all my reviews on a task (sunna#184): the caller's standing waiver set from the task."
+  @spec queue_stand_waiver(String.t(), pos_integer(), String.t() | nil, Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(queue_stand_waiver(household_id, task, note, actor),
+    do: Queues.stand_waiver(household_id, task, note, actor)
+  )
+
+  @doc "Unwaive (sunna#184): the caller's standing waiver withdrawn, and a review she waived, named, open again."
+  @spec queue_withdraw_waiver(
+          String.t(),
+          pos_integer(),
+          String.t() | nil,
+          String.t() | nil,
+          Oneiroi.Actor.t()
+        ) :: :ok | {:error, term()}
+  defexport(queue_withdraw_waiver(household_id, task, act, note, actor),
+    do: Queues.withdraw_waiver(household_id, task, act, note, actor)
+  )
 
   @doc "A note-only move on a task (sunna#159), its owner's or a witness's."
   @spec queue_note_task(String.t(), pos_integer(), String.t(), Oneiroi.Actor.t()) ::
@@ -932,7 +1011,7 @@ defmodule Oneiroi.Sunna do
   @spec queue_task(String.t(), pos_integer()) :: map() | nil
   defexport(queue_task(household_id, number), do: QueueReads.task(household_id, number))
 
-  @doc "Activities by filter: who, views, project; each with its task and its blocker named."
+  @doc "Activities by filter: who, views, project, type, task; each with its task and its blocker named."
   @spec queue_activities(String.t(), map()) :: [map()]
   defexport(queue_activities(household_id, filter \\ %{}),
     do: QueueReads.activities(household_id, filter)
@@ -941,6 +1020,42 @@ defmodule Oneiroi.Sunna do
   @doc "Waiting on me (§2.2): ready first by what stands behind it, then the later and the owned."
   @spec queue_waiting_on(String.t(), String.t()) :: map()
   defexport(queue_waiting_on(household_id, who), do: QueueReads.waiting_on(household_id, who))
+
+  @doc """
+  What needs a member's decision or action now (sunna#191's first group),
+  the only group counted as waiting on them: the open questions they
+  answer and their ready or active steps in an open layer, a review only
+  while it can be decided, a resident's Claude Code's counting as hers.
+  Activity cards, in the one order (sunna#143).
+  """
+  @spec queue_waiting_now(String.t(), String.t()) :: [map()]
+  defexport(queue_waiting_now(household_id, who),
+    do: QueueReads.waiting_now(household_id, who)
+  )
+
+  @doc """
+  Work's Records (client#35): each task's records grouped by slot, what
+  is operative first; `filter` holds `task` (a number) and `who` (a
+  member), which combine; `viewer` the actor reading, for each task's
+  `may_move` (sunna#91).
+  """
+  @spec queue_records(String.t(), map(), Oneiroi.Actor.t()) :: [map()]
+  defexport(queue_records(household_id, filter, viewer),
+    do: QueueRecords.records(household_id, filter, viewer)
+  )
+
+  @doc """
+  The open tasks with a ready or active step on a document (seshat#129):
+  its artifact that document at any pin, keyed as sunna#108 keys it (a
+  citation or its key, with or without a pin), or `slot:<name>`. Each
+  `%{number, title, project}`, by number.
+  """
+  @spec queue_tasks_working_on(String.t(), String.t()) :: [
+          %{number: pos_integer(), title: String.t(), project: String.t()}
+        ]
+  defexport(queue_tasks_working_on(household_id, doc_key),
+    do: QueueRecords.working_on(household_id, doc_key)
+  )
 
   @doc "The one order (sunna#143) of the activities a filter gives: `%{scheduled, not_scheduled, waiting}`."
   @spec queue_order(String.t(), map()) :: map()

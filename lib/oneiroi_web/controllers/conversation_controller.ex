@@ -153,7 +153,7 @@ defmodule OneiroiWeb.ConversationController do
       {:ok, s, messages} ->
         json(conn, %{
           session: ConversationJSON.session(s),
-          messages: Enum.map(messages, &message/1),
+          messages: messages(p, key, messages),
           # Each turn's count for "drew on N things", so a reply read
           # later, or in a conversation the witness did not send in,
           # opens the same inspector a reply just sent does.
@@ -172,7 +172,7 @@ defmodule OneiroiWeb.ConversationController do
       {:ok, s, messages, more} ->
         json(conn, %{
           session: ConversationJSON.session(s),
-          messages: Enum.map(messages, &message/1),
+          messages: messages(p, key, messages),
           more: more,
           drew_on: drew_on(p, key, messages)
         })
@@ -196,7 +196,7 @@ defmodule OneiroiWeb.ConversationController do
       {:ok, s, window} ->
         json(conn, %{
           session: ConversationJSON.session(s),
-          messages: Enum.map(window.messages, &message/1),
+          messages: messages(p, key, window.messages),
           anchor: "#{window.anchor.sequence}:#{window.anchor.position}",
           more_before: window.more_before,
           more_after: window.more_after,
@@ -218,7 +218,7 @@ defmodule OneiroiWeb.ConversationController do
       {:ok, s, messages, more} ->
         json(conn, %{
           session: ConversationJSON.session(s),
-          messages: Enum.map(messages, &message/1),
+          messages: messages(p, key, messages),
           more: more,
           drew_on: drew_on(p, key, messages)
         })
@@ -1007,6 +1007,19 @@ defmodule OneiroiWeb.ConversationController do
   defp cursor(_none), do: nil
 
   defp title(s), do: Kumbukumbu.Conversation.title(s)
+
+  # Each message with the thread its turn is a reply in, or nil
+  # (kumbukumbu#146): her chat shows such a reply read, minimized.
+  defp messages(p, key, messages) do
+    threads =
+      Kumbukumbu.thread_replies(
+        {:account, p.account_id},
+        key,
+        messages |> Enum.map(& &1.turn_ref) |> Enum.uniq()
+      )
+
+    Enum.map(messages, &Map.put(message(&1), :thread, Map.get(threads, &1.turn_ref)))
+  end
 
   defp message(m) do
     %{

@@ -1,0 +1,2 @@
+{"data":{"id":"$self","at":"2026-12-08T12:00:00.000000Z","session_key":"wS3ss10nK3yFixtur3_x1Q","space":"$household","task":7,"act":"7.1","actor":{"id":"sunna_work","kind":"job","model":null}},"type":"Oneiroi.Sunna.Events.WorkSessionOpened","version":1}
+{"data":{"id":"$self","at":"2026-12-08T13:00:00.000000Z","session_key":"wS3ss10nK3yFixtur3_x1Q","space":"$household","task":7,"reason":"complete","actor":{"id":null,"kind":"platform","model":null}},"type":"Oneiroi.Sunna.Events.WorkSessionReleased","version":1}

@@ -7,18 +7,13 @@ defmodule Oneiroi.Sunna.WorkLetters do
 
   alias Oneiroi.Actor
   alias Oneiroi.Apsu.Clock
-  alias Oneiroi.Apsu.Jobs
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Scope
   alias Oneiroi.Sunna.Commands
   alias Oneiroi.Sunna.Router
   alias Oneiroi.Sunna.WorkLoop
 
   @actor Actor.platform()
-  # The work job, named as the loop names it: its module is a runtime
-  # edge the cycles gate counts.
-  @worker Module.concat([Oneiroi, Sunna, WorkWorker])
 
   @doc """
   The hold on a work run's letter to her chat (sunna#168), written as it
@@ -73,13 +68,16 @@ defmodule Oneiroi.Sunna.WorkLetters do
     # its service module: a call to the export from inside is a cycle.
     resident_id
     |> WorkLoop.runs()
-    |> Enum.any?(&(&1.state == :running and executing?(resident_id, &1.key)))
+    |> Enum.any?(&(&1.state == :running and executing?(resident_id, &1)))
   end
 
-  defp executing?(resident_id, key) do
+  # By the run's own jobs (sunna#188: a task session's runs share its
+  # conversation, so its jobs are named by run id).
+  defp executing?(resident_id, run) do
     bound = Config.fetch!(:sunna, :work_job_orphaned_minutes) * 60
 
-    Scope.resident(resident_id, fn -> Jobs.attempts(@worker, %{"session_key" => key}) end)
+    resident_id
+    |> WorkLoop.run_attempts(run)
     |> Enum.any?(fn
       {"executing", %DateTime{} = at} -> DateTime.diff(Clock.now(), at, :second) <= bound
       {"executing", nil} -> true

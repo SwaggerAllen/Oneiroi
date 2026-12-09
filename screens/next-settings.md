@@ -114,7 +114,11 @@ clipboard, or "Couldn't copy; select it" when the browser refuses
     offers to set it up again, which replaces its token. A third, the
     **Runner** (dioscuri#12, brain#155), the same way: `runner` as the
     runner role, `setup.sh runner …`, then sign in to Claude once in the
-    runner's own configuration and load its job;
+    runner's own configuration and load its job. And the **Coding agent**
+    (dioscuri#15), listed after the writing room, the same way:
+    `coding-agent` as brain, `setup.sh coder …`, then sign in to Claude
+    once in its own configuration, clone the repositories it works on
+    into its folder, and start it;
   - **Where her turns run** (brain#154, #158), her witness's alone
     (`runtime`, `setRuntime`; a refused read shows nothing): the
     platform or the runner on your computer, its empty state, with no
@@ -128,7 +132,9 @@ clipboard, or "Couldn't copy; select it" when the browser refuses
     (her chat takes no messages and her turns wait) or **Fall back to
     the platform**. Not built: spend shows runner turns' equivalent
     cost as the subscription's on the Ledger, which reads the server's
-    lines as they come;
+    lines as they come; the runner's slots (brain#171, how many of her
+    turns it runs at once) beside "holding N": the runtime read does
+    not carry them, and "holding N" stays the turns waiting for it;
   - what holds a token for her (xenia#11): connected adapters with their
     role in words, revoke on a second tap; "Connect something new" with
     a name and a role (brain, reader, worker) issues a token shown once

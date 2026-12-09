@@ -278,13 +278,19 @@ defmodule OneiroiWeb.RunnerJSON do
     %Schema{
       title: "RunnerAlive",
       description:
-        "The heartbeat's answer: how often to send the next, and whether the setting still routes her turns here.",
+        "The heartbeat's answer: how often to send the next, whether the setting still routes her turns here, and how many of her turns the runner may run at once (brain#171). A runner that reads no `slots` runs one at a time.",
       type: :object,
       additionalProperties: false,
-      required: ~w(every_seconds runtime)a,
+      required: ~w(every_seconds runtime slots)a,
       properties: %{
         every_seconds: %Schema{type: :integer},
-        runtime: %Schema{type: :string, enum: @runtimes}
+        runtime: %Schema{type: :string, enum: @runtimes},
+        slots: %Schema{
+          type: :integer,
+          minimum: 1,
+          description:
+            "her work line's places and one more for her chat, never above BRAIN_RUNNER_SLOTS_MAX; the board leases one runner no more at once (brain#173)"
+        }
       }
     }
   end

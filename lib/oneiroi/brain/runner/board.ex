@@ -15,7 +15,10 @@ defmodule Oneiroi.Brain.Runner.Board do
   lease that lapses puts the turn back where it was and counts a lapse;
   past `runner_lapses` the turn's task is told to fail it. A runner that
   is heard from (a heartbeat, a poll) is online until `runner_silence_seconds`
-  pass without a word. Each change between the two is said on the
+  pass without a word. One adapter holds at most `slots` turns at once
+  (brain#173): its runner's places, which the caller reads (brain#171);
+  a poll past them waits for a place as it waits for a turn. Each change
+  between the two is said on the
   `runner` topic (`{resident_id, %{online, last_seen_at}}`): heard at
   the word that brings it back, and at the sweep that finds the silence. Instants come from the callers, so a test's clock
   is the board's; the sweep that lapses leases runs every `runner_sweep_ms`
@@ -43,12 +46,14 @@ defmodule Oneiroi.Brain.Runner.Board do
   def post(entry, pid, now), do: GenServer.call(@name, {:post, entry, pid, now})
 
   @doc """
-  The oldest turn waiting for her runner, leased to `adapter`; waits up to
-  `wait_ms` for one to come, then `:none`. A poll is the runner heard.
+  The oldest turn waiting for her runner, leased to `adapter` while it
+  holds fewer than `slots` (brain#173); waits up to `wait_ms` for a turn
+  and a place, then `:none`. A poll is the runner heard.
   """
-  @spec next(String.t(), String.t(), non_neg_integer(), DateTime.t()) :: {:ok, map()} | :none
-  def next(resident_id, adapter, wait_ms, now) do
-    GenServer.call(@name, {:next, resident_id, adapter, wait_ms, now}, wait_ms + 5_000)
+  @spec next(String.t(), String.t(), non_neg_integer(), DateTime.t(), pos_integer()) ::
+          {:ok, map()} | :none
+  def next(resident_id, adapter, wait_ms, now, slots \\ 1) do
+    GenServer.call(@name, {:next, resident_id, adapter, wait_ms, now, slots}, wait_ms + 5_000)
   catch
     # The board slower than the wait: nothing leased, the runner asks again.
     :exit, {:timeout, _} = late ->
@@ -62,10 +67,11 @@ defmodule Oneiroi.Brain.Runner.Board do
   def touch(resident_id, ref, adapter, now),
     do: GenServer.call(@name, {:touch, resident_id, ref, adapter, now})
 
-  @doc "A leased turn taken off the board for its end: the task to tell."
-  @spec take(String.t(), String.t(), String.t()) :: {:ok, pid(), map()} | {:error, Error.t()}
-  def take(resident_id, ref, adapter),
-    do: GenServer.call(@name, {:take, resident_id, ref, adapter})
+  @doc "A leased turn taken off the board for its end: the task to tell. Its place goes to a poll waiting for one."
+  @spec take(String.t(), String.t(), String.t(), DateTime.t()) ::
+          {:ok, pid(), map()} | {:error, Error.t()}
+  def take(resident_id, ref, adapter, now),
+    do: GenServer.call(@name, {:take, resident_id, ref, adapter, now})
 
   @doc """
   The runner says the leased turn could not run (brain#157, #158), and the
@@ -83,10 +89,17 @@ defmodule Oneiroi.Brain.Runner.Board do
   def heartbeat(resident_id, adapter, beat, now),
     do: GenServer.call(@name, {:heartbeat, resident_id, adapter, beat, now})
 
-  @doc "The turn an MCP call from `adapter` belongs to: the one named when this adapter holds it, else its newest held; nil when it holds none."
-  @spec held_turn(String.t(), String.t(), String.t() | nil) :: map() | nil
-  def held_turn(resident_id, adapter, named),
-    do: GenServer.call(@name, {:held_turn, resident_id, adapter, named})
+  @doc """
+  The turn an MCP call from `adapter` belongs to (brain#172). `pinned`,
+  the turn its run's own MCP config names, is that turn when this adapter
+  holds it and refused by its check when it does not, never another;
+  without it, the turn `named` in the call when this adapter holds it,
+  else its newest held, nil when it holds none.
+  """
+  @spec held_turn(String.t(), String.t(), String.t() | nil, String.t() | nil) ::
+          {:ok, map()} | {:error, Error.t()} | nil
+  def held_turn(resident_id, adapter, named, pinned \\ nil),
+    do: GenServer.call(@name, {:held_turn, resident_id, adapter, named, pinned})
 
   @doc "A tool call the turn made through MCP, kept for its capture."
   @spec tool_called(String.t(), String.t(), map()) :: :ok
@@ -138,10 +151,11 @@ defmodule Oneiroi.Brain.Runner.Board do
     {:reply, :ok, dispatch(s, entry.resident_id, now)}
   end
 
-  def handle_call({:next, id, adapter, wait_ms, now}, from, s) do
+  def handle_call({:next, id, adapter, wait_ms, now, slots}, from, s) do
     s = heard(s, id, now)
+    turn = if room?(s, id, adapter, slots), do: leasable(resident(s, id), now)
 
-    case leasable(resident(s, id), now) do
+    case turn do
       %{} = turn ->
         {turn, s} = lease(s, id, turn, adapter, now)
         {:reply, {:ok, public(turn)}, s}
@@ -149,9 +163,10 @@ defmodule Oneiroi.Brain.Runner.Board do
       nil when wait_ms <= 0 ->
         {:reply, :none, s}
 
+      # No turn, or no place for one (brain#173): it waits for both.
       nil ->
         timer = Process.send_after(self(), {:waited, id, from}, wait_ms)
-        waiting = Map.get(s.waiters, id, []) ++ [{from, adapter, timer}]
+        waiting = Map.get(s.waiters, id, []) ++ [{from, adapter, timer, slots}]
         {:noreply, %{s | waiters: Map.put(s.waiters, id, waiting)}}
     end
   end
@@ -168,10 +183,13 @@ defmodule Oneiroi.Brain.Runner.Board do
     end
   end
 
-  def handle_call({:take, id, ref, adapter}, _from, s) do
+  def handle_call({:take, id, ref, adapter, now}, _from, s) do
     case held(s, id, ref, adapter) do
-      {:ok, turn} -> {:reply, {:ok, turn.pid, public(turn)}, drop(s, id, ref)}
-      refused -> {:reply, refused, s}
+      {:ok, turn} ->
+        {:reply, {:ok, turn.pid, public(turn)}, s |> drop(id, ref) |> dispatch(id, now)}
+
+      refused ->
+        {:reply, refused, s}
     end
   end
 
@@ -179,7 +197,7 @@ defmodule Oneiroi.Brain.Runner.Board do
     case held(s, id, ref, adapter) do
       {:ok, turn} ->
         {outcome, tell, s} = decide(s, id, turn, reason, reset_at, now)
-        {:reply, {:ok, outcome, turn.pid, tell}, s}
+        {:reply, {:ok, outcome, turn.pid, tell}, dispatch(s, id, now)}
 
       refused ->
         {:reply, refused, s}
@@ -219,7 +237,16 @@ defmodule Oneiroi.Brain.Runner.Board do
 
   def handle_call({:state, id, now}, _from, s), do: {:reply, view(resident(s, id), now), s}
 
-  def handle_call({:held_turn, id, adapter, named}, _from, s) do
+  # Pinned by its run's own MCP config (brain#172): that turn or a
+  # refusal naming why, never a fallback to another.
+  def handle_call({:held_turn, id, adapter, _named, pinned}, _from, s) when is_binary(pinned) do
+    case held(s, id, pinned, adapter) do
+      {:ok, turn} -> {:reply, {:ok, public(turn)}, s}
+      refused -> {:reply, refused, s}
+    end
+  end
+
+  def handle_call({:held_turn, id, adapter, named, nil}, _from, s) do
     held =
       resident(s, id).turns
       |> Map.values()
@@ -229,7 +256,7 @@ defmodule Oneiroi.Brain.Runner.Board do
       Enum.find(held, &(&1.turn_ref == named)) ||
         held |> Enum.sort_by(& &1.queued_at, {:desc, DateTime}) |> List.first()
 
-    {:reply, turn && public(turn), s}
+    {:reply, turn && {:ok, public(turn)}, s}
   end
 
   def handle_call({:tool_called, id, ref, record}, _from, s) do
@@ -249,7 +276,7 @@ defmodule Oneiroi.Brain.Runner.Board do
   @impl GenServer
   def handle_info({:waited, id, from}, s) do
     {mine, rest} = Enum.split_with(Map.get(s.waiters, id, []), &(elem(&1, 0) == from))
-    for {f, _adapter, _timer} <- mine, do: GenServer.reply(f, :none)
+    for {f, _adapter, _timer, _slots} <- mine, do: GenServer.reply(f, :none)
     {:noreply, %{s | waiters: Map.put(s.waiters, id, rest)}}
   end
 
@@ -258,14 +285,17 @@ defmodule Oneiroi.Brain.Runner.Board do
     {:noreply, sweep_all(s, Clock.now())}
   end
 
-  # The turn's task ended (its turn captured, failed or stopped): off.
+  # The turn's task ended (its turn captured, failed or stopped): off,
+  # and the place it held goes to a poll waiting for one (brain#173).
   def handle_info({:DOWN, monitor, :process, _pid, _reason}, s) do
     residents =
       Map.new(s.residents, fn {id, r} ->
         {id, %{r | turns: Map.reject(r.turns, fn {_ref, t} -> t.monitor == monitor end)}}
       end)
 
-    {:noreply, %{s | residents: residents}}
+    s = %{s | residents: residents}
+    now = Clock.now()
+    {:noreply, Enum.reduce(Map.keys(s.waiters), s, &dispatch(&2, &1, now))}
   end
 
   def handle_info(_other, s), do: {:noreply, s}
@@ -355,18 +385,28 @@ defmodule Oneiroi.Brain.Runner.Board do
 
   # ---- the queue ----
 
-  # Lease the oldest waiting turns to the runners waiting for them.
+  # Lease the oldest waiting turns to the runners waiting for them, each
+  # poll in its order once its adapter has a place (brain#173).
   defp dispatch(s, id, now) do
-    case {Map.get(s.waiters, id, []), leasable(resident(s, id), now)} do
-      {[{from, adapter, timer} | rest], %{} = turn} ->
-        Process.cancel_timer(timer)
-        {turn, s} = lease(s, id, turn, adapter, now)
-        GenServer.reply(from, {:ok, public(turn)})
-        dispatch(%{s | waiters: Map.put(s.waiters, id, rest)}, id, now)
+    waiting = Map.get(s.waiters, id, [])
 
-      _none ->
-        s
+    with %{} = turn <- leasable(resident(s, id), now),
+         {before, [{from, adapter, timer, _slots} | rest]} <-
+           Enum.split_while(waiting, fn {_f, a, _t, slots} -> not room?(s, id, a, slots) end) do
+      Process.cancel_timer(timer)
+      {turn, s} = lease(s, id, turn, adapter, now)
+      GenServer.reply(from, {:ok, public(turn)})
+      dispatch(%{s | waiters: Map.put(s.waiters, id, before ++ rest)}, id, now)
+    else
+      _none -> s
     end
+  end
+
+  # Whether `adapter` holds fewer turns than its places (brain#173): a
+  # stopped turn still counts until its task ends, its run not yet ended.
+  defp room?(s, id, adapter, slots) do
+    held = Enum.count(resident(s, id).turns, &match?({_ref, %{lease: %{adapter: ^adapter}}}, &1))
+    held < slots
   end
 
   defp leasable(r, now) do

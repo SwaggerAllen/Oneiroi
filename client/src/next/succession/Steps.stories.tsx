@@ -18,7 +18,7 @@ type Story = StoryObj<typeof meta>;
 export const Preparing: Story = {};
 export const WaitingOnYou: Story = {
   parameters: env({
-    api: reads(at('forked'), prep, { needsYou: [{ kind: 'succession_envelope', about: { page: 'pool', words: 'Set your price limit' }, long: false, ref: 1, screen: 'succession', since: '2026-12-01T09:00:00Z' }] }),
+    api: reads(at('forked'), prep, { needsYou: [{ kind: 'succession_envelope', about: { page: 'pool', words: 'Set your price limit' }, long: false, counted: true, ref: 1, screen: 'succession', since: '2026-12-01T09:00:00Z' }] }),
   }),
 };
 export const Screening: Story = { args: { s: at('screening', { screening_started_at: '2026-11-28T23:17:00Z' }) } };

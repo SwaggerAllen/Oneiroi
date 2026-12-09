@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { env, HOUSE } from '../../stories/env';
 import { PENDING, fail } from '../../stories/mockApi';
-import { householdRunsSet, oldServer, overview, pausedHere, queueApi, taskPageRunning, twoRuns } from './storyData';
+import { householdRunsSet, oldServer, overview, pausedHere, queueApi, records, taskPageRunning, twoRuns } from './storyData';
 import { HouseWork } from './Work';
 
 // Work, the house queue (#/work/…, client#30): each page is a path under
@@ -50,3 +50,19 @@ export const ATaskTwoRunsLive: Story = { parameters: at('task/1', { ...queueApi,
 export const ATaskItsRunPausedStale: Story = { parameters: at('task/1', { ...queueApi, queueTask: taskPageRunning, work: pausedHere }) };
 // A server from before task 27: its one run from `running_*`.
 export const ATaskOldServer: Story = { parameters: at('task/1', { ...queueApi, queueTask: taskPageRunning, work: oldServer }) };
+
+// Work's tabs (client#33 to #35): each a page under Work with its filters in the query.
+export const Chat: Story = { parameters: at('chat') };
+export const ChatOneTask: Story = { parameters: at('chat?task=1') };
+export const ChatUnreadOnly: Story = { parameters: at('chat?unread=1') };
+export const ChatATaskThread: Story = { parameters: at('chat/threads/work-task-1') };
+export const ChatNarrow: Story = { parameters: at('chat', queueApi, 'narrow') };
+export const Questions: Story = { parameters: at('questions') };
+export const QuestionsAnswered: Story = { parameters: at('questions?state=answered') };
+export const QuestionsOneTask: Story = { parameters: at('questions?task=1') };
+export const Records: Story = { parameters: at('records') };
+// Scoped to one task (the picker, or the task page's Records link): its moves, for one who may make them.
+export const RecordsOneTask: Story = { parameters: at('records?task=1') };
+export const RecordsOneTaskNoMoves: Story = { parameters: at('records?task=1', { ...queueApi, queueRecords: { tasks: records.tasks.map((t) => ({ ...t, may_move: false })) } }) };
+export const RecordsMine: Story = { parameters: at(`records?who=${encodeURIComponent('witness:a1')}`) };
+export const RecordsNarrow: Story = { parameters: at('records?task=1', queueApi, 'narrow') };

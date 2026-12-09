@@ -13,7 +13,12 @@ defmodule OneiroiWeb.MCPController do
   (kumbukumbu#41). Two Claude Code sessions open at once each have an
   open turn, and nothing Claude Code sends an HTTP MCP server says which
   session a call came from, so the ref rides the call: each turn's
-  context names it, and every tool here takes it. A tool that needs a
+  context names it, and every tool here takes it. A runner's run is
+  started by the daemon, which writes each run an MCP config of its own
+  carrying the `x-oneiroi-turn` header (brain#172): that header comes
+  first, so a runner running several turns at once never relies on the
+  model to keep a call on its turn, and a header naming a turn this
+  adapter does not hold is refused by its check, never sent elsewhere. A tool that needs a
   turn with none open answers in words, as the brain's own tools do on
   misuse. Responses are plain JSON rather than an event stream, which
   the streamable-HTTP transport allows for a request that needs no
@@ -41,7 +46,7 @@ defmodule OneiroiWeb.MCPController do
     case {method, id} do
       {"notifications/" <> _, _} -> send_resp(conn, 202, "")
       {_, nil} -> send_resp(conn, 202, "")
-      _ -> json(conn, response(id, handle(method, params, adapter(conn))))
+      _ -> json(conn, response(id, handle(method, params, adapter(conn), pinned(conn))))
     end
   end
 
@@ -55,7 +60,7 @@ defmodule OneiroiWeb.MCPController do
     })
   end
 
-  defp handle("initialize", _params, _adapter) do
+  defp handle("initialize", _params, _adapter, _pinned) do
     {:ok,
      %{
        protocolVersion: @protocol,
@@ -64,9 +69,9 @@ defmodule OneiroiWeb.MCPController do
      }}
   end
 
-  defp handle("ping", _params, _adapter), do: {:ok, %{}}
+  defp handle("ping", _params, _adapter, _pinned), do: {:ok, %{}}
 
-  defp handle("tools/list", _params, adapter) do
+  defp handle("tools/list", _params, adapter, _pinned) do
     tools =
       Enum.map(Tools.definitions_for(adapter.resident_id), fn %{function: f} ->
         %{name: f.name, description: f.description, inputSchema: with_turn(f.parameters)}
@@ -75,19 +80,21 @@ defmodule OneiroiWeb.MCPController do
     {:ok, %{tools: tools}}
   end
 
-  # Her runner's turn (brain#155, #159): the call lands on the runner turn
-  # its adapter holds, the one it names or else its newest, and is kept
-  # for that turn's capture as the platform's loop keeps its calls.
+  # Her runner's turn (brain#155, #159, #172): the call lands on the
+  # runner turn its adapter holds, the one its run's header pins, else the
+  # one it names, else its newest, and is kept for that turn's capture as
+  # the platform's loop keeps its calls.
   defp handle(
          "tools/call",
          %{"name" => name} = params,
-         %AdapterPrincipal{role: "runner"} = adapter
+         %AdapterPrincipal{role: "runner"} = adapter,
+         pinned
        ) do
     {named, arguments} = params |> Map.get("arguments", %{}) |> arguments() |> Map.pop("turn")
     encoded = Phoenix.json_library().encode!(arguments)
 
-    case Brain.runner_turn(adapter.resident_id, adapter.adapter, ref(named)) do
-      %{turn_ref: turn_ref, session_key: key} ->
+    case Brain.runner_turn(adapter.resident_id, adapter.adapter, ref(named), pinned) do
+      {:ok, %{turn_ref: turn_ref, session_key: key}} ->
         turn = %{
           resident_id: adapter.resident_id,
           session_key: key,
@@ -113,6 +120,9 @@ defmodule OneiroiWeb.MCPController do
            _meta: %{"oneiroi/turn" => %{ref: turn_ref, rule: "runner"}}
          }}
 
+      {:error, %{kind: kind}} ->
+        {:ok, %{content: [%{type: "text", text: pinned_refused(kind, pinned)}], isError: true}}
+
       nil ->
         {:ok,
          %{
@@ -122,7 +132,12 @@ defmodule OneiroiWeb.MCPController do
     end
   end
 
-  defp handle("tools/call", %{"name" => name} = params, %AdapterPrincipal{} = adapter) do
+  defp handle(
+         "tools/call",
+         %{"name" => name} = params,
+         %AdapterPrincipal{} = adapter,
+         _pinned
+       ) do
     {named, arguments} = params |> Map.get("arguments", %{}) |> arguments() |> Map.pop("turn")
     attribution = Kumbukumbu.attribute(adapter.resident_id, adapter.adapter, ref(named))
     turn = turn_of(adapter, attribution)
@@ -150,8 +165,10 @@ defmodule OneiroiWeb.MCPController do
      }}
   end
 
-  defp handle("tools/call", _params, _adapter), do: {:error, -32_602, "tools/call needs a name"}
-  defp handle(method, _params, _adapter), do: {:error, -32_601, "no method " <> method}
+  defp handle("tools/call", _params, _adapter, _pinned),
+    do: {:error, -32_602, "tools/call needs a name"}
+
+  defp handle(method, _params, _adapter, _pinned), do: {:error, -32_601, "no method " <> method}
 
   defp response(id, {:ok, result}), do: %{jsonrpc: "2.0", id: id, result: result}
 
@@ -169,6 +186,24 @@ defmodule OneiroiWeb.MCPController do
       resident: Actor.new(:resident, id)
     }
   end
+
+  # The turn a run's own MCP config pinned, refused by the check that
+  # fired (brain#172): the call ran nowhere, and no other turn took it.
+  defp pinned_refused(:brain_runner_no_such_turn, ref),
+    do:
+      "Not done: the turn this run's x-oneiroi-turn header names (#{ref}) is not on the board: it ended or never was. The call ran on no other turn."
+
+  defp pinned_refused(:brain_runner_turn_stopped, ref),
+    do:
+      "Not done: the turn this run's x-oneiroi-turn header names (#{ref}) was stopped by her witness. The call ran on no other turn."
+
+  defp pinned_refused(:brain_runner_lease_lapsed, ref),
+    do:
+      "Not done: the turn this run's x-oneiroi-turn header names (#{ref}) is not leased to this runner: its lease lapsed or another runner holds it. The call ran on no other turn."
+
+  # The turn a runner's run is pinned to by its own MCP config's header
+  # (brain#172), nil when the call carries none.
+  defp pinned(conn), do: conn |> get_req_header("x-oneiroi-turn") |> List.first() |> ref()
 
   defp arguments(%{} = arguments), do: arguments
   defp arguments(_other), do: %{}

@@ -61,3 +61,18 @@ Step 1 made the re-tap work by remounting the tab, which reset the sections the 
 
 ## #32
 With the remount gone, the month a person had paged to stayed after Time was tapped again, though the tab's root is meant to be where the tab begins. A month is also somewhere a person goes and comes back to from a day, which is #31's own test of a destination; held in the address, the root is this month and Back retraces the paging.
+
+## #33
+Work becomes a place with its own conversation, questions and records, so it gets the tabs a workspace has. Its header and bar are the frame of every page in it, not a change to a page, so the pages keep everything they offer. Tasks and activities exist only in Work, so they always open in it, wherever the link was. A document belongs to whichever workspace is reading it, a resident's records, the house or Work, so it opens in the workspace a person is in and keeps that workspace's frame.
+
+## #34
+Task threads leave the house, so they need a home with the house's thread view and the backlog's filters. Questions are the one way to need someone's decision on a task, so they get their own list; an answered question is history of a decision, not a record of the task's documents.
+
+## #35
+A task's records were a flat list of citations whose current pin was found by reading. Grouping by slot and leading with what is operative says what to read now; earlier pins stay one tap away. The assignee filter answers "what should this person be looking at now", which is why it matches what is ready or active in the open layer. The task's document moves come here from the task's page because the witness placed them here (queue question 50.14: "the document actions should move to the records tab and be available when you have a task selected"): they act on the records Records shows, so the place that lists a task's documents is the place to add, change or detach them. They need one task in view, since each acts on one task's set, so Records across tasks offers none. The witness asked at 50.7 for a task picker beside the task page's link, so Records can be scoped to one task from inside Work as well as from the task; it combines with the assignee filter rather than replacing it, since "what is this person on in this task" is a question both answer together. Work's Records is read as "the records tab"; a workspace's own Records keeps what it has.
+
+## #36
+The task's page already holds the work's structure and moves; copying the tabs onto it would make two places to read one thing. Links filtered to the task reach the tabs, the Records link replaces the Documents card it duplicated, and the activity's page, where the actions are, is left as it is so nothing can be drawn away from it. The card was also where a task's documents were added, changed and detached; those moves are authorised by sunna#91 and #95 and go to Records with the reading (#35), so the page changes in its two ways only.
+
+## #37
+A document has more than one version, Work's and each workspace's, so something has to say which one a link opens. The address already says where a person is (#30); letting it name the version means a link from outside the app opens exactly what it names, and a link made inside the app carries the frame of the screen it was on. Deciding by the showing screen rather than by the content's origin keeps a person in the place they are reading, and tasks and activities, which exist only in Work, always link there.

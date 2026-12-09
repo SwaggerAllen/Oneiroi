@@ -226,9 +226,11 @@ defmodule Oneiroi.Seshat.Household.Gate do
   # Every write on the shelf, read from its files (repo first): each
   # thread's trunk, each reply by a member, each document; who, when,
   # what it targets (the thread, or the document's path), and a vote.
+  # The house's alone: a task's threads are Work's (seshat#128), and
+  # count in no house unread, quota, beat or mention.
   def writes(view) do
     threads =
-      for id <- Files.thread_ids(view),
+      for id <- Files.house_thread_ids(view),
           thread = "threads/" <> id,
           {:ok, t} <- [Files.load_thread(view, thread)],
           w <- thread_writes(thread, t),
@@ -266,6 +268,20 @@ defmodule Oneiroi.Seshat.Household.Gate do
           }
 
     Enum.filter(threads, & &1.at) ++ documents ++ edits
+  end
+
+  @doc false
+  # The members' writes in a task's threads and work document threads
+  # (seshat#128), which Work's unread counts: each trunk and reply by a
+  # member. A platform line and a link line are no member's, so never
+  # among them (seshat#130).
+  def work_writes(view) do
+    for id <- Files.work_thread_ids(view),
+        thread = "threads/" <> id,
+        {:ok, t} <- [Files.load_thread(view, thread)],
+        w <- thread_writes(thread, t),
+        w.at != nil and w.by_id != nil,
+        do: w
   end
 
   defp thread_writes(thread, t) do

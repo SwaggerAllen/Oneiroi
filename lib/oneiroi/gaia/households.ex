@@ -255,15 +255,24 @@ defmodule Oneiroi.Gaia.Households do
     end
   end
 
+  # In the order their witnessing began, a tie of instants by name: two
+  # begun together came back in either order, and a name that changed run
+  # to run changed every line carrying it (the golden wakes, janus#75,
+  # failed on CI by it).
   defp witness_of(account_id, named) do
     case account_id
-         |> Accounts.witnessed_residents()
-         |> Enum.map(&named[&1])
-         |> Enum.reject(&is_nil/1) do
+         |> Accounts.witnessed_since()
+         |> Enum.map(fn {id, at} -> {at, named[id]} end)
+         |> Enum.reject(&is_nil(elem(&1, 1)))
+         |> Enum.sort_by(fn {at, name} -> {instant(at), name} end)
+         |> Enum.map(&elem(&1, 1)) do
       [] -> "a witness"
       names -> "#{Enum.join(names, " and ")}'s witness"
     end
   end
+
+  defp instant(%DateTime{} = at), do: DateTime.to_unix(at, :microsecond)
+  defp instant(_none), do: 0
 
   @doc "Whether the actor is a member of the household: a witness or a resident in it."
   def member?(household_id, %Actor{kind: kind, id: id}) when kind in [:witness, :resident] do

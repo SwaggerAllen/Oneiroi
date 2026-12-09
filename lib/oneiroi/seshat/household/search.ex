@@ -39,7 +39,7 @@ defmodule Oneiroi.Seshat.Household.Search do
   defp searchable(actor, w, view, scope) do
     threads =
       if scope in ["everything", "threads"] do
-        for id <- Files.thread_ids(view),
+        for id <- Files.house_thread_ids(view),
             {:ok, t} = Files.load_thread(view, "threads/" <> id),
             Reading.visible?(actor, w, Files.ids(t)) do
           %{

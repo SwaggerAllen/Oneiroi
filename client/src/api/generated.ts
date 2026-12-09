@@ -176,6 +176,14 @@ export interface DisclosureEntry {
   what: string;
 }
 
+/** A thread on a document in the house, with its kind (seshat#129): House, or Work with its task. */
+export interface DocThreadKind {
+  path: string;
+  task: number | null;
+  thread_kind: 'house' | 'work_doc';
+  title: string | null;
+}
+
 /** A document's one thread (seshat#107, #109): its path, title and document; her own thread's carries its reply count. */
 export interface DocThreadSummary {
   doc: string;
@@ -196,6 +204,8 @@ export interface DocumentContext {
   /** The revision this screen shows: its pin, a pull request's head, the house's or her repository's commit; what an approval here names (sunna#110). */
   revision: string | null;
   tasks: QueueTaskRef[];
+  /** every thread on it in the house (seshat#129): the house document thread and each task's work document thread */
+  threads: DocThreadKind[];
 }
 
 /** A part of someone's life, by slug (P23-R1, kumbukumbu#72): `person` is whose, and `whose`, on a conversation's own reading, says it plainly; a message's domain carries no `whose`. */
@@ -590,6 +600,8 @@ export interface Message {
   role: string;
   sent_at: string;
   session_key: string;
+  /** the thread its turn is a reply in (kumbukumbu#146), unread there alone: her chat shows it read, minimized to one line; null, or absent outside a conversation's transcript, for a message that is no thread reply */
+  thread?: { reply?: number | null; thread: string; } | null;
   turn_ref: string;
 }
 
@@ -605,11 +617,13 @@ export interface ModelCounts {
 /** One entry of what waits on the witness (spec §5 `needs_you`, brain#65): oldest first from the server, a succession's first, each naming the screen it is decided on. It only shows; `long` is a mark past two days, and nothing more. */
 export interface NeedsYouEntry {
   /** What its kind's source says of it; each key on some kinds alone. */
-  about: { account?: string; act?: string | null; approvable?: boolean; artifact?: string | null; ask?: string | null; by?: string | null; change?: string; conversation?: string | null; dry_run?: boolean; failures?: ({ failed_at: string; session_key: string; turn_ref: string; })[]; household?: string | null; key?: string; kind?: string; merge_gate?: string | null; note?: string | null; page?: string; place?: string | null; platform?: string; project?: string; reason?: string; retry?: string; rings?: boolean; runs?: ({ act: string; task: number | null; title: string; })[]; seeds?: { ground: string; resident: string; witness: string; }; session_key?: string | null; stopped?: ({ act: string | null; by: string | null; task: number | null; title: string; })[]; subject?: string; task?: number | null; task_title?: string; title?: string | null; to?: string; type?: string; what?: string; words?: string; };
-  kind: 'reply_to_approve' | 'reply_to_send' | 'ask' | 'piece_to_review' | 'piece_to_publish' | 'plugin_proposal' | 'kind_gate_proposal' | 'theme_proposal' | 'notifications' | 'provider_credits' | 'turn_failed' | 'contract_to_answer' | 'remote_public' | 'activity' | 'work_stopped' | 'succession_envelope' | 'succession_backup' | 'succession_ready' | 'succession_judge' | 'succession_results' | 'succession_room' | 'succession_question' | 'succession_goodbye' | 'succession_screening_failed' | 'runner';
+  about: { account?: string; act?: string | null; approvable?: boolean; artifact?: string | null; ask?: string | null; by?: string | null; change?: string; conversation?: string | null; dry_run?: boolean; failures?: ({ failed_at: string; session_key: string; turn_ref: string; })[]; household?: string | null; key?: string; kind?: string; line?: string; merge_gate?: string | null; note?: string | null; page?: string; place?: string | null; platform?: string; poster?: string | null; project?: string; reason?: string; reply?: number; retry?: string; rings?: boolean; runs?: ({ act: string; task: number | null; title: string; })[]; seeds?: { ground: string; resident: string; witness: string; }; session_key?: string | null; stopped?: ({ act: string | null; by: string | null; task: number | null; title: string; })[]; subject?: string; task?: number | null; task_title?: string; thread?: string; title?: string | null; to?: string; type?: string; what?: string; words?: string; };
+  /** Whether it counts toward the bell's badge (brain#174): false for a post's or platform line's notice on a task (sunna#189, #190), which is pushed and listed but never counted. */
+  counted: boolean;
+  kind: 'reply_to_approve' | 'reply_to_send' | 'ask' | 'piece_to_review' | 'piece_to_publish' | 'plugin_proposal' | 'kind_gate_proposal' | 'theme_proposal' | 'notifications' | 'provider_credits' | 'turn_failed' | 'contract_to_answer' | 'remote_public' | 'activity' | 'work_stopped' | 'succession_envelope' | 'succession_backup' | 'succession_ready' | 'succession_judge' | 'succession_results' | 'succession_room' | 'succession_question' | 'succession_goodbye' | 'succession_screening_failed' | 'runner' | 'task_post';
   long: boolean;
   ref: number | string;
-  screen: 'inbox' | 'agreement' | 'kinds' | 'theme' | 'settings' | 'chat' | 'queue' | 'succession';
+  screen: 'inbox' | 'agreement' | 'kinds' | 'theme' | 'settings' | 'chat' | 'queue' | 'succession' | 'work';
   /** The house queue's backlog section (brain#161), in the queue's own order after the time-sorted entries; null for those. */
   section?: 'backlog' | null;
   since: string;
@@ -830,7 +844,7 @@ export interface QueueActivity {
   view: QueueView;
   /** The reviewer who waived this review (sunna#180), an assignee string; null when it was not waived. A waived review approves nothing: its approved_pin is null. */
   waived_by: string | null;
-  /** The activity whose decision set the standing waiver this review was waived under (sunna#181); null for the reviewer's own waiver. */
+  /** The activity whose decision set the standing waiver this review was waived under (sunna#181), or task when the reviewer set it from the task itself (sunna#184); null for the reviewer's own waiver. */
   waived_from: string | null;
 }
 
@@ -840,10 +854,12 @@ export interface QueueBacklog {
   finished: BacklogFinished[];
 }
 
-/** An activity as a card: its own fields plus its task's, its place in the one order (sunna#143), what its task waits on (sunna#144), when it was taken (sunna#148), and its holder's work line. */
+/** An activity as a card: its own fields plus its task's, its place in the one order (sunna#143), what its task waits on (sunna#144), when it was taken (sunna#148), when a question was answered, and its holder's work line. */
 export interface QueueCard {
   act: string;
   action: string | null;
+  /** When a question was answered (client#34): its finish, the answer (sunna#157); null for an open question and any other step. */
+  answered_at: string | null;
   approved_pin: string | null;
   artifact: string | null;
   /** A question's asking step, beside which it sits (sunna#157); null otherwise. */
@@ -893,7 +909,7 @@ export interface QueueCard {
   view: QueueView;
   /** The reviewer who waived this review (sunna#180), an assignee string; null when it was not waived. A waived review approves nothing: its approved_pin is null. */
   waived_by: string | null;
-  /** The activity whose decision set the standing waiver this review was waived under (sunna#181); null for the reviewer's own waiver. */
+  /** The activity whose decision set the standing waiver this review was waived under (sunna#181), or task when the reviewer set it from the task itself (sunna#184); null for the reviewer's own waiver. */
   waived_from: string | null;
 }
 
@@ -903,6 +919,67 @@ export interface QueueDocument {
   citation: string | null;
   key: string;
   role: string;
+}
+
+/** A card that will come to the member later (sunna#191's second group), never counted, with what opens it. */
+export interface QueueLaterCard {
+  act: string;
+  action: string | null;
+  /** When a question was answered (client#34): its finish, the answer (sunna#157); null for an open question and any other step. */
+  answered_at: string | null;
+  approved_pin: string | null;
+  artifact: string | null;
+  /** A question's asking step, beside which it sits (sunna#157); null otherwise. */
+  asks: string | null;
+  assignee: string;
+  /** An approved pull request review waiting on its merge (sunna#118). */
+  awaiting_merge: boolean;
+  /** A release step waiting on main to contain the commit that merged its pull request into staging (sunna#161); the platform alone settles it. */
+  awaiting_release: boolean;
+  /** The exact decision a question needs (sunna#157); null otherwise. */
+  decision: string | null;
+  destination: string | null;
+  /** Its place in the one order in words (sunna#143), as `backlog #2 · batch place 1 · layer 2`, `not scheduled — its backlog entry is closed` or `waits on task #4`; null for a step not ready or active. */
+  explanation: string | null;
+  gated: boolean;
+  /** A Claude Code activity handed to it by its resident (sunna#117). */
+  handed_off: boolean;
+  layer: number;
+  /** The holder's work line, for a resident's (or her Claude Code's) step; null for a witness's. */
+  line: QueueLine | null;
+  /** On a merge's review into staging, why the platform has not merged its pull request yet (sunna#182, brain#169), in words; null when nothing is held. */
+  merge_gate: string | null;
+  /** Its name, from the template or the task's fork (sunna#90); null on a task opened before names. */
+  name: string | null;
+  note: string | null;
+  optional: boolean;
+  /** Its place in the one order (sunna#143): its task's backlog entry (0-based over the whole backlog; null when in none), its place in a batch (null when loose), whether the entry is open, and its layer and position. */
+  order: { batch_place: number | null; entry: number | null; layer: number; open: boolean; position: number; };
+  owner: string;
+  pin: string | null;
+  position: number;
+  project: string;
+  ready_at: string | null;
+  reason: string | null;
+  /** A question its resident answerer passed to a witness (sunna#178): who passed it, her note (why it is his decision, and what she recommends) and when; null otherwise. */
+  routed: { at: string; from: string; note: string | null; } | null;
+  status: string;
+  /** When an active step was last taken (sunna#148): its latest take, never a reopen; null when it was not taken (active since it was ready) or is not active. */
+  taken_at: string | null;
+  task: number;
+  task_title: string;
+  /** The tasks its task waits on (sunna#144): a ready step of a task that waits is offered by no line, and reads waits on task #n. */
+  task_waits: ({ number: number; title: string; })[];
+  throwback: string | null;
+  type: string;
+  /** What has to open or end first (sunna#191): `task #12's layer 3 opens`, `task #4 is complete (sunna#144)`, `its pull request merges`, `it is unblocked: <reason>`. */
+  until: string;
+  updated_at: string;
+  view: QueueView;
+  /** The reviewer who waived this review (sunna#180), an assignee string; null when it was not waived. A waived review approves nothing: its approved_pin is null. */
+  waived_by: string | null;
+  /** The activity whose decision set the standing waiver this review was waived under (sunna#181), or task when the reviewer set it from the task itself (sunna#184); null for the reviewer's own waiver. */
+  waived_from: string | null;
 }
 
 /** Where the holder's work line stands for a card (2026-11-23): running this step (since when), busy with another, or resting with its reason. */
@@ -940,6 +1017,11 @@ export interface QueueOverview {
   starters: ({ layers: QueueSpec[][]; name: string; title: string; })[];
   tasks: QueueTask[];
   templates: ({ defined_at: string; layers: QueueSpec[][]; name: string; title: string; })[];
+}
+
+/** Work's Records (client#35): each task's records by group, each led by its operative pin with its superseded pins beneath; `may_move` the caller's right to add, change and detach its documents (sunna#91). */
+export interface QueueRecords {
+  tasks: ({ groups: ({ group: 'proposal' | 'review_evidence' | 'pr' | 'supporting'; records: ({ attached: boolean; key: string; matched_by: string[]; operative: { citation: string; pin: string | null; why: string; }; role: string | null; slot: string | null; superseded: ({ citation: string; pin: string; superseded_by: string; })[]; })[]; })[]; may_move: boolean; number: number; owner: string; title: string; })[];
 }
 
 /** One activity of a template's layers: a starter's as the platform ships it, a house template's as it was defined (each key present then). */
@@ -989,6 +1071,8 @@ export interface QueueTask {
 
 /** One task's page (§2.4): the task (its closed line, sunna#147), its layers of activities in order, the tasks it waits on and those waiting on it (sunna#144), and its history oldest first. */
 export interface QueueTaskPage {
+  /** What the task's links carry (client#36): the caller's unread in its threads, and its open questions. */
+  counts: { chat_unread: number; open_questions: number; };
   /** A task with a decision transfer: its frozen proposal (sunna#152), the approval nearest before the transfer, its review, document and pin; null when there is none yet. */
   frozen: { act: string; artifact: string | null; pin: string; } | null;
   history: ({ act_id: string | null; actor_id: string | null; actor_kind: string; at: string; note: string | null; outcome: string | null; pin: string | null; what: string; })[];
@@ -996,8 +1080,12 @@ export interface QueueTaskPage {
   /** Its decision transfer's successor documents (sunna#152): the transfer's finish note naming them and its pull request; null until the transfer is done. */
   successors: { act: string; note: string | null; pr: string | null; } | null;
   task: QueueTask;
+  /** The task's one thread's path (seshat#128), opened on its first reply when not yet. */
+  thread: string;
   waiting_tasks: QueueTaskWait[];
   waits_on: QueueTaskWait[];
+  /** Who holds a standing waiver on the task (sunna#181, #184): each reviewer whose reviews on it are waived as they become ready. */
+  waivers: string[];
 }
 
 /** A task a document belongs to (sunna#91), open first. */
@@ -1020,9 +1108,13 @@ export type QueueView = 'ready' | 'waiting' | 'active' | 'blocked' | 'failed' | 
 
 /** Waiting on me (§2.2): who's ready and active activities in the one order (sunna#143); those ready in a closed backlog entry, not scheduled; the later ones, those of a task waiting on another (sunna#144) and the blocked ones; and the tasks who owns with their next action. */
 export interface QueueWaiting {
-  later: QueueCard[];
+  /** Will come to who later (sunna#191), never counted: later layers, a task waiting on another (sunna#144), and the blocked, failed and those waiting on a merge or a release. */
+  later: QueueLaterCard[];
   not_scheduled: QueueCard[];
+  /** Needs who's decision or action now (sunna#191), the only group counted: open questions they answer and their ready or active steps in an open layer, a review only while it can be decided, a resident's Claude Code's counting as hers; in the one order. */
+  now: QueueCard[];
   owned: ({ next: QueueActivity | null; task: QueueTask; })[];
+  /** Kept until the screens move to `now`: who's own ready and active steps. */
   ready: QueueCard[];
   who: string;
 }
@@ -1365,10 +1457,12 @@ export interface RunProgress {
 /** A run answers in the background (eunomia#30): running until it ends, finished or failed. */
 export type RunState = 'running' | 'finished' | 'failed';
 
-/** The heartbeat's answer: how often to send the next, and whether the setting still routes her turns here. */
+/** The heartbeat's answer: how often to send the next, whether the setting still routes her turns here, and how many of her turns the runner may run at once (brain#171). A runner that reads no `slots` runs one at a time. */
 export interface RunnerAlive {
   every_seconds: number;
   runtime: 'platform' | 'runner';
+  /** her work line's places and one more for her chat, never above BRAIN_RUNNER_SLOTS_MAX; the board leases one runner no more at once (brain#173) */
+  slots: number;
 }
 
 /** The turn's end (brain#159): her closing words, captured into the turn's conversation and settled by the closing-text rule (sunna#137) as the platform's turn is. Her tool calls were recorded by the MCP server as they ran. */
@@ -1966,6 +2060,34 @@ export interface WorkRun {
   title: string;
   /** The turn now or last; null before its first, or at its closing turn. */
   turn: number | null;
+}
+
+/** A task's thread or one of its work document threads (seshat#128, #129): replies, its last post, and the witness's unread there and the mark it counts from. */
+export interface WorkThreadSummary {
+  doc: string | null;
+  last_at: string | null;
+  path: string;
+  replies: number;
+  seen: string | null;
+  thread_kind: 'task' | 'work_doc';
+  title: string;
+  unread: number;
+}
+
+/** One task under Work's Chat: its number, title, project, owner and members (its owner and every step's assignee), its thread and its work document threads. */
+export interface WorkThreadTask {
+  doc_threads: WorkThreadSummary[];
+  members: string[];
+  number: number;
+  owner: string;
+  project: string;
+  thread: WorkThreadSummary;
+  title: string;
+}
+
+/** Work's threads (seshat#128): each house queue task with its one thread and its work document threads. */
+export interface WorkThreads {
+  tasks: WorkThreadTask[];
 }
 
 /** Her succession's workspace overview as you may read it (janus#49, #54). */

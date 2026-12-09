@@ -84,6 +84,12 @@ export const isBell = (queryKey: readonly unknown[]) => queryKey[0] === 'residen
  * change, the queue's queries (the document screens' contexts among
  * them) and the bell, which lists what of the queue waits on him; a
  * thread written, the house's reads and the unread counts.
+ *
+ * Work's tabs (client#33 to #36) sit under these roots: its Chat's
+ * threads under the house's (`['household', 'work', 'threads']`), read
+ * again on a thread written, with Work's unread; its Questions, Records
+ * and a task's page (its counts) under the queue's, read again on a
+ * queue notice and on a thread written.
  */
 export function houseKeys(notice: Notice): unknown[][] {
   if (notice.stream.startsWith('threads')) return [['household'], unreadKey()];

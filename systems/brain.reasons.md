@@ -1169,3 +1169,17 @@ The merge is the platform's own act in the household's name, so it carries the w
 
 ## #170
 The release step reads main for the task's commit (sunna#161), so someone has to open the release pull request after every merge into staging; opening it whenever one is missing keeps that from being a step anyone forgets. The platform only opens it: merging into main stays a person's decision. A refusal goes where platform failures already go, since no single review owns it.
+
+It first ran only for households with a release step waiting. A release step waits only once its task's merge is settled and every review beside the merge is done, the author's as-built review included, so a merge by hand ahead of that review, or of a pull request no task holds, left staging ahead of main with nothing open, which is the step this decision exists so nobody forgets (the witness, 2026-12-07). Whether staging is ahead is GitHub's to say, not the queue's, so the queue only names the households whose work goes this way.
+
+## #171
+Her work runs in parallel (sunna#162), but a daemon that runs one turn at a time queues her runs, and her chat behind them, through one process, so the parallelism the platform grants is lost on the runner. Her chat and her other turns are not work runs, so one place more keeps her chat from waiting on a full work line. The number comes from the platform so the witness sets parallelism in one place, her work line, and the bound keeps one machine and one subscription from being asked for more than a guess says they bear. Ending no running turn when the number drops costs at most the turns already running, and spares the witness a run killed mid-thought. An old daemon that reads no number keeps its one-at-a-time behaviour, so the change reaches the machine only when the daemon is reinstalled.
+
+## #172
+Nothing Claude Code sends an HTTP MCP server says which run a call came from, and a model that forgets the `turn` argument puts its call on the adapter's newest held turn: with one turn held that is always right, and with several it is a tool call recorded in the wrong conversation, a bookmark anchored to the wrong turn, a write landing where she did not make it. The daemon starts every run, so it can pin the run to its turn without the model's help. A pinned call never falls back, because a fallback is the very misattribution the pin exists to prevent; a refusal by name tells the run why and leaves every turn's record as it was.
+
+## #173
+The daemon's slots are its own count; the board is the platform's record of what each runner holds, so the cap belongs there too. A daemon from before the slots, or one that misbehaves, then never holds more of her turns than her setting allows, and a turn it cannot run yet stays waiting for another runner rather than lapsing in a queue on a busy machine.
+
+## #174
+The bell is read as "this needs you". A count of steps that cannot be acted on yet could not be brought to zero, and reviews in later layers rang it days early. The later group stays visible in Work's waiting view (sunna#191), where it is dated by what has to happen first.

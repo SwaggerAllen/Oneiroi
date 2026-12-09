@@ -27,10 +27,15 @@ defmodule Oneiroi.Sunna.QueueTask.Review do
       activity: 3,
       claude_code_of: 1,
       completing: 4,
+      finished_words: 1,
       live: 3,
       me: 1,
+      moved_past: 3,
+      open_task: 2,
       optional_words: 1,
       put_act: 3,
+      returned_after: 4,
+      standing_waiver: 5,
       waived: 2
     ]
 
@@ -54,7 +59,9 @@ defmodule Oneiroi.Sunna.QueueTask.Review do
       C.AttachPr,
       C.SettleRelease,
       C.SettleAutoMerge,
-      C.HoldAutoMerge
+      C.HoldAutoMerge,
+      C.StandWaiver,
+      C.WithdrawWaiver
     ]
 
   @doc "The events this part folds."
@@ -70,6 +77,7 @@ defmodule Oneiroi.Sunna.QueueTask.Review do
       E.ReleaseSettled,
       E.ReviewWaived,
       E.WaiverStood,
+      E.WaiverWithdrawn,
       E.MergedByPlatform,
       E.AutoMergeHeld
     ]
@@ -211,16 +219,134 @@ defmodule Oneiroi.Sunna.QueueTask.Review do
   end
 
   # A reviewer waives her own review (sunna#180): its assignee alone,
-  # while it is ready or active and undecided, never in front of a gated
-  # activity still to run.
+  # while it is undecided, never in front of a gated activity still to
+  # run. Ready or active, it is waived now; still pending behind an
+  # earlier layer, it is waived ahead (sunna#184): her standing waiver
+  # stands from it and waives it when it becomes ready.
   def execute(%{} = s, %C.DecideReview{outcome: "waived"} = c) do
     with {:ok, task, act} <- activity(s, c.task, c.act),
          :ok <- review(act),
-         :ok <- live(s, task, act),
          :ok <- waiver(act, c.actor),
          :ok <- undecided(act),
-         :ok <- waivable(s, task, act),
          :ok <- optional_words(c.note) do
+      case live(s, task, act) do
+        :ok -> waive_now(s, task, act, c)
+        refused -> waive_ahead(s, task, act, c, refused)
+      end
+    end
+  end
+
+  def execute(%{} = s, %C.DecideReview{} = c) do
+    with {:ok, task, act} <- activity(s, c.task, c.act),
+         :ok <- review(act),
+         :ok <- live(s, task, act),
+         :ok <- reviewer(act, c.actor),
+         :ok <- outcome_ok(c.outcome),
+         :ok <- rest_ok(c.outcome, c.waive_rest),
+         :ok <- pr_named(s, task, act, c.outcome),
+         :ok <- seen_ok(act, c.pin, c.head) do
+      decide(s, task, act, c)
+    end
+  end
+
+  # Waive all my reviews, from the task (sunna#184): her standing waiver
+  # stands from the task itself; every review of hers live now and
+  # undecided is waived at once, and each later one as it becomes ready
+  # (sunna#181). One the waiver may not waive (sunna#180) waits for her.
+  def execute(%{} = s, %C.StandWaiver{} = c) do
+    with {:ok, task} <- open_task(s, c.task),
+         :ok <- optional_words(c.note) do
+      by = me(c.actor)
+
+      stood = %E.WaiverStood{
+        actor: c.actor,
+        at: c.at,
+        id: c.id,
+        task: c.task,
+        act: nil,
+        by: by,
+        note: R.blank_nil(c.note) || "#{by} waives her reviews on this task."
+      }
+
+      # Taken already, so not pending: the standing waiver's own pass
+      # (`Acts.standing_waived/3`) waives only those ready and untaken.
+      taken =
+        for layer <- task.layers,
+            id <- layer,
+            %{type: "review", status: "active", assignee: ^by} = act <- [s.acts[id]],
+            undecided(act) == :ok,
+            waivable(s, task, act) == :ok,
+            do: standing_waiver(s, task, act, "task", c)
+
+      completing(s, [stood | taken], c, &apply/2)
+    end
+  end
+
+  # Unwaive (sunna#184): her standing waiver on the task withdrawn, from
+  # the task or from one of her reviews; a review she waived opens again
+  # for her to decide, as a reopen does, while nothing after it has moved
+  # past it.
+  def execute(%{} = s, %C.WithdrawWaiver{act: nil} = c) do
+    with {:ok, task} <- open_task(s, c.task),
+         :ok <- optional_words(c.note) do
+      case withdrawn(task, me(c.actor), nil, c) do
+        [] ->
+          {:error,
+           Error.new(:sunna_queue_not_ready, :sunna_queue_unwaive_none,
+             named: "you hold no standing waiver on task ##{c.task}"
+           )}
+
+        events ->
+          events
+      end
+    end
+  end
+
+  def execute(%{} = s, %C.WithdrawWaiver{} = c) do
+    with {:ok, task, act} <- activity(s, c.task, c.act),
+         :ok <- review(act),
+         :ok <- waiver(act, c.actor),
+         :ok <- optional_words(c.note) do
+      withdrawn = withdrawn(task, act.assignee, act.id, c)
+
+      cond do
+        is_binary(Map.get(act, :waived_by)) ->
+          unwaived(s, task, act, withdrawn, c)
+
+        withdrawn != [] and act.status == "pending" ->
+          withdrawn
+
+        true ->
+          {:error,
+           Error.new(:sunna_queue_not_ready, :sunna_queue_unwaive_not_waived,
+             named: "#{act.id} is not waived"
+           )}
+      end
+    end
+  end
+
+  # A review she waived opens again for her, while nothing after it has
+  # moved past it.
+  defp unwaived(s, task, act, withdrawn, c) do
+    with :ok <- nothing_moved_past(s, task, act) do
+      reopened = %E.ActivityReopened{
+        actor: c.actor,
+        at: c.at,
+        id: c.id,
+        task: c.task,
+        act: act.id,
+        released: false,
+        note: R.blank_nil(c.note) || "Unwaived by its reviewer: hers to decide again."
+      }
+
+      withdrawn ++ [reopened | returned_after(s, task, act, c)]
+    end
+  end
+
+  # ---- the waiver, now or ahead (sunna#180, #184) ----
+
+  defp waive_now(s, task, act, c) do
+    with :ok <- waivable(s, task, act) do
       waived =
         %E.ReviewWaived{
           actor: c.actor,
@@ -238,16 +364,79 @@ defmodule Oneiroi.Sunna.QueueTask.Review do
     end
   end
 
-  def execute(%{} = s, %C.DecideReview{} = c) do
-    with {:ok, task, act} <- activity(s, c.task, c.act),
-         :ok <- review(act),
-         :ok <- live(s, task, act),
-         :ok <- reviewer(act, c.actor),
-         :ok <- outcome_ok(c.outcome),
-         :ok <- rest_ok(c.outcome, c.waive_rest),
-         :ok <- pr_named(s, task, act, c.outcome),
-         :ok <- seen_ok(act, c.pin, c.head) do
-      decide(s, task, act, c)
+  # Pending behind a layer still to open (sunna#184): its standing waiver
+  # stands from it, and waives it, and her others, as each becomes ready.
+  # One in front of a gated activity is refused now, since its waiver
+  # would never come; a merge's review needs its pull request only by
+  # then (the build attaches it, sunna#141).
+  defp waive_ahead(_s, _task, %{status: status}, _c, refused) when status != "pending",
+    do: refused
+
+  defp waive_ahead(s, task, act, c, _refused) do
+    case authorized(s, task, act) do
+      [] ->
+        stood = %E.WaiverStood{
+          actor: c.actor,
+          at: c.at,
+          id: c.id,
+          task: c.task,
+          act: act.id,
+          by: act.assignee,
+          note: ahead_note(act, c.note)
+        }
+
+        completing(s, [stood], c, &apply/2)
+
+      gated ->
+        {:error,
+         Error.new(:sunna_queue_review_required, :sunna_queue_waive_ahead_gated,
+           named:
+             "#{act.id} stands in front of #{Enum.join(gated, ", ")}, which runs only on its approval, so it cannot be waived"
+         )}
+    end
+  end
+
+  # Her own note, or one saying what the waiver ahead is.
+  defp ahead_note(act, note) do
+    case R.blank_nil(note) do
+      text when text in [nil, "Waived without a note."] ->
+        "#{act.id}'s reviewer waives it ahead, and her later reviews on this task."
+
+      text ->
+        text
+    end
+  end
+
+  # Her standing waiver withdrawn, when she holds one (sunna#184).
+  defp withdrawn(task, by, act, c) do
+    if Map.has_key?(Map.get(task, :waivers) || %{}, by),
+      do: [
+        %E.WaiverWithdrawn{
+          actor: c.actor,
+          at: c.at,
+          id: c.id,
+          task: c.task,
+          act: act,
+          by: by,
+          note: R.blank_nil(c.note) || "#{by} no longer waives her reviews on this task."
+        }
+      ],
+      else: []
+  end
+
+  # Nothing after it has moved past it (sunna#116, #132), or the refusal
+  # naming what has: an unwaive reopens, and a reopen refuses the same.
+  defp nothing_moved_past(s, task, act) do
+    case moved_past(s, task, act) do
+      [] ->
+        :ok
+
+      moved ->
+        {:error,
+         Error.new(:sunna_queue_not_ready, :sunna_queue_unwaive_moved_on,
+           moved: moved,
+           named: "#{Enum.join(moved, ", ")} after #{act.id} #{finished_words(moved)}"
+         )}
     end
   end
 
@@ -267,10 +456,17 @@ defmodule Oneiroi.Sunna.QueueTask.Review do
 
   def apply(%{} = s, %E.ReviewWaived{} = e), do: waived(s, e)
 
-  # Her standing waiver on the task (sunna#181), from this decision.
+  # Her standing waiver on the task (sunna#181), from this decision; set
+  # from the task itself, from "task" (sunna#184).
   def apply(%{} = s, %E.WaiverStood{} = e) do
     task = s.tasks[e.task]
-    waivers = Map.put(Map.get(task, :waivers) || %{}, e.by, e.act)
+    waivers = Map.put(Map.get(task, :waivers) || %{}, e.by, e.act || "task")
+    %{s | tasks: Map.put(s.tasks, e.task, Map.put(task, :waivers, waivers))}
+  end
+
+  def apply(%{} = s, %E.WaiverWithdrawn{} = e) do
+    task = s.tasks[e.task]
+    waivers = Map.delete(Map.get(task, :waivers) || %{}, e.by)
     %{s | tasks: Map.put(s.tasks, e.task, Map.put(task, :waivers, waivers))}
   end
 
