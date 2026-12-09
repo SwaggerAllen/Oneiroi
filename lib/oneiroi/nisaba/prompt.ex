@@ -38,18 +38,20 @@ defmodule Oneiroi.Nisaba.Prompt do
     # file is not a place to mint atoms from.
     values = Map.new(assigns, fn {key, value} -> {Atom.to_string(key), value} end)
 
-    rendered =
-      Regex.replace(~r/\{\{(\w+)\}\}/, text, fn whole, key ->
-        case Map.fetch(values, key) do
-          {:ok, value} -> to_string(value)
-          :error -> whole
-        end
-      end)
-
-    case Regex.run(~r/\{\{(\w+)\}\}/, rendered) do
-      nil -> rendered
+    # The file's own placeholders are checked before any is filled: a
+    # value is text, and text that happens to read `{{waiting}}` (a task
+    # note quoting a prompt, say) is carried as written, never taken for
+    # a slot left unfilled.
+    case Enum.find(Regex.scan(~r/\{\{(\w+)\}\}/, text), fn [_, key] ->
+           not Map.has_key?(values, key)
+         end) do
+      nil -> :ok
       [_, key] -> raise ArgumentError, "prompt #{name} has no value for {{#{key}}}"
     end
+
+    Regex.replace(~r/\{\{(\w+)\}\}/, text, fn _whole, key ->
+      to_string(Map.fetch!(values, key))
+    end)
   end
 
   @doc "The system message for a prompt file: what a request's `messages` opens with."
