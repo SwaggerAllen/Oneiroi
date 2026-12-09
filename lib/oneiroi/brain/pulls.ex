@@ -38,6 +38,11 @@ defmodule Oneiroi.Brain.Pulls do
   @callback compare(repo :: String.t(), base :: String.t(), head :: String.t(), token :: term()) ::
               {:ok, map()} | {:error, term()}
 
+  # The commits `head` has that `base` lacks (sunna#196), GitHub's
+  # comparison's `commits`, each with its `sha` and `parents`.
+  @callback commits(repo :: String.t(), base :: String.t(), head :: String.t(), token :: term()) ::
+              {:ok, [map()]} | {:error, term()}
+
   # The three writes (brain#169, #170), with the witness's token alone:
   # a merge with a merge commit at `sha`, GitHub refusing when the head
   # moved; a pull request opened; the open ones from `head` into `base`.
@@ -193,6 +198,29 @@ defmodule Oneiroi.Brain.Pulls do
   @spec merge(term(), String.t(), term()) :: {:ok, map()} | {:error, Error.t()}
   def merge(number, sha, token) do
     with {:ok, n} <- number(number), do: call(:merge, [repo(), n, sha, token])
+  end
+
+  @doc """
+  Whether `head` moved from `pin` by merges alone (sunna#196): `pin` is
+  in `head`'s history, and every commit of the pull request's own that
+  `head` has and `pin` had not (those `base` lacks) is a merge commit, a
+  merge of staging into it. A commit of its own besides is an edit to
+  what was approved.
+  """
+  @spec merges_only?(String.t(), String.t(), String.t(), term()) ::
+          {:ok, boolean()} | {:error, Error.t()}
+  def merges_only?(base, pin, head, token) do
+    with {:ok, %{} = c} <- call(:compare, [repo(), pin, head, token]),
+         true <- c["status"] in ["ahead", "identical"] || {:ok, false},
+         {:ok, now} <- call(:commits, [repo(), base, head, token]),
+         {:ok, then} <- call(:commits, [repo(), base, pin, token]) do
+      seen = MapSet.new(then, & &1["sha"])
+
+      {:ok,
+       now
+       |> Enum.reject(&MapSet.member?(seen, &1["sha"]))
+       |> Enum.all?(&(length(&1["parents"] || []) > 1))}
+    end
   end
 
   @doc "How many commits `head` is ahead of `base` in the platform's own repository (brain#170)."
