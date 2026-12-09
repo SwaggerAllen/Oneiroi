@@ -93,7 +93,8 @@ defmodule Oneiroi.Sunna.TaskSessionWorker do
         do: {m, c.act}
   end
 
-  defp ref(a), do: "line:#{a["step"]}:#{a["act"]}@#{a["at"]}"
+  # The line's own name: its move's event, once a member.
+  defp ref(a), do: "line:#{a["step"]}:#{a["act"]}@#{a["event"] || a["at"]}"
 
   defp at_pin(nil), do: ""
   defp at_pin(pin), do: " at #{pin}"

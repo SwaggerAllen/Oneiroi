@@ -12,7 +12,7 @@ defmodule Oneiroi.Sunna.TaskWakes do
   hers (sunna#188). A task waiting on another task has no actionable
   member. The poster is never woken by her own post, and each member is
   woken once for the post however many steps she holds. A platform line
-  notifies only whom it concerns (`line/4`).
+  notifies only whom it concerns (`line/5`).
 
   **Where: one destination** (`deliver/1`, run by `TaskPostWorker`, one
   job a recipient and post or line). A resident with a live run on the
@@ -23,8 +23,11 @@ defmodule Oneiroi.Sunna.TaskWakes do
   claimed as the check claims, so it counts against her N, her
   household's M, the day's runs and the step's, and waits on the holds the
   check waits on; held, the letter waits in her session for her next run
-  of the task. A resident whose only step on the task is an open question
-  is told in her chat, where her questions are answered (sunna#157). The
+  of the task; so too when her line would not run her step now (its
+  backlog entry closed, or her Claude Code's step handed off), the
+  session opened at that step if need be. A resident whose only step on
+  the task is an open question is told in her chat, where her questions
+  are answered (sunna#157). The
   witness: a pushed notice on his bell, never counted (50.18, brain#174).
 
   A resident's own post from her main chat reaches her task session as
@@ -275,17 +278,36 @@ defmodule Oneiroi.Sunna.TaskWakes do
         end
 
       _none ->
-        cond do
-          answers_question?(id, h, task) ->
-            id |> chat_letter(text(w)) |> where(:chat)
-
-          match?(%{}, WorkLoop.open_session(id, h, task)) ->
-            %{session_key: key} = WorkLoop.open_session(id, h, task)
-            id |> letter(key, text(w)) |> where(:session_waiting)
-
-          true ->
-            {:ok, :nobody}
+        case held_step(id, h, task) do
+          %{} = card -> waiting(id, card, w)
+          nil -> question_or_nobody(id, h, task, w)
         end
+    end
+  end
+
+  # Her step on the task her line does not run now (its backlog entry
+  # closed, or her Claude Code's, handed off): the letter waits in her
+  # task session, opened at that step if need be, for her next run.
+  defp waiting(id, card, w) do
+    with {:ok, row} <- resident(id),
+         {:ok, key} <- WorkLoop.task_session(id, row, card) do
+      id |> letter(key, text(w)) |> where(:session_waiting)
+    end
+  end
+
+  defp question_or_nobody(id, h, task, w) do
+    if answers_question?(id, h, task),
+      do: id |> chat_letter(text(w)) |> where(:chat),
+      else: {:ok, :nobody}
+  end
+
+  defp held_step(id, h, task) do
+    h
+    |> first_group(task)
+    |> Enum.find(&(&1.type != "question" and member(&1.assignee) == "resident:" <> id))
+    |> case do
+      nil -> nil
+      card -> Map.put(card, :household, h)
     end
   end
 

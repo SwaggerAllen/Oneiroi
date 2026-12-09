@@ -36,27 +36,32 @@ defmodule Oneiroi.Sunna.TaskSessions do
 
   # The platform lines that notify (sunna#190): a review's decision, a
   # merge, and a step done that a review returned changes to.
-  def handle(%E.ReviewDecided{outcome: outcome} = e, _metadata)
+  def handle(%E.ReviewDecided{outcome: outcome} = e, metadata)
       when outcome in ["approved", "changes"],
       do:
-        line(e, "decided", %{
+        line(e, metadata, "decided", %{
           "outcome" => outcome,
           "pin" => e.pin,
           "to" => e.return_to || List.first(e.returned || []),
           "by" => Assignee.of_actor(e.actor)
         })
 
-  def handle(%E.MergeSettled{} = e, _metadata), do: line(e, "merged", %{"sha" => e.sha})
-  def handle(%E.MergedByPlatform{} = e, _metadata), do: line(e, "merged", %{"sha" => e.sha})
-  def handle(%E.ActivityDone{} = e, _metadata), do: line(e, "done", %{"pin" => e.pin})
+  def handle(%E.MergeSettled{} = e, metadata), do: line(e, metadata, "merged", %{"sha" => e.sha})
+
+  def handle(%E.MergedByPlatform{} = e, metadata),
+    do: line(e, metadata, "merged", %{"sha" => e.sha})
+
+  def handle(%E.ActivityDone{} = e, metadata), do: line(e, metadata, "done", %{"pin" => e.pin})
   def handle(_event, _metadata), do: :ok
 
-  defp line(e, step, about) do
+  # One job an event: its id, since two moves can share an instant.
+  defp line(e, metadata, step, about) do
     _ =
       Jobs.enqueue(
         TaskSessionWorker,
         Map.merge(about, %{
           "step" => step,
+          "event" => metadata.event_id,
           "household_id" => e.id,
           "task" => e.task,
           "act" => e.act,
@@ -64,7 +69,7 @@ defmodule Oneiroi.Sunna.TaskSessions do
         }),
         unique: [
           period: :infinity,
-          keys: [:step, :household_id, :task, :act, :at],
+          keys: [:event, :step],
           states: [:available, :scheduled, :executing, :retryable, :completed]
         ]
       )

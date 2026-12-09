@@ -13,6 +13,8 @@ defmodule Oneiroi.Sunna.TaskSessionTest do
 
   import Ecto.Query, only: [from: 2]
 
+  alias Commanded.Event.Upcaster
+  alias Commanded.Serialization.JsonDecoder
   alias Oneiroi.Actor
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
@@ -284,5 +286,51 @@ defmodule Oneiroi.Sunna.TaskSessionTest do
       end)
 
     assert length(jobs) == 1
+  end
+
+  test "a session's opening and release, as written, fold into its row and the task's receipts",
+       ctx do
+    fixture = Path.expand("../../fixtures/sima_qian/work/sessions.jsonl", __DIR__)
+    other = Fixtures.resident!(%{id: ctx.h})
+
+    events =
+      for line <- String.split(File.read!(fixture), "\n", trim: true) do
+        %{"type" => type, "data" => data} =
+          line
+          |> String.replace("$self", other.id)
+          |> String.replace("$household", ctx.h)
+          |> Jason.decode!()
+
+        module = String.to_existing_atom("Elixir." <> type)
+        fields = Map.new(data, fn {k, v} -> {String.to_existing_atom(k), v} end)
+
+        module
+        |> struct(fields)
+        |> JsonDecoder.decode()
+        |> Upcaster.upcast(%{})
+      end
+
+    name = "sunna_work_sessions_#{System.unique_integer([:positive])}"
+
+    for {e, i} <- Enum.with_index(events, 1) do
+      assert :ok =
+               Oneiroi.Sunna.Projectors.Work.handle(e, %{
+                 handler_name: name,
+                 event_number: i,
+                 stream_id: "work-" <> other.id
+               })
+    end
+
+    key = "wS3ss10nK3yFixtur3_x1Q"
+    assert Sunna.work_session(other.id, ctx.h, 7) == nil
+
+    assert %{released_reason: "complete", act: "7.1"} =
+             Oneiroi.Scope.resident(other.id, fn ->
+               Oneiroi.Sunna.Store.work_session_by_key(key)
+             end)
+
+    # The aggregate holds it open, then not.
+    state = Enum.reduce(events, %Oneiroi.Sunna.Work{}, &Oneiroi.Sunna.Work.apply(&2, &1))
+    assert state.sessions == %{}
   end
 end
