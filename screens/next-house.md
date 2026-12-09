@@ -558,7 +558,7 @@ it, straight to the list, unless the step back is already the list.
     each member) matches what a member's ready or active open-layer steps
     are on, a resident's Claude Code's counting as hers; steps in later
     layers do not match. Records has a task picker beside the assignee
-    filter, the two combining (proposed reading, 50.7); reached from a
+    filter, the two combining (Lily's reading of the witness's approval at 50.7); reached from a
     task's page, Records opens filtered to that task. Scoped to one task
     either way, it carries its document moves (client#35, queue
     question 50.14): **Add a document**, **Change** (pending activities
@@ -575,8 +575,9 @@ it, straight to the list, unless the step back is already the list.
     a one-line receipt in the task's history (sunna#188).
   - **An activity's page** does not change (client#36; built: only Work's
     header and bar around it).
-  - **The waiting view** (sunna#191, brain#174; not built in the client,
-    which renders no waiting view): for any member, *Needs
+  - **The waiting view** (sunna#191, brain#174; built on the server,
+    `GET /v1/household/queue/waiting`'s `now` and `later`; not built in
+    the client, which renders no waiting view): for any member, *Needs
     my decision or action now* (open questions they answer, and their
     ready or active steps in an open layer, a review only while it can be
     decided), the only group the bell and any badge count, and *Will come
