@@ -6,13 +6,13 @@ import type { QueueActivity, QueueEditEntry, QueueMove, QueueOverview, QueueTask
 import { Confirm, Field, Said, Select, TextArea } from '../settings/common';
 import * as css from '../settings/settings.css';
 import { useAct } from '../settings/useAct';
-import { actName, historyLine, mergeGate, waivedLine, documentRows, outOfRuns, runNowLine, runsHolding, drawLayers, forkNote, fromLine, GATED, glyph, isPrCitation, LETS, holderChoices, mayAsk, nameOf, pin, preferredAnswerer, prReviewsAfter, questionsFor, stepWords, rearranged, replacedDocument, roleChoices, since, takesPr, TYPES, wantsPr, type DrawnLayer, type Names } from './queueText';
+import { actName, historyLine, mergeGate, waivedLine, outOfRuns, runNowLine, runsHolding, drawLayers, forkNote, fromLine, GATED, glyph, isPrCitation, LETS, holderChoices, mayAsk, nameOf, pin, preferredAnswerer, prReviewsAfter, questionsFor, stepWords, rearranged, since, takesPr, TYPES, wantsPr, type DrawnLayer, type Names } from './queueText';
 import { OwnLayerMove, ReopenFinished } from './OwnLayer';
 import { AttachPr, MergeWaiting } from './AttachPr';
 import { AnswerQuestion, AskQuestion, Lineage, NoteTask, QuestionsBeside } from './Questions';
 import * as w from './work.css';
 import { useQueueSpace } from './queueSpace';
-import { useWorkNav, workPath } from './workRoutes';
+import { useWorkNav, workHref, workPath } from './workRoutes';
 import { WorkBack } from './WorkBack';
 import { PUSHED_FALLBACK_MS } from '../live/notices';
 import { settingsKey } from '../settings/keys';
@@ -114,7 +114,7 @@ export function TaskPage({ number, names, overview }: { number: number; names: N
       </p>
       <Lineage page={page.data} />
       <TaskWaits task={task.number} waitsOn={waitsOn} overview={overview} mayWait={mayEdit} />
-      <TaskDocuments number={task.number} documents={task.documents ?? []} layers={layers} mayEdit={task.status === 'open'} />
+      <TaskLinks number={task.number} counts={page.data.counts} />
       {/* Waive all my reviews (sunna#184): shown to a holder of a review on the task while it is open. */}
       {task.status === 'open' && layers.flat().some((a) => a.type === 'review' && a.assignee === overview.me) && (
         <WaiveMine task={task.number} standing={(page.data.waivers ?? []).includes(overview.me)} />
@@ -177,6 +177,39 @@ export function TaskPage({ number, names, overview }: { number: number; names: N
   );
 }
 
+/**
+ * The task's three links (client#36), each opening its Work tab filtered
+ * to the task: Chat with the viewer's unread in the task's threads,
+ * Questions with its open questions, Records plain. Records replaces the
+ * Documents card, its moves there (client#35).
+ */
+export function TaskLinks({ number, counts }: { number: number; counts?: { chat_unread: number; open_questions: number } }) {
+  const nav = useWorkNav();
+  const links = [
+    { label: 'Chat', path: workPath.chat(null, { task: number }), count: counts?.chat_unread ? `${counts.chat_unread} unread` : null },
+    { label: 'Questions', path: workPath.questions({ task: number }), count: counts?.open_questions ? `${counts.open_questions} open` : null },
+    { label: 'Records', path: workPath.records({ task: number }), count: null },
+  ];
+  return (
+    <nav className={w.chips} aria-label="The task in Work">
+      {links.map((l) => (
+        <a
+          key={l.label}
+          className={w.taskLink}
+          href={workHref(l.path)}
+          onClick={(e) => {
+            e.preventDefault();
+            nav(l.path);
+          }}
+        >
+          {l.label}
+          {l.count ? ` · ${l.count}` : ''} ›
+        </a>
+      ))}
+    </nav>
+  );
+}
+
 function History({ rows, names }: { rows: QueueTaskPage['history']; names: Names }) {
   if (rows.length === 0) return <p className={css.note}>Nothing yet.</p>;
   return (
@@ -187,126 +220,6 @@ function History({ rows, names }: { rows: QueueTaskPage['history']; names: Names
         </li>
       ))}
     </ul>
-  );
-}
-
-/** A task's documents (sunna#91): each opens the document screen; an attached one can go; a new one is added by citation with its role. */
-function TaskDocuments({ number, documents, layers, mayEdit }: { number: number; documents: NonNullable<QueueTaskPage['task']['documents']>; layers: QueueActivity[][]; mayEdit: boolean }) {
-  const { key: QUEUE, api: qa } = useQueueSpace();
-  const nav = useWorkNav();
-  const act = useAct();
-  const [adding, setAdding] = useState(false);
-  // A document changed for another (2026-11-23): its row's key, and the new citation.
-  const [changing, setChanging] = useState<string | null>(null);
-  const [replacement, setReplacement] = useState('');
-  const change = (d: { key: string; role: string; citation: string | null; attached: boolean }) => {
-    const next = replacement.trim();
-    void act.run(async () => {
-      if (d.attached && d.citation) {
-        await qa.queueAttachDocument(number, next, d.role);
-        await qa.queueDetachDocument(number, d.citation);
-      } else {
-        const { arrangement, changed } = replacedDocument(layers, d.key, next);
-        if (changed === 0) return 'Nothing pending works on it; started work keeps what it worked on.';
-        await qa.queueEditLayers(number, arrangement, `the ${d.role} is ${next}, not ${d.citation}`);
-      }
-      setChanging(null);
-      setReplacement('');
-      return `The ${d.role} is ${next} now.`;
-    }, QUEUE);
-  };
-  const [citation, setCitation] = useState('');
-  const choices = roleChoices(documents);
-  const [role, setRole] = useState('');
-  const picked = choices.find((c) => c.role === role) ?? choices[0];
-  const add = () =>
-    void act.run(
-      () =>
-        (picked.fills ? qa.queueFillSlot(number, picked.role, citation.trim()) : qa.queueAttachDocument(number, citation.trim(), picked.role)).then(() => {
-          setCitation('');
-          setAdding(false);
-          return `${citation.trim()} is on task #${number} as ${picked.fills ? `its ${picked.role}` : 'a source'}.`;
-        }),
-      QUEUE,
-    );
-  return (
-    <section className={css.card} aria-label="Documents">
-      <h2 className={css.heading}>Documents</h2>
-      {documents.length === 0 && <p className={css.note}>No documents yet.</p>}
-      <ul className={w.docs}>
-        {documentRows(documents).map((d) => (
-          <li key={d.key} className={w.docRow}>
-            <div className={w.docMain}>
-              {d.citation ? (
-                <button type="button" className={css.linkButton} onClick={() => nav(workPath.doc(d.citation as string))}>
-                  {d.citation}
-                </button>
-              ) : (
-                <span className={w.docPath}>not yet: its activities fill it</span>
-              )}
-            </div>
-            <span className={w.role}>{d.role}</span>
-            {mayEdit && d.citation && changing !== d.key && (
-              <button type="button" className={css.quiet} disabled={act.busy} onClick={() => {
-                  setChanging(d.key);
-                  setReplacement(d.citation ?? '');
-                }}>
-                Change
-              </button>
-            )}
-            {mayEdit && d.attached && d.citation && (
-              <button type="button" className={css.quiet} aria-label={`Detach ${d.citation}`} disabled={act.busy} onClick={() => void act.run(() => qa.queueDetachDocument(number, d.citation as string).then(() => `${d.citation} is off the task.`), QUEUE)}>
-                ×
-              </button>
-            )}
-            {changing === d.key && (
-              <div className={css.column}>
-                <Field label="The document it should be (house/<house>:doc/<path> for the house's)" value={replacement} onChange={(e) => setReplacement(e.target.value)} />
-                <div className={css.row}>
-                  <button type="button" className={css.primary} disabled={act.busy || !replacement.trim() || replacement.trim() === d.citation} onClick={() => change(d)}>
-                    Change it
-                  </button>
-                  <button type="button" className={css.quiet} onClick={() => setChanging(null)}>
-                    Cancel
-                  </button>
-                </div>
-                {/* Said where it was asked (the witness, 2026-11-25: a refusal at the section's foot read as nothing happening). */}
-                <Said said={act.said} />
-              </div>
-            )}
-          </li>
-        ))}
-      </ul>
-      {mayEdit &&
-        (adding ? (
-          <div className={css.column}>
-            <Field label="Its citation (lily:design/x.md, house/<house>:doc/<path>)" value={citation} onChange={(e) => setCitation(e.target.value)} />
-            <Select label="As" value={picked.role} onChange={setRole}>
-              {choices.map((c) => (
-                <option key={c.role} value={c.role}>
-                  {c.label}
-                </option>
-              ))}
-            </Select>
-            <div className={css.row}>
-              <button type="button" className={css.primary} disabled={act.busy || !citation.trim()} onClick={add}>
-                Add it
-              </button>
-              <button type="button" className={css.quiet} onClick={() => setAdding(false)}>
-                Cancel
-              </button>
-            </div>
-            <Said said={act.said} />
-          </div>
-        ) : (
-          <div>
-            <button type="button" className={css.quiet} onClick={() => setAdding(true)}>
-              + Add a document
-            </button>
-          </div>
-        ))}
-      {changing === null && !adding && <Said said={act.said} />}
-    </section>
   );
 }
 

@@ -87,6 +87,12 @@ defmodule Oneiroi.Sunna.QueueCommands do
     use Oneiroi.Command, fields: [:id, :task], decision: true
   end
 
+  # A pushed, uncounted notice on a witness's bell (sunna#189, #190),
+  # the platform's alone.
+  defmodule NoticeWitness do
+    use Oneiroi.Command, fields: [:id, :task, :account, :ref, :kind, :about]
+  end
+
   defmodule TakeActivity do
     use Oneiroi.Command, fields: [:id, :task, :act, :head]
   end

@@ -88,7 +88,8 @@ export function Chat({
   }, [chat.key]);
 
   const after = useCallback(
-    (m: Message, mark: string | null) => m.role === 'assistant' && m.cursor !== undefined && mark !== null && chat.compareCursor(m.cursor, mark) > 0,
+    // A thread reply is unread in its thread alone (kumbukumbu#146).
+    (m: Message, mark: string | null) => m.role === 'assistant' && !m.thread && m.cursor !== undefined && mark !== null && chat.compareCursor(m.cursor, mark) > 0,
     [chat],
   );
   const firstUnread = chat.messages.findIndex((m) => after(m, readMarkAt));
@@ -458,7 +459,15 @@ export function Chat({
   );
 }
 
-function MessageView({
+/** A thread's name as her chat says it: its path without the `threads/` folder. */
+const threadName = (path: string) => path.replace(/^threads\//, '');
+/** A reply's first words, on one line. */
+const firstWords = (text: string) => {
+  const one = text.replace(/\s+/g, ' ').trim();
+  return one.length > 80 ? `${one.slice(0, 80)}…` : one;
+};
+
+export function MessageView({
   m,
   unreadRule,
   domainRule,
@@ -496,6 +505,27 @@ function MessageView({
           {m.content}
         </div>
         <div style={{ alignSelf: 'flex-end' }}>{reacts}</div>
+      </>
+    );
+  }
+  if (m.role === 'assistant' && m.thread) {
+    // A reply that is also in a thread (kumbukumbu#146): shown read, one
+    // line (its thread and first words), opening in full on a tap.
+    return (
+      <>
+        {rule}
+        <details className={css.threadReply} data-turn={m.turn_ref} data-cursor={m.cursor} data-thread={m.thread.thread}>
+          <summary className={css.threadReplySummary}>
+            ↳ In {threadName(m.thread.thread)}: {firstWords(m.content)}
+          </summary>
+          <div className={css.hers}>
+            <Markdown text={m.content} onCite={onCite} />
+            <div className={css.meta}>
+              {m.instant_inferred ? 'time unknown' : hhmm(m.sent_at)}
+              {reacts}
+            </div>
+          </div>
+        </details>
       </>
     );
   }

@@ -24,11 +24,11 @@ defmodule Oneiroi.Sunna.QueueTask.Closing do
 
   @doc "The commands this part decides."
   @spec handles() :: [module()]
-  def handles, do: [C.DropTask, C.ArchiveTask, C.NoteTask]
+  def handles, do: [C.DropTask, C.ArchiveTask, C.NoteTask, C.NoticeWitness]
 
   @doc "The events this part folds."
   @spec folds() :: [module()]
-  def folds, do: [E.TaskCompleted, E.TaskDropped, E.TaskArchived, E.TaskNoted]
+  def folds, do: [E.TaskCompleted, E.TaskDropped, E.TaskArchived, E.TaskNoted, E.WitnessNoticed]
 
   # ---- execute ----
 
@@ -70,7 +70,31 @@ defmodule Oneiroi.Sunna.QueueTask.Closing do
     end
   end
 
+  # A wake for a witness on an open task (sunna#189, #190): the
+  # platform's alone, moving nothing. Its job runs once a witness and post
+  # or line, and the bell's row is kept once (`Projectors.Queue`), so the
+  # task's state, and its snapshot, hold nothing of it.
+  def execute(%{} = s, %C.NoticeWitness{actor: %{kind: :platform}} = c) do
+    with {:ok, _task} <- open_task(s, c.task) do
+      %E.WitnessNoticed{
+        actor: c.actor,
+        at: c.at,
+        id: c.id,
+        task: c.task,
+        account: c.account,
+        ref: c.ref,
+        kind: c.kind,
+        about: c.about
+      }
+    end
+  end
+
+  def execute(%{}, %C.NoticeWitness{}),
+    do: {:error, Error.new(:sunna_queue_not_a_member, :sunna_queue_notice_platform_only)}
+
   # ---- apply ----
+
+  def apply(%{} = s, %E.WitnessNoticed{}), do: s
 
   def apply(%{} = s, %E.TaskNoted{}), do: s
 

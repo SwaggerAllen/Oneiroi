@@ -12,6 +12,10 @@ import { Backlog } from './Backlog';
 import { chosenRoles, defaultHolders, differsFromStarter, liveRuns, nameOf, openingChoices, runLine, since, slugify, templateRoles, type Names, type OpeningRole } from './queueText';
 import { ActivityPage, NewActivityPage, TaskPage } from './TaskPage';
 import { TemplateActivity, TemplateEditor } from './TemplateEditor';
+import { WorkChat } from './WorkChat';
+import { WorkQuestions } from './WorkQuestions';
+import { WorkRecords } from './WorkRecords';
+import { WorkWaiting } from './WorkWaiting';
 import * as w from './work.css';
 import { queueApi, queueKey, QueueSpaceContext, useQueueSpace } from './queueSpace';
 import { HOUSE_SPACE, useWorkspaceLive, type Space } from './space';
@@ -59,7 +63,15 @@ function WorkPages({ path: given }: { path?: string }) {
   // The viewer's own are "you": the house's name for a witness is long.
   const names: Names = { ...Object.fromEntries(q.members.map((m) => [m.assignee, m.name])), [q.me]: 'you' };
   const route = parseWorkPath(path);
+  // Work's tabs are the house's Work's (client#33): a succession's Work keeps its own pages.
+  const tabs = space.kind === 'house';
   switch (route.page) {
+    case 'chat':
+      return tabs ? <WorkChat overview={q} thread={route.thread} /> : <TaskList overview={q} names={names} />;
+    case 'questions':
+      return tabs ? <WorkQuestions overview={q} names={names} /> : <TaskList overview={q} names={names} />;
+    case 'records':
+      return tabs ? <WorkRecords overview={q} names={names} /> : <TaskList overview={q} names={names} />;
     case 'task':
       return <TaskPage number={route.number} names={names} overview={q} />;
     case 'activity':
@@ -130,6 +142,8 @@ function TaskList({ overview: q, names }: { overview: QueueOverview; names: Name
       <QueueSwitch overview={q} />
       {space.kind === 'house' && q.parallel && <HouseholdRuns key={String(q.parallel.m)} householdId={q.household_id} parallel={q.parallel} witness={q.me.startsWith('witness:')} />}
       {whose.startsWith('resident:') && <LineStatus residentId={whose.slice('resident:'.length)} name={nameOf(names, whose)} witness={q.me.startsWith('witness:')} />}
+      {/* Work's waiting view (sunna#191) for one member, in Backlog by its whose-work filter: a reading (PR #224). */}
+      {space.kind === 'house' && whose !== 'all' && <WorkWaiting overview={q} names={names} who={whose} />}
       {cards.isPending && <p className={css.note}>Reading…</p>}
       {cards.data && <Backlog overview={q} names={names} cards={cards.data} whose={whose} project={project} />}
       <Templates overview={q} />

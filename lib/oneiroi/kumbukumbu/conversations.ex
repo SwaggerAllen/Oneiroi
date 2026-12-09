@@ -228,6 +228,33 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
     end
   end
 
+  @doc """
+  Marks a turn of hers whose answer is also a reply in a thread
+  (kumbukumbu#146): a house thread, or a task's under Work. Unread in
+  that thread alone; the witness's count of her chat leaves it out. By
+  its ref, before or after the turn is captured.
+  """
+  def thread_message(resident_id, key, turn_ref, %{thread: thread} = at, %Actor{} = actor) do
+    Router.dispatch_sited(%Commands.ThreadMessage{
+      actor: actor,
+      at: Clock.now(),
+      id: stream(resident_id, key),
+      resident_id: resident_id,
+      session_key: key,
+      turn_ref: turn_ref,
+      thread: thread,
+      reply: Map.get(at, :reply)
+    })
+    |> case do
+      {:ok, _} -> :ok
+      error -> error
+    end
+  end
+
+  @doc "The threads a session's turns are replies in (kumbukumbu#146), by turn ref, under a scope."
+  def thread_replies(scope, key, turn_refs),
+    do: Scope.run(scope, fn -> Store.thread_replies(key, turn_refs) end)
+
   defp blank_nil(d) when is_binary(d), do: if(String.trim(d) == "", do: nil, else: String.trim(d))
   defp blank_nil(_d), do: nil
 
@@ -835,6 +862,21 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
       end
     end)
   end
+
+  def session_started_since?(resident_id, key, %DateTime{} = since) do
+    Scope.resident(resident_id, fn ->
+      case Store.session(key) do
+        %{} = session ->
+          since?(session.open_turn_at, since) or since?(session.last_turn_at, since)
+
+        nil ->
+          false
+      end
+    end)
+  end
+
+  defp since?(%DateTime{} = at, since), do: DateTime.compare(at, since) != :lt
+  defp since?(_none, _since), do: false
 
   def session_kind(resident_id, key) do
     Scope.resident(resident_id, fn ->

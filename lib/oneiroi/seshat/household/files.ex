@@ -72,6 +72,60 @@ defmodule Oneiroi.Seshat.Household.Files do
         do: id
   end
 
+  # ---- a thread's kind (seshat#128, #129) ----
+
+  @doc false
+  # A thread's kind, fixed at its opening by its trunk's front matter,
+  # written once: `task` (a house queue task's one thread), `work_doc` (a
+  # document thread a task generated) or `house`, which every trunk with
+  # no kind is, the threads from before kinds among them.
+  def thread_kind(%{trunk: %{meta: meta}}), do: meta_kind(meta)
+
+  def thread_kind(%{} = meta), do: meta_kind(meta)
+
+  defp meta_kind(%{"thread_kind" => kind}) when kind in ["task", "work_doc"], do: kind
+  defp meta_kind(_meta), do: "house"
+
+  @doc false
+  # The task a task's thread or a work document thread belongs to; nil
+  # for a house thread.
+  def thread_task(%{trunk: %{meta: meta}}), do: thread_task(meta)
+
+  def thread_task(%{} = meta) do
+    with true <- meta_kind(meta) != "house",
+         {n, ""} <- Integer.parse(to_string(meta["task"] || "")) do
+      n
+    else
+      _house -> nil
+    end
+  end
+
+  @doc false
+  # Whether a thread is the house's: a house thread or a house document
+  # thread, never a task's (seshat#128).
+  def house?(t), do: thread_kind(t) == "house"
+
+  @doc false
+  # A thread's trunk's front matter alone, read from its file.
+  def trunk_meta(view, thread) do
+    case file(view, Path.join(thread, @trunk)) do
+      text when is_binary(text) -> text |> frontmatter() |> elem(0)
+      _absent -> %{}
+    end
+  end
+
+  @doc false
+  # The ids of the house's threads (seshat#128): its shelf, unread,
+  # search, mentions and beats read these, never a task's threads.
+  def house_thread_ids(view),
+    do: Enum.filter(thread_ids(view), &(meta_kind(trunk_meta(view, "threads/" <> &1)) == "house"))
+
+  @doc false
+  # The ids of the task threads and work document threads, which Work
+  # lists (seshat#128).
+  def work_thread_ids(view),
+    do: Enum.reject(thread_ids(view), &(meta_kind(trunk_meta(view, "threads/" <> &1)) == "house"))
+
   @doc false
   def thread_summary(view, id, ballots) do
     thread = "threads/" <> id
@@ -88,6 +142,9 @@ defmodule Oneiroi.Seshat.Household.Files do
       replies: length(t.replies),
       last_reply_at: last && last.meta["at"],
       ballot: ballot && Map.take(ballot, [:number, :closes_at, :closed_at, :passed]),
+      thread_kind: thread_kind(t),
+      task: thread_task(t),
+      doc: t.trunk.meta["doc"],
       ids: ids(t)
     }
   end
@@ -175,7 +232,13 @@ defmodule Oneiroi.Seshat.Household.Files do
         thread = "threads/" <> id,
         {:ok, t} <- [load_thread(view, thread)],
         t.trunk.meta["doc"] == path,
-        do: %{path: thread, title: t.trunk.meta["title"], replies: length(t.replies)}
+        do: %{
+          path: thread,
+          title: t.trunk.meta["title"],
+          replies: length(t.replies),
+          thread_kind: thread_kind(t),
+          task: thread_task(t)
+        }
   end
 
   @doc false

@@ -1,9 +1,8 @@
 defmodule Oneiroi.Seshat.ReviewThreadTest do
   @moduledoc """
-  A document has one thread in the house too (seshat#109), and a
-  review's decision is posted into its document's thread (seshat#110):
-  hers while the document is hers alone. The in-memory provider; no
-  network.
+  A document has one thread in the house too (seshat#109), and a house
+  queue review's decision is posted into its task's thread alone
+  (seshat#131, amending #110). The in-memory provider; no network.
   """
   use Oneiroi.DataCase, async: true
 
@@ -163,7 +162,7 @@ defmodule Oneiroi.Seshat.ReviewThreadTest do
     assert pin == String.slice(read_at, 0, 12)
   end
 
-  test "a review's decision is posted into the document's thread, in her own threads", ctx do
+  test "a house queue review's decision is posted into its task's thread alone", ctx do
     {:ok, _} = Seshat.write(ctx.id, "design/plan.md", "A plan.", ctx.wren)
 
     :ok =
@@ -214,11 +213,12 @@ defmodule Oneiroi.Seshat.ReviewThreadTest do
         "actor_id" => ctx.andrew.id
       })
 
-    assert {:ok, %{path: thread}} =
-             Seshat.thread_for_document(ctx.andrew, ctx.id, "design/plan.md")
+    # A house queue task's decision goes in its task's thread alone
+    # (seshat#131), never her own threads' thread on the document.
+    assert {:ok, nil} = Seshat.thread_for_document(ctx.andrew, ctx.id, "design/plan.md")
 
-    {:ok, t} = Seshat.thread_read(ctx.andrew, ctx.id, thread)
-    text = t.trunk.body <> Enum.map_join(t.replies, "\n", & &1.body)
+    {:ok, t} = Seshat.household_read(ctx.andrew, Seshat.task_thread_path(n))
+    text = Enum.map_join(t.replies, "\n", & &1.body)
     assert text =~ "Witness review: changes asked on @4e1c9a2, by Andrew."
     assert text =~ "Name the window case."
   end

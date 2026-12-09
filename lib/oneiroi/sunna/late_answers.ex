@@ -20,6 +20,13 @@ defmodule Oneiroi.Sunna.LateAnswers do
   The notice is a letter to her chat from no conversation, so her chat's
   letter wake takes it as it takes any platform answer (sunna#62, #168):
   nothing here wakes anyone. It carries none of the answer's words.
+
+  A task session's answers are keyed to the session, not to a run
+  (sunna#188): a run's end in her task session looks for nothing, an
+  answer landing while the session is open is the session's to read,
+  and the session's release at the task's close is the one trigger,
+  each answer still unread at its key then noticed once; one landing
+  after the release is noticed as it lands.
   """
 
   require Logger
@@ -51,8 +58,45 @@ defmodule Oneiroi.Sunna.LateAnswers do
   `household`, `task`, `act` and `ended_at`.
   """
   def ended(resident_id, %{key: key} = run) when is_binary(key) do
-    for letter <- Kumbukumbu.late_answers(resident_id, key), do: notice(resident_id, letter, run)
+    # A run in her task session: its answers are the session's (sunna#188).
+    unless session(resident_id, key) do
+      for letter <- Kumbukumbu.late_answers(resident_id, key),
+          do: notice(resident_id, letter, run)
+    end
+
     :ok
+  end
+
+  @doc """
+  Her task session released at the task's close (sunna#188): every
+  answer still unread at its key gets its notice, once an answer.
+  """
+  def released(resident_id, key) when is_binary(key) do
+    case released_session(resident_id, key) do
+      %{} = run ->
+        for letter <- Kumbukumbu.late_answers(resident_id, key),
+            do: notice(resident_id, letter, run)
+
+      nil ->
+        :ok
+    end
+
+    :ok
+  end
+
+  defp session(resident_id, key),
+    do: Scope.resident(resident_id, fn -> Store.work_session_by_key(key) end)
+
+  # The released session as a notice names it: no run, its task, and the
+  # instant it was released in place of a run's end.
+  defp released_session(resident_id, key) do
+    case session(resident_id, key) do
+      %{released_at: %DateTime{} = at} = s ->
+        %{key: key, run_id: nil, household: s.space, task: s.task, act: s.act, ended_at: at}
+
+      _open_or_none ->
+        nil
+    end
   end
 
   @doc """
@@ -64,11 +108,20 @@ defmodule Oneiroi.Sunna.LateAnswers do
          true <- Kumbukumbu.late_answer?(letter, key),
          "work" <- Kumbukumbu.session_kind(resident_id, key),
          false <- live?(resident_id, key),
-         %{} = run <- ended_run(resident_id, key) do
+         %{} = run <- ended_or_released(resident_id, key) do
       notice(resident_id, letter, run)
     end
 
     :ok
+  end
+
+  # A task session's answer waits for its release (sunna#188); any other
+  # run's, for the run's end.
+  defp ended_or_released(resident_id, key) do
+    case session(resident_id, key) do
+      nil -> ended_run(resident_id, key)
+      _session -> released_session(resident_id, key)
+    end
   end
 
   # A run still live by its key: running, paused or held for quiet hours.
@@ -156,13 +209,28 @@ defmodule Oneiroi.Sunna.LateAnswers do
       end
 
     "A late answer: #{kind_name(kind)} ##{n} (letter ##{letter.number}) came for " <>
-      "“#{title}” (task ##{run.task}, activity #{run.act}, run #{run.run_id}), which ended " <>
-      "#{Local.stamp(zone, run.ended_at)}; the answer landed #{Local.stamp(zone, letter.sent_at)}. " <>
+      "“#{title}” (#{whose(run)}#{Local.stamp(zone, run.ended_at)}; the answer landed " <>
+      "#{Local.stamp(zone, letter.sent_at)}. " <>
       standing(run) <> " Nothing of it is copied here: " <> read
   end
 
+  # A run's notice names the run; a task session's, the session released
+  # at the task's close (sunna#188).
+  defp whose(%{run_id: nil} = run),
+    do: "task ##{run.task}, its work session), which was released as the task closed, "
+
+  defp whose(run),
+    do: "task ##{run.task}, activity #{run.act}, run #{run.run_id}), which ended "
+
   # Where the task stands as the notice is written: the activity's status,
   # and the task's open layer when it has moved on from the activity's.
+  defp standing(%{household: h, task: task, act: nil}) when is_binary(h) and is_integer(task) do
+    case QueueReads.task(h, task) do
+      %{task: t} -> "Task ##{task} is #{t.status} now."
+      nil -> ""
+    end
+  end
+
   defp standing(%{household: h, task: task, act: act}) when is_binary(h) and is_integer(task) do
     with %{task: t, layers: layers} <- QueueReads.task(h, task),
          %{} = a <- Enum.find(List.flatten(layers), &(&1.act_id == act)) do

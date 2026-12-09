@@ -1,6 +1,8 @@
 import { useEffect } from 'react';
+import { useNavigate } from 'react-router';
 import { useLive } from '../live/context';
 import { useNav } from '../state/nav';
+import { placePath } from '../state/routes';
 import { useQueueSpace } from './queueSpace';
 
 // The house queue's pages (screen:next-house) under `#/work/…` (client#30):
@@ -14,7 +16,31 @@ export type WorkRoute =
   | { page: 'new-task'; citation: string | null }
   | { page: 'template'; name: string }
   | { page: 'template-activity'; name: string; at: string }
-  | { page: 'doc'; citation: string };
+  | { page: 'doc'; citation: string }
+  // Work's tabs (client#33): Chat (a thread open in it, or none), Questions and Records; their filters are the query's.
+  | { page: 'chat'; thread: string | null }
+  | { page: 'questions' }
+  | { page: 'records' };
+
+/** Work's four tabs (client#33): Backlog is the task list, its root. */
+export const WORK_TABS = ['backlog', 'chat', 'questions', 'records'] as const;
+export type WorkTab = (typeof WORK_TABS)[number];
+
+/** The tab a Work page sits under: a tab's own pages under it; the task list, a task, an activity, a template and a new task under Backlog; a document under none. */
+export function workTabOf(path: string): WorkTab | null {
+  const first = path.split('?')[0].split('/')[0];
+  if (first === 'chat' || first === 'questions' || first === 'records') return first;
+  if (first === 'doc') return null;
+  return 'backlog';
+}
+
+/** A path with its filters as the query (client#33): empty ones left out. */
+export function withQuery(path: string, params: Record<string, string | number | null | undefined>): string {
+  const q = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) if (v !== null && v !== undefined && v !== '') q.set(k, String(v));
+  const query = q.toString();
+  return query ? `${path}?${query}` : path;
+}
 
 export const workPath = {
   task: (n: number) => `task/${n}`,
@@ -24,6 +50,12 @@ export const workPath = {
   template: (name: string) => `template/${name}`,
   templateActivity: (name: string, at: string) => `template/${name}/act/${at}`,
   doc: (citation: string) => `doc/${citation}`,
+  /** Work's Chat, a thread open in it, filtered (client#34). */
+  chat: (thread?: string | null, filters: { task?: number | null } = {}) => withQuery(thread ? `chat/${thread}` : 'chat', filters),
+  /** Work's Questions, filtered to a task and open or answered (client#34). */
+  questions: (filters: { task?: number | null; state?: 'open' | 'answered' | null } = {}) => withQuery('questions', filters),
+  /** Work's Records, filtered to a task (client#35, #36). */
+  records: (filters: { task?: number | null } = {}) => withQuery('records', filters),
 };
 
 /** A queue page's name, as a back link says it. */
@@ -44,6 +76,12 @@ export function workPageName(route: WorkRoute): string {
       return `Template ${route.name}`;
     case 'doc':
       return 'The document';
+    case 'chat':
+      return 'Chat';
+    case 'questions':
+      return 'Questions';
+    case 'records':
+      return 'Records';
   }
 }
 
@@ -62,14 +100,32 @@ export function parseWorkPath(path: string): WorkRoute {
     return { page: 'template', name: parts[1] };
   }
   if (parts[0] === 'doc' && parts.length > 1) return { page: 'doc', citation: parts.slice(1).join('/') };
+  if (parts[0] === 'chat') return { page: 'chat', thread: parts.length > 1 ? parts.slice(1).join('/') : null };
+  if (parts[0] === 'questions') return { page: 'questions' };
+  if (parts[0] === 'records') return { page: 'records' };
   return { page: 'list' };
 }
 
 /** Opens a queue page over whatever is showing: from Records too; a succession's queue moves within its own screen (sunna#135). */
 export function useWorkNav(): (path: string) => void {
   const { setPage } = useNav();
+  const navigate = useNavigate();
   const { nav } = useQueueSpace();
-  return nav ?? ((path: string) => setPage('queue', path));
+  // A path may carry its filters as a query (client#33): the path's segments encoded, the query as it is.
+  return (
+    nav ??
+    ((path: string) => {
+      const at = path.indexOf('?');
+      if (at < 0) return setPage('queue', path);
+      void navigate(`${placePath({ at: 'work', path: path.slice(0, at) })}${path.slice(at)}`);
+    })
+  );
+}
+
+/** A Work page's link (client#37): its address, the filters its query. */
+export function workHref(path: string): string {
+  const at = path.indexOf('?');
+  return at < 0 ? `#${placePath({ at: 'work', path })}` : `#${placePath({ at: 'work', path: path.slice(0, at) })}${path.slice(at)}`;
 }
 
 /** Joins the caller's own household's channel (`house:mine`) while the page is up, for a page that does not hold its id. */

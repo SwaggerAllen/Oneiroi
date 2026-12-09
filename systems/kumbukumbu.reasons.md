@@ -1019,3 +1019,5 @@ Marking the answer read for the ended run's key, when she reads it from elsewher
 
 ## #143
 The four kinds are answers to requests the run itself made; every other letter at a key (a housemate's, her other conversations', the house queue's) already has the letters section, its batching and its own wakes, and naming them too would duplicate a channel that exists. Reusing #140's list keeps one list of platform answers in the house, so a fifth kind still needs a decision. The membership is the late answer's without the end, because a run being told is live: by key alone, as #137 keeps a run's letters, so two runs of one task never share an answer for sharing a title. Naming without the words or a read mark tells her what waits while leaving the reading, and the record of it, to her, as #137 and #142 require.
+## #146
+A reply that showed unread both in the house and in her chat was read twice. The thread is where the conversation is, so it holds the unread; the chat keeps the reply as a line so that her turn still reads whole.

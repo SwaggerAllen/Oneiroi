@@ -41,6 +41,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
     Session,
     Tag,
     Tagging,
+    ThreadReply,
     Vector
   }
 
@@ -261,16 +262,36 @@ defmodule Oneiroi.Kumbukumbu.Store do
     end
   end
 
-  @doc "How many messages the resident wrote in a session after an instant (kumbukumbu#75): the witness's unread count."
+  @doc "How many messages the resident wrote in a session after an instant (kumbukumbu#75): the witness's unread count, a thread reply's left out (kumbukumbu#146)."
   @spec said_after(String.t(), DateTime.t()) :: non_neg_integer()
   def said_after(session_key, %DateTime{} = since),
     do:
       Repo.one(
         from(m in Message,
-          where: m.session_key == ^session_key and m.role == "assistant" and m.sent_at > ^since,
+          left_join: t in ThreadReply,
+          on:
+            t.resident_id == m.resident_id and t.session_key == m.session_key and
+              t.turn_ref == m.turn_ref,
+          where:
+            m.session_key == ^session_key and m.role == "assistant" and m.sent_at > ^since and
+              is_nil(t.turn_ref),
           select: count()
         )
       )
+
+  @doc "The thread each of a session's turns is a reply in (kumbukumbu#146), by turn ref: those of `turn_refs` that are."
+  @spec thread_replies(String.t(), [String.t()]) :: %{String.t() => map()}
+  def thread_replies(_key, []), do: %{}
+
+  def thread_replies(key, turn_refs),
+    do:
+      Repo.all(
+        from(t in ThreadReply,
+          where: t.session_key == ^key and t.turn_ref in ^turn_refs,
+          select: {t.turn_ref, %{thread: t.thread, reply: t.reply}}
+        )
+      )
+      |> Map.new()
 
   @doc "The words of a session's calls of one tool at or after an instant, oldest first (kumbukumbu#78)."
   @spec tool_calls_after(String.t(), String.t(), DateTime.t()) :: [String.t()]

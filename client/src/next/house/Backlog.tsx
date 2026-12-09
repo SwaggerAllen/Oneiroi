@@ -10,7 +10,7 @@ import { actName, backlogFor, holdersOf, isPrCitation, mergeGate, mergeWait, nam
 import { AttachPr } from './AttachPr';
 import * as w from './work.css';
 import { useQueueSpace } from './queueSpace';
-import { useWorkNav, workPath } from './workRoutes';
+import { useWorkNav, workPath, workHref } from './workRoutes';
 
 
 /**
@@ -233,7 +233,7 @@ function TaskLink({ n, title }: { n: number; title: string }) {
   const nav = useWorkNav();
   return (
     <a
-      href={`#${workPath.task(n)}`}
+      href={workHref(workPath.task(n))}
       onClick={(e) => {
         e.preventDefault();
         nav(workPath.task(n));

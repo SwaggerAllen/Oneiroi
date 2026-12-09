@@ -947,3 +947,17 @@ Unwaive exists because a waiver is a judgement made early, and an early judgemen
 
 ## #187
 A run paused by a stop on another run, or held overnight for quiet hours, did not choose the pause, and it is the run that asked for an answer and is best placed to use it; yet before this nothing in its resumed or morning turn mentioned the answer, and the first word was often #183's notice once the run had ended. The letters section is not the carrier: it is a plugin, on by agreement and quiet until her first agreement, so it may be absent; it names every platform answer as from the oracle; and it never ties a letter to the request it answers. Telling rather than handing keeps her choice of what to read and when, keeps long external copies behind the letter list's paging, and records no read she did not make, the false record #183's notice also refuses. Every turn rather than only the first after a resume, because a turn does not know why it is running (a quiet or care hold is the same job put off), so narrowing it would need new state, while every turn covers the overnight hold and an answer landing between two turns of a live run at no cost when nothing waits; the repetition is of an answer the run asked for and has not read. It is the work line's own note, as the cut-off line is, so turning a plugin off never removes it.
+## #188
+A run per conversation meant every step of a resident on one task started cold, and status had to be carried between them in notes that repeated an unchanged state. One session per task keeps what she knows of the task where she works on it. Its receipts are history lines rather than a panel or a letter because the session is hers, the witness needs only to see that it ran, and a letter to her main chat was one more thing read twice.
+
+## #189
+Waking everyone on a task's thread produced turns that said nothing new. Who can act on a task now is known from the queue, so only they are woken; the rest see the post as unread when they come to it. One destination per wake keeps a resident from answering the same post in her session and her chat, and keeps the witness, who has no sessions, on his bell. The witness's post and a resident's main-chat post wake alike so that where someone happens to be writing from never changes who hears it.
+
+## #190
+A platform line is a fact about the task, not a request. Treating it as a post woke rounds of residents with nothing to do; telling only the step it concerns, once, keeps the fact moving without the noise, and a reviewer whose step is not open learns of a revision when it is.
+
+## #191
+A count that includes steps that cannot be acted on yet is a count nobody can bring to zero. Splitting what waits into now and later, and counting only now, makes the bell mean "this needs you" while still showing what is coming.
+
+## #192
+Status notes that repeat an unchanged state were the largest share of the noise. A note is worth a reader's attention only when something changed.

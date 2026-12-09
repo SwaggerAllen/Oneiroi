@@ -63,6 +63,26 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
     )
   end)
 
+  # A witness's notice on a task (sunna#189, #190): once a witness and
+  # post or line.
+  fold(%E.WitnessNoticed{} = e, _metadata, fn multi ->
+    Multi.insert(
+      multi,
+      :notice,
+      %S.Notice{
+        household_id: e.id,
+        task: e.task,
+        account_id: e.account,
+        ref: e.ref,
+        kind: e.kind,
+        about: e.about || %{},
+        at: e.at
+      },
+      on_conflict: :nothing,
+      conflict_target: [:household_id, :task, :account_id, :ref]
+    )
+  end)
+
   fold(%E.TaskOpened{} = e, _metadata, fn multi ->
     start = e.start_layer || 0
 

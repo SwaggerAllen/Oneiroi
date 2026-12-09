@@ -12,7 +12,8 @@ import { useAct } from './useAct';
 // Windows (dioscuri#8, dioscuri#13; the witness, 2026-11-16: "setting up
 // one resident vs setting up two would ideally have identical steps"):
 // each is one token and one command, the same for every resident and on
-// either machine.
+// either machine. The coding agent (dioscuri#15) is the writing room's
+// twin with the shell and files, under a configuration of its own.
 const SETUPS = [
   {
     kind: 'writer' as const,
@@ -20,6 +21,14 @@ const SETUPS = [
     role: 'brain',
     title: 'Writing room',
     words: (n: string) => `Claude Code with ${n}'s memory, for writing and research as she goes. Nothing in it can answer people, post or change who she is.`,
+  },
+  {
+    kind: 'coder' as const,
+    adapter: 'coding-agent',
+    role: 'brain',
+    title: 'Coding agent',
+    words: (n: string) =>
+      `Claude Code with ${n}'s memory and the shell and files of its own folder, where her Claude Code does the code steps the queue hands it. Claude Code asks you before each command or edit, as it always does.`,
   },
   {
     kind: 'reader' as const,
@@ -43,6 +52,7 @@ type Kind = (typeof SETUPS)[number]['kind'];
 // What each installer prints last, in words.
 const LAST: Record<Kind, (name: string) => string> = {
   writer: () => 'sign in to Claude once, then start the room',
+  coder: () => 'sign in to Claude once in its own configuration, clone the repositories it works on into its folder, then start it',
   reader: (name) => `sign in to Substack as ${name} once, then load its two jobs`,
   runner: () => 'sign in to Claude once in its own configuration, with the subscription her turns will use, then load its job',
 };

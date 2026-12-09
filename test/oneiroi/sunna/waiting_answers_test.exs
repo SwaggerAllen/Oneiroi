@@ -70,10 +70,10 @@ defmodule Oneiroi.Sunna.WaitingAnswersTest do
   # The four prompts as they were before this rule, by sha256: each file
   # with its one `{{waiting}}` slot taken out is exactly that file.
   @before %{
-    "queue_work" => "fad8127fc9cbd8ae7a615a452d35e9d51587ed22a18893256ed1f460cda143b5",
+    "queue_work" => "b30bf53e6dbffd2e08b2153b0866f7e8bc054d5add0a0d4874682c6669ab2cec",
     "queue_handoff" => "de3e0e4a0750d7495d6e6478e53d2a68c72c10f3f588b5d071cf830ab73598f5",
     "queue_work_continue" => "677cac83042419322f27188ddb446a46ebb7ca9efecf8d11dbe60b6e6d60de80",
-    "queue_work_wrap" => "4385a3167ac7cf38056fcb52dddde9338a5375b0e8ef401f9fbeb535d0c5475e"
+    "queue_work_wrap" => "5b17f48fea6e7f5228189c3a6e0a3db70acf75b7514168ca0d6ff9362f396c2b"
   }
 
   # The paragraph's opening, one answer or several.
@@ -369,6 +369,12 @@ defmodule Oneiroi.Sunna.WaitingAnswersTest do
 
     assert letter(ctx, n).read_sessions == []
     ended!(ctx, kb)
+
+    # Its run was in her task session: the session's release, not the
+    # run's end, gives the notice (sunna#188, the witness's answer to 50.16).
+    assert notices(ctx, n) == []
+    :ok = Sunna.TaskWakes.release(ctx.h, m, "done")
+    :ok = LateAnswers.released(ctx.id, kb)
     assert [notice] = notices(ctx, n)
     assert notice.to_session == ctx.chat
   end
@@ -481,9 +487,15 @@ defmodule Oneiroi.Sunna.WaitingAnswersTest do
         failure: "its turn ended without finishing the run (a restart or a crash)"
       })
 
+    # The cut run's own leftover turn, in the session the next run shares
+    # (sunna#188), does nothing now that its run has ended.
+    assert :ok = run!(step(first))
+    refute_received {:woke, ^first, _, _}
+
     assert {:started, ^act} = WorkLoop.check(ctx.id)
-    %{key: second} = run_of(ctx, act)
-    assert second != first
+    %{key: second, run_id: next_run} = run_of(ctx, act)
+    # A new run in her one session for the task (sunna#188).
+    assert second == first and next_run != run_id
     n = answer!(ctx, second, "digest", 3)
 
     note = told!(second)
