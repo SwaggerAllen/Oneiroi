@@ -94,7 +94,8 @@ function TaskRecords({ t, scoped }: { t: TaskRecordsT; scoped: boolean }) {
             <p className={css.subheading}>{label}</p>
             <ul className={w.docs}>
               {records.map((r) => (
-                <RecordRow key={r.key} task={t.number} r={r} moves={moves && open} documents={documents} layers={layers} />
+                // A review's evidence is what a decision was made on, no document of the task's to change or detach.
+                <RecordRow key={r.key} task={t.number} r={r} moves={moves && open && group !== 'review_evidence'} documents={documents} layers={layers} />
               ))}
             </ul>
           </div>
