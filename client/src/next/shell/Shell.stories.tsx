@@ -5,6 +5,7 @@ import { env } from '../../stories/env';
 import type { Tab } from '../state/routes';
 import { Shell } from './Shell';
 import { residents, unread } from './storyData';
+import { queueApi } from '../house/storyData';
 
 // The whole shell around placeholder tabs: each tab's own screens have
 // their own stories (Chat/…, Records/…, Time/…, Soul/…).
@@ -42,3 +43,12 @@ export const House: Story = { args: { residentId: 'house', residentName: 'The ho
 export const Narrow: Story = { parameters: env({ width: 'narrow', api, shell: connected }) };
 
 export const Wide: Story = { parameters: env({ width: 'wide', api, shell: connected }) };
+
+// Work's shell (client#33): its header and its own four tabs on every Work page, the task's, an activity's and a document's too.
+const WORK = { id: 'work', slug: 'work', name: 'Work', kind: 'work' as const };
+const work = (hash: string) => env({ api: { ...queueApi, residents }, shell: connected, subject: WORK, hash });
+export const WorkBacklog: Story = { args: { residentId: 'work', residentName: 'Work', renderTab: undefined }, parameters: work('#/work') };
+export const WorkTask: Story = { args: { residentId: 'work', residentName: 'Work', renderTab: undefined }, parameters: work('#/work/task/1') };
+export const WorkActivity: Story = { args: { residentId: 'work', residentName: 'Work', renderTab: undefined }, parameters: work('#/work/task/1/act/1.2') };
+export const WorkDocument: Story = { args: { residentId: 'work', residentName: 'Work', renderTab: undefined }, parameters: work('#/work/doc/house/rookery:doc/plans/week.md') };
+export const WorkChat: Story = { args: { residentId: 'work', residentName: 'Work', renderTab: undefined }, parameters: work('#/work/chat?task=1') };

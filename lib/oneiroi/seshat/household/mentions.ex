@@ -20,6 +20,7 @@ defmodule Oneiroi.Seshat.Household.Mentions do
   alias Oneiroi.Seshat.Workspace
 
   @house_wake_worker :"Elixir.Oneiroi.Seshat.HouseholdTurnWorker"
+  @task_note "A mention in a task's thread wakes nobody; ask with a queue question."
 
   # ---- mentions (seshat#86; design/workspaces.md §6) ----
 
@@ -39,6 +40,12 @@ defmodule Oneiroi.Seshat.Household.Mentions do
   end
 
   def mentioned(other, _household_id, _actor, _attrs, _reply), do: other
+
+  # A mention in a task's thread or a work document thread is plain text
+  # (seshat#133): it wakes nobody, and the caller is told a queue
+  # question is the way to ask.
+  defp mention(ok, %{thread_kind: kind}, _w, _actor, _attrs, _reply) when kind != "house",
+    do: ok
 
   defp mention(ok, posted, w, actor, attrs, reply) do
     household_id = w.id
@@ -79,6 +86,20 @@ defmodule Oneiroi.Seshat.Household.Mentions do
     else
       _not_running -> []
     end
+  end
+
+  @doc """
+  The note a post in a task's thread or a work document thread carries
+  when its words name a member (seshat#133): the mention woke nobody,
+  and a queue question is the way to ask. `posted` with `note` added,
+  or as it was.
+  """
+  def task_note(posted, %Workspace{} = w, %Actor{} = actor, attrs) do
+    text = "#{attrs["title"]}\n#{attrs["content"]}"
+
+    if Enum.any?(named_in(w.id, text), &(&1.id != actor.id)),
+      do: Map.put(posted, :note, @task_note),
+      else: posted
   end
 
   @doc false
@@ -215,7 +236,7 @@ defmodule Oneiroi.Seshat.Household.Mentions do
   def mentions_of(household_id, member_id, since) do
     with {:ok, view} <- Files.view(Core.house(household_id)),
          %{} = member <- Enum.find(Gaia.household_members(household_id), &(&1.id == member_id)) do
-      for id <- Files.thread_ids(view),
+      for id <- Files.house_thread_ids(view),
           thread = "threads/" <> id,
           {:ok, t} <- [Files.load_thread(view, thread)],
           {post, at} <- [

@@ -24,7 +24,7 @@ describe('the bell', () => {
       ref: 1,
       since: '2026-11-18T19:00:00Z',
       screen: 'agreement',
-      long: false,
+      long: false, counted: true,
       about: { key: 'honcho', change: 'off', note: 'Retired.' },
     };
     vi.spyOn(api, 'needsYou').mockResolvedValue([proposal]);
@@ -58,7 +58,7 @@ describe('the bell', () => {
       ref: '12.1',
       since: '2026-11-26T18:15:40Z',
       screen: 'queue',
-      long: false,
+      long: false, counted: true,
       about: { task: 12, act: '12.1', by: 'safe_word', words: 'Her work line rests: she stopped its run with her safe word' },
     };
     vi.spyOn(api, 'needsYou').mockResolvedValue([stopped]);
@@ -139,13 +139,13 @@ describe('the bell', () => {
 
   // The witness, 2026-11-26: her succession's parts at the top, each opening its page.
   it('puts succession entries first, opening their succession page', async () => {
-    const older: NeedsYouEntry = { kind: 'ask', ref: 3, since: '2026-11-01T09:00:00Z', screen: 'inbox', long: true, about: { subject: 'A tool' } };
+    const older: NeedsYouEntry = { kind: 'ask', ref: 3, since: '2026-11-01T09:00:00Z', screen: 'inbox', long: true, counted: true, about: { subject: 'A tool' } };
     const judge: NeedsYouEntry = {
       kind: 'succession_judge',
       ref: 1,
       since: '2026-11-25T09:00:00Z',
       screen: 'succession',
-      long: false,
+      long: false, counted: true,
       about: { page: 'judge', words: '4 to judge', dry_run: true },
     };
     vi.spyOn(api, 'needsYou').mockResolvedValue([older, judge]);
@@ -169,16 +169,48 @@ describe('the bell', () => {
     expect(link.compareDocumentPosition(ask) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  // brain#174 and the witness's answer to 50.18: a post or line on a task
+  // he can act on is a notice, pushed but never counted, opening the
+  // task's thread in Work's Chat.
+  it('lists a task notice uncounted, opening its thread in Work\'s Chat', async () => {
+    const post: NeedsYouEntry = {
+      kind: 'task_post',
+      ref: '9:post:threads/work-task-9#2',
+      since: '2026-12-08T09:00:00Z',
+      screen: 'work',
+      long: false,
+      counted: false,
+      about: { task: 9, kind: 'post', thread: 'threads/work-task-9', reply: 2, rings: true },
+    };
+    vi.spyOn(api, 'needsYou').mockResolvedValue([post]);
+    vi.spyOn(api, 'waitingOnHer').mockResolvedValue([]);
+    vi.spyOn(api, 'pushConfig').mockRejectedValue(new Error('none'));
+    useShell.setState({ overlay: 'bell' });
+    const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={queries}>
+        <SubjectContext.Provider value={{ id: 'r1', slug: 'mira', name: 'Mira' }}>
+          <Bell />
+        </SubjectContext.Provider>
+      </QueryClientProvider>,
+    );
+    const link = (await screen.findByText('#9 · a new post in its chat')).closest('a') as HTMLAnchorElement;
+    expect(link.textContent).toContain('Work · new on a task');
+    expect(link.getAttribute('href')).toContain('work/chat/threads/work-task-9');
+    expect(link.getAttribute('href')).toContain('task=9');
+    expect(screen.getByText('WAITING ON YOU · 0')).toBeTruthy();
+  });
+
   // brain#161 (the witness, 2026-12-04): the house queue's steps are a
   // backlog section of their own, in the queue's order, after the rest.
   it("shows the house's backlog as its own section, in the server's order, with each place", async () => {
-    const ask: NeedsYouEntry = { kind: 'ask', ref: 3, since: '2026-12-02T09:00:00Z', screen: 'inbox', long: false, about: { subject: 'A tool' } };
+    const ask: NeedsYouEntry = { kind: 'ask', ref: 3, since: '2026-12-02T09:00:00Z', screen: 'inbox', long: false, counted: true, about: { subject: 'A tool' } };
     const step = (ref: string, since: string, place: string): NeedsYouEntry => ({
       kind: 'activity',
       ref,
       since,
       screen: 'queue',
-      long: false,
+      long: false, counted: true,
       section: 'backlog',
       about: { subject: `Review · Task ${ref}`, place, rings: true },
     });
@@ -212,7 +244,7 @@ describe('the bell', () => {
       ref: '12.7',
       since: '2026-12-03T09:00:00Z',
       screen: 'queue',
-      long: false,
+      long: false, counted: true,
       section: 'backlog',
       about: { subject: 'Review · Task 12', place: 'backlog #1 · layer 3', rings: true, merge_gate: 'Waiting on CI: 2 pending, 0 failed.' },
     };

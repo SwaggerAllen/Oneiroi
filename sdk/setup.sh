@@ -7,6 +7,7 @@
 # screen gives the command with the resident's slug and id:
 #
 #   bash <(curl -fsSL <oneiroi>/setup.sh) writer --slug <slug> --resident <id>
+#   bash <(curl -fsSL <oneiroi>/setup.sh) coder --slug <slug> --resident <id>
 #   bash <(curl -fsSL <oneiroi>/setup.sh) reader --slug <slug> --resident <id> \
 #     [--substack <handle>] [--email <address>]
 #   bash <(curl -fsSL <oneiroi>/setup.sh) runner --slug <slug> --resident <id>
@@ -17,6 +18,9 @@
 #
 #   writer  her writing room, ~/Oneiroi/<slug>-writing, under her own
 #           Claude Code configuration (~/.claude-<slug>): sdk/claude-code/writer.sh
+#   coder   her coding agent, ~/Oneiroi/<slug>-code, with the shell and
+#           the files, under its own configuration (~/.claude-<slug>-code;
+#           dioscuri#15): sdk/claude-code/coder.sh
 #   reader  her reader, ~/.oneiroi/readers/<slug>, with its own jobs:
 #           sdk/reader/install.sh
 #   runner  her runner, ~/.oneiroi/runners/<slug>, taking her turns on
@@ -56,7 +60,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-case "$what" in writer | reader | runner) ;; *) die "say writer, reader or runner first" ;; esac
+case "$what" in writer | coder | reader | runner) ;; *) die "say writer, coder, reader or runner first" ;; esac
 [ -n "$SLUG" ] && [ -n "$RESIDENT" ] || die "--slug and --resident are both needed"
 printf '%s' "$SLUG" | grep -Eq '^[a-z][a-z0-9-]{1,39}$' || die "--slug is the resident's slug"
 
@@ -94,7 +98,7 @@ case "$PLATFORM" in
   wsl) echo "platform: wsl2 (systemd --user)${OVERRIDE:+, from ONEIROI_PLATFORM}" ;;
 esac
 # The reader's and the runner's jobs are systemd user units under WSL2,
-# so a user session must answer; the writer installs no job.
+# so a user session must answer; the writer and the coder install no job.
 if [ "$PLATFORM" = wsl ] && { [ "$what" = reader ] || [ "$what" = runner ]; }; then
   if [ -n "$OVERRIDE" ]; then
     echo "session check skipped: ONEIROI_PLATFORM=wsl"
@@ -121,6 +125,11 @@ case "$what" in
   writer)
     room="${ONEIROI_ROOMS_DIR:-$HOME/Oneiroi}/$SLUG-writing"
     exec bash "$KIT/sdk/claude-code/writer.sh" "$room" "$SLUG" "$RESIDENT" "$URL"
+    ;;
+  coder)
+    [ -f "$KIT/sdk/claude-code/coder.sh" ] || die "the kit from $URL has no coding agent yet"
+    room="${ONEIROI_ROOMS_DIR:-$HOME/Oneiroi}/$SLUG-code"
+    exec bash "$KIT/sdk/claude-code/coder.sh" "$room" "$SLUG" "$RESIDENT" "$URL"
     ;;
   reader)
     ONEIROI_PLATFORM="$PLATFORM" exec bash "$KIT/sdk/reader/install.sh" --name "$SLUG" --url "$URL" --resident "$RESIDENT" \

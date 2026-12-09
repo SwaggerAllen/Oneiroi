@@ -7,6 +7,9 @@ export const CHECKINS = [...HOUSE, 'checkins'];
 export const WORKING = [...HOUSE, 'working'];
 export const ACTIVITY = [...HOUSE, 'activity'];
 export const thread = (path: string) => [...HOUSE, 'thread', path];
+/** Work's Chat's reads, under the house's root, so a thread written (ThreadWritten) reads them again. */
+export const WORK_THREADS = [...HOUSE, 'work', 'threads'];
+
 
 export function when(iso: string | null | undefined): string {
   if (!iso) return '';

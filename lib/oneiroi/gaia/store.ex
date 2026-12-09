@@ -590,6 +590,19 @@ defmodule Oneiroi.Gaia.Store do
     )
   end
 
+  @doc false
+  # The same, each with when its witnessing began: a caller that must not
+  # vary breaks a tie of instants itself.
+  def witnessed_since(account_id) do
+    Repo.all(
+      from(s in Witnessing,
+        where: s.account_id == ^account_id and is_nil(s.ended_at),
+        select: {s.resident_id, s.started_at},
+        order_by: s.started_at
+      )
+    )
+  end
+
   @doc "Whether `account_id` witnesses `resident_id` now."
   @spec witness?(String.t(), String.t()) :: boolean()
   def witness?(account_id, resident_id) do

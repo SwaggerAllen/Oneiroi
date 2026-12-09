@@ -80,6 +80,23 @@ defmodule Oneiroi.Kumbukumbu.Store.Message do
   @type t :: %__MODULE__{}
 end
 
+defmodule Oneiroi.Kumbukumbu.Store.ThreadReply do
+  @moduledoc "A turn whose answer is also a thread reply (kumbukumbu#146): unread in its thread alone."
+  use Ecto.Schema
+  @primary_key false
+  schema "kumbukumbu_thread_reply" do
+    field(:resident_id, :binary_id, primary_key: true)
+    field(:session_key, :string, primary_key: true)
+    field(:turn_ref, :string, primary_key: true)
+    field(:account_id, :binary_id)
+    field(:thread, :string)
+    field(:reply, :integer)
+    field(:at, :utc_datetime_usec)
+  end
+
+  @type t :: %__MODULE__{}
+end
+
 defmodule Oneiroi.Kumbukumbu.Store.CaptureFailure do
   @moduledoc "A turn an adapter could not deliver whole, until retried or marked lost."
   use Ecto.Schema

@@ -369,6 +369,27 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
     end
   end
 
+  def execute(%__MODULE__{}, %Commands.ThreadMessage{} = c) do
+    if is_binary(c.thread) and c.thread != "" and is_binary(c.turn_ref) and c.turn_ref != "" do
+      %Events.MessageThreaded{
+        actor: c.actor,
+        at: c.at,
+        id: c.id,
+        resident_id: c.resident_id,
+        session_key: c.session_key,
+        turn_ref: c.turn_ref,
+        thread: c.thread,
+        reply: c.reply
+      }
+    else
+      {:error,
+       Error.new(:kumbukumbu_thread_invalid, :kumbukumbu_conversation_thread_invalid,
+         thread: c.thread,
+         turn_ref: c.turn_ref
+       )}
+    end
+  end
+
   def execute(%__MODULE__{}, %Commands.ShareSession{} = c),
     do: %Events.SessionShared{
       actor: c.actor,
@@ -449,6 +470,7 @@ defmodule Oneiroi.Kumbukumbu.Conversation do
 
   def apply(%__MODULE__{} = s, %Events.SessionShared{}), do: s
   def apply(%__MODULE__{} = s, %Events.MessageDomainTagged{}), do: s
+  def apply(%__MODULE__{} = s, %Events.MessageThreaded{}), do: s
   def apply(%__MODULE__{} = s, %Events.SessionMadePrivate{}), do: s
 
   @doc "The idempotency key of a turn: when it started and the hash of its messages' hashes, in order."

@@ -9,8 +9,11 @@ defmodule Oneiroi.Sunna.WorkWorker do
   to their end, read afresh from her settings each time it runs; held
   by her free time alone, ten minutes at a time; it goes on only when
   neither holds. A change to her setting or her quiet hours moves a
-  quiet-held job to now (sunna#177); the uniqueness on the run's
-  conversation and turn keeps it one job throughout.
+  quiet-held job to now (sunna#177); the uniqueness on the run's id and
+  turn keeps it one job throughout. A job names its run by `run_id`,
+  never by its conversation, which a task session's runs share
+  (sunna#188); a job from before names its run by `session_key`, the
+  run's id then.
   """
   use Oneiroi.Worker, queue: :sunna_work, max_attempts: 1
 
@@ -27,20 +30,23 @@ defmodule Oneiroi.Sunna.WorkWorker do
   # A house queue activity's run (sunna#86). A turn that raises ends its
   # run then and there, the failure in its words (sunna#172), and raises
   # on so the job's failure is kept where the operator reads them.
-  def run(%{"resident_id" => id, "session_key" => key, "act" => act, "turn" => "wrap"} = a),
+  def run(%{"resident_id" => id, "act" => act, "turn" => "wrap"} = a) when is_map_key(a, "task"),
     do:
-      guarded(id, key, act, fn ->
-        WorkLoop.activity_wrap(id, key, a["household"], a["task"], act)
+      guarded(id, run_id(a), act, fn ->
+        WorkLoop.activity_wrap(id, run_id(a), a["household"], a["task"], act)
       end)
 
-  def run(%{"resident_id" => id, "session_key" => key, "act" => act, "turn" => n} = a),
+  def run(%{"resident_id" => id, "act" => act, "turn" => n} = a) when is_map_key(a, "task"),
     do:
-      guarded(id, key, act, fn ->
-        WorkLoop.activity_turn(id, key, a["household"], a["task"], act, n)
+      guarded(id, run_id(a), act, fn ->
+        WorkLoop.activity_turn(id, run_id(a), a["household"], a["task"], act, n)
       end)
 
   # An old item run's job (retired, sunna#102): nothing to do.
   def run(%{"number" => _number}), do: :ok
+
+  # The run a job names: its run id, or before task sessions its key.
+  defp run_id(args), do: args["run_id"] || args["session_key"]
 
   defp guarded(id, key, act, turn) do
     turn.()
@@ -66,25 +72,28 @@ defmodule Oneiroi.Sunna.WorkWorker do
       )
 
   @doc "Enqueues turn `n` of a house queue activity's run (sunna#86)."
-  def enqueue_activity(resident_id, key, %{household: h, task: task, act: act}, n),
-    do: activity_job(resident_id, key, h, task, act, n)
+  def enqueue_activity(resident_id, run_id, %{household: h, task: task, act: act}, n),
+    do: activity_job(resident_id, run_id, h, task, act, n)
 
   @doc "Enqueues an activity run's closing turn."
-  def enqueue_activity_wrap(resident_id, key, h, task, act),
-    do: activity_job(resident_id, key, h, task, act, "wrap")
+  def enqueue_activity_wrap(resident_id, run_id, h, task, act),
+    do: activity_job(resident_id, run_id, h, task, act, "wrap")
 
-  defp activity_job(resident_id, key, h, task, act, turn) do
+  defp activity_job(resident_id, run_id, h, task, act, turn) do
     Jobs.enqueue(
       __MODULE__,
       %{
         "resident_id" => resident_id,
-        "session_key" => key,
+        "run_id" => run_id,
+        # The conversation the turn goes to, read once here, for the
+        # operator's reading of the job; the run is named by its id.
+        "session_key" => WorkLoop.conversation_of(resident_id, run_id),
         "household" => h,
         "task" => task,
         "act" => act,
         "turn" => turn
       },
-      unique: [period: :infinity, keys: [:session_key, :turn]]
+      unique: [period: :infinity, keys: [:run_id, :turn]]
     )
   end
 end

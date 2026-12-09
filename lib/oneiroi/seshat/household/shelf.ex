@@ -37,9 +37,10 @@ defmodule Oneiroi.Seshat.Household.Shelf do
           do: Map.new(Gaia.household_contract(household_id).ballots, &{&1.thread, &1}),
           else: %{}
 
+      # The house's threads alone (seshat#128): a task's are Work's.
       threads =
         view
-        |> Files.thread_ids()
+        |> Files.house_thread_ids()
         |> Enum.map(&Files.thread_summary(view, &1, ballots))
         |> Enum.filter(&Reading.visible?(actor, w, &1.ids))
         # Last updated first (the witness, 2026-11-19: "sort by last

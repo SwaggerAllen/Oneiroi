@@ -374,6 +374,11 @@ defmodule Oneiroi.Gaia.Accounts do
   def witnessed_residents(account_id),
     do: Scope.account(account_id, fn -> Store.witnessed(account_id) end)
 
+  @doc false
+  # Each with when its witnessing began (`Store.witnessed_since/1`).
+  def witnessed_since(account_id),
+    do: Scope.account(account_id, fn -> Store.witnessed_since(account_id) end)
+
   @doc "The sha256 of a raw secret, hex; what the store holds."
   @spec hash(String.t()) :: String.t()
   def hash(raw), do: :crypto.hash(:sha256, raw) |> Base.encode16(case: :lower)
