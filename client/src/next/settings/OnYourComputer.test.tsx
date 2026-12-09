@@ -47,6 +47,19 @@ describe('on your computer (dioscuri#8, dioscuri#13)', () => {
     expect(command).not.toContain('tok-123');
   });
 
+  it("makes the coding agent its own token, coding-agent as brain, and gives the coder's command (dioscuri#15)", async () => {
+    vi.spyOn(api, 'adapters').mockResolvedValue([]);
+    const register = vi.spyOn(api, 'registerAdapter').mockResolvedValue({ adapter: 'coding-agent', role: 'brain', token: 'tok-code' });
+    card('wren', 'r9');
+    const coder = await screen.findByRole('region', { name: 'Coding agent' });
+    fireEvent.click(within(coder).getByRole('button', { name: 'Set up the coding agent' }));
+    await waitFor(() => expect(register).toHaveBeenCalledWith('r9', 'coding-agent', 'brain'));
+    const command = within(coder).getByLabelText('Coding agent command').textContent ?? '';
+    expect(command).toBe(`bash <(curl -fsSL ${window.location.origin}/setup.sh) coder --slug wren --resident r9`);
+    expect(command).not.toContain('tok-code');
+    expect(within(coder).getByText(/clone the repositories it works on into its folder/)).toBeTruthy();
+  });
+
   it("makes the runner its own token, of the runner's role, and gives the runner's command (dioscuri#12)", async () => {
     vi.spyOn(api, 'adapters').mockResolvedValue([]);
     const register = vi.spyOn(api, 'registerAdapter').mockResolvedValue({ adapter: 'runner', role: 'runner', token: 'tok-run' });

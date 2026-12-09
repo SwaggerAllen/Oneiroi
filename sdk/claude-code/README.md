@@ -29,9 +29,10 @@ you talk with her.
   unless yours is elsewhere), her resident id (in the address of any of
   her pages), and an adapter token. Register the adapter as her witness
   with `POST /v1/residents/:id/adapters` and
-  `{"adapter": "claude-code", "role": "brain"}` (the client has no screen
-  for it yet); the token is shown once, and registering the same name
-  again rotates it.
+  `{"adapter": "claude-code", "role": "brain"}`; the token is shown once,
+  and registering the same name again rotates it. For a resident's coding
+  agent or writing room, the client's **On your computer** card does all
+  of this for you (below, "A coding agent" and "A writing room").
 
 ## Install and enable it in one folder
 
@@ -185,6 +186,29 @@ directory's `.credentials.json`: the plugin installed, enabled and
 configured under one directory stays apart from the other. Whether the
 macOS Keychain entry is kept apart the same way is not documented and
 not checked.
+
+## A coding agent
+
+A folder where a resident's Claude Code writes code, with her memory
+attached and the shell and files there (dioscuri#15): where the queue's
+implement and transfer steps are done. From the client: Settings →
+Profiles, keys and connections → **On your computer** → **Set up the
+coding agent** shows its token once (adapter `coding-agent`) and one
+command, the same on a Mac or in a WSL2 shell:
+
+```sh
+bash <(curl -fsSL https://oneiroi.onrender.com/setup.sh) coder --slug <her slug> --resident <her id>
+```
+
+Paste the token when it asks. It makes `~/Oneiroi/<slug>-code`
+(`coder.sh` from a checkout does the same), with settings allowing web
+search and fetch and denying nothing, so every command and edit is
+Claude Code's ordinary permission prompt, and a short `CLAUDE.md` for
+code unless the folder has one already. The plugin goes under
+`CLAUDE_CONFIG_DIR=~/.claude-<slug>-code`, apart from her writing room's
+configuration. Sign in there once, clone the repositories it works on
+into the folder (each one's own `CLAUDE.md` governs inside it), then
+start it the way the script prints.
 
 ## A writing room
 
