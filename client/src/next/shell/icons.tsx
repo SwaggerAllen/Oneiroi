@@ -24,6 +24,18 @@ export const SoulIcon = () => (
     <path d="M12 3c3 4 5 6 5 10a5 5 0 0 1-10 0c0-4 2-6 5-10z" {...line} />
   </svg>
 );
+// Work's own tabs (client#33): the backlog as its list, questions as a mark.
+export const BacklogIcon = () => (
+  <svg {...base}>
+    <path d="M5 6h14M5 12h14M5 18h9" {...line} />
+  </svg>
+);
+export const QuestionIcon = () => (
+  <svg {...base}>
+    <circle cx="12" cy="12" r="8.5" {...line} />
+    <path d="M9.6 9.6a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .8-1 1.5v.4M12 17h.01" {...line} />
+  </svg>
+);
 export const SearchIcon = () => (
   <svg {...base} width={20} height={20}>
     <circle cx="11" cy="11" r="6.5" {...line} />

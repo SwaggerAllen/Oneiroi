@@ -372,6 +372,11 @@ defmodule OneiroiWeb.HouseholdController do
              description: "thread (the default) or a household document kind, e.g. design"
            },
            path: %Schema{type: :string, description: "a household document's path, with kind"},
+           task: %Schema{
+             type: :integer,
+             description:
+               "with doc: the house queue task whose work document thread on it this posts in, opened the first time (seshat#129)"
+           },
            ballot: %Schema{
              type: :object,
              description: "bundle, term_days and note: opens a ballot on the thread"
@@ -382,7 +387,7 @@ defmodule OneiroiWeb.HouseholdController do
   )
 
   def post(conn, params) do
-    attrs = Map.take(params, ~w(title content kind path ballot mode owner doc))
+    attrs = Map.take(params, ~w(title content kind path ballot mode owner doc task))
 
     case Seshat.household_post(actor(conn), attrs) do
       {:ok, posted} -> conn |> put_status(201) |> json(posted)
@@ -473,6 +478,45 @@ defmodule OneiroiWeb.HouseholdController do
     case Seshat.household_reply(actor(conn), to_string(params["thread"] || ""), attrs) do
       {:ok, reply} -> conn |> put_status(201) |> json(reply)
       {:error, e} -> error(conn, 422, e)
+    end
+  end
+
+  operation(:work_threads,
+    summary:
+      "Work's threads (seshat#128, #129): each house queue task with its one thread and its work document threads, their replies, last post and unread for this witness; by task, project, member (who) and unread=1",
+    parameters: [
+      task: [in: :query, type: :integer],
+      project: [in: :query, type: :string],
+      who: [in: :query, type: :string],
+      unread: [in: :query, type: :string]
+    ],
+    responses: [
+      ok:
+        {"the tasks and their threads", "application/json",
+         %OpenApiSpex.Reference{"$ref": "#/components/schemas/WorkThreads"}}
+    ]
+  )
+
+  def work_threads(conn, params) do
+    filter = %{
+      task: positive(params["task"]),
+      project: params["project"],
+      who: params["who"],
+      unread: params["unread"] in ["1", "true"]
+    }
+
+    case Seshat.household_work_threads(actor(conn), filter) do
+      {:ok, threads} -> json(conn, threads)
+      {:error, e} -> error(conn, 404, e)
+    end
+  end
+
+  defp positive(nil), do: nil
+
+  defp positive(n) do
+    case Integer.parse(to_string(n)) do
+      {n, ""} when n > 0 -> n
+      _other -> nil
     end
   end
 

@@ -291,3 +291,21 @@ export const runnerAway = style({
   color: vars.color.textMuted,
   font: `400 13px/1.4 ${font.ui}`,
 });
+
+/** Her reply that is also in a thread (kumbukumbu#146): one read line, opening in full. */
+export const threadReply = style({
+  alignSelf: 'flex-start',
+  maxWidth: '100%',
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 6,
+});
+
+export const threadReplySummary = style({
+  cursor: 'pointer',
+  font: `500 12px ${font.ui}`,
+  color: vars.color.textFaint,
+  whiteSpace: 'nowrap',
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+});

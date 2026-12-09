@@ -45,6 +45,9 @@ defmodule Oneiroi.Brain.NeedsYou do
     Oneiroi.Brain.NeedsYou.Remote,
     # The house queue's activities waiting on him (sunna#80).
     Oneiroi.Brain.NeedsYou.Queue,
+    # A post or platform line on a task he can act on now (sunna#189,
+    # #190): pushed, never counted (brain#174).
+    Oneiroi.Brain.NeedsYou.TaskPosts,
     # Her work line rested by a stopped run (sunna#109).
     Oneiroi.Brain.NeedsYou.WorkStopped,
     # Her runner away, at its limit, or unable to run her model (brain#158).

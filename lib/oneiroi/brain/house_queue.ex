@@ -331,7 +331,10 @@ defmodule Oneiroi.Brain.HouseQueue do
   leaves the activity where it was.
   """
   def promote(%Actor{kind: :resident} = actor, path, household_id, task, act, attrs) do
-    with {:ok, p} <- promote_into(space(household_id), actor, path, attrs) do
+    # The promote is the task's step: its copy's thread is the task's work
+    # document thread (seshat#129; the witness's answer to queue question
+    # 50.19).
+    with {:ok, p} <- promote_into(space(household_id), actor, path, Map.put(attrs, "task", task)) do
       pin = p.source |> String.split("@") |> List.last()
       finish = fn -> finish_promoted(household_id, task, act, pin, p.path, actor) end
 

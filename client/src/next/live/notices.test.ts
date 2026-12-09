@@ -70,4 +70,16 @@ describe('notices', () => {
       ['household', 'activity'],
     ]);
   });
+
+  // Work's tabs (client#33 to #36): pushed, never polled.
+  it("reads Work's Chat and unread again on a thread written, and its Questions, Records and task counts on a queue notice", () => {
+    const covers = (keys: unknown[][], key: unknown[]) => keys.some((k) => k.every((x, i) => x === key[i]));
+    const thread = houseKeys(n('threads-h1'));
+    expect(covers(thread, ['household', 'work', 'threads', {}])).toBe(true);
+    expect(covers(thread, unreadKey())).toBe(true);
+    expect(covers(thread, ['household', 'queue', 'task', 1])).toBe(true);
+    const queue = houseKeys(n('queue-h1'));
+    for (const key of [['household', 'queue', 'questions'], ['household', 'queue', 'records'], ['household', 'queue', 'task', 1]]) expect(covers(queue, key)).toBe(true);
+  });
 });
+

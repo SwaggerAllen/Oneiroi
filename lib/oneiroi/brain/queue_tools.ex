@@ -508,7 +508,13 @@ defmodule Oneiroi.Brain.QueueTools do
     [
       section("Waiting on you", ready, &card_line(&1, names, h)),
       section("Ready, not scheduled", Map.get(w, :not_scheduled, []), &card_line(&1, names, h)),
-      section("Yours, not ready yet", later, &card_line(&1, names, h)),
+      # sunna#191's later group holds a review waiting on its merge,
+      # which the old ready list still shows: shown once, there.
+      section(
+        "Yours, not ready yet",
+        Enum.reject(later, fn c -> Enum.any?(ready, &(&1.act == c.act)) end),
+        &card_line(&1, names, h)
+      ),
       section("Tasks you own", owned, fn %{task: t, next: next} ->
         "##{t.number} #{t.title} (#{t.project}): next #{next_text(next, names)}"
       end)

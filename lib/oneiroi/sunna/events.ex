@@ -330,6 +330,20 @@ defmodule Oneiroi.Sunna.Events do
     use Oneiroi.Event, version: 1, fields: [:id, :run_id]
   end
 
+  defmodule WorkSessionOpened do
+    # Her one work session for a task of her household's queue (sunna#188),
+    # opened at her first step on it: `session_key` is the conversation
+    # every run of hers on the task runs in; `space` the queue's key and
+    # `task` its number; `act` the step that opened it.
+    use Oneiroi.Event, version: 1, fields: [:id, :session_key, :space, :task, :act]
+  end
+
+  defmodule WorkSessionReleased do
+    # Her task session ended at the task's close (sunna#188): `reason` is
+    # how the task closed, `complete`, `dropped` or `archived`.
+    use Oneiroi.Event, version: 1, fields: [:id, :session_key, :space, :task, :reason]
+  end
+
   defmodule WorkParallelSet do
     # How many of her activities her line runs at once, N (sunna#162): the
     # witness's, with a note; 1 until he sets it.

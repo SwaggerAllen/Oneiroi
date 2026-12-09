@@ -405,7 +405,8 @@ defmodule Oneiroi.Sunna.QueueReads do
   One task as its page reads it (§2.4): the task, its layers of
   activities in order, its history oldest first, its closed line
   (sunna#147, nil while open), what it waits on and the tasks waiting on
-  it (sunna#144). Nil when none.
+  it (sunna#144), and how many of its questions are open (client#36).
+  Nil when none.
   """
   def task(household_id, number) do
     Scope.platform(fn ->
@@ -450,7 +451,11 @@ defmodule Oneiroi.Sunna.QueueReads do
             waivers: waivers(history),
             closed: closed_line(task, history),
             waits_on: Map.get(task_waits(household_id, [number]), number, []),
-            waiting_tasks: waiting_tasks
+            waiting_tasks: waiting_tasks,
+            # The task's open questions (client#36): asked and not yet
+            # answered, ready or taken.
+            open_questions:
+              Enum.count(acts, &(&1.type == "question" and &1.view in ["ready", "active"]))
           }
       end
     end)
@@ -542,11 +547,14 @@ defmodule Oneiroi.Sunna.QueueReads do
   @doc """
   The activities matching a filter (§2.1): `who` an assignee, "anyone" or
   "unknown"; `views` a list of views (ready, waiting, active, blocked,
-  failed, done, skipped); `project` a slug. Each with its task's title,
-  project and number, grouped by task, layer and position (a list grouped
-  by task makes no claim of order); each carrying its place in the one
-  order and the words for it (sunna#143), what its task waits on
-  (sunna#144), when it was taken (sunna#148) and its holder's line.
+  failed, done, skipped); `project` a slug; `type` an activity type and
+  `task` a task's number (client#34's Questions: `type: "question"`).
+  Each with its task's title, project and number, grouped by task, layer
+  and position (a list grouped by task makes no claim of order), except
+  a list of questions alone, oldest ready first (client#34); each
+  carrying its place in the one order and the words for it (sunna#143),
+  what its task waits on (sunna#144), when it was taken (sunna#148), when
+  a question was answered and its holder's line.
   """
   def activities(household_id, filter \\ %{}) do
     Scope.platform(fn ->
@@ -564,6 +572,8 @@ defmodule Oneiroi.Sunna.QueueReads do
         |> by_who(filter[:who])
         |> by_views(filter[:views])
         |> by_project(filter[:project])
+        |> by_type(filter[:type])
+        |> by_task(filter[:task])
 
       rows = Repo.all(query)
       lines = lines(rows)
@@ -571,14 +581,42 @@ defmodule Oneiroi.Sunna.QueueReads do
       places = places(household_id)
       waits = if tasks == [], do: %{}, else: task_waits(household_id, tasks)
       taken = taken_at(household_id, tasks)
+      answered = answered_at(household_id, rows)
 
-      Enum.map(rows, fn {a, t} ->
+      rows
+      |> Enum.map(fn {a, t} ->
         a
         |> card(t, Map.get(waits, a.task, []), taken[a.act_id])
+        |> Map.put(:answered_at, answered[a.act_id])
         |> Map.put(:line, line_of(a, lines))
         |> placed(places)
       end)
+      |> oldest_first(filter[:type])
     end)
+  end
+
+  # Questions are listed oldest first (client#34): the longest open
+  # leads; one never ready, last.
+  defp oldest_first(cards, "question"), do: Enum.sort_by(cards, &{ready_key(&1.ready_at), &1.act})
+  defp oldest_first(cards, _type), do: cards
+
+  # When each answered question was answered (client#34): its latest
+  # finish, the answer (sunna#157). Nil for any other card.
+  defp answered_at(household_id, rows) do
+    done = for {%{type: "question", status: "done"} = a, _t} <- rows, do: a.act_id
+
+    if done == [] do
+      %{}
+    else
+      Repo.all(
+        from(h in S.History,
+          where: h.household_id == ^household_id and h.act_id in ^done and h.what == "done",
+          order_by: [h.at, h.id],
+          select: {h.act_id, h.at}
+        )
+      )
+      |> Map.new()
+    end
   end
 
   defp by_who(query, nil), do: query
@@ -593,6 +631,12 @@ defmodule Oneiroi.Sunna.QueueReads do
 
   defp by_project(query, nil), do: query
   defp by_project(query, slug), do: from([_a, t] in query, where: t.project == ^slug)
+
+  defp by_type(query, nil), do: query
+  defp by_type(query, type), do: from([a, _t] in query, where: a.type == ^type)
+
+  defp by_task(query, n) when is_integer(n), do: from([a, _t] in query, where: a.task == ^n)
+  defp by_task(query, _any), do: query
 
   # ---- the one order (sunna#143) ----
 
@@ -696,26 +740,98 @@ defmodule Oneiroi.Sunna.QueueReads do
   end
 
   @doc """
-  **Waiting on me** (§2.2): the viewer's ready and active activities in
-  the one order (sunna#143), reviews among them; then the ready ones whose
-  backlog entry is closed, not scheduled; and, collapsed below, the
-  viewer's not ready (later layer, its task waiting on another, blocked or
-  failed), and the tasks the viewer owns with their next action.
+  **Waiting on me** (§2.2, sunna#191): `now`, what needs the member's
+  decision or action now (`waiting_now/2`), and `later`, what will come
+  to them later (`waiting_later/2`), each `until` what opens it; and,
+  kept for the screens still reading them, the member's own ready and
+  active activities in the one order (sunna#143), the ready ones whose
+  backlog entry is closed, not scheduled, and the tasks the member owns
+  with their next action.
   """
   def waiting_on(household_id, who) do
     mine = activities(household_id, %{who: who})
     order = queue_order(mine)
-
-    later =
-      Enum.filter(mine, &(&1.view in ["waiting", "blocked", "failed"])) ++ order.waiting
 
     owned =
       for t <- tasks(household_id), t.status == "open", t.owner == who do
         %{task: t, next: next_action(household_id, t)}
       end
 
-    %{ready: order.scheduled, not_scheduled: order.not_scheduled, later: later, owned: owned}
+    %{
+      now: waiting_now(household_id, who),
+      later: waiting_later(household_id, who),
+      ready: order.scheduled,
+      not_scheduled: order.not_scheduled,
+      owned: owned
+    }
   end
+
+  @doc """
+  What needs a member's decision or action now (sunna#191's first group),
+  the one group counted as waiting on them: the open questions they
+  answer and the activities they hold, ready or active in an open layer,
+  in the one order (sunna#143). A resident's Claude Code's count as hers.
+  Left to `waiting_later/2`: a ready step of a task waiting on another
+  (sunna#144), and an approved review waiting on its pull request's merge
+  or a release on main, neither of which can be decided or done now.
+  """
+  def waiting_now(household_id, who) do
+    order =
+      household_id
+      |> activities(%{who: holders(who), views: ["ready", "active"]})
+      |> Enum.filter(&now?/1)
+      |> queue_order()
+
+    order.scheduled ++ order.not_scheduled
+  end
+
+  @doc """
+  What will come to a member later (sunna#191's second group), never
+  counted: their activities in later layers, those of a task waiting on
+  another (sunna#144), and (a reading) the blocked and failed ones and
+  those waiting on a merge or a release; each with `until`, the words
+  for what has to open or end first. A resident's Claude Code's count as
+  hers. Never in `waiting_now/2` too.
+  """
+  def waiting_later(household_id, who) do
+    for c <- activities(household_id, %{who: holders(who)}),
+        c.view in ["ready", "active", "waiting", "blocked", "failed"],
+        not now?(c),
+        do: Map.put(c, :until, until(c))
+  end
+
+  @doc "Whether a card is in sunna#191's first group: the one test the waiting view, the bell and a post's wake all read."
+  def now?(%{awaiting_merge: true}), do: false
+  def now?(%{awaiting_release: true}), do: false
+  def now?(%{view: "ready", task_waits: [_ | _]}), do: false
+  def now?(%{view: view}), do: view in ["ready", "active"]
+
+  defp until(%{task_waits: [_ | _] = on, view: view}) when view in ["ready", "waiting"],
+    do: Enum.map_join(on, " and ", &"task ##{&1.number} is complete") <> " (sunna#144)"
+
+  defp until(%{view: "waiting", task: n, layer: l}), do: "task ##{n}'s layer #{l + 1} opens"
+  defp until(%{awaiting_merge: true}), do: "its pull request merges"
+  defp until(%{awaiting_release: true}), do: "its release reaches main"
+  defp until(%{view: "blocked", reason: r}), do: "it is unblocked: #{r || "blocked"}"
+  defp until(%{view: "failed", reason: r}), do: "it is reopened after failing: #{r || "failed"}"
+  defp until(%{view: view}), do: view
+
+  @doc """
+  The assignees that are a member's work (sunna#188, #191): a resident's
+  own and her Claude Code's, a witness's own.
+  """
+  def holders(who) do
+    case Assignee.parse(who) do
+      {:ok, %{kind: kind, id: id}} when kind in [:resident, :claude_code] ->
+        [Assignee.print(Assignee.resident(id)), Assignee.print(Assignee.claude_code(id))]
+
+      _other ->
+        [who]
+    end
+  end
+
+  @doc "The member an assignee's work is (sunna#191): a resident's Claude Code is her."
+  def member_of(assignee), do: Assignee.claude_code_of(assignee) || assignee
 
   @doc "A task's next action: the first ready or active activity of its open layer, with whose it is; nil when none."
   def next_action(household_id, %S.Task{} = t) do

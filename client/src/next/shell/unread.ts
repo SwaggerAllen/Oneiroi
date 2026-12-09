@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../api/client';
-import { HOUSE_SUBJECT } from '../state/resident';
+import { HOUSE_SUBJECT, WORK_SUBJECT } from '../state/resident';
 import { PUSHED_FALLBACK_MS } from '../live/notices';
 import { unreadKey } from '../state/keys';
 
@@ -14,6 +14,8 @@ export function useUnread() {
   const counts: Record<string, number> = {};
   for (const r of q.data?.residents ?? []) counts[r.id] = r.count;
   if (q.data?.house) counts[HOUSE_SUBJECT] = q.data.house.count;
+  // Work's own (client#34): its task threads' unread, a subject apart from the house's.
+  if (q.data?.work) counts[WORK_SUBJECT] = q.data.work.count;
   return counts;
 }
 
