@@ -80,3 +80,11 @@ export const SealedCard: CardStory = {
     return { thread: mailThreads(sealed)[0], all: sealed, open: true };
   })(),
 };
+// A late answer to an ended run, once its notice has reported it (kumbukumbu#144): closed, with her list's words.
+export const NoticedCard: CardStory = {
+  render: (a) => <MailThreadCard {...a} />,
+  args: (() => {
+    const noticed = [letter(8, null, 'platform', 'The oracle’s answer, after the run had ended.', { from: 'Oracle', to: '#37 a task · 37.8', origin_words: 'the platform', noticed_as: 12, read_by: ['Oneiroi chat'] })];
+    return { thread: mailThreads(noticed)[0], all: noticed, open: true };
+  })(),
+};

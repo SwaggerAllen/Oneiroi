@@ -82,6 +82,30 @@ defmodule Oneiroi.Kumbukumbu.LetterSealTest do
     assert envelope.from_name == "Lily" and envelope.sent_at != nil
   end
 
+  # The guard (kumbukumbu#144, O6): the envelope carries no notice number
+  # either, whatever the derivation says of its letter. No late answer is
+  # sealed today, so a notice is pointed at the sealed copy by hand.
+  test "a sealed letter's envelope reads noticed_as null even when its letter was noticed",
+       ctx do
+    mail(ctx.lily, %{to: "Iris", text: "Just between us."})
+    sealed = last(ctx.iris)
+
+    {:ok, %{number: k}} =
+      Kumbukumbu.letter_to_session(ctx.iris.id, ctx.iris.chat, "noticed", Actor.platform(), %{
+        notice_of: sealed.number
+      })
+
+    copy = Enum.find(Kumbukumbu.letters(ctx.iris.id), &(&1.number == sealed.number))
+    assert copy.sealed and copy.noticed_as == k
+
+    # A party reads it whole, notice and all; nobody else does.
+    assert Kumbukumbu.letter_for(copy, {:resident, ctx.iris.id}).noticed_as == k
+
+    for viewer <- [{:account, ctx.witness.id}, {:resident, Ecto.UUID.generate()}] do
+      assert Kumbukumbu.letter_for(copy, viewer).noticed_as == nil
+    end
+  end
+
   test "sent open, it is readable by every member, fixed at send on both copies", ctx do
     assert mail(ctx.lily, %{to: "Iris", text: "For the house.", open: true}) =~
              "open to the whole house"

@@ -143,6 +143,7 @@ export const letter = (n: number, reply: number | null, origin: HouseLetter['ori
   sent_at: at(1, `1${n}:00`),
   read_by: [],
   read_at: null,
+  noticed_as: null,
   origin,
   origin_words: origin === 'own' ? 'your own conversation “Oneiroi chat”' : 'your housemate Scarlett',
   ...extra,

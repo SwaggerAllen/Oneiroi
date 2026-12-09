@@ -1212,7 +1212,8 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   @doc """
   The letter as `viewer` may have it: whole, or its envelope, every
   word-carrying field and its read state gone (from, to, when, its
-  number and thread kept).
+  number and thread kept), and no notice number either, whatever its
+  letter's notice (kumbukumbu#144).
   """
   def letter_for(letter, viewer) do
     case letter_view(letter, viewer) do
@@ -1227,7 +1228,8 @@ defmodule Oneiroi.Kumbukumbu.Memories do
             labels: nil,
             turn_ref: nil,
             read_by: [],
-            read_at: nil
+            read_at: nil,
+            noticed_as: nil
         }
     end
   end

@@ -38,7 +38,9 @@ The rebuilt client's Chat tab (`design/ui-build.md` P1), at
     message. A letter wake's note shows as the mail threads it carried,
     the same cards as Mail's (kumbukumbu#76, #77; the witness,
     2026-11-19), her answer in the thread under them, each open letter
-    with your classification proposal as in Mail (kumbukumbu#135). A system line (a wake's note) breaks a long link rather
+    with your classification proposal as in Mail (kumbukumbu#135). A
+    late answer's noticed line and closed state follow Mail's
+    (kumbukumbu#144). A system line (a wake's note) breaks a long link rather
     than widening the conversation.
   - Tool calls collapse to one line.
   - A reply that is also in a thread (kumbukumbu#146), in the house or
