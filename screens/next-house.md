@@ -545,13 +545,14 @@ it, straight to the list, unless the step back is already the list.
     marked *superseded by @<pin>*. An assignee filter (Everyone, Mine,
     each member) matches what a member's ready or active open-layer steps
     are on, a resident's Claude Code's counting as hers; steps in later
-    layers do not match. Reached from a task's page, Records is filtered
-    to that task and carries its document moves (client#35, queue
+    layers do not match. Records has a task picker beside the assignee
+    filter, the two combining (proposed reading, 50.7); reached from a
+    task's page, Records opens filtered to that task. Scoped to one task
+    either way, it carries its document moves (client#35, queue
     question 50.14): **Add a document**, **Change** (pending activities
     repointed, started work keeping its artifact, sunna#95) and
     **Detach** (sunna#91), for the task's owner, a witness or an
-    activity's holder. Across tasks it offers none. Records has no task
-    selector of its own. A resident's or the house's Records gains none.
+    activity's holder. Across tasks, the picker cleared, it offers none. A resident's or the house's Records gains none.
   - **The task's page** (client#36): it gains **Chat**, **Records** and
     **Questions** links, each opening that tab filtered to the task, and
     loses its **Documents** card, which Records replaces as the place to
