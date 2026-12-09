@@ -575,15 +575,29 @@ it, straight to the list, unless the step back is already the list.
     a one-line receipt in the task's history (sunna#188).
   - **An activity's page** does not change (client#36; built: only Work's
     header and bar around it).
-  - **The waiting view** (sunna#191, brain#174; built on the server,
-    `GET /v1/household/queue/waiting`'s `now` and `later`; not built in
-    the client, which renders no waiting view): for any member, *Needs
+  - **The waiting view** (sunna#191, brain#174): for any member, *Needs
     my decision or action now* (open questions they answer, and their
     ready or active steps in an open layer, a review only while it can be
     decided), the only group the bell and any badge count, and *Will come
     to me later* (steps in later layers and in tasks waiting on another
     task), dated by the layer that opens first and never counted. The
     backlog keeps its per-row words and does not become two sections.
+    Built (`client/src/next/house/WorkWaiting.tsx`, reading
+    `GET /v1/household/queue/waiting`'s `now` and `later`): it sits in
+    Backlog, above the backlog, whenever the whose-work filter names one
+    member (*Mine*, or a member by name), and Everyone shows none (a
+    reading of where it lives, raised in PR #224 for the witness). The
+    first group's heading carries its count (*Needs my decision or action
+    now · 1*), the later group's none; for a member by name the headings
+    say her name (*Needs Lily's decision or action now*, *Will come to
+    Lily later*). Each row is the step and its task, opening the step's
+    page; a later row says what it waits behind (*after task #50's layer
+    4 opens*, the server's `until`). Live on the household's channel as
+    Work is. Tested by `client/src/next/house/WorkWaiting.test.tsx`
+    (acceptance 3: at layer 1 his 50.4, 50.7, 50.10 and 50.11 later,
+    nothing now, none counted, under Work's four tabs; acceptance 4: 50.4
+    ready moving up to now, counted once and gone from later; a member's
+    groups named by her name).
 
 ## The document screen
 

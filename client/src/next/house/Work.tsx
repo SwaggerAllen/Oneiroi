@@ -15,6 +15,7 @@ import { TemplateActivity, TemplateEditor } from './TemplateEditor';
 import { WorkChat } from './WorkChat';
 import { WorkQuestions } from './WorkQuestions';
 import { WorkRecords } from './WorkRecords';
+import { WorkWaiting } from './WorkWaiting';
 import * as w from './work.css';
 import { queueApi, queueKey, QueueSpaceContext, useQueueSpace } from './queueSpace';
 import { HOUSE_SPACE, useWorkspaceLive, type Space } from './space';
@@ -141,6 +142,8 @@ function TaskList({ overview: q, names }: { overview: QueueOverview; names: Name
       <QueueSwitch overview={q} />
       {space.kind === 'house' && q.parallel && <HouseholdRuns key={String(q.parallel.m)} householdId={q.household_id} parallel={q.parallel} witness={q.me.startsWith('witness:')} />}
       {whose.startsWith('resident:') && <LineStatus residentId={whose.slice('resident:'.length)} name={nameOf(names, whose)} witness={q.me.startsWith('witness:')} />}
+      {/* Work's waiting view (sunna#191) for one member, in Backlog by its whose-work filter: a reading (PR #224). */}
+      {space.kind === 'house' && whose !== 'all' && <WorkWaiting overview={q} names={names} who={whose} />}
       {cards.isPending && <p className={css.note}>Reading…</p>}
       {cards.data && <Backlog overview={q} names={names} cards={cards.data} whose={whose} project={project} />}
       <Templates overview={q} />

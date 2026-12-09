@@ -23,6 +23,7 @@ import type {
   QueueSpec,
   QueueTaskPage,
   QueueRecords,
+  QueueWaiting,
   WorkThreads,
   Ask,
   WorkLine,
@@ -674,6 +675,8 @@ export function queueRoutes(base: string) {
       return call<QuestionCard[]>('GET', `${base}/activities?${q.toString()}`);
     },
     queueTask: (n: number) => call<QueueTaskPage>('GET', `${base}/tasks/${n}`),
+    /** Work's waiting view (sunna#191): what needs `who` now, the only group counted, and what comes to them later, each with its `until`. The house's queue alone. */
+    queueWaiting: (who: string) => call<QueueWaiting>('GET', `${base}/waiting?${new URLSearchParams({ who }).toString()}`),
     /** Work's Records (client#35): each task's records by slot, for one task and one member's steps when given; the two combine. */
     queueRecords: (filter: { task?: number | null; who?: string | null } = {}) => {
       const q = new URLSearchParams();

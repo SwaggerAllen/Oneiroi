@@ -434,6 +434,15 @@ export const queueApi: ApiMocks = {
   queue: overview,
   queueActivities: (filter) => (filter.type === 'question' ? questions.filter((q) => (filter.view ?? []).includes(q.view) && (!filter.task || q.task === filter.task)) : cards),
   queueBacklog: backlog,
+  // Work's waiting view (sunna#191): a member's ready and active steps now; their waiting ones later.
+  queueWaiting: (who: string) => ({
+    who,
+    now: cards.filter((c) => c.assignee === who && (c.view === 'ready' || c.view === 'active')),
+    later: cards.filter((c) => c.assignee === who && c.view === 'waiting').map((c) => ({ ...c, until: `task #${c.task}'s layer ${c.layer + 1} opens` })),
+    ready: [],
+    not_scheduled: [],
+    owned: [],
+  }),
   queueTask: taskPageCounted,
   queueRecords: (filter) => (filter?.task && filter.task !== 1 ? { tasks: [] } : records),
   householdWorkThreads: (filter) => ({ tasks: workThreads.tasks.filter((t) => (!filter?.task || t.number === filter.task) && (!filter?.unread || t.thread.unread + t.doc_threads.reduce((n, d) => n + d.unread, 0) > 0)) }),
