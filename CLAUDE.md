@@ -63,7 +63,12 @@ building:
   and the task's owner when different. Ask it as a question activity
   beside the asking step (`queue_question`, sunna#157): it wakes the
   answerer and never blocks the step, and the answer comes back to the
-  step's holder and onto its record. Where a question cannot be added, a
+  step's holder and onto its record. (Proposed by sunna#197, not built:
+  a question is its own object on the asking step, cited `<step>/q<n>`,
+  asked with `queue_question` naming the answerer, the decision and a
+  required lean, and answered by its answerer with `queue_answer` alone;
+  the step's work goes on, and its close waits for its own open
+  questions.) Where a question cannot be added, a
   block alone wakes nobody, so take all three actions: block with that
   reason, post the question in the document's thread, and send the
   answerer a direct letter with the full question and the task and

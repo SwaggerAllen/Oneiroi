@@ -575,6 +575,23 @@ it, straight to the list, unless the step back is already the list.
     a one-line receipt in the task's history (sunna#188).
   - **An activity's page** does not change (client#36; built: only Work's
     header and bar around it).
+  - **Questions as their own object** (proposed, sunna#197, not built).
+    A question shows beside its asking step on the task page and the
+    activity page, by its citation (`50.8/q1`), never as a row in the
+    layers; a step removed with closed questions keeps them under its
+    id, marked removed. Asking needs the decision and a lean (what the
+    decision will be if nobody answers) and offers the answerer as
+    today. A question's page carries its asker, answerer, decision,
+    lean, subject and discussion links where given, status and answer;
+    its answerer answers in its box (`queue_answer`), and More moves
+    offers no Finish, Skip, Reopen or Own layer for it; its asker, the
+    task's owner or a witness may withdraw it with a note or supersede
+    it with a new question. A step with an open question of its own
+    shows its Finish, Skip and decision controls disabled, naming the
+    question. **Questions** lists questions as such, filterable by
+    answerer, task and status (open, answered, withdrawn, superseded),
+    and no question as skipped. History lines name a question by its
+    citation; their words are the build's.
   - **The waiting view** (sunna#191, brain#174): for any member, *Needs
     my decision or action now* (open questions they answer, and their
     ready or active steps in an open layer, a review only while it can be
