@@ -227,6 +227,10 @@ defmodule Oneiroi.Sunna.Errors do
        remedy: "name a different task, or leave the task unwaiting"},
       {:sunna_queue_not_waiting, "the task does not wait on that task",
        remedy: "read the task: its head names what it waits on"},
+      {:sunna_queue_command_refused,
+       "the house queue's command was refused before the queue read it: a decision's note, an actor or an instant was missing, or a name was too long",
+       remedy:
+         "send it again with what is named; nothing was recorded, and the same call is refused the same way"},
       {:sunna_queue_dispatch_failed, "the house queue's command was not recorded",
        remedy: "try again; a repeat is a fault to report"},
       {:sunna_dispatch_failed, "the schedule's command was not recorded on its stream",

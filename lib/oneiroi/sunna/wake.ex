@@ -122,7 +122,15 @@ defmodule Oneiroi.Sunna.Wake do
               text :: String.t()
             ) :: [map()]
 
+  @doc """
+  Whether a turn runs or waits in a session now (sunna#193): a work
+  turn that outlasted its wait runs on, and the next waits for it. An
+  implementation without it is never asked.
+  """
+  @callback session_working?(resident_id :: String.t(), session_key :: String.t()) :: boolean()
+
   @optional_callbacks wake_for: 5,
+                      session_working?: 2,
                       written_labels: 4,
                       promote_activity: 4,
                       backfill_left: 2,
