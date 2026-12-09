@@ -183,27 +183,34 @@ defmodule Oneiroi.Sunna.WorkLoop do
           not still_hers?(resident_id, h, task, act) ->
             activity_close(resident_id, run_id, act, {:ok, :recorded})
 
-          run.held_turn == "wrap" ->
-            worker().enqueue_activity_wrap(resident_id, run_id, h, task, act)
-
-          is_binary(run.held_turn) ->
-            worker().enqueue_activity(
-              resident_id,
-              run_id,
-              %{household: h, task: task, act: act},
-              String.to_integer(run.held_turn)
-            )
-
-          # No turn held: its turn in flight has not finished, and its
-          # carry-on queues the next itself.
-          true ->
+          # No turn held, or only one an earlier resume took up: its turn
+          # in flight has not finished, and its carry-on queues the next.
+          not held_step?(run) ->
             :ok
+
+          true ->
+            worker().enqueue_held(resident_id, run_id, run, held_step(run.held_turn))
         end
 
       _gone ->
         :ok
     end
   end
+
+  # Whether the run's held turn is still to be taken: a later turn than
+  # the last it began, or its closing turn not begun. A hold stays on the
+  # run after the resume that took it up, and is spent once that turn
+  # begins.
+  defp held_step?(%{held_turn: nil}), do: false
+  defp held_step?(%{turn: "wrap"}), do: false
+  defp held_step?(%{held_turn: "wrap"}), do: true
+  defp held_step?(%{turn: nil}), do: true
+
+  defp held_step?(%{held_turn: held, turn: turned}),
+    do: String.to_integer(held) > String.to_integer(turned)
+
+  defp held_step("wrap"), do: "wrap"
+  defp held_step(turn), do: String.to_integer(turn)
 
   @doc """
   Takes up every resident line a stopped run rested among `members`
