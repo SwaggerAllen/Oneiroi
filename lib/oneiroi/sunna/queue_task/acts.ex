@@ -267,6 +267,9 @@ defmodule Oneiroi.Sunna.QueueTask.Acts do
         do: id
   end
 
+  # A finished question has not moved past (sunna#195): it refuses
+  # neither a reopen (#132) nor an own-layer move (#131).
+  defp past?(%{type: "question"}), do: false
   defp past?(a), do: a.status in ~w(done skipped) or Map.get(a, :awaiting_merge) == true
 
   @doc "The words a refusal says of what moved past."
