@@ -29,7 +29,7 @@ defmodule Oneiroi.Sunna.QueueGraph do
   those questions is answered, withdrawn or superseded.
 
   **Waiting across tasks** is a whole task's, on another task's
-  completion (sunna#144): a task's `waits_on` lists the tasks it waits
+  completion or its release reached (sunna#144, #208): a task's `waits_on` lists the tasks it waits
   on. A wait that would make a task wait on itself, directly or through
   any chain (a→b→c→a), is refused, and so is one naming a task that
   doesn't exist. Blocks recorded before sunna#145 may name a task; none
@@ -150,6 +150,9 @@ defmodule Oneiroi.Sunna.QueueGraph do
 
   def wait_cleared_words(on, task, "done"),
     do: "Task ##{on} is complete (done), so task ##{task} no longer waits on it."
+
+  def wait_cleared_words(on, task, "release"),
+    do: "Task ##{on} has reached its release, so task ##{task} no longer waits on it."
 
   def wait_cleared_words(on, task, _removed),
     do: "Task ##{task} no longer waits on task ##{on}."

@@ -60,7 +60,8 @@ defmodule Oneiroi.Sunna.QueueTask.Waits do
   # still waits on that task, whatever has become of the task since, so
   # a clearing asked twice, or for a task closed meanwhile, writes
   # nothing rather than failing.
-  def execute(%{} = s, %C.ClearTaskWait{how: how} = c) when how in ["done", "dropped"] do
+  def execute(%{} = s, %C.ClearTaskWait{how: how} = c)
+      when how in ["done", "dropped", "release"] do
     case s.tasks[c.task] do
       %{} = task ->
         if c.on in waits_of(task),
