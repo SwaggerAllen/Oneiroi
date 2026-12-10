@@ -322,9 +322,11 @@ on the branch of the task it was found in, or is filed as a task of its
 own (sunna#156); it never gets a stray branch. Before every push, check
 the task's PR is still open and fetch `staging`, merging it in when it
 has moved. A merge of staging keeps the pull request's approvals
-(sunna#196; proposed by sunna#198 and #202, not built: on a task on
-doc-to-pr's resolve-conflicts version, a conflict is fixed in the
-resolve-conflicts step); when it materially changes the implementation (a conflict
+(sunna#196; proposed amendment by sunna#200, not built: on a task on
+doc-to-pr's resolve-conflicts version the carry stays, holding only for
+a clean merge of staging with checks green on the new head, and a pull
+request behind staging or in conflict is returned to the
+resolve-conflicts step, sunna#198 and #202); when it materially changes the implementation (a conflict
 resolved by rewriting reviewed code, or staging changing what the build
 relies on), raise a question beside the review or send the work back to
 review rather than push it in silently. A release merges staging's PR into `main` with a merge
