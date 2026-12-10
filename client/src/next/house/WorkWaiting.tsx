@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
-import type { QueueCard, QueueLaterCard, QueueOverview, QueueQuestion } from '../../api/types';
+import type { QueueCard, QueueLaterCard, QueueOverview, QueueQuestionListed } from '../../api/types';
 import * as css from '../settings/settings.css';
-import { nameOf, type Names } from './queueText';
+import { decisionWords, nameOf, type Names } from './queueText';
 import { useQueueSpace } from './queueSpace';
 import * as w from './work.css';
 import { workHref, workPath } from './workRoutes';
@@ -16,22 +16,22 @@ import { workHref, workPath } from './workRoutes';
  * none, and the backlog keeps its per-row words.
  *
  * Open questions the member answers are counted once, as questions
- * (sunna#197): from the questions read, never from activity rows.
+ * (sunna#197): from the waiting read's own `questions`, never from
+ * activity rows.
  */
 export function WorkWaiting({ overview: q, names, who }: { overview: QueueOverview; names: Names; who: string }) {
   const { key: QUEUE, api: qa } = useQueueSpace();
   const waiting = useQuery({ queryKey: [...QUEUE, 'waiting', who], queryFn: () => qa.queueWaiting(who) });
-  const asked = useQuery({ queryKey: [...QUEUE, 'questions', null, who, 'open'], queryFn: () => qa.queueQuestions({ answerer: who, status: ['open'] }) });
   const mine = who === q.me;
   const name = nameOf(names, who);
   const nowTitle = mine ? 'Needs my decision or action now' : `Needs ${name}'s decision or action now`;
   const laterTitle = mine ? 'Will come to me later' : `Will come to ${name} later`;
   if (waiting.isPending) return <p className={css.note}>Reading what waits…</p>;
   if (!waiting.data) return <p className={css.refused}>What waits could not be read.</p>;
-  // A question is no activity: any question row is left out, and each open question counted once from its own read.
+  // A question is no activity: any question row is left out, and each open question counted once from the read's `questions`.
   const now = waiting.data.now.filter((c) => c.type !== 'question');
   const later = waiting.data.later.filter((c) => c.type !== 'question');
-  const questions = (asked.data ?? []).filter((x) => x.status === 'open');
+  const questions = (waiting.data.questions ?? []).filter((x) => x.status === 'open');
   const count = now.length + questions.length;
   return (
     <>
@@ -84,15 +84,15 @@ function Row({ card: c, detail }: { card: QueueCard | QueueLaterCard; detail: st
   );
 }
 
-function QuestionRow({ question: x }: { question: QueueQuestion }) {
+function QuestionRow({ question: x }: { question: QueueQuestionListed }) {
   return (
     <li className={w.docRow}>
       <div className={w.docMain}>
         <a className={css.linkButton} href={workHref(workPath.activity(x.task, x.citation))}>
-          {x.citation} {x.decision}
+          {x.citation} {decisionWords(x)}
         </a>
         <span className={w.meta}>
-          #{x.task} {x.title ?? ''} · a question to answer
+          #{x.task} {x.title} · a question to answer
         </span>
       </div>
     </li>

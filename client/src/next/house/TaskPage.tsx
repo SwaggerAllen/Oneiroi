@@ -6,7 +6,7 @@ import type { QueueActivity, QueueEditEntry, QueueMove, QueueOverview, QueueQues
 import { Confirm, Field, Said, Select, TextArea } from '../settings/common';
 import * as css from '../settings/settings.css';
 import { useAct } from '../settings/useAct';
-import { actName, historyLine, mergeGate, waivedLine, outOfRuns, runNowLine, runsHolding, drawLayers, forkNote, fromLine, GATED, glyph, isPrCitation, LETS, holderChoices, mayAsk, nameOf, pin, preferredAnswerer, prReviewsAfter, stepWords, rearranged, since, takesPr, TYPES, wantsPr, type DrawnLayer, type Names, heldByQuestions, historyOfQuestion, isQuestionCitation, leanWords, mayCloseQuestion, openQuestionsOn, questionBy, questionsBeside, questionsByStep, workLayers } from './queueText';
+import { actName, historyLine, mergeGate, waivedLine, outOfRuns, runNowLine, runsHolding, drawLayers, forkNote, fromLine, GATED, glyph, isPrCitation, LETS, holderChoices, mayAsk, nameOf, pin, preferredAnswerer, prReviewsAfter, stepWords, rearranged, since, takesPr, TYPES, wantsPr, type DrawnLayer, type Names, askerWords, decisionWords, heldByQuestions, historyOfQuestion, isQuestionCitation, leanWords, mayCloseQuestion, openQuestionsOn, questionBy, questionsBeside, questionsByStep, workLayers } from './queueText';
 import { OwnLayerMove, ReopenFinished } from './OwnLayer';
 import { AttachPr, MergeWaiting } from './AttachPr';
 import { AnswerQuestion, AskQuestion, Lineage, NoteTask, QuestionsBeside, WithdrawQuestion } from './Questions';
@@ -418,19 +418,20 @@ export function QuestionPage({ number, id, page, names, overview }: { number: nu
         {q.alias ? ` · was ${q.alias}` : ''}
       </span>
       <span className={w.typeWord}>{glyph('question')} question</span>
-      <h1 className={w.pageTitle}>{q.decision}</h1>
+      <h1 className={w.pageTitle}>{decisionWords(q)}</h1>
       <section className={css.card} aria-label="Where it stands">
         <p className={css.subheading}>
           {STATUS_WORD[q.status]}
           <span className={css.meta}>
             {' '}
-            · asked by {nameOf(names, q.asker)} {since(q.asked_at)} ago
+            · asked by {askerWords(q, names)}
+            {q.asked_at ? ` ${since(q.asked_at)} ago` : ''}
           </span>
         </p>
         <div className={css.column} aria-label="The question">
-          <p className={css.meta}>Asked by {nameOf(names, q.asker)}</p>
+          <p className={css.meta}>Asked by {askerWords(q, names)}</p>
           <p className={css.meta}>Answered by {nameOf(names, q.answerer)}{q.owner && q.owner !== q.answerer ? ` · the task's owner ${nameOf(names, q.owner)}` : ''}</p>
-          <p className={css.text}>Decision: {q.decision}</p>
+          <p className={css.text}>Decision: {decisionWords(q)}</p>
           <p className={css.text}>Lean: {leanWords(q)}</p>
           {q.subject && (
             <p className={css.meta}>
@@ -513,7 +514,7 @@ export function QuestionPage({ number, id, page, names, overview }: { number: nu
               <AskQuestion
                 members={overview.members}
                 superseding={q.citation}
-                initial={{ answerer: q.answerer, decision: q.decision, lean: q.lean ?? '', subject: q.subject ?? undefined, discussion: q.discussion ?? undefined }}
+                initial={{ answerer: q.answerer, decision: q.decision ?? '', lean: q.lean ?? '', subject: q.subject ?? undefined, discussion: q.discussion ?? undefined }}
                 busy={act.busy}
                 onCancel={() => setSuperseding(false)}
                 onAsk={(asked) =>

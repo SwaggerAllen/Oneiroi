@@ -20,7 +20,7 @@ import type {
   WorkParallel,
   WorkQueue,
   WorkRun,
-  QueueTaskPage as GeneratedTaskPage,
+  QueueQuestion,
 } from './generated';
 
 // A regression test's three texts, the body that writes or changes one.
@@ -80,63 +80,12 @@ export interface QueueEditFields {
 
 
 // ---- Questions as their own object (task #54, sunna#197) ----
-// Hand-written to the build's contract until the server's schemas carry
-// them and `generated.ts` is rendered again; a local name here wins over
-// the generated one of the same name.
+// The question and the task page's `questions` are generated
+// (QueueQuestion, QueueQuestionListed); what is defined here is what the
+// client sends.
 
-/** A question's status (sunna#197): only these, and only open moves. */
-export type QueueQuestionStatus = 'open' | 'answered' | 'withdrawn' | 'superseded';
-
-/** A question, attached to one step (sunna#197): cited `<asking step>/q<n>`, as `50.8/q1`, everywhere. */
-export interface QueueQuestion {
-  /** `<asks>/q<n>`: the question's id everywhere. */
-  citation: string;
-  task: number;
-  /** The asking step's act id. */
-  asks: string;
-  /** 1-based per asking step, never reused. */
-  n: number;
-  /** The old question activity's id for a migrated one (`50.15`), else null. */
-  alias: string | null;
-  /** Who asked, as an assignee: her Claude Code recorded as itself. */
-  asker: string;
-  /** A resident or witness of the house. */
-  answerer: string;
-  /** The task's owner when the answerer is someone else. */
-  owner: string | null;
-  decision: string;
-  /** What the decision will be if nobody answers; null only on a migrated one that never recorded one. */
-  lean: string | null;
-  /** False: show the lean as "not recorded". */
-  lean_recorded: boolean;
-  /** A document citation at its pin. */
-  subject: string | null;
-  /** A thread's citation. */
-  discussion: string | null;
-  status: QueueQuestionStatus;
-  answer: string | null;
-  answered_by: string | null;
-  answered_at: string | null;
-  /** The withdrawal's note (a migrated skip's, verbatim). */
-  note: string | null;
-  /** Who withdrew or superseded it (`platform` for a drop or archive). */
-  closed_by: string | null;
-  closed_at: string | null;
-  /** A resident answerer's pass to a witness (sunna#178). */
-  routed: { from: string; note: string } | null;
-  supersedes: string | null;
-  superseded_by: string | null;
-  asked_at: string;
-  /** Its asking step was removed by a layer edit; it stays citable under the step's id. */
-  removed: boolean;
-  /** The list read's alone: the task's title. */
-  title?: string;
-  /** The list read's alone: seconds open, while open. */
-  open_for?: number | null;
-}
-
-/** A task's page: its layers carry no question; every question of the task is in `questions`, in asking order (sunna#197). */
-export type QueueTaskPage = Omit<GeneratedTaskPage, 'questions'> & { questions: QueueQuestion[] };
+/** A question's status (sunna#197): only these. */
+export type QueueQuestionStatus = QueueQuestion['status'];
 
 /** What the questions list read filters by: an answerer (an assignee or `me`), a task, statuses. */
 export interface QueueQuestionsFilter {
@@ -156,7 +105,8 @@ export interface QueueAsk {
   supersedes?: string;
 }
 
-export type QueueMove = 'take' | 'finish' | 'skip' | 'block' | 'reopen' | 'own_layer' | 'hand_off' | 'fail' | 'assign' | 'decide' | 'runs_back' | 'attach_pr' | 'route' | 'unwaive';
+// No `route`: a question is routed by its own move (`routeQuestion`), and the activity route is refused (sunna#197).
+export type QueueMove = 'take' | 'finish' | 'skip' | 'block' | 'reopen' | 'own_layer' | 'hand_off' | 'fail' | 'assign' | 'decide' | 'runs_back' | 'attach_pr' | 'unwaive';
 
 // ---- Succession (janus#3 to #5, screen:next-succession) ----
 // The succession's answers are generated (apsu#49, OneiroiWeb.SuccessionJSON);

@@ -1,5 +1,5 @@
 import type { Agreement, BackfillStatus, HouseBeats, HouseCheckins, HouseContract, HouseDoc, HouseShelf, WorkThreads } from '../../api/client';
-import type { DocumentContext, LibraryIndex, NeedsYouEntry, QueueActivity, QueueBacklog, QueueCard, QueueOverview, QueueQuestion, QueueRecords, QueueTask, QueueTaskPage, WorkLine, WorkLineRun } from '../../api/types';
+import type { DocumentContext, LibraryIndex, NeedsYouEntry, QueueActivity, QueueBacklog, QueueCard, QueueOverview, QueueQuestionListed, QueueRecords, QueueTask, QueueTaskPage, WorkLine, WorkLineRun } from '../../api/types';
 import { LONG, me } from '../../stories/data';
 import type { ApiMocks } from '../../stories/mockApi';
 
@@ -336,7 +336,7 @@ export const agreement = {
 // ---- Work's tabs (task #50, client#33 to #36) ----
 
 /** A question (sunna#197), by default task #1's first beside 1.2, open, to Andrew, with its lean. */
-export const question = (extra: Partial<QueueQuestion> = {}): QueueQuestion => ({
+export const question = (extra: Partial<QueueQuestionListed> = {}): QueueQuestionListed => ({
   citation: '1.2/q1',
   task: 1,
   asks: '1.2',
@@ -373,7 +373,7 @@ export const question = (extra: Partial<QueueQuestion> = {}): QueueQuestion => (
  * recorded), one superseded and its successor, and one kept under a
  * removed step.
  */
-export const questions: QueueQuestion[] = [
+export const questions: QueueQuestionListed[] = [
   question({ subject: 'lily:doc/essays/rivers.md@abc1234', discussion: 'threads/work-task-1', routed: { from: 'resident:r1', note: 'His call; I lean one piece.' }, asker: 'claude-code:r1' }),
   question({ citation: '2.1/q1', task: 2, asks: '2.1', answerer: 'resident:r1', owner: 'resident:r2', asker: 'resident:r2', decision: 'Which heron colony does it follow?', lean: 'The one on the lake.', title: 'The herons', asked_at: '2026-11-29T09:00:00Z' }),
   question({ citation: '1.1/q1', asks: '1.1', answerer: 'resident:r2', decision: 'Keep the title?', lean: 'Keep it.', status: 'answered', answer: 'Keep it; no documents change.', answered_by: 'resident:r2', answered_at: '2026-11-27T12:00:00Z', asked_at: '2026-11-26T12:00:00Z' }),
@@ -385,12 +385,12 @@ export const questions: QueueQuestion[] = [
 
 /** The questions read's mock: by answerer (`me` for the viewer), task and status. */
 export const questionsRead =
-  (all: QueueQuestion[], me = 'witness:a1') =>
+  (all: QueueQuestionListed[], me = 'witness:a1') =>
   (filter: { answerer?: string | null; task?: number | null; status?: string[] } = {}) =>
     all.filter((q) => (!filter.answerer || q.answerer === (filter.answerer === 'me' ? me : filter.answerer)) && (!filter.task || q.task === filter.task) && (!filter.status?.length || filter.status.includes(q.status)));
 
 /** The one-question read's mock: by citation or an old alias. */
-export const questionRead = (all: QueueQuestion[]) => (task: number, id: string) => {
+export const questionRead = (all: QueueQuestionListed[]) => (task: number, id: string) => {
   const q = all.find((x) => x.task === task && (x.citation === id || x.alias === id));
   if (!q) throw new Error('not found');
   return { question: q };
@@ -500,6 +500,8 @@ export const queueApi: ApiMocks = {
     who,
     now: cards.filter((c) => c.assignee === who && (c.view === 'ready' || c.view === 'active')),
     later: cards.filter((c) => c.assignee === who && c.view === 'waiting').map((c) => ({ ...c, until: `task #${c.task}'s layer ${c.layer + 1} opens` })),
+    // The open questions they answer (sunna#197), counted with now.
+    questions: questions.filter((q) => q.answerer === who && q.status === 'open'),
     ready: [],
     not_scheduled: [],
     owned: [],

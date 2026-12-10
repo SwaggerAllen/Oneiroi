@@ -22,7 +22,7 @@ import type {
   BacklogArranged,
   QueueSpec,
   QueueTaskPage,
-  QueueQuestion,
+  QueueQuestionListed,
   QueueQuestionsFilter,
   QueueAsk,
   QueueRecords,
@@ -718,10 +718,10 @@ export function queueRoutes(base: string) {
       if (filter.answerer) q.set('answerer', filter.answerer);
       if (filter.task) q.set('task', String(filter.task));
       if (filter.status && filter.status.length) q.set('status', filter.status.join(','));
-      return call<QueueQuestion[]>('GET', `${base}/questions?${q.toString()}`);
+      return call<QueueQuestionListed[]>('GET', `${base}/questions?${q.toString()}`);
     },
     /** One question (sunna#197), by its citation (`50.8/q1`) or an old alias (`50.15`). */
-    queueQuestion: (task: number, q: string) => call<{ question: QueueQuestion }>('GET', `${base}/tasks/${task}/questions/${encodeURIComponent(q)}`),
+    queueQuestion: (task: number, q: string) => call<{ question: QueueQuestionListed }>('GET', `${base}/tasks/${task}/questions/${encodeURIComponent(q)}`),
     /** Asks a question beside a step (sunna#197): its answerer, the decision and a required lean; with `supersedes`, it replaces that open question. Answers its citation. */
     askQuestion: (task: number, ask: QueueAsk) => call<{ citation: string }>('POST', `${base}/tasks/${task}/questions`, ask),
     /** The answerer's answer (sunna#197, `queue_answer`): it alone settles it. */

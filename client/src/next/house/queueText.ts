@@ -1,5 +1,5 @@
 import type { WorkThreads } from '../../api/client';
-import type { BacklogEntry, NeedsYouEntry, PausedWorkRun, QueueActivity, QueueCard, QueueDocument, QueueEditEntry, QueueQuestion, QueueQuestionStatus, QueueTask, RunProgress, WorkLine } from '../../api/types';
+import type { BacklogEntry, NeedsYouEntry, PausedWorkRun, QueueActivity, QueueCard, QueueDocument, QueueEditEntry, QueueQuestion, QueueQuestionListed, QueueQuestionStatus, QueueTask, RunProgress, WorkLine } from '../../api/types';
 
 /** Assignee to the house's name for it. */
 export type Names = Record<string, string>;
@@ -739,6 +739,12 @@ export function questionBy(questions: QueueQuestion[], id: string): QueueQuestio
 /** Whether an id reads as a question's citation (`50.8/q1`). */
 export const isQuestionCitation = (id: string) => /\/q\d+$/.test(id);
 
+/** A question's decision, or that a migrated one recorded none: never written in. */
+export const decisionWords = (q: Pick<QueueQuestion, 'decision'>) => q.decision ?? 'decision not recorded';
+
+/** Who asked a question, or that a migrated one recorded nobody. */
+export const askerWords = (q: Pick<QueueQuestion, 'asker'>, names: Names) => (q.asker ? nameOf(names, q.asker) : 'not recorded');
+
 /** A question's lean, or "not recorded" for a migrated one that never had one (sunna#197): never written in. */
 export const leanWords = (q: Pick<QueueQuestion, 'lean' | 'lean_recorded'>) => (q.lean_recorded && q.lean ? q.lean : 'not recorded');
 
@@ -758,8 +764,8 @@ export function questionState(q: QueueQuestion, names: Names): string {
 
 /** A question in words, by its citation: to whom, the decision, whether it was passed on (sunna#178), and where it stands. */
 export function questionLine(q: QueueQuestion, names: Names): string {
-  const routed = q.routed ? ` — passed on by ${nameOf(names, q.routed.from)}: ${q.routed.note}` : '';
-  return `${q.citation} to ${nameOf(names, q.answerer)}: ${q.decision}${routed} — ${questionState(q, names)}`;
+  const routed = q.routed ? ` — passed on by ${nameOf(names, q.routed.from)}: ${q.routed.note ?? ''}` : '';
+  return `${q.citation} to ${nameOf(names, q.answerer)}: ${decisionWords(q)}${routed} — ${questionState(q, names)}`;
 }
 
 /** What a step's own open questions hold (sunna#197), naming each by citation and the three ways it ends; null with none open. */
@@ -772,17 +778,17 @@ export function heldByQuestions(open: QueueQuestion[], names: Names): string | n
 /** Whether the viewer may withdraw or supersede a question (sunna#197): its asker (her Claude Code's counting as hers), the task's owner or a witness. */
 export function mayCloseQuestion(q: Pick<QueueQuestion, 'asker'>, owner: string, me: string): boolean {
   const hers = me.startsWith('resident:') ? `claude-code:${me.slice('resident:'.length)}` : null;
-  return me.startsWith('witness:') || me === owner || me === q.asker || hers === q.asker;
+  return me.startsWith('witness:') || me === owner || (q.asker !== null && (me === q.asker || hers === q.asker));
 }
 
 /** The statuses Work's Questions filters by (sunna#197): never skipped. */
 export const QUESTION_STATUSES: QueueQuestionStatus[] = ['open', 'answered', 'withdrawn', 'superseded'];
 
 /** Oldest asked first (client#34): the longest a question has waited leads. */
-export const oldestFirst = (qs: QueueQuestion[]) => [...qs].sort((a, b) => (Date.parse(a.asked_at) || 0) - (Date.parse(b.asked_at) || 0));
+export const oldestFirst = <Q extends Pick<QueueQuestion, 'asked_at'>>(qs: Q[]) => [...qs].sort((a, b) => (Date.parse(a.asked_at ?? '') || 0) - (Date.parse(b.asked_at ?? '') || 0));
 
 /** How long a question has been open, from the list read's seconds, else from when it was asked. */
-export function openFor(q: Pick<QueueQuestion, 'open_for' | 'asked_at'>, now = Date.now()): string {
+export function openFor(q: Pick<QueueQuestionListed, 'open_for' | 'asked_at'>, now = Date.now()): string {
   return q.open_for != null ? since(new Date(now - q.open_for * 1000).toISOString(), now) : since(q.asked_at, now);
 }
 
@@ -800,7 +806,9 @@ export function questionsByStep(layers: { act_id: string }[][], questions: Queue
 
 /** A history row belongs to a question when it names it: by its citation or alias as its id, or on its asking step naming its citation. */
 export function historyOfQuestion<H extends { act_id: string | null; what: string; note: string | null }>(rows: H[], q: QueueQuestion): H[] {
-  return rows.filter((h) => h.act_id === q.citation || (q.alias !== null && h.act_id === q.alias) || (h.act_id === q.asks && `${h.what} ${h.note ?? ''}`.includes(q.citation)));
+  // On its asking step the server writes `<citation> asked`, `… answered`, `… withdrawn`, `… routed to <witness>`, `… superseded by …`.
+  const names = (what: string) => what === q.citation || what.startsWith(`${q.citation} `);
+  return rows.filter((h) => h.act_id === q.citation || (q.alias !== null && h.act_id === q.alias) || (h.act_id === q.asks && names(h.what)));
 }
 
 /**

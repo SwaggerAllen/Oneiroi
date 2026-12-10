@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
-import type { QueueOverview, QueueQuestion, QueueQuestionStatus } from '../../api/types';
+import type { QueueOverview, QueueQuestionListed, QueueQuestionStatus } from '../../api/types';
 import * as css from '../settings/settings.css';
-import { nameOf, oldestFirst, openFor, QUESTION_STATUSES, since, type Names } from './queueText';
+import { decisionWords, nameOf, oldestFirst, openFor, QUESTION_STATUSES, since, type Names } from './queueText';
 import { useQueueSpace } from './queueSpace';
 import * as w from './work.css';
 import { workHref, workPath } from './workRoutes';
@@ -75,7 +75,7 @@ export function WorkQuestions({ overview: q, names }: { overview: QueueOverview;
             <li key={`${x.task}/${x.citation}`} className={w.docRow}>
               <div className={w.docMain}>
                 <a className={css.linkButton} href={workHref(workPath.activity(x.task, x.citation))}>
-                  {x.decision}
+                  {decisionWords(x)}
                 </a>
                 <span className={w.meta}>
                   {nameOf(names, x.answerer)} answers · #{x.task}
@@ -93,7 +93,7 @@ export function WorkQuestions({ overview: q, names }: { overview: QueueOverview;
 const STATUS_LABEL: Record<QueueQuestionStatus, string> = { open: 'Open', answered: 'Answered', withdrawn: 'Withdrawn', superseded: 'Superseded' };
 
 /** How long it has been open, or since when it closed. */
-function ageLine(x: QueueQuestion): string {
+function ageLine(x: QueueQuestionListed): string {
   if (x.status === 'open') return `open ${openFor(x)}`;
   const at = x.status === 'answered' ? (x.answered_at ?? x.closed_at) : x.closed_at;
   return `${x.status} ${since(at ?? x.asked_at)} ago`;

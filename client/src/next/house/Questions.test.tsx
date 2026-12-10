@@ -9,7 +9,7 @@ import { SubjectContext, type Subject } from '../state/resident';
 import { useShell } from '../state/store';
 import { startAt } from '../state/testing';
 import { AnswerQuestion, AskQuestion, Lineage, NoteTask, QuestionsBeside } from './Questions';
-import { heldByQuestions, lineageLines, leanWords, mayAsk, mayCloseQuestion, openQuestionsOn, preferredAnswerer, questionBy, questionLine, questionsBeside, questionsByStep, stepStatus, stepWords, workLayers } from './queueText';
+import { askerWords, decisionWords, heldByQuestions, historyOfQuestion, lineageLines, leanWords, mayAsk, mayCloseQuestion, openQuestionsOn, preferredAnswerer, questionBy, questionLine, questionsBeside, questionsByStep, stepStatus, stepWords, workLayers } from './queueText';
 import { activity, overview, question, questionRead, questions, queueApi, taskPageQuestions } from './storyData';
 
 window.matchMedia ??= (query: string) =>
@@ -81,6 +81,23 @@ describe('a question is its own object, beside one step (sunna#197)', () => {
   it('shows a lean as written, and a migrated one that never had one as not recorded, never written in', () => {
     expect(leanWords(lq())).toBe('One piece, in two parts.');
     expect(leanWords(lq({ lean: null, lean_recorded: false }))).toBe('not recorded');
+  });
+
+  it('says a migrated question with no decision or asker recorded as not recorded, never written in', () => {
+    const bare = lq({ decision: null, asker: null, asked_at: null });
+    expect(decisionWords(bare)).toBe('decision not recorded');
+    expect(askerWords(bare, names)).toBe('not recorded');
+    expect(askerWords(lq(), names)).toBe("Lily's Claude Code");
+    expect(questionLine(bare, names)).toBe('23.7/q1 to Andrew: decision not recorded — open, with Andrew');
+    // Nobody recorded as its asker: only the owner or a witness may close it.
+    expect(mayCloseQuestion(bare, 'resident:scarlett', 'resident:lily')).toBe(false);
+    expect(mayCloseQuestion(bare, 'resident:scarlett', 'witness:andrew')).toBe(true);
+  });
+
+  it("reads its history from its asking step's lines that name it by citation, never a longer one's", () => {
+    const row = (act_id: string, what: string) => ({ act_id, what, note: null });
+    const rows = [row('23.7', '23.7/q1 asked'), row('23.7', '23.7/q1 routed to witness:andrew'), row('23.7', '23.7/q10 asked'), row('23.7', 'done'), row('23.8', '23.8/q1 asked')];
+    expect(historyOfQuestion(rows, lq()).map((h) => h.what)).toEqual(['23.7/q1 asked', '23.7/q1 routed to witness:andrew']);
   });
 
   it('is asked by the step holder (her Claude Code counting as hers), the owner or a witness, in the open layer only', () => {
