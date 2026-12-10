@@ -355,11 +355,11 @@ open at a time (the witness, 2026-12-05).
 
 **Pull requests open ready for review, never as drafts** (the witness,
 2026-12-06). The platform merges a task's PR into `staging` once its
-gate holds (sunna#182; proposed by sunna#199, #200 and brain#175, not
-built: a task on doc-to-pr's resolve-conflicts version is merged by the
+gate holds (sunna#182; amended by sunna#199, #200 and brain#175: a task on doc-to-pr's resolve-conflicts version is merged by the
 merge pass instead, in the house queue's order, once it is eligible and
 its head contains staging's tip with checks green on it, with a merge commit at
-its approved head, GitHub refusing the merge if the head has moved), and GitHub merges no draft, so a draft holds
+its approved head, GitHub refusing the merge if the head has moved; the pass runs while
+`SUNNA_AUTO_MERGE_STAGING` is on, as the gate does), and GitHub merges no draft, so a draft holds
 the PR by name until someone marks it ready by hand: `gh pr create`
 without `--draft`, and an agent briefed to open one is told the same.
 The review gate, not draft state, is what holds a PR back.
