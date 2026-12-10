@@ -14,6 +14,11 @@ defmodule Oneiroi.Sunna.QueueGuidance do
   - the implement after a transfer brings the documents to what it built
     (`queue_implement_docs`, sunna#155), and the author's review beside
     the PR review is the as-built review (`queue_as_built`);
+  - resolve-conflicts reads the pull request's state and leaves a head
+    (`queue_resolve_conflicts`, sunna#198), and a review of the pull
+    request after a return whose approvals did not carry reads the
+    resolution's range-diff as its main evidence (`queue_range_diff`,
+    sunna#202);
   - every run carries the adjacent-task rule, the question and its
     fallback, and the copy-back (`queue_asking`, sunna#156 to sunna#158).
 
@@ -29,9 +34,26 @@ defmodule Oneiroi.Sunna.QueueGuidance do
 
     case kind(acts, a) do
       nil -> ""
-      name -> Prompt.render!(name, %{frozen: frozen_words(page)})
+      name -> Prompt.render!(name, %{frozen: frozen_words(page)}) <> range_diff(page, a)
     end
   end
+
+  # A review of the pull request after a return whose approvals did not
+  # carry reads the resolution's range-diff as its main evidence
+  # (sunna#202): old base and approved head against new base and head.
+  defp range_diff(%{merge: %{range_diff: %{} = rd}}, %{type: "review", artifact: artifact})
+       when is_binary(artifact),
+       do:
+         "\n\n" <>
+           Prompt.render!("queue_range_diff", %{
+             command: rd.command,
+             old_base: rd.old_base || "unknown",
+             old_head: rd.old_head,
+             new_base: rd.new_base || "unknown",
+             new_head: rd.new_head
+           })
+
+  defp range_diff(_page, _a), do: ""
 
   @doc "The questions asked beside activity `a`, each with its answer or open, or \"\"."
   @spec questions(map(), map()) :: String.t()
@@ -63,6 +85,9 @@ defmodule Oneiroi.Sunna.QueueGuidance do
 
   # Which guidance an activity takes: only in a task with a decision
   # transfer.
+  # Resolve-conflicts takes its own in any task (sunna#198).
+  defp kind(_acts, %{type: "resolve-conflicts"}), do: "queue_resolve_conflicts"
+
   defp kind(acts, a) do
     transfer = Enum.find(acts, &(&1.type == "decision-transfer"))
 
@@ -92,6 +117,9 @@ defmodule Oneiroi.Sunna.QueueGuidance do
         nil
 
       is_map(back) and back.type == "implement" and back.layer > transfer.layer ->
+        "queue_as_built"
+
+      is_map(back) and back.type == "resolve-conflicts" ->
         "queue_as_built"
 
       true ->

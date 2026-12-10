@@ -15,6 +15,7 @@ defmodule Oneiroi.Sunna.QueueTask.Work do
 
   import Oneiroi.Sunna.QueueTask.Acts,
     only: [
+      absent: 2,
       activity: 3,
       claude_code_of: 1,
       completing: 4,
@@ -40,6 +41,7 @@ defmodule Oneiroi.Sunna.QueueTask.Work do
   alias Oneiroi.Sunna.QueueCommands, as: C
   alias Oneiroi.Sunna.QueueGraph, as: G
   alias Oneiroi.Sunna.QueueRules, as: R
+  alias Oneiroi.Sunna.QueueTask.Returns
 
   @doc "The commands this part decides."
   @spec handles() :: [module()]
@@ -208,13 +210,16 @@ defmodule Oneiroi.Sunna.QueueTask.Work do
   # that step changes, so the aggregate keeps nothing of it; the
   # projection writes it onto the step's record and the delivery carries
   # it to its holder.
-  def apply(%{} = s, %E.QuestionAnswered{}), do: s
+  def apply(%{} = s, %E.QuestionAnswered{} = e), do: put_act(s, e.act, answer: e.answer)
 
   def apply(%{} = s, %E.ArtifactRepointed{} = e),
     do: Enum.reduce(List.wrap(e.acts), s, &put_act(&2, &1, artifact: e.to))
 
   def apply(%{} = s, %E.ActivityFailed{} = e),
     do: put_act(s, e.act, status: "failed")
+
+  # A release of an escalation, made with the answer (sunna#203).
+  def apply(%{} = s, %E.PrReturned{} = e), do: Returns.fold(s, e)
 
   # ---- the moves ----
 
@@ -241,10 +246,16 @@ defmodule Oneiroi.Sunna.QueueTask.Work do
         act: c.act,
         pin: c.pin,
         result: c.promoted || c.result,
-        note: c.note && String.trim(c.note)
+        note: c.note && String.trim(c.note),
+        base: if(act.type == "resolve-conflicts", do: c.base)
       }
 
-      completing(s, [done | answered(act, c) ++ repointed(s, task, act, c)], c, &apply/2)
+      completing(
+        s,
+        [done | answered(act, c) ++ released(s, task, act, c) ++ repointed(s, task, act, c)],
+        c,
+        &apply/2
+      )
     end
   end
 
@@ -264,6 +275,21 @@ defmodule Oneiroi.Sunna.QueueTask.Work do
     ]
 
   defp answered(_act, _c), do: []
+
+  # The witness's answer to an escalation releases it for another try
+  # (sunna#203): the count reset, and a return to resolve-conflicts made
+  # by his answer (sunna#202).
+  defp released(s, task, %{type: "question"} = act, c) do
+    with %{question: q} = esc when q == act.id <- Map.get(task, :escalation),
+         %{} = review <- s.acts[esc.act],
+         %{} = rc <- Returns.resolve_step(s, task, review) do
+      Returns.events(s, task, review, rc, Map.put(esc, :witness, nil), c, true)
+    else
+      _not_one -> []
+    end
+  end
+
+  defp released(_s, _task, _act, _c), do: []
 
   # A promotion finished repoints the later activities on the document it
   # shared to the house copy (sunna#133): what follows a promotion works
@@ -323,6 +349,10 @@ defmodule Oneiroi.Sunna.QueueTask.Work do
 
       {nil, _act} ->
         {:error, Error.new(:sunna_queue_no_such_task, :sunna_queue_reopen_task_absent)}
+
+      # A step a reset removed is refused naming the reset (sunna#206).
+      {%{removed: %{^id => _words}} = task, _act} ->
+        {:error, absent(task, id)}
 
       _none ->
         {:error, Error.new(:sunna_queue_no_such_activity, :sunna_queue_reopen_act_absent)}

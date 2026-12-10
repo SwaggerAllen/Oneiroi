@@ -442,9 +442,19 @@ defmodule Oneiroi.Sunna.QueueReads do
               )
             )
 
+          facts =
+            Repo.all(
+              from(f in S.Fact,
+                where: f.household_id == ^household_id and f.task == ^number,
+                order_by: [f.at, f.id]
+              )
+            )
+
           %{
             task: task,
             layers: acts |> Enum.group_by(& &1.layer) |> Enum.sort() |> Enum.map(&elem(&1, 1)),
+            resets: resets(facts),
+            merge: merge(task, facts, acts),
             frozen: frozen(acts),
             successors: successors(acts),
             history: history,
@@ -459,6 +469,123 @@ defmodule Oneiroi.Sunna.QueueReads do
           }
       end
     end)
+  end
+
+  @doc "A task's resets (sunna#205, #206), oldest first, each its inventory."
+  def resets(facts) do
+    for %{kind: "reset"} = f <- facts do
+      d = f.data
+
+      %{
+        kind: d["kind"],
+        at: f.at,
+        actor_kind: f.actor_kind,
+        actor_id: f.actor_id,
+        reason: d["reason"],
+        template: d["template"],
+        version_before: d["version_before"],
+        version_after: d["version_after"],
+        record: d["record"] || [],
+        slots: d["slots"] || %{},
+        detached: d["detached"] || [],
+        cancelled: d["cancelled"] || [],
+        closed: d["closed"] || [],
+        removed: d["removed"] || []
+      }
+    end
+  end
+
+  @doc """
+  A task's merge-pass facts (sunna#204): nil for a task not on doc-to-pr's
+  resolve-conflicts version; else the latest fact and all of them, the
+  bounce count, the escalation and its open question, and the
+  resolution's range-diff once a return whose approvals did not carry has
+  a new head (sunna#202).
+  """
+  def merge(%S.Task{resolve_conflicts: true} = task, facts, acts) do
+    pass = for f <- facts, f.kind in ["return", "refusal", "rerun", "lapsed"], do: fact(f)
+
+    %{
+      latest: List.last(pass),
+      facts: pass,
+      bounces: task.bounces || 0,
+      escalated: task.escalated == true,
+      escalation:
+        if(
+          task.escalated == true and
+            Enum.any?(
+              acts,
+              &(&1.act_id == task.escalation_act and &1.status not in ~w(done skipped))
+            ),
+          do: task.escalation_act
+        ),
+      range_diff: range_diff(pass)
+    }
+  end
+
+  def merge(_task, _facts, _acts), do: nil
+
+  defp fact(f) do
+    d = f.data
+
+    %{
+      kind: f.kind,
+      reason: f.reason,
+      pr: d["pr"],
+      head: d["head"],
+      approved_head: d["approved_head"],
+      approved_base: d["approved_base"],
+      failed_base: d["failed_base"],
+      new_head: d["new_head"],
+      new_base: d["new_base"],
+      ahead: d["ahead"],
+      bounces: d["bounces"],
+      escalated: d["escalated"] == true,
+      runs: d["runs"] || [],
+      words: d["words"],
+      at: f.at
+    }
+  end
+
+  # The latest return whose approvals did not carry, once its new head is
+  # named: old base and approved head against new base and head. A
+  # behind-staging return's approvals carry unless the head moved by more
+  # than a clean merge of staging, a lapse after it (sunna#200, #202).
+  defp range_diff(pass) do
+    case Enum.find_index(Enum.reverse(pass), &(&1.kind == "return" and not &1.escalated)) do
+      nil -> nil
+      i -> endpoints(Enum.at(pass, length(pass) - 1 - i), Enum.take(pass, -i))
+    end
+  end
+
+  defp endpoints(%{new_head: h2} = r, after_it) when is_binary(h2) do
+    if r.reason != "behind_staging" or Enum.any?(after_it, &(&1.kind == "lapsed")) do
+      b0 = r.approved_base
+      b1 = r.new_base
+
+      %{
+        old_base: b0,
+        old_head: r.approved_head,
+        new_base: b1,
+        new_head: h2,
+        command:
+          "git range-diff #{b0 || "<old base>"}..#{r.approved_head} #{b1 || "<new base>"}..#{h2}"
+      }
+    end
+  end
+
+  defp endpoints(_no_new_head, _after_it), do: nil
+
+  @doc """
+  The range-diff of a task's latest return (sunna#202), for a review of
+  the pull request after it to read as its main evidence: nil when the
+  task is on an older version, or no return's approvals failed to carry.
+  """
+  def range_diff(household_id, number) do
+    case task(household_id, number) do
+      %{merge: %{range_diff: rd}} -> rd
+      _none -> nil
+    end
   end
 
   @doc """

@@ -31,7 +31,9 @@ defmodule Oneiroi.Sunna.QueueAutoMerge do
 
   @doc """
   Every ready or active merge's review into staging naming a pull
-  request, in an open task, across households (sunna#182): household,
+  request, in an open task on an older doc-to-pr version, across
+  households (sunna#182; one on the resolve-conflicts version is the
+  merge pass's, sunna#199): household,
   task, act and the pull request's citation. Read under the platform
   scope, for the brain's tick.
   """
@@ -44,7 +46,8 @@ defmodule Oneiroi.Sunna.QueueAutoMerge do
           on: t.household_id == a.household_id and t.number == a.task,
           where:
             a.type == "review" and a.action == "merge" and a.destination == "staging" and
-              a.view in ["ready", "active"] and t.status == "open",
+              a.view in ["ready", "active"] and t.status == "open" and
+              t.resolve_conflicts == false,
           select: %{household: a.household_id, task: a.task, act: a.act_id, artifact: a.artifact}
         )
       )

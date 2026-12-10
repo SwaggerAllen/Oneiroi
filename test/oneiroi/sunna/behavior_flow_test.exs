@@ -143,6 +143,11 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
     build = named(ctx, n, "Implement with maintained docs").act_id
     :ok = Queues.hand_off(ctx.h, n, build, "letter", ctx.lily)
     :ok = Brain.queue_finish(ctx.h, n, build, %{result: @pr, note: "built"}, ctx.lily)
+    # Resolve-conflicts opens every time the implement finishes
+    # (sunna#198); nothing to fix, it finishes on the head unchanged.
+    resolve = named(ctx, n, "Resolve conflicts").act_id
+    :ok = Queues.hand_off(ctx.h, n, resolve, "letter", ctx.lily)
+    :ok = Brain.queue_finish(ctx.h, n, resolve, %{note: "nothing to fix"}, ctx.lily)
   end
 
   defp pr_into(base, opts \\ []) do
@@ -161,7 +166,7 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
 
   # ---- sunna#150: the starter and its roles ----
 
-  test "doc-to-pr is nine layers in order, its holders from the task's roles", ctx do
+  test "doc-to-pr is ten layers in order, its holders from the task's roles", ctx do
     {:ok, n} = open(ctx, %{}, ctx.lily)
     %{layers: layers} = QueueReads.task(ctx.h, n)
 
@@ -173,6 +178,7 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
              [{"decision-transfer", ctx.cc_lily}],
              [{"review", ctx.a_scarlett}, {"review", ctx.a_andrew}],
              [{"implement", ctx.cc_lily}],
+             [{"resolve-conflicts", ctx.cc_lily}],
              [{"review", ctx.a_lily}, {"review", ctx.a_andrew}],
              [{"release", ctx.a_andrew}]
            ]

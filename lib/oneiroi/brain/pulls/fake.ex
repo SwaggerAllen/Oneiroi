@@ -22,6 +22,11 @@ defmodule Oneiroi.Brain.Pulls.Fake do
   @ahead {__MODULE__, :ahead}
   @open {__MODULE__, :open}
   @commits {__MODULE__, :commits}
+  @statuses {__MODULE__, :statuses}
+  @tips {__MODULE__, :tips}
+  @changed {__MODULE__, :changed}
+  @runs {__MODULE__, :runs}
+  @rerun_refused {__MODULE__, :rerun_refused}
 
   @doc "Sets pull request `number`: its row, its files (with patches) and its check runs."
   def put(number, pull, files, checks \\ []),
@@ -65,7 +70,7 @@ defmodule Oneiroi.Brain.Pulls.Fake do
         MapSet.put(:persistent_term.get(@contained, MapSet.new()), {branch, sha})
       )
 
-  @doc "The writes made (brain#169, #170), in order: `{:merge, number, sha, token}` or `{:create, fields, token}`."
+  @doc "The writes made (brain#169, #170, #175), in order: `{:merge, number, sha, token}`, `{:create, fields, token}` or `{:rerun, run, token}`."
   def writes, do: :persistent_term.get(@writes, [])
 
   @doc "Makes every write refused as GitHub would with `status` (401, 403, 405, 409, 422), until `clear/0`."
@@ -77,7 +82,8 @@ defmodule Oneiroi.Brain.Pulls.Fake do
 
   @doc """
   Sets the commits `head` has that `base` lacks (sunna#196), each
-  `{sha, parents}`, parents a count. Unset, `head` alone, one parent.
+  `{sha, parents}`, parents a count or the parents' shas in order (a
+  merge's first its own side, sunna#200). Unset, `head` alone, one parent.
   """
   def commits(base, head, list),
     do:
@@ -86,12 +92,42 @@ defmodule Oneiroi.Brain.Pulls.Fake do
         Map.put(
           :persistent_term.get(@commits, %{}),
           {base, head},
-          for(
-            {sha, parents} <- list,
-            do: %{"sha" => sha, "parents" => List.duplicate(%{}, parents)}
-          )
+          for({sha, parents} <- list, do: %{"sha" => sha, "parents" => parents(parents)})
         )
       )
+
+  defp parents(n) when is_integer(n), do: List.duplicate(%{}, n)
+  defp parents(shas) when is_list(shas), do: Enum.map(shas, &%{"sha" => &1})
+
+  @doc ~s|Makes the comparison `base...head` say `status`: "ahead", "behind", "diverged" or "identical".|
+  def status(base, head, status), do: put_in_term(@statuses, {base, head}, status)
+
+  @doc "Makes `branch`'s tip `sha`, the comparison's base commit against it (sunna#201)."
+  def tip(branch, sha), do: put_in_term(@tips, branch, sha)
+
+  @doc "Sets the files the comparison `base...head` changes (sunna#200), each `{filename, status, blob}`."
+  def changed(base, head, files),
+    do:
+      put_in_term(
+        @changed,
+        {base, head},
+        for({f, st, blob} <- files, do: %{"filename" => f, "status" => st, "sha" => blob})
+      )
+
+  @doc "Sets the Actions runs of `head` (brain#175), each `{id, status, conclusion}`."
+  def runs(head, runs),
+    do:
+      put_in_term(
+        @runs,
+        head,
+        for({id, st, c} <- runs, do: %{"id" => id, "status" => st, "conclusion" => c})
+      )
+
+  @doc "Makes every re-run refused as GitHub would with `status`, until `clear/0`."
+  def refuse_reruns(status), do: :persistent_term.put(@rerun_refused, status)
+
+  defp put_in_term(key, k, v),
+    do: :persistent_term.put(key, Map.put(:persistent_term.get(key, %{}), k, v))
 
   @doc "Opens a pull request from `head` into `base`, as one opened by hand would be (brain#170)."
   def open(head, base),
@@ -108,6 +144,11 @@ defmodule Oneiroi.Brain.Pulls.Fake do
     :persistent_term.erase(@ahead)
     :persistent_term.erase(@open)
     :persistent_term.erase(@commits)
+    :persistent_term.erase(@statuses)
+    :persistent_term.erase(@tips)
+    :persistent_term.erase(@changed)
+    :persistent_term.erase(@runs)
+    :persistent_term.erase(@rerun_refused)
     :persistent_term.erase(@key)
     :persistent_term.erase(@tokens)
     :persistent_term.erase(@contained)
@@ -124,13 +165,51 @@ defmodule Oneiroi.Brain.Pulls.Fake do
 
   defp compared(base, head) do
     contained? = MapSet.member?(:persistent_term.get(@contained, MapSet.new()), {base, head})
+    tip = %{"sha" => Map.get(:persistent_term.get(@tips, %{}), base, base)}
+    under = %{"base_commit" => tip, "merge_base_commit" => tip}
 
-    case Map.get(:persistent_term.get(@ahead, %{}), {base, head}) do
-      n when is_integer(n) ->
-        {:ok, %{"status" => if(n > 0, do: "ahead", else: "identical"), "ahead_by" => n}}
+    case {Map.get(:persistent_term.get(@statuses, %{}), {base, head}),
+          Map.get(:persistent_term.get(@ahead, %{}), {base, head})} do
+      {status, _} when is_binary(status) ->
+        {:ok, Map.put(under, "status", status)}
 
+      {nil, n} when is_integer(n) ->
+        {:ok,
+         Map.merge(under, %{
+           "status" => if(n > 0, do: "ahead", else: "identical"),
+           "ahead_by" => n
+         })}
+
+      {nil, nil} ->
+        {:ok, Map.put(under, "status", if(contained?, do: "behind", else: "ahead"))}
+    end
+  end
+
+  @impl true
+  def compare_files(_repo, base, head, token) do
+    seen(token)
+
+    with :ok <- refused(token),
+         do: {:ok, Map.get(:persistent_term.get(@changed, %{}), {base, head}, [])}
+  end
+
+  @impl true
+  def runs(_repo, head, token) do
+    seen(token)
+    with :ok <- refused(token), do: {:ok, Map.get(:persistent_term.get(@runs, %{}), head, [])}
+  end
+
+  @impl true
+  def rerun_failed(_repo, run, token) do
+    seen(token)
+
+    case :persistent_term.get(@rerun_refused, nil) do
       nil ->
-        {:ok, %{"status" => if(contained?, do: "behind", else: "ahead")}}
+        wrote({:rerun, run, unwrap(token)})
+        {:ok, %{}}
+
+      status ->
+        {:error, GitHub.write_refusal(%{status: status})}
     end
   end
 
@@ -154,6 +233,9 @@ defmodule Oneiroi.Brain.Pulls.Fake do
       wrote({:merge, number, sha, unwrap(token)})
 
       case Map.get(all(), number) do
+        %{pull: %{"head" => %{"sha" => head}}} when is_binary(head) and head != sha ->
+          {:error, GitHub.write_refusal(%{status: 409})}
+
         %{pull: pull} = p ->
           merged =
             Map.merge(pull, %{

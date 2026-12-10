@@ -31,7 +31,11 @@ defmodule OneiroiWeb.QueueJSON do
       "QueueWaiting" => waiting(),
       "QueueTaskPage" => task_page(),
       "QueueTaskWait" => task_wait(),
-      "QueueTaskRef" => task_ref()
+      "QueueTaskRef" => task_ref(),
+      "QueueMerge" => merge(),
+      "QueueMergeFact" => merge_fact(),
+      "QueueRangeDiff" => range_diff(),
+      "QueueReset" => reset()
     }
   end
 
@@ -400,7 +404,7 @@ defmodule OneiroiWeb.QueueJSON do
       required:
         ~w(number project slug title outcome owner index_doc template template_version forked links
            status open_layer opened_by opened_at completed_at archived_at note closed source_task
-           source_act)a,
+           source_act resolve_conflicts bounces escalated)a,
       properties: %{
         number: %Schema{type: :integer},
         project: %Schema{type: :string},
@@ -410,7 +414,25 @@ defmodule OneiroiWeb.QueueJSON do
         owner: %Schema{type: :string},
         index_doc: %Schema{type: :string, nullable: true},
         template: %Schema{type: :string, nullable: true},
-        template_version: %Schema{type: :integer, nullable: true},
+        template_version: %Schema{
+          type: :integer,
+          nullable: true,
+          description:
+            "The version of its template it was opened from or reset onto, on its own record (sunna#90, #205)."
+        },
+        resolve_conflicts: %Schema{
+          type: :boolean,
+          description:
+            "On a doc-to-pr version with resolve-conflicts, so its pull request is the merge pass's (sunna#198, #199)."
+        },
+        bounces: %Schema{
+          type: :integer,
+          description: "Its returns for conflict or failing checks (sunna#203)."
+        },
+        escalated: %Schema{
+          type: :boolean,
+          description: "Its third return escalated it to the witness (sunna#203)."
+        },
         forked: %Schema{
           type: :boolean,
           description:
@@ -747,10 +769,23 @@ defmodule OneiroiWeb.QueueJSON do
         :successors,
         :waivers,
         :counts,
-        :thread
+        :thread,
+        :resets,
+        :merge
       ],
       properties: %{
         task: ref("QueueTask"),
+        resets: %Schema{
+          type: :array,
+          items: ref("QueueReset"),
+          description: "Its resets by a witness, oldest first (sunna#205, #206)."
+        },
+        merge: %Schema{
+          allOf: [ref("QueueMerge")],
+          nullable: true,
+          description:
+            "Its merge pass (sunna#201 to #204); null for a task not on doc-to-pr's resolve-conflicts version."
+        },
         thread: %Schema{
           type: :string,
           description:
@@ -820,6 +855,163 @@ defmodule OneiroiWeb.QueueJSON do
             }
           }
         }
+      }
+    }
+  end
+
+  defp merge do
+    %Schema{
+      title: "QueueMerge",
+      description:
+        "A task's merge pass as its page reads it (sunna#201 to #204): the newest fact, shown beside resolve-conflicts, every fact oldest first, the bounce count, the escalation's open question and the resolution's range-diff.",
+      type: :object,
+      additionalProperties: false,
+      required: [:latest, :facts, :bounces, :escalated, :escalation, :range_diff],
+      properties: %{
+        latest: %Schema{allOf: [ref("QueueMergeFact")], nullable: true},
+        facts: %Schema{type: :array, items: ref("QueueMergeFact")},
+        bounces: %Schema{type: :integer},
+        escalated: %Schema{type: :boolean},
+        escalation: %Schema{
+          type: :string,
+          nullable: true,
+          description:
+            "The escalation question's activity id while it is open (sunna#203): asked of the witness beside resolve-conflicts."
+        },
+        range_diff: %Schema{allOf: [ref("QueueRangeDiff")], nullable: true}
+      }
+    }
+  end
+
+  defp merge_fact do
+    %Schema{
+      title: "QueueMergeFact",
+      description:
+        "One return, refusal, re-run or lapse the merge pass wrote on the task (sunna#200, #201, #204); `words` is the server's line, shown as given.",
+      type: :object,
+      additionalProperties: false,
+      required:
+        ~w(kind reason pr head approved_head approved_base failed_base new_head new_base ahead bounces escalated runs words at)a,
+      properties: %{
+        kind: %Schema{type: :string, enum: ~w(return refusal rerun lapsed)},
+        reason: %Schema{
+          type: :string,
+          enum:
+            ~w(conflict failing_checks behind_staging head_mismatch checks_not_green blocked mergeability_pending mergeability_unresolved rerun)
+        },
+        pr: %Schema{type: :string, nullable: true},
+        head: %Schema{
+          type: :string,
+          nullable: true,
+          description:
+            "The head read; on a return the head that lost approval, on a lapse the new head."
+        },
+        approved_head: %Schema{type: :string, nullable: true},
+        approved_base: %Schema{type: :string, nullable: true},
+        failed_base: %Schema{type: :string, nullable: true},
+        new_head: %Schema{type: :string, nullable: true},
+        new_base: %Schema{type: :string, nullable: true},
+        ahead: %Schema{type: :string, nullable: true},
+        bounces: %Schema{type: :integer, nullable: true},
+        escalated: %Schema{type: :boolean},
+        runs: %Schema{type: :array, items: %Schema{type: :integer}},
+        words: %Schema{type: :string, nullable: true},
+        at: %Schema{type: :string, format: :"date-time"}
+      }
+    }
+  end
+
+  defp range_diff do
+    %Schema{
+      title: "QueueRangeDiff",
+      description:
+        "The resolution's range-diff (sunna#202), a review's main evidence after a return whose approvals did not carry: the old base and approved head against the new base and head.",
+      type: :object,
+      additionalProperties: false,
+      required: [:old_base, :old_head, :new_base, :new_head, :command],
+      properties: %{
+        old_base: %Schema{type: :string, nullable: true},
+        old_head: %Schema{type: :string, nullable: true},
+        new_base: %Schema{type: :string, nullable: true},
+        new_head: %Schema{type: :string},
+        command: %Schema{type: :string}
+      }
+    }
+  end
+
+  defp reset do
+    record = %Schema{
+      type: :object,
+      additionalProperties: false,
+      required: ~w(act_id name type status assignee decision pin answer slot artifact)a,
+      properties: %{
+        act_id: %Schema{type: :string},
+        name: %Schema{type: :string, nullable: true},
+        type: %Schema{type: :string},
+        status: %Schema{type: :string},
+        assignee: %Schema{type: :string, nullable: true},
+        decision: %Schema{
+          type: :string,
+          nullable: true,
+          enum: ["approved", "waived", nil],
+          description: "a review's standing decision at the click: approved (its pin) or waived"
+        },
+        pin: %Schema{type: :string, nullable: true},
+        answer: %Schema{
+          type: :string,
+          nullable: true,
+          description: "a question's answer, when it was answered"
+        },
+        slot: %Schema{type: :string, nullable: true},
+        artifact: %Schema{type: :string, nullable: true}
+      }
+    }
+
+    %Schema{
+      title: "QueueReset",
+      description:
+        "One reset of the task by a witness (sunna#205, #206): the live record at the click, the template version before and after, and what it detached, cancelled and closed unanswered.",
+      type: :object,
+      additionalProperties: false,
+      required:
+        ~w(kind at actor_kind actor_id reason template version_before version_after record slots detached cancelled closed removed)a,
+      properties: %{
+        kind: %Schema{type: :string, enum: ["template", "documents"]},
+        at: %Schema{type: :string, format: :"date-time"},
+        actor_kind: %Schema{type: :string, nullable: true},
+        actor_id: %Schema{type: :string, nullable: true},
+        reason: %Schema{type: :string, nullable: true},
+        template: %Schema{type: :string, nullable: true},
+        version_before: %Schema{type: :integer, nullable: true},
+        version_after: %Schema{type: :integer, nullable: true},
+        record: %Schema{type: :array, items: record},
+        slots: %Schema{type: :object, additionalProperties: %Schema{type: :string}},
+        detached: %Schema{type: :array, items: %Schema{type: :string}},
+        cancelled: %Schema{
+          type: :array,
+          items: %Schema{
+            type: :object,
+            additionalProperties: false,
+            required: [:act_id, :holder],
+            properties: %{
+              act_id: %Schema{type: :string},
+              holder: %Schema{type: :string, nullable: true}
+            }
+          }
+        },
+        closed: %Schema{
+          type: :array,
+          items: %Schema{
+            type: :object,
+            additionalProperties: false,
+            required: [:act_id, :answerer],
+            properties: %{
+              act_id: %Schema{type: :string},
+              answerer: %Schema{type: :string, nullable: true}
+            }
+          }
+        },
+        removed: %Schema{type: :array, items: %Schema{type: :string}}
       }
     }
   end

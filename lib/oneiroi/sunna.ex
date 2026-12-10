@@ -101,6 +101,7 @@ defmodule Oneiroi.Sunna do
   alias Oneiroi.Sunna.ClosingText
   alias Oneiroi.Sunna.Firings
   alias Oneiroi.Sunna.QueueAutoMerge
+  alias Oneiroi.Sunna.QueueMergePass
   alias Oneiroi.Sunna.QueueReads
   alias Oneiroi.Sunna.QueueRecords
   alias Oneiroi.Sunna.QueueRules
@@ -723,6 +724,99 @@ defmodule Oneiroi.Sunna do
         ) :: :ok | {:error, term()}
   defexport(queue_settle_merge(household_id, task, act, sha, actor, base \\ nil),
     do: Queues.settle_merge(household_id, task, act, sha, actor, base)
+  )
+
+  # ---- the merge pass (sunna#199 to #204) ----
+
+  @doc "The households with a task on doc-to-pr's resolve-conflicts version open (sunna#199)."
+  @spec queue_merge_pass_households() :: [String.t()]
+  defexport(queue_merge_pass_households(), do: QueueMergePass.households())
+
+  @doc "A household's eligible pull requests, in the house queue's order (sunna#199)."
+  @spec queue_merge_pass_eligible(String.t()) :: [map()]
+  defexport(queue_merge_pass_eligible(household_id), do: QueueMergePass.eligible(household_id))
+
+  @doc "Whether a task's head has had its one re-run (sunna#201)."
+  @spec queue_rerun_spent?(String.t(), pos_integer(), String.t()) :: boolean()
+  defexport(queue_rerun_spent?(household_id, task, head),
+    do: QueueMergePass.rerun_spent?(household_id, task, head)
+  )
+
+  @doc "Sets the household's merge pass's dirty flag (sunna#199)."
+  @spec queue_merge_pass_dirty(String.t()) :: :ok
+  defexport(queue_merge_pass_dirty(household_id), do: QueueMergePass.mark_dirty(household_id))
+
+  @doc "Claims the household's merge pass (sunna#199): `:ok` or `:busy`."
+  @spec queue_merge_pass_claim(String.t()) :: :ok | :busy
+  defexport(queue_merge_pass_claim(household_id), do: QueueMergePass.claim(household_id))
+
+  @doc "Ends the household's merge pass (sunna#199): `:again` when a trigger came during it."
+  @spec queue_merge_pass_finish(String.t()) :: :again | :done
+  defexport(queue_merge_pass_finish(household_id), do: QueueMergePass.finish(household_id))
+
+  @doc "The households whose merge pass must run on its own: flag set, or a dead pass's marker (sunna#199)."
+  @spec queue_merge_pass_recover() :: [String.t()]
+  defexport(queue_merge_pass_recover(), do: QueueMergePass.recover())
+
+  @doc "Records what the merge pass's watch last saw of a household; `true` when it changed (sunna#199)."
+  @spec queue_merge_pass_seen(String.t(), String.t()) :: boolean()
+  defexport(queue_merge_pass_seen(household_id, fingerprint),
+    do: QueueMergePass.seen(household_id, fingerprint)
+  )
+
+  @doc "Returns a task's pull request to resolve-conflicts (sunna#202), the third counted return escalating (sunna#203)."
+  @spec queue_return_pr(String.t(), pos_integer(), String.t(), map(), Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(queue_return_pr(household_id, task, act, attrs, actor),
+    do: Queues.return_pr(household_id, task, act, attrs, actor)
+  )
+
+  @doc "Records a merge-pass refusal that is not a return (sunna#201, #204)."
+  @spec queue_hold_merge_pass(String.t(), pos_integer(), String.t(), map(), Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(queue_hold_merge_pass(household_id, task, act, attrs, actor),
+    do: Queues.hold_merge_pass(household_id, task, act, attrs, actor)
+  )
+
+  @doc "Records a head's one re-run of its failed Actions jobs (sunna#201)."
+  @spec queue_record_rerun(
+          String.t(),
+          pos_integer(),
+          String.t(),
+          String.t(),
+          [term()],
+          Oneiroi.Actor.t()
+        ) ::
+          :ok | {:error, term()}
+  defexport(queue_record_rerun(household_id, task, act, head, runs, actor),
+    do: Queues.record_rerun(household_id, task, act, head, runs, actor)
+  )
+
+  @doc "Lapses the approvals of a head moved by more than a clean merge of staging (sunna#200)."
+  @spec queue_lapse_approvals(
+          String.t(),
+          pos_integer(),
+          String.t(),
+          String.t(),
+          Oneiroi.Actor.t()
+        ) ::
+          :ok | {:error, term()}
+  defexport(queue_lapse_approvals(household_id, task, act, head, actor),
+    do: Queues.lapse_approvals(household_id, task, act, head, actor)
+  )
+
+  @doc "Resets a task onto its template's current version (sunna#205), a witness's."
+  @spec queue_reset_template(String.t(), pos_integer(), String.t() | nil, Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(queue_reset_template(household_id, task, reason, actor),
+    do: Queues.reset_template(household_id, task, reason, actor)
+  )
+
+  @doc "Resets a task's documents and rebuilds it as not started (sunna#206), a witness's."
+  @spec queue_reset_documents(String.t(), pos_integer(), String.t() | nil, Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(queue_reset_documents(household_id, task, reason, actor),
+    do: Queues.reset_documents(household_id, task, reason, actor)
   )
 
   @doc "Whether the platform merges a task's pull request into staging (sunna#182, `SUNNA_AUTO_MERGE_STAGING`)."

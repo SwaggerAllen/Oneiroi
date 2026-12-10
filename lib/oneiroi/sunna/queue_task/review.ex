@@ -90,7 +90,7 @@ defmodule Oneiroi.Sunna.QueueTask.Review do
   # review's destination (sunna#161), it can never settle, since a pull
   # request merges once: blocked, saying both branches.
   def execute(%{} = s, %C.SettleMerge{} = c) do
-    with {:ok, _task, act} <- activity(s, c.task, c.act),
+    with {:ok, task, act} <- activity(s, c.task, c.act),
          :ok <- platform_only(c.actor),
          :ok <- awaiting_merge(act) do
       cond do
@@ -109,10 +109,13 @@ defmodule Oneiroi.Sunna.QueueTask.Review do
           settled(s, c)
 
         true ->
-          blocked(
-            c,
-            "the pull request merged at #{short(c.sha)}, not at #{short(act.approved_pin)}, the revision approved; reopen the review to approve what merged, or skip it"
-          )
+          [
+            blocked(
+              c,
+              "the pull request merged at #{short(c.sha)}, not at #{short(act.approved_pin)}, the revision approved; reopen the review to approve what merged, or skip it"
+            )
+            | anomaly(task, act, c)
+          ]
       end
     end
   end
@@ -484,7 +487,7 @@ defmodule Oneiroi.Sunna.QueueTask.Review do
   end
 
   def apply(%{} = s, %E.ReviewDecided{outcome: "approved"} = e) do
-    s = put_act(s, e.act, status: "done", approved_pin: e.pin)
+    s = put_act(s, e.act, status: "done", approved_pin: e.pin, approved_base: e.base)
     Enum.reduce(List.wrap(e.skipped), s, &put_act(&2, &1, status: "skipped"))
   end
 
@@ -610,7 +613,8 @@ defmodule Oneiroi.Sunna.QueueTask.Review do
       withhold: c.withhold == true,
       returned: [],
       skipped: skipped,
-      note: c.note
+      note: c.note,
+      base: c.base
     }
 
     # A pull request's review with no merge step after it is the merge
@@ -897,6 +901,30 @@ defmodule Oneiroi.Sunna.QueueTask.Review do
         c,
         &apply/2
       )
+
+  # On the resolve-conflicts version the comparison at the merge is an
+  # audit (sunna#200): a merge at a head its approvals did not pin is an
+  # anomaly, and the witness is asked beside the merge's review.
+  defp anomaly(%{resolve_conflicts: true} = task, act, %{witness: witness} = c)
+       when is_binary(witness) do
+    [
+      %E.QuestionAdded{
+        actor: c.actor,
+        at: c.at,
+        id: c.id,
+        task: c.task,
+        act: "#{c.task}.#{Map.get(task, :next_k) || 1}",
+        asks: act.id,
+        answerer: witness,
+        decision:
+          "#{act.artifact} merged at #{short(c.sha)}, not at #{short(act.approved_pin)}, the head its approvals pinned: the merge pass never merges another head, so it was merged by hand. Say what is to be done with what merged (sunna#200).",
+        owner: if(witness != task.owner, do: task.owner),
+        name: "Merged at another head"
+      }
+    ]
+  end
+
+  defp anomaly(_task, _act, _c), do: []
 
   defp blocked(c, reason),
     do: %E.ActivityBlocked{

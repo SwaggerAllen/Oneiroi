@@ -179,6 +179,8 @@ defmodule OneiroiWeb.QueueController do
           successors: page.successors,
           history: Enum.map(page.history, &history/1),
           waivers: page.waivers,
+          resets: page.resets,
+          merge: page.merge,
           counts: %{
             # The viewer's unread in the task's threads (seshat#128, #129)
             # is Seshat's, read here since Sunna cannot call Seshat.
@@ -538,6 +540,61 @@ defmodule OneiroiWeb.QueueController do
     )
   end
 
+  operation(:reset_template,
+    summary:
+      "Resets a task that has not started onto its template's current version (sunna#205), a witness's: refused naming the first fact that shows it started; an optional reason; no dry run",
+    parameters: [number: [in: :path, type: :integer]],
+    request_body: {"the reason", "application/json", %Schema{type: :object}},
+    responses: [ok: {"done", "application/json", %Schema{type: :object}}]
+  )
+
+  def reset_template(conn, %{"number" => number} = p) do
+    case reason(p) do
+      {:ok, reason} ->
+        done(
+          conn,
+          Sunna.queue_reset_template(conn.assigns.household_id, int(number), reason, actor(conn))
+        )
+
+      {:error, _} = refused ->
+        done(conn, refused)
+    end
+  end
+
+  operation(:reset_documents,
+    summary:
+      "Resets a task's documents (sunna#206), a witness's: what it generated detached, a taken step cancelled and its holder told, an open question closed unanswered and its answerer told, the task rebuilt as not started; an optional reason; no dry run",
+    parameters: [number: [in: :path, type: :integer]],
+    request_body: {"the reason", "application/json", %Schema{type: :object}},
+    responses: [ok: {"done", "application/json", %Schema{type: :object}}]
+  )
+
+  def reset_documents(conn, %{"number" => number} = p) do
+    case reason(p) do
+      {:ok, reason} ->
+        done(
+          conn,
+          Sunna.queue_reset_documents(conn.assigns.household_id, int(number), reason, actor(conn))
+        )
+
+      {:error, _} = refused ->
+        done(conn, refused)
+    end
+  end
+
+  # A reset's reason: absent, or text (sunna#206); anything else refused
+  # by name, never coerced.
+  defp reason(%{"reason" => r}) when is_binary(r) or is_nil(r), do: {:ok, r}
+
+  defp reason(%{"reason" => _other}),
+    do:
+      {:error,
+       SunnaError.new(:sunna_queue_invalid, :sunna_queue_reset_reason,
+         named: "reason must be text"
+       )}
+
+  defp reason(_none), do: {:ok, nil}
+
   operation(:pause,
     summary:
       "Pauses the house queue for every resident (sunna#94): nothing starts on anyone's line until it runs again; a witness's, with a note",
@@ -736,7 +793,10 @@ defmodule OneiroiWeb.QueueController do
         :archived_at,
         :note,
         :source_task,
-        :source_act
+        :source_act,
+        :resolve_conflicts,
+        :bounces,
+        :escalated
       ])
       |> Map.put(:closed, Map.get(lines, t.number))
 

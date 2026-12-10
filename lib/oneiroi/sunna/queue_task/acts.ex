@@ -212,10 +212,37 @@ defmodule Oneiroi.Sunna.QueueTask.Acts do
     with {:ok, task} <- open_task(s, n) do
       case s.acts[id] do
         %{task: ^n} = act -> {:ok, task, act}
-        _none -> {:error, Error.new(:sunna_queue_no_such_activity, :sunna_queue_activity_absent)}
+        _none -> {:error, absent(task, id)}
       end
     end
   end
+
+  @doc """
+  The refusal of a move on an activity the task does not hold: one a
+  reset removed is refused naming the reset (sunna#206), any other as
+  absent.
+  """
+  @spec absent(map() | nil, term()) :: Error.t()
+  def absent(task, id) do
+    case Map.get(Map.get(task || %{}, :removed) || %{}, id) do
+      words when is_binary(words) ->
+        Error.new(:sunna_queue_step_cancelled, :sunna_queue_step_cancelled, named: words)
+
+      _none ->
+        Error.new(:sunna_queue_no_such_activity, :sunna_queue_activity_absent)
+    end
+  end
+
+  @doc """
+  Whether a task's copy of its template holds resolve-conflicts
+  (sunna#198, #199 (b)): opened from, or reset onto, a template whose
+  layers have the step.
+  """
+  @spec resolves_conflicts?(term(), term()) :: boolean()
+  def resolves_conflicts?(template, layers) when is_binary(template) and is_list(layers),
+    do: Enum.any?(List.flatten(layers), &(get(&1, :type) == "resolve-conflicts"))
+
+  def resolves_conflicts?(_template, _layers), do: false
 
   # ---- who may ----
 

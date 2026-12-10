@@ -5,7 +5,9 @@ defmodule Oneiroi.Sunna.QuestionWakes do
   `QuestionAnswered` to carry the answer to the asking step's holder
   (`QuestionRoutes`), once per question and direction. A question its
   resident answerer passed to a witness (`QuestionRouted`, sunna#178)
-  wakes him exactly as one asked of him does.
+  wakes him exactly as one asked of him does. A document reset's cancelled
+  step tells its holder, and its question closed unanswered its answerer
+  (`StepCancelled`, `QuestionClosed`, sunna#206).
 
   Eventual, from the log's current end (conventions §16, apsu#39): new to
   a long-lived log, it holds no dispatch and replays nothing; no question
@@ -31,12 +33,25 @@ defmodule Oneiroi.Sunna.QuestionWakes do
   def handle(%E.QuestionAdded{} = e, _metadata), do: enqueue("asked", e)
   def handle(%E.QuestionAnswered{} = e, _metadata), do: enqueue("answered", e)
   def handle(%E.QuestionRouted{} = e, _metadata), do: enqueue("routed", e)
+
+  # A document reset's cancelled step and closed question (sunna#206):
+  # its holder or answerer told, read off the event, since the reset
+  # removes the step from the task.
+  def handle(%E.StepCancelled{} = e, _metadata),
+    do: enqueue("cancelled", e, %{"holder" => e.holder, "reason" => e.reason})
+
+  def handle(%E.QuestionClosed{} = e, _metadata),
+    do: enqueue("closed", e, %{"holder" => e.answerer, "reason" => e.reason, "asks" => e.asks})
+
   def handle(_event, _metadata), do: :ok
 
-  defp enqueue(direction, e) do
+  defp enqueue(direction, e, more \\ %{}) do
     Jobs.enqueue(
       QuestionWorker,
-      %{"direction" => direction, "household_id" => e.id, "task" => e.task, "act" => e.act},
+      Map.merge(
+        %{"direction" => direction, "household_id" => e.id, "task" => e.task, "act" => e.act},
+        more
+      ),
       unique: [
         period: :infinity,
         keys: [:direction, :household_id, :act],

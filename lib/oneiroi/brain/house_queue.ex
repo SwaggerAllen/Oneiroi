@@ -18,6 +18,7 @@ defmodule Oneiroi.Brain.HouseQueue do
   alias Oneiroi.Actor
 
   alias Oneiroi.Brain.AutoMergeWorker
+  alias Oneiroi.Brain.MergePassWorker
   alias Oneiroi.Brain.MergeWatchWorker
   alias Oneiroi.Brain.QueueHeads
   alias Oneiroi.Gaia
@@ -36,7 +37,12 @@ defmodule Oneiroi.Brain.HouseQueue do
   """
   def finish(household_id, task, act, attrs, %Actor{} = actor) do
     head = head(household_id, task, act)
-    attrs = attrs |> Map.put(:head, head) |> Map.put_new(:pin, head)
+
+    attrs =
+      attrs
+      |> Map.put(:head, head)
+      |> Map.put_new(:pin, head)
+      |> Map.put(:base, built_on(household_id, task, act, head, "resolve-conflicts"))
 
     with :ok <-
            Sunna.queue_finish(
@@ -187,6 +193,7 @@ defmodule Oneiroi.Brain.HouseQueue do
     with :ok <- Sunna.queue_decide(household_id, task, act, attrs, actor) do
       _ = merged_already(household_id, task, act)
       _ = AutoMergeWorker.ask(household_id, task)
+      _ = pass_trigger(household_id, task)
       :ok
     end
   end
@@ -199,14 +206,41 @@ defmodule Oneiroi.Brain.HouseQueue do
     # approval is of the revision the citation names.
     given = attrs[:pin] || head || cited_pin(household_id, task, act)
     pin = settled(household_id, task, act, given, head, actor)
-    attrs = attrs |> Map.put(:head, head) |> Map.put(:pin, pin)
+    base = if attrs[:outcome] == "approved", do: built_on(household_id, task, act, pin, "review")
+    attrs = attrs |> Map.put(:head, head) |> Map.put(:pin, pin) |> Map.put(:base, base)
 
     with :ok <- Sunna.queue_decide(household_id, task, act, attrs, actor) do
       _ = merged_already(household_id, task, act)
       # Every decision on a task asks whether its pull request merges
-      # into staging now (sunna#182, brain#169).
+      # into staging now (sunna#182, brain#169), or, on doc-to-pr's
+      # resolve-conflicts version, triggers its merge pass (sunna#199).
       _ = AutoMergeWorker.ask(household_id, task)
+      _ = pass_trigger(household_id, task)
       :ok
+    end
+  end
+
+  # A pull request becoming eligible triggers the pass (sunna#199): every
+  # decision on a task on the resolve-conflicts version.
+  defp pass_trigger(household_id, task) do
+    case Sunna.queue_task(household_id, task) do
+      %{task: %{resolve_conflicts: true}} -> MergePassWorker.trigger(household_id)
+      _older -> :ok
+    end
+  end
+
+  # The base a pull request's head was built on (sunna#200, #204), read
+  # for an approval of it or resolve-conflicts' finish on a task on the
+  # resolve-conflicts version alone.
+  defp built_on(household_id, task, act, head, type) do
+    with %{task: %{resolve_conflicts: true}, layers: layers} <-
+           Sunna.queue_task(household_id, task),
+         %{type: ^type, artifact: artifact} <-
+           Enum.find(List.flatten(layers), &(&1.act_id == act)),
+         true <- Sunna.queue_pr_citation?(artifact) do
+      QueueHeads.built_on(artifact, head)
+    else
+      _none -> nil
     end
   end
 
