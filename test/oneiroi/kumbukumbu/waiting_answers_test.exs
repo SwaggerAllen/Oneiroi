@@ -35,8 +35,15 @@ defmodule Oneiroi.Kumbukumbu.WaitingAnswersTest do
      scarlett_chat: theirs}
   end
 
-  # A run's conversation, opened as the work loop opens it, and its run
-  # claimed on her work stream.
+  # A run's conversation, opened for it alone, and its run claimed on her
+  # work stream with that conversation's key as its run id. This is the
+  # per-run-key world: since sunna#188 a house task's runs share her one
+  # task session's key, and only a succession workspace's queue keeps one
+  # conversation a run, its key its run id. The "later run" cases below
+  # (a second run of the same task, one title, at a second key) test that
+  # world; the read itself is by key alone either way. A later run in a
+  # house task session, at the same key, is
+  # `Oneiroi.Sunna.WaitingAnswersTest`'s.
   defp run!(ctx, task, act) do
     {:ok, key} =
       Kumbukumbu.open_session(ctx.id, "work", "brain", [ctx.witness.id], Actor.platform(),

@@ -663,6 +663,56 @@ defmodule Oneiroi.Sunna.WaitingAnswersTest do
     assert String.replace(told, WaitingAnswers.paragraph(ctx.id, key), "") == bare
   end
 
+  test "in her task session, an answer unread at a run's end is named on the next run's first turn, and noticed only at the session's release (sunna#188)",
+       ctx do
+    act = ctx.act
+    assert {:started, ^act} = WorkLoop.check(ctx.id)
+    %{key: key, run_id: first_run} = run_of(ctx, act)
+    _ = told!(key)
+    n = answer!(ctx, key, "oracle", 40)
+
+    # The run ends with it unread (cut off, sunna#100, so the activity is
+    # still hers and her next run is of the same task).
+    {:ok, _} =
+      Sunna.WorkRouter.dispatch_sited(%Sunna.Commands.EndActivityRun{
+        actor: Actor.platform(),
+        at: Clock.now(),
+        id: ctx.id,
+        run_id: first_run,
+        act: act,
+        cut: true,
+        touched: true,
+        failure: "its turn ended without finishing the run (a restart or a crash)"
+      })
+
+    assert :ok = run!(step(key))
+    refute_received {:woke, ^key, _, _}
+
+    # The run's end and the answer's landing both look; neither notices it:
+    # the answer is the session's, not the run's.
+    ended!(ctx, key)
+    :ok = LateAnswers.landed(ctx.id, n)
+    assert notices(ctx, n) == []
+    assert letter(ctx, n).read_sessions == []
+
+    # Her next run of the task, a new run id in the same session: its
+    # first turn names the answer, still without a notice.
+    assert {:started, ^act} = WorkLoop.check(ctx.id)
+    assert %{key: ^key, run_id: next_run} = run_of(ctx, act)
+    assert next_run != first_run
+
+    note = told!(key)
+    assert note =~ "This is a run of your work line"
+    assert note =~ "oracle question #40 (letter ##{n}), landed #{landed(ctx, n)}"
+    assert notices(ctx, n) == []
+
+    # The session's release at the task's close is the one notice.
+    :ok = Sunna.TaskWakes.release(ctx.h, ctx.n, "done")
+    :ok = LateAnswers.released(ctx.id, key)
+    assert [notice] = notices(ctx, n)
+    assert notice.to_session == ctx.chat
+  end
+
   test "the paragraph names several answers once each, in letter order, and ends once", ctx do
     act = ctx.act
     assert {:started, ^act} = WorkLoop.check(ctx.id)
