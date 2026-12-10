@@ -390,6 +390,9 @@ defmodule Oneiroi.Sunna.QuestionsObjectTest do
     assert {:error, %{site: :sunna_queue_step_question_open}} =
              decide(ctx, n, y, "approved", ctx.scarlett)
 
+    # The wakes are enqueued by an eventual handler: count once its asked
+    # job has landed, so a late one is not read as the decide's.
+    assert [_] = eventually(fn -> jobs("asked", yq) end)
     jobs_before = length(all_enqueued(worker: QuestionWorker))
     bell_before = Enum.count(bell(ctx), &(&1.ref == yq))
     assert bell_before == 1
@@ -562,6 +565,11 @@ defmodule Oneiroi.Sunna.QuestionsObjectTest do
     {:ok, q2} = ask(ctx, n, nx, ctx.lily)
     :ok = Queues.answer_question(ctx.h, n, q2, "(b)", ctx.andrew)
     before = {q(ctx, n, q1), q(ctx, n, q2)}
+    # The wakes are enqueued by an eventual handler: count once the asks'
+    # and the answer's jobs have landed, so a late one is not read as the move's.
+    assert [_] = eventually(fn -> jobs("asked", q1) end)
+    assert [_] = eventually(fn -> jobs("asked", q2) end)
+    assert [_] = eventually(fn -> jobs("answered", q2) end)
     jobs_before = length(all_enqueued(worker: QuestionWorker))
 
     assert :ok = Queues.own_layer(ctx.h, n, nx, "Its own layer.", ctx.andrew)
