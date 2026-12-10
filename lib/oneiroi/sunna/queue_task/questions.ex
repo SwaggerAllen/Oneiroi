@@ -98,7 +98,7 @@ defmodule Oneiroi.Sunna.QueueTask.Questions do
   """
   @spec refuse_move(map(), struct()) :: :ok | {:error, Error.t()}
   def refuse_move(s, %command{} = c) do
-    with fits when is_atom(fits) <- Map.get(@moves, command),
+    with fits when fits in [:finish, :route, :close] <- Map.get(@moves, command),
          %{} = q <- question(s, Map.get(c, :act)) do
       {:error,
        Error.new(:sunna_queue_question_refused, :sunna_queue_move_on_question,
