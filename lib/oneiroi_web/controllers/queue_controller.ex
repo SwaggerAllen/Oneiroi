@@ -797,7 +797,7 @@ defmodule OneiroiWeb.QueueController do
   defp apply_move("route", _p, {_h, _n, act}, _a),
     do:
       {:error,
-       SunnaError.new(:sunna_queue_question_refused, :sunna_queue_move_on_question,
+       SunnaError.new(:sunna_queue_question_refused, :sunna_web_queue_route_moved,
          named:
            "#{act}: only a question is routed, and on its own route (POST …/tasks/:n/questions/:q/route), never as an activity move"
        )}

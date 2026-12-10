@@ -332,8 +332,8 @@ defmodule OneiroiWeb.QueueRoutesTest do
 
     path = "/v1/household/queue/tasks/#{n}/questions/#{URI.encode_www_form(q)}/route"
 
-    # The move endpoint routes no question any more: it says which move fits.
-    assert %{"error" => %{"site" => "sunna_queue_move_on_question"}} =
+    # The move endpoint routes no question any more: it names the route that does.
+    assert %{"error" => %{"site" => "sunna_web_queue_route_moved"}} =
              ctx.conn
              |> post(
                "/v1/household/queue/tasks/#{n}/activities/#{URI.encode_www_form(q)}/route",
