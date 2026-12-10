@@ -1,31 +1,55 @@
 defmodule Oneiroi.Sunna.QueueTask.Questions do
   @moduledoc """
-  A question beside the step that asks it, a part of a task's aggregate
-  (`Oneiroi.Sunna.QueueTask`, sunna#136, sunna#157): added to the asking
-  step's layer by that step's holder (her Claude Code's counting as
-  hers), the task's owner or a witness, the one addition to a task's
-  layers that is not the owner's or a witness's edit (sunna#85). It names
-  the asking step, its answerer and the exact decision needed, and the
-  task's owner when the answerer is someone else.
+  A question, a part of a task's aggregate (`Oneiroi.Sunna.QueueTask`,
+  sunna#136, sunna#197): its own object attached to one step of the task,
+  the asking step, never an activity. It takes no step number and sits
+  in no layer; it is cited `<asking step>/q<n>`, numbered per asking step
+  from 1 and never reused, a withdrawn one included.
 
-  Asking changes nothing on the asking step: it is never blocked by its
-  question. The layer cannot close while the question is open, since a
-  layer closes when every activity in it is done or skipped. The answer
-  is the question's finish, by the answerer alone (`QueueTask.Work`).
+  - **Asked** by the asking step's holder (her Claude Code's counting as
+    hers, recorded as itself), the task's owner or a witness, on a step
+    of the open layer, naming its answerer, the decision and a required
+    lean; optionally a subject and a discussion; or as a supersession of
+    an open question beside the same step.
+  - **Answered** by its answerer alone (`queue_answer`).
+  - **Withdrawn** by its asker, the task's owner or a witness, with a
+    note; by the platform when its task is dropped or archived
+    (`QueueTask.Closing`).
+  - **Routed** by a resident answerer to a witness (sunna#178): he is its
+    answerer then.
 
-  A resident answerer may pass her open question to a witness of the
-  house, with a note saying why it is his decision and what she
-  recommends (sunna#178): he holds it then, in the same layer, and
-  answers it as any answerer does.
+  Answered, withdrawn and superseded are final. While a question is open
+  its step's close waits (`QueueTask.Acts.close_waits/2`) and its step's
+  layer cannot close (the task's `asking`, read by `QueueGraph`).
 
-  Writes the task's `layers` and `next_k`, and the question's activity
-  and its `assignee`.
+  Every activity move naming a question, by citation or by an old alias,
+  is refused here by name before any part decides it (`refuse_move/2`).
+
+  Before sunna#197 a question was an activity (sunna#157). Its old
+  events still replay, and none is rewritten: `before_fold/2` folds an
+  old `QuestionAdded` as a question with its activity id as a permanent
+  alias, and routes every later event naming that alias to the question
+  rather than to the activities (`ActivityDone` → answered, `ActivitySkipped`
+  → withdrawn, a refusal returning it → open again, as it read then;
+  anything else on it nothing), filtering aliases out of the lists other
+  events carry.
+
+  Writes `questions`, `aliases`, and the task's `next_k` (an old
+  question still takes its number) and `asking`.
   """
 
   import Kernel, except: [apply: 2]
 
   import Oneiroi.Sunna.QueueTask.Acts,
-    only: [activity: 3, activity_from: 3, claude_code_of: 1, me: 1, open_task: 2, put_act: 3]
+    only: [
+      asking: 1,
+      claude_code_of: 1,
+      completing: 4,
+      get: 2,
+      me: 1,
+      open_task: 2,
+      question: 2
+    ]
 
   alias Oneiroi.Sunna.Assignee
   alias Oneiroi.Sunna.Error
@@ -36,11 +60,71 @@ defmodule Oneiroi.Sunna.QueueTask.Questions do
 
   @doc "The commands this part decides."
   @spec handles() :: [module()]
-  def handles, do: [C.AddQuestion, C.RouteQuestion]
+  def handles, do: [C.AddQuestion, C.AnswerQuestion, C.WithdrawQuestion, C.RouteQuestion]
 
   @doc "The events this part folds."
   @spec folds() :: [module()]
-  def folds, do: [E.QuestionAdded, E.QuestionRouted]
+  def folds,
+    do: [
+      E.QuestionAdded,
+      E.QuestionAsked,
+      E.QuestionAnswered,
+      E.QuestionWithdrawn,
+      E.QuestionRouted
+    ]
+
+  # The activity moves a question refuses by name (sunna#197), each with
+  # the move that fits instead.
+  @moves %{
+    C.FinishActivity => :finish,
+    C.SkipActivity => :close,
+    C.BlockActivity => :close,
+    C.FailActivity => :close,
+    C.TakeActivity => :close,
+    C.ReopenActivity => :close,
+    C.MoveToOwnLayer => :close,
+    C.DecideReview => :close,
+    C.AssignActivity => :route,
+    C.HandOffActivity => :close,
+    C.AttachPr => :close
+  }
+
+  # ---- execute: a move naming a question, refused ----
+
+  @doc """
+  An activity move naming a question, by its citation or an old alias,
+  refused by name, saying which question move fits (sunna#197); `:ok`
+  for any other command.
+  """
+  @spec refuse_move(map(), struct()) :: :ok | {:error, Error.t()}
+  def refuse_move(s, %command{} = c) do
+    with fits when fits in [:finish, :route, :close] <- Map.get(@moves, command),
+         %{} = q <- question(s, Map.get(c, :act)) do
+      {:error,
+       Error.new(:sunna_queue_question_refused, :sunna_queue_move_on_question,
+         question: q.citation,
+         named:
+           "#{Map.get(c, :act)} is #{alias_words(q)}a question, not an activity: #{fits(fits)}"
+       )}
+    else
+      _none -> :ok
+    end
+  end
+
+  defp alias_words(%{alias: a, citation: c}) when is_binary(a), do: "the old id of #{c}, "
+  defp alias_words(_q), do: ""
+
+  defp fits(:finish),
+    do:
+      "its answerer answers it with queue_answer; its asker, the task's owner or a witness withdraws it (queue_question_withdraw) or supersedes it (queue_question with supersedes)"
+
+  defp fits(:route),
+    do:
+      "a resident answerer passes it to a witness with the route move; otherwise it is answered with queue_answer, or withdrawn or superseded"
+
+  defp fits(:close),
+    do:
+      "it is answered with queue_answer, by its answerer, or withdrawn (queue_question_withdraw) or superseded (queue_question with supersedes) by its asker, the task's owner or a witness"
 
   # ---- execute ----
 
@@ -48,29 +132,87 @@ defmodule Oneiroi.Sunna.QueueTask.Questions do
     asks = R.blank_nil(c.asks)
     answerer = R.blank_nil(c.answerer)
     decision = R.blank_nil(c.decision)
+    lean = R.blank_nil(c.lean)
+    supersedes = R.blank_nil(c.supersedes)
 
     with {:ok, task} <- open_task(s, c.task),
          :ok <- named(asks, :step),
          :ok <- named(answerer, :answerer),
          :ok <- named(decision, :decision),
+         :ok <- named(lean, :lean),
          {:ok, step} <- asking_step(s, task, asks),
          :ok <- may_ask(task, step, c.actor),
          :ok <- answerer_ok(answerer, c.members),
-         :ok <- decision_ok(decision) do
-      k = Map.get(task, :next_k) || 1
+         :ok <- words_ok(decision, :decision),
+         :ok <- words_ok(lean, :lean),
+         :ok <- optional_ok(c.subject, :subject),
+         :ok <- optional_ok(c.discussion, :discussion),
+         {:ok, replaced} <- superseded(s, task, step, supersedes, c.actor) do
+      n = next_n(s, step.id)
 
-      %E.QuestionAdded{
+      %E.QuestionAsked{
         actor: c.actor,
         at: c.at,
         id: c.id,
         task: c.task,
-        act: "#{c.task}.#{k}",
+        question: "#{step.id}/q#{n}",
+        n: n,
         asks: step.id,
+        asker: asker(step, c.actor),
         answerer: answerer,
-        decision: decision,
         owner: if(answerer != task.owner, do: task.owner),
-        name: "Question from #{step.id}"
+        decision: decision,
+        lean: lean,
+        subject: R.blank_nil(c.subject),
+        discussion: R.blank_nil(c.discussion),
+        supersedes: replaced
       }
+    end
+  end
+
+  # Its answerer's alone (sunna#197): the answer names the maintained
+  # documents it changes, or says it changes none. The step's layer may
+  # close on it (sunna#197, #157).
+  def execute(%{} = s, %C.AnswerQuestion{} = c) do
+    with {:ok, _task} <- open_task(s, c.task),
+         {:ok, q} <- found(s, c.question),
+         :ok <- still_open(q),
+         :ok <- the_answerer(q, c.actor, :answer),
+         :ok <- answer_ok(q, c.answer) do
+      answered = %E.QuestionAnswered{
+        actor: c.actor,
+        at: c.at,
+        id: c.id,
+        task: c.task,
+        act: nil,
+        question: q.citation,
+        asks: q.asks,
+        answer: String.trim(c.answer)
+      }
+
+      completing(s, [answered], c, &apply/2)
+    end
+  end
+
+  # Its asker's, the task's owner's or a witness's, with a note; the lean
+  # stands as the decision (sunna#197, U8 a), which the history says.
+  def execute(%{} = s, %C.WithdrawQuestion{} = c) do
+    with {:ok, task} <- open_task(s, c.task),
+         {:ok, q} <- found(s, c.question),
+         :ok <- still_open(q),
+         :ok <- may_close(task, q, c.actor, :withdraw),
+         :ok <- withdraw_note(q, c.note) do
+      withdrawn = %E.QuestionWithdrawn{
+        actor: c.actor,
+        at: c.at,
+        id: c.id,
+        task: c.task,
+        question: q.citation,
+        by: me(c.actor),
+        note: String.trim(c.note)
+      }
+
+      completing(s, [withdrawn], c, &apply/2)
     end
   end
 
@@ -79,20 +221,21 @@ defmodule Oneiroi.Sunna.QueueTask.Questions do
   def execute(%{} = s, %C.RouteQuestion{} = c) do
     to = R.blank_nil(c.assignee)
 
-    with {:ok, task, act} <- activity(s, c.task, c.act),
-         :ok <- a_question(act),
-         :ok <- open_question(s, task, act),
-         :ok <- the_answerer(act, c.actor),
-         :ok <- resident_answerer(act),
+    with {:ok, _task} <- open_task(s, c.task),
+         {:ok, q} <- routed_question(s, c.act),
+         :ok <- route_open(q),
+         :ok <- the_answerer(q, c.actor, :route),
+         :ok <- resident_answerer(q),
          :ok <- witness_ok(to, c.members),
-         :ok <- route_note(act, c.note) do
+         :ok <- route_note(q, c.note) do
       %E.QuestionRouted{
         actor: c.actor,
         at: c.at,
         id: c.id,
         task: c.task,
-        act: c.act,
-        from: act.assignee,
+        act: nil,
+        question: q.citation,
+        from: q.answerer,
         to: to,
         note: String.trim(c.note)
       }
@@ -101,38 +244,218 @@ defmodule Oneiroi.Sunna.QueueTask.Questions do
 
   # ---- apply ----
 
+  # A question asked as an activity, before sunna#197: the question on its
+  # asking step, numbered in the order asked, its activity id its alias
+  # and still the task's, so it is never given again; its lean not
+  # recorded.
   def apply(%{} = s, %E.QuestionAdded{} = e) do
-    task = s.tasks[e.task]
-    i = G.layer_of(task, e.asks)
-
-    act =
-      activity_from(
-        %{
-          id: e.act,
-          name: e.name,
-          type: "question",
-          assignee: e.answerer,
-          asks: e.asks,
-          decision: e.decision
-        },
-        e.task,
-        false
-      )
-
+    n = next_n(s, e.asks)
+    citation = "#{e.asks}/q#{n}"
     k = e.act |> String.split(".") |> List.last() |> String.to_integer()
 
-    task =
-      task
-      |> Map.put(:layers, List.update_at(task.layers, i, &(&1 ++ [e.act])))
-      |> Map.put(:next_k, max(Map.get(task, :next_k) || 0, k + 1))
+    q =
+      question_from(e, citation, n,
+        alias: e.act,
+        asker: me(e.actor),
+        lean: nil,
+        lean_recorded: false
+      )
 
-    %{s | tasks: Map.put(s.tasks, e.task, task), acts: Map.put(s.acts, e.act, act)}
+    s
+    |> put_question(q)
+    |> Map.update!(:aliases, &Map.put(&1, e.act, citation))
+    |> update_task(e.task, &Map.put(&1, :next_k, max(Map.get(&1, :next_k) || 0, k + 1)))
   end
 
-  # The witness holds it now (sunna#178); nothing else on it changes.
-  def apply(%{} = s, %E.QuestionRouted{} = e), do: put_act(s, e.act, assignee: e.to)
+  def apply(%{} = s, %E.QuestionAsked{} = e) do
+    q =
+      question_from(e, e.question, e.n,
+        alias: nil,
+        asker: e.asker,
+        lean: e.lean,
+        lean_recorded: true
+      )
 
-  # ---- the checks, each refusal naming its own (sunna#149) ----
+    s = put_question(s, q)
+
+    case e.supersedes do
+      nil -> refresh(s, e.task)
+      old -> s |> set_question(old, status: "superseded") |> refresh(e.task)
+    end
+  end
+
+  def apply(%{} = s, %E.QuestionAnswered{} = e) do
+    case question(s, get(e, :question) || e.act) do
+      nil -> s
+      q -> s |> set_question(q.citation, status: "answered") |> refresh(e.task)
+    end
+  end
+
+  def apply(%{} = s, %E.QuestionWithdrawn{} = e),
+    do: s |> set_question(e.question, status: "withdrawn") |> refresh(e.task)
+
+  # The witness answers it now (sunna#178).
+  def apply(%{} = s, %E.QuestionRouted{} = e) do
+    case question(s, get(e, :question) || e.act) do
+      nil -> s
+      q -> set_question(s, q.citation, answerer: e.to)
+    end
+  end
+
+  # ---- the old record (sunna#197's migration) ----
+
+  @doc """
+  An event before its part folds it (sunna#197): `{:folded, state}` when
+  it named an old question activity and is folded onto its question
+  here, `{:fold, state, event}` otherwise, the event with every alias
+  taken out of the lists it carries. A question removed by a layer edit
+  is marked so, and stays citable.
+  """
+  @spec before_fold(map(), struct()) :: {:folded, map()} | {:fold, map(), struct()}
+  def before_fold(s, e) do
+    if map_size(Map.get(s, :aliases) || %{}) == 0,
+      do: removing(s, e),
+      else: old_fold(s, e)
+  end
+
+  defp old_fold(s, %E.ActivityDone{act: id} = e) when is_binary(id),
+    do: on_alias(s, e, id, &set_question(&1, &2, status: "answered"))
+
+  defp old_fold(s, %E.ActivitySkipped{act: id} = e) when is_binary(id),
+    do: on_alias(s, e, id, &set_question(&1, &2, status: "withdrawn"))
+
+  # An old refusal that returned an answered question (before sunna#195)
+  # put it back to waiting on the record: it reads open again, as it did
+  # then, so what the record did with it next decides what it is now.
+  defp old_fold(s, %E.ReviewDecided{} = e) do
+    {returned, ours} = split(s, e.returned)
+    {skipped, _none} = split(s, e.skipped)
+
+    s =
+      ours
+      |> Enum.reduce(s, &set_question(&2, &1, status: "open"))
+      |> refresh(e.task)
+
+    {:fold, s, %{e | returned: returned, skipped: skipped}}
+  end
+
+  defp old_fold(s, %E.ActivitiesReturned{} = e),
+    do: {:fold, s, %{e | acts: elem(split(s, e.acts), 0)}}
+
+  defp old_fold(s, %E.ArtifactRepointed{} = e),
+    do: {:fold, s, %{e | acts: elem(split(s, e.acts), 0)}}
+
+  defp old_fold(s, %E.ActivityLayerMoved{} = e),
+    do: {:fold, s, %{e | layers: without_aliases(s, e.layers, & &1)}}
+
+  defp old_fold(s, %E.LayersEdited{} = e) do
+    {removed, ours} = split(s, e.removed)
+    s = Enum.reduce(ours, s, &set_question(&2, &1, removed: true))
+    removing(s, %{e | layers: without_aliases(s, e.layers, &get(&1, :id)), removed: removed})
+  end
+
+  # Anything else naming an alias (taken, blocked, failed, reopened,
+  # assigned, handed off) does nothing to the question.
+  defp old_fold(s, %{act: id} = e) when is_binary(id) do
+    if Map.has_key?(s.aliases, id) and not question_event?(e),
+      do: {:folded, s},
+      else: {:fold, s, e}
+  end
+
+  defp old_fold(s, e), do: {:fold, s, e}
+
+  defp question_event?(%E.QuestionAnswered{}), do: true
+  defp question_event?(%E.QuestionRouted{}), do: true
+  defp question_event?(_e), do: false
+
+  defp on_alias(s, e, id, fold) do
+    case s.aliases[id] do
+      nil -> {:fold, s, e}
+      citation -> {:folded, s |> fold.(citation) |> refresh(e.task)}
+    end
+  end
+
+  # A layer edit removing a step marks its questions removed (sunna#197,
+  # U7 a): they stay citable under the step's id.
+  defp removing(s, %E.LayersEdited{removed: [_ | _] = removed} = e) do
+    s =
+      for q <- Map.values(s.questions), q.asks in removed, reduce: s do
+        s -> set_question(s, q.citation, removed: true)
+      end
+
+    {:fold, s, e}
+  end
+
+  defp removing(s, e), do: {:fold, s, e}
+
+  defp split(_s, nil), do: {nil, []}
+
+  defp split(s, ids) do
+    {ours, rest} = Enum.split_with(List.wrap(ids), &Map.has_key?(s.aliases, &1))
+    {rest, Enum.map(ours, &s.aliases[&1])}
+  end
+
+  defp without_aliases(s, layers, id_of) do
+    layers
+    |> Enum.map(fn layer -> Enum.reject(layer, &Map.has_key?(s.aliases, id_of.(&1))) end)
+    |> Enum.reject(&(&1 == []))
+  end
+
+  # ---- the state ----
+
+  defp question_from(e, citation, n, kv) do
+    Map.merge(
+      %{
+        citation: citation,
+        task: e.task,
+        asks: e.asks,
+        n: n,
+        answerer: e.answerer,
+        owner: e.owner,
+        decision: e.decision,
+        status: "open",
+        removed: false
+      },
+      Map.new(kv)
+    )
+  end
+
+  defp put_question(s, q),
+    do: s |> Map.update!(:questions, &Map.put(&1, q.citation, q)) |> refresh(q.task)
+
+  defp set_question(s, citation, kv) do
+    case s.questions[citation] do
+      nil -> s
+      q -> Map.update!(s, :questions, &Map.put(&1, citation, Enum.into(kv, q)))
+    end
+  end
+
+  # The task's steps holding their layer open (sunna#197).
+  defp refresh(s, n) do
+    case s.tasks[n] do
+      nil -> s
+      _task -> update_task(s, n, &Map.put(&1, :asking, asking(s)))
+    end
+  end
+
+  defp update_task(s, n, fun), do: %{s | tasks: Map.update!(s.tasks, n, fun)}
+
+  # The next number on a step: one past every question it has had,
+  # withdrawn and superseded ones included.
+  defp next_n(s, step),
+    do: Enum.count(Map.values(Map.get(s, :questions) || %{}), &(&1.asks == step)) + 1
+
+  # Her Claude Code asking on the step it holds is recorded as itself
+  # (sunna#197), counting as her wherever "her" is read.
+  defp asker(step, actor) do
+    mine = me(actor)
+
+    if not is_nil(mine) and claude_code_of(step.assignee) == mine,
+      do: step.assignee,
+      else: mine
+  end
+
+  # ---- the checks, each refusal naming its own (sunna#149, #197) ----
 
   defp named(nil, :step),
     do:
@@ -155,34 +478,40 @@ defmodule Oneiroi.Sunna.QueueTask.Questions do
          named: "a question names the decision needed"
        )}
 
+  defp named(nil, :lean),
+    do:
+      {:error,
+       Error.new(:sunna_queue_question_refused, :sunna_queue_question_no_lean,
+         named: "a question names its lean: what the decision will be if it goes unanswered"
+       )}
+
   defp named(_given, _part), do: :ok
 
-  # The asking step: an activity of this task, no question itself, in the
-  # task's open layer, so the question sits beside it there.
+  # The asking step: an activity of this task in the task's open layer.
+  # A question is asked by a step, never by another question.
   defp asking_step(s, task, asks) do
     open = G.open_layer(task, s.acts)
 
-    case s.acts[asks] do
-      %{task: n} = step when n == task.number ->
-        cond do
-          step.type == "question" ->
-            {:error,
-             Error.new(:sunna_queue_question_refused, :sunna_queue_question_on_question,
-               named: "#{asks} is a question; a question is asked by the step it is beside"
-             )}
+    cond do
+      question(s, asks) ->
+        {:error,
+         Error.new(:sunna_queue_question_refused, :sunna_queue_question_on_question,
+           named:
+             "#{asks} is a question; a question is asked on the step whose work uses its answer"
+         )}
 
+      match?(%{task: n} when n == task.number, s.acts[asks]) and
           G.layer_of(task, asks) != open ->
-            {:error,
-             Error.new(:sunna_queue_question_refused, :sunna_queue_question_step_not_open,
-               named:
-                 "#{asks} is in layer #{G.layer_of(task, asks) + 1} and the open layer is #{if open, do: open + 1, else: "none"}: a question sits beside a step of the open layer"
-             )}
+        {:error,
+         Error.new(:sunna_queue_question_refused, :sunna_queue_question_step_not_open,
+           named:
+             "#{asks} is in layer #{G.layer_of(task, asks) + 1} and the open layer is #{if open, do: open + 1, else: "none"}: a question is asked on a step of the open layer"
+         )}
 
-          true ->
-            {:ok, step}
-        end
+      match?(%{task: n} when n == task.number, s.acts[asks]) ->
+        {:ok, s.acts[asks]}
 
-      _none ->
+      true ->
         {:error,
          Error.new(:sunna_queue_question_refused, :sunna_queue_question_step_absent,
            named: "task ##{task.number} has no activity #{asks}"
@@ -191,8 +520,7 @@ defmodule Oneiroi.Sunna.QueueTask.Questions do
   end
 
   # The asking step's holder (her Claude Code's counting as hers), the
-  # task's owner or a witness (sunna#157, amending sunna#85 for this one
-  # addition).
+  # task's owner or a witness (sunna#157, #197).
   defp may_ask(task, step, actor) do
     mine = me(actor)
 
@@ -204,7 +532,7 @@ defmodule Oneiroi.Sunna.QueueTask.Questions do
          {:error,
           Error.new(:sunna_queue_not_yours, :sunna_queue_question_not_yours,
             named:
-              "a question beside #{step.id} is added by its holder, task ##{task.number}'s owner or a witness"
+              "a question on #{step.id} is asked by its holder, task ##{task.number}'s owner or a witness"
           )}
   end
 
@@ -224,51 +552,183 @@ defmodule Oneiroi.Sunna.QueueTask.Questions do
          )}
   end
 
-  defp decision_ok(decision) do
-    if R.words?(decision, R.words()),
+  defp words_ok(text, part) do
+    if R.words?(text, R.words()),
+      do: :ok,
+      else: too_long(part, "the #{part} is at most #{R.words()} characters")
+  end
+
+  defp optional_ok(nil, _part), do: :ok
+
+  defp optional_ok(text, part) do
+    if R.short?(text, 300),
+      do: :ok,
+      else: too_long(part, "the #{part} is a citation, at most 300 characters")
+  end
+
+  defp too_long(:decision, named),
+    do:
+      {:error,
+       Error.new(:sunna_queue_question_refused, :sunna_queue_question_decision_long, named: named)}
+
+  defp too_long(:lean, named),
+    do:
+      {:error,
+       Error.new(:sunna_queue_question_refused, :sunna_queue_question_lean_long, named: named)}
+
+  defp too_long(:subject, named),
+    do:
+      {:error,
+       Error.new(:sunna_queue_question_refused, :sunna_queue_question_subject_long, named: named)}
+
+  defp too_long(:discussion, named),
+    do:
+      {:error,
+       Error.new(:sunna_queue_question_refused, :sunna_queue_question_discussion_long,
+         named: named
+       )}
+
+  # A supersession (sunna#197): an open question beside the same step,
+  # closed by its asker, the task's owner or a witness.
+  defp superseded(_s, _task, _step, nil, _actor), do: {:ok, nil}
+
+  defp superseded(s, task, step, ref, actor) do
+    with {:ok, q} <- found(s, ref),
+         :ok <- same_step(q, step),
+         :ok <- still_open(q),
+         :ok <- may_close(task, q, actor, :supersede) do
+      {:ok, q.citation}
+    end
+  end
+
+  defp same_step(%{asks: asks}, %{id: asks}), do: :ok
+
+  defp same_step(q, step),
+    do:
+      {:error,
+       Error.new(:sunna_queue_question_refused, :sunna_queue_question_supersede_other_step,
+         named:
+           "#{q.citation} is on #{q.asks}, not #{step.id}: a question supersedes one beside the same step"
+       )}
+
+  defp found(s, ref) do
+    case question(s, R.blank_nil(ref)) do
+      nil ->
+        {:error,
+         Error.new(:sunna_queue_no_such_activity, :sunna_queue_question_absent,
+           named: "#{ref || "nothing"} is not a question of this task"
+         )}
+
+      q ->
+        {:ok, q}
+    end
+  end
+
+  # Answered, withdrawn and superseded are final (sunna#197).
+  defp still_open(%{status: "open"}), do: :ok
+
+  defp still_open(q),
+    do:
+      {:error,
+       Error.new(:sunna_queue_not_ready, :sunna_queue_question_closed,
+         named:
+           "#{q.citation} is #{q.status}, and nothing reopens a question: a correction is a new question that cites it"
+       )}
+
+  defp the_answerer(q, actor, move) do
+    if me(actor) == q.answerer, do: :ok, else: not_answerer(q, move)
+  end
+
+  defp not_answerer(q, :answer),
+    do:
+      {:error,
+       Error.new(:sunna_queue_not_yours, :sunna_queue_question_not_answerer,
+         named: "#{q.citation} is answered by its answerer, #{q.answerer}, alone"
+       )}
+
+  defp not_answerer(q, :route),
+    do:
+      {:error,
+       Error.new(:sunna_queue_not_yours, :sunna_queue_question_route_not_answerer,
+         named: "#{q.citation} is routed by its answerer, #{q.answerer}, alone"
+       )}
+
+  defp answer_ok(q, answer) do
+    if R.words?(answer, R.words()),
       do: :ok,
       else:
         {:error,
-         Error.new(:sunna_queue_question_refused, :sunna_queue_question_decision_long,
-           named: "the decision needed is at most #{R.words()} characters"
+         Error.new(:sunna_queue_question_refused, :sunna_queue_question_answer_required,
+           named:
+             "#{q.citation}'s answer: the decision, and the maintained documents it changes or that it changes none"
+         )}
+  end
+
+  # Its asker (her Claude Code's counting as hers), the task's owner or a
+  # witness.
+  defp may_close(task, q, actor, move) do
+    mine = me(actor)
+
+    if actor.kind == :witness or
+         (not is_nil(mine) and
+            (mine in [task.owner, q.asker] or mine == claude_code_of(q.asker))),
+       do: :ok,
+       else: not_closer(task, q, move)
+  end
+
+  defp not_closer(task, q, :withdraw),
+    do:
+      {:error,
+       Error.new(:sunna_queue_not_yours, :sunna_queue_question_withdraw_not_yours,
+         named:
+           "#{q.citation} is withdrawn by its asker, task ##{task.number}'s owner or a witness"
+       )}
+
+  defp not_closer(task, q, :supersede),
+    do:
+      {:error,
+       Error.new(:sunna_queue_not_yours, :sunna_queue_question_supersede_not_yours,
+         named:
+           "#{q.citation} is superseded by its asker, task ##{task.number}'s owner or a witness"
+       )}
+
+  defp withdraw_note(q, note) do
+    if R.words?(note, R.words()),
+      do: :ok,
+      else:
+        {:error,
+         Error.new(:sunna_queue_question_refused, :sunna_queue_question_withdraw_no_note,
+           named:
+             "#{q.citation} is withdrawn with a note of at most #{R.words()} characters: why, the lean then standing as the decision"
          )}
   end
 
   # ---- routing to a witness, each refusal naming its own (sunna#178) ----
 
-  defp a_question(%{type: "question"}), do: :ok
+  defp routed_question(s, ref) do
+    case question(s, ref) do
+      nil ->
+        {:error,
+         Error.new(:sunna_queue_question_refused, :sunna_queue_question_route_not_question,
+           named: "#{ref || "nothing"} is not a question: only a question is routed"
+         )}
 
-  defp a_question(act),
+      q ->
+        {:ok, q}
+    end
+  end
+
+  defp route_open(%{status: "open"}), do: :ok
+
+  defp route_open(q),
     do:
       {:error,
-       Error.new(:sunna_queue_question_refused, :sunna_queue_question_route_not_question,
-         named: "#{act.id} is a #{act.type}, not a question: only a question is routed"
+       Error.new(:sunna_queue_not_ready, :sunna_queue_question_route_not_open,
+         named: "#{q.citation} is #{q.status}: only an open question is routed"
        )}
 
-  # Ready or active, as an answer needs it: a question finished, skipped
-  # or still waiting on its layer is not passed on.
-  defp open_question(s, task, act) do
-    if G.view(act, task, s.acts) in [:ready, :active],
-      do: :ok,
-      else:
-        {:error,
-         Error.new(:sunna_queue_not_ready, :sunna_queue_question_route_not_open,
-           named: "#{act.id} is #{act.status}: only an open question is routed"
-         )}
-  end
-
-  defp the_answerer(act, actor) do
-    if me(actor) == act.assignee,
-      do: :ok,
-      else:
-        {:error,
-         Error.new(:sunna_queue_not_yours, :sunna_queue_question_route_not_answerer,
-           named: "#{act.id} is routed by its answerer, #{act.assignee}, alone"
-         )}
-  end
-
-  defp resident_answerer(act) do
-    case Assignee.parse(act.assignee) do
+  defp resident_answerer(q) do
+    case Assignee.parse(q.answerer) do
       {:ok, %Assignee{kind: :resident}} ->
         :ok
 
@@ -276,7 +736,7 @@ defmodule Oneiroi.Sunna.QueueTask.Questions do
         {:error,
          Error.new(:sunna_queue_question_refused, :sunna_queue_question_route_not_resident,
            named:
-             "#{act.id} is held by #{act.assignee}: a question is routed by a resident answerer, to a witness"
+             "#{q.citation} is #{q.answerer}'s: a question is routed by a resident answerer, to a witness"
          )}
     end
   end
@@ -295,14 +755,14 @@ defmodule Oneiroi.Sunna.QueueTask.Questions do
          )}
   end
 
-  defp route_note(act, note) do
+  defp route_note(q, note) do
     if R.words?(note, R.words()),
       do: :ok,
       else:
         {:error,
          Error.new(:sunna_queue_question_refused, :sunna_queue_question_route_no_note,
            named:
-             "#{act.id} is routed with a note of at most #{R.words()} characters: why it is the witness's decision, and what you recommend"
+             "#{q.citation} is routed with a note of at most #{R.words()} characters: why it is the witness's decision, and what you recommend"
          )}
   end
 end

@@ -2,8 +2,8 @@ defmodule Oneiroi.Brain.NeedsYou.Queue do
   @moduledoc """
   The house queue (sunna#80, brain#161): what needs the witness now,
   sunna#191's first group and nothing that comes later (brain#174): his
-  activities ready or active in an open layer, his open questions among
-  them, a review only while it can be decided (one approved and awaiting
+  activities ready or active in an open layer, and his open questions
+  (sunna#197), each a question of his cited by its citation, a review only while it can be decided (one approved and awaiting
   its merge is the platform's), in a task that waits on nothing
   (sunna#144), as the bell's backlog section, in the queue's one order
   (sunna#143) with each one's place in words: the scheduled ones, then
@@ -53,32 +53,67 @@ defmodule Oneiroi.Brain.NeedsYou.Queue do
         |> Sunna.queue_first_group()
         |> Sunna.queue_order()
 
-      for c <- order.scheduled ++ order.not_scheduled do
-        %Entry{
-          kind: kind(),
-          ref: c.act,
-          since: c.ready_at || c.updated_at,
-          screen: "queue",
-          section: section(),
-          about: %{
-            task: c.task,
-            task_title: c.task_title,
-            project: c.project,
-            type: c.type,
-            artifact: c.artifact,
-            # Why the platform has not merged this review's pull request
-            # into staging yet (sunna#182), or nil.
-            merge_gate: Map.get(c, :merge_gate),
-            subject: "#{String.capitalize(c.type)} · #{c.task_title}",
-            place: c.explanation,
-            rings: c.owner == me or (first? and c.owner not in residents)
+      steps =
+        for c <- order.scheduled ++ order.not_scheduled do
+          %Entry{
+            kind: kind(),
+            ref: c.act,
+            since: c.ready_at || c.updated_at,
+            screen: "queue",
+            section: section(),
+            about: %{
+              task: c.task,
+              task_title: c.task_title,
+              project: c.project,
+              type: c.type,
+              artifact: c.artifact,
+              # Why the platform has not merged this review's pull request
+              # into staging yet (sunna#182), or nil.
+              merge_gate: Map.get(c, :merge_gate),
+              subject: "#{String.capitalize(c.type)} · #{c.task_title}",
+              place: c.explanation,
+              rings: c.owner == me or (first? and c.owner not in residents)
+            }
           }
-        }
-      end
+        end
+
+      steps ++ questions(household_id, account_id, me, first?, residents)
     else
       _none -> []
     end
   end
+
+  # His open questions (sunna#197, brain#112, brain#174): each a question
+  # of his, cited `<step>/q<n>`, counted while open and once, its ref the
+  # citation, so nothing a send-back does rings or pushes it again.
+  defp questions(household_id, account_id, me, first?, residents) do
+    for q <- Sunna.queue_open_questions(household_id, "witness:#{account_id}") do
+      %Entry{
+        kind: kind(),
+        ref: q.citation,
+        since: q.asked_at,
+        screen: "queue",
+        section: section(),
+        about: %{
+          task: q.task,
+          task_title: q.title,
+          project: nil,
+          type: "question",
+          artifact: q.subject,
+          merge_gate: nil,
+          question: q.citation,
+          asks: q.asks,
+          subject: question_line(q),
+          place: nil,
+          rings: q.owner == me or (first? and q.owner not in residents)
+        }
+      }
+    end
+  end
+
+  @doc "A witness's open question on his bell (sunna#197, U6): `Question <citation> on #<task> <title>: <decision>`."
+  @spec question_line(map()) :: String.t()
+  def question_line(q), do: "Question #{q.citation} on ##{q.task} #{q.title}: #{q.decision}"
 
   @doc "Whether an entry rings this resident's bell (brain#112): every entry but a house entry, a backlog step or a task's notice (brain#174), another resident's bell rings for."
   @spec rings?(map()) :: boolean()

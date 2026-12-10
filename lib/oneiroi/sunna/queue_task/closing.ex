@@ -10,6 +10,9 @@ defmodule Oneiroi.Sunna.QueueTask.Closing do
   A note-only move (sunna#159) is here too: the task's owner's or a
   witness's note, in its history, moving nothing.
 
+  A drop, or an archive dropping an open task, withdraws the task's open
+  questions first, by the platform (sunna#197).
+
   Writes the task's `status` and `archived`.
   """
 
@@ -36,7 +39,7 @@ defmodule Oneiroi.Sunna.QueueTask.Closing do
     with {:ok, task} <- open_task(s, c.task),
          :ok <- owner_or_witness(task, c.actor) do
       dropped = %E.TaskDropped{actor: c.actor, at: c.at, id: c.id, task: c.task, note: c.note}
-      dropped
+      withdrawn(s, c, "dropped") ++ [dropped]
     end
   end
 
@@ -53,7 +56,7 @@ defmodule Oneiroi.Sunna.QueueTask.Closing do
       # nothing (sunna#147; it had dropped it).
       if task.status == "open" and not G.complete?(task, s.acts) do
         dropped = %E.TaskDropped{actor: c.actor, at: c.at, id: c.id, task: c.task, note: c.note}
-        [dropped, archived]
+        withdrawn(s, c, "archived") ++ [dropped, archived]
       else
         [archived]
       end
@@ -105,6 +108,26 @@ defmodule Oneiroi.Sunna.QueueTask.Closing do
 
   def apply(%{} = s, %E.TaskArchived{} = e),
     do: %{s | tasks: Map.update!(s.tasks, e.task, &Map.put(&1, :archived, true))}
+
+  # A dropped or archived task's open questions, withdrawn by the
+  # platform (sunna#197), the note naming the drop or the archive, so no
+  # answerer is left woken for a decision nobody will consume.
+  defp withdrawn(s, c, how) do
+    for q <- Enum.sort_by(Map.values(s.questions), &{&1.asks, &1.n}),
+        q.status == "open",
+        do: %E.QuestionWithdrawn{
+          actor: c.actor,
+          at: c.at,
+          id: c.id,
+          task: c.task,
+          question: q.citation,
+          by: "platform",
+          note: "Withdrawn by the platform: task ##{c.task} was #{how}#{because(c.note)}."
+        }
+  end
+
+  defp because(note) when is_binary(note) and note != "", do: " (#{String.trim(note)})"
+  defp because(_none), do: ""
 
   # ---- the checks ----
 

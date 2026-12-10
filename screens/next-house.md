@@ -465,17 +465,18 @@ it, straight to the list, unless the step back is already the list.
   its history, which moves nothing (sunna#159). An activity's page lists
   the questions asked beside it with their answers, and its holder, the
   task's owner or a witness asks one there while it is in the open layer,
-  naming the answerer and the decision needed (sunna#157): "Who answers"
+  naming the answerer, the decision needed and a lean (sunna#197): "Who answers"
   lists the residents first, witnesses marked and still choosable, and
   starts on the asking step's holder's resident (her Claude Code counting
   as her), else the task's owner when a resident (sunna#178). Each
-  question beside it reads to whom, the decision, who passed it on with
+  question beside it reads by its citation to whom, the decision, who passed it on with
   her note when it was routed, and its answer or that it is open. A question's
   page says what it asks, and while it is open its answerer answers it
-  there, in a box of its own: "Answer" finishes it with the answer as its
-  note, and More moves offers no Finish for it. Anyone else reads who
-  answers it, and the task's owner or a witness may "Answer it myself",
-  which assigns it to them. A resident answering it sees beside her
+  there, in a box of its own: "Answer" records the answer
+  (`queue_answer`), and More moves holds only Withdraw (a note required)
+  and Supersede, for its asker, the task's owner or a witness. Anyone
+  else reads who answers it; nothing assigns it to another answerer but
+  her route (sunna#197). A resident answering it sees beside her
   answer box a "Pass to <witness>" control with a required note (why it
   is his decision, and what she recommends), choosing the witness when
   the house has more than one; a witness answering a routed question
@@ -575,6 +576,23 @@ it, straight to the list, unless the step back is already the list.
     a one-line receipt in the task's history (sunna#188).
   - **An activity's page** does not change (client#36; built: only Work's
     header and bar around it).
+  - **Questions as their own object** (sunna#197; built in PR #233, server and client: the task page's `questions`, `GET /queue/questions` and `/queue/tasks/:n/questions/:q`, the ask, answer, withdraw and route moves, and the screens below; a null decision, asker or asked time, as a migrated question may have, reads "not recorded").
+    A question shows beside its asking step on the task page and the
+    activity page, by its citation (`50.8/q1`), never as a row in the
+    layers; a step removed with closed questions keeps them under its
+    id, marked removed. Asking needs the decision and a lean (what the
+    decision will be if nobody answers) and offers the answerer as
+    today. A question's page carries its asker, answerer, decision,
+    lean, subject and discussion links where given, status and answer;
+    its answerer answers in its box (`queue_answer`), and More moves
+    offers no Finish, Skip, Reopen or Own layer for it; its asker, the
+    task's owner or a witness may withdraw it with a note or supersede
+    it with a new question. A step with an open question of its own
+    shows its Finish, Skip and decision controls disabled, naming the
+    question. **Questions** lists questions as such, filterable by
+    answerer, task and status (open, answered, withdrawn, superseded),
+    and no question as skipped. History lines name a question by its
+    citation; their words are the build's.
   - **The waiting view** (sunna#191, brain#174): for any member, *Needs
     my decision or action now* (open questions they answer, and their
     ready or active steps in an open layer, a review only while it can be

@@ -87,6 +87,7 @@ defmodule OneiroiWeb.QueueController do
     json(conn, %{
       who: who,
       now: w.now,
+      questions: w.questions,
       later: w.later,
       ready: w.ready,
       not_scheduled: w.not_scheduled,
@@ -175,6 +176,7 @@ defmodule OneiroiWeb.QueueController do
           layers: Enum.map(page.layers, fn l -> Enum.map(l, &activity/1) end),
           waits_on: Enum.map(page.waits_on, &Map.take(&1, [:number, :title, :reason])),
           waiting_tasks: Enum.map(page.waiting_tasks, &Map.take(&1, [:number, :title, :reason])),
+          questions: page.questions,
           frozen: page.frozen,
           successors: page.successors,
           history: Enum.map(page.history, &history/1),
@@ -288,7 +290,7 @@ defmodule OneiroiWeb.QueueController do
 
   operation(:move,
     summary:
-      "Moves an activity: take, finish (note, result: an implement's pull request is attached to the merge review after it, sunna#141), skip (note), block (reason: a stuck step; a task waits on a task by its own wait, sunna#145), reopen (note), unwaive (note: the reviewer's waiver taken back, her standing waiver on the task withdrawn and a review she waived open again, sunna#184), own_layer (note: the activity into a new layer of its own directly after it, sunna#131), hand_off (note: a resident's Claude Code activity handed to it, by her or a witness, sunna#117), fail (reason), attach_pr (artifact: a pull request's citation, github:pr/<n> or its address, onto a review whose approval lets a merge, sunna#139), runs_back (note: the witness gives a resident's activity its runs back, sunna#106), assign (assignee, note), or decide a review (outcome approved, changes, declined or waived, sunna#180, a review still pending waived ahead, sunna#184; pin, return_to, withhold, note, the note optional for a waiver; waive_rest with approved or waived, sunna#181)",
+      "Moves an activity: take, finish (note, result: an implement's pull request is attached to the merge review after it, sunna#141), skip (note), block (reason: a stuck step; a task waits on a task by its own wait, sunna#145), reopen (note), unwaive (note: the reviewer's waiver taken back, her standing waiver on the task withdrawn and a review she waived open again, sunna#184), own_layer (note: the activity into a new layer of its own directly after it, sunna#131; an asking step takes its questions with it, sunna#197), hand_off (note: a resident's Claude Code activity handed to it, by her or a witness, sunna#117), fail (reason), attach_pr (artifact: a pull request's citation, github:pr/<n> or its address, onto a review whose approval lets a merge, sunna#139), runs_back (note: the witness gives a resident's activity its runs back, sunna#106), assign (assignee, note), or decide a review (outcome approved, changes, declined or waived; a step's finish, skip and every decision on it wait for its own open questions, sunna#197; a move naming a question, by its citation or an old alias, is refused naming the question move that fits, sunna#180, a review still pending waived ahead, sunna#184; pin, return_to, withhold, note, the note optional for a waiver; waive_rest with approved or waived, sunna#181)",
     parameters: [
       number: [in: :path, type: :integer],
       act: [in: :path, type: :string],
@@ -397,21 +399,155 @@ defmodule OneiroiWeb.QueueController do
     done(conn, result)
   end
 
+  operation(:questions,
+    summary:
+      "Work → Questions (sunna#197): the household's questions, each its own object on its asking step, filtered by `answerer` (an assignee, or `me`), `task` (a number) and `status` (comma-separated: open, answered, withdrawn, superseded); each with its task's title and, while open, the seconds it has been open. Open ones first, the longest open leading",
+    parameters: [
+      answerer: [in: :query, type: :string],
+      task: [in: :query, type: :integer],
+      status: [in: :query, type: :string]
+    ],
+    responses: [
+      ok:
+        {"the questions", "application/json",
+         %Schema{
+           type: :array,
+           items: %Reference{"$ref": "#/components/schemas/QueueQuestionListed"}
+         }}
+    ]
+  )
+
+  def questions(conn, params) do
+    answerer =
+      case blank(params["answerer"]) do
+        "me" -> me(conn)
+        other -> other
+      end
+
+    statuses =
+      case blank(params["status"]) do
+        nil -> nil
+        v -> String.split(v, ",", trim: true)
+      end
+
+    json(
+      conn,
+      Sunna.queue_questions(conn.assigns.household_id, %{
+        answerer: answerer,
+        task: int(params["task"]),
+        status: statuses
+      })
+    )
+  end
+
+  operation(:question_read,
+    summary:
+      "One question of a task (sunna#197) by its citation (`50.8%2Fq1`, URL-encoded) or an old question activity's id, its permanent alias (`50.15`); 404 when it names neither",
+    parameters: [number: [in: :path, type: :integer], q: [in: :path, type: :string]],
+    responses: [
+      ok:
+        {"the question", "application/json",
+         %Schema{
+           type: :object,
+           additionalProperties: false,
+           required: [:question],
+           properties: %{
+             question: %Reference{"$ref": "#/components/schemas/QueueQuestionListed"}
+           }
+         }}
+    ]
+  )
+
+  def question_read(conn, %{"number" => number, "q" => q}) do
+    case Sunna.queue_question(conn.assigns.household_id, int(number), q) do
+      nil ->
+        error(
+          conn,
+          404,
+          SunnaError.new(:sunna_queue_no_such_activity, :sunna_web_queue_question_absent)
+        )
+
+      question ->
+        json(conn, %{question: question})
+    end
+  end
+
   operation(:question,
     summary:
-      "Asks a question beside the step that asks it (sunna#157): `asks` the asking step (in the open layer), `answerer` a member, `decision` the exact decision needed. Its holder's, the owner's or a witness's; it never blocks that step. Answers the question's id",
+      "Asks a question on the step that asks it (sunna#197): `asks` the asking step (in the open layer), `answerer` a member, `decision` the exact decision needed, `lean` what the decision will be if it goes unanswered (required); `subject` a document citation at its pin, `discussion` a thread's citation and `supersedes` an open question beside the same step it replaces, each optional. Its holder's, the owner's or a witness's; the step's work goes on and its close waits for the answer. Answers the question's citation",
     parameters: [number: [in: :path, type: :integer]],
     request_body: {"the question", "application/json", %Schema{type: :object}},
-    responses: [ok: {"its id", "application/json", %Schema{type: :object}}]
+    responses: [
+      ok:
+        {"its citation", "application/json",
+         %Schema{
+           type: :object,
+           additionalProperties: false,
+           required: [:citation],
+           properties: %{citation: %Schema{type: :string}}
+         }}
+    ]
   )
 
   def question(conn, %{"number" => number} = p) do
-    attrs = %{asks: blank(p["asks"]), answerer: blank(p["answerer"]), decision: p["decision"]}
+    attrs = %{
+      asks: blank(p["asks"]),
+      answerer: blank(p["answerer"]),
+      decision: p["decision"],
+      lean: p["lean"],
+      subject: blank(p["subject"]),
+      discussion: blank(p["discussion"]),
+      supersedes: blank(p["supersedes"])
+    }
 
     case Sunna.queue_add_question(conn.assigns.household_id, int(number), attrs, actor(conn)) do
-      {:ok, act} -> json(conn, %{act: act})
+      {:ok, citation} -> json(conn, %{citation: citation})
       refused -> done(conn, refused)
     end
+  end
+
+  operation(:question_answer,
+    summary:
+      "Answers a question (sunna#197), its answerer's alone: `answer` the decision, naming the maintained documents it changes or that it changes none. The asking step may then close on it",
+    parameters: [number: [in: :path, type: :integer], q: [in: :path, type: :string]],
+    request_body: {"the answer", "application/json", %Schema{type: :object}},
+    responses: [no_content: "answered"]
+  )
+
+  def question_answer(conn, %{"number" => number, "q" => q} = p) do
+    h = conn.assigns.household_id
+    no_content(conn, Sunna.queue_answer_question(h, int(number), q, p["answer"], actor(conn)))
+  end
+
+  operation(:question_withdraw,
+    summary:
+      "Withdraws a question (sunna#197): its asker's, the task's owner's or a witness's, with `note` (required); the lean stands as the decision",
+    parameters: [number: [in: :path, type: :integer], q: [in: :path, type: :string]],
+    request_body: {"the note", "application/json", %Schema{type: :object}},
+    responses: [no_content: "withdrawn"]
+  )
+
+  def question_withdraw(conn, %{"number" => number, "q" => q} = p) do
+    h = conn.assigns.household_id
+    no_content(conn, Sunna.queue_withdraw_question(h, int(number), q, p["note"], actor(conn)))
+  end
+
+  operation(:question_route,
+    summary:
+      "Passes a question to a witness (sunna#178, #197): its resident answerer's alone, while it is open, `assignee` the witness and `note` why it is his decision and what she recommends; he is its answerer then",
+    parameters: [number: [in: :path, type: :integer], q: [in: :path, type: :string]],
+    request_body: {"the route", "application/json", %Schema{type: :object}},
+    responses: [no_content: "routed"]
+  )
+
+  def question_route(conn, %{"number" => number, "q" => q} = p) do
+    h = conn.assigns.household_id
+    a = actor(conn)
+
+    no_content(
+      conn,
+      Sunna.queue_route_question(h, int(number), q, blank(p["assignee"]), p["note"], a)
+    )
   end
 
   operation(:note,
@@ -656,9 +792,15 @@ defmodule OneiroiWeb.QueueController do
   defp apply_move("assign", p, {h, n, act}, a),
     do: Sunna.queue_assign(h, n, act, p["assignee"], blank(p["note"]), a)
 
-  # A question passed by its resident answerer to a witness (sunna#178).
-  defp apply_move("route", p, {h, n, act}, a),
-    do: Sunna.queue_route_question(h, n, act, blank(p["assignee"]), p["note"], a)
+  # A question is routed on its own route (sunna#178, #197), never as an
+  # activity move.
+  defp apply_move("route", _p, {_h, _n, act}, _a),
+    do:
+      {:error,
+       SunnaError.new(:sunna_queue_question_refused, :sunna_web_queue_route_moved,
+         named:
+           "#{act}: only a question is routed, and on its own route (POST …/tasks/:n/questions/:q/route), never as an activity move"
+       )}
 
   defp apply_move("attach_pr", p, {h, n, act}, a),
     do: Brain.queue_attach_pr(h, n, act, blank(p["artifact"]), a)
@@ -682,6 +824,9 @@ defmodule OneiroiWeb.QueueController do
 
   defp apply_move(_other, _p, _where, _a),
     do: {:error, SunnaError.new(:sunna_queue_invalid, :sunna_web_queue_move_unknown)}
+
+  defp no_content(conn, :ok), do: send_resp(conn, 204, "")
+  defp no_content(conn, refused), do: done(conn, refused)
 
   defp done(conn, :ok), do: json(conn, %{ok: true})
   defp done(conn, {:error, %{kind: :sunna_queue_not_a_member} = e}), do: error(conn, 404, e)

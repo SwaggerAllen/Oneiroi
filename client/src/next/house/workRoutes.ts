@@ -52,8 +52,8 @@ export const workPath = {
   doc: (citation: string) => `doc/${citation}`,
   /** Work's Chat, a thread open in it, filtered (client#34). */
   chat: (thread?: string | null, filters: { task?: number | null } = {}) => withQuery(thread ? `chat/${thread}` : 'chat', filters),
-  /** Work's Questions, filtered to a task and open or answered (client#34). */
-  questions: (filters: { task?: number | null; state?: 'open' | 'answered' | null } = {}) => withQuery('questions', filters),
+  /** Work's Questions, filtered to a task and a status (client#34, sunna#197): open, answered, withdrawn or superseded. */
+  questions: (filters: { task?: number | null; who?: string | null; state?: 'open' | 'answered' | 'withdrawn' | 'superseded' | null } = {}) => withQuery('questions', filters),
   /** Work's Records, filtered to a task (client#35, #36). */
   records: (filters: { task?: number | null } = {}) => withQuery('records', filters),
 };

@@ -537,7 +537,7 @@ defmodule Oneiroi.Sunna do
     do: TaskWakes.witness_notices(household_id, account_id)
   )
 
-  @doc "The steps of a household's queue in sunna#191's first group, as `queue_activities/2` gives them: ready or active in an open layer, open questions among them, a review only while it can be decided, none of a task waiting on another (brain#174)."
+  @doc "The steps of a household's queue in sunna#191's first group, as `queue_activities/2` gives them: ready or active in an open layer, a review only while it can be decided, none of a task waiting on another (brain#174); its open questions are `queue_open_questions/2` (sunna#197)."
   @spec queue_first_group([map()]) :: [map()]
   defexport(queue_first_group(cards), do: TaskWakes.first_group(cards))
 
@@ -799,14 +799,57 @@ defmodule Oneiroi.Sunna do
     do: Queues.settle_release(household_id, task, act, sha, actor)
   )
 
-  @doc "Adds a question beside the step that asks it (sunna#157): attrs asks, answerer, decision; answers its id."
+  @doc "Asks a question on the step that asks it (sunna#197): attrs asks, answerer, decision, lean (required), subject, discussion, supersedes; answers its citation."
   @spec queue_add_question(String.t(), pos_integer(), map(), Oneiroi.Actor.t()) ::
           {:ok, String.t()} | {:error, term()}
   defexport(queue_add_question(household_id, task, attrs, actor),
     do: Queues.add_question(household_id, task, attrs, actor)
   )
 
-  @doc "Passes a question from its resident answerer to a witness of the house (sunna#178), with her note: why it is his, and what she recommends."
+  @doc "Answers a question (sunna#197), its answerer's alone: `question` its citation or an old alias, `answer` the decision and the maintained documents it changes."
+  @spec queue_answer_question(
+          String.t(),
+          pos_integer(),
+          String.t(),
+          String.t(),
+          Oneiroi.Actor.t()
+        ) ::
+          :ok | {:error, term()}
+  defexport(queue_answer_question(household_id, task, question, answer, actor),
+    do: Queues.answer_question(household_id, task, question, answer, actor)
+  )
+
+  @doc "Withdraws a question (sunna#197): its asker's, the task's owner's or a witness's, with a note; its lean stands as the decision."
+  @spec queue_withdraw_question(
+          String.t(),
+          pos_integer(),
+          String.t(),
+          String.t() | nil,
+          Oneiroi.Actor.t()
+        ) :: :ok | {:error, term()}
+  defexport(queue_withdraw_question(household_id, task, question, note, actor),
+    do: Queues.withdraw_question(household_id, task, question, note, actor)
+  )
+
+  @doc "A household's questions by filter (sunna#197, Work → Questions): answerer, task, status (a list)."
+  @spec queue_questions(String.t(), map()) :: [map()]
+  defexport(queue_questions(household_id, filter \\ %{}),
+    do: QueueReads.questions(household_id, filter)
+  )
+
+  @doc "The open questions a member answers (sunna#191, #197), counted once each."
+  @spec queue_open_questions(String.t(), String.t()) :: [map()]
+  defexport(queue_open_questions(household_id, answerer),
+    do: QueueReads.open_questions(household_id, answerer)
+  )
+
+  @doc "One question of a task by its citation or an old alias (sunna#197); nil when it names none."
+  @spec queue_question(String.t(), pos_integer(), String.t()) :: map() | nil
+  defexport(queue_question(household_id, task, ref),
+    do: QueueReads.question(household_id, task, ref)
+  )
+
+  @doc "Passes a question from its resident answerer to a witness of the house (sunna#178), with her note: why it is his, and what she recommends; `act` the question's citation or an old alias (sunna#197)."
   @spec queue_route_question(
           String.t(),
           pos_integer(),
@@ -819,7 +862,7 @@ defmodule Oneiroi.Sunna do
     do: Queues.route_question(household_id, task, act, assignee, note, actor)
   )
 
-  @doc "A routed question's route (sunna#178), off its row: who passed it, her note and when; nil otherwise."
+  @doc "A routed question activity's route (sunna#178), off its row, from before sunna#197: who passed it, her note and when; nil otherwise."
   @spec queue_routed(map()) :: map() | nil
   defexport(queue_routed(activity), do: QueueReads.routed(activity))
 
@@ -1022,11 +1065,12 @@ defmodule Oneiroi.Sunna do
   defexport(queue_waiting_on(household_id, who), do: QueueReads.waiting_on(household_id, who))
 
   @doc """
-  What needs a member's decision or action now (sunna#191's first group),
-  the only group counted as waiting on them: the open questions they
-  answer and their ready or active steps in an open layer, a review only
-  while it can be decided, a resident's Claude Code's counting as hers.
-  Activity cards, in the one order (sunna#143).
+  The steps in what needs a member's decision or action now (sunna#191's
+  first group, the only group counted as waiting on them): their ready
+  or active steps in an open layer, a review only while it can be
+  decided, a resident's Claude Code's counting as hers. Activity cards,
+  in the one order (sunna#143). The group's open questions are
+  `queue_open_questions/2` (sunna#197).
   """
   @spec queue_waiting_now(String.t(), String.t()) :: [map()]
   defexport(queue_waiting_now(household_id, who),

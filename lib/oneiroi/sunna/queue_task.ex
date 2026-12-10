@@ -35,7 +35,7 @@ defmodule Oneiroi.Sunna.QueueTask do
 
   The state keeps the shape the household's queue had before the split,
   `tasks` (this one, by its number) and `acts` (its activities), so every
-  rule reads it as it did.
+  rule reads it as it did; and its questions (sunna#197).
 
   One stream and one state, its clauses split by concern (sunna#136):
   this module holds the state and the opening (`OpenTask`, `TaskOpened`,
@@ -56,8 +56,13 @@ defmodule Oneiroi.Sunna.QueueTask do
     noted (sunna#159);
   - `QueueTask.Waits`: the task set waiting on other tasks, and the
     wait cleared (sunna#144);
-  - `QueueTask.Questions`: a question added beside the step that asks
-    it (sunna#157).
+  - `QueueTask.Questions`: a question asked on the step that asks it,
+    answered, withdrawn, superseded or routed (sunna#197); its own
+    object, never an activity: `questions` by citation, and `aliases`, an
+    old question activity's id to its citation. Every activity move
+    naming a question is refused by name before any part decides it, and
+    an old event naming an old question activity is folded onto its
+    question before any part folds it (`Questions.before_fold/2`).
 
   Each part names what it handles (`handles/0`, `folds/0`), and
   `QueueTask.Acts` and `QueueTask.Guards` are what they share. The parts
@@ -82,7 +87,7 @@ defmodule Oneiroi.Sunna.QueueTask do
   alias Oneiroi.Sunna.QueueTask.Waits
   alias Oneiroi.Sunna.QueueTask.Work
 
-  defstruct tasks: %{}, acts: %{}
+  defstruct tasks: %{}, acts: %{}, questions: %{}, aliases: %{}
 
   # The parts, in no order that matters: each command and each event
   # belongs to exactly one (`test/oneiroi/sunna/queue_task_parts_test.exs`).
@@ -126,7 +131,10 @@ defmodule Oneiroi.Sunna.QueueTask do
 
   # ---- execute: the parts ----
 
-  def execute(%__MODULE__{} = s, %command{} = c), do: part!(command, :handles).execute(s, c)
+  # A move naming a question is refused by name first (sunna#197).
+  def execute(%__MODULE__{} = s, %command{} = c) do
+    with :ok <- Questions.refuse_move(s, c), do: part!(command, :handles).execute(s, c)
+  end
 
   # ---- apply ----
 
@@ -160,7 +168,15 @@ defmodule Oneiroi.Sunna.QueueTask do
     %{s | tasks: Map.put(s.tasks, e.number, task), acts: acts}
   end
 
-  def apply(%__MODULE__{} = s, %event{} = e), do: part!(event, :folds).apply(s, e)
+  # An old event naming an old question activity folds onto its question
+  # (sunna#197); every other event, its aliases filtered out, folds in its
+  # own part.
+  def apply(%__MODULE__{} = s, %event{} = e) do
+    case Questions.before_fold(s, e) do
+      {:folded, s} -> s
+      {:fold, s, e} -> part!(event, :folds).apply(s, e)
+    end
+  end
 
   # The part that handles a command or folds an event. None is a command
   # or an event the stream does not know, as a missing clause was before.

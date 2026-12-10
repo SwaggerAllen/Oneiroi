@@ -1,12 +1,13 @@
 defmodule Oneiroi.Sunna.QuestionRouteTest do
   @moduledoc """
   A question asked of a resident and passed by her to a witness
-  (sunna#178): her route reassigns it to him, in the same layer, never
-  blocking its asking step, and wakes him as a question asked of him is
-  woken (his bell and its one push); each refusal names its check; his
-  answer goes back to the asking step as any answer does (sunna#157);
-  her note is kept on the question, shown on it and in her tool's read;
-  and `QuestionRouted` replays into the same question.
+  (sunna#178, as sunna#197 amends it): her route makes him the
+  question's named answerer, on the same asking step, never blocking it,
+  and wakes him as a question asked of him is woken (his bell and its
+  one push); each refusal names its check; his answer (`queue_answer`)
+  goes back to the asking step as any answer does; her note is kept on
+  the question, shown on it and in her tool's read; and `QuestionRouted`
+  replays into the same question.
   """
   # Sync: the push fake is process-global.
   use Oneiroi.DataCase, async: false
@@ -92,12 +93,19 @@ defmodule Oneiroi.Sunna.QuestionRouteTest do
       Queues.add_question(
         ctx.h,
         n,
-        %{asks: draft, answerer: ctx.a_lily, decision: "Which name ships?"},
+        %{
+          asks: draft,
+          answerer: ctx.a_lily,
+          decision: "Which name ships?",
+          lean: "The short one."
+        },
         ctx.scarlett
       )
 
     {n, draft, q}
   end
+
+  defp q(ctx, n, ref), do: QueueReads.question(ctx.h, n, ref)
 
   defp act(ctx, n, id),
     do:
@@ -120,7 +128,6 @@ defmodule Oneiroi.Sunna.QuestionRouteTest do
   test "her route passes the question to the witness, in its layer, and wakes him on his bell with one push",
        ctx do
     {n, draft, q} = asked(ctx)
-    layer = act(ctx, n, q).layer
 
     # His push subscription (the step rings on the bell of the resident
     # who owns its task, Scarlett's, brain#112), and whatever was on his bell pushed first so
@@ -137,13 +144,11 @@ defmodule Oneiroi.Sunna.QuestionRouteTest do
 
     assert :ok = route(ctx, n, q, ctx.lily)
 
-    routed = act(ctx, n, q)
-    assert %{assignee: assignee, type: "question", view: "ready", layer: ^layer} = routed
-    assert assignee == ctx.a_andrew
+    routed = q(ctx, n, q)
+    assert %{answerer: answerer, status: "open", asks: ^draft} = routed
+    assert answerer == ctx.a_andrew
 
-    assert %{from: from, note: "His naming call; I recommend the short one."} =
-             Sunna.queue_routed(routed)
-
+    assert %{from: from, note: "His naming call; I recommend the short one."} = routed.routed
     assert from == ctx.a_lily
     # The asking step goes on, unblocked.
     assert %{status: "active"} = act(ctx, n, draft)
@@ -152,7 +157,8 @@ defmodule Oneiroi.Sunna.QuestionRouteTest do
 
     assert Enum.any?(
              history,
-             &(&1.act_id == q and &1.what == "routed" and &1.note =~ "recommend")
+             &(&1.act_id == draft and &1.what == "#{q} routed to #{ctx.a_andrew}" and
+                 &1.note =~ "recommend")
            )
 
     # Woken as a question asked of him is: the worker's route reads his
@@ -175,7 +181,7 @@ defmodule Oneiroi.Sunna.QuestionRouteTest do
   test "each refusal names its check", ctx do
     {n, draft, q} = asked(ctx)
 
-    # Not a question.
+    # Not a question: a step, or nothing of the task.
     assert {:error,
             %{kind: :sunna_queue_question_refused, site: :sunna_queue_question_route_not_question}} =
              route(ctx, n, draft, ctx.scarlett)
@@ -212,7 +218,7 @@ defmodule Oneiroi.Sunna.QuestionRouteTest do
       Queues.add_question(
         ctx.h,
         n,
-        %{asks: draft, answerer: ctx.a_andrew, decision: "Now?"},
+        %{asks: draft, answerer: ctx.a_andrew, decision: "Now?", lean: "Now."},
         ctx.scarlett
       )
 
@@ -221,12 +227,13 @@ defmodule Oneiroi.Sunna.QuestionRouteTest do
              route(ctx, n, q2, ctx.andrew)
 
     # Not open: answered, it is not routed.
-    :ok = Queues.finish(ctx.h, n, q, %{note: "The short one; changes no documents."}, ctx.lily)
+    :ok =
+      Queues.answer_question(ctx.h, n, q, "The short one; changes no documents.", ctx.lily)
 
     assert {:error, %{kind: :sunna_queue_not_ready, site: :sunna_queue_question_route_not_open}} =
              route(ctx, n, q, ctx.lily)
 
-    assert %{assignee: lily} = act(ctx, n, q)
+    assert %{answerer: lily} = q(ctx, n, q)
     assert lily == ctx.a_lily
   end
 
@@ -237,9 +244,10 @@ defmodule Oneiroi.Sunna.QuestionRouteTest do
 
     # She holds it no more.
     assert {:error, %{site: :sunna_queue_question_not_answerer}} =
-             Queues.finish(ctx.h, n, q, %{note: "mine after all"}, ctx.lily)
+             Queues.answer_question(ctx.h, n, q, "mine after all", ctx.lily)
 
-    :ok = Queues.finish(ctx.h, n, q, %{note: "The short one. Changes no documents."}, ctx.andrew)
+    :ok =
+      Queues.answer_question(ctx.h, n, q, "The short one. Changes no documents.", ctx.andrew)
 
     back = %{"direction" => "answered", "household_id" => ctx.h, "task" => n, "act" => q}
     assert_enqueued([worker: QuestionWorker, args: back], 2_000)
@@ -248,13 +256,13 @@ defmodule Oneiroi.Sunna.QuestionRouteTest do
 
     assert Enum.any?(
              page.history,
-             &(&1.act_id == draft and &1.what == "answered" and &1.note =~ "The short one.")
+             &(&1.act_id == draft and &1.what == "#{q} answered" and
+                 &1.note =~ "The short one.")
            )
 
-    assert %{status: "done", note: "The short one. Changes no documents."} = act(ctx, n, q)
+    assert %{status: "answered", answer: "The short one. Changes no documents."} = q(ctx, n, q)
     # Her note stays with the question.
-    assert %{note: "His naming call; I recommend the short one."} =
-             Sunna.queue_routed(act(ctx, n, q))
+    assert %{routed: %{note: "His naming call; I recommend the short one."}} = q(ctx, n, q)
   end
 
   test "her tool routes it, and reads the route on the task", ctx do
@@ -282,7 +290,7 @@ defmodule Oneiroi.Sunna.QuestionRouteTest do
       })
 
     assert said =~ "#{q}: route recorded."
-    assert %{assignee: andrew} = act(ctx, n, q)
+    assert %{answerer: andrew} = q(ctx, n, q)
     assert andrew == ctx.a_andrew
 
     assert run.("queue_task", %{task: n}) =~ "passed on by #{ctx.a_lily}: His call; I'd ship it."
@@ -300,7 +308,10 @@ defmodule Oneiroi.Sunna.QuestionRouteTest do
 
     assert routed.from == ctx.a_lily and routed.to == ctx.a_andrew and routed.note =~ "recommend"
 
+    assert routed.question == q
+
     state = Aggregate.aggregate_state(Oneiroi.Commanded, QueueTask, stream)
-    assert state.acts[q].assignee == ctx.a_andrew
+    assert state.questions[q].answerer == ctx.a_andrew
+    refute Map.has_key?(state.acts, q)
   end
 end

@@ -81,8 +81,9 @@ defmodule Oneiroi.Sunna.WorkLoop do
   # What an activity blocked for its runs says (sunna#106).
   @out_of_runs "out of runs"
 
-  # The steps no work line runs (sunna#157, #161).
-  @not_run ~w(question release)
+  # The steps no work line runs (sunna#161). A question is no step at all
+  # (sunna#197), so nothing runs one (sunna#162).
+  @not_run ~w(release)
 
   # ---- the witness's levers ----
 
@@ -981,9 +982,8 @@ defmodule Oneiroi.Sunna.WorkLoop do
             views: ["ready", "active"]
           })
 
-        # A question wakes her chat, never her line (sunna#157), and a
-        # release is the platform's to settle (sunna#161): neither is run;
-        # nor a review approved and awaiting its merge (sunna#171), which
+        # A release is the platform's to settle (sunna#161): it is not
+        # run; nor a review approved and awaiting its merge (sunna#171), which
         # the platform settles too.
         {spent, left} =
           cards

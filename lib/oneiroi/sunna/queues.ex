@@ -356,10 +356,11 @@ defmodule Oneiroi.Sunna.Queues do
       })
 
   @doc """
-  Adds a question beside the step that asks it (sunna#157): `asks` the
-  asking step, `answerer` a member, `decision` the exact decision needed.
-  Its holder's, the task's owner's or a witness's. Answers the
-  question's id.
+  Asks a question on the step that asks it (sunna#197): `asks` the
+  asking step, `answerer` a member, `decision` the exact decision needed,
+  `lean` what the decision will be if it goes unanswered (required);
+  `subject`, `discussion` and `supersedes` optional. Its holder's, the
+  task's owner's or a witness's. Answers the question's citation.
   """
   def add_question(household_id, task, attrs, %Actor{} = actor) do
     command = %C.AddQuestion{
@@ -370,18 +371,53 @@ defmodule Oneiroi.Sunna.Queues do
       asks: attrs[:asks],
       answerer: attrs[:answerer],
       decision: attrs[:decision],
+      lean: attrs[:lean],
+      subject: attrs[:subject],
+      discussion: attrs[:discussion],
+      supersedes: attrs[:supersedes],
       members: Enum.map(QueueReads.members(household_id), & &1.assignee)
     }
 
     with :ok <- member(household_id, actor),
          :ok <- QueueRestream.ensure(household_id),
          {:ok, events} <- TaskRouter.dispatch_sited(command) do
-      case Enum.find(events, &match?(%E.QuestionAdded{}, &1)) do
-        %E.QuestionAdded{act: id} -> {:ok, id}
+      case Enum.find(events, &match?(%E.QuestionAsked{}, &1)) do
+        %E.QuestionAsked{question: citation} -> {:ok, citation}
         _none -> {:error, Error.new(:sunna_queue_invalid, :sunna_queue_question_not_added)}
       end
     end
   end
+
+  @doc """
+  Answers a question (sunna#197): its answerer's alone, `question` its
+  citation or an old alias, `answer` the decision and the maintained
+  documents it changes, or that it changes none.
+  """
+  def answer_question(household_id, task, question, answer, %Actor{} = actor),
+    do:
+      on_task(household_id, actor, %C.AnswerQuestion{
+        actor: actor,
+        at: Clock.now(),
+        id: household_id,
+        task: task,
+        question: question,
+        answer: answer
+      })
+
+  @doc """
+  Withdraws a question (sunna#197): its asker's, the task's owner's or a
+  witness's, with a note; its lean stands as the decision.
+  """
+  def withdraw_question(household_id, task, question, note, %Actor{} = actor),
+    do:
+      on_task(household_id, actor, %C.WithdrawQuestion{
+        actor: actor,
+        at: Clock.now(),
+        id: household_id,
+        task: task,
+        question: question,
+        note: note
+      })
 
   @doc """
   Passes a question to a witness of the house (sunna#178): its resident

@@ -66,8 +66,8 @@ defmodule Oneiroi.Seshat.QueueIndex do
     #{waits_text(Map.get(page, :waits_on, []))}#{lineage(page)}
     #{links(t.links)}## Layers
 
-    #{Enum.with_index(layers, 1) |> Enum.map_join("\n", &layer(&1, t, names))}
-    #{waiting_text(Map.get(page, :waiting_tasks, []))}
+    #{Enum.with_index(layers, 1) |> Enum.map_join("\n", &layer(&1, t, names, questions(page)))}
+    #{removed_text(layers, questions(page), names)}#{waiting_text(Map.get(page, :waiting_tasks, []))}
     ## History
 
     #{Enum.map_join(history, "\n", &history_line(&1, names))}
@@ -94,24 +94,56 @@ defmodule Oneiroi.Seshat.QueueIndex do
   defp links([]), do: ""
   defp links(links), do: "## Links\n\n" <> Enum.map_join(links, "\n", &"- #{&1}") <> "\n\n"
 
-  defp layer({acts, i}, t, names) do
+  defp layer({acts, i}, t, names, questions) do
     mark = if t.open_layer == i - 1, do: " (open)", else: ""
 
-    "#{i}.#{mark} " <> Enum.map_join(acts, "; ", &act_text(&1, names))
+    "#{i}.#{mark} " <>
+      Enum.map_join(acts, "; ", &act_text(&1, names)) <>
+      Enum.map_join(acts, "", &step_questions(&1.act_id, questions, names))
+  end
+
+  defp questions(page), do: Map.get(page, :questions) || []
+
+  # A step's questions under it (sunna#197, seshat#104): each by its
+  # citation, with its status, answerer and answer; never an activity.
+  defp step_questions(step, questions, names) do
+    for q <- questions, q.asks == step, into: "", do: "\n   - " <> question_text(q, names)
+  end
+
+  # The questions of steps a layer edit removed (sunna#197), still citable.
+  defp removed_text(layers, questions, names) do
+    steps = layers |> List.flatten() |> Enum.map(& &1.act_id)
+
+    case Enum.reject(questions, &(&1.asks in steps)) do
+      [] ->
+        ""
+
+      qs ->
+        "\n**Questions on removed steps** (sunna#197)\n\n" <>
+          Enum.map_join(qs, "\n", &("- " <> question_text(&1, names) <> " (removed)")) <> "\n"
+    end
+  end
+
+  defp question_text(q, names) do
+    was = if q.alias, do: " (was `#{q.alias}`)", else: ""
+
+    status =
+      case q.status do
+        "answered" -> "answered by #{name(q.answered_by, names)}: #{q.answer}"
+        "withdrawn" -> "withdrawn: #{q.note}"
+        "superseded" -> "superseded by `#{q.superseded_by}`"
+        _open -> "open"
+      end
+
+    "`#{q.citation}`#{was} for #{name(q.answerer, names)}: #{q.decision} (lean: #{q.lean || "not recorded"}) — #{status}"
   end
 
   defp act_text(a, names) do
     pin = a.approved_pin || a.pin
     art = if a.artifact, do: " on #{a.artifact}#{pin_text(pin)}", else: ""
     imported = if a.imported, do: ", imported", else: ""
-    "`#{a.act_id}` #{a.type}#{art}, #{name(a.assignee, names)}, #{a.view}#{imported}#{asked(a)}"
+    "`#{a.act_id}` #{a.type}#{art}, #{name(a.assignee, names)}, #{a.view}#{imported}"
   end
-
-  # A question names the step it asks for and the decision (sunna#157).
-  defp asked(%{type: "question", asks: asks, decision: decision}),
-    do: ", asking for `#{asks}`: #{decision}"
-
-  defp asked(_a), do: ""
 
   defp pin_text(nil), do: ""
   defp pin_text(false), do: ""
