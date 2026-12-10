@@ -3,10 +3,11 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../../api/client';
-import type { DocumentContext, QueueActivity, QueueCard, QueueOverview, QueueTask, QueueTaskPage } from '../../api/types';
+import type { DocumentContext, QueueActivity, QueueCard, QueueOverview, QueueQuestion, QueueTask, QueueTaskPage } from '../../api/types';
 import { Backlog } from './Backlog';
 import { DocumentScreen } from './DocumentScreen';
 import { isPrCitation, mergeWait, prReviewsAfter, returnTargets, wantsPr } from './queueText';
+import { question } from './storyData';
 import { ActivityPage, TaskPage } from './TaskPage';
 
 // Task #12, 2026-12-04: 12.7, the PR review, named the design document,
@@ -48,7 +49,7 @@ const act = (act_id: string, layer: number, more: Partial<QueueActivity>): Queue
     ...more,
   }) as QueueActivity;
 
-const task: QueueTask = { number: 12, project: 'oneiroi', slug: 'db', title: 'db-access consent build', outcome: 'built', owner: 'witness:a', index_doc: '', template: null, template_version: null, forked: false, links: [], status: 'open', open_layer: 1, opened_by: '', opened_at: '', completed_at: null, archived_at: null, note: null, closed: null, source_task: null, source_act: null };
+const task: QueueTask = { number: 12, project: 'oneiroi', slug: 'db', title: 'db-access consent build', outcome: 'built', owner: 'witness:a', index_doc: '', template: null, template_version: null, resolve_conflicts: false, bounces: 0, escalated: false, forked: false, links: [], status: 'open', open_layer: 1, opened_by: '', opened_at: '', completed_at: null, archived_at: null, note: null, closed: null, source_task: null, source_act: null };
 
 const build = (more: Partial<QueueActivity> = {}) => act('12.6', 0, { name: 'Build it', type: 'implement', assignee: 'claude-code:l', status: 'done', view: 'done', ...more });
 const prReview = (more: Partial<QueueActivity> = {}) => act('12.7', 1, { name: 'PR review', type: 'review', slot: 'pr', action: 'merge', destination: 'main', throwback: '12.6', status: 'active', view: 'active', ...more });
@@ -77,8 +78,8 @@ function withQueries(ui: ReactNode) {
   return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>);
 }
 
-function taskPage(layers: QueueActivity[][], waivers: string[] = []) {
-  vi.spyOn(api, 'queueTask').mockResolvedValue({ task, layers, waits_on: [], waiting_tasks: [], history: [], frozen: null, successors: null, waivers, counts: { chat_unread: 0, open_questions: 0 }, thread: 'threads/work-task-1' } as QueueTaskPage);
+function taskPage(layers: QueueActivity[][], waivers: string[] = [], questions: QueueQuestion[] = []) {
+  vi.spyOn(api, 'queueTask').mockResolvedValue({ task, layers, waits_on: [], waiting_tasks: [], history: [], frozen: null, successors: null, waivers, resets: [], merge: null, counts: { chat_unread: 0, open_questions: 0 }, questions, thread: 'threads/work-task-1' } as QueueTaskPage);
   return vi.spyOn(api, 'queueMove').mockResolvedValue({ ok: true });
 }
 
@@ -152,7 +153,7 @@ describe('a refusal and where it goes (sunna#142)', () => {
   const card = (more: Partial<QueueCard>) => ({ ...prReview({ status: 'pending', view: 'ready' }), act: '12.7', task_title: task.title, project: 'oneiroi', owner: 'witness:a', task_waits: [], artifact: 'house/rook:doc/plans/week.md', action: null, ...more }) as unknown as QueueCard;
 
   function screenFor(review: QueueCard, layers: QueueActivity[][]) {
-    vi.spyOn(api, 'documentContext').mockResolvedValue({ citation: 'house/rook:doc/plans/week.md', resident_id: null, mine: null, house: null, tasks: [], threads: [], review, revision: 'abc1234' } as DocumentContext);
+    vi.spyOn(api, 'documentContext').mockResolvedValue({ citation: 'house/rook:doc/plans/week.md', resident_id: null, mine: null, house: null, tasks: [], threads: [], review, revision: 'abc1234', merge: null } as DocumentContext);
     vi.spyOn(api, 'queue').mockRejectedValue(new Error('no queue'));
     vi.spyOn(api, 'householdRead').mockResolvedValue({ path: 'plans/week.md', title: 'Week', content: 'Plans.' } as never);
     const move = taskPage(layers);
@@ -205,11 +206,11 @@ describe('a refusal and where it goes (sunna#142)', () => {
 describe('a review waived, never approved (sunna#180–#182)', () => {
   const card = (more: Partial<QueueCard>) => ({ ...prReview({ status: 'pending', view: 'ready' }), act: '12.7', task_title: task.title, project: 'oneiroi', owner: 'witness:a', task_waits: [], artifact: 'house/rook:doc/plans/week.md', action: null, throwback: '12.6', ...more }) as unknown as QueueCard;
 
-  function screenFor(review: QueueCard) {
-    vi.spyOn(api, 'documentContext').mockResolvedValue({ citation: 'house/rook:doc/plans/week.md', resident_id: null, mine: null, house: null, tasks: [], threads: [], review, revision: 'abc1234' } as DocumentContext);
+  function screenFor(review: QueueCard, questions: QueueQuestion[] = []) {
+    vi.spyOn(api, 'documentContext').mockResolvedValue({ citation: 'house/rook:doc/plans/week.md', resident_id: null, mine: null, house: null, tasks: [], threads: [], review, revision: 'abc1234', merge: null } as DocumentContext);
     vi.spyOn(api, 'queue').mockRejectedValue(new Error('no queue'));
     vi.spyOn(api, 'householdRead').mockResolvedValue({ path: 'plans/week.md', title: 'Week', content: 'Plans.' } as never);
-    const move = taskPage([[build()], [prReview()]]);
+    const move = taskPage([[build()], [prReview()]], [], questions);
     withQueries(<DocumentScreen citation="house/rook:doc/plans/week.md" onBack={() => undefined} />);
     return move;
   }
@@ -220,6 +221,15 @@ describe('a review waived, never approved (sunna#180–#182)', () => {
     expect(screen.queryByLabelText('and waive my later reviews on this task')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Waive' }));
     await waitFor(() => expect(move).toHaveBeenCalledWith(12, '12.7', 'decide', { outcome: 'waived', note: '', waive_rest: true }));
+  });
+
+  it('holds every decision while a question of its own is open, naming it (sunna#197)', async () => {
+    screenFor(card({}), [question({ citation: '12.7/q1', task: 12, asks: '12.7', answerer: 'resident:l' }), question({ citation: '12.6/q1', task: 12, asks: '12.6' })]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Review' }));
+    expect(await screen.findByText(/^Its close waits on 12\.7\/q1 \(/)).toBeTruthy();
+    expect(screen.queryByText(/12\.6\/q1/)).toBeNull();
+    fireEvent.change(screen.getByLabelText('Your note'), { target: { value: 'Good.' } });
+    for (const name of ['Approve', 'Waive', 'Ask for changes', 'Decline']) expect((screen.getByRole('button', { name }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('Approve waives nothing else', async () => {
@@ -338,10 +348,13 @@ describe('a review waived, never approved (sunna#180–#182)', () => {
         { act_id: '12.8', what: 'auto-merge held', outcome: 'ci_pending', pin: null, note: 'Waiting on CI.', actor_kind: 'platform', actor_id: null, at: '2026-12-06T11:00:00Z' },
       ],
       counts: { chat_unread: 0, open_questions: 0 },
+      questions: [],
       thread: 'threads/work-task-1',
       frozen: null,
       successors: null,
       waivers: [],
+      resets: [],
+      merge: null,
     } as QueueTaskPage);
     withQueries(<TaskPage number={12} names={names} overview={overview} />);
     expect(await screen.findByText(/12\.7 waived · Lily: Waived without a note\./)).toBeTruthy();

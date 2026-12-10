@@ -1,12 +1,12 @@
 defmodule Oneiroi.Sunna.QuestionRoutes do
   @moduledoc """
-  Where a question and its answer go (sunna#157).
+  Where a question and its answer go (sunna#157, #197).
 
   A question added wakes its answerer: a resident's Oneiroi chat by a
   manifested wake (sunna#71, channel `question`) whose note carries the
-  question with its task and step (`queue_question`), her quiet hours
+  question with its task, step, lean and subject (`queue_question`), her quiet hours
   aside as a house check-in's are (sunna#65); a witness by his bell, where
-  the question is an activity of his (brain#112), refreshed at once by
+  the question is a question of his (brain#112), refreshed at once by
   the queue's own notice (brain#94), and pushed for by the bell's push
   for every new entry (brain#77), once: this route sends no push of its
   own, which would be his second for one question. A question its
@@ -38,39 +38,45 @@ defmodule Oneiroi.Sunna.QuestionRoutes do
 
   @actor Actor.new(:job, "house_queue")
 
-  @doc "Wakes a question's answerer (sunna#157): `{:ok, how}` or the reason it could not."
+  @doc "Wakes a question's answerer (sunna#157, #197): `{:ok, how}` or the reason it could not."
   @spec asked(String.t(), pos_integer(), String.t()) :: {:ok, atom()} | {:error, term()}
   def asked(household_id, task, question) do
     with {:ok, page, q} <- question(household_id, task, question) do
       names = names(household_id)
       asking = act(page, q.asks)
 
-      case Assignee.parse(q.assignee) do
-        {:ok, %Assignee{kind: :resident, id: id}} ->
+      case {q.status, Assignee.parse(q.answerer)} do
+        # Closed before its wake ran: nobody is left woken for it.
+        {status, _answerer} when status != "open" ->
+          {:ok, :nobody}
+
+        {_open, {:ok, %Assignee{kind: :resident, id: id}}} ->
           note =
             Prompt.render!("queue_question", %{
-              name: names[q.assignee] || "you",
-              act: q.act_id,
+              name: names[q.answerer] || "you",
+              question: q.citation,
               task: task,
               title: page.task.title,
               project: page.task.project,
               asks: q.asks,
               asker: name_of(asking && asking.assignee, names),
               decision: q.decision,
-              owner: owner_line(page.task.owner, q.assignee, names),
+              lean: q.lean || "not recorded",
+              subject: subject_line(q.subject),
+              owner: owner_line(page.task.owner, q.answerer, names),
               witnesses: witnesses(household_id)
             })
 
           wake(household_id, id, note, %{
             kind: "question",
             task: task,
-            act: q.act_id,
+            act: q.citation,
             asks: q.asks
           })
 
         # His bell lists it and pushes for it (brain#77); a push here too
         # would be a second for the same question.
-        {:ok, %Assignee{kind: :witness}} ->
+        {_open, {:ok, %Assignee{kind: :witness}}} ->
           {:ok, :bell}
 
         _other ->
@@ -79,7 +85,7 @@ defmodule Oneiroi.Sunna.QuestionRoutes do
     end
   end
 
-  @doc "Carries a question's answer to its asking step's holder (sunna#157): `{:ok, how}` or the reason it could not."
+  @doc "Carries a question's answer to its asking step's holder (sunna#157, #197): `{:ok, how}` or the reason it could not."
   @spec answered(String.t(), pos_integer(), String.t()) :: {:ok, atom()} | {:error, term()}
   def answered(household_id, task, question) do
     with {:ok, page, q} <- question(household_id, task, question),
@@ -88,19 +94,19 @@ defmodule Oneiroi.Sunna.QuestionRoutes do
 
       text =
         Prompt.render!("queue_answer", %{
-          act: q.act_id,
+          question: q.citation,
           task: task,
           title: page.task.title,
           asks: q.asks,
-          answerer: name_of(q.assignee, names),
+          answerer: name_of(q.answered_by || q.answerer, names),
           decision: q.decision,
-          answer: q.note || "(no words)"
+          answer: q.answer || "(no words)"
         })
 
       deliver(household_id, asking.assignee, text, %{
         kind: "answer",
         task: task,
-        act: q.act_id,
+        act: q.citation,
         asks: q.asks
       })
     else
@@ -108,6 +114,58 @@ defmodule Oneiroi.Sunna.QuestionRoutes do
       other -> other
     end
   end
+
+  @doc """
+  Tells a step's former holder that a document reset cancelled it
+  (sunna#206): her Claude Code by letter, a resident by her chat's wake,
+  a witness by his bell; `{:ok, how}`.
+  """
+  @spec cancelled(String.t(), pos_integer(), String.t(), String.t() | nil, String.t() | nil) ::
+          {:ok, atom()} | {:error, term()}
+  def cancelled(household_id, task, act, holder, reason) do
+    text =
+      Prompt.render!("queue_reset_told", %{
+        what: "Step #{act}",
+        task: task,
+        title: title(household_id, task),
+        reason: reason_words(reason),
+        after:
+          "It is cancelled: it no longer waits on you, and a later move on #{act} is refused, naming the reset. Anything you wrote stays in your library; none of it is attached to the rebuilt task."
+      })
+
+    deliver(household_id, holder, text, %{kind: "cancelled", task: task, act: act})
+  end
+
+  @doc """
+  Tells a question's answerer that a document reset withdrew it
+  (sunna#206, as the platform: sunna#197): it no longer waits on them;
+  `{:ok, how}`.
+  """
+  @spec closed(String.t(), pos_integer(), String.t(), String.t() | nil, String.t() | nil) ::
+          {:ok, atom()} | {:error, term()}
+  def closed(household_id, task, act, answerer, reason) do
+    text =
+      Prompt.render!("queue_reset_told", %{
+        what: "Question #{act}",
+        task: task,
+        title: title(household_id, task),
+        reason: reason_words(reason),
+        after:
+          "The platform withdrew it: it no longer waits on you, and the asker's lean stands as the decision."
+      })
+
+    deliver(household_id, answerer, text, %{kind: "closed", task: task, act: act})
+  end
+
+  defp title(household_id, task) do
+    case QueueReads.task(household_id, task) do
+      %{task: %{title: title}} -> title
+      _none -> "a task"
+    end
+  end
+
+  defp reason_words(r) when is_binary(r) and r != "", do: " (#{r})"
+  defp reason_words(_none), do: ""
 
   # Her Claude Code: a letter from the house queue to its conversation, the
   # one most recently opened; with none, her chat's wake.
@@ -154,9 +212,11 @@ defmodule Oneiroi.Sunna.QuestionRoutes do
     |> Enum.find(&String.starts_with?(&1, "Claude Code"))
   end
 
+  # The question by its citation or an old alias (sunna#197), with its
+  # task's page.
   defp question(household_id, task, question) do
-    with %{layers: layers} = page <- QueueReads.task(household_id, task),
-         %{type: "question"} = q <- Enum.find(List.flatten(layers), &(&1.act_id == question)) do
+    with %{layers: _layers} = page <- QueueReads.task(household_id, task),
+         %{} = q <- QueueReads.question(household_id, task, question) do
       {:ok, page, q}
     else
       _none ->
@@ -166,6 +226,9 @@ defmodule Oneiroi.Sunna.QuestionRoutes do
          )}
     end
   end
+
+  defp subject_line(nil), do: ""
+  defp subject_line(subject), do: "\n\n**Its subject.** #{subject}"
 
   defp act(%{layers: layers}, id), do: Enum.find(List.flatten(layers), &(&1.act_id == id))
 

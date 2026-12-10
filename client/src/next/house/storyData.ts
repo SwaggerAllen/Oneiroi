@@ -1,5 +1,5 @@
-import type { Agreement, BackfillStatus, HouseBeats, HouseCheckins, HouseContract, HouseDoc, HouseShelf, QuestionCard, WorkThreads } from '../../api/client';
-import type { DocumentContext, LibraryIndex, NeedsYouEntry, QueueActivity, QueueBacklog, QueueCard, QueueOverview, QueueRecords, QueueTask, QueueTaskPage, WorkLine, WorkLineRun } from '../../api/types';
+import type { Agreement, BackfillStatus, HouseBeats, HouseCheckins, HouseContract, HouseDoc, HouseShelf, WorkThreads } from '../../api/client';
+import type { DocumentContext, LibraryIndex, NeedsYouEntry, QueueActivity, QueueBacklog, QueueCard, QueueMergeFact, QueueOverview, QueueQuestionListed, QueueRecords, QueueReset, QueueTask, QueueTaskPage, WorkLine, WorkLineRun } from '../../api/types';
 import { LONG, me } from '../../stories/data';
 import type { ApiMocks } from '../../stories/mockApi';
 
@@ -141,6 +141,9 @@ export const task = (number: number, title: string, extra: Partial<QueueTask> = 
   index_doc: '',
   template: 'essay',
   template_version: 1,
+  resolve_conflicts: false,
+  bounces: 0,
+  escalated: false,
   forked: false,
   links: [],
   status: 'open',
@@ -278,11 +281,14 @@ export const activity = (layer: number, extra: Partial<QueueActivity> = {}): Que
 
 export const taskPage: QueueTaskPage = {
   counts: { chat_unread: 0, open_questions: 0 },
+  questions: [],
   thread: 'threads/work-task-1',
   task: { ...task(1, 'On rivers'), open_layer: 1 },
   frozen: null,
   successors: null,
   waivers: [],
+  resets: [],
+  merge: null,
   layers: [[activity(0)], [activity(1)]],
   waits_on: [{ number: 2, title: 'On lakes', reason: 'the lakes essay sets the frame' }],
   waiting_tasks: [],
@@ -318,6 +324,7 @@ export const docContext: DocumentContext = {
   house: { path: 'threads/doc-plans-week', title: 'On the week', doc: 'plans/week.md', replies: 2 },
   tasks: [{ number: 1, title: 'On rivers', project: 'oneiroi', status: 'open' }],
   review: { ...card(1, 'On rivers', 'witness:a1', 'ready', 1), gated: true, artifact: 'house/rookery:doc/plans/week.md' },
+  merge: null,
 };
 
 export const weekDoc: HouseDoc = { path: 'plans/week.md', title: 'The week', content: '# The week\n\nMonday: the river essay.\n\nTuesday: review.' };
@@ -334,12 +341,66 @@ export const agreement = {
 
 // ---- Work's tabs (task #50, client#33 to #36) ----
 
-/** Two questions open (one routed to Andrew), one answered; across two tasks. */
-export const questions: QuestionCard[] = [
-  { ...card(1, 'On rivers', 'witness:a1', 'ready', 1), act: '1.3', type: 'question', name: 'Question', asks: '1.2', decision: 'Is the river essay one piece or two?', ready_at: '2026-11-28T09:00:00Z' },
-  { ...card(2, 'The herons', 'resident:r1', 'ready', 0), act: '2.2', type: 'question', name: 'Question', asks: '2.1', decision: 'Which heron colony does it follow?', ready_at: '2026-11-29T09:00:00Z' },
-  { ...card(1, 'On rivers', 'resident:r2', 'done', 0), act: '1.4', type: 'question', name: 'Question', asks: '1.1', decision: 'Keep the title?', status: 'done', answered_at: '2026-11-27T12:00:00Z' },
+/** A question (sunna#197), by default task #1's first beside 1.2, open, to Andrew, with its lean. */
+export const question = (extra: Partial<QueueQuestionListed> = {}): QueueQuestionListed => ({
+  citation: '1.2/q1',
+  task: 1,
+  asks: '1.2',
+  n: 1,
+  alias: null,
+  asker: 'resident:r1',
+  answerer: 'witness:a1',
+  owner: 'resident:r1',
+  decision: 'Is the river essay one piece or two?',
+  lean: 'One piece, in two parts.',
+  lean_recorded: true,
+  subject: null,
+  discussion: null,
+  status: 'open',
+  answer: null,
+  answered_by: null,
+  answered_at: null,
+  note: null,
+  closed_by: null,
+  closed_at: null,
+  routed: null,
+  supersedes: null,
+  superseded_by: null,
+  asked_at: '2026-11-28T09:00:00Z',
+  removed: false,
+  title: 'On rivers',
+  open_for: null,
+  ...extra,
+});
+
+/**
+ * Questions across two tasks (sunna#197): two open (one passed to Andrew
+ * by Lily), one answered, one withdrawn (a migrated skip, its lean not
+ * recorded), one superseded and its successor, and one kept under a
+ * removed step.
+ */
+export const questions: QueueQuestionListed[] = [
+  question({ subject: 'lily:doc/essays/rivers.md@abc1234', discussion: 'threads/work-task-1', routed: { from: 'resident:r1', note: 'His call; I lean one piece.' }, asker: 'claude-code:r1' }),
+  question({ citation: '2.1/q1', task: 2, asks: '2.1', answerer: 'resident:r1', owner: 'resident:r2', asker: 'resident:r2', decision: 'Which heron colony does it follow?', lean: 'The one on the lake.', title: 'The herons', asked_at: '2026-11-29T09:00:00Z' }),
+  question({ citation: '1.1/q1', asks: '1.1', answerer: 'resident:r2', decision: 'Keep the title?', lean: 'Keep it.', status: 'answered', answer: 'Keep it; no documents change.', answered_by: 'resident:r2', answered_at: '2026-11-27T12:00:00Z', asked_at: '2026-11-26T12:00:00Z' }),
+  question({ citation: '1.1/q2', asks: '1.1', n: 2, alias: '1.5', answerer: 'witness:a1', decision: 'Move the essay to the house?', lean: null, lean_recorded: false, status: 'withdrawn', note: 'Not needed after all.', closed_by: 'witness:a1', closed_at: '2026-11-27T13:00:00Z', asked_at: '2026-11-26T13:00:00Z' }),
+  question({ citation: '1.1/q3', asks: '1.1', n: 3, decision: 'Two sections or three?', status: 'superseded', superseded_by: '1.1/q4', closed_by: 'resident:r1', closed_at: '2026-11-27T14:00:00Z', asked_at: '2026-11-26T14:00:00Z' }),
+  question({ citation: '1.1/q4', asks: '1.1', n: 4, decision: 'Two sections, or three with a coda?', status: 'answered', answer: 'Two.', answered_by: 'witness:a1', answered_at: '2026-11-27T16:00:00Z', supersedes: '1.1/q3', asked_at: '2026-11-27T14:00:00Z' }),
+  question({ citation: '1.9/q1', asks: '1.9', decision: 'Add a map?', status: 'answered', answer: 'No map.', answered_by: 'witness:a1', answered_at: '2026-11-27T10:00:00Z', removed: true, asked_at: '2026-11-25T10:00:00Z' }),
 ];
+
+/** The questions read's mock: by answerer (`me` for the viewer), task and status. */
+export const questionsRead =
+  (all: QueueQuestionListed[], me = 'witness:a1') =>
+  (filter: { answerer?: string | null; task?: number | null; status?: string[] } = {}) =>
+    all.filter((q) => (!filter.answerer || q.answerer === (filter.answerer === 'me' ? me : filter.answerer)) && (!filter.task || q.task === filter.task) && (!filter.status?.length || filter.status.includes(q.status)));
+
+/** The one-question read's mock: by citation or an old alias. */
+export const questionRead = (all: QueueQuestionListed[]) => (task: number, id: string) => {
+  const q = all.find((x) => x.task === task && (x.citation === id || x.alias === id));
+  if (!q) throw new Error('not found');
+  return { question: q };
+};
 
 /** Work's Chat: task #1's thread with an unread post and its draft's work document thread; task #2's thread. */
 export const workThreads: WorkThreads = {
@@ -428,22 +489,33 @@ export const records: QueueRecords = {
 /** The task page with its counts (client#36). */
 export const taskPageCounted: QueueTaskPage = { ...taskPage, counts: { chat_unread: 1, open_questions: 2 }, thread: 'threads/work-task-1' };
 
+/** Task #1 with its questions (sunna#197): beside 1.1 and 1.2, and one kept under the removed 1.9. */
+export const taskPageQuestions: QueueTaskPage = { ...taskPageCounted, counts: { chat_unread: 1, open_questions: 1 }, questions: questions.filter((q) => q.task === 1) };
+
 /** The queue's api, for the Work pages. */
 export const queueApi: ApiMocks = {
   me,
   queue: overview,
-  queueActivities: (filter) => (filter.type === 'question' ? questions.filter((q) => (filter.view ?? []).includes(q.view) && (!filter.task || q.task === filter.task)) : cards),
+  queueActivities: cards,
+  // Questions as their own object (sunna#197): the list read and the one-question read.
+  queueQuestions: questionsRead(questions),
+  queueQuestion: questionRead(questions),
   queueBacklog: backlog,
   // Work's waiting view (sunna#191): a member's ready and active steps now; their waiting ones later.
   queueWaiting: (who: string) => ({
     who,
     now: cards.filter((c) => c.assignee === who && (c.view === 'ready' || c.view === 'active')),
     later: cards.filter((c) => c.assignee === who && c.view === 'waiting').map((c) => ({ ...c, until: `task #${c.task}'s layer ${c.layer + 1} opens` })),
+    // The open questions they answer (sunna#197), counted with now.
+    questions: questions.filter((q) => q.answerer === who && q.status === 'open'),
     ready: [],
     not_scheduled: [],
     owned: [],
   }),
   queueTask: taskPageCounted,
+  // The witness's resets (sunna#205, #206): each goes through.
+  queueResetTemplate: { ok: true },
+  queueResetDocuments: { ok: true },
   queueRecords: (filter) => (filter?.task && filter.task !== 1 ? { tasks: [] } : records),
   householdWorkThreads: (filter) => ({ tasks: workThreads.tasks.filter((t) => (!filter?.task || t.number === filter.task) && (!filter?.unread || t.thread.unread + t.doc_threads.reduce((n, d) => n + d.unread, 0) > 0)) }),
   householdRead: (path: string) => (path === 'threads/work-task-1' ? taskThread : weekDoc),
@@ -533,4 +605,133 @@ export const stoppedTwo: NeedsYouEntry = {
     words: 'Her work line rests: you stopped its run',
     ...({ runs: [{ task: 1, act: '1.2', title: 'Work · #1' }, { task: 2, act: '2.1', title: 'Work · #2' }] } as object),
   },
+};
+
+// ---- Resolve conflicts, the merge pass and the reset buttons (task #56: sunna#198 to #207) ----
+
+const PR = 'github:pr/236';
+
+/** A task on doc-to-pr's resolve-conflicts version (sunna#198): the implement done, resolve-conflicts open, the as-built and PR reviews after it. */
+const resolveLayers = (resolve: Partial<QueueActivity> = {}): QueueActivity[][] => [
+  [activity(0, { act_id: '1.1', name: 'Implement with maintained docs', type: 'implement', slot: 'pr', artifact: PR, assignee: 'claude-code:r1', gated: false })],
+  [activity(1, { act_id: '1.2', name: 'Resolve conflicts', type: 'resolve-conflicts', slot: 'pr', artifact: PR, assignee: 'claude-code:r1', status: 'active', view: 'active', gated: false, ...resolve })],
+  [
+    activity(2, { act_id: '1.3', name: 'As-built review', type: 'review', slot: 'pr', artifact: PR, assignee: 'resident:r1', status: 'pending', view: 'waiting', throwback: '1.1' }),
+    activity(2, { act_id: '1.4', position: 1, name: 'PR review', type: 'review', slot: 'pr', artifact: PR, assignee: 'witness:a1', status: 'pending', view: 'waiting', action: 'merge', destination: 'staging', throwback: '1.1' }),
+  ],
+];
+
+const fact = (extra: Partial<QueueMergeFact>): QueueMergeFact => ({
+  kind: 'return',
+  reason: 'conflict',
+  pr: PR,
+  head: '1111111aaaa',
+  approved_head: '1111111aaaa',
+  approved_base: 'b0b0b0b0000',
+  failed_base: 'b1b1b1b1111',
+  new_head: null,
+  new_base: null,
+  ahead: 'github:pr/233',
+  bounces: 1,
+  escalated: false,
+  runs: [],
+  words: 'Returned for conflict: github:pr/233 merged ahead and staging no longer merges cleanly into 1111111.',
+  at: '2026-12-10T09:00:00Z',
+  ...extra,
+});
+
+/** Its failed checks re-run once (sunna#201): neither a return nor a bounce. */
+export const rerunFact = fact({ kind: 'rerun', reason: 'rerun', head: '2222222bbbb', approved_head: null, approved_base: null, failed_base: null, ahead: null, bounces: 1, runs: [9001, 9002], words: "2222222's failed Actions jobs re-run (runs 9001, 9002): the head's one re-run (sunna#201).", at: '2026-12-10T11:00:00Z' });
+
+/** A conflict return (sunna#202, #204), then a re-run on the new head. */
+export const conflictFact = fact({ new_head: '2222222bbbb', new_base: 'b1b1b1b1111' });
+
+export const resolveTaskPage: QueueTaskPage = {
+  ...taskPage,
+  task: { ...taskPage.task, title: 'Resolve conflicts, the merge pass and the reset buttons', template: 'doc-to-pr', template_version: 3, resolve_conflicts: true, bounces: 1, open_layer: 1 },
+  waits_on: [],
+  layers: resolveLayers(),
+  merge: { latest: rerunFact, facts: [conflictFact, rerunFact], bounces: 1, escalated: false, escalation: null, range_diff: null },
+  history: [
+    { act_id: '1.2', what: 'checks re-run', outcome: null, pin: '2222222bbbb', note: rerunFact.words, actor_kind: 'platform', actor_id: null, at: '2026-12-10T11:00:00Z' },
+    { act_id: '1.2', what: 'returned', outcome: 'conflict', pin: '1111111aaaa', note: conflictFact.words, actor_kind: 'platform', actor_id: null, at: '2026-12-10T09:00:00Z' },
+    ...taskPage.history,
+  ],
+};
+
+/** After the return, resolve-conflicts finished on the new head: the reviews judge by the range-diff (sunna#202). */
+export const rangeDiffTaskPage: QueueTaskPage = {
+  ...resolveTaskPage,
+  task: { ...resolveTaskPage.task, open_layer: 2 },
+  layers: resolveLayers({ status: 'done', view: 'done', pin: '2222222bbbb' }).map((l, i) => (i === 2 ? l.map((a) => ({ ...a, status: 'pending', view: 'ready' as const })) : l)),
+  merge: { ...resolveTaskPage.merge!, latest: conflictFact, facts: [conflictFact], range_diff: { old_base: 'b0b0b0b0000', old_head: '1111111aaaa', new_base: 'b1b1b1b1111', new_head: '2222222bbbb', command: 'git range-diff b0b0b0b0000..1111111aaaa b1b1b1b1111..2222222bbbb' } },
+};
+
+/** The third return escalated to the witness (sunna#203), his question beside resolve-conflicts. */
+export const escalatedTaskPage: QueueTaskPage = {
+  ...resolveTaskPage,
+  task: { ...resolveTaskPage.task, bounces: 2, escalated: true },
+  layers: resolveLayers({ status: 'done', view: 'done' }),
+  // The platform's question to the witness beside resolve-conflicts, by citation (sunna#197, #203).
+  questions: [question({ citation: '1.2/q1', asks: '1.2', asker: 'platform', answerer: 'witness:a1', owner: null, decision: 'Release github:pr/236 for another try, or handle it by hand?', lean: null, lean_recorded: false, asked_at: '2026-12-11T09:00:00Z', title: 'Resolve conflicts, the merge pass and the reset buttons' })],
+  merge: {
+    latest: fact({ reason: 'failing_checks', bounces: 2, escalated: true, ahead: null, words: 'Failing checks on 3333333 after its one re-run: the third return escalates to the witness.', head: '3333333cccc', at: '2026-12-11T09:00:00Z' }),
+    facts: [conflictFact, rerunFact],
+    bounces: 2,
+    escalated: true,
+    escalation: '1.2/q1',
+    range_diff: null,
+  },
+};
+
+/** A document reset (sunna#206): the pr detached, Lily's Claude Code's taken step cancelled, an open question withdrawn by the platform (sunna#197). */
+export const documentReset: QueueReset = {
+  kind: 'documents',
+  at: '2026-12-10T12:00:00Z',
+  actor_kind: 'witness',
+  actor_id: 'a1',
+  reason: 'onto current flow',
+  template: 'doc-to-pr',
+  version_before: 3,
+  version_after: 3,
+  record: [
+    { act_id: '1.1', name: 'Implement with maintained docs', type: 'implement', status: 'done', assignee: 'claude-code:r1', decision: null, pin: '1111111aaaa', answer: null, slot: 'pr', artifact: PR },
+    { act_id: '1.2', name: 'Resolve conflicts', type: 'resolve-conflicts', status: 'active', assignee: 'claude-code:r1', decision: null, pin: null, answer: null, slot: 'pr', artifact: PR },
+  ],
+  slots: { pr: PR },
+  detached: [PR, 'lily:design/x.md'],
+  cancelled: [{ act_id: '1.2', holder: 'claude-code:r1' }],
+  closed: [{ question: '1.2/q1', answerer: 'resident:r2' }],
+  removed: ['1.1', '1.2', '1.3', '1.4'],
+};
+
+/** The task after its document reset: rebuilt as not started with new ids, the reset in its history and its inventory. */
+export const resetTaskPage: QueueTaskPage = {
+  ...resolveTaskPage,
+  task: { ...resolveTaskPage.task, open_layer: 0, bounces: 0, documents: [{ role: 'pr', citation: null, key: 'pr', attached: false }] },
+  layers: [
+    [activity(0, { act_id: '1.6', name: 'Implement with maintained docs', type: 'implement', slot: 'pr', artifact: 'slot:pr', assignee: 'claude-code:r1', status: 'pending', view: 'ready', gated: false })],
+    [activity(1, { act_id: '1.7', name: 'Resolve conflicts', type: 'resolve-conflicts', slot: 'pr', artifact: 'slot:pr', assignee: 'claude-code:r1', status: 'pending', view: 'waiting', gated: false })],
+  ],
+  merge: null,
+  resets: [documentReset],
+  // Its open question, withdrawn by the platform, kept under the removed 1.2 and still citable (sunna#197, #206).
+  questions: [question({ citation: '1.2/q1', asks: '1.2', answerer: 'resident:r2', decision: 'Which base?', status: 'withdrawn', closed_by: 'platform', closed_at: '2026-12-10T12:00:00Z', note: 'Withdrawn by the document reset of 2026-12-10 (onto current flow); the lean stands.', removed: true })],
+  history: [
+    { act_id: null, what: 'reset', outcome: 'documents', pin: null, note: 'Documents reset by the witness: doc-to-pr version 3 → 3. Detached: github:pr/236, lily:design/x.md. Cancelled: 1.2 (claude-code:r1). Withdrawn by the platform: 1.2/q1 (resident:r2). Reason: onto current flow.', actor_kind: 'witness', actor_id: 'a1', at: '2026-12-10T12:00:00Z' },
+    { act_id: '1.2', what: 'cancelled', outcome: null, pin: null, note: 'Cancelled by the document reset of 2026-12-10 (onto current flow).', actor_kind: 'witness', actor_id: 'a1', at: '2026-12-10T12:00:00Z' },
+    { act_id: '1.2', what: '1.2/q1 withdrawn', outcome: null, pin: null, note: 'Withdrawn by the document reset of 2026-12-10 (onto current flow); the lean stands.', actor_kind: 'platform', actor_id: null, at: '2026-12-10T12:00:00Z' },
+    { act_id: null, what: 'document detached', outcome: null, pin: null, note: PR, actor_kind: 'witness', actor_id: 'a1', at: '2026-12-10T12:00:00Z' },
+    ...resolveTaskPage.history,
+  ],
+};
+
+/** The document screen on the PR review after a return (sunna#202, #204): the merge pass's latest and the range-diff. */
+export const prReviewDocContext: DocumentContext = {
+  ...docContext,
+  citation: PR,
+  revision: '2222222bbbb',
+  house: null,
+  review: { ...card(1, 'Resolve conflicts, the merge pass and the reset buttons', 'witness:a1', 'ready', 2), act: '1.4', name: 'PR review', gated: true, action: 'merge', destination: 'staging', artifact: PR },
+  merge: { latest: conflictFact, range_diff: rangeDiffTaskPage.merge?.range_diff ?? null },
 };

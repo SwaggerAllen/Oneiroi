@@ -51,9 +51,22 @@ defmodule OneiroiWeb.DocumentContextController do
       # Every thread on it in the house, each with its kind (seshat#129).
       threads: doc_threads(actor, house_path),
       tasks: if(household, do: tasks(household, key), else: []),
-      review: open_review
+      review: open_review,
+      # A review of a pull request after a return reads its range-diff
+      # as its main evidence where it decides (sunna#202), with the merge
+      # pass's latest fact.
+      merge: merge(household, open_review)
     })
   end
+
+  defp merge(household, %{type: "review", task: task}) when is_binary(household) do
+    case Sunna.queue_task(household, task) do
+      %{merge: %{} = m} -> %{latest: m.latest, range_diff: m.range_diff}
+      _older -> nil
+    end
+  end
+
+  defp merge(_household, _review), do: nil
 
   # A citation's pin when it carries one (`@<commit>`); else the document
   # as a review's decision reads it (sunna#112): the commit that last

@@ -101,6 +101,7 @@ defmodule Oneiroi.Sunna do
   alias Oneiroi.Sunna.ClosingText
   alias Oneiroi.Sunna.Firings
   alias Oneiroi.Sunna.QueueAutoMerge
+  alias Oneiroi.Sunna.QueueMergePass
   alias Oneiroi.Sunna.QueueReads
   alias Oneiroi.Sunna.QueueRecords
   alias Oneiroi.Sunna.QueueRules
@@ -537,7 +538,7 @@ defmodule Oneiroi.Sunna do
     do: TaskWakes.witness_notices(household_id, account_id)
   )
 
-  @doc "The steps of a household's queue in sunna#191's first group, as `queue_activities/2` gives them: ready or active in an open layer, open questions among them, a review only while it can be decided, none of a task waiting on another (brain#174)."
+  @doc "The steps of a household's queue in sunna#191's first group, as `queue_activities/2` gives them: ready or active in an open layer, a review only while it can be decided, none of a task waiting on another (brain#174); its open questions are `queue_open_questions/2` (sunna#197)."
   @spec queue_first_group([map()]) :: [map()]
   defexport(queue_first_group(cards), do: TaskWakes.first_group(cards))
 
@@ -725,6 +726,99 @@ defmodule Oneiroi.Sunna do
     do: Queues.settle_merge(household_id, task, act, sha, actor, base)
   )
 
+  # ---- the merge pass (sunna#199 to #204) ----
+
+  @doc "The households with a task on doc-to-pr's resolve-conflicts version open (sunna#199)."
+  @spec queue_merge_pass_households() :: [String.t()]
+  defexport(queue_merge_pass_households(), do: QueueMergePass.households())
+
+  @doc "A household's eligible pull requests, in the house queue's order (sunna#199)."
+  @spec queue_merge_pass_eligible(String.t()) :: [map()]
+  defexport(queue_merge_pass_eligible(household_id), do: QueueMergePass.eligible(household_id))
+
+  @doc "Whether a task's head has had its one re-run (sunna#201)."
+  @spec queue_rerun_spent?(String.t(), pos_integer(), String.t()) :: boolean()
+  defexport(queue_rerun_spent?(household_id, task, head),
+    do: QueueMergePass.rerun_spent?(household_id, task, head)
+  )
+
+  @doc "Sets the household's merge pass's dirty flag (sunna#199)."
+  @spec queue_merge_pass_dirty(String.t()) :: :ok
+  defexport(queue_merge_pass_dirty(household_id), do: QueueMergePass.mark_dirty(household_id))
+
+  @doc "Claims the household's merge pass (sunna#199): `:ok` or `:busy`."
+  @spec queue_merge_pass_claim(String.t()) :: :ok | :busy
+  defexport(queue_merge_pass_claim(household_id), do: QueueMergePass.claim(household_id))
+
+  @doc "Ends the household's merge pass (sunna#199): `:again` when a trigger came during it."
+  @spec queue_merge_pass_finish(String.t()) :: :again | :done
+  defexport(queue_merge_pass_finish(household_id), do: QueueMergePass.finish(household_id))
+
+  @doc "The households whose merge pass must run on its own: flag set, or a dead pass's marker (sunna#199)."
+  @spec queue_merge_pass_recover() :: [String.t()]
+  defexport(queue_merge_pass_recover(), do: QueueMergePass.recover())
+
+  @doc "Records what the merge pass's watch last saw of a household; `true` when it changed (sunna#199)."
+  @spec queue_merge_pass_seen(String.t(), String.t()) :: boolean()
+  defexport(queue_merge_pass_seen(household_id, fingerprint),
+    do: QueueMergePass.seen(household_id, fingerprint)
+  )
+
+  @doc "Returns a task's pull request to resolve-conflicts (sunna#202), the third counted return escalating (sunna#203)."
+  @spec queue_return_pr(String.t(), pos_integer(), String.t(), map(), Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(queue_return_pr(household_id, task, act, attrs, actor),
+    do: Queues.return_pr(household_id, task, act, attrs, actor)
+  )
+
+  @doc "Records a merge-pass refusal that is not a return (sunna#201, #204)."
+  @spec queue_hold_merge_pass(String.t(), pos_integer(), String.t(), map(), Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(queue_hold_merge_pass(household_id, task, act, attrs, actor),
+    do: Queues.hold_merge_pass(household_id, task, act, attrs, actor)
+  )
+
+  @doc "Records a head's one re-run of its failed Actions jobs (sunna#201)."
+  @spec queue_record_rerun(
+          String.t(),
+          pos_integer(),
+          String.t(),
+          String.t(),
+          [term()],
+          Oneiroi.Actor.t()
+        ) ::
+          :ok | {:error, term()}
+  defexport(queue_record_rerun(household_id, task, act, head, runs, actor),
+    do: Queues.record_rerun(household_id, task, act, head, runs, actor)
+  )
+
+  @doc "Lapses the approvals of a head moved by more than a clean merge of staging (sunna#200)."
+  @spec queue_lapse_approvals(
+          String.t(),
+          pos_integer(),
+          String.t(),
+          String.t(),
+          Oneiroi.Actor.t()
+        ) ::
+          :ok | {:error, term()}
+  defexport(queue_lapse_approvals(household_id, task, act, head, actor),
+    do: Queues.lapse_approvals(household_id, task, act, head, actor)
+  )
+
+  @doc "Resets a task onto its template's current version (sunna#205), a witness's."
+  @spec queue_reset_template(String.t(), pos_integer(), String.t() | nil, Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(queue_reset_template(household_id, task, reason, actor),
+    do: Queues.reset_template(household_id, task, reason, actor)
+  )
+
+  @doc "Resets a task's documents and rebuilds it as not started (sunna#206), a witness's."
+  @spec queue_reset_documents(String.t(), pos_integer(), String.t() | nil, Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(queue_reset_documents(household_id, task, reason, actor),
+    do: Queues.reset_documents(household_id, task, reason, actor)
+  )
+
   @doc "Whether the platform merges a task's pull request into staging (sunna#182, `SUNNA_AUTO_MERGE_STAGING`)."
   @spec queue_auto_merge?() :: boolean()
   defexport(queue_auto_merge?(), do: Oneiroi.Config.fetch!(:sunna, :auto_merge_staging))
@@ -799,14 +893,57 @@ defmodule Oneiroi.Sunna do
     do: Queues.settle_release(household_id, task, act, sha, actor)
   )
 
-  @doc "Adds a question beside the step that asks it (sunna#157): attrs asks, answerer, decision; answers its id."
+  @doc "Asks a question on the step that asks it (sunna#197): attrs asks, answerer, decision, lean (required), subject, discussion, supersedes; answers its citation."
   @spec queue_add_question(String.t(), pos_integer(), map(), Oneiroi.Actor.t()) ::
           {:ok, String.t()} | {:error, term()}
   defexport(queue_add_question(household_id, task, attrs, actor),
     do: Queues.add_question(household_id, task, attrs, actor)
   )
 
-  @doc "Passes a question from its resident answerer to a witness of the house (sunna#178), with her note: why it is his, and what she recommends."
+  @doc "Answers a question (sunna#197), its answerer's alone: `question` its citation or an old alias, `answer` the decision and the maintained documents it changes."
+  @spec queue_answer_question(
+          String.t(),
+          pos_integer(),
+          String.t(),
+          String.t(),
+          Oneiroi.Actor.t()
+        ) ::
+          :ok | {:error, term()}
+  defexport(queue_answer_question(household_id, task, question, answer, actor),
+    do: Queues.answer_question(household_id, task, question, answer, actor)
+  )
+
+  @doc "Withdraws a question (sunna#197): its asker's, the task's owner's or a witness's, with a note; its lean stands as the decision."
+  @spec queue_withdraw_question(
+          String.t(),
+          pos_integer(),
+          String.t(),
+          String.t() | nil,
+          Oneiroi.Actor.t()
+        ) :: :ok | {:error, term()}
+  defexport(queue_withdraw_question(household_id, task, question, note, actor),
+    do: Queues.withdraw_question(household_id, task, question, note, actor)
+  )
+
+  @doc "A household's questions by filter (sunna#197, Work → Questions): answerer, task, status (a list)."
+  @spec queue_questions(String.t(), map()) :: [map()]
+  defexport(queue_questions(household_id, filter \\ %{}),
+    do: QueueReads.questions(household_id, filter)
+  )
+
+  @doc "The open questions a member answers (sunna#191, #197), counted once each."
+  @spec queue_open_questions(String.t(), String.t()) :: [map()]
+  defexport(queue_open_questions(household_id, answerer),
+    do: QueueReads.open_questions(household_id, answerer)
+  )
+
+  @doc "One question of a task by its citation or an old alias (sunna#197); nil when it names none."
+  @spec queue_question(String.t(), pos_integer(), String.t()) :: map() | nil
+  defexport(queue_question(household_id, task, ref),
+    do: QueueReads.question(household_id, task, ref)
+  )
+
+  @doc "Passes a question from its resident answerer to a witness of the house (sunna#178), with her note: why it is his, and what she recommends; `act` the question's citation or an old alias (sunna#197)."
   @spec queue_route_question(
           String.t(),
           pos_integer(),
@@ -819,7 +956,7 @@ defmodule Oneiroi.Sunna do
     do: Queues.route_question(household_id, task, act, assignee, note, actor)
   )
 
-  @doc "A routed question's route (sunna#178), off its row: who passed it, her note and when; nil otherwise."
+  @doc "A routed question activity's route (sunna#178), off its row, from before sunna#197: who passed it, her note and when; nil otherwise."
   @spec queue_routed(map()) :: map() | nil
   defexport(queue_routed(activity), do: QueueReads.routed(activity))
 
@@ -1022,11 +1159,12 @@ defmodule Oneiroi.Sunna do
   defexport(queue_waiting_on(household_id, who), do: QueueReads.waiting_on(household_id, who))
 
   @doc """
-  What needs a member's decision or action now (sunna#191's first group),
-  the only group counted as waiting on them: the open questions they
-  answer and their ready or active steps in an open layer, a review only
-  while it can be decided, a resident's Claude Code's counting as hers.
-  Activity cards, in the one order (sunna#143).
+  The steps in what needs a member's decision or action now (sunna#191's
+  first group, the only group counted as waiting on them): their ready
+  or active steps in an open layer, a review only while it can be
+  decided, a resident's Claude Code's counting as hers. Activity cards,
+  in the one order (sunna#143). The group's open questions are
+  `queue_open_questions/2` (sunna#197).
   """
   @spec queue_waiting_now(String.t(), String.t()) :: [map()]
   defexport(queue_waiting_now(household_id, who),

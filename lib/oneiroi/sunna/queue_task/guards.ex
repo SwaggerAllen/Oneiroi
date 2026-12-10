@@ -168,6 +168,11 @@ defmodule Oneiroi.Sunna.QueueTask.Guards do
              "#{review.id} stands in front of #{Enum.join(gated, ", ")}, which runs only on its approval, so it cannot be waived"
          )}
 
+      # A waiver closes the review, and its close waits for its own open
+      # questions (sunna#197).
+      close_waits(s, review) != :ok ->
+        close_waits(s, review)
+
       merge_awaited?(s, task, review) and not R.pr_citation?(review.artifact) ->
         {:error,
          Error.new(:sunna_queue_pr_required, :sunna_queue_waive_not_a_pr,
@@ -178,5 +183,45 @@ defmodule Oneiroi.Sunna.QueueTask.Guards do
       true ->
         :ok
     end
+  end
+
+  # ---- questions (sunna#197) ----
+
+  @doc "The citations of the open questions attached to a step, in asking order."
+  @spec open_on(map(), String.t()) :: [String.t()]
+  def open_on(s, step) do
+    (Map.get(s, :questions) || %{})
+    |> Map.values()
+    |> Enum.filter(&(&1.asks == step and &1.status == "open"))
+    |> Enum.sort_by(& &1.n)
+    |> Enum.map(& &1.citation)
+  end
+
+  @doc """
+  A step's close waits for its own open questions (sunna#197): its
+  finish, skip, promote and every review decision on it are refused
+  while one is open, naming each and the three ways it ends. `:ok` when
+  none is.
+  """
+  @spec close_waits(map(), map()) :: :ok | {:error, Error.t()}
+  def close_waits(s, act) do
+    case open_on(s, act.id) do
+      [] ->
+        :ok
+
+      open ->
+        {:error,
+         Error.new(:sunna_queue_question_open, :sunna_queue_step_question_open,
+           open: open,
+           named:
+             "#{act.id} waits for #{Enum.map_join(open, ", ", &open_words(s, &1))} before it can close; " <>
+               "a question ends when its answerer answers it (queue_answer), or when its asker, the task's owner or a witness withdraws it (queue_question_withdraw) or supersedes it (queue_question with supersedes); its work goes on meanwhile, on the lean"
+         )}
+    end
+  end
+
+  defp open_words(s, citation) do
+    q = s.questions[citation]
+    "#{citation} (open, for #{q.answerer})"
   end
 end

@@ -94,7 +94,14 @@ defimpl Jason.Encoder, for: Oneiroi.Sunna.QueueTask do
 
   def encode(s, opts) do
     Jason.Encode.map(
-      %{tasks: s.tasks |> S.values() |> Enum.map(&S.dump_task/1), acts: S.values(s.acts)},
+      %{
+        tasks: s.tasks |> S.values() |> Enum.map(&S.dump_task/1),
+        acts: S.values(s.acts),
+        # A task's questions (sunna#197), each carrying its citation, and
+        # the old question activities' ids, each to its citation.
+        questions: S.values(s.questions),
+        aliases: S.pairs(s.aliases)
+      },
       opts
     )
   end
@@ -107,7 +114,9 @@ defimpl Commanded.Serialization.JsonDecoder, for: Oneiroi.Sunna.QueueTask do
     %{
       s
       | tasks: s.tasks |> Enum.map(&S.load_task/1) |> S.keyed(:number),
-        acts: S.keyed(s.acts, :id)
+        acts: S.keyed(s.acts, :id),
+        questions: S.keyed(s.questions, :citation),
+        aliases: S.unpairs(s.aliases, &S.same/1)
     }
   end
 end

@@ -8,8 +8,9 @@ import { Markdown } from '../chat/Markdown';
 import { DOC_CONTEXT } from '../live/notices';
 import * as css from '../settings/settings.css';
 import { HOUSE, thread as houseThreadKey, when } from './keys';
-import { actName, mergeGate, mergeWait, pinOf, placeOf, postKind, returnTargets, roleChoices, unpinned, wantsPr, withMd, type Names, type Place } from './queueText';
+import { actName, heldByQuestions, isPrCitation, mergeGate, mergeWait, openQuestionsOn, pinOf, placeOf, postKind, returnTargets, roleChoices, unpinned, wantsPr, withMd, workLayers, type Names, type Place } from './queueText';
 import { AttachPr, MergeWaiting } from './AttachPr';
+import { MergeFact, RangeDiff } from './MergePass';
 import * as w from './work.css';
 import { useHouseLive, useWorkNav, workHref, workPath } from './workRoutes';
 import { WorkBack } from './WorkBack';
@@ -273,7 +274,9 @@ function ReviewControls({ context, overview }: { context: DocumentContext; overv
   // Where a refusal goes (sunna#142): the throwback, or the earlier
   // activity picked here, the nearest earlier non-review one by default.
   const page = useQuery({ queryKey: [...QUEUE, 'task', r.task], queryFn: () => api.queueTask(r.task), retry: false });
-  const targets = returnTargets(page.data?.layers ?? [], r.act, r.throwback);
+  const targets = returnTargets(workLayers(page.data?.layers ?? []), r.act, r.throwback);
+  // Its decisions wait while a question of its own is open (sunna#197), each named.
+  const held = openQuestionsOn(page.data?.questions ?? [], r.act);
   const [back, setBack] = useState<string | null>(null);
   const returnTo = back ?? targets.initial;
   // A refusal is sent only when it can go somewhere: the server would refuse one that cannot.
@@ -337,6 +340,13 @@ function ReviewControls({ context, overview }: { context: DocumentContext; overv
             ? 'The revision shown here could not be read, so it cannot be approved from this screen; ask for changes or decline, or try again.'
             : null}
       </span>
+      {/* A review of the pull request after resolve-conflicts (sunna#202, #204): the merge pass's latest fact, and the range-diff as the main evidence after a return. */}
+      {context.merge && isPrCitation(r.artifact) && (
+        <>
+          {context.merge.latest && <MergeFact f={context.merge.latest} />}
+          {context.merge.range_diff && <RangeDiff diff={context.merge.range_diff} />}
+        </>
+      )}
       {waiting && <MergeWaiting task={r.task} a={{ ...r, act_id: r.act }} names={names} />}
       {noPr && (
         <>
@@ -358,8 +368,9 @@ function ReviewControls({ context, overview }: { context: DocumentContext; overv
         </label>
       )}
       {!mayRefuse && !page.isPending && <span className={w.meta}>Nothing comes before it in the task, so it cannot be sent back.</span>}
+      {held.length > 0 && <span className={css.refused}>{heldByQuestions(held, names)}</span>}
       <div className={css.row}>
-        <button type="button" className={css.primary} disabled={decision.busy || !note.trim() || (!!r.artifact && !context.revision) || wantsPr(r)} onClick={() => decide('approved')}>
+        <button type="button" className={css.primary} disabled={decision.busy || held.length > 0 || !note.trim() || (!!r.artifact && !context.revision) || wantsPr(r)} onClick={() => decide('approved')}>
           Approve
         </button>
         {/* A waiver approves nothing and needs no note (sunna#180); waived, it is taken back here (sunna#184). */}
@@ -368,14 +379,14 @@ function ReviewControls({ context, overview }: { context: DocumentContext; overv
             Unwaive
           </button>
         ) : (
-          <button type="button" className={css.secondary} disabled={decision.busy || !!r.awaiting_merge} onClick={() => decide('waived')} title="Waives this review and your later reviews on this task">
+          <button type="button" className={css.secondary} disabled={decision.busy || held.length > 0 || !!r.awaiting_merge} onClick={() => decide('waived')} title="Waives this review and your later reviews on this task">
             Waive
           </button>
         )}
-        <button type="button" className={css.secondary} disabled={decision.busy || !note.trim() || !mayRefuse} onClick={() => decide('changes')}>
+        <button type="button" className={css.secondary} disabled={decision.busy || held.length > 0 || !note.trim() || !mayRefuse} onClick={() => decide('changes')}>
           Ask for changes
         </button>
-        <button type="button" className={css.quiet} disabled={decision.busy || !note.trim() || !mayRefuse} onClick={() => decide('declined')}>
+        <button type="button" className={css.quiet} disabled={decision.busy || held.length > 0 || !note.trim() || !mayRefuse} onClick={() => decide('declined')}>
           Decline
         </button>
       </div>

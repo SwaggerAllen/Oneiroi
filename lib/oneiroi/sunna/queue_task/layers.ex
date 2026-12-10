@@ -8,6 +8,12 @@ defmodule Oneiroi.Sunna.QueueTask.Layers do
   builders; and one activity moved out of its layer into one of its own
   directly after it (sunna#131).
 
+  A question is in no layer (sunna#197): an edit naming one is refused,
+  one removing a step with an open question is refused, naming each, and
+  a step whose questions are all closed is removed with them marked
+  removed (`QueueTask.Questions`). An asking step moved to its own layer
+  takes its questions with it, since they are attached to it.
+
   Writes the task's `layers` and `next_k`, and the activities an edit
   adds, changes or removes.
   """
@@ -25,7 +31,9 @@ defmodule Oneiroi.Sunna.QueueTask.Layers do
       me: 1,
       moved_past: 3,
       next_k: 1,
+      open_on: 2,
       open_task: 2,
+      question: 2,
       returned_after: 4,
       spec_fields: 0
     ]
@@ -49,8 +57,10 @@ defmodule Oneiroi.Sunna.QueueTask.Layers do
   def execute(%{} = s, %C.EditLayers{} = c) do
     with {:ok, task} <- open_task(s, c.task),
          :ok <- may_edit(task, c.actor),
+         :ok <- no_question_named(s, c.layers),
          {:ok, layers, removed} <- edited_layers(s, task, c.layers),
-         :ok <- questions_placed(s, layers),
+         :ok <- no_question_added(layers),
+         :ok <- removed_without_open(s, removed),
          :ok <- edited_shape_ok(layers),
          :ok <- edit_builders(changed_holders(s, layers), c.builders) do
       edited = %E.LayersEdited{
@@ -77,7 +87,6 @@ defmodule Oneiroi.Sunna.QueueTask.Layers do
     with {:ok, task, act} <- activity(s, c.task, c.act),
          :ok <- own_layer_mover(task, act, c.actor),
          :ok <- own_layer_unfinished(act),
-         :ok <- own_layer_no_question(s, task, act),
          :ok <- own_layer_shared(task, act),
          :ok <- own_layer_nothing_past(s, task, act),
          {:ok, layers} <- own_layers(s, task, act) do
@@ -303,79 +312,70 @@ defmodule Oneiroi.Sunna.QueueTask.Layers do
     end)
   end
 
-  # A question sits beside the step that asks it, in that step's layer
-  # (sunna#157): one is added by its own move, never by an edit, and an
-  # edit keeps each in its asking step's layer.
-  defp questions_placed(s, layers) do
-    at = for {l, i} <- Enum.with_index(layers), a <- l, into: %{}, do: {a.id, i}
-    Enum.find_value(List.flatten(layers), :ok, &question_fault(s.acts[&1.id], &1, at))
-  end
+  # A question is no entry in the layers (sunna#197): an entry naming
+  # one, by its citation or an old alias, is refused by name.
+  defp no_question_named(s, given) when is_list(given) do
+    named =
+      for layer <- given,
+          is_list(layer),
+          entry <- layer,
+          is_map(entry),
+          id = get(entry, :id),
+          is_binary(id),
+          question(s, id),
+          do: id
 
-  defp question_fault(nil, %{type: "question"} = a, _at),
-    do:
-      {:error,
-       Error.new(:sunna_queue_question_refused, :sunna_queue_edit_question,
-         named:
-           "#{a.id} is a question: a question is added beside the step that asks it with its own move, never by an edit"
-       )}
+    case named do
+      [] ->
+        :ok
 
-  defp question_fault(%{type: "question"}, %{type: type} = a, _at) when type != "question",
-    do:
-      {:error,
-       Error.new(:sunna_queue_question_refused, :sunna_queue_edit_question_type,
-         named: "#{a.id} is a question and stays one"
-       )}
-
-  defp question_fault(%{type: "question", asks: asks}, a, at) do
-    cond do
-      at[asks] == at[a.id] ->
-        nil
-
-      is_nil(at[asks]) ->
+      [id | _] ->
         {:error,
-         Error.new(:sunna_queue_question_refused, :sunna_queue_question_layer_removed,
-           named: "#{a.id} asks for #{asks} and sits in its layer; the edit removes #{asks}"
-         )}
-
-      true ->
-        {:error,
-         Error.new(:sunna_queue_question_refused, :sunna_queue_question_layer,
+         Error.new(:sunna_queue_question_refused, :sunna_queue_edit_names_question,
            named:
-             "#{a.id} asks for #{asks} and sits in its layer; the edit puts them in different layers"
+             "#{id} is a question, attached to its step and in no layer: a layer edit never places, moves or removes one"
          )}
     end
   end
 
-  defp question_fault(_old, _a, _at), do: nil
+  defp no_question_named(_s, _given), do: :ok
+
+  # A question is added only by asking (sunna#157, #197), never by an edit.
+  defp no_question_added(layers) do
+    case Enum.find(List.flatten(layers), &(&1.type == "question")) do
+      nil ->
+        :ok
+
+      a ->
+        {:error,
+         Error.new(:sunna_queue_question_refused, :sunna_queue_edit_question,
+           named:
+             "#{a.id} is a question: a question is asked on the step whose work uses it, with its own move, never added by an edit"
+         )}
+    end
+  end
+
+  # A step removed carries no open question (sunna#197, sunna#85):
+  # removal never withdraws one as a side effect.
+  defp removed_without_open(s, removed) do
+    case for(id <- removed, q <- open_on(s, id), do: {id, q}) do
+      [] ->
+        :ok
+
+      open ->
+        {:error,
+         Error.new(:sunna_queue_question_open, :sunna_queue_edit_question_open,
+           open: Enum.map(open, &elem(&1, 1)),
+           named:
+             Enum.map_join(open, "; ", fn {id, q} ->
+               "#{q} is open on #{id}, which the edit removes"
+             end) <>
+               ": withdraw it first (queue_question_withdraw, with a note)"
+         )}
+    end
+  end
 
   # ---- its own layer (sunna#131) ----
-
-  # A question stays beside its asking step, and an asking step keeps its
-  # open questions beside it (sunna#157).
-  defp own_layer_no_question(_s, _task, %{type: "question"} = act),
-    do:
-      {:error,
-       Error.new(:sunna_queue_question_refused, :sunna_queue_own_layer_question,
-         named: "#{act.id} is a question and stays beside the step that asks it"
-       )}
-
-  defp own_layer_no_question(s, task, act) do
-    open =
-      for layer <- task.layers,
-          id <- layer,
-          q = s.acts[id],
-          q.type == "question" and q.asks == act.id and q.status not in ~w(done skipped),
-          do: id
-
-    if open == [],
-      do: :ok,
-      else:
-        {:error,
-         Error.new(:sunna_queue_question_refused, :sunna_queue_own_layer_asking,
-           named:
-             "#{act.id} has open questions beside it (#{Enum.join(open, ", ")}): answer or skip them first"
-         )}
-  end
 
   defp own_layer_mover(task, act, actor) do
     if actor.kind == :witness or me(actor) == task.owner,

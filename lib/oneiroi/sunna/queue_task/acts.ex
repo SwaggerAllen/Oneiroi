@@ -212,10 +212,37 @@ defmodule Oneiroi.Sunna.QueueTask.Acts do
     with {:ok, task} <- open_task(s, n) do
       case s.acts[id] do
         %{task: ^n} = act -> {:ok, task, act}
-        _none -> {:error, Error.new(:sunna_queue_no_such_activity, :sunna_queue_activity_absent)}
+        _none -> {:error, absent(task, id)}
       end
     end
   end
+
+  @doc """
+  The refusal of a move on an activity the task does not hold: one a
+  reset removed is refused naming the reset (sunna#206), any other as
+  absent.
+  """
+  @spec absent(map() | nil, term()) :: Error.t()
+  def absent(task, id) do
+    case Map.get(Map.get(task || %{}, :removed) || %{}, id) do
+      words when is_binary(words) ->
+        Error.new(:sunna_queue_step_cancelled, :sunna_queue_step_cancelled, named: words)
+
+      _none ->
+        Error.new(:sunna_queue_no_such_activity, :sunna_queue_activity_absent)
+    end
+  end
+
+  @doc """
+  Whether a task's copy of its template holds resolve-conflicts
+  (sunna#198, #199 (b)): opened from, or reset onto, a template whose
+  layers have the step.
+  """
+  @spec resolves_conflicts?(term(), term()) :: boolean()
+  def resolves_conflicts?(template, layers) when is_binary(template) and is_list(layers),
+    do: Enum.any?(List.flatten(layers), &(get(&1, :type) == "resolve-conflicts"))
+
+  def resolves_conflicts?(_template, _layers), do: false
 
   # ---- who may ----
 
@@ -267,9 +294,6 @@ defmodule Oneiroi.Sunna.QueueTask.Acts do
         do: id
   end
 
-  # A finished question has not moved past (sunna#195): it refuses
-  # neither a reopen (#132) nor an own-layer move (#131).
-  defp past?(%{type: "question"}), do: false
   defp past?(a), do: a.status in ~w(done skipped) or Map.get(a, :awaiting_merge) == true
 
   @doc "The words a refusal says of what moved past."
@@ -303,6 +327,41 @@ defmodule Oneiroi.Sunna.QueueTask.Acts do
         }
       ]
   end
+
+  # ---- questions (sunna#197) ----
+
+  @doc """
+  The question a reference names: its citation (`50.8/q1`) or an old
+  question activity's id, its permanent alias; nil when it names none.
+  """
+  @spec question(map(), term()) :: map() | nil
+  def question(s, ref) when is_binary(ref) do
+    questions = Map.get(s, :questions) || %{}
+    aliases = Map.get(s, :aliases) || %{}
+    questions[ref] || questions[aliases[ref]]
+  end
+
+  def question(_s, _ref), do: nil
+
+  @doc "The citations of the open questions attached to a step, in asking order (`Guards.open_on/2`)."
+  @spec open_on(map(), String.t()) :: [String.t()]
+  defdelegate open_on(s, step), to: Guards
+
+  @doc """
+  The steps with an open question attached, for the task's `asking`: a
+  layer holding one cannot close (sunna#197, `QueueGraph`).
+  """
+  @spec asking(map()) :: [String.t()]
+  def asking(s) do
+    for q <- Map.values(Map.get(s, :questions) || %{}),
+        q.status == "open",
+        uniq: true,
+        do: q.asks
+  end
+
+  @doc "A step's close waits for its own open questions (sunna#197, `Guards.close_waits/2`)."
+  @spec close_waits(map(), map()) :: :ok | {:error, Error.t()}
+  defdelegate close_waits(s, act), to: Guards
 
   # ---- words ----
 

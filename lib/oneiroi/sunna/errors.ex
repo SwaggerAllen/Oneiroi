@@ -131,6 +131,20 @@ defmodule Oneiroi.Sunna.Errors do
       {:sunna_queue_no_such_task,
        "no open task has that number (a complete or dropped one takes no more moves)",
        remedy: "read the queue"},
+      {:sunna_queue_step_cancelled,
+       "a reset removed that step from the task (sunna#205, #206): a taken step was cancelled by the document reset, and the task was rebuilt with new steps",
+       remedy:
+         "read the task: its steps now carry new ids, and the reset in its history lists what it removed; work the rebuilt step instead"},
+      {:sunna_queue_reset_started,
+       "the template reset is only for a task that has not started (sunna#205): it has an approval, an answer, a filled slot, a finished activity, a taken step or an open question",
+       remedy:
+         "reset its documents first, which rebuilds it as not started, or leave it on its version"},
+      {:sunna_queue_reset_no_template,
+       "the template reset rebuilds a task from its template's current version, and this task was opened from no template (sunna#205)",
+       remedy: "edit its layers instead"},
+      {:sunna_queue_merge_pass_refused,
+       "a merge-pass move is the platform's alone, on a task on doc-to-pr's resolve-conflicts version whose merge's review has not settled (sunna#199, #202)",
+       remedy: "nothing to do: the merge pass makes these moves itself"},
       {:sunna_queue_no_such_activity, "that task has no activity with that id",
        remedy: "read the task: its activities are numbered <task>.<k>"},
       {:sunna_queue_not_ready,
@@ -208,9 +222,13 @@ defmodule Oneiroi.Sunna.Errors do
        remedy:
          "block with a reason alone, or set the task waiting on the other task (queue_task_wait; on the task page, Waits on)"},
       {:sunna_queue_question_refused,
-       "a question is added beside a step of the open layer by that step's holder, the task's owner or a witness, names the step, a member to answer it and the exact decision needed, stays in its asking step's layer, and is answered by its note (sunna#157)",
+       "a question is its own object on one step of the open layer (sunna#197): asked by that step's holder, the task's owner or a witness, naming the step, a member to answer it, the exact decision needed and a lean; answered by its answerer alone with queue_answer, withdrawn or superseded by its asker, the task's owner or a witness; never moved as an activity, placed in a layer or added by an edit",
        remedy:
-         "name the asking step (in the open layer), the answerer (resident:<id> or witness:<id>) and the decision; answer it with a note naming the documents it changes"},
+         "ask with queue_question (asks, answerer, decision, lean); answer with queue_answer; withdraw with queue_question_withdraw and a note, or supersede with queue_question and supersedes"},
+      {:sunna_queue_question_open,
+       "a step's close waits for its own open questions (sunna#197): its finish, skip, promote and every review decision on it, and a layer edit removing it, wait while one is open; its work goes on, on the lean",
+       remedy:
+         "wait for the answerer's answer (queue_answer), or have the asker, the task's owner or a witness withdraw it (queue_question_withdraw) or supersede it (queue_question with supersedes); a block or a fail stays allowed"},
       {:sunna_queue_release_by_platform,
        "a release step is done by the platform alone, once main contains the commit that merged its pull request into staging (sunna#161)",
        remedy:

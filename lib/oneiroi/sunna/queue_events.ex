@@ -32,10 +32,13 @@ defmodule Oneiroi.Sunna.Events.Queue do
     # activities before `start_layer` are imported done, carrying no
     # approval (Scarlett's third guard). Version 2 adds `source`
     # (sunna#156): the task and activity an adjacent discovery was found
-    # in, `%{task, act}`, or nil, as every version 1 task was.
+    # in, `%{task, act}`, or nil, as every version 1 task was. Version 3
+    # adds `template_version` (sunna#90, #205): the version of its
+    # template it copied, held on its own record; nil on an older event,
+    # whose version the projection read as it opened.
     use Oneiroi.Event,
-      version: 2,
-      added: [:source],
+      version: 3,
+      added: [:source, :template_version],
       fields: [
         :id,
         :number,
@@ -49,7 +52,8 @@ defmodule Oneiroi.Sunna.Events.Queue do
         :layers,
         :start_layer,
         :links,
-        :source
+        :source,
+        :template_version
       ]
   end
 
@@ -58,7 +62,13 @@ defmodule Oneiroi.Sunna.Events.Queue do
   end
 
   defmodule ActivityDone do
-    use Oneiroi.Event, version: 1, fields: [:id, :task, :act, :pin, :result, :note]
+    # Version 2 adds `base` (sunna#204): for a resolve-conflicts step,
+    # the base branch's tip read as it finished, the new base of the
+    # resolution's range-diff; nil otherwise and on an older event.
+    use Oneiroi.Event,
+      version: 2,
+      added: [:base],
+      fields: [:id, :task, :act, :pin, :result, :note, :base]
   end
 
   defmodule ActivitySkipped do
@@ -135,30 +145,80 @@ defmodule Oneiroi.Sunna.Events.Queue do
     use Oneiroi.Event, version: 1, fields: [:id, :task, :act, :kind, :line]
   end
 
-  # A question beside the step that asks it (sunna#157), in that step's
-  # layer: `act` the question's own id, `asks` the asking step,
-  # `answerer` the member who answers it, `decision` the exact decision
-  # needed, `owner` the task's owner when the answerer is someone else
-  # (nil otherwise). It changes nothing on the asking step.
+  # A question asked as an activity beside its step (sunna#157), from
+  # before sunna#197: `act` the question activity's id, `asks` the asking
+  # step, `answerer` the member who answers it, `decision` the exact
+  # decision needed, `owner` the task's owner when the answerer is someone
+  # else (nil otherwise). No longer recorded; an old one folds as the
+  # question `<asks>/q<n>` on its asking step, `act` its permanent alias,
+  # its lean not recorded (sunna#197), and still takes its number from
+  # the task's activities, so that id is never given again.
   defmodule QuestionAdded do
     use Oneiroi.Event,
       version: 1,
       fields: [:id, :task, :act, :asks, :answerer, :decision, :owner, :name]
   end
 
-  # A question answered (sunna#157): its finish by the answerer, `answer`
-  # its note, carried back to the asking step (`asks`) and its holder.
+  # A question asked (sunna#197): its own object on its asking step
+  # (`asks`), cited `question` (`<asks>/q<n>`, `n` per asking step, never
+  # reused). `asker` the member who asked (her Claude Code as itself),
+  # `answerer` the member who answers it, `decision` the exact decision
+  # needed, `lean` what the decision will be if it goes unanswered,
+  # `subject` a document citation at its pin and `discussion` a thread's
+  # citation (each nil when none), `owner` the task's owner when the
+  # answerer is someone else (nil otherwise), `supersedes` the open
+  # question beside the same step it replaces (nil when none).
+  defmodule QuestionAsked do
+    use Oneiroi.Event,
+      version: 1,
+      fields: [
+        :id,
+        :task,
+        :question,
+        :n,
+        :asks,
+        :asker,
+        :answerer,
+        :owner,
+        :decision,
+        :lean,
+        :subject,
+        :discussion,
+        :supersedes
+      ]
+  end
+
+  # A question answered: carried back to the asking step (`asks`) and its
+  # holder. Since sunna#197 (version 2) by its answerer's own move,
+  # `question` its citation and `act` nil; a version 1 event (sunna#157)
+  # was a question activity's finish, `act` its id, now its alias.
   defmodule QuestionAnswered do
-    use Oneiroi.Event, version: 1, fields: [:id, :task, :act, :asks, :answer]
+    use Oneiroi.Event,
+      version: 2,
+      added: [:question],
+      fields: [:id, :task, :act, :asks, :answer, :question]
+  end
+
+  # A question withdrawn (sunna#197): `question` its citation, `by` who
+  # withdrew it (its asker, the task's owner or a witness, as an
+  # assignee; `platform` when its task was dropped or archived), `note`
+  # why, which says the lean stands as the decision.
+  defmodule QuestionWithdrawn do
+    use Oneiroi.Event, version: 1, decision: true, fields: [:id, :task, :question, :by]
   end
 
   # A question passed by its resident answerer to a witness of the house
   # (sunna#178): `from` the resident who held it, `to` the witness who
   # answers it now, `note` why it is his decision and what she
-  # recommends. The question stays where it is, still never blocking its
-  # asking step.
+  # recommends. Since sunna#197 (version 2) `question` is its citation and
+  # `act` nil; a version 1 event named the question activity, `act`, now
+  # its alias.
   defmodule QuestionRouted do
-    use Oneiroi.Event, version: 1, decision: true, fields: [:id, :task, :act, :from, :to]
+    use Oneiroi.Event,
+      version: 2,
+      decision: true,
+      added: [:question],
+      fields: [:id, :task, :act, :from, :to, :question]
   end
 
   # A release step whose layer has opened (sunna#161): active, waiting on
@@ -191,11 +251,26 @@ defmodule Oneiroi.Sunna.Events.Queue do
   defmodule ReviewDecided do
     # `returned`: the activities a refusal sent back to pending, the
     # return target first; `skipped`: the gated activities an approval
-    # that withholds skips.
+    # that withholds skips. Version 2 adds `base` (sunna#200, #204): for
+    # an approval of a pull request, the tip of the branch it goes into as
+    # read at the decision, the base it was approved on; nil otherwise and
+    # on an older event.
     use Oneiroi.Event,
-      version: 1,
+      version: 2,
       decision: true,
-      fields: [:id, :task, :act, :outcome, :pin, :return_to, :withhold, :returned, :skipped]
+      added: [:base],
+      fields: [
+        :id,
+        :task,
+        :act,
+        :outcome,
+        :pin,
+        :return_to,
+        :withhold,
+        :returned,
+        :skipped,
+        :base
+      ]
   end
 
   defmodule ApprovalLapsed do
@@ -267,6 +342,121 @@ defmodule Oneiroi.Sunna.Events.Queue do
     # once a witness; `kind` is `post` or `platform`; `about` what it
     # names (`thread`, `reply`, `poster`, `line`).
     use Oneiroi.Event, version: 1, fields: [:id, :task, :account, :ref, :kind, :about]
+  end
+
+  # ---- the merge pass (sunna#199 to #204) ----
+
+  # A pull request returned by the merge pass (sunna#202), or by the
+  # witness's answer to an escalation (sunna#203): `reason` conflict,
+  # failing_checks or behind_staging; `pr` its citation; `head` the head
+  # that lost approval and `approved_base` the base it was approved on;
+  # `failed_base` staging's tip it failed against; `ahead` the pull
+  # request that merged ahead of it, when known. `reopened` the
+  # resolve-conflicts step opened again (nil when it escalated);
+  # `returned` the reviews sent back to waiting, `cleared` those whose
+  # approvals or waivers it cleared (none for behind_staging, whose
+  # approvals stand for the carry, sunna#200); `bounces` the count after
+  # it; `escalated` true when it escalated instead (sunna#203), with
+  # `question` the citation of the witness's question beside
+  # resolve-conflicts (sunna#197).
+  defmodule PrReturned do
+    use Oneiroi.Event,
+      version: 1,
+      fields: [
+        :id,
+        :task,
+        :act,
+        :pr,
+        :reason,
+        :head,
+        :approved_base,
+        :failed_base,
+        :ahead,
+        :reopened,
+        :returned,
+        :cleared,
+        :bounces,
+        :escalated,
+        :question,
+        :words
+      ]
+  end
+
+  # A refusal that is not a return (sunna#201, #204), recorded when its
+  # reason or head changes: `reason` head_mismatch, checks_not_green,
+  # blocked, mergeability_pending or mergeability_unresolved; `act` the
+  # merge's review.
+  defmodule MergePassHeld do
+    use Oneiroi.Event,
+      version: 1,
+      fields: [
+        :id,
+        :task,
+        :act,
+        :pr,
+        :reason,
+        :head,
+        :approved_head,
+        :approved_base,
+        :failed_base,
+        :words
+      ]
+  end
+
+  # A head's one re-run of its failed Actions jobs (sunna#201): a queue
+  # fact, so its allowance is spent whatever the pass remembers. `runs`
+  # the workflow runs re-run; empty when none was an Actions run, which
+  # spends the allowance with nothing re-run.
+  defmodule ChecksRerun do
+    use Oneiroi.Event,
+      version: 1,
+      fields: [:id, :task, :act, :pr, :head, :runs, :words]
+  end
+
+  # The pull request's head moved by something other than a clean merge
+  # of staging (sunna#200): the approvals of the old head no longer count
+  # and the reviews open again on the new head. `acts` the reviews; `pin`
+  # the head approved, `head` the new one.
+  defmodule ApprovalsLapsed do
+    use Oneiroi.Event,
+      version: 1,
+      fields: [:id, :task, :act, :pr, :acts, :pin, :head, :words]
+  end
+
+  # ---- the reset buttons (sunna#205, #206) ----
+
+  # A taken step cancelled by a document reset (sunna#206): `holder`
+  # told, every later move on it refused naming the reset.
+  defmodule StepCancelled do
+    use Oneiroi.Event, version: 1, fields: [:id, :task, :act, :holder, :reason]
+  end
+
+  # A task reset by a witness (sunna#205, #206): `kind` template or
+  # documents; `record` its live record at the click (each activity),
+  # `slots` each filled slot's citation; `version_before` and
+  # `version_after` its template's; `layers` the rebuilt layers, each
+  # activity whole with its new id; `removed` every old id; `detached`,
+  # `cancelled` and `closed` what it detached, cancelled and withdrew
+  # (each open question, by the platform: sunna#197); `reason` the witness's typed reason, or nil.
+  defmodule TaskReset do
+    use Oneiroi.Event,
+      version: 1,
+      fields: [
+        :id,
+        :task,
+        :kind,
+        :template,
+        :record,
+        :slots,
+        :version_before,
+        :version_after,
+        :layers,
+        :removed,
+        :detached,
+        :cancelled,
+        :closed,
+        :reason
+      ]
   end
 
   defmodule TaskCompleted do

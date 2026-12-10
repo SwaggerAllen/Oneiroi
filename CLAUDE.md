@@ -60,10 +60,14 @@ building:
   defect or ambiguity keeps the approved outcome from being completed
   safely or coherently.
 - **A blocking question** names its answerer, the exact decision needed
-  and the task's owner when different. Ask it as a question activity
-  beside the asking step (`queue_question`, sunna#157): it wakes the
-  answerer and never blocks the step, and the answer comes back to the
-  step's holder and onto its record. Where a question cannot be added, a
+  and the task's owner when different. Ask it beside the asking step
+  with `queue_question` (sunna#197): a question is its own object on
+  that step, cited `<step>/q<n>`, naming the answerer, the decision and
+  a required lean (what the decision will be if it goes unanswered). It
+  wakes the answerer, who answers with `queue_answer` alone; the step's
+  work goes on, on the lean, and its close waits for its own open
+  questions; the answer comes back to the step's holder and onto its
+  record. Where a question cannot be asked, a
   block alone wakes nobody, so take all three actions: block with that
   reason, post the question in the document's thread, and send the
   answerer a direct letter with the full question and the task and
@@ -322,7 +326,11 @@ on the branch of the task it was found in, or is filed as a task of its
 own (sunna#156); it never gets a stray branch. Before every push, check
 the task's PR is still open and fetch `staging`, merging it in when it
 has moved. A merge of staging keeps the pull request's approvals
-(sunna#196); when it materially changes the implementation (a conflict
+(sunna#196; amended by sunna#200: on a task on
+doc-to-pr's resolve-conflicts version the carry stays, holding only for
+a clean merge of staging with checks green on the new head, and a pull
+request behind staging or in conflict is returned to the
+resolve-conflicts step, sunna#198 and #202); when it materially changes the implementation (a conflict
 resolved by rewriting reviewed code, or staging changing what the build
 relies on), raise a question beside the review or send the work back to
 review rather than push it in silently. A release merges staging's PR into `main` with a merge
@@ -347,7 +355,11 @@ open at a time (the witness, 2026-12-05).
 
 **Pull requests open ready for review, never as drafts** (the witness,
 2026-12-06). The platform merges a task's PR into `staging` once its
-gate holds (sunna#182), and GitHub merges no draft, so a draft holds
+gate holds (sunna#182; amended by sunna#199, #200 and brain#175: a task on doc-to-pr's resolve-conflicts version is merged by the
+merge pass instead, in the house queue's order, once it is eligible and
+its head contains staging's tip with checks green on it, with a merge commit at
+its approved head, GitHub refusing the merge if the head has moved; the pass runs while
+`SUNNA_AUTO_MERGE_STAGING` is on, as the gate does), and GitHub merges no draft, so a draft holds
 the PR by name until someone marks it ready by hand: `gh pr create`
 without `--draft`, and an agent briefed to open one is told the same.
 The review gate, not draft state, is what holds a PR back.
@@ -423,6 +435,16 @@ from git's own output, never recalled.
   the suite against another agent's database, or builds in another
   agent's checkout. On the Mac the worktree gets the `_build.nosync`
   symlink before its first compile.
+- **At least one subagent per task.** When a session holds work on more
+  than one queue task at once (handoffs, send-backs, conflict passes), each
+  task's work runs in at least one subagent of its own, briefed with that task's handoff and
+  working in its own worktree and database as above, so the tasks go in
+  parallel. One task's work never shares a subagent with another's. The
+  session that spawns them briefs each one, reviews what comes back, and
+  is the one that reports and moves the queue; a subagent that finds work
+  beside its task files it (sunna#156) rather than taking it on. A task
+  may take more than one: a feature with both a server and a client side
+  splits, contract first, then a subagent per side.
 - **CI runs the suite in four partitions,** a job and a Postgres each
   (`MIX_TEST_PARTITION`, `MIX_TEST_PARTITIONS=4`), the other gates once,
   on the first; one job named `ci` is green only when all are. Locally

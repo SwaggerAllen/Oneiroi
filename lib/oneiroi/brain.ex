@@ -316,6 +316,9 @@ defmodule Oneiroi.Brain do
       # (sunna#182, brain#169), and the release pull request kept open
       # (brain#170): asked after decisions, and on the slow tick.
       {:brain_auto_merge, []},
+      # The merge pass (sunna#199, brain#175): one household at a time,
+      # triggered, and its retries of an uncomputed mergeability.
+      {:brain_merge_pass, []},
       {:brain_auto_merge_tick, cron: [{"* * * * *", Oneiroi.Brain.AutoMergeTickWorker}]}
     ]
 

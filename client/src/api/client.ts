@@ -22,6 +22,10 @@ import type {
   BacklogArranged,
   QueueSpec,
   QueueTaskPage,
+  QueueQuestionListed,
+  QueueQuestionsFilter,
+  QueueAsk,
+  QueueResetBody,
   QueueRecords,
   QueueWaiting,
   WorkThreads,
@@ -634,9 +638,6 @@ export type RecordGroup = 'proposal' | 'review_evidence' | 'pr' | 'supporting';
 /** One record in Work's Records: its operative pin first, superseded ones beneath (the generated QueueRecords' row). */
 export type QueueRecord = QueueRecords['tasks'][number]['groups'][number]['records'][number];
 
-/** A question card (client#34): the generated QueueCard carries `answered_at`. */
-export type QuestionCard = QueueCard;
-
 /** Work's unread (gaia#58 as task #50 extends it): a subject of its own, `work:<household>`. */
 export interface WorkUnread {
   count: number;
@@ -651,6 +652,9 @@ export interface ReplyAnswer {
 }
 
 // ---- end of task #50's hand-written shapes
+
+/** A reset's body (sunna#205, #206): the reason when one is typed, else nothing. */
+const resetBody = (reason: string): QueueResetBody => (reason.trim() ? { reason: reason.trim() } : {});
 
 /**
  * The house queue's routes under a base (sunna#135): the house's own,
@@ -669,10 +673,10 @@ export function queueRoutes(base: string) {
       if (filter.who) q.set('who', filter.who);
       if (filter.view && filter.view.length) q.set('view', filter.view.join(','));
       if (filter.project) q.set('project', filter.project);
-      // Task #50: questions alone (`type=question`) and one task's (client#34).
+      // One type's and one task's (client#34); questions are no activities (sunna#197): `queueQuestions` reads them.
       if (filter.type) q.set('type', filter.type);
       if (filter.task) q.set('task', String(filter.task));
-      return call<QuestionCard[]>('GET', `${base}/activities?${q.toString()}`);
+      return call<QueueCard[]>('GET', `${base}/activities?${q.toString()}`);
     },
     queueTask: (n: number) => call<QueueTaskPage>('GET', `${base}/tasks/${n}`),
     /** Work's waiting view (sunna#191): what needs `who` now, the only group counted, and what comes to them later, each with its `until`. The house's queue alone. */
@@ -712,8 +716,24 @@ export function queueRoutes(base: string) {
     queueDrop: (task: number, note: string) => call<{ ok: true }>('POST', `${base}/tasks/${task}/drop`, { note }),
     /** Archives a task made by mistake (sunna#120): dropped first if open, then out of every list. */
     queueArchive: (task: number, note: string) => call<{ ok: true }>('POST', `${base}/tasks/${task}/archive`, { note }),
-    /** A question beside the step that asks it (sunna#157): the asking step, a member to answer it, the decision needed. Answers its id. */
-    queueQuestion: (task: number, asks: string, answerer: string, decision: string) => call<{ act: string }>('POST', `${base}/tasks/${task}/questions`, { asks, answerer, decision }),
+    /** Work's Questions (sunna#197): questions as such, by answerer (an assignee or `me`), task and status; each with its task's title and how long it has been open. */
+    queueQuestions: (filter: QueueQuestionsFilter = {}) => {
+      const q = new URLSearchParams();
+      if (filter.answerer) q.set('answerer', filter.answerer);
+      if (filter.task) q.set('task', String(filter.task));
+      if (filter.status && filter.status.length) q.set('status', filter.status.join(','));
+      return call<QueueQuestionListed[]>('GET', `${base}/questions?${q.toString()}`);
+    },
+    /** One question (sunna#197), by its citation (`50.8/q1`) or an old alias (`50.15`). */
+    queueQuestion: (task: number, q: string) => call<{ question: QueueQuestionListed }>('GET', `${base}/tasks/${task}/questions/${encodeURIComponent(q)}`),
+    /** Asks a question beside a step (sunna#197): its answerer, the decision and a required lean; with `supersedes`, it replaces that open question. Answers its citation. */
+    askQuestion: (task: number, ask: QueueAsk) => call<{ citation: string }>('POST', `${base}/tasks/${task}/questions`, ask),
+    /** The answerer's answer (sunna#197, `queue_answer`): it alone settles it. */
+    answerQuestion: (task: number, q: string, answer: string) => call<void>('POST', `${base}/tasks/${task}/questions/${encodeURIComponent(q)}/answer`, { answer }),
+    /** Withdrawn by its asker, the task's owner or a witness, with a required note (sunna#197). */
+    withdrawQuestion: (task: number, q: string, note: string) => call<void>('POST', `${base}/tasks/${task}/questions/${encodeURIComponent(q)}/withdraw`, { note }),
+    /** A resident answerer's pass to a witness (sunna#178), who answers it then. */
+    routeQuestion: (task: number, q: string, assignee: string, note: string) => call<void>('POST', `${base}/tasks/${task}/questions/${encodeURIComponent(q)}/route`, { assignee, note }),
     /** Waive all my reviews on the task (sunna#184): my standing waiver set from the task, my reviews waived now and as each becomes ready. */
     queueStandWaiver: (task: number, note?: string) => call<{ ok: true }>('POST', `${base}/tasks/${task}/waiver`, { note }),
     /** Unwaive all (sunna#184): my standing waiver on the task withdrawn; reviews already waived stay waived. */
@@ -724,6 +744,10 @@ export function queueRoutes(base: string) {
     queueTaskWait: (task: number, on: number, reason: string) => call<{ ok: true }>('POST', `${base}/tasks/${task}/wait`, { on, reason }),
     /** The task's wait on another task removed (sunna#144), with a note. */
     queueTaskUnwait: (task: number, on: number, note: string) => call<{ ok: true }>('POST', `${base}/tasks/${task}/unwait`, { on, note }),
+    /** A witness's template reset of one task (sunna#205): rebuilt on its template's current version, refused once anything has started. The house's queue alone (no workspace route). */
+    queueResetTemplate: (task: number, reason: string) => call<{ ok: true }>('POST', `${base}/tasks/${task}/reset/template`, resetBody(reason)),
+    /** A witness's document reset of one task (sunna#206): its generated documents detached and it rebuilt as not started. The house's queue alone. */
+    queueResetDocuments: (task: number, reason: string) => call<{ ok: true }>('POST', `${base}/tasks/${task}/reset/documents`, resetBody(reason)),
     queuePause: (note: string) => call<{ ok: true }>('POST', `${base}/pause`, { note }),
     queueResume: (note: string) => call<{ ok: true }>('POST', `${base}/resume`, { note }),
   };

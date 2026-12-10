@@ -20,6 +20,7 @@ import type {
   WorkParallel,
   WorkQueue,
   WorkRun,
+  QueueQuestion,
 } from './generated';
 
 // A regression test's three texts, the body that writes or changes one.
@@ -77,7 +78,44 @@ export interface QueueEditFields {
   throwback: string | null;
 }
 
-export type QueueMove = 'take' | 'finish' | 'skip' | 'block' | 'reopen' | 'own_layer' | 'hand_off' | 'fail' | 'assign' | 'decide' | 'runs_back' | 'attach_pr' | 'route' | 'unwaive';
+
+// ---- Questions as their own object (task #54, sunna#197) ----
+// The question and the task page's `questions` are generated
+// (QueueQuestion, QueueQuestionListed); what is defined here is what the
+// client sends.
+
+/** A question's status (sunna#197): only these. */
+export type QueueQuestionStatus = QueueQuestion['status'];
+
+/** What the questions list read filters by: an answerer (an assignee or `me`), a task, statuses. */
+export interface QueueQuestionsFilter {
+  answerer?: string | null;
+  task?: number | null;
+  status?: QueueQuestionStatus[];
+}
+
+/** An ask (sunna#197): beside `asks`, to `answerer`, the decision and a required lean; `supersedes` makes it a supersession. */
+export interface QueueAsk {
+  asks: string;
+  answerer: string;
+  decision: string;
+  lean: string;
+  subject?: string;
+  discussion?: string;
+  supersedes?: string;
+}
+
+// No `route`: a question is routed by its own move (`routeQuestion`), and the activity route is refused (sunna#197).
+export type QueueMove = 'take' | 'finish' | 'skip' | 'block' | 'reopen' | 'own_layer' | 'hand_off' | 'fail' | 'assign' | 'decide' | 'runs_back' | 'attach_pr' | 'unwaive';
+
+// ---- Task #56 (sunna#198 to #207) ----
+// The task, its page, its merge pass and its resets are generated
+// (OneiroiWeb.QueueJSON); what is defined here is what a reset sends.
+
+/** A reset's body (sunna#205, #206): an optional reason, blank or absent for none, at most 4,000 characters. */
+export interface QueueResetBody {
+  reason?: string;
+}
 
 // ---- Succession (janus#3 to #5, screen:next-succession) ----
 // The succession's answers are generated (apsu#49, OneiroiWeb.SuccessionJSON);

@@ -26,6 +26,7 @@ defmodule Oneiroi.Sunna.QueueTask.Review do
     only: [
       activity: 3,
       claude_code_of: 1,
+      close_waits: 2,
       completing: 4,
       finished_words: 1,
       live: 3,
@@ -47,6 +48,7 @@ defmodule Oneiroi.Sunna.QueueTask.Review do
   alias Oneiroi.Sunna.QueueCommands, as: C
   alias Oneiroi.Sunna.QueueGraph, as: G
   alias Oneiroi.Sunna.QueueRules, as: R
+  alias Oneiroi.Sunna.QueueTask.Returns
 
   @outcomes ~w(approved changes declined)
 
@@ -90,7 +92,7 @@ defmodule Oneiroi.Sunna.QueueTask.Review do
   # review's destination (sunna#161), it can never settle, since a pull
   # request merges once: blocked, saying both branches.
   def execute(%{} = s, %C.SettleMerge{} = c) do
-    with {:ok, _task, act} <- activity(s, c.task, c.act),
+    with {:ok, task, act} <- activity(s, c.task, c.act),
          :ok <- platform_only(c.actor),
          :ok <- awaiting_merge(act) do
       cond do
@@ -109,10 +111,13 @@ defmodule Oneiroi.Sunna.QueueTask.Review do
           settled(s, c)
 
         true ->
-          blocked(
-            c,
-            "the pull request merged at #{short(c.sha)}, not at #{short(act.approved_pin)}, the revision approved; reopen the review to approve what merged, or skip it"
-          )
+          [
+            blocked(
+              c,
+              "the pull request merged at #{short(c.sha)}, not at #{short(act.approved_pin)}, the revision approved; reopen the review to approve what merged, or skip it"
+            )
+            | anomaly(s, task, act, c)
+          ]
       end
     end
   end
@@ -242,6 +247,7 @@ defmodule Oneiroi.Sunna.QueueTask.Review do
          :ok <- live(s, task, act),
          :ok <- reviewer(act, c.actor),
          :ok <- outcome_ok(c.outcome),
+         :ok <- close_waits(s, act),
          :ok <- rest_ok(c.outcome, c.waive_rest),
          :ok <- pr_named(s, task, act, c.outcome),
          :ok <- seen_ok(act, c.pin, c.head) do
@@ -484,7 +490,7 @@ defmodule Oneiroi.Sunna.QueueTask.Review do
   end
 
   def apply(%{} = s, %E.ReviewDecided{outcome: "approved"} = e) do
-    s = put_act(s, e.act, status: "done", approved_pin: e.pin)
+    s = put_act(s, e.act, status: "done", approved_pin: e.pin, approved_base: e.base)
     Enum.reduce(List.wrap(e.skipped), s, &put_act(&2, &1, status: "skipped"))
   end
 
@@ -610,7 +616,8 @@ defmodule Oneiroi.Sunna.QueueTask.Review do
       withhold: c.withhold == true,
       returned: [],
       skipped: skipped,
-      note: c.note
+      note: c.note,
+      base: c.base
     }
 
     # A pull request's review with no merge step after it is the merge
@@ -669,13 +676,10 @@ defmodule Oneiroi.Sunna.QueueTask.Review do
     to = G.layer_of(task, act.id)
 
     if is_integer(from) and from < to do
-      # A finished question is never returned (sunna#195): its answer, or
-      # its skip, is a decision the work going back does not unmake.
       between =
         for i <- (from + 1)..to//1,
             id <- Enum.at(task.layers, i),
             id != act.id,
-            s.acts[id].type != "question",
             s.acts[id].status in ~w(done skipped) or awaiting_merge?(s.acts[id]),
             do: id
 
@@ -897,6 +901,23 @@ defmodule Oneiroi.Sunna.QueueTask.Review do
         c,
         &apply/2
       )
+
+  # On the resolve-conflicts version the comparison at the merge is an
+  # audit (sunna#200): a merge at a head its approvals did not pin is an
+  # anomaly, and the witness is asked beside the merge's review.
+  defp anomaly(s, %{resolve_conflicts: true} = task, act, %{witness: witness} = c)
+       when is_binary(witness) do
+    [
+      Returns.ask(s, task, act.id, witness, c,
+        decision:
+          "#{act.artifact} merged at #{short(c.sha)}, not at #{short(act.approved_pin)}, the head its approvals pinned: the merge pass never merges another head, so it was merged by hand. Say what is to be done with what merged (sunna#200).",
+        lean:
+          "Unanswered, the review stays blocked on the anomaly; nothing is reverted by itself."
+      )
+    ]
+  end
+
+  defp anomaly(_s, _task, _act, _c), do: []
 
   defp blocked(c, reason),
     do: %E.ActivityBlocked{

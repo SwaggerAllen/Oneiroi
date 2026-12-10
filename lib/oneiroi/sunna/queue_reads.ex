@@ -12,6 +12,7 @@ defmodule Oneiroi.Sunna.QueueReads do
   import Ecto.Query, only: [from: 2]
 
   alias Oneiroi.Actor
+  alias Oneiroi.Apsu.Clock
   alias Oneiroi.Gaia
   alias Oneiroi.Kumbukumbu
   alias Oneiroi.Repo
@@ -405,8 +406,9 @@ defmodule Oneiroi.Sunna.QueueReads do
   One task as its page reads it (§2.4): the task, its layers of
   activities in order, its history oldest first, its closed line
   (sunna#147, nil while open), what it waits on and the tasks waiting on
-  it (sunna#144), and how many of its questions are open (client#36).
-  Nil when none.
+  it (sunna#144), its questions in asking order, each beside its asking
+  step and never in the layers (sunna#197), and how many are open
+  (client#36). Nil when none.
   """
   def task(household_id, number) do
     Scope.platform(fn ->
@@ -431,6 +433,8 @@ defmodule Oneiroi.Sunna.QueueReads do
               )
             )
 
+          questions = task_questions(household_id, number)
+
           waiting_tasks =
             Repo.all(
               from(w in S.TaskWait,
@@ -442,9 +446,19 @@ defmodule Oneiroi.Sunna.QueueReads do
               )
             )
 
+          facts =
+            Repo.all(
+              from(f in S.Fact,
+                where: f.household_id == ^household_id and f.task == ^number,
+                order_by: [f.at, f.id]
+              )
+            )
+
           %{
             task: task,
             layers: acts |> Enum.group_by(& &1.layer) |> Enum.sort() |> Enum.map(&elem(&1, 1)),
+            resets: resets(facts),
+            merge: merge(task, facts, questions),
             frozen: frozen(acts),
             successors: successors(acts),
             history: history,
@@ -452,14 +466,264 @@ defmodule Oneiroi.Sunna.QueueReads do
             closed: closed_line(task, history),
             waits_on: Map.get(task_waits(household_id, [number]), number, []),
             waiting_tasks: waiting_tasks,
-            # The task's open questions (client#36): asked and not yet
-            # answered, ready or taken.
-            open_questions:
-              Enum.count(acts, &(&1.type == "question" and &1.view in ["ready", "active"]))
+            # Its questions, each on its asking step, in asking order
+            # (sunna#197), and how many are open (client#36).
+            questions: Enum.map(questions, &question_view/1),
+            open_questions: Enum.count(questions, &(&1.status == "open"))
           }
       end
     end)
   end
+
+  @doc "A task's resets (sunna#205, #206), oldest first, each its inventory."
+  def resets(facts) do
+    for %{kind: "reset"} = f <- facts do
+      d = f.data
+
+      %{
+        kind: d["kind"],
+        at: f.at,
+        actor_kind: f.actor_kind,
+        actor_id: f.actor_id,
+        reason: d["reason"],
+        template: d["template"],
+        version_before: d["version_before"],
+        version_after: d["version_after"],
+        record: d["record"] || [],
+        slots: d["slots"] || %{},
+        detached: d["detached"] || [],
+        cancelled: d["cancelled"] || [],
+        closed: d["closed"] || [],
+        removed: d["removed"] || []
+      }
+    end
+  end
+
+  @doc """
+  A task's merge-pass facts (sunna#204): nil for a task not on doc-to-pr's
+  resolve-conflicts version; else the latest fact and all of them, the
+  bounce count, the escalation and its open question, and the
+  resolution's range-diff once a return whose approvals did not carry has
+  a new head (sunna#202).
+  """
+  def merge(%S.Task{resolve_conflicts: true} = task, facts, questions) do
+    pass = for f <- facts, f.kind in ["return", "refusal", "rerun", "lapsed"], do: fact(f)
+
+    %{
+      latest: List.last(pass),
+      facts: pass,
+      bounces: task.bounces || 0,
+      escalated: task.escalated == true,
+      escalation:
+        if(
+          task.escalated == true and
+            Enum.any?(questions, &(&1.citation == task.escalation_act and &1.status == "open")),
+          do: task.escalation_act
+        ),
+      range_diff: range_diff(pass)
+    }
+  end
+
+  def merge(_task, _facts, _questions), do: nil
+
+  defp fact(f) do
+    d = f.data
+
+    %{
+      kind: f.kind,
+      reason: f.reason,
+      pr: d["pr"],
+      head: d["head"],
+      approved_head: d["approved_head"],
+      approved_base: d["approved_base"],
+      failed_base: d["failed_base"],
+      new_head: d["new_head"],
+      new_base: d["new_base"],
+      ahead: d["ahead"],
+      bounces: d["bounces"],
+      escalated: d["escalated"] == true,
+      runs: d["runs"] || [],
+      words: d["words"],
+      at: f.at
+    }
+  end
+
+  # The latest return whose approvals did not carry, once its new head is
+  # named: old base and approved head against new base and head. A
+  # behind-staging return's approvals carry unless the head moved by more
+  # than a clean merge of staging, a lapse after it (sunna#200, #202).
+  defp range_diff(pass) do
+    case Enum.find_index(Enum.reverse(pass), &(&1.kind == "return" and not &1.escalated)) do
+      nil -> nil
+      i -> endpoints(Enum.at(pass, length(pass) - 1 - i), Enum.take(pass, -i))
+    end
+  end
+
+  defp endpoints(%{new_head: h2} = r, after_it) when is_binary(h2) do
+    if r.reason != "behind_staging" or Enum.any?(after_it, &(&1.kind == "lapsed")) do
+      b0 = r.approved_base
+      b1 = r.new_base
+
+      %{
+        old_base: b0,
+        old_head: r.approved_head,
+        new_base: b1,
+        new_head: h2,
+        command:
+          "git range-diff #{b0 || "<old base>"}..#{r.approved_head} #{b1 || "<new base>"}..#{h2}"
+      }
+    end
+  end
+
+  defp endpoints(_no_new_head, _after_it), do: nil
+
+  @doc """
+  The range-diff of a task's latest return (sunna#202), for a review of
+  the pull request after it to read as its main evidence: nil when the
+  task is on an older version, or no return's approvals failed to carry.
+  """
+  def range_diff(household_id, number) do
+    case task(household_id, number) do
+      %{merge: %{range_diff: rd}} -> rd
+      _none -> nil
+    end
+  end
+
+  # ---- questions (sunna#197) ----
+
+  defp task_questions(household_id, number),
+    do:
+      Repo.all(
+        from(q in S.Question,
+          where: q.household_id == ^household_id and q.task == ^number,
+          order_by: [q.asked_at, q.asks, q.n]
+        )
+      )
+
+  @doc """
+  The questions matching a filter (sunna#197, Work → Questions):
+  `answerer` an assignee (a resident's Claude Code's never answers),
+  `task` a number, `status` a list of open, answered, withdrawn and
+  superseded; each with its task's title and, while open, how long it
+  has been open. Open ones first, the longest open leading; then the
+  rest, the latest closed first.
+  """
+  def questions(household_id, filter \\ %{}) do
+    Scope.platform(fn ->
+      query =
+        from(q in S.Question,
+          join: t in S.Task,
+          on: t.household_id == q.household_id and t.number == q.task,
+          where: q.household_id == ^household_id,
+          select: {q, t.title}
+        )
+
+      query =
+        query
+        |> q_answerer(filter[:answerer])
+        |> q_task(filter[:task])
+        |> q_status(filter[:status])
+
+      now = Clock.now()
+
+      query
+      |> Repo.all()
+      |> Enum.map(fn {q, title} ->
+        q
+        |> question_view()
+        |> Map.merge(%{title: title, open_for: open_for(q, now)})
+      end)
+      |> Enum.sort_by(&question_order/1)
+    end)
+  end
+
+  @doc "The open questions a member answers (sunna#191, #197): counted once each, in Work → Questions, on the waiting view and a witness's bell."
+  def open_questions(household_id, answerer),
+    do: questions(household_id, %{answerer: answerer, status: ["open"]})
+
+  @doc "One question of a task by its citation or an old alias (sunna#197), as `questions/2` gives one; nil when it names none."
+  def question(household_id, task, ref) when is_binary(ref) do
+    Scope.platform(fn ->
+      Repo.one(
+        from(q in S.Question,
+          join: t in S.Task,
+          on: t.household_id == q.household_id and t.number == q.task,
+          where:
+            q.household_id == ^household_id and q.task == ^task and
+              (q.citation == ^ref or q.alias == ^ref),
+          select: {q, t.title}
+        )
+      )
+    end)
+    |> case do
+      nil ->
+        nil
+
+      {q, title} ->
+        q |> question_view() |> Map.merge(%{title: title, open_for: open_for(q, Clock.now())})
+    end
+  end
+
+  def question(_household_id, _task, _ref), do: nil
+
+  @doc "A question row as every read carries it (sunna#197)."
+  def question_view(%S.Question{} = q) do
+    %{
+      citation: q.citation,
+      task: q.task,
+      asks: q.asks,
+      n: q.n,
+      alias: q.alias,
+      asker: q.asker,
+      answerer: q.answerer,
+      owner: q.owner,
+      decision: q.decision,
+      lean: q.lean,
+      lean_recorded: q.lean_recorded,
+      subject: q.subject,
+      discussion: q.discussion,
+      status: q.status,
+      answer: q.answer,
+      answered_by: q.answered_by,
+      answered_at: q.answered_at,
+      note: q.note,
+      closed_by: q.closed_by,
+      closed_at: q.closed_at,
+      routed: if(is_binary(q.routed_from), do: %{from: q.routed_from, note: q.routed_note}),
+      supersedes: q.supersedes,
+      superseded_by: q.superseded_by,
+      asked_at: q.asked_at,
+      removed: q.removed
+    }
+  end
+
+  defp open_for(%{status: "open", asked_at: %DateTime{} = at}, now),
+    do: max(DateTime.diff(now, at), 0)
+
+  defp open_for(_q, _now), do: nil
+
+  defp question_order(%{status: "open"} = q), do: {0, unix(q.asked_at), q.citation}
+
+  defp question_order(q),
+    do: {1, -unix(q.answered_at || q.closed_at || q.asked_at), q.citation}
+
+  defp unix(%DateTime{} = at), do: DateTime.to_unix(at, :microsecond)
+  defp unix(_none), do: 0
+
+  defp q_answerer(query, nil), do: query
+
+  defp q_answerer(query, who) when is_list(who),
+    do: from([q, _t] in query, where: q.answerer in ^who)
+
+  defp q_answerer(query, who), do: from([q, _t] in query, where: q.answerer == ^who)
+
+  defp q_task(query, n) when is_integer(n), do: from([q, _t] in query, where: q.task == ^n)
+  defp q_task(query, _any), do: query
+
+  defp q_status(query, [_ | _] = statuses),
+    do: from([q, _t] in query, where: q.status in ^statuses)
+
+  defp q_status(query, _all), do: query
 
   @doc """
   Who holds a standing waiver on a task (sunna#181, #184), read off its
@@ -741,7 +1005,8 @@ defmodule Oneiroi.Sunna.QueueReads do
 
   @doc """
   **Waiting on me** (§2.2, sunna#191): `now`, what needs the member's
-  decision or action now (`waiting_now/2`), and `later`, what will come
+  decision or action now (`waiting_now/2`), and with it `questions`, the
+  open questions they answer (sunna#197), and `later`, what will come
   to them later (`waiting_later/2`), each `until` what opens it; and,
   kept for the screens still reading them, the member's own ready and
   active activities in the one order (sunna#143), the ready ones whose
@@ -759,6 +1024,10 @@ defmodule Oneiroi.Sunna.QueueReads do
 
     %{
       now: waiting_now(household_id, who),
+      # The open questions who answers (sunna#191, #197): in the first
+      # group, counted once each, beside the steps in `now`; read for her
+      # Claude Code, hers.
+      questions: questions(household_id, %{answerer: holders(who), status: ["open"]}),
       later: waiting_later(household_id, who),
       ready: order.scheduled,
       not_scheduled: order.not_scheduled,
@@ -767,10 +1036,11 @@ defmodule Oneiroi.Sunna.QueueReads do
   end
 
   @doc """
-  What needs a member's decision or action now (sunna#191's first group),
-  the one group counted as waiting on them: the open questions they
-  answer and the activities they hold, ready or active in an open layer,
-  in the one order (sunna#143). A resident's Claude Code's count as hers.
+  The steps in what needs a member's decision or action now (sunna#191's
+  first group, the one group counted as waiting on them): the activities
+  they hold, ready or active in an open layer, in the one order
+  (sunna#143). The group's other half, the open questions they answer, is
+  `open_questions/2` (sunna#197). A resident's Claude Code's count as hers.
   Left to `waiting_later/2`: a ready step of a task waiting on another
   (sunna#144), and an approved review waiting on its pull request's merge
   or a release on main, neither of which can be decided or done now.

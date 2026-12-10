@@ -55,6 +55,13 @@ defmodule Oneiroi.Sunna.QueueStore do
       # it was found in.
       field(:source_task, :integer)
       field(:source_act, :string)
+      # On doc-to-pr's resolve-conflicts version, in the merge pass
+      # (sunna#199 (b)); its returns counted, and escalated on the third
+      # (sunna#203), with the witness's question beside resolve-conflicts.
+      field(:resolve_conflicts, :boolean, default: false)
+      field(:bounces, :integer, default: 0)
+      field(:escalated, :boolean, default: false)
+      field(:escalation_act, :string)
     end
 
     @type t :: %__MODULE__{}
@@ -92,6 +99,8 @@ defmodule Oneiroi.Sunna.QueueStore do
       field(:reason, :string)
       field(:pin, :string)
       field(:approved_pin, :string)
+      # The base an approval of a pull request was given on (sunna#204).
+      field(:approved_base, :string)
       field(:handed_off, :boolean, default: false)
       field(:awaiting_merge, :boolean, default: false)
       # A release step waiting on main (sunna#161).
@@ -103,11 +112,13 @@ defmodule Oneiroi.Sunna.QueueStore do
       # Why the platform has not merged its pull request into staging yet
       # (sunna#182), on a merge's review.
       field(:merge_gate, :string)
-      # A question's asking step and the decision it needs (sunna#157).
+      # A question activity's asking step and the decision it needed
+      # (sunna#157); none since sunna#197 made a question its own object
+      # (`Question`).
       field(:asks, :string)
       field(:decision, :string)
-      # A question passed by its resident answerer to a witness
-      # (sunna#178): who passed it, her note and when.
+      # A question activity passed by its resident answerer to a witness
+      # (sunna#178), before sunna#197: who passed it, her note and when.
       field(:routed_from, :string)
       field(:routed_note, :string)
       field(:routed_at, :utc_datetime_usec)
@@ -115,6 +126,50 @@ defmodule Oneiroi.Sunna.QueueStore do
       field(:note, :string)
       field(:ready_at, :utc_datetime_usec)
       field(:updated_at, :utc_datetime_usec)
+    end
+
+    @type t :: %__MODULE__{}
+  end
+
+  defmodule Question do
+    @moduledoc """
+    A question (sunna#197): its own object on one step of its task, the
+    asking step (`asks`), cited `<asks>/q<n>`; `alias` the old question
+    activity's id when it was migrated from one (sunna#157), its lean
+    then not recorded. `status` open, answered, withdrawn or superseded;
+    `removed` once its asking step was removed by a layer edit.
+    """
+    use Ecto.Schema
+    @primary_key false
+    schema "sunna_queue_question" do
+      field(:household_id, :binary_id, primary_key: true)
+      field(:citation, :string, primary_key: true)
+      field(:task, :integer)
+      field(:asks, :string)
+      field(:n, :integer)
+      field(:alias, :string)
+      field(:asker, :string)
+      field(:answerer, :string)
+      field(:owner, :string)
+      field(:decision, :string)
+      field(:lean, :string)
+      field(:lean_recorded, :boolean, default: true)
+      field(:subject, :string)
+      field(:discussion, :string)
+      field(:status, :string)
+      field(:answer, :string)
+      field(:answered_by, :string)
+      field(:answered_at, :utc_datetime_usec)
+      field(:note, :string)
+      field(:closed_by, :string)
+      field(:closed_at, :utc_datetime_usec)
+      field(:routed_from, :string)
+      field(:routed_note, :string)
+      field(:routed_at, :utc_datetime_usec)
+      field(:supersedes, :string)
+      field(:superseded_by, :string)
+      field(:asked_at, :utc_datetime_usec)
+      field(:removed, :boolean, default: false)
     end
 
     @type t :: %__MODULE__{}
@@ -135,6 +190,48 @@ defmodule Oneiroi.Sunna.QueueStore do
       field(:actor_kind, :string)
       field(:actor_id, :string)
       field(:at, :utc_datetime_usec)
+    end
+
+    @type t :: %__MODULE__{}
+  end
+
+  defmodule Fact do
+    @moduledoc """
+    A task's merge-pass fact or reset (sunna#204, #206), oldest first: a
+    return, a refusal, a re-run or a reset, its `reason`, and what it
+    recorded in `data`.
+    """
+    use Ecto.Schema
+    @primary_key {:id, :id, autogenerate: true}
+    schema "sunna_queue_fact" do
+      field(:household_id, :binary_id)
+      field(:task, :integer)
+      field(:kind, :string)
+      field(:reason, :string)
+      field(:act_id, :string)
+      field(:data, :map, default: %{})
+      field(:actor_kind, :string)
+      field(:actor_id, :string)
+      field(:at, :utc_datetime_usec)
+    end
+
+    @type t :: %__MODULE__{}
+  end
+
+  defmodule MergePass do
+    @moduledoc """
+    The merge pass's durable state, a household's (sunna#199): its dirty
+    flag, set by a trigger, and its running marker, set while a pass runs;
+    `seen`, what the watch last read of the pass's pull requests.
+    """
+    use Ecto.Schema
+    @primary_key false
+    schema "sunna_queue_merge_pass" do
+      field(:household_id, :binary_id, primary_key: true)
+      field(:dirty, :boolean, default: false)
+      field(:running_at, :utc_datetime_usec)
+      field(:seen, :string)
+      field(:updated_at, :utc_datetime_usec)
     end
 
     @type t :: %__MODULE__{}

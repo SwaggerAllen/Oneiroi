@@ -6,7 +6,11 @@ defmodule Oneiroi.Brain.AutoMergeTickWorker do
   (CI's end among what they wait on), and opens the release pull request
   for every household with a release step on any task, waiting or not,
   when staging is ahead of main and none is open: a merge into staging
-  by hand, or with no task behind it, still gets one.
+  by hand, or with no task behind it, still gets one. And the merge
+  pass's watch and recovery (sunna#199): each household whose eligible
+  pull requests or staging's tip changed since the last read is
+  triggered, and one whose pass's flag is set with none running, or
+  whose marker a dead pass left, runs again.
 
   A poll, with its reason (CLAUDE.md, "pages are pushed to"): GitHub
   calls no webhook here, so the platform learns that CI finished only by
@@ -19,6 +23,8 @@ defmodule Oneiroi.Brain.AutoMergeTickWorker do
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Brain.AutoMerge
   alias Oneiroi.Brain.AutoMergeWorker
+  alias Oneiroi.Brain.MergePass
+  alias Oneiroi.Brain.MergePassWorker
   alias Oneiroi.Sunna
 
   def run(args) do
@@ -34,6 +40,20 @@ defmodule Oneiroi.Brain.AutoMergeTickWorker do
 
     Sunna.queue_release_households()
     |> Enum.each(&AutoMerge.release_pr/1)
+
+    merge_pass()
+  end
+
+  # The merge pass's watch and recovery (sunna#199): a household whose
+  # pull requests or staging changed since the last read is triggered;
+  # one whose flag is set with no pass running, or whose marker a dead
+  # pass left, runs again.
+  defp merge_pass do
+    for h <- Sunna.queue_merge_pass_households(),
+        MergePass.watch(h) == :triggered,
+        do: MergePassWorker.trigger(h)
+
+    Enum.each(Sunna.queue_merge_pass_recover(), &MergePassWorker.ask/1)
   end
 
   # The minutes the setting names: every n-th, n its seconds in whole

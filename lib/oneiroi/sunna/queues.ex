@@ -38,6 +38,9 @@ defmodule Oneiroi.Sunna.Queues do
   defp member(_household_id, %Actor{kind: :job, id: "brain_merge_watch"}), do: :ok
   # The platform's merge of a task's pull request into staging (sunna#182).
   defp member(_household_id, %Actor{kind: :job, id: "brain_auto_merge"}), do: :ok
+  # The platform's merge pass (sunna#199), merging, returning and holding
+  # a new-version task's pull request.
+  defp member(_household_id, %Actor{kind: :job, id: "brain_merge_pass"}), do: :ok
 
   # The queue's workspace's membership (sunna#135): the household's for
   # the house, a succession workspace's roster for its own.
@@ -129,7 +132,8 @@ defmodule Oneiroi.Sunna.Queues do
         start_layer: start(attrs[:start_layer], layers),
         links: List.wrap(attrs[:links]),
         builders: QueueReads.builders(household_id),
-        source: source
+        source: source,
+        template_version: template_version(household_id, attrs)
       }
 
       # Numbered by the household, then opened on its own stream
@@ -143,6 +147,17 @@ defmodule Oneiroi.Sunna.Queues do
       end
     end
   end
+
+  # The version of its template a task copies (sunna#90, #205), held on
+  # its own record; none for layers given whole.
+  defp template_version(household_id, %{template: name} = attrs) when is_binary(name) do
+    case {attrs[:layers], QueueReads.template(household_id, name)} do
+      {nil, %{version: version}} -> version
+      _given_or_none -> nil
+    end
+  end
+
+  defp template_version(_household_id, _attrs), do: nil
 
   # An adjacent discovery's source (sunna#156): an activity of a task of
   # this house, `%{task, act}`, the act optional; nil for none.
@@ -216,7 +231,8 @@ defmodule Oneiroi.Sunna.Queues do
         result: attrs[:result],
         note: attrs[:note],
         promoted: attrs[:promoted],
-        cited: attrs[:cited]
+        cited: attrs[:cited],
+        base: attrs[:base]
       })
 
   @doc "Skips an activity explicitly, with a note (§7)."
@@ -356,10 +372,11 @@ defmodule Oneiroi.Sunna.Queues do
       })
 
   @doc """
-  Adds a question beside the step that asks it (sunna#157): `asks` the
-  asking step, `answerer` a member, `decision` the exact decision needed.
-  Its holder's, the task's owner's or a witness's. Answers the
-  question's id.
+  Asks a question on the step that asks it (sunna#197): `asks` the
+  asking step, `answerer` a member, `decision` the exact decision needed,
+  `lean` what the decision will be if it goes unanswered (required);
+  `subject`, `discussion` and `supersedes` optional. Its holder's, the
+  task's owner's or a witness's. Answers the question's citation.
   """
   def add_question(household_id, task, attrs, %Actor{} = actor) do
     command = %C.AddQuestion{
@@ -370,18 +387,53 @@ defmodule Oneiroi.Sunna.Queues do
       asks: attrs[:asks],
       answerer: attrs[:answerer],
       decision: attrs[:decision],
+      lean: attrs[:lean],
+      subject: attrs[:subject],
+      discussion: attrs[:discussion],
+      supersedes: attrs[:supersedes],
       members: Enum.map(QueueReads.members(household_id), & &1.assignee)
     }
 
     with :ok <- member(household_id, actor),
          :ok <- QueueRestream.ensure(household_id),
          {:ok, events} <- TaskRouter.dispatch_sited(command) do
-      case Enum.find(events, &match?(%E.QuestionAdded{}, &1)) do
-        %E.QuestionAdded{act: id} -> {:ok, id}
+      case Enum.find(events, &match?(%E.QuestionAsked{}, &1)) do
+        %E.QuestionAsked{question: citation} -> {:ok, citation}
         _none -> {:error, Error.new(:sunna_queue_invalid, :sunna_queue_question_not_added)}
       end
     end
   end
+
+  @doc """
+  Answers a question (sunna#197): its answerer's alone, `question` its
+  citation or an old alias, `answer` the decision and the maintained
+  documents it changes, or that it changes none.
+  """
+  def answer_question(household_id, task, question, answer, %Actor{} = actor),
+    do:
+      on_task(household_id, actor, %C.AnswerQuestion{
+        actor: actor,
+        at: Clock.now(),
+        id: household_id,
+        task: task,
+        question: question,
+        answer: answer
+      })
+
+  @doc """
+  Withdraws a question (sunna#197): its asker's, the task's owner's or a
+  witness's, with a note; its lean stands as the decision.
+  """
+  def withdraw_question(household_id, task, question, note, %Actor{} = actor),
+    do:
+      on_task(household_id, actor, %C.WithdrawQuestion{
+        actor: actor,
+        at: Clock.now(),
+        id: household_id,
+        task: task,
+        question: question,
+        note: note
+      })
 
   @doc """
   Passes a question to a witness of the house (sunna#178): its resident
@@ -481,8 +533,146 @@ defmodule Oneiroi.Sunna.Queues do
         task: task,
         act: act,
         sha: sha,
-        base: base
+        base: base,
+        witness: first_witness(household_id)
       })
+
+  # The household's first witness, asked beside a review by the platform
+  # (sunna#200, #203); nil when it has none.
+  defp first_witness(household_id) do
+    Enum.find_value(QueueReads.members(household_id), fn m ->
+      to_string(m.kind) == "witness" && m.assignee
+    end)
+  end
+
+  # ---- the merge pass's moves (sunna#199 to #204), the platform's ----
+
+  @doc """
+  Returns a task's pull request to its resolve-conflicts step (sunna#202):
+  `attrs` its `reason` (conflict, failing_checks, behind_staging), `head`,
+  `failed_base` and `ahead`; the third counted return escalates to the
+  household's first witness instead (sunna#203).
+  """
+  def return_pr(household_id, task, act, attrs, %Actor{} = actor),
+    do:
+      on_task(household_id, actor, %C.ReturnPr{
+        actor: actor,
+        at: Clock.now(),
+        id: household_id,
+        task: task,
+        act: act,
+        reason: attrs[:reason],
+        head: attrs[:head],
+        failed_base: attrs[:failed_base],
+        ahead: attrs[:ahead],
+        witness: first_witness(household_id)
+      })
+
+  @doc "Records a refusal that is not a return (sunna#201, #204), when its reason or head changed."
+  def hold_merge_pass(household_id, task, act, attrs, %Actor{} = actor),
+    do:
+      on_task(household_id, actor, %C.HoldMergePass{
+        actor: actor,
+        at: Clock.now(),
+        id: household_id,
+        task: task,
+        act: act,
+        reason: attrs[:reason],
+        head: attrs[:head],
+        failed_base: attrs[:failed_base],
+        words: attrs[:words]
+      })
+
+  @doc "Records a head's one re-run of its failed Actions jobs (sunna#201): `runs` the runs re-run."
+  def record_rerun(household_id, task, act, head, runs, %Actor{} = actor),
+    do:
+      on_task(household_id, actor, %C.RecordRerun{
+        actor: actor,
+        at: Clock.now(),
+        id: household_id,
+        task: task,
+        act: act,
+        head: head,
+        runs: runs
+      })
+
+  @doc "Lapses the approvals of a head moved by more than a clean merge of staging (sunna#200)."
+  def lapse_approvals(household_id, task, act, head, %Actor{} = actor),
+    do:
+      on_task(household_id, actor, %C.LapseApprovals{
+        actor: actor,
+        at: Clock.now(),
+        id: household_id,
+        task: task,
+        act: act,
+        head: head
+      })
+
+  # ---- the reset buttons (sunna#205, #206), a witness's ----
+
+  @doc """
+  Resets a task onto its template's current version (sunna#205), a
+  witness's, refused once it has started; `reason` optional.
+  """
+  def reset_template(household_id, task, reason, %Actor{} = actor) do
+    with :ok <- member(household_id, actor) do
+      {layers, version} = current_template(household_id, task)
+
+      on_task(household_id, actor, %C.ResetTask{
+        actor: actor,
+        at: Clock.now(),
+        id: household_id,
+        task: task,
+        kind: "template",
+        layers: layers,
+        version: version,
+        documents: [],
+        reason: reason,
+        builders: QueueReads.builders(household_id)
+      })
+    end
+  end
+
+  @doc """
+  Resets a task's documents (sunna#206), a witness's: what it generated
+  detached, a taken step cancelled, an open question withdrawn by the
+  platform (sunna#197), and the task rebuilt as not started; `reason`
+  optional.
+  """
+  def reset_documents(household_id, task, reason, %Actor{} = actor) do
+    with :ok <- member(household_id, actor) do
+      documents =
+        for d <- Map.get(QueueReads.documents(household_id, [task]), task, []),
+            d.attached,
+            do: %{citation: d.citation, role: d.role}
+
+      on_task(household_id, actor, %C.ResetTask{
+        actor: actor,
+        at: Clock.now(),
+        id: household_id,
+        task: task,
+        kind: "documents",
+        layers: nil,
+        version: nil,
+        documents: documents,
+        reason: reason,
+        builders: QueueReads.builders(household_id)
+      })
+    end
+  end
+
+  # The task's template's current layers resolved for it, as a task
+  # opening from it would be, and its version; nil when it has none.
+  defp current_template(household_id, task) do
+    with %{task: %{template: name, owner: owner}} when is_binary(name) <-
+           QueueReads.task(household_id, task),
+         %{version: version} <- QueueReads.template(household_id, name),
+         {:ok, layers} <- QueueTemplates.layers_for(household_id, %{template: name}, owner) do
+      {layers, version}
+    else
+      _none -> {nil, nil}
+    end
+  end
 
   @doc """
   Decides a review (§7): `outcome` approved, changes or declined; `pin`
@@ -504,6 +694,7 @@ defmodule Oneiroi.Sunna.Queues do
         return_to: attrs[:return_to],
         withhold: attrs[:withhold] == true,
         waive_rest: attrs[:waive_rest] == true,
+        base: attrs[:base],
         note: decision_note(attrs[:outcome], attrs[:note])
       })
 
