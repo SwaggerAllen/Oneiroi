@@ -1185,4 +1185,4 @@ The daemon's slots are its own count; the board is the platform's record of what
 The bell is read as "this needs you". A count of steps that cannot be acted on yet could not be brought to zero, and reviews in later layers rang it days early. The later group stays visible in Work's waiting view (sunna#191), where it is dated by what has to happen first.
 
 ## #175
-The merge pass's safety rests on GitHub refusing what the platform has not passed: an enqueue at a moved head, and a merge group the required check failed. Holding every write to staging's merge queue, under the token that already merges into staging, keeps the platform's reach where it was, and a group the platform cannot read is never assumed to be safe.
+The pass's safety rests on GitHub refusing a merge at a head other than the one named. Holding every write to staging, under the token that already merges into staging, keeps the platform's reach where it was, and an ordinary merge needs nothing from a customer's GitHub plan.

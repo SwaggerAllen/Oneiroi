@@ -322,10 +322,9 @@ on the branch of the task it was found in, or is filed as a task of its
 own (sunna#156); it never gets a stray branch. Before every push, check
 the task's PR is still open and fetch `staging`, merging it in when it
 has moved. A merge of staging keeps the pull request's approvals
-(sunna#196; proposed amendment by sunna#200, not built: on a task on
-doc-to-pr's resolve-conflicts version no approval is carried to a new
-head, a merge of staging included, and conflicts are fixed in the
-resolve-conflicts step, sunna#198 and #202); when it materially changes the implementation (a conflict
+(sunna#196; proposed by sunna#198 and #202, not built: on a task on
+doc-to-pr's resolve-conflicts version, a conflict is fixed in the
+resolve-conflicts step); when it materially changes the implementation (a conflict
 resolved by rewriting reviewed code, or staging changing what the build
 relies on), raise a question beside the review or send the work back to
 review rather than push it in silently. A release merges staging's PR into `main` with a merge
@@ -350,11 +349,10 @@ open at a time (the witness, 2026-12-05).
 
 **Pull requests open ready for review, never as drafts** (the witness,
 2026-12-06). The platform merges a task's PR into `staging` once its
-gate holds (sunna#182; proposed by sunna#199 and brain#175, not built:
-a task on doc-to-pr's resolve-conflicts version is put into GitHub's
-merge queue on `staging` by the merge pass instead, behind a required
-`approved-head` check; requiring the merge queue and that check on
-`staging` is the witness's repository configuration), and GitHub merges no draft, so a draft holds
+gate holds (sunna#182; proposed by sunna#199, #200 and brain#175, not
+built: a task on doc-to-pr's resolve-conflicts version is merged by the
+merge pass instead, in the house queue's order, with a merge commit at
+its approved head, GitHub refusing the merge if the head has moved), and GitHub merges no draft, so a draft holds
 the PR by name until someone marks it ready by hand: `gh pr create`
 without `--draft`, and an agent briefed to open one is told the same.
 The review gate, not draft state, is what holds a PR back.
