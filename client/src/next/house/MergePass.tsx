@@ -1,0 +1,240 @@
+import type { QueueActivity, QueueMerge, QueueMergeFact, QueueRangeDiff, QueueReset, QueueTaskPage } from '../../api/types';
+import { draftKey, useDraft } from '../state/drafts';
+import type { Said as SaidValue } from '../state/useAction';
+import { Confirm, Said, TextArea } from '../settings/common';
+import * as css from '../settings/settings.css';
+import { useAct } from '../settings/useAct';
+import { actName, factHeading, factLines, glyph, historyLine, nameOf, removedBy, resetLine, type Names } from './queueText';
+import { useQueueSpace } from './queueSpace';
+import { useWorkNav, workPath } from './workRoutes';
+import { WorkBack } from './WorkBack';
+import * as w from './work.css';
+
+// Task #56 (sunna#198 to #207): the merge pass's facts beside
+// resolve-conflicts, the resolution range-diff, the witness's two reset
+// buttons, the resets' inventory, and a step a reset removed.
+
+const when = (iso: string) => new Date(iso).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+
+/** One return, refusal or re-run (sunna#201, #204): its heading, the server's line as given, and its particulars. */
+export function MergeFact({ f }: { f: QueueMergeFact }) {
+  return (
+    <div className={css.column} aria-label={factHeading(f)}>
+      <p className={css.subheading}>
+        {factHeading(f)}
+        <span className={css.meta}> · {when(f.at)}</span>
+      </p>
+      <p className={css.text}>{f.words}</p>
+      {factLines(f).map((line) => (
+        <span key={line} className={css.meta}>
+          {line}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * The merge pass beside resolve-conflicts (sunna#201 to #204): the
+ * latest return, refusal or re-run, the bounce count, and an escalated
+ * pull request with the witness's question beside it; every fact below,
+ * oldest first. A pull request whose checks are still running shows no
+ * return: that is a refusal, never a return.
+ */
+export function MergeFacts({ merge, layers, task, all = true }: { merge: QueueMerge; layers: QueueActivity[][]; task: number; all?: boolean }) {
+  const nav = useWorkNav();
+  const resolve = layers.flat().find((a) => a.type === 'resolve-conflicts');
+  const question = merge.escalation ? layers.flat().find((a) => a.act_id === merge.escalation) : undefined;
+  return (
+    <div className={css.column} aria-label="The merge pass">
+      <p className={css.meta}>
+        {resolve ? `Beside ${resolve.act_id} ${actName(resolve)} · ` : ''}Bounce count {merge.bounces}
+      </p>
+      {merge.latest ? <MergeFact f={merge.latest} /> : <p className={css.note}>Nothing returned, refused or re-run yet.</p>}
+      {merge.escalated && (
+        <p className={css.refused}>
+          Escalated to the witness: it is out of the merge pass until his answer releases it for another try or he handles it by hand.
+          {merge.escalation && (
+            <>
+              {' '}
+              <button type="button" className={css.linkButton} onClick={() => nav(workPath.activity(task, merge.escalation as string))}>
+                The witness's question, {merge.escalation}
+                {question ? ` ${actName(question)}` : ''} ›
+              </button>
+            </>
+          )}
+        </p>
+      )}
+      {all && merge.facts.length > 1 && (
+        <details>
+          <summary className={css.meta}>Every return, refusal and re-run · {merge.facts.length}</summary>
+          <div className={css.column}>
+            {merge.facts.map((f, i) => (
+              <MergeFact key={`${f.at}-${i}`} f={f} />
+            ))}
+          </div>
+        </details>
+      )}
+    </div>
+  );
+}
+
+/** The resolution range-diff (sunna#202): the old base and approved head against the new base and head, the review's main evidence after a return. */
+export function RangeDiff({ diff }: { diff: QueueRangeDiff }) {
+  return (
+    <section className={css.card} aria-label="The resolution range-diff">
+      <h2 className={css.heading}>The resolution range-diff</h2>
+      <p className={css.note}>The main evidence after the return: what was approved, on its old base, against the new head on the new base.</p>
+      <p className={css.meta}>
+        Approved {diff.old_head.slice(0, 7)} on {diff.old_base.slice(0, 7)} · now {diff.new_head.slice(0, 7)} on {diff.new_base.slice(0, 7)}
+      </p>
+      <code className={css.mono} style={{ overflowWrap: 'anywhere' }}>
+        {diff.command}
+      </code>
+    </section>
+  );
+}
+
+/**
+ * The witness's two reset buttons on one task (sunna#205, #206): each
+ * with an optional typed reason, acting on its confirm with no dry run
+ * and no preview; a refusal is the server's words. The house's queue
+ * alone, and only a witness sees them.
+ */
+export function ResetTask({ task }: { task: number }) {
+  const { key: QUEUE, api: qa } = useQueueSpace();
+  const template = useAct();
+  const documents = useAct();
+  const [why, setWhy] = useDraft(draftKey('work', 'task', task, 'reset-template'));
+  const [whyDocs, setWhyDocs] = useDraft(draftKey('work', 'task', task, 'reset-documents'));
+  const busy = template.busy || documents.busy;
+  return (
+    <section className={css.card} aria-label="Reset the task">
+      <h2 className={css.heading}>Reset</h2>
+      <p className={css.note}>Yours as a witness, on this task alone. Neither shows a preview: each acts on its confirm and is written in the history.</p>
+      <div className={css.column}>
+        <TextArea label="Why, for Update to current template (optional)" value={why} maxLength={4000} onChange={(e) => setWhy(e.target.value)} />
+        <div className={css.row}>
+          <Confirm
+            label="Update to current template"
+            confirm="Rebuild it on its template's current version? Refused if anything has started."
+            disabled={busy}
+            onConfirm={() => void template.run(() => qa.queueResetTemplate(task, why).then(() => (setWhy(''), `Task #${task} is rebuilt on its template's current version.`)), QUEUE)}
+          />
+        </div>
+        <Said said={template.said} />
+      </div>
+      <div className={css.column}>
+        <TextArea label="Why, for Reset documents (optional)" value={whyDocs} maxLength={4000} onChange={(e) => setWhyDocs(e.target.value)} />
+        <div className={css.row}>
+          <Confirm
+            label="Reset documents"
+            confirm="Detach its generated documents and rebuild it as not started? A taken step is cancelled, an open question closed unanswered."
+            disabled={busy}
+            onConfirm={() => void documents.run(() => qa.queueResetDocuments(task, whyDocs).then(() => (setWhyDocs(''), `Task #${task}'s documents are detached, and it is rebuilt as not started.`)), QUEUE)}
+          />
+        </div>
+        <Said said={documents.said} />
+      </div>
+    </section>
+  );
+}
+
+/** One reset's inventory (sunna#206): what it detached, cancelled and closed, each slot at the click, the ids it replaced, and the live record it read. */
+function ResetEntry({ r, names }: { r: QueueReset; names: Names }) {
+  const slots = Object.entries(r.slots);
+  return (
+    <li className={css.item}>
+      <span className={css.text}>{resetLine(r, names)}</span>
+      {r.detached.length > 0 && <span className={css.meta}>Detached: {r.detached.join(', ')}</span>}
+      {r.cancelled.length > 0 && <span className={css.meta}>Cancelled: {r.cancelled.map((c) => `${c.act_id} (${nameOf(names, c.holder)})`).join(', ')}</span>}
+      {r.closed.length > 0 && <span className={css.meta}>Closed unanswered: {r.closed.map((c) => `${c.act_id} (${nameOf(names, c.answerer)})`).join(', ')}</span>}
+      {slots.length > 0 && <span className={css.meta}>Slots at the click: {slots.map(([slot, citation]) => `${slot} ${citation}`).join(', ')}</span>}
+      {r.removed.length > 0 && <span className={css.meta}>Replaced: {r.removed.join(', ')}</span>}
+      {r.record.length > 0 && (
+        <details>
+          <summary className={css.meta}>The record at the click · {r.record.length}</summary>
+          <ul className={css.list}>
+            {r.record.map((a) => (
+              <li key={a.act_id} className={css.meta}>
+                {a.act_id} {actName(a)} · {a.type} · {a.status} · {nameOf(names, a.assignee)}
+                {a.decision ? ` · ${a.decision}` : ''}
+                {a.pin ? ` @${a.pin.slice(0, 7)}` : ''}
+                {a.artifact ? ` · ${a.artifact}` : ''}
+                {a.note ? `: ${a.note}` : ''}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </li>
+  );
+}
+
+/** The task's resets, oldest first (sunna#205, #206): how a later reader knows what to re-add to which slot. */
+export function Resets({ resets, names }: { resets: QueueReset[]; names: Names }) {
+  if (resets.length === 0) return null;
+  return (
+    <details className={css.card} aria-label="Resets">
+      <summary className={css.heading}>Resets · {resets.length}</summary>
+      <ul className={css.list}>
+        {resets.map((r, i) => (
+          <ResetEntry key={`${r.at}-${i}`} r={r} names={names} />
+        ))}
+      </ul>
+    </details>
+  );
+}
+
+const REMOVED_WORDS = { cancelled: 'Cancelled', closed: 'Closed unanswered', replaced: 'Replaced' } as const;
+
+/**
+ * A step a reset removed (sunna#205, #206), reached by its old id: shown
+ * as cancelled, closed unanswered or replaced, naming the reset, with its
+ * history; no moves. A move made on it from a page read before the reset
+ * is refused, and the refusal stays here.
+ */
+export function RemovedStep({ page, actId, names, refusal }: { page: QueueTaskPage; actId: string; names: Names; refusal: SaidValue }) {
+  const found = removedBy(page.resets ?? [], actId);
+  const number = page.task.number;
+  if (!found) return null;
+  const { reset, how, whose } = found;
+  const record = reset.record.find((a) => a.act_id === actId);
+  const which = reset.kind === 'template' ? 'template reset' : 'document reset';
+  const of = `the ${which} of ${reset.at.slice(0, 10)}${reset.reason ? ` (${reset.reason})` : ''}`;
+  const line =
+    how === 'cancelled'
+      ? `Cancelled by ${of}: ${whose ? `${nameOf(names, whose)}'s` : "its holder's"} work on it stopped there, and a later move on it is refused.`
+      : how === 'closed'
+        ? `Closed unanswered by ${of}: ${whose ? nameOf(names, whose) : 'its answerer'} no longer answers it.`
+        : `Replaced by ${of}: the rebuilt task's steps have new ids, and a move on this one is refused.`;
+  return (
+    <>
+      <WorkBack parent={workPath.task(number)} labels={{ [workPath.task(number)]: page.task.title }} />
+      <span className={w.meta}>{actId} · removed by a reset</span>
+      {record && (
+        <span className={w.typeWord}>
+          {glyph(record.type)} {record.type}
+        </span>
+      )}
+      <h1 className={w.pageTitle}>{record ? actName(record) : actId}</h1>
+      <section className={css.card} aria-label="Where it stands">
+        <p className={css.subheading}>{REMOVED_WORDS[how]}</p>
+        <p className={css.note}>{line}</p>
+        <Said said={refusal} />
+      </section>
+      <section className={css.card} aria-label="History">
+        <h2 className={css.heading}>History</h2>
+        <ul className={css.list}>
+          {page.history
+            .filter((h) => h.act_id === actId)
+            .map((h, i) => (
+              <li key={i} className={css.meta} style={{ padding: '4px 0' }}>
+                {when(h.at)} · {historyLine(h, names)}
+              </li>
+            ))}
+        </ul>
+      </section>
+    </>
+  );
+}

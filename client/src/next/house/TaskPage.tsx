@@ -6,7 +6,7 @@ import type { QueueActivity, QueueEditEntry, QueueMove, QueueOverview, QueueTask
 import { Confirm, Field, Said, Select, TextArea } from '../settings/common';
 import * as css from '../settings/settings.css';
 import { useAct } from '../settings/useAct';
-import { actName, historyLine, mergeGate, waivedLine, outOfRuns, runNowLine, runsHolding, drawLayers, forkNote, fromLine, GATED, glyph, isPrCitation, LETS, holderChoices, mayAsk, nameOf, pin, preferredAnswerer, prReviewsAfter, questionsFor, stepWords, rearranged, since, takesPr, TYPES, wantsPr, type DrawnLayer, type Names } from './queueText';
+import { actName, historyLine, mergeGate, removedBy, showsRangeDiff, waivedLine, outOfRuns, runNowLine, runsHolding, drawLayers, forkNote, fromLine, GATED, glyph, isPrCitation, LETS, holderChoices, mayAsk, nameOf, pin, preferredAnswerer, prReviewsAfter, questionsFor, stepWords, rearranged, since, takesPr, TYPES, wantsPr, type DrawnLayer, type Names } from './queueText';
 import { OwnLayerMove, ReopenFinished } from './OwnLayer';
 import { AttachPr, MergeWaiting } from './AttachPr';
 import { AnswerQuestion, AskQuestion, Lineage, NoteTask, QuestionsBeside } from './Questions';
@@ -14,6 +14,7 @@ import * as w from './work.css';
 import { useQueueSpace } from './queueSpace';
 import { useWorkNav, workHref, workPath } from './workRoutes';
 import { WorkBack } from './WorkBack';
+import { MergeFacts, RangeDiff, RemovedStep, Resets, ResetTask } from './MergePass';
 import { PUSHED_FALLBACK_MS } from '../live/notices';
 import { settingsKey } from '../settings/keys';
 
@@ -88,7 +89,7 @@ export function LayersDrawn({ layers, names, me, onOpen, hold }: { layers: Drawn
  * its history, and Drop.
  */
 export function TaskPage({ number, names, overview }: { number: number; names: Names; overview: QueueOverview }) {
-  const { key: QUEUE, api: qa } = useQueueSpace();
+  const { key: QUEUE, api: qa, space } = useQueueSpace();
   const nav = useWorkNav();
   const page = useTaskPage(number);
   const act = useAct();
@@ -98,6 +99,9 @@ export function TaskPage({ number, names, overview }: { number: number; names: N
   const mine = task.owner === overview.me || overview.me.startsWith('witness:');
   const mayEdit = task.status === 'open' && mine;
   const mayArchive = mine && !task.archived_at;
+  // The reset buttons (sunna#205, #206): a witness's alone, on the house's queue, while the task is open.
+  const mayReset = task.status === 'open' && overview.me.startsWith('witness:') && space.kind === 'house';
+  const merge = page.data.merge ?? null;
   return (
     <>
       <WorkBack parent="" />
@@ -111,6 +115,8 @@ export function TaskPage({ number, names, overview }: { number: number; names: N
       <p className={css.text}>{task.outcome}</p>
       <p className={css.meta}>
         Owner {nameOf(names, task.owner)} · {fromLine(task)}
+        {/* The version it was opened from or reset onto (sunna#90, #205). */}
+        {task.template && task.template_version != null ? `, version ${task.template_version}` : ''}
       </p>
       <Lineage page={page.data} />
       <TaskWaits task={task.number} waitsOn={waitsOn} overview={overview} mayWait={mayEdit} />
@@ -129,6 +135,8 @@ export function TaskPage({ number, names, overview }: { number: number; names: N
           )}
         </div>
         <LayersDrawn layers={drawLayers(layers, task.open_layer)} names={names} me={overview.me} onOpen={(id) => nav(workPath.activity(task.number, id))} />
+        {/* The latest return, refusal or re-run beside resolve-conflicts, the bounce count and an escalation (sunna#201 to #204). */}
+        {merge && <MergeFacts merge={merge} layers={layers} task={task.number} />}
         {waitingTasks.length > 0 && (
           <p className={css.meta}>
             Tasks waiting on this: {waitingTasks.map((t) => `#${t.number} ${t.title}${t.reason ? ` (${t.reason})` : ''}`).join('; ')}
@@ -159,6 +167,8 @@ export function TaskPage({ number, names, overview }: { number: number; names: N
             <RunNow key={a.act_id} a={a} names={names} />
           ))}
       </details>
+      <Resets resets={page.data.resets ?? []} names={names} />
+      {mayReset && <ResetTask task={task.number} />}
       {mayArchive && (
         <div className={css.row}>
           <Field label={mayEdit ? 'Why it is dropped or archived' : 'Why it is archived'} value={note} onChange={(e) => setNote(e.target.value)} />
@@ -266,11 +276,16 @@ export function ActivityPage({ number, actId, names, overview }: { number: numbe
   const { key: QUEUE, api: qa } = useQueueSpace();
   const ask = useAct();
   const answering = useAct();
+  // The moves' line lives here, so a move refused on a step a reset removed stays said once the page reads it gone (sunna#206).
+  const moving = useAct();
   const [answer, setAnswer] = useDraft(draftKey('work', 'answer', number, actId));
   if (!page.data) return page.isError ? <p className={css.refused}>Task #{number} was not found.</p> : <p className={css.note}>Reading…</p>;
   const { task, layers, history } = page.data;
+  const merge = page.data.merge ?? null;
   const layer = layers.findIndex((l) => l.some((a) => a.act_id === actId));
   const a = layer >= 0 ? layers[layer].find((x) => x.act_id === actId) : undefined;
+  // A step a reset removed: cancelled, closed unanswered or replaced (sunna#205, #206).
+  if (!a && removedBy(page.data.resets ?? [], actId)) return <RemovedStep page={page.data} actId={actId} names={names} refusal={moving.said} />;
   if (!a) return <p className={css.refused}>Task #{number} has no activity {actId}.</p>;
   const live = a.view === 'ready' || a.view === 'active';
   const mine = a.assignee === overview.me;
@@ -344,8 +359,12 @@ export function ActivityPage({ number, actId, names, overview }: { number: numbe
             <Said said={answering.said} />
           </>
         )}
-        <Moves task={number} a={a} names={names} overview={overview} layers={layers} mayReopen={task.owner === overview.me || overview.me.startsWith('witness:')} taskOpen={task.status === 'open'} />
+        {/* Resolve-conflicts shows the merge pass's latest beside it (sunna#204). */}
+        {a.type === 'resolve-conflicts' && merge && <MergeFacts merge={merge} layers={layers} task={number} all={false} />}
+        <Moves task={number} a={a} names={names} overview={overview} layers={layers} mayReopen={task.owner === overview.me || overview.me.startsWith('witness:')} taskOpen={task.status === 'open'} act={moving} />
       </section>
+      {/* After a return, the as-built and PR reviews judge by the resolution range-diff (sunna#202). */}
+      {merge?.range_diff && showsRangeDiff(layers, a) && <RangeDiff diff={merge.range_diff} />}
       {/* Questions beside it, and asking one (sunna#157). */}
       {(questionsFor(layers, a.act_id).length > 0 || mayAsk(a, task, overview.me)) && (
         <section className={css.card} aria-label="Questions">
@@ -616,9 +635,8 @@ function handoffLine(a: QueueActivity, names: Names): string | null {
   return a.handed_off ? `${hers} has handed it over; it waits on her Claude Code to take it.` : `Waiting on ${hers} to hand it to her Claude Code, in a run of her work line.`;
 }
 
-function Moves({ task, a, names, overview, layers, mayReopen, taskOpen }: { task: number; a: QueueActivity; names: Names; overview: QueueOverview; layers: QueueActivity[][]; mayReopen: boolean; taskOpen: boolean }) {
+function Moves({ task, a, names, overview, layers, mayReopen, taskOpen, act }: { task: number; a: QueueActivity; names: Names; overview: QueueOverview; layers: QueueActivity[][]; mayReopen: boolean; taskOpen: boolean; act: ReturnType<typeof useAct> }) {
   const { key: QUEUE, api: qa } = useQueueSpace();
-  const act = useAct();
   // A move's note is a draft by its step (client#31); its form opens on one.
   const [note, setNote] = useDraft(draftKey('work', 'move', task, a.act_id));
   const [open, setOpen] = useState(note !== '');

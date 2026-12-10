@@ -1,5 +1,5 @@
 import type { QuestionCard, WorkThreads } from '../../api/client';
-import type { BacklogEntry, NeedsYouEntry, PausedWorkRun, QueueActivity, QueueCard, QueueDocument, QueueEditEntry, QueueTask, RunProgress, WorkLine } from '../../api/types';
+import type { BacklogEntry, NeedsYouEntry, PausedWorkRun, QueueActivity, QueueCard, QueueDocument, QueueEditEntry, QueueMergeFact, QueueMergeReason, QueueReset, QueueTask, RunProgress, WorkLine } from '../../api/types';
 
 /** Assignee to the house's name for it. */
 export type Names = Record<string, string>;
@@ -164,6 +164,9 @@ export const GATED = ['send', 'publish', 'spend', 'merge'];
 /** The activity types that act on a named artifact, as the server's `artifact_types/0`. */
 export const ARTIFACT_BOUND = [...GATED, 'promote-to-house'];
 
+/** The types a resident's Claude Code builds (sunna#117, #121), resolve-conflicts with the implement (sunna#198): held by one, or nobody yet, never a member. */
+export const BUILDS = ['implement', 'resolve-conflicts'];
+
 /** The roles a template's activity is held by, resolved to members when a task opens. */
 export const ROLES = ['author', 'witness', 'peer', 'builder', 'unknown'] as const;
 
@@ -204,7 +207,7 @@ export function templateProblems(layers: TemplateSpec[][]): string[] {
       if (!s.type.trim()) problems.push(`${at} needs a verb.`);
       if (ARTIFACT_BOUND.includes(s.type) && !s.artifact) problems.push(`${at} (${s.type}) needs an artifact slot.`);
       // Who builds (sunna#117, #121): an implement is held by a resident's Claude Code or nobody yet, never a member.
-      if (s.type === 'implement' && s.assignee && !s.assignee.startsWith('claude-code:') && s.assignee !== 'unknown') problems.push(`${at} (implement) is held by a member; give it to a resident's Claude Code, or not known yet.`);
+      if (BUILDS.includes(s.type) && s.assignee && !s.assignee.startsWith('claude-code:') && s.assignee !== 'unknown') problems.push(`${at} (${s.type}) is held by a member; give it to a resident's Claude Code, or not known yet.`);
       if (GATED.includes(s.type)) {
         const before = i > 0 ? layers[i - 1] : [];
         const reviewed = before.some((r) => r.type === 'review' && (r.artifact ?? null) === (s.artifact ?? null) && (r.destination ?? null) === (s.destination ?? null) && r.action === s.type);
@@ -239,6 +242,7 @@ const GLYPHS: Record<string, string> = {
   'decision-transfer': '⇄',
   question: '?',
   release: '⇡',
+  'resolve-conflicts': '⋈',
 };
 export const glyph = (type: string) => GLYPHS[type] ?? '•';
 
@@ -252,7 +256,7 @@ export const LETS: Record<string, string> = { 'promote-to-house': 'it be shared'
  * template: never who opens the task.
  */
 export function holderChoices(members: { assignee: string; kind: string; name: string; builder?: boolean }[], type?: string): { value: string; label: string }[] {
-  const people = type === 'implement' ? [] : members.map((m) => ({ value: m.assignee, label: m.name }));
+  const people = type && BUILDS.includes(type) ? [] : members.map((m) => ({ value: m.assignee, label: m.name }));
   const builders = members.filter((m) => m.kind === 'resident' && m.builder).map((m) => ({ value: `claude-code:${m.assignee.slice('resident:'.length)}`, label: `${m.name}'s Claude Code` }));
   return [...people, ...builders, { value: 'unknown', label: 'not known yet' }];
 }
@@ -324,7 +328,7 @@ export function chosenRoles(chosen: Partial<Record<OpeningRole, string>>): Recor
 }
 
 /** The types offered when an activity is written; whatever else a task holds stays as it is. */
-export const TYPES = ['draft', 'review', 'decision-transfer', 'implement', 'deliver', 'promote-to-house', 'merge', 'send', 'publish', 'release'];
+export const TYPES = ['draft', 'review', 'decision-transfer', 'implement', 'resolve-conflicts', 'deliver', 'promote-to-house', 'merge', 'send', 'publish', 'release'];
 
 export type LayerState = 'done' | 'open' | 'later';
 
@@ -682,7 +686,10 @@ type HistoryRow = { act_id: string | null; what: string; outcome: string | null;
  * held it or what it merged (sunna#182).
  */
 export function historyLine(h: HistoryRow, names: Names): string {
-  const outcome = (h.what === 'standing waiver' || h.what === 'standing waiver withdrawn') && h.outcome ? `for ${nameOf(names, h.outcome)}` : h.what === 'auto-merge held' && h.outcome ? `(${h.outcome.replace(/_/g, ' ')})` : h.outcome === h.what ? null : h.outcome;
+  // A reset is one event, read as the reset it was (sunna#206): "template reset", "document reset".
+  if (h.what === 'reset') return historyLine({ ...h, what: h.outcome === 'documents' ? 'document reset' : `${h.outcome ?? 'a'} reset`, outcome: null }, names);
+  const reasoned = h.what === 'auto-merge held' || h.what === 'returned' || h.what === 'merge refused';
+  const outcome = (h.what === 'standing waiver' || h.what === 'standing waiver withdrawn') && h.outcome ? `for ${nameOf(names, h.outcome)}` : reasoned && h.outcome ? `(${h.outcome.replace(/_/g, ' ')})` : h.outcome === h.what ? null : h.outcome;
   const head = [h.act_id, h.what, outcome].filter(Boolean).join(' ');
   const who = h.actor_id ? nameOf(names, `${h.actor_kind}:${h.actor_id}`) : h.actor_kind;
   return `${head}${h.pin ? ` ${pin(h.pin)}` : ''} · ${who}${h.note ? `: ${h.note}` : ''}`;
@@ -807,4 +814,78 @@ export function threadOf(path: string, data?: WorkThreads): { task: number | nul
   }
   const m = /^threads\/work-task-(\d+)$/.exec(path);
   return m ? { task: Number(m[1]), kind: 'task', title: `Task #${m[1]}` } : { task: null, kind: 'work_doc', title: path };
+}
+
+// ---- Resolve conflicts, the merge pass and the reset buttons (task #56: sunna#198 to #207) ----
+
+/** A return's, refusal's or re-run's reason in words (sunna#201, #204). */
+export const MERGE_REASONS: Record<QueueMergeReason, string> = {
+  conflict: 'a conflict',
+  failing_checks: 'failing checks',
+  behind_staging: 'behind staging',
+  head_mismatch: 'head mismatch',
+  checks_not_green: 'checks not green yet',
+  blocked: 'blocked',
+  mergeability_pending: 'mergeability not computed yet',
+  mergeability_unresolved: 'mergeability unresolved',
+  rerun: 'failed checks re-run',
+};
+
+const short = (sha: string | null) => (sha ? sha.slice(0, 7) : null);
+
+/** A fact's heading (sunna#204): a return names its reason, a refusal that nothing merged, a re-run that it is the head's one (sunna#201). */
+export function factHeading(f: Pick<QueueMergeFact, 'kind' | 'reason' | 'pr'>): string {
+  if (f.kind === 'rerun') return `${f.pr}: failed checks re-run`;
+  return f.kind === 'return' ? `${f.pr} returned: ${MERGE_REASONS[f.reason] ?? f.reason}` : `${f.pr} not merged: ${MERGE_REASONS[f.reason] ?? f.reason}`;
+}
+
+/**
+ * A fact's particulars, one line each (sunna#201, #204): the head that
+ * lost approval and the base it was approved on, the base it failed
+ * against, the pull request that merged ahead, the new head awaiting
+ * review once there is one, and the bounce count; a re-run its head, its
+ * runs and that it is the head's one re-run.
+ */
+export function factLines(f: QueueMergeFact): string[] {
+  if (f.kind === 'rerun') {
+    const runs = f.runs.length ? ` (${f.runs.length === 1 ? 'run' : 'runs'} ${f.runs.join(', ')})` : '';
+    return [`Re-ran the failed checks on ${short(f.head) ?? 'its head'}${runs}: that head's one re-run. Neither a return nor a bounce.`];
+  }
+  const lines: string[] = [];
+  if (f.kind === 'return' && f.head) lines.push(`Lost approval: ${short(f.head)}${f.approved_base ? `, approved on ${short(f.approved_base)}` : ''}.`);
+  if (f.kind === 'refusal' && f.head) lines.push(`Head read: ${short(f.head)}${f.approved_head && f.approved_head !== f.head ? `; approved: ${short(f.approved_head)}` : ''}${f.approved_base ? `, approved on ${short(f.approved_base)}` : ''}.`);
+  if (f.failed_base) lines.push(`Failed against ${short(f.failed_base)}.`);
+  if (f.ahead) lines.push(`Merged ahead of it: ${f.ahead}.`);
+  if (f.kind === 'return') lines.push(f.new_head ? `New head awaiting review: ${short(f.new_head)}${f.new_base ? ` on ${short(f.new_base)}` : ''}.` : 'No new head yet.');
+  lines.push(`Bounce count: ${f.bounces}.`);
+  if (f.escalated) lines.push('This return escalated it to the witness instead of reopening resolve-conflicts.');
+  return lines;
+}
+
+/** Whether a review shows the resolution range-diff as its main evidence (sunna#202): an as-built or PR review on the pr slot, after resolve-conflicts. */
+export function showsRangeDiff(layers: { act_id: string; type: string; slot: string | null }[][], a: { act_id: string; type: string; slot: string | null }): boolean {
+  if (a.type !== 'review' || a.slot !== 'pr') return false;
+  const resolve = layers.findIndex((l) => l.some((x) => x.type === 'resolve-conflicts'));
+  const at = layers.findIndex((l) => l.some((x) => x.act_id === a.act_id));
+  return resolve >= 0 && at > resolve;
+}
+
+/** The reset that removed an activity id (sunna#205, #206), newest first, and how: cancelled (a taken step), closed unanswered (an open question) or replaced; null when none did. */
+export function removedBy(resets: QueueReset[], actId: string): { reset: QueueReset; how: 'cancelled' | 'closed' | 'replaced'; whose: string | null } | null {
+  for (const reset of [...resets].reverse()) {
+    const cancelled = reset.cancelled.find((c) => c.act_id === actId);
+    if (cancelled) return { reset, how: 'cancelled', whose: cancelled.holder };
+    const closed = reset.closed.find((c) => c.act_id === actId);
+    if (closed) return { reset, how: 'closed', whose: closed.answerer };
+    if (reset.removed.includes(actId)) return { reset, how: 'replaced', whose: null };
+  }
+  return null;
+}
+
+/** A reset in a line: which, when, by whom, the template version before and after, and its reason (sunna#205, #206). */
+export function resetLine(r: QueueReset, names: Names): string {
+  const which = r.kind === 'template' ? 'Template reset' : 'Document reset';
+  const who = r.actor_id ? nameOf(names, `${r.actor_kind}:${r.actor_id}`) : r.actor_kind;
+  const version = r.template ? ` · ${r.template} version ${r.version_before ?? '?'} → ${r.version_after ?? '?'}` : '';
+  return `${which} by ${who}, ${r.at.slice(0, 10)}${version}${r.reason ? ` · reason: ${r.reason}` : ''}`;
 }

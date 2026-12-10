@@ -9,6 +9,11 @@
 export type * from './generated';
 // The generated shapes the hand-written ones below are built from.
 import type {
+  QueueActivity,
+  QueueOverview as GeneratedQueueOverview,
+  QueueTask as GeneratedQueueTask,
+  QueueWaiting as GeneratedQueueWaiting,
+  QueueTaskPage as GeneratedQueueTaskPage,
   Readers,
   RegressionTest,
   RunState,
@@ -78,6 +83,118 @@ export interface QueueEditFields {
 }
 
 export type QueueMove = 'take' | 'finish' | 'skip' | 'block' | 'reopen' | 'own_layer' | 'hand_off' | 'fail' | 'assign' | 'decide' | 'runs_back' | 'attach_pr' | 'route' | 'unwaive';
+
+// ---- Task #56 (sunna#198 to #207): hand-written to the 56.8 contract ----
+// The server's QueueJSON carries these once the build merges; until
+// `generated.ts` is regenerated from it, the task and its page are
+// written here, by hand, to the contract, and a local name wins over the
+// generated `export type *`. Swap them for the generated shapes then.
+
+/** A task of the house queue, with its merge pass's counts (sunna#203, #205). Hand-written to the task #56 contract. */
+export type QueueTask = GeneratedQueueTask & {
+  /** The template version it was opened from or reset onto (sunna#90, #205); old tasks keep the one read when they opened. */
+  template_version: number | null;
+  /** On a doc-to-pr version with resolve-conflicts, so in the merge pass (sunna#198, #199). */
+  resolve_conflicts: boolean;
+  /** Returns for conflict or failing checks since the last release (sunna#203). */
+  bounces: number;
+  /** The third return escalated it to the witness (sunna#203). */
+  escalated: boolean;
+};
+
+/** The house queue's overview, its tasks carrying task #56's fields. Hand-written to the task #56 contract. */
+export type QueueOverview = Omit<GeneratedQueueOverview, 'tasks'> & { tasks: QueueTask[] };
+
+/** Waiting on me, its owned tasks carrying task #56's fields. Hand-written to the task #56 contract. */
+export type QueueWaiting = Omit<GeneratedQueueWaiting, 'owned'> & { owned: { next: QueueActivity | null; task: QueueTask }[] };
+
+/** Why a pull request was returned, refused by the merge pass, or its checks re-run (sunna#201, #204). Hand-written to the task #56 contract. */
+export type QueueMergeReason = 'conflict' | 'failing_checks' | 'behind_staging' | 'head_mismatch' | 'checks_not_green' | 'blocked' | 'mergeability_pending' | 'mergeability_unresolved' | 'rerun';
+
+/** One return, refusal or re-run the merge pass wrote on the task (sunna#201, #204): `words` is the server's line, shown as given. Hand-written to the task #56 contract. */
+export interface QueueMergeFact {
+  kind: 'return' | 'refusal' | 'rerun';
+  reason: QueueMergeReason;
+  pr: string;
+  /** The head read; on a return, the head that lost approval. */
+  head: string | null;
+  approved_head: string | null;
+  /** The base its approvals were given on. */
+  approved_base: string | null;
+  /** Staging's tip it failed against. */
+  failed_base: string | null;
+  /** The new head awaiting review, once there is one. */
+  new_head: string | null;
+  new_base: string | null;
+  /** The pull request that merged ahead, when known. */
+  ahead: string | null;
+  /** The bounce count after this fact. */
+  bounces: number;
+  /** This return escalated instead of reopening resolve-conflicts. */
+  escalated: boolean;
+  /** A re-run: the Actions run ids re-run. */
+  runs: number[];
+  words: string;
+  at: string;
+}
+
+/** The resolution range-diff's four endpoints (sunna#202), the as-built and PR reviews' main evidence after a return. Hand-written to the task #56 contract. */
+export interface QueueRangeDiff {
+  old_base: string;
+  old_head: string;
+  new_base: string;
+  new_head: string;
+  /** `git range-diff <old_base>..<old_head> <new_base>..<new_head>` */
+  command: string;
+}
+
+/** A task's merge pass as its page reads it (sunna#201 to #204); null for a task not on the new version. Hand-written to the task #56 contract. */
+export interface QueueMerge {
+  /** The newest fact, shown beside resolve-conflicts. */
+  latest: QueueMergeFact | null;
+  /** Every fact, oldest first. */
+  facts: QueueMergeFact[];
+  bounces: number;
+  escalated: boolean;
+  /** The escalation question's act id, while it is open. */
+  escalation: string | null;
+  range_diff: QueueRangeDiff | null;
+}
+
+/** One reset of the task by a witness (sunna#205, #206): the live record at the click and what it touched. Hand-written to the task #56 contract. */
+export interface QueueReset {
+  kind: 'template' | 'documents';
+  at: string;
+  actor_kind: string;
+  actor_id: string | null;
+  reason: string | null;
+  template: string | null;
+  version_before: number | null;
+  version_after: number | null;
+  /** The live record at the click, each activity. */
+  record: (Pick<QueueActivity, 'act_id' | 'name' | 'type' | 'status' | 'assignee' | 'pin' | 'note' | 'slot' | 'artifact'> & { decision: 'approved' | 'changes' | 'declined' | 'waived' | null })[];
+  /** Each filled slot's citation at the click. */
+  slots: Record<string, string>;
+  /** The documents and pull requests detached. */
+  detached: string[];
+  cancelled: { act_id: string; holder: string }[];
+  closed: { act_id: string; answerer: string }[];
+  /** Every old activity id the rebuild replaced. */
+  removed: string[];
+}
+
+/** One task's page, with its resets and its merge pass (sunna#198 to #207). Hand-written to the task #56 contract. */
+export type QueueTaskPage = Omit<GeneratedQueueTaskPage, 'task'> & {
+  task: QueueTask;
+  /** Oldest first. */
+  resets: QueueReset[];
+  merge: QueueMerge | null;
+};
+
+/** A reset's body (sunna#205, #206): an optional reason, blank or absent for none, at most 4,000 characters. */
+export interface QueueResetBody {
+  reason?: string;
+}
 
 // ---- Succession (janus#3 to #5, screen:next-succession) ----
 // The succession's answers are generated (apsu#49, OneiroiWeb.SuccessionJSON);

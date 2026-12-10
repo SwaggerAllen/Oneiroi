@@ -3,7 +3,7 @@ import { LONG } from '../../stories/data';
 import { env, HOUSE } from '../../stories/env';
 import { PENDING, fail } from '../../stories/mockApi';
 import { ActivityPage, NewActivityPage, TaskPage } from './TaskPage';
-import { overview, queueApi, taskPage, waivedTaskPage } from './storyData';
+import { escalatedTaskPage, overview, queueApi, rangeDiffTaskPage, resetTaskPage, resolveTaskPage, taskPage, waivedTaskPage } from './storyData';
 
 // A task's page, an activity's, and a new activity's.
 const names = { 'witness:a1': 'you', 'resident:r1': 'Lily', 'resident:r2': 'Scarlett' };
@@ -28,3 +28,13 @@ export const NewActivity: Story = { parameters: on(), render: (a) => <NewActivit
 export const Waived: Story = { parameters: on({ ...queueApi, queueTask: waivedTaskPage }) };
 export const WaivedActivity: Story = { parameters: on({ ...queueApi, queueTask: waivedTaskPage }), render: (a) => <ActivityPage {...a} actId="1.2" /> };
 export const MergeHeld: Story = { parameters: on({ ...queueApi, queueTask: waivedTaskPage }), render: (a) => <ActivityPage {...a} actId="1.3" /> };
+
+// Resolve conflicts, the merge pass and the reset buttons (task #56: sunna#198 to #207).
+export const MergePass: Story = { parameters: on({ ...queueApi, queueTask: resolveTaskPage }) };
+export const MergePassNarrow: Story = { parameters: on({ ...queueApi, queueTask: resolveTaskPage }, 'narrow') };
+export const Escalated: Story = { parameters: on({ ...queueApi, queueTask: escalatedTaskPage }) };
+export const ResolveConflictsStep: Story = { parameters: on({ ...queueApi, queueTask: resolveTaskPage }), render: (a) => <ActivityPage {...a} actId="1.2" /> };
+export const RangeDiffReview: Story = { parameters: on({ ...queueApi, queueTask: rangeDiffTaskPage }), render: (a) => <ActivityPage {...a} actId="1.4" /> };
+export const AfterDocumentReset: Story = { parameters: on({ ...queueApi, queueTask: resetTaskPage }) };
+export const CancelledStep: Story = { parameters: on({ ...queueApi, queueTask: resetTaskPage }), render: (a) => <ActivityPage {...a} actId="1.2" /> };
+export const ResetRefused: Story = { parameters: on({ ...queueApi, queueTask: resolveTaskPage, queueResetTemplate: fail(422, '1.1 done: the task has started, so it is not reset onto the current template.') }) };
