@@ -16,6 +16,7 @@ defmodule Oneiroi.Kumbukumbu.Store do
   import Ecto.Query, only: [from: 2, dynamic: 1, dynamic: 2]
   import Pgvector.Ecto.Query, only: [cosine_distance: 2]
 
+  alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu.Conversation
   alias Oneiroi.Kumbukumbu.EdgeTables
 
@@ -1082,19 +1083,25 @@ defmodule Oneiroi.Kumbukumbu.Store do
     )
   end
 
-  @doc "The citations' contributions out of these bookmarks, summed by edge (kumbukumbu#53), from the generation the readers read (kumbukumbu#129)."
+  @doc """
+  The citations out of these bookmarks, by edge: `B` for each source
+  citing the pair (kumbukumbu#53, #147), `B` read now, so a change to it
+  holds from the next turn with no rebuild. From the generation the
+  readers read (kumbukumbu#129).
+  """
   def citation_edges_from([]), do: []
 
   def citation_edges_from(froms) do
     tables = EdgeTables.read()
+    b = Config.fetch!(:kumbukumbu, :edge_citation_permille) / 1000
 
-    Repo.all(
-      from(c in {tables.citation, CitationEdge},
-        where: c.from_number in ^froms,
-        group_by: [c.from_number, c.to_number],
-        select: %{from_number: c.from_number, to_number: c.to_number, w: sum(c.w)}
-      )
+    from(c in {tables.citation, CitationEdge},
+      where: c.from_number in ^froms,
+      group_by: [c.from_number, c.to_number],
+      select: %{from_number: c.from_number, to_number: c.to_number, sources: count(c.source)}
     )
+    |> Repo.all()
+    |> Enum.map(&%{from_number: &1.from_number, to_number: &1.to_number, w: &1.sources * b})
   end
 
   @doc """

@@ -1030,3 +1030,6 @@ The redirect's one destination is the conversation that is sending, and a letter
 
 ## #146
 A reply that showed unread both in the house and in her chat was read twice. The thread is where the conversation is, so it holds the unread; the chat keeps the reply as a line so that her turn still reads whole.
+
+## #147
+A citation is somebody saying, on purpose, that two moments belong together; use only shows that they turned up together and helped. So a citation has to weigh more than mutual use, and dividing it by how many a document makes turned the most deliberate signal into the weakest: a survey's every pair came out under the step of one co-return. Dividing was meant to keep a long document from making many strong claims, but each pair it names is a claim it makes, and the bound on an edge, not the division, is what keeps any pair from running away. Multiplying from a baseline was the witness's first picture; it cannot work with neutral at 0, so the strength is an addition, set large. Reading `B` at the read rather than from the stored rows lets it be tuned without refolding the log, since the rows already say which sources cite which pairs. The witness decided it on 2026-12-10.

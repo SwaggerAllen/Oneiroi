@@ -13,12 +13,13 @@ defmodule Oneiroi.Kumbukumbu.Edges do
   where its source was the seed, where it could have fired; an edge
   whose source is never seeded freezes. Nothing sweeps every edge.
 
-  Citations add apart from all this (kumbukumbu#53, position #64): a
-  bookmark citing another gives `B` both ways; a document citing `N`
-  bookmarks gives `B/(N-1)` to each ordered pair, so a survey is not N
-  strong statements. A citation's contribution never decays and is
-  removed exactly when the citation goes; the edge read at ranking is
-  the learned weight, decayed, plus the citations', bounded in [-1, 1].
+  Citations add apart from all this (kumbukumbu#53, flat since #147): a
+  bookmark citing another gives `B` both ways; a document citing
+  bookmarks gives `B` to each ordered pair of them, however many it
+  cites. A citation's contribution never decays and is removed exactly
+  when the citation goes; the edge read at ranking is the learned
+  weight, decayed, plus `B` for each source citing the pair, bounded in
+  [-1, 1].
 
   The rules, from the resident's review (Position #45) as amended:
 
@@ -42,15 +43,11 @@ defmodule Oneiroi.Kumbukumbu.Edges do
   @spec combined(float(), float()) :: float()
   def combined(learned, cited), do: (learned + cited) |> max(-1.0) |> min(1.0)
 
-  @doc "A document's co-citation: each ordered pair of the `numbers` it cites, `b/(n-1)` each."
+  @doc "A document's co-citation: each ordered pair of the `numbers` it cites, `b` each (kumbukumbu#147)."
   @spec co_cited([pos_integer()], float()) :: [change()]
   def co_cited(numbers, b) do
     numbers = Enum.uniq(numbers)
-
-    case length(numbers) do
-      n when n < 2 -> []
-      n -> for x <- numbers, y <- numbers, x != y, do: {x, y, b / (n - 1)}
-    end
+    for x <- numbers, y <- numbers, x != y, do: {x, y, b}
   end
 
   @doc "A bookmark citing others: `b` each way."

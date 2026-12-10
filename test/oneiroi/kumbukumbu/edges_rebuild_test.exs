@@ -196,7 +196,7 @@ defmodule Oneiroi.Kumbukumbu.EdgesRebuildTest do
 
       live = rows(2, s.id)
       assert live.edge != [] and live.source != [] and live.turn != []
-      assert {"bookmark/5", 5, 3, 0.1} in live.citation
+      assert {"bookmark/5", 5, 3, 0.5} in live.citation
       refute Enum.any?(live.citation, &match?({"bookmark/5", _, 2, _}, &1))
 
       assert rows(3, s.id) == %{edge: [], source: [], citation: [], turn: []}
@@ -223,7 +223,13 @@ defmodule Oneiroi.Kumbukumbu.EdgesRebuildTest do
           ])
 
           Repo.insert_all({t.citation, Store.CitationEdge}, [
-            %{resident_id: lily.id, source: "x.md", from_number: 1, to_number: 3, w: w}
+            %{
+              resident_id: lily.id,
+              source: "x.md",
+              from_number: 1,
+              to_number: generation + 1,
+              w: w
+            }
           ])
         end)
       end
@@ -239,10 +245,11 @@ defmodule Oneiroi.Kumbukumbu.EdgesRebuildTest do
       end
 
       configure(%{{:kumbukumbu, :edges_rebuild} => :on})
+      # A citation reads as B for each source citing it (kumbukumbu#147).
       assert read.() == {[{2, 0.5}], [{3, 0.5}]}
 
       configure(%{{:kumbukumbu, :edges_rebuild} => :swapped})
-      assert read.() == {[{2, 0.25}], [{3, 0.25}]}
+      assert read.() == {[{2, 0.25}], [{4, 0.5}]}
     end
   end
 end

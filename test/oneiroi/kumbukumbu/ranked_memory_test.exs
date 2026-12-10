@@ -35,13 +35,13 @@ defmodule Oneiroi.Kumbukumbu.RankedMemoryTest do
       assert down > -1.0 and down < -0.99
     end
 
-    test "citations: a bookmark citing another is B both ways; a document's N citations are B/(N-1) a pair; the sum is bounded" do
+    test "citations: a bookmark citing another is B both ways; a document's citations are B a pair however many; the sum is bounded" do
       assert Edges.cited_by_bookmark(4, [7, 4, 7], 0.1) == [{4, 7, 0.1}, {7, 4, 0.1}]
       assert Edges.co_cited([1, 2], 0.1) == [{1, 2, 0.1}, {2, 1, 0.1}]
       assert Edges.co_cited([1], 0.1) == []
       survey = Edges.co_cited(Enum.to_list(1..11), 0.1)
       assert length(survey) == 110
-      assert Enum.all?(survey, fn {_f, _t, w} -> abs(w - 0.01) < 1.0e-12 end)
+      assert Enum.all?(survey, fn {_f, _t, w} -> w == 0.1 end)
       assert Edges.combined(0.95, 0.2) == 1.0
       assert Edges.combined(-0.95, -0.2) == -1.0
       assert_in_delta Edges.combined(0.3, 0.1), 0.4, 1.0e-12
@@ -308,7 +308,7 @@ defmodule Oneiroi.Kumbukumbu.RankedMemoryTest do
           ctx.brain
         )
 
-      assert cites.() == %{{1, 2} => 0.1, {2, 1} => 0.1}
+      assert cites.() == %{{1, 2} => 0.5, {2, 1} => 0.5}
 
       {:ok, _} =
         Oneiroi.Seshat.write(
@@ -319,15 +319,16 @@ defmodule Oneiroi.Kumbukumbu.RankedMemoryTest do
         )
 
       by_pair = cites.()
-      assert_in_delta by_pair[{1, 2}], 0.1 + 0.05, 1.0e-9
-      assert_in_delta by_pair[{1, 4}], 0.05, 1.0e-9
+      # Two sources cite 1 and 2: B each, flat however many a document cites.
+      assert_in_delta by_pair[{1, 2}], 0.5 + 0.5, 1.0e-9
+      assert_in_delta by_pair[{1, 4}], 0.5, 1.0e-9
 
       # The first piece drops its citations: exactly its part goes.
       {:ok, _} =
         Oneiroi.Seshat.write(ctx.id, "writing/herons.md", "# Herons\n\nNo cites now.", ctx.brain)
 
       by_pair = cites.()
-      assert_in_delta by_pair[{1, 2}], 0.05, 1.0e-9
+      assert_in_delta by_pair[{1, 2}], 0.5, 1.0e-9
 
       # An archived document's citations are taken back with it (#53):
       # the record stays readable, the connection stops shaping.
@@ -348,7 +349,7 @@ defmodule Oneiroi.Kumbukumbu.RankedMemoryTest do
           ctx.brain
         )
 
-      assert %{{6, 3} => 0.1, {3, 6} => 0.1} =
+      assert %{{6, 3} => 0.5, {3, 6} => 0.5} =
                Scope.resident(ctx.id, fn -> Store.citation_edges_from([3, 6]) end)
                |> Map.new(&{{&1.from_number, &1.to_number}, &1.w})
     end

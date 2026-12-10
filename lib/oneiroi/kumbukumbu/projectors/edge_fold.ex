@@ -27,7 +27,7 @@ defmodule Oneiroi.Kumbukumbu.Projectors.EdgeFold do
   @spec retrieval(Ecto.Repo.t(), struct(), EdgeTables.t()) :: :ok
   def retrieval(repo, e, tables), do: learn(repo, e, tables)
 
-  # A document's citations (kumbukumbu#53): what it contributed before is
+  # A document's citations (kumbukumbu#53, #147): what it contributed before is
   # removed whole and what it cites now is added, so an edit that drops
   # a citation unwinds exactly its part and nothing learned is touched.
   @doc "A document's citations recorded: its contributions replaced whole."

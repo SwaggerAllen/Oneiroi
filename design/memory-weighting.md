@@ -109,8 +109,8 @@ measurement week sets it.
 
 **Citations, apart and undecayed** (kumbukumbu#53, position #64). A
 bookmark whose own words cite another adds B to the edge both ways; a
-document that cites N bookmarks adds B/(N−1) to each ordered pair, so a
-survey is not N strong statements. Each contribution is kept by the
+document that cites bookmarks adds B to each ordered pair of them,
+however many it cites (kumbukumbu#147; it was B/(N−1) under #53). Each contribution is kept by the
 source that made it, never decays, and is removed exactly when its
 citation goes (an edit, an archive, a removal); the ranking reads the
 learned weight, decayed, plus the citations', bounded in [−1, 1].
@@ -174,7 +174,7 @@ tagged as a guess:
 | λ | 0.3 | how much the edges move a score |
 | threshold | to measure | the reject line, set from the first week's distribution |
 | half-life | 30 seedings | decay toward neutral, by the source's turns as seed (kumbukumbu#53) |
-| B | 0.1 | a citation's contribution, never decayed (kumbukumbu#53) |
+| B | 0.5 | a citation's contribution per citing source, flat, never decayed (kumbukumbu#53, #147) |
 | ε | 0.01 | the vacuum's floor |
 | exploration | 20% | of the index budget |
 

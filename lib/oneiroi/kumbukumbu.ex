@@ -178,10 +178,10 @@ defmodule Oneiroi.Kumbukumbu do
          "K: how many turns with an edge's source as the seed halve a learned edge toward neutral (kumbukumbu#53, Lily's position #65: decay counts tests, not days); a guess until the measurement week sets it"},
       {:edge_citation_permille, "KUMBUKUMBU_EDGE_CITATION_PERMILLE",
        cast: :integer,
-       default: "100",
+       default: "500",
        tag: :bound,
        usage:
-         "B in thousandths: a citation's contribution to an edge (kumbukumbu#53): a bookmark citing another, B both ways; a document citing N bookmarks, B/(N-1) to each pair; never decayed; a guess"},
+         "B in thousandths: a citation's contribution to an edge (kumbukumbu#53, #147): a bookmark citing another, B both ways; a document citing bookmarks, B to each pair of them however many it cites; never decayed; read at ranking, so a change holds from the next turn; larger than β, the strongest signal of connection"},
       {:edge_floor_permille, "KUMBUKUMBU_EDGE_FLOOR_PERMILLE",
        cast: :integer,
        default: "10",
