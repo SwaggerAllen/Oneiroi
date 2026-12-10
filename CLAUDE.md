@@ -353,7 +353,8 @@ open at a time (the witness, 2026-12-05).
 2026-12-06). The platform merges a task's PR into `staging` once its
 gate holds (sunna#182; proposed by sunna#199, #200 and brain#175, not
 built: a task on doc-to-pr's resolve-conflicts version is merged by the
-merge pass instead, in the house queue's order, with a merge commit at
+merge pass instead, in the house queue's order, once it is eligible and
+its head contains staging's tip with checks green on it, with a merge commit at
 its approved head, GitHub refusing the merge if the head has moved), and GitHub merges no draft, so a draft holds
 the PR by name until someone marks it ready by hand: `gh pr create`
 without `--draft`, and an agent briefed to open one is told the same.

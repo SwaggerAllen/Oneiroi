@@ -492,7 +492,9 @@ it, straight to the list, unless the step back is already the list.
   shows the latest return or refusal: its reason, the head that lost
   approval and the base it was approved on, the base it failed against,
   the new head awaiting review once there is one, and the bounce count
-  (sunna#204); an escalated pull request says so, with the witness's
+  (sunna#204), or a re-run of failed checks with its head and that it is
+  the head's one re-run (sunna#201); a pull request whose checks are
+  still running shows no return; an escalated pull request says so, with the witness's
   question beside it (sunna#203). The as-built review and the PR review
   after a return show the resolution range-diff, old base and approved
   head against new base and head, as the main evidence (sunna#202). A
