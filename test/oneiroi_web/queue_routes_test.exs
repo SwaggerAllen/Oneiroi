@@ -301,8 +301,8 @@ defmodule OneiroiWeb.QueueRoutesTest do
     assert meaning =~ "#{n}.2 is alone in its layer already: "
   end
 
-  # sunna#178: a question passed to a witness, by route; its refusal
-  # names the check, and the page shows her note.
+  # sunna#178, as sunna#197 amends it: a question passed to a witness, by
+  # its own route; its refusal names the check, and the page shows her note.
   test "a question is routed by its resident answerer; the page carries her note", ctx do
     h = ctx.account.id
     lily = "resident:#{ctx.lily.id}"
@@ -326,11 +326,23 @@ defmodule OneiroiWeb.QueueRoutesTest do
       Oneiroi.Sunna.queue_add_question(
         h,
         n,
-        %{asks: "#{n}.1", answerer: lily, decision: "Ship it?"},
+        %{asks: "#{n}.1", answerer: lily, decision: "Ship it?", lean: "Yes."},
         ctx.lily_actor
       )
 
-    path = "/v1/household/queue/tasks/#{n}/activities/#{q}/route"
+    path = "/v1/household/queue/tasks/#{n}/questions/#{URI.encode_www_form(q)}/route"
+
+    # The move endpoint routes no question any more: it says which move fits.
+    assert %{"error" => %{"site" => "sunna_queue_move_on_question"}} =
+             ctx.conn
+             |> post(
+               "/v1/household/queue/tasks/#{n}/activities/#{URI.encode_www_form(q)}/route",
+               %{
+                 assignee: witness,
+                 note: "mine"
+               }
+             )
+             |> json_response(422)
 
     # He is not its answerer, so he does not route it.
     assert %{"error" => %{"site" => "sunna_queue_question_route_not_answerer"}} =
@@ -351,13 +363,87 @@ defmodule OneiroiWeb.QueueRoutesTest do
     page = ctx.conn |> get("/v1/household/queue/tasks/#{n}") |> json_response(200)
     assert_schema(page, "QueueTaskPage", OneiroiWeb.ApiSpec.spec())
 
-    routed = page["layers"] |> List.flatten() |> Enum.find(&(&1["act_id"] == q))
+    refute page["layers"] |> List.flatten() |> Enum.find(&(&1["act_id"] == q))
+    routed = Enum.find(page["questions"], &(&1["citation"] == q))
 
     assert %{
-             "assignee" => ^witness,
+             "answerer" => ^witness,
              "routed" => %{"from" => ^lily, "note" => "His release; I recommend yes."}
            } =
              routed
+  end
+
+  # sunna#197: a question asked, read, answered and withdrawn by its own
+  # routes, each move's refusal named as every queue move's is.
+  test "a question is asked, read by citation, answered and withdrawn by route", ctx do
+    h = ctx.account.id
+    lily = "resident:#{ctx.lily.id}"
+    witness = "witness:#{ctx.account.id}"
+    spec = OneiroiWeb.ApiSpec.spec()
+    :ok = Oneiroi.Sunna.queue_open_project(h, %{slug: "a", name: "A"}, ctx.lily_actor)
+
+    {:ok, n} =
+      Oneiroi.Sunna.queue_open_task(
+        h,
+        %{
+          project: "a",
+          slug: "t",
+          title: "T",
+          outcome: "done",
+          layers: [[%{name: "Draft", type: "draft", assignee: lily}]]
+        },
+        ctx.lily_actor
+      )
+
+    base = "/v1/household/queue/tasks/#{n}/questions"
+    ask = %{asks: "#{n}.1", answerer: witness, decision: "Ship it?"}
+
+    assert %{"error" => %{"site" => "sunna_queue_question_no_lean"}} =
+             ctx.conn |> post(base, ask) |> json_response(422)
+
+    assert %{"citation" => q1} =
+             ctx.conn |> post(base, Map.put(ask, :lean, "Yes.")) |> json_response(200)
+
+    assert q1 == "#{n}.1/q1"
+    at = "#{base}/#{URI.encode_www_form(q1)}"
+
+    assert %{"question" => question} = ctx.conn |> get(at) |> json_response(200)
+    assert_schema(question, "QueueQuestionListed", spec)
+    assert %{"citation" => ^q1, "status" => "open", "lean" => "Yes.", "asks" => _} = question
+
+    assert %{"error" => %{"site" => "sunna_web_queue_question_absent"}} =
+             ctx.conn |> get("#{base}/#{n}.9") |> json_response(404)
+
+    assert ctx.conn |> post("#{at}/answer", %{answer: "Yes; changes none."}) |> response(204)
+
+    assert %{"question" => %{"status" => "answered", "answer" => "Yes; changes none."}} =
+             ctx.conn |> get(at) |> json_response(200)
+
+    # A second, withdrawn by a witness with a note; superseded by a third.
+    assert %{"citation" => q2} =
+             ctx.conn |> post(base, Map.put(ask, :lean, "No.")) |> json_response(200)
+
+    assert %{"citation" => q3} =
+             ctx.conn
+             |> post(base, ask |> Map.put(:lean, "No.") |> Map.put(:supersedes, q2))
+             |> json_response(200)
+
+    at3 = "#{base}/#{URI.encode_www_form(q3)}"
+
+    assert %{"error" => %{"site" => "sunna_queue_question_withdraw_no_note"}} =
+             ctx.conn |> post("#{at3}/withdraw", %{note: " "}) |> json_response(422)
+
+    assert ctx.conn |> post("#{at3}/withdraw", %{note: "Not now."}) |> response(204)
+
+    assert [%{"citation" => ^q2, "status" => "superseded", "superseded_by" => ^q3}] =
+             ctx.conn
+             |> get("/v1/household/queue/questions", %{task: n, status: "superseded"})
+             |> json_response(200)
+
+    assert [%{"citation" => ^q3, "status" => "withdrawn"}] =
+             ctx.conn
+             |> get("/v1/household/queue/questions", %{answerer: "me", status: "withdrawn"})
+             |> json_response(200)
   end
 
   test "set up, a task opened from doc-to-pr, its review decided, and his bell", ctx do
@@ -826,23 +912,29 @@ defmodule OneiroiWeb.QueueRoutesTest do
       Oneiroi.Sunna.queue_add_question(
         h,
         n,
-        %{asks: "#{n}.1", answerer: witness, decision: "Ship it?"},
+        %{asks: "#{n}.1", answerer: witness, decision: "Ship it?", lean: "Yes."},
         ctx.lily_actor
       )
 
-    questions =
-      get_json.("/v1/household/queue/activities", %{
-        type: "question",
-        task: n,
-        view: "ready,active"
-      })
+    questions = get_json.("/v1/household/queue/questions", %{task: n, status: "open"})
 
-    assert [%{"act" => ^q, "answered_at" => nil}] = questions
-    Enum.each(questions, &assert_schema(&1, "QueueCard", spec))
+    assert [%{"citation" => ^q, "answered_at" => nil, "open_for" => open_for}] = questions
+    assert is_integer(open_for)
+    Enum.each(questions, &assert_schema(&1, "QueueQuestionListed", spec))
+
+    assert [] =
+             get_json.("/v1/household/queue/activities", %{
+               type: "question",
+               task: n,
+               view: "ready,active"
+             })
 
     waiting = get_json.("/v1/household/queue/waiting", %{who: witness})
     assert_schema(waiting, "QueueWaiting", spec)
-    assert %{"now" => [%{"act" => ^q}], "later" => [%{"until" => until}]} = waiting
+
+    assert %{"now" => [], "questions" => [%{"citation" => ^q}], "later" => [%{"until" => until}]} =
+             waiting
+
     assert until == "task ##{n}'s layer 2 opens"
 
     page = get_json.("/v1/household/queue/tasks/#{n}", %{})
@@ -872,10 +964,10 @@ defmodule OneiroiWeb.QueueRoutesTest do
     assert %{"tasks" => []} =
              get_json.("/v1/household/queue/records", %{task: n, who: witness})
 
-    :ok = Oneiroi.Sunna.queue_finish(h, n, q, %{note: "Yes."}, Actor.new(:witness, h))
+    :ok = Oneiroi.Sunna.queue_answer_question(h, n, q, "Yes.", Actor.new(:witness, h))
 
-    assert [%{"act" => ^q, "answered_at" => at}] =
-             get_json.("/v1/household/queue/activities", %{type: "question", view: "done"})
+    assert [%{"citation" => ^q, "answered_at" => at, "answer" => "Yes."}] =
+             get_json.("/v1/household/queue/questions", %{answerer: witness, status: "answered"})
 
     assert is_binary(at)
 
