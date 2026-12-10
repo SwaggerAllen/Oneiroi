@@ -475,8 +475,8 @@ defmodule Oneiroi.Sunna.Events.Queue do
 
   # A task set waiting on another task's completion (sunna#144), by its
   # owner or a witness, with the reason; and the wait cleared: `how`
-  # "done" or "dropped" when the release manager clears it for the task
-  # waited on, "removed" by a person.
+  # "done", "dropped" or "release" (sunna#208) when the release manager
+  # clears it for the task waited on, "removed" by a person.
   defmodule TaskWaitSet do
     use Oneiroi.Event, version: 1, decision: true, fields: [:id, :task, :on, :reason]
   end

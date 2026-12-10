@@ -1013,3 +1013,6 @@ A task that has started can only reach the current flow by setting its generated
 
 ## #207
 Two flows running side by side over the same pull requests would leave some tasks half in each. Keeping the old version's open pull requests out of the pass, handling them by hand from one written list, and resetting the rest accounts for every task once.
+
+## #208
+A release is composed from what staging holds. A task that waits on another until it completes cannot finish before that task is released, so two dependent tasks could never ship in the same release. Once the task waited on reaches its release its work is merged into staging, which is what the dependent builds on, so the wait has done its job there; the witness asked for it (2026-12-09).

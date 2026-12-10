@@ -5,12 +5,17 @@ defmodule Oneiroi.Sunna.QueueRelease do
   streams (`task-<household_id>-<number>`) in the log's order.
 
   It keeps what each task's stream cannot see of the others: every task
-  waiting on other tasks, and which tasks are complete (done, or
-  dropped, which counts as complete). When a task completes or is
-  dropped it clears every task's wait on it, in the order of their
-  numbers, each on its own task's stream (`ClearTaskWait`, its actor and
-  instant the completion's); and a wait naming a task already complete
-  is cleared at once, its actor and instant the wait's.
+  waiting on other tasks, which tasks are complete (done, or dropped,
+  which counts as complete), and which have reached their release
+  (sunna#208: the release step's layer opened, `ReleaseAwaited`). When a
+  task completes, is dropped or reaches its release it clears every
+  task's wait on it, in the order of their numbers, each on its own
+  task's stream (`ClearTaskWait`, its actor and instant the event's);
+  and a wait naming a task already complete or at its release is
+  cleared at once, its actor and instant the wait's. A release reached
+  clears waits so that a release can be composed of work that depends
+  on other work in it: the dependent is built on staging, where the
+  work it waits on already is.
 
   Blocks recorded naming a task before sunna#145 were released here too
   (`ReleaseActivity`); none was live at the cutover (0, counted
@@ -54,11 +59,13 @@ defmodule Oneiroi.Sunna.QueueRelease do
   alias Oneiroi.Sunna.TaskRouter
 
   # `task_waits`: task → the tasks it waits on (sunna#144); `completed`
-  # and `dropped`: the tasks complete each way.
-  defstruct task_waits: %{}, completed: [], dropped: []
+  # and `dropped`: the tasks complete each way; `releasing`: the tasks
+  # whose release step waits on a release (sunna#208).
+  defstruct task_waits: %{}, completed: [], dropped: [], releasing: []
 
   @followed [
     E.ActivityReopened,
+    E.ReleaseAwaited,
     E.TaskCompleted,
     E.TaskDropped,
     E.TaskWaitSet,
@@ -98,6 +105,9 @@ defmodule Oneiroi.Sunna.QueueRelease do
   def releases(%__MODULE__{} = s, %E.TaskDropped{task: n} = e),
     do: waiting_tasks(s, n, "dropped", e)
 
+  def releases(%__MODULE__{} = s, %E.ReleaseAwaited{task: n} = e),
+    do: waiting_tasks(s, n, "release", e)
+
   def releases(%__MODULE__{} = s, %E.TaskWaitSet{on: on} = e) do
     case how(s, on) do
       nil -> []
@@ -136,7 +146,7 @@ defmodule Oneiroi.Sunna.QueueRelease do
         what:
           "A house queue task wait was not cleared: task ##{command.task} still waits on task ##{command.on}",
         why:
-          "Task ##{command.on} is complete (#{command.how}) in household #{command.id}, and the release manager could not clear task ##{command.task}'s wait on it (#{error_kind(e)}). It stays waiting until its owner or a witness removes the wait (sunna#144, #129).",
+          "Task ##{command.on} #{freed(command.how)} in household #{command.id}, and the release manager could not clear task ##{command.task}'s wait on it (#{error_kind(e)}). It stays waiting until its owner or a witness removes the wait (sunna#144, #129).",
         key: "sunna-release-wait-#{command.id}-#{command.task}-#{command.on}"
       },
       "platform"
@@ -145,14 +155,25 @@ defmodule Oneiroi.Sunna.QueueRelease do
     :ok
   end
 
+  defp freed("release"), do: "has reached its release"
+  defp freed(how), do: "is complete (#{how})"
+
   defp error_kind(%{kind: kind}), do: kind
   defp error_kind(_e), do: "an error"
 
   @impl Commanded.ProcessManagers.ProcessManager
   # A finished activity reopened in a completed task opens the task again
-  # (sunna#116).
+  # (sunna#116), and takes it back from its release (sunna#208): a wait
+  # set after waits again. A wait already cleared stays cleared.
   def apply(%__MODULE__{} = s, %E.ActivityReopened{task: task}),
-    do: %{s | completed: List.delete(s.completed, task)}
+    do: %{
+      s
+      | completed: List.delete(s.completed, task),
+        releasing: List.delete(s.releasing, task)
+    }
+
+  def apply(%__MODULE__{} = s, %E.ReleaseAwaited{task: n}),
+    do: %{s | releasing: Enum.uniq([n | s.releasing])}
 
   def apply(%__MODULE__{} = s, %E.TaskWaitSet{task: task, on: on}),
     do: %{s | task_waits: Map.update(s.task_waits, task, [on], &Enum.uniq(&1 ++ [on]))}
@@ -172,11 +193,12 @@ defmodule Oneiroi.Sunna.QueueRelease do
 
   def apply(%__MODULE__{} = s, _event), do: s
 
-  @doc ~s(How a task is complete, "done" or "dropped", or nil while it is not.)
+  @doc ~s(How a task frees what waits on it, "done", "dropped" or "release" \(sunna#208\), or nil while it does not.)
   def how(%__MODULE__{} = s, n) do
     cond do
       n in s.dropped -> "dropped"
       n in s.completed -> "done"
+      n in s.releasing -> "release"
       true -> nil
     end
   end
@@ -205,7 +227,8 @@ defimpl Jason.Encoder, for: Oneiroi.Sunna.QueueRelease do
       %{
         task_waits: for({task, ons} <- Enum.sort(s.task_waits), do: %{task: task, on: ons}),
         completed: Enum.sort(s.completed),
-        dropped: Enum.sort(s.dropped)
+        dropped: Enum.sort(s.dropped),
+        releasing: Enum.sort(s.releasing)
       },
       opts
     )
@@ -214,6 +237,11 @@ end
 
 defimpl Commanded.Serialization.JsonDecoder, for: Oneiroi.Sunna.QueueRelease do
   # A state written before sunna#144 has no `task_waits` (and a `waiting`
-  # nothing reads now, sunna#145).
-  def decode(s), do: %{s | task_waits: Map.new(s.task_waits || [], &{&1.task, &1.on})}
+  # nothing reads now, sunna#145), and one before sunna#208 no `releasing`.
+  def decode(s),
+    do: %{
+      s
+      | task_waits: Map.new(s.task_waits || [], &{&1.task, &1.on}),
+        releasing: s.releasing || []
+    }
 end
