@@ -977,3 +977,33 @@ Task #50 showed the defect: an answer given at 00:34 was sent back with the work
 
 ## #196
 As #182 stood, no decision transfer's pull request could ever merge: its only resident review by someone other than the author approved the docs-only revision, which the build then moved on from, and a witness's waiver counted for nothing. The witness's sign-off is the waiver of the review he holds, so it stands in for one. A pin matters while its layer is open, as the thing the layer approves; after the task has moved past it, holding the merge to it asks a reviewer to approve work that was never hers to review. A merge of staging only keeps a pull request current, and asking every reviewer to approve again after each one made the platform's merge unreachable in practice; the judgement of whether a merge changed what was approved stays with the builder, who saw the conflict, and a question or a send-back is how she says it did.
+
+## #198
+An approved pull request waited on a merge with no step set up to fix it when a pull request merged ahead of it left it conflicted. A step that always opens, and that its holder finishes unchanged when there is nothing to fix, needs no platform condition to decide whether it runs, which is far simpler to keep than a conditional skip, and it puts the fix with the Claude Code that wrote the code.
+
+## #199
+Merging by hand, or by a gate checked one pull request at a time, left the second of two overlapping pull requests conflicted without anything saying so. GitHub's merge queue tests each pull request on the state it will become and merges in order, which keeps clean merges from breaking staging; the pass only feeds it what is ready, in the house's order, and its durable flag and marker mean no merge, by hand or by the queue, is ever missed.
+
+## #200
+A resolved conflict makes a new head nobody approved, and nothing stopped an approval of the old head being read as approval of the new one. Approvals are proven by the queue's identity fields, never by timestamps; checking the head before the enqueue, guarding every merge group with a required check, and dequeuing on a push keep that proof from approval through the actual merge, so the after-merge comparison is only an audit.
+
+## #201
+Not every refusal to merge is a conflict: protection, checks still running and mergeability not yet computed would each send work back for nothing if read as one, and a refusal that set the dirty flag would spin the pass against itself. Returning only on the two positive reports, and retrying everything else by its kind, keeps the builder's work for real conflicts and real failures.
+
+## #202
+By the time a pull request is returned its reviews have been decided, so the reopen (sunna#132) is refused; the return needs a move of its own that the platform alone makes, and that leaves the reopen as it is. The reviewers judge the whole new head, with the range-diff as narrow evidence of what the resolution changed.
+
+## #203
+A pull request that keeps conflicting is a sign of something a retry will not fix, and an unbounded loop of returns spends the builder's and the reviewers' time. The third return goes to the witness, whose answer alone releases it.
+
+## #204
+Why a pull request came back, which head lost approval and which head waits are facts the reviewers and the witness need. Kept in the queue, they are proven by its identity fields; kept in labels, they would be a second, unproven record.
+
+## #205
+Many tasks ran on older doc-to-pr versions, and bringing one up to date meant handwork with no record of what was undone. A reset is safe only on a task that has not started, so the check is made on the live record at the click, and a taken step or an open question counts as started.
+
+## #206
+A task that has started can only reach the current flow by setting its generated work aside. Everything is kept, nothing is deleted, active work is cancelled openly so no holder loses a step without being told, and the reset event is the inventory a later reader rebuilds from.
+
+## #207
+Two flows running side by side over the same pull requests would leave some tasks half in each. Keeping the old version's open pull requests out of the pass, handling them by hand from one written list, and resetting the rest accounts for every task once.

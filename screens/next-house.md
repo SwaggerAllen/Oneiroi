@@ -485,6 +485,26 @@ it, straight to the list, unless the step back is already the list.
   into main" (sunna#161).
 - **Not built:** a migrated task's class as a choice rather than a note's
   words.
+- **Resolve conflicts, the merge pass and the reset buttons** (proposed,
+  sunna#198 to #207, not built). A task on doc-to-pr's resolve-conflicts
+  version shows the resolve-conflicts step in its own layer between the
+  implement and the as-built and PR reviews. Beside it, the task page
+  shows the latest return or refusal: its reason, the head that lost
+  approval and the base it was approved on, the base it failed against,
+  the new head awaiting review once there is one, and the bounce count
+  (sunna#204); an escalated pull request says so, with the witness's
+  question beside it (sunna#203). The as-built review and the PR review
+  after a return show the resolution range-diff, old base and approved
+  head against new base and head, as the main evidence (sunna#202). A
+  witness has **Update to current template** and **Reset documents** on
+  the task, each with an optional typed reason and no preview: the first
+  refused in the server's words naming the first fact that failed
+  (`T.3 approved`) once the task has started (sunna#205); the second
+  detaching the generated documents and rebuilding the task as not
+  started, cancelling a taken step and closing an open question
+  unanswered (sunna#206). Each reset shows in the history as one event
+  listing what it cleared and detached; a cancelled step's former holder
+  is refused on it, naming the reset.
 - **Task threads under Work** (task #50's decision transfer, from
   `lily:design/work-page-task-threads.md@17bf3d4`; built in the client
   2026-12-08 on the build's shared contract with the server, each item
