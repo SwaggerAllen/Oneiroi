@@ -901,8 +901,9 @@ defmodule Oneiroi.Sunna.QueueReads do
     %{
       now: waiting_now(household_id, who),
       # The open questions who answers (sunna#191, #197): in the first
-      # group, counted once each, beside the steps in `now`.
-      questions: open_questions(household_id, who),
+      # group, counted once each, beside the steps in `now`; read for her
+      # Claude Code, hers.
+      questions: questions(household_id, %{answerer: holders(who), status: ["open"]}),
       later: waiting_later(household_id, who),
       ready: order.scheduled,
       not_scheduled: order.not_scheduled,
