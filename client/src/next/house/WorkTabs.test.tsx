@@ -11,7 +11,7 @@ import { here, startAt } from '../state/testing';
 import { Shell } from '../shell/Shell';
 import { Threads } from './Threads';
 import { DocumentTasks } from './DocumentScreen';
-import { queueApi, questions, records, shelf, taskPage, taskPageCounted, workThreads } from './storyData';
+import { queueApi, questions, questionsRead, records, shelf, taskPage, taskPageCounted, workThreads } from './storyData';
 import { replacedDocument } from './queueText';
 
 // Task #50's client (client#33 to #37): Work's four tabs as every Work
@@ -205,26 +205,40 @@ describe("Work's Chat (client#34)", () => {
   });
 });
 
-describe("Work's Questions (client#34)", () => {
-  it("lists one answerer's open questions across tasks, oldest first; Answered holds the closed ones", async () => {
-    const queueActivities = vi.fn(async (f: { who?: string; view?: string[]; type?: string; task?: number }) =>
-      questions.filter((q) => (f.view ?? []).includes(q.view) && (f.who === 'anyone' || q.assignee === f.who)),
-    );
-    mount('#/work/questions', { queueActivities });
+describe("Work's Questions (client#34, sunna#197)", () => {
+  it("lists one answerer's open questions across tasks, oldest first, from the questions read; each status holds its own", async () => {
+    const queueQuestions = vi.fn(async (f?: { answerer?: string | null; task?: number | null; status?: string[] }) => questionsRead(questions)(f));
+    mount('#/work/questions', { queueQuestions });
     await screen.findByRole('list', { name: 'Questions' });
     fireEvent.change(screen.getByLabelText('Who answers'), { target: { value: 'resident:r1' } });
-    await waitFor(() => expect(queueActivities).toHaveBeenLastCalledWith({ type: 'question', task: undefined, who: 'resident:r1', view: ['ready', 'active'] }));
+    await waitFor(() => expect(queueQuestions).toHaveBeenLastCalledWith({ answerer: 'resident:r1', task: undefined, status: ['open'] }));
     await waitFor(() => expect(within(screen.getByRole('list', { name: 'Questions' })).getAllByRole('listitem')).toHaveLength(1));
     fireEvent.change(screen.getByLabelText('Who answers'), { target: { value: '' } });
     await waitFor(() => expect(within(screen.getByRole('list', { name: 'Questions' })).getAllByRole('listitem')).toHaveLength(2));
     const rows = within(screen.getByRole('list', { name: 'Questions' })).getAllByRole('link');
-    // Oldest first, across tasks.
+    // Oldest first, across tasks; each opens the question's page by its citation.
     expect(rows.map((r) => r.textContent)).toEqual(['Is the river essay one piece or two?', 'Which heron colony does it follow?']);
-    expect(rows[0].getAttribute('href')).toBe('#/work/task/1/act/1.3');
-    expect(screen.getAllByText(/answers · #/)[0].textContent).toMatch(/^you answers · #1 On rivers · beside 1\.2 · open /);
+    expect(rows[0].getAttribute('href')).toBe('#/work/task/1/act/1.2/q1');
+    expect(screen.getAllByText(/answers · #/)[0].textContent).toMatch(/^you answers · #1 On rivers · 1\.2\/q1 · open /);
     fireEvent.click(screen.getByRole('button', { name: 'Answered' }));
-    await waitFor(() => expect(queueActivities).toHaveBeenLastCalledWith({ type: 'question', task: undefined, who: 'anyone', view: ['done'] }));
+    await waitFor(() => expect(queueQuestions).toHaveBeenLastCalledWith({ answerer: null, task: undefined, status: ['answered'] }));
     expect(await screen.findByRole('link', { name: 'Keep the title?' })).toBeTruthy();
+  });
+
+  it('filters by open, answered, withdrawn and superseded, and never by skipped', async () => {
+    const queueQuestions = vi.fn(async (f?: { answerer?: string | null; task?: number | null; status?: string[] }) => questionsRead(questions)(f));
+    mount('#/work/questions?task=1', { queueQuestions });
+    const status = await screen.findByRole('group', { name: 'Status' });
+    expect(within(status).getAllByRole('button').map((b) => b.textContent)).toEqual(['Open', 'Answered', 'Withdrawn', 'Superseded']);
+    expect(screen.queryByRole('button', { name: /skipped/i })).toBeNull();
+    fireEvent.click(within(status).getByRole('button', { name: 'Withdrawn' }));
+    await waitFor(() => expect(queueQuestions).toHaveBeenLastCalledWith({ answerer: null, task: 1, status: ['withdrawn'] }));
+    const withdrawn = await screen.findByRole('link', { name: 'Move the essay to the house?' });
+    expect(withdrawn.getAttribute('href')).toBe('#/work/task/1/act/1.1/q2');
+    expect(screen.getByText(/· 1\.1\/q2 · withdrawn /)).toBeTruthy();
+    fireEvent.click(within(status).getByRole('button', { name: 'Superseded' }));
+    await waitFor(() => expect(queueQuestions).toHaveBeenLastCalledWith({ answerer: null, task: 1, status: ['superseded'] }));
+    expect(await screen.findByRole('link', { name: 'Two sections or three?' })).toBeTruthy();
   });
 });
 
