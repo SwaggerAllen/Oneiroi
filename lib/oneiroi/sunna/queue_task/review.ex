@@ -48,6 +48,7 @@ defmodule Oneiroi.Sunna.QueueTask.Review do
   alias Oneiroi.Sunna.QueueCommands, as: C
   alias Oneiroi.Sunna.QueueGraph, as: G
   alias Oneiroi.Sunna.QueueRules, as: R
+  alias Oneiroi.Sunna.QueueTask.Returns
 
   @outcomes ~w(approved changes declined)
 
@@ -91,7 +92,7 @@ defmodule Oneiroi.Sunna.QueueTask.Review do
   # review's destination (sunna#161), it can never settle, since a pull
   # request merges once: blocked, saying both branches.
   def execute(%{} = s, %C.SettleMerge{} = c) do
-    with {:ok, _task, act} <- activity(s, c.task, c.act),
+    with {:ok, task, act} <- activity(s, c.task, c.act),
          :ok <- platform_only(c.actor),
          :ok <- awaiting_merge(act) do
       cond do
@@ -110,10 +111,13 @@ defmodule Oneiroi.Sunna.QueueTask.Review do
           settled(s, c)
 
         true ->
-          blocked(
-            c,
-            "the pull request merged at #{short(c.sha)}, not at #{short(act.approved_pin)}, the revision approved; reopen the review to approve what merged, or skip it"
-          )
+          [
+            blocked(
+              c,
+              "the pull request merged at #{short(c.sha)}, not at #{short(act.approved_pin)}, the revision approved; reopen the review to approve what merged, or skip it"
+            )
+            | anomaly(s, task, act, c)
+          ]
       end
     end
   end
@@ -486,7 +490,7 @@ defmodule Oneiroi.Sunna.QueueTask.Review do
   end
 
   def apply(%{} = s, %E.ReviewDecided{outcome: "approved"} = e) do
-    s = put_act(s, e.act, status: "done", approved_pin: e.pin)
+    s = put_act(s, e.act, status: "done", approved_pin: e.pin, approved_base: e.base)
     Enum.reduce(List.wrap(e.skipped), s, &put_act(&2, &1, status: "skipped"))
   end
 
@@ -612,7 +616,8 @@ defmodule Oneiroi.Sunna.QueueTask.Review do
       withhold: c.withhold == true,
       returned: [],
       skipped: skipped,
-      note: c.note
+      note: c.note,
+      base: c.base
     }
 
     # A pull request's review with no merge step after it is the merge
@@ -896,6 +901,23 @@ defmodule Oneiroi.Sunna.QueueTask.Review do
         c,
         &apply/2
       )
+
+  # On the resolve-conflicts version the comparison at the merge is an
+  # audit (sunna#200): a merge at a head its approvals did not pin is an
+  # anomaly, and the witness is asked beside the merge's review.
+  defp anomaly(s, %{resolve_conflicts: true} = task, act, %{witness: witness} = c)
+       when is_binary(witness) do
+    [
+      Returns.ask(s, task, act.id, witness, c,
+        decision:
+          "#{act.artifact} merged at #{short(c.sha)}, not at #{short(act.approved_pin)}, the head its approvals pinned: the merge pass never merges another head, so it was merged by hand. Say what is to be done with what merged (sunna#200).",
+        lean:
+          "Unanswered, the review stays blocked on the anomaly; nothing is reverted by itself."
+      )
+    ]
+  end
+
+  defp anomaly(_s, _task, _act, _c), do: []
 
   defp blocked(c, reason),
     do: %E.ActivityBlocked{

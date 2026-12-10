@@ -23,6 +23,10 @@ defmodule OneiroiWeb.Routes.Sunna do
       {:witness, :post, "/household/queue/tasks", :QueueController, :open_task},
       {:witness, :post, "/household/queue/tasks/:number/drop", :QueueController, :drop},
       {:witness, :post, "/household/queue/tasks/:number/archive", :QueueController, :archive},
+      {:witness, :post, "/household/queue/tasks/:number/reset/template", :QueueController,
+       :reset_template},
+      {:witness, :post, "/household/queue/tasks/:number/reset/documents", :QueueController,
+       :reset_documents},
       # Questions (sunna#197): each its own object on its asking step.
       {:witness, :get, "/household/queue/questions", :QueueController, :questions},
       {:witness, :post, "/household/queue/tasks/:number/questions", :QueueController, :question},

@@ -1183,3 +1183,6 @@ The daemon's slots are its own count; the board is the platform's record of what
 
 ## #174
 The bell is read as "this needs you". A count of steps that cannot be acted on yet could not be brought to zero, and reviews in later layers rang it days early. The later group stays visible in Work's waiting view (sunna#191), where it is dated by what has to happen first.
+
+## #175
+The pass's safety rests on GitHub refusing a merge at a head other than the one named. Holding every write to staging, under the token that already merges into staging, keeps the platform's reach where it was, and an ordinary merge needs nothing from a customer's GitHub plan.

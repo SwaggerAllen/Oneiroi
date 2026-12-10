@@ -108,6 +108,15 @@ export interface QueueAsk {
 // No `route`: a question is routed by its own move (`routeQuestion`), and the activity route is refused (sunna#197).
 export type QueueMove = 'take' | 'finish' | 'skip' | 'block' | 'reopen' | 'own_layer' | 'hand_off' | 'fail' | 'assign' | 'decide' | 'runs_back' | 'attach_pr' | 'unwaive';
 
+// ---- Task #56 (sunna#198 to #207) ----
+// The task, its page, its merge pass and its resets are generated
+// (OneiroiWeb.QueueJSON); what is defined here is what a reset sends.
+
+/** A reset's body (sunna#205, #206): an optional reason, blank or absent for none, at most 4,000 characters. */
+export interface QueueResetBody {
+  reason?: string;
+}
+
 // ---- Succession (janus#3 to #5, screen:next-succession) ----
 // The succession's answers are generated (apsu#49, OneiroiWeb.SuccessionJSON);
 // these three stay by hand: a client-side union of bell kinds, the party

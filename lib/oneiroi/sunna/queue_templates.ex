@@ -29,9 +29,10 @@ defmodule Oneiroi.Sunna.QueueTemplates do
   """
   def starters do
     %{
-      # A behavior proposal, a decision transfer, a build and its release,
-      # in nine layers (sunna#150), every holder a role the task resolves
-      # as it opens.
+      # A behavior proposal, a decision transfer, a build, its conflicts
+      # resolved, and its release, in ten layers (sunna#150, #198), every
+      # holder a role the task resolves as it opens. The reviews after
+      # resolve-conflicts still throw back to the implement.
       "doc-to-pr" => %{
         title: "A behavior proposal, transferred, built and released",
         layers: [
@@ -98,6 +99,14 @@ defmodule Oneiroi.Sunna.QueueTemplates do
             %{
               name: "Implement with maintained docs",
               type: "implement",
+              role: "builder",
+              artifact: "pr"
+            }
+          ],
+          [
+            %{
+              name: "Resolve conflicts",
+              type: "resolve-conflicts",
               role: "builder",
               artifact: "pr"
             }

@@ -326,7 +326,11 @@ on the branch of the task it was found in, or is filed as a task of its
 own (sunna#156); it never gets a stray branch. Before every push, check
 the task's PR is still open and fetch `staging`, merging it in when it
 has moved. A merge of staging keeps the pull request's approvals
-(sunna#196); when it materially changes the implementation (a conflict
+(sunna#196; amended by sunna#200: on a task on
+doc-to-pr's resolve-conflicts version the carry stays, holding only for
+a clean merge of staging with checks green on the new head, and a pull
+request behind staging or in conflict is returned to the
+resolve-conflicts step, sunna#198 and #202); when it materially changes the implementation (a conflict
 resolved by rewriting reviewed code, or staging changing what the build
 relies on), raise a question beside the review or send the work back to
 review rather than push it in silently. A release merges staging's PR into `main` with a merge
@@ -351,7 +355,11 @@ open at a time (the witness, 2026-12-05).
 
 **Pull requests open ready for review, never as drafts** (the witness,
 2026-12-06). The platform merges a task's PR into `staging` once its
-gate holds (sunna#182), and GitHub merges no draft, so a draft holds
+gate holds (sunna#182; amended by sunna#199, #200 and brain#175: a task on doc-to-pr's resolve-conflicts version is merged by the
+merge pass instead, in the house queue's order, once it is eligible and
+its head contains staging's tip with checks green on it, with a merge commit at
+its approved head, GitHub refusing the merge if the head has moved; the pass runs while
+`SUNNA_AUTO_MERGE_STAGING` is on, as the gate does), and GitHub merges no draft, so a draft holds
 the PR by name until someone marks it ready by hand: `gh pr create`
 without `--draft`, and an agent briefed to open one is told the same.
 The review gate, not draft state, is what holds a PR back.

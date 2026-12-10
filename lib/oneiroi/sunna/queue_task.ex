@@ -63,6 +63,10 @@ defmodule Oneiroi.Sunna.QueueTask do
     naming a question is refused by name before any part decides it, and
     an old event naming an old question activity is folded onto its
     question before any part folds it (`Questions.before_fold/2`).
+  - `QueueTask.MergePass`: a pull request returned, held, its checks
+    re-run, its approvals lapsed (sunna#199 to #204);
+  - `QueueTask.Reset`: the task reset onto its template, or its
+    documents (sunna#205, #206).
 
   Each part names what it handles (`handles/0`, `folds/0`), and
   `QueueTask.Acts` and `QueueTask.Guards` are what they share. The parts
@@ -82,7 +86,9 @@ defmodule Oneiroi.Sunna.QueueTask do
   alias Oneiroi.Sunna.QueueTask.Documents
   alias Oneiroi.Sunna.QueueTask.Holders
   alias Oneiroi.Sunna.QueueTask.Layers
+  alias Oneiroi.Sunna.QueueTask.MergePass
   alias Oneiroi.Sunna.QueueTask.Questions
+  alias Oneiroi.Sunna.QueueTask.Reset
   alias Oneiroi.Sunna.QueueTask.Review
   alias Oneiroi.Sunna.QueueTask.Waits
   alias Oneiroi.Sunna.QueueTask.Work
@@ -91,7 +97,7 @@ defmodule Oneiroi.Sunna.QueueTask do
 
   # The parts, in no order that matters: each command and each event
   # belongs to exactly one (`test/oneiroi/sunna/queue_task_parts_test.exs`).
-  @parts [Work, Holders, Review, Layers, Documents, Closing, Waits, Questions]
+  @parts [Work, Holders, Review, Layers, Documents, Closing, Waits, Questions, MergePass, Reset]
 
   @doc "The parts the aggregate's clauses are split into (sunna#136)."
   @spec parts() :: [module()]
@@ -121,7 +127,8 @@ defmodule Oneiroi.Sunna.QueueTask do
         layers: layers,
         start_layer: c.start_layer || 0,
         links: List.wrap(c.links),
-        source: c.source
+        source: c.source,
+        template_version: c.template_version
       }
     end
   end
@@ -162,7 +169,17 @@ defmodule Oneiroi.Sunna.QueueTask do
       owner: e.owner,
       project: e.project,
       slug: e.slug,
-      next_k: Acts.next_k(layers)
+      next_k: Acts.next_k(layers),
+      template: e.template,
+      template_version: e.template_version,
+      # On a doc-to-pr version with resolve-conflicts (sunna#199 (b)):
+      # opened from a template whose copy holds the step.
+      resolve_conflicts: Acts.resolves_conflicts?(e.template, e.layers),
+      bounces: 0,
+      escalation: nil,
+      reruns: [],
+      held: nil,
+      removed: %{}
     }
 
     %{s | tasks: Map.put(s.tasks, e.number, task), acts: acts}

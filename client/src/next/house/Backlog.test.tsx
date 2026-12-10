@@ -9,7 +9,7 @@ import { Backlog } from './Backlog';
 // ordered with the backlog ui" — the backlog narrowed by person, never
 // Your move and later sections of their own.
 
-const task = (number: number, title: string): QueueTask => ({ number, project: 'p', slug: `t${number}`, title, outcome: '', owner: 'resident:l', index_doc: '', template: null, template_version: null, forked: false, links: [], status: 'open', open_layer: 0, opened_by: '', opened_at: '', completed_at: null, archived_at: null, note: null, closed: null, source_task: null, source_act: null });
+const task = (number: number, title: string): QueueTask => ({ number, project: 'p', slug: `t${number}`, title, outcome: '', owner: 'resident:l', index_doc: '', template: null, template_version: null, resolve_conflicts: false, bounces: 0, escalated: false, forked: false, links: [], status: 'open', open_layer: 0, opened_by: '', opened_at: '', completed_at: null, archived_at: null, note: null, closed: null, source_task: null, source_act: null });
 
 const card = (taskN: number, assignee: string, view: string, layer = 0) => ({ act: `${taskN}.${layer + 1}`, task: taskN, layer, name: `Step of ${taskN}`, type: 'draft', assignee, status: 'pending', view, gated: false, artifact: null, destination: null, action: null, optional: false, throwback: null, task_waits: [], explanation: null, taken_at: null, reason: null, pin: null, approved_pin: null }) as unknown as QueueCard;
 

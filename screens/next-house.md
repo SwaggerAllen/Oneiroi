@@ -486,6 +486,30 @@ it, straight to the list, unless the step back is already the list.
   into main" (sunna#161).
 - **Not built:** a migrated task's class as a choice rather than a note's
   words.
+- **Resolve conflicts, the merge pass and the reset buttons** (built,
+  sunna#198 to #207; task #56). A task on doc-to-pr's resolve-conflicts
+  version shows the resolve-conflicts step in its own layer between the
+  implement and the as-built and PR reviews. Beside it, the task page
+  shows the latest return or refusal: its reason, the head that lost
+  approval and the base it was approved on, the base it failed against,
+  the new head awaiting review once there is one, and the bounce count
+  (sunna#204), or a re-run of failed checks with its head and that it is
+  the head's one re-run (sunna#201); a pull request whose checks are
+  still running shows no return; an escalated pull request says so,
+  with the witness's question beside it, the one whose citation the
+  escalation names (sunna#203, #197). The as-built review and the PR review
+  after a return show the resolution range-diff, old base and approved
+  head against new base and head, as the main evidence (sunna#202), on
+  the task page and on the document screen a review is decided from. A
+  witness has **Update to current template** and **Reset documents** on
+  the task, each with an optional typed reason and no preview: the first
+  refused in the server's words naming the first fact that failed
+  (`T.3 approved`) once the task has started (sunna#205); the second
+  detaching the generated documents and rebuilding the task as not
+  started, cancelling a taken step and withdrawing an open question as
+  the platform (sunna#206, sunna#197's withdrawn). Each reset shows in the history as one event
+  listing what it cleared and detached; a cancelled step's former holder
+  is refused on it, naming the reset.
 - **Task threads under Work** (task #50's decision transfer, from
   `lily:design/work-page-task-threads.md@17bf3d4`; built in the client
   2026-12-08 on the build's shared contract with the server, each item

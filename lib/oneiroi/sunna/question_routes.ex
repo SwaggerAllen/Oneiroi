@@ -115,6 +115,58 @@ defmodule Oneiroi.Sunna.QuestionRoutes do
     end
   end
 
+  @doc """
+  Tells a step's former holder that a document reset cancelled it
+  (sunna#206): her Claude Code by letter, a resident by her chat's wake,
+  a witness by his bell; `{:ok, how}`.
+  """
+  @spec cancelled(String.t(), pos_integer(), String.t(), String.t() | nil, String.t() | nil) ::
+          {:ok, atom()} | {:error, term()}
+  def cancelled(household_id, task, act, holder, reason) do
+    text =
+      Prompt.render!("queue_reset_told", %{
+        what: "Step #{act}",
+        task: task,
+        title: title(household_id, task),
+        reason: reason_words(reason),
+        after:
+          "It is cancelled: it no longer waits on you, and a later move on #{act} is refused, naming the reset. Anything you wrote stays in your library; none of it is attached to the rebuilt task."
+      })
+
+    deliver(household_id, holder, text, %{kind: "cancelled", task: task, act: act})
+  end
+
+  @doc """
+  Tells a question's answerer that a document reset withdrew it
+  (sunna#206, as the platform: sunna#197): it no longer waits on them;
+  `{:ok, how}`.
+  """
+  @spec closed(String.t(), pos_integer(), String.t(), String.t() | nil, String.t() | nil) ::
+          {:ok, atom()} | {:error, term()}
+  def closed(household_id, task, act, answerer, reason) do
+    text =
+      Prompt.render!("queue_reset_told", %{
+        what: "Question #{act}",
+        task: task,
+        title: title(household_id, task),
+        reason: reason_words(reason),
+        after:
+          "The platform withdrew it: it no longer waits on you, and the asker's lean stands as the decision."
+      })
+
+    deliver(household_id, answerer, text, %{kind: "closed", task: task, act: act})
+  end
+
+  defp title(household_id, task) do
+    case QueueReads.task(household_id, task) do
+      %{task: %{title: title}} -> title
+      _none -> "a task"
+    end
+  end
+
+  defp reason_words(r) when is_binary(r) and r != "", do: " (#{r})"
+  defp reason_words(_none), do: ""
+
   # Her Claude Code: a letter from the house queue to its conversation, the
   # one most recently opened; with none, her chat's wake.
   defp deliver(household_id, holder, text, cause) do

@@ -49,6 +49,25 @@ defmodule Oneiroi.Brain.Pulls.GitHub do
   end
 
   @impl true
+  def compare_files(repo, base, head, token) do
+    path =
+      "/repos/#{repo}/compare/#{URI.encode(base, &URI.char_unreserved?/1)}...#{URI.encode(head, &URI.char_unreserved?/1)}"
+
+    with {:ok, %{} = c} <- get(path, [], token), do: {:ok, c["files"] || []}
+  end
+
+  @impl true
+  def runs(repo, head, token) do
+    with {:ok, %{"workflow_runs" => runs}} <-
+           get("/repos/#{repo}/actions/runs", [head_sha: head, per_page: @per_page], token),
+         do: {:ok, runs}
+  end
+
+  @impl true
+  def rerun_failed(repo, run, token),
+    do: write(:post, "/repos/#{repo}/actions/runs/#{run}/rerun-failed-jobs", %{}, token)
+
+  @impl true
   def merge(repo, number, sha, token),
     do:
       write(

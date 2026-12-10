@@ -15,6 +15,7 @@ defmodule Oneiroi.Sunna.QueueTask.Work do
 
   import Oneiroi.Sunna.QueueTask.Acts,
     only: [
+      absent: 2,
       activity: 3,
       claude_code_of: 1,
       close_waits: 2,
@@ -236,7 +237,8 @@ defmodule Oneiroi.Sunna.QueueTask.Work do
         act: c.act,
         pin: c.pin,
         result: c.promoted || c.result,
-        note: c.note && String.trim(c.note)
+        note: c.note && String.trim(c.note),
+        base: if(act.type == "resolve-conflicts", do: c.base)
       }
 
       completing(s, [done | repointed(s, task, act, c)], c, &apply/2)
@@ -301,6 +303,10 @@ defmodule Oneiroi.Sunna.QueueTask.Work do
 
       {nil, _act} ->
         {:error, Error.new(:sunna_queue_no_such_task, :sunna_queue_reopen_task_absent)}
+
+      # A step a reset removed is refused naming the reset (sunna#206).
+      {%{removed: %{^id => _words}} = task, _act} ->
+        {:error, absent(task, id)}
 
       _none ->
         {:error, Error.new(:sunna_queue_no_such_activity, :sunna_queue_reopen_act_absent)}

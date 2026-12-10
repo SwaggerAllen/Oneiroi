@@ -121,6 +121,23 @@ defmodule Oneiroi.Brain.QueueHeads do
   def base(_none), do: nil
 
   @doc """
+  The base a pull request's `head` was built on (sunna#200, #204), the
+  merge base of it and the pull request's base branch, recorded on an
+  approval and on resolve-conflicts' finish; nil where none can be read.
+  """
+  @spec built_on(String.t() | nil, String.t() | nil) :: String.t() | nil
+  def built_on(citation, head) when is_binary(citation) and is_binary(head) do
+    with [_all, repo, number] <- pull_of(citation),
+         {:ok, sha} when is_binary(sha) <- Pulls.merge_base(repo, number, head) do
+      sha
+    else
+      _cannot_read -> nil
+    end
+  end
+
+  def built_on(_citation, _head), do: nil
+
+  @doc """
   Whether `branch` of the repository a pull request's citation names
   contains `sha` (brain#164): `{:ok, boolean}`, or `:unknown`.
   """

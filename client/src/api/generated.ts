@@ -198,6 +198,8 @@ export interface DocumentContext {
   /** the document's key: its citation without the pin */
   citation: string;
   house: DocThreadSummary | null;
+  /** The open review's task's merge pass (sunna#202, #204), on doc-to-pr's resolve-conflicts version: its latest fact and the resolution's range-diff, the review's main evidence after a return; null otherwise. */
+  merge: { latest: QueueMergeFact | null; range_diff: QueueRangeDiff | null; } | null;
   mine: DocThreadSummary | null;
   resident_id: string | null;
   review: QueueCard | null;
@@ -1005,6 +1007,37 @@ export interface QueueMember {
   name: string;
 }
 
+/** A task's merge pass as its page reads it (sunna#201 to #204): the newest fact, shown beside resolve-conflicts, every fact oldest first, the bounce count, the escalation's open question and the resolution's range-diff. */
+export interface QueueMerge {
+  bounces: number;
+  escalated: boolean;
+  /** The escalation question's citation (`<step>/q<n>`, sunna#197) while it is open (sunna#203): asked of the witness beside resolve-conflicts; the question whose citation this is is the escalation. */
+  escalation: string | null;
+  facts: QueueMergeFact[];
+  latest: QueueMergeFact | null;
+  range_diff: QueueRangeDiff | null;
+}
+
+/** One return, refusal, re-run or lapse the merge pass wrote on the task (sunna#200, #201, #204); `words` is the server's line, shown as given. */
+export interface QueueMergeFact {
+  ahead: string | null;
+  approved_base: string | null;
+  approved_head: string | null;
+  at: string;
+  bounces: number | null;
+  escalated: boolean;
+  failed_base: string | null;
+  /** The head read; on a return the head that lost approval, on a lapse the new head. */
+  head: string | null;
+  kind: 'return' | 'refusal' | 'rerun' | 'lapsed';
+  new_base: string | null;
+  new_head: string | null;
+  pr: string | null;
+  reason: 'conflict' | 'failing_checks' | 'behind_staging' | 'head_mismatch' | 'checks_not_green' | 'blocked' | 'mergeability_pending' | 'mergeability_unresolved' | 'rerun';
+  runs: number[];
+  words: string | null;
+}
+
 /** The house queue's overview: whether it is paused, the members, the projects, the templates (and the starters the platform ships), and the tasks open first. */
 export interface QueueOverview {
   household_id: string;
@@ -1052,7 +1085,7 @@ export interface QueueQuestion {
   note: string | null;
   /** The task's owner when the answerer is someone else; null otherwise. */
   owner: string | null;
-  /** Its asking step was removed by a layer edit; it stays citable. */
+  /** Its asking step was removed by a layer edit or a reset (sunna#205, #206); it stays citable. */
   removed: boolean;
   /** Passed by its resident answerer to a witness (sunna#178): who passed it and her note. */
   routed: { from: string; note: string | null; } | null;
@@ -1099,7 +1132,7 @@ export interface QueueQuestionListed {
   open_for: number | null;
   /** The task's owner when the answerer is someone else; null otherwise. */
   owner: string | null;
-  /** Its asking step was removed by a layer edit; it stays citable. */
+  /** Its asking step was removed by a layer edit or a reset (sunna#205, #206); it stays citable. */
   removed: boolean;
   /** Passed by its resident answerer to a witness (sunna#178): who passed it and her note. */
   routed: { from: string; note: string | null; } | null;
@@ -1115,9 +1148,36 @@ export interface QueueQuestionListed {
   title: string;
 }
 
+/** The resolution's range-diff (sunna#202), a review's main evidence after a return whose approvals did not carry: the old base and approved head against the new base and head. */
+export interface QueueRangeDiff {
+  command: string;
+  new_base: string | null;
+  new_head: string;
+  old_base: string | null;
+  old_head: string | null;
+}
+
 /** Work's Records (client#35): each task's records by group, each led by its operative pin with its superseded pins beneath; `may_move` the caller's right to add, change and detach its documents (sunna#91). */
 export interface QueueRecords {
   tasks: ({ groups: ({ group: 'proposal' | 'review_evidence' | 'pr' | 'supporting'; records: ({ attached: boolean; key: string; matched_by: string[]; operative: { citation: string; pin: string | null; why: string; }; role: string | null; slot: string | null; superseded: ({ citation: string; pin: string; superseded_by: string; })[]; })[]; })[]; may_move: boolean; number: number; owner: string; title: string; })[];
+}
+
+/** One reset of the task by a witness (sunna#205, #206): the live record at the click, the template version before and after, and what it detached, cancelled and withdrew (each open question, by the platform: sunna#197). */
+export interface QueueReset {
+  actor_id: string | null;
+  actor_kind: string | null;
+  at: string;
+  cancelled: ({ act_id: string; holder: string | null; })[];
+  closed: ({ answerer: string | null; question: string; })[];
+  detached: string[];
+  kind: 'template' | 'documents';
+  reason: string | null;
+  record: ({ act_id: string; answer: string | null; artifact: string | null; assignee: string | null; decision: 'approved' | 'waived' | '' | null; name: string | null; pin: string | null; slot: string | null; status: string; type: string; })[];
+  removed: string[];
+  slots: Record<string, string>;
+  template: string | null;
+  version_after: number | null;
+  version_before: number | null;
 }
 
 /** One activity of a template's layers: a starter's as the platform ships it, a house template's as it was defined (each key present then). */
@@ -1137,11 +1197,15 @@ export interface QueueSpec {
 export interface QueueTask {
   /** Archived as made by mistake (sunna#120): out of every list, read still by its number. */
   archived_at: string | null;
+  /** Its returns for conflict or failing checks (sunna#203). */
+  bounces: number;
   /** A closed task's line (sunna#147), each note from its own event: `complete: every layer done or skipped`, `dropped: <note>`, `dropped at archiving: <note>`, each with ` · archived: <note>` when archived; null while open. */
   closed: string | null;
   completed_at: string | null;
   /** What it works on and what is attached (sunna#91): an unfilled slot has no citation. On the overview and its page; not on waiting's owned tasks. */
   documents?: QueueDocument[];
+  /** Its third return escalated it to the witness (sunna#203). */
+  escalated: boolean;
   /** Its layers edited since it opened: it runs its own copy of the template (sunna#90). */
   forked: boolean;
   index_doc: string | null;
@@ -1154,6 +1218,8 @@ export interface QueueTask {
   outcome: string;
   owner: string;
   project: string;
+  /** On a doc-to-pr version with resolve-conflicts, so its pull request is the merge pass's (sunna#198, #199). */
+  resolve_conflicts: boolean;
   slug: string;
   /** The activity it was found in (sunna#156), or null. */
   source_act: string | null;
@@ -1161,6 +1227,7 @@ export interface QueueTask {
   source_task: number | null;
   status: 'open' | 'complete' | 'dropped';
   template: string | null;
+  /** The version of its template it was opened from or reset onto, on its own record (sunna#90, #205). */
   template_version: number | null;
   title: string;
 }
@@ -1173,8 +1240,12 @@ export interface QueueTaskPage {
   frozen: { act: string; artifact: string | null; pin: string; } | null;
   history: ({ act_id: string | null; actor_id: string | null; actor_kind: string; at: string; note: string | null; outcome: string | null; pin: string | null; what: string; })[];
   layers: QueueActivity[][];
+  /** Its merge pass (sunna#201 to #204); null for a task not on doc-to-pr's resolve-conflicts version. */
+  merge: QueueMerge | null;
   /** Every question of the task (sunna#197), in asking order: each beside its asking step (`asks`), never a row in the layers. */
   questions: QueueQuestion[];
+  /** Its resets by a witness, oldest first (sunna#205, #206). */
+  resets: QueueReset[];
   /** Its decision transfer's successor documents (sunna#152): the transfer's finish note naming them and its pull request; null until the transfer is done. */
   successors: { act: string; note: string | null; pr: string | null; } | null;
   task: QueueTask;

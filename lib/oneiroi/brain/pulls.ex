@@ -43,6 +43,28 @@ defmodule Oneiroi.Brain.Pulls do
   @callback commits(repo :: String.t(), base :: String.t(), head :: String.t(), token :: term()) ::
               {:ok, [map()]} | {:error, term()}
 
+  # The files a comparison changes (sunna#200), GitHub's comparison's
+  # `files`, each with its `filename`, `status` and blob `sha`; at most
+  # GitHub's 300.
+  @callback compare_files(
+              repo :: String.t(),
+              base :: String.t(),
+              head :: String.t(),
+              token :: term()
+            ) ::
+              {:ok, [map()]} | {:error, term()}
+
+  # The Actions workflow runs of a head (brain#175), each with its `id`,
+  # `status` and `conclusion`.
+  @callback runs(repo :: String.t(), head :: String.t(), token :: term()) ::
+              {:ok, [map()]} | {:error, term()}
+
+  # The re-run of a workflow run's failed jobs (brain#175), a write with
+  # the witness's token alone, which needs write on the repository's
+  # Actions (gaia#24).
+  @callback rerun_failed(repo :: String.t(), run :: pos_integer(), token :: term()) ::
+              {:ok, map()} | {:error, term()}
+
   # The three writes (brain#169, #170), with the witness's token alone:
   # a merge with a merge commit at `sha`, GitHub refusing when the head
   # moved; a pull request opened; the open ones from `head` into `base`.
@@ -150,6 +172,26 @@ defmodule Oneiroi.Brain.Pulls do
   end
 
   @doc """
+  The base a pull request's head was built on (sunna#200, #204): the
+  merge base of `head` and the pull request's base branch, GitHub's
+  comparison's, in the platform's own repository; `:other` for another.
+  """
+  @spec merge_base(String.t(), term(), String.t(), term()) ::
+          {:ok, String.t() | nil} | :other | {:error, Error.t()}
+  def merge_base(repo, number, head, token \\ nil) do
+    if own?(repo) do
+      with {:ok, n} <- number(number),
+           {:ok, %{} = pr} <- fetch(:pull, [repo(), n], token),
+           base when is_binary(base) <- get_in(pr, ["base", "ref"]) || {:ok, nil},
+           {:ok, %{} = c} <- fetch(:compare, [repo(), base, head], token) do
+        {:ok, get_in(c, ["merge_base_commit", "sha"])}
+      end
+    else
+      :other
+    end
+  end
+
+  @doc """
   Whether `branch` contains commit `sha` in the platform's own repository
   (brain#164): `{:ok, boolean}`, `:other` for any other repository. A
   branch contains a commit it is identical to or ahead of.
@@ -189,6 +231,7 @@ defmodule Oneiroi.Brain.Pulls do
          head: head,
          base: get_in(pr, ["base", "ref"]),
          mergeable: pr["mergeable"],
+         mergeable_state: pr["mergeable_state"],
          checks: runs
        }}
     end
@@ -222,6 +265,109 @@ defmodule Oneiroi.Brain.Pulls do
        |> Enum.all?(&(length(&1["parents"] || []) > 1))}
     end
   end
+
+  @doc """
+  Whether `head` moved from `pin` by clean merges of `base` alone
+  (sunna#200): `pin` is in `head`'s history, and every commit `head` has
+  that `pin` had not is a merge of two parents, its first the pull
+  request's side and its second `base`'s, whose result is exactly the
+  automatic merge of its parents: what it changes against each parent is
+  what the other side changed since their merge base, file for file and
+  blob for blob, and no file was changed on both sides. A conflict
+  resolved, or any other change in a merge, is not clean; nor is a file
+  changed on both sides even when git merged it alone, nor a comparison
+  past GitHub's 300 files, so those go back to review.
+  """
+  @spec clean_merges_only?(String.t(), String.t(), String.t(), term()) ::
+          {:ok, boolean()} | {:error, Error.t()}
+  def clean_merges_only?(base, pin, head, token) do
+    with {:ok, %{} = c} <- call(:compare, [repo(), pin, head, token]),
+         true <- c["status"] in ["ahead", "identical"] || {:ok, false},
+         {:ok, now} <- call(:commits, [repo(), base, head, token]),
+         {:ok, then} <- call(:commits, [repo(), base, pin, token]) do
+      seen = MapSet.new(then, & &1["sha"])
+
+      now
+      |> Enum.reject(&MapSet.member?(seen, &1["sha"]))
+      |> Enum.reduce_while({:ok, true}, &all_clean(&1, &2, token))
+    end
+  end
+
+  defp all_clean(commit, ok, token) do
+    case clean_merge?(commit, token) do
+      {:ok, true} -> {:cont, ok}
+      other -> {:halt, other}
+    end
+  end
+
+  @most_files 300
+
+  defp clean_merge?(%{"sha" => m, "parents" => [%{"sha" => own}, %{"sha" => theirs}]}, token) do
+    # `a...b` is what b changed since the two parted: each side's own.
+    with {:ok, ours_side} <- files(theirs, own, token),
+         {:ok, their_side} <- files(own, theirs, token),
+         {:ok, against_own} <- files(own, m, token),
+         {:ok, against_theirs} <- files(theirs, m, token) do
+      {:ok,
+       Enum.all?([ours_side, their_side, against_own, against_theirs], &(&1 != :too_many)) and
+         MapSet.disjoint?(MapSet.new(Map.keys(ours_side)), MapSet.new(Map.keys(their_side))) and
+         against_own == their_side and against_theirs == ours_side}
+    end
+  end
+
+  defp clean_merge?(_not_a_merge, _token), do: {:ok, false}
+
+  # GitHub's comparison `a...b` is `b` against the merge base of the two:
+  # with `b` a descendant of `a` it is `b` against `a` itself. Each file
+  # by name, its status and blob.
+  defp files(a, b, token) do
+    with {:ok, list} <- call(:compare_files, [repo(), a, b, token]) do
+      if length(list) >= @most_files,
+        do: {:ok, :too_many},
+        else: {:ok, Map.new(list, &{&1["filename"], {&1["status"], &1["sha"]}})}
+    end
+  end
+
+  @doc """
+  Whether `head` contains `base`'s tip (sunna#201), read by the platform
+  itself: `{:ok, %{contains: boolean, tip: sha}}`, GitHub's comparison of
+  `base...head` behind by nothing.
+  """
+  @spec contains_tip(String.t(), String.t(), term()) :: {:ok, map()} | {:error, Error.t()}
+  def contains_tip(base, head, token) do
+    with {:ok, %{} = c} <- call(:compare, [repo(), base, head, token]) do
+      {:ok,
+       %{
+         contains: c["status"] in ["ahead", "identical"],
+         tip: get_in(c, ["base_commit", "sha"])
+       }}
+    end
+  end
+
+  @doc "A branch's tip in the platform's own repository (sunna#199), read by comparing it with itself."
+  @spec tip(String.t(), term()) :: {:ok, String.t() | nil} | {:error, Error.t()}
+  def tip(branch, token) do
+    with {:ok, %{} = c} <- call(:compare, [repo(), branch, branch, token]),
+         do: {:ok, get_in(c, ["base_commit", "sha"])}
+  end
+
+  @doc "The Actions runs of `head` that completed with a failure (brain#175), each its id."
+  @spec failed_runs(String.t(), term()) :: {:ok, [pos_integer()]} | {:error, Error.t()}
+  def failed_runs(head, token) do
+    with {:ok, runs} <- call(:runs, [repo(), head, token]) do
+      {:ok,
+       for(
+         r <- runs,
+         r["status"] == "completed",
+         r["conclusion"] in ~w(failure timed_out cancelled startup_failure),
+         do: r["id"]
+       )}
+    end
+  end
+
+  @doc "Re-runs a workflow run's failed jobs (brain#175), with the witness's token."
+  @spec rerun_failed(pos_integer(), term()) :: {:ok, map()} | {:error, Error.t()}
+  def rerun_failed(run, token), do: call(:rerun_failed, [repo(), run, token])
 
   @doc "How many commits `head` is ahead of `base` in the platform's own repository (brain#170)."
   @spec ahead_by(String.t(), String.t(), term()) :: {:ok, non_neg_integer()} | {:error, Error.t()}

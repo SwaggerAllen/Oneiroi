@@ -27,7 +27,7 @@ defmodule OneiroiWeb.DocumentContextJSON do
         "Around one document (seshat#109, sunna#91): its thread in her own threads (mine) and in the house, the tasks it belongs to, and the review of it open for the caller.",
       type: :object,
       additionalProperties: false,
-      required: ~w(citation revision resident_id mine house threads tasks review)a,
+      required: ~w(citation revision resident_id mine house threads tasks review merge)a,
       properties: %{
         citation: %Schema{
           type: :string,
@@ -49,7 +49,19 @@ defmodule OneiroiWeb.DocumentContextJSON do
             "every thread on it in the house (seshat#129): the house document thread and each task's work document thread"
         },
         tasks: %Schema{type: :array, items: ref("QueueTaskRef")},
-        review: nullable_ref("QueueCard")
+        review: nullable_ref("QueueCard"),
+        merge: %Schema{
+          type: :object,
+          nullable: true,
+          additionalProperties: false,
+          required: [:latest, :range_diff],
+          description:
+            "The open review's task's merge pass (sunna#202, #204), on doc-to-pr's resolve-conflicts version: its latest fact and the resolution's range-diff, the review's main evidence after a return; null otherwise.",
+          properties: %{
+            latest: nullable_ref("QueueMergeFact"),
+            range_diff: nullable_ref("QueueRangeDiff")
+          }
+        }
       }
     }
   end

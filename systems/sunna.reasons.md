@@ -983,3 +983,33 @@ As #182 stood, no decision transfer's pull request could ever merge: its only re
 
 ## #197
 A question made an activity looked like work and was handled as work. Task #50 showed all three costs: 50.14, answered in another note, could only be closed by the move for abandoned work and read as skipped; 50.15 to 50.19 used five step numbers for five questions; and a question sat in the list of what gates the next layer though it gated nothing of its asking step, so the list could only be read by knowing the rule. The settling thread (house/strut:thread/2026-12-09-should-questions-be-activities) put a question's home at the step whose work consumes its answer, never the task, since documents freeze at pins and the layer that asked decides who uses the answer; the task is a container. The answer gets its own move because a finish is the move for work, and a cutover kept for later is a cutover forgotten (the witness at 54.4). The lean is required because it is what the decision will be if nobody answers, which is the default a reader of the record needs; nothing writes the lean in as an answer, because an answer nobody gave is a false record, so a withdrawal is the only way the lean becomes the decision, and says so. The step's close waits because an approval is what freezes a document (#152): with only the layer held, a reviewer could ask and approve in one run and the spec would freeze past the question. Its work never waits, because the queue's waiting is a task's and a block is a stuck step's (#144), and the step is not stuck. Send-back leaves a question alone by construction once it is not an activity, which is #195's outcome without its exception; #195 was built first as an interim fix so that answers were not lost while this was built (the witness, U5 at 54.4). Migration reads the record and never writes into it, so a skipped question stays what it was, withdrawn with its note, and old ids resolve forever so no citation in a note breaks.
+
+## #198
+An approved pull request waited on a merge with no step set up to fix it when a pull request merged ahead of it left it conflicted. A step that always opens, and that its holder finishes unchanged when there is nothing to fix, needs no platform condition to decide whether it runs, which is far simpler to keep than a conditional skip, and it puts the fix with the Claude Code that wrote the code.
+
+## #199
+Merging by hand, or by a gate checked one pull request at a time, left the second of two overlapping pull requests conflicted without anything saying so. A pass that walks every eligible pull request in the house's order, merges what can merge now, and returns what a merge ahead broke, keeps that visible; its durable flag and marker mean no merge, by hand or by the pass, is ever missed. It uses GitHub's ordinary merge so the feature needs no plan feature of a customer's repository. With no merge queue, nothing tests the state a merge will become, so a pull request must already contain staging's tip and be green on that exact head; being behind is not the builder's fault, so its return counts no bounce. Eligibility leaves out mergeability, checks and staging's tip on purpose: a pull request failing or behind must still be walked, or its return could never be made.
+
+## #200
+A resolved conflict makes a new head nobody approved, and nothing stopped an approval of the old head being read as approval of the new one. Approvals are proven by the queue's identity fields, never by timestamps; checking the head before the merge, and naming that head in the merge so GitHub refuses any other, keeps the proof up to the merge itself, so the after-merge comparison is only an audit. A clean merge of staging, green on the new head, changes nothing that was reviewed, so the approval carries as sunna#196 already lets it; anything else, a conflict resolved in code included, is an edit and goes back to review.
+
+## #201
+Not every refusal to merge is a conflict: protection, checks still running and mergeability not yet computed would each send work back for nothing if read as one, and a refusal that set the dirty flag would spin the pass against itself. Returning only on the two positive reports, and retrying everything else by its kind, keeps the builder's work for real conflicts and real failures.
+
+## #202
+By the time a pull request is returned its reviews have been decided, so the reopen (sunna#132) is refused; the return needs a move of its own that the platform alone makes, and that leaves the reopen as it is. The reviewers judge the whole new head, with the range-diff as narrow evidence of what the resolution changed.
+
+## #203
+A pull request that keeps conflicting is a sign of something a retry will not fix, and an unbounded loop of returns spends the builder's and the reviewers' time. The third return goes to the witness, whose answer alone releases it.
+
+## #204
+Why a pull request came back, which head lost approval and which head waits are facts the reviewers and the witness need. Kept in the queue, they are proven by its identity fields; kept in labels, they would be a second, unproven record.
+
+## #205
+Many tasks ran on older doc-to-pr versions, and bringing one up to date meant handwork with no record of what was undone. A reset is safe only on a task that has not started, so the check is made on the live record at the click, and a taken step or an open question counts as started.
+
+## #206
+A task that has started can only reach the current flow by setting its generated work aside. Everything is kept, nothing is deleted, active work is cancelled openly so no holder loses a step without being told, and the reset event is the inventory a later reader rebuilds from.
+
+## #207
+Two flows running side by side over the same pull requests would leave some tasks half in each. Keeping the old version's open pull requests out of the pass, handling them by hand from one written list, and resetting the rest accounts for every task once.

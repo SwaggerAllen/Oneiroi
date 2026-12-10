@@ -48,7 +48,8 @@ defmodule Oneiroi.Sunna.QueueCommands do
         :start_layer,
         :links,
         :builders,
-        :source
+        :source,
+        :template_version
       ],
       bounds: [slug: 64, title: 200, template: 64]
   end
@@ -136,7 +137,7 @@ defmodule Oneiroi.Sunna.QueueCommands do
   # the same document are repointed (sunna#133).
   defmodule FinishActivity do
     use Oneiroi.Command,
-      fields: [:id, :task, :act, :pin, :head, :result, :note, :promoted, :cited]
+      fields: [:id, :task, :act, :pin, :head, :result, :note, :promoted, :cited, :base]
   end
 
   defmodule SkipActivity do
@@ -185,8 +186,11 @@ defmodule Oneiroi.Sunna.QueueCommands do
   # The platform saw the pull request a review approved merged (sunna#118):
   # `sha` the head it merged at, `base` the branch it merged into
   # (sunna#161), nil when it could not be read.
+  # `witness` the household's first witness, asked beside the review when
+  # a task on the resolve-conflicts version merged at a head its
+  # approvals did not pin (sunna#200).
   defmodule SettleMerge do
-    use Oneiroi.Command, fields: [:id, :task, :act, :sha, :base]
+    use Oneiroi.Command, fields: [:id, :task, :act, :sha, :base, :witness]
   end
 
   # The platform merged a task's pull request into staging (sunna#182):
@@ -199,6 +203,46 @@ defmodule Oneiroi.Sunna.QueueCommands do
   # `line` its words.
   defmodule HoldAutoMerge do
     use Oneiroi.Command, fields: [:id, :task, :act, :kind, :line]
+  end
+
+  # ---- the merge pass (sunna#199 to #204), the platform's alone ----
+
+  # A return (sunna#202): `act` the merge's review; `reason` conflict,
+  # failing_checks or behind_staging; `head` the head read, `failed_base`
+  # staging's tip, `ahead` the pull request merged ahead, when known;
+  # `witness` the household's first witness, asked on the third return
+  # (sunna#203).
+  defmodule ReturnPr do
+    use Oneiroi.Command,
+      fields: [:id, :task, :act, :reason, :head, :failed_base, :ahead, :witness]
+  end
+
+  # A refusal that is not a return (sunna#201, #204).
+  defmodule HoldMergePass do
+    use Oneiroi.Command,
+      fields: [:id, :task, :act, :reason, :head, :failed_base, :words]
+  end
+
+  # A head's one re-run of its failed Actions jobs (sunna#201).
+  defmodule RecordRerun do
+    use Oneiroi.Command, fields: [:id, :task, :act, :head, :runs]
+  end
+
+  # The reviews' approvals lapsed on a head moved by more than a clean
+  # merge of staging (sunna#200).
+  defmodule LapseApprovals do
+    use Oneiroi.Command, fields: [:id, :task, :act, :head]
+  end
+
+  # ---- the reset buttons (sunna#205, #206), a witness's ----
+
+  # `kind` template or documents; `layers` the template's current
+  # layers resolved for the task (a template reset), `version` its
+  # current version; `documents` the task's attached documents as the
+  # caller read them, `%{citation, role}`; `reason` optional.
+  defmodule ResetTask do
+    use Oneiroi.Command,
+      fields: [:id, :task, :kind, :layers, :version, :documents, :reason, :builders]
   end
 
   defmodule FailActivity do
@@ -217,7 +261,18 @@ defmodule Oneiroi.Sunna.QueueCommands do
   # the reviewer's later reviews on the task (sunna#181).
   defmodule DecideReview do
     use Oneiroi.Command,
-      fields: [:id, :task, :act, :outcome, :pin, :head, :return_to, :withhold, :waive_rest],
+      fields: [
+        :id,
+        :task,
+        :act,
+        :outcome,
+        :pin,
+        :head,
+        :return_to,
+        :withhold,
+        :waive_rest,
+        :base
+      ],
       decision: true,
       bounds: [outcome: 16]
   end

@@ -57,6 +57,7 @@ defmodule Oneiroi.Sunna.QueueTask.Questions do
   alias Oneiroi.Sunna.QueueCommands, as: C
   alias Oneiroi.Sunna.QueueGraph, as: G
   alias Oneiroi.Sunna.QueueRules, as: R
+  alias Oneiroi.Sunna.QueueTask.Returns
 
   @doc "The commands this part decides."
   @spec handles() :: [module()]
@@ -190,7 +191,7 @@ defmodule Oneiroi.Sunna.QueueTask.Questions do
         answer: String.trim(c.answer)
       }
 
-      completing(s, [answered], c, &apply/2)
+      completing(s, [answered | released(s, q, c)], c, &apply/2)
     end
   end
 
@@ -242,6 +243,21 @@ defmodule Oneiroi.Sunna.QueueTask.Questions do
     end
   end
 
+  # The witness's answer to an escalation releases it for another try
+  # (sunna#203): the count reset, and a return to resolve-conflicts made
+  # by his answer (sunna#202). Withdrawn, it stays his to handle by hand.
+  defp released(s, q, c) do
+    task = s.tasks[c.task]
+
+    with %{question: citation} = esc when citation == q.citation <- Map.get(task, :escalation),
+         %{} = review <- s.acts[esc.act],
+         %{} = rc <- Returns.resolve_step(s, task, review) do
+      Returns.events(s, task, review, rc, Map.put(esc, :witness, nil), c, true)
+    else
+      _not_one -> []
+    end
+  end
+
   # ---- apply ----
 
   # A question asked as an activity, before sunna#197: the question on its
@@ -290,6 +306,9 @@ defmodule Oneiroi.Sunna.QueueTask.Questions do
       q -> s |> set_question(q.citation, status: "answered") |> refresh(e.task)
     end
   end
+
+  # A release of an escalation, made with the answer (sunna#203).
+  def apply(%{} = s, %E.PrReturned{} = e), do: Returns.fold(s, e)
 
   def apply(%{} = s, %E.QuestionWithdrawn{} = e),
     do: s |> set_question(e.question, status: "withdrawn") |> refresh(e.task)

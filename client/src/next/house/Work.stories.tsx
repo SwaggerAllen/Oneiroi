@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { env, HOUSE } from '../../stories/env';
 import { PENDING, fail } from '../../stories/mockApi';
-import { householdRunsSet, oldServer, overview, pausedHere, queueApi, records, taskPageQuestions, taskPageRunning, twoRuns } from './storyData';
+import { escalatedTaskPage, householdRunsSet, oldServer, overview, pausedHere, prReviewDocContext, queueApi, rangeDiffTaskPage, records, resetTaskPage, resolveTaskPage, taskPageQuestions, taskPageRunning, twoRuns } from './storyData';
 import { HouseWork } from './Work';
 
 // Work, the house queue (#/work/…, client#30): each page is a path under
@@ -50,6 +50,19 @@ export const ATaskTwoRunsLive: Story = { parameters: at('task/1', { ...queueApi,
 export const ATaskItsRunPausedStale: Story = { parameters: at('task/1', { ...queueApi, queueTask: taskPageRunning, work: pausedHere }) };
 // A server from before task 27: its one run from `running_*`.
 export const ATaskOldServer: Story = { parameters: at('task/1', { ...queueApi, queueTask: taskPageRunning, work: oldServer }) };
+
+// Resolve conflicts, the merge pass and the reset buttons (task #56: sunna#198 to #207).
+const t56 = (page: typeof resolveTaskPage, extra = {}) => ({ ...queueApi, queueTask: page, ...extra });
+export const ATaskInTheMergePass: Story = { parameters: at('task/1', t56(resolveTaskPage)) };
+export const ResolveConflicts: Story = { parameters: at('task/1/act/1.2', t56(resolveTaskPage)) };
+export const AReviewByTheRangeDiff: Story = { parameters: at('task/1/act/1.4', t56(rangeDiffTaskPage)) };
+export const ATaskEscalated: Story = { parameters: at('task/1', t56(escalatedTaskPage)) };
+export const ATaskAfterADocumentReset: Story = { parameters: at('task/1', t56(resetTaskPage)) };
+export const AQuestionTheResetWithdrew: Story = { parameters: at('task/1/act/1.2/q1', t56(resetTaskPage)) };
+export const ThePrReviewOnTheDocumentScreen: Story = { parameters: at('doc/github:pr/236', t56(rangeDiffTaskPage, { documentContext: prReviewDocContext })) };
+export const ACancelledStep: Story = { parameters: at('task/1/act/1.2', t56(resetTaskPage)) };
+export const ATaskResetRefused: Story = { parameters: at('task/1', t56(resolveTaskPage, { queueResetTemplate: fail(422, '1.1 done: the task has started, so it is not reset onto the current template.') })) };
+export const ATaskResetAsAResident: Story = { parameters: at('task/1', t56(resolveTaskPage, { queue: { ...overview, me: 'resident:r1' } })) };
 
 // Work's tabs (client#33 to #35): each a page under Work with its filters in the query.
 export const Chat: Story = { parameters: at('chat') };

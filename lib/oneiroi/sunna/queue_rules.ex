@@ -238,18 +238,21 @@ defmodule Oneiroi.Sunna.QueueRules do
     end
   end
 
+  # Resolve-conflicts is the builder's as the implement is (sunna#198).
+  @built ~w(implement resolve-conflicts)
+
   @doc """
   Who builds (sunna#117; the witness, 2026-11-27: "implementation
   tickets should only be assignable to residents with a coding agent
   attached"): an implement is held by a resident's Claude Code, or by
   nobody yet; and a Claude Code is one its resident has attached
   (`builders`, the residents with a Claude Code conversation, read by
-  the caller).
+  the caller). Resolve-conflicts is held as the implement is (sunna#198).
   """
   def builder_ok?(type, assignee, builders) do
     case Assignee.parse(assignee) do
       {:ok, %Assignee{kind: :claude_code, id: id}} -> id in List.wrap(builders)
-      _other -> type != "implement" or is_nil(assignee) or Assignee.unknown?(assignee)
+      _other -> type not in @built or is_nil(assignee) or Assignee.unknown?(assignee)
     end
   end
 

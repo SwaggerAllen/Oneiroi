@@ -8,8 +8,9 @@ import { Markdown } from '../chat/Markdown';
 import { DOC_CONTEXT } from '../live/notices';
 import * as css from '../settings/settings.css';
 import { HOUSE, thread as houseThreadKey, when } from './keys';
-import { actName, heldByQuestions, mergeGate, mergeWait, openQuestionsOn, pinOf, placeOf, postKind, returnTargets, roleChoices, unpinned, wantsPr, withMd, workLayers, type Names, type Place } from './queueText';
+import { actName, heldByQuestions, isPrCitation, mergeGate, mergeWait, openQuestionsOn, pinOf, placeOf, postKind, returnTargets, roleChoices, unpinned, wantsPr, withMd, workLayers, type Names, type Place } from './queueText';
 import { AttachPr, MergeWaiting } from './AttachPr';
+import { MergeFact, RangeDiff } from './MergePass';
 import * as w from './work.css';
 import { useHouseLive, useWorkNav, workHref, workPath } from './workRoutes';
 import { WorkBack } from './WorkBack';
@@ -339,6 +340,13 @@ function ReviewControls({ context, overview }: { context: DocumentContext; overv
             ? 'The revision shown here could not be read, so it cannot be approved from this screen; ask for changes or decline, or try again.'
             : null}
       </span>
+      {/* A review of the pull request after resolve-conflicts (sunna#202, #204): the merge pass's latest fact, and the range-diff as the main evidence after a return. */}
+      {context.merge && isPrCitation(r.artifact) && (
+        <>
+          {context.merge.latest && <MergeFact f={context.merge.latest} />}
+          {context.merge.range_diff && <RangeDiff diff={context.merge.range_diff} />}
+        </>
+      )}
       {waiting && <MergeWaiting task={r.task} a={{ ...r, act_id: r.act }} names={names} />}
       {noPr && (
         <>

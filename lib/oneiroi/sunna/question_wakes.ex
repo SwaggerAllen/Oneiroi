@@ -5,7 +5,9 @@ defmodule Oneiroi.Sunna.QuestionWakes do
   `QuestionAnswered` to carry the answer to the asking step's holder
   (`QuestionRoutes`), once per question and direction. A question its
   resident answerer passed to a witness (`QuestionRouted`, sunna#178)
-  wakes him exactly as one asked of him does.
+  wakes him exactly as one asked of him does. A document reset's cancelled
+  step tells its holder, and its question withdrawn its answerer
+  (`StepCancelled`, the reset's `TaskReset`, sunna#206).
 
   Eventual, from the log's current end (conventions §16, apsu#39): new to
   a long-lived log, it holds no dispatch and replays nothing; no question
@@ -34,7 +36,45 @@ defmodule Oneiroi.Sunna.QuestionWakes do
     do: enqueue("answered", e, e.question || e.act)
 
   def handle(%E.QuestionRouted{} = e, _metadata), do: enqueue("routed", e, e.question || e.act)
+
+  # A document reset's cancelled step and its questions withdrawn
+  # (sunna#206): the holder and each answerer told, read off the events,
+  # since the reset removes the step from the task.
+  def handle(%E.StepCancelled{} = e, _metadata),
+    do: told("cancelled", e, e.act, e.holder, e.reason)
+
+  def handle(%E.TaskReset{kind: "documents"} = e, _metadata) do
+    for %{} = q <- List.wrap(e.closed) do
+      told("closed", e, get(q, :question), get(q, :answerer), e.reason)
+    end
+
+    :ok
+  end
+
   def handle(_event, _metadata), do: :ok
+
+  defp get(map, key), do: Map.get(map, key) || Map.get(map, to_string(key))
+
+  defp told(direction, e, act, holder, reason) do
+    Jobs.enqueue(
+      QuestionWorker,
+      %{
+        "direction" => direction,
+        "household_id" => e.id,
+        "task" => e.task,
+        "act" => act,
+        "holder" => holder,
+        "reason" => reason
+      },
+      unique: [
+        period: :infinity,
+        keys: [:direction, :household_id, :act],
+        states: [:available, :scheduled, :executing, :retryable, :completed]
+      ]
+    )
+
+    :ok
+  end
 
   # `act` the question's citation (an old job's, its alias, which reads
   # the same): once per question and direction, so a send-back, which

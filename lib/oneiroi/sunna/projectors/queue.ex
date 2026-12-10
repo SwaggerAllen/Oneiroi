@@ -131,6 +131,7 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
         links: List.wrap(e.links),
         source_task: source(e, :task),
         source_act: source(e, :act),
+        resolve_conflicts: resolves_conflicts?(e.template, e.layers),
         status: "open",
         opened_by: who(e.actor),
         opened_at: e.at
@@ -143,15 +144,10 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
       conflict_target: [:household_id, :act_id]
     )
     |> Multi.run(:template_version, fn repo, _ ->
-      version =
-        e.template &&
-          repo.one(
-            # oneiroi:allow projector_scope: the household's id is unique across the store, and every row is within it
-            from(t in S.Template,
-              where: t.household_id == ^e.id and t.name == ^e.template,
-              select: t.version
-            )
-          )
+      # The version on the event's own record (sunna#90, #205); an event
+      # from before it carried none reads the template's version as it
+      # opened, as it always did.
+      version = e.template_version || (e.template && template_version(repo, e))
 
       {:ok,
        repo.update_all(
@@ -203,6 +199,7 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
         note: e.note
       )
       |> history(e, e.act, "done", nil, e.pin, e.note)
+      |> new_head(e)
       |> refresh(e.id, e.task, e.at)
     end)
   end)
@@ -442,7 +439,13 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
     skipped = List.wrap(e.skipped)
 
     multi
-    |> act(e, status: "done", approved_pin: e.pin, pin: e.pin, note: e.note)
+    |> act(e,
+      status: "done",
+      approved_pin: e.pin,
+      approved_base: e.base,
+      pin: e.pin,
+      note: e.note
+    )
     |> history(e, e.act, "decided", "approved", e.pin, e.note)
     |> Multi.update_all(
       :skipped,
@@ -460,6 +463,7 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
     |> act(e,
       status: "pending",
       approved_pin: nil,
+      approved_base: nil,
       pin: nil,
       awaiting_merge: false,
       waived_by: nil,
@@ -1001,6 +1005,326 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
   fold(%E.HouseholdRunsSet{} = e, _metadata, fn multi ->
     state(multi, e.id, work_runs: e.runs)
   end)
+
+  # ---- the merge pass (sunna#199 to #204) ----
+
+  # A return (sunna#202): resolve-conflicts open again, the reviews after
+  # it back to waiting with their approvals cleared (not for a head behind
+  # staging, whose approvals stand for the carry, sunna#200), the count,
+  # and the escalation (sunna#203); the fact, with its history line.
+  fold(%E.PrReturned{} = e, _metadata, fn multi ->
+    returned = List.wrap(e.returned)
+    cleared = List.wrap(e.cleared)
+
+    multi
+    |> then(fn multi ->
+      if is_binary(e.reopened),
+        do:
+          act(multi, %{e | act: e.reopened},
+            status: "pending",
+            waits_on: nil,
+            reason: nil,
+            handed_off: false,
+            note: e.words
+          ),
+        else: multi
+    end)
+    |> Multi.update_all(
+      :pr_returned,
+      # oneiroi:allow projector_scope: the household's id is unique across the store, and every row is within it
+      from(a in S.Activity, where: a.household_id == ^e.id and a.act_id in ^returned),
+      set: [
+        status: "pending",
+        waits_on: nil,
+        reason: nil,
+        handed_off: false,
+        awaiting_merge: false,
+        awaiting_release: false,
+        note: e.words,
+        updated_at: e.at
+      ]
+    )
+    |> Multi.update_all(
+      :pr_cleared,
+      # oneiroi:allow projector_scope: the household's id is unique across the store, and every row is within it
+      from(a in S.Activity, where: a.household_id == ^e.id and a.act_id in ^cleared),
+      set: [approved_pin: nil, approved_base: nil, pin: nil, waived_by: nil, waived_from: nil]
+    )
+    |> Multi.update_all(
+      :pr_bounces,
+      # oneiroi:allow projector_scope: the household's id is unique across the store, and every row is within it
+      from(t in S.Task, where: t.household_id == ^e.id and t.number == ^e.task),
+      set: [
+        bounces: e.bounces || 0,
+        escalated: e.escalated == true,
+        escalation_act: if(e.escalated == true, do: e.question)
+      ]
+    )
+    |> fact(e, "return", e.reason, e.act, %{
+      pr: e.pr,
+      head: e.head,
+      approved_head: e.head,
+      approved_base: e.approved_base,
+      failed_base: e.failed_base,
+      ahead: e.ahead,
+      bounces: e.bounces,
+      escalated: e.escalated == true,
+      carried: e.reason == "behind_staging",
+      words: e.words
+    })
+    |> history(
+      e,
+      e.reopened || e.act,
+      if(e.escalated == true, do: "escalated", else: "returned"),
+      e.reason,
+      e.head,
+      e.words
+    )
+    |> refresh(e.id, e.task, e.at)
+  end)
+
+  fold(%E.MergePassHeld{} = e, _metadata, fn multi ->
+    multi
+    |> fact(e, "refusal", e.reason, e.act, %{
+      pr: e.pr,
+      head: e.head,
+      approved_head: e.approved_head,
+      approved_base: e.approved_base,
+      failed_base: e.failed_base,
+      words: e.words
+    })
+    |> history(e, e.act, "merge refused", e.reason, e.head, e.words)
+  end)
+
+  fold(%E.ChecksRerun{} = e, _metadata, fn multi ->
+    multi
+    |> fact(e, "rerun", "rerun", e.act, %{
+      pr: e.pr,
+      head: e.head,
+      runs: List.wrap(e.runs),
+      words: e.words
+    })
+    |> history(e, e.act, "checks re-run", nil, e.head, e.words)
+  end)
+
+  # A head moved by more than a clean merge of staging (sunna#200): the
+  # reviews open again on it.
+  fold(%E.ApprovalsLapsed{} = e, _metadata, fn multi ->
+    acts = List.wrap(e.acts)
+
+    multi
+    |> Multi.update_all(
+      :lapsed,
+      # oneiroi:allow projector_scope: the household's id is unique across the store, and every row is within it
+      from(a in S.Activity, where: a.household_id == ^e.id and a.act_id in ^acts),
+      set: [
+        status: "pending",
+        approved_pin: nil,
+        approved_base: nil,
+        pin: nil,
+        awaiting_merge: false,
+        note: e.words,
+        updated_at: e.at
+      ]
+    )
+    |> fact(e, "lapsed", "head_mismatch", e.act, %{
+      pr: e.pr,
+      head: e.head,
+      approved_head: e.pin,
+      acts: acts,
+      words: e.words
+    })
+    |> history(e, e.act, "approvals lapsed", nil, e.head, e.words)
+    |> refresh(e.id, e.task, e.at)
+  end)
+
+  # ---- the reset buttons (sunna#205, #206) ----
+
+  fold(%E.StepCancelled{} = e, _metadata, fn multi ->
+    history(
+      multi,
+      e,
+      e.act,
+      "cancelled",
+      e.holder,
+      nil,
+      "Cancelled by the document reset#{reason_words(e.reason)}; #{e.holder} is told."
+    )
+  end)
+
+  # The live record rebuilt (sunna#205, #206): every activity row of the
+  # task replaced by the rebuilt layers, the task's version, counts and
+  # escalation reset, and the inventory kept as a fact.
+  fold(%E.TaskReset{} = e, _metadata, fn multi ->
+    rows =
+      for {layer, i} <- Enum.with_index(e.layers),
+          {spec, j} <- Enum.with_index(layer) do
+        %{
+          household_id: e.id,
+          act_id: Queue.get(spec, :id),
+          task: e.task,
+          layer: i,
+          position: j,
+          name: Queue.get(spec, :name),
+          slot: Queue.get(spec, :slot),
+          type: Queue.get(spec, :type),
+          assignee: Queue.get(spec, :assignee),
+          status: "pending",
+          view: "waiting",
+          artifact: Queue.get(spec, :artifact),
+          destination: Queue.get(spec, :destination),
+          action: Queue.get(spec, :action),
+          optional: Queue.get(spec, :optional) == true,
+          throwback: Queue.get(spec, :throwback),
+          imported: false,
+          updated_at: e.at
+        }
+      end
+
+    task_set =
+      [
+        template_version: e.version_after,
+        resolve_conflicts: resolves_conflicts?(e.template, e.layers),
+        bounces: 0,
+        escalated: false,
+        escalation_act: nil
+      ] ++ if(e.kind == "template", do: [forked: false], else: [])
+
+    multi
+    |> Multi.delete_all(
+      :reset_acts,
+      # oneiroi:allow projector_scope: the household's id is unique across the store, and every row is within it
+      from(a in S.Activity, where: a.household_id == ^e.id and a.task == ^e.task)
+    )
+    |> Multi.insert_all(:reset_rows, S.Activity, rows)
+    # The old steps' questions stay citable, marked removed (sunna#197).
+    |> Multi.update_all(
+      :reset_questions,
+      # oneiroi:allow projector_scope: the household's id is unique across the store, and every row is within it
+      from(q in S.Question,
+        where: q.household_id == ^e.id and q.task == ^e.task and q.asks in ^List.wrap(e.removed)
+      ),
+      set: [removed: true]
+    )
+    |> Multi.update_all(
+      :reset_task,
+      # oneiroi:allow projector_scope: the household's id is unique across the store, and every row is within it
+      from(t in S.Task, where: t.household_id == ^e.id and t.number == ^e.task),
+      set: task_set
+    )
+    |> fact(e, "reset", e.kind, nil, %{
+      kind: e.kind,
+      template: e.template,
+      reason: e.reason,
+      version_before: e.version_before,
+      version_after: e.version_after,
+      record: List.wrap(e.record),
+      slots: e.slots || %{},
+      detached: List.wrap(e.detached),
+      cancelled: List.wrap(e.cancelled),
+      closed: List.wrap(e.closed),
+      removed: List.wrap(e.removed)
+    })
+    |> history(e, nil, "reset", e.kind, nil, reset_words(e))
+    |> refresh(e.id, e.task, e.at)
+  end)
+
+  defp reason_words(nil), do: ""
+  defp reason_words(reason), do: " (#{reason})"
+
+  defp reset_words(e) do
+    who = if e.kind == "template", do: "Template reset", else: "Documents reset"
+
+    parts =
+      [
+        "#{who} by #{who(e.actor)}: #{e.template || "no template"} version #{e.version_before || "unknown"} → #{e.version_after || "unknown"}.",
+        list_words("Detached", List.wrap(e.detached), & &1),
+        list_words(
+          "Cancelled",
+          List.wrap(e.cancelled),
+          &"#{Queue.get(&1, :act_id)} (#{Queue.get(&1, :holder)})"
+        ),
+        list_words(
+          "Withdrawn by the platform",
+          List.wrap(e.closed),
+          &"#{Queue.get(&1, :question)} (#{Queue.get(&1, :answerer)})"
+        ),
+        e.reason && "Reason: #{e.reason}."
+      ]
+
+    parts |> Enum.reject(&is_nil/1) |> Enum.join(" ")
+  end
+
+  defp list_words(_label, [], _one), do: nil
+  defp list_words(label, items, one), do: "#{label}: #{Enum.map_join(items, ", ", one)}."
+
+  # A resolve-conflicts step finished after a return names the new head
+  # awaiting review and its base (sunna#204): written onto the latest
+  # return's fact that has none yet.
+  defp new_head(multi, e) do
+    Multi.run(multi, {:new_head, e.act}, fn repo, _ ->
+      with %{type: "resolve-conflicts"} <-
+             repo.get_by(S.Activity, household_id: e.id, act_id: e.act),
+           %S.Fact{} = f <- latest_return(repo, e),
+           nil <- f.data["new_head"] do
+        repo.update(
+          Ecto.Changeset.change(f,
+            data: Map.merge(f.data, %{"new_head" => e.pin, "new_base" => e.base})
+          )
+        )
+      else
+        _none -> {:ok, nil}
+      end
+    end)
+  end
+
+  defp template_version(repo, e),
+    do:
+      repo.one(
+        # oneiroi:allow projector_scope: the household's id is unique across the store, and every row is within it
+        from(t in S.Template,
+          where: t.household_id == ^e.id and t.name == ^e.template,
+          select: t.version
+        )
+      )
+
+  defp latest_return(repo, e),
+    do:
+      repo.one(
+        # oneiroi:allow projector_scope: the household's id is unique across the store, and every row is within it
+        from(f in S.Fact,
+          where:
+            f.household_id == ^e.id and f.task == ^e.task and f.kind == "return" and
+              fragment("coalesce((?->>'escalated')::boolean, false) = false", f.data),
+          order_by: [desc: f.at, desc: f.id],
+          limit: 1
+        )
+      )
+
+  defp fact(multi, e, kind, reason, act_id, data),
+    do:
+      Multi.insert(multi, {:fact, kind, act_id}, %S.Fact{
+        household_id: e.id,
+        task: e.task,
+        kind: kind,
+        reason: reason,
+        act_id: act_id,
+        data: stringify_keys(data),
+        actor_kind: kind(e.actor),
+        actor_id: actor_id(e.actor),
+        at: e.at
+      })
+
+  defp stringify_keys(%{} = map) when not is_struct(map),
+    do: Map.new(map, fn {k, v} -> {to_string(k), stringify_keys(v)} end)
+
+  defp stringify_keys(list) when is_list(list), do: Enum.map(list, &stringify_keys/1)
+  defp stringify_keys(other), do: other
+
+  defp resolves_conflicts?(template, layers) when is_binary(template) and is_list(layers),
+    do: Enum.any?(List.flatten(layers), &(Queue.get(&1, :type) == "resolve-conflicts"))
+
+  defp resolves_conflicts?(_template, _layers), do: false
 
   defp place(repo, e, spec, i, j) do
     id = Queue.get(spec, :id)
