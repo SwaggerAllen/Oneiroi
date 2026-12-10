@@ -49,6 +49,9 @@ defmodule Oneiroi.Sunna.LateAnswers do
     "digest" => "digest"
   }
 
+  @doc "An answer's kind as her letters name it (kumbukumbu#141, #143): research, oracle question, external source or digest."
+  def kind_name(kind), do: Map.fetch!(@kinds, kind)
+
   @doc """
   A run's end (sunna#183): every late answer at its key gets its notice.
   `run` is the ended run as its end recorded it: `key`, `run_id`,
@@ -205,7 +208,7 @@ defmodule Oneiroi.Sunna.LateAnswers do
           "letter_list with number #{letter.number} reads it."
       end
 
-    "A late answer: #{Map.fetch!(@kinds, kind)} ##{n} (letter ##{letter.number}) came for " <>
+    "A late answer: #{kind_name(kind)} ##{n} (letter ##{letter.number}) came for " <>
       "“#{title}” (#{whose(run)}#{Local.stamp(zone, run.ended_at)}; the answer landed " <>
       "#{Local.stamp(zone, letter.sent_at)}. " <>
       standing(run) <> " Nothing of it is copied here: " <> read
