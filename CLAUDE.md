@@ -423,6 +423,16 @@ from git's own output, never recalled.
   the suite against another agent's database, or builds in another
   agent's checkout. On the Mac the worktree gets the `_build.nosync`
   symlink before its first compile.
+- **One subagent per task.** When a session holds work on more than one
+  queue task at once (handoffs, send-backs, conflict passes), each task's
+  work runs in a subagent of its own, briefed with that task's handoff and
+  working in its own worktree and database as above, so the tasks go in
+  parallel. One task's work never shares a subagent with another's. The
+  session that spawns them briefs each one, reviews what comes back, and
+  is the one that reports and moves the queue; a subagent that finds work
+  beside its task files it (sunna#156) rather than taking it on. Within
+  one task, a feature with both a server and a client side splits the
+  same way, contract first, then a side per subagent.
 - **CI runs the suite in four partitions,** a job and a Postgres each
   (`MIX_TEST_PARTITION`, `MIX_TEST_PARTITIONS=4`), the other gates once,
   on the first; one job named `ci` is green only when all are. Locally
