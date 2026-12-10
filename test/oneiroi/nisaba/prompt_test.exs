@@ -9,4 +9,9 @@ defmodule Oneiroi.Nisaba.PromptTest do
 
     assert_raise ArgumentError, ~r/no value for \{\{name\}\}/, fn -> Prompt.message("fixture") end
   end
+
+  test "a value that reads like a placeholder is carried as written, never taken for an unfilled slot" do
+    assert %{content: content} = Prompt.message("fixture", %{name: "{{waiting}}"})
+    assert content =~ "You are {{waiting}}."
+  end
 end
