@@ -329,7 +329,10 @@ defmodule Oneiroi.Brain.TrialTest do
     {"queue_drop", %{task: 1, note: "no"}},
     {"queue_archive", %{task: 1, note: "a mistake"}},
     {"queue_task_wait", %{task: 1, on: 2, reason: "needs its order"}},
-    {"queue_question", %{task: 1, asks: "1.1", answerer: "witness:w", decision: "which?"}},
+    {"queue_question",
+     %{task: 1, asks: "1.1", answerer: "witness:w", decision: "which?", lean: "this one"}},
+    {"queue_answer", %{task: 1, question: "1.1/q1", answer: "this one"}},
+    {"queue_question_withdraw", %{task: 1, question: "1.1/q1", note: "not needed"}},
     {"queue_task_note", %{task: 1, note: "predates the pilot"}},
     # A succession is never started, answered or stopped from a trial (janus#3).
     {"succession_propose", %{note: "herons"}},

@@ -131,18 +131,24 @@ defmodule Oneiroi.Sunna.QueueWorkTabsTest do
         Sunna.queue_add_question(
           ctx.h,
           n,
-          %{asks: "#{n}.2", answerer: ctx.her, decision: "Which way?"},
+          %{asks: "#{n}.2", answerer: ctx.her, decision: "Which way?", lean: "This way."},
           ctx.andrew
         )
 
-      now = Sunna.queue_waiting_now(ctx.h, ctx.her)
-      assert Enum.sort(acts(now)) == Enum.sort(["#{n}.1", q])
+      # The step among the activities, the question among the questions
+      # (sunna#197), both in the first group.
+      waiting = Sunna.queue_waiting_on(ctx.h, ctx.her)
+      assert acts(waiting.now) == ["#{n}.1"]
+      assert [%{citation: ^q}] = waiting.questions
       # Asked for by the Claude Code's own assignee, the same.
-      assert Enum.sort(acts(Sunna.queue_waiting_now(ctx.h, ctx.code))) == Enum.sort(acts(now))
+      by_code = Sunna.queue_waiting_on(ctx.h, ctx.code)
+      assert acts(by_code.now) == acts(waiting.now)
+      assert by_code.questions == waiting.questions
 
       # Blocked, it goes to later (a reading), never in both.
       :ok = Sunna.queue_block(ctx.h, n, "#{n}.1", "stuck", nil, ctx.andrew)
-      assert [^q] = acts(Sunna.queue_waiting_now(ctx.h, ctx.her))
+      assert [] = acts(Sunna.queue_waiting_now(ctx.h, ctx.her))
+      assert [%{citation: ^q}] = Sunna.queue_waiting_on(ctx.h, ctx.her).questions
 
       assert [%{until: "it is unblocked: stuck"}] =
                Sunna.queue_waiting_on(ctx.h, ctx.her).later
@@ -159,7 +165,7 @@ defmodule Oneiroi.Sunna.QueueWorkTabsTest do
           Sunna.queue_add_question(
             ctx.h,
             n,
-            %{asks: "#{n}.1", answerer: ctx.his, decision: "Go?"},
+            %{asks: "#{n}.1", answerer: ctx.his, decision: "Go?", lean: "Go."},
             ctx.me
           )
 
@@ -174,33 +180,22 @@ defmodule Oneiroi.Sunna.QueueWorkTabsTest do
       FakeClock.put(DateTime.add(now, 60))
       q2 = ask.(a)
 
-      open_ones =
-        Sunna.queue_activities(ctx.h, %{
-          who: ctx.his,
-          type: "question",
-          views: ["ready", "active"]
-        })
+      open_ones = Sunna.queue_questions(ctx.h, %{answerer: ctx.his, status: ["open"]})
 
-      # Oldest first, whatever the task numbers say.
-      assert acts(open_ones) == [q1, q2]
-      assert Enum.all?(open_ones, &is_nil(&1.answered_at))
+      # Oldest first, whatever the task numbers say; each with how long
+      # it has been open.
+      assert Enum.map(open_ones, & &1.citation) == [q1, q2]
+      assert Enum.all?(open_ones, &(is_nil(&1.answered_at) and is_integer(&1.open_for)))
 
-      assert [%{act: ^q2}] =
-               Sunna.queue_activities(ctx.h, %{type: "question", task: a, views: ["ready"]})
+      assert [%{citation: ^q2}] =
+               Sunna.queue_questions(ctx.h, %{task: a, status: ["open"]})
 
-      :ok = Sunna.queue_finish(ctx.h, b, q1, %{note: "Yes."}, ctx.andrew)
+      :ok = Sunna.queue_answer_question(ctx.h, b, q1, "Yes.", ctx.andrew)
 
-      assert [^q2] =
-               acts(
-                 Sunna.queue_activities(ctx.h, %{
-                   who: ctx.his,
-                   type: "question",
-                   views: ["ready", "active"]
-                 })
-               )
+      assert [%{citation: ^q2}] = Sunna.queue_open_questions(ctx.h, ctx.his)
 
-      assert [%{act: ^q1, answered_at: %DateTime{}}] =
-               Sunna.queue_activities(ctx.h, %{who: ctx.his, type: "question", views: ["done"]})
+      assert [%{citation: ^q1, answered_at: %DateTime{}, answer: "Yes."}] =
+               Sunna.queue_questions(ctx.h, %{answerer: ctx.his, status: ["answered"]})
 
       # The task page counts its open questions (client#36).
       assert %{open_questions: 0} = Sunna.queue_task(ctx.h, b)

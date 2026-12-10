@@ -4,7 +4,8 @@ defmodule Oneiroi.Sunna.QueueResetTest do
   template reset rebuilds a task that has not started on its template's
   current version, refused naming the first fact that shows it started;
   the document reset detaches what the task generated, cancels a taken
-  step openly, closes an open question unanswered, and rebuilds the task
+  step openly, withdraws an open question as the platform (sunna#197),
+  and rebuilds the task
   as not started. Each writes one reset event, its inventory on the page.
   The proposal's acceptance examples are named "example N".
   """
@@ -157,7 +158,7 @@ defmodule Oneiroi.Sunna.QueueResetTest do
              Sunna.queue_reset_template(ctx.h, bare, nil, ctx.andrew)
   end
 
-  test "example 13: a document reset cancels a taken step and closes an open question, each told; a later move on the step is refused naming the reset",
+  test "example 13: a document reset cancels a taken step and withdraws an open question as the platform (sunna#197), each told; a later move on the step is refused naming the reset",
        ctx do
     t = open(ctx)
     draft = act(ctx, t, "Draft")
@@ -167,7 +168,12 @@ defmodule Oneiroi.Sunna.QueueResetTest do
       Sunna.queue_add_question(
         ctx.h,
         t,
-        %{asks: draft.act_id, decision: "Which shape?", answerer: ctx.a_andrew},
+        %{
+          asks: draft.act_id,
+          decision: "Which shape?",
+          lean: "The shape in the draft.",
+          answerer: ctx.a_andrew
+        },
         ctx.lily
       )
 
@@ -178,14 +184,19 @@ defmodule Oneiroi.Sunna.QueueResetTest do
     assert r.reason == "onto current flow"
     assert [%{"act_id" => cancelled}] = r.cancelled
     assert cancelled == draft.act_id
-    assert [%{"act_id" => ^q}] = r.closed
+    assert [%{"question" => ^q}] = r.closed
 
     assert Enum.any?(
              page(ctx, t).history,
              &(&1.what == "cancelled" and &1.act_id == draft.act_id)
            )
 
-    assert Enum.any?(page(ctx, t).history, &(&1.what == "closed unanswered" and &1.act_id == q))
+    assert Enum.any?(page(ctx, t).history, &(&1.what == "#{q} withdrawn"))
+
+    assert [%{citation: ^q, status: "withdrawn", closed_by: "platform", removed: true} = wq] =
+             page(ctx, t).questions
+
+    assert wq.note =~ "document reset"
 
     assert_enqueued(
       worker: QuestionWorker,
@@ -219,7 +230,6 @@ defmodule Oneiroi.Sunna.QueueResetTest do
       assert a.status == "pending"
       assert a.assignee in [nil, "unknown"]
       assert a.approved_pin == nil
-      refute a.type == "question"
       if a.slot, do: assert(a.artifact == "slot:#{a.slot}")
     end
 

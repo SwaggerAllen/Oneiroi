@@ -1011,7 +1011,7 @@ export interface QueueMember {
 export interface QueueMerge {
   bounces: number;
   escalated: boolean;
-  /** The escalation question's activity id while it is open (sunna#203): asked of the witness beside resolve-conflicts. */
+  /** The escalation question's citation (`<step>/q<n>`, sunna#197) while it is open (sunna#203): asked of the witness beside resolve-conflicts; the question whose citation this is is the escalation. */
   escalation: string | null;
   facts: QueueMergeFact[];
   latest: QueueMergeFact | null;
@@ -1054,6 +1054,100 @@ export interface QueueOverview {
   templates: ({ defined_at: string; layers: QueueSpec[][]; name: string; title: string; })[];
 }
 
+/** A question (sunna#197): its own object attached to one step of its task, never an activity. */
+export interface QueueQuestion {
+  /** The old question activity's id it was migrated from (sunna#157), which still opens it; null for one asked since sunna#197. */
+  alias: string | null;
+  answer: string | null;
+  answered_at: string | null;
+  answered_by: string | null;
+  answerer: string;
+  asked_at: string | null;
+  /** Who asked: `resident:<id>`, `witness:<id>` or `claude-code:<id>`. */
+  asker: string | null;
+  /** The asking step's id. */
+  asks: string;
+  /** `<asks>/q<n>` (`50.8/q1`), the question's id everywhere, numbered per asking step and never reused. */
+  citation: string;
+  closed_at: string | null;
+  /** Who withdrew or superseded it; `platform` for a drop or an archive. */
+  closed_by: string | null;
+  decision: string | null;
+  /** A thread's citation. */
+  discussion: string | null;
+  /** What the decision will be if it goes unanswered; null only on a migrated question that never recorded one. */
+  lean: string | null;
+  /** False on a migrated question whose lean was never recorded. */
+  lean_recorded: boolean;
+  /** Its number on its asking step, from 1. */
+  n: number;
+  /** The withdrawal's note (a migrated skip's, verbatim). */
+  note: string | null;
+  /** The task's owner when the answerer is someone else; null otherwise. */
+  owner: string | null;
+  /** Its asking step was removed by a layer edit or a reset (sunna#205, #206); it stays citable. */
+  removed: boolean;
+  /** Passed by its resident answerer to a witness (sunna#178): who passed it and her note. */
+  routed: { from: string; note: string | null; } | null;
+  status: 'open' | 'answered' | 'withdrawn' | 'superseded';
+  /** A document citation at its pin. */
+  subject: string | null;
+  /** The citation that replaced it. */
+  superseded_by: string | null;
+  /** The citation it replaces. */
+  supersedes: string | null;
+  task: number;
+}
+
+/** A question as a list or one read carries it (sunna#197), with its task's title. */
+export interface QueueQuestionListed {
+  /** The old question activity's id it was migrated from (sunna#157), which still opens it; null for one asked since sunna#197. */
+  alias: string | null;
+  answer: string | null;
+  answered_at: string | null;
+  answered_by: string | null;
+  answerer: string;
+  asked_at: string | null;
+  /** Who asked: `resident:<id>`, `witness:<id>` or `claude-code:<id>`. */
+  asker: string | null;
+  /** The asking step's id. */
+  asks: string;
+  /** `<asks>/q<n>` (`50.8/q1`), the question's id everywhere, numbered per asking step and never reused. */
+  citation: string;
+  closed_at: string | null;
+  /** Who withdrew or superseded it; `platform` for a drop or an archive. */
+  closed_by: string | null;
+  decision: string | null;
+  /** A thread's citation. */
+  discussion: string | null;
+  /** What the decision will be if it goes unanswered; null only on a migrated question that never recorded one. */
+  lean: string | null;
+  /** False on a migrated question whose lean was never recorded. */
+  lean_recorded: boolean;
+  /** Its number on its asking step, from 1. */
+  n: number;
+  /** The withdrawal's note (a migrated skip's, verbatim). */
+  note: string | null;
+  /** Seconds it has been open; null once closed. */
+  open_for: number | null;
+  /** The task's owner when the answerer is someone else; null otherwise. */
+  owner: string | null;
+  /** Its asking step was removed by a layer edit or a reset (sunna#205, #206); it stays citable. */
+  removed: boolean;
+  /** Passed by its resident answerer to a witness (sunna#178): who passed it and her note. */
+  routed: { from: string; note: string | null; } | null;
+  status: 'open' | 'answered' | 'withdrawn' | 'superseded';
+  /** A document citation at its pin. */
+  subject: string | null;
+  /** The citation that replaced it. */
+  superseded_by: string | null;
+  /** The citation it replaces. */
+  supersedes: string | null;
+  task: number;
+  /** Its task's title. */
+  title: string;
+}
+
 /** The resolution's range-diff (sunna#202), a review's main evidence after a return whose approvals did not carry: the old base and approved head against the new base and head. */
 export interface QueueRangeDiff {
   command: string;
@@ -1068,13 +1162,13 @@ export interface QueueRecords {
   tasks: ({ groups: ({ group: 'proposal' | 'review_evidence' | 'pr' | 'supporting'; records: ({ attached: boolean; key: string; matched_by: string[]; operative: { citation: string; pin: string | null; why: string; }; role: string | null; slot: string | null; superseded: ({ citation: string; pin: string; superseded_by: string; })[]; })[]; })[]; may_move: boolean; number: number; owner: string; title: string; })[];
 }
 
-/** One reset of the task by a witness (sunna#205, #206): the live record at the click, the template version before and after, and what it detached, cancelled and closed unanswered. */
+/** One reset of the task by a witness (sunna#205, #206): the live record at the click, the template version before and after, and what it detached, cancelled and withdrew (each open question, by the platform: sunna#197). */
 export interface QueueReset {
   actor_id: string | null;
   actor_kind: string | null;
   at: string;
   cancelled: ({ act_id: string; holder: string | null; })[];
-  closed: ({ act_id: string; answerer: string | null; })[];
+  closed: ({ answerer: string | null; question: string; })[];
   detached: string[];
   kind: 'template' | 'documents';
   reason: string | null;
@@ -1148,6 +1242,8 @@ export interface QueueTaskPage {
   layers: QueueActivity[][];
   /** Its merge pass (sunna#201 to #204); null for a task not on doc-to-pr's resolve-conflicts version. */
   merge: QueueMerge | null;
+  /** Every question of the task (sunna#197), in asking order: each beside its asking step (`asks`), never a row in the layers. */
+  questions: QueueQuestion[];
   /** Its resets by a witness, oldest first (sunna#205, #206). */
   resets: QueueReset[];
   /** Its decision transfer's successor documents (sunna#152): the transfer's finish note naming them and its pull request; null until the transfer is done. */
@@ -1184,9 +1280,11 @@ export interface QueueWaiting {
   /** Will come to who later (sunna#191), never counted: later layers, a task waiting on another (sunna#144), and the blocked, failed and those waiting on a merge or a release. */
   later: QueueLaterCard[];
   not_scheduled: QueueCard[];
-  /** Needs who's decision or action now (sunna#191), the only group counted: open questions they answer and their ready or active steps in an open layer, a review only while it can be decided, a resident's Claude Code's counting as hers; in the one order. */
+  /** Needs who's decision or action now (sunna#191), the only group counted with `questions`: their ready or active steps in an open layer, a review only while it can be decided, a resident's Claude Code's counting as hers; in the one order. */
   now: QueueCard[];
   owned: ({ next: QueueActivity | null; task: QueueTask; })[];
+  /** The open questions who answers (sunna#191, #197): in the first group with `now`, counted once each, the longest open first. */
+  questions: QueueQuestionListed[];
   /** Kept until the screens move to `now`: who's own ready and active steps. */
   ready: QueueCard[];
   who: string;

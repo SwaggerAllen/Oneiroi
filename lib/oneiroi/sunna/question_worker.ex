@@ -3,7 +3,7 @@ defmodule Oneiroi.Sunna.QuestionWorker do
   Wakes a question's answerer, or carries its answer to the asking step's
   holder (sunna#157, `QuestionRoutes`); a question passed to a witness
   (sunna#178) wakes him as one asked of him does; a document reset tells
-  a cancelled step's holder and a closed question's answerer (sunna#206). A wake declined (she is not
+  a cancelled step's holder and a withdrawn question's answerer (sunna#206). A wake declined (she is not
   active, or not yet open to the house) is logged and not tried again:
   the question stays on the queue and her bell, and its answer on the
   step's record.

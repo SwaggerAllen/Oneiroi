@@ -2,7 +2,7 @@ defmodule Oneiroi.Sunna.QueueGuidance do
   @moduledoc """
   What a work-line run's prompt says beyond the activity itself
   (sunna#151 to sunna#158): the guidance its type takes in a task with a
-  decision transfer, the questions asked beside it with their answers,
+  decision transfer, the questions on it with their answers (sunna#197),
   and the rules for work found beside the outcome and for asking.
 
   - a draft in a task with a decision transfer is a behavior proposal
@@ -55,15 +55,15 @@ defmodule Oneiroi.Sunna.QueueGuidance do
 
   defp range_diff(_page, _a), do: ""
 
-  @doc "The questions asked beside activity `a`, each with its answer or open, or \"\"."
+  @doc "The questions attached to activity `a` (sunna#197), each with its lean and its answer or open, or \"\": the step's record its next run reads."
   @spec questions(map(), map()) :: String.t()
   def questions(page, a) do
-    case Enum.filter(List.flatten(page.layers), &(&1.type == "question" and &1.asks == a.act_id)) do
+    case Enum.filter(Map.get(page, :questions) || [], &(&1.asks == a.act_id)) do
       [] ->
         ""
 
       qs ->
-        "\n\n**Questions asked beside it** (sunna#157), each with its answer once given:\n\n" <>
+        "\n\n**Questions on it** (sunna#197), each with its answer once given; while one is open the step's work goes on, on its lean, and its close waits:\n\n" <>
           Enum.map_join(qs, "\n", &question_line/1)
     end
   end
@@ -75,12 +75,13 @@ defmodule Oneiroi.Sunna.QueueGuidance do
   defp question_line(q) do
     answer =
       case q.status do
-        "done" -> "answered: #{q.note}"
-        "skipped" -> "withdrawn#{if q.note, do: ": #{q.note}", else: ""}"
-        _open -> "open, with #{q.assignee}"
+        "answered" -> "answered by #{q.answered_by}: #{q.answer}"
+        "withdrawn" -> "withdrawn#{if q.note, do: ": #{q.note}", else: ""}, the lean standing"
+        "superseded" -> "superseded by #{q.superseded_by}"
+        _open -> "open, with #{q.answerer}"
       end
 
-    "- #{q.act_id} to #{q.assignee}: #{q.decision} — #{answer}"
+    "- #{q.citation} to #{q.answerer}: #{q.decision} (lean: #{q.lean || "not recorded"}) — #{answer}"
   end
 
   # Which guidance an activity takes: only in a task with a decision

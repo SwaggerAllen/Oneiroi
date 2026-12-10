@@ -60,10 +60,14 @@ building:
   defect or ambiguity keeps the approved outcome from being completed
   safely or coherently.
 - **A blocking question** names its answerer, the exact decision needed
-  and the task's owner when different. Ask it as a question activity
-  beside the asking step (`queue_question`, sunna#157): it wakes the
-  answerer and never blocks the step, and the answer comes back to the
-  step's holder and onto its record. Where a question cannot be added, a
+  and the task's owner when different. Ask it beside the asking step
+  with `queue_question` (sunna#197): a question is its own object on
+  that step, cited `<step>/q<n>`, naming the answerer, the decision and
+  a required lean (what the decision will be if it goes unanswered). It
+  wakes the answerer, who answers with `queue_answer` alone; the step's
+  work goes on, on the lean, and its close waits for its own open
+  questions; the answer comes back to the step's holder and onto its
+  record. Where a question cannot be asked, a
   block alone wakes nobody, so take all three actions: block with that
   reason, post the question in the document's thread, and send the
   answerer a direct letter with the full question and the task and
@@ -431,6 +435,16 @@ from git's own output, never recalled.
   the suite against another agent's database, or builds in another
   agent's checkout. On the Mac the worktree gets the `_build.nosync`
   symlink before its first compile.
+- **At least one subagent per task.** When a session holds work on more
+  than one queue task at once (handoffs, send-backs, conflict passes), each
+  task's work runs in at least one subagent of its own, briefed with that task's handoff and
+  working in its own worktree and database as above, so the tasks go in
+  parallel. One task's work never shares a subagent with another's. The
+  session that spawns them briefs each one, reviews what comes back, and
+  is the one that reports and moves the queue; a subagent that finds work
+  beside its task files it (sunna#156) rather than taking it on. A task
+  may take more than one: a feature with both a server and a client side
+  splits, contract first, then a subagent per side.
 - **CI runs the suite in four partitions,** a job and a Postgres each
   (`MIX_TEST_PARTITION`, `MIX_TEST_PARTITIONS=4`), the other gates once,
   on the first; one job named `ci` is green only when all are. Locally

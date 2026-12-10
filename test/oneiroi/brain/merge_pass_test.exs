@@ -339,28 +339,31 @@ defmodule Oneiroi.Brain.MergePassTest do
     assert p.task.escalated
     assert %{escalated: true, escalation: q} = p.merge
     assert is_binary(q)
-    question = act_by_id(ctx, t, q)
-    assert question.assignee == ctx.a_andrew
+    assert q =~ ~r{/q1$}
+    question = Enum.find(p.questions, &(&1.citation == q))
+    assert question.answerer == ctx.a_andrew
+    assert question.asker == "platform"
     assert question.decision =~ "github:pr/81"
+    assert question.lean =~ "by hand"
     # Resolve-conflicts stays done, and the pass leaves it alone.
     assert act(ctx, t, "Resolve").status == "done"
     assert Sunna.queue_merge_pass_eligible(ctx.h) == []
 
     # His answer releases it for another try: the count reset, a return made.
-    :ok = Sunna.queue_finish(ctx.h, t, q, %{note: "release it for another try"}, ctx.andrew)
+    :ok =
+      Sunna.queue_answer_question(
+        ctx.h,
+        t,
+        q,
+        "Release it for another try; it changes no maintained document.",
+        ctx.andrew
+      )
+
     p = page(ctx, t)
     refute p.task.escalated
     assert p.task.bounces == 0
     assert act(ctx, t, "Resolve").view in ["ready", "active"]
   end
-
-  defp act_by_id(ctx, t, id),
-    do:
-      ctx.h
-      |> QueueReads.task(t)
-      |> Map.fetch!(:layers)
-      |> List.flatten()
-      |> Enum.find(&(&1.act_id == id))
 
   test "example 9: mergeability not yet computed is held and retried alone with backoff, then held unresolved; never a return, never the flag",
        ctx do
@@ -555,14 +558,11 @@ defmodule Oneiroi.Brain.MergePassTest do
         "staging"
       )
 
-    q =
-      ctx.h
-      |> QueueReads.task(t)
-      |> Map.fetch!(:layers)
-      |> List.flatten()
-      |> Enum.find(&(&1.type == "question" and &1.asks == review.act_id))
-
-    assert q.assignee == ctx.a_andrew
+    assert [q] = Enum.filter(page(ctx, t).questions, &(&1.asks == review.act_id))
+    assert q.citation == "#{review.act_id}/q1"
+    assert q.answerer == ctx.a_andrew
+    assert q.status == "open"
+    assert q.decision =~ "merged by hand"
   end
 
   test "the minute's watch triggers a pass when a head, its checks or staging's tip changed, and not otherwise",

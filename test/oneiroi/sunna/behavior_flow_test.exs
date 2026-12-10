@@ -389,9 +389,9 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
     assert named(ctx, n, "Release").artifact == @pr
   end
 
-  # ---- sunna#157: the question ----
+  # ---- sunna#157, as sunna#197 replaces it: the question ----
 
-  test "a question sits beside its step, never blocks it, and is added only by its holder, the owner or a witness",
+  test "a question sits beside its step, never blocks its work, and is added only by its holder, the owner or a witness",
        ctx do
     {:ok, n} = open(ctx, %{}, ctx.scarlett)
     draft = named(ctx, n, "Draft the behavior proposal").act_id
@@ -401,7 +401,15 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
       Queues.add_question(
         ctx.h,
         n,
-        Map.merge(%{asks: draft, answerer: ctx.a_andrew, decision: "Which rule wins?"}, attrs),
+        Map.merge(
+          %{
+            asks: draft,
+            answerer: ctx.a_andrew,
+            decision: "Which rule wins?",
+            lean: "The first."
+          },
+          attrs
+        ),
         by
       )
     end
@@ -418,6 +426,7 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
           {%{asks: nil}, :sunna_queue_question_no_step},
           {%{answerer: " "}, :sunna_queue_question_no_answerer},
           {%{decision: ""}, :sunna_queue_question_no_decision},
+          {%{lean: nil}, :sunna_queue_question_no_lean},
           {%{asks: "#{n}.99"}, :sunna_queue_question_step_absent},
           {%{answerer: ctx.cc_lily}, :sunna_queue_question_answerer},
           # Outside the open layer: a step of a later layer.
@@ -429,46 +438,53 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
              inspect(site)
     end
 
-    # In the asking step's layer, which it keeps open; the step unchanged.
-    q = act(ctx, n, q1)
-    assert %{type: "question", asks: ^draft, decision: "Which rule wins?", view: "ready"} = q
-    assert q.layer == act(ctx, n, draft).layer
+    # Beside the asking step, in no layer; the step unchanged, its close
+    # waiting on it.
+    q = QueueReads.question(ctx.h, n, q1)
+    assert %{asks: ^draft, decision: "Which rule wins?", lean: "The first.", status: "open"} = q
+    refute act(ctx, n, q1)
     assert %{status: "active"} = act(ctx, n, draft)
 
-    :ok = Queues.finish(ctx.h, n, draft, %{note: "drafted"}, ctx.scarlett)
-    assert %{view: "waiting"} = named(ctx, n, "Promote it to the house")
+    assert {:error, %{site: :sunna_queue_step_question_open}} =
+             Queues.finish(ctx.h, n, draft, %{note: "drafted"}, ctx.scarlett)
 
-    # An edit cannot move it out of its step's layer, nor add one.
+    # An edit cannot name it, nor add one.
     layers = QueueReads.task(ctx.h, n).layers
 
     moved =
       layers
-      |> Enum.map(fn l -> l |> Enum.reject(&(&1.act_id == q1)) |> Enum.map(&%{id: &1.act_id}) end)
+      |> Enum.map(fn l -> Enum.map(l, &%{id: &1.act_id}) end)
       |> List.update_at(1, &(&1 ++ [%{id: q1}]))
 
-    assert {:error, %{kind: :sunna_queue_question_refused, site: :sunna_queue_question_layer}} =
+    assert {:error,
+            %{kind: :sunna_queue_question_refused, site: :sunna_queue_edit_names_question}} =
              Queues.edit_layers(ctx.h, n, moved, "move it", ctx.andrew)
 
-    # Answered by its answerer alone, with a note.
+    # Answered by its answerer alone, with its answer.
     assert {:error, %{site: :sunna_queue_question_not_answerer}} =
-             Queues.finish(ctx.h, n, q1, %{note: "this one"}, ctx.scarlett)
+             Queues.answer_question(ctx.h, n, q1, "this one", ctx.scarlett)
 
     assert {:error, %{site: :sunna_queue_question_answer_required}} =
-             Queues.finish(ctx.h, n, q1, %{}, ctx.andrew)
+             Queues.answer_question(ctx.h, n, q1, " ", ctx.andrew)
 
     :ok =
-      Queues.finish(ctx.h, n, q1, %{note: "The first. Changes systems/sunna.md."}, ctx.andrew)
+      Queues.answer_question(ctx.h, n, q1, "The first. Changes systems/sunna.md.", ctx.andrew)
+
+    # The other, asked of Lily, withdrawn by its asker: the step may close.
+    :ok = Queues.withdraw_question(ctx.h, n, "#{draft}/q2", "Settled by the first.", ctx.andrew)
+    :ok = Queues.finish(ctx.h, n, draft, %{note: "drafted"}, ctx.scarlett)
+    assert %{view: "ready"} = named(ctx, n, "Promote it to the house")
 
     # Onto the asking step's record, and read by its next run.
     page = QueueReads.task(ctx.h, n)
 
     assert Enum.any?(
              page.history,
-             &(&1.act_id == draft and &1.what == "answered" and &1.note =~ "The first.")
+             &(&1.act_id == draft and &1.what == "#{q1} answered" and &1.note =~ "The first.")
            )
 
     assert QueueGuidance.questions(page, act(ctx, n, draft)) =~
-             "#{q1} to #{ctx.a_andrew}: Which rule wins? — answered: The first."
+             "#{q1} to #{ctx.a_andrew}: Which rule wins? (lean: The first.) — answered by #{ctx.a_andrew}: The first."
   end
 
   test "a question wakes a resident answerer's chat once, and a witness's bell with one push; the answer reaches her Claude Code",
@@ -483,7 +499,12 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
       Queues.add_question(
         ctx.h,
         n,
-        %{asks: transfer, answerer: ctx.a_scarlett, decision: "Keep the old name?"},
+        %{
+          asks: transfer,
+          answerer: ctx.a_scarlett,
+          decision: "Keep the old name?",
+          lean: "Keep it."
+        },
         ctx.lily
       )
 
@@ -505,7 +526,7 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
     assert %{status: "pending", view: "ready"} = act(ctx, n, transfer)
 
     # Answered: a letter to her Claude Code's conversation, from the house queue.
-    :ok = Queues.finish(ctx.h, n, q, %{note: "Yes; changes no documents."}, ctx.scarlett)
+    :ok = Queues.answer_question(ctx.h, n, q, "Yes; changes no documents.", ctx.scarlett)
     back = %{"direction" => "answered", "household_id" => ctx.h, "task" => n, "act" => q}
     assert_enqueued([worker: QuestionWorker, args: back], 2_000)
     assert :ok = perform_job(QuestionWorker, back)
@@ -532,7 +553,7 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
       Queues.add_question(
         ctx.h,
         n,
-        %{asks: transfer, answerer: ctx.a_andrew, decision: "Staging now?"},
+        %{asks: transfer, answerer: ctx.a_andrew, decision: "Staging now?", lean: "Yes."},
         ctx.lily
       )
 
@@ -675,6 +696,7 @@ defmodule Oneiroi.Sunna.BehaviorFlowTest do
           note: "none",
           layers: "",
           before: "",
+          waiting: "",
           turns: 3,
           left: "plenty",
           guidance: QueueGuidance.guidance(page, transfer),

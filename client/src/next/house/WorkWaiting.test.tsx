@@ -8,7 +8,7 @@ import { useNavMemory } from '../state/nav';
 import { SubjectContext, type Subject } from '../state/resident';
 import { useShell } from '../state/store';
 import { startAt } from '../state/testing';
-import { card, queueApi } from './storyData';
+import { card, question, queueApi } from './storyData';
 
 // Work's waiting view (sunna#191, brain#174; the frozen proposal's §3.3
 // and acceptance 3 and 4, in its own example states): task #50 at layer 1
@@ -30,6 +30,7 @@ const atLayerOne: QueueWaiting = {
   who: 'witness:a1',
   now: [],
   later: [later('50.4', 4), later('50.7', 6), later('50.10', 8), later('50.11', 9)],
+  questions: [],
   ready: [],
   not_scheduled: [],
   owned: [],
@@ -44,7 +45,9 @@ const fourReady: QueueWaiting = {
 
 function mount(waiting: () => QueueWaiting) {
   const queueWaiting = vi.fn((_who: string) => waiting());
-  installApi({ ...queueApi, residents: [] as never, queueWaiting });
+  // His open questions come with the waiting read (sunna#197), never from a second read.
+  const queueQuestions = vi.fn();
+  installApi({ ...queueApi, residents: [] as never, queueWaiting, queueQuestions });
   startAt('#/work');
   const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
@@ -54,7 +57,7 @@ function mount(waiting: () => QueueWaiting) {
       </SubjectContext.Provider>
     </QueryClientProvider>,
   );
-  return { queueWaiting, queries };
+  return { queueWaiting, queueQuestions, queries };
 }
 
 const mine = async () => fireEvent.click(within(await screen.findByRole('group', { name: 'Whose work' })).getByRole('button', { name: 'Mine' }));
@@ -100,6 +103,20 @@ describe("Work's waiting view (sunna#191)", () => {
     await vi.waitFor(() => expect(acts(now)).toEqual(['50.4']));
     expect(within(now).getByRole('heading').textContent).toBe('Needs my decision or action now · 1');
     expect(acts(screen.getByRole('region', { name: 'Will come to me later' }))).toEqual(['50.7', '50.10', '50.11']);
+  });
+
+  it("counts his open questions once, from the waiting read's questions, never from activity rows (sunna#197)", async () => {
+    // An older server's question row in now is left out; the question itself comes from its own read.
+    const row: QueueCard = { ...his('50.15', 4, 'ready'), type: 'question', name: 'Question', asks: '50.8' };
+    const asked = question({ citation: '50.8/q1', task: 50, asks: '50.8', title: TITLE, decision: 'One room or two?' });
+    const { queueQuestions } = mount(() => ({ ...fourReady, now: [...fourReady.now, row], questions: [asked] }));
+    await mine();
+    const now = await screen.findByRole('region', { name: 'Needs my decision or action now' });
+    await vi.waitFor(() => expect(acts(now)).toEqual(['50.8/q1', '50.4']));
+    expect(queueQuestions).not.toHaveBeenCalled();
+    expect(within(now).getByRole('heading').textContent).toBe('Needs my decision or action now · 2');
+    expect(within(now).getByRole('link', { name: '50.8/q1 One room or two?' }).getAttribute('href')).toBe('#/work/task/50/act/50.8/q1');
+    expect(now.textContent).toContain('a question to answer');
   });
 
   it("names a member's groups by her name", async () => {

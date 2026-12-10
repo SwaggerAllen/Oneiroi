@@ -217,7 +217,7 @@ defmodule Oneiroi.Sunna.TaskWakesTest do
         Sunna.queue_add_question(
           ctx.h,
           n,
-          %{asks: "#{n}.1", answerer: ctx.her, decision: "Which way?"},
+          %{asks: "#{n}.1", answerer: ctx.her, decision: "Which way?", lean: "This way."},
           ctx.andrew
         )
 
@@ -407,7 +407,7 @@ defmodule Oneiroi.Sunna.TaskWakesTest do
         Sunna.queue_add_question(
           ctx.h,
           n,
-          %{asks: "#{n}.2", answerer: ctx.his, decision: "Which way?"},
+          %{asks: "#{n}.2", answerer: ctx.his, decision: "Which way?", lean: "This way."},
           ctx.me
         )
 
@@ -423,7 +423,7 @@ defmodule Oneiroi.Sunna.TaskWakesTest do
         Sunna.queue_add_question(
           ctx.h,
           n,
-          %{asks: "#{n}.1", answerer: ctx.her, decision: "Which way?"},
+          %{asks: "#{n}.1", answerer: ctx.her, decision: "Which way?", lean: "This way."},
           ctx.andrew
         )
 
@@ -434,7 +434,10 @@ defmodule Oneiroi.Sunna.TaskWakesTest do
         |> Sunna.queue_activities(%{who: ctx.her, views: ["ready", "active"]})
         |> Sunna.queue_first_group()
 
-      assert Enum.sort(Enum.map(group, & &1.act)) == Enum.sort(["#{n}.1", q])
+      # The step among her activities, the question among her questions
+      # (sunna#197): two, each once.
+      assert Enum.map(group, & &1.act) == ["#{n}.1"]
+      assert [%{citation: ^q}] = Sunna.queue_open_questions(ctx.h, ctx.her)
     end
   end
 end

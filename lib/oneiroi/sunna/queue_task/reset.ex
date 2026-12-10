@@ -10,29 +10,39 @@ defmodule Oneiroi.Sunna.QueueTask.Reset do
     template's current version, resolved for the task by the caller, and
     is refused naming the first fact that shows the task has started: an
     approval, an answer, a filled slot, a finished activity, a taken step
-    or an open question, in that order.
+    or an open question, in that order (a question an object since
+    sunna#197).
   - The document reset (sunna#206) detaches what the task generated (its
     attached documents but its sources, and every filled slot's
-    artifact), cancels a taken step openly, closes an open question
-    unanswered, and rebuilds the task on the version it is on as not
+    artifact), cancels a taken step openly, withdraws an open question
+    as the platform (sunna#197's withdrawn: its lean stands, its answerer
+    told), and rebuilds the task on the version it is on as not
     started: every activity waiting, held by nobody yet, with no decision,
-    every slot empty and no question.
+    every slot empty, and every question of the old steps kept, marked
+    removed.
 
   Each writes one `TaskReset` carrying the live record at the click, the
-  versions before and after, what it detached, cancelled and closed, and
+  versions before and after, what it detached, cancelled and withdrew, and
   the reason. The rebuilt activities take new ids, numbered on from the
   task's highest; every old id is kept as removed, so a later move on it
   is refused naming the reset (`Acts.absent/2`).
 
   Writes the task's `layers`, `next_k`, `template_version`,
-  `resolve_conflicts`, `removed` and the merge pass's counts, and its
-  activities.
+  `resolve_conflicts`, `removed`, `asking` and the merge pass's counts,
+  its activities, and its questions' `removed`.
   """
 
   import Kernel, except: [apply: 2]
 
   import Oneiroi.Sunna.QueueTask.Acts,
-    only: [activity_from: 3, get: 2, open_task: 2, optional_words: 1, resolves_conflicts?: 2]
+    only: [
+      activity_from: 3,
+      asking: 1,
+      get: 2,
+      open_task: 2,
+      optional_words: 1,
+      resolves_conflicts?: 2
+    ]
 
   alias Oneiroi.Sunna.Assignee
   alias Oneiroi.Sunna.Error
@@ -48,7 +58,7 @@ defmodule Oneiroi.Sunna.QueueTask.Reset do
 
   @doc "The events this part folds."
   @spec folds() :: [module()]
-  def folds, do: [E.TaskReset, E.StepCancelled, E.QuestionClosed]
+  def folds, do: [E.TaskReset, E.StepCancelled]
 
   # ---- execute ----
 
@@ -59,10 +69,18 @@ defmodule Oneiroi.Sunna.QueueTask.Reset do
          :ok <- witness(c.actor),
          :ok <- optional_words(reason) do
       acts = for layer <- task.layers, id <- layer, do: s.acts[id]
+      ids = MapSet.new(acts, & &1.id)
+
+      questions =
+        s
+        |> Map.get(:questions, %{})
+        |> Map.values()
+        |> Enum.filter(&(MapSet.member?(ids, &1.asks) and not &1.removed))
+        |> Enum.sort_by(&{&1.asks, &1.n})
 
       case c.kind do
-        "template" -> template_reset(task, acts, reason, c)
-        "documents" -> document_reset(task, acts, reason, c)
+        "template" -> template_reset(task, acts, questions, reason, c)
+        "documents" -> document_reset(task, acts, questions, reason, c)
         _other -> {:error, Error.new(:sunna_queue_invalid, :sunna_queue_reset_kind)}
       end
     end
@@ -70,10 +88,10 @@ defmodule Oneiroi.Sunna.QueueTask.Reset do
 
   # ---- the template reset (sunna#205) ----
 
-  defp template_reset(task, acts, reason, c) do
+  defp template_reset(task, acts, questions, reason, c) do
     with :ok <- has_template(task),
          :ok <- template_read(task, c.layers),
-         :ok <- not_started(acts),
+         :ok <- not_started(acts, questions),
          {:ok, layers} <- numbered(task, c.layers),
          :ok <- R.task_shape_ok(layers, 0),
          :ok <- R.task_builders(List.flatten(layers), c.builders, get(task, :template)) do
@@ -103,42 +121,45 @@ defmodule Oneiroi.Sunna.QueueTask.Reset do
 
   # The first fact that shows the task has started, in the order the
   # rule lists them (sunna#205): an approval, an answer, a filled slot, a
-  # finished activity, a taken step, an open question.
-  defp not_started(acts) do
+  # finished activity, a taken step, an open question. A question is
+  # named by its citation (sunna#197).
+  defp not_started(acts, questions) do
     checks = [
-      {"approved", &(&1.type == "review" and is_binary(&1.approved_pin))},
-      {"waived", &is_binary(Map.get(&1, :waived_by))},
-      {"answered", &(&1.type == "question" and &1.status == "done")},
-      {"filled", &filled?/1},
-      {"done", &(&1.status == "done")},
-      {"skipped", &(&1.status == "skipped")},
-      {"taken", &(&1.type != "question" and &1.status in ~w(active blocked failed))},
-      {"open", &(&1.type == "question" and &1.status not in ~w(done skipped))}
+      {"approved", acts, &(&1.type == "review" and is_binary(&1.approved_pin))},
+      {"waived", acts, &is_binary(Map.get(&1, :waived_by))},
+      {"answered", questions, &(&1.status == "answered")},
+      {"filled", acts, &filled?/1},
+      {"done", acts, &(&1.status == "done")},
+      {"skipped", acts, &(&1.status == "skipped")},
+      {"taken", acts, &taken?/1},
+      {"open", questions, &(&1.status == "open")}
     ]
 
-    case Enum.find_value(checks, &first_fact(&1, acts)) do
+    case Enum.find_value(checks, &first_fact/1) do
       nil ->
         :ok
 
-      {what, act} ->
-        fact = fact(what, act)
+      {what, one} ->
+        fact = fact(what, one)
+        id = Map.get(one, :citation) || one.id
 
         {:error,
          Error.new(:sunna_queue_reset_started, :sunna_queue_reset_started,
            named: fact,
-           shown: %{fact: fact, act: act.id, what: what}
+           shown: %{fact: fact, act: id, what: what}
          )}
     end
   end
 
-  defp first_fact({what, test}, acts) do
-    case Enum.find(acts, test) do
+  defp first_fact({what, list, test}) do
+    case Enum.find(list, test) do
       nil -> nil
-      act -> {what, act}
+      one -> {what, one}
     end
   end
 
   defp fact("filled", act), do: "slot #{act.slot} filled (#{act.id})"
+  defp fact(what, %{citation: citation}), do: "question #{citation} #{what}"
   defp fact(what, act), do: "#{act.id} #{what}"
 
   defp filled?(act),
@@ -165,16 +186,16 @@ defmodule Oneiroi.Sunna.QueueTask.Reset do
 
   # ---- the document reset (sunna#206) ----
 
-  defp document_reset(task, acts, reason, c) do
+  defp document_reset(task, acts, questions, reason, c) do
     taken = Enum.filter(acts, &taken?/1)
-    open = Enum.filter(acts, &open_question?/1)
+    open = Enum.filter(questions, &(&1.status == "open"))
     attached = attached(c.documents)
     detached = Enum.uniq(attached ++ for(a <- acts, filled?(a), do: a.artifact))
 
     touched = %{
       detached: detached,
       cancelled: Enum.map(taken, &%{act_id: &1.id, holder: &1.assignee}),
-      closed: Enum.map(open, &%{act_id: &1.id, answerer: &1.assignee})
+      closed: Enum.map(open, &%{question: &1.citation, answerer: &1.answerer})
     }
 
     Enum.map(taken, &cancelled(&1, reason, c)) ++
@@ -195,8 +216,7 @@ defmodule Oneiroi.Sunna.QueueTask.Reset do
       ]
   end
 
-  defp taken?(a), do: a.type != "question" and a.status in ~w(active blocked failed)
-  defp open_question?(a), do: a.type == "question" and a.status not in ~w(done skipped)
+  defp taken?(a), do: a.status in ~w(active blocked failed)
 
   # Every document attached to it but its sources (sunna#206).
   defp attached(documents) do
@@ -216,17 +236,23 @@ defmodule Oneiroi.Sunna.QueueTask.Reset do
       reason: reason
     }
 
+  # An open question withdrawn by the platform (sunna#197's withdrawn,
+  # as dropping or archiving a task does): its lean stands, which the
+  # history says, and its answerer is told (`QuestionWakes`).
   defp closed(q, reason, c),
-    do: %E.QuestionClosed{
+    do: %E.QuestionWithdrawn{
       actor: c.actor,
       at: c.at,
       id: c.id,
       task: c.task,
-      act: q.id,
-      asks: q.asks,
-      answerer: q.assignee,
-      reason: reason
+      question: q.citation,
+      by: "platform",
+      note:
+        "Withdrawn by the platform: the document reset of #{Date.to_iso8601(DateTime.to_date(c.at))}#{because(reason)} rebuilt task ##{c.task} as not started."
     }
+
+  defp because(nil), do: ""
+  defp because(reason), do: " (#{reason})"
 
   defp detach(citation, c),
     do: %E.DocumentDetached{
@@ -250,25 +276,20 @@ defmodule Oneiroi.Sunna.QueueTask.Reset do
         }
   end
 
-  # The task's own layers as not started: no question, every activity
+  # The task's own layers as not started: every activity
   # held by nobody yet with no decision, every slot empty, each with a new
   # id and its throwback carried to the new ids.
   defp rebuilt(task, acts) do
     by_id = Map.new(acts, &{&1.id, &1})
     k0 = Map.get(task, :next_k) || 1
 
-    kept =
-      task.layers
-      |> Enum.map(fn layer -> Enum.reject(layer, &(by_id[&1].type == "question")) end)
-      |> Enum.reject(&(&1 == []))
-
     ids =
-      kept
+      task.layers
       |> List.flatten()
       |> Enum.with_index(k0)
       |> Map.new(fn {old, k} -> {old, "#{task.number}.#{k}"} end)
 
-    for layer <- kept do
+    for layer <- task.layers do
       for old <- layer do
         a = by_id[old]
 
@@ -290,7 +311,7 @@ defmodule Oneiroi.Sunna.QueueTask.Reset do
 
   # ---- the event ----
 
-  # `touched`: what a document reset detached, cancelled and closed.
+  # `touched`: what a document reset detached, cancelled and withdrew.
   defp reset(task, acts, kind, layers, version, touched, reason, c) do
     %E.TaskReset{
       actor: c.actor,
@@ -338,10 +359,9 @@ defmodule Oneiroi.Sunna.QueueTask.Reset do
 
   # ---- apply ----
 
-  # The cancel and the close are the reset's own notices to their
-  # holders; the rebuild is the reset's fold.
+  # The cancel is the reset's own notice to its holder; the rebuild is
+  # the reset's fold. The old steps' questions stay citable, removed.
   def apply(%{} = s, %E.StepCancelled{}), do: s
-  def apply(%{} = s, %E.QuestionClosed{}), do: s
 
   def apply(%{} = s, %E.TaskReset{} = e) do
     task = s.tasks[e.task]
@@ -350,15 +370,7 @@ defmodule Oneiroi.Sunna.QueueTask.Reset do
     when_words = e.at |> DateTime.to_date() |> Date.to_iso8601()
     why = if e.reason, do: " (#{e.reason})", else: ""
 
-    gone =
-      for id <- removed, into: %{} do
-        words =
-          if MapSet.member?(cancelled, id),
-            do: "#{id} was cancelled by the document reset of #{when_words}#{why}",
-            else: "#{id} was replaced by the #{e.kind} reset of #{when_words}#{why}"
-
-        {id, words}
-      end
+    gone = gone(e, removed, cancelled, when_words, why)
 
     acts =
       for spec <- List.flatten(e.layers), into: Map.drop(s.acts, removed) do
@@ -383,7 +395,27 @@ defmodule Oneiroi.Sunna.QueueTask.Reset do
       })
       |> then(fn t -> if e.kind == "documents", do: Map.put(t, :waivers, %{}), else: t end)
 
-    %{s | tasks: Map.put(s.tasks, e.task, task), acts: acts}
+    s = %{s | tasks: Map.put(s.tasks, e.task, task), acts: acts}
+    s = Map.put(s, :questions, removed_questions(s, removed))
+    %{s | tasks: Map.update!(s.tasks, e.task, &Map.put(&1, :asking, asking(s)))}
+  end
+
+  # The old steps' questions, kept and marked removed (sunna#197).
+  defp removed_questions(s, removed) do
+    Map.new(Map.get(s, :questions) || %{}, fn {k, q} ->
+      {k, if(q.asks in removed, do: %{q | removed: true}, else: q)}
+    end)
+  end
+
+  defp gone(e, removed, cancelled, when_words, why) do
+    for id <- removed, into: %{} do
+      words =
+        if MapSet.member?(cancelled, id),
+          do: "#{id} was cancelled by the document reset of #{when_words}#{why}",
+          else: "#{id} was replaced by the #{e.kind} reset of #{when_words}#{why}"
+
+      {id, words}
+    end
   end
 
   defp next_k(layers) do

@@ -152,7 +152,7 @@ defmodule Oneiroi.Sunna.QueueTask.MergePass do
   def apply(%{} = s, %E.PrReturned{} = e), do: Returns.fold(s, e)
 
   # The escalation's question, folded as its own part folds it.
-  def apply(%{} = s, %E.QuestionAdded{} = e), do: Questions.apply(s, e)
+  def apply(%{} = s, %E.QuestionAsked{} = e), do: Questions.apply(s, e)
 
   def apply(%{} = s, %E.MergePassHeld{} = e),
     do: put_task(s, e.task, held: {e.reason, e.head})

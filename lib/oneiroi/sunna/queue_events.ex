@@ -145,30 +145,80 @@ defmodule Oneiroi.Sunna.Events.Queue do
     use Oneiroi.Event, version: 1, fields: [:id, :task, :act, :kind, :line]
   end
 
-  # A question beside the step that asks it (sunna#157), in that step's
-  # layer: `act` the question's own id, `asks` the asking step,
-  # `answerer` the member who answers it, `decision` the exact decision
-  # needed, `owner` the task's owner when the answerer is someone else
-  # (nil otherwise). It changes nothing on the asking step.
+  # A question asked as an activity beside its step (sunna#157), from
+  # before sunna#197: `act` the question activity's id, `asks` the asking
+  # step, `answerer` the member who answers it, `decision` the exact
+  # decision needed, `owner` the task's owner when the answerer is someone
+  # else (nil otherwise). No longer recorded; an old one folds as the
+  # question `<asks>/q<n>` on its asking step, `act` its permanent alias,
+  # its lean not recorded (sunna#197), and still takes its number from
+  # the task's activities, so that id is never given again.
   defmodule QuestionAdded do
     use Oneiroi.Event,
       version: 1,
       fields: [:id, :task, :act, :asks, :answerer, :decision, :owner, :name]
   end
 
-  # A question answered (sunna#157): its finish by the answerer, `answer`
-  # its note, carried back to the asking step (`asks`) and its holder.
+  # A question asked (sunna#197): its own object on its asking step
+  # (`asks`), cited `question` (`<asks>/q<n>`, `n` per asking step, never
+  # reused). `asker` the member who asked (her Claude Code as itself),
+  # `answerer` the member who answers it, `decision` the exact decision
+  # needed, `lean` what the decision will be if it goes unanswered,
+  # `subject` a document citation at its pin and `discussion` a thread's
+  # citation (each nil when none), `owner` the task's owner when the
+  # answerer is someone else (nil otherwise), `supersedes` the open
+  # question beside the same step it replaces (nil when none).
+  defmodule QuestionAsked do
+    use Oneiroi.Event,
+      version: 1,
+      fields: [
+        :id,
+        :task,
+        :question,
+        :n,
+        :asks,
+        :asker,
+        :answerer,
+        :owner,
+        :decision,
+        :lean,
+        :subject,
+        :discussion,
+        :supersedes
+      ]
+  end
+
+  # A question answered: carried back to the asking step (`asks`) and its
+  # holder. Since sunna#197 (version 2) by its answerer's own move,
+  # `question` its citation and `act` nil; a version 1 event (sunna#157)
+  # was a question activity's finish, `act` its id, now its alias.
   defmodule QuestionAnswered do
-    use Oneiroi.Event, version: 1, fields: [:id, :task, :act, :asks, :answer]
+    use Oneiroi.Event,
+      version: 2,
+      added: [:question],
+      fields: [:id, :task, :act, :asks, :answer, :question]
+  end
+
+  # A question withdrawn (sunna#197): `question` its citation, `by` who
+  # withdrew it (its asker, the task's owner or a witness, as an
+  # assignee; `platform` when its task was dropped or archived), `note`
+  # why, which says the lean stands as the decision.
+  defmodule QuestionWithdrawn do
+    use Oneiroi.Event, version: 1, decision: true, fields: [:id, :task, :question, :by]
   end
 
   # A question passed by its resident answerer to a witness of the house
   # (sunna#178): `from` the resident who held it, `to` the witness who
   # answers it now, `note` why it is his decision and what she
-  # recommends. The question stays where it is, still never blocking its
-  # asking step.
+  # recommends. Since sunna#197 (version 2) `question` is its citation and
+  # `act` nil; a version 1 event named the question activity, `act`, now
+  # its alias.
   defmodule QuestionRouted do
-    use Oneiroi.Event, version: 1, decision: true, fields: [:id, :task, :act, :from, :to]
+    use Oneiroi.Event,
+      version: 2,
+      decision: true,
+      added: [:question],
+      fields: [:id, :task, :act, :from, :to, :question]
   end
 
   # A release step whose layer has opened (sunna#161): active, waiting on
@@ -307,7 +357,8 @@ defmodule Oneiroi.Sunna.Events.Queue do
   # approvals or waivers it cleared (none for behind_staging, whose
   # approvals stand for the carry, sunna#200); `bounces` the count after
   # it; `escalated` true when it escalated instead (sunna#203), with
-  # `question` the witness's question beside resolve-conflicts.
+  # `question` the citation of the witness's question beside
+  # resolve-conflicts (sunna#197).
   defmodule PrReturned do
     use Oneiroi.Event,
       version: 1,
@@ -380,19 +431,13 @@ defmodule Oneiroi.Sunna.Events.Queue do
     use Oneiroi.Event, version: 1, fields: [:id, :task, :act, :holder, :reason]
   end
 
-  # An open question closed unanswered by a document reset (sunna#206):
-  # `answerer` told it no longer waits on them.
-  defmodule QuestionClosed do
-    use Oneiroi.Event, version: 1, fields: [:id, :task, :act, :asks, :answerer, :reason]
-  end
-
   # A task reset by a witness (sunna#205, #206): `kind` template or
   # documents; `record` its live record at the click (each activity),
   # `slots` each filled slot's citation; `version_before` and
   # `version_after` its template's; `layers` the rebuilt layers, each
   # activity whole with its new id; `removed` every old id; `detached`,
-  # `cancelled` and `closed` what it detached, cancelled and closed
-  # unanswered; `reason` the witness's typed reason, or nil.
+  # `cancelled` and `closed` what it detached, cancelled and withdrew
+  # (each open question, by the platform: sunna#197); `reason` the witness's typed reason, or nil.
   defmodule TaskReset do
     use Oneiroi.Event,
       version: 1,

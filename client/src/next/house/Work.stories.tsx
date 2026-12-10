@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { env, HOUSE } from '../../stories/env';
 import { PENDING, fail } from '../../stories/mockApi';
-import { householdRunsSet, oldServer, overview, pausedHere, queueApi, records, taskPageRunning, twoRuns } from './storyData';
+import { householdRunsSet, oldServer, overview, pausedHere, queueApi, records, taskPageQuestions, taskPageRunning, twoRuns } from './storyData';
 import { HouseWork } from './Work';
 
 // Work, the house queue (#/work/…, client#30): each page is a path under
@@ -60,6 +60,19 @@ export const ChatNarrow: Story = { parameters: at('chat', queueApi, 'narrow') };
 export const Questions: Story = { parameters: at('questions') };
 export const QuestionsAnswered: Story = { parameters: at('questions?state=answered') };
 export const QuestionsOneTask: Story = { parameters: at('questions?task=1') };
+export const QuestionsWithdrawn: Story = { parameters: at('questions?state=withdrawn') };
+export const QuestionsSuperseded: Story = { parameters: at('questions?state=superseded') };
+
+// Questions as their own object (sunna#197): beside their steps on the task page, a removed step's kept; a step held by its own open question; a question's own page.
+const withQuestions = { ...queueApi, queueTask: taskPageQuestions };
+export const ATaskWithQuestions: Story = { parameters: at('task/1', withQuestions) };
+export const AStepHeldByItsQuestion: Story = { parameters: at('task/1/act/1.2', withQuestions) };
+export const AQuestionToAnswer: Story = { parameters: at('task/1/act/1.2/q1', withQuestions) };
+export const AQuestionAsItsAsker: Story = { parameters: at('task/1/act/1.2/q1', { ...withQuestions, queue: { ...overview, me: 'resident:r1' } }) };
+export const AQuestionAnswered: Story = { parameters: at('task/1/act/1.1/q1', withQuestions) };
+// A migrated question opened by its old id, its lean not recorded.
+export const AQuestionByItsOldId: Story = { parameters: at('task/1/act/1.5', withQuestions) };
+export const AQuestionSuperseded: Story = { parameters: at('task/1/act/1.1/q3', withQuestions) };
 export const Records: Story = { parameters: at('records') };
 // Scoped to one task (the picker, or the task page's Records link): its moves, for one who may make them.
 export const RecordsOneTask: Story = { parameters: at('records?task=1') };

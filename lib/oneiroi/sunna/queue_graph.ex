@@ -23,6 +23,11 @@ defmodule Oneiroi.Sunna.QueueGraph do
   dropped. Dropped counts as completion, so an abandoned blocker releases
   its waiters, as sunna#42's `release/4` does.
 
+  **A question** is no activity (sunna#197): it is attached to one step,
+  and a task's `asking` lists the steps with an open one. A layer holding
+  such a step does not close, so it stays the open layer until each of
+  those questions is answered, withdrawn or superseded.
+
   **Waiting across tasks** is a whole task's, on another task's
   completion (sunna#144): a task's `waits_on` lists the tasks it waits
   on. A wait that would make a task wait on itself, directly or through
@@ -49,14 +54,22 @@ defmodule Oneiroi.Sunna.QueueGraph do
   @doc "Whether a task is complete: dropped, or every layer done or skipped."
   def complete?(%{status: "dropped"}, _acts), do: true
 
-  def complete?(%{layers: layers}, acts),
-    do: Enum.all?(layers, fn layer -> Enum.all?(layer, &finished?(acts[&1])) end)
+  def complete?(%{layers: layers} = task, acts),
+    do: Enum.all?(layers, &closed?(&1, task, acts))
 
   @doc "The index of a task's open layer, or nil when it is complete or dropped."
   def open_layer(%{status: "dropped"}, _acts), do: nil
 
-  def open_layer(%{layers: layers}, acts),
-    do: Enum.find_index(layers, fn layer -> not Enum.all?(layer, &finished?(acts[&1])) end)
+  def open_layer(%{layers: layers} = task, acts),
+    do: Enum.find_index(layers, &(not closed?(&1, task, acts)))
+
+  # A layer closes when every activity in it is done or skipped and no
+  # question attached to one of its steps is open (sunna#197): the task's
+  # `asking`, the steps holding one.
+  defp closed?(layer, task, acts) do
+    asking = Map.get(task, :asking) || []
+    Enum.all?(layer, &(finished?(acts[&1]) and &1 not in asking))
+  end
 
   @doc """
   What an activity is, as the screens and the bell read it:

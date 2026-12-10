@@ -2,7 +2,7 @@ defmodule Oneiroi.Sunna.QueueTask.Returns do
   @moduledoc """
   A pull request's return (sunna#202), read by the parts of a task's
   aggregate that make one: the merge pass's (`QueueTask.MergePass`) and
-  the witness's answer to an escalation (`QueueTask.Work`, sunna#203).
+  the witness's answer to an escalation (`QueueTask.Questions`, sunna#203).
 
   A return reopens the task's resolve-conflicts step with the reason, the
   base it failed against and the pull request that merged ahead of it.
@@ -71,7 +71,7 @@ defmodule Oneiroi.Sunna.QueueTask.Returns do
     }
 
     if counted? and bounces >= @escalate_at,
-      do: escalated(base, task, rc, attrs, c),
+      do: escalated(s, base, task, rc, attrs, c),
       else: [returned(s, task, review, rc, base, reason)]
   end
 
@@ -90,9 +90,20 @@ defmodule Oneiroi.Sunna.QueueTask.Returns do
     }
   end
 
-  defp escalated(base, task, rc, attrs, c) do
+  defp escalated(s, base, task, rc, attrs, c) do
     witness = attrs[:witness]
-    q = if is_binary(witness), do: "#{task.number}.#{Map.get(task, :next_k) || 1}"
+
+    question =
+      if is_binary(witness),
+        do: [
+          ask(s, task, rc.id, witness, c,
+            decision:
+              "#{base.pr} has come back three times (the last: #{reason_words(base.reason)} at #{short(base.head)} against #{short(base.failed_base)}#{ahead_words(base.ahead)}). Answer to release it for another try, which resets the count and returns it to #{rc.id}; withdraw this question to handle it by hand.",
+            lean:
+              "Unanswered, #{base.pr} stays escalated and out of the merge pass, for you to handle by hand."
+          )
+        ],
+        else: []
 
     returned = %{
       base
@@ -100,35 +111,43 @@ defmodule Oneiroi.Sunna.QueueTask.Returns do
         returned: [],
         cleared: [],
         escalated: true,
-        question: q,
+        question: Enum.find_value(question, & &1.question),
         words:
           "The third return (#{reason_words(base.reason)}) escalates #{base.pr} to the witness instead of reopening #{rc.id} (sunna#203); it leaves the merge pass until his answer releases it."
     }
 
-    question =
-      if q,
-        do: [
-          %E.QuestionAdded{
-            actor: c.actor,
-            at: c.at,
-            id: c.id,
-            task: task.number,
-            act: q,
-            asks: rc.id,
-            answerer: witness,
-            decision:
-              "#{base.pr} has come back three times (the last: #{reason_words(base.reason)} at #{short(base.head)} against #{short(base.failed_base)}#{ahead_words(base.ahead)}). Answer to release it for another try, which resets the count and returns it to #{rc.id}; skip this question to handle it by hand.",
-            owner: if(witness != task.owner, do: task.owner),
-            name: "Escalated: #{base.pr}"
-          }
-        ],
-        else: []
-
     [returned | question]
   end
 
+  @doc """
+  A question the platform asks a witness on a step (sunna#197, #200,
+  #203): its citation the step's next, `opts` its `decision` and `lean`.
+  """
+  @spec ask(map(), map(), String.t(), String.t(), map(), keyword()) :: struct()
+  def ask(s, task, step, answerer, c, opts) do
+    n = Enum.count(Map.values(Map.get(s, :questions) || %{}), &(&1.asks == step)) + 1
+
+    %E.QuestionAsked{
+      actor: c.actor,
+      at: c.at,
+      id: c.id,
+      task: task.number,
+      question: "#{step}/q#{n}",
+      n: n,
+      asks: step,
+      asker: "platform",
+      answerer: answerer,
+      owner: if(answerer != task.owner, do: task.owner),
+      decision: opts[:decision],
+      lean: opts[:lean],
+      subject: nil,
+      discussion: nil,
+      supersedes: nil
+    }
+  end
+
   # The activities after the resolve-conflicts step, through the review's
-  # layer, that a return sends back: every one but a question.
+  # layer, that a return sends back.
   defp later(s, task, rc, review) do
     from = G.layer_of(task, rc.id)
     to = G.layer_of(task, review.id)
@@ -136,7 +155,6 @@ defmodule Oneiroi.Sunna.QueueTask.Returns do
     for i <- (from + 1)..to//1,
         id <- Enum.at(task.layers, i),
         a = s.acts[id],
-        a.type != "question",
         a.status in ~w(done active skipped),
         do: id
   end
