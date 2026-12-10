@@ -53,22 +53,52 @@ defmodule Oneiroi.Sunna.QueueCommands do
       bounds: [slug: 64, title: 200, template: 64]
   end
 
-  # A question beside the step that asks it (sunna#157): `asks` the
+  # A question asked on the step that asks it (sunna#197): `asks` the
   # asking step's id, `answerer` a member, `decision` the exact decision
-  # needed; `members` the household's assignees as the caller read them,
-  # against which the answerer is checked.
+  # needed, `lean` what the decision will be if it goes unanswered
+  # (required), `subject` a document citation and `discussion` a thread's
+  # (each optional), `supersedes` an open question beside the same step
+  # it replaces (optional); `members` the household's assignees as the
+  # caller read them, against which the answerer is checked.
   defmodule AddQuestion do
     use Oneiroi.Command,
-      fields: [:id, :task, :asks, :answerer, :decision, :members],
-      bounds: [asks: 32, answerer: 120]
+      fields: [
+        :id,
+        :task,
+        :asks,
+        :answerer,
+        :decision,
+        :lean,
+        :subject,
+        :discussion,
+        :supersedes,
+        :members
+      ],
+      bounds: [asks: 32, answerer: 120, supersedes: 48]
+  end
+
+  # A question answered by its answerer alone (sunna#197): `question` its
+  # citation or an old alias, `answer` the decision and the maintained
+  # documents it changes, or that it changes none.
+  defmodule AnswerQuestion do
+    use Oneiroi.Command, fields: [:id, :task, :question, :answer], bounds: [question: 48]
+  end
+
+  # A question withdrawn by its asker, the task's owner or a witness
+  # (sunna#197): `note` why, required and refused by name when missing, so
+  # this is no decision command, whose missing note the middleware would
+  # refuse first.
+  defmodule WithdrawQuestion do
+    use Oneiroi.Command, fields: [:id, :task, :question, :note], bounds: [question: 48]
   end
 
   # A question passed by its resident answerer to a witness (sunna#178):
-  # `assignee` the witness, `note` why it is his decision and what she
-  # recommends; `members` the household's assignees as the caller read
-  # them, against which the witness is checked. The note is the
-  # aggregate's to refuse by name, so this is no decision command, whose
-  # missing note the middleware would refuse first.
+  # `act` the question's citation or an old alias (sunna#197), `assignee`
+  # the witness, `note` why it is his decision and what she recommends;
+  # `members` the household's assignees as the caller read them, against
+  # which the witness is checked. The note is the aggregate's to refuse by
+  # name, so this is no decision command, whose missing note the
+  # middleware would refuse first.
   defmodule RouteQuestion do
     use Oneiroi.Command,
       fields: [:id, :task, :act, :assignee, :note, :members],

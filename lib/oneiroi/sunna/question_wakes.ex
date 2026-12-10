@@ -1,7 +1,7 @@
 defmodule Oneiroi.Sunna.QuestionWakes do
   @moduledoc """
-  A question's wake and its answer's delivery (sunna#157): each
-  `QuestionAdded` asks `QuestionWorker` to wake the answerer, and each
+  A question's wake and its answer's delivery (sunna#157, #197): each
+  `QuestionAsked` asks `QuestionWorker` to wake the answerer, and each
   `QuestionAnswered` to carry the answer to the asking step's holder
   (`QuestionRoutes`), once per question and direction. A question its
   resident answerer passed to a witness (`QuestionRouted`, sunna#178)
@@ -28,15 +28,21 @@ defmodule Oneiroi.Sunna.QuestionWakes do
   end
 
   @impl Commanded.Event.Handler
-  def handle(%E.QuestionAdded{} = e, _metadata), do: enqueue("asked", e)
-  def handle(%E.QuestionAnswered{} = e, _metadata), do: enqueue("answered", e)
-  def handle(%E.QuestionRouted{} = e, _metadata), do: enqueue("routed", e)
+  def handle(%E.QuestionAsked{} = e, _metadata), do: enqueue("asked", e, e.question)
+
+  def handle(%E.QuestionAnswered{} = e, _metadata),
+    do: enqueue("answered", e, e.question || e.act)
+
+  def handle(%E.QuestionRouted{} = e, _metadata), do: enqueue("routed", e, e.question || e.act)
   def handle(_event, _metadata), do: :ok
 
-  defp enqueue(direction, e) do
+  # `act` the question's citation (an old job's, its alias, which reads
+  # the same): once per question and direction, so a send-back, which
+  # writes no event on it, never wakes or delivers again.
+  defp enqueue(direction, e, question) do
     Jobs.enqueue(
       QuestionWorker,
-      %{"direction" => direction, "household_id" => e.id, "task" => e.task, "act" => e.act},
+      %{"direction" => direction, "household_id" => e.id, "task" => e.task, "act" => question},
       unique: [
         period: :infinity,
         keys: [:direction, :household_id, :act],

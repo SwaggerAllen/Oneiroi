@@ -26,6 +26,7 @@ defmodule Oneiroi.Sunna.QueueTask.Review do
     only: [
       activity: 3,
       claude_code_of: 1,
+      close_waits: 2,
       completing: 4,
       finished_words: 1,
       live: 3,
@@ -242,6 +243,7 @@ defmodule Oneiroi.Sunna.QueueTask.Review do
          :ok <- live(s, task, act),
          :ok <- reviewer(act, c.actor),
          :ok <- outcome_ok(c.outcome),
+         :ok <- close_waits(s, act),
          :ok <- rest_ok(c.outcome, c.waive_rest),
          :ok <- pr_named(s, task, act, c.outcome),
          :ok <- seen_ok(act, c.pin, c.head) do
@@ -669,13 +671,10 @@ defmodule Oneiroi.Sunna.QueueTask.Review do
     to = G.layer_of(task, act.id)
 
     if is_integer(from) and from < to do
-      # A finished question is never returned (sunna#195): its answer, or
-      # its skip, is a decision the work going back does not unmake.
       between =
         for i <- (from + 1)..to//1,
             id <- Enum.at(task.layers, i),
             id != act.id,
-            s.acts[id].type != "question",
             s.acts[id].status in ~w(done skipped) or awaiting_merge?(s.acts[id]),
             do: id
 

@@ -1,7 +1,9 @@
 defmodule Oneiroi.Sunna.Projectors.Queue do
   @moduledoc """
   Folds the house queue (sunna#80) into its rows: projects, tasks,
-  activities, each activity's history, templates and the queue's state.
+  activities, each activity's history, questions (sunna#197), templates
+  and the queue's state. An old event naming an old question activity
+  folds onto its question, never onto an activity row.
   After every change to a task its activities' `view` (ready, waiting,
   or their own status) and the task's open layer are read again off the
   rows by `Oneiroi.Sunna.QueueGraph`, so the screens filter on a column
@@ -181,65 +183,75 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
   end)
 
   fold(%E.ActivityTaken{} = e, _metadata, fn multi ->
-    multi
-    |> act(e, status: "active", assignee: e.assignee)
-    |> history(e, e.act, "taken", nil, nil, nil)
-    |> refresh(e.id, e.task, e.at)
+    on_activity(multi, e, fn multi ->
+      multi
+      |> act(e, status: "active", assignee: e.assignee)
+      |> history(e, e.act, "taken", nil, nil, nil)
+      |> refresh(e.id, e.task, e.at)
+    end)
   end)
 
   fold(%E.ActivityDone{} = e, _metadata, fn multi ->
-    multi
-    |> act(e,
-      status: "done",
-      waits_on: nil,
-      reason: nil,
-      pin: e.pin,
-      result: e.result,
-      note: e.note
-    )
-    |> history(e, e.act, "done", nil, e.pin, e.note)
-    |> refresh(e.id, e.task, e.at)
+    on_activity(multi, e, fn multi ->
+      multi
+      |> act(e,
+        status: "done",
+        waits_on: nil,
+        reason: nil,
+        pin: e.pin,
+        result: e.result,
+        note: e.note
+      )
+      |> history(e, e.act, "done", nil, e.pin, e.note)
+      |> refresh(e.id, e.task, e.at)
+    end)
   end)
 
   fold(%E.ActivitySkipped{} = e, _metadata, fn multi ->
-    multi
-    |> act(e, status: "skipped", waits_on: nil, reason: nil, note: e.note)
-    |> history(e, e.act, "skipped", nil, nil, e.note)
-    |> refresh(e.id, e.task, e.at)
+    on_activity(multi, e, fn multi ->
+      multi
+      |> act(e, status: "skipped", waits_on: nil, reason: nil, note: e.note)
+      |> history(e, e.act, "skipped", nil, nil, e.note)
+      |> refresh(e.id, e.task, e.at)
+    end)
   end)
 
   fold(%E.ActivityBlocked{} = e, _metadata, fn multi ->
-    multi
-    |> act(e, status: "blocked", waits_on: e.waits_on, reason: e.reason)
-    |> history(e, e.act, "blocked", nil, nil, e.reason)
-    |> refresh(e.id, e.task, e.at)
+    on_activity(multi, e, fn multi ->
+      multi
+      |> act(e, status: "blocked", waits_on: e.waits_on, reason: e.reason)
+      |> history(e, e.act, "blocked", nil, nil, e.reason)
+      |> refresh(e.id, e.task, e.at)
+    end)
   end)
 
   fold(%E.ActivityReopened{} = e, _metadata, fn multi ->
-    multi
-    |> act(e,
-      status: "pending",
-      waits_on: nil,
-      reason: nil,
-      approved_pin: nil,
-      handed_off: false,
-      awaiting_merge: false,
-      awaiting_release: false,
-      waived_by: nil,
-      waived_from: nil,
-      note: e.note
-    )
-    # A finished activity reopened reopens a completed task (sunna#116).
-    |> Multi.update_all(
-      :reopened_task,
-      # oneiroi:allow projector_scope: the household's id is unique across the store, and every row is within it
-      from(t in S.Task,
-        where: t.household_id == ^e.id and t.number == ^e.task and t.status == "complete"
-      ),
-      set: [status: "open", completed_at: nil]
-    )
-    |> history(e, e.act, if(e.released, do: "released", else: "reopened"), nil, nil, e.note)
-    |> refresh(e.id, e.task, e.at)
+    on_activity(multi, e, fn multi ->
+      multi
+      |> act(e,
+        status: "pending",
+        waits_on: nil,
+        reason: nil,
+        approved_pin: nil,
+        handed_off: false,
+        awaiting_merge: false,
+        awaiting_release: false,
+        waived_by: nil,
+        waived_from: nil,
+        note: e.note
+      )
+      # A finished activity reopened reopens a completed task (sunna#116).
+      |> Multi.update_all(
+        :reopened_task,
+        # oneiroi:allow projector_scope: the household's id is unique across the store, and every row is within it
+        from(t in S.Task,
+          where: t.household_id == ^e.id and t.number == ^e.task and t.status == "complete"
+        ),
+        set: [status: "open", completed_at: nil]
+      )
+      |> history(e, e.act, if(e.released, do: "released", else: "reopened"), nil, nil, e.note)
+      |> refresh(e.id, e.task, e.at)
+    end)
   end)
 
   # An activity moved to a layer of its own (sunna#131): every row of the
@@ -284,8 +296,11 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
         updated_at: e.at
       ]
     )
-    |> then(fn multi ->
-      Enum.reduce(acts, multi, &history(&2, e, &1, "returned to waiting", nil, nil, note))
+    |> Multi.run(:returned_aliases, fn repo, _ -> {:ok, aliases_in(repo, e.id, acts)} end)
+    |> Multi.merge(fn %{returned_aliases: old} ->
+      Enum.reduce(acts -- Map.keys(old), Multi.new(), fn id, multi ->
+        history(multi, e, id, "returned to waiting", nil, nil, note)
+      end)
     end)
     |> refresh(e.id, e.task, e.at)
   end)
@@ -333,23 +348,29 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
   end)
 
   fold(%E.ActivityFailed{} = e, _metadata, fn multi ->
-    multi
-    |> act(e, status: "failed", reason: e.what)
-    |> history(e, e.act, "failed", nil, nil, e.what)
-    |> refresh(e.id, e.task, e.at)
+    on_activity(multi, e, fn multi ->
+      multi
+      |> act(e, status: "failed", reason: e.what)
+      |> history(e, e.act, "failed", nil, nil, e.what)
+      |> refresh(e.id, e.task, e.at)
+    end)
   end)
 
   fold(%E.ActivityAssigned{} = e, _metadata, fn multi ->
-    multi
-    |> act(e, assignee: e.assignee, handed_off: false)
-    |> history(e, e.act, "assigned", e.assignee, nil, e.note)
+    on_activity(multi, e, fn multi ->
+      multi
+      |> act(e, assignee: e.assignee, handed_off: false)
+      |> history(e, e.act, "assigned", e.assignee, nil, e.note)
+    end)
   end)
 
   fold(%E.ActivityHandedOff{} = e, _metadata, fn multi ->
-    multi
-    |> act(e, handed_off: true, note: e.note)
-    |> history(e, e.act, "handed off", nil, nil, e.note)
-    |> refresh(e.id, e.task, e.at)
+    on_activity(multi, e, fn multi ->
+      multi
+      |> act(e, handed_off: true, note: e.note)
+      |> history(e, e.act, "handed off", nil, nil, e.note)
+      |> refresh(e.id, e.task, e.at)
+    end)
   end)
 
   fold(%E.MergeAwaited{} = e, _metadata, fn multi ->
@@ -463,150 +484,258 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
         updated_at: e.at
       ]
     )
-    |> kept(e, returned)
+    |> returned_questions(e, returned)
     |> refresh(e.id, e.task, e.at)
   end)
 
-  # The refusal's line naming the questions it kept (sunna#195): every
-  # finished question in the layers it sent back, after its target's, that
-  # is not on its returned list. Read off the rows as they stand, so a
-  # refusal recorded before #195, whose list held them, names none.
-  defp kept(multi, e, returned) do
-    Multi.run(multi, {:kept, e.act}, fn repo, _ ->
-      case kept_questions(repo, e, returned) do
-        [] ->
-          {:ok, nil}
-
-        kept ->
-          words = Enum.map_join(kept, ", ", &"#{&1.act_id} #{kept_word(&1.status)}")
-
-          repo.insert(%S.History{
-            household_id: e.id,
-            act_id: e.act,
-            task: e.task,
-            what: "kept",
-            note: words,
-            actor_kind: kind(e.actor),
-            actor_id: actor_id(e.actor),
-            at: e.at
-          })
+  # An old question activity's events (sunna#197): a move on one folds
+  # onto its question, never onto an activity row. Only an event from
+  # before sunna#197 can name one, since every move naming a question is
+  # refused since.
+  defp on_activity(multi, e, fold) do
+    multi
+    |> Multi.run({:alias, e.act}, fn repo, _ -> {:ok, alias_of(repo, e.id, e.act)} end)
+    |> Multi.merge(fn changes ->
+      case changes[{:alias, e.act}] do
+        nil -> fold.(Multi.new())
+        q -> old_move(Multi.new(), e, q)
       end
     end)
   end
 
-  defp kept_questions(repo, e, returned) do
-    case kept_range(repo, e) do
-      {from, to} -> finished_questions(repo, e, from, to, returned)
-      nil -> []
-    end
-  end
-
-  # The layers a refusal sent back: after its target's, to its own.
-  defp kept_range(repo, e) do
-    layers =
-      repo.all(
-        # oneiroi:allow projector_scope: the household's id is unique across the store, and every row is within it
-        from(a in S.Activity,
-          where: a.household_id == ^e.id and a.task == ^e.task,
-          where: a.act_id in ^[e.act, e.return_to || ""],
-          select: {a.act_id, a.layer}
-        )
+  # An old question activity's finish was its answer; its skip is its
+  # withdrawal, the skip's note and actor kept verbatim (sunna#197, U4 a);
+  # anything else on it (taken, blocked, reopened, assigned) nothing.
+  defp old_move(multi, %E.ActivityDone{} = e, q),
+    do:
+      question(multi, e, q.citation,
+        status: "answered",
+        answer: e.note,
+        answered_by: who(e.actor),
+        answered_at: e.at
       )
-      |> Map.new()
 
-    with from when is_integer(from) <- layers[e.return_to],
-         to when is_integer(to) and from < to <- layers[e.act],
-         do: {from, to},
-         else: (_none -> nil)
-  end
-
-  defp finished_questions(repo, e, from, to, returned) do
-    repo.all(
-      # oneiroi:allow projector_scope: the household's id is unique across the store, and every row is within it
-      from(a in S.Activity,
-        where: a.household_id == ^e.id and a.task == ^e.task and a.type == "question",
-        where: a.layer > ^from and a.layer <= ^to,
-        where: a.status in ["done", "skipped"] and a.act_id not in ^returned,
-        order_by: [a.layer, a.position],
-        select: %{act_id: a.act_id, status: a.status}
-      )
+  defp old_move(multi, %E.ActivitySkipped{} = e, q) do
+    multi
+    |> question(e, q.citation,
+      status: "withdrawn",
+      note: e.note,
+      closed_by: who(e.actor),
+      closed_at: e.at
     )
+    |> history(e, q.asks, "#{q.citation} withdrawn", nil, nil, e.note)
+    |> refresh(e.id, e.task, e.at)
   end
 
-  defp kept_word("done"), do: "answered"
-  defp kept_word(status), do: status
+  defp old_move(multi, _e, _q), do: multi
 
-  # A question beside the step that asks it (sunna#157), in that step's
-  # layer after its last activity; the asking step's record says it was
-  # asked, and nothing else on it changes.
+  defp alias_of(_repo, _h, nil), do: nil
+
+  defp alias_of(repo, h, id),
+    # oneiroi:allow projector_scope: the household's id is unique across the store, and every row is within it
+    do: repo.one(from(q in S.Question, where: q.household_id == ^h and q.alias == ^id))
+
+  # The old question activities among these ids (sunna#197), id → its
+  # question, read in the fold's transaction.
+  defp aliases_in(repo, h, ids) do
+    ids = Enum.filter(List.wrap(ids), &is_binary/1)
+
+    if ids == [],
+      do: %{},
+      else:
+        repo.all(
+          # oneiroi:allow projector_scope: the household's id is unique across the store, and every row is within it
+          from(q in S.Question, where: q.household_id == ^h and q.alias in ^ids)
+        )
+        |> Map.new(&{&1.alias, &1})
+  end
+
+  # A question asked as an activity, before sunna#197: the question on
+  # its asking step, numbered in the order asked, the activity's id its
+  # alias, its lean not recorded.
   fold(%E.QuestionAdded{} = e, _metadata, fn multi ->
-    owner = if e.owner, do: "; the task's owner is #{e.owner}", else: ""
-
     multi
     |> Multi.run(:question, fn repo, _ ->
-      %{layer: layer} =
-        repo.get_by!(S.Activity, household_id: e.id, act_id: e.asks)
+      n = next_n(repo, e.id, e.task, e.asks)
+      citation = "#{e.asks}/q#{n}"
 
-      position =
-        repo.one(
-          # oneiroi:allow projector_scope: the household's id is unique across the store, and every row is within it
-          from(a in S.Activity,
-            where: a.household_id == ^e.id and a.task == ^e.task and a.layer == ^layer,
-            select: max(a.position)
-          )
-        ) || 0
+      {:ok, _} =
+        repo.insert(
+          %S.Question{
+            household_id: e.id,
+            citation: citation,
+            task: e.task,
+            asks: e.asks,
+            n: n,
+            alias: e.act,
+            asker: who(e.actor),
+            answerer: e.answerer,
+            owner: e.owner,
+            decision: e.decision,
+            lean: nil,
+            lean_recorded: false,
+            status: "open",
+            asked_at: e.at
+          },
+          on_conflict: :nothing,
+          conflict_target: [:household_id, :citation]
+        )
 
-      repo.insert(
-        %S.Activity{
-          household_id: e.id,
-          act_id: e.act,
-          task: e.task,
-          layer: layer,
-          position: position + 1,
-          name: e.name,
-          type: "question",
-          assignee: e.answerer,
-          status: "pending",
-          view: "waiting",
-          asks: e.asks,
-          decision: e.decision,
-          updated_at: e.at
-        },
-        on_conflict: :nothing,
-        conflict_target: [:household_id, :act_id]
-      )
+      {:ok, citation}
     end)
-    |> history(e, e.act, "asked", nil, nil, "for #{e.answerer}: #{e.decision}")
-    |> history(
-      e,
-      e.asks,
-      "question asked",
-      nil,
-      nil,
-      "#{e.act} to #{e.answerer}: #{e.decision}#{owner}"
-    )
+    |> Multi.merge(fn %{question: citation} ->
+      history(Multi.new(), e, e.asks, "#{citation} asked", nil, nil, asked_note(e, nil))
+    end)
     |> refresh(e.id, e.task, e.at)
   end)
 
-  # The answer onto the asking step's record (sunna#157), so its next run
-  # reads it; the question's own row is done by its `ActivityDone`.
-  fold(%E.QuestionAnswered{} = e, _metadata, fn multi ->
-    history(multi, e, e.asks, "answered", nil, nil, "#{e.act}: #{e.answer}")
+  # A question asked (sunna#197), on its asking step; a supersession
+  # closes the one it replaces, each naming the other.
+  fold(%E.QuestionAsked{} = e, _metadata, fn multi ->
+    multi
+    |> Multi.insert(
+      :question,
+      %S.Question{
+        household_id: e.id,
+        citation: e.question,
+        task: e.task,
+        asks: e.asks,
+        n: e.n,
+        asker: e.asker,
+        answerer: e.answerer,
+        owner: e.owner,
+        decision: e.decision,
+        lean: e.lean,
+        lean_recorded: true,
+        subject: e.subject,
+        discussion: e.discussion,
+        status: "open",
+        supersedes: e.supersedes,
+        asked_at: e.at
+      },
+      on_conflict: :nothing,
+      conflict_target: [:household_id, :citation]
+    )
+    |> history(e, e.asks, "#{e.question} asked", nil, nil, asked_note(e, e.lean))
+    |> superseding(e)
+    |> refresh(e.id, e.task, e.at)
   end)
 
-  # A question passed to a witness by its resident answerer (sunna#178):
-  # he holds it now, her note kept on it and in its history.
+  # The answer onto the asking step's record (sunna#157, #197), so its
+  # next run reads it; by citation, or an old one by its alias.
+  fold(%E.QuestionAnswered{} = e, _metadata, fn multi ->
+    multi
+    |> Multi.run(:answered, fn repo, _ -> {:ok, resolve(repo, e.id, e.question, e.act)} end)
+    |> Multi.merge(fn
+      %{answered: nil} ->
+        Multi.new()
+
+      %{answered: q} ->
+        Multi.new()
+        |> question(e, q.citation,
+          status: "answered",
+          answer: e.answer,
+          answered_by: who(e.actor),
+          answered_at: e.at
+        )
+        |> history(e, q.asks, "#{q.citation} answered", nil, nil, e.answer)
+    end)
+    |> refresh(e.id, e.task, e.at)
+  end)
+
+  # Withdrawn by its asker, the task's owner or a witness, or by the
+  # platform on a drop or an archive (sunna#197): the lean stands as the
+  # decision, and the history says so.
+  fold(%E.QuestionWithdrawn{} = e, _metadata, fn multi ->
+    multi
+    |> Multi.run(:withdrawn, fn repo, _ -> {:ok, resolve(repo, e.id, e.question, nil)} end)
+    |> Multi.merge(fn
+      %{withdrawn: nil} ->
+        Multi.new()
+
+      %{withdrawn: q} ->
+        Multi.new()
+        |> question(e, q.citation,
+          status: "withdrawn",
+          note: e.note,
+          closed_by: e.by,
+          closed_at: e.at
+        )
+        |> history(e, q.asks, "#{q.citation} withdrawn", nil, nil, withdrawn_note(e.note, q))
+    end)
+    |> refresh(e.id, e.task, e.at)
+  end)
+
+  # Passed by its resident answerer to a witness (sunna#178): he answers
+  # it now, her note kept on it and in its history.
   fold(%E.QuestionRouted{} = e, _metadata, fn multi ->
     multi
-    |> act(e,
-      assignee: e.to,
-      handed_off: false,
-      routed_from: e.from,
-      routed_note: e.note,
-      routed_at: e.at
-    )
-    |> history(e, e.act, "routed", e.to, nil, e.note)
+    |> Multi.run(:routed, fn repo, _ -> {:ok, resolve(repo, e.id, e.question, e.act)} end)
+    |> Multi.merge(fn
+      %{routed: nil} ->
+        Multi.new()
+
+      %{routed: q} ->
+        Multi.new()
+        |> question(e, q.citation,
+          answerer: e.to,
+          routed_from: e.from,
+          routed_note: e.note,
+          routed_at: e.at
+        )
+        |> history(e, q.asks, "#{q.citation} routed to #{e.to}", nil, nil, e.note)
+    end)
   end)
+
+  defp superseding(multi, %{supersedes: nil}), do: multi
+
+  defp superseding(multi, e) do
+    multi
+    |> question(e, e.supersedes,
+      status: "superseded",
+      superseded_by: e.question,
+      closed_by: e.asker,
+      closed_at: e.at
+    )
+    |> history(e, e.asks, "#{e.supersedes} superseded by #{e.question}", nil, nil, nil)
+  end
+
+  # The words of a question's asked line (sunna#197, U6).
+  defp asked_note(e, lean) do
+    lean = if is_binary(lean), do: lean, else: "not recorded"
+    "for #{e.answerer}: #{e.decision}; lean: #{lean}"
+  end
+
+  defp withdrawn_note(note, %{lean_recorded: true, lean: lean}) when is_binary(lean),
+    do: "#{note} The lean stands as the decision: #{lean}"
+
+  defp withdrawn_note(note, _q), do: note
+
+  defp resolve(repo, h, citation, _act) when is_binary(citation),
+    do: repo.get_by(S.Question, household_id: h, citation: citation)
+
+  defp resolve(repo, h, _citation, act), do: alias_of(repo, h, act)
+
+  # One past every question its step has had, withdrawn ones included.
+  defp next_n(repo, h, task, asks) do
+    repo.one(
+      # oneiroi:allow projector_scope: the household's id is unique across the store, and every row is within it
+      from(q in S.Question,
+        where: q.household_id == ^h and q.task == ^task and q.asks == ^asks,
+        select: count(q.citation)
+      )
+    ) + 1
+  end
+
+  defp question(multi, e, citation, set),
+    do:
+      Multi.update_all(
+        multi,
+        {:question, citation},
+        # oneiroi:allow projector_scope: the household's id is unique across the store, and every row is within it
+        from(q in S.Question, where: q.household_id == ^e.id and q.citation == ^citation),
+        set: set
+      )
 
   # A release step whose layer opened (sunna#161): active, waiting on main.
   fold(%E.ReleaseAwaited{} = e, _metadata, fn multi ->
@@ -628,6 +757,24 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
     )
     |> refresh(e.id, e.task, e.at)
   end)
+
+  # An old refusal that returned an answered question activity (before
+  # sunna#195) put it back to waiting on the record: it reads open again,
+  # as it did then, so what the record did with it next decides what it
+  # is now (sunna#197). No refusal since returns one.
+  defp returned_questions(multi, e, returned) do
+    Multi.run(multi, {:returned_questions, e.act}, fn repo, _ ->
+      for {_id, q} <- aliases_in(repo, e.id, returned) do
+        repo.update_all(
+          # oneiroi:allow projector_scope: the household's id is unique across the store, and every row is within it
+          from(x in S.Question, where: x.household_id == ^e.id and x.citation == ^q.citation),
+          set: [status: "open", answer: nil, answered_by: nil, answered_at: nil]
+        )
+      end
+
+      {:ok, nil}
+    end)
+  end
 
   # A note-only move (sunna#159): in the history, nothing else.
   fold(%E.TaskNoted{} = e, _metadata, fn multi ->
@@ -667,8 +814,23 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
       # oneiroi:allow projector_scope: the household's id is unique across the store, and every row is within it
       from(a in S.Activity, where: a.household_id == ^e.id and a.act_id in ^removed)
     )
+    # A removed step's questions stay citable, marked removed (sunna#197,
+    # U7 a); so does an old question activity an old edit left out.
+    |> Multi.update_all(
+      :removed_questions,
+      # oneiroi:allow projector_scope: the household's id is unique across the store, and every row is within it
+      from(q in S.Question,
+        where:
+          q.household_id == ^e.id and q.task == ^e.task and
+            (q.asks in ^removed or q.alias in ^removed)
+      ),
+      set: [removed: true]
+    )
     |> Multi.run(:placed, fn repo, _ ->
-      for {spec, i, j} <- placed do
+      old =
+        aliases_in(repo, e.id, Enum.map(placed, fn {spec, _i, _j} -> Queue.get(spec, :id) end))
+
+      for {spec, i, j} <- placed, not Map.has_key?(old, Queue.get(spec, :id)) do
         place(repo, e, spec, i, j)
       end
 
@@ -924,6 +1086,17 @@ defmodule Oneiroi.Sunna.Projectors.Queue do
     task = %{
       number: number,
       status: task_status(repo, household_id, number),
+      # The steps with an open question attached (sunna#197): their layer
+      # does not close while it is open.
+      asking:
+        repo.all(
+          # oneiroi:allow projector_scope: the household's id is unique across the store, and every row is within it
+          from(q in S.Question,
+            where: q.household_id == ^household_id and q.task == ^number and q.status == "open",
+            distinct: true,
+            select: q.asks
+          )
+        ),
       layers:
         rows
         |> Enum.group_by(& &1.layer, & &1.act_id)

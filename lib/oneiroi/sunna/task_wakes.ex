@@ -8,7 +8,7 @@ defmodule Oneiroi.Sunna.TaskWakes do
   group of sunna#191 on that task: the holders of its ready or active
   steps in its open layer, a review only while it can be decided (not
   approved and awaiting its merge, not a release awaiting main), and the
-  answerers of its open questions; a step her Claude Code holds counts as
+  answerers of its open questions (sunna#197); a step her Claude Code holds counts as
   hers (sunna#188). A task waiting on another task has no actionable
   member. The poster is never woken by her own post, and each member is
   woken once for the post however many steps she holds. A platform line
@@ -27,7 +27,7 @@ defmodule Oneiroi.Sunna.TaskWakes do
   backlog entry closed, or her Claude Code's step handed off), the
   session opened at that step if need be. A resident whose only step on
   the task is an open question is told in her chat, where her questions
-  are answered (sunna#157). The
+  are answered (sunna#157, #197). The
   witness: a pushed notice on his bell, never counted (50.18, brain#174).
 
   A resident's own post from her main chat reaches her task session as
@@ -75,14 +75,21 @@ defmodule Oneiroi.Sunna.TaskWakes do
     household_id
     |> first_group(task)
     |> Enum.map(&member(&1.assignee))
+    |> Kernel.++(Enum.map(answering(household_id, task), & &1.answerer))
     |> Enum.reject(&is_nil/1)
     |> Enum.uniq()
   end
 
+  # The task's open questions (sunna#197): their answerers are in its
+  # first group.
+  defp answering(household_id, task),
+    do: QueueReads.questions(household_id, %{task: task, status: ["open"]})
+
   @doc """
   The task's steps in sunna#191's first group: ready or active in its
-  open layer, an open question among them, a review only while it can be
-  decided, none of a task waiting on another.
+  open layer, a review only while it can be decided, none of a task
+  waiting on another. The answerers of its open questions are the
+  group's too (`actionable/2`, sunna#197).
   """
   @spec first_group(String.t(), pos_integer()) :: [map()]
   def first_group(household_id, task) do
@@ -300,19 +307,15 @@ defmodule Oneiroi.Sunna.TaskWakes do
   defp held_step(id, h, task) do
     h
     |> first_group(task)
-    |> Enum.find(&(&1.type != "question" and member(&1.assignee) == "resident:" <> id))
+    |> Enum.find(&(member(&1.assignee) == "resident:" <> id))
     |> case do
       nil -> nil
       card -> Map.put(card, :household, h)
     end
   end
 
-  defp answers_question?(id, h, task) do
-    Enum.any?(
-      first_group(h, task),
-      &(&1.type == "question" and &1.assignee == "resident:" <> id)
-    )
-  end
+  defp answers_question?(id, h, task),
+    do: Enum.any?(answering(h, task), &(&1.answerer == "resident:" <> id))
 
   defp where({:ok, _}, how), do: {:ok, how}
   defp where(other, _how), do: other
