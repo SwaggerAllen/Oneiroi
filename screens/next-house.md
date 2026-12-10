@@ -575,7 +575,7 @@ it, straight to the list, unless the step back is already the list.
     a one-line receipt in the task's history (sunna#188).
   - **An activity's page** does not change (client#36; built: only Work's
     header and bar around it).
-  - **Questions as their own object** (proposed, sunna#197, not built).
+  - **Questions as their own object** (sunna#197; the server built in PR #233: the task page's `questions`, `GET /queue/questions` and `/queue/tasks/:n/questions/:q`, and the ask, answer, withdraw and route moves; the client to follow).
     A question shows beside its asking step on the task page and the
     activity page, by its citation (`50.8/q1`), never as a row in the
     layers; a step removed with closed questions keeps them under its
