@@ -14,7 +14,6 @@ defmodule Oneiroi.Brain.MergePassRetryWorker do
 
   alias Oneiroi.Apsu.Jobs
   alias Oneiroi.Brain.MergePass
-  alias Oneiroi.Brain.MergePassWorker
   alias Oneiroi.Sunna
 
   @first 15
@@ -63,8 +62,10 @@ defmodule Oneiroi.Brain.MergePassRetryWorker do
       try do
         MergePass.check(c, retry: fn c -> next(c, n) end)
       after
-        if Sunna.queue_merge_pass_finish(h) == :again,
-          do: MergePassWorker.ask(h)
+        # A trigger during the retry left the dirty flag set; the auto-merge
+        # tick's recovery runs the pass for a flag set with no pass running
+        # (sunna#199), so the retry asks for none itself.
+        _ = Sunna.queue_merge_pass_finish(h)
       end
     else
       nil -> :none
