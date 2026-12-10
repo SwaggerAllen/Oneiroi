@@ -2,14 +2,14 @@ import { draftKey, useDraft } from '../state/drafts';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '../../api/client';
-import type { QueueActivity, QueueEditEntry, QueueMove, QueueOverview, QueueTaskPage, QueueTaskWait } from '../../api/types';
+import type { QueueActivity, QueueEditEntry, QueueMove, QueueOverview, QueueQuestion, QueueTaskPage, QueueTaskWait } from '../../api/types';
 import { Confirm, Field, Said, Select, TextArea } from '../settings/common';
 import * as css from '../settings/settings.css';
 import { useAct } from '../settings/useAct';
-import { actName, historyLine, mergeGate, waivedLine, outOfRuns, runNowLine, runsHolding, drawLayers, forkNote, fromLine, GATED, glyph, isPrCitation, LETS, holderChoices, mayAsk, nameOf, pin, preferredAnswerer, prReviewsAfter, questionsFor, stepWords, rearranged, since, takesPr, TYPES, wantsPr, type DrawnLayer, type Names } from './queueText';
+import { actName, historyLine, mergeGate, waivedLine, outOfRuns, runNowLine, runsHolding, drawLayers, forkNote, fromLine, GATED, glyph, isPrCitation, LETS, holderChoices, mayAsk, nameOf, pin, preferredAnswerer, prReviewsAfter, stepWords, rearranged, since, takesPr, TYPES, wantsPr, type DrawnLayer, type Names, heldByQuestions, historyOfQuestion, isQuestionCitation, leanWords, mayCloseQuestion, openQuestionsOn, questionBy, questionsBeside, questionsByStep, workLayers } from './queueText';
 import { OwnLayerMove, ReopenFinished } from './OwnLayer';
 import { AttachPr, MergeWaiting } from './AttachPr';
-import { AnswerQuestion, AskQuestion, Lineage, NoteTask, QuestionsBeside } from './Questions';
+import { AnswerQuestion, AskQuestion, Lineage, NoteTask, QuestionsBeside, WithdrawQuestion } from './Questions';
 import * as w from './work.css';
 import { useQueueSpace } from './queueSpace';
 import { useWorkNav, workHref, workPath } from './workRoutes';
@@ -18,10 +18,16 @@ import { PUSHED_FALLBACK_MS } from '../live/notices';
 import { settingsKey } from '../settings/keys';
 
 
+// A question is no activity (sunna#197): any question row an older server sends is kept out of the layers, and its questions come from `questions`.
+const asRead = (p: QueueTaskPage): QueueTaskPage => ({ ...p, layers: workLayers(p.layers), questions: p.questions ?? [] });
+
 const useTaskPage = (number: number) => {
   const { key: QUEUE, api: qa } = useQueueSpace();
-  return useQuery({ queryKey: [...QUEUE, 'task', number], queryFn: () => qa.queueTask(number) });
+  return useQuery({ queryKey: [...QUEUE, 'task', number], queryFn: () => qa.queueTask(number), select: asRead });
 };
+
+/** A question's page, by its citation or an old alias (sunna#197): a path under its task, as a step's is. */
+const questionHref = (task: number, q: QueueQuestion) => workHref(workPath.activity(task, q.citation));
 
 /** A holder's chip: "you" in your colour, anyone else in theirs. */
 export function Who({ assignee, names, me }: { assignee: string; names: Names; me: string }) {
@@ -129,6 +135,20 @@ export function TaskPage({ number, names, overview }: { number: number; names: N
           )}
         </div>
         <LayersDrawn layers={drawLayers(layers, task.open_layer)} names={names} me={overview.me} onOpen={(id) => nav(workPath.activity(task.number, id))} />
+        {/* Questions beside their asking steps, by citation, never as rows in the layers (sunna#197); a removed step's kept under its id. */}
+        {questionsByStep(layers, page.data.questions).map((g) => {
+          const step = layers.flat().find((a) => a.act_id === g.step);
+          return (
+            <QuestionsBeside
+              key={g.step}
+              questions={g.questions}
+              names={names}
+              removed={g.removed}
+              title={`Questions beside ${g.step}${step ? ` · ${actName(step)}` : ''}`}
+              href={(q) => questionHref(task.number, q)}
+            />
+          );
+        })}
         {waitingTasks.length > 0 && (
           <p className={css.meta}>
             Tasks waiting on this: {waitingTasks.map((t) => `#${t.number} ${t.title}${t.reason ? ` (${t.reason})` : ''}`).join('; ')}
@@ -265,13 +285,14 @@ export function ActivityPage({ number, actId, names, overview }: { number: numbe
   const page = useTaskPage(number);
   const { key: QUEUE, api: qa } = useQueueSpace();
   const ask = useAct();
-  const answering = useAct();
-  const [answer, setAnswer] = useDraft(draftKey('work', 'answer', number, actId));
   if (!page.data) return page.isError ? <p className={css.refused}>Task #{number} was not found.</p> : <p className={css.note}>Reading…</p>;
-  const { task, layers, history } = page.data;
+  const { task, layers, history, questions } = page.data;
   const layer = layers.findIndex((l) => l.some((a) => a.act_id === actId));
   const a = layer >= 0 ? layers[layer].find((x) => x.act_id === actId) : undefined;
-  if (!a) return <p className={css.refused}>Task #{number} has no activity {actId}.</p>;
+  // A question's own page, by its citation or an old question activity's id (sunna#197).
+  if (!a || isQuestionCitation(actId)) return <QuestionPage number={number} id={actId} page={page.data} names={names} overview={overview} />;
+  const beside = questionsBeside(questions, a.act_id);
+  const held = openQuestionsOn(questions, a.act_id);
   const live = a.view === 'ready' || a.view === 'active';
   const mine = a.assignee === overview.me;
   // Still waiting, under her standing waiver on the task (sunna#184): waived when it becomes ready.
@@ -293,7 +314,9 @@ export function ActivityPage({ number, actId, names, overview }: { number: numbe
           <span className={css.meta}> · {nameOf(names, a.assignee)}{a.ready_at && live ? ` · ready ${since(a.ready_at)} ago` : ''}</span>
         </p>
         {handoffLine(a, names) && <p className={css.note}>{handoffLine(a, names)}</p>}
-        {stepWords(a, names) && <p className={css.note}>{stepWords(a, names)}</p>}
+        {stepWords(a) && <p className={css.note}>{stepWords(a)}</p>}
+        {/* Its close waits on its own open questions (sunna#197): Finish, Skip, Promote and decisions are held, naming each. */}
+        {heldByQuestions(held, names) && <p className={css.refused}>{heldByQuestions(held, names)}</p>}
         {a.type === 'review' && a.artifact && !a.artifact.startsWith('slot:') && (
           <p className={css.note}>
             Approving authorizes {a.artifact}
@@ -322,40 +345,20 @@ export function ActivityPage({ number, actId, names, overview }: { number: numbe
         {a.type === 'review' && mine && task.status === 'open' && (a.waived_by || waivedAhead) ? (
           <UnwaiveReview task={number} a={a} ahead={waivedAhead} />
         ) : (
-          a.type === 'review' && mine && task.status === 'open' && (live || a.view === 'waiting') && !a.awaiting_merge && !a.approved_pin && <WaiveReview task={number} a={a} ahead={a.view === 'waiting'} />
+          a.type === 'review' && mine && task.status === 'open' && (live || a.view === 'waiting') && !a.awaiting_merge && !a.approved_pin && <WaiveReview task={number} a={a} ahead={a.view === 'waiting'} held={held.length > 0} />
         )}
-        {/* A question is answered here (sunna#157): its finish, the answer its note. */}
-        {a.type === 'question' && live && (
-          <>
-            <AnswerQuestion
-              answerer={nameOf(names, a.assignee)}
-              mine={mine}
-              mayTakeOver={task.owner === overview.me || overview.me.startsWith('witness:')}
-              busy={answering.busy}
-              answer={answer}
-              onAnswerChange={setAnswer}
-              onAnswer={(text) => void answering.run(() => qa.queueMove(number, a.act_id, 'finish', { note: text }).then(() => (setAnswer(''), `${a.act_id} is answered; the answer goes back to ${a.asks ?? 'the step that asked'}.`)), QUEUE)}
-              onTakeOver={() => void answering.run(() => qa.queueMove(number, a.act_id, 'assign', { assignee: overview.me, note: 'to answer it myself' }).then(() => `${a.act_id} is yours to answer.`), QUEUE)}
-              // A resident answerer passes it to a witness (sunna#178); he sees her note.
-              witnesses={a.assignee.startsWith('resident:') ? overview.members.filter((m) => m.kind === 'witness') : []}
-              onPass={(witness, note) => void answering.run(() => qa.queueMove(number, a.act_id, 'route', { assignee: witness, note }).then(() => `${a.act_id} is with ${nameOf(names, witness)} now.`), QUEUE)}
-              routed={a.routed ? { by: nameOf(names, a.routed.from), note: a.routed.note } : null}
-            />
-            <Said said={answering.said} />
-          </>
-        )}
-        <Moves task={number} a={a} names={names} overview={overview} layers={layers} mayReopen={task.owner === overview.me || overview.me.startsWith('witness:')} taskOpen={task.status === 'open'} />
+        <Moves task={number} a={a} names={names} overview={overview} layers={layers} mayReopen={task.owner === overview.me || overview.me.startsWith('witness:')} taskOpen={task.status === 'open'} held={held.length > 0} />
       </section>
-      {/* Questions beside it, and asking one (sunna#157). */}
-      {(questionsFor(layers, a.act_id).length > 0 || mayAsk(a, task, overview.me)) && (
+      {/* Questions beside it, by citation, and asking one (sunna#197). */}
+      {(beside.length > 0 || mayAsk(a, task, overview.me)) && (
         <section className={css.card} aria-label="Questions">
-          <QuestionsBeside questions={questionsFor(layers, a.act_id)} names={names} />
+          <QuestionsBeside questions={beside} names={names} href={(q) => questionHref(number, q)} />
           {mayAsk(a, task, overview.me) && (
             <AskQuestion
               members={overview.members}
               preferred={preferredAnswerer(a.assignee, task.owner, overview.members)}
               busy={ask.busy}
-              onAsk={(answerer, decision) => void ask.run(() => qa.queueQuestion(number, a.act_id, answerer, decision).then((r) => `Asked as ${r.act}, beside ${a.act_id}.`), QUEUE)}
+              onAsk={(asked) => void ask.run(() => qa.askQuestion(number, { asks: a.act_id, ...asked }).then((r) => `Asked as ${r.citation}, beside ${a.act_id}.`), QUEUE)}
             />
           )}
           <Said said={ask.said} />
@@ -364,7 +367,176 @@ export function ActivityPage({ number, actId, names, overview }: { number: numbe
       {mayEdit && <ActivityForm key={a.act_id} task={task} layers={layers} a={a} layer={layer} names={names} overview={overview} />}
       <section className={css.card} aria-label="History">
         <h2 className={css.heading}>History</h2>
-        <History rows={history.filter((h) => h.act_id === a.act_id)} names={names} />
+        <History rows={history.filter((h) => h.act_id === a.act_id || beside.some((q) => h.act_id === q.citation))} names={names} />
+      </section>
+    </>
+  );
+}
+
+const STATUS_WORD: Record<QueueQuestion['status'], string> = { open: 'Open', answered: 'Answered', withdrawn: 'Withdrawn', superseded: 'Superseded' };
+
+const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '');
+
+/**
+ * A question's own page (sunna#197), by its citation or an old alias:
+ * who asked it, who answers it (and the task's owner when that is someone
+ * else), the decision, the lean ("not recorded" on a migrated one that
+ * never had one), its subject and discussion where given, its status, and
+ * its answer, withdrawal or successor. Its answerer answers in its box; a
+ * resident answerer may pass it to a witness (sunna#178). More moves holds
+ * only Withdraw and Supersede, for its asker, the task's owner or a
+ * witness: no Finish, Skip, Reopen or Own layer, since a question is no
+ * activity and nothing reopens it.
+ */
+export function QuestionPage({ number, id, page, names, overview }: { number: number; id: string; page: QueueTaskPage; names: Names; overview: QueueOverview }) {
+  const { key: QUEUE, api: qa } = useQueueSpace();
+  const found = questionBy(page.questions, id);
+  // Not on the task page as read: the one-question read resolves a citation or an old alias.
+  const one = useQuery({ queryKey: [...QUEUE, 'task', number, 'question', id], queryFn: () => qa.queueQuestion(number, id), enabled: !found, retry: false });
+  const q = found ?? one.data?.question;
+  const act = useAct();
+  const [answer, setAnswer] = useDraft(draftKey('work', 'answer', number, q?.citation ?? id));
+  const [more, setMore] = useState(false);
+  const [superseding, setSuperseding] = useState(false);
+  if (!q) return one.isPending && !one.isError ? <p className={css.note}>Reading…</p> : <p className={css.refused}>Task #{number} has no activity or question {id}.</p>;
+  const { task, layers, history } = page;
+  const step = layers.flat().find((a) => a.act_id === q.asks);
+  const open = q.status === 'open';
+  const mine = q.answerer === overview.me;
+  const mayClose = open && mayCloseQuestion(q, task.owner, overview.me);
+  const link = (cite: string) => questionHref(number, { ...q, citation: cite });
+  return (
+    <>
+      <WorkBack parent={workPath.task(number)} labels={{ [workPath.task(number)]: task.title }} />
+      <span className={w.meta}>
+        {q.citation} · beside{' '}
+        <a className={css.linkButton} href={workHref(workPath.activity(number, q.asks))}>
+          {q.asks}
+          {step ? ` · ${actName(step)}` : ''}
+        </a>
+        {q.removed ? ' (removed)' : ''}
+        {q.alias ? ` · was ${q.alias}` : ''}
+      </span>
+      <span className={w.typeWord}>{glyph('question')} question</span>
+      <h1 className={w.pageTitle}>{q.decision}</h1>
+      <section className={css.card} aria-label="Where it stands">
+        <p className={css.subheading}>
+          {STATUS_WORD[q.status]}
+          <span className={css.meta}>
+            {' '}
+            · asked by {nameOf(names, q.asker)} {since(q.asked_at)} ago
+          </span>
+        </p>
+        <div className={css.column} aria-label="The question">
+          <p className={css.meta}>Asked by {nameOf(names, q.asker)}</p>
+          <p className={css.meta}>Answered by {nameOf(names, q.answerer)}{q.owner && q.owner !== q.answerer ? ` · the task's owner ${nameOf(names, q.owner)}` : ''}</p>
+          <p className={css.text}>Decision: {q.decision}</p>
+          <p className={css.text}>Lean: {leanWords(q)}</p>
+          {q.subject && (
+            <p className={css.meta}>
+              Subject:{' '}
+              <a className={css.linkButton} href={workHref(workPath.doc(q.subject))}>
+                {q.subject}
+              </a>
+            </p>
+          )}
+          {q.discussion && (
+            <p className={css.meta}>
+              Discussion:{' '}
+              <a className={css.linkButton} href={workHref(workPath.chat(q.discussion))}>
+                {q.discussion}
+              </a>
+            </p>
+          )}
+          {q.supersedes && (
+            <p className={css.meta}>
+              Supersedes{' '}
+              <a className={css.linkButton} href={link(q.supersedes)}>
+                {q.supersedes}
+              </a>
+            </p>
+          )}
+          {q.superseded_by && (
+            <p className={css.meta}>
+              Superseded by{' '}
+              <a className={css.linkButton} href={link(q.superseded_by)}>
+                {q.superseded_by}
+              </a>
+              {q.closed_by ? ` · ${nameOf(names, q.closed_by)}` : ''}
+              {q.closed_at ? `, ${when(q.closed_at)}` : ''}
+            </p>
+          )}
+        </div>
+        {q.status === 'answered' && (
+          <div aria-label="The answer">
+            <p className={css.text}>{q.answer}</p>
+            <p className={css.meta}>
+              Answered by {nameOf(names, q.answered_by ?? q.answerer)}
+              {q.answered_at ? `, ${when(q.answered_at)}` : ''}
+            </p>
+          </div>
+        )}
+        {q.status === 'withdrawn' && (
+          <div aria-label="The withdrawal">
+            <p className={css.text}>Withdrawn{q.note ? `: ${q.note}` : ''}</p>
+            <p className={css.meta}>
+              By {q.closed_by ? nameOf(names, q.closed_by) : 'someone'}
+              {q.closed_at ? `, ${when(q.closed_at)}` : ''}
+            </p>
+          </div>
+        )}
+        {open && (
+          <AnswerQuestion
+            answerer={nameOf(names, q.answerer)}
+            mine={mine}
+            busy={act.busy}
+            answer={answer}
+            onAnswerChange={setAnswer}
+            onAnswer={(text) => void act.run(() => qa.answerQuestion(number, q.citation, text).then(() => (setAnswer(''), `${q.citation} is answered; ${q.asks} may close on it.`)), QUEUE)}
+            // A resident answerer passes it to a witness (sunna#178); he sees her note.
+            witnesses={q.answerer.startsWith('resident:') ? overview.members.filter((m) => m.kind === 'witness') : []}
+            onPass={(witness, note) => void act.run(() => qa.routeQuestion(number, q.citation, witness, note).then(() => `${q.citation} is with ${nameOf(names, witness)} now.`), QUEUE)}
+            routed={q.routed ? { by: nameOf(names, q.routed.from), note: q.routed.note } : null}
+          />
+        )}
+        {mayClose && (
+          <div className={css.row}>
+            <button type="button" className={css.secondary} aria-expanded={more} onClick={() => setMore(!more)}>
+              {more ? 'Fewer moves' : 'More moves'}
+            </button>
+          </div>
+        )}
+        {mayClose && more && (
+          <div className={css.column} aria-label="More moves">
+            <WithdrawQuestion busy={act.busy} onWithdraw={(note) => void act.run(() => qa.withdrawQuestion(number, q.citation, note).then(() => `${q.citation} is withdrawn.`), QUEUE)} />
+            {superseding ? (
+              <AskQuestion
+                members={overview.members}
+                superseding={q.citation}
+                initial={{ answerer: q.answerer, decision: q.decision, lean: q.lean ?? '', subject: q.subject ?? undefined, discussion: q.discussion ?? undefined }}
+                busy={act.busy}
+                onCancel={() => setSuperseding(false)}
+                onAsk={(asked) =>
+                  void act.run(
+                    () => qa.askQuestion(number, { asks: q.asks, ...asked, supersedes: q.citation }).then((r) => (setSuperseding(false), `Asked as ${r.citation}, superseding ${q.citation}.`)),
+                    QUEUE,
+                  )
+                }
+              />
+            ) : (
+              <div className={css.row}>
+                <button type="button" className={css.secondary} disabled={act.busy} onClick={() => setSuperseding(true)}>
+                  Supersede…
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+        <Said said={act.said} />
+      </section>
+      <section className={css.card} aria-label="History">
+        <h2 className={css.heading}>History</h2>
+        <History rows={historyOfQuestion(history, q)} names={names} />
       </section>
     </>
   );
@@ -616,7 +788,7 @@ function handoffLine(a: QueueActivity, names: Names): string | null {
   return a.handed_off ? `${hers} has handed it over; it waits on her Claude Code to take it.` : `Waiting on ${hers} to hand it to her Claude Code, in a run of her work line.`;
 }
 
-function Moves({ task, a, names, overview, layers, mayReopen, taskOpen }: { task: number; a: QueueActivity; names: Names; overview: QueueOverview; layers: QueueActivity[][]; mayReopen: boolean; taskOpen: boolean }) {
+function Moves({ task, a, names, overview, layers, mayReopen, taskOpen, held = false }: { task: number; a: QueueActivity; names: Names; overview: QueueOverview; layers: QueueActivity[][]; mayReopen: boolean; taskOpen: boolean; held?: boolean }) {
   const { key: QUEUE, api: qa } = useQueueSpace();
   const act = useAct();
   // A move's note is a draft by its step (client#31); its form opens on one.
@@ -699,10 +871,9 @@ function Moves({ task, a, names, overview, layers, mayReopen, taskOpen }: { task
             <div className={css.row}>
               {a.type === 'promote-to-house' ? (
                 <span className={css.note}>A promotion finishes when it is promoted.</span>
-              ) : a.type === 'question' ? (
-                <span className={css.note}>A question finishes by its answer, above.</span>
               ) : (
-                <button type="button" className={css.primary} disabled={act.busy} onClick={() => move('finish', { note: note || undefined, result: result.trim() || undefined }, `${actName(a)} is done.`)}>
+                // Held while a question of its own is open (sunna#197), named above.
+                <button type="button" className={css.primary} disabled={act.busy || held} onClick={() => move('finish', { note: note || undefined, result: result.trim() || undefined }, `${actName(a)} is done.`)}>
                   Finish
                 </button>
               )}
@@ -731,7 +902,7 @@ function Moves({ task, a, names, overview, layers, mayReopen, taskOpen }: { task
           {takesPr(a) && <AttachPr task={task} a={a} />}
           {ownLayer}
           <div className={css.row}>
-            <Confirm label="Skip" confirm="Skip it, with the note?" disabled={act.busy || !note.trim()} onConfirm={() => move('skip', { note }, `${actName(a)} skipped.`)} />
+            <Confirm label="Skip" confirm="Skip it, with the note?" disabled={act.busy || held || !note.trim()} onConfirm={() => move('skip', { note }, `${actName(a)} skipped.`)} />
             <Select label="Assign to" value={assignee} onChange={setAssignee}>
               <HolderOptions overview={overview} names={names} type={a.type} current={a.assignee} />
             </Select>
@@ -809,7 +980,7 @@ export function RunNow({ a, names }: { a: QueueActivity; names: Names }) {
  * takes it back. The approval, which names the revision it approves, is
  * on the document's screen.
  */
-function WaiveReview({ task, a, ahead }: { task: number; a: QueueActivity; ahead: boolean }) {
+function WaiveReview({ task, a, ahead, held = false }: { task: number; a: QueueActivity; ahead: boolean; held?: boolean }) {
   const { key: QUEUE, api: qa } = useQueueSpace();
   const act = useAct();
   const [note, setNote] = useDraft(draftKey('work', 'waive', task, a.act_id));
@@ -826,7 +997,7 @@ function WaiveReview({ task, a, ahead }: { task: number; a: QueueActivity; ahead
     <div className={css.column}>
       <TextArea label="A note for the waiver (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
       <div className={css.row}>
-        <button type="button" className={css.secondary} disabled={act.busy} onClick={waive}>
+        <button type="button" className={css.secondary} disabled={act.busy || held} onClick={waive}>
           Waive
         </button>
         <span className={css.meta}>{ahead ? 'Waived when it becomes ready, with your later reviews on this task.' : 'Waives this and your later reviews on this task.'} A waiver approves nothing; you can unwaive it.</span>

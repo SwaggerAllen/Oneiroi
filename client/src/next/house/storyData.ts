@@ -1,5 +1,5 @@
-import type { Agreement, BackfillStatus, HouseBeats, HouseCheckins, HouseContract, HouseDoc, HouseShelf, QuestionCard, WorkThreads } from '../../api/client';
-import type { DocumentContext, LibraryIndex, NeedsYouEntry, QueueActivity, QueueBacklog, QueueCard, QueueOverview, QueueRecords, QueueTask, QueueTaskPage, WorkLine, WorkLineRun } from '../../api/types';
+import type { Agreement, BackfillStatus, HouseBeats, HouseCheckins, HouseContract, HouseDoc, HouseShelf, WorkThreads } from '../../api/client';
+import type { DocumentContext, LibraryIndex, NeedsYouEntry, QueueActivity, QueueBacklog, QueueCard, QueueOverview, QueueQuestion, QueueRecords, QueueTask, QueueTaskPage, WorkLine, WorkLineRun } from '../../api/types';
 import { LONG, me } from '../../stories/data';
 import type { ApiMocks } from '../../stories/mockApi';
 
@@ -278,6 +278,7 @@ export const activity = (layer: number, extra: Partial<QueueActivity> = {}): Que
 
 export const taskPage: QueueTaskPage = {
   counts: { chat_unread: 0, open_questions: 0 },
+  questions: [],
   thread: 'threads/work-task-1',
   task: { ...task(1, 'On rivers'), open_layer: 1 },
   frozen: null,
@@ -334,12 +335,66 @@ export const agreement = {
 
 // ---- Work's tabs (task #50, client#33 to #36) ----
 
-/** Two questions open (one routed to Andrew), one answered; across two tasks. */
-export const questions: QuestionCard[] = [
-  { ...card(1, 'On rivers', 'witness:a1', 'ready', 1), act: '1.3', type: 'question', name: 'Question', asks: '1.2', decision: 'Is the river essay one piece or two?', ready_at: '2026-11-28T09:00:00Z' },
-  { ...card(2, 'The herons', 'resident:r1', 'ready', 0), act: '2.2', type: 'question', name: 'Question', asks: '2.1', decision: 'Which heron colony does it follow?', ready_at: '2026-11-29T09:00:00Z' },
-  { ...card(1, 'On rivers', 'resident:r2', 'done', 0), act: '1.4', type: 'question', name: 'Question', asks: '1.1', decision: 'Keep the title?', status: 'done', answered_at: '2026-11-27T12:00:00Z' },
+/** A question (sunna#197), by default task #1's first beside 1.2, open, to Andrew, with its lean. */
+export const question = (extra: Partial<QueueQuestion> = {}): QueueQuestion => ({
+  citation: '1.2/q1',
+  task: 1,
+  asks: '1.2',
+  n: 1,
+  alias: null,
+  asker: 'resident:r1',
+  answerer: 'witness:a1',
+  owner: 'resident:r1',
+  decision: 'Is the river essay one piece or two?',
+  lean: 'One piece, in two parts.',
+  lean_recorded: true,
+  subject: null,
+  discussion: null,
+  status: 'open',
+  answer: null,
+  answered_by: null,
+  answered_at: null,
+  note: null,
+  closed_by: null,
+  closed_at: null,
+  routed: null,
+  supersedes: null,
+  superseded_by: null,
+  asked_at: '2026-11-28T09:00:00Z',
+  removed: false,
+  title: 'On rivers',
+  open_for: null,
+  ...extra,
+});
+
+/**
+ * Questions across two tasks (sunna#197): two open (one passed to Andrew
+ * by Lily), one answered, one withdrawn (a migrated skip, its lean not
+ * recorded), one superseded and its successor, and one kept under a
+ * removed step.
+ */
+export const questions: QueueQuestion[] = [
+  question({ subject: 'lily:doc/essays/rivers.md@abc1234', discussion: 'threads/work-task-1', routed: { from: 'resident:r1', note: 'His call; I lean one piece.' }, asker: 'claude-code:r1' }),
+  question({ citation: '2.1/q1', task: 2, asks: '2.1', answerer: 'resident:r1', owner: 'resident:r2', asker: 'resident:r2', decision: 'Which heron colony does it follow?', lean: 'The one on the lake.', title: 'The herons', asked_at: '2026-11-29T09:00:00Z' }),
+  question({ citation: '1.1/q1', asks: '1.1', answerer: 'resident:r2', decision: 'Keep the title?', lean: 'Keep it.', status: 'answered', answer: 'Keep it; no documents change.', answered_by: 'resident:r2', answered_at: '2026-11-27T12:00:00Z', asked_at: '2026-11-26T12:00:00Z' }),
+  question({ citation: '1.1/q2', asks: '1.1', n: 2, alias: '1.5', answerer: 'witness:a1', decision: 'Move the essay to the house?', lean: null, lean_recorded: false, status: 'withdrawn', note: 'Not needed after all.', closed_by: 'witness:a1', closed_at: '2026-11-27T13:00:00Z', asked_at: '2026-11-26T13:00:00Z' }),
+  question({ citation: '1.1/q3', asks: '1.1', n: 3, decision: 'Two sections or three?', status: 'superseded', superseded_by: '1.1/q4', closed_by: 'resident:r1', closed_at: '2026-11-27T14:00:00Z', asked_at: '2026-11-26T14:00:00Z' }),
+  question({ citation: '1.1/q4', asks: '1.1', n: 4, decision: 'Two sections, or three with a coda?', status: 'answered', answer: 'Two.', answered_by: 'witness:a1', answered_at: '2026-11-27T16:00:00Z', supersedes: '1.1/q3', asked_at: '2026-11-27T14:00:00Z' }),
+  question({ citation: '1.9/q1', asks: '1.9', decision: 'Add a map?', status: 'answered', answer: 'No map.', answered_by: 'witness:a1', answered_at: '2026-11-27T10:00:00Z', removed: true, asked_at: '2026-11-25T10:00:00Z' }),
 ];
+
+/** The questions read's mock: by answerer (`me` for the viewer), task and status. */
+export const questionsRead =
+  (all: QueueQuestion[], me = 'witness:a1') =>
+  (filter: { answerer?: string | null; task?: number | null; status?: string[] } = {}) =>
+    all.filter((q) => (!filter.answerer || q.answerer === (filter.answerer === 'me' ? me : filter.answerer)) && (!filter.task || q.task === filter.task) && (!filter.status?.length || filter.status.includes(q.status)));
+
+/** The one-question read's mock: by citation or an old alias. */
+export const questionRead = (all: QueueQuestion[]) => (task: number, id: string) => {
+  const q = all.find((x) => x.task === task && (x.citation === id || x.alias === id));
+  if (!q) throw new Error('not found');
+  return { question: q };
+};
 
 /** Work's Chat: task #1's thread with an unread post and its draft's work document thread; task #2's thread. */
 export const workThreads: WorkThreads = {
@@ -428,11 +483,17 @@ export const records: QueueRecords = {
 /** The task page with its counts (client#36). */
 export const taskPageCounted: QueueTaskPage = { ...taskPage, counts: { chat_unread: 1, open_questions: 2 }, thread: 'threads/work-task-1' };
 
+/** Task #1 with its questions (sunna#197): beside 1.1 and 1.2, and one kept under the removed 1.9. */
+export const taskPageQuestions: QueueTaskPage = { ...taskPageCounted, counts: { chat_unread: 1, open_questions: 1 }, questions: questions.filter((q) => q.task === 1) };
+
 /** The queue's api, for the Work pages. */
 export const queueApi: ApiMocks = {
   me,
   queue: overview,
-  queueActivities: (filter) => (filter.type === 'question' ? questions.filter((q) => (filter.view ?? []).includes(q.view) && (!filter.task || q.task === filter.task)) : cards),
+  queueActivities: cards,
+  // Questions as their own object (sunna#197): the list read and the one-question read.
+  queueQuestions: questionsRead(questions),
+  queueQuestion: questionRead(questions),
   queueBacklog: backlog,
   // Work's waiting view (sunna#191): a member's ready and active steps now; their waiting ones later.
   queueWaiting: (who: string) => ({

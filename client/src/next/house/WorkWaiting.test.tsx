@@ -1,14 +1,14 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { QueueCard, QueueLaterCard, QueueWaiting } from '../../api/types';
+import type { QueueCard, QueueLaterCard, QueueQuestion, QueueWaiting } from '../../api/types';
 import { installApi } from '../../stories/mockApi';
 import { WorkHome } from '../App';
 import { useNavMemory } from '../state/nav';
 import { SubjectContext, type Subject } from '../state/resident';
 import { useShell } from '../state/store';
 import { startAt } from '../state/testing';
-import { card, queueApi } from './storyData';
+import { card, question, queueApi } from './storyData';
 
 // Work's waiting view (sunna#191, brain#174; the frozen proposal's §3.3
 // and acceptance 3 and 4, in its own example states): task #50 at layer 1
@@ -42,9 +42,11 @@ const fourReady: QueueWaiting = {
   later: atLayerOne.later.filter((c) => c.act !== '50.4'),
 };
 
-function mount(waiting: () => QueueWaiting) {
+function mount(waiting: () => QueueWaiting, open: QueueQuestion[] = []) {
   const queueWaiting = vi.fn((_who: string) => waiting());
-  installApi({ ...queueApi, residents: [] as never, queueWaiting });
+  // His open questions, from the questions read (sunna#197): none unless given.
+  const queueQuestions = vi.fn((_f?: { answerer?: string | null; status?: string[] }) => open);
+  installApi({ ...queueApi, residents: [] as never, queueWaiting, queueQuestions });
   startAt('#/work');
   const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
@@ -54,7 +56,7 @@ function mount(waiting: () => QueueWaiting) {
       </SubjectContext.Provider>
     </QueryClientProvider>,
   );
-  return { queueWaiting, queries };
+  return { queueWaiting, queueQuestions, queries };
 }
 
 const mine = async () => fireEvent.click(within(await screen.findByRole('group', { name: 'Whose work' })).getByRole('button', { name: 'Mine' }));
@@ -100,6 +102,20 @@ describe("Work's waiting view (sunna#191)", () => {
     await vi.waitFor(() => expect(acts(now)).toEqual(['50.4']));
     expect(within(now).getByRole('heading').textContent).toBe('Needs my decision or action now · 1');
     expect(acts(screen.getByRole('region', { name: 'Will come to me later' }))).toEqual(['50.7', '50.10', '50.11']);
+  });
+
+  it('counts his open questions once, from the questions read, never from activity rows (sunna#197)', async () => {
+    // An older server's question row in now is left out; the question itself comes from its own read.
+    const row: QueueCard = { ...his('50.15', 4, 'ready'), type: 'question', name: 'Question', asks: '50.8' };
+    const asked = question({ citation: '50.8/q1', task: 50, asks: '50.8', title: TITLE, decision: 'One room or two?' });
+    const { queueQuestions } = mount(() => ({ ...fourReady, now: [...fourReady.now, row] }), [asked]);
+    await mine();
+    const now = await screen.findByRole('region', { name: 'Needs my decision or action now' });
+    await vi.waitFor(() => expect(acts(now)).toEqual(['50.8/q1', '50.4']));
+    expect(queueQuestions).toHaveBeenCalledWith({ answerer: 'witness:a1', status: ['open'] });
+    expect(within(now).getByRole('heading').textContent).toBe('Needs my decision or action now · 2');
+    expect(within(now).getByRole('link', { name: '50.8/q1 One room or two?' }).getAttribute('href')).toBe('#/work/task/50/act/50.8/q1');
+    expect(now.textContent).toContain('a question to answer');
   });
 
   it("names a member's groups by her name", async () => {

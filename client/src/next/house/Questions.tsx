@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { Select, TextArea } from '../settings/common';
+import type { QueueQuestion } from '../../api/types';
+import { Field, Select, TextArea } from '../settings/common';
 import * as css from '../settings/settings.css';
 import { lineageLines, type Names, questionLine } from './queueText';
 
 type Member = { assignee: string; name: string; kind: string };
-type Question = { act_id: string; assignee: string; decision?: string | null; status: string; note?: string | null; routed?: { from: string; note: string | null } | null };
 
 /**
  * A task's lineage (sunna#152, #156): the proposal frozen at its final
@@ -27,17 +27,26 @@ export function Lineage({ page }: { page: Parameters<typeof lineageLines>[0] }) 
 }
 
 /**
- * The questions asked beside a step (sunna#157), each to its answerer
- * with its answer once given; the step itself is never blocked by them.
+ * The questions attached to a step (sunna#197), each by its citation to
+ * its answerer, with where it stands; each opens its own page. The step's
+ * work goes on beside them; its close waits for the open ones. Under a
+ * removed step, each is kept and marked removed.
  */
-export function QuestionsBeside({ questions, names }: { questions: Question[]; names: Names }) {
+export function QuestionsBeside({ questions, names, href, removed = false, title = 'Questions beside it' }: { questions: QueueQuestion[]; names: Names; href: (q: QueueQuestion) => string; removed?: boolean; title?: string }) {
   if (questions.length === 0) return null;
   return (
-    <div aria-label="Questions beside it">
-      <p className={css.subheading}>Questions beside it</p>
+    <div aria-label={title}>
+      <p className={css.subheading}>
+        {title}
+        {removed ? ' (removed)' : ''}
+      </p>
       {questions.map((q) => (
-        <p key={q.act_id} className={css.meta}>
-          {questionLine(q, names)}
+        <p key={q.citation} className={css.meta}>
+          <a className={css.linkButton} href={href(q)}>
+            {q.citation}
+          </a>
+          {questionLine(q, names).slice(q.citation.length)}
+          {removed ? ' · removed' : ''}
         </p>
       ))}
     </div>
@@ -45,11 +54,9 @@ export function QuestionsBeside({ questions, names }: { questions: Question[]; n
 }
 
 /**
- * Answer a question (sunna#157) on its own page: its answerer writes the
- * answer, which is the question's finish and its note, naming the
- * maintained documents it changes or that it changes none. Anyone else
- * reads who answers it; the task's owner or a witness may take it to
- * answer themselves, which assigns it to them.
+ * Answer a question (sunna#197, `queue_answer`) on its own page: its
+ * answerer alone writes the answer, naming the maintained documents it
+ * changes or that it changes none. Anyone else reads who answers it.
  *
  * A resident answerer may pass it to a witness instead (sunna#178), with
  * a note saying why it is his decision and what she recommends; the
@@ -59,24 +66,20 @@ export function QuestionsBeside({ questions, names }: { questions: Question[]; n
 export function AnswerQuestion({
   answerer,
   mine,
-  mayTakeOver,
   busy,
   answer,
   onAnswerChange,
   onAnswer,
-  onTakeOver,
   witnesses = [],
   onPass,
   routed = null,
 }: {
   answerer: string;
   mine: boolean;
-  mayTakeOver: boolean;
   busy: boolean;
   answer: string;
   onAnswerChange: (text: string) => void;
   onAnswer: (text: string) => void;
-  onTakeOver: () => void;
   witnesses?: Member[];
   onPass?: (witness: string, note: string) => void;
   routed?: { by: string; note: string | null } | null;
@@ -87,20 +90,13 @@ export function AnswerQuestion({
       <div className={css.column} aria-label="Answer">
         {passedLine}
         <p className={css.note}>{answerer} answers it.</p>
-        {mayTakeOver && (
-          <div className={css.row}>
-            <button type="button" className={css.secondary} disabled={busy} onClick={onTakeOver}>
-              Answer it myself
-            </button>
-          </div>
-        )}
       </div>
     );
   return (
     <div className={css.column} aria-label="Answer">
       {passedLine}
       <TextArea label="Your answer" value={answer} onChange={(e) => onAnswerChange(e.target.value)} />
-      <p className={css.meta}>The decision, and the maintained documents it changes, or that it changes none. It goes back to the step that asked.</p>
+      <p className={css.meta}>The decision, and the maintained documents it changes, or that it changes none. It goes onto the asking step's record, and the step may close on it.</p>
       <div className={css.row}>
         <button type="button" className={css.primary} disabled={busy || !answer.trim()} onClick={() => onAnswer(answer.trim())}>
           Answer
@@ -150,23 +146,54 @@ function PassQuestion({ witnesses, busy, onPass }: { witnesses: Member[]; busy: 
   );
 }
 
+/** What the ask form sends (sunna#197): `asks` and `supersedes` are the caller's. */
+export type Asked = { answerer: string; decision: string; lean: string; subject?: string; discussion?: string };
+
 /**
- * Ask a question beside a step (sunna#157): a member to answer it and the
- * exact decision needed. It wakes the answerer and never blocks the step;
- * the answer comes back to its holder and onto its record. A question
- * goes to a resident first (sunna#178), who passes it to a witness when
- * it is his: residents are listed first and `preferred` (the step's
- * holder's resident, else the task's owner if a resident) is chosen at
- * the start; a witness stays choosable.
+ * Ask a question beside a step (sunna#197): a member to answer it, the
+ * exact decision needed and the asker's lean, required: what the decision
+ * will be if nobody answers. A subject (a document's citation) and a
+ * discussion (a thread's) are optional. It wakes the answerer; the step's
+ * work goes on, on the lean, and its close waits for the answer.
+ *
+ * A question goes to a resident first (sunna#178), who passes it to a
+ * witness when it is his: residents are listed first and `preferred` (the
+ * step's holder's resident, else the task's owner if a resident) is chosen
+ * at the start; a witness stays choosable. Superseding opens it filled in
+ * from the question it replaces (`initial`).
  */
-export function AskQuestion({ members, preferred = '', busy, onAsk }: { members: Member[]; preferred?: string; busy: boolean; onAsk: (answerer: string, decision: string) => void }) {
-  const [answerer, setAnswerer] = useState(preferred);
-  const [decision, setDecision] = useState('');
+export function AskQuestion({
+  members,
+  preferred = '',
+  initial,
+  superseding,
+  busy,
+  onAsk,
+  onCancel,
+}: {
+  members: Member[];
+  preferred?: string;
+  initial?: Partial<Asked>;
+  superseding?: string;
+  busy: boolean;
+  onAsk: (asked: Asked) => void;
+  onCancel?: () => void;
+}) {
+  const [answerer, setAnswerer] = useState(initial?.answerer ?? preferred);
+  const [decision, setDecision] = useState(initial?.decision ?? '');
+  const [lean, setLean] = useState(initial?.lean ?? '');
+  const [subject, setSubject] = useState(initial?.subject ?? '');
+  const [discussion, setDiscussion] = useState(initial?.discussion ?? '');
   const ordered = [...members.filter((m) => m.kind === 'resident'), ...members.filter((m) => m.kind !== 'resident')];
+  const title = superseding ? `Supersede ${superseding}` : 'Ask a question';
   return (
-    <div className={css.column} aria-label="Ask a question">
-      <p className={css.subheading}>Ask a question</p>
-      <p className={css.note}>It sits beside this step and never blocks it. Its answerer is woken, and the answer comes back to the step's holder and onto its record. Ask a resident first: she passes it to a witness when the decision is his.</p>
+    <div className={css.column} aria-label={title}>
+      <p className={css.subheading}>{title}</p>
+      <p className={css.note}>
+        {superseding
+          ? `A new question beside the same step, replacing ${superseding}: each links to the other, and ${superseding} closes as superseded.`
+          : "It sits beside this step. Its answerer is woken; the step's work goes on, on your lean, and its close waits for the answer. Ask a resident first: she passes it to a witness when the decision is his."}
+      </p>
       <Select label="Who answers" value={answerer} onChange={setAnswerer}>
         <option value="">Choose a member</option>
         {ordered.map((m) => (
@@ -177,17 +204,45 @@ export function AskQuestion({ members, preferred = '', busy, onAsk }: { members:
         ))}
       </Select>
       <TextArea label="The exact decision needed" value={decision} onChange={(e) => setDecision(e.target.value)} />
+      <TextArea label="Your lean" value={lean} onChange={(e) => setLean(e.target.value)} />
+      <p className={css.meta}>What the decision will be if nobody answers. Required.</p>
+      <Field label="Subject (a document's citation, optional)" value={subject} onChange={(e) => setSubject(e.target.value)} />
+      <Field label="Discussion (a thread's citation, optional)" value={discussion} onChange={(e) => setDiscussion(e.target.value)} />
       <div className={css.row}>
         <button
           type="button"
           className={css.secondary}
-          disabled={busy || !answerer || !decision.trim()}
+          disabled={busy || !answerer || !decision.trim() || !lean.trim()}
           onClick={() => {
-            onAsk(answerer, decision.trim());
+            onAsk({ answerer, decision: decision.trim(), lean: lean.trim(), ...(subject.trim() ? { subject: subject.trim() } : {}), ...(discussion.trim() ? { discussion: discussion.trim() } : {}) });
             setDecision('');
+            setLean('');
+            setSubject('');
+            setDiscussion('');
           }}
         >
-          Ask
+          {superseding ? 'Ask instead' : 'Ask'}
+        </button>
+        {onCancel && (
+          <button type="button" className={css.quiet} onClick={onCancel}>
+            Cancel
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Withdraw a question (sunna#197): its asker, the task's owner or a witness, with a required note; the lean stands as the decision on the record. */
+export function WithdrawQuestion({ busy, onWithdraw }: { busy: boolean; onWithdraw: (note: string) => void }) {
+  const [note, setNote] = useState('');
+  return (
+    <div className={css.column} aria-label="Withdraw it">
+      <TextArea label="Why it is withdrawn" value={note} onChange={(e) => setNote(e.target.value)} />
+      <p className={css.meta}>The lean stands as the decision on the record, the note saying so.</p>
+      <div className={css.row}>
+        <button type="button" className={css.secondary} disabled={busy || !note.trim()} onClick={() => onWithdraw(note.trim())}>
+          Withdraw
         </button>
       </div>
     </div>
