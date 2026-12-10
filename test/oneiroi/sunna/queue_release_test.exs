@@ -59,6 +59,7 @@ defmodule Oneiroi.Sunna.QueueReleaseTest do
     assert s.task_waits == %{}
     assert QueueRelease.how(s, 1) == "done"
     assert QueueRelease.how(s, 2) == "dropped"
+    assert s.releasing == []
   end
 
   describe "across tasks" do
@@ -193,6 +194,51 @@ defmodule Oneiroi.Sunna.QueueReleaseTest do
       assert QueueReads.task(ctx.h, d).waits_on == []
 
       assert Enum.map(cleared(ctx, d), &{&1.on, &1.how}) == [{c, "done"}, {a, "dropped"}]
+    end
+
+    # sunna#208: a release reached frees its waiters, so a release can be
+    # composed of work that depends on other work in it.
+    test "a task reaching its release clears what waits on it; a wait set after clears at once",
+         ctx do
+      {:ok, a} =
+        Queues.open_task(
+          ctx.h,
+          %{
+            project: "q",
+            slug: "rel",
+            title: "rel",
+            outcome: "done",
+            layers: [
+              [%{name: "Build", type: "draft", assignee: ctx.a_lily}],
+              [
+                %{
+                  name: "Release",
+                  type: "release",
+                  assignee: "witness:#{ctx.h}",
+                  artifact: "github:pr/9",
+                  destination: "main"
+                }
+              ]
+            ]
+          },
+          ctx.l
+        )
+
+      [b, c] = Enum.map(~w(b c), ctx.open)
+      :ok = Queues.set_task_wait(ctx.h, b, a, "after a", ctx.l)
+      refute offered?(ctx, b)
+
+      :ok = Queues.finish(ctx.h, a, "#{a}.1", %{}, ctx.l)
+      assert %{status: "active"} = act(ctx.h, a, "#{a}.2")
+
+      assert QueueReads.task(ctx.h, b).waits_on == []
+      assert offered?(ctx, b)
+      assert [%E.TaskWaitCleared{how: "release", note: note}] = cleared(ctx, b)
+      assert note == "Task ##{a} has reached its release, so task ##{b} no longer waits on it."
+
+      :ok = Queues.set_task_wait(ctx.h, c, a, "after a", ctx.l)
+      assert QueueReads.task(ctx.h, c).waits_on == []
+      assert [%E.TaskWaitCleared{how: "release"}] = cleared(ctx, c)
     end
 
     test "with two waits a task waits until both clear", ctx do
