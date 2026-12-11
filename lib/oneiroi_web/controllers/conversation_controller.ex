@@ -4,7 +4,6 @@ defmodule OneiroiWeb.ConversationController do
   alias Oneiroi.AgathosDaimon.Error, as: ResidentError
   alias Oneiroi.Apsu.Clock
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.Traversal
   alias Oneiroi.Kumbukumbu.Traversal.Readback
   alias OneiroiWeb.{ConversationJSON, Params, TraversalJSON}
   alias OpenApiSpex.{Reference, Schema}
@@ -617,13 +616,10 @@ defmodule OneiroiWeb.ConversationController do
     ]
   )
 
-  def traversals(conn, %{"id" => id, "turn_ref" => turn_ref}) do
-    views =
-      id
-      |> Traversal.on_turn(turn_ref)
-      |> Enum.map(&Readback.witness_view(id, &1))
-
-    json(conn, TraversalJSON.runs(views))
+  # A turn he cannot open (a private session's not shared, or a sealed
+  # one) answers no runs, as a turn with none does (kumbukumbu#28, #95).
+  def traversals(%{assigns: %{principal: p}} = conn, %{"id" => id, "turn_ref" => turn_ref}) do
+    json(conn, TraversalJSON.runs(Readback.witness_runs(p.account_id, id, turn_ref)))
   end
 
   operation(:preview,

@@ -16,7 +16,7 @@ defmodule Oneiroi.Kumbukumbu.TraversalStoreTest do
   alias Oneiroi.Brain.Tools
   alias Oneiroi.Fixtures
   alias Oneiroi.Kumbukumbu
-  alias Oneiroi.Kumbukumbu.{Edges, Memories, Ranking, Store, Traversal}
+  alias Oneiroi.Kumbukumbu.{Audience, Edges, Memories, Ranking, Store, Traversal}
   alias Oneiroi.Kumbukumbu.Store.TraversalRun
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Repo
@@ -294,6 +294,84 @@ defmodule Oneiroi.Kumbukumbu.TraversalStoreTest do
     # The same through the route the client reads.
     json = OneiroiWeb.TraversalJSON.runs([his])
     assert [%{hops: [%{items: [_, _]}], reached: 2}] = json.runs
+  end
+
+  test "a continuation's notices are projected for the witness: one out of a private turn is absent, its offer of a fresh run with it",
+       ctx do
+    {:ok, pkey} =
+      Kumbukumbu.open_session(ctx.id, "free_time", "brain", [ctx.account], ctx.brain,
+        private: true
+      )
+
+    capture(ctx.id, pkey, "p1", "private words", ctx.brain)
+    for line <- ~w(one two), do: bookmark(ctx, pkey, "p1", "spans p1 #{line}")
+    p = "#{ctx.slug}:transcript/#{pkey}/p1"
+
+    out =
+      call(
+        ctx,
+        %{"expression" => "#{p} | {dir=in, results=1} #{ctx.slug}:bookmark/*"},
+        turn(ctx)
+      )
+
+    assert out =~ "Cut: results= at hop 1 held back 1."
+    [%{number: run}] = runs(ctx)
+
+    # A new bookmark spans the private turn: the connections out of it change.
+    _ = bookmark(ctx, pkey, "p1", "spans p1 three")
+    next = call(ctx, %{"continue" => run}, turn(ctx))
+    assert next =~ "The connections out of #{p} have changed since run #{run} (1 new, 0 gone)"
+
+    row = Traversal.get(ctx.id, run + 1)
+    hers = Traversal.her_view(row)
+    assert Enum.any?(hers.notices, &(&1 =~ "The connections out of #{p}"))
+    assert Enum.any?(hers.notices, &(&1 =~ "For a fresh run"))
+
+    his = Traversal.Readback.witness_view(ctx.id, row)
+    assert his.notices == []
+    refute inspect(Map.take(his, [:notices, :start, :hops, :cuts])) =~ pkey
+  end
+
+  test "a continuation's notices are projected past the dyad: a withheld record's notice absent, a change recounted without it",
+       ctx do
+    Fixtures.declare_domains!(ctx.id, ctx.account, ~w(duet))
+    {:ok, dkey} = Kumbukumbu.open_session(ctx.id, "free_time", "brain", [ctx.account], ctx.actor)
+    :ok = Kumbukumbu.tag_domain(ctx.id, dkey, "d1", nil, "duet", ctx.actor)
+    capture(ctx.id, dkey, "d1", "duet words", ctx.brain)
+
+    s = bookmark(ctx, ctx.key, "t1", "source")
+    x = bookmark(ctx, ctx.key, "t2", "target t2")
+    y = bookmark(ctx, dkey, "d1", "target in duet")
+    z = bookmark(ctx, ctx.key, "t4", "target t4")
+    learned(ctx, s, x, 0.9)
+    learned(ctx, s, y, 0.6)
+    learned(ctx, s, z, 0.3)
+
+    _ =
+      call(ctx, %{"expression" => "#{b(ctx, s)} | {results=1} #{ctx.slug}:bookmark/*"}, turn(ctx))
+
+    [%{number: run}] = runs(ctx)
+    learned(ctx, s, y, -0.2)
+    w = bookmark(ctx, ctx.key, "t1", "new")
+    learned(ctx, s, w, 0.5)
+    _ = call(ctx, %{"continue" => run}, turn(ctx))
+
+    record = Traversal.load(Traversal.get(ctx.id, run + 1).record)
+    hers = Traversal.her_view(Traversal.get(ctx.id, run + 1))
+    assert Enum.any?(hers.notices, &(&1 =~ "#{b(ctx, y)} no longer passes"))
+    assert Enum.any?(hers.notices, &(&1 =~ "(1 new, 1 gone)"))
+
+    audience = Audience.audience("household", "h1", participants: ["x"])
+    v = Traversal.Readback.audience_view(ctx.id, record, audience)
+
+    assert [changed, fresh, told] = v.notices
+
+    assert changed ==
+             "The connections out of #{b(ctx, s)} have changed since run #{run} (1 new, 0 gone)."
+
+    assert fresh =~ "For a fresh run"
+    assert told =~ "withheld_by_policy (decision "
+    refute inspect(v) =~ "bookmark/#{y}"
   end
 
   describe "example 6: default context unchanged (kumbukumbu#154)" do

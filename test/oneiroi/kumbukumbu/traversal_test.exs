@@ -424,6 +424,30 @@ defmodule Oneiroi.Kumbukumbu.TraversalTest do
       assert v.notices == ["withheld_by_policy (decision #{decision.id})"]
       refute inspect(v) =~ "bookmark/2"
     end
+
+    test "a notice is projected before its words: a gone record withheld is not counted, and a record stored with words reads whole to her alone" do
+      rec = run("lily:bookmark/1 | lily:bookmark/*", cite(b(1), b(2), 0.2))
+      gone = %{rec | notices: [%{kind: "gone", run: 3, records: [b(8), b(9)]}]}
+
+      assert view(gone).notices == [
+               "2 held back by run 3 can no longer be opened, and are left out."
+             ]
+
+      assert view(gone, [b(9)]).notices == [
+               "1 held back by run 3 can no longer be opened, and are left out."
+             ]
+
+      assert view(gone, [b(8), b(9)]).notices == []
+      assert b(9) in Traversal.citations(gone)
+
+      # Stored as JSON, read back.
+      stored = gone |> Jason.encode!() |> Jason.decode!() |> Traversal.load()
+      assert view(stored, [b(9)]).notices == view(gone, [b(9)]).notices
+
+      old = %{rec | notices: ["Some words from before."]}
+      assert view(old).notices == ["Some words from before."]
+      assert View.view(old, MapSet.new(), 10, :other).notices == []
+    end
   end
 
   defp and_in_delta(a, b), do: abs(a - b) < 1.0e-12

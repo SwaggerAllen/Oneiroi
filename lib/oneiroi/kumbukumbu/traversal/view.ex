@@ -17,6 +17,16 @@ defmodule Oneiroi.Kumbukumbu.Traversal.View do
   withheld survives as a number. Nothing here says per record what was
   withheld.
 
+  A continuation's notices are kept as data naming the records behind
+  them, and their words are written here, after the projection: one
+  naming a withheld record is absent, a change out of a source is
+  recounted over the visible records it gained and lost (absent when
+  none is left), the records no longer openable are counted over the
+  visible ones, and the offer of a fresh run stands only beside a
+  revalidation notice the reader is shown. A record stored before the
+  notices were data keeps its words, which she reads whole and no one
+  else reads at all.
+
   A record's first route is its highest-scoring connection; equal scores
   fall to `citation` before `memory`, the table's order within
   `citation` (*cites*, *cited by*, *co-cited by*, *spans*) and
@@ -59,15 +69,18 @@ defmodule Oneiroi.Kumbukumbu.Traversal.View do
     extend(routes[best.from], best)
   end
 
+  @typedoc "Who reads: `:her`, the run's caller, or `:other`, a reader it is projected for."
+  @type reader :: :her | :other
+
   @doc """
   The record as `withheld` leaves it for one reader: `%{expression,
   start, hops: [%{hop, term, items, docs}], documents, cuts, revisits,
   reached, filtered, notices}`, each item `%{citation, kind, rating,
   route, route_count, routes}` (`routes` the others shown, at most
-  `shown`).
+  `shown`), each notice its words.
   """
-  @spec view(map(), MapSet.t(), non_neg_integer()) :: map()
-  def view(record, withheld, shown) do
+  @spec view(map(), MapSet.t(), non_neg_integer(), reader()) :: map()
+  def view(record, withheld, shown, reader \\ :her) do
     vis = &(not MapSet.member?(withheld, &1))
     base = Map.get(record, :base) || %{}
     {start, routes} = start(record.start, base, vis)
@@ -116,9 +129,67 @@ defmodule Oneiroi.Kumbukumbu.Traversal.View do
         |> Enum.uniq()
         |> length(),
       filtered: Enum.count(record.filtered, seen),
-      notices: record.notices
+      notices: notices(record.notices, vis, reader)
     }
   end
+
+  @doc "The records a stored notice names or counts (none for one stored as words)."
+  @spec notice_citations(map() | String.t()) :: [String.t()]
+  def notice_citations(%{kind: "no_longer_passes"} = n), do: [n.target, n.source]
+  def notice_citations(%{kind: "changed"} = n), do: [n.source | n.added ++ n.removed]
+  def notice_citations(%{kind: "gone"} = n), do: n.records
+  def notice_citations(_notice), do: []
+
+  # A continuation's notices, projected and then written (kumbukumbu#152).
+  defp notices(notices, vis, reader) do
+    said = Enum.flat_map(notices, &notice(&1, vis, reader))
+
+    revalidated? =
+      Enum.any?(said, &match?({kind, _} when kind in ~w(no_longer_passes changed), &1))
+
+    Enum.flat_map(said, fn
+      {"fresh", words} -> if revalidated?, do: [words], else: []
+      {_kind, words} -> [words]
+    end)
+  end
+
+  defp notice(%{kind: "no_longer_passes"} = n, vis, _reader) do
+    if vis.(n.target) and vis.(n.source),
+      do: [
+        {n.kind,
+         "#{n.target} no longer passes since run #{n.run}: its connection #{n.connection} from #{n.source} is not followed under #{n.block} now."}
+      ],
+      else: []
+  end
+
+  defp notice(%{kind: "changed"} = n, vis, _reader) do
+    added = Enum.count(n.added, vis)
+    removed = Enum.count(n.removed, vis)
+
+    if vis.(n.source) and added + removed > 0,
+      do: [
+        {n.kind,
+         "The connections out of #{n.source} have changed since run #{n.run} (#{added} new, #{removed} gone)."}
+      ],
+      else: []
+  end
+
+  defp notice(%{kind: "fresh"} = n, _vis, _reader),
+    do: [
+      {n.kind,
+       "What is still valid is returned in the original order. For a fresh run: memory_traverse with expression: #{inspect(n.expression)}."}
+    ]
+
+  defp notice(%{kind: "gone"} = n, vis, _reader) do
+    case Enum.count(n.records, vis) do
+      0 -> []
+      k -> [{n.kind, "#{k} held back by run #{n.run} can no longer be opened, and are left out."}]
+    end
+  end
+
+  # Stored as words, before notices were data: hers whole, no one else's.
+  defp notice(words, _vis, :her) when is_binary(words), do: [{"words", words}]
+  defp notice(_words, _vis, _reader), do: []
 
   # The start set: as written, or for a continuation the held-back records
   # it picks up, each with the routes it was held back on (`base`); one

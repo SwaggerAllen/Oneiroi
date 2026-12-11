@@ -12,6 +12,7 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Readback do
   import Ecto.Query, only: [from: 2]
 
   alias Oneiroi.Kumbukumbu.Audience
+  alias Oneiroi.Kumbukumbu.Conversations
   alias Oneiroi.Kumbukumbu.Domains
   alias Oneiroi.Kumbukumbu.Ledger
   alias Oneiroi.Kumbukumbu.Memories
@@ -22,28 +23,63 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Readback do
   alias Oneiroi.Scope
 
   @doc """
+  The runs on a turn as the witness reads them (kumbukumbu#152, #155):
+  none when the turn itself is one he cannot open, a turn of a private
+  session she has not shared or a sealed turn, resolved under his
+  account's scope as the context inspector resolves it (#95), so its
+  answer is the same as a turn with no runs (#28's absent); else each
+  run as `witness_view/2` gives it.
+  """
+  @spec witness_runs(String.t(), String.t(), String.t()) :: [map()]
+  def witness_runs(account_id, resident_id, turn_ref) do
+    resident_id
+    |> Traversal.on_turn(turn_ref)
+    |> Enum.group_by(& &1.session_key)
+    |> Enum.reject(fn {key, _rows} ->
+      Conversations.turn_withheld?({:account, account_id}, key, turn_ref)
+    end)
+    |> Enum.flat_map(&elem(&1, 1))
+    |> Enum.sort_by(& &1.number)
+    |> Enum.map(&witness_view(resident_id, &1))
+  end
+
+  @doc """
   A run as the witness reads it (kumbukumbu#152, #155): under his read
   rights, a turn of a private session she has not shared and a sealed
-  turn withheld, and everything recomputed without them. A bookmark made
-  in such a session stays, marked, its words withheld (#62).
+  turn withheld, and everything recomputed without them, its notices
+  among it. A bookmark made in such a session stays, marked, its words
+  withheld (#62).
   """
   @spec witness_view(String.t(), TraversalRun.t()) :: map()
   def witness_view(resident_id, row) do
     withheld = witness_withheld(resident_id, Traversal.citations(Traversal.load(row.record)))
-    row |> Traversal.row_view(withheld) |> Map.put(:lines, witness_lines(resident_id, row))
+
+    row
+    |> Traversal.row_view(withheld, :other)
+    |> Map.put(:lines, witness_lines(resident_id, row))
   end
 
   @doc """
   A run's record delivered past the dyad (kumbukumbu#152): every record
   in it a labelled input to the audience decision in the hard mode, the
-  withheld ones projected out, and the generic notice once.
+  withheld ones projected out, and the generic notice once. A record a
+  notice names that no longer opens, and so carries no label, is an
+  unclassified input, withheld past the dyad.
   """
   @spec audience_view(String.t(), map(), map()) :: map()
   def audience_view(resident_id, record, audience) do
     slug = Traversal.slug(resident_id)
     cits = Traversal.citations(record)
     inputs = inputs(resident_id, slug, cits)
-    project(record, Audience.decide_for(resident_id, inputs, audience, :hard), Traversal.shown())
+    labelled = MapSet.new(inputs, & &1.id)
+
+    unlabelled =
+      for c <- Enum.flat_map(record.notices, &View.notice_citations/1) |> Enum.uniq(),
+          not MapSet.member?(labelled, c),
+          do: %{id: c, ref: c, labels: :unclassified}
+
+    decision = Audience.decide_for(resident_id, inputs ++ unlabelled, audience, :hard)
+    project(record, decision, Traversal.shown())
   end
 
   @doc """
@@ -54,7 +90,7 @@ defmodule Oneiroi.Kumbukumbu.Traversal.Readback do
   """
   @spec project(map(), map(), non_neg_integer()) :: map()
   def project(record, %{mode: :hard} = decision, shown) do
-    view = View.view(record, MapSet.new(decision.withheld, & &1.id), shown)
+    view = View.view(record, MapSet.new(decision.withheld, & &1.id), shown, :other)
 
     case decision.withheld do
       [] -> view

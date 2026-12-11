@@ -932,9 +932,18 @@ defmodule Oneiroi.Kumbukumbu.Conversations do
   def fingerprints(scope, turn_ref), do: Scope.run(scope, fn -> Store.fingerprints(turn_ref) end)
 
   defp censored?(_scope, [], _turn_ref), do: false
+  defp censored?(scope, [row | _], turn_ref), do: turn_withheld?(scope, row.session_key, turn_ref)
 
-  defp censored?(scope, [row | _], turn_ref) do
-    not match?({:ok, _, _}, visible(scope, row.session_key)) or
+  @doc """
+  Whether a turn is closed to a scope's read rights (kumbukumbu#95): a
+  turn of a session it cannot open (another's, or a private one not
+  shared) or a sealed turn. A turn with no session named is closed.
+  """
+  @spec turn_withheld?(Scope.t(), String.t() | nil, String.t()) :: boolean()
+  def turn_withheld?(_scope, nil, _turn_ref), do: true
+
+  def turn_withheld?(scope, key, turn_ref) do
+    not match?({:ok, _, _}, visible(scope, key)) or
       Scope.run(scope, fn -> Store.turn_sealed?(turn_ref) end)
   end
 

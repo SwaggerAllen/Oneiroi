@@ -322,7 +322,9 @@ defmodule Oneiroi.Kumbukumbu.Traversal do
 
   # The memory read again: each held-back connection must still pass its
   # threshold, and each pending source's passing connections must be the
-  # ones the run saw; a change is said, never silently re-ranked.
+  # ones the run saw; a change is said, never silently re-ranked. Each
+  # notice is kept as data naming the records behind it, and its words
+  # are written for each reader after the projection (kumbukumbu#152).
   defp revalidate(batch, hop_ast, block, graph, n, rec, then) do
     {valid, notes} =
       Enum.reduce(batch, {[], []}, fn hb, {valid, notes} ->
@@ -343,7 +345,14 @@ defmodule Oneiroi.Kumbukumbu.Traversal do
             {valid,
              notes ++
                [
-                 "#{hb.target} no longer passes since run #{n}: its connection #{label(hd(hb.conns))} from #{hd(hb.conns).from} is not followed under #{Expression.block_text(mblock) |> String.trim()} now."
+                 %{
+                   kind: "no_longer_passes",
+                   run: n,
+                   target: hb.target,
+                   source: hd(hb.conns).from,
+                   connection: label(hd(hb.conns)),
+                   block: mblock |> Expression.block_text() |> String.trim()
+                 }
                ]},
           else: {valid ++ [%{hb | conns: keep}], notes}
       end)
@@ -355,17 +364,19 @@ defmodule Oneiroi.Kumbukumbu.Traversal do
           now_set = passing(graph, [s], mblock, member_term(hop_ast, mi)).targets,
           then_set != now_set,
           uniq: true do
-        added = MapSet.difference(now_set, then_set) |> MapSet.size()
-        removed = MapSet.difference(then_set, now_set) |> MapSet.size()
-
-        "The connections out of #{s} have changed since run #{n} (#{added} new, #{removed} gone)."
+        %{
+          kind: "changed",
+          run: n,
+          source: s,
+          added: now_set |> MapSet.difference(then_set) |> Enum.sort(),
+          removed: then_set |> MapSet.difference(now_set) |> Enum.sort()
+        }
       end
 
+    # Said only beside a notice the reader is shown (`View.notices/3`).
     fresh =
       if notes != [] or changed != [],
-        do: [
-          "What is still valid is returned in the original order. For a fresh run: memory_traverse with expression: #{inspect(rec.expression)}."
-        ],
+        do: [%{kind: "fresh", expression: rec.expression}],
         else: []
 
     {valid, notes ++ changed ++ fresh}
@@ -433,7 +444,7 @@ defmodule Oneiroi.Kumbukumbu.Traversal do
   defp gone(cits, nodes, n) do
     case Enum.reject(cits, &Map.has_key?(nodes, &1)) do
       [] -> []
-      gone -> ["#{length(gone)} held back by run #{n} can no longer be opened, and are left out."]
+      gone -> [%{kind: "gone", run: n, records: gone}]
     end
   end
 
@@ -530,17 +541,20 @@ defmodule Oneiroi.Kumbukumbu.Traversal do
   @doc """
   A run's row rebuilt for a reader from whom `withheld` (citations) is
   withheld (kumbukumbu#152): a refusal as it stands, a record through
-  the one projection.
+  the one projection. `reader` is `:her` (the default) or `:other`
+  (`View.view/4`).
   """
-  @spec row_view(TraversalRun.t(), MapSet.t()) :: map()
-  def row_view(%{refused: reason} = row, _withheld) when is_binary(reason),
+  @spec row_view(TraversalRun.t(), MapSet.t(), View.reader()) :: map()
+  def row_view(row, withheld, reader \\ :her)
+
+  def row_view(%{refused: reason} = row, _withheld, _reader) when is_binary(reason),
     do: %{number: row.number, refused: reason, expression: row.expression, row: row}
 
-  def row_view(row, withheld),
+  def row_view(row, withheld, reader),
     do:
       row.record
       |> load()
-      |> View.view(withheld, shown())
+      |> View.view(withheld, shown(), reader)
       |> Map.merge(%{number: row.number, refused: nil, row: row})
 
   @doc "Every record a run's record names."
@@ -560,13 +574,14 @@ defmodule Oneiroi.Kumbukumbu.Traversal do
        Enum.flat_map(rec.reached ++ rec.revisits ++ rec.filtered, fn [_n, s, t | _] -> [s, t] end) ++
        Enum.flat_map(Map.get(rec, :base) || %{}, fn {_c, routes} ->
          Enum.flat_map(routes, &View.route_nodes/1)
-       end))
+       end) ++
+       Enum.flat_map(Map.get(rec, :notices) || [], &View.notice_citations/1))
     |> Enum.uniq()
   end
 
   # ---- a record read back from its row ----
 
-  @keys ~w(expression start start_docs held_start hops revisits reached filtered notices citation kind time term docs items held conns from to type label via score dir member hop source target base continued_hop carry returned rating steps origin then targets)
+  @keys ~w(expression start start_docs held_start hops revisits reached filtered notices citation kind time term docs items held conns from to type label via score dir member hop source target base continued_hop carry returned rating steps origin then targets run connection block added removed records)
 
   @doc "A record as stored (string keys) read back with the engine's keys."
   @spec load(map() | nil) :: map() | nil
