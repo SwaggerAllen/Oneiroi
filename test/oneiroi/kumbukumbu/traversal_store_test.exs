@@ -369,6 +369,51 @@ defmodule Oneiroi.Kumbukumbu.TraversalStoreTest do
     assert v.expression == "#{b(ctx, a)} | #{ctx.slug}:bookmark/*"
   end
 
+  test "the offer of a fresh run carries her expression to her alone: past the dyad and to the witness it names none",
+       ctx do
+    Fixtures.declare_domains!(ctx.id, ctx.account, ~w(duet))
+    {:ok, dkey} = Kumbukumbu.open_session(ctx.id, "free_time", "brain", [ctx.account], ctx.actor)
+    :ok = Kumbukumbu.tag_domain(ctx.id, dkey, "d1", nil, "duet", ctx.actor)
+    capture(ctx.id, dkey, "d1", "duet words", ctx.brain)
+
+    {:ok, pkey} =
+      Kumbukumbu.open_session(ctx.id, "free_time", "brain", [ctx.account], ctx.brain,
+        private: true
+      )
+
+    capture(ctx.id, pkey, "p1", "private words", ctx.brain)
+    p = "#{ctx.slug}:transcript/#{pkey}/p1"
+    d = bookmark(ctx, dkey, "d1", "in duet")
+    s = bookmark(ctx, ctx.key, "t1", "source")
+    [x, y, z] = for r <- ~w(t2 t3 t4), do: bookmark(ctx, ctx.key, r, "target #{r}")
+    learned(ctx, s, x, 0.9)
+    learned(ctx, s, y, 0.6)
+    learned(ctx, s, z, 0.3)
+
+    # The private turn is named as a hop's member: a hop out of a turn is refused.
+    expression = "[#{b(ctx, s)}, #{b(ctx, d)}] | {results=1} [#{ctx.slug}:bookmark/*, #{p}]"
+    _ = call(ctx, %{"expression" => expression}, turn(ctx))
+    [%{number: run}] = runs(ctx)
+    w = bookmark(ctx, ctx.key, "t1", "new")
+    learned(ctx, s, w, 0.5)
+    _ = call(ctx, %{"continue" => run}, turn(ctx))
+    row = Traversal.get(ctx.id, run + 1)
+
+    hers = Traversal.her_view(row)
+    assert Enum.any?(hers.notices, &(&1 =~ "For a fresh run: memory_traverse with expression:"))
+    assert inspect(hers.notices) =~ pkey
+
+    his = Traversal.Readback.witness_view(ctx.id, row)
+    assert Enum.any?(his.notices, &(&1 =~ "The connections out of #{b(ctx, s)} have changed"))
+    refute inspect(OneiroiWeb.TraversalJSON.runs([his])) =~ pkey
+    assert Enum.any?(his.notices, &(&1 =~ "A fresh run is hers to call."))
+
+    audience = Audience.audience("household", "h1", participants: ["x"])
+    v = Traversal.Readback.audience_view(ctx.id, Traversal.load(row.record), audience)
+    refute inspect(v) =~ "bookmark/#{d}"
+    assert Enum.any?(v.notices, &(&1 =~ "A fresh run is hers to call."))
+  end
+
   test "past the dyad a record that no longer opens is withheld as unclassified", ctx do
     a = bookmark(ctx, ctx.key, "t1", "common")
     c = bookmark(ctx, ctx.key, "t2", "cites #{b(ctx, a)}")
@@ -427,7 +472,9 @@ defmodule Oneiroi.Kumbukumbu.TraversalStoreTest do
     assert changed ==
              "The connections out of #{b(ctx, s)} have changed since run #{run} (1 new, 0 gone)."
 
-    assert fresh =~ "For a fresh run"
+    assert fresh ==
+             "What is still valid is returned in the original order. A fresh run is hers to call."
+
     assert told =~ "withheld_by_policy (decision "
     refute inspect(v) =~ "bookmark/#{y}"
   end

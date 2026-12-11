@@ -23,7 +23,8 @@ defmodule Oneiroi.Kumbukumbu.Traversal.View do
   recounted over the visible records it gained and lost (absent when
   none is left), the records no longer openable are counted over the
   visible ones, and the offer of a fresh run stands only beside a
-  revalidation notice the reader is shown. A record stored before the
+  revalidation notice the reader is shown, and carries her expression to
+  her alone. A record stored before the
   notices were data keeps its words, which she reads whole and no one
   else reads at all.
 
@@ -174,10 +175,17 @@ defmodule Oneiroi.Kumbukumbu.Traversal.View do
       else: []
   end
 
-  defp notice(%{kind: "fresh"} = n, _vis, _reader),
+  defp notice(%{kind: "fresh"} = n, _vis, :her),
     do: [
       {n.kind,
        "What is still valid is returned in the original order. For a fresh run: memory_traverse with expression: #{inspect(n.expression)}."}
+    ]
+
+  # The call is hers to make; no other reader is given her expression in it.
+  defp notice(%{kind: "fresh"} = n, _vis, _reader),
+    do: [
+      {n.kind,
+       "What is still valid is returned in the original order. A fresh run is hers to call."}
     ]
 
   defp notice(%{kind: "gone"} = n, vis, _reader) do
