@@ -1190,5 +1190,8 @@ The pass's safety rests on GitHub refusing a merge at a head other than the one 
 ## #176
 Something she notices about herself mid-turn had nowhere to go until the night, and by then it was the pass's retelling, not her noticing; a wish to change something that exists had no record at all. Planting where she notices keeps her words and the moment. The tool's weight in every turn's list, #91's reason, is the price of that. The passes keep the authority they had, since they are her own turns; what changes is what they see, so a seed the day planted is cited at night rather than planted twice. A position target is checked by the brain because the brain reads both judgement and the character layer, and the character layer cannot read judgement (ethos#4).
 
+## #178
+One tool keeps the language one call, so she writes a traversal where she used to chain reads by hand. Keeping the read contract means a cut traversal reads on as every paged tool does, by the exact next call. Recording default context's run beside its injection gives the index its provenance without changing what the index says.
+
 ## #180
 Her tools are where the citation rules meet her turn. A plain read that showed old bytes would put two revisions in front of her, so the pinned read has to be asked for. A write that rewrote or refused silently would leave her not knowing what she stored. A record nobody edits can't take an edit, so attaching is the only way to cite ahead there.

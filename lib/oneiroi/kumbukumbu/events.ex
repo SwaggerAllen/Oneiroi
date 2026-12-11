@@ -216,4 +216,30 @@ defmodule Oneiroi.Kumbukumbu.Events do
     # The reacts through `through` were told her, on a turn of `session_key`.
     use Oneiroi.Event, version: 1, fields: [:id, :through, :session_key]
   end
+
+  defmodule TraversalRecorded do
+    # A traversal's run (kumbukumbu#151, #155): numbered by the stream,
+    # `traversal-<resident_id>`. `origin` is `tool` (one she wrote) or
+    # `default_context` (the index's edge pull, kumbukumbu#154); its turn
+    # is `session_key` and `turn_ref`, both nil for a run with no open
+    # turn. `refused` is the reason for an expression refused before it
+    # ran, then `record` is nil: the diagnostic is the expression, the
+    # reason, the actor and the instant, and nothing else. `continues` is
+    # the number of the run a continuation picks up. `record` is what the
+    # run gathered, kept, held back and filtered, from which every
+    # reader's view is computed (`Oneiroi.Kumbukumbu.Traversal.View`).
+    use Oneiroi.Event,
+      version: 1,
+      fields: [
+        :id,
+        :number,
+        :session_key,
+        :turn_ref,
+        :origin,
+        :expression,
+        :refused,
+        :continues,
+        :record
+      ]
+  end
 end

@@ -32,6 +32,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
   alias Oneiroi.Kumbukumbu.MemoryRouter, as: Router
   alias Oneiroi.Kumbukumbu.Ranking
   alias Oneiroi.Kumbukumbu.Store
+  alias Oneiroi.Kumbukumbu.Traversal
   alias Oneiroi.Ref.Kinds
   alias Oneiroi.Scope
 
@@ -555,7 +556,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
     lines = Config.fetch!(:kumbukumbu, :index_lines)
     explore = Config.fetch!(:kumbukumbu, :explore_lines)
 
-    {candidates, approached, {edges, citations}} =
+    {candidates, approached, seeds} =
       Scope.resident(resident_id, fn ->
         nearest = Store.nearest_vectors(vector, "bookmark", considered * 3)
 
@@ -578,18 +579,25 @@ defmodule Oneiroi.Kumbukumbu.Memories do
           |> Enum.take(Config.fetch!(:kumbukumbu, :index_seeds))
           |> Enum.map(& &1.bookmark.number)
 
-        {near, approached, {Store.edges_from(seeds), Store.citation_edges_from(seeds)}}
+        {near, approached, seeds}
       end)
+
+    # The edge pull out of the seeds, run as a traversal and recorded with
+    # the turn's context (kumbukumbu#154): `<seeds> | {citation=all,
+    # memory=all} [<candidates>]`, uncapped. The index reads today's
+    # arithmetic off what the hop gathered, and nothing else of it.
+    run =
+      Traversal.default_context(resident_id, seeds, Enum.map(candidates, & &1.bookmark.number))
+
+    pull = if run, do: Ranking.pull(run.gathered, seeds, run.slug), else: %{}
 
     # The exploration's draw, at the command edge and fresh each call;
     # what it returned is recorded on the turn, so nothing replays it.
     draw = Enum.shuffle(in_room)
 
     ranking =
-      Ranking.rank(candidates, edges,
-        citations: citations,
+      Ranking.rank(candidates, pull,
         lambda: Config.fetch!(:kumbukumbu, :edge_lambda_percent) / 100,
-        half_life: Config.fetch!(:kumbukumbu, :edge_half_life_opportunities),
         lines: lines,
         explore: explore,
         seeds: Config.fetch!(:kumbukumbu, :index_seeds),
@@ -602,6 +610,7 @@ defmodule Oneiroi.Kumbukumbu.Memories do
     ranking
     |> ranked_index_built(length(in_room), Local.zone(resident_id))
     |> with_doors(doors(resident_id, current, approached))
+    |> Map.put(:traversal, run && Map.take(run, [:expression, :record]))
   end
 
   defp ranked_index_built(ranking, in_room, zone) do

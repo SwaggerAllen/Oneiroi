@@ -181,6 +181,20 @@ The rebuilt client's Chat tab (`design/ui-build.md` P1), at
   next named one, to a declared domain picked from a dropdown or the
   common room (`POST .../turns/:turn_ref/domain`); the same picker sits on
   a bookmark's peek and under search's transcript hits (kumbukumbu#99).
+  The index part (kumbukumbu#155, brain#178) carries its traversal run,
+  why each line came, and each traversal she ran in the turn reads back
+  there under the witness's read rights (kumbukumbu#152), a record he
+  could not open by hand absent with every route through it.
+  *As built.* Opening "What she was given" also reads the turn's
+  traversal runs, once and never polled (`GET
+  .../turns/:turn_ref/traversals`). The index part carries its run under
+  "Why each line came": each line's rating (none for a start), its first
+  route, the route count and the other routes shown, a private bookmark
+  marked without its words. Each traversal she ran in the turn reads
+  back below the parts with its hops, cuts, documents, tallies, notices
+  or refusal; with no index part, the index's run reads among hers. All
+  of it is rendered as the server projected it, never filtered or
+  recounted. Tested by `client/src/next/chat/Traversals.test.tsx`.
 - **Mail**, the third view beside Conversation and Sessions: letters,
   outside mail and blocks (`screens/next-mail.md`).
 
