@@ -18,6 +18,7 @@ defmodule OneiroiWeb.FeedbackJSON do
     %{
       "FeedbackReport" => report,
       "TriageCandidate" => candidate(),
+      "MemoryReportDescription" => memory(),
       "TriagedReport" => %Schema{
         report
         | title: "TriagedReport",
@@ -85,20 +86,59 @@ defmodule OneiroiWeb.FeedbackJSON do
     }
   end
 
+  @doc "A memory report's description (gaia#67, #68), or nil on a bug or a feature request."
+  @spec memory(map()) :: map() | nil
+  def memory(%{kind: "memory_report"} = f),
+    do: %{
+      kind: f.memory_kind,
+      reason: f.memory_reason,
+      other: f.memory_other,
+      record_kind: if(f.memory_restricted, do: "a restricted record", else: f.memory_record_kind),
+      day: f.memory_day,
+      restricted: f.memory_restricted == true,
+      text: Oneiroi.Gaia.memory_report_text(f)
+    }
+
+  def memory(_report), do: nil
+
+  defp memory do
+    %Schema{
+      title: "MemoryReportDescription",
+      description:
+        "A memory report's description (gaia#67, #68): correction or not-found, its reason and an other's text, the kind of record (\"a restricted record\" for a restricted subject's bare entry), the day it was filed, and the whole report as the platform reads it. Never the private part's words, a path, a citation or a traversal.",
+      type: :object,
+      additionalProperties: false,
+      required: ~w(kind reason other record_kind day restricted text)a,
+      properties: %{
+        kind: %Schema{type: :string, enum: ~w(correction not_found)},
+        reason: %Schema{type: :string},
+        other: %Schema{type: :string, nullable: true},
+        record_kind: %Schema{type: :string},
+        day: %Schema{type: :string, description: "YYYY-MM-DD"},
+        restricted: %Schema{type: :boolean},
+        text: %Schema{type: :string, description: "the report exactly as the platform reads it"}
+      }
+    }
+  end
+
   defp report do
     %Schema{
       title: "FeedbackReport",
       description:
-        "A platform report (gaia#20): a bug or a feature request, who filed it, and where the operator has moved it.",
+        "A platform report (gaia#20): a bug, a feature request or a memory report (gaia#67), who filed it, and where the operator has moved it.",
       type: :object,
       additionalProperties: false,
       required: ~w(number kind surface body trace_id author_kind author_id account_id
-                     resident_id status note filed_at moved_at moved_by)a,
+                     resident_id status note filed_at moved_at moved_by memory)a,
       properties: %{
         number: %Schema{type: :integer},
-        kind: %Schema{type: :string, enum: ~w(bug feature_request)},
+        kind: %Schema{type: :string, enum: ~w(bug feature_request memory_report)},
         surface: %Schema{type: :string, nullable: true},
-        body: %Schema{type: :string},
+        body: %Schema{
+          type: :string,
+          nullable: true,
+          description: "the reporter's words; a memory report's account, none when withheld"
+        },
         trace_id: %Schema{type: :string, nullable: true},
         author_kind: %Schema{type: :string},
         author_id: %Schema{type: :string, nullable: true},
@@ -112,7 +152,11 @@ defmodule OneiroiWeb.FeedbackJSON do
         },
         filed_at: %Schema{type: :string, format: :"date-time"},
         moved_at: %Schema{type: :string, format: :"date-time", nullable: true},
-        moved_by: %Schema{type: :string, nullable: true}
+        moved_by: %Schema{type: :string, nullable: true},
+        memory: %Schema{
+          allOf: [%Reference{"$ref": "#/components/schemas/MemoryReportDescription"}],
+          nullable: true
+        }
       }
     }
   end

@@ -1,0 +1,668 @@
+defmodule Oneiroi.Seshat.MemoryReportsTest do
+  @moduledoc """
+  The memory door (seshat#134 to #141, gaia#67, #68, kumbukumbu#147,
+  brain#177): the twelve acceptance cases of seshat#134, each a named
+  test, and the privacy rules on their own.
+  """
+  use Oneiroi.DataCase, async: true
+
+  alias Oneiroi.Actor
+  alias Oneiroi.Apsu.Clock
+  alias Oneiroi.Brain.NeedsYou
+  alias Oneiroi.Brain.Tools
+  alias Oneiroi.Brain.WaitingOnHer
+  alias Oneiroi.Fixtures
+  alias Oneiroi.Gaia
+  alias Oneiroi.Kumbukumbu
+  alias Oneiroi.Seshat
+  alias Oneiroi.Seshat.MemoryReportCheck
+
+  setup do
+    witness = Fixtures.account!()
+    resident = Fixtures.resident!(witness)
+    andrew = Actor.new(:witness, witness.id)
+    :ok = Gaia.name_witness(witness.id, "Andrew", andrew)
+    Fixtures.declare_domains!(resident.id, witness.id, ~w(recovery))
+    {:ok, key} = Kumbukumbu.main_session(resident.id, witness.id, andrew)
+    {:ok, dir} = Oneiroi.SimaQian.repository_dir(resident.id)
+    on_exit(fn -> File.rm_rf!(dir) end)
+
+    {:ok,
+     id: resident.id,
+     dir: dir,
+     key: key,
+     account: witness.id,
+     witness: andrew,
+     lily: Actor.new(:resident, resident.id, "fake/model"),
+     recovery: %{"person" => "account:" <> witness.id, "domain" => "recovery"}}
+  end
+
+  defp turn(ctx, ref),
+    do: %{resident_id: ctx.id, session_key: ctx.key, turn_ref: ref, resident: ctx.lily}
+
+  defp run(ctx, name, args, ref), do: Tools.run(name, Jason.encode!(args), turn(ctx, ref))
+
+  # The door's two calls: the preview, then the same with its code.
+  defp file(ctx, args, ref) do
+    preview = run(ctx, "memory_report", args, ref)
+    assert preview =~ "Not filed yet", preview
+    [_, code] = Regex.run(~r/confirm: "([0-9a-f]{10})"/, preview)
+    run(ctx, "memory_report", Map.put(args, :confirm, code), ref)
+  end
+
+  # His route's two calls (seshat#137): the preview, then with its code.
+  defp his(ctx, attrs) do
+    attrs = Map.put(attrs, "kind", "correction")
+    {:ok, %{filed: false, preview: p}} = Seshat.memory_report(ctx.id, attrs, ctx.witness, nil)
+    Seshat.memory_report(ctx.id, Map.put(attrs, "confirm", p.confirm), ctx.witness, nil)
+  end
+
+  defp reports(ctx),
+    do:
+      for(
+        f <- Gaia.feedback(%{status: nil}),
+        f.kind == "memory_report",
+        String.starts_with?(f.memory_key || "", ctx.id <> ":"),
+        do: f
+      )
+
+  defp nothing_landed(ctx) do
+    assert Seshat.memory_filings(ctx.id) == []
+    assert Seshat.memory_notices(ctx.id, "witness") == []
+    assert Seshat.memory_notices(ctx.id, "resident") == []
+    assert reports(ctx) == []
+  end
+
+  defp bell(ctx), do: Enum.filter(NeedsYou.list(ctx.id), &(&1.kind == "memory_notice"))
+
+  defp read_file(ctx, path), do: File.read!(Path.join(ctx.dir, path))
+
+  test "case 1: a design document's date read whole this turn is corrected in place, with a Corrections line, its history, one unread notice to him and one report with no path and no words",
+       ctx do
+    path = "design/launch.md"
+
+    {:ok, _} =
+      Seshat.write(
+        ctx.id,
+        path,
+        "# Launch\n\nThe launch is on 2026-12-01, after review.\n",
+        ctx.lily
+      )
+
+    assert run(ctx, "library_read", %{path: path}, "t1") =~ "2026-12-01"
+
+    args = %{
+      kind: "correction",
+      subject: path,
+      old: "2026-12-01",
+      new: "2026-12-08",
+      reason: "date",
+      account: "I had a launch date wrong in my own notes."
+    }
+
+    # Shown before it goes: nothing filed by the preview.
+    assert run(ctx, "memory_report", args, "t1") =~
+             "Memory report: a correction, reason date, about a design document"
+
+    assert Seshat.memory_filings(ctx.id) == []
+
+    assert file(ctx, args, "t1") =~ "Filed as memory report 1 (in_place)"
+
+    now = read_file(ctx, path)
+    assert now =~ "The launch is on 2026-12-08, after review."
+    assert now =~ "Corrections: "
+    refute now =~ "2026-12-01"
+
+    # The old words stay in its history (seshat#135, #54).
+    assert {:ok, %{versions: [corrected, original | _]}} = Seshat.versions(ctx.id, path)
+    assert corrected.note == "A correction through the memory door (date)"
+    assert {:ok, earlier} = Seshat.version(ctx.id, path, original.version)
+    assert earlier =~ "The launch is on 2026-12-01"
+
+    # One notice to him, unread until he opens it.
+    assert [%{id: "filing:1", read_at: nil}] = Seshat.memory_notices(ctx.id, "witness")
+    assert [%{ref: "filing:1", screen: "records"}] = bell(ctx)
+    assert {:ok, _} = Seshat.memory_filing(ctx.id, 1, ctx.witness)
+    assert [%{read_at: %DateTime{}}] = Seshat.memory_notices(ctx.id, "witness")
+    assert bell(ctx) == []
+
+    # One platform report: no path, no words.
+    assert [r] = reports(ctx)
+    text = Gaia.memory_report_text(r)
+    assert r.body == args.account
+    for words <- ["design/", "launch.md", "2026-12-01", "2026-12-08"], do: refute(text =~ words)
+  end
+
+  test "case 2: his proposal accepted after she edited the same span is refused naming the moved version, and nothing lands",
+       ctx do
+    path = "design/plan.md"
+    {:ok, _} = Seshat.write(ctx.id, path, "The meeting is on 2026-11-03.\n", ctx.lily)
+    {:ok, v1} = Seshat.memory_subject_version(ctx.id, path)
+
+    assert {:ok, %{proposed: 1}} =
+             his(ctx, %{
+               "subject" => path,
+               "version" => v1,
+               "old" => "2026-11-03",
+               "new" => "2026-11-10",
+               "reason" => "date",
+               "account" => "A meeting date I gave her was wrong."
+             })
+
+    # It waits on her (brain#76).
+    assert [%{kind: "memory_proposal", ref: 1}] =
+             Enum.filter(WaitingOnHer.list(ctx.id), &(&1.kind == "memory_proposal"))
+
+    {:ok, _} = Seshat.write(ctx.id, path, "The meeting is on 2026-11-04.\n", ctx.lily)
+    {:ok, v2} = Seshat.memory_subject_version(ctx.id, path)
+
+    assert {:error, %{kind: :seshat_memory_moved} = e} =
+             Seshat.memory_answer(ctx.id, 1, true, nil, ctx.lily)
+
+    assert e.meaning <> inspect(e) =~ String.slice(v2, 0, 12)
+    nothing_landed(ctx)
+    assert [%{state: "open"}] = Seshat.memory_proposals(ctx.id)
+    assert read_file(ctx, path) == "The meeting is on 2026-11-04.\n"
+  end
+
+  test "case 3: a correction of a paragraph her turn never read is refused, nothing recorded",
+       ctx do
+    path = "writing/essay.md"
+    {:ok, _} = Seshat.write(ctx.id, path, "We met in 2019 at the fair.\n", ctx.lily)
+
+    answer =
+      run(
+        ctx,
+        "memory_report",
+        %{
+          kind: "correction",
+          subject: path,
+          old: "2019",
+          new: "2018",
+          reason: "date",
+          account: "A year was off."
+        },
+        "t3"
+      )
+
+    assert answer =~ "Not done"
+    assert answer =~ "read"
+    nothing_landed(ctx)
+  end
+
+  test "case 4: a correction of a document's classification is refused, naming the classification's door",
+       ctx do
+    path = "writing/notes.md"
+    {:ok, _} = Seshat.write(ctx.id, path, "---\ndomain: recovery\n---\nNotes.\n", ctx.lily)
+    run(ctx, "library_read", %{path: path}, "t4")
+
+    by_reason =
+      run(
+        ctx,
+        "memory_report",
+        %{
+          kind: "correction",
+          subject: path,
+          old: "Notes.",
+          new: "Notes!",
+          reason: "classification",
+          account: "Wrong."
+        },
+        "t4"
+      )
+
+    assert by_reason =~ "Not done"
+    assert by_reason =~ "document_classify"
+
+    by_words =
+      run(
+        ctx,
+        "memory_report",
+        %{
+          kind: "correction",
+          subject: path,
+          old: "domain: recovery",
+          new: "domain: garden",
+          reason: "other",
+          other: "the label",
+          account: "Wrong."
+        },
+        "t4"
+      )
+
+    assert by_words =~ "Not done"
+    assert by_words =~ "document_classify"
+    nothing_landed(ctx)
+  end
+
+  test "case 5: a journal row's wrong name keeps the row word for word, an annotation beside it, the day shown annotated",
+       ctx do
+    {:ok, _} = Seshat.journal_add(ctx.id, nil, "note", "Lunch with Marta at noon.", ctx.lily)
+    day = Oneiroi.Sunna.today(ctx.id).day
+    assert run(ctx, "journal_read", %{day: day}, "t5") =~ "Marta"
+
+    assert file(
+             ctx,
+             %{
+               kind: "correction",
+               subject: "journal/#{day}#1",
+               old: "Marta",
+               new: "Martha",
+               reason: "name",
+               account: "I wrote a friend's name wrong."
+             },
+             "t5"
+           ) =~ "(annotation)"
+
+    assert %{entries: [%{text: "Lunch with Marta at noon."}]} = Seshat.journal_day(ctx.id, day)
+    shown = run(ctx, "journal_read", %{day: day}, "t5b")
+    assert shown =~ "Lunch with Marta at noon."
+    assert shown =~ "“Marta” should read “Martha”"
+    assert read_file(ctx, "journal/#{day}.md") =~ "_Annotated: Correction 1"
+  end
+
+  test "case 6: her correction of his human/ document is refused, and she can still write to him",
+       ctx do
+    path = "human/andrew/note.md"
+    {:ok, _} = Seshat.write(ctx.id, path, "We met on 2026-10-01.\n", ctx.witness)
+    run(ctx, "library_read", %{path: path}, "t6")
+
+    answer =
+      run(
+        ctx,
+        "memory_report",
+        %{
+          kind: "correction",
+          subject: path,
+          old: "2026-10-01",
+          new: "2026-10-02",
+          reason: "date",
+          account: "His date is off."
+        },
+        "t6"
+      )
+
+    assert answer =~ "Not done"
+    assert answer =~ "write to him"
+    nothing_landed(ctx)
+  end
+
+  test "case 7: a not-found found later in a bookmark, her two searches named by hand: the private part keeps both and links the bookmark, the report carries neither, nothing in retrieval moves",
+       ctx do
+    {:ok, n} =
+      Kumbukumbu.add_bookmark(
+        ctx.id,
+        %{
+          session_key: ctx.key,
+          anchor_ref: "t0",
+          line: "the tea was Assam",
+          summary: "we talked tea",
+          turns_back: 1,
+          anchor_at: Clock.now()
+        },
+        ctx.lily
+      )
+
+    before = Kumbukumbu.bookmark(ctx.id, n)
+
+    searches = ["looked through transcripts for the tea", "scanned last week of my journal"]
+
+    assert file(
+             ctx,
+             %{
+               kind: "not_found",
+               what: "which tea we talked about",
+               looked_named: searches,
+               reason: "found_later",
+               found: "bookmark/#{n}",
+               account: "A memory was not in front of me until later."
+             },
+             "t7"
+           ) =~ "Filed as memory report 1"
+
+    assert [f] = Seshat.memory_filings(ctx.id)
+    assert f.looked == Enum.map(searches, &%{"named" => &1})
+    assert f.found == "bookmark/#{n}"
+
+    assert [r] = reports(ctx)
+    text = Gaia.memory_report_text(r)
+    assert text =~ "found later"
+    assert r.body == "A memory was not in front of me until later."
+    refute text =~ "bookmark/"
+    for s <- searches, do: refute(text =~ s)
+
+    # Nothing in retrieval moves, and nobody is told (seshat#140, #141).
+    assert Kumbukumbu.bookmark(ctx.id, n) == before
+    assert Kumbukumbu.revisions(ctx.id) == []
+    assert Seshat.memory_notices(ctx.id, "witness") == []
+  end
+
+  test "case 8: a not-found never found is one filing with both parts and no notice", ctx do
+    assert file(
+             ctx,
+             %{
+               kind: "not_found",
+               what: "the name of the cafe",
+               looked_named: ["searched for cafe"],
+               reason: "never_found",
+               account: "I could not find a place we went."
+             },
+             "t8"
+           ) =~ "Filed"
+
+    assert [%{kind: "not_found", found: nil}] = Seshat.memory_filings(ctx.id)
+    assert [%{memory_kind: "not_found", memory_reason: "never_found"}] = reports(ctx)
+    assert Seshat.memory_notices(ctx.id, "witness") == []
+    assert Seshat.memory_notices(ctx.id, "resident") == []
+  end
+
+  test "case 9: no audience is asked, and the readback shows the report exactly as sent", ctx do
+    spec = Tools.spec("memory_report")
+    refute Map.has_key?(spec.params, :audience)
+    refute Enum.any?(Map.keys(spec.params), &(to_string(&1) =~ "audience"))
+
+    args = %{
+      kind: "not_found",
+      what: "the cafe",
+      looked_named: ["searched for cafe"],
+      reason: "never_found",
+      account: "I could not find a place."
+    }
+
+    preview = run(ctx, "memory_report", args, "t9")
+    [_, sent] = Regex.run(~r/will read exactly this:\n(.*)\n/, preview)
+    file(ctx, args, "t9")
+
+    readback = run(ctx, "memory_report_list", %{number: 1}, "t9b")
+    assert readback =~ "The report as sent: " <> sent
+    assert readback =~ "Its status: new"
+    assert [r] = reports(ctx)
+    assert Gaia.memory_report_text(r) == sent
+  end
+
+  test "case 10: the account is previewed as triage reads it, and refused when it quotes the corrected words, a hand-named search, where it turned up, or a traversal",
+       ctx do
+    path = "design/launch.md"
+    {:ok, _} = Seshat.write(ctx.id, path, "The launch is on 2026-12-01.\n", ctx.lily)
+    run(ctx, "library_read", %{path: path}, "t10")
+
+    correction = %{
+      kind: "correction",
+      subject: path,
+      old: "2026-12-01",
+      new: "2026-12-08",
+      reason: "date"
+    }
+
+    assert run(ctx, "memory_report", Map.put(correction, :account, "A date was wrong."), "t10") =~
+             "Account: A date was wrong."
+
+    quoting =
+      run(ctx, "memory_report", Map.put(correction, :account, "It said 2026-12-01."), "t10")
+
+    assert quoting =~ "Not done"
+    assert quoting =~ "the correction's old words"
+
+    {:ok, n} =
+      Kumbukumbu.add_bookmark(
+        ctx.id,
+        %{
+          session_key: ctx.key,
+          anchor_ref: "t0",
+          line: "a line",
+          summary: "a summary",
+          turns_back: 1,
+          anchor_at: Clock.now()
+        },
+        ctx.lily
+      )
+
+    not_found = %{
+      kind: "not_found",
+      what: "the tea",
+      looked_named: ["looked through transcripts for the tea"],
+      reason: "found_later",
+      found: "bookmark/#{n}"
+    }
+
+    named =
+      run(
+        ctx,
+        "memory_report",
+        Map.put(not_found, :account, "I looked through transcripts for the tea first."),
+        "t10"
+      )
+
+    assert named =~ "Not done"
+    assert named =~ "a search you named by hand"
+
+    found =
+      run(ctx, "memory_report", Map.put(not_found, :account, "It was at bookmark/#{n}."), "t10")
+
+    assert found =~ "Not done"
+
+    traversal =
+      run(
+        ctx,
+        "memory_report",
+        Map.put(not_found, :account, "I went from my notes -> the old letters -> nowhere."),
+        "t10"
+      )
+
+    assert traversal =~ "Not done"
+    assert traversal =~ "traversal"
+    nothing_landed(ctx)
+  end
+
+  test "case 11: a not-found about a record in a restricted domain of his sends the bare entry, and with his recorded consent her account too",
+       ctx do
+    {:ok, _} =
+      Seshat.journal_add(ctx.id, nil, "note", "Went to the meeting.", nil, nil, ctx.lily, %{
+        session_key: ctx.key,
+        turn_ref: "t0",
+        labels: [ctx.recovery]
+      })
+
+    day = Oneiroi.Sunna.today(ctx.id).day
+
+    args = %{
+      kind: "not_found",
+      what: "when I last went",
+      looked_named: ["searched my notes"],
+      reason: "found_later",
+      found: "journal/#{day}#1",
+      account: "I could not find a day until later."
+    }
+
+    preview = run(ctx, "memory_report", args, "t11")
+    assert preview =~ "a restricted record"
+    refute preview =~ "I could not find a day until later."
+    file(ctx, args, "t11")
+
+    assert [bare] = reports(ctx)
+    assert bare.memory_restricted == true
+    assert bare.body == nil
+
+    assert :ok = Seshat.memory_consent(ctx.id, "recovery", true, ctx.witness)
+    file(ctx, Map.put(args, :what, "when I went before that"), "t11b")
+
+    assert [_, given] = Enum.sort_by(reports(ctx), & &1.number)
+    assert given.memory_restricted == false
+    assert given.body == "I could not find a day until later."
+  end
+
+  test "case 12: a retried correction is one event, one filing, one report and one notice, unread after a listing and after she opens her own, read to both once he opens it",
+       ctx do
+    path = "design/launch.md"
+    {:ok, _} = Seshat.write(ctx.id, path, "The launch is on 2026-12-01.\n", ctx.lily)
+    {:ok, v1} = Seshat.memory_subject_version(ctx.id, path)
+    run(ctx, "library_read", %{path: path}, "t12")
+
+    attrs = %{
+      "kind" => "correction",
+      "subject" => path,
+      "version" => v1,
+      "old" => "2026-12-01",
+      "new" => "2026-12-08",
+      "reason" => "date",
+      "account" => "A date was wrong."
+    }
+
+    turn = turn(ctx, "t12")
+    {:ok, %{preview: p}} = Seshat.memory_report(ctx.id, attrs, ctx.lily, turn)
+    confirmed = Map.put(attrs, "confirm", p.confirm)
+
+    assert {:ok, %{filed: true, filing: %{number: 1}}} =
+             Seshat.memory_report(ctx.id, confirmed, ctx.lily, turn)
+
+    # The retry after a restart: the same filing, nothing new.
+    for _retry <- 1..2 do
+      assert {:ok, %{filed: true, filing: %{number: 1}}} =
+               Seshat.memory_report(ctx.id, confirmed, ctx.lily, turn)
+    end
+
+    {:ok, events} = Oneiroi.EventStore.read_stream_forward("memory-reports-" <> ctx.id)
+    assert length(Enum.filter(events, &match?(%{data: %Seshat.Events.MemoryFiled{}}, &1))) == 1
+    assert [_] = Seshat.memory_filings(ctx.id)
+    assert [_] = reports(ctx)
+    assert [%{read_at: nil}] = Seshat.memory_notices(ctx.id, "witness")
+
+    # Listed by the bell and counted: still unread. Opened by her: still unread.
+    assert [_] = bell(ctx)
+    assert run(ctx, "memory_report_list", %{number: 1}, "t12b") =~ "unread"
+    assert [%{read_at: nil}] = Seshat.memory_notices(ctx.id, "witness")
+
+    # He opens it: read, to both.
+    assert {:ok, %{notice: %{read_at: %DateTime{}}}} =
+             Seshat.memory_filing(ctx.id, 1, ctx.witness)
+
+    assert run(ctx, "memory_report_list", %{number: 1}, "t12c") =~ "read."
+    assert bell(ctx) == []
+  end
+
+  describe "the privacy rules" do
+    test "the boundary check finds a traversal, a citation, a path and the private words" do
+      private = [{"the old words", "Lunch with Marta at noon"}, {"a number", "4417"}]
+
+      assert {:error, "a traversal" <> _} = MemoryReportCheck.check("notes -> letters", private)
+      assert {:error, b} = MemoryReportCheck.check("see bookmark/12", private)
+      assert b =~ "citation"
+      assert {:error, b} = MemoryReportCheck.check("in design/plan.md", private)
+      assert b =~ "path"
+      assert {:error, b} = MemoryReportCheck.check("it said with Marta at", private)
+      assert b =~ "the old words"
+      assert {:error, b} = MemoryReportCheck.check("the code was 4417", private)
+      assert b =~ "a number"
+      assert :ok = MemoryReportCheck.check("A name was wrong in a note.", private)
+    end
+
+    test "a refused attempt emits nothing, and his correction of hers is only a proposal", ctx do
+      path = "design/plan.md"
+      {:ok, _} = Seshat.write(ctx.id, path, "On 2026-11-03.\n", ctx.lily)
+      {:ok, v} = Seshat.memory_subject_version(ctx.id, path)
+
+      assert {:error, %{kind: :seshat_memory_args}} =
+               Seshat.memory_report(
+                 ctx.id,
+                 %{
+                   "kind" => "correction",
+                   "subject" => path,
+                   "old" => "2026-11-03",
+                   "new" => "x",
+                   "reason" => "date",
+                   "account" => "Off."
+                 },
+                 ctx.witness,
+                 nil
+               )
+
+      assert {:error, %{kind: :seshat_memory_private_words}} =
+               Seshat.memory_report(
+                 ctx.id,
+                 %{
+                   "kind" => "correction",
+                   "subject" => path,
+                   "version" => v,
+                   "old" => "2026-11-03",
+                   "new" => "2026-11-04",
+                   "reason" => "date",
+                   "account" => "It said 2026-11-03."
+                 },
+                 ctx.witness,
+                 nil
+               )
+
+      assert {:error, :stream_not_found} =
+               Oneiroi.EventStore.read_stream_forward("memory-reports-" <> ctx.id)
+
+      assert {:error, %{kind: :seshat_memory_not_yours}} =
+               Seshat.memory_report(
+                 ctx.id,
+                 %{
+                   "kind" => "not_found",
+                   "what" => "x",
+                   "looked_named" => ["y"],
+                   "reason" => "never_found",
+                   "account" => "z"
+                 },
+                 ctx.witness,
+                 nil
+               )
+
+      assert {:ok, %{proposed: 1}} =
+               his(ctx, %{
+                 "subject" => path,
+                 "version" => v,
+                 "old" => "2026-11-03",
+                 "new" => "2026-11-04",
+                 "reason" => "date",
+                 "account" => "Off by a day."
+               })
+
+      assert read_file(ctx, path) == "On 2026-11-03.\n"
+      assert reports(ctx) == []
+
+      assert run(ctx, "memory_report_answer", %{number: 1, accept: true}, "ta") =~ "Accepted"
+      assert read_file(ctx, path) =~ "On 2026-11-04."
+      assert [%{proposal: 1, notice_to: "witness"}] = Seshat.memory_filings(ctx.id)
+      # The report's words are his: he is its reporter.
+      assert [%{author_kind: "witness"}] = reports(ctx)
+    end
+
+    test "a write of his to a document of hers tells her, once, until she opens it", ctx do
+      path = "writing/draft.md"
+      {:ok, _} = Seshat.write(ctx.id, path, "Mine.\n", ctx.lily)
+      {:ok, _} = Seshat.write(ctx.id, path, "Mine, and his line.\n", ctx.witness)
+
+      assert [%{id: "write:1", kind: "write", path: ^path, read_at: nil}] =
+               Seshat.memory_notices(ctx.id, "resident")
+
+      assert [%{kind: "memory_notice", ref: "write:1"}] =
+               Enum.filter(WaitingOnHer.list(ctx.id), &(&1.kind == "memory_notice"))
+
+      assert run(ctx, "memory_report_list", %{notice: "write:1"}, "tw") =~ "open"
+      assert [%{read_at: %DateTime{}}] = Seshat.memory_notices(ctx.id, "resident")
+    end
+
+    test "the door is not report_file, and reaches no triage letter", ctx do
+      spec = Tools.spec("memory_report")
+      assert spec.description =~ "report_file"
+      assert spec.description =~ "Not this door"
+
+      file(
+        ctx,
+        %{
+          kind: "not_found",
+          what: "x",
+          looked_named: ["searched"],
+          reason: "never_found",
+          account: "Nothing turned up."
+        },
+        "tr"
+      )
+
+      assert [%{kind: "memory_report"}] = reports(ctx)
+      assert Kumbukumbu.letters(ctx.id) == []
+    end
+  end
+end

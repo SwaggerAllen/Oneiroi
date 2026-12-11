@@ -679,7 +679,7 @@ Owns `lib/oneiroi/gaia/**`, `lib/oneiroi_web/auth/**`.
   triage list, which joins a trace id to the failure ring, and the
   triage resident, who gets each as a letter and may move its status
   with a note the reporter reads. Never the witness rail (F45).
-  (Proposed, gaia#67 and gaia#68, not built: a third kind, the memory
+  (Amended by gaia#67 and gaia#68: a third kind, the memory
   report, filed only by the memory door (F13a), describing what
   happened without the words, a bare entry for a restricted subject,
   and not lettered to the triage resident.)
@@ -941,10 +941,11 @@ Owns `lib/oneiroi/kumbukumbu/**`.
   visible to both parties; a stance is revised only with the resident's
   agreement; a fact is corrected by either. The witness never rewrites the
   resident's words in a bookmark; revision adds, it does not overwrite.
-  (Proposed amendment by kumbukumbu#147, not built: the witness's
+  (Amended by kumbukumbu#147: the witness's
   correction of a fact on her bookmark is a proposal she accepts.)
-- **Memory reports** (F13a; proposed, seshat#134 to #141, gaia#67,
-  #68, kumbukumbu#147, brain#177, not built): one door for her to say
+- **Memory reports** (F13a; seshat#134 to #141, gaia#67, #68,
+  kumbukumbu#147, brain#177; built on the server, the witness's screens
+  not built): one door for her to say
   that something she keeps is wrong (a correction) or that she looked
   and could not find it (a not-found). Every filing is a private part
   for the dyad and a platform report that describes what happened and

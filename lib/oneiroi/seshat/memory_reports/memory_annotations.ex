@@ -1,0 +1,63 @@
+defmodule Oneiroi.Seshat.MemoryAnnotations do
+  @moduledoc """
+  The corrections beside a record (seshat#136, #141): what a read of a
+  journal row, a scene, a message, a letter or an imported original
+  shows beside its words, which never change. Read off the filings'
+  rows alone, so a day's renderer can read them without reaching the
+  door itself.
+  """
+
+  import Ecto.Query, only: [from: 2]
+
+  alias Oneiroi.Repo
+  alias Oneiroi.Scope
+  alias Oneiroi.Seshat.Store.MemoryFiling
+
+  @doc "Every correction filed on `subject`, oldest first."
+  @spec of(String.t(), String.t()) :: [MemoryFiling.t()]
+  def of(resident_id, subject) do
+    Scope.resident(resident_id, fn ->
+      Repo.all(
+        from(f in MemoryFiling,
+          where:
+            f.resident_id == ^resident_id and f.subject == ^subject and f.kind == "correction",
+          order_by: [asc: f.number]
+        )
+      )
+    end)
+  end
+
+  @doc "Every correction filed on a subject starting `prefix`, by subject: a day's rows at once."
+  @spec under(String.t(), String.t()) :: %{String.t() => [MemoryFiling.t()]}
+  def under(resident_id, prefix) do
+    like = String.replace(prefix, ~r/[\\%_]/, "\\\\\\0") <> "%"
+
+    Scope.resident(resident_id, fn ->
+      Repo.all(
+        from(f in MemoryFiling,
+          where:
+            f.resident_id == ^resident_id and like(f.subject, ^like) and
+              f.kind == "correction",
+          order_by: [asc: f.number]
+        )
+      )
+    end)
+    |> Enum.group_by(& &1.subject)
+  rescue
+    # Read before the door's tables exist (a migration not yet run): no
+    # annotations, never a failed render.
+    _missing -> %{}
+  end
+
+  @doc "A line for each correction of `subject`."
+  @spec lines(String.t(), String.t()) :: [String.t()]
+  def lines(resident_id, subject), do: Enum.map(of(resident_id, subject), &line/1)
+
+  @doc "One correction as a line beside the record: when, why, and the words it corrects."
+  @spec line(map()) :: String.t()
+  def line(f) do
+    day = f.filed_at |> DateTime.to_date() |> Date.to_iso8601()
+    reason = if f.other, do: "other: #{f.other}", else: String.replace(f.reason, "_", " ")
+    "Correction #{f.number} (#{day}, #{reason}): “#{f.old}” should read “#{f.new}”."
+  end
+end

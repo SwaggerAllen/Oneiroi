@@ -61,6 +61,109 @@ defmodule Oneiroi.Gaia.Feedbacks do
     end
   end
 
+  @doc """
+  Files a memory report (gaia#67, #68), the memory door's alone
+  (seshat#134): `key` (its filing, so a retry files nothing more),
+  `memory_kind` (correction or not_found), `reason`, `other`,
+  `record_kind`, `day`, `body` (the account, or nil when withheld) and
+  `restricted`. The reporter is recorded as on every report: a resident
+  with her witness's account beside her, or the witness. Answers the
+  report's number, the same one again for a key already filed.
+  """
+  def file_memory_report(attrs, %Actor{} = actor) do
+    {account, resident} = parties(actor)
+
+    command = %Commands.FileMemoryReport{
+      actor: actor,
+      at: Clock.now(),
+      id: stream(),
+      key: attrs[:key],
+      memory_kind: attrs[:memory_kind],
+      reason: attrs[:reason],
+      other: attrs[:other],
+      record_kind: attrs[:record_kind],
+      day: attrs[:day],
+      body: attrs[:body],
+      restricted: attrs[:restricted] == true,
+      account_id: account,
+      resident_id: resident
+    }
+
+    case FeedbackRouter.dispatch(command) do
+      {:ok, [event]} ->
+        {:ok, event.number}
+
+      {:ok, []} ->
+        {:ok, memory_number(attrs[:key])}
+
+      {:error, %Error{}} = refused ->
+        refused
+
+      {:error, reason} ->
+        {:error,
+         Error.caught(:gaia_dispatch_failed, :gaia_feedback_memory_dispatch_failed, reason)}
+    end
+  end
+
+  @doc "The memory report a filing was sent as (gaia#67), or nil: its number, status and the note on its last move."
+  def memory_report(key) when is_binary(key) do
+    stream = stream()
+
+    Scope.platform(fn ->
+      Repo.one(from(f in Store.Feedback, where: f.stream_key == ^stream and f.memory_key == ^key))
+    end)
+  end
+
+  def memory_report(_key), do: nil
+
+  @doc """
+  A memory report as the platform reads it (gaia#67, #68), one text from
+  its description: what the filer is shown before it goes, what the
+  readback shows as sent, and what the triage list reads. Takes the
+  report's fields (`memory_kind`, `reason`, `other`, `record_kind`, `day`,
+  `body`, `restricted`) by either their command or their row names.
+  """
+  @spec memory_text(map()) :: String.t()
+  def memory_text(r) do
+    kind = field(r, :memory_kind)
+    reason = field(r, :reason) || field(r, :memory_reason)
+    other = field(r, :other) || field(r, :memory_other)
+    record = field(r, :record_kind) || field(r, :memory_record_kind)
+    day = field(r, :day) || field(r, :memory_day)
+    restricted = (field(r, :restricted) || field(r, :memory_restricted)) == true
+    body = field(r, :body)
+
+    what = if kind == "not_found", do: "a not-found", else: "a correction"
+    reason = String.replace(to_string(reason), "_", " ")
+    reason = if is_binary(other), do: "#{reason} (#{other})", else: reason
+    record = if restricted, do: "a restricted record", else: record_words(record)
+
+    "Memory report: #{what}, reason #{reason}, about #{record}, filed #{day}." <>
+      if(is_binary(body), do: " Account: #{body}", else: "")
+  end
+
+  defp record_words(kind) when kind in ~w(journal_row scene bookmark transcript letter document),
+    do:
+      %{
+        "journal_row" => "a journal row",
+        "scene" => "a scene",
+        "bookmark" => "a bookmark",
+        "transcript" => "a message in a transcript",
+        "letter" => "a letter",
+        "document" => "a document"
+      }[kind]
+
+  defp record_words(kind), do: "a #{kind} document"
+
+  defp field(map, key), do: Map.get(map, key) || Map.get(map, to_string(key))
+
+  defp memory_number(key) do
+    case memory_report(key) do
+      %{number: n} -> n
+      nil -> nil
+    end
+  end
+
   @doc "Moves a report's status, with a note: the operator's, or the triage resident's."
   def move(number, status, note, %Actor{} = actor) do
     with :ok <- may_move(actor) do

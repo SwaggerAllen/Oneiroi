@@ -11,6 +11,12 @@ defmodule Oneiroi.Gaia.Feedback do
   the report's words and leaves its status where it is; converting it
   again records the new candidate, which replaces the last.
 
+  A memory report (gaia#67, #68) is a third kind on the same stream,
+  numbered with the rest and keyed by the memory door's filing: the same
+  key again records nothing, so a retry or a restart never files a second
+  report for one filing. Its words are the filer's account alone, nil
+  when a restricted subject withholds it.
+
   Who may move a report is the service's to check (the operator, or the
   triage resident): the aggregate holds what may follow what.
   """
@@ -19,9 +25,10 @@ defmodule Oneiroi.Gaia.Feedback do
   alias Oneiroi.Gaia.Error
   alias Oneiroi.Gaia.Events
 
-  defstruct next: 1, statuses: %{}, candidates: %{}
+  defstruct next: 1, statuses: %{}, candidates: %{}, keys: %{}
 
   @kinds ~w(bug feature_request)
+  @memory_kinds ~w(correction not_found)
   @statuses ~w(new in_work resolved closed)
   # Each disposition and the one name it carries, if any (gaia#66).
   @dispositions %{
@@ -53,6 +60,36 @@ defmodule Oneiroi.Gaia.Feedback do
         resident_id: c.resident_id
       },
       else: {:error, Error.new(:gaia_feedback_invalid, :gaia_feedback_file_invalid)}
+  end
+
+  def execute(%__MODULE__{keys: keys, next: n}, %Commands.FileMemoryReport{} = c) do
+    cond do
+      Map.has_key?(keys, c.key) ->
+        []
+
+      not memory_valid?(c) ->
+        {:error, Error.new(:gaia_feedback_invalid, :gaia_feedback_memory_invalid)}
+
+      true ->
+        %Events.MemoryReportFiled{
+          actor: c.actor,
+          at: c.at,
+          id: c.id,
+          number: n,
+          key: c.key,
+          memory_kind: c.memory_kind,
+          reason: c.reason,
+          other: c.other,
+          record_kind: c.record_kind,
+          day: c.day,
+          body: c.body,
+          restricted: c.restricted == true,
+          author_kind: Atom.to_string(c.actor.kind),
+          author_id: c.actor.id,
+          account_id: c.account_id,
+          resident_id: c.resident_id
+        }
+    end
   end
 
   def execute(%__MODULE__{statuses: statuses}, %Commands.MoveFeedback{} = c) do
@@ -107,6 +144,14 @@ defmodule Oneiroi.Gaia.Feedback do
 
   def apply(%__MODULE__{} = s, %Events.FeedbackFiled{} = e),
     do: %{s | next: e.number + 1, statuses: Map.put(s.statuses, e.number, "new")}
+
+  def apply(%__MODULE__{} = s, %Events.MemoryReportFiled{} = e),
+    do: %{
+      s
+      | next: e.number + 1,
+        statuses: Map.put(s.statuses, e.number, "new"),
+        keys: Map.put(s.keys, e.key, e.number)
+    }
 
   def apply(%__MODULE__{} = s, %Events.FeedbackMoved{} = e),
     do: %{s | statuses: Map.put(s.statuses, e.number, e.status)}
@@ -209,6 +254,17 @@ defmodule Oneiroi.Gaia.Feedback do
     c.kind in @kinds and is_binary(c.body) and String.trim(c.body) != "" and
       String.length(c.body) <= @body and String.length(c.surface || "") <= @surface and
       is_binary(c.account_id)
+  end
+
+  # The memory door built it (seshat#134); this holds only the shape the
+  # stream keeps: a key, one of the two kinds, a reason, a day, an account
+  # within #20's bound or none, and the filer's account.
+  defp memory_valid?(c) do
+    is_binary(c.key) and c.key != "" and c.memory_kind in @memory_kinds and
+      is_binary(c.reason) and c.reason != "" and is_binary(c.record_kind) and
+      is_binary(c.day) and is_binary(c.account_id) and
+      (is_nil(c.body) or (is_binary(c.body) and String.length(c.body) <= @body)) and
+      (is_nil(c.other) or (is_binary(c.other) and String.length(c.other) <= @body))
   end
 
   defp blank(nil), do: nil

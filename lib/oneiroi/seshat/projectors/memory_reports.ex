@@ -1,0 +1,172 @@
+defmodule Oneiroi.Seshat.Projectors.MemoryReports do
+  @moduledoc """
+  Folds the memory door's stream (seshat#134 to #141, gaia#68): filings,
+  his proposals and her answers, the durable notices and their reads, and
+  the domain owners' consents.
+
+  Eventual, from the log's current end (conventions §16, apsu#39): new to
+  a long-lived log, it holds no dispatch and replays nothing, and no
+  filing was made before it. The door's commands wait on it by name
+  (`Oneiroi.Seshat.MemoryReportsRouter`).
+  """
+  use Oneiroi.Projection,
+    name: "seshat_memory_reports",
+    consistency: :eventual,
+    start_from: :current
+
+  import Ecto.Query, only: [from: 2]
+
+  alias Ecto.Multi
+  alias Oneiroi.Seshat.Events
+
+  alias Oneiroi.Seshat.Store.{MemoryConsent, MemoryFiling, MemoryNotice, MemoryProposal}
+
+  fold(%Events.MemoryFiled{} = e, _metadata, fn multi ->
+    multi
+    |> Multi.insert(
+      :filing,
+      %MemoryFiling{
+        resident_id: e.id,
+        number: e.number,
+        key: e.key,
+        kind: e.kind,
+        subject: e.subject,
+        record_kind: e.record_kind,
+        how: e.how,
+        base: e.base,
+        version: e.version,
+        old: e.old,
+        new: e.new,
+        reason: e.reason,
+        other: e.other,
+        account: e.account,
+        what: e.what,
+        looked: e.looked,
+        found: e.found,
+        report: e.report,
+        notice_to: e.notice_to,
+        proposal: e.proposal,
+        proposer: e.proposer,
+        filed_by: by(e.actor),
+        filed_at: e.at
+      },
+      on_conflict: :nothing
+    )
+    |> notice(e)
+    |> accepted(e)
+  end)
+
+  fold(%Events.MemoryCorrectionProposed{} = e, _metadata, fn multi ->
+    Multi.insert(
+      multi,
+      :proposal,
+      %MemoryProposal{
+        resident_id: e.id,
+        number: e.number,
+        subject: e.subject,
+        record_kind: e.record_kind,
+        how: e.how,
+        base: e.base,
+        old: e.old,
+        new: e.new,
+        reason: e.reason,
+        other: e.other,
+        account: e.account,
+        proposed_by: by(e.actor),
+        proposed_at: e.at,
+        state: "open"
+      },
+      on_conflict: :nothing
+    )
+  end)
+
+  fold(%Events.MemoryProposalDeclined{} = e, _metadata, fn multi ->
+    Multi.update_all(
+      multi,
+      :declined,
+      from(p in MemoryProposal, where: p.resident_id == ^e.id and p.number == ^e.number),
+      set: [state: "declined", answer_note: e.note, answered_at: e.at]
+    )
+  end)
+
+  fold(%Events.MemoryNoticeOpened{} = e, _metadata, fn multi ->
+    Multi.update_all(
+      multi,
+      :opened,
+      from(n in MemoryNotice,
+        where: n.resident_id == ^e.id and n.id == ^e.notice and is_nil(n.read_at)
+      ),
+      set: [read_at: e.at]
+    )
+  end)
+
+  fold(%Events.WitnessWriteNoticed{} = e, _metadata, fn multi ->
+    Multi.insert(
+      multi,
+      :notice,
+      %MemoryNotice{
+        resident_id: e.id,
+        id: "write:#{e.number}",
+        kind: "write",
+        to: "resident",
+        path: e.path,
+        subject: e.path,
+        hash: e.hash,
+        at: e.at
+      },
+      on_conflict: :nothing
+    )
+  end)
+
+  fold(%Events.ReportConsentSet{} = e, _metadata, fn multi ->
+    Multi.insert(
+      multi,
+      :consent,
+      %MemoryConsent{
+        resident_id: e.id,
+        person: e.person,
+        domain: e.domain,
+        given: e.given,
+        at: e.at
+      },
+      on_conflict: {:replace, [:given, :at]},
+      conflict_target: [:resident_id, :person, :domain]
+    )
+  end)
+
+  defp notice(multi, %{notice_to: to} = e) when is_binary(to),
+    do:
+      Multi.insert(
+        multi,
+        :notice,
+        %MemoryNotice{
+          resident_id: e.id,
+          id: "filing:#{e.number}",
+          kind: "correction",
+          to: to,
+          filing: e.number,
+          subject: e.subject,
+          record_kind: e.record_kind,
+          reason: e.reason,
+          at: e.at
+        },
+        on_conflict: :nothing
+      )
+
+  defp notice(multi, _e), do: multi
+
+  defp accepted(multi, %{proposal: n} = e) when is_integer(n),
+    do:
+      Multi.update_all(
+        multi,
+        :accepted,
+        from(p in MemoryProposal, where: p.resident_id == ^e.id and p.number == ^n),
+        set: [state: "accepted", filing: e.number, answered_at: e.at]
+      )
+
+  defp accepted(multi, _e), do: multi
+
+  defp by(%{kind: kind}), do: to_string(kind)
+  defp by(%{"kind" => kind}), do: to_string(kind)
+  defp by(_none), do: nil
+end

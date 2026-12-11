@@ -102,7 +102,18 @@ defmodule OneiroiWeb.Routes.Seshat do
       {:witness, :get, "/residents/:id/kinds", :KindController, :index},
       {:witness, :post, "/residents/:id/kinds", :KindController, :define},
       {:witness, :post, "/residents/:id/kinds/gates/:number/answer", :KindController, :answer},
-      {:witness, :post, "/residents/:id/kinds/:kind/gate", :KindController, :gate}
+      {:witness, :post, "/residents/:id/kinds/:kind/gate", :KindController, :gate},
+      # The memory door (seshat#134 to #141), the witness's side.
+      {:witness, :get, "/residents/:id/memory-reports", :MemoryReportController, :index},
+      {:witness, :get, "/residents/:id/memory-reports/annotations", :MemoryReportController,
+       :annotations},
+      {:witness, :post, "/residents/:id/memory-reports/corrections", :MemoryReportController,
+       :correct},
+      {:witness, :post, "/residents/:id/memory-reports/notices/open", :MemoryReportController,
+       :open_notice},
+      {:witness, :put, "/residents/:id/memory-reports/consents", :MemoryReportController,
+       :consent},
+      {:witness, :get, "/residents/:id/memory-reports/:number", :MemoryReportController, :show}
     ]
   end
 end

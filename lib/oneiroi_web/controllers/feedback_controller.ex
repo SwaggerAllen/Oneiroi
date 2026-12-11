@@ -184,7 +184,8 @@ defmodule OneiroiWeb.FeedbackController do
 
   defp row(f),
     do:
-      Map.take(f, [
+      f
+      |> Map.take([
         :number,
         :kind,
         :surface,
@@ -200,6 +201,7 @@ defmodule OneiroiWeb.FeedbackController do
         :moved_at,
         :moved_by
       ])
+      |> Map.put(:memory, FeedbackJSON.memory(f))
 
   defp integer(value), do: Params.integer(value, 0)
 end

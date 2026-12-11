@@ -88,6 +88,7 @@ defmodule Oneiroi.Seshat do
       SceneCommands.CorrectScene,
       SceneCommands.CorrectSceneSummary,
       SceneCommands.CloseScenes,
+      MemoryReportsRouter,
       {Events, []},
       {Commands, []},
       {Store, []}
@@ -109,6 +110,8 @@ defmodule Oneiroi.Seshat do
   alias Oneiroi.Seshat.Journals
   alias Oneiroi.Seshat.Kinds
   alias Oneiroi.Seshat.Leases
+  alias Oneiroi.Seshat.MemoryAnnotations
+  alias Oneiroi.Seshat.MemoryReports
   alias Oneiroi.Seshat.Lineage
   alias Oneiroi.Seshat.Oracles
   alias Oneiroi.Seshat.Pastes
@@ -247,7 +250,10 @@ defmodule Oneiroi.Seshat do
       Oneiroi.Seshat.Projectors.Scenes,
       Oneiroi.Seshat.Projectors.Pieces,
       Oneiroi.Seshat.Projectors.Kinds,
-      Oneiroi.Seshat.Projectors.Theme
+      Oneiroi.Seshat.Projectors.Theme,
+      # The memory door's filings, proposals, notices and consents
+      # (seshat#134 to #141): eventual, from the log's current end.
+      Oneiroi.Seshat.Projectors.MemoryReports
     ]
 
   # ---- the registry ----
@@ -706,6 +712,84 @@ defmodule Oneiroi.Seshat do
   @doc "Loads every folder's descriptor back from the repository (seshat#51), refusing what claims too much."
   @spec load_kinds(String.t(), Oneiroi.Actor.t()) :: {:ok, map()} | {:error, term()}
   defexport(load_kinds(resident_id, actor), do: UserKinds.load(resident_id, actor))
+
+  # ---- the memory door (seshat#134 to #141, gaia#67, #68) ----
+
+  @doc """
+  Files a correction or a not-found through the memory door, or answers
+  its preview (gaia#67): unconfirmed, the report exactly as it will be
+  sent and its code, nothing filed; confirmed, the filing; for the
+  witness's correction of what is hers, a proposal (seshat#137). `turn`
+  is the filing turn for her read check (brain#177), nil for his route.
+  """
+  @spec memory_report(String.t(), map(), Oneiroi.Actor.t(), map() | nil) ::
+          {:ok, map()} | {:error, term()}
+  defexport(memory_report(resident_id, attrs, actor, turn),
+    do: MemoryReports.file(resident_id, attrs, actor, turn)
+  )
+
+  @doc "Her answer to his correction proposal (seshat#137): accepted, it lands; declined, with her note, nothing."
+  @spec memory_answer(String.t(), integer(), boolean(), String.t() | nil, Oneiroi.Actor.t()) ::
+          {:ok, map()} | {:error, term()}
+  defexport(memory_answer(resident_id, number, accept, note, actor),
+    do: MemoryReports.answer(resident_id, number, accept, note, actor)
+  )
+
+  @doc "Opens a memory notice (seshat#139), its recipient's act alone."
+  @spec memory_open_notice(String.t(), String.t(), Oneiroi.Actor.t()) :: :ok | {:error, term()}
+  defexport(memory_open_notice(resident_id, notice, actor),
+    do: MemoryReports.open_notice(resident_id, notice, actor)
+  )
+
+  @doc "The memory notices for `witness` or `resident`, newest first; listing reads none (seshat#139)."
+  @spec memory_notices(String.t(), String.t()) :: [map()]
+  defexport(memory_notices(resident_id, to), do: MemoryReports.notices(resident_id, to))
+
+  @doc "A domain owner's standing consent to a restricted subject's account reaching the platform (gaia#68)."
+  @spec memory_consent(String.t(), String.t(), boolean(), Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(memory_consent(resident_id, domain, given, actor),
+    do: MemoryReports.consent(resident_id, domain, given, actor)
+  )
+
+  @doc "The domain owners' consents on record (gaia#68)."
+  @spec memory_consents(String.t()) :: [map()]
+  defexport(memory_consents(resident_id), do: MemoryReports.consents(resident_id))
+
+  @doc "Her filings, newest first (seshat#141)."
+  @spec memory_filings(String.t()) :: [map()]
+  defexport(memory_filings(resident_id), do: MemoryReports.list(resident_id))
+
+  @doc "His correction proposals, newest first (seshat#137)."
+  @spec memory_proposals(String.t()) :: [map()]
+  defexport(memory_proposals(resident_id), do: MemoryReports.proposals(resident_id))
+
+  @doc "One filing whole (seshat#141); its notice's recipient reading it opens the notice (seshat#139)."
+  @spec memory_filing(String.t(), integer(), Oneiroi.Actor.t()) ::
+          {:ok, map()} | {:error, term()}
+  defexport(memory_filing(resident_id, number, actor),
+    do: MemoryReports.get(resident_id, number, actor)
+  )
+
+  @doc "A filing as the readback shows it: the row, the report as sent with its status, and its notice."
+  @spec memory_readback(String.t(), map()) :: map()
+  defexport(memory_readback(resident_id, filing), do: MemoryReports.readback(resident_id, filing))
+
+  @doc "The corrections beside a record (seshat#136, #141), oldest first, each as a line."
+  @spec memory_annotations(String.t(), String.t()) :: [String.t()]
+  defexport(memory_annotations(resident_id, subject),
+    do: MemoryAnnotations.lines(resident_id, subject)
+  )
+
+  @doc "The version a correction of `subject` binds to now (seshat#135), or the refusal it would meet."
+  @spec memory_subject_version(String.t(), String.t()) :: {:ok, String.t()} | {:error, term()}
+  defexport(memory_subject_version(resident_id, subject),
+    do: MemoryReports.subject_version(resident_id, subject)
+  )
+
+  @doc "The closed reasons of each kind (seshat#138)."
+  @spec memory_reasons() :: %{String.t() => [String.t()]}
+  defexport(memory_reasons(), do: MemoryReports.reasons())
 
   # ---- documents ----
 
@@ -1363,6 +1447,12 @@ defmodule Oneiroi.Seshat do
   @doc "A day with its entries and delta, or nil when the schedule never opened it."
   @spec journal_day(String.t(), String.t()) :: map() | nil
   defexport(journal_day(resident_id, day), do: Journals.day(resident_id, day))
+
+  @doc "A day's narrative as its file reads, each corrected row with its annotations (seshat#22, #136)."
+  @spec journal_render(String.t(), String.t(), [map()]) :: String.t()
+  defexport(journal_render(resident_id, day, entries),
+    do: Journals.render_annotated(resident_id, day, entries)
+  )
 
   @doc "The latest days with their deltas, newest first."
   @spec journal_days(String.t(), pos_integer()) :: [map()]

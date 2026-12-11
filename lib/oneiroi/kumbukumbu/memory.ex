@@ -405,7 +405,8 @@ defmodule Oneiroi.Kumbukumbu.Memory do
   # ---- revisions (F13) ----
 
   # A fact is corrected by either party and a stance by the resident;
-  # the witness's revision of a stance is a proposal (spec §6.3).
+  # the witness's revision of a stance is a proposal (spec §6.3), and so
+  # is his revision of a fact on her bookmark (kumbukumbu#147).
   def execute(%__MODULE__{} = m, %Commands.Revise{} = c) do
     cond do
       c.kind not in @revision_kinds ->
@@ -435,6 +436,11 @@ defmodule Oneiroi.Kumbukumbu.Memory do
          )}
 
       c.kind == "stance" and c.actor.kind == :witness ->
+        revision_event(Events.RevisionProposed, c, m.revision_count + 1)
+
+      # A fact the witness revises on her bookmark is proposed too, and
+      # lands on her acceptance (kumbukumbu#147, seshat#137).
+      c.target_kind == "bookmark" and c.actor.kind == :witness ->
         revision_event(Events.RevisionProposed, c, m.revision_count + 1)
 
       true ->

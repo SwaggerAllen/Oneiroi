@@ -160,7 +160,15 @@ defmodule Oneiroi.Brain.Tools.Letters do
         # Read whole, so noted into the turn's ledger as the inbox notes
         # it (kumbukumbu#134), by her own dyad's labels (kumbukumbu#133).
         read_letters(turn, [letter])
-        letter_whole(letter)
+
+        letter_whole(letter) <>
+          case Oneiroi.Seshat.memory_annotations(turn.resident_id, "letter/#{letter.number}") do
+            [] ->
+              ""
+
+            lines ->
+              "\n\nAnnotated beside its words, which stand as sent:\n" <> Enum.join(lines, "\n")
+          end
     end
   end
 
@@ -238,6 +246,17 @@ defmodule Oneiroi.Brain.Tools.Letters do
       turn.resident_id
       |> Kumbukumbu.with_derived("letter", letters, & &1.number)
       |> Enum.map(&Map.put(&1, :labels, Kumbukumbu.letter_labels(turn.resident_id, &1)))
+
+    # Each letter as shown, whole, for the memory door (brain#177).
+    for l <- letters,
+        do:
+          Kumbukumbu.note_shown(
+            turn.resident_id,
+            Map.get(turn, :turn_ref),
+            "letter/#{l.number}",
+            to_string(l.text),
+            0
+          )
 
     for l <- letters,
         do:
