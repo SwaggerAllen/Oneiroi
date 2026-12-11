@@ -81,9 +81,11 @@ own (client#30), over the last resident (its heartbeats are hers);
   disposition.
   Memory reports (proposed, gaia#67 and gaia#68, not built) are a
   third kind on the same list: correction or not-found, its reason, the
-  record's kind, the day, the reporter and the filer's account, never
-  the words, a path or a citation; a restricted subject's is the bare
-  entry, "a restricted record" with its kind, reason and day. They move
+  record's kind, the day and the filer's account, under its reporter as
+  every report is, never the private words, a path, a citation or a
+  traversal; a restricted subject's is the bare entry, "a restricted
+  record" with its kind, reason and day and no account, its reporter
+  shown as on every report. They move
   and convert as every report does, and nothing about them is automatic.
 
 Every change shows what it did, or the server's refusal, on its card,
