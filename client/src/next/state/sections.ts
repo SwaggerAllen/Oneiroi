@@ -3,7 +3,9 @@
 // links to, or expects Back to return from is a path under its tab or
 // page; its default is the tab's root, so the tab tapped again (its root)
 // opens it. What only shapes the screen in front of you (a form open, a
-// filter, a confirm step) stays in the component.
+// filter, a confirm step) stays in the component, kept by the tab staying
+// mounted; Work's tabs are its pages, not kept mounted, so Work's filters
+// are its query's (client#33; Backlog's too, the witness, 2026-12-11).
 
 /** Chat (`#/r/<slug>/chat/…`): the conversation at the root (and at `turn/<session>/<turn>`), `sessions`, `mail`. */
 export type ChatView = 'conversation' | 'sessions' | 'mail';

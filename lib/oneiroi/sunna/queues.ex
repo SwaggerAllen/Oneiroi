@@ -612,11 +612,13 @@ defmodule Oneiroi.Sunna.Queues do
 
   @doc """
   Resets a task onto its template's current version (sunna#205), a
-  witness's, refused once it has started; `reason` optional.
+  witness's, refused once it has started; `reason` optional; `template`
+  a template of the house's to reset it onto in place of its own, which
+  becomes its template, or nil for its own.
   """
-  def reset_template(household_id, task, reason, %Actor{} = actor) do
+  def reset_template(household_id, task, reason, template, %Actor{} = actor) do
     with :ok <- member(household_id, actor) do
-      {layers, version} = current_template(household_id, task)
+      {layers, version} = current_template(household_id, task, template)
 
       on_task(household_id, actor, %C.ResetTask{
         actor: actor,
@@ -624,6 +626,7 @@ defmodule Oneiroi.Sunna.Queues do
         id: household_id,
         task: task,
         kind: "template",
+        template: template,
         layers: layers,
         version: version,
         documents: [],
@@ -652,6 +655,7 @@ defmodule Oneiroi.Sunna.Queues do
         id: household_id,
         task: task,
         kind: "documents",
+        template: nil,
         layers: nil,
         version: nil,
         documents: documents,
@@ -661,11 +665,12 @@ defmodule Oneiroi.Sunna.Queues do
     end
   end
 
-  # The task's template's current layers resolved for it, as a task
-  # opening from it would be, and its version; nil when it has none.
-  defp current_template(household_id, task) do
-    with %{task: %{template: name, owner: owner}} when is_binary(name) <-
-           QueueReads.task(household_id, task),
+  # The current layers of the template named, or else of the task's own,
+  # resolved for the task as a task opening from it would be, from its
+  # owner, and its version; nil when there is none.
+  defp current_template(household_id, task, named) do
+    with %{task: %{template: own, owner: owner}} <- QueueReads.task(household_id, task),
+         name when is_binary(name) <- named || own,
          %{version: version} <- QueueReads.template(household_id, name),
          {:ok, layers} <- QueueTemplates.layers_for(household_id, %{template: name}, owner) do
       {layers, version}

@@ -96,7 +96,7 @@ defmodule Oneiroi.Sunna.QueueResetTest do
     :ok =
       Queues.define_template(ctx.h, "flow", %{title: "Flow", layers: layers(true)}, ctx.andrew)
 
-    :ok = Sunna.queue_reset_template(ctx.h, t, nil, ctx.andrew)
+    :ok = Sunna.queue_reset_template(ctx.h, t, nil, nil, ctx.andrew)
 
     p = page(ctx, t)
     assert p.task.template_version == 2
@@ -124,7 +124,7 @@ defmodule Oneiroi.Sunna.QueueResetTest do
     :ok = Sunna.queue_finish(ctx.h, t, draft.act_id, %{note: "drafted"}, ctx.lily)
 
     assert {:error, %{kind: :sunna_queue_reset_started} = e} =
-             Sunna.queue_reset_template(ctx.h, t, nil, ctx.andrew)
+             Sunna.queue_reset_template(ctx.h, t, nil, nil, ctx.andrew)
 
     assert Keyword.get(e.details, :named) == "#{draft.act_id} done"
     assert page(ctx, t).resets == []
@@ -135,7 +135,7 @@ defmodule Oneiroi.Sunna.QueueResetTest do
     t = open(ctx)
 
     assert {:error, %{kind: :sunna_queue_not_yours}} =
-             Sunna.queue_reset_template(ctx.h, t, nil, ctx.lily)
+             Sunna.queue_reset_template(ctx.h, t, nil, nil, ctx.lily)
 
     assert {:error, %{kind: :sunna_queue_not_yours}} =
              Sunna.queue_reset_documents(ctx.h, t, nil, ctx.lily)
@@ -155,7 +155,7 @@ defmodule Oneiroi.Sunna.QueueResetTest do
       )
 
     assert {:error, %{kind: :sunna_queue_reset_no_template}} =
-             Sunna.queue_reset_template(ctx.h, bare, nil, ctx.andrew)
+             Sunna.queue_reset_template(ctx.h, bare, nil, nil, ctx.andrew)
   end
 
   test "example 13: a document reset cancels a taken step and withdraws an open question as the platform (sunna#197), each told; a later move on the step is refused naming the reset",
@@ -236,8 +236,136 @@ defmodule Oneiroi.Sunna.QueueResetTest do
     :ok =
       Queues.define_template(ctx.h, "flow", %{title: "Flow", layers: layers(true)}, ctx.andrew)
 
-    :ok = Sunna.queue_reset_template(ctx.h, t, nil, ctx.andrew)
+    :ok = Sunna.queue_reset_template(ctx.h, t, nil, nil, ctx.andrew)
     assert length(page(ctx, t).resets) == 2
     assert page(ctx, t).task.resolve_conflicts
+  end
+
+  # ---- onto another template (sunna#205, amended) ----
+
+  defp bare(ctx) do
+    {:ok, bare} =
+      Queues.open_task(
+        ctx.h,
+        %{
+          project: "q",
+          slug: "bare",
+          title: "Bare",
+          outcome: "done",
+          owner: ctx.a_lily,
+          layers: [[%{name: "Do", type: "draft", assignee: ctx.a_lily}]]
+        },
+        ctx.lily
+      )
+
+    bare
+  end
+
+  test "a task opened from no template is reset onto a named one, which becomes its template, its roles resolved from its owner",
+       ctx do
+    :ok =
+      Queues.define_template(ctx.h, "flow", %{title: "Flow", layers: layers(true)}, ctx.andrew)
+
+    t = bare(ctx)
+    assert page(ctx, t).task.template == nil
+
+    :ok = Sunna.queue_reset_template(ctx.h, t, "into the flow", "flow", ctx.andrew)
+
+    p = page(ctx, t)
+    assert p.task.template == "flow"
+    assert p.task.template_version == 2
+    assert p.task.resolve_conflicts
+    refute Enum.any?(acts(ctx, t), &(&1.name == "Do"))
+    # The roles resolved as at opening, from the owner: the author her,
+    # the builder her Claude Code.
+    assert act(ctx, t, "Draft").assignee == ctx.a_lily
+    assert act(ctx, t, "Build it").assignee == ctx.cc_lily
+    assert act(ctx, t, "Release").assignee == ctx.a_andrew
+
+    assert [%{kind: "template", template: "flow", template_before: nil, version_after: 2}] =
+             p.resets
+
+    assert Enum.any?(
+             p.history,
+             &(&1.what == "reset" and &1.note =~ "no template version unknown → flow version 2")
+           )
+
+    # Its own template from then on: an unnamed reset is onto it.
+    :ok = Sunna.queue_reset_template(ctx.h, t, nil, nil, ctx.andrew)
+    assert page(ctx, t).task.template == "flow"
+  end
+
+  test "a task is reset onto a different template, which replaces its own", ctx do
+    :ok =
+      Queues.define_template(
+        ctx.h,
+        "other",
+        %{
+          title: "Other",
+          layers: [[%{name: "Write it", type: "draft", role: "author", artifact: "design"}]]
+        },
+        ctx.andrew
+      )
+
+    t = open(ctx)
+    :ok = Sunna.queue_reset_template(ctx.h, t, nil, "other", ctx.andrew)
+
+    p = page(ctx, t)
+    assert p.task.template == "other"
+    assert p.task.template_version == 1
+    refute p.task.resolve_conflicts
+    assert [%{name: "Write it"}] = acts(ctx, t)
+
+    assert [%{template: "other", template_before: "flow", version_before: 1, version_after: 1}] =
+             p.resets
+
+    # Naming the task's own is the unnamed reset.
+    :ok = Sunna.queue_reset_template(ctx.h, t, nil, "other", ctx.andrew)
+    assert [_, %{template: "other", template_before: "other"}] = page(ctx, t).resets
+  end
+
+  test "an unnamed reset keeps the task's own template, and a task with none is refused, told to name one",
+       ctx do
+    t = open(ctx)
+    :ok = Sunna.queue_reset_template(ctx.h, t, nil, nil, ctx.andrew)
+    p = page(ctx, t)
+    assert p.task.template == "flow"
+    assert [%{template: "flow", template_before: "flow"}] = p.resets
+
+    assert {:error, %{kind: :sunna_queue_reset_no_template} = e} =
+             Sunna.queue_reset_template(ctx.h, bare(ctx), nil, nil, ctx.andrew)
+
+    assert Keyword.get(e.details, :named) =~ "name a template to reset it onto"
+  end
+
+  test "a template the house has none of is refused by name, and nothing changes", ctx do
+    t = open(ctx)
+
+    assert {:error, %{kind: :sunna_queue_no_such_template} = e} =
+             Sunna.queue_reset_template(ctx.h, t, nil, "nowhere", ctx.andrew)
+
+    assert Keyword.get(e.details, :named) == "the house has no template named nowhere"
+    assert page(ctx, t).task.template == "flow"
+    assert page(ctx, t).resets == []
+  end
+
+  test "onto a named template, a started task is still refused, and a non-witness too", ctx do
+    :ok =
+      Queues.define_template(ctx.h, "flow2", %{title: "Flow 2", layers: layers(true)}, ctx.andrew)
+
+    t = open(ctx)
+
+    assert {:error, %{kind: :sunna_queue_not_yours}} =
+             Sunna.queue_reset_template(ctx.h, t, nil, "flow2", ctx.lily)
+
+    draft = act(ctx, t, "Draft")
+    :ok = Sunna.queue_take(ctx.h, t, draft.act_id, ctx.lily)
+
+    assert {:error, %{kind: :sunna_queue_reset_started} = e} =
+             Sunna.queue_reset_template(ctx.h, t, nil, "flow2", ctx.andrew)
+
+    assert Keyword.get(e.details, :named) == "#{draft.act_id} taken"
+    assert page(ctx, t).task.template == "flow"
+    assert page(ctx, t).resets == []
   end
 end

@@ -1008,6 +1008,8 @@ Why a pull request came back, which head lost approval and which head waits are 
 ## #205
 Many tasks ran on older doc-to-pr versions, and bringing one up to date meant handwork with no record of what was undone. A reset is safe only on a task that has not started, so the check is made on the live record at the click, and a taken step or an open question counts as started.
 
+Onto another template: a task opened from no template, or from the wrong one, had no way into a template's flow but to be archived and opened again under a new number, losing its thread and its waits. Naming the template at the reset brings it in on the same terms as the reset onto its own, the same not-started check guarding it. The roles resolve from the task's owner because that is how the reset onto its own template already resolves them, and the owner is the one fact every task has, template or not.
+
 ## #206
 A task that has started can only reach the current flow by setting its generated work aside. Everything is kept, nothing is deleted, active work is cancelled openly so no holder loses a step without being told, and the reset event is the inventory a later reader rebuilds from.
 
