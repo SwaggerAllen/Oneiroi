@@ -55,6 +55,7 @@ defmodule Oneiroi.Ethos do
       Character,
       Edge,
       Habits,
+      Intentions,
       Seeds,
       Router,
       Commitments,
@@ -70,6 +71,7 @@ defmodule Oneiroi.Ethos do
   alias Oneiroi.Ethos.Commitments
   alias Oneiroi.Ethos.Evidence
   alias Oneiroi.Ethos.Habits
+  alias Oneiroi.Ethos.Intentions
   alias Oneiroi.Ethos.Lane
   alias Oneiroi.Ethos.Measure
   alias Oneiroi.Ethos.Seeds
@@ -143,7 +145,7 @@ defmodule Oneiroi.Ethos do
        default: "80",
        tag: :bound,
        usage:
-         "the cosine distance, as a percentage, within which a habit or a seed counts as near the situation's words; a guess, never measured on an embedding model, and the suite's fake geometry is bags of words"},
+         "the cosine distance, as a percentage, within which a habit or a seed counts as near the situation's words, and an open seed as near a new seed's words when she plants (ethos#28); a guess, never measured on an embedding model, and the suite's fake geometry is bags of words"},
       {:lane_seeds, "ETHOS_LANE_SEEDS",
        cast: :integer,
        default: "2",
@@ -171,6 +173,36 @@ defmodule Oneiroi.Ethos do
   @spec plant_seed(String.t(), String.t(), Oneiroi.Actor.t()) ::
           {:ok, pos_integer()} | {:error, term()}
   defexport(plant_seed(resident_id, text, actor), do: Seeds.plant(resident_id, text, actor))
+
+  @doc "Plants a seed in any turn of hers, recording the turn in flight as its origin (`%{session, turn}`, ethos#25), never a citation; returns its number."
+  @spec plant_seed(String.t(), String.t(), Oneiroi.Actor.t(), map() | nil) ::
+          {:ok, pos_integer()} | {:error, term()}
+  defexport(plant_seed(resident_id, text, actor, origin),
+    do: Seeds.plant(resident_id, text, actor, origin)
+  )
+
+  @doc "Her open seeds nearest a new seed's words, at most three, nearest first (ethos#28); `[]` when the lane is empty or the provider fails. Opts: `refresh`, `purpose`."
+  @spec near_seeds(String.t(), String.t(), Oneiroi.Actor.t(), keyword()) :: [
+          {pos_integer(), String.t()}
+        ]
+  defexport(near_seeds(resident_id, text, actor, opts),
+    do: Lane.near_seeds(resident_id, text, actor, opts)
+  )
+
+  @doc "One seed by its number, with its citations, days and origin (ethos#27)."
+  @spec seed(String.t(), integer()) :: {:ok, Oneiroi.Ethos.Store.Seed.t()} | {:error, term()}
+  defexport(seed(resident_id, number), do: Seeds.seed(resident_id, number))
+
+  @doc "Her seeds whose words hold a phrase, as text with no model call (ethos#27)."
+  @spec search_seeds(String.t(), String.t()) ::
+          {:ok, [Oneiroi.Ethos.Store.Seed.t()]} | {:error, term()}
+  defexport(search_seeds(resident_id, phrase), do: Seeds.search(resident_id, phrase))
+
+  @doc "The seeds planted in `[from, to)`, with their origins (brain#176)."
+  @spec seeds_planted(String.t(), DateTime.t(), DateTime.t()) :: [Oneiroi.Ethos.Store.Seed.t()]
+  defexport(seeds_planted(resident_id, from, to),
+    do: Seeds.planted_between(resident_id, from, to)
+  )
 
   @doc "Plants seeds an import carried from another platform's seedbed, each on the day it was planted there (sima-qian#19); returns how many."
   @spec import_seeds(String.t(), [map()], Oneiroi.Actor.t()) ::
@@ -260,6 +292,44 @@ defmodule Oneiroi.Ethos do
       |> Seeds.seeds()
       |> Enum.any?(&(&1.graduated_to_kind == "portrait" and &1.graduated_to_id == path))
   )
+
+  # ---- change intentions (ethos#26) ----
+
+  @doc "Records a change intention aimed at an open seed, a habit, a live soul line or a position (the brain resolves a position first); returns its number."
+  @spec record_intention(
+          String.t(),
+          String.t(),
+          term(),
+          String.t(),
+          Oneiroi.Actor.t(),
+          map() | nil
+        ) :: {:ok, pos_integer()} | {:error, term()}
+  defexport(record_intention(resident_id, target_kind, target_id, text, actor, origin),
+    do: Intentions.record(resident_id, target_kind, target_id, text, actor, origin)
+  )
+
+  @doc "Closes an open intention as acted, naming the change of the target's kind that carried it out."
+  @spec act_intention(String.t(), integer(), term(), String.t() | nil, Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(act_intention(resident_id, number, acted_id, note, actor),
+    do: Intentions.act(resident_id, number, acted_id, note, actor)
+  )
+
+  @doc "Closes an open intention as dropped, with a note."
+  @spec drop_intention(String.t(), integer(), String.t() | nil, Oneiroi.Actor.t()) ::
+          :ok | {:error, term()}
+  defexport(drop_intention(resident_id, number, note, actor),
+    do: Intentions.drop(resident_id, number, note, actor)
+  )
+
+  @doc "Every change intention of hers, by number."
+  @spec intentions(String.t()) :: [Oneiroi.Ethos.Store.Intention.t()]
+  defexport(intentions(resident_id), do: Intentions.all(resident_id))
+
+  @doc "One change intention by number, or refused by name."
+  @spec intention(String.t(), integer()) ::
+          {:ok, Oneiroi.Ethos.Store.Intention.t()} | {:error, term()}
+  defexport(intention(resident_id, number), do: Intentions.fetch(resident_id, number))
 
   # ---- habits (P38) ----
 

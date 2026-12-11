@@ -3,7 +3,8 @@ defmodule Oneiroi.Brain.NightPassesTest do
   sunna#57, brain#91, ethos#21 (design/portraits.md; the witness's calls
   of 2026-11-13): the people and behaviour passes chained after the scene
   pass, each its own housekeeping conversation, skipped on a day that
-  gives them nothing; seed_plant only in a housekeeping turn; a seed
+  gives them nothing; seed_plant in any turn (brain#176, amending
+  brain#91), the passes' notes naming the day's planted seeds; a seed
   cites the turn it names; a portrait earned on five cited days, and its
   file written only then.
   """
@@ -114,26 +115,27 @@ defmodule Oneiroi.Brain.NightPassesTest do
     assert "free_time" in kinds(ctx.id)
   end
 
-  test "seed_plant is the night passes' alone; a citation names the turn it cites", ctx do
-    names = fn housekeeping? ->
-      ctx.id |> Tools.definitions_for(housekeeping: housekeeping?) |> Enum.map(& &1.function.name)
-    end
-
-    refute "seed_plant" in names.(false)
-    assert "seed_plant" in names.(true)
-    assert "seed_cite" in names.(false)
+  test "seed_plant is any turn's, day or night (brain#176); a citation names the turn it cites",
+       ctx do
+    assert "seed_plant" in (ctx.id |> Tools.definitions_for() |> Enum.map(& &1.function.name))
 
     day = turn(ctx, ctx.main, false)
-    assert Tools.run("seed_plant", ~s({"text":"a habit of early notes"}), day) =~ "night passes"
-    assert Ethos.seeds(ctx.id) == []
+
+    assert Tools.run("seed_plant", ~s({"text":"a habit of early notes"}), day) ==
+             "Planted seed #1."
+
+    assert [%{origin_turn: "t-now", origin_session: key, citations: 0, days: 0}] =
+             Ethos.seeds(ctx.id)
+
+    assert key == ctx.main
 
     night = turn(ctx, ctx.main, true)
 
     assert Tools.run("seed_plant", ~s({"text":"Andrew, who looks after me"}), night) =~
-             "Planted seed #1."
+             "Planted seed #2."
 
-    assert Tools.run("seed_cite", ~s({"number":1,"turn":"t-morning"}), night) == "Done."
-    assert [%{citations: 1}] = Ethos.seeds(ctx.id)
+    assert Tools.run("seed_cite", ~s({"number":2,"turn":"t-morning"}), night) == "Done."
+    assert [%{citations: 0}, %{citations: 1}] = Ethos.seeds(ctx.id)
   end
 
   test "a portrait is earned on ETHOS_PORTRAIT_DAYS cited days, and its file is written only then",

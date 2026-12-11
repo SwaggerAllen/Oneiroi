@@ -21,7 +21,6 @@ defmodule Oneiroi.Brain.BackfillNotes do
 
   alias Oneiroi.Actor
   alias Oneiroi.AgathosDaimon
-  alias Oneiroi.AgathosDaimon.Local
   alias Oneiroi.Brain.NightPasses
   alias Oneiroi.Config
   alias Oneiroi.Kumbukumbu
@@ -102,6 +101,7 @@ defmodule Oneiroi.Brain.BackfillNotes do
            day: day,
            people: NightPasses.people_lines(names, rows),
            journal: NightPasses.journal_lines(entries, day),
+           seeds: NightPasses.planted_lines(resident_id, day),
            days: Config.fetch!(:ethos, :portrait_days),
            turns: Config.fetch!(:sunna, :people_turns)
          })}
@@ -163,22 +163,7 @@ defmodule Oneiroi.Brain.BackfillNotes do
   end
 
   @doc "A day's bounds in her zone, as UTC instants: `{from, to}`."
-  def bounds(resident_id, day) do
-    zone = Local.zone(resident_id)
-    date = Date.from_iso8601!(day)
-    {start(date, zone), start(Date.add(date, 1), zone)}
-  end
-
-  defp start(date, zone) do
-    local =
-      case DateTime.new(date, ~T[00:00:00], zone) do
-        {:ok, at} -> at
-        {:ambiguous, first, _second} -> first
-        {:gap, _before, after_gap} -> after_gap
-      end
-
-    DateTime.shift_zone!(local, "Etc/UTC")
-  end
+  defdelegate bounds(resident_id, day), to: NightPasses
 
   defp closed?(resident_id, day) do
     case Seshat.scenes(resident_id, day, day) do

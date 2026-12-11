@@ -154,10 +154,13 @@ defmodule Oneiroi.Brain.Tools.Practice do
         "No habits named yet."
 
       rows ->
+        intentions = Ethos.intentions(turn.resident_id)
+
         Enum.map_join(
           rows,
           "\n",
-          &"##{&1.number} #{&1.name} (#{&1.stance}): habit #{&1.habit}, connection #{&1.connection}, cited on #{&1.days} day(s)"
+          &("##{&1.number} #{&1.name} (#{&1.stance}): habit #{&1.habit}, connection #{&1.connection}, cited on #{&1.days} day(s)" <>
+              intended(intentions, &1.number))
         )
     end
   end
@@ -272,6 +275,18 @@ defmodule Oneiroi.Brain.Tools.Practice do
   defp seed_number(n) when is_integer(n) and n > 0, do: n
 
   defp seed_number(_none), do: nil
+
+  # The open change intentions aimed at a habit ride beside it
+  # (ethos#26, brain#176).
+  defp intended(intentions, number) do
+    case Ethos.Intentions.open_on(intentions, "habit", number) do
+      [] ->
+        ""
+
+      open ->
+        " " <> Enum.map_join(open, " ", &"(open change intention ##{&1.number}: #{&1.text})")
+    end
+  end
 
   defp commitment_line(c) do
     "##{c.number} (#{c.state}) to #{c.to}: #{c.text}" <>

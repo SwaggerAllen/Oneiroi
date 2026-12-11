@@ -1,7 +1,8 @@
 import { draftKey, useDraft } from '../state/drafts';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { api } from '../../api/client';
+import { api, type ChangeIntention, type IntentionRef, type TurnOrigin } from '../../api/client';
+import { useTabHref } from '../state/nav';
 import { ScrollArea } from '../shell/ScrollArea';
 import { useSubject } from '../state/resident';
 import { RecordClass } from '../records/ProposeClass';
@@ -49,13 +50,20 @@ export function Habits({ onBack }: { onBack: () => void }) {
 export function Seeds({ onBack }: { onBack: () => void }) {
   const { id, name } = useSubject();
   const seeds = useQuery({ queryKey: soulKey(id, 'seeds'), queryFn: () => api.seeds(id) });
+  const intentions = useQuery({ queryKey: soulKey(id, 'intentions'), queryFn: () => api.intentions(id) });
+  const all = seeds.data ?? [];
+  const shown = new Set(all.map((s) => String(s.number)));
+  const aimedAt = (n: number) => (intentions.data ?? []).filter((i) => i.target.kind === 'seed' && i.target.id === String(n));
+  // Those not beside a seed on this page: aimed at a habit, a soul line or a position.
+  const rest = (intentions.data ?? []).filter((i) => !(i.target.kind === 'seed' && shown.has(i.target.id)));
   return (
     <ScrollArea label="Seeds">
       <div className={css.page}>
-        <PageHead title="Seeds" lead={`What ${name} is growing toward. Hers to plant, cite, let wilt or graduate; you read them.`} onBack={onBack} />
+        <PageHead title="Seeds" lead={`What ${name} is growing toward, and what she means to change. Hers to plant, cite, let wilt or graduate; you read them.`} onBack={onBack} />
         {seeds.isPending && <p className={css.note}>Reading…</p>}
+        {seeds.error && <p className={css.note}>They couldn't be read: {(seeds.error as Error).message}</p>}
         {seeds.data?.length === 0 && <p className={css.note}>No seeds yet.</p>}
-        {(seeds.data ?? []).map((s) => (
+        {all.map((s) => (
           <div key={s.number} className={s.state === 'open' ? css.cardHers : css.card}>
             <p className={css.meta}>
               SEED {s.number} · {s.state.toUpperCase()} · PLANTED {day(s.planted_at)}
@@ -68,10 +76,73 @@ export function Seeds({ onBack }: { onBack: () => void }) {
                 {s.graduation_note ? `: “${s.graduation_note}”` : ''}
               </p>
             )}
+            {s.origin && <Origin origin={s.origin} what="Planted" />}
+            {aimedAt(s.number).map((i) => (
+              <Intention key={i.number} i={i} beside />
+            ))}
           </div>
         ))}
+        {intentions.error && <p className={css.note}>Her change intentions couldn't be read: {(intentions.error as Error).message}</p>}
+        {intentions.data?.length === 0 && (
+          <>
+            <h2 className={css.heading}>CHANGE INTENTIONS · 0</h2>
+            <p className={css.note}>No change intentions yet.</p>
+          </>
+        )}
+        {rest.length > 0 && (
+          <>
+            <h2 className={css.heading}>
+              CHANGE INTENTIONS{rest.length < (intentions.data?.length ?? 0) ? ' AIMED ELSEWHERE' : ''} · {rest.length}
+            </h2>
+            {rest.map((i) => (
+              <div key={i.number} className={i.state === 'open' ? css.cardHers : css.card}>
+                <Intention i={i} />
+              </div>
+            ))}
+          </>
+        )}
       </div>
     </ScrollArea>
+  );
+}
+
+const KIND: Record<IntentionRef['kind'], string> = { seed: 'SEED', habit: 'HABIT', soul: 'SOUL LINE', position: 'POSITION' };
+const refName = (r: IntentionRef) => `${KIND[r.kind]} ${r.id}`;
+
+/** One change intention of hers (ethos#26), read only: what it aims at, her words, its state and how it closed. */
+function Intention({ i, beside }: { i: ChangeIntention; beside?: boolean }) {
+  return (
+    <>
+      <p className={css.meta}>
+        INTENTION {i.number} · {i.state.toUpperCase()}
+        {beside ? '' : ` · AT ${refName(i.target)}`} · RECORDED {day(i.recorded_at)}
+        {i.closed_at ? ` · CLOSED ${day(i.closed_at)}` : ''}
+      </p>
+      <p className={beside ? css.plain : css.words}>{i.text}</p>
+      {i.acted_with && <p className={css.note}>Acted with {refName(i.acted_with).toLowerCase()}</p>}
+      {i.note && <p className={css.note}>“{i.note}”</p>}
+      {i.origin && <Origin origin={i.origin} what="Recorded" />}
+    </>
+  );
+}
+
+/**
+ * The turn a seed or intention was made in (ethos#25): a reference, never
+ * its words. It opens the conversation at that turn only where he could
+ * already read it; otherwise the reference stands alone, unlinked.
+ */
+function Origin({ origin, what }: { origin: TurnOrigin; what: string }) {
+  const linkTo = useTabHref();
+  const ref = `turn ${origin.turn_ref}`;
+  return origin.readable ? (
+    <p className={css.note}>
+      {what} in{' '}
+      <a href={linkTo({ tab: 'chat', path: `turn/${origin.session_key}/${origin.turn_ref}` })}>{ref} ›</a>
+    </p>
+  ) : (
+    <p className={css.note}>
+      {what} in {ref}, in a session you can't open.
+    </p>
   );
 }
 

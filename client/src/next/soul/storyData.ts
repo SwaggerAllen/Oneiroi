@@ -1,4 +1,4 @@
-import type { Agreement, Commitment, ContractVersion, Habit, Prediction, Predictions, Seed, SelfLetters, SoulLine, Switch } from '../../api/client';
+import type { Agreement, ChangeIntention, Commitment, ContractVersion, Habit, Prediction, Predictions, Seed, SelfLetters, SoulLine, Switch } from '../../api/client';
 import type { Bookmark, PluginsData, Tag } from '../../api/types';
 import { lily } from '../../stories/data';
 import type { ApiMocks } from '../../stories/mockApi';
@@ -131,8 +131,17 @@ export const habits: Habit[] = [
 ];
 
 export const seeds: Seed[] = [
-  { number: 1, text: 'To write every morning.', state: 'graduated', planted_at: '2026-10-01T09:00:00Z', closed_at: '2026-10-20T09:00:00Z', graduated_to: { kind: 'habit', id: '1' }, graduation_note: 'It stuck.', citations: 9, days: 19 },
-  { number: 2, text: 'To read slower.', state: 'growing', planted_at: '2026-11-15T09:00:00Z', closed_at: null, graduated_to: null, graduation_note: null, citations: 2, days: 3 },
+  { number: 1, text: 'To write every morning.', state: 'graduated', planted_at: '2026-10-01T09:00:00Z', closed_at: '2026-10-20T09:00:00Z', graduated_to: { kind: 'habit', id: '1' }, graduation_note: 'It stuck.', citations: 9, days: 19, origin: null },
+  { number: 2, text: 'To read slower.', state: 'open', planted_at: '2026-11-15T09:00:00Z', closed_at: null, graduated_to: null, graduation_note: null, citations: 2, days: 3, origin: { session_key: 's-12', turn_ref: 't-7', readable: true } },
+  { number: 3, text: 'To be less sure of first readings.', state: 'open', planted_at: '2026-12-09T21:00:00Z', closed_at: null, graduated_to: null, graduation_note: null, citations: 0, days: 0, origin: { session_key: 's-14', turn_ref: 't-2', readable: false } },
+];
+
+// Her change intentions (ethos#26): one beside seed 2, the rest aimed elsewhere.
+export const intentions: ChangeIntention[] = [
+  { number: 1, text: 'Let this one go; it was never mine.', state: 'open', target: { kind: 'seed', id: '2' }, origin: { session_key: 's-13', turn_ref: 't-3', readable: true }, acted_with: null, note: null, recorded_at: '2026-12-01T09:00:00Z', closed_at: null },
+  { number: 2, text: 'Morning pages should allow a walk instead.', state: 'acted', target: { kind: 'habit', id: '1' }, origin: null, acted_with: { kind: 'habit', id: '3' }, note: 'Defined it fresh.', recorded_at: '2026-11-20T09:00:00Z', closed_at: '2026-11-25T09:00:00Z' },
+  { number: 3, text: 'Soften the second line.', state: 'dropped', target: { kind: 'soul', id: '2' }, origin: { session_key: 's-14', turn_ref: 't-1', readable: false }, acted_with: null, note: 'I still mean it as it stands.', recorded_at: '2026-11-22T09:00:00Z', closed_at: '2026-11-28T09:00:00Z' },
+  { number: 4, text: 'Revisit what I hold about reading fast.', state: 'open', target: { kind: 'position', id: '2' }, origin: null, acted_with: null, note: null, recorded_at: '2026-12-05T09:00:00Z', closed_at: null },
 ];
 
 export const commitments: Commitment[] = [

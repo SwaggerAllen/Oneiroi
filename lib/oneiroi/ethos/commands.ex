@@ -1,8 +1,9 @@
 defmodule Oneiroi.Ethos.Commands do
   @moduledoc "The character aggregate's commands (spec §6.17)."
 
+  # `origin` is the turn in flight (ethos#25), `%{"session", "turn"}`, or nil.
   defmodule PlantSeed do
-    use Oneiroi.Command, fields: [:id, :number, :text]
+    use Oneiroi.Command, fields: [:id, :number, :text, :origin]
   end
 
   defmodule WiltSeed do
@@ -62,6 +63,20 @@ defmodule Oneiroi.Ethos.Commands do
   end
 
   defmodule ReleaseCommitment do
+    use Oneiroi.Command, decision: true, fields: [:id, :number]
+  end
+
+  # Change intentions (ethos#26): the target resolved at the edge before
+  # the number is minted; closed once, by her, as acted or dropped.
+  defmodule RecordIntention do
+    use Oneiroi.Command, fields: [:id, :number, :text, :target_kind, :target_id, :origin]
+  end
+
+  defmodule ActIntention do
+    use Oneiroi.Command, fields: [:id, :number, :acted_kind, :acted_id, :note]
+  end
+
+  defmodule DropIntention do
     use Oneiroi.Command, decision: true, fields: [:id, :number]
   end
 

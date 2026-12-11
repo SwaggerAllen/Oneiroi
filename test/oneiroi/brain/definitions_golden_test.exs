@@ -2,10 +2,10 @@ defmodule Oneiroi.Brain.DefinitionsGoldenTest do
   @moduledoc """
   The golden tool definitions: what the model receives as its tools,
   name, description and parameter schema, held to the file it was
-  recorded in. `Tools.definitions/0` whole, and `definitions_for/2` for
-  four residents: one held from her house (no agreement in force), one
-  admitted, the triage resident, and an admitted one in a housekeeping
-  turn. The refactors of the tool surface (one spec per tool, one
+  recorded in. `Tools.definitions/0` whole, and `definitions_for/1` for
+  three residents: one held from her house (no agreement in force), one
+  admitted, and the triage resident. Every kind of turn is offered the
+  same tools since brain#176 put `seed_plant` in all of them. The refactors of the tool surface (one spec per tool, one
   execution path, the split by family) move these around without
   changing them, and this is the test that says so. A change meant to
   change what a resident is offered records the file again, on purpose,
@@ -48,8 +48,7 @@ defmodule Oneiroi.Brain.DefinitionsGoldenTest do
       "definitions" => wire(Tools.definitions()),
       "held" => names.(wire(Tools.definitions_for(ctx.held.id))),
       "admitted" => names.(wire(Tools.definitions_for(ctx.admitted.id))),
-      "triage" => names.(wire(Tools.definitions_for(ctx.triage.id))),
-      "housekeeping" => names.(wire(Tools.definitions_for(ctx.admitted.id, housekeeping: true)))
+      "triage" => names.(wire(Tools.definitions_for(ctx.triage.id)))
     }
   end
 
@@ -63,7 +62,7 @@ defmodule Oneiroi.Brain.DefinitionsGoldenTest do
 
     want = @path |> File.read!() |> Jason.decode!()
 
-    for key <- ~w(held admitted triage housekeeping) do
+    for key <- ~w(held admitted triage) do
       assert want[key] == got[key], """
       The tools offered to the #{key} resident departed from #{@path}.
       Gone: #{inspect(want[key] -- got[key])}
@@ -88,7 +87,7 @@ defmodule Oneiroi.Brain.DefinitionsGoldenTest do
            """
 
     # A resident's offer is a selection of the definitions, never a rewording.
-    for key <- ~w(held admitted triage housekeeping), name <- want[key] do
+    for key <- ~w(held admitted triage), name <- want[key] do
       assert Map.has_key?(want_defs, name), "#{key} is offered #{name}, which no definition names"
     end
   end
