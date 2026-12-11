@@ -79,6 +79,7 @@
     "bookmark_weigh",
     "bookmark_open",
     "memory_use",
+    "memory_traverse",
     "bookmark_list",
     "bookmark_accept",
     "bookmark_decline",
