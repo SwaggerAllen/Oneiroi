@@ -26,6 +26,12 @@ export type WorkRoute =
 export const WORK_TABS = ['backlog', 'chat', 'questions', 'records'] as const;
 export type WorkTab = (typeof WORK_TABS)[number];
 
+/** Work's bar's scope in the tabs' memory (`state/nav.ts`): its address's own prefix. */
+export const WORK_BAR = '/work';
+
+/** A Work tab's root: Backlog's the task list, each other its own page, unfiltered. */
+export const workTabRoot = (tab: WorkTab): string => (tab === 'backlog' ? '' : tab);
+
 /** The tab a Work page sits under: a tab's own pages under it; the task list, a task, an activity, a template and a new task under Backlog; a document under none. */
 export function workTabOf(path: string): WorkTab | null {
   const first = path.split('?')[0].split('/')[0];

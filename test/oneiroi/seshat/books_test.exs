@@ -7,14 +7,20 @@ defmodule Oneiroi.Seshat.BooksTest do
   and leaving it dark; book_read marks it read; then search finds it.
   """
   use Oneiroi.DataCase, async: true
+  use Oban.Testing, repo: Oneiroi.Repo
+
+  import ExUnit.CaptureLog
 
   alias Oneiroi.Actor
+  alias Oneiroi.AgathosDaimon
   alias Oneiroi.Brain.History
   alias Oneiroi.Brain.Tools
   alias Oneiroi.EpubFixture
   alias Oneiroi.Fixtures
   alias Oneiroi.Nisaba.Provider.Fake
   alias Oneiroi.Seshat
+  alias Oneiroi.Seshat.BookHistoryWorker
+  alias Oneiroi.SimaQian.Repos
 
   setup do
     witness = Fixtures.account!()
@@ -48,6 +54,12 @@ defmodule Oneiroi.Seshat.BooksTest do
   end
 
   defp run(ctx, name, args), do: Tools.run(name, Jason.encode!(args), ctx.turn)
+
+  # The history file and the index run its write starts are a job's,
+  # after the reading answers (seshat#142).
+  defp settle, do: drain(:seshat_books, with_scheduled: true)
+
+  defp history(ctx), do: File.read!(Path.join(ctx.dir, "books/the-long-field/history.md"))
 
   defp found?(ctx, query, path) do
     {:ok, hits} = Seshat.search(ctx.id, query, ctx.her)
@@ -119,8 +131,8 @@ defmodule Oneiroi.Seshat.BooksTest do
     assert Enum.map(chapters, & &1.state) == ["unread", "unread", "exposed"]
     refute found?(ctx, words, ending)
 
-    assert File.read!(Path.join(ctx.dir, "books/the-long-field/history.md")) =~
-             "peeked at by its path"
+    settle()
+    assert history(ctx) =~ "peeked at by its path"
 
     # book_read with no unit: the next unread, marked read, her place there.
     first = run(ctx, "book_read", %{slug: "the-long-field"})
@@ -144,7 +156,8 @@ defmodule Oneiroi.Seshat.BooksTest do
     assert book.current == "001"
     assert Enum.map(chapters, & &1.state) == ["read", "unread", "read"]
 
-    # Read, it is ordinary text: search finds it.
+    # Read, it is ordinary text: search finds it once the job has run.
+    settle()
     assert found?(ctx, words, ending)
     refute found?(ctx, "Marrowfield lay under frost", "books/the-long-field/chapters/002.md")
 
@@ -156,7 +169,8 @@ defmodule Oneiroi.Seshat.BooksTest do
 
     assert run(ctx, "book_read", %{slug: "the-long-field"}) =~ "You have read every chapter."
 
-    history = File.read!(Path.join(ctx.dir, "books/the-long-field/history.md"))
+    settle()
+    history = history(ctx)
     assert history =~ "Your place: 002. II. The Field"
     assert history =~ "Read: 3 of 3 chapters."
   end
@@ -166,7 +180,8 @@ defmodule Oneiroi.Seshat.BooksTest do
   test "the contents read marks nothing and leaves her place", ctx do
     import!(ctx)
     run(ctx, "book_read", %{slug: "the-long-field"})
-    history = File.read!(Path.join(ctx.dir, "books/the-long-field/history.md"))
+    settle()
+    history = history(ctx)
 
     contents = run(ctx, "book_read", %{slug: "the-long-field", contents: true, advance: false})
     assert contents =~ "Your place: 001. Next unread: 002 II. The Field"
@@ -177,7 +192,8 @@ defmodule Oneiroi.Seshat.BooksTest do
     {:ok, %{book: book, chapters: chapters}} = Seshat.book_contents(ctx.id, "the-long-field")
     assert book.current == "001"
     assert Enum.map(chapters, & &1.state) == ["read", "unread", "unread"]
-    assert File.read!(Path.join(ctx.dir, "books/the-long-field/history.md")) == history
+    refute_enqueued(worker: BookHistoryWorker)
+    assert history(ctx) == history
 
     assert run(ctx, "book_read", %{slug: "the-long-field", contents: true, unit: "002"}) =~
              "Not done: contents: true reads the contents alone"
@@ -201,9 +217,8 @@ defmodule Oneiroi.Seshat.BooksTest do
     {:ok, %{book: book, chapters: chapters}} = Seshat.book_contents(ctx.id, "the-long-field")
     assert book.current == nil
     assert Enum.map(chapters, & &1.state) == ["unread", "unread", "unread"]
-
-    assert File.read!(Path.join(ctx.dir, "books/the-long-field/history.md")) =~
-             "Nothing read yet."
+    refute_enqueued(worker: BookHistoryWorker)
+    assert history(ctx) =~ "Nothing read yet."
 
     refute found?(ctx, "The heron stood at the weir", "books/the-long-field/chapters/001.md")
 
@@ -361,6 +376,7 @@ defmodule Oneiroi.Seshat.BooksTest do
 
     run(ctx, "book_read", %{slug: "the-long-field"})
     run(ctx, "book_read", %{slug: "the-long-field", unit: "003"})
+    settle()
     assert found?(ctx, words, ending)
 
     assert run(ctx, "book_unread", %{slug: "the-long-field", unit: "002"}) =~
@@ -373,9 +389,11 @@ defmodule Oneiroi.Seshat.BooksTest do
     {:ok, %{book: book, chapters: chapters}} = Seshat.book_contents(ctx.id, "the-long-field")
     assert book.current == "001"
     assert Enum.map(chapters, & &1.state) == ["read", "unread", "unread"]
+    # Dark at once, before the history's job has run (seshat#142).
     refute found?(ctx, words, ending)
 
-    history = File.read!(Path.join(ctx.dir, "books/the-long-field/history.md"))
+    settle()
+    history = history(ctx)
     assert history =~ "| 2 | "
     assert history =~ "| 003 | III. The End | read |"
     assert history =~ "| 003 | III. The End | marked unread again (out of search until read) |"
@@ -387,6 +405,7 @@ defmodule Oneiroi.Seshat.BooksTest do
 
     # Read again, it is read and lit again.
     run(ctx, "book_read", %{slug: "the-long-field", unit: "003"})
+    settle()
     assert found?(ctx, words, ending)
 
     # A trial records nothing.
@@ -397,6 +416,75 @@ defmodule Oneiroi.Seshat.BooksTest do
 
     {:ok, %{chapters: chapters}} = Seshat.book_contents(ctx.id, "the-long-field")
     assert Enum.at(chapters, 2).state == "read"
+  end
+
+  # seshat#142: the reading answers on its row; the file and the index follow.
+
+  test "a reading answers on its row alone: the history's write and the index run wait for its job",
+       ctx do
+    import!(ctx)
+    path = "books/the-long-field/chapters/001.md"
+    words = "The heron stood at the weir all morning."
+
+    first = run(ctx, "book_read", %{slug: "the-long-field"})
+    assert first =~ "Marked read; your place is here."
+    assert first =~ words
+
+    # The row is recorded and answered; the file and the index are not yet.
+    {:ok, %{book: book, chapters: chapters}} = Seshat.book_contents(ctx.id, "the-long-field")
+    assert book.current == "001"
+    assert Enum.map(chapters, & &1.state) == ["read", "unread", "unread"]
+    assert history(ctx) =~ "Nothing read yet."
+    refute found?(ctx, words, path)
+
+    assert_enqueued(
+      worker: BookHistoryWorker,
+      args: %{"resident_id" => ctx.id, "slug" => "the-long-field"}
+    )
+
+    # A second reading while the job waits joins it: one write, one run.
+    run(ctx, "book_unread", %{slug: "the-long-field", unit: "001"})
+    run(ctx, "book_read", %{slug: "the-long-field", unit: "001"})
+    assert %{success: 1} = settle()
+
+    history = history(ctx)
+    assert history =~ "| 001 | I. The Gate | marked unread again (out of search until read) |"
+    assert history =~ "Read: 1 of 3 chapters."
+    assert found?(ctx, words, path)
+
+    # The write is hers, as the reading was.
+    assert {:ok, [%{author: author} | _]} =
+             Repos.log({:resident, ctx.id}, "books/the-long-field/history.md", 1)
+
+    {:ok, resident} = AgathosDaimon.fetch(ctx.id)
+    assert author =~ resident.name
+  end
+
+  test "a history write that fails is logged and caught up by the next reading's", ctx do
+    import!(ctx)
+    marker = Path.join([ctx.dir, ".git", "oneiroi-archived"])
+
+    # Her repository refuses every write while the marker stands.
+    File.write!(marker, "")
+    assert run(ctx, "book_read", %{slug: "the-long-field"}) =~ "Marked read; your place is here."
+
+    log =
+      capture_log(fn ->
+        assert %{success: 1} = settle()
+      end)
+
+    assert log =~ "books/the-long-field/history.md was not written after a reading"
+    assert history(ctx) =~ "Nothing read yet."
+
+    # The next reading's job renders every row, the missed one with it.
+    File.rm!(marker)
+    run(ctx, "book_read", %{slug: "the-long-field"})
+    settle()
+
+    history = history(ctx)
+    assert history =~ "| 001 | I. The Gate | read"
+    assert history =~ "| 002 | II. The Field | read"
+    assert history =~ "Read: 2 of 3 chapters."
   end
 
   test "her books listed; a book and her reading of it are never published or copied to the house",

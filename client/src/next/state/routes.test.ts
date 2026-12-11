@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { parseWorkPath } from '../house/workRoutes';
-import { stackOf, useNavMemory } from './nav';
+import { barTarget, stackOf, useNavMemory } from './nav';
 import { homePath, legacyPath, parsePlace, placeHref, placePath, rootOf, tabHref, tabPath } from './routes';
 
 // The address is where you are (client#30).
@@ -131,20 +131,36 @@ describe('the tabs’ memory', () => {
 
   it('pushes a new place on the tab’s stack, and cuts back to one already on it', () => {
     const m = useNavMemory.getState();
-    m.visit(lily, 'records', 'doc/a');
-    m.visit(lily, 'records', 'doc/b');
+    m.visit('/r/lily', 'records', 'doc/a');
+    m.visit('/r/lily', 'records', 'doc/b');
     expect(stackOf(useNavMemory.getState(), lily, 'records')).toEqual(['', 'doc/a', 'doc/b']);
-    m.visit(lily, 'records', 'doc/a');
+    m.visit('/r/lily', 'records', 'doc/a');
     expect(stackOf(useNavMemory.getState(), lily, 'records')).toEqual(['', 'doc/a']);
-    m.visit(lily, 'records', '');
+    m.visit('/r/lily', 'records', '');
     expect(stackOf(useNavMemory.getState(), lily, 'records')).toEqual(['']);
   });
 
   it('keeps each workspace’s tabs apart, and the tab each was last on', () => {
     const m = useNavMemory.getState();
-    m.visit(lily, 'records', 'doc/a');
-    m.visit({ kind: 'resident', slug: 'ada' }, 'time', 'day/2026-11-09');
+    m.visit('/r/lily', 'records', 'doc/a');
+    m.visit('/r/ada', 'time', 'day/2026-11-09');
     expect(stackOf(useNavMemory.getState(), { kind: 'resident', slug: 'ada' }, 'records')).toEqual(['']);
     expect(useNavMemory.getState().lastTab).toEqual({ '/r/lily': 'records', '/r/ada': 'time' });
+  });
+
+  it('opens every bar’s tab by one rule: where it was left, its root never visited, and the tab you are on its root', () => {
+    const m = useNavMemory.getState();
+    // Work's bar: its paths are its whole Work paths, each tab's root its own.
+    m.visit('/work', 'backlog', 'task/3', '');
+    m.visit('/work', 'backlog', 'task/3/act/3.2', '');
+    m.visit('/work', 'questions', 'questions?task=3', 'questions');
+    const s = useNavMemory.getState();
+    expect(barTarget(s, '/work', 'backlog', 'questions', '')).toBe('task/3/act/3.2');
+    expect(barTarget(s, '/work', 'questions', 'backlog', 'questions')).toBe('questions?task=3');
+    expect(barTarget(s, '/work', 'chat', 'backlog', 'chat')).toBe('chat');
+    expect(barTarget(s, '/work', 'backlog', 'backlog', '')).toBe('');
+    // Scopes are apart: a workspace's records tab knows nothing of Work's.
+    expect(barTarget(s, '/r/lily', 'records', 'chat', '')).toBe('');
+    expect(useNavMemory.getState().lastTab['/work']).toBe('questions');
   });
 });

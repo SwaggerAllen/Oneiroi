@@ -13,6 +13,18 @@ defmodule Oneiroi.Apsu.Jobs do
 
   alias Oneiroi.Apsu.Error
 
+  # Under the suite only (conventions §17, apsu#47): no retry of the
+  # insert's transaction. Oban retries one that failed on its
+  # connection, after a sleep; under the sandbox every transaction nests
+  # in its test's, and that failure is the test's owner exiting under a
+  # subscription still folding its event. The retry found the next sync
+  # test's shared connection and wrote the ended test's job into it
+  # (`QuestionsObjectTest`, 2026-12-11). Oban's own guidance for a
+  # transaction nested in another is no retry. Production keeps Oban's.
+  @insert_opts if Application.compile_env(:oneiroi, :sandbox_callers, false),
+                 do: [retry: false],
+                 else: []
+
   @doc "Enqueues `worker` with `args`, carrying the trace id; Oban's refusal is wrapped here, once."
   @spec enqueue(module(), map(), keyword()) :: {:ok, Oban.Job.t()} | {:error, Error.t()}
   def enqueue(worker, args, opts \\ []) when is_atom(worker) and is_map(args) do
@@ -20,7 +32,7 @@ defmodule Oneiroi.Apsu.Jobs do
       args
       |> Map.put("trace_id", Keyword.get(Logger.metadata(), :trace_id))
       |> worker.new(opts)
-      |> Oban.insert()
+      |> Oban.insert(@insert_opts)
 
     case inserted do
       {:ok, job} ->

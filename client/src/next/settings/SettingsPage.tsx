@@ -12,7 +12,9 @@ import { Regression } from './Regression';
 import * as css from './settings.css';
 import { HouseWork } from '../house/Work';
 import { SuccessionPage } from '../succession/Succession';
-import { usePagePath } from '../state/nav';
+import { useLocation } from 'react-router';
+import { barKey, usePagePath } from '../state/nav';
+import { WORK_BAR } from '../house/workRoutes';
 
 const TITLES: Record<SettingsSection, string> = {
   ledger: 'Ledger',
@@ -36,6 +38,7 @@ export function SettingsPage({ section, onBack }: { section: SettingsSection; on
   const { id, name } = useSubject();
   // The house queue draws its own heads (screen:next-house): its list says Work, and each page under it has its own way back.
   const pagePath = usePagePath();
+  const { search } = useLocation();
   // Work is a subject, left by the subject menu: no Back at its top either.
   const inQueue = section === 'queue';
   const lede: Record<SettingsSection, string> = {
@@ -55,8 +58,8 @@ export function SettingsPage({ section, onBack }: { section: SettingsSection; on
   // Work's Chat frames itself as the house's does (client#34): its threads scroll over a composer fixed at the foot.
   if (inQueue && pagePath.split('/')[0] === 'chat') return <HouseWork />;
   return (
-    // Each page under the queue opens at its top.
-    <ScrollArea key={`${section}/${pagePath}`} label={TITLES[section]}>
+    // Each page under the queue opens at its top, but one Work's bar returns to, scrolled where it was left (`useBarTabs`).
+    <ScrollArea key={`${section}/${pagePath}`} label={TITLES[section]} keep={inQueue ? barKey(WORK_BAR, `${pagePath}${search}`) : null}>
       <div className={css.page}>
         {!inQueue && (
           <button type="button" className={css.back} onClick={onBack}>
